@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// bubbleShaft digs a six-tall shaft into the flat world's stone at (x, z),
-// y 58 to 63 under open air, over floor, filled with fill.
 func bubbleShaft(t *testing.T, srv *server.Server, x, z int32, floor string, fill uint16) {
 	t.Helper()
 	srv.SetBlock(x, 57, z, servertest.MustState(t, floor, nil))
@@ -18,7 +16,6 @@ func bubbleShaft(t *testing.T, srv *server.Server, x, z int32, floor string, fil
 	}
 }
 
-// projectileY is the Y of the named projectile still flying, by entity ID.
 func projectileY(t *testing.T, srv *server.Server, id int32) float64 {
 	t.Helper()
 	for _, a := range srv.ArrowsInDimension("overworld") {
@@ -35,10 +32,6 @@ func projectileY(t *testing.T, srv *server.Server, id int32) float64 {
 	return 0
 }
 
-// TestProjectilesAreMovedByBubbleColumns: a snowball at rest in an upward
-// column rises, an arrow at rest in a downward column sinks faster than one
-// in still water, and an arrow stuck beside a column stays put.
-// vanilla: Projectile.onInsideBubbleColumn, AbstractArrow.onInsideBubbleColumn
 func TestProjectilesAreMovedByBubbleColumns(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "BubbleWatcher", func(srv *server.Server) {
@@ -56,7 +49,6 @@ func TestProjectilesAreMovedByBubbleColumns(t *testing.T) {
 	bubbleShaft(t, srv, 10, 8, "minecraft:stone", water)
 	bubbleShaft(t, srv, 14, 8, "minecraft:soul_sand", up)
 
-	// The stuck shaft leans out of the stone at x 13 into the column.
 	stuck := srv.SpawnStuckArrow("disallowed", 14, 60.5, 8.5)
 	srv.RunLine("summon minecraft:snowball 2.5 59 8.5 {Motion:[0d,0d,0d]}")
 	srv.RunLine("summon minecraft:arrow 6.5 62 8.5 {Motion:[0d,0d,0d]}")

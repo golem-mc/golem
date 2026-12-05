@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestEquipmentLeavesKindlessAttributesOutOfSave: an equipment modifier for an
-// attribute the mob's kind lacks creates no instance (AttributeMap.getInstance
-// is null), so neither the pairing nor the saved list carries it. The fresh
-// pig takes the build path; the zombie gets a live map from /attribute before
-// it is equipped, which takes the tick sync path.
 func TestEquipmentLeavesKindlessAttributesOutOfSave(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -50,11 +45,6 @@ func TestEquipmentLeavesKindlessAttributesOutOfSave(t *testing.T) {
 	}
 }
 
-// TestSavedAttributesDropKindlessEntries: a saved list entry for an attribute
-// the kind lacks is skipped on load and absent from the next save, before the
-// mob's first tick, while an unknown ID passes through; a list of only such
-// entries saves as an empty list.
-// vanilla: AttributeMap.load, AttributeSupplier.hasAttribute, AttributeMap.pack
 func TestSavedAttributesDropKindlessEntries(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -87,11 +77,7 @@ const slowBoots = `{"anvil_cost":1,"description":{"text":"Slow"},"max_level":1,"
 	"effects":{"minecraft:location_changed":[{"effect":{"type":"minecraft:attribute",
 	"attribute":"minecraft:attack_speed","id":"pack:slow","amount":0.1,"operation":"add_value"}}]}}`
 
-// TestLocationChangedLeavesKindlessAttributeOutOfSave: a location_changed
-// attribute effect on boots adds no instance the mob's kind lacks.
-// vanilla: EnchantmentAttributeEffect.onChangedBlock
 func TestLocationChangedLeavesKindlessAttributeOutOfSave(t *testing.T) {
-	// The registry tables are process-wide, so this test is not parallel.
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackEnchantments(nil) })
 	dir := t.TempDir()
 	files := map[string]string{

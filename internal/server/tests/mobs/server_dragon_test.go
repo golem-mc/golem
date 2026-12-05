@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: EnderDragon.aiStep, checkWalls
 func TestADragonsHeadHurtsAPlayerAndRemovesAWall(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -23,13 +22,11 @@ func TestADragonsHeadHurtsAPlayerAndRemovesAWall(t *testing.T) {
 	srv.SetGameRule("mob_griefing", true)
 	c.MoveTo(8, 128, 5.5, 0, 0)
 	c.Settle()
-	// A sitting phase keeps the dragon still while its contacts and walls tick.
 	c.ChatCommand(`summon minecraft:ender_dragon 8.0 128.0 12.0 {DragonPhase:6,Rotation:[0f,0f]}`)
 	c.Settle()
 	if !srv.SetBlock(8, 129, 5, registry.BlockStone.DefaultState()) {
 		t.Fatal("the head's wall chunk was not loaded")
 	}
-	// Mob effects queue the block update after the tick's block flush.
 	servertest.RunTicks(t, srv, 2)
 	var hurt, removed, particles bool
 	c.SettleAndCollect(func(id int32, data []byte) {
@@ -44,7 +41,6 @@ func TestADragonsHeadHurtsAPlayerAndRemovesAWall(t *testing.T) {
 				}
 			}
 		case protocol.IDPlayWorldEvent:
-			// vanilla: LevelEvent.PARTICLES_DRAGON_BLOCK_BREAK
 			if r.ReadI32() == 2008 {
 				particles = true
 			}
@@ -58,10 +54,6 @@ func TestADragonsHeadHurtsAPlayerAndRemovesAWall(t *testing.T) {
 	}
 }
 
-// TestTeamFriendlyFireGatesDragonContacts: a dragon's head and wing damage
-// a player, unless the dragon shares the player's team and the team's
-// friendlyFire is off; the wing's push moves the player either way.
-// vanilla: Entity.doTeamsAllowDamage, EnderDragon.knockBack, EnderDragon.hurt
 func TestTeamFriendlyFireGatesDragonContacts(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -76,7 +68,6 @@ func TestTeamFriendlyFireGatesDragonContacts(t *testing.T) {
 	for _, tc := range cases {
 		modes := []string{"control", "teamed", "friendly"}
 		if tc.wing {
-			// A hit inside the invulnerability window lands only its excess damage and sends no motion.
 			modes = append(modes, "cooldown")
 		}
 		for _, mode := range modes {
@@ -90,7 +81,6 @@ func TestTeamFriendlyFireGatesDragonContacts(t *testing.T) {
 				srv.SetDifficulty(rules.DifficultyNormal)
 				c.MoveTo(tc.x, 128, tc.z, 0, 0)
 				c.Settle()
-				// A fresh player's hurt stamp is still inside the wing's grace window.
 				if mode == "cooldown" {
 					srv.RunLine("damage Explorer 1 minecraft:generic")
 				}
@@ -117,7 +107,6 @@ func TestTeamFriendlyFireGatesDragonContacts(t *testing.T) {
 					}
 				})
 				hurt := srv.PlayerHealth("Explorer") < 20
-				// The impulse is server-side; only a landed hurt tells the client.
 				if tc.wing && motion != (hurt && mode != "cooldown") {
 					t.Errorf("mode %s: client told of motion = %v, hurt = %v", mode, motion, hurt)
 				}

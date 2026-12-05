@@ -13,10 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A boat, a minecart off the rails and a primed TNT dropped on a slime block
-// leave it upward with each body's own drag; on stone they stay down.
-// vanilla: Entity.restituteMovementAfterCollisions, AbstractBoat.getAirDrag,
-// AbstractMinecart.getAirDrag
 func TestBoatsCartsAndTNTBounceOnSlime(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Dropper")
@@ -38,8 +34,6 @@ func TestBoatsCartsAndTNTBounceOnSlime(t *testing.T) {
 
 	var boatVY, cartVY float64
 	var boatTold, cartTold bool
-	// The tracker runs before the cart's physics, so a landing is told on
-	// the tick after it; the tick of the landing and the next both count.
 	var boatMoves, cartMoves [2]bool
 	boatSince, cartSince := -1, -1
 	var tntLanded, tntBounced, stoneTNTLanded, stoneTNTBounced, stoneBoatLanded, stoneUp bool
@@ -52,8 +46,6 @@ func TestBoatsCartsAndTNTBounceOnSlime(t *testing.T) {
 			return false
 		}
 	}
-	// Run to the tick after the bodies land, one tick at a time so each
-	// landing tick's packets are told apart.
 	for range 25 {
 		var boatMoved, cartMoved bool
 		bm, cm := moved(boat), moved(cart)
@@ -81,9 +73,6 @@ func TestBoatsCartsAndTNTBounceOnSlime(t *testing.T) {
 			cartSince = 1
 		}
 		for _, tnt := range srv.TNTsInDimension(world.DimensionName) {
-			// The ground's (0.7, -0.5, 0.7) multiplier turns the bounce
-			// back down, so the TNT's tell is a velocity at rest on slime
-			// that stone does not leave.
 			switch tnt.X {
 			case 12.5:
 				tntLanded = tntLanded || tnt.Y == 64
@@ -103,8 +92,6 @@ func TestBoatsCartsAndTNTBounceOnSlime(t *testing.T) {
 		}
 	}
 	boatTold, cartTold = boatMoves[0] || boatMoves[1], cartMoves[0] || cartMoves[1]
-	// Landing velocities of a 4.5-block drop, with the drag vanilla gives
-	// each body (boat 1.0, cart 0.95f).
 	if math.Abs(boatVY-0.496000007390976) > 1e-9 {
 		t.Errorf("boat landing VY = %v, want 0.496000007390976", boatVY)
 	}
@@ -131,9 +118,6 @@ func TestBoatsCartsAndTNTBounceOnSlime(t *testing.T) {
 	}
 }
 
-// A boat set down at rest on slime stays there: the one tick of gravity it
-// falls does not exceed the gravity a bounce needs.
-// vanilla: Entity.restituteMovementAfterCollisions
 func TestRestingBoatOnSlimeDoesNotBounce(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Rester")
@@ -148,14 +132,8 @@ func TestRestingBoatOnSlimeDoesNotBounce(t *testing.T) {
 	}
 }
 
-// A bounce posts its game event on the landing tick, sourced by the body,
-// even when the TNT's fuse runs out on that same tick.
-// vanilla: Entity.restituteMovementAfterCollisions, PrimedTnt.tick
 func TestBodyBounceEventsAreDeliveredOnTheLandingTick(t *testing.T) {
 	t.Parallel()
-	// bounces drops the three bodies onto slime, ticks one at a time and
-	// returns the tick the TNT left the slime upward. The TNT's fuse is the
-	// one given; the bodies' bounce events are counted by source.
 	bounces := func(t *testing.T, fuse int, stop int) (landing int, count func(id int32) int, tnt int32, tntUUID uuid.UUID) {
 		srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Dropper")
 		servertest.HoldTicks(t, srv)
@@ -223,7 +201,6 @@ func TestBodyBounceEventsAreDeliveredOnTheLandingTick(t *testing.T) {
 		if landing == 0 {
 			t.Skip("no landing tick")
 		}
-		// The TNT's fuse runs out on the tick it lands.
 		_, count, tnt, _ := bounces(t, landing, landing)
 		if count(tnt) == 0 {
 			t.Error("the TNT whose fuse ran out as it landed posted no bounce event")

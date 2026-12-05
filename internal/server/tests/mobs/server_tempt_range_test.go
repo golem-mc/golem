@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestTemptRangeOnEveryAnimal reads tempt_range off kinds built on
-// Animal.createAnimalAttributes, then lures a cow from beyond the default
-// range once its tempt_range is raised.
 func TestTemptRangeOnEveryAnimal(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))

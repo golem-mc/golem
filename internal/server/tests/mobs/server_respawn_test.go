@@ -14,11 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The respawn tests: where a death returns the body, the broken or obstructed
-// bed it refuses to use, and the older player files whose spawn data this
-// server migrates on load.
-
-// vanilla: AbstractBedBlock.findStandUpPosition, ServerPlayer.RespawnPosAngle
 func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 	t.Parallel()
 	air := registry.BlockAir.DefaultState()
@@ -47,8 +42,6 @@ func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 		}
 	}
 
-	// The click faces south, so the search starts just west of the head
-	// and tries the cell west of the foot next.
 	for _, tc := range []struct {
 		name        string
 		feet, floor uint16
@@ -96,7 +89,6 @@ func TestBedRespawnUsesTheStandUpPosition(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractBedBlock.findStandUpPosition, ServerPlayer.RespawnPosAngle
 func TestBedRespawnUsesVanillaYawAtTheDiagonalExit(t *testing.T) {
 	t.Parallel()
 	srv, c, entityID := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Sleeper", servertest.OpsListing(t, "Sleeper"))
@@ -116,10 +108,6 @@ func TestBedRespawnUsesVanillaYawAtTheDiagonalExit(t *testing.T) {
 	}
 }
 
-// TestBrokenBedRespawnFallsBackToWorldSpawn breaks a bed that holds the
-// player's spawn point, kills them, and checks the fallback: the client
-// is told no respawn block is available, the body comes back at the world
-// spawn instead of the bed, and the point is dropped from the file.
 func TestBrokenBedRespawnFallsBackToWorldSpawn(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -127,8 +115,6 @@ func TestBrokenBedRespawnFallsBackToWorldSpawn(t *testing.T) {
 
 	servertest.StandABedAndSetTheSpawn(t, srv, c)
 
-	// The foot takes the head with it, so the whole bed is gone. A hand is
-	// a moment's dig in survival, so the head's update is waited on.
 	c.BreakBlock(5, 64, 0)
 	servertest.AwaitBlockUpdate(t, c, 5, 64, 1, 0)
 	c.Settle()
@@ -151,9 +137,6 @@ func TestBrokenBedRespawnFallsBackToWorldSpawn(t *testing.T) {
 	}
 }
 
-// TestForcedRespawnUsesTheStoredRotation checks that a forced /spawnpoint
-// point returns the body a tenth of a block above the cell centre, facing the
-// angles the command stored.
 func TestForcedRespawnUsesTheStoredRotation(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -181,24 +164,16 @@ func TestForcedRespawnUsesTheStoredRotation(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestRespawnLoadsAnUnloadedBedChunk sets a bed spawn, walks the player far
-// enough that the bed's chunk unloads, and checks a death still returns the
-// body to the bed. vanilla: Level.getBlockState
 func TestRespawnLoadsAnUnloadedBedChunk(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
-	// A short view keeps the walk-away's chunk stream small.
 	cfg.ViewDistance, cfg.SimulationDistance = 2, 2
 	srv, c, entityID := servertest.JoinAs(t, cfg, "Sleeper", servertest.OpsListing(t, "Sleeper"))
 
 	servertest.StandABedAndSetTheSpawn(t, srv, c)
 
-	// Walk past the load radius so the bed's chunk is released, and wait for
-	// the release's save to take it out of the world.
 	c.ChatCommand("tp @s 100 64 100")
 	c.Settle()
-	// A moved step triggers the chunk sender, which releases the bed's chunk;
-	// the teleport alone does not.
 	c.StandAt(100.5, 64, 100.5, 0)
 	c.Settle()
 	servertest.UntilTicks(t, srv, 200, "condition", func() bool { return srv.BlockAt(5, 64, 0) == 0 })
@@ -214,13 +189,6 @@ func TestRespawnLoadsAnUnloadedBedChunk(t *testing.T) {
 	c.Disconnect()
 }
 
-// enterWorldDead reads the join sequence of a player whose file says they
-// left on the death screen, reporting their own entity ID. It checks the
-// join carries no Combat Death — the client opens the death screen from the
-// empty health itself — and that the empty bar waits for the chunks: told
-// before them, it would let the client stop waiting for its own chunk while
-// the body is dead and fall through the ground. It finishes the join the way
-// enterWorldAs does.
 func enterWorldDead(c *servertest.Client, name string) int32 {
 	c.T.Helper()
 	var entityID int32
@@ -235,9 +203,6 @@ func enterWorldDead(c *servertest.Client, name string) int32 {
 				c.T.Error("the death-screen join's own body carried the empty bar; Set Health tells it once the chunks are out")
 			}
 		case packetID == protocol.IDPlaySetHealth:
-			// The bar follows the chunk fill, so the client never skipped
-			// waiting for its chunk while the body was dead. Entities of the
-			// world may come between the two.
 			if !loaded {
 				c.T.Error("the death-screen join's empty bar went out before the chunks")
 			}
@@ -258,12 +223,6 @@ func enterWorldDead(c *servertest.Client, name string) int32 {
 	return 0
 }
 
-// TestADeathScreenRejoinStaysDead checks a player who disconnects on the
-// death screen: the next join comes back dead at the spot they fell, the
-// empty health reopening the screen on the client, and the respawn from
-// there stands them up at their spawn rather than the join having quietly
-// raised them alive.
-// vanilla: PlayerList.placeNewPlayer
 func TestADeathScreenRejoinStaysDead(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -272,8 +231,6 @@ func TestADeathScreenRejoinStaysDead(t *testing.T) {
 	c := connect()
 	entityID := c.JoinAs("Revenant")
 
-	// Die away from the world spawn so the spot the body falls at and the
-	// one a respawn returns it to can be told apart.
 	spawn := srv.PlayerPosition("Revenant")
 	c.MoveTo(spawn.X+4, spawn.Y, spawn.Z, 0, 0)
 	c.Settle()
@@ -285,8 +242,6 @@ func TestADeathScreenRejoinStaysDead(t *testing.T) {
 	death := srv.PlayerPosition("Revenant")
 	c.Disconnect()
 
-	// The file kept the empty bar the death left, which is what makes the
-	// next join a death-screen one.
 	root := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Revenant"))
 	if health, _ := nbt.Get[nbt.Float](root, "Health"); health != 0 {
 		t.Fatalf("health on disk after the death-screen leave = %v, want 0", health)
@@ -305,8 +260,6 @@ func TestADeathScreenRejoinStaysDead(t *testing.T) {
 			got.X, got.Z, death.X, death.Z)
 	}
 
-	// And the respawn from the reopened screen returns them to their spawn,
-	// alive.
 	again.PerformRespawn()
 	again.AwaitPlay(protocol.IDPlayRespawn)
 	if got := again.ExpectHealth(); got.Health != 20 {
@@ -320,12 +273,6 @@ func TestADeathScreenRejoinStaysDead(t *testing.T) {
 	again.Disconnect()
 }
 
-// forcedPointScene logs a player in, moves them to dim over an open stone
-// platform at y=64 and sets a forced spawn point there with /spawnpoint, the
-// point's cell and the one above it left as air unless blockAbove says
-// otherwise. It returns the server, the client, the entity ID and the cell.
-// The platform reaches the cell the player stands in, off the point, so the
-// body takes no in_wall hurts while the loop runs on to the kill.
 func forcedPointScene(t *testing.T, name, dim string, blockAbove bool) (*server.Server, *servertest.Client, int32, [3]int32) {
 	t.Helper()
 	srv, c, entityID := servertest.JoinAs(t, servertest.SurvivalTestConfig(), name, servertest.OpsListing(t, name))
@@ -365,10 +312,6 @@ func forcedPointScene(t *testing.T, name, dim string, blockAbove bool) (*server.
 	return srv, c, entityID, [3]int32{x, y, z}
 }
 
-// TestAForcedPointOutsideTheOverworldRespawnsThere checks that a
-// /spawnpoint in the nether or the end brings the body back at that cell in
-// that dimension, with no anchor involved.
-// vanilla: ServerPlayer.findRespawnPositionAndUseSpawnBlock
 func TestAForcedPointOutsideTheOverworldRespawnsThere(t *testing.T) {
 	t.Parallel()
 	for _, dim := range []string{world.NetherName, world.EndName} {
@@ -392,8 +335,6 @@ func TestAForcedPointOutsideTheOverworldRespawnsThere(t *testing.T) {
 	}
 }
 
-// standInEndPortal stands the player's feet in an end portal block in the
-// end, ready for the portal tick to fire.
 func standInEndPortal(t *testing.T, srv *server.Server, c *servertest.Client, name string, x, y, z int32) {
 	t.Helper()
 	c.StandAt(float64(x)+0.5, float64(y), float64(z)+0.5, 0)
@@ -404,10 +345,6 @@ func standInEndPortal(t *testing.T, srv *server.Server, c *servertest.Client, na
 	}
 }
 
-// TestEndPortalExitWithAForcedEndPointTeleportsThere checks that a player
-// past their credits, whose forced point is in the end, is moved to the
-// point rather than left standing in the portal.
-// vanilla: EndPortalBlock.getPortalDestination, ServerPlayer.teleport
 func TestEndPortalExitWithAForcedEndPointTeleportsThere(t *testing.T) {
 	t.Parallel()
 	srv, c, _, at := forcedPointScene(t, "Homebody", world.EndName, false)

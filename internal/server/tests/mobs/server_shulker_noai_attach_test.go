@@ -6,21 +6,16 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Shulker.tick, canStayAt, teleportSomewhere
 func TestNoAIShulkerReattachesButDoesNotTeleport(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
 	servertest.HoldTicks(t, srv)
 	srv.RunLine(`fill -8 99 -8 8 99 8 stone`)
-	// Face 4 is west and nothing is there; the floor can hold it.
 	srv.RunLine(`summon shulker 0.5 100 0.5 {Tags:[floor],AttachFace:4b,NoAI:1b}`)
-	// Lily pad above does not fill its face; the stone to the east does.
 	srv.RunLine(`setblock 7 99 5 minecraft:air`)
 	srv.RunLine(`setblock 7 101 5 minecraft:lily_pad`)
 	srv.RunLine(`setblock 8 100 5 minecraft:stone`)
 	srv.RunLine(`summon shulker 7.5 100 5.5 {Tags:[lily],AttachFace:4b,NoAI:1b}`)
-	// Stone above holds it, but its shell would open down into the scaffolding
-	// at the shulker's own height; the stone to the east is the face.
 	srv.RunLine(`setblock -7 98 5 minecraft:stone`)
 	srv.RunLine(`setblock -7 99 5 minecraft:scaffolding`)
 	srv.RunLine(`setblock -7 101 5 minecraft:stone`)
@@ -40,8 +35,6 @@ func TestNoAIShulkerReattachesButDoesNotTeleport(t *testing.T) {
 		t.Errorf("scaffold face = %d, want east (5)", face)
 	}
 
-	// Floor y=99 supports only cells at y=100; a shulker at y=101 teleports
-	// within a few ticks when it has AI and never when NoAI.
 	srv.RunLine(`summon shulker -4.5 101 -4.5 {Tags:[ai],AttachFace:1b}`)
 	srv.RunLine(`summon shulker 4.5 101 -4.5 {Tags:[still],AttachFace:1b,NoAI:1b}`)
 	var ai, still int32
@@ -64,9 +57,6 @@ func TestNoAIShulkerReattachesButDoesNotTeleport(t *testing.T) {
 	}
 }
 
-// A rider carried into another grid cell blocks a neighbour's opening the
-// same tick, and one carried out of it no longer does.
-// vanilla: ServerLevel.tickPassenger, Shulker.canStayAt
 func TestNoAIShulkerCarriedByCowBlocksNeighbourOpening(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
@@ -74,8 +64,6 @@ func TestNoAIShulkerCarriedByCowBlocksNeighbourOpening(t *testing.T) {
 	srv.RunLine(`fill 6 99 -2 12 99 2 stone`)
 	srv.RunLine(`setblock 11 100 0 minecraft:stone`)
 	srv.RunLine(`summon cow 1.5 98.4 0.5 {NoAI:1b,Passengers:[{id:"minecraft:shulker",NoAI:1b,AttachFace:0b}]}`)
-	// Spawned after the cow so it ticks after its rider is seated. East face
-	// holds the neighbour; its shell opens west over x 9..11.
 	srv.RunLine(`summon shulker 10.5 100 0.5 {Tags:[neighbour],AttachFace:5b,NoAI:1b}`)
 	var neighbour int32
 	for _, id := range srv.MobIDsOfKind("minecraft:shulker") {

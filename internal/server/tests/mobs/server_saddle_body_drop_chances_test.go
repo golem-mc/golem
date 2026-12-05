@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// TestClickFittedSaddleAndBodySaveGuaranteedDropChance: fitting a saddle on a
-// strider or a harness on a happy ghast by use-click writes the slot's
-// guaranteed drop chance (2.0f) in drop_chances.
-// vanilla: Equippable.equipOnTarget, Mob.setGuaranteedDrop
 func TestClickFittedSaddleAndBodySaveGuaranteedDropChance(t *testing.T) {
 	t.Parallel()
 	t.Run("strider saddle", func(t *testing.T) {
@@ -40,10 +36,6 @@ func TestClickFittedSaddleAndBodySaveGuaranteedDropChance(t *testing.T) {
 	})
 }
 
-// TestSummonedSaddleWithoutDropChancesDoesNotDropOnKill: a pig summoned with a
-// saddle in equipment and no drop_chances keeps the default 0.085 chance, so a
-// non-player /kill drops no saddle.
-// vanilla: Mob.dropCustomDeathLoot, DropChances.DEFAULT
 func TestSummonedSaddleWithoutDropChancesDoesNotDropOnKill(t *testing.T) {
 	t.Parallel()
 	srv, _ := wolfScene(t, "Rider")
@@ -58,9 +50,6 @@ func TestSummonedSaddleWithoutDropChancesDoesNotDropOnKill(t *testing.T) {
 	}
 }
 
-// TestClickFittedSaddleDropsOnKill: a pig saddled by a player's click has a
-// guaranteed drop chance and drops its saddle even on a non-player /kill.
-// vanilla: Equippable.equipOnTarget, Mob.dropCustomDeathLoot
 func TestClickFittedSaddleDropsOnKill(t *testing.T) {
 	t.Parallel()
 	srv, c := wolfScene(t, "Rider")

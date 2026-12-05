@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAPunchedLargeFireballFliesAlongTheLookAndChangesOwner checks the blow
-// turns the fireball to the player's look, resets its acceleration and
-// makes the player its owner.
-// vanilla: Player.deflectProjectile, ProjectileDeflection.AIM_DEFLECT
 func TestAPunchedLargeFireballFliesAlongTheLookAndChangesOwner(t *testing.T) {
 	t.Parallel()
 	srv, c := flameScene(t)
@@ -40,8 +36,6 @@ func TestAPunchedLargeFireballFliesAlongTheLookAndChangesOwner(t *testing.T) {
 	}
 }
 
-// thrownOfKind is the entity ID of the first thrown body of the kind in the
-// overworld, 0 when there is none.
 func thrownOfKind(srv *server.Server, kind string) int32 {
 	for _, it := range srv.ThrownInDimension("minecraft:overworld") {
 		if it.Kind == kind {
@@ -51,7 +45,6 @@ func thrownOfKind(srv *server.Server, kind string) int32 {
 	return 0
 }
 
-// nextThrownMotion reads the next Set Entity Motion naming the body.
 func nextThrownMotion(t *testing.T, c *servertest.Client, id int32) (vx, vy, vz float64) {
 	t.Helper()
 	for pid, data := range c.Packets(servertest.ExpectTimeout) {
@@ -67,8 +60,6 @@ func nextThrownMotion(t *testing.T, c *servertest.Client, id int32) (vx, vy, vz 
 	return 0, 0, 0
 }
 
-// ownerOf is the Owner a /data get entity reads off the first body of the
-// type.
 func ownerOf(t *testing.T, srv *server.Server, typ string) string {
 	t.Helper()
 	for _, text := range srv.RunLine("data get entity @e[type=" + typ + ",limit=1] Owner") {
@@ -79,18 +70,13 @@ func ownerOf(t *testing.T, srv *server.Server, typ string) string {
 	return ""
 }
 
-// actorOwner is the Owner /data prints for the player Actor.
 func actorOwner() string {
 	w := servertest.UuidWords(protocol.OfflineUUID("Actor"))
 	return fmt.Sprintf("[I; %d, %d, %d, %d]", w[0], w[1], w[2], w[3])
 }
 
-// upWest is the look of yaw 90, pitch -30: west and up.
 var upWest = [3]float64{-math.Cos(math.Pi / 6), 0.5, 0}
 
-// TestAPunchedWindChargeFliesAlongTheLook checks a breeze's charge, which
-// has no fresh-charge guard, turns at once to the player's look.
-// vanilla: Player.deflectProjectile, EntityTypeTags.REDIRECTABLE_PROJECTILE
 func TestAPunchedWindChargeFliesAlongTheLook(t *testing.T) {
 	t.Parallel()
 	srv, c := flameScene(t)
@@ -109,8 +95,6 @@ func TestAPunchedWindChargeFliesAlongTheLook(t *testing.T) {
 	if math.Abs(vx-upWest[0]) > 0.01 || math.Abs(vy-upWest[1]) > 0.01 || math.Abs(vz) > 0.01 {
 		t.Errorf("the charge flies (%g, %g, %g), want the look (%g, %g, 0)", vx, vy, vz, upWest[0], upWest[1])
 	}
-	// The motion's bundle carries the 0.1 the server now accelerates it by.
-	// vanilla: ServerEntity.sendChanges
 	power := -1.0
 	for pid, data := range c.Packets(servertest.ExpectTimeout) {
 		if pid != protocol.IDPlayProjectilePower {
@@ -127,17 +111,11 @@ func TestAPunchedWindChargeFliesAlongTheLook(t *testing.T) {
 	}
 }
 
-// TestAnArrowTurnsALargeFireball shoots the player's arrow into a hovering
-// fireball: it turns along the player's look and becomes theirs.
-// vanilla: Projectile.onRedirectProjectile
 func TestAnArrowTurnsALargeFireball(t *testing.T) {
 	t.Parallel()
 	shotTurnsFireball(t, "arrow")
 }
 
-// shotTurnsFireball flies the player's shot of the type into a hovering
-// fireball and checks the fireball turns along the player's look and
-// becomes theirs.
 func shotTurnsFireball(t *testing.T, shot string) {
 	t.Helper()
 	srv, c := flameScene(t)

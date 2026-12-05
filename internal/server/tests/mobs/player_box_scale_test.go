@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSelectorBoxFollowsScale: a volume above a half-scale player's head
-// does not match them, one over their body does.
-// vanilla: EntitySelector, Entity.getBoundingBox
 func TestSelectorBoxFollowsScale(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Tiny", servertest.OpsListing(t, "Tiny"))

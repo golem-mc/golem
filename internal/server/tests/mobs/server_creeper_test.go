@@ -10,35 +10,16 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The spider and the creeper tests: the second and third monsters, driven
-// the way the zombie's are — through a real connection, in the flat world
-// the harness grows, where every mob is one the test planted. The spider
-// hunts in the dark and ignores a player it is not struck by in the light,
-// climbs the wall it is pressed against, and drops its loot when a player
-// kills it; the creeper swells when its target comes close, goes up at the
-// end of the fuse — the blast destroying the blocks around it and running
-// the player's hurt pipeline — stops swelling when the target walks
-// out of reach, and lights its fuse at a creeper_igniters item whatever
-// its targets do.
-
 var blastSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).With(
 	protocol.IDPlayWorldEvent, protocol.IDPlaySetEntityMotion, protocol.IDPlayEntityAnimation,
 	protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse).Has
 
-// TestACreeperSwellsAndExplodes walks the whole of a creeper's week over
-// the wire: the fuse begun beside a survival player — the swell direction
-// in its metadata and the priming sound with it — the Explosion packet at
-// the end of the thirty ticks, the blocks around it set to air, the player
-// hurt by the blast through the pipeline, and the body gone without so
-// much as a corpse.
 func TestACreeperSwellsAndExplodes(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
 
 	srv, c, playerID := servertest.JoinAs(t, cfg, "Bystander")
 
-	// A ring of stone at the creeper's own feet level, a block out from
-	// where it will stand: the blast's first food, its crater's chew.
 	stone, ok := registry.FindState("minecraft:stone", nil)
 	if !ok {
 		t.Fatal("the block registry has no stone")
@@ -74,8 +55,6 @@ func TestACreeperSwellsAndExplodes(t *testing.T) {
 	pumpTicks(c, srv, 400, blastSkip, func(id int32, data []byte) bool {
 		switch id {
 		case protocol.IDPlayEntityMetadata:
-			// The crater's drops spawn items whose metadata is no
-			// monster's; only the creeper's own packets are parsed.
 			if protocol.NewReader(data).ReadVarInt() != creeperID {
 				return false
 			}
@@ -131,10 +110,6 @@ func TestACreeperSwellsAndExplodes(t *testing.T) {
 			}
 			removed = true
 		}
-		// The crater: the four stone blocks standing directly beside the
-		// creeper's feet cell are the first cells the rays out of the
-		// centre reach, and the blast's chew on them is what the world
-		// reads back as air.
 		if exploded {
 			blocksGone = 0
 			for _, pos := range [][3]int32{{1, 64, 0}, {3, 64, 0}, {2, 64, 1}, {2, 64, -1}} {
@@ -175,12 +150,6 @@ func TestACreeperSwellsAndExplodes(t *testing.T) {
 	}
 }
 
-// TestFlintAndSteelLightsACreeper checks the igniters on a creeper: flint
-// and steel clicked on one lights the fuse — the swell direction and the
-// ignited boolean up in the metadata, the priming with it — and the blast
-// waits out the vanilla thirty ticks of fuse before it takes the body. The
-// clicker is creative, so the creeper hunts nobody: the lit fuse is the only
-// one running.
 func TestFlintAndSteelLightsACreeper(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -200,13 +169,8 @@ func TestFlintAndSteelLightsACreeper(t *testing.T) {
 		t.Fatalf("spawned creeper's entity ID = %d, want the one SpawnMob reported (%d)", creeper.EntityID, creeperID)
 	}
 
-	// The fuse is stepped by hand rather than on the wall clock: a loop that
-	// catches up after a stall runs its missed ticks back to back, so a blast
-	// can land in the settle tail of a count that has already stopped.
 	srv.StopTick()
 	c.UseOn(creeperID)
-	// The connection reads one packet at a time, so the ping's answer means
-	// the click has lit the fuse before the first stepped tick.
 	c.Settle()
 
 	var (
@@ -219,9 +183,6 @@ func TestFlintAndSteelLightsACreeper(t *testing.T) {
 	record := func(id int32, data []byte) {
 		switch id {
 		case protocol.IDPlayEntityMetadata:
-			// The blast's cobblestone drops carry their stacks in
-			// metadata of their own; only the creeper's state is this
-			// test's.
 			r := protocol.NewReader(data)
 			if r.ReadVarInt() != creeperID {
 				return
@@ -244,8 +205,6 @@ func TestFlintAndSteelLightsACreeper(t *testing.T) {
 			}
 			exploded = true
 		case protocol.IDPlayRemoveEntities:
-			// A removal naming the creeper is the blast's; the drops'
-			// own pickups and merges are background.
 			r := protocol.NewReader(data)
 			for n := r.ReadVarInt(); n > 0; n-- {
 				if r.ReadVarInt() == creeperID {
@@ -254,8 +213,6 @@ func TestFlintAndSteelLightsACreeper(t *testing.T) {
 			}
 		}
 	}
-	// Twenty-nine ticks: the lit fuse swells, but the blast waits for the
-	// thirtieth.
 	srv.TickMobs(29)
 	c.SettleAndCollect(record)
 	if !swelling {

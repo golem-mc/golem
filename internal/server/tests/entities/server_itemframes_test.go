@@ -1,11 +1,5 @@
 package entities
 
-// The item frame tests: the HangingEntityItem's placement on any face
-// including the flat ones, the item and the eight positions a use puts in
-// and turns through, the drop a hit pops out ahead of the frame's own on
-// the second, the comparator's read of the rotation behind a conducting
-// block, and the save that carries a frame across a restart.
-
 import (
 	"bytes"
 	"compress/zlib"
@@ -24,42 +18,28 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// diamondStack is the filled-frame tests' held stack.
 func diamondStack(t *testing.T, count int32) protocol.ItemStack {
 	return servertest.ItemStack(t, "minecraft:diamond", count)
 }
 
-// frameRotation reads until the connection hears a metadata change for the
-// frame, and answers the rotation it carries.
 func frameRotation(t *testing.T, c *servertest.Client, entityID int32) int32 {
 	t.Helper()
 	return servertest.FrameMetadataField(t, c, entityID, protocol.MetadataIndexFrameRotation).VarintVal
 }
 
-// TestItemFramesHangOnAnyFace places frames on a wall, a floor and a
-// ceiling: unlike a painting's item, the frame's accepts the flat faces
-// too, hanging in the cell facing the clicked face whatever way it runs.
-// The spawn names the box's centre and the body angles vanilla's
-// setDirection leaves: the horizontal face's own yaw, and for the flat
-// ones ninety degrees of pitch.
 func TestItemFramesHangOnAnyFace(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
 	actor, watcher, actorEntityID := servertest.PaintingWatchers(t, connect)
 	servertest.BuildPaintingWall(srv, 4, 64, 65, 5, 5)
-	// A lone overhang whose underside carries the ceiling's frame.
 	if !srv.SetBlock(6, 66, 5, servertest.PaintingWallState) {
 		t.Fatal("the overhang's chunk is not loaded")
 	}
 
 	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: servertest.FrameItemID(t, "minecraft:item_frame"), Count: 1})
-	// A block north of the wall, looking at its north face, in reach of the
-	// wall, the wall's top and the overhang's underside.
 	actor.MoveToGround(4.5, 64, 3.5, true)
 	actor.Settle()
 
-	// The north face of the lower wall block: the frame hangs in the cell
-	// in front of it, facing north, whose body yaw is a hundred and eighty.
 	actor.PlaceBlock(4, 64, 5, protocol.FaceNorth)
 	watcher.ExpectFrameSpawn(t, protocol.EntityTypeItemFrame, servertest.WallFrameX, servertest.WallFrameY, servertest.WallFrameZ, 180, 0, protocol.FaceNorth)
 	watcher.ExpectPaintingSound(t, "minecraft:entity.item_frame.place", servertest.WallFrameX, servertest.WallFrameY, servertest.WallFrameZ)
@@ -73,9 +53,6 @@ func TestItemFramesHangOnAnyFace(t *testing.T) {
 		t.Errorf("wall echoes = %v, want the stone and the air", echoes)
 	}
 
-	// The top face of the wall answers with a frame hanging in the cell
-	// above it, near the floor surface, facing up: a bottom-of-cell centre
-	// and ninety degrees of pitch, read back as the 270 the byte carries.
 	actor.PlaceBlock(4, 65, 5, protocol.FaceTop)
 	watcher.ExpectFrameSpawn(t, protocol.EntityTypeItemFrame, 4.5, 66.03125, 5.5, 0, 270, protocol.FaceTop)
 	watcher.ExpectPaintingSound(t, "minecraft:entity.item_frame.place", 4.5, 66.03125, 5.5)
@@ -85,7 +62,6 @@ func TestItemFramesHangOnAnyFace(t *testing.T) {
 		t.Fatalf("the server holds %d frames, want the floor's too", n)
 	}
 
-	// The overhang's bottom face hangs its frame under it, facing down.
 	actor.MoveToGround(6.5, 64, 3.5, true)
 	actor.Settle()
 	actor.PlaceBlock(6, 66, 5, protocol.FaceBottom)
@@ -101,12 +77,6 @@ func TestItemFramesHangOnAnyFace(t *testing.T) {
 	watcher.ExpectPlayerRemoved(actorEntityID, "Actor")
 }
 
-// TestASecondFrameOrAPaintingOnTheSameWallIsRefused covers the coexistence
-// half of the survives check: no painting and no other frame runs across a
-// hung one, so a second frame on the same face, a painting over a frame
-// and a frame over a painting all fail, each consuming the click without
-// taking the item.
-// vanilla: HangingEntity.canCoexist, HangingEntityItem.useOn
 func TestASecondFrameOrAPaintingOnTheSameWallIsRefused(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -122,8 +92,6 @@ func TestASecondFrameOrAPaintingOnTheSameWallIsRefused(t *testing.T) {
 	actor.ExpectBlockAck()
 	actor.ExpectUseEchoes(4, 64, 5, protocol.FaceNorth)
 
-	// The same face again: the second frame's box runs across the first's,
-	// and the click is answered with nothing at all.
 	servertest.HoldTicks(t, srv)
 	actor.PlaceBlock(4, 64, 5, protocol.FaceNorth)
 	actor.SettleKeeping()
@@ -137,8 +105,6 @@ func TestASecondFrameOrAPaintingOnTheSameWallIsRefused(t *testing.T) {
 		t.Errorf("the server holds %d frames, want the one", n)
 	}
 
-	// A kebab over the frame is just as refused: the painting's box runs
-	// across the frame's, so survives fails and useOn hangs nothing.
 	kebab := servertest.PaintingVariantID(t, "minecraft:kebab")
 	if dims := registry.PaintingVariants[kebab]; dims.Width != 1 || dims.Height != 1 {
 		t.Fatalf("kebab is %dx%d, want the 1x1 this test relies on", dims.Width, dims.Height)
@@ -151,8 +117,6 @@ func TestASecondFrameOrAPaintingOnTheSameWallIsRefused(t *testing.T) {
 	}
 	actor.ExpectBlockAck()
 
-	// And the frame over a hung painting, the other direction of the same
-	// check, on the wall's second block.
 	actor.PlaceBlock(4, 65, 5, protocol.FaceNorth)
 	actor.SettleKeeping()
 	servertest.WaitFor(t, srv, 60, func() bool { return srv.PaintingCount() == 1 })
@@ -176,12 +140,6 @@ func TestASecondFrameOrAPaintingOnTheSameWallIsRefused(t *testing.T) {
 	}
 }
 
-// TestGlowItemFramesHoldAndRotateTheirItem puts a stack in a glow
-// frame — its slot kept to one of the stack — and turns it through the
-// eight positions with further uses, the hand held or empty: each turn
-// plays the glow frame's own sound. A creative blow then empties the
-// frame without dropping anything, and the second takes the frame the
-// same way.
 func TestGlowItemFramesHoldAndRotateTheirItem(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -200,7 +158,6 @@ func TestGlowItemFramesHoldAndRotateTheirItem(t *testing.T) {
 		t.Fatalf("the fresh frame holds %+v, want nothing", held)
 	}
 
-	// A stack put in: the frame keeps one of it, whatever the hand holds.
 	actor.SetCreativeSlot(player.HotbarSlot, diamondStack(t, 10))
 	actor.UseOn(hung.EntityID)
 	if got := servertest.FrameItemSlot(t, watcher, hung.EntityID); got.ItemID != diamondStack(t, 1).ItemID || got.Count != 1 {
@@ -208,8 +165,6 @@ func TestGlowItemFramesHoldAndRotateTheirItem(t *testing.T) {
 	}
 	watcher.ExpectPaintingSound(t, "minecraft:entity.glow_item_frame.add_item", servertest.WallFrameX, servertest.WallFrameY, servertest.WallFrameZ)
 
-	// Each further use turns the item one position over, eight in all, the
-	// fourth turn back to the first position's successor.
 	for turn := int32(1); turn <= 8; turn++ {
 		actor.UseOn(hung.EntityID)
 		if got := frameRotation(t, watcher, hung.EntityID); got != turn%8 {
@@ -218,8 +173,6 @@ func TestGlowItemFramesHoldAndRotateTheirItem(t *testing.T) {
 		watcher.ExpectPaintingSound(t, "minecraft:entity.glow_item_frame.rotate_item", servertest.WallFrameX, servertest.WallFrameY, servertest.WallFrameZ)
 	}
 
-	// A creative blow takes the frame's item only: nothing drops, the
-	// frame hangs on, and the second blow takes the frame the same way.
 	actor.Attack(hung.EntityID)
 	if got := servertest.FrameItemSlot(t, watcher, hung.EntityID); !got.Empty() {
 		t.Fatalf("the creative blow left the frame holding %+v, want nothing", got)
@@ -267,10 +220,6 @@ func TestGlowItemFramesHoldAndRotateTheirItem(t *testing.T) {
 	}
 }
 
-// TestASurvivalBlowPopsTheItemAndTheNextBreaksTheFrame is the survival
-// side of the hit: one blow drops the held item with the frame still
-// hanging, and the blow after breaks the frame and lays the frame item
-// behind. The use that filled the frame spends one of the held stack.
 func TestASurvivalBlowPopsTheItemAndTheNextBreaksTheFrame(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -289,8 +238,6 @@ func TestASurvivalBlowPopsTheItemAndTheNextBreaksTheFrame(t *testing.T) {
 		t.Fatalf("the survival placement left the hand holding %+v, want it spent", held)
 	}
 
-	// Two diamonds in hand: one goes in the frame and the other stays
-	// held, the use's cost of the fill visible where the hand is.
 	srv.GiveSlot("Actor", player.HotbarSlot, diamondStack(t, 2))
 	actor.UseOn(hung.EntityID)
 	if got := servertest.FrameItemSlot(t, watcher, hung.EntityID); got.ItemID != diamondStack(t, 1).ItemID || got.Count != 1 {
@@ -301,10 +248,6 @@ func TestASurvivalBlowPopsTheItemAndTheNextBreaksTheFrame(t *testing.T) {
 		t.Fatalf("the hand holds %+v after the use, want the one diamond left of two", held)
 	}
 
-	// The blow pops the diamond out and leaves the frame hung. The actor
-	// steps back out of pickup range first: a loaded run can reach the
-	// second blow after the ten-tick pickup delay, and the pickup's removal
-	// would reach the watcher before the frame's.
 	actor.MoveToGround(4.5, 64, 2.5, true)
 	actor.Settle()
 	actor.Attack(hung.EntityID)
@@ -319,7 +262,6 @@ func TestASurvivalBlowPopsTheItemAndTheNextBreaksTheFrame(t *testing.T) {
 		t.Fatalf("the server holds %d frames after the first blow, want the emptied one", n)
 	}
 
-	// The second blow breaks the frame and lays its own item behind.
 	actor.Attack(hung.EntityID)
 	watcher.ExpectPaintingRemoval(t, hung.EntityID)
 	watcher.ExpectPaintingSound(t, "minecraft:entity.item_frame.break", servertest.WallFrameX, servertest.WallFrameY, servertest.WallFrameZ)
@@ -331,9 +273,6 @@ func TestASurvivalBlowPopsTheItemAndTheNextBreaksTheFrame(t *testing.T) {
 	}
 }
 
-// blinkFrameTestSource drops the redstone block feeding the conductor's
-// dust and puts it back, so the comparator reads its input again: hanging a
-// frame wakes nothing, in vanilla or here.
 func blinkFrameTestSource(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	servertest.Setblock(t, c, 4, 65, 2, "minecraft:air")
@@ -342,18 +281,10 @@ func blinkFrameTestSource(t *testing.T, c *servertest.Client) {
 	c.Settle()
 }
 
-// TestAComparatorReadsAFrameBehindAConductor hangs the frame a comparator
-// reads: on the far side of a conducting block, facing the comparator's
-// way, the cell beyond the block being the one the frame's box lives in.
-// The empty frame reads nothing, a held item reads the rotation plus one,
-// and every turn reaches the comparator through the block.
-// vanilla: ComparatorBlock.getInputSignal, ItemFrame.getAnalogOutput
 func TestAComparatorReadsAFrameBehindAConductor(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
 	servertest.LayComparatorScene(t, c, srv, 5, 64, 0)
-	// The comparator's input cell is a stone, which the frame hangs on
-	// from its far side: the frame's cell is two ahead of the comparator.
 	servertest.Setblock(t, c, 4, 64, 0, "minecraft:stone")
 	c.Settle()
 
@@ -367,8 +298,6 @@ func TestAComparatorReadsAFrameBehindAConductor(t *testing.T) {
 	c.ExpectBlockAck()
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "0")
 
-	// The empty frame is worth nothing; the diamond in it, at its first
-	// position, is worth one.
 	c.SetCreativeSlot(player.HotbarSlot, diamondStack(t, 2))
 	c.UseOn(hung.EntityID)
 	if got := servertest.FrameItemSlot(t, c, hung.EntityID); got.ItemID != diamondStack(t, 1).ItemID {
@@ -376,7 +305,6 @@ func TestAComparatorReadsAFrameBehindAConductor(t *testing.T) {
 	}
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "1")
 
-	// Each turn raises the wire one, and the eighth wraps it back to one.
 	for turn := 1; turn <= 7; turn++ {
 		c.UseOn(hung.EntityID)
 		if got := frameRotation(t, c, hung.EntityID); got != int32(turn) {
@@ -390,8 +318,6 @@ func TestAComparatorReadsAFrameBehindAConductor(t *testing.T) {
 	}
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "1")
 
-	// The blow that pops the diamond takes the wire back to nothing, the
-	// change reaching the comparator the way the turns did.
 	c.Attack(hung.EntityID)
 	if got := servertest.FrameItemSlot(t, c, hung.EntityID); !got.Empty() {
 		t.Fatal("the blow left the frame holding the diamond")
@@ -400,11 +326,6 @@ func TestAComparatorReadsAFrameBehindAConductor(t *testing.T) {
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "0")
 }
 
-// TestAnItemFrameSurvivesARestart hangs one, fills it and turns the item,
-// saves the world, and stands a server back up on it: the entity file
-// holds the anchor cell, the direction, the item and its rotation — all
-// the vanilla ItemFrame.addAdditionalSaveData writes — and the frame
-// comes back hung, filled and turned to the same place.
 func TestAnItemFrameSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -438,7 +359,6 @@ func TestAnItemFrameSurvivesARestart(t *testing.T) {
 	srv.FlushMobs()
 	srv.Shutdown()
 
-	// On disk the compound is the vanilla one.
 	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:item_frame", func(compound nbt.Compound) {
 		identity, ok := nbt.Get[nbt.IntArray](compound, "UUID")
 		if !ok || len(identity) != 4 {
@@ -479,8 +399,6 @@ func TestAnItemFrameSurvivesARestart(t *testing.T) {
 		}
 	})
 
-	// A restarted server hangs the frame back where it was, with the item
-	// and the turn the save carried.
 	restarted := *cfg
 	againSrv, reconnect := servertest.Start(t, &restarted)
 	again := reconnect()
@@ -505,10 +423,6 @@ func TestAnItemFrameSurvivesARestart(t *testing.T) {
 	}
 }
 
-// TestAFixedFrameKeepsHangingWithoutSupport reloads a frame its save marks
-// Fixed and Invisible: the invisible bit rides its metadata flags, the
-// wall's loss cannot take it down — Fixed defeats the survives check the
-// wall answers — and the use that would turn its item is refused.
 func TestAFixedFrameKeepsHangingWithoutSupport(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -537,8 +451,6 @@ func TestAFixedFrameKeepsHangingWithoutSupport(t *testing.T) {
 	srv.FlushMobs()
 	srv.Shutdown()
 
-	// The save edit a fixed, invisible frame would have come with: the two
-	// flags set over the frame the test hung.
 	editFrameEntity(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:item_frame", func(compound nbt.Compound) {
 		compound["Fixed"] = nbt.Byte(1)
 		compound["Invisible"] = nbt.Byte(1)
@@ -561,8 +473,6 @@ func TestAFixedFrameKeepsHangingWithoutSupport(t *testing.T) {
 		t.Fatalf("the restored frame holds nothing, want the diamond it was saved with")
 	}
 
-	// The wall goes; the fixed frame stays the way it was, whatever the
-	// recheck the loss runs and the survives poll think of it.
 	again.MoveToGround(3.5, 64, 4.5, true)
 	again.Settle()
 	again.BreakBlock(4, 64, 5)
@@ -575,7 +485,6 @@ func TestAFixedFrameKeepsHangingWithoutSupport(t *testing.T) {
 		t.Errorf("the survives poll took the fixed frame down: %d frames left", n)
 	}
 
-	// The use is refused: no turn, no sound, the item kept as saved.
 	again.SetCreativeSlot(player.HotbarSlot, diamondStack(t, 2))
 	again.UseOn(back.EntityID)
 	again.ExpectNoneWithinTicks(againSrv, 10,
@@ -584,8 +493,6 @@ func TestAFixedFrameKeepsHangingWithoutSupport(t *testing.T) {
 		t.Fatalf("the uses changed the fixed frame's world: %d frames left", n)
 	}
 
-	// A creative blow still takes it — the one hurt the Fixed flag cannot
-	// refuse — and lays nothing behind it.
 	again.Attack(back.EntityID)
 	removed, sound, dropped := false, false, false
 	again.ReadTicks(againSrv, 60, func(packetID int32, data []byte) bool {
@@ -621,9 +528,6 @@ func TestAFixedFrameKeepsHangingWithoutSupport(t *testing.T) {
 	}
 }
 
-// TestAnExplosionBreaksAFrameAndDropsBothItems primes a TNT beside a
-// filled frame: the blast's hurt breaks the frame whatever the falloff,
-// and the drops lay both the frame item and the held one.
 func TestAnExplosionBreaksAFrameAndDropsBothItems(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -647,15 +551,10 @@ func TestAnExplosionBreaksAFrameAndDropsBothItems(t *testing.T) {
 		t.Fatal("the frame's slot stayed empty after the use")
 	}
 
-	// The actor stands in pickup reach of the drops, so they live only
-	// until their pickup delay runs out (10 ticks): hold the loop so the
-	// drops are read after every tick, not after a backlog's burst.
 	servertest.HoldTicks(t, srv)
 	if id := srv.SpawnTNT(4.5, 64, 1.5, 1); id == 0 {
 		t.Fatal("the TNT never stood up")
 	}
-	// The frame leaves the count the moment it is removed, before the
-	// drops are laid, so wait on the drops themselves, not the count.
 	var drops map[string]bool
 	servertest.WaitForTicks(t, srv, 5, func() bool {
 		drops = map[string]bool{}
@@ -673,16 +572,11 @@ func TestAnExplosionBreaksAFrameAndDropsBothItems(t *testing.T) {
 		t.Fatalf("the server holds %d frames after the blast, want none", n)
 	}
 
-	// The blast laid the frame's own item and the diamond it held.
 	if !drops["minecraft:glow_item_frame"] || !drops["minecraft:diamond"] {
 		t.Errorf("the blast laid %v, want both the glow frame and the diamond", drops)
 	}
 }
 
-// TestAnArrowPopsAFrameItemThenBreaksTheFrame shoots a filled frame: the
-// shaft's hurt is the same a blow's is, dropping the held item and leaving
-// the frame for the second shot. The arrows die on the hits.
-// vanilla: ItemFrame.hurtServer, BlockAttachedEntity.hurtServer
 func TestAnArrowPopsAFrameItemThenBreaksTheFrame(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -703,13 +597,9 @@ func TestAnArrowPopsAFrameItemThenBreaksTheFrame(t *testing.T) {
 		t.Fatal("the frame's slot stayed empty after the use")
 	}
 
-	// The shaft's line must miss the shooters: the actor steps out of it
-	// before the bow works.
 	actor.MoveToGround(2.5, 64, 3.5, true)
 	actor.Settle()
 
-	// The first arrow meets the frame's box ahead of the wall behind it,
-	// and its hurt pops the item the way a blow's does.
 	if id := srv.ShootArrow(4.5, 64.5, 1.5, 0, 0, 10); id == 0 {
 		t.Fatal("the arrow never flew")
 	}
@@ -723,9 +613,6 @@ func TestAnArrowPopsAFrameItemThenBreaksTheFrame(t *testing.T) {
 		t.Fatalf("the server holds %d frames after the first shot, want the emptied one", n)
 	}
 
-	// The second takes the frame down: the removal out of every view, the
-	// break sound, and the frame item laid — the spent shaft's own
-	// removal rides the same window.
 	servertest.HoldTicks(t, srv)
 	if id := srv.ShootArrow(4.5, 64.5, 1.5, 0, 0, 10); id == 0 {
 		t.Fatal("the arrow never flew")
@@ -781,8 +668,6 @@ func TestAnArrowPopsAFrameItemThenBreaksTheFrame(t *testing.T) {
 	}
 }
 
-// editFrameEntity rewrites a frame's compound of a chunk's entity file, the
-// region-file edit the persistence tests use.
 func editFrameEntity(t *testing.T, level string, pos world.ChunkPos, id string, edit func(nbt.Compound)) {
 	t.Helper()
 	servertest.EditChunkRecord(t, servertest.EntityRegionPath(level, pos), pos, func(record []byte) []byte {
@@ -830,9 +715,6 @@ func editFrameEntity(t *testing.T, level string, pos world.ChunkPos, id string, 
 	})
 }
 
-// placeFrameWithData places an item frame item carrying entity_data of the
-// type given and returns the placing wall's server and the watcher's flags
-// byte of the hung frame (0 when the frame's metadata carries none).
 func placeFrameWithData(t *testing.T, typ int32, data nbt.Compound) (*server.Server, uint8) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())

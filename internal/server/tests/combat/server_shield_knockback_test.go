@@ -8,13 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// What a shield-blocked hit does to the holder's movement, against the same
-// hit unblocked. vanilla: LivingEntity.hurtServer, applyItemBlocking
-
-// TestAnUnblockedZombieBlowShovesTheVictimAndTellsItsClient is the unshielded
-// side: the hurt's knockback away from the zombie reaches the victim as
-// Set Entity Motion after travel ages it.
-// vanilla: LivingEntity.dealDefaultKnockback, ServerEntity.sendChanges
 func TestAnUnblockedZombieBlowShovesTheVictimAndTellsItsClient(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -52,12 +45,6 @@ func TestAnUnblockedZombieBlowShovesTheVictimAndTellsItsClient(t *testing.T) {
 	}
 }
 
-// TestFullyBlockedHitLeavesNoVelocity: a zombie's blow the shield blocks
-// leaves nothing in the holder's movement, so a blow from behind the tick
-// after sends one stepped knockback away from it. The window the blocked
-// blow opened is cleared first: within it vanilla would soften the second
-// blow to no knockback at all.
-// vanilla: LivingEntity.hurtServer (fullyBlocked), LivingEntity.knockback
 func TestFullyBlockedHitLeavesNoVelocity(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -65,7 +52,6 @@ func TestFullyBlockedHitLeavesNoVelocity(t *testing.T) {
 	servertest.FreezeUntilHeld(t, srv)
 	c := shieldBlocker(t, connect, srv, "Blocker")
 	servertest.HoldTicks(t, srv)
-	// Past the block delay: a shield just raised blocks nothing yet.
 	c.PumpTicks(srv, 6, func(int32, []byte) bool { return false })
 	front := srv.SpawnMob("minecraft:zombie", 0.5, 64, 1.5)
 	behind := srv.SpawnMob("minecraft:zombie", 0.5, 64, -0.5)

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: AbstractArrow.stepMoveAndHit, ProjectileUtil.getManyEntityHitResult
 func TestAnArrowReflectsAtVanillasDistanceFromAClosedShulker(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -47,8 +46,6 @@ func TestAnArrowReflectsAtVanillasDistanceFromAClosedShulker(t *testing.T) {
 			return false
 		})
 		if tick == 6 {
-			// The margin is 0.2 on this tick. The client must receive both
-			// the hit location and reversed motion before the usual 20-tick update.
 			hitTold = reversed && math.Abs(toldZ-(4.5+float64(float32(0.2)))) < 1.0/4096
 		}
 	}
@@ -70,8 +67,6 @@ func TestAnArrowReflectsAtVanillasDistanceFromAClosedShulker(t *testing.T) {
 		t.Fatalf("arrows = %v, want the reflected arrow", arrows)
 	}
 	a := arrows[0]
-	// Captured from the real vanilla client after the same shot, translated
-	// from (150.5,100,155.5); movement packets quantize to 1/4096 block.
 	if math.Abs(a.X-4.1) > 1.0/4096 || math.Abs(a.Y-65.5) > 1.0/4096 || math.Abs(a.Z-5.31787109375) > 1.0/4096 {
 		t.Errorf("reflected position = (%v,%v,%v), want (4.1,65.5,5.31787109375)", a.X, a.Y, a.Z)
 	}

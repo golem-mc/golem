@@ -10,13 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ridePool is a pool dropping item when entity's compound matches snbt.
 func ridePool(entity, snbt, item string) string {
 	return `{"rolls":1,"condition":{"type":"minecraft:entity_properties","entity":"` + entity +
 		`","predicate":{"minecraft:nbt":"` + snbt + `"}},"entries":[{"type":"minecraft:item","name":"minecraft:` + item + `"}]}`
 }
 
-// rideItems counts the overworld's dropped items by name.
 func rideItems(srv *server.Server) map[string]int32 {
 	got := map[string]int32{}
 	for _, it := range srv.ItemsInDimension("minecraft:overworld") {
@@ -25,10 +23,6 @@ func rideItems(srv *server.Server) map[string]int32 {
 	return got
 }
 
-// TestAPackLootTableReadsTheKillersRideAndPearls checks an attacking-player
-// NBT predicate on foot, on a pig and directly in a minecart. The pack layer
-// is process-wide, so the subtests run in sequence.
-// vanilla: ContextNbtProvider.EntitySource.get, ServerPlayer.addAdditionalSaveData
 func TestAPackLootTableReadsTheKillersRideAndPearls(t *testing.T) {
 	t.Run("pig", func(t *testing.T) {
 		checkPackLootReadsRideAndPearls(t, "pig")
@@ -85,11 +79,6 @@ func checkPackLootReadsRideAndPearls(t *testing.T, mount string) {
 	}
 }
 
-// TestAPackChestLootReadsTheOpenersRideAtOnce opens a loot chest with the
-// loop held, right after mounting and again right after dismounting: the
-// roll reads the opener's RootVehicle as it is at the open, not as the last
-// tick saw it.
-// vanilla: RandomizableContainer.unpackLootTable, EntityNbtPredicate
 func TestAPackChestLootReadsTheOpenersRideAtOnce(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := servertest.MobTestConfig()

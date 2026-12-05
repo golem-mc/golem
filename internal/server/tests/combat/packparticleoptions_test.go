@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A pack's spawn_particles effect keeps the options of a dust particle.
-// vanilla: SpawnParticlesEffect.CODEC, ParticleTypes.STREAM_CODEC
 func TestPackSpawnParticlesDustOptions(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	effect := `{"type":"minecraft:spawn_particles","particle":{"type":"minecraft:dust","color":[1.0,0.0,0.0],"scale":1.0},

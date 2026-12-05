@@ -10,17 +10,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// farWatchers joins a near player at the origin and a far one east of them,
-// both on a short view distance so the far one's tracking range and ear
-// shot stop before the near body. The loop is held.
 func farWatchers(t *testing.T, farX float64) (srv *server.Server, near, far *servertest.Client) {
 	t.Helper()
 	srv, near, far, _ = farWatchersWith(t, farX)
 	return srv, near, far
 }
 
-// farWatchersWith is farWatchers that also hands back the connector, for the
-// cases that need a further player.
 func farWatchersWith(t *testing.T, farX float64) (srv *server.Server, near, far *servertest.Client, connect func() *servertest.Client) {
 	t.Helper()
 	cfg := servertest.BowTestConfig()
@@ -35,9 +30,6 @@ func farWatchersWith(t *testing.T, farX float64) (srv *server.Server, near, far 
 	return srv, near, far, connect
 }
 
-// entityNews is the entity a Damage Event, Hurt Animation, Entity Event,
-// Set Entity Motion or Set Entity Metadata packet is about; ok is false for
-// any other packet.
 func entityNews(id int32, data []byte) (entityID int32, ok bool) {
 	r := protocol.NewReader(data)
 	switch id {
@@ -50,14 +42,11 @@ func entityNews(id int32, data []byte) (entityID int32, ok bool) {
 	return 0, false
 }
 
-// farNews counts the news packets a client was sent about some entities, by
-// packet ID, and the sound effects it was sent.
 type farNews struct {
 	byPacket map[int32]int
 	sounds   int
 }
 
-// readNews runs ticks on c and counts what it is sent about the entities.
 func readNews(c *servertest.Client, srv *server.Server, ticks int, about ...int32) farNews {
 	c.T.Helper()
 	n := farNews{byPacket: map[int32]int{}}
@@ -73,8 +62,6 @@ func readNews(c *servertest.Client, srv *server.Server, ticks int, about ...int3
 	return n
 }
 
-// expectNoNews fails if the far player was sent any packet about the
-// entities, or any sound, since it last read.
 func expectNoNews(t *testing.T, srv *server.Server, far *servertest.Client, about ...int32) {
 	t.Helper()
 	got := readNews(far, srv, 0, about...)
@@ -83,11 +70,6 @@ func expectNoNews(t *testing.T, srv *server.Server, far *servertest.Client, abou
 	}
 }
 
-// TestAFireworkBurstTellsItsHitToTheBodysWatchersAlone bursts a rocket beside
-// a cow: the near player is sent the burst's entity event and the cow's
-// damage event, knockback and health, and the far player, who never saw
-// either body, none of them.
-// vanilla: ServerLevel.broadcastEntityEvent, ChunkMap.TrackedEntity.sendToTrackingPlayers
 func TestAFireworkBurstTellsItsHitToTheBodysWatchersAlone(t *testing.T) {
 	t.Parallel()
 	srv, near, far := farWatchers(t, 120.5)
@@ -95,7 +77,6 @@ func TestAFireworkBurstTellsItsHitToTheBodysWatchersAlone(t *testing.T) {
 	if !ok {
 		t.Fatal("the block registry has no minecraft:stone")
 	}
-	// The ceiling stalls the rise within reach of the cow.
 	srv.SetBlock(5, 65, 5, stone)
 	cow := srv.SpawnMob("minecraft:cow", 7.5, 64, 5.5)
 	srv.SetMobNoAI(cow)
@@ -111,10 +92,6 @@ func TestAFireworkBurstTellsItsHitToTheBodysWatchersAlone(t *testing.T) {
 	expectNoNews(t, srv, far, cow, rocket.ID)
 }
 
-// TestAnArrowHitTellsTheMobsWatchersAlone shoots a cow in sight of the near
-// player: its damage event, flinch, knockback and health reach the near
-// player and not the far one.
-// vanilla: AbstractArrow.onHitEntity, ChunkMap.TrackedEntity.sendToTrackingPlayers
 func TestAnArrowHitTellsTheMobsWatchersAlone(t *testing.T) {
 	t.Parallel()
 	srv, near, far := farWatchers(t, 120.5)
@@ -132,10 +109,6 @@ func TestAnArrowHitTellsTheMobsWatchersAlone(t *testing.T) {
 	expectNoNews(t, srv, far, cow)
 }
 
-// TestAFireworkLaunchSoundStopsAtItsRange launches a rocket with a player
-// beside it and one past the sound's forty-eight blocks that still sees the
-// rocket itself: only the first hears the launch.
-// vanilla: FireworkRocketEntity.tick, ServerLevel.playSeededSound
 func TestAFireworkLaunchSoundStopsAtItsRange(t *testing.T) {
 	t.Parallel()
 	srv, near, far := farWatchers(t, 60.5)
@@ -147,8 +120,6 @@ func TestAFireworkLaunchSoundStopsAtItsRange(t *testing.T) {
 	expectNoNews(t, srv, far)
 }
 
-// burstBesideACow stalls a rocket under a ceiling at the near player's side
-// and lets it burst beside a cow, returning the two bodies' IDs.
 func burstBesideACow(t *testing.T, srv *server.Server) (cow, rocket int32) {
 	t.Helper()
 	stone, ok := registry.BlockStates["minecraft:stone"]

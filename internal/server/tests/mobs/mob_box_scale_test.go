@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Entity.refreshDimensions, LivingEntity.onAttributeUpdated, AgeableMob.onSyncedDataUpdated
 func TestMobSelectorBoxFollowsAgeAndScale(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))

@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestMobDefaultAttributes: the base attributes of the kinds whose defaults
-// came from the wrong supplier.
-// vanilla: Mob.createMobAttributes, Monster.createMonsterAttributes,
-// Hoglin.createAttributes, EnderDragon.createAttributes, Giant.createAttributes
 func TestMobDefaultAttributes(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -57,9 +53,6 @@ func TestMobDefaultAttributes(t *testing.T) {
 	}
 }
 
-// TestWitherSkeletonSpawnedPlainAttackDamage: finalizeSpawn raises the base to
-// 4 for a summon without NBT (the stone sword adds its modifier on top).
-// vanilla: WitherSkeleton.finalizeSpawn
 func TestWitherSkeletonSpawnedPlainAttackDamage(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

@@ -14,18 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The persistence of the saved kinds that are not mobs: the item entities,
-// the arrows, the experience orbs, the primed TNT and the falling blocks the
-// mobs' chunk entity files keep beside them. The tests drive real connections the
-// way the rest of the package's do — a thing put into the world, the world
-// saved or the player gone, a restart or a reload, and the thing back with
-// the state it left with — and, where the wire cannot say it, the entity
-// file read back the way the game reads it.
-
-// TestAnItemSurvivesARestart checks the item entities' persistence: a stack
-// thrown on the ground is written into its chunk's entity file the vanilla
-// way — the stack it holds, the age it has lived, the pickup delay it waits
-// behind — and a restarted server stands it back up with all of it.
 func TestAnItemSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -46,10 +34,6 @@ func TestAnItemSurvivesARestart(t *testing.T) {
 	srv.GiveSlot("Keeper", player.HotbarSlot, protocol.ItemStack{ItemID: diamond, Count: 2})
 	c.DropKey(true)
 
-	// The throw's own arrival, with the identity the file is to keep. The
-	// player steps away from it at once, out of reach of the pickup its
-	// two-second delay ends — the item is this test's to keep on the
-	// ground.
 	dropped := c.AwaitSpawn(protocol.EntityTypeItem)
 	c.MoveTo(20.5, 64, 20.5, 0, 0)
 	c.Settle()
@@ -57,9 +41,6 @@ func TestAnItemSurvivesARestart(t *testing.T) {
 	srv.FlushMobs()
 	srv.Shutdown()
 
-	// On disk the compound is the vanilla one: an id, the stack under the
-	// Item key the stack codec reads, and the age and the pickup delay as
-	// the shorts the game keeps them as.
 	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:item", func(compound nbt.Compound) {
 		identity, ok := nbt.Get[nbt.IntArray](compound, "UUID")
 		if !ok {
@@ -108,7 +89,6 @@ func TestAnItemSurvivesARestart(t *testing.T) {
 		}
 	})
 
-	// And a restarted server stands it back up, stack and all.
 	restarted := *cfg
 	againSrv, reconnect := servertest.Start(t, &restarted)
 	again := reconnect()
@@ -139,10 +119,6 @@ func TestAnItemSurvivesARestart(t *testing.T) {
 	}
 }
 
-// TestAStuckArrowSurvivesARestart checks the arrows': a shaft stood in the
-// ground is written into its chunk's entity file — the life it counts, the
-// shake of its arrival, who may pick it up, the damage it carries — and a
-// restarted server stands it back up in the ground where it was.
 func TestAStuckArrowSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -161,8 +137,6 @@ func TestAStuckArrowSurvivesARestart(t *testing.T) {
 	srv.FlushMobs()
 	srv.Shutdown()
 
-	// On disk the compound is the vanilla one: in the ground, its arrival
-	// long settled, the pickup rule and the base damage the shot carries.
 	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:arrow", func(compound nbt.Compound) {
 		if inGround, ok := nbt.Get[nbt.Byte](compound, "inGround"); !ok || inGround == 0 {
 			t.Errorf("inGround = %v, %v; want 1", inGround, ok)
@@ -182,8 +156,6 @@ func TestAStuckArrowSurvivesARestart(t *testing.T) {
 		if crit, ok := nbt.Get[nbt.Byte](compound, "crit"); !ok || crit != 0 {
 			t.Errorf("crit = %v, %v; want 0", crit, ok)
 		}
-		// The block it hit, vanilla's lastState: the ground the shaft
-		// stands out of, not the air its own position is in.
 		inBlock := compound["inBlockState"]
 		if name, _ := registry.BlockStateOf(inBlock); name != "minecraft:stone" {
 			t.Errorf("inBlockState = %v, want the stone it stands in", inBlock)
@@ -200,8 +172,6 @@ func TestAStuckArrowSurvivesARestart(t *testing.T) {
 		}
 	})
 
-	// And the restarted server stands it back up, in the ground where it
-	// was, pickable by the rule it was saved with.
 	restarted := *cfg
 	_, reconnect := servertest.Start(t, &restarted)
 	again := reconnect()
@@ -224,10 +194,6 @@ func TestAStuckArrowSurvivesARestart(t *testing.T) {
 	}
 }
 
-// TestAnOrbSurvivesARestart checks the experience orbs': an orb lying in
-// the world is written into its chunk's entity file — the worth of one of
-// its pickups and the count of the pickups still in it, the age of its life
-// — and a restarted server stands it back up worth what it was.
 func TestAnOrbSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -235,8 +201,6 @@ func TestAnOrbSurvivesARestart(t *testing.T) {
 
 	srv, c := servertest.Join(t, cfg, "Keeper")
 
-	// Far enough from the player that the orb's own follow never reaches
-	// them, near enough that the chunk they load keeps it standing.
 	srv.SpawnOrb(-14.5, 65, 14.5, 7)
 	float := c.AwaitSpawn(protocol.EntityTypeExperienceOrb)
 
@@ -280,12 +244,6 @@ func TestAnOrbSurvivesARestart(t *testing.T) {
 	}
 }
 
-// TestPrimedTNTSurvivesARestart checks the primed TNT's: a lit block is
-// written into its chunk's entity file with the fuse it has left to burn,
-// and a restarted server stands it back up mid-burn — the fuse the file
-// said, and the blast at the end of it. Both servers run on a step clock, so
-// the fuse burns down only where the test steps it: a busy machine lagging
-// the save or the join cannot burn the ticks out from under either one.
 func TestPrimedTNTSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -297,10 +255,6 @@ func TestPrimedTNTSurvivesARestart(t *testing.T) {
 		s.SetKeepAlive(time.Hour, time.Hour)
 	})
 
-	// A hundred ticks of fuse, twenty-five of them spent before the save: the
-	// fuse the file is written with is the one the step clock left, never one
-	// a slow machine let pass. Twenty-five rather than twenty leaves a fuse
-	// off the default of eighty, which the spawn's metadata leaves out.
 	srv.SpawnTNT(20.5, 64, 20.5, 100)
 	burn := c.AwaitSpawn(protocol.EntityTypeTnt)
 	servertest.StepTicks(t, srv, clock, 25)
@@ -327,16 +281,12 @@ func TestPrimedTNTSurvivesARestart(t *testing.T) {
 		}
 	})
 
-	// The restarted server lights it again mid-burn, at the fuse the file
-	// said, and the blast comes at the end of it — on the second step clock
-	// too, so the join and the blast land where the test steps them.
 	restarted := *cfg
 	clock2 := servertest.NewStepClock()
 	srv2, again := servertest.Join(t, &restarted, "Keeper", func(s *server.Server) {
 		s.SetTickClock(clock2, nil)
 		s.SetKeepAlive(time.Hour, time.Hour)
 	})
-	// The saved chunk's entities wake on a tick, not in the join itself.
 	servertest.StepTicks(t, srv2, clock2, 2)
 
 	back := again.AwaitSpawn(protocol.EntityTypeTnt)
@@ -349,19 +299,10 @@ func TestPrimedTNTSurvivesARestart(t *testing.T) {
 		t.Errorf("the restored TNT burns for %d, want the %d it was saved with",
 			entry.VarintVal, savedFuse)
 	}
-	// The blast, at the end of the fuse the file said.
 	servertest.StepTicks(t, srv2, clock2, int(savedFuse)+2)
 	again.AwaitPlay(protocol.IDPlayExplosion)
 }
 
-// TestABabyMobIsSavedInTheStateItsKindKeepsAndReturnsOne takes the
-// persistence of the baby state into it, each kind's state kept the way
-// its vanilla read keeps it: a cow made a baby is written out with the age
-// the state is — the minus twenty thousand four hundred the growing counts
-// up from, under the Age the animal's compound keeps — and a zombie made a
-// baby with the IsBaby boolean the zombie's compound keeps instead. The
-// bodies the files give back are those babies still, the metadata their
-// returns show the flag on.
 func TestABabyMobIsSavedInTheStateItsKindKeepsAndReturnsOne(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -375,17 +316,11 @@ func TestABabyMobIsSavedInTheStateItsKindKeepsAndReturnsOne(t *testing.T) {
 		t.Error("the grown cow's spawn metadata carried the baby flag")
 	}
 
-	// The zombie beside it, its baby-ness the boolean the vanilla zombie
-	// keeps instead of the age the animals count up by. Both stand up
-	// before either is made a baby: the metadata the change broadcasts
-	// would otherwise land among the zombie's spawn packets.
 	zombieID := srv.SpawnMob("minecraft:zombie", 7.5, 64, 7.5)
 	c.ExpectMobSpawn(protocol.EntityTypeZombie)
 	srv.SetMobBaby(cowID, true)
 	srv.SetMobBaby(zombieID, true)
 
-	// Leaving takes the chunks away and the tick writes the mob standing
-	// in the out-of-world chunk into its entity file.
 	c.Disconnect()
 	servertest.WaitFor(t, srv, 100, func() bool { return srv.MobCount() == 0 })
 	srv.FlushMobs()
@@ -395,8 +330,6 @@ func TestABabyMobIsSavedInTheStateItsKindKeepsAndReturnsOne(t *testing.T) {
 		if !ok {
 			t.Error("the saved cow has no Age")
 		} else if age < -24000 || age > -23000 {
-			// The baby grows a tick at a time from the -24000 it was made
-			// at until its chunk goes, so a few ticks' growth is saved.
 			t.Errorf("saved Age = %d, want the -24000 the baby counts up from, grown by the few ticks it lived", age)
 		}
 	})
@@ -412,9 +345,6 @@ func TestABabyMobIsSavedInTheStateItsKindKeepsAndReturnsOne(t *testing.T) {
 		}
 	})
 
-	// Back in, the bodies the files kept are the babies they were: the
-	// metadata their returns show the flag on, and the herd the server
-	// holds babies in.
 	second := connect()
 	second.Login("Keeper")
 	second.Configure()
@@ -441,11 +371,6 @@ func TestABabyMobIsSavedInTheStateItsKindKeepsAndReturnsOne(t *testing.T) {
 	}
 }
 
-// TestALitCreeperIsSavedLitAndComesBackLit lights a creeper with a flint
-// and steel, saves the world under it and restarts: the compound carries
-// vanilla's ignited boolean, and the creeper the restart stands up comes
-// back lit — the flag in the metadata it is shown with, the fuse it brought
-// home running to the blast on its own.
 func TestALitCreeperIsSavedLitAndComesBackLit(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -460,14 +385,9 @@ func TestALitCreeperIsSavedLitAndComesBackLit(t *testing.T) {
 	}
 	srv.GiveSlot("Keeper", player.HotbarSlot, protocol.ItemStack{ItemID: flintID, Count: 1})
 
-	// The creeper stands an arm past the swell's own three blocks, so the
-	// lighting is the only fuse this click can begin.
 	creeperID := srv.SpawnMob("minecraft:creeper", 4.0, 64, 0.5)
 	c.ExpectMobSpawn(protocol.EntityTypeCreeper)
 
-	// The loop is stopped before the click and the ticks are stepped by hand,
-	// so a stalled loop cannot catch up through the fuse's thirty ticks
-	// ahead of the save.
 	srv.StopTick()
 	c.UseOn(creeperID)
 	c.Settle()
@@ -497,11 +417,6 @@ func TestALitCreeperIsSavedLitAndComesBackLit(t *testing.T) {
 	})
 	srv.Shutdown()
 
-	// The restarted world stands the creeper back up lit. Its loop stays
-	// stopped until the join is read through: the chunk's wake runs on the
-	// tick, so nothing stands up into the join and no fuse carries a blast
-	// into the join's own reads. The first tick after stands the creeper
-	// up, its spawn and metadata ahead of the blast the fuse ends in.
 	restarted := *cfg
 	restartedSrv, reconnect := servertest.Start(t, &restarted)
 	restartedSrv.StopTick()
@@ -519,8 +434,6 @@ func TestALitCreeperIsSavedLitAndComesBackLit(t *testing.T) {
 	again.AwaitPlay(protocol.IDPlayExplosion)
 }
 
-// positionOfTag reads the Pos list of a saved entity's compound as the three
-// doubles a file keeps a position in.
 func positionOfTag(t *testing.T, compound nbt.Compound) (x, y, z float64) {
 	t.Helper()
 	pos, ok := nbt.Get[nbt.List](compound, "Pos")

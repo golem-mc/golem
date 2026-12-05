@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// savedRider is a minimal mob compound for a vehicle's Passengers list.
 func savedRider(id string, uuidWords nbt.Tag, x, y, z float64) nbt.Compound {
 	return nbt.Compound{
 		"id":   nbt.String(id),
@@ -23,7 +22,6 @@ func savedRider(id string, uuidWords nbt.Tag, x, y, z float64) nbt.Compound {
 	}
 }
 
-// savedVehicle is a vehicle compound nesting one rider.
 func savedVehicle(id string, uuidWords nbt.Tag, x, y, z float64, rider nbt.Compound) nbt.Compound {
 	c := savedRider(id, uuidWords, x, y, z)
 	delete(c, "Health")
@@ -31,7 +29,6 @@ func savedVehicle(id string, uuidWords nbt.Tag, x, y, z float64, rider nbt.Compo
 	return c
 }
 
-// passengerIDs is the ids of the compounds a saved vehicle nests.
 func passengerIDs(compound nbt.Compound) []string {
 	list, _ := nbt.Get[nbt.List](compound, "Passengers")
 	var ids []string
@@ -44,17 +41,12 @@ func passengerIDs(compound nbt.Compound) []string {
 	return ids
 }
 
-// TestASavedMinecartAndBoatWakeWithTheirRiders: a cart and a boat planted
-// with a mob nested in their Passengers wake with it seated, and the save
-// nests it again rather than dropping it.
-// vanilla: EntityType.loadPassengersRecursive, Entity.addSaveData
 func TestASavedMinecartAndBoatWakeWithTheirRiders(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
 	cfg.LevelName = t.TempDir()
 	cart := savedVehicle("minecraft:minecart", servertest.UuidWords(servertest.FixtureUUID(4, 7, 6, 5)), 5.5, 70, 5.5,
 		savedRider("minecraft:villager", servertest.UuidWords(servertest.FixtureUUID(4, 7, 6, 6)), 5.5, 70, 5.5))
-	// Both the villager and stand wake as seated bodies.
 	stand := savedRider("minecraft:armor_stand", servertest.UuidWords(servertest.FixtureUUID(4, 7, 6, 9)), 5.5, 70, 5.5)
 	stand["Pose"] = nbt.Compound{"Head": nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(10), nbt.Float(20), nbt.Float(30)}}}
 	riders := cart["Passengers"].(nbt.List)
@@ -100,10 +92,6 @@ func TestASavedMinecartAndBoatWakeWithTheirRiders(t *testing.T) {
 	})
 }
 
-// TestAVillagerInAMinecartIsStillSeatedAfterItsChunkReloads seats a villager
-// in a cart, lets the chunk unload with the player's leaving, and finds it
-// nested in the saved cart and seated again after the reload.
-// vanilla: Entity.save, EntityType.loadPassengersRecursive
 func TestAVillagerInAMinecartIsStillSeatedAfterItsChunkReloads(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

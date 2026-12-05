@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestLightningDestroysShulkerBullet: a bolt's strike hurts a shulker bullet,
-// which any damage destroys.
-// vanilla: LightningBolt.tick, ShulkerBullet.hurtServer
 func TestLightningDestroysShulkerBullet(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))

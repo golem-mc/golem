@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestGrowingPlantHeadsGrowOnRandomTicks checks that the kelp and the three
-// vines extend one cell at a time, leaving the plant block behind, and stop
-// at age 25. The four grow side by side in one server, each in a column of
-// its own four blocks from the next, so one run of random ticks grows them
-// all.
 func TestGrowingPlantHeadsGrowOnRandomTicks(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

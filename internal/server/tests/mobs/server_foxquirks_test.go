@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAFoxKitFromASpawnEggTrustsItsSpawner: a fox egg used on a grown fox
-// makes a kit that trusts the player.
-// vanilla: Fox.onOffspringSpawnedFromEgg
 func TestAFoxKitFromASpawnEggTrustsItsSpawner(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.EggPlayer(t, "survival", "Breeder", "minecraft:fox_spawn_egg", 2)

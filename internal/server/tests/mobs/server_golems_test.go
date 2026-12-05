@@ -12,19 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The golem builds, black box: a carved pumpkin set down over the vanilla
-// patterns — the snow column, the iron T — clears its blocks and stands the
-// mob up, the way CarvedPumpkinBlock.onPlace's trySpawnGolem does. The
-// pattern decisions themselves live in internal/server/rules/golems.go, whose unit
-// tests cover the shapes' other orientations and broken forms; these are
-// the builds a player lays with a held item.
-
-// golemScene joins two creative players into the flat world (stone up to
-// y=63): a builder holding one of the pumpkin items a golem head takes, and
-// a watcher standing clear to hear the clear's announcements. mob_griefing is
-// off so the built snow golem lays no trail: on its first tick it would put a
-// snow layer in its own foot cell, which is a pattern cell the tests assert
-// cleared.
 func golemScene(t *testing.T, pumpkin string) (*server.Server, *servertest.Client, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.MobTestConfig()
@@ -40,27 +27,14 @@ func golemScene(t *testing.T, pumpkin string) (*server.Server, *servertest.Clien
 	return srv, builder, watcher
 }
 
-// snowPattern is the column: two snow blocks and the pumpkin over them, the
-// pumpkin's cell first in the walk the clear takes downward.
 func snowPattern() [][3]int32 {
 	return [][3]int32{{2, 66, 3}, {2, 65, 3}, {2, 64, 3}}
 }
 
-// ironTPattern is the T: four iron blocks — the body under the pumpkin, the
-// two arms beside it, the legs under the body — with the pumpkin closing
-// it, listed in the order the clear walks the shape: the +axis arm first,
-// the head's column, the −axis arm last. The corner cells the shape
-// demands empty are the flat world's air.
 func ironTPattern() [][3]int32 {
 	return [][3]int32{{3, 65, 3}, {2, 66, 3}, {2, 65, 3}, {2, 64, 3}, {1, 65, 3}}
 }
 
-// assertGolemBuild checks one build the whole way: the pattern's cells gone
-// from the world, the golem standing in the given foot cell at the half-block
-// with vanilla's twentieth of a lift, carrying the health and the pace its
-// kind creates with, its own flags byte where the kind carries one away from
-// the client's defaults, and the pattern's removal told to everyone as one
-// 2001 event per block that left, in the clear's own walk order.
 func assertGolemBuild(t *testing.T, srv *server.Server, c *servertest.Client, watcher *servertest.Client,
 	wantType int32, wantHealth float32, wantSpeed float64, pattern [][3]int32, feet [3]int32, wantFlags uint8) {
 	t.Helper()
@@ -101,10 +75,6 @@ func assertGolemBuild(t *testing.T, srv *server.Server, c *servertest.Client, wa
 	}
 }
 
-// TestACarvedPumpkinOnSnowBuildsASnowGolem: the two snow blocks of the
-// column and the pumpkin over them are the whole of vanilla's snow golem
-// pattern; the build clears all three and stands the golem at the column's
-// foot. vanilla: CarvedPumpkinBlock.trySpawnGolem
 func TestACarvedPumpkinOnSnowBuildsASnowGolem(t *testing.T) {
 	t.Parallel()
 	srv, c, watcher := golemScene(t, "minecraft:carved_pumpkin")
@@ -112,12 +82,10 @@ func TestACarvedPumpkinOnSnowBuildsASnowGolem(t *testing.T) {
 	srv.SetBlock(2, 64, 3, snow)
 	srv.SetBlock(2, 65, 3, snow)
 	c.PlaceBlock(2, 65, 3, protocol.FaceTop)
-	// SnowGolem.createAttributes' 0.2f, the widened float the wire carries.
 	assertGolemBuild(t, srv, c, watcher, protocol.EntityTypeSnowGolem, 4, float64(float32(0.2)), snowPattern(), [3]int32{2, 64, 3}, 0x10)
 	c.ExpectBlockAck()
 }
 
-// vanilla: CarvedPumpkinBlock.trySpawnGolem, BlockPattern.find
 func TestNearbyPumpkinBuildsSnowGolem(t *testing.T) {
 	t.Parallel()
 	srv, c, watcher := golemScene(t, "minecraft:carved_pumpkin")
@@ -146,10 +114,6 @@ func TestNearbyPumpkinBuildsSnowGolem(t *testing.T) {
 	}
 }
 
-// TestACarvedPumpkinOnIronBuildsAnIronGolem: the T of four iron blocks under
-// the pumpkin, its arms' corner cells left empty; the built golem carries the
-// player-created bit vanilla's trySpawnGolem sets on it.
-// vanilla: CarvedPumpkinBlock.trySpawnGolem, IronGolem.setPlayerCreated
 func TestACarvedPumpkinOnIronBuildsAnIronGolem(t *testing.T) {
 	t.Parallel()
 	srv, c, watcher := golemScene(t, "minecraft:carved_pumpkin")
@@ -163,10 +127,6 @@ func TestACarvedPumpkinOnIronBuildsAnIronGolem(t *testing.T) {
 	c.ExpectBlockAck()
 }
 
-// TestABuiltIronGolemKeepsItsPlayerCreatedBitAcrossAReload: the build's
-// player-created bit is written into the golem's saved file and read back,
-// so a chunk unload and reload leaves the golem the player's.
-// vanilla: IronGolem.addAdditionalSaveData, readAdditionalSaveData
 func TestABuiltIronGolemKeepsItsPlayerCreatedBitAcrossAReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -184,8 +144,6 @@ func TestABuiltIronGolemKeepsItsPlayerCreatedBitAcrossAReload(t *testing.T) {
 	c.ExpectMobSpawn(protocol.EntityTypeIronGolem)
 	c.ExpectBlockAck()
 
-	// The only holder leaves; the chunk unloads and the next tick writes
-	// the golem into its entity file.
 	c.Disconnect()
 	servertest.UntilTicks(t, srv, 100, "condition", func() bool { return srv.MobCount() == 0 })
 	srv.FlushMobs()
@@ -202,8 +160,6 @@ func TestABuiltIronGolemKeepsItsPlayerCreatedBitAcrossAReload(t *testing.T) {
 	}
 }
 
-// golemSounds records the names of the sound effects among the packets a
-// reader sees.
 func golemSounds(t *testing.T, sounds map[string]int) func(id int32, data []byte) bool {
 	return func(id int32, data []byte) bool {
 		switch id {
@@ -228,9 +184,6 @@ func golemInteractionScene(t *testing.T, name string) (*server.Server, *serverte
 	return srv, c
 }
 
-// TestASnowGolemThrowsSnowballsAtAnEnemy: a zombie in sight within the throw
-// radius is targeted and pelted.
-// vanilla: SnowGolem.performRangedAttack, RangedAttackGoal
 func TestASnowGolemThrowsSnowballsAtAnEnemy(t *testing.T) {
 	t.Parallel()
 	srv, c := golemInteractionScene(t, "Pelter")
@@ -257,10 +210,6 @@ func TestASnowGolemThrowsSnowballsAtAnEnemy(t *testing.T) {
 	}
 }
 
-// TestShearingASnowGolemTakesItsPumpkin: shears drop a carved pumpkin once,
-// tell the client the pumpkin bit is gone and keep it gone over a reload of
-// the mob's data.
-// vanilla: SnowGolem.shear
 func TestShearingASnowGolemTakesItsPumpkin(t *testing.T) {
 	t.Parallel()
 	srv, c := golemInteractionScene(t, "Shearer")
@@ -278,7 +227,6 @@ func TestShearingASnowGolemTakesItsPumpkin(t *testing.T) {
 		if pid == protocol.IDPlayEntityMetadata {
 			r := protocol.NewReader(data)
 			if r.ReadVarInt() == id {
-				// Byte entries only: the NoAI flag precedes the golem's.
 				for index := r.ReadU8(); index != 0xff && r.ReadVarInt() == protocol.MetadataByte; index = r.ReadU8() {
 					if v := r.ReadU8(); index == protocol.MetadataIndexGolemFlags {
 						cleared = v == 0
@@ -311,9 +259,6 @@ func TestShearingASnowGolemTakesItsPumpkin(t *testing.T) {
 	}
 }
 
-// TestIronIngotsRepairAnIronGolem: an ingot heals 25 and is spent; at full
-// health the click passes.
-// vanilla: IronGolem.mobInteract
 func TestIronIngotsRepairAnIronGolem(t *testing.T) {
 	t.Parallel()
 	srv, c := golemInteractionScene(t, "Smith")

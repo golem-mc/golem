@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Entity.baseTick, WaterFluid.entityInside, Entity.applyEffectsFromBlocks
 func TestWaterTouchingTheBoxPutsOutFireAfterTheBurn(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.MobTestConfig(), "Burner",

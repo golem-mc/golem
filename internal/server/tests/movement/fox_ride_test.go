@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: EntityTypes.FOX, Fox.BABY_DIMENSIONS, Entity.positionRider
 func TestRideSeatsPassengersAtFoxAttachment(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// readOwnMotion reads the first Set Entity Motion for entity within n ticks.
 func readOwnMotion(t *testing.T, srv *server.Server, c *servertest.Client, entity int32, n int) (vx, vy, vz float64) {
 	t.Helper()
 	got := c.ReadTicks(srv, n, func(id int32, data []byte) bool {
@@ -30,10 +29,6 @@ func readOwnMotion(t *testing.T, srv *server.Server, c *servertest.Client, entit
 	return vx, vy, vz
 }
 
-// TestASplashHarmingPotionShovesTheVictimAwayFromTheShatter splashes a
-// Harming beside a player on +x of the shatter: the whole harm shoves them
-// along +x. vanilla: LivingEntity.dealDefaultKnockback,
-// AbstractThrownPotion.calculateHorizontalHurtKnockbackDirection
 func TestASplashHarmingPotionShovesTheVictimAwayFromTheShatter(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// hookedField reads the hooked-entity field out of a metadata payload kept
-// by a MetadataRecorder without a rewrite: its value on the wire, and
-// whether the payload carried it at all.
 func hookedField(t *testing.T, payload string) (value int32, told bool) {
 	t.Helper()
 	raw, err := hex.DecodeString(payload)
@@ -29,11 +26,6 @@ func hookedField(t *testing.T, payload string) (value int32, told bool) {
 	return e.VarintVal, e.Typ == protocol.MetadataVarInt
 }
 
-// TestAFreeHookTellsNoHookedBody checks the hooked-entity field of a hook
-// caught in nothing: the let-go of a body sends 0, the "none" of the
-// entity ID plus one, and a free hook's bite shown to a joiner leaves the
-// field at its default and out of the packet.
-// vanilla: FishingHook.setHookedEntity, SynchedEntityData.getNonDefaultValues
 func TestAFreeHookTellsNoHookedBody(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BowTestConfig(), servertest.OpsListing(t, "Angler"))
@@ -89,7 +81,6 @@ func TestAFreeHookTellsNoHookedBody(t *testing.T) {
 	c.Disconnect()
 }
 
-// castHook uses the rod and returns the ID of the hook the cast spawned.
 func castHook(t *testing.T, r *servertest.MetadataRecorder, yaw, pitch float32) int32 {
 	t.Helper()
 	servertest.UseHeld(r.C, yaw, pitch)
@@ -101,8 +92,6 @@ func castHook(t *testing.T, r *servertest.MetadataRecorder, yaw, pitch float32) 
 	return hookID
 }
 
-// awaitBobberMetadata runs ticks one at a time, up to n, until the client is
-// sent metadata for the hook, and keeps it under the case's name.
 func awaitBobberMetadata(t *testing.T, r *servertest.MetadataRecorder, name string, hookID int32, n int) {
 	t.Helper()
 	for range n {
@@ -115,11 +104,6 @@ func awaitBobberMetadata(t *testing.T, r *servertest.MetadataRecorder, name stri
 	t.Fatalf("%s: the hook was sent no metadata within %d ticks", name, n)
 }
 
-// latecomerMetadata joins a second player named player and keeps the
-// metadata payloads its join and the ticks after it showed it for each body
-// of cases under the case's name; the player leaves again after those
-// ticks. The loop stays held: the join's own wait for ticks runs out rather
-// than moving the world.
 func latecomerMetadata(r *servertest.MetadataRecorder, connect func() *servertest.Client, player string, ticks int, cases map[string]int32) {
 	r.T.Helper()
 	late := connect()
@@ -141,7 +125,6 @@ func latecomerMetadata(r *servertest.MetadataRecorder, connect func() *servertes
 	late.Disconnect()
 }
 
-// The targets share an entry plane on the far side of the chunk border.
 func TestFishingHookBreaksAnEqualHitByEntityID(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Angler", servertest.OpsListing(t, "Angler"),

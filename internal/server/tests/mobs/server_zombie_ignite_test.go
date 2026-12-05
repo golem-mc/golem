@@ -9,20 +9,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// burningZombieBlow stands a zombie holding held, on fire, beside a player
-// on a hard world whose effective difficulty is high enough to make the
-// ignite roll certain, and returns the player's fire ticks after the first
-// blow.
 func burningZombieBlow(t *testing.T, kind string, held protocol.ItemStack, burning bool) int {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
 	srv.SetDifficulty(rules.DifficultyHard)
-	// Midnight of day 72, a full moon long past the clock term's cap: 3 * 1.25.
 	srv.SetDayTime(72*24000 + 18000)
 	c := connect().Join("Target")
-	// The blow's health report goes out before its ignite is applied, so
-	// on a free loop the fire ticks read after the report can still be
-	// the ones from before the blow; a held tick has ended by then.
 	servertest.HoldTicks(t, srv)
 
 	id := srv.SpawnMob(kind, 4.5, 64, 4.5)
@@ -46,10 +38,6 @@ func burningZombieBlow(t *testing.T, kind string, held protocol.ItemStack, burni
 	return srv.PlayerFire("Target")
 }
 
-// TestABurningZombieSetsItsTargetAlight: an empty-handed zombie or husk on
-// fire ignites what it hits for 2 * (int)effective seconds; a held item, or
-// no fire on the body, leaves the target unburnt.
-// vanilla: Zombie.doHurtTarget
 func TestABurningZombieSetsItsTargetAlight(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"minecraft:zombie", "minecraft:husk"} {

@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// Feeding or breeding a hoglin, and a piglin holding anything but gold
-// ingots, make it persistent.
-// vanilla: Hoglin.mobInteract, Hoglin.getBreedOffspring, Piglin.holdInOffHand
-
 func TestAHoglinFedCrimsonFungusIsPersistent(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:crimson_fungus", 4)

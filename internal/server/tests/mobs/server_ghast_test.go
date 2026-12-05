@@ -11,15 +11,11 @@ import (
 
 const ghastPlayer = "Ghastly"
 
-// ghastWorld stands a player in a flat world with the loop stopped and a
-// ghast dist blocks east of them, and returns the ghast's entity ID with its
-// spawn packet read.
 func ghastWorld(t *testing.T, dist float64) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	return ghastWorldAt(t, dist, 0)
 }
 
-// ghastWorldAt is ghastWorld with the ghast rise blocks above the player.
 func ghastWorldAt(t *testing.T, dist, rise float64) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.HostileTestConfig(), ghastPlayer)
@@ -38,7 +34,6 @@ func ghastWorldAt(t *testing.T, dist, rise float64) (*server.Server, *servertest
 	return srv, c, id
 }
 
-// ghastFlight is what a run of ticks showed of one ghast.
 type ghastFlight struct {
 	fireballs  []int32 // the entity ID of each large fireball, in order
 	firedAt    []int   // the tick of each
@@ -47,7 +42,6 @@ type ghastFlight struct {
 	meta       servertest.SpawnedMob
 }
 
-// run ticks the world until stop answers true or limit ticks pass.
 func (f *ghastFlight) run(t *testing.T, srv *server.Server, c *servertest.Client, id int32, limit int, stop func(tick int) bool) {
 	t.Helper()
 	typeID, _ := registry.EntityTypeID("minecraft:ghast")
@@ -85,11 +79,6 @@ func (f *ghastFlight) run(t *testing.T, srv *server.Server, c *servertest.Client
 	}
 }
 
-// TestAGhastChargesThenShootsALargeFireballEverySixtyTicks: a ghast that sees
-// a player charges (the flag is told from the eleventh tick), lets go of a
-// large fireball on the twentieth and clears the flag; the next follows after
-// the forty-tick pause.
-// vanilla: Ghast.GhastShootFireballGoal.tick
 func TestAGhastChargesThenShootsALargeFireballEverySixtyTicks(t *testing.T) {
 	t.Parallel()
 	srv, c, id := ghastWorld(t, 12)
@@ -109,9 +98,6 @@ func TestAGhastChargesThenShootsALargeFireballEverySixtyTicks(t *testing.T) {
 	}
 }
 
-// TestAGhastFireballExplodesOnThePlayer: the fireball reaches the player
-// standing still and the blast hurts them.
-// vanilla: LargeFireball.onHit
 func TestAGhastFireballExplodesOnThePlayer(t *testing.T) {
 	t.Parallel()
 	srv, c, id := ghastWorld(t, 12)

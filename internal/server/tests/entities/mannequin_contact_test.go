@@ -20,7 +20,6 @@ func TestMannequinBlockContacts(t *testing.T) {
 		{"immovable on magma", "3 63 3 magma_block", "3.5 64 3.5 {immovable:1b,OnGround:1b}", "16.0f", false},
 		{"frost walker", "3 63 3 magma_block", `3.5 64 3.5 {equipment:{feet:{id:"minecraft:diamond_boots",count:1,components:{"minecraft:enchantments":{"minecraft:frost_walker":1}}}}}`, "20.0f", false},
 		{"cactus", "3 64 3 cactus", "3.5 64 3.5 {immovable:1b}", "16.0f", false},
-		// The rose refreshes the duration to 40 every tick, so the hurt window sets the pace.
 		{"wither rose", "3 64 3 wither_rose", "3.5 64 3.5 {immovable:1b}", "16.0f", true},
 		{"grown berry bush", "3 64 3 sweet_berry_bush[age=3]", "3.2 64 3.5 {Motion:[0.1d,0d,0d]}", "19.0f", false},
 		{"still in grown berry bush", "3 64 3 sweet_berry_bush[age=3]", "3.5 64 3.5 {immovable:1b}", "20.0f", false},
@@ -61,9 +60,7 @@ func TestAMannequinFallsSafelyIntoCobweb(t *testing.T) {
 	srv.RunLine("tick freeze")
 	srv.RunLine("setblock 3 63 3 stone")
 	srv.RunLine("setblock 4 64 3 cobweb")
-	// The box catches the web's edge before the feet hit stone.
 	srv.RunLine("summon mannequin 3.8 74 3.5")
-	// The web lets the mannequin descend only a few thousandths of a block per tick.
 	srv.RunLine("tick step 300")
 	servertest.RunTicks(t, srv, 300)
 	tag := mannequinTravelData(t, c, srv)

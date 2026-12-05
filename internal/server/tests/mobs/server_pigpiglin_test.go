@@ -20,10 +20,6 @@ func kindsNear(srv *server.Server) map[string]int {
 	return counts
 }
 
-// TestLightningTurnsAPigIntoAnArmedZombifiedPiglin: a bolt on a pig outside
-// peaceful replaces it with a zombified piglin holding a golden sword or
-// spear; on peaceful the pig stays.
-// vanilla: Pig.thunderHit
 func TestLightningTurnsAPigIntoAnArmedZombifiedPiglin(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -68,7 +64,6 @@ func TestLightningTurnsAPigIntoAnArmedZombifiedPiglin(t *testing.T) {
 	}
 }
 
-// portalColumn stands a two-block nether portal column on stone at (x, 64, z).
 func portalColumn(srv *server.Server, x, z int32) {
 	srv.SetBlock(x, 63, z, registry.BlockStates["minecraft:stone"])
 	portal := registry.MustState("minecraft:nether_portal", map[string]string{"axis": "x"})
@@ -95,9 +90,6 @@ func portalTicks(t *testing.T, mutate func(*server.Server), passes int) (map[str
 	return kindsNear(srv), srv
 }
 
-// TestAPortalSpawnsAPiglinOnACarvedPumpkin: a carved pumpkin is always a
-// valid spawn block even though it is not a sturdy full block.
-// vanilla: Blocks.CARVED_PUMPKIN
 func TestAPortalSpawnsAPiglinOnACarvedPumpkin(t *testing.T) {
 	t.Parallel()
 	counts, _ := portalTicks(t, func(srv *server.Server) {
@@ -110,10 +102,6 @@ func TestAPortalSpawnsAPiglinOnACarvedPumpkin(t *testing.T) {
 	}
 }
 
-// TestSpawnableBelowNeedsASturdyTop: the default isValidSpawn wants a sturdy
-// top face, which a carpet, a lily pad, a sea pickle, a pitcher crop and a
-// bottom slab lack although they have a collision shape.
-// vanilla: BlockBehaviour.Properties.isValidSpawn
 func TestSpawnableBelowNeedsASturdyTop(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

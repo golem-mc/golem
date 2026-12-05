@@ -8,17 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The leash-home tests: a lead coming off clears the mob's home, whichever
-// way the lead came off — snapped by the walk that stretched it out, untied
-// by the holder's own click, dropped for a holder that died, or spent by a
-// boat's seat taking the body aboard — and a mount with no lead to spend
-// leaves the home alone. The home cleared is whatever the mob had, whether the
-// lead set it (PathfinderMob.whenLeashedTo) or not, as vanilla's clearHome is
-// blind to where the home came from.
-// vanilla: Leashable.dropLeash, Mob.onLeashRemoved
-
-// aHomeCowTiedToTheHolder stands a cow with its home at its own cell and
-// ties it to the player's lead, and returns it.
 func aHomeCowTiedToTheHolder(t *testing.T, srv *server.Server, c *servertest.Client) int32 {
 	t.Helper()
 	giveLead(t, srv, "Herder", 1)
@@ -37,8 +26,6 @@ func aHomeCowTiedToTheHolder(t *testing.T, srv *server.Server, c *servertest.Cli
 	return cowID
 }
 
-// homeGone reports whether the mob's home is gone, the way a lead coming
-// off takes it.
 func homeGone(srv *server.Server, cowID int32) bool {
 	_, _, _, _, set, ok := srv.MobHome(cowID)
 	return ok && !set

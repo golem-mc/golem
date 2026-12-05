@@ -11,16 +11,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The wither, black box: the T of soul sand under three skulls summons it
-// invulnerable with a boss bar, it blasts when the 220 ticks end and then
-// shoots skulls at a survival player.
-// vanilla: WitherSkullBlock.checkSpawn, WitherBoss
-
 const witherBuilder = "Summoner"
 
-// witherScene joins a survival player into the flat world with the loop
-// stopped, the soul sand T built at x 1 to 3 (skulls over it but the middle
-// one) and the last skull in hand; the build is one click from done.
 func witherScene(t *testing.T, difficulty uint8) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.HostileTestConfig(), witherBuilder)
@@ -41,7 +33,6 @@ func witherScene(t *testing.T, difficulty uint8) (*server.Server, *servertest.Cl
 	return srv, c
 }
 
-// witherSummoned places the last skull and returns the wither's spawn.
 func witherSummoned(t *testing.T, srv *server.Server, c *servertest.Client) servertest.SpawnedMob {
 	t.Helper()
 	typeID, _ := registry.EntityTypeID("minecraft:wither")
@@ -49,10 +40,6 @@ func witherSummoned(t *testing.T, srv *server.Server, c *servertest.Client) serv
 	return c.ExpectMobSpawn(typeID)
 }
 
-// TestTheThirdSkullOnTheSoulSandTSummonsAnInvulnerableWither: the seven
-// blocks go, the wither stands at the stem's foot with Invul 220 and a
-// purple darkening bar arrives with the first tick.
-// vanilla: WitherSkullBlock.checkSpawn, WitherBoss.makeInvulnerable
 func TestTheThirdSkullOnTheSoulSandTSummonsAnInvulnerableWither(t *testing.T) {
 	t.Parallel()
 	srv, c := witherScene(t, 2)
@@ -83,8 +70,6 @@ func TestTheThirdSkullOnTheSoulSandTSummonsAnInvulnerableWither(t *testing.T) {
 			return
 		}
 		added = true
-		// The packet ends with colour, overlay and flags: purple, progress,
-		// darken-screen.
 		if tail := data[len(data)-3:]; tail[0] != 5 || tail[1] != 0 || tail[2] != 1 {
 			t.Errorf("the bar ends colour %d overlay %d flags %#x, want purple 5, progress 0, darken 1", tail[0], tail[1], tail[2])
 		}
@@ -94,8 +79,6 @@ func TestTheThirdSkullOnTheSoulSandTSummonsAnInvulnerableWither(t *testing.T) {
 	}
 }
 
-// TestNoWitherRisesInPeaceful: the pattern is checked on any difficulty but
-// peaceful.
 func TestNoWitherRisesInPeaceful(t *testing.T) {
 	t.Parallel()
 	srv, c := witherScene(t, 0)
@@ -106,16 +89,10 @@ func TestNoWitherRisesInPeaceful(t *testing.T) {
 	}
 }
 
-// TestTheWitherBlastsWhenItsInvulnerabilityEndsThenShootsSkulls: after 220
-// ticks an Explosion packet and level event 1023 arrive; afterwards a wither
-// skull spawns within 60 ticks, aimed at the survival player.
-// vanilla: WitherBoss.customServerAiStep, performRangedAttack
 func TestTheWitherBlastsWhenItsInvulnerabilityEndsThenShootsSkulls(t *testing.T) {
 	t.Parallel()
 	srv, c := witherScene(t, 2)
 	witherSummoned(t, srv, c)
-	// The blast kills what stands within its seven blocks: the builder, who
-	// reached the T from three blocks away, steps back to twelve first.
 	c.MoveTo(14.5, 64, 3.5, 0, 0)
 	c.Settle()
 	var blast, spawned bool
@@ -174,9 +151,6 @@ func TestTheWitherBlastsWhenItsInvulnerabilityEndsThenShootsSkulls(t *testing.T)
 	_ = skullTick
 }
 
-// witherHunt joins a creative player far from the scene, with the loop held,
-// and summons a vulnerable wither at (6.5, 64, 6.5) beside a victim of the
-// kind 8 blocks east of it. It returns the wither's and the victim's IDs.
 func witherHunt(t *testing.T, victim string) (srv *server.Server, c *servertest.Client, wither, other int32) {
 	t.Helper()
 	srv, c, _ = servertest.JoinAs(t, servertest.HostileTestConfig(), witherBuilder)
@@ -192,7 +166,6 @@ func witherHunt(t *testing.T, victim string) (srv *server.Server, c *servertest.
 	return srv, c, wither, other
 }
 
-// skullsWithin runs n ticks and reports whether a wither skull spawned.
 func skullsWithin(t *testing.T, srv *server.Server, c *servertest.Client, n int) bool {
 	t.Helper()
 	var spawned bool
@@ -213,9 +186,6 @@ func skullsWithin(t *testing.T, srv *server.Server, c *servertest.Client, n int)
 	return spawned
 }
 
-// TestAWitherShootsACowWithNoPlayerToHunt: the wither's target goal takes any
-// living mob outside wither_friends; a zombie, undead, is left alone.
-// vanilla: WitherBoss.registerGoals, LIVING_ENTITY_SELECTOR
 func TestAWitherShootsACowWithNoPlayerToHunt(t *testing.T) {
 	t.Parallel()
 	srv, c, _, _ := witherHunt(t, "minecraft:cow")
@@ -228,9 +198,6 @@ func TestAWitherShootsACowWithNoPlayerToHunt(t *testing.T) {
 	}
 }
 
-// witherNear joins a survival player teleported to (px, 64, 6.5) with the
-// loop held, runs setup, and summons a vulnerable wither at (6.5, 64, 6.5).
-// It returns the wither's and the player's IDs.
 func witherNear(t *testing.T, px float64, setup func(srv *server.Server)) (srv *server.Server, wither, player int32) {
 	t.Helper()
 	srv, c, player := servertest.JoinAs(t, servertest.HostileTestConfig(), witherBuilder)
@@ -247,10 +214,6 @@ func witherNear(t *testing.T, px float64, setup func(srv *server.Server)) (srv *
 	return srv, srv.MobIDsOfKind("minecraft:wither")[0], player
 }
 
-// TestAWitherTargetsANearerCowBeforeAFarPlayer: the wither's one target goal
-// ranks every living entity by distance, so a cow 6 blocks off goes ahead of
-// a player 30 blocks off.
-// vanilla: WitherBoss.registerGoals, NearestAttackableTargetGoal.findTarget
 func TestAWitherTargetsANearerCowBeforeAFarPlayer(t *testing.T) {
 	t.Parallel()
 	var cow int32
@@ -263,9 +226,6 @@ func TestAWitherTargetsANearerCowBeforeAFarPlayer(t *testing.T) {
 	}
 }
 
-// TestAWitherDoesNotTargetAPlayerBehindAWall: finding a target needs sight
-// even with mustSee false, which only lets a found target be kept.
-// vanilla: WitherBoss.registerGoals, TargetingConditions.test
 func TestAWitherDoesNotTargetAPlayerBehindAWall(t *testing.T) {
 	t.Parallel()
 	srv, wither, player := witherNear(t, 20.5, func(srv *server.Server) {

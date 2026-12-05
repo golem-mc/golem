@@ -14,7 +14,6 @@ const (
 	traderReappeared  = "minecraft:entity.wandering_trader.reappeared"
 )
 
-// traderWire is what the client has been told about one trader.
 type traderWire struct {
 	hand    protocol.ItemStack
 	flags   uint8
@@ -23,7 +22,6 @@ type traderWire struct {
 	handHad []protocol.ItemStack
 }
 
-// read folds one packet into the wire state if it concerns the trader.
 func (w *traderWire) read(c *servertest.Client, id int32, packetID int32, data []byte) {
 	r := protocol.NewReader(data)
 	switch packetID {
@@ -72,11 +70,6 @@ func (w *traderWire) held(item int32) bool {
 	return false
 }
 
-// TestAWanderingTraderDrinksInvisibilityAtNightAndMilkByDay: at night a
-// trader holds the invisibility potion with the hand-active bit set, then
-// goes invisible with an empty hand and says disappeared; by day it drinks
-// milk, says reappeared and is shown again.
-// vanilla: WanderingTrader.registerGoals, UseItemGoal
 func TestAWanderingTraderDrinksInvisibilityAtNightAndMilkByDay(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Trader")

@@ -10,14 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Dye IDs of the collar metadata.
-// vanilla: DyeColor.getId
 const (
 	dyeBlue = 11
 	dyeRed  = 14
 )
 
-// stateOf is the state of the block with the properties given.
 func stateOf(t *testing.T, name string, props map[string]string) uint16 {
 	t.Helper()
 	id, ok := registry.FindState(name, props)
@@ -27,7 +24,6 @@ func stateOf(t *testing.T, name string, props map[string]string) uint16 {
 	return id
 }
 
-// catState reads the cat's server-side bed and seat state.
 func catState(t *testing.T, srv *server.Server, id int32) server.CatBeds {
 	t.Helper()
 	st, ok := srv.CatState(id)
@@ -37,10 +33,6 @@ func catState(t *testing.T, srv *server.Server, id int32) server.CatBeds {
 	return st
 }
 
-// TestAnOwnersDyeRecoloursACatsCollar: the owner's dye sets the collar and is
-// spent; the colour it already wears is no change and sits the cat; a
-// stranger's dye does nothing.
-// vanilla: Cat.mobInteract
 func TestAnOwnersDyeRecoloursACatsCollar(t *testing.T) {
 	t.Parallel()
 	const name = "Dyer"
@@ -75,11 +67,6 @@ func TestAnOwnersDyeRecoloursACatsCollar(t *testing.T) {
 	}
 }
 
-// TestATameCatLiesOnABedButNotWhenOrderedToSit: a tame cat walks to a bed and
-// lies on it, told by the bed-pose metadata; one ordered to sit stays put.
-// The goal's search starts three layers below the cat's feet, so the cats
-// stand on a stone platform over the bed.
-// vanilla: CatLieOnBedGoal
 func TestATameCatLiesOnABedButNotWhenOrderedToSit(t *testing.T) {
 	t.Parallel()
 	const name = "Keeper"
@@ -116,7 +103,6 @@ func TestATameCatLiesOnABedButNotWhenOrderedToSit(t *testing.T) {
 	}
 }
 
-// vanilla: Cat.CatRelaxOnOwnerGoal.tick, PathfinderMob.closeRangeLeashBehaviour
 func TestAFenceTiedCatClimbsOntoItsSleepingOwnersBed(t *testing.T) {
 	t.Parallel()
 	const name = "Sleeper"
@@ -158,8 +144,6 @@ func TestAFenceTiedCatClimbsOntoItsSleepingOwnersBed(t *testing.T) {
 	}
 }
 
-// huntYard joins a player and spawns the hunter and its prey, a wild
-// hunter outside the sixteen blocks it flees a player from.
 func huntYard(t *testing.T, hunter, prey string, tame bool) (*server.Server, *servertest.Client, servertest.SpawnedMob, servertest.SpawnedMob) {
 	t.Helper()
 	const name = "Watcher"
@@ -168,7 +152,6 @@ func huntYard(t *testing.T, hunter, prey string, tame bool) (*server.Server, *se
 		"minecraft:cat": protocol.EntityTypeCat, "minecraft:ocelot": protocol.EntityTypeOcelot,
 		"minecraft:rabbit": protocol.EntityTypeRabbit, "minecraft:chicken": protocol.EntityTypeChicken,
 	}
-	// A tame cat stays near its owner, so its prey is brought there.
 	x := 40.5
 	if tame {
 		x = 4.5
@@ -183,9 +166,6 @@ func huntYard(t *testing.T, hunter, prey string, tame bool) (*server.Server, *se
 	return srv, c, h, p
 }
 
-// TestWildFelinesHuntTheirPrey: a wild cat kills a rabbit and an ocelot a
-// chicken; a tame cat leaves the rabbit be.
-// vanilla: Cat.registerGoals, Ocelot.registerGoals, OcelotAttackGoal
 func TestWildFelinesHuntTheirPrey(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -10,15 +10,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// bounceStep is one packet a client reports; status is the flags-only one.
 type bounceStep struct {
 	y        float64
 	onGround bool
 	status   bool
 }
 
-// bounceApproach is the n falling packets that end in a step of last blocks
-// down onto y, walking gravity and drag backwards.
 func bounceApproach(y, last float64, n int) []bounceStep {
 	steps := make([]bounceStep, n)
 	for i := n - 1; i >= 0; i-- {
@@ -29,12 +26,9 @@ func bounceApproach(y, last float64, n int) []bounceStep {
 	return steps
 }
 
-// The block top is y=64; the packets are the issue's, shifted up by 124.
 var (
 	bounceLandingByPosition = append(bounceApproach(64.890, 0.83, 5), []bounceStep{
 		{64.890, false, false}, {64.000, true, false}, {65.091, false, false}}...)
-	// The held downward movement (-0.05) does not beat gravity, so the block
-	// does not bounce the body and the rise is a jump.
 	bounceLandingSlow = []bounceStep{
 		{64.20, false, false}, {64.12, false, false}, {64.05, false, false},
 		{64.000, true, false}, {64.200, false, false}}
@@ -42,19 +36,13 @@ var (
 		{64.830, false, false}, {64.070, false, false}, {0, true, true}, {64.407, false, false}}...)
 )
 
-// jumpsAndExhaustion replays steps one tick each on a floor whose top cell
-// is block and returns the jump statistic and the exhaustion the replay
-// added.
 func jumpsAndExhaustion(t *testing.T, block string, steps []bounceStep, sneak bool) (jumps int32, exhaustion float64) {
 	t.Helper()
 	return jumpsAndExhaustionPerTick(t, block, steps, sneak, 1)
 }
 
-// jumpsAndExhaustionPerTick is jumpsAndExhaustion with perTick packets
-// handled in each server tick.
 func jumpsAndExhaustionPerTick(t *testing.T, block string, steps []bounceStep, sneak bool, perTick int) (jumps int32, exhaustion float64) {
 	t.Helper()
-	// Every assertion concerns the one column in chunk (0,0).
 	cfg := servertest.SurvivalConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
 	srv, c := servertest.Join(t, cfg, "Bouncer")
@@ -85,8 +73,6 @@ func jumpsAndExhaustionPerTick(t *testing.T, block string, steps []bounceStep, s
 	return jumpsOf(t, c), srv.PlayerExhaustion("Bouncer") - before
 }
 
-// bounceFullSequence is a real client's three bounces on a block with top 64,
-// one packet per client tick; the landings are entries 15, 29 and 42.
 var bounceFullSequence = func() []bounceStep {
 	ys := []float64{65.091, 65.503, 65.829, 66.069, 66.226, 66.302, 66.298, 66.216, 66.056, 65.822, 65.514, 65.133, 64.682, 64.162, 64.000,
 		64.517, 64.945, 65.285, 65.541, 65.713, 65.804, 65.814, 65.745, 65.600, 65.379, 65.084, 64.717, 64.278, 64.000,
@@ -98,11 +84,6 @@ var bounceFullSequence = func() []bounceStep {
 	return steps
 }()
 
-// One packet per server tick the bounce clears the ground flag before each
-// rise, so no jump counts; a landing and its rise handled in one tick still
-// read as a jump: the player's own tick runs only between ticks.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerPositionChange,
-// Entity.restituteMovementAfterCollisions
 func TestBounceFullSequence(t *testing.T) {
 	t.Parallel()
 	const jump = 0.05 // vanilla: Player.jumpFromGround, causeFoodExhaustion
@@ -114,7 +95,6 @@ func TestBounceFullSequence(t *testing.T) {
 	}{
 		{"slime, one packet per tick", "minecraft:slime_block", 1, 0},
 		{"bed, one packet per tick", "minecraft:white_bed", 1, 0},
-		// Pairs (14,15) and (28,29) hold a landing and its rise; (40,41) has no rise.
 		{"slime, landing and rise in one tick", "minecraft:slime_block", 2, 2},
 		{"bed, landing and rise in one tick", "minecraft:white_bed", 2, 2},
 	}
@@ -132,8 +112,6 @@ func TestBounceFullSequence(t *testing.T) {
 	}
 }
 
-// jumpsOf reads minecraft:jump from the Award Statistics a Request Stats
-// answers.
 func jumpsOf(t *testing.T, c *servertest.Client) int32 {
 	t.Helper()
 	typeID, keyID, ok := registry.StatID(registry.StatCustom, "minecraft:jump")

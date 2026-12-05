@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A falling armor stand is told its ordinary steps by relative Move Entity
-// Position packets, and its landing, which flips the ground flag, by a full
-// position sync.
-// vanilla: ServerEntity.sendChanges
 func TestFallingArmorStandMovesRelativelyThenSyncsOnLanding(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()

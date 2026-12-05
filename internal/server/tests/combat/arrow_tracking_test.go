@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: AbstractArrow.onHitBlock, ServerEntity.sendChanges
 func TestArrowFlightAndLodgingReachBothWatchers(t *testing.T) {
 	t.Parallel()
 	srv, first := servertest.Join(t, servertest.BowTestConfig(), "First", func(s *server.Server) {

@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestMobCrammedAmongVehiclesTakesCrammingDamage: a held mob sharing its box
-// with three minecarts or three boats, past a limit of two, takes the
-// cramming hurt; boats and carts are pushable and count. Among boats it is an
-// iron golem, wider than a hull, so no boat takes it aboard.
-// vanilla: LivingEntity.pushEntities, AbstractBoat.isPushable,
-// AbstractMinecart.isPushable
 func TestMobCrammedAmongVehiclesTakesCrammingDamage(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ kind, mob string }{
@@ -27,8 +21,6 @@ func TestMobCrammedAmongVehiclesTakesCrammingDamage(t *testing.T) {
 			c.MoveToGround(0.5, 64, 0.5, true)
 			c.Settle()
 			srv.SetGameRuleValue("max_entity_cramming", 2)
-			// Every body on one spot: under Entity.push's deadband, so none
-			// is pushed out of the crowd.
 			const x, z = 4.5, 0.5
 			mob := srv.SpawnMob(tc.mob, x, 64, z)
 			if !srv.SetMobNoAI(mob) {

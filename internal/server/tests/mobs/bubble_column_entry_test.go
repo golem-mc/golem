@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A cow pushed against the corridor's wall rises with the column's speed
-// applied after its move, per precisely touched cell, and does not hop out
-// of a pool whose water fills the box above it; 0.3286 and 0.115 are what
-// vanilla 26.3 reads in the same corridor.
-// vanilla: Entity.applyEffectsFromBlocks, BubbleColumnBlock.entityInside, LivingEntity.jumpOutOfFluid
 func TestMobCarriedIntoBubbleColumnRisesAtVanillaSpeed(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -22,7 +17,6 @@ func TestMobCarriedIntoBubbleColumnRisesAtVanillaSpeed(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Watcher")
 	servertest.HoldTicks(t, srv)
 	srv.RunLine("tick freeze")
-	// A 1x7 corridor of glass along z with the column above a soul sand floor.
 	srv.RunLine("fill -1 179 -1 12 200 1 glass")
 	srv.RunLine("fill 0 181 0 10 190 0 air")
 	srv.RunLine("fill 0 180 0 10 180 0 soul_sand")

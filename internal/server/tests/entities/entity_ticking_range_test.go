@@ -20,9 +20,6 @@ func mobY(t *testing.T, srv *server.Server, id int32) float64 {
 	return 0
 }
 
-// A loaded chunk outside the simulation distance holds its mobs still until a
-// player's simulation distance reaches it.
-// vanilla: ServerLevel.tick, DistanceManager.inEntityTickingRange
 func TestMobsBeyondTheSimulationDistanceStandStill(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

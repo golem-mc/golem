@@ -15,17 +15,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The lightning tests: a thunderstorm's strike die, the bolt entity shown to
-// a tracking client, and what a bolt does where it lands.
-
-// boltSeen is one lightning bolt arrival read off the stream.
 type boltSeen struct {
 	id      int32
 	x, y, z float64
 }
 
-// boltWatch reads the stream for lightning bolt arrivals and removals while
-// the server ticks the bolts n times.
 func boltWatch(c *servertest.Client, srv *server.Server, n int) (arrived []boltSeen, removed []int32) {
 	c.T.Helper()
 	boltType, _ := registry.EntityTypeID("minecraft:lightning_bolt")
@@ -58,9 +52,6 @@ func thunderstorm(srv *server.Server) {
 	}
 }
 
-// TestAThunderstormStrikesAWatchedChunkWithABolt checks the strike die: with
-// it forced, a thunderstorm sends a bolt to a tracking client even with
-// random block ticks disabled. The bolt lights a fire and is removed when spent.
 func TestAThunderstormStrikesAWatchedChunkWithABolt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -99,8 +90,6 @@ func TestAThunderstormStrikesAWatchedChunkWithABolt(t *testing.T) {
 	}
 }
 
-// TestRainAloneStrikesNoLightning is the control: the die is forced but only
-// a thunderstorm rolls it.
 func TestRainAloneStrikesNoLightning(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -117,9 +106,6 @@ func TestRainAloneStrikesNoLightning(t *testing.T) {
 	}
 }
 
-// TestALightningBoltChargesACreeperAndHurtsAPlayer checks the bolt's box: a
-// survival player in it loses five health, a creeper in it is charged, and a
-// creeper outside it is not.
 func TestALightningBoltChargesACreeperAndHurtsAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Struck")
@@ -149,9 +135,6 @@ func TestALightningBoltChargesACreeperAndHurtsAPlayer(t *testing.T) {
 	}
 }
 
-// TestSummonLightningBoltStrikesWhereTheCommandPoints summons a bolt by
-// command: the bolt arrives at the command's position, the success line
-// names it, and on its first tick it lights the strike cell.
 func TestSummonLightningBoltStrikesWhereTheCommandPoints(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -200,9 +183,6 @@ func TestSummonLightningBoltStrikesWhereTheCommandPoints(t *testing.T) {
 	}
 }
 
-// strikeFloatingStone summons a weightless stone item eight blocks from the
-// player and three above the ground, where no fire survives, and a bolt
-// onto it; it returns once the item is in the world and the bolt is summoned.
 func strikeFloatingStone(t *testing.T, invulnerable int) *server.Server {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Striker", servertest.OpsListing(t, "Striker"))
@@ -227,9 +207,6 @@ func strikeFloatingStone(t *testing.T, invulnerable int) *server.Server {
 	return srv
 }
 
-// TestALightningBoltBurnsUpAnItem summons a bolt onto a stone item in the
-// air: the bolt's five damage takes the item's five health on its first tick.
-// vanilla: LightningBolt.tick, Entity.thunderHit, ItemEntity.hurtServer
 func TestALightningBoltBurnsUpAnItem(t *testing.T) {
 	t.Parallel()
 	srv := strikeFloatingStone(t, 0)

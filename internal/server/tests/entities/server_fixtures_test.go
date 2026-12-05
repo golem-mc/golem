@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// fixtureField is one entry of a display's, interaction's metadata.
 type fixtureField struct {
 	typ    int32
 	byteV  uint8
@@ -24,8 +23,6 @@ type fixtureField struct {
 	vec    []float32
 }
 
-// awaitFixtureMeta reads the metadata of the entity, understanding the
-// types a display carries.
 func awaitFixtureMeta(c *servertest.Client, id int32) map[uint8]fixtureField {
 	c.T.Helper()
 	for packetID, data := range c.Packets(servertest.ExpectTimeout) {
@@ -46,11 +43,6 @@ func awaitFixtureMeta(c *servertest.Client, id int32) map[uint8]fixtureField {
 	return nil
 }
 
-// TestASummonedTextDisplayIsShownWithItsTag summons a text display whose tag
-// sets the text, the line width, the shadow flag, the billboard and the
-// scale: the spawn arrives where the command points and the metadata carries
-// those fields and none of the defaults.
-// vanilla: Display.TextDisplay.readAdditionalSaveData
 func TestASummonedTextDisplayIsShownWithItsTag(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))
@@ -95,9 +87,6 @@ func TestASummonedTextDisplayIsShownWithItsTag(t *testing.T) {
 	}
 }
 
-// TestASummonedInteractionCarriesItsSizeAndResponse checks the interaction's
-// width, height and response metadata.
-// vanilla: Interaction.defineSynchedData
 func TestASummonedInteractionCarriesItsSizeAndResponse(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))
@@ -117,9 +106,6 @@ func TestASummonedInteractionCarriesItsSizeAndResponse(t *testing.T) {
 	}
 }
 
-// TestASummonedBlockAndItemDisplayShowTheirContent checks the block state and
-// the item with its display context.
-// vanilla: Display.BlockDisplay, Display.ItemDisplay
 func TestASummonedBlockAndItemDisplayShowTheirContent(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))
@@ -145,9 +131,6 @@ func TestASummonedBlockAndItemDisplayShowTheirContent(t *testing.T) {
 	}
 }
 
-// TestAMarkerIsNeverShown checks that a marker stands in the world without a
-// spawn packet.
-// vanilla: EntityTypes.MARKER clientTrackingRange(0)
 func TestAMarkerIsNeverShown(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))
@@ -160,8 +143,6 @@ func TestAMarkerIsNeverShown(t *testing.T) {
 	for range 5 {
 		srv.RunTick()
 	}
-	// Packets arrive in order, so the marker's spawn would come first; the
-	// text display's spawn must arrive for the wait to have proved anything.
 	seen := false
 	for packetID, data := range c.Packets(servertest.ExpectTimeout) {
 		if packetID != protocol.IDPlaySpawnEntity {
@@ -187,9 +168,6 @@ func TestAMarkerIsNeverShown(t *testing.T) {
 	}
 }
 
-// TestAFixtureSurvivesARestart checks that a display is written into its
-// chunk's entity file with its tag and stood back up by a restarted server.
-// vanilla: Display.addAdditionalSaveData
 func TestAFixtureSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -225,9 +203,6 @@ func TestAFixtureSurvivesARestart(t *testing.T) {
 	}
 }
 
-// TestADisplayGivenAMatrixIsSentDecomposed checks that a 16-number
-// transformation reaches the client as translation and scale.
-// vanilla: Transformation.EXTENDED_CODEC
 func TestADisplayGivenAMatrixIsSentDecomposed(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))
@@ -243,8 +218,6 @@ func TestADisplayGivenAMatrixIsSentDecomposed(t *testing.T) {
 	}
 }
 
-// TestATeleportedFixtureIsToldItsNewPlace checks /tp on an interaction.
-// vanilla: Entity.teleportTo
 func TestATeleportedFixtureIsToldItsNewPlace(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))
@@ -278,10 +251,6 @@ func TestATeleportedFixtureIsToldItsNewPlace(t *testing.T) {
 	}
 }
 
-// TestATextDisplayResolvesItsSelector summons a text display whose text is a
-// selector and merges one whose text is a score: the client is sent the
-// resolved text.
-// vanilla: Display.TextDisplay.readAdditionalSaveData
 func TestATextDisplayResolvesItsSelector(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))
@@ -299,7 +268,6 @@ func TestATextDisplayResolvesItsSelector(t *testing.T) {
 
 	c.ChatCommand(`scoreboard objectives add o dummy`)
 	c.ChatCommand(`scoreboard players set Mapper o 7`)
-	// A merge into a compound text keeps its keys, so merge into a plain one.
 	c.ChatCommand(`summon minecraft:text_display ~ ~ ~ {text:'"a"',Tags:["b"]}`)
 	spawn = c.AwaitSpawn(typ)
 	awaitFixtureMeta(c, spawn.EntityID)

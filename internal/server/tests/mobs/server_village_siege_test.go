@@ -17,7 +17,6 @@ func TestVillageSiegeSpawnsTwentyAndHonorsGates(t *testing.T) {
 	c.Settle()
 	servertest.HoldTicks(t, srv)
 	srv.SetDifficulty(2)
-	// Occupied POIs cover the player and the ring of siege spawn positions.
 	var villagers []int32
 	for _, x := range []int32{-32, 0, 32} {
 		for _, z := range []int32{-32, 0, 32} {
@@ -42,8 +41,6 @@ func TestVillageSiegeSpawnsTwentyAndHonorsGates(t *testing.T) {
 		srv.SetMobInvulnerable(id)
 	}
 	run := func() {
-		// Natural spawning stays parked; each held tick drives only the custom spawner.
-		// This roll keeps the square spawn offsets within forty blocks.
 		srv.ForceVillageSiege(61)
 		for range 60 {
 			srv.VillageSiegePass()
@@ -90,8 +87,6 @@ func TestVillageSiegeSpawnsTwentyAndHonorsGates(t *testing.T) {
 	}
 }
 
-// moveThroughVillageRun spawns a zombie 16 blocks from a bell and returns how
-// close it gets to the bell in 300 ticks at the given time of day.
 func moveThroughVillageRun(t *testing.T, timeCmd string) float64 {
 	t.Helper()
 	cfg := servertest.MobTestConfig()
@@ -112,7 +107,6 @@ func moveThroughVillageRun(t *testing.T, timeCmd string) float64 {
 	})
 	srv.SetMobNoAI(v)
 	srv.SetMobInvulnerable(v)
-	// Seeded: the path search samples random positions, and the 140-tick bound is tight.
 	z := srv.SpawnMobSeeded("minecraft:zombie", -6.5, 64, 0.5, 1)
 	srv.SetMobBaby(z, false)
 	srv.SetMobInvulnerable(z)
@@ -125,8 +119,6 @@ func moveThroughVillageRun(t *testing.T, timeCmd string) float64 {
 	return best
 }
 
-// MoveThroughVillageGoal sends a zombie to a village point of interest only at
-// night, whether or not it breaks doors.
 func TestZombieMovesThroughVillageAtNight(t *testing.T) {
 	t.Parallel()
 	if d := moveThroughVillageRun(t, "time set 18000"); d > 6 {

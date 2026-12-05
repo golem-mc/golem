@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A cart summoned inside a stone block sinks through it to the stone below,
-// as a box ignores a shape it already overlaps.
-// vanilla: Entity.collide, Shapes.collide
 func TestWedgedCartFallsThroughItsBlock(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -28,8 +25,6 @@ func TestWedgedCartFallsThroughItsBlock(t *testing.T) {
 	}
 }
 
-// A frozen game moves no cart nobody rides, wedged or on its own motion.
-// vanilla: TickRateManager.isEntityFrozen
 func TestFrozenGameMovesNoUnriddenCart(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -52,10 +47,6 @@ func TestFrozenGameMovesNoUnriddenCart(t *testing.T) {
 	}
 }
 
-// A furnace minecart resting on the top face of another cart (at float32
-// height 0.7f) inside a dispenser stays put over 1, 20 and 100 ticks: the
-// lower cart's hull supports it and neither cart pushes the other.
-// vanilla: EntityDimensions.makeBoundingBox, AbstractMinecart.canCollideWith, OldMinecartBehavior.pushAndPickupEntities
 func TestStackedFurnaceMinecartsStayPut(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")

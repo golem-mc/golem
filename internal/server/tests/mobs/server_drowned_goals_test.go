@@ -10,15 +10,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// drownedPond joins a creative player (no mob targets them),
-// freezes the loop and fills the box x 1..9, z -4..4, y bottom..top with
-// water inside a stone shell (overworld) or a shell open to the west bank (flat).
-// The flat pond has no west wall, so it opens on the bank beside it.
 func drownedPond(t *testing.T, bottom, top int32, cfg *config.Config) (*server.Server, *servertest.Client) {
 	t.Helper()
 	overworld := cfg.LevelType == "normal"
 	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Diver"), func(s *server.Server) {
-		// Join beside the pond instead of streaming the terrain spawn first.
 		if overworld {
 			s.SetWorldSpawn(world.SpawnPos{X: -3, Y: 70, Z: 0})
 		}
@@ -27,13 +22,10 @@ func drownedPond(t *testing.T, bottom, top int32, cfg *config.Config) (*server.S
 	c := connect()
 	c.JoinAs("Diver")
 	c.ChatCommand("gamemode creative")
-	// Keep the observer beside the pond and inside entity tracking range.
 	c.ChatCommand("tp Diver -3 70 0")
 	c.Settle()
 	servertest.AwaitChunksSettled(t, srv)
 	srv.StopTick()
-	// The teleport acknowledgement and the stream run independently; pin
-	// both pond chunks before writing, even if the view has not caught up.
 	for _, z := range []int32{-16, 0} {
 		t.Cleanup(srv.HoldChunk(0, z))
 	}
@@ -57,8 +49,6 @@ func drownedPond(t *testing.T, bottom, top int32, cfg *config.Config) (*server.S
 	return srv, c
 }
 
-// drownedSeaConfig keeps the noise world's sea level of 63; the goals use a
-// hand-built pond, so structures and terrain beyond its view add no coverage.
 func drownedSeaConfig(t *testing.T) *config.Config {
 	t.Helper()
 	cfg := servertest.HostileTestConfig()
@@ -67,7 +57,6 @@ func drownedSeaConfig(t *testing.T) *config.Config {
 	cfg.LevelSeed = "12345"
 	cfg.GenerateStructures = false
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	// The pond and the observer fit in the centre chunks and their view ring.
 	cfg.LevelName = (servertest.RegionFixture{
 		Seed: 12345,
 		Min:  world.ChunkPos{X: -3, Z: -2}, Max: world.ChunkPos{X: 1, Z: 2},
@@ -75,8 +64,6 @@ func drownedSeaConfig(t *testing.T) *config.Config {
 	return cfg
 }
 
-// TestADrownedStaysDownByDay is the daytime counterpart: no swim-up goal
-// runs, so a drowned with no target is not lifted.
 func TestADrownedStaysDownByDay(t *testing.T) {
 	t.Parallel()
 	srv, c := drownedPond(t, 50, 66, drownedSeaConfig(t))
@@ -130,7 +117,6 @@ func TestDrownedBeachScaffoldingUsesFeetHeight(t *testing.T) {
 			}
 			srv.SetBlock(4, y+1, tc.z, water)
 			id := srv.SpawnMobSeeded("minecraft:drowned", 4.5, tc.feetY, float64(tc.z)+0.5, 1)
-			// Run the goal search once with scaffolding as the only clear beach.
 			srv.TickMobs(1)
 			if got := srv.MobNavSpeedFactor(id); got != tc.wantPace {
 				t.Errorf("drowned's navigation pace = %v, want %v", got, tc.wantPace)

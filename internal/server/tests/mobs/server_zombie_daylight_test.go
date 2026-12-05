@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Mob.isSunBurnTick, Entity.isInWaterOrRain
 func TestZombieOverlappingWaterDoesNotBurnInDaylight(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()

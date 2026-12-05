@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestLoadedArrowSoundEvent checks saved sounds survive a data write and reach
-// impact packets, then reset after a block landing.
-// vanilla: AbstractArrow.readAdditionalSaveData, onHitBlock, onHitEntity
 func TestLoadedArrowSoundEvent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

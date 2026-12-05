@@ -11,9 +11,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Bee.wantsToEnterHive, BeehiveBlockEntity.releaseOccupant
 func TestBiomeHive(t *testing.T) {
-	// The pack's biome and dimension type registries are process-wide.
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
 		registry.ApplyPackBiomeEnvAttributes(nil)
@@ -83,7 +81,6 @@ func TestBiomeHive(t *testing.T) {
 	})
 	t.Run("entry", func(t *testing.T) {
 		putHive(srv, 16, 64, 12, state)
-		// This wall keeps the fresh bee in the meadow as it idles beside its hive.
 		srv.SetBlock(15, 64, 11, registry.BlockGlass.DefaultState())
 		srv.SetBlock(15, 65, 11, registry.BlockGlass.DefaultState())
 		c.ChatCommand(`summon minecraft:bee 16.5 64 11.5 {hive_pos:[I;16,64,12],Tags:["crossing"]}`)

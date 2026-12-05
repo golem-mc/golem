@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// walkVibrations walks a mob a strip of floor toward a still player twelve
-// blocks off, with a sculk sensor beside the strip, for 60 ticks. It returns
-// the game events seen, whether the sensor left inactive, and the server and
-// mob so a test can check the mob really walked.
 func walkVibrations(t *testing.T, kind string, etype int32, floor string, ticks int) (*gameEvents, bool, *server.Server, int32) {
 	t.Helper()
 	cfg := servertest.HostileTestConfig()
@@ -56,12 +52,8 @@ func stepsPastX(e *gameEvents, x float64) int {
 	return n
 }
 
-// TestAWardenWalksUnheard: a warden dampens vibrations, so its steps are
-// posted as none.
-// vanilla: Warden.dampensVibrations
 func TestAWardenWalksUnheard(t *testing.T) {
 	t.Parallel()
-	// A spawned warden emerges for about 90 ticks before it walks.
 	events, _, srv, id := walkVibrations(t, "minecraft:warden", protocol.EntityTypeWarden, "minecraft:stone", 200)
 	if x, _, _, ok := srv.MobPos(id); !ok || x >= 8 {
 		t.Fatalf("warden at x %v (present %v), want it walked below 8", x, ok)

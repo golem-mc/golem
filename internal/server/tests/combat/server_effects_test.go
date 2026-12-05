@@ -16,8 +16,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// effectParticlesOf reads one Set Entity Metadata packet and reports the
-// effect particles it carries for the entity, if it names it and has them.
 func effectParticlesOf(c *servertest.Client, data []byte, entityID int32) ([][2]int32, bool) {
 	c.T.Helper()
 	m, ok := servertest.MetadataFor(c.T, data, entityID)
@@ -31,7 +29,6 @@ func effectParticlesOf(c *servertest.Client, data []byte, entityID int32) ([][2]
 	return e.Particles, e.Typ == protocol.MetadataParticles
 }
 
-// writeEffectsPlayerFile writes a player file holding the given vitals.
 func writeEffectsPlayerFile(t *testing.T, level, name string, root nbt.Compound) {
 	t.Helper()
 	data, err := nbt.Encode("", root)
@@ -47,10 +44,6 @@ func writeEffectsPlayerFile(t *testing.T, level, name string, root nbt.Compound)
 	}
 }
 
-// TestRottenFleshGivesHunger eats rotten flesh with the roll under its 0.8
-// chance: the eater is sent the hunger effect (thirty seconds, level one,
-// particles and icon, blended in as a new effect) and everyone sees its
-// particles in the eater's colour.
 func TestRottenFleshGivesHunger(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Eater")
@@ -73,10 +66,6 @@ func TestRottenFleshGivesHunger(t *testing.T) {
 	}
 }
 
-// TestPoisonHurtsOnItsRhythmDownToOneHealth runs poison tick by tick: a hurt
-// of magic on the first tick (a duration of 200 is a multiple of 25), none
-// for the next 24, the next on the 26th, and none once the health is down
-// to 1 (vanilla: PoisonMobEffect).
 func TestPoisonHurtsOnItsRhythmDownToOneHealth(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -122,8 +111,6 @@ func TestPoisonHurtsOnItsRhythmDownToOneHealth(t *testing.T) {
 	}
 }
 
-// TestMilkClearsEffects drinks a milk bucket with two effects on: both are
-// removed, and the bucket is left behind.
 func TestMilkClearsEffects(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Drinker")
@@ -146,8 +133,6 @@ func TestMilkClearsEffects(t *testing.T) {
 	})
 }
 
-// TestEffectsSurviveRejoining saves an effect into the player file in
-// vanilla's shape and sends it back with the next join.
 func TestEffectsSurviveRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -173,7 +158,6 @@ func TestEffectsSurviveRejoining(t *testing.T) {
 		t.Errorf("saved effect = %v, want poison II for under 1200 ticks, particles and icon hidden", saved)
 	}
 
-	// The join sends it among the world's own packets, before the chunks.
 	c = connect()
 	c.Login("Keeper")
 	c.Configure()
@@ -195,15 +179,11 @@ func TestEffectsSurviveRejoining(t *testing.T) {
 	}
 }
 
-// TestEffectCommand gives and clears an effect with /effect and checks the
-// feedback vanilla's EffectCommands sends.
 func TestEffectCommand(t *testing.T) {
 	t.Parallel()
 	_, c, id := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Potion", servertest.OpsListing(t, "Potion"))
 	c.Settle()
 
-	// The effect packet goes through the mailbox and the feedback straight
-	// out, so the two are read in whichever order they arrive.
 	run := func(command string) (effect, feedback []byte) {
 		t.Helper()
 		c.ChatCommand(command)
@@ -250,9 +230,6 @@ func TestEffectCommand(t *testing.T) {
 		t.Errorf("clearing nothing answered % X, want commands.effect.clear.everything.failed", said)
 	}
 
-	// The hideParticles value is read with the walk's own reader, so the
-	// quoted spelling vanilla's boolean reader takes hides the particles
-	// rather than leaving the command unanswered.
 	effect, said = run(`effect give Potion speed 5 1 "true"`)
 	got = servertest.MobEffectFor(effect)
 	if want := (servertest.MobEffect{Entity: id, Effect: speed, Amplifier: 1, Duration: 100, Flags: 0x08}); got != want {
@@ -328,9 +305,6 @@ func TestPlayerEffectParticleRefresh(t *testing.T) {
 	}
 }
 
-// TestInvisibilityAndGlowingFlagsReachOtherPlayers checks that the invisibility
-// and glowing effects set the shared flags another player draws the body with,
-// and that clearing each effect clears its bit.
 func TestInvisibilityAndGlowingFlagsReachOtherPlayers(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "Ghost"))
@@ -354,8 +328,6 @@ func TestInvisibilityAndGlowingFlagsReachOtherPlayers(t *testing.T) {
 		t.Errorf("entity flags = %#02x after glowing, want the glowing bit", got)
 	}
 
-	// The bits share the byte with the state flags, so a state change carries
-	// them along instead of clearing them.
 	ghost.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) { b.PutU8(protocol.InputSneak) })
 	if got := watcher.AwaitEntityFlags(entityID); got&protocol.EntityFlagSneaking == 0 ||
 		got&protocol.EntityFlagInvisible == 0 || got&protocol.EntityFlagGlowing == 0 {
@@ -380,10 +352,6 @@ func removeMobEffectBytes(entityID, effectID int32) []byte {
 	return b.Bytes()
 }
 
-// TestHasteShortensAStoneDig: a bare hand takes stone at 1/150 a tick, so it
-// breaks on the hundred and forty-ninth tick of a dig; Haste II multiplies the
-// speed by 1.4, bringing the break forward to the hundred and seventh.
-// vanilla: Player.getDestroySpeed, MobEffectUtil.getDigSpeedAmplification
 func TestHasteShortensAStoneDig(t *testing.T) {
 	t.Parallel()
 	bare := stoneDigTicks(t, "", "", 0)
@@ -399,10 +367,6 @@ func TestHasteShortensAStoneDig(t *testing.T) {
 	}
 }
 
-// stoneDigTicks joins a survival digger on the ground holding the named item
-// (a bare hand for "") against stone, gives it the named effect when there is
-// one, and steps ticks until the stone is air, returning the tick it broke on.
-// The loop is stepped one tick at a time, so the count is the server's own.
 func stoneDigTicks(t *testing.T, heldName, effectName string, amplifier int32) int {
 	t.Helper()
 	clock := servertest.NewStepClock()

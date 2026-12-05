@@ -15,8 +15,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// catYard joins a survival player holding food in the selected slot, with
-// the tick loop held, so nothing moves between a test's steps.
 func catYard(t *testing.T, name, food string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.BreedingPlayer(t, "survival", name, food, 64)
@@ -24,8 +22,6 @@ func catYard(t *testing.T, name, food string) (*server.Server, *servertest.Clien
 	return srv, c
 }
 
-// advanceCat runs n ticks and folds the metadata updates the cats drew into
-// them.
 func advanceCat(t *testing.T, srv *server.Server, c *servertest.Client, n int, mobs ...*servertest.SpawnedMob) {
 	t.Helper()
 	servertest.AwaitTicks(t, srv, uint64(n))
@@ -42,7 +38,6 @@ func advanceCat(t *testing.T, srv *server.Server, c *servertest.Client, n int, m
 	})
 }
 
-// catDistance is how far the cat with the entity ID stands from (x, z).
 func catDistance(t *testing.T, srv *server.Server, id int32, x, z float64) float64 {
 	t.Helper()
 	cx, _, cz, ok := srv.MobPos(id)
@@ -58,10 +53,6 @@ func spawnCat(t *testing.T, srv *server.Server, c *servertest.Client, x, z float
 	return c.ExpectMobSpawn(protocol.EntityTypeCat)
 }
 
-// TestRawFishTamesACatOneTimeInThree: each cod fed to a wild cat is spent
-// and answers with the smoke (status 6) or the hearts (status 7); a tamed
-// cat belongs to the feeder and sits.
-// vanilla: Cat.mobInteract, Cat.tryToTame
 func TestRawFishTamesACatOneTimeInThree(t *testing.T) {
 	t.Parallel()
 	const name = "Tamer"
@@ -122,9 +113,6 @@ func TestRawFishTamesACatOneTimeInThree(t *testing.T) {
 	}
 }
 
-// TestAnOwnerSitsAndStandsTheirCat: an empty-handed click by the owner flips
-// the sit order; anyone else's click does nothing.
-// vanilla: Cat.mobInteract
 func TestAnOwnerSitsAndStandsTheirCat(t *testing.T) {
 	t.Parallel()
 	const name = "Keeper"
@@ -153,9 +141,6 @@ func TestAnOwnerSitsAndStandsTheirCat(t *testing.T) {
 	}
 }
 
-// TestAHurtTameCatEatsFishAndAHealthyOneLoves: the owner's fish heals a
-// hurt cat by its nutrition; at full health it starts the cat's love.
-// vanilla: Cat.mobInteract, TamableAnimal.feed
 func TestAHurtTameCatEatsFishAndAHealthyOneLoves(t *testing.T) {
 	t.Parallel()
 	const name = "Keeper"
@@ -183,10 +168,6 @@ func TestAHurtTameCatEatsFishAndAHealthyOneLoves(t *testing.T) {
 	}
 }
 
-// TestATameCatFollowsItsOwnerUnlessSitting: an owner ten blocks off is
-// walked to, past twelve the cat teleports beside them, and a sitting cat
-// stays put.
-// vanilla: FollowOwnerGoal, TamableAnimal.tryToTeleportToOwner
 func TestATameCatFollowsItsOwnerUnlessSitting(t *testing.T) {
 	t.Parallel()
 	const name = "Keeper"
@@ -204,8 +185,6 @@ func TestATameCatFollowsItsOwnerUnlessSitting(t *testing.T) {
 
 	c.MoveToGround(11.5, 64, 0.5, true)
 	c.Settle()
-	// The cat may stroll off again once it has arrived, so the closest
-	// approach counts.
 	closest := math.Inf(1)
 	for range 8 {
 		servertest.AwaitTicks(t, srv, 10)
@@ -226,9 +205,6 @@ func TestATameCatFollowsItsOwnerUnlessSitting(t *testing.T) {
 	}
 }
 
-// TestAWildCatRunsFromAPlayerButATameOneStays: a wild cat flees a player in
-// sight at sixteen blocks; a tame one does not.
-// vanilla: Cat.CatAvoidEntityGoal
 func TestAWildCatRunsFromAPlayerButATameOneStays(t *testing.T) {
 	t.Parallel()
 	const name = "Walker"
@@ -245,13 +221,8 @@ func TestAWildCatRunsFromAPlayerButATameOneStays(t *testing.T) {
 	}
 }
 
-// TestAllBlackCatsSpawnUnderAFullMoon: with the variant dice fixed, a cat that
-// draws all_black under a full moon draws something else under a dim one.
-// vanilla: CatVariants.bootstrap, MoonBrightnessCheck
 func TestAllBlackCatsSpawnUnderAFullMoon(t *testing.T) {
 	t.Parallel()
-	// Seed 2 draws all_black among eleven variants and, with all_black out
-	// of the draw, white among ten.
 	const seed = 2
 	for _, tc := range []struct {
 		day      int64
@@ -266,8 +237,6 @@ func TestAllBlackCatsSpawnUnderAFullMoon(t *testing.T) {
 	}
 }
 
-// saveAndReload summons one mob by the command, saves it with its chunk, and
-// hands the saved compound and the mob that joins back to the checks.
 func saveAndReload(t *testing.T, command string, typeID int32, id string, saved func(nbt.Compound), back func(servertest.SpawnedMob)) {
 	t.Helper()
 	const name = "Keeper"
@@ -293,9 +262,6 @@ func saveAndReload(t *testing.T, command string, typeID int32, id string, saved 
 	back(mob)
 }
 
-// TestATameCatSurvivesASaveAndReload: the owner, the sit order and the variant
-// are written as vanilla's save data names them and come back with the chunk.
-// vanilla: TamableAnimal.addAdditionalSaveData, VariantUtils.writeVariant
 func TestATameCatSurvivesASaveAndReload(t *testing.T) {
 	t.Parallel()
 	owner := protocol.OfflineUUID("Keeper")
@@ -322,7 +288,6 @@ func TestATameCatSurvivesASaveAndReload(t *testing.T) {
 	})
 }
 
-// entityOwnerOf reads a saved Owner int array.
 func entityOwnerOf(compound nbt.Compound) (uuid.UUID, bool) {
 	words, ok := protocol.UUIDWords(compound["Owner"])
 	if !ok {

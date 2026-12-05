@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: ChunkMap.tick, ServerEntity.sendChanges, FireworkRocketEntity.tick
 func TestACrossbowRocketMovesOnceOnItsFirstFrozenStep(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Launcher", servertest.OpsListing(t, "Launcher"))
@@ -40,9 +39,6 @@ func TestACrossbowRocketMovesOnceOnItsFirstFrozenStep(t *testing.T) {
 		t.Fatalf("stepped rocket life = %d, present = %v, want 1", life, ok)
 	}
 
-	// The server's packets can arrive before the client runs its one tick.
-	// Relative movement is decoded from the packet baseline, then the
-	// rocket simulates flight from that position using its known velocity.
 	clientX, vx := rocket.X, rocket.Vx
 	for _, move := range stepped.positions {
 		if move.Id == rocket.EntityID && move.Dx != 0 {
@@ -77,8 +73,6 @@ func TestACrossbowRocketMovesOnceOnItsFirstFrozenStep(t *testing.T) {
 		t.Errorf("server x = %.6f, want one velocity step from %.6f at %.6f", serverX, rocket.X, rocket.Vx)
 	}
 
-	// The first position packet was due while the rocket still stood at
-	// its launch point, before the client's tick step was scheduled.
 	for _, move := range frozen.positions {
 		if move.Id == rocket.EntityID && move.Dx == 0 && move.Dy == 0 && move.Dz == 0 {
 			return
@@ -87,11 +81,6 @@ func TestACrossbowRocketMovesOnceOnItsFirstFrozenStep(t *testing.T) {
 	t.Error("the frozen tracking tick did not send the rocket's launch position")
 }
 
-// TestAFireworkRocketsVelocityGoesToItsWatchersAlone flies a rocket beside
-// one player while another stands past its tracking range: the velocity
-// its movement ticks carry is told to the player watching it and to nobody
-// else.
-// vanilla: ServerEntity.sendChanges, sendToTrackingPlayers
 func TestAFireworkRocketsVelocityGoesToItsWatchersAlone(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -100,12 +89,9 @@ func TestAFireworkRocketsVelocityGoesToItsWatchersAlone(t *testing.T) {
 	near := connect().Join("Near")
 	far := connect().Join("Far")
 	servertest.HoldTicks(t, srv)
-	// 120 blocks east is out of the 64 blocks four chunks of sight reach.
 	far.MoveToGround(120.5, 64, 0.5, true)
 	far.ReadTicks(srv, 0, func(int32, []byte) bool { return false })
 
-	// Flight 3: a life of 40 to 51 ticks, so the 25 cover three movement
-	// ticks of a rise that speeds up.
 	id := srv.SpawnFireworkStackEntity(servertest.FireworkStack(3, 0), 3.5, 65, 3.5).ID
 	motionOf := servertest.PacketAbout(id, protocol.IDPlaySetEntityMotion)
 	far.ExpectNoneWithinTicks(srv, 25, motionOf)
@@ -122,11 +108,6 @@ func TestAFireworkRocketsVelocityGoesToItsWatchersAlone(t *testing.T) {
 	}
 }
 
-// TestAFireworkRocketsBurnEndsIsTold sets a rocket alight for four ticks and
-// flies it on: the watcher is told nothing before the first tick; then is told the fire flag once, kept through tick
-// three, then cleared on the fourth, off the rocket's ten-tick movement
-// period, while the rocket is still flying.
-// vanilla: Entity.baseTick, ServerEntity.sendChanges
 func TestAFireworkRocketsBurnEndsIsTold(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -183,9 +164,6 @@ func TestAFireworkRocketsBurnEndsIsTold(t *testing.T) {
 	}
 }
 
-// TestACrossbowFlameRocketLightsOnItsFirstTick fires a crossbow loaded with a
-// Flame rocket: the rocket pairs unlit and is told alight on its first tick.
-// vanilla: Projectile.applyOnProjectileSpawned, Ignite, Entity.baseTick
 func TestACrossbowFlameRocketLightsOnItsFirstTick(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BowTestConfig()
@@ -215,8 +193,6 @@ func TestACrossbowFlameRocketLightsOnItsFirstTick(t *testing.T) {
 		if r.ReadVarInt() != id {
 			return false
 		}
-		// The pairing payload carries a slot, which ReadEntityFlags cannot
-		// step, after the flags entry it leads with when it has one.
 		lit := r.ReadU8() == protocol.MetadataIndexEntityFlags && r.ReadVarInt() == protocol.MetadataByte &&
 			r.ReadU8()&protocol.EntityFlagOnFire != 0
 		paired = !lit
@@ -242,17 +218,12 @@ func TestACrossbowFlameRocketLightsOnItsFirstTick(t *testing.T) {
 	}
 }
 
-// TestAFireworkRocketsBurnIsToldOnceToAWatcherPairedOnItsLightingTick moves a
-// player into range of a rocket on the tick the rocket lights: the pairing
-// carries the flag and the tick's delta is not sent again.
-// vanilla: ChunkMap.TrackedEntity.updatePlayer, ServerEntity.sendChanges
 func TestAFireworkRocketsBurnIsToldOnceToAWatcherPairedOnItsLightingTick(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
 	srv, c := servertest.Join(t, cfg, "Watcher")
 	servertest.HoldTicks(t, srv)
-	// Past the two chunks of sight, inside the chunks the world keeps loaded.
 	rocket := srv.SpawnFireworkAtAngle(40.5, 65, 0.5, 0, 0, 0, 200)
 	srv.RunLine("data merge entity " + rocket.UUID.String() + " {Fire:4s}")
 	c.MoveToGround(36.5, 64, 0.5, true)
@@ -266,8 +237,6 @@ func TestAFireworkRocketsBurnIsToldOnceToAWatcherPairedOnItsLightingTick(t *test
 		if r.ReadVarInt() != rocket.ID {
 			return false
 		}
-		// The pairing's slot entry is past what ReadEntityFlags reads, but the
-		// flags entry comes first.
 		if r.ReadU8() == protocol.MetadataIndexEntityFlags && r.ReadVarInt() == protocol.MetadataByte &&
 			r.ReadU8()&protocol.EntityFlagOnFire != 0 {
 			set++
@@ -279,9 +248,6 @@ func TestAFireworkRocketsBurnIsToldOnceToAWatcherPairedOnItsLightingTick(t *test
 	}
 }
 
-// TestAFireworkRocketKeepsANegativeFireValue merges a negative Fire into a
-// rocket: it reads back as written.
-// vanilla: Entity.readAdditionalSaveData, Entity.saveWithoutId
 func TestAFireworkRocketKeepsANegativeFireValue(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

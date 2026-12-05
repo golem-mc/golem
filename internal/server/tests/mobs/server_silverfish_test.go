@@ -10,13 +10,10 @@ import (
 )
 
 const (
-	silverfishKind = "minecraft:silverfish"
-	// spawnAnimStatus is the entity event of Mob.spawnAnim.
+	silverfishKind  = "minecraft:silverfish"
 	spawnAnimStatus = 20
 )
 
-// silverfishTests joins a player in the mode; a stepped scene stops the
-// loop, which the digs cannot: their acknowledgement goes out at a tick's end.
 func silverfishTests(t *testing.T, mode string, stepped bool) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -64,10 +61,6 @@ func silverfishTypeID(t *testing.T) int32 {
 	return id
 }
 
-// TestBreakingInfestedStoneReleasesASilverfishAndDropsNothing breaks the
-// block bare-handed: one silverfish stands in the cell with the poof, the
-// stone is not dropped.
-// vanilla: InfestedBlock.spawnAfterBreak
 func TestBreakingInfestedStoneReleasesASilverfishAndDropsNothing(t *testing.T) {
 	t.Parallel()
 	srv, c := silverfishTests(t, "survival", false)
@@ -90,7 +83,6 @@ func TestBreakingInfestedStoneReleasesASilverfishAndDropsNothing(t *testing.T) {
 	}
 }
 
-// infestedRow lays count infested stones along x from x0 at y 64, z 3.
 func infestedRow(t *testing.T, srv *server.Server, x0, count int32) {
 	t.Helper()
 	for x := x0; x < x0+count; x++ {
@@ -98,7 +90,6 @@ func infestedRow(t *testing.T, srv *server.Server, x0, count int32) {
 	}
 }
 
-// infestedLeft counts the infested stones of the row.
 func infestedLeft(srv *server.Server, x0, count int32) int32 {
 	var n int32
 	for x := x0; x < x0+count; x++ {
@@ -109,10 +100,6 @@ func infestedLeft(srv *server.Server, x0, count int32) int32 {
 	return n
 }
 
-// TestAHurtSilverfishCallsTheInfestedBlocksOut: a magic hurt, twenty ticks
-// later, breaks infested blocks around it, each break letting another
-// silverfish out.
-// vanilla: Silverfish.SilverfishWakeUpFriendsGoal
 func TestAHurtSilverfishCallsTheInfestedBlocksOut(t *testing.T) {
 	t.Parallel()
 	srv, _ := silverfishTests(t, "creative", true)
@@ -124,8 +111,6 @@ func TestAHurtSilverfishCallsTheInfestedBlocksOut(t *testing.T) {
 	if left := infestedLeft(srv, 4, 6); left != 6 {
 		t.Fatalf("%d of 6 infested blocks left after 8 ticks, want all: the call waits twenty", left)
 	}
-	// Stop on the tick the row first changes: a later tick could merge a
-	// silverfish back into stone.
 	left := int32(6)
 	for range 16 {
 		srv.TickMobs(1)
@@ -144,10 +129,6 @@ func TestAHurtSilverfishCallsTheInfestedBlocksOut(t *testing.T) {
 	}
 }
 
-// TestASilverfishEntersAdjacentStone: closed into a cavity of stone, an
-// idle silverfish eventually merges into a wall: the block turns infested,
-// the poof is told and the mob is gone.
-// vanilla: Silverfish.SilverfishMergeWithStoneGoal
 func TestASilverfishEntersAdjacentStone(t *testing.T) {
 	t.Parallel()
 	srv, c := silverfishTests(t, "creative", true)

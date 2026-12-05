@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// rabbitVariantEgg is a rabbit spawn egg carrying minecraft:rabbit/variant.
 func rabbitVariantEgg(t *testing.T, variant int32) protocol.ItemStack {
 	t.Helper()
 	var b protocol.Buffer
@@ -20,10 +19,6 @@ func rabbitVariantEgg(t *testing.T, variant int32) protocol.ItemStack {
 	}
 }
 
-// TestARabbitEggTakesItsVariantComponent: a spawn egg's rabbit/variant
-// component is applied after the finalize's own biome roll
-// (Rabbit.applyImplicitComponent), so the stack decides the variant; an id
-// Rabbit.Variant does not know reads as brown.
 func TestARabbitEggTakesItsVariantComponent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

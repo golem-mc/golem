@@ -96,7 +96,6 @@ func TestTadpoleGrowsIntoFrog(t *testing.T) {
 	if hp, _ := srv.MobHealth(frog); frog == 0 || hp != 10 {
 		t.Fatalf("frog=%d health=%v", frog, hp)
 	}
-	// A second tick must leave one frog, not repeat the conversion.
 	srv.TickMobs(1)
 	if mobs := srv.Mobs(); len(mobs) != 1 || mobs[0].Kind != "minecraft:frog" {
 		t.Fatalf("after conversion: %+v", mobs)

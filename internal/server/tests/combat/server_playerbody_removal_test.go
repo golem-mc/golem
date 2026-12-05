@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// bodyEvents reads n ticks of w's traffic and reports whether the death poof
-// for entity id, its removal and a spawn for it arrived.
 func bodyEvents(w *servertest.Client, srv *server.Server, id int32, n int) (poof, removed, spawned bool) {
 	w.T.Helper()
 	w.ReadTicks(srv, n, func(pid int32, data []byte) bool {
@@ -35,11 +33,6 @@ func bodyEvents(w *servertest.Client, srv *server.Server, id int32, n int) (poof
 	return
 }
 
-// TestADeadPlayersBodyLeavesTheirWatchersAfterTwentyTicks kills one player
-// and checks the other still sees the body lying for nineteen ticks, then the
-// death poof and the removal on the twentieth, and the body again once the
-// dead player respawns.
-// vanilla: LivingEntity.tickDeath
 func TestADeadPlayersBodyLeavesTheirWatchersAfterTwentyTicks(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "Victim"))
@@ -64,8 +57,6 @@ func TestADeadPlayersBodyLeavesTheirWatchersAfterTwentyTicks(t *testing.T) {
 
 	victim.PerformRespawn()
 	victim.ExpectRespawnThroughTeleport()
-	// The teleport goes out before the new body is broadcast to the
-	// watchers; the settle answers once the whole respawn has run.
 	victim.Settle()
 	if _, _, spawned := bodyEvents(watcher, srv, id, 3); !spawned {
 		t.Error("the respawned body was not shown to the watcher again")

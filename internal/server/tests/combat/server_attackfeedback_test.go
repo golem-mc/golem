@@ -12,18 +12,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// The feedback vanilla's Player.attack gives a blow beside the hurt: the
-// critical animations, the attack sounds and the particles.
-
-// feedbackFixture is an attacker and a watcher in one world, the attacker
-// on the ground at (2.5, 64, 5.5) and standing still.
 func feedbackFixture(t *testing.T) (srv *server.Server, attacker, watcher *servertest.Client) {
 	t.Helper()
 	srv, attacker, watcher, _ = feedbackFixtureOn(t, servertest.CombatTestConfig())
 	return srv, attacker, watcher
 }
 
-// feedbackFixtureOn is feedbackFixture on cfg, also returning the connector.
 func feedbackFixtureOn(t *testing.T, cfg *config.Config) (srv *server.Server, attacker, watcher *servertest.Client, connect func() *servertest.Client) {
 	t.Helper()
 	srv, connect = servertest.Start(t, cfg)
@@ -31,7 +25,6 @@ func feedbackFixtureOn(t *testing.T, cfg *config.Config) (srv *server.Server, at
 	watcher.JoinAs("Watcher")
 	attacker = connect()
 	attacker.JoinAs("Fencer")
-	// Twice, so the last reported move is none and nothing sweeps by speed.
 	attacker.MoveToGround(2.5, 64, 5.5, true)
 	attacker.MoveToGround(2.5, 64, 5.5, true)
 	attacker.Settle()
@@ -39,7 +32,6 @@ func feedbackFixtureOn(t *testing.T, cfg *config.Config) (srv *server.Server, at
 	return srv, attacker, watcher, connect
 }
 
-// cow plants a cow in reach of the fixture's attacker and drains its spawn.
 func feedbackCow(srv *server.Server, attacker, watcher *servertest.Client) int32 {
 	id := srv.SpawnMob("minecraft:cow", 4.5, 64, 5.5)
 	attacker.Settle()
@@ -109,7 +101,6 @@ func TestASpammedBlowIsWeak(t *testing.T) {
 	t.Parallel()
 	srv, attacker, watcher := feedbackFixture(t)
 	cow := feedbackCow(srv, attacker, watcher)
-	// With the loop stopped no tick of recovery slips in.
 	srv.StopTick()
 	srv.GiveSlot("Fencer", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:iron_sword"), Count: 1})
 	srv.TickSurvival()
@@ -118,15 +109,12 @@ func TestASpammedBlowIsWeak(t *testing.T) {
 	if h := attacker.HearBlow(cow); !slices.Equal(h.Sounds, []string{"weak"}) {
 		t.Errorf("attack sounds = %v, want weak alone", h.Sounds)
 	}
-	// The same blow again inside the cow's hurt window takes nothing.
 	attacker.Attack(cow)
 	if h := attacker.HearBlow(cow); !slices.Equal(h.Sounds, []string{"nodamage"}) {
 		t.Errorf("attack sounds of a blow the cow shrugged off = %v, want nodamage alone", h.Sounds)
 	}
 }
 
-// fallingBlowIsPlain checks that the fixture's attacker, mid-fall, lands a
-// blow with no critical animation or sound.
 func fallingBlowIsPlain(t *testing.T, attacker, watcher *servertest.Client, cow int32) {
 	t.Helper()
 	attacker.Attack(cow)

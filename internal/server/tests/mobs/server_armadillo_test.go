@@ -105,7 +105,6 @@ func TestArmadilloRollMetadataAndReducedDamage(t *testing.T) {
 	c, _, srv := polarWorld(t)
 	id := srv.SpawnMob(armadillo, 3.5, 64, 0.5)
 	c.ExpectMobSpawn(armadilloType())
-	// The zombie starts outside the scare box and walks toward the player.
 	srv.SpawnMob("minecraft:zombie", 12.5, 64, 0.5)
 	c.ExpectMobSpawn(protocol.EntityTypeZombie)
 	c.ChatCommand("data merge entity @e[type=minecraft:zombie,limit=1] {PersistenceRequired:1b}")

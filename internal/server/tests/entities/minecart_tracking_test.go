@@ -8,20 +8,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A watcher who leaves, or whose Respawn clears its world, is dropped from
-// every cart's record, so the tick pairs the cart with it again once it is
-// back in range.
-// vanilla: ChunkMap.removeEntity, TrackedEntity.removePlayer
-
-// spawnOf picks out the Spawn Entity of the entity ID given.
 func spawnOf(id int32) func(packetID int32, data []byte) bool {
 	return func(packetID int32, data []byte) bool {
 		return packetID == protocol.IDPlaySpawnEntity && protocol.NewReader(data).ReadVarInt() == id
 	}
 }
 
-// cartBesideWatcher stands a cart beside a joined player and waits for the
-// player to be shown it.
 func cartBesideWatcher(t *testing.T, srv *server.Server, c *servertest.Client) int32 {
 	t.Helper()
 	c.Settle()
@@ -35,10 +27,6 @@ func cartBesideWatcher(t *testing.T, srv *server.Server, c *servertest.Client) i
 	return cart
 }
 
-// TestAMinecartIsShownAgainToAPlayerWhoRejoinsBesideIt has a player leave
-// beside a cart they were shown and join again where they left. A second
-// player keeps the cart's chunk loaded meanwhile, so the cart is the same
-// body, under the same ID, when the first comes back.
 func TestAMinecartIsShownAgainToAPlayerWhoRejoinsBesideIt(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())

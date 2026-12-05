@@ -8,13 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The skeleton trap: a thunderstorm strike that rolls it leaves a trap horse
-// under a harmless bolt, and a player coming near springs it.
-
-// TestASprungSkeletonTrapSeatsFourArmedRiders checks the trap goal: a player
-// within ten blocks springs it into a harmless bolt and four tame skeleton
-// horses, each ridden by a persistent skeleton in a helmet.
-// vanilla: SkeletonTrapGoal
 func TestASprungSkeletonTrapSeatsFourArmedRiders(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Near")

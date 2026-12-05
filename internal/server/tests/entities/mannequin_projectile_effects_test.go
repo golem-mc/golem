@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: Arrow.doPostHurtEffects, ThrownSplashPotion.onHitAsPotion,
-// AreaEffectCloud.serverTick. These are the same shots used in the real client.
 func TestMannequinProjectilePoison(t *testing.T) {
 	for _, tc := range []struct {
 		kind, position, motion, field, item, health string
@@ -101,7 +99,6 @@ func TestMannequinPotionInstants(t *testing.T) {
 				if source.half {
 					want = tc.half
 				}
-				// Watcher health must end at the saved health even when a heal follows a hurt.
 				var health float32
 				c.SettleAndCollect(func(packet int32, data []byte) {
 					if packet == protocol.IDPlayEntityMetadata {

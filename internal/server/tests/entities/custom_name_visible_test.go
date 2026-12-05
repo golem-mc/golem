@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestASummonedArmorStandAndMinecartShowTheirNamesAlways summons a floating-text
-// stand and a named cart with CustomNameVisible set: each spawn's metadata
-// carries the flag, and the stand's save keeps it.
-// vanilla: Entity.load, Entity.saveWithoutId
 func TestASummonedArmorStandAndMinecartShowTheirNamesAlways(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))

@@ -93,8 +93,6 @@ func TestAnItemSlidesFurtherOnIceAndShorterOnSlimeThanOnStone(t *testing.T) {
 	}
 }
 
-// itemSlide is the x and sideways drift of the item with the given entity ID
-// still in the overworld.
 func itemSlide(t *testing.T, srv *server.Server, id int32) (x, vx float64) {
 	t.Helper()
 	for _, it := range srv.ItemsInDimension(world.DimensionName) {
@@ -106,8 +104,6 @@ func itemSlide(t *testing.T, srv *server.Server, id int32) (x, vx float64) {
 	return 0, 0
 }
 
-// orbSlide is the x of the orb with the given entity ID still in the
-// overworld.
 func orbSlide(t *testing.T, srv *server.Server, id int32) float64 {
 	t.Helper()
 	x, _, _, ok := srv.OrbPos(id)

@@ -11,7 +11,6 @@ import (
 
 const vexKind = "minecraft:vex"
 
-// vexWorld joins a player at the origin on Hard difficulty at night.
 func vexWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -22,9 +21,6 @@ func vexWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestAVexFliesThroughWallsAndChargesThePlayer: a vex flies through a stone wall at the player, the
-// charging flag shows on the wire and the sword hurts.
-// vanilla: Vex.VexChargeAttackGoal, Vex.VexMoveControl
 func TestAVexFliesThroughWallsAndChargesThePlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := vexWorld(t)
@@ -42,7 +38,6 @@ func TestAVexFliesThroughWallsAndChargesThePlayer(t *testing.T) {
 				if entries, ok := servertest.ReadMetadata(r); ok {
 					if e := servertest.MetaOf(entries, protocol.MetadataIndexVexFlags); e != nil && e.ByteVal&1 != 0 && !charged {
 						charged = true
-						// The wall goes up once the charge is on.
 						for x := int32(4); x <= 6; x++ {
 							for y := int32(60); y <= 80; y++ {
 								for z := int32(-8); z <= 8; z++ {
@@ -74,11 +69,6 @@ func TestAVexFliesThroughWallsAndChargesThePlayer(t *testing.T) {
 	}
 }
 
-// TestAVexFindsAnEvokerThatWakesAfterIt: the evoker saves in a chunk the
-// rejoin never loads, so its vexes wake first and resolve to no owner; when
-// the evoker's chunk wakes later the vexes link to it again from the saved
-// identity, which the fangs' team rule then reads.
-// vanilla: Vex.readAdditionalSaveData, EntityReference.getEntity
 func TestAVexFindsAnEvokerThatWakesAfterIt(t *testing.T) {
 	t.Parallel()
 	hardNight := func(s *server.Server) {
@@ -96,10 +86,6 @@ func TestAVexFindsAnEvokerThatWakesAfterIt(t *testing.T) {
 	if countOfKind(srv, vexKind) < 3 {
 		t.Fatal("the evoker summoned no vexes")
 	}
-	// Six chunks out, past the four the joined client holds, so the restart
-	// wakes the vexes' chunks and not the evoker's; inside despawn's instant
-	// 128, so the woken evoker stands while the test reads it.
-	// vanilla: Mob.checkDespawn
 	servertest.HoldTicks(t, srv)
 	srv.MoveMob(evoker, 96.5, 0.5)
 	srv.FlushMobs()
@@ -147,7 +133,6 @@ func TestAVexFindsAnEvokerThatWakesAfterIt(t *testing.T) {
 		}
 		return true
 	})
-	// vanilla: Evoker.considersEntityAsAlly
 	back.SetMobNoAI(evokerAgain)
 	back.SetMobNoAI(vexes[0])
 	x, y, z, _ := back.MobPos(vexes[0])

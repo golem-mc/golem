@@ -12,12 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The creaking heart's link to its creaking: it stands one up at night beside
-// a player, keeps it while the night, the distance and the player's eyes allow,
-// and kills it when it breaks.
-// vanilla: CreakingHeartBlockEntity
-
-// creakingWorldIn is creakingWorld with the player in the game mode named.
 func creakingWorldIn(t *testing.T, mode string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.HostileTestConfig()
@@ -40,8 +34,6 @@ func creakingsOf(srv *server.Server) []server.TestMob {
 	return out
 }
 
-// plantHeart builds the log column with an awake heart in its middle three
-// blocks east of the player and gives the heart its block entity.
 func plantHeart(t *testing.T, srv *server.Server, natural bool) (x, y, z int32) {
 	t.Helper()
 	pos := srv.PlayerPosition(creakingPlayer)
@@ -58,7 +50,6 @@ func plantHeart(t *testing.T, srv *server.Server, natural bool) (x, y, z int32) 
 	return x, y + 1, z
 }
 
-// tickHeart runs n ticks of the block entities and the mobs.
 func tickHeart(srv *server.Server, n int) {
 	for range n {
 		srv.TickBlockEntities()
@@ -66,7 +57,6 @@ func tickHeart(srv *server.Server, n int) {
 	}
 }
 
-// awaitCreaking ticks until the heart has stood a creaking up, and returns it.
 func awaitCreaking(t *testing.T, srv *server.Server) server.TestMob {
 	t.Helper()
 	for range 200 {
@@ -79,11 +69,6 @@ func awaitCreaking(t *testing.T, srv *server.Server) server.TestMob {
 	return server.TestMob{}
 }
 
-// TestAHeartStandsOneCreakingUpAtNightBesideAPlayer: an awake heart with a
-// player within 32 blocks stands one bound creaking up through the night, and
-// the link keeps it from standing a second; none by day, none while peaceful
-// and none for a player 40 blocks off.
-// vanilla: CreakingHeartBlockEntity.serverTick
 func TestAHeartStandsOneCreakingUpAtNightBesideAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := creakingWorldIn(t, "survival")
@@ -95,7 +80,6 @@ func TestAHeartStandsOneCreakingUpAtNightBesideAPlayer(t *testing.T) {
 	}
 	srv.SetDayTime(18000)
 	srv.SetDifficulty(0)
-	// Mobs are not ticked: a peaceful world would take a stood-up creaking away.
 	for range 100 {
 		srv.TickBlockEntities()
 	}
@@ -122,9 +106,6 @@ func TestAHeartStandsOneCreakingUpAtNightBesideAPlayer(t *testing.T) {
 	}
 }
 
-// TestBreakingTheHeartKillsItsCreaking: a player's break of the heart kills
-// the creaking, which twitches before it goes.
-// vanilla: CreakingHeartBlock.playerWillDestroy, CreakingHeartBlockEntity.removeProtector
 func TestBreakingTheHeartKillsItsCreaking(t *testing.T) {
 	t.Parallel()
 	srv, c := creakingWorldIn(t, "creative")
@@ -173,14 +154,12 @@ func TestBreakingTheHeartKillsItsCreaking(t *testing.T) {
 	if !twitching {
 		t.Errorf("the creaking died without the tearing-down flag its twitch plays on")
 	}
-	// vanilla: Creaking.tearDown plays the death sound once the 45-tick twitch is over.
 	if heard["minecraft:entity.creaking.death"] != 1 || deathAt < 45 {
 		t.Errorf("the death sound came %d times, first at tick %d, want once after the 45-tick twitch",
 			heard["minecraft:entity.creaking.death"], deathAt)
 	}
 }
 
-// vanilla: CreakingHeartBlock.onExplosionHit
 func TestBlastingTheHeartKillsItsCreaking(t *testing.T) {
 	t.Parallel()
 	srv, _ := creakingWorldIn(t, "creative")
@@ -200,10 +179,6 @@ func TestBlastingTheHeartKillsItsCreaking(t *testing.T) {
 	})
 }
 
-// TestAHeartsComparatorReadsItsCreakingsDistance: a comparator beside the heart
-// reads 15 less a fifteenth of the creaking's distance in 32 blocks, rounded
-// down, and nothing without a creaking.
-// vanilla: CreakingHeartBlockEntity.computeAnalogOutputSignal
 func TestAHeartsComparatorReadsItsCreakingsDistance(t *testing.T) {
 	t.Parallel()
 	srv, _ := creakingWorldIn(t, "survival")
@@ -238,8 +213,6 @@ func TestAHeartsComparatorReadsItsCreakingsDistance(t *testing.T) {
 	}
 }
 
-// countCreakingSounds returns a collector that counts the named sound events in the
-// packets it is handed, and the counts.
 func countCreakingSounds(t *testing.T, names ...string) (collect func(int32, []byte), heard map[string]int) {
 	t.Helper()
 	byID := map[int32]string{}

@@ -15,10 +15,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Bees leave and enter hives on their own, and deliver nectar as honey.
-// vanilla: BeehiveBlockEntity.serverTick, Bee.BeeEnterHiveGoal
-
-// dueBee is an occupant one tick short of its release.
 func dueBee(nectar bool) nbt.Compound {
 	b := storedBee(nectar)
 	b["ticks_in_hive"] = nbt.Int(600)
@@ -36,8 +32,6 @@ func storedCount(srv *server.Server) int {
 	return len(list.Items)
 }
 
-// storedTicks is the time the first stored bee has spent in the nest; a bee
-// that left and went back in starts again from 0.
 func storedTicks(srv *server.Server) int32 {
 	tag, _ := srv.BlockEntityTagAt(5, 64, 2)
 	list, _ := nbt.Get[nbt.List](tag, "bees")
@@ -80,7 +74,6 @@ func TestStoredBeesStayInAtNightAndWhileItRains(t *testing.T) {
 	}
 	srv.SetDayTime(6000)
 	srv.SetWeatherState(true, false, 6000, 6000, 0)
-	// The rain level takes 20 ticks to climb past the 0.2 that counts.
 	servertest.RunTicks(t, srv, 40)
 	nestAt(t, srv, "0", dueBee(false))
 	servertest.RunTicks(t, srv, 200)

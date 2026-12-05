@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BlockStateProviderTypes.bootstrap, ReplaceBlock.apply, ReplaceDisk.apply
 func TestPackReplaceRotatedAndRandomizedInt(t *testing.T) {
 	t.Run("rotated", func(t *testing.T) {
 		srv, _ := hitZombieWith(t, replaceBlockWith(`{
@@ -72,7 +71,6 @@ func replaceBlockWith(provider string) string {
 	return fmt.Sprintf(`{"type":"minecraft:replace_block","offset":[0,-1,0],"block_state":%s}`, provider)
 }
 
-// vanilla: CopyPropertiesProvider.getState, RuleBasedStateProvider.getState, RandomBlockProvider.getOptionalState
 func TestPackReplaceWorldReadingProviders(t *testing.T) {
 	logX, _ := registry.FindState("minecraft:oak_log", map[string]string{"axis": "x"})
 	setLog := func(srv *server.Server) { srv.SetBlock(2, 63, 0, logX) }

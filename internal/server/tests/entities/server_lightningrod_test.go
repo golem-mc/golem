@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// put sets a block by name and properties.
 func put(t *testing.T, srv *server.Server, x, y, z int32, name string, props map[string]string) {
 	t.Helper()
 	state, ok := registry.FindState(name, props)
@@ -18,12 +17,6 @@ func put(t *testing.T, srv *server.Server, x, y, z int32, name string, props map
 	srv.SetBlock(x, y, z, state)
 }
 
-// The lightning rod tests: a thunderstorm's strike goes to a rod in range,
-// the rod powers for eight ticks, and a bolt scrapes the copper it lands on.
-
-// TestAThunderstormStrikeLandsOnALightningRod checks the strike's target: the
-// bolt stands on the rod instead of over the struck column, the rod powers a
-// lamp beside it, and both go off again after eight ticks.
 func TestAThunderstormStrikeLandsOnALightningRod(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -34,8 +27,6 @@ func TestAThunderstormStrikeLandsOnALightningRod(t *testing.T) {
 	srv.SetLightningOdds(1)
 
 	srv.TickRandomTicks(1)
-	// The main loop ticks physics before the bolts, so the strike books its
-	// release against the current tick.
 	srv.TickPhysics(1)
 	arrived, _ := boltWatch(c, srv, 1)
 	if len(arrived) == 0 {
@@ -57,9 +48,6 @@ func TestAThunderstormStrikeLandsOnALightningRod(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 31, 64, 30, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
 }
 
-// TestALightningBoltScrapesTheCopperItLandsOn checks the strike's copper
-// rule: weathered copper under the bolt goes back to the first stage, waxed
-// copper stays as it is.
 func TestALightningBoltScrapesTheCopperItLandsOn(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")

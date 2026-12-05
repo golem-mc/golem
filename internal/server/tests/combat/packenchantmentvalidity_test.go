@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A projectile_spawned entry whose effect has no type is rejected by vanilla's
-// codec, so the load fails naming the enchantment and nothing is served.
-// vanilla: Enchantment.DIRECT_CODEC, EnchantmentEntityEffect.CODEC
 func TestPackInvalidEnchantmentFailsLoad(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	cfg.LevelName = servertest.PackEnchantments(t, map[string]string{
@@ -27,9 +24,6 @@ func TestPackInvalidEnchantmentFailsLoad(t *testing.T) {
 	}
 }
 
-// A valid effect the tree cannot represent (an impulse not along the look)
-// still loads, warns, and reaches the client unchanged.
-// vanilla: ApplyImpulse.CODEC
 func TestPackUnimplementedEnchantmentEffectStillSent(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	cfg.LevelName = servertest.PackEnchantments(t, map[string]string{
@@ -42,9 +36,6 @@ func TestPackUnimplementedEnchantmentEffectStillSent(t *testing.T) {
 	}
 }
 
-// A requirement the loot codec cannot represent (an environment attribute that
-// is not a float) is valid in vanilla, so the enchantment loads and is sent.
-// vanilla: EnvironmentAttributeCheck.CODEC
 func TestPackUnsupportedEnchantmentRequirementStillSent(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	cfg.LevelName = servertest.PackEnchantments(t, map[string]string{

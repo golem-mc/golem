@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestASwimmingFishSplashes: a cod that swims a few blocks plays the fish swim
-// sound in the neutral category, once for each block of way scaled by 0.6.
-// vanilla: Entity.applyMovementEmissionAndPlaySound, AbstractFish.getSwimSound
 func TestASwimmingFishSplashes(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -34,8 +31,6 @@ func TestASwimmingFishSplashes(t *testing.T) {
 	if travelled < 3 {
 		t.Fatalf("the cod swam %.2f blocks, want it wandering", travelled)
 	}
-	// The first splash comes with the first movement, then one per whole
-	// 0.6-scaled block of way.
 	if limit := int(math.Floor(travelled*0.6)) + 1; splashes == 0 || splashes > limit {
 		t.Errorf("%d splashes over %.2f blocks swum, want some but no more than %d", splashes, travelled, limit)
 	}

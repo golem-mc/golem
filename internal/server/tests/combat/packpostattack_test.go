@@ -16,7 +16,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The registry tables are process-wide; these pack tests must not run in parallel.
 func postAttackPack(t *testing.T, slot, items, entries string) string {
 	t.Helper()
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackEnchantments(nil) })
@@ -48,8 +47,6 @@ func packMobEffect(name string) string {
 	return fmt.Sprintf(`{"type":"minecraft:apply_mob_effect","to_apply":%q,"min_duration":5,"max_duration":5,"min_amplifier":0,"max_amplifier":0}`, "minecraft:"+name)
 }
 
-// ApplyExhaustion only affects players: victim/attacker armour cannot exhaust a zombie.
-// vanilla: ApplyExhaustion.apply
 func TestPackVictimPostAttackExhaustion(t *testing.T) {
 	for _, target := range []string{"attacker", "victim"} {
 		t.Run(target, func(t *testing.T) {
@@ -93,7 +90,6 @@ func TestPackVictimPostAttackExhaustion(t *testing.T) {
 	}
 }
 
-// vanilla: Enchantment.doPostAttack, DamageEntity.apply, ApplyEntityImpulse.apply
 func TestPackWeaponPostAttackActions(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	var entries []string
@@ -152,13 +148,7 @@ func TestPackWeaponPostAttackActions(t *testing.T) {
 	}
 }
 
-// A post-attack effect that takes the level runs in the fangs' level, at the
-// body of the evoker hit back from another dimension; a function runs as the
-// evoker, at its position and rotation, but in that level.
-// vanilla: EvokerFangs.dealDamageTo, ReplaceBlock.apply, RunFunction.apply
 func TestPackEffectOnFangsOwnerRunsInTheFangsLevel(t *testing.T) {
-	// The evoker stands at (0.5, 64, 0.5) facing east (yaw -90), so ^ ^-1 ^2 is
-	// (2, 63, 0); a lost rotation would put the marker at (0, 63, 2).
 	for name, tc := range map[string]struct {
 		effect  string
 		x, z    int32
@@ -200,9 +190,6 @@ func TestPackEffectOnFangsOwnerRunsInTheFangsLevel(t *testing.T) {
 	}
 }
 
-// A player's fangs run the post-attack effects of the weapon the player
-// holds, on a mob and a player alike.
-// vanilla: EvokerFangs.dealDamageTo, EnchantmentHelper.doPostAttackEffects
 func TestPackFangsOwnerWeaponPostAttack(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	cfg.LevelName = postAttackPack(t, "mainhand", "#minecraft:enchantable/weapon",
@@ -222,7 +209,6 @@ func TestPackFangsOwnerWeaponPostAttack(t *testing.T) {
 	tag := " " + nbt.Stringify(nbt.Compound{"Owner": nbt.UUIDToIntArray(protocol.OfflineUUID("Owner"))})
 	srv.RunLine("summon minecraft:evoker_fangs 4.5 64 0.5" + tag)
 	srv.RunLine("summon minecraft:evoker_fangs 8.5 64 0.5" + tag)
-	// Fangs bite on their eighth tick; the fire still has 32 to burn.
 	servertest.RunTicks(t, srv, 8)
 	if hp, _ := srv.MobHealth(cow); hp != 4 {
 		t.Fatalf("cow health = %v, want 4 after the bite", hp)

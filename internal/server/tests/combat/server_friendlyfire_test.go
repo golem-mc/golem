@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The team friendlyFire option: a teammate's blow lands only while it is on,
-// and a sword sweep passes over a teammate whatever it says.
-
-// friendlyFireServer is a combat server with the minimum view, since every
-// body in these tests stands in one chunk.
 func friendlyFireServer(t *testing.T) (*server.Server, func() *servertest.Client) {
 	t.Helper()
 	cfg := servertest.CombatTestConfig()
@@ -27,8 +22,6 @@ func friendlyFireServer(t *testing.T) (*server.Server, func() *servertest.Client
 	}
 }
 
-// TestTeamFriendlyFireGatesAPunch punches a teammate with friendlyFire off,
-// then on.
 func TestTeamFriendlyFireGatesAPunch(t *testing.T) {
 	t.Parallel()
 	srv, connect := friendlyFireServer(t)
@@ -62,10 +55,6 @@ func TestTeamFriendlyFireGatesAPunch(t *testing.T) {
 	}
 }
 
-// TestTeamFriendlyFireProtectsFromOwnTNT blasts a player with their own TNT
-// while their team has friendlyFire off: the attacker is the victim, whom
-// the team still shields.
-// vanilla: Player.canHarmPlayer
 func TestTeamFriendlyFireProtectsFromOwnTNT(t *testing.T) {
 	t.Parallel()
 	srv, connect := friendlyFireServer(t)

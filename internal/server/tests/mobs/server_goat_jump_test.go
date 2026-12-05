@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// goatPoses reads the pose a goat's Set Entity Metadata carries.
 func goatPoses(c *servertest.Client, goat int32, data []byte) (pose int32, found bool) {
 	m, ok := servertest.MetadataFor(c.T, data, goat)
 	if !ok {
@@ -20,12 +19,6 @@ func goatPoses(c *servertest.Client, goat int32, data []byte) (pose int32, found
 	return e.VarintVal, true
 }
 
-// TestAGoatLongJumpsAcrossAGap: on a stone platform in the sky with another
-// three blocks off, a goat whose long jump cooldown is gone stands, crosses
-// and lands on the far platform. The leap sounds long_jump, draws the goat in
-// the long jumping pose until it lands, and the landing sounds step, after
-// which the cooldown is 600 to 1200 ticks.
-// vanilla: LongJumpToRandomPos, LongJumpMidJump
 func TestAGoatLongJumpsAcrossAGap(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", goatOp, "", 0, servertest.OpsListing(t, goatOp))

@@ -18,8 +18,6 @@ import (
 
 const tntCart = "minecraft:tnt_minecart"
 
-// tntCartAt summons a TNT minecart on the test rails with the tick loop held
-// and its dice seeded, and records the radius of every blast it runs.
 func tntCartAt(t *testing.T, srv *server.Server, x, y, z float64, tag string, seed int64) (int32, *blastLog) {
 	t.Helper()
 	for x := int32(3); x <= 6; x++ {
@@ -27,8 +25,6 @@ func tntCartAt(t *testing.T, srv *server.Server, x, y, z float64, tag string, se
 	}
 	radii := &blastLog{}
 	srv.ObserveCartBlasts(radii.add)
-	// The dispatcher refuses input left behind the last argument, so
-	// trim the space an empty tag leaves.
 	srv.RunLine(strings.TrimSpace("summon " + tntCart + " " + ftoa(x) + " " + ftoa(y) + " " + ftoa(z) + " " + tag))
 	var newest int32
 	for _, cart := range srv.MinecartsInDimension(world.DimensionName) {
@@ -41,7 +37,6 @@ func tntCartAt(t *testing.T, srv *server.Server, x, y, z float64, tag string, se
 	return newest, radii
 }
 
-// blastLog collects the radii of the blasts a test's carts run.
 type blastLog struct {
 	mu sync.Mutex
 	r  []float64
@@ -71,9 +66,6 @@ func litActivator(t *testing.T, srv *server.Server, x int32, powered string) {
 	}
 }
 
-// TestATNTMinecartItemStandsATNTCartOnARail: the item used on a rail stands
-// a cart of the TNT cart entity type.
-// vanilla: MinecartItem.useOn
 func TestATNTMinecartItemStandsATNTCartOnARail(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -92,10 +84,6 @@ func TestATNTMinecartItemStandsATNTCartOnARail(t *testing.T) {
 	}
 }
 
-// TestALitActivatorPrimesATNTCartForEightyTicks: the powered activator lights
-// the fuse, which runs eighty ticks and explodes on the next, the blast of a
-// cart at rest being the base power 4.
-// vanilla: MinecartTNT.activateMinecart, MinecartTNT.tick
 func TestALitActivatorPrimesATNTCartForEightyTicks(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -130,9 +118,6 @@ func TestALitActivatorPrimesATNTCartForEightyTicks(t *testing.T) {
 	}
 }
 
-// TestATNTCartHittingAWallFastExplodes: a hard horizontal hit explodes it, a
-// soft one does not.
-// vanilla: MinecartTNT.tick
 func TestATNTCartHittingAWallFastExplodes(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -161,9 +146,6 @@ func TestATNTCartHittingAWallFastExplodes(t *testing.T) {
 	}
 }
 
-// TestAFireArrowSetsATNTCartOffAtOnce: a burning arrow explodes the cart where
-// it stands; a plain one breaks it into its item.
-// vanilla: MinecartTNT.hurtServer
 func TestAFireArrowSetsATNTCartOffAtOnce(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -181,10 +163,6 @@ func TestAFireArrowSetsATNTCartOffAtOnce(t *testing.T) {
 	}
 }
 
-// TestATNTCartSavesItsFuseAndNonDefaultExplosion: the fuse is always saved,
-// the explosion settings only when they differ from the defaults, and a load
-// clamps them to 0..128.
-// vanilla: MinecartTNT.addAdditionalSaveData, readAdditionalSaveData
 func TestATNTCartSavesItsFuseAndNonDefaultExplosion(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -222,7 +200,6 @@ func TestALitTNTCartsBlastPrimesTheTNTCartBesideIt(t *testing.T) {
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 	srv.StopTick()
 	tntCartAt(t, srv, 3.5, 64.0625, 1.5, "{fuse:1}", 1)
-	// The second call's observer replaces the first's and sees both blasts.
 	_, radii := tntCartAt(t, srv, 5.5, 64.0625, 1.5, "", 2)
 	srv.TickMinecarts(45)
 	if n := len(radii.list()); n != 2 || cartCount(srv) != 0 {

@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// swiftnessPotion is a stack of minecraft:potion carrying a swiftness brewing
-// as its potion_contents component. The value's shape is the wire's: the
-// potion by its ID - swiftness is potion 13 of the registry the client keeps
-// built into itself - then no custom colour, no custom effects and no
-// custom name.
 func swiftnessPotion(t *testing.T) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -31,10 +26,6 @@ func swiftnessPotion(t *testing.T) protocol.ItemStack {
 	}
 }
 
-// brewedPotion is a stack of minecraft:potion carrying the brewing the given
-// registry potion ID names, as its potion_contents component: the wire shape
-// swiftnessPotion builds, for the tests that name their potion by ID rather
-// than by hand.
 func brewedPotion(t *testing.T, id int32) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -51,9 +42,6 @@ func brewedPotion(t *testing.T, id int32) protocol.ItemStack {
 	}
 }
 
-// waterBottle is a stack of minecraft:potion carrying the water brewing as
-// its potion_contents component: the potion alone, no colour, no effects and
-// no custom name.
 func waterBottle(t *testing.T) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -70,9 +58,6 @@ func waterBottle(t *testing.T) protocol.ItemStack {
 	}
 }
 
-// TestDrinkingAWaterBottleUsesItUpAndLeavesTheBottle drinks a water bottle:
-// water is brewed with no effects, so none is sent, and the emptied bottle
-// takes the potion's place.
 func TestDrinkingAWaterBottleUsesItUpAndLeavesTheBottle(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Drinker")
@@ -88,10 +73,6 @@ func TestDrinkingAWaterBottleUsesItUpAndLeavesTheBottle(t *testing.T) {
 	})
 }
 
-// TestDrinkingASwiftnessPotionAppliesItsEffectsAndLeavesTheBottle right-clicks
-// a swiftness potion: the drinking player's hand goes up for the animation
-// other clients play, the finished drink sends the speed it was brewed with
-// for 3600 ticks, and the glass bottle takes the empty hand's place.
 func TestDrinkingASwiftnessPotionAppliesItsEffectsAndLeavesTheBottle(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Drinker")
@@ -114,10 +95,6 @@ func TestDrinkingASwiftnessPotionAppliesItsEffectsAndLeavesTheBottle(t *testing.
 	})
 }
 
-// TestPotionContentsSurviveARestart puts a swiftness potion in a surviving
-// player's hotbar, restarts the server, and drinks it: the contents reached
-// the file and came back, so the drink still gives Speed rather than only
-// leaving the bottle.
 func TestPotionContentsSurviveARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -152,11 +129,6 @@ func TestPotionContentsSurviveARestart(t *testing.T) {
 	}
 }
 
-// TestDrinkingAHealingPotionHealsAtOnceAndTellsNoEffect drinks a potion of
-// healing: the instant health lands on the drinking tick itself, the bar
-// climbing from ten to fourteen in one Set Health, and no effect is sent for
-// it - an instant effect is carried out, not worn, so no Update Mob Effect
-// and no Remove Mob Effect ever name it.
 func TestDrinkingAHealingPotionHealsAtOnceAndTellsNoEffect(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Healed")
@@ -171,7 +143,6 @@ func TestDrinkingAHealingPotionHealsAtOnceAndTellsNoEffect(t *testing.T) {
 
 	c.UseItemRightClicks(protocol.HandMain)
 	c.Settle()
-	// The drink is thirty-two ticks; step well past its end by hand.
 	for range 40 {
 		srv.TickSurvival()
 	}
@@ -198,10 +169,6 @@ func TestDrinkingAHealingPotionHealsAtOnceAndTellsNoEffect(t *testing.T) {
 	}
 }
 
-// TestDrinkingAHarmingPotionKillsWithIndirectMagic drinks a harming potion on
-// a body at two: the instant damage lands on the drinking tick as one blow of
-// six of indirect magic, and the death is announced with the magic's own
-// words, the drinker named for the source it has none of.
 func TestDrinkingAHarmingPotionKillsWithIndirectMagic(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Doomed")
@@ -209,14 +176,10 @@ func TestDrinkingAHarmingPotionKillsWithIndirectMagic(t *testing.T) {
 	srv.StopTick()
 	c.Settle()
 
-	// Keep the inventory so the death drops nothing: the item-entity spawns
-	// of a drop would sit between the damage event and the death screen.
 	srv.SetGameRule("keep_inventory", true)
 	srv.SetHealth("Doomed", 2)
 	srv.SetFood("Doomed", 6)
 	srv.GiveSlot("Doomed", player.HotbarSlot, brewedPotion(t, 26)) // harming
-	// The setters change health outside the tick, so the next tick sends
-	// the Set Health of 2; take it before the drink.
 	srv.TickSurvival()
 	c.Settle()
 
@@ -233,8 +196,6 @@ func TestDrinkingAHarmingPotionKillsWithIndirectMagic(t *testing.T) {
 		Translate: "death.attack.indirectMagic",
 		With:      []protocol.Text{servertest.PlayerDisplayComponent("Doomed"), servertest.PlayerDisplayComponent("Doomed")},
 	}
-	// The block-change acknowledgement the use carries rides in front of the
-	// death's packets; read up to the Set Health, stepping over it.
 	health := protocol.NewReader(c.ExpectWithinTicks(srv, 180, protocol.IDPlaySetHealth))
 	if got := health.ReadF32(); got != 0 {
 		t.Errorf("health at the death = %v, want 0", got)

@@ -8,9 +8,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: DataComponentMatchers, Chicken.aiStep
 func TestPackChickenVariantChoosesGift(t *testing.T) {
-	// Pack resources are process-wide, so this test must not be parallel.
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := servertest.MobTestConfig()
 	cfg.LevelName = t.TempDir()

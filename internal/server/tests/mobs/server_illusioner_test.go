@@ -10,10 +10,6 @@ import (
 
 const illusionerKind = "minecraft:illusioner"
 
-// TestAnIllusionerHoldsABowAndShootsTheNearbyPlayer: 32 health, a bow in the
-// main hand, and an arrow within 200 ticks of a survival player ten blocks
-// away.
-// vanilla: Illusioner.finalizeSpawn, Illusioner.performRangedAttack
 func TestAnIllusionerHoldsABowAndShootsTheNearbyPlayer(t *testing.T) {
 	t.Parallel()
 	srv, _ := evokerWorld(t)
@@ -28,9 +24,6 @@ func TestAnIllusionerHoldsABowAndShootsTheNearbyPlayer(t *testing.T) {
 	servertest.UntilTicks(t, srv, 200, "an arrow from the illusioner", func() bool { return srv.ArrowCount() > 0 })
 }
 
-// TestAnIllusionerTurnsInvisibleWithTheMirrorSpell: the first spell it has a
-// target for is the mirror, which gives it Invisibility for 1200 ticks.
-// vanilla: Illusioner.IllusionerMirrorSpellGoal
 func TestAnIllusionerTurnsInvisibleWithTheMirrorSpell(t *testing.T) {
 	t.Parallel()
 	srv, _ := evokerWorld(t)

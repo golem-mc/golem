@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: AbstractBoat.tick, AbstractMinecart.move, OldMinecartBehavior.tick,
-// AbstractMinecart.tick, InsideBlockEffectApplier.StepBasedCollector
 func TestVehicleBlockEffectPasses(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"oak_boat", "minecart", "chest_minecart", "hopper_minecart", "furnace_minecart", "command_block_minecart", "spawner_minecart"} {
@@ -57,7 +55,6 @@ func TestVehicleBlockEffectPasses(t *testing.T) {
 						var stack protocol.ItemStack
 						servertest.RunTicks(t, srv, 1)
 						if kind != "oak_boat" {
-							// Cart metadata is tracked before physics, even on a frozen loop iteration.
 							srv.SetTickFrozen(true)
 							servertest.RunTicks(t, srv, 1)
 							srv.SetTickFrozen(false)

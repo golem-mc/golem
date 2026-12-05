@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAttackRangeOverride exercises a given stack's reach through the wire and
-// a player-file reload, including the creative span and component removal.
-// vanilla: AttackRange.CODEC, LivingEntity.getAttackRangeWith
 func TestAttackRangeOverride(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CombatTestConfig()
@@ -45,7 +42,6 @@ func TestAttackRangeOverride(t *testing.T) {
 		if got := srv.InventorySlot("Reacher", player.HotbarSlot); got.Empty() {
 			t.Fatalf("/give %s left the hand empty", item)
 		}
-		// The packet reader must accept the component sent to the client too.
 		if received.Empty() {
 			t.Fatal("the client received no held stack")
 		}
@@ -104,7 +100,6 @@ func TestAttackRangeOverride(t *testing.T) {
 	c.Settle()
 	attack(7, true)
 
-	// A minimum beyond the target must also take precedence over the default.
 	give("diamond_sword[attack_range={min_creative_reach:8,max_creative_reach:9}]")
 	attack(2, false)
 	c.ChatCommand("gamemode survival")

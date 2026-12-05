@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// teamShot puts Shooter and Victim on team blue with the friendly fire given,
-// shoots a player's arrow level at the victim's chest and reports whether it
-// bounced off and whether it landed beyond them.
 func teamShot(t *testing.T, friendlyFire bool) (srv *server.Server, bounced, landed bool) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.CombatTestConfig(), func(*server.Server) {})
@@ -41,10 +38,6 @@ func teamShot(t *testing.T, friendlyFire bool) (srv *server.Server, bounced, lan
 	return srv, shot.bounced || struck.bounced, shot.landed && struck.landed
 }
 
-// TestAPlayersArrowPassesATeammateWithoutFriendlyFire shoots with pvp on at
-// a teammate on a team with friendly fire off: the shaft is not deflected,
-// flies on to land beyond them and draws no blood.
-// vanilla: AbstractArrow.canHitEntity, Player.canHarmPlayer
 func TestAPlayersArrowPassesATeammateWithoutFriendlyFire(t *testing.T) {
 	t.Parallel()
 	srv, bounced, landed := teamShot(t, false)
@@ -59,8 +52,6 @@ func TestAPlayersArrowPassesATeammateWithoutFriendlyFire(t *testing.T) {
 	}
 }
 
-// TestAPlayersArrowHurtsATeammateWithFriendlyFire is the same shot with
-// friendly fire on: the teammate is hurt.
 func TestAPlayersArrowHurtsATeammateWithFriendlyFire(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := teamShot(t, true)

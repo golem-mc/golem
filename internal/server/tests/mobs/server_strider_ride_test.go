@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The strider's boost, its jockeys, its walk to lava and where a rider steps
-// off.
-// vanilla: Strider, FoodOnAStickItem
-
-// striderBoostTime follows the boost length (metadata 18) of one entity; it
-// stays zero until the server tells one.
 func striderBoostTime(c *servertest.Client, id int32, boost *int32) func(int32, []byte) {
 	return func(packet int32, data []byte) {
 		if packet != protocol.IDPlayEntityMetadata {
@@ -27,9 +21,6 @@ func striderBoostTime(c *servertest.Client, id int32, boost *int32) func(int32, 
 	}
 }
 
-// TestStriderJockeysRespectMonsterSpawningRules checks summons and natural
-// arrivals, including a blocked piglin roll that falls through to a baby.
-// vanilla: Strider.finalizeSpawn, ServerLevel.isSpawningMonsters
 func TestStriderJockeysRespectMonsterSpawningRules(t *testing.T) {
 	t.Parallel()
 	for _, rule := range []string{world.RuleSpawnMobs.String(), world.RuleSpawnMonsters.String()} {
@@ -37,7 +28,6 @@ func TestStriderJockeysRespectMonsterSpawningRules(t *testing.T) {
 			t.Run(rule+"/"+reason, func(t *testing.T) {
 				srv, _ := striderWorld(t)
 				srv.SetGameRule(rule, false)
-				// Seed 164 rolls zero for both the piglin and baby checks.
 				fallbackParent := srv.SpawnMobSeeded("minecraft:strider", 20.5, 64, 20.5, 164, reason == "natural")
 				piglins, babies, fallback := 0, 0, false
 				for _, m := range srv.Mobs() {
@@ -63,9 +53,6 @@ func TestStriderJockeysRespectMonsterSpawningRules(t *testing.T) {
 	}
 }
 
-// TestAStriderWalksToNearbyLava: a strider on dry ground within eight blocks
-// of lava ends up at its edge.
-// vanilla: Strider.StriderGoToLavaGoal
 func TestAStriderWalksToNearbyLava(t *testing.T) {
 	t.Parallel()
 	srv, _ := striderWorld(t)
@@ -83,14 +70,10 @@ func TestAStriderWalksToNearbyLava(t *testing.T) {
 	}
 }
 
-// TestARiderStepsOffAStriderOntoDryGroundNotIntoLava: a strider on lava puts
-// its rider on the solid cells beside it rather than in the lava.
-// vanilla: Strider.getDismountLocationForPassenger
 func TestARiderStepsOffAStriderOntoDryGroundNotIntoLava(t *testing.T) {
 	t.Parallel()
 	srv, c := striderWorld(t)
 	layLava(t, srv, 4, 4, 6, 6)
-	// The join leaves the rider facing east, so the stone is on that side.
 	for z := int32(4); z <= 6; z++ {
 		srv.SetBlock(6, 63, z, servertest.BlockState(t, "minecraft:stone"))
 	}

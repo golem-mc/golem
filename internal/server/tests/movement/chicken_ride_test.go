@@ -15,9 +15,6 @@ func runHolds(srv *server.Server, line string) bool {
 	return strings.Contains(fmt.Sprint(srv.RunLine(line)), "conditional.pass")
 }
 
-// A mob riding a chicken is live at the chicken's rotated seat, but its saved
-// Pos holds the chicken's X/Z.
-// vanilla: Chicken.positionRider, Entity.saveWithoutId
 func TestChickenRiderLiveSeatAndSavedPos(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

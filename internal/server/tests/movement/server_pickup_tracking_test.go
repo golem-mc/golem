@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 )
 
-// TestItemPickupAnimationReachesOnlyItsTrackers lets one player take an item
-// while a second stands beside it and a third stands 200 blocks away: the
-// Take Item Entity packet reaches the collector and the near player, and
-// the far one, who never saw the item, gets none.
-// vanilla: LivingEntity.take, ChunkMap.sendToTrackingPlayers
 func TestItemPickupAnimationReachesOnlyItsTrackers(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())

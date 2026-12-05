@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// expectPlayerRotation reads until a Player Rotation arrives or the timeout
-// runs out, and returns its yaw, pitch and the two relative flags.
 func expectPlayerRotation(t *testing.T, c *servertest.Client) (yaw, pitch float32, relYaw, relPitch bool) {
 	t.Helper()
 	data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayPlayerRotation)
@@ -31,17 +29,12 @@ func readPlayerRotation(t *testing.T, data []byte) (yaw, pitch float32, relYaw, 
 	return y, p, relY, relP
 }
 
-// TestRotateTurnsTheRunner checks the plain form of /rotate: the player's
-// client is told the new angles outright, and the feedback names the target
-// as vanilla words it.
 func TestRotateTurnsTheRunner(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
 
-	// /rotate is a gamemaster's command, so the runner is listed as an
-	// operator.
 	_, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Testificate"))
 	c.Login("Testificate")
 	c.Configure()
@@ -55,14 +48,12 @@ func TestRotateTurnsTheRunner(t *testing.T) {
 	}
 	c.Settle()
 
-	// Relative angles turn from where the player is now.
 	c.ChatCommand("rotate @s ~-90 ~10")
 	if yaw, pitch, _, _ := expectPlayerRotation(t, c); yaw != 0 || pitch != 10 {
 		t.Errorf("relative rotation = %v %v, want 0 10", yaw, pitch)
 	}
 	c.Settle()
 
-	// The pitch clamps where the yaw wraps.
 	c.ChatCommand("rotate @s 0 200")
 	if _, pitch, _, _ := expectPlayerRotation(t, c); pitch != 90 {
 		t.Errorf("pitch 200 = %v, want 90", pitch)
@@ -70,12 +61,8 @@ func TestRotateTurnsTheRunner(t *testing.T) {
 	c.Disconnect()
 }
 
-// rotateZombieUUID is the identity TestRotateFacingAnchors summons its zombie
-// under.
 var rotateZombieUUID = uuid.UUID{0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4}
 
-// TestRotateMobTellsEveryWatcher checks that each player watching a rotated mob
-// is sent both the Entity Rotation and the Head Rotation.
 func TestRotateMobTellsEveryWatcher(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -97,7 +84,6 @@ func TestRotateMobTellsEveryWatcher(t *testing.T) {
 	a.ChatCommand("rotate @e[type=minecraft:zombie,limit=1] 90 0")
 	servertest.AwaitCommandFeedbackText(t, a, "commands.rotate.success", servertest.EntityDisplayComponent("minecraft:zombie", "entity.minecraft.zombie", rotateZombieUUID))
 
-	// 90 degrees is 64 in the byte angle the packets carry.
 	const wantAngle = 64
 	for name, c := range map[string]*servertest.Client{"first": a, "second": b} {
 		rotYaw, headYaw := -1, -1
@@ -118,7 +104,6 @@ func TestRotateMobTellsEveryWatcher(t *testing.T) {
 		}
 	}
 
-	// Facing on a non-player turns the mob in place and tells watchers (east = -90° = byte 192).
 	a.ChatCommand("rotate @e[type=minecraft:zombie,limit=1] facing 13.5 64 0.5")
 	servertest.AwaitCommandFeedbackText(t, a, "commands.rotate.success", servertest.EntityDisplayComponent("minecraft:zombie", "entity.minecraft.zombie", rotateZombieUUID))
 	const wantEast = 192
@@ -142,9 +127,6 @@ func TestRotateMobTellsEveryWatcher(t *testing.T) {
 	}
 }
 
-// collectRotateLookAt settles the client after a /rotate facing command and
-// returns the single Player Look At it received, failing if any Player
-// Rotation arrived instead.
 func collectRotateLookAt(t *testing.T, c *servertest.Client) servertest.LookAtView {
 	t.Helper()
 	var (
@@ -170,10 +152,6 @@ func collectRotateLookAt(t *testing.T, c *servertest.Client) servertest.LookAtVi
 	return got
 }
 
-// TestRotateFacingSendsPlayerLookAt checks that both forms of /rotate ...
-// facing on a player send Player Look At rather than Player Rotation, carrying
-// the source anchor and, in the entity form, the target entity ID and anchor.
-// vanilla: RotateCommand.rotate, LookAt.perform, ServerPlayer.lookAt
 func TestRotateFacingSendsPlayerLookAt(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -187,35 +165,29 @@ func TestRotateFacingSendsPlayerLookAt(t *testing.T) {
 	helper := connect().Join("Helper")
 	helperID := mover.ExpectPlayerAdded("Helper")
 
-	// Place Helper at a known spot so the entity form's fallback coordinates
-	// can be checked alongside the entity ID and both anchors.
 	mover.ChatCommand("tp Helper 5.5 64 0.5")
 	servertest.ExpectTeleport(t, helper)
 	mover.Settle()
 	servertest.HoldTicks(t, srv)
 
-	// Integer X/Z centre the point due east of the mover's spawn.
 	mover.ChatCommand("rotate @s facing 10 64 0")
 	got := collectRotateLookAt(t, mover)
 	if got.FromEyes || got.Entity != 0 || got.X != 10.5 || got.Y != 64 || got.Z != 0.5 {
 		t.Errorf("facing 10 64 0 = %+v, want feet position (10.5, 64, 0.5)", got)
 	}
 
-	// Relative rotation uses the angles stored by the facing turn.
 	mover.ChatCommand("rotate @s ~0 ~0")
 	data := mover.ExpectWithinTicks(srv, 0, protocol.IDPlayPlayerRotation)
 	if yaw, pitch, _, _ := readPlayerRotation(t, data); yaw != -90 || pitch != 0 {
 		t.Errorf("after facing east, relative ~0 ~0 = (%v, %v), want (-90, 0)", yaw, pitch)
 	}
 
-	// Position form with eyes source anchor.
 	mover.ChatCommand("execute anchored eyes run rotate @s facing 10.5 70 -5.5")
 	got = collectRotateLookAt(t, mover)
 	if !got.FromEyes || got.Entity != 0 || got.X != 10.5 || got.Y != 70 || got.Z != -5.5 {
 		t.Errorf("anchored eyes facing 10.5 70 -5.5 = %+v, want eyes position (10.5, 70, -5.5)", got)
 	}
 
-	// Entity form across all four (source anchor, target anchor) combinations.
 	for _, tc := range []struct {
 		cmd      string
 		fromEyes bool

@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// eggSeed finds a physics seed whose first rolls break the egg: Intn(3)
-// zero, then the sound's pitch, then another Intn(3) zero.
 func eggSeed(t *testing.T) int64 {
 	t.Helper()
 	for seed := int64(1); seed < 10000; seed++ {
@@ -47,9 +45,6 @@ func turtleEggs(t *testing.T, srv *server.Server, x, y, z int32) int {
 	return 4
 }
 
-// TestALandingOnTurtleEggsBreaksOne checks the landing: a survival player
-// who falls onto a block of three eggs and loses the one-in-three roll leaves
-// two. vanilla: TurtleEggBlock.fallOn
 func TestALandingOnTurtleEggsBreaksOne(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -66,9 +61,6 @@ func TestALandingOnTurtleEggsBreaksOne(t *testing.T) {
 	}
 }
 
-// TestSneakingOnTurtleEggsBreaksNone checks the step: over four hundred
-// ticks a walker breaks one of three eggs at one in a hundred a tick, and a
-// sneaker or a spectator never does. vanilla: TurtleEggBlock.stepOn
 func TestSneakingOnTurtleEggsBreaksNone(t *testing.T) {
 	t.Parallel()
 	for _, who := range []string{"sneaking", "spectating", "walking"} {
@@ -99,8 +91,6 @@ func TestSneakingOnTurtleEggsBreaksNone(t *testing.T) {
 	}
 }
 
-// awaitSoundNamedIn reads until the named sound arrives and checks its
-// category.
 func awaitSoundNamedIn(c *servertest.Client, name string, category int32) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(servertest.ExpectTimeout) {
@@ -118,7 +108,6 @@ func awaitSoundNamedIn(c *servertest.Client, name string, category int32) {
 	c.T.Fatalf("the sound %s never arrived within %s", name, servertest.ExpectTimeout)
 }
 
-// firstRollHitSeed finds a physics seed whose first step roll hits.
 func firstRollHitSeed(t *testing.T) int64 {
 	t.Helper()
 	for seed := int64(1); seed < 10000; seed++ {
@@ -130,8 +119,6 @@ func firstRollHitSeed(t *testing.T) int64 {
 	return 0
 }
 
-// quietSeed finds a physics seed whose first hundred one-in-a-hundred step
-// rolls all miss.
 func quietSeed(t *testing.T) int64 {
 	t.Helper()
 	for seed := int64(1); seed < 10000; seed++ {

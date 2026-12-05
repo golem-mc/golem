@@ -8,15 +8,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestWarpedForestEndermenKeepTheirSpawnCostDistance runs the midnight passes
-// over a warped forest, whose enderman spawn cost (charge 1, budget 0.12)
-// keeps a new enderman more than 1/0.12 blocks from the others.
 func TestWarpedForestEndermenKeepTheirSpawnCostDistance(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.SpawningTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
 	servertest.AwaitChunksSettled(t, srv)
-	// /fillbiome takes at most 32768 blocks, so tile the surface band around
-	// the player (blocks -64..63).
 	for _, x := range []string{"-64 60 %s -1 67 %s", "0 60 %s 63 67 %s"} {
 		for _, z := range [][2]string{{"-64", "-1"}, {"0", "63"}} {
 			srv.RunLine("fillbiome " + fmt.Sprintf(x, z[0], z[1]) + " minecraft:warped_forest")

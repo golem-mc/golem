@@ -7,17 +7,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vehicleStats are the distance statistics a vehicle can carry a rider
-// toward.
 var vehicleStats = []string{
 	"minecraft:minecart_one_cm", "minecraft:boat_one_cm", "minecraft:pig_one_cm",
 	"minecraft:nautilus_one_cm", "minecraft:horse_one_cm", "minecraft:strider_one_cm", "minecraft:happy_ghast_one_cm",
 }
 
-// TestRidersCountTheDistanceTheirVehicleCarriesThem: three blocks of carry
-// add 300 to the statistic of the vehicle's kind and to no other, and the
-// step onto the seat adds nothing.
-// vanilla: ServerPlayer.checkRidingStatistics
 func TestRidersCountTheDistanceTheirVehicleCarriesThem(t *testing.T) {
 	t.Parallel()
 	mobCase := func(kind string) func(*server.Server, *servertest.Client) func() {

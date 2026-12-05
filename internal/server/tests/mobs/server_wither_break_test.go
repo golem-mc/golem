@@ -9,14 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The wither's rampage, black box: a hit starts a 20-tick countdown to a pass
-// over its box grown by one block that breaks what is not wither-immune; its
-// death leaves a nether star and a rose where it killed.
-// vanilla: WitherBoss.hurtServer, customServerAiStep, dropCustomDeathLoot
-
-// witherBox boxes a free wither (Invul 0) in stone at x, z 7 to 9 and y 64 to
-// 67 with bedrock at one corner, and returns its ID. The creative builder
-// stands outside, within reach, and has its swing wound.
 func witherBox(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := witherScene(t, 2)
@@ -42,9 +34,6 @@ func witherBox(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	return srv, c, id
 }
 
-// TestAHitWitherBreaksTheStoneAroundItTwentyTicksLater: the hit arms the
-// pass; after 19 ticks the box still stands, on the 20th the stone is air,
-// bedrock stays and level event 1022 is sent.
 func TestAHitWitherBreaksTheStoneAroundItTwentyTicksLater(t *testing.T) {
 	t.Parallel()
 	srv, c, id := witherBox(t)
@@ -81,9 +70,6 @@ func TestAHitWitherBreaksTheStoneAroundItTwentyTicksLater(t *testing.T) {
 	}
 }
 
-// TestAKilledWitherDropsALongLivedNetherStar: the star is an item entity
-// whose age starts at minus the despawn time.
-// vanilla: WitherBoss.dropCustomDeathLoot, ItemEntity.setExtendedLifetime
 func TestAKilledWitherDropsALongLivedNetherStar(t *testing.T) {
 	t.Parallel()
 	srv, c := witherDeathScene(t)
@@ -97,9 +83,6 @@ func TestAKilledWitherDropsALongLivedNetherStar(t *testing.T) {
 	}
 }
 
-// TestACowKilledByAWitherSkullLeavesAWitherRose: the flat world's stone ground
-// cannot hold a rose, so the cow stands on dirt.
-// vanilla: LivingEntity.createWitherRose
 func TestACowKilledByAWitherSkullLeavesAWitherRose(t *testing.T) {
 	t.Parallel()
 	srv, c := witherDeathScene(t)
@@ -115,7 +98,6 @@ func TestACowKilledByAWitherSkullLeavesAWitherRose(t *testing.T) {
 	}
 }
 
-// witherDeathScene holds a flat scene without a summoning structure.
 func witherDeathScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.HostileTestConfig(), witherBuilder)

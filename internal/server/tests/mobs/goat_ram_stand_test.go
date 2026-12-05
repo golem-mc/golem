@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// standAt reads the overworld stand with the given ID.
 func standAt(t *testing.T, srv *server.Server, id int32) server.TestArmorStand {
 	t.Helper()
 	for _, s := range srv.ArmorStandsInDimension("minecraft:overworld") {
@@ -20,10 +19,6 @@ func standAt(t *testing.T, srv *server.Server, id int32) server.TestArmorStand {
 	t.Fatalf("armor stand %d is gone", id)
 	return server.TestArmorStand{}
 }
-
-// A goat shoves a visible armor stand without damaging it, and full knockback
-// resistance stops the shove.
-// vanilla: GoatAi.RAM_TARGET_CONDITIONS, RamTarget.tick, ArmorStand.hurtServer
 
 func TestAGoatRamsAnArmorStandAndShovesItWithoutDamage(t *testing.T) {
 	t.Parallel()

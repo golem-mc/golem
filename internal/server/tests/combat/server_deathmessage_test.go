@@ -15,14 +15,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// These tests check the killer named in a death message: a player by their
-// own name, a mob by the entity.minecraft translation of its kind, and a named
-// weapon in the killer's hand by the ".item" form that includes the weapon.
-// vanilla: DamageSource.getLocalizedDeathMessage, Entity.getDisplayName
-
-// expectFatalDeath watches a client for the Combat Death and the System Chat
-// a fatal blow sends the body with the given entity ID, the traffic between
-// them ignored, and checks both carry message.
 func expectFatalDeath(srv *server.Server, c *servertest.Client, victimID int32, message protocol.Text) {
 	c.T.Helper()
 	var wantDeath protocol.Buffer
@@ -56,9 +48,6 @@ func expectFatalDeath(srv *server.Server, c *servertest.Client, victimID int32, 
 	}
 }
 
-// A zombie's fatal bite names it with its team formatting, UUID insertion
-// and show-entity hover.
-// vanilla: Entity.getDisplayName, DamageSource.getLocalizedDeathMessage
 func TestAMobKillNamesTheMob(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -155,9 +144,6 @@ func TestAKillNamesTheWeaponInTheKillersHand(t *testing.T) {
 	}
 }
 
-// killCreditDeath has a zombie hit the op Prey, runs gap ticks, kills Prey
-// with a sourceless burn through /damage, checks the death message and
-// returns Prey's killed_by zombie statistic.
 func killCreditDeath(t *testing.T, gap int, message func(victim, zombie protocol.Text) protocol.Text) int32 {
 	t.Helper()
 	srv, c, playerID := servertest.JoinAs(t, servertest.CombatTestConfig(), "Prey", servertest.OpsListing(t, "Prey"))
@@ -208,10 +194,6 @@ func killCreditDeath(t *testing.T, gap int, message func(victim, zombie protocol
 	return n
 }
 
-// TestAnAttackerOlderThanAHundredTicksGetsNoKillCredit burns a player to death
-// 110 ticks after a zombie's blow: the zombie is forgotten, so the message is
-// the plain burn and no killed_by is counted.
-// vanilla: LivingEntity.getKillCredit, baseTick
 func TestAnAttackerOlderThanAHundredTicksGetsNoKillCredit(t *testing.T) {
 	t.Parallel()
 	n := killCreditDeath(t, 110, func(victim, zombie protocol.Text) protocol.Text {
@@ -222,19 +204,14 @@ func TestAnAttackerOlderThanAHundredTicksGetsNoKillCredit(t *testing.T) {
 	}
 }
 
-// ownerlessUUID is the identity of a summoned projectile or TNT, UUID:[I;1,2,3,4].
 var ownerlessUUID = uuid.UUID{0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4}
 
-// customNamed is an entity's display component under a plain custom name.
 func customNamed(component protocol.Text, name string) protocol.Text {
 	component.Translate, component.Text = "", name
 	component.HoverEntity.Name = protocol.Text{Text: name}
 	return component
 }
 
-// TestADeathWithNoAttackerGivesTheKeyOnlyTheVictim kills a player with
-// /damage and no "by" entity: the key gets one argument, whatever the type.
-// vanilla: DamageSource.getLocalizedDeathMessage
 func TestADeathWithNoAttackerGivesTheKeyOnlyTheVictim(t *testing.T) {
 	for _, tc := range []struct{ damageType, key string }{
 		{"minecraft:player_attack", "death.attack.player"},

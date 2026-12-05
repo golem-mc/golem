@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// reinforcedZombie is one zombie standing after a call: where it is, whom
-// it hunts, and whether it is the one the player struck.
 type reinforcedZombie struct {
 	id      int32
 	x, y, z float64
@@ -15,9 +13,6 @@ type reinforcedZombie struct {
 	struck  bool
 }
 
-// reinforcementRun hits a zombie that is certain to call, in a world of the
-// difficulty given, and returns the zombies standing after the ticks given
-// together with the player's ID and the struck zombie's ID.
 func reinforcementRun(t *testing.T, difficulty uint8, ticks uint64, rules ...string) (zombies []reinforcedZombie, playerID int32) {
 	t.Helper()
 	cfg := servertest.HostileTestConfig()
@@ -42,9 +37,6 @@ func reinforcementRun(t *testing.T, difficulty uint8, ticks uint64, rules ...str
 	c.Attack(struck)
 	c.Settle()
 
-	// A call's site search is a handful of dice-driven tries that may all
-	// miss, so a certain caller is struck again until one finds a site. The
-	// loop is held so the zombies are read on the tick the call lands.
 	for ran := uint64(0); ran < ticks && srv.MobCount() < 2; ran++ {
 		servertest.RunTicks(t, srv, 1)
 		if ran%20 == 19 && srv.MobCount() < 2 {
@@ -62,9 +54,6 @@ func reinforcementRun(t *testing.T, difficulty uint8, ticks uint64, rules ...str
 	return zombies, playerID
 }
 
-// TestAHurtZombieOnHardCallsAReinforcement checks Zombie.hurtServer: a zombie
-// a player strikes on Hard, certain to call, brings a second zombie at least
-// seven blocks off along some axis that hunts the same player.
 func TestAHurtZombieOnHardCallsAReinforcement(t *testing.T) {
 	t.Parallel()
 	zombies, playerID := reinforcementRun(t, 3, 100)
@@ -78,9 +67,6 @@ func TestAHurtZombieOnHardCallsAReinforcement(t *testing.T) {
 	if called.target != playerID {
 		t.Errorf("the called zombie hunts %d, want the player %d", called.target, playerID)
 	}
-	// The site is 7 or more from the caller's block, not from its exact
-	// position, so a caller standing late in its block can be under 7
-	// blocks away by float.
 	far := math.Max(math.Abs(math.Floor(called.x)-math.Floor(struck.x)),
 		math.Max(math.Abs(math.Floor(called.y)-math.Floor(struck.y)), math.Abs(math.Floor(called.z)-math.Floor(struck.z))))
 	if far < 7 {
@@ -88,8 +74,6 @@ func TestAHurtZombieOnHardCallsAReinforcement(t *testing.T) {
 	}
 }
 
-// TestAHurtZombieBelowHardCallsNoReinforcement checks the difficulty gate:
-// Easy and Normal never call, whatever the chance.
 func TestAHurtZombieBelowHardCallsNoReinforcement(t *testing.T) {
 	t.Parallel()
 	for _, difficulty := range []uint8{1, 2} {

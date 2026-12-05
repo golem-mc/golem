@@ -11,14 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The mob voice on the wire: the sound variant a farm animal's finalize
-// chose decides its ambient, hurt and death events, a wound and a death
-// speak at getSoundVolume and getVoicePitch, a sound reaches sixteen blocks
-// and no farther, and the Silent tag holds a body's voice in.
-
-// TestASilentMobMakesNoSoundAndKeepsItsTag plants a cow tagged Silent and
-// holds the tag's two halves: the idle voice never plays however long the
-// body lives, and the flag is written back to the entity file.
 func TestASilentMobMakesNoSoundAndKeepsItsTag(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -63,17 +55,6 @@ func TestASilentMobMakesNoSoundAndKeepsItsTag(t *testing.T) {
 	})
 }
 
-// The Silent tag on the paths the ambient test does not take: a player's
-// swing, an arrow, a thrown thing, the fire's bite and the burn it leaves, a
-// landed fall and the death any of them brings. Each reaches the wire through
-// a different wrapper — broadcastVoice for the blows, mobVoiceSend for the
-// body's own hurts and death, the lava's own burn — so each gets a silent body
-// of its own.
-
-// TestAMobsSoundReachesOnlyWithinItsEarshot plants a NoAI cow and kills it
-// with the loop stopped: the players just inside PlayerList.broadcast's
-// sixteen blocks hear the death, the one just outside does not, and neither
-// does a player standing at the same coordinates in another dimension.
 func TestAMobsSoundReachesOnlyWithinItsEarshot(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Inside"))
@@ -84,8 +65,6 @@ func TestAMobsSoundReachesOnlyWithinItsEarshot(t *testing.T) {
 	away.JoinAs("Away")
 	srv.MovePlayerToDimension("Away", world.NetherName, 0, 64, 0)
 
-	// The cow stands at x=0.5: the inside player 15.75 blocks off hears, the
-	// edge one exactly sixteen off does not, the strict line broadcast reads.
 	inside.MoveTo(16.25, 64, 0.5, 0, 0)
 	outside.MoveTo(16.5, 64, 0.5, 0, 0)
 	inside.Settle()
@@ -98,7 +77,6 @@ func TestAMobsSoundReachesOnlyWithinItsEarshot(t *testing.T) {
 
 	near, far, other := []string{}, []string{}, []string{}
 	inside.ChatCommand("kill @e[type=cow]")
-	// Death sounds arrive during the command, before its settle barrier.
 	inside.SettleAndCollect(func(id int32, data []byte) {
 		if id == protocol.IDPlaySoundEffect {
 			name, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)

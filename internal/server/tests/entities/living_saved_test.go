@@ -27,7 +27,6 @@ func livingData(t *testing.T, c *servertest.Client, selector, path string) strin
 	return line.With[1].Plain()
 }
 
-// vanilla: LivingEntity.addAdditionalSaveData, TamableAnimal.addAdditionalSaveData
 func TestLivingSavedDefaults(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, livingSavedConfig(), "Scribe", servertest.OpsListing(t, "Scribe"))

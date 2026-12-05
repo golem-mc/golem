@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// bulletsIn lists the bullets in flight.
 func bulletsIn(srv *server.Server) map[int32]bool {
 	out := map[int32]bool{}
 	for _, it := range srv.ThrownInDimension("minecraft:overworld") {
@@ -20,10 +19,6 @@ func bulletsIn(srv *server.Server) map[int32]bool {
 	return out
 }
 
-// TestAShulkerBulletHurtsAndLevitatesItsTarget: a shulker beside a player
-// opens up, fires, and the bullet that lands takes four points and gives
-// Levitation for ten seconds.
-// vanilla: ShulkerBullet.onHitEntity
 func TestAShulkerBulletHurtsAndLevitatesItsTarget(t *testing.T) {
 	t.Parallel()
 	srv, _, y := shulkerTests(t)
@@ -46,9 +41,6 @@ func TestAShulkerBulletHurtsAndLevitatesItsTarget(t *testing.T) {
 	}
 }
 
-// TestAShulkerFiresOnItsCadence: the first bullet leaves after the 20 ticks
-// the goal starts on and the next ones 20, 30, ... or 110 ticks apart.
-// vanilla: Shulker.ShulkerAttackGoal.tick
 func TestAShulkerFiresOnItsCadence(t *testing.T) {
 	t.Parallel()
 	srv, _, y := shulkerTests(t)
@@ -97,7 +89,6 @@ func TestShulkerBulletScaffoldingUsesFeetHeight(t *testing.T) {
 		wantDir int8
 	}{
 		{name: "below plate", z: 4, feetY: y + 0.5, wantDir: east},
-		// Within the isAbove epsilon while the bullet still probes this row.
 		{name: "at top of plate", z: 8, feetY: y + 1 - 5e-6, wantDir: up},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -114,7 +105,6 @@ func TestShulkerBulletScaffoldingUsesFeetHeight(t *testing.T) {
 			if _, _, dir, _, ok := srv.ShulkerBulletState(bullet); !ok || dir != east {
 				t.Fatalf("initial bullet direction = %d, present %v; want east", dir, ok)
 			}
-			// Leave room for the bullet's first move before it probes east.
 			srv.SetBlock(6, y-1, tc.z, stone)
 			if !srv.SetBlock(6, y, tc.z, scaffold) {
 				t.Fatal("could not place scaffolding ahead of the bullet")

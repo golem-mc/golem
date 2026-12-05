@@ -1,11 +1,5 @@
 package combat
 
-// The blocks a burning arrow's landing answers: the TNT it primes and
-// takes away, and the campfire or candle it lights. The shaft is flown on a
-// stopped loop so the burn is set before it lands and no tick races it.
-// vanilla: TntBlock.onProjectileHit, CampfireBlock.onProjectileHit,
-// AbstractCandleBlock.onProjectileHit
-
 import (
 	"testing"
 
@@ -14,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// flameScene stops the loop and returns the server a burning arrow is flown
-// against, the placement of the block under test left to the caller.
 func flameScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)
@@ -23,8 +15,6 @@ func flameScene(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestABurningArrowPrimesTheTNTItSticksIn shoots a burning shaft into a TNT
-// block: the block goes to air and a primed body stands in its place.
 func TestABurningArrowPrimesTheTNTItSticksIn(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -44,8 +34,6 @@ func TestABurningArrowPrimesTheTNTItSticksIn(t *testing.T) {
 	}
 }
 
-// TestABurningArrowLightsTheCampfireItSticksIn shoots a burning shaft into
-// an unlit campfire: the block it stuck in lights.
 func TestABurningArrowLightsTheCampfireItSticksIn(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -60,9 +48,6 @@ func TestABurningArrowLightsTheCampfireItSticksIn(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 6, 65, 0, "minecraft:campfire", map[string]string{"lit": "true"})
 }
 
-// TestAPlainArrowLeavesTheBlocksItSticksInAlone pins the burn as the whole
-// of what the hooks ask: a shaft that is not on fire primes no TNT and
-// lights no campfire.
 func TestAPlainArrowLeavesTheBlocksItSticksInAlone(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -87,9 +72,6 @@ func TestAPlainArrowLeavesTheBlocksItSticksInAlone(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 6, 65, 4, "minecraft:campfire", map[string]string{"lit": "false"})
 }
 
-// TestAMobOwnedBurningArrowObeysMobGriefing flies a mob's burning shaft at
-// a TNT, a campfire and a candle under mob_griefing off: mayInteract refuses
-// the first two, while the candle skips it, as AbstractCandleBlock does.
 func TestAMobOwnedBurningArrowObeysMobGriefing(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -124,10 +106,6 @@ func TestAMobOwnedBurningArrowObeysMobGriefing(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 6, 65, 8, "minecraft:candle", map[string]string{"lit": "true"})
 }
 
-// TestAnUnlitArrowFlownThroughLavaOrFireSetsTheMobItHitsAlight shoots a plain
-// shaft through a lava cell or a fire block at a cow: the shaft picks up the
-// burn on the way and hands it on.
-// vanilla: LavaFluid.entityInside, BaseFireBlock.entityInside
 func TestAnUnlitArrowFlownThroughLavaOrFireSetsTheMobItHitsAlight(t *testing.T) {
 	t.Parallel()
 	for _, block := range []string{"minecraft:lava", "minecraft:fire"} {

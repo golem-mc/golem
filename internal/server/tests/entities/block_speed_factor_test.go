@@ -13,14 +13,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.move (getBlockSpeedFactor), SlimeBlock.stepOn
 func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
 	srv, c := servertest.Join(t, cfg, "Pusher", servertest.OpsListing(t, "Pusher"))
 	servertest.HoldTicks(t, srv)
-	// A player within eight blocks draws an orb to them.
 	srv.RunLine("tp Pusher 1.5 100 20")
 	floors := []struct {
 		block registry.Block
@@ -46,7 +44,6 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 	}
 	for _, f := range floors {
 		for i, b := range bodies {
-			// Apart, so the bodies do not push each other.
 			c.ChatCommand(fmt.Sprintf("summon %s %v 100 1 {%sMotion:[0d,0d,0.5d]}", b.kind, f.x+float64(2*i), b.nbt))
 		}
 	}
@@ -90,7 +87,6 @@ func TestBodiesSlowOnSoulSandAndSlime(t *testing.T) {
 			}
 		}
 	}
-	// An armor stand's first tick only settles its velocity.
 	servertest.RunTicks(t, srv, 1)
 	if got := motionZ(srv, "armor_stand", floors[1].x+8); math.Abs(got-0.172) > 1e-3 {
 		t.Errorf("armor_stand on slime_block at tick 2: Motion[2] = %v, want 0.172", got)

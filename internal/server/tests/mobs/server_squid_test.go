@@ -13,15 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The squid tests: the body's own half of the water categories, driven the
-// way the summon and combat tests drive the server — through a real
-// connection whose operator summons into a hand-laid pond, with the loop
-// stopped and the ticks driven by hand so the swims are the same every run.
-
-// The pond: water two blocks deep, dug into the stone of the flat test
-// world, with a stone ledge standing dry at its north end for the striking
-// player. The player's ledge and the pond's north edge sit within a
-// swing's reach of each other.
 const (
 	pondY            = 62
 	pondXLo          = 6
@@ -33,10 +24,6 @@ const (
 	playerX, playerZ = 8.5, -2.5
 )
 
-// squidTests is the squid behaviour tests' fixture: the flat world, an
-// operator to run the summons, and the pond dug into its stone. The loop is
-// stopped, so the ticks the tests drive by hand are the only ones the body
-// lives, and the clock stands at noon, where nothing burns.
 func squidTests(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	const name = "Striker"
@@ -54,8 +41,6 @@ func squidTests(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// layPond digs the pond the squid tests summon into: still water two blocks
-// deep into the surface of the flat stone, over the whole pond rectangle.
 func layPond(t *testing.T, srv *server.Server) {
 	t.Helper()
 	water, ok := registry.FindState("minecraft:water", map[string]string{"level": "0"})
@@ -71,21 +56,16 @@ func layPond(t *testing.T, srv *server.Server) {
 	}
 }
 
-// summonSquid summons one of the two squids into the pond at the block
-// centre given and returns its entity ID, the success line read on the way.
 func summonSquid(t *testing.T, c *servertest.Client, kind string, entityType int32, x, z float64) int32 {
 	t.Helper()
 	return summonSquidTagged(t, c, kind, entityType, x, z, "")
 }
 
-// summonSquidTagged is summonSquid with a compound tag after the position,
-// read onto the body as any summon's tag is.
 func summonSquidTagged(t *testing.T, c *servertest.Client, kind string, entityType int32, x, z float64, tag string) int32 {
 	t.Helper()
 	return summonSquidSpawn(t, c, kind, entityType, x, z, tag).EntityID
 }
 
-// summonSquidSpawn is summonSquidTagged returning the spawn as read.
 func summonSquidSpawn(t *testing.T, c *servertest.Client, kind string, entityType int32, x, z float64, tag string) servertest.SpawnedMob {
 	t.Helper()
 	command := "summon " + kind + " " + fmt.Sprintf("%g", x) + " 62 " + fmt.Sprintf("%g", z)
@@ -128,8 +108,6 @@ func TestSquidInkSpreadsAlongBodyTilt(t *testing.T) {
 			srv.TickMobs(ticks)
 			c.Settle()
 
-			// Squid.aiStep eases the rotations by a tenth per tick. The ink
-			// uses the previous tick's angles (Squid.rotateVector).
 			turned := 1 - math.Pow(0.9, ticks-1)
 			sp, cp := math.Sincos(-math.Atan2(math.Hypot(vx, vz), vy) * turned)
 			sy, cy := math.Sincos(math.Atan2(vx, vz) * turned)
@@ -180,7 +158,6 @@ func TestSquidInkSpreadsAlongBodyTilt(t *testing.T) {
 				if math.Abs(p.X-wantX) > tolerance || math.Abs(p.Y-wantY) > tolerance || math.Abs(p.Z-wantZ) > tolerance {
 					t.Errorf("ink origin %d = (%g,%g,%g), want (%g,%g,%g)", i, p.X, p.Y, p.Z, wantX, wantY, wantZ)
 				}
-				// Undo the yaw and pitch to check the plume in body space.
 				dx, dy, dz := float64(p.DX), float64(p.DY), float64(p.DZ)
 				x := dx*cy - dz*sy
 				z := dz*cy + dx*sy
@@ -203,7 +180,6 @@ func TestSquidFleesWhenHurt(t *testing.T) {
 	for _, kind := range []registry.EntityType{registry.EntityTypeSquid, registry.EntityTypeGlowSquid} {
 		t.Run(kind.Name(), func(t *testing.T) {
 			srv, c := squidTests(t)
-			// Keep the flee vector in the water and prevent the punch from moving the squid.
 			c.MoveToGround(pondCentreX, pondY, pondNorth, false)
 			squid := summonSquidSpawn(t, c, kind.Name(), int32(kind), pondCentreX, pondNorth-2,
 				`{attributes:[{id:"minecraft:knockback_resistance",base:1d}]}`)
@@ -211,7 +187,6 @@ func TestSquidFleesWhenHurt(t *testing.T) {
 			c.Attack(squid.EntityID)
 			c.Settle()
 
-			// Check while the attacker is remembered, before the far wall can turn the squid.
 			for range 100 {
 				srv.TickMobs(1)
 				for _, m := range srv.Mobs() {

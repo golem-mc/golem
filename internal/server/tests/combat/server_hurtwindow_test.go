@@ -13,19 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The invulnerability window a hurt opens in a mob, vanilla's
-// invulnerableTime: a blow inside it that tops the last hurt lands only
-// its excess above it — the health alone, told by the tick's own metadata
-// pass, none of a whole hurt's damage event, flinch, tilt, shove or hurt
-// sound — while the attacker's own feedback stands behind a blow that
-// lands at all. Outside the window a whole blow's packets all arrive. The
-// attack-strength cooldown rides both blows the vanilla way: it scales a
-// hurried blow's damage, not its knockback.
-// vanilla: LivingEntity.hurtServer, Player.attack
-
-// hurrySword hands the player a sword and runs the one stopped tick that
-// sees it come to the hand, leaving the swing spent to nought: the next
-// blow reads the strength scale at the half tick of a fresh swing.
 func hurrySword(t *testing.T, srv *server.Server, name string) protocol.ItemStack {
 	t.Helper()
 	sword := protocol.ItemStack{
@@ -36,24 +23,16 @@ func hurrySword(t *testing.T, srv *server.Server, name string) protocol.ItemStac
 	return sword
 }
 
-// hurriedBlow is the damage a blow of the given stack carries where its
-// swing needs the given recovery, with no critical in it.
 func hurriedBlow(held protocol.ItemStack, strength float64) float64 {
 	return rules.AttackDamage(servertest.FistDamageTestBase+float64(registry.AttackDamage(held.ItemID)), false, strength)
 }
 
-// TestABlowInsideTheWindowLandsOnlyItsExcess checks the half-second after
-// a landed hurt: the fist's whole blow opens the window with its one, a
-// hurried sword blow inside it tops that and lands only its excess — its
-// health alone reaching anyone, none of a whole hurt's packets telling of
-// it — and the health that does arrive is the amount above the last hurt.
 func TestABlowInsideTheWindowLandsOnlyItsExcess(t *testing.T) {
 	t.Parallel()
 	srv, c, attackerID := servertest.JoinAs(t, servertest.CombatTestConfig(), "Sash")
 	c.MoveToGround(2.5, 64, 5.5, true)
 	c.Settle()
 
-	// The whole fist's blow the window opens with.
 	servertest.AwaitFullSwing(t, srv, "Sash")
 	mobID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
 	c.ExpectMobSpawn(protocol.EntityTypeCow)
@@ -63,8 +42,6 @@ func TestABlowInsideTheWindowLandsOnlyItsExcess(t *testing.T) {
 		c.T.Fatalf("the fist's whole left blow %v health, want the nine", got)
 	}
 
-	// The hurried sword inside the window: a blow of strength the
-	// half-tick's scale gives, larger than the fist's one.
 	sword := hurrySword(t, srv, "Sash")
 	strength := rules.AttackStrengthScale(0, 4+float64(registry.AttackSpeed(sword.ItemID)))
 	swordHit := hurriedBlow(sword, strength)
@@ -78,8 +55,6 @@ func TestABlowInsideTheWindowLandsOnlyItsExcess(t *testing.T) {
 		}
 	})
 
-	// The health the excess left goes out on the tick's own metadata
-	// pass, alone.
 	srv.TickMobs(1)
 	want := float32(9 - (swordHit - 1))
 	if got := servertest.ExpectMobHealth(c, mobID); math.Abs(float64(got-want)) > 0.01 {
@@ -88,17 +63,12 @@ func TestABlowInsideTheWindowLandsOnlyItsExcess(t *testing.T) {
 	}
 }
 
-// TestAReducedArrowTellsOnlyItsHealth checks the telling of an arrow's blow
-// that lands inside a mob's window: the excess alone reaches the health,
-// and none of a whole hurt's damage event, flinch, tilt, shove or hurt
-// sound rides it — the same gate a melee blow is behind.
 func TestAReducedArrowTellsOnlyItsHealth(t *testing.T) {
 	t.Parallel()
 	srv, c, attackerID := servertest.JoinAs(t, servertest.CombatTestConfig(), "Archer")
 	c.MoveToGround(2.5, 64, 5.5, true)
 	c.Settle()
 
-	// The fist's whole blow opens the window with its one.
 	servertest.AwaitFullSwing(t, srv, "Archer")
 	mobID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
 	c.ExpectMobSpawn(protocol.EntityTypeCow)
@@ -107,8 +77,6 @@ func TestAReducedArrowTellsOnlyItsHealth(t *testing.T) {
 		c.T.Fatalf("the fist's whole left blow %v health, want the nine", got)
 	}
 
-	// An arrow of four lands inside the window: only its excess over the
-	// one, told by the health alone.
 	srv.ShootArrow(8.5, 64.5, 5.5, -2, 0, 0)
 	srv.TickEntities(4)
 
@@ -145,11 +113,6 @@ func TestAReducedArrowTellsOnlyItsHealth(t *testing.T) {
 	}
 }
 
-// TestHasteAndMiningFatigueSetTheSwingsPace checks the attack cooldown reads
-// the attack_speed attribute with the effects on it: a sword swung just after
-// it arrives recovers further under Haste and less under Mining Fatigue than
-// the bare 1.6.
-// vanilla: Player.getCurrentItemAttackStrengthDelay, MobEffects.HASTE, MINING_FATIGUE
 func TestHasteAndMiningFatigueSetTheSwingsPace(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -184,7 +147,6 @@ func TestHasteAndMiningFatigueSetTheSwingsPace(t *testing.T) {
 	}
 }
 
-// helmetPlayer joins a survival player in an iron helmet.
 func helmetPlayer(t *testing.T, name string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), name)
@@ -194,10 +156,6 @@ func helmetPlayer(t *testing.T, name string) (*server.Server, *servertest.Client
 	return srv, c
 }
 
-// TestAHelmetBlowRefusedInsideTheWindowStillWearsTheHelmet checks that the
-// helmet wears before the window answers: a falling anvil's nine beats a
-// last hurt of seven and a half only unsoftened.
-// vanilla: LivingEntity.hurtServer
 func TestAHelmetBlowRefusedInsideTheWindowStillWearsTheHelmet(t *testing.T) {
 	t.Parallel()
 	srv, _ := helmetPlayer(t, "Capped")

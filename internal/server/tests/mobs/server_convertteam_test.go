@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// redMembers is what /team list red names: its one member's UUID, "" when
-// it has none, and the whole answer otherwise.
 func redMembers(t *testing.T, srv *server.Server) string {
 	t.Helper()
 	out := srv.RunLine("team list red")
@@ -24,9 +22,6 @@ func redMembers(t *testing.T, srv *server.Server) string {
 	return out[0].With[2].Text
 }
 
-// TestADrownedZombieKeepsItsTeam drowns a zombie on team red: the drowned
-// takes its place on the team.
-// vanilla: ConversionType.convertCommon
 func TestADrownedZombieKeepsItsTeam(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()

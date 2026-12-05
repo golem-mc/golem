@@ -9,19 +9,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The step sound of a walking mob on the wire: the sound of the block under
-// its feet at 0.15 of the sound type's volume, a kind's own sound in its
-// place, none from a silent body.
-
-// footstep is one step-sound packet.
 type footstep struct {
 	name          string
 	volume, pitch float32
 }
 
-// walkOnFloor lays a strip of the named block under a mob's way to a player
-// twelve blocks off, lets the mob walk the strip for ticks, and returns the
-// step sounds it made.
 func walkOnFloor(t *testing.T, kind string, etype int32, floor string, ticks uint64, silent bool) []footstep {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -45,7 +37,6 @@ func walkOnFloor(t *testing.T, kind string, etype int32, floor string, ticks uin
 	return heardSteps(t, srv, c, ticks)
 }
 
-// heardSteps runs the server for ticks and returns the step sounds heard.
 func heardSteps(t *testing.T, srv *server.Server, c *servertest.Client, ticks uint64) []footstep {
 	t.Helper()
 	var heard []footstep
@@ -62,10 +53,6 @@ func heardSteps(t *testing.T, srv *server.Server, c *servertest.Client, ticks ui
 	return heard
 }
 
-// TestAWalkingMobStepsOnTheSoundOfTheBlockUnderItsFeet walks a creeper, a
-// kind with no step sound of its own, over stone, grass, sand and wool: each
-// step it makes is the floor's sound type's step event at 0.15 of its volume.
-// vanilla: Entity.playStepSound
 func TestAWalkingMobStepsOnTheSoundOfTheBlockUnderItsFeet(t *testing.T) {
 	t.Parallel()
 	for floor, want := range map[string]string{

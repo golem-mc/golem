@@ -21,8 +21,6 @@ func windChargedStart(t *testing.T, name string) (*server.Server, *servertest.Cl
 	return srv, c, id
 }
 
-// creeperBlastCloud blows up a creeper (with speed when effects is set) and
-// returns what the client was told of area effect clouds in the next ticks.
 func creeperBlastCloud(t *testing.T, effects bool) (srv *server.Server, c *servertest.Client, spawns []uuid.UUID, at [3]float64) {
 	t.Helper()
 	srv, c, _ = windChargedStart(t, "Cloudy")
@@ -30,7 +28,6 @@ func creeperBlastCloud(t *testing.T, effects bool) (srv *server.Server, c *serve
 	spawn := c.ExpectMobSpawn(protocol.EntityTypeCreeper)
 	if effects {
 		c.Give("effect give @e[type=minecraft:creeper] minecraft:speed 60", spawn.EntityID)
-		// A stronger, shorter speed leaves the first as the hidden effect.
 		c.Give("effect give @e[type=minecraft:creeper] minecraft:speed 20 1", spawn.EntityID)
 	}
 	for range 6 {
@@ -51,7 +48,6 @@ func creeperBlastCloud(t *testing.T, effects bool) (srv *server.Server, c *serve
 	return srv, c, spawns, at
 }
 
-// flatText is a component's text with its extras, in order.
 func flatText(c protocol.Text) string {
 	out := c.Text
 	for _, e := range c.Extra {
@@ -60,9 +56,6 @@ func flatText(c protocol.Text) string {
 	return out
 }
 
-// TestACreeperWithEffectsLeavesACloudAfterItsBlast blows up a creeper under
-// speed: a 2.5-radius area effect cloud stands where it was.
-// vanilla: Creeper.spawnLingeringCloud
 func TestACreeperWithEffectsLeavesACloudAfterItsBlast(t *testing.T) {
 	t.Parallel()
 	srv, c, spawns, at := creeperBlastCloud(t, true)
@@ -109,7 +102,6 @@ func TestACreeperWithEffectsLeavesACloudAfterItsBlast(t *testing.T) {
 	if amp, _ := nbt.IntField(speed, "amplifier"); speed["id"] != nbt.String("minecraft:speed") || amp != 1 {
 		t.Errorf("effect %v, want speed II", speed)
 	}
-	// The cloud saves through PotionContents.CODEC, which drops hidden effects.
 	if _, has := speed["hidden_effect"]; has {
 		t.Errorf("effect %v, want no hidden_effect", speed)
 	}

@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPlaceFeatureGrowsInTheNether places a fungus and a tree from an op in
-// the Nether, whose min Y and height differ from the overworld's; bone meal
-// and saplings grow through the same placement.
-// vanilla: ConfiguredFeature.place, PlaceCommand.placeFeature
 func TestPlaceFeatureGrowsInTheNether(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.NetherTestConfig(t, servertest.BlockTestConfig()), "Actor", servertest.OpsListing(t, "Actor"))
@@ -24,8 +20,6 @@ func TestPlaceFeatureGrowsInTheNether(t *testing.T) {
 	c.ExpectViewWithinTicks(srv, 200)
 	c.Settle()
 
-	// Clear the air the fungus and the tree grow into, whatever the
-	// Nether's terrain holds there.
 	c.ChatCommand("fill 10 41 6 22 60 10 minecraft:air")
 	filled := int64(13 * 20 * 5)
 	servertest.AwaitCommandFeedbackText(t, c, "commands.fill.success", protocol.Text{Number: &filled})

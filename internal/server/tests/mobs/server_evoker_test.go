@@ -21,7 +21,6 @@ const (
 	evokerKind = "minecraft:evoker"
 )
 
-// evokerWorld joins a player at the origin on Hard difficulty at night.
 func evokerWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -95,10 +94,6 @@ func TestAnEvokerSummonsThreeVexesBoundToIt(t *testing.T) {
 	}
 }
 
-// TestAnEvokerRaisesFangsThatBiteThePlayer: with eight vexes about, the summon
-// is refused and the evoker casts fangs: they spawn, the animation event is
-// sent and the player loses health.
-// vanilla: Evoker.EvokerAttackSpellGoal, EvokerFangs.tick
 func TestAnEvokerRaisesFangsThatBiteThePlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := evokerWorld(t)
@@ -142,8 +137,6 @@ func TestAnEvokerRaisesFangsThatBiteThePlayer(t *testing.T) {
 	}
 }
 
-// TestFangsSpareAnIllager: the bite skips another illager standing in it.
-// vanilla: AbstractIllager.considersEntityAsAlly
 func TestFangsSpareAnIllager(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig(), servertest.OpsListing(t, "Target"))
@@ -152,15 +145,12 @@ func TestFangsSpareAnIllager(t *testing.T) {
 	c := connect().Join("Target")
 	servertest.HoldTicks(t, srv)
 	c.MoveToGround(20.5, 64, 0.5, true)
-	// A dead player's chunks are dropped, taking the vindicator with them;
-	// resistance 5 keeps the player alive under the fangs and the vexes.
 	c.ChatCommand("effect give Target minecraft:resistance infinite 4 true")
 	c.Settle()
 	for i := range 8 {
 		srv.SpawnMob(vexKind, -4.5, 64, float64(i)-3.5)
 	}
 	srv.SpawnMob(evokerKind, 10.5, 64, 0.5)
-	// The vindicator stands on the line between the evoker and the player.
 	vindicator := srv.SpawnMob("minecraft:vindicator", 15.5, 64, 0.5)
 	srv.SetMobNoAI(vindicator)
 	pumpTicks(c, srv, 400, servertest.HostileSkip, func(int32, []byte) bool { return false })
@@ -169,7 +159,6 @@ func TestFangsSpareAnIllager(t *testing.T) {
 	}
 }
 
-// vanilla: EvokerFangs.dealDamageTo, Entity.isAlliedTo, OwnableEntity.getRootOwner
 func TestFangsRespectMobAlliances(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -248,9 +237,6 @@ func TestFangsRespectMobAlliances(t *testing.T) {
 	}
 }
 
-// TestAnEvokerTurnsBlueSheepRed: with nothing to hunt, the wololo spell dyes
-// a blue sheep in reach red, and mob griefing off forbids it.
-// vanilla: Evoker.EvokerWololoSpellGoal
 func TestAnEvokerTurnsBlueSheepRed(t *testing.T) {
 	t.Parallel()
 	for _, griefing := range []bool{true, false} {
@@ -271,10 +257,6 @@ func TestAnEvokerTurnsBlueSheepRed(t *testing.T) {
 	}
 }
 
-// TestFangsHurtAMobWithTheJawsAsDirectSource: with the evoker and the jaws on
-// opposite sides of the victim, the damage is the evoker's, the event names
-// the spawned jaws as the direct entity, and the shove points away from them.
-// vanilla: EvokerFangs.dealDamageTo, DamageSource.getSourcePosition
 func TestFangsHurtAMobWithTheJawsAsDirectSource(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -289,7 +271,6 @@ func TestFangsHurtAMobWithTheJawsAsDirectSource(t *testing.T) {
 	var fangs, cause, direct int32
 	var vx float64
 	var hurt, shoved bool
-	// A zero-warmup fang bites on its eighth tick.
 	c.ReadTicks(srv, 8, func(pid int32, data []byte) bool {
 		switch pid {
 		case protocol.IDPlaySpawnEntity:
@@ -326,10 +307,6 @@ func TestFangsHurtAMobWithTheJawsAsDirectSource(t *testing.T) {
 	}
 }
 
-// TestFangsFindOversizedMobsOnlyThroughTheirSections: a ghast scaled to 64
-// blocks wide, filed two sections away, keeps its health although its box
-// overlaps the bite, while one filed in the searched sections is hurt.
-// vanilla: EvokerFangs.tick, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestFangsFindOversizedMobsOnlyThroughTheirSections(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -353,7 +330,6 @@ func TestFangsFindOversizedMobsOnlyThroughTheirSections(t *testing.T) {
 	}
 }
 
-// damageEventOf reads the damage type and cause of the first damage event on victim.
 func damageEventOf(c *servertest.Client, srv *server.Server, ticks int, victim int32) (damageType, cause int32) {
 	c.ReadTicks(srv, ticks, func(pid int32, data []byte) bool {
 		if pid == protocol.IDPlayDamageEvent {
@@ -369,10 +345,6 @@ func damageEventOf(c *servertest.Client, srv *server.Server, ticks int, victim i
 	return damageType, cause
 }
 
-// TestFangsKeepTheirOwnerAcrossDimensions: fangs owned by an evoker loaded in
-// the nether spare an allied vindicator and hurt a pig with the evoker as the
-// cause of the indirect magic damage, which the pig then names as its attacker.
-// vanilla: EvokerFangs.dealDamageTo, EntityReference.getEntity
 func TestFangsKeepTheirOwnerAcrossDimensions(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -412,10 +384,6 @@ func TestFangsKeepTheirOwnerAcrossDimensions(t *testing.T) {
 	}
 }
 
-// TestFangsFollowTheirOwnerThroughATransferDuringWarmup: the evoker crosses to
-// the nether after raising its fangs, which then spare its ally and hurt a pig
-// as the evoker's new body.
-// vanilla: EvokerFangs.dealDamageTo, EntityReference.getEntity
 func TestFangsFollowTheirOwnerThroughATransferDuringWarmup(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -446,11 +414,6 @@ func TestFangsFollowTheirOwnerThroughATransferDuringWarmup(t *testing.T) {
 	}
 }
 
-// TestFangsThornsReachAnOwnerInAnotherDimension: a Thorns VII wearer bitten by
-// fangs hurts the evoker that owns them from the nether. A nether player
-// tracking the evoker hears its hurt and the Thorns sounds but gets no damage
-// event, which goes through the bite's level.
-// vanilla: EvokerFangs.dealDamageTo, EnchantmentHelper.doPostAttackEffects, ServerLevel.broadcastDamageEvent
 func TestFangsThornsReachAnOwnerInAnotherDimension(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -463,7 +426,6 @@ func TestFangsThornsReachAnOwnerInAnotherDimension(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	srv.GiveSlot("Target", player.ArmorSlot+1, servertest.EnchantedStack(t, "minecraft:diamond_chestplate", "minecraft:thorns", 7))
 	t.Cleanup(srv.HoldChunkInDimension(world.NetherName, 0, 0))
-	// Out of the netherrack, so no suffocation hurts the evoker or takes its invulnerability window.
 	for y := int32(64); y <= 65; y++ {
 		if !srv.SetBlockInDimension(world.NetherName, 0, y, 0, registry.BlockAir.DefaultState()) {
 			t.Fatalf("could not clear the nether block at y %d", y)
@@ -523,10 +485,6 @@ func TestFangsThornsReachAnOwnerInAnotherDimension(t *testing.T) {
 	}
 }
 
-// TestFangsKeepADyingOwner: an evoker killed during its fangs' warmup stays
-// their owner while its corpse lasts, so they spare its ally and the pig's
-// damage names the evoker.
-// vanilla: EvokerFangs.dealDamageTo, EntityReference.getEntity
 func TestFangsKeepADyingOwner(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()

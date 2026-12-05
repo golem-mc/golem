@@ -32,7 +32,6 @@ func TestMobSinksInStillWaterWithReducedGravity(t *testing.T) {
 				srv.RunLine(tc.setup)
 			}
 
-			// vanilla: LivingEntity.travelInWater, getFluidFallingAdjustedMovement
 			wantVelocities := [4]float64{}
 			if tc.sinks {
 				wantVelocities = [4]float64{-0.003, -0.003025, -0.003045, -0.003061}

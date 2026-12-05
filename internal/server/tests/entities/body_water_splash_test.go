@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// splashHeard counts the generic splash sounds the client is sent.
 func splashHeard(t *testing.T, c *servertest.Client) (n int, x, y, z float64) {
 	t.Helper()
 	c.SettleAndCollect(func(id int32, data []byte) {
@@ -25,7 +24,6 @@ func splashHeard(t *testing.T, c *servertest.Client) (n int, x, y, z float64) {
 	return n, x, y, z
 }
 
-// vanilla: Entity.updateFluidInteraction, Entity.doWaterSplashEffect
 func TestBoatsMinecartsAndOrbsSplashIntoWater(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []struct {

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestOnlyANaturalZombieHorseCarriesAZombieRider: a naturally spawned zombie
-// horse has a zombie holding an iron spear; a summoned one has no rider.
-// vanilla: ZombieHorse.finalizeSpawn
 func TestOnlyANaturalZombieHorseCarriesAZombieRider(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Rider")

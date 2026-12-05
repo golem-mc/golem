@@ -14,8 +14,6 @@ import (
 
 const lootBoatTable = "minecraft:chests/buried_treasure"
 
-// summonLootBoat summons a chest boat carrying the loot table and returns its
-// entity ID. The tick loop is stopped so the hull stays where it is.
 func summonLootBoat(t *testing.T, srv *server.Server, tag string) int32 {
 	t.Helper()
 	srv.StopTick()
@@ -27,7 +25,6 @@ func summonLootBoat(t *testing.T, srv *server.Server, tag string) int32 {
 	return ids[0]
 }
 
-// cargoCount adds up the items of the named kind a boat carries.
 func cargoCount(srv *server.Server, id int32, itemID int32) int32 {
 	var n int32
 	for slot := range 27 {
@@ -38,10 +35,6 @@ func cargoCount(srv *server.Server, id int32, itemID int32) int32 {
 	return n
 }
 
-// TestAChestBoatRollsItsLootTableOnFirstOpen: a summoned chest boat holds
-// nothing until it is opened, then the table's loot is in its slots, and a
-// second open does not roll again.
-// vanilla: ContainerEntity.unpackChestVehicleLootTable
 func TestAChestBoatRollsItsLootTableOnFirstOpen(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "creative", "Looter", 0)
@@ -70,9 +63,6 @@ func TestAChestBoatRollsItsLootTableOnFirstOpen(t *testing.T) {
 	}
 }
 
-// TestABrokenChestBoatSpillsItsRolledLootTable: breaking an unopened hull
-// rolls the table and spills what it gave.
-// vanilla: ContainerEntity.unpackChestVehicleLootTable, Containers.dropContents
 func TestABrokenChestBoatSpillsItsRolledLootTable(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := servertest.BoatPlayer(t, "survival", "Breaker", 0)

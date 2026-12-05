@@ -10,10 +10,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// pigShoveTicks is how long a team collision test lets bodies push.
 const pigShoveTicks = 20
 
-// shoveWorld is a held world with a player standing at (2.5, 64, 5.5).
 type shoveWorld struct {
 	t   *testing.T
 	srv *server.Server
@@ -30,7 +28,6 @@ func newShoveWorld(t *testing.T, name string) *shoveWorld {
 	return &shoveWorld{t: t, srv: srv, c: c}
 }
 
-// neverTeam makes team t with collisionRule never.
 func (w *shoveWorld) neverTeam() {
 	w.srv.RunLine("team add t")
 	w.srv.RunLine("team modify t collisionRule never")
@@ -44,16 +41,11 @@ func (w *shoveWorld) pig(x, z float64) {
 
 func (w *shoveWorld) run() { servertest.RunTicks(w.t, w.srv, pigShoveTicks) }
 
-// moved says whether pig i is off (x, z).
 func (w *shoveWorld) moved(i int, x, z float64) bool {
 	px, _, pz, _ := w.srv.MobPos(w.ids[i])
 	return math.Abs(px-x) > 0.01 || math.Abs(pz-z) > 0.01
 }
 
-// TestAMobIsNotPushedByAPlayerWhoseTeamNeverCollides stands a pig a fifth of
-// a block from a player: it is shoved away, but not once the player's team
-// has collisionRule never.
-// vanilla: EntitySelector.pushableBy
 func TestAMobIsNotPushedByAPlayerWhoseTeamNeverCollides(t *testing.T) {
 	t.Parallel()
 	for _, never := range []bool{false, true} {

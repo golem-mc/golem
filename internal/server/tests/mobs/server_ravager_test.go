@@ -19,8 +19,6 @@ const (
 	ravagerHero = "Slayer"
 )
 
-// ravagerWorld joins a player on Normal difficulty, standing on the ground at
-// the origin.
 func ravagerWorld(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := servertest.Dial(t, servertest.HostileTestConfig())
@@ -32,10 +30,6 @@ func ravagerWorld(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	return srv, c, id
 }
 
-// TestARavagersBlowHurtsTwelveAndShovesAlongItsFacing: a blow of 12 on Normal,
-// the default knockback and the attack_knockback attribute's 1.5 (half of it
-// on top).
-// vanilla: Ravager.createAttributes, LivingEntity.getKnockback
 func TestARavagersBlowHurtsTwelveAndShovesAlongItsFacing(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := ravagerWorld(t)
@@ -70,11 +64,6 @@ func TestARavagersBlowHurtsTwelveAndShovesAlongItsFacing(t *testing.T) {
 	}
 }
 
-// TestAShieldedRavagerBlowStunsOrThrows: a blow a shield took stuns the
-// ravager for 40 ticks or throws the defender four blocks a tick, about half
-// the times each; neither is the shield's plain 0.5 shove, and the fully
-// blocked blow deals no default knockback.
-// vanilla: Ravager.blockedByItem, LivingEntity.hurtServer (fullyBlocked)
 func TestAShieldedRavagerBlowStunsOrThrows(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig(), servertest.OpsListing(t, ravagerHero))
@@ -103,8 +92,6 @@ func TestAShieldedRavagerBlowStunsOrThrows(t *testing.T) {
 		}
 		vx, _, vz := srv.PlayerVelocity(ravagerHero)
 		_, stun, _, _ := srv.MobRavagerTicks(id)
-		// The ravager stands 3 blocks along +z of the holder: the throw is
-		// 4*3/9 toward -z and the stun's nudge 0.05, alone.
 		switch {
 		case stun == 40 && math.Abs(vx) < 1e-6 && math.Abs(vz+0.05) < 1e-6:
 			stuns++
@@ -119,9 +106,6 @@ func TestAShieldedRavagerBlowStunsOrThrows(t *testing.T) {
 	}
 }
 
-// TestARavagerBreaksTheLeavesItMeets: a ravager that meets a leaf wall breaks
-// the leaves while mob_griefing is on, and leaves them while it is off.
-// vanilla: Ravager.aiStep
 func TestARavagerBreaksTheLeavesItMeets(t *testing.T) {
 	t.Parallel()
 	for _, griefing := range []bool{true, false} {
@@ -142,7 +126,6 @@ func TestARavagerBreaksTheLeavesItMeets(t *testing.T) {
 		srv.SetBlock(4, 64, 9, servertest.MustState(t, "minecraft:sculk_sensor", nil))
 		id := srv.SpawnMob(ravagerKind, 0.5, 64, 8.2)
 		servertest.RunTicks(t, srv, 20)
-		// Thrown at the wall, the body meets the leaves.
 		srv.PushMob(id, 0, 0, -0.6)
 		servertest.RunTicks(t, srv, 6)
 		broken := false
@@ -154,7 +137,6 @@ func TestARavagerBreaksTheLeavesItMeets(t *testing.T) {
 		if broken != griefing {
 			t.Errorf("mob_griefing %v: leaves broken = %v", griefing, broken)
 		}
-		// Each broken leaf is a block_destroy vibration.
 		_, props := servertest.StatePropsOf(t, srv, 4, 64, 9)
 		if heard := props["sculk_sensor_phase"] != "inactive"; heard != griefing {
 			t.Errorf("mob_griefing %v: sensor phase %q", griefing, props["sculk_sensor_phase"])
@@ -162,8 +144,6 @@ func TestARavagerBreaksTheLeavesItMeets(t *testing.T) {
 	}
 }
 
-// riddenRavager spawns a ravager six blocks from the player with a rider of
-// the kind seated on it.
 func riddenRavager(t *testing.T, srv *server.Server, rider string) int32 {
 	t.Helper()
 	id := srv.SpawnMob(ravagerKind, 6.5, 64, 0.5)
@@ -173,8 +153,6 @@ func riddenRavager(t *testing.T, srv *server.Server, rider string) int32 {
 	return id
 }
 
-// ravagerGores pumps up to n ticks and reports whether the player took a
-// blow whose source is the ravager.
 func ravagerGores(c *servertest.Client, srv *server.Server, playerID, id int32, n int) bool {
 	var gored bool
 	pumpTicks(c, srv, n, servertest.HostileSkip, func(pid int32, data []byte) bool {
@@ -188,14 +166,6 @@ func ravagerGores(c *servertest.Client, srv *server.Server, playerID, id int32, 
 	return gored
 }
 
-// TestARavagerRiddenByAPillagerStillAttacks: a raider rider leaves the
-// ravager its own MOVE, JUMP and LOOK, so its melee goal closes in and gores
-// the player. The pillager shares the ravager's navigation and stops it
-// while the player is in its 8-block crossbow range, so the ravager only
-// creeps forward on its own path recalculations: the blow lands near tick
-// 350, hence the 400-tick window.
-// vanilla: Ravager.updateControlFlags, Mob.getNavigation,
-// RangedCrossbowAttackGoal.tick
 func TestARavagerRiddenByAPillagerStillAttacks(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := ravagerWorld(t)
@@ -205,10 +175,6 @@ func TestARavagerRiddenByAPillagerStillAttacks(t *testing.T) {
 	}
 }
 
-// TestARavagersRoarThrowsAfterTheHurtKnockback: the roar's hurt knockback
-// runs first, on the old motion, and the four-block throw is added after it:
-// X = -4 / d - 0.4 for a mob d blocks west, not half the throw.
-// vanilla: Ravager.roar, Ravager.strongKnockback
 func TestARavagersRoarThrowsAfterTheHurtKnockback(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := ravagerWorld(t)

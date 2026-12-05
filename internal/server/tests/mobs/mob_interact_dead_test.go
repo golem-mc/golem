@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// useHeldOnFreshMob stands a fresh player beside a mob summoned with the
-// tag, hands them the item, kills the mob when asked (the tick is stopped, so
-// the body lies where it fell), uses the item on it and returns the slot
-// changes and sounds the use caused.
 func useHeldOnFreshMob(t *testing.T, kind, item, tag string, kill bool) (slots, milkSounds int, held protocol.ItemStack) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Milker", servertest.OpsListing(t, "Milker"))
@@ -35,8 +31,6 @@ func useHeldOnFreshMob(t *testing.T, kind, item, tag string, kill bool) (slots, 
 		case protocol.IDPlayContainerSlot:
 			slots++
 		case protocol.IDPlaySoundEffect:
-			// The milker is left out of the milking sound, so it only
-			// reaches a second listener; any sound here is a stray.
 			milkSounds++
 		}
 	})

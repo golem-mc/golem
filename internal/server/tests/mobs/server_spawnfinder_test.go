@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestJoinPlacementRunsTheSpawnSearch checks the join's own placement: a
-// fresh player whose spawn block a body of water covers is carried out of it
-// by the height fixup the search falls back to, the vanilla join putting a
-// body on the water's surface rather than inside it, with the rule left at
-// its default and the search's square a single candidate wide.
 func TestJoinPlacementRunsTheSpawnSearch(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -22,9 +17,6 @@ func TestJoinPlacementRunsTheSpawnSearch(t *testing.T) {
 
 	srv, connect := servertest.Start(t, cfg, func(s *server.Server) {
 		s.SetGameRuleValue("respawn_radius", 0)
-		// The spawn block, two deep in water: the one candidate the
-		// radius leaves the search fails on, and the fixup carries the
-		// body up to the water's surface.
 		water, _ := registry.FindState("minecraft:water", nil)
 		s.SetLoadedBlock(0, 63, 0, water)
 		s.SetLoadedBlock(0, 64, 0, water)

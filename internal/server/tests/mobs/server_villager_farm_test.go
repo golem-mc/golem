@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// farmYard confines the farmer at the crop, with its workstation beside it.
 func farmYard(t *testing.T, inventory, level string, cells int32) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	const name = "Gardener"

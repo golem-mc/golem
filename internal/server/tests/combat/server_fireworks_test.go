@@ -9,17 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The firework rockets as the wire carries them: a rocket a player uses on
-// a block launches from the face clicked, a gliding player's use launches
-// one attached to them, and the burst a rocket's flight ends in tells the
-// Entity Event the client draws it from and hurts the bodies around. The
-// numbers are vanilla's, read off the FireworkRocketEntity and
-// FireworkRocketItem bytecode: the launch at the click location and 0.15 of
-// a block along the face's normal, the rise of a twentieth of a block a
-// tick, and the life of ten ticks a flight count plus up to eleven more.
-
-// useItemOnFace uses the held item against the block given, aimed at the
-// cursor within it the way a client's click is, on the face named.
 func useItemOnFace(c *servertest.Client, x, y, z, face int32, cursorX, cursorY, cursorZ float32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayUseItemOn, func(b *protocol.Buffer) {
@@ -35,8 +24,6 @@ func useItemOnFace(c *servertest.Client, x, y, z, face int32, cursorX, cursorY, 
 	})
 }
 
-// fireworkMetadata is one Set Entity Metadata packet a firework's ownfield
-// or a pose came in.
 type fireworkMetadata struct {
 	entityID  int32
 	item      *protocol.ItemStack
@@ -45,8 +32,6 @@ type fireworkMetadata struct {
 	pose      int32
 }
 
-// fireworkTraffic is what the wire carried while a rocket lived, as the
-// thrown traffic readers collect it plus the firework's own fields.
 type fireworkTraffic struct {
 	sounds       []servertest.ThrownSound
 	spawns       []servertest.ThrownSpawn
@@ -62,11 +47,6 @@ type fireworkTraffic struct {
 	healthPings  []float64
 }
 
-// readFireworkTraffic collects everything the wire carries while the given
-// ticks run, the packets a firework's life and the hurts of its burst
-// are made of. The metadata fields a rocket carries — its item slot, the
-// entity it is attached to, the pose of a gliding player — are read whole;
-// anything else a packet is stepped over by the shape its type names.
 func readFireworkTraffic(c *servertest.Client, srv *server.Server, ticks int) *fireworkTraffic {
 	c.T.Helper()
 	traffic := &fireworkTraffic{}
@@ -174,7 +154,6 @@ func readFireworkTraffic(c *servertest.Client, srv *server.Server, ticks int) *f
 	return traffic
 }
 
-// fireworkOf finds the one rocket that came into the world.
 func (tr *fireworkTraffic) fireworkOf() *servertest.ThrownSpawn {
 	for i := range tr.spawns {
 		if tr.spawns[i].EntityType == protocol.EntityTypeFireworkRocket {
@@ -184,7 +163,6 @@ func (tr *fireworkTraffic) fireworkOf() *servertest.ThrownSpawn {
 	return nil
 }
 
-// metasOf keeps the firework's own metadata packets one body was told.
 func (tr *fireworkTraffic) metasOf(id int32) []fireworkMetadata {
 	var out []fireworkMetadata
 	for _, m := range tr.metas {
@@ -195,7 +173,6 @@ func (tr *fireworkTraffic) metasOf(id int32) []fireworkMetadata {
 	return out
 }
 
-// posesOf keeps the poses a body's metadata arrived in.
 func (tr *fireworkTraffic) posesOf(id int32) []int32 {
 	var out []int32
 	for _, m := range tr.metas {
@@ -206,7 +183,6 @@ func (tr *fireworkTraffic) posesOf(id int32) []int32 {
 	return out
 }
 
-// removedOnce reports the body taken out of the world exactly once.
 func (tr *fireworkTraffic) removedOnce(id int32) bool {
 	times := 0
 	for _, ids := range tr.removes {
@@ -219,7 +195,6 @@ func (tr *fireworkTraffic) removedOnce(id int32) bool {
 	return times == 1
 }
 
-// eventsOf keeps the entity events one body was named in.
 func (tr *fireworkTraffic) eventsOf(id int32) []servertest.ThrownEvent {
 	var out []servertest.ThrownEvent
 	for _, e := range tr.events {
@@ -230,7 +205,6 @@ func (tr *fireworkTraffic) eventsOf(id int32) []servertest.ThrownEvent {
 	return out
 }
 
-// healthsOf keeps the health floats one living body was told of.
 func (tr *fireworkTraffic) healthsOf(id int32) []float32 {
 	var out []float32
 	for _, h := range tr.healths {
@@ -241,24 +215,12 @@ func (tr *fireworkTraffic) healthsOf(id int32) []float32 {
 	return out
 }
 
-// TestAFireworkRocketLaunchesFromTheFaceItIsUsedOn uses a rocket on the
-// ground and reads the launch whole: the Spawn Entity naming the launcher
-// in its data field, the rocket born at the click point and 0.15 of a block
-// off the face's normal, rising at the vanilla twentieth of a block a tick,
-// the launch sound the rocket's first tick plays, the stack the metadata
-// says it is — and, when its flight duration runs out, the burst's event
-// and the body out of the world. A survival hand pays one rocket for the
-// launch.
 func TestAFireworkRocketLaunchesFromTheFaceItIsUsedOn(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Launcher")
 	srv.GiveSlot("Launcher", 36, protocol.ItemStack{
 		ItemID: servertest.MustItem("minecraft:firework_rocket"), Count: 2})
 
-	// The plain rocket: clicked on the top of a block beside the player,
-	// at the cursor's own place within the block, the face's normal 0.15
-	// of a block over. The item's own default firework is the
-	// one flight duration, so the whole life is under thirty-one ticks.
 	servertest.HoldTicks(t, srv)
 	useItemOnFace(c, 3, 63, 1, protocol.FaceTop, 0.5, 0.9, 0.5)
 
@@ -273,7 +235,6 @@ func TestAFireworkRocketLaunchesFromTheFaceItIsUsedOn(t *testing.T) {
 	if rocket.OwnerID != playerID {
 		t.Errorf("the rocket's data field names entity %d, want the launcher's %d", rocket.OwnerID, playerID)
 	}
-	// The birth: the click point and 0.15 off the clicked face.
 	if d := rocket.X - 3.5; d < -0.01 || d > 0.01 {
 		t.Errorf("the rocket was born at x=%v, want the cursor's 3.5", rocket.X)
 	}
@@ -283,18 +244,12 @@ func TestAFireworkRocketLaunchesFromTheFaceItIsUsedOn(t *testing.T) {
 	if d := rocket.Z - 1.5; d < -0.01 || d > 0.01 {
 		t.Errorf("the rocket was born at z=%v, want the cursor's 1.5", rocket.Z)
 	}
-	// The birth's velocity: the vanilla twentieth of a block a tick up,
-	// and the two random fifths of a hundredth sideways at the most.
 	if d := rocket.Vy - 0.05; d < -0.001 || d > 0.001 {
 		t.Errorf("the rocket rises at vy=%v, want the vanilla twentieth of a block", rocket.Vy)
 	}
 	if rocket.Vx > 0.005 || rocket.Vx < -0.005 || rocket.Vz > 0.005 || rocket.Vz < -0.005 {
 		t.Errorf("the rocket leans sideways at (%v %v), want the triangle's own small way", rocket.Vx, rocket.Vz)
 	}
-	// The launch sound the rocket's own first tick plays: the rocket's
-	// own place — within the eighth of a block the wire's sound
-	// coordinates floor to — three blocks loud, the ambient source, the
-	// pitch of one.
 	var launchSound *servertest.ThrownSound
 	for i := range traffic.sounds {
 		if traffic.sounds[i].Name == "minecraft:entity.firework_rocket.launch" {
@@ -321,8 +276,6 @@ func TestAFireworkRocketLaunchesFromTheFaceItIsUsedOn(t *testing.T) {
 		t.Errorf("the launch sound's pitch = %v, want the one", launchSound.Pitch)
 	}
 
-	// The stack the rocket is: the whole held stack of two, told with the
-	// spawn (FireworkRocketItem.useOn), attached to nobody and no crossbow's shot at an angle.
 	var slot *protocol.ItemStack
 	attached := int32(-1)
 	shot := false
@@ -348,8 +301,6 @@ func TestAFireworkRocketLaunchesFromTheFaceItIsUsedOn(t *testing.T) {
 		t.Error("the launched rocket was told as shot at an angle")
 	}
 
-	// The burst: the event the client draws the bang from, the body out
-	// of the world, each the once.
 	events := traffic.eventsOf(rocket.EntityID)
 	if len(events) != 1 || events[0].Status != protocol.EntityStatusFireworkBurst {
 		t.Fatalf("the rocket's entity events = %#v, want the burst's one of status seventeen", events)
@@ -357,8 +308,6 @@ func TestAFireworkRocketLaunchesFromTheFaceItIsUsedOn(t *testing.T) {
 	if !traffic.removedOnce(rocket.EntityID) {
 		t.Error("the rocket was not taken out of the world exactly once")
 	}
-	// It flew before it went: the flight told the client of at least
-	// once, in a position packet or a teleport.
 	told := false
 	for _, p := range traffic.positions {
 		if p.Id == rocket.EntityID {
@@ -374,28 +323,17 @@ func TestAFireworkRocketLaunchesFromTheFaceItIsUsedOn(t *testing.T) {
 		t.Error("the rocket's flight was never told to anyone")
 	}
 
-	// The survival hand paid one rocket of its two.
 	if left := srv.InventorySlot("Launcher", 36); left.Count != 1 {
 		t.Errorf("the hotbar holds %d rockets after the launch, want the one it left", left.Count)
 	}
 }
 
-// TestAGlidingPlayerUsesARocketAttachedToThemselves puts the player in
-// the elytra's fall flying state in the air and uses a rocket there: the
-// rocket spawns at the player's own position attached to them — the
-// metadata's optional entity naming the player — and its burst, when the
-// flight runs out, hurts the gliding player their full five and two a
-// star and the cow standing below by the distance's falloff share, both
-// with the fireworks damage type behind the hurt.
 func TestAGlidingPlayerUsesARocketAttachedToThemselves(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Glider")
 	cowID := srv.SpawnMob("minecraft:cow", 2, 64, 0.5)
 	srv.SetMobNoAI(cowID)
 
-	// The wings go on from the hand: the use that equips them is answered
-	// by the slot syncs before the hotbar slot they leave is given over
-	// to the rocket.
 	srv.GiveSlot("Glider", 36, protocol.ItemStack{ItemID: servertest.MustItem("minecraft:elytra"), Count: 1})
 	servertest.UseHeld(c, -90, 0)
 	c.AwaitPlay(protocol.IDPlayContainerSlot)
@@ -404,16 +342,12 @@ func TestAGlidingPlayerUsesARocketAttachedToThemselves(t *testing.T) {
 	two.Count = 2
 	srv.GiveSlot("Glider", 36, two)
 
-	// A flight-duration rocket of one explosion: the life is ten ticks
-	// and up to eleven more, and the burst asks five and two a star.
 	c.MoveToGrounded(0.5, 66, 0.5, -90, 10, false)
 	servertest.HoldTicks(t, srv)
 	servertest.StartFallFlying(c)
 	servertest.UseHeld(c, -90, 10)
 
 	traffic := readFireworkTraffic(c, srv, 60)
-	// The player's wings opened: the pose metadata told the fall flying
-	// pose among its own.
 	gliding := false
 	for _, pose := range traffic.posesOf(playerID) {
 		if pose == protocol.PoseFallFlying {
@@ -431,7 +365,6 @@ func TestAGlidingPlayerUsesARocketAttachedToThemselves(t *testing.T) {
 	if rocket.OwnerID != playerID {
 		t.Errorf("the rocket's data field names entity %d, want the glider's %d", rocket.OwnerID, playerID)
 	}
-	// The boost rocket is born at the body it attaches to.
 	if d := rocket.X - 0.5; d < -0.01 || d > 0.01 {
 		t.Errorf("the rocket was born at x=%v, want the glider's own", rocket.X)
 	}
@@ -441,7 +374,6 @@ func TestAGlidingPlayerUsesARocketAttachedToThemselves(t *testing.T) {
 	if d := rocket.Z - 0.5; d < -0.01 || d > 0.01 {
 		t.Errorf("the rocket was born at z=%v, want the glider's own", rocket.Z)
 	}
-	// The attachment the metadata tells: the rocket rides the player.
 	attached := int32(-1)
 	itemCount := int32(0)
 	for _, m := range traffic.metasOf(rocket.EntityID) {
@@ -455,13 +387,10 @@ func TestAGlidingPlayerUsesARocketAttachedToThemselves(t *testing.T) {
 	if attached != playerID {
 		t.Errorf("the rocket's attachment names entity %d, want the glider's %d", attached, playerID)
 	}
-	// The rocket entity keeps the used stack's count.
 	if itemCount != 2 {
 		t.Errorf("the rocket's item holds %d, want the used stack's two", itemCount)
 	}
 
-	// The burst: the event, the removal, and the hurts. The glider takes
-	// the full seven; the cow, the share its distance leaves it.
 	events := traffic.eventsOf(rocket.EntityID)
 	if len(events) != 1 || events[0].Status != protocol.EntityStatusFireworkBurst {
 		t.Fatalf("the rocket's entity events = %#v, want the burst's one", events)
@@ -469,10 +398,6 @@ func TestAGlidingPlayerUsesARocketAttachedToThemselves(t *testing.T) {
 	if !traffic.removedOnce(rocket.EntityID) {
 		t.Error("the rocket was not taken out of the world exactly once")
 	}
-	// The glider's hurt: the seven the burst asks, read from the Set
-	// Health the hurt sends. What the vitals read afterwards may have
-	// regenerated some of it back within the read, so it is the packet
-	// the burst answers with that carries the number.
 	lowest := -1.0
 	for _, h := range traffic.healthPings {
 		if lowest < 0 || h < lowest {
@@ -510,16 +435,11 @@ func TestAGlidingPlayerUsesARocketAttachedToThemselves(t *testing.T) {
 			t.Errorf("no fireworks damage event named %s", victim.who)
 		}
 	}
-	// The rocket the survival hand used was spent.
 	if left := srv.InventorySlot("Glider", 36); left.Count != 1 {
 		t.Errorf("the hotbar holds %d rockets, want the one the use left", left.Count)
 	}
 }
 
-// TestAStartedGlideSetsTheFallFlyingFlag sends the fall-flying player
-// command to a gliding player in the air and reads the shared flags byte
-// back: the 0x80 fall-flying bit, which is what opens the wings on the
-// client and what vanilla's stopFallFlying clears to put them back.
 func TestAStartedGlideSetsTheFallFlyingFlag(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Glider")
@@ -554,9 +474,6 @@ func TestAStartedGlideSetsTheFallFlyingFlag(t *testing.T) {
 	}
 }
 
-// TestAGlideEndsWhenTheGliderBoardsABoat seats a gliding player in a boat:
-// a passenger may not glide, so the next tick clears the fall-flying bit.
-// vanilla: LivingEntity.canGlide (isPassenger), LivingEntity.updateFallFlying
 func TestAGlideEndsWhenTheGliderBoardsABoat(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Glider")
@@ -608,9 +525,6 @@ func TestAGlideEndsWhenTheGliderBoardsABoat(t *testing.T) {
 	}
 }
 
-// TestAFireworkBurstBreaksAnArmorStandInReach glides past a stand and uses
-// a starred rocket: the burst breaks the visible stand outright — the
-// fireworks damage type is one of is_explosion — the way a blast does.
 func TestAFireworkBurstBreaksAnArmorStandInReach(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Glider", servertest.OpsListing(t, "Glider"))
@@ -638,8 +552,6 @@ func TestAFireworkBurstBreaksAnArmorStandInReach(t *testing.T) {
 	}
 }
 
-// glidingElytraClient logs in a player in mid-air with a fresh elytra on
-// the chest and opens the wings.
 func glidingElytraClient(t *testing.T, name string, setup ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := elytraClient(t, name, setup...)
@@ -647,8 +559,6 @@ func glidingElytraClient(t *testing.T, name string, setup ...func(*server.Server
 	return srv, c
 }
 
-// heldGlidingElytraClient is glidingElytraClient with the loop held before
-// the wings open, so no glide tick runs before the test counts its own.
 func heldGlidingElytraClient(t *testing.T, name string, setup ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := elytraClient(t, name, setup...)
@@ -657,7 +567,6 @@ func heldGlidingElytraClient(t *testing.T, name string, setup ...func(*server.Se
 	return srv, c
 }
 
-// elytraClient logs in a player in mid-air with a fresh elytra on the chest.
 func elytraClient(t *testing.T, name string, setup ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), name, setup...)
@@ -669,7 +578,6 @@ func elytraClient(t *testing.T, name string, setup ...func(*server.Server)) (*se
 	return srv, c
 }
 
-// vanilla: LivingEntity.updateFallFlying, Entity.checkFallDistanceAccumulation
 func TestAGentleElytraLandingDoesNotDealFallDamage(t *testing.T) {
 	t.Parallel()
 	srv, c := heldGlidingElytraClient(t, "Glider")
@@ -694,9 +602,6 @@ func TestAGentleElytraLandingDoesNotDealFallDamage(t *testing.T) {
 	}
 }
 
-// TestAGlidingElytraWearsOneEveryTwentyTicks pins the interval: none before
-// the first twenty ticks are out, then one point.
-// vanilla: LivingEntity.updateFallFlying
 func TestAGlidingElytraWearsOneEveryTwentyTicks(t *testing.T) {
 	t.Parallel()
 	srv, c := heldGlidingElytraClient(t, "Glider")
@@ -711,9 +616,6 @@ func TestAGlidingElytraWearsOneEveryTwentyTicks(t *testing.T) {
 	}
 }
 
-// TestLevitationEndsAGlide gives Levitation to a gliding player: the wings
-// close at the next tick.
-// vanilla: LivingEntity.canGlide
 func TestLevitationEndsAGlide(t *testing.T) {
 	t.Parallel()
 	srv, c := glidingElytraClient(t, "Glider")
@@ -728,8 +630,6 @@ func TestLevitationEndsAGlide(t *testing.T) {
 	}
 }
 
-// TestACrossbowRocketKeepsTheChargedStackCount fires a crossbow loaded with
-// a stack of five rockets: the rocket's item keeps that count.
 func TestACrossbowRocketKeepsTheChargedStackCount(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Archer")

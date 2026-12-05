@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mobFlagsOf returns the Mob flags byte a Set Entity Metadata packet carries
-// for entityID, and whether it carries one.
 func mobFlagsOf(c *servertest.Client, data []byte, entityID int32) (uint8, bool) {
 	r := protocol.NewReader(data)
 	if r.ReadVarInt() != entityID {
@@ -27,9 +25,6 @@ func mobFlagsOf(c *servertest.Client, data []byte, entityID int32) (uint8, bool)
 	return 0, false
 }
 
-// A piglin's brain sets the aggressive bit every tick it has an attack
-// target, so a piglin chasing with a sword holds it up and never flickers.
-// vanilla: PiglinAi.updateActivity, Piglin.getArmPose
 func TestAPiglinWithASwordIsAggressiveWhileItHasATarget(t *testing.T) {
 	t.Parallel()
 	c, playerID, srv := piglinWorld(t)

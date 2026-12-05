@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: SulfurCube.playerPush, Entity.playSound
 func TestFilledSulfurCubePushSoundHasFixedPitch(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := sulfurPushWorld(t)
@@ -33,7 +32,6 @@ func TestFilledSulfurCubePushSoundHasFixedPitch(t *testing.T) {
 	}
 }
 
-// vanilla: Player.aiStep, SulfurCube.playerPush
 func TestFilledSulfurCubeIsPushedByRiddenHorse(t *testing.T) {
 	t.Parallel()
 	srv, c, cube := sulfurPushWorld(t)
@@ -44,7 +42,6 @@ func TestFilledSulfurCubeIsPushedByRiddenHorse(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 
 	moveSulfurPusher(c, 5.75, 64.75, 4.5)
-	// Even inflated by 0.5, the rider's box is above the 0.98-block cube.
 	pos := srv.PlayerPosition("Keeper")
 	if pos.X != 5.75 || pos.Y-0.5 <= 64.98 {
 		t.Fatalf("rider position = (%g, %g), want the moved seat above the cube", pos.X, pos.Y)
@@ -55,7 +52,6 @@ func TestFilledSulfurCubeIsPushedByRiddenHorse(t *testing.T) {
 	}
 }
 
-// vanilla: SulfurCube.playerPush, AbstractBoat.getPassengerAttachmentPoint
 func TestFilledSulfurCubePushFollowsTheBoatCenter(t *testing.T) {
 	t.Parallel()
 	srv, c, cube := sulfurPushWorld(t)
@@ -66,7 +62,6 @@ func TestFilledSulfurCubePushFollowsTheBoatCenter(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 
 	moveSulfurPusher(c, 5.75, 64.75, 4.375)
-	// The boat center is north of the cube, and the chest boat's seat is south of it.
 	if pos := srv.PlayerPosition("Keeper"); pos.X != 5.75 || pos.Z <= 4.5 {
 		t.Fatalf("rider position = (%g, %g), want the moved seat south of the cube", pos.X, pos.Z)
 	}

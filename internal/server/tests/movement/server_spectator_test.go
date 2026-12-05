@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestASpectatorFiresNoArrowFromADrawnBow: a bow drawn in survival is dropped
-// when an operator switches the archer to spectator, so the release-use
-// Player Action that follows fires nothing and spends no arrow. The draw is
-// counted out with the loop stopped, so the switch cannot race a tick.
 func TestASpectatorFiresNoArrowFromADrawnBow(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BowTestConfig(), servertest.OpsListing(t, "Operator"))
@@ -25,9 +21,6 @@ func TestASpectatorFiresNoArrowFromADrawnBow(t *testing.T) {
 	servertest.GiveBowAndArrows(srv, "Archer")
 	archer.MoveTo(0.5, 64, 0.5, -90, 0)
 
-	// The draw counted out in hand-driven ticks, as TestADrawnBowFiresAnArrow
-	// does, with the loop stopped so nothing ticks between the switch and the
-	// release.
 	srv.StopTick()
 	servertest.DrawBow(archer, -90, 0)
 	archer.Settle()
@@ -51,8 +44,6 @@ func TestASpectatorFiresNoArrowFromADrawnBow(t *testing.T) {
 	archer.ExpectNoArrowish()
 }
 
-// TestASpectatorLeavesTheBoatTheyRode: a boat's rider is put off when an
-// operator switches them to spectator, so no spectator stays in a seat.
 func TestASpectatorLeavesTheBoatTheyRode(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Operator"))
@@ -80,8 +71,6 @@ func TestASpectatorLeavesTheBoatTheyRode(t *testing.T) {
 	if riders := srv.BoatPassengerIDs(boatID); len(riders) != 0 {
 		t.Errorf("boat passengers after the switch = %v, want none", riders)
 	}
-	// The step leaves them on the ground beside the hull, not still at the
-	// seat: vanilla's setGameMode rides the same stopRiding as a sneak off.
 	if pos := srv.PlayerPosition("Rower"); math.Abs(pos.Y-64) > 0.001 {
 		t.Errorf("the spectator-rider stands at y=%v, want the ground's top 64", pos.Y)
 	} else if math.Abs(pos.X-2.5) < 1e-9 && math.Abs(pos.Z-0.5) < 1e-9 {
@@ -89,10 +78,6 @@ func TestASpectatorLeavesTheBoatTheyRode(t *testing.T) {
 	}
 }
 
-// TestASpectatorIsAlwaysInvisibleToOtherPlayers checks the shared flags another
-// player draws a spectator with: the invisible bit is set with no effect to
-// explain it, clearing invisibility leaves it set, and a switch back to
-// survival returns the bit to following that effect.
 func TestASpectatorIsAlwaysInvisibleToOtherPlayers(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "Ghost"))
@@ -112,9 +97,6 @@ func TestASpectatorIsAlwaysInvisibleToOtherPlayers(t *testing.T) {
 		t.Errorf("entity flags = %#02x for a spectator with no effects, want the invisible bit", got)
 	}
 
-	// Invisibility comes and goes without the bit clearing. The sneak
-	// carries the flags byte again, so the bit the spectator keeps rides out
-	// with it.
 	ghost.ChatCommand("effect give @s minecraft:invisibility 100 0")
 	ghost.AwaitMobEffect()
 	ghost.ChatCommand("effect clear @s minecraft:invisibility")
@@ -134,11 +116,6 @@ func TestASpectatorIsAlwaysInvisibleToOtherPlayers(t *testing.T) {
 	}
 }
 
-// TestASpectatorOpensAMenuBlock checks that a spectator's use of a menu block
-// shows its window: vanilla gives a spectator the block's menu and runs none
-// of the block's own use, so the crafting table, the chest and the furnace all
-// send Open Screen.
-// vanilla: ServerPlayerGameMode.useItemOn
 func TestASpectatorOpensAMenuBlock(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

@@ -9,12 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestRiderSeatOnBoatCartAndInteraction: a display or marker rides a boat or
-// cart at +0.1875, a villager sits at the cart's feet, an interaction seats at
-// its feet until its size is set, and a foal seats at the horse's height minus
-// 0.125, times the 0.7 body scale. Heights measured on vanilla 26.3.
-// vanilla: Horse.BABY_DIMENSIONS, AbstractBoat.getPassengerAttachmentPoint,
-// AbstractMinecart.getPassengerAttachmentPoint, Entity.getPassengerRidingPosition
 func TestRiderSeatOnBoatCartAndInteraction(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))

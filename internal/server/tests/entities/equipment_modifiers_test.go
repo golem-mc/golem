@@ -6,14 +6,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// equipAttrValue reads `attribute <target> <id> get`.
 func equipAttrValue(t *testing.T, c *servertest.Client, target, id string) string {
 	t.Helper()
 	reply := standCommandText(t, c, "attribute "+target+" "+id+" get", "commands.attribute.value.get.success")
 	return reply.With[len(reply.With)-1].Plain()
 }
 
-// vanilla: LivingEntity.collectEquipmentChanges
 func TestArmorStandAppliesEquipmentModifiers(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "StandArmor")
@@ -25,7 +23,6 @@ func TestArmorStandAppliesEquipmentModifiers(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.collectEquipmentChanges
 func TestSaddleSlotAppliesModifiers(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "PigSaddle")
@@ -41,7 +38,6 @@ func TestSaddleSlotAppliesModifiers(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.collectEquipmentChanges, Mannequin has no canUseSlot override
 func TestMannequinBodySlot(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "BodyMannequin")

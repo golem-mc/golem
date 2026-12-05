@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: PrimedTnt.tick, WebBlock.entityInside
 func TestPrimedTNTSlowsInCobweb(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")

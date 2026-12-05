@@ -8,15 +8,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// framedMapFarX is where the actor stands east of the standard wall's frame
-// (box x 4..5 holding a map, 4.125..4.875 otherwise), eye at 65.62 against
-// the box top at 65 or 64.875: 7.92 blocks from the map's box, 8.06 from
-// the narrow one, either side of a creative hand's reach of 5 plus the
-// server's 3 of slack.
 const framedMapFarX = 12.9
 
-// frameMetaOf reads the next metadata for the frame and answers the item
-// and the rotation it carries.
 func frameMetaOf(t *testing.T, c *servertest.Client, entityID int32) (protocol.ItemStack, int32) {
 	t.Helper()
 	meta := c.AwaitMetadataFor(entityID)
@@ -27,12 +20,6 @@ func frameMetaOf(t *testing.T, c *servertest.Client, entityID int32) (protocol.I
 	return item.SlotVal, rotation.VarintVal
 }
 
-// TestAFramedMapWidensTheFramesBox fills a frame with a filled map, then
-// with stone, and uses and hits it from a spot inside reach of the
-// full-block box a map gives the frame but out of reach of the 3/4 one:
-// the map's frame turns and pops, the stone's refuses both, which the
-// first change heard after a use or a hit from close by shows.
-// vanilla: ItemFrame.createBoundingBox, ItemFrame.onItemChanged
 func TestAFramedMapWidensTheFramesBox(t *testing.T) {
 	t.Parallel()
 	filledMap := func(t *testing.T) protocol.ItemStack {
@@ -89,7 +76,6 @@ func TestAFramedMapWidensTheFramesBox(t *testing.T) {
 				return
 			}
 
-			// The far use refused, the near blow's pop is the first change.
 			far()
 			actor.UseOn(hung.EntityID)
 			near()
@@ -102,7 +88,6 @@ func TestAFramedMapWidensTheFramesBox(t *testing.T) {
 				t.Fatalf("the frame holds %+v after the refill, want %+v", item, held)
 			}
 
-			// The far blow refused, the near use's turn is the first change.
 			far()
 			actor.Attack(hung.EntityID)
 			near()

@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestMaxHealthAttributeCapsHealing heals up to the max_health attribute's
-// value rather than the base 20, and a lowered value pulls the health down
-// with it. vanilla: LivingEntity.getMaxHealth, LivingEntity.onAttributeUpdated
 func TestMaxHealthAttributeCapsHealing(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Hale", servertest.OpsListing(t, "Hale"))
@@ -20,7 +17,6 @@ func TestMaxHealthAttributeCapsHealing(t *testing.T) {
 	c.ChatCommand("effect give Hale minecraft:instant_health 1 1")
 	c.Settle()
 	servertest.RunTicks(t, srv, 2)
-	// Instant Health II heals 8 from the full 20.
 	if got := srv.PlayerHealth("Hale"); got != 28 {
 		t.Errorf("health after Instant Health II under max_health 40 = %v, want 28", got)
 	}

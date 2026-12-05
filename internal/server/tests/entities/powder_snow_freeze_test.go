@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ticksFrozenOf reads TicksFrozen of the one entity the selector finds, "" when absent.
 func ticksFrozenOf(t *testing.T, c *servertest.Client, selector string) string {
 	t.Helper()
 	c.ChatCommand("data get entity " + selector + " TicksFrozen")
@@ -22,10 +21,6 @@ func ticksFrozenOf(t *testing.T, c *servertest.Client, selector string) string {
 	return line.With[1].Plain()
 }
 
-// TestNonLivingBodiesFreezeInPowderSnow: an item, a minecart and a boat in powder
-// snow count frozen ticks up to 140 (the vehicles twice a tick, as its block
-// checks run twice), and a body taken out of the snow keeps its count.
-// vanilla: PowderSnowBlock.entityInside, InsideBlockEffectType.FREEZE, Entity.applyEffectsFromBlocks
 func TestNonLivingBodiesFreezeInPowderSnow(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))
@@ -59,7 +54,6 @@ func TestNonLivingBodiesFreezeInPowderSnow(t *testing.T) {
 		}
 	}
 
-	// Out of the snow nothing thaws a non-living body.
 	srv.SetBlock(x, 64, z, registry.BlockAir.DefaultState())
 	c.ChatCommand(fmt.Sprintf("data merge entity %s {TicksFrozen:50}", item))
 	c.Settle()
@@ -69,10 +63,6 @@ func TestNonLivingBodiesFreezeInPowderSnow(t *testing.T) {
 	}
 }
 
-// TestOtherNonLivingBodiesFreezeInPowderSnow: every other non-living kind
-// that walks the cells it moves through counts frozen ticks in powder snow,
-// and one left in lava thaws to nothing.
-// vanilla: PowderSnowBlock.entityInside, Entity.applyEffectsFromBlocks
 func TestOtherNonLivingBodiesFreezeInPowderSnow(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))
@@ -106,9 +96,6 @@ func TestOtherNonLivingBodiesFreezeInPowderSnow(t *testing.T) {
 	}
 }
 
-// TestFrozenTicksReachWatchers: each non-living kind tells its watchers the
-// frozen count (entity data 7) once it is in powder snow.
-// vanilla: Entity.DATA_TICKS_FROZEN, ServerEntity.sendChanges
 func TestFrozenTicksReachWatchers(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))

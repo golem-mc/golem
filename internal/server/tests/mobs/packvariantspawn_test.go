@@ -46,11 +46,6 @@ const packColdPigInPlains = `{
   ]
 }`
 
-// TestDataPackVariantSpawnConditions: a data pack adding test:frosty to
-// wolf_variant and overriding minecraft:pig_variant/cold at priority 5 in
-// plains makes finalized spawns in a plains column pick those variants.
-// Process-wide registry state, so the test is not parallel.
-// vanilla: VariantUtils.selectVariantToSpawn
 func TestDataPackVariantSpawnConditions(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	cfg := servertest.HostileTestConfig()

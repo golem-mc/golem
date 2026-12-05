@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// startCrossbowCharge gives an archer a crossbow in slot 36 and ten arrows in
-// slot 37 and starts the charge facing east.
 func startCrossbowCharge(t *testing.T, crossbow protocol.ItemStack) (srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.BowTestConfig())
@@ -25,8 +23,6 @@ func startCrossbowCharge(t *testing.T, crossbow protocol.ItemStack) (srv *server
 	return srv, c
 }
 
-// chargeCrossbow is startCrossbowCharge with the charge held for the given
-// ticks.
 func chargeCrossbow(t *testing.T, crossbow protocol.ItemStack, ticks int) (srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	srv, c = startCrossbowCharge(t, crossbow)
@@ -52,10 +48,6 @@ func countArrows(c *servertest.Client, srv *server.Server, want int) int {
 	return n
 }
 
-// TestACrossbowChargesLoadsAndFiresOnTheNextUse checks the charge takes an
-// arrow into the crossbow, releasing leaves it loaded, and a second use
-// fires it and wears the crossbow by one.
-// vanilla: CrossbowItem.use, onUseTick, performShooting
 func TestACrossbowChargesLoadsAndFiresOnTheNextUse(t *testing.T) {
 	t.Parallel()
 	srv, c := chargeCrossbow(t, servertest.ItemStack(t, "minecraft:crossbow", 1), 27)
@@ -86,13 +78,9 @@ func TestACrossbowChargesLoadsAndFiresOnTheNextUse(t *testing.T) {
 	}
 }
 
-// TestACrossbowReleasedEarlyStaysUnloaded checks a charge let go before it
-// completes loads nothing and spends no arrow.
 func TestACrossbowReleasedEarlyStaysUnloaded(t *testing.T) {
 	t.Parallel()
 	srv, c := startCrossbowCharge(t, servertest.ItemStack(t, "minecraft:crossbow", 1))
-	// Driven by hand: on the live loop the release can reach the server
-	// after the six ticks that are left before the load.
 	servertest.PollUntil(t, 30*time.Second, func() bool { return srv.BowTicks("Archer") >= 1 })
 	srv.StopTick()
 	for srv.BowTicks("Archer") < 20 {
@@ -106,7 +94,6 @@ func TestACrossbowReleasedEarlyStaysUnloaded(t *testing.T) {
 	if got := srv.BowTicks("Archer"); got != 0 {
 		t.Fatalf("the charge is still at %d ticks after the release", got)
 	}
-	// Past the tick a charge still held would have loaded on.
 	for range 10 {
 		srv.RunTick()
 	}
@@ -118,9 +105,6 @@ func TestACrossbowReleasedEarlyStaysUnloaded(t *testing.T) {
 	}
 }
 
-// TestMultishotFiresThreeArrowsForOne checks a multishot crossbow loads
-// three arrows at the cost of one and fires them all.
-// vanilla: ProjectileWeaponItem.draw, shoot
 func TestMultishotFiresThreeArrowsForOne(t *testing.T) {
 	t.Parallel()
 	srv, c := chargeCrossbow(t, servertest.EnchantedStack(t, "minecraft:crossbow", "minecraft:multishot", 1), 27)
@@ -139,7 +123,6 @@ func TestMultishotFiresThreeArrowsForOne(t *testing.T) {
 	}
 }
 
-// vanilla: Projectile.applyOnProjectileSpawned, AbstractArrow.onHitEntity
 func TestCrossbowArrowIgnitesItsTargetWithFlame(t *testing.T) {
 	t.Parallel()
 	crossbow := servertest.ItemStack(t, "minecraft:crossbow", 1)
@@ -168,8 +151,6 @@ func TestCrossbowArrowIgnitesItsTargetWithFlame(t *testing.T) {
 	}
 }
 
-// pierceTargets fires a loaded crossbow along three iron golems standing in a
-// line and returns three golems' health once the arrow is spent.
 func pierceTargets(t *testing.T, crossbow protocol.ItemStack) (first, second, third float64) {
 	t.Helper()
 	srv, c := startCrossbowCharge(t, crossbow)
@@ -195,9 +176,6 @@ func pierceTargets(t *testing.T, crossbow protocol.ItemStack) (first, second, th
 	return first, second, third
 }
 
-// TestPiercingLetsAnArrowPassThroughABody checks a piercing crossbow's arrow
-// hurts the second golem in its line and stops at the third, which a plain one's stops short of.
-// vanilla: AbstractArrow.onHitEntity
 func TestPiercingLetsAnArrowPassThroughABody(t *testing.T) {
 	t.Parallel()
 	_, plainFar, _ := pierceTargets(t, servertest.ItemStack(t, "minecraft:crossbow", 1))
@@ -213,8 +191,6 @@ func TestPiercingLetsAnArrowPassThroughABody(t *testing.T) {
 	}
 }
 
-// loadCrossbowInMode holds a normal charge for 26 ticks in the given mode.
-// vanilla: ProjectileWeaponItem.draw, useAmmo
 func loadCrossbowInMode(t *testing.T, mode string, crossbow, ammo protocol.ItemStack) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Archer", servertest.OpsListing(t, "Archer"))
@@ -248,7 +224,6 @@ func crossbowInventoryArrows(srv *server.Server) int32 {
 	return count
 }
 
-// checkCrossbowPickupAfterModeChange fires into a wall and touches the arrow in survival.
 func checkCrossbowPickupAfterModeChange(t *testing.T, srv *server.Server, c *servertest.Client, fireMode, pickup string, intangible bool) {
 	t.Helper()
 	stone := servertest.MustState(t, "minecraft:stone", nil)
@@ -302,9 +277,6 @@ func checkCrossbowPickupAfterModeChange(t *testing.T, srv *server.Server, c *ser
 	}
 }
 
-// TestACrossbowRocketKeepsItsLoadedStack fires a crossbow loaded with a stack
-// of two rockets: one rocket flies, carrying the whole stack.
-// vanilla: CrossbowItem.createProjectile, FireworkRocketEntity.<init>
 func TestACrossbowRocketKeepsItsLoadedStack(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BowTestConfig()

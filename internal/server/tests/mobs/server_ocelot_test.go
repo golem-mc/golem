@@ -16,10 +16,6 @@ func spawnOcelot(t *testing.T, srv *server.Server, c *servertest.Client, x, z fl
 	return c.ExpectMobSpawn(protocol.EntityTypeOcelot)
 }
 
-// TestFishTrustsALuredOcelotOneTimeInThree: an ocelot following a player's
-// fish takes it from a hand within three blocks and answers with smoke
-// (status 40) or hearts (status 41); a trusted one stays trusting.
-// vanilla: Ocelot.mobInteract
 func TestFishTrustsALuredOcelotOneTimeInThree(t *testing.T) {
 	t.Parallel()
 	const name = "Tempter"
@@ -31,7 +27,6 @@ func TestFishTrustsALuredOcelotOneTimeInThree(t *testing.T) {
 		m := spawnOcelot(t, srv, c, 0.5+2.5*math.Cos(angle), 0.5+2.5*math.Sin(angle))
 		mobs = append(mobs, &m)
 	}
-	// The lure starts on the ocelots' next selection.
 	advanceCat(t, srv, c, 4, mobs...)
 	for _, m := range mobs {
 		c.UseOn(m.EntityID)
@@ -69,9 +64,6 @@ func TestFishTrustsALuredOcelotOneTimeInThree(t *testing.T) {
 	}
 }
 
-// TestAnOcelotThatIsNotLuredTakesTheFishAsLove: with no lure running, the
-// fish is the animals' food instead and no trust is rolled.
-// vanilla: Ocelot.mobInteract, Animal.mobInteract
 func TestAnOcelotThatIsNotLuredTakesTheFishAsLove(t *testing.T) {
 	t.Parallel()
 	srv, c := catYard(t, "Tempter", "minecraft:cod")
@@ -83,9 +75,6 @@ func TestAnOcelotThatIsNotLuredTakesTheFishAsLove(t *testing.T) {
 	}
 }
 
-// TestAWildOcelotRunsFromAPlayerUntilItTrusts: an ocelot flees a player in
-// sight until it trusts; a trusting one stays.
-// vanilla: Ocelot.OcelotAvoidEntityGoal
 func TestAWildOcelotRunsFromAPlayerUntilItTrusts(t *testing.T) {
 	t.Parallel()
 	srv, c := catYard(t, "Walker", "")

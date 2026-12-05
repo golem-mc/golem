@@ -11,21 +11,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The raised shield: blocks_attacks cuts the blow that comes from the
-// front — a zombie's melee, an arrow — wears the item for it, forgives
-// nothing that comes from behind, and an axe puts it away for a cooldown
-// the client learns from Set Cooldown.
-
-// shieldDeadlineTicks bounds, in ticks, the wait for a zombie's doing, as the hostile
-// tests' does: the mob's random source is seeded by its spawn, so the
-// deadline only covers the tick loop's real-time pace.
 const shieldDeadlineTicks = 400
 
 var shieldSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).With(
 	protocol.IDPlayPingResponse).Has
 
-// shieldBlocker joins a survival world, raises the shield in the off hand,
-// and returns the client standing at it.
 func shieldBlocker(t *testing.T, connect func() *servertest.Client, srv *server.Server, name string) *servertest.Client {
 	t.Helper()
 	c := connect().Join(name)
@@ -36,8 +26,6 @@ func shieldBlocker(t *testing.T, connect func() *servertest.Client, srv *server.
 	return c
 }
 
-// readShieldSlot reads one Set Container Slot about the off hand, and
-// reports the damage the shield there carries.
 func readShieldSlot(c *servertest.Client, data []byte) (int32, bool) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -54,21 +42,14 @@ func readShieldSlot(c *servertest.Client, data []byte) (int32, bool) {
 	return stack.Damage, true
 }
 
-// holderTraffic is what the shield holder's client heard around a blocked
-// blow.
 type holderTraffic struct {
-	blocked bool // the shield's block sound played
-	motion  bool // Set Entity Motion about the holder
-	damage  bool // Damage Event about the holder
-	hurt    bool // Hurt Animation about the holder
-	// vx, vy, vz are the holder's server-side movement read at the end of the
-	// tick that played the block sound.
+	blocked    bool // the shield's block sound played
+	motion     bool // Set Entity Motion about the holder
+	damage     bool // Damage Event about the holder
+	hurt       bool // Hurt Animation about the holder
 	vx, vy, vz float64
 }
 
-// shieldHolderTraffic reads until the shield's block sound plays and the few
-// ticks that follow, so a telling that trails the block is caught. The loop
-// must be held, so those ticks are exact.
 func shieldHolderTraffic(t *testing.T, c *servertest.Client, srv *server.Server, name string) (heard holderTraffic) {
 	t.Helper()
 	const ticksAfterBlock = 4
@@ -112,10 +93,6 @@ func shieldHolderTraffic(t *testing.T, c *servertest.Client, srv *server.Server,
 	return
 }
 
-// expectHeldBlock fails unless the blow was blocked and told the holder's
-// client nothing of a hurt, including its own motion: a blow blocked to
-// nothing skips markHurt, the only thing that sends a player their motion.
-// vanilla: LivingEntity.hurtServer
 func expectHeldBlock(t *testing.T, heard holderTraffic, what string) {
 	t.Helper()
 	if !heard.blocked {
@@ -129,10 +106,6 @@ func expectHeldBlock(t *testing.T, heard holderTraffic, what string) {
 	}
 }
 
-// TestABlockedMeleeLeavesTheShieldHolderWhereItStands swings a player's blow
-// at a raised shield from the front: the damage is turned aside and the
-// holder's client hears of no motion, damage event or hurt animation.
-// vanilla: LivingEntity.hurtServer
 func TestABlockedMeleeLeavesTheShieldHolderWhereItStands(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -145,7 +118,6 @@ func TestABlockedMeleeLeavesTheShieldHolderWhereItStands(t *testing.T) {
 	blocker.ExpectPlayerAdded("Attacker")
 	attacker.DrainSurvivalTraffic()
 	servertest.AwaitFullSwing(t, srv, "Attacker")
-	// Past the shield's block delay, so the blow is turned and not just slow.
 	blocker.PumpTicks(srv, 6, func(int32, []byte) bool { return false })
 	blocker.DrainSurvivalTraffic()
 	servertest.HoldTicks(t, srv)
@@ -158,8 +130,6 @@ func TestABlockedMeleeLeavesTheShieldHolderWhereItStands(t *testing.T) {
 	}
 }
 
-// TestAShieldBlocksAZombiesBlowFromTheFront raises the shield and lets a
-// zombie close in from ahead. vanilla: BlocksAttacks.onBlocked.
 func TestAShieldBlocksAZombiesBlowFromTheFront(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -202,16 +172,12 @@ func TestAShieldBlocksAZombiesBlowFromTheFront(t *testing.T) {
 	}
 }
 
-// TestAShieldBlocksAnArrowFromTheFront shoots a raised shield from ahead:
-// the hurt is cut to nothing and the shaft deflects, the way any hurt
-// that lands not at all bounces off.
 func TestAShieldBlocksAnArrowFromTheFront(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
 	srv.SetDifficulty(2)
 
 	c := shieldBlocker(t, connect, srv, "Archerider")
-	// Past the block delay: a shield just raised blocks nothing yet.
 	c.PumpTicks(srv, 6, func(int32, []byte) bool { return false })
 	arrowID := srv.ShootArrow(0.5, 65, 3.5, 0, 0, -6)
 	if arrowID == 0 {
@@ -250,8 +216,6 @@ func TestAShieldBlocksAnArrowFromTheFront(t *testing.T) {
 	}
 }
 
-// TestABlowFromBehindLandsOnARaisedShield checks the block's angle: a
-// zombie closing in from behind is no business of the shield's.
 func TestABlowFromBehindLandsOnARaisedShield(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -275,16 +239,11 @@ func TestABlowFromBehindLandsOnARaisedShield(t *testing.T) {
 	if !hurt {
 		t.Error("the zombie behind the raised shield never landed its blow")
 	}
-	// The shield takes every hit it engages as a use, even one it blocks
-	// nothing of. vanilla: BlocksAttacks.hurtBlockingItem
 	if got := srv.StatValue("Backbitten", registry.StatUsed, "minecraft:shield"); got != 1 {
 		t.Errorf("used minecraft:shield = %d, want 1", got)
 	}
 }
 
-// TestAnAxePutsARaisedShieldAwayForItsCooldown has an attacker with an axe
-// swing at a raised shield: the client learns the weapon's cooldown from a
-// Set Cooldown naming the shield, and the next blow from ahead lands.
 func TestAnAxePutsARaisedShieldAwayForItsCooldown(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -306,7 +265,6 @@ func TestAnAxePutsARaisedShieldAwayForItsCooldown(t *testing.T) {
 		b.PutVarInt(int32(blocker.PlayerEntityID))
 	})
 
-	// The wear the block costs the shield goes out ahead of the disabling.
 	var cooldown []byte
 	if !blocker.ReadTicks(srv, shieldDeadlineTicks, func(id int32, data []byte) bool {
 		if id == protocol.IDPlayCooldown {
@@ -328,8 +286,6 @@ func TestAnAxePutsARaisedShieldAwayForItsCooldown(t *testing.T) {
 		t.Fatalf("reading the cooldown: %v", r.Err())
 	}
 
-	// The cooldown has the shield down: a second swing from ahead is not
-	// blocked any more.
 	axeman.DrainSurvivalTraffic()
 	servertest.AwaitFullSwing(t, srv, "Axeman")
 	blocker.DrainSurvivalTraffic()
@@ -350,8 +306,6 @@ func TestAnAxePutsARaisedShieldAwayForItsCooldown(t *testing.T) {
 		t.Error("the blow after the axe put the shield away never landed")
 	}
 
-	// The cooldown's end is told too, so a client that drifted is set
-	// straight again.
 	cleared := false
 	blocker.ReadTicks(srv, shieldDeadlineTicks, func(id int32, data []byte) bool {
 		if id != protocol.IDPlayCooldown {
@@ -371,23 +325,16 @@ func TestAnAxePutsARaisedShieldAwayForItsCooldown(t *testing.T) {
 	}
 }
 
-// TestAShieldBlocksOnlyAfterItsBlockDelay lands a frontal blow on a raised
-// shield tick by tick: inside blocks_attacks' quarter-second it lands, and
-// on the tick the delay is up it is turned aside.
-// vanilla: LivingEntity.applyItemBlocking
 func TestAShieldBlocksOnlyAfterItsBlockDelay(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Blocker")
 	c.MoveToGround(0.5, 64, 0.5, true)
 	srv.GiveSlot("Blocker", player.OffHandSlot, protocol.ItemStack{ItemID: servertest.ItemIDOrDie(t, "minecraft:shield"), Count: 1})
 
-	// The loop is stopped, so the raise's ticks are the ones driven by hand.
 	srv.StopTick()
 	c.UseItemRightClicks(protocol.HandOff)
 	c.Settle()
 
-	// Four ticks in, the shield is still inside block_delay_ticks and a
-	// frontal blow from ahead lands.
 	for range 4 {
 		srv.TickSurvival()
 	}
@@ -396,8 +343,6 @@ func TestAShieldBlocksOnlyAfterItsBlockDelay(t *testing.T) {
 	}
 	srv.SetHealth("Blocker", 20)
 
-	// The fifth tick crosses the delay, and the next frontal blow is turned
-	// aside.
 	srv.TickSurvival()
 	if srv.HurtFrom("Blocker", 3, 0.5, 1.5) {
 		t.Error("a frontal blow five ticks into the raise was not blocked")
@@ -407,15 +352,11 @@ func TestAShieldBlocksOnlyAfterItsBlockDelay(t *testing.T) {
 	}
 }
 
-// holderBlocksProjectile raises a shield, lets setup fire the blow at it from
-// ahead (+z), and checks the blocked hit told the holder's client nothing of
-// motion or a hurt, took no health, and left the server-side movement still.
 func holderBlocksProjectile(t *testing.T, name string, blow func(srv *server.Server)) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
 	srv.SetDifficulty(2)
 	c := shieldBlocker(t, connect, srv, name)
-	// Past the block delay: a shield just raised blocks nothing yet.
 	c.PumpTicks(srv, 6, func(int32, []byte) bool { return false })
 	c.DrainSurvivalTraffic()
 	servertest.HoldTicks(t, srv)

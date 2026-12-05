@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// boltBeside joins a player on easy, where a bolt lights no fire, holds the
-// loop, and returns the point eight blocks east of the player at its feet.
 func boltBeside(t *testing.T) (*server.Server, *servertest.Client, float64, float64, float64) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -25,7 +23,6 @@ func boltBeside(t *testing.T) (*server.Server, *servertest.Client, float64, floa
 	return srv, c, math.Floor(pos.X+8) + 0.5, math.Floor(pos.Y), math.Floor(pos.Z) + 0.5
 }
 
-// summonBolt summons a bolt at the point and waits for it to stand.
 func summonBolt(t *testing.T, srv *server.Server, c *servertest.Client, x, y, z float64) {
 	t.Helper()
 	c.ChatCommand(fmt.Sprintf("summon minecraft:lightning_bolt %v %v %v", x, y, z))
@@ -35,10 +32,6 @@ func summonBolt(t *testing.T, srv *server.Server, c *servertest.Client, x, y, z 
 	}
 }
 
-// TestALightningBoltBreaksABoatAndAMinecart: the bolt's five damage lays
-// fifty on a vehicle, past the forty that breaks it, so each goes and drops
-// its own item.
-// vanilla: Entity.thunderHit, VehicleEntity.hurtServer
 func TestALightningBoltBreaksABoatAndAMinecart(t *testing.T) {
 	t.Parallel()
 	srv, c, x, y, z := boltBeside(t)
@@ -64,9 +57,6 @@ func TestALightningBoltBreaksABoatAndAMinecart(t *testing.T) {
 	}
 }
 
-// TestALightningBoltExplodesAnEndCrystal: lightning_bolt is not
-// is_explosion, so the struck crystal is removed and its blast runs.
-// vanilla: Entity.thunderHit, EndCrystal.hurtServer
 func TestALightningBoltExplodesAnEndCrystal(t *testing.T) {
 	t.Parallel()
 	srv, c, x, y, z := boltBeside(t)

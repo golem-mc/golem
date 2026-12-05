@@ -15,8 +15,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// savedPigs returns the UUID of every pig the entity files of the chunks
-// hold, a duplicate once per copy.
 func savedPigs(t *testing.T, level string, chunks ...world.ChunkPos) []uuid.UUID {
 	t.Helper()
 	var pigs []uuid.UUID
@@ -36,10 +34,6 @@ func savedPigs(t *testing.T, level string, chunks ...world.ChunkPos) []uuid.UUID
 	return pigs
 }
 
-// TestSummonsIntoSavedChunksKeepTheirMobs summons twelve pigs from the
-// console into chunks nobody holds, with no player online, and stops the
-// server, three times on one world: each summon wakes a chunk whose file
-// holds the earlier pigs while the tick is writing the chunks that left.
 func TestSummonsIntoSavedChunksKeepTheirMobs(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -62,10 +56,6 @@ func TestSummonsIntoSavedChunksKeepTheirMobs(t *testing.T) {
 	}
 }
 
-// TestTheSavedItemOfAChunkTheSaveWokeComesBackWhenItLoads has the save
-// write a pig into a chunk the herd never woke, whose file holds a pig and
-// an item: once the chunk is loaded the item stands in the world, and the
-// chunk's unload writes all three back once.
 func TestTheSavedItemOfAChunkTheSaveWokeComesBackWhenItLoads(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// deathWatch records the hand-driven tick each packet of one mob's death
-// arrives on: its death event, the poof, the removal, and the ticks its
-// drops and experience were laid down. The sequence keeps the order the
-// poof and the removal were read in when both ride one tick.
 type deathWatch struct {
 	id        int32
 	tick      int
@@ -35,8 +31,6 @@ func (w *deathWatch) nextSeq() int {
 	return w.seq
 }
 
-// record is the settle's packet hook, filling the watch in from the packets
-// about the dying mob and ignoring the rest of the death's traffic.
 func (w *deathWatch) record(id int32, data []byte) {
 	switch id {
 	case protocol.IDPlayEntityEvent:
@@ -70,10 +64,6 @@ func (w *deathWatch) record(id int32, data []byte) {
 	}
 }
 
-// TestAMobWithADeathLootTableDropsThatTable: a zombie with an iron golem's
-// DeathLootTable drops ingots and no flesh, and one with the empty table
-// drops nothing.
-// vanilla: Mob.getLootTable, LivingEntity.dropFromLootTable
 func TestAMobWithADeathLootTableDropsThatTable(t *testing.T) {
 	t.Parallel()
 	dropsOf := func(t *testing.T, table string) map[string]int32 {
@@ -106,11 +96,6 @@ func TestAMobWithADeathLootTableDropsThatTable(t *testing.T) {
 	})
 }
 
-// TestAPlayerKillRollsWithTheKillersLuck: a zombie with a pack DeathLootTable
-// of one roll and two bonus rolls, an emerald each, drops three emeralds when
-// a player under Luck I kills it. The pack layer is process-wide, so the test
-// is not parallel and puts the built-in tables back when it ends.
-// vanilla: LivingEntity.dropFromLootTable, LootPool.addRandomItems
 func TestAPlayerKillRollsWithTheKillersLuck(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := servertest.MobTestConfig()
@@ -121,7 +106,6 @@ func TestAPlayerKillRollsWithTheKillersLuck(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	c.MoveToGround(2.5, 64, 5.5, true)
 	c.Settle()
-	// Half a heart, so a bare punch through the zombie's armour kills.
 	srv.RunLine(`summon minecraft:zombie 4.0 64 5.5 {NoAI:1b,Health:0.5f,DeathLootTable:"luck:kill"}`)
 	id := c.ExpectMobSpawn(protocol.EntityTypeZombie).EntityID
 	srv.RunLine("effect give Slayer minecraft:luck 100 0")

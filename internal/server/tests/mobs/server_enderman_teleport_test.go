@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAnEndermanTeleportSendsItsParticleEvent: a hurt with no living
-// attacker teleports the enderman, and level event 2018 at the cell it left
-// packs the clamped offset to the cell it reached; a silent one sends none.
-// vanilla: EnderMan.teleport, EnderMan.hurtServer
 func TestAnEndermanTeleportSendsItsParticleEvent(t *testing.T) {
 	t.Parallel()
 	srv, c := zombieTests(t, servertest.SpawningTestConfig())
@@ -22,7 +18,6 @@ func TestAnEndermanTeleportSendsItsParticleEvent(t *testing.T) {
 		id := srv.SpawnMobSeeded("minecraft:enderman", x, at.Y, z, seed)
 		srv.SetMobNoAI(id)
 		srv.SetMobSilent(id, silent)
-		// One tick hands the enderman its world, which a hurt teleport needs.
 		srv.TickMobs(1)
 		c.Settle()
 		x0, y0, z0, _ := srv.MobPos(id)
@@ -37,7 +32,6 @@ func TestAnEndermanTeleportSendsItsParticleEvent(t *testing.T) {
 		if from == to {
 			t.Fatal("twenty hurts never teleported the enderman")
 		}
-		// The hurt's teleport is told with the next tick.
 		srv.TickMobs(1)
 		c.SettleAndCollect(func(pid int32, data []byte) {
 			if pid != protocol.IDPlayWorldEvent {

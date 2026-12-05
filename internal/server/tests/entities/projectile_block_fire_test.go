@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A thrown projectile and a firework rocket flying through one block take
-// its burn effect: fire lights eight seconds, water puts out, lava lights
-// fifteen (a rocket only; the thrown kinds already did).
-// vanilla: Entity.applyEffectsFromBlocks, BaseFireBlock.entityInside,
-// LavaFluid.entityInside, WaterFluid.entityInside
 func TestProjectileBlockBurnEffects(t *testing.T) {
 	blocks := []struct {
 		name  string

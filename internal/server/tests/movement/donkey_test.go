@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The donkey and the mule as the wire shows them: their spawn, the chest a
-// tame one takes and the saddle.
-// vanilla: Donkey, Mule, AbstractChestedHorse
-
-// equineSummon stands up a donkey or mule next to a player with the tag given
-// and returns its entity ID, with the server's tick stopped.
 func equineSummon(t *testing.T, kind, tag string) (rider *servertest.Client, id int32, srv *server.Server) {
 	t.Helper()
 	s, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Rider"))
@@ -44,8 +38,6 @@ func equineSummon(t *testing.T, kind, tag string) (rider *servertest.Client, id 
 	return nil, 0, nil
 }
 
-// chestFlag reads the chest boolean out of a Set Entity Metadata packet, -1
-// when the packet does not carry it.
 func chestFlag(data []byte) int {
 	r := protocol.NewReader(data)
 	r.ReadVarInt()
@@ -65,8 +57,6 @@ func giveEquineItem(srv *server.Server, rider *servertest.Client, name string) {
 	rider.Settle()
 }
 
-// TestDonkeyAndMuleSpawnCarryingTheirChest: a summoned donkey or mule with
-// ChestedHorse set tells the chest flag, and a horse has no such field.
 func TestDonkeyAndMuleSpawnCarryingTheirChest(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"minecraft:donkey", "minecraft:mule"} {
@@ -85,8 +75,6 @@ func TestDonkeyAndMuleSpawnCarryingTheirChest(t *testing.T) {
 	}
 }
 
-// TestAChestOnATameDonkeyIsFittedAndSpent: a chest used on a tame donkey or
-// mule sets the chest flag and is spent from the hand.
 func TestAChestOnATameDonkeyIsFittedAndSpent(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"minecraft:donkey", "minecraft:mule"} {

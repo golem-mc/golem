@@ -17,8 +17,6 @@ func hasTranslate(out []protocol.Text, key string) bool {
 	return false
 }
 
-// A marker seats nothing: /ride mount fails and its Passengers are dropped.
-// vanilla: Marker.canAddPassenger, Marker.couldAcceptPassenger
 func TestMarkerSeatsNoPassengers(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, servertest.BlockTestConfig())

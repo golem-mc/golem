@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// shootAmmo gives an archer a bow and the ammo stack, draws fully east at an
-// iron golem standing in the line of fire, and returns the golem's ID once
-// the arrow has been released.
 func shootAmmo(t *testing.T, ammo protocol.ItemStack) (srv *server.Server, c *servertest.Client, golem int32) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.BowTestConfig())
@@ -28,10 +25,6 @@ func shootAmmo(t *testing.T, ammo protocol.ItemStack) (srv *server.Server, c *se
 	return srv, c, golem
 }
 
-// TestABowShootsASpectralArrowThatGlowsItsTarget checks the spectral arrow
-// is taken from the quiver, spawns as its own entity type and leaves
-// Glowing for 200 ticks.
-// vanilla: Player.getProjectile, SpectralArrow.doPostHurtEffects
 func TestABowShootsASpectralArrowThatGlowsItsTarget(t *testing.T) {
 	t.Parallel()
 	srv, c, golem := shootAmmo(t, servertest.ItemStack(t, "minecraft:spectral_arrow", 1))
@@ -62,9 +55,6 @@ func TestABowShootsASpectralArrowThatGlowsItsTarget(t *testing.T) {
 	}
 }
 
-// TestABowShootsATippedArrowThatPoisonsForAnEighth checks a tipped Poison
-// arrow gives the target an eighth of the potion's 900 ticks.
-// vanilla: Arrow.doPostHurtEffects, POTION_DURATION_SCALE
 func TestABowShootsATippedArrowThatPoisonsForAnEighth(t *testing.T) {
 	t.Parallel()
 	srv, c, golem := shootAmmo(t, servertest.TippedArrow(t, "minecraft:poison"))

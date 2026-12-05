@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ThrowableProjectile.applyInertia, AbstractMinecart.tick
 func TestSummonedUnderwaterMotionMatchesVanilla(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Diver", servertest.OpsListing(t, "Diver"))

@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: VillagerHostilesSensor, VillagerPanicTrigger, WakeUp, VillagerCalmDown
 func TestASleepingVillagerFleesAPillagerThenReturnsToBed(t *testing.T) {
 	t.Parallel()
 	srv, c := villagerYard(t)
@@ -53,7 +52,6 @@ func TestASleepingVillagerFleesAPillagerThenReturnsToBed(t *testing.T) {
 		t.Fatal("villager did not flee beyond six blocks from the pillager")
 	}
 	srv.KillMob(pillager)
-	// The stationary observer must not push the villager off its path home.
 	srv.SetPlayerGameMode("Villager", protocol.GameModeSpectator)
 	for range 60 {
 		advanceVillager(t, srv, c, 10, &seen)

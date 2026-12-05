@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// ingots counts the iron ingots in a furnace's output slot.
 func ingots(t *testing.T, srv *server.Server, x, y, z int32) int {
 	t.Helper()
 	tag, ok := srv.BlockEntityTagAt(x, y, z)
@@ -31,11 +30,6 @@ func ingots(t *testing.T, srv *server.Server, x, y, z int32) int {
 	return 0
 }
 
-// TestADeadPlayersChunksAreDroppedAndComeBackOnRespawn: twenty ticks after the
-// death the player's chunk tickets are gone, so the furnace beside the body
-// stops smelting and the chunk unloads; the respawn sends the chunks again and
-// the furnace resumes.
-// vanilla: LivingEntity.tickDeath, ChunkMap.removeEntity
 func TestADeadPlayersChunksAreDroppedAndComeBackOnRespawn(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Victim", servertest.OpsListing(t, "Victim"))
@@ -49,8 +43,6 @@ func TestADeadPlayersChunksAreDroppedAndComeBackOnRespawn(t *testing.T) {
 	c.ChatCommand("kill")
 	c.Settle()
 	servertest.RunTicks(t, srv, 25)
-	// The sender lets the holds go on its own wall-clock beat, so wait on the
-	// beats; held ticks run faster than that.
 	for range 200 {
 		if !srv.ChunkLoadedInDimension(world.DimensionName, x, z) {
 			break
@@ -63,7 +55,6 @@ func TestADeadPlayersChunksAreDroppedAndComeBackOnRespawn(t *testing.T) {
 	servertest.RunTicks(t, srv, 375)
 
 	c.PerformRespawn()
-	// The sender sends on its own wall-clock beat, so wait on the beats.
 	sent := false
 	for range 200 {
 		if sent = c.ReadTicks(srv, 1, func(id int32, _ []byte) bool { return id == protocol.IDPlayChunkData }); sent {
@@ -74,8 +65,6 @@ func TestADeadPlayersChunksAreDroppedAndComeBackOnRespawn(t *testing.T) {
 	if !sent {
 		t.Error("no chunk was sent after the respawn")
 	}
-	// The chunk is reloaded from its save, which holds what the dead player's
-	// 400 ticks smelted.
 	servertest.UntilTicks(t, srv, 100, "the chunk loads again", func() bool {
 		return srv.ChunkLoadedInDimension(world.DimensionName, x, z)
 	})
@@ -87,9 +76,6 @@ func TestADeadPlayersChunksAreDroppedAndComeBackOnRespawn(t *testing.T) {
 	})
 }
 
-// TestRespawnedPlayerDeathTimeIsZero: the respawn builds a new player, so the
-// corpse ticks counted while dead do not carry into its saved DeathTime.
-// vanilla: PlayerList.respawn
 func TestRespawnedPlayerDeathTimeIsZero(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

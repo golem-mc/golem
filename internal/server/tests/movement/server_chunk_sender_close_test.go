@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// crossingBeside parks a crossing
-// between its chunk-sender stop and its restart, runs leave, then
-// lets the crossing go on: it must not start a sender for the gone client.
 func crossingBeside(t *testing.T, leave func(srv *server.Server, c *servertest.Client)) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -22,9 +19,6 @@ func crossingBeside(t *testing.T, leave func(srv *server.Server, c *servertest.C
 	srv, c := servertest.Join(t, cfg, "Leaver")
 	c.Settle()
 
-	// The crossing's stop is the first; the close is the
-	// second, and the stop the leave then waits behind, so the second
-	// stop says the client or server is done with the sender.
 	parked := make(chan struct{})
 	left := make(chan struct{})
 	release := make(chan struct{})

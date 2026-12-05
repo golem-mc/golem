@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAPlayerWalkingIntoAMinecartPushesItAlongTheRail: a survival player
-// walking east into a resting cart pushes it east along the rail.
-// vanilla: LivingEntity.pushEntities, AbstractMinecart.push
 func TestAPlayerWalkingIntoAMinecartPushesItAlongTheRail(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := cartPlayer(t, "survival", "Pusher", 0)
@@ -22,8 +19,6 @@ func TestAPlayerWalkingIntoAMinecartPushesItAlongTheRail(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	moved := false
 	for range 20 {
-		// Up to 0.2 short of the cart's centre: the boxes (0.3 and 0.49
-		// half wide) overlap once the player is within 0.79.
 		if cx, _, _, _, _ := srv.MinecartState(cart); x < cx-0.2 {
 			x = min(x+0.2, cx-0.2)
 			c.MoveToGround(x, 64, 1.5, true)

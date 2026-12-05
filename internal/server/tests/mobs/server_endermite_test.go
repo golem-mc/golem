@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// endermitesOf lists the endermites standing in the world.
 func endermitesOf(srv *server.Server) []server.TestMob {
 	var found []server.TestMob
 	for _, m := range srv.Mobs() {
@@ -19,10 +18,6 @@ func endermitesOf(srv *server.Server) []server.TestMob {
 	return found
 }
 
-// pearlLandings throws one pearl per seed straight down from the player's
-// feet, restoring their health after each landing, and returns the places
-// the player stood at the throws that left an endermite behind, with the
-// total thrown.
 func pearlLandings(srv *server.Server, seeds int) (places []server.TestMob, thrown int) {
 	for seed := int64(1); seed <= int64(seeds); seed++ {
 		srv.SetHealth("Watcher", 20)
@@ -47,10 +42,6 @@ func endermiteTests(t *testing.T, difficulty uint8) (*server.Server, *servertest
 	return srv, c
 }
 
-// TestAPearlLandingSpawnsAnEndermiteAtTheOwnersOldPlace checks the 5% roll:
-// of 400 pearls some but far from all leave an endermite, standing where the
-// thrower stood before the landing carried them off.
-// vanilla: ThrownEnderpearl.onHit
 func TestAPearlLandingSpawnsAnEndermiteAtTheOwnersOldPlace(t *testing.T) {
 	t.Parallel()
 	srv, _ := endermiteTests(t, 2)
@@ -65,9 +56,6 @@ func TestAPearlLandingSpawnsAnEndermiteAtTheOwnersOldPlace(t *testing.T) {
 	}
 }
 
-// TestAnEndermiteIsDiscardedAfterItsLifetime checks Endermite.life: 2400
-// ticks and it is gone, unless it is persistent.
-// vanilla: Endermite.aiStep
 func TestAnEndermiteIsDiscardedAfterItsLifetime(t *testing.T) {
 	t.Parallel()
 	srv, _ := endermiteTests(t, 2)

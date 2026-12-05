@@ -16,8 +16,6 @@ import (
 
 const chestCart = "minecraft:chest_minecart"
 
-// chestCartPlayer joins a player of the game mode given, named Testificate,
-// holding count chest minecarts.
 func chestCartPlayer(t *testing.T, gameMode string, count int32) (*server.Server, *servertest.WindowedClient) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -32,14 +30,10 @@ func chestCartPlayer(t *testing.T, gameMode string, count int32) (*server.Server
 	return srv, w
 }
 
-// summonChestCart summons a chest minecart on the test rails with the tick
-// loop held, so the cart stays where it stands, and returns its entity ID.
 func summonChestCart(t *testing.T, srv *server.Server, tag string) int32 {
 	t.Helper()
 	srv.StopTick()
 	servertest.CartRails(t, srv, 3, 6)
-	// The dispatcher refuses input left behind the last argument, so
-	// trim the space an empty tag leaves.
 	srv.RunLine(strings.TrimSpace("summon minecraft:chest_minecart 4.5 64.0625 1.5 " + tag))
 	for _, cart := range srv.MinecartsInDimension(world.DimensionName) {
 		return cart.ID
@@ -97,10 +91,6 @@ func TestAContainerMinecartOpensItsWindowAndTakesItems(t *testing.T) {
 	}
 }
 
-// TestABrokenChestMinecartDropsItselfAndItsContents: a blow that breaks the
-// cart leaves the cart item and every stack it held; the contents also spill
-// when entity_drops is off, which gates the cart item alone.
-// vanilla: VehicleEntity.destroy, AbstractMinecartContainer.remove
 func TestABrokenChestMinecartDropsItselfAndItsContents(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -124,9 +114,6 @@ func TestABrokenChestMinecartDropsItselfAndItsContents(t *testing.T) {
 			c.Settle()
 
 			c.Attack(cartID)
-			// The blow marks the cart dead on the connection's goroutine;
-			// only the next cart pass takes it out and lays its drops, so
-			// the pass runs after the blow is known to have landed.
 			c.Settle()
 			for range 200 {
 				srv.TickMinecarts(1)
@@ -151,10 +138,6 @@ func TestABrokenChestMinecartDropsItselfAndItsContents(t *testing.T) {
 	}
 }
 
-// TestAChestMinecartRollsAndKeepsItsLootTable: a summoned cart saves its
-// pending table and seed, the first open rolls it into the slots, and a break
-// of an unopened cart rolls it too.
-// vanilla: ContainerEntity.unpackChestVehicleLootTable, addChestVehicleSaveData
 func TestAChestMinecartRollsAndKeepsItsLootTable(t *testing.T) {
 	t.Parallel()
 	const table = "minecraft:chests/buried_treasure"
@@ -188,10 +171,6 @@ func TestAChestMinecartRollsAndKeepsItsLootTable(t *testing.T) {
 	}
 }
 
-// TestAChestMinecartKeepsItsItemsAcrossASaveAndReload: a chest cart planted
-// in a chunk's entity file comes back with its slots, and the save that
-// writes it out again carries them.
-// vanilla: ContainerEntity.readChestVehicleSaveData
 func TestAChestMinecartKeepsItsItemsAcrossASaveAndReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

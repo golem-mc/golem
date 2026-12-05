@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestSlidingDownAHoneyBlockObtainsHoneyBlockSlide: a falling player whose box
-// overlaps a honey column's side obtains slide_down_block within the 20-tick
-// window the trigger is throttled to; one clear of the column does not.
-// vanilla: HoneyBlock.entityInside
 func TestSlidingDownAHoneyBlockObtainsHoneyBlockSlide(t *testing.T) {
 	t.Parallel()
 	const adv, criterion = "minecraft:adventure/honey_block_slide", "honey_block_slide"
@@ -48,12 +44,6 @@ func TestSlidingDownAHoneyBlockObtainsHoneyBlockSlide(t *testing.T) {
 	}
 }
 
-// TestAnItemSlidesDownAHoneyBlockSide: an item pressed against a honey
-// pillar's side falls at the slide's pace, while one beside a stone pillar
-// reaches the floor. An item's own gravity (0.04) and drag come after the
-// slide's -0.1274, so it slides about 0.165 a tick, not the living body's
-// 0.1274.
-// vanilla: HoneyBlock.isSlidingDown, doSlideMovement; ItemEntity.tick
 func TestAnItemSlidesDownAHoneyBlockSide(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
@@ -66,8 +56,6 @@ func TestAnItemSlidesDownAHoneyBlockSide(t *testing.T) {
 		srv.SetBlock(0, y, 4, stone)
 	}
 	servertest.HoldTicks(t, srv)
-	// The slider's box reaches into the honey's cell, past the narrower
-	// honey shape; the faller's touches the stone's face.
 	slider := srv.SpawnItemEntity(0.5+0.4375+0.125+0.01, 69.0, 0.5, "minecraft:stone", 1)
 	faller := srv.SpawnItemEntity(1+0.125+0.01, 69.0, 4.5, "minecraft:stone", 1)
 	if slider == 0 || faller == 0 {
@@ -82,8 +70,6 @@ func TestAnItemSlidesDownAHoneyBlockSide(t *testing.T) {
 		t.Fatalf("item %d is gone", id)
 		return 0
 	}
-	// The first five ticks are free fall: the slide takes hold only once the
-	// fall is past 0.08 a tick before gravity.
 	last := itemY(slider)
 	for tick := range 20 {
 		servertest.RunTicks(t, srv, 1)

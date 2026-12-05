@@ -10,13 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The riptide trident over the wire: the release in water or rain that
-// pushes the player along the look vector instead of throwing, the spin
-// flag and pose the other clients draw it from, and the hit that ends it.
-// Every test holds the tick loop so the ticks counted are exact.
-
-// riptideFixture is a player facing south (+Z) holding a riptide trident,
-// the loop held, with water standing at their feet when wet is set.
 type riptideFixture struct {
 	srv  *server.Server
 	c    *servertest.Client
@@ -39,7 +32,6 @@ func newRiptideFixture(t *testing.T, level int32, wet bool) *riptideFixture {
 	return f
 }
 
-// setWater fills or empties the two cells of the player's body.
 func (f *riptideFixture) setWater(on bool) {
 	state := uint16(0)
 	if on {
@@ -53,8 +45,6 @@ func (f *riptideFixture) setWater(on bool) {
 	f.srv.SetBlock(0, 65, 0, state)
 }
 
-// charge draws the trident for the ticks given, past the attack cooldown
-// when asked for 25.
 func (f *riptideFixture) charge(t *testing.T, ticks int) {
 	t.Helper()
 	servertest.DrawBow(f.c, 0, 0)
@@ -62,7 +52,6 @@ func (f *riptideFixture) charge(t *testing.T, ticks int) {
 	servertest.RunTicks(t, f.srv, ticks)
 }
 
-// riptideSeen is what a release put on the wire for the diver.
 type riptideSeen struct {
 	motion    [3]float64
 	moved     bool
@@ -74,7 +63,6 @@ type riptideSeen struct {
 	thrown    bool
 }
 
-// release lets the draw go and reads ticks of traffic.
 func (f *riptideFixture) release(t *testing.T, ticks int) riptideSeen {
 	t.Helper()
 	servertest.ReleaseBow(f.c)
@@ -115,12 +103,6 @@ func (f *riptideFixture) read(t *testing.T, ticks int) riptideSeen {
 
 func (f *riptideFixture) wear() int32 { return f.srv.InventorySlot(f.name, 36).Damage }
 
-// TestARiptideReleaseInWaterSpinsThePlayerInsteadOfThrowing releases a
-// riptide trident of each level in water: the player is pushed along the look
-// vector by 1.5 + 0.75 per level above the first, hears that level's sound,
-// is drawn in the spin pose with the spin bit set, loses one point of wear
-// and keeps the trident.
-// vanilla: TridentItem.releaseUsing, Enchantments.RIPTIDE
 func TestARiptideReleaseInWaterSpinsThePlayerInsteadOfThrowing(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -168,9 +150,6 @@ func TestARiptideReleaseInWaterSpinsThePlayerInsteadOfThrowing(t *testing.T) {
 	}
 }
 
-// TestARiptideSpinLastsTwentyTicksThenEnds counts the spin out: still on
-// after nineteen ticks, off at the twentieth with the hand state cleared.
-// vanilla: LivingEntity.aiStep, Player.startAutoSpinAttack(20, ...)
 func TestARiptideSpinLastsTwentyTicksThenEnds(t *testing.T) {
 	t.Parallel()
 	f := newRiptideFixture(t, 1, true)
@@ -192,9 +171,6 @@ func TestARiptideSpinLastsTwentyTicksThenEnds(t *testing.T) {
 	}
 }
 
-// TestARiptideReleaseOutOfWaterDoesNothing fills the water for the charge and
-// empties it before the release: no push, no spin, no wear.
-// vanilla: TridentItem.releaseUsing (isInWaterOrRain)
 func TestARiptideReleaseOutOfWaterDoesNothing(t *testing.T) {
 	t.Parallel()
 	f := newRiptideFixture(t, 1, true)
@@ -207,15 +183,10 @@ func TestARiptideReleaseOutOfWaterDoesNothing(t *testing.T) {
 	}
 }
 
-// TestARiptideSpinHitsAMobOnceAndEnds spins into a cow after a full-cooldown
-// charge: the cow takes the spin's 8 once, the spin ends on the hit and the
-// diver's velocity is bounced back.
-// vanilla: LivingEntity.checkAutoSpinAttack, Player.attack (autoSpinAttackDmg)
 func TestARiptideSpinHitsAMobOnceAndEnds(t *testing.T) {
 	t.Parallel()
 	f := newRiptideFixture(t, 1, true)
 	f.charge(t, 25)
-	// Planted after the charge so the cow has not wandered off the body.
 	cow := f.srv.SpawnMob("minecraft:cow", 0.5, 64, 1.0)
 	before, _ := f.srv.MobHealth(cow)
 	f.release(t, 1)
@@ -237,7 +208,6 @@ func TestARiptideSpinHitsAMobOnceAndEnds(t *testing.T) {
 	}
 }
 
-// riptideDuel is a diver in water beside a victim in the given game mode.
 type riptideDuel struct {
 	*riptideFixture
 	victim *servertest.Client
@@ -271,9 +241,6 @@ func newRiptideDuel(t *testing.T, diverMode, victimMode string) *riptideDuel {
 	return &riptideDuel{riptideFixture: f, victim: victim}
 }
 
-// TestARiptideSpinHitsAPlayer spins into a survival player: they take the
-// spin's 8 once and the spin ends.
-// vanilla: LivingEntity.checkAutoSpinAttack, Player.attack
 func TestARiptideSpinHitsAPlayer(t *testing.T) {
 	t.Parallel()
 	d := newRiptideDuel(t, "survival", "survival")
@@ -289,10 +256,6 @@ func TestARiptideSpinHitsAPlayer(t *testing.T) {
 	}
 }
 
-// TestARiptideSpinIntoAWallEnds sends a move whose horizontal-collision
-// flag is set mid-spin: the spin ends within the tick, for the server and
-// for a watcher.
-// vanilla: LivingEntity.checkAutoSpinAttack (horizontalCollision)
 func TestARiptideSpinIntoAWallEnds(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BowTestConfig())
@@ -333,8 +296,6 @@ func TestARiptideSpinIntoAWallEnds(t *testing.T) {
 	}
 }
 
-// riptideMetadata records the fields of a player's Set Entity Metadata that
-// the spin changes.
 func riptideMetadata(m servertest.Metadata, seen *riptideSeen) {
 	if e := servertest.MetaOf(m, protocol.MetadataIndexHandState); e != nil && e.Typ == protocol.MetadataByte {
 		seen.handState, seen.handSeen = e.ByteVal, true

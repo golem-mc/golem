@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: PrimedTnt.readAdditionalSaveData
 func TestSummonTNTBlockStatePropertiesAndDefaults(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -54,9 +53,6 @@ func TestSummonTNTBlockStatePropertiesAndDefaults(t *testing.T) {
 	}
 }
 
-// blockStateFeedbackText retains the recorded vanilla compound traversal.
-// waterlogged and half share a HashMap bucket; a plain map loses their order.
-// vanilla: StateDefinition.appendPropertyCodec, TextComponentTagVisitor
 func blockStateFeedbackText(t *testing.T, snbt string) protocol.Text {
 	t.Helper()
 	tag, _, err := nbt.ParseOrderedValueTag(snbt)

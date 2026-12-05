@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestTeleportWithoutRotationKeepsEachTargetsFacing checks that a /tp that
-// names no rotation leaves every target facing the way it already faced,
-// whatever the runner or the execute chain faces.
-// vanilla: TeleportCommand.teleportToPos
 func TestTeleportWithoutRotationKeepsEachTargetsFacing(t *testing.T) {
 	t.Parallel()
 	srv, alpha, beta, _ := servertest.StartExecuteWorldForTwo(t, "Alpha", "Beta")
@@ -17,8 +13,6 @@ func TestTeleportWithoutRotationKeepsEachTargetsFacing(t *testing.T) {
 	alpha.MoveTo(0.5, 64, 0.5, 90, 0)
 	beta.MoveTo(0.5, 64, 0.5, 45, 10)
 	alpha.Settle()
-	// Beta's move is read off Beta's own connection: settle it too, or the
-	// first /tp can run before the server has applied Beta's 45/10.
 	beta.Settle()
 
 	faces := func(name string) (float32, float32) {
@@ -43,11 +37,6 @@ func TestTeleportWithoutRotationKeepsEachTargetsFacing(t *testing.T) {
 	check("execute rotated 90 0 run tp @s ~ ~ ~")
 }
 
-// TestTeleportRefusesAPositionOutsideTheWorld checks the red
-// commands.teleport.invalidPosition a /tp answers with for a block outside
-// the world's horizontal limits or the height range spawning allows, and
-// that nothing moves.
-// vanilla: TeleportCommand.performTeleport, Level.isInSpawnableBounds
 func TestTeleportRefusesAPositionOutsideTheWorld(t *testing.T) {
 	t.Parallel()
 	srv, alpha, _, _ := servertest.StartExecuteWorldForTwo(t, "Alpha", "Beta")
@@ -70,7 +59,6 @@ func TestTeleportRefusesAPositionOutsideTheWorld(t *testing.T) {
 		t.Errorf("Beta moved to (%v, %v) on a refused teleport", p.X, p.Z)
 	}
 
-	// The last block inside the limits is still reachable.
 	alpha.ChatCommand("tp @s 29999999 100 0")
 	alpha.Settle()
 	if p := srv.PlayerPosition("Alpha"); p.X != 29999999.5 {

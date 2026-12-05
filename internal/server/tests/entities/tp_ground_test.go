@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A /tp sets the ground flag of a body in the air, gravity or not, and a
-// command in the first movement tick tells that flag before the step moves
-// the body. setup is the tick count before the command.
-// vanilla: TeleportCommand.performTeleport, ServerChunkCache.tick
 func TestTeleportCommandSetsStandAndMannequinOnGround(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -44,8 +40,6 @@ func TestTeleportCommandSetsStandAndMannequinOnGround(t *testing.T) {
 			if tc.nbt != "NoGravity:0b" {
 				return
 			}
-			// The next gate, three ticks on, tells the pose after three
-			// steps of the fall, the ground flag cleared.
 			seen = c.ReadTicks(srv, 3, func(pid int32, data []byte) bool {
 				if pid != protocol.IDPlayTeleportEntity {
 					return false
@@ -60,20 +54,15 @@ func TestTeleportCommandSetsStandAndMannequinOnGround(t *testing.T) {
 	}
 }
 
-// A teleport between a stand's movement ticks, however short, is told on its
-// next movement tick.
-// vanilla: ServerEntity.sendChanges
 func TestTeleportedStandShortHopIsToldOnItsNextGate(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, mannequinConfig(), "Watcher")
 	servertest.HoldTicks(t, srv)
 	srv.RunLine(`summon armor_stand 0.5 150 0.5 {Tags:[b],NoGravity:1b}`)
-	// One tick: the command lands just after the first movement tick.
 	servertest.RunTicks(t, srv, 1)
 	c.Settle()
 	srv.RunLine(`tp @e[tag=b,limit=1] 0.5005 150 0.5`)
 	var sync servertest.EntityPositionSync
-	// Silent for the two ticks before the next movement tick (every 3rd).
 	c.ExpectNoneWithinTicks(srv, 2, servertest.PacketIs(protocol.IDPlayTeleportEntity))
 	seen := c.ReadTicks(srv, 1, func(pid int32, data []byte) bool {
 		if pid != protocol.IDPlayTeleportEntity {
@@ -87,11 +76,6 @@ func TestTeleportedStandShortHopIsToldOnItsNextGate(t *testing.T) {
 	}
 }
 
-// A stand that a /tp takes out of one watcher's range and that breaks, falls
-// out of the world or enters an End portal in the same tick sends that
-// watcher one removal; the watcher still in range gets the destination sync
-// at its position with onGround, then one removal.
-// vanilla: ChunkMap.TrackedEntity.updatePlayer, ServerEntity.removePairing
 func TestTeleportedStandThatEndsSendsOneRemovalPerWatcher(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -100,7 +84,6 @@ func TestTeleportedStandThatEndsSendsOneRemovalPerWatcher(t *testing.T) {
 	}{
 		{"broken", "Health:1.0f,Fire:20s", "33.5 150 0.5", 150},
 		{"voided", "", "33.5 -200 0.5", -200},
-		// The portal block lies at the destination; the stand has physics.
 		{"portal", "", "33.5 150 0.5", 150},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,13 +101,11 @@ func TestTeleportedStandThatEndsSendsOneRemovalPerWatcher(t *testing.T) {
 			srv.RunLine(`summon armor_stand 20.5 150 0.5 {Tags:[b],` + gravity + tc.nbt + `}`)
 			standID := protocol.NewReader(alice.ExpectWithinTicks(srv, 6, protocol.IDPlaySpawnEntity)).ReadVarInt()
 			bob.ExpectWithinTicks(srv, 0, protocol.IDPlaySpawnEntity)
-			// On a movement tick the next /tp is told before the step.
 			srv.RunLine(`tp @e[tag=b,limit=1] ` + tc.dest)
 			if tc.name == "broken" {
 				srv.RunLine(`data merge entity @e[tag=b,limit=1] {Fire:20s,Health:1.0f}`)
 			}
 			servertest.RunTicks(t, srv, 1)
-			// events are the stand's packets in arrival order: "sync" or "removal".
 			events := func(c *servertest.Client) (got []string) {
 				c.ReadTicks(srv, 0, func(pid int32, d []byte) bool {
 					switch pid {

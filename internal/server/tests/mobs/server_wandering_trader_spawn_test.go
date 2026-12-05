@@ -6,11 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestTheWanderingTraderSpawnerStandsATraderNearAPlayer: with its day due and
-// a sure chance, the spawner stands a trader on the ground near the player,
-// homed on and bound for the player's block, and resets its chance to 25;
-// spawn_wandering_traders off stops it.
-// vanilla: WanderingTraderSpawner.tick, spawn
 func TestTheWanderingTraderSpawnerStandsATraderNearAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.BreedingPlayer(t, "survival", "Trader", "", 0)

@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LivingEntity.addAdditionalSaveData, readAdditionalSaveData
 func TestPlayerKillCreditSurvivesRegionReload(t *testing.T) {
 	t.Parallel()
 	const name = "Slayer"
@@ -56,7 +55,6 @@ func TestPlayerKillCreditSurvivesRegionReload(t *testing.T) {
 		t.Fatalf("reloaded zombies = %v", zombies)
 	}
 	check(back, zombies[0], "after reload")
-	// Out of the player's reach, which would collect the orbs the moment they appear.
 	again.ChatCommand("tp @e[type=minecraft:zombie] 0.5 200 0.5")
 	again.ChatCommand("kill @e[type=minecraft:zombie]")
 	again.Settle()

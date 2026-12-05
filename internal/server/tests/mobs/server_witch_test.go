@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAWitchThrowsSplashPotionsAtAPlayer stands a witch eight blocks off a
-// survival player and watches the wire: the witch throws a splash potion
-// it owns, born at its eyes less a tenth, and keeps throwing.
 func TestAWitchThrowsSplashPotionsAtAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Prey")
@@ -34,8 +31,6 @@ func TestAWitchThrowsSplashPotionsAtAPlayer(t *testing.T) {
 	}
 }
 
-// TestAHarmingSplashHurtsAWitchItsThrowerIsNot is the control: the same
-// splash owned by another body does hurt the witch.
 func TestAHarmingSplashHurtsAWitchItsThrowerIsNot(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Bystander")

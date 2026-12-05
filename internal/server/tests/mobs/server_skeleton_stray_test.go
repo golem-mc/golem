@@ -8,23 +8,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A skeleton kept in powder snow shakes after 140 ticks and, 300 ticks on,
-// turns into a stray.
-// vanilla: Skeleton.tick, Skeleton.doFreezeConversion
-
 const (
 	strayPitX, strayPitZ = 10, 10
-	// Skeleton.tick reads the snow the previous tick found, so the counter
-	// starts on the second tick: it shakes on the 142nd and converts 300
-	// ticks and one more on.
-	shakeAfter   = 142
-	convertAfter = 443
+	shakeAfter           = 142
+	convertAfter         = 443
 )
 
-// startStrayPit starts a creative-mode world and holds the pit's chunk, then
-// fills a three-by-three pit two deep with powder snow over a stone floor,
-// at midnight so the sun burns nobody. The player is far from it, so the
-// skeleton has no target.
 func startStrayPit(t *testing.T) (*server.Server, *servertest.Client, string) {
 	t.Helper()
 	cfg := servertest.HostileTestConfig()
@@ -44,7 +33,6 @@ func startStrayPit(t *testing.T) (*server.Server, *servertest.Client, string) {
 		for z := int32(strayPitZ - 2); z <= strayPitZ+2; z++ {
 			srv.SetBlock(x, 63, z, stone)
 			if x == strayPitX-2 || x == strayPitX+2 || z == strayPitZ-2 || z == strayPitZ+2 {
-				// The walls keep a body that wades through the snow in it.
 				for y := int32(64); y <= 67; y++ {
 					srv.SetBlock(x, y, z, stone)
 				}
@@ -68,8 +56,6 @@ func kindsOf(srv *server.Server) map[string]int32 {
 	return kinds
 }
 
-// shakingOf drains the packets sent so far and reports the last shaking
-// boolean told for the entity, and whether the 1048 sound played.
 func shakingOf(c *servertest.Client, id int32) (shaking, told, sound bool) {
 	c.T.Helper()
 	c.SettleAndCollect(func(pid int32, data []byte) {
@@ -94,9 +80,6 @@ func shakingOf(c *servertest.Client, id int32) (shaking, told, sound bool) {
 	return shaking, told, sound
 }
 
-// TestASkeletonInPowderSnowTurnsIntoAStray checks the whole conversion: not
-// shaking before 140 ticks, shaking after, a stray holding the skeleton's
-// bow 300 ticks later with the conversion sound.
 func TestASkeletonInPowderSnowTurnsIntoAStray(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := startStrayPit(t)

@@ -1,11 +1,5 @@
 package entities
 
-// The projectile tests of the boats: a shaft or a thrown body meets a hull
-// the way it meets any body, a boat being pickable for as long as it
-// stands. An arrow's blow breaks an empty hull and spends the shaft; an
-// egg's and a snowball's own is no damage, so the hull only rocks; and a
-// creative shooter's blow leaves nothing behind.
-
 import (
 	"testing"
 
@@ -15,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 )
 
-// TestAnArrowDestroysABoatAndIsConsumed is the issue's repro: three hulls
-// stand across the flight lines of two ownerless shafts, one behind the
-// shooter and one each ahead. Each shaft meets its hull and breaks it — any
-// arrow deals more than the forty a boat breaks past — and is spent on the
-// hit, leaving the one hull the shots never crossed.
 func TestAnArrowDestroysABoatAndIsConsumed(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := servertest.BoatPlayer(t, "survival", "Archer", 0)
@@ -45,10 +34,6 @@ func TestAnArrowDestroysABoatAndIsConsumed(t *testing.T) {
 	}
 }
 
-// TestAnEggHitsABoatForNoDamage throws an egg into a hull: the flight ends
-// on it, the blow lays no damage — the egg's own nought — so the hull only
-// rocks with the hit and stands, and the egg breaks on it.
-// vanilla: VehicleEntity.hurtServer
 func TestAnEggHitsABoatForNoDamage(t *testing.T) {
 	t.Parallel()
 	srv, _, connect := servertest.BoatPlayer(t, "survival", "Thrower", 0)

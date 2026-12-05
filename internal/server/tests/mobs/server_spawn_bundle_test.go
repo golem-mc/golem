@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// spawnBundle reads the packet ids between the Bundle Delimiter that opens
-// the first bundle and the one that closes it. A Spawn Entity outside a
-// bundle fails the test.
 func spawnBundle(c *servertest.Client) []int32 {
 	c.T.Helper()
 	c.WatchBundles = true
@@ -34,9 +31,6 @@ func spawnBundle(c *servertest.Client) []int32 {
 	return nil
 }
 
-// TestEntitySpawnArrivesInOneBundle checks a body's spawn, metadata,
-// attributes and equipment arrive between two Bundle Delimiters.
-// vanilla: ServerEntity.addPairing
 func TestEntitySpawnArrivesInOneBundle(t *testing.T) {
 	t.Parallel()
 	c := servertest.DataWorld(t, "Bundler")
@@ -55,10 +49,6 @@ func TestEntitySpawnArrivesInOneBundle(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPlayerSpawnArrivesInOneBundle checks a player's body reaches a viewer
-// in one bundle on every path that shows it: the join showing the others to
-// the newcomer, the respawn and the arrival from another dimension.
-// vanilla: ServerEntity.addPairing
 func TestPlayerSpawnArrivesInOneBundle(t *testing.T) {
 	t.Parallel()
 	want := []int32{protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata, protocol.IDPlayEntityEquipment}
@@ -68,7 +58,6 @@ func TestPlayerSpawnArrivesInOneBundle(t *testing.T) {
 
 	actor := connect().Join("Actor")
 
-	// Join: the newcomer is shown the player already there.
 	joiner := connect()
 	joiner.WatchBundles = true
 	joiner.Login("Joiner")
@@ -78,7 +67,6 @@ func TestPlayerSpawnArrivesInOneBundle(t *testing.T) {
 	}
 	joiner.Disconnect()
 
-	// Respawn: the others see the new body.
 	watcher := connect().Join("Watcher")
 	actor.ChatCommand("kill")
 	actor.AwaitPacket(protocol.IDPlayCombatDeath)
@@ -90,7 +78,6 @@ func TestPlayerSpawnArrivesInOneBundle(t *testing.T) {
 		t.Errorf("respawn bundle = %v, want %v", ids, want)
 	}
 
-	// Dimension change: the others in the destination see the arrival.
 	actor.ChatCommand("execute in minecraft:the_nether run tp @s 8 40 8")
 	watcher.Settle()
 	actor.ChatCommand("execute in minecraft:overworld run tp @s 8 80 8")

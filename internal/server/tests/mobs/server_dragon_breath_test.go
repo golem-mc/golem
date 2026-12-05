@@ -90,11 +90,9 @@ func (w *dragonBreathWire) collect(t *testing.T, c *servertest.Client) {
 	})
 }
 
-// vanilla: DragonStrafePlayerPhase.doServerTick, DragonFireball.onHit, BottleItem.use
 func TestADragonStrafesWithABreathCloudThatFillsABottle(t *testing.T) {
 	t.Parallel()
 	srv, c, id := dragonBreathWorld(t)
-	// Normal leaves the dragon-owned breath's 6 unscaled.
 	srv.SetDifficulty(rules.DifficultyNormal)
 	var wire dragonBreathWire
 	for range 200 {
@@ -108,7 +106,6 @@ func TestADragonStrafesWithABreathCloudThatFillsABottle(t *testing.T) {
 		t.Fatalf("shot event=%v, dragon fireball=%d", wire.shot, wire.fireball)
 	}
 	srv.SetMobNoAI(id)
-	// Only the projectile flies: the dragon cannot contact the player during this check.
 	srv.TickEntities(100)
 	wire.collect(t, c)
 	if wire.cloud == 0 || wire.radius != 3 || !wire.impact {
@@ -118,19 +115,15 @@ func TestADragonStrafesWithABreathCloudThatFillsABottle(t *testing.T) {
 	if health := srv.PlayerHealth("Breather"); health != 14 {
 		t.Fatalf("breath damage left health %v, want 14", health)
 	}
-	// A cloud retains its resolved dragon owner after the corpse is removed.
 	srv.KillMob(id)
 	servertest.RunTicks(t, srv, 21)
 	srv.GiveSlot("Breather", player.HotbarSlot, protocol.ItemStack{ItemID: int32(registry.ItemGlassBottle), Count: 1})
 	c.Settle()
-	// Clouds are checked around the body, independently of the water ray.
 	_, before, _ := srv.CloudState(wire.cloudUUID)
 	events := &gameEvents{seen: map[string][][3]float64{}}
 	srv.ObserveGameEvents(events.add)
 	servertest.UseHeld(c, 0, -90)
 	c.Settle()
-	// At the player's exact position, not a block centre.
-	// vanilla: BottleItem.use
 	if at := srv.PlayerPosition("Breather"); !events.at("minecraft:fluid_pickup", at.X, at.Y, at.Z) {
 		t.Errorf("fluid_pickup at %v, want at the player's %v", events.seen["minecraft:fluid_pickup"], at)
 	}
@@ -143,7 +136,6 @@ func TestADragonStrafesWithABreathCloudThatFillsABottle(t *testing.T) {
 	}
 }
 
-// vanilla: BottleItem.use, AreaEffectCloud.serverTick
 func TestCloudRadiusBounds(t *testing.T) {
 	t.Parallel()
 	const name = "Breather"

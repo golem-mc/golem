@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mannequinEquipment reads the next equipment update for the mannequin.
 func mannequinEquipment(t *testing.T, c *servertest.Client, srv *server.Server, entityID int32) []servertest.EquipmentEntry {
 	t.Helper()
 	var entries []servertest.EquipmentEntry

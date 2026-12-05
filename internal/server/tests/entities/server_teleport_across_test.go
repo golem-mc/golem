@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestTeleportAcrossCarriesServerOnlyBodies checks that /tp into another
-// dimension moves a painting, item frame, leash knot, rocket, bobber and
-// area effect cloud there, under the same UUID, leaving none behind.
 func TestTeleportAcrossCarriesServerOnlyBodies(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Carter", servertest.OpsListing(t, "Carter"))

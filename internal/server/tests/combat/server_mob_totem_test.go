@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAMobHoldingATotemSurvivesALethalBlow checks that a mob with a totem of
-// undying in either hand is left at one half-heart by a blow that would kill
-// it, with the totem spent, the item's effects on it, and the totem
-// animation (entity event 35) told to its watchers.
 func TestAMobHoldingATotemSurvivesALethalBlow(t *testing.T) {
 	t.Parallel()
 	for _, hand := range []string{"mainhand", "offhand"} {

@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestStackMinimumAttackChargeGatesTheJab jabs with a wooden spear that
-// carries minimum_attack_charge=0 and with one that has it removed against
-// the spear's own 1: a fresh jab lands only without the minimum.
-// vanilla: Player.cannotAttackWithItem
 func TestStackMinimumAttackChargeGatesTheJab(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

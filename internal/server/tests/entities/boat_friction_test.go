@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: AbstractBoat.getStatus, getGroundFriction, floatBoat
 func TestSummonedBoatGroundFriction(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -29,7 +28,6 @@ func TestSummonedBoatGroundFriction(t *testing.T) {
 			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
 			srv, c := servertest.Join(t, cfg, "Slider", servertest.OpsListing(t, "Slider"))
 			servertest.HoldTicks(t, srv)
-			// The real-client trace uses y=100, above the fixture's terrain.
 			for x := int32(0); x <= 12; x++ {
 				for z := int32(-1); z <= 3; z++ {
 					state := registry.BlockStone.DefaultState()

@@ -9,22 +9,10 @@ import (
 	server "github.com/golem-mc/golem/internal/server"
 )
 
-// The phantom tests: the spawner that stands phantoms up over a player who
-// has gone too long without sleeping, and the phantom's own flight. The loop
-// is stopped; the spawner's passes are run by hand with a seed each, so a run
-// is the same every time.
-
-// insomniac is a rest count far past the 72000 ticks the spawner's roll
-// starts to favour a phantom at.
 const insomniac = 100_000_000
 
-// phantomPasses bounds the passes a test throws at the spawner: its interval
-// is 60 to 120 seconds, 1200 to 2400 ticks, and each interval's roll lands
-// with the local difficulty's chance.
 const phantomPasses = 60000
 
-// phantomTests is the fixture: a survival player on the hard flat world's
-// surface at midnight, the spawner turned on and the loop stopped.
 func phantomTests(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := zombieTests(t, servertest.SpawningTestConfig())
@@ -34,7 +22,6 @@ func phantomTests(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// phantomsOf counts the phantoms in the world.
 func phantomsOf(srv *server.Server) []server.TestMob {
 	var found []server.TestMob
 	for _, m := range srv.Mobs() {
@@ -45,7 +32,6 @@ func phantomsOf(srv *server.Server) []server.TestMob {
 	return found
 }
 
-// runPhantomPasses runs passes until a phantom stands or the budget is spent.
 func runPhantomPasses(srv *server.Server) []server.TestMob {
 	for seed := int64(1); seed <= phantomPasses; seed++ {
 		srv.PhantomPass(seed)
@@ -56,9 +42,6 @@ func runPhantomPasses(srv *server.Server) []server.TestMob {
 	return nil
 }
 
-// TestSleeplessPlayerGetsPhantoms checks that a player under the open night
-// sky whose rest count is far past 72000 has phantoms stood up 20 to 34
-// blocks over them, within ten blocks sideways.
 func TestSleeplessPlayerGetsPhantoms(t *testing.T) {
 	t.Parallel()
 	srv, _ := phantomTests(t)
@@ -81,8 +64,6 @@ func TestSleeplessPlayerGetsPhantoms(t *testing.T) {
 	}
 }
 
-// TestSleepingResetsTheRestCount puts a sleepless player to bed: the count
-// goes to nothing, and the night after it brings no phantom.
 func TestSleepingResetsTheRestCount(t *testing.T) {
 	t.Parallel()
 	srv, c := phantomTests(t)
@@ -91,15 +72,12 @@ func TestSleepingResetsTheRestCount(t *testing.T) {
 	if found := runPhantomPasses(srv); len(found) == 0 {
 		t.Fatal("the control: a sleepless player drew no phantom")
 	}
-	// Clear the control's phantoms away: the sleeper's night counts only
-	// what is made after it.
 	before := len(phantomsOf(srv))
 
 	c.ExpectSleepStarted(srv, 6.5, 0.5, 0)
 	if got := srv.TimeSinceRest("Watcher"); got != 0 {
 		t.Fatalf("the rest count after lying down is %d, want 0", got)
 	}
-	// Standing again under the open sky at night.
 	for seed := int64(1); seed <= phantomPasses; seed++ {
 		srv.PhantomPass(seed)
 	}
@@ -108,8 +86,6 @@ func TestSleepingResetsTheRestCount(t *testing.T) {
 	}
 }
 
-// TestNoPhantomsWithTheRuleOff checks that spawn_phantoms off keeps the
-// spawner quiet over the sleepless.
 func TestNoPhantomsWithTheRuleOff(t *testing.T) {
 	t.Parallel()
 	srv, _ := phantomTests(t)
@@ -121,8 +97,6 @@ func TestNoPhantomsWithTheRuleOff(t *testing.T) {
 	}
 }
 
-// TestPhantomBitesItsTarget checks the flight: a phantom put over a player
-// at night finds them, circles, swoops and bites within a minute of ticks.
 func TestPhantomBitesItsTarget(t *testing.T) {
 	t.Parallel()
 	srv, _ := phantomTests(t)

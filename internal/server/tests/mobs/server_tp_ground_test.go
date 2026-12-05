@@ -69,8 +69,6 @@ func TestTeleportCommandLandsCubeOnTheGround(t *testing.T) {
 	}
 }
 
-// A gliding mob stays off the ground through /tp.
-// vanilla: TeleportCommand.performTeleport, LivingEntity.isFallFlying
 func TestTeleportCommandKeepsFallFlyingMobOffGround(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, tpGroundConfig(), "Watcher")
@@ -87,10 +85,6 @@ func TestTeleportCommandKeepsFallFlyingMobOffGround(t *testing.T) {
 	}
 }
 
-// A /tp while ticking is frozen waits for the cube's next movement gate and
-// reaches the client on a stepped path over the whole gate interval, wherever
-// between gates it was issued.
-// vanilla: ServerEntity.sendChanges, SteppedInterpolationTracker
 func TestFrozenTeleportCommandSendsSteppedPath(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, tpGroundConfig(), "Watcher")
@@ -101,8 +95,6 @@ func TestFrozenTeleportCommandSendsSteppedPath(t *testing.T) {
 	srv.RunLine(`tick freeze`)
 	servertest.RunTicks(t, srv, 12)
 	c.Settle()
-	// Three teleports, each one tick further from the previous sync's gate,
-	// so at least one is issued between gates.
 	for i, y := range []float64{101, 103, 102} {
 		servertest.RunTicks(t, srv, i)
 		srv.RunLine(fmt.Sprintf(`tp @e[type=magma_cube,limit=1] 0.5 %v 0.5`, y))
@@ -114,14 +106,12 @@ func TestFrozenTeleportCommandSendsSteppedPath(t *testing.T) {
 			sync = servertest.ParseEntityPositionSync(data)
 			return sync.ID == id
 		})
-		// A cube's update interval is 3 ticks. vanilla: EntityTypes.MAGMA_CUBE
 		if !seen || !sync.Stepped || sync.StepTicks != 3 || sync.Y != y {
 			t.Fatalf("teleport %d: seen %v, sync = %+v, want stepped at y %v over 3 ticks", i, seen, sync, y)
 		}
 	}
 }
 
-// vanilla: AbstractCubeMob.jumpFromGround, MagmaCube.jumpFromGround, ServerEntity.sendChanges
 func TestCubeTakeoffMovement(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -139,8 +129,6 @@ func TestCubeTakeoffMovement(t *testing.T) {
 			srv.RunLine(`gamemode creative Watcher`)
 			srv.RunLine(`fill -3 200 -3 3 200 3 stone`)
 			srv.RunLine(`tp Watcher 0.5 201 3.5`)
-			// Land on the first tracking tick so the first hop falls
-			// between the three-tick movement gates.
 			srv.RunLine(fmt.Sprintf(`summon %s 0.5 201.05 0.5 {Size:1,OnGround:0b,Motion:[0d,-0.1d,0d]}`, tc.kind))
 			ids := srv.MobIDsOfKind("minecraft:" + tc.kind)
 			if len(ids) != 1 {
@@ -173,8 +161,6 @@ func TestCubeTakeoffMovement(t *testing.T) {
 	}
 }
 
-// The client emits the ring at its interpolated position on the ground transition.
-// vanilla: ServerEntity.createMovePacket, AbstractCubeMob.tick
 func TestMagmaCubeLandingMovement(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, tpGroundConfig(), "Watcher")
@@ -182,7 +168,6 @@ func TestMagmaCubeLandingMovement(t *testing.T) {
 	srv.RunLine(`gamemode creative Watcher`)
 	srv.RunLine(`fill -3 200 -3 3 200 3 stone`)
 	srv.RunLine(`tp Watcher 0.5 201 3.5`)
-	// Start the cube's first hop so its jump delay is running for both drops.
 	srv.RunLine(`summon magma_cube 0.5 201 0.5 {Size:1,Tags:[drop],OnGround:1b}`)
 	id := srv.MobIDsOfKind("minecraft:magma_cube")[0]
 	servertest.RunTicks(t, srv, 3)
@@ -262,8 +247,6 @@ func TestMagmaCubeLandingMovement(t *testing.T) {
 	}
 }
 
-// A lava kick is told on the tick it happens, between the movement gates.
-// vanilla: MagmaCube.jumpInLiquid, ServerEntity.sendChanges
 func TestMagmaCubeLavaKickMovement(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, tpGroundConfig(), "Watcher")
@@ -278,9 +261,6 @@ func TestMagmaCubeLavaKickMovement(t *testing.T) {
 	c.Settle()
 
 	_, lastVY, _, _ := srv.MobVelocity(id)
-	// The first kick comes within a few ticks of the fixture's start (its
-	// jump delay is random), before the second movement gate would have
-	// carried the position.
 	for range 40 {
 		seen := c.ReadTicks(srv, 1, func(pid int32, data []byte) bool {
 			switch pid {
@@ -302,9 +282,6 @@ func TestMagmaCubeLavaKickMovement(t *testing.T) {
 	t.Fatal("the cube never kicked in the lava")
 }
 
-// A mob's OnGround written through /data before its first tick does not
-// survive a level move on that tick.
-// vanilla: Entity.move, Entity.load
 func TestDataMergedOnGroundClearsOnLevelMove(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, tpGroundConfig(), "Watcher")

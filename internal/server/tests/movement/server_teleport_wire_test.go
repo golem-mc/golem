@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestTeleportFeedbackFollowsTheSync checks that a /tp's System Chat feedback
-// reaches the client after the Synchronize Player Position it reports, the
-// order vanilla sends them in: the feedback rides the mailbox behind the
-// teleport rather than a write of its own that could overtake it.
 func TestTeleportFeedbackFollowsTheSync(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -26,7 +22,6 @@ func TestTeleportFeedbackFollowsTheSync(t *testing.T) {
 	c.SpawnedAt() // (0.5, 64, 0.5) in the flat world
 	c.SkipJoin()
 
-	// Several times, so the order is checked over many sends and not one.
 	for i := range 20 {
 		c.ChatCommand("tp @s ~3 ~ ~")
 
@@ -49,8 +44,6 @@ func TestTeleportFeedbackFollowsTheSync(t *testing.T) {
 			t.Fatalf("iteration %d: sync at %d, chat at %d", i, syncAt, chatAt)
 		}
 
-		// The chat is the teleport's own feedback, naming where the command
-		// put the body.
 		var want protocol.Buffer
 		want.PutText(protocol.Text{
 			Translate: "commands.teleport.success.location.single",
@@ -72,10 +65,6 @@ func TestTeleportFeedbackFollowsTheSync(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestRelativeTeleportKeepsItsOffsets checks the wire form of a relative and
-// a local /tp: vanilla marks the axes the command gave with ~ - or all of a ^
-// position's - relative in the Synchronize Player Position's flags and sends
-// the offset rather than the resolved position.
 func TestRelativeTeleportKeepsItsOffsets(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -88,9 +77,6 @@ func TestRelativeTeleportKeepsItsOffsets(t *testing.T) {
 	c.SpawnedAt() // (0.5, 64, 0.5), facing south
 	c.SkipJoin()
 
-	// ~3 ~ ~: the three position axes relative, their velocity axes marked
-	// with them, and the unchanged facing a zero relative offset, so the
-	// client keeps its velocity and the facing it already has.
 	c.ChatCommand("tp @s ~3 ~ ~")
 	r := protocol.NewReader(syncPositionForTest(t, c))
 	r.ReadVarInt() // teleport ID
@@ -113,9 +99,6 @@ func TestRelativeTeleportKeepsItsOffsets(t *testing.T) {
 	}
 	c.Settle()
 
-	// ~3 5 ~: only x and z relative, so only their velocity axes are marked
-	// relative; the absolute y is not. The facing stays a zero relative
-	// offset. vanilla: TeleportCommand.getRelatives
 	c.ChatCommand("tp @s ~3 5 ~")
 	r = protocol.NewReader(syncPositionForTest(t, c))
 	r.ReadVarInt() // teleport ID
@@ -138,8 +121,6 @@ func TestRelativeTeleportKeepsItsOffsets(t *testing.T) {
 	}
 	c.Settle()
 
-	// ^ ^ ^1: every axis relative and the rotation a zero delta, so the
-	// client keeps the facing it already has.
 	c.ChatCommand("tp @s ^ ^ ^1")
 	r = protocol.NewReader(syncPositionForTest(t, c))
 	r.ReadVarInt() // teleport ID
@@ -162,10 +143,6 @@ func TestRelativeTeleportKeepsItsOffsets(t *testing.T) {
 	}
 	c.Settle()
 
-	// ~3 ~ ~ facing 0 64 0: the position axes relative and the unnamed
-	// rotation a zero relative offset, then a separate Player Look At that
-	// aims the client at the point. vanilla: TeleportCommand.performTeleport,
-	// LookAt.perform
 	c.ChatCommand("tp @s ~3 ~ ~ facing 0 64 0")
 	r = protocol.NewReader(syncPositionForTest(t, c))
 	r.ReadVarInt() // teleport ID
@@ -207,8 +184,6 @@ func TestRelativeTeleportKeepsItsOffsets(t *testing.T) {
 	c.Disconnect()
 }
 
-// syncPositionForTest reads the next Synchronize Player Position and returns
-// its raw payload, the flags included.
 func syncPositionForTest(t *testing.T, c *servertest.Client) []byte {
 	t.Helper()
 	data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlaySyncPosition)
@@ -218,10 +193,6 @@ func syncPositionForTest(t *testing.T, c *servertest.Client) []byte {
 	return data
 }
 
-// TestTeleportFacingEntitySendsTheEntityForm checks the Look At a facing
-// entity clause sends a player: the entity form, naming the entity's id and
-// the anchor its own clause picked rather than a point.
-// vanilla: ClientboundPlayerLookAtPacket
 func TestTeleportFacingEntitySendsTheEntityForm(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -230,8 +201,6 @@ func TestTeleportFacingEntitySendsTheEntityForm(t *testing.T) {
 
 	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Mover"))
 
-	// Mover joins first, so it is Mover that hears Helper arrive and can
-	// learn the entity ID the Look At must name.
 	mover := connect().Join("Mover")
 
 	helper := connect().Join("Helper")

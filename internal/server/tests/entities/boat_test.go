@@ -17,31 +17,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The boat tests: the boat an item lays and the carrying it then does,
-// driven through a real connection in the flat world the harness grows. A
-// boat item used over water stands the boat on the water's surface and
-// spends the item; a use whose spot the boat's box does not fit stands
-// nothing and keeps the item; a click on a boat takes the clicker aboard
-// and a sneak of theirs puts them off; the driver's reports of where the
-// boat stands and how its paddles turn are carried to the watchers and
-// into the metadata; and a broken boat leaves the boat it was.
-
-// TestABoatLaidOnWaterStandsAtTheWaterSurface: a boat item used on the
-// look's water source stands the boat on the fluid's surface — eight
-// ninths up the cell — spends the item, and shows the boat to its placer
-// as the oak boat it is.
 func TestABoatLaidOnWaterStandsAtTheWaterSurface(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "survival", "Sailor", 1)
-	// A two-by-two pool, the least the boat's box stands in without
-	// crossing the stone of the ground beside it: the box a laid boat
-	// carries is wider than one cell.
 	srv.SetBlock(0, 63, 0, servertest.MustState(t, "minecraft:water", nil))
 	srv.SetBlock(1, 63, 0, servertest.MustState(t, "minecraft:water", nil))
 	srv.SetBlock(0, 63, 1, servertest.MustState(t, "minecraft:water", nil))
 	srv.SetBlock(1, 63, 1, servertest.MustState(t, "minecraft:water", nil))
-	// A hover a block above the pool: the boat's box stops short of the
-	// body, which use's noCollision would otherwise refuse.
 	c.MoveToGround(1.0, 65, 1.0, true)
 	c.FacePlayer(1.0, 65, 1.0, 0, 90) // straight down into the pool
 	c.Settle()
@@ -54,7 +36,6 @@ func TestABoatLaidOnWaterStandsAtTheWaterSurface(t *testing.T) {
 	if servertest.Abs64(spawned.X-1.0) > 0.001 || servertest.Abs64(spawned.Z-1.0) > 0.001 {
 		t.Errorf("boat spawned at (%v %v), want the column looked down (1.0, 1.0)", spawned.X, spawned.Z)
 	}
-	// The surface of a water source at y=63 under air: eight ninths up it.
 	if got, want := spawned.Y, 63.0+8.0/9.0; servertest.Abs64(got-want) > 0.001 {
 		t.Errorf("boat spawned at y=%v, want the surface %v", got, want)
 	}
@@ -69,8 +50,6 @@ func TestABoatLaidOnWaterStandsAtTheWaterSurface(t *testing.T) {
 	}
 }
 
-// TestABoatLaidOnLandStandsOnTheGround: a boat item used on the look's
-// block stands the boat on the block's top.
 func TestABoatLaidOnLandStandsOnTheGround(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "survival", "Porter", 1)
@@ -91,10 +70,6 @@ func TestABoatLaidOnLandStandsOnTheGround(t *testing.T) {
 	}
 }
 
-// TestABoatIsRefusedWhereItsBoxDoesNotFit: a boat item used on a spot the
-// boat's box intersects stands nothing and keeps the item — the water of a
-// one-by-one pool would have it, the stone of the pool's side crossing the
-// box's reach out of the water it stands on.
 func TestABoatIsRefusedWhereItsBoxDoesNotFit(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "survival", "Packer", 1)
@@ -208,9 +183,6 @@ func TestAVehicleBoardsItsClickerAndSneakDismounts(t *testing.T) {
 	}
 }
 
-// boatDismountStep is where the escape vector puts a rider stepping off a
-// hull standing at (bx, bz) and facing yaw: half the gap the hull's diagonal
-// width and the rider's own make, along the look.
 func boatDismountStep(bx, bz float64, yaw float32) (float64, float64) {
 	half := (rules.BoatHalfWidth*2*math.Sqrt2 + 0.6 + 1e-5) / 2
 	rad := float64(yaw) * math.Pi / 180
@@ -221,8 +193,6 @@ func boatDismountStep(bx, bz float64, yaw float32) (float64, float64) {
 	return bx + dx*half, bz + dz*half
 }
 
-// boatRidden stands a boat at the place given with the tick stopped — so the
-// blocks around it stay as the case sets them — and boards the rider on it.
 func boatRidden(t *testing.T, srv *server.Server, c *servertest.Client, yaw float32, bx, by, bz float64) int32 {
 	t.Helper()
 	c.MoveTo(bx, by, bz, yaw, 0)
@@ -240,13 +210,6 @@ func boatRidden(t *testing.T, srv *server.Server, c *servertest.Client, yaw floa
 	return boatID
 }
 
-// boatSneakOff sneaks a rider off their boat and reads what their own client
-// is sent: the Synchronize Player Position they are stepped to, and the pose
-// the step drew them in, or -1 where the step left the pose alone. The seat
-// has to be given up first, since a client ignores a position applied while
-// it still rides. The pose is read off every metadata packet on the way, the
-// sneak's own included: a step whose pose the body already holds sends none
-// of its own.
 func boatSneakOff(srv *server.Server, c *servertest.Client, boatID int32) (player.Position, int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) { b.PutU8(protocol.InputSneak) })
@@ -279,8 +242,6 @@ func boatSneakOff(srv *server.Server, c *servertest.Client, boatID int32) (playe
 			r.ReadF64()
 			r.ReadF64()
 			pos.Yaw, pos.Pitch = r.ReadF32(), r.ReadF32()
-			// The dismount keeps the client's look and velocity, so the
-			// rotation and the velocity delta travel relative.
 			want := int32(0x08 | 0x10 | 0x20 | 0x40 | 0x80 | 0x100)
 			if flags := r.ReadI32(); flags != want {
 				c.T.Errorf("the step off carries teleport flags %#x, want relative rotation and delta %#x", flags, want)
@@ -307,8 +268,6 @@ func boatSneakOff(srv *server.Server, c *servertest.Client, boatID int32) (playe
 	return pos, pose
 }
 
-// assertSteppedOutOfTheHull fails when a step off lands inside the hull's box
-// rather than beside or on top of it.
 func assertSteppedOutOfTheHull(t *testing.T, pos player.Position, bx, by, bz float64) {
 	t.Helper()
 	const eps = 1e-4
@@ -354,16 +313,12 @@ func TestABoatStepsItsRiderOffBesideTheHull(t *testing.T) {
 	}
 }
 
-// boatLowStep puts the step-off spot at (2.5, 0.5) under a ceiling only a
-// crouching body clears: a slab step beside the hull with stone a block and
-// a half over it.
 func boatLowStep(t *testing.T, srv *server.Server) {
 	t.Helper()
 	srv.SetBlock(2, 64, 1, servertest.MustState(t, "minecraft:oak_slab", nil))
 	srv.SetBlock(2, 66, 1, servertest.MustState(t, "minecraft:stone", nil))
 }
 
-// vanilla: LivingEntity.dismountVehicle, AbstractBoat.getDismountLocationForPassenger
 func TestABoatDismountsMobPassengersAccordingToItsRemoval(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -406,7 +361,6 @@ func TestABoatDismountsMobPassengersAccordingToItsRemoval(t *testing.T) {
 				t.Fatalf("boat passengers = %v, want pig %d aboard", got, pig)
 			}
 			if tc.ceiling {
-				// The ceiling crosses the seated body; its top is within half a pig's height.
 				srv.SetBlock(2, 64, 2, servertest.MustState(t, "minecraft:stone", nil))
 			}
 			if tc.dead {
@@ -424,7 +378,6 @@ func TestABoatDismountsMobPassengersAccordingToItsRemoval(t *testing.T) {
 			if tc.ceiling {
 				wantY = 65
 			} else if !tc.dead {
-				// vanilla: Entity.getCollisionHorizontalEscapeVector
 				wantY = by
 				wantZ += (rules.BoatHalfWidth*2*math.Sqrt2 + float64(float32(0.9)) + 1e-5) / 2
 			}
@@ -435,10 +388,6 @@ func TestABoatDismountsMobPassengersAccordingToItsRemoval(t *testing.T) {
 	}
 }
 
-// TestABoatCarriesItsDriverAtTheirReport: the driver's Move Vehicle report
-// stands the boat there and the driver with it — the watchers read the
-// boat's new place off the movement packets and the server keeps the rider
-// at the seat the boat holds.
 func TestABoatCarriesItsDriverAtTheirReport(t *testing.T) {
 	t.Parallel()
 	srv, c, connect := servertest.BoatPlayer(t, "creative", "Skipper", 0)
@@ -449,8 +398,6 @@ func TestABoatCarriesItsDriverAtTheirReport(t *testing.T) {
 	c.UseOn(boatID)
 	servertest.AwaitPassengersFor(c, boatID)
 
-	// A second client watches, so the boat's movement goes to them and not
-	// the driver whose client runs it.
 	watcher := connect().Join("Watcher")
 	watcher.Settle()
 
@@ -463,8 +410,6 @@ func TestABoatCarriesItsDriverAtTheirReport(t *testing.T) {
 		b.PutBool(false)
 	})
 
-	// The watcher is told the boat's new standing, whatever shape the
-	// step's size travels it as.
 	moved := false
 	watcher.ReadTicksSkipping(srv, 400, servertest.BoatSkip, func(id int32, data []byte) bool {
 		var r *protocol.Reader
@@ -483,12 +428,6 @@ func TestABoatCarriesItsDriverAtTheirReport(t *testing.T) {
 	if !moved {
 		t.Fatal("the watcher was never told of the driven boat's move")
 	}
-	// The report is applied on the driver's own connection, which carries
-	// the boat and then the rider's seat; a tick can broadcast the boat's
-	// new place to the watcher before that connection has moved the seat.
-	// Read each only once it holds: the boat where it was told, and the
-	// rider at the boat's passenger attachment less their own 0.6,
-	// a lone rider at its centre.
 	servertest.WaitFor(t, srv, 200, func() bool {
 		x, y, _, _, _, ok := srv.BoatState(boatID)
 		return ok && x == 6.5 && y == 64
@@ -499,8 +438,6 @@ func TestABoatCarriesItsDriverAtTheirReport(t *testing.T) {
 	})
 }
 
-// TestAPaddleReportShowsInMetadata: the driver's paddle report rides the
-// boat's metadata out to the watchers, and a dismount stills them.
 func TestAPaddleReportShowsInMetadata(t *testing.T) {
 	t.Parallel()
 	srv, c, connect := servertest.BoatPlayer(t, "creative", "Paddler", 0)
@@ -518,8 +455,6 @@ func TestAPaddleReportShowsInMetadata(t *testing.T) {
 		b.PutBool(true)  // left paddle
 		b.PutBool(false) // right paddle
 	})
-	// The metadata carries the turn alone: the left paddle's swing is
-	// news, the right's stillness is not, being no turn from the default.
 	fields := servertest.AwaitBoatMetadata(watcher, boatID)
 	if got, ok := fields[int32(protocol.MetadataIndexBoatLeftPaddle)]; !ok || got != true {
 		t.Errorf("left paddle field = %v (%v), want true", got, ok)
@@ -528,8 +463,6 @@ func TestAPaddleReportShowsInMetadata(t *testing.T) {
 		t.Errorf("right paddle field = %v, want none: it never turned", got)
 	}
 
-	// The step off stills the paddles: the swing back to stillness is
-	// news the same way the swing out was.
 	c.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) {
 		b.PutU8(protocol.InputSneak)
 	})
@@ -539,10 +472,6 @@ func TestAPaddleReportShowsInMetadata(t *testing.T) {
 	}
 }
 
-// TestABlowsRockingRidesTheMetadata: a blow on a boat wounds the rocking —
-// ten ticks, the direction count one further, the damage laid — which the
-// metadata carries to the watchers, and the boat's health runs out into a
-// break that leaves the boat it was.
 func TestABlowsRockingRidesTheMetadataAndABrokenBoatLeavesItself(t *testing.T) {
 	t.Parallel()
 	srv, c, connect := servertest.BoatPlayer(t, "survival", "Wrecker", 0)
@@ -551,21 +480,14 @@ func TestABlowsRockingRidesTheMetadataAndABrokenBoatLeavesItself(t *testing.T) {
 		t.Fatal("SpawnBoat came to nothing")
 	}
 
-	// A fist blow is the one damage it lays; the rocking is what says it
-	// landed, carried to the watcher and the striker both.
 	watcher := connect().Join("Watcher")
 	watcher.Settle()
 
-	// The striker's recovery starts winding at the join, and the whole
-	// join here can run in fewer ticks than the fist's five, so wait on the
-	// ticker rather than assume a full charge.
 	servertest.AwaitFullSwing(t, srv, "Wrecker")
 
 	c.Send(protocol.IDPlayAttackIn, func(b *protocol.Buffer) {
 		b.PutVarInt(boatID)
 	})
-	// A fist blow lays its own tenfold of damage, and turns the rocking's
-	// direction about from its default of one.
 	fields := servertest.AwaitBoatMetadata(watcher, boatID)
 	if got, ok := fields[int32(protocol.MetadataIndexVehicleShake)]; !ok || got != int32(10) {
 		t.Errorf("shake ticks = %v (%v), want the ten a blow lays", got, ok)
@@ -577,8 +499,6 @@ func TestABlowsRockingRidesTheMetadataAndABrokenBoatLeavesItself(t *testing.T) {
 		t.Errorf("shake damage = %v (%v), want the fist's own tenfold ten", got, ok)
 	}
 
-	// The health's end is the break: the body removed, the boat it was
-	// laid from left behind it.
 	srv.DamageBoat(boatID, 1000)
 	removed := watcher.ReadTicksSkipping(srv, 40, servertest.BoatSkip, func(id int32, data []byte) bool {
 		if id != protocol.IDPlayRemoveEntities {
@@ -594,13 +514,9 @@ func TestABlowsRockingRidesTheMetadataAndABrokenBoatLeavesItself(t *testing.T) {
 		t.Fatal("the broken boat was never removed")
 	}
 	spawned := servertest.AwaitBoatSpawn(watcher, protocol.EntityTypeItem)
-	// The drop stands where the wreck stood, at its feet
 	if servertest.Abs64(spawned.X-4.5) > 0.001 || servertest.Abs64(spawned.Z-4.5) > 0.001 {
 		t.Errorf("the drop stands at (%v %v), want the wreck's column (4.5, 4.5)", spawned.X, spawned.Z)
 	}
-	// The drop stands where the wreck stood — at its feet, a fall of a
-	// tick or two below them by the time the watcher reads it — and not
-	// the half-boat's width above the old drop stood at.
 	if spawned.Y > 64.0625 || spawned.Y < 63.5 {
 		t.Errorf("the drop stands at y=%v, want the wreck's feet at 64", spawned.Y)
 	}
@@ -612,10 +528,6 @@ func TestABlowsRockingRidesTheMetadataAndABrokenBoatLeavesItself(t *testing.T) {
 	}
 }
 
-// TestABoatTakesASecondPassenger: a plain boat seats two — vanilla's
-// getMaxPassengers — so a second player's click boards them beside the
-// first, and the passengers packet the whole dimension hears names them
-// both in mounting order. The first aboard keeps the driving.
 func TestABoatTakesASecondPassenger(t *testing.T) {
 	t.Parallel()
 	srv, c, connect := servertest.BoatPlayer(t, "creative", "First", 0)
@@ -643,8 +555,6 @@ func TestABoatTakesASecondPassenger(t *testing.T) {
 	if len(ids) != 2 {
 		t.Errorf("the boat holds %d seats, want two", len(ids))
 	}
-	// The second boarding walks the first from the hull's centre to the
-	// bow seat, the second taking the stern, both 0.1875 - 0.6 up the hull.
 	servertest.WaitFor(t, srv, 200, func() bool {
 		first := srv.PlayerPosition("First")
 		second := srv.PlayerPosition("Second")
@@ -652,9 +562,6 @@ func TestABoatTakesASecondPassenger(t *testing.T) {
 			servertest.Abs64(first.Y-(64+rules.BoatSeatY-0.6)) < 0.001
 	})
 
-	// The driver's report carries the passenger with it: the boat stands
-	// where the driving client says, the first rider two tenths toward the
-	// bow and the second six tenths the other way, both 0.1875 - 0.6 up the hull.
 	c.Send(protocol.IDPlayMoveVehicleIn, func(b *protocol.Buffer) {
 		b.PutF64(6.5)
 		b.PutF64(64)
@@ -672,16 +579,12 @@ func TestABoatTakesASecondPassenger(t *testing.T) {
 		got := srv.PlayerPosition("First")
 		return servertest.Abs64(got.X-6.5) < 0.001 && servertest.Abs64(got.Z-5.7) < 0.001
 	})
-	// The sneaking hand of a third player boards nothing, one seat free
-	// as it might be. The sneaking mount is not a capacity question.
 	third := connect().Join("Third")
 	third.Settle()
-	// A dismount frees the driver's seat first.
 	c.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) {
 		b.PutU8(protocol.InputSneak)
 	})
 	servertest.AwaitPassengersFor(c, boatID)
-	// The driver's seat given back, the second moves to the hull's centre.
 	servertest.WaitFor(t, srv, 200, func() bool {
 		got := srv.PlayerPosition("Second")
 		return servertest.Abs64(got.X-6.5) < 0.001 && servertest.Abs64(got.Z-5.5) < 0.001 &&
@@ -699,10 +602,6 @@ func TestABoatTakesASecondPassenger(t *testing.T) {
 	}
 }
 
-// TestABoatIsNotLaidThroughAPlayer: the eye inside another player's box —
-// a pickable body like any other — lays nothing, the layer's own box
-// excepted.
-// vanilla: BoatItem.use's EntitySelector
 func TestABoatIsNotLaidThroughAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c, connect := servertest.BoatPlayer(t, "survival", "Angler", 1)
@@ -732,9 +631,6 @@ func TestABoatIsNotLaidThroughAPlayer(t *testing.T) {
 	}
 }
 
-// awaitBoatCargo reads the 9x3 Open Screen a chest boat's use sends and the
-// cargo slot 3 the Container Content then carries, the window a chest block
-// opens.
 func awaitBoatCargo(t *testing.T, srv *server.Server, c *servertest.Client) protocol.ItemStack {
 	t.Helper()
 	opened := false
@@ -776,11 +672,6 @@ func awaitBoatCargo(t *testing.T, srv *server.Server, c *servertest.Client) prot
 	return cargo
 }
 
-// TestAChestBoatSeatsOneAndOpensItsCargo: a chest boat seats one — the
-// chest takes the second seat — and a plain click on a free seat boards it,
-// while a sneaking click, or a click once the seat is taken, opens the
-// cargo over its 27 slots, the window a chest block opens.
-// vanilla: AbstractBoat.interact, AbstractChestBoat.interact
 func TestAChestBoatSeatsOneAndOpensItsCargo(t *testing.T) {
 	t.Parallel()
 	srv, c, connect := servertest.BoatPlayer(t, "creative", "Captain", 0)
@@ -794,8 +685,6 @@ func TestAChestBoatSeatsOneAndOpensItsCargo(t *testing.T) {
 	}
 	srv.StowBoatCargo(boatID, 3, protocol.ItemStack{ItemID: diamond, Count: 2})
 
-	// A sneaking click on the empty chest boat opens the cargo: the
-	// chest's own window, with the hull's holding sat in it.
 	c.Send(protocol.IDPlayInteractIn, func(b *protocol.Buffer) {
 		b.PutVarInt(boatID)
 		b.PutVarInt(protocol.HandMain)
@@ -809,14 +698,11 @@ func TestAChestBoatSeatsOneAndOpensItsCargo(t *testing.T) {
 		b.PutVarInt(1)
 	})
 
-	// A plain click on the free seat boards the one seat, opening nothing.
 	c.UseOn(boatID)
 	if riders := servertest.AwaitPassengersFor(c, boatID); len(riders) != 1 || riders[0] != c.PlayerEntityID {
 		t.Fatalf("passengers = %v, want the plain clicker aboard alone", riders)
 	}
 
-	// A second player's plain click, the seat now taken, opens the cargo —
-	// a chest boat decks no second passenger.
 	other := connect().Join("Bosun")
 	other.Settle()
 	other.UseOn(boatID)
@@ -825,11 +711,6 @@ func TestAChestBoatSeatsOneAndOpensItsCargo(t *testing.T) {
 	}
 }
 
-// TestKillOnAChestBoatLeavesNoItemButSpillsItsCargo: /kill is Entity.kill,
-// remove(KILLED), which never reaches VehicleEntity.destroy where the boat
-// item is laid, so the hull goes leaving no item; a chest boat's own remove
-// spills its cargo for any reason that destroys, KILLED among them.
-// vanilla: Entity.kill, AbstractChestBoat.remove
 func TestKillOnAChestBoatLeavesNoItemButSpillsItsCargo(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := servertest.BoatPlayer(t, "survival", "Reaper", 0)
@@ -855,10 +736,6 @@ func TestKillOnAChestBoatLeavesNoItemButSpillsItsCargo(t *testing.T) {
 	}
 }
 
-// TestABrokenBoatDropsItsItemWithAnItemsToss: the boat's item leaves the
-// wreck with the bare ItemEntity constructor's toss, up 0.2 and up to 0.1 to
-// either side, not straight up.
-// vanilla: Entity.spawnAtLocation, ItemEntity.<init>
 func TestABrokenBoatDropsItsItemWithAnItemsToss(t *testing.T) {
 	t.Parallel()
 	srv, _, connect := servertest.BoatPlayer(t, "survival", "Breaker", 0)
@@ -874,9 +751,6 @@ func TestABrokenBoatDropsItsItemWithAnItemsToss(t *testing.T) {
 	expectItemToss(t, servertest.AwaitBoatSpawn(watcher, protocol.EntityTypeItem))
 }
 
-// TestARowedBoatDoesNotPickUpAMobItTouches: a boat whose driver is a player
-// leaves the pig under its hull alone.
-// vanilla: AbstractBoat.tick
 func TestARowedBoatDoesNotPickUpAMobItTouches(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "creative", "Rower", 0)
@@ -898,11 +772,6 @@ func TestARowedBoatDoesNotPickUpAMobItTouches(t *testing.T) {
 	}
 }
 
-// TestABoatRefusesAMoveVehicleReportItCannotBelieve: the report of a
-// single-tick move past the hundred blocks squared — and the report of a
-// spot the hull's box cannot stand in — are refused, the boat put back
-// with a Move Vehicle of the server's own and carried nobody along.
-// vanilla: ServerGamePacketListenerImpl.handleMoveVehicle
 func TestABoatRefusesAMoveVehicleReportItCannotBelieve(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "creative", "Houdini", 0)
@@ -913,7 +782,6 @@ func TestABoatRefusesAMoveVehicleReportItCannotBelieve(t *testing.T) {
 	c.UseOn(boatID)
 	servertest.AwaitPassengersFor(c, boatID)
 
-	// The five-thousand-block jump.
 	c.Send(protocol.IDPlayMoveVehicleIn, func(b *protocol.Buffer) {
 		b.PutF64(5004.5)
 		b.PutF64(64)
@@ -922,8 +790,6 @@ func TestABoatRefusesAMoveVehicleReportItCannotBelieve(t *testing.T) {
 		b.PutF32(0)
 		b.PutBool(false)
 	})
-	// The refusal puts the boat back with a Move Vehicle of where the
-	// server keeps it.
 	back := false
 	c.ReadTicksSkipping(srv, 200, servertest.BoatSkip, func(id int32, data []byte) bool {
 		if id != protocol.IDPlayMoveVehicle {
@@ -957,7 +823,6 @@ func TestABoatRefusesAMoveVehicleReportItCannotBelieve(t *testing.T) {
 		t.Errorf("the rider was carried to %+v, want them left in the seat at the centre", rider)
 	}
 
-	// The spot inside stone.
 	srv.SetBlock(4, 80, 4, servertest.MustState(t, "minecraft:stone", nil))
 	c.Send(protocol.IDPlayMoveVehicleIn, func(b *protocol.Buffer) {
 		b.PutF64(4.5)
@@ -983,10 +848,6 @@ func TestABoatRefusesAMoveVehicleReportItCannotBelieve(t *testing.T) {
 	}
 }
 
-// TestANoGravityBoatSurvivesASaveAndReload plants a boat carrying the tag in
-// a chunk's entity file — the state a vanilla world saves it in — and reads
-// it back: the reload keeps it in the air under the hull's own ticks, and the
-// flag survives the save that writes it out again.
 func TestANoGravityBoatSurvivesASaveAndReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -1026,8 +887,6 @@ func TestANoGravityBoatSurvivesASaveAndReload(t *testing.T) {
 	})
 }
 
-// soleBoatY is the height the boat with the given entity ID stands at,
-// failing the test when no such live boat is in the world.
 func soleBoatY(t *testing.T, srv *server.Server, id int32) float64 {
 	t.Helper()
 	_, y, _, _, _, ok := srv.BoatState(id)
@@ -1037,8 +896,6 @@ func soleBoatY(t *testing.T, srv *server.Server, id int32) float64 {
 	return y
 }
 
-// assertBoatSave checks the common half of a saved boat's compound: the
-// identity the file keeps, and where the hull stands.
 func assertBoatSave(t *testing.T, compound nbt.Compound, identity string, wantX, wantY, wantZ float64) {
 	t.Helper()
 	pos, ok := nbt.Get[nbt.List](compound, "Pos")
@@ -1057,9 +914,6 @@ func assertBoatSave(t *testing.T, compound nbt.Compound, identity string, wantX,
 	}
 }
 
-// TestABoatLeftRidingCarriesTheRiderBackIn: a rider who leaves riding takes
-// their hull with them, saved only in their file, so the rejoin stands one
-// copy back up and seats them on it, at the seat the boat holds.
 func TestABoatLeftRidingCarriesTheRiderBackIn(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -1079,14 +933,11 @@ func TestABoatLeftRidingCarriesTheRiderBackIn(t *testing.T) {
 		t.Fatalf("the boat's rider = %q (%v), want Ferry aboard to leave", rider, ok)
 	}
 
-	// Away: the hull goes with the rider, saved into their file alone.
 	c.Disconnect()
 	servertest.WaitFor(t, srv, 200, func() bool {
 		return srv.BoatCount() == 0
 	})
 
-	// Back: the rejoin stands the file's copy back up and seats the rider
-	// on it.
 	c = connect().JoinKeeping("Ferry")
 	rejoined := servertest.AwaitBoatSpawn(c, protocol.EntityTypeOakBoat)
 	if riders := servertest.AwaitPassengersFor(c, rejoined.EntityID); len(riders) != 1 || riders[0] != c.PlayerEntityID {
@@ -1100,10 +951,6 @@ func TestABoatLeftRidingCarriesTheRiderBackIn(t *testing.T) {
 	}
 }
 
-// TestABoatLeftRidingWaitsForItsChunk: a rejoin whose load timeout runs out
-// before its chunks have come keeps the rider's hull in their file until the
-// chunk it stands in is theirs. Raised earlier, it would leave with that
-// unheld chunk on the next tick and come back empty when the chunk loads.
 func TestABoatLeftRidingWaitsForItsChunk(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -1123,8 +970,6 @@ func TestABoatLeftRidingWaitsForItsChunk(t *testing.T) {
 		return srv.BoatCount() == 0
 	})
 
-	// The rejoin's chunks are held back past the 60-tick load timeout, and
-	// a few ticks beyond it, which would sweep a hull raised in the meantime.
 	release := srv.HoldChunkSenders()
 	t.Cleanup(release)
 	c = connect()
@@ -1156,27 +1001,17 @@ func TestABoatLeftRidingWaitsForItsChunk(t *testing.T) {
 	}
 }
 
-// TestABoatIsLaidOnWaterWithinTheLayingReach: the laying's reach is the
-// block interaction range read out of the eye — four and a half blocks in
-// survival — so a look whose water stands past that keeps the item.
-// vanilla: BoatItem.use
 func TestABoatIsLaidOnWaterWithinTheLayingReach(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "survival", "Reachy", 2)
 	water := servertest.MustState(t, "minecraft:water", nil)
-	// One strip of water down the look's line, x from two to five: the near
-	// look crosses its surface about three blocks out, within the survival
-	// reach, and the far look reaches its far end past it.
 	for x := int32(2); x <= 5; x++ {
 		for z := int32(0); z <= 1; z++ {
 			srv.SetBlock(x, 63, z, water)
 		}
 	}
-	// The harness stands Reachy at (0.5, 64, 0.5); the eye a body of that
-	// stand carries a block and three fifths above its feet.
 	eyeY := 64.0 + rules.PlayerEyeHeight(protocol.PoseStanding)
 
-	// The near end: some three blocks of ray inside the reach, lays.
 	near := boatAim(0.5, 0.5, eyeY, 2.9, 63.0+8.0/9, 1.0)
 	c.UseBoatItem(near.yaw, near.pitch)
 	spawned := servertest.AwaitBoatSpawn(c, protocol.EntityTypeOakBoat)
@@ -1190,8 +1025,6 @@ func TestABoatIsLaidOnWaterWithinTheLayingReach(t *testing.T) {
 		t.Errorf("boats left = %d, want 1: the near pond spent the first", got.Count)
 	}
 
-	// The far end: the ray crosses its surface past four and a half blocks,
-	// keeps the item.
 	far := boatAim(0.5, 0.5, eyeY, 4.9, 63.0+8.0/9, 1.0)
 	servertest.HoldTicks(t, srv)
 	c.UseBoatItem(far.yaw, far.pitch)
@@ -1212,10 +1045,6 @@ func TestABoatIsLaidOnWaterWithinTheLayingReach(t *testing.T) {
 	}
 }
 
-// TestABoatIsNotLaidOntoAnotherHull: a boat laid on water another hull
-// already floats on — the boxes crossing — lays nothing, the second use's
-// noCollision refusing what the client's own check already turned down.
-// vanilla: BoatItem.use's noCollision, AbstractBoat.canCollideWith
 func TestABoatIsNotLaidOntoAnotherHull(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "creative", "Crowder", 1)
@@ -1223,8 +1052,6 @@ func TestABoatIsNotLaidOntoAnotherHull(t *testing.T) {
 	srv.SetBlock(1, 63, 0, servertest.MustState(t, "minecraft:water", nil))
 	srv.SetBlock(0, 63, 1, servertest.MustState(t, "minecraft:water", nil))
 	srv.SetBlock(1, 63, 1, servertest.MustState(t, "minecraft:water", nil))
-	// A hull already afloat where the look falls, and the eye a block above
-	// so the layer's own body stays clear of the box.
 	if srv.SpawnBoat(1.0, 63.0+8.0/9.0, 1.0, "minecraft:oak_boat") == 0 {
 		t.Fatal("SpawnBoat came to nothing")
 	}
@@ -1253,9 +1080,6 @@ func TestABoatIsNotLaidOntoAnotherHull(t *testing.T) {
 	}
 }
 
-// boatAim is the look that aims the eye at (fromX, eyeY, fromZ) at the
-// point given: the yaw and pitch the Use Item packet carries, the degrees
-// the look vector reads them in.
 func boatAim(fromX, fromZ, eyeY, toX, toY, toZ float64) (look struct {
 	yaw, pitch float32
 }) {
@@ -1265,8 +1089,6 @@ func boatAim(fromX, fromZ, eyeY, toX, toY, toZ float64) (look struct {
 	return look
 }
 
-// paddleSounds rows a boat placed at the given spot with the paddles as
-// reported and returns the paddle sounds the rower hears in 40 ticks.
 func paddleSounds(t *testing.T, water, left, right bool) (wet, dry []servertest.HeardSound) {
 	t.Helper()
 	srv, c, _ := servertest.BoatPlayer(t, "creative", "Rower", 0)
@@ -1281,7 +1103,6 @@ func paddleSounds(t *testing.T, water, left, right bool) (wet, dry []servertest.
 	c.UseOn(boatID)
 	servertest.AwaitPassengersFor(c, boatID)
 	servertest.HoldTicks(t, srv)
-	// The driver's client floats the hull in the pool or grounds it.
 	y := 64.0
 	if water {
 		y = 63.8

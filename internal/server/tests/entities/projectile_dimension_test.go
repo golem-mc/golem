@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestProjectilesKeepTheirFieldsAcrossDimensions moves a fireball, a wither
-// skull and a shulker bullet to the nether with /tp and reads every saved
-// field back there; the bullet keeps flying instead of stopping the tick.
 func TestProjectilesKeepTheirFieldsAcrossDimensions(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Carter", servertest.OpsListing(t, "Carter"))
@@ -54,14 +51,11 @@ func TestProjectilesKeepTheirFieldsAcrossDimensions(t *testing.T) {
 			}
 		}
 	}
-	// The bullet flies on in the nether: a tick must not panic.
 	srv.RunLine("summon minecraft:shulker_bullet 5.5 100 5.5 {NoGravity:1b}")
 	srv.RunLine("execute as @e[type=minecraft:shulker_bullet,limit=1] in minecraft:the_nether run tp @s 8.5 70 8.5")
 	servertest.RunTicks(t, srv, 5)
 }
 
-// TestDataMergeSetsAShulkerBulletsFlight merges a bullet's flight fields and
-// reads them back.
 func TestDataMergeSetsAShulkerBulletsFlight(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Carter", servertest.OpsListing(t, "Carter"))

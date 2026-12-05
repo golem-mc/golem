@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// A sculk sensor hears entity_die (frequency 15) when /kill removes a
-// non-living entity, and entity_damage (7) when a mannequin is hurt.
-// vanilla: Entity.kill, LivingEntity.actuallyHurt
 func TestNonLivingKillPostsEntityDie(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
@@ -34,7 +31,6 @@ func TestNonLivingKillPostsEntityDie(t *testing.T) {
 	} {
 		reset()
 		srv.RunLine(`summon ` + tc.kind + ` 0.5 70 0.5 {Tags:[v],NoGravity:1b` + tc.nbt + `}`)
-		// The summon's own vibration must have passed and the sensor cooled.
 		servertest.RunTicks(t, srv, 60)
 		reset()
 		srv.RunLine(`kill @e[tag=v]`)

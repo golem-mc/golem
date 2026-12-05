@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestChestVehiclesPostContainerOpenAndClose: a chest boat and a chest
-// minecart post container_open and container_close at their position; a
-// hopper minecart posts neither.
-// vanilla: AbstractChestBoat.stopOpen, MinecartChest.stopOpen
 func TestChestVehiclesPostContainerOpenAndClose(t *testing.T) {
 	t.Parallel()
 	srv, w := chestCartPlayer(t, "survival", 0)

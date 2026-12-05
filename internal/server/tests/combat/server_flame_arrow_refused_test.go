@@ -6,13 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A flaming arrow whose hurt is refused puts back the burn the body had
-// before the arrow lit it.
-// vanilla: AbstractArrow.onHitEntity
-
-// TestAFlamingArrowInTheHurtCooldownLeavesAMobUnlit hits a cow with a plain
-// fast arrow, then a burning slow one inside the cooldown that the first
-// blow's damage outweighs: the second is refused and lights nothing.
 func TestAFlamingArrowInTheHurtCooldownLeavesAMobUnlit(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)

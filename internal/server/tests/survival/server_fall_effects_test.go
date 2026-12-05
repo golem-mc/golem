@@ -27,8 +27,6 @@ func TestFallResetEffects(t *testing.T) {
 			srv, c, id := servertest.JoinAs(t, cfg, "Faller", servertest.OpsListing(t, "Faller"))
 			servertest.HoldTicks(t, srv)
 
-			// Bank five blocks before applying the effect, then land four
-			// blocks lower so the last step alone could cause damage.
 			c.MoveToGround(0.5, 73, 0.5, false)
 			c.MoveToGround(0.5, 68, 0.5, false)
 			c.ChatCommand("effect give @s " + tc.name + " infinite")

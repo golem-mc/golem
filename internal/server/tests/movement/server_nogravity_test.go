@@ -12,18 +12,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The NoGravity tag: a body the server holds up carries Entity.DATA_NO_GRAVITY
-// on the wire and skips the gravity step in its tick, whether it was summoned
-// with the tag or read back from a world that saved it.
-
-// noGravityIndex is Entity.DATA_NO_GRAVITY's metadata index, the field a
-// client reads to hold a body up rather than predict its fall.
 const noGravityIndex = 5
 
-// TestASummonedNoGravityItemHangsInPlace summons a stick five blocks up with
-// NoGravity and holds it there: the spawn tells the client the body has no
-// gravity at the metadata field, and forty hand-driven ticks leave it at the
-// height the summon named.
 func TestASummonedNoGravityItemHangsInPlace(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -31,8 +21,6 @@ func TestASummonedNoGravityItemHangsInPlace(t *testing.T) {
 
 	srv, c := servertest.Join(t, cfg, "Summoner", servertest.OpsListing(t, "Summoner"))
 
-	// Away from the summoner, so a body that does fall on main lands clear of
-	// the pickup range that would take it off the ground.
 	c.ChatCommand(`summon minecraft:item 5.5 70 5.5 {Item:{id:"minecraft:stick"},NoGravity:1b}`)
 
 	spawned := c.AwaitSpawn(protocol.EntityTypeItem)
@@ -43,7 +31,6 @@ func TestASummonedNoGravityItemHangsInPlace(t *testing.T) {
 		t.Errorf("the item's metadata at index %d = %v, want the no-gravity flag", noGravityIndex, e)
 	}
 
-	// The live loop stopped, the hang is the hand-driven ticks' to hold.
 	srv.StopTick()
 	before := servertest.SoleItemY(t, srv)
 	srv.TickEntities(40)
@@ -52,9 +39,6 @@ func TestASummonedNoGravityItemHangsInPlace(t *testing.T) {
 	}
 }
 
-// TestASummonedNoGravityMobDoesNotFall summons a cow high with NoGravity: the
-// metadata says so and the body hangs where it was summoned under forty
-// hand-driven mob ticks.
 func TestASummonedNoGravityMobDoesNotFall(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -84,10 +68,6 @@ func TestASummonedNoGravityMobDoesNotFall(t *testing.T) {
 	}
 }
 
-// TestANoGravityItemSurvivesASaveAndReload plants an item carrying the tag in
-// a chunk's entity file — the state a vanilla world saves it in — and reads it
-// back: the reload keeps it in the air, and the flag survives the save that
-// writes it out again.
 func TestANoGravityItemSurvivesASaveAndReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -127,8 +107,6 @@ func TestANoGravityItemSurvivesASaveAndReload(t *testing.T) {
 	})
 }
 
-// soleArrowY is the height of the one arrow flying in the overworld, failing
-// the test when the world holds none or more than one.
 func soleArrowY(t *testing.T, srv *server.Server) float64 {
 	t.Helper()
 	arrows := srv.ArrowsInDimension(world.DimensionName)
@@ -138,6 +116,4 @@ func soleArrowY(t *testing.T, srv *server.Server) float64 {
 	return arrows[0].Y
 }
 
-// drownTicks is the underwater conversion's 600 and 300 ticks, and a few for
-// the eyes to go under.
 const drownTicks = 600 + 300 + 5

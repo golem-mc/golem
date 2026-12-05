@@ -10,14 +10,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// forcedThorns is a Thorns level whose 15%-per-level chance passes every
-// roll, so each landed blow draws a retaliation.
 const forcedThorns = 7
 
-// expectThornsShove reads the attacker's own Set Entity Motion after a punch
-// at a wearer standing on +x of it: the thorns' default knockback of 0.4
-// pushes the attacker straight along -x.
-// vanilla: LivingEntity.dealDefaultKnockback
 func expectThornsShove(t *testing.T, srv *server.Server, c *servertest.Client, attackerID int32) {
 	t.Helper()
 	var vx, vz float64
@@ -40,8 +34,6 @@ func expectThornsShove(t *testing.T, srv *server.Server, c *servertest.Client, a
 	}
 }
 
-// TestThornsKnocksBackAPlayerWhoPunchesItsWearer punches a player wearing a
-// chestplate whose Thorns always answers; the puncher is shoved away.
 func TestThornsKnocksBackAPlayerWhoPunchesItsWearer(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalConfig())

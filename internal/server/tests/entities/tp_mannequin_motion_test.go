@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: TeleportCommand.getRelatives, PositionMoveRotation.calculateAbsolute
 func TestTeleportCommandMannequinHorizontalMotion(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, mannequinConfig(), "Watcher")

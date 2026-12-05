@@ -25,12 +25,10 @@ func TestRandomTicksReachTheChunksAroundASpectator(t *testing.T) {
 	}
 }
 
-// vanilla: ChunkMap.forEachBlockTickingChunk, RedStoneOreBlock.randomTick
 func TestRandomTicksRefreshLoadedAndTicketedChunks(t *testing.T) {
 	srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
 	servertest.HoldTicks(t, srv)
 	w := srv.OverworldWorld()
-	// With the seeded dice, one eligible pass reaches the ore in its section.
 	w.SetIntRule(world.RuleRandomTickSpeed, 65536)
 
 	pos := world.ChunkPos{X: 30, Z: -30}

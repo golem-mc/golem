@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// dataGetIs reports whether a /data get answered with the given value.
 func dataGetIs(packets []servertest.PushedPacket, want string) bool {
 	for _, p := range packets {
 		if p.Id != protocol.IDPlaySystemChat {
@@ -21,7 +20,6 @@ func dataGetIs(packets []servertest.PushedPacket, want string) bool {
 	return false
 }
 
-// noGravityIn reads the last NoGravity field among packets' metadata.
 func noGravityIn(t *testing.T, packets []servertest.PushedPacket) (value, sent bool) {
 	t.Helper()
 	for _, p := range packets {
@@ -44,7 +42,6 @@ func noGravityIn(t *testing.T, packets []servertest.PushedPacket) (value, sent b
 	return value, sent
 }
 
-// vanilla: Entity.load, Entity.saveWithoutId
 func TestInvulnerableAndNoGravityRoundTrip(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))

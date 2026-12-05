@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// eggWithData is a spawn egg whose entity_data names typeName and carries data.
 func eggWithData(t *testing.T, egg, typeName string, data nbt.Compound) protocol.ItemStack {
 	t.Helper()
 	typ, ok := registry.EntityTypeID(typeName)
@@ -44,9 +43,6 @@ func dataOf(t *testing.T, srv *server.Server, typeName string) nbt.Compound {
 	return tag.Entries()
 }
 
-// TestASpawnEggAppliesItsEntityData: the egg's entity_data is loaded into the
-// mob, and its id picks the kind over the egg's own.
-// vanilla: EntityType.updateCustomEntityTag, SpawnEggItem.getType
 func TestASpawnEggAppliesItsEntityData(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

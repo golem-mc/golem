@@ -6,15 +6,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// berryPushHealth pushes a mob of kind into a berry bush of the given age and
-// returns its health afterwards.
 func berryPushHealth(t *testing.T, kind string, age string) float64 {
 	t.Helper()
 	return berryHealth(t, kind, age, true)
 }
 
-// berryHealth is berryPushHealth, with the push optional: without it the mob
-// starts inside the bush and stands still.
 func berryHealth(t *testing.T, kind string, age string, push bool) float64 {
 	t.Helper()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Picker")
@@ -36,7 +32,6 @@ func berryHealth(t *testing.T, kind string, age string, push bool) float64 {
 	return hp
 }
 
-// vanilla: SweetBerryBushBlock.entityInside
 func TestAPigPushedThroughARipeBerryBushIsPricked(t *testing.T) {
 	t.Parallel()
 	if hp := berryPushHealth(t, "minecraft:pig", "1"); hp >= 10 {

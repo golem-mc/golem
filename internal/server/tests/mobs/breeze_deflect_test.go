@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// breezeAhead summons a NoAI breeze four blocks along +x from where the
-// projectiles are summoned, and returns its entity ID.
 func breezeAhead(t *testing.T, name string) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), name, servertest.OpsListing(t, name))
@@ -19,7 +17,6 @@ func breezeAhead(t *testing.T, name string) (*server.Server, *servertest.Client,
 	return srv, c, c.AwaitSpawn(protocol.EntityTypeBreeze).EntityID
 }
 
-// breezeHealth is the breeze's health, failing the test once it is gone.
 func breezeHealth(t *testing.T, srv *server.Server, id int32) float64 {
 	t.Helper()
 	hp, ok := srv.MobHealth(id)
@@ -29,9 +26,6 @@ func breezeHealth(t *testing.T, srv *server.Server, id int32) float64 {
 	return hp
 }
 
-// TestAnArrowTurnsBackOffABreeze flies an arrow at a breeze: the breeze
-// takes no hurt, plays its deflect sound, and the arrow flies back the way
-// it came at half its speed.
 func TestAnArrowTurnsBackOffABreeze(t *testing.T) {
 	t.Parallel()
 	srv, c, breeze := breezeAhead(t, "Archer")
@@ -51,8 +45,6 @@ func TestAnArrowTurnsBackOffABreeze(t *testing.T) {
 	if len(arrows) != 1 {
 		t.Fatalf("%d arrows fly, want the one turned back", len(arrows))
 	}
-	// Reversed and halved at the hit, then the air drag of the ticks since:
-	// at most 0.75 back along x, and a few ticks' 0.99 under it.
 	if vx := arrows[0].VX; vx > -0.75*math.Pow(0.99, 25) || vx < -0.75 {
 		t.Errorf("the arrow flies %v along x, want its 1.5 reversed and halved", vx)
 	}

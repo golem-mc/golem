@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestIronGolemStepsOntoABlockWithoutJumping sends an iron golem after a
-// zombie standing on a ledge one block over the floor. The golem's
-// step_height of 1 (vanilla: IronGolem.createAttributes) takes it up the
-// ledge in its stride; a body that read the living 0.6 would jump, and a
-// jump carries its feet well over the ledge top.
 func TestIronGolemStepsOntoABlockWithoutJumping(t *testing.T) {
 	t.Parallel()
 	stone, ok := registry.FindState("minecraft:stone", nil)
@@ -23,7 +18,6 @@ func TestIronGolemStepsOntoABlockWithoutJumping(t *testing.T) {
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
 	srv.SetDayTime(18000) // midnight, whose dark is no daylight burn
 
-	// The ledge: x 1..8 by z -2..2, its top at y 65.
 	for x := int32(1); x <= 8; x++ {
 		for z := int32(-2); z <= 2; z++ {
 			if !srv.SetBlock(x, 64, z, stone) {

@@ -13,12 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestEndermanProjectileDodge checks that projectiles in #minecraft:is_projectile
-// are refused (no burn, Wither or Levitation left behind), llama spit (outside
-// the tag) hurts only when it has a living owner, and arrows/tridents fly on
-// without bouncing or playing a hit sound even when all teleport destinations
-// are blocked.
-// vanilla: Enderman.hurtServer, SmallFireball.onHitEntity, WitherSkull.onHitEntity, ShulkerBullet.onHitEntity, LlamaSpit.onHitEntity, AbstractArrow.onHitEntity, ThrownTrident.onHitEntity
 func TestEndermanProjectileDodge(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -162,8 +156,6 @@ func TestEndermanProjectileDodge(t *testing.T) {
 		})
 	}
 
-	// Block every teleport destination by clamping the world border to a single
-	// column whose floor is covered in water, 4 blocks away from the enderman.
 	water, ok := registry.FindState("minecraft:water", nil)
 	if !ok {
 		t.Fatal("missing minecraft:water block state")

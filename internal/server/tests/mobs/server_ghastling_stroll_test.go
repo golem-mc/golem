@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: HappyGhastAi.initIdleActivity, RandomStroll.getTargetFlyPos, AirAndWaterRandomPos.getPos
 func TestGhastlingStrollRespectsHome(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.HostileTestConfig(), "Ghastkeeper")
@@ -25,8 +24,6 @@ func TestGhastlingStrollRespectsHome(t *testing.T) {
 		return id
 	}
 	forward := spawn(0.5, 0)
-	// This south-facing ghastling is 38 blocks south of home. The restriction
-	// still applies, and the five-block home bias can't bring any forward draw inside.
 	rejected := spawn(12.5, -26)
 
 	servertest.RunTicks(t, srv, 1)

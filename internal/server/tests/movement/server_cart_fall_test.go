@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestMinecartLandingHurtsItsRider: a cart that falls ten blocks hurts the
-// player aboard by the fall past three, cut to a fifth on a hay bale.
-// vanilla: Entity.propagateFallToPassengers
 func TestMinecartLandingHurtsItsRider(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

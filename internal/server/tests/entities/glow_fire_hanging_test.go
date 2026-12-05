@@ -12,10 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// glowFireKinds maps each kind to the shared flags byte its tick leaves set
-// by Glowing:1b,HasVisualFire:1b: hanging entities never run Entity.baseTick,
-// so they show only the glowing bit.
-// vanilla: Entity.load, Entity.saveWithoutId, Entity.setSharedFlagOnFire
 var glowFireKinds = map[string]uint8{
 	"arrow":             protocol.EntityFlagGlowing | protocol.EntityFlagOnFire,
 	"experience_orb":    protocol.EntityFlagGlowing | protocol.EntityFlagOnFire,

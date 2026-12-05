@@ -10,13 +10,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The strider: lava as its floor, the shiver outside the warm blocks, and the
-// saddle and warped fungus on a stick that steer it.
-// vanilla: Strider
-
 const striderSaddleTag = `{equipment:{saddle:{id:"minecraft:saddle",count:1}}}`
 
-// striderWorld joins a player into the mob test world with the tick stopped.
 func striderWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	s, c := servertest.Join(t, servertest.MobTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
@@ -26,7 +21,6 @@ func striderWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	return s, c
 }
 
-// layLava replaces the grass layer under a square with lava.
 func layLava(t *testing.T, srv *server.Server, x0, z0, x1, z1 int32) {
 	t.Helper()
 	lava := servertest.BlockState(t, "minecraft:lava")
@@ -39,8 +33,6 @@ func layLava(t *testing.T, srv *server.Server, x0, z0, x1, z1 int32) {
 	}
 }
 
-// TestAStriderStandsOnLavaAndTakesNoFire: dropped into a lava pool, a strider
-// ends up standing on the surface, half a block above the source, unburnt.
 func TestAStriderStandsOnLavaAndTakesNoFire(t *testing.T) {
 	t.Parallel()
 	srv, _ := striderWorld(t)
@@ -64,8 +56,6 @@ func TestAStriderStandsOnLavaAndTakesNoFire(t *testing.T) {
 	}
 }
 
-// striderSteer summons a saddled strider next to the rider, who holds the item
-// given, and seats the rider.
 func striderSteer(t *testing.T, held string) (*servertest.Client, *server.Server, int32) {
 	t.Helper()
 	srv, c := striderWorld(t)
@@ -105,9 +95,6 @@ func moveVehicle(c *servertest.Client, x, y, z float64, yaw float32) {
 	c.SettleKeeping()
 }
 
-// TestAStriderInWaterTakesDrownDamage: water hurts a strider a point, and the
-// hurt's invulnerability ticks hold off the next one past 5 ticks.
-// vanilla: LivingEntity.aiStep (isSensitiveToWater)
 func TestAStriderInWaterTakesDrownDamage(t *testing.T) {
 	t.Parallel()
 	srv, _ := striderWorld(t)

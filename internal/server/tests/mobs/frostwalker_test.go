@@ -7,12 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// Frost Walker's location_changed effect on a mob, black box.
-// vanilla: LivingEntity.baseTick/checkFallDamage/collectEquipmentChanges,
-// EnchantmentHelper.runLocationChangedEffects, frost_walker.json
-
-// frostWalkerMobServer fills the five-by-five water field around the stone
-// the zombie stands on, holds the loop there, and returns the server.
 func frostWalkerMobServer(t *testing.T, name string) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), name, servertest.OpsListing(t, name))
@@ -43,9 +37,6 @@ func frostWalkerMobServer(t *testing.T, name string) (*server.Server, *servertes
 	return srv, c, zombie
 }
 
-// TestAZombieInFrostWalkerBootsFreezesTheWaterBesideIt: the first tick in
-// the boots freezes the source water around the stone, but not beyond the
-// second level's radius.
 func TestAZombieInFrostWalkerBootsFreezesTheWaterBesideIt(t *testing.T) {
 	t.Parallel()
 	srv, c, zombie := frostWalkerMobServer(t, "Freezer")
@@ -56,7 +47,6 @@ func TestAZombieInFrostWalkerBootsFreezesTheWaterBesideIt(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	servertest.ExpectBlockNamed(t, srv, 6, 63, 5, "minecraft:frosted_ice", nil)
 	servertest.ExpectBlockNamed(t, srv, 4, 63, 5, "minecraft:frosted_ice", nil)
-	// Level 2 reaches four blocks; x=9 is the first source past that radius.
 	if got, water := srv.BlockAt(9, 63, 5), servertest.BlockState(t, "minecraft:water"); got != water {
 		t.Errorf("block at (9, 63, 5) = %d, want the untouched water %d", got, water)
 	}

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: FireworkRocketEntity.dealExplosionDamage
 func TestAFireworkBurstClipsTheShapeOfABottomSlab(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Launcher", func(s *server.Server) {
@@ -36,8 +35,6 @@ func TestAFireworkBurstClipsTheShapeOfABottomSlab(t *testing.T) {
 			if !srv.SetMobNoAI(cow) {
 				t.Fatal("could not freeze the cow")
 			}
-			// The slab starts close enough to the rocket to intercept the
-			// lower burst's rays to both the cow's feet and its midpoint.
 			rocket := srv.SpawnFireworkStackAtAngle(servertest.FireworkStack(0, 1), 0.5, tc.y, z, 0, 0, 0, 0)
 			traffic := readFireworkTraffic(c, srv, 1)
 			if events := traffic.eventsOf(rocket.ID); len(events) != 1 || events[0].Status != protocol.EntityStatusFireworkBurst {
@@ -56,7 +53,6 @@ func TestAFireworkBurstClipsTheShapeOfABottomSlab(t *testing.T) {
 	}
 }
 
-// vanilla: ProjectileUtil.getEntityHitResult
 func TestACrossbowRocketHitsTheNearestBodyAcrossAChunkBorder(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Launcher", func(s *server.Server) {

@@ -9,14 +9,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The polar bear over the wire: neutral until a cub is hurt or a player
-// stands near one, and up on its hind legs before a blow.
-// vanilla: PolarBear
-
 const polarBear = "minecraft:polar_bear"
 
-// polarWorld starts a held world with an op named Slayer standing at
-// (2.5, 64, 0.5).
 func polarWorld(t *testing.T) (*servertest.Client, int32, *server.Server) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig(), servertest.OpsListing(t, "Slayer"))
@@ -41,7 +35,6 @@ func standingOf(srv *server.Server, id int32) bool {
 func TestAnAdultPolarBearHuntsAFox(t *testing.T) {
 	t.Parallel()
 	_, _, srv := polarWorld(t)
-	// Keep the player outside the bear's follow range.
 	bear := srv.SpawnMob(polarBear, 2.5, 64, 24.5)
 	fox := srv.SpawnMob("minecraft:fox", 8.5, 64, 24.5)
 	srv.SetMobNoAI(fox)
@@ -58,8 +51,6 @@ func TestAnAdultPolarBearHuntsAFox(t *testing.T) {
 func TestAPolarBearHuntsAVisibleFoxAcrossAMoat(t *testing.T) {
 	t.Parallel()
 	_, _, srv := polarWorld(t)
-	// Vanilla's nearest-target search does not call TargetGoal.canAttack,
-	// so even a fox beyond a partial path's end becomes a target.
 	for x := int32(-1); x <= 6; x++ {
 		for z := int32(21); z <= 28; z++ {
 			if x >= 2 && x <= 3 && z >= 24 && z <= 25 {
@@ -110,8 +101,6 @@ func TestAnAdultPolarBearAttacksAPlayerNearItsCub(t *testing.T) {
 func TestHurtingACubSendsTheAdultsAfterTheAttacker(t *testing.T) {
 	t.Parallel()
 	c, playerID, srv := polarWorld(t)
-	// The adult sits beyond the 8-block cub reach, so only the alert can
-	// name the player.
 	cub := srv.SpawnMob(polarBear, 3.5, 64, 0.5)
 	srv.SetMobBaby(cub, true)
 	bear := srv.SpawnMob(polarBear, 3.5, 64, 15.5)

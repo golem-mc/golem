@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: Entity.saveAsPassenger, EntityType.loadPassengersRecursive, ServerLevel.tick
 func TestNestedRidersSurviveFrozenChunkReload(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, livingSavedConfig(), "Rider")

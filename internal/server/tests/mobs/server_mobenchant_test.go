@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// meleeVictim stands a zombie holding stack beside a fresh survival player
-// on normal difficulty, where a blow is not scaled, and returns the health
-// the first blow left and the player's fire ticks right after it.
 func meleeVictim(t *testing.T, held protocol.ItemStack) (health float64, fire int) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -36,9 +33,6 @@ func meleeVictim(t *testing.T, held protocol.ItemStack) (health float64, fire in
 	return health, srv.PlayerFire("Target")
 }
 
-// TestAZombiesSwordAddsItsSharpness: Sharpness V adds 0.5*5+0.5 = 3 to the
-// blow before the difficulty scales it.
-// vanilla: Mob.doHurtTarget, EnchantmentHelper.modifyDamage
 func TestAZombiesSwordAddsItsSharpness(t *testing.T) {
 	t.Parallel()
 	sword := servertest.EnchantedStack(t, "minecraft:iron_sword", "minecraft:sharpness", 5)
@@ -52,10 +46,6 @@ func TestAZombiesSwordAddsItsSharpness(t *testing.T) {
 	}
 }
 
-// strikeShoves strikes a player on the ground with the zombie holding sword
-// (after a prior hurt of the given size when opening is positive, which
-// leaves the invulnerability window open) and returns the shoves the player
-// was sent.
 func strikeShoves(t *testing.T, sword protocol.ItemStack, opening float64) [][3]float64 {
 	t.Helper()
 	srv, c := servertest.Dial(t, servertest.HostileTestConfig())
@@ -88,9 +78,6 @@ func strikeShoves(t *testing.T, sword protocol.ItemStack, opening float64) [][3]
 	return out
 }
 
-// TestAZombiesKnockbackSwordShovesAlongItsYaw: the default shove from the
-// zombie and the extra along its facing, folded as a player's blow is.
-// vanilla: Mob.doHurtTarget, LivingEntity.knockback
 func TestAZombiesKnockbackSwordShovesAlongItsYaw(t *testing.T) {
 	t.Parallel()
 	shoves := strikeShoves(t, servertest.EnchantedStack(t, "minecraft:iron_sword", "minecraft:knockback", 2), 0)

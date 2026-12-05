@@ -10,14 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The shove an arrow's hit leaves on a player, watched from the victim's
-// own wire: vanilla runs it along the shaft's horizontal flight rather than
-// away from where the arrow struck, gates the default shove on a whole hurt,
-// and lets a bow's Punch add its own push on top.
-
-// victimShoves reads the shoves the server sends the body with the given
-// entity ID while the next ticks run: the Set Entity Velocity packets whose
-// first field is that body.
 func victimShoves(c *servertest.Client, srv *server.Server, entityID int32, ticks int) [][3]float64 {
 	var out [][3]float64
 	c.ReadTicks(srv, ticks, func(id int32, data []byte) bool {
@@ -35,21 +27,12 @@ func victimShoves(c *servertest.Client, srv *server.Server, entityID int32, tick
 	return out
 }
 
-// TestAnArrowsShoveFollowsItsFlight grazes a player's edge with two arrows
-// fired west: the whole hit's default shove runs west along the flight, with
-// none of the sideways share a push away from the arrow's position would
-// carry, and the second arrow — faster, so it beats the window's last hurt
-// and lands its excess alone — adds no default shove at all.
 func TestAnArrowsShoveFollowsItsFlight(t *testing.T) {
 	t.Parallel()
 	srv, c, victimID := servertest.JoinAs(t, servertest.CombatTestConfig(), "Victim")
 	c.MoveToGround(0.5, 64, 0.5, true)
 	c.Settle()
 
-	// Both arrows fly west past the victim's near edge at z=0.75, so a shove
-	// away from the arrow's position carries a sideways share. The first,
-	// a four, opens the window; the second, a six, tops it and lands its
-	// excess alone.
 	srv.ShootArrow(4.5, 65, 0.75, -2, 0, 0)
 	srv.ShootArrow(4.5, 65, 0.75, -3, 0, 0)
 
@@ -70,9 +53,6 @@ func TestAnArrowsShoveFollowsItsFlight(t *testing.T) {
 	}
 }
 
-// TestAPunchBowAddsItsPushToTheShot checks the second shove a Punch bow
-// leaves: on top of the whole hit's default, Punch II adds its 0.6 a level
-// along the flight and a tenth upward, before travel applies drag and gravity.
 func TestAPunchBowAddsItsPushToTheShot(t *testing.T) {
 	t.Parallel()
 	srv, c, victimID := servertest.JoinAs(t, servertest.CombatTestConfig(), "Victim")

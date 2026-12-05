@@ -36,9 +36,6 @@ func hasSuffixModifier(e servertest.AttrEntry, id string) bool {
 	return false
 }
 
-// A pack enchantment's location_changed attribute effect puts its modifier
-// on the wearer after a block move and follows later equipment changes.
-// vanilla: EnchantmentHelper.runLocationChangedEffects, stopLocationBasedEffects
 func TestPackLocationChangedAttributeFollowsTheBoots(t *testing.T) {
 	const name = "Runner"
 	cfg := servertest.BowTestConfig()
@@ -66,8 +63,6 @@ func TestPackLocationChangedAttributeFollowsTheBoots(t *testing.T) {
 	c.AwaitAttributes(id, servertest.AttrMovementSpeed, on)
 }
 
-// A pack enchantment's tick effect runs every tick on the wearer.
-// vanilla: EnchantmentHelper.tickEffects
 func TestPackTickEffectGlowsTheWearer(t *testing.T) {
 	const name = "Glower"
 	cfg := servertest.BowTestConfig()

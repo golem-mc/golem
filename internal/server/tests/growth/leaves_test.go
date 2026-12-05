@@ -10,18 +10,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The leaves, black-box: the leaf a player places standing persistent at
-// the distance the logs around it make, and the leaf the random ticks rot,
-// its loot's to roll. The decay stops the main loop and drives the passes
-// by hand against a pinned seed, the way the fire's tests do, and the
-// loot's dice are pinned beside the engine's so the roll is one the test
-// knows.
-
-// leafSeed pins the random ticks that visit the leaf.
 const leafSeed = int64(9)
 
-// leafStateProps reads the properties of a leaf state for the test to
-// judge, failing it when the state is not a leaf's.
 func leafStateProps(t *testing.T, state uint16) map[string]string {
 	t.Helper()
 	_, props, ok := registry.BlockStateName(state)
@@ -31,9 +21,6 @@ func leafStateProps(t *testing.T, state uint16) map[string]string {
 	return registry.ParseStateProps(props)
 }
 
-// setLeafBlock lays a leaf block with /setblock and the properties given,
-// the way an operator would set the state exactly, and waits for the
-// update that says it landed.
 func setLeafBlock(t *testing.T, c *servertest.Client, x, y, z int32, overrides map[string]string) uint16 {
 	t.Helper()
 	state, ok := registry.FindState("minecraft:oak_leaves", overrides)
@@ -59,7 +46,6 @@ func setLeafBlock(t *testing.T, c *servertest.Client, x, y, z int32, overrides m
 	return state
 }
 
-// giveLeaves puts oak leaves in the player's hand.
 func giveLeaves(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	leafID, ok := registry.ItemID("minecraft:oak_leaves")
@@ -69,22 +55,14 @@ func giveLeaves(t *testing.T, c *servertest.Client) {
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: leafID, Count: 1})
 }
 
-// TestPlacingLeavesMarksThemPersistent checks the placement: the leaf a
-// player puts down is persistent, and stands at the distance the logs and
-// leaves around the position make — one beside a log, two beside a leaf
-// that a log holds at one, seven in the open — the state the placement's
-// own walk gives.
 func TestPlacingLeavesMarksThemPersistent(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
 
-	// A log to hold leaves at one, laid the way an operator lays one.
 	servertest.Setblock(t, c, 7, 64, 0, "oak_log")
 
 	giveLeaves(t, c)
 
-	// The first leaf goes against the stone top beside the log, and lands
-	// persistent at the distance one the log beside it makes.
 	c.PlaceBlock(6, 63, 0, protocol.FaceTop)
 	c.ExpectBlockAck()
 	props := leafStateProps(t, srv.BlockAt(6, 64, 0))
@@ -95,9 +73,6 @@ func TestPlacingLeavesMarksThemPersistent(t *testing.T) {
 		t.Errorf("the leaf beside the log stands at distance=%s, want 1", props["distance"])
 	}
 
-	// The second goes a step further out, where the first leaf holds it at
-	// two: the distance chains through the leaves, the way the walk out
-	// from a log counts them.
 	c.PlaceBlock(5, 63, 0, protocol.FaceTop)
 	c.ExpectBlockAck()
 	props = leafStateProps(t, srv.BlockAt(5, 64, 0))
@@ -108,8 +83,6 @@ func TestPlacingLeavesMarksThemPersistent(t *testing.T) {
 		t.Errorf("the leaf beside the leaf stands at distance=%s, want 2", props["distance"])
 	}
 
-	// The third goes in the open, where nothing holds it: seven, the
-	// distance the walk cannot better.
 	c.PlaceBlock(3, 63, 0, protocol.FaceTop)
 	c.ExpectBlockAck()
 	props = leafStateProps(t, srv.BlockAt(3, 64, 0))
@@ -121,36 +94,22 @@ func TestPlacingLeavesMarksThemPersistent(t *testing.T) {
 	}
 }
 
-// TestDecayingLeafDropsItsLoot checks the decay end to end: a lone
-// non-persistent leaf at the distance seven nothing holds it back from is
-// what a random tick pass takes, the world left air where it stood, the
-// client told of the block it became, and what its loot table rolled stood
-// up beside it on the wire. The dice are pinned, so the pass's finding of
-// the leaf and the table's roll are both ones the test knows.
 func TestDecayingLeafDropsItsLoot(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
 
-	// The main loop stopped, the engine's dice pinned to the test's seed.
 	srv.StopTick()
 	servertest.SeedPhysics(t, srv, leafSeed)
 
-	// A lone leaf, set the way an operator sets a state exactly:
-	// non-persistent, at the default seven, nothing around to hold it.
 	leaf := setLeafBlock(t, c, 5, 64, 0, map[string]string{"persistent": "false"})
 	if props := leafStateProps(t, leaf); props["distance"] != "7" {
 		t.Fatalf("the registry's non-persistent oak leaf stands at distance=%s, want 7", props["distance"])
 	}
 
-	// The loot's dice pinned before the passes run, so the roll the decay
-	// makes is the seed's.
 	srv.LootSequenceSeed("minecraft:blocks/oak_leaves", 123)
 
-	// The passes, driven by hand: the leaf rots the first pass that lands
-	// on it, and the passes after that find air.
 	srv.TickRandomTicks(20000)
 
-	// The world says air, and the client was told.
 	if got := srv.BlockAt(5, 64, 0); got != 0 {
 		t.Fatalf("the leaf after the passes = %d, want 0 (air)", got)
 	}
@@ -162,9 +121,6 @@ func TestDecayingLeafDropsItsLoot(t *testing.T) {
 		t.Errorf("block state after the decay = %d, want 0 (air)", got.State)
 	}
 
-	// What the loot table rolled for the leaf, read off the wire: with the
-	// dice pinned, exactly what the seed gives, which for this one is the
-	// sapling the table's low chance turned up.
 	var drops []protocol.ItemStack
 	servertest.CollectDropsTicks(c, srv, 0, func(stack protocol.ItemStack) bool {
 		drops = append(drops, stack)
@@ -182,11 +138,6 @@ func TestDecayingLeafDropsItsLoot(t *testing.T) {
 	}
 }
 
-// TestWaterloggedLeafUpdatesItsDistanceAndDecays checks that a waterlogged
-// leaf is not spent on its water visit: with the log beside it gone, its
-// distance tick recomputes seven the way a dry leaf's does, and the random
-// ticks then rot it. A drain that takes the visit for the fluid's alone
-// leaves the leaf at its old distance forever.
 func TestWaterloggedLeafUpdatesItsDistanceAndDecays(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -194,8 +145,6 @@ func TestWaterloggedLeafUpdatesItsDistanceAndDecays(t *testing.T) {
 	srv.StopTick()
 	srv.SetPhysicsSeed(leafSeed)
 
-	// A log with a waterlogged non-persistent leaf beside it, set the way
-	// an operator sets a state exactly.
 	servertest.Setblock(t, c, 6, 64, 0, "oak_log")
 	leaf := setLeafBlock(t, c, 5, 64, 0, map[string]string{
 		"distance": "1", "persistent": "false", "waterlogged": "true",
@@ -204,7 +153,6 @@ func TestWaterloggedLeafUpdatesItsDistanceAndDecays(t *testing.T) {
 		t.Fatalf("the leaf is waterlogged=%s, want true", props["waterlogged"])
 	}
 
-	// The log goes, and the leaf's distance tick recomputes it.
 	servertest.Setblock(t, c, 6, 64, 0, "air")
 	srv.TickPhysics(6)
 	props := leafStateProps(t, srv.BlockAt(5, 64, 0))
@@ -215,8 +163,6 @@ func TestWaterloggedLeafUpdatesItsDistanceAndDecays(t *testing.T) {
 		t.Errorf("the leaf is waterlogged=%s, want true", props["waterlogged"])
 	}
 
-	// At seven the random ticks rot it, as they rot a dry leaf — and the
-	// water it held stays behind, the fluid vanilla's removeBlock writes.
 	srv.TickRandomTicks(20000)
 	name, _, ok := registry.BlockStateName(srv.BlockAt(5, 64, 0))
 	if !ok || name != "minecraft:water" {

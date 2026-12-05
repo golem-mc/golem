@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: MinecraftServer.updateMobSpawningFlags, ServerChunkCache.tickChunks
 func TestMonsterSpawningFlagsStayLatched(t *testing.T) {
 	t.Parallel()
 	for _, refresh := range []string{"monster rule", "difficulty", "same-value packet"} {
@@ -33,12 +32,9 @@ func TestMonsterSpawningFlagsStayLatched(t *testing.T) {
 			}
 			srv.SetSpawning(true)
 			servertest.RunTicks(t, srv, 300)
-			// The flat stone fixture has no grass, water or caves: only the
-			// monster category can spawn here, on the dark surface.
 			if mobs := srv.Mobs(); len(mobs) != 0 {
 				t.Fatalf("spawn_mobs alone refreshed the enemy flag: %d mobs", len(mobs))
 			}
-			// The command refuses an unchanged value before writing the rule.
 			c.ChatCommand("gamerule spawn_monsters true")
 			c.Settle()
 			servertest.RunTicks(t, srv, 50)

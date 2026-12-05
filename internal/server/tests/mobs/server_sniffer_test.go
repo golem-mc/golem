@@ -36,7 +36,6 @@ func snifferEggWorld(t *testing.T, under string) (*server.Server, *servertest.Cl
 func TestASnifferEggOnMossCracksAndHatchesABaby(t *testing.T) {
 	t.Parallel()
 	srv, c := snifferEggWorld(t, "minecraft:moss_block")
-	// The client reads its packets so the keep-alive exchange is answered.
 	c.ReadTicks(srv, 4300, func(int32, []byte) bool { return false })
 	if got := snifferEggHatch(t, srv); got != "1" {
 		t.Fatalf("hatch at 4300 ticks = %s, want 1", got)
@@ -45,7 +44,6 @@ func TestASnifferEggOnMossCracksAndHatchesABaby(t *testing.T) {
 	if registry.BlockOf(srv.BlockAt(2, 64, 2)) != registry.BlockAir {
 		t.Fatal("the egg is still standing at 12900 ticks")
 	}
-	// The hatch tick is jittered, so the baby may have wandered off the block centre.
 	for _, m := range srv.Mobs() {
 		if m.Kind == sniffer && m.Baby && math.Abs(m.X-2.5) < 12 && math.Abs(m.Z-2.5) < 12 {
 			return

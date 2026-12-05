@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Projectile.applyOnProjectileSpawned, AbstractArrow.onHitEntity
 func TestBowShotIgnitesItsTargetWithFlameOnBowOrArrow(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

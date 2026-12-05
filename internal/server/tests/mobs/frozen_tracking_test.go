@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: ServerLevel.tick, ChunkMap.tick, ServerEntity.sendChanges
 func TestFrozenPigSendsMovementBetweenSteps(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -18,7 +17,6 @@ func TestFrozenPigSendsMovementBetweenSteps(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	srv.RunLine("tick freeze")
 	srv.RunLine("fill -4 179 -1 4 179 1 smooth_stone")
-	// A small lift separates the tracking test from how level travel sets OnGround.
 	srv.RunLine(`summon pig -0.1 180 0.5 {OnGround:1b,Motion:[0.45d,0.004d,0d]}`)
 	pig := c.AwaitSpawn(protocol.EntityTypePig)
 	baseX := pig.X
@@ -57,8 +55,6 @@ func TestFrozenPigSendsMovementBetweenSteps(t *testing.T) {
 		return got
 	}
 
-	// Pig tracking starts at gate 0 and repeats every three server ticks.
-	// Put each game step on a gate so post-physics tracking would send too early.
 	read(3)
 	for i, want := range []struct {
 		x, vx    float64

@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestMiddleClickingAnEntityPicksItsItem sends Pick Item From Entity at each
-// kind of body in reach and reads the item that lands in a creative hand.
-// vanilla: Entity.getPickResult
 func TestMiddleClickingAnEntityPicksItsItem(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.EggPlayer(t, "creative", "Picker", "minecraft:pig_spawn_egg", 1)
@@ -38,9 +35,6 @@ func TestMiddleClickingAnEntityPicksItsItem(t *testing.T) {
 	}
 }
 
-// TestAPickOutOfReachGivesNothing sends a pick at a cow far away, then one at
-// a sheep beside the player: the first answer is the sheep's egg.
-// vanilla: ServerGamePacketListenerImpl.handlePickItemFromEntity
 func TestAPickOutOfReachGivesNothing(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.EggPlayer(t, "creative", "Picker", "minecraft:pig_spawn_egg", 1)

@@ -13,24 +13,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mace's smash attack: a blow struck after a fall of more than a block
-// and a half. vanilla: MaceItem
-
-// maceSwingRecovered is the count of ticks a mace's swing has wound all the
-// way back up at: its attack speed of 0.6 a second spends 33 and a third.
 const maceSwingRecovered = 34
 
-// smashFixture is a mace-wielding attacker with its swing wound up, a
-// watcher two blocks past the victim, and a still iron golem at (4.5, 64,
-// 5.5) for the victim: a hundred health and no armour, so the blow's damage
-// reads straight off its health.
 func smashFixture(t *testing.T) (srv *server.Server, attacker, watcher *servertest.Client, golem int32) {
 	t.Helper()
 	srv, attacker, watcher, golem, _ = smashFixtureOn(t, servertest.CombatTestConfig())
 	return srv, attacker, watcher, golem
 }
 
-// smashFixtureOn is smashFixture on cfg, also returning the connector.
 func smashFixtureOn(t *testing.T, cfg *config.Config) (srv *server.Server, attacker, watcher *servertest.Client, golem int32, connect func() *servertest.Client) {
 	t.Helper()
 	srv, attacker, watcher, connect = feedbackFixtureOn(t, cfg)
@@ -50,8 +40,6 @@ func smashFixtureOn(t *testing.T, cfg *config.Config) (srv *server.Server, attac
 	return srv, attacker, watcher, golem, connect
 }
 
-// fallSixOnto drops the attacker six blocks, a step at a time, to y=66 by
-// the golem's head, and swings at it there, still in the air.
 func fallSixOnto(t *testing.T, srv *server.Server, attacker *servertest.Client, target int32) {
 	t.Helper()
 	attacker.MoveToGround(2.5, 72, 5.5, false)
@@ -70,9 +58,6 @@ func TestAMaceSmashAddsTheFallToTheBlow(t *testing.T) {
 	srv, attacker, _, golem := smashFixture(t)
 	fallSixOnto(t, srv, attacker, golem)
 
-	// The fist's one and the mace's five, plus twelve for the first three
-	// blocks and two apiece for the next three, all half again for the
-	// critical: (6 + 18) * 1.5.
 	health, ok := srv.MobHealth(golem)
 	if !ok {
 		t.Fatal("the golem is gone")
@@ -81,8 +66,6 @@ func TestAMaceSmashAddsTheFallToTheBlow(t *testing.T) {
 		t.Errorf("the golem's health after the smash = %v, want %v", health, want)
 	}
 
-	// The smash spent the fall: the rest of the way down to the ground is
-	// two blocks, inside the safe three, so the landing hurts nothing.
 	if got := srv.PlayerFallDistance("Fencer"); got != 0 {
 		t.Errorf("the fall left after the smash = %v, want 0", got)
 	}
@@ -102,8 +85,6 @@ func TestAShortFallIsNoSmash(t *testing.T) {
 	attacker.Attack(golem)
 	attacker.Settle()
 
-	// A one-block fall is a critical but no smash: 6 * 1.5, and the fall
-	// is kept.
 	health, _ := srv.MobHealth(golem)
 	if want := 100.0 - 9; math.Abs(health-want) > 1e-6 {
 		t.Errorf("the golem's health after a short fall's blow = %v, want %v", health, want)
@@ -155,8 +136,6 @@ func TestAMaceSmashPushesTheBodiesAround(t *testing.T) {
 	if !dust {
 		t.Error("the watcher saw no smash dust")
 	}
-	// Two blocks off a heavy smash: (3.5 - 2) * 0.7 * 2 along the offset,
-	// and 0.7 up added to the resting fall speed.
 	if !pushed {
 		t.Fatal("the watcher two blocks from the victim was not pushed")
 	}
@@ -165,9 +144,6 @@ func TestAMaceSmashPushesTheBodiesAround(t *testing.T) {
 	}
 }
 
-// TestAMaceSmashSparesTheAttackersPets checks the smash's push leaves a
-// wolf the attacker tamed where an untamed one as near is thrown.
-// vanilla: MaceItem.knockbackPredicate, TamableAnimal.considersEntityAsAlly
 func TestAMaceSmashSparesTheAttackersPets(t *testing.T) {
 	t.Parallel()
 	srv, attacker, _, golem := smashFixture(t)
@@ -193,8 +169,6 @@ func TestAMaceSmashSparesTheAttackersPets(t *testing.T) {
 	}
 }
 
-// soundMaceSmashHeavy is the sound of a smash after a fall past five blocks
-// onto a victim on the ground.
 const soundMaceSmashHeavy = "minecraft:item.mace.smash_ground_heavy"
 
 func TestAMaceSmashLandsOnAPlayer(t *testing.T) {
@@ -215,13 +189,9 @@ func TestAMaceSmashLandsOnAPlayer(t *testing.T) {
 	watcher.Settle()
 	fallSixOnto(t, srv, attacker, watcher.PlayerEntityID)
 
-	// The struck player's pet is spared the push, as the attacker's is.
-	// vanilla: MaceItem.knockbackPredicate
 	if vx, vy, vz, _ := srv.MobVelocity(pet); math.Abs(vx)+math.Abs(vy)+math.Abs(vz) > 1e-9 {
 		t.Errorf("the struck player's wolf was pushed at (%v, %v, %v), want none", vx, vy, vz)
 	}
-	// (6 + 18) * 1.5 is past the twenty health a plain critical's nine
-	// would leave eleven of.
 	if got := srv.PlayerHealth("Watcher"); got > 0 {
 		t.Errorf("the struck player's health after the smash = %v, want none left", got)
 	}
@@ -234,8 +204,6 @@ func TestAMaceSmashLandsOnAPlayer(t *testing.T) {
 	})
 }
 
-// smashDust is the block the smash's dust event names, or ok false when the
-// watcher saw none.
 func smashDust(watcher *servertest.Client) (x, y, z int32, ok bool) {
 	watcher.SettleAndCollect(func(id int32, data []byte) {
 		r := protocol.NewReader(data)
@@ -336,8 +304,6 @@ func TestWindBurstMaceLaunchesTheAttacker(t *testing.T) {
 	}
 }
 
-// breachStrike swings the held stack once at the mob and returns what its
-// health lost. The swing is wound up before and spent by the blow.
 func breachStrike(t *testing.T, srv *server.Server, attacker *servertest.Client, held protocol.ItemStack, mob int32) float64 {
 	t.Helper()
 	srv.GiveSlot("Fencer", player.HotbarSlot, held)
@@ -381,16 +347,12 @@ func TestABreachMaceMakesArmourLessEffective(t *testing.T) {
 	plain := protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:mace"), Count: 1}
 	breach := servertest.EnchantedStack(t, "minecraft:mace", "minecraft:breach", 4)
 
-	// Full iron is 15 armour points on the zombie's natural 2: 17 less
-	// 6/2 gives 0.56, so 6 * (1 - 0.56) = 2.64 plain, and with Breach IV the
-	// fraction 0.56 - 0.6 clamps to nothing, so the whole 6 lands.
 	if got := breachStrike(t, srv, attacker, plain, armoured[0]); math.Abs(got-2.64) > 1e-4 {
 		t.Errorf("the plain mace's blow on the armoured zombie = %v, want 2.64", got)
 	}
 	if got := breachStrike(t, srv, attacker, breach, armoured[1]); math.Abs(got-6) > 1e-4 {
 		t.Errorf("the Breach IV mace's blow on the armoured zombie = %v, want 6", got)
 	}
-	// No armour at all: the delta clamps to nothing.
 	a := breachStrike(t, srv, attacker, plain, golems[0])
 	b := breachStrike(t, srv, attacker, breach, golems[1])
 	if math.Abs(a-b) > 1e-6 || math.Abs(a-6) > 1e-4 {
@@ -398,7 +360,6 @@ func TestABreachMaceMakesArmourLessEffective(t *testing.T) {
 	}
 }
 
-// blockDust collects the block-particle bursts in watcher's stream as counts.
 func blockDust(watcher *servertest.Client) (counts []int32) {
 	watcher.SettleAndCollect(func(id int32, data []byte) {
 		if id != protocol.IDPlayLevelParticles {

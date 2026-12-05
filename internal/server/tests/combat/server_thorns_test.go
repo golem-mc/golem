@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// thornsWearer gives a player a Thorns III chestplate in the off hand, where
-// the armour's own wear never reaches it and only the thorns' cost shows, and
-// a diamond suit on so a long fight leaves them standing.
 func thornsWearer(t *testing.T, srv *server.Server, name string) {
 	t.Helper()
 	srv.GiveSlot(name, player.OffHandSlot, servertest.EnchantedStack(t, "minecraft:diamond_chestplate", "minecraft:thorns", 3))
@@ -32,9 +29,6 @@ func thornsWearer(t *testing.T, srv *server.Server, name string) {
 	}
 }
 
-// TestThornsHurtsAPlayerWhoPunchesItsWearer punches a Thorns III wearer
-// until the thorns answer (a 45% chance per landed hit): the puncher loses
-// one to five health and the chestplate two durability, no more.
 func TestThornsHurtsAPlayerWhoPunchesItsWearer(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalConfig())
@@ -57,7 +51,6 @@ func TestThornsHurtsAPlayerWhoPunchesItsWearer(t *testing.T) {
 	for hits := 0; hits < 60 && srv.PlayerHealth("Brute") >= 20; hits++ {
 		servertest.AwaitFullSwing(t, srv, "Brute")
 		attacker.Send(protocol.IDPlayAttackIn, func(b *protocol.Buffer) { b.PutVarInt(knightID) })
-		// The window the hit opened on the wearer must run out before the next.
 		since := srv.TicksRun()
 		servertest.UntilTicks(t, srv, 200, "condition", func() bool { return srv.TicksRun() >= since+12 })
 	}
@@ -70,8 +63,6 @@ func TestThornsHurtsAPlayerWhoPunchesItsWearer(t *testing.T) {
 	}
 }
 
-// TestThornsHurtsAMobThatHitsItsWearer lets a zombie hit a Thorns III wearer
-// until the thorns answer; the zombie loses one to five health.
 func TestThornsHurtsAMobThatHitsItsWearer(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Knight")
@@ -93,9 +84,6 @@ func TestThornsHurtsAMobThatHitsItsWearer(t *testing.T) {
 	}
 }
 
-// TestAMobKilledByThornsCreditsItsWearer leaves a zombie half a heart: the
-// first thorns hit kills it, and the wearer is paid the zombie's five
-// experience as for a kill of their own.
 func TestAMobKilledByThornsCreditsItsWearer(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Knight")
@@ -122,8 +110,6 @@ func TestAMobKilledByThornsCreditsItsWearer(t *testing.T) {
 	}
 }
 
-// TestThornsHurtsAProjectileShooter checks retaliation against the owner,
-// rather than the projectile, and the unenchanted equipment control.
 func TestThornsHurtsAProjectileShooter(t *testing.T) {
 	for _, projectile := range []string{"arrow", "trident", "mob arrow"} {
 		for _, enchanted := range []bool{false, true} {
@@ -153,7 +139,6 @@ func TestThornsHurtsAProjectileShooter(t *testing.T) {
 				for shots := 0; shots < 40 && !answered; shots++ {
 					victim.MoveToGround(4.5, 64, 0.5, true)
 					victim.Settle()
-					// Heal between shots so all forty can land on the same wearer.
 					srv.SetHealth("Knight", 20)
 					switch projectile {
 					case "arrow":

@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LayeredCauldronBlock.entityInside, PowderSnowBlock.entityInside
 func TestBurningBodyPutOutInCauldron(t *testing.T) {
 	blocks := []struct {
 		name     string

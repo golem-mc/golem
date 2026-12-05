@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: AbstractContainerMenu.broadcastChanges, ContainerEntity
 func TestTwoPlayersSeeEachOthersVehicleCargoChanges(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"minecraft:chest_minecart", "minecraft:oak_chest_boat", "minecraft:hopper_minecart"} {
@@ -47,12 +46,10 @@ func TestTwoPlayersSeeEachOthersVehicleCargoChanges(t *testing.T) {
 			alice.ExpectClickResult(map[int16]protocol.ItemStack{slot: diamonds}, protocol.ItemStack{})
 			bob.AwaitWindowSlot(slot, diamonds)
 
-			// Bob takes the stack back out; Alice sees his change too.
 			bob.Click(slot, 0, protocol.ClickModePickup)
 			bob.ExpectClickResult(map[int16]protocol.ItemStack{slot: {}}, diamonds)
 			alice.AwaitWindowSlot(slot, protocol.ItemStack{})
 
-			// A paint drag changes multiple cargo slots through a separate path.
 			bob.Click(-999, 0, protocol.ClickModeDrag)
 			bob.Drain()
 			bob.Click(0, 1, protocol.ClickModeDrag)
@@ -71,7 +68,6 @@ func TestTwoPlayersSeeEachOthersVehicleCargoChanges(t *testing.T) {
 	}
 }
 
-// vanilla: HopperBlockEntity.ejectItems, AbstractContainerMenu.broadcastChanges
 func TestHopperTransferSyncsTwoVehicleViewers(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"minecraft:chest_minecart", "minecraft:oak_chest_boat"} {
@@ -116,8 +112,6 @@ func TestHopperTransferSyncsTwoVehicleViewers(t *testing.T) {
 			alice.AwaitWindowSlot(0, one)
 			bob.AwaitWindowSlot(0, one)
 
-			// Bob closes the vehicle menu and opens a separate chest; the next
-			// hopper transfer must update only Alice and never send to Bob.
 			bob.CloseWindow()
 			bob.MoveToGround(2.5, 64, 1.5, true)
 			bob.Settle()

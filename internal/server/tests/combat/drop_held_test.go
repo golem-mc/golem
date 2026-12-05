@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestDroppingTheHeldItemSwingsForOthersAndResetsTheCooldown drops one of two
-// swords with Q: a watcher sees the dropper's main arm swing, the dropper
-// (whose client swung on its own) is sent none, and the next blow starts
-// recharging from nothing, as it does after Q on an empty hand.
-// vanilla: ServerPlayer.drop, LivingEntity.drop
 func TestDroppingTheHeldItemSwingsForOthersAndResetsTheCooldown(t *testing.T) {
 	t.Parallel()
 	srv, watcher := servertest.Join(t, servertest.CombatTestConfig(), "Watcher")
@@ -42,7 +37,6 @@ func TestDroppingTheHeldItemSwingsForOthersAndResetsTheCooldown(t *testing.T) {
 	}
 	c.ExpectNoneWithinTicks(srv, 5, servertest.PacketIs(protocol.IDPlaySwingAnimation))
 
-	// Q on the hand the second sword leaves empty still resets the cooldown.
 	c.DropKey(false)
 	c.Settle()
 	servertest.RunTicks(t, srv, 5)

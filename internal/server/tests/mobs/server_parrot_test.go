@@ -13,8 +13,6 @@ import (
 
 const parrotType = "minecraft:parrot"
 
-// parrotScene joins a survival player holding `held` at (0.5, 64, 0.5) with
-// the loop held.
 func parrotScene(t *testing.T, held string, count int32) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), func(s *server.Server) {
@@ -28,10 +26,6 @@ func parrotScene(t *testing.T, held string, count int32) (*server.Server, *serve
 	return srv, c
 }
 
-// TestSeedsTameAParrotAndTheOwnerSitsIt: seeds are spent one a click, each
-// showing smoke or hearts, until the parrot is the player's; the owner's next
-// click toggles sitting.
-// vanilla: Parrot.mobInteract
 func TestSeedsTameAParrotAndTheOwnerSitsIt(t *testing.T) {
 	t.Parallel()
 	srv, c := parrotScene(t, "minecraft:wheat_seeds", 64)
@@ -71,8 +65,6 @@ func TestSeedsTameAParrotAndTheOwnerSitsIt(t *testing.T) {
 	}
 }
 
-// perchedParrot tames a parrot at the player's feet, sets its variant, and
-// runs the loop until it has landed on the shoulder.
 func perchedParrot(t *testing.T, srv *server.Server, variant int) int32 {
 	t.Helper()
 	id := srv.SpawnMobSeeded(parrotType, 0.5, 64, 0.5, 2)
@@ -87,10 +79,6 @@ func perchedParrot(t *testing.T, srv *server.Server, variant int) int32 {
 	return id
 }
 
-// TestATamedParrotLandsOnItsOwnersShoulder: a tamed standing parrot meeting
-// its owner leaves the world once its 100-tick cooldown ran, and the owner's
-// left shoulder carries its variant.
-// vanilla: LandOnOwnersShoulderGoal, ShoulderRidingEntity.setEntityOnShoulder
 func TestATamedParrotLandsOnItsOwnersShoulder(t *testing.T) {
 	t.Parallel()
 	srv, _ := parrotScene(t, "minecraft:air", 0)
@@ -114,9 +102,6 @@ func TestATamedParrotLandsOnItsOwnersShoulder(t *testing.T) {
 	}
 }
 
-// TestHurtingTheOwnerDropsTheShoulderParrot: a blow to the owner puts the
-// parrot back into the world, tame to them, once it has sat a second.
-// vanilla: ServerPlayer.removeEntitiesOnShoulder
 func TestHurtingTheOwnerDropsTheShoulderParrot(t *testing.T) {
 	t.Parallel()
 	srv, _ := parrotScene(t, "minecraft:air", 0)
@@ -136,9 +121,6 @@ func TestHurtingTheOwnerDropsTheShoulderParrot(t *testing.T) {
 	}
 }
 
-// TestAShoulderParrotSurvivesRejoining: the perched parrot is saved with the
-// player as ShoulderEntityLeft and is on the shoulder again after a rejoin.
-// vanilla: ServerPlayer.addAdditionalSaveData
 func TestAShoulderParrotSurvivesRejoining(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -162,8 +144,6 @@ func TestAShoulderParrotSurvivesRejoining(t *testing.T) {
 	}
 }
 
-// shoulderField reads metadata packets for the player until one carries the
-// shoulder field at index, and returns its value (variant+1, 0 for free).
 func shoulderField(t *testing.T, c *servertest.Client, entityID int32, index uint8) int32 {
 	t.Helper()
 	for {
@@ -175,9 +155,6 @@ func shoulderField(t *testing.T, c *servertest.Client, entityID int32, index uin
 	}
 }
 
-// TestShoulderMetadataIsSentOnLandingAndDrop: the owner's client is told the
-// variant plus one at index 19 when the parrot lands, and 0 after the drop.
-// vanilla: Player.DATA_SHOULDER_PARROT_LEFT
 func TestShoulderMetadataIsSentOnLandingAndDrop(t *testing.T) {
 	t.Parallel()
 	srv, c := parrotScene(t, "minecraft:air", 0)
@@ -192,7 +169,6 @@ func TestShoulderMetadataIsSentOnLandingAndDrop(t *testing.T) {
 	}
 }
 
-// shoulderSoundScene perches a parrot and drains its world sounds before listening.
 func shoulderSoundScene(t *testing.T, silent bool) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := parrotScene(t, "minecraft:air", 0)
@@ -218,11 +194,9 @@ func shoulderSoundScene(t *testing.T, silent bool) (*server.Server, *servertest.
 func TestAShoulderParrotImitatesNearbyMobs(t *testing.T) {
 	t.Parallel()
 	srv, c := shoulderSoundScene(t, false)
-	// The zombie's box intersects the inflated player box although its centre is over 20 blocks away.
 	id := srv.SpawnMob("minecraft:zombie", 21, 64, 0.5)
 	srv.SetMobNoAI(id)
 	srv.SetDayTime(18000)
-	// Imitation has a 1/200 shoulder roll followed by a 1/2 nearby-mob roll.
 	if !c.ReadTicks(srv, 3000, func(id int32, data []byte) bool {
 		if id != protocol.IDPlaySoundEffect {
 			return false

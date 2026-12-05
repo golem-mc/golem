@@ -6,7 +6,6 @@ import (
 
 const diamondMannequinEquipment = `head:{id:"diamond_helmet"},chest:{id:"diamond_chestplate"},legs:{id:"diamond_leggings"},feet:{id:"diamond_boots"}`
 
-// vanilla: LivingEntity.getDamageAfterArmorAbsorb, CombatRules.getDamageAfterAbsorb
 func TestAMannequinsEquipmentReducesDamage(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

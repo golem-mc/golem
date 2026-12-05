@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A mob whose waypoint_transmit_range is above 0 is a transmitter on every
-// player's locator bar, and untracks when the range drops back to 0.
-// vanilla: LivingEntity.isTransmittingWaypoint, onAttributeUpdated
 func TestAMobWithATransmitRangeIsOnTheLocatorBar(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
@@ -36,8 +33,6 @@ func TestAMobWithATransmitRangeIsOnTheLocatorBar(t *testing.T) {
 			t.Fatalf("no waypoint operation %d for the pig within 5 ticks", op)
 		}
 	}
-	// once also fails on a second send of the same operation one tick later.
-	// It is not used where the next operation may arrive in that tick.
 	once := func(op int32) {
 		t.Helper()
 		waypoint(op)
@@ -45,8 +40,6 @@ func TestAMobWithATransmitRangeIsOnTheLocatorBar(t *testing.T) {
 	}
 	once(protocol.WaypointTrack)
 
-	// The pig keeps transmitting while the bar is switched off or the
-	// receiver's range is zeroed: one untrack, then one track on restoring.
 	srv.SetGameRule("locator_bar", false)
 	once(protocol.WaypointUntrack)
 	srv.SetGameRule("locator_bar", true)
@@ -56,12 +49,10 @@ func TestAMobWithATransmitRangeIsOnTheLocatorBar(t *testing.T) {
 	c.ChatCommand("attribute Keeper minecraft:waypoint_receive_range base set 60000000")
 	once(protocol.WaypointTrack)
 
-	// A new icon arrives as an untrack and a track.
 	c.ChatCommand("waypoint modify @e[type=minecraft:pig,limit=1] color hex FF0000")
 	waypoint(protocol.WaypointUntrack)
 	waypoint(protocol.WaypointTrack)
 
-	// The icon is saved with the mob, and the mob is on /waypoint list.
 	c.ChatCommand("data get entity @e[type=minecraft:pig,limit=1] locator_bar_icon.color")
 	servertest.AwaitSystemChatSaying(t, c, "commands.data.entity.query")
 	c.ChatCommand("waypoint list")

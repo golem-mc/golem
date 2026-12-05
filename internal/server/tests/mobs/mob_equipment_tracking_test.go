@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: ServerEntity.sendPairingData, LivingEntity.collectEquipmentChanges
 func TestMobSaddleEquipmentTracking(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Smith"))
@@ -70,7 +69,6 @@ func TestMobSaddleEquipmentTracking(t *testing.T) {
 	check("removal", false, protocol.ItemStack{})
 }
 
-// vanilla: LivingEntity.collectEquipmentChanges, ServerEntity.sendPairingData
 func TestMobEquipmentTickUpdatesEveryWatcher(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Smith"))

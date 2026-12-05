@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: LivingEntity.readAdditionalSaveData, EntityEquipment.setAll
 func TestGenericMobEquipmentSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// zombieVillagerHealth runs a zombie at night against a NoAI villager nine
-// blocks away in a barrier pen for 200 ticks and returns the villager's health.
-// vanilla: NearestAttackableTargetGoal, TargetingConditions.test
 func zombieVillagerHealth(t *testing.T, wall, invisible bool) float64 {
 	t.Helper()
 	cfg := servertest.MobTestConfig()

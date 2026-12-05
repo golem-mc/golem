@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestFeedingABabyCowSendsGrowthParticles: a fed calf sparkles with one
-// happy_villager on every fourth of the forty ticks after the feeding.
-// vanilla: AgeableMob.ageUp, AgeableMob.aiStep
 func TestFeedingABabyCowSendsGrowthParticles(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Grower", "minecraft:wheat", 64,

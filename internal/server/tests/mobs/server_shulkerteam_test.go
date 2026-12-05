@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// shulkerGuarded stands a shulker 40 blocks from the player with a zombie
-// three blocks from it, and returns their entity IDs.
 func shulkerGuarded(t *testing.T, team bool) (srv *server.Server, shulker, zombie int32) {
 	t.Helper()
 	srv, _, y := shulkerTests(t)
@@ -25,9 +23,6 @@ func shulkerGuarded(t *testing.T, team bool) (srv *server.Server, shulker, zombi
 	return srv, shulker, zombie
 }
 
-// TestATeamedShulkerTurnsOnAnEnemyMob: a shulker on a team hunts the monsters
-// near it, one that is on no team of its own included.
-// vanilla: Shulker.ShulkerDefenseAttackGoal
 func TestATeamedShulkerTurnsOnAnEnemyMob(t *testing.T) {
 	t.Parallel()
 	srv, shulker, zombie := shulkerGuarded(t, true)
@@ -40,9 +35,6 @@ func TestATeamedShulkerTurnsOnAnEnemyMob(t *testing.T) {
 	t.Errorf("the teamed shulker's target is %d, want the zombie %d", srv.MobTargetID(shulker), zombie)
 }
 
-// TestAShulkerSparesAPlayerOnItsTeam: a player on the shulker's team is not
-// its target.
-// vanilla: TargetingConditions.test, Entity.isAlliedTo
 func TestAShulkerSparesAPlayerOnItsTeam(t *testing.T) {
 	t.Parallel()
 	srv, _, y := shulkerTests(t)

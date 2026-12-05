@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// batTestType is the entity type ID of the bat.
 func batTestType(t *testing.T) int32 {
 	t.Helper()
 	id, ok := registry.EntityTypeID("minecraft:bat")
@@ -18,12 +17,6 @@ func batTestType(t *testing.T) int32 {
 	return id
 }
 
-// TestABatIsToldHangingAndWakesForAPlayerWithinFourBlocks hangs a bat under a
-// stone block, checks its spawn carries the resting bit of its flags byte
-// (the byte at index 16, which the harness reads as the golem flags), keeps
-// the player out of its four blocks while it stays asleep, then walks the
-// player in and expects the cleared bit and the takeoff level event.
-// vanilla: Bat.customServerAiStep
 func TestABatIsToldHangingAndWakesForAPlayerWithinFourBlocks(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.MobTestConfig(), "Spelunker", servertest.OpsListing(t, "Spelunker"))

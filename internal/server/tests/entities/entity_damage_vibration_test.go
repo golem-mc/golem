@@ -13,10 +13,6 @@ func sensorPhase(t *testing.T, srv *server.Server) string {
 	return props["sculk_sensor_phase"]
 }
 
-// TestHurtingABodyPostsAnEntityDamageVibration: a survival punch on a boat,
-// a minecart or an armor stand, and an item burning in lava, set off a sculk
-// sensor three blocks away.
-// vanilla: VehicleEntity.hurtServer, ArmorStand.hurtServer, ItemEntity.hurtServer
 func TestHurtingABodyPostsAnEntityDamageVibration(t *testing.T) {
 	t.Parallel()
 	bodies := map[string]func(srv *server.Server) int32{

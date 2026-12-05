@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestBodiesMovingSidewaysAreMovedByEachBubbleColumnLeg: an item, orb,
-// minecart, armor stand and primed TNT carried along an upward column gain the push of the cells their
-// move's legs crossed, not only of the cells their box ends in.
-// vanilla: Entity.checkInsideBlocks, BubbleColumnBlock.entityInside
 func TestBodiesMovingSidewaysAreMovedByEachBubbleColumnLeg(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "BubbleWatcher", func(srv *server.Server) {
@@ -23,7 +19,6 @@ func TestBodiesMovingSidewaysAreMovedByEachBubbleColumnLeg(t *testing.T) {
 
 	up := servertest.MustState(t, "minecraft:bubble_column", map[string]string{"drag": "false"})
 	glass := servertest.MustState(t, "minecraft:glass", nil)
-	// A 1x7 column along z at x 8, floor y 57, cells y 58 to 66.
 	for z := int32(4); z <= 10; z++ {
 		srv.SetBlock(8, 57, z, servertest.MustState(t, "minecraft:soul_sand", nil))
 		for y := int32(58); y <= 66; y++ {

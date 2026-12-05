@@ -10,14 +10,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ItemFrame.getPickResult, Painting.getPickResult
 func TestPickingNamedHangingEntity(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"painting", "item_frame", "glow_item_frame"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			srv, c, id := placeNamedHangingEntity(t, kind, "creative")
-			// Clear the original stack so a pick must supply a new one.
 			srv.GiveSlot("Hanger", player.HotbarSlot, protocol.ItemStack{})
 			c.Settle()
 			got := servertest.PickedEntityStack(t, c, id)

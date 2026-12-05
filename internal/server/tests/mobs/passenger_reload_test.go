@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: EntityType.loadEntityRecursive
 func TestMobPassengersSurviveRegionReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestATeleportedMobStackCrossesWhole: /tp into another dimension takes a
-// ridden mob's whole rider stack along, in order, and leaves none behind.
-// vanilla: Entity.teleportCrossDimension
 func TestATeleportedMobStackCrossesWhole(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -32,9 +29,6 @@ func TestATeleportedMobStackCrossesWhole(t *testing.T) {
 	}
 }
 
-// TestATeleportedMountCarriesItsPlayerRider: a player on a horse or in a
-// boat arrives in the other dimension still riding.
-// vanilla: Entity.teleportCrossDimension
 func TestATeleportedMountCarriesItsPlayerRider(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, summon, sel string }{

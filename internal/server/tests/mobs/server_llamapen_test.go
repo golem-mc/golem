@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSummoningAThousandLlamasIntoAPenKeepsTheClientConnected checks that the
-// client can still exchange packets after a command doubles the herd.
-// vanilla: LlamaFollowCaravanGoal.canUse
 func TestSummoningAThousandLlamasIntoAPenKeepsTheClientConnected(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")

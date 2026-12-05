@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A mob taken off a mount ends where the mount's own dismount rule puts it:
-// beside an animal or equine, on top of a happy ghast.
-// vanilla: LivingEntity.dismountVehicle, AbstractHorse/Animal/HappyGhast/Strider.getDismountLocationForPassenger
 func TestMobRiderDismountSpot(t *testing.T) {
 	t.Parallel()
 	const floor = 64

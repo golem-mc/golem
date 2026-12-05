@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// TestAShulkerBoxGrowsInTheTickAsTheShellOpens: the box a shell's opening
-// grows is the one the server ticks and tells arrows and blows about.
-// vanilla: Shulker.tick, updatePeekAmount
 func TestAShulkerBoxGrowsInTheTickAsTheShellOpens(t *testing.T) {
 	t.Parallel()
 	srv, _, y := shulkerTests(t)
@@ -26,7 +23,6 @@ func TestAShulkerBoxGrowsInTheTickAsTheShellOpens(t *testing.T) {
 	}
 }
 
-// gameEvents collects the game events posted at a place.
 type gameEvents struct {
 	mu   sync.Mutex
 	seen map[string][][3]float64

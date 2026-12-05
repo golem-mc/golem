@@ -14,8 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// spawnEnchantment is an enchantment whose projectile_spawned entries are
-// effects (a JSON list body).
 func spawnEnchantment(effects string) string {
 	return `{
    "anvil_cost":1,"description":{"text":"e"},"max_level":1,"weight":1,
@@ -28,16 +26,11 @@ func runFunction(name, requirements string) string {
 	return `{"effect":{"type":"minecraft:run_function","function":"pack:` + name + `"}` + requirements + `}`
 }
 
-// replaceWith is a replace_block effect writing block at the projectile.
 func replaceWith(block, requirements string) string {
 	return `{"effect":{"type":"minecraft:replace_block","block_state":{"type":"minecraft:simple","state":{"id":"minecraft:` +
 		block + `"}}}` + requirements + `}`
 }
 
-// ammoPack has the enchantments pk:weapon and pk:ammo, whose functions tag the
-// projectile "weapon" or "ammo", and pk:flame, which ignites it for 100 s.
-// The ammo function also tags an arrow that is not yet burning "cold"; "typed"
-// is run only where a requirement on "this" matches the arrow.
 func ammoPack(t *testing.T) string {
 	return servertest.PackEnchantments(t, map[string]string{
 		"data/pk/enchantment/weapon.json": spawnEnchantment(runFunction("weapon", "")),
@@ -75,9 +68,6 @@ func ammoPack(t *testing.T) string {
 	})
 }
 
-// fireLoaded fires a crossbow enchanted with weapon and loaded with an item
-// enchanted "ammo", returning the server after the shot.
-// vanilla: ProjectileWeaponItem.shoot, Projectile.applyOnProjectileSpawned
 func fireLoaded(t *testing.T, weapon, item string) *server.Server {
 	t.Helper()
 	return fireLoadedWith(t, weapon, item, "pk:ammo")
@@ -133,8 +123,6 @@ func TestCrossbowFireworkRunsOnlyAmmoSpawnEffect(t *testing.T) {
 	}
 }
 
-// The ammunition's function runs before the weapon's ignite effect.
-// vanilla: Projectile.applyOnProjectileSpawned, Ignite.apply
 func TestCrossbowFlameIgnitesAfterAmmoEffect(t *testing.T) {
 	srv := fireLoaded(t, "pk:flame", "minecraft:arrow")
 	if !hasEntity(srv, "type=arrow,tag=cold") {
@@ -145,8 +133,6 @@ func TestCrossbowFlameIgnitesAfterAmmoEffect(t *testing.T) {
 	}
 }
 
-// An entry reads the projectile after the earlier entries of the same stack ran.
-// vanilla: Enchantment.applyEffects, Ignite.apply
 func TestCrossbowSameStackRequirementSeesIgnite(t *testing.T) {
 	srv := fireLoadedWith(t, "pk:weapon", "minecraft:arrow", "pk:seq")
 	if !hasEntity(srv, "type=arrow,tag=afterignite") {
@@ -173,8 +159,6 @@ func TestBowArrowRunsAmmoSpawnEffect(t *testing.T) {
 	}
 }
 
-// A location requirement reads the projectile's origin.
-// vanilla: LocationCheck.test
 func TestCrossbowSpawnEffectLocationRequirement(t *testing.T) {
 	srv := fireLoadedWith(t, "pk:weapon", "minecraft:arrow", "pk:sky")
 	if !hasEntity(srv, "type=arrow,tag=sky") {
@@ -182,8 +166,6 @@ func TestCrossbowSpawnEffectLocationRequirement(t *testing.T) {
 	}
 }
 
-// A rocket's requirement reads its position after the earlier entries ran.
-// vanilla: Enchantment.applyEffects, EntityLocationPredicate.matches
 func TestCrossbowRocketRequirementSeesMove(t *testing.T) {
 	srv := fireLoadedWith(t, "pk:weapon", "minecraft:firework_rocket", "pk:moved")
 	if !hasEntity(srv, "type=firework_rocket,tag=aftermove") {
@@ -191,10 +173,6 @@ func TestCrossbowRocketRequirementSeesMove(t *testing.T) {
 	}
 }
 
-// After a teleport from air onto stone, a location requirement still reads
-// the enchantment's origin, an entity location requirement and a block
-// effect read where the projectile now stands.
-// vanilla: Enchantment.onProjectileSpawned, LocationCheck.test, EntityLocationPredicate.matches, ReplaceBlock.apply
 func TestCrossbowSpawnEffectReplacesAtMovedProjectile(t *testing.T) {
 	for _, item := range []struct{ name, typ string }{
 		{"minecraft:arrow", "arrow"}, {"minecraft:firework_rocket", "firework_rocket"},
@@ -214,8 +192,6 @@ func TestCrossbowSpawnEffectReplacesAtMovedProjectile(t *testing.T) {
 	}
 }
 
-// A requirement reads the world as the previous entry left it.
-// vanilla: Enchantment.applyEffects, LocationCheck.test
 func TestCrossbowSpawnRequirementSeesPlacedBlock(t *testing.T) {
 	srv := fireLoadedWith(t, "pk:weapon", "minecraft:arrow", "pk:restone")
 	if !hasEntity(srv, "type=arrow,tag=onstone") {
@@ -223,14 +199,10 @@ func TestCrossbowSpawnRequirementSeesPlacedBlock(t *testing.T) {
 	}
 }
 
-// spawnStepper steps every projectile from the listener of the armor stand a
-// spawn effect summons, while the shot's effects are still running, and
-// reports whether a projectile moved.
 type spawnStepper struct {
 	srv     atomic.Pointer[server.Server]
 	spawned atomic.Int32
 	stepped atomic.Bool
-	// gateway puts an end gateway at each projectile's cell, sending it to (8, 64, 8).
 	gateway bool
 }
 
@@ -269,9 +241,6 @@ func (p *spawnStepper) Enable(s plugin.Server) error {
 
 func (p *spawnStepper) Disable() {}
 
-// A projectile's step that contends with its spawn effects waits for them:
-// vanilla runs the shot's packet between ticks.
-// vanilla: PacketUtils.ensureRunningOnSameThread, Projectile.applyOnProjectileSpawned
 func TestCrossbowSpawnEffectsRunBeforeFirstStep(t *testing.T) {
 	for _, item := range []string{"minecraft:arrow", "minecraft:firework_rocket"} {
 		cfg := servertest.BowTestConfig()
@@ -293,7 +262,6 @@ func TestCrossbowSpawnEffectsRunBeforeFirstStep(t *testing.T) {
 			b.PutF32(-90)
 			b.PutF32(0)
 		})
-		// The listener runs on a tick once the connection has queued its call.
 		for stepper.spawned.Load() == 0 {
 			select {
 			case <-srv.PluginCallsQueued():

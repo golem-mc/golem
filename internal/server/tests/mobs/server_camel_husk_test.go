@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The camel husk: a monster camel that cannot breed, and the camel husk a
-// natural husk may ride.
-// vanilla: CamelHusk, Husk.finalizeSpawn
-
-// camelHuskSeed makes a natural husk's roll for a camel husk land.
 const camelHuskSeed = 11
 
 func mobByID(srv *server.Server, id int32) server.TestMob {
@@ -24,9 +19,6 @@ func mobByID(srv *server.Server, id int32) server.TestMob {
 	return server.TestMob{}
 }
 
-// TestCamelHuskSpawnsAndDoesNotBreed: a summoned camel husk arrives with a
-// camel's 32 health and feeding it a rabbit foot never sends it into love.
-// vanilla: CamelHusk.canFallInLove, isFood
 func TestCamelHuskSpawnsAndDoesNotBreed(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:rabbit_foot", 8, func(s *server.Server) {
@@ -49,10 +41,6 @@ func TestCamelHuskSpawnsAndDoesNotBreed(t *testing.T) {
 	}
 }
 
-// TestNaturalHuskRollsCamelHuskJockey: a natural husk whose roll lands holds
-// an iron spear on a camel husk, a parched behind it; a summoned one never
-// rolls.
-// vanilla: Husk.finalizeSpawn
 func TestNaturalHuskRollsCamelHuskJockey(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.MobTestConfig(), "Watcher")

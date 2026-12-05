@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.baseTick, LivingEntity.aiStep, ServerChunkCache.tick
 func TestArmorStandShowsFireAfterContactTick(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -32,7 +31,6 @@ func TestArmorStandShowsFireAfterContactTick(t *testing.T) {
 			step := func() []uint8 {
 				t.Helper()
 				srv.RunLine("tick step 1")
-				// One game step, then one frozen tick for the tracker.
 				var flags []uint8
 				c.ReadTicks(srv, 2, func(id int32, data []byte) bool {
 					if id != protocol.IDPlayEntityMetadata {
@@ -65,7 +63,6 @@ func TestArmorStandShowsFireAfterContactTick(t *testing.T) {
 	}
 }
 
-// vanilla: BaseFireBlock.entityInside, ArmorStand.hurtServer
 func TestArmorStandZeroBurningTimeInFire(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -85,7 +82,6 @@ func TestArmorStandZeroBurningTimeInFire(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.baseTick, Entity.setSharedFlagOnFire, ServerEntity.sendDirtyEntityData
 func TestArmorStandFireMetadataReachesExistingWatchers(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -126,27 +122,22 @@ func TestArmorStandFireMetadataReachesExistingWatchers(t *testing.T) {
 
 	srv.SetBlock(5, 64, 5, registry.BlockLava.DefaultState())
 	expectFlags(protocol.EntityFlagGlowing | protocol.EntityFlagOnFire)
-	// An unchanged burning flag must not be sent every tick.
 	c.ExpectNoneWithinTicks(srv, 3, servertest.PacketAbout(stand.EntityID, protocol.IDPlayEntityMetadata))
 	srv.SetBlock(5, 64, 5, registry.BlockWater.DefaultState())
 	expectFlags(protocol.EntityFlagGlowing)
 	c.ExpectNoneWithinTicks(srv, 3, servertest.PacketAbout(stand.EntityID, protocol.IDPlayEntityMetadata))
 
-	// The /data reply preserves the current fire flag until a tick; expiry
-	// must then compare with the flag that tick sent.
 	c.ChatCommand(`data merge entity @e[type=minecraft:armor_stand,limit=1] {Fire:2s,NoGravity:1b}`)
 	expectFlags(protocol.EntityFlagGlowing)
 	expectFlags(protocol.EntityFlagGlowing | protocol.EntityFlagOnFire)
 	expectFlags(protocol.EntityFlagGlowing)
 
-	// Expiry of actual fire must preserve the HasVisualFire override.
 	c.ChatCommand(`data merge entity @e[type=minecraft:armor_stand,limit=1] {Fire:2s,HasVisualFire:1b}`)
 	expectFlags(protocol.EntityFlagGlowing)
 	expectFlags(protocol.EntityFlagGlowing | protocol.EntityFlagOnFire)
 	c.ExpectNoneWithinTicks(srv, 3, servertest.PacketAbout(stand.EntityID, protocol.IDPlayEntityMetadata))
 }
 
-// vanilla: Entity.baseTick, ArmorStand.hurtServer
 func TestMarkerArmorStandFireExpires(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -173,8 +164,6 @@ func TestMarkerArmorStandFireExpires(t *testing.T) {
 			return flags&protocol.EntityFlagOnFire == want
 		})
 	}
-	// Tracking runs before the step, so a tick tells the flag the tick
-	// before it set.
 	servertest.RunTicks(t, srv, 1)
 	if got := fire(); got != "1s" {
 		t.Fatalf("Fire after one tick = %s, want 1s", got)

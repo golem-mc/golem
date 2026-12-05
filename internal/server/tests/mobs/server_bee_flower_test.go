@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// A hive remembers a flower for its bees, and fire beside it empties it.
-// vanilla: BeehiveBlockEntity.addOccupant, releaseOccupant, setChanged
-
-// handedFlower releases one bee from a hive that remembers a flower, on a
-// level dice seeded with seed, and reports whether the bee got the flower.
 func handedFlower(t *testing.T, seed int64) bool {
 	t.Helper()
 	_, _, srv := beeWorld(t, rules.DifficultyNormal)
@@ -35,8 +30,6 @@ func handedFlower(t *testing.T, seed int64) bool {
 	return mem.Flower != nil
 }
 
-// The hand-off is a nine in ten roll of the level dice; the seeds pin one
-// roll under it and one over it.
 func TestAHiveHandsItsFlowerToTheBeeItReleasesOnARollUnderNine(t *testing.T) {
 	t.Parallel()
 	if !handedFlower(t, 2) {

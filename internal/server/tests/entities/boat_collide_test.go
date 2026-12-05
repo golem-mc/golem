@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// boatCollideRig joins an operator over a floor of the block, y 99, wide
-// enough for a boat sliding east.
 func boatCollideRig(t *testing.T, floor registry.Block) (*server.Server, *servertest.Client) {
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
@@ -26,14 +24,11 @@ func boatCollideRig(t *testing.T, floor registry.Block) (*server.Server, *server
 	return srv, c
 }
 
-// summonAwait summons the command's entity and returns its ID.
 func summonAwait(c *servertest.Client, cmd string, typ int32) int32 {
 	c.ChatCommand(cmd)
 	return c.AwaitSpawn(typ).EntityID
 }
 
-// An unridden hull's move stops at another hull and at a cart.
-// vanilla: AbstractBoat.canCollideWith, Entity.canVehicleCollide, Entity.collide
 func TestUnriddenBoatCollidesWithHullsAndCarts(t *testing.T) {
 	t.Parallel()
 	t.Run("hull", func(t *testing.T) {

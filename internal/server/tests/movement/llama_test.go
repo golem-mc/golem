@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestAChestOnATameLlamaIsFittedAndSpent: a tame llama takes a chest like a
-// donkey does.
 func TestAChestOnATameLlamaIsFittedAndSpent(t *testing.T) {
 	t.Parallel()
 	rider, id, srv := equineSummon(t, "minecraft:llama", "{Tame:1b,Strength:3}")

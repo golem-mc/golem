@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// shulkerTests is the flat world with the loop stopped and the difficulty
-// normal; the shulkers stand on the grass at the player's feet level.
 func shulkerTests(t *testing.T) (*server.Server, *servertest.Client, float64) {
 	t.Helper()
 	srv, c := zombieTests(t, servertest.SpawningTestConfig())
@@ -29,9 +27,6 @@ func shulkerType(t *testing.T) int32 {
 	return id
 }
 
-// TestAShulkerNearAPlayerOpensItsShell: a player in reach makes the shulker
-// tell a fully open shell, and the spawn rests on the grass below.
-// vanilla: Shulker.ShulkerAttackGoal.start
 func TestAShulkerNearAPlayerOpensItsShell(t *testing.T) {
 	t.Parallel()
 	srv, c, y := shulkerTests(t)
@@ -60,17 +55,12 @@ func TestAShulkerNearAPlayerOpensItsShell(t *testing.T) {
 	}
 }
 
-// TestAShulkerWhoseBlockIsBrokenTeleports: with nothing left to cling to the
-// shulker lands within eight blocks of where it was, on a new face.
-// vanilla: Shulker.findNewAttachment, teleportSomewhere
 func TestAShulkerWhoseBlockIsBrokenTeleports(t *testing.T) {
 	t.Parallel()
 	srv, c, y := shulkerTests(t)
 	at := srv.PlayerPosition("Watcher")
 	x, z := int32(math.Floor(at.X))+6, int32(math.Floor(at.Z))
 	stone, _ := registry.FindState("minecraft:stone", nil)
-	// A pillar two blocks above the grass with the shulker on top, out of
-	// the player's sight line height.
 	top := int32(y) + 2
 	for yy := int32(y) - 1; yy < top; yy++ {
 		srv.SetBlock(x, yy, z, stone)

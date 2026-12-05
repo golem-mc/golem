@@ -16,7 +16,6 @@ const allay = "minecraft:allay"
 
 func allayType() int32 { id, _ := registry.EntityTypeID(allay); return int32(id) }
 
-// allayWorld joins a survival player at (0.5, 64, 0.5) holding count of item.
 func allayWorld(t *testing.T, item string, count int32) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Keeper", item, count)
@@ -41,7 +40,6 @@ func TestAnAllayBringsAMatchingItemToItsPlayer(t *testing.T) {
 	near := false
 	servertest.UntilTicks(t, srv, 400, "a diamond thrown near the player", func() bool {
 		for _, it := range srv.ItemsInDimension("minecraft:overworld") {
-			// The first diamond lies 5 blocks off; the delivered one lands by the player.
 			if math.Abs(it.X-0.5) < 3 && math.Abs(it.Z-0.5) < 3 {
 				near = true
 			}
@@ -75,7 +73,6 @@ func TestAnAllayArrivingAtAPlayingJukeboxDances(t *testing.T) {
 	c.Settle()
 	id := srv.SpawnMob(allay, 2.5, 65, 0.5)
 	c.ExpectMobSpawn(allayType())
-	// The song's own events have passed; the 20-tick repeat reaches the allay.
 	servertest.TickBlockEntitiesByHand(srv, 21)
 	srv.TickMobs(2)
 	if m := servertest.MetaOf(c.AwaitMetadataFor(id), protocol.MetadataIndexAllayDancing); m == nil || !m.FlagVal {
@@ -83,14 +80,11 @@ func TestAnAllayArrivingAtAPlayingJukeboxDances(t *testing.T) {
 	}
 }
 
-// The note block sits within the player's reach; the player then walks off so
-// the note's top and the player's eyes are far apart.
 const (
 	allayNoteX, allayNoteZ = 3, 2
 	awayX, awayZ           = -5.5, 0.5
 )
 
-// noteAllay gives an allay a diamond, plays a note block and moves the player away.
 func noteAllay(t *testing.T, cover registry.Block) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := allayWorld(t, "minecraft:diamond", 1)
@@ -110,8 +104,6 @@ func noteAllay(t *testing.T, cover registry.Block) (*server.Server, *servertest.
 	return srv, c
 }
 
-// diamondLandsNear lays a diamond and waits for one to rest
-// within 4 blocks of (x, z), the other being the player's or the note's.
 func diamondLandsNear(t *testing.T, srv *server.Server, x, z float64) {
 	t.Helper()
 	srv.SpawnItemEntity(0.5, 64, -4.5, "minecraft:diamond", 1)

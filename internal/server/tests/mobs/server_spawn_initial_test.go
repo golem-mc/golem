@@ -10,20 +10,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: NaturalSpawner.spawnCategoryForPosition. Inside the player's
-// exclusion radius, each pack consumes only its size float and four dice per
-// step; terrain and mob selection cannot consume any draws.
 func TestNaturalSpawnInitialStairsVanillaWalk(t *testing.T) {
 	t.Parallel()
 	srv, _ := zombieTests(t, servertest.SpawningTestConfig())
 	srv.SetOverworldBorder(8, 8, 16)
-	// Keep world-spawn protection from masking the player-distance check.
 	spawn := srv.WorldSpawn()
 	spawn.X += 1000
 	srv.SetWorldSpawn(spawn)
 	srv.SetGameRule("spawn_phantoms", false)
-	// Park the cat countdown and avoid the siege's midnight roll, leaving
-	// this pass's stream entirely to NaturalSpawner.
 	srv.CatSpawnerPass(1)
 	srv.SetDayTime(midnight + 1)
 	const seed = 662
@@ -33,10 +27,6 @@ func TestNaturalSpawnInitialStairsVanillaWalk(t *testing.T) {
 		t.Fatal("initial spawn chunk is not loaded")
 	}
 
-	// vanilla: NaturalSpawner.getRandomPosWithin, ChunkAccess.getHeight.
-	// The stairs raise this column's highest block to 64, so the inclusive
-	// range [-64, 65] has 130 heights. Replay vanilla's draw schedule with
-	// the server's Go RNG, not Java's seed mapping.
 	rng := rand.New(rand.NewSource(seed))
 	if bx, bz, by := rng.Intn(16), rng.Intn(16), -64+rng.Intn(130); bx != x || by != y || bz != z {
 		t.Fatalf("initial position = %d %d %d", bx, by, bz)
@@ -60,9 +50,6 @@ func TestNaturalSpawnInitialStairsVanillaWalk(t *testing.T) {
 		t.Fatalf("vanilla pack walk = %v", walk)
 	}
 
-	// The remaining categories share the stream. Their untouched columns
-	// end at y=63, giving 129 heights in [-64, 64]. These starts are all in
-	// solid stone and reject without drawing a pack size or walking.
 	wantStarts := [][3]int{{14, 53, 11}, {2, 17, 10}, {5, -1, 1}, {10, -2, 4}, {4, -38, 5}}
 	for _, want := range wantStarts {
 		bx, bz := rng.Intn(16), rng.Intn(16)

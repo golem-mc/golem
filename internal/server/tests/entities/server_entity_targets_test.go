@@ -1,10 +1,5 @@
 package entities
 
-// The server-only entity tests: the kinds no /summon can name — an area
-// effect cloud, a firework rocket, a fishing bobber, a leash knot, a painting
-// and an item frame — answering an entity selector so that /kill and /tp
-// reach them, not just the mobs and projectiles the world spawns on its own.
-
 import (
 	"slices"
 	"strings"
@@ -17,22 +12,13 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// serverOnlyTarget is one of the kinds that answers selectors without being
-// spawnable by /summon: how a test stands one up and the translation its
-// display name carries.
 type serverOnlyTarget struct {
 	typ         string
 	translation string
 	spawn       func(*server.Server) server.TestTrackedBody
-	// savedKeys are the tag keys vanilla saves for this kind, which
-	// /data get entity must carry beside the shared Pos and UUID.
-	savedKeys []string
-	// noWire is set for a kind that cannot be told: an unowned hook is gone
-	// on its first tick (see TestATeleportedHookIsToldOncePerMovementTick).
-	noWire bool
-	// flies is set for a kind that moves on after the teleport, so the wire
-	// and the selector agree only on x and z.
-	flies bool
+	savedKeys   []string
+	noWire      bool
+	flies       bool
 }
 
 func serverOnlyTargets() []serverOnlyTarget {
@@ -83,10 +69,6 @@ func serverOnlyTargets() []serverOnlyTarget {
 	}
 }
 
-// TestSelectorsKillAndTeleportServerOnlyEntities checks that an entity
-// selector reaches the kinds no /summon can name, and that /kill takes one
-// out of the world and /tp moves it: each answers with its own entity ID on
-// the wire rather than being reported while staying put.
 func TestSelectorsKillAndTeleportServerOnlyEntities(t *testing.T) {
 	t.Parallel()
 	for _, target := range serverOnlyTargets() {
@@ -94,8 +76,6 @@ func TestSelectorsKillAndTeleportServerOnlyEntities(t *testing.T) {
 			t.Parallel()
 			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))
 
-			// The loop is stopped so a cloud or a rocket is still there to
-			// be moved and killed rather than spent first.
 			srv.StopTick()
 
 			body := target.spawn(srv)
@@ -137,9 +117,6 @@ func TestSelectorsKillAndTeleportServerOnlyEntities(t *testing.T) {
 				x, y, z := r.ReadF64(), r.ReadF64(), r.ReadF64()
 				pos := srv.SelectedEntities(target.typ)[0].Position()
 				if target.typ == "minecraft:painting" {
-					// vanilla: Painting.trackingPosition, BlockAttachedEntity.setPos,
-					// HangingEntity.recalculateBoundingBox
-					// The wire carries the anchor; selectors use the hanging box's center.
 					if x != 6 || y != 64 || z != 6 {
 						t.Errorf("/tp painting wire anchor = (%v, %v, %v), want (6, 64, 6)", x, y, z)
 					}
@@ -152,8 +129,6 @@ func TestSelectorsKillAndTeleportServerOnlyEntities(t *testing.T) {
 				}
 			}
 
-			// The tag option reaches it too, and /tag writes to it as it
-			// does to every loaded body.
 			c.ChatCommand("tag @e[type=" + target.typ + "] add noted")
 			servertest.AwaitCommandFeedbackText(t, c, "commands.tag.add.success.single",
 				protocol.Text{Text: "noted"},
@@ -175,8 +150,6 @@ func TestSelectorsKillAndTeleportServerOnlyEntities(t *testing.T) {
 	}
 }
 
-// awaitEntityDataCompound returns the SNBT printed by /data get entity, with
-// an optional NBT path. Packets read past are kept for the next reader.
 func awaitEntityDataCompound(t *testing.T, srv *server.Server, c *servertest.Client, selector string, path ...string) string {
 	t.Helper()
 	c.ChatCommand("data get entity " + strings.Join(append([]string{selector}, path...), " "))
@@ -204,10 +177,6 @@ func awaitEntityDataCompound(t *testing.T, srv *server.Server, c *servertest.Cli
 	return ""
 }
 
-// TestTeleportSendsOneTeleportEntityPerWatcher checks that a teleport reaches
-// each client shown the entity once. A rocket and a hook each once built one
-// Teleport Entity per watcher and then sent all of them to every watcher, so
-// two watchers read two apiece; the kind's own teleport must send one.
 func TestTeleportSendsOneTeleportEntityPerWatcher(t *testing.T) {
 	t.Parallel()
 	targets := []struct {
@@ -225,7 +194,6 @@ func TestTeleportSendsOneTeleportEntityPerWatcher(t *testing.T) {
 			alice := servertest.JoinFeedbackWorld(t, connect, "Alice", nil)
 			bob := servertest.JoinFeedbackWorld(t, connect, "Bob", []*servertest.Client{alice})
 
-			// The loop is stopped so the rocket is not spent before the move.
 			srv.StopTick()
 			if body := target.spawn(srv); body.ID == 0 {
 				t.Fatalf("no %s was stood up", target.typ)
@@ -247,8 +215,6 @@ func TestTeleportSendsOneTeleportEntityPerWatcher(t *testing.T) {
 				if _, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayTeleportEntity); !ok {
 					t.Fatalf("watcher %d read no teleport for the %s", i, target.typ)
 				}
-				// A second Teleport Entity within the window (the loop is stopped, so no tick runs) is the copy
-				// neither watcher may receive.
 				c.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlayTeleportEntity))
 			}
 			alice.Disconnect()
@@ -257,8 +223,6 @@ func TestTeleportSendsOneTeleportEntityPerWatcher(t *testing.T) {
 	}
 }
 
-// expectSavedTags checks a saved compound's Tags against the words given,
-// whatever order the list comes out in.
 func expectSavedTags(t *testing.T, compound nbt.Compound, want ...string) {
 	t.Helper()
 	list, ok := nbt.Get[nbt.List](compound, "Tags")

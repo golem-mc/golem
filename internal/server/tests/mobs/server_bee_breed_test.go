@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// Bees breed on flowers, follow one held out, and fly round what is in the
-// way. vanilla: Bee.registerGoals, FlyingPathNavigation
-
-// beeWithFlowers is beeWorld with a stack of dandelions in the player's hand.
 func beeWithFlowers(t *testing.T) (*servertest.Client, *server.Server) {
 	t.Helper()
 	c, _, srv := beeWorld(t, rules.DifficultyNormal)

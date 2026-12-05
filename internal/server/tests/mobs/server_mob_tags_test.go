@@ -17,24 +17,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The vanilla mob tags this server does not simulate. testdata/vanilla-mobs.mca
-// is the overworld entity region a vanilla server saved (flat world,
-// midnight) after these summons around chunk (0,0):
-//
-//	pig 4.5 64 4.5 {CustomName:"Bob",variant:"minecraft:cold",sound_variant:"minecraft:big"}
-//	cow 8.5 64 4.5 {CustomName:{text:"Rose",color:"red",bold:true},CustomNameVisible:1b,
-//	                PersistenceRequired:1b,variant:"minecraft:cold",sound_variant:"minecraft:moody"}
-//	chicken 12.5 64 4.5 {variant:"minecraft:warm",sound_variant:"minecraft:picky",
-//	                     Age:-20000,AgeLocked:1b,ForcedAge:-20000}
-//	sheep 4.5 64 8.5 {InLove:400,Color:3b}
-//	zombie 8.5 64 8.5 {PersistenceRequired:1b,LeftHanded:1b,CanPickUpLoot:1b}
-//	zombie 12.5 64 8.5, skeleton 4.5 64 12.5 {AbsorptionAmount:4f}, cow 8.5 64 12.5
-//
-// and, unsummoned so their finalizeSpawn chose the variant, a cow, a pig and
-// a chicken each in chunk (2,0) filled with snowy_plains and chunk (3,0)
-// filled with desert: cold in the snow, warm in the desert.
-
-// Fixture UUIDs, as the vanilla save wrote them.
 var (
 	fixtureBob         = servertest.FixtureUUID(-2010845121, -1162525990, -1968095534, -164160295)
 	fixtureRose        = servertest.FixtureUUID(-872072145, 995117144, -1748266319, 205124063)
@@ -48,8 +30,6 @@ var (
 
 const fixtureMobsInRegion = 14
 
-// installMobFixture puts the vanilla entity region where the server reads
-// the overworld's entities and returns its mobs by UUID.
 func installMobFixture(t *testing.T, cfg *config.Config) map[uuid.UUID]nbt.Compound {
 	t.Helper()
 	cfg.LevelName = t.TempDir()
@@ -71,9 +51,6 @@ func installMobFixture(t *testing.T, cfg *config.Config) map[uuid.UUID]nbt.Compo
 	return mobs
 }
 
-// TestVanillaMobTagsSurviveALoadAndSave loads a vanilla entity region,
-// shows the mobs' custom names and variants in their spawn metadata, and
-// writes every tag back unchanged but the ones the simulation moves.
 func TestVanillaMobTagsSurviveALoadAndSave(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -127,8 +104,6 @@ func TestVanillaMobTagsSurviveALoadAndSave(t *testing.T) {
 	expectEntry("the snow chicken", shown[fixtureSnowChicken], protocol.MetadataIndexChickenVariant, protocol.MetadataChickenVariant, variantID("minecraft:chicken_variant", "minecraft:cold"))
 	expectEntry("the desert pig", shown[fixtureDesertPig], protocol.MetadataIndexPigVariant, protocol.MetadataPigVariant, variantID("minecraft:pig_variant", "minecraft:warm"))
 	expectEntry("the desert chicken", shown[fixtureDesertChick], protocol.MetadataIndexChickenSoundVariant, protocol.MetadataChickenSoundVariant, variantID("minecraft:chicken_sound_variant", "minecraft:picky"))
-	// The plain cow is temperate and classic, the defaults vanilla's spawn
-	// metadata leaves out; and nobody named it.
 	for _, index := range []uint8{protocol.MetadataIndexCowVariant, protocol.MetadataIndexCowSoundVariant, protocol.MetadataIndexCustomName} {
 		if m := servertest.MetaOf(shown[fixturePlainCow].Meta, index); m != nil {
 			t.Errorf("the plain cow's metadata carries field %d, a default", index)
@@ -139,7 +114,6 @@ func TestVanillaMobTagsSurviveALoadAndSave(t *testing.T) {
 	servertest.UntilTicks(t, srv, 200, "condition", func() bool { return srv.MobCount() == 0 })
 	srv.FlushMobs()
 
-	// What the simulation moves; everything else must come back as it was.
 	moving := map[string]bool{
 		"Pos": true, "Motion": true, "Rotation": true, "fall_distance": true,
 		"OnGround": true, "Health": true, "Fire": true, "EggLayTime": true,
@@ -157,7 +131,6 @@ func TestVanillaMobTagsSurviveALoadAndSave(t *testing.T) {
 			}
 			actual := got[key]
 			if key == "attributes" {
-				// vanilla: AttributeMap.pack traverses by JVM holder identity hash.
 				actual, value = sortSavedMobAttributes(actual), sortSavedMobAttributes(value)
 			}
 			if !reflect.DeepEqual(actual, value) {
@@ -166,9 +139,6 @@ func TestVanillaMobTagsSurviveALoadAndSave(t *testing.T) {
 		}
 		for key := range got {
 			if key == "FreezingTime" && want["id"] == nbt.String("minecraft:skeleton") {
-				// The fixture is a 26.2 save; this version writes the skeleton's
-				// powder snow time, -1 out of the snow.
-				// vanilla: ConversionTracker.addAdditionalSaveData
 				if !reflect.DeepEqual(got[key], nbt.Int(-1)) {
 					t.Errorf("the skeleton %s saved FreezingTime = %v, want -1", id, got[key])
 				}
@@ -198,9 +168,6 @@ func sortSavedMobAttributes(tag nbt.Tag) nbt.Tag {
 	return list
 }
 
-// TestANameTagNamesAMobForGood names a pig with a name tag: the name goes
-// out in its metadata, the tag is used up, and the name and the persistence
-// the tag gives are in the pig's saved compound and on its return.
 func TestANameTagNamesAMobForGood(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

@@ -11,9 +11,6 @@ import (
 
 const vindicatorKind = "minecraft:vindicator"
 
-// TestAVindicatorIsBornWithAnIronAxe: a spawned vindicator holds an iron axe
-// in its main hand and has 24 health.
-// vanilla: Vindicator.populateDefaultEquipmentSlots, createAttributes
 func TestAVindicatorIsBornWithAnIronAxe(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Target")
@@ -28,9 +25,6 @@ func TestAVindicatorIsBornWithAnIronAxe(t *testing.T) {
 	}
 }
 
-// TestAVindicatorWalksToAndHurtsAPlayer: a vindicator with an axe closes on a
-// player and lands a blow worth the axe and its own attack.
-// vanilla: Vindicator.createAttributes, MeleeAttackGoal
 func TestAVindicatorWalksToAndHurtsAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -57,9 +51,6 @@ func TestAVindicatorWalksToAndHurtsAPlayer(t *testing.T) {
 	}
 }
 
-// TestOnlyJohnnyAttacksASheep: a vindicator named Johnny takes a nearby sheep
-// for a target, an unnamed one does not.
-// vanilla: Vindicator.VindicatorJohnnyAttackGoal
 func TestOnlyJohnnyAttacksASheep(t *testing.T) {
 	t.Parallel()
 	for _, johnny := range []bool{true, false} {
@@ -67,7 +58,6 @@ func TestOnlyJohnnyAttacksASheep(t *testing.T) {
 		srv.SetDayTime(18000)
 		connect().Join("Target")
 		servertest.HoldTicks(t, srv)
-		// Far from the player, whom the plain goals would take first.
 		v := srv.SpawnMob(vindicatorKind, 60.5, 64, 60.5)
 		sheep := srv.SpawnMob("minecraft:sheep", 64.5, 64, 60.5)
 		if johnny {
@@ -84,10 +74,6 @@ func TestOnlyJohnnyAttacksASheep(t *testing.T) {
 	}
 }
 
-// TestIllagersTargetVillagersAndIronGolemsButNotEachOther: a vindicator takes
-// a villager for its target, and neither it nor Johnny ever takes another
-// illager.
-// vanilla: Vindicator.registerGoals, AbstractIllager.considersEntityAsAlly
 func TestIllagersTargetVillagersAndIronGolemsButNotEachOther(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -114,10 +100,6 @@ func TestIllagersTargetVillagersAndIronGolemsButNotEachOther(t *testing.T) {
 	}
 }
 
-// TestIllagersAndRavagersTargetAWanderingTrader: the villager target goal of
-// each illager and the ravager takes any AbstractVillager, so a wandering
-// trader becomes the target too.
-// vanilla: Vindicator/Pillager/Evoker/Ravager.registerGoals
 func TestIllagersAndRavagersTargetAWanderingTrader(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{vindicatorKind, "minecraft:pillager", "minecraft:evoker", "minecraft:ravager"} {

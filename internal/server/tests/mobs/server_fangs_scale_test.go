@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestFangsFindScaledPlayerOnlyInReachedSections: a scale-16 player's box
-// reaches the fangs, but the query only visits the sections that the padded
-// bite box touches, and the player is filed by the feet.
-// vanilla: EvokerFangs.tick, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestFangsFindScaledPlayerOnlyInReachedSections(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -21,7 +17,6 @@ func TestFangsFindScaledPlayerOnlyInReachedSections(t *testing.T) {
 	c.MoveToGround(16.5, 64, 0.5, true)
 	c.ChatCommand("attribute Target minecraft:scale base set 16")
 	c.Settle()
-	// The miss leaves the player at full health for the hit.
 	for _, tc := range []struct {
 		name string
 		x    float64

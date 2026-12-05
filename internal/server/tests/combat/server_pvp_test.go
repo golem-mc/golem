@@ -12,17 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// The pvp game rule: while it is off, a player's punch, sword sweep, arrow
-// and player-lit blast leave another player's health whole — the arrow
-// flying through the victim rather than being deflected, a blast still
-// shoving the body — and the attacker still hears the no-damage sound. A
-// mob's blow, a fall and fire are nobody's player hurt and keep landing.
-
-// TestPvpOffTurnsAPlayersPunchAndSweepAside runs a two-player fight with
-// pvp off: a bare-handed punch is refused with the no-damage sound and no
-// health lost, and a full sword's sweep at a cow still leaves the player
-// standing in the sweep's reach whole while the mob beside them takes the
-// sweep's share.
 func TestPvpOffTurnsAPlayersPunchAndSweepAside(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.PvpOffServer(t)
@@ -39,8 +28,6 @@ func TestPvpOffTurnsAPlayersPunchAndSweepAside(t *testing.T) {
 	fencer.Settle()
 	victim.Settle()
 
-	// The punch: refused outright, the attacker told by the no-damage
-	// sound alone.
 	fencer.Attack(victimID)
 	if h := fencer.HearBlow(victimID); !slices.Equal(h.Sounds, []string{"nodamage"}) {
 		t.Errorf("attack sounds of the refused punch = %v, want nodamage alone", h.Sounds)
@@ -49,9 +36,6 @@ func TestPvpOffTurnsAPlayersPunchAndSweepAside(t *testing.T) {
 		t.Errorf("health after the refused punch = %v of twenty, want no hurt", got)
 	}
 
-	// The sweep: a full sword at a cow with the victim one block south of
-	// it. The mob beside the cow takes the sweep's plain one; the victim,
-	// also in the sweep's reach, takes nothing.
 	srv.GiveSlot("Fencer", player.HotbarSlot, protocol.ItemStack{
 		ItemID: servertest.MustItemID(t, "minecraft:iron_sword"), Count: 1,
 	})
@@ -75,10 +59,6 @@ func TestPvpOffTurnsAPlayersPunchAndSweepAside(t *testing.T) {
 	}
 }
 
-// TestPvpOffAPlayersArrowPassesThroughAPlayer shoots a shaft a player owns
-// at another player with pvp off: vanilla's canHitEntity skips the victim
-// before the sweep, so the shaft flies through with no deflection and lands
-// beyond them, the victim's health and fire both untouched.
 func TestPvpOffAPlayersArrowPassesThroughAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.PvpOffServer(t)
@@ -93,9 +73,6 @@ func TestPvpOffAPlayersArrowPassesThroughAPlayer(t *testing.T) {
 	shooter.Settle()
 	victim.Settle()
 
-	// The arrow starts between the shooter and the victim and flies level
-	// at the victim's chest; a burning shaft would leave the body alight if
-	// the hit were taken at all.
 	arrowID := srv.ShootPlayerArrow("Shooter", 4.5, 65, 0.5, -2, 0, 0)
 	srv.IgniteArrow(arrowID, 100)
 	shot := &deflectionWatch{c: shooter, arrowID: arrowID, bodyID: victimID}
@@ -124,8 +101,6 @@ func TestPvpOffAPlayersArrowPassesThroughAPlayer(t *testing.T) {
 	}
 }
 
-// TestPvpOffStillTakesMobFallAndFire turns pvp off and holds that the hurts
-// no player is behind still land: a mob's blow, a fall and fire.
 func TestPvpOffStillTakesMobFallAndFire(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Victim", func(s *server.Server) {
@@ -134,7 +109,6 @@ func TestPvpOffStillTakesMobFallAndFire(t *testing.T) {
 	c.MoveToGround(0.5, 64, 0.5, true)
 	c.Settle()
 
-	// A mob's blow is not a player's, so the rule does not touch it.
 	if !srv.Hurt("Victim", 1) {
 		t.Error("a mob's blow was refused under pvp off")
 	}
@@ -143,7 +117,6 @@ func TestPvpOffStillTakesMobFallAndFire(t *testing.T) {
 	}
 	srv.SetHealth("Victim", 20)
 
-	// The fall: a body dropping six blocks still takes the last three.
 	srv.StopTick()
 	c.MoveToGround(0.5, 70, 0.5, false)
 	c.MoveToGround(0.5, 67, 0.5, false)
@@ -154,7 +127,6 @@ func TestPvpOffStillTakesMobFallAndFire(t *testing.T) {
 	}
 	srv.SetHealth("Victim", 20)
 
-	// The fire: a body alight still burns.
 	srv.SetPlayerFire("Victim", 20)
 	srv.TickSurvival()
 	if got := srv.PlayerHealth("Victim"); got >= 20 {

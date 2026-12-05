@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// equipSounds reads n ticks and returns the category of each Sound Effect
-// named want, in order.
 func equipSounds(t *testing.T, c *servertest.Client, srv *server.Server, n int, want string) []int32 {
 	t.Helper()
 	id := soundID(t, want)

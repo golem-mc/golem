@@ -12,10 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 )
 
-// TestAHurtBodyWithInfestedLetsSilverfishOut hurts a grid of cows twice, the
-// second time under the infested effect: the first round lets nothing out,
-// the second one or two silverfish for about a tenth of the cows.
-// vanilla: InfestedMobEffect.onMobHurt
 func TestAHurtBodyWithInfestedLetsSilverfishOut(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -58,8 +54,6 @@ func TestAHurtBodyWithInfestedLetsSilverfishOut(t *testing.T) {
 	c.Disconnect()
 }
 
-// infestedReplay draws what one hurt's roll draws from the dice and answers
-// how many silverfish it lets out.
 func infestedReplay(r *rand.Rand) int {
 	if r.Float32() > rules.InfestedChance {
 		return 0

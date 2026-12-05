@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: HoneyBlock.entityInside, doSlideMovement
 func TestBodiesSlideDownHoneyWalls(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

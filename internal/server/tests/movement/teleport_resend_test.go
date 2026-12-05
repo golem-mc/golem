@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestATeleportResentOnAMoveIsAbsolute runs a relative /tp and resends it on a
-// move: the resend names the absolute target with no relative flags, so the
-// client does not apply the offset twice.
-// vanilla: ServerGamePacketListenerImpl.updateAwaitingTeleport
 func TestATeleportResentOnAMoveIsAbsolute(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// crystalFlight stands a crystal at (5.5, 70, 0.5), starts a projectile with
-// start 4 blocks west of it and flying east, and reports whether the crystal
-// was removed, whether an Explosion arrived, and how many crystals stand.
 func crystalFlight(t *testing.T, ticks int, invulnerable bool, start func(srv *server.Server)) (removed, exploded bool, left int, srv *server.Server) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -46,19 +43,14 @@ func crystalFlight(t *testing.T, ticks int, invulnerable bool, start func(srv *s
 	return removed, exploded, srv.EndCrystalCount(), srv
 }
 
-// TestAnArrowBlowsUpAnEndCrystal shoots an arrow into a crystal.
-// vanilla: EndCrystal.hurtServer
 func TestAnArrowBlowsUpAnEndCrystal(t *testing.T) {
 	t.Parallel()
-	// Cross the west face at x=4.5; ending a tick on it is not a hit.
 	removed, exploded, left, _ := crystalFlight(t, 1, false, func(srv *server.Server) { srv.ShootArrow(1.5, 70.5, 0.5, 3.25, 0, 0) })
 	if !removed || !exploded || left != 0 {
 		t.Errorf("removed=%v exploded=%v crystals left=%d, want removed, exploded, none", removed, exploded, left)
 	}
 }
 
-// TestAWindChargePassesThroughAnEndCrystal throws a wind charge past one.
-// vanilla: AbstractWindCharge.canHitEntity
 func TestAWindChargePassesThroughAnEndCrystal(t *testing.T) {
 	t.Parallel()
 	removed, exploded, left, _ := crystalFlight(t, 4, false, func(srv *server.Server) {

@@ -15,14 +15,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The bee over the wire: neutral until struck, then it stings once, poisons
-// by difficulty, and dies of the sting.
-// vanilla: Bee, NeutralMob
-
 const bee = "minecraft:bee"
 
-// beeWorld starts a held world with an op named Slayer standing at
-// (2.5, 64, 0.5) on the given difficulty.
 func beeWorld(t *testing.T, difficulty uint8) (*servertest.Client, int32, *server.Server) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig(), servertest.OpsListing(t, "Slayer"))
@@ -36,7 +30,6 @@ func beeWorld(t *testing.T, difficulty uint8) (*servertest.Client, int32, *serve
 	return c, id, srv
 }
 
-// strikeBee spawns a bee beside the player and hits it once.
 func strikeBee(t *testing.T, c *servertest.Client, srv *server.Server, x, z float64) int32 {
 	t.Helper()
 	id := srv.SpawnMob(bee, x, 64, z)
@@ -64,7 +57,6 @@ func TestAStruckBeeStingsOnceAndPoisonsByDifficulty(t *testing.T) {
 			id := strikeBee(t, c, srv, 3.5, 0.5)
 			servertest.UntilTicks(t, srv, 5, "the bee's target", func() bool { return srv.MobTargetID(id) == playerID })
 			if got := srv.MobAngerTicks(id); got != 0 {
-				// the timer starts on the tick after the goal names the target
 				t.Errorf("anger on the tick the target is named = %d", got)
 			}
 			servertest.RunTicks(t, srv, 1)
@@ -91,7 +83,6 @@ func TestAStruckBeeStingsOnceAndPoisonsByDifficulty(t *testing.T) {
 			if got := srv.MobTargetID(id); got != 0 {
 				t.Errorf("target after the sting = %d, want none", got)
 			}
-			// A bee that has stung never hunts again.
 			servertest.RunTicks(t, srv, 100)
 			if got := srv.MobTargetID(id); got != 0 {
 				t.Errorf("a stung bee targets %d", got)
@@ -183,8 +174,6 @@ func TestAMobsFlagsAreSavedAndLoaded(t *testing.T) {
 	}
 }
 
-// stingerMetadata reports whether a packet is the player's metadata carrying
-// the stinger count, and the count.
 func stingerMetadata(t *testing.T, playerID, id int32, data []byte) (int32, bool) {
 	t.Helper()
 	if id != protocol.IDPlayEntityMetadata {
@@ -204,7 +193,6 @@ func stingerMetadata(t *testing.T, playerID, id int32, data []byte) (int32, bool
 	return 0, false
 }
 
-// vanilla: Bee.doHurtTarget, LivingEntity.tick (20 * (30 - count) ticks)
 func TestABeeStingLeavesAStingerThatFallsOut(t *testing.T) {
 	t.Parallel()
 	c, playerID, srv := beeWorld(t, rules.DifficultyEasy)

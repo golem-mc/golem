@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAMobSummonedInARevisitedEmptyChunkComesBackOnce loads a chunk with no
-// entities twice, summons a pig in it, and loads it once more: the pig is
-// there exactly once.
 func TestAMobSummonedInARevisitedEmptyChunkComesBackOnce(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
