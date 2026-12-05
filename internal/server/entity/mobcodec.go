@@ -9,7 +9,13 @@ import (
 	"github.com/google/uuid"
 )
 
-const homePosKey = "home_pos"
+const (
+	homePosKey    = "home_pos"
+	homeRadiusKey = "home_radius"
+	typeKey       = "type"
+	professionKey = "profession"
+	levelKey      = "level"
+)
 
 type mobFieldPolicy uint16
 
@@ -193,7 +199,7 @@ func (m *Mob) homeFields(c mobCodec) {
 		if at {
 			x, y, z = p[0], p[1], p[2]
 		}
-		if radius, ok := nbt.IntField(c.tag, "home_radius"); ok && radius >= 0 && !m.IsCreaking() {
+		if radius, ok := nbt.IntField(c.tag, homeRadiusKey); ok && radius >= 0 && !m.IsCreaking() {
 			m.RestrictTo(x, y, z, radius)
 		}
 		if at && m.IsCreaking() {
@@ -206,7 +212,7 @@ func (m *Mob) homeFields(c mobCodec) {
 			c.set(homePosKey, nbt.IntArray{x, y, z})
 		}
 	case restricted:
-		c.set("home_radius", nbt.Int(radius))
+		c.set(homeRadiusKey, nbt.Int(radius))
 		c.set(homePosKey, nbt.IntArray{x, y, z})
 	}
 }
@@ -470,7 +476,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		}
 	}
 	if m.Type == TypeSalmon {
-		c.field("type", nbt.String(SalmonSizeName(m.SalmonSize)), func(t nbt.Tag) {
+		c.field(typeKey, nbt.String(SalmonSizeName(m.SalmonSize)), func(t nbt.Tag) {
 			if name, ok := t.(nbt.String); ok {
 				m.SetSalmonVariant(SalmonSizeByName(string(name)))
 			}
@@ -747,9 +753,9 @@ func (m *Mob) villagerFields(c mobCodec) {
 func (m *Mob) villagerDataFields(c mobCodec) {
 	c.field("VillagerData", c.built(func() nbt.Tag {
 		data := nbt.NewOrderedCompound(3)
-		data.Set("type", nbt.String(m.Villager.Type))
-		data.Set("profession", nbt.String(m.Villager.Profession))
-		data.Set("level", nbt.Int(m.Villager.Level))
+		data.Set(typeKey, nbt.String(m.Villager.Type))
+		data.Set(professionKey, nbt.String(m.Villager.Profession))
+		data.Set(levelKey, nbt.Int(m.Villager.Level))
 		return data
 	}), func(t nbt.Tag) {
 		data, ok := nbt.CompoundView(t)
@@ -757,13 +763,13 @@ func (m *Mob) villagerDataFields(c mobCodec) {
 			return
 		}
 		v := m.Villager
-		if typ, ok := nbt.Get[nbt.String](data, "type"); ok {
+		if typ, ok := nbt.Get[nbt.String](data, typeKey); ok {
 			v.Type = registry.Qualify(string(typ))
 		}
-		if profession, ok := nbt.Get[nbt.String](data, "profession"); ok {
+		if profession, ok := nbt.Get[nbt.String](data, professionKey); ok {
 			v.Profession = registry.Qualify(string(profession))
 		}
-		if level, ok := nbt.IntValue(data["level"]); ok {
+		if level, ok := nbt.IntValue(data[levelKey]); ok {
 			v.Level = int(level)
 		}
 		if _, _, known := v.IDs(); known {

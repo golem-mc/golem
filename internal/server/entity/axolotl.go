@@ -429,20 +429,6 @@ func (m *Mob) smoothSwimTravelInput(speed, up float64) {
 	m.VZ += m.walk.dirZ * forward * scale
 }
 
-func (m *Mob) saveAxolotlBucket(tag nbt.CompoundTag) {
-	tag.Set("Age", nbt.Int(m.BabyAge))
-	tag.Set("AgeLocked", boolTag(m.AgeLocked))
-	if m.axolotl.huntingCooldown > 0 {
-		tag.Set("HuntingCooldown", nbt.Long(m.axolotl.huntingCooldown))
-	}
-}
-func (m *Mob) loadAxolotlBucket(tag nbt.Compound) {
-	age, _ := nbt.IntField(tag, "Age")
-	m.SetMetadataBabyAge(int(age))
-	m.SetMetadataAgeLocked(nbt.BoolField(tag, "AgeLocked"))
-	m.axolotl.huntingCooldown, _ = nbt.LongValue(tag["HuntingCooldown"])
-}
-
 type axolotlHuntGoal struct {
 	m           *Mob
 	target      *Mob

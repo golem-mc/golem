@@ -18,7 +18,7 @@ type tadpoleState struct {
 
 func (m *Mob) tadpoleFields(c mobCodec) {
 	mobInteger(&c, "Age", &m.tadpole.age, mobDefaultZero)
-	mobNumber(&c, "AgeLocked", boolTag(m.AgeLocked), orElse(nbt.ByteValue, 0), func(v int8) { m.SetMetadataAgeLocked(v != 0) })
+	m.ageLockedField(c, "AgeLocked")
 }
 
 func (m *Mob) CanLockAge() bool {
