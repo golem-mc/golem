@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -508,5 +509,35 @@ func TestAChargingSpearHitsAnArmorStandTheHolderRunsInto(t *testing.T) {
 	}
 	if _, standing := dataGet(srv, "@e[type=armor_stand,limit=1]", "Health"); standing && !shaken {
 		t.Error("a charging holder neither shook nor broke the armor stand in its way")
+	}
+}
+
+func TestAChargingSpearContactsOnlyWithinItsKineticWindow(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		useTick int
+		hurt    bool
+	}{{2, false}, {3, true}, {6, true}, {7, false}} {
+		t.Run(fmt.Sprint(tc.useTick), func(t *testing.T) {
+			t.Parallel()
+			srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Charger")
+			c.FacePlayer(5.5, 64, 5.5, 0, 0)
+			c.Settle()
+			srv.StopTick()
+			srv.RunLine("item replace entity Charger weapon.mainhand with minecraft:iron_spear[kinetic_weapon={delay_ticks:2,damage_conditions:{max_duration_ticks:3}}]")
+			srv.TickSurvival()
+			c.UseItemRightClicks(protocol.HandMain)
+			c.Settle()
+			for range tc.useTick - 1 {
+				srv.TickSurvival()
+			}
+			zombie := srv.SpawnMob("minecraft:zombie", 5.5, 64, 7.5)
+			srv.SetMobBaby(zombie, false)
+			before := mobHealthNow(t, srv, zombie)
+			srv.TickSurvival()
+			if got := mobHealthNow(t, srv, zombie) < before; got != tc.hurt {
+				t.Errorf("use tick %d: zombie hurt = %v, want %v", tc.useTick, got, tc.hurt)
+			}
+		})
 	}
 }
