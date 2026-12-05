@@ -3,6 +3,7 @@ package world
 import (
 	"fmt"
 	"math"
+	"math/bits"
 	"strconv"
 	"sync"
 
@@ -115,15 +116,7 @@ func endSpikes(seed int64) [endPillarCount]endPillar {
 func (g *EndGenerator) Generate(c *Chunk) {
 	wcx, wcz := c.x*sectionSize, c.z*sectionSize
 	t := g.terrainOf(c.x, c.z)
-	for y := range int32(endHeight) {
-		for z := range int32(sectionSize) {
-			for x := range int32(sectionSize) {
-				if t.solid(x, y, z) {
-					c.SetBlock(x, endMinY+y, z, g.endStoneState)
-				}
-			}
-		}
-	}
+	g.fillTerrain(c, t)
 	r := newEndRegion(g)
 	r.protos = map[ChunkPos]*decorProto{}
 	g.decorateAround(ChunkPos{X: c.x, Z: c.z}, r.decorateChunk, func(own *decorProto) {
@@ -148,6 +141,36 @@ func (g *EndGenerator) Generate(c *Chunk) {
 	})
 	c.SetBiome(g.biomeForChunk(c.x, c.z))
 	g.saveStructureStarts(c)
+}
+
+func (g *EndGenerator) fillTerrain(c *Chunk, t *endTerrain) {
+	for sec := range endHeight / sectionSize {
+		words := t[sec*64 : sec*64+64]
+		var b *blockWords
+		sy := (endMinY-worldMinY)/sectionSize + int32(sec)
+		s := &c.sections[sy]
+		for w, word := range words {
+			for ; word != 0; word &= word - 1 {
+				i := w<<6 | bits.TrailingZeros64(word)
+				if b == nil {
+					b = newBlockWords(airState)
+				}
+				b = b.put(i, g.endStoneState, false)
+				x, z := int32(i&15), int32(i>>4&15)
+				c.lightDirty[x] |= 1 << z
+				if !c.lightOverflow {
+					c.markLightCell(x, sy*sectionSize+int32(i>>8), z)
+				}
+			}
+		}
+		if b == nil {
+			continue
+		}
+		c.lightBands |= 1 << (sy + 1)
+		s.spawn.Store(nil)
+		s.blocks.Store(b)
+		s.recalcCounts()
+	}
 }
 
 var podiumTorches = [...]struct {
