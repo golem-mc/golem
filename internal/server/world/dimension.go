@@ -241,7 +241,7 @@ func (w *World) UpdateLightPacket(pos ChunkPos, sky, block uint32) []byte {
 	c := loaded.chunk
 	f := lightFilter{uint64(sky), uint64(block)}
 	if w.dim.minY == worldMinY && w.dim.height == worldHeight {
-		return c.encodeLightForm(false, f, &pos)
+		return c.encodeLightForm(lightSections, f, &pos)
 	}
 	offset, sections := w.firstSection(), w.wireSections()+2
 	span := uint64(1)<<sections - 1

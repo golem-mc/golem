@@ -8,10 +8,10 @@ import (
 )
 
 // lightFormReference is the light encoding built array list by array list,
-// against which the mask writer's bytes are checked: omitFull drops uniformly
-// lit sky sections, span reads sections [offset, offset+sections) and tells
-// a missing array by nil alone.
-func lightFormReference(c *Chunk, offset, sections int, sky, omitFull, span bool) []byte {
+// against which the mask writer's bytes are checked: omitFrom drops uniformly
+// lit sky sections from that section up, span reads sections
+// [offset, offset+sections) and tells a missing array by nil alone.
+func lightFormReference(c *Chunk, offset, sections int, sky, span bool, omitFrom int) []byte {
 	var skyMask, blockMask, emptySkyMask, emptyBlockMask uint64
 	var skyArrays, blockArrays [][]byte
 	for i := range sections {
@@ -19,7 +19,7 @@ func lightFormReference(c *Chunk, offset, sections int, sky, omitFull, span bool
 		switch {
 		case span && (!sky || s == nil), !span && lightArrayEmpty(s):
 			emptySkyMask |= 1 << i
-		case omitFull && lightArrayFull(s):
+		case offset+i >= omitFrom && lightArrayFull(s):
 		default:
 			skyMask |= 1 << i
 			skyArrays = append(skyArrays, s[:])
@@ -65,13 +65,13 @@ func TestLightFormsMatchReference(t *testing.T) {
 		}
 		c.skyLight[i], c.blockLight[i] = sky, block
 	}
-	for _, omitFull := range []bool{false, true} {
-		if got, want := c.encodeLightForm(omitFull, allLight, nil), lightFormReference(c, 0, lightSections, true, omitFull, false); !bytes.Equal(got, want) {
-			t.Errorf("encodeLightForm(%v) differs from the reference", omitFull)
+	for _, omitFrom := range []int{0, 10, lightSections} {
+		if got, want := c.encodeLightForm(omitFrom, allLight, nil), lightFormReference(c, 0, lightSections, true, false, omitFrom); !bytes.Equal(got, want) {
+			t.Errorf("encodeLightForm(%d) differs from the reference", omitFrom)
 		}
 	}
 	for _, sky := range []bool{false, true} {
-		if got, want := c.encodeLightSpan(3, 18, sky, allLight, nil), lightFormReference(c, 3, 18, sky, false, true); !bytes.Equal(got, want) {
+		if got, want := c.encodeLightSpan(3, 18, sky, allLight, nil), lightFormReference(c, 3, 18, sky, true, lightSections); !bytes.Equal(got, want) {
 			t.Errorf("encodeLightSpan(sky %v) differs from the reference", sky)
 		}
 	}
