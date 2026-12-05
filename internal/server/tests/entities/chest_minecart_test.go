@@ -53,31 +53,47 @@ func itemOf(t *testing.T, name string, count int32) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: servertest.MustItemID(t, name), Count: count}
 }
 
-// TestAChestMinecartOpensA27SlotWindowAndTakesItems: a click on the cart
-// opens the 9x3 window, and a shift-click of a hotbar stack moves it into
-// the cart's own slots.
-// vanilla: MinecartChest.createMenu, AbstractMinecartContainer.interact
-func TestAChestMinecartOpensA27SlotWindowAndTakesItems(t *testing.T) {
+func TestAContainerMinecartOpensItsWindowAndTakesItems(t *testing.T) {
 	t.Parallel()
-	srv, w := chestCartPlayer(t, "survival", 0)
-	cartID := summonChestCart(t, srv, "")
-	srv.GiveSlot("Testificate", player.HotbarSlot, itemOf(t, "minecraft:diamond", 5))
-	w.MoveTo(4.5, 64, 2.7, 0, 60)
-	w.Settle()
+	for _, tc := range []struct {
+		name   string
+		menu   int32
+		slots  int
+		hotbar int16
+		setup  func(t *testing.T) (*server.Server, *servertest.WindowedClient, int32)
+	}{
+		{"chest", protocol.MenuGeneric9x3, 27, 54, func(t *testing.T) (*server.Server, *servertest.WindowedClient, int32) {
+			srv, w := chestCartPlayer(t, "survival", 0)
+			return srv, w, summonChestCart(t, srv, "")
+		}},
+		{"hopper", protocol.MenuHopper, 5, 32, func(t *testing.T) (*server.Server, *servertest.WindowedClient, int32) {
+			srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
+			w.MoveToGround(0.5, 64, 0.5, true)
+			w.Settle()
+			return srv, w, hopperCartAt(t, srv, "")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, w, cartID := tc.setup(t)
+			srv.GiveSlot("Testificate", player.HotbarSlot, itemOf(t, "minecraft:diamond", 5))
+			w.MoveTo(4.5, 64, 2.7, 0, 60)
+			w.Settle()
 
-	w.UseOn(cartID)
-	content := w.ExpectContainerOpen(protocol.MenuGeneric9x3, true, 0, 0, 0)
-	if len(content) != 27+36 {
-		t.Fatalf("the window shows %d slots, want the cart's 27 and the inventory's 36", len(content))
-	}
-	// Window slots 54..62 are the hotbar.
-	w.Click(54, 0, 1)
-	diamond := servertest.MustItemID(t, "minecraft:diamond")
-	servertest.PollUntil(t, 10*time.Second, func() bool {
-		return srv.MinecartCargoAt(cartID, 0).ItemID == diamond
-	})
-	if got := srv.MinecartCargoAt(cartID, 0); got.Count != 5 {
-		t.Errorf("the cart's first slot holds %+v, want the five diamonds", got)
+			w.UseOn(cartID)
+			content := w.ExpectContainerOpen(tc.menu, true, 0, 0, 0)
+			if len(content) != tc.slots+36 {
+				t.Fatalf("the window shows %d slots, want the cart's %d and the inventory's 36", len(content), tc.slots)
+			}
+			w.Click(tc.hotbar, 0, 1)
+			diamond := servertest.MustItemID(t, "minecraft:diamond")
+			servertest.PollUntil(t, 10*time.Second, func() bool {
+				return srv.MinecartCargoAt(cartID, 0).ItemID == diamond
+			})
+			if got := srv.MinecartCargoAt(cartID, 0); got.Count != 5 {
+				t.Errorf("the cart's first slot holds %+v, want the five diamonds", got)
+			}
+		})
 	}
 }
 
