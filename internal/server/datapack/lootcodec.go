@@ -1367,7 +1367,11 @@ func (d lootDecoder) function(f obj) registry.LootFunction {
 	case "minecraft:set_custom_data":
 		tag, ok := required(f, "tag").(string)
 		if !ok {
-			fail("Not a string")
+			object, isObject := f["tag"].(map[string]any)
+			if !isObject {
+				fail("Not a string")
+			}
+			tag = snbt(object)
 		}
 		compound, err := nbt.ParseOrderedSNBT(tag)
 		if err != nil {
