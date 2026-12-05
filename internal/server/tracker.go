@@ -140,8 +140,11 @@ type trackedKind[B any, S any] struct {
 	world func(B) *world.World
 	id    func(B) int32
 	dead  func(B) bool
-	pose  func(B) bodyPose
-	box   func(B) [6]float64
+
+	crossed func(s *Server, twin B, at player.Position)
+
+	pose func(B) bodyPose
+	box  func(B) [6]float64
 
 	readBody func(B) (*bodyTrack[S], *world.World, int32, bodyPose)
 

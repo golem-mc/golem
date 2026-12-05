@@ -53,6 +53,7 @@ var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 	world:       func(it *fallingEntity) *world.World { return it.w },
 	id:          func(it *fallingEntity) int32 { return it.fb.ID },
 	dead:        func(it *fallingEntity) bool { return it.fb.Dead },
+	crossed:     func(_ *Server, it *fallingEntity, _ player.Position) { it.fb.VX, it.fb.VY, it.fb.VZ = 0, 0, 0 },
 	box:         func(it *fallingEntity) [6]float64 { return corners(it.fb.BlastBox()) },
 	pose: func(it *fallingEntity) bodyPose {
 		fb := it.fb

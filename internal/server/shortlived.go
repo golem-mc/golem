@@ -1,7 +1,6 @@
 package server
 
 import (
-	"slices"
 	"sync"
 
 	"github.com/google/uuid"
@@ -171,68 +170,4 @@ func (s *Server) tickEffectTracking() {
 	if bolts {
 		boltTracker.frozenPass(s, watchers)
 	}
-}
-
-func (s *Server) teleportFangsAcross(ref *fangsEntity, to *dimension, move command.Move) (alive bool, from *world.World, oldID int32, register func()) {
-	at := move.Pos
-	s.fangs.mu.Lock()
-	var tag nbt.Compound
-	if alive = !ref.fangs.Dead && slices.Contains(s.fangs.list, ref); alive {
-		tag = fangsTag(ref).Entries()
-		ref.fangs.Dead = true
-		fangsTracker.unfile(ref)
-		s.fangs.list = slices.DeleteFunc(s.fangs.list, func(it *fangsEntity) bool { return it == ref })
-	}
-	s.fangs.mu.Unlock()
-	if tag != nil {
-		twin := s.fangsOfTag(to.w, tag)
-		twin.fangs.SetPos(at.X, at.Y, at.Z)
-		twin.transition(move)
-		twin.fangs.Yaw = at.Yaw
-		from, oldID = ref.w, ref.fangs.ID
-		register = func() { s.registerFangs(twin) }
-	}
-	return
-}
-
-func (s *Server) teleportEyeAcross(ref *eyeEntity, to *dimension, move command.Move) (alive bool, from *world.World, oldID int32, register func()) {
-	at := move.Pos
-	s.eyesMu.Lock()
-	var tag nbt.Compound
-	if alive = !ref.eye.Dead && slices.Contains(s.eyes, ref); alive {
-		tag = eyeTag(ref).Entries()
-		ref.eye.Dead = true
-		eyeTracker.unfile(ref)
-		s.eyes = slices.DeleteFunc(s.eyes, func(it *eyeEntity) bool { return it == ref })
-	}
-	s.eyesMu.Unlock()
-	if tag != nil {
-		twin := s.eyeOfTag(to.w, tag)
-		twin.eye.SetPos(at.X, at.Y, at.Z)
-		twin.transition(move)
-		twin.eye.VX, twin.eye.VY, twin.eye.VZ = twin.vx, twin.vy, twin.vz
-		from, oldID = ref.w, ref.eye.ID
-		register = func() { s.registerEye(twin) }
-	}
-	return
-}
-
-func (s *Server) teleportBoltAcross(ref *boltEntity, to *dimension, move command.Move) (alive bool, from *world.World, oldID int32, register func()) {
-	at := move.Pos
-	s.boltMu.Lock()
-	var tag nbt.Compound
-	if alive = slices.Contains(s.bolts, ref); alive {
-		tag = boltTag(ref).Entries()
-		boltTracker.unfile(ref)
-		s.bolts = slices.DeleteFunc(s.bolts, func(it *boltEntity) bool { return it == ref })
-	}
-	s.boltMu.Unlock()
-	if tag != nil {
-		twin := s.boltOfTag(to.w, tag)
-		twin.bolt.SetPos(at.X, at.Y, at.Z)
-		twin.transition(move)
-		from, oldID = ref.w, ref.bolt.ID
-		register = func() { s.registerBolt(twin) }
-	}
-	return
 }
