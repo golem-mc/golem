@@ -2,6 +2,7 @@ package server
 
 import (
 	"cmp"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"log/slog"
 	"math"
@@ -585,12 +586,15 @@ func (s *Server) killMinecart(it *minecartEntity) {
 	s.minecartsMu.Unlock()
 }
 
-func (s *Server) teleportMinecart(it *minecartEntity, to player.Position, yaw float32, by string) {
+func (s *Server) teleportMinecart(it *minecartEntity, to player.Position, yaw float32, by string, move command.Move) {
 	var riders []*client
 	minecartTracker.teleport(s, it, func() {
 		it.cart.SetPos(to.X, to.Y, to.Z)
 		it.cart.Yaw, it.look.pitch = yaw, to.Pitch
-		it.cart.VX, it.cart.VY, it.cart.VZ = 0, 0, 0
+		it.cart.VX, it.cart.VY, it.cart.VZ = move.Carry(it.cart.VX, it.cart.VY, it.cart.VZ)
+		if move.Command {
+			it.cart.OnGround = true
+		}
 		riders = slices.Clone(it.passengers)
 		s.invalidateCartColumnsLocked()
 	})

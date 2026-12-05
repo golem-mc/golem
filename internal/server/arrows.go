@@ -54,6 +54,7 @@ var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
 		it.arrow.SetPos(to.X, to.Y, to.Z)
 		it.arrow.VX, it.arrow.VY, it.arrow.VZ = 0, 0, 0
 	},
+	vel:              func(it *arrowEntity) (vx, vy, vz *float64) { return &it.arrow.VX, &it.arrow.VY, &it.arrow.VZ },
 	setDead:          func(it *arrowEntity) { it.arrow.Dead = true },
 	hasDead:          func(s *Server) *bool { return &s.arrowHasDead },
 	isHeld:           func(it *arrowEntity) bool { return it.held },

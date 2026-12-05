@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/golem-mc/golem/internal/server/command"
 	"math"
 	"sync"
 
@@ -447,7 +448,7 @@ func (s *Server) collectBoatsPistonPush(dim *dimension, pp *world.PistonPush) []
 			yaw := it.boat.Yaw
 			return keepVelocity(&s.boatsMu, pp.Dir, m, it.boat.VX, it.boat.VY, it.boat.VZ,
 				func(vx, vy, vz float64) { it.boat.VX, it.boat.VY, it.boat.VZ = vx, vy, vz },
-				func() { s.teleportBoat(it, to, yaw, "piston") })
+				func() { s.teleportBoat(it, to, yaw, "piston", command.Move{}) })
 		})
 }
 
@@ -462,7 +463,7 @@ func (s *Server) collectArmorStandsPistonPush(dim *dimension, pp *world.PistonPu
 			to := player.Position{X: ent.stand.X + m.dx, Y: ent.stand.Y + m.dy, Z: ent.stand.Z + m.dz, Yaw: ent.stand.Yaw}
 			return keepVelocity(&s.armorStandsMu, pp.Dir, m, ent.stand.VX, ent.stand.VY, ent.stand.VZ,
 				func(vx, vy, vz float64) { ent.stand.VX, ent.stand.VY, ent.stand.VZ = vx, vy, vz },
-				func() { s.teleportArmorStand(ent, to, "piston", false) })
+				func() { s.teleportArmorStand(ent, to, "piston", command.Move{}) })
 		})
 }
 

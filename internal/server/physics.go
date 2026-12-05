@@ -671,7 +671,7 @@ func (s *Server) shoveBodies(w *world.World, sh bodyShove, blockGrowth bool) {
 			func(it *boatEntity, sh bodyShove) func() {
 				to := player.Position{X: it.boat.X + sh.dx, Y: it.boat.Y + sh.dy, Z: it.boat.Z + sh.dz}
 				yaw := it.boat.Yaw
-				return func() { s.teleportBoat(it, to, yaw, "push") }
+				return func() { s.teleportBoat(it, to, yaw, "push", command.Move{}) }
 			}),
 		shoveKind(s, &minecartTracker,
 			func(it *minecartEntity, sh bodyShove) bool { return it == sh.ownCart },
@@ -683,7 +683,7 @@ func (s *Server) shoveBodies(w *world.World, sh bodyShove, blockGrowth bool) {
 			func(ent *armorStandEntity, _ bodyShove) bool { return ent.stand.Marker },
 			func(ent *armorStandEntity, sh bodyShove) func() {
 				to := player.Position{X: ent.stand.X + sh.dx, Y: ent.stand.Y + sh.dy, Z: ent.stand.Z + sh.dz, Yaw: ent.stand.Yaw}
-				return func() { s.teleportArmorStand(ent, to, "push", false) }
+				return func() { s.teleportArmorStand(ent, to, "push", command.Move{}) }
 			}),
 	}
 	if blockGrowth {

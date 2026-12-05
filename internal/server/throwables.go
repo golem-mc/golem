@@ -65,6 +65,9 @@ var thrownTracker = trackedKind[*thrownEntity, struct{}]{
 		it.throwable.SetPos(to.X, to.Y, to.Z)
 		it.throwable.VX, it.throwable.VY, it.throwable.VZ = 0, 0, 0
 	},
+	vel: func(it *thrownEntity) (vx, vy, vz *float64) {
+		return &it.throwable.VX, &it.throwable.VY, &it.throwable.VZ
+	},
 	portalYaw: func(it *thrownEntity) *float32 { return &it.throwable.Yaw },
 	portal:    func(it *thrownEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet: func(_ *Server, it *thrownEntity, to player.Position) {

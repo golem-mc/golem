@@ -2342,8 +2342,11 @@ func (s *Server) turnTeleportMob(ent *mobEntity, move command.Move, by string) {
 		severed = append(severed, mobSeatNews(ent, veh, rules.GameEventEntityDismount))
 	}
 	s.placeMob(ent, to, yaw, pitch)
-	if move.Command && !ent.mob.FallFlying {
-		ent.mob.OnGround = true
+	if move.Command {
+		ent.mob.VX, _, ent.mob.VZ = move.Carry(ent.mob.VX, 0, ent.mob.VZ)
+		if !ent.mob.FallFlying {
+			ent.mob.OnGround = true
+		}
 	}
 	s.mobsMu.Unlock()
 	s.sendSeatNews(severed)

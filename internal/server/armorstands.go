@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/plugin"
 	"log/slog"
 	"math"
@@ -1008,12 +1009,12 @@ func (s *Server) armorStandTwinAt(ent *armorStandEntity, to *dimension, pos play
 	return tagTwin(armorStandOfTag(s, to.w, armorStandTag(ent).Entries()), func(twin *armorStandEntity) { twin.stand.SetPos(pos.X, pos.Y, pos.Z) })
 }
 
-func (s *Server) teleportArmorStand(ent *armorStandEntity, to player.Position, by string, command bool) {
+func (s *Server) teleportArmorStand(ent *armorStandEntity, to player.Position, by string, move command.Move) {
 	standTracker.teleport(s, ent, func() {
 		ent.stand.SetPos(to.X, to.Y, to.Z)
-		ent.stand.VX, ent.stand.VY, ent.stand.VZ = 0, 0, 0
+		ent.stand.VX, ent.stand.VY, ent.stand.VZ = move.Carry(ent.stand.VX, ent.stand.VY, ent.stand.VZ)
 		ent.stand.Yaw, ent.look.pitch = to.Yaw, to.Pitch
-		if command {
+		if move.Command {
 			ent.stand.OnGround = true
 		}
 	})

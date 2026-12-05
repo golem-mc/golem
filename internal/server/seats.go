@@ -879,7 +879,7 @@ func (e *entitySnapshot) dismountSeat() {
 	pos.Yaw, pos.Pitch = e.pos.Yaw, e.pos.Pitch
 	switch ref := e.ref.(type) {
 	case *armorStandEntity:
-		s.teleportArmorStand(ref, pos, "dismount", false)
+		s.teleportArmorStand(ref, pos, "dismount", command.Move{})
 	case *mannequinEntity:
 		s.teleportMannequin(ref, command.Move{Pos: pos}, "dismount")
 	}
