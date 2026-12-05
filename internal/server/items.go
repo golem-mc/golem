@@ -1349,12 +1349,9 @@ func candleExtinguishSound(x, y, z float64) []byte {
 
 // Hold the item lock while saving a registered item.
 func (s *Server) itemTwinAt(it *itemEntity, to *dimension, pos player.Position) *itemEntity {
-	twin := itemOfTag(s, to.w, itemTag(it).Entries())
-	if twin == nil {
-		return nil
-	}
-	twin.item.SetPos(pos.X, pos.Y+entity.ItemHalfSize, pos.Z)
-	return twin
+	return tagTwin(itemOfTag(s, to.w, itemTag(it).Entries()), func(twin *itemEntity) {
+		twin.item.SetPos(pos.X, pos.Y+entity.ItemHalfSize, pos.Z)
+	})
 }
 
 func (s *Server) setItemsLocked(items []*itemEntity) {

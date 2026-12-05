@@ -229,3 +229,10 @@ func (s *Server) carryRiders(riders []*client, to *dimension, m command.Move, ve
 	}
 	return crossed
 }
+
+func tagTwin[B comparable](twin B, place func(B)) B {
+	if twin != *new(B) {
+		place(twin)
+	}
+	return twin
+}

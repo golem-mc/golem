@@ -486,10 +486,7 @@ func orbFields(it *orbEntity) metaFields {
 }
 
 func (s *Server) orbTwinAt(it *orbEntity, to *dimension, pos player.Position) *orbEntity {
-	twin := orbOfTag(s, to.w, orbTag(it).Entries())
-	if twin == nil {
-		return nil
-	}
-	twin.orb.SetPos(pos.X, pos.Y, pos.Z)
-	return twin
+	return tagTwin(orbOfTag(s, to.w, orbTag(it).Entries()), func(twin *orbEntity) {
+		twin.orb.SetPos(pos.X, pos.Y, pos.Z)
+	})
 }

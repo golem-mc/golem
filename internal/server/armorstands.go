@@ -1004,12 +1004,9 @@ func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compo
 
 // Hold the stands lock while saving a registered stand.
 func (s *Server) armorStandTwinAt(ent *armorStandEntity, to *dimension, pos player.Position) *armorStandEntity {
-	twin := armorStandOfTag(s, to.w, armorStandTag(ent).Entries())
-	if twin == nil {
-		return nil
-	}
-	twin.stand.SetPos(pos.X, pos.Y, pos.Z)
-	return twin
+	return tagTwin(armorStandOfTag(s, to.w, armorStandTag(ent).Entries()), func(twin *armorStandEntity) {
+		twin.stand.SetPos(pos.X, pos.Y, pos.Z)
+	})
 }
 
 func (s *Server) teleportArmorStand(ent *armorStandEntity, to player.Position, by string, command bool) {

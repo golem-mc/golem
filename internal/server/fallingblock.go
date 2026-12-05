@@ -445,10 +445,7 @@ func (s *Server) playFallingBroken(w *world.World, ev entity.FallingEvent) {
 
 // Hold the falling-block lock while saving a registered body.
 func (s *Server) fallingTwinAt(it *fallingEntity, to *dimension, pos player.Position) *fallingEntity {
-	twin := fallingOfTag(s, to.w, fallingTag(it).Entries())
-	if twin == nil {
-		return nil
-	}
-	twin.fb.SetPos(pos.X, pos.Y, pos.Z)
-	return twin
+	return tagTwin(fallingOfTag(s, to.w, fallingTag(it).Entries()), func(twin *fallingEntity) {
+		twin.fb.SetPos(pos.X, pos.Y, pos.Z)
+	})
 }
