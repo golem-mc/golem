@@ -38,11 +38,8 @@ func (s *Server) summonSaved(w *world.World, _ plugin.SpawnReason, name string, 
 		if identity, ok = entityUUIDOfTag(compound); !ok {
 			return 0, uuid.Nil, errNotSimulated
 		}
-		k := &knotEntity{id: s.nextEntity(), uuid: identity, w: w, x: cx, y: cy, z: cz,
-			entityCounters: entityCountersOf(compound),
-			invulnerable:   nbt.BoolField(compound, "Invulnerable"), custom: customNameOfTag(compound),
-			look: entityLookOf(compound)}
-		k.tags.Reset(tagsOfTag(compound))
+		k := &knotEntity{id: s.nextEntity(), uuid: identity, w: w, x: cx, y: cy, z: cz}
+		applyKnotTag(k, compound)
 		id, register = k.id, func() { knotTracker.register(s, k) }
 	}
 	if register == nil {

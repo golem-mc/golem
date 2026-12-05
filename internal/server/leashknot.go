@@ -196,16 +196,35 @@ func knotPairing(k *knotEntity) []outbound {
 }
 
 func knotMetadataPayload(k *knotEntity) []byte {
+	return knotMetadataTable(k, nil)
+}
+
+type knotMetadataState struct {
+	name      customName
+	silent    bool
+	flags     uint8
+	noGravity bool
+}
+
+func knotMetadataStateOf(k *knotEntity) knotMetadataState {
+	return knotMetadataState{name: k.custom, silent: k.look.silent, flags: k.look.glowFlags(), noGravity: k.look.noGravity}
+}
+
+func knotMetadataTable(k *knotEntity, was *knotMetadataState) []byte {
+	now := knotMetadataStateOf(k)
+	if was == nil {
+		was = &knotMetadataState{}
+	}
 	var b protocol.Buffer
 	b.PutVarInt(k.id)
 	head := b.Len()
-	if flags := k.look.glowFlags(); flags != 0 {
+	if now.flags != was.flags {
 		b.PutMetadata(protocol.MetadataIndexEntityFlags, protocol.MetadataByte)
-		b.PutU8(flags)
+		b.PutU8(now.flags)
 	}
-	k.custom.putMetadata(&b, customName{})
-	k.look.putSilent(&b, false)
-	k.look.putNoGravity(&b, false)
+	now.name.putMetadata(&b, was.name)
+	k.look.putSilent(&b, was.silent)
+	k.look.putNoGravity(&b, was.noGravity)
 	if b.Len() == head {
 		return nil
 	}
