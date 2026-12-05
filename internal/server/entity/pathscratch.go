@@ -157,7 +157,6 @@ func (p *MobPathScratch) findPath(w World, f footprint, from, to Waypoint, maxRa
 	return path, reached >= 0
 }
 
-// It returns the index of the first target the search reached, or -1.
 func (p *MobPathScratch) findPathToAny(w World, f footprint, from Waypoint, targets []Waypoint, maxRange, reachRange int32) ([]Waypoint, int) {
 	var distance int32
 	for _, to := range targets {
