@@ -206,6 +206,10 @@ type mobHerd struct {
 	wakeSet   uint64
 	wakeSetOK bool
 
+	logVersion uint64
+	logOK      bool
+	changes    []world.LoadedChange
+
 	writeTeams []tagTeam
 
 	wardens atomic.Int32
@@ -1551,12 +1555,13 @@ func (h *mobHerd) standUp(pos world.ChunkPos, tags []nbt.Tag, s *Server, known m
 				woken.bodies[k.slot()] = append(woken.bodies[k.slot()], body)
 				known[identity] = true
 				switch it := body.(type) {
-				case bodyRider:
-					woken.addBodySeat(it, compound)
 				case *boatEntity:
 					it.carriedPassengers = h.standVehicleRiders(s, compound, known, vehicleSeat{boat: it}, &woken)
 				case *minecartEntity:
 					it.carriedPassengers = h.standVehicleRiders(s, compound, known, vehicleSeat{cart: it}, &woken)
+				}
+				if it, ok := body.(bodyRider); ok {
+					woken.addBodySeat(it, compound)
 				}
 				continue
 			}

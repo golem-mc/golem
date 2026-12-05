@@ -96,7 +96,7 @@ type mobTickInputs struct {
 
 	holders map[*world.World][]entity.LeashHolder
 
-	loadedBefore map[*world.World]map[world.ChunkPos]struct{}
+	inputVersion map[*world.World]uint64
 
 	prepared map[*world.World]bool
 
@@ -136,6 +136,7 @@ func (s *Server) resetMobTickInputs() *mobTickInputs {
 		in.clientByEntityID = make(map[int32]*client)
 		in.holders = make(map[*world.World][]entity.LeashHolder, len(s.allDims()))
 		in.sulfurPower = make(map[sulfurPowerCell]bool)
+		in.inputVersion = make(map[*world.World]uint64, len(s.allDims()))
 	}
 	for w, ps := range in.players {
 		clear(ps)
@@ -159,7 +160,8 @@ func (s *Server) resetMobTickInputs() *mobTickInputs {
 	in.treasures = in.treasures[:0]
 	clear(in.holderSpans)
 	in.holderSpans = in.holderSpans[:0]
-	in.parrotOwners, in.teams, in.teamRules, in.loadedBefore, in.stands = nil, nil, nil, nil, nil
+	in.parrotOwners, in.teams, in.teamRules, in.stands = nil, nil, nil, nil
+	clear(in.inputVersion)
 	return in
 }
 
@@ -280,22 +282,9 @@ func (s *Server) readMobTickInputs(in *mobTickInputs) (known map[uuid.UUID]bool)
 	known = s.mobTickKnown
 	clear(known)
 	s.liveEntityUUIDsInto(known)
-	if s.mobTickLoaded == nil {
-		s.mobTickLoaded = make(map[*world.World]map[world.ChunkPos]struct{}, len(s.allDims()))
-	}
-	in.loadedBefore = s.mobTickLoaded
 	for _, dim := range s.allDims() {
-		if !in.prepared[dim.w] {
-			continue
-		}
-		set := in.loadedBefore[dim.w]
-		if set == nil {
-			set = make(map[world.ChunkPos]struct{})
-			in.loadedBefore[dim.w] = set
-		}
-		clear(set)
-		for _, pos := range dim.w.LoadedChunkPositions() {
-			set[pos] = struct{}{}
+		if in.prepared[dim.w] {
+			in.inputVersion[dim.w] = dim.w.ChunkSetVersion()
 		}
 	}
 	return known
@@ -468,7 +457,16 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 		return
 	}
 	unloadedSeen := make(map[world.ChunkPos]bool)
-	loadedBefore := in.loadedBefore[w]
+	inputChanges, _, inputOK := w.LoadedChangesSince(in.inputVersion[w], nil)
+	var firstChange map[world.ChunkPos]bool
+	if len(inputChanges) > 0 {
+		firstChange = make(map[world.ChunkPos]bool, len(inputChanges))
+		for _, c := range inputChanges {
+			if _, ok := firstChange[c.Pos]; !ok {
+				firstChange[c.Pos] = c.Loaded
+			}
+		}
+	}
 	var lastPos world.ChunkPos
 	var lastGone, haveLast bool
 	unloaded := func(pos world.ChunkPos) bool {
@@ -476,7 +474,7 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 			return lastGone
 		}
 		gone := false
-		if _, was := loadedBefore[pos]; !was {
+		if first, changed := firstChange[pos]; inputOK && (!changed || first) {
 			var ok bool
 			if gone, ok = unloadedSeen[pos]; !ok {
 				gone = !w.ChunkLoaded(pos)
@@ -520,19 +518,31 @@ func (t *mobDimTick) leaveUnloadedChunks(fx *mobEffects, in *mobTickInputs) {
 		}
 	}
 	forgotten := 0
-	for pos := range h.woken {
+	retire := func(pos world.ChunkPos) {
+		if _, ok := h.woken[pos]; !ok {
+			return
+		}
 		if _, ok := gone[pos]; ok || !unloaded(pos) {
-			continue
+			return
 		}
 		if h.listed[pos] {
 			gone[pos] = nil
-			continue
+			return
 		}
 		forgotten++
 		delete(h.woken, pos)
 		delete(h.wokenForWrite, pos)
 		delete(h.carried, pos)
 		delete(h.listed, pos)
+	}
+	if changes, ok := h.changesSince(w); ok {
+		for _, c := range changes {
+			retire(c.Pos)
+		}
+	} else {
+		for pos := range h.woken {
+			retire(pos)
+		}
 	}
 	if forgotten >= 256 && len(h.woken)*4 < forgotten {
 		woken := make(map[world.ChunkPos]struct{}, len(h.woken))
@@ -586,15 +596,30 @@ func (t *mobDimTick) wakeLoadedChunks(fx *mobEffects, in *mobTickInputs) {
 	if h.wakeSetOK && h.wakeSet == version && len(h.wokenForWrite) == 0 {
 		return
 	}
-	positions := w.LoadedChunkPositions()
-	due := positions[:0]
-	for _, pos := range positions {
-		if _, ok := h.woken[pos]; !ok || h.wokenForWrite[pos] {
-			due = append(due, pos)
+	var due []world.ChunkPos
+	if changes, ok := h.changesSince(w); ok {
+		for _, c := range changes {
+			if _, woken := h.woken[c.Pos]; !woken && w.ChunkLoaded(c.Pos) {
+				due = append(due, c.Pos)
+			}
+		}
+		for pos := range h.wokenForWrite {
+			if w.ChunkLoaded(pos) {
+				due = append(due, pos)
+			}
+		}
+	} else {
+		positions := w.LoadedChunkPositions()
+		due = positions[:0]
+		for _, pos := range positions {
+			if _, ok := h.woken[pos]; !ok || h.wokenForWrite[pos] {
+				due = append(due, pos)
+			}
 		}
 	}
 	if len(due) == 0 {
 		h.wakeSet, h.wakeSetOK = version, true
+		h.logVersion, h.logOK = in.inputVersion[w], true
 		return
 	}
 	if !t.prepared {
@@ -619,6 +644,16 @@ func (t *mobDimTick) wakeLoadedChunks(fx *mobEffects, in *mobTickInputs) {
 		}
 		fx.loaded.add(woken)
 	}
+	h.logVersion, h.logOK = in.inputVersion[w], true
+}
+
+func (h *mobHerd) changesSince(w *world.World) ([]world.LoadedChange, bool) {
+	if !h.logOK {
+		return nil, false
+	}
+	changes, _, ok := w.LoadedChangesSince(h.logVersion, h.changes[:0])
+	h.changes = changes
+	return changes, ok
 }
 
 func (t *mobDimTick) crossPortals(fx *mobEffects) {

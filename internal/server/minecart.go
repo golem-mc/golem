@@ -29,6 +29,7 @@ type minecartEntity struct {
 	order uint64
 
 	bodyTrack[minecartMeta]
+	bodySeat
 
 	portal rules.EntityPortal
 
@@ -99,6 +100,7 @@ var minecartTracker = trackedKind[*minecartEntity, minecartMeta]{
 		return bodyPose{x: m.X, y: m.Y, z: m.Z, yaw: m.Yaw, onGround: m.OnGround}
 	},
 	pairing: minecartPairing,
+	seat:    (*minecartEntity).riderSeat,
 	own:     minecartMetaOf,
 }
 
@@ -180,7 +182,7 @@ func minecartPairing(it *minecartEntity) []outbound {
 	if ids := it.passengerIDs(); len(ids) > 0 {
 		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(it.cart.ID, ids)})
 	}
-	return bundle(packets)
+	return bundle(it.mountPairing(packets))
 }
 
 func (it *minecartEntity) passengerIDs() []int32 {

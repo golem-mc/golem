@@ -68,3 +68,35 @@ func expectSulfurItemFeedback(t *testing.T, c *servertest.Client, key string) {
 		t.Fatalf("item feedback = %v, want %q", tag, key)
 	}
 }
+
+func TestNoAISulfurCubeSwallowsATouchingItem(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.HostileTestConfig()
+	cfg.GameMode = "creative"
+	srv, c := servertest.Join(t, cfg, "Keeper", servertest.OpsListing(t, "Keeper"))
+	servertest.HoldTicks(t, srv)
+	for _, tc := range []struct {
+		name, nbt string
+		swallowed bool
+	}{
+		{"ready", "", true},
+		{"pickup timer", ",pickup_timer:100", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c.ChatCommand(`summon minecraft:sulfur_cube 4.5 64 7.5 {NoAI:1b,PersistenceRequired:1b,Tags:["pickup"]` + tc.nbt + `}`)
+			servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
+			c.ChatCommand(`summon minecraft:item 4.5 64 7.5 {Item:{id:"minecraft:stone",count:1},PickupDelay:0s,Tags:["pickup_item"]}`)
+			servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
+			servertest.RunTicks(t, srv, 5)
+			c.ChatCommand("kill @e[tag=pickup_item]")
+			servertest.AwaitSystemChatSaying(t, c, map[bool]string{true: "argument.entity.notfound.entity", false: "commands.kill.success.single"}[tc.swallowed])
+			equipment, _ := nbt.Get[nbt.Compound](entityCompound(t, c, "@e[tag=pickup,limit=1]"), "equipment")
+			_, hasBody := nbt.Get[nbt.Compound](equipment, "body")
+			if hasBody != tc.swallowed {
+				t.Fatalf("body slot filled = %v, want %v", hasBody, tc.swallowed)
+			}
+			c.ChatCommand("kill @e[tag=pickup]")
+			servertest.AwaitSystemChatSaying(t, c, "commands.kill.success.single")
+		})
+	}
+}

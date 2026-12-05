@@ -243,7 +243,7 @@ func lootWithinReach(box AABB, loot *LootItem) bool {
 
 func (m *Mob) lootPickupEligible() bool {
 	return m.LootPickupEnabled() && m.Alive() &&
-		(m.Type != TypeSulfurCube || !m.IsBaby() && !m.NoAI && m.sulfur.pickupTimer <= 0)
+		(m.Type != TypeSulfurCube || !m.IsBaby() && m.sulfur.pickupTimer <= 0)
 }
 
 func (mobs Mobs) PrepareLootGrid(items []LootItem, grid *BoxGrid, mobGriefing bool) *BoxGrid {

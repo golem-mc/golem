@@ -103,6 +103,16 @@ func TestNonlivingBodyRiders(t *testing.T) {
 		})
 	}
 
+	t.Run("falling block lands", func(t *testing.T) {
+		feedback(t, `summon pig 6.5 64 6.5 {NoAI:1b,Passengers:[{id:"minecraft:falling_block",BlockState:{Name:"minecraft:sand"}}]}`, "commands.summon.success")
+		servertest.RunTicks(t, srv, 1)
+		feedback(t, "execute unless entity @e[type=falling_block]", "commands.execute.conditional.pass")
+		feedback(t, "execute if block 6 64 6 sand", "commands.execute.conditional.pass")
+		feedback(t, "summon pig 8.5 69 8.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:\"minecraft:falling_block\",BlockState:{Name:\"minecraft:sand\"}}]}", "commands.summon.success")
+		servertest.RunTicks(t, srv, 21)
+		feedback(t, "execute if entity @e[type=falling_block]", "commands.execute.conditional.pass_count")
+	})
+
 	t.Run("fuse", func(t *testing.T) {
 		feedback(t, `setblock 12 68 4 minecraft:glass`, "commands.setblock.success")
 		feedback(t, `summon tnt 2.5 68 3.5 {fuse:4s,Tags:["rider"]}`, "commands.summon.success")
@@ -162,6 +172,14 @@ func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
 		}
 	}
 
+	for _, line := range []string{
+		`summon pig 5.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seatb"],Passengers:[{id:"oak_boat",Tags:["boat"]}]}`,
+		`summon pig 9.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seatc"],Passengers:[{id:"minecart",Passengers:[{id:"zombie",NoAI:1b,NoGravity:1b,Tags:["zombie"]}]}]}`,
+	} {
+		if got := srv.RunRconLine(line); len(got) != 1 || got[0].Translate != "commands.summon.success" {
+			t.Fatalf("summon = %v", plainFeedback(got))
+		}
+	}
 	srv.FlushMobs()
 	srv.Shutdown()
 	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{}, "minecraft:pig", func(tag nbt.Compound) {
@@ -176,14 +194,42 @@ func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
 			}
 		}
 	})
+	saved := map[string]bool{}
+	var walk func(nbt.Compound)
+	walk = func(compound nbt.Compound) {
+		kind, _ := nbt.Get[nbt.String](compound, "id")
+		list, _ := nbt.Get[nbt.List](compound, "Passengers")
+		for _, item := range list.Items {
+			rider := item.(nbt.CompoundTag).Entries()
+			riderKind, _ := nbt.Get[nbt.String](rider, "id")
+			saved[string(kind)+">"+string(riderKind)] = true
+			walk(rider)
+		}
+	}
+	for _, compound := range servertest.ReadChunkEntities(t, cfg.LevelName, world.ChunkPos{}) {
+		walk(compound)
+	}
+	for _, link := range []string{"minecraft:pig>minecraft:oak_boat", "minecraft:pig>minecraft:minecart", "minecraft:minecart>minecraft:zombie"} {
+		if !saved[link] {
+			t.Fatalf("saved passengers = %v, missing %s", saved, link)
+		}
+	}
 	restarted := *cfg
 	srv, _ = servertest.Join(t, &restarted, "Rider")
 	servertest.HoldTicks(t, srv)
 	srv.RunRconLine("tp @e[tag=seat,limit=1] 13.5 68 3.5")
+	srv.RunRconLine("tp @e[tag=seatb,limit=1] 5.5 70 13.5")
+	srv.RunRconLine("tp @e[tag=seatc,limit=1] 9.5 70 13.5")
 	servertest.RunTicks(t, srv, 2)
-	got := srv.RunRconLine("data get entity @e[tag=cloud,limit=1] Pos[0]")
-	if len(got) != 1 || got[0].Translate != "commands.data.entity.query" || got[0].With[1].Plain() != "13.5d" {
-		t.Fatalf("reloaded cloud's position = %v, want x=13.5", plainFeedback(got))
+	for _, want := range []struct{ selector, axis, pos string }{
+		{"@e[tag=cloud,limit=1]", "Pos[0]", "13.5d"},
+		{"@e[type=oak_boat,limit=1]", "Pos[2]", "13.5d"},
+		{"@e[type=zombie,tag=zombie,limit=1]", "Pos[2]", "13.5d"},
+	} {
+		got := srv.RunRconLine("data get entity " + want.selector + " " + want.axis)
+		if len(got) != 1 || got[0].Translate != "commands.data.entity.query" || got[0].With[1].Plain() != want.pos {
+			t.Fatalf("reloaded %s %s = %v, want %s", want.selector, want.axis, plainFeedback(got), want.pos)
+		}
 	}
 }
 
@@ -330,4 +376,32 @@ func TestALeashKnotIsSavedToItsEntityFile(t *testing.T) {
 		t.Fatal("the save failed")
 	}
 	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:leash_knot", func(nbt.Compound) {})
+}
+
+func TestVehiclesRideOtherEntities(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
+	servertest.HoldTicks(t, srv)
+
+	pass := func(t *testing.T, command string) {
+		t.Helper()
+		got := srv.RunRconLine(command)
+		if len(got) != 1 || !strings.HasPrefix(got[0].Translate, "commands.") || strings.Contains(got[0].Translate, "failed") {
+			t.Fatalf("%s = %v", command, plainFeedback(got))
+		}
+	}
+	pass(t, `summon pig 8.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat2"]}`)
+	pass(t, `summon pig 2.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat3"],Passengers:[{id:"oak_boat",Tags:["boat"]}]}`)
+	pass(t, `summon pig 6.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat4"],Passengers:[{id:"minecart",Tags:["cart"],Passengers:[{id:"zombie",NoAI:1b,Tags:["zombie"]}]}]}`)
+
+	servertest.RunTicks(t, srv, 21)
+	pass(t, "execute as @e[type=oak_boat,tag=boat] on vehicle if entity @s[tag=seat3]")
+	pass(t, "execute as @e[type=minecart,tag=cart] on vehicle if entity @s[tag=seat4]")
+	pass(t, "execute as @e[tag=seat3] at @s positioned ~ ~0.86875 ~ if entity @e[tag=boat,distance=..0.001]")
+	pass(t, "execute as @e[type=minecart,tag=cart] on passengers if entity @s[type=zombie]")
+
+	pass(t, "summon minecart 8.5 68 3.5 {Tags:[\"mounted\"]}")
+	pass(t, "ride @e[tag=mounted,limit=1] mount @e[tag=seat2,limit=1]")
+	servertest.RunTicks(t, srv, 21)
+	pass(t, "execute as @e[tag=mounted] on vehicle if entity @s[tag=seat2]")
 }
