@@ -69,3 +69,47 @@ func (s *Server) ravagerShielded(strike mobStrike, victim *client) {
 	}
 	victim.addVelocity(strike.w, vx, vy, vz)
 }
+
+type ravagerRoar struct {
+	w                                  *world.World
+	id                                 int32
+	x, z                               float64
+	minX, minY, minZ, maxX, maxY, maxZ float64
+}
+
+func (s *Server) ravagerRoared(r ravagerRoar) {
+	inside := func(x0, y0, z0, x1, y1, z1 float64) bool {
+		return x1 > r.minX && x0 < r.maxX && z1 > r.minZ && z0 < r.maxZ && y1 > r.minY && y0 < r.maxY
+	}
+	if r.w.BoolRule(world.RuleMobGriefing) {
+		s.armorStandsMu.Lock()
+		for _, ent := range s.armorStands {
+			st := ent.stand
+			if ent.w != r.w || st.Dead {
+				continue
+			}
+			if x0, y0, z0, x1, y1, z1 := st.BlastBox(); inside(x0, y0, z0, x1, y1, z1) {
+				st.Push(entity.RavagerThrow(st.X-r.x, st.Z-r.z))
+			}
+		}
+		s.armorStandsMu.Unlock()
+	}
+	var hit []*mannequinEntity
+	s.mannequinsMu.Lock()
+	for _, ent := range s.mannequins {
+		m := ent.mannequin
+		if ent.w == r.w && !m.Dying() {
+			if x0, y0, z0, x1, y1, z1 := m.BlastBox(); inside(x0, y0, z0, x1, y1, z1) {
+				hit = append(hit, ent)
+			}
+		}
+	}
+	s.mannequinsMu.Unlock()
+	for _, ent := range hit {
+		s.hurtMannequin(ent, entity.RavagerRoarDamage, rules.DamageTypeMobAttack, r.id, r.id, nil, false)
+		s.mannequinsMu.Lock()
+		m := ent.mannequin
+		m.Push(entity.RavagerThrow(m.X-r.x, m.Z-r.z))
+		s.mannequinsMu.Unlock()
+	}
+}

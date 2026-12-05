@@ -14,8 +14,8 @@ const (
 	ravagerStunTicks   = 40
 	ravagerRoarTicks   = 20
 	ravagerRoarAt      = 10
-	ravagerRoarReach   = 4.0
-	ravagerRoarDamage  = 6.0
+	RavagerRoarReach   = 4.0
+	RavagerRoarDamage  = 6.0
 	ravagerWalkPace    = 0.3
 	ravagerHuntPace    = 0.35
 	ravagerPaceBlend   = 0.1
@@ -116,8 +116,8 @@ func (m *Mob) ravagerTrample(t *tickView) {
 
 func (m *Mob) ravagerRoar(t *tickView) {
 	minX, minY, minZ, maxX, maxY, maxZ := m.BlastBox()
-	minX, minY, minZ = minX-ravagerRoarReach, minY-ravagerRoarReach, minZ-ravagerRoarReach
-	maxX, maxY, maxZ = maxX+ravagerRoarReach, maxY+ravagerRoarReach, maxZ+ravagerRoarReach
+	minX, minY, minZ = minX-RavagerRoarReach, minY-RavagerRoarReach, minZ-RavagerRoarReach
+	maxX, maxY, maxZ = maxX+RavagerRoarReach, maxY+RavagerRoarReach, maxZ+RavagerRoarReach
 	for i := range t.players {
 		p := &t.players[i]
 		pw, ph, _ := p.box()
@@ -127,7 +127,7 @@ func (m *Mob) ravagerRoar(t *tickView) {
 			p.Y+ph <= minY || p.Y >= maxY {
 			continue
 		}
-		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Damage: ravagerRoarDamage, Player: *p, Roar: true})
+		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Damage: RavagerRoarDamage, Player: *p, Roar: true})
 	}
 	for _, o := range t.others {
 		if o == m || !o.Alive() || o.Type == TypeRavager {
@@ -142,9 +142,9 @@ func (m *Mob) ravagerRoar(t *tickView) {
 			o.Push(vx, vy, vz)
 			continue
 		}
-		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Damage: ravagerRoarDamage, Player: o.asTarget(), Roar: true, Throw: [3]float64{vx, vy, vz}})
+		t.events = append(t.events, MobEvent{Mob: m, Kind: MobAttackedPlayer, Damage: RavagerRoarDamage, Player: o.asTarget(), Roar: true, Throw: [3]float64{vx, vy, vz}})
 	}
-	t.events = append(t.events, MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusRavagerRoar},
+	t.events = append(t.events, MobEvent{Mob: m, Kind: MobRoared}, MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusRavagerRoar},
 		MobEvent{Mob: m, Kind: MobActed, X: m.X, Y: m.Y, Z: m.Z})
 }
 
