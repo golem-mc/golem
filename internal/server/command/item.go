@@ -279,7 +279,7 @@ func (s *itemSide) slotCollections(src Source, source registry.SlotSource, notCo
 				entityCount(int(s.x)), entityCount(int(s.y)), entityCount(int(s.z)))
 		}
 		col := slotSourceCollection(src, source, func(name string) []rules.SlotAccess {
-			return blockSlotAccess(src, s.x, s.y, s.z, size, name)
+			return blockSlotAccess(src, s.x, s.y, s.z, size, name, false)
 		})
 		return []rules.SlotCollection{col}, nil
 	}

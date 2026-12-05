@@ -56,10 +56,6 @@ func slotSourceCollection(src Source, source registry.SlotSource, container func
 	return rules.SlotSourceCollection(source, &ctx)
 }
 
-func slotSourceStacks(src Source, source registry.SlotSource, container func(name string) []rules.SlotAccess) []protocol.ItemStack {
-	return slotSourceCollection(src, source, container).ItemCopies()
-}
-
 func entitySlotAccess(e Entity, name string) []rules.SlotAccess {
 	slots, _ := itemSlots(name)
 	var out []rules.SlotAccess
@@ -80,16 +76,21 @@ func entitySlotAccess(e Entity, name string) []rules.SlotAccess {
 	return out
 }
 
-func blockSlotAccess(src Source, x, y, z int32, size int, name string) []rules.SlotAccess {
+func blockSlotAccess(src Source, x, y, z int32, size int, name string, readOnly bool) []rules.SlotAccess {
 	slots, _ := itemSlots(name)
 	var out []rules.SlotAccess
 	for _, id := range slots {
 		if int(id) >= 0 && int(id) < size {
 			slot := int(id)
+			get := func() protocol.ItemStack {
+				return src.ItemInContainerAt(x, y, z, slot)
+			}
+			if readOnly {
+				out = append(out, rules.SlotAccess{Get: get})
+				continue
+			}
 			out = append(out, rules.SlotAccess{
-				Get: func() protocol.ItemStack {
-					return src.ItemInContainerAt(x, y, z, slot)
-				},
+				Get: get,
 				Set: func(stack protocol.ItemStack) bool {
 					src.SetItemInContainerAt(x, y, z, slot, stack)
 					return true
