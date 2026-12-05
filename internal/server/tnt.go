@@ -462,10 +462,7 @@ func tntSpawnPayload(it *tntEntity) []byte {
 }
 
 func (s *Server) tntTwinAt(it *tntEntity, to *dimension, pos player.Position) *tntEntity {
-	return tagTwin(tntOfTag(s, to.w, tntTag(it).Entries()), func(twin *tntEntity) {
-		twin.tnt.SetPos(pos.X, pos.Y, pos.Z)
-		twin.usedPortal = true
-	})
+	return tagTwin(tntOfTag(s, to.w, tntTag(it).Entries()), func(twin *tntEntity) { twin.tnt.SetPos(pos.X, pos.Y, pos.Z); twin.usedPortal = true })
 }
 
 func soundEffectHolderAt(sound protocol.SoundHolder, category int32, x, y, z float64, volume, pitch float32) []byte {

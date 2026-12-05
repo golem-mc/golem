@@ -444,7 +444,8 @@ func mannequinView(s *Server, ent *mannequinEntity) snapView {
 		box: box6(m.BlastBox()), eye: m.EyeHeight(), hasEye: true}
 }
 
-func (s *Server) setMannequinData(ent *mannequinEntity, data nbt.Compound) {
+func (ent *mannequinEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
+	s := e.srv
 	s.mannequinsMu.Lock()
 	m := ent.mannequin
 	x, y, z, yaw, pitch := m.X, m.Y, m.Z, m.Yaw, m.Pitch

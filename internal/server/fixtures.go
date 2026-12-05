@@ -330,7 +330,8 @@ func fixtureFields(ent *fixtureEntity) metaFields {
 	return out
 }
 
-func (s *Server) setFixtureData(ent *fixtureEntity, data nbt.Compound) {
+func (ent *fixtureEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
+	s := e.srv
 	data = maps.Clone(data)
 	s.resolveDisplayText(ent, data)
 	s.fixturesMu.Lock()
