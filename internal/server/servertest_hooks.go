@@ -5333,3 +5333,15 @@ func (s *Server) MannequinVelocityForTest(id int32) (vx, vy, vz float64) {
 	}
 	return 0, 0, 0
 }
+
+func (s *Server) MannequinStateForTest(id int32, immovable bool) (health, vx, vy, vz float64) {
+	s.mannequinsMu.Lock()
+	defer s.mannequinsMu.Unlock()
+	for _, it := range s.mannequins {
+		if it.mannequin.ID == id {
+			it.mannequin.Immovable = it.mannequin.Immovable || immovable
+			return it.mannequin.Health, it.mannequin.VX, it.mannequin.VY, it.mannequin.VZ
+		}
+	}
+	return 0, 0, 0, 0
+}

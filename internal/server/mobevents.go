@@ -115,6 +115,11 @@ func (t *mobDimTick) event(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent
 		fx.contacts = append(fx.contacts, t.contactOf(ev))
 	case entity.MobAttackedPlayer, entity.MobGuardianBeam:
 		t.attackedPlayer(fx, ev)
+	case entity.MobRoared:
+		minX, minY, minZ, maxX, maxY, maxZ := ev.Mob.BlastBox()
+		reach := entity.RavagerRoarReach
+		fx.roars = append(fx.roars, ravagerRoar{w: w, id: ev.Mob.ID, x: ev.Mob.X, z: ev.Mob.Z,
+			minX: minX - reach, minY: minY - reach, minZ: minZ - reach, maxX: maxX + reach, maxY: maxY + reach, maxZ: maxZ + reach})
 	case entity.MobGoatRammedStand:
 		fx.standRams = append(fx.standRams, standRam{w: w, id: ev.Player.EntityID, yaw: ev.RamYaw, push: ev.RamPush})
 	case entity.MobGoatLoweredHead:

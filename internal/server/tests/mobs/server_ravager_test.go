@@ -199,3 +199,48 @@ func TestARavagersRoarThrowsAfterTheHurtKnockback(t *testing.T) {
 		}
 	}
 }
+
+func TestARavagersRoarHurtsAndThrowsMannequinsAndStands(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name       string
+		kind       string
+		griefing   bool
+		health     float64
+		vx, vy, vz float64
+	}{
+		{"immovable mannequin", "mannequin", true, 14, 2, 0.2, 0},
+		{"marker stand", "armor_stand", true, 20, 2, 0.2, 0},
+		{"stand without griefing", "armor_stand", false, 20, 0, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _, _ := ravagerWorld(t)
+			srv.RunLine("fill -9 63 -9 9 70 9 barrier")
+			srv.RunLine("fill -8 64 -8 8 69 8 air")
+			srv.SetGameRule("mob_griefing", tc.griefing)
+			ravager := srv.SpawnMob(ravagerKind, 5.5, 64, 5.5)
+			srv.SetMobNoAI(ravager)
+			srv.SetMobRavagerTicks(ravager, 0, 0, 12)
+			var body int32
+			var state func() (float64, float64, float64, float64)
+			if tc.kind == "mannequin" {
+				body = srv.SpawnMannequinForTest(7.5, 64, 5.5)
+				state = func() (float64, float64, float64, float64) { return srv.MannequinStateForTest(body, true) }
+			} else {
+				srv.RunLine("summon armor_stand 7.5 64 5.5 {Marker:1b}")
+				body = srv.ArmorStandsInDimension("minecraft:overworld")[0].ID
+				state = func() (float64, float64, float64, float64) {
+					vx, vy, vz, _ := srv.ArmorStandVelocity(body)
+					return 20, vx, vy, vz
+				}
+			}
+			state()
+			servertest.RunTicks(t, srv, 10)
+			health, vx, vy, vz := state()
+			if health != tc.health || math.Abs(vx-tc.vx) > 1e-6 || math.Abs(vy-tc.vy) > 1e-6 || math.Abs(vz-tc.vz) > 1e-6 {
+				t.Errorf("health %v motion [%v %v %v], want %v [%v %v %v]", health, vx, vy, vz, tc.health, tc.vx, tc.vy, tc.vz)
+			}
+		})
+	}
+}

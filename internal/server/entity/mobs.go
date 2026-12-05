@@ -58,6 +58,7 @@ const (
 	MobAte
 	MobBred
 	MobArmourBroke
+	MobRoared
 	MobBodyBroke
 	MobEffectChanged
 	MobTotemSaved
