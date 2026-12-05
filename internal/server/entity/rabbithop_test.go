@@ -107,13 +107,13 @@ func TestTheKillerBunnyDoesNotFleeAndBites(t *testing.T) {
 	plain := NewMob(TypeRabbit, 2, 0.5, 64, 2.5, 3)
 	plain.OnGround = true
 
-	if got := killer.AttributeSupplier().Bases["minecraft:armor"]; got != 8 {
+	if got := killer.AttributeSupplier().Bases[registry.AttributeArmor]; got != 8 {
 		t.Errorf("killer bunny armour %v, want 8", got)
 	}
 	if got := killer.BuildAttributes(nbt.List{}).Value(registry.AttributeAttackDamage); got != 8 {
 		t.Errorf("killer bunny attack %v, want 8", got)
 	}
-	if got := plain.AttributeSupplier().Bases["minecraft:attack_damage"]; got != 3 {
+	if got := plain.AttributeSupplier().Bases[registry.AttributeAttackDamage]; got != 3 {
 		t.Errorf("rabbit attack %v, want 3", got)
 	}
 	if got := killer.armoured(10); got >= plain.armoured(10) {

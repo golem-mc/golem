@@ -8,10 +8,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-var armorStandAttributeSupplier = &player.Supplier{
-	Names: mannequinAttributeSupplier.Names,
-	Bases: map[string]float64{"minecraft:step_height": 0},
-}
+var armorStandAttributeSupplier = func() *player.Supplier {
+	s := player.NewSupplier(mannequinAttributeSupplier.Has)
+	s.Bases[registry.AttributeStepHeight] = 0
+	return s
+}()
 
 func (s *ArmorStand) Attributes() *player.Attributes { return s.attrs }
 

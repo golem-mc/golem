@@ -115,8 +115,16 @@ type Attributes struct {
 }
 
 type Supplier struct {
-	Names map[string]bool
-	Bases map[string]float64
+	Has   uint64
+	Bases [registry.NumAttributes]float64
+}
+
+func NewSupplier(has uint64) *Supplier {
+	s := &Supplier{Has: has}
+	for i, attr := range registry.Attributes {
+		s.Bases[i] = attr.Default
+	}
+	return s
 }
 
 func NewAttributes(s *Supplier) *Attributes {
@@ -148,17 +156,7 @@ func (a *Attributes) initBases() {
 		a.has, a.bases = playerAttributes, playerBases
 		return
 	}
-	bases := new([registry.NumAttributes]float64)
-	for i, attr := range registry.Attributes {
-		bases[i] = attr.Default
-		if base, ok := a.supplier.Bases[attr.Name]; ok {
-			bases[i] = base
-		}
-		if a.supplier.Names[attr.Name] {
-			a.has |= 1 << i
-		}
-	}
-	a.bases = bases
+	a.has, a.bases = attributeSet(a.supplier.Has), &a.supplier.Bases
 }
 
 func (a *Attributes) withBasesOnly() Attributes {

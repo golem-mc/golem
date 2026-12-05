@@ -20,7 +20,7 @@ func TestSulfurCubeSizeGrowthAndSplits(t *testing.T) {
 		t.Fatal("sulfur cube must be a non-attacking monster-category AgeableMob")
 	}
 	s := m.AttributeSupplier()
-	if s.Names["minecraft:attack_damage"] || s.Bases["minecraft:tempt_range"] != 8 {
+	if supplierHas(s, "attack_damage") || s.Bases[registry.AttributeTemptRange] != 8 {
 		t.Fatalf("attributes = %+v", s)
 	}
 	for range 20 {
