@@ -22,7 +22,6 @@ var colorNames = map[string]bool{
 	"red": true, "light_purple": true, "yellow": true, "white": true,
 }
 
-// ParseTextColor returns a text colour in vanilla's stored form, or vanilla's error message.
 func ParseTextColor(s string) (string, string) {
 	if strings.HasPrefix(s, "#") {
 		value, err := strconv.ParseInt(s[1:], 16, 32)
