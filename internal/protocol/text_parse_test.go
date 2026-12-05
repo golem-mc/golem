@@ -25,7 +25,7 @@ func TestParseTextJSON(t *testing.T) {
 			nil,
 		},
 		{`["a","b"]`, nbt.Compound{"text": nbt.String("a"), "extra": nbt.List{Elem: nbt.TypeString, Items: []nbt.Tag{nbt.String("b")}}}, nil},
-		{`{"text":"x","color":"#A0b1C2"}`, nbt.Compound{"text": nbt.String("x"), "color": nbt.String("#A0b1C2")}, nil},
+		{`{"text":"x","color":"#A0b1C2"}`, nbt.Compound{"text": nbt.String("x"), "color": nbt.String("#A0B1C2")}, nil},
 		{
 			`{"text":"x","bold":true,"strikethrough":1,"obfuscated":false,"underlined":0,"font":"minecraft:alt","insertion":"i"}`,
 			nbt.Compound{"text": nbt.String("x"), "bold": nbt.Byte(1), "strikethrough": nbt.Byte(1), "obfuscated": nbt.Byte(0),
@@ -74,7 +74,7 @@ func TestParseTextJSONRefuses(t *testing.T) {
 	for _, bad := range []string{
 		`{"text":"x","hover_event":{"action":"show_text"}}`, `{"text":"x","hover_event":{}}`, `{"text":"x","click_event":{"action":"open_url"}}`,
 		``, `plain`, `{}`, `[]`, `{"text":1}`, `"a" "b"`, `3`, `{"text":"x","extra":[]}`,
-		`{"text":"x","color":"notacolor"}`, `{"text":"x","color":"#12345"}`, `{"text":"x","color":"#+12345"}`,
+		`{"text":"x","color":"notacolor"}`, `{"text":"x","color":"#1234567"}`, `{"text":"x","color":"#-1"}`,
 		`{"text":"x","color":1}`, `{"text":"x","bold":"yes"}`, `{"text":"x","font":"Bad Font"}`,
 		`{"text":"x","shadow_color":"red"}`, `{"text":"x","shadow_color":[1,2,3]}`, `{"text":"x","insertion":1}`,
 		`{"translate":"k","with":"x"}`, `{"translate":"k","with":[{"text":"x","color":"nope"}]}`,

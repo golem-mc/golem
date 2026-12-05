@@ -1674,14 +1674,19 @@ func textEntity(f obj) string {
 }
 
 func textComponent(v any) protocol.Text {
-	raw, _ := json.Marshal(v)
-	tag, _, err := protocol.ParseTextJSON(string(raw))
-	if err != nil {
-		fail("not a text component: %v", err)
+	tag, ok := v.(nbt.Tag)
+	if !ok {
+		var err error
+		if tag, err = protocol.JSONValueTag(v); err != nil {
+			fail("not a text component: %v", err)
+		}
+	}
+	if msg := registry.CurrentTagLookup().TextComponentMalformed(tag); msg != "" {
+		fail("%s", msg)
 	}
 	text, ok := protocol.RawTextOf(tag)
 	if !ok {
-		fail("text component this server does not support")
+		fail("text component is too large")
 	}
 	return text
 }

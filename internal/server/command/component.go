@@ -264,6 +264,21 @@ func staticCompound(c nbt.Compound, depth int) bool {
 
 var dynamicFields = []string{"type", "score", "selector", "nbt", "separator", "source", "block", "entity", "storage", "interpret", "plain"}
 
+var styleFields = []string{"color", "shadow_color", "font", "bold", "italic", "underlined", "strikethrough", "obfuscated", "insertion", "click_event", "hover_event"}
+
+func singlePart(part nbt.Tag) (nbt.Compound, bool) {
+	switch v := part.(type) {
+	case nbt.String:
+		return nbt.Compound{"text": v}, true
+	}
+	if view, ok := nbt.CompoundView(part); ok {
+		base := nbt.Compound{}
+		maps.Copy(base, view)
+		return base, true
+	}
+	return nil, false
+}
+
 func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {
 	kind := protocol.ComponentContent(c)
 	out := nbt.Compound{}
@@ -285,13 +300,30 @@ func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {
 	case "nbt":
 		children = r.nbtChildren(c, depth)
 	}
+	var extra []nbt.Tag
+	single := false
 	if kind == "score" || kind == "selector" || kind == "nbt" {
 		for _, field := range dynamicFields {
 			delete(out, field)
 		}
 		out["text"] = nbt.String("")
+		if len(children) == 1 {
+			if base, ok := singlePart(children[0]); ok {
+				for _, field := range styleFields {
+					if v, has := c[field]; has {
+						base[field] = v
+					}
+				}
+				out, single = base, true
+				if own, ok := base["extra"].(nbt.List); ok {
+					for _, item := range own.Items {
+						extra = append(extra, nbt.ListElement(item))
+					}
+				}
+				children = nil
+			}
+		}
 	}
-	var extra []nbt.Tag
 	extra = append(extra, children...)
 	if siblings, ok := c["extra"].(nbt.List); ok {
 		for _, item := range siblings.Items {
@@ -302,6 +334,9 @@ func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {
 		out["extra"] = nbt.NewList(extra)
 	} else {
 		delete(out, "extra")
+	}
+	if text, ok := out["text"].(nbt.String); ok && single && len(out) == 1 {
+		return text
 	}
 	if fallback, ok := c["fallback"]; ok {
 		out["fallback"] = r.resolve(fallback, depth+1)

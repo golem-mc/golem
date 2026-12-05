@@ -147,6 +147,20 @@ func nbtJSON(tag nbt.Tag) any {
 		if tag, ok := v["tag"].(nbt.Compound); ok && (out["type"] == "set_custom_data" || out["type"] == "minecraft:set_custom_data") {
 			out["tag"] = nbt.Stringify(tag)
 		}
+		switch out["type"] {
+		case "set_name", "minecraft:set_name":
+			if name, ok := v["name"]; ok {
+				out["name"] = name
+			}
+		case "set_lore", "minecraft:set_lore":
+			if lore, ok := v["lore"].(nbt.List); ok {
+				lines := make([]any, len(lore.Items))
+				for i, e := range lore.Items {
+					lines[i] = nbt.ListElement(e)
+				}
+				out["lore"] = lines
+			}
+		}
 		return out
 	case nbt.List:
 		out := make([]any, len(v.Items))

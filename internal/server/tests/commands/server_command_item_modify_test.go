@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"bytes"
 	"fmt"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
@@ -227,4 +228,63 @@ func TestItemModifyComponentFunctions(t *testing.T) {
 			entries[1].ID == "minecraft:base_attack_speed" && entries[2].ID == "minecraft:zz"
 	})
 	c.Disconnect()
+}
+
+func TestItemModifySetNameLetsTheOuterStyleOverrideASingleSelector(t *testing.T) {
+	t.Parallel()
+	srv, c := dialItemBarrel(t)
+	c.ChatCommand(`summon armor_stand 3.5 64 3.5 {Tags:["zq"],CustomName:{text:"Standy",color:"blue"}}`)
+	c.Settle()
+	c.ChatCommand("item replace block 2 64 3 container.0 with minecraft:stone")
+	awaitBarrelSlot(t, srv, 0, "stone", func(s protocol.ItemStack) bool { return !s.Empty() })
+
+	c.ChatCommand(`execute as @e[tag=zq] run item modify block 2 64 3 container.0 {type:"set_name",entity:"this",name:{selector:"@s",color:"red"}}`)
+	awaitBarrelSlot(t, srv, 0, "the stand's name in red", func(s protocol.ItemStack) bool {
+		return s.CustomName != nil && s.CustomName.Text == "Standy" && s.CustomName.Color == "red" && len(s.CustomName.Extra) == 0
+	})
+}
+
+func TestItemModifySetNameDecodesFullComponent(t *testing.T) {
+	t.Parallel()
+	srv, c := dialItemBarrel(t)
+	c.ChatCommand("scoreboard objectives add o dummy")
+	c.ChatCommand("scoreboard players set fake o 7")
+	c.ChatCommand(`data modify storage zz:s a set value "plain"`)
+	c.ChatCommand(`data modify storage zz:s b set value {text:"x",color:"red"}`)
+	c.ChatCommand("item replace block 2 64 3 container.0 with minecraft:diamond_sword")
+	awaitBarrelSlot(t, srv, 0, "a diamond sword", func(s protocol.ItemStack) bool { return s.Count == 1 })
+
+	for _, tc := range []struct {
+		name string
+		text string
+		ok   func(protocol.Text) bool
+	}{
+		{"a fixed-name score", `{score:{name:"fake",objective:"o"}}`,
+			func(n protocol.Text) bool { return n.Text == "7" }},
+		{"storage nbt", `{nbt:"a",storage:"zz:s",interpret:true}`,
+			func(n protocol.Text) bool { return n.Text == "plain" }},
+		{"an outer colour over a styled result", `{nbt:"b",storage:"zz:s",interpret:true,color:"blue"}`,
+			func(n protocol.Text) bool { return n.Text == "x" && n.Color == "blue" }},
+		{"a hover event", `{text:"hv",hover_event:{action:"show_text",value:"h"}}`,
+			func(n protocol.Text) bool { return n.Text == "hv" && n.HoverText != nil && n.HoverText.Text == "h" }},
+		{"a click event", `{text:"ck",click_event:{action:"run_command",command:"say hi"}}`,
+			func(n protocol.Text) bool { return n.Text == "ck" && n.ClickRun == "say hi" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c.ChatCommand(`execute as @s run item modify block 2 64 3 container.0 {type:"set_name",target:"item_name",entity:"this",name:` + tc.text + `}`)
+			awaitBarrelSlot(t, srv, 0, tc.name, func(s protocol.ItemStack) bool {
+				n, ok := s.ItemNameOf()
+				return ok && tc.ok(n)
+			})
+		})
+	}
+
+	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"set_name",name:{text:"a",click_event:{action:"open_url",url:"ftp://x.y"}}}`)
+	for packetID, data := range c.Stream() {
+		if packetID == protocol.IDPlaySystemChat && bytes.Contains(data, []byte("Unsupported protocol")) {
+			c.Disconnect()
+			return
+		}
+	}
+	t.Fatal("open_url with ftp:// was not refused")
 }
