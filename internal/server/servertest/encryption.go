@@ -9,15 +9,11 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// CompleteEncryption answers the Encryption Request with a fresh shared
-// secret and switches the client's side of the connection to it.
 func (c *Client) CompleteEncryption() {
 	c.T.Helper()
 	CompleteEncryption(c.T, c.Conn, c.Expect, c.Send)
 }
 
-// CompleteEncryption is Client.CompleteEncryption for a client that brings
-// its own reader and writer; conn is the connection both act on.
 func CompleteEncryption(t *testing.T, conn *protocol.Conn, expect func(id int32) []byte, send func(id int32, fill func(*protocol.Buffer))) {
 	t.Helper()
 	r := protocol.NewReader(expect(protocol.IDEncryptionRequest))

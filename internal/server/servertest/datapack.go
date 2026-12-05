@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// PackEnchantments writes the enchantment files (by path under data/) into a
-// data pack of a fresh level directory and returns it. The registry tables are
-// process-wide, so the tests using it are not parallel and put them back.
 func PackEnchantments(t *testing.T, files map[string]string) string {
 	t.Helper()
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackEnchantments(nil) })

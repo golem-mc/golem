@@ -21,18 +21,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// DimensionRegionPath is the block region file holding a chunk of the named
-// dimension. The two non-overworld dimensions keep their region files under
-// their own folder rather than the world's root.
 func DimensionRegionPath(level, dimension string, pos world.ChunkPos) string {
 	rx, rz := strconv.Itoa(int(pos.X>>5)), strconv.Itoa(int(pos.Z>>5))
 	namespace, path, _ := strings.Cut(dimension, ":")
 	return filepath.Join(level, "dimensions", namespace, path, "region", "r."+rx+"."+rz+".mca")
 }
 
-// ReadBlockChunkNBT reads the NBT a saved block chunk holds out of its region
-// file, the way a load does: the first table names the chunk's sector and the
-// payload is zlib-deflated NBT.
 func ReadBlockChunkNBT(t *testing.T, path string, pos world.ChunkPos) nbt.Compound {
 	t.Helper()
 	raw, err := os.ReadFile(path)
@@ -68,11 +62,6 @@ func ReadBlockChunkNBT(t *testing.T, path string, pos world.ChunkPos) nbt.Compou
 	return root
 }
 
-// RawFrame reads one packet frame off the raw connection and returns the
-// bytes its length prefix counts: with compression off the packet ID and
-// payload; with it on, the size prefix and the packet behind it. The tests
-// that check the format itself cannot go through Client.conn, whose
-// ReadPacket unwraps the framing before they would see it.
 func (c *Client) RawFrame() []byte {
 	c.T.Helper()
 	if err := c.Raw.SetReadDeadline(time.Now().Add(ExpectTimeout)); err != nil {
@@ -89,8 +78,6 @@ func (c *Client) RawFrame() []byte {
 	return frame
 }
 
-// SendLoginStart writes the handshake and a login start for name, the first
-// two packets of every login, which no compression setting has any effect on.
 func (c *Client) SendLoginStart(name string) {
 	c.T.Helper()
 	c.Handshake(protocol.NextStateLogin)
@@ -100,15 +87,10 @@ func (c *Client) SendLoginStart(name string) {
 	})
 }
 
-// FormatCoordForTest is Java's "%f", the six places the teleport feedback
-// prints a coordinate with.
 func FormatCoordForTest(v float64) string {
 	return strconv.FormatFloat(v, 'f', 6, 64)
 }
 
-// SendPlayerAction sends a Player Action with the given status, the
-// position, face and sequence the packet's shape carries whatever the
-// status is.
 func (c *Client) SendPlayerAction(status int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
@@ -119,9 +101,6 @@ func (c *Client) SendPlayerAction(status int32) {
 	})
 }
 
-// ClickClaims sends a Click Container that claims count changed slots and
-// carries nothing after the count, the packet ending where the claimed
-// count is; the decode in vanilla fails on the count itself.
 func (c *Client) ClickClaims(count int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayClickContainer, func(b *protocol.Buffer) {
@@ -134,9 +113,6 @@ func (c *Client) ClickClaims(count int32) {
 	})
 }
 
-// ClickHashedComponents sends a Click Container whose one changed slot holds a
-// hashed stack adding and removing that many components, each a damage entry:
-// both counts vanilla's hashed-patch codec bounds at 256.
 func (c *Client) ClickHashedComponents(added, removed int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayClickContainer, func(b *protocol.Buffer) {
@@ -163,15 +139,10 @@ func (c *Client) ClickHashedComponents(added, removed int32) {
 	})
 }
 
-// QuietTicks is how many ticks ExpectNothing runs. The packets a
-// wrongly-acted-on action sends go out within the tick it was handled in.
 const QuietTicks = 10
 
 var quiet = Background.Or(ChunkLoad)
 
-// ExpectNothing runs QuietTicks ticks (none on a stopped loop) and fails if anything but background
-// arrives. It is what "the packet was dropped whole" looks like from the
-// wire: no ack, no block update, no damage event, nothing.
 func (c *Client) ExpectNothing(srv *server.Server) {
 	c.T.Helper()
 	n := QuietTicks
@@ -181,8 +152,6 @@ func (c *Client) ExpectNothing(srv *server.Server) {
 	c.ExpectNoneWithinTicks(srv, n, func(id int32, data []byte) bool { return !quiet.Has(id) })
 }
 
-// SendPosition reports a step of position alone, the Set Player Position
-// packet a client sends while walking without turning.
 func (c *Client) SendPosition(x, y, z float64, onGround bool) {
 	c.T.Helper()
 	var flags uint8
@@ -197,8 +166,6 @@ func (c *Client) SendPosition(x, y, z float64, onGround bool) {
 	})
 }
 
-// SendRotation reports a turn of the head alone, the Set Player Rotation
-// packet a client sends while looking around without moving.
 func (c *Client) SendRotation(yaw, pitch float32, onGround bool) {
 	c.T.Helper()
 	var flags uint8
@@ -212,9 +179,6 @@ func (c *Client) SendRotation(yaw, pitch float32, onGround bool) {
 	})
 }
 
-// SendMovementFlags reports the on-ground flag alone, the Set Player
-// Movement Flags packet a client sends when neither its place nor its
-// facing changed.
 func (c *Client) SendMovementFlags(onGround bool) {
 	c.T.Helper()
 	var flags uint8
@@ -226,8 +190,6 @@ func (c *Client) SendMovementFlags(onGround bool) {
 	})
 }
 
-// SendSneak reports the sneak key held down or released, the Player Input
-// packet's one bit anyone else can see.
 func (c *Client) SendSneak(sneaking bool) {
 	c.T.Helper()
 	var flags uint8
@@ -239,7 +201,6 @@ func (c *Client) SendSneak(sneaking bool) {
 	})
 }
 
-// SendInput sends a Player Input packet with the given protocol.Input* bits.
 func (c *Client) SendInput(flags uint8) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) {
@@ -247,8 +208,6 @@ func (c *Client) SendInput(flags uint8) {
 	})
 }
 
-// SendSprint reports the sprint key's state, the Player Command packet the
-// client sends when it starts and stops running.
 func (c *Client) SendSprint(entityID int32, sprinting bool) {
 	c.T.Helper()
 	action := int32(protocol.PlayerCommandStopSprinting)
@@ -262,14 +221,8 @@ func (c *Client) SendSprint(entityID int32, sprinting bool) {
 	})
 }
 
-// AwaitRespawnSequence reads the standing-in-the-world sequence a respawn sends
-// after the Respawn packet itself: the bars, the abilities, the place, the
-// clock, the spawn and the game event that lets the client's loading screen
-// close. It is what both respawn tests here share.
 func AwaitRespawnSequence(t *testing.T, c *Client) {
 	t.Helper()
-	// What the death left on the wire is stepped over: a /kill's feedback
-	// rides the mailbox behind the death.
 	if _, ok := ReadUntil(t, c, ExpectTimeout, protocol.IDPlayRespawn); !ok {
 		t.Fatal("no Respawn arrived")
 	}
@@ -285,7 +238,6 @@ func AwaitRespawnSequence(t *testing.T, c *Client) {
 	c.Expect(protocol.IDPlayGameEvent)
 }
 
-// RemovedIDs reads the ids a Remove Entities packet names.
 func RemovedIDs(t *testing.T, data []byte) []int32 {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -299,7 +251,6 @@ func RemovedIDs(t *testing.T, data []byte) []int32 {
 	return ids
 }
 
-// AwaitRemovalsOf reads until Remove Entities has named every id wanted.
 func AwaitRemovalsOf(t *testing.T, c *Client, timeout time.Duration, want ...int32) {
 	t.Helper()
 	wanted := make(map[int32]bool, len(want))
@@ -321,8 +272,6 @@ func AwaitRemovalsOf(t *testing.T, c *Client, timeout time.Duration, want ...int
 	t.Fatalf("Remove Entities never named %v within %s", slices.Collect(maps.Keys(wanted)), timeout)
 }
 
-// AwaitRemovalsOfTicks is AwaitRemovalsOf bounded by n ticks and the barrier
-// behind them, not by the clock.
 func AwaitRemovalsOfTicks(t *testing.T, c *Client, srv *server.Server, n int, want ...int32) {
 	t.Helper()
 	wanted := make(map[int32]bool, len(want))
@@ -343,8 +292,6 @@ func AwaitRemovalsOfTicks(t *testing.T, c *Client, srv *server.Server, n int, wa
 	}
 }
 
-// ExpectNoRemovalOfTicks fails if a Remove Entities naming one of the ids
-// arrives within n ticks and the barrier behind them.
 func ExpectNoRemovalOfTicks(t *testing.T, c *Client, srv *server.Server, n int, ids ...int32) {
 	t.Helper()
 	c.ExpectNoneWithinTicks(srv, n, func(id int32, data []byte) bool {
@@ -360,18 +307,11 @@ func ExpectNoRemovalOfTicks(t *testing.T, c *Client, srv *server.Server, n int, 
 	})
 }
 
-// EntityTraffic is what one window of reading a connection saw of one
-// entity: how many packets carried it somewhere, and how many turned its
-// head.
 type EntityTraffic struct {
 	Positions int
 	heads     int
 }
 
-// CountEntityMovement reads n ticks of the connection, stepping over everything
-// that is not a movement packet of the entity asked after, and returns what
-// they held. The four packets that carry a position or a rotation count
-// together, the way the schedule sends at most one of them per tick.
 func (c *Client) CountEntityMovement(srv *server.Server, id int32, n int) EntityTraffic {
 	c.T.Helper()
 	var seen EntityTraffic
@@ -392,8 +332,6 @@ func (c *Client) CountEntityMovement(srv *server.Server, id int32, n int) Entity
 	return seen
 }
 
-// WaitForFirstMovement reads until a movement packet of the entity arrives,
-// failing after n ticks.
 func (c *Client) WaitForFirstMovement(srv *server.Server, id int32, n int) {
 	c.T.Helper()
 	if !c.ReadTicks(srv, n, func(packetID int32, data []byte) bool {
@@ -408,9 +346,6 @@ func (c *Client) WaitForFirstMovement(srv *server.Server, id int32, n int) {
 	}
 }
 
-// ExpectPlayerPaired reads until the spawn of another player's body
-// arrives and checks it and the state and equipment that follow: the whole
-// pairing minus the profile, which the tab list kept when the body left.
 func (c *Client) ExpectPlayerPaired(id int32, name string) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {

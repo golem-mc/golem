@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Observer broadcasts can precede either of the direct writes that open a
-// window, or a later slot correction. Queue them to cover each ordering.
 func TestWindowReadersAllowObserverSwings(t *testing.T) {
 	t.Parallel()
 	for _, phase := range []string{"open", "content", "slot"} {

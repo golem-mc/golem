@@ -14,9 +14,6 @@ func offline() *config.Config {
 	return cfg
 }
 
-// TestHeldLoopRunsTheTicksAsked holds a server's loop and runs it by hand:
-// each RunTicks runs exactly the ticks it names, and a barrier read runs
-// none.
 func TestHeldLoopRunsTheTicksAsked(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, offline(), "Testificate")
@@ -37,17 +34,12 @@ func TestHeldLoopRunsTheTicksAsked(t *testing.T) {
 	}
 }
 
-// TestHeldReadStopsAtTheTick reads for a time sync on a held loop: it comes
-// on the twentieth tick, and the read runs no tick past the one that sent
-// it.
 func TestHeldReadStopsAtTheTick(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, offline(), "Testificate")
 
 	servertest.HoldTicks(t, srv)
 	c.Settle()
-	// Line the read up on a sync, so the next comes a whole interval on.
-	// The first is due once twenty ticks have finished, so on the 21st.
 	c.ExpectWithinTicks(srv, 21, protocol.IDPlayUpdateTime)
 	before := srv.TicksRun()
 	c.ExpectWithinTicks(srv, 40, protocol.IDPlayUpdateTime)

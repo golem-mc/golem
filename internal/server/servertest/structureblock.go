@@ -2,8 +2,6 @@ package servertest
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// StructureBlockPacket is the fields of the Program Structure Block packet.
-// vanilla: ServerboundSetStructureBlockPacket
 type StructureBlockPacket struct {
 	X, Y, Z                          int32
 	Action, Mode                     int32
@@ -17,7 +15,6 @@ type StructureBlockPacket struct {
 	Strict                           bool
 }
 
-// The packet's update types and modes, the ordinals of the wire enums.
 const (
 	StructureActionUpdate = 0
 	StructureActionSave   = 1
@@ -30,7 +27,6 @@ const (
 	StructureModeData   = 3
 )
 
-// ProgramStructureBlock sends the Program Structure Block packet.
 func (c *Client) ProgramStructureBlock(p StructureBlockPacket) {
 	c.T.Helper()
 	c.Send(protocol.IDPlaySetStructureBlockIn, func(b *protocol.Buffer) {
@@ -59,7 +55,6 @@ func (c *Client) ProgramStructureBlock(p StructureBlockPacket) {
 	})
 }
 
-// SetTestBlock sends the Set Test Block packet; mode is the wire ordinal.
 func (c *Client) SetTestBlock(x, y, z, mode int32, message string) {
 	c.T.Helper()
 	c.Send(protocol.IDPlaySetTestBlockIn, func(b *protocol.Buffer) {
@@ -69,9 +64,6 @@ func (c *Client) SetTestBlock(x, y, z, mode int32, message string) {
 	})
 }
 
-// TestInstanceData is the test instance block's settings as the Test
-// Instance Block Action packet carries them; Test "" sends none.
-// vanilla: TestInstanceBlockEntity.Data
 type TestInstanceData struct {
 	Test             string
 	Size             [3]int32
@@ -80,7 +72,6 @@ type TestInstanceData struct {
 	ErrorMessage     *protocol.Text
 }
 
-// The Test Instance Block Action packet's actions, the wire ids.
 const (
 	TestInstanceInit   = 0
 	TestInstanceQuery  = 1
@@ -91,7 +82,6 @@ const (
 	TestInstanceRun    = 6
 )
 
-// TestInstanceBlockAction sends the Test Instance Block Action packet.
 func (c *Client) TestInstanceBlockAction(x, y, z, action int32, d TestInstanceData) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayTestInstanceBlockActionIn, func(b *protocol.Buffer) {

@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// AttackSounds names the player attack sounds by sound event ID.
 var AttackSounds = func() map[int32]string {
 	m := map[int32]string{}
 	for _, s := range []string{"crit", "knockback", "nodamage", "strong", "sweep", "weak"} {
@@ -25,14 +24,12 @@ var AttackSounds = func() map[int32]string {
 	return m
 }()
 
-// BlowHeard is what a client heard of a blow on one target.
 type BlowHeard struct {
 	Animations []uint8  // Entity Animation packets about the target
 	Sounds     []string // the attack sounds, by their last name part
 	Particles  []int32  // Level Particles types
 }
 
-// HearBlow collects what the client has been sent up to now.
 func (c *Client) HearBlow(targetID int32) BlowHeard {
 	c.T.Helper()
 	var h BlowHeard
@@ -65,8 +62,6 @@ func (c *Client) HearBlow(targetID int32) BlowHeard {
 	return h
 }
 
-// MustItemID is the registry ID of the named item, failing the test when the
-// registry does not know it.
 func MustItemID(t *testing.T, name string) int32 {
 	t.Helper()
 	id, ok := registry.ItemID(name)
@@ -76,14 +71,10 @@ func MustItemID(t *testing.T, name string) int32 {
 	return id
 }
 
-// MetadataEntityID is the entity a Set Entity Metadata packet is about.
 func MetadataEntityID(data []byte) int32 {
 	return protocol.NewReader(data).ReadVarInt()
 }
 
-// ItemStackMetadata reads the item stack a Set Entity Metadata packet names,
-// the field a spawned item's introducing packet carries; a packet about some
-// other kind of body reads as the empty stack.
 func ItemStackMetadata(data []byte) protocol.ItemStack {
 	r := protocol.NewReader(data)
 	r.ReadVarInt() // the entity, which the stack's own arrival names
@@ -94,7 +85,6 @@ func ItemStackMetadata(data []byte) protocol.ItemStack {
 	return protocol.ItemStack{}
 }
 
-// BlastLeftItem reports whether an item list holds a stack of the named item.
 func BlastLeftItem(items []server.TestItem, name string) bool {
 	for _, it := range items {
 		if it.Item == name {
@@ -104,16 +94,12 @@ func BlastLeftItem(items []server.TestItem, name string) bool {
 	return false
 }
 
-// CombatTestConfig is the configuration the combat tests run in: survival,
-// the mode a fight makes sense in.
 func CombatTestConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	return cfg
 }
 
-// SwordDamage is what one whole swing of the diamond sword carries: the
-// fist's one plus the blade's own.
 func SwordDamage() float64 {
 	sword, ok := registry.ItemID("minecraft:diamond_sword")
 	if !ok {
@@ -122,9 +108,6 @@ func SwordDamage() float64 {
 	return 1.0 + float64(registry.AttackDamage(sword))
 }
 
-// ExpectMobHealth reads the health the next Set Entity Metadata packet
-// carries for the mob named, waiting past the background a fight's client
-// hears.
 func ExpectMobHealth(c *Client, mobID int32) float32 {
 	c.T.Helper()
 	var m SpawnedMob
@@ -133,10 +116,6 @@ func ExpectMobHealth(c *Client, mobID int32) float32 {
 	return m.Health
 }
 
-// Strike swings at the mob and reads the hurt it answers with, in the order
-// the server says it — the damage event, the flinch of the entity event,
-// the tilt of the hurt animation, the shove of the velocity and the health
-// left on the metadata — returning that health.
 func (c *Client) Strike(mobID, attackerID int32) float32 {
 	c.T.Helper()
 	c.Attack(mobID)
@@ -154,10 +133,6 @@ func (c *Client) Strike(mobID, attackerID int32) float32 {
 	return ExpectMobHealth(c, mobID)
 }
 
-// StrikeFresh plants a cow of its own at the spot named and strikes it
-// once, returning the health the blow left. A blow of its own cow keeps
-// every blow's arithmetic against a full ten — no blow in these tests
-// kills, so no death's packets thread between the reads.
 func (c *Client) StrikeFresh(srv *server.Server, x, z float64, attackerID int32) float32 {
 	c.T.Helper()
 	mobID := srv.SpawnMob("minecraft:cow", x, 64, z)
@@ -165,32 +140,16 @@ func (c *Client) StrikeFresh(srv *server.Server, x, z float64, attackerID int32)
 	return c.Strike(mobID, attackerID)
 }
 
-// SwingRecovered is the AttackTicks a whole swing's recovery has wound past:
-// a sword's twelve and a half ticks, so the count at thirteen reads the
-// swing wound up.
 const SwingRecovered = 13
 
-// AwaitFullSwing waits until the named player's attack has recovered past
-// the slowest weapon here, a sword's twelve and a half ticks, so the next
-// blow lands at full strength - the wait a fresh join or a held item
-// change starts from the bottom of, timed on the server's own ticks
-// rather than the wall clock.
 func AwaitFullSwing(t *testing.T, srv *server.Server, name string) {
 	t.Helper()
-	// Two whole ticks first: the tick that sees a blade just given and
-	// spends the recovery for it may not have run yet, and a count read
-	// before it would let a hurried blow through on a slow machine.
 	since := srv.TicksRun()
 	WaitFor(t, srv, 200, func() bool {
 		return srv.TicksRun() >= since+2 && srv.AttackTicks(name) >= SwingRecovered
 	})
 }
 
-// RecoverByHand runs the stopped loop's survival and mob passes until the
-// named player's swing has wound back up, so the mob being struck moves only
-// in the ticks a recovery takes. At least one pass runs: only a survival pass
-// sees a weapon just given, resetting the swing and applying its attack
-// damage, and a slow join can leave the count past a swing already.
 func RecoverByHand(t *testing.T, srv *server.Server, name string) {
 	t.Helper()
 	for i := 0; i == 0 || srv.AttackTicks(name) < SwingRecovered; i++ {
@@ -203,40 +162,23 @@ func RecoverByHand(t *testing.T, srv *server.Server, name string) {
 	}
 }
 
-// SwingLanded waits for the server to have taken the blow just sent: the
-// attack spends the recovery AwaitFullSwing wound up, and the ticker's drop
-// below a whole swing is the sign. It is for a stopped loop, where nothing
-// winds the swing back up before the look; on a running one, AttackLanded.
 func SwingLanded(t *testing.T, srv *server.Server, name string) {
 	t.Helper()
 	WaitFor(t, srv, 200, func() bool { return srv.AttackTicks(name) < SwingRecovered })
 }
 
-// AttackLanded sends c's attack on target, after AwaitFullSwing, and waits
-// for the server to have taken the blow, on a running loop: a free loop can
-// run the thirteen ticks that wind a spent swing whole again before
-// SwingLanded's first look. Unspent, the recovery winds one a tick in step
-// with the tick count, so its lead over the count only falls when a blow
-// resets it.
 func (c *Client) AttackLanded(srv *server.Server, name string, target int32) {
 	c.T.Helper()
 	ticks0, swing0 := swingClock(srv, name)
 	lead0 := int64(swing0) - int64(ticks0)
 	c.Attack(target)
-	// Handled before the ticks are counted: on a held loop they run faster
-	// than a loaded connection reads.
 	c.Settle()
 	WaitFor(c.T, srv, 200, func() bool {
 		ticks, swing := swingClock(srv, name)
-		// A reading is within one of the steady lead (the recovery winds
-		// in the tick, the count at its end), and a reset drops the lead
-		// by the whole recovery wound before it, at least SwingRecovered.
 		return int64(swing)-int64(ticks) < lead0-2
 	})
 }
 
-// swingClock reads the ticks run and the named player's AttackTicks as one
-// pair, read again if a tick ended between the two.
 func swingClock(srv *server.Server, name string) (ticks uint64, swing int32) {
 	for {
 		ticks = srv.TicksRun()
@@ -247,10 +189,6 @@ func swingClock(srv *server.Server, name string) (ticks uint64, swing int32) {
 	}
 }
 
-// MonsterMetadata is one Set Entity Metadata packet's reading of a
-// monster's state: the health of the body, the Mob flags, the spider's
-// climbing byte and the creeper's swell direction and its charged and
-// ignited booleans, each only where the packet carried them.
 type MonsterMetadata struct {
 	EntityID   int32
 	health     float32
@@ -267,8 +205,6 @@ type MonsterMetadata struct {
 	hasPowered bool
 }
 
-// ReadMonsterMetadata parses a Set Entity Metadata packet, taking the
-// fields a spider or a creeper carries.
 func ReadMonsterMetadata(c *Client, data []byte) MonsterMetadata {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -304,20 +240,15 @@ func ReadMonsterMetadata(c *Client, data []byte) MonsterMetadata {
 	return m
 }
 
-// Explosion is one Explosion packet's reading, the fields this server sends
-// and vanilla's own carry.
 type Explosion struct {
 	X, Y, Z    float64
 	Radius     float32
 	BlockCount int32
 	Pushed     bool
 	KX, KY, KZ float64
-	// PlaySound is the packet's trailing flag.
-	PlaySound bool
+	PlaySound  bool
 }
 
-// ReadExplosion parses an Explosion packet by this repository's layout,
-// leftovers and all.
 func ReadExplosion(c *Client, data []byte) Explosion {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -327,8 +258,6 @@ func ReadExplosion(c *Client, data []byte) Explosion {
 	if e.Pushed {
 		e.KX, e.KY, e.KZ = r.ReadF64(), r.ReadF64(), r.ReadF64()
 	}
-	// The particle the radius picks: the small blast's one burst below
-	// two, the emitter from there. vanilla: ServerExplosion.isSmall
 	wantParticle := int32(protocol.ParticleExplosionEmitter)
 	if e.Radius < 2 {
 		wantParticle = protocol.ParticleExplosion
@@ -358,9 +287,6 @@ func ReadExplosion(c *Client, data []byte) Explosion {
 	return e
 }
 
-// FishingMeta is one Set Entity Metadata packet the hook's own two fields
-// came in: the body it is caught in — one on the wire past the ID — and
-// the bite, each told only where the packet carried it.
 type FishingMeta struct {
 	Id         int32
 	Hooked     int32
@@ -369,10 +295,6 @@ type FishingMeta struct {
 	BitingTold bool
 }
 
-// FishingRead collects the wire for n ticks, keeping the traffic a
-// hook's life is made of — the sounds, the spawns, the metadata of the
-// two fields, the motions, the entity events and the removals — and
-// stepping over the rest.
 func FishingRead(c *Client, srv *server.Server, n int) (sounds []ThrownSound, spawns []ThrownSpawn,
 	metas []FishingMeta, motions []ThrownVelocity, events []ThrownEvent, removes [][]int32) {
 	c.T.Helper()
@@ -438,7 +360,6 @@ func FishingRead(c *Client, srv *server.Server, n int) (sounds []ThrownSound, sp
 	return sounds, spawns, metas, motions, events, removes
 }
 
-// SpawnsOf keeps the spawns of the entity type named.
 func SpawnsOf(spawns []ThrownSpawn, entityType int32) []ThrownSpawn {
 	var out []ThrownSpawn
 	for _, s := range spawns {
@@ -449,9 +370,6 @@ func SpawnsOf(spawns []ThrownSpawn, entityType int32) []ThrownSpawn {
 	return out
 }
 
-// HearShieldSound reads a Sound Effect down to its events and reports
-// whether one of them was the named sound, with the volume and pitch it
-// played at.
 func (c *Client) HearShieldSound(data []byte, id int32) (heard bool, volume, pitch float32) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -465,8 +383,6 @@ func (c *Client) HearShieldSound(data []byte, id int32) (heard bool, volume, pit
 	return true, r.ReadF32(), r.ReadF32()
 }
 
-// StrikeMobVelocity swings at the mob and returns the x and z of the shove
-// the hit broadcasts, read from the Set Entity Motion.
 func (c *Client) StrikeMobVelocity(mobID, attackerID int32) (float64, float64) {
 	c.T.Helper()
 	c.Attack(mobID)
@@ -479,15 +395,12 @@ func (c *Client) StrikeMobVelocity(mobID, attackerID int32) (float64, float64) {
 	return vx, vz
 }
 
-// StrikeMobMotion is StrikeMobVelocity's horizontal speed alone.
 func (c *Client) StrikeMobMotion(mobID, attackerID int32) float64 {
 	c.T.Helper()
 	vx, vz := c.StrikeMobVelocity(mobID, attackerID)
 	return math.Hypot(vx, vz)
 }
 
-// NextPlayerMotion reads the victim's next Set Entity Motion and returns its
-// horizontal speed, the shove's own x and z.
 func (c *Client) NextPlayerMotion() float64 {
 	c.T.Helper()
 	for id, data := range c.Packets(ExpectTimeout) {
@@ -502,9 +415,6 @@ func (c *Client) NextPlayerMotion() float64 {
 	return -1
 }
 
-// SweepHeard is what one client was told about the bodies one blow landed
-// on: the damage events by the body each named, the hurt statuses, the
-// shoves, and the health a hurting body's metadata left it at.
 type SweepHeard struct {
 	DamageEvents map[int32]int32 // victim → cause ID (attacker + 1)
 	HurtEvents   map[int32]bool
@@ -512,10 +422,6 @@ type SweepHeard struct {
 	Healths      map[int32]float32
 }
 
-// HearBodies collects the whole blow's tells — the stricken victim's own
-// and every swept bystander's — into one SweepHeard. The metadata the
-// health is read off is recognized by its leading field; a spawn's own
-// metadata starts anywhere else and is stepped over.
 func (c *Client) HearBodies() SweepHeard {
 	c.T.Helper()
 	heard := SweepHeard{
@@ -553,10 +459,6 @@ func (c *Client) HearBodies() SweepHeard {
 	return heard
 }
 
-// ThrownTraffic is what the wire carried while a thrown body lived, in the
-// order it arrived: the sounds, the spawns, the metadata packets, the
-// position packets, the entity events and the removals, each read into the
-// fields a test asks after.
 type ThrownTraffic struct {
 	Sounds       []ThrownSound
 	Spawns       []ThrownSpawn
@@ -571,9 +473,6 @@ type ThrownTraffic struct {
 	hurtAnims    []ThrownEvent
 }
 
-// ThrownSpawn is one Spawn Entity packet read whole: the body's identity
-// and the type the registry carries it under, where it stands and how fast
-// it moves, and the owner the data field names.
 type ThrownSpawn struct {
 	EntityID   int32
 	Uuid       uuid.UUID
@@ -584,10 +483,6 @@ type ThrownSpawn struct {
 	OwnerID    int32
 }
 
-// ThrownSound is one Sound Effect packet: the registry name the sound's ID
-// names — the wire's own IDs run one above the registry's, the way
-// soundEffectAt sends them — the category, the place and the volume and
-// pitch it travelled with.
 type ThrownSound struct {
 	Name     string
 	Category int32
@@ -596,63 +491,43 @@ type ThrownSound struct {
 	Pitch    float32
 }
 
-// ThrownMeta is one Set Entity Metadata packet an item-slot field came in:
-// the body it names, the count of the stack and the item it is a stack of.
 type ThrownMeta struct {
 	Id    int32
 	Count int32
 	Item  int32
 }
 
-// ThrownHealth is one Set Entity Metadata packet a health float came in:
-// the living body it names and the health it was told of.
 type ThrownHealth struct {
 	Id     int32
 	Health float32
 }
 
-// ThrownDamageEvent is one Damage Event packet: the body hurt and the
-// damage type the registry carries the hurting kind under.
 type ThrownDamageEvent struct {
 	Id         int32
 	DamageType int32
 }
 
-// ThrownPosition is one Update Entity Position packet: the deltas it
-// carries and the ground it says the body stands on.
 type ThrownPosition struct {
 	Id         int32
 	Dx, Dy, Dz int32
 	OnGround   bool
 }
 
-// ThrownVelocity is one Set Entity Motion packet: the body it names and the
-// velocity the packed form carries.
 type ThrownVelocity struct {
 	Id         int32
 	Vx, Vy, Vz float64
 }
 
-// ThrownTeleport is one Teleport Entity packet: the body it names and the
-// absolute place the packet puts it at.
 type ThrownTeleport struct {
 	Id      int32
 	X, Y, Z float64
 }
 
-// ThrownEvent is one packet that names a body and one more field: the
-// entity events' status, and the damage events' and hurt animations' own
-// records as the hurting ones.
 type ThrownEvent struct {
 	Id     int32
 	Status uint8
 }
 
-// ReadThrownTraffic collects everything the wire carries while the given
-// ticks run (none: what is already sent; a thrown body's flight is its
-// length in ticks), reading the packets a thrown body's
-// life is made of and stepping over the rest — the join's own traffic, the
-// other bodies' movement packets, the keep-alives a client answers.
 func ReadThrownTraffic(c *Client, srv *server.Server, ticks int) *ThrownTraffic {
 	c.T.Helper()
 	traffic := &ThrownTraffic{}
@@ -663,8 +538,6 @@ func ReadThrownTraffic(c *Client, srv *server.Server, ticks int) *ThrownTraffic 
 	return traffic
 }
 
-// PearlSync is one Synchronize Player Position packet: the teleport id, where
-// it puts the player and the flags it travels under.
 type PearlSync struct {
 	ID         int32
 	X, Y, Z    float64
@@ -672,16 +545,11 @@ type PearlSync struct {
 	Flags      int32
 }
 
-// PearlCooldown is one Set Cooldown packet: the cooldown group it names and the
-// ticks it runs for, zero the clear the end sends.
 type PearlCooldown struct {
 	Group string
 	Ticks int32
 }
 
-// PearlLive is the thrown body's traffic plus the packets only a pearl's
-// owner is sent: the cooldown its throw starts, the teleport its landing makes
-// and the health the landing's hurt leaves.
 type PearlLive struct {
 	*ThrownTraffic
 	Syncs     []PearlSync
@@ -689,7 +557,6 @@ type PearlLive struct {
 	Healths   []float32
 }
 
-// CooldownsOf keeps the Set Cooldown packets naming the group.
 func (pl *PearlLive) CooldownsOf(group string) []PearlCooldown {
 	var out []PearlCooldown
 	for _, cd := range pl.Cooldowns {
@@ -700,8 +567,6 @@ func (pl *PearlLive) CooldownsOf(group string) []PearlCooldown {
 	return out
 }
 
-// ReadPearlLive collects what the wire carries while the given ticks run: the
-// thrown body's packets and the owner's Synchronize Player Position ones.
 func ReadPearlLive(c *Client, srv *server.Server, ticks int) *PearlLive {
 	c.T.Helper()
 	live := &PearlLive{ThrownTraffic: &ThrownTraffic{}}
@@ -737,8 +602,6 @@ func ReadPearlLive(c *Client, srv *server.Server, ticks int) *PearlLive {
 	return live
 }
 
-// add files one packet under the kind of record it carries; a packet of no
-// thrown body's is stepped over.
 func (t *ThrownTraffic) add(c *Client, gotID int32, data []byte) {
 	c.T.Helper()
 	switch gotID {
@@ -820,10 +683,6 @@ func (t *ThrownTraffic) add(c *Client, gotID int32, data []byte) {
 	}
 }
 
-// ReadThrownSpawn reads one Spawn Entity packet of whatever type it
-// carries, against this repository's own field layout: the body's ID and
-// UUID and the type the registry carries it under, where it stands and how
-// fast it moves, the angles it points, and the owner the data field names.
 func ReadThrownSpawn(c *Client, data []byte) ThrownSpawn {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -846,7 +705,6 @@ func ReadThrownSpawn(c *Client, data []byte) ThrownSpawn {
 	return s
 }
 
-// MetasOf keeps the metadata packets one body was told.
 func (tr *ThrownTraffic) MetasOf(id int32) []ThrownMeta {
 	var out []ThrownMeta
 	for _, m := range tr.metas {
@@ -857,7 +715,6 @@ func (tr *ThrownTraffic) MetasOf(id int32) []ThrownMeta {
 	return out
 }
 
-// PositionsOf keeps the position packets one body was told.
 func (tr *ThrownTraffic) PositionsOf(id int32) []ThrownPosition {
 	var out []ThrownPosition
 	for _, p := range tr.positions {
@@ -868,7 +725,6 @@ func (tr *ThrownTraffic) PositionsOf(id int32) []ThrownPosition {
 	return out
 }
 
-// EventsOf keeps the entity events one body was named in.
 func (tr *ThrownTraffic) EventsOf(id int32) []ThrownEvent {
 	var out []ThrownEvent
 	for _, e := range tr.Events {
@@ -879,8 +735,6 @@ func (tr *ThrownTraffic) EventsOf(id int32) []ThrownEvent {
 	return out
 }
 
-// RemovalCount is how many times the body was named in a Remove Entities
-// packet.
 func (tr *ThrownTraffic) RemovalCount(id int32) int {
 	n := 0
 	for _, ids := range tr.removes {
@@ -893,13 +747,10 @@ func (tr *ThrownTraffic) RemovalCount(id int32) int {
 	return n
 }
 
-// RemovedOnce reports whether the body was taken out of the world exactly
-// once.
 func (tr *ThrownTraffic) RemovedOnce(id int32) bool {
 	return tr.RemovalCount(id) == 1
 }
 
-// DamageEventsOf keeps the damage events one body was named the victim of.
 func (tr *ThrownTraffic) DamageEventsOf(id int32) []ThrownDamageEvent {
 	var out []ThrownDamageEvent
 	for _, d := range tr.DamageEvents {
@@ -910,7 +761,6 @@ func (tr *ThrownTraffic) DamageEventsOf(id int32) []ThrownDamageEvent {
 	return out
 }
 
-// HurtAnimationsOf keeps the hurt animations one body was named in.
 func (tr *ThrownTraffic) HurtAnimationsOf(id int32) []ThrownEvent {
 	var out []ThrownEvent
 	for _, h := range tr.hurtAnims {
@@ -921,7 +771,6 @@ func (tr *ThrownTraffic) HurtAnimationsOf(id int32) []ThrownEvent {
 	return out
 }
 
-// HealthsOf keeps the health floats one living body was told of.
 func (tr *ThrownTraffic) HealthsOf(id int32) []float32 {
 	var out []float32
 	for _, h := range tr.healths {
@@ -932,7 +781,6 @@ func (tr *ThrownTraffic) HealthsOf(id int32) []float32 {
 	return out
 }
 
-// SpawnOfType keeps the first spawn of the entity type named.
 func (tr *ThrownTraffic) SpawnOfType(entityType int32) *ThrownSpawn {
 	for i := range tr.Spawns {
 		if tr.Spawns[i].EntityType == entityType {
@@ -942,8 +790,6 @@ func (tr *ThrownTraffic) SpawnOfType(entityType int32) *ThrownSpawn {
 	return nil
 }
 
-// UseHeld uses whatever the hotbar holds the way a client's use does,
-// aimed where the yaw and pitch say — the packet the throw rides in on.
 func UseHeld(c *Client, yaw, pitch float32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayUseItem, func(b *protocol.Buffer) {
@@ -954,9 +800,6 @@ func UseHeld(c *Client, yaw, pitch float32) {
 	})
 }
 
-// ExpectThrownSpawn waits for the next thrown body of the entity type given
-// to come into the world and reads its spawn whole, stepping over the
-// traffic the throw and the other bodies carry.
 func (c *Client) ExpectThrownSpawn(srv *server.Server, entityType int32) ThrownSpawn {
 	c.T.Helper()
 	var spawn ThrownSpawn
@@ -974,10 +817,6 @@ func (c *Client) ExpectThrownSpawn(srv *server.Server, entityType int32) ThrownS
 	return spawn
 }
 
-// SpawnEntityHead reads the head of a Spawn Entity packet — the entity ID,
-// the UUID it spawned under and the entity type — and gives the rest back
-// unread, so a caller can tell whether the arrival is one of its own before
-// parsing it whole.
 func SpawnEntityHead(data []byte) (int32, int32) {
 	r := protocol.NewReader(data)
 	id := r.ReadVarInt()
@@ -991,13 +830,8 @@ func SpawnEntityHead(data []byte) (int32, int32) {
 	return id, r.ReadVarInt()
 }
 
-// The flags byte of an Update Mob Effect the totem writes: not ambient,
-// with its particles and icon, blended as a freshly added effect.
 const TotemEffectAddedFlags = 0x02 | 0x04 | 0x08
 
-// ExpectMobEffectAdded reads the next Update Mob Effect and checks it names
-// this body and the effect asked for, at the amplifier and duration, in a
-// freshly added state.
 func (c *Client) ExpectMobEffectAdded(entityID, effect, amplifier, duration int32) {
 	c.T.Helper()
 	data := c.ExpectSurvival(protocol.IDPlayUpdateMobEffect)
@@ -1026,8 +860,6 @@ func (c *Client) ExpectMobEffectAdded(entityID, effect, amplifier, duration int3
 	}
 }
 
-// ExpectMobEffectRemoved reads the next Remove Mob Effect and reports which
-// effect it took off this body.
 func (c *Client) ExpectMobEffectRemoved(entityID int32) int32 {
 	c.T.Helper()
 	data := c.ExpectSurvival(protocol.IDPlayRemoveMobEffect)
@@ -1045,10 +877,6 @@ func (c *Client) ExpectMobEffectRemoved(entityID int32) int32 {
 	return effect
 }
 
-// PotionStack writes a stack of the item given carrying a brewed potion
-// and nothing else: the potion by its ID, no custom colour, no custom
-// effects and no custom name — the shape of the value the wire's
-// potion_contents component holds.
 func PotionStack(t *testing.T, item string, potion int32, count int32) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -1065,18 +893,12 @@ func PotionStack(t *testing.T, item string, potion int32, count int32) protocol.
 	}
 }
 
-// PoisonBrewing is the ID of the plain poison brewing; PoisonEffect the
-// status effect it hands out, PoisonFlags the flags the drinking tests'
-// packet carries.
 var (
 	PoisonBrewing = registry.MustPotion("minecraft:poison")
 	PoisonEffect  = registry.MustMobEffect("minecraft:poison")
 	PoisonFlags   = uint8(0x02 | 0x04 | 0x08)
 )
 
-// fireworksComponent is the wire value of a minecraft:fireworks component: the
-// flight duration and the prefixed list of explosions, each its shape, two
-// colour lists and the trail and twinkle flags. vanilla: Fireworks.STREAM_CODEC
 func fireworksComponent(flight, explosions int32) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(flight)
@@ -1091,7 +913,6 @@ func fireworksComponent(flight, explosions int32) []byte {
 	return b.Bytes()
 }
 
-// FireworkStack is one flight-N rocket of n explosions in the hand.
 func FireworkStack(flight, explosions int32) protocol.ItemStack {
 	return protocol.ItemStack{
 		ItemID: MustItem("minecraft:firework_rocket"),
@@ -1100,7 +921,6 @@ func FireworkStack(flight, explosions int32) protocol.ItemStack {
 	}
 }
 
-// PvpOffServer is the combat tests' survival server with the pvp rule off.
 func PvpOffServer(t *testing.T) (*server.Server, func() *Client) {
 	t.Helper()
 	return Start(t, CombatTestConfig(), func(s *server.Server) {
@@ -1108,24 +928,17 @@ func PvpOffServer(t *testing.T) (*server.Server, func() *Client) {
 	})
 }
 
-// NightWorld stops the day cycle at midnight, so the daylight burn no mob of
-// the test is due stands out of the way. It is set through the server because
-// the player is no operator and a refused /time would leave the noon a zombie
-// burns in.
 func NightWorld(srv *server.Server, c *Client) {
 	srv.SetPaused(true)
 	srv.SetDayTime(Midnight)
 	c.Settle()
 }
 
-// WindBurst is an Explosion packet of a wind charge's burst: the gust
-// particle and the burst sound where a blast carries the generic ones.
 type WindBurst struct {
 	Explosion
 	Particle, Sound, Alternatives int32
 }
 
-// ReadWindBurst parses the Explosion packet of a wind charge's burst.
 func ReadWindBurst(c *Client, data []byte) WindBurst {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -1143,15 +956,11 @@ func ReadWindBurst(c *Client, data []byte) WindBurst {
 	return e
 }
 
-// GivePearls puts a stack of sixteen ender pearls in the Thrower's first
-// hotbar slot.
 func GivePearls(t *testing.T, srv *server.Server) {
 	t.Helper()
 	srv.GiveSlot("Thrower", 36, protocol.ItemStack{ItemID: MustItem("minecraft:ender_pearl"), Count: 16})
 }
 
-// ParticleTail is the part of a Level Particles packet that follows the
-// particle and its options.
 type ParticleTail struct {
 	LongDistance, AlwaysShow bool
 	X, Y, Z                  float64
@@ -1159,9 +968,6 @@ type ParticleTail struct {
 	Count                    int32
 }
 
-// ReadParticleTail reads a Level Particles packet's fields after the
-// particle's options, checking the three max speeds agree and the
-// randomization type is DEFAULT.
 func ReadParticleTail(t *testing.T, r *protocol.Reader) ParticleTail {
 	t.Helper()
 	var p ParticleTail
