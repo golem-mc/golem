@@ -59,7 +59,7 @@ func (g *lookAtStrider) CanStart(t *tickView) bool {
 	}
 	var best *Mob
 	bestSq := lookRange * lookRange
-	for _, o := range t.others {
+	for _, o := range g.m.herdNear(t, lookRange) {
 		if o == g.m || !o.IsStrider() || !o.Alive() || math.Abs(o.Y-g.m.Y) > 3 {
 			continue
 		}

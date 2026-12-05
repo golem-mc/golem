@@ -102,7 +102,7 @@ func (m *Mob) sees(t *tickView, o *Mob) bool {
 
 func (m *Mob) nearestSeen(t *tickView, distSq float64, accept func(*Mob) bool) *Mob {
 	var best *Mob
-	for _, o := range t.others {
+	for _, o := range m.herdNear(t, min(m.followRange(), math.Sqrt(distSq))) {
 		if o == m || !o.Alive() || accept != nil && !accept(o) {
 			continue
 		}
@@ -114,7 +114,7 @@ func (m *Mob) nearestSeen(t *tickView, distSq float64, accept func(*Mob) bool) *
 }
 
 func (m *Mob) visibleCounts(t *tickView, piglin func(*Mob) bool) (hoglins, piglins int) {
-	for _, o := range t.others {
+	for _, o := range m.herdNear(t, m.followRange()) {
 		if o == m || !o.Alive() || o.Type == TypePiglin && o.IsBaby() ||
 			!adultHoglin(o) && !piglin(o) || !m.sees(t, o) {
 			continue
@@ -147,16 +147,7 @@ func (g *huntNemesisGoal) CanStart(t *tickView) bool {
 		(m.Age+int(m.ID))%piglinSenseInterval != 0 || m.nearZombified(t) {
 		return false
 	}
-	var prey *Mob
-	best := math.MaxFloat64
-	for _, o := range t.others {
-		if o.Type != TypeWitherSkeleton || !o.Alive() || !m.sees(t, o) {
-			continue
-		}
-		if d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z); d < best {
-			best, prey = d, o
-		}
-	}
+	prey := m.nearestWitherSkeleton(t)
 	if prey == nil {
 		return false
 	}
@@ -185,7 +176,7 @@ func (g *huntHoglinGoal) CanStart(t *tickView) bool {
 	}
 	var prey *Mob
 	best := math.MaxFloat64
-	for _, o := range t.others {
+	for _, o := range m.herdNear(t, m.followRange()) {
 		if o == m || !o.Alive() || !m.sees(t, o) {
 			continue
 		}
@@ -214,7 +205,7 @@ func (m *Mob) broadcastAnger(t *tickView, id int32) {
 	if hoglin != nil && hoglin.Type != TypeHoglin {
 		hoglin = nil
 	}
-	for _, o := range t.others {
+	for _, o := range m.herdNear(t, m.followRange()) {
 		if o == m || !o.Alive() || !o.isPiglin() || o.IsBaby() || !m.nearbyBox(o) {
 			continue
 		}
@@ -295,7 +286,7 @@ func (g *piglinHurtByGoal) endCelebrationIfHurt(t *tickView) {
 func (g *piglinHurtByGoal) Start(t *tickView) {
 	m := g.m
 	if attacker := t.playerByID(m.Retaliate); attacker != nil && t.w.BoolRule(world.RuleUniversalAnger) {
-		for _, o := range t.others {
+		for _, o := range m.herdNear(t, m.followRange()) {
 			if o != m && o.Alive() && o.isPiglin() && !o.IsBaby() && m.nearbyBox(o) {
 				if p := o.nearestSeenPlayer(t); p != nil {
 					o.setAnger(p.EntityID)
@@ -334,12 +325,29 @@ func (g *piglinHurtByGoal) retreatIfOutnumbered(t *tickView) bool {
 	}
 	m.Retaliate, m.alerted = 0, 0
 	m.retreatFrom(t, o)
-	for _, p := range t.others {
+	for _, p := range m.herdNear(t, m.followRange()) {
 		if p != m && p.Type == TypePiglin && p.Alive() && m.sees(t, p) {
 			p.retreatFrom(t, o)
 		}
 	}
 	return true
+}
+
+func (m *Mob) nearestWitherSkeleton(t *tickView) *Mob {
+	if m.push != nil && !m.push.present[TypeWitherSkeleton] {
+		return nil
+	}
+	var prey *Mob
+	best := math.MaxFloat64
+	for _, o := range m.herdNear(t, m.followRange()) {
+		if o.Type != TypeWitherSkeleton || !o.Alive() || !m.sees(t, o) {
+			continue
+		}
+		if d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z); d < best {
+			best, prey = d, o
+		}
+	}
+	return prey
 }
 
 func (m *Mob) retreatFrom(t *tickView, from *Mob) {
@@ -400,6 +408,9 @@ func isZombifiedMob(o *Mob) bool {
 }
 
 func (m *Mob) nearestZombified(t *tickView, distSq float64) *Mob {
+	if m.push != nil && !m.push.present[TypeZombifiedPiglin] && !m.push.present[TypeZoglin] {
+		return nil
+	}
 	return m.nearestSeen(t, distSq, isZombifiedMob)
 }
 
@@ -429,17 +440,7 @@ func (m *Mob) babyAvoidNemesis(t *tickView) {
 	if !m.IsBaby() || (m.Age+int(m.ID))%piglinSenseInterval != 0 {
 		return
 	}
-	var prey *Mob
-	best := math.MaxFloat64
-	for _, o := range t.others {
-		if o.Type != TypeWitherSkeleton || !o.Alive() || !m.sees(t, o) {
-			continue
-		}
-		if d := Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z); d < best {
-			best, prey = d, o
-		}
-	}
-	if prey != nil {
+	if prey := m.nearestWitherSkeleton(t); prey != nil {
 		m.barter.from, m.barter.retreat = prey.ID, 100+m.Rand.Intn(41)
 	}
 }

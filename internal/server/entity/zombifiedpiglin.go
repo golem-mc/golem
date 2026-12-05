@@ -56,7 +56,7 @@ func (m *Mob) piglinAlertStep(t *tickView) {
 		return
 	}
 	if p := m.targetIn(t); p != nil && m.seesTarget(t.w, p) {
-		for _, o := range t.others {
+		for _, o := range m.herdNear(t, m.followRange()+2) {
 			if o == m || o.Type != TypeZombifiedPiglin || o.TargetID != 0 || !o.Alive() || !alertReaches(m, o) {
 				continue
 			}
