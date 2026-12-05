@@ -35,72 +35,7 @@ func grindstoneTake(view View, inv *player.Inventory, outcome *Outcome) {
 	outcome.GrindstoneTaken = true
 }
 
-// grindstoneFromResult is mode 0: the whole result onto an empty cursor, or
-// onto the same item with room for all, either button; otherwise refused.
-// The take empties the inputs regardless.
-// vanilla: AbstractContainerMenu.doClick PICKUP, Slot.tryRemove
-func grindstoneFromResult(s *Session, view View, inv *player.Inventory, outcome *Outcome) {
-	stored := view.Menu[GrindstoneResultSlot]
-	if !takeResult(s, stored, stored) {
-		return
-	}
-	grindstoneTake(view, inv, outcome)
-}
-
-// shiftGrindstoneFromResult is mode 1: one move into the player's things,
-// hotbar end first, then the take. The remainder is overwritten by the
-// recompute, which the empty inputs make nothing.
-// vanilla: GrindstoneMenu.quickMoveStack, AbstractContainerMenu.doClick QUICK_MOVE
-func shiftGrindstoneFromResult(view View, inv *player.Inventory, outcome *Outcome) {
-	stored := view.Menu[GrindstoneResultSlot]
-	if stored.Empty() {
-		return
-	}
-	base := view.InvBase()
-	targets := playerSectionSlots(base, base+player.MainInvSlots)
-	left := moveIntoStacks(view, inv, stored, targets, true, outcome)
-	if left.Count == stored.Count {
-		// Nothing went in anywhere, so the quick-move answers
-		// nothing and the take never runs.
-		return
-	}
-	grindstoneTake(view, inv, outcome)
-}
-
-// grindstoneSwap is mode 2: the whole result into an empty hotbar slot
-// only, then the take.
-// vanilla: AbstractContainerMenu.doClick SWAP
-func grindstoneSwap(view View, inv *player.Inventory, button int32, outcome *Outcome) {
-	invSlot, ok := swapButtonSlot(button)
-	if !ok {
-		return
-	}
-	stored := view.Menu[GrindstoneResultSlot]
-	if stored.Empty() {
-		return
-	}
-	if !inv.Slots[invSlot].Empty() {
-		return
-	}
-	inv.Set(invSlot, stored)
-	outcome.touchedInv(view, invSlot)
-	if player.VisibleSlot(inv, invSlot) {
-		outcome.Visible = true
-	}
-	grindstoneTake(view, inv, outcome)
-}
-
-// grindstoneThrow is mode 4: the whole result drops for Q and Ctrl+Q alike,
-// then the take.
-// vanilla: ResultContainer.removeItem
-func grindstoneThrow(view View, inv *player.Inventory, outcome *Outcome) {
-	stored := view.Menu[GrindstoneResultSlot]
-	if stored.Empty() {
-		return
-	}
-	grindstoneTake(view, inv, outcome)
-	outcome.throw(stored)
-}
+var grindstoneResultSlot = resultSlot{slot: GrindstoneResultSlot, output: identityStack, take: grindstoneTake, once: true, loseRest: true}
 
 // grindstoneCollect is a double click gathering the result: with the same
 // item held and room for all, it takes. A double click on the result itself
