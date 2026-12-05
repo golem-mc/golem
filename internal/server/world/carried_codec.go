@@ -265,8 +265,8 @@ func readBees(e nbt.Compound) {
 
 func readJigsaw(e nbt.Compound, state uint16) {
 	for _, key := range []string{"name", "target", "pool"} {
-		id, _ := nbt.Get[nbt.String](e, key)
-		if !protocol.ValidIdentifier(string(id)) {
+		id, ok := nbt.Get[nbt.String](e, key)
+		if !ok || !protocol.ValidIdentifier(string(id)) {
 			id = "minecraft:empty"
 		}
 		e[key] = nbt.String(registry.Qualify(string(id)))
