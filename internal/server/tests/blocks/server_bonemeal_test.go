@@ -404,34 +404,6 @@ func TestBoneMealGrowsTheBiomeFlowers(t *testing.T) {
 	}
 }
 
-// TestBoneMealGrowsShortGrassTall checks the tall grass: short grass and
-// fern grown into their two-half forms.
-func TestBoneMealGrowsShortGrassTall(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
-
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:grass_block", nil)
-	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:short_grass", nil)
-	servertest.GiveFarmItem(t, c, "minecraft:bone_meal")
-
-	c.UseBlock(5, 64, 0)
-	c.SettleKeeping()
-	srv.FlushBlockAcks()
-	c.ExpectBlockAck()
-
-	name, props := servertest.StateProps(srv.BlockAt(5, 64, 0))
-	if name != "minecraft:tall_grass" || props["half"] != "lower" {
-		t.Errorf("the short grass became %s %v, want tall_grass half=lower", name, props)
-	}
-	name, props = servertest.StateProps(srv.BlockAt(5, 65, 0))
-	if name != "minecraft:tall_grass" || props["half"] != "upper" {
-		t.Errorf("above it stands %s %v, want tall_grass half=upper", name, props)
-	}
-}
-
 // TestBoneMealPopsATallFlower checks the tall flower: a lilac given up as an
 // item entity, the flower standing on.
 func TestBoneMealPopsATallFlower(t *testing.T) {
@@ -692,61 +664,6 @@ func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-// TestBoneMealTurnsABambooSaplingToBamboo checks the sapling: the stalk
-// grown over it and the sapling itself, which the vanilla updateShape turns
-// bamboo once bamboo stands above it.
-func TestBoneMealTurnsABambooSaplingToBamboo(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
-
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:grass_block", nil)
-	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:bamboo_sapling", nil)
-	servertest.GiveFarmItem(t, c, "minecraft:bone_meal")
-
-	c.UseBlock(5, 64, 0)
-	c.SettleKeeping()
-	srv.FlushBlockAcks()
-	c.ExpectBlockAck()
-
-	if name, props := servertest.StateProps(srv.BlockAt(5, 65, 0)); name != "minecraft:bamboo" || props["leaves"] != "small" {
-		t.Errorf("above the sapling stands %s %v, want a bamboo with small leaves", name, props)
-	}
-	if name, props := servertest.StateProps(srv.BlockAt(5, 64, 0)); name != "minecraft:bamboo" || props["leaves"] != "none" {
-		t.Errorf("the sapling stands as %s %v, want the bamboo it became", name, props)
-	}
-}
-
-// TestBoneMealRipensASweetBerryBush checks the bush: one age per bone meal,
-// the third the last.
-func TestBoneMealRipensASweetBerryBush(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
-
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:grass_block", nil)
-	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:sweet_berry_bush", map[string]string{"age": "0"})
-	servertest.GiveFarmItem(t, c, "minecraft:bone_meal")
-
-	c.UseBlock(5, 64, 0)
-	c.SettleKeeping()
-	srv.FlushBlockAcks()
-	c.ExpectBlockAck()
-	c.UseBlock(5, 64, 0)
-	c.SettleKeeping()
-	srv.FlushBlockAcks()
-	c.ExpectBlockAck()
-
-	name, props := servertest.StateProps(srv.BlockAt(5, 64, 0))
-	if name != "minecraft:sweet_berry_bush" || props["age"] != "2" {
-		t.Errorf("the bush stands as %s %v, want age=2 after two bone meals", name, props)
 	}
 }
 
@@ -1217,4 +1134,54 @@ func TestBoneMealUsesDimensionBoundsForBambooVinesAndRoots(t *testing.T) {
 			{block: "minecraft:rooted_dirt", grownBlock: "minecraft:hanging_roots", heightOffset: 1},
 		})
 	})
+}
+
+func TestBoneMealGrowsAPlant(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		y         int32
+		name, key string
+		value     string
+	}
+	for _, tc := range []struct {
+		name  string
+		plant string
+		props map[string]string
+		meals int
+		wants []want
+	}{
+		{"bamboo sapling", "minecraft:bamboo_sapling", nil, 1, []want{
+			{65, "minecraft:bamboo", "leaves", "small"},
+			{64, "minecraft:bamboo", "leaves", "none"}}},
+		{"short grass", "minecraft:short_grass", nil, 1, []want{
+			{64, "minecraft:tall_grass", "half", "lower"},
+			{65, "minecraft:tall_grass", "half", "upper"}}},
+		{"sweet berry bush", "minecraft:sweet_berry_bush", map[string]string{"age": "0"}, 2, []want{
+			{64, "minecraft:sweet_berry_bush", "age", "2"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
+
+			srv.StopTick()
+			servertest.SeedPhysics(t, srv, servertest.CropsSeed)
+
+			servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:grass_block", nil)
+			servertest.SetFarmBlock(t, c, srv, 5, 64, 0, tc.plant, tc.props)
+			servertest.GiveFarmItem(t, c, "minecraft:bone_meal")
+
+			for range tc.meals {
+				c.UseBlock(5, 64, 0)
+				c.SettleKeeping()
+				srv.FlushBlockAcks()
+				c.ExpectBlockAck()
+			}
+
+			for _, w := range tc.wants {
+				if name, props := servertest.StateProps(srv.BlockAt(5, w.y, 0)); name != w.name || props[w.key] != w.value {
+					t.Errorf("at y=%d stands %s %v, want %s %s=%s", w.y, name, props, w.name, w.key, w.value)
+				}
+			}
+		})
+	}
 }

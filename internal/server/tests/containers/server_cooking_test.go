@@ -46,68 +46,40 @@ func loadCooking(t *testing.T, srv *server.Server, w *servertest.WindowedClient,
 	w.ExpectWindowZero()
 }
 
-// TestABlastFurnaceRunsItsOwnRecipeAtDoubleSpeed cooks one raw iron in a
-// blast furnace and reads the block entity back: the blasting recipe the
-// data pack saves raw iron under, and its two hundred ticks cooked in a
-// hundred - a fuel burns at twice the speed there - with the ingot only there
-// once the hundredth tick has run.
-func TestABlastFurnaceRunsItsOwnRecipeAtDoubleSpeed(t *testing.T) {
+func TestABlastFurnaceAndASmokerRunTheirOwnRecipeAtDoubleSpeed(t *testing.T) {
 	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-	servertest.StopTheLoop(t, srv)
-	loadCooking(t, srv, w, "minecraft:blast_furnace", protocol.MenuBlastFurnace,
-		protocol.BlockEntityBlastFurnace, "minecraft:raw_iron", 1, 1)
+	tests := []struct {
+		name, block, input, recipe, output string
+		menu                               int32
+		entity                             int32
+	}{
+		{"blast furnace", "minecraft:blast_furnace", "minecraft:raw_iron", "minecraft:iron_ingot_from_blasting_raw_iron", "minecraft:iron_ingot", protocol.MenuBlastFurnace, protocol.BlockEntityBlastFurnace},
+		{"smoker", "minecraft:smoker", "minecraft:beef", "minecraft:cooked_beef_from_smoking", "minecraft:cooked_beef", protocol.MenuSmoker, protocol.BlockEntitySmoker},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
+			servertest.StopTheLoop(t, srv)
+			loadCooking(t, srv, w, tc.block, tc.menu, tc.entity, tc.input, 1, 1)
 
-	// The ninety-nine ticks the plain furnace would still be cooking on:
-	// nothing has come out of the blast furnace's result slot yet.
-	runTheSmelts(t, srv, 99)
-	if got := srv.InventoryAt(4, 64, 0); len(got) != 3 || !got[2].Empty() {
-		t.Errorf("after 99 ticks the blast furnace output = %+v, want it still empty", got)
-	}
+			runTheSmelts(t, srv, 99)
+			if got := srv.InventoryAt(4, 64, 0); len(got) != 3 || !got[2].Empty() {
+				t.Errorf("after 99 ticks the output = %+v, want it still empty", got)
+			}
 
-	// The hundredth tick finishes the blasting recipe.
-	runTheSmelts(t, srv, 1)
-	used, ok := srv.FurnaceRecipesUsed(4, 64, 0)
-	if !ok {
-		t.Fatal("the blast furnace's block entity went missing")
-	}
-	const blasting = "minecraft:iron_ingot_from_blasting_raw_iron"
-	if len(used) != 1 || used[blasting] != 1 {
-		t.Errorf("the blast furnace's smelting history = %v, want one of %s", used, blasting)
-	}
-	ingot := servertest.ItemStack(t, "minecraft:iron_ingot", 1)
-	if got := srv.InventoryAt(4, 64, 0); len(got) != 3 || !got[2].Equal(ingot) {
-		t.Errorf("the blast furnace output = %+v, want one iron ingot", got)
-	}
-}
-
-// TestASmokerRunsItsOwnRecipeAtDoubleSpeed cooks one raw beef in a smoker:
-// the smoking recipe the data pack saves beef under, its two hundred ticks
-// done in a hundred.
-func TestASmokerRunsItsOwnRecipeAtDoubleSpeed(t *testing.T) {
-	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-	servertest.StopTheLoop(t, srv)
-	loadCooking(t, srv, w, "minecraft:smoker", protocol.MenuSmoker,
-		protocol.BlockEntitySmoker, "minecraft:beef", 1, 1)
-
-	runTheSmelts(t, srv, 99)
-	if got := srv.InventoryAt(4, 64, 0); len(got) != 3 || !got[2].Empty() {
-		t.Errorf("after 99 ticks the smoker output = %+v, want it still empty", got)
-	}
-
-	runTheSmelts(t, srv, 1)
-	used, ok := srv.FurnaceRecipesUsed(4, 64, 0)
-	if !ok {
-		t.Fatal("the smoker's block entity went missing")
-	}
-	const smoking = "minecraft:cooked_beef_from_smoking"
-	if len(used) != 1 || used[smoking] != 1 {
-		t.Errorf("the smoker's smelting history = %v, want one of %s", used, smoking)
-	}
-	steak := servertest.ItemStack(t, "minecraft:cooked_beef", 1)
-	if got := srv.InventoryAt(4, 64, 0); len(got) != 3 || !got[2].Equal(steak) {
-		t.Errorf("the smoker output = %+v, want one cooked beef", got)
+			runTheSmelts(t, srv, 1)
+			used, ok := srv.FurnaceRecipesUsed(4, 64, 0)
+			if !ok {
+				t.Fatal("the block entity went missing")
+			}
+			if len(used) != 1 || used[tc.recipe] != 1 {
+				t.Errorf("the smelting history = %v, want one of %s", used, tc.recipe)
+			}
+			if got := srv.InventoryAt(4, 64, 0); len(got) != 3 || !got[2].Equal(servertest.ItemStack(t, tc.output, 1)) {
+				t.Errorf("the output = %+v, want one %s", got, tc.output)
+			}
+		})
 	}
 }
 

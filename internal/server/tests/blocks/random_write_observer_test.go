@@ -41,35 +41,6 @@ func watchRandomWrite(t *testing.T, lay func(t *testing.T, c *servertest.Client,
 	}
 }
 
-func TestLeafDecayPulsesTheObserverBesideIt(t *testing.T) {
-	t.Parallel()
-	watchRandomWrite(t, func(t *testing.T, c *servertest.Client, srv *server.Server) {
-		servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:oak_leaves", map[string]string{"distance": "7", "persistent": "false"})
-	}, func(srv *server.Server) bool {
-		return srv.BlockAt(5, 64, 0) == 0
-	}, 6, 64, 0, "west")
-}
-
-func TestGrassSpreadingPulsesTheObserverBesideTheDirt(t *testing.T) {
-	t.Parallel()
-	watchRandomWrite(t, func(t *testing.T, c *servertest.Client, srv *server.Server) {
-		servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:grass_block", map[string]string{"snowy": "false"})
-		servertest.SetFarmBlock(t, c, srv, 6, 64, 0, "minecraft:dirt", nil)
-	}, func(srv *server.Server) bool {
-		return servertest.CropsNameOf(t, srv.BlockAt(6, 64, 0)) == "minecraft:grass_block"
-	}, 7, 64, 0, "west")
-}
-
-func TestIceMeltingPulsesTheObserverBesideIt(t *testing.T) {
-	t.Parallel()
-	watchRandomWrite(t, func(t *testing.T, c *servertest.Client, srv *server.Server) {
-		servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:ice", nil)
-		servertest.SetFarmBlock(t, c, srv, 5, 65, 0, "minecraft:glowstone", nil)
-	}, func(srv *server.Server) bool {
-		return servertest.CropsNameOf(t, srv.BlockAt(5, 64, 0)) != "minecraft:ice"
-	}, 6, 64, 0, "west")
-}
-
 // watchBoneMealWrite lays the cells, bonemeals the block at (ux, uy, uz) with
 // an observer at (wx+1, wy, wz) facing the cell (wx, wy, wz) the growth writes,
 // and fails the test unless the observer pulsed.
@@ -102,12 +73,46 @@ func watchBoneMealWrite(t *testing.T, lay func(t *testing.T, c *servertest.Clien
 	}
 }
 
-func TestBoneMealGrowthPulsesTheObserverBesideIt(t *testing.T) {
-	t.Parallel()
-	watchBoneMealWrite(t, func(t *testing.T, c *servertest.Client, srv *server.Server) {
-		servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"})
-		servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:wheat", map[string]string{"age": "0"})
-	}, 5, 64, 0, 5, 64, 0, "the wheat")
+func TestARandomWritePulsesTheObserverBesideIt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		run  func(t *testing.T)
+	}{
+		{"leaf decay", func(t *testing.T) {
+			watchRandomWrite(t, func(t *testing.T, c *servertest.Client, srv *server.Server) {
+				servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:oak_leaves", map[string]string{"distance": "7", "persistent": "false"})
+			}, func(srv *server.Server) bool {
+				return srv.BlockAt(5, 64, 0) == 0
+			}, 6, 64, 0, "west")
+		}},
+		{"grass spreading", func(t *testing.T) {
+			watchRandomWrite(t, func(t *testing.T, c *servertest.Client, srv *server.Server) {
+				servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:grass_block", map[string]string{"snowy": "false"})
+				servertest.SetFarmBlock(t, c, srv, 6, 64, 0, "minecraft:dirt", nil)
+			}, func(srv *server.Server) bool {
+				return servertest.CropsNameOf(t, srv.BlockAt(6, 64, 0)) == "minecraft:grass_block"
+			}, 7, 64, 0, "west")
+		}},
+		{"ice melting", func(t *testing.T) {
+			watchRandomWrite(t, func(t *testing.T, c *servertest.Client, srv *server.Server) {
+				servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:ice", nil)
+				servertest.SetFarmBlock(t, c, srv, 5, 65, 0, "minecraft:glowstone", nil)
+			}, func(srv *server.Server) bool {
+				return servertest.CropsNameOf(t, srv.BlockAt(5, 64, 0)) != "minecraft:ice"
+			}, 6, 64, 0, "west")
+		}},
+		{"bone meal growth", func(t *testing.T) {
+			watchBoneMealWrite(t, func(t *testing.T, c *servertest.Client, srv *server.Server) {
+				servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"})
+				servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:wheat", map[string]string{"age": "0"})
+			}, 5, 64, 0, 5, 64, 0, "the wheat")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.run(t)
+		})
+	}
 }
 
 // vanilla: ServerLevel.tickPrecipitation sets the layer with setBlockAndUpdate.

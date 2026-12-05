@@ -288,111 +288,63 @@ func TestAComparatorSeesAContainerChangeTwoTicksLater(t *testing.T) {
 	}
 }
 
-// TestRemovingAContainerWakesAComparatorReadingItThroughStone fills a chest
-// and a shelf, reads each through a stone block with a comparator, and
-// removes the container with /setblock: the wire behind the comparator falls
-// to zero.
-// vanilla: Containers.updateNeighboursAfterDestroy, Level.updateNeighbourForOutputSignal
-func TestRemovingAContainerWakesAComparatorReadingItThroughStone(t *testing.T) {
+// TestAComparatorReadsAContainer reads a filled container with a comparator,
+// with a block above the chest, through stone, with a cat on the chest across
+// a chunk border, and after removing the container.
+// vanilla: ChestBlock.getAnalogOutputSignal, ChestBlock.isChestBlockedAt, ChestBlock.isCatSittingOnChest, Containers.updateNeighboursAfterDestroy
+func TestAComparatorReadsAContainer(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ name, block string }{
-		{"chest", "chest"},
-		{"shelf", "oak_shelf[facing=north]"},
+	for _, tc := range []struct {
+		name, block                   string
+		x                             int32
+		stoneBetween, blocked, remove bool
+		cat                           string
+		want                          string
+	}{
+		{name: "open chest", block: "chest", x: 4, want: "1"},
+		{name: "blocked chest", block: "chest", x: 4, blocked: true, want: "0"},
+		{name: "chest through stone then removed", block: "chest", x: 4, stoneBetween: true, remove: true, want: "1"},
+		{name: "shelf through stone then removed", block: "oak_shelf[facing=north]", x: 4, stoneBetween: true, remove: true, want: "1"},
+		{name: "chest with a standing cat across a chunk border", block: "chest", x: 15, cat: "standing", want: "1"},
+		{name: "chest with a sitting cat across a chunk border", block: "chest", x: 15, cat: "sitting", want: "0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv, c := servertest.AttachActor(t)
-			servertest.Setblock(t, c, 4, 64, 0, tc.block)
-			if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, "minecraft:dirt", 64)) {
+			servertest.Setblock(t, c, tc.x, 64, 0, tc.block)
+			if !srv.SetInventoryAt(tc.x, 64, 0, 0, servertest.ItemStack(t, "minecraft:dirt", 64)) {
 				t.Fatal("the container has no slot 0")
 			}
-			// The comparator and the wire need a support below them.
 			stone, _ := registry.FindState("minecraft:stone", nil)
-			srv.SetBlock(4, 63, 2, stone)
-			srv.SetBlock(4, 63, 3, stone)
-			servertest.Setblock(t, c, 4, 64, 3, "redstone_wire")
-			servertest.Setblock(t, c, 4, 64, 2, "comparator[facing=north]")
-			// The stone goes in last: its arrival wakes the comparator.
-			servertest.Setblock(t, c, 4, 64, 1, "stone")
-			servertest.ExpectWirePower(t, srv, 4, 64, 3, "1")
-			c.ChatCommand("setblock 4 64 0 air")
-			servertest.ExpectWirePower(t, srv, 4, 64, 3, "0")
-		})
-	}
-}
-
-// TestAComparatorReadsAChestOnlyWhenNothingSitsOnIt fills a chest and reads it
-// with an adjacent comparator: a stone block above the chest makes it read 0.
-// vanilla: ChestBlock.getAnalogOutputSignal, ChestBlock.isChestBlockedAt
-func TestAComparatorReadsAChestOnlyWhenNothingSitsOnIt(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name    string
-		blocked bool
-		want    string
-	}{
-		{"open", false, "1"},
-		{"blocked", true, "0"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			srv, c := servertest.AttachActor(t)
-			servertest.Setblock(t, c, 4, 64, 0, "chest")
-			if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, "minecraft:dirt", 64)) {
-				t.Fatal("the chest has no slot 0")
+			cz := int32(1)
+			if tc.stoneBetween {
+				cz = 2
 			}
-			stone, _ := registry.FindState("minecraft:stone", nil)
-			srv.SetBlock(4, 63, 1, stone)
-			srv.SetBlock(4, 63, 2, stone)
-			servertest.Setblock(t, c, 4, 64, 2, "redstone_wire")
+			srv.SetBlock(tc.x, 63, cz, stone)
+			srv.SetBlock(tc.x, 63, cz+1, stone)
+			servertest.Setblock(t, c, tc.x, 64, cz+1, "redstone_wire")
 			if tc.blocked {
-				servertest.Setblock(t, c, 4, 65, 0, "stone")
+				servertest.Setblock(t, c, tc.x, 65, 0, "stone")
 			}
-			servertest.Setblock(t, c, 4, 64, 1, "comparator[facing=north]")
-			servertest.Setblock(t, c, 5, 64, 1, "stone")
-			// A comparator updates after a delay; settle before reading a 0.
+			servertest.Setblock(t, c, tc.x, 64, cz, "comparator[facing=north]")
+			if tc.stoneBetween {
+				servertest.Setblock(t, c, tc.x, 64, 1, "stone")
+			} else {
+				servertest.Setblock(t, c, tc.x-1, 64, 1, "stone")
+			}
+			if tc.cat != "" {
+				srv.SpawnMob("minecraft:cat", 16.1, 65, 0.5)
+				cat := c.ExpectMobSpawn(protocol.EntityTypeCat)
+				if tc.cat == "sitting" && !srv.SetMobSitting(cat.EntityID, true) {
+					t.Fatal("the cat is not in the herd")
+				}
+			}
 			srv.TickPhysics(4)
-			servertest.ExpectWirePower(t, srv, 4, 64, 2, tc.want)
-		})
-	}
-}
-
-// TestAComparatorReadsAChestBlockedByASittingCatAcrossAChunkBorder puts a cat
-// on a chest at x=15 whose box reaches into the chunk at x>=16: sitting, it
-// blocks the chest (comparator reads 0); standing, it does not.
-// vanilla: ChestBlock.isCatSittingOnChest
-func TestAComparatorReadsAChestBlockedByASittingCatAcrossAChunkBorder(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name    string
-		sitting bool
-		want    string
-	}{
-		{"standing", false, "1"},
-		{"sitting", true, "0"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			srv, c := servertest.AttachActor(t)
-			servertest.Setblock(t, c, 15, 64, 0, "chest")
-			if !srv.SetInventoryAt(15, 64, 0, 0, servertest.ItemStack(t, "minecraft:dirt", 64)) {
-				t.Fatal("the chest has no slot 0")
+			servertest.ExpectWirePower(t, srv, tc.x, 64, cz+1, tc.want)
+			if tc.remove {
+				c.ChatCommand("setblock 4 64 0 air")
+				servertest.ExpectWirePower(t, srv, tc.x, 64, cz+1, "0")
 			}
-			stone, _ := registry.FindState("minecraft:stone", nil)
-			srv.SetBlock(15, 63, 1, stone)
-			srv.SetBlock(15, 63, 2, stone)
-			servertest.Setblock(t, c, 15, 64, 2, "redstone_wire")
-			servertest.Setblock(t, c, 15, 64, 1, "comparator[facing=north]")
-			servertest.Setblock(t, c, 14, 64, 1, "stone")
-			// The cat's centre is in chunk x=1; its box reaches back over the chest.
-			srv.SpawnMob("minecraft:cat", 16.1, 65, 0.5)
-			cat := c.ExpectMobSpawn(protocol.EntityTypeCat)
-			if tc.sitting && !srv.SetMobSitting(cat.EntityID, true) {
-				t.Fatal("the cat is not in the herd")
-			}
-			// A comparator updates after a delay; settle before reading a 0.
-			srv.TickPhysics(4)
-			servertest.ExpectWirePower(t, srv, 15, 64, 2, tc.want)
 		})
 	}
 }

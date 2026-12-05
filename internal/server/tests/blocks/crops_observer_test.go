@@ -61,84 +61,70 @@ func followRandomGrowthPulse(t *testing.T, srv *server.Server, grown func() bool
 	return 0, false, false
 }
 
-// TestWheatRipeningPulsesTheObserverBesideIt checks the observer farm's
-// crop case: a wheat beside an observer[facing=west] ripens under the
-// random ticks, and the age writes pulse the observer through their shape
-// pass, the lamp behind it lighting on each pulse and going dark again.
-func TestWheatRipeningPulsesTheObserverBesideIt(t *testing.T) {
+func TestRandomGrowthPulsesTheObserverBesideIt(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
+	for _, tc := range []struct {
+		name       string
+		setup      func(t *testing.T, c *servertest.Client, srv *server.Server)
+		observer   [3]int32
+		lamp       [3]int32
+		grown      func(t *testing.T, srv *server.Server) bool
+		pulseTicks int
+	}{
+		{"wheat", func(t *testing.T, c *servertest.Client, srv *server.Server) {
+			for dz := int32(-1); dz <= 1; dz++ {
+				for dx := int32(-1); dx <= 1; dx++ {
+					servertest.SetFarmBlock(t, c, srv, 5+dx, 63, dz, "minecraft:farmland", map[string]string{"moisture": "7"})
+				}
+			}
+			servertest.SetFarmBlock(t, c, srv, 2, 63, 0, "minecraft:water", nil)
+			servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:wheat", map[string]string{"age": "0"})
+			servertest.Setblock(t, c, 7, 64, 0, "redstone_lamp")
+			servertest.Setblock(t, c, 6, 64, 0, "observer[facing=west]")
+		}, [3]int32{6, 64, 0}, [3]int32{7, 64, 0}, func(t *testing.T, srv *server.Server) bool {
+			return servertest.CropsProps(t, srv.BlockAt(5, 64, 0), "minecraft:wheat")["age"] == "7"
+		}, 0},
+		{"sugar cane", func(t *testing.T, c *servertest.Client, srv *server.Server) {
+			servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:sand", nil)
+			servertest.SetFarmBlock(t, c, srv, 4, 63, 0, "minecraft:water", nil)
+			servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:sugar_cane", map[string]string{"age": "15"})
+			servertest.Setblock(t, c, 5, 67, 0, "redstone_lamp")
+			servertest.Setblock(t, c, 5, 66, 0, "observer[facing=down]")
+		}, [3]int32{5, 66, 0}, [3]int32{5, 67, 0}, func(t *testing.T, srv *server.Server) bool {
+			return servertest.CropsNameOf(t, srv.BlockAt(5, 65, 0)) == "minecraft:sugar_cane"
+		}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
 
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), growthTickSpeed)
+			srv.StopTick()
+			servertest.SeedPhysics(t, srv, servertest.CropsSeed)
+			srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), growthTickSpeed)
 
-	for dz := int32(-1); dz <= 1; dz++ {
-		for dx := int32(-1); dx <= 1; dx++ {
-			servertest.SetFarmBlock(t, c, srv, 5+dx, 63, dz, "minecraft:farmland", map[string]string{"moisture": "7"})
-		}
-	}
-	servertest.SetFarmBlock(t, c, srv, 2, 63, 0, "minecraft:water", nil)
-	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:wheat", map[string]string{"age": "0"})
-	servertest.Setblock(t, c, 7, 64, 0, "redstone_lamp")
-	servertest.Setblock(t, c, 6, 64, 0, "observer[facing=west]")
-	c.Settle()
-	srv.TickPhysics(8)
-	if _, powered := servertest.ObserverPowerAt(srv, 6, 64, 0); powered {
-		t.Fatal("setup: the observer was already pulsing")
-	}
+			tc.setup(t, c, srv)
+			c.Settle()
+			srv.TickPhysics(8)
+			ox, oy, oz := tc.observer[0], tc.observer[1], tc.observer[2]
+			if _, powered := servertest.ObserverPowerAt(srv, ox, oy, oz); powered {
+				t.Fatal("setup: the observer was already pulsing")
+			}
 
-	ripe := func() bool {
-		return servertest.CropsProps(t, srv.BlockAt(5, 64, 0), "minecraft:wheat")["age"] == "7"
-	}
-	pulseTicks, lampOn, lampOff := followRandomGrowthPulse(t, srv, ripe, 6, 64, 0, 7, 64, 0)
+			grown := func() bool { return tc.grown(t, srv) }
+			pulseTicks, lampOn, lampOff := followRandomGrowthPulse(t, srv, grown, ox, oy, oz, tc.lamp[0], tc.lamp[1], tc.lamp[2])
 
-	if !ripe() {
-		t.Fatal("the wheat never ripened under the raised dice")
-	}
-	if pulseTicks == 0 {
-		t.Error("the wheat ripened without ever pulsing the observer watching it")
-	}
-	if !lampOn || !lampOff {
-		t.Errorf("the lamp behind the observer lit=%v dark=%v, want it to light and go dark on each pulse", lampOn, lampOff)
-	}
-}
-
-// TestTheGrowingCanePulsesTheObserverAboveIt checks the cane's growth: a
-// ripe cane grows into the cell under an observer[facing=down], and the
-// growth write's shape pass pulses the observer for the two game ticks
-// vanilla's pulse lasts, the lamp above lighting and going dark on it.
-func TestTheGrowingCanePulsesTheObserverAboveIt(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), growthTickSpeed)
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:sand", nil)
-	servertest.SetFarmBlock(t, c, srv, 4, 63, 0, "minecraft:water", nil)
-	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:sugar_cane", map[string]string{"age": "15"})
-	servertest.Setblock(t, c, 5, 67, 0, "redstone_lamp")
-	servertest.Setblock(t, c, 5, 66, 0, "observer[facing=down]")
-	c.Settle()
-	srv.TickPhysics(8)
-	if _, powered := servertest.ObserverPowerAt(srv, 5, 66, 0); powered {
-		t.Fatal("setup: the observer was already pulsing")
-	}
-
-	grown := func() bool {
-		return servertest.CropsNameOf(t, srv.BlockAt(5, 65, 0)) == "minecraft:sugar_cane"
-	}
-	pulseTicks, lampOn, lampOff := followRandomGrowthPulse(t, srv, grown, 5, 66, 0, 5, 67, 0)
-
-	if !grown() {
-		t.Fatal("the cane never grew into the cell under the observer")
-	}
-	if pulseTicks != 2 {
-		t.Errorf("the cane's growth pulsed the observer for %d ticks, want the two-tick pulse", pulseTicks)
-	}
-	if !lampOn || !lampOff {
-		t.Errorf("the lamp above the observer lit=%v dark=%v, want it to light and go dark on the pulse", lampOn, lampOff)
+			if !grown() {
+				t.Fatal("the growth never came under the raised dice")
+			}
+			if tc.pulseTicks == 0 && pulseTicks == 0 {
+				t.Error("the growth never pulsed the observer watching it")
+			}
+			if tc.pulseTicks != 0 && pulseTicks != tc.pulseTicks {
+				t.Errorf("the growth pulsed the observer for %d ticks, want %d", pulseTicks, tc.pulseTicks)
+			}
+			if !lampOn || !lampOff {
+				t.Errorf("the lamp behind the observer lit=%v dark=%v, want it to light and go dark on each pulse", lampOn, lampOff)
+			}
+		})
 	}
 }

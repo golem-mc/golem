@@ -175,165 +175,79 @@ func TestCraftingTableMakesSticksAndAPickaxe(t *testing.T) {
 	}
 }
 
-// TestShiftClickCraftsAsManyAsTheIngredientsAllow puts a whole stack through
-// the 2x2 at once and takes the result with the shift-click that keeps
-// crafting until the ingredients or the room run out: sixty-four logs become
-// one stack of planks, walking the inventory from its far end - the hotbar's
-// rightmost slot - the way the client predicts the move and the vanilla
-// menu answers it, every craft merging into the stack the last one made.
-func TestShiftClickCraftsAsManyAsTheIngredientsAllow(t *testing.T) {
+func TestAChestKeepsWhatItTookInAcrossASave(t *testing.T) {
 	t.Parallel()
-	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
+	for _, tc := range []struct {
+		name  string
+		item  string
+		block int32
+		own   bool
+		backX int32
+	}{
+		{"chest", "minecraft:chest", protocol.BlockChest, true, 4},
+		{"ender chest", "minecraft:ender_chest", protocol.BlockEnderChest, false, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.BlockTestConfig()
+			cfg.LevelName = t.TempDir()
+			srv, w := servertest.OpenWindowed(t, cfg)
 
-	// The whole stack goes into the grid in one move: picked up with a
-	// left click, placed with one.
-	logs := servertest.ItemStack(t, "minecraft:oak_log", 64)
-	planks := servertest.ItemStack(t, "minecraft:oak_planks", 64)
-	w.SetCreativeSlot(36, logs)
-	w.Click(36, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{36: {}}, logs)
-	w.Click(1, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{
-		1: servertest.ItemStack(t, "minecraft:oak_log", 64),
-		0: servertest.ItemStack(t, "minecraft:oak_planks", 4),
-	}, protocol.ItemStack{})
+			w.SetCreativeSlot(36, servertest.ItemStack(t, tc.item, 1))
+			w.PlaceBlock(4, 63, 0, protocol.FaceTop)
+			w.ExpectBlockAck()
 
-	// One craft a log, sixty-four of them: the planks pile onto the
-	// hotbar's rightmost slot, the first place the vanilla move tries,
-	// until it holds a whole stack and the grid is left holding nothing.
-	w.Click(0, 0, protocol.ClickModeQuickMove)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{
-		1:  protocol.ItemStack{},
-		0:  protocol.ItemStack{},
-		44: planks,
-	}, protocol.ItemStack{})
-}
+			w.UseBlock(4, 64, 0)
+			slots := w.ExpectContainerOpen(protocol.MenuGeneric9x3, tc.own, 4, 64, 0)
+			if len(slots) != 27+36 {
+				w.T.Errorf("the window has %d slots, want its 27 and the player's 36", len(slots))
+			}
+			if tc.own {
+				for i, stack := range slots[:27] {
+					if !stack.Empty() {
+						w.T.Errorf("chest slot %d = %+v, want nothing in it yet", i, stack)
+					}
+				}
+				w.ExpectLid(4, 64, 0, 1)
+			}
 
-// TestChestHoldsWhatItTookInAcrossASave checks the whole life of a chest's
-// contents: opened by a right-click, filled from the hotbar, and closed -
-// with the lid counting who is looking in - then the server shut down and
-// started again on the same world, and the chest still holding what it was
-// left with.
-func TestChestHoldsWhatItTookInAcrossASave(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.LevelName = t.TempDir()
+			diamonds := servertest.ItemStack(t, "minecraft:diamond", 64)
+			w.SetCreativeSlot(36, diamonds)
+			w.Click(54, 0, protocol.ClickModePickup)
+			w.ExpectClickResult(map[int16]protocol.ItemStack{54: {}}, diamonds)
+			w.Click(0, 0, protocol.ClickModePickup)
+			w.ExpectClickResult(map[int16]protocol.ItemStack{0: diamonds}, protocol.ItemStack{})
 
-	srv, w := servertest.OpenWindowed(t, cfg)
+			w.CloseWindow()
+			w.ExpectWindowZero()
+			if got := srv.InventorySlot("Testificate", 36); !got.Empty() {
+				w.T.Errorf("after the close, hotbar slot 0 = %+v, want it empty", got)
+			}
+			if tc.own {
+				w.ExpectLid(4, 64, 0, 0)
+				if got := srv.InventoryAt(4, 64, 0); len(got) == 0 || !got[0].Equal(diamonds) {
+					t.Errorf("the chest holds %+v, want the diamonds in slot 0", got)
+				}
+			}
 
-	// A chest on the ground next to spawn.
-	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:chest", 1))
-	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
-	w.ExpectBlockAck()
+			w.Disconnect()
+			srv.Shutdown()
 
-	// Right-clicking opens the 27 slots it keeps, every one of them empty:
-	// the rest of the window is the player's own things, out of the
-	// chest's part. The lid lifts for the one player looking in, which a
-	// chest's open broadcasts.
-	w.UseBlock(4, 64, 0)
-	slots := w.ExpectContainerOpen(protocol.MenuGeneric9x3, true, 4, 64, 0)
-	if len(slots) != 27+36 {
-		w.T.Errorf("the chest window has %d slots, want its 27 and the player's 36", len(slots))
+			_, back := servertest.OpenWindowed(t, cfg)
+			if !tc.own {
+				back.SetCreativeSlot(36, servertest.ItemStack(t, tc.item, 1))
+				back.MoveToGround(6.5, 64, 0.5, true)
+				back.PlaceBlock(tc.backX, 63, 0, protocol.FaceTop)
+				back.ExpectBlockAck()
+			}
+			back.UseBlock(tc.backX, 64, 0)
+			slots = back.ExpectContainerOpen(protocol.MenuGeneric9x3, tc.own, tc.backX, 64, 0)
+			if got := slots[0]; !got.Equal(diamonds) {
+				back.T.Errorf("after the load, slot 0 = %+v, want the diamonds", got)
+			}
+			back.ExpectLidOf(tc.backX, 64, 0, 1, tc.block)
+		})
 	}
-	for i, stack := range slots[:27] {
-		if !stack.Empty() {
-			w.T.Errorf("chest slot %d = %+v, want nothing in it yet", i, stack)
-		}
-	}
-	w.ExpectLid(4, 64, 0, 1)
-
-	// The whole stack of diamonds goes into slot 0: the hotbar's first
-	// window slot being 54 in a chest's numbering, a click lifts them and
-	// another leaves them in the chest.
-	diamonds := servertest.ItemStack(t, "minecraft:diamond", 64)
-	w.SetCreativeSlot(36, diamonds)
-	w.Click(54, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{54: {}}, diamonds)
-	w.Click(0, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{0: diamonds}, protocol.ItemStack{})
-
-	// Closing hands nothing back - the diamonds are the chest's now - and
-	// the lid falls with nobody looking in.
-	w.CloseWindow()
-	w.ExpectWindowZero()
-	if got := srv.InventorySlot("Testificate", 36); !got.Empty() {
-		w.T.Errorf("after the close, hotbar slot 0 = %+v, want it empty", got)
-	}
-	w.ExpectLid(4, 64, 0, 0)
-
-	// What the chest holds is the block entity's, inside the world rather
-	// than the player: read straight out of it before the save.
-	if got := srv.InventoryAt(4, 64, 0); len(got) == 0 || !got[0].Equal(diamonds) {
-		t.Errorf("the chest holds %+v, want the diamonds in slot 0", got)
-	}
-
-	// The save and the load: the player leaves, the server comes down, and
-	// a new one standing on the same world directory reads the chest back
-	// out of its region file.
-	w.Disconnect()
-	srv.Shutdown()
-
-	_, back := servertest.OpenWindowed(t, cfg)
-	back.UseBlock(4, 64, 0)
-	slots = back.ExpectContainerOpen(protocol.MenuGeneric9x3, true, 4, 64, 0)
-	if got := slots[0]; !got.Equal(diamonds) {
-		back.T.Errorf("after the load, chest slot 0 = %+v, want the diamonds", got)
-	}
-	back.ExpectLid(4, 64, 0, 1)
-}
-
-// TestAnEnderChestKeepsWhatItTookInAcrossASave checks the ender chest as
-// the one chest a player owns: what goes into one goes into the player's
-// own ender keeping, so a rejoin reads it back out of the player's data and
-// a different ender chest in another place opens onto the very same slots.
-// The ender chest keeps no block entity of contents of its own - its window
-// opens without one arriving - and its lid is the ender chest's to tell.
-func TestAnEnderChestKeepsWhatItTookInAcrossASave(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.LevelName = t.TempDir()
-
-	srv, w := servertest.OpenWindowed(t, cfg)
-
-	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:ender_chest", 1))
-	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
-	w.ExpectBlockAck()
-	w.UseBlock(4, 64, 0)
-	slots := w.ExpectContainerOpen(protocol.MenuGeneric9x3, false, 4, 64, 0)
-	if len(slots) != 27+36 {
-		w.T.Errorf("the ender chest window has %d slots, want its 27 and the player's 36", len(slots))
-	}
-
-	diamonds := servertest.ItemStack(t, "minecraft:diamond", 64)
-	w.SetCreativeSlot(36, diamonds)
-	w.Click(54, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{54: {}}, diamonds)
-	w.Click(0, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{0: diamonds}, protocol.ItemStack{})
-	w.CloseWindow()
-	w.ExpectWindowZero()
-	if got := srv.InventorySlot("Testificate", 36); !got.Empty() {
-		w.T.Errorf("after the close, hotbar slot 0 = %+v, want it empty", got)
-	}
-
-	// The player leaves, the server comes down, and a new one standing on
-	// the same world directory reads the ender keeping back out of the
-	// player's data. A second ender chest, placed elsewhere, opens onto
-	// what the first one took in: every ender chest is the same chest.
-	w.Disconnect()
-	srv.Shutdown()
-
-	_, back := servertest.OpenWindowed(t, cfg)
-	back.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:ender_chest", 1))
-	back.MoveToGround(6.5, 64, 0.5, true)
-	back.PlaceBlock(8, 63, 0, protocol.FaceTop)
-	back.ExpectBlockAck()
-	back.UseBlock(8, 64, 0)
-	slots = back.ExpectContainerOpen(protocol.MenuGeneric9x3, false, 8, 64, 0)
-	if got := slots[0]; !got.Equal(diamonds) {
-		back.T.Errorf("the second ender chest's slot 0 = %+v, want the diamonds the first took in", got)
-	}
-	back.ExpectLidOf(8, 64, 0, 1, protocol.BlockEnderChest)
 }
 
 // TestTwoPlayersSeeEachOthersChestChanges checks the chest as the shared

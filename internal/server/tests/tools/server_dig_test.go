@@ -160,102 +160,71 @@ func TestTheBlockUpdateReachesTheClientBeforeItsAck(t *testing.T) {
 	}
 }
 
-// TestAStoppedDigLeavesItsBlockToTheTicks pins the stop of a survival dig
-// that has not yet earned its break: a bare hand takes a hundred and
-// fiftieth of the stone a tick - a hundred and fifty to the whole of it -
-// so the click that gives up at the start is answered with the bare
-// acknowledgement, the stone stands, and the ticks finish what the click
-// started, the first of them doubling the click's own share. The stone
-// stands through the hundred and forty-eighth tick, whose share still falls
-// one hundred and fiftieth short, and is gone at the hundred and
-// forty-ninth, whose share brings the whole of it in.
-// vanilla: ServerPlayerGameMode.handleBlockBreakAction, STOP_DESTROY_BLOCK
 func TestAStoppedDigLeavesItsBlockToTheTicks(t *testing.T) {
-	t.Parallel()
-	clock := servertest.NewStepClock()
-	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Digger", func(s *server.Server) {
-		s.SetTickClock(clock, nil)
-		s.SetKeepAlive(time.Hour, time.Hour)
-	})
-	c.MoveToGround(0.5, 64, 0.5, true)
-	stone, ok := registry.FindState("minecraft:stone", nil)
-	if !ok {
-		t.Fatal("no stone state")
-	}
-	if !srv.SetBlock(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2], stone) {
-		t.Fatal("could not stand the stone")
-	}
-	c.Settle()
+	for _, tc := range []struct {
+		name, item, block string
+		props             map[string]string
+		onGround          bool
+		standTicks        int
+		finishTicks       int
+		drop              string
+	}{
+		{"stone by hand", "", "minecraft:stone", nil, true, 147, 2, ""},
+		{"leaves with shears", "minecraft:shears", "minecraft:oak_leaves", persistentLeaves, false, 0, 0, "minecraft:oak_leaves"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			target := servertest.DigTarget
+			clock := servertest.NewStepClock()
+			srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Digger", func(s *server.Server) {
+				s.SetTickClock(clock, nil)
+				s.SetKeepAlive(time.Hour, time.Hour)
+			})
+			c.MoveToGround(0.5, 64, 0.5, tc.onGround)
+			if tc.item != "" {
+				srv.GiveSlot("Digger", player.HotbarSlot, servertest.ItemStack(t, tc.item, 1))
+			}
+			state, ok := registry.FindState(tc.block, tc.props)
+			if !ok {
+				t.Fatalf("no %s state", tc.block)
+			}
+			if !srv.SetBlock(target[0], target[1], target[2], state) {
+				t.Fatalf("could not stand the %s", tc.block)
+			}
+			c.Settle()
+			standing := srv.BlockAt(target[0], target[1], target[2])
 
-	c.StartDigging(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2])
-	c.StopDigging(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2])
-	c.Settle()
-	if got := srv.BlockAt(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2]); got != stone {
-		t.Errorf("block after a stopped dig = %d, want the stone (%d)", got, stone)
-	}
-	servertest.ExpectNoDroppedItems(t, srv)
+			c.StartDigging(target[0], target[1], target[2])
+			c.StopDigging(target[0], target[1], target[2])
+			c.Settle()
+			if got := srv.BlockAt(target[0], target[1], target[2]); got != standing {
+				t.Errorf("block after a stopped dig = %d, want the block (%d)", got, standing)
+			}
+			if tc.drop == "" {
+				servertest.ExpectNoDroppedItems(t, srv)
+			}
 
-	// One tick in, the only word on the wire is the stop's own
-	// acknowledgement, which the tick end flushes.
-	clock.Step()
-	if seq := c.ExpectBlockAck(); seq != 1 {
-		t.Errorf("the stop acknowledged as sequence %d, want 1", seq)
+			servertest.StepTicks(t, srv, clock, 1)
+			if seq := c.ExpectBlockAck(); seq != 1 {
+				t.Errorf("the stop acknowledged as sequence %d, want 1", seq)
+			}
+			if tc.standTicks > 0 {
+				servertest.StepTicks(t, srv, clock, tc.standTicks)
+				if got := srv.BlockAt(target[0], target[1], target[2]); got != standing {
+					t.Errorf("block after %d more ticks = %d, want the block (%d)", tc.standTicks, got, standing)
+				}
+			}
+			servertest.StepTicks(t, srv, clock, tc.finishTicks)
+			if got := srv.BlockAt(target[0], target[1], target[2]); got != 0 {
+				t.Errorf("block after the ticks finished the dig = %d, want air", got)
+			}
+			if tc.drop == "" {
+				servertest.ExpectNoDroppedItems(t, srv)
+			} else {
+				servertest.ExpectOneDroppedItem(t, srv, tc.drop)
+			}
+		})
 	}
-
-	// The ticks take the stone: a hundred and fifty shares of a hundred
-	// and fiftieth, the first tick's two among them. The bare hand cannot
-	// harvest the stone, so the break says nothing about drops.
-	servertest.StepTicks(t, srv, clock, 147)
-	if got := srv.BlockAt(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2]); got != stone {
-		t.Errorf("block after a hundred and forty-eight ticks = %d, want the stone (%d)", got, stone)
-	}
-	servertest.StepTicks(t, srv, clock, 2)
-	if got := srv.BlockAt(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2]); got != 0 {
-		t.Errorf("block after the ticks finished the dig = %d, want air", got)
-	}
-	servertest.ExpectNoDroppedItems(t, srv)
-}
-
-// TestADelayedDigBreaksAtItsOwnPace: shears off the ground take half a leaf
-// a tick, so the click that gives up at half leaves the leaf standing for
-// one tick, whose two halves are the whole of it.
-// vanilla: ServerPlayerGameMode.tick
-func TestADelayedDigBreaksAtItsOwnPace(t *testing.T) {
-	t.Parallel()
-	clock := servertest.NewStepClock()
-	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Digger", func(s *server.Server) {
-		s.SetTickClock(clock, nil)
-		s.SetKeepAlive(time.Hour, time.Hour)
-	})
-	c.MoveToGround(0.5, 64, 0.5, false)
-	srv.GiveSlot("Digger", player.HotbarSlot, servertest.ItemStack(t, "minecraft:shears", 1))
-	leaves, ok := registry.FindState("minecraft:oak_leaves", persistentLeaves)
-	if !ok {
-		t.Fatal("no oak leaves state with persistent")
-	}
-	if !srv.SetBlock(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2], leaves) {
-		t.Fatal("could not stand the leaves")
-	}
-	c.Settle()
-	leaf := srv.BlockAt(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2])
-
-	c.StartDigging(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2])
-	c.StopDigging(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2])
-	c.Settle()
-	if got := srv.BlockAt(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2]); got != leaf {
-		t.Errorf("block after a stopped dig = %d, want the leaves (%d)", got, leaf)
-	}
-
-	// The one tick to come doubles the click's half to the whole of it,
-	// and its end acknowledges the stop behind the leaf's going.
-	servertest.StepTicks(t, srv, clock, 1)
-	if seq := c.ExpectBlockAck(); seq != 1 {
-		t.Errorf("the stop acknowledged as sequence %d, want 1", seq)
-	}
-	if got := srv.BlockAt(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2]); got != 0 {
-		t.Errorf("block after the tick finished the dig = %d, want air", got)
-	}
-	servertest.ExpectOneDroppedItem(t, srv, "minecraft:oak_leaves")
 }
 
 // TestSubmergedMiningSlowsOnlyWithEyesInWater counts the click as the first

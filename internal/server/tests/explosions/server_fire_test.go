@@ -82,27 +82,54 @@ func giveFlint(t *testing.T, c *servertest.Client) {
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: flintID, Count: 1})
 }
 
-// TestFireBurnsPlanksAwayOnTheWire checks the burn at the black box: planks
-// beside a fire are eaten by it on the hand-driven engine, and the Block
-// Update that tells the client what the planks became arrives.
-func TestFireBurnsPlanksAwayOnTheWire(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Arsonist", servertest.OpsListing(t, "Arsonist"))
-
-	planks := setBlockCmd(t, c, 6, 64, 3, "oak_planks")
-	setBlockCmd(t, c, 5, 64, 3, "fire")
-
-	driveFire(t, srv, 1600)
-
-	gone := srv.BlockAt(6, 64, 3)
-	if gone == planks {
-		t.Fatal("the planks stood 1600 ticks of fire beside them and were not burnt away")
+func TestFireBurnsOnTheServer(t *testing.T) {
+	type cell struct {
+		x, y, z int32
+		block   string
 	}
-	// The wire heard about it: some Block Update for the cell says
-	// something other than the planks — what the burn's dice decided it
-	// became, the flame that eats it or the air left behind. The
-	// updates the run made for the cell are stepped over until one does.
-	awaitBlockOtherThan(t, srv, c, 6, 64, 3, planks)
+	for _, tc := range []struct {
+		name  string
+		cells []cell
+		rain  bool
+		ticks int
+		check func(t *testing.T, srv *server.Server, c *servertest.Client, laid []uint16)
+	}{
+		{"planks burn away on the wire", []cell{{6, 64, 3, "oak_planks"}, {5, 64, 3, "fire"}}, false, 1600,
+			func(t *testing.T, srv *server.Server, c *servertest.Client, laid []uint16) {
+				if srv.BlockAt(6, 64, 3) == laid[0] {
+					t.Fatal("the planks stood 1600 ticks of fire beside them and were not burnt away")
+				}
+				awaitBlockOtherThan(t, srv, c, 6, 64, 3, laid[0])
+			}},
+		{"fire on netherrack never burns out", []cell{{6, 63, 3, "netherrack"}, {6, 64, 3, "fire"}}, true, 2400,
+			func(t *testing.T, srv *server.Server, c *servertest.Client, laid []uint16) {
+				state := srv.BlockAt(6, 64, 3)
+				if fireAge(state) != 15 {
+					t.Fatalf("fire on netherrack after the run = %d, want fire aged to 15", fireAge(state))
+				}
+			}},
+		{"rain puts fire out in the open", []cell{{6, 64, 3, "fire"}}, true, 1000,
+			func(t *testing.T, srv *server.Server, c *servertest.Client, laid []uint16) {
+				if got := srv.BlockAt(6, 64, 3); got != 0 {
+					t.Fatalf("fire in the open rain = %d, want air", got)
+				}
+				awaitBlockOtherThan(t, srv, c, 6, 64, 3, laid[0])
+			}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Arsonist", servertest.OpsListing(t, "Arsonist"))
+			var laid []uint16
+			for _, cl := range tc.cells {
+				laid = append(laid, setBlockCmd(t, c, cl.x, cl.y, cl.z, cl.block))
+			}
+			if tc.rain {
+				c.ChatCommand("weather rain 4000")
+			}
+			driveFire(t, srv, tc.ticks)
+			tc.check(t, srv, c, laid)
+		})
+	}
 }
 
 // awaitBlockOtherThan reads packets until a Block Update for the position
@@ -126,44 +153,6 @@ func awaitBlockOtherThan(t *testing.T, srv *server.Server, c *servertest.Client,
 	}
 	t.Fatalf("no block update for (%d, %d, %d) arrived carrying anything but %d",
 		x, y, z, not)
-}
-
-// TestFireOnNetherrackNeverBurnsOutOnTheServer checks the infiniburn rule
-// through the server's own engine: fire on netherrack is still there, at the
-// top of its age, after every visit that would have ended a fire anywhere
-// else — through rain, too.
-func TestFireOnNetherrackNeverBurnsOutOnTheServer(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Eternal", servertest.OpsListing(t, "Eternal"))
-
-	setBlockCmd(t, c, 6, 63, 3, "netherrack")
-	setBlockCmd(t, c, 6, 64, 3, "fire")
-	c.ChatCommand("weather rain 4000")
-
-	driveFire(t, srv, 2400)
-
-	state := srv.BlockAt(6, 64, 3)
-	if fireAge(state) != 15 {
-		t.Fatalf("fire on netherrack after the run = %d, want fire aged to 15", fireAge(state))
-	}
-}
-
-// TestRainPutsFireOutInTheOpen checks the douse at the black box: fire in
-// the open under a raining sky is gone within the visits the hand-driven
-// engine runs, and the air it left went out on the wire.
-func TestRainPutsFireOutInTheOpen(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Doused", servertest.OpsListing(t, "Doused"))
-
-	fire := setBlockCmd(t, c, 6, 64, 3, "fire")
-	c.ChatCommand("weather rain 4000")
-
-	driveFire(t, srv, 1000)
-
-	if got := srv.BlockAt(6, 64, 3); got != 0 {
-		t.Fatalf("fire in the open rain = %d, want air", got)
-	}
-	awaitBlockOtherThan(t, srv, c, 6, 64, 3, fire)
 }
 
 // TestFlintAndSteelLightsSoulFire checks the soul fire's lighting: the steel

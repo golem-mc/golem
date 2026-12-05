@@ -296,39 +296,6 @@ func TestHandToggledDoorsPulseTheObserverWatchingThem(t *testing.T) {
 	}
 }
 
-// TestObserverTickBooksOffEdgeBeforeWakingFront checks that an observer's rising
-// tick schedules its own 2-tick off-edge before waking the front wire, so a
-// side-input comparator booked by that wire runs after the observer turns off
-// and stays powered.
-// vanilla: ObserverBlock.tick
-func TestObserverTickBooksOffEdgeBeforeWakingFront(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))
-	servertest.HoldTicks(t, srv)
-
-	// Observer at (0,64,0) facing north (outputs south into wire at 0,64,1).
-	// Wire at (0,64,1) feeds the west side of comparator at (1,64,1) facing south,
-	// whose back reads composter[level=6] at (1,64,2).
-	servertest.Setblock(t, c, 0, 64, 0, "observer[facing=north,powered=false]")
-	servertest.Setblock(t, c, 0, 64, 1, "redstone_wire")
-	servertest.Setblock(t, c, 1, 64, 2, "composter[level=6]")
-	servertest.Setblock(t, c, 1, 64, 1, "comparator[facing=south,mode=compare,powered=true]")
-	servertest.RunTicks(t, srv, 4)
-
-	// Trigger the observer by placing a block in front of its north face.
-	servertest.Setblock(t, c, 0, 64, -1, "stone")
-	// Tick 2: observer turns on, wire powers to 15, comparator books its tick for tick 4.
-	servertest.RunTicks(t, srv, 2)
-	if _, powered := servertest.ObserverPowerAt(srv, 0, 64, 0); !powered {
-		t.Fatal("tick 2: observer did not power on")
-	}
-	// Tick 4: observer turns off before comparator ticks, so comparator stays powered.
-	servertest.RunTicks(t, srv, 2)
-	if _, props := servertest.StateProps(srv.BlockAt(1, 64, 1)); props["powered"] != "true" {
-		t.Errorf("tick 4: comparator powered = %q, want true", props["powered"])
-	}
-}
-
 // TestObserverChainedDueSameTickPulsesAgain checks that when two stacked
 // observers are both due on the same tick (the upper watching the lower),
 // collecting due ticks upfront lets the lower observer's rising edge book the

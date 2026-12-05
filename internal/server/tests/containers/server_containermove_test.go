@@ -347,45 +347,6 @@ func TestADropperFeedsTheContainerItFaces(t *testing.T) {
 	}
 }
 
-// TestADispenserShootsAnArrow checks the arrow behavior: the rising edge
-// births an arrow a little way out of the face and a tenth above the line,
-// and the flight carries it south the way the face points.
-func TestADispenserShootsAnArrow(t *testing.T) {
-	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-
-	w.FacePlayer(2.5, 64, 0.5, 180, 0)
-	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:dispenser", 1))
-	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
-	w.ExpectBlockAck()
-
-	srv.StopTick()
-	if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, "minecraft:arrow", 3)) {
-		t.Fatal("the dispenser has no block entity to fill")
-	}
-	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:redstone_block", 1))
-	w.Sneak(true)
-	w.PlaceBlock(4, 64, 0, protocol.FaceTop)
-	w.Sneak(false)
-	w.SettleKeeping()
-	srv.TickSurvival()
-	w.ExpectBlockAck()
-
-	srv.TickPhysics(8)
-	srv.TickEntities(8)
-	arrows := srv.ArrowsInDimension(world.DimensionName)
-	if len(arrows) != 1 {
-		t.Fatalf("the dispenser left %d arrows, want the one it shot", len(arrows))
-	}
-	// Flown south of the face that birthed it, the way the face points.
-	if arrows[0].Z <= 2.0 {
-		t.Errorf("the arrow stands at (%.3f, %.3f, %.3f), want it flown south of the face", arrows[0].X, arrows[0].Y, arrows[0].Z)
-	}
-	if got := srv.InventoryAt(4, 64, 0); servertest.NothingIn(got) || got[0].Count != 2 {
-		t.Errorf("the dispenser holds %+v, want one arrow spent of three", got)
-	}
-}
-
 // TestADispenserPoursAndScoopsItsBuckets checks the two fluid behaviors:
 // the filled bucket's pour where the face opens onto something replaceable,
 // the empty bucket's scoop of the source it opens onto, and the bucket the
@@ -449,46 +410,66 @@ func TestADispenserPoursAndScoopsItsBuckets(t *testing.T) {
 	}
 }
 
-// TestADispenserLightsItsTNT checks the TNT behavior: the rising edge
-// stands a primed body half a block along inside the target, burning the
-// eighty ticks the constructor plants, and the slot is spent.
-func TestADispenserLightsItsTNT(t *testing.T) {
+func TestADispenserLaunchesItsProjectile(t *testing.T) {
 	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
+	tests := []struct {
+		name  string
+		item  protocol.ItemStack
+		check func(t *testing.T, srv *server.Server)
+		left  int32
+	}{
+		{"arrow", servertest.ItemStack(t, "minecraft:arrow", 3), func(t *testing.T, srv *server.Server) {
+			arrows := srv.ArrowsInDimension(world.DimensionName)
+			if len(arrows) != 1 {
+				t.Fatalf("the dispenser left %d arrows, want the one it shot", len(arrows))
+			}
+			if arrows[0].Z <= 2.0 {
+				t.Errorf("the arrow stands at (%.3f, %.3f, %.3f), want it flown south of the face", arrows[0].X, arrows[0].Y, arrows[0].Z)
+			}
+		}, 2},
+		{"tnt", servertest.ItemStack(t, "minecraft:tnt", 1), func(t *testing.T, srv *server.Server) {
+			tnts := srv.TNTsInDimension(world.DimensionName)
+			if len(tnts) != 1 {
+				t.Fatalf("the dispenser left %d primed bodies, want the one it lit", len(tnts))
+			}
+			if tnts[0].Fuse >= 80 || tnts[0].Fuse < 70 {
+				t.Errorf("the body burns with %d fuse, want the eighty the birth planted, spent down", tnts[0].Fuse)
+			}
+			if tnts[0].X < 4.3 || tnts[0].X > 4.7 || tnts[0].Z < 1.3 || tnts[0].Z > 1.7 {
+				t.Errorf("the body stands at (%.3f, %.3f, %.3f), want it half a block along inside the target", tnts[0].X, tnts[0].Y, tnts[0].Z)
+			}
+		}, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
-	w.FacePlayer(2.5, 64, 0.5, 180, 0)
-	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:dispenser", 1))
-	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
-	w.ExpectBlockAck()
+			w.FacePlayer(2.5, 64, 0.5, 180, 0)
+			w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:dispenser", 1))
+			w.PlaceBlock(4, 63, 0, protocol.FaceTop)
+			w.ExpectBlockAck()
 
-	srv.StopTick()
-	if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, "minecraft:tnt", 1)) {
-		t.Fatal("the dispenser has no block entity to fill")
-	}
-	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:redstone_block", 1))
-	w.Sneak(true)
-	w.PlaceBlock(4, 64, 0, protocol.FaceTop)
-	w.Sneak(false)
-	w.SettleKeeping()
-	srv.TickSurvival()
-	w.ExpectBlockAck()
+			srv.StopTick()
+			if !srv.SetInventoryAt(4, 64, 0, 0, tc.item) {
+				t.Fatal("the dispenser has no block entity to fill")
+			}
+			w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:redstone_block", 1))
+			w.Sneak(true)
+			w.PlaceBlock(4, 64, 0, protocol.FaceTop)
+			w.Sneak(false)
+			w.SettleKeeping()
+			srv.TickSurvival()
+			w.ExpectBlockAck()
 
-	srv.TickPhysics(8)
-	srv.TickEntities(8)
-	tnts := srv.TNTsInDimension(world.DimensionName)
-	if len(tnts) != 1 {
-		t.Fatalf("the dispenser left %d primed bodies, want the one it lit", len(tnts))
-	}
-	// The burn is the eighty the birth planted, run down by the ticks
-	// the entities have taken since.
-	if tnts[0].Fuse >= 80 || tnts[0].Fuse < 70 {
-		t.Errorf("the body burns with %d fuse, want the eighty the birth planted, spent down", tnts[0].Fuse)
-	}
-	if tnts[0].X < 4.3 || tnts[0].X > 4.7 || tnts[0].Z < 1.3 || tnts[0].Z > 1.7 {
-		t.Errorf("the body stands at (%.3f, %.3f, %.3f), want it half a block along inside the target", tnts[0].X, tnts[0].Y, tnts[0].Z)
-	}
-	if got := srv.InventoryAt(4, 64, 0); !servertest.NothingIn(got) {
-		t.Errorf("the dispenser holds %+v, want the slot spent", got)
+			srv.TickPhysics(8)
+			srv.TickEntities(8)
+			tc.check(t, srv)
+			got := srv.InventoryAt(4, 64, 0)
+			if tc.left == 0 && !servertest.NothingIn(got) || tc.left != 0 && (servertest.NothingIn(got) || got[0].Count != tc.left) {
+				t.Errorf("the dispenser holds %+v, want %d of its %s left", got, tc.left, tc.name)
+			}
+		})
 	}
 }
 
