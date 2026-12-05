@@ -949,8 +949,11 @@ func itemPredicate(p registry.LootItemPredicate, stack LootTool) bool {
 		return false
 	}
 	if len(p.Items) > 0 {
-		found := slices.Contains(p.Items, stack.Item)
-		if !found {
+		item := stack.Item
+		if stack.Stack.Empty() {
+			item = "minecraft:air"
+		}
+		if !slices.Contains(p.Items, item) {
 			return false
 		}
 	}
