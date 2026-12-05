@@ -186,3 +186,30 @@ func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
 		t.Fatalf("reloaded cloud's position = %v, want x=13.5", plainFeedback(got))
 	}
 }
+
+func TestVehiclesRideOtherEntities(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
+	servertest.HoldTicks(t, srv)
+
+	pass := func(t *testing.T, command string) {
+		t.Helper()
+		got := srv.RunRconLine(command)
+		if len(got) != 1 || !strings.HasPrefix(got[0].Translate, "commands.") || strings.Contains(got[0].Translate, "failed") {
+			t.Fatalf("%s = %v", command, plainFeedback(got))
+		}
+	}
+	pass(t, `summon pig 8.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat2"]}`)
+	pass(t, `summon pig 2.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat3"],Passengers:[{id:"oak_boat",Tags:["boat"]}]}`)
+	pass(t, `summon pig 6.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat4"],Passengers:[{id:"minecart",Tags:["cart"],Passengers:[{id:"zombie",NoAI:1b,Tags:["zombie"]}]}]}`)
+
+	servertest.RunTicks(t, srv, 21)
+	pass(t, "execute as @e[type=oak_boat,tag=boat] on vehicle if entity @s[tag=seat3]")
+	pass(t, "execute as @e[type=minecart,tag=cart] on vehicle if entity @s[tag=seat4]")
+	pass(t, "execute as @e[type=minecart,tag=cart] on passengers if entity @s[type=zombie]")
+
+	pass(t, "summon minecart 8.5 68 3.5 {Tags:[\"mounted\"]}")
+	pass(t, "ride @e[tag=mounted,limit=1] mount @e[tag=seat2,limit=1]")
+	servertest.RunTicks(t, srv, 21)
+	pass(t, "execute as @e[tag=mounted] on vehicle if entity @s[tag=seat2]")
+}

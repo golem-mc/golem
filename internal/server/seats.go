@@ -26,6 +26,10 @@ const (
 
 func ridingBodyKind(c nbt.CompoundTag, fromDisk bool) bool {
 	id, _ := nbt.Get[nbt.String](c.Entries(), "id")
+	if _, cart := entity.MinecartKindOf(registry.Qualify(string(id))); cart || entity.BoatKind(string(id)) != "" {
+		_, hasUUID := entityUUIDOfTag(c)
+		return !fromDisk || hasUUID
+	}
 	switch registry.Qualify(string(id)) {
 	case entity.FixtureBlockDisplay, entity.FixtureItemDisplay, entity.FixtureTextDisplay,
 		entity.FixtureInteraction, entity.FixtureMarker, armorStandEntityID, mannequinEntityID,
