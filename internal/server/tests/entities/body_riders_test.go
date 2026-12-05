@@ -379,6 +379,9 @@ func TestRidersSaveAtVehicleXZ(t *testing.T) {
 		if got := query(t, "@e[tag=top,limit=1]", "Pos[2]"); got == "8.5d" {
 			t.Errorf("stand Pos[2] = %s, want the pig's live seat z, not the boat's", got)
 		}
+		if got := query(t, "@e[tag=mid,limit=1]", "Passengers[0].Pos[2]"); got == "8.5d" {
+			t.Errorf("Passengers[0].Pos[2] = %s, want the pig's live seat z, not the boat's", got)
+		}
 	})
 }
 

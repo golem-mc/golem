@@ -128,11 +128,11 @@ func (e *entitySnapshot) changeEntityTags(change func(*nbt.StringSet) bool) bool
 
 func (e *entitySnapshot) DataTag() (nbt.CompoundTag, bool) {
 	tag, w, riders := e.tagAndRiders()
+	e.srv.putVehicleRiders(tag, w, riders)
+	e.srv.putBodyRiders(tag, e.uuid)
 	if x, z, ok := e.vehicleXZ(); ok {
 		setTagXZ(tag, x, z)
 	}
-	e.srv.putVehicleRiders(tag, w, riders)
-	e.srv.putBodyRiders(tag, e.uuid)
 	return tag, true
 }
 
