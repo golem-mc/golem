@@ -50,6 +50,7 @@ type bobberTold struct {
 }
 
 var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
+	twinAt:       posTwin((*Server).bobberTwinAt),
 	setDead:      func(it *bobberEntity) { it.hook.Dead = true },
 	unlistOnKill: true,
 	label:        "bobber",

@@ -56,6 +56,7 @@ type knotEntity struct {
 }
 
 var knotTracker = trackedKind[*knotEntity, struct{}]{
+	twinAt:       posTwin((*Server).knotTwinAt),
 	unlistOnKill: true,
 	setPos: func(_ *Server, k *knotEntity, to player.Position) {
 		k.x, k.y, k.z = int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z))

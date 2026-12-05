@@ -35,6 +35,7 @@ type eyeEntity struct {
 }
 
 var eyeTracker = trackedKind[*eyeEntity, struct{}]{
+	twinAt:           (*Server).eyeTwinAt,
 	setDead:          func(it *eyeEntity) { it.eye.Dead = true },
 	unlistOnKill:     true,
 	invalidatePiston: func(dim *dimension) { dim.pistons.eyes.built = false },

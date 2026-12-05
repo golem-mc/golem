@@ -44,6 +44,8 @@ type fireworkEntity struct {
 }
 
 var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
+	twinAt:       posTwin((*Server).fireworkTwinAt),
+	setDead:      func(it *fireworkEntity) { it.rocket.Dead = true },
 	unlistOnKill: true,
 	isHeld:       func(it *fireworkEntity) bool { return it.held },
 	label:        "firework",

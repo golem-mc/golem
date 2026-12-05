@@ -215,11 +215,3 @@ func (b *frameEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
 		s.frameSignalChanged(tell)
 	}
 }
-
-func (b *mannequinEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
-	e.srv.setMannequinData(b, data)
-}
-
-func (b *fixtureEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
-	e.srv.setFixtureData(b, data)
-}

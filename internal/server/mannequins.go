@@ -36,6 +36,8 @@ type mannequinEntity struct {
 }
 
 var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
+	twinAt:           (*Server).mannequinTwinAt,
+	setDead:          func(ent *mannequinEntity) { ent.mannequin.Dead = true },
 	portal:           func(it *mannequinEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet:       func(_ *Server, it *mannequinEntity, to player.Position) { it.mannequin.SetPos(to.X, to.Y, to.Z) },
 	invalidatePiston: func(dim *dimension) { dim.pistons.mannequins.built = false },
@@ -442,7 +444,8 @@ func mannequinView(s *Server, ent *mannequinEntity) snapView {
 		box: box6(m.BlastBox()), eye: m.EyeHeight(), hasEye: true}
 }
 
-func (s *Server) setMannequinData(ent *mannequinEntity, data nbt.Compound) {
+func (ent *mannequinEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
+	s := e.srv
 	s.mannequinsMu.Lock()
 	m := ent.mannequin
 	x, y, z, yaw, pitch := m.X, m.Y, m.Z, m.Yaw, m.Pitch

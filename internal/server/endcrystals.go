@@ -35,6 +35,7 @@ type endCrystalEntity struct {
 }
 
 var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
+	twinAt: posTwin((*Server).endCrystalTwinAt),
 	setPos: func(_ *Server, ent *endCrystalEntity, to player.Position) {
 		ent.crystal.SetPos(to.X, to.Y, to.Z)
 		ent.look.yaw, ent.look.pitch = to.Yaw, to.Pitch
@@ -184,7 +185,7 @@ func (s *Server) tickEndCrystals() {
 		ent := tr.it
 		endCrystalTracker.crossPortal(s, ent, tr.kind, s.registerEndCrystal, func(to *world.World, at player.Position) (*endCrystalEntity, bool) {
 			at.Pitch = ent.look.pitch
-			twin := s.endCrystalTwinAt(ent, to, at)
+			twin := s.endCrystalTwinAt(ent, s.dimensionOfWorld(to), at)
 			return twin, twin != nil
 		}, nil)
 	}
@@ -197,8 +198,8 @@ func (s *Server) tickEndCrystals() {
 	endCrystalTracker.frozenPass(s, watchers)
 }
 
-func (s *Server) endCrystalTwinAt(ent *endCrystalEntity, to *world.World, pos player.Position) *endCrystalEntity {
-	twin := endCrystalOfTag(s, to, endCrystalTag(ent).Entries())
+func (s *Server) endCrystalTwinAt(ent *endCrystalEntity, to *dimension, pos player.Position) *endCrystalEntity {
+	twin := endCrystalOfTag(s, to.w, endCrystalTag(ent).Entries())
 	if twin == nil {
 		return nil
 	}
