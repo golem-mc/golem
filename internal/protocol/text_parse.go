@@ -303,7 +303,12 @@ func (p *jsonTextParser) argument(v any, depth int) (nbt.Tag, error) {
 func (p *jsonTextParser) style(o map[string]any, out nbt.Compound, depth int) error {
 	if raw, ok := o["color"]; ok {
 		color, ok := raw.(string)
-		if !ok || !validColor(color) {
+		if ok {
+			var msg string
+			color, msg = ParseTextColor(color)
+			ok = msg == ""
+		}
+		if !ok {
 			return fmt.Errorf("invalid color %s", jsonValue(raw))
 		}
 		out["color"] = nbt.String(color)

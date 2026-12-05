@@ -73,7 +73,8 @@ func TestStoredBookRefusesMalformedPages(t *testing.T) {
 					t.Fatalf("book=%+v, ok=%v", book, ok)
 				}
 				raw, filtered := filterableOf(page)
-				if !nbt.Equal(protocol.TextTag(book.Pages[0].Raw), raw) {
+				canonical, _ := protocol.RawTextOf(raw)
+				if !nbt.Equal(protocol.TextTag(book.Pages[0].Raw), protocol.TextTag(canonical)) {
 					t.Fatalf("raw page changed: %v", protocol.TextTag(book.Pages[0].Raw))
 				}
 				twin := book.Pages[0].Filtered

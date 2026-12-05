@@ -3,7 +3,6 @@ package registry
 import (
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -385,24 +384,7 @@ func optionColor(opts nbt.Compound, key string, required bool, def int32, rgb bo
 	if !rgb {
 		alpha = parts[3]
 	}
-	return colorFromFloat(float32(alpha), float32(parts[0]), float32(parts[1]), float32(parts[2])), nil
-}
-
-func colorFromFloat(a, r, g, b float32) int32 {
-	return channel(a)<<24 | channel(r)&0xFF<<16 | channel(g)&0xFF<<8 | channel(b)&0xFF
-}
-
-func channel(v float32) int32 {
-	f := math.Floor(float64(v * 255))
-	switch {
-	case f != f:
-		return 0
-	case f > math.MaxInt32:
-		return math.MaxInt32
-	case f < math.MinInt32:
-		return math.MinInt32
-	}
-	return int32(f) & 0xFF
+	return protocol.ColorFromFloat(float32(alpha), float32(parts[0]), float32(parts[1]), float32(parts[2])), nil
 }
 
 func optionBlockState(opts nbt.Compound, key string) (uint16, error) {

@@ -3,6 +3,7 @@ package protocol
 import (
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -21,20 +22,39 @@ var colorNames = map[string]bool{
 	"red": true, "light_purple": true, "yellow": true, "white": true,
 }
 
-func validColor(color string) bool {
-	if strings.HasPrefix(color, "#") {
-		if len(color) != 7 {
-			return false
+// ParseTextColor returns a text colour in vanilla's stored form, or vanilla's error message.
+func ParseTextColor(s string) (string, string) {
+	if strings.HasPrefix(s, "#") {
+		value, err := strconv.ParseInt(s[1:], 16, 32)
+		switch {
+		case err != nil:
+			return "", "Invalid color value: " + s
+		case value < 0 || value > 0xFFFFFF:
+			return "", "Color value out of range: " + s
 		}
-		for _, c := range color[1:] {
-			if c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' {
-				continue
-			}
-			return false
-		}
-		return true
+		return fmt.Sprintf("#%06X", value), ""
 	}
-	return colorNames[color]
+	if !colorNames[s] {
+		return "", "Invalid color name: " + s
+	}
+	return s, ""
+}
+
+func ColorFromFloat(a, r, g, b float32) int32 {
+	return channel(a)<<24 | channel(r)&0xFF<<16 | channel(g)&0xFF<<8 | channel(b)&0xFF
+}
+
+func channel(v float32) int32 {
+	f := math.Floor(float64(v * 255))
+	switch {
+	case f != f:
+		return 0
+	case f > math.MaxInt32:
+		return math.MaxInt32
+	case f < math.MinInt32:
+		return math.MinInt32
+	}
+	return int32(f) & 0xFF
 }
 
 const (
@@ -939,10 +959,14 @@ func textOfCompound(fields nbt.Compound) (Text, bool) {
 			}
 		case "color":
 			s, ok := value.(nbt.String)
-			if !ok || !validColor(string(s)) {
+			if !ok {
 				return Text{}, false
 			}
-			t.Color = string(s)
+			color, msg := ParseTextColor(string(s))
+			if msg != "" {
+				return Text{}, false
+			}
+			t.Color = color
 		case "italic":
 			if !booleanTag(value, &t.Italic) {
 				return Text{}, false
