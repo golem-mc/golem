@@ -80,7 +80,7 @@ func SafeFallDistance(effects []effect.Instance) float64 {
 	return a.Value(registry.AttributeSafeFallDistance)
 }
 
-// Deliberate difference: hurts apply after the food tick, not before as in vanilla's baseTick.
+// Deliberate difference: hurts apply after the food tick, where vanilla's baseTick applies them before.
 func tickEffects(v *player.Vitals, effects *effect.Set, a *player.Attributes, hurts *[]Hurt) []effect.Change {
 	changes := effects.Tick(int32(v.AgeTicks), func(in *effect.Instance) bool {
 		return applyEffectTick(v, effects, a, in, hurts)
