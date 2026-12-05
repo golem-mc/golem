@@ -10,12 +10,8 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// banSource is the source of a ban a request leaves unnamed.
-// vanilla: BanlistService.BAN_SOURCE, IpBanlistService.BAN_SOURCE
 const banSource = "Management server"
 
-// userBanOut is a player ban a response or notification carries; reason
-// and expires are left out when the entry has none. vanilla: UserBanDto
 type userBanOut struct {
 	Player  playerOut `json:"player"`
 	Reason  string    `json:"reason,omitempty"`
@@ -23,7 +19,6 @@ type userBanOut struct {
 	Expires string    `json:"expires,omitempty"`
 }
 
-// ipBanOut is userBanOut for an address. vanilla: IpBanDto
 type ipBanOut struct {
 	IP      string `json:"ip"`
 	Reason  string `json:"reason,omitempty"`
@@ -31,7 +26,6 @@ type ipBanOut struct {
 	Expires string `json:"expires,omitempty"`
 }
 
-// instantText is t as ExtraCodecs.INSTANT_ISO8601 writes it, empty for zero.
 func instantText(t time.Time) string {
 	if t.IsZero() {
 		return ""
@@ -47,16 +41,12 @@ func ipBanOutOf(b IPBan) ipBanOut {
 	return ipBanOut{b.IP, b.Reason, b.Source, instantText(b.Expires)}
 }
 
-// banFields are the fields the ban DTOs share; Source is banSource when the
-// request leaves it out.
 type banFields struct {
 	Reason  string
 	Source  string
 	Expires time.Time
 }
 
-// decodeBanFields decodes reason, source and expires, in reverse field order
-// as RecordCodecBuilder reports the first error.
 func decodeBanFields(obj map[string]json.RawMessage) (banFields, error) {
 	f := banFields{Source: banSource}
 	if v, ok := field(obj, "expires"); ok {
@@ -66,7 +56,6 @@ func decodeBanFields(obj map[string]json.RawMessage) (banFields, error) {
 		}
 		t, err := time.Parse(time.RFC3339, str)
 		if err != nil {
-			// vanilla: DateTimeParseException's message
 			return f, codecError(fmt.Sprintf("Text '%s' could not be parsed", str))
 		}
 		f.Expires = t
@@ -89,7 +78,6 @@ func decodeBanFields(obj map[string]json.RawMessage) (banFields, error) {
 	return f, nil
 }
 
-// required returns obj's value for k, or the codec's missing-key error.
 func required(obj map[string]json.RawMessage, raw json.RawMessage, k string) (json.RawMessage, error) {
 	v, ok := field(obj, k)
 	if !ok {
@@ -98,7 +86,6 @@ func required(obj map[string]json.RawMessage, raw json.RawMessage, k string) (js
 	return v, nil
 }
 
-// userBanIn is a request's player ban. vanilla: UserBanDto.CODEC
 type userBanIn struct {
 	Player playerIn
 	banFields
@@ -121,16 +108,12 @@ func decodeUserBan(raw json.RawMessage) (userBanIn, error) {
 	return b, err
 }
 
-// ipBanIn is a request's address ban: ip_bans/add's may name a player
-// instead of an address. vanilla: IncomingIpBanDto.CODEC, IpBanDto.CODEC
 type ipBanIn struct {
 	Player *playerIn
 	IP     string
 	banFields
 }
 
-// decodeIPBan decodes an address ban; withIP makes ip required, as
-// IpBanDto.CODEC does, and leaves player out.
 func decodeIPBan(withIP bool) func(json.RawMessage) (ipBanIn, error) {
 	return func(raw json.RawMessage) (ipBanIn, error) {
 		var b ipBanIn
@@ -165,12 +148,8 @@ func decodeIPBan(withIP bool) func(json.RawMessage) (ipBanIn, error) {
 	}
 }
 
-// validIP reports whether ip is an address. vanilla: InetAddresses.isInetAddress
 func validIP(ip string) bool { return net.ParseIP(ip) != nil }
 
-// banMethods are the player and address ban services' methods.
-// vanilla: IncomingRpcMethods.registerBanlistService,
-// registerIpBanlistService, BanlistService, IpBanlistService
 func (s *Server) banMethods(m map[string]method) {
 	m["minecraft:bans"] = method{run: func(*conn, json.RawMessage) (any, error) {
 		return s.bans(), nil
@@ -195,7 +174,6 @@ func (s *Server) banMethods(m map[string]method) {
 	}}
 }
 
-// bans is the player ban list in file order.
 func (s *Server) bans() []userBanOut {
 	list := s.host.Bans()
 	out := make([]userBanOut, len(list))
@@ -205,7 +183,6 @@ func (s *Server) bans() []userBanOut {
 	return out
 }
 
-// ipBans is the address ban list in file order.
 func (s *Server) ipBans() []ipBanOut {
 	list := s.host.IPBans()
 	out := make([]ipBanOut, len(list))
@@ -215,8 +192,6 @@ func (s *Server) ipBans() []ipBanOut {
 	return out
 }
 
-// resolveBans decodes a [user_ban] param and resolves each player, skipping
-// those that name nobody.
 func (s *Server) resolveBans(raw json.RawMessage) ([]UserBan, error) {
 	in, err := decodeList(raw, decodeUserBan)
 	if err != nil {
@@ -231,8 +206,6 @@ func (s *Server) resolveBans(raw json.RawMessage) ([]UserBan, error) {
 	return out, nil
 }
 
-// ban writes b and disconnects the player if online.
-// vanilla: MinecraftBanListServiceImpl.addUserBan, BanlistService.add
 func (s *Server) ban(c *conn, b UserBan) {
 	reason := b.Reason
 	if reason == "" {
@@ -266,8 +239,6 @@ func (s *Server) bansRemove(c *conn, p json.RawMessage) (any, error) {
 	return s.bans(), nil
 }
 
-// bansSet lifts the bans the final list lacks, then writes the new ones;
-// entries compare by player, reason, source and expiry.
 func (s *Server) bansSet(c *conn, p json.RawMessage) (any, error) {
 	final, err := s.resolveBans(p)
 	if err != nil {
@@ -294,8 +265,6 @@ func containsBan(list []UserBan, b UserBan) bool {
 	})
 }
 
-// banIP writes b and returns the online players at its address.
-// vanilla: MinecraftBanListServiceImpl.addIpBan, IpBanlistService.banIp
 func (s *Server) banIP(c *conn, b IPBan) []OnlinePlayer {
 	c.logf("Add ip '%s' to ban list", b.IP)
 	s.host.IPBanPut(b)
@@ -314,8 +283,6 @@ func (s *Server) kickIPBanned(players []OnlinePlayer) {
 	}
 }
 
-// ipBansAdd bans each valid address, else the address of the online player
-// the entry names, else nothing. vanilla: IpBanlistService.add
 func (s *Server) ipBansAdd(c *conn, p json.RawMessage) (any, error) {
 	in, err := decodeList(p, decodeIPBan(false))
 	if err != nil {
@@ -352,9 +319,6 @@ func (s *Server) ipBansRemove(c *conn, p json.RawMessage) (any, error) {
 	return s.ipBans(), nil
 }
 
-// ipBansSet drops invalid addresses, lifts the bans the final list lacks,
-// writes the new ones and then disconnects the players at their addresses;
-// entries compare by address, reason, source and expiry.
 func (s *Server) ipBansSet(c *conn, p json.RawMessage) (any, error) {
 	in, err := decodeList(p, decodeIPBan(true))
 	if err != nil {
@@ -389,7 +353,6 @@ func containsIPBan(list []IPBan, b IPBan) bool {
 	})
 }
 
-// kickIn is players/kick's entry. vanilla: PlayerService.KickDto
 type kickIn struct {
 	Player  playerIn
 	Message *messageIn
@@ -416,8 +379,6 @@ func decodeKick(raw json.RawMessage) (kickIn, error) {
 	return k, err
 }
 
-// kick is players/kick: it returns the entries of the players it found
-// online as they were sent. vanilla: PlayerService.kick
 func (s *Server) kick(c *conn, p json.RawMessage) (any, error) {
 	in, err := decodeList(p, decodeKick)
 	if err != nil {

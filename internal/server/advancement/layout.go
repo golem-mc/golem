@@ -2,24 +2,19 @@ package advancement
 
 import "slices"
 
-// position is a displayed node's Buchheim-Walker layout state; undisplayed
-// nodes' displayed descendants count as children of their nearest displayed
-// ancestor.
-// vanilla: TreeNodePosition
 type position struct {
 	node            *Node
 	parent          *position
 	previousSibling *position
-	// childIndex counts from 1.
-	childIndex int
-	children   []*position
-	ancestor   *position
-	thread     *position
-	x          int
-	y          float32
-	mod        float32
-	change     float32
-	shift      float32
+	childIndex      int
+	children        []*position
+	ancestor        *position
+	thread          *position
+	x               int
+	y               float32
+	mod             float32
+	change          float32
+	shift           float32
 }
 
 func newPosition(node *Node, parent, previous *position, childIndex, depth int) *position {
@@ -184,7 +179,6 @@ func (p *position) finalize() {
 	}
 }
 
-// layout positions a displayed root's tree. vanilla: TreeNodePosition.run
 func layout(root *Node) {
 	p := newPosition(root, nil, nil, 1, 0)
 	p.firstWalk()

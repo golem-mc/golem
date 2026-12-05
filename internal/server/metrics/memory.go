@@ -5,21 +5,12 @@ import (
 	"runtime/metrics"
 )
 
-// Memory is the Go runtime's memory and GC view, read through runtime/metrics,
-// which unlike runtime.ReadMemStats does not stop the world.
 type Memory struct {
-	// HeapInUse is live plus unswept heap bytes; HeapGoal the next GC's
-	// target; Total every byte mapped from the OS (MemStats.Sys).
 	HeapInUse, HeapGoal, Total uint64
-	// GCCycles counts the collections since the process started.
-	GCCycles uint64
-	// GCPauseP50 and GCPauseMax are the median and longest GC pause since
-	// start, in seconds, from the pause histogram's bucket bounds.
-	GCPauseP50, GCPauseMax float64
-	// GCCPU is the collector's share of the process's CPU time.
-	GCCPU float64
-	// Goroutines is how many goroutines are alive.
-	Goroutines uint64
+	GCCycles                   uint64
+	GCPauseP50, GCPauseMax     float64
+	GCCPU                      float64
+	Goroutines                 uint64
 }
 
 var memoryNames = []string{
@@ -33,7 +24,6 @@ var memoryNames = []string{
 	"/sched/goroutines:goroutines",
 }
 
-// ReadMemory reads the runtime's memory and collector numbers.
 func ReadMemory() Memory {
 	samples := make([]metrics.Sample, len(memoryNames))
 	for i, name := range memoryNames {
@@ -71,8 +61,6 @@ func ReadMemory() Memory {
 	return m
 }
 
-// histogramQuantile is the upper bound of the q-th quantile's bucket (the
-// lower bound where the upper is infinite); zero for an empty histogram.
 func histogramQuantile(h *metrics.Float64Histogram, q float64) float64 {
 	var total uint64
 	for _, c := range h.Counts {

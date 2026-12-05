@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// TestAnEnchantPressSpendsLapisAndEnchantsTheItem checks a paid press on the
-// third offer and the same press refused for want of lapis.
 func TestAnEnchantPressSpendsLapisAndEnchantsTheItem(t *testing.T) {
 	sword := protocol.ItemStack{ItemID: itemID(t, "minecraft:diamond_sword"), Count: 1}
 	lapis := protocol.ItemStack{ItemID: itemID(t, "minecraft:lapis_lazuli"), Count: 3}

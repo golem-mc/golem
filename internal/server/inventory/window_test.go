@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestStonecutterPickAndInputChange checks the pick lays the recipe in the
-// result slot once, and a new input item clears the selection and the
-// result, announcing the result slot.
 func TestStonecutterPickAndInputChange(t *testing.T) {
 	stone := itemID(t, "minecraft:stone")
 	var w Window
@@ -42,8 +39,6 @@ func TestStonecutterPickAndInputChange(t *testing.T) {
 	}
 }
 
-// TestCorrections checks an announced slot is always corrected, a matching
-// claim is not, and a mismatching or incomparable one is.
 func TestCorrections(t *testing.T) {
 	stone := protocol.ItemStack{ItemID: itemID(t, "minecraft:stone"), Count: 1}
 	held := map[int32]protocol.ItemStack{3: stone, 4: stone, 5: stone}

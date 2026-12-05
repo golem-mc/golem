@@ -6,14 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The stonecutter's part of a click: Menu[0] the input, Menu[1] the stored
-// cut of the selected recipe, filled and cleared by internal/server/stonecutter.go. A
-// take spends one input; the cut stays on offer until the take that spends
-// the last piece, which clears it.
-// vanilla: StonecutterMenu
-
-// StonecutterResult is the input's index'th recipe output, in the join's
-// Update Recipes order; false when the item has no such recipe.
 func StonecutterResult(input, index int32) (protocol.ItemStack, bool) {
 	recipe, ok := stonecutterRecipe(input, index)
 	if !ok {
@@ -38,8 +30,6 @@ func stonecutterRecipe(input, index int32) (registry.StonecutterRecipe, bool) {
 	return registry.StonecutterRecipe{}, false
 }
 
-// stonecutterAccepts reports whether some recipe cuts the item, which
-// shift-click routing asks; the input slot itself takes anything.
 func stonecutterAccepts(stack protocol.ItemStack) bool {
 	for _, recipe := range registry.StonecutterRecipesNow() {
 		if recipe.Input == stack.ItemID {
@@ -49,14 +39,11 @@ func stonecutterAccepts(stack protocol.ItemStack) bool {
 	return false
 }
 
-// stonecutterTake awards the selected recipe and spends one input.
-// vanilla: StonecutterMenu$2.onTake, the input's change clearing the result
 func stonecutterTake(view View, inv *player.Inventory, outcome *Outcome) {
 	input := view.Menu[0]
 	if input.Empty() {
 		return
 	}
-	// vanilla: StonecutterMenu result slot onTake, ItemStack.onCraftedBy
 	if result := view.Menu[StonecutterResultSlot]; !result.Empty() {
 		outcome.Crafted = append(outcome.Crafted, result)
 	}

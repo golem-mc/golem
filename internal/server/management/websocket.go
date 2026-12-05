@@ -15,32 +15,22 @@ import (
 	"time"
 )
 
-// maxMessage is the largest text message, in bytes, joined from its frames.
-// vanilla: ManagementServer.start, WebSocketFrameAggregator(65536)
 const maxMessage = 65536
 
-// writeTimeout bounds one frame's write.
 const writeTimeout = 10 * time.Second
 
-// closeDrain bounds how long a connection closed for a violation reads on
-// for the peer's own close.
 const closeDrain = 2 * time.Second
 
-// wsGUID is the RFC 6455 key suffix the accept hash is taken over.
 const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
-// subprotocol is the Sec-WebSocket-Protocol value a 101 echoes to a client
-// that sent its key in that header. vanilla: AuthenticationHandler
 const subprotocol = "minecraft-v1"
 
-// RFC 6455 close codes.
 const (
 	CloseNormal        uint16 = 1000
 	CloseProtocolError uint16 = 1002
 	CloseTooBig        uint16 = 1009
 )
 
-// Frame opcodes.
 const (
 	opContinuation = 0x0
 	opText         = 0x1
@@ -50,17 +40,12 @@ const (
 	opPong         = 0xA
 )
 
-// CloseError is the close frame that ended a WSConn, sent or received. It
-// matches io.EOF under errors.Is.
 type CloseError struct{ Code uint16 }
 
 func (e *CloseError) Error() string { return "websocket closed with code " + strconv.Itoa(int(e.Code)) }
 
-// Is makes a close read as the end of the stream.
 func (e *CloseError) Is(target error) bool { return target == io.EOF }
 
-// upgrade answers a WebSocket handshake on path / and returns the connection
-// it hijacked, or nil after writing the refusal.
 func upgrade(w http.ResponseWriter, r *http.Request, withSubprotocol bool) *WSConn {
 	if r.Method != http.MethodGet || r.URL.Path != "/" ||
 		!headerHasToken(r.Header, "Upgrade", "websocket") || !headerHasToken(r.Header, "Connection", "upgrade") {
@@ -86,7 +71,6 @@ func upgrade(w http.ResponseWriter, r *http.Request, withSubprotocol bool) *WSCo
 	if err != nil {
 		return nil
 	}
-	// The HTTP server's header deadline must not cut the socket later.
 	_ = conn.SetDeadline(time.Time{})
 	sum := sha1.Sum([]byte(key + wsGUID))
 	resp := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
@@ -98,12 +82,9 @@ func upgrade(w http.ResponseWriter, r *http.Request, withSubprotocol bool) *WSCo
 		conn.Close()
 		return nil
 	}
-	// Reads go through the hijack's reader, which may already hold the first
-	// frame; writes go straight to the socket.
 	return NewWSConn(hijacked{brw.Reader, conn}, false)
 }
 
-// hijacked is a hijacked socket read through its buffered reader.
 type hijacked struct {
 	*bufio.Reader
 	net.Conn
@@ -111,8 +92,6 @@ type hijacked struct {
 
 func (h hijacked) Read(p []byte) (int, error) { return h.Reader.Read(p) }
 
-// headerHasToken reports whether a comma-separated header holds token,
-// compared case-insensitively.
 func headerHasToken(h http.Header, name, token string) bool {
 	for _, v := range h.Values(name) {
 		for t := range strings.SplitSeq(v, ",") {
@@ -124,30 +103,19 @@ func headerHasToken(h http.Header, name, token string) bool {
 	return false
 }
 
-// WSConn is one side of a WebSocket connection: the server's, or with client
-// set the test client's, which masks what it sends and expects nothing
-// masked back.
 type WSConn struct {
 	r      *bufio.Reader
 	rw     io.ReadWriter
 	client bool
 
-	// mu orders writes: the reader answers pings while another goroutine
-	// sends messages.
 	mu     sync.Mutex
 	closed bool
 }
 
-// NewWSConn wraps rw, which is closed with the connection when it is an
-// io.Closer.
 func NewWSConn(rw io.ReadWriter, client bool) *WSConn {
 	return &WSConn{r: bufio.NewReader(rw), rw: rw, client: client}
 }
 
-// ReadMessage returns the next text message, answering pings and skipping
-// binary messages and pongs on the way. A close frame from the peer is
-// echoed and returned as a *CloseError; a protocol violation or an oversized
-// message closes the connection with 1002 or 1009 and returns that code.
 func (c *WSConn) ReadMessage() ([]byte, error) {
 	var msg []byte
 	inMessage, text := false, false
@@ -225,27 +193,18 @@ func (c *WSConn) ReadMessage() ([]byte, error) {
 	}
 }
 
-// WriteText sends p as one text frame.
 func (c *WSConn) WriteText(p []byte) error { return c.writeFrame(opText, p) }
 
-// Close sends a close frame with code and closes the connection.
 func (c *WSConn) Close(code uint16) error {
 	return c.closeWith(binary.BigEndian.AppendUint16(nil, code))
 }
 
-// abort closes the socket without a close frame and without waiting for a
-// write in progress.
 func (c *WSConn) abort() {
 	if closer, ok := c.rw.(io.Closer); ok {
 		_ = closer.Close()
 	}
 }
 
-// fail closes the connection with code and returns the matching error.
-//
-// The peer's input is read on, up to closeDrain or 1 MiB, before the socket closes:
-// closing over unread input resets the connection, which can discard the
-// close frame before the peer reads it.
 func (c *WSConn) fail(code uint16) error {
 	c.mu.Lock()
 	if !c.closed {
@@ -261,7 +220,6 @@ func (c *WSConn) fail(code uint16) error {
 	return &CloseError{Code: code}
 }
 
-// closeWith sends a close frame carrying payload, once, and closes rw.
 func (c *WSConn) closeWith(payload []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -283,8 +241,6 @@ func (c *WSConn) writeFrame(op byte, p []byte) error {
 	return c.writeFrameLocked(op, p)
 }
 
-// writeFrameLocked writes one final frame; the client masks it with a fresh
-// random key.
 func (c *WSConn) writeFrameLocked(op byte, p []byte) error {
 	buf := make([]byte, 0, 14+len(p))
 	buf = append(buf, 0x80|op)
@@ -304,13 +260,12 @@ func (c *WSConn) writeFrameLocked(op byte, p []byte) error {
 		buf = append(buf, p...)
 	} else {
 		var key [4]byte
-		_, _ = rand.Read(key[:]) // crypto/rand.Read never returns an error
+		_, _ = rand.Read(key[:])
 		buf = append(buf, key[:]...)
 		for i, b := range p {
 			buf = append(buf, b^key[i%4])
 		}
 	}
-	// A client that stops reading fails the write rather than hold the lock.
 	if d, ok := c.rw.(interface{ SetWriteDeadline(time.Time) error }); ok {
 		_ = d.SetWriteDeadline(time.Now().Add(writeTimeout))
 	}

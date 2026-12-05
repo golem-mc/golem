@@ -7,35 +7,18 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// Handback is what closing a window gave back to the player.
 type Handback struct {
-	// Slots are the inventory slots that took items, in the player's own
-	// window numbering.
 	Slots []int
 
-	// Dropped is what is thrown at the player's feet.
 	Dropped []protocol.ItemStack
 
-	// Visible marks that the held slot or the off hand took items.
 	Visible bool
 
 	drop bool
 }
 
-// Changed reports whether anything was handed back.
 func (h *Handback) Changed() bool { return len(h.Slots) > 0 || len(h.Dropped) > 0 }
 
-// Close hands back what the closing windows hold for the player. With own,
-// the player's window closes too, its 2x2 first (vanilla runs
-// InventoryMenu.removed before the container's). Each window gives its cursor,
-// then its own input slots (grids, enchanting item and lapis, and the anvil,
-// stonecutter, smithing, grindstone, cartography and loom inputs), never a
-// result.
-// vanilla: AbstractContainerMenu.removed, then clearContainer.
-//
-// A player still in the world gets stacks placed back, the rest dropped;
-// with drop (disconnected, or the dead body a respawn removes) all drops.
-// vanilla: dropOrPlaceInInventory
 func (s *Session) Close(view View, inv *player.Inventory, own, drop bool) Handback {
 	s.CancelDrag()
 	h := Handback{drop: drop}
@@ -67,11 +50,8 @@ func (s *Session) Close(view View, inv *player.Inventory, own, drop bool) Handba
 	case KindLoom:
 		h.stacks(inv, view.Menu[:LoomResultSlot])
 	case KindMerchant:
-		// vanilla: MerchantMenu.removed
 		h.stacks(inv, view.Menu[:MerchantResultSlot])
 	case KindBeacon:
-		// The payment is not put back: the whole stack drops where the
-		// player stands. vanilla: BeaconMenu.removed
 		if stack := view.Menu[0]; !stack.Empty() {
 			view.Menu[0] = protocol.ItemStack{}
 			h.Dropped = append(h.Dropped, stack)
@@ -111,10 +91,6 @@ func (h *Handback) give(inv *player.Inventory, stack protocol.ItemStack) {
 	}
 }
 
-// placeBack merges a stack onto partial same-item stacks (held slot, off
-// hand, hotbar, main), then into the first empty hotbar or main slot, never
-// an empty off hand. It returns the rest and the changed slots.
-// vanilla: Inventory.placeItemBackInInventory
 func placeBack(inv *player.Inventory, stack protocol.ItemStack) (protocol.ItemStack, []int) {
 	var slots []int
 	put := func(slot int) {
@@ -159,8 +135,6 @@ func placeBack(inv *player.Inventory, stack protocol.ItemStack) (protocol.ItemSt
 	return stack, slots
 }
 
-// inventoryOrder visits the hotbar and then the main rows, the order vanilla
-// numbers its 36 inventory slots in.
 func inventoryOrder() iter.Seq[int] {
 	return func(yield func(int) bool) {
 		for i := range player.HotbarSlots {

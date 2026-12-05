@@ -4,31 +4,21 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// slotSourceTargets are the context arguments a slot_range source may name.
-// vanilla: RangeSlotSource.SOURCE_CODEC
 var slotSourceTargets = map[string]bool{
 	"this": true, "attacker": true, "direct_attacker": true, "attacking_player": true,
 	"target_entity": true, "interacting_entity": true, "block_entity": true, "container": true,
 }
 
-// DecodeSlotSource reads a slot source file, resolving names against layers.
-// vanilla: RegistryDataLoader.RELOADABLE_REGISTRIES, SlotSources.DIRECT_CODEC
 func DecodeSlotSource(layers *registry.PackLayers, data []byte) (s registry.SlotSource, err error) {
 	defer recoverLoot(&err)
 	return NewResourceDecoder(layers).slotSource(parseJSON(data)), nil
 }
 
-// DecodeSlotSourceValue reads a slot source already parsed into the shapes
-// encoding/json gives, as an inline command argument is.
-// vanilla: SlotSources.CODEC
 func DecodeSlotSourceValue(v any) (s registry.SlotSource, err error) {
 	defer recoverLoot(&err)
 	return liveResourceDecoder().slotSource(v), nil
 }
 
-// slotSource reads a data pack id, a typed compound, or a bare list that is
-// a group.
-// vanilla: SlotSources.CODEC, SlotSources.DIRECT_CODEC
 func (decoder ResourceDecoder) slotSource(v any) registry.SlotSource {
 	switch k := v.(type) {
 	case string:

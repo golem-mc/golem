@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// vanilla: ServerActivityMonitor
 func TestLoginActivityIsRateLimited(t *testing.T) {
 	t.Parallel()
 	for gap, want := range map[time.Duration]int{29 * time.Second: 1, 30 * time.Second: 2} {

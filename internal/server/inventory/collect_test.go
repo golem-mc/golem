@@ -7,12 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// The double-click gather (mode 6) as ordinary unit tests, driving a
-// Session over a chest the way the server hands one to each click.
-
-// TestCollectFillsFromPartialStacksFirst checks the sweep's two passes: a
-// full stack sitting ahead of a partial one is only opened for the
-// remainder, since the first pass skips the stacks already full.
 func TestCollectFillsFromPartialStacksFirst(t *testing.T) {
 	stone := itemID(t, "minecraft:stone")
 	full := protocol.ItemStack{ItemID: stone, Count: 64}

@@ -105,8 +105,6 @@ func TestSessionCertificatesAndRenewal(t *testing.T) {
 	if _, err := ValidateSession(uuid.New(), data, nil, trust); err != InvalidPublicKey {
 		t.Fatalf("profile binding: %v", err)
 	}
-	// A certificate is valid independently of current expiry; only decoding
-	// checks wall time, without the client's eight-hour grace.
 	data.PublicKey[0] ^= 1
 	data.Certificate[0] ^= 1
 	exported := session.Data()
@@ -252,7 +250,6 @@ func TestLastSeenWindow(t *testing.T) {
 		if len(expected) > WindowSize {
 			expected = expected[1:]
 		}
-		// Standalone offset and inline offset have identical window movement.
 		offset := 1
 		if i%2 == 0 {
 			if err := v.ApplyOffset(1); err != nil {

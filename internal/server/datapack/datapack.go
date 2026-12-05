@@ -1,5 +1,3 @@
-// Package datapack reads the world's data packs: the folders under
-// <world>/datapacks and the function files they carry.
 package datapack
 
 import (
@@ -14,22 +12,12 @@ import (
 	"strings"
 )
 
-// Dir is the folder of a world that holds its data packs.
-// vanilla: LevelResource.DATAPACK_DIR
 const Dir = "datapacks"
 
-// functionExt is the suffix of a function file.
-// vanilla: ServerFunctionLibrary.LISTER
 const functionExt = ".mcfunction"
 
-// Functions are the function files of a world's data packs: each function's
-// id ("namespace:path") and the lines of its file.
 type Functions map[string][]string
 
-// LoadFunctions reads every data/<namespace>/function/**/*.mcfunction of the
-// packs in layer order, a later pack replacing the same id. A file name that
-// is no valid id is skipped and reported through skip.
-// vanilla: ServerFunctionLibrary.reload
 func LoadFunctions(packs []string, skip func(file string, err error)) (Functions, error) {
 	out := Functions{}
 	filters := LoadFilters(packs)
@@ -42,7 +30,6 @@ func LoadFunctions(packs []string, skip func(file string, err error)) (Functions
 	return out, nil
 }
 
-// withPack runs f on the contents of a pack folder or .zip file.
 func withPack(pack string, f func(fs.FS) error) error {
 	fsys, err := packFS(pack)
 	if err != nil {
@@ -51,9 +38,6 @@ func withPack(pack string, f func(fs.FS) error) error {
 	return f(fsys)
 }
 
-// packFS opens a pack folder, or a .zip file read whole so no handle stays open,
-// with the pack.mcmeta overlays that apply to this format layered over it.
-// vanilla: FilePackResources, Pack.readPackMetadata
 func packFS(pack string) (fs.FS, error) {
 	base, err := openBase(pack)
 	if err != nil {
@@ -78,9 +62,6 @@ func openBase(pack string) (fs.FS, error) {
 	return zr, nil
 }
 
-// folderPacks lists worldDir/datapacks' folder and .zip packs by name; one
-// without pack.mcmeta is reported through skip.
-// vanilla: FolderRepositorySource
 func folderPacks(worldDir string, skip func(file string, err error)) ([]string, error) {
 	root := filepath.Join(worldDir, Dir)
 	entries, err := os.ReadDir(root)
@@ -112,7 +93,6 @@ func folderPacks(worldDir string, skip func(file string, err error)) ([]string, 
 	return packs, nil
 }
 
-// loadPackFunctions adds the function files of one pack to out.
 func loadPackFunctions(pack fs.FS, out Functions, skip func(file string, err error)) error {
 	namespaces, err := fs.ReadDir(pack, "data")
 	if os.IsNotExist(err) {
@@ -155,9 +135,6 @@ func loadPackFunctions(pack fs.FS, out Functions, skip func(file string, err err
 	return nil
 }
 
-// splitLines splits at \n, \r\n or a lone \r, with no empty last line after
-// a final break.
-// vanilla: BufferedReader.lines
 func splitLines(s string) []string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
@@ -168,14 +145,10 @@ func splitLines(s string) []string {
 	return strings.Split(s, "\n")
 }
 
-// validNamespace reports whether s is a valid id namespace.
-// vanilla: Identifier.isValidNamespace
 func validNamespace(s string) bool {
 	return validChars(s, false)
 }
 
-// validPath reports whether s is a valid id path.
-// vanilla: Identifier.isValidPath
 func validPath(s string) bool {
 	return validChars(s, true)
 }

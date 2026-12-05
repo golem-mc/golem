@@ -4,7 +4,6 @@ package pluginruntime
 
 import "runtime"
 
-// getg returns the running goroutine's number, parsed from its stack header.
 func getg() uintptr {
 	var buf [32]byte
 	b := buf[:runtime.Stack(buf[:], false)]

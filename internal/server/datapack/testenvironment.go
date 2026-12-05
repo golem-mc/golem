@@ -11,63 +11,37 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestEnvironment is a test environment definition with every holder it
-// names resolved: what a batch sets up before its tests and tears down after.
-// vanilla: TestEnvironmentDefinition
 type TestEnvironment struct {
-	// Type is the definition's type, e.g. "minecraft:game_rules".
-	Type string
-	// AllOf are an all_of's definitions, set up in order.
-	AllOf []TestEnvironment
-	// Clock and Time are a clock_time's world clock and its total ticks.
-	Clock string
-	Time  int64
-	// Difficulty is a difficulty's, 0 peaceful to 3 hard.
-	Difficulty uint8
-	// Setup and Teardown are a function's function ids, "" for none.
+	Type            string
+	AllOf           []TestEnvironment
+	Clock           string
+	Time            int64
+	Difficulty      uint8
 	Setup, Teardown string
-	// Rules are a game_rules' rules, sorted by id.
-	Rules []TestRule
-	// Weather is a weather's: 0 clear, 1 rain, 2 thunder.
-	Weather int
-	// Timelines are a timeline_attributes' resolved float tracks, in layer order.
-	Timelines []registry.EnvTimeline
+	Rules           []TestRule
+	Weather         int
+	Timelines       []registry.EnvTimeline
 }
 
-// TestRule is one rule a game_rules environment sets: its plain id (as
-// world.GameRuleTable keys it) and value, 0 or 1 for a boolean rule.
 type TestRule struct {
 	ID    string
 	Value int32
 }
 
-// testEnvironmentTypes are the definition types in registration order.
-// vanilla: TestEnvironmentDefinition.bootstrap
 var testEnvironmentTypes = []string{"minecraft:all_of", "minecraft:clock_time", "minecraft:difficulty",
 	"minecraft:function", "minecraft:game_rules", "minecraft:timeline_attributes", "minecraft:weather"}
 
-// testWeathers are the weather codec's names in enum order.
 var testWeathers = []string{"clear", "rain", "thunder"}
 
-// testDifficulties are the difficulty codec's names in id order.
 var testDifficulties = []string{"peaceful", "easy", "normal", "hard"}
 
-// TestEnvironments resolves what a test environment holder may name.
 type TestEnvironments struct {
-	// Entry returns the test_environment registry's entry id.
 	Entry func(id string) (nbt.Tag, bool)
-	// Rule reports a game rule's kind and range by its plain id; ok is
-	// false for a rule that does not exist.
-	Rule func(id string) (isBool bool, min, max int32, ok bool)
+	Rule  func(id string) (isBool bool, min, max int32, ok bool)
 }
 
-// maxEnvironmentDepth bounds nested holders, so entries naming each other
-// fail rather than recurse forever.
 const maxEnvironmentDepth = 64
 
-// DecodeTestEnvironment reads a test environment holder, an entry's id or
-// an inline definition, failing where vanilla's codec does.
-// vanilla: TestEnvironmentDefinition.CODEC
 func DecodeTestEnvironment(tag nbt.Tag, envs TestEnvironments) (TestEnvironment, error) {
 	return decodeEnvironmentHolder(tag, envs, 0)
 }
@@ -95,8 +69,6 @@ func decodeEnvironmentHolder(tag nbt.Tag, envs TestEnvironments, depth int) (Tes
 	return decodeEnvironment(c, envs, depth)
 }
 
-// decodeEnvironment reads one definition.
-// vanilla: TestEnvironmentDefinition.DIRECT_CODEC
 func decodeEnvironment(c nbt.Compound, envs TestEnvironments, depth int) (TestEnvironment, error) {
 	var env TestEnvironment
 	typ, ok := c["type"].(nbt.String)
@@ -130,7 +102,6 @@ func decodeEnvironment(c nbt.Compound, envs TestEnvironments, depth int) (TestEn
 		if r, _ := registry.Get("minecraft:world_clock"); r.ID(env.Clock) < 0 {
 			return env, errors.New("unknown world clock " + env.Clock)
 		}
-		// vanilla: ExtraCodecs.NON_NEGATIVE_INT
 		v, ok := nbt.IntValue(c["time"])
 		if !ok || v < 0 {
 			return env, errors.New("clock_time's time is out of range")
@@ -185,9 +156,6 @@ func decodeEnvironment(c nbt.Compound, envs TestEnvironments, depth int) (TestEn
 	return env, nil
 }
 
-// decodeTestRules reads a game rule map: each key a game rule's id, each
-// value read by the rule's own codec.
-// vanilla: GameRuleMap.CODEC, GameRules.register (Codec.BOOL, Codec.intRange)
 func decodeTestRules(rules nbt.Compound, envs TestEnvironments) ([]TestRule, error) {
 	out := make([]TestRule, 0, len(rules))
 	for _, key := range slices.Sorted(maps.Keys(rules)) {
@@ -205,7 +173,6 @@ func decodeTestRules(rules nbt.Compound, envs TestEnvironments) ([]TestRule, err
 		case !ok:
 			return nil, errors.New("game rule " + key + " is no number")
 		case isBool:
-			// vanilla: NbtOps.getBooleanValue (doubleValue != 0)
 			v = 0
 			if f != 0 {
 				v = 1

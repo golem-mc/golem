@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// disabledBlock is a testBlock with some slots disabled, as the crafter's.
 type disabledBlock struct {
 	testBlock
 	off map[int]bool
@@ -14,11 +13,6 @@ type disabledBlock struct {
 
 func (b *disabledBlock) SlotDisabled(slot int) bool { return b.off[slot] }
 
-// TestCanPlaceItemContainerRules checks each container's own rule: the
-// bottle and record slots take only while empty, the shulker box takes a
-// shulker box, and a shelf slot takes up to its stack limit.
-// vanilla: BrewingStandBlockEntity.canPlaceItem, JukeboxBlockEntity.canPlaceItem,
-// ListBackedContainer.canPlaceItem
 func TestCanPlaceItemContainerRules(t *testing.T) {
 	t.Parallel()
 	brewing := &testBlock{kind: KindBrewingStand, slots: make([]protocol.ItemStack, 5)}

@@ -16,7 +16,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LootItemFunctions.TYPED_CODEC, SequenceFunction.INLINE_CODEC
 func TestDecodeItemModifierDiscriminators(t *testing.T) {
 	t.Parallel()
 	const fields = `:"minecraft:copy_custom_data","source":{"type":"minecraft:storage","source":"test:src"},"ops":[{"source":"x","target":"a.b","op":"replace"}]}`
@@ -64,8 +63,6 @@ func TestDecodeItemModifierDiscriminators(t *testing.T) {
 	}
 }
 
-// lootTableSource finds the vanilla loot table JSON: a directory named by
-// LOOT_TABLE_DIR, or the data pack in the reference server's jar.
 func lootTableSource(t *testing.T) func(name string) ([]byte, error) {
 	t.Helper()
 	if dir := os.Getenv("LOOT_TABLE_DIR"); dir != "" {
@@ -89,9 +86,6 @@ func lootTableSource(t *testing.T) func(name string) ([]byte, error) {
 	}
 }
 
-// TestDecodeLootTableMatchesTheGeneratedTables decodes the vanilla data
-// pack's JSON, when the reference server is at hand, and compares each table
-// to the one tools/gen loot generated from it.
 func TestDecodeLootTableMatchesTheGeneratedTables(t *testing.T) {
 	read := lootTableSource(t)
 	checked := 0
@@ -107,7 +101,7 @@ func TestDecodeLootTableMatchesTheGeneratedTables(t *testing.T) {
 		}
 		gotCanon := canon(reflect.ValueOf(got))
 		if strings.Contains(gotCanon, inlineMark) {
-			continue // the generator hoists an inline table into a named one
+			continue
 		}
 		checked++
 		if gotCanon != canon(reflect.ValueOf(want)) {
@@ -122,12 +116,6 @@ func TestDecodeLootTableMatchesTheGeneratedTables(t *testing.T) {
 
 const inlineMark = "<inline loot table>"
 
-// canon prints a value with nil and empty slices alike, so two tables that
-// differ only in that compare equal. It also prints what the generator
-// rewrites as the generator writes it: a predicate reference inlined,
-// match_block as any_of over block_state_property, the sheep, mooshroom and
-// chicken components as their own fields, and a number at the
-// float precision vanilla reads it with.
 func canon(v reflect.Value) string {
 	if v.CanInterface() {
 		if r, ok := v.Interface().(registry.LootReference); ok && r.Inline != nil {
@@ -230,9 +218,6 @@ func damageSourceRecord(id string) string {
 		`"predicate":{"tags":[{"id":` + id + `,"expected":true}]}}}]}`
 }
 
-// TestDecodeLootTableRequiresRollsAndExpand checks the fields vanilla's
-// codecs do not default, and that a tag no pack defines holds nothing.
-// vanilla: LootPool.CODEC, TagEntry.CODEC
 func TestDecodeLootTableRequiresRollsAndExpand(t *testing.T) {
 	if _, err := DecodeLootTable(nil, []byte(`{"pools":[{"entries":[]}]}`)); err == nil {
 		t.Error("a pool without rolls decoded")
@@ -308,9 +293,6 @@ func TestDecodeTradeComponentFunctionsAndDyeFilter(t *testing.T) {
 	}
 }
 
-// TestDecodeItemModifierComponentFunctions checks the component-editing
-// functions decode, and their bad fields are refused.
-// vanilla: SetLoreFunction, ListOperation.codec, ToggleTooltips
 func TestDecodeItemModifierComponentFunctions(t *testing.T) {
 	fn, err := DecodeItemModifier(nil, []byte(`[
   {"function":"minecraft:set_lore","lore":["a",{"text":"b"}],"mode":"replace_section","offset":1,"size":2},
@@ -409,9 +391,6 @@ func TestDecodeLootTableInlineNestedAndEnchantedLookup(t *testing.T) {
 	}
 }
 
-// TestDecodeLootDamageSourceReadsEveryField checks that a damage source
-// predicate keeps all its tag terms, both entity predicates and is_direct.
-// vanilla: DamageSourcePredicate.CODEC
 func TestDecodeLootDamageSourceReadsEveryField(t *testing.T) {
 	table, err := DecodeLootTable(nil, []byte(`{"pools":[{"rolls":1,"entries":[],"condition":{"type":"minecraft:damage_source_properties",`+
 		`"predicate":{"tags":[{"id":"minecraft:is_fire","expected":true},{"id":"minecraft:is_explosion","expected":false}],`+

@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: MerchantOffer.CODEC, NbtOps.getNumberValue, NbtOps.getBooleanValue
 func TestOffersFromTagReadsNumericCodecValues(t *testing.T) {
 	for name, number := range map[string]nbt.Tag{
 		"byte": nbt.Byte(2), "short": nbt.Short(2), "int": nbt.Int(2),

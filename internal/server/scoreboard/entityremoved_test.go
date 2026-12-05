@@ -2,8 +2,6 @@ package scoreboard
 
 import "testing"
 
-// TestEntityRemovedDropsScoresAndTeam checks that a destroyed entity loses
-// its scores and team with one event each, and one with neither is silent.
 func TestEntityRemovedDropsScoresAndTeam(t *testing.T) {
 	var events []Event
 	b := New(func(ev Event) { events = append(events, ev) })

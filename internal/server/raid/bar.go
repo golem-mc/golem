@@ -6,27 +6,21 @@ import (
 	"github.com/google/uuid"
 )
 
-// TitleKind picks the bar's text.
 type TitleKind int
 
-// The texts a raid bar shows.
 const (
 	TitleRaid TitleKind = iota
 	TitleVictory
 	TitleDefeat
 )
 
-// Title is the bar's text. A raid title with Remaining set also names the
-// raiders left. vanilla: Raid.RAID_NAME_COMPONENT, RAIDERS_REMAINING
 type Title struct {
 	Kind      TitleKind
 	Remaining int
 }
 
-// BarAction is a Boss Event packet's action.
 type BarAction int
 
-// The Boss Event actions a raid bar sends.
 const (
 	BarAdd BarAction = iota
 	BarRemove
@@ -34,27 +28,21 @@ const (
 	BarName
 )
 
-// BarView is the bar as a Boss Event packet carries it.
 type BarView struct {
 	Wire     uuid.UUID
 	Progress float32
 	Title    Title
 }
 
-// Viewer identifies one player connection; EntityID changes on reconnect.
 type Viewer struct {
 	UUID     uuid.UUID
 	EntityID int32
 }
 
-// Bar delivers the bar's changes to the named connections.
 type Bar interface {
 	SendBar(players []Viewer, action BarAction, bar BarView)
 }
 
-// bossBar is a raid's red, ten-notch bar; it sends only changes, only to the
-// players it shows.
-// vanilla: ServerBossEvent
 type bossBar struct {
 	out      Bar
 	wire     uuid.UUID

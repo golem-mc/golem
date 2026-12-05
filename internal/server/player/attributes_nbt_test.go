@@ -51,7 +51,6 @@ func TestAttributesLoadNumericTagsAndSaveQualifiedIDs(t *testing.T) {
 	}
 }
 
-// vanilla: AttributeMap.getInstance, pack, apply
 func TestSavePlayerIncludesOnlyInstantiatedAttributes(t *testing.T) {
 	t.Parallel()
 	var a Attributes
@@ -74,7 +73,6 @@ func TestSavePlayerIncludesOnlyInstantiatedAttributes(t *testing.T) {
 		nbt.Compound{"id": nbt.String("minecraft:attack_speed"), "base": nbt.Double(4)},
 	}}
 	a.Load(loaded)
-	// No loaded list is needed to retain an instance loaded at its default.
 	saved := a.SavePlayer(nil)
 	if len(saved.Items) != len(startingAttributes)+4 {
 		t.Fatalf("saved attributes = %v, want the starting and four instantiated attributes", saved)
@@ -82,8 +80,6 @@ func TestSavePlayerIncludesOnlyInstantiatedAttributes(t *testing.T) {
 	checkSavedPlayerAttributeOrder(t, saved, "movement_speed entity_interaction_range armor luck oxygen_bonus block_interaction_range attack_speed")
 	var back Attributes
 	back.Load(*saved)
-	// Oxygen bonus and block reach share a bucket. Loading the packed list
-	// instantiates oxygen bonus first, reversing their traversal order.
 	checkSavedPlayerAttributeOrder(t, back.SavePlayer(saved), "movement_speed entity_interaction_range armor luck block_interaction_range oxygen_bonus attack_speed")
 	if back.Base(registry.AttributeArmor) != 5 {
 		t.Error("changed base was lost")
@@ -107,8 +103,6 @@ func TestSavePlayerIncludesOnlyInstantiatedAttributes(t *testing.T) {
 
 func TestSavePlayerAttributeOrderAfterGrowth(t *testing.T) {
 	t.Parallel()
-	// The 25th instance grows the table. Vanilla reinserts from the old
-	// table's high buckets down, which matters for collisions after growth.
 	loaded := nbt.List{Elem: nbt.TypeCompound}
 	for id := range strings.FieldsSeq(`
 		air_drag_modifier armor armor_toughness attack_damage attack_knockback attack_speed below_name_distance

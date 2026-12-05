@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// DecodeDamageType parses a damage_type JSON file. The optional
-// death_message_type defaults to "default" and effects to "hurt".
-// vanilla: DamageType.CODEC
 func DecodeDamageType(data []byte) (registry.DamageTypeInfo, error) {
 	var raw struct {
 		MessageID        *string  `json:"message_id"`

@@ -10,17 +10,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A bundle's click path: instead of trading places, a left click takes the
-// stack in and a right click gives a stored stack back.
-// vanilla: BundleItem.overrideStackedOnOther, overrideOtherStackedOnMe
-
-// isBundle reports whether the stack is one of the bundles.
 func isBundle(stack protocol.ItemStack) bool {
 	return rules.IsBundle(stack.ItemID)
 }
 
-// bundleMaxAdd is how many items of the given weight fit in a bundle already
-// holding weight. vanilla: BundleContents.Mutable.getMaxAmountToAdd
 func bundleMaxAdd(weight, itemWeight *big.Rat) int32 {
 	left := new(big.Rat).Sub(big.NewRat(1, 1), weight)
 	if itemWeight.Sign() <= 0 || left.Sign() <= 0 {
@@ -30,10 +23,6 @@ func bundleMaxAdd(weight, itemWeight *big.Rat) int32 {
 	return int32(new(big.Int).Quo(q.Num(), q.Denom()).Int64())
 }
 
-// bundleInsert inserts what fits, merging onto a same-stack entry when the
-// item stacks and otherwise prepending a new entry. It returns the items and
-// the count inserted.
-// vanilla: BundleContents.Mutable.tryInsert
 func bundleInsert(items []protocol.ItemStack, stack protocol.ItemStack) ([]protocol.ItemStack, int32) {
 	itemWeight, ok := rules.BundleItemWeight(stack)
 	if !ok || !rules.BundleAccepts(stack) {
@@ -61,10 +50,6 @@ func bundleInsert(items []protocol.ItemStack, stack protocol.ItemStack) ([]proto
 	return append([]protocol.ItemStack{entry}, items...), amount
 }
 
-// bundleStackedOnOther handles a held bundle: a left click on a stack takes
-// what fits, a right click on an empty slot puts a stored stack there. It
-// reports whether the bundle handled the click.
-// vanilla: BundleItem.overrideStackedOnOther
 func bundleStackedOnOther(s *Session, view View, inv *player.Inventory, button, slot int32, creative bool, xpLevel int32, outcome *Outcome) bool {
 	if !isBundle(s.Carried) || s.Carried.Removes(protocol.DataComponentBundleContents) {
 		return false
@@ -75,20 +60,16 @@ func bundleStackedOnOther(s *Session, view View, inv *player.Inventory, button, 
 		if other.Empty() {
 			return false
 		}
-		// vanilla: Slot.tryRemove mayPickup
 		if !mayPickup(view, inv, slot, creative, xpLevel) {
 			outcome.BundleSounds = append(outcome.BundleSounds, registry.SoundItemBundleInsertFail)
 			return true
 		}
 		itemWeight, ok := rules.BundleItemWeight(other)
-		// A bundle refusing the stack, or full, leaves both in place rather
-		// than trading; the click is still the bundle's.
 		if !ok || !rules.BundleAccepts(other) {
 			outcome.BundleSounds = append(outcome.BundleSounds, registry.SoundItemBundleInsertFail)
 			return true
 		}
 		amount := min(other.Count, bundleMaxAdd(rules.BundleItemsWeight(s.Carried.BundleContents()), itemWeight))
-		// vanilla: Slot.tryRemove refuses a partial take without allowModification.
 		if amount < other.Count && !view.placeable(slot, other) {
 			amount = 0
 		}
@@ -110,13 +91,9 @@ func bundleStackedOnOther(s *Session, view View, inv *player.Inventory, button, 
 		if len(items) == 0 {
 			return true
 		}
-		// A bundle on the cursor never carries a selection: the packet only
-		// names a window slot.
 		item := items[0]
 		rest := slices.Delete(slices.Clone(items), 0, 1)
 		s.Carried.SetBundleContents(rest)
-		// What the slot will not hold goes back into the bundle, the
-		// remainder safeInsert hands back.
 		if left := insertIntoSlot(view, inv, slot, item, outcome); !left.Empty() {
 			rest, _ = bundleInsert(rest, left)
 			s.Carried.SetBundleContents(rest)
@@ -128,10 +105,6 @@ func bundleStackedOnOther(s *Session, view View, inv *player.Inventory, button, 
 	return false
 }
 
-// bundleOtherStackedOnMe handles a clicked bundle: a left click with a
-// held stack puts it in, a right click with an empty cursor takes a stored
-// stack out. It reports whether the bundle handled the click.
-// vanilla: BundleItem.overrideOtherStackedOnMe
 func bundleOtherStackedOnMe(s *Session, view View, inv *player.Inventory, button, slot int32, creative bool, xpLevel int32, outcome *Outcome) bool {
 	bundle := view.Stack(inv, slot)
 	if !isBundle(bundle) || bundle.Removes(protocol.DataComponentBundleContents) {
@@ -140,12 +113,9 @@ func bundleOtherStackedOnMe(s *Session, view View, inv *player.Inventory, button
 	switch button {
 	case 0:
 		if s.Carried.Empty() {
-			// Left-clicking a bundle with an empty cursor picks it up like
-			// any other stack, dropping its own scroll position with it.
 			s.clearBundleSelectionAt(slot)
 			return false
 		}
-		// vanilla: Slot.allowModification
 		if !mayPickup(view, inv, slot, creative, xpLevel) || !view.placeable(slot, bundle) {
 			outcome.BundleSounds = append(outcome.BundleSounds, registry.SoundItemBundleInsertFail)
 			return true
@@ -188,8 +158,6 @@ func bundleOtherStackedOnMe(s *Session, view View, inv *player.Inventory, button
 	return false
 }
 
-// insertIntoSlot puts what the empty slot takes of stack, returning the
-// rest: vanilla's safeInsert minus the merge, as the slot is empty.
 func insertIntoSlot(view View, inv *player.Inventory, slot int32, stack protocol.ItemStack, outcome *Outcome) protocol.ItemStack {
 	if stack.Empty() || !view.placeable(slot, stack) {
 		return stack
@@ -202,7 +170,6 @@ func insertIntoSlot(view View, inv *player.Inventory, slot int32, stack protocol
 	return stackCount(stack, stack.Count-n)
 }
 
-// stackCount is a stack of the given count, empty once none are left.
 func stackCount(stack protocol.ItemStack, count int32) protocol.ItemStack {
 	if count <= 0 {
 		return protocol.ItemStack{}

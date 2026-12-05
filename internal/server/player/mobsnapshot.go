@@ -2,7 +2,6 @@ package player
 
 import "github.com/golem-mc/golem/registry"
 
-// MobSnapshot holds the player state mob goals and physics read each tick.
 type MobSnapshot struct {
 	Position      Position
 	Velocity      Velocity
@@ -15,7 +14,6 @@ type MobSnapshot struct {
 	Invisible, Slowed, Poisoned, Weakened, Hero bool
 }
 
-// MobSnapshot reads player state and equipment under their shared read lock.
 func (p *Player) MobSnapshot() MobSnapshot {
 	p.mu.RLock()
 	defer p.mu.RUnlock()

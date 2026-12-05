@@ -1,4 +1,3 @@
-// Package dragonfight steps the End crystal respawn ritual without server locks or packets.
 package dragonfight
 
 import (
@@ -7,27 +6,22 @@ import (
 	"github.com/google/uuid"
 )
 
-// Ritual is the saved stage, clock and participating crystal identities.
 type Ritual struct {
 	Stage    string
 	Time     int
 	Crystals []uuid.UUID
 }
 
-// Effects describes the changes requested by one ritual tick.
 type Effects struct {
 	Beam          *[3]int32
 	Event, Finish bool
-	Spike         int // -1 when no spike is rebuilt
+	Spike         int
 }
 
-// Start begins the ritual with the crystals found on the podium rim.
 func (r *Ritual) Start(ids []uuid.UUID) { r.Stage, r.Time, r.Crystals = "start", 0, ids }
 
-// Abort clears the saved ritual.
 func (r *Ritual) Abort() { *r = Ritual{} }
 
-// Step advances one tick. vanilla: DragonRespawnStage
 func (r *Ritual) Step(seed int64) Effects {
 	fx := Effects{Spike: -1}
 	t := r.Time
@@ -69,7 +63,6 @@ func (r *Ritual) Step(seed int64) Effects {
 	return fx
 }
 
-// Load restores the ritual from the fight compound.
 func (r *Ritual) Load(data nbt.Compound) {
 	r.Abort()
 	stage, _ := nbt.Get[nbt.String](data, "respawn_stage")
@@ -85,7 +78,6 @@ func (r *Ritual) Load(data nbt.Compound) {
 	}
 }
 
-// Save writes the ritual fields into the fight compound.
 func (r *Ritual) Save(data nbt.Compound) {
 	data["respawn_time"] = nbt.Int(r.Time)
 	delete(data, "respawn_stage")

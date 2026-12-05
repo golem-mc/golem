@@ -7,13 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// The anvil's double click: the result is gathered from like any other
-// slot, but the result slot takes nothing, so a take from it is the whole
-// result or nothing - vanilla: Slot.tryRemove's allowModification. These
-// drive the mode 6 click over an anvil whose result is five named dirt.
-
-// namedDirt is count dirt under a custom name, the stack a rename makes of
-// it.
 func namedDirt(t *testing.T, name string, count int32) protocol.ItemStack {
 	t.Helper()
 	stack := protocol.ItemStack{ItemID: itemID(t, "minecraft:dirt"), Count: count}
@@ -22,8 +15,6 @@ func namedDirt(t *testing.T, name string, count int32) protocol.ItemStack {
 	return stack
 }
 
-// anvilCollectView is the anvil that renames five plain dirt to "Bar", the
-// result slot holding the stack the window recomputed.
 func anvilCollectView(t *testing.T) View {
 	t.Helper()
 	base := protocol.ItemStack{ItemID: itemID(t, "minecraft:dirt"), Count: 5}
@@ -34,11 +25,6 @@ func anvilCollectView(t *testing.T) View {
 	}
 }
 
-// TestAnAnvilCollectTakesTheWholeResultOrNothing checks the result slot's
-// part of a double click: a cursor of the same named dirt is only topped up
-// when it has room for the whole five, and a cursor with a single slot of
-// room for them is refused rather than given a part-take - Slot.tryRemove
-// refuses a partial take from a slot that cannot be placed into.
 func TestAnAnvilCollectTakesTheWholeResultOrNothing(t *testing.T) {
 	t.Run("no room for the whole result", func(t *testing.T) {
 		view := anvilCollectView(t)

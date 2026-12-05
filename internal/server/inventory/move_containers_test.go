@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// TestContainerWindowKindsMatchVanilla checks the shapes of the window kinds
-// the containers this server serves open: which menu the Open Screen packet
-// names them with, where the player's own things begin within their slot
-// numbering, and the title the vanilla server gives them.
 func TestContainerWindowKindsMatchVanilla(t *testing.T) {
 	for kind, want := range map[Kind]Layout{
 		KindBarrel:     {Menu: protocol.MenuGeneric9x3, InvBase: 27, Title: "container.barrel"},
@@ -32,9 +28,6 @@ func TestContainerWindowKindsMatchVanilla(t *testing.T) {
 	}
 }
 
-// TestShulkerRefusesShulkerInShulker checks the one rule the shulker box's
-// window adds: a shulker box item may not rest in any of the box's own
-// twenty-seven slots. The player's own slots take them as ever.
 func TestShulkerRefusesShulkerInShulker(t *testing.T) {
 	shulker := protocol.ItemStack{ItemID: itemID(t, "minecraft:shulker_box"), Count: 1}
 	view := View{Kind: KindShulker, ID: 1, Entity: make(slots, 27)}
@@ -52,15 +45,11 @@ func TestShulkerRefusesShulkerInShulker(t *testing.T) {
 		t.Error("a shulker box window refuses stone, want it in")
 	}
 
-	// The vanilla rule is about the box's own slots, so a barrel takes a
-	// shulker box.
 	barrel := View{Kind: KindBarrel, ID: 1, Entity: make(slots, 27)}
 	if !barrel.placeable(0, shulker) {
 		t.Error("a barrel window refuses a shulker box, want it in")
 	}
 
-	// And the rule reaches the shift-click: a shulker box shift-clicked
-	// from the player's things into a shulker box stays where it was.
 	inv := &player.Inventory{}
 	inv.Set(player.MainSlot, shulker)
 	var outcome Outcome

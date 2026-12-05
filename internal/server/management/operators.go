@@ -6,16 +6,12 @@ import (
 	"slices"
 )
 
-// operatorIn is a request's operator: level and bypass may be missing.
-// vanilla: OperatorService.OperatorDto
 type operatorIn struct {
 	Player playerIn
 	Level  *int
 	Bypass *bool
 }
 
-// operatorOut is an operator a response or notification carries, always
-// with all three fields.
 type operatorOut struct {
 	Player playerOut `json:"player"`
 	Level  int       `json:"permissionLevel"`
@@ -26,8 +22,6 @@ func operatorOutOf(op Operator) operatorOut {
 	return operatorOut{playerOut{op.Profile.UUID, op.Profile.Name}, op.Level, op.BypassesPlayerLimit}
 }
 
-// decodeOperator decodes OperatorDto.CODEC. The level is clamped to 0-4.
-// vanilla: PermissionLevel.INT_CODEC (ByIdMap, CLAMP)
 func decodeOperator(raw json.RawMessage) (operatorIn, error) {
 	var op operatorIn
 	obj, err := jsonObject(raw)
@@ -57,8 +51,6 @@ func decodeOperator(raw json.RawMessage) (operatorIn, error) {
 	return op, err
 }
 
-// operatorMethods are the operator service's methods.
-// vanilla: IncomingRpcMethods.registerOperatorService, OperatorService
 func (s *Server) operatorMethods(m map[string]method) {
 	m["minecraft:operators"] = method{run: func(*conn, json.RawMessage) (any, error) {
 		return s.operators(), nil
@@ -73,7 +65,6 @@ func (s *Server) operatorMethods(m map[string]method) {
 	}}
 }
 
-// operators is the operator list in file order.
 func (s *Server) operators() []operatorOut {
 	ops := s.host.Operators()
 	out := make([]operatorOut, len(ops))
@@ -83,11 +74,6 @@ func (s *Server) operators() []operatorOut {
 	return out
 }
 
-// resolveOperators decodes an [operator] param and resolves each player,
-// filling a missing level with op-permission-level and a missing bypass flag
-// with false, or with the player's current one when keepBypass is set (add
-// keeps it; set deops first, so it is lost). vanilla: OperatorService,
-// PlayerList.op
 func (s *Server) resolveOperators(raw json.RawMessage, keepBypass bool) ([]Operator, error) {
 	in, err := decodeList(raw, decodeOperator)
 	if err != nil {
@@ -138,8 +124,6 @@ func (s *Server) operatorsRemove(c *conn, p json.RawMessage) (any, error) {
 	return s.operators(), nil
 }
 
-// operatorsSet deops the entries the final list lacks, then ops the new
-// ones; entries compare by id, name, level and bypass flag.
 func (s *Server) operatorsSet(c *conn, p json.RawMessage) (any, error) {
 	final, err := s.resolveOperators(p, false)
 	if err != nil {

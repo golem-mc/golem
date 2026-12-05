@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// allowlistMethods are the allowlist service's methods.
-// vanilla: IncomingRpcMethods.registerAllowListService, AllowlistService
 func (s *Server) allowlistMethods(m map[string]method) {
 	m["minecraft:allowlist"] = method{run: func(*conn, json.RawMessage) (any, error) {
 		return s.allowlist(), nil
@@ -23,7 +21,6 @@ func (s *Server) allowlistMethods(m map[string]method) {
 	}}
 }
 
-// allowlist is the white-list as players, in file order.
 func (s *Server) allowlist() []playerOut {
 	list := s.host.Allowlist()
 	out := make([]playerOut, len(list))
@@ -58,8 +55,6 @@ func (s *Server) allowlistRemove(c *conn, p json.RawMessage) (any, error) {
 	return s.allowlist(), nil
 }
 
-// allowlistSet removes the entries the final list lacks, then adds the new
-// ones; entries compare by id and name, as vanilla's NameAndId does.
 func (s *Server) allowlistSet(c *conn, p json.RawMessage) (any, error) {
 	final, err := s.resolvePlayers(p)
 	if err != nil {
@@ -82,7 +77,6 @@ func (s *Server) allowlistSet(c *conn, p json.RawMessage) (any, error) {
 	return s.allowlist(), nil
 }
 
-// containsUser reports whether list holds p's id and name.
 func containsUser(list []player.Profile, p player.Profile) bool {
 	return slices.ContainsFunc(list, func(q player.Profile) bool { return q.UUID == p.UUID && q.Name == p.Name })
 }
