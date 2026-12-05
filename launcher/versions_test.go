@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// A package two levels below its module resolves in about one proxy delay:
-// the candidate paths are asked together, not one after another.
 func TestPluginModuleAsksCandidatesConcurrently(t *testing.T) {
 	f := newFixture(t, "")
 	f.publish("example.com/mono", "v1.0.0", "", map[string]string{"mono.go": "package mono\n"})
@@ -24,8 +22,6 @@ func TestPluginModuleAsksCandidatesConcurrently(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("GOPROXY", srv.URL)
 
-	// One candidate alone costs a few requests, so the yardstick is one
-	// query, not the delay.
 	one := time.Now()
 	if _, err := (&launcher{}).queryModule(context.Background(), "example.com/mono/sub@latest"); err != nil {
 		t.Fatal(err)
@@ -42,7 +38,6 @@ func TestPluginModuleAsksCandidatesConcurrently(t *testing.T) {
 	if mod != "example.com/mono/sub" || v != "v1.1.0" {
 		t.Errorf("pluginModule = %s@%s, want example.com/mono/sub@v1.1.0", mod, v)
 	}
-	// Asked one after another it would be three queries.
 	if took >= 2*single {
 		t.Errorf("took %v, one query takes %v", took, single)
 	}

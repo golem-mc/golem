@@ -19,7 +19,6 @@ func init() {
 	})
 }
 
-// vanilla: FossilFeatures.bootstrap
 var featureTemplateFiles = func() []string {
 	out := []string{
 		"minecraft/worldgen/processor_list/fossil_rot.json",
@@ -33,7 +32,6 @@ var featureTemplateFiles = func() []string {
 			}
 		}
 	}
-	// vanilla: MiscOverworldFeatures.bootstrap
 	for _, size := range []struct {
 		name string
 		n    int
@@ -42,9 +40,7 @@ var featureTemplateFiles = func() []string {
 			out = append(out, fmt.Sprintf("minecraft/structure/spring/sulfur_spring_%s_%d.nbt", size.name, i))
 		}
 	}
-	// The desert_well feature's data.
 	out = append(out, "minecraft/structure/desert_well/well.nbt", "minecraft/structure/desert_well/suspicious_sand.nbt")
-	// The always_pass test's structure. vanilla: GameTestInstances.bootstrap
 	out = append(out, "minecraft/structure/empty.nbt")
 	return out
 }()
@@ -70,7 +66,6 @@ func runFeatureTemplates(e *env) error {
 				return err
 			}
 		}
-		// Templates are already gzip-compressed; a zero time makes this stable.
 		method := zip.Deflate
 		if strings.HasSuffix(name, ".nbt") {
 			method = zip.Store
@@ -89,7 +84,6 @@ func runFeatureTemplates(e *env) error {
 	return e.emitBytes("internal/server/world/featuretemplates.zip", out.Bytes())
 }
 
-// checkFossilProcessors stops when the data needs more than the shared parser models.
 func checkFossilProcessors(name string, b []byte) error {
 	_, err := fossilProcessors(name, b)
 	return err
@@ -136,7 +130,6 @@ func fossilProcessors(name string, b []byte) ([]byte, error) {
 					Name string `json:"Name"`
 				}
 				var block string
-				// vanilla: BlockState.FULL_CODEC encodes default states as names in 26.3.
 				if json.Unmarshal(r.Output, &block) == nil {
 					state.Name = block
 					compact = true

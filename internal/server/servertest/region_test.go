@@ -23,7 +23,6 @@ func (g *regionGenerator) Generate(c *world.Chunk) {
 }
 
 func BenchmarkCopyGeneratedRegion(b *testing.B) {
-	// The water-spawning tests join at view and simulation distance four.
 	fixture := RegionFixture{
 		Seed: 12,
 		Min:  world.ChunkPos{X: -4, Z: -4}, Max: world.ChunkPos{X: 4, Z: 4},

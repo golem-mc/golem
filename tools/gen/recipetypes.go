@@ -1,6 +1,5 @@
 package main
 
-// recipeTypes are the Go types recipes_gen.go declares ahead of its tables.
 const recipeTypes = `// Ingredient is one square (or, for a shapeless recipe, one item) of a
 // recipe: the set of item IDs that satisfy it. A lone item is a set of one;
 // a #tag becomes the items the tag collects, expanded here at generation

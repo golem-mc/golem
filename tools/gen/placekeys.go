@@ -16,8 +16,6 @@ func init() {
 	})
 }
 
-// The /place command answers differently for a key the data pack names and a
-// key it does not, so it needs the names but not the content.
 var placeSections = []struct{ variable, dir, suffix, doc string }{
 	{"FeatureKeys", "minecraft/worldgen/feature", ".json", "the features of the data pack"},
 	{"StructureKeys", "minecraft/worldgen/structure", ".json", "the structures of the data pack"},

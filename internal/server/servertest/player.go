@@ -15,12 +15,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// AdventuredStack builds the stack a creative client holds once vanilla's
-// /give has written a can_place_on or can_break onto it: the value carries
-// one predicate whose block set names the given blocks inline, the shape
-// vanilla's parser writes for {blocks:[...]}. The wire numbers the blocks
-// as minecraft:block registry IDs, which the registry table gives from the
-// names.
 func AdventuredStack(t *testing.T, item string, component int32, blocks ...string) protocol.ItemStack {
 	t.Helper()
 	stack := ItemStack(t, item, 1)
@@ -28,14 +22,10 @@ func AdventuredStack(t *testing.T, item string, component int32, blocks ...strin
 	return stack
 }
 
-// AdventureComponentRaw writes the raw component itself, so a test can add
-// it to a stack that carries something else as well.
 func AdventureComponentRaw(t *testing.T, component int32, blocks ...string) protocol.RawComponent {
 	return protocol.RawComponent{Type: component, Data: AdventureComponentValue(t, blocks...)}
 }
 
-// AdventureComponentValue writes the component's wire value for one
-// predicate whose block set names the given blocks inline.
 func AdventureComponentValue(t *testing.T, blocks ...string) []byte {
 	t.Helper()
 	var value protocol.Buffer
@@ -56,13 +46,11 @@ func AdventureComponentValue(t *testing.T, blocks ...string) []byte {
 	return value.Bytes()
 }
 
-// MobEffect is one Update Mob Effect as the client reads it.
 type MobEffect struct {
 	Entity, Effect, Amplifier, Duration int32
 	Flags                               uint8
 }
 
-// AwaitMobEffect reads until the next Update Mob Effect.
 func (c *Client) AwaitMobEffect() MobEffect {
 	c.T.Helper()
 	r := protocol.NewReader(c.AwaitPlay(protocol.IDPlayUpdateMobEffect))
@@ -73,16 +61,12 @@ func (c *Client) AwaitMobEffect() MobEffect {
 	return got
 }
 
-// AwaitRemoveMobEffect reads until the next Remove Mob Effect and returns
-// the entity and the effect.
 func (c *Client) AwaitRemoveMobEffect() (int32, int32) {
 	c.T.Helper()
 	r := protocol.NewReader(c.AwaitPlay(protocol.IDPlayRemoveMobEffect))
 	return r.ReadVarInt(), r.ReadVarInt()
 }
 
-// AwaitEffectParticles reads metadata until one for the entity carries the
-// effect particles entry, and returns its particles as (type, colour).
 func (c *Client) AwaitEffectParticles(entityID int32) [][2]int32 {
 	c.T.Helper()
 	deadline := time.Now().Add(ExpectTimeout)
@@ -97,11 +81,6 @@ func (c *Client) AwaitEffectParticles(entityID int32) [][2]int32 {
 	return nil
 }
 
-// EnterWorldSeeingPlayerFlags runs the join sequence the way EnterWorld does,
-// returning the shared-flags byte from the spawn metadata a join shows for the
-// other player already in the world. The bodies of those already here come
-// before the chunks, so the bits a late watcher draws them with are read on
-// the way.
 func (c *Client) EnterWorldSeeingPlayerFlags() uint8 {
 	c.T.Helper()
 	var entityID int32
@@ -135,9 +114,6 @@ func (c *Client) EnterWorldSeeingPlayerFlags() uint8 {
 	return flags
 }
 
-// AwaitEntityFlags reads Entity Metadata packets until one for the entity
-// carries the shared-flags field, and returns that byte. The other entries
-// such a packet holds, the effect particles above all, are stepped over.
 func (c *Client) AwaitEntityFlags(entityID int32) uint8 {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -156,8 +132,6 @@ func (c *Client) AwaitEntityFlags(entityID int32) uint8 {
 	return 0
 }
 
-// ReadEntityFlags reads a metadata array for the shared-flags byte at index
-// 0, reporting false when the array carries no flags entry.
 func ReadEntityFlags(r *protocol.Reader) (uint8, bool) {
 	m, ok := ReadMetadata(r)
 	e := MetaOf(m, protocol.MetadataIndexEntityFlags)
@@ -167,8 +141,6 @@ func ReadEntityFlags(r *protocol.Reader) (uint8, bool) {
 	return e.ByteVal, ok
 }
 
-// HealthReports collects every Set Health that arrives, as a helper for the
-// tests that step ticks by hand and count the tells between them.
 func (c *Client) HealthReports() []float32 {
 	c.T.Helper()
 	var healths []float32
@@ -180,8 +152,6 @@ func (c *Client) HealthReports() []float32 {
 	return healths
 }
 
-// PerformRespawn asks the server to respawn the dead player, the packet the
-// client's death screen sends.
 func (c *Client) PerformRespawn() {
 	c.T.Helper()
 	c.Send(protocol.IDPlayClientCommandIn, func(b *protocol.Buffer) {
@@ -189,9 +159,6 @@ func (c *Client) PerformRespawn() {
 	})
 }
 
-// ExpectRespawnThroughTeleport reads the packets a respawn sends until the
-// Synchronize Player Position that puts the body down, reporting where it
-// lands and whether the no-respawn-block game event came with it.
 func (c *Client) ExpectRespawnThroughTeleport() (player.Position, bool) {
 	c.T.Helper()
 	var pos player.Position
@@ -225,9 +192,6 @@ func (c *Client) ExpectRespawnThroughTeleport() (player.Position, bool) {
 	return pos, sawNoBlock
 }
 
-// KillAndRespawn kills the player and reads the death sequence and the
-// respawn's packets through to the teleport, returning where the body lands
-// and whether the no-respawn-block game event came with it.
 func KillAndRespawn(t *testing.T, c *Client, entityID int32, name string) (player.Position, bool) {
 	t.Helper()
 	c.ChatCommand("kill")
@@ -239,8 +203,6 @@ func KillAndRespawn(t *testing.T, c *Client, entityID int32, name string) (playe
 	return c.ExpectRespawnThroughTeleport()
 }
 
-// StandABedAndSetTheSpawn stands a red bed facing south and clicks it by day,
-// where the spawn point is set and the sleep refused.
 func StandABedAndSetTheSpawn(t *testing.T, srv *server.Server, c *Client) {
 	t.Helper()
 	if !srv.SetBlock(5, 64, 0, BedStateName("red", "foot", "south")) ||
@@ -254,27 +216,16 @@ func StandABedAndSetTheSpawn(t *testing.T, srv *server.Server, c *Client) {
 	c.ExpectSystemChat("block.minecraft.bed.no_sleep", true)
 }
 
-// Midnight and noon are the times of day the sleep tests set the paused
-// clock to: midnight is night by the sky-darkening rule the bed's can_sleep
-// reads, noon is day by it. The clock is paused wherever one is set, so a
-// main loop tick cannot move the hour between a click and what the test
-// checks.
 const (
 	TestMidnight = 18000
 	TestNoon     = 1000
 )
 
-// sleepBedHead is where the tests stand the bed's head, facing south, its
-// foot at (5,64,0): the arrangement every sleep test shares, with the
-// sleeper standing beside it or the yaw the stand-up test wants.
 const (
 	SleepBedHeadX, SleepBedHeadY, SleepBedHeadZ = 5, 64, 1
 	SleepBedFootZ                               = SleepBedHeadZ - 1
 )
 
-// StandSleepBed lays the bed the tests sleep in: the head facing south at
-// the fixed spot, its foot behind it. The placement is by hand, the way the
-// pair tests arrange theirs.
 func StandSleepBed(t *testing.T, srv *server.Server) {
 	t.Helper()
 	if !srv.SetBlock(SleepBedHeadX, SleepBedHeadY, SleepBedHeadZ, BedStateName("red", "head", "south")) ||
@@ -283,24 +234,14 @@ func StandSleepBed(t *testing.T, srv *server.Server) {
 	}
 }
 
-// SetNight pauses the clock at midnight, so the main loop cannot move the
-// hour between the click and what the test checks.
 func SetNight(t *testing.T, srv *server.Server) {
 	t.Helper()
 	srv.SetPaused(true)
 	srv.SetDayTime(TestMidnight)
 }
 
-// NoTimeSync turns the periodic Update Time off for the sleep tests: they
-// read the sleep's stream strictly in order, and the night's skip sends an
-// Update Time of its own that a periodic one would stand in for.
 func NoTimeSync(s *server.Server) { s.SetTimeSync(0) }
 
-// NextSleepPacket reads until one of the packets the sleep path and the
-// things around it speak arrives, passing over nothing else and answering
-// the keep-alives the way a client does. The sleep's own stream is short and
-// ordered, so the tests read it packet by packet rather than by hunting for
-// one kind.
 func (c *Client) NextSleepPacket() (int32, []byte) {
 	c.T.Helper()
 	for id, data := range c.Packets(ExpectTimeout) {
@@ -315,10 +256,6 @@ func (c *Client) NextSleepPacket() (int32, []byte) {
 	return 0, nil
 }
 
-// SleepMetadataView is what a Set Entity Metadata packet says about a
-// sleeping body: the flags and the pose, the sleeping position the sleeper's
-// own client moves their body into the bed on, and the skin parts. The air
-// and the hand state are read past, this server's other fields.
 type SleepMetadataView struct {
 	entityID  int32
 	flags     uint8
@@ -331,7 +268,6 @@ type SleepMetadataView struct {
 	skinParts uint8
 }
 
-// ReadSleepMetadata parses a Set Entity Metadata packet into the sleep view.
 func ReadSleepMetadata(t *testing.T, data []byte) SleepMetadataView {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -358,10 +294,6 @@ func ReadSleepMetadata(t *testing.T, data []byte) SleepMetadataView {
 	return m
 }
 
-// NextSystemChat reads the next system chat packet of the sleep's stream,
-// whatever it says, returning the payload for the caller to look into. The
-// other packets ride past — keep-alives answered, the rest discarded — the
-// way ExpectSystemChat's waiting does.
 func (c *Client) NextSystemChat() []byte {
 	c.T.Helper()
 	for {
@@ -372,12 +304,6 @@ func (c *Client) NextSystemChat() []byte {
 	}
 }
 
-// ExpectNextBlockUpdate fails unless the next packet of the sleep's stream
-// that is not a message is the block at the given position turning into the
-// named one with the given properties. The messages the messages the sleep
-// speaks around it — the spawn point's tell, the recount's word — ride past.
-// A body's metadata can land first, the queued block changes going out at
-// the tick's flush; it is kept for the read that comes next.
 func (c *Client) ExpectNextBlockUpdate(x, y, z int32, name string, want map[string]string) {
 	c.T.Helper()
 	var kept []PushedPacket
@@ -390,9 +316,6 @@ func (c *Client) ExpectNextBlockUpdate(x, y, z int32, name string, want map[stri
 		case protocol.IDPlayEntityMetadata:
 			kept = append(kept, PushedPacket{Id: id, Data: data})
 		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
-			// The use-item tail's echoes ride in front of the flush's
-			// update; the updates at other cells are kept for the reads that
-			// come next, the rest of a section's cells among them.
 			var found *BlockChange
 			for _, ch := range BlockChangesIn(c.T, id, data) {
 				if found == nil && ch.X == x && ch.Y == y && ch.Z == z {
@@ -423,8 +346,6 @@ func (c *Client) ExpectNextBlockUpdate(x, y, z int32, name string, want map[stri
 	}
 }
 
-// ExpectNextAnimation fails unless the next packet of the sleep's stream is
-// an Animate for the given entity carrying the given animation.
 func (c *Client) ExpectNextAnimation(entityID int32, animation uint8) {
 	c.T.Helper()
 	id, data := c.NextSleepPacket()
@@ -440,11 +361,6 @@ func (c *Client) ExpectNextAnimation(entityID int32, animation uint8) {
 	}
 }
 
-// ExpectNextSleepMetadata fails unless the next packet of the sleep's stream
-// that is neither a message nor a block update is a player's metadata, and
-// returns what it was changed to. The recount's word rides past, and so does
-// the bed foot's own occupied copy, the shape update the head's flip tells
-// the physics with.
 func (c *Client) ExpectNextSleepMetadata() SleepMetadataView {
 	c.T.Helper()
 	for {
@@ -460,8 +376,6 @@ func (c *Client) ExpectNextSleepMetadata() SleepMetadataView {
 	}
 }
 
-// SyncPositionView is what a Synchronize Player Position packet says: the
-// teleport it carries and the place and look it puts the body at.
 type SyncPositionView struct {
 	teleportID int32
 	X, Y, Z    float64
@@ -469,7 +383,6 @@ type SyncPositionView struct {
 	Flags      int32 // the trailing Teleport Flags
 }
 
-// ReadSyncPosition parses a Synchronize Player Position packet.
 func ReadSyncPosition(t *testing.T, data []byte) SyncPositionView {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -486,8 +399,6 @@ func ReadSyncPosition(t *testing.T, data []byte) SyncPositionView {
 	return v
 }
 
-// ExpectNextSyncPosition fails unless the next packet of the sleep's stream
-// is a Synchronize Player Position, and returns what it carried.
 func (c *Client) ExpectNextSyncPosition() SyncPositionView {
 	c.T.Helper()
 	id, data := c.NextSleepPacket()
@@ -497,8 +408,6 @@ func (c *Client) ExpectNextSyncPosition() SyncPositionView {
 	return ReadSyncPosition(c.T, data)
 }
 
-// LeaveBed sends the Player Command the wake key sends, status 0, the leave
-// bed the sleeper's own client asks for.
 func (c *Client) LeaveBed() {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerCommand, func(b *protocol.Buffer) {
@@ -508,11 +417,6 @@ func (c *Client) LeaveBed() {
 	})
 }
 
-// ExpectSleepStarted clicks the shared bed from beside it, looking the way
-// the yaw says, and reads the sleep's beginning off the stream: the head
-// taking its occupancy, the metadata the sleeper's own client moves their
-// body into the bed on. The announce the recount makes is left for the
-// caller, whose sleepers say what it should.
 func (c *Client) ExpectSleepStarted(srv *server.Server, x, z float64, yaw float32) {
 	c.T.Helper()
 	StandSleepBed(c.T, srv)
@@ -520,25 +424,14 @@ func (c *Client) ExpectSleepStarted(srv *server.Server, x, z float64, yaw float3
 	c.MoveTo(x, 64, z, yaw, 0)
 	c.Settle()
 	c.UseBlock(SleepBedHeadX, SleepBedHeadY, SleepBedHeadZ)
-	// The bed's own news: with the loop stopped they go out at once, ahead
-	// of everything; with it running they ride the flush behind the echoes,
-	// where a head cell of an echo or of the flush answers alike. The reads
-	// keep what they pass for the ones below.
 	c.ExpectNextBlockUpdate(SleepBedHeadX, SleepBedHeadY, SleepBedHeadZ,
 		"minecraft:red_bed", map[string]string{"occupied": "true"})
-	// The foot's own occupied copy, the vanilla shape update the head's
-	// flip tells the physics with.
 	c.ExpectNextBlockUpdate(SleepBedHeadX, SleepBedHeadY, SleepBedFootZ,
 		"minecraft:red_bed", map[string]string{"occupied": "true", "part": "foot"})
-	// The pose the body lies in, the metadata the sleeper's own client
-	// moves their body into the bed on.
 	c.ExpectNextSleepMetadata()
 	c.ExpectBedEchoes(SleepBedHeadX, SleepBedHeadY, SleepBedHeadZ)
 }
 
-// ExpectBedEchoes reads the use-item tail's echoes of a click on a bed's top:
-// the clicked cell and the cell over it, in either order, since the flush's
-// own copy of the clicked cell may come first.
 func (c *Client) ExpectBedEchoes(x, y, z int32) {
 	c.T.Helper()
 	var head, above bool
@@ -552,8 +445,6 @@ func (c *Client) ExpectBedEchoes(x, y, z int32) {
 	}
 }
 
-// ExpectSleepMetadata reads the sleeping body's metadata off the stream and
-// checks it names the shared bed's head, the pose it lies in with it.
 func (c *Client) ExpectSleepMetadata() {
 	c.T.Helper()
 	m := c.ExpectNextSleepMetadata()
@@ -569,11 +460,6 @@ func (c *Client) ExpectSleepMetadata() {
 	}
 }
 
-// SleepPosesBeforeSettle collects the poses the sleeper's metadata names
-// from the stream as it stands, running to the settle ping's answer and a
-// little past it: the answer is written where it is asked for, while what
-// the wake queued rides its own way out, so the last pose may still be in
-// the air when the answer lands.
 func (c *Client) SleepPosesBeforeSettle(entityID int32) (poses []int32) {
 	c.T.Helper()
 	see := func(id int32, data []byte) bool {
@@ -597,9 +483,6 @@ func (c *Client) SleepPosesBeforeSettle(entityID int32) (poses []int32) {
 	return poses
 }
 
-// ExpectNoArrowish drains the traffic owed to this client up to the answer to
-// a ping, failing on any spawn of the arrow type: the arrow a draw that was
-// not dropped would fire.
 func (c *Client) ExpectNoArrowish() {
 	c.T.Helper()
 	c.SettleAndCollect(func(id int32, data []byte) {
@@ -620,28 +503,17 @@ var burialNoise = Background.Or(BlockChanges).Or(ChunkStream).Or(EntityMoves).Wi
 	protocol.IDPlaySystemChat, protocol.IDPlayEntityMetadata, protocol.IDPlaySetEntityMotion,
 	protocol.IDPlaySpawnEntity, protocol.IDPlayRemoveEntities, protocol.IDPlayEntityEquipment)
 
-// ExpectBodyDamage reads the next Damage Event and checks whose body the
-// damage landed on and what hurt it — the buried mob's version of the
-// survival tests' ExpectDamageEvent, tolerant of the mob's own traffic.
 func (c *Client) ExpectBodyDamage(victimID int32, damageType any) {
 	c.T.Helper()
 	c.checkDamage(c.ExpectSkipping(protocol.IDPlayDamageEvent, burialNoise), victimID, damageType, 0)
 }
 
-// GameModeNames are the four modes in the order the protocol numbers them,
-// which is also the order the /gamemode argument accepts them in.
 var GameModeNames = []string{"survival", "creative", "adventure", "spectator"}
 
-// GameModeName reports the name of the mode the test means, for the
-// translation keys the /gamemode feedback and the death messages carry.
 func GameModeName(mode uint8) string {
 	return GameModeNames[mode]
 }
 
-// EnterWorldAs runs the join sequence the way EnterWorld does, and reports
-// this player's own entity ID from Login (play) on the way. The survival
-// state and the dead body a respawn clears are all about that ID, so the
-// tests for them need it.
 func (c *Client) EnterWorldAs(name string) int32 {
 	c.T.Helper()
 	entityID := c.EnterWorldLoading(name)
@@ -649,9 +521,6 @@ func (c *Client) EnterWorldAs(name string) int32 {
 	return entityID
 }
 
-// EnterWorldLoading is enterWorldAs without the end of it: the join
-// sequence read through, and the client still behind its loading screen,
-// not having sent Player Loaded.
 func (c *Client) EnterWorldLoading(name string) int32 {
 	c.T.Helper()
 	var entityID int32
@@ -667,10 +536,6 @@ func (c *Client) EnterWorldLoading(name string) int32 {
 	return entityID
 }
 
-// MoveToGround sends one movement step the way a client reports one, with the
-// on-ground flag under the test's control. The server reads the fall distance
-// out of these steps' vertical deltas and the flag, which is the whole of how
-// it sees a fall.
 func (c *Client) MoveToGround(x, y, z float64, onGround bool) {
 	c.T.Helper()
 	var flags uint8
@@ -687,10 +552,6 @@ func (c *Client) MoveToGround(x, y, z float64, onGround bool) {
 	})
 }
 
-// StartDigging sends a Player Action reporting the start of a dig, which is
-// the packet a client sends the moment its player begins hacking at a block.
-// Creative breaks on this packet; survival holds out for the
-// finished-digging one that follows.
 func (c *Client) StartDigging(x, y, z int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
@@ -701,14 +562,12 @@ func (c *Client) StartDigging(x, y, z int32) {
 	})
 }
 
-// HealthReport is what one Set Health packet carries.
 type HealthReport struct {
 	Health     float32
 	Food       int32
 	Saturation float32
 }
 
-// ExpectHealth reads the next Set Health packet and what it says.
 func (c *Client) ExpectHealth() HealthReport {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectSurvival(protocol.IDPlaySetHealth))
@@ -725,21 +584,11 @@ func (c *Client) ExpectHealth() HealthReport {
 var survivalNoise = Background.Or(ChunkStream).Or(EntityMoves).Or(BlockChanges).With(
 	protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent)
 
-// ExpectSurvival reads packets until it finds the one the test asked for,
-// answering keep-alives and skipping the background traffic that reaches any
-// client between the ones a survival test cares about: the time sync, the
-// movements of the players it can see, and the chunks, light and block
-// updates the world causes around them. Unlike the packets this file is
-// about, none of those are worth failing a test over on arrival.
 func (c *Client) ExpectSurvival(packetID int32) []byte {
 	c.T.Helper()
 	return c.ExpectSkipping(packetID, survivalNoise)
 }
 
-// ExpectDamageEvent reads the next Damage Event and checks whose body the
-// damage landed on, what hurt them, and which entity the trouble came
-// through. The cause is the attacker's entity ID plus one, zero meaning
-// nobody; the direct source is the same here.
 func (c *Client) ExpectDamageEvent(victimID int32, damageType any, causeID int32) {
 	c.T.Helper()
 	c.checkDamage(c.ExpectSurvival(protocol.IDPlayDamageEvent), victimID, damageType, causeID)
@@ -768,9 +617,6 @@ func (c *Client) checkDamage(data []byte, victimID int32, damageType any, causeI
 	}
 }
 
-// ExpectHurtAnimation reads the next Hurt Animation and checks whose body it
-// bends. Its yaw, the blow's direction relative to the victim's facing, is
-// not checked.
 func (c *Client) ExpectHurtAnimation(victimID int32) {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectSurvival(protocol.IDPlayHurtAnimation))
@@ -782,9 +628,6 @@ func (c *Client) ExpectHurtAnimation(victimID int32) {
 	}
 }
 
-// ExpectDeathMessage reads the next System Chat packet — the server speaking,
-// not a player — and compares it against the message a death is announced
-// with.
 func (c *Client) ExpectDeathMessage(message protocol.Text) {
 	c.T.Helper()
 	var want protocol.Buffer
@@ -796,8 +639,6 @@ func (c *Client) ExpectDeathMessage(message protocol.Text) {
 	}
 }
 
-// ExpectCombatDeath reads the Combat Death that puts a player on the respawn
-// screen, and checks it describes this player and this cause of death.
 func (c *Client) ExpectCombatDeath(entityID int32, message protocol.Text) {
 	c.T.Helper()
 	var want protocol.Buffer
@@ -809,8 +650,6 @@ func (c *Client) ExpectCombatDeath(entityID int32, message protocol.Text) {
 	}
 }
 
-// ExpectEntityEvent reads the next Entity Event and checks which entity it
-// was played on and which animation it triggered.
 func (c *Client) ExpectEntityEvent(entityID int32, status uint8) {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectSurvival(protocol.IDPlayEntityEvent))
@@ -825,9 +664,6 @@ func (c *Client) ExpectEntityEvent(entityID int32, status uint8) {
 	}
 }
 
-// ExpectDeathMetadata reads the entity-data half of a death a watcher is
-// told: the health reaching zero, which is what makes a client tip the body
-// over and turn it red. It shares the death event's recipients.
 func (c *Client) ExpectDeathMetadata(corpseID int32) {
 	c.T.Helper()
 	entity, health, hasHealth := PlayerMetadataHealth(c.ExpectSurvival(protocol.IDPlayEntityMetadata))
@@ -839,8 +675,6 @@ func (c *Client) ExpectDeathMetadata(corpseID int32) {
 	}
 }
 
-// PlayerMetadataHealth reads a player's Set Entity Metadata payload and
-// reports whose body it describes and the health in it, if present.
 func PlayerMetadataHealth(data []byte) (entity int32, health float32, hasHealth bool) {
 	r := protocol.NewReader(data)
 	entity = r.ReadVarInt()
@@ -851,9 +685,6 @@ func PlayerMetadataHealth(data []byte) (entity int32, health float32, hasHealth 
 	return entity, 0, false
 }
 
-// ExpectEventOn reads until an Entity Event names this entity with this
-// status, stepping over whatever else arrives on the way. It returns the
-// packet's raw bytes, for the checks that read further into one.
 func (c *Client) ExpectEventOn(entityID int32, status uint8) []byte {
 	c.T.Helper()
 	for packetID, data := range c.Packets(10 * time.Second) {
@@ -874,10 +705,6 @@ func (c *Client) ExpectEventOn(entityID int32, status uint8) []byte {
 	return nil
 }
 
-// ExpectGameModeUpdateIn parses a Player Info Update packet the test already
-// holds — the read must not fetch another, the packet is here — and checks it
-// carries one Update Game Mode action naming the given player in the given
-// mode.
 func ExpectGameModeUpdateIn(t *testing.T, data []byte, playerUUID uuid.UUID, mode uint8) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -898,10 +725,6 @@ func ExpectGameModeUpdateIn(t *testing.T, data []byte, playerUUID uuid.UUID, mod
 	}
 }
 
-// AbilityFlagsFor is the Player Abilities flags a game mode grants, in the
-// shape a /gamemode leaves them: creative players cannot be hurt, may fly and
-// break in one click; spectators cannot be hurt, fly always, and cannot
-// land; survivors and adventurers get nothing.
 func AbilityFlagsFor(mode uint8) int8 {
 	switch mode {
 	case protocol.GameModeCreative:
@@ -918,12 +741,6 @@ var modeNoise = Background.Or(ChunkLoad).Or(EntityMoves).Or(BlockChanges).With(
 	protocol.IDPlayEntityEvent, protocol.IDPlayEntityMetadata, protocol.IDPlayRemoveEntities,
 	protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity, protocol.IDPlayWorldEvent)
 
-// ExpectModePackets reads the packets one /gamemode produces on the wire for
-// the client whose mode changed: the game event that switches the mode, the
-// abilities that come with it, and the tab-list update. Which of the three is
-// written first is the mailbox's choice rather than a promise, so this reads
-// them in whichever order they arrive. With feedback, the success message the
-// runner prompted is checked as well.
 func (c *Client) ExpectModePackets(playerUUID uuid.UUID, mode uint8, feedback bool) {
 	c.T.Helper()
 	var gotEvent, gotAbilities, gotInfo, gotChat bool
@@ -972,7 +789,6 @@ func (c *Client) ExpectModePackets(playerUUID uuid.UUID, mode uint8, feedback bo
 	c.T.Fatalf("mode change incomplete within %s", ExpectTimeout)
 }
 
-// EqualStrings compares two slices the way a test wants to.
 func EqualStrings(got, want []string) bool {
 	if len(got) != len(want) {
 		return false
@@ -985,8 +801,6 @@ func EqualStrings(got, want []string) bool {
 	return true
 }
 
-// FallSix runs the six-block fall a client reports: down through the air and
-// onto the ground, then a settle so the server has acted on every step.
 func (c *Client) FallSix(x float64) {
 	c.MoveToGround(x, 70, 0.5, false)
 	c.MoveToGround(x, 67, 0.5, false)
@@ -994,8 +808,6 @@ func (c *Client) FallSix(x float64) {
 	c.Settle()
 }
 
-// ExpectEmptiedSlot reads the next Set Container Slot packet and returns the
-// slot it names, failing unless the stack it carries is an empty one.
 func ExpectEmptiedSlot(c *Client) int32 {
 	c.T.Helper()
 	data := c.ExpectSurvival(protocol.IDPlayContainerSlot)
@@ -1015,8 +827,6 @@ func ExpectEmptiedSlot(c *Client) int32 {
 	return int32(slot)
 }
 
-// WriteGzip writes data to path through a gzip layer, the way the game keeps
-// its player files.
 func WriteGzip(path string, data []byte) error {
 	file, err := os.Create(path)
 	if err != nil {
@@ -1034,8 +844,6 @@ func WriteGzip(path string, data []byte) error {
 	return file.Close()
 }
 
-// Bed is the sleeping position the metadata names.
 func (m SleepMetadataView) Bed() (x, y, z int32) { return m.sleepX, m.sleepY, m.sleepZ }
 
-// EntityID is the entity the metadata is about.
 func (m SleepMetadataView) EntityID() int32 { return m.entityID }

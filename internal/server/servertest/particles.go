@@ -2,8 +2,6 @@ package servertest
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// LevelParticles is a decoded Level Particles packet of a type without
-// options.
 type LevelParticles struct {
 	Type                   int32
 	LongDistance, Always   bool
@@ -11,19 +9,13 @@ type LevelParticles struct {
 	DX, DY, DZ             float32
 	SpeedX, SpeedY, SpeedZ float32
 	Count                  int32
-	// Randomization is 0 for DEFAULT, 1 for ALTERNATIVE.
-	Randomization int32
+	Randomization          int32
 }
 
-// ParseLevelParticles decodes a Level Particles packet of a type without
-// options; ok is false for a short or longer packet.
 func ParseLevelParticles(data []byte) (p LevelParticles, ok bool) {
 	return ParseLevelParticlesWith(data, nil)
 }
 
-// ParseLevelParticlesWith decodes a Level Particles packet whose type has
-// options, which readOptions consumes right after the type; ok is false for a
-// short or longer packet.
 func ParseLevelParticlesWith(data []byte, readOptions func(r *protocol.Reader)) (p LevelParticles, ok bool) {
 	r := protocol.NewReader(data)
 	p.Type = r.ReadVarInt()

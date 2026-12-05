@@ -81,8 +81,6 @@ func TestNamesByIDSortsByProtocolID(t *testing.T) {
 	}
 }
 
-// fakeJava puts a java executable on the PATH that records its arguments and
-// working directory and prints some lines.
 func fakeJava(t *testing.T, stdout string, exit int) (record string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -123,7 +121,6 @@ func TestRunJavaPutsTheServerOnTheClasspathAndRunsInAThrowawayDirectory(t *testi
 	}
 	rec, _ := os.ReadFile(record)
 	lines := strings.Split(strings.TrimSpace(string(rec)), "\n")
-	// The working directory, the quick-JVM flags, then the caller's options.
 	n := len(quickJVM)
 	if len(lines) != 6+n || !slices.Equal(lines[1:1+n], quickJVM) || lines[1+n] != "-Xmx1g" || lines[2+n] != "-cp" || lines[4+n] != source || lines[5+n] != "extra" {
 		t.Fatalf("arguments = %q", lines)

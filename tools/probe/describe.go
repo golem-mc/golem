@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// describeSystemChat parses a message the server sent on its own behalf, such
-// as the announcement that a player joined.
 func describeSystemChat(data []byte) {
 	r := protocol.NewReader(data)
 	content, raw := readComponent(data, r)
@@ -19,8 +17,6 @@ func describeSystemChat(data []byte) {
 		content, overlay, raw, r.Remaining(), r.Err())
 }
 
-// describeDisguisedChat parses an unsigned chat message, the form this
-// server relays console and command broadcasts in.
 func describeDisguisedChat(data []byte) {
 	r := protocol.NewReader(data)
 	message, raw := readComponent(data, r)
@@ -34,8 +30,6 @@ func describeDisguisedChat(data []byte) {
 		message, chatType, sender, target, raw, r.Remaining(), r.Err())
 }
 
-// describePlayerChat parses the Player Chat Message player chat and direct
-// messages are relayed in.
 func describePlayerChat(data []byte) {
 	r := protocol.NewReader(data)
 	globalIndex := r.ReadVarInt()
@@ -43,14 +37,14 @@ func describePlayerChat(data []byte) {
 	index := r.ReadVarInt()
 	signed := r.ReadBool()
 	if signed {
-		skip(r, 256) // the signature, which is not length-prefixed
+		skip(r, 256)
 	}
 	message := r.ReadString(256)
-	r.ReadI64() // timestamp
-	r.ReadI64() // salt
+	r.ReadI64()
+	r.ReadI64()
 	for range r.ReadVarInt() {
 		if r.ReadVarInt() == 0 {
-			skip(r, 256) // a previous message's signature
+			skip(r, 256)
 		}
 	}
 	unsigned := "<none>"
@@ -58,7 +52,7 @@ func describePlayerChat(data []byte) {
 		unsigned, _ = readComponent(data, r)
 	}
 	filter := r.ReadVarInt()
-	if filter == 2 { // partially filtered
+	if filter == 2 {
 		for range r.ReadVarInt() {
 			r.ReadI64()
 		}
@@ -76,16 +70,12 @@ func describePlayerChat(data []byte) {
 		filter, chatType, senderName, target, r.Remaining(), r.Err())
 }
 
-// skip consumes n bytes of a payload that carries no length of its own.
 func skip(r *protocol.Reader, n int) {
 	for range n {
 		r.ReadU8()
 	}
 }
 
-// describeCommands parses the command tree, every field and parser property
-// included, so the leftover count checks the node format and the parser
-// table rather than just the first fields.
 func describeCommands(data []byte) {
 	r := protocol.NewReader(data)
 	count := r.ReadVarInt()
@@ -102,22 +92,20 @@ nodes:
 			children = append(children, r.ReadVarInt())
 		}
 		redirect := int32(-1)
-		if flags&0x08 != 0 { // has redirect
+		if flags&0x08 != 0 {
 			redirect = r.ReadVarInt()
 		}
 		var name, props string
 		var parser int32
 		switch flags & 0x03 {
-		case 1: // literal
+		case 1:
 			name = r.ReadString(32767)
-		case 2: // argument
+		case 2:
 			name = r.ReadString(32767)
 			parser = r.ReadVarInt()
 			var ok bool
 			props, ok = readParserProperties(r, parser)
 			if !ok {
-				// An unknown parser's properties have no known end, so the
-				// rest of the packet is left unread.
 				fmt.Printf("  [%d] argument name=%q parser=%d properties=unreadable\n", i, name, parser)
 				r.Rest()
 				break nodes
@@ -142,7 +130,7 @@ nodes:
 		if props != "" {
 			line += " " + props
 		}
-		if flags&0x10 != 0 { // has suggestions type
+		if flags&0x10 != 0 {
 			line += fmt.Sprintf(" suggests=%s", r.ReadString(32767))
 		}
 		fmt.Println(line)
@@ -151,8 +139,6 @@ nodes:
 	fmt.Printf("PLAY commands root=%d leftover=%d err=%v\n", rootIndex, r.Remaining(), r.Err())
 }
 
-// describeCommandSuggestions parses a Command Suggestions Response, which
-// carries the tab completions the server offered.
 func describeCommandSuggestions(data []byte) {
 	r := protocol.NewReader(data)
 	id := r.ReadVarInt()
@@ -162,16 +148,14 @@ func describeCommandSuggestions(data []byte) {
 	matches := make([]string, 0, count)
 	for range count {
 		matches = append(matches, r.ReadString(32767))
-		if r.ReadBool() { // tooltip present
-			readComponent(data, r) // skip the NBT text component
+		if r.ReadBool() {
+			readComponent(data, r)
 		}
 	}
 	fmt.Printf("PLAY command-suggestions id=%d start=%d length=%d matches=%v leftover=%d err=%v\n",
 		id, start, length, matches, r.Remaining(), r.Err())
 }
 
-// describeLoginPlay parses Login (play) with the field order this repository
-// implements. Leftover bytes mean the layout is wrong.
 func describeLoginPlay(data []byte) {
 	r := protocol.NewReader(data)
 	entityID := r.ReadI32()
@@ -184,14 +168,14 @@ func describeLoginPlay(data []byte) {
 	maxPlayers := r.ReadVarInt()
 	viewDistance := r.ReadVarInt()
 	simulationDistance := r.ReadVarInt()
-	r.ReadBool() // reduced debug info
-	r.ReadBool() // respawn screen
-	r.ReadBool() // limited crafting
+	r.ReadBool()
+	r.ReadBool()
+	r.ReadBool()
 	dimensionType := r.ReadVarInt()
 	dimensionName := r.ReadString(32767)
-	r.ReadI64() // hashed seed
+	r.ReadI64()
 	gameMode := uint8(r.ReadVarInt())
-	prevGameMode := int8(r.ReadVarInt() - 1) // optional var int: 0 is absent
+	prevGameMode := int8(r.ReadVarInt() - 1)
 	isDebug := r.ReadBool()
 	isFlat := r.ReadBool()
 	if r.ReadBool() {
@@ -211,15 +195,12 @@ func describeLoginPlay(data []byte) {
 		portalCooldown, seaLevel, onlineMode, secureChat, r.Remaining(), r.Err())
 }
 
-// describeJoinPacket parses the smaller join packets with the layouts this// repository writes them with, so that a mismatch shows up as leftover bytes.
 func describeJoinPacket(id int32, data []byte) {
 	r := protocol.NewReader(data)
 	name := ""
 
 	switch id {
 	case protocol.IDPlaySetExperience:
-		// Its own line, since the fields are the whole of the packet and
-		// the shared tail below would only repeat them.
 		progress := r.ReadF32()
 		level := r.ReadVarInt()
 		total := r.ReadVarInt()
@@ -234,12 +215,12 @@ func describeJoinPacket(id int32, data []byte) {
 		fmt.Printf("PLAY player-info actions=%#02x players=%d\n", actions, players)
 		for range players {
 			fmt.Printf("  uuid=%s\n", r.ReadUUID())
-			if actions&0x01 != 0 { // add player
+			if actions&0x01 != 0 {
 				fmt.Printf("  name=%s\n", r.ReadString(16))
 				props := r.SkipProfileProperties()
 				fmt.Printf("  properties=%d\n", props)
 			}
-			if actions&0x02 != 0 { // initialize chat
+			if actions&0x02 != 0 {
 				if r.ReadBool() {
 					r.ReadUUID()
 					r.ReadI64()
@@ -256,9 +237,9 @@ func describeJoinPacket(id int32, data []byte) {
 			if actions&0x10 != 0 {
 				fmt.Printf("  latency=%d\n", r.ReadVarInt())
 			}
-			if actions&0x20 != 0 { // display name
+			if actions&0x20 != 0 {
 				if r.ReadBool() {
-					r.Rest() // NBT, which we cannot skip
+					r.Rest()
 					return
 				}
 			}
@@ -317,12 +298,12 @@ func describeJoinPacket(id int32, data []byte) {
 			count := r.ReadVarInt()
 			icons = fmt.Sprintf("x%d", count)
 			for range count {
-				r.ReadVarInt() // the icon's type
-				r.ReadU8()     // where it sits on the map, x and z
+				r.ReadVarInt()
 				r.ReadU8()
-				r.ReadU8() // the direction it points
+				r.ReadU8()
+				r.ReadU8()
 				if r.ReadBool() {
-					protocol.ReadText(r) // a display name, network NBT
+					protocol.ReadText(r)
 				}
 			}
 		}
@@ -339,7 +320,6 @@ func describeJoinPacket(id int32, data []byte) {
 
 	case protocol.IDPlayUnloadChunk:
 		name = "unload-chunk"
-		// Z comes first: the client reads both coordinates as one long.
 		z, x := r.ReadI32(), r.ReadI32()
 		fmt.Printf("PLAY unload-chunk x=%d z=%d\n", x, z)
 
@@ -452,8 +432,6 @@ func describeJoinPacket(id int32, data []byte) {
 	fmt.Printf("PLAY %s leftover=%d err=%v\n", name, r.Remaining(), r.Err())
 }
 
-// readIDSet reads a set of registry IDs, which is either a tag's name or an
-// inline list whose length the type carries.
 func readIDSet(r *protocol.Reader) string {
 	if t := r.ReadVarInt(); t == 0 {
 		return "tag " + r.ReadString(32767)
@@ -467,29 +445,26 @@ func readIDSet(r *protocol.Reader) string {
 	}
 }
 
-// readSlotDisplay reads one ingredient or result display, reporting whether
-// it could: an unknown type has no known length, so the packet cannot be
-// read past it.
 func readSlotDisplay(r *protocol.Reader) (string, bool) {
 	switch t := r.ReadVarInt(); t {
-	case 0: // empty
+	case 0:
 		return "empty", true
-	case 1: // any fuel
+	case 1:
 		return "fuel", true
-	case 2, 3: // potion or component-filtered display
+	case 2, 3:
 		source, ok := readSlotDisplay(r)
 		if t == 3 {
 			return fmt.Sprintf("component(%s,%d)", source, r.ReadVarInt()), ok
 		}
 		return "potion(" + source + ")", ok
-	case 4: // item
+	case 4:
 		return fmt.Sprintf("item %d", r.ReadVarInt()), true
-	case 5: // item stack
+	case 5:
 		stack, ok := r.ReadItemTemplate()
 		return fmt.Sprintf("stack(item=%d count=%d stew=%v)", stack.ItemID, stack.Count, stack.SuspiciousStewEffectsOf()), ok
-	case 6: // tag
+	case 6:
 		return readIDSet(r), true
-	case 7, 8, 9: // dye demo, smithing trim demo or crafting remainder
+	case 7, 8, 9:
 		first, ok1 := readSlotDisplay(r)
 		second, ok2 := readSlotDisplay(r)
 		if t == 8 {
@@ -499,7 +474,7 @@ func readSlotDisplay(r *protocol.Reader) (string, bool) {
 			return fmt.Sprintf("remainder(%s,%s)", first, second), ok1 && ok2
 		}
 		return fmt.Sprintf("dyed(%s,%s)", first, second), ok1 && ok2
-	case 10: // composite
+	case 10:
 		n := r.ReadVarInt()
 		parts := make([]string, 0, n)
 		for range n {
@@ -515,12 +490,10 @@ func readSlotDisplay(r *protocol.Reader) (string, bool) {
 	}
 }
 
-// readRecipeDisplay reads one recipe display, dispatched on the
-// minecraft:recipe_display registry.
 func readRecipeDisplay(r *protocol.Reader) (string, bool) {
 	read := func() (string, bool) { return readSlotDisplay(r) }
 	switch t := r.ReadVarInt(); t {
-	case 0: // crafting shapeless
+	case 0:
 		n := r.ReadVarInt()
 		parts := make([]string, 0, n)
 		for range n {
@@ -536,7 +509,7 @@ func readRecipeDisplay(r *protocol.Reader) (string, bool) {
 			return "", false
 		}
 		return fmt.Sprintf("shapeless(%s)=%s@%s", strings.Join(parts, " "), result, station), true
-	case 1: // crafting shaped
+	case 1:
 		width, height := r.ReadVarInt(), r.ReadVarInt()
 		n := r.ReadVarInt()
 		parts := make([]string, 0, n)
@@ -553,10 +526,10 @@ func readRecipeDisplay(r *protocol.Reader) (string, bool) {
 			return "", false
 		}
 		return fmt.Sprintf("shaped %dx%d(%s)=%s@%s", width, height, strings.Join(parts, " "), result, station), true
-	case 2, 3: // furnace and stonecutter
+	case 2, 3:
 		input, ok1 := read()
 		if t == 2 {
-			_, ok := read() // fuel
+			_, ok := read()
 			ok1 = ok1 && ok
 		}
 		result, ok2 := read()
@@ -568,11 +541,11 @@ func readRecipeDisplay(r *protocol.Reader) (string, bool) {
 		if t == 3 {
 			kind = "stonecutter"
 		} else {
-			r.ReadVarInt() // duration
-			r.ReadF32()    // experience
+			r.ReadVarInt()
+			r.ReadF32()
 		}
 		return fmt.Sprintf("%s(%s)=%s@%s", kind, input, result, station), true
-	case 4: // smithing: template, base and addition in, one result out
+	case 4:
 		template, ok1 := read()
 		base, ok2 := read()
 		addition, ok3 := read()
@@ -587,16 +560,10 @@ func readRecipeDisplay(r *protocol.Reader) (string, bool) {
 	}
 }
 
-// lastOrbID is the experience orb the last Spawn Entity put in the world, so
-// its metadata is described amid the mobs'.
 var lastOrbID int32
 
-// lastTNTID is the primed TNT the last Spawn Entity put in the world, so its
-// fuse and fall can be compared tick by tick.
 var lastTNTID int32
 
-// describeEntityPacket parses the packets that put other players into the world
-// and move them around, with the layouts this repository writes them with.
 func describeEntityPacket(id int32, data []byte) {
 	r := protocol.NewReader(data)
 	name := ""
@@ -703,8 +670,6 @@ func describeEntityPacket(id int32, data []byte) {
 			value := r.ReadF64()
 			mods := make([]string, 0, r.ReadVarInt())
 			for range cap(mods) {
-				// The modifier: identifier, double amount, varint operation.
-				// vanilla: AttributeModifier.STREAM_CODEC
 				name := r.ReadString(32767)
 				amount := r.ReadF64()
 				operation := r.ReadVarInt()
@@ -759,8 +724,6 @@ func describeEntityPacket(id int32, data []byte) {
 
 	case protocol.IDPlayEntityEvent:
 		name = "entity-event"
-		// The entity is an Int here, not the VarInt the rest of the play
-		// packets carry it by.
 		fmt.Printf("PLAY entity-event entity=%d status=%d", r.ReadI32(), r.ReadU8())
 
 	case protocol.IDPlayExplosion:
@@ -773,12 +736,8 @@ func describeEntityPacket(id int32, data []byte) {
 			push = fmt.Sprintf("(%.3f %.3f %.3f)", r.ReadF64(), r.ReadF64(), r.ReadF64())
 		}
 		particle := r.ReadVarInt()
-		// The blast particle and the block particles are all simple
-		// types, which carry no data of their own on the wire.
 		var sound string
 		if soundID := r.ReadVarInt(); soundID != 0 {
-			// A registry ID, which the wire carries one above the
-			// minecraft:sound_event protocol ID.
 			sound = fmt.Sprintf("%d", soundID-1)
 		} else {
 			sound = r.ReadString(32767)
@@ -789,8 +748,8 @@ func describeEntityPacket(id int32, data []byte) {
 		blocks := make([]string, 0, r.ReadVarInt())
 		for range cap(blocks) {
 			p := r.ReadVarInt()
-			r.ReadF32() // scaling
-			r.ReadF32() // speed
+			r.ReadF32()
+			r.ReadF32()
 			w := r.ReadVarInt()
 			blocks = append(blocks, fmt.Sprintf("%d/1.0/%d", p, w))
 		}
@@ -809,16 +768,12 @@ func describeEntityPacket(id int32, data []byte) {
 	case protocol.IDPlaySoundEffect:
 		name = "sound-effect"
 		if soundID := r.ReadVarInt(); soundID == 0 {
-			// An inline sound event: the name, the fixed-range flag and
-			// the range a fixed one carries.
 			soundName := r.ReadString(32767)
 			if r.ReadBool() {
 				r.ReadF32()
 			}
 			fmt.Printf("PLAY sound-effect sound=%q", soundName)
 		} else {
-			// A registry ID, which the wire carries one above the
-			// minecraft:sound_event protocol ID.
 			fmt.Printf("PLAY sound-effect sound-id=%d", soundID-1)
 		}
 		category := r.ReadVarInt()
@@ -831,9 +786,6 @@ func describeEntityPacket(id int32, data []byte) {
 	fmt.Printf("PLAY %s leftover=%d err=%v\n", name, r.Remaining(), r.Err())
 }
 
-// describeMetadata reads an entity metadata array as "index=type:value"
-// pairs. Only fixed, simple layouts are read; anything else ends the array
-// with "unreadable", since its length is unknown.
 func describeMetadata(r *protocol.Reader) string {
 	var fields []string
 	for r.Err() == nil {
@@ -853,46 +805,42 @@ func describeMetadata(r *protocol.Reader) string {
 	return " " + strings.Join(fields, " ")
 }
 
-// readMetadataValue reads one metadata value, reporting whether its type is one
-// this can find the end of.
 func readMetadataValue(r *protocol.Reader, fieldType int32) (string, bool) {
 	switch fieldType {
-	case 0: // Byte
+	case 0:
 		return fmt.Sprintf("%#02x", r.ReadU8()), true
-	case 1, 12, 14, 15, 19, 20, 35, 36, 37, 38, 42: // VarInt, and the enums stored as one
+	case 1, 12, 14, 15, 19, 20, 35, 36, 37, 38, 42:
 		return fmt.Sprintf("%d", r.ReadVarInt()), true
-	case 2: // VarLong
+	case 2:
 		return fmt.Sprintf("%d", r.ReadI64()), true
-	case 3: // Float
+	case 3:
 		return fmt.Sprintf("%.2f", r.ReadF32()), true
-	case 4: // String
+	case 4:
 		return fmt.Sprintf("%q", r.ReadString(32767)), true
-	case 8: // Boolean
+	case 8:
 		return fmt.Sprintf("%v", r.ReadBool()), true
-	case 9, 39: // Rotations, Vector3
+	case 9, 39:
 		return fmt.Sprintf("(%.2f %.2f %.2f)", r.ReadF32(), r.ReadF32(), r.ReadF32()), true
-	case 10: // Position
+	case 10:
 		return fmt.Sprintf("%#x", r.ReadI64()), true
-	case 18: // Villager Data
+	case 18:
 		return fmt.Sprintf("(%d %d %d)", r.ReadVarInt(), r.ReadVarInt(), r.ReadVarInt()), true
-	case 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32: // registry variants
+	case 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32:
 		return fmt.Sprintf("%d", r.ReadVarInt()), true
-	case 40: // Quaternion
+	case 40:
 		return fmt.Sprintf("(%.2f %.2f %.2f %.2f)", r.ReadF32(), r.ReadF32(), r.ReadF32(), r.ReadF32()), true
 	default:
 		return "", false
 	}
 }
 
-// describeChunk parses a chunk packet with the structure this repository
-// implements.
 func describeChunk(data []byte) {
 	r := protocol.NewReader(data)
 	chunkX, chunkZ := r.ReadI32(), r.ReadI32()
 
 	heightmaps := r.ReadVarInt()
 	for range heightmaps {
-		r.ReadVarInt() // type
+		r.ReadVarInt()
 		for range r.ReadVarInt() {
 			r.ReadI64()
 		}
@@ -917,13 +865,13 @@ func describeChunk(data []byte) {
 		r.ReadU8()
 		r.ReadI16()
 		r.ReadVarInt()
-		break // NBT follows, which we cannot skip
+		break
 	}
 
 	skyMask := r.ReadBitSet()
 	blockMask := r.ReadBitSet()
-	r.ReadBitSet() // empty sky mask
-	r.ReadBitSet() // empty block mask
+	r.ReadBitSet()
+	r.ReadBitSet()
 	skyArrays := r.ReadVarInt()
 	for range skyArrays {
 		r.ReadBytes(4096)
@@ -939,17 +887,16 @@ func describeChunk(data []byte) {
 		skyMask, blockMask, skyArrays, blockArrays, sr.Remaining(), r.Remaining(), sr.Err(), r.Err())
 }
 
-// readPalettedContainer skips a paletted container of the given entry count.
 func readPalettedContainer(r *protocol.Reader, entries int) {
 	bpe := r.ReadU8()
 	switch {
 	case bpe == 0:
-		v := r.ReadVarInt() // the single value
+		v := r.ReadVarInt()
 		fmt.Printf("PALETTE entries=%d bpe=0 value=%d\n", entries, v)
 		return
 	case entries == 4096 && bpe <= 8, entries == 64 && bpe <= 3:
 		var palette []int32
-		for range r.ReadVarInt() { // the palette
+		for range r.ReadVarInt() {
 			palette = append(palette, r.ReadVarInt())
 		}
 		fmt.Printf("PALETTE entries=%d bpe=%d values=%v\n", entries, bpe, palette)
@@ -961,12 +908,8 @@ func readPalettedContainer(r *protocol.Reader, entries int) {
 	}
 }
 
-// traceEntity is the entity ID the TRACE_ENTITY environment variable names,
-// read once at startup: a zero means no entity is being followed.
 var traceEntity int32
 
-// traceEntitySetup reads TRACE_ENTITY, the entity whose every move the run
-// is to follow.
 func traceEntitySetup() {
 	if v := os.Getenv("TRACE_ENTITY"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
@@ -975,8 +918,6 @@ func traceEntitySetup() {
 	}
 }
 
-// traceEntityMatches reports whether a movement packet is about the traced
-// entity; only relative move and teleport carry the id first.
 func traceEntityMatches(data []byte) bool {
 	if traceEntity == 0 {
 		return false
@@ -985,8 +926,6 @@ func traceEntityMatches(data []byte) bool {
 	return id == traceEntity
 }
 
-// describeDebugSample parses one Debug Sample: a prefixed array of longs and
-// the sample type.
 func describeDebugSample(data []byte) {
 	r := protocol.NewReader(data)
 	n := r.ReadVarInt()
@@ -999,9 +938,6 @@ func describeDebugSample(data []byte) {
 		sampleType, sample, r.Remaining(), r.Err())
 }
 
-// readVecDelta reads a move_entity VecDelta: three i16 deltas when steps is 0,
-// otherwise steps of (varint ticks, three i16).
-// vanilla: VecDelta.read
 func readVecDelta(r *protocol.Reader, steps int32) string {
 	if steps == 0 {
 		return fmt.Sprintf("(%d %d %d)", r.ReadI16(), r.ReadI16(), r.ReadI16())
@@ -1017,9 +953,6 @@ func readVecDelta(r *protocol.Reader, steps int32) string {
 	return fmt.Sprintf("%v", out)
 }
 
-// readPositionPath reads an entity_position_sync PositionPath: type 0 is a
-// position, type 1 a list of (position, varint tick offset) steps.
-// vanilla: PositionPath.STREAM_CODEC
 func readPositionPath(r *protocol.Reader) string {
 	switch kind := r.ReadVarInt(); kind {
 	case 0:

@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// commandParserNames maps a parser ID to its name. The client has the
-// minecraft:command_argument_type registry built in, so the IDs come from
-// the vanilla data report (reference-server/generated/reports/registries.json,
-// entries → protocol_id). See tools/README.md to re-read them.
 var commandParserNames = map[int32]string{
 	0:  "brigadier:bool",
 	1:  "brigadier:float",
@@ -76,53 +72,42 @@ var commandParserNames = map[int32]string{
 	61: "minecraft:uuid",
 }
 
-// brigadierStringModes names the parsing behaviors the brigadier:string
-// parser's mode selects from.
 var brigadierStringModes = map[int32]string{
 	0: "SINGLE_WORD",
 	1: "QUOTABLE_PHRASE",
 	2: "GREEDY_PHRASE",
 }
 
-// readParserProperties describes one argument node's parser properties
-// (empty when it has none), reporting whether the parser is known. An unknown
-// one ends the packet: its properties have no known end.
-// vanilla: ClientboundCommandsPacket
 func readParserProperties(r *protocol.Reader, id int32) (string, bool) {
 	switch id {
-	case 1: // brigadier:float
+	case 1:
 		return describeNumberRange(r, r.ReadF32), true
-	case 2: // brigadier:double
+	case 2:
 		return describeNumberRange(r, r.ReadF64), true
-	case 3: // brigadier:integer
+	case 3:
 		return describeNumberRange(r, r.ReadI32), true
-	case 4: // brigadier:long
+	case 4:
 		return describeNumberRange(r, r.ReadI64), true
-	case 5: // brigadier:string
+	case 5:
 		mode := r.ReadVarInt()
 		if name, ok := brigadierStringModes[mode]; ok {
 			return "mode=" + name, true
 		}
 		return fmt.Sprintf("mode=%d", mode), true
-	case 6, 31: // minecraft:entity, minecraft:score_holder
+	case 6, 31:
 		return fmt.Sprintf("flags=%#02x", r.ReadU8()), true
-	case 43: // minecraft:time
+	case 43:
 		return fmt.Sprintf("min=%d", r.ReadI32()), true
-	case 44, 45, 46, 47, 48: // minecraft:resource_or_tag, resource_or_tag_key,
-		// resource, resource_key, resource_selector — each carries the
-		// identifier of the registry its values are drawn from.
+	case 44, 45, 46, 47, 48:
 		return "registry=" + r.ReadString(32767), true
 	default:
 		if _, named := commandParserNames[id]; named {
-			return "", true // a known parser with no properties
+			return "", true
 		}
 		return "", false
 	}
 }
 
-// describeNumberRange reads the four brigadier numeric parsers' shape: a
-// flags byte whose low bits say which bounds follow, at the parser's width.
-// Absent bounds are not described.
 func describeNumberRange[V int32 | int64 | float32 | float64](r *protocol.Reader, read func() V) string {
 	flags := r.ReadU8()
 	var parts []string

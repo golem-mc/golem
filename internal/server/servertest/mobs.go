@@ -23,10 +23,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// ReadAmbient decodes one Sound Effect packet into the fields the ambient
-// assertions read: the sound's name through its registry reference, the
-// category, the position in the eighths of a block the wire sends it in, and
-// the volume and pitch.
 func ReadAmbient(t *testing.T, data []byte) (name string, category int32, x, y, z int32, volume, pitch float32) {
 	t.Helper()
 	s := DecodePlaySoundEffect(t, data)
@@ -37,10 +33,6 @@ func ReadAmbient(t *testing.T, data []byte) (name string, category int32, x, y, 
 	return name, s.Category, s.X, s.Y, s.Z, s.Volume, s.Pitch
 }
 
-// BreedingPlayer joins a player of the mode named into the flat world,
-// holding count of the named food in the first hotbar slot — an empty food
-// name joining them empty-handed. The setup functions run before the
-// connection is taken, as dial's own do.
 func BreedingPlayer(t *testing.T, gameMode, name, food string, count int32, setup ...func(*server.Server)) (*server.Server, *Client) {
 	t.Helper()
 	cfg := MobTestConfig()
@@ -55,8 +47,6 @@ func BreedingPlayer(t *testing.T, gameMode, name, food string, count int32, setu
 	return srv, c
 }
 
-// AwaitEntityEvent reads until the entity event given turns up for the
-// body named, stepping over whatever else the world streams.
 func (c *Client) AwaitEntityEvent(entityID int32, status uint8) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -78,9 +68,6 @@ func (c *Client) AwaitEntityEvent(entityID int32, status uint8) {
 	c.T.Fatalf("entity event %d for entity %d never arrived within %s", status, entityID, ExpectTimeout)
 }
 
-// AwaitSoundNamed reads until the next Sound Effect carries the sound event
-// named, skipping the rest of the world's traffic. The playing place and
-// volume come with it, on the wire's own eighths.
 func (c *Client) AwaitSoundNamed(name string) (x, y, z int32, volume float32) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -100,8 +87,6 @@ func (c *Client) AwaitSoundNamed(name string) (x, y, z int32, volume float32) {
 	return 0, 0, 0, 0
 }
 
-// ReadSpawnEntity decodes a Spawn Entity packet into its entity type and
-// body, plus the body yaw and head yaw in degrees.
 func ReadSpawnEntity(t *testing.T, data []byte) (kind int32, e CapturedEntity, yaw, head float32) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -118,9 +103,6 @@ func ReadSpawnEntity(t *testing.T, data []byte) (kind int32, e CapturedEntity, y
 	return kind, e, yaw, head
 }
 
-// AwaitNextSpawn reads until the next Spawn Entity of any kind and hands
-// back its entity type and body, so a test can assert which of two arrivals
-// the wire carried first.
 func (c *Client) AwaitNextSpawn() (int32, CapturedEntity) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -135,10 +117,6 @@ func (c *Client) AwaitNextSpawn() (int32, CapturedEntity) {
 	return 0, CapturedEntity{}
 }
 
-// AwaitOneSoundNamed reads until the next Sound Effect carries one of the
-// sound events named, skipping the rest of the world's traffic, and hands
-// back the name it landed on with its place and volume — the form a test
-// uses where a mob's set leaves several names possible.
 func (c *Client) AwaitOneSoundNamed(names ...string) (name string, x, y, z int32, volume float32) {
 	c.T.Helper()
 	wanted := map[string]bool{}
@@ -162,17 +140,12 @@ func (c *Client) AwaitOneSoundNamed(names ...string) (name string, x, y, z int32
 	return "", 0, 0, 0, 0
 }
 
-// HostileTestConfig is the configuration the hostile tests run in: survival,
-// the mode a monster hunts, on the easy difficulty a fresh vanilla world
-// starts at.
 func HostileTestConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	return cfg
 }
 
-// HostileTicks bounds a wait for a zombie's doing. The mob's own random
-// source is seeded by its spawn, so what it does and when is the same every run.
 const HostileTicks = 400
 
 var hostileTraffic = Background.Or(ChunkStream).Or(BlockChanges).Or(EntityMoves).With(
@@ -181,9 +154,6 @@ var hostileTraffic = Background.Or(ChunkStream).Or(BlockChanges).Or(EntityMoves)
 
 var HostileSkip = hostileTraffic.With(protocol.IDPlayEntityEquipment).Has
 
-// ZombieMetadata is one Set Entity Metadata packet's reading of a zombie's
-// state: the health of the body, the two flag bytes it can carry, and the
-// baby boolean the ageable state rides.
 type ZombieMetadata struct {
 	EntityID  int32
 	Health    float32
@@ -194,13 +164,9 @@ type ZombieMetadata struct {
 	HasFire   bool
 	Baby      bool
 	HasBaby   bool
-	// HasPose is set by the death packet, which carries the dying pose with
-	// the zero health.
-	HasPose bool
+	HasPose   bool
 }
 
-// ReadZombieMetadata parses a Set Entity Metadata packet, taking the fields
-// a zombie carries.
 func ReadZombieMetadata(c *Client, data []byte) ZombieMetadata {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -260,7 +226,6 @@ func ReadZombieMetadata(c *Client, data []byte) ZombieMetadata {
 	return m
 }
 
-// ExpectHealthReport reads a Set Health packet's three fields.
 func ExpectHealthReport(c *Client, data []byte) HealthReport {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -274,9 +239,6 @@ func ExpectHealthReport(c *Client, data []byte) HealthReport {
 	return h
 }
 
-// ExpectHostilePacket reads packets past the background a watching client
-// hears until the asked-for one turns up, checks it with check, and fails
-// when the wait runs out.
 func (c *Client) ExpectHostilePacket(srv *server.Server, packetID int32, check func(*Client, []byte)) {
 	c.T.Helper()
 	found := false
@@ -305,9 +267,6 @@ func (c *Client) ownMetadata(id int32, data []byte) bool {
 	return body == c.PlayerEntityID || c.mobs[body]
 }
 
-// ExpectLinkPacket reads the next Set Entity Link whole — the two entity
-// IDs it names, the attached mob's first and the holder's second, zero
-// standing for none — skipping the traffic every leash reader steps over.
 func (c *Client) ExpectLinkPacket() (attached, holding int32) {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectSkipping(protocol.IDPlaySetEntityLink, leashBackground, c.ownMetadata))
@@ -321,11 +280,6 @@ func (c *Client) ExpectLinkPacket() (attached, holding int32) {
 	return attached, holding
 }
 
-// ExpectTieAnswer collects the whole telling of one tie: the Set Entity
-// Link naming the mob on its holder, and the Set Container Slot the spent
-// lead's hand count arrives as — the link rides the mailbox and the slot
-// is written direct, so whichever comes first is whichever the wire
-// carries first. It returns the link's pair and the slot's stack.
 func (c *Client) ExpectTieAnswer() (attached, holding int32, slot int16, stack protocol.ItemStack) {
 	c.T.Helper()
 	var haveLink, haveSlot bool
@@ -362,8 +316,6 @@ func (c *Client) ExpectTieAnswer() (attached, holding int32, slot int16, stack p
 			}
 			haveSlot = true
 		case protocol.IDPlayEntityMetadata:
-			// The player's own pose turning, or a body this test spawned —
-			// the same metadata the mob tests step over.
 			id := protocol.NewReader(rangeData).ReadVarInt()
 			if id != c.PlayerEntityID && !c.mobs[id] {
 				c.T.Fatalf("metadata about body %d while waiting for a tie's answer", id)
@@ -382,16 +334,11 @@ func (c *Client) ExpectTieAnswer() (attached, holding int32, slot int16, stack p
 	return 0, 0, 0, protocol.ItemStack{}
 }
 
-// SpawnedKnot is a leash knot as the wire has it arrive: its entity ID and
-// where it sits on the fence it is tied to.
 type SpawnedKnot struct {
 	EntityID int32
 	X, Y, Z  float64
 }
 
-// ReadKnotSpawn is a knot's arrival as the reader checks it: the Spawn
-// Entity of the knot type sitting on the fence's cell, no velocity, no
-// turn, no type data.
 func ReadKnotSpawn(c *Client, data []byte) (SpawnedKnot, bool) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -422,8 +369,6 @@ func ReadKnotSpawn(c *Client, data []byte) (SpawnedKnot, bool) {
 	return k, true
 }
 
-// ExpectKnotSpawn waits for the leash knot's arrival, the traffic every
-// leash reader steps over walked past on the way.
 func (c *Client) ExpectKnotSpawn() SpawnedKnot {
 	c.T.Helper()
 	data := c.ExpectSkipping(protocol.IDPlaySpawnEntity, leashBackground)
@@ -434,25 +379,17 @@ func (c *Client) ExpectKnotSpawn() SpawnedKnot {
 	return k
 }
 
-// ExpectLeashDrop waits for the lead laid down — the item's own spawn and
-// the metadata that names the stack, read on the way the drop readers read
-// them — and returns the drop with its position and stack.
 func (c *Client) ExpectLeashDrop() ItemDrop {
 	c.T.Helper()
-	// The dying body's pose and health come before its drops.
 	data := c.ExpectSkipping(protocol.IDPlaySpawnEntity, leashBackground.With(protocol.IDPlayEntityMetadata))
 	k := ParseItemSpawn(data)
 	if k.EntityID == 0 {
 		c.T.Fatalf("a spawn that is not an item's while waiting for the lead: % X", data)
 	}
-	// The drop's metadata follows its spawn in the same write.
 	c.ReadDropStack(&k)
 	return k
 }
 
-// AwaitKnotRemoval waits for the Remove Entities taking the knot down — a
-// link or a swing a use has broadcast arrives in front of it, so the wait
-// steps over the leash reader's own background plus the link.
 func (c *Client) AwaitKnotRemoval(entityID int32) bool {
 	c.T.Helper()
 	for gotID, data := range c.Packets(ExpectTimeout) {
@@ -475,9 +412,6 @@ func (c *Client) AwaitKnotRemoval(entityID int32) bool {
 	return false
 }
 
-// ExpectSummonedMob reads one spawned entity of the type asked for and
-// returns the entity ID its packets address it by. The metadata and
-// attributes that follow a spawn are left for the caller's next reader.
 func (c *Client) ExpectSummonedMob(typeID int32) int32 {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectMobPacket(protocol.IDPlaySpawnEntity))
@@ -489,28 +423,21 @@ func (c *Client) ExpectSummonedMob(typeID int32) int32 {
 	return id
 }
 
-// EffectsWitness collects what a mob's effect change tells this client: the
-// command's chat answer, any Update Mob Effect (which a mob never gets), and
-// the effect particles a metadata packet carried.
 type EffectsWitness struct {
 	Chat      []byte
 	Effects   []MobEffect
 	Particles map[int32][][2]int32
-	// bodies are the entities whose metadata is mine to parse.
-	bodies map[int32]bool
+	bodies    map[int32]bool
 }
 
-// NewEffectsWitness is an empty witness.
 func NewEffectsWitness() *EffectsWitness {
 	return &EffectsWitness{Particles: map[int32][][2]int32{}, bodies: map[int32]bool{}}
 }
 
-// Hears marks a body whose packets are mine.
 func (w *EffectsWitness) Hears(entityID int32) {
 	w.bodies[entityID] = true
 }
 
-// Note takes one packet in, keeping the effect's own parts of it.
 func (w *EffectsWitness) Note(c *Client, packetID int32, data []byte) {
 	c.T.Helper()
 	switch packetID {
@@ -527,9 +454,6 @@ func (w *EffectsWitness) Note(c *Client, packetID int32, data []byte) {
 	}
 }
 
-// Give runs an /effect command and reports what the command and the mob's
-// packets came to. The bodies are the entity IDs whose metadata the witness
-// reads; a mob is sent no effect packet either way.
 func (c *Client) Give(command string, bodies ...int32) *EffectsWitness {
 	c.T.Helper()
 	w := NewEffectsWitness()
@@ -541,15 +465,11 @@ func (c *Client) Give(command string, bodies ...int32) *EffectsWitness {
 	return w
 }
 
-// MobEffectFor reads one Update Mob Effect packet's bytes into the shape
-// the effects tests compare.
 func MobEffectFor(data []byte) MobEffect {
 	r := protocol.NewReader(data)
 	return MobEffect{r.ReadVarInt(), r.ReadVarInt(), r.ReadVarInt(), r.ReadVarInt(), r.ReadU8()}
 }
 
-// NoteCow takes one packet in, keeping the effect's own parts of it and
-// the entity ID of the cow the join is reading the world's arrivals of.
 func (w *EffectsWitness) NoteCow(c *Client, packetID int32, data []byte, woken *int32) {
 	c.T.Helper()
 	if packetID == protocol.IDPlaySpawnEntity {
@@ -565,8 +485,6 @@ func (w *EffectsWitness) NoteCow(c *Client, packetID int32, data []byte, woken *
 	w.Note(c, packetID, data)
 }
 
-// BodyMetadata is the slice of a living mob's metadata the effect tests
-// read: the health, and a body-with-effects' particles and ambient flag.
 type BodyMetadata struct {
 	EntityID     int32
 	Health       float32
@@ -578,8 +496,6 @@ type BodyMetadata struct {
 	HasAmbient   bool
 }
 
-// ReadBodyMetadata parses a Set Entity Metadata packet of one of the
-// bodies the test cares to hear; ok is false for anyone else's metadata.
 func ReadBodyMetadata(c *Client, data []byte, bodies map[int32]bool) (BodyMetadata, bool) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -612,10 +528,6 @@ func ReadBodyMetadata(c *Client, data []byte, bodies map[int32]bool) (BodyMetada
 	return m, true
 }
 
-// IsVariantMetadata reports whether the metadata type is a mob's variant or
-// sound variant, a VarInt ID in its own registry. A cow, pig or chicken
-// sends its sound variant whenever the finalize rolled other than the
-// default one.
 func IsVariantMetadata(fieldType int32) bool {
 	switch fieldType {
 	case protocol.MetadataCatVariant, protocol.MetadataCatSoundVariant,
@@ -629,14 +541,8 @@ func IsVariantMetadata(fieldType int32) bool {
 	return false
 }
 
-// PoisonParticles is the swarm a poisoned body gives off: the poison's own
-// colour at full alpha.
 var PoisonParticles = [][2]int32{{protocol.ParticleEntityEffect, -0x1000000 | 0x87A363}}
 
-// EnterWorldSeeingMobFlags runs a join and returns the shared flags byte the
-// spawn metadata it carries for the given mob holds. The bodies already here
-// come before the chunks, so the bits a late watcher draws the mob with are
-// read on the way.
 func (c *Client) EnterWorldSeeingMobFlags(entityID int32) uint8 {
 	c.T.Helper()
 	var flags uint8
@@ -660,9 +566,6 @@ func (c *Client) EnterWorldSeeingMobFlags(entityID int32) uint8 {
 	return flags
 }
 
-// MobFlagsFromTell runs a command and returns the shared flags byte the
-// metadata it sent for the entity carried, with no mob tick in between: an
-// effect change tells the bits it moved at the change itself.
 func (c *Client) MobFlagsFromTell(command string, entityID int32) (uint8, bool) {
 	c.T.Helper()
 	var flags uint8
@@ -683,7 +586,6 @@ func (c *Client) MobFlagsFromTell(command string, entityID int32) (uint8, bool) 
 	return flags, found
 }
 
-// MobByID finds a mob in the server's herd, false once it is gone.
 func MobByID(srv *server.Server, id int32) (server.TestMob, bool) {
 	for _, m := range srv.Mobs() {
 		if m.ID == id {
@@ -701,14 +603,10 @@ func FixtureUUID(words ...int32) uuid.UUID {
 	return id
 }
 
-// OverworldEntities is where vanilla, and this server, keep the overworld's
-// entity regions.
 func OverworldEntities(level string) string {
 	return filepath.Join(level, "dimensions", "minecraft", "overworld", "entities")
 }
 
-// SavedMobsByUUID reads every entity of every overworld entity region file,
-// whichever chunk a mob walked into, keyed by UUID.
 func SavedMobsByUUID(t *testing.T, level string) map[uuid.UUID]nbt.Compound {
 	t.Helper()
 	paths, _ := filepath.Glob(filepath.Join(OverworldEntities(level), "r.*.*.mca"))
@@ -753,8 +651,6 @@ func SavedMobsByUUID(t *testing.T, level string) map[uuid.UUID]nbt.Compound {
 	return mobs
 }
 
-// JoinSeeingMobs runs the join the way JoinCapturing does, capturing the
-// spawn and first metadata of every entity whose UUID is wanted.
 func (c *Client) JoinSeeingMobs(name string, want ...uuid.UUID) map[uuid.UUID]CapturedEntity {
 	c.T.Helper()
 	wanted := map[uuid.UUID]bool{}
@@ -810,16 +706,11 @@ func (c *Client) JoinSeeingMobs(name string, want ...uuid.UUID) map[uuid.UUID]Ca
 	return got
 }
 
-// ChunkRegionPath is the block region file holding a chunk.
 func ChunkRegionPath(level string, pos world.ChunkPos) string {
 	rx, rz := strconv.Itoa(int(pos.X>>5)), strconv.Itoa(int(pos.Z>>5))
 	return filepath.Join(level, "dimensions", "minecraft", "overworld", "region", "r."+rx+"."+rz+".mca")
 }
 
-// RelabelChunkGround rewrites the biome palette of the sections fromY to toY
-// (section Ys, inclusive) in a saved chunk's record, the others left as the
-// chunk grew: a section boundary standing in for the biome border a herd
-// reads across.
 func RelabelChunkGround(t *testing.T, level string, pos world.ChunkPos, fromY, toY int8, biome string) {
 	t.Helper()
 	path := ChunkRegionPath(level, pos)
@@ -871,8 +762,6 @@ func RelabelChunkGround(t *testing.T, level string, pos world.ChunkPos, fromY, t
 	})
 }
 
-// MobTestConfig is the configuration the mob tests run in: survival, the
-// mode a fight and a bucket make sense in.
 func MobTestConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -887,14 +776,6 @@ var mobBackground = Background.Or(BlockChanges).Or(ChunkStream).Or(EntityMoves).
 	protocol.IDPlaySetEntityMotion, protocol.IDPlaySetExperience, protocol.IDPlayPickupItem,
 	protocol.IDPlayAckBlockChange, protocol.IDPlayBlockEntityData)
 
-// ExpectMobPacket reads packets until the asked-for one turns up, answering
-// keep-alives and skipping the background any client hears while a mob is
-// being watched: the clock, the light, the chunks, the sounds — the hurt
-// sounds among them, which every landed hit plays and no assertion here
-// needs — and the movement packets a running animal streams, which the tests
-// not about movement must not trip over. Anything else is the caller's to
-// handle: a packet about a mob, or a packet an onlooker was not supposed to
-// be sent and may as well fail the test over now.
 func (c *Client) ExpectMobPacket(packetID int32) []byte {
 	c.T.Helper()
 	data := c.ExpectSkipping(packetID, mobBackground, func(id int32, data []byte) bool {
@@ -914,126 +795,76 @@ func (c *Client) ExpectMobPacket(packetID int32) []byte {
 	return data
 }
 
-// SpawnedMob is one mob as the wire has it arrive: its entity ID and UUID,
-// the entity type it spawned as, where it was spawned, the state its metadata
-// carried — the health, and a sheep's colour byte — and the pace its
-// attributes gave its legs.
 type SpawnedMob struct {
-	DolphinGotFish   bool
-	DolphinMoistness int32
-	Air              int32
-	EntityID         int32
-	Uuid             uuid.UUID
-	TypeID           int32
-	X, Y, Z          float64
-	Health           float32
-	// SheepByte is index 18 as the sheep keeps it; a mooshroom shares the
-	// index for its variant, MooshroomVariant, the VarInt 1 of the brown.
-	SheepByte           uint8
-	HasSheepByte        bool
-	MooshroomVariant    int32
-	HasMooshroomVariant bool
-	// RabbitType is a rabbit's variant VarInt at the same index; absent
-	// (HasRabbitType false) is brown.
-	RabbitType    int32
-	HasRabbitType bool
-	// GlowSquidDarkTicks is a glow squid's DarkTicksRemaining VarInt at the
-	// same index; absent (HasGlowSquidDarkTicks false) is 0.
-	GlowSquidDarkTicks    int32
-	HasGlowSquidDarkTicks bool
-	// CubeSize is AbstractCubeMob.ID_SIZE; absent (HasCubeSize false) is 1.
-	CubeSize    int32
-	HasCubeSize bool
-	// GoatFlags are a goat's booleans by metadata index (18 screaming, 19
-	// left horn, 20 right horn); an index not told keeps the client's default.
-	GoatFlags map[uint8]bool
-	// FoxType and FoxFlags are a fox's variant VarInt and flag byte; absent
-	// is red and no flag.
-	FoxType, FoxFlags       uint8
-	HasFoxType, HasFoxFlags bool
-	Baby                    bool
-	HasBaby                 bool
-	// LlamaStrength and LlamaVariant are a llama's VarInts; absent (Has false)
-	// is the client's default.
+	DolphinGotFish                    bool
+	DolphinMoistness                  int32
+	Air                               int32
+	EntityID                          int32
+	Uuid                              uuid.UUID
+	TypeID                            int32
+	X, Y, Z                           float64
+	Health                            float32
+	SheepByte                         uint8
+	HasSheepByte                      bool
+	MooshroomVariant                  int32
+	HasMooshroomVariant               bool
+	RabbitType                        int32
+	HasRabbitType                     bool
+	GlowSquidDarkTicks                int32
+	HasGlowSquidDarkTicks             bool
+	CubeSize                          int32
+	HasCubeSize                       bool
+	GoatFlags                         map[uint8]bool
+	FoxType, FoxFlags                 uint8
+	HasFoxType, HasFoxFlags           bool
+	Baby                              bool
+	HasBaby                           bool
 	LlamaStrength, LlamaVariant       int32
 	HasLlamaStrength, HasLlamaVariant bool
 	GolemFlags                        uint8
 	HasGolemFlags                     bool
-	// ArmadilloState is the armadillo's state enum (0 idle, 1 rolling, 2 scared, 3 unrolling).
-	ArmadilloState    int32
-	HasArmadilloState bool
-	// CopperWeather is a copper golem's non-default weathering stage.
-	CopperWeather int
-	Powered       bool
-	HasPowered    bool
-	// Carried is the enderman's carried block state.
-	Carried        int32
-	HasCarried     bool
-	SpeedAttribute float64
-	// Attributes is the pairing's Update Attributes, by attribute ID.
-	Attributes map[int32]AttrEntry
-	// The farm animal's variant and sound variant IDs, -1 where the
-	// metadata left them at their defaults, and the custom name.
-	Variant, SoundVariant int32
-	// TamableFlags is a tameable mob's flag byte, told only when set, and
-	// Owner the owner reference, the nil UUID when absent.
-	TamableFlags uint8
-	// CatLying and CatRelaxing are a cat's bed poses, told only when set;
-	// CatCollar is its collar dye ID, red (14) until told.
-	CatLying, CatRelaxing bool
-	CatCollar             uint8
-	HasCatCollar          bool
-	// Trusting is an ocelot's trusting flag, told only when set.
-	Trusting    bool
-	Owner       uuid.UUID
-	Name        nbt.Tag
-	NameVisible bool
-	AgeLocked   bool
-	MobFlags    uint8
-	// BaseFlags is the shared flags byte at index 0, told only when set.
-	BaseFlags uint8
-	NoGravity bool
-	// Pose is the pose at index 6, told only when not standing or when it
-	// went back to standing.
-	Pose int32
-	// FromBucket and SalmonSize are the fish's own fields, told only when
-	// they are not the client's defaults (false, and the medium size 1).
-	FromBucket    bool
-	SalmonSize    int32
-	HasSalmonSize bool
-	// GuardianMoving and GuardianTarget are the guardian's two fields,
-	// told only when set.
-	GuardianMoving bool
-	GuardianTarget int32
-	// BeeFlags is a bee's flag byte, told only when set.
-	BeeFlags uint8
-	// ShulkerFace and ShulkerPeek are the shulker's attach face direction
-	// and shell opening, 0 where the client's default stands.
-	ShulkerFace, ShulkerPeek uint8
-	// ShulkerColor is the colour byte a shulker told (16 undyed), set only
-	// when ShulkerColorTold.
-	ShulkerColor     uint8
-	ShulkerColorTold bool
-	// BlazeCharged is the blaze's flag byte, bit 0.
-	BlazeCharged bool
-	// GhastCharging is the ghast's charging flag.
-	GhastCharging bool
-	// WitherInvul is the wither's invulnerability ticks and WitherTargets its
-	// three heads' target IDs.
-	WitherInvul   int
-	WitherTargets [3]int32
+	ArmadilloState                    int32
+	HasArmadilloState                 bool
+	CopperWeather                     int
+	Powered                           bool
+	HasPowered                        bool
+	Carried                           int32
+	HasCarried                        bool
+	SpeedAttribute                    float64
+	Attributes                        map[int32]AttrEntry
+	Variant, SoundVariant             int32
+	TamableFlags                      uint8
+	CatLying, CatRelaxing             bool
+	CatCollar                         uint8
+	HasCatCollar                      bool
+	Trusting                          bool
+	Owner                             uuid.UUID
+	Name                              nbt.Tag
+	NameVisible                       bool
+	AgeLocked                         bool
+	MobFlags                          uint8
+	BaseFlags                         uint8
+	NoGravity                         bool
+	Pose                              int32
+	FromBucket                        bool
+	SalmonSize                        int32
+	HasSalmonSize                     bool
+	GuardianMoving                    bool
+	GuardianTarget                    int32
+	BeeFlags                          uint8
+	ShulkerFace, ShulkerPeek          uint8
+	ShulkerColor                      uint8
+	ShulkerColorTold                  bool
+	BlazeCharged                      bool
+	GhastCharging                     bool
+	WitherInvul                       int
+	WitherTargets                     [3]int32
 }
 
-// ExpectMobSpawn reads one mob's arrival whole — the Spawn Entity of the kind
-// asked for, the Set Entity Metadata that says what it is, and the Update
-// Attributes that says how its legs walk — checking each against this
-// repository's own field layouts, leftover bytes and all, which is what makes
-// every field of a mob's spawn part of the test.
 func (c *Client) ExpectMobSpawn(wantType int32) SpawnedMob {
 	c.T.Helper()
 	m := SpawnedMob{TypeID: wantType, Variant: -1, SoundVariant: -1}
 	if wantType == int32(registry.EntityTypeDolphin) {
-		// vanilla: Dolphin.defineSynchedData, also used when the spawn omits it.
 		m.DolphinMoistness = 2400
 	}
 
@@ -1082,39 +913,20 @@ func (c *Client) ExpectMobSpawn(wantType int32) SpawnedMob {
 	return m
 }
 
-// Attack swings at the entity, the packet a client sends when its player hits
-// something with the held item.
 func (c *Client) Attack(entityID int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayAttackIn, func(b *protocol.Buffer) { b.PutVarInt(entityID) })
 }
 
-// Swing swings the main arm, the packet a client sends for a left click that
-// hits nothing it reaches. Its payload is empty.
 func (c *Client) Swing() {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPunch, func(*protocol.Buffer) {})
 }
 
-// EnterWorldSeeingMob runs the join sequence the way EnterWorld does — to the
-// end of the first chunk batch — capturing on the way the mob that the
-// "players already here" half of a join shows a newcomer, its three packets
-// of a body, a state and a pace. A join carries them before the chunks begin,
-// so the reading cannot come after it: EnterWorld would have read past them.
-//
-// The kind asked for is the numeric entity type a mob of the kind spawns as,
-// with zero standing for "any of the passive animals this server simulates"
-// — which is what a join into freshly grown country needs, none of its mobs
-// being a kind the test planted. Whatever else the join sends — the player's
-// own body and the world — is read past, the way EnterWorld
-// reads past it; the mob is the errand, and only its packets are kept.
 func (c *Client) EnterWorldSeeingMob(name string, wantType int32) (SpawnedMob, bool) {
 	c.T.Helper()
 	var mob SpawnedMob
 	seen := false
-	// The batch's end is not the end of the join's showing: a mob's spawn
-	// rides the tracking pass after its chunk went out, which a slow
-	// machine can put past the batch, so the read runs on a while after it.
 	var batchDone time.Time
 	for packetID, data := range c.Packets(JoinTimeout) {
 		c.T.Helper()
@@ -1135,7 +947,6 @@ func (c *Client) EnterWorldSeeingMob(name string, wantType int32) (SpawnedMob, b
 				switch mobType {
 				case protocol.EntityTypeChicken, protocol.EntityTypeCow,
 					protocol.EntityTypePig, protocol.EntityTypeSheep:
-					// One of the animals; the capture below takes it.
 				default:
 					continue // a player's body or an item, not an animal
 				}
@@ -1170,19 +981,13 @@ func (c *Client) EnterWorldSeeingMob(name string, wantType int32) (SpawnedMob, b
 			break
 		}
 	}
-	// The mob's three packets read: the spawn, the metadata saying what it
-	// is, the attributes saying how it walks.
 	return mob, seen
 }
 
-// SeenMeta reports whether the spawned mob so far has no metadata, which is
-// told by its health being unset: the join reads only forward, and the
-// metadata of the mob follows its spawn.
 func SeenMeta(mob SpawnedMob) bool {
 	return mob.EntityID != 0 && mob.Health == 0
 }
 
-// The first matching row wins, so row order is precedence.
 type mobRule struct {
 	index, to int
 	types     []int32
@@ -1299,8 +1104,6 @@ var mobRules = []mobRule{
 	{protocol.MetadataIndexFoxFlags, 0, byteType, nil, func(m *SpawnedMob, e MetaEntry) { m.FoxFlags, m.HasFoxFlags = e.ByteVal, true }},
 }
 
-// ReadMobMetadataInto parses a Set Entity Metadata packet's fields into the
-// mob they belong to; a field no row of mobRules takes fails the test.
 func (c *Client) ReadMobMetadataInto(mob *SpawnedMob, data []byte) {
 	c.T.Helper()
 	meta := protocol.NewReader(data)
@@ -1330,8 +1133,6 @@ func (c *Client) ReadMobMetadataInto(mob *SpawnedMob, data []byte) {
 	}
 }
 
-// ReadOptionalText reads an optional text component, the network NBT after
-// its presence boolean, returning the reader past it: nil for an absent one.
 func ReadOptionalText(t *testing.T, r *protocol.Reader) (nbt.Tag, *protocol.Reader) {
 	t.Helper()
 	tag, rest, ok := DecodeOptionalText(r)
@@ -1341,12 +1142,6 @@ func ReadOptionalText(t *testing.T, r *protocol.Reader) (nbt.Tag, *protocol.Read
 	return tag, rest
 }
 
-// ExpectMobDamageEvent reads the next Damage Event a mob took, by the mob
-// readers' own tolerances: the wear a landed hit costs the weapon is written
-// direct to the client and may pass the broadcast anywhere, which the
-// survival readers would take amiss. The fields are theirs: whose body, what
-// hurt it, and which entity the trouble came through, plus one for the
-// direct source, the same here.
 func (c *Client) ExpectMobDamageEvent(victimID int32, damageType any, causeID int32) {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectMobPacket(protocol.IDPlayDamageEvent))
@@ -1373,16 +1168,11 @@ func (c *Client) ExpectMobDamageEvent(victimID int32, damageType any, causeID in
 	}
 }
 
-// UseOn right-clicks the entity with the main hand, the packet a client
-// sends when its player uses what it is holding on something standing in
-// front of it: the entity, the hand, where on the body the cursor landed,
-// and the sneak key, in the order the Interact record carries them.
 func (c *Client) UseOn(entityID int32) {
 	c.T.Helper()
 	c.useOn(entityID, false)
 }
 
-// UseOnSneaking is UseOn with the sneak key held.
 func (c *Client) UseOnSneaking(entityID int32) {
 	c.T.Helper()
 	c.useOn(entityID, true)
@@ -1403,9 +1193,6 @@ var movementNoise = Background.With(
 	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayLevelParticles,
 	protocol.IDPlaySetEntityMotion)
 
-// ExpectMobMovement reads until any of the packets a mob's step can travel as
-// arrives within n ticks and reports which one came, which is the whole
-// assertion: the mob moved, and the client was told it did.
 func (c *Client) ExpectMobMovement(srv *server.Server, n int) int32 {
 	c.T.Helper()
 	var got int32
@@ -1426,17 +1213,12 @@ func (c *Client) ExpectMobMovement(srv *server.Server, n int) int32 {
 	return got
 }
 
-// ItemDrop is one dropped stack as it arrives: its entity ID, where it was
-// spawned, and what it holds.
 type ItemDrop struct {
 	EntityID int32
 	X, Y, Z  float64
 	Stack    protocol.ItemStack
 }
 
-// ParseItemSpawn takes a Spawn Entity packet's data apart as the item drop it
-// was: an item's entity ID, where it was laid, and nothing more — the stack
-// is what the metadata that follows it carries.
 func ParseItemSpawn(data []byte) ItemDrop {
 	r := protocol.NewReader(data)
 	var d ItemDrop
@@ -1449,10 +1231,6 @@ func ParseItemSpawn(data []byte) ItemDrop {
 	return d
 }
 
-// SkipOrbSpawn reads past an experience orb's spawn and the metadata that
-// carries its worth, both of which are background to whatever a test that
-// came past a mob's death was counting. A spawn that is not an orb's is left
-// unread, its own reader to trip over.
 func (c *Client) SkipOrbSpawn(data []byte) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -1464,12 +1242,6 @@ func (c *Client) SkipOrbSpawn(data []byte) {
 	c.ExpectMobPacket(protocol.IDPlayEntityMetadata)
 }
 
-// ReadDropStack reads the metadata that follows a drop's spawn — the stack it
-// holds — and completes the drop with it. A kill's orb can be taken by the
-// player who struck it while the drop's two packets travel, putting the orb's
-// own packets, its Pickup and the player's Set Experience in front of the
-// drop's metadata, so the read steps over them until the metadata for this
-// drop's body turns up.
 func (c *Client) ReadDropStack(d *ItemDrop) {
 	c.T.Helper()
 	var kept []PushedPacket
@@ -1480,8 +1252,6 @@ func (c *Client) ReadDropStack(d *ItemDrop) {
 		case protocol.IDPlayEntityMetadata:
 			meta := protocol.NewReader(data)
 			if got := meta.ReadVarInt(); got != d.EntityID {
-				// Deliberately skipped: only this drop's metadata carries
-				// the slot being read; another body's is background.
 				continue
 			}
 			fields, ok := ReadMetadata(meta)
@@ -1491,16 +1261,10 @@ func (c *Client) ReadDropStack(d *ItemDrop) {
 			d.Stack = fields[0].SlotVal
 			return
 		case protocol.IDPlaySpawnEntity:
-			// Another drop of the same death can stand in front of this
-			// one's stack; its own read is the caller's, so it goes back.
 			if ParseItemSpawn(data).EntityID != 0 {
 				kept = append(kept, PushedPacket{Id: gotID, Data: data})
 			}
 		default:
-			// Background between a drop's spawn and its stack: the world's
-			// own traffic, the kill's trailing packets, and the orb a
-			// player just picked up, its direct Set Experience and Pickup
-			// among them.
 			if mobBackground.Has(gotID) {
 				continue
 			}
@@ -1510,15 +1274,11 @@ func (c *Client) ReadDropStack(d *ItemDrop) {
 	c.T.Fatalf("the drop's metadata did not arrive within %s", ExpectTimeout)
 }
 
-// CountSpawnsThroughJoin is CountSpawnsThroughJoinOf for one entity.
 func (c *Client) CountSpawnsThroughJoin(id uuid.UUID) int {
 	c.T.Helper()
 	return c.CountSpawnsThroughJoinOf([]uuid.UUID{id})[id]
 }
 
-// SoundOf reads a Sound Effect packet's event name, the registry's where
-// the packet carries its numeric ID and the inline one where it carries
-// its own definition.
 func SoundOf(data []byte) string {
 	r := protocol.NewReader(data)
 	sound := r.ReadVarInt()
@@ -1529,8 +1289,6 @@ func SoundOf(data []byte) string {
 	return name
 }
 
-// sheepDyeNamesOf reads a colour byte back into the word the tables and the
-// tests name a colour by, for the messages a failing colour reads as.
 func SheepDyeNameOf(colour uint8) string {
 	names := []string{
 		"white", "orange", "magenta", "light_blue",
@@ -1544,22 +1302,14 @@ func SheepDyeNameOf(colour uint8) string {
 	return "not a dye"
 }
 
-// SkeletonTicks bounds a wait for a skeleton's or an arrow's doing. The
-// mob's dice are seeded by its spawn, so what it does and when is much the
-// same every run.
 const SkeletonTicks = 500
 
-// BowTestConfig is the configuration the bow and skeleton tests run in:
-// survival, the mode a monster hunts and the mode a shot is paid for, on
-// the easy difficulty a fresh vanilla world starts at.
 func BowTestConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	return cfg
 }
 
-// MustItem is the numeric ID of a named item, loud where the registry has
-// none — the tests name the items they mean and the registry carries them.
 func MustItem(name string) int32 {
 	id, ok := registry.ItemID(name)
 	if !ok {
@@ -1568,15 +1318,11 @@ func MustItem(name string) int32 {
 	return id
 }
 
-// GiveBowAndArrows puts a bow and a quiver of arrows into a player's hotbar
-// the way /give would, through the slot the tests reach the inventory by.
 func GiveBowAndArrows(srv *server.Server, name string) {
 	srv.GiveSlot(name, 36, protocol.ItemStack{ItemID: MustItem("minecraft:bow"), Count: 1})
 	srv.GiveSlot(name, 37, protocol.ItemStack{ItemID: MustItem("minecraft:arrow"), Count: 5})
 }
 
-// DrawBow begins a draw aimed at yaw and pitch and waits for the server to
-// handle it, keeping any replies for the next reader.
 func DrawBow(c *Client, yaw, pitch float32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayUseItem, func(b *protocol.Buffer) {
@@ -1585,12 +1331,9 @@ func DrawBow(c *Client, yaw, pitch float32) {
 		b.PutF32(yaw)
 		b.PutF32(pitch)
 	})
-	// Held ticks can exhaust their wait before the connection handles the use.
 	c.SettleKeeping()
 }
 
-// ReleaseBow lets the draw go, the way the client's release-use action
-// does.
 func ReleaseBow(c *Client) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
@@ -1601,21 +1344,12 @@ func ReleaseBow(c *Client) {
 	})
 }
 
-// HoldDraw keeps the bow drawn until the server has counted the given ticks
-// of the draw — the game's clock, not the wall's, which a slow machine runs
-// behind, so a draw held for a full shot is one.
-//
-// The count starts once the use packet has begun the draw, which can be
-// after this is called; a started draw rises by exactly one each tick, so
-// a few ticks of slack are enough.
 func HoldDraw(t *testing.T, srv *server.Server, name string, ticks int) {
 	t.Helper()
 	WaitFor(t, srv, 600, func() bool { return srv.BowTicks(name) >= 1 })
 	WaitForTicks(t, srv, uint64(ticks)+5, func() bool { return srv.BowTicks(name) >= int32(ticks) })
 }
 
-// SpawnedArrow is one arrow as the wire has it arrive: its entity ID, where
-// it was born, how fast it flies, and the shooter its data field names.
 type SpawnedArrow struct {
 	EntityID   int32
 	x, Y, z    float64
@@ -1624,8 +1358,6 @@ type SpawnedArrow struct {
 	OwnerID    int32
 }
 
-// ReadArrowSpawn reads one Spawn Entity packet of the arrow type, checking
-// it against this repository's own field layout, leftover bytes and all.
 func ReadArrowSpawn(c *Client, data []byte) SpawnedArrow {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -1655,9 +1387,6 @@ func ReadArrowSpawn(c *Client, data []byte) SpawnedArrow {
 	return a
 }
 
-// ArrowMetadata is what an arrow's metadata says, read from a Set Entity
-// Metadata packet about one: the critical bit, the in-ground flag, and the
-// on-fire bit of the shared flags, where they were told at all.
 type ArrowMetadata struct {
 	entityID int32
 	Crit     bool
@@ -1666,7 +1395,6 @@ type ArrowMetadata struct {
 	Seen     bool
 }
 
-// ReadArrowMetadata reads a Set Entity Metadata packet's arrow fields.
 func ReadArrowMetadata(c *Client, data []byte) ArrowMetadata {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -1709,11 +1437,6 @@ func ReadArrowMetadata(c *Client, data []byte) ArrowMetadata {
 	return m
 }
 
-// AwaitArrow waits for the next arrow to come into the world, stepping over
-// the traffic of the flight and the draw: the metadata packets the shooter's
-// own hand state and the other bodies carry, the sounds, and the motion
-// packets of an arrow already in the air. The spawn and the metadata that
-// introduces it are read whole once the arrow of the arrival is known.
 func AwaitArrow(srv *server.Server, c *Client) SpawnedArrow {
 	c.T.Helper()
 	var arrow SpawnedArrow
@@ -1734,20 +1457,11 @@ func AwaitArrow(srv *server.Server, c *Client) SpawnedArrow {
 	return arrow
 }
 
-// ExpectArrowSpawn waits for the next arrow to come into the world and
-// reads its spawn whole, stepping over the traffic the draw and the other
-// bodies carry. A plain arrow in flight brings no metadata of its own —
-// every field is at the default the client assumes, and a vanilla spawn
-// sends no packet for one — so the spawn is the whole of a shot the
-// metadata has nothing to say about; the tests that want the critical
-// bit's arrival read it with expectArrowMetadata.
 func ExpectArrowSpawn(srv *server.Server, c *Client) SpawnedArrow {
 	c.T.Helper()
 	return AwaitArrow(srv, c)
 }
 
-// ReadPickupItem reads a Take Item Entity packet's three fields: what was
-// collected, by whom, and how much of it.
 func ReadPickupItem(c *Client, data []byte) (collected, collector, count int32) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -1761,8 +1475,6 @@ func ReadPickupItem(c *Client, data []byte) (collected, collector, count int32) 
 	return collected, collector, count
 }
 
-// SkeletonSpawned is one skeleton as the wire has it arrive: the health and
-// the pace of its body, and the bow its equipment says it holds.
 type SkeletonSpawned struct {
 	entityID       int32
 	Health         float32
@@ -1770,10 +1482,6 @@ type SkeletonSpawned struct {
 	BowInHand      bool
 }
 
-// ExpectSkeletonSpawn reads one skeleton's arrival whole — the Spawn Entity
-// of the kind, the Set Entity Metadata, the Set Equipment naming the bow in
-// its main hand, and the Update Attributes — in the order the vanilla
-// server sends them, each against this repository's own field layout.
 func (c *Client) ExpectSkeletonSpawn(wantID int32) SkeletonSpawned {
 	c.T.Helper()
 	s := SkeletonSpawned{}
@@ -1825,9 +1533,6 @@ func (c *Client) ExpectSkeletonSpawn(wantID int32) SkeletonSpawned {
 		c.T.Fatalf("skeleton metadata: %v", err)
 	}
 
-	// The equipment read on its own: ExpectMobPacket skips the equipment
-	// packet as background, and the one packet this test is about cannot
-	// be skipped, so it is taken where it stands.
 	equipment := protocol.NewReader(c.ExpectNext(protocol.IDPlayEntityEquipment))
 	if got := equipment.ReadVarInt(); got != s.entityID {
 		c.T.Fatalf("skeleton equipment for entity %d, want %d", got, s.entityID)
@@ -1876,8 +1581,6 @@ func (c *Client) ExpectSkeletonSpawn(wantID int32) SkeletonSpawned {
 	return s
 }
 
-// EggPlayer joins a player into the flat world (stone up to y=63) holding
-// count of the named spawn egg in the first hotbar slot.
 func EggPlayer(t *testing.T, gameMode, name, egg string, count int32) (*server.Server, *Client) {
 	t.Helper()
 	cfg := MobTestConfig()
@@ -1902,10 +1605,6 @@ var blockEntityNoise = Background.Or(BlockChanges).With(
 	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
 	protocol.IDPlaySoundEffect, protocol.IDPlaySystemChat)
 
-// AwaitBlockEntityData reads the next Block Entity Data packet, returning
-// its position, its block entity type and the NBT it carries. The packets a
-// block change also produces ride past — a mob's arrival fails the wait,
-// being exactly what the spawner branch must not do.
 func (c *Client) AwaitBlockEntityData() (x, y, z int32, beType int32, data nbt.Compound) {
 	c.T.Helper()
 	for id, raw := range c.Packets(ExpectTimeout) {
@@ -1934,32 +1633,17 @@ func (c *Client) AwaitBlockEntityData() (x, y, z int32, beType int32, data nbt.C
 	return 0, 0, 0, 0, nil
 }
 
-// SpawningTestConfig is the configuration the spawning tests run in: the
-// survival a monster hunts in, on the easy difficulty a fresh world starts
-// at.
 func SpawningTestConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	return cfg
 }
 
-// Midnight and noon are the two times of day the tests set the clock to:
-// midnight is the darkest hour the day timeline carries and noon the
-// brightest.
 const (
 	Midnight = 18000
 	Noon     = 6000
 )
 
-// AwaitSummonFeedback reads packets for a while looking for the System Chat
-// message the summon's success line makes, naming what stood up - an entity
-// of the type given - by the translation given, skipping everything else on the
-// way and keeping it for whoever reads next — the same walk
-// AwaitCommandFeedback runs, for a line whose only argument is the entity's
-// own display name. The display name is the type's translation carrying the
-// insertion and the show-entity hover the vanilla server's own success line
-// hangs on it, so the check reads the component back and asks after the
-// pieces rather than after a byte shape a fresh UUID would spoil.
 func AwaitSummonFeedback(t *testing.T, c *Client, entityType, name string) {
 	t.Helper()
 	var skipped []PushedPacket
@@ -1974,15 +1658,8 @@ func AwaitSummonFeedback(t *testing.T, c *Client, entityType, name string) {
 	t.Fatal("no summon success line arrived")
 }
 
-// CheckSummonFeedback fails unless the System Chat payload is the summon's
-// success line: the translation key, the entity's display name for its
-// argument, and the insertion and show-entity hover the vanilla server's own
-// display name carries.
 func CheckSummonFeedback(t *testing.T, data []byte, entityType, want string) {
 	t.Helper()
-	// The payload is the component's NBT with the overlay flag after it.
-	// The wire form of a component leaves the root tag unnamed; the empty
-	// name the file form wants is put back in after the root tag's type.
 	network := append([]byte{data[0], 0, 0}, data[1:len(data)-1]...)
 	_, tag, err := nbt.Decode(network)
 	if err != nil {
@@ -2028,25 +1705,17 @@ func CheckSummonFeedback(t *testing.T, data []byte, entityType, want string) {
 	}
 }
 
-// VariantSeen is one variant's pairing as a watching client reads it: the
-// spawn, the metadata by index, the main and off hand, and the pace.
 type VariantSeen struct {
 	EntityID int32
 	typeID   int32
 	Health   float32
 	Speed    float64
-	// Meta holds the type's own fields by index: a byte, a VarInt or a
-	// boolean as its value, a Villager Data as its three VarInts, a told
-	// Optional Position as x, y, z.
 	Meta     map[uint8][]int32
 	Attrs    map[int32]float64
 	MainHand protocol.ItemStack
 	offHand  protocol.ItemStack
 }
 
-// WatchVariant reads the pairing of the next mob of the kind named:
-// Spawn Entity, Set Entity Metadata, Set Equipment where it carries any,
-// and Update Attributes, which the pairing sends last.
 func (c *Client) WatchVariant(srv *server.Server, kind string) VariantSeen {
 	c.T.Helper()
 	want, ok := registry.EntityTypeID(kind)
@@ -2112,8 +1781,6 @@ func (c *Client) WatchVariant(srv *server.Server, kind string) VariantSeen {
 	return seen
 }
 
-// ReadVariantMetadata reads one metadata packet's entries into the seen
-// variant.
 func (c *Client) ReadVariantMetadata(r *protocol.Reader, seen *VariantSeen) {
 	c.T.Helper()
 	fields, ok := ReadMetadata(r)
@@ -2138,7 +1805,6 @@ func (c *Client) ReadVariantMetadata(r *protocol.Reader, seen *VariantSeen) {
 		case protocol.MetadataVillagerData:
 			seen.Meta[e.Index] = e.Ints
 		case protocol.MetadataOptionalPosition:
-			// An absent position is an empty list.
 			seen.Meta[e.Index] = nil
 			if e.FlagVal {
 				seen.Meta[e.Index] = e.PosVal[:]
@@ -2149,15 +1815,11 @@ func (c *Client) ReadVariantMetadata(r *protocol.Reader, seen *VariantSeen) {
 	}
 }
 
-// SoundIs reports whether a Sound Effect packet plays the named event.
 func SoundIs(data []byte, name string) bool {
 	id, ok := registry.SoundEventID(name)
 	return ok && protocol.NewReader(data).ReadVarInt() == id+1
 }
 
-// DrownedSeen watches a drowned's metadata for the aggressive bit, the
-// swimming pose and fire, for as long as the wait given or until stop says
-// it has seen enough.
 type DrownedSeen struct {
 	Aggressive, Swimming, OnFire, Hurt, Pose bool
 }
@@ -2195,17 +1857,11 @@ func (c *Client) WatchDrowned(srv *server.Server, id int32, n int, stop func(Dro
 	return seen
 }
 
-// PlantChunkEntities writes a chunk's entity file by hand before a server
-// runs: the region shape ReadChunkEntities reads, an eight-kilobyte header
-// whose entry names the first sector after it, then the record — a
-// four-byte length, the zlib type byte, the deflated NBT whose Entities
-// list is the chunk's.
 func PlantChunkEntities(t *testing.T, level string, pos world.ChunkPos, entities ...nbt.Compound) {
 	t.Helper()
 	PlantChunkEntitiesAt(t, level, pos, 4903, entities...) // the DataVersion of a 26.2 save
 }
 
-// PlantChunkEntitiesAt is PlantChunkEntities with the file's DataVersion.
 func PlantChunkEntitiesAt(t *testing.T, level string, pos world.ChunkPos, dataVersion int32, entities ...nbt.Compound) {
 	t.Helper()
 	dir := OverworldEntities(level)
@@ -2230,7 +1886,6 @@ func PlantChunkEntitiesAt(t *testing.T, level string, pos world.ChunkPos, dataVe
 	}
 	payload := compressed.Bytes()
 	raw := make([]byte, 8192, 8192+5+len(payload))
-	// The record sits in the first sector after the header's two tables.
 	entry := (int(pos.X&31) + int(pos.Z&31)*32) * 4
 	binary.BigEndian.PutUint32(raw[entry:], uint32(2<<8|(len(payload)+1+4095)/4096))
 	raw = append(raw, 0, 0, 0, 0)
@@ -2242,7 +1897,6 @@ func PlantChunkEntitiesAt(t *testing.T, level string, pos world.ChunkPos, dataVe
 	}
 }
 
-// MustEncodeNBT encodes a compound or fails the test.
 func MustEncodeNBT(t *testing.T, root nbt.Compound) []byte {
 	t.Helper()
 	encoded, err := nbt.Encode("", root)
@@ -2252,7 +1906,4 @@ func MustEncodeNBT(t *testing.T, root nbt.Compound) []byte {
 	return encoded
 }
 
-// AmbientTicks is the stretch a moan is sure to fall within: the ambient
-// timer climbs from nought, and once it has climbed past the thousand-sided
-// die's every face the roll cannot help but come up.
 const AmbientTicks = 1200

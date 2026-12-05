@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// PlaySoundFeedback builds the System Chat payload a /playsound feedback
-// carries.
 func PlaySoundFeedback(key string, with ...protocol.Text) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Translate: key, With: with})
@@ -15,7 +13,6 @@ func PlaySoundFeedback(key string, with ...protocol.Text) []byte {
 	return b.Bytes()
 }
 
-// BellState is the state of a bell with the attachment and facing named.
 func BellState(t *testing.T, attachment, facing string, powered bool) uint16 {
 	t.Helper()
 	poweredStr := "false"

@@ -1,17 +1,8 @@
-// Command loadtest drives a server with bot clients and measures it, to
-// compare golem with the vanilla server under the same load.
+// Command loadtest drives a server with bot clients and measures it.
 //
 //	loadtest run -server golem -golem ./golem -scenario players-50 -out results/...
 //	loadtest run -server vanilla -jar server.jar -java .../bin/java -scenario players-50 -out ...
 //	loadtest scenarios
-//
-// A run starts the server in a fresh directory pinned to -server-cpus (the
-// bots and this process are pinned by whoever starts it), joins an opped
-// observer that subscribes to the F3 TPS chart's samples (one per tick, the
-// same source on both servers), builds the scenario through RCON, warms up,
-// then measures: tick time, the server's CPU and RSS, and the bytes the
-// clients receive. -profile also captures pprof (golem) or a JFR
-// recording (vanilla) during the first 30 s of the scenario's main window.
 package main
 
 import (
@@ -28,7 +19,7 @@ type options struct {
 	server, scenario, out, workdir string
 	golem, jar, java, heap         string
 	serverCPUs                     string
-	port, rconPort, pprofPort      int // 0 until run picks a free one
+	port, rconPort, pprofPort      int
 	seed                           string
 	view, sim                      int
 	warmup, measure                time.Duration
@@ -141,8 +132,6 @@ func run(o *options) error {
 	return runErr
 }
 
-// pickPorts fills the unset game, RCON and pprof ports from one freePorts
-// call, so no two are the same and none equals a port set by flag.
 func (o *options) pickPorts() error {
 	for {
 		ports, err := freePorts(3)

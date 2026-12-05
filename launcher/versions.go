@@ -9,17 +9,11 @@ import (
 	"strings"
 )
 
-// queryAnswer is one remembered answer of queryModule.
 type queryAnswer struct {
 	version string
 	err     error
 }
 
-// queryModule answers the version go's module query q (a path@version, where
-// the version may be latest, a branch or a commit) resolves to. The module
-// proxy answers for public modules and git for the private server. go's
-// complaint is part of the error, not printed: pluginModule expects some
-// queries to fail.
 func (l *launcher) queryModule(ctx context.Context, q string) (string, error) {
 	l.queriesMu.Lock()
 	a, ok := l.queries[q]
@@ -50,8 +44,6 @@ func (l *launcher) askModule(ctx context.Context, q string) (string, error) {
 	g := &goRun{ctx: ctx, bin: gobin, toolchain: "local", dir: os.TempDir()}
 	out, err := g.run("list", "-m", "-json", q)
 	if err != nil {
-		// Not a goError, so a step does not print the complaint a
-		// second time.
 		if ge, ok := errors.AsType[*goError](err); ok {
 			if msg := strings.TrimSpace(ge.stderr); msg != "" {
 				return "", fmt.Errorf("go %s: %w: %s", strings.Join(ge.args, " "), ge.err, msg)
@@ -66,13 +58,7 @@ func (l *launcher) askModule(ctx context.Context, q string) (string, error) {
 	return m.Version, nil
 }
 
-// pluginModule answers the module that provides package path at the query
-// version v, and the version v resolves to: the longest prefix of path that
-// is a module at v (go's own choice when modules nest).
 func (l *launcher) pluginModule(ctx context.Context, path, v string) (mod, version string, err error) {
-	// Every candidate is asked at once: a cold miss costs the proxy a round
-	// trip upstream. The longest answer wins, so the rest are cancelled as
-	// soon as one longer than them has answered.
 	var mods []string
 	for m := path; ; m = m[:strings.LastIndex(m, "/")] {
 		mods = append(mods, m)
@@ -114,10 +100,8 @@ func (ch updateChannel) query() string {
 	return "latest"
 }
 
-// latestServerOverride replaces the stable server lookup in tests.
 var latestServerOverride func(ctx context.Context) (string, error)
 
-// latestServer answers the newest version of the server on ch.
 func (l *launcher) latestServer(ctx context.Context, ch updateChannel) (string, error) {
 	if ch == devChannel {
 		return l.queryModule(ctx, serverModule+"@"+ch.query())
@@ -135,14 +119,10 @@ func (l *launcher) latestServer(ctx context.Context, ch updateChannel) (string, 
 	return l.queryModule(ctx, serverModule+"@latest")
 }
 
-// latestPlugin answers the module of the remote plugin package path and
-// that module's newest version on ch.
 func (l *launcher) latestPlugin(ctx context.Context, path string, ch updateChannel) (mod, latest string, err error) {
 	return l.pluginModule(ctx, path, ch.query())
 }
 
-// pin resolves a version that may be a branch, "latest" or a short query to
-// the exact version go names for it; path is a module or a package in one.
 func (l *launcher) pin(ctx context.Context, path, v string) (string, error) {
 	if isPinned(v) {
 		return v, nil

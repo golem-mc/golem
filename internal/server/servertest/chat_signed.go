@@ -16,7 +16,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// SignedSession creates a chat key and certificate under a test service key.
 func SignedSession(t *testing.T, profile uuid.UUID, issuer ...*rsa.PrivateKey) (*rsa.PrivateKey, chatsecurity.SessionData, *chatsecurity.KeySet) {
 	t.Helper()
 	var service *rsa.PrivateKey
@@ -57,7 +56,6 @@ func SignedSession(t *testing.T, profile uuid.UUID, issuer ...*rsa.PrivateKey) (
 	return key, data, keys
 }
 
-// SignedChatBytes is independent of the production SigningBytes encoder.
 func SignedChatBytes(profile, session uuid.UUID, index int32, body chatsecurity.Body) []byte {
 	var b bytes.Buffer
 	for _, value := range []any{int32(1), profile, session, index, body.Salt(), time.UnixMilli(body.Timestamp()).Unix(), int32(len(body.Content()))} {
@@ -72,7 +70,6 @@ func SignedChatBytes(profile, session uuid.UUID, index int32, body chatsecurity.
 	return b.Bytes()
 }
 
-// CompleteOnlineChatLogin joins through encrypted online-mode login.
 func CompleteOnlineChatLogin(c *Client, name string, inspect ...func(int32, []byte)) {
 	t := c.T
 	t.Helper()

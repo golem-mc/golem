@@ -25,7 +25,6 @@ var BoatSkip = Background.Or(ChunkStream).With(
 	protocol.IDPlaySwingAnimation, protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot,
 	protocol.IDPlayPingResponse, protocol.IDPlaySetEntityMotion, protocol.IDPlayLevelParticles).Has
 
-// BoatSpawn is a Spawn Entity packet read as a boat's arrival.
 type BoatSpawn struct {
 	EntityID   int32
 	Uuid       string
@@ -35,8 +34,6 @@ type BoatSpawn struct {
 	yaw        float32
 }
 
-// AwaitBoatSpawn reads until a boat's Spawn Entity arrives, whatever the
-// world's own traffic and the other bodies' state rides ahead of it.
 func AwaitBoatSpawn(c *Client, wantType int32) BoatSpawn {
 	c.T.Helper()
 	var got BoatSpawn
@@ -72,8 +69,6 @@ func AwaitBoatSpawn(c *Client, wantType int32) BoatSpawn {
 	return got
 }
 
-// ReadPassengers reads a Set Passengers packet whole: the vehicle named and
-// who rides it.
 func ReadPassengers(c *Client, data []byte) (int32, []int32) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -92,8 +87,6 @@ func ReadPassengers(c *Client, data []byte) (int32, []int32) {
 	return vehicle, riders
 }
 
-// AwaitPassengersFor reads until a Set Passengers packet about the vehicle
-// arrives, and reports it.
 func AwaitPassengersFor(c *Client, vehicleID int32) []int32 {
 	c.T.Helper()
 	var riders []int32
@@ -113,9 +106,6 @@ func AwaitPassengersFor(c *Client, vehicleID int32) []int32 {
 	return riders
 }
 
-// AwaitBoatMetadata reads until a metadata packet about the boat arrives,
-// and hands the fields back read: index to the value read off the wire,
-// the VarInts as ints and the floats as float32s.
 func AwaitBoatMetadata(c *Client, boatID int32) map[int32]any {
 	c.T.Helper()
 	var fields map[int32]any
@@ -147,9 +137,6 @@ func AwaitBoatMetadata(c *Client, boatID int32) map[int32]any {
 	return fields
 }
 
-// BoatPlayer joins a player holding count of the oak boat in the first
-// hotbar slot, standing where the flat world's ground is. The connect it
-// hands back raises the further clients the watcher tests read.
 func BoatPlayer(t *testing.T, gameMode, name string, count int32) (*server.Server, *Client, func() *Client) {
 	t.Helper()
 	cfg := BlockTestConfig()
@@ -164,8 +151,6 @@ func BoatPlayer(t *testing.T, gameMode, name string, count int32) (*server.Serve
 	return srv, c, connect
 }
 
-// UseBoatItem uses the held item looking the yaw and pitch given: the look
-// the Use Item packet carries is the one the boat's placement reads.
 func (c *Client) UseBoatItem(yaw, pitch float32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayUseItem, func(b *protocol.Buffer) {
@@ -176,8 +161,6 @@ func (c *Client) UseBoatItem(yaw, pitch float32) {
 	})
 }
 
-// Abs64 is a float's distance from nothing, for the positions the tests
-// compare with a tolerance.
 func Abs64(v float64) float64 {
 	if v < 0 {
 		return -v
@@ -185,7 +168,6 @@ func Abs64(v float64) float64 {
 	return v
 }
 
-// ItemCountOf sums the stacks of the named item an item list holds.
 func ItemCountOf(items []server.TestItem, name string) int32 {
 	var n int32
 	for _, it := range items {
@@ -196,12 +178,6 @@ func ItemCountOf(items []server.TestItem, name string) int32 {
 	return n
 }
 
-// AwaitBoatsThroughJoin runs the join a plain EnterWorld does, keeping the
-// first Spawn Entity of each wanted type out of it: the wake's arrivals
-// arrive while the loading screen is still up, so a spawn the join drops
-// is a spawn no reader after it will find. A boat that wakes as the fresh
-// default carries no metadata, so the spawn alone is the arrival to wait
-// for — the metadata every JoinCapturing kind is owed will not come.
 func (c *Client) AwaitBoatsThroughJoin(want map[int32]string) map[string]CapturedEntity {
 	c.T.Helper()
 	got := map[string]CapturedEntity{}
@@ -244,9 +220,6 @@ func (c *Client) AwaitBoatsThroughJoin(want map[int32]string) map[string]Capture
 	return nil
 }
 
-// CartRails lays an east-west line of rails at y=64 on the flat world's
-// ground, one per cell from west to east inclusive. The line's z is fixed
-// at 1; the tests stand beside it.
 func CartRails(t *testing.T, srv *server.Server, west, east int32) {
 	t.Helper()
 	for x := west; x <= east; x++ {
@@ -257,8 +230,6 @@ func CartRails(t *testing.T, srv *server.Server, west, east int32) {
 	}
 }
 
-// CartMinecartType is the entity type a cart's Spawn Entity names, from
-// the registry the spawn packets' IDs come out of.
 func CartMinecartType(t *testing.T) int32 {
 	t.Helper()
 	id, ok := registry.EntityTypeID("minecraft:minecart")
@@ -268,8 +239,6 @@ func CartMinecartType(t *testing.T) int32 {
 	return id
 }
 
-// RegistryItemID resolves an item ID, failing the test when the registry
-// has none.
 func RegistryItemID(name string) int32 {
 	id, ok := registry.ItemID(name)
 	if !ok {
@@ -278,17 +247,10 @@ func RegistryItemID(name string) int32 {
 	return id
 }
 
-// StandsStanding is how many armor stands the server stands up, live
-// ones only.
 func StandsStanding(srv *server.Server) int {
 	return srv.ArmorStandCount()
 }
 
-// StandSpawn is an armor stand as the wire introduced it: its entity ID,
-// where it stands and the yaw it faces, and the state its metadata carried
-// — the shared flags byte, the custom name and its visibility, the health, the no-gravity
-// flag, the stand's own flags byte and the pose rotations that left their
-// defaults.
 type StandSpawn struct {
 	EntityID   int32
 	Identity   uuid.UUID
@@ -305,10 +267,6 @@ type StandSpawn struct {
 	Equipment  []EquipmentEntry
 }
 
-// ExpectArmorStandSpawn reads one stand's arrival whole — the Spawn Entity
-// of the armor stand type, the Set Entity Metadata, the Set Equipment —
-// skipping the traffic every reader steps over and failing on anything
-// else, each field checked to the byte.
 func (c *Client) ExpectArmorStandSpawn() StandSpawn {
 	c.T.Helper()
 	spawn := StandSpawn{Pose: map[uint8][3]float32{}}
@@ -381,9 +339,6 @@ func (c *Client) ExpectArmorStandSpawn() StandSpawn {
 	return spawn
 }
 
-// InteractAt sends the Interact packet a client sends when its player
-// right-clicks the entity, with the target offset named — where on the
-// body the click landed.
 func (c *Client) InteractAt(entityID int32, hand int32, ox, oy, oz float64) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayInteractIn, func(b *protocol.Buffer) {
@@ -394,8 +349,6 @@ func (c *Client) InteractAt(entityID int32, hand int32, ox, oy, oz float64) {
 	})
 }
 
-// ExpectRemoval fails unless the next Remove Entities takes down exactly
-// the entity named.
 func (c *Client) ExpectRemoval(entityID int32) {
 	c.T.Helper()
 	data := c.ExpectPlay(protocol.IDPlayRemoveEntities)
@@ -414,8 +367,6 @@ func (c *Client) ExpectRemoval(entityID int32) {
 	}
 }
 
-// ExpectArmorStandSound fails unless the next Sound Effect is the armor
-// stand sound named, in the category and at the volume and pitch given.
 func (c *Client) ExpectArmorStandSound(name string, category int32, volume, pitch float32, x, y, z float64) {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlaySoundEffect))
@@ -435,10 +386,6 @@ func (c *Client) ExpectArmorStandSound(name string, category int32, volume, pitc
 	}
 }
 
-// ReadSwapAnswer reads one interact's whole answer out of the wire — the
-// slot the hand was set to, the stand's re-broadcast equipment, the arm
-// swing of the use — in whatever order they land, and hands back the
-// hand's slot and stack and the stack the stand's slot named holds.
 func (c *Client) ReadSwapAnswer(standID int32, slotOnStand int32) (slot int16, held, onStand protocol.ItemStack) {
 	c.T.Helper()
 	var haveSlot, haveEquip bool
@@ -489,8 +436,6 @@ var swapBackground = Background.With(
 	protocol.IDPlayBlockUpdate, protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation,
 	protocol.IDPlaySoundEffect)
 
-// MetaEntry is one field of a Set Entity Metadata packet, as the reader saw
-// it: which field, of which type, and the value read out of it.
 type MetaEntry struct {
 	Index     uint8
 	Typ       int32
@@ -510,9 +455,6 @@ type MetaEntry struct {
 	Ints      []int32
 }
 
-// DecodeOptionalText reads an optional text component, the network NBT after
-// its presence boolean, returning the reader past it: ok false where the
-// bytes named a component that does not parse.
 func DecodeOptionalText(r *protocol.Reader) (nbt.Tag, *protocol.Reader, bool) {
 	if !r.ReadBool() {
 		return nil, r, true
@@ -520,8 +462,6 @@ func DecodeOptionalText(r *protocol.Reader) (nbt.Tag, *protocol.Reader, bool) {
 	return decodeText(r)
 }
 
-// decodeText reads a text component, the network NBT, returning the reader
-// past it.
 func decodeText(r *protocol.Reader) (nbt.Tag, *protocol.Reader, bool) {
 	rest := r.Rest()
 	tag, n, err := nbt.DecodeNetwork(rest)
@@ -531,8 +471,6 @@ func decodeText(r *protocol.Reader) (nbt.Tag, *protocol.Reader, bool) {
 	return tag, protocol.NewReader(rest[n:]), true
 }
 
-// ReadMetadata parses a Set Entity Metadata packet's fields. It reports
-// false for an array carrying a field type this reader does not know.
 func ReadMetadata(r *protocol.Reader) (Metadata, bool) {
 	var entries Metadata
 	for r.Err() == nil {
@@ -657,8 +595,6 @@ func MetadataFor(t testing.TB, data []byte, entityID int32) (Metadata, bool) {
 	return m, true
 }
 
-// MetaOf finds the entry a metadata array carries for one field, or nil
-// where it carries none.
 func MetaOf(entries []MetaEntry, index uint8) *MetaEntry {
 	for i := range entries {
 		if entries[i].Index == index {
@@ -668,8 +604,6 @@ func MetaOf(entries []MetaEntry, index uint8) *MetaEntry {
 	return nil
 }
 
-// CapturedEntity is one entity as the wire introduced it: its entity ID and
-// UUID, where it was spawned, and the state its metadata carried.
 type CapturedEntity struct {
 	EntityID   int32
 	Uuid       uuid.UUID
@@ -677,13 +611,9 @@ type CapturedEntity struct {
 	Vx, Vy, Vz float64
 	Meta       []MetaEntry
 	MetaBad    bool
-	// Data is the type-specific value of the spawn: the facing of a hanging entity.
-	Data int32
+	Data       int32
 }
 
-// AwaitSpawn reads until a Spawn Entity of the given type turns up,
-// answering keep-alives and reading past everything else a drop, a summon
-// or a test hook sends on its way, and returns what it introduced.
 func (c *Client) AwaitSpawn(wantType int32) CapturedEntity {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -714,8 +644,6 @@ func (c *Client) AwaitSpawn(wantType int32) CapturedEntity {
 	return CapturedEntity{}
 }
 
-// AwaitMetadataFor reads until a Set Entity Metadata packet for the given
-// entity turns up, the way AwaitSpawn does, and returns its fields.
 func (c *Client) AwaitMetadataFor(entityID int32) []MetaEntry {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -740,19 +668,10 @@ func (c *Client) AwaitMetadataFor(entityID int32) []MetaEntry {
 	return nil
 }
 
-// JoinCapturing runs the join sequence the way EnterWorld does, capturing
-// the first Spawn Entity of each wanted entity type and the metadata that
-// introduced it — whether the chunk's wake put them inside the join itself
-// or on the ticks just after it, both being orders a loaded world arrives
-// in. Everything else the server sends in that window is kept for the reads
-// after, in order, the way MarkLoaded keeps its own; the wanted kinds are
-// keyed by the label the caller will find them under.
 func (c *Client) JoinCapturing(name string, want map[int32]string) map[string]CapturedEntity {
 	c.T.Helper()
 	got := map[string]CapturedEntity{}
 	seen := map[int32]bool{}
-	// wantAll is whether every wanted kind has been seen, the metadata that
-	// introduced it included.
 	wantAll := func() bool {
 		for _, label := range want {
 			e, ok := got[label]
@@ -809,10 +728,6 @@ func (c *Client) JoinCapturing(name string, want map[int32]string) map[string]Ca
 				c.MarkLoaded()
 				return got
 			}
-			// The batch is done but the wake's arrivals may still be on
-			// their way: a generous window past it — a machine busy with
-			// the rest of the suite can lag the tick that wakes them —
-			// closed as soon as they are all in, everything else kept.
 			c.CaptureWindow(12*time.Second, keep, wantAll)
 			c.MarkLoaded()
 			return got
@@ -824,11 +739,6 @@ func (c *Client) JoinCapturing(name string, want map[int32]string) map[string]Ca
 	return nil
 }
 
-// CaptureWindow reads the connection until done reports the capture
-// complete or the window runs out, folding what it reads into a
-// JoinCapturing's capture and keeping the rest for the reads after. It is
-// the part of JoinCapturing that waits out a wake the join's own chunk
-// batch outran.
 func (c *Client) CaptureWindow(window time.Duration, keep func(int32, []byte), done func() bool) {
 	c.T.Helper()
 	var kept []PushedPacket
@@ -844,8 +754,6 @@ func (c *Client) CaptureWindow(window time.Duration, keep func(int32, []byte), d
 	c.Unread(kept...)
 }
 
-// EntityChunkStored reports whether a chunk's entity file has an entry for the
-// chunk; a chunk left with no entities has none.
 func EntityChunkStored(t *testing.T, level string, pos world.ChunkPos) bool {
 	t.Helper()
 	path := EntityRegionPath(level, pos)
@@ -857,10 +765,6 @@ func EntityChunkStored(t *testing.T, level string, pos world.ChunkPos) bool {
 	return binary.BigEndian.Uint32(raw[index:])>>8 != 0
 }
 
-// ReadChunkEntities reads the entities one chunk's entity file holds, the
-// way the game would: the region file's first table names the chunk's
-// sector, the payload is zlib-deflated NBT, and the Entities list under the
-// root is what stands in the chunk.
 func ReadChunkEntities(t *testing.T, level string, pos world.ChunkPos) []nbt.Compound {
 	t.Helper()
 	path := EntityRegionPath(level, pos)
@@ -908,8 +812,6 @@ func ReadChunkEntities(t *testing.T, level string, pos world.ChunkPos) []nbt.Com
 	return compounds
 }
 
-// EntityFileIs looks an entity of the given kind up in a chunk's entity
-// file and hands its compound to the check, failing when it is not there.
 func EntityFileIs(t *testing.T, level string, pos world.ChunkPos, id string, check func(nbt.Compound)) {
 	t.Helper()
 	for _, compound := range ReadChunkEntities(t, level, pos) {
@@ -921,8 +823,6 @@ func EntityFileIs(t *testing.T, level string, pos world.ChunkPos, id string, che
 	t.Fatalf("the entity file of chunk (%d,%d) holds no %s", pos.X, pos.Z, id)
 }
 
-// ExpectUUID asserts what an entity's identity is, the one the file saves
-// and the spawn packets carry.
 func ExpectUUID(t *testing.T, got, want uuid.UUID, what string) {
 	t.Helper()
 	if got == uuid.Nil {
@@ -933,11 +833,6 @@ func ExpectUUID(t *testing.T, got, want uuid.UUID, what string) {
 	}
 }
 
-// CapturedOr finds a captured arrival under label, or — where the capture's
-// window closed before the wake's own did — reads the connection for it the
-// way AwaitSpawn does, its metadata with it. A kind that never comes back
-// fails the read either way; this only keeps a slow wake from failing a
-// test about what came back, not whether it did.
 func CapturedOr(t *testing.T, c *Client, shown map[string]CapturedEntity, label string, typeID int32) CapturedEntity {
 	t.Helper()
 	if e, ok := shown[label]; ok {
@@ -948,7 +843,6 @@ func CapturedOr(t *testing.T, c *Client, shown map[string]CapturedEntity, label 
 	return e
 }
 
-// UuidWords is a UUID as the four big-endian integers a file keeps it in.
 func UuidWords(id uuid.UUID) nbt.IntArray {
 	return nbt.IntArray{
 		int32(binary.BigEndian.Uint32(id[0:4])),
@@ -958,12 +852,6 @@ func UuidWords(id uuid.UUID) nbt.IntArray {
 	}
 }
 
-// CountSpawnsThroughJoinOf reads a join through and two seconds past it,
-// answering keep-alives, and reports the most copies of each of the given
-// entities the client held at once: each Spawn Entity carrying one of the
-// identities adds its entity ID, a Remove Entities naming it takes it away.
-// More than one at a time is what the vanilla client warns about as a
-// duplicate UUID; a body taken out and shown again is not.
 func (c *Client) CountSpawnsThroughJoinOf(ids []uuid.UUID) map[uuid.UUID]int {
 	c.T.Helper()
 	wanted := map[uuid.UUID]bool{}
@@ -1007,8 +895,6 @@ func (c *Client) CountSpawnsThroughJoinOf(ids []uuid.UUID) map[uuid.UUID]int {
 	return most
 }
 
-// LightPortal builds the tests' obsidian frame and lights it, the way the
-// portal tests do, leaving a standing 2x3 portal at the spawn.
 func LightPortal(t *testing.T, srv *server.Server, c *Client) {
 	t.Helper()
 	BuildFrame(t, srv)
@@ -1017,9 +903,6 @@ func LightPortal(t *testing.T, srv *server.Server, c *Client) {
 	c.Settle()
 }
 
-// GreenTagText is how a tag list line spells its tags: literal words in
-// green, sorted, separated by gray commas.
-// vanilla: ComponentUtils.formatAndSortList
 func GreenTagText(tags ...string) protocol.Text {
 	if len(tags) == 1 {
 		return protocol.Text{Text: tags[0], Color: "green"}
@@ -1034,15 +917,11 @@ func GreenTagText(tags ...string) protocol.Text {
 	return protocol.Text{Extra: extra}
 }
 
-// TagCountText is a count a /tag line carries, one of the numbers the
-// template fills.
 func TagCountText(n int) protocol.Text {
 	count := int64(n)
 	return protocol.Text{Number: &count}
 }
 
-// ExpectTagRefusal reads the bare red line a /tag refusal is sent as,
-// however far back behind the packets read past it sits.
 func (c *Client) ExpectTagRefusal(key string) {
 	c.T.Helper()
 	var want protocol.Buffer
@@ -1061,9 +940,6 @@ func (c *Client) ExpectTagRefusal(key string) {
 	c.T.Errorf("no %s refusal arrived", key)
 }
 
-// ExperienceSetup is the configuration the experience tests run in —
-// survival, where orbs are worth something and a dig costs its tool — with
-// the named players made operators where a test means to run /xp.
 func ExperienceSetup(t *testing.T, ops ...string) (*config.Config, func(*server.Server)) {
 	t.Helper()
 	cfg := config.Default()
@@ -1083,18 +959,12 @@ func ExperienceSetup(t *testing.T, ops ...string) (*config.Config, func(*server.
 	return cfg, WriteOpsFile(t, records...)
 }
 
-// ExperienceReport is one Set Experience packet's reading: the bar's fill,
-// the level and the running total.
 type ExperienceReport struct {
 	Progress float32
 	Level    int32
 	Total    int32
 }
 
-// ExpectCommandError reads the next System Chat message and checks it is the
-// failure the key makes: the translation inside the empty red component every
-// command failure wears, which is what the vanilla server sends for a command
-// that ran and could not do what it was asked.
 func ExpectCommandError(t *testing.T, c *Client, key string) {
 	t.Helper()
 	var want protocol.Buffer
@@ -1109,10 +979,6 @@ func ExpectCommandError(t *testing.T, c *Client, key string) {
 	}
 }
 
-// OrbWatcher is what a test of the orbs reads as they appear and are taken:
-// the orbs' entity IDs filed against the worth their metadata carries, the
-// takes that give them, the Set Experience packets the worth fills, and the
-// damage each window slot's last correction carried.
 type OrbWatcher struct {
 	t       *testing.T
 	c       *Client
@@ -1127,13 +993,10 @@ type OrbTakeRecord struct {
 	Orb, Collector, Count int32
 }
 
-// NewOrbWatcher starts a watcher over the client's connection.
 func NewOrbWatcher(t *testing.T, c *Client) *OrbWatcher {
 	return &OrbWatcher{t: t, c: c, OrbIDs: map[int32]int{}, Slots: map[int]int32{}}
 }
 
-// ReadUntilTicks reads packets over the loop's next n ticks until stop says
-// the wait is over, filing what the orbs sent on the way.
 func (w *OrbWatcher) ReadUntilTicks(srv *server.Server, n uint64, stop func() bool) {
 	w.t.Helper()
 	if stop() {
@@ -1145,7 +1008,6 @@ func (w *OrbWatcher) ReadUntilTicks(srv *server.Server, n uint64, stop func() bo
 	})
 }
 
-// See files one packet against the watch.
 func (w *OrbWatcher) See(gotID int32, data []byte) {
 	switch gotID {
 	case protocol.IDPlaySpawnEntity:
@@ -1194,7 +1056,6 @@ func (w *OrbWatcher) See(gotID int32, data []byte) {
 	}
 }
 
-// LastExperience is the newest Set Experience packet the watcher read.
 func (w *OrbWatcher) LastExperience() ExperienceReport {
 	w.t.Helper()
 	if len(w.Exps) == 0 {
@@ -1203,8 +1064,6 @@ func (w *OrbWatcher) LastExperience() ExperienceReport {
 	return w.Exps[len(w.Exps)-1]
 }
 
-// ReadOrbMetadata files an orb's worth against the entity ID the metadata
-// names, where the packet is one an orb sent: field 8 carrying an integer.
 func (w *OrbWatcher) ReadOrbMetadata(data []byte) {
 	w.t.Helper()
 	id := protocol.NewReader(data).ReadVarInt()
@@ -1220,7 +1079,6 @@ func (w *OrbWatcher) ReadOrbMetadata(data []byte) {
 	}
 }
 
-// OrbValues lists the worths of every orb the watcher saw, in no order.
 func (w *OrbWatcher) OrbValues() []int {
 	w.t.Helper()
 	values := make([]int, 0, len(w.OrbIDs))
@@ -1230,9 +1088,6 @@ func (w *OrbWatcher) OrbValues() []int {
 	return values
 }
 
-// FallingSpawn is one falling block as the wire introduced it: its entity ID
-// and UUID, where it was spawned, and the block state ID the spawn's data
-// field carried.
 type FallingSpawn struct {
 	EntityID int32
 	Uuid     uuid.UUID
@@ -1240,16 +1095,11 @@ type FallingSpawn struct {
 	Data     int32
 }
 
-// AwaitFallingSpawn reads until a Spawn Entity of the falling block type
-// turns up, answering keep-alives and reading past everything else a hanging
-// block's fall sends on its way.
 func (c *Client) AwaitFallingSpawn() FallingSpawn {
 	c.T.Helper()
 	return c.AwaitFallingSpawnSeeing(nil)
 }
 
-// AwaitFallingSpawnSeeing is AwaitFallingSpawn handing seen the entity type
-// of every other Spawn Entity it reads past.
 func (c *Client) AwaitFallingSpawnSeeing(seen func(entityType int32)) FallingSpawn {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -1283,9 +1133,6 @@ func (c *Client) AwaitFallingSpawnSeeing(seen func(entityType int32)) FallingSpa
 	return FallingSpawn{}
 }
 
-// AwaitBlockState reads packets until a Block Update for the given position
-// has carried the given state, answering keep-alives and reading past the
-// entity packets a fall in progress sends on its way.
 func (c *Client) AwaitBlockState(x, y, z int32, want uint16) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -1302,8 +1149,6 @@ func (c *Client) AwaitBlockState(x, y, z int32, want uint16) {
 	c.T.Fatalf("no block update for (%d, %d, %d) = %d within %s", x, y, z, want, ExpectTimeout)
 }
 
-// AwaitFallingRemoval reads until a Remove Entities carrying the given
-// entity ID has been seen, the way the landing's discard is told.
 func (c *Client) AwaitFallingRemoval(entityID int32) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -1329,12 +1174,6 @@ func (c *Client) AwaitFallingRemoval(entityID int32) {
 	c.T.Fatalf("no removal of entity %d within %s", entityID, ExpectTimeout)
 }
 
-// JoinCaptureFalling reads through the join the way EnterWorld does,
-// capturing the falling block a chunk's wake stands up while the join is
-// still streaming — the wake running on the tick the chunk load lands in,
-// its spawn racing the join's own reads. A wake the batch outran is left to
-// the reads after: MarkLoaded keeps what it saw, and the caller's
-// AwaitFallingSpawn reads it back.
 func (c *Client) JoinCaptureFalling(name string) FallingSpawn {
 	c.T.Helper()
 	var spawn FallingSpawn
@@ -1368,7 +1207,6 @@ func (c *Client) JoinCaptureFalling(name string) FallingSpawn {
 	return FallingSpawn{}
 }
 
-// FrameItemID answers the item id of the frame kind named.
 func FrameItemID(t *testing.T, kind string) int32 {
 	t.Helper()
 	id, ok := registry.ItemID(kind)
@@ -1378,17 +1216,12 @@ func FrameItemID(t *testing.T, kind string) int32 {
 	return id
 }
 
-// The standard wall frame hangs in the cell (4, 64, 4) on the north face
-// of the wall the painting tests build, its box's centre the place both
-// its spawn and its sounds name.
 const (
 	WallFrameX = 4.5
 	WallFrameY = 64.5
 	WallFrameZ = 4.96875
 )
 
-// FrameArrival is a frame as the wire introduced it: the spawn packet's
-// angles and data field, and the item its metadata carried.
 type FrameArrival struct {
 	EntityID int32
 	Identity uuid.UUID
@@ -1406,14 +1239,6 @@ var frameNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
 	protocol.IDPlaySoundEffect, protocol.IDPlaySwingAnimation, protocol.IDPlaySystemChat,
 	protocol.IDPlayUpdateAttributes, protocol.IDPlayWorldEvent)
 
-// ExpectFrameSpawn reads until the connection hears a frame of the type
-// arrive — the Spawn Entity, then its metadata — and checks both against
-// vanilla's own: the box centre as the position, a thirty-second of a
-// block off the support along the facing; the direction in the spawn's
-// data field and in the metadata at index 8; the item at 9 and the
-// rotation at 10, nothing else a plain frame carries. The packets that
-// are not a frame's arrival — the players moving, the clock — are stepped
-// over.
 func (c *Client) ExpectFrameSpawn(t *testing.T, wantType int32, x, y, z, wantYaw, wantPitch float64, wantDir int32) FrameArrival {
 	t.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -1471,9 +1296,6 @@ var frameMetaNoise = Background.Or(BlockChanges).With(
 	protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity, protocol.IDPlaySwingAnimation,
 	protocol.IDPlaySystemChat)
 
-// ExpectFrameMetadata reads until the connection hears the entity's
-// metadata, and checks it carries vanilla's frame fields: the direction
-// at 8, the item at 9, the rotation at 10, nothing else.
 func ExpectFrameMetadata(t *testing.T, c *Client, entityID, wantDir int32) (item protocol.ItemStack, rotation int32) {
 	t.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -1525,9 +1347,6 @@ var frameFieldNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
 	protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
 	protocol.IDPlaySwingAnimation, protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
 
-// FrameMetadataField reads until the connection hears a metadata change for
-// the frame, and answers the field asked for: the rotation varint or the
-// item slot.
 func FrameMetadataField(t *testing.T, c *Client, entityID, index int32) *MetaEntry {
 	t.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -1556,15 +1375,11 @@ func FrameMetadataField(t *testing.T, c *Client, entityID, index int32) *MetaEnt
 	return nil
 }
 
-// FrameItemSlot reads until the connection hears a metadata change for the
-// frame, and answers the item its slot carries.
 func FrameItemSlot(t *testing.T, c *Client, entityID int32) protocol.ItemStack {
 	t.Helper()
 	return FrameMetadataField(t, c, entityID, protocol.MetadataIndexFrameItem).SlotVal
 }
 
-// ExpectDroppedStack reads until an item entity arrives and answers the
-// stack it holds: a pop's or a break's drop.
 func ExpectDroppedStack(t *testing.T, c *Client) protocol.ItemStack {
 	t.Helper()
 	dropped := c.AwaitSpawn(protocol.EntityTypeItem)
@@ -1576,19 +1391,12 @@ func ExpectDroppedStack(t *testing.T, c *Client) protocol.ItemStack {
 	return protocol.ItemStack{}
 }
 
-// SurvivalConfig is the configuration the item tests run in: survival, the
-// mode the inventory is for. The block-change tests run creative for the
-// opposite reason (BlockTestConfig); these are about what surviving costs
-// and pays.
 func SurvivalConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	return cfg
 }
 
-// DroppedItem is one item entity as the client sees it arrive: where it was
-// spawned, how fast it was thrown, and the stack it is lying in the world
-// as.
 type DroppedItem struct {
 	EntityID   int32
 	X, Y, Z    float64
@@ -1596,9 +1404,6 @@ type DroppedItem struct {
 	Stack      protocol.ItemStack
 }
 
-// EnterWorldAndReportEntity runs the join sequence the way EnterWorld does
-// and reports the entity ID the Login (play) packet assigned this player,
-// which is what a Pickup Item names them by as the collector.
 func (c *Client) EnterWorldAndReportEntity(name string) int32 {
 	c.T.Helper()
 	var entityID int32
@@ -1613,10 +1418,6 @@ func (c *Client) EnterWorldAndReportEntity(name string) int32 {
 			if !arrived {
 				c.T.Fatal("the join sequence ended before the login arrived")
 			}
-			// The test this serves acts the moment the join is over - the
-			// dig that drops the item it waits for - so the loading screen
-			// closes here, the way EnterWorldAs closes it for the tests
-			// that act after their join too.
 			c.MarkLoaded()
 			return entityID
 		}
@@ -1631,10 +1432,6 @@ var itemBackground = Background.Or(BlockChanges).Or(ChunkLoad).Or(EntityMoves).W
 	protocol.IDPlayHurtAnimation, protocol.IDPlayCombatDeath, protocol.IDPlayLevelParticles,
 	protocol.IDPlaySystemChat)
 
-// ExpectItemPacket reads until the given packet turns up, skipping the
-// background traffic along the way and failing on anything else, which is
-// what makes it the assertion that no item did anything the test did not
-// ask about.
 func (c *Client) ExpectItemPacket(packetID int32) []byte {
 	c.T.Helper()
 	return c.ExpectSkipping(packetID, itemBackground, func(id int32, data []byte) bool {
@@ -1646,10 +1443,6 @@ func (c *Client) ExpectItemPacket(packetID int32) []byte {
 	})
 }
 
-// ExpectDroppedItem reads one item entity's spawn and its stack — the Spawn
-// Entity of the minecraft:item type and the Set Entity Metadata carrying
-// what it holds, in that order — and skips whatever else the break or throw
-// that produced it put on the wire.
 func (c *Client) ExpectDroppedItem() DroppedItem {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectItemPacket(protocol.IDPlaySpawnEntity))
@@ -1700,10 +1493,6 @@ func (c *Client) ExpectDroppedItem() DroppedItem {
 	return item
 }
 
-// ExpectNothingItemish reads until the ping it asks for comes back, failing
-// if any item did anything on the way: no spawn, no pickup, no slot update.
-// The round trip is what proves an absence — everything the server had to
-// say was said before the answer.
 func (c *Client) ExpectNothingItemish() {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(1) })
@@ -1725,13 +1514,6 @@ var breakNoise = Background.Or(EntityMoves).With(
 	protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect,
 	protocol.IDPlayWorldEvent)
 
-// WaitBreakSettled reads everything one survival break settles into, in
-// whichever order it arrives: the Block Update and its acknowledgement, and
-// the item entity the break dropped with its stack. Which of the four is
-// written first is the routing's choice — the drop goes out through the same
-// mailbox as the update, the acknowledgement past it — so a reader waiting
-// for them one by one can lose a packet to the very one it skipped waiting
-// for another.
 func (c *Client) WaitBreakSettled() (BlockChange, DroppedItem) {
 	c.T.Helper()
 	var change BlockChange
@@ -1802,9 +1584,6 @@ func (c *Client) WaitBreakSettled() (BlockChange, DroppedItem) {
 	return change, drop
 }
 
-// ExpectContainerSlot reads one Set Container Slot and returns the slot it
-// set and what it set it to, which is how a test sees the inventory the
-// server believes in.
 func (c *Client) ExpectContainerSlot() (slot int16, stack protocol.ItemStack) {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectItemPacket(protocol.IDPlayContainerSlot))
@@ -1832,11 +1611,6 @@ var blockChangeNoise = Background.Or(ChunkStream).Or(EntityMoves).With(
 	protocol.IDPlayRemoveEntities, protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect,
 	protocol.IDPlaySpawnEntity, protocol.IDPlayWorldEvent)
 
-// WaitBlockChanged reads the Block Update and Acknowledge Block Change that
-// a block change produces, in whichever order they arrive, skipping the item
-// entity a break may have spawned between them and the fall it takes. It is
-// what ExpectBlockChange is, with the drop's own packets counted as expected
-// traffic too.
 func (c *Client) WaitBlockChanged() BlockChange {
 	c.T.Helper()
 	var update BlockChange
@@ -1872,9 +1646,6 @@ func (c *Client) WaitBlockChanged() BlockChange {
 	return update
 }
 
-// ExpectPickup reads the Pickup Item a collection plays — which item went to
-// which player, and how much of it left the ground — and the Remove
-// Entities that follows a pickup which emptied the item.
 func (c *Client) ExpectPickup(itemEntityID, collectorID int32) {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectItemPacket(protocol.IDPlayPickupItem))
@@ -1909,10 +1680,6 @@ func (c *Client) ExpectPickup(itemEntityID, collectorID int32) {
 	}
 }
 
-// MoveStep reports one movement step the way a real client does, with the
-// on-ground flag under the test's control: the flag is what tells the
-// server a fall is over, and a test that wants one must be able to hold it
-// back.
 func (c *Client) MoveStep(x, y, z float64, onGround bool) {
 	c.T.Helper()
 	flags := uint8(0)
@@ -1929,9 +1696,6 @@ func (c *Client) MoveStep(x, y, z float64, onGround bool) {
 	})
 }
 
-// StartDiggingHere sends the Player Action that reports the start of a dig.
-// The instant blocks are all removed by this packet, survival and creative
-// both.
 func (c *Client) StartDiggingHere(x, y, z int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
@@ -1942,8 +1706,6 @@ func (c *Client) StartDiggingHere(x, y, z int32) {
 	})
 }
 
-// DropKey sends the Player Action a Q press produces: one item of the held
-// stack, or the whole stack with the modifier held.
 func (c *Client) DropKey(wholeStack bool) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
@@ -1958,13 +1720,8 @@ func (c *Client) DropKey(wholeStack bool) {
 	})
 }
 
-// PaintingWallState is the stone the tests hang their paintings on.
 var PaintingWallState = registry.MustState("minecraft:stone", nil)
 
-// BuildPaintingWall raises a wall of stone: the column at x, from y0 to
-// y1, running z0 to z1. It writes the blocks server side, without the
-// traffic a placement makes, so the watcher's stream carries only what the
-// painting itself sends.
 func BuildPaintingWall(srv *server.Server, x, y0, y1, z0, z1 int32) {
 	for z := z0; z <= z1; z++ {
 		for y := y0; y <= y1; y++ {
@@ -1973,9 +1730,6 @@ func BuildPaintingWall(srv *server.Server, x, y0, y1, z0, z1 int32) {
 	}
 }
 
-// PaintingSpawn is a painting as the wire introduced it: the spawn packet's
-// position, angles and data field, and the direction and variant its
-// metadata carried.
 type PaintingSpawn struct {
 	EntityID int32
 	Identity uuid.UUID
@@ -1987,12 +1741,6 @@ type PaintingSpawn struct {
 	Variant  int32
 }
 
-// ExpectPaintingSpawn reads until the connection hears a painting arrive —
-// the Spawn Entity, then its metadata — and checks the two against vanilla's
-// own: the anchor cell's corner as the position, the direction in the
-// spawn's data field and in the metadata both, and the variant in the
-// ID-or-inline form, a registry ID plus one. The packets that are not
-// paintings — the players moving about, the clock — are stepped over.
 func (c *Client) ExpectPaintingSpawn(t *testing.T, wantDir, x, y, z int32) PaintingSpawn {
 	t.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -2005,8 +1753,6 @@ func (c *Client) ExpectPaintingSpawn(t *testing.T, wantDir, x, y, z int32) Paint
 	return PaintingSpawn{}
 }
 
-// ExpectPaintingSpawnWithinTicks checks a painting's spawn and paired metadata
-// within a single budget of n ticks.
 func (c *Client) ExpectPaintingSpawnWithinTicks(srv *server.Server, n int, wantDir, x, y, z int32) PaintingSpawn {
 	c.T.Helper()
 	var got PaintingSpawn
@@ -2070,9 +1816,6 @@ func (c *Client) readPaintingSpawn(t *testing.T, packetID int32, data []byte, wa
 	return PaintingSpawn{}, false
 }
 
-// ExpectPaintingMetadata reads until the connection hears the metadata of
-// entityID, and checks it says what vanilla's fields for a painting say:
-// the direction at 8, the variant beneath it, nothing else.
 func (c *Client) ExpectPaintingMetadata(t *testing.T, entityID int32, wantDir int32) (dir, variant int32) {
 	t.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -2141,9 +1884,6 @@ func (c *Client) readPaintingMetadata(t *testing.T, packetID int32, data []byte,
 	return 0, 0, false
 }
 
-// ExpectPaintingSound fails unless the next Sound Effect is a painting's
-// own place or break sound, at the position the eighths name: the centre of
-// the box it hangs in. A decoration sounds in the neutral category.
 func (c *Client) ExpectPaintingSound(t *testing.T, sound string, x, y, z float64) {
 	t.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlaySoundEffect))
@@ -2169,8 +1909,6 @@ func (c *Client) ExpectPaintingSound(t *testing.T, sound string, x, y, z float64
 	}
 }
 
-// ExpectPaintingRemoval fails unless the next Remove Entities the watcher
-// is handed takes down exactly the painting.
 func (c *Client) ExpectPaintingRemoval(t *testing.T, entityID int32) {
 	t.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlayRemoveEntities))
@@ -2188,8 +1926,6 @@ func (c *Client) ExpectPaintingRemoval(t *testing.T, entityID int32) {
 	}
 }
 
-// ASpawnOfWithinTicks runs n ticks and reports whether a Spawn Entity of
-// spawnType reached c in them.
 func ASpawnOfWithinTicks(c *Client, srv *server.Server, n int, spawnType int32) bool {
 	c.T.Helper()
 	return c.ReadTicks(srv, n, func(packetID int32, data []byte) bool {
@@ -2203,11 +1939,6 @@ func ASpawnOfWithinTicks(c *Client, srv *server.Server, n int, spawnType int32) 
 	})
 }
 
-// PaintingWatchers joins the actor whose hand the tests hang their
-// paintings from and the watcher whose connection hears about them, and
-// returns the watcher's entity ID of the actor. Both stand where the
-// harness puts them, at spawn, within reach of the walls the tests build at
-// (4, y, 5).
 func PaintingWatchers(t *testing.T, connect func() *Client) (actor, watcher *Client, actorEntityID int32) {
 	t.Helper()
 	watcher = connect()
@@ -2221,7 +1952,6 @@ func PaintingWatchers(t *testing.T, connect func() *Client) (actor, watcher *Cli
 	return actor, watcher, actorEntityID
 }
 
-// PaintingItem is the painting's own item ID.
 func PaintingItem(t *testing.T) int32 {
 	t.Helper()
 	painting, ok := registry.ItemID("minecraft:painting")
@@ -2231,8 +1961,6 @@ func PaintingItem(t *testing.T) int32 {
 	return painting
 }
 
-// PaintingVariantID resolves a painting variant's registry ID, failing when
-// the registry has none.
 func PaintingVariantID(t *testing.T, name string) int32 {
 	t.Helper()
 	variants, ok := registry.Get("minecraft:painting_variant")
@@ -2246,9 +1974,6 @@ func PaintingVariantID(t *testing.T, name string) int32 {
 	return id
 }
 
-// PaintingStack is a painting item carrying a minecraft:painting/variant
-// component in the registry-reference shape a creative preset uses: the
-// registry ID plus one.
 func PaintingStack(t *testing.T, variant int32) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -2263,8 +1988,6 @@ func PaintingStack(t *testing.T, variant int32) protocol.ItemStack {
 	}
 }
 
-// MetaEntryWithinTicks reads until a Set Entity Metadata packet for entityID
-// carries index, within n ticks, and returns that entry.
 func (c *Client) MetaEntryWithinTicks(srv *server.Server, n int, entityID int32, index uint8) (MetaEntry, bool) {
 	c.T.Helper()
 	var found MetaEntry
@@ -2291,7 +2014,6 @@ func (c *Client) MetaEntryWithinTicks(srv *server.Server, n int, entityID int32,
 	return found, ok
 }
 
-// EntityPositionSync is a decoded Teleport Entity packet.
 type EntityPositionSync struct {
 	ID        int32
 	X, Y, Z   float64
@@ -2302,9 +2024,6 @@ type EntityPositionSync struct {
 	StepTicks int32
 }
 
-// ParseEntityPositionSync decodes a Teleport Entity packet with either path
-// type; a stepped path yields its last step.
-// vanilla: ClientboundEntityPositionSyncPacket, PositionPath
 func ParseEntityPositionSync(data []byte) EntityPositionSync {
 	r := protocol.NewReader(data)
 	p := EntityPositionSync{ID: r.ReadVarInt()}
@@ -2323,8 +2042,6 @@ func ParseEntityPositionSync(data []byte) EntityPositionSync {
 	return p
 }
 
-// ZlibChunkRecord is root as a region record (length, type 2, deflated NBT),
-// the shape EditChunkRecord takes back.
 func ZlibChunkRecord(t *testing.T, root nbt.Compound) []byte {
 	t.Helper()
 	encoded, err := nbt.Encode("", root)

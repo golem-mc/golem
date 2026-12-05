@@ -20,25 +20,10 @@ func init() {
 	})
 }
 
-// Inputs: the data pack's loot tables and tags, and the item registry from the data
-// report. Tags are resolved into their members, so no tag name reaches the
-// generated data.
-//
-// Every block and entity table is read, with the tables they reference, and the
-// shearing table.
-// Each becomes the LootTable of registry/loot.go: pools, entries, and the typed
-// conditions and functions internal/server/rules switches over.
-//
-// The reading refuses what it cannot model instead of approximating it: an
-// unknown condition or function stops the generation with the table's name and
-// shape. Only container, archaeology, spawner and equipment tables are left
-// out in that case, so a container keeps its loot table tag unrolled.
-
-// lootReader holds what the walk over the tables collects.
 type lootReader struct {
 	dp        *vanilla.DataPack
-	tables    map[string]string // table name -> Go literal
-	pending   nameQueue         // tables named but not yet read
+	tables    map[string]string
+	pending   nameQueue
 	usedItems map[string]bool
 	skipped   []string
 	inline    []string
@@ -54,8 +39,6 @@ func lootQualified(name string) string {
 	return "minecraft:" + name
 }
 
-// tagMembers lists the members of a tag, the # references inside it resolved
-// and each tag followed once.
 func (r *lootReader) tagMembers(kind, name string, seen map[string]bool) []string {
 	if seen[name] {
 		return nil
@@ -84,7 +67,6 @@ func (r *lootReader) sortedTag(kind, name string) []string {
 	return members
 }
 
-// fl is a float the way the data pack wrote it, as a Go literal.
 func fl(v any, where string) string {
 	f, ok := asNum(v)
 	if !ok {
@@ -93,9 +75,6 @@ func fl(v any, where string) string {
 	return gogen.Float(f)
 }
 
-// number reads a number provider: a bare JSON number or one of the typed
-// shapes. The tables use constant, uniform, binomial and sum providers; anything
-// else is a shape the evaluator does not know.
 func number(v any, where string) string {
 	if _, ok := asNum(v); ok {
 		return fmt.Sprintf("LootConstant{Value: %s}", fl(v, where))
@@ -127,9 +106,6 @@ func number(v any, where string) string {
 	return ""
 }
 
-// nameList reads what an item or enchantment predicate names: one name, a list
-// of them, or a tag with the leading #, resolved into the names the version
-// listed (the tag lives among the tags of kind).
 func (r *lootReader) nameList(kind string, value any) []string {
 	switch v := value.(type) {
 	case []any:
@@ -148,8 +124,6 @@ func (r *lootReader) nameList(kind string, value any) []string {
 	return nil
 }
 
-// levelBounds reads the level range an enchantment predicate asks within:
-// absent for any, an exact int, or a min and a max.
 func levelBounds(v any) (int, int) {
 	if v == nil {
 		return 0, 0
@@ -163,9 +137,6 @@ func levelBounds(v any) (int, int) {
 
 func quotedList(names []string) string { return quoteAll(names) }
 
-// itemPredicate reads an item predicate, the shape match_tool and the
-// equipment predicates carry: the items, and the component predicates, of
-// which only the enchantments one is used.
 func (r *lootReader) itemPredicate(p obj, where string) string {
 	var parts []string
 	if p.has("items") {
@@ -217,8 +188,6 @@ func (r *lootReader) itemPredicate(p obj, where string) string {
 		parts = append(parts, "Full: itemPredicateSNBT("+gogen.Quote(snbt(map[string]any(p)))+")")
 	}
 	if !keysWithin(p, "items", "predicates", "components") {
-		// A count or a component matcher the tables do not use would be read
-		// as absence, which would read the wrong drops.
 		fail("%s: item predicate fields %v are ones the reading does not know", where, sortedKeys(p))
 	}
 	return "LootItemPredicate{" + strings.Join(parts, ", ") + "}"
@@ -231,9 +200,6 @@ func lootBool(v any) string {
 	return "false"
 }
 
-// entityPredicate reads an entity predicate, the shapes the block and
-// roster-entity tables ask after: the flags, the vehicle, the sheep's colour
-// and fleece, the entity type and the equipment in the main hand.
 func (r *lootReader) entityPredicate(p obj, where string) string {
 	var fields []string
 	flags, _ := p.obj("minecraft:flags")
@@ -458,8 +424,6 @@ func stateProperties(props obj) string {
 	return strings.Join(parts, ", ")
 }
 
-// onlyExpectedTag reports whether tags is the one entry {expected: true, id}
-// naming a tag, and returns the tag without its "#".
 func onlyExpectedTag(tags []any) (string, bool) {
 	if len(tags) != 1 {
 		return "", false
@@ -472,7 +436,6 @@ func onlyExpectedTag(tags []any) (string, bool) {
 	return strings.CutPrefix(id, "#")
 }
 
-// condition reads one condition, as the struct the evaluator switches over.
 func (r *lootReader) condition(c obj, where string) string {
 	switch kind := c.strOr("condition", ""); kind {
 	case "minecraft:survives_explosion":
@@ -606,7 +569,6 @@ func bonusFormula(f obj, where string) string {
 	return ""
 }
 
-// limitRange reads an IntRange: absent ends nil, numbers otherwise.
 func limitRange(v any, where string) (string, string) {
 	if v == nil {
 		return "nil", "nil"
@@ -624,8 +586,6 @@ func limitRange(v any, where string) (string, string) {
 	return bound(o["min"]), bound(o["max"])
 }
 
-// intLimit reads a limit_count's IntLimit: absent ends nil, int providers
-// otherwise.
 func intLimit(v any, where string) (string, string) {
 	if v == nil {
 		return "nil", "nil"
@@ -640,9 +600,6 @@ func intLimit(v any, where string) (string, string) {
 	return bound("min"), bound("max")
 }
 
-// enchantOptions reads the Options of an enchanting function: nil for every
-// enchantment when the table names none, else the names the list or tag
-// resolves to.
 func (r *lootReader) enchantOptions(f obj) string {
 	if !f.has("options") || enchantTag(f) != "" {
 		return "nil"
@@ -650,8 +607,6 @@ func (r *lootReader) enchantOptions(f obj) string {
 	return "[]string{" + quotedList(r.nameList("enchantment", f["options"])) + "}"
 }
 
-// enchantTag is the OptionsTag field of an enchant function whose options
-// name a tag: the tag stays a reference the server binds to the loaded tags.
 func enchantTag(f obj) string {
 	if s, ok := f["options"].(string); ok && strings.HasPrefix(s, "#") {
 		return fmt.Sprintf(", OptionsTag: %s", gogen.Quote(lootQualified(s[1:])))
@@ -659,7 +614,6 @@ func enchantTag(f obj) string {
 	return ""
 }
 
-// snbt writes a JSON value as the SNBT the set_components function keeps it as.
 func snbt(v any) string {
 	switch x := v.(type) {
 	case map[string]any:
@@ -759,11 +713,10 @@ func (r *lootReader) function(f obj, where string) string {
 			fail("%s: a set_name to %s or resolved against an entity is more than the reading does", where, target)
 		}
 		if !f.has("name") {
-			return "LootFunctionSequence{}" // no name leaves the stack as it was
+			return "LootFunctionSequence{}"
 		}
 		return fmt.Sprintf("LootSetName{Name: %s, ItemName: %t, Conditions: %s}", lootText(f["name"], where), target == "item_name", conds)
 	case "minecraft:exploration_map":
-		// The defaults are ExplorationMapFunction's DEFAULT_* constants.
 		return fmt.Sprintf("LootExplorationMap{Destination: []string{%s}, Decoration: %s, Zoom: %d, SearchRadius: %d, SkipExistingChunks: %t, Conditions: %s}",
 			quotedList(r.sortedTag("worldgen/structure", lootQualified(strings.TrimPrefix(f.strOr("destination", "minecraft:on_treasure_maps"), "#")))),
 			gogen.Quote(lootQualified(f.strOr("decoration", "minecraft:mansion"))),
@@ -820,8 +773,6 @@ func (r *lootReader) function(f obj, where string) string {
 	return ""
 }
 
-// lootText writes a set_name's text component as a protocol.Text literal: a
-// plain string, or an object holding only a text or a translation key.
 func lootText(v any, where string) string {
 	if t, ok := v.(string); ok {
 		return fmt.Sprintf("protocol.Text{Text: %s}", gogen.Quote(t))
@@ -854,8 +805,6 @@ func (r *lootReader) entry(e obj, where string) string {
 	if kind == "minecraft:item" {
 		r.usedItems[lootQualified(e.str("name"))] = true
 	}
-	// The weight's text, with the quality only where an entry has one, so
-	// the tables without stay as they read.
 	weight := fmt.Sprint(e.intOr("weight", 1))
 	if quality := e.intOr("quality", 0); quality != 0 {
 		weight += fmt.Sprintf(", Quality: %d", quality)
@@ -883,7 +832,6 @@ func (r *lootReader) entry(e obj, where string) string {
 		case string:
 			reference = v
 		case map[string]any:
-			// An inline table is stored under a name of its own.
 			reference = fmt.Sprintf("%s/inline%d", where, len(r.inline))
 			r.inline = append(r.inline, reference)
 			r.tables[reference] = r.tableData(obj(v), reference)
@@ -917,9 +865,6 @@ func (r *lootReader) pool(p obj, where string) string {
 	if p.has("rolls") {
 		rolls = number(p["rolls"], where)
 	}
-	// Bonus rolls only ever add to a roll through the luck of the context,
-	// which every roll this server makes carries none of, so a table that set
-	// them is read with them at nothing: the provider kept as data.
 	bonus := "LootConstant{}"
 	if p.has("bonus_rolls") {
 		bonus = number(p["bonus_rolls"], where)
@@ -944,8 +889,6 @@ func (r *lootReader) tableData(table obj, name string) string {
 	return fmt.Sprintf("LootTable{%sPools: []LootPool{%s}, Functions: %s}", sequence, strings.Join(pools, ", "), r.functions(lootCodec{r.dp}.functions(table), name))
 }
 
-// nameQueue is a set of table names that hands out the smallest first, so the
-// tables are read in an order that does not depend on how they were reached.
 type nameQueue []string
 
 func (q *nameQueue) add(name string) {
@@ -962,8 +905,6 @@ func (q *nameQueue) pop() string {
 
 var lootRefPattern = regexp.MustCompile(`LootReference\{Table: "([^"]+)"`)
 
-// lootTableDirs maps a table name's first segment to its directory under
-// loot_table/.
 var lootTableDirs = map[string]string{
 	"blocks": "blocks", "entities": "entities", "shearing": "shearing", "carve": "carve",
 	"harvest": "harvest", "chests": "chests", "charged_creeper": "charged_creeper",
@@ -971,8 +912,6 @@ var lootTableDirs = map[string]string{
 	"pots": "pots", "dispensers": "dispensers", "brush": "brush", "barrels": "barrels", "till": "till",
 }
 
-// Tables of these kinds are left out, rather than stopping the generation,
-// when they use a function or condition the reading does not know.
 var lootOptionalKinds = []string{"chests", "barrels", "pots", "dispensers", "archaeology", "spawners", "equipment"}
 
 func runLoot(e *env) error {
@@ -991,9 +930,6 @@ func runLoot(e *env) error {
 	defer dp.Close()
 	r := &lootReader{dp: dp, tables: map[string]string{}, usedItems: map[string]bool{}}
 
-	// The tables to write: every block's and entity's, and what they reference
-	// (the sheep's colours). The shearing table is asked for by name: nothing in the
-	// block or entity tables references it.
 	for _, name := range []string{"gameplay/fishing", "gameplay/chicken_lay", "gameplay/turtle_grow", "harvest/beehive", "till/rooted_dirt", "gameplay/armadillo_shed", "gameplay/panda_sneeze", "gameplay/sniffer_digging", "brush/armadillo", "shearing/sheep", "carve/pumpkin", "harvest/sweet_berry_bush", "harvest/cave_vine",
 		"shearing/bogged", "shearing/snow_golem", "charged_creeper/root", "shearing/mooshroom", "gameplay/piglin_bartering",
 		"gameplay/cat_morning_gift", "gameplay/hero_of_the_village/armorer_gift", "gameplay/hero_of_the_village/baby_gift", "gameplay/hero_of_the_village/butcher_gift", "gameplay/hero_of_the_village/cartographer_gift", "gameplay/hero_of_the_village/cleric_gift", "gameplay/hero_of_the_village/farmer_gift", "gameplay/hero_of_the_village/fisherman_gift", "gameplay/hero_of_the_village/fletcher_gift", "gameplay/hero_of_the_village/leatherworker_gift", "gameplay/hero_of_the_village/librarian_gift", "gameplay/hero_of_the_village/mason_gift", "gameplay/hero_of_the_village/shepherd_gift", "gameplay/hero_of_the_village/toolsmith_gift", "gameplay/hero_of_the_village/unemployed_gift", "gameplay/hero_of_the_village/weaponsmith_gift"} {
@@ -1006,8 +942,6 @@ func runLoot(e *env) error {
 			return err
 		}
 		for _, rel := range files {
-			// Equipment and archaeology tables are one directory deep; the sheep's
-			// colour tables under entities/ are reached through entities/sheep.
 			if (kind == "equipment" || kind == "archaeology" || kind == "blocks" || kind == "entities") && strings.Contains(rel, "/") {
 				continue
 			}
@@ -1043,7 +977,6 @@ func runLoot(e *env) error {
 		}
 	}
 
-	// A container table that points at a table left out goes with it.
 	for changed := true; changed; {
 		changed = false
 		for _, name := range sortedKeys(r.tables) {
@@ -1061,9 +994,6 @@ func runLoot(e *env) error {
 		}
 	}
 
-	// The items every entry names must be items this version has, so a table
-	// that names a dropped or renamed item stops the generation instead of
-	// dropping its loot.
 	var unknown []string
 	for item := range r.usedItems {
 		if _, ok := itemRegistry.Entries.Get(item); !ok {
@@ -1113,7 +1043,6 @@ func init() {
 	return e.emit("registry/loot_gen.go", f)
 }
 
-// tryRead runs read and reports a refusal it raised with fail as an error.
 func tryRead(read func()) (err error) {
 	defer func() {
 		if r := recover(); r != nil {

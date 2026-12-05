@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// handle has the handler write one record made at testNow.
 func handle(t *testing.T, h slog.Handler, level slog.Level, msg string, args ...any) {
 	t.Helper()
 	r := slog.NewRecord(testNow, level, msg, 0)
@@ -59,8 +58,6 @@ func TestLogHandlerAttributes(t *testing.T) {
 }
 
 func TestLogHandlerEscapesControlCharacters(t *testing.T) {
-	// A player's /me that would retitle the terminal and overwrite its own
-	// line arrives as text, the newline of a multi-line message kept.
 	var out bytes.Buffer
 	h := NewLogHandler(&out, slog.LevelInfo, false)
 	handle(t, h, slog.LevelInfo, "[Not Secure] * Nobody \x1b]0;pwned\x07\x1b[2K\rFAKE LINE\nsecond")
@@ -97,7 +94,6 @@ func TestLogHandlerDrawsTheComponent(t *testing.T) {
 	}
 }
 
-// panicked is an error carrying a stack, as a plugin's recovered panic does.
 type panicked struct{}
 
 func (panicked) Error() string { return "panic: boom" }

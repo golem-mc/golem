@@ -26,9 +26,6 @@ type spawnCost struct {
 	Charge, Budget float64
 }
 
-// biomeSpawnCosts reads the spawn_costs of the natural_mob_spawns overlay's
-// argument, sorted by entity id.
-// vanilla: MobSpawnSettings.MobSpawnCost.CODEC
 func biomeSpawnCosts(b obj, where string) []spawnCost {
 	attrs, _ := b.obj("attributes")
 	attr, _ := attrs.obj("minecraft:gameplay/natural_mob_spawns")
@@ -46,8 +43,6 @@ func biomeSpawnCosts(b obj, where string) []spawnCost {
 	return out
 }
 
-// biomeSpawners reads the natural_mob_spawns environment attribute overlay.
-// vanilla: MobSpawnSettings.CODEC, MobSpawnSettings.SpawnerData.CODEC
 func biomeSpawners(b obj, where string) map[string][]spawner {
 	attrs, _ := b.obj("attributes")
 	attr, ok := attrs.obj("minecraft:gameplay/natural_mob_spawns")
@@ -90,9 +85,6 @@ func biomeSpawners(b obj, where string) map[string][]spawner {
 	return out
 }
 
-// Each biome's spawns_by_category carries the monster, creature, water_creature,
-// underground_water_creature and water_ambient lists, kept whole and in file
-// order because the weighted pick runs over the whole list.
 var spawnTables = []struct{ variable, doc, key string }{
 	{"biomeMonsterSpawns", "holds the monster category's half of the biome spawn\n" +
 		"// settings. The lists are whole, unsimulated types included: a roll landing on\n" +

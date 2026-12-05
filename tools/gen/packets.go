@@ -10,15 +10,10 @@ func init() {
 	})
 }
 
-// packetConst names one constant and the vanilla packet it holds the ID of.
-// The In suffix marks a serverbound packet whose constant would collide with
-// a clientbound one.
 type packetConst struct {
 	name, state, direction, packet string
 }
 
-// packetConsts is in file order: states in connection order, clientbound
-// before serverbound.
 var packetConsts = []packetConst{
 	{"IDHandshake", "handshake", "serverbound", "minecraft:intention"},
 	{"IDStatusResponse", "status", "clientbound", "minecraft:status_response"},

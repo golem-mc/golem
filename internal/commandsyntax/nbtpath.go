@@ -8,35 +8,27 @@ import (
 
 const pathNodeInvalidKey = "arguments.nbtpath.node.invalid"
 
-// NBTPath retains a path's original spelling and the end of each typed node.
 type NBTPath struct {
 	Original string
 	Nodes    []PathNode
 	Ends     []int
 }
 
-// PathNode is one parsed NBT path operation, without execution behavior.
 type PathNode interface{ pathNode() }
 
-// CompoundChildNode names a compound member.
 type CompoundChildNode struct{ Name string }
 
-// IndexedElementNode indexes a list or array.
 type IndexedElementNode struct{ Index int }
 
-// AllElementsNode selects every list or array element.
 type AllElementsNode struct{}
 
-// MatchElementNode matches list elements against a compound.
 type MatchElementNode struct{ Pattern nbt.CompoundTag }
 
-// MatchObjectNode names a compound member with matching contents.
 type MatchObjectNode struct {
 	Name    string
 	Pattern nbt.CompoundTag
 }
 
-// MatchRootObjectNode matches the path's root compound.
 type MatchRootObjectNode struct{ Pattern nbt.CompoundTag }
 
 func (CompoundChildNode) pathNode()   {}
@@ -46,8 +38,6 @@ func (MatchElementNode) pathNode()    {}
 func (MatchObjectNode) pathNode()     {}
 func (MatchRootObjectNode) pathNode() {}
 
-// ParseNBTPath reads typed nodes and the offsets used by path-operation errors.
-// vanilla: NbtPathArgument$NbtPath.of
 func ParseNBTPath(text string) (NBTPath, *Error) {
 	p := &nbtPathParser{src: text}
 	var path NBTPath
@@ -61,8 +51,6 @@ func ParseNBTPath(text string) (NBTPath, *Error) {
 		switch {
 		case !p.canRead():
 		case p.peek() == '[' || p.peek() == '{':
-			// A bracket opens the next element on its own, the way a
-			// key's member or comparator follows without a separator.
 		case p.peek() == '.':
 			p.pos++
 		default:
@@ -90,7 +78,6 @@ func (p *nbtPathParser) invalidNode() *Error {
 	return &Error{Key: pathNodeInvalidKey, Cursor: p.pos}
 }
 
-// vanilla: NbtPathArgument.parseNode
 func (p *nbtPathParser) parseNode(first bool) (PathNode, *Error) {
 	switch c := p.peek(); c {
 	case '"', '\'':
@@ -144,7 +131,6 @@ func (p *nbtPathParser) parseSelectorNode() (PathNode, *Error) {
 	return IndexedElementNode{Index: index}, nil
 }
 
-// vanilla: NbtPathArgument.readObjectNode
 func (p *nbtPathParser) readObjectNode(name string) (PathNode, *Error) {
 	if name == "" {
 		return nil, p.invalidNode()
@@ -159,7 +145,6 @@ func (p *nbtPathParser) readObjectNode(name string) (PathNode, *Error) {
 	return MatchObjectNode{Name: name, Pattern: pattern}, nil
 }
 
-// vanilla: TagParser.parseCompoundAsArgument
 func (p *nbtPathParser) readMatcherCompound() (nbt.CompoundTag, *Error) {
 	value, n, err := nbt.ParseOrderedValueTag(p.src[p.pos:])
 	if err != nil {
@@ -183,8 +168,6 @@ func (p *nbtPathParser) readQuotedName() (string, *Error) {
 	return string(text), nil
 }
 
-// readUnquotedName stops at path separators, quotes, brackets and braces.
-// vanilla: NbtPathArgument.readUnquotedName
 func (p *nbtPathParser) readUnquotedName() string {
 	start := p.pos
 	for p.canRead() {
@@ -197,7 +180,6 @@ func (p *nbtPathParser) readUnquotedName() string {
 	return p.src[start:p.pos]
 }
 
-// vanilla: StringReader.readInt
 func (p *nbtPathParser) readIndex() (int, *Error) {
 	start := p.pos
 	for p.canRead() {

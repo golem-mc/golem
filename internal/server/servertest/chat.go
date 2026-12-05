@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// LogBuffer is a writer the log can share between goroutines.
 type LogBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -31,9 +30,6 @@ func (l *LogBuffer) String() string {
 	return l.b.String()
 }
 
-// ChatBestEffort is chat for a burst the server may reset partway: a write
-// that lands after the kick fails with EPIPE or ECONNRESET, which is the
-// kick's doing, so it is ignored and any other error still fails the test.
 func (c *Client) ChatBestEffort(message string) {
 	c.T.Helper()
 	err := c.WriteChat(message)
@@ -43,9 +39,6 @@ func (c *Client) ChatBestEffort(message string) {
 	c.T.Fatalf("write packet 0x%02X: %v", protocol.IDPlayChatMessage, err)
 }
 
-// SetChatMode reports a change to the chat visibility setting, the way a
-// client does when the player picks one in the options menu. The packet
-// carries every setting, not only the one that changed.
 func (c *Client) SetChatMode(mode int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayClientInformation, func(b *protocol.Buffer) {
@@ -61,20 +54,11 @@ func (c *Client) SetChatMode(mode int32) {
 	})
 }
 
-// ExpectDisguisedChat reads packets until a Disguised Chat Message arrives or
-// the timeout runs out, answering keep-alives and stepping over the traffic
-// the world makes around the player, and checks it is the one the given chat
-// type, sender, message and target make. A message the server speaks on its
-// own behalf arrives as a text component, so the comparison is of bytes
-// rather than of read-back fields.
 func ExpectDisguisedChat(t *testing.T, c *Client, chatType string, sender any, message, target string) {
 	t.Helper()
 	ExpectDisguisedChatComponent(t, c, chatType, sender, protocol.Text{Text: message}, target)
 }
 
-// ExpectDisguisedChatComponent is ExpectDisguisedChat for a message the server
-// built as a component rather than a plain string, which is the shape a
-// message argument's resolved selectors travel in.
 func ExpectDisguisedChatComponent(t *testing.T, c *Client, chatType string, sender any, message protocol.Text, target string) {
 	t.Helper()
 	if target == "" {
@@ -85,8 +69,6 @@ func ExpectDisguisedChatComponent(t *testing.T, c *Client, chatType string, send
 	ExpectDisguisedChatTo(t, c, chatType, sender, message, &to)
 }
 
-// ExpectDisguisedChatTo is ExpectDisguisedChatComponent with the target as a
-// component, nil for none, which a team message's team name needs.
 func ExpectDisguisedChatTo(t *testing.T, c *Client, chatType string, sender any, message protocol.Text, target *protocol.Text) {
 	t.Helper()
 	var want protocol.Buffer
@@ -113,10 +95,6 @@ func ExpectDisguisedChatTo(t *testing.T, c *Client, chatType string, sender any,
 	t.Fatalf("no disguised chat message arrived within the wait")
 }
 
-// ChatSenderComponent is the sender a chat line binds: a component as given,
-// the plain name of the console ("Server"), which has none, or else a
-// player's display name.
-// vanilla: Player.getDisplayName
 func ChatSenderComponent(sender any) protocol.Text {
 	switch name := sender.(type) {
 	case protocol.Text:
@@ -130,16 +108,10 @@ func ChatSenderComponent(sender any) protocol.Text {
 	panic("chat sender is a name or a component")
 }
 
-// ChatTypeOf is the registry ID plus one the Disguised Chat Message carries
-// for a chat type, zero meaning an inline definition.
 func ChatTypeOf(name string) int32 {
 	return registry.MustID("minecraft:chat_type", name) + 1
 }
 
-// ExpectHelpLines reads one System Chat message per line /help sent and
-// checks each is the plain line it should be: the vanilla server sends its
-// help output as literal text, one message per line, so the check is of the
-// text alone.
 func (c *Client) ExpectHelpLines(lines []string) {
 	c.T.Helper()
 	for _, line := range lines {
@@ -153,20 +125,8 @@ func (c *Client) ExpectHelpLines(lines []string) {
 	}
 }
 
-// ServerStampedChatTimestamp stands in for the timestamp of a Player Chat
-// Message the server itself built — a direct message's — which no test can
-// know ahead of time.
 const ServerStampedChatTimestamp = int64(-1)
 
-// ParsePlayerChat checks a Player Chat Message field by field and returns the
-// global index the packet opened with, the per-recipient counter each
-// connection keeps for itself. Asserted of every message: no signature, the
-// unsigned chain's zero index, no previous-message list, nothing filtered, and
-// the unsigned content left out unless the message's resolved form differs
-// from its body's plain text. timestamp names a stamp the test expects relayed
-// or ServerStampedChatTimestamp for the server's own, which is checked to be
-// near the wall clock rather than a value the test sent.
-// vanilla: ClientboundPlayerChatPacket
 func ParsePlayerChat(t *testing.T, data []byte, chatType, sender string, senderID uuid.UUID, body string, resolved protocol.Text, target string, timestamp int64) int32 {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -201,8 +161,6 @@ func ParsePlayerChat(t *testing.T, data []byte, chatType, sender string, senderI
 		t.Errorf("the message carries %d previous signatures, want none", previous)
 	}
 	if timestamp == ServerStampedChatTimestamp {
-		// The server stamps its own clock; a generous window keeps a slow
-		// run from flaking while still catching a relayed client stamp.
 		if delta := gotTimestamp - time.Now().UnixMilli(); delta < -60_000 || delta > 60_000 {
 			t.Errorf("timestamp = %d, want the server's own clock", gotTimestamp)
 		}
@@ -232,8 +190,6 @@ func ParsePlayerChat(t *testing.T, data []byte, chatType, sender string, senderI
 	return globalIndex
 }
 
-// ChatWithAck writes a chat message whose acknowledgement the parameters
-// shape: the offset, the acknowledged bitset and the checksum byte.
 func (c *Client) ChatWithAck(message string, offset int32, checksum byte) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayChatMessage, func(b *protocol.Buffer) {
@@ -247,7 +203,6 @@ func (c *Client) ChatWithAck(message string, offset int32, checksum byte) {
 	})
 }
 
-// ChatAckWithBitset is ChatWithAck with bits of the acknowledged set held.
 func (c *Client) ChatAckWithBitset(message string, bits, checksum byte) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayChatMessage, func(b *protocol.Buffer) {
@@ -261,8 +216,6 @@ func (c *Client) ChatAckWithBitset(message string, bits, checksum byte) {
 	})
 }
 
-// ChatAck acknowledges offset messages of the server's, the whole body of the
-// standalone Chat Ack packet.
 func (c *Client) ChatAck(offset int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayChatAck, func(b *protocol.Buffer) {

@@ -14,11 +14,9 @@ import (
 )
 
 func init() {
-	// Tests that stand in for the module proxy must not reach GitHub.
 	githubHeads = false
 }
 
-// gitRepo is a repository the fake GitHub answers from.
 type gitRepo struct {
 	t    *testing.T
 	name string
@@ -51,7 +49,6 @@ func newGitRepo(t *testing.T, name, modPath, goLine string, files map[string]str
 	return r
 }
 
-// commitAt commits with both dates set to when.
 func (r *gitRepo) commitAt(when string, files map[string]string) {
 	r.t.Helper()
 	t := r.t
@@ -75,18 +72,16 @@ func (r *gitRepo) commitAt(when string, files map[string]string) {
 	}
 }
 
-// fakeGitHub answers the API and codeload requests from git repositories,
-// and records them.
 type fakeGitHub struct {
 	t     *testing.T
 	repos map[string]*gitRepo
 
 	mu       sync.Mutex
 	reqs     []string
-	arrived  map[string]chan struct{} // per repo: closed by its zip request
-	commits  int                      // commit requests waiting at the barrier
+	arrived  map[string]chan struct{}
+	commits  int
 	barrier  chan struct{}
-	together bool // all repos' commit requests were in flight at once
+	together bool
 	zipFirst map[string]bool
 }
 
@@ -110,7 +105,6 @@ func (g *fakeGitHub) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	g.reqs = append(g.reqs, req.URL.Path)
 	g.mu.Unlock()
 	parts := strings.Split(strings.Trim(req.URL.Path, "/"), "/")
-	// /repos/golem-mc/<repo>/<what>... or /golem-mc/<repo>/zip/<sha>
 	var repo *gitRepo
 	var what []string
 	if parts[0] == "repos" && len(parts) > 3 {
@@ -151,8 +145,6 @@ func (g *fakeGitHub) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
-		// A tag list is not answered before the repo's zip download has
-		// started, if the commit's answer was in time.
 		select {
 		case <-g.arrived[repo.name]:
 			g.mu.Lock()
@@ -213,8 +205,6 @@ func TestDevUpdateResolvesFromGitHub(t *testing.T) {
 	githubAPI, codeloadURL, githubHeads = ts.URL, ts.URL, true
 	t.Cleanup(func() { githubAPI, codeloadURL, githubHeads = oldAPI, oldLoad, oldHeads })
 
-	// The proxy answers nothing in time: a request to it fails the test by
-	// its delay, and the checksum database is on.
 	var proxyMu sync.Mutex
 	var proxyReqs []string
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +241,6 @@ func TestDevUpdateResolvesFromGitHub(t *testing.T) {
 		}
 	}
 
-	// The pinned versions are the ones go names for the same commits.
 	cfg := f.loadCfg()
 	pins := map[string]string{serverModule: cfg.Server}
 	for _, p := range cfg.Plugins {
@@ -270,7 +259,6 @@ func TestDevUpdateResolvesFromGitHub(t *testing.T) {
 		}
 	}
 
-	// Nothing moved: every module answers 304 and nothing more is asked.
 	before := len(gh.requests())
 	f.must("update")
 	for _, p := range gh.requests()[before:] {
@@ -288,8 +276,6 @@ func TestDevUpdateResolvesFromGitHub(t *testing.T) {
 	}
 }
 
-// goListVersion asks go which version names sha of mod, from the git repo
-// at dir.
 func goListVersion(t *testing.T, mod, sha, dir string) string {
 	t.Helper()
 	cmd := exec.Command("go", "list", "-m", "-f", "{{.Version}}", mod+"@"+sha)

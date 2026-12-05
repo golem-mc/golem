@@ -18,19 +18,12 @@ func init() {
 	})
 }
 
-// tagRegistries are the directories under tags/ of the registries whose tags
-// a data pack can change.
 var tagRegistries = []string{
 	"block", "item", "entity_type", "fluid", "enchantment", "banner_pattern",
 	"instrument", "worldgen/biome", "timeline", "damage_type", "dialog",
 	"painting_variant",
 }
 
-// registries_gen.go holds the tags flattened; a data pack that changes one tag
-// has to change every tag that references it, so ApplyPackTags resolves these
-// unflattened definitions together with the pack's. An entry that references
-// another tag keeps its leading '#'. An optional entry (an object with
-// "required": false) stops the generation: no vanilla tag has one.
 func runTagdefs(e *env) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {

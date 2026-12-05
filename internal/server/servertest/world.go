@@ -22,18 +22,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// CropsSeed is the seed the farm tests pin the dice with.
 const CropsSeed = int64(21)
 
-// CropsTickSpeed is the random tick rule the farm tests run at: fifty dice
-// a section a pass, against the default three, so the pass counts below are
-// tens of hits on the one cell a test watches rather than single ones.
 const CropsTickSpeed = 50
 
-// SetFarmBlock lays a block with /setblock carrying the property overrides
-// given, the way an operator sets a state exactly, waits for the update
-// that says it landed, and has the column's light settled before the test
-// moves on.
 func SetFarmBlock(t *testing.T, c *Client, srv *server.Server, x, y, z int32, name string, overrides map[string]string) uint16 {
 	t.Helper()
 	state, ok := registry.FindState(name, overrides)
@@ -57,17 +49,12 @@ func SetFarmBlock(t *testing.T, c *Client, srv *server.Server, x, y, z int32, na
 	c.ChatCommand("setblock " + strconv.FormatInt(int64(x), 10) + " " +
 		strconv.FormatInt(int64(y), 10) + " " + strconv.FormatInt(int64(z), 10) + " " + word.String())
 	AwaitBlockUpdate(t, c, x, y, z, state)
-	// The update goes out before the placement books its neighbours' visits;
-	// only the feedback, sent last, says a following TickPhysics will find
-	// them.
 	AwaitCommandFeedback(t, c, "commands.setblock.success",
 		strconv.FormatInt(int64(x), 10), strconv.FormatInt(int64(y), 10), strconv.FormatInt(int64(z), 10))
 	srv.RelightAt(x, z)
 	return state
 }
 
-// CropsProps reads the properties of a state the test means to judge,
-// failing it when the state belongs to another block.
 func CropsProps(t *testing.T, state uint16, name string) map[string]string {
 	t.Helper()
 	got, _, ok := registry.BlockStateName(state)
@@ -77,8 +64,6 @@ func CropsProps(t *testing.T, state uint16, name string) map[string]string {
 	return maps.Clone(registry.StateProps(state))
 }
 
-// CropsStateOf reads the state the registry carries for a block with the
-// overrides given, failing the test when there is none.
 func CropsStateOf(t *testing.T, name string, overrides map[string]string) uint16 {
 	t.Helper()
 	state, ok := registry.FindState(name, overrides)
@@ -88,7 +73,6 @@ func CropsStateOf(t *testing.T, name string, overrides map[string]string) uint16
 	return state
 }
 
-// GiveFarmItem puts an item in the player's hand by name.
 func GiveFarmItem(t *testing.T, c *Client, name string) {
 	t.Helper()
 	id, ok := registry.ItemID(name)
@@ -98,8 +82,6 @@ func GiveFarmItem(t *testing.T, c *Client, name string) {
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: id, Count: 1})
 }
 
-// CropsNameOf reads the block a state belongs to, failing the test when the
-// state is one the registry does not name.
 func CropsNameOf(t *testing.T, state uint16) string {
 	t.Helper()
 	name, _, ok := registry.BlockStateName(state)
@@ -109,14 +91,6 @@ func CropsNameOf(t *testing.T, state uint16) string {
 	return name
 }
 
-// AwaitCropBreak waits out the packets one break settles into and returns
-// both what it left on the wire — the air the block became, read at its
-// position — and the stacks its loot laid down. One stream is read for
-// both: the spawn and the metadata that carry a stack follow the block
-// update, and a reader looking for one alone would eat the other. The break
-// itself is already driven — the dig or the tick stepped before the call —
-// so the wait is only the transport's, at the harness's standard read
-// budget.
 func AwaitCropBreak(t *testing.T, c *Client, x, y, z int32, want uint16) []protocol.ItemStack {
 	t.Helper()
 	var drops []protocol.ItemStack
@@ -151,7 +125,6 @@ func AwaitCropBreak(t *testing.T, c *Client, x, y, z int32, want uint16) []proto
 				if ch.State != want {
 					t.Fatalf("the block at (%d, %d, %d) = %d, want %d", x, y, z, ch.State, want)
 				}
-				// The drops spawn after the cell is written, so they follow it.
 				c.SettleAndCollect(collect)
 				return drops
 			}
@@ -162,11 +135,6 @@ func AwaitCropBreak(t *testing.T, c *Client, x, y, z int32, want uint16) []proto
 	return nil
 }
 
-// AwaitBlockEventually reads packets until a Block Update for the position
-// given carries the state wanted, stepping over the updates at that
-// position that carry an earlier state of a step-by-step change — a
-// farmland's drying passes through every moisture on its way to dirt, and
-// each of those is its own update on the wire.
 func AwaitBlockEventually(t *testing.T, c *Client, x, y, z int32, want uint16) {
 	t.Helper()
 	for packetID, data := range c.Packets(10 * time.Second) {
@@ -179,10 +147,6 @@ func AwaitBlockEventually(t *testing.T, c *Client, x, y, z int32, want uint16) {
 	t.Fatalf("no block update for (%d, %d, %d) arrived", x, y, z)
 }
 
-// AwaitBlockState reads packets until a Block Update for the position given
-// arrives, and reports the state it carried, whatever that is — for a
-// change whose exact outcome the test judges after the fact rather than
-// predicts.
 func AwaitBlockState(t *testing.T, c *Client, x, y, z int32) uint16 {
 	t.Helper()
 	for packetID, data := range c.Packets(10 * time.Second) {
@@ -196,15 +160,11 @@ func AwaitBlockState(t *testing.T, c *Client, x, y, z int32) uint16 {
 	return 0
 }
 
-// StartOreWorld stands a server on the overworld of seed 12345, the seed
-// these tests' wants are measured against, with optional configuration hooks.
 func StartOreWorld(t *testing.T, configure ...func(*config.Config)) *server.Server {
 	t.Helper()
 
 	cfg := config.Default()
 	cfg.OnlineMode = false
-	// The unprefixed "normal" rather than "minecraft:normal": the harness
-	// swaps the default spelling of it for its flat test ground.
 	cfg.LevelType = "normal"
 	cfg.LevelSeed = "12345"
 	for _, setup := range configure {
@@ -215,13 +175,8 @@ func StartOreWorld(t *testing.T, configure ...func(*config.Config)) *server.Serv
 	return srv
 }
 
-// SaplingSeed is the seed the sapling test pins the dice with.
 const SaplingSeed = int64(21)
 
-// RootSeed derives the root seed of a test server's random sources from the
-// test's name, so its dice fall the same every run, and pins cfg's level
-// seed to it where the test left that unset. The flat test world is left
-// unpinned: it keeps a level seed, and without one stays at seed 0.
 func RootSeed(t *testing.T, cfg *config.Config) int64 {
 	seed := nameSeed(t)
 	if cfg.LevelSeed == "" && cfg.LevelType != server.TestFlatLevelType {
@@ -230,23 +185,16 @@ func RootSeed(t *testing.T, cfg *config.Config) int64 {
 	return seed
 }
 
-// nameSeed is the seed a test's name hashes to.
 func nameSeed(t *testing.T) int64 {
 	h := fnv.New64a()
 	h.Write([]byte(t.Name()))
 	return int64(h.Sum64())
 }
 
-// VanillaSaves is a setup for a test of what reaches disk: it turns the
-// harness's drop of untouched chunks back off, so a generated chunk is saved
-// once as a real server saves it.
 func VanillaSaves(s *server.Server) { s.SetDropUntouchedChunks(false) }
 
-// CrossingTimeout bounds the wait for one crossing's Respawn and arrival.
 const CrossingTimeout = 20 * time.Second
 
-// ContainerSlots decodes a Set Container Content packet into the slots it
-// carries.
 func ContainerSlots(t *testing.T, data []byte) []protocol.ItemStack {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -270,10 +218,6 @@ func ContainerSlots(t *testing.T, data []byte) []protocol.ItemStack {
 	return slots
 }
 
-// TheThingsGiven is what the inventory-across-dimensions test gives its
-// player, keyed by the slot of the player's own window each rides in: one
-// thing in the hotbar, one in the main inventory, a chestplate worn and one
-// in the off hand.
 func TheThingsGiven(t *testing.T) map[int]protocol.ItemStack {
 	t.Helper()
 	return map[int]protocol.ItemStack{
@@ -284,9 +228,6 @@ func TheThingsGiven(t *testing.T) map[int]protocol.ItemStack {
 	}
 }
 
-// CheckTheThingsGiven fails the test for any slot of a crossing's window
-// packet that does not hold what was given, or holds something where
-// nothing was.
 func CheckTheThingsGiven(t *testing.T, slots []protocol.ItemStack, given map[int]protocol.ItemStack) {
 	t.Helper()
 	if len(slots) != 46 {
@@ -306,8 +247,6 @@ func CheckTheThingsGiven(t *testing.T, slots []protocol.ItemStack, given map[int
 	}
 }
 
-// SyncPositionFlags reads the flags of a Synchronize Player Position packet's
-// data, the bit field behind the rotation values.
 func SyncPositionFlags(data []byte) int32 {
 	r := protocol.NewReader(data)
 	r.ReadVarInt() // teleport ID
@@ -322,19 +261,12 @@ func SyncPositionFlags(data []byte) int32 {
 	return r.ReadI32()
 }
 
-// EnvironmentConfig is the configuration the environment tests run in:
-// offline, survival unless a test says otherwise, the flat world the rest
-// of the survival tests share.
 func EnvironmentConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	return cfg
 }
 
-// StopTicking stops the main loop and returns the way to drive its survival
-// pass by hand: one call, one tick. Everything else the loop would do - the
-// fluids, the mobs, the keep-alives - stays still while it is stopped, which
-// is what keeps the blocks a test has placed where it placed them.
 func StopTicking(t *testing.T, srv *server.Server) func(int) {
 	t.Helper()
 	srv.StopTick()
@@ -346,10 +278,6 @@ func StopTicking(t *testing.T, srv *server.Server) func(int) {
 	}
 }
 
-// BurningMetadataView is what a Set Entity Metadata packet says about a
-// body's burn and its breath, the two entries the environment changes: the
-// shared flags with the on-fire bit among them, and the air when the packet
-// carried it.
 type BurningMetadataView struct {
 	EntityID int32
 	Flags    uint8
@@ -357,8 +285,6 @@ type BurningMetadataView struct {
 	Air      int32
 }
 
-// ReadBurningMetadata parses one Set Entity Metadata packet for the entries
-// the environment changes.
 func ReadBurningMetadata(t *testing.T, data []byte) BurningMetadataView {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -378,8 +304,6 @@ func ReadBurningMetadata(t *testing.T, data []byte) BurningMetadataView {
 	return m
 }
 
-// DrainDamage counts the Damage Events the hand-driven ticks sent, the way a
-// test proves a run of ticks hurt nobody.
 func DrainDamage(c *Client) int {
 	c.T.Helper()
 	count := 0
@@ -391,11 +315,6 @@ func DrainDamage(c *Client) int {
 	return count
 }
 
-// BlockState is the default state ID of the named block, which is what a
-// test places with. Blocks that carry no item form — water, lava, fire —
-// are not in the placeable table, so the lookup falls to every state the
-// block has, the default first. A name the registry does not know fails the
-// test, since a test that placed nothing would prove nothing.
 func BlockState(t *testing.T, name string) uint16 {
 	t.Helper()
 	if state, ok := registry.BlockStates[name]; ok {
@@ -408,10 +327,6 @@ func BlockState(t *testing.T, name string) uint16 {
 	return states[0].ID
 }
 
-// BlockStateWith is the state ID of the named block carrying exactly the
-// properties given, which is what a test places when the default state
-// would not do: a berry bush past its first age is the only kind that
-// pricks.
 func BlockStateWith(t *testing.T, name, props string) uint16 {
 	t.Helper()
 	for _, state := range registry.AllStates[name] {
@@ -423,8 +338,6 @@ func BlockStateWith(t *testing.T, name, props string) uint16 {
 	return 0
 }
 
-// ChunkAt reads through the join and returns the Chunk Data packet for the
-// chunk at (cx, cz).
 func ChunkAt(t *testing.T, c *Client, cx, cz int32) []byte {
 	t.Helper()
 	var found []byte
@@ -472,8 +385,6 @@ func chunkPos(id int32, data []byte) ([2]int32, bool) {
 	return [2]int32{r.ReadI32(), r.ReadI32()}, true
 }
 
-// ParseHeightmaps reads the prefixed heightmap array at the head of a chunk
-// packet and returns each type's 256 column values, leaving r after them.
 func ParseHeightmaps(t *testing.T, packet []byte) (map[int32][]int32, *protocol.Reader) {
 	t.Helper()
 	r := protocol.NewReader(packet)
@@ -509,7 +420,6 @@ func ParseHeightmaps(t *testing.T, packet []byte) (map[int32][]int32, *protocol.
 	return maps, r
 }
 
-// ReadTestBitSet reads a BitSet field and returns its low 64 bits.
 func ReadTestBitSet(t *testing.T, r *protocol.Reader) uint64 {
 	t.Helper()
 	v := r.ReadBitSet()
@@ -519,9 +429,6 @@ func ReadTestBitSet(t *testing.T, r *protocol.Reader) uint64 {
 	return v
 }
 
-// WaitForBlock runs ticks until the block at the position satisfies ok,
-// failing once a few seconds' worth have passed. Physics runs on the main loop, so a
-// change it makes lands some ticks after whatever caused it.
 func WaitForBlock(t *testing.T, srv *server.Server, x, y, z int32, ok func(uint16) bool) uint16 {
 	t.Helper()
 	UntilTicks(t, srv, 100, fmt.Sprintf("block at (%d, %d, %d)", x, y, z),
@@ -529,10 +436,6 @@ func WaitForBlock(t *testing.T, srv *server.Server, x, y, z int32, ok func(uint1
 	return srv.BlockAt(x, y, z)
 }
 
-// The frame a portal is lit in, in the flat world every test server runs on:
-// obsidian around a 2x3 interior running along X, standing a block out of the
-// spawn. The tests place the obsidian directly — the placement code has its
-// own tests — and light the frame the way a player would.
 const (
 	PortalFloorY = 64 // the first air above the flat world's stone
 
@@ -541,7 +444,6 @@ const (
 	PortalInnerZ  = 4
 )
 
-// PortalStates resolves the blocks the portal tests speak of.
 func PortalStates(t *testing.T) (obsidian, portalX, portalZ, bedrock uint16) {
 	t.Helper()
 	obsidian, ok := registry.FindState("minecraft:obsidian", nil)
@@ -563,19 +465,14 @@ func PortalStates(t *testing.T) (obsidian, portalX, portalZ, bedrock uint16) {
 	return obsidian, portalX, portalZ, bedrock
 }
 
-// BuildFrame places the obsidian of a 2x3 frame without broadcasting, the
-// way a test builds anything: directly into the world, chunk already loaded
-// by the players it stands in front of.
 func BuildFrame(t *testing.T, srv *server.Server) {
 	t.Helper()
 	obsidian, _, _, _ := PortalStates(t)
 	frame := [][3]int32{
-		// The floor and the ceiling of the interior.
 		{PortalInnerX0, PortalFloorY - 1, PortalInnerZ},
 		{PortalInnerX1, PortalFloorY - 1, PortalInnerZ},
 		{PortalInnerX0, PortalFloorY + 3, PortalInnerZ},
 		{PortalInnerX1, PortalFloorY + 3, PortalInnerZ},
-		// The two sides, floor to ceiling.
 		{PortalInnerX0 - 1, PortalFloorY, PortalInnerZ},
 		{PortalInnerX0 - 1, PortalFloorY + 1, PortalInnerZ},
 		{PortalInnerX0 - 1, PortalFloorY + 2, PortalInnerZ},
@@ -590,8 +487,6 @@ func BuildFrame(t *testing.T, srv *server.Server) {
 	}
 }
 
-// FrameInterior lists the cells a valid 2x3 interior takes, so a test can
-// assert one of them.
 func FrameInterior() [][3]int32 {
 	var cells [][3]int32
 	for x := PortalInnerX0; x <= PortalInnerX1; x++ {
@@ -602,8 +497,6 @@ func FrameInterior() [][3]int32 {
 	return cells
 }
 
-// Flint sets the client's main hand to a flint and steel, the way a creative
-// client decides what it holds.
 func Flint(t *testing.T, c *Client) {
 	t.Helper()
 	id, ok := registry.ItemID("minecraft:flint_and_steel")
@@ -613,8 +506,6 @@ func Flint(t *testing.T, c *Client) {
 	c.SetCreativeSlot(36, protocol.ItemStack{ItemID: id, Count: 1})
 }
 
-// DropHeld sends what the drop key sends: one item of the held stack thrown
-// out in front of the player.
 func DropHeld(c *Client, x, y, z int32) {
 	c.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
 		b.PutVarInt(protocol.PlayerActionDropItem)
@@ -624,18 +515,12 @@ func DropHeld(c *Client, x, y, z int32) {
 	})
 }
 
-// EnterTheEndByItsPortal takes a freshly joined player into the end the way a
-// placed end portal does, and returns standing on the arrival platform, the
-// cell at their feet free for the end's own exit portal.
 func EnterTheEndByItsPortal(t *testing.T, srv *server.Server, c *Client, name string) world.SpawnPos {
 	t.Helper()
 	endPortal := srv.EndPortalState()
 	arrival := world.EndArrival()
 	obsidian, _, _, _ := PortalStates(t)
 
-	// The end portal in the overworld, a few steps out for the fall into
-	// it. The crossing: a Respawn naming the end, and the stream of it
-	// read through the way a client does.
 	if srv.LoadBlockInDimension(world.DimensionName, 10, PortalFloorY-1, 10) != endPortal {
 		if !srv.SetBlock(10, PortalFloorY-1, 10, endPortal) {
 			t.Fatal("placing the end portal in the overworld failed")
@@ -657,21 +542,17 @@ func EnterTheEndByItsPortal(t *testing.T, srv *server.Server, c *Client, name st
 	WaitFor(t, srv, 200, func() bool {
 		return srv.PlayerDimension(name) == world.EndName
 	})
-	// The platform, whose obsidian goes under the feet.
 	WaitFor(t, srv, 200, func() bool {
 		return srv.LoadBlockInDimension(world.EndName, arrival.X, arrival.Y-1, arrival.Z) == obsidian
 	})
 	return arrival
 }
 
-// ExpectEndCredits waits up to 400 ticks for the end's first-exit credits.
 func ExpectEndCredits(t *testing.T, c *Client, srv *server.Server) {
 	t.Helper()
 	ExpectEndCreditsWithin(t, c, srv, 400)
 }
 
-// ExpectEndCreditsWithin checks the win-game event and value within n game ticks.
-// vanilla: ServerPlayer.showEndCredits
 func ExpectEndCreditsWithin(t *testing.T, c *Client, srv *server.Server, n int) {
 	t.Helper()
 	var data []byte
@@ -693,9 +574,6 @@ func ExpectEndCreditsWithin(t *testing.T, c *Client, srv *server.Server, n int) 
 	}
 }
 
-// PortalFrame fills the tests' 2x3 frame with portal blocks directly, so a
-// survival player the flint's reach would not cover can still stand in a lit
-// portal.
 func PortalFrame(t *testing.T, srv *server.Server) {
 	t.Helper()
 	_, portalX, _, _ := PortalStates(t)
@@ -707,16 +585,11 @@ func PortalFrame(t *testing.T, srv *server.Server) {
 	}
 }
 
-// EntityRegionPath is the entity region file holding a chunk.
 func EntityRegionPath(level string, pos world.ChunkPos) string {
 	rx, rz := strconv.Itoa(int(pos.X>>5)), strconv.Itoa(int(pos.Z>>5))
 	return filepath.Join(level, "dimensions", "minecraft", "overworld", "entities", "r."+rx+"."+rz+".mca")
 }
 
-// EditChunkRecord hands the region record of a chunk (its length, type byte
-// and payload) to edit, and writes back what edit returns at the end of the
-// file, unpadded: the shape of a file vanilla wrote that chunk to last and
-// has not closed yet. It returns the header entry and the record written.
 func EditChunkRecord(t *testing.T, path string, pos world.ChunkPos, edit func([]byte) []byte) (int, []byte) {
 	t.Helper()
 	raw, err := os.ReadFile(path)
@@ -740,15 +613,11 @@ func EditChunkRecord(t *testing.T, path string, pos world.ChunkPos, edit func([]
 	return entry, record
 }
 
-// WeatherEvent is one Game Event packet, with the event it names and the
-// value it carries.
 type WeatherEvent struct {
 	Event uint8
 	Value float32
 }
 
-// DrainWeather reads n ticks of packets, gathering every weather event that
-// passed.
 func DrainWeather(c *Client, srv *server.Server, n int) []WeatherEvent {
 	c.T.Helper()
 	var events []WeatherEvent
@@ -765,9 +634,6 @@ func DrainWeather(c *Client, srv *server.Server, n int) []WeatherEvent {
 	return events
 }
 
-// FluidStates returns the state IDs of every state of a fluid block, so a
-// test can tell a generated source (the default first state) from a flowing
-// state no generation may write.
 func FluidStates(t *testing.T, name string) map[uint16]bool {
 	t.Helper()
 	states, ok := registry.AllStates[name]
@@ -781,8 +647,6 @@ func FluidStates(t *testing.T, name string) map[uint16]bool {
 	return m
 }
 
-// MustDefaultState resolves a fluid's default state, which every generated
-// cell has to carry.
 func MustDefaultState(t *testing.T, name string) uint16 {
 	t.Helper()
 	state, ok := registry.FindState(name, nil)
@@ -792,8 +656,6 @@ func MustDefaultState(t *testing.T, name string) uint16 {
 	return state
 }
 
-// NothingIn reports whether every slot the block entity read back is empty,
-// the shape InventoryAt gives a container that holds nothing.
 func NothingIn(slots []protocol.ItemStack) bool {
 	for _, s := range slots {
 		if !s.Empty() {
@@ -803,31 +665,20 @@ func NothingIn(slots []protocol.ItemStack) bool {
 	return true
 }
 
-// AutoSaveEvery is the auto-save interval, in ticks, the auto-save tests run on.
 const AutoSaveEvery = 4
 
-// AutoSaveEveryTick sets the auto-save to run every AutoSaveEvery ticks,
-// counted from the tick the loop was held at.
 func AutoSaveEveryTick(srv *server.Server) {
 	srv.SetAutoSave(AutoSaveEvery * time.Second / 20)
 }
 
-// DefaultKeepAliveTimeout is the timeout a test server serves a client with
-// unless it says otherwise; the tests that keep it push only the interval
-// out of their way. It outlasts ExpectTimeout: a test waiting out a slow
-// read on one client is not reading the others' keep-alives, and a loaded
-// machine must not have the server drop them for it.
 const DefaultKeepAliveTimeout = 2 * ExpectTimeout
 
-// LoginTail is the tail of a Login (play) packet: its Superflat flag, whether
-// a death location follows and its sea level.
 type LoginTail struct {
 	Superflat bool
 	HasDeath  bool
 	SeaLevel  int32
 }
 
-// ReadLoginTail parses a Login (play) packet down to its tail.
 func ReadLoginTail(t *testing.T, data []byte) LoginTail {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -860,9 +711,6 @@ func ReadLoginTail(t *testing.T, data []byte) LoginTail {
 	return tail
 }
 
-// CheckRespawn decodes the whole Respawn packet a crossing sends: every field
-// from the dimension type to the data kept, in the order the protocol
-// reference lays them out.
 func CheckRespawn(t *testing.T, data []byte, dimensionType int32, dimension string, seaLevel int32, kept byte, how string) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -899,8 +747,6 @@ func CheckRespawn(t *testing.T, data []byte, dimensionType int32, dimension stri
 	}
 }
 
-// BecomeSpectator switches the named player to spectator mode and waits for
-// the server to take it in, then drains the packets the change leaves.
 func BecomeSpectator(t *testing.T, srv *server.Server, c *Client, name string) {
 	t.Helper()
 	c.ChatCommand("gamemode spectator")
@@ -910,14 +756,10 @@ func BecomeSpectator(t *testing.T, srv *server.Server, c *Client, name string) {
 	c.Settle()
 }
 
-// CowSummon is the /summon line that stands a stationary cow at the
-// coordinates.
 func CowSummon(x, z float64) string {
 	return fmt.Sprintf("summon minecraft:cow %g 64 %g {NoAI:1b}", x, z)
 }
 
-// SummonCowNear summons a stationary cow at the coordinates and returns what
-// the wire introduced it as.
 func SummonCowNear(t *testing.T, c *Client, x, z float64) CapturedEntity {
 	t.Helper()
 	c.ChatCommand(CowSummon(x, z))
@@ -926,11 +768,8 @@ func SummonCowNear(t *testing.T, c *Client, x, z float64) CapturedEntity {
 	return cow
 }
 
-// PendTeleport records pos as a Synchronize Player Position the next
-// teleport confirmation has to answer.
 func (c *Client) PendTeleport(pos player.Position) { c.pendingTeleport = &pos }
 
-// RespawnPortalCooldown decodes a Respawn packet's portal cooldown, in ticks.
 func RespawnPortalCooldown(t *testing.T, data []byte) int32 {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -952,8 +791,6 @@ func RespawnPortalCooldown(t *testing.T, data []byte) int32 {
 	return cooldown
 }
 
-// RespawnPreviousGameMode decodes a Respawn packet's previous game mode: -1
-// for none, else the mode's id.
 func RespawnPreviousGameMode(t *testing.T, data []byte) int32 {
 	t.Helper()
 	r := protocol.NewReader(data)

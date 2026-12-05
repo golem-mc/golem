@@ -2,8 +2,6 @@ package servertest
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// JigsawBlockPacket is the fields of the Set Jigsaw Block packet.
-// vanilla: ServerboundSetJigsawBlockPacket
 type JigsawBlockPacket struct {
 	X, Y, Z                      int32
 	Name, Target, Pool           string
@@ -11,7 +9,6 @@ type JigsawBlockPacket struct {
 	SelectionPriority, Placement int32
 }
 
-// SetJigsawBlock sends the Set Jigsaw Block packet.
 func (c *Client) SetJigsawBlock(p JigsawBlockPacket) {
 	c.T.Helper()
 	c.Send(protocol.IDPlaySetJigsawBlockIn, func(b *protocol.Buffer) {
@@ -26,8 +23,6 @@ func (c *Client) SetJigsawBlock(p JigsawBlockPacket) {
 	})
 }
 
-// JigsawGenerate sends the Jigsaw Generate packet.
-// vanilla: ServerboundJigsawGeneratePacket
 func (c *Client) JigsawGenerate(x, y, z, levels int32, keepJigsaws bool) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayJigsawGenerateIn, func(b *protocol.Buffer) {

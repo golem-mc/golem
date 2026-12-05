@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// fakeClock is a clock the test moves; Advance runs the frames that fall due
-// on the test's goroutine.
 type fakeClock struct {
 	now, next time.Time
 	every     time.Duration
@@ -32,9 +30,6 @@ func (c *fakeClock) Advance(d time.Duration) {
 	c.now = end
 }
 
-// terminal is a fake terminal: it applies the carriage return, line feed,
-// erase line and cursor up the renderer writes, drops colour codes, and
-// counts the writes.
 type terminal struct {
 	rows     [][]rune
 	row, col int
@@ -60,7 +55,7 @@ func (t *terminal) Write(p []byte) (int, error) {
 				t.rows = append(t.rows, nil)
 			}
 		case 0x1b:
-			j := i + 2 // past ESC [
+			j := i + 2
 			for j < len(s) && (s[j] >= '0' && s[j] <= '9' || s[j] == ';') {
 				j++
 			}
@@ -91,7 +86,6 @@ func (t *terminal) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// screen answers the terminal's lines, trailing empty ones dropped.
 func (t *terminal) screen() string {
 	var lines []string
 	for _, r := range t.rows {

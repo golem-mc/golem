@@ -23,10 +23,6 @@ func init() {
 
 var entryName = regexp.MustCompile(`"(minecraft:[a-z0-9_/]+)"`)
 
-// syncedEntries lists the entries of a synchronized registry as the generated
-// registry/registries_gen.go carries them: the order the client numbers them
-// by. It reads the Go source rather than importing the package, which may not
-// compile mid-bump.
 func syncedEntries(e *env, registry string) ([]string, error) {
 	file := filepath.Join(e.root, "registry", "registries_gen.go")
 	src, err := os.ReadFile(file)
@@ -44,10 +40,6 @@ func syncedEntries(e *env, registry string) ([]string, error) {
 	return names, nil
 }
 
-// The client takes each variant's title, author and texture from the data pack
-// both sides agreed on, so the server only needs the dimensions it decides
-// placement with: Painting.create sizes the candidate paintings with them and
-// the survives check reads them off the wall.
 func runPaintings(e *env) error {
 	registered, err := syncedEntries(e, "minecraft:painting_variant")
 	if err != nil {

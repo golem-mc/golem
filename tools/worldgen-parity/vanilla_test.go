@@ -143,7 +143,7 @@ func TestCacheConfig(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.stored.Version == "" { // Exercise an actual old meta.json with no version key.
+			if tc.stored.Version == "" {
 				data = []byte(`{"dimension":"the_nether","seed":0,"range":{"x0":-4,"z0":-4,"x1":3,"z1":3},"order":"server-start"}`)
 			}
 			if err := os.WriteFile(filepath.Join(entry, "meta.json"), data, 0644); err != nil {

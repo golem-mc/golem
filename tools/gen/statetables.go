@@ -11,12 +11,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// These three ask every block state what the light engine, the support rules
-// and the collision sweep consult. A dumped state is identified by its block
-// and properties; the block report maps each to the state ID the rest of the
-// registry uses, and a state on either side without a partner on the other
-// stops the generation rather than being written past.
-
 func init() {
 	for _, g := range []generator{
 		{"blockshapes", "registry/blockshapes_gen.go: the collision boxes of the block families no Go code models", runBlockShapes},
@@ -27,8 +21,6 @@ func init() {
 	}
 }
 
-// checkCoverage fails unless the dumped states and the report's are the same
-// set.
 func checkCoverage(dumped func(yield func(stateKey) bool), ids map[stateKey]int) error {
 	seen := map[stateKey]bool{}
 	var missing []stateKey
@@ -55,12 +47,6 @@ func checkCoverage(dumped func(yield func(stateKey) bool), ids map[stateKey]int)
 	return nil
 }
 
-// blockShapeFamily reports whether the table carries a block: the beds, cakes (the
-// candle cake is a CakeBlock), anvils, cauldrons, hopper, bell, flower pots, the
-// pitcher crop, and the blocks whose shape is not the full cube their collision
-// height suggests (cactus, honey block, brewing stand, conduit, dried ghast, heavy
-// core, lectern, sea pickle, turtle and sniffer eggs, composter, decorated pot,
-// dragon egg, azaleas, chorus plant, copper golem statues).
 func blockShapeFamily(name string) bool {
 	switch name {
 	case "minecraft:cake",
@@ -87,7 +73,7 @@ func runBlockShapes(e *env) error {
 	if err != nil {
 		return err
 	}
-	dumped := map[stateKey][][6]int{} // boxes in 32nds of a block
+	dumped := map[stateKey][][6]int{}
 	for line := range strings.SplitSeq(out, "\n") {
 		m := shapeStateLine.FindStringSubmatch(line)
 		if m == nil || !blockShapeFamily(m[1]) {
@@ -97,7 +83,6 @@ func runBlockShapes(e *env) error {
 		for _, bm := range shapeBox.FindAllStringSubmatch(m[3], -1) {
 			var box [6]int
 			for i, field := range bm[1:] {
-				// The table stores whole 32nds of a block.
 				scaled := atof(field) * 2
 				if math.Abs(scaled-math.Round(scaled)) > 1e-6 || math.Round(scaled) < -128 || math.Round(scaled) > 127 {
 					return fmt.Errorf("%s[%s]: box edge %s is not a 32nd of a block", m[1], m[2], field)
@@ -138,8 +123,6 @@ func runBlockShapes(e *env) error {
 		return fmt.Errorf("only %d states in the dump; is the classpath right?", len(dumped))
 	}
 
-	// The empty shapes stay with the collision-top table; only states with
-	// boxes are written.
 	boxesByID := map[int][][6]int{}
 	for k, boxes := range dumped {
 		if len(boxes) > 0 {
@@ -151,7 +134,7 @@ func runBlockShapes(e *env) error {
 		stateIDsSorted = append(stateIDsSorted, id)
 	}
 	slices.Sort(stateIDsSorted)
-	var shapes [][][6]int // distinct box lists
+	var shapes [][][6]int
 	index := map[string]int{}
 	type entry struct{ state, shape int }
 	var entries []entry
@@ -205,10 +188,10 @@ func runBlockSupport(e *env) error {
 	if err != nil {
 		return err
 	}
-	support := map[stateKey]int{}   // support bits
-	collision := map[stateKey]int{} // collision bits, 4096ths of a block
-	walls := map[stateKey]int{}     // wall test shapes the DOWN face covers
-	faces := map[stateKey]int{}     // full collision faces
+	support := map[stateKey]int{}
+	collision := map[stateKey]int{}
+	walls := map[stateKey]int{}
+	faces := map[stateKey]int{}
 	for line := range strings.SplitSeq(out, "\n") {
 		m := supportStateLine.FindStringSubmatch(line)
 		if m == nil {
@@ -222,8 +205,6 @@ func runBlockSupport(e *env) error {
 		if math.Abs(scaled-math.Round(scaled)) > 1e-9 {
 			return fmt.Errorf("%s[%s]: collision max Y %v is not a 4096th", m[1], m[2], top)
 		}
-		// 14 bits, enough for the out-of-cell shapes (a piston head's rod
-		// reaches a quarter past its cell) plus the flat bit.
 		if r := int(math.Round(scaled)); r < 0 || r > 1<<14-1 {
 			return fmt.Errorf("%s[%s]: collision max Y %v is out of the range", m[1], m[2], top)
 		}
@@ -256,9 +237,6 @@ func runBlockSupport(e *env) error {
 		return out
 	}
 	supportByID, collisionByID, wallsByID := byID(support), byID(collision), byID(walls)
-	// A block is in NoCollision only when every one of its states has an empty
-	// shape: the set is keyed by name, so a gate that is empty only open, or a
-	// snow layer of height 1, must not be.
 	solid := map[string]bool{}
 	empty := map[string]bool{}
 	for k, c := range collision {

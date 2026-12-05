@@ -64,7 +64,6 @@ func TestCatalogFallsBackToEmbedded(t *testing.T) {
 	}
 }
 
-// press feeds raw terminal input to p.
 func press(p *picker, input string) {
 	keys, _ := parseKeys([]byte(input))
 	for _, k := range keys {
@@ -93,7 +92,7 @@ const (
 
 func TestPickerSelect(t *testing.T) {
 	p := testPicker(t)
-	press(p, " jj \r") // tick Essentials, down to antibuild and chat, tick chat
+	press(p, " jj \r")
 	want := []string{pEss, "github.com/golem-mc/essentials/chat"}
 	if !p.done || p.cancelled || !slices.Equal(p.selection(), want) {
 		t.Errorf("done=%v cancelled=%v selection=%q, want %q", p.done, p.cancelled, p.selection(), want)
@@ -107,13 +106,11 @@ func TestPickerRequires(t *testing.T) {
 	if got := p.selection(); !slices.Equal(got, []string{pWE, pWG}) || p.neededBy[pWE] != "WorldGuard" {
 		t.Fatalf("selection = %q neededBy = %v", got, p.neededBy)
 	}
-	// WorldEdit cannot be unticked while WorldGuard needs it.
 	p.cursor = slices.IndexFunc(p.rows, func(r pickRow) bool { return r.path == pWE })
 	press(p, " ")
 	if !p.ticked[pWE] || p.msg == "" {
 		t.Errorf("WorldEdit untick: ticked=%v msg=%q", p.ticked[pWE], p.msg)
 	}
-	// Unticking WorldGuard lets its needed plugin go too.
 	p.cursor = slices.IndexFunc(p.rows, func(r pickRow) bool { return r.path == pWG })
 	press(p, " ")
 	if got := p.selection(); len(got) != 0 {
@@ -128,7 +125,6 @@ func TestPickerInstalled(t *testing.T) {
 	if len(p.selection()) != 0 {
 		t.Errorf("an installed plugin was ticked: %q", p.selection())
 	}
-	// An installed requirement is not ticked again.
 	p.cursor = slices.IndexFunc(p.rows, func(r pickRow) bool { return r.path == pWG })
 	press(p, " ")
 	if got := p.selection(); !slices.Equal(got, []string{pWG}) {
@@ -149,7 +145,7 @@ func TestPickerCancel(t *testing.T) {
 		}
 	}
 	p := testPicker(t)
-	press(p, "\x1b[B\x1b[B\x1b[A \r") // down twice, up once: antibuild
+	press(p, "\x1b[B\x1b[B\x1b[A \r")
 	want := []string{"github.com/golem-mc/essentials/antibuild"}
 	if got := p.selection(); !slices.Equal(got, want) || !p.done || p.cancelled {
 		t.Errorf("arrow keys: selection = %q, want %q", got, want)

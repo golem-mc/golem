@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/golem-mc/golem/internal/server/player"
 )
 
 type operatorIn struct {
@@ -52,39 +54,38 @@ func decodeOperator(raw json.RawMessage) (operatorIn, error) {
 }
 
 func (s *Server) operatorMethods(m map[string]method) {
-	m["minecraft:operators"] = method{run: func(*conn, json.RawMessage) (any, error) {
-		return s.operators(), nil
-	}}
-	m["minecraft:operators/add"] = method{run: s.operatorsAdd}
-	m["minecraft:operators/remove"] = method{run: s.operatorsRemove}
-	m["minecraft:operators/set"] = method{run: s.operatorsSet}
-	m["minecraft:operators/clear"] = method{run: func(c *conn, _ json.RawMessage) (any, error) {
-		c.logf("Clear operator list")
-		s.host.OpsClear()
-		return s.operators(), nil
-	}}
+	listService[Operator, player.Profile, operatorOut]{
+		name: "minecraft:operators",
+		list: func() []Operator { return s.host.Operators() },
+		out:  operatorOutOf,
+		same: func(a, b Operator) bool {
+			return a.Profile.UUID == b.Profile.UUID && a.Profile.Name == b.Profile.Name && a.Level == b.Level && a.BypassesPlayerLimit == b.BypassesPlayerLimit
+		},
+		key:       func(op Operator) player.Profile { return op.Profile },
+		parse:     s.resolveOperators,
+		parseKeys: s.resolvePlayers,
+		put: func(c *conn, op Operator) func() {
+			c.logf("Op '%s'", op.Profile.Name)
+			s.host.OpPut(op)
+			return nil
+		},
+		remove: func(c *conn, p player.Profile) {
+			c.logf("Deop '%s'", p.Name)
+			s.host.Deop(p)
+		},
+		clear: func(c *conn) {
+			c.logf("Clear operator list")
+			s.host.OpsClear()
+		},
+	}.register(m)
 }
 
-func (s *Server) operators() []operatorOut {
-	ops := s.host.Operators()
-	out := make([]operatorOut, len(ops))
-	for i, op := range ops {
-		out[i] = operatorOutOf(op)
-	}
-	return out
-}
-
-func (s *Server) resolveOperators(raw json.RawMessage, keepBypass bool) ([]Operator, error) {
-	in, err := decodeList(raw, decodeOperator)
-	if err != nil {
-		return nil, errInvalidParams(err.Error())
-	}
+func (s *Server) resolveOperators(raw json.RawMessage, set bool) ([]Operator, error) {
 	current := s.host.Operators()
-	out := make([]Operator, 0, len(in))
-	for _, o := range in {
+	return resolveList(raw, decodeOperator, func(o operatorIn) (Operator, bool) {
 		profile, ok := s.lookup(o.Player)
 		if !ok {
-			continue
+			return Operator{}, false
 		}
 		op := Operator{Profile: profile, Level: s.host.DefaultOpLevel()}
 		if o.Level != nil {
@@ -92,62 +93,9 @@ func (s *Server) resolveOperators(raw json.RawMessage, keepBypass bool) ([]Opera
 		}
 		if o.Bypass != nil {
 			op.BypassesPlayerLimit = *o.Bypass
-		} else if i := slices.IndexFunc(current, func(c Operator) bool { return c.Profile.UUID == profile.UUID }); keepBypass && i >= 0 {
+		} else if i := slices.IndexFunc(current, func(c Operator) bool { return c.Profile.UUID == profile.UUID }); !set && i >= 0 {
 			op.BypassesPlayerLimit = current[i].BypassesPlayerLimit
 		}
-		out = append(out, op)
-	}
-	return out, nil
-}
-
-func (s *Server) operatorsAdd(c *conn, p json.RawMessage) (any, error) {
-	ops, err := s.resolveOperators(p, true)
-	if err != nil {
-		return nil, err
-	}
-	for _, op := range ops {
-		c.logf("Op '%s'", op.Profile.Name)
-		s.host.OpPut(op)
-	}
-	return s.operators(), nil
-}
-
-func (s *Server) operatorsRemove(c *conn, p json.RawMessage) (any, error) {
-	players, err := s.resolvePlayers(p)
-	if err != nil {
-		return nil, err
-	}
-	for _, pl := range players {
-		c.logf("Deop '%s'", pl.Name)
-		s.host.Deop(pl)
-	}
-	return s.operators(), nil
-}
-
-func (s *Server) operatorsSet(c *conn, p json.RawMessage) (any, error) {
-	final, err := s.resolveOperators(p, false)
-	if err != nil {
-		return nil, err
-	}
-	current := s.host.Operators()
-	for _, op := range current {
-		if !containsOperator(final, op) {
-			c.logf("Deop '%s'", op.Profile.Name)
-			s.host.Deop(op.Profile)
-		}
-	}
-	for i, op := range final {
-		if !containsOperator(current, op) && !containsOperator(final[:i], op) {
-			c.logf("Op '%s'", op.Profile.Name)
-			s.host.OpPut(op)
-		}
-	}
-	return s.operators(), nil
-}
-
-func containsOperator(list []Operator, op Operator) bool {
-	return slices.ContainsFunc(list, func(o Operator) bool {
-		return o.Profile.UUID == op.Profile.UUID && o.Profile.Name == op.Profile.Name &&
-			o.Level == op.Level && o.BypassesPlayerLimit == op.BypassesPlayerLimit
+		return op, true
 	})
 }

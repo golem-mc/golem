@@ -14,22 +14,16 @@ import (
 	"strings"
 )
 
-// CFR is the decompiler a few generators read the client's and the server's
-// classes through, because what they need (the sounds, the light levels, the
-// fuel times) is set in code that no report or data pack file carries.
 const (
 	CFRVersion = "0.152"
 	CFRURL     = "https://github.com/leibnitz27/cfr/releases/download/0.152/cfr-0.152.jar"
 	CFRSHA1    = "48ef4892cfe8feffddbbd0ff077735140557db74"
 )
 
-// CFRJar is where the decompiler is kept.
 func (r Ref) CFRJar() string {
 	return filepath.Join(r.Dir, "cfr-"+CFRVersion+".jar")
 }
 
-// ClientJar is the vanilla client jar: the one `mise run client:setup`
-// fetches, or the one `mise run reference:setup` keeps beside the server's.
 func (r Ref) ClientJar() (string, error) {
 	for _, p := range []string{
 		filepath.Join(r.Dir, "client", "client.jar"),
@@ -42,16 +36,10 @@ func (r Ref) ClientJar() (string, error) {
 	return "", fmt.Errorf("no client jar in %s; run `mise run reference:setup`", r.Dir)
 }
 
-// Decompile returns CFR's source for one class of a jar, such as
-// "net/minecraft/world/level/block/Blocks.class".
 func (r Ref) Decompile(jar, class string) (string, error) {
 	return r.decompile(jar, class, false)
 }
 
-// DecompileNested is Decompile with the class's nested and anonymous classes
-// beside it: without them CFR prints enum constants that have a body as
-// "Unavailable Anonymous Inner Class". It changes how other constructs print
-// (switches over enums), so a caller opts in.
 func (r Ref) DecompileNested(jar, class string) (string, error) {
 	return r.decompile(jar, class, true)
 }

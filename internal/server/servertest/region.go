@@ -12,9 +12,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// RegionFixture describes an inclusive rectangle of generated chunks.
 type RegionFixture struct {
-	// Nether selects the Nether dimension instead of the overworld.
 	Nether             bool
 	Seed               int64
 	Min, Max           world.ChunkPos
@@ -24,8 +22,6 @@ type RegionFixture struct {
 var regionFixtures sync.Map // RegionFixture -> func() (directory, error)
 var regionFixtureDir string
 
-// Copy generates the region once per process and gives each caller its own
-// files, world and generator; RunMain owns the source files' lifetime.
 func (r RegionFixture) Copy(t testing.TB) string {
 	t.Helper()
 	if regionFixtureDir == "" {
@@ -79,17 +75,12 @@ func (r RegionFixture) generate(dir string) error {
 	return nil
 }
 
-// One arrival test runs per P: an arrival is CPU-bound off the tick loop,
-// so on a starved P each test's wait would otherwise cover every other
-// test's arrival as well as its own.
 var (
 	arrivalMu   sync.Mutex
 	arrivalFree = sync.NewCond(&arrivalMu)
 	arrivals    int
 )
 
-// holdArrival blocks until fewer arrival tests than Ps are running, and
-// gives the place back when t ends.
 func holdArrival(t testing.TB) {
 	arrivalMu.Lock()
 	for arrivals >= runtime.GOMAXPROCS(0) {
@@ -105,9 +96,6 @@ func holdArrival(t testing.TB) {
 	})
 }
 
-// NetherTestConfig gives an arrival test its own copy of the shared Nether
-// terrain around the origin, with no portals or player edits in the source.
-// It admits one such test per P, so call it at most once per test.
 func NetherTestConfig(t *testing.T, cfg *config.Config) *config.Config {
 	t.Helper()
 	holdArrival(t)

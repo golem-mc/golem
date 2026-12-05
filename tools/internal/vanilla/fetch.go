@@ -12,17 +12,14 @@ import (
 	"time"
 )
 
-// ManifestURL lists every Minecraft version and where its metadata is.
 const ManifestURL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 
-// Download describes one file the version metadata links to.
 type Download struct {
 	URL  string `json:"url"`
 	SHA1 string `json:"sha1"`
 	Size int64  `json:"size"`
 }
 
-// Library is one jar of the client's classpath.
 type Library struct {
 	Downloads struct {
 		Artifact *struct {
@@ -33,14 +30,12 @@ type Library struct {
 	Rules []Rule `json:"rules"`
 }
 
-// Rule allows or disallows a library on some platforms.
 type Rule struct {
 	Action   string                `json:"action"`
 	OS       struct{ Name string } `json:"os"`
 	Features map[string]bool       `json:"features"`
 }
 
-// Allowed evaluates a library's rules for Linux with no features.
 func (l Library) Allowed() bool {
 	if len(l.Rules) == 0 {
 		return true
@@ -58,7 +53,6 @@ func (l Library) Allowed() bool {
 	return allowed
 }
 
-// VersionMeta is the metadata of one version, as Mojang publishes it.
 type VersionMeta struct {
 	ID        string `json:"id"`
 	MainClass string `json:"mainClass"`
@@ -74,22 +68,16 @@ type VersionMeta struct {
 		ID string `json:"id"`
 		Download
 	} `json:"assetIndex"`
-	// Raw is the metadata as downloaded, for keeping beside the files.
 	Raw []byte `json:"-"`
 }
 
-// Fetcher downloads the reference files. Every file is checked against the
-// SHA-1 the metadata gives for it.
 type Fetcher struct {
 	HTTP        *http.Client
 	ManifestURL string
-	// UserAgent is the one Mojang's CDN expects; a plain default is served 403.
-	UserAgent string
-	// Log receives progress lines.
-	Log io.Writer
+	UserAgent   string
+	Log         io.Writer
 }
 
-// NewFetcher is a Fetcher for the real servers.
 func NewFetcher(log io.Writer) *Fetcher {
 	return &Fetcher{
 		HTTP:        &http.Client{Timeout: 10 * time.Minute},
@@ -121,8 +109,6 @@ func sum(data []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// VersionMeta resolves a version through the manifest rather than a hardcoded
-// URL, so it keeps working when a file moves.
 func (f *Fetcher) VersionMeta(version string) (*VersionMeta, error) {
 	raw, err := f.get(f.ManifestURL)
 	if err != nil {
@@ -158,9 +144,6 @@ func (f *Fetcher) VersionMeta(version string) (*VersionMeta, error) {
 	return nil, fmt.Errorf("no such Minecraft version: %s", version)
 }
 
-// Fetch downloads url to path unless a file with the right SHA-1 is already
-// there. The file lands under a temporary name first, so an interrupted
-// download is never mistaken for a finished one.
 func (f *Fetcher) Fetch(url, sha, path string) error {
 	if have, err := os.ReadFile(path); err == nil && sum(have) == sha {
 		return nil
@@ -181,7 +164,6 @@ func (f *Fetcher) Fetch(url, sha, path string) error {
 	return os.Rename(path+".part", path)
 }
 
-// Logf writes a progress line.
 func (f *Fetcher) Logf(format string, args ...any) {
 	if f.Log != nil {
 		fmt.Fprintf(f.Log, format+"\n", args...)

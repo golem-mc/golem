@@ -20,21 +20,8 @@ func init() {
 	})
 }
 
-// Inputs: the advancement files and item tags from the data pack, item IDs from the
-// data report.
-//
-// Of the criteria only the conditions of triggers the server fires are kept (item
-// predicates with tags expanded, dimensions, biomes, entity types, block checks,
-// effects, heights and projectiles, and the other entity conditions as loot
-// conditions). A condition this generator does not
-// model marks its criterion unmodelled, which never fires; one it does not know at
-// all stops the run, so a newer data pack cannot drop one silently.
-
-// advancementFrames are AdvancementType's ordinals.
-// vanilla: AdvancementType
 var advancementFrames = map[string]int{"task": 0, "challenge": 1, "goal": 2}
 
-// keysWithin reports whether every key of o is one of allowed.
 func keysWithin(o obj, allowed ...string) bool {
 	for k := range o {
 		if !slices.Contains(allowed, k) {
@@ -44,18 +31,15 @@ func keysWithin(o obj, allowed ...string) bool {
 	return true
 }
 
-// keysAre reports whether the keys of o are exactly the given ones.
 func keysAre(o obj, want ...string) bool {
 	return len(o) == len(want) && keysWithin(o, want...)
 }
 
-// asObjOr reads a value as an object, nil for anything else.
 func asObjOr(v any) obj {
 	m, _ := v.(map[string]any)
 	return obj(m)
 }
 
-// jsonEqual compares two decoded JSON values.
 func jsonEqual(a, b any) bool { return reflect.DeepEqual(a, b) }
 
 type advCriterion struct {
@@ -80,11 +64,8 @@ type advCriterion struct {
 	occupied, full, empty advRange
 }
 
-// advRange is a min/max bound over a double; a nil end is open.
 type advRange struct{ min, max *float64 }
 
-// advDistance is a DistancePredicate's bounds: x, y, z, horizontal,
-// absolute.
 type advDistance [5]advRange
 
 var distanceKeys = [5]string{"x", "y", "z", "horizontal", "absolute"}
@@ -108,11 +89,9 @@ type advancement struct {
 }
 
 type advancementReader struct {
-	items map[string]int
-	dp    *vanilla.DataPack
-	loot  *lootReader
-	// jukeboxPlayable is the item IDs whose default components carry
-	// minecraft:jukebox_playable, sorted.
+	items           map[string]int
+	dp              *vanilla.DataPack
+	loot            *lootReader
 	jukeboxPlayable []int
 }
 
@@ -124,7 +103,6 @@ func (r advancementReader) itemID(name string) int {
 	return id
 }
 
-// expandTag resolves #namespace:tag into the item IDs it collects.
 func (r advancementReader) expandTag(name string, seen []string) []int {
 	if slices.Contains(seen, name) {
 		return nil
@@ -166,7 +144,6 @@ func (r advancementReader) expand(value any) []int {
 	return nil
 }
 
-// itemPredicates reads the item predicates under conditions["items"].
 func (r advancementReader) itemPredicates(where string, conditions obj) [][]int {
 	var out [][]int
 	for _, p := range conditions.listOr("items") {
@@ -179,8 +156,6 @@ func (r advancementReader) itemPredicates(where string, conditions obj) [][]int 
 	return out
 }
 
-// inventoryChanged reads an inventory_changed criterion's item predicates and
-// slot counts. vanilla: InventoryChangeTrigger.TriggerInstance
 func (r advancementReader) inventoryChanged(where string, conditions obj, c *advCriterion) {
 	c.items = r.itemPredicates(where, conditions)
 	slots, _ := conditions.obj("slots")
@@ -194,7 +169,6 @@ func (r advancementReader) inventoryChanged(where string, conditions obj, c *adv
 	}
 }
 
-// singleItem reads one item predicate condition (filled_bucket and the like).
 func (r advancementReader) singleItem(where string, conditions obj, key string) [][]int {
 	if !conditions.has(key) {
 		return nil
@@ -218,8 +192,6 @@ func (r advancementReader) lootContexts(where string, conditions obj, c *advCrit
 	}
 }
 
-// locationConditions fills c.location and c.items from a trigger's location
-// contexts.
 func (r advancementReader) locationConditions(where string, contexts []any, c *advCriterion) {
 	var rest []any
 	for _, x := range contexts {
@@ -229,7 +201,6 @@ func (r advancementReader) locationConditions(where string, contexts []any, c *a
 			continue
 		}
 		predicate := asObj(cond.field("predicate"), "a tool predicate")
-		// vanilla: JukeboxPlayablePredicate, empty: any stack with the component
 		if jsonEqual(map[string]any(predicate), map[string]any{"predicates": map[string]any{"minecraft:jukebox_playable": map[string]any{}}}) {
 			c.items = [][]int{r.jukeboxPlayable}
 		} else if !keysAre(predicate, "items") {
@@ -243,7 +214,6 @@ func (r advancementReader) locationConditions(where string, contexts []any, c *a
 	}
 }
 
-// rangeOf reads a bound that is either one number or a min/max object.
 func rangeOf(where, what string, v any) (lo, hi int) {
 	if n, ok := asNum(v); ok {
 		return int(n), int(n)
@@ -255,7 +225,6 @@ func rangeOf(where, what string, v any) (lo, hi int) {
 	return o.intOr("min", 0), o.intOr("max", 0)
 }
 
-// doubleRange reads a bound that is either one number or a min/max object.
 func doubleRange(where, what string, v any) advRange {
 	if n, ok := asNum(v); ok {
 		return advRange{&n, &n}
@@ -276,7 +245,6 @@ func doubleRange(where, what string, v any) advRange {
 	return r
 }
 
-// distanceOf reads a distance predicate. vanilla: DistancePredicate
 func distanceOf(where string, v any) advDistance {
 	o := asObjOr(v)
 	if !keysWithin(o, distanceKeys[:]...) {
@@ -291,7 +259,6 @@ func distanceOf(where string, v any) advDistance {
 	return d
 }
 
-// positionY reads a location predicate that bounds only the position's Y.
 func positionY(where string, location obj) (advRange, bool) {
 	position := asObjOr(location["position"])
 	if !keysAre(location, "position") || !keysAre(position, "y") {
@@ -300,8 +267,6 @@ func positionY(where string, location obj) (advRange, bool) {
 	return doubleRange(where, "position y", position["y"]), true
 }
 
-// silkLikeEnchantment reads an item predicate that only wants one enchantment
-// at level 1 or more and returns its ID.
 func silkLikeEnchantment(where string, item obj) string {
 	predicates := asObjOr(item["predicates"])
 	list, _ := predicates["minecraft:enchantments"].([]any)
@@ -551,7 +516,6 @@ func translate(where string, component any) string {
 	return o.str("translate")
 }
 
-// goRange writes r as an AdvancementRange literal, empty for an open one.
 func goRange(r advRange) string {
 	var parts []string
 	if r.min != nil {
@@ -590,8 +554,6 @@ func quoteAll(values []string) string {
 	return strings.Join(parts, ", ")
 }
 
-// jukeboxPlayable lists the items whose default components carry
-// minecraft:jukebox_playable.
 func jukeboxPlayable(e *env, items map[string]int) []int {
 	var ids []int
 	for name, id := range items {
@@ -663,7 +625,6 @@ func runAdvancements(e *env) error {
 		for _, n := range names {
 			a.criteria = append(a.criteria, r.criterion(id, n, asObj(criteria[n], "a criterion")))
 		}
-		// vanilla: Advancement.CODEC, AdvancementRequirements.allOf
 		if reqs := data.listOr("requirements"); len(reqs) > 0 {
 			for _, group := range reqs {
 				var g []string
@@ -685,13 +646,11 @@ func runAdvancements(e *env) error {
 		advancements = append(advancements, a)
 	}
 	if len(advancements) == 0 {
-		// An empty tree would generate cleanly and hide every advancement.
 		return fmt.Errorf("no advancements in the data pack under minecraft/advancement")
 	}
 
 	f := e.file("registry", "from the vanilla {version} data pack's advancements")
 	f.WriteString(`// Advancements is every advancement of the vanilla data pack, sorted by
-// ID. tools/gen advancements builds it.
 var Advancements = []Advancement{
 `)
 	for _, a := range advancements {
@@ -732,6 +691,7 @@ var Advancements = []Advancement{
 			if len(c.contexts) > 0 {
 				fields = append(fields, "Contexts: map[string][]LootCondition{"+strings.Join(c.contexts, ", ")+"}")
 			}
+// ID. tools/gen advancements builds it.
 			if len(c.victims) > 0 {
 				fields = append(fields, "VictimConds: [][]LootCondition{"+strings.Join(c.victims, ", ")+"}")
 			}

@@ -21,7 +21,6 @@ func commandsScenario(e *env) error {
 type commandTraffic struct{}
 
 func (commandTraffic) step(b *bot, tick int) (float64, float64, float64, float32, bool, bool) {
-	// One command per second stays below vanilla's command-spam threshold.
 	if tick%20 == 0 {
 		b.send(protocol.IDPlayChatCommand, func(w *protocol.Buffer) { w.PutString("list") })
 		b.send(protocol.IDPlayCommandSuggestion, func(w *protocol.Buffer) {

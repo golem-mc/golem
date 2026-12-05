@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// SelectBundle sends the Bundle Item Selected packet a client sends when it
-// scrolls to an entry inside a bundle.
 func (w *WindowedClient) SelectBundle(slot int16, index int32) {
 	w.T.Helper()
 	w.Send(protocol.IDPlayBundleItemSelected, func(b *protocol.Buffer) {
@@ -23,10 +21,6 @@ func (w *WindowedClient) SelectBundle(slot int16, index int32) {
 	})
 }
 
-// PlaceChestPair places two of the given chest on the ground at (x, y, z)
-// and (x+1, y, z), the player south of them looking south so both face
-// north: the second finds the first on its counter-clockwise side and
-// becomes the right half, the first the left.
 func PlaceChestPair(t *testing.T, w *WindowedClient, item string, x, y, z int32) {
 	t.Helper()
 	w.FacePlayer(float64(x)+0.5, float64(y), float64(z)+3.5, 0, 0)
@@ -37,8 +31,6 @@ func PlaceChestPair(t *testing.T, w *WindowedClient, item string, x, y, z int32)
 	w.ExpectBlockAck()
 }
 
-// AwaitChestSound waits for the next sound effect, recording the lid
-// actions on the way, and reports its name and where it played.
 func (w *WindowedClient) AwaitChestSound() (name string, x, y, z float64) {
 	w.T.Helper()
 	w.AwaitWindowPackets(func(id int32, data []byte) bool {
@@ -56,11 +48,6 @@ func (w *WindowedClient) AwaitChestSound() (name string, x, y, z float64) {
 	return name, x, y, z
 }
 
-// AwaitChestType waits for the Block Update that leaves the north-facing
-// chest at (x, y, z) a half of the given type, so the assertions behind it
-// read the world the server has already sent. A break's acknowledgement
-// cannot stand for it: an acknowledgement from an earlier interaction still
-// on the wire answers it, before the break has been applied.
 func (w *WindowedClient) AwaitChestType(x, y, z int32, typ string) {
 	w.T.Helper()
 	block, ok := registry.BlockByName("minecraft:chest")
@@ -74,8 +61,6 @@ func (w *WindowedClient) AwaitChestType(x, y, z int32, typ string) {
 	w.AwaitBlockState(x, y, z, state)
 }
 
-// ChestWindowOpens counts the chest windows the client was shown, the single
-// 9x3 and the double 9x6 alike, one per Open Screen.
 func ChestWindowOpens(t *testing.T, c *Client) int {
 	t.Helper()
 	opened := 0
@@ -93,8 +78,6 @@ func ChestWindowOpens(t *testing.T, c *Client) int {
 	return opened
 }
 
-// ShulkerWindowOpens counts the shulker box windows the client was shown, one
-// per Open Screen.
 func ShulkerWindowOpens(t *testing.T, c *Client) int {
 	t.Helper()
 	opened := 0
@@ -111,9 +94,6 @@ func ShulkerWindowOpens(t *testing.T, c *Client) int {
 	return opened
 }
 
-// StatePropsOf reads the name and the properties of the block at a
-// position, for the tests that check a facing or an age the way the world
-// keeps them.
 func StatePropsOf(t *testing.T, srv *server.Server, x, y, z int32) (string, map[string]string) {
 	t.Helper()
 	state := srv.BlockAt(x, y, z)
@@ -124,9 +104,6 @@ func StatePropsOf(t *testing.T, srv *server.Server, x, y, z int32) (string, map[
 	return name, maps.Clone(registry.StateProps(state))
 }
 
-// Sneak holds the sneak key down, or lets it up: a crouching player builds
-// against the container they click instead of opening it, which is how
-// anything gets placed against a hopper or a dispenser at all.
 func (w *WindowedClient) Sneak(down bool) {
 	w.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) {
 		if down {
@@ -137,9 +114,6 @@ func (w *WindowedClient) Sneak(down bool) {
 	})
 }
 
-// ExpectSlotCorrection reads the connection through a settle and fails unless
-// the open window was told what the given container slot holds now, the way a
-// dispense corrects the window of a player looking in.
 func (w *WindowedClient) ExpectSlotCorrection(slot int16, want protocol.ItemStack) {
 	w.T.Helper()
 	var got *protocol.ItemStack
@@ -169,9 +143,6 @@ func (w *WindowedClient) ExpectSlotCorrection(slot int16, want protocol.ItemStac
 	}
 }
 
-// ExpectLidAction reads the connection until a Block Action comes for the
-// given position, skipping what a live loop sends around it, and reports
-// the action's id, its parameter and the block it names.
 func (w *WindowedClient) ExpectLidAction(x, y, z int32) (action, param, block int32) {
 	w.T.Helper()
 	for id, data := range w.Packets(ExpectTimeout) {
@@ -190,11 +161,6 @@ func (w *WindowedClient) ExpectLidAction(x, y, z int32) (action, param, block in
 	return 0, 0, 0
 }
 
-// ExpectContainerSound reads the connection until a Sound Effect comes,
-// skipping what a live loop sends around it, and reports what played: the
-// sound's name - a registry id resolved back through the sound registry,
-// the form both servers send these by - the category, the position, the
-// volume and the pitch.
 func (w *WindowedClient) ExpectContainerSound() (name string, category int32, x, y, z float64, volume, pitch float32) {
 	w.T.Helper()
 	for id, data := range w.Packets(ExpectTimeout) {
@@ -225,8 +191,6 @@ func (w *WindowedClient) ExpectContainerSound() (name string, category int32, x,
 	return "", 0, 0, 0, 0, 0, 0
 }
 
-// ExpectNoLidAction drains the loop for the given ticks and fails if a
-// block action for the position comes through the quiet.
 func (w *WindowedClient) ExpectNoLidAction(srv *server.Server, ticks uint64, x, y, z int32) {
 	w.T.Helper()
 	AwaitTicks(w.T, srv, ticks)
@@ -242,7 +206,6 @@ func (w *WindowedClient) ExpectNoLidAction(srv *server.Server, ticks uint64, x, 
 	})
 }
 
-// ItemID looks an item up, so the tests name what they mean.
 func ItemID(t *testing.T, name string) int32 {
 	t.Helper()
 	id, ok := registry.ItemID(name)
@@ -252,94 +215,41 @@ func ItemID(t *testing.T, name string) int32 {
 	return id
 }
 
-// ItemStack is the stack of count items of a name, so a test can say what
-// a slot holds without the numbers.
 func ItemStack(t *testing.T, name string, count int32) protocol.ItemStack {
 	t.Helper()
 	return protocol.ItemStack{ItemID: ItemID(t, name), Count: count}
 }
 
-// WindowedClient is a client that knows which window it has open and the
-// state ID the server last sent for each window, the one its clicks echo. The
-// assertions come as the set of slots a click must have been corrected with
-// and the stack the cursor ended with; anything else the server decides to
-// correct on the way is tolerated, since the exact set of corrections is the
-// server's business, not the protocol's.
 type WindowedClient struct {
 	*Client
 	Window int32
-	// States is the state ID the server last sent for each window, keyed
-	// by the window's ID, the way a real client keeps one per window: a
-	// container's packets do not move the player's own window's state.
 	States map[int32]int32
 
-	// WantBlockEntityType is the block entity type the next open's
-	// Block Entity Data must carry: -1, the default, derives it from the
-	// window's menu, which is what a chest's open does - the barrel and
-	// the shulker box share the chest's menu but keep types of their own,
-	// and a test that opens one of those sets this to say which.
 	WantBlockEntityType int32
 
-	// lids collects the chest lid actions the client has been told
-	// about, and drops the item entities laid on the ground. Both travel
-	// the mailbox, so both can arrive between any two packets of
-	// something else - during any of the tolerant reads below as often
-	// as after them - and every one of them records them rather than let
-	// them be read past.
-	lids  []ChestLid
-	drops []protocol.ItemStack
-	// lastLid is the viewer count each chest was last told, which tells a
-	// lid re-send from a change.
+	lids    []ChestLid
+	drops   []protocol.ItemStack
 	lastLid map[[3]int32]int32
 
-	// Spills are the item entities a container's contents spilled as,
-	// read from the Spawn Entity packets: the stack it carries (when its
-	// metadata has arrived), where it was put, and how it was thrown.
 	Spills []SpillDrop
 
-	// Props are the container properties the server has told this
-	// window about, the last value of each winning: the furnace's
-	// numbers and the enchanting table's offers both travel these, and
-	// a test reads them after a drain instead of racing the drain.
 	Props map[int32]int32
 
-	// pendingDrop is the entity ID of an item whose stack has not
-	// arrived yet, so the metadata carrying it can be paired with it.
 	pendingDrop int32
 
-	// PendingSpill is the spill entity those packets belong to, held
-	// alongside pendingDrop so its metadata can land on it.
 	PendingSpill *SpillDrop
 
-	// orbs are the entity IDs of the experience orbs the server has shown
-	// the client - a furnace's payout lays them down now that its smelts
-	// are worth something - whose metadata is the orb's own worth, which
-	// no window assertion reads. They are recorded so their packets can be
-	// swallowed the way a lid's or a drop's are, wherever on the wire they
-	// turn up.
 	orbs map[int32]bool
 
-	// Events are the level events the server has played in the world -
-	// an anvil's use sound rides the take's answer, a chest's lid creaks
-	// with its opening - recorded wherever on the wire they turn up, the
-	// way a client hears them, for the tests that ask whether one played.
 	Events []int32
 }
 
-// SpillDrop is one item entity a spill laid down, as the wire told it: the
-// stack it carries once its metadata has come, the position it was spawned
-// at - the feet, as every entity's is - and the velocity it was thrown with.
 type SpillDrop struct {
 	Stack      protocol.ItemStack
 	X, Y, Z    float64
 	Vx, Vy, Vz float64
 }
 
-// Record takes the packets whose moment of arrival is nobody's business -
-// chest lids and dropped items, both of which the mailbox writes whenever
-// its goroutine gets to them - and reports whether it took the packet. The
-// tolerant reads all give their packets here first, so nothing that could
-// be asserted later is lost to one of them.
 func (w *WindowedClient) Record(id int32, data []byte) bool {
 	switch id {
 	case protocol.IDPlayBlockAction:
@@ -358,8 +268,6 @@ func (w *WindowedClient) Record(id int32, data []byte) bool {
 		switch r.ReadVarInt() {
 		case protocol.EntityTypeItem:
 			w.pendingDrop = entityID
-			// The item's own packets: the position and the velocity it
-			// was thrown with, which a spill test reads back.
 			spill := &SpillDrop{}
 			spill.X, spill.Y, spill.Z = r.ReadF64(), r.ReadF64(), r.ReadF64()
 			spill.Vx, spill.Vy, spill.Vz = r.ReadLpVec3()
@@ -375,9 +283,6 @@ func (w *WindowedClient) Record(id int32, data []byte) bool {
 	case protocol.IDPlayEntityMetadata:
 		r := protocol.NewReader(data)
 		entityID := r.ReadVarInt()
-		// An orb's metadata - the worth it is worth - is nothing a window
-		// assertion reads, and it can arrive in the middle of any of them
-		// now that furnaces pay their smelts out.
 		if w.orbs[entityID] {
 			return true
 		}
@@ -425,9 +330,6 @@ func (w *WindowedClient) Record(id int32, data []byte) bool {
 	return false
 }
 
-// ChestLid is one lid action as it crossed the wire: which chest, and how
-// many players the server said were looking in when it ran. Zero is the lid
-// falling with the last viewer gone.
 type ChestLid struct {
 	x, y, z int32
 	viewers int32
@@ -444,20 +346,10 @@ var windowNoise = Background.Or(BlockChanges).With(
 	protocol.IDPlaySoundEffect, protocol.IDPlaySwingAnimation, protocol.IDPlaySystemChat,
 	protocol.IDPlayTeleportEntity, protocol.IDPlayWorldEvent)
 
-// AwaitWindowPackets reads packets until fn reports it has taken the one it
-// was waiting for, answering keep-alives and reading past the background
-// traffic a window's own packets ride along with: the broadcasts that
-// travel the mailbox (block changes, other players and what they wear, a
-// chest's lid) and the time syncs. It is the waiting version of a drain -
-// for the packets another goroutine writes, whose moment of arrival the
-// ping a settle waits on cannot speak for.
 func (w *WindowedClient) AwaitWindowPackets(fn func(id int32, data []byte) bool) {
 	w.T.Helper()
 	for id, data := range w.Packets(ExpectTimeout) {
 		w.T.Helper()
-		// The awaited packet is offered first: a lid being waited for is
-		// one record would otherwise keep, and the wait would never hear
-		// that it came.
 		if fn(id, data) {
 			return
 		}
@@ -471,8 +363,6 @@ func (w *WindowedClient) AwaitWindowPackets(fn func(id int32, data []byte) bool)
 	w.T.Fatalf("await a window packet: nothing came within %s", ExpectTimeout)
 }
 
-// NoteLid records one Block Action packet as the chest lid it is meant to
-// be, wherever it managed to arrive.
 func (w *WindowedClient) NoteLid(data []byte) {
 	r := protocol.NewReader(data)
 	x, y, z := r.ReadPosition()
@@ -481,8 +371,6 @@ func (w *WindowedClient) NoteLid(data []byte) {
 			action, x, y, z)
 		return
 	}
-	// The viewer count is the action's parameter, with the block registry
-	// ID after it (vanilla: ClientboundBlockEventPacket).
 	viewers := int32(r.ReadU8())
 	block := r.ReadVarInt()
 	if err := r.Err(); err != nil {
@@ -492,20 +380,10 @@ func (w *WindowedClient) NoteLid(data []byte) {
 	w.lids = append(w.lids, ChestLid{x: x, y: y, z: z, viewers: viewers, block: block})
 }
 
-// ExpectLid consumes the oldest lid action of the given chest and fails
-// unless it carried the given number of viewers. The lids already collected
-// are searched first - one can arrive in the middle of any of the tolerant
-// reads above - and when the chest has not been told at all yet, the next
-// of its lid actions is awaited off the wire.
 func (w *WindowedClient) ExpectLid(x, y, z, viewers int32) {
 	w.ExpectLidOf(x, y, z, viewers, protocol.BlockChest)
 }
 
-// ExpectLidOf consumes the oldest lid action of the container at the given
-// position and fails unless it carried the given number of viewers and
-// named the given block - the chest's 201, the ender chest's 400, whichever
-// shulker box colour the lid was - since a container's lid action names its
-// own block in the registry.
 func (w *WindowedClient) ExpectLidOf(x, y, z, viewers, block int32) {
 	w.T.Helper()
 	for {
@@ -515,10 +393,6 @@ func (w *WindowedClient) ExpectLidOf(x, y, z, viewers, block int32) {
 				continue
 			}
 			w.lids = append(w.lids[:i], w.lids[i+1:]...)
-			// Vanilla re-sends a chest's lid count every five ticks
-			// while it is open: a lid that only repeats the count this
-			// chest was last told is that re-send, not the change being
-			// waited for.
 			pos := [3]int32{x, y, z}
 			if last, ok := w.lastLid[pos]; ok && lid.viewers == last && lid.viewers != viewers {
 				repeated = true
@@ -541,8 +415,6 @@ func (w *WindowedClient) ExpectLidOf(x, y, z, viewers, block int32) {
 		if repeated {
 			continue // the re-send is gone; look again
 		}
-		// Not told yet; wait for the chest's next lid action rather
-		// than any packet that happens to be waiting.
 		w.AwaitWindowPackets(func(id int32, data []byte) bool {
 			if id != protocol.IDPlayBlockAction {
 				return false
@@ -553,10 +425,6 @@ func (w *WindowedClient) ExpectLidOf(x, y, z, viewers, block int32) {
 	}
 }
 
-// AwaitWindowSlot waits for the open window to be told that the given slot
-// holds the given stack, adopting the state ID the correction carries - the
-// furnace's own updates come this way, as does one player's view of another
-// one's click in the same chest.
 func (w *WindowedClient) AwaitWindowSlot(slot int16, stack protocol.ItemStack) {
 	w.T.Helper()
 	w.AwaitWindowPackets(func(id int32, data []byte) bool {
@@ -571,7 +439,6 @@ func (w *WindowedClient) AwaitWindowSlot(slot int16, stack protocol.ItemStack) {
 		w.TrackState(w.Window, r.ReadVarInt())
 		gotSlot := r.ReadI16()
 		if gotSlot != slot {
-			// Some other slot's correction; not the one being waited for.
 			return false
 		}
 		got, ok := r.ReadSlot()
@@ -586,9 +453,6 @@ func (w *WindowedClient) AwaitWindowSlot(slot int16, stack protocol.ItemStack) {
 	})
 }
 
-// AwaitWindowProperty waits for the open window to be told the given value
-// of the given property - the furnace's fire and progress among them, which
-// the tick queues whenever they move.
 func (w *WindowedClient) AwaitWindowProperty(property, value int32) {
 	w.T.Helper()
 	w.AwaitWindowPackets(func(id int32, data []byte) bool {
@@ -602,8 +466,6 @@ func (w *WindowedClient) AwaitWindowProperty(property, value int32) {
 		}
 		gotProperty, gotValue := r.ReadI16(), r.ReadI16()
 		if int32(gotProperty) != property {
-			// One of the other numbers the tick told; not the one
-			// being waited for.
 			return false
 		}
 		if int32(gotValue) != value {
@@ -613,7 +475,6 @@ func (w *WindowedClient) AwaitWindowProperty(property, value int32) {
 	})
 }
 
-// AwaitCursorItem waits to be told what the mouse is holding now.
 func (w *WindowedClient) AwaitCursorItem(stack protocol.ItemStack) {
 	w.T.Helper()
 	w.AwaitWindowPackets(func(id int32, data []byte) bool {
@@ -632,11 +493,6 @@ func (w *WindowedClient) AwaitCursorItem(stack protocol.ItemStack) {
 	})
 }
 
-// ExpectDrop consumes the oldest item entity the server laid on the ground
-// and fails unless it held the given stack. The drops already collected are
-// searched first - a spawn can arrive in the middle of any of the tolerant
-// reads - and when nothing was dropped yet, the next of them is awaited off
-// the wire.
 func (w *WindowedClient) ExpectDrop(stack protocol.ItemStack) {
 	w.T.Helper()
 	for len(w.drops) == 0 {
@@ -651,8 +507,6 @@ func (w *WindowedClient) ExpectDrop(stack protocol.ItemStack) {
 	}
 }
 
-// TakeDrop consumes and returns the oldest item entity the server laid on
-// the ground, awaiting it off the wire when none was collected yet.
 func (w *WindowedClient) TakeDrop() protocol.ItemStack {
 	w.T.Helper()
 	for len(w.drops) == 0 {
@@ -665,49 +519,32 @@ func (w *WindowedClient) TakeDrop() protocol.ItemStack {
 	return got
 }
 
-// Drain runs a settle, collecting nothing: it is the way a test keeps the
-// window's traffic flowing while it drives the server outside the
-// connection - the furnace's tick, one turn at a time.
 func (c *Client) Drain() {
 	c.T.Helper()
 	c.SettleAndCollect(func(int32, []byte) {})
 }
 
-// DrainWithin is drain with the caller's own wait for the ping answer, for a
-// test whose watchdog is what should end a real hang.
 func (c *Client) DrainWithin(d time.Duration) {
 	c.T.Helper()
 	c.SettleAndCollectWithin(d, func(int32, []byte) {})
 }
 
-// OpenWindowed enters the world and returns the server with the client as it
-// arrives: window 0 (the player's own, which is never opened with a packet)
-// holding the state ID of the content the join sent for it.
 func OpenWindowed(t *testing.T, cfg *config.Config) (*server.Server, *WindowedClient) {
 	t.Helper()
 	srv, c := Dial(t, cfg)
 	return srv, WindowedOf(t, "Testificate", c)
 }
 
-// ExpectContainerOpenType expects a container's menu and block entity type.
 func (w *WindowedClient) ExpectContainerOpenType(menu int32, beType int32, x, y, z int32) []protocol.ItemStack {
 	w.WantBlockEntityType = beType
 	defer func() { w.WantBlockEntityType = -1 }()
 	return w.ExpectContainerOpen(menu, true, x, y, z)
 }
 
-// WindowedOf drives a just-connected client through the join and wraps it in
-// the window-tracking the container tests click with. It is how a test puts
-// a second player into a chest's other window.
 func WindowedOf(t *testing.T, name string, c *Client) *WindowedClient {
 	t.Helper()
 	c.Join(name)
 
-	// The join's inventory content is what puts the player's own window
-	// on a state the clicks can echo; its slot 0 is the result the
-	// (empty) 2x2 grid is worth, which is nothing. The content arrives
-	// with the first chunk, and the settle drains it through, which is
-	// the state ID the player's own window is on.
 	w := &WindowedClient{Client: c, WantBlockEntityType: -1}
 	w.Window = 0
 	w.States = map[int32]int32{0: 1}
@@ -715,13 +552,8 @@ func WindowedOf(t *testing.T, name string, c *Client) *WindowedClient {
 	return w
 }
 
-// StateOf is the state ID the server last sent for a window, which a click
-// on that window echoes. A window never told is on zero: the first packet
-// for it carries one.
 func (w *WindowedClient) StateOf(window int32) int32 { return w.States[window] }
 
-// TrackState records the state ID a window packet carried, keyed by the
-// window it addressed.
 func (w *WindowedClient) TrackState(window, state int32) {
 	if w.States == nil {
 		w.States = map[int32]int32{}
@@ -729,10 +561,6 @@ func (w *WindowedClient) TrackState(window, state int32) {
 	w.States[window] = state
 }
 
-// Click sends one window click the way a client that predicts nothing does:
-// the window and state it is clicking against, and no changed slots, which
-// asks the server for the whole of what the click did. The slot numbers and
-// the stack shapes are the ones Click Container carries.
 func (w *WindowedClient) Click(slot int16, button int8, mode int32) {
 	w.T.Helper()
 	w.Send(protocol.IDPlayClickContainer, func(b *protocol.Buffer) {
@@ -746,8 +574,6 @@ func (w *WindowedClient) Click(slot int16, button int8, mode int32) {
 	})
 }
 
-// CloseWindow sends the Close Container packet a client sends when it closes
-// whatever it has open.
 func (w *WindowedClient) CloseWindow() {
 	w.T.Helper()
 	w.Send(protocol.IDPlayCloseContainerIn, func(b *protocol.Buffer) {
@@ -755,18 +581,11 @@ func (w *WindowedClient) CloseWindow() {
 	})
 }
 
-// ExpectClickResult drains everything the server has to say about the last
-// click, tracking the state, and fails unless every slot it names was
-// corrected the way the test says - and the cursor ended holding the given
-// stack. Packets that are not window corrections (equipment broadcasts, the
-// updates a block change rides along) are read past.
 func (w *WindowedClient) ExpectClickResult(slots map[int16]protocol.ItemStack, carried protocol.ItemStack) {
 	w.T.Helper()
 	w.ExpectClickResultTap(slots, carried, nil)
 }
 
-// ExpectClickResultTap is ExpectClickResult with tap handed every packet of
-// the exchange in arrival order, ahead of the recorder.
 func (w *WindowedClient) ExpectClickResultTap(slots map[int16]protocol.ItemStack, carried protocol.ItemStack, tap func(id int32, data []byte)) {
 	w.T.Helper()
 
@@ -799,9 +618,6 @@ func (w *WindowedClient) ExpectClickResultTap(slots map[int16]protocol.ItemStack
 			}
 			gotCarried = &stack
 		default:
-			// The rest of what the server answered the click with - the
-			// enchanting table's offers among them - is the shared
-			// recorder's to keep.
 			w.Record(id, data)
 		}
 	}
@@ -821,9 +637,6 @@ func (w *WindowedClient) ExpectClickResultTap(slots map[int16]protocol.ItemStack
 	}
 }
 
-// UseBlock right-clicks the block at the given position the way a client
-// does when it is the thing to do with the block: Use Item On with nothing
-// that matters in the cursor fields.
 func (c *Client) UseBlock(x, y, z int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayUseItemOn, func(b *protocol.Buffer) {
@@ -839,12 +652,6 @@ func (c *Client) UseBlock(x, y, z int32) {
 	})
 }
 
-// ExpectWindowZero waits for the server to have acted on the close and hands
-// back the content it sent for the player's own window, if any: a container
-// close tells only the slots that took what was handed back, and one that
-// handed nothing back sends nothing at all. The packets a close leaves on the
-// wire through the mailbox - a chest's lid with its last viewer gone, the
-// close sound - are pushed back for the readers that assert on them.
 func (w *WindowedClient) ExpectWindowZero() []protocol.ItemStack {
 	w.T.Helper()
 	w.Window = 0
@@ -855,8 +662,6 @@ func (w *WindowedClient) ExpectWindowZero() []protocol.ItemStack {
 			data = payload
 			return
 		}
-		// The lid, sound and other broadcasts a close leaves on the wire
-		// go back in front of the readers that assert on them.
 		kept = append(kept, PushedPacket{Id: id, Data: payload})
 	})
 	w.Unread(kept...)
@@ -887,20 +692,11 @@ var openingNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
 	protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
 	protocol.IDPlaySwingAnimation, protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
 
-// ExpectContainerOpen reads what a right-click on a container arrives with:
-// the Open Screen putting the window up and the content filling it. It
-// adopts the window ID and its state ID, and hands back what the window
-// opened showing. A Block Entity Data packet in between fails the test. The
-// block entity arguments are unused. Everything written by another
-// goroutine - the open's own packets travel the read loop's direct writes -
-// is read past; what follows the open is the awaited sort.
 func (w *WindowedClient) ExpectContainerOpen(menu int32, _ bool, _, _, _ int32) []protocol.ItemStack {
 	w.T.Helper()
 	for id, data := range w.Packets(ExpectTimeout) {
 		w.T.Helper()
 		if w.Record(id, data) {
-			// A chest's lid for another window, or a drop; collected
-			// for whoever is waiting for it.
 			continue
 		}
 		if openingNoise.Has(id) {
@@ -910,10 +706,6 @@ func (w *WindowedClient) ExpectContainerOpen(menu int32, _ bool, _, _, _ int32) 
 		case protocol.IDPlayBlockEntityData:
 			w.T.Fatal("block entity data arrived while the window was opening; vanilla sends none")
 		case protocol.IDPlayContainerContent:
-			// A window that was open before this one being closed: the
-			// close fills the player's own window in, which the open of
-			// the next one follows. The player's window is window 0, and
-			// it is not what this is waiting for.
 			if got := protocol.NewReader(data).ReadVarInt(); got != 0 {
 				w.T.Fatalf("content for window %d arrived while the window was opening", got)
 			}
@@ -939,15 +731,8 @@ func (w *WindowedClient) ExpectContainerOpen(menu int32, _ bool, _, _, _ int32) 
 	return nil
 }
 
-// ExpectWindowContent reads the Set Container Content for the window the
-// client has open - which fills a window as it opens, or resynchronizes one
-// that has lost track - and returns what every slot holds.
 func (w *WindowedClient) ExpectWindowContent() []protocol.ItemStack {
 	w.T.Helper()
-	// The content is written straight to the connection while a chest's
-	// lid rides the mailbox, so either can come first: the wait goes
-	// through the window's own reads, which keep a lid for ExpectLid
-	// rather than read past it.
 	var data []byte
 	w.AwaitWindowPackets(func(id int32, d []byte) bool {
 		if id != protocol.IDPlayContainerContent {
@@ -975,25 +760,16 @@ func (w *WindowedClient) ExpectWindowContent() []protocol.ItemStack {
 	return slots
 }
 
-// OpenAnvil places an anvil beside spawn and opens it, the survival way:
-// the placement's own traffic - the ack, the block update, the survival
-// placement's decrement of the held stack - is drained whole, and the
-// window's slots come back for the test that counts them.
 func (w *WindowedClient) OpenAnvil(srv *server.Server) []protocol.ItemStack {
 	w.T.Helper()
 	srv.GiveSlot("Testificate", player.HotbarSlot, ItemStack(w.T, "minecraft:anvil", 1))
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
-	// The placement's update rides the tick's flush, ahead of the ack.
 	w.ExpectBlockAck()
 	w.Drain()
 	w.UseBlock(4, 64, 0)
 	return w.ExpectContainerOpen(protocol.MenuAnvil, false, 4, 64, 0)
 }
 
-// RenameInAnvil types the given name into the anvil's name field and waits
-// for the window to have answered it: the result slot's correction, and the
-// cost property when the cost moved from what the window last told - the
-// vanilla server sends the property only when it changed.
 func (w *WindowedClient) RenameInAnvil(name string, result protocol.ItemStack, cost int32) {
 	w.T.Helper()
 	wantCost := cost != w.Props[server.AnvilCostProperty]
@@ -1001,8 +777,6 @@ func (w *WindowedClient) RenameInAnvil(name string, result protocol.ItemStack, c
 		b.PutString(name)
 	})
 	var gotResult, gotCost bool
-	// The ping barrier reads every packet the rename wrote, the cost
-	// property after the result slot included.
 	w.SettleAndCollect(func(id int32, data []byte) {
 		switch id {
 		case protocol.IDPlayContainerSlot:
@@ -1011,8 +785,6 @@ func (w *WindowedClient) RenameInAnvil(name string, result protocol.ItemStack, c
 				w.T.Errorf("slot correction for window %d, want %d", got, w.Window)
 				return
 			}
-			// The state the window is on now, which the next click has
-			// to echo the way every correction of the recorder's does.
 			w.TrackState(w.Window, r.ReadVarInt())
 			slot := r.ReadI16()
 			if stack, ok := r.ReadSlot(); ok && slot == 2 && stack.Equal(result) {
@@ -1025,8 +797,6 @@ func (w *WindowedClient) RenameInAnvil(name string, result protocol.ItemStack, c
 				return
 			}
 			if prop, value := r.ReadI16(), r.ReadI16(); int32(prop) == server.AnvilCostProperty {
-				// Kept current the way the recorder's would, for the
-				// next rename's moved-cost question.
 				if w.Props == nil {
 					w.Props = make(map[int32]int32)
 				}
@@ -1046,9 +816,6 @@ func (w *WindowedClient) RenameInAnvil(name string, result protocol.ItemStack, c
 	}
 }
 
-// OpenHopper places a hopper beside spawn and opens it, with the block
-// entity data its open carries - the hopper's menu is the chest family's
-// but its block entity type is its own.
 func (w *WindowedClient) OpenHopper() {
 	w.T.Helper()
 	w.SetCreativeSlot(36, ItemStack(w.T, "minecraft:hopper", 1))
@@ -1060,8 +827,6 @@ func (w *WindowedClient) OpenHopper() {
 	}
 }
 
-// AwaitSoundPitch reads c's stream until the named sound effect arrives and
-// returns the pitch it played at.
 func AwaitSoundPitch(t *testing.T, c *Client, want string) float32 {
 	t.Helper()
 	for id, data := range c.Packets(ExpectTimeout) {
@@ -1091,7 +856,6 @@ func AwaitSoundPitch(t *testing.T, c *Client, want string) float32 {
 	return 0
 }
 
-// ContainerSlotPacket is one Set Container Slot as it crossed the wire.
 type ContainerSlotPacket struct {
 	Window int32
 	State  int32
@@ -1099,8 +863,6 @@ type ContainerSlotPacket struct {
 	Stack  protocol.ItemStack
 }
 
-// CollectContainerSlots reads everything the server has to say about the
-// open window and returns the slot corrections among it.
 func (w *WindowedClient) CollectContainerSlots() []ContainerSlotPacket {
 	w.T.Helper()
 	var got []ContainerSlotPacket
@@ -1117,7 +879,6 @@ func (w *WindowedClient) CollectContainerSlots() []ContainerSlotPacket {
 	return got
 }
 
-// ContentPacket is one Set Container Content as it crossed the wire.
 type ContentPacket struct {
 	Window  int32
 	state   int32
@@ -1125,17 +886,12 @@ type ContentPacket struct {
 	Carried protocol.ItemStack
 }
 
-// ClickResponse is everything the server answered one click with: the slot
-// corrections, any full-window content, and the cursor.
 type ClickResponse struct {
 	Slots    map[int16]protocol.ItemStack
 	Contents []ContentPacket
 	Carried  *protocol.ItemStack
 }
 
-// CollectClickResponse drains what the server answered the last click with,
-// reading the slot corrections, the full-window contents and the cursor in one
-// pass so a test can tell a correction from a full resync.
 func (w *WindowedClient) CollectClickResponse() ClickResponse {
 	w.T.Helper()
 	got := ClickResponse{Slots: map[int16]protocol.ItemStack{}}
@@ -1189,18 +945,12 @@ func (w *WindowedClient) CollectClickResponse() ClickResponse {
 	return got
 }
 
-// WindowWirePacket is one packet the server sent about the open window, in
-// the order it crossed the wire: a full container content, or one data slot
-// as its number and value.
 type WindowWirePacket struct {
 	Content bool
 	Number  int32
 	Value   int32
 }
 
-// CollectWindowWire drains what the server has queued and returns its window
-// packets in order, so a test can tell the content from the data slots that
-// follow it. The slot corrections and the cursor are read past.
 func (w *WindowedClient) CollectWindowWire() []WindowWirePacket {
 	w.T.Helper()
 	var got []WindowWirePacket
@@ -1237,8 +987,6 @@ func (w *WindowedClient) CollectWindowWire() []WindowWirePacket {
 	return got
 }
 
-// ClickWithState is a click echoing an explicit state ID, for a client whose
-// last state is behind the server's.
 func (w *WindowedClient) ClickWithState(slot int16, button int8, mode, state int32) {
 	w.T.Helper()
 	w.Send(protocol.IDPlayClickContainer, func(b *protocol.Buffer) {
@@ -1252,10 +1000,6 @@ func (w *WindowedClient) ClickWithState(slot int16, button int8, mode, state int
 	})
 }
 
-// PotionBottle is the bottle of a potion: one stack of the item with a
-// potion_contents component naming the potion. The component's bytes are
-// written by hand in the wire's own order, so what a brew produces is
-// checked against the codec rather than against the server's own writer.
 func PotionBottle(t *testing.T, item, potion string) protocol.ItemStack {
 	t.Helper()
 	var contents protocol.Buffer
@@ -1274,12 +1018,6 @@ func PotionBottle(t *testing.T, item, potion string) protocol.ItemStack {
 	}
 }
 
-// AwaitWindowZero waits for the server to have acted on the close and returns
-// the player's own window's slots as the close left them: the whole window's
-// content when the player's own window was the one closed, or the slots a
-// container close handed the grid and cursor back to, read out of the
-// corrections. The cursor is empty either way, the close having returned
-// whatever was on it.
 func (w *WindowedClient) AwaitWindowZero() ([]protocol.ItemStack, protocol.ItemStack) {
 	w.T.Helper()
 	w.Window = 0
@@ -1327,9 +1065,6 @@ func (w *WindowedClient) AwaitWindowZero() ([]protocol.ItemStack, protocol.ItemS
 	return slots, carried
 }
 
-// AwaitDrops reads whatever comes until n item entities have been seen
-// landing, for a watcher to whom the rest of another player's coming and
-// going is background.
 func (w *WindowedClient) AwaitDrops(n int) {
 	w.T.Helper()
 	for id, data := range w.Packets(ExpectTimeout) {
@@ -1341,8 +1076,6 @@ func (w *WindowedClient) AwaitDrops(n int) {
 	w.T.Fatalf("%d of %d drops within %s", len(w.drops), n, ExpectTimeout)
 }
 
-// PutInGrid moves the stack in a hotbar slot onto the cursor and places one
-// of it in each of the grid cells named, leaving the rest on the cursor.
 func (w *WindowedClient) PutInGrid(from int16, cells ...int16) {
 	w.T.Helper()
 	w.Click(from, 0, protocol.ClickModePickup)
@@ -1353,8 +1086,6 @@ func (w *WindowedClient) PutInGrid(from int16, cells ...int16) {
 	}
 }
 
-// SettleTrackingState drains what the server answered a click with, keeping
-// the state ID the next click echoes.
 func (w *WindowedClient) SettleTrackingState() {
 	w.T.Helper()
 	w.SettleAndCollect(func(id int32, data []byte) {
@@ -1369,15 +1100,10 @@ func (w *WindowedClient) SettleTrackingState() {
 	})
 }
 
-// Dispensing stands a dispenser facing south at (4, 64, 0), the face's
-// target the (4, 64, 1) cell on the ground, and leaves the main loop
-// stopped so the visits the tests drive are the only ones that run.
 func Dispensing(t *testing.T) (*server.Server, *WindowedClient) {
 	t.Helper()
 	srv, w := OpenWindowed(t, BlockTestConfig())
 
-	// The player looking north as they place: the dispenser stands facing
-	// south, away from them.
 	w.FacePlayer(2.5, 64, 0.5, 180, 0)
 	w.SetCreativeSlot(36, ItemStack(t, "minecraft:dispenser", 1))
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
@@ -1389,16 +1115,10 @@ func Dispensing(t *testing.T) (*server.Server, *WindowedClient) {
 	return srv, w
 }
 
-// DrainRecorded takes the packets the dispense just played, keeping the
-// level events the way a client hears them, so a test can ask which clicks
-// sounded. It stays off drain's name: a method here would shadow the
-// embedded Client's drain for every windowed test.
 func (w *WindowedClient) DrainRecorded() {
 	w.SettleAndCollect(func(id int32, data []byte) { w.Record(id, data) })
 }
 
-// SpawnSeen is one entity a dispense showed the client: the type the spawn
-// named, where it stands and the way it flies.
 type SpawnSeen struct {
 	EntityID   int32
 	entityType int32
@@ -1406,8 +1126,6 @@ type SpawnSeen struct {
 	Vx, Vy, Vz float64
 }
 
-// ExpectSpawned reads the entity the dispense visit just put up, and fails
-// unless it is of the type named.
 func (w *WindowedClient) ExpectSpawned(want int32) SpawnSeen {
 	w.T.Helper()
 	data := w.ExpectPlay(protocol.IDPlaySpawnEntity)
@@ -1426,8 +1144,6 @@ func (w *WindowedClient) ExpectSpawned(want int32) SpawnSeen {
 	return seen
 }
 
-// ExpectMetadataSlot reads the metadata that follows a spawned body and
-// returns the stack its item slot carries.
 func (w *WindowedClient) ExpectMetadataSlot(entityID int32) protocol.ItemStack {
 	w.T.Helper()
 	data := w.ExpectPlay(protocol.IDPlayEntityMetadata)
@@ -1448,11 +1164,6 @@ func (w *WindowedClient) ExpectMetadataSlot(entityID int32) protocol.ItemStack {
 	return stack
 }
 
-// CollectWindowProps drains what the server has queued and reads back a
-// snapshot of every container property it has told the open window about,
-// the offers and the seed both travelling these. The properties the drains
-// of the clicks collected are already in the record; this catches the ones
-// still queued and hands the whole back.
 func CollectWindowProps(w *WindowedClient) map[int32]int32 {
 	w.SettleAndCollect(func(id int32, data []byte) { w.Record(id, data) })
 	props := make(map[int32]int32, len(w.Props))
@@ -1460,14 +1171,10 @@ func CollectWindowProps(w *WindowedClient) map[int32]int32 {
 	return props
 }
 
-// ForgetWindowProps drops the record of what the window has been told, so a
-// test can watch only what the next exchange sends.
 func ForgetWindowProps(w *WindowedClient) {
 	w.Props = nil
 }
 
-// ClickButton presses one of the open window's buttons the way a client
-// does.
 func (w *WindowedClient) ClickButton(button int32) {
 	w.T.Helper()
 	w.Send(protocol.IDPlayContainerButtonClickIn, func(b *protocol.Buffer) {
@@ -1476,20 +1183,10 @@ func (w *WindowedClient) ClickButton(button int32) {
 	})
 }
 
-// LoadFurnace places a furnace at (4, 64, 0) - the spot the container tests
-// put their containers at - opens its window, loads it with the given input
-// and coal through shift-clicks, and closes the window again, so the ticks
-// that follow have nobody to send their progress to and the client's state
-// ID is still the one its next click can echo. The loop is stopped by the
-// time it runs, so the placement's acknowledgement is flushed by the tick's
-// survival pass the test runs itself.
 func LoadFurnace(t *testing.T, srv *server.Server, w *WindowedClient, input string, count, coal int32) {
 	t.Helper()
 	w.SetCreativeSlot(36, ItemStack(t, "minecraft:furnace", 1))
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
-	// The loop is stopped, so the placement's acknowledgement leaves with
-	// the tick's survival pass the test runs itself; the settle is what
-	// waits for the placement to have been handled first.
 	w.SettleKeeping()
 	srv.TickSurvival()
 	w.ExpectBlockAck()
@@ -1513,36 +1210,22 @@ func LoadFurnace(t *testing.T, srv *server.Server, w *WindowedClient, input stri
 	w.ExpectWindowZero()
 }
 
-// StopTheLoop stops the main loop, which is how a test takes the ticking
-// over: the furnace catches no fuel and finishes no smelt until the ticks
-// the test runs by hand, and the orbs a payout lays down are never picked
-// up, swept away or merged - what the wire shows is what the payout put
-// there. It runs before the furnace is loaded, so no tick of the loop's own
-// slips a correction in behind a window the test has already closed.
 func StopTheLoop(t *testing.T, srv *server.Server) {
 	t.Helper()
 	srv.StopTick()
 }
 
-// OpenWindowedOps is OpenWindowed with the player listed as an operator, so a
-// jukebox test can lay a playing jukebox with the NBT a save would hold.
 func OpenWindowedOps(t *testing.T, cfg *config.Config) (*server.Server, *WindowedClient) {
 	t.Helper()
 	srv, c := Dial(t, cfg, OpsListing(t, "Testificate"))
 	return srv, WindowedOf(t, "Testificate", c)
 }
 
-// JukeboxCommand builds a /setblock argument for a jukebox holding a disc
-// with the given ticks_since_song_started.
 func JukeboxCommand(disc string, ticks int64) string {
 	return `minecraft:jukebox[has_record=true]{RecordItem:{id:"minecraft:music_disc_` + disc +
 		`",count:1},ticks_since_song_started:` + strconv.FormatInt(ticks, 10) + `L}`
 }
 
-// PlaceRecipe sends the Place Recipe packet a click in the recipe book
-// sends, and reads what the server answered: the corrections for this
-// window's slots, keyed by window slot, and the ghost recipe's payload when
-// the placement could not be made (nil when none came).
 func (w *WindowedClient) PlaceRecipe(recipe, window int32, makeAll bool) (map[int16]protocol.ItemStack, []byte) {
 	w.T.Helper()
 	w.Send(protocol.IDPlayPlaceRecipe, func(b *protocol.Buffer) {
@@ -1573,11 +1256,6 @@ func (w *WindowedClient) PlaceRecipe(recipe, window int32, makeAll bool) (map[in
 	return slots, ghost
 }
 
-// ExpectShapedPlanksGhost reads a Place Ghost Recipe payload naming the
-// crafting table recipe: the window it was clicked in, then the same shaped
-// display the join's book carries - two by two of the planks tag, the
-// crafting table both as the result and as the station - and fails unless
-// the packet carries exactly that.
 func (w *WindowedClient) ExpectShapedPlanksGhost(data []byte, window int32) {
 	w.T.Helper()
 	r := protocol.NewReader(data)
@@ -1633,9 +1311,6 @@ func (w *WindowedClient) ExpectShapedPlanksGhost(data []byte, window int32) {
 	}
 }
 
-// The smithing window's own slots and the player's hotbar in its numbering:
-// the template at 0, the base at 1, the addition at 2, the result at 3, the
-// player's things from 4.
 const (
 	SmithTemplateSlot = int16(0)
 	SmithBaseSlot     = int16(1)
@@ -1644,10 +1319,6 @@ const (
 	SmithHotbar0      = int16(4 + (player.HotbarSlot - player.MainSlot))
 )
 
-// OpenSmithing places a smithing table beside spawn, the survival way, and
-// opens it: the table keeps no block entity of its own, so the opening
-// carries no Block Entity Data, and its thirty-six-plus-four slots come
-// back for the test that counts them.
 func (w *WindowedClient) OpenSmithing(srv *server.Server) []protocol.ItemStack {
 	w.T.Helper()
 	srv.GiveSlot("Testificate", player.HotbarSlot, ItemStack(w.T, "minecraft:smithing_table", 1))
@@ -1657,8 +1328,6 @@ func (w *WindowedClient) OpenSmithing(srv *server.Server) []protocol.ItemStack {
 	return w.ExpectContainerOpen(protocol.MenuSmithing, false, 4, 64, 0)
 }
 
-// GiveAndLay hands the player the stack and lays it in one of the
-// smithing window's own slots, the plain pickup way.
 func (w *WindowedClient) GiveAndLay(srv *server.Server, stack protocol.ItemStack, slot int16) {
 	w.T.Helper()
 	srv.GiveSlot("Testificate", player.HotbarSlot, stack)
@@ -1669,16 +1338,12 @@ func (w *WindowedClient) GiveAndLay(srv *server.Server, stack protocol.ItemStack
 	w.ExpectClickResult(map[int16]protocol.ItemStack{slot: stack}, protocol.ItemStack{})
 }
 
-// TickBlockEntitiesByHand drives n turns of the block entities with the main
-// loop stopped, so a furnace or a hopper runs a cycle in no time at all.
 func TickBlockEntitiesByHand(srv *server.Server, n int) {
 	for range n {
 		srv.TickBlockEntities()
 	}
 }
 
-// PlaceCopperChestPair places first at (x, y, z) and second at (x+1, y, z)
-// on the ground, the player south of them looking south so both face north.
 func PlaceCopperChestPair(t *testing.T, w *WindowedClient, first, second string, x, y, z int32) {
 	t.Helper()
 	w.FacePlayer(float64(x)+0.5, float64(y), float64(z)+3.5, 0, 0)
@@ -1690,10 +1355,6 @@ func PlaceCopperChestPair(t *testing.T, w *WindowedClient, first, second string,
 	w.ExpectBlockAck()
 }
 
-// TippedArrow is a stack of minecraft:tipped_arrow carrying the named
-// brewing as its potion_contents component, laid out the way the wire
-// writes it: the potion by the ID the client keeps built into itself, then
-// no custom colour, no custom effects and no custom name.
 func TippedArrow(t *testing.T, potion string) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -1710,8 +1371,6 @@ func TippedArrow(t *testing.T, potion string) protocol.ItemStack {
 	}
 }
 
-// PlaceHopperOnTheGround puts a hopper at the position given, clicked on the
-// top of the block below, so its spout opens downward.
 func PlaceHopperOnTheGround(t *testing.T, srv *server.Server, w *WindowedClient, x, y, z int32) {
 	t.Helper()
 	w.SetCreativeSlot(36, ItemStack(t, "minecraft:hopper", 1))

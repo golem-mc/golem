@@ -1,6 +1,4 @@
-// Command reference downloads and runs the vanilla server and client of the
-// version this repository implements, which the probe, the generators and the
-// real-client checks are pointed at:
+// Command reference downloads and runs the vanilla server and client of this version.
 //
 //	go run ./tools/reference setup         # server, client and decompiler jars
 //	go run ./tools/reference run [ARGS]    # the server, on REFERENCE_PORT; ARGS such as --demo go to it
@@ -8,11 +6,6 @@
 //	go run ./tools/reference dump          # what a probe sees: registries.json
 //	go run ./tools/reference client-setup  # the whole client, minus sounds
 //	go run ./tools/reference client-run HOST:PORT [USERNAME]
-//
-// Everything lands in the reference directory (reference-server/, or
-// $REFERENCE_DIR), which is not committed: the jars are Mojang's and the world is
-// disposable. Downloads are resolved through Mojang's manifest and checked against
-// its SHA-1. Use the client only with a copy of the game you own.
 package main
 
 import (
@@ -32,7 +25,6 @@ func main() {
 	}
 }
 
-// config is where the reference files live and which version they are.
 type config struct {
 	dir, version string
 	port         int

@@ -23,7 +23,6 @@ func TestSoundReadersDecodeHolders(t *testing.T) {
 			const category = protocol.SoundCategoryPlayer
 			const x, y, z int32 = -101, 515, 203
 			const volume, pitch float32 = 1.25, 0.75
-			// vanilla: SoundEvent.DIRECT_STREAM_CODEC, ClientboundSoundPacket.write
 			var b protocol.Buffer
 			if tc.inline {
 				b.PutVarInt(0)

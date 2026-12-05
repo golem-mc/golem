@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// pack is the inverse of unpackPalette.
 func pack(idx []int, bitsPerEntry int) []int64 {
 	perLong := 64 / bitsPerEntry
 	out := make([]int64, (len(idx)+perLong-1)/perLong)
@@ -51,9 +50,6 @@ func TestUnpackPalette(t *testing.T) {
 	}
 }
 
-// writeRegion writes a one-chunk region file: the location header, a zero
-// timestamp table, then a deflate record.
-// location header, a zero timestamp table, then a deflate record.
 func writeRegion(t *testing.T, worldDir, folder string, x, z int32, root nbt.Compound) {
 	t.Helper()
 	data, err := nbt.Encode("", root)
@@ -94,8 +90,6 @@ func TestReadVanillaChunk(t *testing.T) {
 	oakLog := nbt.Compound{"Name": nbt.String("minecraft:oak_log"), "Properties": nbt.Compound{"axis": nbt.String("x")}}
 	air := nbt.Compound{"Name": nbt.String("minecraft:air")}
 
-	// Section -4 (y -64..-49): stone below y=-60, an x-axis oak log at
-	// local 3,5,7, air elsewhere; two biomes split at cell y 2.
 	idx := make([]int, 4096)
 	for i := range idx {
 		if i>>8 < 4 {
@@ -116,7 +110,7 @@ func TestReadVanillaChunk(t *testing.T) {
 		"zPos":   nbt.Int(4),
 		"Status": nbt.String("minecraft:full"),
 		"sections": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
-			nbt.Compound{"Y": nbt.Byte(-5)}, // light-only, below the world
+			nbt.Compound{"Y": nbt.Byte(-5)},
 			nbt.Compound{
 				"Y": nbt.Byte(-4),
 				"block_states": nbt.Compound{
@@ -197,10 +191,10 @@ func TestReadNetherChunk(t *testing.T) {
 		"zPos":   nbt.Int(-1),
 		"Status": nbt.String("minecraft:full"),
 		"sections": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
-			uniform(-1, netherrack, "minecraft:basalt_deltas"), // light-only, below the nether
+			uniform(-1, netherrack, "minecraft:basalt_deltas"),
 			uniform(0, netherrack, "minecraft:nether_wastes"),
 			uniform(15, lava, "minecraft:crimson_forest"),
-			uniform(16, netherrack, "minecraft:basalt_deltas"), // light-only, above it
+			uniform(16, netherrack, "minecraft:basalt_deltas"),
 		}},
 	}
 	cd, err := decodeVanillaChunk(nether, root)

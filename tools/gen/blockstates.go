@@ -17,15 +17,6 @@ func init() {
 	})
 }
 
-// The global block state palette gives each state the numeric ID that Chunk Data
-// and Block Update carry. This table resolves a block name and property values to
-// that ID (a log on its side, a furnace facing east) instead of always sending the
-// default state. The item registry tells which blocks have an item form: those
-// without (soul fire, end portal, potted plants) are not in BlockStates, which maps
-// item names, so a block with no properties and no item gets its single state in
-// AllStates.
-
-// encodeProps writes a state's properties as a sorted "k=v,k=v" string.
 func encodeProps(props map[string]string) string {
 	pairs := make([]string, 0, len(props))
 	for k, v := range props {
@@ -53,8 +44,6 @@ func runBlockStates(e *env) error {
 		id    int
 		props string
 	}
-	// Blocks with properties are here with every state they have; blocks
-	// without properties only when they have no item form.
 	table := map[string][]state{}
 	for name, block := range blocks.All() {
 		if len(block.Properties) == 0 {
@@ -62,7 +51,6 @@ func runBlockStates(e *env) error {
 				continue
 			}
 		}
-		// Default state first, the rest in report order.
 		sorted := slices.Clone(block.States)
 		slices.SortStableFunc(sorted, func(a, b vanilla.BlockState) int { return boolRank(a.Default) - boolRank(b.Default) })
 		entries := make([]state, len(sorted))

@@ -17,7 +17,6 @@ type craftingSlots struct {
 	result  bookSlot
 }
 
-// vanilla: TransmuteRecipe.minMaterialCount, maxMaterialCount
 func materialBounds(recipe obj) (int, int) {
 	if !recipe.has("material_count") {
 		return 1, 1
@@ -50,7 +49,6 @@ func wrapSlot(kind string, children ...bookSlot) bookSlot {
 	return bookSlot{kind: kind, children: children}
 }
 
-// vanilla: TransmuteRecipe.display, DyeRecipe.display, ImbueRecipe.display
 func (r *recipeBookReader) dynamicDisplays(recipes []namedRecipe, nr namedRecipe) ([]craftingDisplay, error) {
 	recipe := nr.recipe
 	result := asObj(recipe.field("result"), "a result")
