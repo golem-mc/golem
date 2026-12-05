@@ -1014,30 +1014,24 @@ func stepIn(src Source, ctxs []execContext, forked bool, rest []string) ([]execC
 func stepSummon(src Source, ctxs []execContext, forked bool, rest []string) ([]execContext, int, error) {
 	name, ok := parseResourceLocation(rest[1])
 	next := make([]execContext, 0, len(ctxs))
-	if !ok || !entityTypeExists(name) || !entityTypeSummonable(name) {
+	refuseAll := func(key string, args ...protocol.Text) ([]execContext, int, error) {
 		for _, ctx := range ctxs {
 			view, ok := ctx.view(src)
 			if !ok {
 				continue
 			}
-			if err := refuseStep(view, forked, summonNotSummonableKey, protocol.Text{Text: registry.Qualify(rest[1])}); err != nil {
+			if err := refuseStep(view, forked, key, args...); err != nil {
 				return nil, 0, err
 			}
 		}
 		return nil, 2, nil
 	}
+	if !ok || !entityTypeExists(name) || !entityTypeSummonable(name) {
+		return refuseAll(summonNotSummonableKey, protocol.Text{Text: registry.Qualify(rest[1])})
+	}
 	kind := SummonKindOf(name)
 	if kind == SummonNone {
-		for _, ctx := range ctxs {
-			view, ok := ctx.view(src)
-			if !ok {
-				continue
-			}
-			if err := refuseStep(view, forked, summonFailedKey); err != nil {
-				return nil, 0, err
-			}
-		}
-		return nil, 2, nil
+		return refuseAll(summonFailedKey)
 	}
 	for _, ctx := range ctxs {
 		view, ok := ctx.view(src)
@@ -1045,7 +1039,6 @@ func stepSummon(src Source, ctxs []execContext, forked bool, rest []string) ([]e
 			continue
 		}
 		copied := ctx
-		var body Entity
 		var id uuid.UUID
 		var made bool
 		var err error
@@ -1055,20 +1048,17 @@ func stepSummon(src Source, ctxs []execContext, forked bool, rest []string) ([]e
 		} else {
 			id, _, made, err = summonBody(view, name, kind, ctx.pos.X, ctx.pos.Y, ctx.pos.Z, nil, nil, nil, false)
 		}
+		var found []Entity
 		if made && err == nil {
-			if found := view.Entities(EntityQuery{UUID: &id}); len(found) > 0 {
-				body = found[0]
-			}
+			found = view.Entities(EntityQuery{UUID: &id})
 		}
-		if body != nil {
-			copied.executor = body
-			copied.hasExec = true
-		} else {
+		if len(found) == 0 {
 			if err := refuseStep(view, forked, summonFailedKey); err != nil {
 				return nil, 0, err
 			}
 			continue
 		}
+		copied.executor, copied.hasExec = found[0], true
 		next = append(next, copied)
 	}
 	return next, 2, nil

@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
-	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
@@ -180,15 +179,6 @@ func fixtureTagWithMode(ent *fixtureEntity, id string, mode entityTagMode) *nbt.
 		}
 	}
 	return tag
-}
-
-func (s *Server) summonFixture(w *world.World, _ plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	ent, err := summonLoaded(s, w, x, z, summonTag(tag, name, x, y, z), fixtureOfTag, func(ent *fixtureEntity) uuid.UUID { return ent.uuid })
-	if err != nil {
-		return 0, uuid.Nil, err
-	}
-	fixtureTracker.register(s, ent)
-	return ent.id, ent.uuid, nil
 }
 
 func fixturePairing(ent *fixtureEntity) []outbound {
