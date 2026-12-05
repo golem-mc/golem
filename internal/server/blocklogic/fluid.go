@@ -2,7 +2,6 @@ package blocklogic
 
 import "github.com/golem-mc/golem/registry"
 
-// FluidKind identifies water, lava or no fluid.
 type FluidKind uint8
 
 const (
@@ -11,29 +10,23 @@ const (
 	FluidLava
 )
 
-// FluidState holds a legacy level (0 source, 1-7 flowing, 8-15 falling).
-// Pure distinguishes liquid blocks from water held by plants or containers.
 type FluidState struct {
 	Kind  FluidKind
 	Level uint8
 	Pure  bool
 }
 
-// IsSource reports a still fluid source, including contained water.
 func (f FluidState) IsSource() bool { return f.Kind != FluidNone && f.Level == 0 }
 
-// IsFullWater reports water with eight eighths of depth, including falling water.
 func (f FluidState) IsFullWater() bool {
 	return f.Kind == FluidWater && FluidAmount(int(f.Level)) == 8
 }
 
-// FluidOf reads the fluid held by a block state, including contained water.
 func FluidOf(state uint16) FluidState {
 	p := fluidStates[state]
 	return FluidState{Kind: FluidKind(p >> 4 & 3), Level: p & 15, Pure: p&64 != 0}
 }
 
-// One byte per state keeps entity contact and fluid spread reads allocation-free.
 var fluidStates = func() *[1 << 16]uint8 {
 	t := new([1 << 16]uint8)
 	for id := range t {
@@ -59,7 +52,6 @@ var fluidStates = func() *[1 << 16]uint8 {
 	return t
 }()
 
-// FluidAmount is a fluid's depth in eighths; falling columns are full.
 func FluidAmount(level int) int {
 	if level > 0 && level < 8 {
 		return 8 - level
@@ -67,8 +59,6 @@ func FluidAmount(level int) int {
 	return 8
 }
 
-// IsWaterPlant reports blocks that always hold a water source.
-// vanilla: KelpBlock.getFluidState, SeagrassBlock.getFluidState, BubbleColumnBlock.getFluidState
 func IsWaterPlant(b registry.Block) bool {
 	switch b {
 	case registry.BlockKelp, registry.BlockKelpPlant, registry.BlockSeagrass,
@@ -78,16 +68,11 @@ func IsWaterPlant(b registry.Block) bool {
 	return false
 }
 
-// IsLiquidBlockContainer reports a block's capability before state or user checks.
-// vanilla: SimpleWaterloggedBlock, KelpBlock, KelpPlantBlock, SeagrassBlock, TallSeagrassBlock
 func IsLiquidBlockContainer(b registry.Block) bool {
 	return registry.StateHas(b.DefaultState(), registry.PropWaterlogged) ||
 		b != registry.BlockBubbleColumn && IsWaterPlant(b)
 }
 
-// PlaceWater returns a container's waterlogged state and placement sound.
-// An already waterlogged container has no placement effects.
-// vanilla: SimpleWaterloggedBlock.placeLiquid, CampfireBlock.placeLiquid, CandleBlock.placeLiquid
 func PlaceWater(state uint16) (next uint16, sound registry.Sound, ok bool) {
 	next, ok = registry.WithBool(state, registry.PropWaterlogged, true)
 	if !ok || registry.StateBool(state, registry.PropWaterlogged) {

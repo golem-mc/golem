@@ -8,19 +8,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The environment's own arithmetic, pinned where the wire cannot reach: the
-// burn counters, the breath, and the gates the blocks sit behind.
-
-// dice is a fixed random source, so the fire ignition's one-or-two ticks
-// lands the same way every run.
 func dice() *rand.Rand { return rand.New(rand.NewSource(7)) }
 
-// stateOf is the default state ID of the named block, for the tests that
-// stand a block in a habitat. Blocks that carry no item form — water, lava,
-// fire — are not in the placeable table, so the lookup falls to every state
-// the block has, the default first; one that is in neither table, the
-// propertyless soul fire among them, is found by walking the state IDs,
-// which is what a test can afford and a server cannot.
 func stateOf(t testing.TB, name string) uint16 {
 	t.Helper()
 	if state, ok := registry.BlockStates[name]; ok {
@@ -38,9 +27,6 @@ func stateOf(t testing.TB, name string) uint16 {
 	return 0
 }
 
-// stateWith is the named block's default state with props set through
-// registry.WithProps; a property or value the block lacks fails the test
-// instead of falling back to the default state the way FindState does.
 func stateWith(t *testing.T, name string, props map[string]string) uint16 {
 	t.Helper()
 	b, ok := registry.BlockByName(name)
@@ -62,10 +48,6 @@ func stateWith(t *testing.T, name string, props map[string]string) uint16 {
 	return state
 }
 
-// TestLavaIgnitesAndBites checks the lava's work on the counters: the burn
-// it leaves is fifteen seconds' worth, the burn tick does not bite a body
-// that stands in the lava, and the lava's own four lands every tick the
-// body stands there.
 func TestLavaIgnitesAndBites(t *testing.T) {
 	v := FreshVitals(protocol.GameModeSurvival)
 	lava := stateOf(t, "minecraft:lava")
@@ -79,10 +61,6 @@ func TestLavaIgnitesAndBites(t *testing.T) {
 		t.Errorf("the lava left %d ticks of burn, want %d", v.FireTicks, LavaIgniteTicks)
 	}
 
-	// The next ticks keep the burn topped up and bite again only when the
-	// invulnerability window the caller runs lets them; the counters'
-	// share is that the burn stands at fifteen seconds and the on-fire
-	// tick stays quiet in the lava.
 	for range 25 {
 		hurts, _ = TickEnvironment(&v, around, dice(), 0)
 		for _, h := range hurts {
@@ -96,9 +74,6 @@ func TestLavaIgnitesAndBites(t *testing.T) {
 	}
 }
 
-// TestFireIgnitesAndHolds checks the fire block's work: eight seconds of
-// burn the moment a body stands in it, held there while it stands, and the
-// fire's own bite every tick the caller's window lets through.
 func TestFireIgnitesAndHolds(t *testing.T) {
 	v := FreshVitals(protocol.GameModeSurvival)
 	fire := stateOf(t, "minecraft:fire")
@@ -112,11 +87,6 @@ func TestFireIgnitesAndHolds(t *testing.T) {
 		t.Errorf("the fire left %d ticks of burn, want %d", v.FireTicks, FireIgniteTicks)
 	}
 
-	// A hundred ticks of standing in it: the burn stays at the eight
-	// seconds the fire keeps renewing, and the blows are the fire's own
-	// and, on the ticks the counter sits a second into, the burn's own
-	// beside it — the pair a real tick would let the invulnerability
-	// window sort out.
 	for range 100 {
 		hurts, _ = TickEnvironment(&v, around, dice(), 0)
 		for _, h := range hurts {
@@ -130,10 +100,6 @@ func TestFireIgnitesAndHolds(t *testing.T) {
 	}
 }
 
-// TestWaterDousesAndCooldowns checks the water's word: the burn goes out
-// the tick the body reaches it, the douse is reported for the fizz, and the
-// counter sits in the cooldown a fire block must walk back before it can
-// re-light anything.
 func TestWaterDousesAndCooldowns(t *testing.T) {
 	v := FreshVitals(protocol.GameModeSurvival)
 	v.FireTicks = LavaIgniteTicks
@@ -147,8 +113,6 @@ func TestWaterDousesAndCooldowns(t *testing.T) {
 		t.Errorf("the douse left the counter at %d, want the cooldown's %d", v.FireTicks, -DouseCooldown)
 	}
 
-	// Walking into a fire block inside the cooldown: the burn does not
-	// take, the fire's bite still lands.
 	fire := stateOf(t, "minecraft:fire")
 	hurts, _ := TickEnvironment(&v, Habitat{Overlapped: []uint16{water, fire}}, dice(), 0)
 	var inFire bool
@@ -167,7 +131,6 @@ func TestWaterDousesAndCooldowns(t *testing.T) {
 		t.Errorf("the fire block lit a doused body: the counter stands at %d", v.FireTicks)
 	}
 
-	// And twenty ticks of the fire block's walking later, the burn takes.
 	for range DouseCooldown {
 		TickEnvironment(&v, Habitat{Overlapped: []uint16{fire}}, dice(), 0)
 	}
@@ -176,14 +139,9 @@ func TestWaterDousesAndCooldowns(t *testing.T) {
 	}
 }
 
-// TestBreathRunsDownAndBack checks the air: a tick a tick under water, the
-// bite at twenty past nothing with the counter reset for the next, and four
-// a tick back up out of the water to the full breath.
 func TestBreathRunsDownAndBack(t *testing.T) {
 	v := FreshVitals(protocol.GameModeSurvival)
 
-	// Three hundred and nineteen ticks under water: the breath has run one
-	// short of the floor, and nothing has bitten.
 	for i := range MaxAirSupply - AirDrownFloor - 1 {
 		hurts, _ := TickEnvironment(&v, Habitat{EyesInWater: true}, dice(), 0)
 		if len(hurts) != 0 {
@@ -193,8 +151,7 @@ func TestBreathRunsDownAndBack(t *testing.T) {
 	if want := -19; v.AirSupply != want {
 		t.Fatalf("the breath stands at %d, want %d", v.AirSupply, want)
 	}
-	// The three hundred and twentieth drowns two, and the counter resets
-	// for the body still under water.
+
 	hurts, _ := TickEnvironment(&v, Habitat{EyesInWater: true}, dice(), 0)
 	if len(hurts) != 1 || hurts[0].DamageType != DamageTypeDrown || hurts[0].Amount != 2 {
 		t.Fatalf("the floor tick came to %v, want one drown blow of two", hurts)
@@ -202,7 +159,7 @@ func TestBreathRunsDownAndBack(t *testing.T) {
 	if v.AirSupply != 0 {
 		t.Errorf("the drowning left the breath at %d, want it reset", v.AirSupply)
 	}
-	// The next bite is the floor's twenty ticks behind.
+
 	for i := range -AirDrownFloor - 1 {
 		hurts, _ = TickEnvironment(&v, Habitat{EyesInWater: true}, dice(), 0)
 		if len(hurts) != 0 {
@@ -214,7 +171,6 @@ func TestBreathRunsDownAndBack(t *testing.T) {
 		t.Fatalf("the twentieth tick after the drowning came to %v, want the next bite", hurts)
 	}
 
-	// Out of the water the air comes back four a tick to the full breath.
 	for range MaxAirSupply / airRefillPerTick {
 		TickEnvironment(&v, Habitat{}, dice(), 0)
 	}
@@ -223,10 +179,6 @@ func TestBreathRunsDownAndBack(t *testing.T) {
 	}
 }
 
-// TestSuffocationAndPricksGated checks the gates the one-point blows sit
-// behind: the wall bites only where the eyes are, the berry bush only where
-// it bears and the body moves, the magma only under a standing body that is
-// not sneaking.
 func TestSuffocationAndPricksGated(t *testing.T) {
 	v := FreshVitals(protocol.GameModeSurvival)
 	hurts, _ := TickEnvironment(&v, Habitat{EyesInWall: true}, dice(), 0)
@@ -240,12 +192,12 @@ func TestSuffocationAndPricksGated(t *testing.T) {
 			bush = state.ID
 		}
 	}
-	// A standing body in a fruiting bush: nothing.
+
 	hurts, _ = TickEnvironment(&v, Habitat{Overlapped: []uint16{bush}}, dice(), 0)
 	if len(hurts) != 0 {
 		t.Errorf("a standing body was pricked %v, want the bush to wait", hurts)
 	}
-	// A moving body in a growing bush: nothing.
+
 	for _, state := range registry.AllStates["minecraft:sweet_berry_bush"] {
 		if state.Props == "age=0" {
 			hurts, _ = TickEnvironment(&v, Habitat{Overlapped: []uint16{state.ID}, Moving: true}, dice(), 0)
@@ -254,12 +206,12 @@ func TestSuffocationAndPricksGated(t *testing.T) {
 			}
 		}
 	}
-	// A moving body in a fruiting bush: the prick.
+
 	hurts, _ = TickEnvironment(&v, Habitat{Overlapped: []uint16{bush}, Moving: true}, dice(), 0)
 	if len(hurts) != 1 || hurts[0].DamageType != DamageTypeSweetBerryBush {
 		t.Errorf("a step through the bush came to %v, want one prick", hurts)
 	}
-	// A sneaking body is pricked all the same.
+
 	hurts, _ = TickEnvironment(&v, Habitat{Overlapped: []uint16{bush}, Moving: true, Sneaking: true}, dice(), 0)
 	if len(hurts) != 1 || hurts[0].DamageType != DamageTypeSweetBerryBush {
 		t.Errorf("a sneaking step through the bush came to %v, want one prick", hurts)
@@ -286,16 +238,10 @@ func TestSuffocationAndPricksGated(t *testing.T) {
 	}
 }
 
-// stubBlocks stands the cells the eye walk reads, a BlockAt for tests.
 type stubBlocks map[[3]int32]uint16
 
 func (w stubBlocks) BlockAt(x, y, z int32) uint16 { return w[[3]int32{x, y, z}] }
 
-// TestOnPosReadsTheSupportingBlock checks the landing block lookup of
-// vanilla's getOnPosLegacy: the cell a fifth of a block below the feet wins
-// when it carries collision, a body whose centre cell has none reads the
-// block with collision its box stands on, and a block with no collision
-// beside the edge — a flower — supports nothing.
 func TestOnPosReadsTheSupportingBlock(t *testing.T) {
 	stone := stateOf(t, "minecraft:stone")
 	hay := stateOf(t, "minecraft:hay_block")
@@ -319,7 +265,6 @@ func TestOnPosReadsTheSupportingBlock(t *testing.T) {
 	}
 }
 
-// countingBlocks counts the BlockAt reads made through it.
 type countingBlocks struct {
 	stubBlocks
 	reads int
@@ -352,8 +297,6 @@ var standingFixtures = func(t testing.TB) []struct {
 	}
 }
 
-// TestOnPosCellReadsEachCellOnce checks that one ground-contact lookup
-// carries the state it read instead of rereading the cell.
 func TestOnPosCellReadsEachCellOnce(t *testing.T) {
 	for _, tc := range standingFixtures(t) {
 		w := &countingBlocks{stubBlocks: tc.w}
@@ -379,10 +322,6 @@ func BenchmarkOnPosCell(b *testing.B) {
 	}
 }
 
-// TestSupportCellPrefersTheNearestThenTheGreater checks the support choice:
-// a shape stopping below the feet is no support, the nearest crossing cell
-// wins, the centre column among them, and equal distances go to the greater
-// Z, then X.
 func TestSupportCellPrefersTheNearestThenTheGreater(t *testing.T) {
 	stone := stateOf(t, "minecraft:stone")
 	path := stateOf(t, "minecraft:dirt_path")
@@ -411,7 +350,7 @@ func TestSupportCellPrefersTheNearestThenTheGreater(t *testing.T) {
 func TestOnPosCellMovedRetriesAtTheBoxBeforeTheStep(t *testing.T) {
 	stone := stateOf(t, "minecraft:stone")
 	w := stubBlocks{{0, 63, 0}: stone}
-	// Box 1.1..1.7 clears the stone; before a +0.5 step it spanned 0.6..1.2.
+
 	if _, _, _, s := OnPosCell(w, 1.4, 64, 0.5, 0.3); s == stone {
 		t.Fatal("without a movement nothing supports the body")
 	}

@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestHoeTill checks the tillables, the air above and the click from below.
 func TestHoeTill(t *testing.T) {
 	farmland := stateOf(t, "minecraft:farmland")
 	dirt := stateOf(t, "minecraft:dirt")

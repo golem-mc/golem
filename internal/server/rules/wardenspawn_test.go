@@ -19,7 +19,7 @@ func TestWardenSpawnTrackerCodec(t *testing.T) {
 		{"missing warning", nbt.Compound{"ticks_since_last_warning": nbt.Int(123), "cooldown_ticks": nbt.Int(50)}, WardenSpawnTracker{TicksSinceLastWarning: 123, CooldownTicks: 50}},
 		{"numeric tags", nbt.Compound{"ticks_since_last_warning": nbt.Double(99.75), "warning_level": nbt.Byte(3), "cooldown_ticks": nbt.Short(12)}, WardenSpawnTracker{99, 3, 12}},
 		{"negative fraction truncates", nbt.Compound{"cooldown_ticks": nbt.Double(-0.75)}, WardenSpawnTracker{}},
-		// The codec accepts every nonnegative int; only setWarningLevel clamps to four.
+
 		{"above warning cap", nbt.Compound{"warning_level": nbt.Int(5)}, WardenSpawnTracker{WarningLevel: 5}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

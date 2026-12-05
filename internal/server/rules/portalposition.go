@@ -8,8 +8,6 @@ type portalRectangle struct {
 	axis          [2]int32
 }
 
-// portalRectangleAt finds the largest same-state rectangle around a portal cell.
-// vanilla: BlockUtil.getLargestRectangleAround
 func portalRectangleAt(w BlockReader, at world.SpawnPos) portalRectangle {
 	state := w.BlockAt(at.X, at.Y, at.Z)
 	dx, dz, ok := portalAxisOf(state)
@@ -41,8 +39,7 @@ func portalRectangleAt(w BlockReader, at world.SpawnPos) portalRectangle {
 		}
 	}
 	best := portalRectangle{min: at, axis: [2]int32{dx, dz}}
-	// Each histogram starts no lower than the seed column's bottom. Bounds
-	// narrow away from that column, as in BlockUtil's boundsByAxis1.
+
 	for bottom := -down[left]; bottom <= 0; bottom++ {
 		var heights [44]int32
 		count := left + right + 1
@@ -73,8 +70,6 @@ func portalRectangleAt(w BlockReader, at world.SpawnPos) portalRectangle {
 	return best
 }
 
-// NetherPortalPosition maps the entry offset, centering living bodies and vehicles when centered is true.
-// vanilla: PortalShape.getRelativePosition, NetherPortalBlock.createDimensionTransition
 func NetherPortalPosition(from, to BlockReader, entry, exit world.SpawnPos, pos [3]float64, width, height float64, centered bool) [3]float64 {
 	right, up, forward := 0.5, 0.0, 0.0
 	if IsPortalState(from.BlockAt(entry.X, entry.Y, entry.Z)) {

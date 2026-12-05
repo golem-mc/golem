@@ -9,21 +9,10 @@ type locatedKey struct {
 	group             int
 }
 
-// LocatedState is the set of location_changed entries that were active on a
-// body, per slot and enchantment, so that an entry's condition can ask whether
-// it held at the last run. Owned by the body's tick.
-// vanilla: LivingEntity.activeLocationDependentEnchantments
 type LocatedState struct {
 	active map[locatedKey][]LocatedAction
 }
 
-// Step runs the location_changed entries of the stack worn in slot. apply
-// lists the entries whose condition holds, Became marking those that were not
-// active before; remove lists those that stopped holding. restart, for a slot
-// whose stack changed, first removes every active entry of the slot.
-// An all_of of attribute effects is several entries sharing a Group, which
-// match and deactivate together.
-// vanilla: Enchantment.runLocationChangedEffects, stopLocationBasedEffects
 func (s *LocatedState) Step(slot string, stack protocol.ItemStack, ctx *EnchContext, restart bool) (apply, remove []LocatedAction) {
 	if restart || stack.Empty() || broken(stack) {
 		remove = s.Stop(slot)
@@ -31,8 +20,7 @@ func (s *LocatedState) Step(slot string, stack protocol.ItemStack, ctx *EnchCont
 	if stack.Empty() || broken(stack) {
 		return nil, remove
 	}
-	// here and wasActive escape through the condition, so they are made once
-	// per call and not per enchantment and group.
+
 	var here EnchContext
 	var wasActive bool
 	var enchBuf [4]enchInstance
@@ -81,8 +69,6 @@ func (s *LocatedState) Step(slot string, stack protocol.ItemStack, ctx *EnchCont
 	return apply, remove
 }
 
-// Stop deactivates every active entry of the slot, as when its stack leaves.
-// vanilla: Enchantment.stopLocationBasedEffects
 func (s *LocatedState) Stop(slot string) (remove []LocatedAction) {
 	if len(s.active) == 0 {
 		return nil
@@ -96,5 +82,4 @@ func (s *LocatedState) Stop(slot string) (remove []LocatedAction) {
 	return remove
 }
 
-// Empty reports whether no entry is active.
 func (s *LocatedState) Empty() bool { return len(s.active) == 0 }

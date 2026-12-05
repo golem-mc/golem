@@ -8,43 +8,22 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ConduitRefreshTicks is the game-time stride a conduit rescans its frame
-// and rehands its power on.
-// vanilla: ConduitBlockEntity.serverTick, the gameTime % 40 gate
 const ConduitRefreshTicks int64 = 40
 
-// ConduitMinFrame is the frame size that has a conduit active.
-// vanilla: ConduitBlockEntity.MIN_ACTIVE_SIZE
 const ConduitMinFrame = 16
 
-// ConduitHuntFrame is the frame size that has a conduit hunting, the
-// whole 42-cell cage.
-// vanilla: ConduitBlockEntity.MIN_KILL_SIZE
 const ConduitHuntFrame = 42
 
-// ConduitEffectDuration is the length of the power a conduit hands out,
-// thirteen seconds - longer than the forty ticks between its refreshes.
-// vanilla: ConduitBlockEntity.EFFECT_DURATION, 13 seconds
 const ConduitEffectDuration = 260
 
-// ConduitHuntRange is how far from the conduit its beam's target may
-// stand. vanilla: ConduitBlockEntity.KILL_RANGE
 const ConduitHuntRange = 8
 
-// ConduitAttackDamage is the hurt the beam of a hunting conduit deals.
-// vanilla: ConduitBlockEntity.updateAndAttackTarget
 const ConduitAttackDamage = 4.0
 
-// IsConduitFrameBlock reports whether the active tag allows the block in a conduit frame.
-// vanilla: ConduitBlockEntity.updateShape
 func IsConduitFrameBlock(state uint16) bool {
 	return registry.BlockOf(state).InTag(registry.TagIDConduitEffectBlock)
 }
 
-// ConduitFrame counts the cage's frame blocks around the conduit, 0 unless
-// the 3x3x3 around it is all water. Frame cells are the 5x5x5 shell's arms
-// around each axis.
-// vanilla: ConduitBlockEntity.updateShape
 func ConduitFrame(w BlockAt, x, y, z int32) int {
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dy := int32(-1); dy <= 1; dy++ {
@@ -75,32 +54,20 @@ func ConduitFrame(w BlockAt, x, y, z int32) int {
 	return frame
 }
 
-// ConduitHunts reports whether a box meets the conduit block inflated by 8,
-// where a new target is picked; a kept target is measured by ConduitReaches.
-// vanilla: ConduitBlockEntity.selectNewTarget
 func ConduitHunts(x, y, z int32, minX, minY, minZ, maxX, maxY, maxZ float64) bool {
 	return maxX > float64(x)-ConduitHuntRange && minX < float64(x)+1+ConduitHuntRange &&
 		maxY > float64(y)-ConduitHuntRange && minY < float64(y)+1+ConduitHuntRange &&
 		maxZ > float64(z)-ConduitHuntRange && minZ < float64(z)+1+ConduitHuntRange
 }
 
-// ConduitEffectRange is how far an active frame reaches, a sixteen-block
-// step for every seven frame blocks.
-// vanilla: ConduitBlockEntity.applyEffects, activeSize / 7 * 16
 func ConduitEffectRange(frame int) int {
 	return frame / 7 * 16
 }
 
-// ConduitPower is the instance an active conduit keeps on the swimmers it
-// reaches.
-// vanilla: ConduitBlockEntity.applyEffects
 func ConduitPower() effect.Instance {
 	return effect.New(effectConduitPower, ConduitEffectDuration, 0, true, true, true)
 }
 
-// ConduitReaches reports whether the conduit block's corner is strictly
-// within reach of the corner of the cell at the body's feet.
-// vanilla: Vec3i.closerThan, as applyEffects and the hunt read it
 func ConduitReaches(x, y, z int32, px, py, pz float64, reach int) bool {
 	dx := float64(x) - math.Floor(px)
 	dy := float64(y) - math.Floor(py)
@@ -108,7 +75,6 @@ func ConduitReaches(x, y, z int32, px, py, pz float64, reach int) bool {
 	return dx*dx+dy*dy+dz*dz < float64(reach)*float64(reach)
 }
 
-// absCell is a scan offset's size, in blocks from the conduit.
 func absCell(v int32) int32 {
 	if v < 0 {
 		return -v
@@ -116,9 +82,6 @@ func absCell(v int32) int32 {
 	return v
 }
 
-// ConduitToggleSound is the sound a conduit plays as its frame turns it on
-// or off.
-// vanilla: ConduitBlockEntity.serverTick
 func ConduitToggleSound(active bool) registry.Sound {
 	if active {
 		return registry.SoundBlockConduitActivate
@@ -126,17 +89,10 @@ func ConduitToggleSound(active bool) registry.Sound {
 	return registry.SoundBlockConduitDeactivate
 }
 
-// ConduitAmbientPulse reports whether an active conduit plays its ambient
-// pulse at age, on the eighty-tick line.
-// vanilla: ConduitBlockEntity.serverTick
 func ConduitAmbientPulse(age int64) bool {
 	return age%80 == 0
 }
 
-// ConduitShortAmbient reports whether an active conduit whose next short
-// ambient is due after next plays it at age, and the next one it rolls,
-// sixty to ninety-nine ticks on. rng is drawn only when it plays.
-// vanilla: ConduitBlockEntity.serverTick
 func ConduitShortAmbient(age, next int64, rng *rand.Rand) (int64, bool) {
 	if age <= next {
 		return next, false

@@ -1,15 +1,10 @@
 package rules
 
-// BodyBox is one live body's box as a disk's unobstructed test reads it: the
-// feet centre, and the box's width and height.
 type BodyBox struct {
 	X, Y, Z       float64
 	Width, Height float64
 }
 
-// BodyBoxesReach reports whether a body's box reaches the whole block at (x,
-// y, z), the intersection vanilla's Shapes.joinIsNotEmpty takes strictly.
-// vanilla: EntityGetter.isUnobstructed
 func BodyBoxesReach(bodies []BodyBox, x, y, z int32) bool {
 	for _, b := range bodies {
 		if b.X+b.Width/2 > float64(x) && b.X-b.Width/2 < float64(x)+1 &&
@@ -21,7 +16,6 @@ func BodyBoxesReach(bodies []BodyBox, x, y, z int32) bool {
 	return false
 }
 
-// BodyBoxOfBox reads a box as a body: the feet centre, the width and the height.
 func BodyBoxOfBox(minX, minY, minZ, maxX, maxY, maxZ float64) BodyBox {
 	return BodyBox{
 		X: (minX + maxX) / 2, Y: minY, Z: (minZ + maxZ) / 2,

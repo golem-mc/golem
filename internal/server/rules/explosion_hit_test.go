@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestAnExplosionPushesAllButSpectatorsAndCreativeFliers checks whose
-// push rides the Explosion packet.
 func TestAnExplosionPushesAllButSpectatorsAndCreativeFliers(t *testing.T) {
 	for _, c := range []struct {
 		mode   int32
@@ -26,7 +24,6 @@ func TestAnExplosionPushesAllButSpectatorsAndCreativeFliers(t *testing.T) {
 	}
 }
 
-// cellWorld holds one block at (5, 64, 5) over air.
 type cellWorld uint16
 
 func (c cellWorld) BlockAt(x, y, z int32) uint16 {

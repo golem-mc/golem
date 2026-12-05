@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// countProperties are the properties of the blocks a placement adds to one
-// at a time, up to four: SegmentableBlock (leaf litter), FlowerBedBlock
-// (pink petals, wildflowers), CandleBlock, SeaPickleBlock, TurtleEggBlock.
 var countProperties = [...]registry.Prop{
 	registry.PropSegmentAmount,
 	registry.PropFlowerAmount,
@@ -16,7 +13,6 @@ var countProperties = [...]registry.Prop{
 	registry.PropEggs,
 }
 
-// countProperty is the state's count property, or false for a state without one.
 func countProperty(state uint16) (registry.Prop, bool) {
 	for _, p := range countProperties {
 		if registry.StateHas(state, p) {
@@ -26,11 +22,6 @@ func countProperty(state uint16) (registry.Prop, bool) {
 	return 0, false
 }
 
-// CanBeReplaced reports whether placing item takes the cell holding state.
-// Set ctx.ReplacingClickedOn for the clicked block itself (replaceClicked is
-// true while the constructor asks), false for the face's neighbour
-// (BlockPlaceContext.canPlace).
-// vanilla: BlockState.canBeReplaced(BlockPlaceContext)
 func CanBeReplaced(state uint16, item registry.Block, ctx PlacementContext) bool {
 	if state == airState {
 		return true
@@ -41,14 +32,12 @@ func CanBeReplaced(state uint16, item registry.Block, ctx PlacementContext) bool
 	case isSlab(block):
 		return slabCanBeReplaced(registry.StateValue(state, registry.PropType), same, ctx)
 	case block == registry.BlockVine:
-		// VineBlock.canBeReplaced: any item while a face is free; the
-		// vine's own placement then adds the face or is refused.
+
 		if vineFaces(state) < 5 {
 			return true
 		}
 	case isMultiface(block):
-		// MultifaceBlock.canBeReplaced: any other item, or its own while a
-		// face is free.
+
 		return !same || hasVacantFace(state)
 	case block == registry.BlockSnow:
 		layers, _ := registry.StateInt(state, registry.PropLayers)
@@ -60,9 +49,7 @@ func CanBeReplaced(state uint16, item registry.Block, ctx PlacementContext) bool
 		}
 		return layers == 1
 	case block == registry.BlockScaffolding:
-		// Only scaffolding's own item replaces a piece; the replaceable tag
-		// names no scaffolding, so this override is the whole answer.
-		// vanilla: ScaffoldingBlock.canBeReplaced
+
 		return same
 	}
 	if p, ok := countProperty(state); ok && same && !ctx.Sneaking {
@@ -70,12 +57,10 @@ func CanBeReplaced(state uint16, item registry.Block, ctx PlacementContext) bool
 			return true
 		}
 	}
-	// BlockBehaviour.canBeReplaced: a replaceable block, unless the
-	// placement is of that block's own item.
+
 	return registry.BlockOf(state).IsReplaceable() && !same
 }
 
-// hasVacantFace is MultifaceBlock.hasAnyVacantFace.
 func hasVacantFace(state uint16) bool {
 	for _, p := range [...]registry.Prop{registry.PropDown, registry.PropUp, registry.PropNorth, registry.PropSouth, registry.PropWest, registry.PropEast} {
 		if registry.StateHas(state, p) && !registry.StateBool(state, p) {
@@ -85,9 +70,6 @@ func hasVacantFace(state uint16) bool {
 	return false
 }
 
-// slabCanBeReplaced is SlabBlock.canBeReplaced: a slab of the same kind
-// fills the other half, from the clicked slab's open face or its open half's
-// side, or from anywhere when the slab is the face's neighbour.
 func slabCanBeReplaced(typ string, same bool, ctx PlacementContext) bool {
 	if typ == "double" || !same {
 		return false
@@ -103,11 +85,6 @@ func slabCanBeReplaced(typ string, same bool, ctx PlacementContext) bool {
 	return ctx.Face == protocol.FaceBottom || !above && horizontal
 }
 
-// StackedPlacementState adds to a same-block cell: a slab becomes a dry
-// double slab, snow gains a layer, count blocks gain one, other properties
-// kept. A fresh slab, candle or sea pickle waterlogs from its cell (waterAt).
-// false when none of these applies and placed stands.
-// vanilla: SlabBlock, SnowLayerBlock
 func StackedPlacementState(w BlockReader, block registry.Block, placed uint16, x, y, z int32) (uint16, bool) {
 	curState := w.BlockAt(x, y, z)
 	if registry.BlockOf(curState) == block {

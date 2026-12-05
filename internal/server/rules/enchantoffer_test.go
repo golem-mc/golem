@@ -7,14 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The cases are what the vanilla maths prints when it is run on a JVM with
-// the real java.util.Random and the vanilla data pack: the same
-// transcription this package carries, executed by the machine whose
-// arithmetic it was written against. Every case names an item, the
-// enchantment seed and the bookshelves in reach, and the three costs,
-// hover enchantments and hover levels the vanilla slotsChanged answers for
-// them; EnchantOffers has to answer the same for the same three things.
-
 type enchOracleCase struct {
 	item      string
 	seed      int64

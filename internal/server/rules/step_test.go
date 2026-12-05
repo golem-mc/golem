@@ -28,7 +28,6 @@ func TestPlayerStepSoundsTakeTheBlockOnTop(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.getFallDamageSound, LivingEntity/Monster/Player.getFallSounds
 func TestFallSoundDamageBoundary(t *testing.T) {
 	for _, tc := range []struct {
 		kind       FallKind

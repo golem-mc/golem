@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// soulBody is a wearer's snapshot over the block given, grounded or not.
 func soulBody(onGround bool, moving bool) *LootEntity {
 	facts := LootFacts{Flags: LootEntityFlags{OnGround: onGround}, TickCount: 5}
 	if moving {
@@ -33,8 +32,6 @@ func attributeActions(actions []LocatedAction) (n, became int) {
 	return n, became
 }
 
-// A changed stack stops the slot's entries and runs them again at the new level.
-// vanilla: Enchantment.stopLocationBasedEffects
 func TestLocatedStateRestartsOnAChangedStack(t *testing.T) {
 	var state LocatedState
 	ctx := soulContext(registry.BlockSoulSand, soulBody(true, true))

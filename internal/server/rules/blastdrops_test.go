@@ -16,9 +16,6 @@ func blastItem(t *testing.T, name string) int32 {
 	return id
 }
 
-// TestBlastDropsMergeToSixteenAtTheFirstPosition checks that stacks of one
-// item fill the first collector to 16, spill into the next, and keep the
-// position of the first block that dropped into each.
 func TestBlastDropsMergeToSixteenAtTheFirstPosition(t *testing.T) {
 	cobble := blastItem(t, "minecraft:cobblestone")
 	var d BlastDrops

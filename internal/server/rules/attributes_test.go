@@ -18,15 +18,11 @@ func stackOf(t *testing.T, name string) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: id, Count: 1}
 }
 
-// netheriteSet is a whole set worn, in player.EquipmentSlots order.
 func netheriteSet(t *testing.T) player.Equipment {
 	return player.Equipment{2: stackOf(t, "minecraft:netherite_boots"), 3: stackOf(t, "minecraft:netherite_leggings"),
 		4: stackOf(t, "minecraft:netherite_chestplate"), 5: stackOf(t, "minecraft:netherite_helmet")}
 }
 
-// TestArmourFromTheAttributesMatchesThePieces checks the armour formula
-// reads the same numbers off the attributes as off the pieces themselves,
-// so a blow comes out as it did when the pieces were summed directly.
 func TestArmourFromTheAttributesMatchesThePieces(t *testing.T) {
 	for _, set := range []string{"leather", "iron", "diamond", "netherite"} {
 		var now player.Equipment
@@ -58,7 +54,6 @@ func TestEquipmentModifiersComeAndGo(t *testing.T) {
 		t.Errorf("knockback left through netherite = %v", got)
 	}
 
-	// A sword in hand adds its speed; the set comes off, the sword stays.
 	sword := stackOf(t, "minecraft:diamond_sword")
 	UpdateEquipmentAttributes(&a, player.Equipment{0: sword})
 	if p, tough := ArmourValue(&a); p != 0 || tough != 0 || KnockbackScale(&a) != 1 {
@@ -71,13 +66,11 @@ func TestEquipmentModifiersComeAndGo(t *testing.T) {
 		t.Errorf("attack damage = %v, want 7", got)
 	}
 
-	// In the off hand the sword is no weapon.
 	UpdateEquipmentAttributes(&a, player.Equipment{1: sword})
 	if got := a.Value(registry.AttributeAttackSpeed); got != 4 {
 		t.Errorf("attack speed with the sword in the off hand = %v, want 4", got)
 	}
 
-	// A worn-out piece adds nothing.
 	broken := stackOf(t, "minecraft:iron_chestplate")
 	broken.Damage = registry.MaxDamage(broken.ItemID)
 	UpdateEquipmentAttributes(&a, player.Equipment{4: broken})
@@ -86,9 +79,6 @@ func TestEquipmentModifiersComeAndGo(t *testing.T) {
 	}
 }
 
-// TestEffectModifiersComeAndGo pins the modifiers the active effects put on
-// the attributes: jump boost adds a block a level to safe_fall_distance, and
-// the modifier comes off when the effect ends.
 func TestEffectModifiersComeAndGo(t *testing.T) {
 	jump := registry.MustMobEffect("minecraft:jump_boost")
 	var a player.Attributes
@@ -121,10 +111,6 @@ func TestEffectModifiersComeAndGo(t *testing.T) {
 	}
 }
 
-// TestSpeedAndSlownessScaleTheMovementSpeed checks the movement speed's
-// effect modifiers: speed multiplies the total by 0.2 a level, slowness
-// takes 0.15 a level off it, and both come off when the effect ends.
-// vanilla: MobEffects.SPEED, MobEffects.SLOWNESS
 func TestSpeedAndSlownessScaleTheMovementSpeed(t *testing.T) {
 	speed := registry.MustMobEffect("minecraft:speed")
 	slowness := registry.MustMobEffect("minecraft:slowness")

@@ -6,35 +6,25 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// GolemKind is the mob a match builds, by its minecraft:entity_type name.
 type GolemKind string
 
 const (
 	SnowGolem GolemKind = "minecraft:snow_golem"
 	IronGolem GolemKind = "minecraft:iron_golem"
-	// CopperGolem is built by a pumpkin on any copper block.
+
 	CopperGolem GolemKind = "minecraft:copper_golem"
 )
 
-// GolemSpawn is a match: the golem, every filled cell including the head in
-// clearPatternBlocks order (empty corners left out), and the spawn cell two
-// rows from the head (the head's own for a copper golem).
 type GolemSpawn struct {
 	Kind  GolemKind
 	Clear [][3]int32
 	Feet  [3]int32
-	// Chest, Weather and Facing are the copper golem's: the copper chest
-	// block that replaces the copper block (Clear[1]), the golem's weathering
-	// stage (0 unaffected to 3 oxidized) and the pumpkin's facing name.
+
 	Chest   registry.Block
 	Weather int
 	Facing  string
 }
 
-// GolemSpawnOf looks for a completed build from the placed pumpkin's position.
-// The placement is the minimum corner of the origin search cube. The match
-// can have a different head.
-// vanilla: CarvedPumpkinBlock.trySpawnGolem, BlockPattern.find
 func GolemSpawnOf(w BlockReader, x, y, z int32) (GolemSpawn, bool) {
 	if !golemHeads[registry.BlockOf(w.BlockAt(x, y, z))] {
 		return GolemSpawn{}, false
@@ -56,7 +46,7 @@ func GolemSpawnOf(w BlockReader, x, y, z int32) (GolemSpawn, bool) {
 
 		width, height := int32(len(pattern.rows[0])), int32(len(pattern.rows))
 		spawn := GolemSpawn{Kind: pattern.kind, Feet: patternCell(origin, fwd, up, width/2, height-1)}
-		// vanilla: CarvedPumpkinBlock.clearPatternBlocks walks columns first.
+
 		for col := range width {
 			for row := range height {
 				if pattern.rows[row][col] != '~' {
@@ -76,7 +66,6 @@ func GolemSpawnOf(w BlockReader, x, y, z int32) (GolemSpawn, bool) {
 	return GolemSpawn{}, false
 }
 
-// The blocks each part of a pattern reads.
 var (
 	golemHeads = registry.BlocksOf(func(b registry.Block) bool {
 		return b == registry.BlockCarvedPumpkin || b == registry.BlockJackOLantern
@@ -86,10 +75,9 @@ var (
 	})
 	snowBlocks = registry.BlocksOf(func(b registry.Block) bool { return b == registry.BlockSnowBlock })
 	ironBlocks = registry.BlocksOf(func(b registry.Block) bool { return b == registry.BlockIronBlock })
-	// copperBlocks is the minecraft:copper tag: the four weathering stages of
-	// a copper block, waxed or not.
+
 	copperBlocks = registry.BlocksOf(func(b registry.Block) bool { return b.InTag(registry.TagIDCopper) })
-	// copperChestOf maps each copper block to its chest counterpart.
+
 	copperChestOf = map[registry.Block]registry.Block{
 		registry.BlockCopperBlock:          registry.BlockCopperChest,
 		registry.BlockExposedCopper:        registry.BlockExposedCopperChest,
@@ -102,15 +90,10 @@ var (
 	}
 )
 
-// isAirState reports whether a state is one of the three blocks whose isAir
-// answers yes: air, cave air and void air.
-// vanilla: Blocks.AIR, CAVE_AIR and VOID_AIR's .air() property
 func isAirState(state uint16) bool {
 	return airBlocks[registry.BlockOf(state)]
 }
 
-// golemFullPatterns are tried in spawn order, with '^' a pumpkin and '~' air.
-// vanilla: CarvedPumpkinBlock.getOrCreateSnowGolemFull, IronGolemFull, CopperGolemFull
 var golemFullPatterns = []struct {
 	kind GolemKind
 	rows []string
@@ -121,10 +104,6 @@ var golemFullPatterns = []struct {
 	{CopperGolem, []string{"^", "#"}, copperBlocks},
 }
 
-// CopperChestState is the chest that replaces a built golem's copper block at
-// (x, y, z): the pumpkin's facing, joined to a single copper chest beside it
-// that faces the same way, and the least oxidized stage of the pair.
-// vanilla: CopperChestBlock.getFromCopperBlock, ChestBlock.getChestType
 func CopperChestState(w BlockReader, spawn GolemSpawn, x, y, z int32) uint16 {
 	facing := registry.FacingIndex(spawn.Facing)
 	chest, typ := spawn.Chest, "single"
@@ -140,9 +119,6 @@ func CopperChestState(w BlockReader, spawn GolemSpawn, x, y, z int32) uint16 {
 	return state
 }
 
-// golemBases are the base patterns canSpawnGolem looks for, top row first;
-// '#' reads body, '~' air, ' ' anything.
-// vanilla: CarvedPumpkinBlock.getOrCreateSnowGolemBase, IronGolemBase, CopperGolemBase
 var golemBases = []struct {
 	rows []string
 	body *[registry.BlockCount]bool
@@ -152,9 +128,6 @@ var golemBases = []struct {
 	{[]string{" ", "#"}, copperBlocks},
 }
 
-// GolemBaseNear reports whether a golem base lies in the cube starting at
-// (x, y, z), so a pumpkin set there would not just sit on the ground.
-// vanilla: CarvedPumpkinBlock.canSpawnGolem
 func GolemBaseNear(w BlockReader, x, y, z int32) bool {
 	for _, base := range golemBases {
 		_, _, _, found := findRows(w, x, y, z, base.rows, func(ch byte, state uint16) bool {

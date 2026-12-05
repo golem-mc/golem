@@ -14,7 +14,6 @@ func TestEndGatewayExitReadsAListOfInts(t *testing.T) {
 	}
 }
 
-// cellsReader is a BlockReader over a map; every other cell is air.
 type cellsReader map[[3]int32]uint16
 
 func (c cellsReader) BlockAt(x, y, z int32) uint16 { return c[[3]int32{x, y, z}] }

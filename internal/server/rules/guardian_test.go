@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// TestTheGuardiansLootRollsTheFishingTable: the guardians' rare pool rolls
-// vanilla's fishing/fish table, and the elder's wet sponge never fails a
-// player's kill. Seeded rolls, so the counts are the same every run.
-// vanilla: entities/guardian.json, entities/elder_guardian.json
 func TestTheGuardiansLootRollsTheFishingTable(t *testing.T) {
 	rng := rand.New(rand.NewSource(88))
 	sponges, fish, crystals := 0, 0, 0
@@ -35,8 +31,7 @@ func TestTheGuardiansLootRollsTheFishingTable(t *testing.T) {
 	if sponges != rolls {
 		t.Errorf("%d of %d player kills dropped a wet sponge, want all", sponges, rolls)
 	}
-	// 2.5% from the rare pool plus the cod entry of the common one: seeded, so
-	// the count only has to be nonzero to show the pool resolves.
+
 	if fish == 0 || crystals == 0 {
 		t.Errorf("%d fish and %d crystals in %d rolls, want both rolled", fish, crystals, rolls)
 	}

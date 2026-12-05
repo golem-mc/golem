@@ -7,16 +7,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// spreadMaxIterations bounds the relaxation loop. vanilla: SpreadPlayersCommand.MAX_ITERATION_COUNT
 const spreadMaxIterations = 10000
 
-// SpreadPoint is a spot on the horizontal plane /spreadplayers is placing an
-// entity at.
 type SpreadPoint struct{ X, Z float64 }
 
-// SpreadArea is the square a spread happens in and the floor it lands on.
-// MaxHeight is the highest block an entity may stand under; MinY the lowest
-// block of the dimension.
 type SpreadArea struct {
 	MinX, MinZ, MaxX, MaxZ float64
 	MaxHeight, MinY        int32
@@ -32,7 +26,6 @@ func (p *SpreadPoint) randomize(r *rand.Rand, a SpreadArea) {
 	p.Z = spreadNextDouble(r, a.MinZ, a.MaxZ)
 }
 
-// spreadNextDouble is Mth.nextDouble: min when the range is empty.
 func spreadNextDouble(r *rand.Rand, lo, hi float64) float64 {
 	if lo >= hi {
 		return lo
@@ -40,8 +33,6 @@ func spreadNextDouble(r *rand.Rand, lo, hi float64) float64 {
 	return r.Float64()*(hi-lo) + lo
 }
 
-// clamp pulls the point into the area, reporting whether it moved.
-// vanilla: SpreadPlayersCommand.Position.clamp
 func (p *SpreadPoint) clamp(a SpreadArea) bool {
 	changed := false
 	if p.X < a.MinX {
@@ -57,10 +48,6 @@ func (p *SpreadPoint) clamp(a SpreadArea) bool {
 	return changed
 }
 
-// SpreadY is the y an entity at the point stands at: the first block, going
-// down from above the ceiling, with two air blocks over it. The ceiling plus
-// one when the column has no such floor.
-// vanilla: SpreadPlayersCommand.Position.getSpawnY
 func SpreadY(w BlockReader, p SpreadPoint, a SpreadArea) int32 {
 	x, z := BlockOf(p.X), BlockOf(p.Z)
 	y := a.MaxHeight + 1
@@ -78,27 +65,17 @@ func SpreadY(w BlockReader, p SpreadPoint, a SpreadArea) int32 {
 	return a.MaxHeight + 1
 }
 
-// spreadSafe: the floor is below the ceiling, is not a liquid, and is in
-// entities_can_teleport_to (so not short grass, a flower, a carpet or a rail).
-// vanilla: SpreadPlayersCommand.Position.isSafe
 func spreadSafe(w BlockReader, p SpreadPoint, a SpreadArea) bool {
 	y := SpreadY(w, p, a) - 1
 	state := w.BlockAt(BlockOf(p.X), y, BlockOf(p.Z))
 	return y < a.MaxHeight && !spreadIsLiquid(state) && CanTeleportTo(state)
 }
 
-// spreadIsLiquid is BlockState.liquid(): the water, lava and bubble column
-// blocks (a waterlogged block is not one).
 func spreadIsLiquid(state uint16) bool {
 	b := registry.BlockOf(state)
 	return b == registry.BlockBubbleColumn || b.Type() == registry.BlockTypeLiquid
 }
 
-// SpreadPositions places count points inside the area, at least spread apart
-// where the space allows, each over a safe floor. It returns the points and the
-// smallest distance between two seen in the last pass; ok is false when the
-// iteration limit ran out first, with the points as they stood.
-// vanilla: SpreadPlayersCommand.createInitialPositions, spreadPositions
 func SpreadPositions(r *rand.Rand, w BlockReader, count int, spread float64, a SpreadArea) (points []SpreadPoint, minDistance float64, ok bool) {
 	points = make([]SpreadPoint, count)
 	for i := range points {
@@ -162,6 +139,4 @@ func SpreadPositions(r *rand.Rand, w BlockReader, count int, spread float64, a S
 	return points, minDistance, iteration < spreadMaxIterations
 }
 
-// SpreadDistance is SpreadPoint.dist for the callers that average the
-// closest neighbour of each point.
 func SpreadDistance(a, b SpreadPoint) float64 { return a.dist(b) }

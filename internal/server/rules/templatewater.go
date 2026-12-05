@@ -5,14 +5,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TemplateWater keeps the template's own fluid sources out of its fill pass.
-// vanilla: StructureTemplate.placeInWorld
 type TemplateWater struct {
 	sources map[[3]int32]bool
 	pending [][3]int32
 }
 
-// Placed records a source or tries to give a container the source it covered.
 func (f *TemplateWater) Placed(pos [3]int32, state, old uint16, waterlog func([3]int32)) {
 	if blocklogic.FluidOf(state).IsSource() {
 		if f.sources == nil {
@@ -32,9 +29,8 @@ func (f *TemplateWater) Placed(pos [3]int32, state, old uint16, waterlog func([3
 	}
 }
 
-// Fill gives the remaining cells a neighbouring source once all are placed.
 func (f *TemplateWater) Fill(w BlockReader, waterlog func([3]int32)) {
-	// vanilla: StructureTemplate.placeInWorld tries above, north, east, south, west.
+
 	order := [5][3]int32{{0, 1, 0}, {0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}}
 	for filled := true; filled && len(f.pending) > 0; {
 		filled = false
@@ -63,7 +59,6 @@ func (f *TemplateWater) Fill(w BlockReader, waterlog func([3]int32)) {
 	}
 }
 
-// IsLavaSource reports whether a block state is a lava source (level 0).
 func IsLavaSource(state uint16) bool {
 	f := blocklogic.FluidOf(state)
 	return f.Kind == blocklogic.FluidLava && f.IsSource()

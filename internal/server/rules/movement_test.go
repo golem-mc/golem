@@ -45,7 +45,7 @@ func TestMoveCheckJudge(t *testing.T) {
 		if m.Judge(step(1, 0, 6)).Refused {
 			t.Fatal("6 blocks refused")
 		}
-		// 144 squared is within two packets' 200.
+
 		if m.Judge(step(1, 6, 12)).Refused {
 			t.Fatal("12 blocks over two packets refused")
 		}

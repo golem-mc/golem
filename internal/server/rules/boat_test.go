@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBoatFluidSurfaceHeight checks the height a fluid cell's surface
-// rests a boat at, the shape the fluid engine's own clips read: a source's
-// and a falling column's eight ninths of the cell, a running flow's own
-// level thinned by, and the whole cell under the same fluid — water under
-// water, or waterlogged by water.
 func TestBoatFluidSurfaceHeight(t *testing.T) {
 	cases := []struct {
 		label, fluid, fluidProps, above, aboveProps string
@@ -39,9 +34,6 @@ func TestBoatFluidSurfaceHeight(t *testing.T) {
 	}
 }
 
-// spotWorld is the plainest world a placement can read of: the clip's
-// answer stated outright, the blocks set in a map, and the collision the
-// same cells-over-span the world's own check runs.
 type spotWorld struct {
 	hits   func() (x, y, z int32, liquid, hit bool)
 	blocks map[[3]int32]uint16
@@ -53,9 +45,6 @@ func (w spotWorld) ClipAnyFluid(ox, oy, oz, dx, dy, dz, reach float64) (int32, i
 
 func (w spotWorld) BlockAt(x, y, z int32) uint16 { return w.blocks[[3]int32{x, y, z}] }
 
-// BoxCollides is the plain collision the stub's cells carry: a cell whose
-// block has no collision shape is walked through, any other is a crossing —
-// the stone and the shape-less plants the cases set.
 func (w spotWorld) BoxCollides(minX, minY, minZ, maxX, maxY, maxZ float64) bool {
 	for cx := int32(math.Floor(minX)); cx <= int32(math.Floor(maxX)); cx++ {
 		for cy := int32(math.Floor(minY)); cy <= int32(math.Floor(maxY)); cy++ {
@@ -70,16 +59,10 @@ func (w spotWorld) BoxCollides(minX, minY, minZ, maxX, maxY, maxZ float64) bool 
 	return false
 }
 
-// TestABoatsDismountSpotStepsTheRiderOutOntoTheFloor checks where a
-// passenger steps off a boat: beside the hull along their own yaw, onto the
-// floor there, and back on top of the hull where the water under the step
-// leaves no floor.
-// vanilla: AbstractBoat.getDismountLocationForPassenger
 func TestABoatsDismountSpotStepsTheRiderOutOntoTheFloor(t *testing.T) {
 	const width, height = 0.6, 1.8
 	single := []DismountPose{{Dims: PlayerDimensions{Width: width, Height: height}}}
-	// A stone floor at y=59, the hull resting on its top: the step stands on
-	// the floor beside the hull, half the escape gap along yaw 0 (+Z).
+
 	land := spotWorld{
 		blocks: map[[3]int32]uint16{
 			{0, 59, 0}: stateOf(t, "minecraft:stone"),
@@ -101,8 +84,6 @@ func TestABoatsDismountSpotStepsTheRiderOutOntoTheFloor(t *testing.T) {
 		t.Errorf("the dismount stands at y=%v, want the floor's top 60", y)
 	}
 
-	// Water under the step leaves no floor, so the passenger comes back on
-	// top of the hull.
 	water := spotWorld{
 		blocks: map[[3]int32]uint16{{0, 60, 1}: stateOf(t, "minecraft:water")},
 	}
@@ -111,8 +92,6 @@ func TestABoatsDismountSpotStepsTheRiderOutOntoTheFloor(t *testing.T) {
 		t.Errorf("the dismount over the water stands at y=%v, want the hull's top %v", y, 60.5+BoatHeight)
 	}
 
-	// A water plant or a bubble column holds water too, so the step over one
-	// leaves no floor either.
 	for _, plant := range []string{
 		"minecraft:seagrass", "minecraft:tall_seagrass", "minecraft:kelp",
 		"minecraft:kelp_plant", "minecraft:bubble_column",

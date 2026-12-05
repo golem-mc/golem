@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestItemNameFollowsTheStacksOwnNameSources checks the potion effect keys,
-// the lodestone compass, the item_name and rarity components and a custom
-// name over both.
-// vanilla: ItemStack.getHoverName, ItemStack.getRarity, PotionContents.getName
 func TestItemNameFollowsTheStacksOwnNameSources(t *testing.T) {
 	stack := func(item string) protocol.ItemStack {
 		return protocol.ItemStack{ItemID: registry.MustItem(item), Count: 1}

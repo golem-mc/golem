@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBucketFluidSource checks the source read: water and lava at level 0,
-// nothing flowing, nothing else.
 func TestBucketFluidSource(t *testing.T) {
 	for _, tc := range []struct {
 		state uint16
@@ -25,8 +23,6 @@ func TestBucketFluidSource(t *testing.T) {
 	}
 }
 
-// TestBucketScoopTarget checks what the scoop leaves: air for a source, the
-// dry state for a waterlogged block, nothing for a dry one.
 func TestBucketScoopTarget(t *testing.T) {
 	lava := mustState(t, "minecraft:lava", map[string]string{"level": "0"})
 	if after, fluid, ok := BucketScoopTarget(lava); !ok || after != airState || fluid != registry.BlockLava {
