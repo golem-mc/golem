@@ -78,7 +78,6 @@ func TestPackNetherTypeSetsExecuteInScaleAndInfiniburn(t *testing.T) {
 		wantBurns bool
 	}{{"vanilla", false, 100, false}, {"overridden", true, 800, true}} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
 			servertest.LimitGeneration(t)
 			cfg := servertest.BlockTestConfig()
 			cfg.LevelName = t.TempDir()
@@ -90,6 +89,7 @@ func TestPackNetherTypeSetsExecuteInScaleAndInfiniburn(t *testing.T) {
 			srv, c := servertest.Join(t, cfg, "Voyager", servertest.OpsListing(t, "Voyager"))
 			c.ChatCommand("tp @s 800 80 8")
 			c.ChatCommand("execute in minecraft:the_nether run tp @s ~ 70 ~")
+			c.Settle()
 			servertest.PollUntil(t, servertest.ChunksSettledTimeout, func() bool {
 				pos := srv.PlayerPosition("Voyager")
 				return int(pos.X) == x && srv.ChunkLoadedInDimension(world.NetherName, int32(x), 8)
