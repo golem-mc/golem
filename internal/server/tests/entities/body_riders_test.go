@@ -383,8 +383,8 @@ func TestHangingAndShortLivedBodyRiders(t *testing.T) {
 		gone       int
 		snapX      string
 	}{
-		{"painting", `variant:"minecraft:kebab",facing:2b,`, 121, "2.5d"},
-		{"leash_knot", "", 121, "2.5d"},
+		{"painting", `variant:"minecraft:kebab",facing:2b,`, 121, "2.3d"},
+		{"leash_knot", "", 121, "2.3d"},
 		{"cushion", "", 121, ""},
 		{"evoker_fangs", "Warmup:100,", 0, ""},
 		{"eye_of_ender", "", 0, ""},
@@ -403,7 +403,7 @@ func TestHangingAndShortLivedBodyRiders(t *testing.T) {
 			if tc.snapX != "" {
 				got := srv.RunRconLine("data get entity @e[tag=rider,limit=1] Pos[0]")
 				if len(got) != 1 || len(got[0].With) < 2 || got[0].With[1].Plain() != tc.snapX {
-					t.Fatalf("%s Pos[0] = %v, want the block centre %s", tc.kind, plainFeedback(got), tc.snapX)
+					t.Fatalf("%s Pos[0] = %v, want the vehicle x %s", tc.kind, plainFeedback(got), tc.snapX)
 				}
 			}
 			if tc.gone > 0 {
