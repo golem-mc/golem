@@ -3513,6 +3513,9 @@ func (m *Mob) HurtByMobWith(amount float64, damageType registry.DamageType, sour
 	if soft {
 		return hurt
 	}
+	if push == nil {
+		fromX, fromZ = source.X, source.Z
+	}
 	m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
 	return hurt
 }
