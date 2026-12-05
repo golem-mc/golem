@@ -2,7 +2,6 @@ package server
 
 import (
 	"math"
-	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -37,8 +36,7 @@ type paintingEntity struct {
 
 	minX, minY, minZ, maxX, maxY, maxZ float64
 
-	checkInterval int
-	neighboursGen uint64
+	hangingCheck
 
 	invulnerable bool
 	bodyTrack[struct{}]
@@ -50,6 +48,14 @@ type paintingEntity struct {
 }
 
 var paintingTracker = trackedKind[*paintingEntity, struct{}]{
+	unlistOnKill: true,
+	setPos: func(_ *Server, p *paintingEntity, to player.Position) {
+		x, y, z := int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z))
+		p.x, p.y, p.z = x, y, z
+		p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ = rules.PaintingBox(x, y, z, p.dir, p.width, p.height)
+		p.Refile(entity.ChunkAt(paintingCentreX(p), paintingCentreZ(p)))
+		hangingChanged()
+	},
 	admitsType:  func(typ string) bool { return typ == paintingEntityID },
 	rangeChunks: registry.EntityTypePainting.Size().TrackingRange,
 	lock:        func(s *Server) *sync.Mutex { return &s.paintingsMu },
@@ -67,10 +73,6 @@ var paintingTracker = trackedKind[*paintingEntity, struct{}]{
 		return bodyPose{x: float64(p.x), y: float64(p.y), z: float64(p.z)}
 	},
 	pairing: paintingPairing,
-}
-
-func sendPainting(w *world.World, shown []outbound, watching []*client) {
-	sendPacketsToAll(w, watching, shown)
 }
 
 func newPainting(id int32, identity uuid.UUID, w *world.World, x, y, z, dir, variant, width, height int32) *paintingEntity {
@@ -173,7 +175,7 @@ func (s *Server) hangPaintingWhere(w *world.World, x, y, z, dir int32, stack pro
 			}
 		}
 	}
-	s.registerPaintingLocked(p)
+	paintingTracker.enlistLocked(s, p)
 	watching := paintingTracker.showLocked(p, watchers)
 	tell := paintingTellOf(p)
 	shown := paintingPairing(p)
@@ -181,7 +183,7 @@ func (s *Server) hangPaintingWhere(w *world.World, x, y, z, dir int32, stack pro
 	s.paintingsMu.Unlock()
 	s.mu.RUnlock()
 
-	sendPainting(w, shown, watching)
+	sendPacketsToAll(w, watching, shown)
 	return tell, true
 }
 
@@ -202,27 +204,8 @@ func (s *Server) summonPainting(w *world.World, x, y, z float64, tag nbt.Compoun
 	if s.summonDuplicate(p.uuid) {
 		return nil, command.ErrDuplicateUUID
 	}
-	s.registerPainting(p)
+	paintingTracker.register(s, p)
 	return p, nil
-}
-
-func (s *Server) registerPainting(p *paintingEntity) {
-	s.mu.RLock()
-	watchers := s.trackingWatchersLocked()
-
-	s.paintingsMu.Lock()
-	s.registerPaintingLocked(p)
-	watching := paintingTracker.showLocked(p, watchers)
-	shown := paintingPairing(p)
-	s.paintingsMu.Unlock()
-	s.mu.RUnlock()
-
-	sendPainting(p.w, shown, watching)
-}
-
-func (s *Server) registerPaintingLocked(p *paintingEntity) {
-	s.paintings = append(s.paintings, p)
-	paintingTracker.file(s, p)
 }
 
 var hangingGen atomic.Uint64
@@ -305,7 +288,7 @@ func (c *client) placePainting(hand, x, y, z, face int32) (handled bool, err err
 func (c *client) attackPainting(target int32) bool {
 	s := c.srv
 	s.paintingsMu.Lock()
-	p := s.paintingByIDLocked(c.theWorld(), target)
+	p := paintingTracker.byIDLocked(s, c.theWorld(), target)
 	if p == nil {
 		s.paintingsMu.Unlock()
 		return false
@@ -320,7 +303,7 @@ func (c *client) attackPainting(target int32) bool {
 	var tell paintingTell
 	if inReach && !refused {
 		tell = paintingTellOf(p)
-		if !s.removePaintingAsked(p, removedByEntity(c.player.UUID)) {
+		if !removeHangingAsked(s, &paintingTracker, p, removedByEntity(c.player.UUID)) {
 			return true
 		}
 	} else {
@@ -334,42 +317,6 @@ func (c *client) attackPainting(target int32) bool {
 		s.breakPaintingTail(tell, creative)
 	}
 	return true
-}
-
-func (s *Server) paintingByIDLocked(w *world.World, id int32) *paintingEntity {
-	for _, p := range s.paintings {
-		if p.id == id && p.w == w {
-			return p
-		}
-	}
-	return nil
-}
-
-func (s *Server) unlistPaintingLocked(p *paintingEntity) {
-	paintingTracker.unfile(p)
-	s.paintings = slices.DeleteFunc(s.paintings, func(o *paintingEntity) bool { return o == p })
-}
-
-func (s *Server) removePaintingLocked(p *paintingEntity) {
-	s.unlistPaintingLocked(p)
-	s.entityDestroyed(p.uuid)
-}
-
-func (s *Server) killPainting(p *paintingEntity) {
-	s.paintingsMu.Lock()
-	s.removePaintingLocked(p)
-	s.paintingsMu.Unlock()
-	s.broadcastWorld(p.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{p.id}))
-}
-
-func (s *Server) teleportPainting(p *paintingEntity, to player.Position, by string) {
-	x, y, z := int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z))
-	paintingTracker.teleport(s, p, func() {
-		p.x, p.y, p.z = x, y, z
-		p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ = rules.PaintingBox(x, y, z, p.dir, p.width, p.height)
-		p.Refile(entity.ChunkAt(paintingCentreX(p), paintingCentreZ(p)))
-		hangingChanged()
-	})
 }
 
 func (s *Server) paintingTwinAt(p *paintingEntity, to *dimension, pos player.Position) *paintingEntity {
@@ -410,7 +357,7 @@ type paintingHit struct {
 
 func (s *Server) hitPainting(hit paintingHit) bool {
 	s.paintingsMu.Lock()
-	p := s.paintingByIDLocked(hit.w, hit.paintingID)
+	p := paintingTracker.byIDLocked(s, hit.w, hit.paintingID)
 	if p == nil {
 		s.paintingsMu.Unlock()
 		return true
@@ -424,7 +371,7 @@ func (s *Server) hitPainting(hit paintingHit) bool {
 	if hit.arrow != nil {
 		by = removedByEntity(hit.arrow.ownerUUID)
 	}
-	if !s.removePaintingAsked(p, by) {
+	if !removeHangingAsked(s, &paintingTracker, p, by) {
 		return false
 	}
 	s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
@@ -477,41 +424,6 @@ func (s *Server) snapshotPaintingsLocked(reach *thrownReach) paintingSnapshot {
 	}
 	sortSlivers(reach, snap.byWorld)
 	return snap
-}
-
-func (s *Server) pollPaintings() {
-	s.lockTick(&s.paintingsMu)
-	s.lockTick(&s.framesMu)
-	var doomed []*paintingEntity
-	var tells []paintingTell
-	for _, p := range s.paintings {
-		p.checkInterval++
-		if p.checkInterval <= 100 {
-			continue
-		}
-		p.checkInterval = 0
-		var others []*paintingEntity
-		var frames []*frameEntity
-		gen := hangingGen.Load()
-		if p.neighboursGen != gen {
-			others, frames = s.hangingNear(p.w, p.minX, p.minZ, p.maxX, p.maxZ)
-			others = slices.DeleteFunc(others, func(o *paintingEntity) bool { return o == p })
-		}
-		if paintingSurvives(p.w, p.x, p.y, p.z, p.dir, p.width, p.height, others, frames) {
-			p.neighboursGen = gen
-		} else {
-			doomed = append(doomed, p)
-			tells = append(tells, paintingTellOf(p))
-		}
-	}
-	s.unlockTick(&s.framesMu)
-	s.unlockTick(&s.paintingsMu)
-	for i, p := range doomed {
-		s.paintingsMu.Lock()
-		if s.removePaintingAsked(p, hangingRemover{}) {
-			s.breakPaintingTail(tells[i], false)
-		}
-	}
 }
 
 func paintingPairing(p *paintingEntity) []outbound {
@@ -617,6 +529,6 @@ func paintingCentreY(p *paintingEntity) float64 { return (p.minY + p.maxY) / 2 }
 func paintingCentreZ(p *paintingEntity) float64 { return (p.minZ + p.maxZ) / 2 }
 
 func (s *Server) tickPaintings() {
-	s.pollPaintings()
+	pollHanging(s, &paintingHanging)
 	paintingTracker.frozenPass(s, s.trackingWatchers())
 }

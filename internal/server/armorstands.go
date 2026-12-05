@@ -42,6 +42,10 @@ type armorStandEntity struct {
 }
 
 var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
+	before:           func(s *Server, ent *armorStandEntity) { s.stopSeatRiding(ent) },
+	setDead:          func(ent *armorStandEntity) { ent.stand.Dead = true },
+	hasDead:          func(s *Server) *bool { return &s.standHasDead },
+	unlistOnKill:     true,
 	trackWorldChunks: true,
 	admitsType:       func(typ string) bool { return typ == armorStandEntityID },
 	steppedPath:      true,
@@ -72,23 +76,6 @@ func (s *Server) newArmorStandEntity(w *world.World, x, y, z float64) *armorStan
 		w:     w,
 		uuid:  uuid.New(),
 	}
-}
-
-func (s *Server) registerArmorStand(ent *armorStandEntity) { standTracker.register(s, ent) }
-
-func (s *Server) removeArmorStandLocked(ent *armorStandEntity) {
-	standTracker.unfile(ent)
-	s.armorStands = slices.DeleteFunc(s.armorStands, func(o *armorStandEntity) bool { return o == ent })
-	s.entityDestroyed(ent.uuid)
-}
-
-func (s *Server) armorStandByIDLocked(w *world.World, id int32) *armorStandEntity {
-	for _, ent := range s.armorStands {
-		if ent.stand.ID == id && ent.w == w {
-			return ent
-		}
-	}
-	return nil
 }
 
 // Read before taking projectile locks.
@@ -218,7 +205,7 @@ type standRam struct {
 func (s *Server) ramStand(r standRam) {
 	s.armorStandsMu.Lock()
 	defer s.armorStandsMu.Unlock()
-	if ent := s.armorStandByIDLocked(r.w, r.id); ent != nil && !ent.stand.Dead {
+	if ent := standTracker.byIDLocked(s, r.w, r.id); ent != nil && !ent.stand.Dead {
 		ent.stand.KnockbackAlong(r.yaw, r.push, standKnockbackScale(ent.stand))
 	}
 }
@@ -335,7 +322,7 @@ func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err e
 	ent.stand.Yaw = entity.ArmorStandPlacementYaw(c.player.Position().Yaw)
 	c.srv.applyArmorStandItemData(ent, stack)
 	c.useSwing = swingPredicted
-	c.srv.registerArmorStand(ent)
+	standTracker.register(c.srv, ent)
 	if !c.srv.bodySpawned(ent.uuid, plugin.SpawnDefault) {
 		return true, nil
 	}
@@ -460,7 +447,7 @@ func (s *Server) applyArmorStandItemData(ent *armorStandEntity, stack protocol.I
 func (c *client) attackArmorStand(target int32) bool {
 	s := c.srv
 	s.armorStandsMu.Lock()
-	ent := s.armorStandByIDLocked(c.theWorld(), target)
+	ent := standTracker.byIDLocked(s, c.theWorld(), target)
 	if ent == nil {
 		s.armorStandsMu.Unlock()
 		return false
@@ -481,7 +468,7 @@ func (c *client) attackArmorStand(target int32) bool {
 		s.armorStandsMu.Unlock()
 		_, ok := s.askNonlivingDamage(c.theWorld(), id, meleeDamageType(held), &damageCause{entityID: c.player.EntityID}, 1)
 		s.armorStandsMu.Lock()
-		if !ok || s.armorStandByIDLocked(c.theWorld(), target) != ent {
+		if !ok || standTracker.byIDLocked(s, c.theWorld(), target) != ent {
 			s.armorStandsMu.Unlock()
 			return true
 		}
@@ -494,7 +481,7 @@ func (c *client) attackArmorStand(target int32) bool {
 	var shake []byte
 	switch outcome {
 	case entity.PunchBroke:
-		s.removeArmorStandLocked(ent)
+		standTracker.removeLocked(s, ent)
 	case entity.PunchShaken:
 		shake = entityEventPayload(ent.stand.ID, protocol.EntityStatusArmorStandShake)
 	}
@@ -569,7 +556,7 @@ func (c *client) sweepStands(yaw float64, reaches func(ent *armorStandEntity) bo
 		}
 		switch ent.stand.Punch(now, creative) {
 		case entity.PunchBroke:
-			s.removeArmorStandLocked(ent)
+			standTracker.removeLocked(s, ent)
 			broke = append(broke, ent)
 		case entity.PunchShaken:
 			shaken = append(shaken, ent.stand.ID)
@@ -601,7 +588,7 @@ func (c *client) useOnArmorStand(target int32, hand int32, ox, oy, oz float64) (
 	asked := false
 again:
 	s.armorStandsMu.Lock()
-	ent := s.armorStandByIDLocked(c.theWorld(), target)
+	ent := standTracker.byIDLocked(s, c.theWorld(), target)
 	if ent == nil {
 		s.armorStandsMu.Unlock()
 		return false, nil
@@ -696,7 +683,7 @@ type arrowStandHit struct {
 
 func (s *Server) arrowHitArmorStand(hit arrowStandHit) (landed, refused bool) {
 	s.armorStandsMu.Lock()
-	ent := s.armorStandByIDLocked(hit.w, hit.standID)
+	ent := standTracker.byIDLocked(s, hit.w, hit.standID)
 	if ent == nil {
 		s.armorStandsMu.Unlock()
 		return false, false
@@ -727,12 +714,12 @@ func (s *Server) arrowHitArmorStand(hit arrowStandHit) (landed, refused bool) {
 			s.armorStandsMu.Unlock()
 			return false, true
 		}
-		if s.armorStandByIDLocked(hit.w, hit.standID) != ent {
+		if standTracker.byIDLocked(s, hit.w, hit.standID) != ent {
 			s.armorStandsMu.Unlock()
 			return false, false
 		}
 	}
-	s.removeArmorStandLocked(ent)
+	standTracker.removeLocked(s, ent)
 	s.armorStandsMu.Unlock()
 	brk := armorStandBreak{particles: true}
 	if !hit.dropless {
@@ -986,7 +973,7 @@ type armorStandPortalTravel struct {
 }
 
 func (s *Server) finishArmorStandTravel(ent *armorStandEntity, kind rules.PortalKind, watchers []uuid.UUID) {
-	standTracker.crossPortal(s, ent, kind, s.registerArmorStand, func(to *world.World, at player.Position) (*armorStandEntity, bool) {
+	standTracker.crossPortal(s, ent, kind, func(b *armorStandEntity) { standTracker.register(s, b) }, func(to *world.World, at player.Position) (*armorStandEntity, bool) {
 		twin := armorStandOfTag(s, to, armorStandTag(ent).Entries())
 		if twin == nil {
 			return nil, false
@@ -1015,20 +1002,9 @@ func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compo
 		return nil, command.ErrDuplicateUUID
 	}
 	ent.spawnReason = spawnReasonCode(reason)
-	s.registerArmorStand(ent)
+	standTracker.register(s, ent)
 	s.bodySpawned(ent.uuid, reason)
 	return ent, nil
-}
-
-func (s *Server) killArmorStand(ent *armorStandEntity) {
-	s.stopSeatRiding(ent)
-	s.armorStandsMu.Lock()
-	ent.stand.Dead = true
-	s.standHasDead = true
-	s.removeArmorStandLocked(ent)
-	s.armorStandsMu.Unlock()
-	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities,
-		removeEntitiesPayload([]int32{ent.stand.ID}))
 }
 
 // Hold the stands lock while saving a registered stand.
@@ -1063,7 +1039,7 @@ func logTeleported(kind string, to player.Position, by string, extra ...any) {
 func (c *client) nameArmorStand(target int32, held protocol.ItemStack) bool {
 	s := c.srv
 	s.armorStandsMu.Lock()
-	ent := s.armorStandByIDLocked(c.theWorld(), target)
+	ent := standTracker.byIDLocked(s, c.theWorld(), target)
 	if ent == nil || !c.armorStandWithinReach(ent, false) {
 		s.armorStandsMu.Unlock()
 		return false

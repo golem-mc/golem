@@ -401,19 +401,10 @@ func (s *Server) teleportProtectedMannequin(w *world.World, p *mannequinProtecti
 	return to
 }
 
-func (s *Server) mannequinByIDLocked(w *world.World, id int32) *mannequinEntity {
-	for _, ent := range s.mannequins {
-		if ent.mannequin.ID == id && ent.w == w && !ent.mannequin.Dead {
-			return ent
-		}
-	}
-	return nil
-}
-
 func (c *client) attackMannequin(target int32) bool {
 	s := c.srv
 	s.mannequinsMu.Lock()
-	ent := s.mannequinByIDLocked(c.theWorld(), target)
+	ent := mannequinTracker.byIDLocked(s, c.theWorld(), target)
 	if ent == nil {
 		s.mannequinsMu.Unlock()
 		return false
@@ -577,7 +568,7 @@ func mannequinEquipmentNow(m *entity.Mannequin) [protocol.EquipSaddle + 1]protoc
 func (c *client) nameMannequin(target int32, held protocol.ItemStack) bool {
 	s := c.srv
 	s.mannequinsMu.Lock()
-	ent := s.mannequinByIDLocked(c.theWorld(), target)
+	ent := mannequinTracker.byIDLocked(s, c.theWorld(), target)
 	if ent == nil {
 		s.mannequinsMu.Unlock()
 		return false

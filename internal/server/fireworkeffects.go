@@ -121,7 +121,7 @@ func (s *Server) burstArmorStands(bursts []fireworkBurst) {
 		}
 	}
 	for _, ent := range goneStands {
-		s.removeArmorStandLocked(ent)
+		standTracker.removeLocked(s, ent)
 	}
 	s.armorStandsMu.Unlock()
 	for _, ent := range goneStands {

@@ -23,7 +23,7 @@ func (s *Server) spawnOminousItemSpawner(w *world.World, stack protocol.ItemStac
 		return
 	}
 	ent.age = -1
-	s.registerFixture(ent)
+	fixtureTracker.register(s, ent)
 }
 
 func (s *Server) tickOminousItemSpawners() {
@@ -45,7 +45,7 @@ func (s *Server) tickOminousItemSpawners() {
 		}
 		if int64(ent.age) >= after {
 			s.dropOminousItem(ent)
-			s.killFixture(ent)
+			fixtureTracker.kill(s, ent)
 		}
 	}
 }

@@ -407,11 +407,11 @@ func (s *Server) blastHanging(b blast, in *blastInputs, fx *blastEffects) {
 		by := removedByBlast(b)
 		gone = slices.DeleteFunc(gone, func(p *paintingEntity) bool { return !s.askHangingBreak(p.uuid, by) })
 		s.paintingsMu.Lock()
-		gone = slices.DeleteFunc(gone, func(p *paintingEntity) bool { return s.paintingByIDLocked(b.w, p.id) != p })
+		gone = slices.DeleteFunc(gone, func(p *paintingEntity) bool { return paintingTracker.byIDLocked(s, b.w, p.id) != p })
 	}
 	for _, p := range gone {
 		fx.paintings = append(fx.paintings, paintingTellOf(p))
-		s.removePaintingLocked(p)
+		paintingTracker.removeLocked(s, p)
 	}
 	s.paintingsMu.Unlock()
 
@@ -429,11 +429,11 @@ func (s *Server) blastHanging(b blast, in *blastInputs, fx *blastEffects) {
 		by := removedByBlast(b)
 		goneFrames = slices.DeleteFunc(goneFrames, func(f *frameEntity) bool { return !s.askHangingBreak(f.uuid, by) })
 		s.framesMu.Lock()
-		goneFrames = slices.DeleteFunc(goneFrames, func(f *frameEntity) bool { return s.frameByIDLocked(b.w, f.id) != f })
+		goneFrames = slices.DeleteFunc(goneFrames, func(f *frameEntity) bool { return frameTracker.byIDLocked(s, b.w, f.id) != f })
 	}
 	for _, f := range goneFrames {
 		fx.frames = append(fx.frames, frameTellOf(f))
-		s.removeFrameLocked(f)
+		frameTracker.removeLocked(s, f)
 	}
 	s.framesMu.Unlock()
 
@@ -482,10 +482,10 @@ func (s *Server) blastStands(b blast, in *blastInputs, fx *blastEffects) {
 		s.armorStandsMu.Unlock()
 		fx.stands = askBlastBodies(s, b, fx.stands, func(e *armorStandEntity) uuid.UUID { return e.uuid })
 		s.armorStandsMu.Lock()
-		fx.stands = slices.DeleteFunc(fx.stands, func(e *armorStandEntity) bool { return s.armorStandByIDLocked(b.w, e.stand.ID) != e })
+		fx.stands = slices.DeleteFunc(fx.stands, func(e *armorStandEntity) bool { return standTracker.byIDLocked(s, b.w, e.stand.ID) != e })
 	}
 	for _, ent := range fx.stands {
-		s.removeArmorStandLocked(ent)
+		standTracker.removeLocked(s, ent)
 	}
 }
 

@@ -108,7 +108,7 @@ func BenchmarkRegisterUnseenFirework(b *testing.B) {
 	rocket := s.newFirework(w, stack, 0.5, 70, 0.5, 0, uuid.Nil, 0)
 	b.ReportAllocs()
 	for b.Loop() {
-		s.registerFirework(rocket)
+		fireworkTracker.register(s, rocket)
 		fireworkTracker.unfile(rocket)
 		s.fireworks = s.fireworks[:0]
 	}

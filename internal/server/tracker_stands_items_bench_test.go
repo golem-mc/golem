@@ -29,7 +29,7 @@ func spawnBenchItems(b *testing.B, s *Server, w *world.World) {
 func spawnBenchStands(s *Server, w *world.World) {
 	for i := range trackerBenchBodies {
 		x, z := trackerBenchSpot(i)
-		s.registerArmorStand(s.newArmorStandEntity(w, x, float64(world.GroundLevel), z))
+		standTracker.register(s, s.newArmorStandEntity(w, x, float64(world.GroundLevel), z))
 	}
 }
 

@@ -598,7 +598,7 @@ func minecartLeashHolder(it *minecartEntity) entity.LeashHolder {
 
 func (s *Server) leashLetGo(w *world.World, id, holder int32) {
 	s.broadcastWorld(w, protocol.IDPlaySetEntityLink, leashLinkPayload(id, 0))
-	if knot := s.knotByEntityID(w, holder); knot != nil {
+	if knot := knotTracker.byID(s, w, holder); knot != nil {
 		s.discardEmptiedKnot(knot)
 	}
 }
@@ -1092,7 +1092,7 @@ func (s *Server) breakBoat(br boatBreak) {
 	if br.leashHolder != 0 {
 		s.dropLeadItem(br.w, br.x, br.y, br.z)
 		s.broadcastWorld(br.w, protocol.IDPlaySetEntityLink, leashLinkPayload(br.id, 0))
-		if knot := s.knotByEntityID(br.w, br.leashHolder); knot != nil {
+		if knot := knotTracker.byID(s, br.w, br.leashHolder); knot != nil {
 			s.discardEmptiedKnot(knot)
 		}
 	}
@@ -1635,17 +1635,6 @@ func (s *Server) mobTookOverBoat(old, next *mobEntity) (*boatEntity, []int32) {
 	return it, ids
 }
 
-func (s *Server) boatByEntityID(w *world.World, id int32) *boatEntity {
-	s.boatsMu.Lock()
-	defer s.boatsMu.Unlock()
-	for _, it := range s.boats {
-		if it.w == w && it.boat.ID == id && !it.boat.Dead {
-			return it
-		}
-	}
-	return nil
-}
-
 func (c *client) useOnBoat(it *boatEntity, hand int32, sneaking bool) error {
 	pos := c.player.Position()
 	c.srv.boatsMu.Lock()
@@ -1755,7 +1744,7 @@ func (c *client) leashBoat(it *boatEntity, hand int32) (handled bool, err error)
 		}
 	}
 	if left != 0 {
-		if knot := s.knotByEntityID(w, left); knot != nil {
+		if knot := knotTracker.byID(s, w, left); knot != nil {
 			s.discardEmptiedKnot(knot)
 		}
 	}
@@ -1998,7 +1987,7 @@ func vehicleMovePayload(pos player.Position) []byte {
 }
 
 func (c *client) attackBoat(target int32) {
-	it := c.srv.boatByEntityID(c.theWorld(), target)
+	it := boatTracker.byID(c.srv, c.theWorld(), target)
 	if it == nil || c.vehicle.Load() == it {
 		return
 	}
@@ -2092,7 +2081,7 @@ func (s *Server) boatHurt(it *boatEntity, damage float64, damageType registry.Da
 }
 
 func (s *Server) boatProjectileHit(blow boatProjectileBlow) bool {
-	it := s.boatByEntityID(blow.w, blow.boatID)
+	it := boatTracker.byID(s, blow.w, blow.boatID)
 	if it == nil {
 		return s.minecartProjectileHit(blow)
 	}

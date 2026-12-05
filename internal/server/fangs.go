@@ -2,7 +2,6 @@ package server
 
 import (
 	"math"
-	"slices"
 	"sync"
 
 	"github.com/google/uuid"
@@ -421,14 +420,4 @@ func (s *Server) fangsSnapshot(it *fangsEntity, q *entityQuery) *entitySnapshot 
 		e.setCustomName(it.custom.tag())
 	}
 	return e
-}
-
-func (s *Server) killFangs(it *fangsEntity) {
-	s.fangs.mu.Lock()
-	it.fangs.Dead = true
-	fangsTracker.unfile(it)
-	s.fangs.list = slices.DeleteFunc(s.fangs.list, func(o *fangsEntity) bool { return o == it })
-	s.fangs.mu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{it.fangs.ID}))
 }

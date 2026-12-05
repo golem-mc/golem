@@ -135,7 +135,7 @@ func BenchmarkDragonRitual(b *testing.B) {
 			s.endCrystalsMu.Lock()
 			for _, c := range s.endCrystals {
 				if c.crystal.Invulnerable {
-					s.removeEndCrystalLocked(c)
+					endCrystalTracker.removeLocked(s, c)
 				}
 			}
 			s.endCrystalsMu.Unlock()

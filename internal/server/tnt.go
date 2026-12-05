@@ -39,6 +39,15 @@ type tntEntity struct {
 }
 
 var tntTracker = trackedKind[*tntEntity, int]{
+	setDead: func(it *tntEntity) { it.tnt.Dead = true },
+	hasDead: func(s *Server) *bool { return &s.tntHasDead },
+	label:   "primed tnt",
+	setPos: func(_ *Server, it *tntEntity, to player.Position) {
+		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
+		it.tnt.SetPos(to.X, to.Y, to.Z)
+		it.tnt.VX, it.tnt.VY, it.tnt.VZ = 0, 0, 0
+		it.usedPortal = true
+	},
 	trackWorldChunks: true,
 
 	admitsType:       func(typ string) bool { return typ == tntEntityID },
@@ -352,7 +361,7 @@ func (s *Server) spawnTNT(w *world.World, x, y, z float64, fuse int, ownerID int
 		return nil
 	}
 	slog.Debug("primed tnt lit", "fuse", fuse, "by", ownerName)
-	s.registerTNT(it)
+	tntTracker.register(s, it)
 	return it
 }
 
@@ -375,8 +384,6 @@ func (s *Server) newTNTEntity(w *world.World, x, y, z float64, fuse int, ownerID
 		ownerUUID: ownerUUID,
 	}
 }
-
-func (s *Server) registerTNT(it *tntEntity) { tntTracker.register(s, it) }
 
 func tntPairing(it *tntEntity) []outbound {
 	return it.seatPairing(spawnAndMetadata(tntSpawnPayload(it), tntMetadataPayload(it)))
@@ -452,26 +459,6 @@ func tntSpawnPayload(it *tntEntity) []byte {
 	})
 }
 
-func (s *Server) killTNT(it *tntEntity) {
-	s.tntMu.Lock()
-	it.tnt.Dead = true
-	s.tntHasDead = true
-	s.tntMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-		removeEntitiesPayload([]int32{it.tnt.ID}))
-}
-
-func (s *Server) teleportTNT(it *tntEntity, to player.Position, by string) {
-	tntTracker.teleport(s, it, func() {
-		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
-		it.tnt.SetPos(to.X, to.Y, to.Z)
-		it.tnt.VX, it.tnt.VY, it.tnt.VZ = 0, 0, 0
-		it.usedPortal = true
-	})
-	logTeleported("primed tnt", to, by)
-}
-
 func (s *Server) tntTwinAt(it *tntEntity, to *dimension, pos player.Position) *tntEntity {
 	twin := tntOfTag(s, to.w, tntTag(it).Entries())
 	if twin == nil {
@@ -492,7 +479,7 @@ func (s *Server) finishTNTTravel(it *tntEntity, kind rules.PortalKind) {
 		}
 		return func() {
 			twin.tnt.OwnerID = s.resolveOwner(twin.ownerUUID)
-			s.registerTNT(twin)
+			tntTracker.register(s, twin)
 			slog.Debug("primed tnt travelled through a portal",
 				"to", to.name, "x", twin.tnt.X, "y", twin.tnt.Y, "z", twin.tnt.Z)
 		}

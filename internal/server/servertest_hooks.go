@@ -2130,7 +2130,7 @@ func (s *Server) MinecartLit(id int32) (lit, ok bool) {
 func (s *Server) ObserveCartBlasts(fn func(radius float64)) { s.tntCartBlastSeam = fn }
 
 func (s *Server) HurtMinecart(id int32, damage float64, ignites bool) bool {
-	it := s.minecartByEntityID(s.world, id)
+	it := minecartTracker.byID(s, s.world, id)
 	if it == nil {
 		return false
 	}
@@ -2479,7 +2479,7 @@ func (s *Server) SpawnEyeEntity(x, y, z, vx, vy, vz float64) TestTrackedBody {
 	e := entity.NewEyeOfEnder(s.nextEntity(), x, y, z)
 	e.VX, e.VY, e.VZ = vx, vy, vz
 	ent := &eyeEntity{eye: e, w: s.world, uuid: uuid.New(), stack: stack}
-	s.registerEye(ent)
+	eyeTracker.register(s, ent)
 	return TestTrackedBody{ID: e.ID, UUID: ent.uuid}
 }
 
@@ -2546,7 +2546,7 @@ func (s *Server) SpawnFireworkStackAtAngle(stack protocol.ItemStack, x, y, z, vx
 	it := s.newFirework(s.world, stack, x, y, z, 0, uuid.Nil, 0)
 	it.rocket.VX, it.rocket.VY, it.rocket.VZ = vx, vy, vz
 	it.rocket.Restore(0, lifetime, true, true)
-	s.registerFirework(it)
+	fireworkTracker.register(s, it)
 	return TestTrackedBody{ID: it.rocket.ID, UUID: it.uuid}
 }
 
@@ -2554,7 +2554,7 @@ func (s *Server) SpawnBobberEntity(x, y, z float64) TestTrackedBody {
 	id := s.nextEntity()
 	hook := entity.NewBobber(id, x, y, z, 0, 0, 0, s.entitySeed(id), 0, 0)
 	it := newBobberEntity(hook, s.world, uuid.Nil)
-	s.registerBobber(it)
+	bobberTracker.register(s, it)
 	return TestTrackedBody{ID: hook.ID, UUID: it.uuid}
 }
 
@@ -2622,19 +2622,19 @@ func (s *Server) SpawnKnotEntity(x, y, z int32) TestTrackedBody {
 func (s *Server) SpawnPaintingEntity(x, y, z, variant int32) TestTrackedBody {
 	painting, _ := paintingCandidate(variant)
 	p := newPainting(s.nextEntity(), uuid.New(), s.world, x, y, z, 3, variant, painting.Width, painting.Height)
-	s.registerPainting(p)
+	paintingTracker.register(s, p)
 	return TestTrackedBody{ID: p.id, UUID: p.uuid}
 }
 
 func (s *Server) SpawnFrameEntity(x, y, z int32) TestTrackedBody {
 	f := newFrame(s.nextEntity(), uuid.New(), s.world, x, y, z, 3, false)
-	s.registerFrame(f)
+	frameTracker.register(s, f)
 	return TestTrackedBody{ID: f.id, UUID: f.uuid}
 }
 
 func (s *Server) SpawnGlowFrameEntity(x, y, z int32) TestTrackedBody {
 	f := newFrame(s.nextEntity(), uuid.New(), s.world, x, y, z, 3, true)
-	s.registerFrame(f)
+	frameTracker.register(s, f)
 	return TestTrackedBody{ID: f.id, UUID: f.uuid}
 }
 

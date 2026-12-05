@@ -146,12 +146,8 @@ func (s *Server) spawnBolt(w *world.World, x, y, z float64, visualOnly bool, cau
 	if !s.lightningAllowed(w, it.uuid, cause) {
 		return nil
 	}
-	s.registerBolt(it)
-	return it
-}
-
-func (s *Server) registerBolt(it *boltEntity) {
 	boltTracker.register(s, it)
+	return it
 }
 
 type boltEffect struct {
@@ -570,15 +566,6 @@ func (s *Server) boltSnapshot(it *boltEntity, q *entityQuery) *entitySnapshot {
 		e.setCustomName(it.custom.tag())
 	}
 	return e
-}
-
-func (s *Server) killBolt(it *boltEntity) {
-	s.boltMu.Lock()
-	boltTracker.unfile(it)
-	s.bolts = slices.DeleteFunc(s.bolts, func(o *boltEntity) bool { return o == it })
-	s.boltMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{it.bolt.ID}))
 }
 
 func (s *Server) chargeCreepers(w *world.World, creepers []*mobEntity) {

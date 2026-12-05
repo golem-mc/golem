@@ -37,7 +37,7 @@ func BenchmarkLaunchFireworkWatched(b *testing.B) {
 		x, z := trackerBenchSpot(0)
 		reset := func() {
 			for _, it := range append([]*fireworkEntity(nil), s.fireworks...) {
-				s.killFirework(it)
+				fireworkTracker.kill(s, it)
 			}
 			for _, c := range s.clients {
 				c.out.queue, c.out.queued = c.out.queue[:0], 0

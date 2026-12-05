@@ -639,17 +639,6 @@ func (s *Server) minecartTwinAt(src *minecartEntity, to *dimension, pos player.P
 	return twin
 }
 
-func (s *Server) minecartByEntityID(w *world.World, id int32) *minecartEntity {
-	s.minecartsMu.Lock()
-	defer s.minecartsMu.Unlock()
-	for _, it := range s.minecarts {
-		if it.w == w && it.cart.ID == id && !it.cart.Dead {
-			return it
-		}
-	}
-	return nil
-}
-
 func (s *Server) minecartSnapshots(reach *thrownReach) (byWorld map[*world.World][]entity.ArrowTarget, ids map[int32]bool, roots map[int32]int32) {
 	s.minecartsMu.Lock()
 	defer s.minecartsMu.Unlock()
@@ -675,7 +664,7 @@ func (s *Server) minecartSnapshots(reach *thrownReach) (byWorld map[*world.World
 }
 
 func (s *Server) minecartProjectileHit(blow boatProjectileBlow) bool {
-	it := s.minecartByEntityID(blow.w, blow.boatID)
+	it := minecartTracker.byID(s, blow.w, blow.boatID)
 	if it == nil {
 		return false
 	}
@@ -910,7 +899,7 @@ func (c *client) stepOffMinecart(x, y, z float64, dx, dz int32) {
 }
 
 func (c *client) attackMinecart(target int32) {
-	it := c.srv.minecartByEntityID(c.theWorld(), target)
+	it := minecartTracker.byID(c.srv, c.theWorld(), target)
 	if it == nil || c.minecart.Load() == it {
 		return
 	}

@@ -23,7 +23,7 @@ func BenchmarkTickMapsDistantFrames(b *testing.B) {
 			for i := range count {
 				f := newFrame(s.nextEntity(), uuid.New(), w, int32(4096+i), world.GroundLevel+1, 0, protocol.FaceSouth, false)
 				f.setItem(stack)
-				s.registerFrame(f)
+				frameTracker.register(s, f)
 			}
 			for _, c := range s.clients {
 				c.player.Inventory(func(inv *player.Inventory) { inv.Slots[9] = stack })

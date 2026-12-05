@@ -743,7 +743,7 @@ func (s *Server) collectItemsToPush(w *world.World, sh bodyShove) []func() {
 		func(it *itemEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.item.BlastBox() },
 		func(it *itemEntity, sh bodyShove) func() {
 			to := player.Position{X: it.item.X + sh.dx, Y: it.item.Y - entity.ItemHalfSize + sh.dy, Z: it.item.Z + sh.dz}
-			return func() { s.teleportItem(it, to, "push") }
+			return func() { itemTracker.teleportTo(s, it, to, "push") }
 		})
 }
 
@@ -753,7 +753,7 @@ func (s *Server) collectOrbsToPush(w *world.World, sh bodyShove) []func() {
 		func(it *orbEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.orb.BlastBox() },
 		func(it *orbEntity, sh bodyShove) func() {
 			to := player.Position{X: it.orb.X + sh.dx, Y: it.orb.Y + sh.dy, Z: it.orb.Z + sh.dz}
-			return func() { s.teleportOrb(it, to, "push") }
+			return func() { orbTracker.teleportTo(s, it, to, "push") }
 		})
 }
 
@@ -763,7 +763,7 @@ func (s *Server) collectArrowsToPush(w *world.World, sh bodyShove) []func() {
 		func(it *arrowEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.arrow.BlastBox() },
 		func(it *arrowEntity, sh bodyShove) func() {
 			to := player.Position{X: it.arrow.X + sh.dx, Y: it.arrow.Y + sh.dy, Z: it.arrow.Z + sh.dz}
-			return func() { s.teleportArrow(it, to, "push") }
+			return func() { arrowTracker.teleportTo(s, it, to, "push") }
 		})
 }
 
@@ -787,7 +787,7 @@ func (s *Server) collectTNTsToPush(w *world.World, sh bodyShove) []func() {
 		func(it *tntEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.tnt.BlastBox() },
 		func(it *tntEntity, sh bodyShove) func() {
 			to := player.Position{X: it.tnt.X + sh.dx, Y: it.tnt.Y + sh.dy, Z: it.tnt.Z + sh.dz}
-			return func() { s.teleportTNT(it, to, "push") }
+			return func() { tntTracker.teleportTo(s, it, to, "push") }
 		})
 }
 
@@ -797,7 +797,7 @@ func (s *Server) collectFallingsToPush(w *world.World, sh bodyShove) []func() {
 		func(it *fallingEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.fb.BlastBox() },
 		func(it *fallingEntity, sh bodyShove) func() {
 			to := player.Position{X: it.fb.X + sh.dx, Y: it.fb.Y + sh.dy, Z: it.fb.Z + sh.dz}
-			return func() { s.teleportFallingBlock(it, to, "push") }
+			return func() { fallingTracker.teleportTo(s, it, to, "push") }
 		})
 }
 

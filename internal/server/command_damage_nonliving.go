@@ -43,7 +43,7 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 			s.endCrystalsMu.Unlock()
 			return false
 		}
-		s.removeEndCrystalLocked(ref)
+		endCrystalTracker.removeLocked(s, ref)
 		s.endCrystalsMu.Unlock()
 		var causeID int32
 		var causeUUID uuid.UUID
@@ -137,7 +137,7 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 		s.orbHasDead = s.orbHasDead || dead
 		s.orbsMu.Unlock()
 		if dead {
-			s.killOrb(ref)
+			orbTracker.kill(s, ref)
 		}
 		return landed
 	case *thrownEntity:
@@ -167,7 +167,7 @@ func (s *Server) damageArmorStand(ref *armorStandEntity, damageType registry.Dam
 	dead := stand.Dead
 	var metadata []byte
 	if dead {
-		s.removeArmorStandLocked(ref)
+		standTracker.removeLocked(s, ref)
 	} else if health != stand.Health || fire != stand.FireTicks {
 		metadata = armorStandMetadataPayload(ref, true)
 		markArmorStandMetadata(ref)

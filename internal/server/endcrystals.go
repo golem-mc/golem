@@ -35,6 +35,11 @@ type endCrystalEntity struct {
 }
 
 var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
+	setPos: func(_ *Server, ent *endCrystalEntity, to player.Position) {
+		ent.crystal.SetPos(to.X, to.Y, to.Z)
+		ent.look.yaw, ent.look.pitch = to.Yaw, to.Pitch
+	},
+	unlisted:         func(_ *Server, ent *endCrystalEntity) { ent.crystal.Dead = true },
 	admitsType:       func(typ string) bool { return typ == endCrystalEntityID },
 	invalidatePiston: func(dim *dimension) { dim.pistons.endCrystals.built = false },
 	pistonBit:        pistonEndCrystals,
@@ -127,22 +132,6 @@ func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 func (s *Server) registerEndCrystal(ent *endCrystalEntity) {
 	ent.fight = s.dragonFightOf(ent.w)
 	endCrystalTracker.register(s, ent)
-}
-
-func (s *Server) endCrystalByIDLocked(w *world.World, id int32) *endCrystalEntity {
-	for _, ent := range s.endCrystals {
-		if ent.crystal.ID == id && ent.w == w && !ent.crystal.Dead {
-			return ent
-		}
-	}
-	return nil
-}
-
-func (s *Server) removeEndCrystalLocked(ent *endCrystalEntity) {
-	ent.crystal.Dead = true
-	endCrystalTracker.unfile(ent)
-	s.endCrystals = slices.DeleteFunc(s.endCrystals, func(o *endCrystalEntity) bool { return o == ent })
-	s.entityDestroyed(ent.uuid)
 }
 
 func (s *Server) tickEndCrystals() {
@@ -356,7 +345,7 @@ type crystalProjectileHit struct {
 func (s *Server) projectileHitEndCrystal(hit crystalProjectileHit) (landed, refused bool) {
 	if s.entityDamageListened() {
 		s.endCrystalsMu.Lock()
-		ent := s.endCrystalByIDLocked(hit.w, hit.crystalID)
+		ent := endCrystalTracker.byIDLocked(s, hit.w, hit.crystalID)
 		var id uuid.UUID
 		if ent != nil {
 			id = ent.uuid
@@ -370,7 +359,7 @@ func (s *Server) projectileHitEndCrystal(hit crystalProjectileHit) (landed, refu
 		}
 	}
 	s.endCrystalsMu.Lock()
-	ent := s.endCrystalByIDLocked(hit.w, hit.crystalID)
+	ent := endCrystalTracker.byIDLocked(s, hit.w, hit.crystalID)
 	if ent == nil {
 		s.endCrystalsMu.Unlock()
 		return false, false
@@ -379,7 +368,7 @@ func (s *Server) projectileHitEndCrystal(hit crystalProjectileHit) (landed, refu
 		s.endCrystalsMu.Unlock()
 		return false, true
 	}
-	s.removeEndCrystalLocked(ent)
+	endCrystalTracker.removeLocked(s, ent)
 	s.endCrystalsMu.Unlock()
 	s.destroyEndCrystal(ent, hit.ownerID)
 	s.explodeEndCrystal(ent, hit.ownerID, "", hit.ownerUUID)
@@ -389,7 +378,7 @@ func (s *Server) projectileHitEndCrystal(hit crystalProjectileHit) (landed, refu
 func (c *client) attackEndCrystal(target int32) bool {
 	s := c.srv
 	s.endCrystalsMu.Lock()
-	ent := s.endCrystalByIDLocked(c.theWorld(), target)
+	ent := endCrystalTracker.byIDLocked(s, c.theWorld(), target)
 	if ent == nil {
 		s.endCrystalsMu.Unlock()
 		return false
@@ -416,7 +405,7 @@ func (c *client) attackEndCrystal(target int32) bool {
 	magic := (rules.EnchantedDamage(held, &ctx, plain) - plain) * strength
 	falling := c.canCriticalAttack(false)
 	s.endCrystalsMu.Lock()
-	if ent = s.endCrystalByIDLocked(c.theWorld(), target); ent == nil {
+	if ent = endCrystalTracker.byIDLocked(s, c.theWorld(), target); ent == nil {
 		s.endCrystalsMu.Unlock()
 		return true
 	}
@@ -431,12 +420,12 @@ func (c *client) attackEndCrystal(target int32) bool {
 			return true
 		}
 		s.endCrystalsMu.Lock()
-		if ent = s.endCrystalByIDLocked(c.theWorld(), target); ent == nil {
+		if ent = endCrystalTracker.byIDLocked(s, c.theWorld(), target); ent == nil {
 			s.endCrystalsMu.Unlock()
 			return true
 		}
 	}
-	s.removeEndCrystalLocked(ent)
+	endCrystalTracker.removeLocked(s, ent)
 	s.endCrystalsMu.Unlock()
 	// Feedback broadcasts under s.mu, so it runs after endCrystalsMu is released.
 	fx := c.blowFeedback(held, strength, falling, magic)
@@ -501,7 +490,7 @@ func (s *Server) blastEndCrystals(b blast, in *blastInputs) []*endCrystalEntity 
 	}
 	if !s.entityDamageListened() {
 		for _, ent := range gone {
-			s.removeEndCrystalLocked(ent)
+			endCrystalTracker.removeLocked(s, ent)
 		}
 		s.endCrystalsMu.Unlock()
 		return gone
@@ -512,7 +501,7 @@ func (s *Server) blastEndCrystals(b blast, in *blastInputs) []*endCrystalEntity 
 	defer s.endCrystalsMu.Unlock()
 	gone = slices.DeleteFunc(gone, func(ent *endCrystalEntity) bool { return ent.crystal.Dead })
 	for _, ent := range gone {
-		s.removeEndCrystalLocked(ent)
+		endCrystalTracker.removeLocked(s, ent)
 	}
 	return gone
 }
@@ -585,16 +574,9 @@ func (s *Server) killEndCrystal(ent *endCrystalEntity) {
 		s.endCrystalsMu.Unlock()
 		return
 	}
-	s.removeEndCrystalLocked(ent)
+	endCrystalTracker.removeLocked(s, ent)
 	s.endCrystalsMu.Unlock()
 	s.destroyEndCrystal(ent, 0)
-}
-
-func (s *Server) teleportEndCrystal(ent *endCrystalEntity, to player.Position, by string) {
-	endCrystalTracker.teleport(s, ent, func() {
-		ent.crystal.SetPos(to.X, to.Y, to.Z)
-		ent.look.yaw, ent.look.pitch = to.Yaw, to.Pitch
-	})
 }
 
 func (s *Server) gatewayMoveEndCrystal(ent *endCrystalEntity, to player.Position) {

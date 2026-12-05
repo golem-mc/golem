@@ -17,7 +17,7 @@ func BenchmarkSweepDeparting(b *testing.B) {
 			stack := protocol.ItemStack{ItemID: int32(registry.ItemStone), Count: 1}
 			for range count {
 				s.spawnItem(w, stack, 4, world.GroundLevel, 4, 0, 0, 0, 0)
-				s.registerTNT(s.newTNTEntity(w, 4, world.GroundLevel, 4, 80, 0, uuid.Nil, false))
+				tntTracker.register(s, s.newTNTEntity(w, 4, world.GroundLevel, 4, 80, 0, uuid.Nil, false))
 			}
 			if len(s.items) != count || len(s.tnts) != count {
 				b.Fatal("missing benchmark entities")

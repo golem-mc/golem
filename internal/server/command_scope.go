@@ -1377,7 +1377,7 @@ func (ws worldScope) SummonOrb(x, y, z float64, value int, noGravity bool, tag n
 	it.orb.Value = value
 	it.orb.NoGravity = noGravity
 	it.sentVX, it.sentVY, it.sentVZ = it.orb.VX, it.orb.VY, it.orb.VZ
-	ws.srv.registerOrb(it)
+	orbTracker.register(ws.srv, it)
 	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("orb summoned", "value", value, "x", x, "y", y, "z", z)
 	return it.orb.ID, it.uuid, nil
@@ -1401,7 +1401,7 @@ func (ws worldScope) SummonTNT(x, y, z float64, fuse int, noGravity bool, tag nb
 	it.tnt.Fuse = fuse
 	it.tnt.NoGravity = noGravity
 	it.tnt.OwnerID = ws.srv.resolveOwner(it.ownerUUID)
-	ws.srv.registerTNT(it)
+	tntTracker.register(ws.srv, it)
 	ws.standRiders(it.uuid, x, y, z, tag, riders)
 	ws.logSummon("tnt summoned", "x", x, "y", y, "z", z, "fuse", fuse)
 	return it.tnt.ID, it.uuid, nil

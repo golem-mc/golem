@@ -57,6 +57,19 @@ type itemEntity struct {
 }
 
 var itemTracker = trackedKind[*itemEntity, struct{}]{
+	setDead: func(it *itemEntity) { it.item.Dead, it.killed = true, true },
+	hasDead: func(s *Server) *bool { return &s.itemHasDead },
+	label:   "item",
+	setPos: func(s *Server, it *itemEntity, to player.Position) {
+		was := itemSectionOf(it)
+		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
+		s.reorderIfSectionChanged(it, itemSectionOf(it) != was)
+		it.item.VX, it.item.VY, it.item.VZ = 0, 0, 0
+		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
+		if s.itemCols != nil {
+			s.itemCols.add(it)
+		}
+	},
 	trackWorldChunks: true,
 
 	admitsType:       func(typ string) bool { return typ == itemEntityID },
@@ -874,7 +887,7 @@ func (c *client) throwFromHand(stack protocol.ItemStack, restore func()) {
 	it := c.dropItem(stack, nil, false, entity.ThrownPickupDelay, c.player.UUID, gated)
 	if gated {
 		if !c.pluginDrop(it) {
-			c.srv.killItem(it)
+			itemTracker.kill(c.srv, it)
 			restore()
 			return
 		}
@@ -1334,31 +1347,6 @@ func (s *Server) extinguishPitch() float32 {
 func candleExtinguishSound(x, y, z float64) []byte {
 	return soundEffectIDAt(registry.SoundBlockCandleExtinguish, protocol.SoundCategoryBlock,
 		x+0.5, y+0.5, z+0.5, 1.0, 1.0)
-}
-
-func (s *Server) killItem(it *itemEntity) {
-	s.itemsMu.Lock()
-	it.item.Dead = true
-	s.itemHasDead = true
-	it.killed = true
-	s.itemsMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-		removeEntitiesPayload([]int32{it.item.ID}))
-}
-
-func (s *Server) teleportItem(it *itemEntity, to player.Position, by string) {
-	itemTracker.teleport(s, it, func() {
-		was := itemSectionOf(it)
-		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
-		s.reorderIfSectionChanged(it, itemSectionOf(it) != was)
-		it.item.VX, it.item.VY, it.item.VZ = 0, 0, 0
-		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
-		if s.itemCols != nil {
-			s.itemCols.add(it)
-		}
-	})
-	logTeleported("item", to, by)
 }
 
 // Hold the item lock while saving a registered item.

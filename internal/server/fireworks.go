@@ -44,6 +44,13 @@ type fireworkEntity struct {
 }
 
 var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
+	unlistOnKill: true,
+	isHeld:       func(it *fireworkEntity) bool { return it.held },
+	label:        "firework",
+	setPos: func(_ *Server, it *fireworkEntity, to player.Position) {
+		it.rocket.SetPos(to.X, to.Y, to.Z)
+		it.rocket.VX, it.rocket.VY, it.rocket.VZ = 0, 0, 0
+	},
 	invalidatePiston: func(dim *dimension) { dim.pistons.fireworks.built = false },
 	pistonBit:        pistonFireworks,
 	admitsType:       func(typ string) bool { return typ == fireworkEntityID },
@@ -210,31 +217,8 @@ func applyFireworkTag(it *fireworkEntity, compound nbt.Compound) {
 	rocket.TicksFrozen = ticksFrozenOfTag(compound)
 }
 
-func (s *Server) registerFirework(it *fireworkEntity) { fireworkTracker.register(s, it) }
-
 func fireworkPairing(it *fireworkEntity) []outbound {
 	return spawnAndMetadata(fireworkSpawnPayload(it), fireworkMetadataPayload(it))
-}
-
-func (s *Server) killFirework(it *fireworkEntity) {
-	s.fireworksMu.Lock()
-	fireworkTracker.unfile(it)
-	s.fireworks = slices.DeleteFunc(s.fireworks, func(o *fireworkEntity) bool { return o == it })
-	held := it.held
-	s.fireworksMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	if !held {
-		s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-			removeEntitiesPayload([]int32{it.rocket.ID}))
-	}
-}
-
-func (s *Server) teleportFirework(it *fireworkEntity, to player.Position, by string) {
-	fireworkTracker.teleport(s, it, func() {
-		it.rocket.SetPos(to.X, to.Y, to.Z)
-		it.rocket.VX, it.rocket.VY, it.rocket.VZ = 0, 0, 0
-	})
-	logTeleported("firework", to, by)
 }
 
 type fireworkPortalTravel struct {
@@ -243,7 +227,7 @@ type fireworkPortalTravel struct {
 }
 
 func (s *Server) finishFireworkTravel(it *fireworkEntity, kind rules.PortalKind) {
-	fireworkTracker.crossPortal(s, it, kind, s.registerFirework, func(to *world.World, at player.Position) (*fireworkEntity, bool) {
+	fireworkTracker.crossPortal(s, it, kind, func(b *fireworkEntity) { fireworkTracker.register(s, b) }, func(to *world.World, at player.Position) (*fireworkEntity, bool) {
 		return s.fireworkTwinAt(it, s.dimensionOfWorld(to), at), true
 	}, nil)
 }

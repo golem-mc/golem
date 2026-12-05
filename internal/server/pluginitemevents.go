@@ -187,6 +187,6 @@ func (s *Server) askMobDrop(mob uuid.UUID, it *itemEntity) {
 	e := &plugin.EntityDropItemEvent{Entity: pendingMob{id: mob}, Item: item}
 	r.Fire(e)
 	if e.Cancelled() {
-		s.killItem(it)
+		itemTracker.kill(s, it)
 	}
 }

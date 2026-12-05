@@ -343,7 +343,7 @@ func (s *Server) collectItemsPistonPush(dim *dimension, pp *world.PistonPush) []
 			return pistonBodyState{pistonBoxOf(b.BlastBox()), b.OnGround, b.VX, b.VY, b.VZ}
 		},
 		func(it *itemEntity, vx, vy, vz float64) { it.item.VX, it.item.VY, it.item.VZ = vx, vy, vz },
-		(*Server).teleportItem)
+		itemTracker.teleportTo)
 }
 
 type pistonBodyState struct {
@@ -395,7 +395,7 @@ func (s *Server) collectOrbsPistonPush(dim *dimension, pp *world.PistonPush) []f
 			return pistonBodyState{pistonBoxOf(b.BlastBox()), b.OnGround, b.VX, b.VY, b.VZ}
 		},
 		func(it *orbEntity, vx, vy, vz float64) { it.orb.VX, it.orb.VY, it.orb.VZ = vx, vy, vz },
-		(*Server).teleportOrb)
+		orbTracker.teleportTo)
 }
 
 func (s *Server) collectArrowsPistonPush(dim *dimension, pp *world.PistonPush) []func() {
@@ -409,7 +409,7 @@ func (s *Server) collectArrowsPistonPush(dim *dimension, pp *world.PistonPush) [
 			to := player.Position{X: it.arrow.X + m.dx, Y: it.arrow.Y + m.dy, Z: it.arrow.Z + m.dz}
 			return keepVelocity(&s.arrowsMu, pp.Dir, m, it.arrow.VX, it.arrow.VY, it.arrow.VZ,
 				func(vx, vy, vz float64) { it.arrow.VX, it.arrow.VY, it.arrow.VZ = vx, vy, vz },
-				func() { s.teleportArrow(it, to, "piston") })
+				func() { arrowTracker.teleportTo(s, it, to, "piston") })
 		})
 }
 
@@ -421,7 +421,7 @@ func (s *Server) collectTNTsPistonPush(dim *dimension, pp *world.PistonPush) []f
 			return pistonBodyState{pistonBoxOf(b.BlastBox()), b.OnGround, b.VX, b.VY, b.VZ}
 		},
 		func(it *tntEntity, vx, vy, vz float64) { it.tnt.VX, it.tnt.VY, it.tnt.VZ = vx, vy, vz },
-		(*Server).teleportTNT)
+		tntTracker.teleportTo)
 }
 
 func (s *Server) collectFallingsPistonPush(dim *dimension, pp *world.PistonPush) []func() {
@@ -432,7 +432,7 @@ func (s *Server) collectFallingsPistonPush(dim *dimension, pp *world.PistonPush)
 			return pistonBodyState{pistonBoxOf(b.BlastBox()), b.OnGround, b.VX, b.VY, b.VZ}
 		},
 		func(it *fallingEntity, vx, vy, vz float64) { it.fb.VX, it.fb.VY, it.fb.VZ = vx, vy, vz },
-		(*Server).teleportFallingBlock)
+		fallingTracker.teleportTo)
 }
 
 func (s *Server) collectBoatsPistonPush(dim *dimension, pp *world.PistonPush) []func() {

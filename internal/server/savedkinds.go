@@ -288,12 +288,12 @@ func init() {
 		afterLoad: func(s *Server, it *thrownEntity) { it.throwable.OwnerID = s.resolveOwner(it.ownerUUID) },
 	})
 	clouds := savedOf(&cloudTracker, savedSpec[*cloudEntity]{
-		ofTag: (*Server).cloudOfTag, tag: cloudTag, show: (*Server).registerCloud, keepDead: true,
+		ofTag: (*Server).cloudOfTag, tag: cloudTag, show: cloudTracker.register, keepDead: true,
 		summonable: true,
 		summonOf:   func(s *Server, w *world.World, c nbt.Compound) *cloudEntity { return s.buildCloudOfTag(w, c, false) },
 	})
 	fireworks := savedOf(&fireworkTracker, savedSpec[*fireworkEntity]{
-		ofTag: (*Server).fireworkOfTag, tag: fireworkTag, show: (*Server).registerFirework, keepDead: true,
+		ofTag: (*Server).fireworkOfTag, tag: fireworkTag, show: fireworkTracker.register, keepDead: true,
 		summonable: true,
 		afterLoad: func(s *Server, it *fireworkEntity) {
 			it.ownerID = s.resolveOwner(it.ownerUUID)
@@ -301,18 +301,18 @@ func init() {
 		},
 	})
 	eyes := savedOf(&eyeTracker, savedSpec[*eyeEntity]{
-		ofTag: (*Server).eyeOfTag, tag: eyeTag, show: (*Server).registerEye, keepDead: true, summonable: true,
+		ofTag: (*Server).eyeOfTag, tag: eyeTag, show: eyeTracker.register, keepDead: true, summonable: true,
 	})
 	fangs := savedOf(&fangsTracker, savedSpec[*fangsEntity]{
 		ofTag: (*Server).fangsOfTag, tag: fangsTag, show: (*Server).registerFangs, keepDead: true, summonable: true,
 	})
 	bolts := savedOf(&boltTracker, savedSpec[*boltEntity]{})
 	orbs := savedOf(&orbTracker, savedSpec[*orbEntity]{
-		ofTag: orbOfTag, tag: orbTag, show: (*Server).registerOrb,
+		ofTag: orbOfTag, tag: orbTag, show: orbTracker.register,
 		hasDead: func(s *Server) *bool { return &s.orbHasDead },
 	})
 	tnts := savedOf(&tntTracker, savedSpec[*tntEntity]{
-		ofTag: tntOfTag, tag: tntTag, show: (*Server).registerTNT, loadsOrigin: true,
+		ofTag: tntOfTag, tag: tntTag, show: tntTracker.register, loadsOrigin: true,
 		hasDead:   func(s *Server) *bool { return &s.tntHasDead },
 		afterLoad: func(s *Server, it *tntEntity) { it.tnt.OwnerID = s.resolveOwner(it.ownerUUID) },
 	})
@@ -321,11 +321,11 @@ func init() {
 		hasDead: func(s *Server) *bool { return &s.fallingHasDead },
 	})
 	paintings := savedOf(&paintingTracker, savedSpec[*paintingEntity]{
-		ofTag: paintingOfTag, tag: paintingTag, show: (*Server).registerPainting,
+		ofTag: paintingOfTag, tag: paintingTag, show: paintingTracker.register,
 	})
 	frames := savedOf(&frameTracker, savedSpec[*frameEntity]{
-		ofTag: frameOfTag, tag: frameTag, show: (*Server).registerFrame,
-		restore: (*Server).registerFrameLocked, leave: (*Server).removeFrameCellsLocked,
+		ofTag: frameOfTag, tag: frameTag, show: frameTracker.register,
+		restore: frameTracker.enlistLocked, leave: (*Server).removeFrameCellsLocked,
 	})
 	boats := savedOf(&boatTracker, savedSpec[*boatEntity]{
 		ofTag: boatOfTag, tag: boatTag, show: (*Server).registerBoat, keepDead: true, loadsOrigin: true,
@@ -335,7 +335,7 @@ func init() {
 		keep: func(it *minecartEntity) bool { return len(it.passengers) > 0 || it.boarding },
 	})
 	stands := savedOf(&standTracker, savedSpec[*armorStandEntity]{
-		ofTag: armorStandOfTag, tag: armorStandTag, show: (*Server).registerArmorStand, loadsOrigin: true,
+		ofTag: armorStandOfTag, tag: armorStandTag, show: standTracker.register, loadsOrigin: true,
 		seated: true, hasDead: func(s *Server) *bool { return &s.standHasDead },
 	})
 	crystals := savedOf(&endCrystalTracker, savedSpec[*endCrystalEntity]{
@@ -345,7 +345,7 @@ func init() {
 		ofTag: mannequinOfTag, tag: mannequinTag, show: (*Server).registerMannequin, summonable: true, seated: true,
 	})
 	fixtures := savedOf(&fixtureTracker, savedSpec[*fixtureEntity]{
-		ofTag: fixtureOfTag, gone: func(it *fixtureEntity) bool { return it.dead }, tag: fixtureTag, show: (*Server).registerFixture, seated: true,
+		ofTag: fixtureOfTag, gone: func(it *fixtureEntity) bool { return it.dead }, tag: fixtureTag, show: fixtureTracker.register, seated: true,
 	})
 	savedKinds = []savedKind{items, arrows, thrown, clouds, fireworks, eyes, fangs, bolts, orbs, tnts, fallings,
 		paintings, frames, boats, minecarts, stands, crystals, mannequins, fixtures}

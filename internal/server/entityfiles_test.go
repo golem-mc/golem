@@ -61,7 +61,7 @@ func TestDepartingEntitiesDistinguishWorldsAtSameChunk(t *testing.T) {
 	}
 	newTNT := func(w *world.World) *tntEntity {
 		it := s.newTNTEntity(w, 4, world.GroundLevel, 4, 80, 0, uuid.Nil, false)
-		s.registerTNT(it)
+		tntTracker.register(s, it)
 		return it
 	}
 	kept := newTNT(overworld)

@@ -50,6 +50,14 @@ type arrowEntity struct {
 }
 
 var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
+	label: "arrow",
+	setPos: func(_ *Server, it *arrowEntity, to player.Position) {
+		it.arrow.SetPos(to.X, to.Y, to.Z)
+		it.arrow.VX, it.arrow.VY, it.arrow.VZ = 0, 0, 0
+	},
+	setDead:          func(it *arrowEntity) { it.arrow.Dead = true },
+	hasDead:          func(s *Server) *bool { return &s.arrowHasDead },
+	isHeld:           func(it *arrowEntity) bool { return it.held },
 	trackWorldChunks: true,
 
 	admitsType: func(typ string) bool {
@@ -757,31 +765,10 @@ func projectileUnhittable(c *client) bool {
 	return c.player.GameMode() == protocol.GameModeSpectator
 }
 
-func (s *Server) killArrow(it *arrowEntity) {
-	s.arrowsMu.Lock()
-	it.arrow.Dead = true
-	s.arrowHasDead = true
-	held := it.held
-	s.arrowsMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	if !held {
-		s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-			removeEntitiesPayload([]int32{it.arrow.ID}))
-	}
-}
-
 func (s *Server) spendArrow(it *arrowEntity) {
 	if !it.piercingHit {
-		s.killArrow(it)
+		arrowTracker.kill(s, it)
 	}
-}
-
-func (s *Server) teleportArrow(it *arrowEntity, to player.Position, by string) {
-	arrowTracker.teleport(s, it, func() {
-		it.arrow.SetPos(to.X, to.Y, to.Z)
-		it.arrow.VX, it.arrow.VY, it.arrow.VZ = 0, 0, 0
-	})
-	logTeleported("arrow", to, by)
 }
 
 // Hold the arrow lock while saving a registered arrow.

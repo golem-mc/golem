@@ -41,8 +41,7 @@ type frameEntity struct {
 
 	order uint64 // registration order survives refiling across chunks
 
-	checkInterval int
-	neighboursGen uint64
+	hangingCheck
 	bodyTrack[struct{}]
 
 	tags nbt.StringSet
@@ -52,6 +51,11 @@ type frameEntity struct {
 }
 
 var frameTracker = trackedKind[*frameEntity, struct{}]{
+	unlistOnKill: true,
+	unlisted:     (*Server).removeFrameCellsLocked,
+	setPos: func(s *Server, f *frameEntity, to player.Position) {
+		s.rehangFrameLocked(f, int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z)), f.dir)
+	},
 	admitsType:  func(typ string) bool { return typ == frameEntityID || typ == glowFrameEntityID },
 	rangeChunks: registry.EntityTypeItemFrame.Size().TrackingRange,
 	lock:        func(s *Server) *sync.Mutex { return &s.framesMu },
@@ -59,12 +63,17 @@ var frameTracker = trackedKind[*frameEntity, struct{}]{
 	chunks:      func(s *Server) *entity.ChunkIndex[*frameEntity] { return &s.frameChunks },
 	filing:      func(it *frameEntity) *entity.Filing { return &it.Filing },
 	uuid:        func(it *frameEntity) uuid.UUID { return it.uuid },
-	listed:      func(*Server, *frameEntity) { hangingChanged() },
-	anchor:      func(it *frameEntity) (float64, float64) { return frameCentreX(it), frameCentreZ(it) },
-	track:       func(f *frameEntity) *bodyTrack[struct{}] { return &f.bodyTrack },
-	world:       func(f *frameEntity) *world.World { return f.w },
-	id:          func(f *frameEntity) int32 { return f.id },
-	dead:        func(*frameEntity) bool { return false },
+	listed: func(s *Server, f *frameEntity) {
+		s.frameOrder++
+		f.order = s.frameOrder
+		s.addFrameCellsLocked(f)
+		hangingChanged()
+	},
+	anchor: func(it *frameEntity) (float64, float64) { return frameCentreX(it), frameCentreZ(it) },
+	track:  func(f *frameEntity) *bodyTrack[struct{}] { return &f.bodyTrack },
+	world:  func(f *frameEntity) *world.World { return f.w },
+	id:     func(f *frameEntity) int32 { return f.id },
+	dead:   func(*frameEntity) bool { return false },
 	pose: func(f *frameEntity) bodyPose {
 		return bodyPose{x: float64(f.x), y: float64(f.y), z: float64(f.z)}
 	},
@@ -217,7 +226,7 @@ func (s *Server) hangFrame(w *world.World, x, y, z, dir int32, glow bool, stack 
 		s.mu.RUnlock()
 		return frameTell{}, false
 	}
-	s.registerFrameLocked(f)
+	frameTracker.enlistLocked(s, f)
 	watching := frameTracker.showLocked(f, watchers)
 	tell := frameTellOf(f)
 	shown := framePairing(f)
@@ -225,7 +234,7 @@ func (s *Server) hangFrame(w *world.World, x, y, z, dir int32, glow bool, stack 
 	s.paintingsMu.Unlock()
 	s.mu.RUnlock()
 
-	sendFrame(w, shown, watching)
+	sendPacketsToAll(w, watching, shown)
 	return tell, true
 }
 
@@ -246,30 +255,8 @@ func (s *Server) summonFrame(w *world.World, name string, x, y, z float64, tag n
 	if s.summonDuplicate(f.uuid) {
 		return nil, command.ErrDuplicateUUID
 	}
-	s.registerFrame(f)
+	frameTracker.register(s, f)
 	return f, nil
-}
-
-func (s *Server) registerFrame(f *frameEntity) {
-	s.mu.RLock()
-	watchers := s.trackingWatchersLocked()
-
-	s.framesMu.Lock()
-	s.registerFrameLocked(f)
-	watching := frameTracker.showLocked(f, watchers)
-	shown := framePairing(f)
-	s.framesMu.Unlock()
-	s.mu.RUnlock()
-
-	sendFrame(f.w, shown, watching)
-}
-
-func (s *Server) registerFrameLocked(f *frameEntity) {
-	s.frameOrder++
-	f.order = s.frameOrder
-	s.frames = append(s.frames, f)
-	frameTracker.file(s, f)
-	s.addFrameCellsLocked(f)
 }
 
 func (s *Server) addFrameCellsLocked(f *frameEntity) {
@@ -285,17 +272,6 @@ func (s *Server) rehangFrameLocked(f *frameEntity, x, y, z, dir int32) {
 	s.addFrameCellsLocked(f)
 }
 
-func (s *Server) unlistFrameLocked(f *frameEntity) {
-	frameTracker.unfile(f)
-	s.frames = slices.DeleteFunc(s.frames, func(o *frameEntity) bool { return o == f })
-	s.removeFrameCellsLocked(f)
-}
-
-func (s *Server) removeFrameLocked(f *frameEntity) {
-	s.unlistFrameLocked(f)
-	s.entityDestroyed(f.uuid)
-}
-
 func (s *Server) removeFrameCellsLocked(f *frameEntity) {
 	for _, cell := range f.cells {
 		key := frameCell{w: f.w, x: cell[0], y: cell[1], z: cell[2]}
@@ -307,18 +283,6 @@ func (s *Server) removeFrameCellsLocked(f *frameEntity) {
 	}
 }
 
-func (s *Server) killFrame(f *frameEntity) {
-	s.framesMu.Lock()
-	s.removeFrameLocked(f)
-	s.framesMu.Unlock()
-	s.broadcastWorld(f.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{f.id}))
-}
-
-func (s *Server) teleportFrame(f *frameEntity, to player.Position, by string) {
-	x, y, z := int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z))
-	frameTracker.teleport(s, f, func() { s.rehangFrameLocked(f, x, y, z, f.dir) })
-}
-
 // Hold the frames lock while copying a registered frame.
 func (s *Server) frameTwinAt(f *frameEntity, to *dimension, pos player.Position) *frameEntity {
 	tag := frameTag(f)
@@ -326,28 +290,8 @@ func (s *Server) frameTwinAt(f *frameEntity, to *dimension, pos player.Position)
 	return frameOfTag(s, to.w, tag.Entries())
 }
 
-func (s *Server) frameByIDLocked(w *world.World, id int32) *frameEntity {
-	for _, f := range s.frames {
-		if f.id == id && f.w == w {
-			return f
-		}
-	}
-	return nil
-}
-
-// This field is read before taking the frame lock.
-func (s *Server) frameByEntityID(w *world.World, id int32) *frameEntity {
-	s.framesMu.Lock()
-	defer s.framesMu.Unlock()
-	return s.frameByIDLocked(w, id)
-}
-
 func frameSees(f *frameEntity, x, z float64, chunkRadius int32, pct int) bool {
 	return inTrackingRange(x, z, float64(f.x), float64(f.z), frameTracker.rangeChunks, pct, chunkRadius)
-}
-
-func sendFrame(w *world.World, shown []outbound, watching []*client) {
-	sendPacketsToAll(w, watching, shown)
 }
 
 func (c *client) placeItemFrame(hand, x, y, z, face int32) (handled bool, err error) {
@@ -393,7 +337,7 @@ func (c *client) useItemFrame(target, hand int32) error {
 	s := c.srv
 	held := c.heldItem(hand)
 	s.framesMu.Lock()
-	f := s.frameByIDLocked(c.theWorld(), target)
+	f := frameTracker.byIDLocked(s, c.theWorld(), target)
 	if f == nil {
 		s.framesMu.Unlock()
 		return nil
@@ -445,7 +389,7 @@ func (c *client) attackItemFrame(target int32) bool {
 	s := c.srv
 	creative := c.player.GameMode() == protocol.GameModeCreative
 	s.framesMu.Lock()
-	f := s.frameByIDLocked(c.theWorld(), target)
+	f := frameTracker.byIDLocked(s, c.theWorld(), target)
 	if f == nil {
 		s.framesMu.Unlock()
 		return false
@@ -470,14 +414,14 @@ func (c *client) attackItemFrame(target int32) bool {
 			return true
 		}
 		s.framesMu.Lock()
-		if f = s.frameByIDLocked(c.theWorld(), target); f == nil {
+		if f = frameTracker.byIDLocked(s, c.theWorld(), target); f == nil {
 			s.framesMu.Unlock()
 			return true
 		}
 	}
 	if f.fixed || f.item.Empty() {
 		tell := frameTellOf(f)
-		if s.removeFrameAsked(f, removedByEntity(c.player.UUID)) {
+		if removeHangingAsked(s, &frameTracker, f, removedByEntity(c.player.UUID)) {
 			s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
 			s.breakFrameTail(tell, creative)
 		}
@@ -511,7 +455,7 @@ func (s *Server) arrowHitFrame(hit arrowFrameHit) bool {
 func (s *Server) hurtFrame(hit arrowFrameHit, explosion bool) bool {
 	if s.entityDamageListened() {
 		s.framesMu.Lock()
-		f := s.frameByIDLocked(hit.w, hit.frameID)
+		f := frameTracker.byIDLocked(s, hit.w, hit.frameID)
 		var id uuid.UUID
 		if f != nil {
 			id = f.uuid
@@ -525,7 +469,7 @@ func (s *Server) hurtFrame(hit arrowFrameHit, explosion bool) bool {
 		}
 	}
 	s.framesMu.Lock()
-	f := s.frameByIDLocked(hit.w, hit.frameID)
+	f := frameTracker.byIDLocked(s, hit.w, hit.frameID)
 	if f == nil {
 		s.framesMu.Unlock()
 		return true
@@ -544,7 +488,7 @@ func (s *Server) hurtFrame(hit arrowFrameHit, explosion bool) bool {
 		if hit.arrow != nil {
 			by = removedByEntity(hit.arrow.ownerUUID)
 		}
-		if !s.removeFrameAsked(f, by) {
+		if !removeHangingAsked(s, &frameTracker, f, by) {
 			return false
 		}
 		s.nonLivingDied(tell.w, tell.centreX, tell.centreY, tell.centreZ, rules.GameEventContext{})
@@ -608,41 +552,6 @@ func (s *Server) breakFrameTail(tell frameTell, dropless bool) {
 
 func (s *Server) frameSignalChanged(tell frameTell) {
 	s.physicsFor(tell.w).EntityOutputChanged(tell.x, tell.y, tell.z)
-}
-
-func (s *Server) pollFrames() {
-	s.lockTick(&s.paintingsMu)
-	s.lockTick(&s.framesMu)
-	var doomed []*frameEntity
-	var tells []frameTell
-	for _, f := range s.frames {
-		f.checkInterval++
-		if f.checkInterval <= 100 {
-			continue
-		}
-		f.checkInterval = 0
-		var paintings []*paintingEntity
-		var frames []*frameEntity
-		gen := hangingGen.Load()
-		if f.neighboursGen != gen {
-			paintings, frames = s.hangingNear(f.w, f.minX, f.minZ, f.maxX, f.maxZ)
-			frames = slices.DeleteFunc(frames, func(o *frameEntity) bool { return o == f })
-		}
-		if frameSurvives(f.w, f.x, f.y, f.z, f.dir, f.fixed, paintings, frames) {
-			f.neighboursGen = gen
-		} else {
-			doomed = append(doomed, f)
-			tells = append(tells, frameTellOf(f))
-		}
-	}
-	s.unlockTick(&s.framesMu)
-	s.unlockTick(&s.paintingsMu)
-	for i, f := range doomed {
-		s.framesMu.Lock()
-		if s.removeFrameAsked(f, hangingRemover{}) {
-			s.breakFrameTail(tells[i], false)
-		}
-	}
 }
 
 func framePairing(f *frameEntity) []outbound {
@@ -747,7 +656,7 @@ func frameCentre(f *frameEntity) bodyPose {
 
 func (s *Server) tickFrames() {
 	watchers := s.trackingWatchers()
-	s.pollFrames()
+	pollHanging(s, &frameHanging)
 	frameTracker.frozenPass(s, watchers)
 }
 

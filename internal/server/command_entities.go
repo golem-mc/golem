@@ -992,29 +992,29 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 		}
 		e.srv.turnTeleportMob(ref, move, by)
 	case *itemEntity:
-		e.srv.teleportItem(ref, to, by)
+		itemTracker.teleportTo(e.srv, ref, to, by)
 	case *arrowEntity:
-		e.srv.teleportArrow(ref, to, by)
+		arrowTracker.teleportTo(e.srv, ref, to, by)
 	case *orbEntity:
-		e.srv.teleportOrb(ref, to, by)
+		orbTracker.teleportTo(e.srv, ref, to, by)
 	case *tntEntity:
-		e.srv.teleportTNT(ref, to, by)
+		tntTracker.teleportTo(e.srv, ref, to, by)
 	case *endCrystalEntity:
-		e.srv.teleportEndCrystal(ref, to, by)
+		endCrystalTracker.teleportTo(e.srv, ref, to, by)
 	case *boatEntity:
 		e.srv.teleportBoat(ref, to, to.Yaw, by)
 	case *minecartEntity:
 		e.srv.teleportMinecart(ref, to, to.Yaw, by)
 	case *fallingEntity:
-		e.srv.teleportFallingBlock(ref, to, by)
+		fallingTracker.teleportTo(e.srv, ref, to, by)
 	case *thrownEntity:
-		e.srv.teleportThrown(ref, to, by)
+		thrownTracker.teleportTo(e.srv, ref, to, by)
 	case *armorStandEntity:
 		e.srv.teleportArmorStand(ref, to, by, move.Command)
 	case *mannequinEntity:
 		e.srv.teleportMannequin(ref, move, by)
 	case *cloudEntity:
-		e.srv.teleportCloud(ref, to, by)
+		cloudTracker.teleportTo(e.srv, ref, to, by)
 	case *fangsEntity:
 		e.srv.teleportFangs(ref, move)
 	case *eyeEntity:
@@ -1022,15 +1022,15 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 	case *boltEntity:
 		e.srv.teleportBolt(ref, move)
 	case *fireworkEntity:
-		e.srv.teleportFirework(ref, to, by)
+		fireworkTracker.teleportTo(e.srv, ref, to, by)
 	case *bobberEntity:
-		e.srv.teleportBobber(ref, to, by)
+		bobberTracker.teleportTo(e.srv, ref, to, by)
 	case *knotEntity:
-		e.srv.teleportKnot(ref, to, by)
+		knotTracker.teleportTo(e.srv, ref, to, by)
 	case *paintingEntity:
-		e.srv.teleportPainting(ref, to, by)
+		paintingTracker.teleportTo(e.srv, ref, to, by)
 	case *frameEntity:
-		e.srv.teleportFrame(ref, to, by)
+		frameTracker.teleportTo(e.srv, ref, to, by)
 	case *fixtureEntity:
 		e.srv.teleportFixture(ref, to)
 	}
@@ -1050,12 +1050,12 @@ func (e *entitySnapshot) Rotate(yaw, pitch float32) {
 		e.srv.arrowsMu.Lock()
 		ref.arrow.Yaw, ref.arrow.Pitch = yaw, pitch
 		e.srv.arrowsMu.Unlock()
-		e.srv.teleportArrow(ref, to, "rotate")
+		arrowTracker.teleportTo(e.srv, ref, to, "rotate")
 	case *thrownEntity:
 		e.srv.arrowsMu.Lock()
 		ref.throwable.Yaw, ref.throwable.Pitch = yaw, pitch
 		e.srv.arrowsMu.Unlock()
-		e.srv.teleportThrown(ref, to, "rotate")
+		thrownTracker.teleportTo(e.srv, ref, to, "rotate")
 	case *boatEntity:
 		e.srv.teleportBoat(ref, to, yaw, "rotate")
 	case *minecartEntity:
@@ -1149,7 +1149,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if twin != nil {
 			twin.orb.VX, twin.orb.VY, twin.orb.VZ = 0, 0, 0
 			from, oldID = ref.w, ref.orb.ID
-			register = func() { s.registerOrb(twin) }
+			register = func() { orbTracker.register(s, twin) }
 		}
 	case *tntEntity:
 		s.tntMu.Lock()
@@ -1166,7 +1166,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 			from, oldID = ref.w, ref.tnt.ID
 			register = func() {
 				twin.tnt.OwnerID = s.resolveOwner(twin.ownerUUID)
-				s.registerTNT(twin)
+				tntTracker.register(s, twin)
 			}
 		}
 	case *boatEntity:
@@ -1220,7 +1220,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if twin != nil {
 			twin.stand.VX, twin.stand.VY, twin.stand.VZ = 0, 0, 0
 			from, oldID = ref.w, ref.stand.ID
-			register = func() { s.registerArmorStand(twin) }
+			register = func() { standTracker.register(s, twin) }
 		}
 	case *mannequinEntity:
 		s.mannequinsMu.Lock()
@@ -1252,7 +1252,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		s.arrowsMu.Unlock()
 		if twin != nil {
 			from, oldID = ref.w, ref.cloud.ID
-			register = func() { s.registerCloud(twin) }
+			register = func() { cloudTracker.register(s, twin) }
 		}
 	case *fangsEntity:
 		alive, from, oldID, register = s.teleportFangsAcross(ref, to, move)
@@ -1275,7 +1275,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 			twin.rocket.VX, twin.rocket.VY, twin.rocket.VZ = 0, 0, 0
 			twin.rocket.Yaw, twin.rocket.Pitch = yaw, pitch
 			from, oldID = ref.w, ref.rocket.ID
-			register = func() { s.registerFirework(twin) }
+			register = func() { fireworkTracker.register(s, twin) }
 		}
 	case *bobberEntity:
 		s.bobbersMu.Lock()
@@ -1291,7 +1291,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if twin != nil {
 			twin.hook.VX, twin.hook.VY, twin.hook.VZ = 0, 0, 0
 			from, oldID = ref.w, ref.hook.ID
-			register = func() { s.registerBobber(twin) }
+			register = func() { bobberTracker.register(s, twin) }
 		}
 	case *knotEntity:
 		s.knotsMu.Lock()
@@ -1305,33 +1305,33 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		s.knotsMu.Unlock()
 		if twin != nil {
 			from, oldID = ref.w, ref.id
-			register = func() { s.registerKnot(twin) }
+			register = func() { knotTracker.register(s, twin) }
 		}
 	case *paintingEntity:
 		s.paintingsMu.Lock()
 		var twin *paintingEntity
 		if alive = slices.Contains(s.paintings, ref); alive {
 			if twin = s.paintingTwinAt(ref, to, at); twin != nil {
-				s.unlistPaintingLocked(ref)
+				paintingTracker.unlistLocked(s, ref)
 			}
 		}
 		s.paintingsMu.Unlock()
 		if twin != nil {
 			from, oldID = ref.w, ref.id
-			register = func() { s.registerPainting(twin) }
+			register = func() { paintingTracker.register(s, twin) }
 		}
 	case *frameEntity:
 		s.framesMu.Lock()
 		var twin *frameEntity
 		if alive = slices.Contains(s.frames, ref); alive {
 			if twin = s.frameTwinAt(ref, to, at); twin != nil {
-				s.unlistFrameLocked(ref)
+				frameTracker.unlistLocked(s, ref)
 			}
 		}
 		s.framesMu.Unlock()
 		if twin != nil {
 			from, oldID = ref.w, ref.id
-			register = func() { s.registerFrame(twin) }
+			register = func() { frameTracker.register(s, twin) }
 		}
 	case *fixtureEntity:
 		s.fixturesMu.Lock()
@@ -1339,13 +1339,13 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 		if alive = !ref.dead && slices.Contains(s.fixtures, ref); alive {
 			at.Yaw, at.Pitch = yaw, pitch
 			if twin = s.fixtureTwinAt(ref, to, at); twin != nil {
-				s.unlistFixtureLocked(ref)
+				fixtureTracker.unlistLocked(s, ref)
 			}
 		}
 		s.fixturesMu.Unlock()
 		if twin != nil {
 			from, oldID = ref.w, ref.id
-			register = func() { s.registerFixture(twin) }
+			register = func() { fixtureTracker.register(s, twin) }
 		}
 	}
 	if register == nil {

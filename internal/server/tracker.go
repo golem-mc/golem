@@ -8,6 +8,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/google/uuid"
 )
@@ -168,9 +169,19 @@ type trackedKind[B any, S any] struct {
 
 	trackWorldChunks bool
 
-	anchor func(B) (x, z float64)
-	// Run listed under the kind's lock.
-	listed func(*Server, B)
+	anchor   func(B) (x, z float64)
+	listed   func(*Server, B)
+	unlisted func(*Server, B)
+
+	setDead      func(B)
+	hasDead      func(*Server) *bool
+	isHeld       func(B) bool
+	unlistOnKill bool
+	before       func(*Server, B)
+	leave        func(*Server, B) func()
+
+	setPos func(*Server, B, player.Position)
+	label  string
 }
 
 func (k *trackedKind[B, S]) chunkOf(b B) world.ChunkPos {
@@ -199,6 +210,74 @@ func (k *trackedKind[B, S]) file(s *Server, b B) {
 func (k *trackedKind[B, S]) unfile(b B) {
 	if k.chunks != nil {
 		k.filing(b).Unfile()
+	}
+}
+
+func (k *trackedKind[B, S]) byIDLocked(s *Server, w *world.World, id int32) B {
+	for _, b := range *k.list(s) {
+		if k.id(b) == id && k.world(b) == w && !k.dead(b) {
+			return b
+		}
+	}
+	var none B
+	return none
+}
+
+func (k *trackedKind[B, S]) byID(s *Server, w *world.World, id int32) B {
+	mu := k.lock(s)
+	mu.Lock()
+	defer mu.Unlock()
+	return k.byIDLocked(s, w, id)
+}
+
+func (k *trackedKind[B, S]) unlistLocked(s *Server, b B) {
+	k.unfile(b)
+	l := k.list(s)
+	*l = slices.DeleteFunc(*l, func(o B) bool { return any(o) == any(b) })
+	if k.unlisted != nil {
+		k.unlisted(s, b)
+	}
+}
+
+func (k *trackedKind[B, S]) removeLocked(s *Server, b B) {
+	k.unlistLocked(s, b)
+	s.entityDestroyed(k.uuid(b))
+}
+
+func (k *trackedKind[B, S]) kill(s *Server, b B) {
+	if k.before != nil {
+		k.before(s, b)
+	}
+	mu := k.lock(s)
+	mu.Lock()
+	if k.setDead != nil {
+		k.setDead(b)
+	}
+	if k.hasDead != nil {
+		*k.hasDead(s) = true
+	}
+	if k.unlistOnKill {
+		k.unlistLocked(s, b)
+	}
+	held := k.isHeld != nil && k.isHeld(b)
+	var after func()
+	if k.leave != nil {
+		after = k.leave(s, b)
+	}
+	mu.Unlock()
+	s.entityDestroyed(k.uuid(b))
+	if after != nil {
+		after()
+	}
+	if !held {
+		s.broadcastWorld(k.world(b), protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{k.id(b)}))
+	}
+}
+
+func (k *trackedKind[B, S]) teleportTo(s *Server, b B, to player.Position, by string) {
+	k.teleport(s, b, func() { k.setPos(s, b, to) })
+	if k.label != "" {
+		logTeleported(k.label, to, by)
 	}
 }
 
@@ -688,6 +767,11 @@ func (k *trackedKind[B, S]) appendLocked(s *Server, b B) {
 	if k.listed != nil {
 		k.listed(s, b)
 	}
+}
+
+func (k *trackedKind[B, S]) enlistLocked(s *Server, b B) {
+	k.appendLocked(s, b)
+	k.file(s, b)
 }
 
 func (k *trackedKind[B, S]) enroll(s *Server, b B, filed bool) bool {
