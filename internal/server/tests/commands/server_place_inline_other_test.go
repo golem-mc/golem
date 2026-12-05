@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -131,5 +132,51 @@ func TestPlaceInlineOtherFeatures(t *testing.T) {
 	got = c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
 	if bytes.Equal(got, success(48, -52, 24)) {
 		t.Fatal("unknown feature type was accepted")
+	}
+}
+
+func TestPlaceInlineBlockPredicates(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.LevelType = "minecraft:flat"
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+	servertest.HoldTicks(t, srv)
+
+	glass := `{id:"minecraft:glass"}`
+	rules := `{type:"minecraft:rule_based",rules:[{if_true:{type:"minecraft:matching_blocks",blocks:"minecraft:stone",offset:[0,-1,0]},then:` + glass + `}]}`
+	for i, tc := range []struct {
+		name, pred, place string
+		placed            bool
+	}{
+		{name: "unobstructed", pred: `{type:"minecraft:unobstructed"}`, placed: true},
+		{name: "unobstructed ignores offset", pred: `{type:"minecraft:unobstructed",offset:[0,5,0]}`, placed: true},
+		{name: "fluid tag", pred: `{type:"minecraft:matching_fluids",fluids:"#minecraft:water",offset:[1,0,0]}`, placed: true},
+		{name: "no rule matches", place: rules},
+		{name: "plains", pred: `{type:"minecraft:matching_biomes",biomes:"minecraft:plains"}`, placed: true},
+		{name: "desert", pred: `{type:"minecraft:matching_biomes",biomes:"minecraft:desert"}`},
+		{name: "height in range", pred: `{type:"minecraft:height_range",min_inclusive:{absolute:-64},max_inclusive:{absolute:-60}}`, placed: true},
+		{name: "height out of range", pred: `{type:"minecraft:height_range",min_inclusive:{absolute:0},max_inclusive:{absolute:10}}`},
+	} {
+		x := int64(40 + 4*i)
+		pred, place := tc.pred, tc.place
+		if pred == "" {
+			pred = `{type:"minecraft:true"}`
+		}
+		if place == "" {
+			place = glass
+		}
+		c.ChatCommand(fmt.Sprintf("setblock %d -60 24 minecraft:water", x+1))
+		c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+		c.ChatCommand(fmt.Sprintf(`place feature {type:"minecraft:sequence",features:[{feature:{type:"minecraft:simple_block",to_place:%s},placement:[{type:"minecraft:block_predicate_filter",predicate:%s}]}]} %d -60 24`, place, pred, x))
+		if tc.placed {
+			z := int64(24)
+			y := int64(-60)
+			servertest.ExpectFeedbackSoon(t, c, nil, "commands.place.feature.success.inline",
+				protocol.Text{Number: &x}, protocol.Text{Number: &y}, protocol.Text{Number: &z})
+			wantBlock(t, srv, int32(x), -60, 24, "minecraft:glass", nil)
+		} else {
+			servertest.AwaitCommandFailure(t, c, "commands.place.feature.failed")
+			wantBlock(t, srv, int32(x), -60, 24, "minecraft:air", nil)
+		}
 	}
 }

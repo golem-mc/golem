@@ -60,11 +60,11 @@ type ConfiguredFeature struct {
 	place featureFn
 }
 
-func (w *World) PlaceConfiguredFeature(feature ConfiguredFeature, seed int64, x, y, z int32) (changes []BlockChange, extras PlacementExtras, ok bool) {
-	return w.placeConfiguredFeature(feature, seed, x, y, z, nil)
+func (w *World) PlaceConfiguredFeature(feature ConfiguredFeature, seed int64, x, y, z int32, obstructed func(x, y, z int32) bool) (changes []BlockChange, extras PlacementExtras, ok bool) {
+	return w.placeConfiguredFeature(feature, seed, x, y, z, nil, obstructed)
 }
 
-func (w *World) placeConfiguredFeature(feature ConfiguredFeature, seed int64, x, y, z int32, replacements []BlockChange) (changes []BlockChange, extras PlacementExtras, ok bool) {
+func (w *World) placeConfiguredFeature(feature ConfiguredFeature, seed int64, x, y, z int32, replacements []BlockChange, obstructed func(x, y, z int32) bool) (changes []BlockChange, extras PlacementExtras, ok bool) {
 	center := w.chunkIfLoaded(ChunkPos{X: x >> 4, Z: z >> 4})
 	if center == nil {
 		return nil, extras, false
@@ -89,6 +89,7 @@ func (w *World) placeConfiguredFeature(feature ConfiguredFeature, seed int64, x,
 	}
 	r := newDecorRegion(&liveTerrain{w: w, chunks: map[ChunkPos]*shapedTerrain{}}, center, w.MinY(), w.Height())
 	r.placementWorld = w
+	r.obstructed = obstructed
 	r.nx, r.nz = x>>4, z>>4
 	r.rng.SetSeed(seed)
 	for _, c := range replacements {

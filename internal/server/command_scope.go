@@ -1153,7 +1153,7 @@ func (ws worldScope) BlockBoxLoaded(x0, z0, x1, z1 int32) bool {
 }
 
 func (ws worldScope) PlaceFeature(feature world.ConfiguredFeature, x, y, z int32) bool {
-	changes, extras, ok := ws.in().w.PlaceConfiguredFeature(feature, rand.Int63(), x, y, z)
+	changes, extras, ok := ws.in().w.PlaceConfiguredFeature(feature, rand.Int63(), x, y, z, ws.srv.fullBlockObstructed(ws.in().w))
 	if ok {
 		ws.writeFeature(changes, extras)
 	}
