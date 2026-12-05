@@ -72,6 +72,6 @@ func (s *Server) arrowMannequinOutcome(hit arrowMannequinHit) arrowOutcome {
 	s.arrowsMu.Unlock()
 	thrown := rules.LootEntity{Type: arrowTypeName(it)}
 	victim := s.mannequinVictim(ent, hurt, s.entityLoot(it.w, cause), func() rules.LootEntity { return thrown }, true)
-	s.arrowHitAdvancements(s.entityClient(it.arrow.OwnerID), arrowTypeName(it), killed, it.arrow.Weapon, &victim)
+	s.arrowHitAdvancements(s.entityClient(it.arrow.OwnerID), killed, it.arrow.Weapon, &victim)
 	return landedOutcome(it)
 }
