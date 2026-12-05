@@ -206,5 +206,13 @@ func TestItemModifyComponentFunctions(t *testing.T) {
 		entries, ok := s.AttributeModifiersOf()
 		return ok && len(entries) == 1 && entries[0].Amount == 2 && entries[0].ID == "a:b"
 	})
+
+	c.ChatCommand("item replace block 2 64 3 container.1 with minecraft:iron_sword")
+	c.ChatCommand(`item modify block 2 64 3 container.1 {type:"set_attributes",replace:false,modifiers:[{attribute:"minecraft:attack_speed",id:"minecraft:zz",amount:1,operation:"add_multiplied_base",slot:"mainhand"}]}`)
+	awaitBarrelSlot(t, srv, 1, "default modifiers then zz", func(s protocol.ItemStack) bool {
+		entries, ok := s.AttributeModifiersOf()
+		return ok && len(entries) == 3 && entries[0].ID == "minecraft:base_attack_damage" &&
+			entries[1].ID == "minecraft:base_attack_speed" && entries[2].ID == "minecraft:zz"
+	})
 	c.Disconnect()
 }
