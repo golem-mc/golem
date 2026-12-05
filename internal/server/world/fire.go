@@ -282,7 +282,7 @@ func (p *Physics) fireNearRain(x, y, z int32) bool {
 // burnsForever reports the dimension's infiniburn set, whose fire never ages
 // out or rains out.
 func (p *Physics) burnsForever(state uint16) bool {
-	return registry.BlockOf(state).IsInfiniburn(p.w.DimensionName())
+	return registry.BlockOf(state).InTag(p.w.dim.infiniburn)
 }
 
 // fireStateFor is placement's state with the world's floor bound.

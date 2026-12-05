@@ -121,18 +121,6 @@ func (b Block) IsSoulFireBase() bool {
 	return b.InTag(TagIDSoulFireBase)
 }
 
-// IsInfiniburn reports whether fire on a block burns forever in the dimension: netherrack and magma everywhere, bedrock in the end too.
-func (b Block) IsInfiniburn(dimension string) bool {
-	switch dimension {
-	case "minecraft:the_nether":
-		return b.InTag(TagIDInfiniburnNether)
-	case "minecraft:the_end":
-		return b.InTag(TagIDInfiniburnEnd)
-	default:
-		return b.InTag(TagIDInfiniburnOverworld)
-	}
-}
-
 // IsPreventsNearbyLeafDecay reports whether a block is distance zero to the leaves beside it (logs, wood, stems).
 func (b Block) IsPreventsNearbyLeafDecay() bool {
 	return b.InTag(TagIDPreventsNearbyLeafDecay)

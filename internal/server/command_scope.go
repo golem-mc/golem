@@ -461,6 +461,10 @@ func (ws worldScope) DimensionKnown(name string) bool {
 	return slices.ContainsFunc(ws.srv.allDims(), func(d *dimension) bool { return d.name == name })
 }
 
+func (ws worldScope) CoordinateScale(name string) float64 {
+	return ws.srv.dimensionByName(name).w.CoordinateScale()
+}
+
 func (ws worldScope) BlockAt(x, y, z int32) uint16 { return ws.in().w.BlockAt(x, y, z) }
 
 func (ws worldScope) HoldChunk(x, z int32) (release func()) {

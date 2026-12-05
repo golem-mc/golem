@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
 )
 
 const (
@@ -32,12 +33,14 @@ type dimensionShape struct {
 	monsterBlockLightLimit int
 	monsterLightMin        int
 	monsterLightMax        int
+	coordinateScale        float64
+	infiniburn             registry.BlockTagID
 }
 
 var dimensionShapes = map[string]dimensionShape{
-	DimensionName: {minY: worldMinY, height: worldHeight, logicalHeight: worldHeight, skyLight: true, typ: DimensionType, defaultClock: OverworldClock, monsterLightMin: 0, monsterLightMax: 7},
-	NetherName:    {minY: 0, height: 256, logicalHeight: 128, skyLight: false, ceiling: true, fixedTime: true, typ: NetherType, ambientLight: 0.1, monsterBlockLightLimit: 15, monsterLightMin: 7, monsterLightMax: 7},
-	EndName:       {minY: 0, height: 256, logicalHeight: 256, skyLight: true, fixedTime: true, typ: EndType, defaultClock: TheEndClock, dragonFight: true, monsterLightMin: 15, monsterLightMax: 15},
+	DimensionName: {minY: worldMinY, height: worldHeight, logicalHeight: worldHeight, skyLight: true, typ: DimensionType, coordinateScale: 1, infiniburn: registry.TagIDInfiniburnOverworld, defaultClock: OverworldClock, monsterLightMin: 0, monsterLightMax: 7},
+	NetherName:    {minY: 0, height: 256, logicalHeight: 128, skyLight: false, ceiling: true, fixedTime: true, typ: NetherType, coordinateScale: 8, infiniburn: registry.TagIDInfiniburnNether, ambientLight: 0.1, monsterBlockLightLimit: 15, monsterLightMin: 7, monsterLightMax: 7},
+	EndName:       {minY: 0, height: 256, logicalHeight: 256, skyLight: true, fixedTime: true, typ: EndType, coordinateScale: 1, infiniburn: registry.TagIDInfiniburnEnd, defaultClock: TheEndClock, dragonFight: true, monsterLightMin: 15, monsterLightMax: 15},
 }
 
 func NewDimensionWorld(dir string, nether bool, gen Generator) *World {
@@ -58,6 +61,8 @@ func (w *World) Name() string {
 }
 
 func (w *World) DimensionTypeName() string { return w.dim.typ }
+
+func (w *World) CoordinateScale() float64 { return w.dim.coordinateScale }
 
 func (w *World) DefaultClock() (string, bool) {
 	return w.dim.defaultClock, w.dim.defaultClock != ""

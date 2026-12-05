@@ -73,7 +73,13 @@ func ShapeOfType(name string, data nbt.Tag) (DimensionShape, error) {
 	ambientLight, _ := nbt.FloatField(c, "ambient_light")
 	blockLightLimit, _ := nbt.IntField(c, "monster_spawn_block_light_limit")
 	lightMin, lightMax := monsterSpawnLightOf(c["monster_spawn_light_level"])
+	infiniburn := registry.TagIDInfiniburnOverworld
+	if tag, ok := nbt.Get[nbt.String](c, "infiniburn"); ok {
+		infiniburn = registry.BlockTagOf(strings.TrimPrefix(string(tag), "#"))
+	}
 	return DimensionShape{
+		coordinateScale:        nbt.DoubleFieldOr(c, "coordinate_scale", 1),
+		infiniburn:             infiniburn,
 		minY:                   minY,
 		height:                 height,
 		logicalHeight:          logical,
