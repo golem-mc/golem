@@ -206,6 +206,10 @@ type mobHerd struct {
 	wakeSet   uint64
 	wakeSetOK bool
 
+	logVersion uint64
+	logOK      bool
+	changes    []world.LoadedChange
+
 	writeTeams []tagTeam
 
 	wardens atomic.Int32

@@ -368,9 +368,8 @@ type Server struct {
 
 	mobTickForce bool
 
-	mobInputs     mobTickInputs
-	mobTickSends  []mobSend
-	mobTickLoaded map[*world.World]map[world.ChunkPos]struct{}
+	mobInputs    mobTickInputs
+	mobTickSends []mobSend
 
 	tradeDraws map[*entity.Mob]*tradeDrawState
 
