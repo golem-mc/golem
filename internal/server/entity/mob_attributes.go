@@ -420,7 +420,7 @@ func (m *Mob) refreshScaleDimensions(w World, oldWidth, oldHeight float64) {
 	}
 	m.refreshDimensions(w, oldWidth, oldHeight)
 	if m.IsShulker() && !m.RidesVehicle {
-		m.snapShulker()
+		m.SetPos(m.X, m.Y, m.Z)
 	}
 }
 
