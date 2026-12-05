@@ -56,17 +56,22 @@ func slotSourceCollection(src Source, source registry.SlotSource, container func
 	return rules.SlotSourceCollection(source, &ctx)
 }
 
-func entitySlotAccess(e Entity, name string) []rules.SlotAccess {
+func entitySlotAccess(e Entity, name string, readOnly bool) []rules.SlotAccess {
 	slots, _ := itemSlots(name)
 	var out []rules.SlotAccess
 	for _, id := range slots {
 		if _, ok := e.ItemIn(id); ok {
 			slot := id
+			get := func() protocol.ItemStack {
+				stack, _ := e.ItemIn(slot)
+				return stack
+			}
+			if readOnly {
+				out = append(out, rules.SlotAccess{Get: get})
+				continue
+			}
 			out = append(out, rules.SlotAccess{
-				Get: func() protocol.ItemStack {
-					stack, _ := e.ItemIn(slot)
-					return stack
-				},
+				Get: get,
 				Set: func(stack protocol.ItemStack) bool {
 					return e.SetItemIn(slot, stack)
 				},
