@@ -1029,9 +1029,8 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 		}
 		if q.Limit > 0 {
 			candidates := *q.candidates
-			slices.SortFunc(candidates, q.compareCandidates)
 			q.candidates = nil
-			for _, candidate := range candidates {
+			pick := func(candidate entityCandidate) command.Entity {
 				var e command.Entity
 				if candidate.kind == nil {
 					e = candidate.ref.(command.Entity)
@@ -1040,12 +1039,30 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 					snapshot := candidate.kind.snapshot(candidate.ref, &q)
 					candidate.kind.mu.Unlock()
 					if snapshot == nil {
-						continue
+						return nil
 					}
 					e = snapshot
 				}
 				// Accept can read NBT, teams or scores: never hold a body's lock here.
 				if q.Accept == nil || q.Accept(e) {
+					return e
+				}
+				return nil
+			}
+			if q.Limit == 1 && len(candidates) > 1 {
+				best := 0
+				for i := 1; i < len(candidates); i++ {
+					if q.compareCandidates(candidates[i], candidates[best]) < 0 {
+						best = i
+					}
+				}
+				if e := pick(candidates[best]); e != nil {
+					return append(entities, e)
+				}
+			}
+			slices.SortFunc(candidates, q.compareCandidates)
+			for _, candidate := range candidates {
+				if e := pick(candidate); e != nil {
 					entities = append(entities, e)
 					if len(entities) == q.Limit {
 						break
