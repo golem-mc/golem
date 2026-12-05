@@ -105,8 +105,8 @@ func checkLightMasksConsistent(t *testing.T, r *protocol.Reader) {
 	if got := int(bits.OnesCount64(skyMask)); int(nSky) != got {
 		t.Errorf("sky array count = %d, want %d for the mask", nSky, got)
 	}
-	if nSky > 4 {
-		t.Errorf("flat chunk sent %d sky arrays, want only the mixed sections", nSky)
+	if skyMask>>24 != 0 {
+		t.Errorf("sky mask %b holds a uniformly lit section above the one over the highest block", skyMask)
 	}
 	for range nSky {
 		if arr := r.ReadBytes(2048); len(arr) != 2048 {
