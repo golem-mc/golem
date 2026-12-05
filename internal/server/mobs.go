@@ -2343,8 +2343,8 @@ func (s *Server) turnTeleportMob(ent *mobEntity, move command.Move, by string) {
 	}
 	s.placeMob(ent, to, yaw, pitch)
 	if move.Command {
-		ent.mob.VX, _, ent.mob.VZ = move.Carry(ent.mob.VX, 0, ent.mob.VZ)
 		if !ent.mob.FallFlying {
+			ent.mob.VX, _, ent.mob.VZ = move.Carry(ent.mob.VX, 0, ent.mob.VZ)
 			ent.mob.OnGround = true
 		}
 	}
