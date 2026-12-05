@@ -2005,7 +2005,7 @@ func (c *client) attackBoat(target int32) {
 	pos := c.player.Position()
 	c.srv.boatsMu.Lock()
 	minX, minY, minZ, maxX, maxY, maxZ := it.boat.Box()
-	snap := c.srv.boatSnapshot(it, nil)
+	snap := c.srv.snapshotOf(&boatEntityOps, it, nil)
 	c.srv.boatsMu.Unlock()
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return

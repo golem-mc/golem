@@ -932,7 +932,7 @@ func (s *Server) arrowLootBinder(it *arrowEntity, bodies arrowBodies) func(*rule
 			ctx.AttackerOf = func() *rules.LootEntity { return mobLoot(m) }
 		}
 		ctx.DirectAttackerOf = func() *rules.LootEntity {
-			snap := s.arrowSnapshot(it, nil)
+			snap := s.snapshotOf(&arrowEntityOps, it, nil)
 			if snap == nil {
 				return typed(ctx.DirectAttacker)()
 			}

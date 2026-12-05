@@ -522,7 +522,7 @@ func (it *arrowEntity) spawnedTarget(s *Server) enchantTarget {
 func (it *arrowEntity) spawnedSnapshot(s *Server) *entitySnapshot {
 	s.arrowsMu.Lock()
 	defer s.arrowsMu.Unlock()
-	return s.arrowSnapshot(it, nil)
+	return s.snapshotOf(&arrowEntityOps, it, nil)
 }
 
 func (it *arrowEntity) spawned(s *Server) {
