@@ -37,7 +37,7 @@ func BenchmarkBlockWriteFrames(b *testing.B) {
 	for dir := range int32(6) {
 		for _, at := range [][3]int32{{6, 90, 7}, {6, 90, 5}, {7, 90, 6}, {5, 90, 6}, {6, 91, 6}, {6, 89, 6}} {
 			if rules.ItemFrameSupportCell(at[0], at[1], at[2], dir) == [3]int32{6, 90, 6} {
-				s.registerFrame(newFrame(s.nextEntity(), uuid.New(), w, at[0], at[1], at[2], dir, false))
+				frameTracker.register(s, newFrame(s.nextEntity(), uuid.New(), w, at[0], at[1], at[2], dir, false))
 				hung++
 			}
 		}

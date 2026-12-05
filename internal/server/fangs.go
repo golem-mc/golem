@@ -2,7 +2,6 @@ package server
 
 import (
 	"math"
-	"slices"
 	"sync"
 
 	"github.com/google/uuid"
@@ -408,14 +407,4 @@ func fangsView(s *Server, it *fangsEntity) snapView {
 	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fangs.mu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:evoker_fangs", plain: "Evoker Fangs",
 		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
 		box: box6(f.X-half, f.Y, f.Z-half, f.X+half, f.Y+height, f.Z+half)}
-}
-
-func (s *Server) killFangs(it *fangsEntity) {
-	s.fangs.mu.Lock()
-	it.fangs.Dead = true
-	fangsTracker.unfile(it)
-	s.fangs.list = slices.DeleteFunc(s.fangs.list, func(o *fangsEntity) bool { return o == it })
-	s.fangs.mu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{it.fangs.ID}))
 }

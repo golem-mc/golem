@@ -218,7 +218,7 @@ func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBo
 		add(stabBody{id: id, typeID: protocol.EntityTypeEndCrystal, box: entity.NewAABB(ent.crystal.BlastBox()),
 			hurt: func(float64) bool {
 				s.endCrystalsMu.Lock()
-				ent := s.endCrystalByIDLocked(w, id)
+				ent := endCrystalTracker.byIDLocked(s, w, id)
 				if ent != nil && s.entityDamageListened() {
 					uid := ent.uuid
 					s.endCrystalsMu.Unlock()
@@ -226,13 +226,13 @@ func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBo
 						return false
 					}
 					s.endCrystalsMu.Lock()
-					ent = s.endCrystalByIDLocked(w, id)
+					ent = endCrystalTracker.byIDLocked(s, w, id)
 				}
 				if ent == nil {
 					s.endCrystalsMu.Unlock()
 					return false
 				}
-				s.removeEndCrystalLocked(ent)
+				endCrystalTracker.removeLocked(s, ent)
 				s.endCrystalsMu.Unlock()
 				s.destroyEndCrystal(ent, c.player.EntityID)
 				s.explodeEndCrystal(ent, c.player.EntityID, c.player.Name, c.player.UUID)

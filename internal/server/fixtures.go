@@ -18,6 +18,14 @@ import (
 	"github.com/google/uuid"
 )
 
+func init() {
+	fixtureTracker.before = func(s *Server, ent *fixtureEntity) { s.stopSeatRiding(ent) }
+	fixtureTracker.leave = func(_ *Server, ent *fixtureEntity) func() {
+		riders := slices.Clone(ent.riders)
+		return func() { ejectCushionRiders(riders) }
+	}
+}
+
 // Take the fixtures lock below s.mu and outside other locks.
 type fixtureEntity struct {
 	bodySeat
@@ -46,7 +54,9 @@ type fixtureEntity struct {
 }
 
 var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
-	admitsType: entity.FixtureKind,
+	unlistOnKill: true,
+	unlisted:     func(_ *Server, ent *fixtureEntity) { ent.dead = true },
+	admitsType:   entity.FixtureKind,
 
 	pistonBit:        pistonCushions,
 	invalidatePiston: func(dim *dimension) { dim.pistons.fixtures.built = false },
@@ -177,7 +187,7 @@ func (s *Server) summonFixture(w *world.World, _ plugin.SpawnReason, name string
 	if err != nil {
 		return 0, uuid.Nil, err
 	}
-	s.registerFixture(ent)
+	fixtureTracker.register(s, ent)
 	return ent.id, ent.uuid, nil
 }
 
@@ -202,18 +212,6 @@ func fixturePairing(ent *fixtureEntity) []outbound {
 		packets = append(packets, outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(ent.id, ent.seatedIDs)})
 	}
 	return bundle(ent.seatPairing(packets))
-}
-
-func (s *Server) registerFixture(ent *fixtureEntity) { fixtureTracker.register(s, ent) }
-
-func (s *Server) killFixture(ent *fixtureEntity) {
-	s.stopSeatRiding(ent)
-	s.fixturesMu.Lock()
-	s.removeFixtureLocked(ent)
-	riders := slices.Clone(ent.riders)
-	s.fixturesMu.Unlock()
-	ejectCushionRiders(riders)
-	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{ent.id}))
 }
 
 func (s *Server) tickFixtureTracking() {
@@ -378,20 +376,4 @@ func (s *Server) fixtureTwinAt(ent *fixtureEntity, to *dimension, pos player.Pos
 	tag.Set("Pos", nbt.List{Elem: nbt.TypeDouble, Items: []nbt.Tag{nbt.Double(pos.X), nbt.Double(pos.Y), nbt.Double(pos.Z)}})
 	tag.Set("Rotation", nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(pos.Yaw), nbt.Float(pos.Pitch)}})
 	return fixtureOfTag(s, to.w, tag.Entries())
-}
-
-func (s *Server) unlistFixtureLocked(ent *fixtureEntity) {
-	ent.dead = true
-	for i, v := range slices.Backward(s.fixtures) {
-		if v == ent {
-			fixtureTracker.unfile(ent)
-			s.fixtures = slices.Delete(s.fixtures, i, i+1)
-			break
-		}
-	}
-}
-
-func (s *Server) removeFixtureLocked(ent *fixtureEntity) {
-	s.unlistFixtureLocked(ent)
-	s.entityDestroyed(ent.uuid)
 }

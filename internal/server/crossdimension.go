@@ -37,90 +37,90 @@ func crossWith[B comparable, S any](s *Server, k *trackedKind[B, S], ref B, at c
 	return alive, k.world(ref), k.id(ref), arrive(twin)
 }
 
-func crossKind[B comparable, S any](s *Server, k *trackedKind[B, S], ref B, at command.Move, twinAt func() B, retire func(), register func(B)) (bool, *world.World, int32, func()) {
-	return crossWith(s, k, ref, at, twinAt, retire, func(twin B) func() { return func() { register(twin) } })
+func crossKind[B comparable, S any](s *Server, k *trackedKind[B, S], ref B, at command.Move, twinAt func() B, retire func()) (bool, *world.World, int32, func()) {
+	return crossWith(s, k, ref, at, twinAt, retire, func(twin B) func() { return func() { k.register(s, twin) } })
 }
 
 func (b *itemEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &itemTracker, b, m, func() *itemEntity { return s.itemTwinAt(b, to, m.Pos) },
-		func() { b.item.Dead, s.itemHasDead = true, true }, s.registerItem)
+		func() { b.item.Dead, s.itemHasDead = true, true })
 }
 
 func (b *arrowEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &arrowTracker, b, m, func() *arrowEntity { return s.arrowTwinAt(b, to, m.Pos) },
-		func() { b.arrow.Dead, s.arrowHasDead = true, true }, s.registerArrow)
+		func() { b.arrow.Dead, s.arrowHasDead = true, true })
 }
 
 func (b *orbEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &orbTracker, b, m, func() *orbEntity { return s.orbTwinAt(b, to, m.Pos) },
-		func() { b.orb.Dead, s.orbHasDead = true, true }, s.registerOrb)
+		func() { b.orb.Dead, s.orbHasDead = true, true })
 }
 
 func (b *tntEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &tntTracker, b, m, func() *tntEntity { return s.tntTwinAt(b, to, m.Pos) },
-		func() { b.tnt.Dead, s.tntHasDead = true, true }, s.registerTNT)
+		func() { b.tnt.Dead, s.tntHasDead = true, true })
 }
 
 func (b *fallingEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &fallingTracker, b, m, func() *fallingEntity { return s.fallingTwinAt(b, to, m.Pos) },
-		func() { b.fb.Dead, s.fallingHasDead = true, true }, s.registerFalling)
+		func() { b.fb.Dead, s.fallingHasDead = true, true })
 }
 
 func (b *thrownEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &thrownTracker, b, m, func() *thrownEntity { return s.thrownTwinAt(b, to, m.Pos) },
-		func() { b.throwable.Dead = true; dropFromList(s, &thrownTracker, b) }, s.registerThrown)
+		func() { b.throwable.Dead = true; dropFromList(s, &thrownTracker, b) })
 }
 
 func (b *armorStandEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &standTracker, b, m, func() *armorStandEntity { return s.armorStandTwinAt(b, to, m.Pos) },
-		func() { b.stand.Dead, s.standHasDead = true, true }, s.registerArmorStand)
+		func() { b.stand.Dead, s.standHasDead = true, true })
 }
 
 func (b *mannequinEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &mannequinTracker, b, m, func() *mannequinEntity { return s.mannequinTwinAt(b, to, m) },
-		func() { b.mannequin.Dead = true; dropFromList(s, &mannequinTracker, b) }, s.registerMannequin)
+		func() { b.mannequin.Dead = true; dropFromList(s, &mannequinTracker, b) })
 }
 
 func (b *cloudEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &cloudTracker, b, m, func() *cloudEntity { return s.cloudTwinAt(b, to, m.Pos) },
-		func() { b.cloud.Dead = true; dropFromList(s, &cloudTracker, b) }, s.registerCloud)
+		func() { b.cloud.Dead = true; dropFromList(s, &cloudTracker, b) })
 }
 
 func (b *fireworkEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &fireworkTracker, b, m, func() *fireworkEntity { return s.fireworkTwinAt(b, to, m.Pos) },
-		func() { b.rocket.Dead = true; dropFromList(s, &fireworkTracker, b) }, s.registerFirework)
+		func() { b.rocket.Dead = true; dropFromList(s, &fireworkTracker, b) })
 }
 
 func (b *bobberEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &bobberTracker, b, m, func() *bobberEntity { return s.bobberTwinAt(b, to, m.Pos) },
-		func() { b.hook.Dead = true; dropFromList(s, &bobberTracker, b) }, s.registerBobber)
+		func() { b.hook.Dead = true; dropFromList(s, &bobberTracker, b) })
 }
 
 func (b *knotEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &knotTracker, b, m, func() *knotEntity { return s.knotTwinAt(b, to, m.Pos) },
-		func() { dropFromList(s, &knotTracker, b) }, s.registerKnot)
+		func() { dropFromList(s, &knotTracker, b) })
 }
 
 func (b *paintingEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &paintingTracker, b, m, func() *paintingEntity { return s.paintingTwinAt(b, to, m.Pos) },
-		func() { s.unlistPaintingLocked(b) }, s.registerPainting)
+		func() { paintingTracker.unlistLocked(s, b) })
 }
 
 func (b *frameEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &frameTracker, b, m, func() *frameEntity { return s.frameTwinAt(b, to, m.Pos) },
-		func() { s.unlistFrameLocked(b) }, s.registerFrame)
+		func() { frameTracker.unlistLocked(s, b) })
 }
 
 func (b *endCrystalEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	return crossKind(s, &endCrystalTracker, b, m, func() *endCrystalEntity { return s.endCrystalTwinAt(b, to.w, m.Pos) },
-		func() { b.crystal.Dead = true; dropFromList(s, &endCrystalTracker, b) }, s.registerEndCrystal)
+		func() { b.crystal.Dead = true; dropFromList(s, &endCrystalTracker, b) })
 }
 
 func (b *fixtureEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
 	k := fixtureTracker
 	k.dead = func(f *fixtureEntity) bool { return f.dead }
 	return crossKind(s, &k, b, m, func() *fixtureEntity { return s.fixtureTwinAt(b, to, m.Pos) },
-		func() { s.unlistFixtureLocked(b) }, s.registerFixture)
+		func() { k.unlistLocked(s, b) })
 }
 
 func (b *fangsEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
@@ -130,7 +130,7 @@ func (b *fangsEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *
 		twin.transition(m)
 		twin.fangs.Yaw = m.Pos.Yaw
 		return twin
-	}, func() { b.fangs.Dead = true; dropFromList(s, &fangsTracker, b) }, s.registerFangs)
+	}, func() { b.fangs.Dead = true; dropFromList(s, &fangsTracker, b) })
 }
 
 func (b *eyeEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
@@ -140,7 +140,7 @@ func (b *eyeEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *wo
 		twin.transition(m)
 		twin.eye.VX, twin.eye.VY, twin.eye.VZ = twin.vx, twin.vy, twin.vz
 		return twin
-	}, func() { b.eye.Dead = true; dropFromList(s, &eyeTracker, b) }, s.registerEye)
+	}, func() { b.eye.Dead = true; dropFromList(s, &eyeTracker, b) })
 }
 
 func (b *boltEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {
@@ -149,7 +149,7 @@ func (b *boltEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *w
 		twin.bolt.SetPos(m.Pos.X, m.Pos.Y, m.Pos.Z)
 		twin.transition(m)
 		return twin
-	}, func() { dropFromList(s, &boltTracker, b) }, s.registerBolt)
+	}, func() { dropFromList(s, &boltTracker, b) })
 }
 
 func (b *boatEntity) crossTo(s *Server, to *dimension, m command.Move) (bool, *world.World, int32, func()) {

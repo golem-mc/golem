@@ -108,7 +108,7 @@ func summonOrb(s *Server, w *world.World, _ plugin.SpawnReason, _ string, x, y, 
 	it.orb.Value = int(value)
 	it.orb.NoGravity = nbt.BoolField(tag, "NoGravity")
 	it.sentVX, it.sentVY, it.sentVZ = it.orb.VX, it.orb.VY, it.orb.VZ
-	s.registerOrb(it)
+	orbTracker.register(s, it)
 	return it.orb.ID, it.uuid, nil
 }
 
@@ -133,7 +133,7 @@ func summonTNT(s *Server, w *world.World, _ plugin.SpawnReason, _ string, x, y, 
 	it.tnt.Fuse = fuse
 	it.tnt.NoGravity = nbt.BoolField(tag, "NoGravity")
 	it.tnt.OwnerID = s.resolveOwner(it.ownerUUID)
-	s.registerTNT(it)
+	tntTracker.register(s, it)
 	return it.tnt.ID, it.uuid, nil
 }
 

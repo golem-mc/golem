@@ -308,7 +308,7 @@ func (s *Server) applyDragonRitual(fx dragonRitualEffect) {
 		s.resetDragonSpikeCrystals(fx.w, fx.f)
 		s.lockTick(&s.endCrystalsMu)
 		for _, ent := range fx.crystals {
-			s.removeEndCrystalLocked(ent)
+			endCrystalTracker.removeLocked(s, ent)
 		}
 		s.unlockTick(&s.endCrystalsMu)
 		for _, ent := range fx.crystals {

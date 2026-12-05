@@ -30,6 +30,14 @@ type orbEntity struct {
 }
 
 var orbTracker = trackedKind[*orbEntity, struct{}]{
+	setDead: func(it *orbEntity) { it.orb.Dead = true },
+	hasDead: func(s *Server) *bool { return &s.orbHasDead },
+	label:   "orb",
+	setPos: func(_ *Server, it *orbEntity, to player.Position) {
+		it.orb.SetPos(to.X, to.Y, to.Z)
+		it.orb.VX, it.orb.VY, it.orb.VZ = 0, 0, 0
+		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
+	},
 	trackWorldChunks: true,
 
 	admitsType:       func(typ string) bool { return typ == orbEntityID },
@@ -309,7 +317,7 @@ func (s *Server) tickOrbs() {
 	for _, tr := range travels {
 		orbTracker.crossPortalStanding(s, tr.it, tr.kind, func(to *dimension, spot world.SpawnPos) *orbEntity {
 			return s.orbTwinAt(tr.it, to, standingAt(spot))
-		}, s.registerOrb)
+		}, func(b *orbEntity) { orbTracker.register(s, b) })
 	}
 }
 
@@ -401,7 +409,7 @@ func (s *Server) orbTaken(take orbTake) {
 
 func (s *Server) spawnOrb(w *world.World, x, y, z, vx, vy, vz float64, value int) *orbEntity {
 	it := s.newOrbEntity(w, x, y, z, vx, vy, vz, value)
-	s.registerOrb(it)
+	orbTracker.register(s, it)
 	return it
 }
 
@@ -414,8 +422,6 @@ func (s *Server) newOrbEntity(w *world.World, x, y, z, vx, vy, vz float64, value
 		sentVX: vx, sentVY: vy, sentVZ: vz,
 	}
 }
-
-func (s *Server) registerOrb(it *orbEntity) { orbTracker.register(s, it) }
 
 func (s *Server) spawnOrbs(w *world.World, x, y, z float64, total int) {
 	s.spawnOrbsDirected(w, x, y, z, 0, 0, 0, total)
@@ -477,25 +483,6 @@ func orbFields(it *orbEntity) metaFields {
 	m.add(protocol.MetadataIndexOrbValue, protocol.MetadataVarInt, func(b *protocol.Buffer) { b.PutVarInt(int32(it.orb.Value)) })
 	it.custom.addFields(&m)
 	return m
-}
-
-func (s *Server) killOrb(it *orbEntity) {
-	s.orbsMu.Lock()
-	it.orb.Dead = true
-	s.orbHasDead = true
-	s.orbsMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-		removeEntitiesPayload([]int32{it.orb.ID}))
-}
-
-func (s *Server) teleportOrb(it *orbEntity, to player.Position, by string) {
-	orbTracker.teleport(s, it, func() {
-		it.orb.SetPos(to.X, to.Y, to.Z)
-		it.orb.VX, it.orb.VY, it.orb.VZ = 0, 0, 0
-		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
-	})
-	logTeleported("orb", to, by)
 }
 
 func (s *Server) orbTwinAt(it *orbEntity, to *dimension, pos player.Position) *orbEntity {

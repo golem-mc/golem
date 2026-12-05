@@ -640,15 +640,15 @@ func (s *Server) shoveBodies(w *world.World, sh bodyShove, blockGrowth bool) {
 	collectors := []func(*world.World, bodyShove) []func(){
 		shoveKind(s, &itemTracker, nil, func(it *itemEntity, sh bodyShove) func() {
 			to := player.Position{X: it.item.X + sh.dx, Y: it.item.Y - entity.ItemHalfSize + sh.dy, Z: it.item.Z + sh.dz}
-			return func() { s.teleportItem(it, to, "push") }
+			return func() { itemTracker.teleportTo(s, it, to, "push") }
 		}),
 		shoveKind(s, &orbTracker, nil, func(it *orbEntity, sh bodyShove) func() {
 			to := player.Position{X: it.orb.X + sh.dx, Y: it.orb.Y + sh.dy, Z: it.orb.Z + sh.dz}
-			return func() { s.teleportOrb(it, to, "push") }
+			return func() { orbTracker.teleportTo(s, it, to, "push") }
 		}),
 		shoveKind(s, &arrowTracker, nil, func(it *arrowEntity, sh bodyShove) func() {
 			to := player.Position{X: it.arrow.X + sh.dx, Y: it.arrow.Y + sh.dy, Z: it.arrow.Z + sh.dz}
-			return func() { s.teleportArrow(it, to, "push") }
+			return func() { arrowTracker.teleportTo(s, it, to, "push") }
 		}),
 		shoveKind(s, &thrownTracker,
 			func(it *thrownEntity, sh bodyShove) bool {
@@ -660,11 +660,11 @@ func (s *Server) shoveBodies(w *world.World, sh bodyShove, blockGrowth bool) {
 			}),
 		shoveKind(s, &tntTracker, nil, func(it *tntEntity, sh bodyShove) func() {
 			to := player.Position{X: it.tnt.X + sh.dx, Y: it.tnt.Y + sh.dy, Z: it.tnt.Z + sh.dz}
-			return func() { s.teleportTNT(it, to, "push") }
+			return func() { tntTracker.teleportTo(s, it, to, "push") }
 		}),
 		shoveKind(s, &fallingTracker, nil, func(it *fallingEntity, sh bodyShove) func() {
 			to := player.Position{X: it.fb.X + sh.dx, Y: it.fb.Y + sh.dy, Z: it.fb.Z + sh.dz}
-			return func() { s.teleportFallingBlock(it, to, "push") }
+			return func() { fallingTracker.teleportTo(s, it, to, "push") }
 		}),
 		shoveKind(s, &boatTracker,
 			func(it *boatEntity, sh bodyShove) bool { return it == sh.ownBoat },

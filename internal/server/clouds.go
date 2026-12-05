@@ -58,6 +58,12 @@ type cloudShown struct {
 var cloudUnshown = cloudShown{radius: entity.CloudStartRadius}
 
 var cloudTracker = trackedKind[*cloudEntity, cloudShown]{
+	setDead:      func(it *cloudEntity) { it.cloud.Dead = true },
+	unlistOnKill: true,
+	setPos: func(_ *Server, it *cloudEntity, to player.Position) {
+		it.cloud.SetPos(to.X, to.Y, to.Z)
+		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
+	},
 	admitsType:  func(typ string) bool { return typ == cloudEntityID },
 	rangeChunks: entity.CloudTracking,
 	lock:        func(s *Server) *sync.Mutex { return &s.arrowsMu },
@@ -148,7 +154,7 @@ func (s *Server) spawnCloud(w *world.World, x, y, z float64, effects []effect.In
 		ownerUUID:     ownerUUID,
 		fresh:         true,
 	}
-	s.registerCloud(it)
+	cloudTracker.register(s, it)
 }
 
 const (
@@ -177,7 +183,7 @@ func (s *Server) spawnCreeperCloud(c creeperCloud) {
 	cloud := entity.NewCloud(s.nextEntity(), c.x, c.y, c.z, instances)
 	cloud.WaitTime, cloud.Duration, cloud.RadiusOnUse = creeperCloudWaitTime, creeperCloudDuration, creeperCloudRadiusOnUse
 	cloud.Restore(0, creeperCloudRadius, -creeperCloudRadius/creeperCloudDuration)
-	s.registerCloud(&cloudEntity{cloud: cloud, w: c.w, uuid: uuid.New(), fresh: true,
+	cloudTracker.register(s, &cloudEntity{cloud: cloud, w: c.w, uuid: uuid.New(), fresh: true,
 		colour: rules.PotionColour(contents), contents: contents, durationScale: creeperCloudDurationScale})
 }
 
@@ -270,8 +276,6 @@ func upgradeLegacyCloudParticle(tag nbt.Tag) nbt.Tag {
 	return upgraded
 }
 
-func (s *Server) registerCloud(it *cloudEntity) { cloudTracker.register(s, it) }
-
 func (s *Server) arrowOrCloudBoxTaken(w *world.World, box entity.AABB) bool {
 	s.arrowsMu.Lock()
 	defer s.arrowsMu.Unlock()
@@ -286,24 +290,6 @@ func (s *Server) arrowOrCloudBoxTaken(w *world.World, box entity.AABB) bool {
 		}
 	}
 	return false
-}
-
-func (s *Server) killCloud(it *cloudEntity) {
-	s.arrowsMu.Lock()
-	it.cloud.Dead = true
-	cloudTracker.unfile(it)
-	s.clouds = slices.DeleteFunc(s.clouds, func(o *cloudEntity) bool { return o == it })
-	s.arrowsMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-		removeEntitiesPayload([]int32{it.cloud.ID}))
-}
-
-func (s *Server) teleportCloud(it *cloudEntity, to player.Position, by string) {
-	cloudTracker.teleport(s, it, func() {
-		it.cloud.SetPos(to.X, to.Y, to.Z)
-		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
-	})
 }
 
 func (s *Server) cloudTwinAt(it *cloudEntity, to *dimension, pos player.Position) *cloudEntity {

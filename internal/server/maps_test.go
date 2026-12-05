@@ -28,7 +28,7 @@ func TestMapFrameMarksMatchListScan(t *testing.T) {
 		f := newFrame(s.nextEntity(), uuid.New(), dim, x, world.GroundLevel+1, z, dir, false)
 		f.setItem(stack)
 		s.framesMu.Lock()
-		s.registerFrameLocked(f)
+		frameTracker.enlistLocked(s, f)
 		s.framesMu.Unlock()
 		return f
 	}
@@ -65,15 +65,15 @@ func TestMapFrameMarksMatchListScan(t *testing.T) {
 	}
 	compare("indexed", 0.5, 0.5, 4)
 
-	s.teleportFrame(east, player.Position{X: 15, Y: float64(world.GroundLevel + 1)}, "test")
-	s.teleportFrame(west, player.Position{X: -17, Y: float64(world.GroundLevel + 1)}, "test")
+	frameTracker.teleportTo(s, east, player.Position{X: 15, Y: float64(world.GroundLevel + 1)}, "test")
+	frameTracker.teleportTo(s, west, player.Position{X: -17, Y: float64(world.GroundLevel + 1)}, "test")
 	compare("after rehangs", 0.5, 0.5, 4)
 	compare("west of the border", -16.25, -0.25, 4)
 	s.entityBroadcastRange.Store(100)
 	compare("limited by view distance", 0.5, 0.5, 1)
 
 	s.framesMu.Lock()
-	s.unlistFrameLocked(east)
+	frameTracker.unlistLocked(s, east)
 	s.framesMu.Unlock()
 	compare("after removal", 0.5, 0.5, 1)
 }

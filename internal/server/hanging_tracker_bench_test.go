@@ -22,7 +22,7 @@ func BenchmarkTickPaintingsTracked(b *testing.B) {
 		x, y, z := hangingBenchSpot(i)
 		p := newPainting(s.nextEntity(), uuid.New(), w, x, y, z, 3, 0, dims.Width, dims.Height)
 		p.checkInterval = -1 << 30
-		s.registerPainting(p)
+		paintingTracker.register(s, p)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -41,7 +41,7 @@ func BenchmarkTickFramesTracked(b *testing.B) {
 		x, y, z := hangingBenchSpot(i)
 		f := newFrame(s.nextEntity(), uuid.New(), w, x, y, z, 3, false)
 		f.checkInterval = -1 << 30
-		s.registerFrame(f)
+		frameTracker.register(s, f)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -77,7 +77,7 @@ func BenchmarkTickFixturesTracked(b *testing.B) {
 	for i := range trackerBenchBodies {
 		x, z := trackerBenchSpot(i)
 		ent := fixtureOfTag(s, w, summonTag(nbt.Compound{}, entity.FixtureTextDisplay, x, float64(world.GroundLevel)+1, z))
-		s.registerFixture(ent)
+		fixtureTracker.register(s, ent)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()

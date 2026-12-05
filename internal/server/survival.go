@@ -1555,11 +1555,11 @@ func (c *client) handleAttack(r *protocol.Reader) error {
 		if c.attackCushion(target) {
 			return nil
 		}
-		if c.srv.boatByEntityID(c.theWorld(), target) != nil {
+		if boatTracker.byID(c.srv, c.theWorld(), target) != nil {
 			c.attackBoat(target)
 			return nil
 		}
-		if c.srv.minecartByEntityID(c.theWorld(), target) != nil {
+		if minecartTracker.byID(c.srv, c.theWorld(), target) != nil {
 			c.attackMinecart(target)
 			return nil
 		}

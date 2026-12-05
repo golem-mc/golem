@@ -35,7 +35,7 @@ func (s *Server) relatedByID(w *world.World, id int32) command.Entity {
 	if snap != nil {
 		return snap
 	}
-	if k := s.knotByEntityID(w, id); k != nil {
+	if k := knotTracker.byID(s, w, id); k != nil {
 		s.knotsMu.Lock()
 		defer s.knotsMu.Unlock()
 		return s.snapshotOf(&knotEntityOps, k, nil)

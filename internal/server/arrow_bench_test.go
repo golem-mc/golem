@@ -30,7 +30,7 @@ func BenchmarkArrowFrameSweep(b *testing.B) {
 			for i := range frames {
 				f := newFrame(s.nextEntity(), uuid.New(), w,
 					int32(i%50), world.GroundLevel+3, int32(i/50), protocol.FaceNorth, false)
-				s.registerFrameLocked(f)
+				frameTracker.enlistLocked(s, f)
 			}
 			s.framesMu.Unlock()
 

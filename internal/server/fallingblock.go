@@ -35,6 +35,14 @@ type fallingEntity struct {
 }
 
 var fallingTracker = trackedKind[*fallingEntity, struct{}]{
+	setDead: func(it *fallingEntity) { it.fb.Dead = true },
+	hasDead: func(s *Server) *bool { return &s.fallingHasDead },
+	label:   "falling block",
+	setPos: func(_ *Server, it *fallingEntity, to player.Position) {
+		it.fb.SetPos(to.X, to.Y, to.Z)
+		it.fb.VX, it.fb.VY, it.fb.VZ = 0, 0, 0
+		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
+	},
 	portal:           func(it *fallingEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet:       func(s *Server, it *fallingEntity, to player.Position) { it.fb.SetPos(to.X, to.Y, to.Z) },
 	trackWorldChunks: true,
@@ -433,25 +441,6 @@ func (s *Server) playFallingBroken(w *world.World, ev entity.FallingEvent) {
 		return
 	}
 	s.broadcastLevelEvent(w, event, ev.X, ev.Y, ev.Z, 0)
-}
-
-func (s *Server) killFallingBlock(it *fallingEntity) {
-	s.fallingMu.Lock()
-	it.fb.Dead = true
-	s.fallingHasDead = true
-	s.fallingMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-		removeEntitiesPayload([]int32{it.fb.ID}))
-}
-
-func (s *Server) teleportFallingBlock(it *fallingEntity, to player.Position, by string) {
-	fallingTracker.teleport(s, it, func() {
-		it.fb.SetPos(to.X, to.Y, to.Z)
-		it.fb.VX, it.fb.VY, it.fb.VZ = 0, 0, 0
-		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
-	})
-	logTeleported("falling block", to, by)
 }
 
 // Hold the falling-block lock while saving a registered body.

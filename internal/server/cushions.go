@@ -72,7 +72,7 @@ func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (
 	}
 	ent.yaw, ent.pitch = rules.CushionYaw(pos.Yaw), 0
 	c.useSwing = swingPredicted
-	s.registerFixture(ent)
+	fixtureTracker.register(s, ent)
 	if rules.CushionInFire(w, minX, minY, minZ, maxX, maxY, maxZ) && !s.cushionInvulnerable(ent) {
 		s.breakCushion(ent, cushionDrops)
 	}
@@ -175,7 +175,7 @@ func (s *Server) breakCushion(ent *fixtureEntity, cause cushionBreak) bool {
 		s.fixturesMu.Unlock()
 		return false
 	}
-	s.removeFixtureLocked(ent)
+	fixtureTracker.removeLocked(s, ent)
 	w, x, y, z := ent.w, ent.x, ent.y, ent.z
 	color := entity.CushionColor(ent.tag)
 	name, named := protocol.StyledTextOf(ent.tag["CustomName"])
@@ -461,7 +461,7 @@ func (c *client) savedCushion(ent *fixtureEntity, take bool) nbt.Compound {
 	s.fixturesMu.Unlock()
 	if take {
 		c.dismountCushion(false)
-		s.killFixture(ent)
+		fixtureTracker.kill(s, ent)
 	}
 	return nbt.Compound{"Attach": nbt.UUIDToIntArray(ent.uuid), "Entity": tag}
 }
@@ -480,7 +480,7 @@ func (s *Server) remountSavedCushion(c *client, w *world.World, tag nbt.Compound
 		if standing = fixtureOfTag(s, w, tag); standing == nil {
 			return
 		}
-		s.registerFixture(standing)
+		fixtureTracker.register(s, standing)
 		s.joinTagTeam(tagTeam{identity: identity, tag: tag})
 	}
 	s.mountCushion(c, standing, false)

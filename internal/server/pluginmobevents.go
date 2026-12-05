@@ -38,8 +38,8 @@ func (s *Server) hangingPlaced(c *client, w *world.World, id uuid.UUID, entityID
 	if !e.Cancelled() {
 		return true
 	}
-	if f := s.frameByEntityID(w, entityID); f != nil {
-		s.killFrame(f)
+	if f := frameTracker.byID(s, w, entityID); f != nil {
+		frameTracker.kill(s, f)
 		return false
 	}
 	s.paintingsMu.Lock()
@@ -51,7 +51,7 @@ func (s *Server) hangingPlaced(c *client, w *world.World, id uuid.UUID, entityID
 	}
 	s.paintingsMu.Unlock()
 	if gone != nil {
-		s.killPainting(gone)
+		paintingTracker.kill(s, gone)
 	}
 	return false
 }

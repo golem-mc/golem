@@ -30,7 +30,7 @@ func (s *Server) dragonEffect(shot ghastShot) {
 		}
 		s.arrowsMu.Unlock()
 		for _, it := range clouds {
-			s.killCloud(it)
+			cloudTracker.kill(s, it)
 		}
 	}
 }
@@ -49,7 +49,7 @@ func (s *Server) spawnDragonCloud(w *world.World, x, y, z float64, owner uuid.UU
 	cloud := entity.NewCloud(s.nextEntity(), x, y, z, []effect.Instance{in})
 	cloud.WaitTime, cloud.Duration, cloud.RadiusOnUse = 20, duration, 0
 	cloud.Restore(0, radius, growth)
-	s.registerCloud(&cloudEntity{cloud: cloud, w: w, uuid: uuid.New(), ownerUUID: owner, ownerDragon: ownerDragon, flame: flame, fresh: true,
+	cloudTracker.register(s, &cloudEntity{cloud: cloud, w: w, uuid: uuid.New(), ownerUUID: owner, ownerDragon: ownerDragon, flame: flame, fresh: true,
 		durationScale: 0.25, contents: protocol.PotionContents{Potion: protocol.NoPotion, CustomEffects: []protocol.PotionEffectSpec{{ID: in.ID, Duration: 1, Amplifier: int32(amp), ShowParticles: true, ShowIcon: true}}},
 		customParticle: nbt.Compound{"type": nbt.String("minecraft:dragon_breath"), "power": nbt.Float(1)}})
 }

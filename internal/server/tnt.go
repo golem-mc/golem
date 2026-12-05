@@ -39,6 +39,15 @@ type tntEntity struct {
 }
 
 var tntTracker = trackedKind[*tntEntity, int]{
+	setDead: func(it *tntEntity) { it.tnt.Dead = true },
+	hasDead: func(s *Server) *bool { return &s.tntHasDead },
+	label:   "primed tnt",
+	setPos: func(_ *Server, it *tntEntity, to player.Position) {
+		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
+		it.tnt.SetPos(to.X, to.Y, to.Z)
+		it.tnt.VX, it.tnt.VY, it.tnt.VZ = 0, 0, 0
+		it.usedPortal = true
+	},
 	portal: func(it *tntEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet: func(s *Server, it *tntEntity, to player.Position) {
 		it.tnt.SetPos(to.X, to.Y, to.Z)
@@ -282,7 +291,7 @@ func (s *Server) tickTNT() {
 			return s.tntTwinAt(tr.it, to, standingAt(spot))
 		}, func(twin *tntEntity) {
 			twin.tnt.OwnerID = s.resolveOwner(twin.ownerUUID)
-			s.registerTNT(twin)
+			tntTracker.register(s, twin)
 		})
 	}
 }
@@ -353,7 +362,7 @@ func (s *Server) spawnTNT(w *world.World, x, y, z float64, fuse int, ownerID int
 		return nil
 	}
 	slog.Debug("primed tnt lit", "fuse", fuse, "by", ownerName)
-	s.registerTNT(it)
+	tntTracker.register(s, it)
 	return it
 }
 
@@ -376,8 +385,6 @@ func (s *Server) newTNTEntity(w *world.World, x, y, z float64, fuse int, ownerID
 		ownerUUID: ownerUUID,
 	}
 }
-
-func (s *Server) registerTNT(it *tntEntity) { tntTracker.register(s, it) }
 
 func tntPairing(it *tntEntity) []outbound {
 	return it.seatPairing(spawnAndMetadata(tntSpawnPayload(it), tntMetadataPayload(it)))
@@ -451,26 +458,6 @@ func tntSpawnPayload(it *tntEntity) []byte {
 		x: it.tnt.X, y: it.tnt.Y, z: it.tnt.Z,
 		vx: it.tnt.VX, vy: it.tnt.VY, vz: it.tnt.VZ,
 	})
-}
-
-func (s *Server) killTNT(it *tntEntity) {
-	s.tntMu.Lock()
-	it.tnt.Dead = true
-	s.tntHasDead = true
-	s.tntMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-		removeEntitiesPayload([]int32{it.tnt.ID}))
-}
-
-func (s *Server) teleportTNT(it *tntEntity, to player.Position, by string) {
-	tntTracker.teleport(s, it, func() {
-		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
-		it.tnt.SetPos(to.X, to.Y, to.Z)
-		it.tnt.VX, it.tnt.VY, it.tnt.VZ = 0, 0, 0
-		it.usedPortal = true
-	})
-	logTeleported("primed tnt", to, by)
 }
 
 func (s *Server) tntTwinAt(it *tntEntity, to *dimension, pos player.Position) *tntEntity {

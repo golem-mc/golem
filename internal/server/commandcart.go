@@ -81,7 +81,7 @@ func (c *client) handleSetCommandMinecart(r *protocol.Reader) error {
 		_ = c.Message(protocol.Text{Translate: "advMode.notAllowed"})
 		return nil
 	}
-	it := c.srv.minecartByEntityID(c.theWorld(), id)
+	it := minecartTracker.byID(c.srv, c.theWorld(), id)
 	if it == nil {
 		return nil
 	}

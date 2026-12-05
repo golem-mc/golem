@@ -56,6 +56,11 @@ type knotEntity struct {
 }
 
 var knotTracker = trackedKind[*knotEntity, struct{}]{
+	unlistOnKill: true,
+	setPos: func(_ *Server, k *knotEntity, to player.Position) {
+		k.x, k.y, k.z = int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z))
+		k.Refile(entity.ChunkAt(knotX(k), knotZ(k)))
+	},
 	admitsType:  func(typ string) bool { return typ == knotEntityID },
 	rangeChunks: knotTracking,
 	lock:        func(s *Server) *sync.Mutex { return &s.knotsMu },
@@ -114,17 +119,6 @@ func (c *client) playerHolderSnapshot() *entity.LeashHolder {
 func (s *Server) knotAtCellLocked(w *world.World, x, y, z int32) *knotEntity {
 	for _, k := range s.knots {
 		if k.w == w && k.x == x && k.y == y && k.z == z {
-			return k
-		}
-	}
-	return nil
-}
-
-func (s *Server) knotByEntityID(w *world.World, id int32) *knotEntity {
-	s.knotsMu.Lock()
-	defer s.knotsMu.Unlock()
-	for _, k := range s.knots {
-		if k.id == id && k.w == w {
 			return k
 		}
 	}
@@ -239,26 +233,6 @@ func knotBox(k *knotEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) {
 		knotX(k) + half, knotY(k) + knotHeight, knotZ(k) + half
 }
 
-func (s *Server) destroyKnot(k *knotEntity) {
-	s.knotsMu.Lock()
-	knotTracker.unfile(k)
-	s.knots = slices.DeleteFunc(s.knots, func(o *knotEntity) bool { return o == k })
-	s.knotsMu.Unlock()
-	s.entityDestroyed(k.uuid)
-}
-
-func (s *Server) killKnot(k *knotEntity) {
-	s.destroyKnot(k)
-	s.broadcastWorld(k.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{k.id}))
-}
-
-func (s *Server) teleportKnot(k *knotEntity, to player.Position, by string) {
-	knotTracker.teleport(s, k, func() {
-		k.x, k.y, k.z = int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z))
-		k.Refile(entity.ChunkAt(knotX(k), knotZ(k)))
-	})
-}
-
 // Hold the knot lock while copying a registered knot.
 func (s *Server) knotTwinAt(k *knotEntity, to *dimension, pos player.Position) *knotEntity {
 	return &knotEntity{
@@ -270,21 +244,6 @@ func (s *Server) knotTwinAt(k *knotEntity, to *dimension, pos player.Position) *
 		custom:         k.custom,
 		look:           k.look,
 	}
-}
-
-func (s *Server) registerKnot(k *knotEntity) {
-	s.mu.RLock()
-	watchers := s.trackingWatchersLocked()
-	s.mu.RUnlock()
-
-	s.knotsMu.Lock()
-	s.knots = append(s.knots, k)
-	knotTracker.file(s, k)
-	watching := knotTracker.showLocked(k, watchers)
-	shown := knotPairing(k)
-	s.knotsMu.Unlock()
-
-	sendPacketsToAll(k.w, watching, shown)
 }
 
 func (s *Server) downKnot(tell knotTell) {
@@ -329,8 +288,7 @@ func (s *Server) discardEmptiedKnot(k *knotEntity) {
 	if !s.knotHoldsNothing(k) {
 		return
 	}
-	s.destroyKnot(k)
-	s.broadcastWorld(k.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{k.id}))
+	knotTracker.kill(s, k)
 }
 
 func (s *Server) finishLeashDrop(drop mobLeashDrop, lay bool) {
@@ -347,7 +305,7 @@ func (s *Server) finishLeashDrop(drop mobLeashDrop, lay bool) {
 		s.broadcastWorld(drop.w, protocol.IDPlaySetEntityLink, leashLinkPayload(drop.mobID, 0))
 	}
 	if drop.holder != 0 {
-		if knot := s.knotByEntityID(drop.w, drop.holder); knot != nil {
+		if knot := knotTracker.byID(s, drop.w, drop.holder); knot != nil {
 			s.discardEmptiedKnot(knot)
 		}
 	}
@@ -744,7 +702,7 @@ func (c *client) bindLeadToMob(ent *mobEntity, held protocol.ItemStack, hand int
 		}
 	}
 	if leftKnot != 0 {
-		if knot := s.knotByEntityID(w, leftKnot); knot != nil {
+		if knot := knotTracker.byID(s, w, leftKnot); knot != nil {
 			s.discardEmptiedKnot(knot)
 		}
 	}

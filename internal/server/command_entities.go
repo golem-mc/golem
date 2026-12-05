@@ -783,29 +783,29 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 		}
 		e.srv.turnTeleportMob(ref, move, by)
 	case *itemEntity:
-		e.srv.teleportItem(ref, to, by)
+		itemTracker.teleportTo(e.srv, ref, to, by)
 	case *arrowEntity:
-		e.srv.teleportArrow(ref, to, by)
+		arrowTracker.teleportTo(e.srv, ref, to, by)
 	case *orbEntity:
-		e.srv.teleportOrb(ref, to, by)
+		orbTracker.teleportTo(e.srv, ref, to, by)
 	case *tntEntity:
-		e.srv.teleportTNT(ref, to, by)
+		tntTracker.teleportTo(e.srv, ref, to, by)
 	case *endCrystalEntity:
-		e.srv.teleportEndCrystal(ref, to, by)
+		endCrystalTracker.teleportTo(e.srv, ref, to, by)
 	case *boatEntity:
 		e.srv.teleportBoat(ref, to, to.Yaw, by)
 	case *minecartEntity:
 		e.srv.teleportMinecart(ref, to, to.Yaw, by)
 	case *fallingEntity:
-		e.srv.teleportFallingBlock(ref, to, by)
+		fallingTracker.teleportTo(e.srv, ref, to, by)
 	case *thrownEntity:
-		e.srv.teleportThrown(ref, to, by)
+		thrownTracker.teleportTo(e.srv, ref, to, by)
 	case *armorStandEntity:
 		e.srv.teleportArmorStand(ref, to, by, move.Command)
 	case *mannequinEntity:
 		e.srv.teleportMannequin(ref, move, by)
 	case *cloudEntity:
-		e.srv.teleportCloud(ref, to, by)
+		cloudTracker.teleportTo(e.srv, ref, to, by)
 	case *fangsEntity:
 		e.srv.teleportFangs(ref, move)
 	case *eyeEntity:
@@ -813,15 +813,15 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 	case *boltEntity:
 		e.srv.teleportBolt(ref, move)
 	case *fireworkEntity:
-		e.srv.teleportFirework(ref, to, by)
+		fireworkTracker.teleportTo(e.srv, ref, to, by)
 	case *bobberEntity:
-		e.srv.teleportBobber(ref, to, by)
+		bobberTracker.teleportTo(e.srv, ref, to, by)
 	case *knotEntity:
-		e.srv.teleportKnot(ref, to, by)
+		knotTracker.teleportTo(e.srv, ref, to, by)
 	case *paintingEntity:
-		e.srv.teleportPainting(ref, to, by)
+		paintingTracker.teleportTo(e.srv, ref, to, by)
 	case *frameEntity:
-		e.srv.teleportFrame(ref, to, by)
+		frameTracker.teleportTo(e.srv, ref, to, by)
 	case *fixtureEntity:
 		e.srv.teleportFixture(ref, to)
 	}
@@ -841,12 +841,12 @@ func (e *entitySnapshot) Rotate(yaw, pitch float32) {
 		e.srv.arrowsMu.Lock()
 		ref.arrow.Yaw, ref.arrow.Pitch = yaw, pitch
 		e.srv.arrowsMu.Unlock()
-		e.srv.teleportArrow(ref, to, "rotate")
+		arrowTracker.teleportTo(e.srv, ref, to, "rotate")
 	case *thrownEntity:
 		e.srv.arrowsMu.Lock()
 		ref.throwable.Yaw, ref.throwable.Pitch = yaw, pitch
 		e.srv.arrowsMu.Unlock()
-		e.srv.teleportThrown(ref, to, "rotate")
+		thrownTracker.teleportTo(e.srv, ref, to, "rotate")
 	case *boatEntity:
 		e.srv.teleportBoat(ref, to, yaw, "rotate")
 	case *minecartEntity:

@@ -75,7 +75,7 @@ func (c *client) entityPickResult(target int32) (protocol.ItemStack, bool) {
 	var item string
 	var held protocol.ItemStack
 	var custom *protocol.Text
-	if it := s.boatByEntityID(w, target); it != nil {
+	if it := boatTracker.byID(s, w, target); it != nil {
 		s.boatsMu.Lock()
 		minX, minY, minZ, maxX, maxY, maxZ := it.boat.Box()
 		s.boatsMu.Unlock()
@@ -83,7 +83,7 @@ func (c *client) entityPickResult(target int32) (protocol.ItemStack, bool) {
 			return protocol.ItemStack{}, false
 		}
 		item = it.kind.Name()
-	} else if it := s.minecartByEntityID(w, target); it != nil {
+	} else if it := minecartTracker.byID(s, w, target); it != nil {
 		s.minecartsMu.Lock()
 		minX, minY, minZ, maxX, maxY, maxZ := it.cart.Box()
 		s.minecartsMu.Unlock()
@@ -91,7 +91,7 @@ func (c *client) entityPickResult(target int32) (protocol.ItemStack, bool) {
 			return protocol.ItemStack{}, false
 		}
 		item = it.kind.Name()
-	} else if f := s.frameByEntityID(w, target); f != nil {
+	} else if f := frameTracker.byID(s, w, target); f != nil {
 		s.framesMu.Lock()
 		if !inReach(f.minX, f.minY, f.minZ, f.maxX, f.maxY, f.maxZ) {
 			s.framesMu.Unlock()
@@ -122,7 +122,7 @@ func (c *client) pickNameOfOther(target int32, inReach func(minX, minY, minZ, ma
 	s := c.srv
 	w := c.theWorld()
 	s.paintingsMu.Lock()
-	if p := s.paintingByIDLocked(w, target); p != nil {
+	if p := paintingTracker.byIDLocked(s, w, target); p != nil {
 		ok := inReach(p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ)
 		s.paintingsMu.Unlock()
 		if ok {
@@ -132,7 +132,7 @@ func (c *client) pickNameOfOther(target int32, inReach func(minX, minY, minZ, ma
 	}
 	s.paintingsMu.Unlock()
 	s.endCrystalsMu.Lock()
-	if ent := s.endCrystalByIDLocked(w, target); ent != nil {
+	if ent := endCrystalTracker.byIDLocked(s, w, target); ent != nil {
 		minX, minY, minZ, maxX, maxY, maxZ := ent.crystal.BlastBox()
 		s.endCrystalsMu.Unlock()
 		if inReach(minX, minY, minZ, maxX, maxY, maxZ) {
@@ -159,7 +159,7 @@ func (c *client) pickNameOfOther(target int32, inReach func(minX, minY, minZ, ma
 		return ""
 	}
 	s.armorStandsMu.Lock()
-	if st := s.armorStandByIDLocked(w, target); st != nil {
+	if st := standTracker.byIDLocked(s, w, target); st != nil {
 		minX, minY, minZ, maxX, maxY, maxZ := st.stand.BlastBox()
 		s.armorStandsMu.Unlock()
 		if inReach(minX, minY, minZ, maxX, maxY, maxZ) {

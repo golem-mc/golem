@@ -56,7 +56,7 @@ func BenchmarkTickBobbersInHerd(b *testing.B) {
 			for b.Loop() {
 				hook := entity.NewBobber(s.nextEntity(), 7.5, world.GroundLevel+1.62, 7.5, 0, 0, p.EntityID, 1, 0, 0)
 				it := newBobberEntity(hook, w, uuid.Nil)
-				s.registerBobber(it)
+				bobberTracker.register(s, it)
 				start := time.Now()
 				s.tickBobbers()
 				tickTime += time.Since(start)

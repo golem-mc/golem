@@ -35,6 +35,8 @@ type eyeEntity struct {
 }
 
 var eyeTracker = trackedKind[*eyeEntity, struct{}]{
+	setDead:          func(it *eyeEntity) { it.eye.Dead = true },
+	unlistOnKill:     true,
 	invalidatePiston: func(dim *dimension) { dim.pistons.eyes.built = false },
 	pistonBit:        pistonEyes,
 	admitsType:       func(typ string) bool { return typ == eyeEntityID },
@@ -169,7 +171,7 @@ func (c *client) handleUseEye(hand int32) bool {
 	}
 	ent.eye.SignalTo(float64(tx), float64(ty), float64(tz), rng)
 	s.gameEvent(w, rules.GameEventProjectileShoot, ent.eye.X, ent.eye.Y, ent.eye.Z, c.gameEventContext(0))
-	s.registerEye(ent)
+	eyeTracker.register(s, ent)
 	c.usedEnderEyeAdvancements(pos.X-float64(tx), pos.Z-float64(tz))
 	s.broadcastSoundID(w, registry.SoundEntityEnderEyeLaunch, protocol.SoundCategoryNeutral,
 		pos.X, pos.Y, pos.Z, 1,
@@ -183,8 +185,6 @@ func (c *client) handleUseEye(hand int32) bool {
 	c.useSwing = swingServer
 	return true
 }
-
-func (s *Server) registerEye(ent *eyeEntity) { eyeTracker.register(s, ent) }
 
 func (s *Server) tickEyes() {
 	watchers := s.trackingWatchers()
@@ -263,14 +263,4 @@ func eyeView(s *Server, it *eyeEntity) snapView {
 		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
 		box: box6(f.X-entity.EyeHalfWidth, f.Y, f.Z-entity.EyeHalfWidth,
 			f.X+entity.EyeHalfWidth, f.Y+entity.EyeHeight, f.Z+entity.EyeHalfWidth)}
-}
-
-func (s *Server) killEye(it *eyeEntity) {
-	s.eyesMu.Lock()
-	it.eye.Dead = true
-	eyeTracker.unfile(it)
-	s.eyes = slices.DeleteFunc(s.eyes, func(o *eyeEntity) bool { return o == it })
-	s.eyesMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{it.eye.ID}))
 }

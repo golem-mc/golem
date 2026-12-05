@@ -58,6 +58,13 @@ type thrownEntity struct {
 }
 
 var thrownTracker = trackedKind[*thrownEntity, struct{}]{
+	isHeld:  func(it *thrownEntity) bool { return it.held },
+	label:   "thrown body",
+	setDead: func(it *thrownEntity) { it.throwable.Dead = true },
+	setPos: func(_ *Server, it *thrownEntity, to player.Position) {
+		it.throwable.SetPos(to.X, to.Y, to.Z)
+		it.throwable.VX, it.throwable.VY, it.throwable.VZ = 0, 0, 0
+	},
 	portalYaw: func(it *thrownEntity) *float32 { return &it.throwable.Yaw },
 	portal:    func(it *thrownEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet: func(_ *Server, it *thrownEntity, to player.Position) {
@@ -860,26 +867,6 @@ func thrownTeleportPayload(t *entity.Thrown) []byte {
 	b.Grow(teleportEntityLen)
 	protocol.PutEntityPositionSync(&b, t.ID, t.X, t.Y, t.Z, t.Yaw, t.Pitch, false)
 	return b.Bytes()
-}
-
-func (s *Server) killThrown(it *thrownEntity) {
-	s.arrowsMu.Lock()
-	it.throwable.Dead = true
-	held := it.held
-	s.arrowsMu.Unlock()
-	s.entityDestroyed(it.uuid)
-	if !held {
-		s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-			removeEntitiesPayload([]int32{it.throwable.ID}))
-	}
-}
-
-func (s *Server) teleportThrown(it *thrownEntity, to player.Position, by string) {
-	thrownTracker.teleport(s, it, func() {
-		it.throwable.SetPos(to.X, to.Y, to.Z)
-		it.throwable.VX, it.throwable.VY, it.throwable.VZ = 0, 0, 0
-	})
-	logTeleported("thrown body", to, by)
 }
 
 func (s *Server) thrownTwinAt(it *thrownEntity, to *dimension, pos player.Position) *thrownEntity {

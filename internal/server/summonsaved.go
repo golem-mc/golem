@@ -29,7 +29,7 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 	switch name {
 	case "minecraft:lightning_bolt":
 		if e := s.boltOfTag(w, compound); e != nil {
-			id, identity, register = e.bolt.ID, e.uuid, func() { s.registerBolt(e) }
+			id, identity, register = e.bolt.ID, e.uuid, func() { boltTracker.register(s, e) }
 		}
 	case knotEntityID:
 		cx, cy, cz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
@@ -42,7 +42,7 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 			invulnerable:   nbt.BoolField(compound, "Invulnerable"), custom: customNameOfTag(compound),
 			look: entityLookOf(compound)}
 		k.tags.Reset(tagsOfTag(compound))
-		id, register = k.id, func() { s.registerKnot(k) }
+		id, register = k.id, func() { knotTracker.register(s, k) }
 	}
 	if register == nil {
 		return 0, uuid.Nil, errNotSimulated

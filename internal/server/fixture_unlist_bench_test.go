@@ -15,7 +15,7 @@ func BenchmarkUnlistNewestFixture(b *testing.B) {
 			ent := &fixtureEntity{}
 			for b.Loop() {
 				s.fixtures = append(s.fixtures, ent)
-				s.unlistFixtureLocked(ent)
+				fixtureTracker.unlistLocked(s, ent)
 			}
 		})
 	}

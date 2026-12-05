@@ -16,7 +16,7 @@ func (s *Server) dispenseArmorStand(w *world.World, stack protocol.ItemStack, d 
 	ent.stand.Yaw = inventory.DispenseArmorStandYaw(int32(d.Dir))
 	s.applyArmorStandItemData(ent, stack)
 	ent.spawnReason = spawnReasonCode(plugin.SpawnDispenser)
-	s.registerArmorStand(ent)
+	standTracker.register(s, ent)
 	s.bodySpawned(ent.uuid, plugin.SpawnDispenser)
 	s.dispenseDefaultSound(w, d)
 	s.dispenseAnimation(w, d)

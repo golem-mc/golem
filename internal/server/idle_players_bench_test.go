@@ -384,7 +384,7 @@ func BenchmarkTickMapsNoMapsFrames(b *testing.B) {
 	for i := range 2000 {
 		f := newFrame(s.nextEntity(), uuid.New(), w, int32(i%50), 80+int32(i/50), 5, 3, false)
 		f.checkInterval = -1 << 30
-		s.registerFrame(f)
+		frameTracker.register(s, f)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()

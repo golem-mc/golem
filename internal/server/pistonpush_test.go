@@ -40,7 +40,7 @@ func TestPistonPopulatedMobsAndCushions(t *testing.T) {
 	}
 
 	ent := fixtureOfTag(s, w, summonTag(nil, entity.FixtureCushion, 1.75, 64, 0.5))
-	s.registerFixture(ent)
+	fixtureTracker.register(s, ent)
 	if s.pistonPopulated.Load()&pistonCushions == 0 {
 		t.Fatal("expected pistonCushions set after creating cushion")
 	}

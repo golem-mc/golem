@@ -14,6 +14,8 @@ import (
 )
 
 var fangsTracker = trackedKind[*fangsEntity, struct{}]{
+	setDead:          func(it *fangsEntity) { it.fangs.Dead = true },
+	unlistOnKill:     true,
 	invalidatePiston: func(dim *dimension) { dim.pistons.fangs.built = false },
 	pistonBit:        pistonFangs,
 	admitsType:       func(typ string) bool { return typ == fangsEntityID },
@@ -37,17 +39,18 @@ var fangsTracker = trackedKind[*fangsEntity, struct{}]{
 }
 
 var boltTracker = trackedKind[*boltEntity, struct{}]{
-	admitsType:  func(typ string) bool { return typ == boltEntityID },
-	rangeChunks: registry.EntityTypeLightningBolt.Size().TrackingRange,
-	lock:        func(s *Server) *sync.Mutex { return &s.boltMu },
-	list:        func(s *Server) *[]*boltEntity { return &s.bolts },
-	chunks:      func(s *Server) *entity.ChunkIndex[*boltEntity] { return &s.boltChunks },
-	filing:      func(it *boltEntity) *entity.Filing { return &it.bolt.Filing },
-	uuid:        func(it *boltEntity) uuid.UUID { return it.uuid },
-	track:       func(it *boltEntity) *bodyTrack[struct{}] { return &it.bodyTrack },
-	world:       func(it *boltEntity) *world.World { return it.w },
-	id:          func(it *boltEntity) int32 { return it.bolt.ID },
-	dead:        func(it *boltEntity) bool { return false },
+	unlistOnKill: true,
+	admitsType:   func(typ string) bool { return typ == boltEntityID },
+	rangeChunks:  registry.EntityTypeLightningBolt.Size().TrackingRange,
+	lock:         func(s *Server) *sync.Mutex { return &s.boltMu },
+	list:         func(s *Server) *[]*boltEntity { return &s.bolts },
+	chunks:       func(s *Server) *entity.ChunkIndex[*boltEntity] { return &s.boltChunks },
+	filing:       func(it *boltEntity) *entity.Filing { return &it.bolt.Filing },
+	uuid:         func(it *boltEntity) uuid.UUID { return it.uuid },
+	track:        func(it *boltEntity) *bodyTrack[struct{}] { return &it.bodyTrack },
+	world:        func(it *boltEntity) *world.World { return it.w },
+	id:           func(it *boltEntity) int32 { return it.bolt.ID },
+	dead:         func(it *boltEntity) bool { return false },
 	pose: func(it *boltEntity) bodyPose {
 		return it.pose(it.bolt.X, it.bolt.Y, it.bolt.Z)
 	},

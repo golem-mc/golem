@@ -2415,7 +2415,7 @@ func (s *Server) portalTwinOfMob(ent *mobEntity, to *dimension, at player.Positi
 	if holder := ent.mob.RemoveLeash(); holder != 0 {
 		m.CarryLeashAcross(holder)
 		twin.leashOf = holder
-		if knot := s.knotByEntityID(ent.w, holder); knot != nil {
+		if knot := knotTracker.byID(s, ent.w, holder); knot != nil {
 			s.discardEmptiedKnot(knot)
 		}
 	}
@@ -3153,10 +3153,10 @@ func (c *client) handleInteract(r *protocol.Reader) error {
 	if !c.pluginInteractEntity(target, hand, float64(ox), float64(oy), float64(oz)) {
 		return nil
 	}
-	if it := c.srv.boatByEntityID(c.theWorld(), target); it != nil {
+	if it := boatTracker.byID(c.srv, c.theWorld(), target); it != nil {
 		return c.useOnBoat(it, hand, sneaking)
 	}
-	if it := c.srv.minecartByEntityID(c.theWorld(), target); it != nil {
+	if it := minecartTracker.byID(c.srv, c.theWorld(), target); it != nil {
 		return c.useOnMinecart(it, hand, sneaking)
 	}
 	if c.player.GameMode() == protocol.GameModeSpectator {
@@ -3165,10 +3165,10 @@ func (c *client) handleInteract(r *protocol.Reader) error {
 	if ent := c.srv.fixtureByEntityID(c.theWorld(), target, entity.FixtureCushion); ent != nil {
 		return c.useOnCushion(ent, sneaking)
 	}
-	if c.srv.frameByEntityID(c.theWorld(), target) != nil {
+	if frameTracker.byID(c.srv, c.theWorld(), target) != nil {
 		return c.useItemFrame(target, hand)
 	}
-	if knot := c.srv.knotByEntityID(c.theWorld(), target); knot != nil {
+	if knot := knotTracker.byID(c.srv, c.theWorld(), target); knot != nil {
 		return c.useKnot(knot, hand, sneaking)
 	}
 	if c.useInteraction(target, hand) {

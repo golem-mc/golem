@@ -16,7 +16,7 @@ func BenchmarkPollFramesDue(b *testing.B) {
 				x, z := int32(i%90-45), int32(i/90-45)
 				f := newFrame(s.nextEntity(), uuid.New(), w, x, world.GroundLevel, z, 1, true)
 				f.checkInterval = 100
-				s.registerFrame(f)
+				frameTracker.register(s, f)
 			}
 			b.ReportAllocs()
 			b.ResetTimer()
@@ -24,7 +24,7 @@ func BenchmarkPollFramesDue(b *testing.B) {
 				for _, f := range s.frames {
 					f.checkInterval = 100
 				}
-				s.pollFrames()
+				pollHanging(s, &frameHanging)
 			}
 			b.StopTimer()
 			if len(s.frames) != n {

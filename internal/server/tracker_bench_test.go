@@ -400,7 +400,7 @@ func BenchmarkObstructedCrowded(b *testing.B) {
 	}
 	s.mu.Unlock()
 	for i := range 1000 {
-		s.registerArmorStand(s.newArmorStandEntity(w, float64(i%40)*2-39.5, float64(world.GroundLevel), float64(i/40)*2-24.5))
+		standTracker.register(s, s.newArmorStandEntity(w, float64(i%40)*2-39.5, float64(world.GroundLevel), float64(i/40)*2-24.5))
 	}
 	stone := registry.BlockStone.DefaultState()
 	b.ReportAllocs()

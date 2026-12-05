@@ -50,6 +50,13 @@ type bobberTold struct {
 }
 
 var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
+	setDead:      func(it *bobberEntity) { it.hook.Dead = true },
+	unlistOnKill: true,
+	label:        "bobber",
+	setPos: func(_ *Server, it *bobberEntity, to player.Position) {
+		it.hook.SetPos(to.X, to.Y, to.Z)
+		it.hook.VX, it.hook.VY, it.hook.VZ = 0, 0, 0
+	},
 	admitsType:  func(typ string) bool { return typ == bobberEntityID },
 	rangeChunks: registry.EntityTypeFishingBobber.Size().TrackingRange,
 	interval:    registry.EntityTypeFishingBobber.Size().UpdateInterval,
@@ -133,20 +140,6 @@ func (s *Server) takeBobber(it *bobberEntity) []*client {
 	return watchers
 }
 
-func (s *Server) killBobber(it *bobberEntity) {
-	s.takeBobber(it)
-	s.broadcastWorld(it.w, protocol.IDPlayRemoveEntities,
-		removeEntitiesPayload([]int32{it.hook.ID}))
-}
-
-func (s *Server) teleportBobber(it *bobberEntity, to player.Position, by string) {
-	bobberTracker.teleport(s, it, func() {
-		it.hook.SetPos(to.X, to.Y, to.Z)
-		it.hook.VX, it.hook.VY, it.hook.VZ = 0, 0, 0
-	})
-	logTeleported("bobber", to, by)
-}
-
 func (s *Server) bobberTwinAt(it *bobberEntity, to *dimension, pos player.Position) *bobberEntity {
 	body := *it.hook
 	body.ID = s.nextEntity()
@@ -174,7 +167,7 @@ func (c *client) castBobber(hand int32) {
 		pos.X, pos.Y, pos.Z, 0.5, rodPitch(s.soundRng))
 
 	if c.pluginFish(plugin.FishCast, it, nil, nil) {
-		s.registerBobber(it)
+		bobberTracker.register(s, it)
 	}
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.useVibration(held, rules.GameEventItemInteractStart)
@@ -323,8 +316,6 @@ func (s *Server) pullHookedBody(it *bobberEntity, angler player.Position) (pulle
 	}
 	return pulled, wasItem
 }
-
-func (s *Server) registerBobber(it *bobberEntity) { bobberTracker.register(s, it) }
 
 func bobberPairing(it *bobberEntity) []outbound {
 	spawn := bobberSpawnPayload(it)
