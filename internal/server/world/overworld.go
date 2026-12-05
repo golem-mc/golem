@@ -19,111 +19,63 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// OverworldGenerator generates the seeded overworld. Build it with NewGenerator
-// (from configuration) or NewOverworldGenerator (from a seed, as tests do).
 type OverworldGenerator struct {
-	// seed is the generation seed; deferred marks a generator built without
-	// one, whose seed NewWorld resolves (from level.dat, or minted at creation)
-	// before any chunk is generated.
-	seed     int64
-	deferred bool
-	// preset is the world preset whose noise settings shape the terrain.
-	preset overworldPreset
-	// single is the biome of a single-biome world when hasSingle; plains
-	// otherwise.
+	seed      int64
+	deferred  bool
+	preset    overworldPreset
 	single    terrain.OverworldBiome
 	hasSingle bool
 
-	// terrain is the noise settings of a single-biome world built from a data
-	// pack stem; the zero value is the normal ones.
-	terrain overworldPreset
-	// noStructures writes generate_structures=false into a new world's
-	// world_gen_settings.dat.
+	terrain      overworldPreset
 	noStructures bool
-	// bonusChest writes bonus_chest=true into a new world's
-	// world_gen_settings.dat.
-	bonusChest bool
-	// flat, when set, makes this a flat world that places structures: its
-	// layers instead of the noise terrain, its biome everywhere, its
-	// structure sets and no placed features.
-	// vanilla: FlatLevelSource
-	flat *FlatGenerator
-	// liveHeight, when set, answers height from a loaded world instead of the
-	// noise; it is set on the throwaway generator /place structure builds with.
-	liveHeight func(x, z int32) int32
-	// mobFinalizer finalizes structure mobs at placement; nil defers it to
-	// the load.
+	bonusChest   bool
+	flat         *FlatGenerator
+	liveHeight   func(x, z int32) int32
 	mobFinalizer StructureMobFinalizer
 
-	// Decoration: shaped neighbour terrain, the proto chunks decorations write
-	// into and the placed features in FeatureSorter order.
 	decorState
-	// shapes counts shapeTerrain calls, for BenchmarkOverworldGenerateSpread.
-	shapes atomic.Int64
-	// biomeFills counts computeBiomes calls, for BenchmarkOverworldJoinGenerate.
+	shapes     atomic.Int64
 	biomeFills atomic.Int64
 	shapers    chan struct{}
 	zoomSeed   int64
 	placed     []overworldPlaced
-	// masks holds each chunk's biomes as a bit set, under masksMu.
-	masksMu sync.Mutex
-	masks   map[ChunkPos]uint64
+	masksMu    sync.Mutex
+	masks      map[ChunkPos]uint64
 
-	// biomeSource is the climate-driven biome source of the seed; biomeIDs
-	// maps its biomes to registry IDs for the wire.
 	biomeSource *terrain.OverworldBiomeSource
-	// The surface rule's system and what it reads; biome cells are bounded
-	// and guarded by surfaceMu.
+	// surfaceMu guards cellCache and cellLRU.
 	surfaceMu      *sync.Mutex
 	cellCache      map[[2]int32]*biomeCells
-	cellLRU        *list.List // of *biomeCells, front = most recently used
+	cellLRU        *list.List
 	biomeClimates  [terrain.OverworldBiomeCount]registry.BiomeClimate
 	materialStates [256]uint16
 	biomeIDs       [terrain.OverworldBiomeCount]int32
 
-	// rings is the stronghold layout of the current seed, shared by every
-	// generator of the seed.
 	rings *strongholdRings
 
-	// state is the seeded terrain density (terrain.NewRandomState);
-	// heights caches each chunk's column heights from it.
 	state     *terrain.RandomState
 	heightsMu sync.Mutex
 	heights   map[[2]int32]*columnHeights
 
-	// structures holds the current seed's structure starts.
 	structures *overworldStructures
 }
 
-// NewOverworldGenerator returns an overworld generator for seed, which decides
-// every block: the same coordinates and seed generate the same terrain
-// anywhere, anytime. It panics if a state or biome is missing from the
-// generated registry tables, a data problem worth failing at startup.
 func NewOverworldGenerator(seed int64) *OverworldGenerator {
 	return NewOverworldGeneratorFor(levelTypeNormal, seed)
 }
 
-// NewOverworldGeneratorFor is NewOverworldGenerator for the world preset a
-// level-type names; one other than minecraft:large_biomes,
-// minecraft:amplified or minecraft:single_biome_surface is the normal
-// overworld.
 func NewOverworldGeneratorFor(preset string, seed int64) *OverworldGenerator {
 	g := &OverworldGenerator{preset: presetOf(parseLevelType(preset))}
 	g.setSeed(seed)
 	return g
 }
 
-// newFlatOverworldGenerator is the flat world of flat, whose structure sets are
-// not empty, for seed.
 func newFlatOverworldGenerator(seed int64, flat *FlatGenerator) *OverworldGenerator {
 	g := &OverworldGenerator{flat: flat}
 	g.setSeed(seed)
 	return g
 }
 
-// NewFlatOverworldGeneratorFor is the flat-mode overworld for seed of
-// server.properties' generator-settings, empty for the default flat world,
-// even when the preset names no structure sets.
 func NewFlatOverworldGeneratorFor(seed int64, generatorSettings string) *OverworldGenerator {
 	flat := NewVanillaFlatGenerator()
 	if strings.TrimSpace(generatorSettings) != "" {
@@ -132,12 +84,8 @@ func NewFlatOverworldGeneratorFor(seed int64, generatorSettings string) *Overwor
 	return newFlatOverworldGenerator(seed, flat)
 }
 
-// Flat is the flat preset of a flat-mode generator, nil for the noise
-// overworld.
 func (g *OverworldGenerator) Flat() *FlatGenerator { return g.flat }
 
-// SeaLevel returns the overworld's noise-settings sea level, or a flat world's.
-// vanilla: NoiseBasedChunkGenerator.getSeaLevel, FlatLevelSource.getSeaLevel
 func (g *OverworldGenerator) SeaLevel() int32 {
 	if g.flat != nil {
 		return flatSeaLevel
@@ -145,9 +93,6 @@ func (g *OverworldGenerator) SeaLevel() int32 {
 	return SeaLevel
 }
 
-// minY is the generator's own minimum Y, which moveBelowSeaLevel keeps
-// structures above: a flat world reports 0 whatever its dimension's bottom.
-// vanilla: ChunkGenerator.getMinY, FlatLevelSource.getMinY
 func (g *OverworldGenerator) minY() int32 {
 	if g.flat != nil {
 		return 0
@@ -168,11 +113,6 @@ func (g *OverworldGenerator) setSeed(seed int64) {
 	g.initOverworldFeatures()
 }
 
-// NewGenerator returns the generator a world asks for: flat for
-// "minecraft:flat", the seeded overworld of the preset parseLevelType reads
-// otherwise. An existing world keeps the generator its files record.
-// generatorSettings is a new flat world's layers JSON; other kinds ignore it. A level-seed settles either kind's seed; an empty
-// one leaves it for NewWorld, where an existing level.dat's seed wins.
 func NewGenerator(dir, levelType, levelSeed, generatorSettings string) Generator {
 	spec := strings.TrimSpace(levelSeed)
 	if stored, flat, ok := storedGenerator(dir); ok {
@@ -201,9 +141,6 @@ func NewGenerator(dir, levelType, levelSeed, generatorSettings string) Generator
 	return &OverworldGenerator{deferred: true, preset: presetOf(levelType)}
 }
 
-// flatGenerator is the generator of a flat preset: the flat-mode overworld when
-// it names structure sets, features or lakes, else the preset itself. A
-// level-seed spec settles the seed; an empty one defers it to NewWorld.
 func flatGenerator(flat *FlatGenerator, spec string) Generator {
 	if flat.decorates() {
 		if spec != "" {
@@ -219,18 +156,10 @@ func flatGenerator(flat *FlatGenerator, spec string) Generator {
 	return flat
 }
 
-// DisableStructures makes a new world's world_gen_settings.dat carry
-// generate_structures=false; an existing file is kept.
 func (g *OverworldGenerator) DisableStructures() { g.noStructures = true }
 
-// EnableBonusChest makes a new world's world_gen_settings.dat carry
-// bonus_chest=true; an existing file is kept.
 func (g *OverworldGenerator) EnableBonusChest() { g.bonusChest = true }
 
-// ParseSeed turns a level-seed into a 64-bit seed as the game does: a signed
-// decimal is the seed itself, other text is hashed with Java's String.hashCode
-// (UTF-16 code units, 32-bit wraparound). The empty string is not parsed; the
-// caller treats it as "choose at creation".
 func ParseSeed(spec string) int64 {
 	trimmed := strings.TrimSpace(spec)
 	if seed, err := strconv.ParseInt(trimmed, 10, 64); err == nil {
@@ -243,20 +172,14 @@ func ParseSeed(spec string) int64 {
 	return int64(h)
 }
 
-// mintSeed picks a random seed for a world created without level-seed.
 func mintSeed() int64 {
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		// Only a broken entropy source gets here; a time-derived seed still
-		// beats two worlds sharing one.
 		return time.Now().UnixNano()
 	}
 	return int64(binary.LittleEndian.Uint64(b[:]))
 }
 
-// initOverworld gives a new world from an overworld generator its final
-// level.dat: the overworld generator rather than the template's flat guess, and
-// a spawn on dry land.
 func (w *World) initOverworld(g *OverworldGenerator) {
 	if !w.level.existed {
 		if g.flat == nil {
@@ -266,19 +189,13 @@ func (w *World) initOverworld(g *OverworldGenerator) {
 	}
 }
 
-// settleSeed settles a generator's seed at world open: a saved seed wins, a
-// deferred generator mints one, and either is recorded for level.dat and
-// world_gen_settings.dat.
 func (w *World) settleSeed(g seedSource) {
 	seed, deferred := g.generatorSeed()
 	switch {
 	case w.level.HasSeed && (deferred || w.level.Seed != seed):
-		// The world's own seed wins, like the game, even when it equals a
-		// deferred generator's zero placeholder.
 		seed = w.level.Seed
 		g.setGeneratorSeed(seed)
 	case !w.level.HasSeed && deferred:
-		// First creation with no level-seed.
 		seed = mintSeed()
 		g.setGeneratorSeed(seed)
 	}
@@ -286,10 +203,6 @@ func (w *World) settleSeed(g seedSource) {
 	w.zoomSeed = levelgen.BiomeZoomSeed(seed)
 }
 
-// settleCreation writes a fresh world's spawn into level.dat and saves it (so
-// it sticks even if this process never saves), plus the world_gen_settings.dat
-// telling vanilla how the world was made. It runs while the world is built,
-// before another goroutine can see it, so it takes no timeMu.
 func (w *World) settleCreation(spawn SpawnPos) {
 	w.level.Spawn = spawn
 	w.level.raw["SpawnX"] = nbt.Int(spawn.X)
@@ -298,29 +211,17 @@ func (w *World) settleCreation(spawn SpawnPos) {
 	if err := SaveLevel(w.dir, w.level); err != nil {
 		slog.Warn("could not write level.dat at world creation", "dir", w.dir, "error", err)
 	}
-	// existed keeps meaning "found on disk at load": the creation write is not
-	// an existing world, and SetDefaultDifficulty, which reads it afterwards,
-	// must still apply the configured difficulty.
 	if err := w.ensureWorldGen(); err != nil {
 		slog.Warn("could not write world_gen_settings.dat at world creation", "dir", w.dir, "error", err)
 	}
 }
 
-// --- Terrain shape ---
-
-// SurfaceHeight is the Y of the topmost terrain block at the coordinates, for
-// standing on the surface (a spawn search) without generating the chunk; trees,
-// plants and snow are not counted.
 func (g *OverworldGenerator) SurfaceHeight(x, z int32) int32 {
 	return g.height(x, z)
 }
 
-// Generate fills a chunk with the overworld at its coordinates.
 func (g *OverworldGenerator) Generate(c *Chunk) {
 	if g.deferred {
-		// NewWorld resolves the seed before returning, so only a generator no
-		// world was opened with gets here; fail rather than generate terrain
-		// that would not regenerate the same.
 		panic("overworld generator used before NewWorld resolved its seed")
 	}
 	g.shape(c)
@@ -335,22 +236,16 @@ func (g *OverworldGenerator) Generate(c *Chunk) {
 	g.saveStructures(c)
 }
 
-// shape gives c its undecorated terrain, taking the blocks from the terrain
-// cache when a neighbour's decoration already shaped the chunk.
 func (g *OverworldGenerator) shape(c *Chunk) {
 	g.terrainOf(c.x, c.z, nil).restore(c)
 }
 
-// shapeTerrain fills the chunk with terrain and caves, undecorated.
 func (g *OverworldGenerator) shapeTerrain(c *Chunk) {
 	g.shapes.Add(1)
 	g.fillTerrain(c)
 
 }
 
-// FindSpawn chooses the initial world spawn from climate, then nearby chunks; a
-// flat world's is the flat spawn.
-// vanilla: MinecraftServer.setInitialSpawn, PlayerSpawnFinder.getSpawnPosInChunk
 func (g *OverworldGenerator) FindSpawn() SpawnPos {
 	findSpawnCalls.Add(1)
 	if g.flat != nil {
@@ -371,10 +266,8 @@ func (g *OverworldGenerator) FindSpawn() SpawnPos {
 	})
 }
 
-// findSpawnCalls counts FindSpawn searches, for tests.
 var findSpawnCalls atomic.Int64
 
-// vanilla: MinecraftServer.setInitialSpawn
 func findSpawnNear(cx, cz int32, scan func(cx, cz int32) (SpawnPos, bool)) SpawnPos {
 	var ox, oz, dx int32
 	dz := int32(-1)
@@ -389,6 +282,5 @@ func findSpawnNear(cx, cz int32, scan func(cx, cz int32) (SpawnPos, bool)) Spawn
 		}
 		ox, oz = ox+dx, oz+dz
 	}
-	// vanilla: ChunkGenerator.getSpawnHeight
 	return SpawnPos{X: cx*16 + 8, Y: 64, Z: cz*16 + 8}
 }

@@ -1,7 +1,5 @@
 package world
 
-// vanilla: OceanMonumentPieces.MonumentBuilding
-
 func (p *monumentPlacer) wing(isFlipped bool, xoff int32) {
 	if p.intersects(xoff, 0, xoff+23, 20) {
 		p.box(xoff, 0, 0, xoff+24, 0, 20, p.gray, p.gray)

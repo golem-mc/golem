@@ -12,7 +12,6 @@ func init() { overworldStructureTypes["minecraft:swamp_hut"] = swampHutStructure
 
 type swampHutStructure struct{}
 
-// vanilla: SwampHutStructure.findGenerationPoint, onTopOfChunkCenter
 func (swampHutStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	x, z := ctx.chunkX*16, ctx.chunkZ*16
 	return [3]int32{x + 8, ctx.g.firstFreeHeight(x+8, z+8) - 1, z + 8}, func() []structurePiece {
@@ -20,7 +19,6 @@ func (swampHutStructure) generationPoint(ctx *structureContext) ([3]int32, func(
 	}, true
 }
 
-// vanilla: SwampHutPiece
 type swampHutPiece struct {
 	scatteredPiece
 	spawnedWitch, cat bool
@@ -44,7 +42,6 @@ func (p *swampHutPiece) nbt() nbt.Compound {
 	return tag
 }
 
-// vanilla: SwampHutPiece.postProcess
 func (p *swampHutPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

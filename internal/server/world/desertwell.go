@@ -5,7 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// placeDesertWell is DesertWellFeature.place.
 func (r *decorRegion) placeDesertWell(p [3]int32) bool {
 	p[1]++
 	for r.isAir(p[0], p[1], p[2]) && p[1] > r.minY+2 {
@@ -63,14 +62,12 @@ func (r *decorRegion) placeDesertWell(p [3]int32) bool {
 			}
 		}
 	}
-	// vanilla: DesertWellFeature.placeSusSand; the list's order fixes the draws.
 	water := [...][2]int32{{0, 0}, {1, 0}, {0, 1}, {-1, 0}, {0, -1}}
 	for depth := int32(1); depth <= 2; depth++ {
 		d := water[r.rng.NextIntN(int32(len(water)))]
 		x, y, z := p[0]+d[0], p[1]-depth, p[2]+d[1]
 		state := registry.BlockSuspiciousSand.DefaultState()
 		r.set(x, y, z, state)
-		// vanilla: BlockPos.asLong, not the feature's random stream.
 		seed := int64(x&0x3FFFFFF)<<38 | int64(z&0x3FFFFFF)<<12 | int64(y&0xFFF)
 		r.placeBlockEntity(x, y, z, state, nbt.Compound{
 			"id": nbt.String(KindBrushable.Name()), "LootTable": nbt.String("minecraft:archaeology/desert_well"),

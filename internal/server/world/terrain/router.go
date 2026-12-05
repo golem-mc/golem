@@ -6,10 +6,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// Dimension picks a noise settings preset. vanilla: NoiseGeneratorSettings
 type Dimension int
 
-// The presets the terrain engine supports.
 const (
 	Overworld Dimension = iota
 	OverworldLarge
@@ -18,41 +16,30 @@ const (
 	End
 )
 
-// AquiferConfig is the overworld's aquifer functions. vanilla: Aquifer.Config
 type AquiferConfig struct {
 	Barrier, FluidLevelFloodedness, FluidLevelSpread, Lava, Exclusion, SurfaceLevel Sampler
 }
 
-// Router is the set of density functions a chunk generator reads.
-// vanilla: NoiseRouter
 type Router struct {
 	Temperature, Vegetation, Continents, Erosion, Depth, Ridges Sampler
 	ChunkSurfaceLevel, FinalDensity                             Sampler
-	// Aquifer is nil when the dimension has no aquifers.
-	Aquifer *AquiferConfig
-	// Veins is nil when the dimension has no ore veins.
-	Veins *VeinConfig
+	Aquifer                                                     *AquiferConfig
+	Veins                                                       *VeinConfig
 }
 
-// VeinConfig is the density functions of the overworld's ore veins.
-// vanilla: OreVeinRule
 type VeinConfig struct {
 	Copper, Iron  Vein
 	Richness, Gap Sampler
 }
 
-// Vein is one ore's density, which is -1 outside minY..maxY (inclusive).
 type Vein struct {
 	Density    Sampler
 	MinY, MaxY int32
 }
 
-// RandomState is a world's seeded noise and the router built from it.
-// vanilla: RandomState
 type RandomState struct {
-	Seed   int64
-	Router Router
-	// MinY and Height are the noise settings' vertical extent.
+	Seed         int64
+	Router       Router
 	MinY, Height int32
 	SeaLevel     int32
 	defaultFluid Fluid
@@ -61,12 +48,9 @@ type RandomState struct {
 	noises       map[string]*NoiseStack
 	noiseMu      sync.Mutex
 	graph        *graph
-	// Materials builds the surface and ore veins of a chunk.
-	Materials *MaterialSystem
+	Materials    *MaterialSystem
 }
 
-// NewRandomState seeds the dimension's noises and builds its router.
-// vanilla: RandomState.create
 func NewRandomState(dim Dimension, seed int64) *RandomState {
 	rs := &RandomState{Seed: seed, noises: map[string]*NoiseStack{}, graph: newGraph()}
 	switch dim {
@@ -106,10 +90,7 @@ func NewRandomState(dim Dimension, seed int64) *RandomState {
 	return rs
 }
 
-// Noise returns the registered noise of that name, drawn once.
-// vanilla: RandomState.getOrCreateNoise
 func (rs *RandomState) Noise(name string) *NoiseStack {
-	// Rules resolve additional noises while separate chunks compile their contexts.
 	rs.noiseMu.Lock()
 	defer rs.noiseMu.Unlock()
 	if n, ok := rs.noises[name]; ok {
@@ -128,13 +109,10 @@ func (rs *RandomState) Noise(name string) *NoiseStack {
 	return n
 }
 
-// RandomFactory returns the positional factory of that name.
-// vanilla: RandomState.getOrCreateRandomFactory
 func (rs *RandomState) RandomFactory(name string) levelgen.PositionalRandomFactory {
 	return rs.random.FromHashOf(name).ForkPositional()
 }
 
-// terrainRandom is the stream of the base terrain noise. vanilla: RandomState.createRandom
 func (rs *RandomState) terrainRandom() levelgen.RandomSource {
 	if rs.legacy {
 		return levelgen.NewLegacyRandom(rs.Seed)
@@ -142,8 +120,6 @@ func (rs *RandomState) terrainRandom() levelgen.RandomSource {
 	return rs.random.FromHashOf("minecraft:terrain")
 }
 
-// slide fades the density towards a target at the top and bottom.
-// vanilla: NoiseRouterData.slide
 func slide(caves Sampler, minY, height, topStartY, topEndY int32, topTarget float32, bottomStartY, bottomEndY int32, bottomTarget float32) Sampler {
 	topFactor := YClampedGradient(minY+height-topStartY, minY+height-topEndY, 1.0, 0.0)
 	noiseValue := Lerp(topFactor, constant(topTarget), caves)
@@ -151,22 +127,18 @@ func slide(caves Sampler, minY, height, topStartY, topEndY int32, topTarget floa
 	return Lerp(bottomFactor, constant(bottomTarget), noiseValue)
 }
 
-// postProcess is vanilla: NoiseRouterData.postProcess.
 func postProcess(slide Sampler, cellSizeXZ, cellSizeY int32) Sampler {
 	return Squeeze(Interpolated(Mul(BlendDensity(slide), constant(0.64)), cellSizeXZ, cellSizeY))
 }
 
-// slideNetherLike is vanilla: NoiseRouterData.slideNetherLike.
 func slideNetherLike(base3d Sampler, minY, height int32) Sampler {
 	return slide(base3d, minY, height, 24, 0, 0.9375, -8, 24, 2.5)
 }
 
-// slideEndLike is vanilla: NoiseRouterData.slideEndLike.
 func slideEndLike(caves Sampler, minY, height int32) Sampler {
 	return slide(caves, minY, height, 72, -184, -23.4375, 4, 32, -0.234375)
 }
 
-// netherRouter is vanilla: NoiseRouterData.nether.
 func (rs *RandomState) netherRouter() Router {
 	base3d := NewBlendedNoise(rs.terrainRandom(), 0.25, 0.375, 80.0, 60.0, 8.0)
 	zero := constant(0)
@@ -178,10 +150,8 @@ func (rs *RandomState) netherRouter() Router {
 		Ridges: zero, ChunkSurfaceLevel: zero, FinalDensity: full}
 }
 
-// endRouter is vanilla: NoiseRouterData.end.
 func (rs *RandomState) endRouter() Router {
 	base3d := NewBlendedNoise(rs.terrainRandom(), 0.25, 0.25, 80.0, 160.0, 4.0)
-	// vanilla: NoiseRouterData.createEndIslands
 	mainIsland := Slice(AxisY, 0, Mul(Sub(Clamp(Sub(constant(100.0), DistanceToPoint(0, 0, 0)), -100.0, 80.0), constant(8.0)), constant(0.0078125)))
 	outer := EndOuterIslands(levelgen.NewLegacyRandom(rs.Seed))
 	islands := Slice(AxisY, 0, rs.graph.Cache(Max(mainIsland, outer)))

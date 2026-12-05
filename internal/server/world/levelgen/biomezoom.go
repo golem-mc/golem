@@ -6,9 +6,6 @@ import (
 	"math"
 )
 
-// BiomeZoomSeed is the world seed hashed for the biome zoom: the first eight
-// bytes of the SHA-256 of its little-endian bytes, read little-endian.
-// vanilla: BiomeManager.obfuscateSeed
 func BiomeZoomSeed(seed int64) int64 {
 	var in [8]byte
 	binary.LittleEndian.PutUint64(in[:], uint64(seed))
@@ -16,13 +13,10 @@ func BiomeZoomSeed(seed int64) int64 {
 	return int64(binary.LittleEndian.Uint64(sum[:8]))
 }
 
-// ZoomParent is the lowest of the eight quarts ZoomedQuart chooses among for a
-// block; the others are it plus 0 or 1 on each axis.
 func ZoomParent(x, y, z int32) (px, py, pz int32) {
 	return (x - 2) >> 2, (y - 2) >> 2, (z - 2) >> 2
 }
 
-// zoomBounds is the minimum squared distance after any allowed axis jitter.
 var zoomBounds = func() (bounds [4][2]float64) {
 	for f := range bounds {
 		for side := range bounds[f] {
@@ -33,10 +27,6 @@ var zoomBounds = func() (bounds [4][2]float64) {
 	return
 }()
 
-// ZoomedQuart returns the quart whose noise biome a block position reads: of
-// the eight quart corners around the position shifted by -2, the one nearest
-// once each corner is jittered by up to 0.45 from the zoom seed.
-// vanilla: BiomeManager.getBiome
 func ZoomedQuart(zoomSeed int64, x, y, z int32) (qx, qy, qz int32) {
 	absX, absY, absZ := x-2, y-2, z-2
 	parentX, parentY, parentZ := ZoomParent(x, y, z)
@@ -45,8 +35,6 @@ func ZoomedQuart(zoomSeed int64, x, y, z int32) (qx, qy, qz int32) {
 	fractZ := float64(absZ&3) / 4.0
 	minI := 0
 	minDistance := 0.0
-	// Corner i is x<<2 | y<<1 | z, visited in order so ties keep the lower
-	// index; the corners sharing x, or x and y, share the jitter's first steps.
 	for xi := range int32(2) {
 		cx := parentX + xi
 		rx := lcgNext(zoomSeed, int64(cx))
@@ -69,19 +57,15 @@ func ZoomedQuart(zoomSeed int64, x, y, z int32) (qx, qy, qz int32) {
 	return parentX + int32(minI>>2&1), parentY + int32(minI>>1&1), parentZ + int32(minI&1)
 }
 
-// lcgNext is vanilla: LinearCongruentialGenerator.next.
 func lcgNext(rval, c int64) int64 {
 	rval *= rval*6364136223846793005 + 1442695040888963407
 	return rval + c
 }
 
-// fiddleOffsets is a corner's jitter on each axis.
-// vanilla: BiomeManager.getFiddledDistance
 func fiddleOffsets(seed int64, x, y, z int32) (fx, fy, fz float64) {
 	return fiddleTail(seed, lcgNext(lcgNext(seed, int64(x)), int64(y)), x, y, z)
 }
 
-// fiddleTail is fiddleOffsets from rval, the seed already stepped by x and y.
 func fiddleTail(seed, rval int64, x, y, z int32) (fx, fy, fz float64) {
 	rval = lcgNext(rval, int64(z))
 	rval = lcgNext(rval, int64(x))
@@ -99,24 +83,19 @@ func fiddledSum(dx, dy, dz, fiddleX, fiddleY, fiddleZ float64) float64 {
 	return float64(float64(sz*sz)+float64(sy*sy)) + float64(sx*sx)
 }
 
-// ZoomColumn is ZoomedQuart down one block column. The corner jitters of a
-// quart layer serve the four y values inside it and the layer above, so
-// walking a column computes each once.
 type ZoomColumn struct {
 	seed             int64
 	parentX, parentZ int32
 	fractX, fractZ   float64
-	layers           [2]zoomLayer // by corner y & 1
+	layers           [2]zoomLayer
 }
 
-// zoomLayer is the jitter of the four xz corners of one quart layer, [x][z].
 type zoomLayer struct {
 	cy  int32
 	ok  bool
 	off [2][2][3]float64
 }
 
-// NewZoomColumn starts a walk down the column of block (x, z).
 func NewZoomColumn(zoomSeed int64, x, z int32) *ZoomColumn {
 	absX, absZ := x-2, z-2
 	return &ZoomColumn{
@@ -140,7 +119,6 @@ func (c *ZoomColumn) layer(cy int32) *zoomLayer {
 	return l
 }
 
-// At is ZoomedQuart(zoomSeed, x, y, z) for the column's x and z.
 func (c *ZoomColumn) At(y int32) (qx, qy, qz int32) {
 	absY := y - 2
 	parentY := absY >> 2
@@ -160,8 +138,6 @@ func (c *ZoomColumn) At(y int32) (qx, qy, qz int32) {
 	return c.parentX + int32(minI>>2&1), parentY + int32(minI>>1&1), c.parentZ + int32(minI&1)
 }
 
-// fiddle is a corner's jitter on one axis, in [-0.45, 0.45).
-// vanilla: BiomeManager.getFiddle
 func fiddle(rval int64) float64 {
 	uniform := float64((uint64(rval)>>24)&1023) / 1024.0
 	return (uniform - 0.5) * 0.9

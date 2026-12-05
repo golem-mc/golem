@@ -18,33 +18,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The nether's fossils: one bone template picked at a random spot of a soul
-// sand valley, which the terrain shapes itself around (beard_thin) and the
-// underground_decoration step writes.
-
-// netherFossilArchive holds the structure, its set and its templates under
-// their data pack paths (tools/gen netherfossil).
-//
 //go:embed netherfossil.zip
 var netherFossilArchive []byte
 
 const (
-	// netherFossilReach is how far, in chunks, a start's references reach.
-	// vanilla: ChunkGenerator.createReferences
 	netherFossilReach = 8
 	netherFossilID    = "minecraft:nether_fossil"
 	netherFossilPiece = "minecraft:nefos"
-	// fossilTemplates is the length of NetherFossilPieces.FOSSILS.
-	fossilTemplates = 14
+	fossilTemplates   = 14
 )
 
-// netherFossilData is what the archive says about the fossil.
 type netherFossilData struct {
 	templates                 [fossilTemplates]*Template
 	spacing, separation, salt int32
-	// minY is the lowest start height; belowTop is the offset of the highest
-	// one under the top of the generation range.
-	minY, belowTop int32
+	minY, belowTop            int32
 }
 
 var (
@@ -52,8 +39,6 @@ var (
 	fossilData *netherFossilData
 )
 
-// netherFossils returns the archive's data; it panics when the embedded data
-// cannot be read, which no input can cause.
 func netherFossils() *netherFossilData {
 	fossilOnce.Do(func() {
 		d, err := loadNetherFossils(netherFossilArchive)
@@ -118,27 +103,19 @@ func loadNetherFossils(archive []byte) (*netherFossilData, error) {
 	return d, nil
 }
 
-// fossilStart is a fossil's start: where a chunk's random put it and, once
-// resolved, whether the terrain has a place for it.
 type fossilStart struct {
 	chunkX, chunkZ int32
-	// x and z are the start column; y0 is the height the column search starts
-	// from.
-	x, z, y0 int32
-	rotation Rotation
-	template int
-	// xz is the piece's box in x and z, which does not depend on the height.
-	xz jbox
+	x, z, y0       int32
+	rotation       Rotation
+	template       int
+	xz             jbox
 
 	once  sync.Once
 	valid bool
-	// pos is the template's origin; box is the piece's box.
-	pos [3]int32
-	box jbox
+	pos   [3]int32
+	box   jbox
 }
 
-// drawFossil draws the fossil the chunk starts, before its height is found.
-// vanilla: NetherFossilStructure.findGenerationPoint
 func drawFossil(seed int64, cx, cz int32) *fossilStart {
 	d := netherFossils()
 	rng := levelgen.NewLegacyRandom(0)
@@ -155,23 +132,14 @@ func drawFossil(seed int64, cx, cz int32) *fossilStart {
 	return s
 }
 
-// reaches reports whether the start's box, grown by the terrain adaptation's
-// 12 blocks, meets the x and z span of chunk (cx, cz): the chunks that hold a
-// reference to it.
-// vanilla: ChunkGenerator.createReferences, Structure.adjustBoundingBox
 func (s *fossilStart) reaches(cx, cz int32) bool {
 	const grow = 12
 	return s.xz.minX-grow <= cx*sectionSize+15 && s.xz.maxX+grow >= cx*sectionSize &&
 		s.xz.minZ-grow <= cz*sectionSize+15 && s.xz.maxZ+grow >= cz*sectionSize
 }
 
-// resolved finds the fossil's height and checks its biome; it reports whether
-// the fossil exists.
-// vanilla: NetherFossilStructure.findGenerationPoint, Structure.isValidBiome
 func (g *NetherGenerator) resolved(s *fossilStart) bool {
 	s.once.Do(func() {
-		// The base column holds netherrack where the density is above 0, lava
-		// below the sea level and air above it, so soul sand never shows in it.
 		nc := terrain.NewNoiseChunk(g.state, nil, terrain.NewVolume(1, netherTop, 1, s.x, 0, s.z))
 		defer nc.Recycle()
 		density := nc.SampleDensity()
@@ -199,8 +167,6 @@ func (g *NetherGenerator) resolved(s *fossilStart) bool {
 	return s.valid
 }
 
-// eachFossil calls fn for every valid fossil whose references reach chunk
-// (cx, cz), in cell order.
 func (g *NetherGenerator) eachFossil(cx, cz int32, fn func(*fossilStart)) {
 	for e := range g.fossil.near(g, cx, cz, netherFossilReach) {
 		if e.s.reaches(cx, cz) && g.resolved(e.s) {
@@ -209,9 +175,6 @@ func (g *NetherGenerator) eachFossil(cx, cz int32, fn func(*fossilStart)) {
 	}
 }
 
-// fossilBeardifier is the beard of the fossils that reach the chunk, nil for
-// none.
-// vanilla: Beardifier.forStructuresInChunk
 func (g *NetherGenerator) fossilBeardifier(cx, cz int32) *terrain.Beardifier {
 	var pieces []levelgen.BeardRigid
 	g.eachFossil(cx, cz, func(s *fossilStart) {
@@ -224,12 +187,6 @@ func (g *NetherGenerator) fossilBeardifier(cx, cz int32) *terrain.Beardifier {
 	return terrain.NewBeardifier(pieces, nil)
 }
 
-// placeFossils writes the fossils that reach chunk (nx, nz) and meet it, each
-// whole, then its dried ghast. They go after the fortress, which shares their
-// step and comes first in the registry. Each fossil meets the chunk box alone.
-// Overlapping fossils go in cell order; vanilla iterates a set.
-// vanilla: ChunkGenerator.applyBiomeDecoration, StructureStart.placeInChunk,
-// NetherFossilPieces.NetherFossilPiece.postProcess
 func (r *decorRegion) placeFossils(nx, nz int32) {
 	r.g.eachFossil(nx, nz, func(s *fossilStart) {
 		chunk := jbox{nx * 16, 1, nz * 16, nx*16 + 15, netherGenHeight - 1, nz*16 + 15}
@@ -244,11 +201,9 @@ func (s *fossilStart) bounds() jbox { return s.box }
 
 func (s *fossilStart) place(r *decorRegion, _ jbox, _ [3]int32) { r.placeFossil(s) }
 
-// placeFossil writes the whole fossil, then its dried ghast.
 func (r *decorRegion) placeFossil(s *fossilStart) {
 	t := netherFossils().templates[s.template]
 	for _, blk := range t.Palettes[0] {
-		// vanilla: BlockIgnoreProcessor.STRUCTURE_AND_AIR
 		switch registry.BlockOf(blk.State) {
 		case registry.BlockAir, registry.BlockStructureBlock:
 			continue
@@ -259,9 +214,6 @@ func (r *decorRegion) placeFossil(s *fossilStart) {
 	r.placeDriedGhast(s)
 }
 
-// placeDriedGhast puts a dried ghast on the fossil's lowest layer half the
-// time, in a column the position picks.
-// vanilla: NetherFossilPieces.NetherFossilPiece.placeDriedGhast
 func (r *decorRegion) placeDriedGhast(s *fossilStart) {
 	b := s.box
 	centre := [3]int32{b.minX + (b.maxX-b.minX+1)/2, b.minY + (b.maxY-b.minY+1)/2, b.minZ + (b.maxZ-b.minZ+1)/2}
@@ -277,8 +229,6 @@ func (r *decorRegion) placeDriedGhast(s *fossilStart) {
 	r.set(x, b.minY, z, RotateState(registry.BlockDriedGhast.DefaultState(), Rotation(rng.NextIntN(4))))
 }
 
-// nbt is the start as a chunk saves it under structures.starts.
-// vanilla: StructureStart.createTag, TemplateStructurePiece.addAdditionalSaveData
 func (s *fossilStart) nbt() nbt.Compound {
 	piece := nbt.Compound{
 		"id":       nbt.String(netherFossilPiece),

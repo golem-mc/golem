@@ -8,7 +8,6 @@ import (
 	"sync"
 )
 
-// Index the archives without parsing their templates or initializing worldgen.
 var builtinTemplateFiles = sync.OnceValue(func() map[string]*zip.File {
 	files := map[string]*zip.File{}
 	for _, archive := range [][]byte{
@@ -30,7 +29,6 @@ var builtinTemplateFiles = sync.OnceValue(func() map[string]*zip.File {
 	return files
 })
 
-// builtinTemplate reads only the requested template; each store owns its parsed copy.
 func builtinTemplate(id string) (*Template, bool) {
 	f, ok := builtinTemplateFiles()[id]
 	if !ok {

@@ -21,82 +21,47 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// jigsawArchive holds the data pack files the jigsaw structures read, under
-// their data pack paths (tools/gen jigsaw).
-//
 //go:embed jigsaw_bastion.zip
 var jigsawArchive []byte
 
-// jigsawTemplate is a structure template with its jigsaw blocks listed.
 type jigsawTemplate struct {
 	*Template
-	id      string
-	jigsaws []jigsawBlock
-	// uniformSelection is every jigsaw having the same selection priority.
+	id               string
+	jigsaws          []jigsawBlock
 	uniformSelection bool
 }
 
-// jigsawBlock is a jigsaw block of a template, in template coordinates.
-// vanilla: StructureTemplate.JigsawBlockInfo
 type jigsawBlock struct {
-	pos         [3]int32
-	front, top  jigsawDir
-	rollable    bool
-	name, pool  string
-	target      string
-	finalState  string
-	blockNBT    nbt.Compound
-	templateIdx int
-	// placement orders the expansion of the pieces a jigsaw attaches, the
-	// highest first; selection orders the jigsaws of a piece the same way.
+	pos                  [3]int32
+	front, top           jigsawDir
+	rollable             bool
+	name, pool           string
+	target               string
+	finalState           string
+	blockNBT             nbt.Compound
+	templateIdx          int
 	placement, selection int32
 }
 
-// jigsawElement is a single_pool_element: a template, the processors run over
-// its blocks and the projection, always rigid here.
-// vanilla: SinglePoolElement
 type jigsawElement struct {
-	// template is nil for the empty element, which ends the candidates, and
-	// for a list or feature element.
-	// vanilla: EmptyPoolElement
-	template   *jigsawTemplate
-	processors []structureProcessor
-	// list is a list_pool_element's elements, placed in order; its jigsaws
-	// are the first one's and its box surrounds them all.
-	// vanilla: ListPoolElement
-	list []*jigsawElement
-	// feature is a feature_pool_element's placed feature: a one-block box
-	// with a jigsaw that leads nowhere.
-	// vanilla: FeaturePoolElement
-	feature string
-	// matching is projection terrain_matching; legacy is a
-	// legacy_single_pool_element, which leaves air out.
-	// vanilla: StructureTemplatePool.Projection, LegacySinglePoolElement
+	template         *jigsawTemplate
+	processors       []structureProcessor
+	list             []*jigsawElement
+	feature          string
 	matching, legacy bool
 
-	// protected is set when the list holds protected_blocks over
-	// features_cannot_replace, the only tag the data uses.
-	// vanilla: ProtectedBlockProcessor
-	protected bool
-	// processorList is the processor list's id; empty for an inline list,
-	// which is always empty.
+	protected     bool
 	processorList string
 }
 
-// emptyElement is the empty_pool_element. vanilla: EmptyPoolElement.INSTANCE
 var emptyElement = &jigsawElement{}
 
-// jigsawPool is a template pool: its elements with each repeated by weight,
-// and the pool tried when the depth is exhausted.
-// vanilla: StructureTemplatePool
 type jigsawPool struct {
 	templates []*jigsawElement
 	fallback  *jigsawPool
 	maxHeight int32
 }
 
-// sizeY is the element's height unrotated; zero for the empty and feature
-// elements. vanilla: StructurePoolElement.getSize
 func (e *jigsawElement) sizeY() int32 {
 	switch {
 	case e.template != nil:
@@ -111,8 +76,6 @@ func (e *jigsawElement) sizeY() int32 {
 	return 0
 }
 
-// maxSize is the height of the pool's tallest element; a missing pool is zero.
-// vanilla: StructureTemplatePool.getMaxSize
 func (p *jigsawPool) maxSize() int32 {
 	if p == nil {
 		return 0
@@ -120,54 +83,30 @@ func (p *jigsawPool) maxSize() int32 {
 	return p.maxHeight
 }
 
-// jigsawStructure is the jigsaw structure's definition, as far as the generator
-// reads it.
-// vanilla: JigsawStructure
 type jigsawStructure struct {
-	startPool *jigsawPool
-	// pools are the structure's pools by id, the targets of its jigsaw blocks.
-	pools       map[string]*jigsawPool
-	maxDepth    int
-	maxDistance int32
-	// startHeight is sampled uniformly from startHeight..startHeightMax.
-	// vanilla: UniformHeight
+	startPool                   *jigsawPool
+	pools                       map[string]*jigsawPool
+	maxDepth                    int
+	maxDistance                 int32
 	startHeight, startHeightMax int32
-	// startJigsaw names the jigsaw block of the start piece that sits at the
-	// start position; empty when the piece's corner does.
-	startJigsaw string
-	// ignoreWaterlogging is liquid_settings: ignore_waterlogging, saved with
-	// each piece. vanilla: LiquidSettings
-	ignoreWaterlogging bool
-	// paddingBottom and paddingTop are the blocks the start must keep clear of
-	// the dimension's limits. vanilla: DimensionPadding
-	paddingBottom, paddingTop int32
-	aliases                   []poolAlias
-	// projectStart puts the start on the surface; expansionHack grows short
-	// pieces' boxes upward.
-	// vanilla: JigsawStructure.projectStartToHeightmap, useExpansionHack
+	startJigsaw                 string
+	ignoreWaterlogging          bool
+	paddingBottom, paddingTop   int32
+	aliases                     []poolAlias
 	projectStart, expansionHack bool
-	// biomes, step and adaptation are the settings fields as written; only a
-	// data pack's structure reads them, vanilla's are in levelgen.Structures.
-	biomes           json.RawMessage
-	step, adaptation string
+	biomes                      json.RawMessage
+	step, adaptation            string
 }
 
-// poolAlias is a pool alias binding, resolved once per start.
-// vanilla: PoolAliasBinding
 type poolAlias struct {
-	kind  string
-	alias string
-	// target is the pool of a direct alias.
-	target string
-	// choices are the pools of a random alias, or the bindings of each group
-	// of a random_group alias; weights has one entry per choice.
+	kind    string
+	alias   string
+	target  string
 	choices []string
 	groups  [][]poolAlias
 	weights []int
 }
 
-// resolve records the pool each alias stands for, drawing from rng in
-// declaration order. vanilla: PoolAliasBinding.forEachResolved
 func (a *poolAlias) resolve(rng *levelgen.LegacyRandomSource, out map[string]string) {
 	pick := func() int {
 		total := 0
@@ -196,7 +135,6 @@ func (a *poolAlias) resolve(rng *levelgen.LegacyRandomSource, out map[string]str
 	}
 }
 
-// jigsawZip is the archive's directory, read once; its files are read on demand.
 var jigsawZip = func() *zip.Reader {
 	zr, err := zip.NewReader(bytes.NewReader(jigsawArchive), int64(len(jigsawArchive)))
 	if err != nil {
@@ -205,11 +143,8 @@ var jigsawZip = func() *zip.Reader {
 	return zr
 }()
 
-// jigsawStructureLoaders loads each of the archive's structures, by data pack
-// name, on its first use. vanilla: StructureTemplateManager.get loads lazily.
 var jigsawStructureLoaders = newJigsawStructureLoaders()
 
-// resetJigsawCaches drops what was read under the previous data packs.
 func resetJigsawCaches() {
 	jigsawStructureLoaders = newJigsawStructureLoaders()
 	jigsawTemplateCache.mu.Lock()
@@ -236,7 +171,6 @@ func newJigsawStructureLoaders() map[string]func() *jigsawStructure {
 				err = l.drain(false)
 			}
 			if err != nil {
-				// A data pack's pool or template can be what fails.
 				if packJigsaw.Load() != nil {
 					slog.Warn("Structure " + file + " skipped: " + err.Error())
 					return nil
@@ -249,9 +183,6 @@ func newJigsawStructureLoaders() map[string]func() *jigsawStructure {
 	return m
 }
 
-// jigsawStructureNamed returns the structure by data pack name, nil when the
-// archive has none; it panics when the embedded data cannot be read, which no
-// input can cause.
 func jigsawStructureNamed(id string) *jigsawStructure {
 	if load := jigsawStructureLoaders[id]; load != nil {
 		return load()
@@ -259,14 +190,11 @@ func jigsawStructureNamed(id string) *jigsawStructure {
 	return nil
 }
 
-// jigsawTemplateCache holds the templates parsed so far, shared by every
-// loader; a template is immutable once parsed.
 var jigsawTemplateCache struct {
 	mu sync.Mutex
 	m  map[string]*jigsawTemplate
 }
 
-// jigsawPoolGraphs caches jigsawPoolGraph by pool id.
 var jigsawPoolGraphs struct {
 	mu sync.Mutex
 	m  map[string]jigsawPoolGraphResult
@@ -278,8 +206,6 @@ type jigsawPoolGraphResult struct {
 	err   error
 }
 
-// jigsawPoolGraph returns the pool by id and every pool its templates reach,
-// by id, for /place jigsaw.
 func jigsawPoolGraph(pool string) (*jigsawPool, map[string]*jigsawPool, error) {
 	pool = registry.Qualify(pool)
 	jigsawPoolGraphs.mu.Lock()
@@ -311,20 +237,14 @@ type jigsawLoader struct {
 	zr        *zip.Reader
 	pools     map[string]*jigsawPool
 	templates map[string]*jigsawTemplate
-	// pending are the pools jigsaw blocks name that are not read yet.
-	pending []string
-	// aliased are the pool names aliases stand for, which are not pools.
-	aliased map[string]bool
+	pending   []string
+	aliased   map[string]bool
 }
 
 func newJigsawLoader() *jigsawLoader {
 	return &jigsawLoader{zr: jigsawZip, pools: map[string]*jigsawPool{}, templates: map[string]*jigsawTemplate{}, aliased: map[string]bool{}}
 }
 
-// drain reads the pools the loaded templates' jigsaw blocks name, until none
-// is left. With skipMissing, a pool with no file is left out rather than an
-// error: /place jigsaw has no aliases, and the planner skips a connection to
-// an unknown pool. vanilla: JigsawPlacement.tryPlacingChildren
 func (l *jigsawLoader) drain(skipMissing bool) error {
 	for len(l.pending) > 0 {
 		id := l.pending[0]
@@ -344,15 +264,11 @@ func (l *jigsawLoader) drain(skipMissing bool) error {
 	return nil
 }
 
-// jigsawDataPath is the path of a resource of kind (e.g. "worldgen/template_pool",
-// "structure") by id, in the archive's layout.
 func jigsawDataPath(kind, id, ext string) string {
 	ns, name, _ := strings.Cut(registry.Qualify(id), ":")
 	return ns + "/" + kind + "/" + name + ext
 }
 
-// read returns the file the data packs have under the archive path name, else
-// the archive's.
 func (l *jigsawLoader) read(name string) ([]byte, error) {
 	if p := packJigsaw.Load(); p != nil {
 		if b, ok := p.read(name); ok {
@@ -367,9 +283,6 @@ func (l *jigsawLoader) read(name string) ([]byte, error) {
 	return io.ReadAll(f)
 }
 
-// structure reads a structure definition. A field the generator does not model
-// is an error rather than ignored, so a different structure cannot pass for
-// one it matches.
 func (l *jigsawLoader) structure(name string) (*jigsawStructure, error) {
 	b, err := l.read(name)
 	if err != nil {
@@ -409,8 +322,6 @@ func (l *jigsawLoader) structure(name string) (*jigsawStructure, error) {
 	if j.MaxDistance == 0 || j.Heightmap != "" && j.Heightmap != "WORLD_SURFACE_WG" {
 		return nil, fmt.Errorf("unsupported jigsaw structure settings")
 	}
-	// Only trial chambers set ignore_waterlogging; no structure of the
-	// archive has water to waterlog.
 	if j.LiquidSettings != "" && j.LiquidSettings != "ignore_waterlogging" {
 		return nil, fmt.Errorf("unsupported liquid settings %s", j.LiquidSettings)
 	}
@@ -447,8 +358,6 @@ func (l *jigsawLoader) structure(name string) (*jigsawStructure, error) {
 	return def, nil
 }
 
-// alias reads a pool alias binding; the pool names it stands for are not
-// pools to load.
 func (l *jigsawLoader) alias(raw json.RawMessage) (poolAlias, error) {
 	var j struct {
 		Type    string `json:"type"`
@@ -500,7 +409,6 @@ func (l *jigsawLoader) alias(raw json.RawMessage) (poolAlias, error) {
 	return a, nil
 }
 
-// pool reads a template pool and, recursively, its fallback.
 func (l *jigsawLoader) pool(id string) (*jigsawPool, error) {
 	id = registry.Qualify(id)
 	if id == "minecraft:empty" {
@@ -524,8 +432,6 @@ func (l *jigsawLoader) pool(id string) (*jigsawPool, error) {
 		return nil, err
 	}
 	p := &jigsawPool{}
-	// Pools refer to each other through their jigsaw blocks, cyclically; the
-	// pool is registered before its elements are read.
 	l.pools[id] = p
 	if p.fallback, err = l.pool(j.Fallback); err != nil {
 		return nil, err
@@ -560,7 +466,6 @@ type poolElementJSON struct {
 	Elements   []poolElementJSON `json:"elements"`
 }
 
-// element reads a single, list or feature pool element of the pool in.
 func (l *jigsawLoader) element(in string, j poolElementJSON) (*jigsawElement, error) {
 	if j.Projection != "rigid" && j.Projection != "terrain_matching" {
 		return nil, fmt.Errorf("%s: unsupported projection %s", in, j.Projection)
@@ -608,13 +513,8 @@ func (l *jigsawLoader) element(in string, j poolElementJSON) (*jigsawElement, er
 	return el, nil
 }
 
-// absentTemplate is a template a pool names that vanilla's data does not
-// ship; vanilla reads it as an empty template with no jigsaws, which can never
-// be placed but still takes its turn in the pool's shuffles. tools/gen has the
-// same id.
 const absentTemplate = "minecraft:ancient_city/walls/intact_horizontal_wall_stairs_5"
 
-// template reads a structure template and lists its jigsaw blocks.
 func (l *jigsawLoader) template(id string) (*jigsawTemplate, error) {
 	id = registry.Qualify(id)
 	if t, ok := l.templates[id]; ok {
@@ -624,8 +524,6 @@ func (l *jigsawLoader) template(id string) (*jigsawTemplate, error) {
 	t, ok := jigsawTemplateCache.m[id]
 	jigsawTemplateCache.mu.Unlock()
 	if ok {
-		// A template new to this loader still queues the pools its jigsaw
-		// blocks name, as a fresh parse does.
 		for _, jb := range t.jigsaws {
 			l.pending = append(l.pending, jb.pool)
 		}
@@ -646,8 +544,6 @@ func (l *jigsawLoader) template(id string) (*jigsawTemplate, error) {
 	return t, nil
 }
 
-// parseTemplate reads a template from the archive and queues the pools its
-// jigsaw blocks name.
 func (l *jigsawLoader) parseTemplate(id string) (*jigsawTemplate, error) {
 	if id == absentTemplate {
 		return &jigsawTemplate{Template: &Template{Palettes: [][]TemplateBlock{nil}}, id: id}, nil
@@ -693,8 +589,6 @@ func newJigsawBlock(blk TemplateBlock) (jigsawBlock, error) {
 		s, _ := nbt.Get[nbt.String](blk.NBT, key)
 		return string(s)
 	}
-	// An unset name, pool or target reads as minecraft:empty.
-	// vanilla: JigsawBlockEntity.EMPTY_ID
 	id := func(key string) string {
 		if s := str(key); s != "" {
 			return registry.Qualify(s)
@@ -708,7 +602,6 @@ func newJigsawBlock(blk TemplateBlock) (jigsawBlock, error) {
 	}
 	jb.placement, _ = nbt.IntField(blk.NBT, "placement_priority")
 	jb.selection, _ = nbt.IntField(blk.NBT, "selection_priority")
-	// vanilla: StructureTemplate.getJointType
 	if joint := str("joint"); joint != "" {
 		jb.rollable = joint == "rollable"
 	} else {

@@ -12,13 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Jigsaw assembly: a start piece and the pieces its jigsaw blocks attach, as
-// vanilla's JigsawPlacement grows them. The result depends only on the seed and
-// the start chunk, and on the surface height where a start is projected to the
-// heightmap or a piece matches the terrain.
-// vanilla: JigsawPlacement
-
-// jbox is a BoundingBox: inclusive block coordinates.
 type jbox struct{ minX, minY, minZ, maxX, maxY, maxZ int32 }
 
 func (b jbox) moved(dx, dy, dz int32) jbox {
@@ -39,15 +32,10 @@ func (b jbox) union(o jbox) jbox {
 		max(b.maxX, o.maxX), max(b.maxY, o.maxY), max(b.maxZ, o.maxZ)}
 }
 
-// contains reports whether o lies within b.
 func (b jbox) contains(o jbox) bool {
 	return o.minX >= b.minX && o.maxX <= b.maxX && o.minY >= b.minY && o.maxY <= b.maxY && o.minZ >= b.minZ && o.maxZ <= b.maxZ
 }
 
-// jigsawFree is the space a piece may grow into: a bound minus the boxes taken
-// from it. A candidate fits when it lies inside the bound and meets no taken
-// box. vanilla: JigsawPlacement.Placer.tryPlacingChildren (its VoxelShape test
-// deflates the candidate by 0.25, which for block-aligned boxes is this).
 type jigsawFree struct {
 	bound jbox
 	taken []jbox
@@ -65,25 +53,17 @@ func (f *jigsawFree) fits(b jbox) bool {
 	return true
 }
 
-// jigsawPiece is a placed template. vanilla: PoolElementStructurePiece
 type jigsawPiece struct {
-	element  *jigsawElement
-	pos      [3]int32
-	rotation Rotation
-	box      jbox
-	// groundLevelDelta and junctions are saved with the piece and read by the
-	// beardifier.
-	groundLevelDelta int32
-	junctions        []jigsawJunction
-	// ignoreWaterlogging is saved as the piece's liquid_settings.
+	element            *jigsawElement
+	pos                [3]int32
+	rotation           Rotation
+	box                jbox
+	groundLevelDelta   int32
+	junctions          []jigsawJunction
 	ignoreWaterlogging bool
-	// keepJigsaws writes the template's jigsaw blocks instead of their
-	// final_state.
-	keepJigsaws bool
+	keepJigsaws        bool
 }
 
-// beard is the piece as the beardifier reads it; every piece is rigid.
-// vanilla: Beardifier.forStructuresInChunk
 func (p *jigsawPiece) beard() levelgen.BeardPiece {
 	bp := levelgen.BeardPiece{Rigid: !p.element.matching, GroundLevelDelta: int(p.groundLevelDelta)}
 	for _, j := range p.junctions {
@@ -92,24 +72,15 @@ func (p *jigsawPiece) beard() levelgen.BeardPiece {
 	return bp
 }
 
-// jigsawJunction is a connection to another piece: the joining jigsaw's column,
-// the ground height there and the height change across the joint.
-// vanilla: JigsawJunction
 type jigsawJunction struct {
 	sourceX, sourceGroundY, sourceZ, deltaY int32
-	// matching is the joined piece's projection being terrain_matching.
-	matching bool
+	matching                                bool
 }
 
-// jigsawStart is a grown structure: its pieces in the order they were added
-// and the box around them.
 type jigsawStart struct {
-	pieces []*jigsawPiece
-	box    jbox
-	// centre is the block whose biome the start needs: the centre of the first
-	// piece's box in X and Z, at the start jigsaw's height.
-	centre [3]int32
-	// chunkX, chunkZ is the chunk the start belongs to.
+	pieces         []*jigsawPiece
+	box            jbox
+	centre         [3]int32
 	chunkX, chunkZ int32
 }
 
@@ -122,15 +93,11 @@ func (t *Template) boundingBox(pos [3]int32, r Rotation) jbox {
 	}
 }
 
-// featureJigsaw is the jigsaw a feature element offers: nothing attaches to it.
-// vanilla: FeaturePoolElement.getShuffledJigsawBlocks
 var featureJigsaw = jigsawBlock{
 	front: jigsawDown, top: jigsawSouth, rollable: true,
 	name: "minecraft:bottom", pool: "minecraft:empty", target: "minecraft:empty", finalState: "minecraft:air",
 }
 
-// jigsawsAt appends the element's jigsaw blocks at pos turned by r to dst[:0].
-// vanilla: StructurePoolElement.getShuffledJigsawBlocks
 func (e *jigsawElement) jigsawsAt(dst []jigsawAt, pos [3]int32, r Rotation, rng *levelgen.LegacyRandomSource) []jigsawAt {
 	switch {
 	case e.list != nil:
@@ -141,9 +108,6 @@ func (e *jigsawElement) jigsawsAt(dst []jigsawAt, pos [3]int32, r Rotation, rng 
 	return e.template.jigsawsAt(dst, pos, r, rng)
 }
 
-// boundingBox is the element's box at pos turned by r: a list's surrounds its
-// elements, a feature's is the block itself.
-// vanilla: StructurePoolElement.getBoundingBox
 func (e *jigsawElement) boundingBox(pos [3]int32, r Rotation) jbox {
 	switch {
 	case e.list != nil:
@@ -159,15 +123,12 @@ func (e *jigsawElement) boundingBox(pos [3]int32, r Rotation) jbox {
 	return e.template.boundingBox(pos, r)
 }
 
-// jigsawAt is a jigsaw block placed in the world.
 type jigsawAt struct {
 	*jigsawBlock
 	pos        [3]int32
 	front, top jigsawDir
 }
 
-// jigsawsAt appends the template's jigsaw blocks at pos turned by r to dst[:0],
-// in a random order. vanilla: SinglePoolElement.getShuffledJigsawBlocks
 func (t *jigsawTemplate) jigsawsAt(dst []jigsawAt, pos [3]int32, r Rotation, rng *levelgen.LegacyRandomSource) []jigsawAt {
 	out := dst[:0]
 	for i := range t.jigsaws {
@@ -176,15 +137,12 @@ func (t *jigsawTemplate) jigsawsAt(dst []jigsawAt, pos [3]int32, r Rotation, rng
 		out = append(out, jigsawAt{j, [3]int32{x + pos[0], y + pos[1], z + pos[2]}, rotateJigsawDir(j.front, r), rotateJigsawDir(j.top, r)})
 	}
 	shuffle(out, rng)
-	// A stable sort of equal keys leaves the shuffle as it is.
 	if !t.uniformSelection {
 		slices.SortStableFunc(out, func(a, b jigsawAt) int { return cmp.Compare(b.selection, a.selection) })
 	}
 	return out
 }
 
-// jigsawDir is a jigsaw's front or top, in vanilla's Direction order, so that
-// d^1 is the opposite direction.
 type jigsawDir uint8
 
 const (
@@ -198,18 +156,15 @@ const (
 
 var jigsawDirNames = [...]string{"down", "up", "north", "south", "west", "east"}
 
-// jigsawDirClockwise turns each direction a quarter clockwise; up and down stay.
 var jigsawDirClockwise = [...]jigsawDir{jigsawDown, jigsawUp, jigsawEast, jigsawWest, jigsawNorth, jigsawSouth}
 
 var jigsawDirSteps = [...][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 
-// parseJigsawDir reads a direction name, false for an unknown one.
 func parseJigsawDir(name string) (jigsawDir, bool) {
 	i := slices.Index(jigsawDirNames[:], name)
 	return jigsawDir(i), i >= 0
 }
 
-// rotateJigsawDir turns d by r. vanilla: Rotation.rotate(Direction)
 func rotateJigsawDir(d jigsawDir, r Rotation) jigsawDir {
 	for range r {
 		d = jigsawDirClockwise[d]
@@ -219,13 +174,11 @@ func rotateJigsawDir(d jigsawDir, r Rotation) jigsawDir {
 
 func oppositeJigsawDir(d jigsawDir) jigsawDir { return d ^ 1 }
 
-// jigsawDirStep is d's unit vector.
 func jigsawDirStep(d jigsawDir) (x, y, z int32) {
 	s := jigsawDirSteps[d]
 	return s[0], s[1], s[2]
 }
 
-// shuffle is vanilla's Fisher-Yates variant. vanilla: Util.shuffle
 func shuffle[T any](list []T, rng interface{ NextIntN(int32) int32 }) {
 	for i := len(list); i > 1; i-- {
 		j := rng.NextIntN(int32(i))
@@ -233,7 +186,6 @@ func shuffle[T any](list []T, rng interface{ NextIntN(int32) int32 }) {
 	}
 }
 
-// directionStep is a direction's unit vector.
 func directionStep(d string) (x, y, z int32) {
 	switch d {
 	case "north":
@@ -250,28 +202,18 @@ func directionStep(d string) (x, y, z int32) {
 	return 0, -1, 0
 }
 
-// JigsawFrontStep is the offset of the block a jigsaw block state faces.
-// vanilla: JigsawBlock.getFrontFacing
 func JigsawFrontStep(state uint16) (x, y, z int32) {
 	front, _, _ := strings.Cut(registry.StateValue(state, registry.PropOrientation), "_")
 	return directionStep(front)
 }
 
-// canAttach reports whether target joins source: facing each other, with the
-// same top unless the source rolls, and the source's target naming the
-// target's name.
-// vanilla: JigsawBlock.canAttach
 func canAttach(source, target jigsawAt) bool {
 	return source.front == oppositeJigsawDir(target.front) && (source.rollable || source.top == target.top) &&
 		source.target == target.name
 }
 
-// groundLevelDelta is how far a single element's ground level is above its
-// bottom, so the start piece sits one below the start height.
-// vanilla: StructurePoolElement.getGroundLevelDelta
 const groundLevelDelta = 1
 
-// jigsawPieceState is a piece whose jigsaws have yet to be tried.
 type jigsawPieceState struct {
 	piece    *jigsawPiece
 	free     *jigsawFree
@@ -279,14 +221,6 @@ type jigsawPieceState struct {
 	priority int32
 }
 
-// buildJigsawStart grows the structure that starts in chunk (cx, cz) of a
-// dimension whose blocks span minY..maxY, nil when its start pool is empty,
-// has no start jigsaw or does not fit the dimension padding.
-// vanilla: JigsawStructure.findGenerationPoint, JigsawPlacement.addPieces
-//
-// ground is the first free Y of a column in the world surface heightmap; it
-// may be nil for a structure that neither projects its start nor has a
-// terrain-matching element.
 func buildJigsawStart(def *jigsawStructure, seed int64, cx, cz, minY, maxY int32, ground func(x, z int32) int32) *jigsawStart {
 	start, expand := planJigsawStart(def, seed, cx, cz, minY, maxY, ground)
 	if start != nil {
@@ -295,11 +229,6 @@ func buildJigsawStart(def *jigsawStructure, seed int64, cx, cz, minY, maxY int32
 	return start
 }
 
-// planJigsawStart places the centre piece and returns the expansion, which
-// vanilla runs only once the start's biome is valid. Nothing between the plan
-// and the expansion may draw from the start's random source, and start.box is
-// valid only after expand.
-// vanilla: Structure.GenerationStub
 func planJigsawStart(def *jigsawStructure, seed int64, cx, cz, minY, maxY int32, ground func(x, z int32) int32) (*jigsawStart, func()) {
 	if def == nil {
 		return nil, nil
@@ -311,7 +240,6 @@ func planJigsawStart(def *jigsawStructure, seed int64, cx, cz, minY, maxY int32,
 		height += rng.NextIntN(def.startHeightMax - def.startHeight + 1)
 	}
 	pos := [3]int32{cx * 16, height, cz * 16}
-	// vanilla: PoolAliasLookup.create
 	lookup := map[string]string{}
 	if len(def.aliases) > 0 {
 		arng := levelgen.NewLegacyRandom(levelgen.NewLegacyRandom(seed).NextLong() ^ levelgen.PositionSeed(pos[0], pos[1], pos[2]))
@@ -322,10 +250,6 @@ func planJigsawStart(def *jigsawStructure, seed int64, cx, cz, minY, maxY int32,
 	return planJigsawAt(def, rng, pos, lookup, minY, maxY, ground, false)
 }
 
-// planJigsawAt is planJigsawStart from the start position on: it rolls the
-// rotation and the centre element from rng. keep leaves the pieces' jigsaw
-// blocks in place when they are written.
-// vanilla: JigsawPlacement.addPieces
 func planJigsawAt(def *jigsawStructure, rng *levelgen.LegacyRandomSource, pos [3]int32, lookup map[string]string, minY, maxY int32,
 	ground func(x, z int32) int32, keep bool) (*jigsawStart, func()) {
 	cx, cz := pos[0]>>4, pos[2]>>4
@@ -389,20 +313,15 @@ func planJigsawAt(def *jigsawStructure, rng *levelgen.LegacyRandomSource, pos [3
 }
 
 type jigsawPlacer struct {
-	pools              map[string]*jigsawPool
-	ignoreWaterlogging bool
-	// lookup maps a pool name to the pool an alias stands for.
-	lookup   map[string]string
-	rng      *levelgen.LegacyRandomSource
-	maxDepth int
-	start    *jigsawStart
-	// hack is use_expansion_hack; ground is the surface height of a column.
-	hack   bool
-	ground func(x, z int32) int32
-	// queue holds the pieces to expand in the order they were added.
-	queue []jigsawPieceState
-	// sourceJigsaws and targetJigsaws are scratch lists for expand and
-	// tryTarget; two, because tryTarget runs inside expand's loop.
+	pools                        map[string]*jigsawPool
+	ignoreWaterlogging           bool
+	lookup                       map[string]string
+	rng                          *levelgen.LegacyRandomSource
+	maxDepth                     int
+	start                        *jigsawStart
+	hack                         bool
+	ground                       func(x, z int32) int32
+	queue                        []jigsawPieceState
 	sourceJigsaws, targetJigsaws []jigsawAt
 	candidates                   []*jigsawElement
 }
@@ -410,8 +329,6 @@ type jigsawPlacer struct {
 func (p *jigsawPlacer) run(centre *jigsawPiece, free *jigsawFree) {
 	p.expand(centre, free, 0)
 	for len(p.queue) > 0 {
-		// The highest priority first, the earliest added within one.
-		// vanilla: SequencedPriorityIterator
 		best := 0
 		for i, q := range p.queue {
 			if q.priority > p.queue[best].priority {
@@ -424,8 +341,6 @@ func (p *jigsawPlacer) run(centre *jigsawPiece, free *jigsawFree) {
 	}
 }
 
-// expand attaches a child to each jigsaw of the piece that finds one.
-// vanilla: JigsawPlacement.Placer.tryPlacingChildren
 func (p *jigsawPlacer) expand(source *jigsawPiece, contextFree *jigsawFree, depth int) {
 	var sourceFree *jigsawFree
 	sourceBoxY := source.box.minY
@@ -434,8 +349,6 @@ func (p *jigsawPlacer) expand(source *jigsawPiece, contextFree *jigsawFree, dept
 	for _, sj := range p.sourceJigsaws {
 		sx, sy, sz := jigsawDirStep(sj.front)
 		targetPos := [3]int32{sj.pos[0] + sx, sj.pos[1] + sy, sj.pos[2] + sz}
-		// A pool that is missing, or empty without being minecraft:empty (the
-		// pool with no fallback), or has such a fallback, places nothing.
 		poolName := sj.pool
 		if to, ok := p.lookup[poolName]; ok {
 			poolName = to
@@ -453,8 +366,6 @@ func (p *jigsawPlacer) expand(source *jigsawPiece, contextFree *jigsawFree, dept
 		} else {
 			childrenFree = contextFree
 		}
-		// The primary and fallback pools consume separate shuffles before any
-		// candidate is tried. vanilla: JigsawPlacement.Placer.tryPlacingChildren
 		candidates := p.candidates[:0]
 		if depth != p.maxDepth {
 			candidates = append(candidates, pool.templates...)
@@ -465,7 +376,6 @@ func (p *jigsawPlacer) expand(source *jigsawPiece, contextFree *jigsawFree, dept
 		shuffle(candidates[fallbackStart:], p.rng)
 		p.candidates = candidates
 		sourceLocalY := sj.pos[1] - sourceBoxY
-		// The surface at the source jigsaw, read when a joint needs it.
 		baseHeight := int32(math.MinInt32)
 		for _, target := range candidates {
 			if target == emptyElement {
@@ -478,8 +388,6 @@ func (p *jigsawPlacer) expand(source *jigsawPiece, contextFree *jigsawFree, dept
 	}
 }
 
-// tryTarget tries every rotation and every jigsaw of the target element
-// against the source jigsaw, adding the first that attaches and fits.
 func (p *jigsawPlacer) tryTarget(source *jigsawPiece, sj jigsawAt, target *jigsawElement, targetPos [3]int32,
 	sourceLocalY, sourceStepY int32, free *jigsawFree, depth int, sourceRigid bool, baseHeight *int32) bool {
 	targetRigid := !target.matching
@@ -542,10 +450,6 @@ func (p *jigsawPlacer) tryTarget(source *jigsawPiece, sj jigsawAt, target *jigsa
 	return false
 }
 
-// expansion is how far the expansion hack grows a target's box upward: the
-// tallest pool a jigsaw that points inside the element's own box leads to,
-// zero for an element more than 16 tall.
-// vanilla: JigsawPlacement.Placer.tryPlacingChildren (expandTo)
 func (p *jigsawPlacer) expansion(target *jigsawElement, jigsaws []jigsawAt, rot Rotation) int32 {
 	hackBox := target.boundingBox([3]int32{}, rot)
 	if !p.hack || hackBox.maxY-hackBox.minY+1 > 16 {
@@ -568,8 +472,6 @@ func (p *jigsawPlacer) expansion(target *jigsawElement, jigsaws []jigsawAt, rot 
 	return expandTo
 }
 
-// shuffledRotations lists the four rotations in a random order.
-// vanilla: Rotation.getShuffled
 func shuffledRotations(rng *levelgen.LegacyRandomSource) [4]Rotation {
 	rots := [4]Rotation{RotateNone, RotateClockwise90, Rotate180, RotateCounterclockwise90}
 	shuffle(rots[:], rng)
@@ -578,18 +480,10 @@ func shuffledRotations(rng *levelgen.LegacyRandomSource) [4]Rotation {
 
 func (p *jigsawPiece) bounds() jbox { return p.box }
 
-// place writes the piece's blocks inside the chunk: the template's blocks in
-// placement order, each through the jigsaw replacement and the element's
-// processors, rotated with the piece; ref[1] is the bottom of the start's
-// first piece.
-// vanilla: SinglePoolElement.place, StructureTemplate.placeInWorld
 func (p *jigsawPiece) place(r *decorRegion, chunk jbox, ref [3]int32) {
 	p.placeElement(p.element, r, chunk, ref, "")
 }
 
-// placeElement places a single element's template, a list's elements in
-// order, or a feature element's feature at the piece's position.
-// vanilla: ListPoolElement.place, FeaturePoolElement.place
 func (p *jigsawPiece) placeElement(el *jigsawElement, r *decorRegion, chunk jbox, ref [3]int32, path string) {
 	for i, sub := range el.list {
 		p.placeElement(sub, r, chunk, ref, path+"/"+strconv.Itoa(i))
@@ -612,16 +506,12 @@ func (p *jigsawPiece) placeElement(el *jigsawElement, r *decorRegion, chunk jbox
 			return
 		}
 		state = RotateState(state, p.rotation)
-		// flags 18 carry UPDATE_KNOWN_SHAPE: no post-processing mark above soul sand or magma.
-		// vanilla: SinglePoolElement.place, WorldGenRegion.setBlock
 		r.setKnownShape(x, y, z, state)
 		if tag != nil {
 			r.placeBlockEntity(x, y, z, state, tag)
 		}
 	}
 	placed := &PlacedTemplate{}
-	// A terrain-matching element's blocks stand on the surface column by
-	// column. vanilla: GravityProcessor (WORLD_SURFACE_WG, offset -1)
 	for _, blk := range el.template.Palettes[0] {
 		tx, ty, tz := TransformTemplatePos(blk.Pos[0], blk.Pos[1], blk.Pos[2], MirrorNone, p.rotation)
 		x, y, z := tx+p.pos[0], ty+p.pos[1], tz+p.pos[2]
@@ -663,9 +553,6 @@ func (p *jigsawPiece) placeElement(el *jigsawElement, r *decorRegion, chunk jbox
 		write(b.X, b.Y, b.Z, b.State, placed.Tags[i])
 	}
 
-	// SinglePoolElement.getSettings uses knownShape=true, so jigsaw pieces
-	// skip the template shape pass.
-	// Nether templates are handed off by NetherGenerator.GeneratedEntities.
 	if r.g == nil {
 		p.placeEntities(el, r, chunk, path)
 	}

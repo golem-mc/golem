@@ -6,42 +6,31 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// surfaceDepthBelowPreliminary is how far under the preliminary surface the
-// rules still build surface. vanilla: MaterialRuleContext.HOW_FAR_BELOW_PRELIMINARY_SURFACE_LEVEL_TO_BUILD_SURFACE
 const surfaceDepthBelowPreliminary = 8
 
-// noWater marks a block with no fluid above it.
 const noWater = math.MinInt32
 
-// materialContext is the column and block the rules are evaluated for, with
-// the lazily computed values they share. vanilla: MaterialRuleContext
-//
-// updXZ and updY count column and block changes; a lazy value is stale when
-// its stamp differs from the counter.
 type materialContext struct {
-	sys            *MaterialSystem
-	ctx            *Context
-	volume         Volume
-	biomes         Biomes
-	possibleBiomes []int
-	// Carving only evaluates the exposed dirt blocks in a chunk.
+	sys                *MaterialSystem
+	ctx                *Context
+	volume             Volume
+	biomes             Biomes
+	possibleBiomes     []int
 	sampleBandsAtPoint bool
-	// prefilled is the volumes densities sampled, released by close.
-	prefilled [][]float32
-	updXZ     int64
-	updY      int64
-	x, z      int32
-	gradX     int32
-	gradZ     int32
-	depth     int32
-	y         int32
-	water     int32
-	below     int32
-	above     int32
-	biome     int
-	hasBiom   bool
+	prefilled          [][]float32
+	updXZ              int64
+	updY               int64
+	x, z               int32
+	gradX              int32
+	gradZ              int32
+	depth              int32
+	y                  int32
+	water              int32
+	below              int32
+	above              int32
+	biome              int
+	hasBiom            bool
 
-	// rnd is the scratch stream surfaceDepth reseeds per column.
 	rnd       levelgen.RandomSource
 	prelimVol Volume
 	prelimBuf []float32
@@ -65,7 +54,6 @@ func newMaterialContext(s *MaterialSystem, nc *NoiseChunk, volume Volume, biomes
 	}
 }
 
-// updateXZ moves to a column. vanilla: MaterialRuleContext.updateXZ
 func (c *materialContext) updateXZ(x, z, gradX, gradZ int32) {
 	c.updXZ++
 	c.updY++
@@ -73,7 +61,6 @@ func (c *materialContext) updateXZ(x, z, gradX, gradZ int32) {
 	c.depth = c.sys.surfaceDepth(x, z, c.rnd)
 }
 
-// updateY moves to a block of the column. vanilla: MaterialRuleContext.updateY
 func (c *materialContext) updateY(above, below, water, y int32) {
 	c.updY++
 	c.hasBiom = false
@@ -95,8 +82,6 @@ func (c *materialContext) getBiome() int {
 	return c.biome
 }
 
-// minSurfaceLevel is the preliminary surface under the column less its depth
-// and 8. vanilla: MaterialRuleContext.getMinSurfaceLevel
 func (c *materialContext) minSurfaceLevel() int32 {
 	if c.minStamp != c.updXZ {
 		c.minStamp = c.updXZ
@@ -115,14 +100,10 @@ func (c *materialContext) minSurfaceLevel() int32 {
 	return c.minSurf
 }
 
-// pointDensity reads a density at the current block. vanilla: MaterialRuleContext.getDensitiesInChunk
 func (c *materialContext) pointDensity(s Sampler) func() float32 {
 	return func() float32 { return s.Sample(c.ctx, c.x, c.y, c.z) }
 }
 
-// bandDensity reads a density that is only wanted for blocks with minY <= y <=
-// maxY (the caller skips the rest), sampled up front over that band of the
-// chunk's volume.
 func (c *materialContext) bandDensity(s Sampler, minY, maxY int32) func() float32 {
 	if c.sampleBandsAtPoint {
 		return c.pointDensity(s)
@@ -144,7 +125,6 @@ func (c *materialContext) bandDensity(s Sampler, minY, maxY int32) func() float3
 	}
 }
 
-// close hands the prefilled volumes back to the sampler context.
 func (c *materialContext) close() {
 	for _, b := range c.prefilled {
 		c.ctx.release(b)
@@ -152,7 +132,6 @@ func (c *materialContext) close() {
 	c.prefilled = nil
 }
 
-// lazyY caches a condition until the block changes. vanilla: MaterialRuleContext.LazyYCondition
 func (c *materialContext) lazyY(f func() bool) func() bool {
 	last, result := c.updY-1, false
 	return func() bool {
@@ -163,7 +142,6 @@ func (c *materialContext) lazyY(f func() bool) func() bool {
 	}
 }
 
-// lazyXZ caches a condition until the column changes. vanilla: MaterialRuleContext.LazyXZCondition
 func (c *materialContext) lazyXZ(f func() bool) func() bool {
 	last, result := c.updXZ-1, false
 	return func() bool {
@@ -174,8 +152,6 @@ func (c *materialContext) lazyXZ(f func() bool) func() bool {
 	}
 }
 
-// noise reads a noise at the column (2D) or block (3D), once per update.
-// vanilla: MaterialRuleContext.getNoiseSampler
 func (c *materialContext) noise(n *NoiseStack, is3d bool) func() float64 {
 	key := materialNoiseKey{n, is3d}
 	if sample, ok := c.noises[key]; ok {

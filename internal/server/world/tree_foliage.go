@@ -7,27 +7,19 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// foliagePlacer is a FoliagePlacer.
 type foliagePlacer interface {
 	foliageHeight(rng *levelgen.WorldgenRandom, treeHeight int32) int32
 	foliageRadius(rng *levelgen.WorldgenRandom, trunkHeight int32) int32
 	createFoliage(t *treeBuild, treeHeight int32, a foliageAttach, foliageHeight, leafRadius int32)
 }
 
-// foliageKind is one foliage placer: the parts vanilla overrides per class.
 type foliageKind struct {
-	radius, offset intProvider
-	// height is foliageHeight.
-	height func(rng *levelgen.WorldgenRandom, treeHeight int32) int32
-	// extraRadius is added to the sampled radius (pine).
-	extraRadius func(rng *levelgen.WorldgenRandom, trunkHeight int32) int32
-	// create is createFoliage with the sampled offset.
-	create func(f *foliageKind, t *treeBuild, a foliageAttach, foliageHeight, leafRadius, offset int32)
-	// skip is shouldSkipLocation.
-	skip func(rng *levelgen.WorldgenRandom, dx, y, dz, cr int32, double bool) bool
-	// skipSigned, when set, replaces shouldSkipLocationSigned (dark oak).
-	skipSigned func(f *foliageKind, rng *levelgen.WorldgenRandom, dx, y, dz, cr int32, double bool) bool
-	// hanging are the cherry placer's hanging-leaves chances.
+	radius, offset      intProvider
+	height              func(rng *levelgen.WorldgenRandom, treeHeight int32) int32
+	extraRadius         func(rng *levelgen.WorldgenRandom, trunkHeight int32) int32
+	create              func(f *foliageKind, t *treeBuild, a foliageAttach, foliageHeight, leafRadius, offset int32)
+	skip                func(rng *levelgen.WorldgenRandom, dx, y, dz, cr int32, double bool) bool
+	skipSigned          func(f *foliageKind, rng *levelgen.WorldgenRandom, dx, y, dz, cr int32, double bool) bool
 	hanging, hangingExt float32
 }
 
@@ -63,8 +55,6 @@ func (f *foliageKind) baseSkipSigned(rng *levelgen.WorldgenRandom, dx, y, dz, cr
 	return f.skip(rng, dx, y, dz, cr, double)
 }
 
-// placeLeavesRow places a square of leaves around origin at height y.
-// vanilla: FoliagePlacer.placeLeavesRow
 func (f *foliageKind) placeLeavesRow(t *treeBuild, origin treePos, cr, y int32, double bool) {
 	off := int32(0)
 	if double {
@@ -80,9 +70,6 @@ func (f *foliageKind) placeLeavesRow(t *treeBuild, origin treePos, cr, y int32, 
 	}
 }
 
-// placeLeavesRowWithHangingLeavesBelow is a row with leaves hung below its
-// edge leaves.
-// vanilla: FoliagePlacer.placeLeavesRowWithHangingLeavesBelow
 func (f *foliageKind) placeLeavesRowWithHangingLeavesBelow(t *treeBuild, origin treePos, cr, y int32, double bool) {
 	f.placeLeavesRow(t, origin, cr, y, double)
 	off := int32(0)
@@ -91,7 +78,7 @@ func (f *foliageKind) placeLeavesRowWithHangingLeavesBelow(t *treeBuild, origin 
 	}
 	logPos := at(origin, treePos{0, -1, 0})
 	for alongEdge := range 4 {
-		toEdge := (alongEdge + 1) % 4 // getClockWise
+		toEdge := (alongEdge + 1) % 4
 		toEdgeOffset := cr
 		if horizontalDirs[toEdge][0]+horizontalDirs[toEdge][1] > 0 {
 			toEdgeOffset = cr + off
@@ -117,9 +104,6 @@ func (f *foliageKind) tryPlaceExtension(t *treeBuild, chance float32, logPos, po
 	return t.tryPlaceLeaf(pos)
 }
 
-// tryPlaceLeaf places a foliage block where a tree may stand and no
-// persistent leaves are.
-// vanilla: FoliagePlacer.tryPlaceLeaf
 func (t *treeBuild) tryPlaceLeaf(p treePos) bool {
 	if registry.StateBool(t.state(p), registry.PropPersistent) || !t.validTreePos(p) {
 		return false
@@ -150,7 +134,6 @@ func constHeight(h int32) func(*levelgen.WorldgenRandom, int32) int32 {
 }
 
 func parseFoliage(o jobj) foliagePlacer {
-	// vanilla: FoliagePlacer.foliagePlacerParts
 	f := &foliageKind{radius: compileIntIn(o["radius"], 0, 16), offset: compileIntIn(o["offset"], 0, 16)}
 	switch jtype(o) {
 	case "poplar_foliage_placer":
@@ -329,8 +312,6 @@ func parseFoliage(o jobj) foliagePlacer {
 		f.skip = func(*levelgen.WorldgenRandom, int32, int32, int32, int32, bool) bool { return false }
 		f.create = func(f *foliageKind, t *treeBuild, a foliageAttach, fh, lr, off int32) {
 			rng := t.rng
-			// vanilla: RandomSpreadFoliagePlacer.createFoliage; the draws are
-			// ordered, and the height bound is the fh argument.
 			for range attempts {
 				x1, x2 := rng.NextIntN(lr), rng.NextIntN(lr)
 				y1, y2 := rng.NextIntN(fh), rng.NextIntN(fh)

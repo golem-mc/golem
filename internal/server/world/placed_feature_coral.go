@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// orderedTagStates is the block tags a random_block provider draws from, in
-// the data pack's order, which the draw indexes: nested tags are expanded in
-// place.
-// vanilla: data/minecraft/tags/block/{corals,wall_corals}.json
 var orderedTagStates = map[string][]uint16{
 	"minecraft:corals":      append(coralStates("minecraft:%s_coral"), coralStates("minecraft:%s_coral_fan")...),
 	"minecraft:wall_corals": coralStates("minecraft:%s_coral_wall_fan"),
@@ -27,7 +23,6 @@ func coralStates(format string) []uint16 {
 	return out
 }
 
-// coralTree is CoralTreeFeature: block places one coral block of the shape.
 func coralTree(block featureFn) featureFn {
 	return func(r *decorRegion, o [3]int32) bool {
 		rng, p := r.rng, o
@@ -60,7 +55,6 @@ func coralTree(block featureFn) featureFn {
 	}
 }
 
-// coralClaw is CoralClawFeature.
 func coralClaw(block featureFn) featureFn {
 	return func(r *decorRegion, o [3]int32) bool {
 		rng := r.rng
@@ -76,7 +70,7 @@ func coralClaw(block featureFn) featureFn {
 			p := o
 			sideways := rng.NextIntN(2) + 1
 			p = horizStep(p, dir, 1)
-			var segment func(treePos) treePos // moves one step along the segment direction
+			var segment func(treePos) treePos
 			var back func(treePos) treePos
 			var inway int32
 			if dir == claw {
@@ -87,7 +81,7 @@ func coralClaw(block featureFn) featureFn {
 				p[1]++
 				up := func(q treePos) treePos { q[1]++; return q }
 				down := func(q treePos) treePos { q[1]--; return q }
-				if rng.NextIntN(2) == 0 { // Util.getRandom({branchDirection, UP})
+				if rng.NextIntN(2) == 0 {
 					segment = func(q treePos) treePos { return horizStep(q, dir, 1) }
 					back = func(q treePos) treePos { return horizStep(q, dir, -1) }
 				} else {

@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// DecodeInlineFeature compiles a feature from a command's SNBT.
-// vanilla: Feature.DIRECT_CODEC
 func DecodeInlineFeature(tag nbt.Tag) (feature ConfiguredFeature, err error) {
 	doc, ok := inlineFeatureValue(tag).(jobj)
 	if !ok {
@@ -16,7 +14,6 @@ func DecodeInlineFeature(tag nbt.Tag) (feature ConfiguredFeature, err error) {
 	if _, ok := doc["type"].(string); !ok {
 		return feature, fmt.Errorf("expected a feature type")
 	}
-	// The worldgen compiler normally reads trusted data and panics on a bad field.
 	defer func() {
 		if e := recover(); e != nil {
 			err = fmt.Errorf("%v", e)
@@ -25,7 +22,6 @@ func DecodeInlineFeature(tag nbt.Tag) (feature ConfiguredFeature, err error) {
 	return ConfiguredFeature{place: compileFeature(doc)}, nil
 }
 
-// inlineFeatureValue adapts NBT to the shapes the worldgen compiler reads.
 func inlineFeatureValue(tag nbt.Tag) any {
 	switch v := tag.(type) {
 	case nbt.Compound:
@@ -33,11 +29,9 @@ func inlineFeatureValue(tag nbt.Tag) any {
 		for k, value := range v {
 			doc[k] = inlineFeatureValue(value)
 		}
-		// Noise providers seed their random source with the low bits of a long.
 		if seed, ok := nbt.LongValue(v["seed"]); ok {
 			doc["seed"] = seed
 		}
-		// NormalNoise's normalize field is a boolean or the string "legacy".
 		if n, ok := nbt.NumberValue(v["normalize"]); ok {
 			doc["normalize"] = n != 0
 		}

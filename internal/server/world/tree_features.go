@@ -7,14 +7,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// placedTree is a PlacedFeature of the tree table: its modifiers and the
-// feature they feed. place reports whether any position placed.
 type placedTree struct {
 	mods  []placementMod
 	place func(r *decorRegion, p treePos) bool
 }
 
-// run is PlacedFeature.placeWithContext.
 func (f *placedTree) run(r *decorRegion, p treePos) bool {
 	placed := false
 	r.walk(f.mods, p, func(r *decorRegion, q [3]int32) {
@@ -31,8 +28,6 @@ var treeTable struct {
 	configured map[string]func(*decorRegion, treePos) bool
 }
 
-// treeCompile returns a cached compiled feature of the tree table, building it
-// outside the lock: two workers may build one, the results being identical.
 func treeCompile[T any](cache *map[string]T, name string, build func() T) T {
 	treeTable.mu.Lock()
 	if v, ok := (*cache)[name]; ok {
@@ -50,9 +45,6 @@ func treeCompile[T any](cache *map[string]T, name string, build func() T) T {
 	return v
 }
 
-// treeFeature compiles a placed feature of the overworld tree table, with the
-// biome filter reading mask (none when 0). ok is false for a feature this port
-// does not place.
 func treeFeature(name string, mask uint64) (f *placedTree, ok bool) {
 	if _, has := levelgen.OverworldTreeFeature(true, name); !has {
 		return nil, false
@@ -79,12 +71,11 @@ func treePlaced(name string, mask uint64) *placedTree {
 		return &placedTree{mods: mods, place: place}
 	}
 	if mask != 0 {
-		return build() // root features differ by biome mask: not shared
+		return build()
 	}
 	return treeCompile(&treeTable.placed, name, build)
 }
 
-// canWrite bounds generation to its 3x3 and live features to loaded chunks.
 func (r *decorRegion) canWrite(p treePos) bool {
 	if r.placementWorld != nil {
 		return r.placementWorld.ChunkLoaded(ChunkPos{X: p[0] >> 4, Z: p[2] >> 4})
@@ -104,7 +95,6 @@ func compileConfigured(name string) func(*decorRegion, treePos) bool {
 }
 
 func parseTreeConfig(c jobj) *treeConfig {
-	// vanilla: TreeFeature.CODEC falls back to false even for a mistyped ignore_vines.
 	ignoreVines, _ := jbool(c["ignore_vines"])
 	tc := &treeConfig{
 		trunkProvider:   compileState(c["trunk_provider"]),
@@ -132,8 +122,6 @@ func parseDecoratorOrSkip(o jobj) treeDecorator {
 	return d
 }
 
-// parseFallenTree reads a FallenTreeConfiguration.
-// vanilla: FallenTreeFeature.CODEC
 func parseFallenTree(c jobj) func(*decorRegion, treePos) bool {
 	trunk, length := compileState(c["trunk_provider"]), compileIntIn(c["log_length"], 0, 16)
 	var stump, logs []treeDecorator
@@ -215,12 +203,8 @@ func parseFallenTree(c jobj) func(*decorRegion, treePos) bool {
 	}
 }
 
-// hugeMushroomRadius reads the foliage radius of a HugeMushroomFeatureConfiguration.
 func hugeMushroomRadius(c jobj) int32 { return c.integerOr("foliage_radius", 2) }
 
-// bonemealMushroomRadius returns the foliage radius of the huge mushroom
-// feature key, or false when the feature is missing or not a huge mushroom.
-// vanilla: MushroomBlock.isValidBonemealTarget
 func bonemealMushroomRadius(key string) (int32, bool) {
 	src, ok := levelgen.OverworldTreeFeature(false, "minecraft:"+key)
 	if !ok {
@@ -233,8 +217,6 @@ func bonemealMushroomRadius(key string) (int32, bool) {
 	return hugeMushroomRadius(o), true
 }
 
-// parseHugeMushroom reads a HugeMushroomFeatureConfiguration.
-// vanilla: AbstractHugeMushroomFeature, HugeRedMushroomFeature, HugeBrownMushroomFeature
 func parseHugeMushroom(red bool, c jobj) func(*decorRegion, treePos) bool {
 	canPlaceOn, cap, stem := compilePred(c["can_place_on"]), compileState(c["cap_provider"]), compileState(c["stem_provider"])
 	radius := hugeMushroomRadius(c)
@@ -260,7 +242,6 @@ func parseHugeMushroom(red bool, c jobj) func(*decorRegion, treePos) bool {
 			return false
 		}
 		for dy := range height + 1 {
-			// vanilla: AbstractHugeMushroomFeature.isValidPosition passes -1 as the height.
 			rad := radiusAt(-1, dy)
 			for dx := -rad; dx <= rad; dx++ {
 				for dz := -rad; dz <= rad; dz++ {

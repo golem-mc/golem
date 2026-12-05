@@ -8,10 +8,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// treeDecorator is a TreeDecorator.
 type treeDecorator interface{ place(c *decoratorCtx) }
 
-// decoratorCtx is TreeDecorator.Context: the tree's positions sorted by y.
 type decoratorCtx struct {
 	t                   *treeBuild
 	logs, leaves, roots []treePos
@@ -21,7 +19,6 @@ func (c *decoratorCtx) setBlock(p treePos, st uint16) { c.t.put(&c.t.decor, p, s
 
 func (c *decoratorCtx) isAir(p treePos) bool { return c.t.isAir(p) }
 
-// treeDirStep is Direction's step by name.
 var treeDirStep = map[string]treePos{
 	"down": {0, -1, 0}, "up": {0, 1, 0}, "north": {0, 0, -1}, "south": {0, 0, 1}, "west": {-1, 0, 0}, "east": {1, 0, 0},
 }
@@ -35,8 +32,6 @@ func (c *decoratorCtx) placeVine(p treePos, face string) {
 	c.setBlock(p, st)
 }
 
-// lowestTrunkOrRoot is the positions the ground decorators work from.
-// vanilla: TreeFeature.getLowestTrunkOrRootOfTree
 func (c *decoratorCtx) lowestTrunkOrRoot() []treePos {
 	switch {
 	case len(c.roots) == 0:
@@ -47,18 +42,14 @@ func (c *decoratorCtx) lowestTrunkOrRoot() []treePos {
 	return c.roots
 }
 
-// treeShuffledCopy is Util.shuffledCopy.
 func treeShuffledCopy(in []treePos, rng *levelgen.WorldgenRandom) []treePos {
 	out := append([]treePos(nil), in...)
 	shuffle(out, rng)
 	return out
 }
 
-// beehiveDeco is BeehiveDecorator.
 type beehiveDeco struct{ probability float32 }
 
-// beeSpawnDirs are the horizontal directions but north, the opposite of the
-// nest's south facing.
 var beeSpawnDirs = [3]int{1, 2, 3}
 
 func (d beehiveDeco) place(c *decoratorCtx) {
@@ -96,7 +87,6 @@ func (d beehiveDeco) place(c *decoratorCtx) {
 	}
 }
 
-// leaveVineDeco is LeaveVineDecorator.
 type leaveVineDeco struct{ probability float32 }
 
 func (d leaveVineDeco) place(c *decoratorCtx) {
@@ -119,7 +109,6 @@ func (d leaveVineDeco) place(c *decoratorCtx) {
 	}
 }
 
-// trunkVineDeco is TrunkVineDecorator.
 type trunkVineDeco struct{}
 
 func (trunkVineDeco) place(c *decoratorCtx) {
@@ -137,7 +126,6 @@ func (trunkVineDeco) place(c *decoratorCtx) {
 	}
 }
 
-// alterGroundDeco is AlterGroundDecorator.
 type alterGroundDeco struct{ provider optState }
 
 func (d alterGroundDeco) place(c *decoratorCtx) {
@@ -189,7 +177,6 @@ func (d alterGroundDeco) blockAt(c *decoratorCtx, p treePos) {
 	}
 }
 
-// placeOnGroundDeco is PlaceOnGroundDecorator.
 type placeOnGroundDeco struct {
 	tries, radius, height int32
 	provider              stateProvider
@@ -229,7 +216,6 @@ func (d placeOnGroundDeco) attempt(c *decoratorCtx, p treePos) {
 	}
 }
 
-// attachedToLeavesDeco is AttachedToLeavesDecorator.
 type attachedToLeavesDeco struct {
 	probability       float32
 	radiusXZ, radiusY int32
@@ -268,7 +254,6 @@ func (d attachedToLeavesDeco) place(c *decoratorCtx) {
 	}
 }
 
-// attachedToLogsDeco is AttachedToLogsDecorator.
 type attachedToLogsDeco struct {
 	probability float32
 	provider    stateProvider
@@ -286,7 +271,6 @@ func (d attachedToLogsDeco) place(c *decoratorCtx) {
 	}
 }
 
-// cocoaDeco is CocoaDecorator.
 type cocoaDeco struct{ probability float32 }
 
 func (d cocoaDeco) place(c *decoratorCtx) {
@@ -357,7 +341,6 @@ func parseDecorator(o jobj) treeDecorator {
 	return nil
 }
 
-// shelfMushroomDeco is ShelfMushroomDecorator.
 type shelfMushroomDeco struct{ probability float32 }
 
 var horizontalDirNames = [4]string{"north", "east", "south", "west"}
@@ -393,7 +376,7 @@ func (d shelfMushroomDeco) place(c *decoratorCtx) {
 		st, _ = registry.WithProp(st, registry.PropFacing, horizontalDirNames[dir])
 		c.setBlock(p, st)
 	}
-	if first[1] == last[1] { // a fallen log: both sides across its axis
+	if first[1] == last[1] {
 		dirs := [2]int{1, 3}
 		if first[0] != last[0] {
 			dirs = [2]int{0, 2}
@@ -427,9 +410,6 @@ func (d shelfMushroomDeco) place(c *decoratorCtx) {
 	}
 }
 
-// placeHive stores the bees of a bee nest placed at p: one occupant per draw of
-// ticks_in_hive.
-// vanilla: BeehiveBlockEntity.Occupant.create
 func (r *decorRegion) placeHive(p treePos, bees int32, rng *levelgen.WorldgenRandom) {
 	packed := int64(bees) << 30
 	for i := range bees {
@@ -439,7 +419,6 @@ func (r *decorRegion) placeHive(p treePos, bees int32, rng *levelgen.WorldgenRan
 	pr.entities = append(pr.entities, protoEntity{hive: true, x: p[0] & 15, y: p[1] - r.minY, z: p[2] & 15, lootSeed: packed})
 }
 
-// paleMossDeco is PaleMossDecorator.
 type paleMossDeco struct {
 	leaves, trunk, ground float32
 	patch                 func(*decorRegion, treePos) bool
@@ -472,7 +451,6 @@ func (d paleMossDeco) place(c *decoratorCtx) {
 	}
 }
 
-// addMossHanger places a pale hanging moss column, 1 in 2 per block to end.
 func (c *decoratorCtx) addMossHanger(p treePos) {
 	moss := func(tip bool) uint16 {
 		st, _ := registry.WithBool(registry.BlockPaleHangingMoss.DefaultState(), registry.PropTip, tip)
@@ -485,7 +463,6 @@ func (c *decoratorCtx) addMossHanger(p treePos) {
 	c.setBlock(p, moss(true))
 }
 
-// creakingHeartDeco is CreakingHeartDecorator.
 type creakingHeartDeco struct{ probability float32 }
 
 func (d creakingHeartDeco) place(c *decoratorCtx) {

@@ -18,7 +18,6 @@ var shipwreckArchive []byte
 
 var shipwreckTemplates = sync.OnceValue(func() map[string]*Template { return templateArchive(shipwreckArchive) })
 
-// vanilla: ShipwreckPieces.STRUCTURE_LOCATION_BEACHED, STRUCTURE_LOCATION_OCEAN
 var shipwreckBeached = []string{"with_mast", "sideways_full", "sideways_fronthalf", "sideways_backhalf", "rightsideup_full", "rightsideup_fronthalf", "rightsideup_backhalf", "with_mast_degraded", "rightsideup_full_degraded", "rightsideup_fronthalf_degraded", "rightsideup_backhalf_degraded"}
 var shipwreckOcean = []string{"with_mast", "upsidedown_full", "upsidedown_fronthalf", "upsidedown_backhalf", "sideways_full", "sideways_fronthalf", "sideways_backhalf", "rightsideup_full", "rightsideup_fronthalf", "rightsideup_backhalf", "with_mast_degraded", "upsidedown_full_degraded", "upsidedown_fronthalf_degraded", "upsidedown_backhalf_degraded", "sideways_full_degraded", "sideways_fronthalf_degraded", "sideways_backhalf_degraded", "rightsideup_full_degraded", "rightsideup_fronthalf_degraded", "rightsideup_backhalf_degraded"}
 
@@ -32,7 +31,6 @@ func init() {
 
 type shipwreckStructure struct{ beached bool }
 
-// vanilla: ShipwreckStructure.findGenerationPoint, Structure.onTopOfChunkCenter
 func (s shipwreckStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	x, z := ctx.chunkX*16, ctx.chunkZ*16
 	y := ctx.g.columnHeight(x+8, z+8)
@@ -52,7 +50,6 @@ func (s shipwreckStructure) generationPoint(ctx *structureContext) ([3]int32, fu
 	}, true
 }
 
-// vanilla: ShipwreckPiece(StructureTemplateManager, CompoundTag)
 func (shipwreckStructure) loadPiece(tag nbt.Compound) structurePiece {
 	id, _ := nbt.Get[nbt.String](tag, "id")
 	if id != "minecraft:shipwreck" {
@@ -76,7 +73,6 @@ func (shipwreckStructure) loadPiece(tag nbt.Compound) structurePiece {
 	return p
 }
 
-// The shared start can be read by terrain workers during height adjustment.
 type shipwreckPiece struct {
 	mu                sync.Mutex
 	name              string
@@ -87,8 +83,6 @@ type shipwreckPiece struct {
 	box               jbox
 }
 
-// offset compensates for rotating around (4, 0, 15), rather than the origin.
-// vanilla: ShipwreckPieces.PIVOT, StructureTemplate.transform
 func (p *shipwreckPiece) offset() (int32, int32) {
 	x, _, z := TransformTemplatePos(4, 0, 15, MirrorNone, p.rotation)
 	return 4 - x, 15 - z
@@ -111,7 +105,6 @@ func (p *shipwreckPiece) nbt() nbt.Compound {
 		"Rot": nbt.String(rotationNames[p.rotation]), "isBeached": nbtBool(p.beached), "height_adjusted": nbtBool(p.adjusted)}
 }
 
-// vanilla: ShipwreckPiece.postProcess, TemplateStructurePiece.postProcess
 func (p *shipwreckPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -173,8 +166,6 @@ func (p *shipwreckPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 			r.placeBlockEntity(x, y, z, state, tag)
 		}
 	}
-	// Sources written by the template do not spread into its other blocks.
-	// vanilla: StructureTemplate.placeInWorld
 	for changed := true; changed; {
 		changed = false
 		for i := 0; i < len(fill); {

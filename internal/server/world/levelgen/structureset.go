@@ -5,8 +5,6 @@ import (
 	"sync/atomic"
 )
 
-// SpreadType is how a random_spread placement draws a start's offset within
-// its cell. vanilla: RandomSpreadType
 type SpreadType uint8
 
 const (
@@ -14,52 +12,35 @@ const (
 	SpreadTriangular
 )
 
-// FrequencyReducer is the test that thins a placement's chunks when its
-// frequency is below 1. vanilla: StructurePlacement.FrequencyReductionMethod
 type FrequencyReducer uint8
 
 const (
 	ReduceDefault FrequencyReducer = iota
-	// ReduceLegacyType1 is the pillager outposts' test, seeded per 16x16
-	// chunks.
 	ReduceLegacyType1
-	// ReduceLegacyType2 is buried treasure's, with a fixed salt.
 	ReduceLegacyType2
-	// ReduceLegacyType3 is the mineshafts', a double against the frequency.
 	ReduceLegacyType3
 )
 
-// StructurePlacement is where a structure set may start: a random_spread grid
-// when Spacing is set, else concentric_rings, whose chunks
-// ConcentricRingChunks lays out from the Ring fields.
-// vanilla: StructurePlacement, RandomSpreadStructurePlacement, ConcentricRingsStructurePlacement
 type StructurePlacement struct {
 	Spacing, Separation int32
 	Spread              SpreadType
 	Salt                int32
-	// LocateOffset is added to a start chunk's corner for /locate.
-	LocateOffset [3]int32
-	Frequency    float32
-	Reducer      FrequencyReducer
-	// A start is refused within ExclusionChunks chunks of a placement chunk
-	// of the set named ExclusionSet.
-	ExclusionSet    string
-	ExclusionChunks int32
-	RingDistance    int
-	RingSpread      int
-	RingCount       int
-	// RingPreferred is the biome tag the ring chunks move towards.
-	RingPreferred string
+	LocateOffset        [3]int32
+	Frequency           float32
+	Reducer             FrequencyReducer
+	ExclusionSet        string
+	ExclusionChunks     int32
+	RingDistance        int
+	RingSpread          int
+	RingCount           int
+	RingPreferred       string
 }
 
-// StructureSetEntry is a structure a set chooses, with its weight.
 type StructureSetEntry struct {
 	Structure string
 	Weight    int32
 }
 
-// StructureSet is a structure_set: the structures it chooses between and
-// where they may start.
 type StructureSet struct {
 	Name      string
 	Entries   []StructureSetEntry
@@ -78,17 +59,12 @@ func entries(names ...string) []StructureSetEntry {
 	return out
 }
 
-// AbandonedCampBiomes are the abandoned camp variants, in identifier order;
-// each is the structure minecraft:abandoned_camp_<variant>.
 var AbandonedCampBiomes = []string{
 	"bamboo_jungle", "birch_forest", "cherry_grove", "dappled_forest", "flower_forest", "forest", "meadow",
 	"old_growth_birch_forest", "old_growth_pine_taiga", "old_growth_spruce_taiga", "pale_garden", "savanna",
 	"snowy_taiga", "sparse_jungle", "swamp", "taiga", "windswept_forest", "wooded_badlands",
 }
 
-// abandonedCampEntries lists the camps in the set's own order, which has
-// old_growth_pine_taiga ahead of old_growth_birch_forest.
-// vanilla: data/minecraft/worldgen/structure_set/abandoned_camp.json
 func abandonedCampEntries() []StructureSetEntry {
 	out := make([]StructureSetEntry, 0, len(AbandonedCampBiomes))
 	for _, biome := range AbandonedCampBiomes {
@@ -98,8 +74,6 @@ func abandonedCampEntries() []StructureSetEntry {
 	return out
 }
 
-// StructureSets are vanilla's structure sets, in registry (identifier) order.
-// vanilla: StructureSets.bootstrap
 var StructureSets = []StructureSet{
 	{"minecraft:abandoned_camp", abandonedCampEntries(), spread(37, 8, SpreadLinear, 91231127)},
 	{"minecraft:ancient_cities", entries("ancient_city"), spread(24, 8, SpreadLinear, 20083232)},
@@ -132,8 +106,6 @@ var StructureSets = []StructureSet{
 	{"minecraft:woodland_mansions", entries("mansion"), spread(80, 20, SpreadTriangular, 10387319)},
 }
 
-// packWorldgen is the structure sets and structures with the data packs'
-// added: a pack's set replaces a vanilla set of its id, in the same place.
 type packWorldgen struct {
 	sets       []StructureSet
 	structures []StructureDef
@@ -141,10 +113,6 @@ type packWorldgen struct {
 
 var packStructures atomic.Pointer[packWorldgen]
 
-// SetPackStructures layers the data packs' structure sets and structures over
-// vanilla's, which a pack cannot remove; both nil clears them. A structure's
-// Index continues its step's count after vanilla's, in the order given.
-// vanilla: RegistryDataLoader (a later pack's file replaces the earlier by id)
 func SetPackStructures(sets []StructureSet, defs []StructureDef) {
 	if len(sets) == 0 && len(defs) == 0 {
 		packStructures.Store(nil)
@@ -173,8 +141,6 @@ func SetPackStructures(sets []StructureSet, defs []StructureDef) {
 	packStructures.Store(p)
 }
 
-// AllStructureSets are vanilla's structure sets and the data packs', in
-// registry order. The result must not be modified.
 func AllStructureSets() []StructureSet {
 	if p := packStructures.Load(); p != nil {
 		return p.sets
@@ -182,8 +148,6 @@ func AllStructureSets() []StructureSet {
 	return StructureSets
 }
 
-// AllStructures are vanilla's structures and the data packs', in registry
-// order. The result must not be modified.
 func AllStructures() []StructureDef {
 	if p := packStructures.Load(); p != nil {
 		return p.structures
@@ -191,7 +155,6 @@ func AllStructures() []StructureDef {
 	return Structures
 }
 
-// StructureSetNamed returns the set of the name, or nil.
 func StructureSetNamed(name string) *StructureSet {
 	sets := AllStructureSets()
 	for i := range sets {
@@ -202,9 +165,6 @@ func StructureSetNamed(name string) *StructureSet {
 	return nil
 }
 
-// PotentialChunk is the chunk a random_spread placement puts a start in
-// within the grid cell holding chunk (x, z).
-// vanilla: RandomSpreadStructurePlacement.getPotentialStructureChunk
 func (p *StructurePlacement) PotentialChunk(seed int64, x, z int32) (int32, int32) {
 	gx, gz := floorDiv(x, p.Spacing), floorDiv(z, p.Spacing)
 	r := NewLegacyRandom(0)
@@ -221,8 +181,6 @@ func (p *StructurePlacement) PotentialChunk(seed int64, x, z int32) (int32, int3
 	return gx*p.Spacing + sx, gz*p.Spacing + sz
 }
 
-// keeps reports whether the frequency reducer keeps chunk (x, z).
-// vanilla: StructurePlacement.applyAdditionalChunkRestrictions
 func (p *StructurePlacement) keeps(seed int64, x, z int32) bool {
 	if p.Frequency >= 1 {
 		return true
@@ -240,16 +198,11 @@ func (p *StructurePlacement) keeps(seed int64, x, z int32) bool {
 		r.SetLargeFeatureSeed(seed, x, z)
 		return r.NextDouble() < float64(p.Frequency)
 	default:
-		// The salt and the chunk go in one place over: x takes the salt.
 		r.SetLargeFeatureWithSalt(seed, p.Salt, x, z)
 		return r.NextFloat() < p.Frequency
 	}
 }
 
-// IsStructureChunk reports whether the set may start in chunk (x, z): its
-// placement picks the chunk, the frequency keeps it, and no placement chunk of
-// the excluded set is near. inRings answers for a concentric_rings placement.
-// vanilla: StructurePlacement.isStructureChunk, ChunkGeneratorStructureState.hasStructureChunkInRange
 func (s *StructureSet) IsStructureChunk(seed int64, x, z int32, inRings func(x, z int32) bool) bool {
 	p := &s.Placement
 	if p.Spacing == 0 {
@@ -276,10 +229,6 @@ func (s *StructureSet) IsStructureChunk(seed int64, x, z int32, inRings func(x, 
 	return true
 }
 
-// TryEntries offers the set's entries to try in the order a start in chunk
-// (x, z) picks them, by weight without replacement, until try accepts one; it
-// reports whether one was accepted.
-// vanilla: ChunkGenerator.createStructures
 func (s *StructureSet) TryEntries(seed int64, x, z int32, try func(StructureSetEntry) bool) bool {
 	if len(s.Entries) == 1 {
 		return try(s.Entries[0])
@@ -310,8 +259,6 @@ func (s *StructureSet) TryEntries(seed int64, x, z int32, try func(StructureSetE
 	return false
 }
 
-// TerrainAdjustment is how a structure bends the terrain around its pieces.
-// vanilla: TerrainAdjustment
 type TerrainAdjustment uint8
 
 const (
@@ -322,7 +269,6 @@ const (
 	AdjustEncapsulate
 )
 
-// Decoration steps a structure can place in. vanilla: GenerationStep.Decoration
 const (
 	UndergroundStructuresStep = 3
 	SurfaceStructuresStep     = 4
@@ -330,29 +276,19 @@ const (
 	DecorationSteps           = 11
 )
 
-// StructureDef is a structure's settings: the biome tag it may start in, the
-// decoration step it places in and its terrain adaptation.
-// vanilla: Structure.StructureSettings
 type StructureDef struct {
 	Name       string
 	Biomes     string
 	Step       int32
 	Adaptation TerrainAdjustment
-	// BiomeList names the biomes it may start in when the pack gave biomes
-	// rather than a tag; Biomes is then empty.
-	BiomeList []string
-	// Index is the structure's place among its step's structures, which
-	// seeds its placement random.
-	Index int32
+	BiomeList  []string
+	Index      int32
 }
 
 func def(name, tag string, step int32, a TerrainAdjustment) StructureDef {
 	return StructureDef{Name: "minecraft:" + name, Biomes: "minecraft:has_structure/" + tag, Step: step, Adaptation: a}
 }
 
-// Structures are vanilla's structures, in registry (identifier) order, which
-// is the order applyBiomeDecoration places a step's structures in.
-// vanilla: Structures.bootstrap
 var Structures = func() []StructureDef {
 	const under, surface, decoration = UndergroundStructuresStep, SurfaceStructuresStep, UndergroundDecorationStep
 	var out []StructureDef
@@ -403,7 +339,6 @@ var Structures = func() []StructureDef {
 	return out
 }()
 
-// StructureNamed returns the structure of the name, or nil.
 func StructureNamed(name string) *StructureDef {
 	all := AllStructures()
 	for i := range all {

@@ -13,13 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The end generator: the End router's island density as end stone,
-// end_features.go's features on top.
-//
-// Features retain their proto chunks between neighbouring generation requests.
-
-// The ten pillars stand endPillarRing blocks out; the arrival platform is at
-// endArrival*, where vanilla's arrivals land.
 const (
 	endPillarRing  = 42
 	endPillarCount = 10
@@ -27,48 +20,34 @@ const (
 	endArrivalY    = 48
 	endArrivalZ    = 0
 
-	// endSeaLevel is the sea level the end's noise settings carry.
-	// vanilla: NoiseGeneratorSettings.end
 	endSeaLevel = 0
 )
 
-// endPillar is one ring pillar, fixed per generator: position, width and top
-// height.
 type endPillar struct {
-	x, z   int32 // the centre of its footprint
-	radius int32
-	top    int32 // the y of the bedrock cap, the pillar's highest solid block
-	// guarded pillars wear an iron-bars cage round the crystal.
+	x, z    int32
+	radius  int32
+	top     int32
 	guarded bool
 }
 
-// EndGenerator generates the seeded End and retains unfinished decorations.
 type EndGenerator struct {
 	decorState
-	seed  int64
-	state *terrain.RandomState
-	// zoomSeed seeds the biome zoom that feature placement reads biomes
-	// through.
+	seed     int64
+	state    *terrain.RandomState
 	zoomSeed int64
 	cache    endTerrainCache
 	biomes   endBiomeCache
-	cities   sync.Map // [2]int32 to a once-resolved city cell
+	cities   sync.Map
 
-	// The ten pillars of the ring, decided by the seed once.
 	pillars [endPillarCount]endPillar
 
-	// The terrain's block states, resolved once so generation never touches the
-	// registry again.
 	endStoneState uint16
 	obsidianState uint16
 	bedrockState  uint16
 	fireState     uint16
 	chorusStates
-	// cageBars holds iron-bars states indexed by north, south, west, east
-	// connections as bits 0..3.
 	cageBars [16]uint16
 
-	// The biomes the generator assigns, as registry IDs for the wire.
 	theEnd          int32
 	endHighlands    int32
 	endMidlands     int32
@@ -76,13 +55,9 @@ type EndGenerator struct {
 	endBarrens      int32
 }
 
-// NewEndGenerator returns an End generator for seed, panicking if registry data is missing.
 func NewEndGenerator(seed int64) *EndGenerator {
 	g := &EndGenerator{seed: seed, state: terrain.NewRandomState(terrain.End, seed), zoomSeed: levelgen.BiomeZoomSeed(seed)}
 
-	// The ring's ten spots are fixed; the seed only deals the sizes 0..9 onto
-	// them.
-	// vanilla: EndSpikeFeature.getSpikesForLevel, EndSpikeFeature.SpikeCacheLoader.load
 	g.pillars = endSpikes(seed)
 
 	g.endStoneState = registry.BlockEndStone.DefaultState()
@@ -103,23 +78,14 @@ func NewEndGenerator(seed int64) *EndGenerator {
 	return g
 }
 
-// SeaLevel returns the end's noise-settings sea level.
 func (g *EndGenerator) SeaLevel() int32 {
 	return endSeaLevel
 }
 
-// endSpikes draws the ten pillars for a seed: fixed spots, sizes 0..9 shuffled
-// onto them, so every height 76..103 and radius 2..5 appears once in every
-// world. Sizes 1 and 2 are caged.
-// vanilla: EndSpikeFeature.getSpikesForLevel, EndSpikeFeature.SpikeCacheLoader.load
 func endSpikes(seed int64) [endPillarCount]endPillar {
-	// getSpikesForLevel reads one nextLong off the level seed and keys the
-	// spike cache with its low 16 bits.
 	rng := newLegacyRandom(seed)
 	key := rng.nextLong() & 0xFFFF
 
-	// Shuffle sizes 0..9 top-down, as Collections.shuffle does with
-	// java.util.Random.
 	shuffle := newLegacyRandom(key)
 	var sizes [endPillarCount]int32
 	for i := range sizes {
@@ -130,9 +96,6 @@ func endSpikes(seed int64) [endPillarCount]endPillar {
 		sizes[i-1], sizes[j] = sizes[j], sizes[i-1]
 	}
 
-	// 0.3141592653589793 is π/10 as vanilla spells it, so the product rounds
-	// the same. The floor, not a round, puts the west pillar at (-42, -1):
-	// 42·sin lands just below zero there.
 	var pillars [endPillarCount]endPillar
 	for i := range pillars {
 		angle := 2 * (-math.Pi + 0.3141592653589793*float64(i))
@@ -149,8 +112,6 @@ func endSpikes(seed int64) [endPillarCount]endPillar {
 	return pillars
 }
 
-// Generate fills a chunk with the end: island terrain, features the chunk and
-// its neighbours place in it, and its biome.
 func (g *EndGenerator) Generate(c *Chunk) {
 	wcx, wcz := c.x*sectionSize, c.z*sectionSize
 	t := g.terrainOf(c.x, c.z)
@@ -189,15 +150,11 @@ func (g *EndGenerator) Generate(c *Chunk) {
 	g.saveStructureStarts(c)
 }
 
-// podiumTorches are the wall torches 2 above the origin around the column,
-// facing away from it.
 var podiumTorches = [...]struct {
 	dx, dz int32
 	facing string
 }{{0, -1, "north"}, {0, 1, "south"}, {-1, 0, "west"}, {1, 0, "east"}}
 
-// GeneratedEntities returns the chunk's pillar crystals and End city entities.
-// vanilla: EndSpikeFeature.placeSpike
 func (g *EndGenerator) GeneratedEntities(pos ChunkPos) []nbt.Compound {
 	out := g.endCityEntities(pos)
 	var rng *levelgen.WorldgenRandom
@@ -205,7 +162,6 @@ func (g *EndGenerator) GeneratedEntities(pos ChunkPos) []nbt.Compound {
 		if floorDiv(p.x, sectionSize) != pos.X || floorDiv(p.z, sectionSize) != pos.Z {
 			continue
 		}
-		// The yaw is the spike feature's one draw per pillar.
 		if rng == nil {
 			rng = levelgen.NewWorldgenRandom(0)
 			seed := rng.SetDecorationSeed(g.seed, pos.X*sectionSize, pos.Z*sectionSize)
@@ -231,9 +187,6 @@ func (g *EndGenerator) GeneratedEntities(pos ChunkPos) []nbt.Compound {
 	return out
 }
 
-// biomeForChunk is the chunk's biome; the end's biome source reads one erosion
-// value per chunk, so every quart agrees.
-// vanilla: TheEndBiomeSource.getNoiseBiome
 func (g *EndGenerator) biomeForChunk(cx, cz int32) int32 {
 	switch g.chunkBiome(cx, cz) {
 	case levelgen.EndHighlands:
@@ -248,15 +201,10 @@ func (g *EndGenerator) biomeForChunk(cx, cz int32) int32 {
 	return g.theEnd
 }
 
-// EndArrival is where arrivals stand: one above vanilla's obsidian platform at
-// (100, 48, 0).
 func EndArrival() SpawnPos {
 	return SpawnPos{X: endArrivalX, Y: endArrivalY + 1, Z: endArrivalZ}
 }
 
-// EndArrivalPlatform returns the changes building the arrival platform: 5x5
-// obsidian at y=48 centred on (100, 0) with three blocks of air above each, for
-// a server that places it on arrival; the generator bakes the same blocks in.
 func EndArrivalPlatform() []BlockChange {
 	changes := make([]BlockChange, 0, 100)
 	obsidian := registry.BlockObsidian.DefaultState()
@@ -271,8 +219,6 @@ func EndArrivalPlatform() []BlockChange {
 	return changes
 }
 
-// EndSpikeBoxes returns the seed's spike census boxes, spanning the build height.
-// vanilla: EndSpikeFeature.EndSpike.topBoundingBox
 func EndSpikeBoxes(seed int64) [endPillarCount]Box {
 	var boxes [endPillarCount]Box
 	for i, p := range endSpikes(seed) {
@@ -281,8 +227,6 @@ func EndSpikeBoxes(seed int64) [endPillarCount]Box {
 	return boxes
 }
 
-// EndPodiumMatches tests the required bedrock, leaving all other cells unconstrained.
-// vanilla: EnderDragonFight.exitPortalPattern
 func EndPodiumMatches(ox, oy, oz int32, at func(int32, int32, int32) uint16) bool {
 	matched := true
 	PlaceEndPodium(ox, oy, oz, false, func(x, y, z int32, state uint16) {
@@ -293,8 +237,6 @@ func EndPodiumMatches(ox, oy, oz int32, at func(int32, int32, int32) uint16) boo
 	return matched
 }
 
-// PlaceEndPodium builds the active or inactive exit portal.
-// vanilla: EndPodiumFeature.place
 func PlaceEndPodium(ox, oy, oz int32, active bool, set func(int32, int32, int32, uint16)) {
 	for dx := int32(-4); dx <= 4; dx++ {
 		for dz := int32(-4); dz <= 4; dz++ {

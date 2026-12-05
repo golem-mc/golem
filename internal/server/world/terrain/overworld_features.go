@@ -10,19 +10,12 @@ import (
 //go:embed overworld_features.txt
 var overworldFeaturesData string
 
-// OverworldFeature is a placed feature of the overworld's decoration with the
-// biomes whose feature lists carry it, as a bit set indexed by OverworldBiome.
 type OverworldFeature struct {
 	Name   string
 	Slot   levelgen.FeatureSlot
 	Biomes uint64
 }
 
-// OverworldFeatures are the placed features FeatureSorter orders from the
-// feature lists of the overworld's biomes, taken in the parameter list's
-// order, by step and then index. They are read from the file the vanilla
-// server's own FeatureSorter wrote (tools/java/OverworldFeatureOrder.java).
-// vanilla: FeatureSorter.buildFeaturesPerStep, MultiNoiseBiomeSource
 var OverworldFeatures = parseOverworldFeatures(overworldFeaturesData)
 
 func parseOverworldFeatures(data string) []OverworldFeature {

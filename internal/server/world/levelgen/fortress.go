@@ -5,11 +5,6 @@ import (
 	"sync/atomic"
 )
 
-// The nether fortress: the piece tree vanilla grows from the start piece, and
-// the blocks each piece writes into one chunk. vanilla: NetherFortressStructure,
-// NetherFortressPieces
-
-// BoundingBox is an inclusive block box. vanilla: BoundingBox
 type BoundingBox struct{ MinX, MinY, MinZ, MaxX, MaxY, MaxZ int }
 
 func (b BoundingBox) intersects(o BoundingBox) bool {
@@ -26,7 +21,6 @@ func (b BoundingBox) union(o BoundingBox) BoundingBox {
 		max(b.MaxX, o.MaxX), max(b.MaxY, o.MaxY), max(b.MaxZ, o.MaxZ)}
 }
 
-// orientBox is vanilla: BoundingBox.orientBox.
 func orientBox(footX, footY, footZ, offX, offY, offZ, width, height, depth int, d fdir) BoundingBox {
 	switch d {
 	case dN:
@@ -43,49 +37,31 @@ func orientBox(footX, footY, footZ, offX, offY, offZ, width, height, depth int, 
 		footX + width - 1 + offX, footY + height - 1 + offY, footZ + depth - 1 + offZ}
 }
 
-// SetLargeFeatureWithSalt seeds the stream for a structure placement grid
-// cell. vanilla: WorldgenRandom.setLargeFeatureWithSalt
 func (r *LegacyRandomSource) SetLargeFeatureWithSalt(seed int64, x, z, salt int32) {
 	r.SetSeed(int64(x)*341873128712 + int64(z)*132897987541 + seed + int64(salt))
 }
 
-// RandomSpreadChunk is the chunk a random_spread placement puts a structure
-// in within the grid cell around (chunkX, chunkZ), spread linearly.
-// vanilla: RandomSpreadStructurePlacement.getPotentialStructureChunk
 func RandomSpreadChunk(seed int64, chunkX, chunkZ, spacing, separation, salt int32) (int32, int32) {
 	p := StructurePlacement{Spacing: spacing, Separation: separation, Salt: salt}
 	return p.PotentialChunk(seed, chunkX, chunkZ)
 }
 
-// The nether_complexes structure set's placement.
 const (
 	NetherComplexSpacing    = 27
 	NetherComplexSeparation = 4
 	NetherComplexSalt       = 30084232
-	// NetherComplexStep and NetherFortressIndex place the fortress among the
-	// structures of the underground_decoration step, whose index seeds the
-	// placement random. vanilla: ChunkGenerator.applyBiomeDecoration
-	NetherComplexStep   = 7
-	NetherFortressIndex = 1
-	fortressStructure   = "minecraft:fortress"
+	NetherComplexStep       = 7
+	NetherFortressIndex     = 1
+	fortressStructure       = "minecraft:fortress"
 )
 
-// bastionStarts are the sizes (x, y, z) of the templates in the
-// bastion/starts pool, which the bastion's start piece is drawn from with
-// equal weights. vanilla: data/minecraft/worldgen/template_pool/bastion/starts.json
 var bastionStarts = [4][3]int32{{46, 24, 46}, {30, 24, 48}, {38, 48, 38}, {16, 32, 32}}
 
-// BastionStartCentre returns the block column the bastion remnant's biome is
-// read at: the centre of its start piece, whose rotation and template are the
-// first two draws of the start's random. The y read is 33 (start_height).
-// vanilla: JigsawPlacement.addPieces
 func BastionStartCentre(seed int64, chunkX, chunkZ int32) (x, z int32) {
 	r := NewLegacyRandom(0)
 	r.SetLargeFeatureSeed(seed, chunkX, chunkZ)
 	rotation := r.NextIntN(4)
 	size := bastionStarts[r.NextIntN(4)]
-	// The template box spans (0,0,0) to size-1 before the rotation about the
-	// origin. vanilla: StructureTemplate.getBoundingBox
 	dx, dz := size[0]-1, size[2]-1
 	var minX, maxX, minZ, maxZ int32
 	switch rotation {
@@ -98,16 +74,9 @@ func BastionStartCentre(seed int64, chunkX, chunkZ int32) (x, z int32) {
 	default:
 		minX, maxX, minZ, maxZ = 0, dz, -dx, 0
 	}
-	// Java integer division truncates toward zero, as Go's does.
 	return chunkX*16 + (minX+maxX)/2, chunkZ*16 + (minZ+maxZ)/2
 }
 
-// NetherComplexIsFortress reports whether the nether_complexes start in its
-// placement chunk (chunkX, chunkZ) is a fortress: the weighted pick takes it,
-// or takes the bastion remnant and finds its biome invalid. bastionBiomeOK is
-// whether the bastion's start point (BastionStartCentre) is in an allowed
-// biome; a fortress may generate in every nether biome.
-// vanilla: ChunkGenerator.createStructures
 func NetherComplexIsFortress(seed int64, chunkX, chunkZ int32, bastionBiomeOK bool) bool {
 	fortress := false
 	StructureSetNamed("minecraft:nether_complexes").TryEntries(seed, chunkX, chunkZ, func(e StructureSetEntry) bool {
@@ -156,10 +125,7 @@ type FortressPiece struct {
 	depth      int
 	NeedsChest bool
 	Seed       int32
-	// placed is set once the chunk holding the throne's spawner or the turn's
-	// chest was written, which vanilla saves as the spawner placed or the
-	// chest no longer needed.
-	placed atomic.Bool
+	placed     atomic.Bool
 }
 
 func (p *FortressPiece) Frame() PieceFrame { return PieceFrame{BB: p.bb, Dir: int(p.dir)} }
@@ -201,8 +167,6 @@ func (g *fortressGen) collides(box BoundingBox) bool {
 	return hit
 }
 
-// findCollision is the first piece whose box meets box.
-// vanilla: StructurePiece.findCollisionPiece
 func findCollision[P any](pieces []P, box BoundingBox, bb func(P) BoundingBox) (P, bool) {
 	for _, p := range pieces {
 		if bb(p).intersects(box) {
@@ -213,7 +177,6 @@ func findCollision[P any](pieces []P, box BoundingBox, bb func(P) BoundingBox) (
 	return none, false
 }
 
-// unionOf is the box holding every piece's box; pieces is not empty.
 func unionOf[P any](pieces []P, bb func(P) BoundingBox) BoundingBox {
 	u := bb(pieces[0])
 	for _, p := range pieces[1:] {
@@ -241,9 +204,6 @@ var pieceShapes = [...]pieceShape{
 	FortressEndFiller:             {-1, -3, 0, 5, 10, 8},
 }
 
-// create is each piece's createPiece: nil when the box leaves the lowest
-// allowed height or hits a piece, else the piece, drawing from the random
-// where its constructor does.
 func (g *fortressGen) create(kind fortressKind, footX, footY, footZ int, d fdir, depth int) *FortressPiece {
 	s := pieceShapes[kind]
 	box := orientBox(footX, footY, footZ, s.offX, s.offY, s.offZ, s.width, s.height, s.depth, d)
@@ -271,8 +231,6 @@ var castleWeights = [...]pieceWeight{
 	{FortressStalkRoom, 5, 0, 2, false},
 }
 
-// updatePieceWeight returns the total weight of the pieces still available,
-// or -1 when none has a limit left. vanilla: NetherBridgePiece.updatePieceWeight
 func updatePieceWeight(list []*pieceWeight) int {
 	any := false
 	total := 0
@@ -288,9 +246,6 @@ func updatePieceWeight(list []*pieceWeight) int {
 	return -1
 }
 
-// generatePiece draws a weighted piece for a foot position, falling back to a
-// bridge end filler. A piece that cannot be made leaves the attempt's draw
-// to the next piece in the list. vanilla: NetherBridgePiece.generatePiece
 func (g *fortressGen) generatePiece(list *[]*pieceWeight, footX, footY, footZ int, d fdir, depth int) *FortressPiece {
 	total := updatePieceWeight(*list)
 	if total > 0 && depth <= fortressMaxDepth {
@@ -321,9 +276,6 @@ func (g *fortressGen) generatePiece(list *[]*pieceWeight, footX, footY, footZ in
 	return g.create(FortressEndFiller, footX, footY, footZ, d, depth)
 }
 
-// generateAndAddPiece adds a piece at a foot position; a foot beyond the
-// fortress's range yields an end filler that is not kept.
-// vanilla: NetherBridgePiece.generateAndAddPiece
 func (g *fortressGen) generateAndAddPiece(footX, footY, footZ int, d fdir, depth int, castle bool) {
 	if abs(footX-g.start.bb.MinX) > fortressRange || abs(footZ-g.start.bb.MinZ) > fortressRange {
 		g.create(FortressEndFiller, footX, footY, footZ, d, depth)
@@ -346,7 +298,6 @@ func abs(v int) int {
 	return v
 }
 
-// childSide is which way a piece's child leaves it.
 type childSide uint8
 
 const (
@@ -355,10 +306,6 @@ const (
 	sideRight
 )
 
-// childFoot is the foot and direction of the child that leaves box b, which
-// faces d, on a side. off is the offset along the piece's width for a forward
-// child and along its length for a left or right one.
-// vanilla: StructurePiece.generateChildForward, generateChildLeft, generateChildRight
 func childFoot(b BoundingBox, d fdir, side childSide, yOff, off int) (x, y, z int, dir fdir) {
 	y = b.MinY + yOff
 	alongZ := d == dN || d == dS
@@ -400,7 +347,6 @@ func (g *fortressGen) childRight(p *FortressPiece, yOff, zOff int, castle bool) 
 	g.generateAndAddPiece(x, y, z, d, p.depth, castle)
 }
 
-// addChildren grows a piece's neighbours. vanilla: StructurePiece.addChildren
 func (g *fortressGen) addChildren(p *FortressPiece) {
 	switch p.Kind {
 	case FortressBridgeStraight:
@@ -442,14 +388,12 @@ func (g *fortressGen) addChildren(p *FortressPiece) {
 	}
 }
 
-// FortressStart is a fortress's pieces, placed as they were first grown.
 type FortressStart struct {
 	ChunkX, ChunkZ int32
 	Bounds         BoundingBox
 	pieces         []*FortressPiece
 }
 
-// NewFortressStart grows the fortress that starts in a chunk. vanilla: NetherFortressStructure.generatePieces
 func NewFortressStart(seed int64, chunkX, chunkZ int32) *FortressStart {
 	rng := NewLegacyRandom(0)
 	rng.SetLargeFeatureSeed(seed, chunkX, chunkZ)
@@ -464,8 +408,6 @@ func NewFortressStart(seed int64, chunkX, chunkZ int32) *FortressStart {
 	}
 	west, north := int(chunkX)*16+2, int(chunkZ)*16+2
 	start := &FortressPiece{Kind: FortressBridgeCrossing, dir: fdir(rng.NextIntN(4))}
-	// vanilla: StructurePiece.makeBoundingBox; the start's 19x19 footprint
-	// reads the same for every orientation.
 	start.bb = BoundingBox{west, fortressStartY, north, west + 18, fortressStartY + 9, north + 18}
 	g.start = start
 	g.pieces = append(g.pieces, start)
@@ -476,7 +418,6 @@ func NewFortressStart(seed int64, chunkX, chunkZ int32) *FortressStart {
 		g.pending = append(g.pending[:i], g.pending[i+1:]...)
 		g.addChildren(p)
 	}
-	// vanilla: StructurePiecesBuilder.moveInsideHeights
 	bounds := unionOf(g.pieces, func(p *FortressPiece) BoundingBox { return p.bb })
 	span := fortressMaxStartY - fortressMinStartY + 1 - (bounds.MaxY - bounds.MinY + 1)
 	y0 := fortressMinStartY
@@ -493,17 +434,12 @@ func NewFortressStart(seed int64, chunkX, chunkZ int32) *FortressStart {
 	return &FortressStart{ChunkX: chunkX, ChunkZ: chunkZ, Bounds: bounds, pieces: g.pieces}
 }
 
-// Intersects reports whether any block of the chunk (cx, cz) lies in the
-// fortress's bounding box.
 func (s *FortressStart) Intersects(cx, cz int32) bool {
 	x, z := int(cx)*16, int(cz)*16
 	b := s.Bounds
 	return b.MaxX >= x && b.MinX <= x+15 && b.MaxZ >= z && b.MinZ <= z+15
 }
 
-// Contains reports whether the block lies in the fortress's bounding box and
-// whether it lies in one of its pieces' boxes.
-// vanilla: StructureManager.getStructureAt, StructureManager.structureHasPieceAt
 func (s *FortressStart) Contains(x, y, z int) (inBounds, inPiece bool) {
 	if !s.Bounds.inside(x, y, z) {
 		return false, false

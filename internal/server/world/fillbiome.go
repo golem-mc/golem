@@ -5,19 +5,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BiomeBox is a region of the world in block coordinates, inclusive on both
-// ends and already snapped to 4x4x4 cell origins.
 type BiomeBox struct {
 	MinX, MinY, MinZ, MaxX, MaxY, MaxZ int32
 }
 
-// FillBiomes writes biome into every 4x4x4 cell of the box whose origin the
-// box holds and whose current biome the filter accepts, and returns how many
-// of those cells held another biome before. A nil filter accepts every cell.
-// changed lists the chunks with a changed cell, which is what the caller
-// re-sends. ok is false, with nothing written, when a spanned chunk is not
-// loaded.
-// vanilla: FillBiomeCommand.fill
 func (w *World) FillBiomes(box BiomeBox, biome int32, filter func(current string) bool) (count int, changed []ChunkPos, ok bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -55,9 +46,6 @@ func (w *World) FillBiomes(box BiomeBox, biome int32, filter func(current string
 	return count, changed, true
 }
 
-// BiomesPacket is the body of a Chunks Biomes packet carrying the biome
-// containers of every listed chunk that is loaded.
-// vanilla: ClientboundChunksBiomesPacket
 func (w *World) BiomesPacket(chunks []ChunkPos) []byte {
 	w.mu.RLock()
 	defer w.mu.RUnlock()

@@ -25,7 +25,6 @@ func init() { overworldStructureTypes["minecraft:igloo"] = iglooStructure{} }
 
 type iglooStructure struct{}
 
-// vanilla: IglooStructure.findGenerationPoint, onTopOfChunkCenter
 func (iglooStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	x, z := ctx.chunkX*16, ctx.chunkZ*16
 	return [3]int32{x + 8, ctx.g.firstFreeHeight(x+8, z+8) - 1, z + 8}, func() []structurePiece {
@@ -43,7 +42,6 @@ func (iglooStructure) generationPoint(ctx *structureContext) ([3]int32, func() [
 	}, true
 }
 
-// vanilla: IglooPieces.IglooPiece
 type iglooPiece struct {
 	mu       sync.Mutex
 	name     string
@@ -60,8 +58,6 @@ func newIglooPiece(name string, pos [3]int32, rotation Rotation, depth int32) *i
 	return p
 }
 
-// pivotOffset turns placement around the template's saved pivot into the
-// corner-relative transform the shared Template.Place uses.
 func (p *iglooPiece) pivotOffset() (int32, int32) {
 	pivot := iglooPivots[p.name]
 	x, _, z := TransformTemplatePos(pivot[0], pivot[1], pivot[2], MirrorNone, p.rotation)
@@ -86,7 +82,6 @@ func (p *iglooPiece) nbt() nbt.Compound {
 		"Rot": nbt.String(rotationNames[p.rotation])}
 }
 
-// vanilla: IglooPieces.IglooPiece.postProcess, TemplateStructurePiece.postProcess
 func (p *iglooPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

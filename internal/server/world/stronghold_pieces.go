@@ -1,8 +1,5 @@
 package world
 
-// The postProcess of each stronghold piece, in piece-local coordinates.
-// vanilla: StrongholdPieces
-
 func (p *strongholdPlacement) straight(door string, left, right int) {
 	s := p.st
 	p.stoneBox(0, 0, 0, 4, 4, 6, true)
@@ -42,8 +39,6 @@ func (p *strongholdPlacement) prisonHall(door string) {
 	p.door(4, 1, 8, 1, shW)
 }
 
-// turn places a left or right turn; its corridor leaves by the wall at
-// piece-local x 0 when nearWall, else by the one at x 4.
 func (p *strongholdPlacement) turn(door string, nearWall bool) {
 	p.stoneBox(0, 0, 0, 4, 4, 4, true)
 	p.smallDoor(door, 1, 1, 0)

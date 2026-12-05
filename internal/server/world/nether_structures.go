@@ -7,12 +7,8 @@ import (
 )
 
 const (
-	fortressLootTable = "minecraft:chests/nether_bridge"
-	// netherFortressReach is how far, in chunks, a fortress's pieces reach from
-	// its start chunk: 112 blocks plus a piece's length.
+	fortressLootTable   = "minecraft:chests/nether_bridge"
 	netherFortressReach = 14
-	// fortressWritingStep is the decoration step the fortress places in.
-	// vanilla: Structure.step, GenerationStep.Decoration.UNDERGROUND_DECORATION
 	fortressWritingStep = levelgen.NetherComplexStep
 )
 
@@ -38,24 +34,14 @@ func (g *NetherGenerator) initStartCells() {
 	g.portals = newStartCells(ruinedPortalSpacing, ruinedPortalSeparation, ruinedPortalSalt, g.newRuinedPortal)
 }
 
-// DisableStructures stops the nether from generating fortresses, as
-// generate-structures=false does. vanilla: ChunkGenerator.applyBiomeDecoration
 func (g *NetherGenerator) DisableStructures() { g.noStructures = true }
 
-// complexIsFortress reports whether the nether_complexes start in placement
-// chunk (sx, sz) is a fortress. The bastion remnant needs a
-// #minecraft:has_structure/bastion_remnant biome (all but basalt deltas) at y
-// 33 of its start piece's centre.
 func (g *NetherGenerator) complexIsFortress(sx, sz int32) bool {
 	bx, bz := levelgen.BastionStartCentre(g.seed, sx, sz)
 	bastionOK := terrain.NetherBiomeAt(g.state.Router, bx>>2, 33>>2, bz>>2) != levelgen.BasaltDeltas
 	return levelgen.NetherComplexIsFortress(g.seed, sx, sz, bastionOK)
 }
 
-// FortressAt reports whether the block is in a fortress's bounds and in one of
-// its pieces; only fortresses in cells whose reach covers the chunk are
-// candidates.
-// vanilla: StructureManager.getStructureAt, StructureManager.structureHasPieceAt
 func (g *NetherGenerator) FortressAt(x, y, z int32) (inBounds, inPiece bool) {
 	for e := range g.fortress.near(g, x>>4, z>>4, netherFortressReach) {
 		in, piece := e.s.Contains(int(x), int(y), int(z))
@@ -67,10 +53,6 @@ func (g *NetherGenerator) FortressAt(x, y, z int32) (inBounds, inPiece bool) {
 	return inBounds, false
 }
 
-// placeFortress writes the parts of fortresses in chunk (nx, nz), before the
-// underground_decoration features. Overlapping starts go in cell order; vanilla
-// iterates a set, so its order is unspecified.
-// vanilla: ChunkGenerator.applyBiomeDecoration
 func (r *decorRegion) placeFortress(decorationSeed int64, nx, nz int32) {
 	r.rng.SetFeatureSeed(decorationSeed, levelgen.NetherFortressIndex, levelgen.NetherComplexStep)
 	for e := range r.g.fortress.near(r.g, nx, nz, netherFortressReach) {
@@ -80,8 +62,6 @@ func (r *decorRegion) placeFortress(decorationSeed int64, nx, nz int32) {
 	}
 }
 
-// fortressStartNBT is the start as a chunk saves it under structures.starts.
-// vanilla: StructureStart.createTag, StructurePiece.createTag
 func fortressStartNBT(s *levelgen.FortressStart) nbt.Compound {
 	saved := s.SavedPieces()
 	children := make([]nbt.Tag, len(saved))

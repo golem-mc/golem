@@ -6,60 +6,36 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The nether's ruined portal: a template stood on the terrain, written into
-// the chunk holding its centre.
-
-// ruinedPortalNetherDef holds the structure's index within its step, which seeds
-// the placement random.
 var ruinedPortalNetherDef = levelgen.StructureNamed(ruinedPortalID)
 
 const (
-	// The ruined_portals structure set's placement.
-	// vanilla: RandomSpreadStructurePlacement
 	ruinedPortalSpacing    = 40
 	ruinedPortalSeparation = 15
 	ruinedPortalSalt       = 34222645
-	// ruinedPortalReach is how far, in chunks, a portal's box reaches from its
-	// start chunk: structure references reach 8 chunks.
-	// vanilla: ChunkGenerator.createReferences
-	ruinedPortalReach = 8
-	// ruinedPortalSpread is how far, in blocks, netherrack spreads from the
-	// centre.
-	ruinedPortalSpread = 14
-	// ruinedPortalID is the structure's registry id.
-	ruinedPortalID = "minecraft:ruined_portal_nether"
+	ruinedPortalReach      = 8
+	ruinedPortalSpread     = 14
+	ruinedPortalID         = "minecraft:ruined_portal_nether"
 )
 
-// ruinedPortalNetherrackChance is the chance a block at an adjusted Manhattan
-// distance from the centre turns to netherrack.
-// vanilla: RuinedPortalPiece.spreadNetherrack
 var ruinedPortalNetherrackChance = [ruinedPortalSpread]float32{1, 1, 1, 1, 1, 1, 1, 0.9, 0.9, 0.8, 0.7, 0.6, 0.4, 0.2}
 
-// ruinedPortal is a portal start: the single piece the structure holds.
-// vanilla: RuinedPortalPiece
 type ruinedPortal struct {
 	chunkX, chunkZ int32
 	template       *ruinedPortalTemplate
 	rotation       Rotation
 	mirror         Mirror
-	// pivot is the template-space x and z the piece turns about.
-	pivot     [2]int32
-	pos       [3]int32
-	box       jbox
-	airPocket bool
-	setup     ruinedPortalSetup
-	cold      bool
+	pivot          [2]int32
+	pos            [3]int32
+	box            jbox
+	airPocket      bool
+	setup          ruinedPortalSetup
+	cold           bool
 }
 
-// newRuinedPortal draws the portal a chunk starts. The structure set holds
-// seven structures but only this one's biomes include the nether's, so the
-// others fail their biome check without touching anything this reads.
-// vanilla: RuinedPortalStructure.findGenerationPoint
 func (g *NetherGenerator) newRuinedPortal(cx, cz int32) *ruinedPortal {
 	return newRuinedPortalAt(g.seed, cx, cz, g.ruinedPortalY)
 }
 
-// newRuinedPortalAt is newRuinedPortal with the search for the height given.
 func newRuinedPortalAt(seed int64, cx, cz int32, yOf func(rng *levelgen.LegacyRandomSource, airPocket bool, box jbox) int32) *ruinedPortal {
 	rng := levelgen.NewLegacyRandom(0)
 	rng.SetLargeFeatureSeed(seed, cx, cz)
@@ -71,8 +47,6 @@ func newRuinedPortalAt(seed int64, cx, cz int32, yOf func(rng *levelgen.LegacyRa
 	return p
 }
 
-// newRuinedPortalPiece draws the template and its transform before projecting it.
-// vanilla: RuinedPortalStructure.findGenerationPoint, sample
 func newRuinedPortalPiece(rng *levelgen.LegacyRandomSource, cx, cz int32, setup ruinedPortalSetup) *ruinedPortal {
 	def := ruinedPortals()
 	p := &ruinedPortal{chunkX: cx, chunkZ: cz, setup: setup}
@@ -94,9 +68,6 @@ func newRuinedPortalPiece(rng *levelgen.LegacyRandomSource, cx, cz int32, setup 
 	return p
 }
 
-// transform mirrors a template position about the origin, then turns it about
-// the pivot.
-// vanilla: StructureTemplate.transform
 func (p *ruinedPortal) transform(x, y, z int32) (int32, int32, int32) {
 	switch p.mirror {
 	case MirrorLeftRight:
@@ -116,14 +87,8 @@ func (p *ruinedPortal) transform(x, y, z int32) (int32, int32, int32) {
 	return x, y, z
 }
 
-// ruinedPortalY picks the portal's height: a random start, then down to the
-// first level where three of the box's four bottom corners stand in the
-// terrain's base column.
-// vanilla: RuinedPortalStructure.findSuitableY
 func (g *NetherGenerator) ruinedPortalY(rng *levelgen.LegacyRandomSource, airPocket bool, box jbox) int32 {
 	y := portalStartY(rng, airPocket)
-	// The base column is the noise terrain before carvers and surface.
-	// vanilla: NoiseBasedChunkGenerator.getBaseColumn
 	corners := [4][2]int32{{box.minX, box.minZ}, {box.maxX, box.minZ}, {box.minX, box.maxZ}, {box.maxX, box.maxZ}}
 	columns := g.baseColumns(corners)
 	return lowerPortalY(y, netherBottom, corners, func(i int, y int32) bool {
@@ -131,8 +96,6 @@ func (g *NetherGenerator) ruinedPortalY(rng *levelgen.LegacyRandomSource, airPoc
 	})
 }
 
-// portalStartY draws the height the search for the portal's level starts at.
-// vanilla: RuinedPortalStructure.findSuitableY
 func portalStartY(rng *levelgen.LegacyRandomSource, airPocket bool) int32 {
 	switch {
 	case airPocket:
@@ -143,13 +106,10 @@ func portalStartY(rng *levelgen.LegacyRandomSource, airPocket bool) int32 {
 	return rng.NextIntN(72) + 29
 }
 
-// lowerPortalY lowers y to the first level above the world's bottom plus 15
-// where three of the corner columns have a block, as filled reports.
 func lowerPortalY(y, bottom int32, corners [4][2]int32, filled func(corner int, y int32) bool) int32 {
 	for ; y > bottom+15; y-- {
 		solid := 0
 		for i := range corners {
-			// WORLD_SURFACE_WG counts anything but air, lava included.
 			if filled(i, y) {
 				solid++
 				if solid == 3 {
@@ -161,28 +121,19 @@ func lowerPortalY(y, bottom int32, corners [4][2]int32, filled func(corner int, 
 	return y
 }
 
-// placeSurfaceStructures writes the structures of the surface_structures step
-// that reach chunk (nx, nz), before the step's features.
 func (r *decorRegion) placeSurfaceStructures(decorationSeed int64, nx, nz int32) {
 	r.placeBastions(decorationSeed, nx, nz)
 	r.placeRuinedPortals(decorationSeed, nx, nz)
 }
 
-// placeRuinedPortals writes the portals whose centre is in chunk (nx, nz).
-// vanilla: ChunkGenerator.applyBiomeDecoration, StructureStart.placeInChunk
 func (r *decorRegion) placeRuinedPortals(decorationSeed int64, nx, nz int32) {
 	r.rng.SetFeatureSeed(decorationSeed, ruinedPortalNetherDef.Index, ruinedPortalNetherDef.Step)
-	// vanilla: ChunkGenerator.getWritableArea
 	writable := jbox{nx * 16, 1, nz * 16, nx*16 + 15, netherGenHeight - 1, nz*16 + 15}
 	for e := range r.g.portals.near(r.g, nx, nz, ruinedPortalReach) {
 		e.s.place(r, writable, [3]int32{})
 	}
 }
 
-// placeRuinedPortal runs the template's blocks through the processors against
-// the world as it stands, writes them, settles the shapes of stairs and
-// walls, then spreads netherrack below.
-// vanilla: RuinedPortalPiece.postProcess, StructureTemplate.placeInWorld
 func (r *decorRegion) placeRuinedPortal(p *ruinedPortal) {
 	placed := &PlacedTemplate{}
 	for _, blk := range p.template.Palettes[0] {
@@ -200,8 +151,6 @@ func (r *decorRegion) placeRuinedPortal(p *ruinedPortal) {
 		shapes = append(shapes, posKey{b.X, b.Y, b.Z})
 	}
 	r.templateShapes(shapes)
-	// A jigsaw block stands during the placement, then becomes its final state.
-	// vanilla: TemplateStructurePiece.postProcess
 	for _, blk := range p.template.Palettes[0] {
 		if registry.BlockOf(blk.State) != registry.BlockJigsaw || blk.NBT == nil {
 			continue
@@ -214,14 +163,11 @@ func (r *decorRegion) placeRuinedPortal(p *ruinedPortal) {
 	r.growRuinedPortal(p)
 }
 
-// growRuinedPortal adds the vines and overgrown leaves of the portal's setup.
-// vanilla: RuinedPortalPiece.postProcess
 func (r *decorRegion) growRuinedPortal(p *ruinedPortal) {
 	if !p.setup.Vines && !p.setup.Overgrown {
 		return
 	}
 	b := p.box
-	// BlockPos.betweenClosed: x fastest, then y, then z.
 	for z := b.minZ; z <= b.maxZ; z++ {
 		for y := b.minY; y <= b.maxY; y++ {
 			for x := b.minX; x <= b.maxX; x++ {
@@ -236,8 +182,6 @@ func (r *decorRegion) growRuinedPortal(p *ruinedPortal) {
 	}
 }
 
-// jigsawFinalState is the block a jigsaw block of a ruined portal template
-// leaves: netherrack or air, as the templates name it.
 func jigsawFinalState(tag nbt.Compound) uint16 {
 	if final, _ := nbt.Get[nbt.String](tag, "final_state"); final == "minecraft:netherrack" {
 		return registry.BlockNetherrack.DefaultState()
@@ -246,9 +190,6 @@ func jigsawFinalState(tag nbt.Compound) uint16 {
 }
 
 var (
-	// ruinedPortalRules are the piece's rule processor: gold may go, lava and
-	// netherrack may turn to magma.
-	// vanilla: RuinedPortalPiece.makeSettings
 	ruinedPortalRules = ruleProcessor{rules: []processorRule{
 		{input: registry.BlockGoldBlock, probability: 0.3, output: airState},
 		{input: registry.BlockLava, probability: 0.2, output: registry.BlockMagmaBlock.DefaultState()},
@@ -269,12 +210,7 @@ var (
 	}}
 )
 
-// processPortalBlock runs a template block through the piece's processors in
-// order; false when one drops it. Each draws from its own random seeded by the
-// position, and reads the world before the piece wrote anything.
-// vanilla: StructureTemplate.processBlockInfos
 func (r *decorRegion) processPortalBlock(p *ruinedPortal, state uint16, x, y, z int32) (uint16, bool) {
-	// vanilla: BlockIgnoreProcessor
 	if b := registry.BlockOf(state); b == registry.BlockStructureBlock || b == registry.BlockAir && !p.airPocket {
 		return 0, false
 	}
@@ -290,11 +226,9 @@ func (r *decorRegion) processPortalBlock(p *ruinedPortal, state uint16, x, y, z 
 	}
 	state = rules.process(state, world, x, y, z, [3]int32{})
 	state = ruinedPortalAge(state, levelgen.NewLegacyRandom(blockPosSeed(x, y, z)), p.setup.Mossiness)
-	// vanilla: ProtectedBlockProcessor
 	if stateInTag(world, registry.TagIDFeaturesCannotReplace) {
 		return 0, false
 	}
-	// vanilla: LavaSubmergedBlockProcessor
 	state, _ = lavaSubmerged{}.apply(state, world, x, y, z, [3]int32{})
 	if registry.BlockOf(state) == registry.BlockLava {
 		return state, true
@@ -305,9 +239,6 @@ func (r *decorRegion) processPortalBlock(p *ruinedPortal, state uint16, x, y, z 
 	return state, true
 }
 
-// ruinedPortalAge cracks and breaks the stone of the portal, and makes some
-// obsidian cry.
-// vanilla: BlockAgeProcessor.processBlock
 func ruinedPortalAge(state uint16, rng *levelgen.LegacyRandomSource, mossiness float32) uint16 {
 	b := registry.BlockOf(state)
 	switch {
@@ -345,8 +276,6 @@ func ruinedPortalAge(state uint16, rng *levelgen.LegacyRandomSource, mossiness f
 	return state
 }
 
-// randomFacingStairs is a stair block facing a random side, bottom or top.
-// vanilla: BlockAgeProcessor.getRandomFacingStairs
 func randomFacingStairs(rng *levelgen.LegacyRandomSource, b registry.Block) uint16 {
 	facing := [4]string{"north", "east", "south", "west"}[rng.NextIntN(4)]
 	half := [2]string{"top", "bottom"}[rng.NextIntN(2)]
@@ -354,8 +283,6 @@ func randomFacingStairs(rng *levelgen.LegacyRandomSource, b registry.Block) uint
 	return state
 }
 
-// blackstoneReplacements maps the portal's stone to its blackstone kin.
-// vanilla: BlackstoneReplaceProcessor
 var blackstoneReplacements = func() (m [registry.BlockCount]registry.Block) {
 	for i := range m {
 		m[i] = registry.Block(i)
@@ -384,8 +311,6 @@ var blackstoneReplacements = func() (m [registry.BlockCount]registry.Block) {
 	return m
 }()
 
-// blackstoneReplace swaps a block for its blackstone kin, keeping a stair's
-// facing and half and a slab's type and nothing else.
 func blackstoneReplace(state uint16) uint16 {
 	b := registry.BlockOf(state)
 	to := blackstoneReplacements[b]
@@ -401,9 +326,6 @@ func blackstoneReplace(state uint16) uint16 {
 	return out
 }
 
-// spreadNetherrack scatters netherrack and magma over the ground around the
-// portal, falling off with distance.
-// vanilla: RuinedPortalPiece.spreadNetherrack
 func (r *decorRegion) spreadNetherrack(p *ruinedPortal) {
 	b := p.box
 	cx, cz := b.minX+(b.maxX-b.minX+1)/2, b.minZ+(b.maxZ-b.minZ+1)/2
@@ -435,9 +357,6 @@ func (r *decorRegion) spreadNetherrack(p *ruinedPortal) {
 	}
 }
 
-// canBecomeNetherrack is the test a block must pass to be replaced; lava may
-// be, in the nether.
-// vanilla: RuinedPortalPiece.canBlockBeReplacedByNetherrackOrMagma
 func (r *decorRegion) canBecomeNetherrack(p *ruinedPortal, x, y, z int32) bool {
 	state := r.get(x, y, z)
 	return registry.BlockOf(state) != registry.BlockAir && registry.BlockOf(state) != registry.BlockObsidian &&
@@ -455,9 +374,6 @@ func (r *decorRegion) placeNetherrackOrMagma(p *ruinedPortal, x, y, z int32) {
 	}
 }
 
-// addNetherrackDripColumn places netherrack down from a block, on and on with
-// even odds for at most eight more.
-// vanilla: RuinedPortalPiece.addNetherrackDripColumn
 func (r *decorRegion) addNetherrackDripColumn(p *ruinedPortal, x, y, z int32) {
 	r.placeNetherrackOrMagma(p, x, y, z)
 	for remaining := 8; remaining > 0 && r.rng.NextFloat() < 0.5; remaining-- {
@@ -466,9 +382,6 @@ func (r *decorRegion) addNetherrackDripColumn(p *ruinedPortal, x, y, z int32) {
 	}
 }
 
-// addNetherrackDripColumnsBelowPortal hangs a column under each netherrack
-// block of the box's bottom layer, edges left out.
-// vanilla: RuinedPortalPiece.addNetherrackDripColumnsBelowPortal
 func (r *decorRegion) addNetherrackDripColumnsBelowPortal(p *ruinedPortal) {
 	b := p.box
 	for x := b.minX + 1; x < b.maxX; x++ {
@@ -512,9 +425,6 @@ func (p *ruinedPortal) startNBT() nbt.Compound {
 	return structureStartNBT(ruinedPortalID, p.chunkX, p.chunkZ, []nbt.Tag{p.nbt()})
 }
 
-// baseColumns returns the chunk of each column; a chunk shared by several
-// columns is generated once. It leaves out the beard.
-// vanilla: NoiseBasedChunkGenerator.iterateNoiseColumn (BeardifierMarker)
 func (g *NetherGenerator) baseColumns(corners [4][2]int32) [4]*Chunk {
 	chunks := map[ChunkPos]*Chunk{}
 	var columns [4]*Chunk
@@ -534,20 +444,17 @@ func portalProperties(b registry.Block, from uint16) uint16 {
 	return state
 }
 
-// vanilla: RuinedPortalPiece.maybeAddLeavesAbove
 func (r *decorRegion) portalLeaves(x, y, z int32) {
 	if r.rng.NextFloat() < 0.5 && registry.BlockOf(r.get(x, y, z)) == registry.BlockNetherrack && r.isAir(x, y+1, z) {
 		r.set(x, y+1, z, portalJungleLeaves)
 	}
 }
 
-// vanilla: RuinedPortalPiece.maybeAddVines
 func (r *decorRegion) portalVines(x, y, z int32) {
 	state := r.get(x, y, z)
 	if r.src.isAir(state) || registry.BlockOf(state) == registry.BlockVine {
 		return
 	}
-	// Direction.Plane.HORIZONTAL: north, east, south, west.
 	i := r.rng.NextIntN(4)
 	d := [4]posKey{{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}}[i]
 	nx, nz := x+d[0], z+d[2]

@@ -1,7 +1,5 @@
 package terrain
 
-// noiseParameters are the worldgen/noise data pack entries by registry name.
-// vanilla: data/minecraft/worldgen/noise
 var noiseParameters = map[string]NoiseParameters{
 	"minecraft:aquifer_barrier":                 {baseAmplitude: 0.955388882960065, baseOctave: -3},
 	"minecraft:aquifer_fluid_level_floodedness": {baseAmplitude: 0.955388882960065, baseOctave: -7},

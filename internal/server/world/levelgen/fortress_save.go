@@ -1,20 +1,14 @@
 package levelgen
 
-// FortressPieceSave is a fortress piece as a chunk saves it under
-// structures.starts. vanilla: StructurePiece.createTag, NetherFortressPieces
 type FortressPieceSave struct {
-	// ID is the piece type's registry id, such as "minecraft:nebs".
-	ID string
-	BB BoundingBox
-	// Orientation is Direction.get2DDataValue: 0 south, 1 west, 2 north, 3 east.
+	ID          string
+	BB          BoundingBox
 	Orientation int
 	GenDepth    int
-	// Flag names the piece's own boolean ("Mob" or "Chest"), or is empty.
-	Flag      string
-	FlagValue bool
-	// Seed is the end filler's "Seed" tag, present when HasSeed.
-	Seed    int32
-	HasSeed bool
+	Flag        string
+	FlagValue   bool
+	Seed        int32
+	HasSeed     bool
 }
 
 var fortressPieceIDs = [...]string{
@@ -34,11 +28,8 @@ var fortressPieceIDs = [...]string{
 	FortressEndFiller:             "minecraft:nebef",
 }
 
-// fortressOrientation maps fdir (N, E, S, W) to Direction.get2DDataValue.
 var fortressOrientation = [4]int{2, 3, 0, 1}
 
-// SavedPieces returns the pieces as they stand now: a monster throne's
-// spawner and a turn's chest are saved as placed once their chunk was written.
 func (s *FortressStart) SavedPieces() []FortressPieceSave {
 	out := make([]FortressPieceSave, len(s.pieces))
 	for i, p := range s.pieces {

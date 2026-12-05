@@ -11,31 +11,15 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The nether's bastion remnant: the jigsaw structure sharing the
-// nether_complexes placement with the fortress, written into each chunk its
-// pieces reach.
-
-// bastionDef holds the structure's index within its step, which seeds the
-// placement random.
 var bastionDef = levelgen.StructureNamed(bastionID)
 
 const (
-	// bastionStep is the surface_structures step the bastion is in.
-	// vanilla: ChunkGenerator.applyBiomeDecoration
-	bastionStep = 4
-	// netherBastionReach is how far, in chunks, a bastion's pieces reach from
-	// its start chunk: structure references reach 8 chunks.
-	// vanilla: ChunkGenerator.createReferences
+	bastionStep        = 4
 	netherBastionReach = 8
 )
 
-// placeBastions writes the parts of bastions in chunk (nx, nz), before the
-// features of the surface_structures step.
-// vanilla: ChunkGenerator.applyBiomeDecoration, StructureStart.placeInChunk
 func (r *decorRegion) placeBastions(decorationSeed int64, nx, nz int32) {
 	r.rng.SetFeatureSeed(decorationSeed, bastionDef.Index, bastionDef.Step)
-	// The writable area leaves out the lowest layer.
-	// vanilla: ChunkGenerator.getWritableArea
 	chunk := jbox{nx * 16, 1, nz * 16, nx*16 + 15, netherGenHeight - 1, nz*16 + 15}
 	for e := range r.g.bastion.near(r.g, nx, nz, netherBastionReach) {
 		if e.s.box.intersects(chunk) {
@@ -44,11 +28,8 @@ func (r *decorRegion) placeBastions(decorationSeed int64, nx, nz int32) {
 	}
 }
 
-// placeJigsawStart writes each piece of the start that meets the chunk.
-// vanilla: StructureStart.placeInChunk
 func (r *decorRegion) placeJigsawStart(s *jigsawStart, chunk jbox) {
 	centre := s.pieces[0].box
-	// BoundingBox.getCenter, at the bottom of the box.
 	ref := [3]int32{0, centre.minY, 0}
 	for _, p := range s.pieces {
 		if p.box.intersects(chunk) {
@@ -57,9 +38,6 @@ func (r *decorRegion) placeJigsawStart(s *jigsawStart, chunk jbox) {
 	}
 }
 
-// process runs the processors every jigsaw element has: structure blocks are
-// dropped and a jigsaw block becomes its final_state, without its data.
-// vanilla: BlockIgnoreProcessor.STRUCTURE_BLOCK, JigsawReplacementProcessor
 func processTemplateBlock(blk TemplateBlock, x, y, z int32) (state uint16, tag nbt.Compound, ok bool) {
 	switch registry.BlockOf(blk.State) {
 	case registry.BlockStructureBlock:
@@ -85,15 +63,9 @@ func processTemplateBlock(blk TemplateBlock, x, y, z int32) (state uint16, tag n
 	return blk.State, blk.NBT, true
 }
 
-// randomizableContainers are the blocks besides chests and shulker boxes whose
-// block entity is a RandomizableContainer.
 var randomizableContainers = blockSet(registry.BlockBarrel,
 	registry.BlockDispenser, registry.BlockDropper, registry.BlockHopper, registry.BlockCrafter, registry.BlockDecoratedPot)
 
-// placeBlockEntity records the block entity a template block with data
-// carries: a container (a RandomizableContainer) takes a loot seed from the
-// placement random. Data on a block without a modelled entity is dropped.
-// vanilla: StructureTemplate.placeInWorld
 func (r *decorRegion) placeBlockEntity(x, y, z int32, state uint16, tag nbt.Compound) {
 	b := registry.BlockOf(state)
 	switch {
@@ -106,8 +78,6 @@ func (r *decorRegion) placeBlockEntity(x, y, z int32, state uint16, tag nbt.Comp
 		tag = nbt.Copy(tag).(nbt.Compound)
 		tag["id"] = nbt.String(KindBrushable.Name())
 	default:
-		// Any other block entity loads the data over its fresh entity, so the
-		// id is the block's whatever the template wrote.
 		kind := dummyEntityKinds[b]
 		if kind == KindNone {
 			return
@@ -115,9 +85,6 @@ func (r *decorRegion) placeBlockEntity(x, y, z int32, state uint16, tag nbt.Comp
 		tag = nbt.Copy(tag).(nbt.Compound)
 		tag["id"] = nbt.String(kind.Name())
 		if !containerKind(kind) {
-			// A banner or skull stays carried, so it is kept as vanilla saves
-			// it once loaded (place adds the components).
-			// vanilla: BannerBlockEntity.saveAdditional
 			if l, ok := nbt.Get[nbt.List](tag, "patterns"); ok && len(l.Items) == 0 {
 				delete(tag, "patterns")
 			}
@@ -137,15 +104,8 @@ func (g *NetherGenerator) saveStructures(c *Chunk) {
 	g.portals.save(g, c, ruinedPortalID, ruinedPortalReach, (*ruinedPortal).startNBT, meets, meets)
 }
 
-// SetStructureMobFinalizer makes GeneratedEntities finalize the bastions'
-// mobs; without one they are marked with StructureFinalizeKey.
 func (g *NetherGenerator) SetStructureMobFinalizer(f StructureMobFinalizer) { g.mobFinalizer = f }
 
-// GeneratedEntities returns the mobs the bastions' templates stand in the
-// chunk, finalized on the chunk's region random in placement order, or marked
-// for finalization when loaded. UUIDs derived from the structure
-// keep proto regeneration deterministic; vanilla draws them from an unseeded random.
-// vanilla: StructureTemplate.placeEntities
 func (g *NetherGenerator) GeneratedEntities(pos ChunkPos) []nbt.Compound {
 	if g.noStructures {
 		return nil

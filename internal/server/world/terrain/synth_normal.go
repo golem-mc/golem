@@ -7,24 +7,18 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// normalInputFactor offsets the second field's sample point.
-// vanilla: NormalNoise.INPUT_FACTOR
 const normalInputFactor = 1.0181268882175227
 
-// perlinDeviation is vanilla: PerlinNoise.STANDARD_DEVIATION.
 const perlinDeviation = 0.2702247831245211
 
-// NoiseParameters is a worldgen/noise entry. vanilla: NormalNoise.Parameters
 type NoiseParameters struct {
-	baseAmplitude float64
-	baseOctave    int
-	// octaveCount is 1 when unset, as in the data pack codec.
+	baseAmplitude      float64
+	baseOctave         int
 	octaveCount        int
 	amplitudeModifiers []float64
 	normalization      NoiseNormalization
 }
 
-// NoiseNormalization selects NormalNoise's amplitude normalization.
 type NoiseNormalization uint8
 
 const (
@@ -33,27 +27,22 @@ const (
 	NoiseLegacyNormalization
 )
 
-// NewConfiguredNormalNoise builds the noise described by NormalNoise.DIRECT_CODEC.
 func NewConfiguredNormalNoise(baseOctave int, baseAmplitude float64, octaveCount int, modifiers []float64, normalization NoiseNormalization) *NormalNoise {
 	return NewNormalNoise(NoiseParameters{baseOctave: baseOctave, baseAmplitude: baseAmplitude, octaveCount: octaveCount, amplitudeModifiers: modifiers, normalization: normalization})
 }
 
-// octaveInfo is one octave of a NormalNoise. vanilla: NormalNoise.OctaveInfo
 type octaveInfo struct {
 	index     int
 	frequency float64
 	amplitude float64
 }
 
-// NormalNoise is the sum of two octave stacks, normalized to a target
-// deviation. vanilla: NormalNoise
 type NormalNoise struct {
 	params              NoiseParameters
 	octaves             []octaveInfo
 	normalizationFactor float64
 }
 
-// NewNormalNoise is vanilla: NormalNoise.<init>.
 func NewNormalNoise(p NoiseParameters) *NormalNoise {
 	if p.octaveCount == 0 {
 		p.octaveCount = 1
@@ -74,8 +63,6 @@ func NewNormalNoise(p NoiseParameters) *NormalNoise {
 	return n
 }
 
-// NewParityNormalNoise builds a noise whose field matches the one before
-// the normalization changed. vanilla: NormalNoise.createParity
 func NewParityNormalNoise(firstOctave int, amplitudes ...float64) *NormalNoise {
 	if len(amplitudes) == 0 {
 		panic("terrain: a parity noise needs at least one amplitude")
@@ -88,7 +75,6 @@ func NewParityNormalNoise(firstOctave int, amplitudes ...float64) *NormalNoise {
 	})
 }
 
-// parityBaseAmplitude is vanilla: NormalNoise.computeParityBaseAmplitude.
 func parityBaseAmplitude(baseOctave int, amplitudes []float64) float64 {
 	octaves := buildOctaves(baseOctave, 1.0, len(amplitudes), amplitudes)
 	target := 0.0
@@ -102,7 +88,6 @@ func parityBaseAmplitude(baseOctave int, amplitudes []float64) float64 {
 	return parityNormalizationFactor(1.0, len(amplitudes), amplitudes) / factor
 }
 
-// parityNormalizationFactor is vanilla: NormalNoise.computeParityNormalizationFactor.
 func parityNormalizationFactor(baseAmplitude float64, octaveCount int, mods []float64) float64 {
 	minOctave, maxOctave := math.MaxInt32, math.MinInt32
 	for i := range octaveCount {
@@ -114,8 +99,6 @@ func parityNormalizationFactor(baseAmplitude float64, octaveCount int, mods []fl
 	return baseAmplitude * 0.5 * 0.3333333333333333 / (0.1 * (1.0 + 1.0/(span+1.0)))
 }
 
-// NoiseByName builds the registered noise of that name. It panics on an
-// unknown name.
 func NoiseByName(name string) *NormalNoise {
 	p, ok := noiseParameters[name]
 	if !ok {
@@ -131,12 +114,10 @@ func amplitudeModifier(mods []float64, i int) float64 {
 	return mods[i]
 }
 
-// buildOctaves builds normalized octaves.
 func buildOctaves(baseOctave int, baseAmplitude float64, octaveCount int, mods []float64) []octaveInfo {
 	return buildOctavesNormalized(baseOctave, baseAmplitude, octaveCount, mods, true)
 }
 
-// vanilla: NormalNoise.buildOctaves
 func buildOctavesNormalized(baseOctave int, baseAmplitude float64, octaveCount int, mods []float64, normalize bool) []octaveInfo {
 	frequency := math.Pow(2.0, float64(baseOctave))
 	amplitude := baseAmplitude
@@ -154,7 +135,6 @@ func buildOctavesNormalized(baseOctave int, baseAmplitude float64, octaveCount i
 	return octaves
 }
 
-// computeNormalizationFactor is vanilla: NormalNoise.computeNormalizationFactor.
 func computeNormalizationFactor(targetAmplitude float64, octaves []octaveInfo) float64 {
 	variance := 0.0
 	for _, o := range octaves {
@@ -171,8 +151,6 @@ func computeNormalizationFactor(targetAmplitude float64, octaves []octaveInfo) f
 
 func (o octaveInfo) seed() string { return "octave_" + strconv.Itoa(o.index) }
 
-// Create draws the octaves from two forks of the random source.
-// vanilla: NormalNoise.create
 func (n *NormalNoise) Create(r levelgen.RandomSource) *NoiseStack {
 	first := r.ForkPositional()
 	second := r.ForkPositional()
@@ -187,8 +165,6 @@ func (n *NormalNoise) Create(r levelgen.RandomSource) *NoiseStack {
 	return b.Build()
 }
 
-// CreateForLegacyNetherBiome draws the octaves the way the nether biome
-// noises always were. vanilla: NormalNoise.createForLegacyNetherBiome
 func (n *NormalNoise) CreateForLegacyNetherBiome(r levelgen.RandomSource) *NoiseStack {
 	amps := n.params.amplitudeModifiers
 	if len(amps) == 0 {
@@ -204,7 +180,6 @@ func (n *NormalNoise) CreateForLegacyNetherBiome(r levelgen.RandomSource) *Noise
 	return b.AddStack(first, 1.0, valueFactor).AddStack(second, normalInputFactor, valueFactor).Build()
 }
 
-// createForLegacyNetherBiome is vanilla: LegacyFbmInitializer.createForLegacyNetherBiome.
 func createForLegacyNetherBiome(r levelgen.RandomSource, firstOctave int, amps []float64) *NoiseStack {
 	octaves := len(amps)
 	zero := -firstOctave

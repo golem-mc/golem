@@ -24,8 +24,6 @@ func init() {
 	}
 }
 
-// jigsawStructureType grows a structure from the jigsaw data under its id.
-// vanilla: JigsawStructure
 type jigsawStructureType struct{ id string }
 
 func (t jigsawStructureType) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
@@ -44,10 +42,6 @@ func (t jigsawStructureType) generationPoint(ctx *structureContext) ([3]int32, f
 	}, true
 }
 
-// firstFreeHeight is the Y above the topmost block of the column in the world
-// surface heightmap at structure start time: the terrain, or the sea where it
-// is under water.
-// vanilla: NoiseBasedChunkGenerator.getFirstFreeHeight, FlatLevelSource.getBaseHeight
 func (g *OverworldGenerator) firstFreeHeight(x, z int32) int32 {
 	if g.flat != nil {
 		return g.columnHeight(x, z) + 1
@@ -55,9 +49,6 @@ func (g *OverworldGenerator) firstFreeHeight(x, z int32) int32 {
 	return max(g.columnHeight(x, z)+1, levelgen.OverworldSeaLevel)
 }
 
-// placeEntities queues the template entities clipped by their transformed block positions.
-// Block processors (including terrain matching) do not move entities.
-// vanilla: StructureTemplate.placeEntities
 func (p *jigsawPiece) placeEntities(el *jigsawElement, r *decorRegion, chunk jbox, path string) {
 	for i, e := range el.template.Entities {
 		x, y, z := TransformTemplatePos(e.BlockPos[0], e.BlockPos[1], e.BlockPos[2], MirrorNone, p.rotation)
@@ -68,7 +59,6 @@ func (p *jigsawPiece) placeEntities(el *jigsawElement, r *decorRegion, chunk jbo
 		if !ok {
 			continue
 		}
-		// Vanilla draws an unseeded UUID; derive it so proto regeneration keeps identity.
 		key := fmt.Appendf(nil, "jigsaw/%d/%s/%v/%d/%s/%d", r.worldSeed, el.template.id, p.pos, p.rotation, path, i)
 		placed.Tag["UUID"] = nbt.UUIDToIntArray(uuid.NewSHA1(uuid.NameSpaceOID, key))
 		x, y, z = int32(math.Floor(placed.Pos[0])), int32(math.Floor(placed.Pos[1])), int32(math.Floor(placed.Pos[2]))

@@ -4,14 +4,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// noiseSampler samples a noise at scaled block coordinates.
-// vanilla: NoiseFunction.Sampler
 type noiseSampler struct {
 	noise Noise
 	xz, y float64
 }
 
-// NoiseSampler is vanilla: DensityFunctions.noise.
 func NoiseSampler(n Noise, xzScale, yScale float64) Sampler { return &noiseSampler{n, xzScale, yScale} }
 
 func (s *noiseSampler) Sample(_ *Context, x, y, z int32) float32 {
@@ -25,20 +22,16 @@ func (s *noiseSampler) SampleVolume(_ *Context, out []float32, v Volume) {
 	s.noise.AddToVolume(out, v, s.xz, s.y, 1.0)
 }
 
-// MappedNoise is vanilla: DensityFunctions.mappedNoise.
 func MappedNoise(n Noise, xzScale, yScale float64, minTarget, maxTarget float32) Sampler {
 	return Remap(NoiseSampler(n, xzScale, yScale), -1.0, 1.0, minTarget, maxTarget)
 }
 
-// shiftedXZ samples a noise at positions moved by two samplers.
-// vanilla: NoiseFunction.ShiftedXzSampler
 type shiftedXZ struct {
 	shiftX, shiftZ Sampler
 	noise          Noise
 	xz, y          float64
 }
 
-// ShiftedNoise2D is vanilla: DensityFunctions.shiftedNoise2d.
 func ShiftedNoise2D(shiftX, shiftZ Sampler, xzScale float64, n Noise) Sampler {
 	if k, ok := constOf(shiftX); ok && k == 0 {
 		if k, ok := constOf(shiftZ); ok && k == 0 {
@@ -76,16 +69,12 @@ func (s *shiftedXZ) SampleVolume(c *Context, out []float32, v Volume) {
 	c.release(zb)
 }
 
-// ShiftA is vanilla: DensityFunctions.shiftA.
 func ShiftA(n Noise) Sampler { return Mul(&noiseSampler{n, 0.25, 0.0}, constant(4.0)) }
 
-// Shift is vanilla: DensityFunctions.shift.
 func Shift(n Noise) Sampler { return Mul(&noiseSampler{n, 0.25, 0.25}, constant(4.0)) }
 
-// shiftB is vanilla: ShiftNoiseFunction.ShiftB.
 type shiftB struct{ noise Noise }
 
-// ShiftB is vanilla: DensityFunctions.shiftB.
 func ShiftB(n Noise) Sampler { return &shiftB{n} }
 
 func (s *shiftB) Sample(_ *Context, x, _, z int32) float32 {
@@ -111,8 +100,6 @@ func (s *shiftB) SampleVolume(c *Context, out []float32, v Volume) {
 	c.release(tb)
 }
 
-// NewBlendedNoise builds the terrain base noise, drawing its octaves from r.
-// vanilla: BlendedNoise.compileSampler
 func NewBlendedNoise(r levelgen.RandomSource, xzScale, yScale, xzFactor, yFactor, smearScaleMultiplier float64) Sampler {
 	xzMultiplier := 684.412 * xzScale
 	yMultiplier := 684.412 * yScale
@@ -128,7 +115,6 @@ func NewBlendedNoise(r levelgen.RandomSource, xzScale, yScale, xzFactor, yFactor
 	return Lerp(choice, minS, maxS)
 }
 
-// createFbm is vanilla: BlendedNoise.createFbm.
 func createFbm(r levelgen.RandomSource, firstOctave int, smearScaleY, valueFactor float64) *NoiseStack {
 	octaves := -firstOctave + 1
 	factor := 1.0
@@ -144,11 +130,8 @@ func createFbm(r levelgen.RandomSource, firstOctave int, smearScaleY, valueFacto
 
 func pow2(n int) float64 { return float64(int64(1) << uint(n)) }
 
-// distanceToPoint is vanilla: DistanceToPointFunction.Sampler with the
-// euclidean metric.
 type distanceToPoint struct{ x, y, z int32 }
 
-// DistanceToPoint is vanilla: DensityFunctions.distanceToPoint(point, EUCLIDEAN).
 func DistanceToPoint(x, y, z int32) Sampler { return distanceToPoint{x, y, z} }
 
 func (d distanceToPoint) Sample(_ *Context, x, y, z int32) float32 {
@@ -160,14 +143,12 @@ func (d distanceToPoint) SampleVolume(c *Context, out []float32, v Volume) {
 	sampleVolumeNaive(c, out, v, d)
 }
 
-// slice samples its input at a fixed coordinate. vanilla: SliceFunction.*Sampler
 type slice struct {
 	axis  Axis
 	coord int32
 	input Sampler
 }
 
-// Slice is vanilla: DensityFunctions.slice.
 func Slice(axis Axis, coordinate int32, input Sampler) Sampler {
 	return &slice{axis, coordinate, input}
 }
@@ -241,9 +222,6 @@ func (s *slice) SampleVolume(c *Context, out []float32, v Volume) {
 	}
 }
 
-// contextBound stands in for a sampler a NoiseChunk may replace with a
-// blender's; without a blender it is a constant that is not a ConstantFunction.
-// vanilla: ContextBoundSampler
 type contextBound float32
 
 func (k contextBound) Sample(*Context, int32, int32, int32) float32 { return float32(k) }
@@ -253,12 +231,8 @@ func (k contextBound) SampleVolume(_ *Context, out []float32, _ Volume) {
 	}
 }
 
-// BlendAlpha is vanilla: DensityFunctions.blendAlpha with an empty blender.
 func BlendAlpha() Sampler { return contextBound(1) }
 
-// BlendOffset is vanilla: DensityFunctions.blendOffset with an empty blender.
 func BlendOffset() Sampler { return contextBound(0) }
 
-// BlendDensity is vanilla: DensityFunctions.blendDensity with an empty
-// blender, which leaves the density alone.
 func BlendDensity(in Sampler) Sampler { return in }

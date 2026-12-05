@@ -5,7 +5,6 @@ import (
 	"slices"
 )
 
-// constant is vanilla: ConstantFunction.Sampler.
 type constant float32
 
 func (k constant) Sample(*Context, int32, int32, int32) float32 { return float32(k) }
@@ -15,16 +14,13 @@ func (k constant) SampleVolume(_ *Context, out []float32, _ Volume) {
 	}
 }
 
-// constOf reports whether a sampler is a literal constant function.
 func constOf(s Sampler) (float32, bool) {
 	k, ok := s.(constant)
 	return float32(k), ok
 }
 
-// Axis is a coordinate axis. vanilla: Direction.Axis
 type Axis int
 
-// The axes.
 const (
 	AxisX Axis = iota
 	AxisY
@@ -41,20 +37,16 @@ func (a Axis) choose(x, y, z int32) int32 {
 	return z
 }
 
-// gradient is a clamp-to-edge linear gradient along an axis.
-// vanilla: GradientFunction.ClampedSampler
 type gradientSampler struct {
 	axis              Axis
 	from, min, max    int32
 	fromValue, factor float32
 }
 
-// Gradient is vanilla: DensityFunctions.gradient with TilingMode.CLAMP_TO_EDGE.
 func Gradient(axis Axis, from, to int32, fromValue, toValue float32) Sampler {
 	return &gradientSampler{axis, from, min(from, to), max(from, to), fromValue, (toValue - fromValue) / float32(to-from)}
 }
 
-// YClampedGradient is vanilla: DensityFunctions.yClampedGradient.
 func YClampedGradient(from, to int32, fromValue, toValue float32) Sampler {
 	return Gradient(AxisY, from, to, fromValue, toValue)
 }
@@ -68,7 +60,6 @@ func (g *gradientSampler) Sample(_ *Context, x, y, z int32) float32 {
 	return g.compute(g.axis.choose(x, y, z))
 }
 
-// SampleVolume is vanilla: GradientFunction.GradientSampler.sampleVolume.
 func (g *gradientSampler) SampleVolume(_ *Context, out []float32, v Volume) {
 	switch g.axis {
 	case AxisX:
@@ -106,7 +97,6 @@ func absF(v float32) float32 { return math.Float32frombits(math.Float32bits(v) &
 func squareF(v float32) float32 { return v * v }
 func cubeF(v float32) float32   { return v * v * v }
 
-// javaMin is Math.min(float, float).
 func javaMin(a, b float32) float32 {
 	if a != a {
 		return a
@@ -120,7 +110,6 @@ func javaMin(a, b float32) float32 {
 	return b
 }
 
-// javaMax is Math.max(float, float).
 func javaMax(a, b float32) float32 {
 	if a != a {
 		return a
@@ -134,28 +123,20 @@ func javaMax(a, b float32) float32 {
 	return b
 }
 
-// Abs is vanilla: DensityFunction.abs.
 func Abs(in Sampler) Sampler { return mapSampler(in, mapOp{kind: mapAbs}) }
 
-// Square is vanilla: DensityFunction.square.
 func Square(in Sampler) Sampler { return mapSampler(in, mapOp{kind: mapSquare}) }
 
-// Cube is vanilla: DensityFunction.cube.
 func Cube(in Sampler) Sampler { return mapSampler(in, mapOp{kind: mapCube}) }
 
-// Negate is vanilla: DensityFunction.negate.
 func Negate(in Sampler) Sampler { return mapSampler(in, mapOp{kind: mapNegate}) }
 
-// HalfNegative is vanilla: DensityFunction.halfNegative.
 func HalfNegative(in Sampler) Sampler { return mapSampler(in, mapOp{kind: mapNegative, k: 0.5}) }
 
-// QuarterNegative is vanilla: DensityFunction.quarterNegative.
 func QuarterNegative(in Sampler) Sampler { return mapSampler(in, mapOp{kind: mapNegative, k: 0.25}) }
 
-// Squeeze is vanilla: DensityFunction.squeeze.
 func Squeeze(in Sampler) Sampler { return mapSampler(in, mapOp{kind: mapSqueeze}) }
 
-// Clamp is vanilla: DensityFunctions.clamp.
 func Clamp(in Sampler, lo, hi float32) Sampler {
 	return mapSampler(in, mapOp{kind: mapClamp, k: lo, hi: hi})
 }
@@ -171,7 +152,6 @@ const (
 	opMax
 )
 
-// binary combines two samplers. vanilla: BinaryFunction.*Sampler
 type binary struct {
 	op   binOp
 	l, r Sampler
@@ -206,22 +186,16 @@ func newBinary(op binOp, l, r Sampler) Sampler {
 	return &binary{op, l, r}
 }
 
-// Add is vanilla: DensityFunctions.add.
 func Add(l, r Sampler) Sampler { return newBinary(opAdd, l, r) }
 
-// Sub is vanilla: DensityFunctions.sub.
 func Sub(l, r Sampler) Sampler { return newBinary(opSub, l, r) }
 
-// Mul is vanilla: DensityFunctions.mul.
 func Mul(l, r Sampler) Sampler { return newBinary(opMul, l, r) }
 
-// Div is vanilla: DensityFunctions.div.
 func Div(l, r Sampler) Sampler { return newBinary(opDiv, l, r) }
 
-// Min is vanilla: DensityFunctions.min.
 func Min(l, r Sampler) Sampler { return newBinary(opMin, l, r) }
 
-// Max is vanilla: DensityFunctions.max.
 func Max(l, r Sampler) Sampler { return newBinary(opMax, l, r) }
 
 func (b *binary) Sample(c *Context, x, y, z int32) float32 {
@@ -284,7 +258,6 @@ func (b *binary) SampleVolume(c *Context, out []float32, v Volume) {
 	c.release(rb)
 }
 
-// Remap maps [fromMin, fromMax] linearly onto [toMin, toMax]. vanilla: DensityFunctions.remap
 func Remap(in Sampler, fromMin, fromMax, toMin, toMax float32) Sampler {
 	factor := (toMax - toMin) / (fromMax - fromMin)
 	offset := toMin - float32(fromMin*factor)
@@ -295,21 +268,16 @@ func Remap(in Sampler, fromMin, fromMax, toMin, toMax float32) Sampler {
 	return Add(m, constant(offset))
 }
 
-// ClampedMap is vanilla: DensityFunctions.clampedMap.
 func ClampedMap(in Sampler, fromMin, fromMax, toMin, toMax float32) Sampler {
 	return Remap(Clamp(in, fromMin, fromMax), fromMin, fromMax, toMin, toMax)
 }
 
-// lerpSampler interpolates between two samplers by a third.
-// vanilla: LerpFunction.Sampler, ConstFirstSampler, ConstSecondSampler
 type lerpSampler struct {
-	alpha, first, second Sampler
-	// firstK and secondK are the constant side, when hasFirstK or hasSecondK.
+	alpha, first, second  Sampler
 	firstK, secondK       float32
 	hasFirstK, hasSecondK bool
 }
 
-// Lerp is vanilla: DensityFunctions.lerp.
 func Lerp(alpha, first, second Sampler) Sampler {
 	l := &lerpSampler{alpha: alpha, first: first, second: second}
 	if k, ok := constOf(first); ok {
@@ -389,8 +357,6 @@ func (l *lerpSampler) SampleVolume(c *Context, out []float32, v Volume) {
 	}
 }
 
-// rangeChoice picks between two samplers by whether the input is in a range.
-// vanilla: RangeChoiceFunction.Sampler, ConstSampler
 type rangeChoice struct {
 	input                       Sampler
 	min, max                    float32
@@ -399,7 +365,6 @@ type rangeChoice struct {
 	hasInRangeK, hasOutOfRangeK bool
 }
 
-// RangeChoice is vanilla: DensityFunctions.rangeChoice.
 func RangeChoice(input Sampler, minInclusive, maxExclusive float32, whenInRange, whenOutOfRange Sampler) Sampler {
 	r := &rangeChoice{input: input, min: minInclusive, max: maxExclusive, inRange: whenInRange, outOfRange: whenOutOfRange}
 	r.inRangeK, r.hasInRangeK = constOf(whenInRange)
@@ -487,15 +452,12 @@ func (r *rangeChoice) SampleVolume(c *Context, out []float32, v Volume) {
 	c.release(selector)
 }
 
-// intervalSelect picks one of several samplers by the input's interval.
-// vanilla: IntervalSelectFunction.Sampler, SingleThresholdSampler
 type intervalSelect struct {
 	input      Sampler
 	thresholds []float32
 	samplers   []Sampler
 }
 
-// IntervalSelect is vanilla: DensityFunctions.intervalSelect.
 func IntervalSelect(input Sampler, thresholds []float32, samplers []Sampler) Sampler {
 	return &intervalSelect{input, thresholds, samplers}
 }

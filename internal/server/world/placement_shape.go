@@ -13,13 +13,10 @@ var placementShapeBlocks = registry.BlocksOf(func(b registry.Block) bool {
 		b == registry.BlockBigDripleaf || b == registry.BlockChorusPlant || b == registry.BlockPaleHangingMoss
 })
 
-// PlacementShape applies neighbour shapes to a state before it is written.
-// vanilla: Block.updateFromNeighbourShapes
 func PlacementShape(r BlockReader, rng *rand.Rand, state uint16, x, y, z int32) uint16 {
 	if !placementShapeBlocks[registry.BlockOf(state)] {
 		return state
 	}
-	// vanilla: Block.UPDATE_SHAPE_ORDER
 	for _, toward := range [...]int{dirWest, dirEast, dirNorth, dirSouth, dirDown, dirUp} {
 		d := dirDelta[toward]
 		neighbor := r.BlockAt(x+d[0], y+d[1], z+d[2])
@@ -55,7 +52,6 @@ func PlacementShape(r BlockReader, rng *rand.Rand, state uint16, x, y, z int32) 
 	return state
 }
 
-// vanilla: SpeleothemBlock.updateShape
 func speleothemShapeState(r BlockReader, state uint16, toward int, x, y, z int32) uint16 {
 	if toward != dirUp && toward != dirDown {
 		return state
@@ -73,7 +69,6 @@ func speleothemShapeState(r BlockReader, state uint16, toward int, x, y, z int32
 	return next
 }
 
-// vanilla: BigDripleafBlock.updateShape
 func bigDripleafShapeUpdate(state uint16, toward int, neighbor uint16) uint16 {
 	if toward != dirUp || registry.BlockOf(neighbor) != registry.BlockBigDripleaf {
 		return state
@@ -83,7 +78,6 @@ func bigDripleafShapeUpdate(state uint16, toward int, neighbor uint16) uint16 {
 	return next
 }
 
-// vanilla: HangingMossBlock.updateShape
 func hangingMossShapeUpdate(state, below uint16) uint16 {
 	next, _ := registry.WithBool(state, registry.PropTip, registry.BlockOf(below) != registry.BlockPaleHangingMoss)
 	return next

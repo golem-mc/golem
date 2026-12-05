@@ -24,22 +24,20 @@ func init() {
 
 type oceanRuinStructure struct{ cold bool }
 
-// vanilla: OceanRuinStructure.findGenerationPoint, OceanRuinPieces.addPieces
 func (s oceanRuinStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	x, z := ctx.chunkX*16, ctx.chunkZ*16
 	return [3]int32{x + 8, ctx.g.columnHeight(x+8, z+8), z + 8}, func() []structurePiece {
 		rng := ctx.rng
 		rot := Rotation(rng.NextIntN(4))
-		large := rng.NextFloat() <= 0.3 // vanilla: Structures.bootstrap
+		large := rng.NextFloat() <= 0.3
 		integrity := float32(0.8)
 		if large {
 			integrity = 0.9
 		}
 		pieces := s.addPieces(nil, [3]int32{x, 90, z}, rot, large, integrity, rng)
-		if !large || rng.NextFloat() > 0.9 { // vanilla: Structures.bootstrap
+		if !large || rng.NextFloat() > 0.9 {
 			return pieces
 		}
-		// The cluster tests a fixed 16x16 parent, independent of its template.
 		dx, _, dz := TransformTemplatePos(15, 0, 15, MirrorNone, rot)
 		parent := jbox{x + min(0, dx), 90, z + min(0, dz), x + max(0, dx), 90, z + max(0, dz)}
 		positions := [][3]int32{
@@ -69,7 +67,6 @@ func (s oceanRuinStructure) generationPoint(ctx *structureContext) ([3]int32, fu
 	}, true
 }
 
-// vanilla: OceanRuinPieces.addPiece
 func (s oceanRuinStructure) addPieces(out []structurePiece, pos [3]int32, rot Rotation, large bool, integrity float32, rng *levelgen.LegacyRandomSource) []structurePiece {
 	var n int32
 	prefix := ""
@@ -133,7 +130,6 @@ func (p *oceanRuinPiece) nbt() nbt.Compound {
 		"Rot": nbt.String(rotationNames[p.rotation]), "Integrity": nbt.Float(p.integrity), "BiomeType": nbt.String(biome), "IsLarge": nbtBool(p.large)}
 }
 
-// vanilla: OceanRuinPiece.postProcess, OceanRuinPiece.getHeight
 func (p *oceanRuinPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -173,7 +169,6 @@ func (p *oceanRuinPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	}
 	r.placeFeatureTemplate(clipped)
 	r.templateShapes(shapes)
-	// Markers are independent of block rot and run after the template's shapes.
 	for _, b := range p.template.Palettes[0] {
 		if registry.BlockOf(b.State) != registry.BlockStructureBlock {
 			continue
@@ -188,8 +183,6 @@ func (p *oceanRuinPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	}
 }
 
-// process applies block rot and the five-block archaeology cap before chunk clipping.
-// vanilla: StructureTemplate.processBlockInfos, CappedProcessor.finalizeProcessing
 func (p *oceanRuinPiece) process(seed int64) *PlacedTemplate {
 	placed, _ := p.template.Place(TemplatePlacement{Origin: p.pos, Rotation: p.rotation, Integrity: 1, Seed: 1, IgnoreEntities: true,
 		process: func(state uint16, tag nbt.Compound, pos [3]int32) (uint16, nbt.Compound, bool) {
@@ -213,7 +206,6 @@ func (p *oceanRuinPiece) process(seed int64) *PlacedTemplate {
 	return placed
 }
 
-// vanilla: OceanRuinPiece.handleDataMarker
 func (p *oceanRuinPiece) marker(r *decorRegion, x, y, z int32, marker string) {
 	switch marker {
 	case "chest":

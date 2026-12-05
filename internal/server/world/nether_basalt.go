@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The basalt deltas' features: the lava-and-magma delta, the basalt columns
-// and the soul sand valley's basalt pillars.
-
-// deltaCannotReplace and basaltColumnCannotPlaceOn are the blocks the delta
-// and the columns leave alone. vanilla: DeltaFeature.CANNOT_REPLACE, BasaltColumnsFeature.CANNOT_PLACE_ON
 var (
 	deltaCannotReplace = [...]registry.Block{
 		registry.BlockBedrock, registry.BlockNetherBricks, registry.BlockNetherBrickFence,
@@ -29,10 +24,6 @@ func blockIn(list []registry.Block, state uint16) bool {
 	return slices.Contains(list, b)
 }
 
-// countOnEveryLayerMod is CountOnEveryLayerPlacement with a constant count:
-// positions on the floor of each cave layer under the heightmap, layer after
-// layer until one has none. Every position is found before the first feature
-// is placed. vanilla: CountOnEveryLayerPlacement.getPositions
 func countOnEveryLayerMod(count int32) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		var found [][3]int32
@@ -81,9 +72,6 @@ func manhattan(x, y, z, ox, oy, oz int32) int32 {
 	return absInt32(x-ox) + absInt32(y-oy) + absInt32(z-oz)
 }
 
-// withinManhattan walks the offsets of BlockPos.withinManhattan(origin, rx, 0,
-// rz) in its order until visit returns false.
-// vanilla: BlockPos.withinManhattan
 func withinManhattan(origin [3]int32, rx, rz int32, visit func(x, y, z int32) bool) {
 	maxDepth := rx + rz
 	for depth := int32(0); depth <= maxDepth; depth++ {
@@ -106,15 +94,11 @@ func withinManhattan(origin [3]int32, rx, rz int32, visit func(x, y, z int32) bo
 	}
 }
 
-// deltaConfig is DeltaFeatureConfiguration: lava-like contents inside a rim
-// block, the radii and the rim offset drawn from int providers.
 type deltaConfig struct {
 	contents, rim uint16
 	size, rimSize intProvider
 }
 
-// placeDelta places a delta at p and reports whether it wrote anything.
-// vanilla: DeltaFeature.place
 func (r *decorRegion) placeDelta(p [3]int32, c *deltaConfig) bool {
 	rng := r.rng
 	rimX, rimZ := int32(0), int32(0)
@@ -149,28 +133,22 @@ func (r *decorRegion) placeDelta(p [3]int32, c *deltaConfig) bool {
 	return placed
 }
 
-// deltaClear is DeltaFeature.isClear: not the contents, not a protected
-// block, air above and solid on the other five sides.
 func (r *decorRegion) deltaClear(x, y, z int32, contents registry.Block) bool {
 	s := r.get(x, y, z)
 	if registry.BlockOf(s) == contents || blockIn(deltaCannotReplace[:], s) {
 		return false
 	}
-	// vanilla: Direction.values() order, DOWN first; any mismatch fails.
 	if r.isAir(x, y-1, z) || !r.isAir(x, y+1, z) {
 		return false
 	}
 	return !r.isAir(x, y, z-1) && !r.isAir(x, y, z+1) && !r.isAir(x-1, y, z) && !r.isAir(x+1, y, z)
 }
 
-// airOrLavaSea is the basalt columns' can_replace predicate.
-// vanilla: small_basalt_columns / large_basalt_columns feature definitions
 func (g *NetherGenerator) airOrLavaSea(r *decorRegion, x, y, z int32) bool {
 	s := r.get(x, y, z)
 	return g.isAir(s) || registry.BlockOf(s) == registry.BlockLava && y <= netherSeaLevel
 }
 
-// columnSupport is BasaltColumnsFeature.canPlaceAt.
 func (g *NetherGenerator) columnSupport(r *decorRegion, x, y, z int32) bool {
 	if !g.airOrLavaSea(r, x, y, z) {
 		return false
@@ -179,10 +157,6 @@ func (g *NetherGenerator) columnSupport(r *decorRegion, x, y, z int32) bool {
 	return !g.isAir(below) && !blockIn(basaltColumnCannotPlaceOn[:], below)
 }
 
-// placeBasaltColumns is BasaltColumnsFeature: clusters of basalt columns whose
-// height falls off with the distance from the origin. height and reach are
-// the configured int providers as inclusive ranges.
-// vanilla: WeightedRandomSelectorFeature.place, SteppedColumnClusterFeature.place
 func (g *NetherGenerator) placeBasaltColumns(r *decorRegion, p [3]int32, heightLo, heightHi, reachLo, reachHi int32) {
 	rng := r.rng
 	spread, count := int32(8), 15
@@ -207,7 +181,6 @@ func (g *NetherGenerator) placeBasaltColumns(r *decorRegion, p [3]int32, heightL
 	}
 }
 
-// sampleInt samples a UniformInt, or a ConstantInt (no draw) when lo == hi.
 func sampleInt(rng *levelgen.WorldgenRandom, lo, hi int32) int32 {
 	if lo == hi {
 		return lo

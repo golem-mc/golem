@@ -1,8 +1,5 @@
 package levelgen
 
-// MansionPiece is a woodland_mansion/ template and its world transform.
-// Rotation is 0..3 clockwise quarter turns; Mirror is 0 (none), 1 (left/right)
-// or 2 (front/back), applied before rotation, as in StructurePlaceSettings.
 type MansionPiece struct {
 	Name             string
 	Pos              [3]int
@@ -32,9 +29,6 @@ func (p *mansionPlacer) add(name string, pos mansionPos, rotation, mirror int) {
 	p.pieces = append(p.pieces, MansionPiece{name, pos, rotation & 3, mirror})
 }
 
-// GenerateMansion assembles the ordered templates at origin. The random stream
-// starts before the floor grids and ends after the last room-template pick.
-// vanilla: WoodlandMansionPieces.generateMansion, MansionPiecePlacer.createMansion
 func GenerateMansion(rng RandomSource, origin [3]int, rotation int) []MansionPiece {
 	g := NewMansionGrid(rng)
 	p := &mansionPlacer{rng: rng}
@@ -67,8 +61,6 @@ func GenerateMansion(rng RandomSource, origin [3]int, rotation int) []MansionPie
 	return p.pieces
 }
 
-// vanilla: MansionPiecePlacer.traverseOuterWalls, traverseWallPiece,
-// traverseTurn, traverseInnerTurn
 func (p *mansionPlacer) outerWalls(pos mansionPos, rot int, wall string, grid *MansionFloor, x, z, endX, endZ int) (mansionPos, int) {
 	d := dS
 	for {
@@ -102,7 +94,6 @@ func (p *mansionPlacer) outerWalls(pos mansionPos, rot int, wall string, grid *M
 	}
 }
 
-// vanilla: MansionPiecePlacer.createRoof
 func (p *mansionPlacer) roof(origin mansionPos, rot int, grid, above *MansionFloor) {
 	for pass := range 3 {
 		for z := range 11 {
@@ -196,7 +187,6 @@ func (p *mansionPlacer) roof(origin mansionPos, rot int, grid, above *MansionFlo
 	}
 }
 
-// vanilla: MansionPiecePlacer.createMansion (corridors, walls and rooms)
 func (p *mansionPlacer) floor(origin mansionPos, rot, floor int, grid, rooms *MansionFloor) {
 	south, west, wall, door := "carpet_south_2", "carpet_west_2", "indoors_wall_2", "indoors_door_2"
 	if floor == 0 {
@@ -241,7 +231,6 @@ func (p *mansionPlacer) floor(origin mansionPos, rot, floor int, grid, rooms *Ma
 					}
 				}
 			}
-			// -1 is no entrance; 4 is the UP sentinel for a secret room.
 			entrance := -1
 			if len(dirs) != 0 {
 				entrance = int(dirs[p.rng.NextIntN(int32(len(dirs)))])
@@ -294,11 +283,8 @@ func (p *mansionPlacer) floor(origin mansionPos, rot, floor int, grid, rooms *Ma
 	}
 }
 
-// vanilla: MansionPiecePlacer.addRoom1x1
 func (p *mansionPlacer) room1x1(pos mansionPos, rot, door, floor int) {
-	// The normal pick consumes a draw even when a secret template replaces it.
 	name := MansionRoomTemplate(p.rng, floor, MansionSmallRoom, false)
-	// StructureTemplate.getZeroPositionWithTransform at (1,0,0) for a 7x7 room.
 	turn, east, south := 0, 1, 0
 	switch door {
 	case int(dE):
@@ -314,7 +300,6 @@ func (p *mansionPlacer) room1x1(pos mansionPos, rot, door, floor int) {
 	p.add(name, pos.offset(rot, east, 0, south), rot+turn, 0)
 }
 
-// vanilla: MansionPiecePlacer.addRoom1x2
 func (p *mansionPlacer) room1x2(pos mansionPos, rot, room, door, floor int, stairs bool) {
 	east, south, turn, mirror := 0, 0, 0, 0
 	kind := MansionMediumSide
@@ -353,7 +338,6 @@ func (p *mansionPlacer) room1x2(pos mansionPos, rot, room, door, floor int, stai
 	p.add(MansionRoomTemplate(p.rng, floor, kind, stairs), pos.offset(rot, east, 0, south), rot+turn, mirror)
 }
 
-// vanilla: MansionPiecePlacer.addRoom2x2
 func (p *mansionPlacer) room2x2(pos mansionPos, rot, room, door, floor int) {
 	east, south, turn, mirror := 0, 0, 0, 0
 	switch [2]int{door, room} {

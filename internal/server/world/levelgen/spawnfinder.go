@@ -2,9 +2,6 @@ package levelgen
 
 import "math"
 
-// FindSpawnPosition chooses a block position nearest the target climates.
-// sample takes quart coordinates and returns the six quantized climate axes.
-// vanilla: Climate.SpawnFinder
 func FindSpawnPosition(sample func(qx, qz int32) [6]int64, targets []ClimatePoint) (x, z int32) {
 	if len(targets) == 0 {
 		return 0, 0
@@ -47,8 +44,6 @@ func FindSpawnPosition(sample func(qx, qz int32) [6]int64, targets []ClimatePoin
 	return x, z
 }
 
-// OverworldSpawnTargets is the overworld's surface climate away from rivers.
-// vanilla: OverworldBiomeBuilder.spawnTarget
 func OverworldSpawnTargets() []ClimatePoint {
 	points := make([]ClimatePoint, 2)
 	for i, weirdness := range [][2]float32{{-1, -0.16}, {0.16, 1}} {

@@ -12,25 +12,17 @@ import (
 	"sync"
 )
 
-// ruinedPortalArchive holds the ruined portal structure definitions and their
-// templates under their data pack paths (tools/gen ruinedportal).
-//
 //go:embed ruinedportal.zip
 var ruinedPortalArchive []byte
 
 //go:embed nether_ruinedportal.json
 var netherRuinedPortalDefinition []byte
 
-// ruinedPortalData holds the setups and templates of ruined portals.
-// vanilla: RuinedPortalStructure
 type ruinedPortalData struct {
-	setups map[string][]ruinedPortalSetup
-	// portals and giants are the templates in the order the start's random
-	// index picks them.
+	setups          map[string][]ruinedPortalSetup
 	portals, giants []*ruinedPortalTemplate
 }
 
-// ruinedPortalTemplate is a template with its id, as pieces save it.
 type ruinedPortalTemplate struct {
 	*Template
 	id string
@@ -41,8 +33,6 @@ var (
 	ruinedPortalDef  *ruinedPortalData
 )
 
-// ruinedPortals returns the archive's definition; it panics when the embedded
-// data cannot be read, which no input can cause.
 func ruinedPortals() *ruinedPortalData {
 	ruinedPortalOnce.Do(func() {
 		d, err := loadRuinedPortal(ruinedPortalArchive)
@@ -59,9 +49,6 @@ func ruinedPortals() *ruinedPortalData {
 	return ruinedPortalDef
 }
 
-// loadRuinedPortal reads the definition. A setting the generator does not model
-// is an error rather than ignored, so a different structure cannot pass for
-// the one it matches.
 func loadRuinedPortal(archive []byte) (*ruinedPortalData, error) {
 	zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
@@ -118,7 +105,6 @@ func loadRuinedPortal(archive []byte) (*ruinedPortalData, error) {
 	return d, nil
 }
 
-// ruinedPortalSetup is one weighted setup from RuinedPortalStructure's codec.
 type ruinedPortalSetup struct {
 	AirPocket  float32 `json:"air_pocket_probability"`
 	Cold       bool    `json:"can_be_cold"`

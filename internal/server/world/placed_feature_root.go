@@ -2,7 +2,6 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// rootSystem is RootSystemFeature.
 func rootSystem(cfg jobj) featureFn {
 	jonly(cfg, "feature", "allowed_tree_position", "allowed_vertical_water_for_tree", "required_vertical_space_for_tree",
 		"level_test_distance", "max_level_deviation", "root_column_max_height", "root_radius", "root_placement_attempts",
@@ -27,7 +26,6 @@ func rootSystem(cfg jobj) featureFn {
 		}
 		return aboveOrigin+1 <= allowedWater && fluidHolding(s).kind == fluidWater
 	}
-	// vanilla: RootSystemFeature.spaceForTree
 	spaceForTree := func(r *decorRegion, p [3]int32) bool {
 		for i := int32(1); i <= space; i++ {
 			if !allowedSpace(r, r.get(p[0], p[1]+i, p[2]), i) {
@@ -35,7 +33,6 @@ func rootSystem(cfg jobj) featureFn {
 			}
 		}
 		if testDist > 0 {
-			// Direction.from2DDataValue order: south, west, north, east.
 			for _, d := range [4][2]int32{{0, 1}, {-1, 0}, {0, -1}, {1, 0}} {
 				c := [2]int32{p[0] + d[0]*testDist, p[2] + d[1]*testDist}
 				below, above := r.get(c[0], p[1]-deviation, c[1]), r.get(c[0], p[1]+deviation, c[1])
@@ -67,7 +64,6 @@ func rootSystem(cfg jobj) featureFn {
 				if !tree(r, w) {
 					continue
 				}
-				// vanilla: RootSystemFeature.placeDirt
 				for yy := origin[1]; yy < origin[1]+y; yy++ {
 					for range rootAttempts {
 						x := origin[0] + r.rng.NextIntN(rootRadius) - r.rng.NextIntN(rootRadius)
@@ -81,7 +77,6 @@ func rootSystem(cfg jobj) featureFn {
 			}
 			return false
 		}(); placed {
-			// vanilla: RootSystemFeature.placeRoots
 			for range hangAttempts {
 				x := origin[0] + r.rng.NextIntN(hangRadius) - r.rng.NextIntN(hangRadius)
 				y := origin[1] + r.rng.NextIntN(hangSpan) - r.rng.NextIntN(hangSpan)

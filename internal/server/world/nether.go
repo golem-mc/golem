@@ -9,28 +9,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The nether generator: the noise router's density as netherrack with the lava
-// sea below y 32, the five multi-noise biomes, the surface rule's bedrock floor
-// and roof, soul sand valleys, basalt deltas and nylium, and the nether_cave
-// carver, with vanilla's placed features on top (nether_features.go).
-//
-// The terrain fills y 0..127 of the 256-block dimension, like vanilla's; the
-// rest stays air.
-//
-// Every feature is a pure function of the seed and world coordinates, so chunks
-// generate on demand, in any order, identically after a restart.
-
-// The nether's shape in blocks: the noise volume spans netherBottom to
-// netherTop-1, and the lava sea fills every open block at or below
-// netherLavaLevel, under the noise settings' sea level.
 const (
 	netherBottom    = 0
 	netherTop       = 128
 	netherLavaLevel = netherSeaLevel - 1
 
-	// netherSeaLevel is the nether noise settings' sea level, one above the
-	// lava ocean.
-	// vanilla: NoiseGeneratorSettings.nether
 	netherSeaLevel = 32
 )
 
@@ -39,21 +22,17 @@ const (
 	netherVineHeads  = 9
 )
 
-// NetherGenerator generates the seeded nether. It is not yet wired into the
-// server's dimension handling; construct one directly.
 type NetherGenerator struct {
 	seed     int64
 	state    *terrain.RandomState
 	zoomSeed int64
 
-	// shapers bounds the goroutines shaping neighbour terrain at once.
-	shapers  chan struct{}
-	placed   []netherPlaced
-	fortress startCells[levelgen.FortressStart]
-	bastion  startCells[jigsawStart]
-	fossil   startCells[fossilStart]
-	portals  startCells[ruinedPortal]
-	// noStructures is generate-structures=false.
+	shapers      chan struct{}
+	placed       []netherPlaced
+	fortress     startCells[levelgen.FortressStart]
+	bastion      startCells[jigsawStart]
+	fossil       startCells[fossilStart]
+	portals      startCells[ruinedPortal]
 	noStructures bool
 	mobFinalizer StructureMobFinalizer
 	decorState
@@ -89,13 +68,10 @@ func NewNetherGenerator(seed int64) *NetherGenerator {
 	return g
 }
 
-// SeaLevel returns the nether's noise-settings sea level.
 func (g *NetherGenerator) SeaLevel() int32 {
 	return netherSeaLevel
 }
 
-// Generate fills a chunk with the nether: noise terrain, biomes, surface,
-// carvers, features. The rest stays air.
 func (g *NetherGenerator) Generate(c *Chunk) {
 	g.buildTerrain(c, true)
 	g.saveStructures(c)
@@ -106,10 +82,6 @@ func (*NetherGenerator) isAir(state uint16) bool {
 	return state == airState || state == registry.BlockCaveAir.DefaultState()
 }
 
-// terrain fills the noise volume: netherrack where final density is above 0,
-// else lava below netherSeaLevel and air above; the nether has no aquifer.
-// beard adds the fossil beardifier; a structure's base column leaves it out.
-// vanilla: NoiseBasedChunkGenerator.doFill, NoiseBasedChunkGenerator.createFluidPicker
 func (g *NetherGenerator) terrain(c *Chunk, beard bool) {
 	var b *terrain.Beardifier
 	if beard {
@@ -130,17 +102,10 @@ func (g *NetherGenerator) terrain(c *Chunk, beard bool) {
 	})
 }
 
-// netherQuarts holds the noise biomes of the quart columns a chunk's blocks can
-// zoom into: its 4x4 plus a ring of one, x-major from the first quart minus
-// one. The nether's biome source reads no y.
 type netherQuarts [6][6]levelgen.NetherBiome
 
-// quartBiomes samples the biome source over a chunk's quarts and ring.
-// vanilla: MultiNoiseBiomeSource.getNoiseBiome
 func (g *NetherGenerator) quartBiomes(cx, cz int32) netherQuarts {
 	var q netherQuarts
-	// Keep the search candidate across the x-major, z-minor biome fill.
-	// vanilla: LevelChunkSection.fillBiomesFromNoise, Climate.RTree.lastResult
 	last := levelgen.NetherWastes
 	c := terrain.NewUncachedContext()
 	for i := range q {
@@ -152,8 +117,6 @@ func (g *NetherGenerator) quartBiomes(cx, cz int32) netherQuarts {
 	return q
 }
 
-// fillBiomes stores the noise biomes in every cell of the chunk.
-// vanilla: ChunkAccess.fillBiomesFromNoise
 func (g *NetherGenerator) fillBiomes(c *Chunk, q *netherQuarts) {
 	c.SetBiome(g.biomes[q[1][1]])
 	for i := range int32(4) {
@@ -169,7 +132,6 @@ func (g *NetherGenerator) fillBiomes(c *Chunk, q *netherQuarts) {
 	}
 }
 
-// biomeAt is the biome BiomeManager.getBiome reads at the block holding pos.
 func (g *NetherGenerator) biomeAt(pos [3]float64) registry.Biome {
 	qx, qy, qz := levelgen.ZoomedQuart(g.zoomSeed, int32(math.Floor(pos[0])), int32(math.Floor(pos[1])), int32(math.Floor(pos[2])))
 	return registry.Biome(g.biomes[terrain.NetherBiomeAt(g.state.Router, qx, qy, qz)])

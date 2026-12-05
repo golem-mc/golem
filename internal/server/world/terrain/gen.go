@@ -1,8 +1,5 @@
 package terrain
 
-// The golden files under testdata come from the 26.3 server's own classes;
-// `go generate ./internal/server/world/terrain` rewrites them (see tools/README.md).
-
 //go:generate go run ../../../../tools/gen sampler-golden
 //go:generate go run ../../../../tools/gen material-golden
 //go:generate go run ../../../../tools/gen terrain-golden

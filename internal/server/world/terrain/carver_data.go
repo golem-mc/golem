@@ -1,9 +1,5 @@
 package terrain
 
-// The configured carvers, with the values of data/minecraft/worldgen/carver.
-
-// overworldCave builds cave and cave_extra_underground, which differ in
-// probability and the highest start y. vanilla: carver/cave.json, carver/cave_extra_underground.json
 func overworldCave(probability float32, yMax int32) *caveCarver {
 	return &caveCarver{
 		probability:         probability,
@@ -19,7 +15,6 @@ func overworldCave(probability float32, yMax int32) *caveCarver {
 	}
 }
 
-// vanilla: carver/nether_cave.json
 var netherCave = &caveCarver{
 	probability:         0.2,
 	y:                   uniformHeight{anchor{anchorAbsolute, 0}, anchor{anchorBelowTop, 1}},
@@ -32,7 +27,6 @@ var netherCave = &caveCarver{
 	floorLevel:          constantFloat(-0.7),
 }
 
-// vanilla: carver/canyon.json
 var canyon = &canyonCarver{
 	probability:                 0.01,
 	y:                           uniformHeight{anchor{anchorAbsolute, 10}, anchor{anchorAbsolute, 67}},
@@ -46,10 +40,6 @@ var canyon = &canyonCarver{
 	verticalRadiusCenterFactor:  0,
 }
 
-// OverworldCarvers is the carver list of every overworld biome that has one
-// (all but the End's), in the order the seed index counts them.
-// vanilla: BiomeDefaultFeatures.addDefaultCarversAndLakes
 var OverworldCarvers = []Carver{overworldCave(0.15, 180), overworldCave(0.07, 47), canyon}
 
-// NetherCarvers is the carver list of every Nether biome.
 var NetherCarvers = []Carver{netherCave}

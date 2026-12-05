@@ -2,23 +2,14 @@ package world
 
 import "github.com/golem-mc/golem/internal/server/world/levelgen"
 
-// StructurePlacement is how PlaceStructure ended.
 type StructurePlacement int
 
 const (
-	// StructurePlaced means the structure's blocks were computed.
 	StructurePlaced StructurePlacement = iota
-	// StructureNoStart means the structure has no generator here or found no
-	// point.
 	StructureNoStart
-	// StructureUnloaded means a chunk the structure reaches is not loaded.
 	StructureUnloaded
 )
 
-// PlaceStructure builds the start of structure id in the chunk holding
-// (x, z), on the surface of the loaded world and in any biome, and returns the
-// blocks its pieces write and their extras without writing them.
-// vanilla: PlaceCommand.placeStructure
 func (w *World) PlaceStructure(id string, seed int64, x, z int32) ([]BlockChange, PlacementExtras, StructurePlacement) {
 	if isNetherStructure(id) {
 		if w.chunkIfLoaded(ChunkPos{X: x >> 4, Z: z >> 4}) == nil {
@@ -53,11 +44,6 @@ func (w *World) PlaceStructure(id string, seed int64, x, z int32) ([]BlockChange
 	return w.placeStart(start, seed, nil)
 }
 
-// placeStart writes a grown start's pieces and returns the changes and their
-// extras without applying them; the chunks it reaches must be loaded. A start wider than one
-// decoration region is written in tiles of 3x3 chunks, each in a region of its
-// own: a piece writes only inside the chunk being decorated, so the tiles do
-// not overlap.
 func (w *World) placeStart(start *structureStart, seed int64, g *NetherGenerator) ([]BlockChange, PlacementExtras, StructurePlacement) {
 	minCX, minCZ := start.box.minX>>4, start.box.minZ>>4
 	maxCX, maxCZ := start.box.maxX>>4, start.box.maxZ>>4
@@ -101,17 +87,12 @@ func (w *World) placeStart(start *structureStart, seed int64, g *NetherGenerator
 	return changes, extras, StructurePlaced
 }
 
-// GenerateJigsaw grows a jigsaw assembly from the pool at (x, y, z), starting
-// at the first jigsaw block named target, and returns the blocks it writes and
-// their extras without writing them; keep leaves the jigsaw blocks in place.
-// vanilla: JigsawPlacement.generateJigsaw
 func (w *World) GenerateJigsaw(pool, target string, maxDepth int, seed int64, x, y, z int32, keep bool) ([]BlockChange, PlacementExtras, StructurePlacement) {
 	startPool, pools, err := jigsawPoolGraph(pool)
 	if err != nil {
 		return nil, PlacementExtras{}, StructureNoStart
 	}
 	def := &jigsawStructure{startPool: startPool, pools: pools, maxDepth: maxDepth, maxDistance: 128, startJigsaw: target}
-	// The loaded world answers heights, so no overworld generator (and its noise setup) is built.
 	freeHeight := func(x, z int32) int32 { return max(w.SurfaceHeight(x, z)+1, levelgen.OverworldSeaLevel) }
 	if w.flatPreset() != nil {
 		freeHeight = func(x, z int32) int32 { return w.SurfaceHeight(x, z) + 1 }
@@ -129,8 +110,6 @@ func (w *World) GenerateJigsaw(pool, target string, maxDepth int, seed int64, x,
 	return w.placeStart(grown, seed, nil)
 }
 
-// flatPreset is the flat preset of a superflat world's generator, nil for any
-// other.
 func (w *World) flatPreset() *FlatGenerator {
 	switch g := w.gen.(type) {
 	case *FlatGenerator:

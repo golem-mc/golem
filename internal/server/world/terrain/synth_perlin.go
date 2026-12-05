@@ -2,29 +2,22 @@ package terrain
 
 import "github.com/golem-mc/golem/internal/server/world/levelgen"
 
-// Noise is a float noise field. vanilla: Noise
 type Noise interface {
 	Get2D(x, y float64) float32
 	Get3D(x, y, z float64) float32
-	// AddToVolume adds amplitude times the field at every volume position,
-	// the position scaled by xzScale and yScale. vanilla: Noise.addToVolume
 	AddToVolume(out []float32, v Volume, xzScale, yScale float64, amplitude float32)
 }
 
-// PerlinNoise is a single octave of improved Perlin noise. vanilla: PerlinNoise
 type PerlinNoise struct {
 	gradientNoise
-	// fudgeYScale is SmearedPerlinNoise's y quantization; 0 for a plain octave.
 	fudgeYScale float64
 	smeared     bool
 }
 
-// NewPerlinNoise draws an octave from the random source. vanilla: PerlinNoise.<init>
 func NewPerlinNoise(r levelgen.RandomSource) *PerlinNoise {
 	return &PerlinNoise{gradientNoise: newGradientNoise(r, 256.0)}
 }
 
-// NewSmearedPerlinNoise draws an octave whose y is smeared. vanilla: SmearedPerlinNoise.<init>
 func NewSmearedPerlinNoise(r levelgen.RandomSource, fudgeYScale float64) *PerlinNoise {
 	p := NewPerlinNoise(r)
 	p.fudgeYScale = fudgeYScale
@@ -32,11 +25,8 @@ func NewSmearedPerlinNoise(r levelgen.RandomSource, fudgeYScale float64) *Perlin
 	return p
 }
 
-// Get2D is vanilla: PerlinNoise.get(double, double).
 func (p *PerlinNoise) Get2D(x, y float64) float32 { return p.Get3D(wrap(x), 0.0, wrap(y)) }
 
-// Get3D is vanilla: PerlinNoise.get(double, double, double) and
-// SmearedPerlinNoise.get.
 func (p *PerlinNoise) Get3D(ox, oy, oz float64) float32 {
 	x := wrap(ox) + p.offsetX
 	y := wrap(oy) + p.offsetY
@@ -53,7 +43,6 @@ func (p *PerlinNoise) Get3D(ox, oy, oz float64) float32 {
 	return p.sampleAndLerp(fx, fy, fz, rx, fudged, rz, float32(ry))
 }
 
-// computeFudgeY is vanilla: SmearedPerlinNoise.computeFudgeY.
 func (p *PerlinNoise) computeFudgeY(originalY, relativeY float64) float64 {
 	limit := relativeY
 	if originalY >= 0.0 && originalY < relativeY {
@@ -62,7 +51,6 @@ func (p *PerlinNoise) computeFudgeY(originalY, relativeY float64) float64 {
 	return float64(floorInt(limit/p.fudgeYScale+float64(float32(1.0e-7)))) * p.fudgeYScale
 }
 
-// sampleAndLerp is vanilla: PerlinNoise.sampleAndLerp.
 func (p *PerlinNoise) sampleAndLerp(x, y, z int32, rx, ry, rz, originalRY float32) float32 {
 	x0 := p.permute(x)
 	x1 := p.permute(x + 1)
@@ -81,20 +69,14 @@ func (p *PerlinNoise) sampleAndLerp(x, y, z int32, rx, ry, rz, originalRY float3
 	return lerp3(smoothstep(rx), smoothstep(originalRY), smoothstep(rz), d000, d100, d010, d110, d001, d101, d011, d111)
 }
 
-// AddToVolume is vanilla: PerlinNoise.addToVolume and SmearedPerlinNoise.addToVolume.
 func (p *PerlinNoise) AddToVolume(out []float32, v Volume, xzScale, yScale float64, amplitude float32) {
 	var d000xz, d100xz, d010xz, d110xz, d001xz, d101xz, d011xz, d111xz float32
 	var g000y, g100y, g010y, g110y, g001y, g101y, g011y, g111y float32
-	// The y terms depend on iy alone, so every column shares them.
-	// Permutations use only the low eight floor bits. Splitting runs at
-	// 65535 keeps their counts and floor in the same four bytes.
 	type yTerm struct {
 		floor             uint8
 		count             uint16
 		alphaY, relativeY float32
 	}
-	// Volumes up to the overworld height keep the terms on the stack; the
-	// array is local because generation shares PerlinNoise across goroutines.
 	var local [384]yTerm
 	var ys []yTerm
 	if int(v.SizeY) <= len(local) {
@@ -127,8 +109,6 @@ func (p *PerlinNoise) AddToVolume(out []float32, v Volume, xzScale, yScale float
 	if len(ys) > 0 {
 		ys[start].count = uint16(len(ys) - start)
 	}
-	// Four dotXZ values per gradient amortize over at least eight cells;
-	// sparse floor changes already reuse the corner terms.
 	useTable := cells >= 8 && cells*2 >= len(ys)
 	index := 0
 	for iz := range v.SizeZ {
@@ -154,7 +134,6 @@ func (p *PerlinNoise) AddToVolume(out []float32, v Volume, xzScale, yScale float
 				}
 			}
 			if useTable {
-				// Frequent floor changes need no inner batch loop.
 				for _, yt := range ys {
 					fy, alphaY, fry := int32(yt.floor), yt.alphaY, yt.relativeY
 					xy00 := p.permute(x0 + fy)

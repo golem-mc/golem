@@ -6,14 +6,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// undergroundDef is a placed feature of the UNDERGROUND_ORES step: its
-// placement modifiers short of the biome filter, and what they feed.
 type undergroundDef struct {
 	mods  []placementMod
 	place func(*decorRegion, [3]int32)
 }
 
-// diskConfig is DiskConfiguration.
 type diskConfig struct {
 	halfHeight int32
 	radius     intProvider
@@ -21,8 +18,6 @@ type diskConfig struct {
 	state      optState
 }
 
-// undergroundFeatures are the step's features by name: ores, blobs, disks
-// and underwater magma.
 func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 	const top = worldMinY + worldHeight - 1
 	state := func(name string, overrides map[string]string) uint16 {
@@ -51,7 +46,6 @@ func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 		}}
 		return func(r *decorRegion, p [3]int32) { r.placeOre(p, cfg) }
 	}
-	// Heights are absolute; vanilla's above_bottom v is worldMinY+v.
 	bottom := int32(worldMinY)
 	square := func(count, height placementMod) []placementMod {
 		return []placementMod{count, inSquareMod, height}
@@ -152,16 +146,11 @@ func (g *OverworldGenerator) undergroundFeatures() map[string]undergroundDef {
 	}
 }
 
-// isWaterSource is the matching_fluids water test on a state.
-// vanilla: MatchingFluidsPredicate
 func isWaterSource(s uint16) bool {
 	f := blocklogic.FluidOf(s)
 	return f.Kind == blocklogic.FluidWater && f.Level == 0
 }
 
-// placeDisk is DiskFeature: a disc of columns, each block the target accepts
-// turned to the provider's state from the top of the column down.
-// vanilla: DiskFeature.place, DiskFeature.placeColumn
 func (r *decorRegion) placeDisk(p [3]int32, cfg *diskConfig) bool {
 	placedAny := false
 	top := p[1] + cfg.halfHeight
@@ -196,9 +185,6 @@ func (r *decorRegion) placeDisk(p [3]int32, cfg *diskConfig) bool {
 	return placedAny
 }
 
-// placeUnderwaterMagma is UnderwaterMagmaFeature: magma on the blocks around
-// the floor of a short water column that are enclosed on the sides and below.
-// vanilla: UnderwaterMagmaFeature.place
 func placeUnderwaterMagma(searchRange, radius int32, chance float32) featureFn {
 	magma := registry.BlockMagmaBlock.DefaultState()
 	return func(r *decorRegion, p [3]int32) bool {
@@ -206,7 +192,6 @@ func placeUnderwaterMagma(searchRange, radius int32, chance float32) featureFn {
 		if !isWater(p[0], p[1], p[2]) {
 			return false
 		}
-		// vanilla: Column.scanDirection
 		y := p[1]
 		for i := int32(1); i < searchRange && isWater(p[0], y, p[2]); i++ {
 			y--
@@ -229,7 +214,6 @@ func placeUnderwaterMagma(searchRange, radius int32, chance float32) featureFn {
 	}
 }
 
-// underwaterMagmaFeature reads UnderwaterMagmaFeature's codec.
 func underwaterMagmaFeature(cfg jobj) featureFn {
 	jonly(cfg, "floor_search_range", "placement_radius_around_floor", "placement_probability_per_valid_position")
 	search, radius, chance := cfg.integer("floor_search_range"), cfg.integer("placement_radius_around_floor"), cfg.num("placement_probability_per_valid_position")
@@ -239,9 +223,6 @@ func underwaterMagmaFeature(cfg jobj) featureFn {
 	return placeUnderwaterMagma(search, radius, float32(chance))
 }
 
-// magmaFits reports a block that is neither water nor air whose floor and
-// four sides are full faces.
-// vanilla: UnderwaterMagmaFeature.isValidPlacement
 func (r *decorRegion) magmaFits(x, y, z int32) bool {
 	s := r.get(x, y, z)
 	if registry.BlockOf(s) == registry.BlockWater || r.src.isAir(s) {

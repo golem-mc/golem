@@ -22,8 +22,6 @@ func newMonumentPlacer(r *decorRegion, chunk jbox, frame levelgen.PieceFrame, se
 	}
 }
 
-// exterior stops before the fitted child rooms; the interior must run after
-// the final water skirt. vanilla: MonumentBuilding.postProcess
 func (p *monumentPlacer) exterior() {
 	p.waterBox(0, 0, 0, 58, max(p.seaLevel, 64)-int32(p.frame.BB.MinY), 58)
 	p.wing(false, 0)
@@ -61,7 +59,6 @@ func (p *monumentPlacer) exterior() {
 	}
 }
 
-// vanilla: OceanMonumentPiece.generateWaterBox
 func (p *monumentPlacer) waterBox(x0, y0, z0, x1, y1, z1 int32) {
 	p.visitClippedBox(x0, y0, z0, x1, y1, z1, func(wx, wy, wz int32) {
 		if !monumentFillKeep[registry.BlockOf(p.r.get(wx, wy, wz))] {
@@ -74,7 +71,6 @@ func (p *monumentPlacer) waterBox(x0, y0, z0, x1, y1, z1 int32) {
 	})
 }
 
-// vanilla: OceanMonumentPiece.chunkIntersects
 func (p *monumentPlacer) intersects(x0, z0, x1, z1 int32) bool {
 	x0, _, z0 = p.worldPos(x0, 0, z0)
 	x1, _, z1 = p.worldPos(x1, 0, z1)
@@ -82,7 +78,6 @@ func (p *monumentPlacer) intersects(x0, z0, x1, z1 int32) bool {
 		p.chunk.maxZ >= min(z0, z1) && p.chunk.minZ <= max(z0, z1)
 }
 
-// vanilla: OceanMonumentPiece.generateDefaultFloor
 func (p *monumentPlacer) roomFloor(x, z int32, downOpening bool) {
 	if !downOpening {
 		p.box(x, 0, z, x+7, 0, z+7, p.gray, p.gray)
@@ -98,8 +93,6 @@ func (p *monumentPlacer) roomFloor(x, z int32, downOpening bool) {
 	p.box(x+5, 0, z+3, x+5, 0, z+4, p.light, p.light)
 }
 
-// boxOnWater replaces source water only. Flowing water and ice survive roofs.
-// vanilla: OceanMonumentPiece.generateBoxOnFillOnly
 func (p *monumentPlacer) boxOnWater(x0, y0, z0, x1, y1, z1 int32, state uint16) {
 	p.visitClippedBox(x0, y0, z0, x1, y1, z1, func(wx, wy, wz int32) {
 		if p.r.get(wx, wy, wz) == pieceWater {

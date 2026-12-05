@@ -5,17 +5,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// fillFromProto copies a generated ProtoChunk into the chunk's sections a
-// section at a time, mapping each material through states; with keepAir, an
-// air cell keeps its block. Light marks and section counts come
-// out as one SetBlock per cell would leave them. It writes the sections in
-// place, so it is only for a chunk not yet shared.
 func (c *Chunk) fillFromProto(proto *terrain.ProtoChunk, states *[256]uint16, keepAir bool) {
 	pMin := proto.MinY()
 	minY, top := max(pMin, worldMinY), min(proto.MaxY()+1, worldMinY+worldHeight)
-	// Above filled, every proto cell is air.
 	filled := proto.TopFilledY()
-	var cols [sectionSize * sectionSize][]terrain.Material // index z<<4 | x
+	var cols [sectionSize * sectionSize][]terrain.Material
 	for z := range int32(sectionSize) {
 		for x := range int32(sectionSize) {
 			cols[z<<4|x] = proto.Column(x, z)
@@ -37,15 +31,12 @@ func (c *Chunk) fillFromProto(proto *terrain.ProtoChunk, states *[256]uint16, ke
 				buf[i] = s.fill
 			}
 		}
-		// The last light comparison, reused while runs of a material repeat.
 		lastWas, lastState, lastSame := s.fill, s.fill, true
 		band := uint32(1) << (sy + 1)
 		sectionBand := c.lightBands&band != 0
 		for col := range int32(sectionSize * sectionSize) {
 			x, z := col&15, col>>4
 			columnBit := uint16(1) << z
-			// After overflow, a light-changing cell only needs its column
-			// and section marked.
 			skipLight := c.lightOverflow && sectionBand && c.lightDirty[x]&columnBit != 0
 			seg := cols[col][y0+ly0-pMin : y0+ly1-pMin]
 			for j, m := range seg {
@@ -87,7 +78,6 @@ func (c *Chunk) fillFromProto(proto *terrain.ProtoChunk, states *[256]uint16, ke
 			s.setAll(first)
 			continue
 		}
-		// Palette growth preserves the cells already initialized to first.
 		b := newBlockWords(first)
 		for i, state := range buf {
 			if state != first {

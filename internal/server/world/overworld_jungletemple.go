@@ -10,14 +10,12 @@ func init() { overworldStructureTypes["minecraft:jungle_pyramid"] = jungleTemple
 
 type jungleTempleStructure struct{}
 
-// vanilla: SinglePieceStructure.findGenerationPoint, Structure.getLowestY
 func (jungleTempleStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	return scatteredGenerationPoint(ctx, 12, 15, func(x, z int32) structurePiece {
 		return newJungleTemple(ctx.rng, x, z)
 	})
 }
 
-// vanilla: ScatteredFeaturePiece
 type jungleTemplePiece struct {
 	scatteredPiece
 	placedMainChest   bool
@@ -27,7 +25,7 @@ type jungleTemplePiece struct {
 }
 
 func newJungleTemple(rng levelgen.RandomSource, x, z int32) *jungleTemplePiece {
-	dir := int(rng.NextIntN(4)) // Direction.Plane.HORIZONTAL: north, east, south, west.
+	dir := int(rng.NextIntN(4))
 	w, d := int32(12), int32(15)
 	if dir&1 != 0 {
 		w, d = d, w
@@ -46,7 +44,6 @@ func (p *jungleTemplePiece) nbt() nbt.Compound {
 	return tag
 }
 
-// vanilla: JungleTemplePiece.postProcess
 func (p *jungleTemplePiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -58,7 +55,6 @@ func (p *jungleTemplePiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 		pl.put(x, y, z, pl.localState(state))
 	}
 	stone := func(x0, y0, z0, x1, y1, z1 int32) {
-		// Draw even outside chunkBB: the selector runs before placeBlock clips.
 		visitBox(x0, y0, z0, x1, y1, z1, func(x, y, z int32, _ bool) {
 			state := registry.BlockMossyCobblestone.DefaultState()
 			if r.rng.NextFloat() < 0.4 {
