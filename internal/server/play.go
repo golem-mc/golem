@@ -48,6 +48,7 @@ func (c *client) play() error {
 	c.sentFrozen = 0
 	c.sentArrows = 0
 	c.sentStingers = 0
+	c.sentScore = 0
 	c.trackMu.Unlock()
 	c.xpSeed.Store(0)
 	c.loadTicks.Store(clientLoadTicks)
