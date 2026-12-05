@@ -82,7 +82,10 @@ type World struct {
 	tickingChunks    map[ChunkPos]struct{}
 	near             [nearSlots * nearSlots]atomic.Pointer[loadedChunk]
 	chunkSet         atomic.Uint64
-	forcedGen        atomic.Uint64
+	// guarded by mu
+	loadedLog     []LoadedChange
+	loadedLogBase uint64
+	forcedGen     atomic.Uint64
 	// forced is the chunks /forceload keeps loaded, guarded by mu.
 	forced  *forcedChunks
 	tickets chunkTickets
@@ -561,7 +564,7 @@ func (w *World) putChunk(pos ChunkPos, c *Chunk, motion *[16][16]int32, fresh bo
 	if comparators != 0 {
 		w.comparatorBlocks.Add(int64(comparators))
 	}
-	w.chunkSet.Add(1)
+	w.logLoadedChange(pos, true)
 	w.syncTickingChunk(pos, c)
 	c.shared = true
 	w.near[nearIndex(pos)].Store(loaded)
@@ -707,7 +710,7 @@ func (w *World) removeChunk(pos ChunkPos, loaded *loadedChunk) {
 	if comparators != 0 {
 		w.comparatorBlocks.Add(-int64(comparators))
 	}
-	w.chunkSet.Add(1)
+	w.logLoadedChange(pos, false)
 	delete(w.tickingChunks, pos)
 	w.chunkUnloaded(pos, loaded.chunk)
 }
@@ -768,6 +771,30 @@ func (w *World) ChunkDirty(pos ChunkPos) bool {
 func (w *World) ForcedGeneration() uint64 { return w.forcedGen.Load() }
 
 func (w *World) ChunkSetVersion() uint64 { return w.chunkSet.Load() }
+
+type LoadedChange struct {
+	Pos    ChunkPos
+	Loaded bool
+}
+
+func (w *World) logLoadedChange(pos ChunkPos, loaded bool) {
+	if len(w.loadedLog) > max(len(w.chunks)/4, 64) {
+		w.loadedLog = w.loadedLog[:0]
+		w.loadedLogBase = w.chunkSet.Load()
+	}
+	w.loadedLog = append(w.loadedLog, LoadedChange{pos, loaded})
+	w.chunkSet.Add(1)
+}
+
+func (w *World) LoadedChangesSince(version uint64, dst []LoadedChange) ([]LoadedChange, uint64, bool) {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	cur := w.chunkSet.Load()
+	if version < w.loadedLogBase || version > cur {
+		return dst, cur, false
+	}
+	return append(dst, w.loadedLog[version-w.loadedLogBase:]...), cur, true
+}
 
 func (w *World) LoadedChunkPositions() []ChunkPos {
 	return w.AppendLoadedChunkPositions([]ChunkPos{})
