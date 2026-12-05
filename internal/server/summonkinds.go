@@ -62,7 +62,13 @@ func summonLoadedKind[B comparable, S any](ofTag func(*Server, *world.World, nbt
 func (ws worldScope) Summon(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	kind := command.SummonKindOf(name)
 	if kind == command.SummonMob {
-		return ws.summonMobTagged(name, x, y, z, tag)
+		tag, riders := splitBodyRiders(tag)
+		id, snap, err := ws.summonMob(name, x, y, z, tag)
+		if err != nil || snap == nil {
+			return id, uuid.Nil, err
+		}
+		ws.srv.standBodyRiders(ws.in().w, snap.uuid, snap.pos.X, snap.pos.Y, snap.pos.Z, riders)
+		return id, snap.uuid, nil
 	}
 	sp, ok := summoners[kind]
 	if !ok {
@@ -96,16 +102,6 @@ func (s *Server) summonArmorStandKind(w *world.World, reason plugin.SpawnReason,
 		return 0, uuid.Nil, err
 	}
 	return e.stand.ID, e.uuid, nil
-}
-
-func (ws worldScope) summonMobTagged(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	tag, riders := splitBodyRiders(tag)
-	id, snap, err := ws.summonMob(name, x, y, z, tag)
-	if err != nil || snap == nil {
-		return id, uuid.Nil, err
-	}
-	ws.srv.standBodyRiders(ws.in().w, snap.uuid, snap.pos.X, snap.pos.Y, snap.pos.Z, riders)
-	return id, snap.uuid, nil
 }
 
 func (s *Server) summonOrb(w *world.World, _ plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {

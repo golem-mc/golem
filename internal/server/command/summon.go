@@ -87,15 +87,13 @@ func runSummon(src Source, input string, args []string) (int32, error) {
 	x, y, z := at.X, at.Y, at.Z
 	rest := args[1:]
 	if len(rest) >= 3 {
-		var ok bool
 		if x, y, z, ok = resolveVec3(src, rest[:3]); !ok {
 			return 1, nil
 		}
 		rest = rest[3:]
 	}
 
-	scalars := map[string]string{}
-	values := map[string]string{}
+	var scalars, values map[string]string
 	var compound nbt.Compound
 	tagged := len(rest) > 0
 	if len(rest) > 0 {
