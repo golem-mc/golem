@@ -628,6 +628,9 @@ func (s *Server) minecartTwinAt(src *minecartEntity, to *dimension, pos player.P
 	twin.displayState, twin.displayOffset = src.displayState, src.displayOffset
 	twin.cart.NoGravity = src.cart.NoGravity
 	twin.cart.Invulnerable = src.cart.Invulnerable
+	twin.cart.FireTicks = src.cart.FireTicks
+	twin.cart.TicksFrozen = src.cart.TicksFrozen
+	twin.portal.Cooldown = src.portal.Cooldown
 	twin.cart.Flipped = src.cart.Flipped
 	twin.cart.FirstTick = src.cart.FirstTick
 	return twin
