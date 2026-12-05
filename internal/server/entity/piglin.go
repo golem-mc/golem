@@ -258,24 +258,12 @@ func (m *Mob) InitBruteHome(dim string) {
 }
 
 func (m *Mob) piglinBrainFields(c mobCodec) {
-	b := &m.barter
-	m.brainFields(c, func(memories nbt.Compound) {
-		b.home, b.huntRest = nil, 0
+	p := &m.barter
+	m.brainFields(c, nil, func(b *memoryCodec) {
 		if m.Type == TypePiglinBrute {
-			b.home = brainGlobalPos(memories, "minecraft:home")
-			return
-		}
-		hunted, _ := nbt.Get[nbt.Compound](memories, "minecraft:hunted_recently")
-		if nbt.BoolField(hunted, "value") {
-			ttl, _ := nbt.LongValue(hunted["ttl"])
-			b.huntRest = int(max(ttl, 0))
-		}
-	}, func(memories *memoryMap) {
-		if m.Type == TypePiglinBrute {
-			putBrainGlobalPos(memories, "minecraft:home", b.home)
-		}
-		if b.huntRest > 0 && m.Type == TypePiglin {
-			memories.Set("minecraft:hunted_recently", memoryTag(nbt.Byte(1), int64(b.huntRest)))
+			b.globalPos("minecraft:home", &p.home)
+		} else {
+			memoryExpiry(b, "minecraft:hunted_recently", nbt.Byte(1), &p.huntRest)
 		}
 	})
 }

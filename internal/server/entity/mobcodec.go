@@ -734,20 +734,20 @@ func (m *Mob) villagerFields(c mobCodec) {
 	mobInteger(&c, "Xp", &m.VillagerXp, mobStrictInt)
 	m.villagerDataFields(c)
 	c.flag("AssignProfessionWhenSpawned", &m.vb.assignProfessionWhenSpawned, mobOmitZero)
+	m.villagerBrainFields(c)
 	if c.load {
-		m.loadBrain(c.tag)
 		m.loadSleepingPos(c.tag)
-	} else {
-		m.saveBrain(c.out)
 	}
 	m.inventoryField(c)
 	mobNumber(&c, "FoodLevel", nbt.Byte(int8(m.FoodLevel)), nbt.ByteValue, func(v int8) { m.FoodLevel = int32(v) })
-	if !c.load {
+	if c.load {
+		m.loadGossip(c.tag)
+	} else {
 		m.saveGossip(c.out)
 	}
-	c.field("LastRestock", nbt.Long(m.vb.lastRestock), nil)
+	c.field("LastRestock", nbt.Long(m.vb.lastRestock), func(t nbt.Tag) { m.vb.lastRestock, _ = nbt.LongValue(t) })
 	c.field("LastGossipDecay", nbt.Long(m.vg.lastDecay), nil)
-	c.field("RestocksToday", nbt.Int(m.vb.restocksToday), nil)
+	mobInteger(&c, "RestocksToday", &m.vb.restocksToday, mobDefaultZero)
 }
 
 func (m *Mob) villagerDataFields(c mobCodec) {

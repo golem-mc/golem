@@ -18,7 +18,8 @@ func TestFrogAndGoatCooldownsSurviveSaveAndLoad(t *testing.T) {
 		m.SaveTo(saved, nil)
 		brain, _ := nbt.Get[nbt.Compound](saved, "Brain")
 		memories, _ := nbt.Get[nbt.Compound](brain, "memories")
-		if brainTicks(memories, "minecraft:long_jump_cooling_down") != 77 {
+		mem, _ := nbt.Get[nbt.Compound](memories, "minecraft:long_jump_cooling_down")
+		if v, _ := nbt.IntValue(mem["value"]); v != 77 {
 			t.Fatalf("%v saved memories = %v", typ, memories)
 		}
 		back := NewMob(typ, 2, 0, 64, 0, 2)

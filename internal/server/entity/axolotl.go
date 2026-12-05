@@ -501,19 +501,9 @@ func (g *axolotlHuntGoal) Stop(t *tickView) {
 
 func (m *Mob) axolotlBrain(c mobCodec) {
 	a := &m.axolotl
-	m.brainFields(c, func(memories nbt.Compound) {
-		cooldown, _ := nbt.Get[nbt.Compound](memories, "minecraft:has_hunting_cooldown")
-		a.huntingCooldown = 0
-		if nbt.BoolField(cooldown, "value") {
-			a.huntingCooldown, _ = nbt.LongValue(cooldown["ttl"])
-		}
-		a.playDead = int(brainInt(memories, "minecraft:play_dead_ticks"))
-		a.temptationCooldown = int(brainInt(memories, "minecraft:temptation_cooldown_ticks"))
-	}, func(memories *memoryMap) {
-		if a.huntingCooldown > 0 {
-			memories.Set("minecraft:has_hunting_cooldown", memoryTag(nbt.Byte(1), int64(a.huntingCooldown)))
-		}
-		memories.setPositive("minecraft:play_dead_ticks", a.playDead)
-		memories.setPositive("minecraft:temptation_cooldown_ticks", a.temptationCooldown)
+	m.brainFields(c, nil, func(b *memoryCodec) {
+		memoryExpiry(b, "minecraft:has_hunting_cooldown", nbt.Byte(1), &a.huntingCooldown)
+		b.ticks("minecraft:play_dead_ticks", &a.playDead)
+		b.ticks("minecraft:temptation_cooldown_ticks", &a.temptationCooldown)
 	})
 }

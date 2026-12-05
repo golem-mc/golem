@@ -364,35 +364,26 @@ func (m *Mob) snifferDigging() bool {
 }
 
 func (m *Mob) snifferFields(c mobCodec) {
-	b := &m.Sniffer
-	m.brainFields(c, func(memories nbt.Compound) {
-		b.sniffCooldown, b.explored = 0, nil
-		if cooldown, ok := nbt.Get[nbt.Compound](memories, "minecraft:sniff_cooldown"); ok {
-			if _, unit := nbt.CompoundView(cooldown["value"]); unit {
-				ttl, _ := nbt.LongValue(cooldown["ttl"])
-				b.sniffCooldown = int(max(ttl, 0))
+	s := &m.Sniffer
+	m.brainFields(c, nil, func(b *memoryCodec) {
+		memoryExpiry(b, "minecraft:sniff_cooldown", nbt.NewOrderedCompound(0), &s.sniffCooldown)
+		if b.load {
+			s.explored = nil
+			list, _ := nbt.Get[nbt.List](b.take("minecraft:sniffer_explored_positions"), "value")
+			for _, item := range list.Items {
+				entry, _ := nbt.CompoundView(item)
+				dim, _ := nbt.Get[nbt.String](entry, "dimension")
+				pos, _ := nbt.Get[nbt.IntArray](entry, "pos")
+				if len(pos) == 3 {
+					s.explored = append(s.explored, snifferSpot{string(dim), Waypoint{pos[0], pos[1], pos[2]}})
+				}
 			}
-		}
-		explored, _ := nbt.Get[nbt.Compound](memories, "minecraft:sniffer_explored_positions")
-		list, _ := nbt.Get[nbt.List](explored, "value")
-		for _, item := range list.Items {
-			entry, _ := nbt.CompoundView(item)
-			dim, _ := nbt.Get[nbt.String](entry, "dimension")
-			pos, _ := nbt.Get[nbt.IntArray](entry, "pos")
-			if len(pos) == 3 {
-				b.explored = append(b.explored, snifferSpot{string(dim), Waypoint{pos[0], pos[1], pos[2]}})
-			}
-		}
-	}, func(memories *memoryMap) {
-		if b.sniffCooldown > 0 {
-			memories.Set("minecraft:sniff_cooldown", memoryTag(nbt.NewOrderedCompound(0), int64(b.sniffCooldown)))
-		}
-		if len(b.explored) > 0 {
-			items := make([]nbt.Tag, len(b.explored))
-			for i, e := range b.explored {
+		} else if len(s.explored) > 0 {
+			items := make([]nbt.Tag, len(s.explored))
+			for i, e := range s.explored {
 				items[i] = globalPosTag(GlobalPos{e.dim, e.pos.X, e.pos.Y, e.pos.Z})
 			}
-			memories.Set("minecraft:sniffer_explored_positions", memoryTag(nbt.NewList(items)))
+			b.mems.Set("minecraft:sniffer_explored_positions", memoryTag(nbt.NewList(items)))
 		}
 	})
 }
