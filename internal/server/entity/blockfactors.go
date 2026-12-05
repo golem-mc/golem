@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -58,12 +59,17 @@ func blockBelowFeet(w World, x, feetY, z float64) uint16 {
 	return w.BlockAt(int32(math.Floor(x)), int32(math.Floor(feetY-0.500001)), int32(math.Floor(z)))
 }
 
-func stuckIn(w World, box AABB, x, feetY, z float64, living, weaving, skipWeb, skipBerry bool) stuckFactor {
+func stuckIn(w World, box AABB, x, feetY, z float64, mv contactMove, living, weaving, skipWeb, skipBerry bool) stuckFactor {
 	var out stuckFactor
 	fx, fy, fz := int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z))
+	falling := living && world.PowderSnowFalling(mv.fall) != nil &&
+		registry.BlockOf(w.BlockAt(fx, fy, fz)) == registry.BlockPowderSnow
+	if falling {
+		out = mv.fallingSnowStuck(w, box, x, feetY, z)
+	}
 	box.insideCells(func(cx, cy, cz int32) {
 		state := w.BlockAt(cx, cy, cz)
-		if living && registry.BlockOf(state) == registry.BlockPowderSnow && (cx != fx || cy != fy || cz != fz) {
+		if living && registry.BlockOf(state) == registry.BlockPowderSnow && (falling || cx != fx || cy != fy || cz != fz) {
 			return
 		}
 		mx, my, mz, ok := rules.StuckMultiplier(state, living, weaving)
@@ -80,4 +86,27 @@ func insideNonLiving(state uint16, sideways bool, stuck *stuckFactor) (flake boo
 		*stuck = stuckFactor{mx, my, mz}
 	}
 	return sideways && registry.BlockOf(state) == registry.BlockPowderSnow
+}
+
+type contactMove struct {
+	fall                float64
+	fromX, fromY, fromZ float64
+}
+
+func (mv contactMove) fallingSnowStuck(w World, box AABB, x, feetY, z float64) (out stuckFactor) {
+	dx, dy, dz := x-mv.fromX, feetY-mv.fromY, z-mv.fromZ
+	start := box.moved(-dx, -dy, -dz)
+	forEachCellBetween(mv.fromX, mv.fromY, mv.fromZ, x, feetY, z, box, func(cx, cy, cz int32, _ int) bool {
+		state := w.BlockAt(cx, cy, cz)
+		if registry.BlockOf(state) != registry.BlockPowderSnow {
+			return true
+		}
+		fx, fy, fz := float64(cx), float64(cy), float64(cz)
+		if start.collidedAlongVector(dx, dy, dz, AABB{fx, fy, fz, fx + 1, fy + world.PowderSnowFalling(mv.fall)[0].MaxY, fz + 1}) {
+			mx, my, mz, _ := rules.StuckMultiplier(state, true, false)
+			out = stuckFactor{mx, my, mz}
+		}
+		return true
+	})
+	return out
 }

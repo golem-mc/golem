@@ -314,6 +314,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16)
 	m.justLanded = false
 	m.bounced, m.bouncedOff = false, false
 	m.horizontalCollision = false
+	fromX, fromY, fromZ := m.X, m.Y, m.Z
 
 	var stuck bool
 	if dx, dy, dz, stuck = m.stuck.scale(dx, dy, dz); stuck {
@@ -371,7 +372,7 @@ func (m *Mob) move(w World, scan *contactScan, dx, dy, dz float64) (feet uint16)
 	}
 	m.VX *= f
 	m.VZ *= f
-	m.stuck = m.stuckInBlocks(w, scan)
+	m.stuck = m.stuckInBlocks(w, scan, contactMove{m.FallDistance + max(0, fromY-m.Y), fromX, fromY, fromZ})
 	return feet
 }
 
@@ -404,7 +405,7 @@ const typeFox = registry.EntityTypeFox
 
 const effectWeaving = registry.MobEffectWeaving
 
-func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
+func (m *Mob) stuckInBlocks(w World, scan *contactScan, mv contactMove) stuckFactor {
 	if m.Type == TypeWither {
 		return stuckFactor{}
 	}
@@ -413,7 +414,7 @@ func (m *Mob) stuckInBlocks(w World, scan *contactScan) stuckFactor {
 	}
 	_, weaving := m.effects.Get(effectWeaving)
 	fam := m.family()
-	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, true, weaving,
+	return stuckIn(w, m.mobBox(), m.X, m.Y, m.Z, mv, true, weaving,
 		fam == TypeSpider || fam == TypeCaveSpider, m.Type == typeFox || m.Type == TypeBee)
 }
 

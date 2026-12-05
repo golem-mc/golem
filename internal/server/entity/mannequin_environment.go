@@ -74,7 +74,7 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	})
 	m.stuck = stuckFactor{}
 	if scan.touches(w, box, contactStuck) {
-		m.stuck = stuckIn(w, box, m.X, m.Y, m.Z, true, m.HasEffect(effectWeaving), false, false)
+		m.stuck = stuckIn(w, box, m.X, m.Y, m.Z, contactMove{m.FallDistance + max(0, from.Y-m.Y), from.X, from.Y, from.Z}, true, m.HasEffect(effectWeaving), false, false)
 		if m.stuck != (stuckFactor{}) {
 			m.FallDistance = 0
 		}

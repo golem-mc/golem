@@ -465,7 +465,7 @@ func (it *Item) move(w World) {
 	it.VX *= f
 	it.VZ *= f
 	it.LandedFall = bankFall(&it.fallDistance, startY, it.Y, it.OnGround)
-	it.webbed = stuckIn(w, it.itemBox(), it.X, feetY, it.Z, false, false, false, false)
+	it.webbed = stuckIn(w, it.itemBox(), it.X, feetY, it.Z, contactMove{}, false, false, false, false)
 }
 
 func (it *Item) insideSolid(w World) bool {

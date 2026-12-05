@@ -53,3 +53,15 @@ func TestALeatherBootedMobStandsOnPowderSnow(t *testing.T) {
 		t.Errorf("a bare zombie ended at y=%v, want it sunk through", y)
 	}
 }
+
+func TestAMobDroppedIntoPowderSnowLandsOnItsFallingShape(t *testing.T) {
+	w := snowField(t)
+	m := aimless(NewMob(TypeZombie, 1, 0.5, 64.53500883076934, 0.5, 1))
+	m.FallDistance, m.VY = 2.1095525467400336, -0.5850090015087522
+	for range 2 {
+		m.Tick(w, nil)
+	}
+	if m.Y < 63.89 || m.Y > 63.91 || !m.OnGround || m.LandedFall < 2.5 {
+		t.Errorf("zombie at y=%v on ground %v, want it landed on 63.9", m.Y, m.OnGround)
+	}
+}

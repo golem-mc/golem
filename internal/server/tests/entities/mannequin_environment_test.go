@@ -2,6 +2,7 @@ package entities
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server"
@@ -100,4 +101,17 @@ func giveMannequin(t *testing.T, c *servertest.Client, srv *server.Server, comma
 		return false
 	})
 	return w
+}
+
+func TestMannequinLandsOnPowderSnowFallingShape(t *testing.T) {
+	t.Parallel()
+	srv, c := joinMannequinOp(t, "Lander")
+	c.ChatCommand("setblock 3 64 3 powder_snow")
+	c.ChatCommand("summon mannequin 3.5 69 3.5")
+	awaitMannequin(t, c, srv)
+	c.Settle()
+	servertest.RunTicks(t, srv, 12)
+	if got := dataOfMannequin(t, c, srv, "Pos[1]"); !strings.HasPrefix(got, "64.89") {
+		t.Errorf("mannequin y = %s after its drop, want it landed on 64.9", got)
+	}
 }
