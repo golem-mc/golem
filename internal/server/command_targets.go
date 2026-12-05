@@ -287,7 +287,7 @@ func (c *client) addToInventory(stack protocol.ItemStack) int32 {
 		c.send(protocol.IDPlayContainerSlot, packet)
 	}
 	if visible {
-		c.broadcastEquipment()
+		c.equipmentDue.Store(true)
 	}
 	if left == stack.Count && c.player.GameMode() == protocol.GameModeCreative {
 		return 0
@@ -391,6 +391,7 @@ func (c *client) ClearInventory(filter command.ItemFilter, count int64, hasCount
 	countOnly := hasCount && count == 0
 	var content []byte
 	removed := int64(0)
+	visibleRemoved := false
 	c.player.Inventory(func(inv *player.Inventory) {
 		carried := &c.container.click.Carried
 		if filter == nil {
@@ -399,6 +400,7 @@ func (c *client) ClearInventory(filter command.ItemFilter, count int64, hasCount
 			}
 			removed += int64(inv.Body.Count + inv.Saddle.Count)
 			inv.Clear()
+			visibleRemoved = true
 			removed += int64(carried.Count)
 			*carried = protocol.ItemStack{}
 			content = inv.ContainerContentWith(*carried)
@@ -427,9 +429,13 @@ func (c *client) ClearInventory(filter command.ItemFilter, count int64, hasCount
 			return n
 		}
 		for _, i := range clearOrder {
-			removed += take(&inv.Slots[i])
+			n := take(&inv.Slots[i])
+			removed += n
+			visibleRemoved = visibleRemoved || n > 0 && player.VisibleSlot(inv, i)
 		}
-		removed += take(&inv.Body) + take(&inv.Saddle)
+		bodyRemoved := take(&inv.Body) + take(&inv.Saddle)
+		removed += bodyRemoved
+		visibleRemoved = visibleRemoved || bodyRemoved > 0
 		for i := 1; i < player.ArmorSlot; i++ { // the grid, not the crafting output
 			removed += take(&inv.Slots[i])
 		}
@@ -440,7 +446,9 @@ func (c *client) ClearInventory(filter command.ItemFilter, count int64, hasCount
 	})
 	if removed > 0 && !countOnly {
 		c.send(protocol.IDPlayContainerContent, content)
-		c.broadcastEquipment()
+		if visibleRemoved {
+			c.equipmentDue.Store(true)
+		}
 	}
 	return removed
 }
@@ -601,10 +609,10 @@ func (c *client) UpdateItemIn(slot command.ItemSlot, update func(protocol.ItemSt
 			c.send(protocol.IDPlayContainerSlot, result)
 		}
 		if visible {
-			c.broadcastEquipment()
+			c.equipmentDue.Store(true)
 		}
 	case itemSlotBody, itemSlotSaddle:
-		c.broadcastEquipment()
+		c.equipmentDue.Store(true)
 	case itemSlotEnder:
 		if w := c.openContainerWindow(); w != nil && w.kind == windowEnderChest {
 			c.queueContainerSlot(w.id, int32(index), stack)
