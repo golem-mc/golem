@@ -77,6 +77,12 @@ func (t pushTeams) of(id uuid.UUID) (string, entity.CollisionRule) {
 	return team, t.rules[team]
 }
 
+func (t pushTeams) pushable(a, b uuid.UUID) bool {
+	aTeam, aRule := t.of(a)
+	bTeam, bRule := t.of(b)
+	return entity.PushableBy(aTeam, aRule, bTeam, bRule)
+}
+
 type mobPushShare struct {
 	w      *world.World
 	ent    *mobEntity

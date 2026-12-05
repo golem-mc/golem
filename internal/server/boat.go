@@ -441,7 +441,7 @@ func (s *Server) tickBoats() {
 					return // this tick gave it another hull's seat
 				}
 				if !entity.BoatPushTouches(cand.x, cand.y, cand.z, cand.width, cand.height,
-					it.boat.X, it.boat.Y, it.boat.Z) {
+					it.boat.X, it.boat.Y, it.boat.Z) || !teams.pushable(it.uuid, cand.ent.uuid) {
 					return
 				}
 				it.passengers = append(it.passengers, &boatPassenger{ent: cand.ent})

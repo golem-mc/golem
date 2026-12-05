@@ -751,6 +751,52 @@ func TestABrokenBoatDropsItsItemWithAnItemsToss(t *testing.T) {
 	expectItemToss(t, servertest.AwaitBoatSpawn(watcher, protocol.EntityTypeItem))
 }
 
+func TestATeamCollisionRuleKeepsABoatFromPickingUpAMob(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		rule        string
+		same, other bool
+	}{
+		{"always", true, true},
+		{"never", false, false},
+		{"pushOtherTeams", true, false},
+		{"pushOwnTeam", false, true},
+	} {
+		for _, same := range []bool{true, false} {
+			want := tc.other
+			name := tc.rule + "/different"
+			if same {
+				want, name = tc.same, tc.rule+"/same"
+			}
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				srv, _, _ := servertest.BoatPlayer(t, "creative", "Bystander", 0)
+				servertest.HoldTicks(t, srv)
+				boatID := srv.SpawnBoat(8.5, 64, 8.5, "minecraft:oak_boat")
+				pig := srv.SpawnMob("minecraft:pig", 8.8, 64, 8.5)
+				if boatID == 0 || pig == 0 {
+					t.Fatal("the boat or the pig came to nothing")
+				}
+				srv.RunLine("data merge entity @e[type=pig,limit=1] {NoAI:1b}")
+				pigTeam := "boatside"
+				if !same {
+					pigTeam = "pigside"
+				}
+				for _, team := range []string{"boatside", "pigside"} {
+					srv.RunLine("team add " + team)
+					srv.RunLine("team modify " + team + " collisionRule " + tc.rule)
+				}
+				srv.RunLine("team join boatside @e[type=oak_boat,limit=1]")
+				srv.RunLine("team join " + pigTeam + " @e[type=pig,limit=1]")
+				servertest.RunTicks(t, srv, 10)
+				if got := slices.Contains(srv.BoatPassengerIDs(boatID), pig); got != want {
+					t.Errorf("pig aboard = %v, want %v", got, want)
+				}
+			})
+		}
+	}
+}
+
 func TestARowedBoatDoesNotPickUpAMobItTouches(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "creative", "Rower", 0)
