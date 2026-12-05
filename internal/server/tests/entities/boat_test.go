@@ -120,63 +120,91 @@ func TestABoatIsRefusedWhereItsBoxDoesNotFit(t *testing.T) {
 	}
 }
 
-// TestABoatMountsItsClickerAndSneakDismounts: a right-click on a boat takes
-// the clicker aboard, the passengers packet naming them for every viewer —
-// the clicker's own among them, at the seat the server keeps them — and
-// the sneak of the Player Input packet puts them off again, standing on
-// the hull.
-func TestABoatMountsItsClickerAndSneakDismounts(t *testing.T) {
+func TestAVehicleBoardsItsClickerAndSneakDismounts(t *testing.T) {
 	t.Parallel()
-	srv, c, _ := servertest.BoatPlayer(t, "creative", "Rower", 0)
-	boatID := srv.SpawnBoat(2.5, 64, 0.5, "minecraft:oak_boat")
-	if boatID == 0 {
-		t.Fatal("SpawnBoat came to nothing")
+	type vehicle struct {
+		srv        *server.Server
+		c          *servertest.Client
+		id         int32
+		x, z       float64
+		seatY      float64
+		seatAtXZ   bool
+		passengers func(int32) []int32
+		rider      func(int32) (string, bool)
 	}
+	for _, tc := range []struct {
+		name  string
+		rider string
+		setup func(t *testing.T) vehicle
+	}{
+		{"minecart", "Rider", func(t *testing.T) vehicle {
+			srv, c, connect := cartPlayer(t, "creative", "Rider", 1)
+			servertest.CartRails(t, srv, 3, 6)
+			id := srv.SpawnMinecart(3.5, 64.0625, 1.5)
+			watcher := connect().Join("Watcher")
+			watcher.Settle()
+			c.MoveTo(3.5, 64, 2.5, 0, 60)
+			c.Settle()
+			return vehicle{srv, c, id, 3.5, 1.5, 64.0625 + 0.1875, true, srv.MinecartPassengerIDs, srv.MinecartRider}
+		}},
+		{"boat", "Rower", func(t *testing.T) vehicle {
+			srv, c, _ := servertest.BoatPlayer(t, "creative", "Rower", 0)
+			id := srv.SpawnBoat(2.5, 64, 0.5, "minecraft:oak_boat")
+			return vehicle{srv, c, id, 2.5, 0.5, 64 + rules.BoatSeatY - 0.6, false, srv.BoatPassengerIDs, srv.BoatRider}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			v := tc.setup(t)
+			if v.id == 0 {
+				t.Fatal("the spawn came to nothing")
+			}
 
-	// A sneaking hand boards nothing: vanilla's interact mounts no
-	// secondary use.
-	c.Send(protocol.IDPlayInteractIn, func(b *protocol.Buffer) {
-		b.PutVarInt(boatID)
-		b.PutVarInt(protocol.HandMain)
-		b.PutLpVec3(0.5, 0.5, 0.5)
-		b.PutBool(true) // sneaking
-	})
-	c.Settle()
-	if riders := srv.BoatPassengerIDs(boatID); len(riders) != 0 {
-		t.Fatalf("the sneaking click boarded %v, want nobody", riders)
-	}
+			v.c.Send(protocol.IDPlayInteractIn, func(b *protocol.Buffer) {
+				b.PutVarInt(v.id)
+				b.PutVarInt(protocol.HandMain)
+				b.PutLpVec3(0.5, 0.5, 0.5)
+				b.PutBool(true) // sneaking
+			})
+			v.c.Settle()
+			if riders := v.passengers(v.id); len(riders) != 0 {
+				t.Fatalf("the sneaking click boarded %v, want nobody", riders)
+			}
 
-	c.UseOn(boatID)
-	if riders := servertest.AwaitPassengersFor(c, boatID); len(riders) != 1 || riders[0] != c.PlayerEntityID {
-		t.Errorf("passengers = %v, want the clicker's own %d", riders, c.PlayerEntityID)
-	}
-	if rider, ok := srv.BoatRider(boatID); !ok || rider != "Rower" {
-		t.Errorf("the boat's rider = %q (%v), want Rower", rider, ok)
-	}
-	// The seat subtracts the player's 0.6 from the hull's attachment. The
-	// passengers go out before the rider is moved to the seat, so the click
-	// is settled before the seat is read.
-	c.Settle()
-	if got := srv.PlayerPosition("Rower"); servertest.Abs64(got.Y-(64+rules.BoatSeatY-0.6)) > 0.001 {
-		t.Errorf("the rider sits at y=%v, want the seat %v", got.Y, 64+rules.BoatSeatY-0.6)
-	}
+			v.c.UseOn(v.id)
+			if riders := servertest.AwaitPassengersFor(v.c, v.id); len(riders) != 1 || riders[0] != v.c.PlayerEntityID {
+				t.Errorf("passengers = %v, want the clicker's own %d", riders, v.c.PlayerEntityID)
+			}
+			if rider, ok := v.rider(v.id); !ok || rider != tc.rider {
+				t.Errorf("the rider = %q (%v), want %s", rider, ok, tc.rider)
+			}
+			v.c.Settle()
+			pos := v.srv.PlayerPosition(tc.rider)
+			if servertest.Abs64(pos.Y-v.seatY) > 0.001 ||
+				v.seatAtXZ && (servertest.Abs64(pos.X-v.x) > 0.001 || servertest.Abs64(pos.Z-v.z) > 0.001) {
+				t.Errorf("the rider sits at (%v, %v, %v), want the seat at y=%v", pos.X, pos.Y, pos.Z, v.seatY)
+			}
+			if riders := v.passengers(v.id); len(riders) != 1 {
+				t.Fatalf("the vehicle holds %v, want the rider aboard", riders)
+			}
 
-	// A sneak of the driver's steps them off, onto the hull.
-	c.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) {
-		b.PutU8(protocol.InputSneak)
-	})
-	if riders := servertest.AwaitPassengersFor(c, boatID); len(riders) != 0 {
-		t.Errorf("passengers after the sneak = %v, want none", riders)
-	}
-	if _, ok := srv.BoatRider(boatID); ok {
-		t.Error("the boat still holds a rider after the sneak")
-	}
-	// The step leaves them beside the hull on the ground, dry: vanilla's
-	// getDismountLocationForPassenger.
-	if pos := srv.PlayerPosition("Rower"); servertest.Abs64(pos.Y-64) > 0.001 {
-		t.Errorf("the dismounted rider stands at y=%v, want the ground's top 64", pos.Y)
-	} else if servertest.Abs64(pos.X-2.5) < 1e-9 && servertest.Abs64(pos.Z-0.5) < 1e-9 {
-		t.Error("the dismounted rider stands where the hull was, want the step out beside it")
+			v.c.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) {
+				b.PutU8(protocol.InputSneak)
+			})
+			if riders := servertest.AwaitPassengersFor(v.c, v.id); len(riders) != 0 {
+				t.Errorf("passengers after the sneak = %v, want none", riders)
+			}
+			if _, ok := v.rider(v.id); ok {
+				t.Error("the vehicle still holds a rider after the sneak")
+			}
+			pos = v.srv.PlayerPosition(tc.rider)
+			if servertest.Abs64(pos.Y-64) > 0.001 {
+				t.Errorf("the dismounted rider stands at y=%v, want the ground's top 64", pos.Y)
+			}
+			if servertest.Abs64(pos.X-v.x) < 1e-9 && servertest.Abs64(pos.Z-v.z) < 1e-9 {
+				t.Error("the dismounted rider stands where the vehicle was, want the step out beside it")
+			}
+		})
 	}
 }
 

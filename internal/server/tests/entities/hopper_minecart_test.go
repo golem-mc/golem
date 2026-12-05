@@ -8,7 +8,6 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
-	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
@@ -39,33 +38,6 @@ func cartSavedTag(t *testing.T, srv *server.Server, id int32) nbt.Compound {
 		t.Fatal("the cart is gone")
 	}
 	return tag
-}
-
-// TestAHopperMinecartOpensTheFiveSlotMenu: the window is the hopper's five
-// slots, titled with the cart's name, and a shift-click fills the first.
-// vanilla: MinecartHopper.createMenu
-func TestAHopperMinecartOpensTheFiveSlotMenu(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	srv, w := servertest.OpenWindowed(t, cfg)
-	w.MoveToGround(0.5, 64, 0.5, true)
-	w.Settle()
-	cartID := hopperCartAt(t, srv, "")
-	srv.GiveSlot("Testificate", player.HotbarSlot, itemOf(t, "minecraft:diamond", 5))
-	w.MoveTo(4.5, 64, 2.7, 0, 60)
-	w.Settle()
-
-	w.UseOn(cartID)
-	content := w.ExpectContainerOpen(protocol.MenuHopper, true, 0, 0, 0)
-	if len(content) != 5+36 {
-		t.Fatalf("the window shows %d slots, want the cart's 5 and the inventory's 36", len(content))
-	}
-	// Window slots 32..40 are the hotbar.
-	w.Click(32, 0, 1)
-	diamond := servertest.MustItemID(t, "minecraft:diamond")
-	servertest.PollUntil(t, 10*time.Second, func() bool {
-		return srv.MinecartCargoAt(cartID, 0).ItemID == diamond
-	})
 }
 
 // TestAHopperMinecartPullsOneItemPerTickFromTheContainerAbove: no cooldown

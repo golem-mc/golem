@@ -141,22 +141,6 @@ func TestEffectModifiersFollowTheirCommands(t *testing.T) {
 	}
 }
 
-func TestBabyPiglinKeepsItsSpeedWhenAnEffectInstallsTheMap(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
-	servertest.HoldTicks(t, srv)
-
-	c.ChatCommand("summon minecraft:piglin 0.5 64 0.5 {NoAI:1b,IsBaby:1b}")
-	piglin := c.AwaitSpawn(protocol.EntityTypePiglin)
-	before := srv.MobPace(piglin.EntityID)
-	c.ChatCommand("effect give @e[type=minecraft:piglin,limit=1] minecraft:health_boost 60 1")
-	c.Settle()
-	servertest.RunTicks(t, srv, 1)
-	if got := srv.MobPace(piglin.EntityID); got != before {
-		t.Errorf("pace = %v, want %v", got, before)
-	}
-}
-
 func TestSavedEffectsDoNotRaiseMaximumHealth(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
@@ -255,10 +239,16 @@ func TestBabyPiglinKeepsACommandsBabyModifier(t *testing.T) {
 	const babyGet = "attribute " + piglin + " minecraft:movement_speed modifier value get minecraft:baby"
 	const valueKey = "commands.attribute.modifier.value.get.success"
 	c.ChatCommand("summon minecraft:piglin 0.5 64 0.5 {NoAI:1b,IsBaby:1b}")
-	c.AwaitSpawn(protocol.EntityTypePiglin)
+	spawn := c.AwaitSpawn(protocol.EntityTypePiglin)
+	before := srv.MobPace(spawn.EntityID)
 	c.ChatCommand("effect give " + piglin + " minecraft:health_boost 60 1")
 	if got := attributeReply(c, babyGet, valueKey); got != "0.20000000298023224" {
 		t.Errorf("baby modifier on install = %q, want 0.20000000298023224", got)
+	}
+	c.Settle()
+	servertest.RunTicks(t, srv, 1)
+	if got := srv.MobPace(spawn.EntityID); got != before {
+		t.Errorf("pace = %v, want %v", got, before)
 	}
 	c.ChatCommand("attribute " + piglin + " minecraft:movement_speed modifier remove minecraft:baby")
 	c.ChatCommand("attribute " + piglin + " minecraft:movement_speed modifier add minecraft:baby 0.5 add_multiplied_base")
