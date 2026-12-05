@@ -128,6 +128,9 @@ func (e *entitySnapshot) changeEntityTags(change func(*nbt.StringSet) bool) bool
 
 func (e *entitySnapshot) DataTag() (nbt.CompoundTag, bool) {
 	tag, w, riders := e.tagAndRiders()
+	if x, z, ok := e.vehicleXZ(); ok {
+		setTagXZ(tag, x, z)
+	}
 	e.srv.putVehicleRiders(tag, w, riders)
 	e.srv.putBodyRiders(tag, e.uuid)
 	return tag, true
@@ -144,6 +147,9 @@ func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 		e.mu.Lock()
 		x, y, z := e.ops.pos(e.ref)
 		e.mu.Unlock()
+		if vx, vz, ok := e.vehicleXZ(); ok {
+			x, z = vx, vz
+		}
 		return vec3Tag(x, y, z), true
 	case "Rotation":
 		if e.ops == nil || e.ops.rot == nil {
@@ -155,6 +161,38 @@ func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 		return nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(yaw), nbt.Float(pitch)}}, true
 	}
 	return nil, false
+}
+
+// vanilla saves a passenger at its vehicle's x and z, and the vehicle itself at its own vehicle's.
+func (e *entitySnapshot) vehicleXZ() (x, z float64, ok bool) {
+	id := e.uuid
+	for range seatDepthLimit {
+		parent := e.srv.seatParent(id)
+		if parent == uuid.Nil {
+			break
+		}
+		var snap *entitySnapshot
+		for _, c := range (worldScope{srv: e.srv}).Entities(command.EntityQuery{UUID: &parent, Dimension: e.dim}) {
+			snap, _ = c.(*entitySnapshot)
+		}
+		if snap == nil {
+			break
+		}
+		x, z, ok, id = snap.pos.X, snap.pos.Z, true, parent
+	}
+	return x, z, ok
+}
+
+func setTagXZ(tag nbt.CompoundTag, x, z float64) {
+	if pos, ok := nbt.Get[nbt.List](tag.Entries(), "Pos"); ok && len(pos.Items) == 3 {
+		tag.Set("Pos", vec3Tag(x, float64(pos.Items[1].(nbt.Double)), z))
+	}
+}
+
+func copyTagXZ(rider, vehicle nbt.CompoundTag) {
+	if pos, ok := nbt.Get[nbt.List](vehicle.Entries(), "Pos"); ok && len(pos.Items) == 3 {
+		setTagXZ(rider, float64(pos.Items[0].(nbt.Double)), float64(pos.Items[2].(nbt.Double)))
+	}
 }
 
 func (e *entitySnapshot) tagAndRiders() (tag nbt.CompoundTag, w *world.World, riders []*mobEntity) {
@@ -189,7 +227,9 @@ func (s *Server) putVehicleRiders(tag nbt.CompoundTag, w *world.World, riders []
 	s.mobsMu.Lock()
 	book := s.herdOf(w).book
 	for _, m := range riders {
-		list.Items = append(list.Items, mobPassengerTag(m, book, commandEntityTag))
+		saved := mobPassengerTag(m, book, commandEntityTag)
+		copyTagXZ(saved, tag)
+		list.Items = append(list.Items, saved)
 	}
 	s.mobsMu.Unlock()
 	tag.Set(passengersKey, list)

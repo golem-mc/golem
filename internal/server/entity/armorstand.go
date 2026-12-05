@@ -183,6 +183,9 @@ func (s *ArmorStand) step(w World, riding bool) []ArmorStandEvent {
 
 	fx, fy, fz, ax, az := s.X, s.Y, s.Z, s.VX, s.VZ
 	if riding || s.NoGravity {
+		if riding && !s.NoGravity {
+			s.VY = -s.attrs.Value(registry.AttributeGravity) * 0.98
+		}
 		s.settleVelocity()
 	} else {
 		slowFalling, lift, levitating := s.travelEffects(&s.FallDistance)

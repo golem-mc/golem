@@ -248,6 +248,9 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 	width, height := m.Dimensions()
 	m.updateFluids(w, NewAABB(m.BlastBox()), height*0.85)
 	if riding {
+		if !m.NoGravity {
+			m.VY = -m.Attributes.Value(registry.AttributeGravity) * 0.98
+		}
 		return out
 	}
 	if m.water.height > 0 {

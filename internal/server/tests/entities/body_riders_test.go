@@ -271,3 +271,53 @@ func TestProjectileBodyRiders(t *testing.T) {
 		}
 	})
 }
+
+func TestRidersSaveAtVehicleXZ(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
+	servertest.HoldTicks(t, srv)
+
+	query := func(t *testing.T, selector, path string) string {
+		t.Helper()
+		got := srv.RunRconLine("data get entity " + selector + " " + path)
+		if len(got) != 1 || got[0].Translate != "commands.data.entity.query" {
+			t.Fatalf("data get %s %s = %v", selector, path, plainFeedback(got))
+		}
+		return got[0].With[1].Plain()
+	}
+	const tnt = `{id:"tnt",fuse:200s,Tags:["r1"]}`
+	const orb = `{id:"experience_orb",Value:1s,Tags:["r2"]}`
+	const item = `{id:"item",Item:{id:"minecraft:stone",count:1},PickupDelay:32767s,Tags:["r1"]}`
+	const stand = `{id:"armor_stand",Tags:["r2"]}`
+	const pigA = `{id:"pig",NoAI:1b,Tags:["r1"]}`
+	const pigB = `{id:"pig",NoAI:1b,Tags:["r2"]}`
+	for _, tc := range []struct {
+		name, vehicle, riders string
+		motion                map[string]string
+	}{
+		{"boat with pigs", "oak_boat", pigA + "," + pigB, nil},
+		{"boat with item and stand", "oak_boat", item + "," + stand, map[string]string{"@e[tag=r2,limit=1]": "-0.0784d"}},
+		{"pig with tnt and orb", "pig", tnt + "," + orb, map[string]string{"@e[tag=r1,limit=1]": "-0.0392d", "@e[tag=r2,limit=1]": "-0.0294d"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv.RunRconLine("kill @e[type=!player]")
+			srv.RunRconLine(fmt.Sprintf(`summon %s 8.5 68 8.5 {NoAI:1b,NoGravity:1b,Tags:["vehicle"],Passengers:[%s]}`, tc.vehicle, tc.riders))
+			servertest.RunTicks(t, srv, 21)
+			for _, selector := range []string{"@e[tag=r1,limit=1]", "@e[tag=r2,limit=1]"} {
+				for path, want := range map[string]string{"Pos[0]": "8.5d", "Pos[2]": "8.5d"} {
+					if got := query(t, selector, path); got != want {
+						t.Errorf("%s %s = %s, want %s", selector, path, got, want)
+					}
+				}
+			}
+			for selector, want := range tc.motion {
+				if got := query(t, selector, "Motion[1]"); got != want {
+					t.Errorf("%s Motion[1] = %s, want %s", selector, got, want)
+				}
+			}
+			if got := query(t, "@e[tag=vehicle,limit=1]", "Passengers[0].Pos[2]"); got != "8.5d" {
+				t.Errorf("Passengers[0].Pos[2] = %s, want 8.5d", got)
+			}
+		})
+	}
+}
