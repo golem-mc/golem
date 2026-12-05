@@ -207,3 +207,21 @@ func TestBastionStartIsSavedWithoutReachingItsOwnChunk(t *testing.T) {
 		t.Fatalf("no bastion start saved in chunk (-27, -10): %v", starts)
 	}
 }
+
+func TestBastionReferencesIgnoreHeight(t *testing.T) {
+	t.Cleanup(func() { ApplyPackWorldgen(PackWorldgen{}) })
+	ApplyPackWorldgen(PackWorldgen{Structures: map[string][]byte{bastionID: []byte(`{
+		"type":"minecraft:jigsaw","biomes":"#minecraft:has_structure/bastion_remnant","step":"surface_structures",
+		"spawn_overrides":{},"start_pool":"minecraft:bastion/starts","size":0,
+		"start_height":{"absolute":300},"max_distance_from_center":80,"use_expansion_hack":false}`)}})
+	g := NewNetherGenerator(0)
+	for _, pos := range [][2]int32{{-27, -10}, {-28, -10}, {-27, -11}} {
+		c := newChunk(pos[0], pos[1])
+		g.saveStructures(c)
+		structures, _ := nbt.Get[nbt.Compound](c.carriedRoot, "structures")
+		refs, _ := nbt.Get[nbt.Compound](structures, "References")
+		if _, ok := refs[bastionID]; !ok {
+			t.Errorf("no bastion reference in chunk %v: %v", pos, refs)
+		}
+	}
+}
