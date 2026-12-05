@@ -17,7 +17,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Take the fixtures lock below s.mu and outside other locks.
 func init() {
 	fixtureTracker.before = func(s *Server, ent *fixtureEntity) { s.stopSeatRiding(ent) }
 	fixtureTracker.leave = func(_ *Server, ent *fixtureEntity) func() {
@@ -26,6 +25,7 @@ func init() {
 	}
 }
 
+// Take the fixtures lock below s.mu and outside other locks.
 type fixtureEntity struct {
 	bodySeat
 	entity.Filing

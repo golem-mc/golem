@@ -46,6 +46,7 @@ var tntTracker = trackedKind[*tntEntity, int]{
 		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
 		it.tnt.SetPos(to.X, to.Y, to.Z)
 		it.tnt.VX, it.tnt.VY, it.tnt.VZ = 0, 0, 0
+		it.usedPortal = true
 	},
 	portal: func(it *tntEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet: func(s *Server, it *tntEntity, to player.Position) {

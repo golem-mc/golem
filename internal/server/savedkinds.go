@@ -325,7 +325,7 @@ func init() {
 	})
 	frames := savedOf(&frameTracker, savedSpec[*frameEntity]{
 		ofTag: frameOfTag, tag: frameTag, show: frameTracker.register,
-		restore: frameTracker.enlistLocked, leave: (*Server).removeFrameCellsLocked,
+		leave: (*Server).removeFrameCellsLocked,
 	})
 	boats := savedOf(&boatTracker, savedSpec[*boatEntity]{
 		ofTag: boatOfTag, tag: boatTag, show: (*Server).registerBoat, keepDead: true, loadsOrigin: true,

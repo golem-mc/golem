@@ -544,3 +544,31 @@ func TestATNTBlockCaughtInABlastPrimesInsteadOfDropping(t *testing.T) {
 		t.Error("the caught block left its own item behind, the drop TntBlock.dropFromExplosion refuses")
 	}
 }
+
+func TestATNTSentByTeleportSparesNetherPortals(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
+	servertest.HoldTicks(t, srv)
+
+	portal, ok := registry.FindState("minecraft:nether_portal", nil)
+	obsidian, ok2 := registry.FindState("minecraft:obsidian", nil)
+	if !ok || !ok2 {
+		t.Fatal("the block registry has no portal or obsidian")
+	}
+	for x := int32(4); x <= 7; x++ {
+		for y := int32(63); y <= 67; y++ {
+			state := portal
+			if x == 4 || x == 7 || y == 63 || y == 67 {
+				state = obsidian
+			}
+			srv.SetBlock(x, y, 0, state)
+		}
+	}
+	srv.SpawnTNT(8.5, 70, 2.5, 20)
+	srv.RunRconLine("tp @e[type=tnt,limit=1] 5.5 64 2.5")
+
+	servertest.RunTicks(t, srv, 25)
+	if got := srv.BlockAt(5, 65, 0); got != portal {
+		t.Fatalf("the blast broke the portal block beside a teleported TNT: state %d, want %d", got, portal)
+	}
+}

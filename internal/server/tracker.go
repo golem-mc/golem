@@ -255,7 +255,12 @@ func (k *trackedKind[B, S]) byID(s *Server, w *world.World, id int32) B {
 func (k *trackedKind[B, S]) unlistLocked(s *Server, b B) {
 	k.unfile(b)
 	l := k.list(s)
-	*l = slices.DeleteFunc(*l, func(o B) bool { return any(o) == any(b) })
+	for i := range slices.Backward(*l) {
+		if any((*l)[i]) == any(b) {
+			*l = slices.Delete(*l, i, i+1)
+			break
+		}
+	}
 	if k.unlisted != nil {
 		k.unlisted(s, b)
 	}
