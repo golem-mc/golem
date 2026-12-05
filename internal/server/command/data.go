@@ -383,14 +383,26 @@ func (t dataTarget) readData(fn func(nbt.CompoundTag)) {
 	}
 }
 
+func (t dataTarget) baseEntry(path nbtPath) (entry nbt.Tag, key string, ok bool) {
+	if t.kind != dataTargetEntity {
+		return nil, "", false
+	}
+	base, isBase := t.entity.(BaseDataTarget)
+	if !isBase {
+		return nil, "", false
+	}
+	key, scoped := path.rootKey()
+	if !scoped || path.hasRootMatch() {
+		return nil, "", false
+	}
+	entry, ok = base.BaseDataTag(key)
+	return entry, key, ok
+}
+
 func (t dataTarget) getTag(path nbtPath) (nbt.Tag, *pathError) {
 	if t.kind == dataTargetEntity {
-		if base, ok := t.entity.(BaseDataTarget); ok {
-			if key, scoped := path.rootKey(); scoped && !path.hasRootMatch() {
-				if entry, ok := base.BaseDataTag(key); ok {
-					return getEntryTag(path, key, entry)
-				}
-			}
+		if entry, key, ok := t.baseEntry(path); ok {
+			return getEntryTag(path, key, entry)
 		}
 		return getSingleTag(path, t.getData())
 	}
@@ -653,14 +665,18 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 			}
 		} else {
 			var sourceRefusal *pathError
-			source.readData(func(data nbt.CompoundTag) {
-				values, sourceRefusal = fromSourcesOf(data, sourcePath)
-				if source.kind == dataTargetStorage || source.kind == dataTargetBlock {
-					for i, value := range values {
-						values[i] = nbt.Snapshot(value)
+			if entry, key, ok := source.baseEntry(sourcePath); ok {
+				values, sourceRefusal = sourcePath.get(nbt.Compound{key: entry})
+			} else {
+				source.readData(func(data nbt.CompoundTag) {
+					values, sourceRefusal = fromSourcesOf(data, sourcePath)
+					if source.kind == dataTargetStorage || source.kind == dataTargetBlock {
+						for i, value := range values {
+							values[i] = nbt.Snapshot(value)
+						}
 					}
-				}
-			})
+				})
+			}
 			if sourceRefusal != nil {
 				return 0, refuse(src, sourceRefusal.key, tagTexts(sourceRefusal)...)
 			}

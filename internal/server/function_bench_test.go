@@ -14,30 +14,33 @@ import (
 
 func BenchmarkFunctionLines(b *testing.B) {
 	lines := map[string]string{
-		"score":                        "scoreboard players add #c x 1",
-		"execute_if_score":             "execute if score #c x matches 1.. run scoreboard players add #c x 1",
-		"execute_as_tp":                "execute as @e[type=marker,tag=t] at @s run tp @s ~ ~ ~",
-		"execute_as_tellraw_score":     `execute as @e[type=marker,tag=t] run tellraw @a {"score":{"name":"@s","objective":"x"}}`,
-		"execute_as_score":             "execute as @e[type=marker,tag=t] at @s run scoreboard players add @s x 1",
-		"execute_if_block_tag":         "execute as @e[type=marker,tag=t] at @s if block ~ ~-1 ~ #minecraft:dirt run scoreboard players add @s x 1",
-		"execute_as_positioned_local":  "execute as @e[type=marker,tag=t] at @s positioned ^ ^ ^0.25 if block ~ ~ ~ air run scoreboard players add @s x 1",
-		"execute_as_particle":          "execute as @e[type=marker,tag=t] at @s run particle minecraft:dust{color:[1.0,0.0,0.0],scale:1.0} ~ ~1 ~ 0 0 0 0 1",
-		"execute_as_store_data":        "execute as @e[type=marker,tag=t] store result score @s x run data get entity @s Pos[0]",
-		"execute_as_store_marker_data": "execute as @e[type=marker,tag=t] store result entity @s data.v int 1 run scoreboard players get #c x",
-		"execute_as_store_rotation":    "execute as @e[type=marker,tag=t] store result score @s x run data get entity @s Rotation[0]",
-		"execute_as_players_pos":       "execute as @a store result score @s x run data get entity @s Pos[1]",
-		"execute_as_merge_display":     "execute as @e[type=item_display,tag=t] run data merge entity @s {transformation:{translation:[0f,1f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]},start_interpolation:0,interpolation_duration:2}",
-		"macro_call":                   `execute as @e[type=marker,tag=t] run function zz:m {x:1,o:"x"}`,
-		"execute_as_setblock_toggle":   "execute as @e[type=marker,tag=t] at @s run setblock ~ ~3 ~ stone\nexecute as @e[type=marker,tag=t] at @s run setblock ~ ~3 ~ air",
-		"execute_as_if_items":          "execute as @e[type=armor_stand,tag=t] if items entity @s armor.head minecraft:diamond_helmet run scoreboard players add @s x 1",
-		"execute_as_players_if_items":  "execute as @a if items entity @s container.* minecraft:stone run scoreboard players add @s x 1",
-		"execute_if_items_block":       "execute if items block 0 -50 0 container.* minecraft:diamond run scoreboard players add #c x 1",
-		"tellraw_players":              `tellraw @a {"text":"hi"}`,
-		"xp_add_players":               "xp add @a 1 points",
-		"item_replace_players":         "item replace entity @a weapon.mainhand with stone",
-		"summon_kill":                  "summon marker ~ ~ ~ {Tags:[\"z\"]}\nkill @e[type=marker,tag=z]",
+		"score":                         "scoreboard players add #c x 1",
+		"execute_if_score":              "execute if score #c x matches 1.. run scoreboard players add #c x 1",
+		"execute_as_tp":                 "execute as @e[type=marker,tag=t] at @s run tp @s ~ ~ ~",
+		"execute_as_tellraw_score":      `execute as @e[type=marker,tag=t] run tellraw @a {"score":{"name":"@s","objective":"x"}}`,
+		"execute_as_score":              "execute as @e[type=marker,tag=t] at @s run scoreboard players add @s x 1",
+		"execute_if_block_tag":          "execute as @e[type=marker,tag=t] at @s if block ~ ~-1 ~ #minecraft:dirt run scoreboard players add @s x 1",
+		"execute_as_positioned_local":   "execute as @e[type=marker,tag=t] at @s positioned ^ ^ ^0.25 if block ~ ~ ~ air run scoreboard players add @s x 1",
+		"execute_as_particle":           "execute as @e[type=marker,tag=t] at @s run particle minecraft:dust{color:[1.0,0.0,0.0],scale:1.0} ~ ~1 ~ 0 0 0 0 1",
+		"execute_as_store_data":         "execute as @e[type=marker,tag=t] store result score @s x run data get entity @s Pos[0]",
+		"execute_as_store_marker_data":  "execute as @e[type=marker,tag=t] store result entity @s data.v int 1 run scoreboard players get #c x",
+		"execute_as_get_marker_data":    "execute as @e[type=marker,tag=t] store result score @s x run data get entity @s data.x",
+		"execute_as_modify_from_marker": "execute as @e[type=marker,tag=t] run data modify storage zz:s v set from entity @s data.x",
+		"execute_as_nbt_marker_data":    "execute as @e[type=marker,tag=t,nbt={data:{x:1}}] run scoreboard players add @s x 1",
+		"execute_as_store_rotation":     "execute as @e[type=marker,tag=t] store result score @s x run data get entity @s Rotation[0]",
+		"execute_as_players_pos":        "execute as @a store result score @s x run data get entity @s Pos[1]",
+		"execute_as_merge_display":      "execute as @e[type=item_display,tag=t] run data merge entity @s {transformation:{translation:[0f,1f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]},start_interpolation:0,interpolation_duration:2}",
+		"macro_call":                    `execute as @e[type=marker,tag=t] run function zz:m {x:1,o:"x"}`,
+		"execute_as_setblock_toggle":    "execute as @e[type=marker,tag=t] at @s run setblock ~ ~3 ~ stone\nexecute as @e[type=marker,tag=t] at @s run setblock ~ ~3 ~ air",
+		"execute_as_if_items":           "execute as @e[type=armor_stand,tag=t] if items entity @s armor.head minecraft:diamond_helmet run scoreboard players add @s x 1",
+		"execute_as_players_if_items":   "execute as @a if items entity @s container.* minecraft:stone run scoreboard players add @s x 1",
+		"execute_if_items_block":        "execute if items block 0 -50 0 container.* minecraft:diamond run scoreboard players add #c x 1",
+		"tellraw_players":               `tellraw @a {"text":"hi"}`,
+		"xp_add_players":                "xp add @a 1 points",
+		"item_replace_players":          "item replace entity @a weapon.mainhand with stone",
+		"summon_kill":                   "summon marker ~ ~ ~ {Tags:[\"z\"]}\nkill @e[type=marker,tag=z]",
 	}
-	for _, name := range []string{"score", "execute_if_score", "execute_as_tp", "execute_as_score", "execute_as_tellraw_score", "execute_as_positioned_local", "execute_as_particle", "execute_as_store_data", "execute_as_store_marker_data", "execute_as_store_rotation", "execute_as_players_pos", "execute_as_merge_display", "execute_if_block_tag", "execute_as_if_items", "execute_as_players_if_items", "execute_if_items_block", "execute_as_setblock_toggle", "summon_kill", "macro_call", "xp_add_players", "item_replace_players", "tellraw_players"} {
+	for _, name := range []string{"score", "execute_if_score", "execute_as_tp", "execute_as_score", "execute_as_tellraw_score", "execute_as_positioned_local", "execute_as_particle", "execute_as_store_data", "execute_as_store_marker_data", "execute_as_store_rotation", "execute_as_get_marker_data", "execute_as_modify_from_marker", "execute_as_nbt_marker_data", "execute_as_players_pos", "execute_as_merge_display", "execute_if_block_tag", "execute_as_if_items", "execute_as_players_if_items", "execute_if_items_block", "execute_as_setblock_toggle", "summon_kill", "macro_call", "xp_add_players", "item_replace_players", "tellraw_players"} {
 		b.Run(name, func(b *testing.B) {
 			s, w := newTrackerBenchServer(b)
 			s.mu.Lock()
@@ -89,7 +92,7 @@ func BenchmarkFunctionLines(b *testing.B) {
 				s.RunRconLine("item replace entity @e[type=armor_stand] armor.head with diamond_helmet")
 			} else if strings.HasPrefix(name, "execute_as") || name == "execute_if_block_tag" || name == "macro_call" {
 				for i := range 20 {
-					s.RunRconLine(fmt.Sprintf("summon marker %d -60 0 {Tags:[\"t\"]}", i))
+					s.RunRconLine(fmt.Sprintf("summon marker %d -60 0 {Tags:[\"t\"],data:{x:1,o:\"x\",l:[1,2,3]}}", i))
 				}
 			}
 			if name == "execute_as_players_if_items" {

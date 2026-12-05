@@ -16,6 +16,8 @@ type entityOps struct {
 
 	rot func(any) (yaw, pitch float32)
 
+	data func(any) (nbt.Tag, bool)
+
 	view  func(*Server, any) snapView
 	cross func(*Server, any, *dimension, command.Move) crossing
 
@@ -66,6 +68,11 @@ func withPos[E any](ops entityOps, pos func(E) (x, y, z float64)) entityOps {
 	return ops
 }
 
+func withData[E any](ops entityOps, data func(E) (nbt.Tag, bool)) entityOps {
+	ops.data = func(ref any) (nbt.Tag, bool) { return data(ref.(E)) }
+	return ops
+}
+
 func entityOpsFor[E any, T nbt.CompoundTag](tag func(E) T, kill func(*Server, E)) entityOps {
 	return entityOps{
 		tag:  func(ref any) nbt.CompoundTag { return tag(ref.(E)) },
@@ -103,7 +110,10 @@ var (
 	paintingEntityOps   = withTeleport(withCross(withView(entityOpsFor(entityDataWriter(paintingTagAs), paintingTracker.kill), paintingView), paintingTracker.cross), teleportTo(&paintingTracker))
 	frameEntityOps      = withTeleport(withCross(withView(entityOpsFor(entityDataWriter(frameTagAs), frameTracker.kill), frameView), frameTracker.cross), teleportTo(&frameTracker))
 	endCrystalEntityOps = withTeleport(withCross(withView(withRot(withPos(entityOpsFor(entityDataWriter(endCrystalTagAs), (*Server).killEndCrystal), func(c *endCrystalEntity) (x, y, z float64) { return c.crystal.X, c.crystal.Y, c.crystal.Z }), func(c *endCrystalEntity) (yaw, pitch float32) { return c.look.yaw, c.look.pitch }), endCrystalView), endCrystalTracker.cross), teleportTo(&endCrystalTracker))
-	fixtureEntityOps    = withTeleport(withCross(withView(withRot(withPos(entityOpsFor(entityDataWriter(fixtureTagAs), fixtureTracker.kill), func(f *fixtureEntity) (x, y, z float64) { return f.x, f.y, f.z }), func(f *fixtureEntity) (yaw, pitch float32) { return f.yaw, f.pitch }), fixtureView), (*Server).crossFixture), func(s *Server, b *fixtureEntity, m command.Move, _ string) { s.teleportFixture(b, m.Pos) })
+	fixtureEntityOps    = withTeleport(withCross(withView(withData(withRot(withPos(entityOpsFor(entityDataWriter(fixtureTagAs), fixtureTracker.kill), func(f *fixtureEntity) (x, y, z float64) { return f.x, f.y, f.z }), func(f *fixtureEntity) (yaw, pitch float32) { return f.yaw, f.pitch }), func(f *fixtureEntity) (nbt.Tag, bool) {
+		data, ok := f.tag["data"]
+		return data, ok
+	}), fixtureView), (*Server).crossFixture), func(s *Server, b *fixtureEntity, m command.Move, _ string) { s.teleportFixture(b, m.Pos) })
 )
 
 func init() {

@@ -165,8 +165,21 @@ func selectorFilter(f commandsyntax.Filter, currentEntity bool) func(Entity) boo
 	case commandsyntax.FilterNBT:
 		return func(e Entity) bool {
 			var data nbt.CompoundTag
-			if tagged, ok := e.(DataTarget); ok {
-				data, _ = tagged.DataTag()
+			if base, ok := e.(BaseDataTarget); ok && len(f.Pattern) > 0 {
+				data = nbt.Compound{}
+				for key := range f.Pattern {
+					entry, ok := base.BaseDataTag(key)
+					if !ok {
+						data = nil
+						break
+					}
+					data.Set(key, entry)
+				}
+			}
+			if data == nil {
+				if tagged, ok := e.(DataTarget); ok {
+					data, _ = tagged.DataTag()
+				}
 			}
 			return tagsMatchPattern(f.Pattern, data) != f.Invert
 		}
