@@ -4125,6 +4125,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		}
 		m.cube.wasOnGround = m.OnGround
 	}
+	events = m.powderSnowContact(w, scan, events)
 	events = m.berryBushContact(w, scan, seated, m.X-startX, m.Z-startZ, events)
 	events = m.bubbleColumnContact(w, scan, startX, startY, startZ, events)
 	events = m.pushStep(w, players, others, events)
