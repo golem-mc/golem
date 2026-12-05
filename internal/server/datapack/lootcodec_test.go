@@ -188,6 +188,8 @@ func TestDecodeLootTableRefusesWhatItDoesNotKnow(t *testing.T) {
 	for name, body := range map[string]string{
 		"syntax":         `{"pools":[`,
 		"unknown item":   `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:nope"}]}]}`,
+		"air item":       `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:air"}]}]}`,
+		"air set_item":   `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:stick","functions":[{"function":"minecraft:set_item","item":"minecraft:air"}]}]}]}`,
 		"unknown entry":  `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:mystery"}]}]}`,
 		"unknown cond":   `{"pools":[{"rolls":1,"entries":[],"condition":{"type":"minecraft:time_check"}}]}`,
 		"refused func":   `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:stick","functions":[{"function":"minecraft:set_book_cover","generation":4}]}]}]}`,
@@ -204,6 +206,16 @@ func TestDecodeLootTableRefusesWhatItDoesNotKnow(t *testing.T) {
 	tag, ok := table.Pools[0].Entries[0].(registry.LootTag)
 	if !ok || len(tag.Items) == 0 || !tag.Expand || tag.Weight != 1 {
 		t.Errorf("tag entry = %#v, want the logs of the tag, expanded, weight 1", table.Pools[0].Entries[0])
+	}
+}
+
+func TestDecodeLootTagEntryKeepsQualityWithItems(t *testing.T) {
+	table, err := DecodeLootTable(nil, []byte(`{"pools":[{"rolls":1,"entries":[{"type":"tag","items":"#minecraft:logs","expand":true,"quality":3}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tag, ok := table.Pools[0].Entries[0].(registry.LootTag); !ok || tag.Quality != 3 {
+		t.Errorf("tag entry = %#v, want quality 3", table.Pools[0].Entries[0])
 	}
 }
 
