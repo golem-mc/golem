@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -128,8 +129,8 @@ func bedFloorTop(state uint16) float64 {
 
 func facingAngle(dir [2]int32, yaw float32) bool {
 	rad := yaw * (float32(math.Pi) / 180)
-	lookX := -world.MthSin(float64(rad))
-	lookZ := world.MthCos(float64(rad))
+	lookX := -levelgen.MthSin(float64(rad))
+	lookZ := levelgen.MthCos(float64(rad))
 	return float32(dir[0])*lookX+float32(dir[1])*lookZ > 0
 }
 

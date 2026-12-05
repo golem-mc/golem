@@ -1,7 +1,6 @@
 package world
 
 import (
-	"math"
 	"testing"
 )
 
@@ -77,29 +76,5 @@ func TestBlocksInReadsWhatBlockAtReads(t *testing.T) {
 	}
 	if i != len(got) {
 		t.Fatalf("BlocksIn read %d cells, want %d", len(got), i)
-	}
-}
-
-func assertBlocksInMatchesBlockAt(t *testing.T, w *World, box [6]int32) {
-	t.Helper()
-	nx, ny, nz := int(box[3]-box[0]+1), int(box[4]-box[1]+1), int(box[5]-box[2]+1)
-	buf := make([]uint16, nx*ny*nz+1)
-	for i := range buf {
-		buf[i] = math.MaxUint16
-	}
-	got := w.BlocksIn(box[0], box[1], box[2], box[3], box[4], box[5], buf[:1])
-	if len(got) != len(buf)-1 || &got[0] != &buf[0] || buf[len(buf)-1] != math.MaxUint16 {
-		t.Fatal("BlocksIn did not reuse the buffer within the box's length")
-	}
-	for dx := range nx {
-		for dy := range ny {
-			for dz := range nz {
-				x, y, z := box[0]+int32(dx), box[1]+int32(dy), box[2]+int32(dz)
-				i := (dx*ny+dy)*nz + dz
-				if want := w.BlockAt(x, y, z); got[i] != want {
-					t.Fatalf("BlocksIn at (%d,%d,%d) = %d, BlockAt = %d", x, y, z, got[i], want)
-				}
-			}
-		}
 	}
 }

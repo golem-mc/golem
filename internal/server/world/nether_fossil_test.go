@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/nbt"
-	"github.com/golem-mc/golem/registry"
 )
 
 // netherFossilRanges are the chunk ranges testdata/nether_fossils.txt and the
@@ -140,43 +139,5 @@ func TestNetherFossilDataFromArchive(t *testing.T) {
 		if tpl == nil || len(tpl.Palettes) == 0 {
 			t.Errorf("template %d is empty", i+1)
 		}
-	}
-}
-
-// firstFossil scans the cells from (0, -44) for a fossil that exists.
-func firstFossil(t *testing.T, g *NetherGenerator, ok func(*fossilStart) bool) *fossilStart {
-	t.Helper()
-	for gz := int32(-44); gz <= -36; gz++ {
-		for gx := int32(0); gx <= 12; gx++ {
-			if s := g.fossil.at(g, gx, gz); s != nil && g.resolved(s) && ok(s) {
-				return s
-			}
-		}
-	}
-	t.Fatal("no fossil in range")
-	return nil
-}
-
-func checkFossilWritten(t *testing.T, r *decorRegion, s *fossilStart, chunk jbox) {
-	t.Helper()
-	tpl := netherFossils().templates[s.template]
-	checked := 0
-	for _, blk := range tpl.Palettes[0] {
-		switch registry.BlockOf(blk.State).Name() {
-		case "minecraft:air", "minecraft:structure_block":
-			continue
-		}
-		tx, ty, tz := TransformTemplatePos(blk.Pos[0], blk.Pos[1], blk.Pos[2], MirrorNone, s.rotation)
-		x, y, z := tx+s.pos[0], ty+s.pos[1], tz+s.pos[2]
-		if x < chunk.minX || x > chunk.maxX || z < chunk.minZ || z > chunk.maxZ {
-			continue
-		}
-		checked++
-		if got, want := r.get(x, y, z), RotateState(blk.State, s.rotation); got != want {
-			t.Fatalf("block (%d, %d, %d) is %d, want %d", x, y, z, got, want)
-		}
-	}
-	if checked == 0 {
-		t.Fatal("no block of the last fossil in the chunk")
 	}
 }

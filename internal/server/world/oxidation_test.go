@@ -134,8 +134,3 @@ func TestACopperDoorOnlyRollsOnItsLowerHalf(t *testing.T) {
 		t.Errorf("the upper half reached %v, want its own half and properties", props)
 	}
 }
-
-// watchingChests is a CopperChestViewers stub answering from a set of cells.
-type watchingChests map[[3]int32]bool
-
-func (v watchingChests) ChestViewed(x, y, z int32) bool { return v[[3]int32{x, y, z}] }

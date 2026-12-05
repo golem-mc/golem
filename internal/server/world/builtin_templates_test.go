@@ -22,16 +22,3 @@ func TestBuiltinTemplateArchives(t *testing.T) {
 		})
 	}
 }
-
-type templateStoreFiles map[string][]byte
-
-func (f templateStoreFiles) ReadTemplate(id string) ([]byte, bool, error) {
-	data, ok := f[id]
-	return data, ok, nil
-}
-
-func (f templateStoreFiles) ListTemplates() []string { return nil }
-func (f templateStoreFiles) WriteTemplate(id string, data []byte) error {
-	f[id] = data
-	return nil
-}

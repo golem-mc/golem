@@ -1,8 +1,6 @@
 package world
 
 import (
-	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/nbt"
@@ -46,25 +44,4 @@ func TestSaveChunkEntitiesStampedDropsAnOlderRead(t *testing.T) {
 	if id := savedEntityID(t, w, pos); id != "minecraft:cow" {
 		t.Errorf("the file holds %q, want the newer read's minecraft:cow", id)
 	}
-}
-
-// parkedInEntityWrite reports whether a goroutine is asleep on a mutex inside
-// SaveChunkEntitiesStamped. The test holds cw.mu itself, so TryLock would
-// fail whether or not the writer reached it; the goroutine's state says it
-// did.
-func parkedInEntityWrite() bool {
-	buf := make([]byte, 1<<20)
-	for len(buf) < 1<<26 {
-		n := runtime.Stack(buf, true)
-		if n < len(buf) {
-			for g := range strings.SplitSeq(string(buf[:n]), "\n\n") {
-				if strings.Contains(g, "[sync.Mutex.Lock") && strings.Contains(g, "SaveChunkEntitiesStamped") {
-					return true
-				}
-			}
-			return false
-		}
-		buf = make([]byte, 2*len(buf))
-	}
-	return false
 }

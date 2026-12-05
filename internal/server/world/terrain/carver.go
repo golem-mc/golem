@@ -274,7 +274,7 @@ func (c *caveCarver) getThickness(r *carverRandom) float32 {
 // createRoom marks a room's single ellipsoid, offset one block east.
 // vanilla: CaveWorldCarver.createRoom
 func (c *caveCarver) createRoom(chunkX, chunkZ int32, x, y, z float64, thickness float32, yScale float64, out *CarvingMask, skip func(xd, yd, zd float64, y int32) bool) {
-	horizontalRadius := 1.5 + float64(float32(mthSin(1.5707963705062866)*thickness))
+	horizontalRadius := 1.5 + float64(float32(levelgen.MthSin(1.5707963705062866)*thickness))
 	carveEllipsoid(chunkX, chunkZ, x+1, y, z, horizontalRadius, horizontalRadius*yScale, out, skip)
 }
 
@@ -288,12 +288,12 @@ func (c *caveCarver) createTunnel(chunkX, chunkZ int32, tunnelSeed int64, x, y, 
 	var yRota, xRota float32
 	for currentStep := step; currentStep < dist; currentStep++ {
 		angle := float32(math.Pi) * float32(currentStep) / float32(dist)
-		horizontalRadius := 1.5 + float64(float32(mthSin(float64(angle))*thickness))
+		horizontalRadius := 1.5 + float64(float32(levelgen.MthSin(float64(angle))*thickness))
 		verticalRadius := horizontalRadius * yScale
-		cosX := mthCos(float64(verticalRotation))
-		x += float64(float32(mthCos(float64(horizontalRotation)) * cosX))
-		y += float64(mthSin(float64(verticalRotation)))
-		z += float64(float32(mthSin(float64(horizontalRotation)) * cosX))
+		cosX := levelgen.MthCos(float64(verticalRotation))
+		x += float64(float32(levelgen.MthCos(float64(horizontalRotation)) * cosX))
+		y += float64(levelgen.MthSin(float64(verticalRotation)))
+		z += float64(float32(levelgen.MthSin(float64(horizontalRotation)) * cosX))
 		if steep {
 			verticalRotation *= 0.92
 		} else {
@@ -370,15 +370,15 @@ func (c *canyonCarver) doCarve(g carveRange, chunkX, chunkZ int32, tunnelSeed in
 	}
 	var yRota, xRota float32
 	for currentStep := range distance {
-		horizontalRadius := 1.5 + float64(float32(mthSin(float64(float32(currentStep)*float32(math.Pi)/float32(distance)))*thickness))
+		horizontalRadius := 1.5 + float64(float32(levelgen.MthSin(float64(float32(currentStep)*float32(math.Pi)/float32(distance)))*thickness))
 		verticalRadius := horizontalRadius * yScale
 		horizontalRadius *= float64(c.horizontalRadiusFactor(r))
 		verticalRadius = c.updateVerticalRadius(r, verticalRadius, distance, currentStep)
-		xc := mthCos(float64(verticalRotation))
-		xs := mthSin(float64(verticalRotation))
-		x += float64(float32(mthCos(float64(horizontalRotation)) * xc))
+		xc := levelgen.MthCos(float64(verticalRotation))
+		xs := levelgen.MthSin(float64(verticalRotation))
+		x += float64(float32(levelgen.MthCos(float64(horizontalRotation)) * xc))
 		y += float64(xs)
-		z += float64(float32(mthSin(float64(horizontalRotation)) * xc))
+		z += float64(float32(levelgen.MthSin(float64(horizontalRotation)) * xc))
 		verticalRotation *= 0.7
 		verticalRotation += float32(xRota * 0.05)
 		horizontalRotation += float32(yRota * 0.05)
@@ -420,26 +420,3 @@ func (c *canyonCarver) updateVerticalRadius(r *carverRandom, verticalRadius floa
 	jitter := float32(r.NextFloat()*(1-0.75)) + 0.75
 	return float64(float64(factor)*verticalRadius) * float64(jitter)
 }
-
-// mthSin reads vanilla's 65536-entry sine table. vanilla: Mth.sin
-func mthSin(v float64) float32 {
-	return sinTableEntry(int64(float64(v*10430.378350470453)) & 0xFFFF)
-}
-
-// mthCos is mthSin a quarter turn on. vanilla: Mth.cos
-func mthCos(v float64) float32 {
-	return sinTableEntry(int64(float64(v*10430.378350470453)+16384) & 0xFFFF)
-}
-
-// sinTableEntry is entry i of Mth.SIN, which holds float sines.
-func sinTableEntry(i int64) float32 { return sinTable()[i] }
-
-// sinTable is built on first use; 256 KiB is too much for every importer's
-// start-up.
-var sinTable = sync.OnceValue(func() *[65536]float32 {
-	var t [65536]float32
-	for i := range t {
-		t[i] = float32(math.Sin(float64(i) / 10430.378350470453))
-	}
-	return &t
-})

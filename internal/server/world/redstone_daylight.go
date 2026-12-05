@@ -1,6 +1,7 @@
 package world
 
 import (
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 
 	"github.com/golem-mc/golem/registry"
@@ -30,7 +31,7 @@ func daylightPower(effective int, inverted bool, sunDegrees float32) int {
 			offset = float32(math.Pi) * 2
 		}
 		sunAngle += (offset - sunAngle) * 0.2
-		target = javaRound(float32(target) * MthCos(float64(sunAngle)))
+		target = javaRound(float32(target) * levelgen.MthCos(float64(sunAngle)))
 	}
 	return min(max(target, 0), 15)
 }

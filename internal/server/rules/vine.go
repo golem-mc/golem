@@ -1,10 +1,10 @@
 package rules
 
 import (
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/blocklogic"
-	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -74,8 +74,8 @@ func orderedByNearest(yaw, pitch float32) [6]int {
 	rad := pi / 180
 	p := pitch * rad
 	yw := -yaw * rad
-	pitchSin, pitchCos := world.MthSin(float64(p)), world.MthCos(float64(p))
-	yawSin, yawCos := world.MthSin(float64(yw)), world.MthCos(float64(yw))
+	pitchSin, pitchCos := levelgen.MthSin(float64(p)), levelgen.MthCos(float64(p))
+	yawSin, yawCos := levelgen.MthSin(float64(yw)), levelgen.MthCos(float64(yw))
 	xPos, yPos, zPos := yawSin > 0, pitchSin < 0, yawCos > 0
 	xYaw, yMag, zYaw := yawSin, pitchSin, yawCos
 	if !xPos {

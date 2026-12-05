@@ -1,10 +1,10 @@
 package entity
 
 import (
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/rules"
-	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -668,7 +668,7 @@ func (m *Minecart) PushFrom(x, z float64, other *Minecart) (bx, bz float64) {
 func (m *Minecart) pushOtherMinecart(other *Minecart, xa, za float64) {
 	dirX, dirZ := normalizeXZ(other.X-m.X, other.Z-m.Z)
 	rad := float64(m.Yaw * (float32(math.Pi) / 180))
-	faceX, faceZ := normalizeXZ(float64(world.MthCos(rad)), float64(world.MthSin(rad)))
+	faceX, faceZ := normalizeXZ(float64(levelgen.MthCos(rad)), float64(levelgen.MthSin(rad)))
 	if math.Abs(dirX*faceX+dirZ*faceZ) < cartFacingDot {
 		return
 	}

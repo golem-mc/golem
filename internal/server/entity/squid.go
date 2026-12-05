@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -177,8 +178,8 @@ func (m *Mob) SquidInk(directions *[30][3]float32) (x, y, z float64) {
 	const toRadians = float32(math.Pi) / 180
 	pitch := float64(m.squid.oldPitch * toRadians)
 	yaw := float64(-m.squid.oldYaw * toRadians)
-	sp, cp := float64(world.MthSin(pitch)), float64(world.MthCos(pitch))
-	sy, cy := float64(world.MthSin(yaw)), float64(world.MthCos(yaw))
+	sp, cp := float64(levelgen.MthSin(pitch)), float64(levelgen.MthCos(pitch))
+	sy, cy := float64(levelgen.MthSin(yaw)), float64(levelgen.MthCos(yaw))
 
 	scale := float32(0.3)
 	if m.IsBaby() {

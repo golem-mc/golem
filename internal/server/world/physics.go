@@ -2391,12 +2391,6 @@ func (c *spreadContext) init(w fluidSpreadReader, x, y, z int32, kind fluidKind,
 	c.holdFlags = holdFlags
 }
 
-func newSpreadContext(w fluidSpreadReader, x, y, z int32, kind fluidKind) spreadContext {
-	var c spreadContext
-	c.init(w, x, y, z, kind, currentFluidHoldFlags())
-	return c
-}
-
 // loadChunk resolves one chunk in the 2x2 quadrant and snapshots its block
 // storage at y and y-1.
 func (c *spreadContext) loadChunk(q uint, cx, cz int32) {
@@ -2424,15 +2418,6 @@ func (c *spreadContext) loadChunk(q uint, cx, cz int32) {
 // to inline on the slope search's hot path.
 func (c *spreadContext) quadrant(x, z int32) uint {
 	return uint((x>>4-c.cx0)|(z>>4-c.cz0)<<1) & 3
-}
-
-// index maps a position to its cell, or reports it outside the square.
-func (c *spreadContext) index(x, z int32) (int, bool) {
-	dx, dz := x-c.ox+spreadReach, z-c.oz+spreadReach
-	if uint32(dx) >= spreadSide || uint32(dz) >= spreadSide {
-		return 0, false
-	}
-	return int(dz)*spreadSide + int(dx), true
 }
 
 const (
@@ -2498,38 +2483,6 @@ func (c *spreadContext) seed(i int, state uint16) {
 	c.lastState = state
 	c.lastFlags = flags
 	c.flags[i] = flags
-}
-
-// cell reads a cached state and its slope-search classification.
-func (c *spreadContext) cell(x, z int32) (state uint16, flags uint8) {
-	i, ok := c.index(x, z)
-	if !ok {
-		state = c.w.BlockAt(x, c.y, z)
-		return state, c.cellFlags(state)
-	}
-	if c.flags[i]&cellKnown == 0 {
-		c.load(i)
-	}
-	return c.states[i], c.flags[i] & (cellEnterable | cellEmptyShape | cellFullShape)
-}
-
-// state reads a cached block state of the plane.
-func (c *spreadContext) state(x, z int32) uint16 {
-	state, _ := c.cell(x, z)
-	return state
-}
-
-// isHole reports, cached, whether a cell hangs over ground the fluid would pour
-// through.
-func (c *spreadContext) isHole(x, z int32) bool {
-	i, ok := c.index(x, z)
-	if !ok {
-		return isWaterHole(c.state(x, z), c.w.BlockAt(x, c.y-1, z), c.flowingType, c.holdFlags)
-	}
-	if c.flags[i]&cellKnown == 0 {
-		c.load(i)
-	}
-	return c.holeAt(i)
 }
 
 // holeAt caches whether a seeded cell hangs over a hole, resolving its chunk

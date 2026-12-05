@@ -90,12 +90,6 @@ func (r *cellReader) cell(qx, qy, qz int32) terrain.OverworldBiome {
 	return r.cells[qx&3][qy+16][qz&3]
 }
 
-// biomeAt is the biome a block reads. vanilla: BiomeManager.getBiome
-func (g *OverworldGenerator) biomeAt(x, y, z int32) terrain.OverworldBiome {
-	qx, qy, qz := levelgen.ZoomedQuart(g.zoomSeed, x, y, z)
-	return (&cellReader{g: g}).cell(qx, qy, qz)
-}
-
 // temperatureAt is a biome's height-adjusted temperature at a block.
 func (g *OverworldGenerator) temperatureAt(b terrain.OverworldBiome, x, y, z int32) float32 {
 	return heightAdjustedTemperature(g.SeaLevel(), x, y, z, g.biomeClimates[b])

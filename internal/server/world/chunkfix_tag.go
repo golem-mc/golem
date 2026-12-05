@@ -22,13 +22,6 @@ const (
 	hideUpgrades     = 128
 )
 
-// tagComponentized are the "tag" keys componentizeTag moves; any other key of
-// a stack's tag lands in minecraft:custom_data.
-var tagComponentized = []string{
-	"HideFlags", "Damage", "RepairCost", "CustomModelData", "BlockStateTag", "EntityTag",
-	"Unbreakable", "Enchantments", "StoredEnchantments", "display", "AttributeModifiers",
-}
-
 // legacyItemEntities are the entities an item's id-less EntityTag describes.
 // vanilla: V705.ITEM_TO_ENTITY
 var legacyItemEntities = map[string]string{

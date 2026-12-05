@@ -301,17 +301,6 @@ func biomeCell(x, y, z int32) int {
 	return int(y>>2<<4 | z>>2<<2 | x>>2)
 }
 
-// quartBiome is the biome cell of quart (lqx, qy, lqz): lqx and lqz chunk-local
-// in 0..3, qy a world quart inside the world. It skips BiomeAt's range checks.
-func (c *Chunk) quartBiome(lqx, qy, lqz int32) int32 {
-	local := qy - worldMinY>>2
-	s := &c.sections[local>>2]
-	if s.biomes == nil {
-		return s.biome
-	}
-	return s.biomes[(local&3)<<4|lqz<<2|lqx]
-}
-
 // contains reports whether a Y coordinate is inside the world.
 func contains(y int32) bool {
 	return y >= worldMinY && y < worldMinY+worldHeight
@@ -455,15 +444,6 @@ func (c *Chunk) SetCellBiome(x, y, z int32, biome int32) {
 func (s *section) at(i int) uint16 {
 	if b := s.blocks.Load(); b != nil {
 		return b.get(i)
-	}
-	return s.fill
-}
-
-// load is at for a reader holding no lock on a shared chunk, whose fill no
-// longer changes.
-func (s *section) load(i int) uint16 {
-	if b := s.blocks.Load(); b != nil {
-		return b.load(i)
 	}
 	return s.fill
 }

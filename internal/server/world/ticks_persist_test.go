@@ -214,33 +214,6 @@ func TestPistonEventBookingTakesUnloadsFirst(t *testing.T) {
 	}
 }
 
-// fallsAfterReload removes the hold of a stalactite at (x, y, z), saves and
-// reloads the world and returns how many stalactites fall within 10 ticks.
-func fallsAfterReload(t *testing.T, waterlogged bool) int {
-	t.Helper()
-	w, p, dir := newSavedWorld(t)
-	stone := w.BlockAt(0, GroundLevel-1, 0)
-	state, ok := registry.FindState("minecraft:pointed_dripstone", map[string]string{
-		"vertical_direction": "down", "thickness": "tip", "waterlogged": map[bool]string{false: "false", true: "true"}[waterlogged],
-	})
-	if !ok {
-		t.Fatal("no stalactite state")
-	}
-	setBlock(t, w, p, 8, GroundLevel+2, 0, stone)
-	setBlock(t, w, p, 8, GroundLevel+1, 0, state)
-	setBlock(t, w, p, 8, GroundLevel+2, 0, airState)
-	if !p.fallBooked[blockKey{8, GroundLevel + 1, 0}] {
-		t.Fatal("setup: no fall booked")
-	}
-	_, p2 := reopenWorld(t, w, dir)
-	falls := 0
-	for clock := int64(1); clock <= 10; clock++ {
-		_, f, _, _ := p2.Tick(clock)
-		falls += len(f)
-	}
-	return falls
-}
-
 // BenchmarkChunkTicksDistant saves one chunk while n ticks wait in other
 // chunks. "warm" repeats the save of an unchanged heap; "mutated" changes the
 // heap before each of three consecutive saves, so the first scan and the

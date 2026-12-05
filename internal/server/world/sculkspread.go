@@ -27,8 +27,6 @@ const (
 	sculkChargeEvent = 3006
 	// vanilla: SculkSpreader.ChargeCursor.MAX_WORLDGEN_SPREAD
 	sculkGenReach = 12
-
-	sculkCatalyst = "minecraft:sculk_catalyst"
 )
 
 // sculkTuning is what differs between SculkSpreader's two factories.

@@ -102,13 +102,6 @@ func (g *NetherGenerator) Generate(c *Chunk) {
 	g.decorateNether(c)
 }
 
-// shapeTerrain builds the chunk up to its features: noise fill, biomes,
-// surface.
-// vanilla: NoiseBasedChunkGenerator.buildTerrain
-func (g *NetherGenerator) shapeTerrain(c *Chunk) {
-	g.buildTerrain(c, false)
-}
-
 func (*NetherGenerator) isAir(state uint16) bool {
 	return state == airState || state == registry.BlockCaveAir.DefaultState()
 }
@@ -180,9 +173,4 @@ func (g *NetherGenerator) fillBiomes(c *Chunk, q *netherQuarts) {
 func (g *NetherGenerator) biomeAt(pos [3]float64) registry.Biome {
 	qx, qy, qz := levelgen.ZoomedQuart(g.zoomSeed, int32(math.Floor(pos[0])), int32(math.Floor(pos[1])), int32(math.Floor(pos[2])))
 	return registry.Biome(g.biomes[terrain.NetherBiomeAt(g.state.Router, qx, qy, qz)])
-}
-
-// regionAt is the column's quart noise biome, for the features' biome filters.
-func (g *NetherGenerator) regionAt(x, z int32) int32 {
-	return g.biomes[terrain.NetherBiomeAt(g.state.Router, x>>2, 0, z>>2)]
 }

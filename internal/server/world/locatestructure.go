@@ -155,26 +155,6 @@ func (g *OverworldGenerator) layOut(r *strongholdRings) {
 	}
 }
 
-// strongholdChunks resolves every ring start and returns the chunks.
-func (g *OverworldGenerator) strongholdChunks() [][2]int32 {
-	r := g.rings
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	g.layOut(r)
-	for i := 0; i < len(r.starts); i += r.batch {
-		g.resolve(r, indicesFrom(i, min(i+r.batch, len(r.starts))))
-	}
-	return r.chunks
-}
-
-func indicesFrom(lo, hi int) []int {
-	out := make([]int, 0, hi-lo)
-	for i := lo; i < hi; i++ {
-		out = append(out, i)
-	}
-	return out
-}
-
 // nearestStronghold finds the nearest stronghold whose start chunk lies in a
 // biome strongholds generate in. It resolves the ring starts nearest the block
 // first and stops once no unresolved start can be closer than the best found,

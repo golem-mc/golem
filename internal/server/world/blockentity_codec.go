@@ -202,8 +202,7 @@ var (
 		},
 		write: func(v nbt.List) (nbt.Tag, bool) { return v, true },
 	}
-	// beList keeps a list as read.
-	beList = beValue[nbt.List]{read: nbt.Get[nbt.List], write: func(v nbt.List) (nbt.Tag, bool) { return v, true }}
+
 	// beOptCompound is beCompound, left out while empty.
 	beOptCompound = blockCompoundValue(func(v nbt.CompoundTag) nbt.CompoundTag {
 		return blockRecord(v, "back", "left", "right", "front")

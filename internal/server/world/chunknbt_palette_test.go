@@ -1,38 +1,11 @@
 package world
 
 import (
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
-
-// referencePaletteEntry is blockPaletteEntry without the cache.
-func referencePaletteEntry(stateID uint16) nbt.Tag {
-	name, props, ok := registry.BlockStateName(stateID)
-	if !ok {
-		return nbt.String("minecraft:air")
-	}
-	if def, _ := registry.FindState(name, nil); stateID == def {
-		return nbt.String(name)
-	}
-	entry := nbt.Compound{"id": nbt.String(name)}
-	if props != "" {
-		// BlockStateName sorts properties; the nested pair codecs insert them
-		// in reverse order, which matters for colliding compound hash keys.
-		// vanilla: StateDefinition.appendPropertyCodec, PairMapCodec.encode
-		pairs := strings.Split(props, ",")
-		properties := nbt.NewOrderedCompound(len(pairs))
-		for _, pair := range slices.Backward(pairs) {
-			k, v, _ := strings.Cut(pair, "=")
-			properties.Set(k, nbt.String(v))
-		}
-		entry["properties"] = properties
-	}
-	return entry
-}
 
 func TestChunkNBTPaletteCompactStates(t *testing.T) {
 	t.Parallel()

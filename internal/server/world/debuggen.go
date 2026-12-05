@@ -38,13 +38,6 @@ var (
 	debugGridHeight = int32(math.Ceil(float64(registry.StateCount) / float64(debugGridWidth)))
 )
 
-// NewDebugGenerator makes the debug world generator for the given seed.
-func NewDebugGenerator(seed int64) *DebugGenerator {
-	g := newDebugGenerator()
-	g.seed = seed
-	return g
-}
-
 func newDebugGenerator() *DebugGenerator {
 	return &DebugGenerator{biome: int32(registry.BiomePlains)}
 }

@@ -44,13 +44,6 @@ func (w *World) heightmapTop(c *Chunk) int32 {
 	return w.dim.minY - 1
 }
 
-// heightmapColumn returns a column's three heightmap values: the highest
-// matching block's height above the floor plus one, 0 for none.
-// vanilla: Heightmap.Types
-func (w *World) heightmapColumn(c *Chunk, lx, lz int32) (surface, motion, noLeaves int32) {
-	return w.heightmapColumnBelow(c, lx, lz, w.heightmapTop(c))
-}
-
 // heightmapColumnBelow scans a chunk-local column from a top given by heightmapTop.
 func (w *World) heightmapColumnBelow(c *Chunk, lx, lz, top int32) (surface, motion, noLeaves int32) {
 	minY := w.dim.minY - worldMinY

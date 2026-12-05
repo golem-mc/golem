@@ -35,17 +35,6 @@ func setRain(w *World) {
 	}
 }
 
-// fireState resolves a state of the plain fire, failing the test when the
-// registry does not have it.
-func fireState(t *testing.T, overrides map[string]string) uint16 {
-	t.Helper()
-	state, ok := registry.FindState("minecraft:fire", overrides)
-	if !ok {
-		t.Fatalf("the registry has no fire with %v", overrides)
-	}
-	return state
-}
-
 // blockLabel names a block state for a failure message.
 func blockLabel(state uint16) string {
 	name, props, ok := registry.BlockStateName(state)
@@ -265,55 +254,4 @@ func TestFireAboveSoulSandBurnsAsSoulFire(t *testing.T) {
 		}
 	}
 	t.Error("the soul fire did not stand")
-}
-
-// lavaGroundSeed pins lavaTick's dice so the ground branch's first try lands
-// on (x+1, z): the branch die zero, then the two offsets. The re-seed right
-// before the call keeps the setup's own dice from shifting it.
-// vanilla: LavaFluid.randomTick
-const lavaGroundSeed = int64(17)
-
-// burnoutTrials lights a fire beside wool in a flat world of the biome,
-// visits it once per trial, and reports how often the wool burned away and
-// how many fires stood around it after the visits.
-func burnoutTrials(t *testing.T, biome string, trials int) (burned, spread int) {
-	t.Helper()
-	w := newTestWorld(t, newFlatGenerator(biome, []flatLayer{{state: stoneState, height: GroundLevel - worldMinY}}))
-	t.Cleanup(func() { w.Close() })
-	w.Acquire(ChunkPos{X: 0, Z: 0})
-	p := NewPhysics(w)
-	p.rng = rand.New(rand.NewSource(5))
-	p.w.SetDifficulty(DifficultyHard)
-	wool, ok := registry.FindState("minecraft:white_wool", nil)
-	if !ok {
-		t.Fatal("no white wool")
-	}
-	var changes []BlockChange
-	var primes []TNTPrime
-	for range trials {
-		w.SetBlock(1, GroundLevel, 0, wool)
-		w.SetBlock(0, GroundLevel, 0, blocklogic.Fire)
-		p.fireTick(0, GroundLevel, 0, blocklogic.Fire, &changes, &primes)
-		if w.BlockAt(1, GroundLevel, 0) != wool {
-			burned++
-		}
-		// The wool's own cell is the burn-out's, the fire's cell is the
-		// fire's; every other fire is a spread.
-		spread += firesIn(w, 0, GroundLevel, 0, 3)
-		for _, c := range [][3]int32{{0, GroundLevel, 0}, {1, GroundLevel, 0}} {
-			if name, _, _ := registry.BlockStateName(w.BlockAt(c[0], c[1], c[2])); name == "minecraft:fire" {
-				spread--
-			}
-		}
-		for dx := int32(-3); dx <= 3; dx++ {
-			for dy := int32(0); dy <= 4; dy++ {
-				for dz := int32(-3); dz <= 3; dz++ {
-					if dy > 0 || dx != 0 || dz != 0 {
-						w.SetBlock(dx, GroundLevel+dy, dz, airState)
-					}
-				}
-			}
-		}
-	}
-	return burned, spread
 }
