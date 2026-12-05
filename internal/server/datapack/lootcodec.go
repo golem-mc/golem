@@ -463,7 +463,6 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 	case "minecraft:block_state_property":
 		return registry.LootBlockState{Block: registry.Qualify(requireStr(c, "block")), Properties: stateProperties(c["properties"])}
 	case "minecraft:match_block":
-		unknownKeys(c, "match_block", "type", "blocks", "state")
 		out := registry.LootMatchBlock{Properties: stateProperties(c["state"])}
 		if raw := c["blocks"]; raw != nil {
 			out.Blocks = holderSet(raw, "block", d.tags.BlockTagMembers)
@@ -588,7 +587,6 @@ func contextRange(v any, provider func(any) registry.LootNumber) registry.LootRa
 }
 
 func (decoder ResourceDecoder) damageSource(p obj) registry.LootCondition {
-	unknownKeys(p, "damage source predicate", "tags", "direct_entity", "source_entity", "is_direct")
 	if tags := list(valueOr(p, "tags", []any{}), "tags"); len(tags) == 1 && (len(p) == 1 || len(p) == 2 && p["direct_entity"] != nil) {
 		tag := object(tags[0], "tag")
 		if expected, _ := tag["expected"].(bool); expected && len(tag) == 2 {
@@ -727,7 +725,6 @@ func (decoder ResourceDecoder) itemPredicate(p obj) registry.LootItemPredicate {
 			}
 			for _, e := range list(po[component.key], component.key) {
 				eo := object(e, "enchantment predicate")
-				unknownKeys(eo, "enchantment predicate", "enchantments", "levels")
 				var ench registry.LootEnchantments
 				if names, has := eo["enchantments"]; has {
 					ench.Enchantments = holderSet(names, "enchantment", decoder.tags.EnchantmentTagMembers)
@@ -762,7 +759,6 @@ func needsFullItemPredicate(p obj) bool {
 		switch c.(type) {
 		case json.Number:
 		case map[string]any:
-			unknownKeys(object(c, "count"), "count", "min", "max")
 		default:
 			fail("count is not a number or a range")
 		}
@@ -814,7 +810,6 @@ func componentTests(predicates obj) []registry.LootComponentTest {
 			out = append(out, registry.LootComponentTest{CustomData: compound})
 		case "minecraft:potion_contents":
 			potion := object(v, "potion_contents predicate")
-			unknownKeys(potion, "potion_contents predicate", "potions", "effects")
 			if _, has := potion["effects"]; has {
 				unsupported("a potion_contents predicate with effects is not supported by this server")
 			}
@@ -908,12 +903,10 @@ func fluidTagMembers(tag string) ([]string, bool) {
 }
 
 func (decoder ResourceDecoder) playerPredicate(o obj) *registry.LootPlayerPredicate {
-	unknownKeys(o, "player predicate", "level", "food", "gamemode", "stats", "recipes", "advancements", "looking_at", "input")
 	out := &registry.LootPlayerPredicate{}
 	out.LevelMin, out.LevelMax = intRange(o["level"])
 	if v, ok := o["food"]; ok {
 		food := object(v, "food")
-		unknownKeys(food, "food predicate", "level", "saturation")
 		out.FoodMin, out.FoodMax = intRange(food["level"])
 		out.SaturationMin, out.SaturationMax = intRange(food["saturation"])
 	}
@@ -929,7 +922,6 @@ func (decoder ResourceDecoder) playerPredicate(o obj) *registry.LootPlayerPredic
 	}
 	for _, sv := range list(o["stats"], "stats") {
 		so := object(sv, "stat matcher")
-		unknownKeys(so, "stat matcher", "type", "stat", "value")
 		st := registry.LootStatPredicate{Type: registry.Qualify(requireStr(so, "type")), Stat: registry.Qualify(requireStr(so, "stat"))}
 		if _, _, ok := registry.StatID(st.Type, st.Stat); !ok {
 			fail("unknown statistic %s of type %s", st.Stat, st.Type)
@@ -967,7 +959,6 @@ func (decoder ResourceDecoder) playerPredicate(o obj) *registry.LootPlayerPredic
 	}
 	if v, ok := o["input"]; ok {
 		input := object(v, "input")
-		unknownKeys(input, "input predicate", "forward", "backward", "left", "right", "jump", "sneak", "sprint")
 		out.Input = &registry.LootInputPredicate{}
 		for key, dst := range map[string]**bool{
 			"forward": &out.Input.Forward, "backward": &out.Input.Backward, "left": &out.Input.Left, "right": &out.Input.Right,
@@ -1074,7 +1065,6 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 	}
 	if v, ok := p["minecraft:entity_tags"]; ok {
 		tags := object(v, "entity tags")
-		unknownKeys(tags, "entity tags", "any_of", "all_of", "none_of")
 		read := func(key string) []string {
 			var names []string
 			if lv, has := tags[key]; has {
@@ -1126,7 +1116,6 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 	}
 	if v, ok := p["minecraft:type_specific/lightning"]; ok {
 		bolt := object(v, "lightning predicate")
-		unknownKeys(bolt, "lightning predicate", "blocks_set_on_fire", "entity_struck")
 		out.Lightning = &registry.LootLightningPredicate{}
 		out.Lightning.FiredMin, out.Lightning.FiredMax = intRange(bolt["blocks_set_on_fire"])
 		if struck, has := bolt["entity_struck"]; has {
@@ -1136,7 +1125,6 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 	}
 	if v, ok := p["minecraft:type_specific/fishing_hook"]; ok {
 		hook := object(v, "fishing hook predicate")
-		unknownKeys(hook, "fishing hook predicate", "in_open_water")
 		out.FishingHook = &registry.LootFishingHookPredicate{}
 		if _, has := hook["in_open_water"]; has {
 			out.FishingHook.InOpenWater = new(flag(hook, "in_open_water", false))
@@ -1144,18 +1132,15 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 	}
 	if v, ok := p["minecraft:type_specific/sheep"]; ok {
 		sheep := object(v, "sheep predicate")
-		unknownKeys(sheep, "sheep predicate", "sheared")
 		out.Sheared = new(flag(sheep, "sheared", false))
 	}
 	if v, ok := p["minecraft:type_specific/raider"]; ok {
 		raider := object(v, "raider predicate")
-		unknownKeys(raider, "raider predicate", "has_raid", "is_captain")
 		out.Captain = new(flag(raider, "is_captain", false))
 		out.HasRaid = new(flag(raider, "has_raid", false))
 	}
 	if v, ok := p["minecraft:type_specific/cube_mob"]; ok {
 		cube := object(v, "cube mob predicate")
-		unknownKeys(cube, "cube mob predicate", "size")
 		out.CubeSizeMin, out.CubeSizeMax = intRange(cube["size"])
 	}
 	if v, ok := p["minecraft:entity_type"]; ok {
@@ -1168,7 +1153,6 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 	}
 	if v, ok := p["minecraft:equipment"]; ok {
 		equipment := object(v, "equipment")
-		unknownKeys(equipment, "equipment", "head", "chest", "legs", "feet", "body", "mainhand", "offhand")
 		for key, dst := range map[string]**registry.LootItemPredicate{
 			"head": &out.Head, "chest": &out.Chest, "legs": &out.Legs, "feet": &out.Feet,
 			"body": &out.Body, "mainhand": &out.Mainhand, "offhand": &out.Offhand,
@@ -1768,7 +1752,6 @@ func lootEffects(v any) map[string]registry.LootEffectPredicate {
 			fail("unknown mob effect %s", name)
 		}
 		eo := object(ev, "effect predicate")
-		unknownKeys(eo, "effect predicate", "amplifier", "duration", "ambient", "visible")
 		var ep registry.LootEffectPredicate
 		ep.AmplifierMin, ep.AmplifierMax = intRange(eo["amplifier"])
 		ep.DurationMin, ep.DurationMax = intRange(eo["duration"])
