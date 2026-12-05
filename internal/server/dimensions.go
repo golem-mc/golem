@@ -83,6 +83,9 @@ type dimension struct {
 	sortedLoadedVersion uint64
 	sortedLoadedValid   bool
 	sortKeys            []uint64
+	loadedChanges       []world.LoadedChange
+	addedLoaded         []world.ChunkPos
+	sortedSpare         []world.ChunkPos
 	// Replace the map instead of mutating a filter's captured snapshot.
 	forcedSet          map[world.ChunkPos]struct{}
 	forcedSetGen       uint64
@@ -586,13 +589,58 @@ func (c *client) sendClientRules(old, dst *world.World) error {
 }
 
 func (dim *dimension) sortedLoadedPositions() []world.ChunkPos {
-	if version := dim.w.ChunkSetVersion(); !dim.sortedLoadedValid || dim.sortedLoadedVersion != version {
-		// The loaded set is a map, so a fixed order keeps seeded passes reproducible.
-		dim.sortedLoaded = dim.w.AppendLoadedChunkPositions(dim.sortedLoaded[:0])
-		dim.sortKeys = world.SortChunkPositionsWith(dim.sortedLoaded, dim.sortKeys)
-		dim.sortedLoadedVersion, dim.sortedLoadedValid = version, true
+	version := dim.w.ChunkSetVersion()
+	if dim.sortedLoadedValid && dim.sortedLoadedVersion == version {
+		return dim.sortedLoaded
 	}
+	if dim.sortedLoadedValid {
+		var changes []world.LoadedChange
+		var cur uint64
+		var ok bool
+		if changes, cur, ok = dim.w.LoadedChangesSince(dim.sortedLoadedVersion, dim.loadedChanges[:0]); ok {
+			dim.loadedChanges = changes
+			dim.mergeLoadedChanges(changes)
+			dim.sortedLoadedVersion = cur
+			return dim.sortedLoaded
+		}
+	}
+	// The loaded set is a map, so a fixed order keeps seeded passes reproducible.
+	dim.sortedLoaded = dim.w.AppendLoadedChunkPositions(dim.sortedLoaded[:0])
+	dim.sortKeys = world.SortChunkPositionsWith(dim.sortedLoaded, dim.sortKeys)
+	dim.sortedLoadedVersion, dim.sortedLoadedValid = version, true
 	return dim.sortedLoaded
+}
+
+// mergeLoadedChanges replays changes into the sorted list in one pass.
+func (dim *dimension) mergeLoadedChanges(changes []world.LoadedChange) {
+	final := make(map[world.ChunkPos]bool, len(changes))
+	for _, c := range changes {
+		final[c.Pos] = c.Loaded
+	}
+	added := dim.addedLoaded[:0]
+	for pos, loaded := range final {
+		if loaded {
+			added = append(added, pos)
+		}
+	}
+	dim.sortKeys = world.SortChunkPositionsWith(added, dim.sortKeys)
+	dim.addedLoaded = added
+	out := slices.Grow(dim.sortedSpare[:0], len(dim.sortedLoaded)+len(added))
+	for _, pos := range dim.sortedLoaded {
+		for len(added) > 0 && chunkPosLess(added[0], pos) {
+			out = append(out, added[0])
+			added = added[1:]
+		}
+		if _, changed := final[pos]; !changed {
+			out = append(out, pos)
+		}
+	}
+	out = append(out, added...)
+	dim.sortedSpare, dim.sortedLoaded = dim.sortedLoaded, out
+}
+
+func chunkPosLess(a, b world.ChunkPos) bool {
+	return a.X < b.X || a.X == b.X && a.Z < b.Z
 }
 
 func (dim *dimension) forcedMembers() map[world.ChunkPos]struct{} {
