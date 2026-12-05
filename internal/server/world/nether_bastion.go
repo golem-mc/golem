@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/google/uuid"
@@ -95,10 +96,11 @@ func (r *decorRegion) placeBlockEntity(x, y, z int32, state uint16, tag nbt.Comp
 }
 
 func (g *NetherGenerator) saveStructures(c *Chunk) {
+	column := jbox{c.x * 16, math.MinInt32, c.z * 16, c.x*16 + 15, math.MaxInt32, c.z*16 + 15}
 	chunk := jbox{c.x * 16, 0, c.z * 16, c.x*16 + 15, netherGenHeight - 1, c.z*16 + 15}
 	g.fortress.save(g, c, fortressID, netherBastionReach, fortressStartNBT, nil, func(f *levelgen.FortressStart) bool { return f.Intersects(c.x, c.z) })
 	g.bastion.save(g, c, bastionID, netherBastionReach, func(s *jigsawStart) nbt.Compound { return s.nbt(bastionID) },
-		nil, func(s *jigsawStart) bool { return s.box.intersects(chunk) })
+		nil, func(s *jigsawStart) bool { return s.box.intersects(column) })
 	g.fossil.save(g, c, netherFossilID, netherFossilReach, (*fossilStart).nbt, g.resolved, func(s *fossilStart) bool { return s.reaches(c.x, c.z) })
 	meets := func(p *ruinedPortal) bool { return p.box.intersects(chunk) }
 	g.portals.save(g, c, ruinedPortalID, ruinedPortalReach, (*ruinedPortal).startNBT, meets, meets)
