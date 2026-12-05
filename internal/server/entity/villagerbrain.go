@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"cmp"
 	"iter"
 	"math"
 	"slices"
@@ -403,12 +404,20 @@ func (m *Mob) competitorScan(t *tickView) {
 	if kind == rules.POINone {
 		return
 	}
-	winner := m
-	for _, o := range t.villagerMobs() {
-		if o == m || o.Dead || o.vb.jobSite == nil || *o.vb.jobSite != *g ||
-			!heldJobSite(o.Villager.Profession, kind) || !nearBox(m, o, 16) {
-			continue
+	var rivals []*Mob
+	for _, o := range m.herdNearUnordered(t, 16) {
+		if o.Type == TypeVillager && o != m && !o.Dead && o.vb.jobSite != nil && *o.vb.jobSite == *g &&
+			heldJobSite(o.Villager.Profession, kind) && nearBox(m, o, 16) {
+			rivals = append(rivals, o)
 		}
+	}
+	if len(rivals) > 1 {
+		slices.SortStableFunc(rivals, func(a, b *Mob) int {
+			return cmp.Compare(Dist2(m.X, m.Y, m.Z, a.X, a.Y, a.Z), Dist2(m.X, m.Y, m.Z, b.X, b.Y, b.Z))
+		})
+	}
+	winner := m
+	for _, o := range rivals {
 		loser, w := winner, o
 		if winner.VillagerXp > o.VillagerXp {
 			loser, w = o, winner
