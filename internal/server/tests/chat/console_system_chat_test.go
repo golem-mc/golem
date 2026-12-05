@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestConsoleLogsBroadcastSystemMessages checks a death shown to everyone and
-// an announced advancement are logged as System chat lines, while a death
-// shown only to the victim's team is not. Not parallel: it swaps the default
-// logger.
-// vanilla: PlayerList.broadcastSystemMessage, MinecraftServer.sendSystemMessage
 func TestConsoleLogsBroadcastSystemMessages(t *testing.T) {
 	logs := &servertest.LogBuffer{}
 	prev := slog.Default()
@@ -32,17 +27,12 @@ func TestConsoleLogsBroadcastSystemMessages(t *testing.T) {
 	})
 	c.PerformRespawn()
 	c.ExpectRespawnThroughTeleport()
-	// A respawned player cannot be hurt until it reports loaded, so without
-	// this the second kill would kill nobody.
 	c.MarkLoaded()
 
 	srv.RunLine("team add t")
 	srv.RunLine("team join t Tester")
 	srv.RunLine("team modify t deathMessageVisibility hideForOtherTeams")
 	srv.RunLine("kill Tester")
-	// The death must really happen, or the count below proves nothing. Its
-	// message carries the team's name formatting, so only the Combat Death's
-	// entity is matched.
 	died2 := false
 	for id, data := range c.Packets(servertest.ExpectTimeout) {
 		if id == protocol.IDPlayCombatDeath && protocol.NewReader(data).ReadVarInt() == entityID {

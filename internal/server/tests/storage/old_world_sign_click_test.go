@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// oldSignChunk is chunk (0,0) as vanilla 1.21.1 (DataVersion 3955) saves it
-// with a stone floor at y=3 and a command sign at (8,4,12).
 func oldSignChunk(t *testing.T) []byte {
 	t.Helper()
 	data := make([]int64, 256)
@@ -55,7 +53,6 @@ func oldSignChunk(t *testing.T) []byte {
 	return encoded
 }
 
-// writeRegion0 stores chunk (0,0) alone in the region file at path.
 func writeRegion0(t *testing.T, path string, chunk []byte) {
 	t.Helper()
 	var z bytes.Buffer
@@ -76,9 +73,6 @@ func writeRegion0(t *testing.T, path string, chunk []byte) {
 	}
 }
 
-// TestACommandSignFromAnOldWorldRunsItsClickEvent loads a 1.21.1 chunk whose
-// sign has a run_command click event: the upgrade renames the event and sets
-// allow_op_features, so a click runs the command instead of opening the editor.
 func TestACommandSignFromAnOldWorldRunsItsClickEvent(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -97,10 +91,6 @@ func TestACommandSignFromAnOldWorldRunsItsClickEvent(t *testing.T) {
 	servertest.UntilTicks(t, srv, 20, "the sign's command to run", func() bool { return srv.BlockAt(8, 6, 12) == gold })
 }
 
-// TestASignPlacedInAnUpgradedChunkKeepsItsOpFlagAcrossARestart places a sign
-// whose allow_op_features is false in an upgraded 1.21.1 chunk, restarts, and
-// finds its command still not run: the upgrade does not flag it again.
-// vanilla: SignsOpFlagFix runs once, at DataVersion 5002
 func TestASignPlacedInAnUpgradedChunkKeepsItsOpFlagAcrossARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: ServerSettingsService, MinecraftServerSettingsServiceImpl,
-// DedicatedServer's setters
 func TestServerSettingsMethods(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.ManagementConfig(offline())
@@ -62,7 +60,6 @@ func TestServerSettingsMethods(t *testing.T) {
 		}
 	}
 
-	// vanilla: PermissionLevel.INT_CODEC clamps through ByIdMap.
 	sameJSON(t, "clamped level", result(t, c, "serversettings/operator_user_permission_level/set", []any{7}), `4`)
 	result(t, c, "serversettings/operator_user_permission_level/set", []any{2})
 	result(t, c, "serversettings/use_allowlist/set", []any{false})
@@ -71,14 +68,11 @@ func TestServerSettingsMethods(t *testing.T) {
 	sameJSON(t, "default op level", result(t, c, "operators/add",
 		[]any{[]any{map[string]any{"player": map[string]any{"name": "Dave"}}}}), `[`+opJSON("Dave", 2, false)+`]`)
 
-	// autosave/set false is /save-off's flag, so /save-on then reports a change.
 	if got := srv.RunLine("save-on"); len(got) != 1 || got[0].Translate != "commands.save.enabled" {
 		t.Errorf("save-on after autosave/set false = %+v, want commands.save.enabled", got)
 	}
 }
 
-// vanilla: DedicatedServer.setUsingWhitelist, setEnforceWhitelist,
-// MinecraftServer.kickUnlistedPlayers
 func TestServerSettingsAllowlistKicks(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.ManagementConfig(offline()), servertest.WriteAdminFiles(t, nil, nil, nil))
@@ -91,8 +85,6 @@ func TestServerSettingsAllowlistKicks(t *testing.T) {
 	servertest.ExpectDisconnect(t, bob, protocol.Text{Translate: "multiplayer.disconnect.not_whitelisted"})
 }
 
-// vanilla: DedicatedServer's mutable properties, PlayerList.canPlayerLogin,
-// MinecraftServer.buildServerStatus
 func TestServerSettingsLiveLoginAndStatus(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.ManagementConfig(offline()), servertest.WriteAdminFiles(t, nil, nil, nil))

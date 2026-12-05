@@ -318,8 +318,6 @@ func TestPluginChunkEntitiesFollowBodies(t *testing.T) {
 	}
 }
 
-// A plugin teleport leaves the ground flag to the movement tick; only /tp lands.
-// vanilla: Entity.teleportTo
 func TestPluginTeleportDoesNotLandMob(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.HostileTestConfig())

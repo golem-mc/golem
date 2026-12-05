@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// hiddenChatOptionsLine is the red line the server answers a message from a
-// hidden-chat client with, instead of broadcasting it.
 func hiddenChatOptionsLine() []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Translate: "chat.disabled.options", Color: protocol.ColorRed})
@@ -19,20 +17,12 @@ func hiddenChatOptionsLine() []byte {
 	return b.Bytes()
 }
 
-// expectNoPlayerChat fails if a player chat message, in either of its two
-// forms, reaches c on account of what speaker sent: the check that a client
-// whose chat mode must keep chat from them reads none of it. Chat and
-// commands are handled on the speaker's connection, so once speaker's
-// settle is answered anything relayed is queued to c ahead of c's barrier.
 func expectNoPlayerChat(t *testing.T, srv *server.Server, speaker, c *servertest.Client) {
 	t.Helper()
 	speaker.SettleKeeping()
 	c.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlayDisguisedChat, protocol.IDPlayPlayerChat))
 }
 
-// TestHiddenChatIsRefusedNotBroadcast has a player hide chat and speak
-// anyway: the red chat.disabled.options line answers them alone and nothing
-// reaches anyone. vanilla: ServerGamePacketListenerImpl.tryHandleChat
 func TestHiddenChatIsRefusedNotBroadcast(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -58,10 +48,6 @@ func TestHiddenChatIsRefusedNotBroadcast(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestCommandsOnlyPlayerChatsButHearsNoPlayerChat has the commands-only
-// player speak — vanilla refuses no message of theirs, only a hidden
-// client's — while no player chat of any sender reaches them back, their
-// own echo included. vanilla: ServerPlayer.sendChatMessage
 func TestCommandsOnlyPlayerChatsButHearsNoPlayerChat(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -94,7 +80,6 @@ func TestCommandsOnlyPlayerChatsButHearsNoPlayerChat(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestHiddenChatStillRunsCommands checks execution and suppressed feedback separately.
 func TestHiddenChatStillRunsCommands(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -122,8 +107,6 @@ func TestHiddenChatStillRunsCommands(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestChatModeReturnsToFull has a player hide chat and then switch back to
-// full: a message after the switch reaches the others again.
 func TestChatModeReturnsToFull(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -138,8 +121,6 @@ func TestChatModeReturnsToFull(t *testing.T) {
 
 	alice.SetChatMode(protocol.ChatModeHidden)
 	alice.Chat("hidden")
-	// The red answer rides Alice's own connection, so waiting for it keeps
-	// the switch back from racing the message Bob is about to hear.
 	if data := alice.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(data, hiddenChatOptionsLine()) {
 		t.Errorf("the hidden chat answer = % X, want the red chat.disabled.options line", data)
 	}

@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// expectTransfer fails unless the next packet the client reads is the
-// Transfer packet for the host and port, the reconnect a /transfer hands it.
 func expectTransfer(t *testing.T, c *servertest.Client, host string, port int32) {
 	t.Helper()
 	data := c.ExpectPlay(protocol.IDPlayTransfer)
@@ -81,9 +79,6 @@ func TestTargetedCommandFeedback(t *testing.T) {
 	}
 }
 
-// TestTransferNeedsAnOperator checks the refusal a non-op meets: vanilla's
-// tree never offers them the command, so the server answers it as an
-// unknown one at the first word.
 func TestTransferNeedsAnOperator(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -99,10 +94,6 @@ func TestTransferNeedsAnOperator(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestTransferRefusals checks the refusals the parser raises, each with the
-// error and the context line the vanilla server answers it with: a
-// port outside the 1..65535 range, and a quoted hostname whose quote never
-// closes.
 func TestTransferRefusals(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

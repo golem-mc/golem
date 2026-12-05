@@ -10,10 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestAVanillaRootVehicleSeatsTheRiderOnRejoin: a file written the vanilla
-// way, RootVehicle with Attach naming the boat by its UUID, stands the boat
-// up and seats the player on it.
-// vanilla: ServerPlayer.loadAndSpawnParentVehicle
 func TestAVanillaRootVehicleSeatsTheRiderOnRejoin(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -26,10 +22,6 @@ func TestAVanillaRootVehicleSeatsTheRiderOnRejoin(t *testing.T) {
 	awaitSeatedOnFileBoat(t, srv, name)
 }
 
-// TestARiderLeavingBeforeTheRemountKeepsRootVehicle: a rider who leaves while
-// their file's boat still waits for the loading screen to close leaves the
-// file's RootVehicle in place, and the next join seats them on it.
-// vanilla: PlayerList.placeNewPlayer seats the rider before any save
 func TestARiderLeavingBeforeTheRemountKeepsRootVehicle(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -49,9 +41,6 @@ func TestARiderLeavingBeforeTheRemountKeepsRootVehicle(t *testing.T) {
 	awaitSeatedOnFileBoat(t, srv, name)
 }
 
-// TestASaveBeforeTheRemountKeepsRootVehicle: a save while a rider's file
-// boat still waits for the loading screen to close writes the file's
-// RootVehicle, and the remount after it still seats them, on one boat.
 func TestASaveBeforeTheRemountKeepsRootVehicle(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -75,8 +64,6 @@ func TestASaveBeforeTheRemountKeepsRootVehicle(t *testing.T) {
 
 var fileBoat = uuid.MustParse("0b0a7000-0000-4000-8000-00000000b0a7")
 
-// writeRiderFile writes a player file the vanilla way: RootVehicle with
-// Attach naming the boat by its UUID.
 func writeRiderFile(t *testing.T, level, name string) {
 	t.Helper()
 	pos := nbt.List{Elem: nbt.TypeDouble, Items: []nbt.Tag{nbt.Double(4.5), nbt.Double(64), nbt.Double(4.5)}}
@@ -93,11 +80,8 @@ func writeRiderFile(t *testing.T, level, name string) {
 	})
 }
 
-// joinStillLoading joins name with the loading screen kept up, so the file's
-// boat waits to be raised, and checks a tick has passed without it.
 func joinStillLoading(t *testing.T, srv *server.Server, c *servertest.Client, name string) *servertest.Client {
 	t.Helper()
-	// The join's own timeout would count the client loaded after 60 ticks.
 	srv.PlayerJoinBodiesBetween(func() { srv.HoldPlayerUnloaded(name) })
 	c.Login(name)
 	c.Configure()
@@ -133,10 +117,6 @@ func awaitSeatedOnFileBoat(t *testing.T, srv *server.Server, name string) {
 	})
 }
 
-// TestARiderLeavingOnABoatWritesRootVehicle: the file of a rider who leaves
-// on a boat holds RootVehicle, Attach the boat's own UUID as an int array and
-// Entity the boat, with no player saved among its passengers.
-// vanilla: ServerPlayer.saveParentVehicle
 func TestARiderLeavingOnABoatWritesRootVehicle(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -183,11 +163,6 @@ func TestARiderLeavingOnABoatWritesRootVehicle(t *testing.T) {
 	}
 }
 
-// TestARiderLeavingOnAMinecartWritesRootVehicleAndRestoresOnRejoin: a player
-// riding a minecart saves RootVehicle with Attach naming the cart's UUID and
-// Entity holding the cart, and rejoining restores the seat without duplicating
-// the cart.
-// vanilla: ServerPlayer.saveParentVehicle, ServerPlayer.loadAndSpawnParentVehicle
 func TestARiderLeavingOnAMinecartWritesRootVehicleAndRestoresOnRejoin(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -264,7 +239,6 @@ func assertSavedMinecart(t *testing.T, level, name string, wantUUID nbt.IntArray
 	}
 }
 
-// vanilla: ServerPlayer.saveParentVehicle, ServerPlayer.loadAndSpawnParentVehicle
 func TestARiderLeavingOnAMobInAMinecartRejoinsSeated(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -352,10 +326,6 @@ func TestARiderLeavingOnAMobInAMinecartRejoinsSeated(t *testing.T) {
 	}
 }
 
-// TestAMinecartRootVehicleReattachesStandingCartWithoutDuplicating: a player
-// whose file names a minecart already standing in the world seats back into
-// that cart instead of spawning a second one.
-// vanilla: ServerPlayer.loadAndSpawnParentVehicle
 func TestAMinecartRootVehicleReattachesStandingCartWithoutDuplicating(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()

@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestHardcoreWorldFlagsLoginHardAndSpectatesOnRespawn checks the hardcore
-// world: Login (play) carries the flag, the difficulty is hard and cannot be
-// changed, a death respawns into spectator, and level.dat keeps the flag.
-// vanilla: PlayerList.placeNewPlayer, MinecraftServer.setDifficulty,
-// ServerGamePacketListenerImpl.handleClientCommand
 func TestHardcoreWorldFlagsLoginHardAndSpectatesOnRespawn(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

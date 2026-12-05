@@ -13,18 +13,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// spamKickText is the Disconnect payload a spam kick carries.
 func spamKickText() []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Translate: "disconnect.spam"})
 	return b.Bytes()
 }
 
-// readSpamKick reads until the spam kick and returns how many packets of id
-// came before it. The server closes with the burst's tail unread, and the
-// resulting reset can discard the Disconnect still in flight, so a reset after
-// at least one counted packet stands for the kick; a connection that goes
-// quiet instead fails.
 func readSpamKick(t *testing.T, c *servertest.Client, id int32) int {
 	t.Helper()
 	counted := 0

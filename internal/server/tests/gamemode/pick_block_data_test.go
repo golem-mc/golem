@@ -11,15 +11,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// creativePicker joins a creative client and returns the server with it in
-// the world.
 func creativePicker(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	return servertest.Dial(t, servertest.BlockTestConfig())
 }
 
-// filledChest stands a chest at the position and puts a stack of diamonds in
-// slot four.
 func filledChest(t *testing.T, srv *server.Server, x, y, z int32) int32 {
 	t.Helper()
 	diamond, ok := registry.ItemID("minecraft:diamond")
@@ -35,9 +31,6 @@ func filledChest(t *testing.T, srv *server.Server, x, y, z int32) int32 {
 	return diamond
 }
 
-// TestPickBlockCopiesAChestsContents checks that a ctrl-pick of a chest
-// carries what it holds as the minecraft:container component.
-// vanilla: BaseContainerBlockEntity.collectImplicitComponents
 func TestPickBlockCopiesAChestsContents(t *testing.T) {
 	t.Parallel()
 	srv, c := creativePicker(t)
@@ -61,11 +54,6 @@ func TestPickBlockCopiesAChestsContents(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPickBlockCopiesBlockEntityComponents checks that a ctrl-pick turns the
-// keys a block entity collects into components rather than leaving them in
-// minecraft:block_entity_data: a banner's patterns, a skull's profile and
-// note block sound, a beehive's bees and a decorated pot's sherds.
-// vanilla: BlockEntity.collectImplicitComponents
 func TestPickBlockCopiesBlockEntityComponents(t *testing.T) {
 	t.Parallel()
 	bannerPattern, ok := registry.Get("minecraft:banner_pattern")
@@ -165,9 +153,6 @@ func TestPickBlockCopiesBlockEntityComponents(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Picker", servertest.OpsListing(t, "Picker"))
-			// A hive's tick moves its bees' clocks, and the pick copies them
-			// as they stand: frozen, they stay what the setblock wrote.
-			// vanilla: BeehiveBlockEntity.collectImplicitComponents
 			srv.SetTickFrozen(true)
 			c.ChatCommand(tc.set)
 			c.Settle()
@@ -182,20 +167,11 @@ func TestPickBlockCopiesBlockEntityComponents(t *testing.T) {
 	}
 }
 
-// TestPlacingAPickedBlockEntityComponent checks that placing a ctrl-picked
-// banner, player head or beehive lays the components its item carries onto
-// the raw block entity the placement stands up: a banner's patterns and name,
-// a head's profile, note block sound and name, and a beehive's bees.
-// vanilla: BannerBlockEntity, SkullBlockEntity, BeehiveBlockEntity
-// applyImplicitComponents
 func TestPlacingAPickedBlockEntityComponent(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name string
-		set  string
-		// broadcast is whether placement itself tells the watchers the
-		// entity; a beehive has no update packet, so its data reaches
-		// watchers with the chunk alone.
+		name      string
+		set       string
 		broadcast bool
 		check     func(t *testing.T, tag nbt.Compound)
 	}{
@@ -280,8 +256,6 @@ func TestPlacingAPickedBlockEntityComponent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Picker", servertest.OpsListing(t, "Picker"))
-			// Frozen, a hive's bees keep the clocks the setblock wrote through
-			// the pick and the placement.
 			srv.SetTickFrozen(true)
 
 			c.ChatCommand(tc.set)
@@ -289,9 +263,6 @@ func TestPlacingAPickedBlockEntityComponent(t *testing.T) {
 			servertest.PickedStack(t, c, 3, 64, 0, true)
 			c.Settle()
 
-			// The watchers, the placer among them, are told the entity as
-			// its placement stands it up, so the patterns and the skin show
-			// without waiting for the chunk. vanilla: ChunkHolder.broadcastChanges
 			c.PlaceBlock(5, 63, 0, protocol.FaceTop)
 			update := false
 			c.SettleAndCollect(func(id int32, data []byte) {

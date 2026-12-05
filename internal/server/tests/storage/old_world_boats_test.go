@@ -8,16 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAVanilla1_16_5WorldsBoatsLoadAsTheirWood loads chunk (0,0) of a
-// superflat world vanilla 1.16.5 wrote after
-//
-//	summon minecraft:boat 2.5 5 2.5 {Type:"birch"}
-//	summon minecraft:boat 6.5 5 2.5 {Type:"oak"}
-//
-// (and a TNT minecart, a villager and an armor stand): each boat loads as the
-// entity type of its wood, with its float FallDistance as a double
-// fall_distance, and boat is no longer an entity type.
-// vanilla: BoatSplitFix, EntityFallDistanceFloatToDoubleFix
 func TestAVanilla1_16_5WorldsBoatsLoadAsTheirWood(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -28,7 +18,6 @@ func TestAVanilla1_16_5WorldsBoatsLoadAsTheirWood(t *testing.T) {
 	release := srv.HoldChunk(0, 0)
 	defer release()
 	run := func(line string) string { return fmt.Sprint(srv.RunLine(line)) }
-	// The chunk's saved entities wake on a tick.
 	servertest.UntilTicks(t, srv, 5, "the oak boat loads", func() bool {
 		return strings.Contains(run("execute if entity @e[type=oak_boat]"), "commands.execute.conditional.pass")
 	})
@@ -44,10 +33,6 @@ func TestAVanilla1_16_5WorldsBoatsLoadAsTheirWood(t *testing.T) {
 	}
 }
 
-// TestAVanilla1_16_5WorldsVillagerFollowRangeIsSixteen loads the same
-// world's villager, saved with the follow range 48 the game itself gave it,
-// and finds the 16 vanilla 26.3 reads after its follow range undo.
-// vanilla: EntityAttributeBaseValueFix
 func TestAVanilla1_16_5WorldsVillagerFollowRangeIsSixteen(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()

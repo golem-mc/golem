@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// edgeRig joins a builder and a watcher whose view has chunk (0, 0) on its
-// border, and holds the tick.
 func edgeRig(t *testing.T, setup ...func(*server.Server)) (*server.Server, *servertest.Client, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), setup...)
@@ -22,8 +20,6 @@ func edgeRig(t *testing.T, setup ...func(*server.Server)) (*server.Server, *serv
 	return srv, builder, edge
 }
 
-// readPackets runs one held tick and returns the ids of the light and block
-// packets that reached c, in wire order, with the cells a block packet carries.
 func readPackets(t *testing.T, srv *server.Server, c *servertest.Client) []told {
 	t.Helper()
 	var out []told
@@ -39,9 +35,6 @@ func readPackets(t *testing.T, srv *server.Server, c *servertest.Client) []told 
 	return out
 }
 
-// The light a change's relight computes goes out at the flush, before the
-// block packets of that flush.
-// vanilla: ChunkHolder.broadcastChanges
 func TestLightArrivesBeforeTheBlockPacketsOfItsFlush(t *testing.T) {
 	t.Parallel()
 	srv, _, edge := edgeRig(t)
@@ -89,14 +82,10 @@ func TestFillSendsLightBeforeBlocksOnFirstFlush(t *testing.T) {
 	}
 }
 
-// A /setblock with a block entity tag arrives as the Block Update, then the
-// block entity's data, as the flush sends them.
-// vanilla: ChunkHolder.broadcastChanges
 func TestSetblockWithATagSendsTheBlockThenItsEntityData(t *testing.T) {
 	t.Parallel()
 	srv, builder, edge := edgeRig(t, servertest.OpsListing(t, "Builder"))
 	builder.ChatCommand("setblock 1 70 2 minecraft:oak_sign{is_waxed:1b}")
-	// The watcher's barrier cannot acknowledge the builder's command.
 	builder.Settle()
 	var ids []int32
 	edge.ReadTicks(srv, 1, func(id int32, _ []byte) bool {
@@ -111,9 +100,6 @@ func TestSetblockWithATagSendsTheBlockThenItsEntityData(t *testing.T) {
 	}
 }
 
-// Update Light reaches a player whose view the relit chunk borders, not one
-// tracking all eight neighbours of that chunk.
-// vanilla: ChunkHolder.broadcastChanges, ChunkMap.isChunkOnTrackedBorder
 func TestUpdateLightGoesOnlyToBorderPlayers(t *testing.T) {
 	t.Parallel()
 	srv, builder, edge := edgeRig(t)

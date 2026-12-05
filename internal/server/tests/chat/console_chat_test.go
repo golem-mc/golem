@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestChatLogsDecoratedLines checks that each broadcast is logged as its
-// decorated line tagged Not Secure, and that the console's own /msg answers
-// with the outgoing line. Not parallel: it swaps the default logger.
 func TestChatLogsDecoratedLines(t *testing.T) {
 	logs := &servertest.LogBuffer{}
 	prev := slog.Default()
@@ -54,8 +51,6 @@ func TestChatLogsDecoratedLines(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestConsoleSayResolvesSelector checks the console's /say expands a selector
-// in the [Server] line it logs. Not parallel: it swaps the default logger.
 func TestConsoleSayResolvesSelector(t *testing.T) {
 	logs := &servertest.LogBuffer{}
 	prev := slog.Default()
@@ -75,8 +70,6 @@ func TestConsoleSayResolvesSelector(t *testing.T) {
 		return strings.Contains(logs.String(), `msg="[Not Secure] [Server] Bot, Cmd"`)
 	})
 
-	// @s names nobody from the console, so it expands to nothing, and @Cmd
-	// is no selector letter and stays as typed.
 	srv.RunLine("say @s @Cmd")
 	servertest.UntilTicks(t, srv, 20, "the [Server] line with @s gone", func() bool {
 		return strings.Contains(logs.String(), `msg="[Not Secure] [Server]  @Cmd"`)

@@ -37,7 +37,6 @@ func TestPluginBlockPhysicsCancelKeepsNetherPortalFill(t *testing.T) {
 				}
 			}
 
-			// 1x3x3 nether portal fill (axis=x, spanning X=5..7, Y=64..66, Z=0) with no obsidian frame.
 			fill := make(map[plugin.BlockPos]bool, 9)
 			for x := 5; x <= 7; x++ {
 				for y := 64; y <= 66; y++ {
@@ -138,7 +137,6 @@ func TestObsidianPortalLitByFlintStillCollapsesWithoutListener(t *testing.T) {
 		}
 	}
 
-	// 4x5 obsidian frame at X=4..7, Y=64..68, Z=0 (interior 2x3 at X=5..6, Y=65..67, Z=0).
 	run(func() {
 		for x := 4; x <= 7; x++ {
 			w.SetBlockState(plugin.BlockPos{X: x, Y: 64, Z: 0}, obsidian, plugin.UpdateClients)
@@ -153,7 +151,6 @@ func TestObsidianPortalLitByFlintStillCollapsesWithoutListener(t *testing.T) {
 		alice.Handle().Inventory().SetItem(0, plugin.NewStack(registry.ItemFlintAndSteel, 1))
 	})
 
-	// Light the frame by clicking the top face of the bottom obsidian block.
 	alice.SelectHotbar(0)
 	alice.PlaceBlock(5, 64, 0, 1)
 	alice.Read(2)
@@ -167,7 +164,6 @@ func TestObsidianPortalLitByFlintStillCollapsesWithoutListener(t *testing.T) {
 		}
 	}
 
-	// Break one frame block; the portal must collapse.
 	alice.Break(4, 65, 0)
 	alice.Read(2)
 

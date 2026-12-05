@@ -13,12 +13,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBiomeRaidOmen checks that CAN_START_RAID is evaluated at the stored Raid
-// Omen position's biome rather than the dimension default or the player's
-// position when the omen expires.
-// vanilla: Raids.createOrExtendRaid, EnvironmentAttributes.CAN_START_RAID
 func TestBiomeRaidOmen(t *testing.T) {
-	// Pack biome tables are process-wide.
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
 		registry.ApplyPackBiomeClimates(nil)
@@ -76,7 +71,6 @@ func TestBiomeRaidOmen(t *testing.T) {
 		t.Helper()
 		cur := srv.PlayerPosition("Hero").X
 		target := float64(x) + 0.5
-		// Step in small hops so movement validation accepts the move.
 		for cur != target {
 			step := target - cur
 			if step > 4 {
@@ -93,8 +87,6 @@ func TestBiomeRaidOmen(t *testing.T) {
 		}
 	}
 
-	// Trigger Raid Omen in the disabled village (plains), then move into the
-	// enabled biome (desert) before expiration: no raid may start.
 	fillRegion(originX-4, originX+7, "minecraft:plains")
 	fillRegion(awayX-4, awayX+7, "minecraft:desert")
 	if got := srv.OverworldNoiseBiomeAt(originX, y, originZ); got != "minecraft:plains" {
@@ -119,9 +111,6 @@ func TestBiomeRaidOmen(t *testing.T) {
 		t.Fatalf("raids after omen in disabled village = %+v, want none", raids)
 	}
 
-	// Reverse the two biomes: trigger Raid Omen in the enabled village
-	// (desert), then move into the disabled biome (plains) before expiration.
-	// One raid must start at the saved village.
 	fillRegion(originX-4, originX+7, "minecraft:desert")
 	fillRegion(awayX-4, awayX+7, "minecraft:plains")
 	if got := srv.OverworldNoiseBiomeAt(originX, y, originZ); got != "minecraft:desert" {

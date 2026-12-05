@@ -49,8 +49,6 @@ func TestPluginCommandRegistration(t *testing.T) {
 		if result, err := h.Dispatch(sender, "hello"); result != 7 || err != nil {
 			t.Errorf("custom dispatch=%d, %v", result, err)
 		}
-		// The tree is cached per permission set, so the root and its
-		// namespaced alias cost one lookup of their shared node.
 		if permissionCalls != 1 {
 			t.Errorf("permission calls=%d, want 1", permissionCalls)
 		}
@@ -66,7 +64,6 @@ func TestPluginCommandRegistration(t *testing.T) {
 
 }
 
-// vanilla: Commands.fillUsableCommands, Commands.finishParsing; Brigadier argument types.
 func TestPluginCommandArgumentsAndSuggestions(t *testing.T) {
 	t.Parallel()
 	var h plugin.Server

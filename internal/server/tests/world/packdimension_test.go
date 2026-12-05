@@ -15,7 +15,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// writePack writes a data pack named p under the world with the given files.
 func writePack(t *testing.T, level string, files map[string]string) {
 	t.Helper()
 	pack := filepath.Join(level, "datapacks", "p")
@@ -31,12 +30,6 @@ func writePack(t *testing.T, level string, files map[string]string) {
 	}
 }
 
-// TestAPackDimensionIsCreatedSavedAndRestored checks that a pack's flat level
-// stem becomes a dimension the Login packet names, the player can travel to,
-// whose chunks come from the stem's layers and are saved under
-// dimensions/pk/void, and where a restarted world keeps the player; a stem
-// with an unsupported generator is skipped and the server starts anyway.
-// vanilla: MinecraftServer.createLevels, LevelStem
 func TestAPackDimensionIsCreatedSavedAndRestored(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -80,7 +73,6 @@ func TestAPackDimensionIsCreatedSavedAndRestored(t *testing.T) {
 	if got := r.ReadString(32767); got != "pk:void" {
 		t.Errorf("respawn dimension = %q, want pk:void", got)
 	}
-	// Chunk delivery runs independently of game ticks and needs the client to read.
 	for id, data := range c.Stream() {
 		if id == protocol.IDPlayChunkData {
 			r := protocol.NewReader(data)
@@ -112,8 +104,6 @@ func TestAPackDimensionIsCreatedSavedAndRestored(t *testing.T) {
 	}
 }
 
-// vanilla: EnvironmentAttributeSystem.addDynamicLayers, Mob.isSunBurnTick,
-// DaylightDetectorBlock.updateSignalStrength
 func TestAPackOverworldDimensionBurnsMonstersAndReadsDaylight(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -147,12 +137,9 @@ func TestAPackOverworldDimensionBurnsMonstersAndReadsDaylight(t *testing.T) {
 	}) {
 		t.Error("the pack dimension's zombie did not catch fire at noon")
 	}
-	// Sunburn is a per-tick chance, so the zombie may need a few more ticks.
 	servertest.UntilTicks(t, srv, 200, "the overworld's zombie catching fire at noon", func() bool {
 		return srv.MobFireTicks(overworldMob) > 0
 	})
-	// Noon alone cannot catch a missing sun track: both a constant angle of
-	// zero and the noon sun give full power. Midnight must read zero too.
 	for _, tc := range []struct {
 		time  int64
 		power int
@@ -168,7 +155,6 @@ func TestAPackOverworldDimensionBurnsMonstersAndReadsDaylight(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractBedBlock.getBedRule, BedBlock.destroyOnUse, StrawBedBlock.destroyBed
 func TestAPackDimensionUsesItsTypesBedRule(t *testing.T) {
 	for _, dimensionType := range []string{"minecraft:the_nether", "minecraft:the_end"} {
 		for _, straw := range []bool{false, true} {
@@ -227,10 +213,6 @@ func TestAPackDimensionUsesItsTypesBedRule(t *testing.T) {
 	}
 }
 
-// TestAPackDimensionGeneratesFixedBiomeAndLargeBiomes checks that overworld
-// noise settings with a fixed overworld biome, and the large_biomes settings,
-// make dimensions /locate biome and biome queries answer for.
-// vanilla: FixedBiomeSource, NoiseGeneratorSettings.LARGE_BIOMES
 func TestAPackDimensionGeneratesFixedBiomeAndLargeBiomes(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -264,10 +246,6 @@ func TestAPackDimensionGeneratesFixedBiomeAndLargeBiomes(t *testing.T) {
 	}
 }
 
-// TestAPackReplacesTheVanillaOverworld checks that a pack stem named
-// minecraft:overworld replaces the overworld's generator, so the world a new
-// player spawns in is the stem's flat world.
-// vanilla: WorldDimensions.bake
 func TestAPackReplacesTheVanillaOverworld(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -289,10 +267,6 @@ func TestAPackReplacesTheVanillaOverworld(t *testing.T) {
 	}
 }
 
-// netherBedrockFloorAfterPack joins on the shared-nether test world with a
-// pack holding stem as minecraft:the_nether, crosses into the nether and
-// reports whether bedrock lies at y=0 under the player, which only a nether
-// generator makes there (a flat stem's layers would not).
 func netherBedrockFloorAfterPack(t *testing.T, stem string) bool {
 	t.Helper()
 	servertest.LimitGeneration(t)
@@ -309,10 +283,6 @@ func netherBedrockFloorAfterPack(t *testing.T, stem string) bool {
 	return srv.BlockInDimension(world.NetherName, 8, 0, 8) == registry.BlockStates["minecraft:bedrock"]
 }
 
-// TestAPackReplacesTheNetherWithANoiseStem checks that a stem named
-// minecraft:the_nether with the nether's type and noise generator is applied,
-// and the nether still generates when it drops the shared fixture.
-// vanilla: WorldDimensions.bake
 func TestAPackReplacesTheNetherWithANoiseStem(t *testing.T) {
 	t.Parallel()
 	if !netherBedrockFloorAfterPack(t, `{"type":"minecraft:the_nether","generator":{"type":"minecraft:noise","settings":"minecraft:nether",
@@ -321,10 +291,6 @@ func TestAPackReplacesTheNetherWithANoiseStem(t *testing.T) {
 	}
 }
 
-// TestAPackNetherStemOfAnotherTypeKeepsTheVanillaGenerator checks that a stem
-// named minecraft:the_nether whose dimension type is the overworld's is
-// skipped with a warning, so the vanilla nether generates.
-// vanilla: WorldDimensions.bake
 func TestAPackNetherStemOfAnotherTypeKeepsTheVanillaGenerator(t *testing.T) {
 	t.Parallel()
 	if !netherBedrockFloorAfterPack(t, `{"type":"minecraft:overworld","generator":{"type":"minecraft:flat",

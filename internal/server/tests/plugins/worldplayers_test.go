@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: ServerLevel.getPlayers, PlayerList.remove.
 func TestPluginWorldPlayerSnapshots(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c := worldEffectsPlugin(t)

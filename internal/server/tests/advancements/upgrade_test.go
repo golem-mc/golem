@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestOldAdvancementFileKeepsRenamedAdvancement: an advancements file saved
-// at DataVersion 4189 holds nether/use_lodestone, which 26.3 calls
-// adventure/use_lodestone.
-// vanilla: DataFixers v4311, PlayerAdvancements.load
 func TestOldAdvancementFileKeepsRenamedAdvancement(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LevelData.setSpawn
 func TestPluginSpawnChangeEvent(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -35,11 +34,9 @@ func TestPluginSpawnChangeEvent(t *testing.T) {
 	})
 }
 
-// vanilla: ServerClockManager.setTotalTicks
 func TestPluginTimeSkipEvent(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())
-	// One task: the clock keeps running between ticks.
 	run(func() {
 		w := h.Overworld()
 		w.SetDayTime(1000)
@@ -71,7 +68,6 @@ func TestPluginTimeSkipEvent(t *testing.T) {
 	})
 }
 
-// vanilla: ServerLevel.setWeatherParameters
 func TestPluginWeatherChangeEvent(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -101,7 +97,6 @@ func TestPluginWeatherChangeEvent(t *testing.T) {
 	}
 }
 
-// vanilla: LightningBolt, SummonCommand
 func TestPluginLightningStrikeEvent(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -127,7 +122,6 @@ func TestPluginLightningStrikeEvent(t *testing.T) {
 	}
 }
 
-// vanilla: BaseFireBlock.onPlace, PortalShape.createPortalBlocks
 func TestPluginPortalCreateEvent(t *testing.T) {
 	t.Parallel()
 	srv, h, run, _ := worldEffectsPlugin(t)
@@ -172,7 +166,6 @@ func TestPluginPortalCreateEvent(t *testing.T) {
 	}
 }
 
-// vanilla: ChunkMap.onChunkReadyToSend, ChunkStatus.FEATURES
 func TestPluginChunkEvents(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -214,7 +207,6 @@ func TestPluginChunkEvents(t *testing.T) {
 	}
 }
 
-// vanilla: RandomizableContainer.unpackLootTable, LootTable.fill
 func TestPluginLootGenerateEvent(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())

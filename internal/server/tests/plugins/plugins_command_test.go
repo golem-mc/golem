@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// colourOf answers the colour the component holding text is drawn in.
 func colourOf(t protocol.Text, text string) (string, bool) {
 	if t.Text == text {
 		return t.Color, true
@@ -26,7 +25,6 @@ func colourOf(t protocol.Text, text string) (string, bool) {
 	return "", false
 }
 
-// vanilla-bukkit: PluginsCommand
 func TestPluginsListsThePluginsByName(t *testing.T) {
 	t.Parallel()
 	ok := &testPlugin{enable: func(plugin.Server) error { return nil }}

@@ -117,7 +117,6 @@ func TestTypedSignedChatAndAcknowledgements(t *testing.T) {
 					seen = seen[1:]
 				}
 			}
-			// Installed sessions verify even when enforcement is disabled.
 			c.Send(protocol.IDPlayChatMessage, func(b *protocol.Buffer) {
 				b.PutString("unsigned after session")
 				b.PutI64(time.Now().UnixMilli())

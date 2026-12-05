@@ -19,7 +19,6 @@ func blockID(t *testing.T, name string) int32 {
 	return id
 }
 
-// toolStack is the item carrying its own minecraft:tool.
 func toolStack(t *testing.T, item string, tool protocol.ToolComponent) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, item, 1)
@@ -27,7 +26,6 @@ func toolStack(t *testing.T, item string, tool protocol.ToolComponent) protocol.
 	return stack
 }
 
-// creativeScene stands a creative player at ground level over stone.
 func creativeScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Miner")
@@ -38,9 +36,6 @@ func creativeScene(t *testing.T) (*server.Server, *servertest.Client) {
 
 var creativeTarget = [3]int32{5, 63, 5}
 
-// TestAStacksToolLetsASwordBreakStoneInCreative: the sword's own component
-// refuses creative digging, a stack carrying a tool that allows it does not.
-// vanilla: Item.canDestroyBlock reads the stack's minecraft:tool
 func TestAStacksToolLetsASwordBreakStoneInCreative(t *testing.T) {
 	t.Parallel()
 	srv, c := creativeScene(t)
@@ -58,7 +53,6 @@ func TestAStacksToolLetsASwordBreakStoneInCreative(t *testing.T) {
 	}
 }
 
-// survivalScene stands a survival player holding the stack beside a block.
 func survivalScene(t *testing.T, stack protocol.ItemStack, block string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Miner")
@@ -76,10 +70,6 @@ func survivalScene(t *testing.T, stack protocol.ItemStack, block string) (*serve
 	return srv, c
 }
 
-// TestAStacksRulesSetTheSurvivalDigSpeed: a stick digs stone by hand, a stick
-// whose tool names a speed for stone and calls it correct breaks it in one
-// tick and the stone drops.
-// vanilla: Tool.getMiningSpeed, Tool.isCorrectForDrops
 func TestAStacksRulesSetTheSurvivalDigSpeed(t *testing.T) {
 	t.Parallel()
 	rule := protocol.ToolRule{
@@ -98,9 +88,6 @@ func TestAStacksRulesSetTheSurvivalDigSpeed(t *testing.T) {
 	servertest.ExpectOneDroppedItem(t, srv, "minecraft:cobblestone")
 }
 
-// TestAStacksDamagePerBlockWearsTheTool: the break wears the stack by the
-// component's damage_per_block, not the item's.
-// vanilla: Item.mineBlock
 func TestAStacksDamagePerBlockWearsTheTool(t *testing.T) {
 	t.Parallel()
 	rule := protocol.ToolRule{

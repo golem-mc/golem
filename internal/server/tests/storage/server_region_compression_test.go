@@ -17,18 +17,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// dimensionRegionFile is the path of a chunk's region file in a dimension of
-// the world under level: the 26.1 layout keeps every dimension's region/
-// under dimensions/<namespace>/<name>.
 func dimensionRegionFile(level, name string, pos world.ChunkPos) string {
 	dim := strings.TrimPrefix(name, "minecraft:")
 	rx, rz := strconv.Itoa(int(pos.X>>5)), strconv.Itoa(int(pos.Z>>5))
 	return filepath.Join(level, "dimensions", "minecraft", dim, "region", "r."+rx+"."+rz+".mca")
 }
 
-// everyRecordIsLz4 walks a region file's offsets and checks every chunk
-// record in it names the lz4 compression and carries the LZ4Block framing,
-// the shape a server configured for region-file-compression=lz4 writes.
 func everyRecordIsLz4(t *testing.T, path string) {
 	t.Helper()
 	raw, err := os.ReadFile(path)
@@ -61,13 +55,7 @@ func everyRecordIsLz4(t *testing.T, path string) {
 	}
 }
 
-// TestRegionFileCompressionCoversEveryDimension checks the property end to
-// end: a server configured for region-file-compression=lz4 writes its chunk
-// records as lz4 ones in every dimension, and a restart of it reads them back
-// rather than regenerating over them — the loss a chunk it could not decode
-// would suffer.
 func TestRegionFileCompressionCoversEveryDimension(t *testing.T) {
-	// Not parallel: the arrivals generate a dimension's worth of chunks.
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
 	cfg.RegionFileCompression = "lz4"
@@ -81,10 +69,6 @@ func TestRegionFileCompressionCoversEveryDimension(t *testing.T) {
 	if !ok {
 		t.Fatal("the block registry has no minecraft:gold_block")
 	}
-	// A teleport into each of the other dimensions loads the chunks around
-	// the arrival, and a gold block takes the change the save needs: on the
-	// end's arrival platform itself, whose coordinates the platform
-	// settles; in the nether, on the ground at the arrival.
 	arrival := world.EndArrival()
 	for _, tc := range []struct {
 		dim    string
@@ -101,7 +85,6 @@ func TestRegionFileCompressionCoversEveryDimension(t *testing.T) {
 		srv.MovePlayerToDimension("Testificate", tc.dim, tc.arrive.X, tc.arrive.Y, tc.arrive.Z)
 		c.Settle()
 		set := false
-		// The chunk loads on the sender's wall clock, not the tick's.
 		servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
 			set = srv.SetBlockInDimension(tc.dim, tc.block[0], tc.block[1], tc.block[2], gold)
 			return set
@@ -120,9 +103,6 @@ func TestRegionFileCompressionCoversEveryDimension(t *testing.T) {
 	}
 	everyRecordIsLz4(t, dimensionRegionFile(cfg.LevelName, world.EndName, endChunk))
 
-	// The restart reads its own lz4 records back: the chunks it loads are
-	// the ones that were saved, not regenerated ones, which is what a chunk
-	// the server could not decode would appear as.
 	restarted := *cfg
 	again, err := server.New(&restarted)
 	if err != nil {

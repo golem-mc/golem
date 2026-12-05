@@ -14,9 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The arena and its reload exceed a small unit test's cost; first and repeat
-// kills each need the complete fight arena to exercise its saved identity.
-// vanilla: EnderDragon.kill, EnderDragonFight.setDragonKilled
 func TestKillCompletesLinkedDragonFight(t *testing.T) {
 	cfg := servertest.CrossingTestConfig(t)
 	for _, previouslyKilled := range []bool{false, true} {
@@ -39,7 +36,6 @@ func TestKillCompletesLinkedDragonFight(t *testing.T) {
 			}
 			srv, c, id := joinDragonFightWith(t, &cfg)
 			before := srv.SavedDragonFight()
-			// A summoned dragon beside the fight's own must not complete it.
 			c.ChatCommand(`summon minecraft:ender_dragon 0 128 0 {NoAI:1b,Tags:["extra"]}`)
 			c.Settle()
 			c.ChatCommand(`kill @e[tag=extra]`)

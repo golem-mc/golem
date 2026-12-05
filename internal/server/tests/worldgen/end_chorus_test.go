@@ -17,8 +17,6 @@ func TestEndChorusContinuationAfterRestart(t *testing.T) {
 	testEndChorusContinuation(t, true)
 }
 
-// Vanilla 26.3 seed 0: a tree rooted at (1000059,62,-1000033) crosses
-// the southern chunk boundary. Its shape depends on earlier trees to the north.
 func testEndChorusContinuation(t *testing.T, restart bool) {
 	t.Helper()
 	dir := t.TempDir()
@@ -34,7 +32,6 @@ func testEndChorusContinuation(t *testing.T, restart bool) {
 	south := world.ChunkPos{X: 62503, Z: -62502}
 	w.Acquire(south)
 	defer w.Release(south)
-	// Raw block states from the cached vanilla range 62500,-62504..62504,-62500.
 	for line := range strings.SplitSeq(strings.TrimSpace(`
 1000059 64 -1000032 minecraft:chorus_plant,down=false,east=false,north=true,south=false,up=true,west=false
 1000059 65 -1000032 minecraft:chorus_plant,down=true,east=false,north=false,south=false,up=true,west=false

@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// runPlaysound runs one /playsound line and returns the Sound Effect the
-// runner was sent and the System Chat line it answered with. The packet goes
-// through the player's mailbox and the feedback straight out, so the two are
-// collected in whichever order they arrive.
 func runPlaysound(c *servertest.Client, command string) (sound, chat []byte) {
 	c.T.Helper()
 	c.ChatCommand(command)
@@ -28,10 +24,6 @@ func runPlaysound(c *servertest.Client, command string) (sound, chat []byte) {
 	return sound, chat
 }
 
-// TestPlaySoundCommandPlaysTheSound runs the full /playsound form and checks
-// the Sound Effect packet the target receives: the sound as the inline
-// definition vanilla's PlaySoundCommand sends, the master category, the
-// position, the volume and pitch, and the seed.
 func TestPlaySoundCommandPlaysTheSound(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
@@ -66,8 +58,6 @@ func TestPlaySoundCommandPlaysTheSound(t *testing.T) {
 	}
 }
 
-// TestPlaySoundCommandDefaults runs /playsound with only the sound: master,
-// the runner as the target, its own position, and volume and pitch one.
 func TestPlaySoundCommandDefaults(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
@@ -88,9 +78,6 @@ func TestPlaySoundCommandDefaults(t *testing.T) {
 	}
 }
 
-// TestPlaySoundCommandTooFarFails plays from out of range with no minimum
-// volume: the target hears nothing and the runner is told the sound is too
-// far away.
 func TestPlaySoundCommandTooFarFails(t *testing.T) {
 	t.Parallel()
 	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
@@ -105,8 +92,6 @@ func TestPlaySoundCommandTooFarFails(t *testing.T) {
 	}
 }
 
-// childCommand returns the named child of a decoded command node, failing if
-// it has none.
 func childCommand(t *testing.T, nodes []servertest.TestCommandNode, parent servertest.TestCommandNode, name string) servertest.TestCommandNode {
 	t.Helper()
 	for _, index := range parent.Children {
@@ -118,9 +103,6 @@ func childCommand(t *testing.T, nodes []servertest.TestCommandNode, parent serve
 	return servertest.TestCommandNode{}
 }
 
-// TestPlaySoundCommandTree checks the /playsound tree: a sound argument with
-// one literal per source category, each carrying the optional targets, pos,
-// volume, pitch and minVolume behind it.
 func TestPlaySoundCommandTree(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "DJ"))
@@ -144,8 +126,6 @@ func TestPlaySoundCommandTree(t *testing.T) {
 		t.Errorf("source literals = %v, want %v", sources, want)
 	}
 
-	// The tail hangs off each source literal, deep enough to reach
-	// minVolume.
 	master := childCommand(t, nodes, sound, "master")
 	targets := childCommand(t, nodes, master, "targets")
 	pos := childCommand(t, nodes, targets, "pos")

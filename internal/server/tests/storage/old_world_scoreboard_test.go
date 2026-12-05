@@ -12,10 +12,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestScoreboardFromBeforeTheTextComponentChangeKeepsItsDisplays writes a 1.19.4
-// scoreboard.dat: its slot_1 sidebar must still display, and the JSON strings
-// of its objective and team must reach the client as components.
-// vanilla: ScoreboardDisplaySlotFix, UnflattenTextComponentFix
 func TestScoreboardFromBeforeTheTextComponentChangeKeepsItsDisplays(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

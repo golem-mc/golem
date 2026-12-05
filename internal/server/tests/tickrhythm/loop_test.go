@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// stallClock is a simulated clock for the main loop: each wait jumps the
-// time straight to the next tick, and the ticks named in stalls take that
-// long to run. Past end the loop is parked until it is stopped.
 type stallClock struct {
 	mu     sync.Mutex
 	now    time.Time
@@ -35,8 +32,6 @@ func (c *stallClock) Now() time.Time {
 	return c.now
 }
 
-// Wait follows the tick just run, so that is where its stall is added. The
-// first wait comes before any tick.
 func (c *stallClock) Wait(t time.Time, done <-chan struct{}) bool {
 	c.mu.Lock()
 	c.now = c.now.Add(c.stalls[c.waits])
@@ -59,12 +54,9 @@ func (c *stallClock) Wait(t time.Time, done <-chan struct{}) bool {
 	}
 }
 
-// runStalled runs the main loop for five simulated seconds with the given
-// stalls and returns the ticks it ran and what it logged.
 func runStalled(t *testing.T, stalls map[int]time.Duration) (uint64, string) {
 	t.Helper()
 	clock := newStallClock(5*time.Second, stalls)
-	// The loop logs before it parks, so the buffer is read after it alone.
 	var logged bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logged, nil))
 	srv, _ := servertest.Start(t, servertest.BlockTestConfig(), func(s *server.Server) { s.SetTickClock(clock, log) })
@@ -78,9 +70,6 @@ func runStalled(t *testing.T, stalls map[int]time.Duration) (uint64, string) {
 
 const overloadWarning = "Can't keep up! Is the server overloaded?"
 
-// TestTickLoopCatchesUpAStall checks that the twenty ticks a one-second tick
-// held up are run late rather than skipped: five seconds hold all 100 ticks,
-// at 50 ms through 5 s.
 func TestTickLoopCatchesUpAStall(t *testing.T) {
 	t.Parallel()
 	ticks, logged := runStalled(t, map[int]time.Duration{10: time.Second})
@@ -92,10 +81,6 @@ func TestTickLoopCatchesUpAStall(t *testing.T) {
 	}
 }
 
-// TestTickLoopDropsABacklogPastTwoSeconds checks that a loop more than two
-// seconds behind gives up the backlog with one warning: the tenth tick
-// running three seconds leaves it 2950 ms or 59 ticks behind, which are
-// dropped.
 func TestTickLoopDropsABacklogPastTwoSeconds(t *testing.T) {
 	t.Parallel()
 	ticks, logged := runStalled(t, map[int]time.Duration{10: 3 * time.Second})

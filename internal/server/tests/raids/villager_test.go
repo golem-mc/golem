@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: SetRaidStatus, ResetRaidStatus, RingBell
 func TestVillagersGatherForARaidAndResumeWhenItStops(t *testing.T) {
 	t.Parallel()
 	srv, c, bell := village(t, 2)
@@ -46,7 +45,6 @@ func TestVillagersGatherForARaidAndResumeWhenItStops(t *testing.T) {
 	if got := srv.VillagerActivity(id); got != "raid" {
 		t.Fatalf("activity %q during wave one, want raid", got)
 	}
-	// Difficulty zero stops the real raid, and the next view must clear it.
 	srv.SetDifficulty(0)
 	run(c, srv, 100)
 	if got := srv.VillagerActivity(id); got == "pre_raid" || got == "raid" {

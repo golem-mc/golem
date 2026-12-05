@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// manyStates returns n distinct block states of one block, in the registry's
-// own order.
 func manyStates(t *testing.T, block string, n int) []uint16 {
 	t.Helper()
 	entries := registry.AllStates[block]
@@ -24,19 +22,12 @@ func manyStates(t *testing.T, block string, n int) []uint16 {
 	return states
 }
 
-// TestASectionOfManyDistinctStatesSurvivesASave fills one chunk section with
-// 1100 distinct block states and reads them back from the reopened region
-// file. The palette needs 11 bits, which pack into 820 longs; inferring the
-// width from the long count instead reads 12-bit entries and scrambles the
-// section. vanilla: PalettedContainer.unpack
 func TestASectionOfManyDistinctStatesSurvivesASave(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
 
 	srv, _ := servertest.Start(t, cfg)
-	// Stop the loop before writing: redstone wire would otherwise be updated
-	// by a physics tick between the writes and the save.
 	srv.StopTick()
 
 	states := manyStates(t, "minecraft:redstone_wire", 1100)

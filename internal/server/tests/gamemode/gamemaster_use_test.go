@@ -1,12 +1,5 @@
 package gamemode
 
-// A click on a gamemaster block with a screen (command blocks, structure
-// block, jigsaw, test blocks) is the block's own use for a creative operator:
-// the client opens the screen and the server must not also place the held
-// block against it. vanilla: CommandBlock.useWithoutItem,
-// StructureBlockEntity.usedBy, JigsawBlock.useWithoutItem,
-// TestBlock.useWithoutItem, TestInstanceBlock.useWithoutItem
-
 import (
 	"testing"
 
@@ -29,14 +22,11 @@ var screenBlocks = []string{
 	"minecraft:test_instance_block",
 }
 
-// screenClick stands the block at (4, 64, 5), gives the actor stone and
-// clicks the block's top face, reporting whether stone appeared above it.
 func screenClick(t *testing.T, cfg *config.Config, block string, sneak bool, setup ...func(*server.Server)) (placed bool) {
 	t.Helper()
 	return screenClickWith(t, cfg, block, sneak, protocol.HandMain, setup...)
 }
 
-// screenClickWith is screenClick with the stone in, and the click from, hand.
 func screenClickWith(t *testing.T, cfg *config.Config, block string, sneak bool, hand int32, setup ...func(*server.Server)) (placed bool) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "Actor", setup...)
@@ -63,8 +53,6 @@ func screenClickWith(t *testing.T, cfg *config.Config, block string, sneak bool,
 	return srv.BlockAt(4, 65, 5) != 0
 }
 
-// TestACreativeOperatorOpensAGameMasterScreenInsteadOfPlacing: the held
-// block stays in the hand.
 func TestACreativeOperatorOpensAGameMasterScreenInsteadOfPlacing(t *testing.T) {
 	t.Parallel()
 	for _, block := range screenBlocks {
@@ -77,9 +65,6 @@ func TestACreativeOperatorOpensAGameMasterScreenInsteadOfPlacing(t *testing.T) {
 	}
 }
 
-// TestOpeningACommandBlockSendsItsData: chunk data leaves a command block's
-// tag empty, so an operator's click sends it for the editor; a non-operator's
-// click opens nothing and is sent nothing. vanilla: ServerPlayer.openCommandBlock
 func TestOpeningACommandBlockSendsItsData(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))

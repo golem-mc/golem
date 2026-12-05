@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAPlacedBlocksSoundCarriesItsSoundTypesVolumeAndPitch: the sound others
-// hear is (volume+1)/2 and pitch*0.8 of the placed block's sound type.
-// vanilla: BlockItem.place
 func TestAPlacedBlocksSoundCarriesItsSoundTypesVolumeAndPitch(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())

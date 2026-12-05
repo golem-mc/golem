@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The block-entity side of the block events: a furnace burning fuel and
-// finishing a smelt, a campfire's cook, a brew, a cauldron, primed TNT and a
-// bed's blast. Each is asked before the write, so a cancel leaves the
-// container as it was.
-
 func furnaceScene(t *testing.T, listen func(plugin.Server)) *server.Server {
 	t.Helper()
 	srv, _ := physicsScene(t, listen)
@@ -24,7 +19,6 @@ func furnaceScene(t *testing.T, listen func(plugin.Server)) *server.Server {
 	return srv
 }
 
-// vanilla: AbstractFurnaceBlockEntity.serverTick
 func TestPluginFurnaceBurnCancelAndEdit(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"cancel", "edit"} {
@@ -57,7 +51,6 @@ func TestPluginFurnaceBurnCancelAndEdit(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractFurnaceBlockEntity.burn
 func TestPluginBlockCookCancelAndEdit(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"cancel", "edit"} {
@@ -92,7 +85,6 @@ func TestPluginBlockCookCancelAndEdit(t *testing.T) {
 	}
 }
 
-// vanilla: BrewingStandBlockEntity.doBrew
 func TestPluginBrewCancelAndEdit(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"cancel", "edit"} {

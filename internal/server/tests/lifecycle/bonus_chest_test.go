@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// bonusChestWorld starts a fresh world and returns its folder and the chests
-// and torches in the spawn chunk.
 func bonusChestWorld(t *testing.T, bonus bool) (dir string, chests [][3]int32, torches int, tag nbt.Compound) {
 	t.Helper()
 	cfg := config.Default()
@@ -22,8 +20,6 @@ func bonusChestWorld(t *testing.T, bonus bool) (dir string, chests [][3]int32, t
 
 	spawn := srv.WorldSpawn()
 	x0, z0 := spawn.X>>4*16, spawn.Z>>4*16
-	// The chunk was released after placing, so a read must hold it (a saved
-	// chunk reloads) instead of seeing air for an unloaded one.
 	defer srv.HoldChunk(x0, z0)()
 	for x := x0; x < x0+16; x++ {
 		for z := z0; z < z0+16; z++ {
@@ -50,9 +46,6 @@ func worldGenBonusChest(t *testing.T, dir string) int8 {
 	return v
 }
 
-// TestBonusChestFlagPlacesSpawnChest checks that --bonusChest gives a new
-// world a loot chest in the spawn chunk with a torch beside it.
-// vanilla: MinecraftServer.setInitialSpawn, BonusChestFeature.place
 func TestBonusChestFlagPlacesSpawnChest(t *testing.T) {
 	t.Parallel()
 	dir, chests, torches, tag := bonusChestWorld(t, true)

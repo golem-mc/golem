@@ -16,20 +16,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The inhabited time a chunk keeps: the ticks players have spent near it,
-// vanilla's InhabitedTime root tag, which every save writes and
-// DifficultyInstance reads as the local share of the difficulty a spawn's
-// rolls make. A chunk near a player gains one tick a tick, the value
-// survives a save and a reload, and a chunk a vanilla server left old keeps
-// its age.
-// vanilla: ServerChunkCache.tickSpawningChunk, ChunkAccess.incrementInhabitedTime,
-// ServerLevel.getCurrentDifficultyAt, DifficultyInstance.calculateDifficulty
-
-// seedChunkFile writes a chunk in the shape a vanilla save leaves — a
-// full-status column of stone sections under a plains biome — carrying the
-// inhabited time the root tag holds, into the region file at path. It is
-// how a test hands the server a chunk that has been where players live
-// before the first connection arrives.
 func seedChunkFile(t *testing.T, path string, pos world.ChunkPos, inhabited int64) {
 	t.Helper()
 	sections := make([]nbt.Tag, 0, 8)
@@ -76,8 +62,6 @@ func seedChunkFile(t *testing.T, path string, pos world.ChunkPos, inhabited int6
 		t.Fatalf("compress chunk (%d,%d): %v", pos.X, pos.Z, err)
 	}
 
-	// The record a region file holds: a length, a compression byte, then
-	// the payload, padded out to whole sectors behind the two-table header.
 	record := make([]byte, 0, compressed.Len()+5)
 	var length [4]byte
 	binary.BigEndian.PutUint32(length[:], uint32(compressed.Len()+1))
@@ -99,8 +83,6 @@ func seedChunkFile(t *testing.T, path string, pos world.ChunkPos, inhabited int6
 	}
 }
 
-// savedInhabitedTime reads the InhabitedTime a saved chunk carries, failing
-// where the file holds no chunk or no InhabitedTime at all.
 func savedInhabitedTime(t *testing.T, path string, pos world.ChunkPos) int64 {
 	t.Helper()
 	root := servertest.ReadBlockChunkNBT(t, path, pos)
@@ -111,13 +93,6 @@ func savedInhabitedTime(t *testing.T, path string, pos world.ChunkPos) int64 {
 	return int64(got)
 }
 
-// TestInhabitedTimeAdvancesAChunkAPlayerStandsIn checks the two halves of
-// the age a chunk keeps: a tick of the loop a player stands near it is a
-// tick of its InhabitedTime, and the count a save writes is the one the
-// next server's join reads back and carries on from. The loop is stopped
-// and driven by hand, so both runs' counts are exact. The first save is the
-// generated chunk's own; the reloaded chunk is changed in the second run,
-// since its age alone does not get it saved.
 func TestInhabitedTimeAdvancesAChunkAPlayerStandsIn(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -132,17 +107,11 @@ func TestInhabitedTimeAdvancesAChunkAPlayerStandsIn(t *testing.T) {
 	}
 	srv.Shutdown()
 
-	// The chunk beside the spawn's: the spawn search loads the spawn's own
-	// chunk and gives it back before the join, which saves it as generated,
-	// so the age it gains after that has no change to reach disk with.
 	near := world.ChunkPos{X: 1}
 	if got := savedInhabitedTime(t, servertest.ChunkRegionPath(cfg.LevelName, near), near); got != 25 {
 		t.Errorf("InhabitedTime after the first run = %d, want 25: one tick of the loop a tick of age", got)
 	}
 
-	// A world opened again over the same directory: the chunk the first
-	// server saved is the one this join loads, and the age it carried is
-	// where this run's counting starts from.
 	restarted := *cfg
 	again, reconnect := servertest.Start(t, &restarted)
 	again.StopTick()
@@ -159,7 +128,6 @@ func TestInhabitedTimeAdvancesAChunkAPlayerStandsIn(t *testing.T) {
 	}
 }
 
-// vanilla: ServerChunkCache.tickSpawningChunk ages the chunk even with no spawning categories.
 func TestInhabitedTimeRefreshesLoadedChunksWithSpawningDisabled(t *testing.T) {
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance = 2
@@ -190,10 +158,6 @@ func TestInhabitedTimeRefreshesLoadedChunksWithSpawningDisabled(t *testing.T) {
 	}
 }
 
-// TestAnUnchangedChunksAgeAloneIsNotSaved checks that the age marks nothing
-// for saving: a chunk read back from disk and changed by nothing keeps the
-// age its file holds, however long a player stands in it.
-// vanilla: ChunkAccess.incrementInhabitedTime, ChunkMap.save
 func TestAnUnchangedChunksAgeAloneIsNotSaved(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -215,22 +179,11 @@ func TestAnUnchangedChunksAgeAloneIsNotSaved(t *testing.T) {
 	}
 }
 
-// TestALocalDifficultyRisesWithAChunkLongInhabited checks the point of the
-// age: the chunk a vanilla server left long-inhabited loads with its
-// InhabitedTime, and a husk spawned into it strikes with the local
-// difficulty those ticks buy. A fresh chunk on a hard world would give the
-// hunger 140 ticks per whole effective difficulty of 2.25 — 280, what the
-// variant tests see — while one players have lived in buys the full local
-// share, an effective 5.25 and hunger for 700.
-// vanilla: DifficultyInstance.calculateDifficulty, Husk.doHurtTarget
 func TestALocalDifficultyRisesWithAChunkLongInhabited(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
 	cfg.LevelName = t.TempDir()
 
-	// A chunk four chunks out, so the join's own ground at spawn stays the
-	// flat world's, carrying the InhabitedTime of two hundred hours' play:
-	// past the clamp, the full local share of the difficulty.
 	longLived := world.ChunkPos{X: 4, Z: 4}
 	seedChunkFile(t, servertest.ChunkRegionPath(cfg.LevelName, longLived), longLived, 7_200_000)
 
@@ -241,10 +194,6 @@ func TestALocalDifficultyRisesWithAChunkLongInhabited(t *testing.T) {
 	c.MoveTo(66.5, 64, 66.5, 0, 0)
 	c.Settle()
 
-	// The husk four blocks away, both of them inside the long-inhabited
-	// chunk, so the difficulty the blow reads from where it stands is the
-	// one the chunk's age buys. Seed 1 rolls it empty-handed: a husk holding
-	// a weapon gives no hunger (vanilla: Husk.doHurtTarget).
 	husk := srv.SpawnMobSeeded("minecraft:husk", 70.5, 64, 70.5, 1)
 	if hand := srv.MobMainHand(husk); hand.ItemID != 0 {
 		t.Fatalf("the husk spawned holding item %d, want an empty hand", hand.ItemID)

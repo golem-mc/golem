@@ -10,10 +10,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BeehiveBlock.dropHoneycomb, BlockTransformer.transformBlock,
-// PumpkinBlock.useItemOn, SweetBerryBushBlock.useWithoutItem, CaveVines.use
 func TestPackOverridesHiveAndRootedDirtHarvests(t *testing.T) {
-	// Pack resources are process-wide, so this test must not be parallel.
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := servertest.SurvivalTestConfig()
 	cfg.LevelName = t.TempDir()

@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPartialPickupKeepsRemainderAndSkipsThrownItemTrigger: a stack that only
-// partly fits is inserted as far as it goes and the client is told the slot,
-// the rest stays on the ground, and neither the take animation, the
-// picked-up stat nor the thrown-item criterion happens until the remainder
-// is collected.
-// vanilla: Inventory.add, ItemEntity.playerTouch, ServerPlayer.onItemPickup
 func TestPartialPickupKeepsRemainderAndSkipsThrownItemTrigger(t *testing.T) {
 	cfg, data := packConfig(t)
 	cfg.ViewDistance = config.MinDistance

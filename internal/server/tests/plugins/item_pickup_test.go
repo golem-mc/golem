@@ -26,8 +26,6 @@ func TestItemPickupTriesAnotherPlayerInTheSameTick(t *testing.T) {
 					if full != "" {
 						return
 					}
-					// Both players start full. Free a slot for the other player
-					// on the first touch so the test does not depend on map order.
 					full = e.Entity.(plugin.Player).Name()
 					collector = names[0]
 					if full == collector {
@@ -53,8 +51,6 @@ func TestItemPickupTriesAnotherPlayerInTheSameTick(t *testing.T) {
 					srv.GiveSlot(name, slot, filler)
 				}
 			}
-			// Seven bystanders make nine clients, more than the pickup pass walks
-			// directly, so the first lookup goes through the index.
 			for i := range 7 {
 				c := servertest.DialServer(t, srv)
 				c.JoinAs(fmt.Sprintf("Extra%d", i))

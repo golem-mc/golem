@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// statePlugin joins the named players on a held loop and returns their handles.
 func statePlugin(t *testing.T, names ...string) (*server.Server, plugin.Server, func(func()), []*servertest.Client) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -42,7 +41,6 @@ func statePlugin(t *testing.T, names ...string) (*server.Server, plugin.Server, 
 	return srv, host, run, clients
 }
 
-// lastPacket is the newest packet of id the client was sent so far.
 func lastPacket(c *servertest.Client, srv *server.Server, id int32) (got []byte) {
 	c.ReadTicks(srv, 0, func(gotID int32, data []byte) bool {
 		if gotID == id {
@@ -62,7 +60,6 @@ func handle(t *testing.T, h plugin.Server, name string) plugin.Player {
 	return p
 }
 
-// vanilla: ClientboundSetHealthPacket, ClientboundSetExperiencePacket
 func TestPluginPlayerFoodAndExperience(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Eater")
@@ -103,7 +100,6 @@ func TestPluginPlayerFoodAndExperience(t *testing.T) {
 	}
 }
 
-// vanilla: ClientboundPlayerAbilitiesPacket, ServerPlayer.setGameMode
 func TestPluginPlayerAbilitiesAndGameMode(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Flyer", "Watcher")
@@ -123,11 +119,9 @@ func TestPluginPlayerAbilitiesAndGameMode(t *testing.T) {
 	if flags, _, _ := abilities(); flags&protocol.AbilityAllowFlying == 0 || !p.AllowFlight() {
 		t.Fatalf("allow flight flags %x", flags)
 	}
-	// A new player answers Bukkit's defaults, twice vanilla's ability values.
 	if p.FlySpeed() != 0.1 || p.WalkSpeed() != 0.2 {
 		t.Fatalf("new player fly %v walk %v, want 0.1 and 0.2", p.FlySpeed(), p.WalkSpeed())
 	}
-	// Setting the defaults back changes nothing on the wire or the attribute.
 	run(func() { p.SetFlySpeed(0.1); p.SetWalkSpeed(0.2) })
 	c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
 		if id == protocol.IDPlayAbilities {
@@ -181,7 +175,6 @@ func TestPluginPlayerAbilitiesAndGameMode(t *testing.T) {
 	}
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleChat, handleChatCommand
 func TestPluginPlayerChat(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Talker", "Hearer")
@@ -196,7 +189,6 @@ func TestPluginPlayerChat(t *testing.T) {
 	hearer.ExpectWithinTicks(srv, 0, protocol.IDPlayDisguisedChat)
 }
 
-// vanilla: ServerStatsCounter.setValue, PlayerAdvancements.award, revoke
 func TestPluginPlayerStatisticsAndAdvancements(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Scorer")
@@ -249,7 +241,6 @@ func TestPluginPlayerStatisticsAndAdvancements(t *testing.T) {
 	c.ExpectWithinTicks(srv, 0, protocol.IDPlayUpdateAdvancements)
 }
 
-// vanilla: PlayerAdvancements.award, revoke
 func TestPluginSetAwardedIsSilent(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Silent")
@@ -264,8 +255,6 @@ func TestPluginSetAwardedIsSilent(t *testing.T) {
 	adv, _ := h.Advancement(plugin.MinecraftKey("story/mine_stone"))
 	progress := p.Advancements(adv)
 	events := 0
-	// Only the two advancements SetAwarded touches: standing in a biome
-	// grants adventuring_time on its own.
 	ours := func(a plugin.Advancement) bool {
 		k := a.Key().String()
 		return k == "minecraft:story/mine_stone" || k == "minecraft:adventure/arbalistic"
@@ -329,7 +318,6 @@ func TestPluginSetAwardedIsSilent(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.setCamera
 func TestPluginPlayerSpectating(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Viewer", "Target")
@@ -357,8 +345,6 @@ func TestPluginPlayerSpectating(t *testing.T) {
 	}
 }
 
-// vanilla: ChunkMap.TrackedEntity.removePlayer/updatePlayer,
-// ClientboundPlayerInfoRemovePacket
 func TestPluginPlayerHideShow(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Looker", "Hidden")
@@ -385,7 +371,6 @@ func TestPluginPlayerHideShow(t *testing.T) {
 	if !removed || !unlisted {
 		t.Fatalf("hide sent removal %v, tab removal %v", removed, unlisted)
 	}
-	// The tracker must not bring the body back, and the hidden player's own view is untouched.
 	looker.ExpectNoneWithinTicks(srv, 30, servertest.PacketAbout(target.ID(), protocol.IDPlaySpawnEntity))
 	hidden.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlayRemoveEntities, protocol.IDPlayPlayerInfoRemove))
 
@@ -401,9 +386,6 @@ func TestPluginPlayerHideShow(t *testing.T) {
 	}
 }
 
-// Two players standing still: hiding one from the other removes it for that
-// viewer alone, and showing it spawns it again, though neither moved.
-// vanilla: ChunkMap.TrackedEntity.updatePlayer
 func TestPluginPlayerHideShowStandingStill(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Looker", "Hidden")
@@ -422,8 +404,6 @@ func TestPluginPlayerHideShowStandingStill(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.awardRecipes, resetRecipes; ClientboundRecipeBookAddPacket,
-// ClientboundRecipeBookRemovePacket
 func TestPluginPlayerRecipeBook(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -460,7 +440,6 @@ func TestPluginPlayerRecipeBook(t *testing.T) {
 		t.Fatal("new player already knows oak_planks")
 	}
 
-	// Silent unlock: returns 1, Recipes() contains it, toast flag (0x01) is off.
 	var added int
 	run(func() { added = p.UnlockRecipes([]plugin.Key{oakPlanks}, true) })
 	if added != 1 {
@@ -481,7 +460,6 @@ func TestPluginPlayerRecipeBook(t *testing.T) {
 		t.Errorf("silent unlock entry flags = %#x, want toast bit 0x01 off", flags)
 	}
 
-	// Repeated unlock and unknown keys change nothing and send no packet.
 	run(func() { added = p.UnlockRecipes([]plugin.Key{oakPlanks, unknown}, true) })
 	if added != 0 {
 		t.Fatalf("repeated/unknown UnlockRecipes = %d, want 0", added)
@@ -491,7 +469,6 @@ func TestPluginPlayerRecipeBook(t *testing.T) {
 	}
 	c.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlayRecipeBookAdd))
 
-	// Non-silent unlock: toast flag (0x01) is on.
 	run(func() { added = p.UnlockRecipes([]plugin.Key{oakBoat}, false) })
 	if added != 1 {
 		t.Fatalf("UnlockRecipes(oak_boat, silent=false) = %d, want 1", added)
@@ -505,7 +482,6 @@ func TestPluginPlayerRecipeBook(t *testing.T) {
 		t.Errorf("non-silent unlock entry flags = %#x, want toast bit 0x01 on", flags)
 	}
 
-	// Lock removes it, returns 1, sends Recipe Book Remove; second Lock returns 0.
 	var removed int
 	run(func() { removed = p.LockRecipes([]plugin.Key{oakPlanks}) })
 	if removed != 1 {
@@ -525,7 +501,6 @@ func TestPluginPlayerRecipeBook(t *testing.T) {
 	}
 	c.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlayRecipeBookRemove))
 
-	// Unlock oak_planks again and verify unlocked recipes survive rejoin.
 	run(func() { added = p.UnlockRecipes([]plugin.Key{oakPlanks}, true) })
 	if added != 1 {
 		t.Fatalf("re-unlock oak_planks = %d, want 1", added)
@@ -533,7 +508,6 @@ func TestPluginPlayerRecipeBook(t *testing.T) {
 	c.ExpectWithinTicks(srv, 0, protocol.IDPlayRecipeBookAdd)
 	c.Disconnect()
 
-	// Release ticks for rejoin and verify unlocked recipes survive.
 	servertest.ReleaseTicks(t, srv)
 	c2 := servertest.DialServer(t, srv)
 	c2.ViewAsk = config.MinDistance
@@ -547,7 +521,6 @@ func TestPluginPlayerRecipeBook(t *testing.T) {
 	c2.Disconnect()
 }
 
-// vanilla: Abilities.addSaveData/loadSaveData, Player.readAdditionalSaveData
 func TestPluginAbilitySpeedsSurviveRejoin(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Flyer")
@@ -557,7 +530,6 @@ func TestPluginAbilitySpeedsSurviveRejoin(t *testing.T) {
 		p.SetFlySpeed(0.4)
 		p.SetWalkSpeed(0.6)
 	})
-	// The second round keeps what the file holds when nobody touches the speeds.
 	for range 2 {
 		cs[0].Conn.Close()
 		cs[0].AwaitServed()

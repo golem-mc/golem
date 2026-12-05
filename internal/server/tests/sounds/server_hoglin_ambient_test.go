@@ -39,8 +39,6 @@ func TestHoglinAndZoglinAmbientSoundsFollowTheirActivity(t *testing.T) {
 			if mobID == 0 {
 				t.Fatal("mob was not summoned")
 			}
-			// Discard the activity-change voice; the next one must come from
-			// the ambient timer while the same target remains out of reach.
 			srv.TickMobs(40)
 			if tc.fighting && srv.MobTargetID(mobID) == 0 {
 				t.Fatal("mob never acquired the player")

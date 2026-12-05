@@ -17,9 +17,6 @@ func stateOf(t *testing.T, name string, props map[string]string) uint16 {
 	return id
 }
 
-// TestHarvestingHoneyOverACampfireObtainsSafelyHarvestHoney: a bottle filled
-// from a full hive counts only when a lit campfire's smoke reaches the hive.
-// vanilla: LocationPredicate.smokey, CampfireBlock.isSmokeyPos
 func TestHarvestingHoneyOverACampfireObtainsSafelyHarvestHoney(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:glass_bottle")

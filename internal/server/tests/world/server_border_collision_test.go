@@ -7,18 +7,13 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestBorderStopsMovingBodies checks that a thrown item and a pushed cow stop
-// at the edge of a 10-block border, while with a wide border the item passes
-// x=5.
-// vanilla: Entity.collectCollidersIgnoringWorldBorder
 func TestBorderStopsMovingBodies(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		border string
 		wall   bool
-		// edge is the wall's outer face: the border's edge rounded out.
-		edge float64
+		edge   float64
 	}{
 		{"narrow", "10", true, 5},
 		{"fractional", "10.5", true, 6},

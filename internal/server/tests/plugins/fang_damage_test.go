@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: EvokerFangs.dealDamageTo, DamageSources.indirectMagic
 func TestPluginFangBiteNamesFangAndEvoker(t *testing.T) {
 	t.Parallel()
 	for _, expire := range []bool{false, true} {
@@ -42,7 +41,6 @@ func TestPluginFangBiteNamesFangAndEvoker(t *testing.T) {
 				srv.SpawnFangs(0.5, 64, 0.5, evoker)
 			}
 			var fangs plugin.UUID
-			// A zero-warmup fang bites on its eighth tick.
 			c.ReadTicks(srv, 8, func(pid int32, data []byte) bool {
 				if pid == protocol.IDPlaySpawnEntity {
 					if kind, e, _, _ := servertest.ReadSpawnEntity(t, data); kind == int32(registry.EntityTypeEvokerFangs) {

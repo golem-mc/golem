@@ -14,10 +14,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// statKey is one counter of Award Statistics, by the IDs it travels as.
 type statKey struct{ typeID, keyID int32 }
 
-// customStat is the wire key of a minecraft:custom statistic.
 func customStat(t *testing.T, name string) statKey {
 	t.Helper()
 	typeID, keyID, ok := registry.StatID(registry.StatCustom, name)
@@ -27,8 +25,6 @@ func customStat(t *testing.T, name string) statKey {
 	return statKey{typeID, keyID}
 }
 
-// requestStats sends the Client Command the statistics screen sends on
-// opening and reads the Award Statistics that answers it.
 func requestStats(c *servertest.Client) map[statKey]int32 {
 	c.T.Helper()
 	c.Send(protocol.IDPlayClientCommandIn, func(b *protocol.Buffer) {
@@ -50,7 +46,6 @@ func requestStats(c *servertest.Client) map[statKey]int32 {
 	return got
 }
 
-// statsFileOf reads a player's players/stats/<uuid>.json.
 func statsFileOf(t *testing.T, level, name string) (stats map[string]map[string]int32, dataVersion int32) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(level, "players", "stats", protocol.OfflineUUID(name).String()+".json"))
@@ -67,7 +62,6 @@ func statsFileOf(t *testing.T, level, name string) (stats map[string]map[string]
 	return file.Stats, file.DataVersion
 }
 
-// writeStatsFile puts a stats file in place for a player before they join.
 func writeStatsFile(t *testing.T, level, name, body string) {
 	t.Helper()
 	dir := filepath.Join(level, "players", "stats")
@@ -79,11 +73,6 @@ func writeStatsFile(t *testing.T, level, name, body string) {
 	}
 }
 
-// TestAMinedStoneIsCountedAcrossARejoin breaks a stone with a pickaxe that
-// earns it at the finishing click, leaves, and finds mined/minecraft:stone in
-// the stats file vanilla writes, with the world version, and in the Award
-// Statistics the rejoined player's Request Stats is answered with.
-// vanilla: Block.playerDestroy, ServerStatsCounter.save, sendStats
 func TestAMinedStoneIsCountedAcrossARejoin(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -91,11 +80,8 @@ func TestAMinedStoneIsCountedAcrossARejoin(t *testing.T) {
 	srv, connect := servertest.Start(t, cfg)
 	c := connect().Join("Miner")
 	c.MoveToGround(0.5, 64, 0.5, true)
-	// Netherite and efficiency V take 35 / 1.5 / 30 = 0.78 of a stone a
-	// tick, past the 0.7 the finishing click asks.
 	srv.GiveSlot("Miner", player.HotbarSlot,
 		servertest.EnchantedStack(t, "minecraft:netherite_pickaxe", "minecraft:efficiency", 5))
-	// A tick puts Efficiency's mining_efficiency on the player.
 	servertest.RunTicks(t, srv, 1)
 	if !srv.SetBlock(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2], registry.MustState("minecraft:stone", nil)) {
 		t.Fatal("could not stand the stone")
@@ -125,11 +111,6 @@ func TestAMinedStoneIsCountedAcrossARejoin(t *testing.T) {
 	}
 }
 
-// TestStepsJumpsAndDeathsAreCounted walks a block along the ground, jumps,
-// and dies, and reads walk_one_cm, jump, deaths and the reset
-// time_since_death off Request Stats; a second request carries only what
-// changed since the first.
-// vanilla: ServerPlayer.checkMovementStatistics, jumpFromGround, die
 func TestStepsJumpsAndDeathsAreCounted(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Walker")
@@ -168,9 +149,6 @@ func TestStepsJumpsAndDeathsAreCounted(t *testing.T) {
 	}
 }
 
-// TestAMobKillIsCounted kills a cow with one blow and finds mob_kills and
-// killed/minecraft:cow. vanilla: ServerPlayer.awardKillScore,
-// Player.killedEntity
 func TestAMobKillIsCounted(t *testing.T) {
 	t.Parallel()
 	cfg, _ := servertest.ExperienceSetup(t)
@@ -196,12 +174,6 @@ func TestAMobKillIsCounted(t *testing.T) {
 	}
 }
 
-// TestAVanillaStatsFileIsReadAndKept joins over a stats file a vanilla
-// server wrote: its counters come back on Request Stats, one under a name
-// this version does not have is dropped, a file older than the
-// play_one_minute rename has it read as play_time, and the save writes the
-// rest back.
-// vanilla: ServerStatsCounter.parse, StatsRenameFix
 func TestAVanillaStatsFileIsReadAndKept(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -243,8 +215,6 @@ func TestAVanillaStatsFileIsReadAndKept(t *testing.T) {
 	}
 }
 
-// craftedPlanks runs act on a player-inventory window whose grid holds
-// logs oak logs in the first cell, then reads crafted/oak_planks.
 func craftedPlanks(t *testing.T, logs byte, act func(w *servertest.WindowedClient)) int32 {
 	t.Helper()
 	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -259,9 +229,6 @@ func craftedPlanks(t *testing.T, logs byte, act func(w *servertest.WindowedClien
 	return got[statKey{typeID, keyID}]
 }
 
-// TestCraftedPlanksAreCountedPerPath asserts each way of taking a crafting
-// result on its own.
-// vanilla: ResultSlot.checkTakeAchievements, ItemStack.onCraftedBy
 func TestCraftedPlanksAreCountedPerPath(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -271,7 +238,6 @@ func TestCraftedPlanksAreCountedPerPath(t *testing.T) {
 		want int32
 	}{
 		{"click", 1, func(w *servertest.WindowedClient) { w.Click(0, 0, protocol.ClickModePickup) }, 4},
-		// vanilla: AbstractContainerMenu.doClick asks for (count+1)/2.
 		{"right click", 1, func(w *servertest.WindowedClient) { w.Click(0, 1, protocol.ClickModePickup) }, 2},
 		{"right click holding the same item", 1, func(w *servertest.WindowedClient) {
 			w.SetCreativeSlot(37, servertest.ItemStack(t, "minecraft:oak_planks", 4))

@@ -11,24 +11,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The triggers of recipes unlocked, eyes of ender thrown, raid omens absorbed
-// and blocks used.
-
-// fixedEyeTarget is a stronghold at one position.
 type fixedEyeTarget struct{ x, y, z int32 }
 
 func (f fixedEyeTarget) NearestEyeTarget(_, _, _ int32, _ int) (int32, int32, int32, bool) {
 	return f.x, f.y, f.z, true
 }
 
-// TestPackBlockUseAndEnderEyeAdvancements: a data pack's advancements on
-// default_block_use (opening a chest), any_block_use and used_ender_eye are
-// granted, an eye's distance condition counting horizontally to the
-// structure; a click on stone, which uses nothing, fires neither block use,
-// and one on redstone ore fires any_block_use and item_used_on_block located
-// at the ore but not default_block_use.
-// vanilla: ServerPlayerGameMode.useItemOn, ServerGamePacketListenerImpl.handleUseItemOn,
-// EnderEyeItem.use
 func TestPackBlockUseAndEnderEyeAdvancements(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -55,8 +43,6 @@ func TestPackBlockUseAndEnderEyeAdvancements(t *testing.T) {
 	if obtained("chest") || obtained("any") || obtained("default") {
 		t.Fatal("a bare-handed click on stone fired a block use")
 	}
-	// Redstone ore's click is its useItemOn, not useWithoutItem.
-	// vanilla: RedStoneOreBlock.useItemOn, ServerPlayerGameMode.useItemOn
 	servertest.Setblock(t, c, x, y, z, "minecraft:redstone_ore")
 	c.UseBlock(x, y, z)
 	servertest.UntilTicks(t, srv, 20, "pk:any and pk:used_on obtained", func() bool {
@@ -82,8 +68,6 @@ func TestPackBlockUseAndEnderEyeAdvancements(t *testing.T) {
 	}
 }
 
-// TestPackBlockUseTransformations checks both block states of a tool use.
-// vanilla: BlockTransformer.transformBlock, ServerPlayerGameMode.useItemOn
 func TestPackBlockUseTransformations(t *testing.T) {
 	cfg, data := packConfig(t)
 	blocks := []string{"dirt", "farmland", "dirt_path"}
@@ -133,9 +117,6 @@ func TestPackBlockUseTransformations(t *testing.T) {
 	}
 }
 
-// TestPackBlockUseInteractions checks each criterion independently for the
-// block's item use and its main-hand fallback.
-// vanilla: ServerPlayerGameMode.useItemOn, ServerGamePacketListenerImpl.handleUseItemOn
 func TestPackBlockUseInteractions(t *testing.T) {
 	cfg, data := packConfig(t)
 	const adv = "pk:block_use"
@@ -203,10 +184,6 @@ func TestPackBlockUseInteractions(t *testing.T) {
 	}
 }
 
-// TestPackLocationCheckSmokey: smokey:false passes a block that no lit
-// campfire's smoke reaches, and fails one it does or whose position is in an
-// unloaded chunk or above build height.
-// vanilla: LocationCheck.test, LocationPredicate.matches, CampfireBlock.isSmokeyPos
 func TestPackLocationCheckSmokey(t *testing.T) {
 	cfg, data := packConfig(t)
 	check := func(name, offsets string) {

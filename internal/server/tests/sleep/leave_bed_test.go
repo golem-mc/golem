@@ -18,7 +18,6 @@ func testLeavingBedExit(t *testing.T, onlyDangerous, fourthOffset bool, wantX, w
 	srv.StopTick()
 	stone := servertest.MustState(t, "minecraft:stone", nil)
 	magma := servertest.MustState(t, "minecraft:magma_block", nil)
-	// South-facing bed, yaw 0: west side first, then behind the foot.
 	surround := [][2]int32{{4, 1}, {4, 0}, {4, -1}, {5, -1}, {6, -1}, {6, 0}, {6, 1}, {6, 2}, {5, 2}, {4, 2}}
 	for _, p := range surround {
 		if !srv.SetBlock(p[0], 63, p[1], stone) && srv.BlockAt(p[0], 63, p[1]) != stone {
@@ -30,7 +29,6 @@ func testLeavingBedExit(t *testing.T, onlyDangerous, fourthOffset bool, wantX, w
 	}
 	c.ExpectSleepStarted(srv, 6.5, 0.5, 0)
 	srv.SetPlayerGameMode("Actor", protocol.GameModeSurvival)
-	// Block after entering bed so the sleep-start obstruction check passes.
 	for i, p := range surround {
 		if onlyDangerous && i > 0 || fourthOffset && i < 3 {
 			if !srv.SetBlock(p[0], 64, p[1], stone) {

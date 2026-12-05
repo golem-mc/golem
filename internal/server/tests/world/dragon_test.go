@@ -17,7 +17,6 @@ func joinDragonFight(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	return joinDragonFightWith(t, servertest.CrossingTestConfig(t))
 }
 
-// joinDragonFightWith is joinDragonFight on the given config.
 func joinDragonFightWith(t *testing.T, cfg *config.Config) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "DragonWatcher", servertest.OpsListing(t, "DragonWatcher"), func(s *server.Server) { servertest.FreezeUntilHeld(t, s) })
@@ -27,10 +26,7 @@ func joinDragonFightWith(t *testing.T, cfg *config.Config) (*server.Server, *ser
 	}
 	servertest.HoldTicks(t, srv)
 	var dragon int32
-	// The fight's player scan runs every 20 ticks. Stop on its spawn tick so
-	// the movement tick cannot obscure the spawn's y=128.
 	for range 40 {
-		// The arena generates off the tick, in wall time no tick count bounds.
 		servertest.PollUntil(t, 20*time.Second, srv.DragonArenaSettled)
 		servertest.RunTicks(t, srv, 1)
 		for _, m := range srv.MobsInDimension(world.EndName) {
@@ -46,7 +42,6 @@ func joinDragonFightWith(t *testing.T, cfg *config.Config) (*server.Server, *ser
 	if dragon == 0 {
 		t.Fatal("no dragon within 40 ticks")
 	}
-	// One tick positions the parts, which a NoAI dragon keeps.
 	servertest.RunTicks(t, srv, 1)
 	srv.SetMobNoAI(dragon)
 	return srv, c, dragon
@@ -54,8 +49,6 @@ func joinDragonFightWith(t *testing.T, cfg *config.Config) (*server.Server, *ser
 
 func TestEndDragonSpawnAndBossBar(t *testing.T) {
 	_, c, id := joinDragonFight(t)
-	// The bar is added with the watcher, the dragon once its arena has
-	// loaded, so the two arrive in either order.
 	var boss []byte
 	spawned := false
 	for gotID, data := range c.Packets(servertest.ExpectTimeout) {
@@ -112,8 +105,6 @@ func TestEndDragonSpawnAndBossBar(t *testing.T) {
 
 func TestEndDragonBodyDamageAndCrystalHealing(t *testing.T) {
 	srv, c, id := joinDragonFight(t)
-	// The body's part is dragon+3. Stand beside its 5x3 box, within attack
-	// range, with a fully recovered eight-damage netherite sword.
 	c.MoveTo(2, 128, 0, 0, 0)
 	c.Settle()
 	srv.GiveSlot("DragonWatcher", 36, protocol.ItemStack{ItemID: int32(registry.ItemNetheriteSword), Count: 1})
@@ -136,8 +127,6 @@ func TestEndDragonBodyDamageAndCrystalHealing(t *testing.T) {
 		break
 	}
 	srv.SpawnEndCrystalInDimension(world.EndName, 0, 128, 10)
-	// Selection is a 1/10 roll; wait for the first healed point, then verify
-	// the exact ten-tick cadence while the dragon is held in place.
 	healed := false
 	for range 1000 {
 		servertest.RunTicks(t, srv, 1)

@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// A move a plugin listens to is handled between ticks: its listener runs
-// and the packets behind it (here a ping) are answered without waiting for
-// the next tick, which at one tick a second is a second away.
-// vanilla: MinecraftServer.waitUntilNextTick
 func TestPluginMoveListenerDoesNotWaitForTheNextTick(t *testing.T) {
 	var host plugin.Server
 	srv := servertest.NewTestServerWithPlugins(t, servertest.BlockTestConfig(),
@@ -27,9 +23,6 @@ func TestPluginMoveListenerDoesNotWaitForTheNextTick(t *testing.T) {
 	})
 	<-ready
 	srv.RunLine("tick rate 1")
-	// Start just after a tick, a second before the next: this test is about
-	// wall time between ticks, so it polls the counter rather than counting
-	// ticks. The first tick after the change may still be on the old pacing.
 	for range 2 {
 		for t0 := srv.TicksRun(); srv.TicksRun() == t0; {
 			time.Sleep(time.Millisecond)

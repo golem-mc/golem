@@ -11,9 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// expectLoginRefusal sends a login start and fails unless the server refuses
-// it with the exact JSON component vanilla sends, spelled out so a change to
-// the component's shape fails the test.
 func expectLoginRefusal(t *testing.T, c *servertest.Client, name, wantJSON string) {
 	t.Helper()
 	c.Handshake(protocol.NextStateLogin)
@@ -27,9 +24,6 @@ func expectLoginRefusal(t *testing.T, c *servertest.Client, name, wantJSON strin
 	}
 }
 
-// TestBanCommand bans an online player: the feedback and the list file name
-// the reason, the banned player is dropped with the ban message, and a later
-// login is refused with the reason from the file.
 func TestBanCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -51,21 +45,17 @@ func TestBanCommand(t *testing.T) {
 		t.Errorf("ban entry = %+v", entry)
 	}
 
-	// A banned player is refused at login, with their reason.
 	refused := connect()
 	expectLoginRefusal(t, refused, "Bob",
 		`{"translate":"multiplayer.disconnect.banned.reason","with":["Bad Bob"]}`)
 	refused.Disconnect()
 
-	// Banning again finds the player on the list and refuses the command.
 	alice.ChatCommand("ban Bob")
 	servertest.AwaitCommandFailure(t, alice, "commands.ban.failed")
 
 	alice.Disconnect()
 }
 
-// TestBanIPCommand bans an address given directly: the feedback and the file
-// note it, and an already-banned address refuses the command.
 func TestBanIPCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -89,8 +79,6 @@ func TestBanIPCommand(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestPardonCommand lifts a ban named from the list even when the player is
-// not connected, and refuses a player who is not banned.
 func TestPardonCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -111,8 +99,6 @@ func TestPardonCommand(t *testing.T) {
 	alice.Disconnect()
 }
 
-// TestBanListCommand shows both ban lists together by default, each list on
-// its own, and the empty lists.
 func TestBanListCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -127,7 +113,6 @@ func TestBanListCommand(t *testing.T) {
 	}
 	_, _, alice := servertest.AdminSolo(t, cfg, servertest.WriteAdminFiles(t, []servertest.BanRecord{banned}, []servertest.IpBanRecord{bannedIP}, nil))
 
-	// The bare command concatenates the player bans and the address bans.
 	alice.ChatCommand("banlist")
 	alice.ExpectCommandFeedbackText("commands.banlist.list", servertest.NumberText(2))
 	alice.ExpectCommandFeedbackText("commands.banlist.entry",
@@ -163,8 +148,6 @@ func TestBanListCommand(t *testing.T) {
 	alice.Disconnect()
 }
 
-// TestWhitelistCommand runs the white-list subcommands: add, list, remove,
-// on, off and reload, with their failures and the file they write.
 func TestWhitelistCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -210,8 +193,6 @@ func TestWhitelistCommand(t *testing.T) {
 	alice.Disconnect()
 }
 
-// TestWhitelistLogin checks the white-list at login: a player not on it is
-// refused, a whitelisted player is let in, and an operator bypasses it.
 func TestWhitelistLogin(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -231,9 +212,6 @@ func TestWhitelistLogin(t *testing.T) {
 	alice.Disconnect()
 }
 
-// TestServerFullRefusesLogin checks the player limit at login: with the server
-// full, a player who is not an operator is refused with the full-server
-// message before the login is confirmed.
 func TestServerFullRefusesLogin(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -251,8 +229,6 @@ func TestServerFullRefusesLogin(t *testing.T) {
 	alice.Disconnect()
 }
 
-// TestServerFullBypassForOperator checks the ops.json bypassesPlayerLimit flag:
-// an operator carrying it joins a full server that refuses everyone else.
 func TestServerFullBypassForOperator(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -276,9 +252,6 @@ func TestServerFullBypassForOperator(t *testing.T) {
 	bravo.Disconnect()
 }
 
-// TestWhitelistEnforceKicksUnlisted runs the white-list on with
-// enforce-whitelist set: the online players not on the raw list are dropped
-// with the white-list message, an operator among them.
 func TestWhitelistEnforceKicksUnlisted(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -291,14 +264,9 @@ func TestWhitelistEnforceKicksUnlisted(t *testing.T) {
 
 	alice.ChatCommand("whitelist reload")
 	alice.ExpectCommandFeedback("commands.whitelist.reloaded")
-	// Alice is an operator and not on the raw list, so the kick reaches her;
-	// Bob, who is listed, is left alone.
 	servertest.ExpectDisconnect(t, alice, protocol.Text{Translate: "multiplayer.disconnect.not_whitelisted"})
 }
 
-// TestBanMultipleTargets bans a selector naming an already-banned player and a
-// new one: the already-banned player is skipped, the new one is banned, and
-// the command does not fail part-way.
 func TestBanMultipleTargets(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -309,8 +277,6 @@ func TestBanMultipleTargets(t *testing.T) {
 
 	xena := connect().Join("Xena")
 
-	// Wally is already banned, on a list the running server rereads; Xena is
-	// not, so the command bans her and answers one success.
 	path := filepath.Join(t.TempDir(), "banned-players.json")
 	servertest.WriteJSONList(t, path, []servertest.BanRecord{{
 		UUID: protocol.OfflineUUID("Wally").String(), Name: "Wally",
@@ -329,7 +295,6 @@ func TestBanMultipleTargets(t *testing.T) {
 	servertest.ExpectDisconnect(t, xena, protocol.Text{Translate: "multiplayer.disconnect.banned"})
 	xena.Disconnect()
 
-	// Both are on the list now, so there is nobody left to ban.
 	reply = srv.RunLine("ban @a")
 	if len(reply) != 1 || len(reply[0].Extra) != 1 || reply[0].Extra[0].Translate != "commands.ban.failed" {
 		t.Fatalf("ban @a answered %v, want commands.ban.failed", reply)

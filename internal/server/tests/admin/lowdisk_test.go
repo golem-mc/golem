@@ -13,11 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// lowDiskScene joins an operator and a plain player to a server whose chunk
-// saves all fail (the region folder is a file) and whose disk reports free
-// bytes usable, then breaks a block so the next auto-save has a dirty chunk to
-// fail on. The loop is then held, so the saves come on the ticks the test
-// runs. It returns the server, both clients and the log.
 func lowDiskScene(t *testing.T, free uint64, level int) (srv *server.Server, op, guest *servertest.Client, logs *servertest.SyncBuffer) {
 	t.Helper()
 	logs = &servertest.SyncBuffer{}
@@ -54,16 +49,10 @@ func lowDiskScene(t *testing.T, free uint64, level int) (srv *server.Server, op,
 	return srv, op, guest, logs
 }
 
-// lowDiskSaveTicks is the budget for the auto-save to run: it falls due on
-// every tick.
 const lowDiskSaveTicks = 5
 
 func isLowDiskWarning(id int32, _ []byte) bool { return id == protocol.IDPlayLowDiskSpaceWarning }
 
-// TestFailedChunkSaveWarnsOperatorsOnLowDisk checks that a chunk save that
-// fails with under 64 MiB usable logs the warning and sends the packet to the
-// operator only. Not parallel: it swaps the default logger.
-// vanilla: MinecraftServer.reportChunkSaveFailure, DedicatedServer.sendLowDiskSpaceWarning
 func TestFailedChunkSaveWarnsOperatorsOnLowDisk(t *testing.T) {
 	srv, op, guest, logs := lowDiskScene(t, 64<<20-1, 3)
 	if data := op.ExpectWithinTicks(srv, lowDiskSaveTicks, protocol.IDPlayLowDiskSpaceWarning); len(data) != 0 {

@@ -30,9 +30,6 @@ func packConfig() *config.Config {
 	return cfg
 }
 
-// configureUntilPack answers the known packs and reads the configuration
-// packets up to Add Resource Pack, returning its body. Finish Configuration
-// before it fails the test.
 func configureUntilPack(c *servertest.Client) []byte {
 	c.T.Helper()
 	c.Expect(protocol.IDConfigPluginMessage)
@@ -69,8 +66,6 @@ func sendPackResponse(c *servertest.Client, id uuid.UUID, action resourcepack.Ac
 	})
 }
 
-// TestConfigurationOffersTheResourcePack checks that Add Resource Pack, with
-// the url, hash, id and prompt, comes before Finish Configuration.
 func TestConfigurationOffersTheResourcePack(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, packConfig())
@@ -102,8 +97,6 @@ func TestConfigurationOffersTheResourcePack(t *testing.T) {
 	}
 }
 
-// TestResourcePackLoadedLetsThePlayerIn checks that a "successfully loaded"
-// response lets a required pack's player finish configuration and join.
 func TestResourcePackLoadedLetsThePlayerIn(t *testing.T) {
 	t.Parallel()
 	cfg := packConfig()
@@ -127,8 +120,6 @@ func TestResourcePackLoadedLetsThePlayerIn(t *testing.T) {
 	c.EnterWorld("Testificate")
 }
 
-// TestRequiredResourcePackDeclinedDisconnects checks the kick for declining a
-// required pack in configuration.
 func TestRequiredResourcePackDeclinedDisconnects(t *testing.T) {
 	t.Parallel()
 	cfg := packConfig()
@@ -159,8 +150,6 @@ func TestOptionalResourcePackDeclinedLetsThePlayerIn(t *testing.T) {
 	c.EnterWorld("Testificate")
 }
 
-// readPackPrompt reads Add Resource Pack up to its prompt and returns the
-// prompt's tag, nil when none is sent.
 func readPackPrompt(t *testing.T, data []byte) nbt.Tag {
 	t.Helper()
 	r := protocol.NewReader(data)

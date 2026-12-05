@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The seed-0 ship at 408,125,-2036 is in the vanilla capture documented in
-// internal/server/world/testdata/end_city_starts.txt. Only its treasure chunk is needed.
 func TestEndCityTreasureAndEntities(t *testing.T) {
 	g := world.NewEndGenerator(0)
 	w := world.NewDimensionWorld(t.TempDir(), false, g)
@@ -18,8 +16,6 @@ func TestEndCityTreasureAndEntities(t *testing.T) {
 	pos := world.ChunkPos{X: 25, Z: -127}
 	w.Acquire(pos)
 	defer w.Release(pos)
-	// LootTableSeed of the two chests in that capture's chunk 25,-127; two
-	// container draws precede these marker draws.
 	for _, tc := range []struct {
 		x    int32
 		seed int64

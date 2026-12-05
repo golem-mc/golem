@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// Expectations from ComponentArgument's SnbtGrammar.parseForSuggestions.
 func TestPluginTextCommandSuggestions(t *testing.T) {
 	t.Parallel()
 	srv := servertest.NewTestServerWithPlugins(t, servertest.BlockTestConfig(), []plugin.Registration{{Name: "text", Plugin: &testPlugin{enable: func(s plugin.Server) error {

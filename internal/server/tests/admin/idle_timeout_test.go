@@ -12,11 +12,8 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// idleTicks returns the ticks a held loop runs to cover d.
 func idleTicks(d time.Duration) int { return int(d / (time.Second / 20)) }
 
-// idleServer dials an operator into a server and then holds its tick loop, so
-// the idle clock moves only by the ticks the test runs: 20 a second.
 func idleServer(t *testing.T, cfg *config.Config) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "Sleeper", servertest.OpsListing(t, "Sleeper"), func(s *server.Server) {
@@ -36,8 +33,6 @@ func expectIdleKick(c *servertest.Client) {
 	}
 }
 
-// TestSetIdleTimeoutKicksAnIdlePlayer checks /setidletimeout 1 turns the
-// kick on live: a player silent for over a minute is told they idled.
 func TestSetIdleTimeoutKicksAnIdlePlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := idleServer(t, servertest.BlockTestConfig())
@@ -49,7 +44,6 @@ func TestSetIdleTimeoutKicksAnIdlePlayer(t *testing.T) {
 	expectIdleKick(c)
 }
 
-// TestSetIdleTimeoutZeroTurnsTheKickOff checks 0 disables a running kick.
 func TestSetIdleTimeoutZeroTurnsTheKickOff(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -61,7 +55,6 @@ func TestSetIdleTimeoutZeroTurnsTheKickOff(t *testing.T) {
 
 	servertest.RunTicks(t, srv, idleTicks(2*time.Minute))
 	c.ChatCommand("seed")
-	// The latency broadcasts of the ticks run are queued ahead of the line.
 	servertest.CheckCommandFeedback(c.T, c.AwaitPlay(protocol.IDPlaySystemChat), "commands.seed.success", protocol.Text{
 		Translate: "chat.square_brackets",
 		With: []protocol.Text{{
@@ -74,7 +67,6 @@ func TestSetIdleTimeoutZeroTurnsTheKickOff(t *testing.T) {
 	})
 }
 
-// TestVersionCommand checks /version prints the 26.3 build info.
 func TestVersionCommand(t *testing.T) {
 	t.Parallel()
 	_, c := idleServer(t, servertest.BlockTestConfig())
@@ -102,7 +94,6 @@ func TestVersionCommand(t *testing.T) {
 	}
 }
 
-// TestIdleClockRestartsOnAClientMove checks a real step counts as acting.
 func TestIdleClockRestartsOnAClientMove(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

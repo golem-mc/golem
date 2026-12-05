@@ -9,12 +9,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pourBesideTheFace pours a water bucket against the west face of a stone
-// at (10, 64, 0), the ray passing over the block at (9, 64, 0), and returns
-// that cell's block and properties and the item left in hand.
 func pourBesideTheFace(t *testing.T, name string, props map[string]string, check ...func(*servertest.Client)) (string, map[string]string, int32) {
 	t.Helper()
-	// Survival, so the pour empties the hand: a creative bucket stays full.
 	cfg := servertest.BlockTestConfig()
 	cfg.GameMode = "survival"
 	srv, c := servertest.Join(t, cfg, "Pourer", servertest.OpsListing(t, "Pourer"))
@@ -39,9 +35,6 @@ func pourBesideTheFace(t *testing.T, name string, props map[string]string, check
 	return got, registry.ParseStateProps(gotProps), held.ItemID
 }
 
-// TestAWaterBucketWaterlogsTheSlabBesideTheClickedFace: a bottom slab in the
-// cell beyond the clicked face takes the water rather than refusing it.
-// vanilla: BucketItem.emptyContents, SlabBlock.canPlaceLiquid
 func TestAWaterBucketWaterlogsTheSlabBesideTheClickedFace(t *testing.T) {
 	t.Parallel()
 	name, props, held := pourBesideTheFace(t, "minecraft:stone_slab",

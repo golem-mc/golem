@@ -16,7 +16,6 @@ import (
 
 var hellKey = plugin.Key{Namespace: "test", Path: "hell"}
 
-// portalPlugin joins a creative player and creates a nether-typed plugin world.
 func portalPlugin(t *testing.T) (*server.Server, plugin.Server, func(func()), *servertest.Client, plugin.World) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -26,7 +25,6 @@ func portalPlugin(t *testing.T) (*server.Server, plugin.Server, func(func()), *s
 	c.Join("Portaler")
 	c.Settle()
 	servertest.HoldTicks(t, srv)
-	// A joining player has a portal cooldown, which standing in a portal renews.
 	servertest.RunTicks(t, srv, 15)
 	run := func(f func()) {
 		t.Helper()
@@ -74,12 +72,9 @@ func portalBlocksNear(w plugin.World, cx, cz, r int32) (n int) {
 	return n
 }
 
-// vanilla: Entity.handlePortal, PortalForcer.findClosestPortalPosition
 func TestPluginPortalEventRetargetsExitSearch(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c, hell := portalPlugin(t)
-	// The listener runs on the tick goroutine; it records the event as it
-	// arrived, before changing it.
 	var seen atomic.Pointer[plugin.EntityPortalEvent]
 	var from, to atomic.Pointer[plugin.Location]
 	run(func() {
@@ -92,7 +87,6 @@ func TestPluginPortalEventRetargetsExitSearch(t *testing.T) {
 		})
 	})
 	lightFrameAndStand(t, srv, c)
-	// Portal travel runs off the tick loop; pace ticks while it finishes.
 	servertest.ReleaseTicks(t, srv)
 	c.ExpectWithinTicks(srv, 400, protocol.IDPlayRespawn)
 	servertest.WaitFor(t, srv, 200, func() bool {
@@ -131,7 +125,6 @@ func TestPluginPortalEventRetargetsExitSearch(t *testing.T) {
 	})
 }
 
-// With a portal 60 blocks away, SearchRadius 32 and creation off, none is found and the body stays.
 func TestPluginPortalEventSearchRadius(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c, hell := portalPlugin(t)
@@ -192,7 +185,6 @@ func TestPluginPortalEventCannotCreate(t *testing.T) {
 	})
 }
 
-// A nether-typed plugin world's portal leads to the overworld, scaled by 8.
 func TestPluginNetherTypedWorldPortalLeadsToOverworld(t *testing.T) {
 	t.Parallel()
 	srv, _, run, c, hell := portalPlugin(t)
@@ -201,7 +193,6 @@ func TestPluginNetherTypedWorldPortalLeadsToOverworld(t *testing.T) {
 	servertest.WaitFor(t, srv, 100, func() bool { return srv.PlayerDimension("Portaler") == hellKey.String() })
 	c.ExpectWithinTicks(srv, 200, protocol.IDPlayRespawn)
 	c.Settle()
-	// The arrival's chunks load on their own time.
 	for deadline, ready := time.Now().Add(10*time.Second), false; !ready && time.Now().Before(deadline); {
 		run(func() {
 			ready = hell.SetBlockState(plugin.BlockPos{X: 3, Y: servertest.PortalFloorY, Z: servertest.PortalInnerZ}, plugin.BlockState(obsidian), plugin.UpdateClients|plugin.UpdateKnownShape)
@@ -225,7 +216,6 @@ func TestPluginNetherTypedWorldPortalLeadsToOverworld(t *testing.T) {
 			set(6, servertest.PortalFloorY+y, servertest.PortalInnerZ, obsidian)
 		}
 	})
-	// The player stands in the portal as it appears, and crosses.
 	servertest.ReleaseTicks(t, srv)
 	c.ExpectWithinTicks(srv, 400, protocol.IDPlayRespawn)
 	servertest.WaitFor(t, srv, 100, func() bool {
@@ -242,10 +232,6 @@ func TestPluginNetherTypedWorldPortalLeadsToOverworld(t *testing.T) {
 	}
 }
 
-// End portals and gateways in a plugin world of type minecraft:the_end behave as
-// the end's: retargeting into one builds the arrival platform there, its end
-// portals return to the overworld spawn (after credits), and an exit-less end
-// gateway builds an exit and teleports the player.
 func TestPluginEndTypedWorldPortalAndGateway(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c, _ := portalPlugin(t)
@@ -271,15 +257,11 @@ func TestPluginEndTypedWorldPortalAndGateway(t *testing.T) {
 	arrival := world.EndArrival()
 	obsidian, _, _, _ := servertest.PortalStates(t)
 
-	// Entering an overworld end portal retargeted to the custom end builds the
-	// obsidian platform in the custom end, not in minecraft:the_end.
 	if !srv.SetBlock(10, servertest.PortalFloorY-1, 10, endPortal) {
 		t.Fatal("placing overworld end portal failed")
 	}
 	c.MoveTo(10.5, servertest.PortalFloorY-1, 10.5, 0, 0)
 	c.Settle()
-	// End-portal travel runs off the tick loop; pace ticks while it finishes
-	// and wait for traveling to clear before any subsequent dimension move.
 	servertest.ReleaseTicks(t, srv)
 	c.ExpectWithinTicks(srv, 400, protocol.IDPlayRespawn)
 	servertest.WaitFor(t, srv, 200, func() bool {
@@ -294,8 +276,6 @@ func TestPluginEndTypedWorldPortalAndGateway(t *testing.T) {
 		t.Error("arrival platform was built in vanilla minecraft:the_end")
 	}
 
-	// Standing in an end portal in the custom end shows the end credits on the
-	// first exit, then returns to the overworld spawn on respawn.
 	servertest.RunTicks(t, srv, 15)
 	if !srv.SetBlockInDimension(endKey.String(), arrival.X, arrival.Y, arrival.Z, endPortal) {
 		t.Fatal("placing custom end portal failed")
@@ -310,12 +290,9 @@ func TestPluginEndTypedWorldPortalAndGateway(t *testing.T) {
 	})
 	servertest.HoldTicks(t, srv)
 
-	// Once credits have been seen, an end portal in the custom end returns
-	// directly to the overworld without rolling credits again.
 	servertest.RunTicks(t, srv, 15)
 	srv.MovePlayerToDimension("Portaler", endKey.String(), float64(arrival.X)+0.5, float64(arrival.Y), float64(arrival.Z)+0.5)
 	c.ExpectWithinTicks(srv, 0, protocol.IDPlayRespawn)
-	// The next respawn is the immediate return from the custom end to the overworld.
 	servertest.ReleaseTicks(t, srv)
 	c.ExpectWithinTicks(srv, 400, protocol.IDPlayRespawn)
 	servertest.WaitFor(t, srv, 200, func() bool {
@@ -324,8 +301,6 @@ func TestPluginEndTypedWorldPortalAndGateway(t *testing.T) {
 	})
 	servertest.HoldTicks(t, srv)
 
-	// An exit-less end gateway in the custom end creates an exit and teleports
-	// the player away, as in minecraft:the_end.
 	t.Cleanup(srv.HoldChunkInDimension(endKey.String(), 12, 10))
 	gateway := registry.MustState("minecraft:end_gateway", nil)
 	if !srv.SetBlockInDimension(endKey.String(), 12, 65, 10, gateway) {

@@ -23,8 +23,6 @@ func answerKnownPacks(c *servertest.Client) {
 	})
 }
 
-// readConduct reads configuration packets up to Code of Conduct and returns
-// its text; Finish Configuration before it fails the test.
 func readConduct(c *servertest.Client) string {
 	c.T.Helper()
 	for {
@@ -41,8 +39,6 @@ func readConduct(c *servertest.Client) string {
 	}
 }
 
-// TestCodeOfConductHoldsFinishUntilAccepted checks that the text goes out,
-// colour codes stripped, and Finish Configuration waits for Accept.
 func TestCodeOfConductHoldsFinishUntilAccepted(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, servertest.ConductConfig(t, map[string]string{"en_us.txt": "Be §akind.\r\nBe fair.\n"}))
@@ -58,8 +54,6 @@ func TestCodeOfConductHoldsFinishUntilAccepted(t *testing.T) {
 	c.EnterWorld("Testificate")
 }
 
-// TestUnsolicitedCodeOfConductAcceptDisconnects checks that an Accept without
-// a Code of Conduct task is refused.
 func TestUnsolicitedCodeOfConductAcceptDisconnects(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, packConfigNoPack())

@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/console"
 )
 
-// captureConsole swaps the default logger for one drawing the console layout
-// into the buffer, so a test can assert the framed lines. Not parallel: it
-// swaps the default logger.
 func captureConsole(t *testing.T) *logBuffer {
 	t.Helper()
 	logs := &logBuffer{}
@@ -25,11 +22,6 @@ func captureConsole(t *testing.T) *logBuffer {
 	return logs
 }
 
-// TestConsoleJoinAndLeaveLines checks the join and leave console lines are
-// vanilla's: the placeNewPlayer line with its bracketed address, Java doubles
-// and entity id, then the chat message's text; a connection that just drops
-// is "lost connection: Disconnected", then the left the game message.
-// vanilla: PlayerList.placeNewPlayer, ServerGamePacketListenerImpl.onDisconnect
 func TestConsoleJoinAndLeaveLines(t *testing.T) {
 	logs := captureConsole(t)
 
@@ -54,9 +46,6 @@ func TestConsoleJoinAndLeaveLines(t *testing.T) {
 	}
 }
 
-// TestConsoleStartupLines checks the server logs the vanilla startup lines:
-// the version, the level being prepared, and the done line with its seconds.
-// vanilla: DedicatedServer.initServer
 func TestConsoleStartupLines(t *testing.T) {
 	logs := captureConsole(t)
 
@@ -67,7 +56,6 @@ func TestConsoleStartupLines(t *testing.T) {
 	for _, want := range []string{
 		"[Server thread/INFO]: Starting minecraft server version 26.3",
 		`[Server thread/INFO]: Preparing level "` + cfg.LevelName + `"`,
-		// The test's world is created fresh, so it selects a spawn.
 		"[Server thread/INFO]: Selecting global world spawn...",
 		"[Server thread/INFO]: Loading 0 persistent chunks...",
 		"[Server thread/INFO]: Preparing spawn area: 100%",
@@ -86,9 +74,6 @@ func TestConsoleStartupLines(t *testing.T) {
 	}
 }
 
-// TestConsoleSaveAllLines runs /save-all through the console and checks the
-// two messages vanilla prints, framed the way the console draws a reply.
-// vanilla: SaveAllCommand, commands.save.saving and commands.save.success
 func TestConsoleSaveAllLines(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

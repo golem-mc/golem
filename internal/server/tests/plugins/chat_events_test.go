@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: ServerGamePacketListenerImpl.handleChat, PlayerList.broadcastChatMessage
 func TestPluginChatEditsAndCancellation(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -43,7 +42,6 @@ func TestPluginChatEditsAndCancellation(t *testing.T) {
 				e.Format = func(plugin.Player, plugin.Text, plugin.Player) plugin.Text { panic("renderer failed") }
 			case "format":
 				e.Format = func(sender plugin.Player, message plugin.Text, viewer plugin.Player) plugin.Text {
-					// These server lookups must be safe inside callbacks.
 					if _, ok := host.Player(sender.UUID()); !ok {
 						t.Error("sender lookup")
 					}
@@ -103,7 +101,6 @@ func TestPluginChatEditsAndCancellation(t *testing.T) {
 				}
 			}
 		case "format":
-			// Each recipient sees their own rendered name.
 			got := 0
 			for _, c := range []*servertest.Client{alice, bob} {
 				c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
@@ -151,7 +148,6 @@ func assertPluginSystemChat(t *testing.T, data []byte, want string) {
 	}
 }
 
-// vanilla: SayCommand, PlayerList.broadcastSystemMessage
 func TestPluginBroadcastEditsAndCancellation(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

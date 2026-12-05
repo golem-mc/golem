@@ -25,7 +25,6 @@ func joinPlugin(t *testing.T, cfg *config.Config, listen func(plugin.Server)) (*
 	return srv, c
 }
 
-// vanilla: ServerGamePacketListenerImpl.handlePlayerAbilities
 func TestPluginToggleFlightCancelResendsAbilities(t *testing.T) {
 	t.Parallel()
 	var flights int
@@ -51,7 +50,6 @@ func TestPluginToggleFlightCancelResendsAbilities(t *testing.T) {
 	fired(t, srv, c, "allowed flight event", &flights, 2)
 }
 
-// vanilla: ItemStack.hurtAndBreak
 func TestPluginItemDamageCancelAndChange(t *testing.T) {
 	t.Parallel()
 	var events, change int
@@ -103,7 +101,6 @@ func TestPluginItemDamageCancelAndChange(t *testing.T) {
 	}
 }
 
-// vanilla: ArmorStand.interact
 func TestPluginArmorStandManipulateCancel(t *testing.T) {
 	t.Parallel()
 	var events int
@@ -143,7 +140,6 @@ func TestPluginArmorStandManipulateCancel(t *testing.T) {
 	}
 }
 
-// vanilla: FishingRodItem.use
 func TestPluginFishCastCancel(t *testing.T) {
 	t.Parallel()
 	var casts int
@@ -174,8 +170,6 @@ func TestPluginFishCastCancel(t *testing.T) {
 	}
 }
 
-// pump runs ticks paced in real time, so a packet a listener blocks on is
-// read and finished.
 func pump(t *testing.T, srv *server.Server, n int) {
 	t.Helper()
 	for range n {
@@ -184,7 +178,6 @@ func pump(t *testing.T, srv *server.Server, n int) {
 	}
 }
 
-// hurt lands a blow from off the tick goroutine, which a listener waits on.
 func hurt(t *testing.T, srv *server.Server) {
 	t.Helper()
 	done := make(chan struct{})
@@ -200,7 +193,6 @@ func hurt(t *testing.T, srv *server.Server) {
 	}
 }
 
-// fishPool is a pool at the player's feet and the hook cast into it.
 func fishPool(t *testing.T, srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	for x := int32(1); x <= 3; x++ {
@@ -214,8 +206,6 @@ func fishPool(t *testing.T, srv *server.Server, c *servertest.Client) {
 	c.Settle()
 }
 
-// vanilla: FishingHook.catchingFish, FishingHook.retrieve
-// Not parallel: paced by wall-clock sleeps or a connection read, it flakes under CPU contention.
 func TestPluginFishBiteCaughtAndFailed(t *testing.T) {
 	counts := map[plugin.FishState]int{}
 	var cancelBite, cancelCaught bool
@@ -242,7 +232,6 @@ func TestPluginFishBiteCaughtAndFailed(t *testing.T) {
 	pump(t, srv, 10)
 	servertest.RunTicks(t, srv, 20)
 
-	// A cancelled bite is drawn again the next tick.
 	cancelBite = true
 	srv.WindBobberBite("Tester")
 	servertest.RunTicks(t, srv, 6)
@@ -256,7 +245,6 @@ func TestPluginFishBiteCaughtAndFailed(t *testing.T) {
 		t.Fatalf("bite events kept firing: %d -> %d", before, counts[plugin.FishBite])
 	}
 
-	// The nibble running out unanswered is a failed attempt.
 	servertest.UntilTicks(t, srv, 200, "the nibble running out", func() bool { return counts[plugin.FishFailed] >= 1 })
 	if counts[plugin.FishFailed] < 1 {
 		t.Fatalf("no failed attempt after the nibble ran out: %v", counts)
@@ -272,7 +260,6 @@ func TestPluginFishBiteCaughtAndFailed(t *testing.T) {
 		return n
 	}
 
-	// A catch: cancelled it pays nothing, allowed it pays the listener's orb.
 	servertest.UseHeld(c, 0, 40) // reel the spent hook
 	pump(t, srv, 10)
 	servertest.UseHeld(c, 0, 40)

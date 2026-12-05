@@ -59,8 +59,6 @@ func TestWaterFlowExtinguishesWaterloggedFires(t *testing.T) {
 		t.Run(tc.block, func(t *testing.T) {
 			t.Parallel()
 			srv, c := waterloggedScene(t)
-			// Two neighbouring sources let the incoming flow become a source,
-			// which LiquidBlockContainer accepts.
 			servertest.SetFarmBlock(t, c, srv, 10, 64, 0, tc.block, map[string]string{"lit": "true", "waterlogged": "false"})
 			servertest.SetFarmBlock(t, c, srv, 9, 64, 0, "minecraft:water", nil)
 			servertest.SetFarmBlock(t, c, srv, 11, 64, 0, "minecraft:water", nil)

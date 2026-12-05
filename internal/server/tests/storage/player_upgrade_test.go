@@ -19,7 +19,6 @@ func legacyStack(id string, count int8, slot int8, tag nbt.Compound) nbt.Compoun
 
 func list(items ...nbt.Tag) nbt.List { return nbt.ListOf(items) }
 
-// savedStack finds the stack of item id in a saved list.
 func savedStack(t *testing.T, root nbt.Compound, key, id string) nbt.Compound {
 	t.Helper()
 	items, _ := nbt.Get[nbt.List](root, key)
@@ -45,9 +44,6 @@ func joinOldPlayer(t *testing.T, root nbt.Compound) nbt.Compound {
 	return servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Tester"))
 }
 
-// TestPlayerFileBefore1_20_5Upgrades loads a 1.20.4 player file and finds its
-// stacks and attributes upgraded.
-// vanilla: DataFixTypes.PLAYER.updateToCurrentVersion
 func TestPlayerFileBefore1_20_5Upgrades(t *testing.T) {
 	t.Parallel()
 	saved := joinOldPlayer(t, nbt.Compound{
@@ -83,7 +79,6 @@ func TestPlayerFileBefore1_20_5Upgrades(t *testing.T) {
 	if _, ok := book["minecraft:written_book_content"]; !ok {
 		t.Errorf("book components %v lack written_book_content", book)
 	}
-	// The file is stamped current, so the worn item is saved in the equipment tag.
 	equipment, _ := nbt.Get[nbt.Compound](saved, "equipment")
 	if chest, _ := nbt.Get[nbt.Compound](equipment, "chest"); chest["id"] != nbt.String("minecraft:iron_chestplate") {
 		t.Errorf("equipment = %v, want an iron chestplate in chest", equipment)
@@ -103,8 +98,6 @@ func TestPlayerFileBefore1_20_5Upgrades(t *testing.T) {
 	}
 }
 
-// TestPlayerFileFrom1_21_1Upgrades loads a 1.21.1 player file and finds its
-// components in the current shapes.
 func TestPlayerFileFrom1_21_1Upgrades(t *testing.T) {
 	t.Parallel()
 	saved := joinOldPlayer(t, nbt.Compound{
@@ -138,9 +131,6 @@ func TestPlayerFileFrom1_21_1Upgrades(t *testing.T) {
 	}
 }
 
-// TestPlayerFileFrom26_2KeepsExplorerMap loads a 26.2 player file and finds
-// the explorer map as its own item.
-// vanilla: ExplorerMapItemFix, ItemRenameFix
 func TestPlayerFileFrom26_2KeepsExplorerMap(t *testing.T) {
 	t.Parallel()
 	saved := joinOldPlayer(t, nbt.Compound{
@@ -158,9 +148,6 @@ func TestPlayerFileFrom26_2KeepsExplorerMap(t *testing.T) {
 	savedStack(t, saved, "Inventory", "minecraft:woodland_mansion_map")
 }
 
-// TestPlayerFileBefore1_16KeepsItsDimension loads a 1.15.2 player file whose
-// Dimension is a number and finds the player saved in that dimension.
-// vanilla: LegacyDimensionIdFix.fixPlayer
 func TestPlayerFileBefore1_16KeepsItsDimension(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -182,10 +169,6 @@ func TestPlayerFileBefore1_16KeepsItsDimension(t *testing.T) {
 	}
 }
 
-// TestPlayerFileBefore1_20_5KeepsLockedShulkerBox loads a 1.20.4 player file
-// whose ender chest holds a locked shulker box and finds it saved with the
-// lock as an item predicate.
-// vanilla: LockComponentPredicateFix
 func TestPlayerFileBefore1_20_5KeepsLockedShulkerBox(t *testing.T) {
 	t.Parallel()
 	saved := joinOldPlayer(t, nbt.Compound{
@@ -211,9 +194,6 @@ func TestPlayerFileBefore1_20_5KeepsLockedShulkerBox(t *testing.T) {
 	}
 }
 
-// TestPlayerFileTextEventsAreRenamed loads a 1.20.4 file whose book page and
-// item name carry click and hover events.
-// vanilla: TextComponentHoverAndClickEventFix
 func TestPlayerFileTextEventsAreRenamed(t *testing.T) {
 	t.Parallel()
 	saved := joinOldPlayer(t, nbt.Compound{
@@ -250,9 +230,6 @@ func TestPlayerFileTextEventsAreRenamed(t *testing.T) {
 	}
 }
 
-// TestPlayerFileVehicleUpgrades loads a 1.20.1 player file riding a saddled,
-// armoured horse and finds the horse upgraded when it is saved again.
-// vanilla: DataFixTypes.PLAYER.updateToCurrentVersion (ENTITY_TREE)
 func TestPlayerFileVehicleUpgrades(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

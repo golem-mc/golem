@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Bukkit: PluginManager.callEvent
 func TestPluginEventsFire(t *testing.T) {
 	t.Parallel()
 	_, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -66,30 +65,22 @@ func TestPluginEventsFireTraced(t *testing.T) {
 
 	var nonCancelSeen bool
 	run(func() {
-		// Unchanged state is not recorded.
 		plugin.Listen(observer, func(e *plugin.ThunderChangeEvent) {},
 			plugin.ListenOptions{Priority: plugin.Lowest})
-		// First plugin cancels at Low.
 		plugin.Listen(blocker, func(e *plugin.ThunderChangeEvent) { e.SetCancelled(true) },
 			plugin.ListenOptions{Priority: plugin.Low})
-		// Redundant set to the same state is not recorded.
 		plugin.Listen(blocker, func(e *plugin.ThunderChangeEvent) { e.SetCancelled(true) },
 			plugin.ListenOptions{Priority: plugin.Normal})
-		// IgnoreCancelled listener is skipped.
 		plugin.Listen(observer, func(e *plugin.ThunderChangeEvent) { e.SetCancelled(false) },
 			plugin.ListenOptions{Priority: plugin.Normal, IgnoreCancelled: true})
-		// Panicking listener is rolled back and not recorded.
 		plugin.Listen(observer, func(e *plugin.ThunderChangeEvent) {
 			e.SetCancelled(false)
 			panic("boom")
 		}, plugin.ListenOptions{Priority: plugin.Normal})
-		// Second plugin uncancels at High.
 		plugin.Listen(allower, func(e *plugin.ThunderChangeEvent) { e.SetCancelled(false) },
 			plugin.ListenOptions{Priority: plugin.High})
-		// Monitor mutation is rolled back and not recorded.
 		plugin.Listen(observer, func(e *plugin.ThunderChangeEvent) { e.SetCancelled(true) },
 			plugin.ListenOptions{Priority: plugin.Monitor})
-		// Non-cancellable event listener.
 		plugin.Listen(observer, func(e *plugin.ServerLoadEvent) { nonCancelSeen = true })
 	})
 
@@ -107,7 +98,6 @@ func TestPluginEventsFireTraced(t *testing.T) {
 			t.Error("expected event to end uncancelled")
 		}
 
-		// Pre-cancelled event: blocker's SetCancelled(true) is a no-op, only allower changes it.
 		pre := &plugin.ThunderChangeEvent{World: caller.Overworld(), Thundering: true}
 		pre.SetCancelled(true)
 		gotPre := caller.Events().FireTraced(pre)
@@ -118,7 +108,6 @@ func TestPluginEventsFireTraced(t *testing.T) {
 			t.Errorf("FireTraced (pre-cancelled) = %+v, want %+v", gotPre, wantPre)
 		}
 
-		// Non-cancellable event runs listeners and returns nil.
 		if gotNon := caller.Events().FireTraced(&plugin.ServerLoadEvent{}); gotNon != nil {
 			t.Errorf("FireTraced (non-cancellable) = %+v, want nil", gotNon)
 		}
@@ -126,7 +115,6 @@ func TestPluginEventsFireTraced(t *testing.T) {
 			t.Error("non-cancellable listener did not run")
 		}
 
-		// Unknown event type panics.
 		func() {
 			defer func() {
 				if recover() == nil {
@@ -138,8 +126,6 @@ func TestPluginEventsFireTraced(t *testing.T) {
 	})
 }
 
-// A blast's hurt of an item, frame or end crystal is put to listeners.
-// vanilla: ServerExplosion.hurtEntities
 func TestPluginEntityDamageBlast(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())

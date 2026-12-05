@@ -9,36 +9,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// The primed TNT tests: the lit block a flint and steel leaves standing in
-// the world, driven the way the creeper's blast is — through a real
-// connection, in the flat world the harness grows. A summoned body shows the
-// fuse its metadata carries, falls the fall its gravity gives it and goes up
-// at the end of the fuse; a survival player near it takes the blast through
-// the pipeline every other hurt travels; a TNT block under a flint and steel
-// primes instead of lighting fire; and a TNT block a blast reaches primes
-// instead of dropping.
-
 var tntSkip = servertest.Background.Or(servertest.ChunkStream).With(
 	protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect, protocol.IDPlayEntityAnimation,
 	protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse,
 	protocol.IDPlaySetEntityMotion).Has
 
-// TestABlastTellsItsCraterBatchedPerSection checks what a watching client is
-// told a crater in: one Update Section Blocks packet per chunk section the
-// blast touched — every removed cell landing on the client at once — and
-// one Explosion packet for the blast, not one Block Update per cell
-// arriving one after another. The crater's own width is what the ground
-// says it lost.
 func TestABlastTellsItsCraterBatchedPerSection(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
 
-	// The stone before the blast, read over a box wide enough to hold
-	// every cell the TNT's rays chew.
 	snapshot := stoneCellsAround(srv.BlockAt, 0, 9, 54, 70, -4, 5)
 
-	// A summoned body on a one-tick fuse: the spawn goes by, the crater and
-	// the blast's own packet follow.
 	if srv.SpawnTNT(4.5, 64, 0.5, 1) == 0 {
 		t.Fatal("the primed body never stood up")
 	}
@@ -69,8 +50,6 @@ func TestABlastTellsItsCraterBatchedPerSection(t *testing.T) {
 			if boom.BlockCount <= 0 {
 				c.T.Errorf("servertest.Explosion blockCount = %d, want the ray-cast's own count", boom.BlockCount)
 			}
-			// The crater updates were sent before the Explosion packet,
-			// so ending the wait here has counted them all.
 			return true
 		}
 		return false
@@ -97,9 +76,6 @@ func TestABlastTellsItsCraterBatchedPerSection(t *testing.T) {
 	}
 }
 
-// tntSpawn is one primed TNT's Spawn Entity packet read whole: the body's
-// entity ID, the entity type it spawned as, where it stood and how fast the
-// nudge or the stillness of a summon left it moving.
 type tntSpawn struct {
 	entityID   int32
 	typeID     int32
@@ -107,10 +83,6 @@ type tntSpawn struct {
 	vx, vy, vz float64
 }
 
-// spawnEntityHead reads the head of a Spawn Entity packet — the entity ID,
-// the UUID it spawned under and the entity type — and gives the rest back
-// unread, so a caller can tell whether the arrival is one of its own before
-// parsing it whole.
 func spawnEntityHead(data []byte) (int32, int32) {
 	r := protocol.NewReader(data)
 	id := r.ReadVarInt()
@@ -124,9 +96,6 @@ func spawnEntityHead(data []byte) (int32, int32) {
 	return id, r.ReadVarInt()
 }
 
-// readTNTSpawn parses a Spawn Entity packet that has already been found to
-// carry a primed TNT, checking it against this repository's own field
-// layouts, leftover bytes and all.
 func readTNTSpawn(c *servertest.Client, data []byte) tntSpawn {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -159,11 +128,6 @@ func readTNTSpawn(c *servertest.Client, data []byte) tntSpawn {
 	return s
 }
 
-// readFuseUpdate parses a Set Entity Metadata packet that carries a primed
-// TNT's fuse alone, the one field the burn moves, and reports the body it
-// was about and the fuse it said. A packet about some other body — an item
-// entity's stack among them — is reported as none of this body's, the
-// caller reading past it.
 func readFuseUpdate(c *servertest.Client, data []byte, entityID int32) (int32, bool) {
 	c.T.Helper()
 	m, ok := servertest.MetadataFor(c.T, data, entityID)
@@ -176,13 +140,6 @@ func readFuseUpdate(c *servertest.Client, data []byte, entityID int32) (int32, b
 	return m[0].VarintVal, true
 }
 
-// TestASummonedTNTFallsAndExplodesAtItsFuse checks the whole of a summoned
-// body's life over the wire: the spawn naming minecraft:tnt where it was
-// summoned, still; the metadata carrying the fuse it was lit with; the fall
-// the gravity gives it, told in movement packets until the ground takes it;
-// the fuse ticking down in its metadata; and the end — the body removed, an
-// Explosion packet with the vanilla radius four standing where the body
-// stood, and the surface around it told as air and read back as it.
 func TestASummonedTNTFallsAndExplodesAtItsFuse(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig() // creative, so the blast's drops stay behind
@@ -221,8 +178,6 @@ func TestASummonedTNTFallsAndExplodesAtItsFuse(t *testing.T) {
 				return false // another body's state, read past
 			}
 			if firstMeta {
-				// The metadata the spawn carried: the fuse the body was
-				// lit with, whatever that was.
 				spawnFuse = fuse
 				spawnFuseSeen = true
 				firstMeta = false
@@ -257,8 +212,6 @@ func TestASummonedTNTFallsAndExplodesAtItsFuse(t *testing.T) {
 				}
 			}
 		case protocol.IDPlaySectionBlocks:
-			// The blast's crater arrives batched per section; the entries
-			// carry each removed cell's state and section-local place.
 			pos, entries := servertest.ReadSectionBlocks(c.T, data)
 			for _, entry := range entries {
 				if uint16(entry>>12) != 0 {
@@ -339,19 +292,12 @@ func TestASummonedTNTFallsAndExplodesAtItsFuse(t *testing.T) {
 	}
 }
 
-// TestASurvivalPlayerNearTNTIsHurt checks the blast's share of a survival
-// body standing near it: the damage event naming the unowned blast's own
-// type, the direct carrier the primed body was, and the health the blow
-// left.
 func TestASurvivalPlayerNearTNTIsHurt(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig() // survival, the mode that can be hurt
 
 	srv, c, playerID := servertest.JoinAs(t, cfg, "Bystander")
 
-	// The body four blocks out, on the ground: the blast reaches the double
-	// radius of eight, and the flat world's own surface is the food it
-	// chews first.
 	tntID := srv.SpawnTNT(4.5, 64, 0.5, 20)
 
 	hurt := false
@@ -396,11 +342,6 @@ func TestASurvivalPlayerNearTNTIsHurt(t *testing.T) {
 	}
 }
 
-// TestFlintAndSteelPrimesATNTBlock checks the lit block: a TNT block struck
-// with a flint and steel answers the click the way TntBlock.useItemOn does —
-// the block taken out, a primed body stood up where it stood moving with the
-// nudge its constructor gave it, and the steel worn a wear for the lighting
-// in survival.
 func TestFlintAndSteelPrimesATNTBlock(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig() // survival, the mode that pays wear
@@ -418,8 +359,6 @@ func TestFlintAndSteelPrimesATNTBlock(t *testing.T) {
 	}
 	srv.GiveSlot("Lighter", 36, protocol.ItemStack{ItemID: flintID, Count: 1})
 
-	// The steel is struck on the block itself: the top face of the TNT,
-	// which is where the click lands.
 	c.PlaceBlock(2, 64, 0, protocol.FaceTop)
 
 	var body tntSpawn
@@ -456,18 +395,12 @@ func TestFlintAndSteelPrimesATNTBlock(t *testing.T) {
 	if body.vx < -0.03 || body.vx > 0.03 || body.vz < -0.03 || body.vz > 0.03 {
 		t.Errorf("the body's sideways push = (%v %v), want the constructor's two hundredths a side", body.vx, body.vz)
 	}
-	// The wear lands on the steel behind the spawn and the ack, so it is
-	// waited for rather than read at once.
 	servertest.WaitFor(t, srv, 100, func() bool { return srv.InventorySlot("Lighter", 36).Damage != 0 })
 	if got := srv.InventorySlot("Lighter", 36); got.Damage != 1 {
 		t.Errorf("the steel's wear after the lighting = %d, want the vanilla one", got.Damage)
 	}
 }
 
-// TestATNTBlockCaughtInABlastPrimesInsteadOfDropping checks the chain: a TNT
-// block a blast reaches is destroyed the way any block is — and then, the
-// way TntBlock.wasExploded answers, stands a primed body up where it was
-// instead of leaving the block's own drops behind.
 func TestATNTBlockCaughtInABlastPrimesInsteadOfDropping(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig() // creative, so nothing else is keeping drops
@@ -480,9 +413,6 @@ func TestATNTBlockCaughtInABlastPrimesInsteadOfDropping(t *testing.T) {
 	if !ok {
 		t.Fatal("the block registry has no minecraft:tnt")
 	}
-	// The block three blocks east of where the first body stands: inside
-	// the double radius, and inside the reach of the rays the blast fires
-	// level with it.
 	srv.SetBlock(3, 64, 0, tnt)
 	fuseID, ok := registry.ItemID("minecraft:tnt")
 	if !ok {
@@ -509,9 +439,6 @@ func TestATNTBlockCaughtInABlastPrimesInsteadOfDropping(t *testing.T) {
 			chain = spawn
 			chainFound = true
 		case protocol.IDPlayEntityMetadata:
-			// An item entity's arrival carries its stack: a tnt item
-			// lying where the block stood is the drop the chain's rules
-			// refuse.
 			r := protocol.NewReader(data)
 			r.ReadVarInt() // the entity, which the stack's own arrival names
 			m, _ := servertest.ReadMetadata(r)

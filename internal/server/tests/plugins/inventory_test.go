@@ -18,8 +18,6 @@ func inventoryPlayer(t *testing.T) (*server.Server, plugin.Server, func(func()),
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
 	srv, h, run := worldPlugin(t, cfg)
-	// The loop runs free: a window event is called from the connection
-	// goroutine, which then waits for a tick the test cannot count.
 	servertest.ReleaseTicks(t, srv)
 	w := servertest.WindowedOf(t, "Tester", servertest.DialServer(t, srv))
 	return srv, h, run, w
@@ -34,7 +32,6 @@ func testerOf(t *testing.T, h plugin.Server) plugin.Player {
 	return p
 }
 
-// vanilla: Inventory, SimpleContainer.addItem, ServerPlayer.setItemSlot.
 func TestPluginPlayerInventoryHandles(t *testing.T) {
 	t.Parallel()
 	_, h, run, w := inventoryPlayer(t)
@@ -77,12 +74,9 @@ func TestPluginPlayerInventoryHandles(t *testing.T) {
 			t.Error("clear")
 		}
 	})
-	// The client was told of the slot writes.
 	w.Drain()
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleContainerClick,
-// AbstractContainerMenu.sendAllDataToRemote.
 func TestPluginInventoryClickEvents(t *testing.T) {
 	t.Parallel()
 	srv, h, run, w := inventoryPlayer(t)
@@ -141,8 +135,6 @@ func TestPluginInventoryClickEvents(t *testing.T) {
 
 var worldChunk0 = world.ChunkPos{}
 
-// vanilla: AbstractContainerMenu.doClick QUICK_CRAFT end step.
-// Not parallel: paced by wall-clock sleeps or a connection read, it flakes under CPU contention.
 func TestPluginInventoryDragEvent(t *testing.T) {
 	srv, h, run, w := inventoryPlayer(t)
 	ow := srv.OverworldWorld()
@@ -201,7 +193,6 @@ func TestPluginInventoryDragEvent(t *testing.T) {
 		}
 	})
 
-	// A listener's edit to the marked slots and the cursor is what is written.
 	edit = true
 	run(func() { testerOf(t, h).SetCursor(plugin.NewStack(registry.ItemStick, 4)) })
 	w.Drain()

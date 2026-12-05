@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// genPlugin publishes the id "testgen" and nothing else.
 type genPlugin struct {
 	testPlugin
 }
@@ -25,13 +24,11 @@ func (*genPlugin) Generator(world plugin.Key, id string) (plugin.Generator, erro
 	return &flatGen{}, nil
 }
 
-// offPlugin fails to enable, so it stays disabled.
 type offPlugin struct{ genPlugin }
 
 func (*offPlugin) Enable(plugin.Server) error { return errors.New("no") }
 
 func TestPluginGeneratorProvider(t *testing.T) {
-	// Not parallel: the generated chunk flakes under the CPU contention of the parallel tests.
 	var h plugin.Server
 	gp := &genPlugin{}
 	gp.enable = func(s plugin.Server) error { h = s; return nil }

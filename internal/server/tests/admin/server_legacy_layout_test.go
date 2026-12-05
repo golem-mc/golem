@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPlayerDataFromTheOldLayoutLoads checks that a world still keeping its
-// player files where a server before 26.1 wrote them loads them: the startup
-// moves the old playerdata file into players/data and the join hands the
-// player the inventory it held.
 func TestPlayerDataFromTheOldLayoutLoads(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

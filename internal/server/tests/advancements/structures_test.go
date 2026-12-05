@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestStructureLocationAdvancements loads imported starts whose pieces reach
-// across a chunk boundary. Gaps between pieces must not award the advancement.
-// vanilla: LocationPredicate.matches, StructureManager.structureHasPieceAt
 func TestStructureLocationAdvancements(t *testing.T) {
 	cases := []struct{ structure, advancement, criterion string }{
 		{"fortress", "minecraft:nether/find_fortress", "fortress"},
@@ -66,8 +63,6 @@ func TestStructureLocationAdvancements(t *testing.T) {
 	}
 }
 
-// plantStructureChunk writes a minimal full chunk with a floor at y=63 and
-// imported structure records, before the server opens its region files.
 func plantStructureChunk(t *testing.T, level string, pos world.ChunkPos, structures nbt.Compound) {
 	t.Helper()
 	root := nbt.Compound{

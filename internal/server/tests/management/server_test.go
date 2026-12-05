@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// result returns a call's result, failing on an error answer.
 func result(t *testing.T, c *servertest.ManagementClient, method string, params any) json.RawMessage {
 	t.Helper()
 	obj := c.Call(method, params)
@@ -32,7 +31,6 @@ func errorData(t *testing.T, c *servertest.ManagementClient, method string, para
 	}
 }
 
-// vanilla: DiscoveryService.discover
 func TestServerDiscover(t *testing.T) {
 	t.Parallel()
 	c := servertest.ManagementClientFor(t, newManagementServer(t))
@@ -58,8 +56,6 @@ func TestServerDiscover(t *testing.T) {
 	}
 }
 
-// vanilla: PlayerService.get, ServerStateService.status, ServerStateService.systemMessage,
-// PlayerList.placeNewPlayer, PlayerList.remove
 func TestServerPlayersAndMessages(t *testing.T) {
 	t.Parallel()
 	srv, alice := servertest.Dial(t, servertest.ManagementConfig(offline()))
@@ -89,8 +85,6 @@ func TestServerPlayersAndMessages(t *testing.T) {
 		"receivingPlayers": []any{map[string]any{"name": "alice"}}})), `true`)
 	alice.ExpectSystemText(protocol.Text{Text: "named"})
 
-	// A null element makes the list absent: the message goes to everyone, and
-	// the translatable has no args. vanilla: JsonOps.getStream, lenientOptionalFieldOf
 	bob := servertest.DialServer(t, srv)
 	bob.Join("Bob")
 	c.ExpectNotification("minecraft:notification/players/joined")
@@ -113,16 +107,12 @@ func TestServerPlayersAndMessages(t *testing.T) {
 		`{"started":true,"version":{"name":"26.3","protocol":777}}`)
 }
 
-// awaitSystemChat reads c's system chats until one is want, stepping over
-// Bob's join traffic and announcement.
 func awaitSystemChat(c *servertest.Client, want []byte) {
 	c.T.Helper()
 	for !bytes.Equal(c.AwaitPlay(protocol.IDPlaySystemChat), want) {
 	}
 }
 
-// sysMsg is server/system_message's by-name params: its one param, message,
-// is the whole system message object.
 func sysMsg(m map[string]any) map[string]any { return map[string]any{"message": m} }
 
 func offline() *config.Config {
@@ -131,7 +121,6 @@ func offline() *config.Config {
 	return cfg
 }
 
-// vanilla: ServerStateService.save, DedicatedServer.saveAllChunks
 func TestServerSave(t *testing.T) {
 	t.Parallel()
 	c := servertest.ManagementClientFor(t, newManagementServer(t))
@@ -159,7 +148,6 @@ func TestServerSave(t *testing.T) {
 	}
 }
 
-// vanilla: IncomingRpcMethod.Method.apply, ParameterlessMethod.apply
 func TestServerParamErrors(t *testing.T) {
 	t.Parallel()
 	c := servertest.ManagementClientFor(t, newManagementServer(t))
@@ -176,7 +164,6 @@ func TestServerParamErrors(t *testing.T) {
 	errorData(t, c, "server/save", map[string]any{"flush": "x"}, -32602, `Not a boolean: "x"`)
 	errorData(t, c, "server/system_message", sysMsg(map[string]any{"message": map[string]any{"literal": "x"}}),
 		-32602, `No key overlay in MapLike[{"message":{"literal":"x"}}]`)
-	// RecordCodecBuilder joins field errors in reverse field order; a null is a missing key.
 	for _, tc := range []struct {
 		msg  map[string]any
 		data string
@@ -193,7 +180,6 @@ func TestServerParamErrors(t *testing.T) {
 	}
 }
 
-// vanilla: MinecraftServer.stopServer, DedicatedServer.stopServer
 func TestServerShutdownNotifies(t *testing.T) {
 	t.Parallel()
 	srv := newManagementServer(t)
@@ -205,7 +191,6 @@ func TestServerShutdownNotifies(t *testing.T) {
 	}
 }
 
-// vanilla: MinecraftServer.autoSave
 func TestServerAutoSaveNotifies(t *testing.T) {
 	t.Parallel()
 	srv := newManagementServer(t)
@@ -218,7 +203,6 @@ func TestServerAutoSaveNotifies(t *testing.T) {
 	c.ExpectNotification("minecraft:notification/server/saved")
 }
 
-// vanilla: ServerStateService.stop
 func TestServerStop(t *testing.T) {
 	t.Parallel()
 	srv := newManagementServer(t)

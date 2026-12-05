@@ -132,7 +132,6 @@ func TestPluginPermissionProviderAndChildren(t *testing.T) {
 			t.Error("unknown permission exists")
 		}
 		plugin.Provide[plugin.PermissionProvider](h, permissionProvider(func(sender plugin.CommandSender, node string) (bool, bool) {
-			// Re-enter both registries: provider callbacks must hold neither lock.
 			h.Permissions().Get(node)
 			plugin.Service[plugin.PermissionProvider](h)
 			switch node {
@@ -185,8 +184,6 @@ func TestPluginPermissionAttachments(t *testing.T) {
 			}
 			return nil
 		}, disable: func() {
-			// attachB depends on attachA, so attachB is already disabled and
-			// cleaned up here while Regular is still online.
 			checkedDisable = true
 			if !pRejoinedB.IsValid() {
 				t.Error("player was no longer online when attachA disabled")
@@ -236,7 +233,6 @@ func TestPluginPermissionAttachments(t *testing.T) {
 		pRegularB, _ = hostB.PlayerNamed("Regular")
 		pOp, _ = hostA.PlayerNamed("OpPlayer")
 
-		// Baseline defaults before any attachment.
 		if pRegularA.HasPermission("nobody") || pRegularA.PermissionSet("nobody") {
 			t.Fatal("non-op unexpectedly has nobody")
 		}
@@ -247,7 +243,6 @@ func TestPluginPermissionAttachments(t *testing.T) {
 			t.Fatal("op baseline unknown mismatch")
 		}
 
-		// Attach true/false values and verify HasPermission, PermissionSet, and Permissions snapshot.
 		attA = pRegularA.AddAttachment()
 		if attA == nil {
 			t.Fatal("AddAttachment returned nil for online player")
@@ -273,12 +268,10 @@ func TestPluginPermissionAttachments(t *testing.T) {
 			t.Error("mutating Permissions snapshot changed attachment")
 		}
 
-		// Command execution honours attached permission.
 		if !pRegularA.RunCommand("gated") || ran != 1 {
 			t.Errorf("gated command failed with attached permission: ran=%d", ran)
 		}
 
-		// Deny on an op player overrides op level.
 		opAtt := pOp.AddAttachment()
 		opAtt.Set("unknown", false)
 		if pOp.HasPermission("unknown") || !pOp.PermissionSet("unknown") {
@@ -289,7 +282,6 @@ func TestPluginPermissionAttachments(t *testing.T) {
 			t.Error("removing op attachment did not restore op level")
 		}
 
-		// Parent inheritance and direct child override.
 		attA.Set("parent", true)
 		if !pRegularA.HasPermission("child.grant") || pRegularA.HasPermission("child.deny") {
 			t.Error("attached parent children not honoured")
@@ -303,7 +295,6 @@ func TestPluginPermissionAttachments(t *testing.T) {
 			t.Error("Unset child.deny did not revert to parent")
 		}
 
-		// Second attachment from another plugin overrides first; Unset and Remove reveal first.
 		attB = pRegularB.AddAttachment()
 		attB.Set("nobody", false)
 		if pRegularA.HasPermission("nobody") || !pRegularA.PermissionSet("nobody") {
@@ -324,7 +315,6 @@ func TestPluginPermissionAttachments(t *testing.T) {
 			t.Error("removed attachment still mutated permissions")
 		}
 
-		// Provider service takes precedence when it decides, and falls through when undecided.
 		plugin.Provide[plugin.PermissionProvider](hostB, permissionProvider(func(sender plugin.CommandSender, node string) (bool, bool) {
 			if node == "nobody" {
 				return false, true
@@ -338,7 +328,6 @@ func TestPluginPermissionAttachments(t *testing.T) {
 			t.Error("undecided provider did not fall through to attachment")
 		}
 
-		// Unset reverts cmd.gated and command is refused.
 		attA.Unset("cmd.gated")
 		if pRegularA.HasPermission("cmd.gated") || pRegularA.PermissionSet("cmd.gated") {
 			t.Error("Unset did not clear cmd.gated")
@@ -346,10 +335,8 @@ func TestPluginPermissionAttachments(t *testing.T) {
 		if pRegularA.RunCommand("gated") || ran != 1 {
 			t.Errorf("gated command ran after Unset: ran=%d", ran)
 		}
-		// Keep "parent" and "everyone" attached until the player leaves.
 	})
 
-	// Leave clears attachments; old handle and attachment are inactive; rejoin starts clean.
 	cNonOp.Conn.Close()
 	cNonOp.AwaitServed()
 	run(func() {
@@ -537,7 +524,6 @@ func TestPluginPlayerCommandEvents(t *testing.T) {
 	if len(commandTicks) != 4 {
 		t.Errorf("command events = %v", commandTicks)
 	}
-	// The hide list applies on permission changes, and a listener may dispatch without another input event.
 	h.Scheduler().RunTask(func() { h.Dispatch(h.Console(), "op Actor") })
 	nodes = servertest.DecodeCommands(t, c.ExpectWithinTicks(srv, 4, protocol.IDPlayCommands))
 	for _, child := range nodes[0].Children {
@@ -547,7 +533,6 @@ func TestPluginPlayerCommandEvents(t *testing.T) {
 	}
 }
 
-// vanilla: RconClient.run, RconConsoleSource
 func TestPluginRemoteCommandEvent(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

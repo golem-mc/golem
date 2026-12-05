@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ChestMenu.threeRows, ServerGamePacketListenerImpl.handleContainerClick.
 func TestPluginCustomMenu(t *testing.T) {
 	t.Parallel()
 	srv, h, run, w := inventoryPlayer(t)
@@ -37,7 +36,6 @@ func TestPluginCustomMenu(t *testing.T) {
 		t.Fatalf("menu content: %d slots, first %+v", len(slots), slots[0])
 	}
 
-	// A cancelled click changes nothing and resyncs the window.
 	w.Click(0, 0, protocol.ClickModePickup)
 	servertest.UntilTicks(t, srv, 20, "the click event", func() bool { return clicks.Load() == 1 })
 	w.ExpectWindowContent()
@@ -45,7 +43,6 @@ func TestPluginCustomMenu(t *testing.T) {
 		t.Errorf("a cancelled click moved the stack: %+v", menu.Item(0))
 	}
 
-	// A plugin write reaches the open window.
 	run(func() { menu.SetItem(1, plugin.NewStack(registry.ItemStick, 1)) })
 	w.AwaitWindowSlot(1, servertest.ItemStack(t, "minecraft:stick", 1))
 

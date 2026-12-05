@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// expectWeatherEvent reads packets until a Game Event of the given kind
-// arrives or n ticks pass, answering keep-alives and stepping over
-// the background traffic the world makes around the player. The other
-// weather events on the way are taken as they come, since the sky announces
-// itself in a run of events rather than one.
 func expectWeatherEvent(srv *server.Server, t *testing.T, c *servertest.Client, n int, event uint8) servertest.WeatherEvent {
 	t.Helper()
 	var found servertest.WeatherEvent
@@ -36,8 +31,6 @@ func expectWeatherEvent(srv *server.Server, t *testing.T, c *servertest.Client, 
 	return servertest.WeatherEvent{}
 }
 
-// readWeather reads packets until n weather events (begin, end, rain level,
-// thunder level) have arrived, in the order they came.
 func readWeather(srv *server.Server, t *testing.T, c *servertest.Client, n int) []servertest.WeatherEvent {
 	t.Helper()
 	var events []servertest.WeatherEvent
@@ -60,9 +53,6 @@ func readWeather(srv *server.Server, t *testing.T, c *servertest.Client, n int) 
 	return nil
 }
 
-// fadeLevels is what a level steps through on its way from `from` to 0 or
-// 1: vanilla's advanceWeatherCycle moves it by 0.01f a tick, in float32, and
-// clamps it.
 func fadeLevels(from float32, up bool) []float32 {
 	var levels []float32
 	for l := from; ; {
@@ -79,9 +69,6 @@ func fadeLevels(from float32, up bool) []float32 {
 	}
 }
 
-// fadeEvents is the events a fade sends, tick by tick: the rain level, the
-// thunder level when it moves too, and the begin or end with both levels
-// again on the tick the rain crosses 0.2 (vanilla's Level.isRaining).
 func fadeEvents(rain []float32, thunder []float32, up bool) []servertest.WeatherEvent {
 	var events []servertest.WeatherEvent
 	was := !up
@@ -106,7 +93,6 @@ func fadeEvents(rain []float32, thunder []float32, up bool) []servertest.Weather
 	return events
 }
 
-// tickWeather runs n weather ticks by hand.
 func tickWeather(srv *server.Server, n int) {
 	for range n {
 		srv.TickWeather()
@@ -125,10 +111,6 @@ func compareWeather(t *testing.T, got, want []servertest.WeatherEvent) {
 	}
 }
 
-// TestRainFadesInAndOut checks that /weather rain and /weather clear move the
-// rain level 0.01 a tick, one Game Event per tick, with the begin and end
-// events where the level crosses 0.2. The values pinned below are what a
-// vanilla server sent for the same commands.
 func TestRainFadesInAndOut(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -149,7 +131,6 @@ func TestRainFadesInAndOut(t *testing.T) {
 	}
 	tickWeather(srv, len(up)+5)
 	compareWeather(t, readWeather(srv, t, c, len(up)+3), fadeEvents(up, nil, true))
-	// The loop is stopped, so the barrier alone reads what is in flight.
 	if extra := servertest.DrainWeather(c, srv, 0); len(extra) != 0 {
 		t.Errorf("a settled rain sent %v", extra)
 	}
@@ -168,16 +149,11 @@ func TestRainFadesInAndOut(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestWeatherCycleEndsTheRain checks the countdown: rain held for two
-// seconds of game time stops on its own a little after, with the same
-// end-of-rain events a /weather clear would send.
 func TestWeatherCycleEndsTheRain(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
-	// The rain the test ends was set by a /weather, whose runner is
-	// listed as an operator.
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
 	c.ChatCommand("weather rain 40")
@@ -185,8 +161,6 @@ func TestWeatherCycleEndsTheRain(t *testing.T) {
 	expectWeatherEvent(srv, t, c, 100, protocol.GameEventBeginRaining)
 	expectWeatherEvent(srv, t, c, 100, protocol.GameEventRainLevel)
 
-	// Forty ticks is two seconds; the end arrives a little after, since the
-	// countdown runs on the tick loop.
 	if !srv.Raining() {
 		t.Fatal("the world is not raining after /weather rain")
 	}
@@ -197,16 +171,12 @@ func TestWeatherCycleEndsTheRain(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestWeatherSurvivesARestart checks that the rain a server leaves behind is
-// the rain the next one starts with, the way level.dat carries it.
 func TestWeatherSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.LevelName = t.TempDir()
 
-	// /weather is a gamemaster's command, so the runner is listed as an
-	// operator.
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
 	c.ChatCommand("weather rain 12345")
@@ -214,8 +184,6 @@ func TestWeatherSurvivesARestart(t *testing.T) {
 	expectWeatherEvent(srv, t, c, 100, protocol.GameEventBeginRaining)
 	expectWeatherEvent(srv, t, c, 100, protocol.GameEventRainLevel)
 
-	// A shutdown writes the weather into weather.dat with the clocks and
-	// the rules, the file a vanilla server keeps it in.
 	srv.Shutdown()
 	root := servertest.ReadSavedFile(t, filepath.Join(cfg.LevelName, "data", "minecraft", "weather.dat"), "data")
 	if got, ok := nbt.Get[nbt.Byte](root, "raining"); !ok || got != 1 {
@@ -229,9 +197,6 @@ func TestWeatherSurvivesARestart(t *testing.T) {
 		t.Error("level.dat carries a raining byte, want the weather out of it")
 	}
 
-	// And a restarted world is raining the way the file says. The events
-	// that tell a client so are part of its join now, so they are read out
-	// of the join stream rather than waited for after it.
 	restarted := *cfg
 	srv2, connect2 := servertest.Start(t, &restarted)
 	if !srv2.Raining() {
@@ -257,8 +222,6 @@ func TestWeatherSurvivesARestart(t *testing.T) {
 	if !sawBegin {
 		t.Error("the restarted world never told the joining client it was raining")
 	}
-	// A world loaded mid-storm starts with the storm at full strength, so
-	// the join's rain level is already 1.
 	if rainLevel != 1 {
 		t.Errorf("the restarted world rejoined the rain at level %v, want 1", rainLevel)
 	}

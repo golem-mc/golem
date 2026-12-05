@@ -13,8 +13,6 @@ func opJSON(name string, level int, bypass bool) string {
 		`,"bypassesPlayerLimit":` + strconv.FormatBool(bypass) + `}`
 }
 
-// vanilla: OperatorService, MinecraftOperatorListServiceImpl, PlayerList.op,
-// deop, ServerOpList.add, remove, clear
 func TestOperatorsMethods(t *testing.T) {
 	t.Parallel()
 	opsFile := servertest.WriteOpsFile(t)
@@ -49,7 +47,6 @@ func TestOperatorsMethods(t *testing.T) {
 		"player": map[string]any{"name": "Carol"}, "permissionLevel": 9, "bypassesPlayerLimit": true}}}),
 		`[`+opJSON("Bob", 4, false)+`,`+opJSON("Carol", 4, true)+`]`)
 
-	// set deops before it ops, so a missing bypass flag is false, not Carol's current one.
 	sameJSON(t, "set", result(t, c, "operators/set", []any{[]any{map[string]any{
 		"player": map[string]any{"name": "Carol"}}}}), `[`+opJSON("Carol", 4, false)+`]`)
 	if got := servertest.ReadListFile[servertest.OpRecord](t, srv.OpsFile()); len(got) != 1 || got[0].Name != "Carol" ||

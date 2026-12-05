@@ -9,12 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestLevelDatRecordsTheDefaultGameModeAndName checks level.dat's GameType and
-// LevelName: a new world is named after its folder and carries
-// server.properties' gamemode, every start rewrites the mode, and
-// /defaultgamemode reaches the next save.
-// vanilla: Main.createNewWorldData, DedicatedServer.initServer,
-// MinecraftServer.setDefaultGameType
 func TestLevelDatRecordsTheDefaultGameModeAndName(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "Survival Land")

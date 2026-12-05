@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// writeOldSavedData writes data/name of an old-layout world, saved at version.
 func writeOldSavedData(t *testing.T, level, name string, version int32, data nbt.Compound) {
 	t.Helper()
 	servertest.WritePlayerFile(t, filepath.Join(level, "data", name), nbt.Compound{
@@ -19,8 +18,6 @@ func writeOldSavedData(t *testing.T, level, name string, version int32, data nbt
 	})
 }
 
-// A world saved by 1.21.4 keeps its forced chunks: Forced is a long array of
-// packed chunk positions (x in the low half, z in the high half).
 func TestOldWorldForcedChunksSurvive(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -38,10 +35,6 @@ func TestOldWorldForcedChunksSurvive(t *testing.T) {
 	}
 }
 
-// A raid running when a 1.21.4 world was saved comes back under the current
-// names. No village stands there, so it ends at once as a loss, and the bar
-// of the finished raid shows the player.
-// vanilla: Raid.tick, Raid.updatePlayers
 func TestOldWorldRaidSurvives(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -58,7 +51,6 @@ func TestOldWorldRaidSurvives(t *testing.T) {
 		}}},
 	})
 
-	// The join reader can discard the bar add if the raid ticks during chunk loading.
 	srv, c := servertest.Join(t, cfg, "Hero", func(srv *server.Server) {
 		servertest.FreezeUntilHeld(t, srv)
 	})
@@ -71,7 +63,6 @@ func TestOldWorldRaidSurvives(t *testing.T) {
 	if !r.Started || !r.Active || r.OmenLevel != 2 || r.Groups != 1 || r.X != 0 || r.Y != 70 || r.Z != 0 {
 		t.Errorf("raid = %+v, want the saved one", r)
 	}
-	// The raid loses on the first tick and refreshes the bar after 20 celebration ticks.
 	if !c.ReadTicks(srv, 21, func(id int32, data []byte) bool {
 		if id != protocol.IDPlayBossEvent {
 			return false
@@ -83,8 +74,6 @@ func TestOldWorldRaidSurvives(t *testing.T) {
 	}
 }
 
-// A ticket file with a long chunk_pos in a current-version file, a short int
-// array and a non-forced ticket loads without a panic and keeps the good ticket.
 func TestChunkTicketsOddPositionsLoad(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()

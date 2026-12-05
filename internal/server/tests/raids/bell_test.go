@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ringBellAndWatch rings a bell on a pillager dx blocks east of it and
-// collects whether the resonate sound reached the client over ticks.
 func ringBellAndWatch(t *testing.T, dx int32, ticks int) (glowing, resonated bool) {
 	t.Helper()
 	srv, c, bell := bareBell(t, rules.DifficultyNormal)
@@ -37,9 +35,7 @@ func readBellResonance(srv *server.Server, c *servertest.Client, ticks int) (res
 	return resonated
 }
 
-// vanilla: BellBlockEntity.areRaidersNearby, isRaiderWithinRange
 func TestBellUsesLoadedRaidersTag(t *testing.T) {
-	// Pack tags are process-wide.
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	for _, tc := range []struct {
 		name      string
@@ -97,9 +93,6 @@ func TestBellUsesLoadedRaidersTag(t *testing.T) {
 	}
 }
 
-// TestARungBellMakesNearbyRaidersGlow: a raider within 32 blocks starts the
-// bell resonating 5 ticks into the swing, and 40 ticks later it glows.
-// vanilla: BellBlockEntity.serverTick, makeRaidersGlow
 func TestARungBellMakesNearbyRaidersGlow(t *testing.T) {
 	t.Parallel()
 	glowing, resonated := ringBellAndWatch(t, 20, 55)

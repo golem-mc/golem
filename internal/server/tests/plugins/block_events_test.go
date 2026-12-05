@@ -15,15 +15,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// blockScene is a survival player holding held in the hotbar, with stone at
-// the dig target when stone is set, ticks held. listen runs in the plugin's
-// enable.
 func blockScene(t *testing.T, held string, stone bool, listen func(plugin.Server)) (*server.Server, plugin.Server, *servertest.Client) {
 	t.Helper()
 	return blockSceneWith(t, servertest.SurvivalTestConfig(), held, stone, listen)
 }
 
-// blockSceneWith is blockScene with a caller-chosen config.
 func blockSceneWith(t *testing.T, cfg *config.Config, held string, stone bool, listen func(plugin.Server)) (*server.Server, plugin.Server, *servertest.Client) {
 	t.Helper()
 	var host plugin.Server
@@ -46,12 +42,8 @@ func blockSceneWith(t *testing.T, cfg *config.Config, held string, stone bool, l
 	return srv, host, c
 }
 
-// fired runs the ticks the held loop needs for a packet's listeners to run, then
-// waits for the connection to finish handling it.
 func fired(t *testing.T, srv *server.Server, c *servertest.Client, what string, n *int, want int) (ids []int32) {
 	t.Helper()
-	// The packet may not have been read yet, so the ticks are paced in real
-	// time until its listeners have run.
 	for i := 0; *n < want; i++ {
 		if i == 4000 {
 			t.Fatalf("no %s", what)
@@ -70,7 +62,6 @@ func resent(t *testing.T, ids []int32) {
 	}
 }
 
-// vanilla: ServerPlayerGameMode.handleBlockBreakAction
 func TestPluginBlockDamageCancelInstaBreakAndAbort(t *testing.T) {
 	t.Parallel()
 	var damaged, aborted int
@@ -110,7 +101,6 @@ func TestPluginBlockDamageCancelInstaBreakAndAbort(t *testing.T) {
 	servertest.ExpectAir(t, srv, d)
 }
 
-// vanilla: ServerPlayerGameMode.destroyBlock
 func TestPluginBlockBreakCancelAndLoot(t *testing.T) {
 	t.Parallel()
 	var broke int
@@ -153,14 +143,12 @@ func TestPluginBlockBreakCancelAndLoot(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	c.StopDigging(d[0], d[1], d[2])
 	c.Settle()
-	// The orb is the player's within a few ticks, so look as the block goes.
 	servertest.UntilTicks(t, srv, 20, "the block to break", func() bool { return srv.BlockAt(d[0], d[1], d[2]) == 0 })
 	if srv.ItemCount() != 0 || srv.OrbCount() == 0 {
 		t.Fatalf("edited break: items=%d orbs=%d, want no items and an orb", srv.ItemCount(), srv.OrbCount())
 	}
 }
 
-// vanilla: BlockItem.place
 func TestPluginBlockPlaceCancelAndInputs(t *testing.T) {
 	t.Parallel()
 	var placed int
@@ -193,7 +181,6 @@ func TestPluginBlockPlaceCancelAndInputs(t *testing.T) {
 	}
 }
 
-// vanilla: ServerGamePacketListenerImpl.updateSignText
 func TestPluginSignChangeEdit(t *testing.T) {
 	t.Parallel()
 	var changed int
@@ -227,7 +214,6 @@ func TestPluginSignChangeEdit(t *testing.T) {
 	}
 }
 
-// vanilla: DispenserBlock.dispenseFrom
 func TestPluginBlockDispenseCancelAndEdit(t *testing.T) {
 	t.Parallel()
 	var fires int
@@ -280,10 +266,6 @@ func facing(t *testing.T, b registry.Block, dir string) uint16 {
 	return state
 }
 
-// TestPluginBlockDispenseTarget checks Target names the armor stand a helmet
-// goes onto (cancelling leaves the slot bare and the item in the dispenser)
-// and is nil when the dispenser shoots an arrow.
-// vanilla: EquipmentDispenseItemBehavior.dispenseEquipment
 func TestPluginBlockDispenseTarget(t *testing.T) {
 	t.Parallel()
 	var targets []plugin.LivingEntity
@@ -327,10 +309,6 @@ func TestPluginBlockDispenseTarget(t *testing.T) {
 	}
 }
 
-// TestPluginBlockDispenseTargetEntities checks Target names a player or mob a
-// helmet goes onto, is nil when the slot is taken, and still names the entity
-// for a carved pumpkin or wither skull with no golem or wither base to place on.
-// vanilla: EquipmentDispenseItemBehavior.dispenseEquipment, DispenseItemBehavior
 func TestPluginBlockDispenseTargetEntities(t *testing.T) {
 	t.Parallel()
 	var targets []plugin.LivingEntity
@@ -360,7 +338,6 @@ func TestPluginBlockDispenseTargetEntities(t *testing.T) {
 		return targets[want-1]
 	}
 
-	// A player: cancelling leaves the head bare and the helmet in the dispenser.
 	cancel = true
 	dispense(0, -1, "minecraft:iron_helmet")
 	if e := last(1); e == nil || e.Type() != registry.EntityTypePlayer {
@@ -377,13 +354,11 @@ func TestPluginBlockDispenseTargetEntities(t *testing.T) {
 	if srv.InventorySlot("Miner", player.ArmorSlot).Empty() {
 		t.Fatal("the pumpkin did not go on the player's head")
 	}
-	// The head is taken now.
 	dispense(0, -1, "minecraft:wither_skeleton_skull")
 	if e := last(3); e != nil {
 		t.Fatalf("occupied slot target = %v, want nil", e)
 	}
 
-	// A mob that takes loot.
 	zombie := srv.SpawnMob("minecraft:zombie", 5.5, 64, 5.5)
 	srv.SetMobCanPickUpLoot(zombie)
 	dispense(5, 4, "minecraft:iron_helmet")

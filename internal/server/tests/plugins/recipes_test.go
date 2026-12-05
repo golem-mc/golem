@@ -11,11 +11,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: RecipeManager.prepare, ServerPlayer.awardRecipes.
 func TestPluginRecipesAddRemoveCraft(t *testing.T) {
 	t.Parallel()
 	_, h, run, w := inventoryPlayer(t)
-	// The recipe set is process-wide.
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	stick := plugin.Ingredient{Items: []registry.Item{registry.ItemStick}}
 	key := plugin.Key{Namespace: "world", Path: "stick_gem"}
@@ -63,7 +61,6 @@ func TestPluginRecipesAddRemoveCraft(t *testing.T) {
 	})
 }
 
-// vanilla: InventoryMenu.slotsChanged, ResultSlot.onTake.
 func TestPluginPrepareAndCraftEvents(t *testing.T) {
 	t.Parallel()
 	srv, h, run, w := inventoryPlayer(t)
@@ -113,7 +110,6 @@ func TestPluginPrepareAndCraftEvents(t *testing.T) {
 		4: servertest.ItemStack(t, "minecraft:glass_bottle", 1)}, servertest.ItemStack(t, "minecraft:diamond", 3))
 }
 
-// vanilla: AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience.
 func TestPluginFurnaceExtractEvent(t *testing.T) {
 	t.Parallel()
 	srv, h, run, w := inventoryPlayer(t)
@@ -146,9 +142,7 @@ func TestPluginFurnaceExtractEvent(t *testing.T) {
 	})
 }
 
-// vanilla: ItemStackTemplate.apply, ShapelessRecipe.assemble
 func TestPluginRecipeResultKeepsItsComponents(t *testing.T) {
-	// Not parallel: the recipe set is process-wide.
 	_, h, run, w := inventoryPlayer(t)
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	run(func() {

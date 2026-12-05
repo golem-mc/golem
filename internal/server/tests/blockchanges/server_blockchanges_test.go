@@ -11,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// told is one packet a flush sent, in wire order: a Block Update or Update
-// Section Blocks with the cells it carries, or a Block Entity Data or the
-// block ack with none.
 type told struct {
 	id    int32
 	cells []servertest.BlockChange
@@ -21,8 +18,6 @@ type told struct {
 
 func (p told) section() bool { return p.id == protocol.IDPlaySectionBlocks }
 
-// readTold runs one held tick and returns the packets about blocks that
-// arrived up to its barrier.
 func readTold(t *testing.T, srv *server.Server, c *servertest.Client) []told {
 	t.Helper()
 	return readToldWithinTicks(t, srv, c, 1)
@@ -69,7 +64,6 @@ func TestTwoCellsOfASectionArriveAsOneSectionBlocksUpdate(t *testing.T) {
 	}
 }
 
-// A cell queued twice goes out once, with the state it has at the flush.
 func TestACellChangedTwiceArrivesOnceWithItsFinalState(t *testing.T) {
 	t.Parallel()
 	srv, c := tellRig(t)
@@ -98,7 +92,6 @@ func TestALoneChangedCellArrivesAsABlockUpdate(t *testing.T) {
 	}
 }
 
-// The sections go out bottom-up whatever order they changed in.
 func TestChangesInTwoSectionsArriveBottomUp(t *testing.T) {
 	t.Parallel()
 	srv, c := tellRig(t)
@@ -138,9 +131,6 @@ func TestSectionBlockPacketsKeepTheirOwnPayloads(t *testing.T) {
 	}
 }
 
-// A block entity with an update packet follows its block's update, in the
-// single and the section case alike.
-// vanilla: ChunkHolder.broadcastBlockEntityIfNeeded
 func TestABlockEntityFollowsItsBlockUpdate(t *testing.T) {
 	t.Parallel()
 	srv, c := tellRig(t)
@@ -164,9 +154,6 @@ func TestABlockEntityFollowsItsBlockUpdate(t *testing.T) {
 	}
 }
 
-// A change a handler makes after the tick's flush goes out ahead of the ack
-// the same tick sends.
-// vanilla: ServerGamePacketListenerImpl.tick, MinecraftServer.tickChildren
 func TestALateChangeArrivesBeforeTheAck(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Warden")

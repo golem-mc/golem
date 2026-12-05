@@ -71,7 +71,6 @@ func TestPluginDataSaveReload(t *testing.T) {
 			for name, value := range values {
 				d.Set(plugin.Key{Namespace: "test", Path: name}, value)
 			}
-			// The caller's mutable values and returned values must not alias live state.
 			input := []byte{1, 2}
 			d.Set(plugin.Key{"test", "copy"}, input)
 			input[0] = 99
@@ -105,8 +104,6 @@ func TestPluginDataSaveReload(t *testing.T) {
 		}
 		pw.Save(true)
 	})
-	// Reload while the server remains up: shutdown's implicit save cannot mask
-	// a missing dirty mark on a Data write or deletion.
 	checkSaved := func(want map[string]any) {
 		t.Helper()
 		saved, err := world.NewWorld(cfg.LevelName, world.NewFlatGenerator())
@@ -138,7 +135,6 @@ func TestPluginDataSaveReload(t *testing.T) {
 	}
 	checkSaved(values)
 	run(func() {
-		// Saving a second time must persist changes in an otherwise clean chunk.
 		for _, d := range []plugin.Data{chunk.Data(), entity.Data()} {
 			for _, key := range d.Keys() {
 				d.Remove(key)

@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestQueryTokenExpires pins the token's life: a stat carrying it is answered
-// until thirty seconds after the handshake minted it and refused from then
-// on, until the next handshake mints a fresh one.
-// vanilla: QueryThreadGs4.pruneChallenges
 func TestQueryTokenExpires(t *testing.T) {
 	t.Parallel()
 	var elapsed atomic.Int64
@@ -29,8 +25,6 @@ func TestQueryTokenExpires(t *testing.T) {
 		}
 		return queryReply(t, q, wait)
 	}
-	// An answer is waited for long, as under load; a refusal is waited for
-	// briefly, since only silence is expected.
 	answered, refused := 2*time.Second, 200*time.Millisecond
 
 	token := queryHandshake(t, q, session)

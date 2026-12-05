@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// placedSound is one Sound Effect packet with where it was played.
 type placedSound struct {
 	name          string
 	category      int32
@@ -17,8 +16,6 @@ type placedSound struct {
 	volume, pitch float32
 }
 
-// playerSoundsTicks returns the Sound Effects c is sent over the next n ticks
-// that a moving player makes: steps, chimes, swims and splashes.
 func playerSoundsTicks(c *servertest.Client, srv *server.Server, n int) []placedSound {
 	c.T.Helper()
 	var heard []placedSound
@@ -45,7 +42,6 @@ func playerSoundsTicks(c *servertest.Client, srv *server.Server, n int) []placed
 	return heard
 }
 
-// countNamed is how many of heard are named name on the players category.
 func countNamed(heard []placedSound, name string) int {
 	n := 0
 	for _, s := range heard {
@@ -56,13 +52,6 @@ func countNamed(heard []placedSound, name string) int {
 	return n
 }
 
-// TestOtherPlayersHearAPlayerWalkSplashAndSwim walks a player over the
-// stone flat and into a pool two deep: the other player hears each step as
-// block.stone.step at 0.15 by the walker, one splash as the walker enters
-// the water, and the swim sound as they go on in it; the walker, whose own
-// client plays these, is sent none of them.
-// vanilla: Entity.applyMovementEmissionAndPlaySound, Entity.updateFluidInteraction,
-// Player.playStepSound, Player.playSound
 func TestOtherPlayersHearAPlayerWalkSplashAndSwim(t *testing.T) {
 	t.Parallel()
 	srv, walker := servertest.Join(t, servertest.SurvivalTestConfig(), "Walker")
@@ -104,7 +93,6 @@ func TestOtherPlayersHearAPlayerWalkSplashAndSwim(t *testing.T) {
 		}
 	}
 
-	// Over the pool, then down into it, then on along its floor.
 	walker.MoveToGround(6.5, 64, 0.5, false)
 	walker.MoveToGround(6.5, 63, 0.5, false)
 	walker.MoveToGround(6.5, 62, 0.5, true)

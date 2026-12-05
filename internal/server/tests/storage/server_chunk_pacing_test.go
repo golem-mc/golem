@@ -11,20 +11,8 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// The acknowledgement-paced chunk stream. The tests here join with a view
-// distance of ten, so the client is owed 441 chunks, and answer none of the
-// batches by default (noBatchAcks): whatever more than the pacing allows is
-// the server's own doing, which is what each of them watches for.
-// vanilla: PlayerChunkSender
-
-// pacingQuiet is how many chunk-sender beats a client that has said nothing
-// is watched for chunks it should not have been sent. Five without one is far
-// past the pace even the slowest acked stream holds.
 const pacingQuiet = 5
 
-// awaitBeats returns once the chunk senders have made n more passes. The
-// senders beat on their own clock beside the tick loop, so a held loop does
-// not stall them; a sender that never passes fails as stalled.
 func awaitBeats(t *testing.T, srv *server.Server, n int) {
 	t.Helper()
 	for range n {
@@ -36,18 +24,12 @@ func awaitBeats(t *testing.T, srv *server.Server, n int) {
 	}
 }
 
-// quietFor lets n sender beats pass, then settles the connection and hands
-// see every packet that reached the client up to the settle's answer.
 func quietFor(srv *server.Server, c *servertest.Client, n int, see func(id int32)) {
 	c.T.Helper()
 	awaitBeats(c.T, srv, n)
 	c.SettleAndCollect(func(id int32, _ []byte) { see(id) })
 }
 
-// joinUnacknowledged runs the join of a client that answers no chunk batch
-// and reads through the first finished one, returning how many chunks it
-// carried. The batches stop with the first: until an acknowledgement has
-// arrived, one batch at a time is all the pacing lets run ahead.
 func joinUnacknowledged(c *servertest.Client) (chunks, batchSize int32) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(servertest.ExpectTimeout) {
@@ -68,8 +50,6 @@ func joinUnacknowledged(c *servertest.Client) (chunks, batchSize int32) {
 	return 0, 0
 }
 
-// acknowledge sends the Chunk Batch Received a client answers a finished
-// batch with: the chunks-per-tick rate it asks the server for.
 func acknowledge(c *servertest.Client, rate float32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayChunkBatchReceived, func(b *protocol.Buffer) {
@@ -77,8 +57,6 @@ func acknowledge(c *servertest.Client, rate float32) {
 	})
 }
 
-// expectNoChunks fails if any packet of the chunk stream arrives within
-// pacingQuiet beats on a stream that should be standing still.
 func expectNoChunks(srv *server.Server, c *servertest.Client) {
 	c.T.Helper()
 	quietFor(srv, c, pacingQuiet, func(id int32) {
@@ -90,7 +68,6 @@ func expectNoChunks(srv *server.Server, c *servertest.Client) {
 	})
 }
 
-// expectBatch reads one chunk batch and returns how many chunks it carried.
 func expectBatch(c *servertest.Client) int32 {
 	c.T.Helper()
 	c.ExpectPlay(protocol.IDPlayChunkBatchStart)
@@ -107,10 +84,6 @@ func expectBatch(c *servertest.Client) int32 {
 	return 0
 }
 
-// TestUnacknowledgedBatchesHoldTheChunks checks the hold the pacing puts a
-// client that never acknowledges under: the join's first batch carries the
-// opening quota alone — nine chunks, the start rate — and nothing follows
-// it until the client answers.
 func TestUnacknowledgedBatchesHoldTheChunks(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -129,35 +102,22 @@ func TestUnacknowledgedBatchesHoldTheChunks(t *testing.T) {
 		t.Errorf("the unacknowledged join sent %d chunks, want 9", chunks)
 	}
 
-	// One batch, unacknowledged, is the whole allowance: nothing else of
-	// the 441 the view distance owes may follow.
 	expectNoChunks(srv, c)
 }
 
-// TestAnsweredBatchResumesSendingAtTheNamedRate checks the other half of
-// the pacing: an acknowledgement names the rate the client wants, and the
-// batches that follow it carry exactly that many chunks at a time, a
-// batch's worth a tick, whether or not the client keeps answering.
 func TestAnsweredBatchResumesSendingAtTheNamedRate(t *testing.T) {
 	t.Parallel()
 	_, c := joinPaced(t, "Answerer")
 
-	// Four chunks a tick is what this client asks for; the batches after
-	// the answer carry four each.
 	acknowledge(c, 4)
 	if got := expectBatch(c); got != 4 {
 		t.Errorf("the first answered batch = %d chunks, want 4", got)
 	}
-	// The answer lifted the cap to ten batches ahead, so the pace holds
-	// without another answer.
 	if got := expectBatch(c); got != 4 {
 		t.Errorf("the unacknowledged follow-up batch = %d chunks, want 4", got)
 	}
 }
 
-// TestAnsweredBatchClampsTheNamedRate checks the top of the range the
-// pacing holds the named rate to: a client asking for a thousand chunks a
-// tick is answered with sixty-four-chunk batches, the most a batch carries.
 func TestAnsweredBatchClampsTheNamedRate(t *testing.T) {
 	t.Parallel()
 	_, c := joinPaced(t, "Clamper")
@@ -168,8 +128,6 @@ func TestAnsweredBatchClampsTheNamedRate(t *testing.T) {
 	}
 }
 
-// setRenderDistance reports a new render distance, the way the options menu
-// does mid-play.
 func setRenderDistance(c *servertest.Client, distance int8) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayClientInformation, func(b *protocol.Buffer) {
@@ -185,9 +143,6 @@ func setRenderDistance(c *servertest.Client, distance int8) {
 	})
 }
 
-// warm generates and holds, until the server shuts down, the view-10 square of chunks around the block
-// x, 0, so a join there finds every chunk ready and its first batch carries
-// the whole quota rather than whichever chunks the generator has finished.
 func warm(t *testing.T, srv *server.Server, x int32) {
 	t.Helper()
 	for cx := int32(-10); cx <= 10; cx++ {
@@ -197,8 +152,6 @@ func warm(t *testing.T, srv *server.Server, x int32) {
 	}
 }
 
-// joinPaced starts a join at view distance 10 whose batches go unanswered,
-// returning once the first batch (nine chunks of the 441) is through.
 func joinPaced(t *testing.T, name string, opts ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -214,9 +167,6 @@ func joinPaced(t *testing.T, name string, opts ...func(*server.Server)) (*server
 	return srv, c
 }
 
-// readView acknowledges every batch until the client holds want distinct
-// chunks, failing on a chunk sent twice or on an unload, and returns the
-// chunks it read.
 func readView(c *servertest.Client, want int) map[[2]int32]bool {
 	c.T.Helper()
 	seen := map[[2]int32]bool{}

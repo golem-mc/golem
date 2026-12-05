@@ -16,15 +16,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The pack registry tests are not parallel: the registry table is
-// process-wide, so they run alone and the pack test puts it back after.
-
-// TestConfigurationSendsPackRegistryEntries checks that a data pack's new
-// painting variant and dialog reach Registry Data with their data after the
-// built-ins, that an override of a built-in chat type carries the pack's
-// data while an untouched entry carries none, that a pack tag can name the
-// new entry, and that /dialog show resolves the pack's dialog.
-// vanilla: RegistrySynchronization.packRegistry, RegistryDataLoader
 func TestConfigurationSendsPackRegistryEntries(t *testing.T) {
 	t.Cleanup(func() {
 		registry.ApplyPackRegistries(nil)
@@ -84,14 +75,11 @@ func TestConfigurationSendsPackRegistryEntries(t *testing.T) {
 		t.Fatal("no Show Dialog packet")
 	}
 	dialogs, _ := registryBuiltin("minecraft:dialog")
-	// A registry holder travels as its index plus one.
 	if want := []byte{byte(len(dialogs) + 1)}; !bytes.Equal(data, want) {
 		t.Errorf("Show Dialog = % x, want % x (pk:hello after the built-ins)", data, want)
 	}
 }
 
-// TestConfigurationSendsNoRegistryDataWithoutPacks checks that with no data
-// pack every Registry Data entry leaves its data to the client's core pack.
 func TestConfigurationSendsNoRegistryDataWithoutPacks(t *testing.T) {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -110,7 +98,6 @@ func TestConfigurationSendsNoRegistryDataWithoutPacks(t *testing.T) {
 	}
 }
 
-// vanilla: RegistrySynchronization.packRegistry, DimensionType.NETWORK_CODEC
 func TestConfigurationSendsCompatibleDimensionTypeOverride(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	cfg := config.Default()
@@ -208,11 +195,6 @@ func TestPackBiomeOptionalNullsAtStartup(t *testing.T) {
 	}
 }
 
-// TestInvalidPackRegistryEntryStopsStartup checks that a pack entry of a
-// synchronized registry the client's codec refuses fails the start naming
-// the entry, as vanilla's world loading does, instead of disconnecting every
-// client at the end of configuration.
-// vanilla: RegistryDataLoader.load
 func TestInvalidPackRegistryEntryStopsStartup(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	for _, tc := range []struct{ name, path, json, want string }{
@@ -264,7 +246,6 @@ type registryEntry struct {
 	data nbt.Tag
 }
 
-// registryBuiltin is a registry's built-in entries.
 func registryBuiltin(name string) ([]string, bool) {
 	for _, r := range registry.Synchronized {
 		if r.Name == name {
@@ -274,9 +255,6 @@ func registryBuiltin(name string) ([]string, bool) {
 	return nil, false
 }
 
-// configureReading runs configuration up to Finish Configuration, returning
-// the Registry Data entries by registry and Update Tags' painting_variant
-// tags.
 func configureReading(c *servertest.Client, name string) (map[string][]registryEntry, map[string][]int32) {
 	t := c.T
 	t.Helper()
@@ -338,11 +316,6 @@ func writeFiles(t *testing.T, files map[string]string) {
 	}
 }
 
-// TestAPackPlaceableTagPicksThePlacedPainting hangs a plain painting item
-// with a pack whose minecraft:placeable tag holds only its 3x1 pk:wide: the
-// roll draws from the pack's tag, so pk:wide hangs on a wall a built-in 1x1
-// would fit too.
-// vanilla: Painting.create reads PaintingVariantTags.PLACEABLE from the registry
 func TestAPackPlaceableTagPicksThePlacedPainting(t *testing.T) {
 	t.Cleanup(func() {
 		registry.ApplyPackRegistries(nil)

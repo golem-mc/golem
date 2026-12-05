@@ -12,11 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPluginWorldDimensionRules checks that plugin worlds created with
-// minecraft:the_nether or minecraft:overworld follow their dimension type's
-// rules rather than defaulting to the overworld or lacking sky light.
-// vanilla: BucketItem.emptyContents, RespawnAnchorBlock.canSetSpawn,
-// ServerPlayer.findRespawnAndUseSpawnBlock, PlayerList.respawn
 func TestPluginWorldDimensionRules(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -79,10 +74,8 @@ func TestPluginWorldDimensionRules(t *testing.T) {
 		c.StandAt(x, y, z, 0)
 	}
 
-	// Move player into test:nether (type minecraft:the_nether).
 	moveTo("test:nether", 8.5, 4, 8.5)
 
-	// 1. Emptying a water bucket evaporates instead of placing water.
 	srv.GiveSlot("Tester", player.HotbarSlot, protocol.ItemStack{
 		ItemID: servertest.ItemIDOrDie(t, "minecraft:water_bucket"),
 		Count:  1,
@@ -94,8 +87,6 @@ func TestPluginWorldDimensionRules(t *testing.T) {
 		t.Errorf("water bucket in test:nether left %q at (8,4,9), want air", name)
 	}
 
-	// 2. Respawn anchor charged with glowstone sets spawn instead of exploding,
-	//    and respawning after death returns to test:nether spending one charge.
 	anchorEmpty := registry.MustState("minecraft:respawn_anchor", map[string]string{"charges": "0"})
 	srv.SetBlockInDimension("test:nether", 9, 4, 8, anchorEmpty)
 	srv.GiveSlot("Tester", player.HotbarSlot, protocol.ItemStack{
@@ -108,7 +99,6 @@ func TestPluginWorldDimensionRules(t *testing.T) {
 		t.Fatalf("after glowstone charge: block = %q charges=%q, want respawn_anchor charges=1", name, props["charges"])
 	}
 
-	// Bare-hand click on the charged anchor sets spawn and does not explode.
 	c.UseBlock(9, 4, 8)
 	c.ExpectSystemChat("block.minecraft.set_spawn", false)
 	c.Settle()
@@ -123,8 +113,6 @@ func TestPluginWorldDimensionRules(t *testing.T) {
 		t.Fatal("failed to kill player")
 	}
 	c.Settle()
-	// Release ticks across respawn so the PlayerRespawnEvent listener runs on
-	// the tick loop while PerformRespawn waits for it.
 	servertest.ReleaseTicks(t, srv)
 	c.PerformRespawn()
 	_, noBlock := c.ExpectRespawnThroughTeleport()
@@ -150,7 +138,6 @@ func TestPluginWorldDimensionRules(t *testing.T) {
 		}
 	})
 
-	// 3. Move player into test:over (type minecraft:overworld) and verify sky light.
 	moveTo("test:over", 8.5, 4, 8.5)
 	run(func() {
 		if sky, _ := overWorld.Light(plugin.BlockPos{X: 8, Y: 5, Z: 8}); sky != 15 {

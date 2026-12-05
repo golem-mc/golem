@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestASpearChargeThroughFiveMobsObtainsSpearManyMobs: a charge whose stab
-// meets five zombies at once counts, one that meets four does not.
-// vanilla: KineticWeapon.damageEntities, SpearMobsTrigger.TriggerInstance.matches
 func TestASpearChargeThroughFiveMobsObtainsSpearManyMobs(t *testing.T) {
 	t.Parallel()
 	const adv, crit = "minecraft:adventure/spear_many_mobs", "spear_many_mobs"
@@ -27,8 +24,6 @@ func TestASpearChargeThroughFiveMobsObtainsSpearManyMobs(t *testing.T) {
 			srv.GiveSlot("Charger", player.HotbarSlot, protocol.ItemStack{
 				ItemID: servertest.MustItemID(t, "minecraft:iron_spear"), Count: 1})
 			srv.TickSurvival()
-			// The stopped loop never moves the mobs, so the stacked zombies
-			// meet the spear on the same tick.
 			for range tc.zombies {
 				srv.SetMobBaby(srv.SpawnMob("minecraft:zombie", 5.5, 64, 12.5), false)
 			}

@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The arrow triggers: what a player's shaft hurts and kills.
-
-// archerAt joins an archer at the origin facing east with the loop held and
-// a mob of the kind four blocks off on the line of the shot, at the health
-// given.
 func archerAt(t *testing.T, kind string, health float64) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Archer")
@@ -27,16 +22,11 @@ func archerAt(t *testing.T, kind string, health float64) (*server.Server, *serve
 	return srv, c, id
 }
 
-// flyTicks runs n held ticks, the flight of a shot.
 func flyTicks(c *servertest.Client, srv *server.Server, n int) {
 	c.T.Helper()
 	c.ReadTicks(srv, n, func(int32, []byte) bool { return false })
 }
 
-// TestAnArrowThatHurtsAMobObtainsTakeAim: a bow's arrow landing on a mob is
-// a player_hurt_entity by an arrow; the same shot at a mob that dies from it
-// is not a crossbow kill.
-// vanilla: LivingEntity.hurtServer, PlayerHurtEntityTrigger
 func TestAnArrowThatHurtsAMobObtainsTakeAim(t *testing.T) {
 	t.Parallel()
 	srv, c, id := archerAt(t, "minecraft:cow", 10)
@@ -64,9 +54,6 @@ func TestAnArrowThatHurtsAMobObtainsTakeAim(t *testing.T) {
 	}
 }
 
-// shootPlayer joins an archer at the origin facing east and a survival
-// target four blocks off facing it, runs ready on the target with the loop
-// held, and shoots one full-drawn arrow at it.
 func shootPlayer(t *testing.T, cfg *config.Config, ready func(srv *server.Server, target *servertest.Client)) *server.Server {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, cfg, "Archer")
@@ -86,9 +73,6 @@ func shootPlayer(t *testing.T, cfg *config.Config, ready func(srv *server.Server
 	return srv
 }
 
-// TestAnArrowThatKillsAPlayerFiresKilledByArrow: a pack's killed_by_arrow
-// naming a player victim is obtained by the shot that kills one.
-// vanilla: AbstractArrow.onHitEntity, KilledByArrowTrigger
 func TestAnArrowThatKillsAPlayerFiresKilledByArrow(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "pk", "advancement", "pvp.json"),
@@ -104,14 +88,10 @@ func TestAnArrowThatKillsAPlayerFiresKilledByArrow(t *testing.T) {
 	}
 }
 
-// shootPhantoms has the archer shoot a crossbow along a line of phantoms
-// one health from death, the arrow piercing as many as the enchantment
-// allows, and waits for the first to die.
 func shootPhantoms(t *testing.T, pierce int) *server.Server {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Archer")
 	servertest.HoldTicks(t, srv)
-	// Night, so the sun does not burn the phantoms down first.
 	srv.SetDayTime(18000)
 	ids := make([]int32, 2)
 	for i := range ids {
@@ -138,14 +118,10 @@ func shootPhantoms(t *testing.T, pierce int) *server.Server {
 	return srv
 }
 
-// shootSkeleton has the archer shoot a one-health skeleton four blocks off
-// at the pitch given, stand back blocks further away while the arrow flies,
-// and waits for the arrow to land.
 func shootSkeleton(t *testing.T, back float64, pitch float32) *server.Server {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Archer")
 	servertest.HoldTicks(t, srv)
-	// Night, so the sun does not burn the skeleton down first.
 	srv.SetDayTime(18000)
 	id := srv.SpawnMob("minecraft:skeleton", 4.5, 64, 0.5)
 	srv.SetMobNoAI(id)

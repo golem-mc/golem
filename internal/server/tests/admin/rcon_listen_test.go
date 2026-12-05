@@ -14,17 +14,11 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 )
 
-// freeRconPort finds a TCP port free for the RCON listener to bind. The tests
-// need a real port: RconPort 0 is one of the settings the listener refuses.
-// It takes ports below every OS's ephemeral range (Linux 32768+, macOS and
-// Windows 49152+): each test connection's listener binds port 0, and a port
-// released from that range can go to one of them before the check dials it.
 func freeRconPort(t *testing.T) int {
 	t.Helper()
 	rconPorts.Lock()
 	defer rconPorts.Unlock()
 	if rconPorts.next == 0 {
-		// Spread by process, so two test binaries at once start apart.
 		rconPorts.next = rconPortLow + os.Getpid()%(rconPortHigh-rconPortLow)
 	}
 	for range rconPortHigh - rconPortLow {
@@ -46,14 +40,11 @@ func freeRconPort(t *testing.T) int {
 
 const rconPortLow, rconPortHigh = 20000, 32768
 
-// rconPorts hands each test its own port, so parallel tests never share one.
 var rconPorts struct {
 	sync.Mutex
 	next int
 }
 
-// dialRconPort connects to a port the RCON listener may not have bound yet,
-// retrying until it does or the wait runs out.
 func dialRconPort(t *testing.T, port int) net.Conn {
 	t.Helper()
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
@@ -71,10 +62,6 @@ func dialRconPort(t *testing.T, port int) net.Conn {
 	}
 }
 
-// TestListenRconServesUntilStop starts a real server listener with RCON on and
-// checks the wiring in Listen: the listener serves a command, and a stop ends
-// Listen, closes the open connection and closes the listener.
-// vanilla: RconThread.stop
 func TestListenRconServesUntilStop(t *testing.T) {
 	t.Parallel()
 	port := freeRconPort(t)
@@ -111,15 +98,12 @@ func TestListenRconServesUntilStop(t *testing.T) {
 		t.Fatal("listen did not end after the stop")
 	}
 
-	// The connection open when the listener stopped is closed with it: the
-	// read ends at EOF, not at the deadline.
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatalf("read deadline: %v", err)
 	}
 	if _, err := io.ReadFull(conn, make([]byte, 1)); !errors.Is(err, io.EOF) {
 		t.Errorf("the open rcon connection did not close with the stop: %v", err)
 	}
-	// The listener itself is gone: a fresh dial is refused.
 	if fresh, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), time.Second); err == nil {
 		fresh.Close()
 		t.Error("the rcon listener still accepted after the stop")

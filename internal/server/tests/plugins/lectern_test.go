@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: LecternMenu.clickMenuButton
 func TestPluginPlayerTakeLecternBook(t *testing.T) {
 	t.Parallel()
 	asked, cancel := 0, true

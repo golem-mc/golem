@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// carries reports whether the stack holds a raw component of the type.
 func carries(stack protocol.ItemStack, component int32) bool {
 	for _, raw := range stack.Raw {
 		if raw.Type == component {
@@ -16,8 +15,6 @@ func carries(stack protocol.ItemStack, component int32) bool {
 	return false
 }
 
-// sameRaw reports whether two stacks' raw components hold the same bytes per
-// type, in any order.
 func sameRaw(a, b []protocol.RawComponent) bool {
 	if len(a) != len(b) {
 		return false

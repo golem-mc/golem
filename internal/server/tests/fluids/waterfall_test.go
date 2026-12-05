@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestWaterfallDragsAnItemDownOnlyBesideAWall stands two falling water
-// columns over the flat world's ground, one in open air and one against a
-// stone wall, and lays an item in the top of each: only the walled column's
-// current pulls down, so that item falls further.
-// vanilla: FlowingFluid.getFlow (the downward share needs a solid face)
 func TestWaterfallDragsAnItemDownOnlyBesideAWall(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Dropper")
@@ -23,8 +18,6 @@ func TestWaterfallDragsAnItemDownOnlyBesideAWall(t *testing.T) {
 		t.Fatal("the block registry has no falling water state")
 	}
 	stone := servertest.BlockState(t, "minecraft:stone")
-	// The ground's top is y=63; the columns stand over it from 66 to 72,
-	// clear of the player at x=0.
 	const freeX, wallX = 4, 8
 	for y := int32(66); y <= 72; y++ {
 		for _, set := range []bool{

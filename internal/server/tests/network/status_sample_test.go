@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// statusSample pings the server on a fresh connection and returns the
-// players it lists.
 func statusSample(t *testing.T, connect func() *servertest.Client) ([]protocol.StatusPlayer, int) {
 	t.Helper()
 	c := connect()

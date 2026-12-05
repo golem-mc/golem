@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: HopperBlockEntity.suckInItems, HopperBlockEntity.ejectItems.
 func TestPluginHopperMoveEvents(t *testing.T) {
 	t.Parallel()
 	srv, h, run, _ := inventoryPlayer(t)
@@ -66,7 +65,6 @@ func TestPluginHopperMoveEvents(t *testing.T) {
 	})
 }
 
-// vanilla: HopperBlockEntity.suckInItems
 func TestPluginHopperPickupDecisionExpiresEachTurn(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())

@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestABlastMergesTheStacksItsBlocksDrop turns the tnt decay rule off and
-// primes a body over a slab of dirt: every dirt block gives one dirt item,
-// and the blast spawns them merged into stacks of sixteen rather than one
-// item entity per block.
 func TestABlastMergesTheStacksItsBlocksDrop(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -32,7 +28,6 @@ func TestABlastMergesTheStacksItsBlocksDrop(t *testing.T) {
 		}
 	}
 	servertest.HoldTicks(t, srv)
-	// Inside the slab, so the rays chew a ball rather than a crust.
 	if srv.SpawnTNT(4.5, 66, 0.5, 20) == 0 {
 		t.Fatal("the primed body never stood up")
 	}

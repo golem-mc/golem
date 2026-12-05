@@ -14,7 +14,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: ServerStatusPacketListenerImpl.handleStatusRequest, ServerStatus.CODEC
 func TestPluginServerListFieldsAndCancellation(t *testing.T) {
 	t.Parallel()
 	var icon bytes.Buffer
@@ -31,7 +30,6 @@ func TestPluginServerListFieldsAndCancellation(t *testing.T) {
 					if e.Address == nil || e.Protocol != 123 || e.Max != cfg.MaxPlayers || e.Online != 0 {
 						t.Error("ping inputs")
 					}
-					// Safe settings reads and writes must not deadlock the callback.
 					s.SetMaxPlayers(s.MaxPlayers())
 					e.MOTD = plugin.Translate("custom.motd", plugin.Plain("arg")).Color("gold").Bold()
 					e.MOTD.Fallback = "Custom %s"
@@ -43,7 +41,6 @@ func TestPluginServerListFieldsAndCancellation(t *testing.T) {
 				})
 				return nil
 			}}}})
-			// A held tick proves that this callback runs on the connection goroutine.
 			servertest.HoldTicks(t, srv)
 			c := servertest.DialServer(t, srv)
 			c.Send(protocol.IDHandshake, func(b *protocol.Buffer) {

@@ -1,10 +1,5 @@
 package sounds
 
-// The earshot tests: the sounds an item frame, an armor stand, a thrown
-// pearl and a landed shaft play reach the players within sixteen blocks
-// and no one farther off in the same world.
-// vanilla: ServerLevel.playSeededSound, PlayerList.broadcast
-
 import (
 	"slices"
 	"testing"
@@ -16,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// farListener connects a player at x=40.5, well past the sixteen blocks a
-// sound at volume one carries from anything these tests do near the origin,
-// and drops the traffic its arrival left on the others.
 func farListener(t *testing.T, connect func() *servertest.Client, others ...*servertest.Client) *servertest.Client {
 	t.Helper()
 	far := connect().Join("Faraway")
@@ -30,7 +22,6 @@ func farListener(t *testing.T, connect func() *servertest.Client, others ...*ser
 	return far
 }
 
-// heardAny reports whether any of the named sounds reached c within 40 ticks.
 func heardAny(srv *server.Server, c *servertest.Client, names ...string) bool {
 	c.T.Helper()
 	return c.ReadTicksSkipping(srv, 40, nil, func(id int32, data []byte) bool {
@@ -50,10 +41,6 @@ func heardAny(srv *server.Server, c *servertest.Client, names ...string) bool {
 	})
 }
 
-// TestArmorStandSoundsStayWithinEarshot places an armor stand and punches
-// it down from a creative hand while another player stands forty blocks
-// off: the placer hears both sounds and the far player neither.
-// vanilla: ArmorStandItem.useOn, ArmorStand.playBrokenSound
 func TestArmorStandSoundsStayWithinEarshot(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -76,10 +63,6 @@ func TestArmorStandSoundsStayWithinEarshot(t *testing.T) {
 	}
 }
 
-// TestShaftThrowSoundsStayWithinEarshot looses an arrow and throws a
-// trident beside the shooter while another player stands forty blocks off:
-// the shooter hears both and the far player neither.
-// vanilla: BowItem.releaseUsing, TridentItem.releaseUsing
 func TestShaftThrowSoundsStayWithinEarshot(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BowTestConfig())
@@ -105,16 +88,12 @@ func TestShaftThrowSoundsStayWithinEarshot(t *testing.T) {
 	}
 }
 
-// shotPaintingX, shotPaintingY and shotPaintingZ are the centre of the kebab
-// hangShotPainting hangs on the north face of the standard wall.
 const (
 	shotPaintingX = 4.5
 	shotPaintingY = 64.5
 	shotPaintingZ = 4.96875
 )
 
-// hangShotPainting hangs a kebab on the north face of the standard wall from
-// a creative hand and returns it as the watcher saw it arrive.
 func hangShotPainting(t *testing.T, srv *server.Server, actor, watcher *servertest.Client) servertest.PaintingSpawn {
 	t.Helper()
 	actor.SetCreativeSlot(player.HotbarSlot, servertest.PaintingStack(t, servertest.PaintingVariantID(t, "minecraft:kebab")))
@@ -128,7 +107,6 @@ func hangShotPainting(t *testing.T, srv *server.Server, actor, watcher *serverte
 	return got
 }
 
-// shootOnce draws the bow for fifteen hand-driven ticks and releases it.
 func shootOnce(t *testing.T, srv *server.Server, c *servertest.Client, name string) {
 	t.Helper()
 	srv.StopTick()
@@ -145,8 +123,6 @@ func shootOnce(t *testing.T, srv *server.Server, c *servertest.Client, name stri
 	srv.StartTick()
 }
 
-// startTridentCharge counts the trident's charge out in hand-driven ticks so
-// a running loop cannot run past it, leaving the loop stopped and the draw held.
 func startTridentCharge(t *testing.T, srv *server.Server, c *servertest.Client, name string, yaw, pitch float32, ticks int32) {
 	t.Helper()
 	c.Settle()
@@ -161,7 +137,6 @@ func startTridentCharge(t *testing.T, srv *server.Server, c *servertest.Client, 
 	}
 }
 
-// endTridentCharge releases the charge and starts the tick loop again.
 func endTridentCharge(t *testing.T, srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	servertest.ReleaseBow(c)

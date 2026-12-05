@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// The bone meal and game event hooks. A bone meal growth writes as it decides,
-// so a veto is undone before any client hears of it.
-
-// boneMealOnce clicks the bone meal on the dig target and waits for the
-// listeners to have run n times.
 func boneMealOnce(t *testing.T, srv *server.Server, c *servertest.Client, n *int, want int) {
 	t.Helper()
 	d := servertest.DigTarget
@@ -23,7 +18,6 @@ func boneMealOnce(t *testing.T, srv *server.Server, c *servertest.Client, n *int
 	fired(t, srv, c, "bone meal", n, want)
 }
 
-// vanilla: BoneMealItem.growCrop, CropBlock.performBonemeal
 func TestPluginBlockFertilizeCancelAndEdit(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"cancel", "edit", "keep"} {
@@ -64,8 +58,6 @@ func TestPluginBlockFertilizeCancelAndEdit(t *testing.T) {
 	}
 }
 
-// vanilla: SaplingBlock.advanceTree, TreeGrower.growTree
-// Not parallel: it flakes under the CPU contention of the parallel tests.
 func TestPluginStructureGrowCancelAndEdit(t *testing.T) {
 	for _, mode := range []string{"cancel", "edit"} {
 		t.Run(mode, func(t *testing.T) {
@@ -89,14 +81,12 @@ func TestPluginStructureGrowCancelAndEdit(t *testing.T) {
 			srv.SetBlock(d[0], d[1]-1, d[2], servertest.BlockState(t, "minecraft:grass_block"))
 			sapling := stateOf(t, "minecraft:oak_sapling", map[string]string{"stage": "1"})
 			srv.SetBlock(d[0], d[1], d[2], sapling)
-			// The 0.45 roll gates the growth: click until the listeners ran.
 			for i := 0; grown == 0; i++ {
 				if i == 40 {
 					t.Fatal("the sapling never grew")
 				}
 				d := servertest.DigTarget
 				c.UseBlock(d[0], d[1], d[2])
-				// The click's listeners wait for a tick; pace them in real time.
 				for range 10 {
 					servertest.RunTicks(t, srv, 1)
 					time.Sleep(2 * time.Millisecond)

@@ -9,12 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestAMobKeepsItsEntityFieldsAcrossARestart plants a pillager carrying the
-// Entity fields every kind shares and the ones the server keeps beside the
-// body (its name, scoreboard tags and raid membership), runs it through two
-// servers in turn, and finds each field in the file the second one writes;
-// a cow beside it, no raider, writes no raid fields.
-// vanilla: Entity.saveWithoutId, Entity.load, Raider.addAdditionalSaveData
 func TestAMobKeepsItsEntityFieldsAcrossARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -32,9 +26,6 @@ func TestAMobKeepsItsEntityFieldsAcrossARestart(t *testing.T) {
 		return l
 	}
 	rotation := nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(90), nbt.Float(-15)}}
-	// NoAI and NoGravity hold both still, so their place and turn are the
-	// planted ones; Invulnerable keeps the burning pillager from burning to
-	// death on a slow join.
 	servertest.PlantChunkEntities(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0},
 		nbt.Compound{
 			"id":                  nbt.String("minecraft:pillager"),
@@ -63,8 +54,6 @@ func TestAMobKeepsItsEntityFieldsAcrossARestart(t *testing.T) {
 		},
 	)
 
-	// The first server reads the planted file and writes its own; the
-	// second reads that one back and writes the file checked below.
 	for range 2 {
 		srv, connect := servertest.Start(t, cfg)
 		c := connect()
@@ -98,7 +87,6 @@ func TestAMobKeepsItsEntityFieldsAcrossARestart(t *testing.T) {
 			t.Errorf("the reloaded pillager saved %s = %v, want %v", key, got[key], want)
 		}
 	}
-	// Both count down with the ticks the two servers ran.
 	if fire, ok := nbt.Get[nbt.Short](got, "Fire"); !ok || fire <= 0 || fire >= 2000 {
 		t.Errorf("the reloaded pillager saved Fire = %v (%v), want the planted 2000 burnt partly down", got["Fire"], ok)
 	}

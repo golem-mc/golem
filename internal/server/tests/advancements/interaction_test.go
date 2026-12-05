@@ -11,12 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The triggers the player's dealings with mobs and containers fire: the
-// villager's trade, the brewing stand's potion, the wolf's taming and the
-// fish scooped in a bucket. Each test holds the tick loop so nothing but
-// the clicks moves the world.
-
-// breadTrade is a villager's one offer, two emeralds for six bread.
 func breadTrade() nbt.Compound {
 	recipe := nbt.Compound{
 		"buy":             nbt.Compound{"id": nbt.String("minecraft:emerald"), "count": nbt.Int(2)},
@@ -28,8 +22,6 @@ func breadTrade() nbt.Compound {
 	return nbt.Compound{"Recipes": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{recipe}}}
 }
 
-// tradeWithVillager takes the one trade of a villager standing beside the
-// player, who is at the height given.
 func tradeWithVillager(t *testing.T, srv *server.Server, w *servertest.WindowedClient, y float64) {
 	t.Helper()
 	const merchantResult = int16(2)
@@ -48,10 +40,6 @@ func tradeWithVillager(t *testing.T, srv *server.Server, w *servertest.WindowedC
 	w.Settle()
 }
 
-// TestTakingATradeObtainsItsAdvancement: the result slot's take is a
-// villager_trade, and the height-gated criterion wants the player at 319 or
-// above while the plain one does not.
-// vanilla: AbstractVillager.notifyTrade, TradeTrigger
 func TestTakingATradeObtainsItsAdvancement(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.MobTestConfig())
@@ -71,10 +59,6 @@ func TestTakingATradeObtainsItsAdvancement(t *testing.T) {
 	}
 }
 
-// TestTakingAPotionFromABrewingStandObtainsLocalBrewery: a bottle slot's
-// potion taken out is a brewed_potion, an empty glass bottle taken out is
-// not, and a potion swapped into the slot is not a take.
-// vanilla: BrewingStandMenu.PotionSlot.onTake, BrewedPotionTrigger
 func TestTakingAPotionFromABrewingStandObtainsLocalBrewery(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -88,7 +72,6 @@ func TestTakingAPotionFromABrewingStandObtainsLocalBrewery(t *testing.T) {
 	w.ExpectContainerOpenType(protocol.MenuBrewingStand, protocol.BlockEntityBrewingStand, 4, 64, 0)
 	const brewed = "minecraft:nether/brew_potion"
 
-	// A glass bottle shift-clicked into slot 0 and picked up again.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:glass_bottle", 1))
 	w.Click(32, 0, protocol.ClickModeQuickMove)
 	w.Settle()
@@ -100,7 +83,6 @@ func TestTakingAPotionFromABrewingStandObtainsLocalBrewery(t *testing.T) {
 	w.Click(0, 0, protocol.ClickModePickup)
 	w.Settle()
 
-	// A potion swapped for the bottle on the cursor is a placement.
 	w.SetCreativeSlot(36, servertest.PotionBottle(t, "minecraft:potion", "minecraft:water"))
 	w.Click(32, 0, protocol.ClickModePickup)
 	w.Click(0, 0, protocol.ClickModePickup)
@@ -109,7 +91,6 @@ func TestTakingAPotionFromABrewingStandObtainsLocalBrewery(t *testing.T) {
 		t.Fatal("swapping a potion into the stand obtained brew_potion")
 	}
 
-	// The bottle on the cursor put away, the potion in the slot picked up.
 	w.Click(32, 0, protocol.ClickModePickup)
 	w.Click(0, 0, protocol.ClickModePickup)
 	w.Settle()
@@ -118,9 +99,6 @@ func TestTakingAPotionFromABrewingStandObtainsLocalBrewery(t *testing.T) {
 	}
 }
 
-// TestTamingAWolfObtainsTameAnAnimal: bones until a roll takes is a
-// tame_animal for the wolf.
-// vanilla: TamableAnimal.tame, TameAnimalTrigger
 func TestTamingAWolfObtainsTameAnAnimal(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Owner", func(s *server.Server) {
@@ -152,9 +130,6 @@ func TestTamingAWolfObtainsTameAnAnimal(t *testing.T) {
 	}
 }
 
-// tameVariant tames a mob of kind pinned to variant by feeding it food and
-// returns once the criterion of advancement for variant is obtained or the
-// food runs out.
 func tameVariant(t *testing.T, kind, food, variant, advancement string) (obtained func(criterion string) bool) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Owner", func(s *server.Server) {
@@ -180,8 +155,6 @@ func tameVariant(t *testing.T, kind, food, variant, advancement string) (obtaine
 	return func(criterion string) bool { return srv.AdvancementObtained("Owner", advancement, criterion) }
 }
 
-// armoredWolfScene joins "Owner" beside a still wolf of theirs in wolf armor
-// worn to damage, holding item.
 func armoredWolfScene(t *testing.T, tame bool, damage int32, item string) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Owner", func(s *server.Server) {
@@ -200,10 +173,6 @@ func armoredWolfScene(t *testing.T, tame bool, damage int32, item string) (*serv
 	return srv, c, id
 }
 
-// TestOpeningALootChestObtainsItsCriterion: a chest with a pending bastion
-// table rolls on the open, which is a player_generates_container_loot for
-// that table alone; an ordinary chest fires nothing.
-// vanilla: RandomizableContainer.unpackLootTable, GenerateContainerLootTrigger
 func TestOpeningALootChestObtainsItsCriterion(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())

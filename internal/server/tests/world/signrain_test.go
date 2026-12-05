@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestRainFallsThroughASign: a sign is not in blocks_motion_in_heightmap, so
-// the MOTION_BLOCKING heightmap of its column stops at the ground below it,
-// and rain reaches a fire burning under it.
 func TestRainFallsThroughASign(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -19,10 +16,6 @@ func TestRainFallsThroughASign(t *testing.T) {
 	srv, connect := servertest.Start(t, cfg)
 	servertest.FreezeUntilHeld(t, srv)
 
-	// A one-block pit in the flat ground (top at y=63) floored with a log, so
-	// the fire neither burns out on a bare floor nor at age 15; the pit's
-	// walls keep the rain off its four neighbours, so only its own column
-	// can douse it. A wall sign on stone covers the pit.
 	sign, ok := registry.WithProp(registry.BlockOakWallSign.DefaultState(), registry.PropFacing, "west")
 	if !ok {
 		t.Fatal("oak_wall_sign has no facing=west")
@@ -38,7 +31,6 @@ func TestRainFallsThroughASign(t *testing.T) {
 	c.Configure()
 	maps, _ := servertest.ParseHeightmaps(t, servertest.ChunkAt(t, c, 0, 0))
 	column := 3*16 + 6
-	// The log at y=62: 62 - (-64) + 1.
 	if got := maps[4][column]; got != 127 {
 		t.Errorf("MOTION_BLOCKING under the sign = %d, want the log's 127", got)
 	}
@@ -50,13 +42,10 @@ func TestRainFallsThroughASign(t *testing.T) {
 	}
 
 	servertest.HoldTicks(t, srv)
-	// Scheduled fire ticks share their dice with random chunk ticks. Isolate
-	// them and seed before placement, which books the first fire tick.
 	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), 0)
 	srv.SetWeatherState(false, false, 12000, 0, 12000)
 	servertest.SeedPhysics(t, srv, 2)
 	srv.SetBlockAndTell(6, 63, 3, registry.BlockFire.DefaultState())
-	// Rain reads skylight; held ticks must not outrun the light worker.
 	srv.WaitRelights()
 	servertest.RunTicks(t, srv, 40)
 	if registry.BlockOf(srv.BlockAt(6, 63, 3)) != registry.BlockFire {
@@ -68,7 +57,6 @@ func TestRainFallsThroughASign(t *testing.T) {
 	srv.SetBlockAndTell(6, 63, 3, 0)
 	srv.WaitRelights()
 	srv.SetWeatherState(true, false, 12000, 0, 0)
-	// Fade to full rain and drain the removed control fire's pending tick.
 	servertest.RunTicks(t, srv, 100)
 	if !srv.RainingAtInDimension(world.DimensionName, 6, 63, 3) {
 		t.Fatalf("rain does not reach the pit under the sign: raining=%v, sky light=%d, motion height=%d",
@@ -79,9 +67,6 @@ func TestRainFallsThroughASign(t *testing.T) {
 			t.Fatal("rain reaches a horizontal neighbour of the pit")
 		}
 	}
-	// This seed douses on the first visit, before a burn-out can consume the
-	// log. Vanilla allows the log to burn if the rain die loses.
-	// vanilla: FireBlock.tick, FireBlock.checkBurnOut
 	servertest.SeedPhysics(t, srv, 2)
 	srv.SetBlockAndTell(6, 63, 3, registry.BlockFire.DefaultState())
 	srv.WaitRelights()

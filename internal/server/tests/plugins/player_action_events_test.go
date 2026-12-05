@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: ServerGamePacketListenerImpl.handlePlayerInput, handlePlayerCommand
 func TestPluginToggleSneakAndSprintCancel(t *testing.T) {
 	t.Parallel()
 	var sneaks, sprints int
@@ -37,13 +36,11 @@ func TestPluginToggleSneakAndSprintCancel(t *testing.T) {
 	if !lastSneak || !lastSprint {
 		t.Fatalf("On = %v, %v, want true", lastSneak, lastSprint)
 	}
-	// The cancelled change did not happen, so the same packet asks again.
 	c.SendSneak(true)
 	fired(t, srv, c, "second sneak event", &sneaks, 2)
 	cancel = false
 	c.SendSneak(true)
 	fired(t, srv, c, "allowed sneak event", &sneaks, 3)
-	// Sneaking now, so repeating it is no change and fires nothing.
 	c.SendSneak(true)
 	c.Settle()
 	if sneaks != 3 {
@@ -51,7 +48,6 @@ func TestPluginToggleSneakAndSprintCancel(t *testing.T) {
 	}
 }
 
-// vanilla: ServerGamePacketListenerImpl.handlePlayerAction SWAP_ITEM_WITH_OFFHAND
 func TestPluginSwapHandItemsCancelAndChange(t *testing.T) {
 	t.Parallel()
 	var swaps int
@@ -83,7 +79,6 @@ func TestPluginSwapHandItemsCancelAndChange(t *testing.T) {
 	}
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleUseItemOn
 func TestPluginInteractRightClickBlockCancelAndDeny(t *testing.T) {
 	t.Parallel()
 	var clicks int
@@ -131,7 +126,6 @@ func TestPluginInteractRightClickBlockCancelAndDeny(t *testing.T) {
 	}
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleUseItem
 func TestPluginInteractRightClickAirCancel(t *testing.T) {
 	t.Parallel()
 	var clicks int
@@ -153,7 +147,6 @@ func TestPluginInteractRightClickAirCancel(t *testing.T) {
 	fired(t, srv, c, "allowed air click", &clicks, 2)
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleMovePlayer
 func TestPluginMoveCancelSendsPlayerBack(t *testing.T) {
 	t.Parallel()
 	var moves int
@@ -180,7 +173,6 @@ func TestPluginMoveCancelSendsPlayerBack(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.teleportTo
 func TestPluginTeleportEventCancelAndRedirect(t *testing.T) {
 	t.Parallel()
 	var teleports int
@@ -212,7 +204,6 @@ func TestPluginTeleportEventCancelAndRedirect(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.setGameMode
 func TestPluginGameModeChangeCancel(t *testing.T) {
 	t.Parallel()
 	var changes int
@@ -245,7 +236,6 @@ func TestPluginGameModeChangeCancel(t *testing.T) {
 	}
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleAttack, handleInteract
 func TestPluginAttackAndInteractEntityCancel(t *testing.T) {
 	t.Parallel()
 	var attacks, uses int
@@ -280,14 +270,12 @@ func TestPluginAttackAndInteractEntityCancel(t *testing.T) {
 	fired(t, srv, c, "second attack event", &attacks, 2)
 }
 
-// onTick runs fn as a plugin task on the next tick.
 func onTick(t *testing.T, srv *server.Server, host plugin.Server, fn func()) {
 	t.Helper()
 	host.Scheduler().RunTask(fn)
 	servertest.RunTicks(t, srv, 1)
 }
 
-// vanilla: PlayerList.respawn
 func TestPluginRespawnEventMovesPlayer(t *testing.T) {
 	t.Parallel()
 	var respawns int
@@ -304,7 +292,6 @@ func TestPluginRespawnEventMovesPlayer(t *testing.T) {
 		t.Fatal("lethal hurt refused")
 	}
 	c.PerformRespawn()
-	// The listener runs on a tick, once the connection has read the packet.
 	for i := 0; respawns < 1; i++ {
 		if i == 4000 {
 			t.Fatal("no respawn event")

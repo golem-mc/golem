@@ -24,9 +24,6 @@ func TestGeneratedSourceWaterInSeed12345(t *testing.T) {
 	w.Acquire(pos)
 	defer w.Release(pos)
 
-	// The ruined portal clears the cell, then post-processing refills it from
-	// the water above magma before that water becomes a bubble column.
-	// vanilla: LevelChunk.postProcessGeneration
 	want := registry.BlockWater.DefaultState()
 	if got := w.BlockAt(18, 13, 1); got != want {
 		t.Fatalf("block at (18, 13, 1) = %s (state %d), want source water (state %d)", registry.BlockOf(got).Name(), got, want)
@@ -58,10 +55,6 @@ func TestGeneratedSourceWaterInSeed12345(t *testing.T) {
 	t.Error("new water source has no five-tick fluid update")
 }
 
-// TestReportedStandingWaterMatchesVanilla pins the frozen vanilla reference run:
-// seed -7863699016225221906, chunks (-1,-4)..(0,-2). The reported (10,56,-55)
-// is in (0,-4); the southern neighbours also contain waterlogged glow lichen
-// whose post-processing leaves five-tick fluid updates.
 func TestReportedStandingWaterMatchesVanilla(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -86,7 +79,6 @@ func TestReportedStandingWaterMatchesVanilla(t *testing.T) {
 			w.Acquire(world.ChunkPos{X: x, Z: z})
 		}
 	}
-	// Drain generation's visits without advancing the frozen world's time.
 	physics.Tick(0)
 	source := registry.BlockWater.DefaultState()
 	for pos, want := range counts {
@@ -96,8 +88,6 @@ func TestReportedStandingWaterMatchesVanilla(t *testing.T) {
 			for z := range int32(16) {
 				for x := range int32(16) {
 					state := w.BlockAt(pos.X*16+x, y, pos.Z*16+z)
-					// One byte per block: water level + 1, 17 for a waterlogged
-					// block, zero otherwise; vanilla section order is Y, Z, X.
 					level := byte(0)
 					if registry.StateBool(state, registry.PropWaterlogged) {
 						level = 17

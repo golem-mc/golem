@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ServerEntity.sendChanges
 func TestPluginVehicleMoveEvent(t *testing.T) {
 	t.Parallel()
 	var cartMoves, boatMoves, idle int
@@ -28,7 +27,6 @@ func TestPluginVehicleMoveEvent(t *testing.T) {
 			}
 		})
 	})
-	// The first pass only records where the vehicles stand.
 	srv.RunTick()
 	cart := srv.SpawnMinecart(4.5, 90, 4.5)
 	srv.SpawnBoat(8.5, 90, 8.5, "minecraft:oak_boat")
@@ -44,7 +42,6 @@ func TestPluginVehicleMoveEvent(t *testing.T) {
 	if _, y, _, _, ok := srv.MinecartState(cart); !ok || y != lastCart.To.Pos.Y {
 		t.Errorf("cart at y %v, event To %v", y, lastCart.To.Pos.Y)
 	}
-	// Landed and still: no further event.
 	ticksUntil(t, srv, "cart landed", func() bool {
 		_, y, _, _, _ := srv.MinecartState(cart)
 		return y < 70
@@ -61,7 +58,6 @@ func TestPluginVehicleMoveEvent(t *testing.T) {
 	}
 }
 
-// vanilla: ServerEntity.sendChanges
 func TestPluginEntityMoveEvent(t *testing.T) {
 	t.Parallel()
 	var moves int
@@ -81,7 +77,6 @@ func TestPluginEntityMoveEvent(t *testing.T) {
 	if moves == 0 || last.To.Pos.Y >= last.From.Pos.Y || last.Entity.Type() != registry.EntityTypeZombie {
 		t.Fatalf("falling zombie: %d events, From %v To %v", moves, last.From.Pos, last.To.Pos)
 	}
-	// Land and settle, then a still zombie fires nothing.
 	ticksUntil(t, srv, "zombie landed", func() bool { _, y, _, _ := srv.MobPos(id); return y < 70 })
 	for range 5 {
 		srv.RunTick()
@@ -93,8 +88,6 @@ func TestPluginEntityMoveEvent(t *testing.T) {
 	if moves != settled {
 		t.Fatalf("a standing zombie fired %d events", moves-settled)
 	}
-	// A cancelled fall keeps the mob at its spawn point, and every step it
-	// tries fires an event.
 	cancel = true
 	id = srv.SpawnMob("minecraft:zombie", 6.5, 90, 6.5)
 	moves = 0
@@ -105,13 +98,11 @@ func TestPluginEntityMoveEvent(t *testing.T) {
 			t.Fatalf("cancelled zombie at %v %v %v, want 6.5 90 6.5", x, y, z)
 		}
 	}
-	// The mob steps only on its own update ticks; each step it takes is told.
 	if moves < 2 {
 		t.Errorf("cancelled zombie fired %d events in %d ticks", moves, ticks)
 	}
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleMoveVehicle
 func TestPluginVehicleMoveEventSteeredBoat(t *testing.T) {
 	t.Parallel()
 	var moves, playerMoves int
@@ -149,13 +140,11 @@ func TestPluginVehicleMoveEventSteeredBoat(t *testing.T) {
 	if moves == 0 || last.To.Pos.X != 5.5 {
 		t.Fatalf("steered boat: %d events, To %v", moves, last.To.Pos)
 	}
-	// Turning in place is a move too.
 	moves = 0
 	steer(5.5, 30)
 	if moves != 1 || last.To.Pos.X != last.From.Pos.X || last.To.Yaw == last.From.Yaw {
 		t.Errorf("turning boat: %d events, From %+v To %+v", moves, last.From, last.To)
 	}
-	// Nothing changed: nothing fired.
 	moves = 0
 	steer(5.5, 30)
 	if moves != 0 {
@@ -163,7 +152,6 @@ func TestPluginVehicleMoveEventSteeredBoat(t *testing.T) {
 	}
 }
 
-// vanilla: ServerEntity.sendChanges
 func TestPluginEntityMoveEventWalkingZombie(t *testing.T) {
 	t.Parallel()
 	var moves, vehicle int
@@ -181,7 +169,6 @@ func TestPluginEntityMoveEventWalkingZombie(t *testing.T) {
 	srv.RunTick()
 	pos := srv.PlayerPosition("Victim")
 	id := srv.SpawnMob("minecraft:zombie", pos.X+8, pos.Y, pos.Z)
-	// Settle any fall, then count only what the walk fires.
 	for range 40 {
 		srv.RunTick()
 	}
@@ -208,8 +195,6 @@ func TestPluginEntityMoveEventWalkingZombie(t *testing.T) {
 	}
 }
 
-// A moving player fires PlayerMoveEvent and neither of the entity events.
-// vanilla: ServerGamePacketListenerImpl.handleMovePlayer
 func TestPluginPlayerMoveFiresOnlyPlayerMoveEvent(t *testing.T) {
 	t.Parallel()
 	var player, entity, vehicle int

@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A primed TNT discards its team before exploding; a TNT minecart explodes
-// while still on its team, sparing teammates when friendly fire is off.
-// vanilla: PrimedTnt.tick, MinecartTNT.explode, Entity.doTeamsAllowDamage
 func TestABlastSparesTheTeamOfItsSource(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"minecraft:tnt", "minecraft:tnt_minecart"} {

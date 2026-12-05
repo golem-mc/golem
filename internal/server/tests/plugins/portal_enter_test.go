@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: NetherPortalBlock.entityInside, Entity.handlePortal
 func TestPluginPortalEnterAndExitEventsForPlayer(t *testing.T) {
 	t.Parallel()
 	srv, h, run, c, _ := portalPlugin(t)
@@ -48,7 +47,6 @@ func TestPluginPortalEnterAndExitEventsForPlayer(t *testing.T) {
 	}
 }
 
-// vanilla: EndPortalBlock.entityInside
 func TestPluginPortalEnterEventForItemInEndPortal(t *testing.T) {
 	t.Parallel()
 	srv, h, run, _, _ := portalPlugin(t)
@@ -56,7 +54,6 @@ func TestPluginPortalEnterEventForItemInEndPortal(t *testing.T) {
 	var seen []*plugin.EntityPortalEnterEvent
 	run(func() {
 		plugin.Listen(h, func(e *plugin.EntityPortalEnterEvent) { mu.Lock(); seen = append(seen, e); mu.Unlock() })
-		// Nothing crosses, so no end is generated.
 		plugin.Listen(h, func(e *plugin.EntityPortalEvent) { e.SetCancelled(true) })
 		w, _ := h.World(plugin.MinecraftKey("overworld"))
 		pos := plugin.BlockPos{X: 40, Y: servertest.PortalFloorY, Z: 40}

@@ -13,9 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// awaitSetCamera reads until a Set Camera packet arrives and returns the
-// entity it names, answering keep-alives and keeping everything read past for
-// whoever reads next.
 func awaitSetCamera(t *testing.T, c *servertest.Client) int32 {
 	t.Helper()
 	var skipped []servertest.PushedPacket
@@ -31,8 +28,6 @@ func awaitSetCamera(t *testing.T, c *servertest.Client) int32 {
 	return 0
 }
 
-// spectateFailureWire is the one red System Chat packet a refused command
-// sends, with the values its %s placeholders take.
 func spectateFailureWire(key string, with ...protocol.Text) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Color: protocol.ColorRed, Extra: []protocol.Text{
@@ -42,8 +37,6 @@ func spectateFailureWire(key string, with ...protocol.Text) []byte {
 	return b.Bytes()
 }
 
-// summonCowNear summons a stationary cow at the coordinates and returns what
-// the wire introduced it as.
 func summonCowNear(t *testing.T, c *servertest.Client, x, z float64) servertest.CapturedEntity {
 	t.Helper()
 	c.ChatCommand(cowSummon(x, z))
@@ -52,8 +45,6 @@ func summonCowNear(t *testing.T, c *servertest.Client, x, z float64) servertest.
 	return cow
 }
 
-// becomeSpectator switches the named player to spectator mode and waits for
-// the server to take it in, then drains the packets the change leaves.
 func becomeSpectator(t *testing.T, srv *server.Server, c *servertest.Client, name string) {
 	t.Helper()
 	c.ChatCommand("gamemode spectator")
@@ -119,8 +110,6 @@ func TestSpectateCamera(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSpectateFollowsTheCamera has the spectator's body follow the camera: a
-// camera moved a distance away carries the body with it on the next tick.
 func TestSpectateFollowsTheCamera(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -149,9 +138,6 @@ func TestSpectateFollowsTheCamera(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSpectateRefusals checks the refusals the command answers with: a player
-// in any mode but spectator, and a spectator whose target is itself — the
-// self refusal ahead of the mode one, a creative self included.
 func TestSpectateRefusals(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -177,8 +163,6 @@ func TestSpectateRefusals(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSpectatorActionSetsCamera checks the Spectator Action a real client's
-// left-click sends: it points the camera at a body within reach.
 func TestSpectatorActionSetsCamera(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -200,22 +184,15 @@ func TestSpectatorActionSetsCamera(t *testing.T) {
 	c.Disconnect()
 }
 
-// cowSummon is the /summon line that stands a stationary cow at the
-// coordinates.
 func cowSummon(x, z float64) string {
 	return fmt.Sprintf("summon minecraft:cow %g 64 %g {NoAI:1b}", x, z)
 }
 
-// sendTeleportToEntity sends the spectator menu's Teleport To Entity packet.
 func sendTeleportToEntity(c *servertest.Client, id uuid.UUID) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayTeleportToEntity, func(b *protocol.Buffer) { b.PutUUID(id) })
 }
 
-// TestSpectatorTeleportsToAPlayerFromTheMenu: a spectator's Teleport To
-// Entity gets a position sync at the named player; a survival player's is
-// ignored.
-// vanilla: ServerGamePacketListenerImpl.handleTeleportToEntityPacket
 func TestSpectatorTeleportsToAPlayerFromTheMenu(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -231,7 +208,6 @@ func TestSpectatorTeleportsToAPlayerFromTheMenu(t *testing.T) {
 	servertest.WaitFor(t, srv, 1200, func() bool { return srv.PlayerPosition("Target").X == 40.5 })
 	c.Settle()
 
-	// Survival: ignored.
 	sendTeleportToEntity(c, otherID)
 	c.Settle()
 	if x := srv.PlayerPosition("Ghost").X; x == 40.5 {
@@ -247,8 +223,6 @@ func TestSpectatorTeleportsToAPlayerFromTheMenu(t *testing.T) {
 	}
 }
 
-// TestASpectatorCannotDropOrSwapHands sends the Drop Item, Drop Stack and Swap
-// Hands actions a spectator's client never sends: none changes anything.
 func TestASpectatorCannotDropOrSwapHands(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

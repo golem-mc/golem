@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPouringIntoAnExistingSourceOrWaterloggedSlabPlaysTheEmptySoundForObservers:
-// a pour that changes nothing still plays the sound, centred on the cell.
-// vanilla: BucketItem.emptyContents
 func TestPouringIntoAnExistingSourceOrWaterloggedSlabPlaysTheEmptySoundForObservers(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

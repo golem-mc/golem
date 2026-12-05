@@ -14,21 +14,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The advancements a player's screen shows, the criteria that grant them,
-// and the progress file that keeps them across a rejoin.
-
-// storyTab is what Update Advancements adds once the story root is done:
-// the root, its child and its grandchild, the depth a done advancement
-// shows below it. vanilla: AdvancementVisibilityEvaluator.VISIBILITY_DEPTH
 var storyTab = []string{"minecraft:story/root", "minecraft:story/mine_stone", "minecraft:story/upgrade_tools"}
 
-// firstTickRecipe is what the join's first tick shows: the crafting table
-// recipe, which minecraft:tick unlocks, and its root, a done advancement
-// showing its ancestors even without a display.
-// vanilla: AdvancementVisibilityEvaluator.evaluateVisibility
 var firstTickRecipe = []string{"minecraft:recipes/decorations/crafting_table", "minecraft:recipes/root"}
 
-// storyAdded lists the story tab's advancements an update adds.
 func storyAdded(u sentUpdate) []string {
 	var ids []string
 	for id := range u.added {
@@ -40,8 +29,6 @@ func storyAdded(u sentUpdate) []string {
 	return ids
 }
 
-// expectStoryRoot checks an update that shows the story tab with its root
-// obtained.
 func expectStoryRoot(t *testing.T, u sentUpdate) {
 	t.Helper()
 	for _, id := range storyTab {
@@ -60,7 +47,6 @@ func expectStoryRoot(t *testing.T, u sentUpdate) {
 		root.background != "minecraft:gui/advancements/backgrounds/stone" || root.frame != 0 || !root.telemetry {
 		t.Errorf("story/root = %+v, want the parentless task with the stone background", root)
 	}
-	// show_toast false and a background: flags 0x01.
 	if root.flags != 0x01 {
 		t.Errorf("story/root's flags = %#x, want 0x01", root.flags)
 	}
@@ -84,11 +70,6 @@ func expectStoryRoot(t *testing.T, u sentUpdate) {
 	}
 }
 
-// TestACraftingTableShowsTheStoryTab joins a fresh player, whose screen
-// shows only the recipe the first tick unlocks, then hands them a crafting
-// table: the story root's criterion is obtained and the story tab arrives,
-// not as a reset since the join's flush already went by.
-// vanilla: PlayerAdvancements.flushDirty, InventoryChangeTrigger
 func TestACraftingTableShowsTheStoryTab(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -115,16 +96,10 @@ func TestACraftingTableShowsTheStoryTab(t *testing.T) {
 		t.Errorf("progress for %d advancements, want the %d added", len(u.progress), len(storyTab))
 	}
 
-	// Holding another item fires the trigger again with nothing new to
-	// obtain, so nothing is sent.
 	srv.GiveSlot("Crafter", player.HotbarSlot+1, servertest.ItemStack(t, "minecraft:dirt", 1))
 	c.ExpectNoneWithinTicks(srv, 4, servertest.PacketIs(protocol.IDPlayUpdateAdvancements))
 }
 
-// TestAdvancementsSurviveARejoin obtains the story root, leaves, and finds
-// it in players/advancements/<uuid>.json; the rejoin's first Update
-// Advancements resets the client's tree and shows the story tab again.
-// vanilla: PlayerAdvancements.save, load
 func TestAdvancementsSurviveARejoin(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -168,7 +143,6 @@ func TestAdvancementsSurviveARejoin(t *testing.T) {
 	expectStoryRoot(t, u)
 }
 
-// seenTab sends Seen Advancements opening the given tab.
 func seenTab(c *servertest.Client, tab string) {
 	c.Send(protocol.IDPlaySeenAdvancements, func(b *protocol.Buffer) {
 		b.PutVarInt(0)
@@ -176,7 +150,6 @@ func seenTab(c *servertest.Client, tab string) {
 	})
 }
 
-// readSelectedTab reads Select Advancements Tab's root, empty for none.
 func readSelectedTab(t *testing.T, data []byte) string {
 	t.Helper()
 	r := protocol.NewReader(data)

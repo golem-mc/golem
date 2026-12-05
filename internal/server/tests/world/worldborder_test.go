@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// borderPlayer logs an operator in, with the loop stopped so that the test
-// owns every tick.
 func borderPlayer(t *testing.T, cfg *config.Config) (*servertest.Client, func(ticks int)) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "Warden", servertest.OpsListing(t, "Warden"))
@@ -24,9 +22,6 @@ func borderPlayer(t *testing.T, cfg *config.Config) (*servertest.Client, func(ti
 	}
 }
 
-// TestWorldborderSetLerpsToTheSize checks the lerp: the command is answered
-// with Set Border Lerp Size carrying the ticks the move takes, and ten seconds
-// of ticks later the border is the size asked for.
 func TestWorldborderSetLerpsToTheSize(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -55,7 +50,6 @@ func TestWorldborderSetLerpsToTheSize(t *testing.T) {
 	servertest.AwaitCommandFeedback(t, c, "commands.worldborder.get", "100")
 }
 
-// TestWorldborderChangesAreTold checks each change's own packet.
 func TestWorldborderChangesAreTold(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -89,13 +83,10 @@ func TestWorldborderChangesAreTold(t *testing.T) {
 		t.Errorf("warning delay = %d ticks, want 200", got)
 	}
 
-	// The same size again changes nothing.
 	c.ChatCommand("worldborder set 50")
 	servertest.AwaitCommandError(t, c, "commands.worldborder.set.failed.nochange")
 }
 
-// TestAJoiningPlayerIsToldTheBorder checks Initialize World Border carrying
-// the border as the commands left it.
 func TestAJoiningPlayerIsToldTheBorder(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -140,9 +131,6 @@ func TestAJoiningPlayerIsToldTheBorder(t *testing.T) {
 	}
 }
 
-// TestAPlayerOutsideTheBorderIsHurt checks the border's damage: a survival
-// body past the border and its buffer takes a hurt of the outside_border
-// type, and a creative one does not.
 func TestAPlayerOutsideTheBorderIsHurt(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -151,7 +139,6 @@ func TestAPlayerOutsideTheBorderIsHurt(t *testing.T) {
 
 	c.ChatCommand("worldborder set 10")
 	c.Settle()
-	// Two and a half blocks past the edge at 5 is inside the buffer of 5.
 	c.MoveToGround(7.5, 64, 0.5, true)
 	c.Settle()
 	for range 40 {
@@ -173,15 +160,11 @@ func TestAPlayerOutsideTheBorderIsHurt(t *testing.T) {
 	c.ExpectDamageEvent(entityID, "minecraft:outside_border", 0)
 }
 
-// TestBlocksOutsideTheBorderAreRefused checks that a block neither placed nor
-// broken beyond the border: each is answered with the cell as it stands.
 func TestBlocksOutsideTheBorderAreRefused(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	srv, c := servertest.Join(t, cfg, "Warden", servertest.OpsListing(t, "Warden"))
 
-	// The player stands at the origin, outside a border of ten blocks
-	// centred far away.
 	c.ChatCommand("worldborder set 10")
 	c.ChatCommand("worldborder center 100 100")
 	c.Settle()
@@ -223,8 +206,6 @@ func TestBlocksOutsideTheBorderAreRefused(t *testing.T) {
 	}
 }
 
-// TestEachDimensionHasItsOwnBorder checks that a border set in the overworld
-// is not the nether's: a player crossing is sent the nether's.
 func TestEachDimensionHasItsOwnBorder(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

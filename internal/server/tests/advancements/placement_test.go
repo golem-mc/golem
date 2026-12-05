@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The location and item triggers: what the player sets down or uses on a
-// block, the horse they tame and the effects they carry.
-
-// TestEveryPotionEffectObtainsAllPotions: effects_changed passes once the
-// player carries the whole list, and not a short one.
-// vanilla: ServerPlayer.onEffectAdded, EffectsChangedTrigger
 func TestEveryPotionEffectObtainsAllPotions(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.SurvivalTestConfig(), "Brewer")
@@ -40,15 +34,12 @@ func TestEveryPotionEffectObtainsAllPotions(t *testing.T) {
 	}
 }
 
-// TestRidingAWildHorseToTameObtainsTameAnimal: a rider whose bucking horse
-// gives in has tamed it. vanilla: RunAroundLikeCrazyGoal.tick, AbstractHorse.tameWithName
 func TestRidingAWildHorseToTameObtainsTameAnimal(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
 	c.MoveToGround(2.5, 64, 5.5, true)
 	c.Settle()
 	servertest.HoldTicks(t, srv)
-	// A temper of 99 of 100 gives in at nearly every roll.
 	c.ChatCommand("summon minecraft:horse 5.5 64 5.5 {Temper:99}")
 	var id int32
 	for pid, data := range c.Packets(servertest.ExpectTimeout) {
@@ -76,9 +67,6 @@ func TestRidingAWildHorseToTameObtainsTameAnimal(t *testing.T) {
 	})
 }
 
-// TestBuildingAnIronGolemObtainsSummonIronGolem: a carved pumpkin on an iron
-// T near the player is a summoned_entity for the iron golem; a snow golem is
-// not. vanilla: CarvedPumpkinBlock.trySpawnGolem, SummonedEntityTrigger
 func TestBuildingAnIronGolemObtainsSummonIronGolem(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -105,8 +93,6 @@ func TestBuildingAnIronGolemObtainsSummonIronGolem(t *testing.T) {
 	}
 }
 
-// doneWithinTicks reports whether an Update Advancements marking every
-// criterion of id obtained arrives within n ticks.
 func doneWithinTicks(t *testing.T, srv *server.Server, c *servertest.Client, n int, id string) bool {
 	t.Helper()
 	return c.ReadTicks(srv, n, func(packet int32, data []byte) bool {
@@ -123,10 +109,6 @@ func doneWithinTicks(t *testing.T, srv *server.Server, c *servertest.Client, n i
 	})
 }
 
-// TestSoundOfMusicIsGrantedForADiscInAMeadowJukebox: a disc put into a
-// jukebox is an item_used_on_block that passes only where the jukebox's
-// cell is meadow. vanilla: ItemUsedOnLocationTrigger, LocationPredicate,
-// JukeboxPlayablePredicate
 func TestSoundOfMusicIsGrantedForADiscInAMeadowJukebox(t *testing.T) {
 	t.Parallel()
 	const meadows = "minecraft:adventure/play_jukebox_in_meadows"
@@ -134,7 +116,6 @@ func TestSoundOfMusicIsGrantedForADiscInAMeadowJukebox(t *testing.T) {
 	c.WatchAdvancements = true
 	servertest.Setblock(t, c, 3, 63, 0, "minecraft:jukebox")
 	servertest.Setblock(t, c, 3, 63, 5, "minecraft:jukebox")
-	// 3 63 5 is in the cell x 0..3, y 60..63, z 4..7, apart from 3 63 0's.
 	c.ChatCommand("fillbiome 3 63 5 3 63 5 minecraft:meadow")
 	servertest.UntilTicks(t, srv, 40, "the jukebox's cell is meadow", func() bool {
 		return srv.OverworldBiomeAt(3, 63, 5) == "minecraft:meadow"

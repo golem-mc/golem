@@ -18,17 +18,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The locator bar's waypoints: every player carries one on the bar of every
-// other player in their dimension, settled by the tick the way the bodies'
-// pairing is. The Waypoint packet the bar reads is the one vanilla's
-// ServerWaypointManager sends — a track naming the transmitter's UUID and the
-// block it stands at, an update when the block moves, an untrack when the
-// pairing falls away — and these tests read it from both sides of a pair, the
-// way a client's locator bar does.
-
-// waypointPacket is one Waypoint packet decoded: the operation, the body it
-// names, the icon style and colour it draws with, and the place or angle it
-// points at.
 type waypointPacket struct {
 	operation int32
 	id        uuid.UUID
@@ -39,9 +28,6 @@ type waypointPacket struct {
 	angle     float32
 }
 
-// parseWaypoint decodes the Waypoint packet's fields: an operation, the identifier the
-// Either form carries (the players' UUIDs here), the icon style, a colour that
-// may ride with it, and the coordinate of the type it names.
 func parseWaypoint(t *testing.T, data []byte) waypointPacket {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -77,20 +63,16 @@ func parseWaypoint(t *testing.T, data []byte) waypointPacket {
 	return wp
 }
 
-// at reports whether the waypoint names the block or the chunk given.
 func (wp waypointPacket) at(x, y, z int32) bool {
 	return wp.x == x && wp.y == y && wp.z == z
 }
 
-// blockOf floors a position into the block a waypoint names it by.
 type blockCell struct{ x, y, z int32 }
 
 func blockOf(pos player.Position) blockCell {
 	return blockCell{int32(math.Floor(pos.X)), int32(math.Floor(pos.Y)), int32(math.Floor(pos.Z))}
 }
 
-// waypointPackets is packets with the Waypoint packets visible: the ones a
-// join or a settle stepped over come first, in order.
 func waypointPackets(c *servertest.Client, d time.Duration) iter.Seq2[int32, []byte] {
 	return func(yield func(int32, []byte) bool) {
 		c.T.Helper()
@@ -112,10 +94,6 @@ func waypointPackets(c *servertest.Client, d time.Duration) iter.Seq2[int32, []b
 	}
 }
 
-// trackWaypoint reads packets until a Waypoint of the operation given arrives
-// for id, answering keep-alives and stepping over the join and movement
-// traffic it shares the wire with, and checks the rest of its fields. It
-// returns the packet's place or angle for the caller to check.
 func trackWaypoint(t *testing.T, c *servertest.Client, id uuid.UUID, operation int32) waypointPacket {
 	t.Helper()
 	for packetID, data := range waypointPackets(c, servertest.ExpectTimeout) {
@@ -142,8 +120,6 @@ func trackWaypoint(t *testing.T, c *servertest.Client, id uuid.UUID, operation i
 	return waypointPacket{}
 }
 
-// expectNoWaypoint reads the connection for the window given and fails if any
-// waypoint for id passes: a pair the locator bar dropped stays dropped.
 func expectNoWaypoint(t *testing.T, c *servertest.Client, window time.Duration, id uuid.UUID) {
 	t.Helper()
 	for packetID, data := range waypointPackets(c, window) {
@@ -157,11 +133,6 @@ func expectNoWaypoint(t *testing.T, c *servertest.Client, window time.Duration, 
 	}
 }
 
-// TestPlayersAppearOnEachOthersLocatorBars is the pairing itself: two players
-// in one dimension each receive a Waypoint track for the other at the block
-// they stand on, a move of one block arrives as an update, and a longer
-// step — a drift the block connection can only repair by remaking itself — as
-// a fresh track.
 func TestPlayersAppearOnEachOthersLocatorBars(t *testing.T) {
 	t.Parallel()
 	_, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -173,14 +144,11 @@ func TestPlayersAppearOnEachOthersLocatorBars(t *testing.T) {
 	moverID := protocol.OfflineUUID("Mover")
 	watcherID := protocol.OfflineUUID("Watcher")
 
-	// Where each body stands, as the join's own teleport reported it.
 	moverStart := mover.LastTeleport
 	watcherStart := watcher.LastTeleport
 	moverAt := blockOf(moverStart)
 	watcherAt := blockOf(watcherStart)
 
-	// Each side receives the other's waypoint, pointing at the block the
-	// other stands on.
 	wp := trackWaypoint(t, watcher, moverID, protocol.WaypointTrack)
 	if wp.kind != protocol.WaypointTypeVec3i {
 		t.Fatalf("the watcher's waypoint is of type %d, want a position", wp.kind)
@@ -198,7 +166,6 @@ func TestPlayersAppearOnEachOthersLocatorBars(t *testing.T) {
 			wp.x, wp.y, wp.z, watcherAt.x, watcherAt.y, watcherAt.z)
 	}
 
-	// One block over is an update of the same waypoint.
 	mover.MoveToGround(moverStart.X+1, moverStart.Y, moverStart.Z, true)
 	wp = trackWaypoint(t, watcher, moverID, protocol.WaypointUpdate)
 	if wp.kind != protocol.WaypointTypeVec3i {
@@ -209,9 +176,6 @@ func TestPlayersAppearOnEachOthersLocatorBars(t *testing.T) {
 			wp.x, wp.y, wp.z, moverAt.x+1, moverAt.y, moverAt.z)
 	}
 
-	// Several blocks in one step break the block connection: the next
-	// packet is a fresh track, not an update.
-	// vanilla: WaypointTransmitter.BlockConnection.isBroken
 	mover.MoveToGround(moverStart.X+5, moverStart.Y, moverStart.Z, true)
 	wp = trackWaypoint(t, watcher, moverID, protocol.WaypointTrack)
 	if wp.kind != protocol.WaypointTypeVec3i {
@@ -223,12 +187,6 @@ func TestPlayersAppearOnEachOthersLocatorBars(t *testing.T) {
 	}
 }
 
-// TestAWaypointIsBlockFormInsideTheReceiversViewAndChunkFormOutside moves a
-// transmitter along one axis to the last chunk of the receiver's view and then
-// one chunk past it: each move rebuilds the link, which is made in the block
-// form while the transmitter's chunk is in view and in the chunk form once it
-// is not.
-// vanilla: LivingEntity.makeWaypointConnectionWith
 func TestAWaypointIsBlockFormInsideTheReceiversViewAndChunkFormOutside(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -242,14 +200,10 @@ func TestAWaypointIsBlockFormInsideTheReceiversViewAndChunkFormOutside(t *testin
 	watcher.WatchWaypoints = true
 	servertest.HoldTicks(t, srv)
 
-	// The watcher stands in chunk 0, so the view reaches chunk 2 along x.
 	view := int32(config.MinDistance)
 	moveTo := func(chunkX int32) waypointPacket {
 		t.Helper()
 		x := chunkX*16 + 8
-		// Settle has the server apply the move before the watcher counts
-		// its tick: a tick counted on one connection does not wait for a
-		// packet still queued on another.
 		mover.MoveToGround(float64(x)+0.5, mover.LastTeleport.Y, 0.5, true)
 		mover.Settle()
 		var got waypointPacket
@@ -261,7 +215,6 @@ func TestAWaypointIsBlockFormInsideTheReceiversViewAndChunkFormOutside(t *testin
 			if wp.id != moverID || wp.operation != protocol.WaypointTrack {
 				return false
 			}
-			// A track left over from the previous move may still be in flight.
 			if wp.kind == protocol.WaypointTypeChunk && wp.x != chunkX {
 				return false
 			}
@@ -288,7 +241,6 @@ func TestAWaypointIsBlockFormInsideTheReceiversViewAndChunkFormOutside(t *testin
 	}
 }
 
-// vanilla: LivingEntity.makeWaypointConnectionWith, ChunkTrackingView.isInViewDistance
 func TestLocatorBarUsesTheReceiversChunkTrackingView(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -378,8 +330,6 @@ func TestLocatorBarSettlesPairsWithOneOrTwoMovingPlayers(t *testing.T) {
 				}
 				return false
 			})
-			// The transmitter order comes from the tick's player snapshot.
-			// Either order is possible when two transmitters send in one tick.
 			if len(got) == 2 && len(want[i]) == 2 && got[0].id == want[i][1].id {
 				slices.Reverse(got)
 			}
@@ -389,8 +339,6 @@ func TestLocatorBarSettlesPairsWithOneOrTwoMovingPlayers(t *testing.T) {
 		}
 	}
 
-	// First enters range of Stationary's chunk, so its own bar must update
-	// along with the two receivers of First's waypoint.
 	move(first, 16.5, 0.5)
 	checkTick("one mover",
 		[]waypointPacket{block(stationaryID, protocol.WaypointTrack, 48, 0)},
@@ -421,10 +369,6 @@ func TestLocatorBarSettlesPairsWithOneOrTwoMovingPlayers(t *testing.T) {
 	checkTick("idle", nil, nil, nil)
 }
 
-// TestTheLocatorBarRuleTakesWaypointsOffAndBack checks the gate: with
-// locator_bar off, every pairing falls away with an untrack each way, nothing
-// re-tracks while the rule stands off, and the rule coming back re-tracks both
-// sides where the move of the interval left them.
 func TestTheLocatorBarRuleTakesWaypointsOffAndBack(t *testing.T) {
 	t.Parallel()
 	srv, op := servertest.Join(t, servertest.BlockTestConfig(), "Op", servertest.OpsListing(t, "Op"))
@@ -443,8 +387,6 @@ func TestTheLocatorBarRuleTakesWaypointsOffAndBack(t *testing.T) {
 	servertest.AwaitCommandFeedback(t, op, "commands.gamerule.set", "locator_bar", "false")
 	servertest.RunTicks(t, srv, 1)
 
-	// Both sides' waypoints fall away, the entry an untrack leaves naming
-	// no place at all.
 	wp := trackWaypoint(t, op, moverID, protocol.WaypointUntrack)
 	if wp.kind != protocol.WaypointTypeEmpty {
 		t.Errorf("the untrack is of type %d, want the empty entry", wp.kind)
@@ -454,7 +396,6 @@ func TestTheLocatorBarRuleTakesWaypointsOffAndBack(t *testing.T) {
 		t.Errorf("the untrack is of type %d, want the empty entry", wp.kind)
 	}
 
-	// While the rule stands off, moves bring no waypoints back.
 	clients := []*servertest.Client{op, mover}
 	for _, c := range clients {
 		c.WatchWaypoints = true
@@ -500,11 +441,7 @@ func TestTheLocatorBarRuleTakesWaypointsOffAndBack(t *testing.T) {
 	}
 }
 
-// TestAWaypointUntracksWhenItsPlayerCrossesDimensions checks the leaving: a
-// player crossing to the nether falls off every overworld bar with an untrack,
-// and their return is a fresh track at the block the arrival lands them on.
 func TestAWaypointUntracksWhenItsPlayerCrossesDimensions(t *testing.T) {
-	// Not parallel: the crossing generates nether chunks.
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
 
 	watcher := connect().Join("Watcher")
@@ -520,13 +457,8 @@ func TestAWaypointUntracksWhenItsPlayerCrossesDimensions(t *testing.T) {
 	srv.MovePlayerToDimension("Traveller", world.NetherName, 8, 40, 8)
 	traveller.Settle()
 	trackWaypoint(t, watcher, travellerID, protocol.WaypointUntrack)
-	// The client keeps its waypoints through the Respawn, so the traveller's
-	// own bar is emptied by an untrack, not left holding the overworld's.
-	// vanilla: ServerWaypointManager.removePlayer
 	trackWaypoint(t, traveller, watcherID, protocol.WaypointUntrack)
 
-	// Back in the overworld, the watcher's bar is re-filled at the block
-	// the return lands the traveller on.
 	srv.MovePlayerToDimension("Traveller", world.DimensionName, 0.5, 64, 0.5)
 	wp := trackWaypoint(t, watcher, travellerID, protocol.WaypointTrack)
 	if wp.kind != protocol.WaypointTypeVec3i {
@@ -538,9 +470,6 @@ func TestAWaypointUntracksWhenItsPlayerCrossesDimensions(t *testing.T) {
 	}
 }
 
-// TestSpectatorPlayersSendNoWaypoints checks the spectator branches: a player
-// switched to spectator transmits no waypoint, their return to survival
-// restores it, and a receiver spectating keeps receiving the others'.
 func TestSpectatorPlayersSendNoWaypoints(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Op"))
@@ -557,7 +486,6 @@ func TestSpectatorPlayersSendNoWaypoints(t *testing.T) {
 	trackWaypoint(t, op, moverID, protocol.WaypointTrack)
 	trackWaypoint(t, mover, opID, protocol.WaypointTrack)
 
-	// A spectator transmits nothing: the pairing falls away on the op's side.
 	op.ChatCommand("gamemode spectator Mover")
 	op.SettleKeeping()
 	if srv.PlayerGameMode("Mover") != protocol.GameModeSpectator {
@@ -565,18 +493,11 @@ func TestSpectatorPlayersSendNoWaypoints(t *testing.T) {
 	}
 	trackWaypoint(t, op, moverID, protocol.WaypointUntrack)
 
-	// A spectator receiver sees everyone, spectators included: both now
-	// spectate, and the mover's step still reaches the op.
-	// vanilla: WaypointTransmitter.doesSourceIgnoreReceiver
 	op.ChatCommand("gamemode spectator Op")
 	op.SettleKeeping()
 	if srv.PlayerGameMode("Op") != protocol.GameModeSpectator {
 		t.Fatal("the op's switch to spectator applies")
 	}
-	// The switch pairs the mover again where it stands; that pairing is
-	// waited for before the step, which would otherwise race it and land
-	// either in this track or in the next. A step of more than one block
-	// breaks a block connection, so it is tracked afresh.
 	wp := trackWaypoint(t, op, moverID, protocol.WaypointTrack)
 	if !wp.at(moverAt.x, moverAt.y, moverAt.z) {
 		t.Errorf("the waypoint the spectate pairs points at (%d, %d, %d), want the mover's block (%d, %d, %d)",
@@ -589,8 +510,6 @@ func TestSpectatorPlayersSendNoWaypoints(t *testing.T) {
 			wp.x, wp.y, wp.z, moverAt.x+5, moverAt.y, moverAt.z)
 	}
 
-	// Back to survival, the mover stays on the spectating op's bar: nothing
-	// is re-sent for a pairing that holds.
 	op.ChatCommand("gamemode survival Mover")
 	op.SettleKeeping()
 	if srv.PlayerGameMode("Mover") != protocol.GameModeSurvival {
@@ -599,9 +518,6 @@ func TestSpectatorPlayersSendNoWaypoints(t *testing.T) {
 	expectNoWaypoint(t, op, 500*time.Millisecond, moverID)
 }
 
-// teleportTo runs the teleport a client's own /tp @s is — its own player, the
-// coordinates java's doubles spell in the feedback — and reads through the
-// feedback and the position sync that lands the client's body.
 func teleportTo(t *testing.T, c *servertest.Client, name string, x, y, z float64) {
 	t.Helper()
 	coords := []string{strconv.FormatFloat(x, 'f', 6, 64), strconv.FormatFloat(y, 'f', 6, 64), strconv.FormatFloat(z, 'f', 6, 64)}

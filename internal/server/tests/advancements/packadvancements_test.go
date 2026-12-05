@@ -17,14 +17,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The pack layer is process-wide, so these tests are not parallel with each
-// other and put the vanilla tree back when they finish.
-
-// packAdvancement is a displayed root advancement, with its own tab, that is
-// done by holding the item: its one criterion is "got".
 func packAdvancement(item string) string { return packAdvancementFor(item, item) }
 
-// packAdvancementFor is packAdvancement with an icon other than the item.
 func packAdvancementFor(icon, item string) string {
 	return `{"display":{"icon":{"id":"minecraft:` + icon + `"},"title":{"translate":"pk.title"},` +
 		`"description":{"translate":"pk.desc"},"background":"minecraft:gui/advancements/backgrounds/stone"},` +
@@ -41,8 +35,6 @@ func writePackFile(t *testing.T, path, body string) {
 	}
 }
 
-// packConfig is a survival world with one data pack, whose advancement
-// folder is returned.
 func packConfig(t *testing.T) (*config.Config, string) {
 	t.Helper()
 	t.Cleanup(func() { advancement.ApplyPackHiding(nil, nil) })
@@ -65,9 +57,6 @@ func give(srv *server.Server, t *testing.T, name, item string) {
 	srv.GiveSlot(name, player.HotbarSlot, servertest.ItemStack(t, "minecraft:"+item, 1))
 }
 
-// TestPackAdvancementIsGrantedByItsTrigger: an advancement a data pack adds
-// is awarded when its trigger fires and its tab is sent to the player.
-// vanilla: ServerAdvancementManager.apply, InventoryChangeTrigger
 func TestPackAdvancementIsGrantedByItsTrigger(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "pk", "advancement", "stick.json"), packAdvancement("stick"))
@@ -92,11 +81,6 @@ func TestPackAdvancementIsGrantedByItsTrigger(t *testing.T) {
 	}
 }
 
-// TestReloadKeepsProgressAndDropsRemovedAdvancements: /reload rebuilds the
-// tree from the packs and every player's progress over it, then resets the
-// client's tree: progress of an advancement that remains is kept, a new
-// advancement works, and a removed one is gone from the tree sent.
-// vanilla: PlayerAdvancements.reload
 func TestReloadKeepsProgressAndDropsRemovedAdvancements(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -139,11 +123,6 @@ func TestReloadKeepsProgressAndDropsRemovedAdvancements(t *testing.T) {
 	}
 }
 
-// TestPackRecipeAdvancementUnlocksItsRecipe: a pack's recipes/ advancement is
-// loaded and fired like vanilla's, so holding its ingredient adds the pack
-// recipe to the recipe book, and a pack overriding a vanilla recipe
-// advancement with an impossible criterion stops it unlocking.
-// vanilla: ServerAdvancementManager.apply, AdvancementRewards.grant
 func TestPackRecipeAdvancementUnlocksItsRecipe(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg, data := packConfig(t)
@@ -178,11 +157,6 @@ func TestPackRecipeAdvancementUnlocksItsRecipe(t *testing.T) {
 	}
 }
 
-// TestPackAdvancementStyledTitleAndIconComponents: a data-pack advancement
-// with a styled text component title/description and icon components is loaded,
-// sent with its full text components and icon patch in Update Advancements, and
-// announced in chat with the styled title and tooltip.
-// vanilla: DisplayInfo.CODEC, DisplayInfo.serializeToNetwork, Advancement.decorateName
 func TestPackAdvancementStyledTitleAndIconComponents(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "pk", "advancement", "gold.json"), `{
@@ -275,9 +249,6 @@ func TestPackAdvancementStyledTitleAndIconComponents(t *testing.T) {
 	}
 }
 
-// TestPackTickAdvancementTestsItsPlayerConditions: a tick criterion with a
-// player predicate is obtained only while the predicate holds of the player.
-// vanilla: SimpleCriterionTrigger.SimpleInstance.player
 func TestPackTickAdvancementTestsItsPlayerConditions(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -305,7 +276,6 @@ func TestPackTickAdvancementTestsItsPlayerConditions(t *testing.T) {
 	servertest.UntilTicks(t, srv, 20, "the score advancement", func() bool { return srv.AdvancementObtained("Packer", "pk:score", "c") })
 }
 
-// stackWithData is an item carrying custom_data {a:1b}.
 func stackWithData(t *testing.T, item string) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, "minecraft:"+item, 1)
@@ -313,9 +283,6 @@ func stackWithData(t *testing.T, item string) protocol.ItemStack {
 	return stack
 }
 
-// TestPackConsumeItemTestsCustomData: eating a bread with custom_data obtains
-// the criterion, eating a plain one does not.
-// vanilla: ConsumeItemTrigger.TriggerInstance.matches
 func TestPackConsumeItemTestsCustomData(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "pk", "advancement", "meal.json"),
@@ -344,9 +311,6 @@ func TestPackConsumeItemTestsCustomData(t *testing.T) {
 	}
 }
 
-// TestPackItemDurabilityTestsRemainingUses: durability {max:1} is obtained
-// when a hit leaves the sword one use from breaking, not before.
-// vanilla: ItemDurabilityTrigger.TriggerInstance.matches
 func TestPackItemDurabilityTestsRemainingUses(t *testing.T) {
 	cfg, data := packConfig(t)
 	writePackFile(t, filepath.Join(data, "pk", "advancement", "worn.json"),
@@ -374,8 +338,6 @@ func TestPackItemDurabilityTestsRemainingUses(t *testing.T) {
 	})
 }
 
-// packCriterion writes an advancement of one criterion of the trigger with
-// conditions, in the pack at dir.
 func packCriterion(t *testing.T, dir, name, trigger, conditions string) {
 	t.Helper()
 	writePackFile(t, filepath.Join(dir, name+".json"),
@@ -422,9 +384,6 @@ func TestPackInteractionTestsItsConditions(t *testing.T) {
 	})
 }
 
-// TestPackBreedingTestsItsChildCondition: a bred_animals criterion whose
-// child is a baby fires for two cows breeding.
-// vanilla: BredAnimalsTrigger.TriggerInstance.matches
 func TestPackBreedingTestsItsChildCondition(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -492,8 +451,6 @@ func TestPackCriterionTestsItsCondition(t *testing.T) {
 	})
 }
 
-// meleeHit stands the player by a fresh mob, tagged "boss" or not, and lands
-// one full-strength blow with the held item.
 func meleeHit(t *testing.T, srv *server.Server, c *servertest.Client, name, kind string, boss bool) {
 	t.Helper()
 	var id int32
@@ -507,10 +464,6 @@ func meleeHit(t *testing.T, srv *server.Server, c *servertest.Client, name, kind
 	c.AttackLanded(srv, name, id)
 }
 
-// TestPackHurtEntityFiresOnAMeleeHitAndTestsDealtDamage: a player_hurt_entity
-// criterion with no conditions fires for a melee hit, and one with
-// damage.dealt.min 5 only for a hit of that much before armor.
-// vanilla: LivingEntity.hurtServer, DamagePredicate.matches
 func TestPackHurtEntityFiresOnAMeleeHitAndTestsDealtDamage(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -530,10 +483,6 @@ func TestPackHurtEntityFiresOnAMeleeHitAndTestsDealtDamage(t *testing.T) {
 	servertest.UntilTicks(t, srv, 20, "the dealt.min 5 criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:five", "c") })
 }
 
-// TestPackEntityKilledPlayerTestsEntityType: an entity_killed_player
-// criterion with entity_type zombie fires when a zombie kills the player, and
-// one for a skeleton does not.
-// vanilla: Entity.awardKillScore, KilledTrigger.TriggerInstance.matches
 func TestPackEntityKilledPlayerTestsEntityType(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -553,12 +502,6 @@ func TestPackEntityKilledPlayerTestsEntityType(t *testing.T) {
 	}
 }
 
-// TestPackEntityHurtPlayerTestsSourceEntityAndType: an entity_hurt_player
-// criterion fires for a zombie's hit when its damage.source_entity is a
-// zombie, not when it is a skeleton or when the damage must be a projectile.
-// A burning arrow a skeleton shot afterwards fires the direct arrow and source
-// skeleton criteria, with the arrow's fire flag and flight speed, and neither reversed pair.
-// vanilla: EntityHurtPlayerTrigger.TriggerInstance.matches, DamagePredicate.matches
 func TestPackEntityHurtPlayerTestsSourceEntityAndType(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -743,19 +686,14 @@ func TestPackCriterionFiresForItsHurtOrKilledEntity(t *testing.T) {
 	})
 }
 
-// entityCond is an entity_properties condition on this with the predicate.
 func entityCond(predicate string) string {
 	return `{"condition":"minecraft:entity_properties","entity":"this","predicate":` + predicate + `}`
 }
 
-// tagCond is an entity nbt predicate that wants the tag.
 func tagCond(tag string) string {
 	return entityCond(`{"minecraft:nbt":"{Tags:[\"` + tag + `\"]}"}`)
 }
 
-// TestPackTameAnimalTestsItsEntityCondition: a tame_animal criterion with an
-// entity nbt predicate fires for a wolf carrying the tag, not another tag.
-// vanilla: TameAnimalTrigger.TriggerInstance.matches
 func TestPackTameAnimalTestsItsEntityCondition(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -785,10 +723,6 @@ func TestPackTameAnimalTestsItsEntityCondition(t *testing.T) {
 	}
 }
 
-// TestPackSummonedEntityTestsItsEntityCondition: a summoned_entity criterion
-// with a location predicate fires for a golem built in the overworld, not one
-// wanting the nether.
-// vanilla: SummonedEntityTrigger.TriggerInstance.matches
 func TestPackSummonedEntityTestsItsEntityCondition(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -812,9 +746,6 @@ func TestPackSummonedEntityTestsItsEntityCondition(t *testing.T) {
 	}
 }
 
-// TestPackCuredZombieVillagerTestsItsConditions: a cured_zombie_villager
-// criterion tests the zombie's tag and the villager's profession.
-// vanilla: CuredZombieVillagerTrigger.TriggerInstance.matches
 func TestPackCuredZombieVillagerTestsItsConditions(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -845,9 +776,6 @@ func TestPackCuredZombieVillagerTestsItsConditions(t *testing.T) {
 	}
 }
 
-// TestPackStartedRidingTestsItsVehicle: a started_riding criterion whose
-// player predicate holds a vehicle nbt fires for the tagged vehicle only.
-// vanilla: StartRidingTrigger, EntityPredicate vehicle
 func TestPackStartedRidingTestsItsVehicle(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -880,11 +808,6 @@ func zombieVillagerType(t *testing.T) int32 {
 	return id
 }
 
-// TestPackHurtEntityFiresOnAPlayerLitTNTBlast: a player_hurt_entity criterion
-// fires for a mob hurt by a TNT the player lit, with damage above zero before
-// and after armor; a TNT nobody lit does not, and a criterion wanting far
-// more damage does not.
-// vanilla: LivingEntity.hurtServer, PlayerHurtEntityTrigger, DamagePredicate
 func TestPackHurtEntityFiresOnAPlayerLitTNTBlast(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -913,9 +836,6 @@ func TestPackHurtEntityFiresOnAPlayerLitTNTBlast(t *testing.T) {
 	}
 }
 
-// TestPackHurtEntityFiresOnASweepsSecondaryTarget: a sword's sweep that hurts a
-// pig beside the cow it struck fires player_hurt_entity for the pig too.
-// vanilla: Player.doSweepAttack, LivingEntity.hurtServer
 func TestPackHurtEntityFiresOnASweepsSecondaryTarget(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -933,9 +853,6 @@ func TestPackHurtEntityFiresOnASweepsSecondaryTarget(t *testing.T) {
 	servertest.UntilTicks(t, srv, 20, "the pig criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:pig", "c") })
 }
 
-// TestPackHurtEntityFiresOnASpearJab: a charged jab that hurts a zombie fires
-// player_hurt_entity, and one with the wrong victim type does not.
-// vanilla: Player.stabAttack, LivingEntity.hurtServer
 func TestPackHurtEntityFiresOnASpearJab(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -965,10 +882,6 @@ func TestPackHurtEntityFiresOnASpearJab(t *testing.T) {
 	}
 }
 
-// TestPackHurtEntityFiresOnAPlayerLitTNTBlastOfTheEnderDragon: a
-// player_hurt_entity criterion fires for the ender dragon hurt by a TNT the
-// player lit.
-// vanilla: EnderDragon.hurt, reallyHurt, LivingEntity.hurtServer
 func TestPackHurtEntityFiresOnAPlayerLitTNTBlastOfTheEnderDragon(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -983,13 +896,8 @@ func TestPackHurtEntityFiresOnAPlayerLitTNTBlastOfTheEnderDragon(t *testing.T) {
 	servertest.UntilTicks(t, srv, 5, "the player-lit blast's hurt of the dragon", func() bool { return srv.AdvancementObtained("Packer", "pk:dragon", "c") })
 }
 
-// TestPackKilledEntityByFangsIsIndirectMagic: a player's fangs that kill a mob
-// fire a player_killed_entity criterion for indirect magic with the fangs as
-// the direct entity, not one for the player's own attack.
-// vanilla: EvokerFangs.dealDamageTo, KilledTrigger.TriggerInstance.matches, DamageSourcePredicate.matches
 func TestPackKilledEntityByFangsIsIndirectMagic(t *testing.T) {
 	cfg, data := packConfig(t)
-	// A one-member tag: bypasses_armor would also hold plain magic.
 	writePackFile(t, filepath.Join(data, "pk", "tags", "damage_type", "indirect_magic.json"), `{"values":["minecraft:indirect_magic"]}`)
 	dir := filepath.Join(data, "pk", "advancement")
 	packCriterion(t, dir, "fangs", "player_killed_entity",
@@ -1010,9 +918,6 @@ func TestPackKilledEntityByFangsIsIndirectMagic(t *testing.T) {
 	}
 }
 
-// TestPackKilledPlayerByFangsHasFangsDirect: a player's fangs that kill another
-// player fire the criterion naming the fangs as the direct entity.
-// vanilla: EvokerFangs.dealDamageTo, DamageSourcePredicate.matches
 func TestPackKilledPlayerByFangsHasFangsDirect(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")
@@ -1032,10 +937,6 @@ func TestPackKilledPlayerByFangsHasFangsDirect(t *testing.T) {
 	servertest.UntilTicks(t, srv, 9, "the fangs' kill of a player", func() bool { return srv.AdvancementObtained("Packer", "pk:fangs", "c") })
 }
 
-// TestPackHurtEntityFiresOnAPlayerOwnedFangsBite: a player_hurt_entity
-// criterion fires for a mob bitten by evoker fangs the player owns, with the
-// damage dealt, and one that wants a different victim does not.
-// vanilla: EvokerFangs.dealDamageTo, LivingEntity.hurtServer
 func TestPackHurtEntityFiresOnAPlayerOwnedFangsBite(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")

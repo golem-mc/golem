@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// livingPlugin joins a survival player on a held loop; run executes f as a
-// plugin task on the next tick.
 func livingPlugin(t *testing.T) (*server.Server, *servertest.Client, plugin.Server, func(func())) {
 	t.Helper()
 	cfg := servertest.SurvivalTestConfig()
@@ -38,9 +36,6 @@ func livingPlugin(t *testing.T) (*server.Server, *servertest.Client, plugin.Serv
 	return srv, c, host, run
 }
 
-// callAll calls every method of v with zero arguments and reports the ones
-// that panic; skip names methods that would end the session or store a nil
-// callback.
 func callAll(v any, skip ...string) (panics []string) {
 	rv := reflect.ValueOf(v)
 	for i := 0; i < rv.NumMethod(); i++ {
@@ -69,8 +64,6 @@ func callAll(v any, skip ...string) (panics []string) {
 	return panics
 }
 
-// A Player handle answers every plugin.Player method without panicking, on a
-// joined player and on one who left.
 func TestPluginPlayerHandleEveryMethod(t *testing.T) {
 	t.Parallel()
 	srv, c, host, run := livingPlugin(t)
@@ -94,7 +87,6 @@ func TestPluginPlayerHandleEveryMethod(t *testing.T) {
 	})
 }
 
-// vanilla: LivingEntity.setHealth, heal, hurtServer
 func TestPluginPlayerHealthAndDamage(t *testing.T) {
 	t.Parallel()
 	_, _, host, run := livingPlugin(t)
@@ -126,7 +118,6 @@ func TestPluginPlayerHealthAndDamage(t *testing.T) {
 	})
 }
 
-// vanilla: LivingEntity.addEffect, removeEffect, removeAllEffects
 func TestPluginPlayerEffects(t *testing.T) {
 	t.Parallel()
 	_, _, host, run := livingPlugin(t)
@@ -150,7 +141,6 @@ func TestPluginPlayerEffects(t *testing.T) {
 	})
 }
 
-// Each carried Entity field reads back what a plugin set.
 func TestPluginPlayerCarriedFlags(t *testing.T) {
 	t.Parallel()
 	_, _, host, run := livingPlugin(t)

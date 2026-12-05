@@ -58,8 +58,6 @@ func TestPluginTypedBlockEntityKinds(t *testing.T) {
 	})
 }
 
-// vanilla: SignBlockEntity.setText, BaseSpawner.setEntityId,
-// BaseCommandBlock.setCommand, BeaconBlockEntity.filterEffect.
 func TestPluginBlockEntityEditsLiveAndSaveReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -172,8 +170,6 @@ func TestPluginBlockEntityEditsLiveAndSaveReload(t *testing.T) {
 		}
 		h.Overworld().Save(true)
 	})
-	// Read the disk while the original server is still running: its shutdown
-	// save must not conceal missing dirty marks on plugin edits.
 	saved, err := world.NewWorld(cfg.LevelName, world.NewFlatGenerator())
 	if err != nil {
 		t.Fatal(err)
@@ -220,8 +216,6 @@ func TestPluginBlockEntityEditsLiveAndSaveReload(t *testing.T) {
 			}
 		})
 	}
-	// A second lookup observes changes made through the original handles, and
-	// original handles observe gameplay writes rather than retaining a snapshot.
 	entities[1].Use(func(e *world.BlockEntity) { e.Delay = 17 })
 	run(func() {
 		b, _ := h.Overworld().BlockEntity(spawner.Pos())
@@ -276,7 +270,6 @@ func mustCompound(t *testing.T, tag nbt.Compound, key string) nbt.Compound {
 	return c
 }
 
-// vanilla: CommandBlock.tick, BaseSpawner.serverTick, BeaconBlockEntity.tick.
 func TestPluginBlockEntityEditsAffectGameplay(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

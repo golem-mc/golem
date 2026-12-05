@@ -51,7 +51,6 @@ func pluginBook() plugin.ItemStack {
 	return book
 }
 
-// vanilla: JukeboxBlockEntity.setTheItem, LecternBlockEntity.setBook/setPage.
 func TestPluginMediaEditsSaveReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -111,7 +110,6 @@ func TestPluginMediaEditsSaveReload(t *testing.T) {
 			t.Error("book replacement did not reset page")
 		}
 		lectern.SetPage(2)
-		// Both directions copy mutable component values.
 		record.Patch.CustomName.Literal = "Changed input"
 		record.Patch.Data[key].([]byte)[0] = 9
 		book.Patch.Other[plugin.MinecraftKey("writable_book_content")] = `{pages:["Changed"]}`
@@ -138,7 +136,6 @@ func TestPluginMediaEditsSaveReload(t *testing.T) {
 		}
 		h.Overworld().Save(true)
 	})
-	// A separate disk reader proves explicit Save, before shutdown or unload.
 	saved, err := world.NewWorld(cfg.LevelName, world.NewFlatGenerator())
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +186,6 @@ func TestPluginMediaEditsSaveReload(t *testing.T) {
 				t.Errorf("reloaded Data=%v present=%v", value, ok)
 			}
 		}
-		// Replacing an entity within the same loaded chunk also expires its handle.
 		w.RemoveBlockEntity(-27, 80, 53)
 		w.RemoveBlockEntity(-26, 80, 53)
 		replacementDisc := w.EnsureBlockEntity(-27, 80, 53, world.KindJukebox)
@@ -213,9 +209,6 @@ func TestPluginMediaEditsSaveReload(t *testing.T) {
 	})
 }
 
-// TestPluginJukeboxRecordReplacePostsOneBlockChange replaces an occupied
-// record: the change is one block_change vibration, not one per step.
-// vanilla: JukeboxBlockEntity.setTheItem
 func TestPluginJukeboxRecordReplacePostsOneBlockChange(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -247,9 +240,6 @@ func TestPluginJukeboxRecordReplacePostsOneBlockChange(t *testing.T) {
 	}
 }
 
-// jukeboxInsertScene puts an empty jukebox at the dig target for a held
-// disc of cat, with listen's listeners, and returns a run for plugin tasks on
-// the held loop.
 func jukeboxInsertScene(t *testing.T, listen func(plugin.Server)) (*server.Server, plugin.Server, *servertest.Client, func(func())) {
 	t.Helper()
 	srv, host, c := blockScene(t, "minecraft:music_disc_cat", false, listen)
@@ -267,9 +257,6 @@ func jukeboxInsertScene(t *testing.T, listen func(plugin.Server)) (*server.Serve
 	}
 }
 
-// useJukeboxFrozen clicks the jukebox with the game frozen and the loop free,
-// so the use and its listeners run without the world moving, and holds the
-// loop again once the use is answered.
 func useJukeboxFrozen(t *testing.T, srv *server.Server, c *servertest.Client) (ids []int32, payloads [][]byte) {
 	t.Helper()
 	srv.SetTickFrozen(true)
@@ -284,16 +271,10 @@ func useJukeboxFrozen(t *testing.T, srv *server.Server, c *servertest.Client) (i
 	return ids, payloads
 }
 
-// jukeboxBlockChange reports whether e is block_change at the dig target's
-// jukebox.
 func jukeboxBlockChange(e *plugin.GenericGameEvent) bool {
 	return e.Event == plugin.MinecraftKey("block_change") && e.Pos == (plugin.Vec3{X: 2.5, Y: 64.5, Z: 0.5})
 }
 
-// TestPluginJukeboxInsertEventsStayInJukeboxWorld moves the inserting player
-// to another world from the first block_change listener; the player-attributed
-// one still fires in the jukebox's world.
-// vanilla: JukeboxPlayable.tryInsertIntoJukebox
 func TestPluginJukeboxInsertEventsStayInJukeboxWorld(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -329,7 +310,6 @@ func TestPluginJukeboxInsertEventsStayInJukeboxWorld(t *testing.T) {
 	}
 }
 
-// vanilla: JukeboxSongPlayer.play, stop
 func TestPluginJukeboxInsertClearedSendsNoPlay(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -395,10 +375,6 @@ func TestPluginJukeboxInsertClearedSendsNoPlay(t *testing.T) {
 	}
 }
 
-// TestPluginJukeboxInsertReplacedBySameSongSendsOnePlay has the first
-// block_change listener replace the inserted disc with the same song: the
-// client gets the replacement's play only.
-// vanilla: JukeboxSongPlayer.play
 func TestPluginJukeboxInsertReplacedBySameSongSendsOnePlay(t *testing.T) {
 	t.Parallel()
 	var replaced atomic.Bool

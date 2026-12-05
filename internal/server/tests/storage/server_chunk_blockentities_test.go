@@ -14,9 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// chunkBlockEntity is one entry of a Chunk Data packet's block entity list:
-// its section-relative position, its type in the client's registry, and the
-// update tag it carries (nil for an entity whose type has none).
 type chunkBlockEntity struct {
 	packedXZ uint8
 	y        int16
@@ -24,7 +21,6 @@ type chunkBlockEntity struct {
 	tag      nbt.Compound
 }
 
-// chunkBlockEntities reads the block entity list out of a Chunk Data packet.
 func chunkBlockEntities(t *testing.T, packet []byte) []chunkBlockEntity {
 	t.Helper()
 	_, r := servertest.ParseHeightmaps(t, packet)
@@ -49,8 +45,6 @@ func chunkBlockEntities(t *testing.T, packet []byte) []chunkBlockEntity {
 			t.Fatalf("block entity entry has no tag")
 		}
 		if data[off] == 0 {
-			// Vanilla's writeNbt(null): an entity whose update tag is
-			// empty is listed with no tag at all.
 			off++
 			out = append(out, e)
 			continue
@@ -70,7 +64,6 @@ func chunkBlockEntities(t *testing.T, packet []byte) []chunkBlockEntity {
 	return out
 }
 
-// varIntAt reads a VarInt from data at off and returns it with the bytes read.
 func varIntAt(data []byte, off int) (int32, int) {
 	var v uint32
 	var shift uint
@@ -83,8 +76,6 @@ func varIntAt(data []byte, off int) (int32, int) {
 	}
 }
 
-// blockEntityAt finds the entry whose packed position is the block at x, z in
-// the chunk and whose Y is y, or fails the test.
 func blockEntityAt(t *testing.T, entries []chunkBlockEntity, x, y, z int32) chunkBlockEntity {
 	t.Helper()
 	packed := uint8(x&0xF)<<4 | uint8(z&0xF)
@@ -97,21 +88,11 @@ func blockEntityAt(t *testing.T, entries []chunkBlockEntity, x, y, z int32) chun
 	return chunkBlockEntity{}
 }
 
-// TestChunkDataCarriesBlockEntities writes a range of block entities into a
-// saved chunk's region file, restarts the server over it and reads the block
-// entity list off the Chunk Data packet: each reaches the client with the
-// update tag its vanilla class builds, the chunk file's own keepPacked and
-// components keys dropped (the banner keeps components), and a type with an
-// empty tag listed with no tag at all.
 func TestChunkDataCarriesBlockEntities(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
 
-	// A first run saves chunk (0,0) to its region file: the torch is the one
-	// change that writes it out before any player joins. The trial spawners'
-	// block state decides whether their next spawn travels, so it goes into
-	// the saved sections too.
 	srv, _ := servertest.Start(t, cfg)
 	srv.SetLoadedBlock(5, 64, 5, registry.BlockStates["minecraft:torch"])
 	activeState, _ := registry.FindState("minecraft:trial_spawner", map[string]string{"trial_spawner_state": "active"})
@@ -120,8 +101,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 	srv.SetLoadedBlock(15, 64, 3, inactiveState)
 	srv.Shutdown()
 
-	// The chunk file's block entities go in by hand, as a vanilla world would
-	// have saved them.
 	path := servertest.ChunkRegionPath(cfg.LevelName, world.ChunkPos{})
 	servertest.EditChunkRecord(t, path, world.ChunkPos{}, func(record []byte) []byte {
 		zr, err := zlib.NewReader(bytes.NewReader(record[5:]))
@@ -181,8 +160,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		return newRecord
 	})
 
-	// The world opened again reads the block entities back from the file and
-	// sends them with the chunk.
 	restarted := *cfg
 	_, connect := servertest.Start(t, &restarted)
 	c := connect()
@@ -190,8 +167,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 	c.Configure()
 	entries := chunkBlockEntities(t, servertest.ChunkAt(t, c, 0, 0))
 
-	// The sign's text is what a blank sign was missing; its id and position
-	// stay behind.
 	sign := blockEntityAt(t, entries, 1, 64, 3)
 	if sign.typeID != world.BlockEntityTypeID("minecraft:sign") {
 		t.Errorf("sign entry type = %d, want %d", sign.typeID, world.BlockEntityTypeID("minecraft:sign"))
@@ -210,8 +185,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 	}
 	assertNoMetadata(t, "hanging sign", hanging.tag)
 
-	// A spawner shows its next spawn; the potentials the update tag drops are
-	// gone.
 	spawner := blockEntityAt(t, entries, 3, 64, 3)
 	if spawner.typeID != world.BlockEntityTypeID("minecraft:mob_spawner") {
 		t.Errorf("spawner entry type = %d, want %d", spawner.typeID, world.BlockEntityTypeID("minecraft:mob_spawner"))
@@ -228,7 +201,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		t.Errorf("spawner entry carries SpawnPotentials: %v", spawner.tag)
 	}
 
-	// A carried banner keeps its patterns.
 	banner := blockEntityAt(t, entries, 4, 64, 3)
 	if banner.typeID != world.BlockEntityTypeID("minecraft:banner") {
 		t.Errorf("banner entry type = %d, want %d", banner.typeID, world.BlockEntityTypeID("minecraft:banner"))
@@ -238,12 +210,10 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		t.Fatalf("banner entry patterns = %v, want the one the file held", banner.tag["patterns"])
 	}
 	assertNoMetadata(t, "banner", banner.tag)
-	// The banner is the one table type whose update tag keeps components.
 	if _, ok := banner.tag["components"]; !ok {
 		t.Errorf("banner entry dropped components, which its update tag keeps: %v", banner.tag)
 	}
 
-	// A carried skull keeps its note block sound.
 	skull := blockEntityAt(t, entries, 5, 64, 3)
 	if skull.typeID != world.BlockEntityTypeID("minecraft:skull") {
 		t.Errorf("skull entry type = %d, want %d", skull.typeID, world.BlockEntityTypeID("minecraft:skull"))
@@ -256,9 +226,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		t.Errorf("skull entry carries components, which its update tag drops: %v", skull.tag)
 	}
 
-	// The chest is listed -- the client has to know it is there -- with no
-	// tag: vanilla's update tag for a container is empty, its contents
-	// reaching a client through the window it opens.
 	chest := blockEntityAt(t, entries, 6, 64, 3)
 	if chest.typeID != world.BlockEntityTypeID("minecraft:chest") {
 		t.Errorf("chest entry type = %d, want %d", chest.typeID, world.BlockEntityTypeID("minecraft:chest"))
@@ -267,8 +234,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		t.Errorf("chest entry carries a tag, want none: %v", chest.tag)
 	}
 
-	// A conduit sends the target its beam attacks; a creaking heart sends its
-	// creaking. Neither carries any chunk metadata.
 	conduit := blockEntityAt(t, entries, 7, 64, 3)
 	if target, ok := nbt.Get[nbt.IntArray](conduit.tag, "Target"); !ok || len(target) != 4 {
 		t.Errorf("conduit entry Target = %v, want the four ints the file held", conduit.tag["Target"])
@@ -281,29 +246,22 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 	}
 	assertOnlyKeys(t, "creaking heart", creaking.tag, "creaking")
 
-	// A conduit with no target sends nothing, listed with one end byte.
 	bareConduit := blockEntityAt(t, entries, 0, 64, 3)
 	if bareConduit.tag != nil {
 		t.Errorf("targetless conduit entry carries a tag, want none: %v", bareConduit.tag)
 	}
 
-	// A never-brushed brushable block has an empty update tag too.
 	freshBrushable := blockEntityAt(t, entries, 13, 64, 3)
 	if freshBrushable.tag != nil {
 		t.Errorf("fresh brushable entry carries a tag, want none: %v", freshBrushable.tag)
 	}
 
-	// A vault sends only its shared data; the config and the server's own
-	// data stay behind.
 	vault := blockEntityAt(t, entries, 9, 64, 3)
 	assertOnlyKeys(t, "vault", vault.tag, "shared_data")
 	if _, ok := nbt.Get[nbt.Compound](vault.tag, "shared_data"); !ok {
 		t.Errorf("vault entry shared_data = %v, want the file's compound", vault.tag)
 	}
 
-	// A trial spawner sends its next spawn and, while its block is ACTIVE,
-	// when that spawn is due - no config, no player or mob lists. An inactive
-	// spawner drops the stored tick rather than send it.
 	spawnerTrial := blockEntityAt(t, entries, 10, 64, 3)
 	assertOnlyKeys(t, "trial spawner", spawnerTrial.tag, "spawn_data", "next_mob_spawns_at")
 	if at, _ := nbt.Get[nbt.Long](spawnerTrial.tag, "next_mob_spawns_at"); at != 1234 {
@@ -313,8 +271,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 	inactiveTrial := blockEntityAt(t, entries, 15, 64, 3)
 	assertOnlyKeys(t, "inactive trial spawner", inactiveTrial.tag, "spawn_data")
 
-	// A campfire sends the items on it, not the cooking timers, always naming
-	// the list even when the block holds none.
 	campfire := blockEntityAt(t, entries, 11, 64, 3)
 	assertOnlyKeys(t, "campfire", campfire.tag, "Items")
 	if items, ok := nbt.Get[nbt.List](campfire.tag, "Items"); !ok || len(items.Items) != 1 {
@@ -327,8 +283,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		t.Errorf("empty campfire entry Items = %v, want an empty list", emptyFire.tag["Items"])
 	}
 
-	// A shelf always names its items - an empty list when the file held none
-	// - and whether they hug the bottom.
 	shelf := blockEntityAt(t, entries, 12, 64, 4)
 	assertOnlyKeys(t, "shelf", shelf.tag, "Items", "align_items_to_bottom")
 	if items, ok := nbt.Get[nbt.List](shelf.tag, "Items"); !ok || len(items.Items) != 0 {
@@ -344,16 +298,12 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		t.Errorf("brushable hit_direction = %#v, want 2b", brushable.tag["hit_direction"])
 	}
 
-	// A decorated pot is a table type: the chunk metadata goes, its own
-	// fields stay.
 	pot := blockEntityAt(t, entries, 14, 64, 3)
 	assertNoMetadata(t, "decorated pot", pot.tag)
 	if _, ok := pot.tag["item"]; !ok {
 		t.Errorf("decorated pot entry dropped its item: %v", pot.tag)
 	}
 
-	// An active moving-piston ride sends its carried state, facing, finished
-	// progress and flags, with chunk metadata dropped.
 	piston := blockEntityAt(t, entries, 13, 64, 4)
 	if piston.typeID != world.BlockEntityTypeID("minecraft:piston") {
 		t.Errorf("piston entry type = %d, want %d", piston.typeID, world.BlockEntityTypeID("minecraft:piston"))
@@ -375,7 +325,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 		t.Errorf("piston source = %v, want 0", piston.tag["source"])
 	}
 
-	// A carried entry with no position is left out, not listed at (0,0,0).
 	for _, e := range entries {
 		if e.packedXZ == 0 && e.y == 0 {
 			t.Errorf("a carried entry with no position was listed at (0,0,0): %v", e)
@@ -383,7 +332,6 @@ func TestChunkDataCarriesBlockEntities(t *testing.T) {
 	}
 }
 
-// assertOnlyKeys fails unless tag carries exactly the named keys.
 func assertOnlyKeys(t *testing.T, what string, tag nbt.Compound, keys ...string) {
 	t.Helper()
 	if len(tag) != len(keys) {
@@ -396,15 +344,12 @@ func assertOnlyKeys(t *testing.T, what string, tag nbt.Compound, keys ...string)
 	}
 }
 
-// chunkMetadata adds keepPacked and components, the two keys a vanilla chunk
-// file writes on every block entity.
 func chunkMetadata(entry nbt.Compound) nbt.Compound {
 	entry["keepPacked"] = nbt.Byte(0)
 	entry["components"] = nbt.Compound{}
 	return entry
 }
 
-// signEntity is one sign-like block entity entry as a chunk file saves it.
 func signEntity(id string, x int32) nbt.Compound {
 	front := "Hello"
 	if id == "minecraft:hanging_sign" {
@@ -433,7 +378,6 @@ func signEntity(id string, x int32) nbt.Compound {
 	}
 }
 
-// spawnerEntity is a spawner entry whose next spawn is a cow.
 func spawnerEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:mob_spawner"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -445,7 +389,6 @@ func spawnerEntity(x int32) nbt.Compound {
 	}
 }
 
-// bannerEntity is a carried banner entry with one pattern.
 func bannerEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:banner"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -455,7 +398,6 @@ func bannerEntity(x int32) nbt.Compound {
 	}
 }
 
-// skullEntity is a carried skull entry with a note block sound.
 func skullEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:skull"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -463,7 +405,6 @@ func skullEntity(x int32) nbt.Compound {
 	}
 }
 
-// chestEntity is a chest entry holding two diamonds.
 func chestEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:chest"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -473,8 +414,6 @@ func chestEntity(x int32) nbt.Compound {
 	}
 }
 
-// conduitEntity is a carried conduit holding a target, which its update tag
-// sends.
 func conduitEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:conduit"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -482,16 +421,12 @@ func conduitEntity(x int32) nbt.Compound {
 	}
 }
 
-// targetlessConduitEntity is a carried conduit with no target, whose update
-// tag is empty.
 func targetlessConduitEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:conduit"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
 	}
 }
 
-// creakingHeartEntity is a carried creaking heart holding its creaking, which
-// its update tag sends.
 func creakingHeartEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:creaking_heart"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -499,8 +434,6 @@ func creakingHeartEntity(x int32) nbt.Compound {
 	}
 }
 
-// vaultEntity is a carried vault holding its config, the server's own data
-// and the shared data the client does receive.
 func vaultEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:vault"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -510,8 +443,6 @@ func vaultEntity(x int32) nbt.Compound {
 	}
 }
 
-// trialSpawnerEntity is a carried trial spawner that is active, its next
-// spawn due at tick 1234.
 func trialSpawnerEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:trial_spawner"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -529,17 +460,12 @@ func trialSpawnerEntity(x int32) nbt.Compound {
 	}
 }
 
-// inactiveTrialSpawnerEntity is a carried trial spawner whose block state is
-// inactive but whose stored next spawn tick is still set, which its update
-// tag drops.
 func inactiveTrialSpawnerEntity(x int32) nbt.Compound {
 	entry := trialSpawnerEntity(x)
 	entry["next_mob_spawns_at"] = nbt.Long(4321)
 	return entry
 }
 
-// campfireEntity is a carried campfire holding one item, with its cooking
-// timers, which its update tag drops.
 func campfireEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:campfire"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -551,8 +477,6 @@ func campfireEntity(x int32) nbt.Compound {
 	}
 }
 
-// emptyCampfireEntity is a carried campfire with no Items key at all, which
-// its update tag still names as an empty list.
 func emptyCampfireEntity(x, z int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:campfire"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(z),
@@ -561,9 +485,6 @@ func emptyCampfireEntity(x, z int32) nbt.Compound {
 	}
 }
 
-// bareShelfEntity is a carried shelf with no Items key at all, which its
-// update tag still names as an empty list, and with its items aligned to the
-// bottom.
 func bareShelfEntity(x, z int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:shelf"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(z),
@@ -581,8 +502,6 @@ func brushableEntity(x int32) nbt.Compound {
 	}
 }
 
-// freshBrushableEntity is a carried suspicious gravel that was never brushed,
-// so its update tag is empty.
 func freshBrushableEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:brushable_block"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -591,8 +510,6 @@ func freshBrushableEntity(x int32) nbt.Compound {
 	}
 }
 
-// decoratedPotEntity is a carried decorated pot, a table type whose own item
-// travels but whose chunk metadata does not.
 func decoratedPotEntity(x int32) nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:decorated_pot"), "x": nbt.Int(x), "y": nbt.Int(64), "z": nbt.Int(3),
@@ -601,7 +518,6 @@ func decoratedPotEntity(x int32) nbt.Compound {
 	}
 }
 
-// pistonEntity is a moving piston carrying dirt east.
 func pistonEntity(x, z int32) nbt.Compound {
 	return nbt.Compound{
 		"id":         nbt.String("minecraft:piston"),
@@ -616,8 +532,6 @@ func pistonEntity(x, z int32) nbt.Compound {
 	}
 }
 
-// positionlessEntity is a carried beehive with no position, which the packet
-// leaves out rather than listing at (0,0,0).
 func positionlessEntity() nbt.Compound {
 	return nbt.Compound{
 		"id":        nbt.String("minecraft:beehive"),
@@ -625,7 +539,6 @@ func positionlessEntity() nbt.Compound {
 	}
 }
 
-// signLine reads one message out of a sign entry's side.
 func signLine(t *testing.T, tag nbt.Compound, side string, line int) string {
 	t.Helper()
 	text, ok := nbt.Get[nbt.Compound](tag, side)
@@ -640,8 +553,6 @@ func signLine(t *testing.T, tag nbt.Compound, side string, line int) string {
 	return string(s)
 }
 
-// assertNoMetadata checks an entry's tag carries neither the id, the position
-// nor the chunk format's keepPacked flag, none of which an update tag sends.
 func assertNoMetadata(t *testing.T, what string, tag nbt.Compound) {
 	t.Helper()
 	for _, key := range []string{"id", "x", "y", "z", "keepPacked"} {

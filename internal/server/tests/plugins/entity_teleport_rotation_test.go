@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A listener's rewritten destination is absolute, so a coordinate-only /tp
-// turns the mount to its angles and the rider keeps its offset to the mount.
-// vanilla: Entity.calculatePassengerTransition
 func TestPluginTeleportRedirectTurnsMountAndRider(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -38,9 +35,6 @@ func TestPluginTeleportRedirectTurnsMountAndRider(t *testing.T) {
 	}
 }
 
-// A listener's angles replace a facing clause's: the mount takes them and the
-// rider turns by its offset to the mount, not by a zero turn.
-// vanilla: Entity.calculatePassengerTransition
 func TestPluginTeleportRedirectOverridesFacingForRider(t *testing.T) {
 	t.Parallel()
 	got := runRotationScenario(t, func(e *plugin.EntityTeleportEvent) { e.To.Yaw, e.To.Pitch = 90, 25 },
@@ -50,10 +44,6 @@ func TestPluginTeleportRedirectOverridesFacingForRider(t *testing.T) {
 	}
 }
 
-// The event of a target an earlier target already turned reports that
-// target's live angles as both From and the resolved To, so a position-only
-// redirect keeps them, for a relative turn and a coordinate-only command alike.
-// vanilla: TeleportCommand.performTeleport
 func TestPluginTeleportEventSeesLiveAnglesOfLaterTarget(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -91,8 +81,6 @@ func TestPluginTeleportEventSeesLiveAnglesOfLaterTarget(t *testing.T) {
 	}
 }
 
-// runRotationScenario teleports a chicken at [170 -80] with a level pig
-// passenger by cmd under listener, in one held tick.
 func runRotationScenario(t *testing.T, listener func(*plugin.EntityTeleportEvent), cmd string) map[string][2]float32 {
 	t.Helper()
 	var host plugin.Server

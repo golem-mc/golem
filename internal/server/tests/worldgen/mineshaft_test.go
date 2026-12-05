@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The seed-0 corridor crosses both chunks. The first chunk to decorate it
-// places its spawner, using that chunk's random stream.
-// vanilla: MineShaftCorridor.postProcess
 func TestMineshaftSpiderSpawnerDecorationOrder(t *testing.T) {
 	south := world.ChunkPos{X: 8, Z: -11}
 	north := world.ChunkPos{X: 8, Z: -12}

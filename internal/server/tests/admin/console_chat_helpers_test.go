@@ -5,10 +5,6 @@ import (
 	"sync"
 )
 
-// Copies of internal/server/servertest helpers for the tests still in internal/server/; they
-// go with the last of those tests.
-
-// logBuffer is a writer the log can share between goroutines.
 type logBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer

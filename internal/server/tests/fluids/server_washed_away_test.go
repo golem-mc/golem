@@ -7,23 +7,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// Water washes away a block in the washed_away_by_fluids tag, even one that
-// stops a mob (cobweb) or stands on a stem (bamboo sapling): the flow takes
-// the cell and the block drops its loot.
-// vanilla: FlowingFluid.canHoldAnyFluid, WaterFluid.beforeDestroyingBlock
-
-// washAway lays a water source at (6,64,3) beside block at (7,64,3) on the
-// flat world's stone, or on ground when it is not empty, runs ten physics
-// ticks and checks the cell holds water and the block dropped drop.
 func washAway(t *testing.T, ground, block, drop string) {
 	t.Helper()
 	washAwayBy(t, "water", 10, ground, block, drop)
 }
 
-// washAwayBy is washAway with the fluid source named; an empty drop checks no
-// item dropped, as lava only fizzes and drops nothing, and that the client was
-// sent the fizz level event at the cell.
-// vanilla: LavaFluid.beforeDestroyingBlock
 func washAwayBy(t *testing.T, fluid string, ticks int, ground, block, drop string) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)

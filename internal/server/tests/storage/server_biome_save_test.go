@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestAWholeSectionBiomeFillSurvivesASave fills one full chunk section with a
-// biome other than its own, which leaves a 64-cell grid of one value, then
-// saves and reopens. Packing that grid at the width its one-entry palette
-// needs divides by zero.
-// vanilla: PalettedContainer.unpack
 func TestAWholeSectionBiomeFillSurvivesASave(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

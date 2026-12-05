@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: MerchantResultSlot.onTake
 func TestPluginPlayerTradeEvent(t *testing.T) {
 	t.Parallel()
 	var asked atomic.Int32
@@ -66,7 +65,6 @@ func TestPluginPlayerTradeEvent(t *testing.T) {
 	}
 }
 
-// vanilla: Snowball.use, Projectile.spawnProjectile
 func TestPluginProjectileLaunchEvent(t *testing.T) {
 	t.Parallel()
 	cancel, asked := true, 0
@@ -94,11 +92,6 @@ func TestPluginProjectileLaunchEvent(t *testing.T) {
 	}
 }
 
-// TestPluginHeldProjectileTeleportAndQueries checks a projectile a launch
-// listener has not yet accepted is invisible to spatial queries, and one moved
-// to another world during the callback appears there only once accepted, and
-// stays the spawn listener's to cancel when moved into an unloaded chunk.
-// vanilla: Entity.teleportCrossDimension, Projectile.spawnProjectile
 func TestPluginHeldProjectileTeleportAndQueries(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -174,7 +167,6 @@ func TestPluginHeldProjectileTeleportAndQueries(t *testing.T) {
 	if count("minecraft:the_nether") != 1 {
 		t.Errorf("a cancelled move left %d snowballs in the nether, want 1", count("minecraft:the_nether"))
 	}
-	// Far from any loaded chunk of the nether.
 	moveTo, cancel, cancelSpawn = &plugin.Vec3{X: 20000.5, Y: 70, Z: 20000.5}, false, true
 	before := spawns
 	shoot()

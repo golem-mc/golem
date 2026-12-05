@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// layTickHistory stops the main loop and lays down a history the numbers
-// can be worked out from: 16 minutes of 2ms ticks at 20 a second, then ten
-// seconds at 10 a second whose ticks take 1ms, 2ms, ... 100ms. It is laid an
-// hour ahead, so the windows hold none of the loop's own ticks.
 func layTickHistory(srv *server.Server) {
 	srv.StopTick()
 	at := time.Now().Add(time.Hour)
@@ -27,9 +23,6 @@ func layTickHistory(srv *server.Server) {
 	}
 }
 
-// TestTickQueryAnswersAsVanilla checks /tick query's three lines: lagging,
-// since the last 100 ticks took 50.5ms on average; the rates; and the
-// percentiles vanilla indexes out of the sorted window, with its size.
 func TestTickQueryAnswersAsVanilla(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -47,8 +40,6 @@ func TestTickQueryAnswersAsVanilla(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPerformanceCommandsNeedAnOperator: a player off the operator list is
-// offered none of them and is refused /tick.
 func TestPerformanceCommandsNeedAnOperator(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -67,9 +58,6 @@ func TestPerformanceCommandsNeedAnOperator(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestDebugSamplesGoToSubscribedOperators subscribes to the tick-time
-// samples behind the F3 TPS chart: an operator gets one a tick, laid out as
-// vanilla's ClientboundDebugSamplePacket, and a player off the list none.
 func TestDebugSamplesGoToSubscribedOperators(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -113,8 +101,6 @@ func TestDebugSamplesGoToSubscribedOperators(t *testing.T) {
 		t.Errorf("sample = %v, want the full cycle split into the tick and the idle rest", sample)
 	}
 
-	// Unsubscribing stops them, once a sample the loop may have been
-	// sending as the request landed is through.
 	subscribe(op)
 	op.Settle()
 	op.ReadTicks(srv, 2, func(int32, []byte) bool { return false })

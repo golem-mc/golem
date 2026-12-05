@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A body that crosses a portal keeps ticking at the arrival with no player
-// there: the crossing's ticket entity-ticks the arrival chunk's ring.
-// vanilla: Entity.placePortalTicket, TicketType.PORTAL
 func TestBodiesThroughAPortalKeepTickingWithNoPlayerNear(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.NetherTestConfig(t, servertest.CrossingTestConfig(t))

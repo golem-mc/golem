@@ -8,17 +8,9 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 )
 
-// overworldBiomesAreTheClimateBiomes checks the biome a seeded overworld
-// carries at the surface of every column of a square against vanilla's
-// multi-noise biome source built from the same seed (pinned to vanilla's own
-// classes by terrain's golden test): the cell a column's surface falls in
-// reads the nearest entry of the overworld's parameter list. The square of
-// seed 12345 around x 208..303, z 80..127 holds several biomes.
 func overworldBiomesAreTheClimateBiomes(t *testing.T, srv *server.Server) {
 	source := terrain.NewOverworldBiomeSource(terrain.NewRandomState(terrain.Overworld, 12345))
 
-	// Each chunk's cells in the order vanilla fills them, which decides the
-	// cells the climate is equally near two entries of.
 	type chunkKey struct{ cx, cz int32 }
 	chunks := map[chunkKey]*[4][96][4]terrain.OverworldBiome{}
 	cell := func(x, y, z int32) terrain.OverworldBiome {

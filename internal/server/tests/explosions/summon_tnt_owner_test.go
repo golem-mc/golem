@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: PrimedTnt.getOwner, DamageSources.explosion
 func TestSummonedTNTCreditsItsOwner(t *testing.T) {
 	t.Parallel()
 	const target = "@e[type=minecraft:tnt,limit=1]"

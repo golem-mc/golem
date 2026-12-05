@@ -15,7 +15,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// startPreset starts a server on seed 12345 with the level-type given, in dir.
 func startPreset(t *testing.T, dir, levelType string) *server.Server {
 	t.Helper()
 	cfg := config.Default()
@@ -28,8 +27,6 @@ func startPreset(t *testing.T, dir, levelType string) *server.Server {
 	return srv
 }
 
-// storedOverworldGenerator reads the overworld generator's noise settings and
-// biome source preset from the world_gen_settings.dat in dir.
 func storedOverworldGenerator(t *testing.T, dir string) (settings, preset string) {
 	t.Helper()
 	s, source := storedOverworldSource(t, dir)
@@ -37,8 +34,6 @@ func storedOverworldGenerator(t *testing.T, dir string) (settings, preset string
 	return s, string(p)
 }
 
-// storedOverworldSource reads the overworld generator's noise settings and
-// biome source compound from the world_gen_settings.dat in dir.
 func storedOverworldSource(t *testing.T, dir string) (settings string, source nbt.Compound) {
 	t.Helper()
 	data := servertest.ReadSavedFile(t, filepath.Join(dir, "data", "minecraft", "world_gen_settings.dat"), "data")
@@ -50,11 +45,6 @@ func storedOverworldSource(t *testing.T, dir string) (settings string, source nb
 	return string(s), source
 }
 
-// TestAmplifiedLevelTypeIsKeptAcrossARestart creates an amplified world and
-// reopens it asking for the normal one: the stored preset wins, so chunk
-// (0, 0), never saved, regenerates as the same amplified terrain. Chunk (0, 0)
-// is ocean, where the two presets agree, so a land column of chunk
-// (-125, -110), 86 high amplified and 57 normal, is read as well.
 func TestAmplifiedLevelTypeIsKeptAcrossARestart(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -71,8 +61,6 @@ func TestAmplifiedLevelTypeIsKeptAcrossARestart(t *testing.T) {
 	}
 	srv.Shutdown()
 
-	// The unprefixed "normal": the harness swaps the default spelling of it
-	// for its flat test ground.
 	back := startPreset(t, dir, "normal")
 	if settings, _ := storedOverworldGenerator(t, dir); settings != "minecraft:amplified" {
 		t.Errorf("after a restart as normal the stored settings are %q, want minecraft:amplified", settings)
@@ -90,10 +78,6 @@ func TestAmplifiedLevelTypeIsKeptAcrossARestart(t *testing.T) {
 	}
 }
 
-// TestLargeBiomesLevelTypeReadsTheLargeClimate starts a world asked for
-// LARGE_BIOMES, which vanilla lowercases and puts in the minecraft namespace,
-// and compares chunk (0, 0)'s surface biomes with the large-biomes noise's
-// biome source.
 func TestLargeBiomesLevelTypeReadsTheLargeClimate(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -124,10 +108,6 @@ func TestLargeBiomesLevelTypeReadsTheLargeClimate(t *testing.T) {
 	}
 }
 
-// TestDebugLevelTypeBuildsTheBlockStateGrid starts debug_all_block_states and
-// checks the barrier floor, the state grid, the immutable blocks and the fixed
-// spawn, game mode and difficulty.
-// vanilla: DebugLevelSource, MinecraftServer.setupDebugLevel
 func TestDebugLevelTypeBuildsTheBlockStateGrid(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -178,7 +158,6 @@ func TestDebugLevelTypeBuildsTheBlockStateGrid(t *testing.T) {
 			t.Errorf("block at (1, %d, 1) = %d, want %d", y, got, want)
 		}
 	}
-	// Grid columns advance z first: x/2 * width + z/2, width ceil(sqrt(states)).
 	width := int32(math.Ceil(math.Sqrt(float64(registry.StateCount))))
 	for _, cell := range []struct {
 		x, z  int32

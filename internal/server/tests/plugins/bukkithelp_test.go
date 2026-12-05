@@ -14,7 +14,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// helpSender is a non-console sender, paged as a player is.
 type helpSender struct {
 	level int
 	lines []string
@@ -97,7 +96,6 @@ func TestHelpPagesForAPlayer(t *testing.T) {
 	if last := op.take(); !strings.Contains(last[0], "("+total+"/"+total+")") {
 		t.Fatalf("clamped page: %q", last)
 	}
-	// A page-width topic is not cut off for a non-player but wraps at 55.
 	for _, line := range page[1:] {
 		if len(line) > 55+4 {
 			t.Fatalf("line %q is too wide", line)
@@ -136,7 +134,6 @@ func TestHelpCommandAndPluginTopics(t *testing.T) {
 	if got := plainLines(srv.RunLine("help nonsense-topic-xyz")); len(got) != 1 || got[0] != "No help for nonsense-topic-xyz" {
 		t.Fatalf("unknown topic: %q", got)
 	}
-	// A near miss searches.
 	if got := plainLines(srv.RunLine("help wrap")); len(got) < 3 || !strings.HasPrefix(got[0], "--------- Help: Search ---") || got[1] != "Search for: wrap" {
 		t.Fatalf("help wrap: %q", got)
 	}
@@ -208,7 +205,6 @@ command-topics-in-master-index: false
 	}
 }
 
-// joinedRoots is the root names of the command tree a joining player is sent.
 func joinedRoots(t *testing.T, srv *server.Server) []string {
 	t.Helper()
 	var names []string

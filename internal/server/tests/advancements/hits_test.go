@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The hit triggers: used_totem, entity_hurt_player and target_hit.
-
-// TestATotemSaveObtainsPostmortal hurts a player holding a totem of
-// undying: a blow it survives does not obtain totem_of_undying, the lethal
-// one the totem turns does. vanilla: LivingEntity.checkTotemDeathProtection
 func TestATotemSaveObtainsPostmortal(t *testing.T) {
 	t.Parallel()
 	const name, totem = "Survivor", "minecraft:adventure/totem_of_undying"

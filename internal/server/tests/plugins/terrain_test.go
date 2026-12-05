@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Level.getBlockState, Heightmap.Types, LevelChunk.getBlockEntities.
 func TestPluginTerrainReads(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())

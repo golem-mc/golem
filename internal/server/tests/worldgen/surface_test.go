@@ -9,12 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// overworldSurfaceFollowsBiome checks the block each column of a seeded
-// overworld is capped with against the overworld surface rules (pinned to
-// vanilla's own classes by internal/server/world's surface golden): the old-growth
-// taigas lay podzol, a dark forest is grass and dirt, and the stony shore is
-// bare stone and gravel. The square of seed 12345 around x 208..303, z 80..127
-// holds all three.
 func overworldSurfaceFollowsBiome(t *testing.T, srv *server.Server) {
 	ground := map[string]bool{
 		"minecraft:grass_block": true, "minecraft:dirt": true, "minecraft:coarse_dirt": true,
@@ -43,7 +37,6 @@ func overworldSurfaceFollowsBiome(t *testing.T, srv *server.Server) {
 			t.Errorf("%s lays no podzol: %v", biome, tops[biome])
 		}
 	}
-	// Only disk_sand puts sand in a dark forest, in patches beside water.
 	forest := tops["minecraft:dark_forest"]
 	if forest["minecraft:sand"]*10 > forest["minecraft:grass_block"]+forest["minecraft:dirt"] || len(forest) == 0 {
 		t.Errorf("dark_forest tops %v, want mostly grass and dirt", forest)

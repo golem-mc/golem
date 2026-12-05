@@ -11,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestOldWorldBorderFieldsReachEveryDimension checks that a 1.21.1 level.dat's
-// Border* fields, whatever tag type they use, give the overworld and the End
-// the same border and the Nether's centre divided by 8, shrink included.
 func TestOldWorldBorderFieldsReachEveryDimension(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -34,8 +31,6 @@ func TestOldWorldBorderFieldsReachEveryDimension(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The shrink is slow enough that the size still reads 100 however many
-	// ticks run before the loop stops.
 	srv, c := servertest.Join(t, cfg, "Warden", servertest.OpsListing(t, "Warden"))
 	srv.StopTick()
 	c.ChatCommand("execute in minecraft:the_nether run worldborder get")

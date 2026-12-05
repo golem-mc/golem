@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// awaitSystemChatContaining reads packets until a System Chat whose bytes hold
-// needle arrives; everything else is kept for the next reader.
 func awaitSystemChatContaining(t *testing.T, srv *server.Server, c *servertest.Client, needle string) []byte {
 	t.Helper()
 	var skipped []servertest.PushedPacket
@@ -60,9 +58,6 @@ func joinSpreadPlayers(t *testing.T, names ...string) (*server.Server, []*server
 	return srv, clients
 }
 
-// TestSpreadPlayersPutsEveryoneApartOnTheFloor checks the case the command is
-// for: every player ends up at least the spread distance from the others, in
-// the square around the centre and on the solid floor.
 func TestSpreadPlayersPutsEveryoneApartOnTheFloor(t *testing.T) {
 	t.Parallel()
 	srv, clients := joinSpreadPlayers(t, "Alice", "Bob", "Carol")
@@ -74,7 +69,6 @@ func TestSpreadPlayersPutsEveryoneApartOnTheFloor(t *testing.T) {
 		at = append(at, servertest.ExpectTeleport(t, c))
 	}
 	for i, p := range at {
-		// The centre of "0 0" is the middle of block (0, 0).
 		if math.Abs(p.X-0.5) > 50 || math.Abs(p.Z-0.5) > 50 {
 			t.Errorf("player %d at (%v, %v) is more than 50 blocks from the centre", i, p.X, p.Z)
 		}
@@ -82,8 +76,6 @@ func TestSpreadPlayersPutsEveryoneApartOnTheFloor(t *testing.T) {
 			t.Errorf("player %d at y=%v, want the flat world's floor at 64", i, p.Y)
 		}
 		for j := i + 1; j < len(at); j++ {
-			// Standing on the middle of the block moves a point by up to
-			// a block on each axis.
 			if d := math.Hypot(p.X-at[j].X, p.Z-at[j].Z); d < 10-math.Sqrt2 {
 				t.Errorf("players %d and %d are %.2f apart", i, j, d)
 			}
@@ -123,14 +115,11 @@ func TestSpreadPlayersRespectsPlayerTeams(t *testing.T) {
 	}
 }
 
-// TestSpreadPlayersFailsWhenTheAreaIsTooCrowded checks that a spread that
-// cannot fit is refused with the entities failure and moves nobody.
 func TestSpreadPlayersFailsWhenTheAreaIsTooCrowded(t *testing.T) {
 	t.Parallel()
 	srv, clients := joinSpreadPlayers(t, "Alice", "Bob")
 	clients[0].ChatCommand("spreadplayers 0 0 100 1 false @a")
 	awaitSystemChatContaining(t, srv, clients[0], "commands.spreadplayers.failed.entities")
-	// These players have no team, so respectTeams shares one point between them.
 	clients[0].ChatCommand("spreadplayers 0 0 100 1 true @a")
 	awaitSystemChatContaining(t, srv, clients[0], "commands.spreadplayers.success.teams")
 	for _, c := range clients {

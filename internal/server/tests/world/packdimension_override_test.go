@@ -21,9 +21,7 @@ const midnightBurnOverworld = `{
 	"attributes": {"minecraft:gameplay/monsters_burn": true}
 }`
 
-// vanilla: WorldLoader.load, EnvironmentAttributeSystem.addDynamicLayers, Mob.isSunBurnTick
 func TestPackOverworldTypeBurnsZombieAtMidnight(t *testing.T) {
-	// Startup publishes process-wide registry entries.
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	for _, tc := range []struct {
 		name string

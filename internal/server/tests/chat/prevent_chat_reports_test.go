@@ -32,7 +32,6 @@ func preventReportsConfig(t *testing.T) *config.Config {
 	return cfg
 }
 
-// vanilla: ClientboundLoginPacket.write, ClientboundPlayerInfoUpdatePacket.Action.INITIALIZE_CHAT
 func checkNoReportSessions(t *testing.T, data []byte) int {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -166,8 +165,6 @@ func TestPreventChatReportsSignedMessages(t *testing.T) {
 	other := servertest.TeamPlayerDisplayComponent("Watcher", "", "")
 	team := protocol.Text{Translate: "chat.square_brackets", With: []protocol.Text{{Text: "red"}}, ClickCommand: "/teammsg ", HoverText: &protocol.Text{Translate: "chat.type.team.hover"}}
 	peer := &commandChatPeer{c: c}
-	// More than twenty signed sends, with empty client acknowledgements: System Chat
-	// must never add anything to either recipient's last-seen window.
 	for i := range 28 {
 		raw := fmt.Sprintf("héllo 世界 %d", i)
 		body := chatsecurity.NewBody(raw, time.Now().UnixMilli(), int64(i+13), nil)
@@ -195,7 +192,6 @@ func TestPreventChatReportsSignedMessages(t *testing.T) {
 			incoming = protocol.Text{Translate: "chat.type.emote", With: []protocol.Text{self, {Text: raw}}}
 			outgoing = incoming
 		case 5:
-			// Selector expansion must survive conversion, including the display name's events.
 			raw = "hello @s"
 			body = chatsecurity.NewBody(raw, body.Timestamp(), body.Salt(), nil)
 			sig = signCommandBody(t, key, profile, session, int32(i), body)
@@ -211,7 +207,6 @@ func TestPreventChatReportsSignedMessages(t *testing.T) {
 		expectConvertedChat(t, watcher, incoming)
 	}
 	c.Send(protocol.IDPlayChatAck, func(b *protocol.Buffer) { b.PutVarInt(0) })
-	// Neither a missing signature nor an untrusted replacement session may disable chat.
 	session.PublicKey, session.Certificate = []byte{1}, []byte{2}
 	installChatSession(c, session)
 	c.Chat("unsigned after signed")
@@ -271,7 +266,6 @@ func TestPreventChatReportsVisibility(t *testing.T) {
 		alice.Settle()
 		bob.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlaySystemChat, protocol.IDPlayPlayerChat, protocol.IDPlayDisguisedChat))
 	}
-	// Commands-only still allows real system feedback and sending player chat.
 	bob.SetChatMode(1)
 	bob.Settle()
 	alice.ChatCommand(`tellraw Bob "feedback"`)

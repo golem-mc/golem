@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestTakingASmeltedResultFiresRecipeCrafted smelts one raw iron and breaks
-// the furnace with the ingot inside, which fires nothing, then smelts another
-// and takes the ingot: recipe_crafted fires for the smelting recipe, its
-// ingredients the furnace's slots after the take (the second coal, no raw
-// iron). vanilla: AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience
 func TestTakingASmeltedResultFiresRecipeCrafted(t *testing.T) {
 	t.Cleanup(func() { advancement.ApplyPackHiding(nil, nil) })
 	cfg := servertest.BlockTestConfig()
@@ -43,7 +38,6 @@ func TestTakingASmeltedResultFiresRecipeCrafted(t *testing.T) {
 	}
 	smeltOne := func() {
 		servertest.LoadFurnace(t, srv, w, "minecraft:raw_iron", 1, 2)
-		// One smelt of 200 ticks, and two over to leave the furnace idle.
 		for range 200 + 2 {
 			srv.TickBlockEntities()
 		}
@@ -63,7 +57,6 @@ func TestTakingASmeltedResultFiresRecipeCrafted(t *testing.T) {
 		t.Fatalf("the result slot = %+v, want the ingot", got)
 	}
 	w.Click(2, 0, protocol.ClickModePickup)
-	// The loop is stopped; the click itself runs the payout before the barrier.
 	w.ReadTicks(srv, 0, func(int32, []byte) bool { return false })
 	if got := obtained(); len(got) != 2 || got[0] != "smelted" || got[1] != "coal" {
 		t.Errorf("taking the ingot obtained %v, want [smelted coal]", got)

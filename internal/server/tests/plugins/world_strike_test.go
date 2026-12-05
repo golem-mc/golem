@@ -13,7 +13,6 @@ func fireAt(srv interface{ BlockAt(x, y, z int32) uint16 }, p plugin.Vec3) bool 
 	return name == "minecraft:fire"
 }
 
-// vanilla: LightningBolt.setVisualOnly, LightningBolt.tick
 func TestPluginStrikeLightning(t *testing.T) {
 	t.Parallel()
 	srv, h, run, _ := worldEffectsPlugin(t)

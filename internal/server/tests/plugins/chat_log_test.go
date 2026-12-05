@@ -29,7 +29,6 @@ func (l *lockedBuffer) String() string {
 	return l.b.String()
 }
 
-// vanilla: PlayerList.broadcastChatMessage (the console logs the decorated line)
 func TestPluginChatLogsTheFormattedLine(t *testing.T) {
 	t.Parallel()
 	logs := &lockedBuffer{}

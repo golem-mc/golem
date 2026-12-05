@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// sentAdvancement is one advancement as Update Advancements carries it.
 type sentAdvancement struct {
 	parent       string
 	display      bool
@@ -26,9 +25,6 @@ type sentAdvancement struct {
 	telemetry    bool
 }
 
-// sentUpdate is one Update Advancements. progress holds, per advancement,
-// each criterion's obtained time in epoch milliseconds, or nil for one not
-// obtained.
 type sentUpdate struct {
 	reset    bool
 	added    map[string]sentAdvancement
@@ -37,8 +33,6 @@ type sentUpdate struct {
 	show     bool
 }
 
-// readText reads a network text component and returns its raw tag and
-// translation key (empty when not a plain translation component).
 func readText(t *testing.T, r *protocol.Reader) (nbt.Tag, string, *protocol.Reader) {
 	t.Helper()
 	rest := r.Rest()
@@ -53,7 +47,6 @@ func readText(t *testing.T, r *protocol.Reader) (nbt.Tag, string, *protocol.Read
 	return tag, text.Translate, protocol.NewReader(rest[n:])
 }
 
-// parseUpdate reads Update Advancements whole, failing on bytes left over.
 func parseUpdate(t *testing.T, data []byte) sentUpdate {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -116,8 +109,6 @@ func parseUpdate(t *testing.T, data []byte) sentUpdate {
 	return u
 }
 
-// join logs a player in and reads the join, returning the Update
-// Advancements that arrived inside it, if any.
 func join(t *testing.T, connect func() *servertest.Client, name string) (*servertest.Client, []byte) {
 	t.Helper()
 	c := connect()
@@ -137,8 +128,6 @@ func join(t *testing.T, connect func() *servertest.Client, name string) (*server
 	return c, update
 }
 
-// joinUpdate is the join's first Update Advancements: the one join returned,
-// or the next if the first tick's flush came after the join's chunks.
 func joinUpdate(t *testing.T, srv *server.Server, c *servertest.Client, update []byte) sentUpdate {
 	t.Helper()
 	if update == nil {
@@ -147,7 +136,6 @@ func joinUpdate(t *testing.T, srv *server.Server, c *servertest.Client, update [
 	return parseUpdate(t, update)
 }
 
-// done lists the added advancements whose progress meets every requirement.
 func (u sentUpdate) done() []string {
 	var ids []string
 	for id, a := range u.added {
@@ -161,7 +149,6 @@ func (u sentUpdate) done() []string {
 	return ids
 }
 
-// awaitUpdate waits for the next Update Advancements.
 func awaitUpdate(t *testing.T, srv *server.Server, c *servertest.Client) sentUpdate {
 	t.Helper()
 	return parseUpdate(t, c.ExpectWithinTicks(srv, 40, protocol.IDPlayUpdateAdvancements))

@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// One arena covers death, abort and a full ritual; generating the arena is
-// the expensive part, so these checks share its chunks.
 func TestEndDragonDeathAndCrystalRespawn(t *testing.T) {
 	cfg := servertest.CrossingTestConfig(t)
 	cfg.LevelName = t.TempDir()
@@ -34,12 +32,9 @@ func TestEndDragonDeathAndCrystalRespawn(t *testing.T) {
 		t.Fatal("no podium")
 	}
 	srv.SetBlockInDimension(world.EndName, 1, y+1, 0, registry.BlockOakPlanks.DefaultState())
-	// The punch must land at full strength to be lethal; a loaded machine runs
-	// too few ticks in the join's free window to wind the fist's recovery.
 	servertest.UntilTicks(t, srv, 2*servertest.SwingRecovered, "swing recovered", func() bool {
 		return srv.AttackTicks("DragonWatcher") >= servertest.SwingRecovered
 	})
-	// Put the mortally wounded dragon at its death flight's destination.
 	c.ChatCommand(fmt.Sprintf("data merge entity @e[type=minecraft:ender_dragon,limit=1] {Health:1f,NoAI:0b,Pos:[0.5d,%dd,0.5d]}", y+6))
 	c.Settle()
 	if h, _ := srv.MobHealthInDimension(world.EndName, id); h != 1 {
@@ -115,7 +110,6 @@ func TestEndDragonDeathAndCrystalRespawn(t *testing.T) {
 	if xp != 12000 {
 		t.Fatalf("death awarded %d experience, want 12000", xp)
 	}
-	// The next auto-save writes the fight file, without a shutdown.
 	servertest.AutoSaveEveryTick(srv)
 	servertest.RunTicks(t, srv, servertest.AutoSaveEvery)
 	if data := readDragonFightFile(t, cfg.LevelName); data == nil || !nbt.BoolField(data, "dragon_killed") {
@@ -136,7 +130,6 @@ func TestEndDragonDeathAndCrystalRespawn(t *testing.T) {
 	if !removed {
 		t.Fatal("boss bar was not removed")
 	}
-	// A second entry lets the player place crystals from above the ring.
 	c.MoveTo(0, float64(y+5), 0, 0, 0)
 	c.Settle()
 	srv.GiveSlot("DragonWatcher", 36, protocol.ItemStack{ItemID: int32(registry.ItemEndCrystal), Count: 4})
@@ -166,7 +159,6 @@ func TestEndDragonDeathAndCrystalRespawn(t *testing.T) {
 			t.Fatalf("after crystal %d: portal=%v crystals=%d", i+1, block(1, y, 0), srv.EndCrystalCount())
 		}
 	}
-	// Breaking a ritual crystal aborts and restores the portal.
 	if seen != 4 {
 		t.Fatalf("saw %d ritual crystals", seen)
 	}
@@ -185,7 +177,6 @@ func TestEndDragonDeathAndCrystalRespawn(t *testing.T) {
 	}
 	c.MoveTo(0, float64(y+20), 0, 0, 0)
 	c.Settle()
-	// Corner cells lie outside the cylinder; y=66 is below taller spikes' clearing boxes.
 	var corners [][2]int32
 	for i := range 10 {
 		angle := 2 * (-math.Pi + 0.3141592653589793*float64(i))

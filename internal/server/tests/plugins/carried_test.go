@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vanilla: LevelChunk.getBlockEntities, SkullBlockEntity.saveAdditional.
 func TestPluginCarriedBlockEntityData(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -287,7 +286,6 @@ func TestPluginPistonRideBlockEntity(t *testing.T) {
 		return
 	}
 
-	// Unload and reload the chunk: old handles become invalid, saved plugin data persists.
 	w.Release(pos)
 	w.DrainSaves()
 	w.Acquire(pos)
@@ -313,7 +311,6 @@ func TestPluginPistonRideBlockEntity(t *testing.T) {
 		return
 	}
 
-	// Extending a live piston and letting it finish lands the rides and invalidates their handles.
 	srv.ForceChunkInDimension(world.DimensionName, 0, 0)
 	srv.SetBlockAndTell(4, 80, 8, pistonState)
 	srv.SetBlockAndTell(5, 80, 8, registry.BlockStone.DefaultState())

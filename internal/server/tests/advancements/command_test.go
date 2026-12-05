@@ -11,13 +11,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// outcome is what a command and the ticks after it put on the wire.
 type outcome struct {
 	updates []sentUpdate
 	chats   []protocol.Text
 }
 
-// run sends a command as the player and reads the next few ticks.
 func run(t *testing.T, srv *server.Server, c *servertest.Client, cmd string) outcome {
 	t.Helper()
 	c.ChatCommand(cmd)
@@ -38,8 +36,6 @@ func run(t *testing.T, srv *server.Server, c *servertest.Client, cmd string) out
 	return o
 }
 
-// key is the translation key of a chat line, looking inside the red wrapper
-// a refusal arrives in.
 func key(msg protocol.Text) string {
 	if msg.Translate == "" && len(msg.Extra) == 1 {
 		return msg.Extra[0].Translate
@@ -51,7 +47,6 @@ func isAnnouncement(msg protocol.Text) bool {
 	return strings.HasPrefix(key(msg), "chat.type.advancement.")
 }
 
-// feedback returns the chat lines that are not announcements.
 func (o outcome) feedback() []protocol.Text {
 	var out []protocol.Text
 	for _, m := range o.chats {
@@ -72,8 +67,6 @@ func (o outcome) announcements() []protocol.Text {
 	return out
 }
 
-// expectFeedback checks the command answered with exactly one line of the
-// given key and returns it; a refusal's line is the red wrapper's inner one.
 func (o outcome) expectFeedback(t *testing.T, want string) protocol.Text {
 	t.Helper()
 	fb := o.feedback()
@@ -100,11 +93,6 @@ func count(t protocol.Text) int64 {
 	return *t.Number
 }
 
-// TestGrantAndRevokeOnly grants the story root: the feedback names the
-// advancement and the player, the tab arrives with the root's criterion
-// obtained, and a completed advancement that announces is told in chat. A second grant has
-// nothing to change and is refused; a revoke takes the tab away again.
-// vanilla: AdvancementCommands.perform, PlayerAdvancements.award, revoke
 func TestGrantAndRevokeOnly(t *testing.T) {
 	t.Parallel()
 	srv, c := startOp(t)
@@ -118,7 +106,6 @@ func TestGrantAndRevokeOnly(t *testing.T) {
 		t.Fatalf("got %d Update Advancements, want 1", len(o.updates))
 	}
 	expectStoryRoot(t, o.updates[0])
-	// The root has announce_to_chat false.
 	if ann := o.announcements(); len(ann) != 0 {
 		t.Errorf("story/root was announced: %+v", ann)
 	}
@@ -147,9 +134,6 @@ func TestGrantAndRevokeOnly(t *testing.T) {
 	o.expectFeedback(t, "commands.advancement.revoke.one.to.one.failure")
 }
 
-// TestModesAndCriterion covers the modes around an advancement and the
-// one-criterion form.
-// vanilla: AdvancementCommands.getAdvancements, performCriterion
 func TestModesAndCriterion(t *testing.T) {
 	t.Parallel()
 	srv, c := startOp(t)
@@ -172,7 +156,6 @@ func TestModesAndCriterion(t *testing.T) {
 	o = run(t, srv, c, "advancement grant @s only minecraft:no_such/advancement")
 	o.expectFeedback(t, "advancement.advancementNotFound")
 
-	// Only mine_stone is still done, but feedback counts the whole selected subtree.
 	o = run(t, srv, c, "advancement revoke @s from minecraft:story/root")
 	fb = o.expectFeedback(t, "commands.advancement.revoke.many.to.one.success")
 	selected := 0

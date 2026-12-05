@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BeehiveBlockEntity.releaseOccupant, tickOccupants
 func TestPluginCancelledBeeReleaseKeepsOccupant(t *testing.T) {
 	t.Parallel()
 	attempts := 0

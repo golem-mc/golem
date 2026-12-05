@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestNoSaveEntitiesAreNotWritten saves a bobber, a leash knot and a
-// lightning bolt next to a snowball, and finds only the snowball in the
-// chunk's entity file.
-// vanilla: EntityType.noSave, Entity.shouldBeSaved
 func TestNoSaveEntitiesAreNotWritten(t *testing.T) {
 	t.Parallel()
 	_, level := restartAround(t, func(srv *server.Server) {

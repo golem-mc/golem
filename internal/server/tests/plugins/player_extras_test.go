@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vanilla: ClientboundSetTimePacket, ClientboundGameEventPacket
 func TestPluginPlayerTimeAndWeather(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Sky")
@@ -59,7 +58,6 @@ func TestPluginPlayerTimeAndWeather(t *testing.T) {
 	}
 }
 
-// vanilla: ServerStatsCounter, UserNameToIdResolver
 func TestPluginOfflineStatisticAndNameLookup(t *testing.T) {
 	t.Parallel()
 	srv, h, run, cs := statePlugin(t, "Leaver")
@@ -100,7 +98,6 @@ func TestPluginOfflinePlayers(t *testing.T) {
 	var h plugin.Server
 	srv := servertest.NewTestServerWithPlugins(t, cfg, []plugin.Registration{{Name: "offline", Plugin: &testPlugin{enable: func(s plugin.Server) error { h = s; return nil }}}})
 
-	// Empty server: nobody has played yet.
 	if got := h.OfflinePlayers(); len(got) != 0 {
 		t.Fatalf("empty server OfflinePlayers() = %d, want 0", len(got))
 	}
@@ -122,8 +119,6 @@ func TestPluginOfflinePlayers(t *testing.T) {
 	bob.Conn.Close()
 	bob.AwaitServed()
 
-	// Add a player data file with no usercache entry, plus non-player files
-	// that OfflinePlayers must ignore.
 	dataDir := filepath.Join(levelDir, "players", "data")
 	ghostID := uuid.MustParse("00000000-0000-0000-0000-000000000042")
 	for _, name := range []string{
@@ -141,7 +136,6 @@ func TestPluginOfflinePlayers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Call from an async goroutine to verify thread safety off the tick loop.
 	done := make(chan []plugin.OfflinePlayer, 1)
 	h.Scheduler().RunAsync(func() { done <- h.OfflinePlayers() })
 	got := <-done
@@ -185,7 +179,6 @@ func TestPluginOfflinePlayers(t *testing.T) {
 		}
 	}
 
-	// Alice rejoins while her .dat file is on disk: still one entry, now online.
 	alice2, _ := join("Alice")
 	defer alice2.Conn.Close()
 	got2 := h.OfflinePlayers()

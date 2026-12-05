@@ -17,7 +17,6 @@ const packLoudInstrument = `{
   "use_duration": 1.0
 }`
 
-// The classic wolf with its ambient sound replaced by the cat's.
 const packCatlikeWolf = `{
   "adult_sounds": {
     "ambient_sound": "minecraft:entity.cat.ambient",
@@ -39,12 +38,6 @@ const packCatlikeWolf = `{
   }
 }`
 
-// TestDataPackInstrumentAndSoundVariant: a pack adding test:loud to
-// minecraft:instrument and overriding wolf_sound_variant/classic makes a goat
-// horn with that instrument play the pack's sound, and a classic wolf speak
-// the pack's ambient sound.
-// Process-wide registry state, so the test is not parallel.
-// vanilla: InstrumentItem.play, Wolf.getSoundSet
 func TestDataPackInstrumentAndSoundVariant(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	cfg := servertest.MobTestConfig()

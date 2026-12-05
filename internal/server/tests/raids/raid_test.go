@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBadOmenInAVillageBecomesARaidOmen: standing by a bell, a bad omen turns
-// into a raid omen of the same level; elsewhere it stays.
-// vanilla: BadOmenMobEffect.applyEffectTick
 func TestBadOmenInAVillageBecomesARaidOmen(t *testing.T) {
 	t.Parallel()
 	srv, c, bell := village(t, rules.DifficultyNormal)
@@ -29,9 +26,6 @@ func TestBadOmenInAVillageBecomesARaidOmen(t *testing.T) {
 	_ = bell
 }
 
-// TestRaidIsLostWhenTheVillagersDie: with every villager dead their tickets
-// are released, the village is gone and the raid ends in loss.
-// vanilla: Raid.tick
 func TestRaidIsLostWhenTheVillagersDie(t *testing.T) {
 	t.Parallel()
 	srv, c, bell := bareBell(t, rules.DifficultyNormal)
@@ -47,15 +41,9 @@ func TestRaidIsLostWhenTheVillagersDie(t *testing.T) {
 	})
 }
 
-// TestARaidOmenStartsARaidAtTheVillage: when the raid omen runs out the raid
-// is made, centred on the village point, its level the omen's amplifier plus
-// one.
-// vanilla: RaidOmenMobEffect.applyEffectTick, Raids.createOrExtendRaid
 func TestARaidOmenStartsARaidAtTheVillage(t *testing.T) {
 	t.Parallel()
 	srv, c, bell := village(t, rules.DifficultyNormal)
-	// A bell no villager claimed, placed after the claim, must not pull the
-	// centre off the claimed one (vanilla averages only occupied POIs).
 	if !srv.SetBlock(bell[0], bell[1], bell[2]+4, registry.MustState("minecraft:bell", nil)) {
 		t.Fatalf("the unclaimed bell was not placed")
 	}
@@ -72,10 +60,6 @@ func TestARaidOmenStartsARaidAtTheVillage(t *testing.T) {
 	}
 }
 
-// TestTheFirstWaveComesAfterTheCountdown: after 300 ticks the first wave
-// stands up (pillagers, four and a bonus of up to two on normal), one of them
-// the banner-wearing captain, and the bar tells the player.
-// vanilla: Raid.tick, Raid.spawnGroup, Raid.setLeader
 func TestTheFirstWaveComesAfterTheCountdown(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := village(t, rules.DifficultyNormal)
@@ -119,7 +103,6 @@ func countKind(srv *server.Server, kind string) int {
 	return n
 }
 
-// raiderIDs are the ids of the overworld's raider mobs.
 func raiderIDs(srv *server.Server) []int32 {
 	var ids []int32
 	for _, m := range srv.Mobs() {
@@ -131,18 +114,12 @@ func raiderIDs(srv *server.Server) []int32 {
 	return ids
 }
 
-// killRaiders kills every raider through /kill, so their deaths reach the
-// raid before it next ticks.
-// vanilla: KillCommand, Raider.die
 func killRaiders(srv *server.Server) {
 	for _, kind := range []string{"pillager", "vindicator", "evoker", "ravager", "witch"} {
 		srv.RunLine("kill @e[type=minecraft:" + kind + "]")
 	}
 }
 
-// TestTheBarFollowsTheRaidersHealth: the bar starts full with the wave and
-// drops as raiders die.
-// vanilla: Raid.updateBossbar
 func TestTheBarFollowsTheRaidersHealth(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := village(t, rules.DifficultyNormal)
@@ -168,9 +145,6 @@ func TestTheBarFollowsTheRaidersHealth(t *testing.T) {
 	}
 }
 
-// TestTheNextWaveFollowsTheLastRaider: with the wave dead the countdown runs
-// again and the second wave stands up.
-// vanilla: Raid.tick
 func TestTheNextWaveFollowsTheLastRaider(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := village(t, rules.DifficultyNormal)
@@ -187,14 +161,10 @@ func TestTheNextWaveFollowsTheLastRaider(t *testing.T) {
 	}
 }
 
-// TestACompletedRaidIsWon: on easy a raid of three waves ends in victory when
-// the last raider is dead, and the bar says so.
-// vanilla: Raid.tick
 func TestACompletedRaidIsWon(t *testing.T) {
 	t.Parallel()
 	shooters := &shooterPlugin{}
 	srv, c, bell := bareBellWith(t, servertest.HostileTestConfig(), rules.DifficultyEasy, []plugin.Registration{{Name: "shooters", Plugin: shooters}})
-	// The villager claiming the bell can celebrate alongside the platform villagers.
 	villagers := []int32{spawnVillager(t, srv, bell)}
 	startRaid(t, c, srv, 0)
 	for wave := 1; wave <= 3; wave++ {
@@ -213,7 +183,6 @@ func TestACompletedRaidIsWon(t *testing.T) {
 	if got := srv.Raids()[0]; got.BarTitleKind != 1 {
 		t.Errorf("bar title kind = %d, want 1 (victory)", got.BarTitleKind)
 	}
-	// Keep the celebrants above the terrain and trees, with open sky.
 	y := bell[1] + 16
 	for x := bell[0] - 2; x <= bell[0]+2; x++ {
 		for z := bell[2] - 2; z <= bell[2]+2; z++ {
@@ -251,8 +220,6 @@ func TestACompletedRaidIsWon(t *testing.T) {
 	if !launched {
 		t.Fatal("no villager celebration rocket reached the client within 300 ticks")
 	}
-	// A listener identifies the celebrating villager as the rocket's shooter.
-	// vanilla: CelebrateVillagersSurvivedRaid.spawnFirework
 	shooters.mu.Lock()
 	defer shooters.mu.Unlock()
 	if len(shooters.shooters) == 0 || shooters.shooters[0] != protocol.EntityTypeVillager {
@@ -260,8 +227,6 @@ func TestACompletedRaidIsWon(t *testing.T) {
 	}
 }
 
-// TestAPeacefulWorldStopsTheRaid: switching to peaceful ends the raid.
-// vanilla: Raid.tick
 func TestAPeacefulWorldStopsTheRaid(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := village(t, rules.DifficultyNormal)
@@ -273,9 +238,6 @@ func TestAPeacefulWorldStopsTheRaid(t *testing.T) {
 	}
 }
 
-// TestTheRaidsRuleStopsRaids: with the raids rule off the raid is dropped and
-// no omen starts another.
-// vanilla: Raids.tick, Raids.createOrExtendRaid
 func TestTheRaidsRuleStopsRaids(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := village(t, rules.DifficultyNormal)
@@ -292,8 +254,6 @@ func TestTheRaidsRuleStopsRaids(t *testing.T) {
 	}
 }
 
-// TestRaidsAreSaved: a raid written to raids.dat comes back with its state.
-// vanilla: Raids.CODEC
 func TestRaidsAreSaved(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := village(t, rules.DifficultyNormal)
@@ -308,9 +268,6 @@ func TestRaidsAreSaved(t *testing.T) {
 	}
 }
 
-// TestNoRaidStartsInTheNether: a raid omen that runs out in the nether
-// starts no raid.
-// vanilla: Raids.createOrExtendRaid
 func TestNoRaidStartsInTheNether(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := bareBell(t, rules.DifficultyNormal)
@@ -348,10 +305,6 @@ func TestNoRaidStartsInTheNether(t *testing.T) {
 	}
 }
 
-// TestRaidersWalkTowardTheVillage: raiders spawned away from the village head
-// for the raid's centre. At the harness's simulation distance 4 the send view's neighbor
-// ring loads a fifth ring of chunks, where a wave would stand still.
-// vanilla: PathfindToRaidGoal, Raid.findRandomSpawnPos (isPositionEntityTicking)
 func TestRaidersWalkTowardTheVillage(t *testing.T) {
 	t.Parallel()
 	srv, c, bell := village(t, rules.DifficultyNormal)
@@ -361,9 +314,6 @@ func TestRaidersWalkTowardTheVillage(t *testing.T) {
 	wantRaidersCloser(t, srv, c, bell)
 }
 
-// TestACachedWavePositionLeavesWhenItStopsTicking: a position found while the
-// simulation distance was 5 is searched again once 4 leaves it outside.
-// vanilla: Raid.tick (isPositionEntityTicking on the cached position)
 func TestACachedWavePositionLeavesWhenItStopsTicking(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -377,7 +327,6 @@ func TestACachedWavePositionLeavesWhenItStopsTicking(t *testing.T) {
 	wantRaidersCloser(t, srv, c, bell)
 }
 
-// wantRaidersCloser fails unless the raiders walk toward the bell over 200 ticks.
 func wantRaidersCloser(t *testing.T, srv *server.Server, c *servertest.Client, bell [3]int32) {
 	t.Helper()
 	meanDist := func() float64 {

@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: TeleportTransition.createDefault, PlayerSpawnFinder.findSpawn
 func TestWorldSpawnRespawnKeepsRotation(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -27,8 +26,6 @@ func TestWorldSpawnRespawnKeepsRotation(t *testing.T) {
 			servertest.HoldTicks(t, srv)
 			srv.SetGameRuleValue("respawn_radius", 0)
 			if tc.flooded {
-				// The only candidate is water, so the search must fix up the
-				// suggested height instead of finding a solid surface.
 				if !srv.SetBlock(10, 64, 20, registry.BlockWater.DefaultState()) {
 					t.Fatal("could not flood the spawn column")
 				}

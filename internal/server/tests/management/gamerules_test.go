@@ -13,8 +13,6 @@ func ruleParam(key string, value any) []any {
 	return []any{map[string]any{"key": key, "value": value}}
 }
 
-// vanilla: GameRulesService, MinecraftGameRuleServiceImpl.updateGameRule,
-// JsonRpcNotificationService.onGameRuleChanged
 func TestGameRulesMethods(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.ManagementConfig(offline()))

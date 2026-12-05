@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestFireSpreadRadiusAroundPlayer checks the gate on lava lighting the
-// planks beside it: only a non-spectator player within the radius lets fire
-// appear.
-// vanilla: ServerLevel.canSpreadFireAround
 func TestFireSpreadRadiusAroundPlayer(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -33,8 +29,6 @@ func TestFireSpreadRadiusAroundPlayer(t *testing.T) {
 			srv.SetGameRuleValue("fire_spread_radius_around_player", 8)
 			srv.SetGameRuleValue("random_tick_speed", 1000)
 			srv.SetPlayerGameMode("Tester", tc.mode)
-			// A tick the join left running may have read the mode before it
-			// changed and the position after the move below.
 			servertest.RunTicks(t, srv, 1)
 
 			planks := servertest.BlockState(t, "minecraft:oak_planks")

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestEndPortalCarriesAStandToTheVanillaSpawnPoint: a non-player arrives at
-// END_SPAWN_POINT (y=50), a block above where a player lands.
-// vanilla: EndPortalBlock.getPortalDestination
 func TestEndPortalCarriesAStandToTheVanillaSpawnPoint(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)

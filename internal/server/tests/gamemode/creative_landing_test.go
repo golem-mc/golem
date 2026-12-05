@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestSpectatorToCreativeLandsNearGround switches a flying spectator to
-// creative over the flat world's stone: half a block up the Player Abilities
-// packet the switch sends has the flying bit clear, five blocks up it stays
-// set.
-// vanilla: ServerPlayerGameMode.changeGameModeForPlayer, isInRangeOfGround
 func TestSpectatorToCreativeLandsNearGround(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

@@ -11,15 +11,11 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestSayCommand broadcasts to the whole world in the say_command chat type,
-// the layout of which renders it the way a spoken line renders.
 func TestSayCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
-	// /say is a gamemaster's command, so the runner is listed as an
-	// operator.
 	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
 	c.ChatCommand("say hello world")
@@ -27,8 +23,6 @@ func TestSayCommand(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestMeCommand acts out an action in the emote_command chat type, which is
-// the layout that renders an action line.
 func TestMeCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -41,16 +35,11 @@ func TestMeCommand(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSayCommandResolvesSelector expands a selector in the message into the
-// display names of the players it names, the words around it kept, and an @
-// that is no selector left as typed. vanilla: MessageArgument.Message.toComponent
 func TestSayCommandResolvesSelector(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
-	// /say is a gamemaster's command, so the runner is listed as an
-	// operator.
 	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice"))
 
 	alice := connect().Join("Alice")
@@ -59,8 +48,6 @@ func TestSayCommandResolvesSelector(t *testing.T) {
 	alice.ExpectPlayerAdded("Bob")
 	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
 
-	// @a names both players in join order, as a comma-separated list of
-	// their display names.
 	alice.ChatCommand("say @a")
 	servertest.ExpectDisguisedChatComponent(t, alice, "minecraft:say_command", "Alice",
 		protocol.Text{Extra: []protocol.Text{{Extra: []protocol.Text{
@@ -69,7 +56,6 @@ func TestSayCommandResolvesSelector(t *testing.T) {
 			servertest.PlayerDisplayComponent("Bob"),
 		}}}}, "")
 
-	// @s is the runner; @Cmd is no selector letter, so it stays as typed.
 	alice.ChatCommand("say @s @Cmd hi")
 	servertest.ExpectDisguisedChatComponent(t, alice, "minecraft:say_command", "Alice",
 		protocol.Text{Extra: []protocol.Text{
@@ -81,9 +67,6 @@ func TestSayCommandResolvesSelector(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestSayCommandRefusesOverlongMessage checks a message argument is capped at
-// 256 characters, refused rather than broadcast whole.
-// vanilla: MessageArgument.Message.parseText
 func TestSayCommandRefusesOverlongMessage(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -93,16 +76,11 @@ func TestSayCommandRefusesOverlongMessage(t *testing.T) {
 
 	message := strings.Repeat("a", 257)
 	c.ChatCommand("say " + message)
-	// The over-length refusal carries no input, so it travels as its message
-	// alone, with no context line behind it.
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("argument.message.too_long", "257", "256"))
 	c.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlaySystemChat))
 	c.Disconnect()
 }
 
-// TestMessageSelectorsNeedPermission checks resolving a message selector
-// needs the gamemaster permission: below it the text is broadcast as typed,
-// the @ included. vanilla: MessageArgument.Message.toComponent
 func TestMessageSelectorsNeedPermission(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -116,18 +94,14 @@ func TestMessageSelectorsNeedPermission(t *testing.T) {
 	alice.ExpectPlayerAdded("Bob")
 	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
 
-	// /me needs no permission, but reading its selector does: @a stays.
 	alice.ChatCommand("me @a")
 	servertest.ExpectDisguisedChat(t, alice, "minecraft:emote_command", "Alice", "@a", "")
 	servertest.ExpectDisguisedChat(t, bob, "minecraft:emote_command", "Alice", "@a", "")
 
-	// The whisper keeps its message as typed for the same reason.
 	alice.ChatCommand("msg Bob @a")
 	servertest.ExpectDisguisedChat(t, bob, "minecraft:msg_command_incoming", "Alice", "@a", "")
 	servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_outgoing", "Alice", "@a", "Bob")
 
-	// The cap is checked before the selectors are read, so a runner below
-	// the permission is refused an over-long action all the same.
 	alice.ChatCommand("me " + strings.Repeat("a", 257))
 	alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("argument.message.too_long", "257", "256"))
 	alice.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlaySystemChat))
@@ -182,10 +156,6 @@ func TestMsgCommand(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestTeamMsgCommand sends a team message to the runner's team only: the
-// runner reads the outgoing form and a teammate the incoming one, both naming
-// the team, a player on no team is refused, and /tm reaches the same command.
-// vanilla: TeamMsgCommand
 func TestTeamMsgCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -217,7 +187,6 @@ func TestTeamMsgCommand(t *testing.T) {
 	servertest.ExpectDisguisedChatTo(t, bob, "minecraft:team_msg_command_outgoing", redBob, protocol.Text{Text: "got it"}, &red)
 	servertest.ExpectDisguisedChatTo(t, alice, "minecraft:team_msg_command_incoming", redBob, protocol.Text{Text: "got it"}, &red)
 
-	// Carol, on no team, saw neither: the next line she reads is a whisper.
 	alice.ChatCommand("msg Carol only you")
 	servertest.ExpectDisguisedChat(t, carol, "minecraft:msg_command_incoming", redAlice, "only you", "")
 	carol.ChatCommand("teammsg anyone?")
@@ -228,16 +197,12 @@ func TestTeamMsgCommand(t *testing.T) {
 	carol.Disconnect()
 }
 
-// TestSeedCommand names the seed the world was generated from. The seed the
-// test gives the world arrives in a level.dat written before the server
-// starts, the way a world that has one carries it.
 func TestSeedCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.LevelName = t.TempDir()
 
-	// A level.dat carrying the seed, which the world reads when it opens.
 	data, err := nbt.Encode("", nbt.Compound{"Data": nbt.Compound{
 		"WorldGenSettings": nbt.Compound{"seed": nbt.Long(12345)},
 	}})
@@ -248,8 +213,6 @@ func TestSeedCommand(t *testing.T) {
 		t.Fatalf("write level.dat: %v", err)
 	}
 
-	// /Seed is a gamemaster's command, so the runner is listed as an
-	// operator.
 	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
 	c.ChatCommand("seed")

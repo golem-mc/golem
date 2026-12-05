@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: Player.tryToStartFallFlying, stopFallFlying
 func TestPluginEntityToggleGlideEvent(t *testing.T) {
 	t.Parallel()
 	var seen []bool
@@ -37,7 +36,6 @@ func TestPluginEntityToggleGlideEvent(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.startRiding, ServerGamePacketListenerImpl.handlePlayerInput
 func TestPluginMountAndVehicleEvents(t *testing.T) {
 	t.Parallel()
 	var mounts, dismounts int
@@ -86,7 +84,6 @@ func TestPluginMountAndVehicleEvents(t *testing.T) {
 	}
 }
 
-// vanilla: BowItem.releaseUsing
 func TestPluginEntityShootBowEvent(t *testing.T) {
 	t.Parallel()
 	var got *plugin.EntityShootBowEvent
@@ -110,7 +107,6 @@ func TestPluginEntityShootBowEvent(t *testing.T) {
 	}
 }
 
-// vanilla: Wolf.mobInteract, TamableAnimal.tame
 func TestPluginEntityTameEvent(t *testing.T) {
 	t.Parallel()
 	var got *plugin.EntityTameEvent
@@ -140,7 +136,6 @@ func TestPluginEntityTameEvent(t *testing.T) {
 	}
 }
 
-// vanilla: FoodData.eat
 func TestPluginFoodLevelChangeOnEating(t *testing.T) {
 	t.Parallel()
 	var got *plugin.FoodLevelChangeEvent

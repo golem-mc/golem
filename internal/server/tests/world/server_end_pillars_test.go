@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 )
 
-// TestTheEndIsBuiltFromTheLevelSeed checks that the server hands its end
-// generator the level seed: on the harness's flat world with level-seed 1,
-// every pillar of the end's ring tops out where world's
-// TestEndPillarsTakeVanillasDeal pins seed 1's deal. The ring's shape itself
-// is world's to test.
 func TestTheEndIsBuiltFromTheLevelSeed(t *testing.T) {
 	t.Parallel()
 
@@ -22,8 +17,6 @@ func TestTheEndIsBuiltFromTheLevelSeed(t *testing.T) {
 	srv, _ := servertest.Start(t, cfg)
 
 	obsidian := servertest.MustState(t, "minecraft:obsidian", nil)
-	// The ten ring spots and seed 1's pillar tops, the bedrock cap's y.
-	// vanilla: EndSpikeFeature.SpikeCacheLoader.load
 	spots := [10][2]int32{
 		{42, 0}, {33, 24}, {12, 39}, {-13, 39}, {-34, 24},
 		{-42, -1}, {-34, -25}, {-13, -40}, {12, -40}, {33, -25},

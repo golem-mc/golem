@@ -14,15 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// blockIsSaved reports whether a world reopened from the same directory sees
-// the given block state at (x, y, z). It is how the auto-save tests check that
-// a change reached disk: a world loading the chunk reads it from the region
-// file, so if the change is there, the save happened. Acquire forces the chunk
-// to load — BlockAt alone returns air for any chunk that is not in memory,
-// which would hide whether it was saved or not. The world is opened directly
-// rather than through a second server, which would be stopped by the running
-// server's session lock; the flat generator is the harness's, so a chunk that
-// was never saved reads back as the ground it would generate.
 func blockIsSaved(t *testing.T, cfg *config.Config, x, y, z int32, want uint16) bool {
 	t.Helper()
 	w, err := world.NewWorld(cfg.LevelName, world.NewFlatGenerator())
@@ -36,7 +27,6 @@ func blockIsSaved(t *testing.T, cfg *config.Config, x, y, z int32, want uint16) 
 	return w.BlockAt(x, y, z) == want
 }
 
-// defaultAutoSaveTicks is config.Default's auto-save interval, in ticks.
 const defaultAutoSaveTicks = 6000
 
 func TestAutoSaveWrites(t *testing.T) {
@@ -90,10 +80,6 @@ func TestAutoSaveWrites(t *testing.T) {
 	}
 }
 
-// TestAutoSaveWritesOnlinePlayers checks that the periodic save writes an
-// online player's file as well as the chunks, so a crash after the interval
-// does not lose what they did since they joined. The client stays connected,
-// so the auto-save is the only save that can put the stack in the file.
 func TestAutoSaveWritesOnlinePlayers(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -128,8 +114,6 @@ func TestAutoSaveWritesOnlinePlayers(t *testing.T) {
 	c.Disconnect()
 }
 
-// readPlayerFileQuietly reads a saved player file without failing the test, so
-// a poll can tell a save that has not happened yet from one that has.
 func readPlayerFileQuietly(path string) (nbt.Compound, bool) {
 	root, _, err := servertest.ReadPlayerFileData(path)
 	if err != nil {
@@ -138,8 +122,6 @@ func readPlayerFileQuietly(path string) (nbt.Compound, bool) {
 	return root, true
 }
 
-// inventoryItemCount is how many of the named item a saved player's inventory
-// holds.
 func inventoryItemCount(root nbt.Compound, name string) int32 {
 	items, ok := nbt.Get[nbt.List](root, "Inventory")
 	if !ok {

@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// TestPluginBorderDamageBuffer checks a survival player one block past the
-// edge is hurt with buffer 0 and not with the default 5.
 func TestPluginBorderDamageBuffer(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.SurvivalTestConfig())
@@ -42,8 +40,6 @@ func TestPluginBorderDamageBuffer(t *testing.T) {
 	}
 }
 
-// TestPluginBorderWarningTime checks the packet and the save of the buffer
-// and the warning time.
 func TestPluginBorderWarningTime(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

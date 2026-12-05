@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: FlowingFluid.tick, LavaFluid.getSpreadDelay, LiquidBlock.onPlace, LevelChunkTicks.schedule
 func TestDeepeningLavaKeepsItsPlacementDelay(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -44,7 +43,6 @@ func TestDeepeningLavaKeepsItsPlacementDelay(t *testing.T) {
 			servertest.RunTicks(t, srv, 1)
 			assertLevel("2", 30)
 
-			// Strict removal leaves the test cell's existing booking alone.
 			servertest.Setblock(t, c, 7, 64, 8, "air strict")
 			servertest.RunTicks(t, srv, 29)
 			assertLevel("2", 59)

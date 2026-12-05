@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LiquidBlock.tryScheduleBubbleBlockColumn, BubbleColumnBlock.updateShape, ServerLevel.tickBlock
 func TestBubbleColumnUsesItsOwnScheduledCheck(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

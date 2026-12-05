@@ -25,7 +25,6 @@ func TestAnOmenEffectPlaysItsSoundOnlyWhenNewlyAdded(t *testing.T) {
 			t.Fatalf("no sound event for %s", name)
 		}
 		srv.GiveEffect("Actor", "minecraft:"+name, 1200, 0, false)
-		// The refresh is silent; the sentinel's update ends the read.
 		srv.GiveEffect("Actor", "minecraft:"+name, 1200, 0, false)
 		srv.GiveEffect("Actor", "minecraft:"+name, 1200, 1, false)
 		srv.GiveEffect("Actor", "minecraft:speed", 1200, int32(i), false)

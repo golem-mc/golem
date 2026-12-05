@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: PlayerAdvancements.award
 func TestPluginCriterionGrantCancel(t *testing.T) {
 	t.Parallel()
 	for _, cancel := range []bool{true, false} {

@@ -12,27 +12,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The fire, black-box: the block the flint and steel lights, the burns the
-// physics engine runs, and what reaches the wire. The timing tests stop the
-// main loop and drive the engine by hand against a pinned seed — the fire's
-// dice are seeded, so the same world and the same seed play out the same —
-// and the live-loop tests run with the world's seed pinned so the loop's own
-// dice are fixed too.
-
-// fireSeed is the seed the fire tests pin the engine's dice with.
 const fireSeed = 20260226
 
-// fireConfig is the block tests' configuration with the world's seed pinned,
-// which is what pins the fire dice a live-loop test runs on.
 func fireConfig() *config.Config {
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelSeed = "-12345"
 	return cfg
 }
 
-// driveFire stops the main loop and runs the given number of engine ticks by
-// hand, the dice pinned to fireSeed first. Every test that calls it arranges
-// its blocks before it and reads the world after it.
 func driveFire(t *testing.T, srv *server.Server, ticks int) {
 	t.Helper()
 	srv.StopTick()
@@ -40,8 +27,6 @@ func driveFire(t *testing.T, srv *server.Server, ticks int) {
 	srv.TickPhysics(ticks)
 }
 
-// setBlockCmd lays a block with /setblock, the way an operator would, and
-// waits for the update that says it landed.
 func setBlockCmd(t *testing.T, c *servertest.Client, x, y, z int32, block string) uint16 {
 	t.Helper()
 	c.ChatCommand("setblock " + strconv.FormatInt(int64(x), 10) + " " +
@@ -50,16 +35,12 @@ func setBlockCmd(t *testing.T, c *servertest.Client, x, y, z int32, block string
 	if !ok {
 		t.Fatalf("the registry has no minecraft:%s", block)
 	}
-	// The feedback first: the server tells the block update before it
-	// wakes the block's physics, and only the feedback comes after the
-	// wake, so a test that drives the physics next finds the block known.
 	servertest.AwaitCommandFeedback(t, c, "commands.setblock.success",
 		strconv.FormatInt(int64(x), 10), strconv.FormatInt(int64(y), 10), strconv.FormatInt(int64(z), 10))
 	servertest.AwaitBlockUpdateSoon(t, c, x, y, z, state)
 	return state
 }
 
-// fireAge reads the AGE property of a fire state, -1 for anything else.
 func fireAge(state uint16) int {
 	name, props, ok := registry.BlockStateName(state)
 	if !ok || name != "minecraft:fire" {
@@ -72,7 +53,6 @@ func fireAge(state uint16) int {
 	return age
 }
 
-// giveFlint puts a flint and steel in the player's hand.
 func giveFlint(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	flintID, ok := registry.ItemID("minecraft:flint_and_steel")
@@ -132,13 +112,6 @@ func TestFireBurnsOnTheServer(t *testing.T) {
 	}
 }
 
-// awaitBlockOtherThan reads packets until a Block Update for the position
-// carrying anything but the state given arrives or the timeout runs out,
-// stepping over the traffic the world makes around it. A burnt block's cell
-// can be told about more than once on its way — the flame that eats it and
-// the air that follows it — and the aging of a fire is not told at all, so
-// the check is for the burn having reached the wire, not for a particular
-// final state on it.
 func awaitBlockOtherThan(t *testing.T, srv *server.Server, c *servertest.Client, x, y, z int32, not uint16) {
 	t.Helper()
 	if c.ReadTicks(srv, 200, func(packetID int32, data []byte) bool {
@@ -155,9 +128,6 @@ func awaitBlockOtherThan(t *testing.T, srv *server.Server, c *servertest.Client,
 		x, y, z, not)
 }
 
-// TestFlintAndSteelLightsSoulFire checks the soul fire's lighting: the steel
-// struck above soul sand lights the soul fire, the flame that never ages and
-// never spreads.
 func TestFlintAndSteelLightsSoulFire(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Necromancer", servertest.OpsListing(t, "Necromancer"))
@@ -176,10 +146,6 @@ func TestFlintAndSteelLightsSoulFire(t *testing.T) {
 	}
 }
 
-// TestFireSetDownInsideAFrameLightsThePortal checks the onPlace half of the
-// portals: a fire that lands inside a complete obsidian frame — here by
-// /setblock, the way a spread or a burnt-in flame lands — fills the frame
-// with portal blocks, the way the vanilla placement's own portal check does.
 func TestFireSetDownInsideAFrameLightsThePortal(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Kindler", servertest.OpsListing(t, "Kindler"))
@@ -187,14 +153,10 @@ func TestFireSetDownInsideAFrameLightsThePortal(t *testing.T) {
 	_, portalX, _, _ := servertest.PortalStates(t)
 	servertest.BuildFrame(t, srv)
 
-	// The fire goes into the interior's corner, where no flint and steel
-	// check has run ahead of it.
 	x, y, z := int32(servertest.PortalInnerX0), int32(servertest.PortalFloorY), int32(servertest.PortalInnerZ)
 	xs, ys, zs := strconv.Itoa(int(x)), strconv.Itoa(int(y)), strconv.Itoa(int(z))
 	c.ChatCommand("setblock " + xs + " " + ys + " " + zs + " fire")
 	servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", xs, ys, zs)
-	// The flush reads the fire's cell once the placement's check has
-	// filled the frame, so the cell arrives as portal.
 	servertest.AwaitBlockUpdateSoon(t, c, x, y, z, portalX)
 	c.Settle()
 	for _, cell := range servertest.FrameInterior() {
@@ -205,9 +167,6 @@ func TestFireSetDownInsideAFrameLightsThePortal(t *testing.T) {
 	}
 }
 
-// TestFireLitBesidePlanksSpreadsOnTheLoop is the live-loop shape of the
-// burn: planks on three sides of a fire the steel lit are burnt away by the
-// main loop's own ticks, with nothing driven by hand.
 func TestFireLitBesidePlanksSpreadsOnTheLoop(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, fireConfig(), "Watchman", servertest.OpsListing(t, "Watchman"))
@@ -216,7 +175,6 @@ func TestFireLitBesidePlanksSpreadsOnTheLoop(t *testing.T) {
 	setBlockCmd(t, c, -1, 64, 3, "oak_planks")
 	setBlockCmd(t, c, -2, 65, 3, "oak_planks")
 	giveFlint(t, c)
-	// The steel struck on the stone in the planks' middle.
 	c.PlaceBlock(-2, 63, 3, protocol.FaceTop)
 	c.Settle()
 
@@ -224,9 +182,6 @@ func TestFireLitBesidePlanksSpreadsOnTheLoop(t *testing.T) {
 		t.Fatalf("the steel lit %d, want fire", got)
 	}
 
-	// The planks go: the loop's own dice burn them away in the end, and
-	// the test waits out the ticks that take, watching all three — the
-	// burn's dice pick a mouth, not a block.
 	servertest.HoldTicks(t, srv)
 	servertest.UntilTicks(t, srv, 900, "the planks stood the whole wait and were not burnt away", func() bool {
 		return srv.BlockAt(-3, 64, 3) != planks || srv.BlockAt(-1, 64, 3) != planks ||

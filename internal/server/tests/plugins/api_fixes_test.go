@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// vanilla: Entity.teleportTo
 func TestPluginTeleportCauseAndVerdict(t *testing.T) {
 	t.Parallel()
 	var causes []plugin.TeleportCause

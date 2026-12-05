@@ -13,14 +13,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mobDamage collects the mob EntityDamageEvents of one test. Its listener
-// reads the entity, which deadlocks when a lock is still held around it.
 type mobDamage struct {
 	events []plugin.EntityDamageEvent
 	cancel bool
 	set    float32
 	deaths int
-	// during runs inside the listener, with the locks released.
 	during func()
 }
 
@@ -47,8 +44,6 @@ func mobDamageScene(t *testing.T) (*server.Server, *servertest.Client, *mobDamag
 	return srv, c, d
 }
 
-// tickScene joins a player to a survival server with one plugin and makes
-// the test goroutine the tick goroutine, so a hurt it starts asks on-tick.
 func tickScene(t *testing.T, listen func(plugin.Server), setup ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.SurvivalTestConfig()
@@ -66,7 +61,6 @@ func tickScene(t *testing.T, listen func(plugin.Server), setup ...func(*server.S
 	return srv, c
 }
 
-// ticksUntil runs ticks here until cond holds.
 func ticksUntil(t *testing.T, srv *server.Server, what string, cond func() bool) {
 	t.Helper()
 	for range 10000 {
@@ -74,7 +68,6 @@ func ticksUntil(t *testing.T, srv *server.Server, what string, cond func() bool)
 			return
 		}
 		srv.RunTick()
-		// A connection goroutine's packet needs a moment between ticks.
 		time.Sleep(time.Millisecond)
 	}
 	t.Fatalf("no %s within 10000 ticks", what)
@@ -89,7 +82,6 @@ func mobHealth(t *testing.T, srv *server.Server, id int32) float64 {
 	return h
 }
 
-// vanilla: Player.attack, LivingEntity.hurtServer
 func TestPluginMobDamageMelee(t *testing.T) {
 	t.Parallel()
 	srv, c, d := mobDamageScene(t)
@@ -101,11 +93,9 @@ func TestPluginMobDamageMelee(t *testing.T) {
 	if got := d.events[0]; got.Source.Type != registry.DamageTypePlayerAttack || got.Source.Causing == nil {
 		t.Errorf("event = %v causing %v", got.Source.Type, got.Source.Causing)
 	}
-	// The connection goroutine lands the hurt once the listener is done.
 	ticksUntil(t, srv, "the health loss", func() bool { return mobHealth(t, srv, id) < 10 })
 }
 
-// vanilla: ServerExplosion.hurtEntities
 func TestPluginMobDamageExplosion(t *testing.T) {
 	t.Parallel()
 	srv, _, d := mobDamageScene(t)
@@ -119,8 +109,6 @@ func TestPluginMobDamageExplosion(t *testing.T) {
 	}
 }
 
-// A cancelled hurt leaves health and the hurt window as they were.
-// vanilla: LivingEntity.hurtServer
 func TestPluginMobDamageCancel(t *testing.T) {
 	t.Parallel()
 	srv, _, d := mobDamageScene(t)

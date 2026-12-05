@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vanilla: ServerBossEvent, CustomBossEvent, ClientboundBossEventPacket
 func TestPluginBossBars(t *testing.T) {
 	t.Parallel()
 	srv, host := pluginAdminServer(t)

@@ -15,10 +15,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// floodUntilKicked holds the loop and sends perSecond movement-flag packets
-// for each of up to seconds seconds of ticks, and reports whether a
-// Disconnect with the given translation key arrived. The rate limit checks
-// once a second on the loop's clock, so a second is twenty held ticks.
 func floodUntilKicked(t *testing.T, srv *server.Server, c *servertest.Client, perSecond, seconds int, key string) bool {
 	t.Helper()
 	servertest.HoldTicks(t, srv)
@@ -32,24 +28,15 @@ func floodUntilKicked(t *testing.T, srv *server.Server, c *servertest.Client, pe
 				return readKick(c, want.Bytes())
 			}
 		}
-		// Read up to the barrier, so the second's packets are counted
-		// before its ticks run.
 		if settleOrKick(c, want.Bytes()) {
 			return true
 		}
 		servertest.RunTicks(t, srv, 20)
 	}
-	// The last second's check ran in its last tick, and a kick in it is
-	// still unread.
 	return settleOrKick(c, want.Bytes())
 }
 
-// settleOrKick is settleUnanswered for a connection the server may close: it
-// reports whether the Disconnect with the reason came before the ping's
-// answer, or before the connection ended.
 func settleOrKick(c *servertest.Client, reason []byte) bool {
-	// A kicked connection may refuse the ping; its Disconnect is already
-	// queued to be read.
 	var ping protocol.Buffer
 	ping.PutI64(servertest.SettlePing)
 	_ = c.Conn.WritePacket(protocol.IDPlayPingRequest, ping.Bytes())
@@ -68,8 +55,6 @@ func settleOrKick(c *servertest.Client, reason []byte) bool {
 	}
 }
 
-// readKick reads a connection the server has closed and reports whether it
-// held the Disconnect with the reason.
 func readKick(c *servertest.Client, reason []byte) bool {
 	for {
 		id, data, err := c.ReadBy(time.Now().Add(servertest.ExpectTimeout))
@@ -89,8 +74,6 @@ func joinedClient(t *testing.T, cfg *config.Config) (*server.Server, *servertest
 	return srv, c
 }
 
-// TestRateLimitKicksAFloodingClient checks that rate-limit=50 disconnects a
-// client sending 200 packets a second with disconnect.exceeded_packet_rate.
 func TestRateLimitKicksAFloodingClient(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -101,8 +84,6 @@ func TestRateLimitKicksAFloodingClient(t *testing.T) {
 	}
 }
 
-// TestRateLimitSparesAQuietClient checks a client under the limit stays, and
-// that rate-limit=0 turns the limit off.
 func TestRateLimitSparesAQuietClient(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ limit, perSecond int }{
@@ -121,8 +102,6 @@ func TestRateLimitSparesAQuietClient(t *testing.T) {
 	}
 }
 
-// hasJoinedQuery logs in against a stub session server and returns the query
-// the server sent it.
 func hasJoinedQuery(t *testing.T, cfg *config.Config) url.Values {
 	t.Helper()
 	got := make(chan url.Values, 1)
@@ -152,8 +131,6 @@ func hasJoinedQuery(t *testing.T, cfg *config.Config) url.Values {
 	}
 }
 
-// TestSessionServerFailureReasons checks the Disconnect an online-mode login
-// gets from each way the session server can fail.
 func TestSessionServerFailureReasons(t *testing.T) {
 	tests := []struct {
 		name    string

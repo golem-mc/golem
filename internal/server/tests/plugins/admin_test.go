@@ -42,7 +42,6 @@ func pluginLoginRefusal(t *testing.T, srv *server.Server, name, contains string)
 	c.Disconnect()
 }
 
-// vanilla: BanPlayerCommands.banPlayers, BanIpCommands.banIp, PlayerList.canPlayerLogin
 func TestPluginBans(t *testing.T) {
 	t.Parallel()
 	srv, host := pluginAdminServer(t)
@@ -50,7 +49,6 @@ func TestPluginBans(t *testing.T) {
 	id := protocol.OfflineUUID("Banned").String()
 	expires := time.Now().Add(time.Hour).Truncate(time.Second)
 	host.Bans().Ban(id, "plugin reason", expires, "plugin source")
-	// Ban only records: the plugin kicks with its own message.
 	p, _ := host.PlayerNamed("Banned")
 	p.Kick(plugin.Plain("bye"))
 	if got := c.ExpectPlay(protocol.IDPlayDisconnect); !bytes.Contains(got, []byte("bye")) {
@@ -93,7 +91,6 @@ func TestPluginBans(t *testing.T) {
 	pluginJoin(t, srv, "Other")
 }
 
-// vanilla: WhitelistCommand, MinecraftServer.kickUnlistedPlayers, PlayerList.op/deop
 func TestPluginWhitelistAndOps(t *testing.T) {
 	t.Parallel()
 	srv, host := pluginAdminServer(t)
@@ -147,8 +144,6 @@ func TestPluginWhitelistAndOps(t *testing.T) {
 	pluginLoginRefusal(t, srv, "NoBypass", "multiplayer.disconnect.server_full")
 }
 
-// vanilla: ServerAdvancementManager.get, AdvancementNode.parent
-// Not parallel: advancement.Current is process-global and every server start replaces it.
 func TestPluginAdvancementLookup(t *testing.T) {
 	var host plugin.Server
 	cfg := servertest.BlockTestConfig()
@@ -184,7 +179,6 @@ func TestPluginAdvancementLookup(t *testing.T) {
 	}
 }
 
-// vanilla: PackRepository.getAvailablePacks, PackRepository.getSelectedPacks, DataPackCommand
 func TestPluginDataPacks(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server

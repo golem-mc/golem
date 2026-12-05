@@ -63,8 +63,6 @@ func TestPlayerJoins(t *testing.T) {
 	c.WatchBook = true
 	c.Configure()
 
-	// Login (play) describes the world the player is joining: the three
-	// dimensions this server runs, the overworld first.
 	r := protocol.NewReader(c.Expect(protocol.IDPlayLogin))
 	entityID := r.ReadI32()
 	r.ReadBool() // hardcore
@@ -83,9 +81,6 @@ func TestPlayerJoins(t *testing.T) {
 		t.Error("entity ID = 0, want a real entity ID")
 	}
 
-	// The world's difficulty comes next, before anything about the player
-	// themselves: easy, which is what a vanilla server.properties starts
-	// with and what a world this server creates carries.
 	r = protocol.NewReader(c.Expect(protocol.IDPlayDifficulty))
 	if got := r.ReadU8(); got != 1 {
 		t.Errorf("difficulty = %d, want 1 (easy)", got)
@@ -94,16 +89,11 @@ func TestPlayerJoins(t *testing.T) {
 		t.Error("difficulty is locked, want it free")
 	}
 
-	// A player joins in survival, the default of server.properties: nothing
-	// about them can fly, and they have everything to lose.
 	r = protocol.NewReader(c.Expect(protocol.IDPlayAbilities))
 	if got := r.ReadI8(); got != 0 {
 		t.Errorf("abilities flags = %#02x, want 0 (survival)", got)
 	}
 
-	// The hotbar selection goes out before there is anything to select, which
-	// is where the vanilla server sends it, and the experience beside it:
-	// an empty bar, level nought and no total, for a player who has none.
 	if got := protocol.NewReader(c.Expect(protocol.IDPlayHeldItem)).ReadVarInt(); got != 0 {
 		t.Errorf("held hotbar slot = %d, want 0", got)
 	}
@@ -121,9 +111,6 @@ func TestPlayerJoins(t *testing.T) {
 		t.Fatalf("set experience: %v", err)
 	}
 
-	// What the recipe book is made of comes next, before anything about the
-	// player: the nine item groups its filters test against and the
-	// stonecutter's recipes, both as the vanilla server sends them.
 	andesite, ok := registry.ItemID("minecraft:andesite")
 	if !ok {
 		t.Fatal("no andesite in the item registry")
@@ -152,8 +139,6 @@ func TestPlayerJoins(t *testing.T) {
 	if cuts != 351 {
 		t.Errorf("stonecutter recipes = %d, want 351", cuts)
 	}
-	// The first cut is andesite's: one input item, and a stack of two slabs
-	// as an item stack display whose component patch carries nothing.
 	if got := r.ReadVarInt(); got != 2 {
 		t.Errorf("first stonecutter input set type = %d, want 2 (one item)", got)
 	}
@@ -175,8 +160,6 @@ func TestPlayerJoins(t *testing.T) {
 	if got := r.ReadVarInt(); got != 0 {
 		t.Errorf("first stonecutter result removed components = %d, want none", got)
 	}
-	// The rest of the cuts read the same shape, so the whole packet is
-	// accounted for by the time the next packet is expected.
 	for range cuts - 1 {
 		r.ReadVarInt() // the input set's type
 		r.ReadVarInt() // the input item
@@ -191,10 +174,6 @@ func TestPlayerJoins(t *testing.T) {
 		t.Errorf("update recipes has %d bytes left over", got)
 	}
 
-	// The permission level the player holds rides in as an entity event, one
-	// of the statuses that are a player's alone. With no ops.json the server
-	// has no operators: the joining player holds level 0, and 24 is that
-	// level's status.
 	r = protocol.NewReader(c.Expect(protocol.IDPlayEntityEvent))
 	if got := r.ReadI32(); got != entityID {
 		t.Errorf("entity event for %d, want %d", got, entityID)
@@ -205,8 +184,6 @@ func TestPlayerJoins(t *testing.T) {
 
 	c.Expect(protocol.IDPlayCommands)
 
-	// The recipe book's settings come with the command tree: every switch a
-	// new player has not touched sits at off.
 	r = protocol.NewReader(c.Expect(protocol.IDPlayRecipeBookSettings))
 	for i := range 8 {
 		if got := r.ReadBool(); got {
@@ -220,10 +197,6 @@ func TestPlayerJoins(t *testing.T) {
 		t.Errorf("recipe book settings has %d bytes left over", got)
 	}
 
-	// The one recipe a new player knows is the crafting table: shaped two by
-	// two of the planks tag, with the table both as its result and as the
-	// station it is made at, and the same four squares as its crafting
-	// requirements.
 	craftingTable, ok := registry.ItemID("minecraft:crafting_table")
 	if !ok {
 		t.Fatal("no crafting_table in the item registry")
@@ -311,13 +284,8 @@ func TestPlayerJoins(t *testing.T) {
 		t.Errorf("recipe book add has %d bytes left over", got)
 	}
 
-	// The player is put where the server thinks they are before anyone else
-	// is told about them.
-	// The harness accepts the teleport as it reads it.
 	c.Expect(protocol.IDPlaySyncPosition)
 
-	// What the server calls itself comes with the teleport: the MOTD the
-	// server list showed, and no icon, since there is no server-icon.png.
 	var wantServerData protocol.Buffer
 	wantServerData.PutText(protocol.Text{Text: cfg.MOTD})
 	wantServerData.PutBool(false) // no icon
@@ -325,7 +293,6 @@ func TestPlayerJoins(t *testing.T) {
 		t.Errorf("server data = % X, want % X", data, wantServerData.Bytes())
 	}
 
-	// The player shows up on their own tab list, themselves first.
 	info := protocol.NewReader(c.Expect(protocol.IDPlayPlayerInfoUpdate))
 	info.ReadU8() // actions
 	if got := info.ReadVarInt(); got != 1 {
@@ -335,9 +302,6 @@ func TestPlayerJoins(t *testing.T) {
 		t.Errorf("player info UUID = %s, want %s", got, playerUUID)
 	}
 
-	// The client is told what its own player looks like, even though it made
-	// that body itself: the skin layers it asked for are what it draws itself
-	// with in third person, and it has to hear them back from the server.
 	own := c.ExpectMetadata()
 	if own.EntityID != entityID {
 		t.Errorf("own metadata is for entity %d, want %d", own.EntityID, entityID)
@@ -346,8 +310,6 @@ func TestPlayerJoins(t *testing.T) {
 		t.Errorf("own skin parts = %#02x, want 0x7F", own.SkinParts)
 	}
 
-	// Then the attributes it starts from: the three a vanilla server sends,
-	// the armour absent until equipment puts a modifier on.
 	c.SeePlayerAttributes = true
 	attrID, attrs := servertest.ReadAttributes(t, c.Expect(protocol.IDPlayUpdateAttributes))
 	if attrID != entityID {
@@ -364,9 +326,6 @@ func TestPlayerJoins(t *testing.T) {
 		}
 	}
 
-	// The clock and the world spawn follow the tab list, with the border
-	// between the two, then the game event that starts the wait for chunks, the
-	// pace of the world's clock, and the chunk stream.
 	r = protocol.NewReader(c.Expect(protocol.IDPlayInitializeBorder))
 	if got := r.ReadF64(); got != 0 {
 		t.Errorf("border centre X = %v, want 0", got)
@@ -401,8 +360,6 @@ func TestPlayerJoins(t *testing.T) {
 
 	c.Expect(protocol.IDPlayUpdateTime)
 	c.Expect(protocol.IDPlaySpawnPosition)
-	// The first health sync can land anywhere in the join on a loaded
-	// machine; keep it for the health check below.
 	var earlyHealth []byte
 	for {
 		id, data, err := c.Read()
@@ -421,8 +378,6 @@ func TestPlayerJoins(t *testing.T) {
 		}
 	}
 
-	// The world's clock runs at the twenty ticks a second the server does
-	// and is never frozen, and the step count it carries with it is zero.
 	r = protocol.NewReader(c.Expect(protocol.IDPlayTickingState))
 	if got := r.ReadF32(); got != 20 {
 		t.Errorf("tick rate = %v, want 20", got)
@@ -434,11 +389,6 @@ func TestPlayerJoins(t *testing.T) {
 		t.Errorf("tick steps = %d, want 0", got)
 	}
 
-	// The inventory window and the health go out with the join, ahead of
-	// the chunk stream: a client that has begun to see chunks has left its
-	// loading screen, so they cannot wait for the world to arrive. A new
-	// player carries nothing but a full window is still sent, and a new
-	// player is full of health, food and the saturation a spawn grants.
 	content := protocol.NewReader(c.Expect(protocol.IDPlayContainerContent))
 	if got := content.ReadVarInt(); got != 0 {
 		t.Errorf("window ID = %d, want 0 (the player's own inventory)", got)
@@ -474,10 +424,6 @@ func TestPlayerJoins(t *testing.T) {
 	expectPastHealth(t, c, protocol.IDPlayCenterChunk)
 	expectPastHealth(t, c, protocol.IDPlayChunkBatchStart)
 
-	// The chunks that follow, which the client asked a render distance of
-	// four for, so it got a 9x9 area of them - in batches the client's
-	// acknowledgements pace, none bigger than the nine chunks per tick
-	// the server opens at.
 	var chunks int32
 	for packetID, _ := range c.Packets(servertest.JoinTimeout) {
 		if servertest.TimeSync.Has(packetID) {
@@ -485,7 +431,6 @@ func TestPlayerJoins(t *testing.T) {
 		}
 		switch packetID {
 		case protocol.IDPlayChunkBatchStart:
-			// Each batch of the stream opens with one.
 		case protocol.IDPlayChunkBatchFinished:
 		case protocol.IDPlayChunkData:
 			chunks++
@@ -505,16 +450,6 @@ func TestPlayerJoins(t *testing.T) {
 	}
 }
 
-// TestJoinSendsInventoryAndHealthAheadOfTheChunks checks that the join's
-// container content and health packets go out ahead of the chunk stream —
-// the inventory in the join run, the health on the player's first tick,
-// both before the first chunk batch. The client leaves its loading screen
-// as the chunks begin to arrive, so a join that held them back for the
-// first chunk would stand a player in the world with an empty hotbar and
-// a full bar of health.
-//
-// This join's first chunk is held back: the packets must not wait behind
-// it.
 func TestJoinSendsInventoryAndHealthAheadOfTheChunks(t *testing.T) {
 	t.Parallel()
 	var releaseChunks func()
@@ -529,9 +464,6 @@ func TestJoinSendsInventoryAndHealthAheadOfTheChunks(t *testing.T) {
 	c.Expect(protocol.IDPlayTickingState)
 	c.Expect(protocol.IDPlayTickingStep)
 
-	// With the first chunk still held back, the window and the health
-	// arrive ahead of the chunk stream rather than behind its first
-	// packet.
 	content := protocol.NewReader(c.Expect(protocol.IDPlayContainerContent))
 	if got := content.ReadVarInt(); got != 0 {
 		t.Errorf("window ID = %d, want 0 (the player's own inventory)", got)
@@ -557,13 +489,9 @@ func TestJoinSendsInventoryAndHealthAheadOfTheChunks(t *testing.T) {
 		t.Errorf("saturation = %v, want 5", got)
 	}
 
-	// The held back chunk is the first of the batch that has begun.
 	expectPastHealth(t, c, protocol.IDPlayCenterChunk)
 	expectPastHealth(t, c, protocol.IDPlayChunkBatchStart)
 
-	// The ground may arrive now: a nine-by-nine area for the render
-	// distance of four the client asked for, in batches the client's
-	// acknowledgements pace.
 	releaseChunks()
 	var chunks int32
 	finished := false
@@ -573,7 +501,6 @@ func TestJoinSendsInventoryAndHealthAheadOfTheChunks(t *testing.T) {
 		}
 		switch packetID {
 		case protocol.IDPlayChunkBatchStart:
-			// Each batch of the stream opens with one.
 		case protocol.IDPlayChunkBatchFinished:
 			finished = true
 		case protocol.IDPlayChunkData:
@@ -593,9 +520,6 @@ func TestJoinSendsInventoryAndHealthAheadOfTheChunks(t *testing.T) {
 	}
 }
 
-// TestLoginRejectsOtherProtocolVersion checks the version mismatch kick: a
-// client below protocol 754 is told it is outdated, a newer one is called
-// incompatible, and both name this server's version.
 func TestLoginRejectsOtherProtocolVersion(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -627,9 +551,6 @@ func TestLoginRejectsOtherProtocolVersion(t *testing.T) {
 	}
 }
 
-// TestTransferIntentRefusedWhenTransfersOff checks the handshake's Transfer
-// intent is refused while accepts-transfers is off, which is the default: the
-// client gets the transfers_disabled login Disconnect instead of a login.
 func TestTransferIntentRefusedWhenTransfersOff(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -649,9 +570,6 @@ func TestTransferIntentRefusedWhenTransfersOff(t *testing.T) {
 	}
 }
 
-// TestTransferredClientGetsNoServerData checks Server Data is left out of the
-// join of a client that arrived on the Transfer intent and still sent to one
-// that logged in normally.
 func TestTransferredClientGetsNoServerData(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -685,11 +603,6 @@ func TestTransferredClientGetsNoServerData(t *testing.T) {
 	}
 }
 
-// TestConfigurationSendsTheBugReportLink checks what bug-report-link names:
-// with it set, the client receives one Server Links packet during
-// configuration — a single entry of the built-in bug_report kind with the
-// URL — ahead of Finish Configuration, right behind the brand where a
-// vanilla server puts it.
 func TestConfigurationSendsTheBugReportLink(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -699,7 +612,6 @@ func TestConfigurationSendsTheBugReportLink(t *testing.T) {
 	_, c := servertest.Dial(t, cfg)
 	c.Login("Testificate")
 
-	// Brand, links, then the Known Packs request.
 	c.Expect(protocol.IDConfigPluginMessage)
 	data := c.Expect(protocol.IDConfigServerLinks)
 	c.Expect(protocol.IDKnownPacks)
@@ -721,8 +633,6 @@ func TestConfigurationSendsTheBugReportLink(t *testing.T) {
 		t.Errorf("server links leftover=%d err=%v", r.Remaining(), r.Err())
 	}
 
-	// The phase carries on to Finish Configuration, with no second links
-	// packet in it.
 	c.Send(protocol.IDKnownPacksIn, func(b *protocol.Buffer) {
 		b.PutVarInt(1)
 		b.PutString("minecraft")
@@ -790,9 +700,6 @@ func TestStatusEnforcesSecureChat(t *testing.T) {
 	}
 }
 
-// TestLoginStallGetsSlowLoginDisconnect checks a client that sends Login Start
-// and then stalls is disconnected with slow_login once the login deadline
-// passes.
 func TestLoginStallGetsSlowLoginDisconnect(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -819,9 +726,6 @@ func TestLoginStallGetsSlowLoginDisconnect(t *testing.T) {
 	}
 }
 
-// expectPastHealth reads up to the packet id, stepping over health syncs and
-// time updates: both ride the tick loop, so either can fall between the
-// window and the chunk stream of a join.
 func expectPastHealth(t *testing.T, c *servertest.Client, id int32) {
 	t.Helper()
 	for {

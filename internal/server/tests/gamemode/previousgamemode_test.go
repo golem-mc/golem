@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestRespawnCarriesPreviousGameMode checks that the Respawn after a dimension
-// change names survival as the previous mode of a player who switched to
-// creative.
 func TestRespawnCarriesPreviousGameMode(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

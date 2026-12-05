@@ -9,15 +9,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The straw bed reads gameplay/straw_bed_rule: DESTROY_ON_LEAVE in the
-// overworld (sleep by night, no spawn point, gone on waking) and
-// DESTROY_ON_USE in the nether (gone on the click, no explosion).
-// vanilla: StrawBedBlock, AbstractBedBlock.useWithoutItem, BedRule
-
 const strawBreak = "minecraft:block.straw_bed.break_leave"
 
-// awaitStrawBreak reads until the straw bed's break sound and returns where
-// it played, in the wire's eighths, failing unless it is a block sound.
 func awaitStrawBreak(t *testing.T, c *servertest.Client) (x, y, z int32) {
 	t.Helper()
 	for id, data := range c.Packets(servertest.ExpectTimeout) {
@@ -65,7 +58,6 @@ func TestSleepingPlayerSpawnsAtBedHeight(t *testing.T) {
 				t.Fatal("the bed did not put the player to sleep")
 			}
 
-			// A new viewer receives the absolute position in Spawn Entity.
 			servertest.ReleaseTicks(t, srv)
 			watcher := servertest.DialServer(t, srv).JoinKeeping("Watcher")
 			if !watcher.ReadTicks(srv, 5, func(id int32, data []byte) bool {
@@ -87,10 +79,6 @@ func TestSleepingPlayerSpawnsAtBedHeight(t *testing.T) {
 	}
 }
 
-// TestAStrawBedSleepsWithoutASpawnAndBreaksOnWaking sleeps in an overworld
-// straw bed at night: the sleep starts, no spawn point is set, the straw bed
-// stat counts it and slept_in_bed does not fire, and the wake takes both
-// halves with the break sound.
 func TestAStrawBedSleepsWithoutASpawnAndBreaksOnWaking(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.NoTimeSync)
@@ -138,7 +126,6 @@ func TestAStrawBedSleepsWithoutASpawnAndBreaksOnWaking(t *testing.T) {
 		t.Errorf("the break sound played at eighths (%d,%d,%d), want the head's centre", x, y, z)
 	}
 	c.Settle()
-	// The foot goes through destroyBlock: particles only, no second sound.
 	if !footEvents[protocol.WorldEventDestroyBlockParticles] || footEvents[protocol.WorldEventBlockBreak] {
 		t.Errorf("foot level events = %v, want only 2014", footEvents)
 	}

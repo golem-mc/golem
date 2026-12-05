@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pickupCase is a block an empty bucket can take something from, the block
-// it leaves behind and the bucket it fills.
 type pickupCase struct {
 	name   string
 	before uint16
@@ -33,10 +31,6 @@ func pickupCases(t *testing.T) []pickupCase {
 	}
 }
 
-// TestADispenserEmptyBucketPicksUpWhatItFaces: the empty bucket takes
-// waterlogged water, a bubble column's water or powder snow from the cell
-// the face opens onto and leaves the matching filled bucket.
-// vanilla: DispenseItemBehavior (Items.BUCKET), BucketPickup.pickupBlock
 func TestADispenserEmptyBucketPicksUpWhatItFaces(t *testing.T) {
 	t.Parallel()
 	for _, tc := range pickupCases(t) {
@@ -69,8 +63,6 @@ func TestADispenserEmptyBucketPicksUpWhatItFaces(t *testing.T) {
 	}
 }
 
-// TestAPlayerEmptyBucketPicksUpWhatItAimsAt: the same pickups on Use Item.
-// vanilla: BucketItem.use, BucketPickup.pickupBlock
 func TestAPlayerEmptyBucketPicksUpWhatItAimsAt(t *testing.T) {
 	t.Parallel()
 	for _, tc := range pickupCases(t) {

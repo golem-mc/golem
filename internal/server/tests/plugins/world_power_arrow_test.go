@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPluginWorldPower checks World.Power reads the signal a lever feeds the
-// sponge it is attached to.
-// vanilla: Level.getBestNeighborSignal
 func TestPluginWorldPower(t *testing.T) {
 	t.Parallel()
 	srv, h, run := worldPlugin(t, servertest.BlockTestConfig())
@@ -37,9 +34,6 @@ func TestPluginWorldPower(t *testing.T) {
 	}
 }
 
-// TestPluginArrowPotion checks a crossbow-shot tipped arrow reports its
-// potion and a plain one does not.
-// vanilla: Arrow.getPotionContents
 func TestPluginArrowPotion(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// spawnInfo is the common spawn info Login (play) and Respawn share, from the
-// hashed seed through the death location.
 type spawnInfo struct {
 	seed                   int64
 	gameMode               uint8
@@ -19,8 +17,6 @@ type spawnInfo struct {
 	deathX, deathY, deathZ int32
 }
 
-// readSpawnInfo reads the fields after the dimension name, whose offset the
-// caller has already skipped past.
 func readSpawnInfo(t *testing.T, r *protocol.Reader) spawnInfo {
 	t.Helper()
 	var s spawnInfo
@@ -66,8 +62,6 @@ func respawnSpawnInfo(t *testing.T, data []byte) spawnInfo {
 	return readSpawnInfo(t, r)
 }
 
-// TestLoginSendsTheObfuscatedSeed checks the hashed seed against a value
-// computed from vanilla's sha256-based BiomeManager.obfuscateSeed for seed 12345.
 func TestLoginSendsTheObfuscatedSeed(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -84,10 +78,6 @@ func TestLoginSendsTheObfuscatedSeed(t *testing.T) {
 	}
 }
 
-// TestPreviousGameModeAndDeathLocationReachRespawnAndTheFile checks that a
-// mode switch sets the previous game mode, a death sets the last death
-// location, both ride the Respawn packet and the player file, and a rejoin
-// sends them in Login (play).
 func TestPreviousGameModeAndDeathLocationReachRespawnAndTheFile(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// survivalPlugin is a plugin server with a joined survival player named
-// Walker standing in the loaded chunk.
 func survivalPlugin(t *testing.T) (*server.Server, plugin.Server, *servertest.Client, func(func())) {
 	t.Helper()
 	var host plugin.Server

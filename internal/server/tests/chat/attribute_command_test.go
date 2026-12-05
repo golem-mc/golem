@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// movementSpeedID is minecraft:movement_speed in the attribute registry.
 const movementSpeedID = 26
 
 func attributeName(path string) protocol.Text {
@@ -23,8 +22,6 @@ func attributeRunner(t *testing.T) *servertest.Client {
 	return c
 }
 
-// TestAttributeBaseSetSendsUpdateAttributes sets a base, which the client is
-// told of, reads it back and resets it.
 func TestAttributeBaseSetSendsUpdateAttributes(t *testing.T) {
 	t.Parallel()
 	c := attributeRunner(t)
@@ -47,9 +44,6 @@ func TestAttributeBaseSetSendsUpdateAttributes(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestAttributeModifiers adds a modifier, which the client is told of and
-// which changes the value, refuses a second of the same ID, reads it and
-// removes it.
 func TestAttributeModifiers(t *testing.T) {
 	t.Parallel()
 	c := attributeRunner(t)
@@ -76,7 +70,6 @@ func TestAttributeModifiers(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestAttributeRefusals refuses an attribute a player does not carry.
 func TestAttributeRefusals(t *testing.T) {
 	t.Parallel()
 	c := attributeRunner(t)
@@ -85,8 +78,6 @@ func TestAttributeRefusals(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestAttributeScaleAndStore scales a read and stores it: the result of a
-// get is the value times the scale, truncated to an int.
 func TestAttributeScaleAndStore(t *testing.T) {
 	t.Parallel()
 	c := attributeRunner(t)
@@ -101,7 +92,6 @@ func TestAttributeScaleAndStore(t *testing.T) {
 	one := int64(1)
 	c.ExpectCommandFeedbackText("commands.execute.conditional.pass_count", protocol.Text{Number: &one})
 
-	// A smaller scale truncates: 0.25 * 10 is 2.
 	c.ChatCommand("execute store result storage test:r y int 1 run attribute @s movement_speed get 10")
 	c.ExpectCommandFeedbackText("commands.attribute.value.get.success", speed, who, protocol.Text{Text: "0.25"})
 	c.ChatCommand("execute if data storage test:r {y:2}")

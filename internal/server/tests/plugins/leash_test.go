@@ -68,7 +68,6 @@ func TestPluginPlayerLeashEntityEvent(t *testing.T) {
 	}
 }
 
-// vanilla: LeashFenceKnotEntity.interact, Entity.interact
 func TestPluginPlayerLeashKnotAndMobTransfer(t *testing.T) {
 	t.Parallel()
 	asked, cancel := 0, false
@@ -90,7 +89,6 @@ func TestPluginPlayerLeashKnotAndMobTransfer(t *testing.T) {
 	srv.SetMobLeashHolder(cow1, c.PlayerEntityID)
 	c.Settle()
 
-	// Tie cow1 onto the fence to create a knot.
 	c.UseBlock(2, 64, 0)
 	fired(t, srv, c, "tie cow1 to fence", &asked, 1)
 	knotID, ok := srv.MobLeashHolder(cow1)
@@ -98,7 +96,6 @@ func TestPluginPlayerLeashKnotAndMobTransfer(t *testing.T) {
 		t.Fatalf("cow1 not on knot: holder %d", knotID)
 	}
 
-	// Lead cow2 and click the knot: cancel keeps cow2 on player, allow moves it to knot.
 	srv.SetMobLeashHolder(cow2, c.PlayerEntityID)
 	cancel = true
 	c.UseOn(knotID)
@@ -113,7 +110,6 @@ func TestPluginPlayerLeashKnotAndMobTransfer(t *testing.T) {
 		t.Fatalf("allowed knot tie: cow2 holder %d, event holder %d, want %d", h, last.Holder.ID(), knotID)
 	}
 
-	// Click the knot with no led mobs (take-back): cancel leaves both on knot, allow moves them to player.
 	cancel = true
 	c.UseOn(knotID)
 	fired(t, srv, c, "knot takeback cancel", &asked, 5)
@@ -127,7 +123,6 @@ func TestPluginPlayerLeashKnotAndMobTransfer(t *testing.T) {
 		t.Fatalf("allowed take-back: cow1 holder %d, want %d", h, c.PlayerEntityID)
 	}
 
-	// Sneak-click cow3 to transfer led mobs onto cow3: cancel keeps cow1 on player, allow ties to cow3.
 	srv.GiveSlot("Miner", player.HotbarSlot, protocol.ItemStack{})
 	c.Settle()
 	cancel = true

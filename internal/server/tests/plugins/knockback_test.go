@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ServerExplosion.explode, WindCharge
 func TestPluginEntityKnockbackEvent(t *testing.T) {
 	t.Parallel()
 	asked, cancel := 0, true
@@ -39,7 +38,6 @@ func TestPluginEntityKnockbackEvent(t *testing.T) {
 	}
 }
 
-// vanilla: ServerExplosion.explode, Mob.PushByBlast
 func TestPluginEntityKnockbackMobBlast(t *testing.T) {
 	t.Parallel()
 	asked, cancel := 0, true
@@ -70,7 +68,6 @@ func TestPluginEntityKnockbackMobBlast(t *testing.T) {
 	}
 }
 
-// vanilla: Player.attack, LivingEntity.knockback
 func TestPluginEntityKnockbackMelee(t *testing.T) {
 	t.Parallel()
 	asked, cancel := 0, true
@@ -107,7 +104,6 @@ func TestPluginEntityKnockbackMelee(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractArrow.onHitEntity, AbstractWindCharge.onHitEntity
 func TestPluginEntityKnockbackArrowAndWindCharge(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"arrow", "wind_charge"} {
@@ -146,7 +142,6 @@ func TestPluginEntityKnockbackArrowAndWindCharge(t *testing.T) {
 	}
 }
 
-// vanilla: Player.attack, AbstractArrow.onHitEntity, LivingEntity.knockback
 func TestPluginEntityKnockbackPlayer(t *testing.T) {
 	t.Parallel()
 	asked, cancel, wantPusher := 0, true, true
@@ -239,7 +234,6 @@ func TestPluginEntityKnockbackPlayer(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractWindCharge.explode, ServerExplosion.hurtEntities
 func TestPluginEntityKnockbackWindChargeBurstPusher(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"thrown", "burst", "breeze"} {
@@ -292,8 +286,6 @@ func TestPluginEntityKnockbackWindChargeBurstPusher(t *testing.T) {
 	}
 }
 
-// A dragon wing's push on a mob still asks EntityKnockbackEvent when the
-// team refuses its damage. vanilla: EnderDragon.knockBack, Entity.doTeamsAllowDamage
 func TestPluginEntityKnockbackDragonWingTeamed(t *testing.T) {
 	t.Parallel()
 	asked := 0
@@ -308,7 +300,6 @@ func TestPluginEntityKnockbackDragonWingTeamed(t *testing.T) {
 	srv.RunLine("team add t")
 	srv.RunLine("team modify t friendlyFire false")
 	srv.RunLine("summon minecraft:cow 14.5 64 12 {NoAI:1b}")
-	// A fresh body is inside the wing's hurt grace window, which deals no damage.
 	for range 5 {
 		srv.RunTick()
 	}

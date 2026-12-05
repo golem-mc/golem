@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// summonedID is the entity ID of the one entity of typ in the overworld.
 func summonedID(t *testing.T, host plugin.Server, typ registry.EntityType) int32 {
 	t.Helper()
 	var id int32
@@ -28,7 +27,6 @@ func summonedID(t *testing.T, host plugin.Server, typ registry.EntityType) int32
 	return id
 }
 
-// vanilla: ServerGamePacketListenerImpl.handleInteract, ArmorStand.hurtServer, ItemFrame.hurtServer
 func TestPluginEventsForNonMobEntities(t *testing.T) {
 	t.Parallel()
 	var attacks, uses, hurts int
@@ -60,7 +58,6 @@ func TestPluginEventsForNonMobEntities(t *testing.T) {
 	})
 	cancelHurt = true
 	c.Attack(stand)
-	// The blow's damage event is asked after its attack event, on a later tick.
 	fired(t, srv, c, "stand damage event", &hurts, 1)
 	if attacks != 1 {
 		t.Fatalf("attack events = %d, want 1", attacks)
@@ -77,14 +74,12 @@ func TestPluginEventsForNonMobEntities(t *testing.T) {
 		hurtTypes[0] != registry.EntityTypeArmorStand {
 		t.Fatalf("types: attack %v use %v hurt %v", attackTypes, useTypes, hurtTypes)
 	}
-	// A cancelled blow leaves the stand standing.
 	servertest.RunTicks(t, srv, 1)
 	if got := summonedID(t, host, registry.EntityTypeArmorStand); got != stand {
 		t.Fatalf("stand %d replaced by %d", stand, got)
 	}
 }
 
-// vanilla: ServerExplosion.hurtEntities, BlockAttachedEntity.hurtServer
 func TestPluginBlastNamesItsExploder(t *testing.T) {
 	t.Parallel()
 	var causes []plugin.HangingBreakCause
@@ -117,7 +112,6 @@ func TestPluginBlastNamesItsExploder(t *testing.T) {
 	}
 }
 
-// vanilla: ThrownEgg.onHit
 func TestPluginEggThrowEventControlsHatching(t *testing.T) {
 	t.Parallel()
 	var thrown int
@@ -131,7 +125,6 @@ func TestPluginEggThrowEventControlsHatching(t *testing.T) {
 		})
 	})
 	c.UseItemRightClicks(protocol.HandMain)
-	// The packet may not be read yet, and the egg flies for a while.
 	fired(t, srv, c, "egg event", &thrown, 1)
 	chicks := 0
 	onTick(t, srv, host, func() {
@@ -146,7 +139,6 @@ func TestPluginEggThrowEventControlsHatching(t *testing.T) {
 	}
 }
 
-// vanilla: ServerLevel.addFreshEntity
 func TestPluginEntitySpawnEventForNonMobs(t *testing.T) {
 	t.Parallel()
 	var seen []registry.EntityType
@@ -173,8 +165,6 @@ func TestPluginEntitySpawnEventForNonMobs(t *testing.T) {
 	}
 }
 
-// summonTicking runs a command whose listeners are asked on a tick, so the
-// held loop is stepped until the command returns.
 func summonTicking(t *testing.T, srv *server.Server, line string) {
 	t.Helper()
 	done := make(chan struct{})
@@ -193,7 +183,6 @@ func summonTicking(t *testing.T, srv *server.Server, line string) {
 	}
 }
 
-// vanilla: Plugin-defined events; Entity.kill, DamageTypes.GENERIC_KILL
 func TestPluginDefinesItsOwnEventAndKillSaysWhy(t *testing.T) {
 	t.Parallel()
 	var host plugin.Server
@@ -231,14 +220,12 @@ func TestPluginDefinesItsOwnEventAndKillSaysWhy(t *testing.T) {
 	}
 }
 
-// definedEvent is a plugin's own event, named ...Event as a defined one must be.
 type definedEvent struct {
 	plugin.Cancellable
 	Name    string
 	Balance int
 }
 
-// vanilla: HurtByTargetGoal, Mob.setTarget
 func TestPluginTargetEventNamesRetaliation(t *testing.T) {
 	t.Parallel()
 	var reasons []plugin.TargetReason
@@ -265,8 +252,6 @@ func TestPluginTargetEventNamesRetaliation(t *testing.T) {
 	}
 }
 
-// tamedWolfReasons tames a wolf to the player, lets prod provoke a blow, and
-// returns the target reasons the wolf's goals reported.
 func tamedWolfReasons(t *testing.T, victim string, want plugin.TargetReason, prod func(c *servertest.Client, victim int32)) []plugin.TargetReason {
 	t.Helper()
 	var reasons []plugin.TargetReason

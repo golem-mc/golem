@@ -23,7 +23,6 @@ func legacyString(s string) []byte {
 	return out
 }
 
-// pingHost is the 1.6 ping from a client of the given protocol version.
 func pingHost(version byte) []byte {
 	payload := []byte{version}
 	payload = append(payload, legacyString("localhost")...)
@@ -34,8 +33,6 @@ func pingHost(version byte) []byte {
 	return append(out, payload...)
 }
 
-// legacyReply sends request and returns the kick string of the 0xFF answer,
-// or false when the server closed without one.
 func legacyReply(t *testing.T, request []byte) (string, bool) {
 	t.Helper()
 	cfg := config.Default()
@@ -49,8 +46,6 @@ func legacyReplyWith(t *testing.T, cfg *config.Config, request []byte) (string, 
 	if _, err := c.Raw.Write(request); err != nil {
 		t.Fatal(err)
 	}
-	// Ends the stream so a request the server does not answer fails at EOF
-	// instead of waiting out the handshake timeout.
 	if tc, ok := c.Raw.(*net.TCPConn); ok {
 		_ = tc.CloseWrite()
 	}

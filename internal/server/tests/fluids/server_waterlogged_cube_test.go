@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: FlowingFluid.canPassThroughWall
 func TestWaterloggedFullCubesContainWater(t *testing.T) {
 	t.Parallel()
 	for _, block := range []string{"copper_grate", "oak_leaves", "barrier", "oak_stairs"} {

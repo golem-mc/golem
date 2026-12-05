@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: EnchantmentMenu.slotsChanged, EnchantmentMenu.clickMenuButton.
 func TestPluginEnchantEvents(t *testing.T) {
 	t.Parallel()
 	srv, h, run, w := inventoryPlayer(t)
@@ -49,7 +48,6 @@ func TestPluginEnchantEvents(t *testing.T) {
 	w.ClickButton(0)
 	servertest.UntilTicks(t, srv, 20, "the enchant event", func() bool { return enchanted.Load() == 1 })
 	w.AwaitWindowSlot(0, sword)
-	// The press reads the listener's edited offer cost.
 	if press.Button != 0 || press.Cost != 3 || press.Item.Item != registry.ItemDiamondSword || len(press.Enchantments) == 0 {
 		t.Errorf("enchant event %+v", press)
 	}
