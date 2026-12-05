@@ -16,6 +16,7 @@ import (
 type fixtureField struct {
 	typ    int32
 	byteV  uint8
+	flag   bool
 	intV   int32
 	floatV float32
 	text   nbt.Tag
@@ -31,48 +32,13 @@ func awaitFixtureMeta(c *servertest.Client, id int32) map[uint8]fixtureField {
 		if packetID != protocol.IDPlayEntityMetadata {
 			continue
 		}
-		r := protocol.NewReader(data)
-		if r.ReadVarInt() != id {
+		m, ok := servertest.MetadataFor(c.T, data, id)
+		if !ok {
 			continue
 		}
 		fields := map[uint8]fixtureField{}
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				break
-			}
-			f := fixtureField{typ: r.ReadVarInt()}
-			switch f.typ {
-			case protocol.MetadataByte, protocol.MetadataBoolean:
-				f.byteV = r.ReadU8()
-			case protocol.MetadataVarInt, protocol.MetadataBlockState, 43: // 43: DYE_COLOR, a VarInt ID
-				f.intV = r.ReadVarInt()
-			case protocol.MetadataFloat:
-				f.floatV = r.ReadF32()
-			case protocol.MetadataSlot:
-				f.slot, _ = r.ReadSlot()
-			case 5, protocol.MetadataOptionalText:
-				if f.typ == protocol.MetadataOptionalText && !r.ReadBool() {
-					break
-				}
-				rest := r.Rest()
-				tag, n, err := nbt.DecodeNetwork(rest)
-				if err != nil {
-					c.T.Fatalf("text component: %v", err)
-				}
-				f.text, r = tag, protocol.NewReader(rest[n:])
-			case 39, 40:
-				n := 3
-				if f.typ == 40 {
-					n = 4
-				}
-				for range n {
-					f.vec = append(f.vec, r.ReadF32())
-				}
-			default:
-				c.T.Fatalf("metadata field %d has type %d this reader does not know", index, f.typ)
-			}
-			fields[index] = f
+		for _, e := range m {
+			fields[e.Index] = fixtureField{typ: e.Typ, byteV: e.ByteVal, flag: e.FlagVal, intV: e.VarintVal, floatV: e.FloatVal, text: e.TextVal, slot: e.SlotVal, vec: e.VecVal}
 		}
 		return fields
 	}
@@ -146,7 +112,7 @@ func TestASummonedInteractionCarriesItsSizeAndResponse(t *testing.T) {
 	if _, sent := f[9]; sent {
 		t.Error("the default height was sent")
 	}
-	if got := f[10]; got.typ != protocol.MetadataBoolean || got.byteV != 1 {
+	if got := f[10]; got.typ != protocol.MetadataBoolean || !got.flag {
 		t.Errorf("response = %+v, want true", got)
 	}
 }

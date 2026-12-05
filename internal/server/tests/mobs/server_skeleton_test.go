@@ -139,20 +139,12 @@ func TestAFullyDrawnArrowHitsAMobInFront(t *testing.T) {
 	for gotID, data := range c.Stream() {
 		switch gotID {
 		case protocol.IDPlayEntityMetadata:
-			r := protocol.NewReader(data)
-			if id := r.ReadVarInt(); id != cowID {
+			m, ok := servertest.MetadataFor(c.T, data, cowID)
+			if !ok {
 				continue
 			}
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				if fieldType := r.ReadVarInt(); index == protocol.MetadataIndexLivingHealth && fieldType == protocol.MetadataFloat {
-					if health := r.ReadF32(); health < 10 {
-						hurt = true
-					}
-				}
+			if e := servertest.MetaOf(m, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat && e.FloatVal < 10 {
+				hurt = true
 			}
 		case protocol.IDPlayEntityEvent:
 			r := protocol.NewReader(data)

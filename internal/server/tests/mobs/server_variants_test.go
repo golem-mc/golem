@@ -62,27 +62,15 @@ func awaitTippedShot(srv *server.Server, t *testing.T, c *servertest.Client, pla
 				}
 			}
 		case protocol.IDPlayEntityMetadata:
-			if !arrows[r.ReadVarInt()] {
+			arrowID := r.ReadVarInt()
+			if !arrows[arrowID] {
 				return false
 			}
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				switch fieldType := r.ReadVarInt(); fieldType {
-				case protocol.MetadataByte, protocol.MetadataBoolean:
-					r.ReadU8()
-				case protocol.MetadataVarInt, protocol.MetadataHumanoidArm:
-					v := r.ReadVarInt()
-					if index == protocol.MetadataIndexArrowColor {
-						colored = true
-						if v != wantColor {
-							t.Errorf("arrow colour = %#x, want %s's %#x", uint32(v), effectName, uint32(wantColor))
-						}
-					}
-				default:
-					t.Fatalf("arrow metadata field %d of type %d", index, fieldType)
+			m, _ := servertest.MetadataFor(t, data, arrowID)
+			if e := servertest.MetaOf(m, protocol.MetadataIndexArrowColor); e != nil {
+				colored = true
+				if e.VarintVal != wantColor {
+					t.Errorf("arrow colour = %#x, want %s's %#x", uint32(e.VarintVal), effectName, uint32(wantColor))
 				}
 			}
 		case protocol.IDPlayUpdateMobEffect:

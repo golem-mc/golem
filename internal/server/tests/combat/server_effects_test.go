@@ -18,41 +18,17 @@ import (
 
 // effectParticlesOf reads one Set Entity Metadata packet and reports the
 // effect particles it carries for the entity, if it names it and has them.
-func effectParticlesOf(c *servertest.Client, r *protocol.Reader, entityID int32) ([][2]int32, bool) {
+func effectParticlesOf(c *servertest.Client, data []byte, entityID int32) ([][2]int32, bool) {
 	c.T.Helper()
-	if r.ReadVarInt() != entityID {
+	m, ok := servertest.MetadataFor(c.T, data, entityID)
+	if !ok {
 		return nil, false
 	}
-	for {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd || r.Err() != nil {
-			return nil, false
-		}
-		switch r.ReadVarInt() {
-		case protocol.MetadataByte, protocol.MetadataBoolean:
-			r.ReadU8()
-		case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataHumanoidArm:
-			r.ReadVarInt()
-		case protocol.MetadataFloat:
-			r.ReadF32()
-		case protocol.MetadataOptionalPosition:
-			if r.ReadBool() {
-				r.ReadI64()
-			}
-		case protocol.MetadataParticles:
-			var particles [][2]int32
-			for range r.ReadVarInt() {
-				p := [2]int32{r.ReadVarInt(), 0}
-				if p[0] == protocol.ParticleEntityEffect {
-					p[1] = r.ReadI32()
-				}
-				particles = append(particles, p)
-			}
-			return particles, true
-		default:
-			c.T.Fatalf("metadata entry %d of a type this reader skips", index)
-		}
+	e := servertest.MetaOf(m, protocol.MetadataIndexEffectParticles)
+	if e == nil {
+		return nil, false
 	}
+	return e.Particles, e.Typ == protocol.MetadataParticles
 }
 
 // writeEffectsPlayerFile writes a player file holding the given vitals.
@@ -301,7 +277,7 @@ func TestPlayerEffectParticleRefresh(t *testing.T) {
 		if packetID != protocol.IDPlayEntityMetadata {
 			return nil, false
 		}
-		return effectParticlesOf(watcher, protocol.NewReader(data), entityID)
+		return effectParticlesOf(watcher, data, entityID)
 	}
 	awaitParticles := func(name string, want [][2]int32) {
 		t.Helper()

@@ -34,24 +34,12 @@ func boatOverColumn(t *testing.T, name string, drag bool) (bubbled bool, events 
 		r := protocol.NewReader(data)
 		switch id {
 		case protocol.IDPlayEntityMetadata:
-			if r.ReadVarInt() != boatID {
+			m, ok := servertest.MetadataFor(t, data, boatID)
+			if !ok {
 				return false
 			}
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				switch r.ReadVarInt() {
-				case protocol.MetadataVarInt:
-					if v := r.ReadVarInt(); index == protocol.MetadataIndexBoatBubbleTime && v != 0 && len(events) == 0 {
-						bubbled = true
-					}
-				case protocol.MetadataFloat:
-					r.ReadF32()
-				case protocol.MetadataBoolean:
-					r.ReadBool()
-				}
+			if e := servertest.MetaOf(m, protocol.MetadataIndexBoatBubbleTime); e != nil && e.Typ == protocol.MetadataVarInt && e.VarintVal != 0 && len(events) == 0 {
+				bubbled = true
 			}
 		case protocol.IDPlayEntityEvent:
 			if r.ReadI32() == boatID {

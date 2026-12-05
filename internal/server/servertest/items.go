@@ -469,36 +469,21 @@ func (c *Client) ExpectHandState(entityID int32, flags uint8) {
 			if got := r.ReadVarInt(); got != entityID {
 				continue
 			}
-			var seen bool
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				fieldType := r.ReadVarInt()
-				switch index {
-				case protocol.MetadataIndexEntityFlags:
-					r.ReadU8()
-				case protocol.MetadataIndexPose:
-					r.ReadVarInt()
-				case protocol.MetadataIndexSkinParts:
-					r.ReadU8()
-				case protocol.MetadataIndexMainHand:
-					r.ReadVarInt()
-				case protocol.MetadataIndexHandState:
-					if fieldType != protocol.MetadataByte {
-						c.T.Fatalf("hand state of type %d, want a byte", fieldType)
-					}
-					if got := r.ReadU8(); got != flags {
-						c.T.Errorf("hand state = %#02x, want %#02x", got, flags)
-					}
-					seen = true
-				default:
-					c.T.Fatalf("metadata field %d of type %d, none of which a player should carry", index, fieldType)
-				}
+			m, ok := ReadMetadata(r)
+			if !ok {
+				c.T.Fatal("entity metadata did not decode")
 			}
-			if r.Err() != nil {
-				c.T.Fatalf("entity metadata: %v", r.Err())
+			m.Only(c.T, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexPose, protocol.MetadataIndexSkinParts,
+				protocol.MetadataIndexMainHand, protocol.MetadataIndexHandState)
+			e := MetaOf(m, protocol.MetadataIndexHandState)
+			seen := e != nil
+			if seen {
+				if e.Typ != protocol.MetadataByte {
+					c.T.Fatalf("hand state of type %d, want a byte", e.Typ)
+				}
+				if e.ByteVal != flags {
+					c.T.Errorf("hand state = %#02x, want %#02x", e.ByteVal, flags)
+				}
 			}
 			if seen {
 				return
@@ -560,36 +545,13 @@ func collectSounds(t *testing.T, read func(see func(id int32, data []byte))) ([]
 		case protocol.IDPlayEntityMetadata:
 			r := protocol.NewReader(data)
 			entityID := r.ReadVarInt()
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				fieldType := r.ReadVarInt()
-				if index == protocol.MetadataIndexHandState && fieldType == protocol.MetadataByte {
-					handStates[entityID] = r.ReadU8()
-					continue
-				}
-				SkipMetadataValue(r, fieldType)
+			m, _ := ReadMetadata(r)
+			if e := MetaOf(m, protocol.MetadataIndexHandState); e != nil && e.Typ == protocol.MetadataByte {
+				handStates[entityID] = e.ByteVal
 			}
 		}
 	})
 	return heard, counts, handStates
-}
-
-// SkipMetadataValue steps over one metadata value of the given type, the
-// ones a player's own metadata carries at least.
-func SkipMetadataValue(r *protocol.Reader, fieldType int32) {
-	switch fieldType {
-	case protocol.MetadataByte:
-		r.ReadU8()
-	case protocol.MetadataVarInt, protocol.MetadataHumanoidArm:
-		r.ReadVarInt()
-	case protocol.MetadataPose:
-		r.ReadVarInt()
-	default:
-		r.Rest()
-	}
 }
 
 // CountSounds is how many of a named sound a collection carries on the

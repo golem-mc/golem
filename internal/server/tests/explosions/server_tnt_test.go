@@ -166,31 +166,14 @@ func readTNTSpawn(c *servertest.Client, data []byte) tntSpawn {
 // caller reading past it.
 func readFuseUpdate(c *servertest.Client, data []byte, entityID int32) (int32, bool) {
 	c.T.Helper()
-	r := protocol.NewReader(data)
-	if got := r.ReadVarInt(); got != entityID {
+	m, ok := servertest.MetadataFor(c.T, data, entityID)
+	if !ok {
 		return -1, false
 	}
-	fuse := int32(-1)
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		switch {
-		case index == protocol.MetadataIndexTNTFuse && fieldType == protocol.MetadataVarInt:
-			fuse = r.ReadVarInt()
-		default:
-			c.T.Fatalf("unexpected fuse-update field %d of type %d", index, fieldType)
-		}
+	if len(m) != 1 || m[0].Index != protocol.MetadataIndexTNTFuse || m[0].Typ != protocol.MetadataVarInt {
+		c.T.Fatalf("fuse update carries %+v, want the fuse alone", m)
 	}
-	if err := r.Err(); err != nil {
-		c.T.Fatalf("fuse update: %v", err)
-	}
-	if r.Remaining() != 0 {
-		c.T.Errorf("fuse update has %d bytes left over", r.Remaining())
-	}
-	return fuse, true
+	return m[0].VarintVal, true
 }
 
 // TestASummonedTNTFallsAndExplodesAtItsFuse checks the whole of a summoned
@@ -531,20 +514,10 @@ func TestATNTBlockCaughtInABlastPrimesInsteadOfDropping(t *testing.T) {
 			// refuse.
 			r := protocol.NewReader(data)
 			r.ReadVarInt() // the entity, which the stack's own arrival names
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				fieldType := r.ReadVarInt()
-				if index == protocol.MetadataIndexItemSlot && fieldType == protocol.MetadataSlot {
-					stack, _ := r.ReadSlot()
-					if !stack.Empty() && stack.ItemID == fuseID {
-						dropped = true
-					}
-					continue
-				}
-				stepOverMetadataValue(r, fieldType)
+			m, _ := servertest.ReadMetadata(r)
+			if e := servertest.MetaOf(m, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot &&
+				!e.SlotVal.Empty() && e.SlotVal.ItemID == fuseID {
+				dropped = true
 			}
 		}
 		return exploded && chainFound && srv.BlockAt(3, 64, 0) == 0
@@ -569,25 +542,5 @@ func TestATNTBlockCaughtInABlastPrimesInsteadOfDropping(t *testing.T) {
 	}
 	if dropped {
 		t.Error("the caught block left its own item behind, the drop TntBlock.dropFromExplosion refuses")
-	}
-}
-
-// stepOverMetadataValue steps over one metadata value of the type named, the
-// ones an item entity's arrival carries, so a metadata walk can reach the
-// next field without knowing what each one means.
-func stepOverMetadataValue(r *protocol.Reader, fieldType int32) {
-	switch fieldType {
-	case protocol.MetadataByte, protocol.MetadataBoolean:
-		r.ReadU8()
-	case protocol.MetadataVarInt, protocol.MetadataHumanoidArm:
-		r.ReadVarInt()
-	case protocol.MetadataFloat:
-		r.ReadF32()
-	case protocol.MetadataSlot:
-		r.ReadSlot()
-	default:
-		// Nothing else an item entity carries; the walk stops rather
-		// than guessing a length.
-		r.Rest()
 	}
 }

@@ -168,24 +168,12 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 		c.T.Errorf("knockback lift = %v, want the vanilla 0.4", vy)
 	}
 
-	hurtMeta := protocol.NewReader(c.ExpectMobPacket(protocol.IDPlayEntityMetadata))
-	if got := hurtMeta.ReadVarInt(); got != cow.EntityID {
-		c.T.Fatalf("health metadata for entity %d, want %d", got, cow.EntityID)
+	hurtMeta, ok := servertest.MetadataFor(c.T, c.ExpectMobPacket(protocol.IDPlayEntityMetadata), cow.EntityID)
+	if !ok || len(hurtMeta) != 1 || hurtMeta[0].Index != protocol.MetadataIndexLivingHealth || hurtMeta[0].Typ != protocol.MetadataFloat {
+		c.T.Fatalf("health metadata for entity %d = %+v, want the health alone", cow.EntityID, hurtMeta)
 	}
-	if got, want := hurtMeta.ReadU8(), uint8(protocol.MetadataIndexLivingHealth); got != want {
-		c.T.Fatalf("metadata index %d, want %d (the health)", got, want)
-	}
-	if got, want := hurtMeta.ReadVarInt(), int32(protocol.MetadataFloat); got != want {
-		c.T.Fatalf("health field type %d, want %d", got, want)
-	}
-	if got, want := hurtMeta.ReadF32(), float32(10-damage); got != want {
+	if got, want := hurtMeta[0].FloatVal, float32(10-damage); got != want {
 		c.T.Errorf("cow health after one hit = %v, want %v", got, want)
-	}
-	if got := hurtMeta.ReadU8(); got != protocol.MetadataEnd {
-		c.T.Errorf("health metadata ended with %#02x, want the 0xFF terminator", got)
-	}
-	if err := hurtMeta.Err(); err != nil {
-		c.T.Fatalf("health metadata: %v", err)
 	}
 
 	// A knocked cow runs — the panic of a hurt animal — and its running is
@@ -389,22 +377,16 @@ func TestShearingASheepDropsWoolAndMarksItSheared(t *testing.T) {
 			c.ReadDropStack(&drop)
 			wool = append(wool, drop)
 		case protocol.IDPlayEntityMetadata:
-			meta := protocol.NewReader(data)
-			if got := meta.ReadVarInt(); got != sheep.EntityID {
-				c.T.Fatalf("metadata for entity %d while the sheep was being sheared, want %d", got, sheep.EntityID)
+			meta, ok := servertest.MetadataFor(c.T, data, sheep.EntityID)
+			if !ok {
+				c.T.Fatalf("metadata while the sheep was being sheared was for another entity")
 			}
-			for meta.Err() == nil {
-				index := meta.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
+			for _, e := range meta {
+				if e.Index != protocol.MetadataIndexSheepColour || e.Typ != protocol.MetadataByte {
+					c.T.Fatalf("the sheep's update carried field %d of type %d, want the colour byte", e.Index, e.Typ)
 				}
-				fieldType := meta.ReadVarInt()
-				if index != protocol.MetadataIndexSheepColour || fieldType != protocol.MetadataByte {
-					c.T.Fatalf("the sheep's update carried field %d of type %d, want the colour byte", index, fieldType)
-				}
-				shearedByte := meta.ReadU8()
-				if shearedByte != shearedBefore|0x10 {
-					c.T.Errorf("the sheared byte = %#02x, want the colour's %#02x with the sheared bit", shearedByte, shearedBefore|0x10)
+				if e.ByteVal != shearedBefore|0x10 {
+					c.T.Errorf("the sheared byte = %#02x, want the colour's %#02x with the sheared bit", e.ByteVal, shearedBefore|0x10)
 				}
 				sheared = true
 			}

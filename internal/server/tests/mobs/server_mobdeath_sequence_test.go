@@ -37,23 +37,15 @@ func TestADyingMobIsToldDyingWithZeroHealth(t *testing.T) {
 				order = append(order, "event")
 			}
 		case protocol.IDPlayEntityMetadata:
-			r := protocol.NewReader(data)
-			if r.ReadVarInt() != id {
+			m, ok := servertest.MetadataFor(c.T, data, id)
+			if !ok {
 				return
 			}
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				switch fieldType := r.ReadVarInt(); {
-				case index == protocol.MetadataIndexPose && fieldType == protocol.MetadataPose:
-					pose = r.ReadVarInt()
-				case index == protocol.MetadataIndexLivingHealth && fieldType == protocol.MetadataFloat:
-					health = r.ReadF32()
-				default:
-					return
-				}
+			if e := servertest.MetaOf(m, protocol.MetadataIndexPose); e != nil && e.Typ == protocol.MetadataPose {
+				pose = e.VarintVal
+			}
+			if e := servertest.MetaOf(m, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat {
+				health = e.FloatVal
 			}
 		}
 	}

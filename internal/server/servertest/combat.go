@@ -87,20 +87,11 @@ func MetadataEntityID(data []byte) int32 {
 func ItemStackMetadata(data []byte) protocol.ItemStack {
 	r := protocol.NewReader(data)
 	r.ReadVarInt() // the entity, which the stack's own arrival names
-	stack := protocol.ItemStack{}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		if index == protocol.MetadataIndexItemSlot && fieldType == protocol.MetadataSlot {
-			stack, _ = r.ReadSlot()
-			continue
-		}
-		StepOverMetadataValue(r, fieldType)
+	m, _ := ReadMetadata(r)
+	if e := MetaOf(m, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot {
+		return e.SlotVal
 	}
-	return stack
+	return protocol.ItemStack{}
 }
 
 // BlastLeftItem reports whether an item list holds a stack of the named item.
@@ -282,48 +273,33 @@ func ReadMonsterMetadata(c *Client, data []byte) MonsterMetadata {
 	c.T.Helper()
 	r := protocol.NewReader(data)
 	m := MonsterMetadata{EntityID: r.ReadVarInt()}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
+	fields, ok := ReadMetadata(r)
+	if !ok || r.Remaining() != 0 {
+		c.T.Fatalf("monster metadata did not decode: %v", r.Err())
+	}
+	for _, e := range fields {
 		switch {
-		case index == protocol.MetadataIndexLivingHealth:
-			if fieldType != protocol.MetadataFloat {
-				c.T.Fatalf("health field type = %d, want %d (a float)", fieldType, protocol.MetadataFloat)
+		case e.Index == protocol.MetadataIndexLivingHealth:
+			if e.Typ != protocol.MetadataFloat {
+				c.T.Fatalf("health field type = %d, want %d (a float)", e.Typ, protocol.MetadataFloat)
 			}
-			m.health = r.ReadF32()
-			m.hasHealth = true
-		case index == protocol.MetadataIndexMobFlags:
-			if fieldType != protocol.MetadataByte {
-				c.T.Fatalf("mob flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
+			m.health, m.hasHealth = e.FloatVal, true
+		case e.Index == protocol.MetadataIndexMobFlags:
+			if e.Typ != protocol.MetadataByte {
+				c.T.Fatalf("mob flags field type = %d, want %d (a byte)", e.Typ, protocol.MetadataByte)
 			}
-			m.Flags = r.ReadU8()
-			m.HasFlags = true
-		case index == protocol.MetadataIndexSpiderClimbing && fieldType == protocol.MetadataByte:
-			// The spider's climbing byte, the index the creeper's swell
-			// shares with a different type behind it.
-			m.Climbing = r.ReadU8()&protocol.EntityFlagClimbing != 0
-			m.HasClimb = true
-		case index == protocol.MetadataIndexCreeperSwell && fieldType == protocol.MetadataVarInt:
-			m.Swell = r.ReadVarInt()
-			m.HasSwell = true
-		case index == protocol.MetadataIndexCreeperPowered && fieldType == protocol.MetadataBoolean:
-			m.powered = r.ReadBool()
-			m.hasPowered = true
-		case index == protocol.MetadataIndexCreeperIgnited && fieldType == protocol.MetadataBoolean:
-			m.Ignited = r.ReadU8() != 0
-			m.HasIgnite = true
+			m.Flags, m.HasFlags = e.ByteVal, true
+		case e.Index == protocol.MetadataIndexSpiderClimbing && e.Typ == protocol.MetadataByte:
+			m.Climbing, m.HasClimb = e.ByteVal&protocol.EntityFlagClimbing != 0, true
+		case e.Index == protocol.MetadataIndexCreeperSwell && e.Typ == protocol.MetadataVarInt:
+			m.Swell, m.HasSwell = e.VarintVal, true
+		case e.Index == protocol.MetadataIndexCreeperPowered && e.Typ == protocol.MetadataBoolean:
+			m.powered, m.hasPowered = e.FlagVal, true
+		case e.Index == protocol.MetadataIndexCreeperIgnited && e.Typ == protocol.MetadataBoolean:
+			m.Ignited, m.HasIgnite = e.FlagVal, true
 		default:
-			c.T.Fatalf("unexpected metadata field %d of type %d", index, fieldType)
+			c.T.Fatalf("unexpected metadata field %d of type %d", e.Index, e.Typ)
 		}
-	}
-	if err := r.Err(); err != nil {
-		c.T.Fatalf("monster metadata: %v", err)
-	}
-	if r.Remaining() != 0 {
-		c.T.Errorf("monster metadata has %d bytes left over", r.Remaining())
 	}
 	return m
 }
@@ -427,22 +403,15 @@ func FishingRead(c *Client, srv *server.Server, n int) (sounds []ThrownSound, sp
 			r := protocol.NewReader(data)
 			id := r.ReadVarInt()
 			meta := FishingMeta{Id: id}
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				fieldType := r.ReadVarInt()
-				switch {
-				case index == protocol.MetadataIndexHookedEntity && fieldType == protocol.MetadataVarInt:
-					meta.Hooked = r.ReadVarInt() - 1
-					meta.HookedTold = true
-				case index == protocol.MetadataIndexBite && fieldType == protocol.MetadataBoolean:
-					meta.Biting = r.ReadBool()
-					meta.BitingTold = true
-				default:
-					SkipMetadataField(c, r, fieldType)
-				}
+			fields, ok := ReadMetadata(r)
+			if !ok {
+				c.T.Fatalf("metadata for entity %d did not decode", id)
+			}
+			if e := MetaOf(fields, protocol.MetadataIndexHookedEntity); e != nil && e.Typ == protocol.MetadataVarInt {
+				meta.Hooked, meta.HookedTold = e.VarintVal-1, true
+			}
+			if e := MetaOf(fields, protocol.MetadataIndexBite); e != nil && e.Typ == protocol.MetadataBoolean {
+				meta.Biting, meta.BitingTold = e.FlagVal, true
 			}
 			metas = append(metas, meta)
 		case protocol.IDPlaySetEntityMotion:
@@ -797,25 +766,15 @@ func (t *ThrownTraffic) add(c *Client, gotID int32, data []byte) {
 	case protocol.IDPlayEntityMetadata:
 		r := protocol.NewReader(data)
 		id := r.ReadVarInt()
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				break
-			}
-			fieldType := r.ReadVarInt()
-			if index == protocol.MetadataIndexItemSlot && fieldType == protocol.MetadataSlot {
-				stack, ok := r.ReadSlot()
-				if !ok {
-					c.T.Fatalf("entity %d's item slot did not read back", id)
-				}
-				t.metas = append(t.metas, ThrownMeta{Id: id, Count: stack.Count, Item: stack.ItemID})
-				continue
-			}
-			if index == protocol.MetadataIndexLivingHealth && fieldType == protocol.MetadataFloat {
-				t.healths = append(t.healths, ThrownHealth{Id: id, Health: r.ReadF32()})
-				continue
-			}
-			SkipMetadataField(c, r, fieldType)
+		fields, ok := ReadMetadata(r)
+		if !ok {
+			c.T.Fatalf("metadata for entity %d did not decode", id)
+		}
+		if e := MetaOf(fields, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot {
+			t.metas = append(t.metas, ThrownMeta{Id: id, Count: e.SlotVal.Count, Item: e.SlotVal.ItemID})
+		}
+		if e := MetaOf(fields, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat {
+			t.healths = append(t.healths, ThrownHealth{Id: id, Health: e.FloatVal})
 		}
 	case protocol.IDPlayEntityPosition:
 		r := protocol.NewReader(data)
@@ -885,43 +844,6 @@ func ReadThrownSpawn(c *Client, data []byte) ThrownSpawn {
 		c.T.Fatalf("spawn entity: %v", err)
 	}
 	return s
-}
-
-// SkipMetadataField steps over one entity metadata field of the type the
-// header named, on the reader the field began at: the field types this
-// server's own packets carry and no others, a test's loud failure being
-// the honest answer to a type the reader does not know.
-func SkipMetadataField(c *Client, r *protocol.Reader, fieldType int32) {
-	c.T.Helper()
-	switch fieldType {
-	case protocol.MetadataByte, protocol.MetadataBoolean:
-		r.ReadU8()
-	case protocol.MetadataVarInt, protocol.MetadataBlockState, protocol.MetadataPose,
-		protocol.MetadataCowVariant, protocol.MetadataCowSoundVariant, protocol.MetadataDirection,
-		protocol.MetadataPigVariant, protocol.MetadataPigSoundVariant,
-		protocol.MetadataChickenVariant, protocol.MetadataChickenSoundVariant,
-		protocol.MetadataHumanoidArm, protocol.MetadataZombieNautilusVariant:
-		r.ReadVarInt()
-	case protocol.MetadataFloat:
-		r.ReadF32()
-	case protocol.MetadataSlot:
-		if _, ok := r.ReadSlot(); !ok {
-			c.T.Fatal("a metadata slot field did not read back")
-		}
-	case protocol.MetadataBlockPos:
-		r.ReadPosition()
-	case protocol.MetadataOptionalPosition:
-		// A sleeper's bed: the traffic readers step over every body's
-		// metadata, not only the thrown one's.
-		if r.ReadBool() {
-			r.ReadPosition()
-		}
-	default:
-		c.T.Fatalf("metadata field type %d is not one the reader knows", fieldType)
-	}
-	if r.Err() != nil {
-		c.T.Fatalf("metadata field of type %d: %v", fieldType, r.Err())
-	}
 }
 
 // MetasOf keeps the metadata packets one body was told.
@@ -1067,30 +989,6 @@ func SpawnEntityHead(data []byte) (int32, int32) {
 		return 0, 0
 	}
 	return id, r.ReadVarInt()
-}
-
-// StepOverMetadataValue steps over one metadata value of the type named, the
-// ones an item entity's arrival and a custom name carry, so a metadata walk can reach the
-// next field without knowing what each one means.
-func StepOverMetadataValue(r *protocol.Reader, fieldType int32) {
-	switch fieldType {
-	case protocol.MetadataByte, protocol.MetadataBoolean:
-		r.ReadU8()
-	case protocol.MetadataVarInt, protocol.MetadataHumanoidArm, protocol.MetadataZombieNautilusVariant:
-		r.ReadVarInt()
-	case protocol.MetadataFloat:
-		r.ReadF32()
-	case protocol.MetadataSlot:
-		r.ReadSlot()
-	case protocol.MetadataOptionalText:
-		if r.ReadBool() {
-			protocol.ReadText(r)
-		}
-	default:
-		// Nothing else an item entity carries; the walk stops rather
-		// than guessing a length.
-		r.Rest()
-	}
 }
 
 // The flags byte of an Update Mob Effect the totem writes: not ambient,

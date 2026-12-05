@@ -185,25 +185,18 @@ func TestAnEggBreaksIntoChicksShownAsBabies(t *testing.T) {
 				chickID = spawn.EntityID
 			}
 		case protocol.IDPlayEntityMetadata:
-			r := protocol.NewReader(data)
-			if id := r.ReadVarInt(); chick == nil || id != chickID {
+			if chick == nil {
 				return false
 			}
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
+			m, ok := servertest.MetadataFor(t, data, chickID)
+			if !ok {
+				return false
+			}
+			if e := servertest.MetaOf(m, protocol.MetadataIndexBaby); e != nil {
+				if e.Typ != protocol.MetadataBoolean {
+					t.Fatalf("the chick's baby field type = %d, want %d (a boolean)", e.Typ, protocol.MetadataBoolean)
 				}
-				fieldType := r.ReadVarInt()
-				if index == protocol.MetadataIndexBaby {
-					if fieldType != protocol.MetadataBoolean {
-						t.Fatalf("the chick's baby field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
-					}
-					baby = r.ReadU8() != 0
-					hasMeta = true
-					continue
-				}
-				servertest.SkipMetadataField(c, r, fieldType)
+				baby, hasMeta = e.FlagVal, true
 			}
 		}
 		return false

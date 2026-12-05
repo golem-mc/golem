@@ -342,6 +342,9 @@ const (
 	MetadataPaintingVariant               = 34
 	MetadataVillagerData                  = 18
 	MetadataRotations                     = 9
+	MetadataVector3                       = 39
+	MetadataQuaternion                    = 40
+	MetadataDyeColor                      = 43
 )
 
 const (

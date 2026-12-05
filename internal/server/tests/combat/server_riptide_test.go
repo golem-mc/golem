@@ -96,10 +96,11 @@ func (f *riptideFixture) read(t *testing.T, ticks int) riptideSeen {
 		case protocol.IDPlaySoundEffect:
 			seen.sound, seen.sounded = readTridentSound(f.c, data).id, true
 		case protocol.IDPlayEntityMetadata:
-			if r.ReadVarInt() != f.id {
+			if m, ok := servertest.MetadataFor(f.c.T, data, f.id); ok {
+				riptideMetadata(m, &seen)
+			} else {
 				return false
 			}
-			riptideMetadata(r, &seen)
 		case protocol.IDPlaySpawnEntity:
 			r.ReadVarInt()
 			r.ReadUUID()
@@ -317,9 +318,10 @@ func TestARiptideSpinIntoAWallEnds(t *testing.T) {
 	c.Settle()
 	var seen riptideSeen
 	watcher.ReadTicks(srv, 1, func(pid int32, data []byte) bool {
-		r := protocol.NewReader(data)
-		if pid == protocol.IDPlayEntityMetadata && r.ReadVarInt() == id {
-			riptideMetadata(r, &seen)
+		if pid == protocol.IDPlayEntityMetadata {
+			if m, ok := servertest.MetadataFor(t, data, id); ok {
+				riptideMetadata(m, &seen)
+			}
 		}
 		return false
 	})
@@ -331,31 +333,13 @@ func TestARiptideSpinIntoAWallEnds(t *testing.T) {
 	}
 }
 
-// riptideMetadata reads the fields of a player's Set Entity Metadata that the
-// spin changes, past the entity ID, stopping at a field type it cannot step
-// over.
-func riptideMetadata(r *protocol.Reader, seen *riptideSeen) {
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			return
-		}
-		switch typ := r.ReadVarInt(); typ {
-		case protocol.MetadataByte:
-			v := r.ReadU8()
-			if index == protocol.MetadataIndexHandState {
-				seen.handState, seen.handSeen = v, true
-			}
-		case protocol.MetadataPose:
-			seen.pose = r.ReadVarInt()
-		case protocol.MetadataVarInt, protocol.MetadataHumanoidArm:
-			r.ReadVarInt()
-		case protocol.MetadataFloat:
-			r.ReadF32()
-		case protocol.MetadataBoolean:
-			r.ReadBool()
-		default:
-			return
-		}
+// riptideMetadata records the fields of a player's Set Entity Metadata that
+// the spin changes.
+func riptideMetadata(m servertest.Metadata, seen *riptideSeen) {
+	if e := servertest.MetaOf(m, protocol.MetadataIndexHandState); e != nil && e.Typ == protocol.MetadataByte {
+		seen.handState, seen.handSeen = e.ByteVal, true
+	}
+	if e := servertest.MetaOf(m, protocol.MetadataIndexPose); e != nil {
+		seen.pose = e.VarintVal
 	}
 }

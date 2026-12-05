@@ -86,37 +86,21 @@ func TestVehicleBlockEffectPasses(t *testing.T) {
 								}
 							case protocol.IDPlayEntityMetadata:
 								about := r.ReadVarInt()
+								m, _ := servertest.ReadMetadata(r)
 								if dropIDs[about] {
-									for r.Err() == nil {
-										index := r.ReadU8()
-										if index == protocol.MetadataEnd {
-											break
-										}
-										typ := r.ReadVarInt()
-										if index == protocol.MetadataIndexItemSlot {
-											stack, _ = r.ReadSlot()
-										} else {
-											servertest.StepOverMetadataValue(r, typ)
-										}
+									if e := servertest.MetaOf(m, protocol.MetadataIndexItemSlot); e != nil {
+										stack = e.SlotVal
 									}
 									return
 								}
 								if about != id {
 									return
 								}
-								for r.Err() == nil {
-									index := r.ReadU8()
-									if index == protocol.MetadataEnd {
-										break
-									}
-									fieldType := r.ReadVarInt()
-									if index == protocol.MetadataIndexVehicleShakeDamage {
-										damage = r.ReadF32()
-									} else if index == protocol.MetadataIndexVehicleShakeDirection {
-										dir = r.ReadVarInt()
-									} else {
-										servertest.StepOverMetadataValue(r, fieldType)
-									}
+								if e := servertest.MetaOf(m, protocol.MetadataIndexVehicleShakeDamage); e != nil {
+									damage = e.FloatVal
+								}
+								if e := servertest.MetaOf(m, protocol.MetadataIndexVehicleShakeDirection); e != nil {
+									dir = e.VarintVal
 								}
 							}
 						})

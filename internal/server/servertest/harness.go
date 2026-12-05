@@ -1595,29 +1595,26 @@ func (c *Client) SetSettings(parts uint8, mainHand int32) {
 // hand, -1 when the packet leaves it out.
 func ParseMetadataWithHand(t *testing.T, r *protocol.Reader) (flags uint8, pose int32, skinParts uint8, mainHand int32) {
 	t.Helper()
+	m, ok := ReadMetadata(r)
+	if !ok {
+		t.Fatal("entity metadata did not decode")
+	}
+	m.Only(t, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexPose, protocol.MetadataIndexSkinParts, protocol.MetadataIndexMainHand)
 	mainHand = -1
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		switch fieldType := r.ReadVarInt(); index {
-		case protocol.MetadataIndexEntityFlags:
-			flags = r.ReadU8()
-		case protocol.MetadataIndexPose:
-			pose = r.ReadVarInt()
-		case protocol.MetadataIndexSkinParts:
-			skinParts = r.ReadU8()
-		case protocol.MetadataIndexMainHand:
-			mainHand = r.ReadVarInt()
-		default:
-			t.Fatalf("unexpected metadata field %d of type %d", index, fieldType)
-		}
+	if e := MetaOf(m, protocol.MetadataIndexMainHand); e != nil {
+		mainHand = e.VarintVal
 	}
-	if err := r.Err(); err != nil {
-		t.Fatalf("entity metadata: %v", err)
+	var fl, po, sk MetaEntry
+	if e := MetaOf(m, protocol.MetadataIndexEntityFlags); e != nil {
+		fl = *e
 	}
-	return flags, pose, skinParts, mainHand
+	if e := MetaOf(m, protocol.MetadataIndexPose); e != nil {
+		po = *e
+	}
+	if e := MetaOf(m, protocol.MetadataIndexSkinParts); e != nil {
+		sk = *e
+	}
+	return fl.ByteVal, po.VarintVal, sk.ByteVal, mainHand
 }
 
 // Pos is where the client's body stands.

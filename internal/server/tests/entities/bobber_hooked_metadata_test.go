@@ -18,23 +18,15 @@ func hookedField(t *testing.T, payload string) (value int32, told bool) {
 	if err != nil {
 		t.Fatalf("payload %q: %v", payload, err)
 	}
-	rd := protocol.NewReader(raw)
-	for rd.Err() == nil {
-		index := rd.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		typ := rd.ReadVarInt()
-		if index == protocol.MetadataIndexHookedEntity && typ == protocol.MetadataVarInt {
-			value, told = rd.ReadVarInt(), true
-			continue
-		}
-		servertest.StepOverMetadataValue(rd, typ)
+	m, ok := servertest.ReadMetadata(protocol.NewReader(raw))
+	if !ok {
+		t.Fatalf("payload %q did not decode", payload)
 	}
-	if err := rd.Err(); err != nil {
-		t.Fatalf("payload %q: %v", payload, err)
+	e := servertest.MetaOf(m, protocol.MetadataIndexHookedEntity)
+	if e == nil {
+		return 0, false
 	}
-	return value, told
+	return e.VarintVal, e.Typ == protocol.MetadataVarInt
 }
 
 // TestAFreeHookTellsNoHookedBody checks the hooked-entity field of a hook

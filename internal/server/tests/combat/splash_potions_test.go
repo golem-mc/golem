@@ -99,30 +99,27 @@ func readCloudMeta(c *servertest.Client, data []byte, clouds map[int32]bool) (cl
 	if !clouds[m.entityID] {
 		return m, false
 	}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		switch index {
+	fields, ok := servertest.ReadMetadata(r)
+	if !ok {
+		c.T.Fatal("cloud metadata did not decode")
+	}
+	for _, e := range fields {
+		switch fieldType := e.Typ; e.Index {
 		case protocol.MetadataIndexCloudRadius:
 			if fieldType != protocol.MetadataFloat {
 				c.T.Fatalf("cloud radius field type = %d, want %d (a float)", fieldType, protocol.MetadataFloat)
 			}
-			m.radius, m.hasRadius = r.ReadF32(), true
+			m.radius, m.hasRadius = e.FloatVal, true
 		case protocol.MetadataIndexCloudWaiting:
 			if fieldType != protocol.MetadataBoolean {
 				c.T.Fatalf("cloud waiting field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
 			}
-			m.waiting, m.hasWaiting = r.ReadU8() != 0, true
+			m.waiting, m.hasWaiting = e.FlagVal, true
 		case protocol.MetadataIndexCloudParticle:
 			if fieldType != protocol.MetadataParticle {
 				c.T.Fatalf("cloud particle field type = %d, want %d (a particle)", fieldType, protocol.MetadataParticle)
 			}
-			m.particleType, m.colour, m.hasParticle = r.ReadVarInt(), r.ReadI32(), true
-		default:
-			servertest.SkipBodyEntry(c, r, fieldType)
+			m.particleType, m.colour, m.hasParticle = e.Particles[0][0], e.Particles[0][1], true
 		}
 	}
 	if r.Err() != nil {
@@ -278,21 +275,12 @@ func readThrownItemMeta(c *servertest.Client, data []byte, thrownIDs map[int32]b
 	if !thrownIDs[m.Id] {
 		return m, false
 	}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		if index == protocol.MetadataIndexItemSlot && fieldType == protocol.MetadataSlot {
-			stack, ok := r.ReadSlot()
-			if !ok {
-				c.T.Fatalf("the thrown body's item slot did not read")
-			}
-			m.Count, m.Item = stack.Count, stack.ItemID
-		} else {
-			servertest.SkipBodyEntry(c, r, fieldType)
-		}
+	fields, ok := servertest.ReadMetadata(r)
+	if !ok {
+		c.T.Fatal("thrown body metadata did not decode")
+	}
+	if e := servertest.MetaOf(fields, protocol.MetadataIndexItemSlot); e != nil && e.Typ == protocol.MetadataSlot {
+		m.Count, m.Item = e.SlotVal.Count, e.SlotVal.ItemID
 	}
 	if r.Err() != nil {
 		c.T.Fatalf("thrown body metadata: %v", r.Err())

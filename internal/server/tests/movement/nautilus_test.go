@@ -91,23 +91,9 @@ func TestNautilusTamesEquipsAndCarriesRider(t *testing.T) {
 	breath, dash := false, false
 	c.SettleAndCollect(func(packet int32, data []byte) {
 		if packet == protocol.IDPlayEntityMetadata {
-			r := protocol.NewReader(data)
-			if r.ReadVarInt() == id {
-				for r.Err() == nil {
-					index := r.ReadU8()
-					if index == protocol.MetadataEnd {
-						break
-					}
-					kind := r.ReadVarInt()
-					if index == protocol.MetadataIndexNautilusDash {
-						dash = r.ReadBool()
-					} else if kind == protocol.MetadataOptionalLivingEntityReference {
-						if r.ReadBool() {
-							r.ReadUUID()
-						}
-					} else {
-						servertest.SkipMetadataField(c, r, kind)
-					}
+			if m, ok := servertest.MetadataFor(t, data, id); ok {
+				if e := servertest.MetaOf(m, protocol.MetadataIndexNautilusDash); e != nil {
+					dash = e.FlagVal
 				}
 			}
 		}

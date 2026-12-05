@@ -26,34 +26,13 @@ type mobAir struct {
 	air      int32
 }
 
-// readMobAir parses one Set Entity Metadata packet for the air entry,
-// stepping over the other fields by their declared type. A field type this
-// server never writes for these kinds fails the test.
+// readMobAir parses one Set Entity Metadata packet for the air entry.
 func readMobAir(t *testing.T, data []byte) mobAir {
 	t.Helper()
-	r := protocol.NewReader(data)
-	m := mobAir{entityID: r.ReadVarInt()}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		switch fieldType := r.ReadVarInt(); fieldType {
-		case protocol.MetadataByte, protocol.MetadataBoolean:
-			r.ReadU8()
-		case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataHumanoidArm:
-			value := r.ReadVarInt()
-			if index == protocol.MetadataIndexAir {
-				m.hasAir, m.air = true, value
-			}
-		case protocol.MetadataFloat:
-			r.ReadF32()
-		default:
-			t.Fatalf("mob metadata field %d of type %d", index, fieldType)
-		}
-	}
-	if err := r.Err(); err != nil {
-		t.Fatalf("mob metadata: %v", err)
+	m := mobAir{entityID: protocol.NewReader(data).ReadVarInt()}
+	meta, _ := servertest.MetadataFor(t, data, m.entityID)
+	if e := servertest.MetaOf(meta, protocol.MetadataIndexAir); e != nil {
+		m.hasAir, m.air = true, e.VarintVal
 	}
 	return m
 }

@@ -36,36 +36,19 @@ func TestFrogTongueAndDrops(t *testing.T) {
 				r := protocol.NewReader(data)
 				switch id {
 				case protocol.IDPlayEntityMetadata:
-					if r.ReadVarInt() != frog {
+					m, ok := servertest.MetadataFor(t, data, frog)
+					if !ok {
 						return false
 					}
-					for r.Err() == nil {
-						index := r.ReadU8()
-						if index == protocol.MetadataEnd {
-							break
-						}
-						typ := r.ReadVarInt()
-						switch index {
-						case protocol.MetadataIndexPose:
-							pose := r.ReadVarInt()
-							posed = posed || pose == protocol.PoseUsingTongue
-						case protocol.MetadataIndexFrogTongueTarget:
-							if typ != protocol.MetadataOptionalVarInt {
-								t.Fatalf("tongue serializer=%d", typ)
-							}
-							target := r.ReadVarInt()
-							targeted = targeted || target == prey+1
-							cleared = cleared || targeted && target == 0
-						default:
-							if typ == protocol.MetadataFrogVariant {
-								r.ReadVarInt()
-							} else {
-								servertest.SkipMetadataField(c, r, typ)
-							}
-						}
+					if e := servertest.MetaOf(m, protocol.MetadataIndexPose); e != nil {
+						posed = posed || e.VarintVal == protocol.PoseUsingTongue
 					}
-					if r.Err() != nil {
-						t.Fatal(r.Err())
+					if e := servertest.MetaOf(m, protocol.MetadataIndexFrogTongueTarget); e != nil {
+						if e.Typ != protocol.MetadataOptionalVarInt {
+							t.Fatalf("tongue serializer=%d", e.Typ)
+						}
+						targeted = targeted || e.VarintVal == prey+1
+						cleared = cleared || targeted && e.VarintVal == 0
 					}
 				case protocol.IDPlaySoundEffect:
 					name, category, _, _, _, volume, pitch := servertest.ReadAmbient(t, data)

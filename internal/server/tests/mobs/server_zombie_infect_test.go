@@ -77,23 +77,18 @@ func TestAZombieInfectsTheVillagerItKillsOnHard(t *testing.T) {
 							eventPosition = [3]int32{x, y, z}
 						}
 					case protocol.IDPlayEntityMetadata:
-						if r.ReadVarInt() != replacement || replacement == 0 {
+						if replacement == 0 {
 							return
 						}
-						for r.Err() == nil {
-							index := r.ReadU8()
-							if index == protocol.MetadataEnd {
-								break
-							}
-							kind := r.ReadVarInt()
-							switch {
-							case index == protocol.MetadataIndexVillagerData && kind == protocol.MetadataVillagerData:
-								metadata = [3]int32{r.ReadVarInt(), r.ReadVarInt(), r.ReadVarInt()}
-							case index == protocol.MetadataIndexVillagerDataFinalized && kind == protocol.MetadataBoolean:
-								finalized = r.ReadBool()
-							default:
-								servertest.SkipBodyEntry(c, r, kind)
-							}
+						m, ok := servertest.MetadataFor(t, data, replacement)
+						if !ok {
+							return
+						}
+						if e := servertest.MetaOf(m, protocol.MetadataIndexVillagerData); e != nil && e.Typ == protocol.MetadataVillagerData {
+							metadata = [3]int32(e.Ints)
+						}
+						if e := servertest.MetaOf(m, protocol.MetadataIndexVillagerDataFinalized); e != nil && e.Typ == protocol.MetadataBoolean {
+							finalized = e.FlagVal
 						}
 					}
 				})

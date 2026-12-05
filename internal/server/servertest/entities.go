@@ -123,33 +123,22 @@ func AwaitBoatMetadata(c *Client, boatID int32) map[int32]any {
 		if id != protocol.IDPlayEntityMetadata {
 			return false
 		}
-		r := protocol.NewReader(data)
-		if about := r.ReadVarInt(); about != boatID {
+		m, ok := MetadataFor(c.T, data, boatID)
+		if !ok {
 			return false // another body's state, read past
 		}
 		fields = map[int32]any{}
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				break
-			}
-			fieldType := r.ReadVarInt()
-			switch fieldType {
+		for _, e := range m {
+			switch e.Typ {
 			case protocol.MetadataVarInt, protocol.MetadataHumanoidArm:
-				fields[int32(index)] = r.ReadVarInt()
+				fields[int32(e.Index)] = e.VarintVal
 			case protocol.MetadataFloat:
-				fields[int32(index)] = r.ReadF32()
+				fields[int32(e.Index)] = e.FloatVal
 			case protocol.MetadataBoolean:
-				fields[int32(index)] = r.ReadBool()
+				fields[int32(e.Index)] = e.FlagVal
 			default:
-				c.T.Fatalf("unexpected boat metadata field %d of type %d", index, fieldType)
+				c.T.Fatalf("unexpected boat metadata field %d of type %d", e.Index, e.Typ)
 			}
-		}
-		if err := r.Err(); err != nil {
-			c.T.Fatalf("boat metadata: %v", err)
-		}
-		if r.Remaining() != 0 {
-			c.T.Errorf("boat metadata has %d bytes left over", r.Remaining())
 		}
 		return true
 	}) {
@@ -514,6 +503,11 @@ type MetaEntry struct {
 	TextVal   nbt.Tag
 	StringVal string
 	RotVal    [3]float32
+	Particles [][2]int32
+	VecVal    []float32
+	UUIDVal   uuid.UUID
+	PosVal    [3]int32
+	Ints      []int32
 }
 
 // DecodeOptionalText reads an optional text component, the network NBT after
@@ -538,12 +532,9 @@ func decodeText(r *protocol.Reader) (nbt.Tag, *protocol.Reader, bool) {
 }
 
 // ReadMetadata parses a Set Entity Metadata packet's fields. It reports
-// false for an array carrying a field type this reader does not know — the
-// four kinds carry bytes, varints, booleans, slots and a body-with-effects'
-// particles, and a stranger cannot be stepped over without knowing its
-// length.
-func ReadMetadata(r *protocol.Reader) ([]MetaEntry, bool) {
-	var entries []MetaEntry
+// false for an array carrying a field type this reader does not know.
+func ReadMetadata(r *protocol.Reader) (Metadata, bool) {
+	var entries Metadata
 	for r.Err() == nil {
 		index := r.ReadU8()
 		if index == protocol.MetadataEnd {
@@ -559,8 +550,18 @@ func ReadMetadata(r *protocol.Reader) ([]MetaEntry, bool) {
 			protocol.MetadataPigVariant, protocol.MetadataPigSoundVariant,
 			protocol.MetadataChickenVariant, protocol.MetadataChickenSoundVariant,
 			protocol.MetadataDirection, protocol.MetadataPaintingVariant, protocol.MetadataBlockState, protocol.MetadataHumanoidArm,
-			protocol.MetadataOptionalVarInt:
+			protocol.MetadataOptionalVarInt, protocol.MetadataOptionalBlockState, protocol.MetadataZombieNautilusVariant,
+			protocol.MetadataCopperGolemState, protocol.MetadataWeatheringCopperState, protocol.MetadataSnifferState,
+			protocol.MetadataDyeColor:
 			e.VarintVal = r.ReadVarInt()
+		case protocol.MetadataVillagerData:
+			e.Ints = []int32{r.ReadVarInt(), r.ReadVarInt(), r.ReadVarInt()}
+		case protocol.MetadataBlockPos:
+			r.ReadPosition()
+		case protocol.MetadataOptionalLivingEntityReference:
+			if e.FlagVal = r.ReadBool(); e.FlagVal {
+				e.UUIDVal = r.ReadUUID()
+			}
 		case protocol.MetadataVarLong:
 			e.LongVal = r.ReadVarLong()
 		case protocol.MetadataOptionalText:
@@ -588,36 +589,72 @@ func ReadMetadata(r *protocol.Reader) ([]MetaEntry, bool) {
 		case protocol.MetadataFloat:
 			e.FloatVal = r.ReadF32()
 		case protocol.MetadataOptionalPosition:
-			if r.ReadBool() {
-				r.ReadPosition()
+			if e.FlagVal = r.ReadBool(); e.FlagVal {
+				e.PosVal[0], e.PosVal[1], e.PosVal[2] = r.ReadPosition()
 			}
 		case protocol.MetadataParticles:
-			// A living body's effect swarm: read past it for its length
-			// and each of its particles, keeping none of it.
 			for range r.ReadVarInt() {
-				if particle := r.ReadVarInt(); particle == protocol.ParticleEntityEffect {
-					r.ReadI32()
+				p := [2]int32{r.ReadVarInt(), 0}
+				if p[0] == protocol.ParticleEntityEffect {
+					p[1] = r.ReadI32()
 				}
+				e.Particles = append(e.Particles, p)
 			}
 		case protocol.MetadataParticle:
 			particle := r.ReadVarInt()
 			dragon, _, _ := registry.ParticleID("minecraft:dragon_breath")
+			e.Particles = [][2]int32{{particle, 0}}
 			switch particle {
 			case protocol.ParticleEntityEffect:
-				r.ReadI32()
+				e.Particles[0][1] = r.ReadI32()
 			case dragon:
 				r.ReadF32()
 			default:
 				return entries, false
 			}
+		case protocol.MetadataVector3:
+			for range 3 {
+				e.VecVal = append(e.VecVal, r.ReadF32())
+			}
+		case protocol.MetadataQuaternion:
+			for range 4 {
+				e.VecVal = append(e.VecVal, r.ReadF32())
+			}
 		case protocol.MetadataRotations:
 			e.RotVal = [3]float32{r.ReadF32(), r.ReadF32(), r.ReadF32()}
 		default:
-			return entries, false
+			if !IsVariantMetadata(typ) {
+				return entries, false
+			}
+			e.VarintVal = r.ReadVarInt()
 		}
 		entries = append(entries, e)
 	}
 	return entries, r.Err() == nil
+}
+
+type Metadata []MetaEntry
+
+func (m Metadata) Only(t testing.TB, indices ...uint8) {
+	t.Helper()
+	for _, e := range m {
+		if !slices.Contains(indices, e.Index) {
+			t.Fatalf("unexpected metadata field %d of type %d", e.Index, e.Typ)
+		}
+	}
+}
+
+func MetadataFor(t testing.TB, data []byte, entityID int32) (Metadata, bool) {
+	t.Helper()
+	r := protocol.NewReader(data)
+	if r.ReadVarInt() != entityID {
+		return nil, false
+	}
+	m, ok := ReadMetadata(r)
+	if !ok {
+		t.Fatalf("metadata for entity %d did not decode", entityID)
+	}
+	return m, true
 }
 
 // MetaOf finds the entry a metadata array carries for one field, or nil
@@ -1170,28 +1207,16 @@ func (w *OrbWatcher) LastExperience() ExperienceReport {
 // names, where the packet is one an orb sent: field 8 carrying an integer.
 func (w *OrbWatcher) ReadOrbMetadata(data []byte) {
 	w.t.Helper()
-	r := protocol.NewReader(data)
-	id := r.ReadVarInt()
+	id := protocol.NewReader(data).ReadVarInt()
 	if _, orb := w.OrbIDs[id]; !orb {
 		return // someone else's state
 	}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
+	m, _ := MetadataFor(w.t, data, id)
+	for _, e := range m {
+		if e.Index != protocol.MetadataIndexOrbValue || e.Typ != protocol.MetadataVarInt {
+			w.t.Fatalf("orb metadata field %d of type %d, want the orb's integer value", e.Index, e.Typ)
 		}
-		fieldType := r.ReadVarInt()
-		if index == protocol.MetadataIndexOrbValue && fieldType == protocol.MetadataVarInt {
-			w.OrbIDs[id] = int(r.ReadVarInt())
-			continue
-		}
-		w.t.Fatalf("orb metadata field %d of type %d, want the orb's integer value", index, fieldType)
-	}
-	if err := r.Err(); err != nil {
-		w.t.Fatalf("orb metadata: %v", err)
-	}
-	if r.Remaining() != 0 {
-		w.t.Errorf("orb metadata has %d bytes left over", r.Remaining())
+		w.OrbIDs[id] = int(e.VarintVal)
 	}
 }
 

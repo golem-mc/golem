@@ -134,21 +134,13 @@ func (w *furnaceOrbSighter) readOrbMetadata(data []byte) {
 		if w.orbs[i].id != entityID {
 			continue
 		}
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				break
+		m, _ := servertest.ReadMetadata(r)
+		for _, e := range m {
+			if e.Index != protocol.MetadataIndexOrbValue || e.Typ != protocol.MetadataVarInt {
+				w.t.Fatalf("orb metadata field %d of type %d, want the orb's integer worth", e.Index, e.Typ)
 			}
-			fieldType := r.ReadVarInt()
-			if index == protocol.MetadataIndexOrbValue && fieldType == protocol.MetadataVarInt {
-				w.orbs[i].value = int(r.ReadVarInt())
-				w.orbs[i].valueful = true
-				continue
-			}
-			w.t.Fatalf("orb metadata field %d of type %d, want the orb's integer worth", index, fieldType)
-		}
-		if err := r.Err(); err != nil {
-			w.t.Fatalf("orb metadata: %v", err)
+			w.orbs[i].value = int(e.VarintVal)
+			w.orbs[i].valueful = true
 		}
 		return
 	}

@@ -9,23 +9,15 @@ import (
 
 // goatPoses reads the pose a goat's Set Entity Metadata carries.
 func goatPoses(c *servertest.Client, goat int32, data []byte) (pose int32, found bool) {
-	r := protocol.NewReader(data)
-	if r.ReadVarInt() != goat {
+	m, ok := servertest.MetadataFor(c.T, data, goat)
+	if !ok {
 		return 0, false
 	}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		if index == protocol.MetadataIndexPose {
-			pose, found = r.ReadVarInt(), true
-			continue
-		}
-		servertest.SkipMetadataField(c, r, fieldType)
+	e := servertest.MetaOf(m, protocol.MetadataIndexPose)
+	if e == nil {
+		return 0, false
 	}
-	return pose, found
+	return e.VarintVal, true
 }
 
 // TestAGoatLongJumpsAcrossAGap: on a stone platform in the sky with another

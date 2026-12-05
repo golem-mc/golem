@@ -1,7 +1,6 @@
 package entities
 
 import (
-	"encoding/hex"
 	"slices"
 	"testing"
 
@@ -9,30 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
-
-// metadataIndices reads the field indices a metadata payload kept by a
-// MetadataRecorder without a rewrite carries, in order.
-func metadataIndices(t *testing.T, payload string) []uint8 {
-	t.Helper()
-	raw, err := hex.DecodeString(payload)
-	if err != nil {
-		t.Fatalf("payload %q: %v", payload, err)
-	}
-	rd := protocol.NewReader(raw)
-	var indices []uint8
-	for rd.Err() == nil {
-		index := rd.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		indices = append(indices, index)
-		servertest.StepOverMetadataValue(rd, rd.ReadVarInt())
-	}
-	if err := rd.Err(); err != nil {
-		t.Fatalf("payload %q: %v", payload, err)
-	}
-	return indices
-}
 
 // TestAMinecartsDataWriteTellsOnlyWhatItTurned merges a tag onto a held-up
 // cart, first at rest and then rocking from a blow: neither write tells the
@@ -75,7 +50,7 @@ func TestAMinecartsDataWriteTellsOnlyWhatItTurned(t *testing.T) {
 		t.Fatal("the rocking cart was told nothing after the write")
 	}
 	for _, payload := range r.Got["rocking"] {
-		indices := metadataIndices(t, payload)
+		indices := servertest.MetadataIndices(t, payload)
 		if slices.Contains(indices, protocol.MetadataIndexNoGravity) {
 			t.Errorf("the rocking cart was told its no-gravity flag again (%s)", payload)
 		}

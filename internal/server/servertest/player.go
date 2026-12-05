@@ -87,38 +87,9 @@ func (c *Client) AwaitEffectParticles(entityID int32) [][2]int32 {
 	c.T.Helper()
 	deadline := time.Now().Add(ExpectTimeout)
 	for time.Now().Before(deadline) {
-		r := protocol.NewReader(c.AwaitPlay(protocol.IDPlayEntityMetadata))
-		if r.ReadVarInt() != entityID {
-			continue
-		}
-		for {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd || r.Err() != nil {
-				break
-			}
-			switch r.ReadVarInt() {
-			case protocol.MetadataByte, protocol.MetadataBoolean:
-				r.ReadU8()
-			case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataHumanoidArm:
-				r.ReadVarInt()
-			case protocol.MetadataFloat:
-				r.ReadF32()
-			case protocol.MetadataOptionalPosition:
-				if r.ReadBool() {
-					r.ReadI64()
-				}
-			case protocol.MetadataParticles:
-				var particles [][2]int32
-				for range r.ReadVarInt() {
-					p := [2]int32{r.ReadVarInt(), 0}
-					if p[0] == protocol.ParticleEntityEffect {
-						p[1] = r.ReadI32()
-					}
-					particles = append(particles, p)
-				}
-				return particles
-			default:
-				c.T.Fatalf("metadata entry %d of a type this reader skips", index)
+		if m, ok := MetadataFor(c.T, c.AwaitPlay(protocol.IDPlayEntityMetadata), entityID); ok {
+			if e := MetaOf(m, protocol.MetadataIndexEffectParticles); e != nil && e.Typ == protocol.MetadataParticles {
+				return e.Particles
 			}
 		}
 	}
@@ -185,46 +156,15 @@ func (c *Client) AwaitEntityFlags(entityID int32) uint8 {
 	return 0
 }
 
-// ReadEntityFlags steps a metadata array for the shared-flags byte at index
+// ReadEntityFlags reads a metadata array for the shared-flags byte at index
 // 0, reporting false when the array carries no flags entry.
 func ReadEntityFlags(r *protocol.Reader) (uint8, bool) {
-	var flags uint8
-	var found bool
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		switch typ := r.ReadVarInt(); typ {
-		case protocol.MetadataByte:
-			value := r.ReadU8()
-			if index == protocol.MetadataIndexEntityFlags {
-				flags, found = value, true
-			}
-		case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataHumanoidArm:
-			r.ReadVarInt()
-		case protocol.MetadataFloat:
-			r.ReadF32()
-		case protocol.MetadataBoolean:
-			r.ReadU8()
-		case protocol.MetadataOptionalPosition:
-			if r.ReadBool() {
-				r.ReadI64()
-			}
-		case protocol.MetadataParticles:
-			for range r.ReadVarInt() {
-				if r.ReadVarInt() == protocol.ParticleEntityEffect {
-					r.ReadI32()
-				}
-			}
-		default:
-			if !IsVariantMetadata(typ) {
-				return 0, false
-			}
-			r.ReadVarInt()
-		}
+	m, ok := ReadMetadata(r)
+	e := MetaOf(m, protocol.MetadataIndexEntityFlags)
+	if e == nil {
+		return 0, false
 	}
-	return flags, found && r.Err() == nil
+	return e.ByteVal, ok
 }
 
 // HealthReports collects every Set Health that arrives, as a helper for the
@@ -396,40 +336,24 @@ func ReadSleepMetadata(t *testing.T, data []byte) SleepMetadataView {
 	t.Helper()
 	r := protocol.NewReader(data)
 	m := SleepMetadataView{entityID: r.ReadVarInt()}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		switch index {
-		case protocol.MetadataIndexEntityFlags:
-			m.flags = r.ReadU8()
-		case protocol.MetadataIndexAir:
-			r.ReadVarInt()
-		case protocol.MetadataIndexPose:
-			m.Pose = r.ReadVarInt()
-			m.poseSet = true
-		case protocol.MetadataIndexSleepingPos:
-			m.Sleeping = r.ReadBool()
-			if m.Sleeping {
-				m.sleepX, m.sleepY, m.sleepZ = r.ReadPosition()
-			}
-		case protocol.MetadataIndexHandState:
-			if fieldType != protocol.MetadataByte {
-				t.Fatalf("hand state of type %d, want a byte", fieldType)
-			}
-			r.ReadU8()
-		case protocol.MetadataIndexSkinParts:
-			m.skinParts = r.ReadU8()
-		case protocol.MetadataIndexMainHand:
-			r.ReadVarInt()
-		default:
-			t.Fatalf("unexpected metadata field %d of type %d", index, fieldType)
-		}
+	fields, ok := ReadMetadata(r)
+	if !ok {
+		t.Fatal("entity metadata did not decode")
 	}
-	if err := r.Err(); err != nil {
-		t.Fatalf("entity metadata: %v", err)
+	fields.Only(t, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexAir, protocol.MetadataIndexPose,
+		protocol.MetadataIndexSleepingPos, protocol.MetadataIndexHandState, protocol.MetadataIndexSkinParts, protocol.MetadataIndexMainHand)
+	if e := MetaOf(fields, protocol.MetadataIndexEntityFlags); e != nil {
+		m.flags = e.ByteVal
+	}
+	if e := MetaOf(fields, protocol.MetadataIndexPose); e != nil {
+		m.Pose, m.poseSet = e.VarintVal, true
+	}
+	if e := MetaOf(fields, protocol.MetadataIndexSleepingPos); e != nil {
+		m.Sleeping = e.FlagVal
+		m.sleepX, m.sleepY, m.sleepZ = e.PosVal[0], e.PosVal[1], e.PosVal[2]
+	}
+	if e := MetaOf(fields, protocol.MetadataIndexSkinParts); e != nil {
+		m.skinParts = e.ByteVal
 	}
 	return m
 }
@@ -916,36 +840,15 @@ func (c *Client) ExpectDeathMetadata(corpseID int32) {
 }
 
 // PlayerMetadataHealth reads a player's Set Entity Metadata payload and
-// reports whose body it describes and the health in it, if present. A field
-// it does not know ends the scan, which is what lets the latecomer test pick
-// the dead body's packet out of a join's stream.
+// reports whose body it describes and the health in it, if present.
 func PlayerMetadataHealth(data []byte) (entity int32, health float32, hasHealth bool) {
 	r := protocol.NewReader(data)
 	entity = r.ReadVarInt()
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		switch index {
-		case protocol.MetadataIndexEntityFlags:
-			r.ReadU8()
-		case protocol.MetadataIndexPose:
-			r.ReadVarInt()
-		case protocol.MetadataIndexSkinParts:
-			r.ReadU8()
-		case protocol.MetadataIndexMainHand:
-			r.ReadVarInt()
-		case protocol.MetadataIndexLivingHealth:
-			if fieldType == protocol.MetadataFloat {
-				health, hasHealth = r.ReadF32(), true
-			}
-		default:
-			return entity, health, hasHealth
-		}
+	m, _ := ReadMetadata(r)
+	if e := MetaOf(m, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat {
+		return entity, e.FloatVal, true
 	}
-	return entity, health, hasHealth
+	return entity, 0, false
 }
 
 // ExpectEventOn reads until an Entity Event names this entity with this

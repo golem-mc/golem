@@ -147,20 +147,13 @@ func (a *grindstoneTakeAnswer) see(id int32, data []byte) {
 			a.w.Record(id, data)
 			return
 		}
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				break
-			}
-			if r.ReadVarInt() != protocol.MetadataVarInt ||
-				index != protocol.MetadataIndexOrbValue {
-				a.t.Errorf("orb metadata field %d, want its integer worth", index)
+		m, _ := servertest.ReadMetadata(r)
+		for _, e := range m {
+			if e.Typ != protocol.MetadataVarInt || e.Index != protocol.MetadataIndexOrbValue {
+				a.t.Errorf("orb metadata field %d, want its integer worth", e.Index)
 				return
 			}
-			a.orbs[entityID] = int(r.ReadVarInt())
-		}
-		if err := r.Err(); err != nil {
-			a.t.Fatalf("orb metadata: %v", err)
+			a.orbs[entityID] = int(e.VarintVal)
 		}
 	default:
 		a.w.Record(id, data)

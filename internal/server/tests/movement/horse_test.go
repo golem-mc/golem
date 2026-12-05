@@ -63,29 +63,14 @@ func horseMetadata(c *servertest.Client, data []byte) (flags, variant int) {
 	flags, variant = -1, -1
 	r := protocol.NewReader(data)
 	r.ReadVarInt()
-	for {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd || r.Err() != nil {
-			return flags, variant
-		}
-		fieldType := r.ReadVarInt()
-		switch fieldType {
-		case protocol.MetadataByte:
-			if v := int(r.ReadU8()); index == protocol.MetadataIndexHorseFlags {
-				flags = v
-			}
-		case protocol.MetadataVarInt:
-			if v := int(r.ReadVarInt()); index == protocol.MetadataIndexHorseVariant {
-				variant = v
-			}
-		case protocol.MetadataFloat:
-			r.ReadF32()
-		case protocol.MetadataBoolean:
-			r.ReadBool()
-		default:
-			return flags, variant
-		}
+	m, _ := servertest.ReadMetadata(r)
+	if e := servertest.MetaOf(m, protocol.MetadataIndexHorseFlags); e != nil && e.Typ == protocol.MetadataByte {
+		flags = int(e.ByteVal)
 	}
+	if e := servertest.MetaOf(m, protocol.MetadataIndexHorseVariant); e != nil && e.Typ == protocol.MetadataVarInt {
+		variant = int(e.VarintVal)
+	}
+	return flags, variant
 }
 
 // TestSaddlingATameHorseTellsTheSaddleAndSpendsIt: a saddle used on a tame

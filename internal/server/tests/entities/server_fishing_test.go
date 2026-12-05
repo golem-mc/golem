@@ -64,22 +64,15 @@ func fishingRead(c *servertest.Client, srv *server.Server, ticks int) (sounds []
 				r := protocol.NewReader(data)
 				id := r.ReadVarInt()
 				meta := fishingMeta{id: id}
-				for r.Err() == nil {
-					index := r.ReadU8()
-					if index == protocol.MetadataEnd {
-						break
-					}
-					fieldType := r.ReadVarInt()
-					switch {
-					case index == protocol.MetadataIndexHookedEntity && fieldType == protocol.MetadataVarInt:
-						meta.hooked = r.ReadVarInt() - 1
-						meta.hookedTold = true
-					case index == protocol.MetadataIndexBite && fieldType == protocol.MetadataBoolean:
-						meta.biting = r.ReadBool()
-						meta.bitingTold = true
-					default:
-						servertest.SkipMetadataField(c, r, fieldType)
-					}
+				fields, ok := servertest.ReadMetadata(r)
+				if !ok {
+					c.T.Fatalf("metadata for entity %d did not decode", id)
+				}
+				if e := servertest.MetaOf(fields, protocol.MetadataIndexHookedEntity); e != nil && e.Typ == protocol.MetadataVarInt {
+					meta.hooked, meta.hookedTold = e.VarintVal-1, true
+				}
+				if e := servertest.MetaOf(fields, protocol.MetadataIndexBite); e != nil && e.Typ == protocol.MetadataBoolean {
+					meta.biting, meta.bitingTold = e.FlagVal, true
 				}
 				metas = append(metas, meta)
 			case protocol.IDPlaySetEntityMotion:

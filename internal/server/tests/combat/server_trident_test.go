@@ -312,32 +312,33 @@ func readTridentMetadata(c *servertest.Client, data []byte) tridentMetadata {
 	c.T.Helper()
 	r := protocol.NewReader(data)
 	m := tridentMetadata{entityID: r.ReadVarInt()}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		switch fieldType := r.ReadVarInt(); index {
+	fields, ok := servertest.ReadMetadata(r)
+	if !ok {
+		c.T.Fatal("trident metadata did not decode")
+	}
+	for _, e := range fields {
+		index, fieldType := e.Index, e.Typ
+		switch index {
 		case protocol.MetadataIndexArrowFlags:
 			if fieldType != protocol.MetadataByte {
 				c.T.Fatalf("arrow flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
 			}
-			m.noclip = r.ReadU8()&protocol.EntityFlagArrowNoClip != 0
+			m.noclip = e.ByteVal&protocol.EntityFlagArrowNoClip != 0
 		case protocol.MetadataIndexArrowInGround:
 			if fieldType != protocol.MetadataBoolean {
 				c.T.Fatalf("in-ground field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
 			}
-			m.inGround = r.ReadBool()
+			m.inGround = e.FlagVal
 		case protocol.MetadataIndexTridentLoyalty:
 			if fieldType != protocol.MetadataByte {
 				c.T.Fatalf("loyalty field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
 			}
-			m.loyalty = r.ReadU8()
+			m.loyalty = e.ByteVal
 		case protocol.MetadataIndexTridentFoil:
 			if fieldType != protocol.MetadataBoolean {
 				c.T.Fatalf("foil field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
 			}
-			m.foil = r.ReadBool()
+			m.foil = e.FlagVal
 		default:
 			c.T.Fatalf("unexpected trident metadata field %d of type %d", index, fieldType)
 		}
@@ -486,18 +487,12 @@ func TestAThrownTridentHurtsACowAndBouncesOff(t *testing.T) {
 	for gotID, data := range tridentPackets(c, srv, tridentTicks) {
 		switch gotID {
 		case protocol.IDPlayEntityMetadata:
-			r := protocol.NewReader(data)
-			if id := r.ReadVarInt(); id != cowID {
+			m, ok := servertest.MetadataFor(c.T, data, cowID)
+			if !ok {
 				continue
 			}
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				if fieldType := r.ReadVarInt(); index == protocol.MetadataIndexLivingHealth && fieldType == protocol.MetadataFloat {
-					health = r.ReadF32()
-				}
+			if e := servertest.MetaOf(m, protocol.MetadataIndexLivingHealth); e != nil && e.Typ == protocol.MetadataFloat {
+				health = e.FloatVal
 			}
 		case protocol.IDPlayDamageEvent:
 			r := protocol.NewReader(data)
