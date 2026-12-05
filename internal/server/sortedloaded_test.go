@@ -2,6 +2,7 @@ package server
 
 import (
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/world"
@@ -21,9 +22,11 @@ func TestSortedLoadedPositionsFollowsLoadsAndUnloads(t *testing.T) {
 		}
 	}
 	unload := func(ps ...world.ChunkPos) {
+		var done sync.WaitGroup
 		for _, p := range ps {
-			w.Release(p)
+			w.ReleaseWait(p, &done)
 		}
+		done.Wait()
 	}
 	var many []world.ChunkPos
 	for i := range int32(100) {
