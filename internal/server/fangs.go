@@ -405,5 +405,12 @@ func fangsView(s *Server, it *fangsEntity) snapView {
 	f := it.fangs
 	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fangs.mu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:evoker_fangs", plain: "Evoker Fangs",
 		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
-		box: fangsTracker.box(it)}
+		box: fangsBoxOf(it)}
+}
+
+func fangsBoxOf(it *fangsEntity) [6]float64 {
+	f := it.fangs
+	half := entity.FangsWidth / 2
+	height := float64(float32(entity.FangsHeight))
+	return box6(f.X-half, f.Y, f.Z-half, f.X+half, f.Y+height, f.Z+half)
 }
