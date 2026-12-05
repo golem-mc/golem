@@ -16,7 +16,7 @@ type arrowEffects struct {
 	hitAsks     []arrowHitAsk
 	blockHits   []arrowBlockHit
 	channelHits []tridentChannelHit
-	travels     []arrowPortalTravel
+	travels     []portalTravel[*arrowEntity]
 	gateways    []gatewayTouch
 	track       trackSends
 	metas       sendList
@@ -117,7 +117,14 @@ func (fx *arrowEffects) apply(s *Server, removals map[*world.World][]int32) {
 	applyEach(s, fx.orphanDrops, (*Server).dropOrphanedTrident)
 	applyEach(s, fx.pickups, (*Server).arrowPickup)
 	s.touchGateways(fx.gateways)
-	applyEach(s, fx.travels, func(s *Server, tr arrowPortalTravel) { s.finishArrowTravel(tr.it, tr.kind) })
+	applyEach(s, fx.travels, func(s *Server, tr portalTravel[*arrowEntity]) {
+		arrowTracker.crossPortalStanding(s, tr.it, tr.kind, func(to *dimension, spot world.SpawnPos) *arrowEntity {
+			return s.arrowTwinAt(tr.it, to, standingAt(spot))
+		}, func(twin *arrowEntity) {
+			twin.arrow.OwnerID = s.resolveOwner(twin.ownerUUID)
+			s.registerArrow(twin)
+		})
+	})
 }
 
 func (s *Server) douseCauldron(c arrowCauldron) {

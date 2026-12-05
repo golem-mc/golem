@@ -23,7 +23,7 @@ func BenchmarkSummonDuplicate(b *testing.B) {
 			id := uuid.New()
 			b.ReportAllocs()
 			for b.Loop() {
-				if s.summonDuplicate(id) {
+				if s.liveEntityUUID(id) {
 					b.Fatal("a fresh UUID clashed")
 				}
 			}

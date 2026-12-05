@@ -209,7 +209,7 @@ func (s *Server) raisePlayerPearls(c *client, savedPearls []nbt.Compound) {
 		if it == nil {
 			continue
 		}
-		if s.summonDuplicate(it.uuid) {
+		if s.liveEntityUUID(it.uuid) {
 			slog.Warn("not loading a saved ender pearl whose UUID is already in the world", "uuid", it.uuid)
 			continue
 		}

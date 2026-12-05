@@ -172,17 +172,9 @@ func fixtureTagWithMode(ent *fixtureEntity, id string, mode entityTagMode) *nbt.
 }
 
 func (s *Server) summonFixture(w *world.World, name string, x, y, z float64, tag nbt.Compound) (*fixtureEntity, error) {
-	compound := summonTag(tag, name, x, y, z)
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
-	ent := fixtureOfTag(s, w, compound)
-	if ent == nil {
-		return nil, errNotSimulated
-	}
-	if s.summonDuplicate(ent.uuid) {
-		return nil, command.ErrDuplicateUUID
+	ent, err := summonLoaded(s, w, x, z, summonTag(tag, name, x, y, z), fixtureOfTag, func(ent *fixtureEntity) uuid.UUID { return ent.uuid })
+	if err != nil {
+		return nil, err
 	}
 	s.registerFixture(ent)
 	return ent, nil

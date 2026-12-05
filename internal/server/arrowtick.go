@@ -201,11 +201,6 @@ func (s *Server) teamSpares(clients []*client) map[int32][]int32 {
 	return out
 }
 
-type arrowPortalTravel struct {
-	it   *arrowEntity
-	kind rules.PortalKind
-}
-
 func (s *Server) crossArrowPortalsLocked(fx *arrowEffects, gate entityGate) (flying bool) {
 	portalAlive := s.arrows[:0]
 	for _, it := range s.arrows {
@@ -217,22 +212,11 @@ func (s *Server) crossArrowPortalsLocked(fx *arrowEffects, gate entityGate) (fly
 			portalAlive = append(portalAlive, it)
 			continue
 		}
-		state, kind, due := gate.stepPortal(it.w, it.arrow.X, it.arrow.Y, it.arrow.Z, &it.portal, projectileCooldownTicks)
-		s.notePortalTouch(nil, it.uuid, it.w, it.arrow.X, it.arrow.Y, it.arrow.Z, state)
-		if !due {
-			a := it.arrow
-			if state == rules.EndGatewayState {
-				gatewayTouchAt(&fx.gateways, it.w, a.X, a.Y, a.Z, gatewayTouch{
-					mu: &s.arrowsMu, portal: &it.portal, cooldown: projectileCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveArrow(it, to) },
-				})
-			}
-			portalAlive = append(portalAlive, it)
-			flying = flying || !it.arrow.InGround
+		if arrowTracker.portalStep(s, gate, it, projectileCooldownTicks, &fx.gateways, &fx.travels) {
 			continue
 		}
-		fx.travels = append(fx.travels, arrowPortalTravel{it: it, kind: kind})
-		arrowTracker.unfile(it)
+		portalAlive = append(portalAlive, it)
+		flying = flying || !it.arrow.InGround
 	}
 	s.arrows = portalAlive
 	return flying

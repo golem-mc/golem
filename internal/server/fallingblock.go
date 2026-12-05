@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -35,6 +34,8 @@ type fallingEntity struct {
 }
 
 var fallingTracker = trackedKind[*fallingEntity, struct{}]{
+	portal:           func(it *fallingEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet:       func(s *Server, it *fallingEntity, to player.Position) { it.fb.SetPos(to.X, to.Y, to.Z) },
 	trackWorldChunks: true,
 
 	admitsType:       func(typ string) bool { return typ == fallingEntityID },
@@ -165,11 +166,7 @@ func (s *Server) tickFallingBlocks() {
 	colliders := s.collidersByWorld(fallingCollisions, moversOf(s, &s.fallingMu, &s.fallings, func(it *fallingEntity) (*world.World, float64, float64) { return it.w, it.fb.X, it.fb.Z }))
 	gate := s.newEntityGate()
 	s.lockTick(&s.fallingMu)
-	type fallingPortalTravel struct {
-		it   *fallingEntity
-		kind rules.PortalKind
-	}
-	var travels []fallingPortalTravel
+	var travels []portalTravel[*fallingEntity]
 	var gates []gatewayTouch
 	portalAlive := s.fallings[:0]
 	for _, it := range s.fallings {
@@ -181,20 +178,10 @@ func (s *Server) tickFallingBlocks() {
 			portalAlive = append(portalAlive, it)
 			continue
 		}
-		state, kind, due := gate.stepPortal(it.w, it.fb.X, it.fb.Y, it.fb.Z, &it.portal, portalCooldownTicks)
-		s.notePortalTouch(nil, it.uuid, it.w, it.fb.X, it.fb.Y, it.fb.Z, state)
-		if !due {
-			if state == rules.EndGatewayState {
-				gatewayTouchAt(&gates, it.w, it.fb.X, it.fb.Y, it.fb.Z, gatewayTouch{
-					mu: &s.fallingMu, portal: &it.portal, cooldown: portalCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveFalling(it, to) },
-				})
-			}
-			portalAlive = append(portalAlive, it)
+		if fallingTracker.portalStep(s, gate, it, portalCooldownTicks, &gates, &travels) {
 			continue
 		}
-		fallingTracker.unfile(it)
-		travels = append(travels, fallingPortalTravel{it: it, kind: kind})
+		portalAlive = append(portalAlive, it)
 	}
 	s.fallings = portalAlive
 
@@ -305,7 +292,9 @@ func (s *Server) tickFallingBlocks() {
 
 	s.touchGateways(gates)
 	for _, tr := range travels {
-		s.finishFallingTravel(tr.it, tr.kind)
+		fallingTracker.crossPortalStanding(s, tr.it, tr.kind, func(to *dimension, spot world.SpawnPos) *fallingEntity {
+			return s.fallingTwinAt(tr.it, to, standingAt(spot))
+		}, s.registerFalling)
 	}
 }
 
@@ -336,19 +325,9 @@ func (s *Server) spawnFallingBlock(w *world.World, f world.FallingSpawn) *fallin
 
 func (s *Server) summonFallingBlock(w *world.World, x, y, z float64, tag nbt.Compound) (*fallingEntity, error) {
 	compound := summonTag(tag, fallingEntityID, x, y, z)
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	w.Acquire(pos)
-	it := fallingOfTag(s, w, compound)
-	w.Release(pos)
-	if it == nil {
-		return nil, errNotSimulated
-	}
-	if s.summonDuplicate(it.uuid) {
-		return nil, command.ErrDuplicateUUID
+	it, err := summonLoaded(s, w, x, z, compound, fallingOfTag, func(it *fallingEntity) uuid.UUID { return it.uuid })
+	if err != nil {
+		return nil, err
 	}
 	it.fb.SetPos(x, y, z)
 	s.registerFalling(it)
@@ -480,25 +459,4 @@ func (s *Server) fallingTwinAt(it *fallingEntity, to *dimension, pos player.Posi
 	}
 	twin.fb.SetPos(pos.X, pos.Y, pos.Z)
 	return twin
-}
-
-func (s *Server) finishFallingTravel(it *fallingEntity, kind rules.PortalKind) {
-	pos := player.Position{X: it.fb.X, Y: it.fb.Y, Z: it.fb.Z}
-	s.crossPortal(it.w, it.fb.ID, pos, kind, func(to *dimension, spot world.SpawnPos, _ [2]int32) func() {
-		twin := s.fallingTwinAt(it, to, standingAt(spot))
-		if twin == nil {
-			slog.Error("could not carry a falling block across a portal")
-			return nil
-		}
-		return func() {
-			s.registerFalling(twin)
-			slog.Debug("falling block travelled through a portal",
-				"to", to.name, "x", twin.fb.X, "y", twin.fb.Y, "z", twin.fb.Z)
-		}
-	}, func() {
-		s.fallingMu.Lock()
-		s.fallings = append(s.fallings, it)
-		fallingTracker.file(s, it)
-		s.fallingMu.Unlock()
-	})
 }

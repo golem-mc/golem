@@ -44,6 +44,8 @@ type fireworkEntity struct {
 }
 
 var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
+	portal:           func(it *fireworkEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet:       func(_ *Server, it *fireworkEntity, to player.Position) { it.rocket.SetPos(to.X, to.Y, to.Z) },
 	invalidatePiston: func(dim *dimension) { dim.pistons.fireworks.built = false },
 	pistonBit:        pistonFireworks,
 	admitsType:       func(typ string) bool { return typ == fireworkEntityID },
@@ -235,17 +237,6 @@ func (s *Server) teleportFirework(it *fireworkEntity, to player.Position, by str
 		it.rocket.VX, it.rocket.VY, it.rocket.VZ = 0, 0, 0
 	})
 	logTeleported("firework", to, by)
-}
-
-type fireworkPortalTravel struct {
-	it   *fireworkEntity
-	kind rules.PortalKind
-}
-
-func (s *Server) finishFireworkTravel(it *fireworkEntity, kind rules.PortalKind) {
-	fireworkTracker.crossPortal(s, it, kind, s.registerFirework, func(to *world.World, at player.Position) (*fireworkEntity, bool) {
-		return s.fireworkTwinAt(it, s.dimensionOfWorld(to), at), true
-	}, nil)
 }
 
 // Hold the fireworks lock while copying a registered rocket.
@@ -514,7 +505,7 @@ func (s *Server) tickFireworks() {
 	s.lockTick(&s.mobsMu)
 	var mobQuery fireworkMobQuery
 	targets := s.fireworkTargets[:0]
-	var travels []fireworkPortalTravel
+	var travels []portalTravel[*fireworkEntity]
 	portalAlive := s.fireworks[:0]
 	for _, it := range s.fireworks {
 		if it.rocket.Dead || it.skipStep || it.spawning || it.rocket.AttachedTo != 0 {
@@ -524,7 +515,7 @@ func (s *Server) tickFireworks() {
 		_, kind, due := gate.stepPortal(it.w, it.rocket.X, it.rocket.Y, it.rocket.Z, &it.portal, projectileCooldownTicks)
 		if due {
 			fireworkTracker.unfile(it)
-			travels = append(travels, fireworkPortalTravel{it: it, kind: kind})
+			travels = append(travels, portalTravel[*fireworkEntity]{it: it, kind: kind})
 			continue
 		}
 		portalAlive = append(portalAlive, it)
@@ -654,7 +645,7 @@ func (s *Server) tickFireworks() {
 				gates = append(gates, gatewayTouch{
 					w: it.w, x: gx, y: gy, z: gz, mu: &s.fireworksMu,
 					portal: &it.portal, cooldown: projectileCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveFirework(it, to) },
+					move: func(to player.Position) { fireworkTracker.gatewayMove(s, it, to) },
 				})
 			}
 		}
@@ -696,7 +687,9 @@ func (s *Server) tickFireworks() {
 	s.unlockTick(&s.mobsMu)
 	s.unlockTick(&s.fireworksMu)
 	for _, tr := range travels {
-		s.finishFireworkTravel(tr.it, tr.kind)
+		fireworkTracker.crossPortal(s, tr.it, tr.kind, s.registerFirework, func(to *world.World, at player.Position) (*fireworkEntity, bool) {
+			return s.fireworkTwinAt(tr.it, s.dimensionOfWorld(to), at), true
+		}, nil)
 	}
 	applyEach(s, splashes, (*Server).splashProjectile)
 	applyEach(s, fizzles, (*Server).fizzleVehicle)

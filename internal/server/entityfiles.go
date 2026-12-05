@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
@@ -90,8 +91,23 @@ func (s *Server) liveEntityUUID(want uuid.UUID) bool {
 	return false
 }
 
-func (s *Server) summonDuplicate(identity uuid.UUID) bool {
-	return s.liveEntityUUID(identity)
+func summonLoaded[B comparable](s *Server, w *world.World, x, z float64, compound nbt.Compound,
+	ofTag func(*Server, *world.World, nbt.Compound) B, uuidOf func(B) uuid.UUID) (B, error) {
+	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
+	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w), pos); fresh {
+		s.registerWake(woken)
+	}
+	w.Acquire(pos)
+	b := ofTag(s, w, compound)
+	w.Release(pos)
+	var none B
+	if b == none {
+		return none, errNotSimulated
+	}
+	if s.liveEntityUUID(uuidOf(b)) {
+		return none, command.ErrDuplicateUUID
+	}
+	return b, nil
 }
 
 func (s *Server) readd(d departure) { d.kind.readd(s, d.body) }
