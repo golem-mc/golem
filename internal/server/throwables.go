@@ -82,6 +82,7 @@ var thrownTracker = trackedKind[*thrownEntity, struct{}]{
 	world:       func(it *thrownEntity) *world.World { return it.w },
 	id:          func(it *thrownEntity) int32 { return it.throwable.ID },
 	dead:        func(it *thrownEntity) bool { return it.throwable.Dead },
+	box:         func(it *thrownEntity) [6]float64 { return corners(it.throwable.BlastBox()) },
 	pose: func(it *thrownEntity) bodyPose {
 		return bodyPose{x: it.throwable.X, y: it.throwable.Y, z: it.throwable.Z}
 	},

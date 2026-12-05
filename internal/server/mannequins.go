@@ -52,6 +52,7 @@ var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
 	world:            func(ent *mannequinEntity) *world.World { return ent.w },
 	id:               func(ent *mannequinEntity) int32 { return ent.mannequin.ID },
 	dead:             func(ent *mannequinEntity) bool { return ent.mannequin.Dead },
+	box:              func(ent *mannequinEntity) [6]float64 { return corners(ent.mannequin.BlastBox()) },
 	pose: func(ent *mannequinEntity) bodyPose {
 		m := ent.mannequin
 		return bodyPose{x: m.X, y: m.Y, z: m.Z, yaw: m.Yaw, pitch: m.Pitch, onGround: m.OnGround}
