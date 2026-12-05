@@ -19,7 +19,6 @@ type permissionParent struct {
 	grant bool
 }
 
-// permissionIndex is immutable once published, so lookups hold no lock during callbacks.
 type permissionIndex struct {
 	names   map[string]plugin.Permission
 	parents map[string][]permissionParent
@@ -70,7 +69,6 @@ func (p *pluginPermissions) remove() {
 	r.reindex()
 }
 
-// reindex runs under mu, keeping the last registration's precedence for each node.
 func (r *permissionRegistry) reindex() {
 	index := &permissionIndex{names: make(map[string]plugin.Permission), parents: make(map[string][]permissionParent)}
 	for _, e := range slices.Backward(r.entries) {
@@ -86,14 +84,10 @@ func (r *permissionRegistry) reindex() {
 	r.index = index
 }
 
-// AttachmentSource is implemented by a CommandSender that carries per-player
-// transient permission attachments.
 type AttachmentSource interface {
 	AttachedPermission(node string) (value, set bool)
 }
 
-// HasPermission consults the provider outside runtime locks, then attachments,
-// then defaults and children.
 func (r *Runtime) HasPermission(sender plugin.CommandSender, node string) bool {
 	if r == nil {
 		return sender.OpLevel() > 0
@@ -126,7 +120,6 @@ func (r *Runtime) HasPermission(sender plugin.CommandSender, node string) bool {
 		}
 		visiting[name] = true
 		defer func() { delete(visiting, name); memo[name] = allowed }()
-		// The requested node's provider and attachments were consulted before taking the snapshot.
 		if name != node {
 			if provider != nil {
 				if value, decided := provider.Has(sender, name); decided {
@@ -154,7 +147,6 @@ func (r *Runtime) HasPermission(sender plugin.CommandSender, node string) bool {
 	return has(node)
 }
 
-// PermissionSet answers whether a provider or attachment decided the node for sender.
 func (r *Runtime) PermissionSet(sender plugin.CommandSender, node string) bool {
 	if r == nil {
 		return false
@@ -172,5 +164,4 @@ func (r *Runtime) PermissionSet(sender plugin.CommandSender, node string) bool {
 	return false
 }
 
-// Permissions answers this plugin's permission registrations.
 func (h *Host) Permissions() plugin.Permissions { return &h.permissions }

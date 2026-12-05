@@ -20,27 +20,22 @@ type pluginChannels struct {
 	changed   func(plugin.Key, bool)
 }
 
-// ChannelsChanged installs the adapter advertising channel additions and removals.
 func (r *Runtime) ChannelsChanged(fn func(plugin.Key, bool)) { r.channels.changed = fn }
 
-// HasChannels is the allocation-free custom-payload hook gate.
 func (r *Runtime) HasChannels() bool { return r.channels.active.Load() }
 
-// HasChannel reports whether key has listeners before a packet is copied or queued.
 func (r *Runtime) HasChannel(key plugin.Key) bool {
 	r.channels.mu.Lock()
 	defer r.channels.mu.Unlock()
 	return len(r.channels.listeners[key]) != 0
 }
 
-// ChannelKeys returns distinct registered keys in registration order.
 func (r *Runtime) ChannelKeys() []plugin.Key {
 	r.channels.mu.Lock()
 	defer r.channels.mu.Unlock()
 	return slices.Clone(r.channels.keys)
 }
 
-// ListenChannel registers a listener owned by this host.
 func (h *Host) ListenChannel(key plugin.Key, fn func(plugin.Player, []byte)) {
 	if _, err := plugin.ParseKey(key.String()); err != nil || fn == nil || key == plugin.MinecraftKey("register") || key == plugin.MinecraftKey("unregister") {
 		return
@@ -66,7 +61,6 @@ func (h *Host) ListenChannel(key plugin.Key, fn func(plugin.Player, []byte)) {
 	}
 }
 
-// DeliverChannel invokes matching listeners with isolated data and owner-bound handles.
 func (r *Runtime) DeliverChannel(key plugin.Key, data []byte, player func(plugin.Server) plugin.Player) {
 	r.channels.mu.Lock()
 	listeners := slices.Clone(r.channels.listeners[key])

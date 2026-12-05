@@ -6,11 +6,10 @@ import (
 
 // BanList is the /banlist command.
 var BanList = Command{
-	Name:   "banlist",
-	Level:  PermLevelAdmins,
-	Build:  banListNode,
-	Run:    discardResult(runBanList),
-	Result: runBanList,
+	Name:  "banlist",
+	Level: PermLevelAdmins,
+	Build: banListNode,
+	Run:   runBanList,
 }
 
 // banListNode builds the /banlist command tree: a bare command listing both

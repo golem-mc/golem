@@ -7,10 +7,6 @@ import (
 	"testing"
 )
 
-// TestSaveStructureStaysUnderTheGeneratedFolder: an id that climbs out of the
-// folder or is no identifier writes nothing, and a valid one lands under
-// generated/<namespace>/structure.
-// vanilla: StructureTemplateManager.save
 func TestSaveStructureStaysUnderTheGeneratedFolder(t *testing.T) {
 	dir := t.TempDir()
 	world := filepath.Join(dir, "world")

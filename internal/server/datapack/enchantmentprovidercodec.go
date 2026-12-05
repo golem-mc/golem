@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// DecodeEnchantmentProvider parses an enchantment_provider JSON file. An int
-// provider other than a number, constant or uniform is an error.
-// vanilla: EnchantmentProvider.DIRECT_CODEC
 func DecodeEnchantmentProvider(data []byte) (registry.EnchantmentProvider, error) {
 	var raw struct {
 		Type         string          `json:"type"`
@@ -58,8 +55,6 @@ func DecodeEnchantmentProvider(data []byte) (registry.EnchantmentProvider, error
 	return p, err
 }
 
-// decodeEnchantmentSet reads a holder set: "#tag", one id or a list of ids.
-// vanilla: RegistryCodecs.holderSet
 func decodeEnchantmentSet(raw json.RawMessage) (tag string, names []string, err error) {
 	var one string
 	if json.Unmarshal(raw, &one) == nil {
@@ -77,8 +72,6 @@ func decodeEnchantmentSet(raw json.RawMessage) (tag string, names []string, err 
 	return "", names, nil
 }
 
-// decodeIntRange reads a number, a constant or a uniform int provider.
-// vanilla: IntProviders.CODEC
 func decodeIntRange(raw json.RawMessage) (registry.IntRange, error) {
 	var n int32
 	if json.Unmarshal(raw, &n) == nil {

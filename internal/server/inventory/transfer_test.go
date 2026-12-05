@@ -340,7 +340,6 @@ func TestEmptyAndFullMaskFastPaths(t *testing.T) {
 		t.Fatal("nearly full chest reported Full")
 	}
 
-	// Blocks with >64 slots fall back to scanning past the 64-bit mask.
 	large := &testBlock{kind: KindChest, slots: make([]protocol.ItemStack, 70)}
 	if !Empty(large) {
 		t.Fatal("empty >64-slot block reported non-empty")
@@ -351,10 +350,6 @@ func TestEmptyAndFullMaskFastPaths(t *testing.T) {
 	}
 }
 
-// BenchmarkSuckFromAnEmptyDoubleChest is an idle hopper's retry under an
-// empty pair, which runs every tick and so must not allocate. The pair is
-// handed over as its Block once, the way the hopper's target already is;
-// the move reads it slot by slot.
 func BenchmarkSuckFromAnEmptyDoubleChest(b *testing.B) {
 	var chest Block = Compound{
 		First:  &testBlock{kind: KindChest, slots: make([]protocol.ItemStack, 27)},
@@ -367,10 +362,6 @@ func BenchmarkSuckFromAnEmptyDoubleChest(b *testing.B) {
 	}
 }
 
-// BenchmarkEjectIntoADoubleChest is a hopper pushing into a pair one stone
-// short of full, so every check walks the whole pair. The state is put back
-// each turn to keep it there, and the pair is handed over as its Block once,
-// the way the hopper's target already is.
 func BenchmarkEjectIntoADoubleChest(b *testing.B) {
 	first := &testBlock{kind: KindChest, slots: make([]protocol.ItemStack, 27)}
 	second := &testBlock{kind: KindChest, slots: make([]protocol.ItemStack, 27)}
@@ -382,7 +373,7 @@ func BenchmarkEjectIntoADoubleChest(b *testing.B) {
 	for i := range second.slots {
 		second.slots[i] = full
 	}
-	second.slots[26] = roomy // pair slot 53
+	second.slots[26] = roomy
 	var chest Block = Compound{First: first, Second: second}
 	hopper := &testBlock{kind: KindHopper, slots: make([]protocol.ItemStack, 5)}
 	hopper.slots[0] = full

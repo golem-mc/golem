@@ -8,9 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Encode is raids.dat's data compound, without raiders: a saved raider
-// carries CanJoinRaid and finds its raid again.
-// vanilla: Raids.CODEC, Raid.MAP_CODEC
 func (rs *Raids) Encode() nbt.Compound {
 	list := nbt.List{Elem: nbt.TypeCompound}
 	for _, id := range sortedIDs(rs.raids) {
@@ -51,8 +48,6 @@ func (r *Raid) encode(id int) nbt.Compound {
 	}
 }
 
-// Decode loads the raids of a raids.dat data compound; a raid that does not
-// read is left out, as a failed codec drops the lot.
 func (rs *Raids) Decode(data nbt.Compound) {
 	list, _ := nbt.Get[nbt.List](data, "raids")
 	for _, item := range list.Items {

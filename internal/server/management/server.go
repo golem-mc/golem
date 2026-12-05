@@ -1,5 +1,3 @@
-// Package management is the Minecraft Server Management Protocol: JSON-RPC
-// 2.0 over a WebSocket, authenticated by a shared secret.
 package management
 
 import (
@@ -18,51 +16,35 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 )
 
-// Options are the management server's server.properties settings.
 type Options struct {
-	Host string
-	// Port 0 picks a free port.
-	Port   int
-	Secret string
-	// AllowedOrigins is the comma-separated Origin values a client sending
-	// its key in Sec-WebSocket-Protocol may come from, matched exactly.
-	AllowedOrigins string
-	// HeartbeatSeconds is the interval between server/status notifications,
-	// 0 for none.
+	Host             string
+	Port             int
+	Secret           string
+	AllowedOrigins   string
 	HeartbeatSeconds int
 }
 
-// queueSize is how many encoded messages may wait for a connection's
-// writer; a client that falls further behind is dropped.
 const queueSize = 256
 
-// closeWait bounds how long Close waits for the connections' queued
-// messages to go out.
 const closeWait = 5 * time.Second
 
-// Server serves management connections.
 type Server struct {
 	opts    Options
 	origins map[string]bool
 	methods map[string]method
-	// lastID numbers connections from 1 for the log.
-	lastID atomic.Int64
+	lastID  atomic.Int64
 
 	mu     sync.Mutex
 	http   *http.Server
 	conns  map[*conn]struct{}
 	closed bool
 
-	host Host
-	// now is the clock LoginActivity reads.
+	host         Host
 	now          func() time.Time
 	lastActivity time.Time
-	// stopBeat ends the heartbeat goroutine.
-	stopBeat chan struct{}
+	stopBeat     chan struct{}
 }
 
-// New builds a management server; it refuses an invalid secret.
-// vanilla: JsonRpc.create
 func New(opts Options, host Host) (*Server, error) {
 	if !config.ValidManagementSecret(opts.Secret) {
 		//nolint:staticcheck // ST1005: vanilla's message, capital included
@@ -78,8 +60,6 @@ func New(opts Options, host Host) (*Server, error) {
 	return s, nil
 }
 
-// Handler authenticates a handshake, then upgrades it to a connection served
-// until it closes. vanilla: ManagementServer.start
 func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sub, reason := s.authenticate(r)
@@ -94,12 +74,10 @@ func (s *Server) Handler() http.Handler {
 	})
 }
 
-// Listen binds the configured host and port.
 func (s *Server) Listen() (net.Listener, error) {
 	return net.Listen("tcp", net.JoinHostPort(s.opts.Host, strconv.Itoa(s.opts.Port)))
 }
 
-// Serve accepts connections on l until l or the server closes.
 func (s *Server) Serve(l net.Listener) {
 	hs := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, MaxHeaderBytes: maxMessage}
 	s.mu.Lock()
@@ -115,8 +93,6 @@ func (s *Server) Serve(l net.Listener) {
 	}
 }
 
-// Close stops the listener and closes every connection once its queued
-// messages are sent, waiting a bounded time for them. A nil Server is a no-op.
 func (s *Server) Close() {
 	if s == nil {
 		return
@@ -143,26 +119,21 @@ func (s *Server) Close() {
 	}
 }
 
-// conn is one management connection.
 type conn struct {
 	id   int64
 	addr string
 	ws   *WSConn
 
-	// mu guards out's closing against sends.
-	mu     sync.Mutex
-	out    chan json.RawMessage
-	closed bool
-	// written is closed when the writer has sent the queue and closed ws.
+	mu      sync.Mutex
+	out     chan json.RawMessage
+	closed  bool
 	written chan struct{}
 }
 
-// logf logs at INFO with the connection's prefix. vanilla: JsonRpcLogger
 func (c *conn) logf(format string, args ...any) {
 	slog.Info(fmt.Sprintf("RPC Connection #%d: ", c.id) + fmt.Sprintf(format, args...))
 }
 
-// serve reads and answers ws's messages, one at a time, until it closes.
 func (s *Server) serve(ws *WSConn, addr string) {
 	c := &conn{id: s.lastID.Add(1), addr: addr, ws: ws,
 		out: make(chan json.RawMessage, queueSize), written: make(chan struct{})}
@@ -194,8 +165,6 @@ func (s *Server) serve(ws *WSConn, addr string) {
 	}
 }
 
-// send queues msg for the writer without blocking: a full queue drops the
-// connection instead.
 func (c *conn) send(msg json.RawMessage) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -208,13 +177,10 @@ func (c *conn) send(msg json.RawMessage) {
 		slog.Warn(fmt.Sprintf("RPC Connection #%d: dropping a client that does not read its messages", c.id))
 		c.closed = true
 		close(c.out)
-		// The writer may be stuck on the client, holding the frame lock;
-		// closing the socket under it frees it.
 		c.ws.abort()
 	}
 }
 
-// close ends the queue; the writer sends what it holds, then closes ws.
 func (c *conn) close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -224,7 +190,6 @@ func (c *conn) close() {
 	}
 }
 
-// write sends the queued messages in order until the queue closes.
 func (c *conn) write() {
 	defer close(c.written)
 	for msg := range c.out {

@@ -7,10 +7,6 @@ import (
 	"testing"
 )
 
-// TestEnvelopeParamsAndHandlerErrors runs requests against a method table of
-// the test's own, since the server's is empty.
-// vanilla: IncomingRpcMethod.Method.apply, ParameterlessMethod.apply,
-// Connection.handleIncomingRequest
 func TestEnvelopeParamsAndHandlerErrors(t *testing.T) {
 	t.Parallel()
 	echo := func(_ *conn, p json.RawMessage) (any, error) { return p, nil }
@@ -42,14 +38,12 @@ func TestEnvelopeParamsAndHandlerErrors(t *testing.T) {
 		{`{"id":1,"method":"wrong"}`, `{"jsonrpc":"2.0","id":1,"error":{"code":-32600,"message":"Invalid Request","data":"no"}}`},
 		{`{"id":1,"method":"boom"}`, `{"jsonrpc":"2.0","id":1,"error":{"code":-32603,"message":"Internal error"}}`},
 		{`{"id":1,"method":"fail"}`, `{"jsonrpc":"2.0","id":1,"error":{"code":-32603,"message":"Internal error"}}`},
-		// A number method is its text, as GsonHelper.getAsString reads it.
 		{`{"id":1,"method":5}`,
 			`{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found","data":"Method not found: 5"}}`},
 		{`{"id":1,"method":null}`,
 			`{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"Internal error","data":"Unknown error handling request - check server logs for stack trace"}}`},
 		{`{"id":1,"error":5}`,
 			`{"jsonrpc":"2.0","id":null,"error":{"code":-32603,"message":"Internal error","data":"Unknown error handling request - check server logs for stack trace"}}`},
-		// A response without an id is no response.
 		{`{"result":1}`, `{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}`},
 		{`[5]`, `[{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}]`},
 	} {
@@ -65,8 +59,6 @@ func TestEnvelopeParamsAndHandlerErrors(t *testing.T) {
 		}
 	}
 
-	// No answer to a notification, a method without a result, an error
-	// object or an unasked response.
 	for _, send := range []string{
 		`{"method":"none"}`, `{"method":"boom"}`, `{"id":1,"method":"void"}`,
 		`{"id":1,"error":{"code":1}}`, `{"id":1,"result":1}`,

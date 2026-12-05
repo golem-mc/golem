@@ -25,8 +25,6 @@ func TestResolve(t *testing.T) {
 	if p == nil || p.Prompt != nil || len(warnings) != 2 {
 		t.Errorf("pack = %+v warnings = %q, want no prompt and two warnings", p, warnings)
 	}
-	// An invalid colour drops the whole prompt; a click event drops only
-	// itself, with a warning.
 	p, warnings = Resolve("https://x", "11111111-2222-3333-4444-555555555555", testSHA1, "", `{"text":"a","color":"notacolor"}`, false)
 	if p == nil || p.Prompt != nil || len(warnings) != 1 {
 		t.Errorf("pack = %+v warnings = %q, want no prompt and one warning", p, warnings)
@@ -60,8 +58,6 @@ func TestActionTerminal(t *testing.T) {
 	}
 }
 
-// TestResolveLegacyHash checks resource-pack-hash stands in for an empty
-// resource-pack-sha1 and is ignored beside one, each with its warning.
 func TestResolveLegacyHash(t *testing.T) {
 	p, warnings := Resolve("https://x", "", "", testSHA1, "", false)
 	if p == nil || p.Hash != testSHA1 || len(warnings) < 1 || !strings.Contains(warnings[0], "resource-pack-hash is deprecated. Please use") {

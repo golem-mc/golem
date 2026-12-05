@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 )
 
-// methodTable builds the methods this server answers.
-// vanilla: IncomingRpcMethods.bootstrap
 func (s *Server) methodTable() map[string]method {
 	m := map[string]method{
 		"minecraft:rpc.discover": {run: func(*conn, json.RawMessage) (any, error) {
@@ -34,7 +32,6 @@ func (s *Server) methodTable() map[string]method {
 	return m
 }
 
-// served is the method table with each param name from the schema.
 func (s *Server) served() map[string]method {
 	m := s.methodTable()
 	for name, e := range m {
@@ -44,7 +41,6 @@ func (s *Server) served() map[string]method {
 	return m
 }
 
-// save is server/save. vanilla: ServerStateService.save
 func (s *Server) save(c *conn, p json.RawMessage) (any, error) {
 	var flush bool
 	if err := json.Unmarshal(p, &flush); err != nil {
@@ -54,8 +50,6 @@ func (s *Server) save(c *conn, p json.RawMessage) (any, error) {
 	return s.host.SaveAll(flush), nil
 }
 
-// systemMessage is server/system_message.
-// vanilla: ServerStateService.systemMessage
 func (s *Server) systemMessage(c *conn, p json.RawMessage) (any, error) {
 	m, err := decodeSystemMessage(p)
 	if err != nil {

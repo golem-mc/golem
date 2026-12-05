@@ -706,7 +706,6 @@ func forkLimit(src Source) int {
 // outside forked mode, and nothing of the chain runs.
 // vanilla: BuildContexts.execute, ERROR_FORK_LIMIT_REACHED
 func forkLimitReached(src Source, forked bool, limit int) error {
-	src.Debug("execute chain stopped: fork limit reached", "limit", limit)
 	if forked {
 		return nil
 	}
@@ -717,15 +716,15 @@ func forkLimitReached(src Source, forked bool, limit int) error {
 // runExecute runs an accepted /execute: modifiers in order, forks splitting
 // over bodies and answers, until run names a command for every remaining
 // context or a conditional answers in every context.
-func runExecute(src Source, input string, args []string) error {
+func runExecute(src Source, input string, args []string) (int32, error) {
 	f := topFrame(src)
 	err := f.finish(runExecuteIn(src, input, args, nil, f, false))
 	if errors.Is(err, errStoreThrew) {
 		// Vanilla also hovers the exception's message, which protocol.Text
 		// cannot carry.
-		return refuse(src, "command.failed")
+		return 0, refuse(src, "command.failed")
 	}
-	return err
+	return resultOf(1, err)
 }
 
 // runExecuteIn is runExecute in frame f under an outer command's stores, so
@@ -806,7 +805,6 @@ func walkExecute(src Source, input string, args []string, tokens []Token, f *fra
 		case "store":
 			next, used, err = stepStore(src, ctxs, forked, rest, tokens, at)
 		default:
-			src.Debug("execute walk left its tree", "step", rest[0])
 			return nil
 		}
 		// A step runs in forked mode once the chain has forked or when it
@@ -849,7 +847,6 @@ func walkExecute(src Source, input string, args []string, tokens []Token, f *fra
 		i += used
 	}
 	if last == nil {
-		src.Debug("execute chain ended without a conditional to answer")
 		return nil
 	}
 	return answerConditional(src, returningAsk(last, f, ret), lastForked)
@@ -861,12 +858,10 @@ func walkExecute(src Source, input string, args []string, tokens []Token, f *fra
 // only, its result f's return value.
 func executeRun(src Source, ctxs []execContext, forked bool, tail []string, input string, tokens []Token, tailAt int, f *frame, ret bool) error {
 	if len(tail) == 0 {
-		src.Debug("execute run without a command")
 		return nil
 	}
 	cmd, ok := LookupSource(src, tail[0])
 	if !ok || cmd.Run == nil {
-		src.Debug("execute run names nothing runnable", "word", tail[0])
 		return nil
 	}
 	tailInput := input
@@ -915,7 +910,7 @@ func executeRun(src Source, ctxs []execContext, forked bool, tail []string, inpu
 		if !f.run.spend() {
 			return nil
 		}
-		result, err := cmd.Exec(view, tailInput, tail[1:])
+		result, err := cmd.Run(view, tailInput, tail[1:])
 		reportResult(src, err == nil, result)
 		if serr := ctx.report(err == nil, result); serr != nil {
 			return serr
@@ -1084,7 +1079,6 @@ func stepPositioned(src Source, ctxs []execContext, forked bool, rest []string, 
 			}
 			x, y, z, ok := resolveVec3(view, rest[1:4])
 			if !ok {
-				src.Debug("execute positioned arguments did not parse", "args", rest[1:4])
 				continue
 			}
 			copied := ctx
@@ -1112,7 +1106,6 @@ func stepRotated(src Source, ctxs []execContext, forked bool, rest []string, tok
 		for _, ctx := range ctxs {
 			yaw, pitch, ok := parseRotation(rest[1:3])
 			if !ok {
-				src.Debug("execute rotated arguments did not parse", "args", rest[1:3])
 				continue
 			}
 			copied := ctx
@@ -1137,7 +1130,6 @@ func stepFacing(src Source, ctxs []execContext, forked bool, rest []string, toke
 			}
 			x, y, z, ok := resolveVec3(view, rest[1:4])
 			if !ok {
-				src.Debug("execute facing arguments did not parse", "args", rest[1:4])
 				continue
 			}
 			yaw, pitch := lookAnglesFrom(ctx.anchorPoint(), player.Position{X: x, Y: y, Z: z})
@@ -1403,7 +1395,6 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 		predicate, predOK := parseBlockPredicate(pred)
 		next, ask := expectOver(src, ctxs, want, 5+span, false, func(view Source) condAnswer {
 			if !posOK {
-				src.Debug("execute if block position did not parse", "args", coords)
 				return condAnswer{}
 			}
 			x, y, z := pos.block(view)
@@ -1412,7 +1403,6 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 			}
 			state := view.BlockAt(x, y, z)
 			if !predOK {
-				src.Debug("execute if block predicate did not parse", "predicate", pred)
 				return condAnswer{}
 			}
 			return condAnswer{passed: predicate.matches(view, x, y, z, state)}
@@ -1426,7 +1416,6 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 		dest, destOK := parseBlockPos(destW)
 		next, ask := expectOver(src, ctxs, want, 12, true, func(view Source) condAnswer {
 			if !startOK {
-				src.Debug("execute if blocks start did not parse", "args", startW)
 				return condAnswer{}
 			}
 			sx, sy, sz := start.block(view)
@@ -1434,7 +1423,6 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 				return condAnswer{throwKey: posUnloadedKey}
 			}
 			if !endOK {
-				src.Debug("execute if blocks end did not parse", "args", endW)
 				return condAnswer{}
 			}
 			ex, ey, ez := end.block(view)
@@ -1442,7 +1430,6 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 				return condAnswer{throwKey: posUnloadedKey}
 			}
 			if !destOK {
-				src.Debug("execute if blocks destination did not parse", "args", destW)
 				return condAnswer{}
 			}
 			dx0, dy0, dz0 := dest.block(view)
@@ -1514,7 +1501,6 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 		next, ask := expectOver(src, ctxs, want, 5, false, func(view Source) condAnswer {
 			x, y, z, ok := resolveBlockPos(view, rest[2:5])
 			if !ok {
-				src.Debug("execute if loaded position did not parse", "args", rest[2:5])
 				return condAnswer{}
 			}
 			return condAnswer{passed: view.BlockLoaded(x, y, z)}
@@ -1525,7 +1511,6 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 		next, ask := expectOver(src, ctxs, want, 6, false, func(view Source) condAnswer {
 			x, y, z, ok := resolveBlockPos(view, coords)
 			if !ok {
-				src.Debug("execute if biome position did not parse", "args", coords)
 				return condAnswer{}
 			}
 			if !view.BlockLoaded(x, y, z) {
@@ -1543,12 +1528,10 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 	case "stopwatch":
 		id, ok := parseResourceLocation(rest[2])
 		if !ok {
-			src.Debug("execute if stopwatch id is not a resource location", "id", rest[2])
 			return nil, 4, nil, nil
 		}
 		secondsRange, err := parseFloatRange(rest[3])
 		if err != nil {
-			src.Debug("execute if stopwatch range did not parse", "range", rest[3])
 			return nil, 4, nil, nil
 		}
 		next, ask := expectOver(src, ctxs, want, 4, false, func(view Source) condAnswer {
@@ -1564,7 +1547,6 @@ func stepConditional(src Source, ctxs []execContext, forked bool, expected bool,
 	}
 	// The function test is answered by walkExecute, so no input the walk
 	// accepted reaches here.
-	src.Debug("execute conditional names a test this server does not answer", "test", rest[1])
 	return nil, 2, nil, nil
 }
 
@@ -1579,7 +1561,6 @@ func stepDataConditional(src Source, ctxs []execContext, want condWant, rest []s
 		pos, posOK := parseBlockPos(coords)
 		return dataConditionalOverPath(src, ctxs, want, rest[6:], tokens, ownedData(func(view Source) (nbt.CompoundTag, condAnswer) {
 			if !posOK {
-				src.Debug("execute if data position did not parse", "args", coords)
 				return nil, condAnswer{}
 			}
 			x, y, z := pos.block(view)
@@ -1645,7 +1626,6 @@ func dataConditionalOverPath(src Source, ctxs []execContext, want condWant, rest
 	span := pathSpanOf(rest)
 	path, err := parseNBTPath(wordsInTokens(tokens, rest, 0, span))
 	if err != nil {
-		src.Debug("execute if data path did not parse", "path", rest[:span])
 		next, ask := expectOver(src, ctxs, want, base+span, true, func(Source) condAnswer {
 			return condAnswer{}
 		})
@@ -1671,7 +1651,6 @@ func stepScoreConditional(src Source, ctxs []execContext, want condWant, rest []
 	if cmp == "matches" {
 		scoreRange := readIntRange(rest[4+s1])
 		if scoreRange == nil {
-			src.Debug("execute if score range did not parse", "range", rest[4+s1])
 			return nil, 5 + s1, nil, nil
 		}
 		next, ask := expectOver(src, ctxs, want, 5+s1, false, func(view Source) condAnswer {
@@ -1787,7 +1766,6 @@ func stepItemsConditional(src Source, ctxs []execContext, want condWant, rest []
 	next, ask := expectOver(src, ctxs, want, arity, true, func(view Source) condAnswer {
 		x, y, z, ok := resolveBlockPos(view, coords)
 		if !ok {
-			src.Debug("execute items or slots position did not parse", "args", coords)
 			return condAnswer{}
 		}
 		if !view.BlockLoaded(x, y, z) {
@@ -1891,7 +1869,6 @@ func stepStore(src Source, ctxs []execContext, forked bool, rest []string, token
 	case "bossbar":
 		id, ok := parseResourceLocation(rest[3])
 		if !ok {
-			src.Debug("execute store bossbar id did not parse", "id", rest[3])
 			return nil, 5, nil
 		}
 		intoValue := len(rest) > 4 && rest[4] == "value"
@@ -1932,7 +1909,6 @@ func stepStore(src Source, ctxs []execContext, forked bool, rest []string, token
 			}
 			x, y, z, ok := resolveBlockPos(view, coords)
 			if !ok {
-				src.Debug("execute store position did not parse", "args", coords)
 				continue
 			}
 			key := ""

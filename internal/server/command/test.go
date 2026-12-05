@@ -14,11 +14,10 @@ import (
 
 // Test manages test instance blocks.
 var Test = Command{
-	Name:   "test",
-	Level:  PermLevelGamemasters,
-	Build:  testNode,
-	Run:    discardResult(runTest),
-	Result: runTest,
+	Name:  "test",
+	Level: PermLevelGamemasters,
+	Build: testNode,
+	Run:   runTest,
 }
 
 // TestInstanceBlock is a test instance block a /test search found.
@@ -205,7 +204,6 @@ func wildcardMatch(name, pattern string) bool {
 // runTest dispatches /test to its subcommand.
 func runTest(src Source, _ string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete test command")
 		return 0, nil
 	}
 	switch args[0] {
@@ -226,13 +224,11 @@ func runTest(src Source, _ string, args []string) (int32, error) {
 		return testPos(src, name)
 	case "locate":
 		if len(args) < 2 {
-			src.Debug("incomplete test locate")
 			return 0, nil
 		}
 		pattern, _ := readResourcePattern(args[1])
 		return testLocate(src, selectTests(pattern))
 	}
-	src.Debug("unknown test subcommand", "sub", args[0])
 	return 0, nil
 }
 
@@ -495,19 +491,16 @@ func testPlayerPos(src Source) (x, y, z int32) {
 // vanilla: TestCommand.createNewStructure, createTestPositionAround
 func testCreate(src Source, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete test create")
 		return 0, nil
 	}
 	id, ok := parseResourceLocation(args[0])
 	if !ok {
-		src.Debug("test id is not a resource location", "id", args[0])
 		return 0, nil
 	}
 	size := [3]int32{testDefaultSize, testDefaultSize, testDefaultSize}
 	for i, word := range args[1:min(len(args), 4)] {
 		n, err := strconv.ParseInt(word, 10, 32)
 		if err != nil {
-			src.Debug("bad test size", "size", word)
 			return 0, nil
 		}
 		size[i] = int32(n)

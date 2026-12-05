@@ -1,5 +1,3 @@
-// Package raid is the village raid: its waves, boss bar and saved state.
-// vanilla: Raid, Raids
 package raid
 
 import (
@@ -10,7 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Difficulty ids, as the difficulty rule numbers them.
 const (
 	difficultyPeaceful = 0
 	difficultyEasy     = 1
@@ -19,31 +16,19 @@ const (
 )
 
 const (
-	// preRaidTicks is the countdown before each wave. vanilla: Raid.DEFAULT_PRE_RAID_TICKS
-	preRaidTicks = 300
-	// timeoutTicks ends a raid that has run this long. vanilla: Raid.RAID_TIMEOUT_TICKS
-	timeoutTicks = 48000
-	// postRaidTickLimit is the pause after the last raider before victory.
+	preRaidTicks      = 300
+	timeoutTicks      = 48000
 	postRaidTickLimit = 40
-	// celebrationTicks is how long the result bar stays up. vanilla: Raid.MAX_CELEBRATION_TICKS
-	celebrationTicks = 600
-	// maxNoActionTicks and outsideTimeout drop a raider that idles outside
-	// the village. vanilla: Raid.MAX_NO_ACTION_TIME, OUTSIDE_RAID_BOUNDS_TIMEOUT
-	maxNoActionTicks = 2400
-	outsideTimeout   = 30
-	// MaxOmenLevel is the raid omen level a raid stops absorbing at.
-	MaxOmenLevel = 5
-	// HeroDuration is the Hero of the Village effect, in ticks.
-	HeroDuration = 48000
-	// validRadiusSqr is how near a block must be to a raid centre to be in
-	// it; removalSqr is how far a raider may stray. vanilla: Raid.VALID_RAID_RADIUS_SQR, RAID_REMOVAL_THRESHOLD_SQR
-	validRadiusSqr = 9216
-	removalSqr     = 12544
-	// spawnAttempts bounds the failed spawn searches before the raid stops.
-	spawnAttempts = 5
+	celebrationTicks  = 600
+	maxNoActionTicks  = 2400
+	outsideTimeout    = 30
+	MaxOmenLevel      = 5
+	HeroDuration      = 48000
+	validRadiusSqr    = 9216
+	removalSqr        = 12544
+	spawnAttempts     = 5
 )
 
-// Entity types of the raiders, in the order a wave spawns them.
 const (
 	Vindicator = "minecraft:vindicator"
 	Evoker     = "minecraft:evoker"
@@ -52,9 +37,6 @@ const (
 	Ravager    = "minecraft:ravager"
 )
 
-// spawnsPerWave is each type's count per wave before the difficulty bonus,
-// indexed by wave (0 unused, 7 the bonus wave).
-// vanilla: Raid.RaiderType
 var spawnsPerWave = []struct {
 	kind  string
 	count [8]int
@@ -66,7 +48,6 @@ var spawnsPerWave = []struct {
 	{Ravager, [8]int{0, 0, 0, 1, 0, 1, 0, 2}},
 }
 
-// Pos is a block position.
 type Pos struct{ X, Y, Z int }
 
 func (p Pos) distSqr(o Pos) float64 {
@@ -74,7 +55,6 @@ func (p Pos) distSqr(o Pos) float64 {
 	return dx*dx + dy*dy + dz*dz
 }
 
-// Player is a player of the raid's dimension.
 type Player struct {
 	UUID      uuid.UUID
 	EntityID  int32
@@ -85,54 +65,35 @@ type Player struct {
 
 func (p Player) viewer() Viewer { return Viewer{UUID: p.UUID, EntityID: p.EntityID} }
 
-// Raider is a mob in a raid, identified across reloads by its UUID.
 type Raider interface {
 	UUID() uuid.UUID
-	// Alive is false once the mob is dying or gone.
 	Alive() bool
 	Health() float64
 	Position() (x, y, z float64)
-	// Age is the mob's tick count; NoActionTicks its idleness counter.
 	Age() int
 	NoActionTicks() int
 	TicksOutside() int
 	SetTicksOutside(n int)
-	// Enlist is told the raid and wave now counting the mob; Leave that the
-	// raid no longer does.
 	Enlist(r *Raid, wave int)
 	Leave()
 }
 
-// Level is what a raid asks of its dimension.
 type Level interface {
 	Difficulty() uint8
-	// ChunkLoaded reports whether the chunk holding the block is in memory.
 	ChunkLoaded(x, z int) bool
-	// EntityTicking reports whether entities at the block are stepped.
 	EntityTicking(x, z int) bool
 	IsVillage(x, y, z int) bool
-	// SurfaceY is the world-surface height of the column.
 	SurfaceY(x, z int) int
-	// CanSpawnAt is the placement test of a raider at the block, with the
-	// surrounding chunks loaded and ticking.
 	CanSpawnAt(x, y, z int) bool
 	Players() []Player
-	// Spawn stands a raider of the kind up on the block, nil for a kind
-	// that is not simulated. leader gives it the ominous banner.
 	Spawn(kind string, x, y, z, wave int, leader bool, enchantOdds float32) Raider
-	// Ride seats the rider on the vehicle.
 	Ride(vehicle, rider Raider)
-	// Hero gives the player Hero of the Village at the amplifier and counts
-	// the win; Omen counts the raid trigger.
 	Hero(id uuid.UUID, amplifier int)
 	Omen(id uuid.UUID)
-	// Horn plays the raid horn from the block to the player, 13 blocks
-	// toward the wave.
 	Horn(id uuid.UUID, x, z float64, seed int64)
 	Bar
 }
 
-// Stage is a step of a raid's life an Observer is told of.
 type Stage int
 
 const (
@@ -140,13 +101,9 @@ const (
 	Wave
 	Won
 	Lost
-	// Ended is a raid stopped without a result.
 	Ended
 )
 
-// Observer is an optional part of a Level: it hears each Stage of a raid, as
-// it happens, with the raid's own state in the server's raid lock. The
-// Wave is the number just spawned; Player the trigger's.
 type Observer interface {
 	Observe(r *Raid, stage Stage, wave int, player uuid.UUID)
 }
@@ -157,10 +114,8 @@ func (r *Raid) note(stage Stage, wave int, player uuid.UUID) {
 	}
 }
 
-// Heroes are the players who killed a raider, who share a won raid.
 func (r *Raid) Heroes() []uuid.UUID { return slices.Clone(r.heroes) }
 
-// Raid is one village raid.
 type Raid struct {
 	level   Level
 	owner   *Raids
@@ -169,7 +124,6 @@ type Raid struct {
 	leaders map[int]Raider
 	heroes  []uuid.UUID
 
-	// id is the key in owner's raids, 0 until the raid is registered.
 	id            int
 	center        Pos
 	started       bool
@@ -187,10 +141,8 @@ type Raid struct {
 	bar           *bossBar
 }
 
-// Status is where a raid stands.
 type Status int
 
-// The statuses a raid moves through; the saved form names them.
 const (
 	Ongoing Status = iota
 	Victory
@@ -202,8 +154,6 @@ var statusNames = []string{"ongoing", "victory", "loss", "stopped"}
 
 func (s Status) String() string { return statusNames[s] }
 
-// NumGroups is the number of waves of the difficulty.
-// vanilla: Raid.getNumGroups
 func NumGroups(difficulty uint8) int {
 	switch difficulty {
 	case difficultyEasy:
@@ -227,43 +177,30 @@ func newRaid(level Level, owner *Raids, center Pos, seed int64) *Raid {
 	return r
 }
 
-// Center is the block the raid is centred on.
 func (r *Raid) Center() Pos { return r.center }
 
-// OmenLevel is the accumulated raid omen level.
 func (r *Raid) OmenLevel() int { return r.omenLevel }
 
-// Started reports whether a wave has spawned.
 func (r *Raid) Started() bool { return r.started }
 
-// Status is where the raid stands.
 func (r *Raid) Status() Status { return r.status }
 
-// GroupsSpawned is the number of waves spawned so far.
 func (r *Raid) GroupsSpawned() int { return r.groupsSpawned }
 
-// Preparing reports whether the raid is before its first wave or between waves.
-// vanilla: Raid.hasFirstWaveSpawned, Raid.isBetweenWaves
 func (r *Raid) Preparing() bool {
 	return r.groupsSpawned == 0 || r.Alive() == 0 && r.cooldown > 0
 }
 
-// Active reports whether the raid's chunk is loaded and it still runs.
 func (r *Raid) Active() bool { return r.active }
 
-// Progress is the bar's fill.
 func (r *Raid) Progress() float32 { return r.bar.progress }
 
-// BarTitle is what the bar says.
 func (r *Raid) BarTitle() Title { return r.bar.title }
 
-// BarPlayers are the players the bar is shown to.
 func (r *Raid) BarPlayers() []Viewer { return slices.Clone(r.bar.players) }
 
-// BarWire is the identity the Boss Event packets name the bar by.
 func (r *Raid) BarWire() uuid.UUID { return r.bar.wire }
 
-// Alive is the number of raiders the raid counts.
 func (r *Raid) Alive() int {
 	n := 0
 	for _, g := range r.groups {
@@ -275,7 +212,6 @@ func (r *Raid) Alive() int {
 func (r *Raid) isOver() bool    { return r.status == Victory || r.status == Loss }
 func (r *Raid) isStopped() bool { return r.status == Stopped }
 
-// hasBonusWave: a raid omen level above 1 adds a wave.
 func (r *Raid) hasBonusWave() bool     { return r.omenLevel > 1 }
 func (r *Raid) hasSpawnedBonus() bool  { return r.groupsSpawned > r.numGroups }
 func (r *Raid) isFinalWave() bool      { return r.groupsSpawned == r.numGroups }
@@ -292,9 +228,6 @@ func (r *Raid) shouldSpawnGroup() bool {
 	return r.cooldown == 0 && (r.groupsSpawned < r.numGroups || r.shouldSpawnBonus()) && r.Alive() == 0
 }
 
-// AbsorbOmen raises the raid's level by the omen amplifier plus one, capped;
-// it reports whether the player had the effect.
-// vanilla: Raid.absorbRaidOmen
 func (r *Raid) AbsorbOmen(id uuid.UUID, amplifier int, has bool) bool {
 	if !has {
 		return false
@@ -306,7 +239,6 @@ func (r *Raid) AbsorbOmen(id uuid.UUID, amplifier int, has bool) bool {
 	return true
 }
 
-// Stop ends the raid and clears its bar.
 func (r *Raid) Stop() {
 	r.active = false
 	r.bar.removeAll()
@@ -314,35 +246,24 @@ func (r *Raid) Stop() {
 	r.note(Ended, 0, uuid.Nil)
 }
 
-// AddHero records a player who killed a raider.
 func (r *Raid) AddHero(id uuid.UUID) {
 	if !slices.Contains(r.heroes, id) {
 		r.heroes = append(r.heroes, id)
 	}
 }
 
-// RemoveLeader forgets a wave's captain.
 func (r *Raid) RemoveLeader(wave int) { delete(r.leaders, wave) }
 
-// SetLeader makes the raider the captain of the wave.
-// vanilla: Raid.setLeader
 func (r *Raid) SetLeader(wave int, raider Raider) { r.leaders[wave] = raider }
 
-// Over reports whether the raid ended in a victory or a loss.
-// vanilla: Raid.isOver
 func (r *Raid) Over() bool { return r.status == Victory || r.status == Loss }
 
-// Leader is the captain of the wave, nil for none.
 func (r *Raid) Leader(wave int) Raider { return r.leaders[wave] }
 
-// Join counts a raider in a wave and adds its health to the wave's total.
-// vanilla: Raid.addWaveMob, Raid.joinRaid
 func (r *Raid) Join(wave int, raider Raider) {
 	r.addWaveMob(wave, raider, true)
 }
 
-// Restore replaces a saved raider's wave entry, preserving the raid's total health.
-// vanilla: Raider.readAdditionalSaveData, Raid.addWaveMob
 func (r *Raid) Restore(wave int, raider Raider) {
 	r.addWaveMob(wave, raider, false)
 }
@@ -363,8 +284,6 @@ func (r *Raid) addWaveMob(wave int, raider Raider, updateHealth bool) {
 	r.UpdateBar()
 }
 
-// RemoveFromRaid takes a raider out of its wave.
-// vanilla: Raid.removeFromRaid
 func (r *Raid) RemoveFromRaid(wave int, raider Raider, removeHealth bool) {
 	group := r.groups[wave]
 	i := slices.Index(group, raider)
@@ -379,8 +298,6 @@ func (r *Raid) RemoveFromRaid(wave int, raider Raider, removeHealth bool) {
 	r.UpdateBar()
 }
 
-// UpdateBar sets the bar to the share of the wave's health that is left.
-// vanilla: Raid.updateBossbar
 func (r *Raid) UpdateBar() {
 	r.bar.setProgress(clamp01(float32(r.healthOfLiving()) / r.totalHealth))
 }
@@ -396,14 +313,12 @@ func (r *Raid) healthOfLiving() float64 {
 }
 
 func clamp01(f float32) float32 {
-	if f != f { // 0/0 before the first wave
+	if f != f {
 		return 0
 	}
 	return min(max(f, 0), 1)
 }
 
-// EnchantOdds is the share of raid weapons that are enchanted.
-// vanilla: Raid.getEnchantOdds
 func (r *Raid) EnchantOdds() float32 {
 	return [...]float32{0, 0, 0.1, 0.25, 0.5, 0.75}[min(r.omenLevel, MaxOmenLevel)]
 }
@@ -433,8 +348,6 @@ func (r *Raid) updatePlayers() {
 	}
 }
 
-// Tick runs the raid one tick.
-// vanilla: Raid.tick
 func (r *Raid) Tick() {
 	if r.isStopped() {
 		return
@@ -491,8 +404,6 @@ func (r *Raid) tickOngoing() {
 	}
 	alive := r.Alive()
 	if alive > 0 {
-		// vanilla updates the bar from Raider.hurtServer; a raider's health
-		// only moves through damage, so following it here is the same.
 		r.UpdateBar()
 	}
 	if alive == 0 && r.hasMoreWaves() {
@@ -562,9 +473,6 @@ func (r *Raid) spawnDueGroups() {
 	}
 }
 
-// moveCenterToVillage moves the centre to the nearest village section
-// within two sections.
-// vanilla: Raid.moveRaidCenterToNearbyVillageSection
 func (r *Raid) moveCenterToVillage() {
 	cx, cy, cz := r.center.X>>4, r.center.Y>>4, r.center.Z>>4
 	best, bestDist := Pos{}, math.MaxFloat64
@@ -585,9 +493,6 @@ func (r *Raid) moveCenterToVillage() {
 	}
 }
 
-// updateRaiders drops the raiders that died unseen, strayed too far or idled
-// outside the village.
-// vanilla: Raid.updateRaiders
 func (r *Raid) updateRaiders() {
 	type gone struct {
 		wave   int
@@ -633,8 +538,6 @@ func (r *Raid) playHorn(at Pos) {
 	}
 }
 
-// spawnGroup spawns the next wave at the position.
-// vanilla: Raid.spawnGroup
 func (r *Raid) spawnGroup(at Pos) {
 	leaderSet := false
 	wave := r.groupsSpawned + 1
@@ -665,9 +568,6 @@ func (r *Raid) spawnGroup(at Pos) {
 	r.UpdateBar()
 }
 
-// spawnRavagerRider seats a pillager on the ravagers of the normal raid's last
-// wave, and from the hard raid's last wave an evoker on the first ravager and
-// vindicators on the rest. vanilla: Raid.spawnGroup
 func (r *Raid) spawnRavagerRider(at Pos, wave int, ravager Raider, index int) {
 	kind := ""
 	switch {
@@ -690,8 +590,6 @@ func (r *Raid) spawnRavagerRider(at Pos, wave int, ravager Raider, index int) {
 	r.level.Ride(ravager, rider)
 }
 
-// canLead is Raider.canBeLeader: the illagers carry the banner, the witch
-// and the ravager do not.
 func canLead(kind string) bool { return kind != Witch && kind != Ravager }
 
 func (r *Raid) defaultSpawns(typeIndex, wave int, bonus bool) int {
@@ -701,8 +599,6 @@ func (r *Raid) defaultSpawns(typeIndex, wave int, bonus bool) int {
 	return spawnsPerWave[typeIndex].count[wave]
 }
 
-// bonusSpawns is the extra spawns of the difficulty.
-// vanilla: Raid.getPotentialBonusSpawns
 func (r *Raid) bonusSpawns(typeIndex, wave int, bonus bool) int {
 	d := r.level.Difficulty()
 	easy, normal := d == difficultyEasy, d == difficultyNormal
@@ -735,9 +631,6 @@ func (r *Raid) bonusSpawns(typeIndex, wave int, bonus bool) int {
 	return 0
 }
 
-// findSpawnPos searches a ring around the centre that narrows as the
-// countdown runs down.
-// vanilla: Raid.findRandomSpawnPos
 func (r *Raid) findSpawnPos(tries int) *Pos {
 	seconds := r.cooldown / 20
 	howFar := 0.22*float32(seconds) - 0.24

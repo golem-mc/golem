@@ -10,41 +10,26 @@ import (
 	"strings"
 )
 
-// tagExt is the suffix of a tag file.
-// vanilla: FileToIdConverter.json
 const tagExt = ".json"
 
-// TagEntry is one value of a function tag: a function or, with Tag, another
-// function tag. A missing Required entry keeps the whole tag from loading.
-// vanilla: TagEntry
 type TagEntry struct {
 	ID       string
 	Tag      bool
 	Required bool
 }
 
-// FunctionTags are the function tags of a world's data packs: each tag's id
-// and its entries, the packs layered.
 type FunctionTags map[string][]TagEntry
 
-// tagFile is the JSON of a tag file.
-// vanilla: TagFile.CODEC
 type tagFile struct {
 	Replace bool              `json:"replace"`
 	Values  []json.RawMessage `json:"values"`
 }
 
-// RawTag is one tag after the packs are layered: Replace is set when a pack
-// discarded what the packs before it, and so the built-in tags, defined.
 type RawTag struct {
 	Replace bool
 	Entries []TagEntry
 }
 
-// LoadFunctionTags reads every data/<namespace>/tags/function/**/*.json of
-// the packs in layer order, a later pack's entries appended unless it says
-// replace. A file that does not parse is reported through skip.
-// vanilla: TagLoader.load
 func LoadFunctionTags(packs []string, skip func(file string, err error)) (FunctionTags, error) {
 	raw, err := LoadTags(packs, "function", skip)
 	if err != nil {
@@ -57,9 +42,6 @@ func LoadFunctionTags(packs []string, skip func(file string, err error)) (Functi
 	return out, nil
 }
 
-// LoadTags reads data/<namespace>/tags/<dir>/**/*.json (dir e.g. "block"),
-// layered like LoadFunctionTags.
-// vanilla: TagLoader.load
 func LoadTags(packs []string, dir string, skip func(file string, err error)) (map[string]RawTag, error) {
 	out := map[string]RawTag{}
 	filters := LoadFilters(packs)
@@ -125,8 +107,6 @@ func loadPackTags(pack fs.FS, dir string, out map[string]RawTag, skip func(file 
 	return nil
 }
 
-// parseTagFile reads a tag file's values: strings or {id, required} objects.
-// vanilla: TagEntry.FULL_CODEC
 func parseTagFile(data []byte) ([]TagEntry, bool, error) {
 	var f tagFile
 	if err := json.Unmarshal(data, &f); err != nil {

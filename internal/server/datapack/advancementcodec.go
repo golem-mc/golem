@@ -11,19 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The advancement codec reads data pack JSON into registry.Advancement. It
-// reads what tools/gen advancements reads: of a criterion only the
-// conditions of the triggers the server fires, any other condition marking
-// the criterion unmodelled (it never fires), and keys vanilla's codec
-// ignores ignored with a log line. A file is refused where vanilla refuses
-// it (malformed shape, unknown trigger, item or frame, bad parent id, bad
-// requirements) and where the shapes cannot carry it (loot and function
-// rewards).
-// vanilla: Advancement.CODEC
-
-// advancementTriggers are the registered trigger types; a criterion naming
-// another is refused.
-// vanilla: CriteriaTriggers.CODEC
 var advancementTriggers = map[string]bool{}
 
 func init() {
@@ -42,7 +29,6 @@ func init() {
 	}
 }
 
-// ignoreKeys logs the keys of o outside known; vanilla's codecs skip them.
 func ignoreKeys(id, what string, o obj, known ...string) {
 	for _, k := range sortedKeys(o) {
 		if !slices.Contains(known, k) {
@@ -51,9 +37,6 @@ func ignoreKeys(id, what string, o obj, known ...string) {
 	}
 }
 
-// qualifiedID qualifies an id string and refuses one that is not a valid
-// resource id.
-// vanilla: Identifier.parse
 func qualifiedID(s, what string) string {
 	q := registry.Qualify(s)
 	ns, path, _ := strings.Cut(q, ":")
@@ -63,12 +46,8 @@ func qualifiedID(s, what string) string {
 	return q
 }
 
-// advancementFrames are AdvancementType's ordinals.
 var advancementFrames = map[string]int32{"task": 0, "challenge": 1, "goal": 2}
 
-// DecodeAdvancement reads one advancement file; id is the file's resource
-// id. A file without criteria, or with requirements that do not name exactly
-// its criteria, is refused as vanilla refuses it.
 func DecodeAdvancement(layers *registry.PackLayers, id string, data []byte) (adv registry.Advancement, err error) {
 	defer recoverLoot(&err)
 	decoder := NewResourceDecoder(layers)
@@ -90,7 +69,6 @@ func DecodeAdvancement(layers *registry.PackLayers, id string, data []byte) (adv
 				adv.Recipes = append(adv.Recipes, qualifiedID(str(r, "a recipe"), "recipe"))
 			}
 		}
-		// vanilla: LootTable.LIST_CODEC reads one id or a list
 		if v, ok := ro["loot"]; ok {
 			if _, isList := v.([]any); isList {
 				for _, t := range list(v, "loot") {
@@ -121,9 +99,6 @@ func DecodeAdvancement(layers *registry.PackLayers, id string, data []byte) (adv
 	return adv, nil
 }
 
-// advRequirements reads the requirement groups, all-of the criteria when
-// absent, and checks that they name exactly the criteria.
-// vanilla: AdvancementRequirements.validate
 func advRequirements(v any, names []string) [][]string {
 	var groups [][]string
 	if v == nil {
@@ -187,10 +162,6 @@ func (decoder ResourceDecoder) advDisplay(id string, o obj) *registry.Advancemen
 	return d
 }
 
-// advText reads a text component: a bare translation key or literal text stays
-// in the string fields so vanilla advancements match the generated tree; any
-// richer component is returned in full.
-// vanilla: ComponentSerialization.CODEC
 func advText(v any) (text string, literal bool, full *protocol.Text) {
 	if s, ok := v.(string); ok {
 		return s, true, nil
@@ -207,7 +178,6 @@ func advText(v any) (text string, literal bool, full *protocol.Text) {
 	return "", false, &parsed
 }
 
-// qualifyRef gives a name, or a #tag, its namespace.
 func qualifyRef(s string) string {
 	if tag, ok := strings.CutPrefix(s, "#"); ok {
 		return "#" + registry.Qualify(tag)
@@ -234,8 +204,6 @@ func asObjOr(v any) obj {
 	return m
 }
 
-// advItems reads one item reference, a list of them or a #tag, as the sorted
-// item IDs they cover.
 func (decoder ResourceDecoder) advItems(v any) []int32 {
 	var ids []int32
 	for _, name := range holderSet(v, "item", decoder.tags.ItemTagMembers) {
@@ -249,11 +217,6 @@ func (decoder ResourceDecoder) advItems(v any) []int32 {
 	return slices.Compact(ids)
 }
 
-// advItemPredicates reads the item predicates of conditions["items"]: the
-// item IDs each accepts, and the full predicate of each that tests more than
-// the item, nil for the others. It is false for a predicate with a key this
-// model does not read.
-// vanilla: ItemPredicate.CODEC
 func (decoder ResourceDecoder) advItemPredicates(conditions obj) (ids [][]int32, tests []*registry.ItemPredicate, ok bool) {
 	for i, p := range list(conditions["items"], "items") {
 		predicate := object(p, "an item predicate")
@@ -281,8 +244,6 @@ func (decoder ResourceDecoder) advItemPredicates(conditions obj) (ids [][]int32,
 	return ids, tests, true
 }
 
-// advSetItems fills c.Items from conditions["items"], or marks c
-// unmodelled for a predicate that tests more than the item.
 func (decoder ResourceDecoder) advSetItems(c *registry.AdvancementCriterion, conditions obj) {
 	items, tests, ok := decoder.advItemPredicates(conditions)
 	if !ok || tests != nil {
@@ -292,8 +253,6 @@ func (decoder ResourceDecoder) advSetItems(c *registry.AdvancementCriterion, con
 	c.Items = items
 }
 
-// advSetTestedItems is advSetItems for a trigger that tests whole stacks: a
-// predicate beyond the item IDs lands in c.ItemTests.
 func (decoder ResourceDecoder) advSetTestedItems(c *registry.AdvancementCriterion, conditions obj) {
 	items, tests, ok := decoder.advItemPredicates(conditions)
 	if !ok {
@@ -303,14 +262,12 @@ func (decoder ResourceDecoder) advSetTestedItems(c *registry.AdvancementCriterio
 	c.Items, c.ItemTests = items, tests
 }
 
-// advSetSingleItem is advSetItems for the one item predicate under key.
 func (decoder ResourceDecoder) advSetSingleItem(c *registry.AdvancementCriterion, conditions obj, key string) {
 	if _, ok := conditions[key]; ok {
 		decoder.advSetItems(c, obj{"items": []any{conditions[key]}})
 	}
 }
 
-// advSetTestedItem is advSetTestedItems for the one item predicate under key.
 func (decoder ResourceDecoder) advSetTestedItem(c *registry.AdvancementCriterion, conditions obj, key string) {
 	if _, ok := conditions[key]; ok {
 		decoder.advSetTestedItems(c, obj{"items": []any{conditions[key]}})
@@ -319,8 +276,6 @@ func (decoder ResourceDecoder) advSetTestedItem(c *registry.AdvancementCriterion
 
 type advEntity struct{ typ, dimension string }
 
-// advEntityPredicate reads an entity's type and dimension out of a trigger's
-// entity contexts, or false for a predicate beyond them.
 func advEntityPredicate(contexts any) (advEntity, bool) {
 	var out advEntity
 	if contexts == nil {
@@ -376,8 +331,6 @@ func advBlockCheck(blocks any, state obj, offset [3]int32) (registry.Advancement
 	return cond, true
 }
 
-// advLocation reads a loot condition over the blocks around a position, or
-// false for one beyond block checks.
 func advLocation(cond obj) (registry.AdvancementCondition, bool) {
 	switch kind := requireStr(cond, "condition"); kind {
 	case "minecraft:all_of", "minecraft:any_of":
@@ -424,14 +377,11 @@ func advLocation(cond obj) (registry.AdvancementCondition, bool) {
 	return registry.AdvancementCondition{}, false
 }
 
-// advLocations fills c.Where and c.Items from a trigger's location contexts,
-// or marks it unmodelled.
 func (decoder ResourceDecoder) advLocations(contexts []any, c *registry.AdvancementCriterion) {
 	for _, x := range contexts {
 		cond := object(x, "a location condition")
 		if cond["condition"] == "minecraft:match_tool" {
 			predicate := object(required(cond, "predicate"), "a tool predicate")
-			// vanilla: JukeboxPlayablePredicate, empty: any stack with the component
 			if reflect.DeepEqual(map[string]any(predicate), map[string]any{"predicates": map[string]any{"minecraft:jukebox_playable": map[string]any{}}}) {
 				c.Items = [][]int32{jukeboxPlayable()}
 				continue
@@ -439,8 +389,6 @@ func (decoder ResourceDecoder) advLocations(contexts []any, c *registry.Advancem
 			decoder.advSetTestedItems(c, obj{"items": []any{predicate}})
 			continue
 		}
-		// Only item_used_on_block reads WhereBiome; elsewhere a biome stays in
-		// the check, which advLocation does not model.
 		if biome, rest, ok := advWhereBiome(cond); ok && c.Trigger == "minecraft:item_used_on_block" &&
 			(c.WhereBiome == "" || c.WhereBiome == biome) {
 			c.WhereBiome, cond = biome, rest
@@ -453,8 +401,6 @@ func (decoder ResourceDecoder) advLocations(contexts []any, c *registry.Advancem
 	}
 }
 
-// advWhereBiome splits one biome name off a location_check at offset 0,
-// returning the check without it; ok is false for any other condition.
 func advWhereBiome(cond obj) (biome string, rest obj, ok bool) {
 	predicate := asObjOr(cond["predicate"])
 	biome, _ = predicate["biomes"].(string)
@@ -469,7 +415,6 @@ func advWhereBiome(cond obj) (biome string, rest obj, ok bool) {
 	return registry.Qualify(biome), rest, true
 }
 
-// jukeboxPlayable lists the items a jukebox plays, sorted.
 func jukeboxPlayable() []int32 {
 	var ids []int32
 	for id := range int32(registry.ItemCount) {
@@ -480,7 +425,6 @@ func jukeboxPlayable() []int32 {
 	return ids
 }
 
-// advRange reads a bound that is one number or a min/max object.
 func advRange(what string, v any) (lo, hi int32) {
 	if n, ok := num(v); ok {
 		return int32(n), int32(n)
@@ -492,15 +436,12 @@ func advRange(what string, v any) (lo, hi int32) {
 	return int32(optNum(o, "min", 0)), int32(optNum(o, "max", 0))
 }
 
-// advOnly marks c unmodelled when conditions has a key outside keys.
 func advOnly(c *registry.AdvancementCriterion, conditions obj, keys ...string) {
 	if !keysWithin(conditions, keys...) {
 		c.Unmodelled = true
 	}
 }
 
-// advCriterion reads one criterion: its trigger and the conditions the
-// server tests of that trigger.
 func (decoder ResourceDecoder) advCriterion(id, name string, value obj) registry.AdvancementCriterion {
 	ignoreKeys(id, "criterion "+name, value, "trigger", "conditions")
 	trigger := qualifiedID(requireStr(value, "trigger"), "trigger")
@@ -524,12 +465,6 @@ func (decoder ResourceDecoder) advCriterion(id, name string, value obj) registry
 	return c
 }
 
-// advCombat reads a player_hurt_entity, entity_hurt_player,
-// player_killed_entity or entity_killed_player criterion with conditions in
-// full: the player and entity conditions as loot conditions, and the damage
-// or killing blow as an AdvancementDamage. ok is false for another trigger or
-// a condition outside these or one the loot codec refuses.
-// vanilla: PlayerHurtEntityTrigger, EntityHurtPlayerTrigger, KilledTrigger
 func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (c registry.AdvancementCriterion, ok bool) {
 	var blowKey string
 	var entity bool
@@ -582,12 +517,9 @@ func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (
 			c.Damage.Blocked = &b
 		}
 	}
-	// A killing blow is a damage source predicate alone.
 	var terms []any
 	source := blow
 	if blowKey == "damage" {
-		// damage.type is itself the DamageSourcePredicate.
-		// vanilla: DamagePredicate.CODEC
 		source, _ = blow["type"].(obj)
 		if blow["type"] != nil && source == nil {
 			return c, false
@@ -603,8 +535,6 @@ func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (
 	return c, ok
 }
 
-// advLootContexts reads a criterion with its conditions under keys as the
-// loot codec's decoding, unmodelled when the rest is or the codec refuses one.
 func (decoder ResourceDecoder) advLootContexts(name, trigger string, conditions obj, keys []string) registry.AdvancementCriterion {
 	rest := maps.Clone(conditions)
 	for _, key := range keys {
@@ -650,8 +580,6 @@ func (decoder ResourceDecoder) advLootContexts(name, trigger string, conditions 
 	return c
 }
 
-// advLootConditions decodes one context condition's conjuncts with the loot
-// codec, or false for one it refuses.
 func (decoder ResourceDecoder) advLootConditions(terms any) (out []registry.LootCondition, ok bool) {
 	var err error
 	d := lootDecoder{ResourceDecoder: decoder}
@@ -664,8 +592,6 @@ func (decoder ResourceDecoder) advLootConditions(terms any) (out []registry.Loot
 	return out, err == nil
 }
 
-// advTyped is advCondition's inverse: it keys a condition and its terms by
-// "type" again, for the loot codec.
 func advTyped(v any) any {
 	c, ok := v.(obj)
 	if !ok {
@@ -691,9 +617,6 @@ func advTyped(v any) any {
 	return c
 }
 
-// advLootKeys are the context conditions of a trigger read only as loot
-// conditions, nil for one whose player condition the bespoke readers try first.
-// vanilla: the ContextAwarePredicate fields of each *Trigger.TriggerInstance
 func advLootKeys(trigger string) []string {
 	switch trigger {
 	case "minecraft:player_interacted_with_entity", "minecraft:player_sheared_equipment", "minecraft:tame_animal",
@@ -709,7 +632,6 @@ func advLootKeys(trigger string) []string {
 	return nil
 }
 
-// advTrigger reads the conditions the server tests of one trigger.
 func (decoder ResourceDecoder) advTrigger(name, trigger string, conditions obj) registry.AdvancementCriterion {
 	c := registry.AdvancementCriterion{Name: name, Trigger: trigger}
 	only := func(keys ...string) { advOnly(&c, conditions, keys...) }
@@ -757,14 +679,8 @@ func (decoder ResourceDecoder) advTrigger(name, trigger string, conditions obj) 
 	return c
 }
 
-// advContextKeys are the trigger conditions that hold a loot condition over
-// the trigger's context.
 var advContextKeys = []string{"source", "player", "entity", "child", "parent", "partner", "projectile", "lightning", "bystander", "cause", "location", "zombie", "villager"}
 
-// advContexts returns conditions with each context condition as the list of
-// conjuncts the readers below take, matching tools/gen's lootCodec.context.
-// vanilla: LootItemCondition.CODEC (one condition keyed by "type"); a list or
-// a "condition" key is read for packs written for earlier versions.
 func advContexts(conditions obj) obj {
 	out := maps.Clone(conditions)
 	for _, key := range advContextKeys {
@@ -782,8 +698,6 @@ func advContexts(conditions obj) obj {
 	return out
 }
 
-// advContext turns one context condition, or a list of them, into a list of
-// conjuncts, flattening a lone all_of.
 func advContext(v any) []any {
 	if l, ok := v.([]any); ok {
 		out := make([]any, len(l))
@@ -799,8 +713,6 @@ func advContext(v any) []any {
 	return []any{n}
 }
 
-// advCondition keys a loot condition and its terms by "condition", qualified;
-// anything else, such as a predicate reference, is returned as it is.
 func advCondition(v any) any {
 	o, ok := v.(obj)
 	if !ok {
@@ -833,8 +745,6 @@ func advCondition(v any) any {
 	return c
 }
 
-// advCriterionEntities is advCriterion for the triggers that read entities,
-// blocks and positions.
 func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCriterion, conditions obj) {
 	only := func(keys ...string) { advOnly(c, conditions, keys...) }
 	switch c.Trigger {
@@ -888,7 +798,6 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 	case "minecraft:spear_mobs":
 		only("count")
 		if v, ok := conditions["count"]; ok {
-			// vanilla: ExtraCodecs.POSITIVE_INT, which truncates a fraction
 			n, isNum := num(v)
 			if !isNum || int32(n) < 1 {
 				fail("count is not a positive integer")
@@ -951,11 +860,8 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 	case "minecraft:bee_nest_destroyed":
 		advBeeNest(c, conditions)
 	}
-	// Any other trigger is never fired, whatever its conditions.
 }
 
-// advLocationTrigger reads the player's biome, structure, feet slot and
-// stepping_on conditions.
 func (decoder ResourceDecoder) advLocationTrigger(c *registry.AdvancementCriterion, conditions obj) {
 	if len(conditions) == 0 {
 		return
@@ -1015,8 +921,6 @@ func (decoder ResourceDecoder) advLocationTrigger(c *registry.AdvancementCriteri
 	}
 }
 
-// advVillagerPlayer reads a villager_trade's player condition: the height
-// the player must be at or above.
 func advVillagerPlayer(c *registry.AdvancementCriterion, conditions obj) {
 	player := list(conditions["player"], "player")
 	var predicate obj
@@ -1032,7 +936,6 @@ func advVillagerPlayer(c *registry.AdvancementCriterion, conditions obj) {
 	}
 }
 
-// advDoubleRange reads a bound that is one number or a min/max object.
 func advDoubleRange(what string, v any) registry.AdvancementRange {
 	if n, ok := num(v); ok {
 		return registry.AdvancementRange{Min: n, Max: n, HasMin: true, HasMax: true}
@@ -1047,8 +950,6 @@ func advDoubleRange(what string, v any) registry.AdvancementRange {
 	return r
 }
 
-// advPositionY reads a location predicate that bounds only the position's
-// Y, or false for any other.
 func advPositionY(location obj) (registry.AdvancementRange, bool) {
 	position := asObjOr(location["position"])
 	if !keysAre(location, "position") || !keysAre(position, "y") {
@@ -1057,13 +958,9 @@ func advPositionY(location obj) (registry.AdvancementRange, bool) {
 	return advDoubleRange("position y", position["y"]), true
 }
 
-// advDistanceTrigger reads nether_travel, fall_from_height and levitation:
-// a distance, a start position's Y and a player condition on the player's
-// Y. vanilla: DistanceTrigger.TriggerInstance, LevitationTrigger.TriggerInstance
 func advDistanceTrigger(c *registry.AdvancementCriterion, conditions obj) {
 	advOnly(c, conditions, "distance", "start_position", "player")
 	advDistance(c, asObjOr(conditions["distance"]))
-	// Levitation has no start_position field, so vanilla reads past one.
 	if start, ok := conditions["start_position"]; ok && c.Trigger != "minecraft:levitation" {
 		y, ok := advPositionY(asObjOr(start))
 		c.StartY, c.Unmodelled = y, c.Unmodelled || !ok
@@ -1081,9 +978,6 @@ func advDistanceTrigger(c *registry.AdvancementCriterion, conditions obj) {
 	}
 }
 
-// advFallAfterExplosion reads a distance, a start position's Y and the
-// type of the entity that caused the explosion.
-// vanilla: FallAfterExplosionTrigger.TriggerInstance
 func advFallAfterExplosion(c *registry.AdvancementCriterion, conditions obj) {
 	advOnly(c, conditions, "distance", "start_position", "cause")
 	advDistance(c, asObjOr(conditions["distance"]))
@@ -1098,8 +992,6 @@ func advFallAfterExplosion(c *registry.AdvancementCriterion, conditions obj) {
 	c.Entity = cause.typ
 }
 
-// advDistance reads a distance predicate into c.Distance.
-// vanilla: DistancePredicate
 func advDistance(c *registry.AdvancementCriterion, distance obj) {
 	advOnly(c, distance, "x", "y", "z", "horizontal", "absolute")
 	for k, r := range map[string]*registry.AdvancementRange{
@@ -1112,9 +1004,6 @@ func advDistance(c *registry.AdvancementCriterion, distance obj) {
 	}
 }
 
-// advTagIs reports whether tags is the one tag predicate expecting tag. 26.3
-// names the tag as a "#" holder set; a bare name is read for earlier packs.
-// vanilla: TagPredicate.codec
 func advTagIs(tags any, tag string) bool {
 	l, _ := tags.([]any)
 	if len(l) != 1 {
@@ -1125,16 +1014,11 @@ func advTagIs(tags any, tag string) bool {
 	return keysAre(t, "expected", "id") && t["expected"] == true && registry.Qualify(strings.TrimPrefix(id, "#")) == tag
 }
 
-// advThisProperties reports whether cond is an entity_properties condition
-// on the trigger's own entity.
 func advThisProperties(cond obj) bool {
 	return keysAre(cond, "condition", "entity", "predicate") && cond["condition"] == "minecraft:entity_properties" &&
 		cond["entity"] == "this"
 }
 
-// advStrip takes key out of a lone condition's entity predicate, returning
-// the contexts without it and its value; has is false, and contexts are
-// returned as they are, when there is no such key.
 func advStrip(contexts any, key string) (rest, value any, has bool) {
 	l, _ := contexts.([]any)
 	if len(l) != 1 {
@@ -1153,8 +1037,6 @@ func advStrip(contexts any, key string) (rest, value any, has bool) {
 	return []any{stripped}, value, true
 }
 
-// advLookingAt reads a player condition that only names the entity type the
-// player looks at.
 func advLookingAt(contexts any) (string, bool) {
 	l, _ := contexts.([]any)
 	if len(l) != 1 {
@@ -1170,9 +1052,6 @@ func advLookingAt(contexts any) (string, bool) {
 	return qualifyRef(typ), ok
 }
 
-// advSingleName reads the one registry name under key, or under oldKey in
-// packs written before 26.3; ok is false when neither is there and for a tag
-// or several names, which the criterion's one name cannot hold.
 func advSingleName(o obj, oldKey, key string) (string, bool) {
 	v, has := o[key]
 	if !has {
@@ -1188,8 +1067,6 @@ func advSingleName(o obj, oldKey, key string) (string, bool) {
 	return qualifiedID(s, key), true
 }
 
-// advRequiredName is advSingleName for a field vanilla requires, marking c
-// unmodelled for a name it cannot hold.
 func advRequiredName(c *registry.AdvancementCriterion, o obj, oldKey, key string) string {
 	if _, has := o[oldKey]; !has {
 		required(o, key)
@@ -1199,9 +1076,6 @@ func advRequiredName(c *registry.AdvancementCriterion, o obj, oldKey, key string
 	return name
 }
 
-// advBeeNest reads a bee_nest_destroyed: the block, an enchantment of level
-// 1 or more on the tool, and the exact number of bees inside.
-// vanilla: BeeNestDestroyedTrigger.TriggerInstance
 func advBeeNest(c *registry.AdvancementCriterion, conditions obj) {
 	advOnly(c, conditions, "block", "blocks", "item", "num_bees_inside")
 	_, hasOld := conditions["block"]
@@ -1219,8 +1093,6 @@ func advBeeNest(c *registry.AdvancementCriterion, conditions obj) {
 	}
 }
 
-// advSilkLikeEnchantment reads an item predicate that only wants one
-// enchantment at level 1 or more and returns its ID.
 func advSilkLikeEnchantment(item obj) (string, bool) {
 	predicates := asObjOr(item["predicates"])
 	l, _ := predicates["minecraft:enchantments"].([]any)
@@ -1237,9 +1109,6 @@ func advSilkLikeEnchantment(item obj) (string, bool) {
 	return registry.Qualify(id), true
 }
 
-// advLightningStrike reads a lightning_strike: the distance from the player
-// to the bolt, the blocks it set on fire, and the type of the bystander.
-// vanilla: LightningStrikeTrigger.TriggerInstance
 func advLightningStrike(c *registry.AdvancementCriterion, conditions obj) {
 	advOnly(c, conditions, "lightning", "bystander")
 	if v, has := conditions["lightning"]; has {
@@ -1268,9 +1137,6 @@ func advLightningStrike(c *registry.AdvancementCriterion, conditions obj) {
 	}
 }
 
-// advHurtEntity reads a player_hurt_entity's modelled shapes: projectile
-// damage by one kind of shaft, or a player's mace smash that dealt at least
-// a damage.
 func (decoder ResourceDecoder) advHurtEntity(c *registry.AdvancementCriterion, conditions obj) {
 	if !keysWithin(conditions, "damage", "entity") {
 		c.Unmodelled = true
@@ -1298,8 +1164,6 @@ func (decoder ResourceDecoder) advHurtEntity(c *registry.AdvancementCriterion, c
 	}
 }
 
-// advHurtPlayer reads an entity_hurt_player's one modelled shape: any hurt,
-// or one of the is_projectile tag, either optionally blocked by a shield.
 func advHurtPlayer(c *registry.AdvancementCriterion, conditions obj) {
 	advOnly(c, conditions, "damage")
 	damage := asObjOr(conditions["damage"])
@@ -1313,8 +1177,6 @@ func advHurtPlayer(c *registry.AdvancementCriterion, conditions obj) {
 	}
 }
 
-// advTargetHit reads a target_hit: the signal and the projectile's
-// distance from the player.
 func advTargetHit(c *registry.AdvancementCriterion, conditions obj) {
 	advOnly(c, conditions, "signal_strength", "projectile")
 	if v, ok := conditions["signal_strength"]; ok {
@@ -1337,9 +1199,6 @@ func advTargetHit(c *registry.AdvancementCriterion, conditions obj) {
 	advDistance(c, asObjOr(predicate["minecraft:distance"]))
 }
 
-// advBrewedPotion reads brewed_potion's potion predicate: the potions it
-// accepts, or unmodelled for one that tests the effects or a tag.
-// vanilla: PotionsPredicate.CODEC
 func advBrewedPotion(c *registry.AdvancementCriterion, v any) {
 	if v == nil {
 		return
@@ -1367,9 +1226,6 @@ func advBrewedPotion(c *registry.AdvancementCriterion, v any) {
 	}
 }
 
-// advRiding reads started_riding, item_durability_changed and
-// ride_entity_in_lava: a held item, a distance and a player condition on
-// the dimension, the vehicle's type and one of its passengers' types.
 func (decoder ResourceDecoder) advRiding(c *registry.AdvancementCriterion, conditions obj) {
 	if c.Trigger == "minecraft:item_durability_changed" {
 		advOnly(c, conditions, "player", "item", "durability", "delta")

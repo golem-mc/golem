@@ -9,11 +9,10 @@ import (
 
 // Clone is the /clone command.
 var Clone = Command{
-	Name:   "clone",
-	Level:  PermLevelGamemasters,
-	Build:  cloneNode,
-	Run:    discardResult(runClone),
-	Result: runClone,
+	Name:  "clone",
+	Level: PermLevelGamemasters,
+	Build: cloneNode,
+	Run:   runClone,
 }
 
 // The translation keys the /clone command answers with: what it copied, the
@@ -114,13 +113,11 @@ func runClone(src Source, input string, args []string) (int32, error) {
 		var ok bool
 		fromSrc, ok = src.InContext(Context{Dim: args[1], HasDim: true})
 		if !ok {
-			src.Debug("clone from-dimension is not one the server runs", "dimension", args[1])
 			return 0, nil
 		}
 		i = 2
 	}
 	if len(args) < i+9 {
-		src.Debug("incomplete clone command")
 		return 0, nil
 	}
 
@@ -128,7 +125,6 @@ func runClone(src Source, input string, args []string) (int32, error) {
 	// run, each in its own dimension, before anything is counted.
 	bx, by, bz, ok := resolveBlockPos(src, args[i:i+3])
 	if !ok {
-		src.Debug("clone begin did not parse", "args", args[i:i+3])
 		return 0, nil
 	}
 	if key := loadedBlockPosRefusal(fromSrc, bx, by, bz); key != "" {
@@ -136,7 +132,6 @@ func runClone(src Source, input string, args []string) (int32, error) {
 	}
 	ex, ey, ez, ok := resolveBlockPos(src, args[i+3:i+6])
 	if !ok {
-		src.Debug("clone end did not parse", "args", args[i+3:i+6])
 		return 0, nil
 	}
 	if key := loadedBlockPosRefusal(fromSrc, ex, ey, ez); key != "" {
@@ -152,18 +147,15 @@ func runClone(src Source, input string, args []string) (int32, error) {
 		var ok bool
 		toSrc, ok = src.InContext(Context{Dim: args[i+1], HasDim: true})
 		if !ok {
-			src.Debug("clone to-dimension is not one the server runs", "dimension", args[i+1])
 			return 0, nil
 		}
 		i += 2
 	}
 	if len(args) < i+3 {
-		src.Debug("incomplete clone command")
 		return 0, nil
 	}
 	dx0, dy0, dz0, ok := resolveBlockPos(src, args[i:i+3])
 	if !ok {
-		src.Debug("clone destination did not parse", "args", args[i:i+3])
 		return 0, nil
 	}
 	// The destination corner passes the loaded check in the dimension it
@@ -191,34 +183,29 @@ func runClone(src Source, input string, args []string) (int32, error) {
 		case "filtered":
 			filter.mode = cloneFiltered
 			if i+1 >= len(args) {
-				src.Debug("incomplete clone command")
 				return 0, nil
 			}
 			span := blockSpanCount(args[i+1:])
 			word := wordsIn(input, args, i+1, span)
 			pred, parsed := parseBlockPredicate(word)
 			if !parsed {
-				src.Debug("clone filter did not parse", "filter", word)
 				return 0, nil
 			}
 			filter.pred = pred
 			i += 1 + span
 		default:
-			src.Debug("clone filtration is not one the tree offers", "word", args[i])
 			return 0, nil
 		}
 	}
 	cloneMode := "normal"
 	if i < len(args) {
 		if args[i] != "force" && args[i] != "move" && args[i] != "normal" {
-			src.Debug("clone mode is not one the tree offers", "mode", args[i])
 			return 0, nil
 		}
 		cloneMode = args[i]
 		i++
 	}
 	if i != len(args) {
-		src.Debug("clone words left over", "args", args[i:])
 		return 0, nil
 	}
 
@@ -293,8 +280,6 @@ func runClone(src Source, input string, args []string) (int32, error) {
 	}
 	// vanilla: LevelTicks.copyAreaFrom
 	toSrc.ScheduleBlockTicks(ticks, offX, offY, offZ)
-	src.Debug("region cloned", "count", count,
-		"from", []int32{bx, by, bz}, "to", []int32{dx0, dy0, dz0}, "by", src.Name())
 	copied := int64(count)
 	return resultOf(int32(count), feedbackToAdmins(src, cloneSuccessKey, protocol.Text{Number: &copied}))
 }

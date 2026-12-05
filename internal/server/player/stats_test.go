@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestStatsSaturateAndRoundTrip awards past the int32 ceiling and reads
-// the encoded file back.
 func TestStatsSaturateAndRoundTrip(t *testing.T) {
 	s := NewStats()
 	jump := Custom(registry.CustomStatJump)
@@ -30,8 +28,6 @@ func TestStatsSaturateAndRoundTrip(t *testing.T) {
 	}
 }
 
-// TestParseStatsRenamesOnlyOldPlayTime: play_one_minute is play_time in a
-// file from before 2710 and an unknown key after.
 func TestParseStatsRenamesOnlyOldPlayTime(t *testing.T) {
 	old, err := ParseStats([]byte(`{"stats":{"minecraft:custom":{"minecraft:play_one_minute":40}}}`))
 	if err != nil {

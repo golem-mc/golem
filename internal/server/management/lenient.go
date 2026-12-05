@@ -9,11 +9,8 @@ import (
 	"unicode/utf16"
 )
 
-// lenientNesting is Gson's default JsonReader nesting limit.
 const lenientNesting = 255
 
-// nestedDeeper reports whether the valid JSON v nests arrays and objects more
-// than limit levels deep.
 func nestedDeeper(v []byte, limit int) bool {
 	depth, inString := 0, false
 	for i := 0; i < len(v); i++ {
@@ -34,17 +31,8 @@ func nestedDeeper(v []byte, limit int) bool {
 	return false
 }
 
-// parseLenient reads msg as Gson's JsonParser.parseString does and returns it
-// as strict JSON: an empty message is null, and comments, unquoted and
-// single-quoted strings and names, '=' or '=>' after a name, ';' between
-// entries and empty array entries (null) are accepted. Content after the
-// value is an error unless the value is null.
-// vanilla: WebSocketToJsonCodec.decode, JsonParser.parseReader
 func parseLenient(msg []byte) (json.RawMessage, error) {
 	r := &lenientReader{in: msg}
-	// Only the first read may find the message empty, and the prefix is
-	// skipped inside it, so a message of only the prefix is null too.
-	// vanilla: Streams.parse (isEmpty), JsonReader.consumeNonExecutePrefix
 	for skippedPrefix := false; ; skippedPrefix = true {
 		if _, err := r.nextNonWhitespace(); err == errLenientEOF {
 			return nullID, nil
@@ -63,8 +51,6 @@ func parseLenient(msg []byte) (json.RawMessage, error) {
 		return nil, err
 	}
 	if !isNull {
-		// JsonParser checks the end with the reader's strictness restored, so
-		// trailing comments are an error too.
 		rest := strings.TrimLeft(string(msg[r.pos:]), " \t\r\n")
 		if rest != "" {
 			return nil, r.errorf("Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON")
@@ -73,11 +59,8 @@ func parseLenient(msg []byte) (json.RawMessage, error) {
 	return out.Bytes(), nil
 }
 
-// nonExecutePrefix is skipped at the start of a lenient document.
-// vanilla: JsonReader.consumeNonExecutePrefix
 var nonExecutePrefix = []byte(")]}'\n")
 
-// lenientReader is Gson's JsonReader in Strictness.LENIENT.
 type lenientReader struct {
 	in  []byte
 	pos int
@@ -89,9 +72,6 @@ func (r *lenientReader) errorf(format string, a ...any) error {
 	return fmt.Errorf(format+" at offset %d", append(a, r.pos)...)
 }
 
-// nextNonWhitespace consumes and returns the next byte that is neither
-// whitespace nor part of a comment, or errLenientEOF at the end of input.
-// vanilla: JsonReader.nextNonWhitespace
 func (r *lenientReader) nextNonWhitespace() (byte, error) {
 	for r.pos < len(r.in) {
 		c := r.in[r.pos]
@@ -125,8 +105,6 @@ func (r *lenientReader) skipToEndOfLine() {
 	}
 }
 
-// isLiteral reports whether c may continue an unquoted literal.
-// vanilla: JsonReader.isLiteral
 func isLiteral(c byte) bool {
 	switch c {
 	case '#', '/', ';', '=', '\\', '\t', '\n', '\f', '\r', ' ', ',', ':', '[', ']', '{', '}':
@@ -135,9 +113,6 @@ func isLiteral(c byte) bool {
 	return true
 }
 
-// value writes the next value as strict JSON and reports whether it was null.
-// inArray makes ',', ';' and ']' an empty entry, read as null.
-// vanilla: JsonReader.doPeek, JsonElementTypeAdapter.read
 func (r *lenientReader) value(out *bytes.Buffer, depth int, inArray bool) (isNull bool, err error) {
 	c, err := r.nextNonWhitespace()
 	if err != nil {
@@ -270,9 +245,6 @@ func (r *lenientReader) object(out *bytes.Buffer, depth int) error {
 	}
 }
 
-// keyword reads true, false or null in any mix of case, not followed by a
-// literal character, and returns it in lower case, or "" for none.
-// vanilla: JsonReader.peekKeyword
 func (r *lenientReader) keyword() string {
 	for _, kw := range [...]string{"true", "false", "null"} {
 		if r.in[r.pos]|0x20 != kw[0] {
@@ -296,10 +268,6 @@ func (r *lenientReader) keyword() string {
 	return ""
 }
 
-// number reads a JSON number not followed by a literal character and returns
-// its text, or "" for none. A leading zero followed by a digit is not a
-// number, so the text is always strict JSON.
-// vanilla: JsonReader.peekNumber
 func (r *lenientReader) number() string {
 	const (
 		none = iota
@@ -351,8 +319,6 @@ scan:
 	return s
 }
 
-// unquoted reads a literal up to the next non-literal character.
-// vanilla: JsonReader.nextUnquotedValue
 func (r *lenientReader) unquoted() string {
 	start := r.pos
 	for r.pos < len(r.in) && isLiteral(r.in[r.pos]) {
@@ -361,8 +327,6 @@ func (r *lenientReader) unquoted() string {
 	return string(r.in[start:r.pos])
 }
 
-// quoted reads a string after its opening quote.
-// vanilla: JsonReader.nextQuotedValue, readEscapeCharacter
 func (r *lenientReader) quoted(quote byte) (string, error) {
 	var units []uint16
 	start := r.pos
@@ -432,6 +396,6 @@ func (r *lenientReader) escape() (uint16, error) {
 }
 
 func writeString(out *bytes.Buffer, s string) {
-	b, _ := json.Marshal(s) // a string always encodes
+	b, _ := json.Marshal(s)
 	out.Write(b)
 }

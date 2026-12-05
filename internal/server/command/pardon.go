@@ -6,11 +6,10 @@ import (
 
 // Pardon is the /pardon command.
 var Pardon = Command{
-	Name:   "pardon",
-	Level:  PermLevelAdmins,
-	Build:  pardonNode,
-	Run:    discardResult(runPardon),
-	Result: runPardon,
+	Name:  "pardon",
+	Level: PermLevelAdmins,
+	Build: pardonNode,
+	Run:   runPardon,
 }
 
 // pardonNode builds the /pardon command tree: player profiles, suggested from
@@ -51,7 +50,6 @@ func pardonNode() *Node {
 // vanilla: PardonCommand.pardonPlayers
 func runPardon(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete pardon command")
 		return 0, nil
 	}
 	word, _ := splitTargets(input, args)

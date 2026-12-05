@@ -11,7 +11,6 @@ type connectionTasks struct {
 	queue   []func()
 }
 
-// Enqueue delivers a connection's continuation at the next tick, outside server locks.
 func (r *Runtime) Enqueue(fn func()) {
 	q := &r.connections
 	q.mu.Lock()
@@ -22,7 +21,6 @@ func (r *Runtime) Enqueue(fn func()) {
 
 func (r *Runtime) runConnections() {
 	q := &r.connections
-	// No lock or allocation when no connection has a listener to call.
 	if !q.pending.Load() {
 		return
 	}

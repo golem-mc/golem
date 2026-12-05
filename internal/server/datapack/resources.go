@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-// LoadResources reads every data/<namespace>/<dir>/**/*.json of the packs
-// (dir e.g. "loot_table") by resource id, a later pack's file replacing the
-// whole of an earlier one's.
-// vanilla: SimpleJsonResourceReloadListener.scanDirectory
 func LoadResources(packs []string, dir string, skip func(file string, err error)) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	filters := LoadFilters(packs)

@@ -6,11 +6,10 @@ import (
 
 // Msg is the /msg command.
 var Msg = Command{
-	Name:   "msg",
-	Level:  0,
-	Build:  msgNode,
-	Run:    discardResult(runMsg),
-	Result: runMsg,
+	Name:  "msg",
+	Level: 0,
+	Build: msgNode,
+	Run:   runMsg,
 }
 
 // Tell and W are the two aliases of /msg: the tree sends them as redirects
@@ -71,7 +70,6 @@ func wNode() *Node {
 // the input after the selector, spacing kept. vanilla: MsgCommand.sendMessage
 func runMsg(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete msg command")
 		return 0, nil
 	}
 	word, _ := splitTargets(input, args)
@@ -85,7 +83,6 @@ func runMsg(src Source, input string, args []string) (int32, error) {
 	tokens := Tokenize(input)
 	span, _ := selectorScan(args)
 	if len(tokens) < 2+span {
-		src.Debug("incomplete msg command")
 		return 0, nil
 	}
 	message := input[tokens[span].Start+len(tokens[span].Text)+1:]

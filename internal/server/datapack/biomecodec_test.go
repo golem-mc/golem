@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestDecodeBiomeVanillaPlains checks that vanilla's own plains.json decodes
-// to the exact climate, spawner lists, spawn costs and creature probability.
-// vanilla: data/minecraft/worldgen/biome/plains.json
 func TestDecodeBiomeVanillaPlains(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile("testdata/biome/plains.json")
@@ -102,7 +99,7 @@ func TestDecodeBiomeAttributesAndModifiers(t *testing.T) {
 	}
 	wantCreatures := []BiomeSpawner{
 		{registry.EntityTypeCow, 0, 3, 3},
-		{registry.EntityTypePig, 5, 2, 2}, // MISC coerced to PIG
+		{registry.EntityTypePig, 5, 2, 2},
 	}
 	if !slices.Equal(got.Spawners[registry.MobCategoryCreature], wantCreatures) {
 		t.Errorf("creature spawners = %+v, want %+v", got.Spawners[registry.MobCategoryCreature], wantCreatures)
@@ -155,9 +152,6 @@ func TestDecodeBiomeRejectsInvalid(t *testing.T) {
 	}
 }
 
-// TestDecodeBiomeNumericAlphaBlendProbability: alpha_blend's argument may be a
-// bare number, which the shared decoder reads as value with alpha 1, and the
-// pack's entry is what the active biome lookup returns.
 func TestDecodeBiomeNumericAlphaBlendProbability(t *testing.T) {
 	const attr = "minecraft:gameplay/creature_world_gen_spawn_probability"
 	got, err := DecodeBiome([]byte(`{"has_precipitation":true,"temperature":0.8,"downfall":0.4,
@@ -175,9 +169,6 @@ func TestDecodeBiomeNumericAlphaBlendProbability(t *testing.T) {
 	}
 }
 
-// TestDecodeBiomeTriStateString: a tri-state attribute takes the strings
-// "true" and "false" as well as a boolean.
-// vanilla: TriState.CODEC
 func TestDecodeBiomeTriStateString(t *testing.T) {
 	const attr = "minecraft:gameplay/eyeblossom_open"
 	for _, v := range []string{`"true"`, `"false"`, `"default"`, `true`} {

@@ -20,9 +20,6 @@ func loomWindow(t *testing.T, banner, dye, pattern string) *Window {
 	return &w
 }
 
-// loomCapWindow is a loom over a stack of six-layer banners, a stack of
-// black dye and a creeper pattern, with the pattern picked: the button does
-// not check the cap, so the result shows a seventh layer.
 func loomCapWindow(t *testing.T, count int32) *Window {
 	t.Helper()
 	w := loomWindow(t, "minecraft:white_banner", "minecraft:black_dye", "minecraft:creeper_banner_pattern")
@@ -46,8 +43,6 @@ func countBanners(inv *player.Inventory) (n int32) {
 	return n
 }
 
-// TestLoomShiftClickStopsAtTheLayerCap checks a take from a banner at the
-// layer cap empties the result, so a shift-click makes one banner.
 func TestLoomShiftClickStopsAtTheLayerCap(t *testing.T) {
 	w := loomCapWindow(t, 5)
 	inv := &player.Inventory{}

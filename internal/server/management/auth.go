@@ -12,10 +12,6 @@ const (
 	subprotocolPrefix = subprotocol + ","
 )
 
-// authenticate checks a handshake's key: a Bearer header first, else the key
-// in Sec-WebSocket-Protocol from an allowed Origin. reason is empty when the
-// request passes; subprotocol reports that the 101 must name minecraft-v1.
-// vanilla: AuthenticationHandler.performSecurityChecks
 func (s *Server) authenticate(r *http.Request) (subprotocol bool, reason string) {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, bearerPrefix) {
 		if !s.validKey(strings.TrimSpace(h[len(bearerPrefix):])) {
@@ -35,14 +31,10 @@ func (s *Server) authenticate(r *http.Request) (subprotocol bool, reason string)
 	return false, "Missing API key"
 }
 
-// validKey compares key with the secret in constant time; an empty key never
-// matches. vanilla: AuthenticationHandler.isValidApiKey
 func (s *Server) validKey(key string) bool {
 	return key != "" && subtle.ConstantTimeCompare([]byte(key), []byte(s.opts.Secret)) == 1
 }
 
-// unauthorized answers a refused handshake.
-// vanilla: AuthenticationHandler.sendUnauthorizedResponse
 func unauthorized(w http.ResponseWriter, reason string) {
 	body := `{"error":"Unauthorized","message":"` + reason + `"}`
 	h := w.Header()

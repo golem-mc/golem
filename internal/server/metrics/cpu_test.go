@@ -5,9 +5,6 @@ import (
 	"time"
 )
 
-// TestProcessCPUTimeIsNonDecreasing reads the process CPU time twice; a
-// platform with no reading fails, which is what Windows did before it had an
-// implementation.
 func TestProcessCPUTimeIsNonDecreasing(t *testing.T) {
 	first, ok := processCPU()
 	if !ok {
@@ -15,7 +12,6 @@ func TestProcessCPUTimeIsNonDecreasing(t *testing.T) {
 	}
 	start := time.Now()
 	for time.Since(start) < 10*time.Millisecond {
-		// Burn CPU so the second read has time to see.
 	}
 	second, ok := processCPU()
 	if !ok {

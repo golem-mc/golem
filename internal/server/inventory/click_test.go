@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The click logic as ordinary unit tests, driving a Session the way the
-// server hands one to each click. The black-box tests in internal/server/*_test.go
-// remain the proof of the protocol behaviour around the clicks.
-
-// itemID looks an item up, so the tests name what they mean.
 func itemID(t *testing.T, name string) int32 {
 	t.Helper()
 	id, ok := registry.ItemID(name)
@@ -22,17 +17,12 @@ func itemID(t *testing.T, name string) int32 {
 	return id
 }
 
-// slots is a container as the plainest form a test needs.
 type slots []protocol.ItemStack
 
-// Slot is what the given one of the slots holds.
 func (s slots) Slot(i int) protocol.ItemStack { return s[i] }
 
-// Put replaces what the given one of the slots holds.
 func (s slots) Put(i int, stack protocol.ItemStack) { s[i] = stack }
 
-// TestRightClickTakesTheLargerHalf checks the right-click split of a stack:
-// the cursor takes the larger half and the slot keeps the floor of them.
 func TestRightClickTakesTheLargerHalf(t *testing.T) {
 	diamond := protocol.ItemStack{ItemID: itemID(t, "minecraft:diamond"), Count: 7}
 
@@ -54,9 +44,6 @@ func TestRightClickTakesTheLargerHalf(t *testing.T) {
 	}
 }
 
-// TestClickOutsideTheWindowDropsTheCursor checks the click on the world
-// beyond the window (slot -999): the whole held stack is thrown for a left
-// click, one item of it for a right click.
 func TestClickOutsideTheWindowDropsTheCursor(t *testing.T) {
 	stone := protocol.ItemStack{ItemID: itemID(t, "minecraft:stone"), Count: 32}
 
@@ -87,9 +74,6 @@ func TestClickOutsideTheWindowDropsTheCursor(t *testing.T) {
 	}
 }
 
-// TestThrowFromACraftingResultCraftsAndConsumes checks the Q on a crafting
-// result: the grid's worth drops as an item entity and the ingredients are
-// spent, where a plain take would have put the result on the cursor.
 func TestThrowFromACraftingResultCraftsAndConsumes(t *testing.T) {
 	plank := protocol.ItemStack{ItemID: itemID(t, "minecraft:oak_planks"), Count: 1}
 	sticks := protocol.ItemStack{ItemID: itemID(t, "minecraft:stick"), Count: 4}
@@ -114,11 +98,6 @@ func TestThrowFromACraftingResultCraftsAndConsumes(t *testing.T) {
 	}
 }
 
-// TestFurnaceOutputGivesButNeverTakes checks a furnace window's output
-// slot: with nothing on the cursor it gives what it holds up, whole or by
-// the half, marking the take for the furnace's stored experience; with
-// the cursor holding the same item, the slot's stack draws onto the
-// cursor as far as it has room for. Nothing can be placed into it.
 func TestFurnaceOutputGivesButNeverTakes(t *testing.T) {
 	ingot := protocol.ItemStack{ItemID: itemID(t, "minecraft:iron_ingot"), Count: 10}
 	furnace := slots(make([]protocol.ItemStack, 3))

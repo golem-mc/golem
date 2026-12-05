@@ -171,23 +171,20 @@ func blockPredicateCompletions(partial string) (int, []string) {
 // runSetblock runs /setblock <pos> <block> [mode]: keep refuses an occupied
 // cell, destroy breaks the old block first, strict wakes no neighbours,
 // replace (the default) neither. The block's entity tag may span words.
-func runSetblock(src Source, input string, args []string) error {
+func runSetblock(src Source, input string, args []string) (int32, error) {
 	if len(args) < 4 {
-		src.Debug("incomplete setblock command")
-		return nil
+		return 1, nil
 	}
 	px, py, pz, ok := resolveBlockPos(src, args[:3])
 	if !ok {
-		src.Debug("setblock position did not parse", "args", args[:3])
-		return nil
+		return 1, nil
 	}
 
 	span := blockSpanCount(args[3:])
 	block := wordsIn(input, args, 3, span)
 	state, defined, tag, fail := parseBlockStateDefined(block)
 	if fail != nil {
-		src.Debug("setblock block did not parse", "block", block)
-		return blockParseError(input, args[3], fail)
+		return resultOf(1, blockParseError(input, args[3], fail))
 	}
 	dropInvalidBlockStates(tag, world.BlockStateNBTKeys, false)
 	// Outside the world is refused before keep reads the cell, with
@@ -196,7 +193,7 @@ func runSetblock(src Source, input string, args []string) error {
 	// and set, so a chain can reach a dimension nobody stands in.
 	// vanilla: BlockPosArgument.getLoadedBlockPos
 	if !src.InWorldBounds(px, py, pz) {
-		return refuse(src, loadedBlockPosRefusal(src, px, py, pz))
+		return 0, refuse(src, loadedBlockPosRefusal(src, px, py, pz))
 	}
 
 	// The mode stands after the block argument, however many words its
@@ -208,7 +205,7 @@ func runSetblock(src Source, input string, args []string) error {
 		switch args[mode] {
 		case "keep":
 			if src.BlockAt(px, py, pz) != airState {
-				return refuse(src, setblockFailedKey)
+				return 0, refuse(src, setblockFailedKey)
 			}
 		case "destroy":
 			destroy = true
@@ -218,11 +215,10 @@ func runSetblock(src Source, input string, args []string) error {
 	}
 
 	if !src.SetBlockTagged(px, py, pz, state, defined, tag, strict, destroy) {
-		return refuse(src, setblockFailedKey)
+		return 0, refuse(src, setblockFailedKey)
 	}
-	src.Debug("block set", "x", px, "y", py, "z", pz, "by", src.Name())
-	return feedbackToAdmins(src, setblockSuccessKey,
-		blockCoord(px), blockCoord(py), blockCoord(pz))
+	return resultOf(1, feedbackToAdmins(src, setblockSuccessKey,
+		blockCoord(px), blockCoord(py), blockCoord(pz)))
 }
 
 // readBlockStateWord reads a block state word: the name, property overrides

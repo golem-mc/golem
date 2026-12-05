@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// settingKind is the JSON type a server setting is read and written as.
 type settingKind int
 
 const (
@@ -15,35 +14,22 @@ const (
 	settingString
 )
 
-// serverSetting is one serversettings/<name> getter and its /set.
 type serverSetting struct {
-	// name is the method suffix after serversettings/ and the key the Host
-	// looks the setting up by.
-	name string
-	kind settingKind
-	// log formats the /set log line from the old and the new value.
-	log string
-	// clamp, when set, bounds an int before the Host sees it.
-	clamp func(int) int
-	// logValue, when set, renders an int for log.
+	name     string
+	kind     settingKind
+	log      string
+	clamp    func(int) int
 	logValue func(int) string
-	// enum, when set, is the only strings a string setting takes; the log
-	// shows them upper-cased, as Java enum names.
-	// vanilla: Codec.stringResolver
-	enum []string
+	enum     []string
 }
 
-// The wire names of Schema.DIFFICULTY_SCHEMA and GAME_TYPE_SCHEMA.
 var (
 	difficultyNames = []string{"peaceful", "easy", "normal", "hard"}
 	gameTypeNames   = []string{"survival", "creative", "adventure", "spectator"}
 )
 
-// opLevelNames are PermissionLevel's names for levels 0-4.
 var opLevelNames = [...]string{"ALL", "MODERATORS", "GAMEMASTERS", "ADMINS", "OWNERS"}
 
-// serverSettings are the settings served, in schema order.
-// vanilla: MinecraftServerSettingsServiceImpl
 var serverSettings = []serverSetting{
 	{name: "autosave", kind: settingBool, log: "Update autosave from %t to %t"},
 	{name: "difficulty", kind: settingString, log: "Update difficulty from '%s' to '%s'", enum: difficultyNames},
@@ -53,7 +39,6 @@ var serverSettings = []serverSetting{
 	{name: "motd", kind: settingString, log: "Update MOTD from '%s' to '%s'"},
 	{name: "spawn_protection_radius", kind: settingInt, log: "Update spawn protection radius from %d to %d"},
 	{name: "pause_when_empty_seconds", kind: settingInt, log: "Update pause when empty from %d seconds to %d seconds"},
-	// The value is in minutes, though the schema names the param seconds.
 	{name: "player_idle_timeout", kind: settingInt,
 		log: "Update player idle timeout from %d minutes to %d minutes"},
 	{name: "allow_flight", kind: settingBool, log: "Update allow flight from %t to %t"},
@@ -66,7 +51,6 @@ var serverSettings = []serverSetting{
 	{name: "status_replies", kind: settingBool, log: "Update replies to status from %t to %t"},
 	{name: "entity_broadcast_range", kind: settingInt, log: "Update entity broadcast range percentage from %d%% to %d%%"},
 	{name: "status_heartbeat_interval", kind: settingInt, log: "Updated status heartbeat interval from %d to %d"},
-	// vanilla: PermissionLevel.INT_CODEC, which clamps through ByIdMap.
 	{name: "operator_user_permission_level", kind: settingInt,
 		log:   "Update operator user permission level from permission level: %s to %s",
 		clamp: func(v int) int { return min(max(v, 0), 4) },
@@ -75,8 +59,6 @@ var serverSettings = []serverSetting{
 		}},
 }
 
-// settingMethods registers each setting's getter and /set.
-// vanilla: IncomingRpcMethods.bootstrap, ServerSettingsService
 func (s *Server) settingMethods(m map[string]method) {
 	for _, row := range serverSettings {
 		name := "minecraft:serversettings/" + row.name
@@ -89,7 +71,6 @@ func (s *Server) settingMethods(m map[string]method) {
 	}
 }
 
-// getSetting reads the setting's value from the Host.
 func (s *Server) getSetting(row serverSetting) any {
 	switch row.kind {
 	case settingBool:
@@ -101,8 +82,6 @@ func (s *Server) getSetting(row serverSetting) any {
 	}
 }
 
-// setSetting decodes p as the setting's kind, logs the change and returns
-// the value in force afterwards.
 func (s *Server) setSetting(c *conn, row serverSetting, p json.RawMessage) (any, error) {
 	switch row.kind {
 	case settingBool:

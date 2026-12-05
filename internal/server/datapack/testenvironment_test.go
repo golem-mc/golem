@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// testEnvs knows one entry, pk:rain, and two rules: a boolean and an
-// integer from 0 to 10.
 func testEnvs(t *testing.T) TestEnvironments {
 	rain, err := JSONTag([]byte(`{"type":"weather","weather":"rain"}`))
 	if err != nil {
@@ -29,15 +27,12 @@ func testEnvs(t *testing.T) TestEnvironments {
 	}
 }
 
-// TestDecodeTestEnvironment reads each definition type and nested holders,
-// and refuses what vanilla's codec refuses.
-// vanilla: TestEnvironmentDefinition.CODEC
 func TestDecodeTestEnvironment(t *testing.T) {
 	envs := testEnvs(t)
 	day, _ := registry.EnvTimelineByName("minecraft:day")
 	for _, tc := range []struct {
 		json string
-		want *TestEnvironment // nil: refused
+		want *TestEnvironment
 	}{
 		{`"pk:rain"`, &TestEnvironment{Type: "minecraft:weather", Weather: 1}},
 		{`"pk:none"`, nil},
