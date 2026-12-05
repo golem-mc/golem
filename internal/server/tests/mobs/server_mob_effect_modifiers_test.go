@@ -272,6 +272,7 @@ func TestBabyPiglinKeepsACommandsBabyModifier(t *testing.T) {
 	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
 	servertest.HoldTicks(t, srv)
 
+	const piglin = "@e[type=minecraft:piglin,limit=1]"
 	const babyGet = "attribute " + piglin + " minecraft:movement_speed modifier value get minecraft:baby"
 	const valueKey = "commands.attribute.modifier.value.get.success"
 	c.ChatCommand("summon minecraft:piglin 0.5 64 0.5 {NoAI:1b,IsBaby:1b}")
