@@ -98,25 +98,25 @@ func TestSpectateCamera(t *testing.T) {
 			})
 		}},
 	}
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Ghost"))
+	playerUUID := c.Login("Ghost")
+	c.Configure()
+	c.EnterWorld("Ghost")
+
+	c.ChatCommand("gamemode spectator")
+	c.ExpectModePackets(playerUUID, protocol.GameModeSpectator, true)
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			cfg := config.Default()
-			cfg.OnlineMode = false
-			srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Ghost"))
-			playerUUID := c.Login("Ghost")
-			c.Configure()
-			c.EnterWorld("Ghost")
-
-			c.ChatCommand("gamemode spectator")
-			c.ExpectModePackets(playerUUID, protocol.GameModeSpectator, true)
-
 			cow := summonCowNear(t, c, tt.at, tt.at)
 			tt.run(t, srv, c, cow)
-
-			c.Disconnect()
+			c.ChatCommand("kill @e[type=cow]")
+			c.Settle()
 		})
 	}
+	c.Disconnect()
 }
 
 // TestSpectateFollowsTheCamera has the spectator's body follow the camera: a

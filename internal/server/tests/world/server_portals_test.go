@@ -381,18 +381,19 @@ func TestEndPortalGoesBothWays(t *testing.T) {
 	tests := []struct {
 		name  string
 		bed   bool
+		x     int32
 		wantX float64
 		wantY float64
 		wantZ float64
 	}{
-		{"world spawn", false, 0.5, 64, 0.5},
-		{"bed stand-up", true, 4.5, 64, 1.5},
+		{"WorldSpawn", false, 10, 0.5, 64, 0.5},
+		{"BedStandUp", true, 14, 4.5, 64, 1.5},
 	}
+	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			cfg := servertest.BlockTestConfig()
-			srv, c := servertest.Join(t, cfg, "Ender")
+			player := tt.name
+			c := connect().Join(player)
 			if tt.bed {
 				servertest.StandABedAndSetTheSpawn(t, srv, c)
 			}
@@ -401,11 +402,11 @@ func TestEndPortalGoesBothWays(t *testing.T) {
 			arrival := world.EndArrival()
 			obsidian, _, _, _ := servertest.PortalStates(t)
 
-			if !srv.SetBlock(10, servertest.PortalFloorY-1, 10, endPortal) {
+			if !srv.SetBlock(tt.x, servertest.PortalFloorY-1, 10, endPortal) {
 				t.Fatal("placing the end portal block failed")
 			}
 
-			c.MoveTo(10.5, servertest.PortalFloorY-1, 10.5, 0, 0)
+			c.MoveTo(float64(tt.x)+0.5, servertest.PortalFloorY-1, 10.5, 0, 0)
 			data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn)
 			if !ok {
 				t.Fatal("no respawn arrived for standing in the end portal")
@@ -421,10 +422,10 @@ func TestEndPortalGoesBothWays(t *testing.T) {
 				t.Fatal("the end never arrived around the crossing")
 			}
 			servertest.WaitFor(t, srv, 200, func() bool {
-				return srv.PlayerDimension("Ender") == world.EndName
+				return srv.PlayerDimension(player) == world.EndName
 			})
 
-			pos := srv.PlayerPosition("Ender")
+			pos := srv.PlayerPosition(player)
 			if pos.X != float64(arrival.X)+0.5 || pos.Y != float64(arrival.Y) || pos.Z != float64(arrival.Z)+0.5 {
 				t.Errorf("end arrival = (%v, %v, %v), want the arrival platform (%v, %v, %v)",
 					pos.X, pos.Y, pos.Z, float64(arrival.X)+0.5, arrival.Y, float64(arrival.Z)+0.5)
@@ -443,7 +444,7 @@ func TestEndPortalGoesBothWays(t *testing.T) {
 			servertest.ExpectEndCredits(t, c, srv)
 			c.PerformRespawn()
 			servertest.WaitFor(t, srv, 400, func() bool {
-				return srv.PlayerDimension("Ender") == world.DimensionName
+				return srv.PlayerDimension(player) == world.DimensionName
 			})
 			if _, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn); !ok {
 				t.Fatal("no respawn arrived for the way back from the end")
@@ -451,11 +452,12 @@ func TestEndPortalGoesBothWays(t *testing.T) {
 			if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
 				t.Fatal("the overworld never arrived around the way back")
 			}
-			back := srv.PlayerPosition("Ender")
+			back := srv.PlayerPosition(player)
 			if back.X != tt.wantX || back.Y != tt.wantY || back.Z != tt.wantZ {
 				t.Errorf("the return from the end = (%v, %v, %v), want (%v, %v, %v)",
 					back.X, back.Y, back.Z, tt.wantX, tt.wantY, tt.wantZ)
 			}
+			c.Disconnect()
 		})
 	}
 }
