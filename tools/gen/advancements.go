@@ -96,7 +96,7 @@ type advCriterion struct {
 	block, enchantment    string
 	bees                  int
 	distance              advDistance
-	startY, playerY       advRange
+	startY                advRange
 	signal                advRange
 	occupied, full, empty advRange
 }
@@ -489,20 +489,6 @@ func positionY(where string, location obj) (advRange, bool) {
 	return doubleRange(where, "position y", position["y"]), true
 }
 
-// playerY reads a player condition that bounds only the player's Y.
-func playerY(where string, contexts []any) (advRange, bool) {
-	if len(contexts) != 1 {
-		return advRange{}, false
-	}
-	cond := asObjOr(contexts[0])
-	predicate := asObjOr(cond["predicate"])
-	if !keysAre(cond, "condition", "entity", "predicate") || cond.strOr("condition", "") != "minecraft:entity_properties" ||
-		cond.strOr("entity", "") != "this" || !keysAre(predicate, "minecraft:location") {
-		return advRange{}, false
-	}
-	return positionY(where, asObjOr(predicate["minecraft:location"]))
-}
-
 // silkLikeEnchantment reads an item predicate that only wants one enchantment
 // at level 1 or more and returns its ID.
 func silkLikeEnchantment(where string, item obj) string {
@@ -701,10 +687,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 			y, ok := positionY(where, asObj(conditions.field("start_position"), "a start position"))
 			c.startY, c.unmodelled = y, !ok
 		}
-		if conditions.has("player") {
-			y, ok := playerY(where, conditions.list("player"))
-			c.playerY, c.unmodelled = y, c.unmodelled || !ok
-		}
+		r.lootContexts(where, conditions, &c, "player")
 	case "minecraft:fall_after_explosion":
 		r.fallAfterExplosion(where, &c, conditions, unknown)
 	case "minecraft:lightning_strike":
@@ -1039,9 +1022,6 @@ var Advancements = []Advancement{
 			}
 			if r := goRange(c.startY); r != "" {
 				fields = append(fields, "StartY: "+r)
-			}
-			if r := goRange(c.playerY); r != "" {
-				fields = append(fields, "PlayerY: "+r)
 			}
 			if r := goRange(c.signal); r != "" {
 				fields = append(fields, "Signal: "+r)

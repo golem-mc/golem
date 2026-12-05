@@ -646,7 +646,7 @@ func apart(d registry.AdvancementDistance, a, b [3]float64) bool {
 
 func (p *Progress) Moved(trigger string, start, now [3]float64, at time.Time) bool {
 	return p.trigger(trigger, at, func(c *registry.AdvancementCriterion) bool {
-		return c.StartY.Matches(start[1]) && c.PlayerY.Matches(now[1]) && apart(c.Distance, start, now)
+		return c.StartY.Matches(start[1]) && apart(c.Distance, start, now)
 	})
 }
 
