@@ -2,6 +2,7 @@ package commands
 
 import (
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/config"
@@ -384,4 +385,26 @@ func TestCommandDataModifyCompute(t *testing.T) {
 	c.ExpectCommandFeedback("commands.data.storage.query", "t:s", "0.0f")
 
 	c.Disconnect()
+}
+
+func TestCommandDataReadsMarkerDataKey(t *testing.T) {
+	t.Parallel()
+	c := dataWorld(t, "Testificate")
+	for _, tc := range []struct{ cmd, key string }{
+		{`summon marker 0 100 0 {Tags:["d"],data:{x:1,l:[4,5]}}`, "commands.summon.success"},
+		{`summon marker 0 100 0 {Tags:["n"]}`, "commands.summon.success"},
+		{`data get entity @e[type=marker,tag=d,limit=1] data.x`, "commands.data.entity.query"},
+		{`data modify storage test:a v set from entity @e[type=marker,tag=d,limit=1] data.l[]`, "commands.data.storage.modified"},
+		{`execute if data storage test:a {v:5}`, "commands.execute.conditional.pass"},
+		{`data modify storage test:a w set from entity @e[type=marker,tag=d,limit=1] data`, "commands.data.storage.modified"},
+		{`execute if data storage test:a {w:{x:1,l:[4,5]}}`, "commands.execute.conditional.pass"},
+		{`execute if entity @e[type=marker,nbt={data:{x:1}}]`, "commands.execute.conditional.pass"},
+		{`execute if entity @e[type=marker,tag=n,nbt={data:{x:1}}]`, "commands.execute.conditional.fail"},
+		{`data get entity @e[type=marker,tag=n,limit=1] data.x`, "arguments.nbtpath.nothing_found"},
+		{`data modify storage test:a z set from entity @e[type=marker,tag=n,limit=1] data.x`, "arguments.nbtpath.nothing_found"},
+	} {
+		if got := runChat(t, c, tc.cmd); !strings.Contains(string(got), tc.key) {
+			t.Errorf("%s: got %q, want %s", tc.cmd, got, tc.key)
+		}
+	}
 }

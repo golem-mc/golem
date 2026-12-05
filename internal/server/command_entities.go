@@ -160,6 +160,17 @@ func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 		yaw, pitch := e.ops.rot(e.ref)
 		e.mu.Unlock()
 		return nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(yaw), nbt.Float(pitch)}}, true
+	case "data":
+		if e.ops == nil || e.ops.data == nil {
+			return nil, false
+		}
+		e.mu.Lock()
+		data, ok := e.ops.data(e.ref)
+		if ok {
+			data = nbt.Snapshot(data)
+		}
+		e.mu.Unlock()
+		return data, ok
 	}
 	return nil, false
 }
