@@ -16,6 +16,7 @@ func BenchmarkFunctionLines(b *testing.B) {
 	lines := map[string]string{
 		"score":                         "scoreboard players add #c x 1",
 		"execute_if_score":              "execute if score #c x matches 1.. run scoreboard players add #c x 1",
+		"execute_as_facing_nearest":     "execute as @e[type=marker,tag=t] at @s facing entity @e[type=marker,tag=t,limit=1,sort=nearest] feet run tp @s ~ ~ ~ ~ ~",
 		"execute_as_tp":                 "execute as @e[type=marker,tag=t] at @s run tp @s ~ ~ ~",
 		"execute_as_tellraw_score":      `execute as @e[type=marker,tag=t] run tellraw @a {"score":{"name":"@s","objective":"x"}}`,
 		"execute_as_score":              "execute as @e[type=marker,tag=t] at @s run scoreboard players add @s x 1",
@@ -40,7 +41,7 @@ func BenchmarkFunctionLines(b *testing.B) {
 		"item_replace_players":          "item replace entity @a weapon.mainhand with stone",
 		"summon_kill":                   "summon marker ~ ~ ~ {Tags:[\"z\"]}\nkill @e[type=marker,tag=z]",
 	}
-	for _, name := range []string{"score", "execute_if_score", "execute_as_tp", "execute_as_score", "execute_as_tellraw_score", "execute_as_positioned_local", "execute_as_particle", "execute_as_store_data", "execute_as_store_marker_data", "execute_as_store_rotation", "execute_as_get_marker_data", "execute_as_modify_from_marker", "execute_as_nbt_marker_data", "execute_as_players_pos", "execute_as_merge_display", "execute_if_block_tag", "execute_as_if_items", "execute_as_players_if_items", "execute_if_items_block", "execute_as_setblock_toggle", "summon_kill", "macro_call", "xp_add_players", "item_replace_players", "tellraw_players"} {
+	for _, name := range []string{"score", "execute_if_score", "execute_as_tp", "execute_as_facing_nearest", "execute_as_score", "execute_as_tellraw_score", "execute_as_positioned_local", "execute_as_particle", "execute_as_store_data", "execute_as_store_marker_data", "execute_as_store_rotation", "execute_as_get_marker_data", "execute_as_modify_from_marker", "execute_as_nbt_marker_data", "execute_as_players_pos", "execute_as_merge_display", "execute_if_block_tag", "execute_as_if_items", "execute_as_players_if_items", "execute_if_items_block", "execute_as_setblock_toggle", "summon_kill", "macro_call", "xp_add_players", "item_replace_players", "tellraw_players"} {
 		b.Run(name, func(b *testing.B) {
 			s, w := newTrackerBenchServer(b)
 			s.mu.Lock()
