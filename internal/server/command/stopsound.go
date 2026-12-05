@@ -6,11 +6,10 @@ import (
 
 // Stopsound is the /stopsound command.
 var Stopsound = Command{
-	Name:   "stopsound",
-	Level:  PermLevelGamemasters,
-	Build:  stopsoundNode,
-	Run:    discardResult(runStopsound),
-	Result: runStopsound,
+	Name:  "stopsound",
+	Level: PermLevelGamemasters,
+	Build: stopsoundNode,
+	Run:   runStopsound,
 }
 
 // stopsoundNode builds /stopsound <targets> [<source>|*] [<sound>]: a source
@@ -56,7 +55,6 @@ func runStopsound(src Source, input string, args []string) (int32, error) {
 	if len(rest) > 0 {
 		name, ok := parseIdentifier(rest[0])
 		if !ok {
-			src.Debug("sound is not a resource location", "sound", rest[0])
 			return 0, nil
 		}
 		sound = name

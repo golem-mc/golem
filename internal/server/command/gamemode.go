@@ -8,11 +8,10 @@ import (
 
 // Gamemode is the /gamemode command.
 var Gamemode = Command{
-	Name:   "gamemode",
-	Level:  PermLevelGamemasters,
-	Build:  gamemodeNode,
-	Run:    discardResult(runGamemode),
-	Result: runGamemode,
+	Name:  "gamemode",
+	Level: PermLevelGamemasters,
+	Build: gamemodeNode,
+	Run:   runGamemode,
 }
 
 // gameModeNames lists the four game modes in the order the protocol numbers
@@ -77,12 +76,10 @@ func gamemodeArgNode(children ...*Node) *Node {
 // vanilla: GameModeCommand.setMode
 func runGamemode(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete gamemode command")
 		return 0, nil
 	}
 	mode, ok := parseGameMode(args[0])
 	if !ok {
-		src.Debug("unknown game mode", "mode", args[0])
 		return 0, nil
 	}
 

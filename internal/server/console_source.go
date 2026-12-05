@@ -71,8 +71,6 @@ func (src *consoleSource) EyePosition() player.Position { return src.position() 
 
 func (src *consoleSource) PermLevel() int { return src.level }
 
-func (src *consoleSource) Debug(msg string, args ...any) { slog.Debug(msg, args...) }
-
 func (src *consoleSource) Info(msg string, args ...any) { slog.Info(msg, args...) }
 
 func (src *consoleSource) Feedback(key string, with ...protocol.Text) error {

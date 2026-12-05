@@ -11,11 +11,10 @@ import (
 
 // Enchant is the /enchant command.
 var Enchant = Command{
-	Name:   "enchant",
-	Level:  PermLevelGamemasters,
-	Build:  enchantNode,
-	Run:    discardResult(runEnchant),
-	Result: runEnchant,
+	Name:  "enchant",
+	Level: PermLevelGamemasters,
+	Build: enchantNode,
+	Run:   runEnchant,
 }
 
 // enchantmentRegistry is the registry the enchantment argument is parsed
@@ -73,7 +72,6 @@ func enchantNode() *Node {
 func runEnchant(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	if len(rest) < 1 {
-		src.Debug("incomplete enchant command")
 		return 0, nil
 	}
 	targets, err := resolveEntities(src, word)
@@ -82,27 +80,22 @@ func runEnchant(src Source, input string, args []string) (int32, error) {
 	}
 	name, ok := parseResourceLocation(rest[0])
 	if !ok {
-		src.Debug("enchant enchantment did not parse", "word", rest[0])
 		return 0, nil
 	}
 	id, ok := registry.EnchantmentID(name)
 	if !ok {
-		src.Debug("enchant names an unknown enchantment", "name", name)
 		return 0, nil
 	}
 	def, ok := registry.EnchantmentEffectsByID(id)
 	if !ok {
-		src.Debug("enchant names an enchantment this server keeps no rules for", "name", name)
 		return 0, nil
 	}
 	level := int64(1)
 	if len(rest) > 1 {
 		if len(rest) > 2 {
-			src.Debug("enchant carries trailing words", "words", rest[2:])
 			return 0, nil
 		}
 		if level, ok = parseInteger(rest[1]); !ok {
-			src.Debug("enchant level did not parse", "level", rest[1])
 			return 0, nil
 		}
 	}

@@ -12,11 +12,10 @@ import (
 // ScheduleCommand is the /schedule command: it queues a function or a
 // function tag to run at a later game tick, and clears queued events.
 var ScheduleCommand = Command{
-	Name:   "schedule",
-	Level:  PermLevelGamemasters,
-	Build:  scheduleNode,
-	Run:    discardResult(runSchedule),
-	Result: runSchedule,
+	Name:  "schedule",
+	Level: PermLevelGamemasters,
+	Build: scheduleNode,
+	Run:   runSchedule,
 }
 
 // The translation keys /schedule answers with.
@@ -64,13 +63,11 @@ func scheduledCompletions(ctx any, partial string) (int, []string) {
 // runSchedule runs /schedule function and /schedule clear.
 func runSchedule(src Source, _ string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete schedule command")
 		return 0, nil
 	}
 	switch args[0] {
 	case "function":
 		if len(args) < 3 {
-			src.Debug("incomplete schedule command")
 			return 0, nil
 		}
 		replace := len(args) < 4 || args[3] != "append"
@@ -78,7 +75,6 @@ func runSchedule(src Source, _ string, args []string) (int32, error) {
 	case "clear":
 		return scheduleClear(src, registry.Qualify(args[1]))
 	}
-	src.Debug("unknown schedule subcommand", "sub", args[0])
 	return 0, nil
 }
 
@@ -88,7 +84,6 @@ func runSchedule(src Source, _ string, args []string) (int32, error) {
 func scheduleFunction(src Source, word, timeWord string, replace bool) (int32, error) {
 	ticks, ok := ParseTimeArg(timeWord)
 	if !ok {
-		src.Debug("invalid schedule time", "time", timeWord)
 		return 0, nil
 	}
 	tag := strings.HasPrefix(word, "#")

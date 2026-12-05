@@ -4,11 +4,10 @@ import "github.com/golem-mc/golem/internal/protocol"
 
 // Tellraw is the /tellraw command.
 var Tellraw = Command{
-	Name:   "tellraw",
-	Level:  PermLevelGamemasters,
-	Build:  tellrawNode,
-	Run:    discardResult(runTellraw),
-	Result: runTellraw,
+	Name:  "tellraw",
+	Level: PermLevelGamemasters,
+	Build: tellrawNode,
+	Run:   runTellraw,
 }
 
 // commandComponentArg is the greedy component argument that ends a command.
@@ -36,7 +35,6 @@ func tellrawNode() *Node {
 
 func runTellraw(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete tellraw command")
 		return 0, nil
 	}
 	word, span := selectorWordIn(input, args, 0)

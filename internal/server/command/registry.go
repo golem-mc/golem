@@ -11,28 +11,9 @@ type Command struct {
 	Name  string
 	Level int
 	Build func() *Node
-	Run   func(src Source, input string, args []string) error
-	// Result, where set, is Run answering the command's return value as
-	// well, what an /execute store writes; Run then discards it.
-	Result func(src Source, input string, args []string) (int32, error)
-}
-
-// Exec runs the command and answers its return value: Result's where the
-// command has one, and otherwise 1 for any run Run did not refuse. A
-// refused or failed run answers 0.
-// vanilla: ExecuteCommand.execute, ExecutionCommandSource.resultConsumer
-func (c Command) Exec(src Source, input string, args []string) (int32, error) {
-	if c.Result != nil {
-		result, err := c.Result(src, input, args)
-		if err != nil {
-			return 0, err
-		}
-		return result, nil
-	}
-	if err := c.Run(src, input, args); err != nil {
-		return 0, err
-	}
-	return 1, nil
+	// Run answers the command's return value, what an /execute store writes;
+	// a refused or failed run answers 0.
+	Run func(src Source, input string, args []string) (int32, error)
 }
 
 // resultOf answers value, or 0 with err where err refused the run.
@@ -41,15 +22,6 @@ func resultOf(value int32, err error) (int32, error) {
 		return 0, err
 	}
 	return value, nil
-}
-
-// discardResult is a Result as the Run beside it: the same run, its return
-// value dropped.
-func discardResult(run func(Source, string, []string) (int32, error)) func(Source, string, []string) error {
-	return func(src Source, input string, args []string) error {
-		_, err := run(src, input, args)
-		return err
-	}
 }
 
 // registered holds every command this server offers, in the order the

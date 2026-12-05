@@ -10,11 +10,10 @@ import (
 
 // Effect is the /effect command.
 var Effect = Command{
-	Name:   "effect",
-	Level:  PermLevelGamemasters,
-	Build:  effectNode,
-	Run:    discardResult(runEffect),
-	Result: runEffect,
+	Name:  "effect",
+	Level: PermLevelGamemasters,
+	Build: effectNode,
+	Run:   runEffect,
 }
 
 // EffectTarget is an entity that carries status effects. Each method

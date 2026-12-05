@@ -9,11 +9,10 @@ import (
 
 // Swing is the /swing command.
 var Swing = Command{
-	Name:   "swing",
-	Level:  PermLevelGamemasters,
-	Build:  swingNode,
-	Run:    discardResult(runSwing),
-	Result: runSwing,
+	Name:  "swing",
+	Level: PermLevelGamemasters,
+	Build: swingNode,
+	Run:   runSwing,
 }
 
 // swingFailedKey is the refusal for targets that are none of them living.

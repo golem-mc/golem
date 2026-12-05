@@ -8,11 +8,10 @@ import (
 
 // Seed is the /seed command.
 var Seed = Command{
-	Name:   "seed",
-	Level:  PermLevelGamemasters,
-	Build:  seedNode,
-	Run:    discardResult(runSeed),
-	Result: runSeed,
+	Name:  "seed",
+	Level: PermLevelGamemasters,
+	Build: seedNode,
+	Run:   runSeed,
 }
 
 // seedNode builds the /seed command tree, which runs bare.

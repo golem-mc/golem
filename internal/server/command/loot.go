@@ -13,11 +13,10 @@ import (
 
 // Loot is the /loot command.
 var Loot = Command{
-	Name:   "loot",
-	Level:  PermLevelGamemasters,
-	Build:  lootNode,
-	Run:    discardResult(runLoot),
-	Result: runLoot,
+	Name:  "loot",
+	Level: PermLevelGamemasters,
+	Build: lootNode,
+	Run:   runLoot,
 }
 
 // The translation keys /loot answers with.
@@ -179,7 +178,6 @@ type lootDrop struct {
 // vanilla: LootCommand
 func runLoot(src Source, input string, args []string) (int32, error) {
 	if len(args) < 1 {
-		src.Debug("incomplete loot command")
 		return 0, nil
 	}
 	var place func(drop lootDrop) (int32, error)
@@ -187,19 +185,16 @@ func runLoot(src Source, input string, args []string) (int32, error) {
 	switch args[0] {
 	case "replace":
 		if len(args) < 2 {
-			src.Debug("incomplete loot replace command")
 			return 0, nil
 		}
 		switch args[1] {
 		case "entity":
 			word, tail := splitTargets(input, args[2:])
 			if len(tail) < 2 {
-				src.Debug("incomplete loot replace entity")
 				return 0, nil
 			}
 			slot, known := itemSlot(tail[0])
 			if !known {
-				src.Debug("loot slot did not parse", "slot", tail[0])
 				return 0, nil
 			}
 			count, tail, ok := lootCount(src, tail[1:])
@@ -212,17 +207,14 @@ func runLoot(src Source, input string, args []string) (int32, error) {
 			}
 		case "block":
 			if len(args) < 7 {
-				src.Debug("incomplete loot replace block")
 				return 0, nil
 			}
 			x, y, z, ok := resolveBlockPos(src, args[2:5])
 			if !ok {
-				src.Debug("loot target position did not parse", "args", args[2:5])
 				return 0, nil
 			}
 			slot, known := itemSlot(args[5])
 			if !known {
-				src.Debug("loot slot did not parse", "slot", args[5])
 				return 0, nil
 			}
 			count, tail, ok := lootCount(src, args[6:])
@@ -234,17 +226,14 @@ func runLoot(src Source, input string, args []string) (int32, error) {
 				return lootReplaceBlock(src, x, y, z, slot, count.of(drop), drop)
 			}
 		default:
-			src.Debug("unknown loot replace form", "form", args[1])
 			return 0, nil
 		}
 	case "insert":
 		if len(args) < 5 {
-			src.Debug("incomplete loot insert")
 			return 0, nil
 		}
 		x, y, z, ok := resolveBlockPos(src, args[1:4])
 		if !ok {
-			src.Debug("loot target position did not parse", "args", args[1:4])
 			return 0, nil
 		}
 		rest = args[4:]
@@ -255,18 +244,15 @@ func runLoot(src Source, input string, args []string) (int32, error) {
 		place = func(drop lootDrop) (int32, error) { return lootGive(src, word, drop) }
 	case "spawn":
 		if len(args) < 5 {
-			src.Debug("incomplete loot spawn")
 			return 0, nil
 		}
 		x, y, z, ok := resolveVec3(src, args[1:4])
 		if !ok {
-			src.Debug("loot spawn position did not parse", "args", args[1:4])
 			return 0, nil
 		}
 		rest = args[4:]
 		place = func(drop lootDrop) (int32, error) { return lootSpawn(src, x, y, z, drop) }
 	default:
-		src.Debug("unknown loot form", "form", args[0])
 		return 0, nil
 	}
 	drop, ok, err := lootRollSource(src, input, rest)
@@ -304,7 +290,6 @@ func lootCount(src Source, words []string) (lootSlots, []string, bool) {
 	if len(words) > 0 && !isLootSource(words[0]) {
 		n, err := strconv.Atoi(words[0])
 		if err != nil || n < 0 {
-			src.Debug("loot count did not parse", "count", words[0])
 			return lootSlots{}, nil, false
 		}
 		return lootSlots{n: n, given: true}, words[1:], true
@@ -318,14 +303,12 @@ func lootCount(src Source, words []string) (lootSlots, []string, bool) {
 // LootCommand.dropBlockLoot, LootCommand.dropFishingLoot
 func lootRollSource(src Source, input string, words []string) (lootDrop, bool, error) {
 	if len(words) < 1 {
-		src.Debug("incomplete loot source")
 		return lootDrop{}, false, nil
 	}
 	switch words[0] {
 	case lootSourceLoot:
 		ref, span, ok := lootTableWords(src, input, words)
 		if !ok || 1+span != len(words) {
-			src.Debug("malformed loot source", "words", words)
 			return lootDrop{}, false, nil
 		}
 		// vanilla: LootCommand.dropChestLoot - the runner is THIS_ENTITY.
@@ -343,7 +326,6 @@ func lootRollSource(src Source, input string, words []string) (lootDrop, bool, e
 	case lootSourceKill:
 		word, tail := splitTargets(input, words[1:])
 		if word == "" || len(tail) != 0 {
-			src.Debug("malformed loot kill source", "words", words)
 			return lootDrop{}, false, nil
 		}
 		targets, err := resolveEntities(src, word)
@@ -351,7 +333,6 @@ func lootRollSource(src Source, input string, words []string) (lootDrop, bool, e
 			return lootDrop{}, false, err
 		}
 		if len(targets) != 1 {
-			src.Debug("loot kill source named several entities", "count", len(targets))
 			return lootDrop{}, false, nil
 		}
 		return lootKill(src, targets[0]), true, nil
@@ -364,7 +345,6 @@ func lootRollSource(src Source, input string, words []string) (lootDrop, bool, e
 	case lootSourceMine:
 		return lootMine(src, input, words[1:])
 	}
-	src.Debug("unknown loot source", "source", words[0])
 	return lootDrop{}, false, nil
 }
 
@@ -372,13 +352,11 @@ func lootRollSource(src Source, input string, words []string) (lootDrop, bool, e
 // and how many words it spans.
 func lootTableWords(src Source, input string, words []string) (lootTableRef, int, bool) {
 	if len(words) < 2 {
-		src.Debug("loot source without a table", "words", words)
 		return lootTableRef{}, 0, false
 	}
 	span := min(blockSpanCount(words[1:]), len(words)-1)
 	ref, err := parseLootTable(wordsIn(input, words, 1, span))
 	if err != nil {
-		src.Debug("loot table did not parse", "words", words)
 		return lootTableRef{}, 0, false
 	}
 	return ref, span, true
@@ -403,7 +381,6 @@ func lootToolWords(src Source, input string, words []string) (protocol.ItemStack
 	switch words[0] {
 	case lootToolMainhand, lootToolOffhand:
 		if len(words) != 1 {
-			src.Debug("loot tool carries trailing words", "words", words)
 			return protocol.ItemStack{}, false, nil
 		}
 		self := src.SelfEntity()
@@ -422,12 +399,10 @@ func lootToolWords(src Source, input string, words []string) (protocol.ItemStack
 	}
 	span := min(valueSpanCount(words), len(words))
 	if span != len(words) {
-		src.Debug("loot tool carries trailing words", "words", words)
 		return protocol.ItemStack{}, false, nil
 	}
 	stack, ok := parseItemStack(wordsIn(input, words, 0, span))
 	if !ok {
-		src.Debug("loot tool did not parse", "words", words)
 		return protocol.ItemStack{}, false, nil
 	}
 	stack.Count = 1
@@ -439,12 +414,10 @@ func lootToolWords(src Source, input string, words []string) (protocol.ItemStack
 // vanilla: BlockPosArgument.getLoadedBlockPos
 func lootPosition(src Source, words []string) (x, y, z int32, ok bool, err error) {
 	if len(words) < 3 {
-		src.Debug("incomplete loot position", "words", words)
 		return 0, 0, 0, false, nil
 	}
 	x, y, z, ok = resolveBlockPos(src, words[:3])
 	if !ok {
-		src.Debug("loot position did not parse", "words", words[:3])
 		return 0, 0, 0, false, nil
 	}
 	if key := loadedBlockPosRefusal(src, x, y, z); key != "" {

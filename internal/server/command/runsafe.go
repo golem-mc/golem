@@ -8,15 +8,9 @@ import (
 // RunSafe runs cmd for src, turning a panic into vanilla's command.failed
 // failure so one bad command cannot take the caller's goroutine down.
 // vanilla: Commands.performCommand
-func RunSafe(cmd Command, src Source, input string, args []string) (err error) {
+func RunSafe(cmd Command, src Source, input string, args []string) (result int32, err error) {
 	defer recoverCommand(src, input, &err)
 	return cmd.Run(src, input, args)
-}
-
-// ExecSafe is RunSafe with the command's result value retained.
-func ExecSafe(cmd Command, src Source, input string, args []string) (result int32, err error) {
-	defer recoverCommand(src, input, &err)
-	return cmd.Exec(src, input, args)
 }
 
 // recoverCommand, deferred, recovers a command's panic: it logs it, tells src

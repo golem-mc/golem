@@ -34,8 +34,6 @@ func (s *querySource) ErrorWith(key string, with ...protocol.Text) error {
 	return nil
 }
 
-func (s *querySource) Debug(string, ...any) {}
-
 // TestTimeQueryTimelineNamesResolvedID checks that the feedback names the
 // timeline by the id the walk's resource argument resolves, and that a word
 // that reader refuses names nothing rather than echoing the raw token.
