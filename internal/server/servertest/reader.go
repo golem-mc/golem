@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 	"iter"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -244,13 +245,10 @@ func (c *Client) Packets(d time.Duration) iter.Seq2[int32, []byte] {
 	}
 }
 
-// PacketSet is a set of play packet IDs.
 type PacketSet [256]bool
 
-// NewPacketSet returns the set of ids.
 func NewPacketSet(ids ...int32) PacketSet { return PacketSet{}.With(ids...) }
 
-// With returns a copy of the set that also holds ids.
 func (s PacketSet) With(ids ...int32) PacketSet {
 	for _, id := range ids {
 		s[id] = true
@@ -258,7 +256,6 @@ func (s PacketSet) With(ids ...int32) PacketSet {
 	return s
 }
 
-// Or returns the union of the two sets.
 func (s PacketSet) Or(o PacketSet) PacketSet {
 	for id, in := range o {
 		s[id] = s[id] || in
@@ -266,39 +263,35 @@ func (s PacketSet) Or(o PacketSet) PacketSet {
 	return s
 }
 
-// Has reports whether id is in the set.
 func (s PacketSet) Has(id int32) bool { return uint32(id) < uint32(len(s)) && s[id] }
 
-// Background is the traffic the world sends on its own clock.
-var Background = NewPacketSet(protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight)
+var TimeSync = NewPacketSet(protocol.IDPlayUpdateTime)
 
-// ChunkLoad is the paced chunk traffic behind a move, without the unloads.
+var Background = TimeSync.With(protocol.IDPlayUpdateLight)
+
 var ChunkLoad = NewPacketSet(
 	protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
 	protocol.IDPlayCenterChunk)
 
-// ChunkStream is ChunkLoad with the unloads.
 var ChunkStream = ChunkLoad.With(protocol.IDPlayUnloadChunk)
 
-// EntityMoves is an entity's movement packets.
 var EntityMoves = NewPacketSet(
 	protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
 	protocol.IDPlayHeadRotation, protocol.IDPlayTeleportEntity)
 
-// BlockChanges is a block change's updates.
 var BlockChanges = NewPacketSet(protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks)
 
-// ExpectSkipping reads until packetID, steps over the packets skip holds, and
-// fails on anything else.
-func (c *Client) ExpectSkipping(packetID int32, skip PacketSet) []byte {
+// ExpectSkipping reads until packetID, stepping over skip and what a step takes; anything else fails.
+func (c *Client) ExpectSkipping(packetID int32, skip PacketSet, steps ...func(id int32, data []byte) bool) []byte {
 	c.T.Helper()
 	for gotID, data := range c.Packets(ExpectTimeout) {
 		if gotID == packetID {
 			return data
 		}
-		if !skip.Has(gotID) {
-			c.T.Fatalf("got packet 0x%02X, want 0x%02X", gotID, packetID)
+		if skip.Has(gotID) || slices.ContainsFunc(steps, func(step func(int32, []byte) bool) bool { return step(gotID, data) }) {
+			continue
 		}
+		c.T.Fatalf("got packet 0x%02X, want 0x%02X", gotID, packetID)
 	}
 	c.T.Fatalf("packet 0x%02X did not arrive within %s", packetID, ExpectTimeout)
 	return nil

@@ -435,26 +435,14 @@ type ChestLid struct {
 }
 
 var windowNoise = Background.Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayContainerContent,
-	protocol.IDPlayContainerProperty,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayEntityPosition,
-	protocol.IDPlayEntityPositionRot,
-	protocol.IDPlayEntityRotation,
-	protocol.IDPlayLevelParticles,
-	protocol.IDPlayPingResponse,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlayRemoveEntities,
-	protocol.IDPlaySetCursorItem,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySwingAnimation,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayTeleportEntity,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerContent,
+	protocol.IDPlayContainerProperty, protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment, protocol.IDPlayEntityMetadata, protocol.IDPlayEntityPosition,
+	protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
+	protocol.IDPlayLevelParticles, protocol.IDPlayPingResponse, protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlayRemoveEntities, protocol.IDPlaySetCursorItem, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect, protocol.IDPlaySwingAnimation, protocol.IDPlaySystemChat,
+	protocol.IDPlayTeleportEntity, protocol.IDPlayWorldEvent)
 
 // AwaitWindowPackets reads packets until fn reports it has taken the one it
 // was waiting for, answering keep-alives and reading past the background
@@ -895,15 +883,9 @@ func (w *WindowedClient) ExpectWindowZero() []protocol.ItemStack {
 }
 
 var openingNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySpawnEntity,
-	protocol.IDPlaySwingAnimation,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlayAckBlockChange, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityMetadata,
+	protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySwingAnimation, protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
 
 // ExpectContainerOpen reads what a right-click on a container arrives with:
 // the Open Screen putting the window up and the content filling it. It

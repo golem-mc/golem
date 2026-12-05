@@ -195,14 +195,9 @@ func TestDropKeyThrowsOneItem(t *testing.T) {
 }
 
 var itemNoise = servertest.Background.Or(servertest.ChunkLoad).With(
-	protocol.IDPlayCombatDeath,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEvent,
-	protocol.IDPlayEntityPosition,
-	protocol.IDPlayEntityPositionRot,
-	protocol.IDPlayRemoveEntities,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySystemChat,
+	protocol.IDPlayCombatDeath, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
+	protocol.IDPlayRemoveEntities, protocol.IDPlaySetEntityMotion, protocol.IDPlaySystemChat,
 	protocol.IDPlayTeleportEntity)
 
 // TestDeathDropsTheInventory checks what a death leaves behind: everything

@@ -691,56 +691,17 @@ func (c *Client) ExpectNoArrowish() {
 	})
 }
 
-// BurialNoise names the packets a watchful client hears around a buried
-// mob's slow death that no assertion here needs: the legs, the falling
-// health's metadata, the drops the death lays down, the sounds every bite
-// and landing plays, and the world's own traffic.
 var burialNoise = Background.Or(BlockChanges).Or(ChunkStream).Or(EntityMoves).With(
-	protocol.IDPlayAddTransientBlock,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlayWorldEvent,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySpawnEntity,
-	protocol.IDPlayRemoveEntities,
-	protocol.IDPlayEntityEquipment)
+	protocol.IDPlayAddTransientBlock, protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent,
+	protocol.IDPlaySystemChat, protocol.IDPlayEntityMetadata, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySpawnEntity, protocol.IDPlayRemoveEntities, protocol.IDPlayEntityEquipment)
 
 // ExpectBodyDamage reads the next Damage Event and checks whose body the
 // damage landed on and what hurt it — the buried mob's version of the
 // survival tests' ExpectDamageEvent, tolerant of the mob's own traffic.
 func (c *Client) ExpectBodyDamage(victimID int32, damageType any) {
 	c.T.Helper()
-	for gotID, data := range c.Packets(ExpectTimeout) {
-		c.T.Helper()
-		switch {
-		case burialNoise.Has(gotID):
-		case gotID == protocol.IDPlayDamageEvent:
-			r := protocol.NewReader(data)
-			if got := r.ReadVarInt(); got != victimID {
-				c.T.Errorf("damage landed on entity %d, want %d", got, victimID)
-			}
-			if got, want := r.ReadVarInt(), registry.MustID("minecraft:damage_type", fmt.Sprint(damageType)); got != want {
-				c.T.Errorf("damage type ID = %d, want %d (%s)", got, want, damageType)
-			}
-			if got := r.ReadVarInt(); got != 0 {
-				c.T.Errorf("damage cause ID = %d, want 0 (nobody behind a wall's bite)", got)
-			}
-			if got := r.ReadVarInt(); got != 0 {
-				c.T.Errorf("damage direct ID = %d, want 0", got)
-			}
-			if r.ReadBool() {
-				c.T.Error("damage event carries a position, which only /damage gives")
-			}
-			if err := r.Err(); err != nil {
-				c.T.Fatalf("damage event: %v", err)
-			}
-			return
-		default:
-			c.T.Fatalf("unexpected packet 0x%02X while waiting for a damage event", gotID)
-		}
-	}
-	c.T.Fatalf("no damage event within %s", ExpectTimeout)
+	c.checkDamage(c.ExpectSkipping(protocol.IDPlayDamageEvent, burialNoise), victimID, damageType, 0)
 }
 
 // GameModeNames are the four modes in the order the protocol numbers them,
@@ -838,8 +799,7 @@ func (c *Client) ExpectHealth() HealthReport {
 }
 
 var survivalNoise = Background.Or(ChunkStream).Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent)
 
 // ExpectSurvival reads packets until it finds the one the test asked for,
 // answering keep-alives and skipping the background traffic that reaches any
@@ -858,7 +818,12 @@ func (c *Client) ExpectSurvival(packetID int32) []byte {
 // nobody; the direct source is the same here.
 func (c *Client) ExpectDamageEvent(victimID int32, damageType any, causeID int32) {
 	c.T.Helper()
-	r := protocol.NewReader(c.ExpectSurvival(protocol.IDPlayDamageEvent))
+	c.checkDamage(c.ExpectSurvival(protocol.IDPlayDamageEvent), victimID, damageType, causeID)
+}
+
+func (c *Client) checkDamage(data []byte, victimID int32, damageType any, causeID int32) {
+	c.T.Helper()
+	r := protocol.NewReader(data)
 	if got := r.ReadVarInt(); got != victimID {
 		c.T.Errorf("damage landed on entity %d, want %d", got, victimID)
 	}
@@ -1046,15 +1011,9 @@ func AbilityFlagsFor(mode uint8) int8 {
 }
 
 var modeNoise = Background.Or(ChunkLoad).Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityEvent,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayRemoveEntities,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySpawnEntity,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent, protocol.IDPlayEntityMetadata, protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity, protocol.IDPlayWorldEvent)
 
 // ExpectModePackets reads the packets one /gamemode produces on the wire for
 // the client whose mode changed: the game event that switches the mode, the

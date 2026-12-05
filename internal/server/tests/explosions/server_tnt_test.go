@@ -18,17 +18,9 @@ import (
 // primes instead of lighting fire; and a TNT block a blast reaches primes
 // instead of dropping.
 
-// tntSkip is the background a watching client hears while a primed TNT is
-// being watched: the world's own traffic and the sounds it makes. The block
-// updates are kept — the crater is read out of them — and so are the
-// movement and metadata packets, the fall and the fuse riding them.
 var tntSkip = servertest.Background.Or(servertest.ChunkStream).With(
-	protocol.IDPlayWorldEvent,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlayEntityAnimation,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayPingResponse,
+	protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect, protocol.IDPlayEntityAnimation,
+	protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse,
 	protocol.IDPlaySetEntityMotion).Has
 
 // TestABlastTellsItsCraterBatchedPerSection checks what a watching client is

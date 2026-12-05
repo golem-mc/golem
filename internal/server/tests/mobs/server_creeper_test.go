@@ -21,18 +21,9 @@ import (
 // out of reach, and lights its fuse at a creeper_igniters item whatever
 // its targets do.
 
-// blastSkip is the background a watching client hears while a monster is
-// being watched: the world's own traffic. The movement packets are kept —
-// the climb test reads a spider's rise out of them — and so are the sound
-// effects, the priming of a fuse being one of the things the tests watch
-// for.
 var blastSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).With(
-	protocol.IDPlayWorldEvent,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlayEntityAnimation,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayPingResponse).Has
+	protocol.IDPlayWorldEvent, protocol.IDPlaySetEntityMotion, protocol.IDPlayEntityAnimation,
+	protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse).Has
 
 // TestACreeperSwellsAndExplodes walks the whole of a creeper's week over
 // the wire: the fuse begun beside a survival player — the swell direction

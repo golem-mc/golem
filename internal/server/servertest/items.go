@@ -118,14 +118,9 @@ func (c *Client) AwaitAttributes(entityID, attribute int32, done func(AttrEntry)
 }
 
 var windowOpenNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySpawnEntity,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlayAckBlockChange, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityMetadata,
+	protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
 
 // ExpectOpenTitle is ExpectContainerOpenType with the Open Screen's title
 // handed back too, so a test can read the container's custom name off the
@@ -288,6 +283,16 @@ func EnchantedStack(t *testing.T, item, enchantment string, level int32) protoco
 	}
 }
 
+var hurtNoise = EntityMoves.With(
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayDamageEvent,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent,
+	protocol.IDPlayHurtAnimation,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayUpdateTime)
+
 // ExpectHealthAfterWear reads the Set Health the hurt sends (health below 20), stepping over
 // the slot corrections the armour's own wear sends ahead of it and the
 // keep-alives the exchange needs answered.
@@ -295,28 +300,18 @@ func (c *Client) ExpectHealthAfterWear() HealthReport {
 	c.T.Helper()
 	for packetID, data := range c.Packets(5 * time.Second) {
 		c.T.Helper()
+		if hurtNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlaySetHealth:
-			r := protocol.NewReader(data)
-			report := HealthReport{Health: r.ReadF32(), Food: r.ReadVarInt(), Saturation: r.ReadF32()}
+			report := c.parseHealth(data)
 			if report.Health >= 20 {
 				// A food-only Set Health sent ahead of the hurt; the hurt's
 				// lowers the health.
 				continue
 			}
 			return report
-		case protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlayEntityEvent, protocol.IDPlayHurtAnimation,
-			protocol.IDPlayDamageEvent, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayUpdateTime, protocol.IDPlaySoundEffect,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity:
-			// The wear's own telling and the hurt's, read past, and the
-			// clock's sync a slow run can see go by, and the body's
-			// movements trailing the settle that placed it, whether the
-			// attacker's or the victim's own; the health is the packet
-			// the test is waiting for.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while waiting for the hurt's health", packetID)
 		}
@@ -352,15 +347,9 @@ const (
 )
 
 var healthNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityEvent,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayRemoveEntities,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent, protocol.IDPlayEntityMetadata, protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent)
 
 // ExpectHealthish reads until the next Set Health arrives, stepping over the
 // traffic the survival mechanics trail behind them: the slot a worn item or
@@ -370,28 +359,20 @@ var healthNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
 // tick ends with rather than one the test's own action was the whole of.
 func (c *Client) ExpectHealthish() HealthReport {
 	c.T.Helper()
-	for packetID, data := range c.Packets(ExpectTimeout) {
-		c.T.Helper()
-		if healthNoise.Has(packetID) {
-			continue
-		}
-		switch packetID {
-		case protocol.IDPlaySetHealth:
-			r := protocol.NewReader(data)
-			h := HealthReport{Health: r.ReadF32(), Food: r.ReadVarInt(), Saturation: r.ReadF32()}
-			if err := r.Err(); err != nil {
-				c.T.Fatalf("set health: %v", err)
-			}
-			if r.Remaining() != 0 {
-				c.T.Errorf("set health has %d bytes left over", r.Remaining())
-			}
-			return h
-		default:
-			c.T.Fatalf("unexpected packet 0x%02X while waiting for set health", packetID)
-		}
+	return c.parseHealth(c.ExpectSkipping(protocol.IDPlaySetHealth, healthNoise))
+}
+
+func (c *Client) parseHealth(data []byte) HealthReport {
+	c.T.Helper()
+	r := protocol.NewReader(data)
+	h := HealthReport{Health: r.ReadF32(), Food: r.ReadVarInt(), Saturation: r.ReadF32()}
+	if err := r.Err(); err != nil {
+		c.T.Fatalf("set health: %v", err)
 	}
-	c.T.Fatalf("read set health: nothing came within %s", ExpectTimeout)
-	return HealthReport{}
+	if r.Remaining() != 0 {
+		c.T.Errorf("set health has %d bytes left over", r.Remaining())
+	}
+	return h
 }
 
 // DrainSurvivalTraffic reads and discards everything the server has to say
@@ -642,6 +623,15 @@ func (c *Client) ExpectBucketUseResult() BucketResult {
 	return c.CollectBucketResult(player.HotbarSlot)
 }
 
+var bucketNoise = Background.Or(EntityMoves).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlayWorldEvent)
+
 // CollectBucketResult reads a bucket's result, waiting for the block update
 // and a correction of every slot named. The acknowledgement a click's
 // sequence earns flows past uncollected, and so does the traffic a block
@@ -656,15 +646,15 @@ func (c *Client) CollectBucketResult(wantSlots ...int) (got BucketResult) {
 	var haveUpdate bool
 	for packetID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if bucketNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlayBlockUpdate:
 			r := protocol.NewReader(data)
 			got.Update.X, got.Update.Y, got.Update.Z = r.ReadPosition()
 			got.Update.State = uint16(r.ReadVarInt())
 			haveUpdate = true
-		case protocol.IDPlayAckBlockChange:
-			// The click's sequence being answered, when it is; not an end
-			// this collection waits for.
 		case protocol.IDPlayContainerSlot:
 			r := protocol.NewReader(data)
 			if window := r.ReadVarInt(); window != 0 {
@@ -678,15 +668,6 @@ func (c *Client) CollectBucketResult(wantSlots ...int) (got BucketResult) {
 				got.Slot = stack
 			}
 			delete(waiting, int(slot))
-		case protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-			protocol.IDPlayUpdateLight, protocol.IDPlayUpdateTime,
-			protocol.IDPlayEntityEvent, protocol.IDPlayEntityEquipment,
-			protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity:
-			// The sounds, the light, the dropped loot and the flow a poured
-			// fluid starts; not the ends the test is collecting.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while reading a bucket's result", packetID)
 		}

@@ -425,7 +425,7 @@ func TestFillCarriesTheTagToEveryCell(t *testing.T) {
 	// A spawner is one of the entities the clients are told of, so each
 	// cell speaks once.
 	for range 4 {
-		expectBlockEntityData(t, c)
+		servertest.ExpectBlockEntityData(t, c)
 	}
 	c.Drain()
 

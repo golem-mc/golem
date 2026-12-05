@@ -923,9 +923,7 @@ func TestAShiftClickFeedsAnAnvilsInputs(t *testing.T) {
 }
 
 var containerNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySyncPosition)
+	protocol.IDPlayAckBlockChange, protocol.IDPlaySoundEffect, protocol.IDPlaySyncPosition)
 
 // awaitWindowClosed waits, within ticks ticks, for the window the server is
 // closing on its player: the Close Container naming the open window, and the

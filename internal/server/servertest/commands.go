@@ -821,6 +821,22 @@ func StartExecuteWorld(t *testing.T, runner string) (*server.Server, *Client) {
 	return srv, c
 }
 
+var chatNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayDamageEvent,
+	protocol.IDPlayEntityAnimation,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayLevelParticles,
+	protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySetHealth,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySwingAnimation,
+	protocol.IDPlayUpdateAttributes,
+	protocol.IDPlayWorldEvent)
+
 // ExpectSystemChatPastMobs reads the next System Chat a chain answers with,
 // stepping over the noise expectPlay steps over and the removal notices a
 // body's leaving sends: a corpse is taken from the world twenty ticks after
@@ -833,22 +849,7 @@ func (c *Client) ExpectSystemChatPastMobs() []byte {
 		if gotID == protocol.IDPlaySystemChat {
 			return data
 		}
-		switch gotID {
-		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayUpdateLight, protocol.IDPlayUpdateTime,
-			protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-			protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlaySetHealth, protocol.IDPlayUpdateAttributes,
-			protocol.IDPlayDamageEvent, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlayLevelParticles,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayRemoveEntities,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayEntityEvent:
-			// expectPlay's noise, plus the removals the corpse's
-			// leaving trails its death by and the equipment a mob's
-			// worn piece broadcasts, which can land after settle.
-		default:
+		if !chatNoise.Has(gotID) {
 			c.T.Fatalf("got packet 0x%02X, want 0x%02X", gotID, protocol.IDPlaySystemChat)
 		}
 	}
@@ -1205,29 +1206,21 @@ func DataWorld(t *testing.T, name string) *Client {
 	return c
 }
 
+var blockEntityDataNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayKeepAlive,
+	protocol.IDPlaySetHealth,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayWorldEvent)
+
 // ExpectBlockEntityData reads the packet the server broadcasts a block
 // entity's data with, stepping over the noise a command's run and a ticking
 // world fill the stream with, and fails when none arrives within ten seconds.
 func ExpectBlockEntityData(t *testing.T, c *Client) []byte {
 	t.Helper()
-	for id, data := range c.Packets(10 * time.Second) {
-		switch id {
-		case protocol.IDPlayBlockEntityData:
-			return data
-		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayWorldEvent,
-			protocol.IDPlaySoundEffect, protocol.IDPlayUpdateLight,
-			protocol.IDPlayUpdateTime, protocol.IDPlayEntityMetadata,
-			protocol.IDPlaySystemChat, protocol.IDPlayAckBlockChange,
-			protocol.IDPlaySetHealth, protocol.IDPlayKeepAlive,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
-		default:
-			t.Fatalf("unexpected packet 0x%02X while waiting for block entity data", id)
-		}
-	}
-	t.Fatal("block entity data did not arrive within 10s")
-	return nil
+	return c.ExpectSkipping(protocol.IDPlayBlockEntityData, blockEntityDataNoise)
 }
 
 // ExpectNoSystemChat fails the test when a system chat arrives before the

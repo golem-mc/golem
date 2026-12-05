@@ -733,26 +733,13 @@ func (c *Client) MarkLoaded() {
 }
 
 var playNoise = Background.Or(ChunkStream).Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlayBlockEntityData,
-	protocol.IDPlayWorldEvent,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySpawnEntity,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlaySetHealth,
-	protocol.IDPlayUpdateAttributes,
-	protocol.IDPlayDamageEvent,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlayEntityAnimation,
-	protocol.IDPlaySwingAnimation,
-	protocol.IDPlayLevelParticles,
-	protocol.IDPlayEntityEvent,
-	protocol.IDPlayHurtAnimation,
-	protocol.IDPlayPickupItem,
-	protocol.IDPlayRemoveEntities,
-	protocol.IDPlayUpdateTags,
-	protocol.IDPlayUpdateRecipes,
-	protocol.IDPlayRecipeBookSettings,
-	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayBlockEntityData, protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata, protocol.IDPlaySetHealth,
+	protocol.IDPlayUpdateAttributes, protocol.IDPlayDamageEvent, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlayLevelParticles,
+	protocol.IDPlayEntityEvent, protocol.IDPlayHurtAnimation, protocol.IDPlayPickupItem,
+	protocol.IDPlayRemoveEntities, protocol.IDPlayUpdateTags, protocol.IDPlayUpdateRecipes,
+	protocol.IDPlayRecipeBookSettings, protocol.IDPlayAckBlockChange,
 	protocol.IDPlayPlayerInfoUpdate)
 
 // ExpectPlay reads packetID, answering keep-alives and skipping background

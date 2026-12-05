@@ -21,8 +21,6 @@ import (
 // deadline only covers the tick loop's real-time pace.
 const shieldDeadlineTicks = 400
 
-// shieldSkip steps over only the world's own background, so a shield's
-// news — health, sounds, slots, damage events — is all heard.
 var shieldSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).With(
 	protocol.IDPlayPingResponse).Has
 

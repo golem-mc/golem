@@ -480,12 +480,13 @@ func TestPlayerJoins(t *testing.T) {
 	// the server opens at.
 	var chunks int32
 	for packetID, _ := range c.Packets(servertest.JoinTimeout) {
+		if servertest.TimeSync.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlayChunkBatchStart:
 			// Each batch of the stream opens with one.
 		case protocol.IDPlayChunkBatchFinished:
-		case protocol.IDPlayUpdateTime:
-			// The loop's own broadcast rides anywhere.
 		case protocol.IDPlayChunkData:
 			chunks++
 		default:
@@ -567,6 +568,9 @@ func TestJoinSendsInventoryAndHealthAheadOfTheChunks(t *testing.T) {
 	var chunks int32
 	finished := false
 	for packetID, _ := range c.Packets(servertest.JoinTimeout) {
+		if servertest.TimeSync.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlayChunkBatchStart:
 			// Each batch of the stream opens with one.
@@ -574,8 +578,6 @@ func TestJoinSendsInventoryAndHealthAheadOfTheChunks(t *testing.T) {
 			finished = true
 		case protocol.IDPlayChunkData:
 			chunks++
-		case protocol.IDPlayUpdateTime:
-			// The loop's own broadcast rides anywhere.
 		default:
 			t.Fatalf("unexpected packet 0x%02X while reading chunks", packetID)
 		}

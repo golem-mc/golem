@@ -20,19 +20,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// BoatSkip is the background a watching client hears while a boat is being
-// watched: the world's own traffic and the bodies' effects. The movement
-// and metadata packets are not skipped — they are what the boat tests read.
 var BoatSkip = Background.Or(ChunkStream).With(
-	protocol.IDPlayWorldEvent,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlayEntityAnimation,
-	protocol.IDPlaySwingAnimation,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayPingResponse,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlayLevelParticles).Has
+	protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect, protocol.IDPlayEntityAnimation,
+	protocol.IDPlaySwingAnimation, protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot,
+	protocol.IDPlayPingResponse, protocol.IDPlaySetEntityMotion, protocol.IDPlayLevelParticles).Has
 
 // BoatSpawn is a Spawn Entity packet read as a boat's arrival.
 type BoatSpawn struct {
@@ -491,8 +482,6 @@ func (c *Client) ReadSwapAnswer(standID int32, slotOnStand int32) (slot int16, h
 				}
 			}
 			haveEquip = true
-		case protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlaySoundEffect:
-			// The use's own swing, wherever it lands, and the equip sound.
 		default:
 			if !swapBackground.Has(packetID) {
 				c.T.Fatalf("unexpected packet 0x%02X in a swap's answer: % X", packetID, data)
@@ -506,12 +495,10 @@ func (c *Client) ReadSwapAnswer(standID int32, slotOnStand int32) (slot int16, h
 	return 0, protocol.ItemStack{}, protocol.ItemStack{}
 }
 
-// SwapBackground is the traffic a swap's answer rides along with.
 var swapBackground = Background.With(
-	protocol.IDPlaySetHealth,
-	protocol.IDPlayUpdateAttributes,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayBlockUpdate)
+	protocol.IDPlaySetHealth, protocol.IDPlayUpdateAttributes, protocol.IDPlaySystemChat,
+	protocol.IDPlayBlockUpdate, protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation,
+	protocol.IDPlaySoundEffect)
 
 // MetaEntry is one field of a Set Entity Metadata packet, as the reader saw
 // it: which field, of which type, and the value read out of it.
@@ -1388,19 +1375,11 @@ type FrameArrival struct {
 }
 
 var frameNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayContainerContent,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySetHealth,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySwingAnimation,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayUpdateAttributes,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerContent, protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment, protocol.IDPlayEntityMetadata,
+	protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySetEntityMotion, protocol.IDPlaySetHealth,
+	protocol.IDPlaySoundEffect, protocol.IDPlaySwingAnimation, protocol.IDPlaySystemChat,
+	protocol.IDPlayUpdateAttributes, protocol.IDPlayWorldEvent)
 
 // ExpectFrameSpawn reads until the connection hears a frame of the type
 // arrive — the Spawn Entity, then its metadata — and checks both against
@@ -1461,17 +1440,10 @@ func (c *Client) ExpectFrameSpawn(t *testing.T, wantType int32, x, y, z, wantYaw
 }
 
 var frameMetaNoise = Background.Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityPosition,
-	protocol.IDPlayEntityPositionRot,
-	protocol.IDPlayEntityRotation,
-	protocol.IDPlayHeadRotation,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySpawnEntity,
-	protocol.IDPlaySwingAnimation,
+	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
+	protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation, protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity, protocol.IDPlaySwingAnimation,
 	protocol.IDPlaySystemChat)
 
 // ExpectFrameMetadata reads until the connection hears the entity's
@@ -1523,17 +1495,10 @@ func ExpectFrameMetadata(t *testing.T, c *Client, entityID, wantDir int32) (item
 }
 
 var frameFieldNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlayRemoveEntities,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySpawnEntity,
-	protocol.IDPlaySwingAnimation,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayPlayerInfoUpdate, protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySwingAnimation, protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
 
 // FrameMetadataField reads until the connection hears a metadata change for
 // the frame, and answers the field asked for: the rotation varint or the
@@ -1635,19 +1600,10 @@ func (c *Client) EnterWorldAndReportEntity(name string) int32 {
 	return 0
 }
 
-// ItemBackground is the traffic that rides along with a block change, a
-// movement or a hit - the light recomputed around one, the chunk a player
-// walked into, the bars a fall moved - which the item readers read past.
 var itemBackground = Background.Or(BlockChanges).Or(ChunkLoad).Or(EntityMoves).With(
-	protocol.IDPlayAckBlockChange,
-	protocol.IDPlayWorldEvent,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySetHealth,
-	protocol.IDPlayDamageEvent,
-	protocol.IDPlayHurtAnimation,
-	protocol.IDPlayCombatDeath,
-	protocol.IDPlayLevelParticles,
+	protocol.IDPlayAckBlockChange, protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySetHealth, protocol.IDPlayDamageEvent,
+	protocol.IDPlayHurtAnimation, protocol.IDPlayCombatDeath, protocol.IDPlayLevelParticles,
 	protocol.IDPlaySystemChat)
 
 // ExpectItemPacket reads until the given packet turns up, skipping the
@@ -1656,25 +1612,13 @@ var itemBackground = Background.Or(BlockChanges).Or(ChunkLoad).Or(EntityMoves).W
 // ask about.
 func (c *Client) ExpectItemPacket(packetID int32) []byte {
 	c.T.Helper()
-	for gotID, data := range c.Packets(ExpectTimeout) {
-		c.T.Helper()
-		if itemBackground.Has(gotID) {
-			continue
+	return c.ExpectSkipping(packetID, itemBackground, func(id int32, data []byte) bool {
+		if id != protocol.IDPlayEntityMetadata || packetID != protocol.IDPlaySpawnEntity {
+			return false
 		}
-		if gotID == protocol.IDPlayEntityMetadata && packetID == protocol.IDPlaySpawnEntity {
-			// A player's appearance turning; an item's metadata
-			// follows its spawn.
-			if id := protocol.NewReader(data).ReadVarInt(); id == c.PlayerEntityID || c.players[id] {
-				continue
-			}
-		}
-		if gotID != packetID {
-			c.T.Fatalf("got packet 0x%02X, want 0x%02X", gotID, packetID)
-		}
-		return data
-	}
-	c.T.Fatalf("packet 0x%02X did not arrive within %s", packetID, ExpectTimeout)
-	return nil
+		body := protocol.NewReader(data).ReadVarInt()
+		return body == c.PlayerEntityID || c.players[body]
+	})
 }
 
 // ExpectDroppedItem reads one item entity's spawn and its stack — the Spawn
@@ -1752,12 +1696,8 @@ func (c *Client) ExpectNothingItemish() {
 }
 
 var breakNoise = Background.Or(EntityMoves).With(
-	protocol.IDPlayBlockEntityData,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySoundEffect,
+	protocol.IDPlayBlockEntityData, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect,
 	protocol.IDPlayWorldEvent)
 
 // WaitBreakSettled reads everything one survival break settles into, in
@@ -1862,17 +1802,10 @@ func (c *Client) ExpectContainerSlot() (slot int16, stack protocol.ItemStack) {
 }
 
 var blockChangeNoise = Background.Or(ChunkStream).Or(EntityMoves).With(
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityEvent,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayPickupItem,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlayRemoveEntities,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySpawnEntity,
-	protocol.IDPlayWorldEvent)
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata, protocol.IDPlayPickupItem, protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlayRemoveEntities, protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity, protocol.IDPlayWorldEvent)
 
 // WaitBlockChanged reads the Block Update and Acknowledge Block Change that
 // a block change produces, in whichever order they arrive, skipping the item
@@ -2068,17 +2001,10 @@ func (c *Client) ExpectPaintingSpawnWithinTicks(srv *server.Server, n int, wantD
 }
 
 var paintingNoise = EntityMoves.Or(BlockChanges).With(
-	protocol.IDPlayContainerContent,
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayPlayerInfoUpdate,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySetHealth,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayUpdateAttributes,
-	protocol.IDPlayUpdateTime,
+	protocol.IDPlayContainerContent, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityMetadata, protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySetHealth, protocol.IDPlaySoundEffect,
+	protocol.IDPlaySystemChat, protocol.IDPlayUpdateAttributes, protocol.IDPlayUpdateTime,
 	protocol.IDPlayWorldEvent)
 
 func (c *Client) readPaintingSpawn(t *testing.T, packetID int32, data []byte, wantDir, x, y, z int32) (PaintingSpawn, bool) {
@@ -2134,11 +2060,8 @@ func (c *Client) ExpectPaintingMetadata(t *testing.T, entityID int32, wantDir in
 }
 
 var paintingMetaNoise = EntityMoves.With(
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayUpdateTime)
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySystemChat, protocol.IDPlayUpdateTime)
 
 func (c *Client) readPaintingMetadata(t *testing.T, packetID int32, data []byte, entityID, wantDir int32) (dir, variant int32, ok bool) {
 	t.Helper()

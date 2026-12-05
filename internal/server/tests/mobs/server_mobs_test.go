@@ -89,27 +89,15 @@ func TestASpawnedCowIsShownWithTypeAndState(t *testing.T) {
 }
 
 var cowDyingNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayHurtAnimation,
-	protocol.IDPlayLevelParticles,
-	protocol.IDPlayPickupItem,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySetExperience,
-	protocol.IDPlaySoundEffect,
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityMetadata,
+	protocol.IDPlayHurtAnimation, protocol.IDPlayLevelParticles, protocol.IDPlayPickupItem,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySetExperience, protocol.IDPlaySoundEffect,
 	protocol.IDPlayWorldEvent)
 
 var cowRemovedNoise = servertest.Background.Or(servertest.EntityMoves).With(
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityEvent,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayHurtAnimation,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySetExperience,
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlayUnloadChunk)
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata, protocol.IDPlayHurtAnimation, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySetExperience, protocol.IDPlaySoundEffect, protocol.IDPlayUnloadChunk)
 
 // TestHittingACowHurtsKnocksAndEventuallyKillsIt runs the whole fight: a
 // sword's hit lands through the same rule a player's fight runs — the fist's
@@ -337,12 +325,17 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 }
 
 var shearSoundNoise = servertest.Background.Or(servertest.EntityMoves).With(
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntitySoundEffect, protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect,
+	protocol.IDPlayUnloadChunk)
+
+var secondShearNoise = servertest.ChunkStream.Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
 	protocol.IDPlayContainerSlot,
 	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntitySoundEffect,
 	protocol.IDPlaySetEntityMotion,
 	protocol.IDPlaySoundEffect,
-	protocol.IDPlayUnloadChunk)
+	protocol.IDPlayUpdateLight,
+	protocol.IDPlayWorldEvent)
 
 // TestShearingASheepDropsWoolAndMarksItSheared checks the shears on a sheep:
 // one to three wool of the sheep's own colour drop as item entities, and the
@@ -461,19 +454,10 @@ func TestShearingASheepDropsWoolAndMarksItSheared(t *testing.T) {
 	c.Settle()
 	for range 2 {
 		c.SettleAndCollect(func(gotID int32, data []byte) {
+			if secondShearNoise.Has(gotID) {
+				return
+			}
 			switch gotID {
-			case protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-				protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-				protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-				protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent,
-				protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-				protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-				protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
-				protocol.IDPlaySetEntityMotion,
-				protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot:
-				// Background, a body's motion among it, and everything else
-				// the second click may lawfully cause — an equipment
-				// broadcast, a slot update — which is not wool.
 			case protocol.IDPlaySpawnEntity:
 				t.Error("a second shearing dropped wool off a sheared sheep")
 				drop := servertest.ParseItemSpawn(data)
@@ -491,11 +475,8 @@ func TestShearingASheepDropsWoolAndMarksItSheared(t *testing.T) {
 }
 
 var shearNoise = servertest.Background.Or(servertest.EntityMoves).With(
-	protocol.IDPlayContainerSlot,
-	protocol.IDPlayEntityEquipment,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlayUnloadChunk)
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityMetadata,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlayUnloadChunk)
 
 // TestTheShearReachesOnlyThePlayersWithinEarshot checks the reach of a
 // sheep's shear: it carries to the player at the sheep and not to one forty

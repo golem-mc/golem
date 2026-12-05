@@ -66,9 +66,5 @@ func TestABatIsToldHangingAndWakesForAPlayerWithinFourBlocks(t *testing.T) {
 	}
 }
 
-// batWorldTraffic is the world traffic a bat test steps over, the movement
-// packets and world events kept.
 var batWorldTraffic = servertest.Background.Or(servertest.ChunkStream).Or(servertest.EntityMoves).With(
-	protocol.IDPlayBlockUpdate,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlayPingResponse).Has
+	protocol.IDPlayBlockUpdate, protocol.IDPlaySetEntityMotion, protocol.IDPlayPingResponse).Has

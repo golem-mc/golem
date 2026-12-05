@@ -27,17 +27,9 @@ func overworldHoldsItem(srv *server.Server, id int32) bool {
 	return false
 }
 
-// lootSkip is the background a client hears while a loot pickup is being
-// watched: the world's own traffic and the packets everything streams. The
-// tells of the pickup itself — the equipment, the pickup and the removals —
-// are not background here.
 var lootSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).Or(servertest.EntityMoves).With(
-	protocol.IDPlaySoundEffect,
-	protocol.IDPlayWorldEvent,
-	protocol.IDPlaySetEntityMotion,
-	protocol.IDPlaySystemChat,
-	protocol.IDPlayEntityMetadata,
-	protocol.IDPlayUpdateAttributes,
+	protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySystemChat, protocol.IDPlayEntityMetadata, protocol.IDPlayUpdateAttributes,
 	protocol.IDPlayEntityAnimation).Has
 
 // equipmentOf parses one Set Equipment packet, answering the entity it is
