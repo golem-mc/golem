@@ -34,6 +34,8 @@ type armorStandEntity struct {
 	custom customName
 	look   entityLook
 
+	locator locatorBar
+
 	onFire      bool
 	spawnReason uint8 // plugin.SpawnReason+1; 0 means SpawnDefault
 

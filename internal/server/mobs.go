@@ -49,7 +49,7 @@ type mobEntity struct {
 
 	bodyTrack[mobShown]
 
-	locatorIcon player.LocatorIcon
+	locator locatorBar
 
 	raider *raiderRef
 

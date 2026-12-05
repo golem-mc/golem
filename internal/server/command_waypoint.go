@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -22,36 +23,64 @@ func (c *client) TransmitsWaypoint() bool {
 	return transmit > 0
 }
 
-func (e *entitySnapshot) CarriesWaypoint() bool {
-	_, ok := e.ref.(*mobEntity)
-	return ok
+// locatorBar is the waypoint state of a living entity; listed mirrors vanilla's mutateIcon re-tracking it.
+type locatorBar struct {
+	icon   player.LocatorIcon
+	listed bool
 }
 
-func (e *entitySnapshot) WaypointIcon() player.LocatorIcon {
-	ref, ok := e.ref.(*mobEntity)
-	if !ok {
-		return player.LocatorIcon{}
+func (l *locatorBar) put(tag nbt.CompoundTag) {
+	if l.icon.HasData() {
+		tag.Set("locator_bar_icon", l.icon.Tag())
 	}
-	e.srv.mobsMu.Lock()
-	defer e.srv.mobsMu.Unlock()
-	return ref.locatorIcon
+}
+
+func (l *locatorBar) load(compound nbt.Compound) {
+	l.icon = player.LocatorIcon{}
+	if icon, ok := nbt.Get[nbt.Compound](compound, "locator_bar_icon"); ok {
+		l.icon = player.LocatorIconFromTag(icon)
+	}
+}
+
+// withWaypoint runs fn on the entity's locator bar and transmit range under its kind's lock.
+func (e *entitySnapshot) withWaypoint(fn func(l *locatorBar, transmit float64)) bool {
+	transmit := func(a *player.Attributes) float64 {
+		if a == nil {
+			return 0
+		}
+		return a.Value(registry.AttributeWaypointTransmitRange)
+	}
+	switch ref := e.ref.(type) {
+	case *mobEntity:
+		e.srv.mobsMu.Lock()
+		defer e.srv.mobsMu.Unlock()
+		fn(&ref.locator, transmit(ref.mob.Attributes()))
+	case *armorStandEntity:
+		e.srv.armorStandsMu.Lock()
+		defer e.srv.armorStandsMu.Unlock()
+		fn(&ref.locator, transmit(ref.stand.Attributes()))
+	case *mannequinEntity:
+		e.srv.mannequinsMu.Lock()
+		defer e.srv.mannequinsMu.Unlock()
+		fn(&ref.locator, transmit(ref.mannequin.Attributes))
+	default:
+		return false
+	}
+	return true
+}
+
+func (e *entitySnapshot) CarriesWaypoint() bool { return e.withWaypoint(func(*locatorBar, float64) {}) }
+
+func (e *entitySnapshot) WaypointIcon() (icon player.LocatorIcon) {
+	e.withWaypoint(func(l *locatorBar, _ float64) { icon = l.icon })
+	return icon
 }
 
 func (e *entitySnapshot) SetWaypointIcon(icon player.LocatorIcon) {
-	if ref, ok := e.ref.(*mobEntity); ok {
-		e.srv.mobsMu.Lock()
-		ref.locatorIcon = icon
-		e.srv.mobsMu.Unlock()
-	}
+	e.withWaypoint(func(l *locatorBar, _ float64) { l.icon, l.listed = icon, true })
 }
 
-func (e *entitySnapshot) TransmitsWaypoint() bool {
-	ref, ok := e.ref.(*mobEntity)
-	if !ok {
-		return false
-	}
-	e.srv.mobsMu.Lock()
-	defer e.srv.mobsMu.Unlock()
-	a := ref.mob.Attributes()
-	return a != nil && a.Value(registry.AttributeWaypointTransmitRange) > 0
+func (e *entitySnapshot) TransmitsWaypoint() (transmits bool) {
+	e.withWaypoint(func(l *locatorBar, transmit float64) { transmits = transmit > 0 || l.listed })
+	return transmits
 }
