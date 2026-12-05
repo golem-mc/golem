@@ -2,6 +2,7 @@ package entities
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -53,7 +54,7 @@ func TestVehicleKeepsFlagsAcrossDimension(t *testing.T) {
 			srv, c := servertest.Join(t, cfg, "Sailor", servertest.OpsListing(t, "Sailor"))
 			servertest.HoldTicks(t, srv)
 			srv.RunLine("execute in minecraft:the_nether run forceload add 0 0")
-			srv.RunLine("summon " + kind + " 2.5 65 2.5 {Silent:1b,Glowing:1b,Invulnerable:1b,NoGravity:1b,Tags:[\"vflag\"]}")
+			srv.RunLine("summon " + kind + " 2.5 65 2.5 {Silent:1b,Glowing:1b,Invulnerable:1b,NoGravity:1b,Fire:40s,TicksFrozen:9,PortalCooldown:7,Tags:[\"vflag\"]}")
 			srv.RunLine("execute as @e[tag=vflag] in minecraft:the_nether run tp @s 2.5 100 2.5")
 			servertest.UntilTicks(t, srv, 100, "the vehicle to arrive", func() bool {
 				out := srv.RunLine("execute as @e[tag=vflag] at @s if dimension minecraft:the_nether")
@@ -62,6 +63,12 @@ func TestVehicleKeepsFlagsAcrossDimension(t *testing.T) {
 			for _, field := range []string{"Silent", "Glowing", "Invulnerable", "NoGravity"} {
 				got := standCommandText(t, c, "data get entity @e[tag=vflag,limit=1] "+field, "commands.data.entity.query").With[1].Plain()
 				if got != "1b" {
+					t.Errorf("%s lost %s: %q", kind, field, got)
+				}
+			}
+			for _, field := range []string{"Fire", "TicksFrozen", "PortalCooldown"} {
+				got := standCommandText(t, c, "data get entity @e[tag=vflag,limit=1] "+field, "commands.data.entity.query").With[1].Plain()
+				if n, _ := strconv.Atoi(strings.TrimRight(got, "s")); n <= 0 {
 					t.Errorf("%s lost %s: %q", kind, field, got)
 				}
 			}

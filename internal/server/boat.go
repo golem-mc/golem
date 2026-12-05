@@ -2304,6 +2304,9 @@ func (s *Server) boatTwinAt(src *boatEntity, to *dimension, pos player.Position)
 	}
 	twin.boat.NoGravity = src.boat.NoGravity
 	twin.boat.Invulnerable = src.boat.Invulnerable
+	twin.boat.FireTicks = src.boat.FireTicks
+	twin.boat.TicksFrozen = src.boat.TicksFrozen
+	twin.portal.Cooldown = src.portal.Cooldown
 	twin.firstX, twin.firstY, twin.firstZ = pos.X, pos.Y, pos.Z
 	if entity.IsChestBoat(src.kind) && twin.cargo == nil {
 		twin.cargo = make([]protocol.ItemStack, entity.BoatCargoSlots)
