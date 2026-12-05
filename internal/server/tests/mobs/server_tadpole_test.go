@@ -9,44 +9,72 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-func TestTadpoleBucketKeepsAgeLockAndHealth(t *testing.T) {
+func TestBucketedFishKeepsVariantAgeLockAndHealth(t *testing.T) {
 	t.Parallel()
-	srv, c := squidTests(t)
-	id := summonSquidTagged(t, c, "minecraft:tadpole", fishType(t, "minecraft:tadpole"), pondCentreX, pondNorth, `{Age:1234,AgeLocked:1b,Health:4f}`)
-	hotbarFish(t, srv, "minecraft:water_bucket")
-	c.UseOn(id)
-	c.Settle()
-	srv.TickMobs(1)
-	bucket := srv.InventorySlot("Striker", player.HotbarSlot)
-	if bucket.ItemID != servertest.MustItemID(t, "minecraft:tadpole_bucket") {
-		t.Fatalf("held item=%d", bucket.ItemID)
+	tests := []struct {
+		name    string
+		kind    string
+		tag     string
+		bucket  string
+		health  float64
+		age     int32
+		variant int32
+	}{
+		{"tadpole", "minecraft:tadpole", `{Age:1234,AgeLocked:1b,Health:4f}`, "minecraft:tadpole_bucket", 4, 1234, -1},
+		{"axolotl", "minecraft:axolotl", `{Variant:4,Age:-1200,AgeLocked:1b,Health:8f}`, "minecraft:axolotl_bucket", 8, -1200, 4},
 	}
-	if _, ok := fishAt(srv, id); ok {
-		t.Fatal("bucketed tadpole still exists")
-	}
-	c.MoveTo(playerX, 64, playerZ, 180, 60)
-	c.Settle()
-	servertest.UseHeld(c, 180, 60)
-	c.Settle()
-	srv.TickMobs(1)
-	var released int32
-	for _, m := range srv.Mobs() {
-		if m.Kind == "minecraft:tadpole" {
-			released = m.ID
-		}
-	}
-	if released == 0 {
-		t.Fatal("bucket did not release tadpole")
-	}
-	if hp, _ := srv.MobHealth(released); hp != 4 {
-		t.Fatalf("released health=%v", hp)
-	}
-	hotbarFish(t, srv, "minecraft:water_bucket")
-	c.UseOn(released)
-	c.Settle()
-	tag := srv.InventorySlot("Striker", player.HotbarSlot).BucketEntityData()
-	if age, ok := nbt.IntField(tag, "Age"); !ok || age != 1234 || !nbt.BoolField(tag, "AgeLocked") {
-		t.Fatalf("released tadpole lost age: %v", tag)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := squidTests(t)
+			id := summonSquidTagged(t, c, tt.kind, fishType(t, tt.kind), pondCentreX, pondNorth, tt.tag)
+			hotbarFish(t, srv, "minecraft:water_bucket")
+			c.UseOn(id)
+			c.Settle()
+			srv.TickMobs(1)
+			bucket := srv.InventorySlot("Striker", player.HotbarSlot)
+			if bucket.ItemID != servertest.MustItemID(t, tt.bucket) {
+				t.Fatalf("held item=%d", bucket.ItemID)
+			}
+			if tt.variant >= 0 {
+				if v, ok := bucket.AxolotlVariant(); !ok || v != tt.variant {
+					t.Fatalf("bucket variant=%d (%v)", v, ok)
+				}
+			}
+			if _, ok := fishAt(srv, id); ok {
+				t.Fatal("bucketed fish still exists")
+			}
+			c.MoveTo(playerX, 64, playerZ, 180, 60)
+			c.Settle()
+			servertest.UseHeld(c, 180, 60)
+			c.Settle()
+			srv.TickMobs(1)
+			var released int32
+			for _, m := range srv.Mobs() {
+				if m.Kind == tt.kind {
+					released = m.ID
+				}
+			}
+			if released == 0 {
+				t.Fatal("bucket did not release the fish")
+			}
+			if hp, _ := srv.MobHealth(released); hp != tt.health {
+				t.Fatalf("released health=%v", hp)
+			}
+			hotbarFish(t, srv, "minecraft:water_bucket")
+			c.UseOn(released)
+			c.Settle()
+			bucket = srv.InventorySlot("Striker", player.HotbarSlot)
+			if tt.variant >= 0 {
+				if v, ok := bucket.AxolotlVariant(); !ok || v != tt.variant {
+					t.Fatalf("released variant=%d (%v)", v, ok)
+				}
+			}
+			tag := bucket.BucketEntityData()
+			if age, ok := nbt.IntField(tag, "Age"); !ok || age != tt.age || !nbt.BoolField(tag, "AgeLocked") {
+				t.Fatalf("released fish lost age: %v", tag)
+			}
+		})
 	}
 }
 

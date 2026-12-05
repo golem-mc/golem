@@ -116,41 +116,70 @@ func TestStrikingABeeCallsTheBeesInReachButNotTheFarOnes(t *testing.T) {
 	}
 }
 
-// TestABeesFlagsAreSavedAndLoaded: the nectar and sting flags and the anger
-// survive a save, and a calm bee writes the -1 sentinel.
-// vanilla: Bee.addAdditionalSaveData, NeutralMob.addPersistentAngerSaveData
-func TestABeesFlagsAreSavedAndLoaded(t *testing.T) {
+func TestAMobsFlagsAreSavedAndLoaded(t *testing.T) {
 	t.Parallel()
-	cfg := servertest.HostileTestConfig()
-	srv, _ := servertest.Start(t, cfg)
-	script := strings.Join([]string{
-		`summon minecraft:bee 100.5 64 0.5 {NoAI:1b,HasNectar:1b,HasStung:1b,anger_end_time:5000L,angry_at:[I;1,2,3,4]}`,
-		`summon minecraft:bee 100.5 64 8.5 {NoAI:1b}`,
-	}, "\n") + "\n"
-	console.New(strings.NewReader(script), io.Discard, io.Discard, srv).Serve()
-	srv.Shutdown()
+	tests := []struct {
+		name   string
+		kind   string
+		marked string
+		marker string
+		check  func(t *testing.T, marked, calm nbt.Compound)
+	}{
+		{
+			"bee", "minecraft:bee",
+			`{NoAI:1b,HasNectar:1b,HasStung:1b,anger_end_time:5000L,angry_at:[I;1,2,3,4]}`, "angry_at",
+			func(t *testing.T, marked, calm nbt.Compound) {
+				for _, key := range []string{"HasNectar", "HasStung"} {
+					if v, _ := marked[key].(nbt.Byte); v != 1 {
+						t.Errorf("a marked bee saved %s %v, want 1", key, marked[key])
+					}
+					if v, ok := calm[key].(nbt.Byte); !ok || v != 0 {
+						t.Errorf("a calm bee saved %s %v, want 0", key, calm[key])
+					}
+				}
+			},
+		},
+		{
+			"enderman", "minecraft:enderman",
+			`{NoAI:1b,carriedBlockState:{id:"minecraft:dirt"},anger_end_time:5000L}`, "carriedBlockState",
+			func(t *testing.T, marked, calm nbt.Compound) {
+				if marked["carriedBlockState"] != nbt.String("minecraft:dirt") {
+					t.Errorf("saved carriedBlockState = %v, want dirt", marked["carriedBlockState"])
+				}
+				if _, ok := calm["carriedBlockState"]; ok {
+					t.Error("an enderman carrying nothing saved a carriedBlockState")
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.HostileTestConfig()
+			srv, _ := servertest.Start(t, cfg)
+			script := strings.Join([]string{
+				"summon " + tt.kind + " 100.5 64 0.5 " + tt.marked,
+				"summon " + tt.kind + " 100.5 64 8.5 {NoAI:1b}",
+			}, "\n") + "\n"
+			console.New(strings.NewReader(script), io.Discard, io.Discard, srv).Serve()
+			srv.Shutdown()
 
-	var marked, calm nbt.Compound
-	for _, compound := range servertest.ReadChunkEntities(t, cfg.LevelName, world.ChunkPos{X: world.ChunkOf(100.5), Z: world.ChunkOf(0.5)}) {
-		if _, ok := compound["angry_at"]; ok {
-			marked = compound
-		} else {
-			calm = compound
-		}
-	}
-	for _, key := range []string{"HasNectar", "HasStung"} {
-		if v, _ := marked[key].(nbt.Byte); v != 1 {
-			t.Errorf("a marked bee saved %s %v, want 1", key, marked[key])
-		}
-		if v, ok := calm[key].(nbt.Byte); !ok || v != 0 {
-			t.Errorf("a calm bee saved %s %v, want 0", key, calm[key])
-		}
-	}
-	if end, _ := marked["anger_end_time"].(nbt.Long); end <= 0 {
-		t.Errorf("an angry bee saved anger_end_time %v, want a time in the future", marked["anger_end_time"])
-	}
-	if end, ok := calm["anger_end_time"].(nbt.Long); !ok || end != -1 {
-		t.Errorf("a calm bee saved anger_end_time %v, want -1", calm["anger_end_time"])
+			var marked, calm nbt.Compound
+			for _, compound := range servertest.ReadChunkEntities(t, cfg.LevelName, world.ChunkPos{X: world.ChunkOf(100.5), Z: world.ChunkOf(0.5)}) {
+				if _, ok := compound[tt.marker]; ok {
+					marked = compound
+				} else {
+					calm = compound
+				}
+			}
+			tt.check(t, marked, calm)
+			if end, _ := marked["anger_end_time"].(nbt.Long); end <= 0 {
+				t.Errorf("an angry %s saved anger_end_time %v, want a time in the future", tt.name, marked["anger_end_time"])
+			}
+			if end, ok := calm["anger_end_time"].(nbt.Long); !ok || end != -1 {
+				t.Errorf("a calm %s saved anger_end_time %v, want -1", tt.name, calm["anger_end_time"])
+			}
+		})
 	}
 }
 

@@ -207,62 +207,41 @@ func TestEndedHealthBoostSendsTheTrimmedHealth(t *testing.T) {
 	}
 }
 
-func TestRefreshedSpeedMovesBehindSlowness(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"), func(s *server.Server) {
-		servertest.FreezeUntilHeld(t, s)
-	})
-	servertest.HoldTicks(t, srv)
-
-	c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {NoAI:1b}")
-	c.ExpectMobSpawn(protocol.EntityTypePig)
-	c.ChatCommand("effect give @e[type=minecraft:pig,limit=1] minecraft:speed 5")
-	c.ChatCommand("effect give @e[type=minecraft:pig,limit=1] minecraft:slowness 10")
-	c.ChatCommand("effect give @e[type=minecraft:pig,limit=1] minecraft:speed 10")
-	c.ChatCommand("data get entity @e[type=minecraft:pig,limit=1] attributes[{id:\"minecraft:movement_speed\"}].modifiers[0].id")
-	var got string
-	c.SettleAndCollect(func(id int32, data []byte) {
-		if id != protocol.IDPlaySystemChat {
-			return
-		}
-		if text, ok := protocol.ReadText(protocol.NewReader(data)); ok && text.Translate == "commands.data.entity.query" {
-			for _, e := range text.With[len(text.With)-1].Extra {
-				got += e.Text
-			}
-		}
-	})
-	if got != `"minecraft:effect.slowness"` {
-		t.Errorf("first modifier = %q, want slowness", got)
-	}
-}
-
-func TestFirstEffectApplicationMovesAnIdenticalModifierToTheEnd(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"), func(s *server.Server) {
-		servertest.FreezeUntilHeld(t, s)
-	})
-	servertest.HoldTicks(t, srv)
-
+func TestAnEffectMovesItsModifierBehindTheOthers(t *testing.T) {
 	const pig = "@e[type=minecraft:pig,limit=1]"
-	c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {NoAI:1b}")
-	c.ExpectMobSpawn(protocol.EntityTypePig)
-	c.ChatCommand("attribute " + pig + " minecraft:max_health modifier add minecraft:effect.health_boost 8 add_value")
-	c.ChatCommand("attribute " + pig + " minecraft:max_health modifier add minecraft:other 1 add_value")
-	c.ChatCommand("effect give " + pig + " minecraft:health_boost 60 1")
-	c.ChatCommand("data get entity " + pig + " attributes[{id:\"minecraft:max_health\"}].modifiers[0].id")
-	var got string
-	c.SettleAndCollect(func(id int32, data []byte) {
-		if id != protocol.IDPlaySystemChat {
-			return
-		}
-		if text, ok := protocol.ReadText(protocol.NewReader(data)); ok && text.Translate == "commands.data.entity.query" {
-			for _, e := range text.With[len(text.With)-1].Extra {
-				got += e.Text
+	for _, tc := range []struct {
+		name      string
+		commands  []string
+		attribute string
+		want      string
+	}{
+		{"a refreshed speed moves behind slowness", []string{
+			"effect give " + pig + " minecraft:speed 5",
+			"effect give " + pig + " minecraft:slowness 10",
+			"effect give " + pig + " minecraft:speed 10",
+		}, "minecraft:movement_speed", `"minecraft:effect.slowness"`},
+		{"a first application moves an identical modifier to the end", []string{
+			"attribute " + pig + " minecraft:max_health modifier add minecraft:effect.health_boost 8 add_value",
+			"attribute " + pig + " minecraft:max_health modifier add minecraft:other 1 add_value",
+			"effect give " + pig + " minecraft:health_boost 60 1",
+		}, "minecraft:max_health", `"minecraft:other"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"), func(s *server.Server) {
+				servertest.FreezeUntilHeld(t, s)
+			})
+			servertest.HoldTicks(t, srv)
+
+			c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {NoAI:1b}")
+			c.ExpectMobSpawn(protocol.EntityTypePig)
+			for _, line := range tc.commands {
+				c.ChatCommand(line)
 			}
-		}
-	})
-	if got != `"minecraft:other"` {
-		t.Errorf("first modifier = %q, want minecraft:other", got)
+			if got := dataQuery(c, "data get entity "+pig+" attributes[{id:\""+tc.attribute+"\"}].modifiers[0].id"); got != tc.want {
+				t.Errorf("first modifier = %q, want %s", got, tc.want)
+			}
+		})
 	}
 }
 

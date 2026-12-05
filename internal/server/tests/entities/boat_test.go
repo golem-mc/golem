@@ -292,52 +292,41 @@ func assertSteppedOutOfTheHull(t *testing.T, pos player.Position, bx, by, bz flo
 	}
 }
 
-// TestABoatStepsItsRiderOffOnOpenGround: a rider sneaking off a boat on open
-// ground is sent beside the hull, on the side they face, crouched on the
-// ground.
-func TestABoatStepsItsRiderOffOnOpenGround(t *testing.T) {
+// TestABoatStepsItsRiderOffBesideTheHull: a rider sneaking off a boat on open
+// ground or floating beside a shore is sent beside the hull, on the side they
+// face, crouched on the ground.
+func TestABoatStepsItsRiderOffBesideTheHull(t *testing.T) {
 	t.Parallel()
-	srv, c, _ := servertest.BoatPlayer(t, "creative", "Stepper", 0)
-	grass := servertest.MustState(t, "minecraft:grass_block", nil)
-	for x := int32(0); x <= 3; x++ {
-		for z := int32(0); z <= 2; z++ {
-			srv.SetBlock(x, 63, z, grass)
-		}
+	for _, tc := range []struct {
+		name, floor string
+		maxX        int32
+		yaw         float32
+		bx, by, bz  float64
+	}{
+		{"open ground", "minecraft:grass_block", 3, 0, 2.5, 64, 0.5},
+		{"onto a shore", "minecraft:water", 1, 270, 1.5, 63.0 + 8.0/9.0, 1.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c, _ := servertest.BoatPlayer(t, "creative", "Stepper", 0)
+			floor := servertest.MustState(t, tc.floor, nil)
+			for x := int32(0); x <= tc.maxX; x++ {
+				for z := int32(0); z <= 2; z++ {
+					srv.SetBlock(x, 63, z, floor)
+				}
+			}
+			boatID := boatRidden(t, srv, c, tc.yaw, tc.bx, tc.by, tc.bz)
+			pos, pose := boatSneakOff(srv, c, boatID)
+			wantX, wantZ := boatDismountStep(tc.bx, tc.bz, tc.yaw)
+			if servertest.Abs64(pos.X-wantX) > 1e-3 || servertest.Abs64(pos.Z-wantZ) > 1e-3 || servertest.Abs64(pos.Y-64) > 1e-3 {
+				t.Errorf("the step off stands at (%v %v %v), want beside the hull (%v %v 64)", pos.X, pos.Y, pos.Z, wantX, wantZ)
+			}
+			if pose != protocol.PoseSneaking {
+				t.Errorf("the step off draws the rider in pose %d, want the crouch %d", pose, protocol.PoseSneaking)
+			}
+			assertSteppedOutOfTheHull(t, pos, tc.bx, tc.by, tc.bz)
+		})
 	}
-	boatID := boatRidden(t, srv, c, 0, 2.5, 64, 0.5)
-	pos, pose := boatSneakOff(srv, c, boatID)
-	wantX, wantZ := boatDismountStep(2.5, 0.5, 0)
-	if servertest.Abs64(pos.X-wantX) > 1e-3 || servertest.Abs64(pos.Z-wantZ) > 1e-3 || servertest.Abs64(pos.Y-64) > 1e-3 {
-		t.Errorf("the step off stands at (%v %v %v), want beside the hull (%v %v 64)", pos.X, pos.Y, pos.Z, wantX, wantZ)
-	}
-	if pose != protocol.PoseSneaking {
-		t.Errorf("the step off draws the rider in pose %d, want the crouch %d", pose, protocol.PoseSneaking)
-	}
-	assertSteppedOutOfTheHull(t, pos, 2.5, 64, 0.5)
-}
-
-// TestABoatStepsItsRiderOffOntoAShore: a hull floating beside land steps its
-// rider out onto the shore on the side they face.
-func TestABoatStepsItsRiderOffOntoAShore(t *testing.T) {
-	t.Parallel()
-	srv, c, _ := servertest.BoatPlayer(t, "creative", "Shoreman", 0)
-	water := servertest.MustState(t, "minecraft:water", nil)
-	for x := int32(0); x <= 1; x++ {
-		for z := int32(0); z <= 2; z++ {
-			srv.SetBlock(x, 63, z, water)
-		}
-	}
-	by := 63.0 + 8.0/9.0
-	boatID := boatRidden(t, srv, c, 270, 1.5, by, 1.5) // facing +X, to the shore
-	pos, pose := boatSneakOff(srv, c, boatID)
-	wantX, wantZ := boatDismountStep(1.5, 1.5, 270)
-	if servertest.Abs64(pos.X-wantX) > 1e-3 || servertest.Abs64(pos.Z-wantZ) > 1e-3 || servertest.Abs64(pos.Y-64) > 1e-3 {
-		t.Errorf("the step off stands at (%v %v %v), want on the shore beside the hull (%v %v 64)", pos.X, pos.Y, pos.Z, wantX, wantZ)
-	}
-	if pose != protocol.PoseSneaking {
-		t.Errorf("the step off draws the rider in pose %d, want the crouch %d", pose, protocol.PoseSneaking)
-	}
-	assertSteppedOutOfTheHull(t, pos, 1.5, by, 1.5)
 }
 
 // boatLowStep puts the step-off spot at (2.5, 0.5) under a ceiling only a

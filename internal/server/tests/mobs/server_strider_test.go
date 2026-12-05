@@ -105,67 +105,6 @@ func moveVehicle(c *servertest.Client, x, y, z float64, yaw float32) {
 	c.SettleKeeping()
 }
 
-// TestASaddledStriderFollowsARiderWithAFungusStick: the rider's reported
-// vehicle move carries a saddled strider when the stick is in hand.
-func TestASaddledStriderFollowsARiderWithAFungusStick(t *testing.T) {
-	t.Parallel()
-	c, srv, id := striderSteer(t, "minecraft:warped_fungus_on_a_stick")
-	if got := srv.MobVehicleID(id); got != 0 {
-		t.Fatalf("strider has vehicle %d", got)
-	}
-	if ids := srv.MobPassengerIDs(id); len(ids) != 1 {
-		t.Fatalf("passengers %v, want the rider alone", ids)
-	}
-	for _, step := range []struct {
-		x, z float64
-		yaw  float32
-	}{
-		{7.5, 5.5, -90}, {7.5, 7.5, 0}, {5.5, 7.5, 90}, {5.5, 5.5, -180},
-	} {
-		moveVehicle(c, step.x, 64, step.z, step.yaw)
-		m, ok := mobWithID(srv, id)
-		if !ok || m.X != step.x || m.Z != step.z || m.Yaw != step.yaw || m.HeadYaw != step.yaw {
-			t.Fatalf("rider report %+v: strider %+v", step, m)
-		}
-	}
-}
-
-// TestSaddlingAStriderFitsAndSpendsTheSaddle: a saddle clicked onto a bare
-// strider is fitted, told as equipment slot 7, and spent.
-func TestSaddlingAStriderFitsAndSpendsTheSaddle(t *testing.T) {
-	t.Parallel()
-	srv, c := striderWorld(t)
-	saddle, _ := registry.ItemID("minecraft:saddle")
-	srv.GiveSlot("Rider", player.HotbarSlot, protocol.ItemStack{ItemID: saddle, Count: 1})
-	c.Settle()
-	id := srv.SpawnMob("minecraft:strider", 5.5, 64, 5.5)
-	srv.TickMobs(1)
-	spawn := c.ExpectMobSpawn(striderTypeID(t))
-	if spawn.EntityID != id {
-		t.Fatalf("spawned %d, want %d", spawn.EntityID, id)
-	}
-	c.UseOn(id)
-	told := false
-	record := func(packet int32, data []byte) {
-		if packet != protocol.IDPlayEntityEquipment {
-			return
-		}
-		r := protocol.NewReader(data)
-		if r.ReadVarInt() == id && r.ReadU8() == 7 {
-			told = true
-		}
-	}
-	c.SettleAndCollect(record)
-	srv.TickMobs(1)
-	c.SettleAndCollect(record)
-	if !told {
-		t.Error("the saddle was not told in equipment slot 7")
-	}
-	if got := srv.InventorySlot("Rider", player.HotbarSlot); got.Count != 0 {
-		t.Errorf("%d saddles left in hand, want 0", got.Count)
-	}
-}
-
 // TestAStriderInWaterTakesDrownDamage: water hurts a strider a point, and the
 // hurt's invulnerability ticks hold off the next one past 5 ticks.
 // vanilla: LivingEntity.aiStep (isSensitiveToWater)

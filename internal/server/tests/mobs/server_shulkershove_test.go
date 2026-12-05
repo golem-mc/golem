@@ -8,28 +8,53 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestTwoOpeningShellsShoveAMobBetweenThemInOrder: the second shell finds the
-// mob where the first one left it.
-// vanilla: Shulker.onPeekAmountChange
-func TestTwoOpeningShellsShoveAMobBetweenThemInOrder(t *testing.T) {
+func TestShulkerShellsShoveAMobInOrder(t *testing.T) {
 	t.Parallel()
-	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
-	servertest.HoldTicks(t, srv)
-	// One floor block under the pig only: a floor under a shell would be a
-	// reattachment fallback, which NoAI shells lack.
-	srv.RunLine(`setblock 1 99 0 stone`)
-	srv.RunLine(`setblock -1 100 0 stone`)
-	srv.RunLine(`setblock 3 100 0 stone`)
-	srv.RunLine(`summon shulker 0.5 100 0.5 {AttachFace:4b,Peek:100b,NoAI:1b}`)
-	srv.RunLine(`summon shulker 2.5 100 0.5 {AttachFace:5b,Peek:100b,NoAI:1b}`)
-	srv.RunLine(`summon pig 1.46 100 0.5 {NoAI:1b}`)
-	pig := srv.MobIDsOfKind("minecraft:pig")[0]
-	servertest.RunTicks(t, srv, 3)
-	x, _, _, _ := srv.MobPos(pig)
-	// The first shell pushes the pig into the second one's slab; refiling the
-	// pig at its new box gives 1.5044924, the stale entry 1.5083395.
-	if math.Abs(x-1.5044924) > 1e-6 {
-		t.Errorf("pig x = %.7f after three ticks, want 1.5044924", x)
+	tests := []struct {
+		name  string
+		lines []string
+		ticks int
+		check func(t *testing.T, x, y float64)
+	}{
+		{"two opening shells shove a mob between them", []string{
+			`setblock 1 99 0 stone`,
+			`setblock -1 100 0 stone`,
+			`setblock 3 100 0 stone`,
+			`summon shulker 0.5 100 0.5 {AttachFace:4b,Peek:100b,NoAI:1b}`,
+			`summon shulker 2.5 100 0.5 {AttachFace:5b,Peek:100b,NoAI:1b}`,
+			`summon pig 1.46 100 0.5 {NoAI:1b}`,
+		}, 3, func(t *testing.T, x, y float64) {
+			if math.Abs(x-1.5044924) > 1e-6 {
+				t.Errorf("pig x = %.7f after three ticks, want 1.5044924", x)
+			}
+		}},
+		{"a shoved mob steps onto a low hull beside a parked ghast", []string{
+			`setblock 1 99 0 stone_slab`,
+			`setblock -1 100 0 stone`,
+			`setblock 2 98 0 stone`,
+			`summon shulker 0.5 100 0.5 {AttachFace:4b,Peek:100b,NoAI:1b}`,
+			`summon shulker 2.5 99 0.5 {AttachFace:0b,NoAI:1b}`,
+			`summon happy_ghast 5.2 99 0.5 {NoAI:1b}`,
+			`summon pig 1.46 99.5 0.5`,
+		}, 12, func(t *testing.T, x, y float64) {
+			if x <= 1.46 || y < 99.9 {
+				t.Errorf("pig at (%v, %v) after twelve ticks, want shoved east and standing on the shell (y 100)", x, y)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
+			servertest.HoldTicks(t, srv)
+			for _, line := range tt.lines {
+				srv.RunLine(line)
+			}
+			pig := srv.MobIDsOfKind("minecraft:pig")[0]
+			servertest.RunTicks(t, srv, tt.ticks)
+			x, y, _, _ := srv.MobPos(pig)
+			tt.check(t, x, y)
+		})
 	}
 }
 
@@ -151,29 +176,5 @@ func TestAnOpeningShellDoesNotShoveItsOwnVehicle(t *testing.T) {
 				t.Errorf("free ravager x = %v after the shell opened, want above %v (shell y %v)", got, beforeFree, sy)
 			}
 		})
-	}
-}
-
-// TestAShovedMobStepsOntoALowHullBesideAParkedGhast: a pig shoved toward a
-// shell whose top is within a step steps onto it though a tall body stands
-// just beyond, which a stale step-up top from the farther hull would forbid.
-// vanilla: Shulker.onPeekAmountChange, Entity.collide
-func TestAShovedMobStepsOntoALowHullBesideAParkedGhast(t *testing.T) {
-	t.Parallel()
-	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
-	servertest.HoldTicks(t, srv)
-	// The pig stands on a slab, half a block below the neighbour shell's top.
-	srv.RunLine(`setblock 1 99 0 stone_slab`)
-	srv.RunLine(`setblock -1 100 0 stone`)
-	srv.RunLine(`setblock 2 98 0 stone`)
-	srv.RunLine(`summon shulker 0.5 100 0.5 {AttachFace:4b,Peek:100b,NoAI:1b}`)
-	srv.RunLine(`summon shulker 2.5 99 0.5 {AttachFace:0b,NoAI:1b}`)
-	srv.RunLine(`summon happy_ghast 5.2 99 0.5 {NoAI:1b}`)
-	srv.RunLine(`summon pig 1.46 99.5 0.5`)
-	pig := srv.MobIDsOfKind("minecraft:pig")[0]
-	servertest.RunTicks(t, srv, 12)
-	x, y, _, _ := srv.MobPos(pig)
-	if x <= 1.46 || y < 99.9 {
-		t.Errorf("pig at (%v, %v) after twelve ticks, want shoved east and standing on the shell (y 100)", x, y)
 	}
 }

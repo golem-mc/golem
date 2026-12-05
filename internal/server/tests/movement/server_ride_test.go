@@ -86,62 +86,57 @@ func TestTeleportTakesARidingPlayerOffTheirMount(t *testing.T) {
 	}
 }
 
-// TestRideMountsAndDismountsAPlayerOnABoat has /ride seat the runner on a
-// boat and take them off again, with vanilla's feedback and the refusals of
-// a rider mounting twice and a body not riding.
-func TestRideMountsAndDismountsAPlayerOnABoat(t *testing.T) {
+// TestRideMountsAndDismountsABoatRider has /ride seat a player or a mob on a
+// boat and take it off again, with vanilla's feedback and the refusals of a
+// rider mounting twice and a body not riding.
+func TestRideMountsAndDismountsABoatRider(t *testing.T) {
 	t.Parallel()
-	srv, boat, c := rideWorld(t, "minecraft:oak_boat")
+	for _, tc := range []struct {
+		name, target string
+		mob          bool
+	}{
+		{"player", "@s", false},
+		{"mob", "@e[type=pig,limit=1]", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, boat, c := rideWorld(t, "minecraft:oak_boat")
+			rider := c.PlayerEntityID
+			if tc.mob {
+				rider = srv.SpawnMob("minecraft:pig", 6.5, 64, 6.5)
+				if rider == 0 {
+					t.Fatal("SpawnMob came to nothing")
+				}
+				c.Settle()
+			}
 
-	c.ChatCommand("ride @s dismount")
-	servertest.AwaitSystemChatSaying(t, c, "commands.ride.not_riding")
+			c.ChatCommand("ride " + tc.target + " dismount")
+			servertest.AwaitSystemChatSaying(t, c, "commands.ride.not_riding")
 
-	c.ChatCommand("ride @s mount @e[type=oak_boat,limit=1]")
-	servertest.AwaitSystemChatSaying(t, c, "commands.ride.mount.success")
-	if got := servertest.AwaitPassengersFor(c, boat); len(got) != 1 || got[0] != c.PlayerEntityID {
-		t.Errorf("passengers = %v, want the runner's own %d", got, c.PlayerEntityID)
-	}
-	if got := riderOf(srv, boat); got != "Rider" {
-		t.Errorf("the boat's rider = %q, want Rider", got)
-	}
+			c.ChatCommand("ride " + tc.target + " mount @e[type=oak_boat,limit=1]")
+			servertest.AwaitSystemChatSaying(t, c, "commands.ride.mount.success")
+			got := srv.BoatPassengerIDs(boat)
+			if !tc.mob {
+				got = servertest.AwaitPassengersFor(c, boat)
+			}
+			if len(got) != 1 || got[0] != rider {
+				t.Errorf("passengers = %v, want %d", got, rider)
+			}
+			if !tc.mob {
+				if got := riderOf(srv, boat); got != "Rider" {
+					t.Errorf("the boat's rider = %q, want Rider", got)
+				}
+			}
 
-	c.ChatCommand("ride @s mount @e[type=oak_boat,limit=1]")
-	servertest.AwaitSystemChatSaying(t, c, "commands.ride.already_riding")
+			c.ChatCommand("ride " + tc.target + " mount @e[type=oak_boat,limit=1]")
+			servertest.AwaitSystemChatSaying(t, c, "commands.ride.already_riding")
 
-	c.ChatCommand("ride @s dismount")
-	servertest.AwaitSystemChatSaying(t, c, "commands.ride.dismount.success")
-	if got := srv.BoatPassengerIDs(boat); len(got) != 0 {
-		t.Errorf("passengers after the dismount = %v, want none", got)
-	}
-}
-
-// TestRideMountsAndDismountsAMobOnABoat: a mob target takes a boat seat and
-// leaves it again, a mob already aboard being refused a second boarding.
-func TestRideMountsAndDismountsAMobOnABoat(t *testing.T) {
-	t.Parallel()
-	srv, boat, c := rideWorld(t, "minecraft:oak_boat")
-	pig := srv.SpawnMob("minecraft:pig", 6.5, 64, 6.5)
-	if pig == 0 {
-		t.Fatal("SpawnMob came to nothing")
-	}
-	c.Settle()
-
-	c.ChatCommand("ride @e[type=pig,limit=1] dismount")
-	servertest.AwaitSystemChatSaying(t, c, "commands.ride.not_riding")
-
-	c.ChatCommand("ride @e[type=pig,limit=1] mount @e[type=oak_boat,limit=1]")
-	servertest.AwaitSystemChatSaying(t, c, "commands.ride.mount.success")
-	if got := srv.BoatPassengerIDs(boat); len(got) != 1 || got[0] != pig {
-		t.Errorf("passengers = %v, want the pig %d", got, pig)
-	}
-
-	c.ChatCommand("ride @e[type=pig,limit=1] mount @e[type=oak_boat,limit=1]")
-	servertest.AwaitSystemChatSaying(t, c, "commands.ride.already_riding")
-
-	c.ChatCommand("ride @e[type=pig,limit=1] dismount")
-	servertest.AwaitSystemChatSaying(t, c, "commands.ride.dismount.success")
-	if got := srv.BoatPassengerIDs(boat); len(got) != 0 {
-		t.Errorf("passengers after the dismount = %v, want none", got)
+			c.ChatCommand("ride " + tc.target + " dismount")
+			servertest.AwaitSystemChatSaying(t, c, "commands.ride.dismount.success")
+			if got := srv.BoatPassengerIDs(boat); len(got) != 0 {
+				t.Errorf("passengers after the dismount = %v, want none", got)
+			}
+		})
 	}
 }
 
