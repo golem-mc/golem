@@ -70,6 +70,8 @@ func TestPlaceInlineOtherFeatures(t *testing.T) {
 	wantBlock(t, srv, 45, -52, 24, "minecraft:water", map[string]string{"level": "0"})
 
 	wantBlock(t, srv, 46, -52, 24, "minecraft:air", nil)
+	servertest.RunTicks(t, srv, 4)
+	wantBlock(t, srv, 46, -52, 24, "minecraft:air", nil)
 	servertest.RunTicks(t, srv, 1)
 	wantBlock(t, srv, 46, -52, 24, "minecraft:water", map[string]string{"level": "1"})
 
