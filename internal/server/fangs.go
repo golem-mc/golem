@@ -291,6 +291,13 @@ func (s *Server) fangsBite(it fangsBiteEffect) {
 			s.hurtMannequin(ent, entity.FangsDamage, rules.DamageTypeMagic, 0, 0, nil, false)
 			continue
 		}
+		team, _ := s.scoreboard.PlayerTeam(ent.uuid.String())
+		s.mobsMu.Lock()
+		allied := entity.FangsAllied(owner, entity.AllianceMember{Team: team}, lookup)
+		s.mobsMu.Unlock()
+		if allied {
+			continue
+		}
 		damage := entity.FangsDamage
 		if rules.DamageScales(rules.DamageTypeIndirectMagic, owner.Mob != nil) {
 			damage = rules.ScaledWithDifficulty(damage, w.Difficulty())
