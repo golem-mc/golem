@@ -314,15 +314,15 @@ func (k *trackedKind[B, S]) teleportTo(s *Server, b B, to player.Position, by st
 
 func (k *trackedKind[B, S]) teleportMove(s *Server, b B, m command.Move, by string) {
 	k.teleport(s, b, func() {
+		var px, py, pz *float64
 		var vx, vy, vz float64
-		if m.Command && k.vel != nil {
-			x, y, z := k.vel(b)
-			vx, vy, vz = m.Carry(*x, *y, *z)
+		if k.vel != nil {
+			px, py, pz = k.vel(b)
+			vx, vy, vz = m.Carry(*px, *py, *pz)
 		}
 		k.setPos(s, b, m.Pos)
 		if k.vel != nil {
-			x, y, z := k.vel(b)
-			*x, *y, *z = vx, vy, vz
+			*px, *py, *pz = vx, vy, vz
 		}
 		if m.Command && k.ground != nil {
 			*k.ground(b) = true

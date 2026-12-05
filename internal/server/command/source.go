@@ -105,7 +105,6 @@ type Move struct {
 	LookAt       *LookAt
 }
 
-// Carry returns the velocity a command teleport leaves: only horizontal axes given as relative.
 func (m Move) Carry(vx, vy, vz float64) (float64, float64, float64) {
 	if !m.Command {
 		return 0, 0, 0
