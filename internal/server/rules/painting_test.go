@@ -2,7 +2,6 @@ package rules
 
 import "testing"
 
-// TestPaintingCells lists the four wall cells behind a 2x2 that carry it.
 func TestPaintingCells(t *testing.T) {
 	support := map[[3]int32]bool{}
 	for _, cell := range PaintingSupportCells(10, 64, 9, dirNorth, 2, 2) {

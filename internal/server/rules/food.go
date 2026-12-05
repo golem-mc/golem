@@ -27,7 +27,6 @@ func Eat(v *player.Vitals, food registry.Food) {
 	v.Saturation = float64(max(0, min(sum, float32(v.Food))))
 }
 
-// ConsumeTicks is EatTicks for any consumable's seconds.
 func ConsumeTicks(seconds float32) int32 {
 	return int32(seconds * float32(ticksPerSecond))
 }
