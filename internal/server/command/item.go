@@ -392,7 +392,10 @@ func runItemSet(src Source, input string, args []string, mode rules.ItemProvider
 	)
 	switch rest[0] {
 	case "with":
-		stack, ok := itemWithArgs(src, input, rest[1:])
+		stack, ok, err := itemWithArgs(src, input, rest[1:])
+		if err != nil {
+			return 0, err
+		}
 		if !ok {
 			return 0, ErrRefused
 		}
@@ -438,26 +441,26 @@ func (s *itemSide) broadcastChanges(index, changed int) {
 	}
 }
 
-func itemWithArgs(src Source, input string, rest []string) (protocol.ItemStack, bool) {
+func itemWithArgs(src Source, input string, rest []string) (protocol.ItemStack, bool, error) {
 	span := min(valueSpanCount(rest), len(rest))
 	item := wordsIn(input, rest, 0, span)
 	rest = rest[span:]
-	stack, ok := parseItemStack(item)
+	stack, ok, err := parseItemStackOrRefuse(src, item)
 	if !ok {
-		return protocol.ItemStack{}, false
+		return stack, false, err
 	}
 	stack.Count = 1
 	if len(rest) > 0 {
 		if len(rest) > 1 {
-			return protocol.ItemStack{}, false
+			return protocol.ItemStack{}, false, nil
 		}
 		n, parsed := parseInteger(rest[0])
 		if !parsed || n < 1 || n > 99 {
-			return protocol.ItemStack{}, false
+			return protocol.ItemStack{}, false, nil
 		}
 		stack.Count = int32(n)
 	}
-	return stack, true
+	return stack, true, nil
 }
 
 func itemCheckedStack(src Source, stack protocol.ItemStack) (protocol.ItemStack, error) {
