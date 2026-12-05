@@ -224,6 +224,7 @@ func TestLootInlineTableRequiresCurrentFunctionType(t *testing.T) {
 		`; Second: Failed to parse either. First: Not a string; Second: Failed to parse either. First: Not a list: {component:"container",modifier:{count:2,function:"set_count"},type:"modify_contents"}; Second: ` + directError
 	for _, tc := range []struct{ command, message string }{
 		{table + `{function:"set_count",count:2}}`, directError},
+		{`loot give @s loot {pools:[{rolls:1,entries:[{type:"item",name:"air"}]}]}`, "Item must not be minecraft:air"},
 		{`loot give @s loot {modifier:{type:"modify_contents",component:"container",modifier:{function:"set_count",count:2}}}`, contentsError},
 	} {
 		c.ChatCommand(tc.command)
