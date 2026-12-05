@@ -180,7 +180,7 @@ func (c *client) perchState(pos player.Position) (inWater, inSnow bool) {
 	for y := minY; y <= maxY; y++ {
 		for z := minZ; z <= maxZ; z++ {
 			for x := minX; x <= maxX; x++ {
-				if rules.IsPowderSnow(w.BlockAt(x, y, z)) {
+				if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockPowderSnow {
 					return inWater, true
 				}
 			}

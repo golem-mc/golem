@@ -3,9 +3,6 @@ package command
 import (
 	"fmt"
 	"testing"
-
-	"github.com/golem-mc/golem/internal/server/advancement"
-	"github.com/golem-mc/golem/internal/server/player"
 )
 
 func TestParsedSelectorCache(t *testing.T) {
@@ -47,35 +44,3 @@ func TestParsedSelectorCache(t *testing.T) {
 		t.Fatalf("cache not emptied past 1024 entries: %d", n)
 	}
 }
-
-type cachedSelectorBody struct {
-	forkBody
-	x float64
-}
-
-func (e *cachedSelectorBody) Position() player.Position { return player.Position{X: e.x} }
-func (e *cachedSelectorBody) Box() (float64, float64, float64, float64, float64, float64) {
-	return e.x - .3, 0, -.3, e.x + .3, 1, .3
-}
-
-type cachedSelectorSource struct{ forkSource }
-
-func (*cachedSelectorSource) OnlineTargetsIn(string) []Target { return nil }
-
-func (*cachedSelectorBody) EntityType() string { return "minecraft:armor_stand" }
-
-type cachedAdvancementTarget struct {
-	Target
-	progress *advancement.Progress
-}
-
-func (e *cachedAdvancementTarget) Advancements() *advancement.Progress { return e.progress }
-
-type cachedAdvancementSource struct {
-	Source
-	target Target
-}
-
-func (*cachedAdvancementSource) PermLevel() int            { return PermLevelOwners }
-func (*cachedAdvancementSource) Position() player.Position { return player.Position{} }
-func (s *cachedAdvancementSource) OnlineTargets() []Target { return []Target{s.target} }

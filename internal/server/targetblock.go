@@ -17,7 +17,7 @@ type targetBlockHit struct {
 }
 
 func isTargetBlock(state uint16) bool {
-	return rules.IsTargetBlock(state)
+	return registry.BlockOf(state) == registry.BlockTarget
 }
 
 func (s *Server) hitTargetBlocks(hits []targetBlockHit) {

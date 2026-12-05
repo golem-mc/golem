@@ -73,17 +73,6 @@ func PlanEnchant(menu []protocol.ItemStack, button, seed int32, costs [3]int32, 
 	return EnchantPlan{Offers: offers, Cost: cost, Required: costs[button]}, true
 }
 
-// EnchantPress applies a press on button 0-2: enchants menu[0], spends
-// menu[1]'s lapis, and returns the level cost; false, menu untouched, when it
-// cannot pay or draws nothing. The caller rerolls the seed only on true.
-func EnchantPress(menu []protocol.ItemStack, button, seed int32, costs [3]int32, level int32, creative bool) (int32, bool) {
-	plan, ok := PlanEnchant(menu, button, seed, costs, level, creative)
-	if !ok || !ApplyEnchant(menu, plan, creative) {
-		return 0, false
-	}
-	return plan.Cost, true
-}
-
 // ApplyEnchant enchants menu[0] with plan's offers and spends the lapis;
 // false, menu untouched, when the item is gone or the lapis fell short since
 // the plan.

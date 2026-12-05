@@ -104,13 +104,6 @@ func paintingCells(minX, minY, minZ, maxX, maxY, maxZ float64) [][3]int32 {
 	return cells
 }
 
-// PaintingFrontCells lists the cells a painting runs across in front of its
-// wall: the hanging layer it occupies, a block growing a collision into
-// which pushes it off.
-func PaintingFrontCells(x, y, z, dir, width, height int32) [][3]int32 {
-	return paintingCells(PaintingBox(x, y, z, dir, width, height))
-}
-
 // PaintingSupportCells lists the wall cells that carry the painting: its box
 // moved half a block into the wall, exactly the cells behind the ones it
 // covers. vanilla: HangingEntity.calculateSupportBox

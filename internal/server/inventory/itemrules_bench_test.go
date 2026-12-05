@@ -29,7 +29,7 @@ func BenchmarkHopperItemRules(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				hopper.slots[0] = stack
-				moved, _ := Eject(hopper, dest, tc.face)
+				moved, _ := EjectGated(hopper, dest, tc.face, nil)
 				if moved != tc.accepts {
 					b.Fatal("unexpected transfer result")
 				}

@@ -264,7 +264,7 @@ func axolotlWater(w World, m *Mob) (Waypoint, bool) {
 					continue
 				}
 				p := Waypoint{at.X + x, at.Y + y, at.Z + z}
-				if !rules.IsWaterBlock(w.BlockAt(p.X, p.Y, p.Z)) {
+				if registry.BlockOf(w.BlockAt(p.X, p.Y, p.Z)) != registry.BlockWater {
 					continue
 				}
 				d := max(x, -x) + max(y, -y) + max(z, -z)

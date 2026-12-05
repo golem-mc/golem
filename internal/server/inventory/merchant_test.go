@@ -104,16 +104,6 @@ func TestShiftClickOnTheMerchantResultTradesUntilItRunsOut(t *testing.T) {
 	}
 }
 
-// twoOffers pays 10 emeralds for bread and 5 for apples.
-func twoOffers(t *testing.T) []Offer {
-	t.Helper()
-	emerald := itemID(t, "minecraft:emerald")
-	return []Offer{
-		{CostA: Cost{ItemID: emerald, Count: 10}, Result: stackOf(t, "minecraft:bread", 1), MaxUses: 4},
-		{CostA: Cost{ItemID: emerald, Count: 5}, Result: stackOf(t, "minecraft:apple", 1), MaxUses: 4},
-	}
-}
-
 // TestSelectTradeMovesTheCostsFromTheThings pins tryMoveItems: the old
 // payments go home first, the new costs come out of the things as far as a
 // stack, and a second cost fills the second slot.

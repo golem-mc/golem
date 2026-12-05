@@ -2,25 +2,8 @@ package rules
 
 import "testing"
 
-// TestPaintingCells lists the cells each box covers: a 2x2's four in the
-// hanging layer, and the four wall cells behind them that carry it.
+// TestPaintingCells lists the four wall cells behind a 2x2 that carry it.
 func TestPaintingCells(t *testing.T) {
-	front := map[[3]int32]bool{}
-	for _, cell := range PaintingFrontCells(10, 64, 9, dirNorth, 2, 2) {
-		front[cell] = true
-	}
-	want := map[[3]int32]bool{
-		{9, 64, 9}: true, {10, 64, 9}: true, {9, 65, 9}: true, {10, 65, 9}: true,
-	}
-	if len(front) != len(want) {
-		t.Errorf("front cells = %v, want the four of a 2x2", front)
-	}
-	for cell := range want {
-		if !front[cell] {
-			t.Errorf("front cells lack %v", cell)
-		}
-	}
-
 	support := map[[3]int32]bool{}
 	for _, cell := range PaintingSupportCells(10, 64, 9, dirNorth, 2, 2) {
 		support[cell] = true

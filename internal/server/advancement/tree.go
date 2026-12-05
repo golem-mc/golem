@@ -79,12 +79,6 @@ func Current() *Tree {
 	return Vanilla()
 }
 
-// ApplyPack layers the packs' advancements over the vanilla ones, an ID the
-// pack has replacing the vanilla advancement of that ID whole, and returns
-// the tree now in force. No advancements leaves the vanilla tree.
-// vanilla: ServerAdvancementManager.apply
-func ApplyPack(pack []registry.Advancement) *Tree { return ApplyPackHiding(pack, nil) }
-
 // ApplyPackHiding is ApplyPack with the vanilla advancements in hidden left
 // out; a node whose parent is gone goes with it.
 func ApplyPackHiding(pack []registry.Advancement, hidden map[string]bool) *Tree {

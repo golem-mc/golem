@@ -21,7 +21,7 @@ func TestAWallStateFollowsWhatStandsAroundIt(t *testing.T) {
 
 	// Open air above: both arms low, and the post stays down for a plain
 	// straight run.
-	state := WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, airState)
+	state := registry.WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, airState)
 	props := stateProps(t, state)
 	want := map[string]string{"north": "low", "south": "low", "east": "none", "west": "none", "up": "false"}
 	for prop, v := range want {
@@ -32,7 +32,7 @@ func TestAWallStateFollowsWhatStandsAroundIt(t *testing.T) {
 
 	// A stone above: the arms reach the full height, and the covered top is
 	// the tall arms' own, so the post stays down.
-	state = WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, defaultState(t, "minecraft:stone"))
+	state = registry.WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, defaultState(t, "minecraft:stone"))
 	props = stateProps(t, state)
 	if props["north"] != "tall" || props["south"] != "tall" {
 		t.Errorf("wall under stone: north = %q, south = %q, want tall tall",
@@ -48,7 +48,7 @@ func TestAWallStateFollowsWhatStandsAroundIt(t *testing.T) {
 	if !ok {
 		t.Fatal("the block registry has no cobblestone wall post state")
 	}
-	state = WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, postAbove)
+	state = registry.WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, postAbove)
 	props = stateProps(t, state)
 	if props["up"] != "true" {
 		t.Errorf("wall under a wall's post: up = %q, want true", props["up"])
@@ -59,7 +59,7 @@ func TestAWallStateFollowsWhatStandsAroundIt(t *testing.T) {
 
 	// A torch above sits in #wall_post_override: the post rises even though
 	// the run is straight, and the torch covers no arm.
-	state = WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, defaultState(t, "minecraft:torch"))
+	state = registry.WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, defaultState(t, "minecraft:torch"))
 	props = stateProps(t, state)
 	if props["up"] != "true" {
 		t.Errorf("wall under a torch: up = %q, want true", props["up"])

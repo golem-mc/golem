@@ -142,8 +142,3 @@ func TargetHoldTicks(arrow bool) int {
 	}
 	return TargetHoldTicksOther
 }
-
-// IsTargetBlock reports whether a state is the target block's.
-func IsTargetBlock(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockTarget
-}

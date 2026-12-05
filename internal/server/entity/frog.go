@@ -289,7 +289,7 @@ func (g *frogLaySpawnGoal) Tick(t *tickView) {
 			return false
 		}
 		for _, d := range [4][2]int32{{0, 1}, {-1, 0}, {0, -1}, {1, 0}} {
-			if rules.IsAir(t.w.BlockAt(p.X+d[0], p.Y, p.Z+d[1])) && rules.IsWaterBlock(t.w.BlockAt(p.X+d[0], p.Y-1, p.Z+d[1])) {
+			if rules.IsAir(t.w.BlockAt(p.X+d[0], p.Y, p.Z+d[1])) && registry.BlockOf(t.w.BlockAt(p.X+d[0], p.Y-1, p.Z+d[1])) == registry.BlockWater {
 				return true
 			}
 		}

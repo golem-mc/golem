@@ -241,19 +241,6 @@ type Douse struct {
 	PowderSnows []CauldronCell
 }
 
-// IsLava reports whether a block state is lava, the fluid that burns what
-// it touches rather than carrying it.
-func IsLava(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockLava
-}
-
-// IsLavaCauldron reports a lava cauldron, which ignites and burns like lava
-// but is not a fluid, so the burn tick still bites there.
-// vanilla: LavaCauldronBlock.entityInside
-func IsLavaCauldron(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockLavaCauldron
-}
-
 // IsFire reports whether a block state is a fire — the plain one or the
 // soul fire — the block that burns what stands in it. The two ignite alike
 // but the soul fire bites twice as hard.
@@ -279,40 +266,11 @@ func CampfireDamage(state uint16) (float64, bool) {
 	return 1, true
 }
 
-// IsSoulFire reports whether a fire block state is the soul fire, whose
-// flame bites double.
-func IsSoulFire(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockSoulFire
-}
-
-// IsCactus reports whether a block state is a cactus, which pricks what
-// stands against it.
-func IsCactus(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockCactus
-}
-
-// IsHotFloor reports whether a block state is a magma block, which sears
-// what stands on it.
-func IsHotFloor(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockMagmaBlock
-}
-
 // IsRedstoneOre reports whether a block state is a redstone ore, lit or not,
 // the deepslate one included.
 func IsRedstoneOre(state uint16) bool {
 	b := registry.BlockOf(state)
 	return b == registry.BlockRedstoneOre || b == registry.BlockDeepslateRedstoneOre
-}
-
-// IsSweetBerryBush reports whether a block state is a sweet berry bush.
-func IsSweetBerryBush(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockSweetBerryBush
-}
-
-// IsWitherRose reports whether a block state is a wither rose, which withers
-// a body standing in it.
-func IsWitherRose(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockWitherRose
 }
 
 // IsTrampledCrop reports whether a ravager inside the block destroys it: the
@@ -358,15 +316,6 @@ func WitherRoseEffect(difficulty uint8, invulnerableToWither bool) (effect.Insta
 	return effect.New(effectWither, witherRoseTicks, 0, false, true, true), true
 }
 
-// IsStuckIn reports the web and sweet berry bush, whose entityInside calls
-// makeStuckInBlock and so writes a fall off whole. Powder snow sticks only
-// at the feet (IsPowderSnow).
-// vanilla: WebBlock.entityInside, SweetBerryBushBlock.entityInside
-func IsStuckIn(state uint16) bool {
-	b := registry.BlockOf(state)
-	return b == registry.BlockCobweb || b == registry.BlockSweetBerryBush
-}
-
 // StuckMultiplier is the per-axis velocity multiplier a block hands
 // makeStuckInBlock: a cobweb a quarter, its fall a twentieth (less under
 // weaving); a berry bush only for a living body. Powder snow's is the
@@ -386,13 +335,6 @@ func StuckMultiplier(state uint16, living, weaving bool) (x, y, z float64, ok bo
 		return float64(float32(0.9)), 1.5, float64(float32(0.9)), true
 	}
 	return 0, 0, 0, false
-}
-
-// IsPowderSnow reports powder snow, which sticks a body only as its feet
-// block (getInBlockState().is(this)).
-// vanilla: PowderSnowBlock.entityInside
-func IsPowderSnow(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockPowderSnow
 }
 
 // IsLayeredCauldron reports a water or powder-snow cauldron, which a burning
@@ -542,12 +484,6 @@ func neverSuffocating(b registry.Block) bool {
 	return b.IsLeaves()
 }
 
-// BlockAt is the one cell a body's eye walk reads: the block state at a
-// world coordinate.
-type BlockAt interface {
-	BlockAt(x, y, z int32) uint16
-}
-
 // CellRange returns the inclusive cell range a span overlaps: floor(from)
 // to ceil(to)-1, as vanilla's BlockPos.betweenClosedStream walks a box.
 func CellRange(from, to float64) (int32, int32) {
@@ -560,22 +496,22 @@ func CellRange(from, to float64) (int32, int32) {
 // itself, its 1.5-high post leaving the cell below empty. halfWidth is the
 // body's.
 // vanilla: Entity.getOnPos, getOnPosLegacy
-func OnPos(w BlockAt, x, y, z, halfWidth float64) uint16 {
+func OnPos(w BlockReader, x, y, z, halfWidth float64) uint16 {
 	return OnPosFall(w, x, y, z, halfWidth, 0)
 }
 
-func OnPosFall(w BlockAt, x, y, z, halfWidth, fall float64) uint16 {
+func OnPosFall(w BlockReader, x, y, z, halfWidth, fall float64) uint16 {
 	_, _, _, state := onPosCell(w, x, y, z, halfWidth, fall)
 	return state
 }
 
 // OnPosCell is OnPos with the cell of the block it found; air gets the cell
 // under the centre.
-func OnPosCell(w BlockAt, x, y, z, halfWidth float64) (int32, int32, int32, uint16) {
+func OnPosCell(w BlockReader, x, y, z, halfWidth float64) (int32, int32, int32, uint16) {
 	return onPosCell(w, x, y, z, halfWidth, 0)
 }
 
-func OnPosCellFall(w BlockAt, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
+func OnPosCellFall(w BlockReader, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
 	return onPosCell(w, x, y, z, halfWidth, fall)
 }
 
@@ -585,13 +521,13 @@ func OnPosCellFall(w BlockAt, x, y, z, halfWidth, fall float64) (int32, int32, i
 // centre answers, and only a block with collision counts there: a flower
 // supports nothing.
 // vanilla: Entity.getOnPosLegacy
-func onPosCell(w BlockAt, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
+func onPosCell(w BlockReader, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
 	sx, sy, sz, sstate, found := supportCell(w, x, y, z, halfWidth, world.PowderSnowFalling(fall))
 	return onPosFrom(w, x, y, z, sx, sy, sz, sstate, found)
 }
 
 // onPosFrom is onPosCell given the support search's result.
-func onPosFrom(w BlockAt, x, y, z float64, sx, sy, sz int32, sstate uint16, found bool) (int32, int32, int32, uint16) {
+func onPosFrom(w BlockReader, x, y, z float64, sx, sy, sz int32, sstate uint16, found bool) (int32, int32, int32, uint16) {
 	if found && isPostBlock(sstate) {
 		return sx, sy, sz, sstate
 	}
@@ -620,7 +556,7 @@ func isPostBlock(state uint16) bool {
 
 var fenceGateBlocks = registry.BlocksInGroup(registry.GroupFenceGate)
 
-func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
+func BlockBelowForMovement(w BlockReader, x, y, z, halfWidth float64) uint16 {
 	sx, sy, sz, state, found := supportCell(w, x, y, z, halfWidth, nil)
 	belowY := int32(math.Floor(y - float64(float32(0.500001))))
 	if found {
@@ -635,12 +571,12 @@ func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
 // StandingBlock is the cell a body stands on: the supporting block, else
 // the cell under the centre.
 // vanilla: Entity.getOnPos, mainSupportingBlockPos
-func StandingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32) {
+func StandingBlock(w BlockReader, x, y, z, halfWidth float64) (bx, by, bz int32) {
 	bx, by, bz, _ = standingBlock(w, x, y, z, halfWidth)
 	return bx, by, bz
 }
 
-func StandingBlockFall(w BlockAt, x, y, z, halfWidth, fall float64) (bx, by, bz int32) {
+func StandingBlockFall(w BlockReader, x, y, z, halfWidth, fall float64) (bx, by, bz int32) {
 	bx, by, bz, _, _ = supportCell(w, x, y, z, halfWidth, world.PowderSnowFalling(fall))
 	return bx, by, bz
 }
@@ -650,7 +586,7 @@ type Support struct {
 	Found   bool
 }
 
-func BelowState(w BlockAt, feetY, x, z float64, sup Support, supState uint16) uint16 {
+func BelowState(w BlockReader, feetY, x, z float64, sup Support, supState uint16) uint16 {
 	by := int32(math.Floor(feetY - float64(float32(0.999999))))
 	if !sup.Found {
 		return w.BlockAt(int32(math.Floor(x)), by, int32(math.Floor(z)))
@@ -664,7 +600,7 @@ func BelowState(w BlockAt, feetY, x, z float64, sup Support, supState uint16) ui
 	return w.BlockAt(sup.X, by, sup.Z)
 }
 
-func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32, uint16) {
+func OnPosSupport(w BlockReader, x, y, z float64, sup Support) (int32, int32, int32, uint16) {
 	var state uint16
 	if sup.Found {
 		state = w.BlockAt(sup.X, sup.Y, sup.Z)
@@ -672,12 +608,12 @@ func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32,
 	return OnPosState(w, x, y, z, sup, state)
 }
 
-func OnPosState(w BlockAt, x, y, z float64, sup Support, state uint16) (int32, int32, int32, uint16) {
+func OnPosState(w BlockReader, x, y, z float64, sup Support, state uint16) (int32, int32, int32, uint16) {
 	return onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, state, sup.Found)
 }
 
 // standingBlock is StandingBlock with the state it read at the answer.
-func standingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32, state uint16) {
+func standingBlock(w BlockReader, x, y, z, halfWidth float64) (bx, by, bz int32, state uint16) {
 	bx, by, bz, state, _ = supportCell(w, x, y, z, halfWidth, nil)
 	return bx, by, bz, state
 }
@@ -690,7 +626,7 @@ func standingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32, sta
 // candidate there is, so it answers alone on contact. Without a support it
 // answers the cell under the centre and its state, found false.
 // vanilla: Entity.setOnGroundWithMovement, CollisionGetter.findSupportingBlock
-func supportCell(w BlockAt, x, y, z, halfWidth float64, powder []world.CollisionBox) (bx, by, bz int32, state uint16, found bool) {
+func supportCell(w BlockReader, x, y, z, halfWidth float64, powder []world.CollisionBox) (bx, by, bz int32, state uint16, found bool) {
 	cx, cz := int32(math.Floor(x)), int32(math.Floor(z))
 	cy := int32(math.Floor(y - supportSlab))
 	centre := w.BlockAt(cx, cy, cz)
@@ -716,7 +652,7 @@ func supportCollides(state uint16, x, y, z int32, minX, minY, minZ, maxX, maxY, 
 // centred on (boxX, boxZ), distances taken to (x, y, z). skipCentre leaves
 // out the centre column's feet-row cell, which the caller has read.
 // vanilla: CollisionGetter.findSupportingBlock
-func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, powder []world.CollisionBox, skipCentre bool) (bx, by, bz int32, state uint16, found bool) {
+func searchSupport(w BlockReader, x, y, z, boxX, boxZ, halfWidth float64, powder []world.CollisionBox, skipCentre bool) (bx, by, bz int32, state uint16, found bool) {
 	cy := int32(math.Floor(y - supportSlab))
 	loX, loY, loZ, hiX, hiZ := boxX-halfWidth, y-supportSlab, boxZ-halfWidth, boxX+halfWidth, boxZ+halfWidth
 	minX, maxX := CellRange(loX, hiX)
@@ -744,17 +680,17 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, powder []w
 	return bx, by, bz, state, found
 }
 
-func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
+func OnPosCellMoved(w BlockReader, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
 	sup, supState := supportMoved(w, x, y, z, halfWidth, dx, dz, fall, noBlocks)
 	sx, sy, sz, state = onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, supState, sup.Found)
 	return sx, sy, sz, state, !sup.Found
 }
 
-func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (Support, uint16) {
+func SupportMoved(w BlockReader, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (Support, uint16) {
 	return supportMoved(w, x, y, z, halfWidth, dx, dz, 0, noBlocks)
 }
 
-func supportMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (Support, uint16) {
+func supportMoved(w BlockReader, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (Support, uint16) {
 	powder := world.PowderSnowFalling(fall)
 	cx, cy, cz, state, found := supportCell(w, x, y, z, halfWidth, powder)
 	if !found && !noBlocks && (dx != 0 || dz != 0) {
@@ -770,7 +706,7 @@ func supportMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks 
 // through powder snow has no supporting block, but getBlockStateOnLegacy
 // still reads the snow, so the slow stays.
 // vanilla: LivingEntity.tryAddFrost, Entity.getOnPosLegacy
-func FrostSlowAir(w BlockAt, x, y, z, halfWidth float64, onGround bool) bool {
+func FrostSlowAir(w BlockReader, x, y, z, halfWidth float64, onGround bool) bool {
 	if onGround {
 		return IsAir(OnPos(w, x, y, z, halfWidth))
 	}
@@ -781,7 +717,7 @@ func FrostSlowAir(w BlockAt, x, y, z, halfWidth float64, onGround bool) bool {
 // slab: 0.8 of the width and 1e-6 tall at eye height; any taller and a jump
 // against a ceiling would count.
 // vanilla: Entity.isInWall
-func EyesInWall(w BlockAt, x, y, z, width, eyeHeight float64) bool {
+func EyesInWall(w BlockReader, x, y, z, width, eyeHeight float64) bool {
 	hw := width * 0.8 / 2
 	const eyeHalf = 5e-7 // half of the 1e-6 the vanilla slab stands tall
 	eyeY := y + eyeHeight
@@ -851,7 +787,7 @@ func TickEnvironment(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBon
 	invulnerable := ModeInvulnerable(v.GameMode)
 	// Entity.baseTick's burn: deep in lava it does not bite (the lava's
 	// own does), but the counter spends a tick every tick regardless.
-	inLava := overlaps(around.Overlapped, IsLava)
+	inLava := overlaps(around.Overlapped, registry.BlockLava)
 	if v.FireTicks > 0 {
 		if v.FireTicks%FireSecondTicks == 0 && !inLava {
 			hurts = append(hurts, Hurt{DamageTypeOnFire, burnDamage})
@@ -887,7 +823,7 @@ func TickEnvironment(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBon
 	// block's effect, then the water's. Overlapped layered cauldrons take
 	// the burn too, dropping a level.
 	fireBefore := v.FireTicks
-	if around.OnGround && !around.Sneaking && IsHotFloor(around.Ground) {
+	if around.OnGround && !around.Sneaking && registry.BlockOf(around.Ground) == registry.BlockMagmaBlock {
 		hurts = append(hurts, Hurt{DamageTypeHotFloor, touchDamage})
 	}
 	inWater := false
@@ -914,11 +850,11 @@ func TickEnvironment(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBon
 				v.TicksFrozen = 0
 			}
 			amount := fireDamage
-			if IsSoulFire(state) {
+			if registry.BlockOf(state) == registry.BlockSoulFire {
 				amount = soulFireDmg
 			}
 			hurts = append(hurts, Hurt{DamageTypeInFire, amount})
-		case IsLava(state), IsLavaCauldron(state):
+		case registry.BlockOf(state) == registry.BlockLava, registry.BlockOf(state) == registry.BlockLavaCauldron:
 			if invulnerable {
 				break
 			}
@@ -927,9 +863,9 @@ func TickEnvironment(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBon
 			}
 			v.TicksFrozen = 0
 			hurts = append(hurts, Hurt{DamageTypeLava, lavaDamage})
-		case IsCactus(state):
+		case registry.BlockOf(state) == registry.BlockCactus:
 			hurts = append(hurts, Hurt{DamageTypeCactus, touchDamage})
-		case IsSweetBerryBush(state):
+		case registry.BlockOf(state) == registry.BlockSweetBerryBush:
 			if around.Moving && BerryBushBears(state) {
 				hurts = append(hurts, Hurt{DamageTypeSweetBerryBush, touchDamage})
 			}
@@ -1014,8 +950,13 @@ func tickAir(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBonus float
 }
 
 // overlaps reports whether any of the gathered block states answers yes.
-func overlaps(states []uint16, match func(uint16) bool) bool {
-	return slices.ContainsFunc(states, match)
+func overlaps(states []uint16, blocks ...registry.Block) bool {
+	for _, state := range states {
+		if slices.Contains(blocks, registry.BlockOf(state)) {
+			return true
+		}
+	}
+	return false
 }
 
 // RainReader is what the rain check reads of the world: whether the sky
@@ -1032,9 +973,4 @@ func RainsOnBody(w RainReader, x, y, z, top float64) bool {
 		return true
 	}
 	return w.RainingAt(int32(math.Floor(x)), int32(math.Floor(top)), int32(math.Floor(z)))
-}
-
-// IsCobweb reports whether a block state is a cobweb.
-func IsCobweb(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockCobweb
 }

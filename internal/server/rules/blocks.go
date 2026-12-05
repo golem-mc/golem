@@ -16,13 +16,6 @@ func IsWater(state uint16) bool {
 	return blocklogic.FluidOf(state).Kind == blocklogic.FluidWater
 }
 
-// IsWaterBlock reports the water block itself at any level, not
-// waterlogged blocks, seagrass, kelp or bubble columns.
-// vanilla: EnterBlockTrigger.matches (state.is(Blocks.WATER))
-func IsWaterBlock(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockWater
-}
-
 // IsWaterThatWouldFlow reports whether a flooded anchor's neighbour water
 // would run on: a source (level 0, waterlogged, or a plant) braces; a flow
 // only with at least two eighths and no water directly below.
@@ -43,12 +36,6 @@ func IsWaterThatWouldFlow(w BlockReader, x, y, z int32) bool {
 		return false
 	}
 	return !IsWater(w.BlockAt(x, y-1, z))
-}
-
-// IsBubbleColumn reports a bubble column, where breath is not lost.
-// vanilla: LivingEntity.baseTick
-func IsBubbleColumn(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockBubbleColumn
 }
 
 func IsClimbable(state uint16, below func() uint16) bool {

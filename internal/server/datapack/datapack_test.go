@@ -169,11 +169,11 @@ func TestOverlayDirectoriesLayerOverThePack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if data, ok, err := StructureFile(world, dirs, "ns:s"); err != nil || !ok || string(data) != "overlay" {
-		t.Errorf("StructureFile = %q, %v, %v, want overlay", data, ok, err)
+	if data, ok, err := structureFile(world, openViews(dirs), "ns:s"); err != nil || !ok || string(data) != "overlay" {
+		t.Errorf("structureFile = %q, %v, %v, want overlay", data, ok, err)
 	}
-	if ids := ListStructures(world, dirs); !slices.Equal(ids, []string{"ns:s"}) {
-		t.Errorf("ListStructures = %q, want [ns:s]", ids)
+	if ids := listStructures(world, openViews(dirs)); !slices.Equal(ids, []string{"ns:s"}) {
+		t.Errorf("listStructures = %q, want [ns:s]", ids)
 	}
 	fns, err := LoadFunctions(dirs, skip)
 	if err != nil {

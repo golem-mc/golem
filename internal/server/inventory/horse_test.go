@@ -65,8 +65,3 @@ func TestHorseShiftClickFillsArmourThenSaddleThenChest(t *testing.T) {
 		t.Errorf("stone went to chest slot 0 as %+v", got)
 	}
 }
-
-// saddleOnly is a mount that wears no body armour, as a donkey.
-type saddleOnly struct{ horseChest }
-
-func (*saddleOnly) Fits(slot int, _ protocol.ItemStack) bool { return slot != HorseArmorSlot }

@@ -21,10 +21,6 @@ func TestHiveHarvest(t *testing.T) {
 	}
 }
 
-type column map[int32]uint16
-
-func (c column) BlockAt(_, y, _ int32) uint16 { return c[y] }
-
 func TestBeeGrownCrop(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

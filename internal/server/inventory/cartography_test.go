@@ -41,12 +41,6 @@ func cartographyMarkedMap(t *testing.T, count int32, mark int32) protocol.ItemSt
 	return s
 }
 
-// dirt builds a dirt stack, the item no cartography recipe asks for.
-func dirt(t *testing.T) protocol.ItemStack {
-	t.Helper()
-	return protocol.ItemStack{ItemID: itemID(t, "minecraft:dirt"), Count: 1}
-}
-
 // TestTheCartographyTakeSpendsOneOfEachInput checks the take behind every
 // mode that reaches the result: one of each input goes, the result keeps
 // offering the same answer, and either input's last piece takes the

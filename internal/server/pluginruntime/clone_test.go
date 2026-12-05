@@ -13,7 +13,6 @@ type cloneSample struct {
 	Map   map[string][]int
 	Any   any
 	Flat  [2]int
-	hid   []int
 }
 
 // A snapshot shares no exported memory with its source.

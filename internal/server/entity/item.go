@@ -347,7 +347,7 @@ func (it *Item) ageOneTick() {
 	}
 }
 
-func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float64 {
+func groundFrictionBelow(w rules.BlockReader, x, feetY, z, halfWidth float64) float64 {
 	bx, maxX := rules.CellRange(x-halfWidth, x+halfWidth)
 	var bz int32
 	oneColumn := bx == maxX
@@ -363,7 +363,7 @@ func groundFrictionBelow(w rules.BlockAt, x, feetY, z, halfWidth float64) float6
 	return float64(float32(rules.BlockFriction(state)))
 }
 
-func itemFrictionBelow(w rules.BlockAt, x, feetY, z float64, sup rules.Support) float64 {
+func itemFrictionBelow(w rules.BlockReader, x, feetY, z float64, sup rules.Support) float64 {
 	var supState uint16
 	if sup.Found {
 		supState = w.BlockAt(sup.X, sup.Y, sup.Z)
@@ -520,21 +520,21 @@ func (it *Item) insideEffects(w World, events *[]ItemEvent) {
 			}
 		case rules.IsFire(state):
 			damage := fireBlockDamage
-			if rules.IsSoulFire(state) {
+			if registry.BlockOf(state) == registry.BlockSoulFire {
 				damage = soulFireDamage
 			}
 			if !it.fireImmune() && it.FireTicks < fireTicksFire {
 				it.FireTicks = fireTicksFire
 			}
 			it.hurt(damage, rules.DamageTypeInFire, events)
-		case rules.IsHoneyBlock(state):
+		case registry.BlockOf(state) == registry.BlockHoneyBlock:
 			if rules.HoneySliding(x, y, z, it.X, it.Y-halfSize, it.Z, it.VY, size, it.OnGround) {
 				it.VX, it.VY, it.VZ = rules.HoneySlide(it.VX, it.VY, it.VZ)
 				it.fallDistance = 0
 			}
-		case rules.IsCactus(state):
+		case registry.BlockOf(state) == registry.BlockCactus:
 			it.hurt(cactusDamage, rules.DamageTypeCactus, events)
-		case rules.IsPowderSnow(state):
+		case registry.BlockOf(state) == registry.BlockPowderSnow:
 			inSnow = true
 			if it.VX != 0 || it.VZ != 0 {
 				*events = append(*events, ItemEvent{Kind: ItemSnowflake, X: x, Y: y, Z: z})

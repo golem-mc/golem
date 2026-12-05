@@ -25,7 +25,7 @@ func TestMatchPathMessageRanges(t *testing.T) {
 	} {
 		t.Run(test.input, func(t *testing.T) {
 			tokens := Tokenize(test.input)
-			path, arguments, fail := MatchPathArguments(tree, test.input, tokens, true)
+			path, arguments, fail := matchPathArguments(tree, test.input, tokens, true)
 			if path == nil {
 				t.Fatalf("parse failed: %+v", fail)
 			}
@@ -44,7 +44,7 @@ func TestMatchPathMessageRanges(t *testing.T) {
 		})
 	}
 	for _, input := range []string{"list", "say", "say @e[bad=1]", "unknown hi", "", "execute run list"} {
-		_, arguments, _ := MatchPathArguments(tree, input, Tokenize(input), true)
+		_, arguments, _ := matchPathArguments(tree, input, Tokenize(input), true)
 		if len(arguments) != 0 {
 			t.Fatalf("%q has message ranges: %+v", input, arguments)
 		}
@@ -54,7 +54,7 @@ func TestMatchPathMessageRanges(t *testing.T) {
 func TestSignableArgumentsRootRedirect(t *testing.T) {
 	tree := ForLevel(PermLevelGamemasters)
 	for _, input := range []string{"say héllo  世界 ", "w Player hi", "tm team", "me waves"} {
-		_, all, _ := MatchPathArguments(tree, input, Tokenize(input), true)
+		_, all, _ := matchPathArguments(tree, input, Tokenize(input), true)
 		signed, _ := SignableArguments(tree, input, Tokenize(input), true)
 		if len(all) != 1 || !reflect.DeepEqual(all, signed) {
 			t.Fatalf("%q: signed=%+v all=%+v", input, signed, all)
@@ -88,4 +88,9 @@ func TestSignableArgumentsRootRedirect(t *testing.T) {
 	if !reflect.DeepEqual(signed, []MessageArgumentRange{{"before", 0, 2}}) {
 		t.Fatalf("root redirect changed parent context: %+v", signed)
 	}
+}
+
+func matchPathArguments(node *Node, input string, tokens []Token, allowSelectors bool) ([]*Node, []MessageArgumentRange, *Failure) {
+	path, steps, fail := matchPath(node, input, tokens, allowSelectors)
+	return path, steps.messageArguments(nil), fail
 }

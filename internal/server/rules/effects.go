@@ -49,13 +49,6 @@ const (
 	effectJumpBoost      = registry.MobEffectJumpBoost
 )
 
-// ResetsFall reports whether an active effect writes the body's fall distance
-// off every tick: slow falling and levitation both do.
-// vanilla: LivingEntity.aiStep
-func ResetsFall(effects []effect.Instance) bool {
-	return hasEffect(effects, effectSlowFalling) || hasEffect(effects, effectLevitation)
-}
-
 // HasBlindness reports whether the body carries Blindness, which restricts a
 // player's mobility. vanilla: Player.isMobilityRestricted
 func HasBlindness(effects []effect.Instance) bool { return hasEffect(effects, effectBlindness) }

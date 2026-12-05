@@ -45,7 +45,7 @@ func IsConduitFrameBlock(state uint16) bool {
 // the 3x3x3 around it is all water. Frame cells are the 5x5x5 shell's arms
 // around each axis.
 // vanilla: ConduitBlockEntity.updateShape
-func ConduitFrame(w BlockAt, x, y, z int32) int {
+func ConduitFrame(w BlockReader, x, y, z int32) int {
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dy := int32(-1); dy <= 1; dy++ {
 			for dz := int32(-1); dz <= 1; dz++ {

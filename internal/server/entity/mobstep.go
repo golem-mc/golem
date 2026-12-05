@@ -51,7 +51,7 @@ func (m *Mob) stepSoundStep(w World, dx, dy, dz float64, events []MobEvent) []Mo
 	ex, ey, ez, effect := rules.OnPosCell(w, m.X, m.Y, m.Z, hw)
 	if m.kind().walksOnLava && rules.IsAir(effect) {
 		at := m.cell()
-		if state := w.BlockAt(at.X, at.Y, at.Z); rules.IsLava(state) {
+		if state := w.BlockAt(at.X, at.Y, at.Z); registry.BlockOf(state) == registry.BlockLava {
 			ex, ey, ez, effect = at.X, at.Y, at.Z, state
 		}
 	}

@@ -4,8 +4,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 )
 
 type cellVisitor func(x, y, z int32, step int) bool
@@ -292,7 +292,7 @@ func sweptFluid(w World, x, y, z int32, state uint16, from AABB, dx, dy, dz floa
 }
 
 func sweptLavaCauldron(x, y, z int32, state uint16, from AABB, dx, dy, dz float64) bool {
-	if !rules.IsLavaCauldron(state) {
+	if registry.BlockOf(state) != registry.BlockLavaCauldron {
 		return false
 	}
 	fx, fy, fz := float64(x), float64(y), float64(z)

@@ -24,11 +24,6 @@ func BowPower(chargeTicks int) float64 {
 	return f
 }
 
-// playerAttackSpeed is the base of the attack-speed attribute every player
-// carries, Player.createAttributes' own four swings a second; the held
-// item's modifier is added to it by AttackSpeed.
-const playerAttackSpeedBase = 4.0
-
 // criticalStrength is the swing recovery past which the critical, the sweep
 // and the sprint-knockback bonus land.
 // vanilla: Player.attack
@@ -47,13 +42,6 @@ func AttackKnockback(enchantedKnockback float64, knockbackAttack bool) float64 {
 		extra += KnockbackAttackBonus
 	}
 	return extra
-}
-
-// AttackSpeed is how fast the player swings, per second: the attribute's
-// own base plus the held item's attack-speed modifier — a bare fist's four,
-// a sword's one and six tenths.
-func AttackSpeed(held protocol.ItemStack) float64 {
-	return playerAttackSpeedBase + float64(registry.AttackSpeed(held.ItemID))
 }
 
 // AttackStrengthScale is the swing's recovery, read at the half tick: ticks

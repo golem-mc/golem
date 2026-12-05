@@ -544,12 +544,6 @@ type Gate interface {
 	Check(one protocol.ItemStack) (replacement protocol.ItemStack, ok bool)
 }
 
-// Eject is vanilla's ejectItems: the first stack of src that dest takes one
-// item of through face gives that item up.
-func Eject[S, D Block](src S, dest D, face int32) (moved, intoEmpty bool) {
-	return EjectGated(src, dest, face, nil)
-}
-
 // EjectGated is Eject asking gate (when non-nil) about the first stack,
 // before dest is tried.
 func EjectGated[S, D Block](src S, dest D, face int32, gate Gate) (moved, intoEmpty bool) {

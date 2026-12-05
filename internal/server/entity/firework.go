@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 )
 
 const (
@@ -336,7 +337,7 @@ func (f *Firework) insideBlocks(w World, move bodyMove) {
 	var burn burnEffects
 	wasOnFire := f.FireTicks > 0
 	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
-		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
+		isSnow, fire := registry.BlockOf(state) == registry.BlockPowderSnow, rules.IsFire(state)
 		snow = snow || isSnow
 		fluid := fluidNone
 		if !isSnow && !fire {

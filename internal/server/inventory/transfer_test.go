@@ -242,7 +242,7 @@ func TestHopperEjectIntoCrafter(t *testing.T) {
 				wantSourceCount--
 			}
 
-			moved, intoEmpty := Eject(hopper, crafter, protocol.FaceTop)
+			moved, intoEmpty := EjectGated(hopper, crafter, protocol.FaceTop, nil)
 			if moved != wantMoved || intoEmpty != tc.intoEmpty {
 				t.Errorf("Eject = (%v, %v), want (%v, %v)", moved, intoEmpty, wantMoved, tc.intoEmpty)
 			}
@@ -388,7 +388,7 @@ func BenchmarkEjectIntoADoubleChest(b *testing.B) {
 	hopper.slots[0] = full
 	b.ReportAllocs()
 	for b.Loop() {
-		Eject(hopper, chest, protocol.FaceBottom)
+		EjectGated(hopper, chest, protocol.FaceBottom, nil)
 		chest.Put(53, roomy)
 		hopper.slots[0] = full
 	}
@@ -413,7 +413,7 @@ func TestEjectFromTheOnlyOccupiedSlotIntoAFullPair(t *testing.T) {
 	}
 	t.Run("no room", func(t *testing.T) {
 		first, second, chest, hopper := build()
-		moved, intoEmpty := Eject(hopper, chest, protocol.FaceBottom)
+		moved, intoEmpty := EjectGated(hopper, chest, protocol.FaceBottom, nil)
 		if moved || intoEmpty || hopper.slots[2].Count != 64 || first.slots[0].Count != 64 || second.slots[26].Count != 64 {
 			t.Fatalf("moved=%v intoEmpty=%v hopper=%d", moved, intoEmpty, hopper.slots[2].Count)
 		}
@@ -422,7 +422,7 @@ func TestEjectFromTheOnlyOccupiedSlotIntoAFullPair(t *testing.T) {
 		_, second, chest, hopper := build()
 		second.slots[26].SetMaxStackSize(65)
 		hopper.slots[2].SetMaxStackSize(65)
-		moved, intoEmpty := Eject(hopper, chest, protocol.FaceBottom)
+		moved, intoEmpty := EjectGated(hopper, chest, protocol.FaceBottom, nil)
 		if !moved || intoEmpty || hopper.slots[2].Count != 63 || second.slots[26].Count != 65 {
 			t.Fatalf("moved=%v intoEmpty=%v hopper=%d last=%d", moved, intoEmpty, hopper.slots[2].Count, second.slots[26].Count)
 		}

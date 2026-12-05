@@ -16,11 +16,6 @@ func smithingView(template, base, addition, result protocol.ItemStack) View {
 		Menu: []protocol.ItemStack{template, base, addition, result}}
 }
 
-// smithingHotbarSlot is where the hotbar sits in the smithing window's
-// numbering: the template, base, addition and result ahead of the player's
-// things.
-const smithingHotbarSlot = SmithingResultSlot + 1 + player.HotbarSlot - player.MainSlot
-
 // TestTheSmithingTakeSpendsOneOfEachInput checks the take: one template,
 // one base and one addition go, and the result turns to what the remaining
 // inputs are worth - here nothing, an emptied base.
@@ -118,13 +113,6 @@ func trimPatternOf(t *testing.T, template string) int32 {
 	}
 	t.Fatalf("the generated trim recipes have none for %s", template)
 	return -1
-}
-
-// netheriteStack is a fresh netherite pickaxe, for the result slot the
-// placeable check must refuse.
-func netheriteStack(t *testing.T) protocol.ItemStack {
-	t.Helper()
-	return protocol.ItemStack{ItemID: itemID(t, "minecraft:netherite_pickaxe"), Count: 1}
 }
 
 // containsAll reports whether the list holds every one of the slots.

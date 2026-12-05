@@ -55,9 +55,9 @@ func spawnerSpawnRules(w SpawnWorld, rng *rand.Rand, t MobType, x, y, z int32, i
 		return w.Difficulty() != rules.DifficultyPeaceful && (ignoresLight || isDarkEnoughToSpawn(w, x, y, z, GoDice{rng}))
 	case t == TypeSquid, t == TypeDolphin, t == TypeCod, t == TypeSalmon, t == TypePufferfish:
 		sea := w.SeaLevel()
-		return y >= sea-13 && y <= sea && rules.IsWater(w.BlockAt(x, y-1, z)) && rules.IsWaterBlock(w.BlockAt(x, y+1, z))
+		return y >= sea-13 && y <= sea && rules.IsWater(w.BlockAt(x, y-1, z)) && registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockWater
 	case t == TypeGlowSquid:
-		return y <= w.SeaLevel()-33 && rawBrightness(w, x, y, z) == 0 && rules.IsWaterBlock(w.BlockAt(x, y, z))
+		return y <= w.SeaLevel()-33 && rawBrightness(w, x, y, z) == 0 && registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockWater
 	case t == TypeSilverfish:
 		return w.Difficulty() != rules.DifficultyPeaceful
 	case golemKind(t), t == TypePhantom, t == TypeShulker, t == TypeEnderDragon:
@@ -84,17 +84,17 @@ func spawnerSpawnRules(w SpawnWorld, rng *rand.Rand, t MobType, x, y, z int32, i
 		return registry.BlockOf(w.BlockAt(x, y-1, z)).InTag(axolotlGround)
 	case t == TypeTropicalFish:
 		sea := w.SeaLevel()
-		return rules.IsWater(w.BlockAt(x, y-1, z)) && rules.IsWaterBlock(w.BlockAt(x, y+1, z)) &&
+		return rules.IsWater(w.BlockAt(x, y-1, z)) && registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockWater &&
 			(w.Biome(x, y, z).InTag(registry.BiomeTagIDAllowsTropicalFishSpawnsAtAnyHeight) || (y >= sea-13 && y <= sea))
 	case t == TypeNautilus:
 		sea := w.SeaLevel()
-		return y >= sea-25 && y <= sea-5 && rules.IsWater(w.BlockAt(x, y-1, z)) && rules.IsWaterBlock(w.BlockAt(x, y+1, z))
+		return y >= sea-25 && y <= sea-5 && rules.IsWater(w.BlockAt(x, y-1, z)) && registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockWater
 	case t == TypeBat:
 		return batSpawnOk(w, GoDice{rng}, x, y, z)
 	case t == TypeOcelot:
 		return rng.Intn(3) != 0
 	case t == TypeStrider:
-		for y++; rules.IsLava(w.BlockAt(x, y, z)); y++ {
+		for y++; registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockLava; y++ {
 		}
 		return rules.IsAir(w.BlockAt(x, y, z))
 	case t == TypeChicken, t == TypeCow, t == TypeDonkey, t == TypeHorse,

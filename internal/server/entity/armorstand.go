@@ -224,9 +224,9 @@ func (s *ArmorStand) step(w World, riding bool) []ArmorStandEvent {
 				} else if !s.Invisible && !s.InvulnerableTo(rules.DamageTypeCampfire, false) {
 					s.igniteFor(fireTicksCampfire)
 				}
-			case rules.IsLava(w.BlockAt(x, y, z)), rules.IsLavaCauldron(w.BlockAt(x, y, z)):
+			case registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockLava, registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockLavaCauldron:
 				s.igniteFor(fireTicksLava)
-			case rules.IsPowderSnow(w.BlockAt(x, y, z)):
+			case registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockPowderSnow:
 				snows = append(snows, [3]int32{x, y, z})
 				extinguish = true
 			case rules.IsLayeredCauldron(w.BlockAt(x, y, z)):

@@ -22,15 +22,6 @@ const structureExt = ".nbt"
 // ErrInvalidID is returned for a structure id that is no valid identifier.
 var ErrInvalidID = errors.New("invalid structure id")
 
-// StructureFile returns the template file id names; ok is false when no
-// source has it. The world's generated folder comes first, then the packs in
-// layer order, the later winning. An invalid id returns ErrInvalidID.
-// vanilla: StructureTemplateManager.tryLoad
-func StructureFile(worldDir string, packs []string, id string) (data []byte, ok bool, err error) {
-	views := openViews(packs)
-	return structureFile(worldDir, views, id)
-}
-
 // packView is an opened pack with its filter section.
 type packView struct {
 	fs     fs.FS
@@ -67,13 +58,6 @@ func structureFile(worldDir string, views []packView, id string) ([]byte, bool, 
 		}
 	}
 	return nil, false, nil
-}
-
-// ListStructures returns the ids of the template files in the world's
-// generated folder and the packs, sorted and without duplicates.
-// vanilla: StructureTemplateManager.listGenerated, listTemplates
-func ListStructures(worldDir string, packs []string) []string {
-	return listStructures(worldDir, openViews(packs))
 }
 
 func listStructures(worldDir string, views []packView) []string {

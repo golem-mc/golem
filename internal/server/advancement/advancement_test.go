@@ -62,17 +62,6 @@ func TestTheVanillaTreeLaysOutEveryTab(t *testing.T) {
 	}
 }
 
-// shown flushes p and returns the IDs added.
-func shown(t *testing.T, p *Progress) map[string]bool {
-	t.Helper()
-	u, _ := p.Flush()
-	got := map[string]bool{}
-	for _, n := range u.Added {
-		got[n.ID] = true
-	}
-	return got
-}
-
 // vanilla: InventoryChangeTrigger.TriggerInstance.matches
 func TestInventoryChangedMatchesChangedStacks(t *testing.T) {
 	for _, tc := range []struct {

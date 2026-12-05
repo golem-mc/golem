@@ -154,8 +154,3 @@ func TestConduitHuntsTheCube(t *testing.T) {
 		t.Errorf("a body wholly past x=-8 is a candidate, want the box to stop there")
 	}
 }
-
-// rainStub rains on the cells it holds.
-type rainStub map[[3]int32]bool
-
-func (r rainStub) RainingAt(x, y, z int32) bool { return r[[3]int32{x, y, z}] }

@@ -145,9 +145,8 @@ func (s *Server) Close() {
 
 // conn is one management connection.
 type conn struct {
-	id   int64
-	addr string
-	ws   *WSConn
+	id int64
+	ws *WSConn
 
 	// mu guards out's closing against sends.
 	mu     sync.Mutex
@@ -164,7 +163,7 @@ func (c *conn) logf(format string, args ...any) {
 
 // serve reads and answers ws's messages, one at a time, until it closes.
 func (s *Server) serve(ws *WSConn, addr string) {
-	c := &conn{id: s.lastID.Add(1), addr: addr, ws: ws,
+	c := &conn{id: s.lastID.Add(1), ws: ws,
 		out: make(chan json.RawMessage, queueSize), written: make(chan struct{})}
 	s.mu.Lock()
 	if s.closed {

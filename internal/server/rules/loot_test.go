@@ -355,12 +355,3 @@ func beefOf(t *testing.T, drops []lootDrop, want string) int32 {
 	}
 	return 0
 }
-
-// entryTable is the one-entry, one-roll table the function tests roll.
-func entryTable(item string, functions []registry.LootFunction) registry.LootTable {
-	id, _ := registry.ItemByName(item)
-	return registry.LootTable{Pools: []registry.LootPool{{
-		Rolls:   registry.LootConstant{Value: 1},
-		Entries: []registry.LootEntry{registry.LootItemEntry{Item: id, Weight: 1, Functions: functions}},
-	}}}
-}

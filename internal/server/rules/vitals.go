@@ -110,7 +110,7 @@ func TickVitals(v *player.Vitals, effects *effect.Set, a *player.Attributes, dif
 		// bite falls the tick after stepping in. A spectator's noPhysics keeps
 		// it out; creative takes the wither though its mode refuses the bite.
 		// vanilla: WitherRoseBlock.entityInside, Entity.isAffectedByBlocks
-		if v.GameMode != protocol.GameModeSpectator && overlaps(around.Overlapped, IsWitherRose) {
+		if v.GameMode != protocol.GameModeSpectator && overlaps(around.Overlapped, registry.BlockWitherRose) {
 			if in, ok := WitherRoseEffect(difficulty, false); ok {
 				if change, added := AddEffect(v, effects, in); added {
 					changes = append(changes, change)
@@ -125,7 +125,7 @@ func TickVitals(v *player.Vitals, effects *effect.Set, a *player.Attributes, dif
 	// the counter, so a spectator sees no frost. The bite lands after the
 	// blocks, as in aiStep.
 	// vanilla: InsideBlockEffectType.FREEZE, LivingEntity.aiStep
-	freezeHurts := TickFreeze(v, overlaps(around.Overlapped, IsPowderSnow), !around.FreezeImmune)
+	freezeHurts := TickFreeze(v, overlaps(around.Overlapped, registry.BlockPowderSnow), !around.FreezeImmune)
 	if !invulnerable {
 		hurts = append(hurts, freezeHurts...)
 	}
@@ -315,12 +315,6 @@ func FallOn(state uint16) FallEffect {
 	return plain
 }
 
-// IsHoneyBlock reports whether a block state is a honey block, whose landing
-// plays the slide sound and the slide event beside the fall's own.
-func IsHoneyBlock(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockHoneyBlock
-}
-
 // The honey block's slide numbers.
 // vanilla: HoneyBlock.SLIDE_STARTS_WHEN_VERTICAL_SPEED_IS_AT_LEAST,
 // MIN_FALL_SPEED_TO_BE_CONSIDERED_SLIDING, THROTTLE_SLIDE_SPEED_TO
@@ -416,7 +410,7 @@ func PowderFallSound(fall float64, kind FallKind) (registry.Sound, bool) {
 // fallDistance is not swept.
 // vanilla: Entity.move, ClipContext.Block.FALLDAMAGE_RESETTING,
 // ClipContext.Fluid.WATER
-func FallResetSweep(w BlockAt, fallDistance float64, was, now player.Position, isPlayer, netherPortalInstant bool) bool {
+func FallResetSweep(w BlockReader, fallDistance float64, was, now player.Position, isPlayer, netherPortalInstant bool) bool {
 	if fallDistance == 0 {
 		return false
 	}
@@ -513,7 +507,7 @@ func ResetImpulse(v *player.Vitals) {
 
 func TrackMovement(v *player.Vitals, resetFallEffect bool, was, now player.Position, flying, sprinting bool, water Water, swimming, climbing, swept bool, safeFallDistance, fallDamageMultiplier float64, landing Landing) (float64, float64) {
 	dy := now.Y - was.Y
-	stuck := IsPowderSnow(landing.Feet) || overlaps(landing.Overlapped, IsStuckIn)
+	stuck := registry.BlockOf(landing.Feet) == registry.BlockPowderSnow || overlaps(landing.Overlapped, registry.BlockCobweb, registry.BlockSweetBerryBush)
 	// vanilla: ServerGamePacketListenerImpl.handleMovePlayer (hasLandedInLiquid
 	// for water; the caller adds lava, fall flying and the spin attack) and
 	// Player.makeStuckInBlock

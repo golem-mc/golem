@@ -38,7 +38,7 @@ func benchTickLocationAdvancements(b *testing.B, age int) {
 
 func BenchmarkAdvancementRewardFunction(b *testing.B) {
 	s, _ := newCommandBenchServer(b, 0)
-	b.Cleanup(func() { advancement.ApplyPack(nil) })
+	b.Cleanup(func() { advancement.ApplyPackHiding(nil, nil) })
 	root := filepath.Join(b.TempDir(), "pack")
 	for f, body := range map[string]string{
 		"pack.mcmeta":                      `{"pack":{"description":"b"}}`,

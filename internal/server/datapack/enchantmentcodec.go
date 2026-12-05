@@ -17,18 +17,6 @@ type enchantmentDecoder struct {
 	refDepth   int
 }
 
-// DecodeEnchantment reads one data/<ns>/enchantment file into the tree the
-// server evaluates, the runtime twin of tools/gen's enchantments generator.
-// A component, effect or condition the tree cannot represent is left out and
-// named in dropped; input vanilla's codec rejects (a missing required field, a
-// retired block state provider type) is an error, and a whole file the tree
-// cannot represent is an error wrapping ErrUnsupported. An omitted weight,
-// cost or anvil_cost reads as 1, 0 and 1: vanilla refuses such a file.
-// vanilla: Enchantment.DIRECT_CODEC
-func DecodeEnchantment(id string, data []byte) (registry.EnchantmentDef, []string, error) {
-	return DecodeEnchantmentWith(id, data, nil)
-}
-
 // DecodeEnchantmentWith is DecodeEnchantment with the data pack's predicate
 // files, which a "minecraft:reference" requirement names: predicates returns
 // a predicate's JSON by qualified name.

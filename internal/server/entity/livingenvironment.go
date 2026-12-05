@@ -9,7 +9,7 @@ import (
 )
 
 func livingHotFloorContact(state uint16, careful bool, gear func() []rules.EnchPiece, hurt func(float64, registry.DamageType)) {
-	if rules.IsHotFloor(state) && !careful &&
+	if registry.BlockOf(state) == registry.BlockMagmaBlock && !careful &&
 		!rules.ImmuneToDamage(gear(), &rules.EnchContext{DamageType: rules.DamageTypeHotFloor, Direct: true}) {
 		hurt(1, rules.DamageTypeHotFloor)
 	}
@@ -18,7 +18,7 @@ func livingHotFloorContact(state uint16, careful bool, gear func() []rules.EnchP
 func livingCactusContact(w World, box AABB, scan *contactScan, hurt func(float64, registry.DamageType)) {
 	if scan.touches(w, box, contactCactus) {
 		box.insideCells(func(x, y, z int32) {
-			if rules.IsCactus(w.BlockAt(x, y, z)) {
+			if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockCactus {
 				hurt(float64(cactusDamage), rules.DamageTypeCactus)
 			}
 		})
@@ -28,7 +28,7 @@ func livingCactusContact(w World, box AABB, scan *contactScan, hurt func(float64
 func livingBerryBushContact(w World, box AABB, scan *contactScan, dx, dz float64, hurt func(float64, registry.DamageType)) {
 	if rules.BerryBushMoving(dx, dz) && scan.touches(w, box, contactBerryBush) {
 		box.insideCells(func(x, y, z int32) {
-			if state := w.BlockAt(x, y, z); rules.IsSweetBerryBush(state) && rules.BerryBushBears(state) {
+			if state := w.BlockAt(x, y, z); registry.BlockOf(state) == registry.BlockSweetBerryBush && rules.BerryBushBears(state) {
 				hurt(1, rules.DamageTypeSweetBerryBush)
 			}
 		})
@@ -57,7 +57,7 @@ func livingFireContact(w World, box AABB, fire *int, ignite func(ticks int, x, y
 			return
 		}
 		damage := fireBlockDamage
-		if rules.IsSoulFire(state) {
+		if registry.BlockOf(state) == registry.BlockSoulFire {
 			damage = soulFireDamage
 		}
 		if !ignited {
@@ -75,7 +75,7 @@ func livingLavaContact(w World, box AABB, inLava bool, ignite func(ticks int, x,
 	found := false
 	box.insideCells(func(x, y, z int32) {
 		state := w.BlockAt(x, y, z)
-		if rules.IsLava(state) || rules.IsLavaCauldron(state) {
+		if registry.BlockOf(state) == registry.BlockLava || registry.BlockOf(state) == registry.BlockLavaCauldron {
 			inLava = true
 			if !found {
 				lx, ly, lz, found = x, y, z, true

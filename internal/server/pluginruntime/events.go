@@ -609,6 +609,3 @@ func flatType(t reflect.Type) bool {
 func CloneText(t plugin.Text) plugin.Text {
 	return clonePluginValue(reflect.ValueOf(t)).Interface().(plugin.Text)
 }
-
-// HookEventTypes lists the event type of every hook, for a test that listens to all of them.
-func HookEventTypes() []reflect.Type { return pluginHookTypes[:] }

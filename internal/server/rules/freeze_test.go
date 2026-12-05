@@ -4,23 +4,12 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/registry"
 )
 
 // The freeze's own arithmetic, where the wire cannot reach: the frozen
 // counter's way up in the powder snow, its way down out of it, the hurts of
 // the fully frozen body, and the wearables and the rule that hold it all
 // off.
-
-// freezeWearableOf is the piece of equipment named, as a worn stack.
-func freezeWearableOf(t *testing.T, name string) protocol.ItemStack {
-	t.Helper()
-	id, ok := registry.ItemID(name)
-	if !ok {
-		t.Fatalf("the item registry has no %s", name)
-	}
-	return protocol.ItemStack{ItemID: id, Count: 1}
-}
 
 // TestPowderSnowCountsAndThaws runs the counter's two ways: a tick up a
 // tick while the body stands in the snow, stopping at the full freeze, two

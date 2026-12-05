@@ -181,7 +181,7 @@ func spawnBlockDangerous(t MobType, state uint16) bool {
 
 func originalSpawnPositionOk(w SpawnWorld, t MobType, x, y, z int32) bool {
 	if t == TypeStrider {
-		return rules.IsLava(w.BlockAt(x, y, z))
+		return registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockLava
 	}
 	return unrestrictedPlacement(t) || spawnPositionOk(w, t, x, y, z)
 }

@@ -55,7 +55,7 @@ type EnchContext struct {
 	// position predicates read; a nil Body fails every entity_properties on
 	// "this" that asks after movement, ground contact or age.
 	Body  *LootEntity
-	World BlockAt
+	World BlockReader
 	// Place, when set, reads the weather, sky and block a location
 	// condition tests each time one asks: at the origin, or at "this"'s
 	// current position when this is set. Nil tests Thundering, CanSeeSky
@@ -368,17 +368,6 @@ func enchValueEffects(list []registry.EnchConditional, level int32, rng *rand.Ra
 		value = enchProcessValue(conditional.Effect, level, rng, value)
 	}
 	return value
-}
-
-// EnchantmentLevel is the level at which one named enchantment runs on a
-// stack, zero where the stack does not carry it.
-func EnchantmentLevel(stack protocol.ItemStack, name string) int32 {
-	for _, ench := range enchantsOn(stack) {
-		if ench.def.Name == name {
-			return ench.level
-		}
-	}
-	return 0
 }
 
 // EnchantedDamage runs the weapon's damage effects over damage, which is the
@@ -741,17 +730,6 @@ func (a PostAttackAction) Retaliation(rng *rand.Rand) Retaliation {
 		r.DamageType = hit.DamageType
 	}
 	return r
-}
-
-// PostAttackRetaliations reads victim equipment damage targeting the attacker.
-func PostAttackRetaliations(pieces []EnchPiece, ctx *EnchContext, rng *rand.Rand) []Retaliation {
-	var out []Retaliation
-	for _, a := range PostAttackEffects(protocol.ItemStack{}, pieces, ctx, rng) {
-		if a.Target == "attacker" && a.Effect.DamageEntity != nil {
-			out = append(out, a.Retaliation(rng))
-		}
-	}
-	return out
 }
 
 // enchRollBetween rolls a point between the two ends in the float the Java

@@ -59,7 +59,3 @@ func TestTheEnchantingItemSlotHoldsASingleItem(t *testing.T) {
 		t.Errorf("the item slot = %+v, want it empty", view.Menu[0])
 	}
 }
-
-// The window slot the hotbar sits at in a container window: the table's
-// two own slots ahead of the main twenty-seven, so it starts at 29.
-const enchantHotbarSlot = 2 + (player.HotbarSlot - player.MainSlot)

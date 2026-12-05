@@ -5,14 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// FillLoot rolls a container table into the empty slots, leaving the
-// container alone for an unknown table (reported false). Stacks beyond the
-// free slots are lost. rng serves the roll, the splits and both shuffles.
-// vanilla: LootTable.fill
-func FillLoot(name string, ctx *LootContext, rng LootRand, slots []protocol.ItemStack) bool {
-	return FillLootReviewed(name, ctx, rng, slots, nil)
-}
-
 // FillLootReviewed is FillLoot with review seeing the rolled stacks before
 // they are split and placed; it returns the stacks to place, none to place
 // nothing, the table still counting as rolled.

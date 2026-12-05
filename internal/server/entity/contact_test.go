@@ -57,12 +57,12 @@ func TestContactTableMatchesRules(t *testing.T) {
 			is   bool
 		}{
 			{"fire", contactFire, campfire || rules.IsFire(s)},
-			{"cactus", contactCactus, rules.IsCactus(s)},
-			{"berry bush", contactBerryBush, rules.IsSweetBerryBush(s)},
-			{"lava cauldron", contactLavaCauldron, rules.IsLavaCauldron(s)},
-			{"powder snow", contactPowderSnow, rules.IsPowderSnow(s)},
+			{"cactus", contactCactus, registry.BlockOf(s) == registry.BlockCactus},
+			{"berry bush", contactBerryBush, registry.BlockOf(s) == registry.BlockSweetBerryBush},
+			{"lava cauldron", contactLavaCauldron, registry.BlockOf(s) == registry.BlockLavaCauldron},
+			{"powder snow", contactPowderSnow, registry.BlockOf(s) == registry.BlockPowderSnow},
 			{"layered cauldron", contactLayeredCauldron, rules.IsLayeredCauldron(s)},
-			{"wither rose", contactWitherRose, rules.IsWitherRose(s)},
+			{"wither rose", contactWitherRose, registry.BlockOf(s) == registry.BlockWitherRose},
 			{"eyeblossom", contactEyeblossom, registry.BlockOf(s) == registry.BlockOpenEyeblossom},
 			{"crop", contactCrop, rules.IsTrampledCrop(s)},
 			{"bubble column", contactBubbleColumn, column},

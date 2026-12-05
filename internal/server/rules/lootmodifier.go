@@ -32,13 +32,6 @@ var customDataCopy CustomDataCopy
 // SetCustomDataCopy installs the operations of copy_custom_data.
 func SetCustomDataCopy(c CustomDataCopy) { customDataCopy = c }
 
-// ApplyItemModifier runs an item modifier over a stack, with the dice the
-// whole run shares, and caps the result at the item's stack size.
-// vanilla: ItemCommands.applyModifier
-func ApplyItemModifier(fn registry.LootFunction, stack protocol.ItemStack, rng LootRand, patch ComponentPatch) protocol.ItemStack {
-	return ApplyItemModifierIn(fn, stack, rng, patch, nil)
-}
-
 // ApplyItemModifierIn is ApplyItemModifier under a roll context, whose hooks
 // the functions that read the world use; nil is an empty one.
 func ApplyItemModifierIn(fn registry.LootFunction, stack protocol.ItemStack, rng LootRand, patch ComponentPatch, ctx *LootContext) protocol.ItemStack {

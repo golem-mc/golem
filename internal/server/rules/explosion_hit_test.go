@@ -25,13 +25,3 @@ func TestAnExplosionPushesAllButSpectatorsAndCreativeFliers(t *testing.T) {
 		}
 	}
 }
-
-// cellWorld holds one block at (5, 64, 5) over air.
-type cellWorld uint16
-
-func (c cellWorld) BlockAt(x, y, z int32) uint16 {
-	if x == 5 && y == 64 && z == 5 {
-		return uint16(c)
-	}
-	return 0
-}

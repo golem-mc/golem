@@ -7,16 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-type storedComponentSource struct {
-	forkSource
-	storage nbt.Compound
-}
-
-func (*storedComponentSource) SelfEntity() Entity { return nil }
-func (s *storedComponentSource) ReadCommandStorage(_ string, fn func(nbt.CompoundTag)) {
-	fn(s.storage)
-}
-
 // TestResolveComponentFoldsNestedLists keeps the first component's style and
 // siblings while adding the remaining elements of each list.
 func TestResolveComponentFoldsNestedLists(t *testing.T) {

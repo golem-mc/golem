@@ -67,11 +67,3 @@ func TestCompileFunctionSpellsTheParseFailure(t *testing.T) {
 		}
 	}
 }
-
-// infoSource is a Source that records what is logged through Info.
-type infoSource struct {
-	Source
-	infos []string
-}
-
-func (s *infoSource) Info(msg string, _ ...any) { s.infos = append(s.infos, msg) }

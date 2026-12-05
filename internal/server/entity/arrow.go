@@ -477,7 +477,7 @@ func (a *Arrow) insideBlocks(w World, fx, fy, fz float64, events []ArrowEvent) [
 		if !a.InGround {
 			a.VY, _ = projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, a.VY, false, &bubbles)
 		}
-		snow, cauldron := rules.IsPowderSnow(state), rules.IsLayeredCauldron(state)
+		snow, cauldron := registry.BlockOf(state) == registry.BlockPowderSnow, rules.IsLayeredCauldron(state)
 		fire := rules.IsFire(state)
 		fluid := fluidNone
 		if !fire && !snow && !cauldron {
