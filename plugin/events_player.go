@@ -2,7 +2,7 @@ package plugin
 
 import "net"
 
-// PlayerPreLoginEvent fires once a connecting player's identity is known.
+// PlayerPreLoginEvent fires once a connecting player's identity is known, on the connection's goroutine: the place for slow checks.
 type PlayerPreLoginEvent struct {
 	Base
 	Profile Profile

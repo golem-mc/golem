@@ -324,7 +324,7 @@ type WorldBorder interface {
 	Contains(pos Vec3) bool
 }
 
-// Generator generates a world's chunks in place of vanilla's: a plugin's own terrain.
+// Generator generates a world's chunks in place of vanilla's: a plugin's own terrain. It runs on the generation workers and must be safe for concurrent use.
 type Generator interface {
 	// Generate fills a new chunk's blocks and biomes.
 	Generate(c ChunkWriter, rng Random)

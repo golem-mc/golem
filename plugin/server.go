@@ -9,9 +9,9 @@ import (
 
 // Server is one plugin's handle on the server.
 type Server interface {
-	// Logger logs with the plugin's name attached.
+	// Logger logs with the plugin's name attached. Safe from any goroutine.
 	Logger() *Logger
-	// DataDir answers plugins/<name>, created on first use, for the plugin's own files.
+	// DataDir answers plugins/<name>, created on first use, for the plugin's own files. Safe from any goroutine.
 	DataDir() string
 	// Name answers the plugin's registered name.
 	Name() string
@@ -36,7 +36,7 @@ type Server interface {
 	// Stop saves and stops the server, as /stop does.
 	Stop()
 
-	// Players answers the players in the game.
+	// Players answers the players in the game. Safe from any goroutine.
 	Players() []Player
 	// Player answers the online player with this UUID.
 	Player(id UUID) (Player, bool)
@@ -44,7 +44,7 @@ type Server interface {
 	PlayerNamed(name string) (Player, bool)
 	// OfflinePlayer answers a player who has played on the server, online or not.
 	OfflinePlayer(id UUID) (OfflinePlayer, bool)
-	// OfflinePlayers answers every player who has played on the server, online or not.
+	// OfflinePlayers answers every player who has played on the server, online or not; reads the directory, safe from any goroutine, call it off the tick on a large server.
 	OfflinePlayers() []OfflinePlayer
 	// OfflinePlayerNamed answers a player who has played on the server by name.
 	OfflinePlayerNamed(name string) (OfflinePlayer, bool)
@@ -188,7 +188,7 @@ type ListenerChange struct {
 	After    bool
 }
 
-// Scheduler runs a plugin's tasks.
+// Scheduler runs a plugin's tasks. Safe from any goroutine.
 type Scheduler interface {
 	// RunTask runs fn on the tick goroutine at the start of the next tick, before the worlds tick.
 	RunTask(fn func()) Task
@@ -202,7 +202,7 @@ type Scheduler interface {
 	RunAsyncLater(d time.Duration, fn func()) Task
 	// RunAsyncTimer runs fn on another goroutine after delay, then every period.
 	RunAsyncTimer(delay, period time.Duration, fn func()) Task
-	// OnTick reports whether the caller runs on the tick goroutine.
+	// OnTick reports whether the caller runs on the tick goroutine. Safe from any goroutine.
 	OnTick() bool
 }
 

@@ -28,7 +28,7 @@ const (
 	RemoveDiscard
 )
 
-// EntityDamageEvent fires when a player or mob is hurt, and when an item entity.
+// EntityDamageEvent fires when a player or mob is hurt, and when an item entity, item frame or end crystal is hurt.
 type EntityDamageEvent struct {
 	Cancellable
 	Entity Entity

@@ -2,7 +2,7 @@ package plugin
 
 import "reflect"
 
-// Event is an event a plugin can listen to: a pointer to one of this package's *Event structs.
+// Event is a pointer to one of this package's *Event structs; it fires on the tick goroutine unless its doc says otherwise.
 type Event interface{ event() }
 
 // Base is embedded in every event.
