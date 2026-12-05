@@ -89,7 +89,6 @@ type advCriterion struct {
 	effects               []string
 	uniqueMin, uniqueMax  int
 	count                 int
-	minY                  *float64
 	levelMin, levelMax    int
 	unmodelled            bool
 	lootTable             string
@@ -98,7 +97,7 @@ type advCriterion struct {
 	bees                  int
 	distance              advDistance
 	startY, playerY       advRange
-	signal, fires         advRange
+	signal                advRange
 	occupied, full, empty advRange
 }
 
@@ -574,21 +573,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		if !keysWithin(conditions, "player") {
 			unknown("villager_trade conditions")
 		}
-		if conditions.has("player") {
-			player := conditions.list("player")
-			predicate := obj{}
-			if len(player) == 1 {
-				predicate = asObj(asObj(player[0], "a player condition").field("predicate"), "a predicate")
-			}
-			position := asObjOr(asObjOr(predicate["minecraft:location"])["position"])
-			y := asObjOr(position["y"])
-			if keysAre(predicate, "minecraft:location") && keysAre(position, "y") && keysAre(y, "min") {
-				v := y.num("min")
-				c.minY = &v
-			} else {
-				c.unmodelled = true
-			}
-		}
+		r.lootContexts(where, conditions, &c, "player")
 	case "minecraft:construct_beacon":
 		if !keysWithin(conditions, "level") {
 			unknown("construct_beacon conditions")
@@ -743,21 +728,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		if conditions.has("signal_strength") {
 			c.signal = doubleRange(where, "signal strength", conditions["signal_strength"])
 		}
-		c.unmodelled = conditions.has("player")
-		if conditions.has("projectile") {
-			list := conditions.list("projectile")
-			var first obj
-			if len(list) == 1 {
-				first = asObjOr(list[0])
-			}
-			predicate := asObjOr(first["predicate"])
-			if keysAre(first, "condition", "entity", "predicate") && first["condition"] == "minecraft:entity_properties" &&
-				first["entity"] == "this" && keysAre(predicate, "minecraft:distance") {
-				c.distance = distanceOf(where, predicate["minecraft:distance"])
-			} else {
-				c.unmodelled = true
-			}
-		}
+		r.lootContexts(where, conditions, &c, "player", "projectile")
 	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava":
 		if !keysWithin(conditions, "player", "item", "durability", "delta", "distance") {
 			unknown(trigger + " conditions")
@@ -1042,9 +1013,6 @@ var Advancements = []Advancement{
 			if c.count != 0 {
 				fields = append(fields, fmt.Sprintf("Count: %d", c.count))
 			}
-			if c.minY != nil {
-				fields = append(fields, "MinY: "+gogen.Float(*c.minY)+", HasMinY: true")
-			}
 			if c.levelMin != 0 {
 				fields = append(fields, fmt.Sprintf("LevelMin: %d", c.levelMin))
 			}
@@ -1077,9 +1045,6 @@ var Advancements = []Advancement{
 			}
 			if r := goRange(c.signal); r != "" {
 				fields = append(fields, "Signal: "+r)
-			}
-			if r := goRange(c.fires); r != "" {
-				fields = append(fields, "Fires: "+r)
 			}
 			for _, b := range []struct {
 				name  string
@@ -1132,26 +1097,7 @@ func (r advancementReader) lightningStrike(where string, c *advCriterion, condit
 	if !keysWithin(conditions, "player", "lightning", "bystander") {
 		unknown("lightning_strike conditions")
 	}
-	c.unmodelled = conditions.has("player")
-	if conditions.has("lightning") {
-		list := conditions.list("lightning")
-		var first obj
-		if len(list) == 1 {
-			first = asObjOr(list[0])
-		}
-		predicate := asObjOr(first["predicate"])
-		specific := asObjOr(predicate["minecraft:type_specific/lightning"])
-		if !keysAre(first, "condition", "entity", "predicate") || first["condition"] != "minecraft:entity_properties" ||
-			first["entity"] != "this" || !keysWithin(predicate, "minecraft:distance", "minecraft:type_specific/lightning") ||
-			!keysWithin(specific, "blocks_set_on_fire") {
-			c.unmodelled = true
-		} else {
-			c.distance = distanceOf(where, predicate["minecraft:distance"])
-			if specific.has("blocks_set_on_fire") {
-				c.fires = doubleRange(where, "blocks set on fire", specific["blocks_set_on_fire"])
-			}
-		}
-	}
+	r.lootContexts(where, conditions, c, "player", "lightning")
 	if conditions.has("bystander") {
 		c.victims = append(c.victims, r.loot.conditions(conditions.list("bystander"), where))
 	}

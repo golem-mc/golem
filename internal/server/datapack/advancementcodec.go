@@ -609,7 +609,11 @@ func advLootKeys(trigger string) []string {
 	case "minecraft:fall_after_explosion":
 		return []string{"player", "cause"}
 	case "minecraft:lightning_strike":
-		return []string{"player", "bystander"}
+		return []string{"player", "lightning", "bystander"}
+	case "minecraft:villager_trade":
+		return []string{"player"}
+	case "minecraft:target_hit":
+		return []string{"player", "projectile"}
 	}
 	return nil
 }
@@ -745,10 +749,7 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		c.Unmodelled = player
 		decoder.advLocations(list(conditions["location"], "location"), c)
 	case "minecraft:villager_trade":
-		only("player")
-		if _, ok := conditions["player"]; ok {
-			advVillagerPlayer(c, conditions)
-		}
+		only()
 	case "minecraft:construct_beacon":
 		only("level")
 		if v, ok := conditions["level"]; ok {
@@ -792,7 +793,10 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		only("item")
 		decoder.advSetTestedItem(c, conditions, "item")
 	case "minecraft:target_hit":
-		advTargetHit(c, conditions)
+		only("signal_strength")
+		if v, ok := conditions["signal_strength"]; ok {
+			c.Signal = advDoubleRange("signal strength", v)
+		}
 	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava":
 		decoder.advRiding(c, conditions)
 	case "minecraft:enter_block":
@@ -806,7 +810,7 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		c.Unmodelled = c.Unmodelled || !ok
 		c.Where = []registry.AdvancementCondition{cond}
 	case "minecraft:lightning_strike":
-		advLightningStrike(c, conditions)
+		only()
 	case "minecraft:player_generates_container_loot":
 		only("loot_table", "loot_tables")
 		c.LootTable = advRequiredName(c, conditions, "loot_table", "loot_tables")
@@ -890,21 +894,6 @@ func (decoder ResourceDecoder) advLocationTrigger(c *registry.AdvancementCriteri
 				fail("unknown structure %s", id)
 			}
 		}
-	}
-}
-
-func advVillagerPlayer(c *registry.AdvancementCriterion, conditions obj) {
-	player := list(conditions["player"], "player")
-	var predicate obj
-	if len(player) == 1 {
-		predicate = asObjOr(asObjOr(player[0])["predicate"])
-	}
-	position := asObjOr(asObjOr(predicate["minecraft:location"])["position"])
-	y := asObjOr(position["y"])
-	if lo, ok := num(y["min"]); keysAre(predicate, "minecraft:location") && keysAre(position, "y") && keysAre(y, "min") && ok {
-		c.MinY, c.HasMinY = lo, true
-	} else {
-		c.Unmodelled = true
 	}
 }
 
@@ -1031,50 +1020,6 @@ func advSilkLikeEnchantment(item obj) (string, bool) {
 		return "", false
 	}
 	return registry.Qualify(id), true
-}
-
-func advLightningStrike(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "lightning")
-	if v, has := conditions["lightning"]; has {
-		l, _ := v.([]any)
-		var first obj
-		if len(l) == 1 {
-			first = asObjOr(l[0])
-		}
-		predicate := asObjOr(first["predicate"])
-		specific := asObjOr(predicate["minecraft:type_specific/lightning"])
-		if !advThisProperties(first) || !keysWithin(predicate, "minecraft:distance", "minecraft:type_specific/lightning") ||
-			!keysWithin(specific, "blocks_set_on_fire") {
-			c.Unmodelled = true
-		} else {
-			advDistance(c, asObjOr(predicate["minecraft:distance"]))
-			if fires, has := specific["blocks_set_on_fire"]; has {
-				c.Fires = advDoubleRange("blocks set on fire", fires)
-			}
-		}
-	}
-}
-
-func advTargetHit(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "signal_strength", "projectile")
-	if v, ok := conditions["signal_strength"]; ok {
-		c.Signal = advDoubleRange("signal strength", v)
-	}
-	v, ok := conditions["projectile"]
-	if !ok {
-		return
-	}
-	l, _ := v.([]any)
-	var first obj
-	if len(l) == 1 {
-		first = asObjOr(l[0])
-	}
-	predicate := asObjOr(first["predicate"])
-	if !advThisProperties(first) || !keysAre(predicate, "minecraft:distance") {
-		c.Unmodelled = true
-		return
-	}
-	advDistance(c, asObjOr(predicate["minecraft:distance"]))
 }
 
 func advBrewedPotion(c *registry.AdvancementCriterion, v any) {

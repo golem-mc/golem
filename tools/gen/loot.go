@@ -254,10 +254,29 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 	}
 	if p.has("minecraft:location") {
 		location := asObj(p["minecraft:location"], "a location predicate")
-		if !keysAre(location, "dimension") {
+		if !keysWithin(location, "dimension", "position") {
 			fail("%s: location predicate %v is one the reading does not know", where, map[string]any(location))
 		}
-		fields = append(fields, "Location: &LootLocationCheck{Dimension: "+gogen.Quote(lootQualified(location.str("dimension")))+"}")
+		var checks []string
+		if location.has("dimension") {
+			checks = append(checks, "Dimension: "+gogen.Quote(lootQualified(location.str("dimension"))))
+		}
+		if location.has("position") {
+			position := asObj(location["position"], "a position predicate")
+			if !keysWithin(position, "x", "y", "z") {
+				fail("%s: position predicate %v is one the reading does not know", where, map[string]any(position))
+			}
+			var axes []string
+			for _, axis := range []string{"x", "y", "z"} {
+				bound := "{}"
+				if position.has(axis) {
+					bound = goRange(doubleRange(where, axis, position[axis]))
+				}
+				axes = append(axes, bound)
+			}
+			checks = append(checks, "Position: &[3]AdvancementRange{"+strings.Join(axes, ", ")+"}")
+		}
+		fields = append(fields, "Location: &LootLocationCheck{"+strings.Join(checks, ", ")+"}")
 	}
 	if p.has("minecraft:distance") {
 		fields = append(fields, "Distance: &"+goDistance(distanceOf(where, p["minecraft:distance"])))
@@ -305,6 +324,21 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 			fail("%s: fishing hook predicate %v is one the reading does not know", where, map[string]any(hook))
 		}
 		fields = append(fields, fmt.Sprintf("FishingHook: &LootFishingHookPredicate{InOpenWater: lootBool(%s)}", lootBool(hook["in_open_water"])))
+	}
+	if p.has("minecraft:type_specific/lightning") {
+		bolt := asObj(p["minecraft:type_specific/lightning"], "a lightning predicate")
+		if !keysAre(bolt, "blocks_set_on_fire") {
+			fail("%s: lightning predicate %v is one the reading does not know", where, map[string]any(bolt))
+		}
+		fired := doubleRange(where, "blocks set on fire", bolt["blocks_set_on_fire"])
+		var parts []string
+		if fired.min != nil {
+			parts = append(parts, "FiredMin: new("+gogen.Float(*fired.min)+")")
+		}
+		if fired.max != nil {
+			parts = append(parts, "FiredMax: new("+gogen.Float(*fired.max)+")")
+		}
+		fields = append(fields, "Lightning: &LootLightningPredicate{"+strings.Join(parts, ", ")+"}")
 	}
 	if p.has("minecraft:type_specific/cube_mob") {
 		cube := asObj(p["minecraft:type_specific/cube_mob"], "a cube mob predicate")
@@ -367,7 +401,7 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 	}
 	if !keysWithin(p, "minecraft:flags", "minecraft:vehicle", "minecraft:components", "minecraft:type_specific/sheep", "minecraft:location", "minecraft:distance",
 		"minecraft:type_specific/cube_mob", "minecraft:type_specific/raider", "minecraft:type_specific/player", "minecraft:passenger", "minecraft:entity_type", "minecraft:equipment",
-		"minecraft:periodic_tick", "minecraft:movement", "minecraft:movement_affected_by", "minecraft:type_specific/fishing_hook") {
+		"minecraft:periodic_tick", "minecraft:movement", "minecraft:movement_affected_by", "minecraft:type_specific/fishing_hook", "minecraft:type_specific/lightning") {
 		fail("%s: entity predicate keys %v are ones the reading does not know", where, sortedKeys(p))
 	}
 	return "LootEntityPredicate{" + strings.Join(fields, ", ") + "}"

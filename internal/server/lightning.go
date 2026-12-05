@@ -305,7 +305,7 @@ func (s *Server) boltAdvancements(it *boltEffect) {
 			continue
 		}
 		if progress := c.advancements.Load(); progress != nil {
-			progress.LightningStrike(point(pos), [3]float64{b.x, b.y, b.z}, it.fires, bystanders, now)
+			progress.LightningStrike([3]float64{b.x, b.y, b.z}, it.fires, bystanders, now)
 		}
 	}
 }

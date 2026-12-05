@@ -534,10 +534,8 @@ func (p *Progress) ShotCrossbow(item protocol.ItemStack, at time.Time) bool {
 	})
 }
 
-func (p *Progress) VillagerTrade(playerY float64, at time.Time) bool {
-	return p.trigger(TriggerVillagerTrade, at, func(c *registry.AdvancementCriterion) bool {
-		return !c.HasMinY || playerY >= c.MinY
-	})
+func (p *Progress) VillagerTrade(at time.Time) bool {
+	return p.trigger(TriggerVillagerTrade, at, func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) CuredZombieVillager(subj *Subjects, at time.Time) bool {
@@ -659,10 +657,13 @@ func (p *Progress) FallAfterExplosion(impact, now [3]float64, cause string, at t
 	})
 }
 
-func (p *Progress) LightningStrike(pos, bolt [3]float64, fires int, bystanders []string, at time.Time) bool {
-	return p.triggerWith(TriggerLightningStrike, at, &Subjects{Victims: typesOnly(bystanders)}, func(c *registry.AdvancementCriterion) bool {
-		return c.Fires.Matches(float64(fires)) && apart(c.Distance, pos, bolt)
-	})
+func (p *Progress) LightningStrike(bolt [3]float64, fires int, bystanders []string, at time.Time) bool {
+	strike := func() rules.LootEntity {
+		return rules.LootEntity{Type: "minecraft:lightning_bolt", Lightning: &rules.LootLightning{BlocksSetOnFire: fires},
+			Place: &rules.LootPlace{X: bolt[0], Y: bolt[1], Z: bolt[2]}}
+	}
+	subj := &Subjects{By: map[string]func() rules.LootEntity{"lightning": strike}, Victims: typesOnly(bystanders)}
+	return p.triggerWith(TriggerLightningStrike, at, subj, func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) EnterBlock(at Blocks, when time.Time) bool {
@@ -692,10 +693,12 @@ func (p *Progress) EntityHurtPlayer(b Blow, at time.Time) bool {
 	return p.triggerWith(TriggerEntityHurtPlayer, at, &Subjects{Blow: &b}, func(*registry.AdvancementCriterion) bool { return true })
 }
 
-func (p *Progress) TargetHit(signal int32, from, hit [3]float64, at time.Time) bool {
-	return p.trigger(TriggerTargetHit, at, func(c *registry.AdvancementCriterion) bool {
-		return c.Signal.Matches(float64(signal)) && apart(c.Distance, from, hit)
-	})
+func (p *Progress) TargetHit(signal int32, hit [3]float64, at time.Time) bool {
+	projectile := func() rules.LootEntity {
+		return rules.LootEntity{Place: &rules.LootPlace{X: hit[0], Y: hit[1], Z: hit[2]}}
+	}
+	subj := &Subjects{By: map[string]func() rules.LootEntity{"projectile": projectile}}
+	return p.triggerWith(TriggerTargetHit, at, subj, func(c *registry.AdvancementCriterion) bool { return c.Signal.Matches(float64(signal)) })
 }
 
 func (p *Progress) StartedRiding(at time.Time) bool {
