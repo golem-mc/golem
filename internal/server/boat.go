@@ -430,7 +430,6 @@ func (s *Server) tickBoats() {
 		if !playerFirst && bodyIdx[it.w] != nil && len(bodyIdx[it.w].cands) > 0 && it.boat.CanTakePassenger(len(it.passengers), capacity) {
 			took := 0
 			wb := bodyIdx[it.w]
-			boatTeam, boatRule := teams.of(it.uuid)
 			pick := entity.NewAABB(it.boat.X-entity.BoatHalfWidth-0.2, it.boat.Y+0.01, it.boat.Z-entity.BoatHalfWidth-0.2,
 				it.boat.X+entity.BoatHalfWidth+0.2, it.boat.Y+entity.BoatHeight-0.01, it.boat.Z+entity.BoatHalfWidth+0.2)
 			wb.candGrid.Query(pick, func(i int32) {
@@ -441,11 +440,8 @@ func (s *Server) tickBoats() {
 				if slices.Contains(boarded, cand.ent) {
 					return // this tick gave it another hull's seat
 				}
-				if candTeam, candRule := teams.of(cand.ent.uuid); !entity.PushableBy(boatTeam, boatRule, candTeam, candRule) {
-					return
-				}
 				if !entity.BoatPushTouches(cand.x, cand.y, cand.z, cand.width, cand.height,
-					it.boat.X, it.boat.Y, it.boat.Z) {
+					it.boat.X, it.boat.Y, it.boat.Z) || !teams.pushable(it.uuid, cand.ent.uuid) {
 					return
 				}
 				it.passengers = append(it.passengers, &boatPassenger{ent: cand.ent})
