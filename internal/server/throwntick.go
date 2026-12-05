@@ -206,7 +206,7 @@ func (s *Server) crossThrownPortalsLocked(fx *thrownEffects, gate entityGate) {
 			thrownTracker.unfile(it)
 			continue
 		}
-		if !it.riding() && thrownTracker.portalStep(s, gate, it, projectileCooldownTicks, &fx.gateways, &fx.travels) {
+		if thrownTracker.portalStep(s, gate, it, projectileCooldownTicks, &fx.gateways, &fx.travels) {
 			continue
 		}
 		portalAlive = append(portalAlive, it)

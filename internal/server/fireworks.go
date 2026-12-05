@@ -506,7 +506,7 @@ func (s *Server) tickFireworks() {
 	var travels []portalTravel[*fireworkEntity]
 	portalAlive := s.fireworks[:0]
 	for _, it := range s.fireworks {
-		if it.rocket.Dead || it.skipStep || it.spawning || it.rocket.AttachedTo != 0 {
+		if it.rocket.Dead || it.skipStep || it.spawning || it.rocket.AttachedTo != 0 || it.riding() {
 			portalAlive = append(portalAlive, it)
 			continue
 		}

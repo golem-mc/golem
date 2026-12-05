@@ -235,6 +235,28 @@ func TestProjectileBodyRiders(t *testing.T) {
 		})
 	}
 
+	t.Run("portal", func(t *testing.T) {
+		srv, _ := servertest.Join(t, servertest.CrossingTestConfig(t), "Sailor", servertest.OpsListing(t, "Sailor"))
+		servertest.HoldTicks(t, srv)
+		srv.RunLine("fill 2 64 1 2 68 4 obsidian")
+		srv.RunLine("fill 2 65 2 2 67 3 nether_portal[axis=z]")
+		for _, tc := range []struct {
+			kind  string
+			stays bool
+		}{{"arrow", true}, {"fireball", false}} {
+			srv.RunLine(fmt.Sprintf(`summon pig 2.5 65 2.5 {NoAI:1b,Tags:["pseat"],Passengers:[{id:"minecraft:%s",Tags:["prider"]}]}`, tc.kind))
+			for _, id := range srv.MobIDsOfKind("minecraft:pig") {
+				srv.SetMobPortalCooldown(id, 1<<20)
+			}
+			servertest.RunTicks(t, srv, 200)
+			if got := portalCensusFound(srv, "execute in minecraft:overworld if entity @e[tag=prider,x=2,y=65,z=2,distance=..20]"); got != tc.stays {
+				t.Fatalf("seated %s still in the overworld portal = %v, want %v", tc.kind, got, tc.stays)
+			}
+			srv.RunLine("kill @e[tag=pseat]")
+			srv.RunLine("kill @e[tag=prider]")
+		}
+	})
+
 	t.Run("ride command", func(t *testing.T) {
 		t.Cleanup(func() { srv.RunRconLine("kill @e[tag=seat]"); srv.RunRconLine("kill @e[tag=rider]") })
 		srv.RunRconLine(`summon pig 2.5 68 3.5 {NoAI:1b,Tags:["seat"]}`)
