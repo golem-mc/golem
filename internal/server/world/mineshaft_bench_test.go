@@ -14,6 +14,7 @@ import (
 // Each iteration uses a fresh generator and save directory so neither cached
 // decoration nor a saved chunk can bypass cart creation.
 func BenchmarkMineshaftCartGenerateAndSave(b *testing.B) {
+	const wantCarts = 2
 	root := b.TempDir()
 	pos := ChunkPos{X: -19, Z: 10}
 	b.ReportAllocs()
@@ -38,9 +39,12 @@ func BenchmarkMineshaftCartGenerateAndSave(b *testing.B) {
 		}
 		carts := 0
 		for _, tag := range tags {
-			if c, ok := tag.(nbt.Compound); ok && c["id"] == nbt.String("minecraft:chest_minecart") {
+			if c, ok := nbt.CompoundView(tag); ok && c["id"] == nbt.String("minecraft:chest_minecart") {
 				carts++
 			}
+		}
+		if carts != wantCarts {
+			b.Fatalf("saved %d chest carts, want %d", carts, wantCarts)
 		}
 		b.ReportMetric(float64(carts), "carts/op")
 		w.Close()
