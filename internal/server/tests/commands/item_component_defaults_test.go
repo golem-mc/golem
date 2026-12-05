@@ -48,6 +48,8 @@ func TestItemPrototypeComponentsLeaveNoPatch(t *testing.T) {
 		{name: "spear use effects", item: "wooden_spear", patch: "use_effects={can_sprint:true,interact_vibrations:false,speed_multiplier:1}"},
 		{name: "entity data", item: "pig_spawn_egg", patch: `entity_data={id:"pig"}`},
 		{name: "bucket data", item: "axolotl_bucket", patch: "bucket_entity_data={}"},
+		{name: "empty box", item: "shulker_box", patch: "container=[]"},
+		{"empty stone container", "stone", "container=[]", `"minecraft:container": []`},
 		{name: "bees", item: "beehive", patch: "bees=[]"},
 		{name: "consumable", item: "suspicious_stew", patch: "consumable={}"},
 		{name: "honey consumable", item: "honey_bottle", patch: `consumable={animation:"drink",consume_seconds:2,has_consume_particles:false,on_consume_effects:[{type:"remove_effects",effects:["poison"]}],sound:"item.honey_bottle.drink"}`},
