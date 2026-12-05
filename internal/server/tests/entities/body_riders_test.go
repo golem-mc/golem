@@ -103,13 +103,15 @@ func TestNonlivingBodyRiders(t *testing.T) {
 		})
 	}
 
-	for _, tc := range []struct{ kind, want string }{
-		{"oak_boat", "-0.04d"},
-		{"minecart", "-0.037999999523162846d"},
+	for _, tc := range []struct{ kind, data, want string }{
+		{"oak_boat", "", "-0.04d"},
+		{"minecart", "", "-0.037999999523162846d"},
+		{"oak_boat", "NoGravity:1b,", "0.0d"},
+		{"minecart", "NoGravity:1b,", "0.0d"},
 	} {
-		t.Run(tc.kind+" motion", func(t *testing.T) {
+		t.Run(tc.kind+" motion "+tc.want, func(t *testing.T) {
 			t.Cleanup(func() { srv.RunRconLine("kill " + rider) })
-			feedback(t, "summon "+tc.kind+" 2.5 68 3.5 {Tags:[\"rider\"]}", "commands.summon.success")
+			feedback(t, "summon "+tc.kind+" 2.5 68 3.5 {"+tc.data+"Tags:[\"rider\"]}", "commands.summon.success")
 			feedback(t, "ride "+rider+" mount "+pig, "commands.ride.mount.success")
 			servertest.RunTicks(t, srv, 21)
 			if got := query(t, rider, "Motion[1]"); got != tc.want {

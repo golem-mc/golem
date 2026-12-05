@@ -127,7 +127,7 @@ func (m *Minecart) maxSpeed(inWater bool) float64 {
 }
 
 func (m *Minecart) ResetRidingMotion() {
-	m.VX, m.VY, m.VZ = 0, -m.gravity(false)*minecartAirDragFloat, 0
+	m.VX, m.VY, m.VZ = 0, 0-m.gravity(false)*minecartAirDragFloat, 0
 }
 
 func (m *Minecart) gravity(inWater bool) float64 {
