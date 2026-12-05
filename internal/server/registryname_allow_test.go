@@ -36,7 +36,6 @@ var registryNameAllowed = map[string]nameAllowance{
 	"registry/tagpack.go: case on an entity name":                                   {count: 2, boundary: "registry table loading"},
 	"registry/variantspawns.go: string registry lookup":                             {count: 3, boundary: "data pack and generated variant spawn biome names and tag names"},
 	"internal/server/advancement/triggers.go: string block lookup":                  {count: 1, issue: 6380},
-	"internal/server/advancement/triggers.go: string registry lookup":               {count: 1, issue: 6380},
 	"internal/server/blocklogic/fire.go: string block lookup":                       {count: 2, issue: 6380},
 	"internal/server/blocklogic/redstone.go: string block lookup":                   {count: 1, issue: 6380},
 	"internal/server/command_damage_nonliving.go: comparison with an entity name":   {count: 1, issue: 6380},
