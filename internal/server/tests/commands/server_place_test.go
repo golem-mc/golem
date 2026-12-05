@@ -441,6 +441,8 @@ func TestPlaceTemplateObserverFacingAirPulses(t *testing.T) {
 		servertest.OpsListing(t, "Testificate"),
 		func(s *server.Server) { servertest.FreezeUntilHeld(t, s) },
 	)
+	servertest.HoldTicks(t, srv)
+	srv.RunLine("tick freeze")
 	c.ChatCommand("place template test:obs 10 70 10")
 	expectPlaced(t, c, "commands.place.template.success", "test:obs", 10, 70, 10)
 	c.ChatCommand("place template test:obs_powered 10 70 12")
@@ -467,7 +469,7 @@ func TestPlaceTemplateObserverFacingAirPulses(t *testing.T) {
 
 	step := func() {
 		t.Helper()
-		c.ChatCommand("tick step 1")
+		srv.RunLine("tick step 1")
 		servertest.RunTicks(t, srv, 1)
 	}
 

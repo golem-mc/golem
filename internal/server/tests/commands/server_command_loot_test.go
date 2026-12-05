@@ -17,7 +17,8 @@ func TestLootRandomSequenceReset(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.ItemCreativeConfig()
 	cfg.LevelSeed = "12345"
-	_, c := servertest.Join(t, cfg, "Alice", servertest.OpsListing(t, "Alice"))
+	srv, c := servertest.Join(t, cfg, "Alice", servertest.OpsListing(t, "Alice"))
+	servertest.HoldTicks(t, srv)
 	const table = "minecraft:entities/zombie"
 	roll := func() int64 {
 		c.ChatCommand("loot spawn ~ ~ ~ loot " + table)
