@@ -10,8 +10,8 @@ import (
 )
 
 type envAttr struct {
-	toFloat, toInt, positional, discrete bool
-	deflt, lo, hi                        string
+	toFloat, toInt, positional, discrete, rgb, argb bool
+	deflt, lo, hi                                   string
 }
 
 var envFloatOps = map[string]string{
@@ -84,6 +84,85 @@ func envFloatEntries(attrs map[string]envAttr, m obj, where string) string {
 	return "{" + strings.Join(lines, ", ") + "}"
 }
 
+var envColorOps = map[string]string{
+	"override": "EnvColorOverride", "alpha_blend": "EnvColorAlphaBlend", "add": "EnvColorAdd",
+	"subtract": "EnvColorSubtract", "multiply": "EnvColorMultiply", "blend_to_gray": "EnvColorBlendToGray",
+}
+
+func envFloat32Literal(f float32) string {
+	n, _ := strconv.ParseFloat(strconv.FormatFloat(float64(f), 'g', -1, 32), 64)
+	return gogen.Float(n)
+}
+
+func envColor(v any, alpha bool, where string) string {
+	var c [4]float32
+	switch x := v.(type) {
+	case string:
+		digits := 6
+		if alpha {
+			digits = 8
+		}
+		hex, ok := strings.CutPrefix(x, "#")
+		n, err := strconv.ParseUint(hex, 16, 32)
+		if !ok || len(hex) != digits || err != nil {
+			fail("%s: unsupported colour %q", where, x)
+		}
+		if !alpha {
+			n |= 0xff000000
+		}
+		for i, shift := range []uint{16, 8, 0, 24} {
+			c[i] = float32(n>>shift&0xff) / 255
+		}
+	default:
+		fail("%s: unsupported colour %v", where, v)
+	}
+	parts := make([]string, 4)
+	for i, f := range c {
+		parts[i] = envFloat32Literal(f)
+	}
+	return "EnvColor{" + strings.Join(parts, ", ") + "}"
+}
+
+func envColorArgument(a envAttr, op string, v any, where string) string {
+	switch op {
+	case "blend_to_gray":
+		o := asObj(v, where)
+		return "EnvColor{" + envFloat32Literal(float32(o.num("brightness"))) + ", " + envFloat32Literal(float32(o.num("factor"))) + ", 0, 0}"
+	case "alpha_blend":
+		return envColor(v, true, where)
+	case "add", "subtract":
+		return envColor(v, false, where)
+	}
+	return envColor(v, a.argb, where)
+}
+
+func envColorEntry(a envAttr, v any, where string) string {
+	op := "override"
+	if m, ok := v.(map[string]any); ok && obj(m).has("modifier") {
+		o := obj(m)
+		op = o.str("modifier")
+		v = o.field("argument")
+	}
+	ident, ok := envColorOps[op]
+	if !ok {
+		fail("%s: unsupported colour modifier %q", where, op)
+	}
+	return "{Op: " + ident + ", Arg: " + envColorArgument(a, op, v, where) + "}"
+}
+
+func envColorEntries(attrs map[string]envAttr, m obj, where string) string {
+	var lines []string
+	for _, name := range sortedKeys(m) {
+		if a := attrs[name]; a.rgb || a.argb {
+			lines = append(lines, gogen.Quote(name)+": "+envColorEntry(a, m[name], where+" "+name))
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "{" + strings.Join(lines, ", ") + "}"
+}
+
 func envEase(v any, where string) string {
 	switch v {
 	case nil, "linear":
@@ -109,17 +188,31 @@ func envEase(v any, where string) string {
 
 func envTimeline(attrs map[string]envAttr, t obj, where string) string {
 	tracks, _ := t.obj("tracks")
-	var lines []string
+	var lines, colors []string
 	for _, name := range sortedKeys(tracks) {
 		a, ok := attrs[name]
 		if !ok {
 			fail("%s: unknown environment attribute %s", where, name)
 		}
+		track := asObj(tracks[name], where+" "+name)
+		op := track.strOr("modifier", "override")
+		if a.rgb || a.argb {
+			ident, ok := envColorOps[op]
+			if !ok {
+				fail("%s %s: unsupported colour modifier %q", where, name, op)
+			}
+			var keyframes []string
+			for _, k := range track.list("keyframes") {
+				kf := asObj(k, where+" keyframe")
+				keyframes = append(keyframes, fmt.Sprintf("{Ticks: %d, Arg: %s}", int(kf.num("ticks")), envColorArgument(a, op, kf.field("value"), where+" "+name)))
+			}
+			colors = append(colors, fmt.Sprintf("%s: {Op: %s, Ease: %s, Keyframes: []EnvColorKeyframe{%s}}",
+				gogen.Quote(name), ident, envEase(track["ease"], where+" "+name), strings.Join(keyframes, ", ")))
+			continue
+		}
 		if !a.toFloat && !a.discrete {
 			continue
 		}
-		track := asObj(tracks[name], where+" "+name)
-		op := track.strOr("modifier", "override")
 		ident, ok := envFloatOps[op]
 		if !ok {
 			fail("%s %s: unsupported float modifier %q", where, name, op)
@@ -139,11 +232,17 @@ func envTimeline(attrs map[string]envAttr, t obj, where string) string {
 		lines = append(lines, fmt.Sprintf("%s: {Op: %s, Ease: %s, Keyframes: []EnvKeyframe{%s}}",
 			gogen.Quote(name), ident, ease, strings.Join(keyframes, ", ")))
 	}
-	if len(lines) == 0 {
+	if len(lines) == 0 && len(colors) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("{Clock: %s, Period: %d, Tracks: map[string]EnvFloatTrack{%s}}",
-		gogen.Quote(t.str("clock")), t.intOr("period_ticks", 0), strings.Join(lines, ", "))
+	s := fmt.Sprintf("{Clock: %s, Period: %d", gogen.Quote(t.str("clock")), t.intOr("period_ticks", 0))
+	if len(lines) > 0 {
+		s += ", Tracks: map[string]EnvFloatTrack{" + strings.Join(lines, ", ") + "}"
+	}
+	if len(colors) > 0 {
+		s += ", Colors: map[string]EnvColorTrack{" + strings.Join(colors, ", ") + "}"
+	}
+	return s + "}"
 }
 
 func (g *tablesGen) envAttributeTables() error {
@@ -153,7 +252,12 @@ func (g *tablesGen) envAttributeTables() error {
 		if len(r) != 8 {
 			return fmt.Errorf("ENVATTR row %v", r)
 		}
-		a := envAttr{toFloat: r[2] == "true", toInt: r[3] == "true", positional: r[4] == "true", discrete: r[2] == "false" && r[5] != "-", deflt: r[5], lo: r[6], hi: r[7]}
+		a := envAttr{
+			toFloat: r[2] == "true", toInt: r[3] == "true", positional: r[4] == "true",
+			discrete: r[1] == "minecraft:boolean" || r[1] == "minecraft:tri_state",
+			rgb:      r[1] == "minecraft:rgb_color", argb: r[1] == "minecraft:argb_color",
+			deflt: r[5], lo: r[6], hi: r[7],
+		}
 		if a.toInt {
 			return fmt.Errorf("%s converts to an integer, which the /compute int provider does not model", r[0])
 		}
@@ -161,6 +265,9 @@ func (g *tablesGen) envAttributeTables() error {
 		v := fmt.Sprintf("{Float: %t, Positional: %t, Discrete: %t", a.toFloat, a.positional, a.discrete)
 		if a.toFloat || a.discrete {
 			v += ", Default: " + envFloat32(a.deflt) + ", Min: " + envFloat32(a.lo) + ", Max: " + envFloat32(a.hi)
+		}
+		if a.rgb || a.argb {
+			v += fmt.Sprintf(", RGB: %t, ARGB: %t, DefaultColor: EnvColor{%s}", a.rgb, a.argb, a.deflt)
 		}
 		values[r[0]] = v + "}"
 	}
@@ -219,6 +326,7 @@ func (g *tablesGen) envAttributeTables() error {
 	}
 	sets := map[string]string{}
 	dimFloats, biomeFloats, dimTimelines := map[string]string{}, map[string]string{}, map[string]string{}
+	dimColors, biomeColors := map[string]string{}, map[string]string{}
 	for name, d := range dimTypes {
 		var ids []string
 		switch v := d["timelines"].(type) {
@@ -235,6 +343,9 @@ func (g *tablesGen) envAttributeTables() error {
 		m, _ := d.obj("attributes")
 		if s := envFloatEntries(attrs, m, name); s != "" {
 			dimFloats[name] = s
+		}
+		if s := envColorEntries(attrs, m, name); s != "" {
+			dimColors[name] = s
 		}
 		var lines []string
 		for _, tl := range resolve(d["timelines"], name) {
@@ -256,9 +367,14 @@ func (g *tablesGen) envAttributeTables() error {
 		if s := envFloatEntries(attrs, m, name); s != "" {
 			biomeFloats[name] = s
 		}
+		if s := envColorEntries(attrs, m, name); s != "" {
+			biomeColors[name] = s
+		}
 	}
 	g.w.emit("envDimensionFloats", "map[string]map[string]EnvFloatEntry", dimFloats)
 	g.w.emit("envBiomeFloats", "map[string]map[string]EnvFloatEntry", biomeFloats)
+	g.w.emit("envDimensionColors", "map[string]map[string]EnvColorEntry", dimColors)
+	g.w.emit("envBiomeColors", "map[string]map[string]EnvColorEntry", biomeColors)
 	g.w.emit("envNamedTimelines", "map[string]EnvTimeline", namedTimelines)
 	g.w.emit("envDimensionTimelineSets", "map[string][]string", sets)
 	g.w.emit("envTimelines", "map[string][]EnvTimeline", dimTimelines)

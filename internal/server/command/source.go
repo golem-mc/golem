@@ -306,6 +306,7 @@ type Source interface {
 	LocationReader() rules.LocationReader
 
 	EnvironmentFloat(attribute string, x, y, z float64) float32
+	EnvironmentColor(attribute string, x, y, z float64) registry.EnvColor
 	IsRaining() bool
 	IsThundering() bool
 

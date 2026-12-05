@@ -568,6 +568,10 @@ func (ws worldScope) EnvironmentFloat(attribute string, x, y, z float64) float32
 	return ws.in().w.EnvironmentFloat(attribute, x, y, z)
 }
 
+func (ws worldScope) EnvironmentColor(attribute string, x, y, z float64) registry.EnvColor {
+	return ws.in().w.EnvironmentColor(attribute, x, y, z)
+}
+
 func (ws worldScope) IsRaining() bool    { return ws.in().w.IsRaining() }
 func (ws worldScope) IsThundering() bool { return ws.in().w.IsThundering() }
 

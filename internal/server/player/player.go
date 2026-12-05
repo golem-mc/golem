@@ -175,6 +175,12 @@ func (p *Player) Inventory(fn func(*Inventory)) {
 	fn(&p.inventory)
 }
 
+func (p *Player) ReadInventory(fn func(*Inventory)) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	fn(&p.inventory)
+}
+
 func (p *Player) Position() Position {
 	p.mu.RLock()
 	defer p.mu.RUnlock()

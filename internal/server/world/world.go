@@ -67,6 +67,7 @@ type World struct {
 	skyLight        envLayers
 	environment     map[string]envLayers
 	tickEnvironment [envCount]envLayers
+	envTimelines    []registry.EnvTimeline
 	testTimelines   atomic.Pointer[[]registry.EnvTimeline]
 	envSeq          atomic.Uint64
 	envCache        atomic.Pointer[envSnapshot]

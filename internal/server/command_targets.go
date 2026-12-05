@@ -510,12 +510,26 @@ const (
 )
 
 func (c *client) ItemIn(slot command.ItemSlot) (protocol.ItemStack, bool) {
+	kind, index := itemSlotKind(slot)
+	if kind == itemSlotNone {
+		return protocol.ItemStack{}, false
+	}
 	var stack protocol.ItemStack
-	ok := c.UpdateItemIn(slot, func(held protocol.ItemStack) (protocol.ItemStack, bool) {
-		stack = held
-		return held, false
+	c.player.ReadInventory(func(inv *player.Inventory) {
+		switch kind {
+		case itemSlotEnder:
+			stack = inv.Ender[index]
+		case itemSlotCursor:
+			stack = c.container.click.Carried
+		case itemSlotBody:
+			stack = inv.Body
+		case itemSlotSaddle:
+			stack = inv.Saddle
+		default:
+			stack = inv.Slots[itemWindowSlot(kind, index, inv)]
+		}
 	})
-	return stack, ok
+	return stack, true
 }
 
 func itemWindowSlot(kind itemSlotPlace, index int, inv *player.Inventory) int {

@@ -1,6 +1,9 @@
 package entity
 
-import "github.com/golem-mc/golem/internal/server/world"
+import (
+	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
+)
 
 type World interface {
 	BlockAt(x, y, z int32) uint16
@@ -27,6 +30,7 @@ type World interface {
 	IsThundering() bool
 	ClockTime(clock string) (worldAge, total int64, ok bool)
 	EnvironmentFloat(attribute string, x, y, z float64) float32
+	EnvironmentColor(attribute string, x, y, z float64) registry.EnvColor
 	LootReads() world.LootReads
 	MonstersBurn(x, y, z float64) bool
 	PiglinsZombify(x, y, z float64) bool

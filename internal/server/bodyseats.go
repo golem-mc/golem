@@ -142,10 +142,7 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 			tag := armorStandDataTag(b)
 			tag.Set("id", nbt.String(armorStandEntityID))
 			return tag
-		}, func(b *armorStandEntity, y float64) float64 {
-			b.stand.ResetRidingMotion()
-			return y
-		})
+		}, nil)
 	case *mannequinEntity:
 		return mountBody(s, &mannequinTracker, b, vehicle, id, func(b *mannequinEntity, x, y, z float64) {
 			b.mannequin.SetPos(x, y, z)
@@ -154,7 +151,6 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 			tag.Set("id", nbt.String(mannequinEntityID))
 			return tag
 		}, func(b *mannequinEntity, y float64) float64 {
-			b.mannequin.ResetRidingMotion()
 			return y - b.mannequin.VehicleAttachmentY()
 		})
 	case *itemEntity:

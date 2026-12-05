@@ -190,6 +190,7 @@ type LootLevel interface {
 	Score(holder, objective string) (int32, bool)
 
 	EnvironmentFloat(attribute string) float32
+	EnvironmentColor(attribute string) registry.EnvColor
 
 	StorageNumber(storage, path string) (nbt.Tag, bool)
 
@@ -216,6 +217,7 @@ type LevelWorld interface {
 	IsThundering() bool
 	ClockTime(clock string) (worldAge, total int64, ok bool)
 	EnvironmentFloat(attribute string, x, y, z float64) float32
+	EnvironmentColor(attribute string, x, y, z float64) registry.EnvColor
 }
 
 type LevelReads interface {
@@ -266,6 +268,13 @@ func (l lootLevelAt) EnvironmentFloat(attribute string) float32 {
 		return a.Default
 	}
 	return l.w.EnvironmentFloat(attribute, l.x, l.y, l.z)
+}
+
+func (l lootLevelAt) EnvironmentColor(attribute string) registry.EnvColor {
+	if a, ok := registry.EnvAttributeByName(attribute); ok && a.Positional && !l.origin {
+		return a.DefaultColor
+	}
+	return l.w.EnvironmentColor(attribute, l.x, l.y, l.z)
 }
 
 func (l lootLevelAt) StorageNumber(storage, path string) (nbt.Tag, bool) {
@@ -848,7 +857,13 @@ func (r *lootRoller) condition(c registry.LootCondition) bool {
 	case registry.LootEnchantmentActive:
 		return r.ctx.EnchantmentActive != nil && *r.ctx.EnchantmentActive == k.Active
 	case registry.LootEnvironmentCheck:
-		return r.ctx.Level != nil && r.ctx.Level.EnvironmentFloat(k.Attribute) == k.Value
+		if r.ctx.Level == nil {
+			return false
+		}
+		if k.Color != nil {
+			return r.ctx.Level.EnvironmentColor(k.Attribute) == *k.Color
+		}
+		return r.ctx.Level.EnvironmentFloat(k.Attribute) == k.Value
 	case registry.LootValueCheck:
 		if k.Float {
 			return r.floatInRange(k.Range, float32(r.numFloat(k.Value)))

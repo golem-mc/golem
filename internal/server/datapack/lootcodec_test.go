@@ -339,11 +339,11 @@ func TestDecodePredicateLevelAndValueChecks(t *testing.T) {
 		}
 	}
 	for in, want := range map[string]string{
-		`{"type":"minecraft:environment_attribute_check","attribute":"minecraft:gameplay/can_start_raid","value":true}`: "unsupported: environment attribute minecraft:gameplay/can_start_raid is not supported by this server",
-		`{"type":"minecraft:entity_scores","entity":"nobody","scores":{}}`:                                              "Unknown entity target: nobody",
-		`{"type":"minecraft:int_value_check","value":{"type":"minecraft:nope"},"test":1}`:                               "Failed to parse either. First: Not a number; Second: Unknown registry key in ResourceKey[minecraft:root / minecraft:context_int_provider_type]: minecraft:nope",
-		`{"type":"minecraft:time_check","clock":"minecraft:overworld"}`:                                                 `No key value in MapLike[{clock:"minecraft:overworld",type:"minecraft:time_check"}]`,
-		`{"type":"minecraft:time_check","clock":"minecraft:x","value":1}`:                                               "Failed to get element minecraft:x from registry minecraft:world_clock",
+		`{"type":"minecraft:environment_attribute_check","attribute":"minecraft:visual/moon_phase","value":"full_moon"}`: "unsupported: environment attribute minecraft:visual/moon_phase is not supported by this server",
+		`{"type":"minecraft:entity_scores","entity":"nobody","scores":{}}`:                                               "Unknown entity target: nobody",
+		`{"type":"minecraft:int_value_check","value":{"type":"minecraft:nope"},"test":1}`:                                "Failed to parse either. First: Not a number; Second: Unknown registry key in ResourceKey[minecraft:root / minecraft:context_int_provider_type]: minecraft:nope",
+		`{"type":"minecraft:time_check","clock":"minecraft:overworld"}`:                                                  `No key value in MapLike[{clock:"minecraft:overworld",type:"minecraft:time_check"}]`,
+		`{"type":"minecraft:time_check","clock":"minecraft:x","value":1}`:                                                "Failed to get element minecraft:x from registry minecraft:world_clock",
 	} {
 		if _, err := DecodePredicate(nil, []byte(in)); err == nil || err.Error() != want {
 			t.Errorf("%s: got %v, want %q", in, err, want)

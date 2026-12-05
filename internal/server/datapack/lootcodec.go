@@ -546,10 +546,18 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 		if !ok {
 			fail("Unknown registry key in ResourceKey[minecraft:root / minecraft:environment_attribute]: %s", name)
 		}
-		if !attr.Float {
+		out := registry.LootEnvironmentCheck{Attribute: name}
+		switch {
+		case attr.RGB || attr.ARGB:
+			out.Color = new(envColorValue(required(c, "value"), attr.ARGB))
+		case attr.Discrete:
+			out.Value = envDiscreteValue(required(c, "value"), attr.Min < 0)
+		case attr.Float:
+			out.Value = float32(requireNum(c, "value"))
+		default:
 			unsupported("environment attribute %s is not supported by this server", name)
 		}
-		return registry.LootEnvironmentCheck{Attribute: name, Value: float32(requireNum(c, "value"))}
+		return out
 	case "minecraft:int_value_check", "minecraft:float_value_check":
 		provider := d.intProvider
 		if kind == "minecraft:float_value_check" {
@@ -565,6 +573,74 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 	}
 	unsupported("condition %s is not supported by this server", kind)
 	return nil
+}
+
+func envDiscreteValue(v any, triState bool) float32 {
+	if n, ok := num(v); ok && (n == 0 || n == 1) {
+		return float32(n)
+	}
+	if triState {
+		switch v {
+		case "true":
+			return 1
+		case "false":
+			return 0
+		case "default":
+			return -1
+		}
+	}
+	fail("Not a boolean: %v", v)
+	return 0
+}
+
+func envColorValue(v any, argb bool) registry.EnvColor {
+	channels := 3
+	if argb {
+		channels = 4
+	}
+	switch x := v.(type) {
+	case string:
+		hex, ok := strings.CutPrefix(x, "#")
+		if !ok {
+			fail("Hex color must begin with #")
+		}
+		if len(hex) != 2*channels {
+			fail("Hex color is wrong size, expected %d digits but got %d", 2*channels, len(hex))
+		}
+		n, err := strconv.ParseUint(hex, 16, 32)
+		if err != nil {
+			fail("Invalid color format: %s", x)
+		}
+		if !argb {
+			n |= 0xff000000
+		}
+		return registry.EnvColorFromARGB(uint32(n))
+	case json.Number:
+		n, err := x.Int64()
+		if err != nil || n != int64(int32(n)) {
+			fail("Not a color: %s", x)
+		}
+		c := registry.EnvColorFromARGB(uint32(n))
+		if !argb {
+			c[3] = 1
+		}
+		return c
+	case []any:
+		c := registry.EnvColor{3: 1}
+		if len(x) != channels {
+			fail("Input is not a list of %d elements", channels)
+		}
+		for i, e := range x {
+			f, ok := num(e)
+			if !ok {
+				fail("Not a number: %v", e)
+			}
+			c[i] = float32(f)
+		}
+		return c
+	}
+	fail("Not a color: %v", v)
+	return registry.EnvColor{}
 }
 
 var lootEntityTargets = []string{
