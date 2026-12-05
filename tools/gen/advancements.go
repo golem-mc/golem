@@ -651,6 +651,7 @@ func runAdvancements(e *env) error {
 
 	f := e.file("registry", "from the vanilla {version} data pack's advancements")
 	f.WriteString(`// Advancements is every advancement of the vanilla data pack, sorted by
+// ID. tools/gen advancements builds it.
 var Advancements = []Advancement{
 `)
 	for _, a := range advancements {
@@ -691,7 +692,6 @@ var Advancements = []Advancement{
 			if len(c.contexts) > 0 {
 				fields = append(fields, "Contexts: map[string][]LootCondition{"+strings.Join(c.contexts, ", ")+"}")
 			}
-// ID. tools/gen advancements builds it.
 			if len(c.victims) > 0 {
 				fields = append(fields, "VictimConds: [][]LootCondition{"+strings.Join(c.victims, ", ")+"}")
 			}
