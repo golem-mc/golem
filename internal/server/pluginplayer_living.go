@@ -178,15 +178,8 @@ func (p pluginPlayer) SetVelocity(v plugin.Vec3) {
 	}
 }
 
-func vitalsField[T any](p pluginPlayer, read func(*player.Vitals) T) (out T) {
-	if v := p.vitals(); p.IsValid() {
-		out = read(&v)
-	}
-	return out
-}
-
 func (p pluginPlayer) FireTicks() int {
-	return max(vitalsField(p, func(v *player.Vitals) int { return v.FireTicks }), 0)
+	return max(p.vitals().FireTicks, 0)
 }
 
 func (p pluginPlayer) SetFireTicks(n int) {
@@ -195,7 +188,7 @@ func (p pluginPlayer) SetFireTicks(n int) {
 	}
 }
 func (p pluginPlayer) FrozenTicks() int {
-	return vitalsField(p, func(v *player.Vitals) int { return v.TicksFrozen })
+	return p.vitals().TicksFrozen
 }
 func (p pluginPlayer) SetFrozenTicks(n int) {
 	if p.IsValid() {
@@ -203,7 +196,7 @@ func (p pluginPlayer) SetFrozenTicks(n int) {
 	}
 }
 func (p pluginPlayer) Air() int {
-	return vitalsField(p, func(v *player.Vitals) int { return v.AirSupply })
+	return p.vitals().AirSupply
 }
 func (p pluginPlayer) SetAir(n int) {
 	if p.IsValid() {
@@ -211,7 +204,7 @@ func (p pluginPlayer) SetAir(n int) {
 	}
 }
 func (p pluginPlayer) NoDamageTicks() int {
-	return vitalsField(p, func(v *player.Vitals) int { return v.InvulnerableTicks })
+	return p.vitals().InvulnerableTicks
 }
 func (p pluginPlayer) SetNoDamageTicks(n int) {
 	if p.IsValid() {
@@ -220,10 +213,10 @@ func (p pluginPlayer) SetNoDamageTicks(n int) {
 }
 
 func (p pluginPlayer) Health() float32 {
-	return float32(vitalsField(p, func(v *player.Vitals) float64 { return v.Health }))
+	return float32(p.vitals().Health)
 }
 func (p pluginPlayer) Absorption() float32 {
-	return float32(vitalsField(p, func(v *player.Vitals) float64 { return v.Absorption }))
+	return float32(p.vitals().Absorption)
 }
 func (p pluginPlayer) SetAbsorption(h float32) {
 	p.setVitals(func(v *player.Vitals) { v.Absorption = float64(max(h, 0)) })
