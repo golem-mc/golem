@@ -19,6 +19,8 @@ func TestCommandSummonCustomNameKeepsVanillaTextForm(t *testing.T) {
 		{`{text:"a",color:"#ff00aa"}`, `{color: "#FF00AA", text: "a"}`},
 		{`{text:"a",shadow_color:[1f,0f,0f,1f]}`, `{shadow_color: -65536, text: "a"}`},
 		{`{sprite:"item/stone"}`, `{sprite: "minecraft:item/stone"}`},
+		{`{text:"a",extra:[{text:"b",color:"#fff"}]}`, `{extra: [{color: "#000FFF", text: "b"}], text: "a"}`},
+		{`{sprite:"x",atlas:"blocks"}`, `{sprite: "minecraft:x"}`},
 		{`{player:"Steve"}`, `{player: {name: "Steve"}}`},
 	}
 	for _, row := range rows {
