@@ -316,23 +316,21 @@ func (m *Mob) allayFields(c *mobCodec) {
 	} else {
 		c.set("DuplicationCooldown", nbt.Long(m.Allay.cooldown))
 	}
-	m.brainFields(*c, func(memories nbt.Compound) {
-		liked, _ := nbt.Get[nbt.Compound](memories, "minecraft:liked_player")
-		m.Allay.liked, _ = nbt.UUIDField(liked, "value")
-		m.Allay.likedID = 0
-		m.Allay.note = brainGlobalPos(memories, allayNoteKey)
-		m.Allay.noteTicks = brainTicks(memories, allayNoteTicksKey)
-		pickup, _ := nbt.Get[nbt.Compound](memories, allayPickupKey)
-		value, present := nbt.IntValue(pickup["value"])
-		m.Allay.pickupWait, m.Allay.pickupWaitSet = int(value), present
-	}, func(memories *memoryMap) {
-		if m.Allay.liked != uuid.Nil {
-			memories.Set("minecraft:liked_player", memoryTag(nbt.UUIDToIntArray(m.Allay.liked)))
+	m.brainFields(*c, nil, func(b *memoryCodec) {
+		if b.load {
+			liked := b.take("minecraft:liked_player")
+			m.Allay.liked, _ = nbt.UUIDField(liked, "value")
+			m.Allay.likedID = 0
+		} else if m.Allay.liked != uuid.Nil {
+			b.mems.Set("minecraft:liked_player", memoryTag(nbt.UUIDToIntArray(m.Allay.liked)))
 		}
-		putBrainGlobalPos(memories, allayNoteKey, m.Allay.note)
-		memories.setPositive(allayNoteTicksKey, m.Allay.noteTicks)
-		if m.Allay.pickupWaitSet {
-			memories.Set(allayPickupKey, memoryTag(nbt.Int(m.Allay.pickupWait)))
+		b.globalPos("minecraft:liked_noteblock", &m.Allay.note)
+		b.ticks("minecraft:liked_noteblock_cooldown_ticks", &m.Allay.noteTicks)
+		if b.load {
+			value, present := nbt.IntValue(b.take("minecraft:item_pickup_cooldown_ticks")["value"])
+			m.Allay.pickupWait, m.Allay.pickupWaitSet = int(value), present
+		} else if m.Allay.pickupWaitSet {
+			b.mems.Set("minecraft:item_pickup_cooldown_ticks", memoryTag(nbt.Int(m.Allay.pickupWait)))
 		}
 	})
 	m.inventoryField(*c)
@@ -349,12 +347,6 @@ func (m *Mob) allayFields(c *mobCodec) {
 		}
 	})
 }
-
-const (
-	allayNoteKey      = "minecraft:liked_noteblock"
-	allayNoteTicksKey = "minecraft:liked_noteblock_cooldown_ticks"
-	allayPickupKey    = "minecraft:item_pickup_cooldown_ticks"
-)
 
 func (s *stagedSlots) takeAllay(m *Mob, stack protocol.ItemStack) (slot string, count int32, ok bool) {
 	if s.main.Empty() || !allayConsidersEqual(s.main, stack) {

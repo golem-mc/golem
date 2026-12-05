@@ -123,43 +123,31 @@ func (m *Mob) wardenStep(t *tickView) bool {
 func (m *Mob) wardenFields(c mobCodec) {
 	s := &m.Warden
 	m.wardenAngerFields(c)
-	keys := []struct {
-		name  string
-		ticks *int64
-	}{
-		{"minecraft:dig_cooldown", &s.digCooldown}, {"minecraft:is_emerging", &s.emerging},
-		{"minecraft:sonic_boom_cooldown", &s.sonicCooldown},
-		{"minecraft:sonic_boom_sound_delay", &s.sonicSoundDelay},
-		{"minecraft:sonic_boom_sound_cooldown", &s.sonicSoundCooldown},
-		{"minecraft:roar_sound_delay", &s.roarSoundDelay},
-		{"minecraft:roar_sound_cooldown", &s.roarSoundCooldown},
-		{"minecraft:touch_cooldown", &s.touchCooldown}, {"minecraft:sniff_cooldown", &s.sniffCooldown},
-		{"minecraft:vibration_cooldown", &s.vibrationCooldown},
-		{"minecraft:recent_projectile", &s.recentProjectile},
-	}
-	m.brainFields(c, func(memories nbt.Compound) {
-		s.memories = m.loadMemoryMap(memories)
-		m.SetMetadataWardenPose(protocol.PoseStanding)
-		s.started, s.digging = false, 0
-		for _, key := range keys {
-			*key.ticks = 0
-			memory, ok := nbt.Get[nbt.Compound](memories, key.name)
-			if _, unit := nbt.CompoundView(memory["value"]); ok && unit {
-				if ttl, ok := nbt.Get[nbt.Long](memory, "ttl"); ok && ttl > 0 {
-					*key.ticks = int64(ttl)
-				}
-			}
-			s.memories.Delete(key.name)
+	m.brainFields(c, &s.memories, func(b *memoryCodec) {
+		if b.load {
+			m.SetMetadataWardenPose(protocol.PoseStanding)
+			s.started, s.digging = false, 0
+			s.roarTarget, s.roarTicks, s.sonicTicks, s.attackCooldown = 0, 0, 0, 0
+			s.roarPlayed, s.sonicFired = false, false
+			s.sniffTicks, s.sensorDelay, s.nearest, s.disturbanceTicks = 0, 0, 0, 0
+			s.vibrating, s.vibrateTicks, s.vibrationReload = false, 0, false
 		}
-		s.roarTarget, s.roarTicks, s.sonicTicks, s.attackCooldown = 0, 0, 0, 0
-		s.roarPlayed, s.sonicFired = false, false
-		s.sniffing = false
-		if memory, ok := nbt.Get[nbt.Compound](memories, "minecraft:is_sniffing"); ok {
-			_, s.sniffing = nbt.CompoundView(memory["value"])
+		unit := nbt.NewOrderedCompound(0)
+		memoryExpiry(b, "minecraft:dig_cooldown", unit, &s.digCooldown)
+		memoryExpiry(b, "minecraft:is_emerging", unit, &s.emerging)
+		memoryExpiry(b, "minecraft:sonic_boom_cooldown", unit, &s.sonicCooldown)
+		memoryExpiry(b, "minecraft:sonic_boom_sound_delay", unit, &s.sonicSoundDelay)
+		memoryExpiry(b, "minecraft:sonic_boom_sound_cooldown", unit, &s.sonicSoundCooldown)
+		memoryExpiry(b, "minecraft:roar_sound_delay", unit, &s.roarSoundDelay)
+		memoryExpiry(b, "minecraft:roar_sound_cooldown", unit, &s.roarSoundCooldown)
+		memoryExpiry(b, "minecraft:touch_cooldown", unit, &s.touchCooldown)
+		memoryExpiry(b, "minecraft:sniff_cooldown", unit, &s.sniffCooldown)
+		memoryExpiry(b, "minecraft:vibration_cooldown", unit, &s.vibrationCooldown)
+		memoryExpiry(b, "minecraft:recent_projectile", unit, &s.recentProjectile)
+		b.unit("minecraft:is_sniffing", &s.sniffing)
+		if !b.load {
+			return
 		}
-		s.memories.Delete("minecraft:is_sniffing")
-		s.sniffTicks, s.sensorDelay, s.nearest, s.disturbanceTicks = 0, 0, 0, 0
-		s.vibrating, s.vibrateTicks, s.vibrationReload = false, 0, false
 		if listener, ok := nbt.Get[nbt.Compound](c.tag, "listener"); ok {
 			candidate, current, travel := decodeWardenListener(listener)
 			s.vibrationCandidate, s.vibration, s.vibrateTicks = candidate, current, travel
@@ -168,16 +156,6 @@ func (m *Mob) wardenFields(c mobCodec) {
 		}
 		if s.emerging > 0 {
 			m.SetMetadataWardenPose(protocol.PoseEmerging)
-		}
-	}, func(memories *memoryMap) {
-		memories.addCopy(s.memories)
-		for _, key := range keys {
-			if *key.ticks > 0 {
-				memories.Set(key.name, memoryTag(nbt.NewOrderedCompound(0), *key.ticks))
-			}
-		}
-		if s.sniffing {
-			memories.Set("minecraft:is_sniffing", memoryTag(nbt.NewOrderedCompound(0)))
 		}
 	})
 	current := s.vibration

@@ -809,73 +809,17 @@ func (m *Mob) shouldRestock() bool {
 	return allowed && m.needsRestock()
 }
 
-const (
-	memHomeKey      = "minecraft:home"
-	memJobKey       = "minecraft:job_site"
-	memPotentialKey = "minecraft:potential_job_site"
-	memMeetingKey   = "minecraft:meeting_point"
-	memSleptKey     = "minecraft:last_slept"
-	memWokenKey     = "minecraft:last_woken"
-	memWorkedKey    = "minecraft:last_worked_at_poi"
-)
-
-func (m *Mob) saveBrain(out nbt.CompoundTag) {
+func (m *Mob) villagerBrainFields(c mobCodec) {
 	vb := &m.vb
-	mems := m.cloneMemoryMap(vb.brainRest)
-	for _, entry := range []struct {
-		key string
-		pos *GlobalPos
-	}{
-		{memHomeKey, vb.home}, {memJobKey, vb.jobSite},
-		{memPotentialKey, vb.potentialJobSite}, {memMeetingKey, vb.meetingPoint},
-	} {
-		putBrainGlobalPos(mems, entry.key, entry.pos)
-	}
-	for _, entry := range []struct {
-		key   string
-		value int64
-	}{
-		{memSleptKey, vb.lastSlept}, {memWokenKey, vb.lastWoken}, {memWorkedKey, vb.lastWorkedAtPoi},
-	} {
-		if entry.value != 0 {
-			mems.Set(entry.key, memoryTag(nbt.Long(entry.value)))
-		}
-	}
-	out.Set("Brain", brainTag(mems))
-}
-
-func (m *Mob) loadBrain(c nbt.Compound) {
-	vb := &m.vb
-	vb.lastRestock = 0
-	if v, ok := nbt.LongValue(c["LastRestock"]); ok {
-		vb.lastRestock = v
-	}
-	vb.restocksToday, _ = nbt.IntField(c, "RestocksToday")
-	m.loadGossip(c)
-	brain, _ := nbt.Get[nbt.Compound](c, "Brain")
-	vb.brainRest = m.loadMemoryMap(brain["memories"])
-	for _, k := range slices.Clone(vb.brainRest.keys) {
-		e, _ := nbt.CompoundView(vb.brainRest.entries[k])
-		switch k {
-		case memHomeKey:
-			vb.home = memoryGlobalPos(e)
-		case memJobKey:
-			vb.jobSite = memoryGlobalPos(e)
-		case memPotentialKey:
-			vb.potentialJobSite = memoryGlobalPos(e)
-		case memMeetingKey:
-			vb.meetingPoint = memoryGlobalPos(e)
-		case memSleptKey:
-			vb.lastSlept, _ = nbt.LongValue(e["value"])
-		case memWokenKey:
-			vb.lastWoken, _ = nbt.LongValue(e["value"])
-		case memWorkedKey:
-			vb.lastWorkedAtPoi, _ = nbt.LongValue(e["value"])
-		default:
-			continue
-		}
-		vb.brainRest.Delete(k)
-	}
+	m.brainFields(c, &vb.brainRest, func(b *memoryCodec) {
+		b.globalPos("minecraft:home", &vb.home)
+		b.globalPos("minecraft:job_site", &vb.jobSite)
+		b.globalPos("minecraft:potential_job_site", &vb.potentialJobSite)
+		b.globalPos("minecraft:meeting_point", &vb.meetingPoint)
+		b.long("minecraft:last_slept", &vb.lastSlept)
+		b.long("minecraft:last_woken", &vb.lastWoken)
+		b.long("minecraft:last_worked_at_poi", &vb.lastWorkedAtPoi)
+	})
 }
 
 func (m *Mob) loadSleepingPos(compound nbt.Compound) {

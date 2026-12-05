@@ -1,7 +1,6 @@
 package entity
 
 import (
-	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -70,12 +69,9 @@ func (m *Mob) tadpoleBrainStep(t *tickView) {
 }
 
 func (m *Mob) tadpoleBrainFields(c mobCodec) {
-	const key = "minecraft:temptation_cooldown_ticks"
-	m.brainFields(c, func(memories nbt.Compound) {
-		cooldown, _ := nbt.Get[nbt.Compound](memories, key)
-		ticks, _ := nbt.IntValue(cooldown["value"])
-		m.tadpole.temptationCooldown = int(ticks)
-	}, func(memories *memoryMap) { memories.setPositive(key, m.tadpole.temptationCooldown) })
+	m.brainFields(c, nil, func(b *memoryCodec) {
+		b.ticks("minecraft:temptation_cooldown_ticks", &m.tadpole.temptationCooldown)
+	})
 }
 
 func (m *Mob) tadpoleAgeStep() bool {
