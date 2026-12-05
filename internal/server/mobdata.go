@@ -170,6 +170,10 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 		m.SetPos(x, y, z)
 	}
 	m.VX, m.VY, m.VZ = entityMotionOfTag(compound)
+	if m.IsShulker() {
+		m.VX, m.VY, m.VZ = 0, 0, 0
+		m.SnapShulker()
+	}
 	yaw, pitch := entityRotationOfTag(compound)
 	m.Pitch = pitch
 	m.SetLoadedYaw(yaw)

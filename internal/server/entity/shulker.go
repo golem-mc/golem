@@ -67,7 +67,10 @@ func (m *Mob) SetShulkerPeek(raw uint8) { m.SetMetadataShulkerPeek(raw) }
 
 func (m *Mob) ShulkerClosed() bool { return m.IsShulker() && m.Shulker.Peek == 0 }
 
-func (m *Mob) snapShulker() {
+func (m *Mob) SnapShulker() {
+	if !m.IsShulker() || m.RidesVehicle {
+		return
+	}
 	m.SetPos(math.Floor(m.X)+0.5, math.Floor(m.Y+0.5), math.Floor(m.Z)+0.5)
 }
 
