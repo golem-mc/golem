@@ -354,8 +354,6 @@ type decoder struct {
 	depthLimit    int
 }
 
-// charge adds n to the quota used and fails once it passes the quota.
-// vanilla: NbtAccounter.accountBytes
 func (d *decoder) charge(n int64) {
 	if d.err != nil {
 		return
@@ -606,6 +604,7 @@ func (d *decoder) compound(depth int) Tag {
 		}
 		value := d.payload(tagType, depth+1)
 		d.ordered = ordered
+		// vanilla charges 36 only for a new key; a repeated key is charged again here
 		d.charge(36)
 		if d.err != nil {
 			return nil
