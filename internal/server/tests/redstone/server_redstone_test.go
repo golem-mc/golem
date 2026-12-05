@@ -170,10 +170,6 @@ func TestBreakingAPressedButtonReleasesTheBlockItHangsOn(t *testing.T) {
 	})
 }
 
-// TestPoweredLinesShedTheirPower powers a torch's base with a wall lever, which
-// must wake the lamp above the torch, and removes the source of a sloped wire
-// line, which must bring every wire back to zero.
-// vanilla: RedstoneTorchBlock.tick/notifyNeighbors.
 func TestPoweredLinesShedTheirPower(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

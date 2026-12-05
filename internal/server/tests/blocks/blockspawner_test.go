@@ -96,7 +96,6 @@ func TestABlazeSpawnerSpawnsBesideLava(t *testing.T) {
 	t.Fatal("no blaze appeared at block light 10 in the Nether")
 }
 
-// vanilla: BaseSpawner.serverTick, Mob.checkSpawnObstruction
 func TestANearbyMobBlocksASpawnerOnlyWhileItCounts(t *testing.T) {
 	t.Parallel()
 	spawner := func(at string, count, maxNearby, spawnRange int) string {

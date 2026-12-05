@@ -288,10 +288,6 @@ func TestAComparatorSeesAContainerChangeTwoTicksLater(t *testing.T) {
 	}
 }
 
-// TestAComparatorReadsAContainer reads a filled container with a comparator,
-// with a block above the chest, through stone, with a cat on the chest across
-// a chunk border, and after removing the container.
-// vanilla: ChestBlock.getAnalogOutputSignal, ChestBlock.isChestBlockedAt, ChestBlock.isCatSittingOnChest, Containers.updateNeighboursAfterDestroy
 func TestAComparatorReadsAContainer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

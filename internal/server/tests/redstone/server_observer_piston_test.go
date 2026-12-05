@@ -40,10 +40,6 @@ func followMovedObserverPulse(t *testing.T, srv *server.Server, observerX, obser
 	return pulseTicks, sawPulse, lampOn, lampOff
 }
 
-// TestMovedObserverPulsesAtItsNewPosition pushes an observer with a piston and
-// pulls one with an extended sticky piston: either runs powered for two game
-// ticks at the cell it lands on, lighting the dust behind its output and the
-// lamp with it.
 func TestMovedObserverPulsesAtItsNewPosition(t *testing.T) {
 	t.Parallel()
 	type place struct {
