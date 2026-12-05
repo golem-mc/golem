@@ -115,6 +115,10 @@ func TestFillPutsItsRegionInTheWorldAndTellsTheSections(t *testing.T) {
 
 func TestFillAndCloneRefuseWhatTheVanillaServerRefuses(t *testing.T) {
 	t.Parallel()
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.GameMode = "creative"
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 	for _, tc := range []struct {
 		name    string
 		toobig  string
@@ -122,6 +126,19 @@ func TestFillAndCloneRefuseWhatTheVanillaServerRefuses(t *testing.T) {
 		area    int64
 		rest    func(t *testing.T, srv *server.Server, c *servertest.Client)
 	}{
+		{"clone", "commands.clone.toobig", "clone 0 80 0 32 112 32 60 80 60", 35937, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.ChatCommand("clone 10 70 10 11 70 10 10 70 10")
+			servertest.AwaitCommandFailure(t, c, "commands.clone.overlap")
+
+			c.ChatCommand("clone 2000 64 2000 2001 64 2001 0 70 0")
+			servertest.AwaitCommandFailure(t, c, "argument.pos.unloaded")
+			if got := srv.BlockAt(0, 70, 0); got != 0 {
+				t.Errorf("block at the loaded destination = %d, want air", got)
+			}
+
+			c.ChatCommand("clone 10 90 10 11 91 11 30 90 30 masked")
+			servertest.AwaitCommandFailure(t, c, "commands.clone.failed")
+		}},
 		{"fill", "commands.fill.toobig", "fill 0 -64 0 33 63 33 stone", 147968, func(t *testing.T, srv *server.Server, c *servertest.Client) {
 			c.ChatCommand("fill 2000 64 2000 2000 64 2000 stone")
 			expectFillRefusal(t, c, "argument.pos.unloaded")
@@ -136,27 +153,8 @@ func TestFillAndCloneRefuseWhatTheVanillaServerRefuses(t *testing.T) {
 			c.ChatCommand("fill 0 70 0 0 70 0 glowstone")
 			expectFillRefusal(t, c, "commands.fill.failed")
 		}},
-		{"clone", "commands.clone.toobig", "clone 0 80 0 32 112 32 60 80 60", 35937, func(t *testing.T, srv *server.Server, c *servertest.Client) {
-			c.ChatCommand("clone 10 70 10 11 70 10 10 70 10")
-			servertest.AwaitCommandFailure(t, c, "commands.clone.overlap")
-
-			c.ChatCommand("clone 2000 64 2000 2001 64 2001 0 70 0")
-			servertest.AwaitCommandFailure(t, c, "argument.pos.unloaded")
-			if got := srv.BlockAt(0, 70, 0); got != 0 {
-				t.Errorf("block at the loaded destination = %d, want air", got)
-			}
-
-			c.ChatCommand("clone 10 90 10 11 91 11 30 90 30 masked")
-			servertest.AwaitCommandFailure(t, c, "commands.clone.failed")
-		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := config.Default()
-			cfg.OnlineMode = false
-			cfg.GameMode = "creative"
-
-			srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-
 			limit, area := int64(32768), tc.area
 			c.ChatCommand(tc.command)
 			var toobig protocol.Buffer
@@ -170,9 +168,9 @@ func TestFillAndCloneRefuseWhatTheVanillaServerRefuses(t *testing.T) {
 			}
 
 			tc.rest(t, srv, c)
-			c.Disconnect()
 		})
 	}
+	c.Disconnect()
 }
 
 // TestFillModesShapeTheRegion checks the modes that decide which cells of the
