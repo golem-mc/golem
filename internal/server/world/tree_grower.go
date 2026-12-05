@@ -130,6 +130,7 @@ func (p *Physics) treeHasFlowers(x, y, z int32) bool {
 }
 
 func (p *Physics) placeGrownFeature(key string, structure bool, x, y, z int32, replacements []BlockChange, changes *[]BlockChange) bool {
+	// Lock order: Physics.mu, then World.mu; World never takes Physics.mu while holding World.mu.
 	cells, extras, ok := p.w.placeConfiguredFeature(ConfiguredFeature{Key: "minecraft:" + key}, p.rng.Int63(), x, y, z, replacements)
 	if !ok {
 		return false

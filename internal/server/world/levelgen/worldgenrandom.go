@@ -30,6 +30,7 @@ func (r *WorldgenRandom) Fork() RandomSource { return r.source.Fork() }
 
 func (r *WorldgenRandom) ForkPositional() PositionalRandomFactory { return r.source.ForkPositional() }
 
+// SetSeed keeps the cached gaussian: vanilla WorldgenRandom.setSeed does not call super.
 func (r *WorldgenRandom) SetSeed(seed int64) {
 	r.source.SetSeed(seed)
 }

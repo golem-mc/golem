@@ -249,6 +249,7 @@ func (s *MaterialSystem) frozenOceanExtension(minSurfaceLevel int32, biomes Biom
 		b := col.block(y)
 		air := b == ColumnAir && float64(y) < float64(int32(extensionTop)) && r.NextDouble() > 0.01
 		if !air {
+			// vanilla tests water by the block; here it is any fluid of an ocean column.
 			water := b == ColumnFluid && float64(y) > float64(int32(extensionBottom)) && y < sea && r.NextDouble() > 0.15
 			if !water {
 				continue

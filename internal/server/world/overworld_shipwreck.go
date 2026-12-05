@@ -114,6 +114,7 @@ func (p *shipwreckPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 		if p.beached {
 			kind = hmWorldSurfaceWG
 		}
+		// The height-sampling rectangle is deliberately unrotated.
 		for x := p.pos[0]; x < p.pos[0]+p.template.Size[0]; x++ {
 			for z := p.pos[2]; z < p.pos[2]+p.template.Size[2]; z++ {
 				h := r.heightOf(kind, x, z)

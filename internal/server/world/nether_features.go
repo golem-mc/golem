@@ -84,6 +84,7 @@ type shapedTerrainCache struct {
 	coldBytes   int
 }
 
+// takeBack: callers hold c.mu.
 func (c *shapedTerrainCache) takeBack(pos ChunkPos) *terrainEntry {
 	e := c.compressing[pos]
 	if e != nil {

@@ -11,6 +11,7 @@ func (w *World) TickEndGateways(beamInterval int64) [][3]int32 {
 }
 
 func (w *World) TickEndGatewaysIn(beamInterval int64, ticks func(ChunkPos) bool) [][3]int32 {
+	// ticks takes w.mu itself, so it runs before the write lock: a nested RLock deadlocks behind a queued writer.
 	var skip map[ChunkPos]bool
 	if ticks != nil {
 		skip = map[ChunkPos]bool{}

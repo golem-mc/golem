@@ -42,7 +42,8 @@ type OverworldGenerator struct {
 	masksMu    sync.Mutex
 	masks      map[ChunkPos]uint64
 
-	biomeSource    *terrain.OverworldBiomeSource
+	biomeSource *terrain.OverworldBiomeSource
+	// surfaceMu guards cellCache and cellLRU.
 	surfaceMu      *sync.Mutex
 	cellCache      map[[2]int32]*biomeCells
 	cellLRU        *list.List

@@ -200,6 +200,7 @@ func (g *OverworldGenerator) structureStartsIn(cx, cz int32) []*structureStart {
 			return start != nil
 		})
 	}
+	// Starts grow outside the lock, so two workers may grow one chunk; the first stored wins.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if prev, ok := s.starts[key]; ok {

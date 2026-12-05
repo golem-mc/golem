@@ -31,6 +31,7 @@ func withNamespace(id string) string {
 	return "minecraft:" + id
 }
 
+// Unparsable settings JSON keeps the default preset; vanilla fails to start.
 func flatGeneratorFromSettings(settings string) *FlatGenerator {
 	var in map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(settings), &in); err != nil {

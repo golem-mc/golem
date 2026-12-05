@@ -234,11 +234,12 @@ func (p *decorProto) dropBlockEntity(x, y, z int32) {
 }
 
 type decorProtoStore struct {
-	mu                sync.Mutex
-	mem               map[ChunkPos]*decorProto
-	spilling          map[ChunkPos]*spillEntry
-	spilled           map[ChunkPos]spilledProto
-	reading           map[ChunkPos]*readEntry
+	mu       sync.Mutex
+	mem      map[ChunkPos]*decorProto
+	spilling map[ChunkPos]*spillEntry
+	spilled  map[ChunkPos]spilledProto
+	reading  map[ChunkPos]*readEntry
+	// readHook runs without mu; resumeHook runs after a wait, before mu is retaken.
 	readHook          func(ChunkPos)
 	resumeHook        func(ChunkPos)
 	dir               string
@@ -287,6 +288,7 @@ func (s *decorProtoStore) lookup(pos ChunkPos) *decorProto {
 	return s.lookupLocked(pos)
 }
 
+// lookupLocked may release s.mu.
 func (s *decorProtoStore) lookupLocked(pos ChunkPos) *decorProto {
 	s.init()
 	for {
@@ -480,6 +482,7 @@ func (s *decorProtoStore) pick(skip func(ChunkPos) bool) []*spillEntry {
 	return victims
 }
 
+// spillVictims runs without s.mu.
 func (s *decorProtoStore) spillVictims(victims []*spillEntry) {
 	if len(victims) == 0 {
 		return
@@ -803,6 +806,7 @@ func decodeDecorProto(b []byte) (*decorProto, error) {
 const decorClaimGap = 6
 
 type decorState struct {
+	// mu guards claims, all, lightReplay and lightDirty. Lock order: mu, then protos.mu.
 	mu          sync.Mutex
 	free        sync.Cond
 	claims      []ChunkPos

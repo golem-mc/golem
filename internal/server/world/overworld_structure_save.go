@@ -102,6 +102,7 @@ func (g *OverworldGenerator) FlushProtos() {
 	}
 }
 
+// keepSavedStart is called with s.mu held.
 func (s *overworldStructures) keepSavedStart(key [2]int32, id string, tag nbt.Compound) {
 	if s.saved == nil {
 		s.saved = map[[2]int32]nbt.Compound{}

@@ -118,6 +118,7 @@ func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
 	}
 }
 
+// layOut runs without r.mu; the biome search takes it and releases it around accept.
 func (g *OverworldGenerator) layOut(r *strongholdRings) {
 	r.once.Do(func() {
 		r.starts = levelgen.ConcentricRingStarts(r.seed, strongholdDistance, strongholdSpread, strongholdCount)

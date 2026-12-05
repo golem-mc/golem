@@ -217,6 +217,7 @@ func (w *World) TickingCarriedOfKind(kind string) []CarriedAt {
 	return out
 }
 
+// forTickingCarriedOfKind: the caller holds w.mu.
 func (w *World) forTickingCarriedOfKind(kind string, visit func(*loadedChunk, int, CarriedAt)) {
 	for pos := range w.tickingChunks {
 		loaded := w.chunks[pos]
