@@ -323,7 +323,7 @@ func DecodeOrderedFields(data []byte, fields ...string) (name string, tag Tag, e
 }
 
 func decode(data []byte, ordered bool, fields []string) (name string, tag Tag, err error) {
-	d := &decoder{data: data, ordered: ordered, orderedFields: fields}
+	d := &decoder{data: data, ordered: ordered, orderedFields: fields, quota: math.MaxInt64, depthLimit: maxDepth + 1}
 
 	tagType := Type(d.u8())
 	if d.err != nil {
@@ -349,6 +349,22 @@ type decoder struct {
 	data          []byte
 	pos           int
 	err           error
+	used          int64
+	quota         int64
+	depthLimit    int
+}
+
+// charge adds n to the quota used and fails once it passes the quota.
+// vanilla: NbtAccounter.accountBytes
+func (d *decoder) charge(n int64) {
+	if d.err != nil {
+		return
+	}
+	if d.used+n > d.quota {
+		d.err = fmt.Errorf("%w: tried to allocate %d + %d bytes where max allowed is %d", ErrOverQuota, d.used, n, d.quota)
+		return
+	}
+	d.used += n
 }
 
 func (d *decoder) fail(format string, args ...any) {
@@ -363,7 +379,7 @@ func (d *decoder) take(n int) []byte {
 		return nil
 	}
 	if n > len(d.data)-d.pos {
-		d.fail("truncated at offset %d: want %d more bytes, have %d", d.pos, n, len(d.data)-d.pos)
+		d.fail("truncated at offset %d", d.pos)
 		return nil
 	}
 	b := d.data[d.pos : d.pos+n]
@@ -411,15 +427,11 @@ func (d *decoder) count(elemSize int) int {
 	if d.err != nil {
 		return 0
 	}
-	if n < 0 {
-		d.fail("negative length %d at offset %d", n, d.pos)
-		return 0
-	}
 	if elemSize == 0 {
 		elemSize = 1
 	}
-	if int(n) > (len(d.data)-d.pos)/elemSize {
-		d.fail("length %d at offset %d is longer than the rest of the file", n, d.pos)
+	if n < 0 || int(n) > (len(d.data)-d.pos)/elemSize {
+		d.fail("length %d at offset %d is longer than the rest of the data", n, d.pos)
 		return 0
 	}
 	return int(n)
@@ -430,34 +442,53 @@ func (d *decoder) payload(tagType Type, depth int) Tag {
 		d.fail("tags nested more than %d deep", maxDepth)
 		return nil
 	}
+	if (tagType == TypeList || tagType == TypeCompound) && depth >= d.depthLimit {
+		d.fail("tags nested more than %d deep", d.depthLimit)
+		return nil
+	}
 
 	switch tagType {
 	case TypeByte:
+		d.charge(9)
 		return Byte(d.u8())
 	case TypeShort:
+		d.charge(10)
 		return Short(d.u16())
 	case TypeInt:
+		d.charge(12)
 		return Int(d.u32())
 	case TypeLong:
+		d.charge(16)
 		return Long(d.u64())
 	case TypeFloat:
+		d.charge(12)
 		return Float(math.Float32frombits(d.u32()))
 	case TypeDouble:
+		d.charge(16)
 		return Double(math.Float64frombits(d.u64()))
 	case TypeString:
+		d.charge(36)
 		return String(d.string())
 
 	case TypeByteArray:
+		d.charge(24)
 		n := d.count(1)
+		d.charge(int64(n))
 		return ByteArray(slices.Clone(d.take(n)))
 	case TypeIntArray:
-		values := make(IntArray, d.count(4))
+		d.charge(24)
+		n := d.count(4)
+		d.charge(4 * int64(n))
+		values := make(IntArray, n)
 		for i := range values {
 			values[i] = int32(d.u32())
 		}
 		return values
 	case TypeLongArray:
-		values := make(LongArray, d.count(8))
+		d.charge(24)
+		n := d.count(8)
+		d.charge(8 * int64(n))
+		values := make(LongArray, n)
 		for i := range values {
 			values[i] = int64(d.u64())
 		}
@@ -475,6 +506,7 @@ func (d *decoder) payload(tagType Type, depth int) Tag {
 }
 
 func (d *decoder) list(depth int) Tag {
+	d.charge(36)
 	elem := Type(d.u8())
 	if d.err != nil {
 		return nil
@@ -483,13 +515,16 @@ func (d *decoder) list(depth int) Tag {
 	// The game writes an empty list's type as end; a non-empty list of end
 	// tags is unreadable, an end tag having no payload.
 	if elem == TypeEnd {
-		if n := d.count(0); n != 0 && d.err == nil {
+		n := d.count(0)
+		d.charge(4 * int64(n))
+		if n != 0 && d.err == nil {
 			d.fail("list of %d end tags at offset %d", n, d.pos)
 		}
 		return List{}
 	}
 
 	n := d.count(0)
+	d.charge(4 * int64(n))
 	// Not presized by n: four bytes can claim a count the data cannot back.
 	// vanilla: ListTag.load sizes its ArrayList after charging the
 	// accounter four bytes an entry.
@@ -550,6 +585,7 @@ func unwrap(tag Tag) (Tag, bool) {
 }
 
 func (d *decoder) compound(depth int) Tag {
+	d.charge(48)
 	var fields CompoundTag = Compound{}
 	if d.ordered {
 		fields = &OrderedCompound{}
@@ -562,6 +598,7 @@ func (d *decoder) compound(depth int) Tag {
 		if tagType == TypeEnd {
 			return fields
 		}
+		d.charge(28)
 		name := d.string()
 		ordered := d.ordered
 		if depth == 0 && slices.Contains(d.orderedFields, name) {
@@ -569,6 +606,7 @@ func (d *decoder) compound(depth int) Tag {
 		}
 		value := d.payload(tagType, depth+1)
 		d.ordered = ordered
+		d.charge(36)
 		if d.err != nil {
 			return nil
 		}
@@ -584,6 +622,7 @@ func (d *decoder) string() string {
 		return ""
 	}
 	if isASCII(raw) {
+		d.charge(2 * int64(len(raw)))
 		return string(raw)
 	}
 
@@ -605,6 +644,7 @@ func (d *decoder) string() string {
 			return ""
 		}
 	}
+	d.charge(2 * int64(len(units)))
 	return string(utf16.Decode(units))
 }
 
@@ -658,16 +698,16 @@ func EncodeNetwork(tag Tag) ([]byte, error) {
 // DecodeNetwork reads NBT as packets carry it, answering the bytes taken so
 // a caller reading a stream of values knows where this one ends.
 func DecodeNetwork(data []byte) (tag Tag, n int, err error) {
-	return decodeNetwork(data, false)
+	return decodeNetwork(data, false, math.MaxInt64, maxDepth)
 }
 
 // DecodeNetworkOrdered is DecodeNetwork retaining compound insertion history.
 func DecodeNetworkOrdered(data []byte) (tag Tag, n int, err error) {
-	return decodeNetwork(data, true)
+	return decodeNetwork(data, true, math.MaxInt64, maxDepth)
 }
 
-func decodeNetwork(data []byte, ordered bool) (tag Tag, n int, err error) {
-	d := &decoder{data: data, ordered: ordered}
+func decodeNetwork(data []byte, ordered bool, quota int64, depthLimit int) (tag Tag, n int, err error) {
+	d := &decoder{data: data, ordered: ordered, quota: quota, depthLimit: min(depthLimit, maxDepth)}
 	tagType := Type(d.u8())
 	if d.err != nil {
 		return nil, 0, d.err
