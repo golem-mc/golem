@@ -12,11 +12,10 @@ import (
 // Tick is the /tick command: query, rate, freeze, unfreeze, step and
 // sprint, turning the main loop's ticking state.
 var Tick = Command{
-	Name:   "tick",
-	Level:  PermLevelAdmins,
-	Build:  tickNode,
-	Run:    discardResult(runTick),
-	Result: runTick,
+	Name:  "tick",
+	Level: PermLevelAdmins,
+	Build: tickNode,
+	Run:   runTick,
 }
 
 // Translation keys for the /tick command's output, as the vanilla client's
@@ -109,7 +108,6 @@ func tickNode() *Node {
 // vanilla: TickCommand
 func runTick(src Source, _ string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete tick command")
 		return 0, nil
 	}
 	switch args[0] {
@@ -126,7 +124,6 @@ func runTick(src Source, _ string, args []string) (int32, error) {
 	case "unfreeze":
 		return resultOf(0, tickFreeze(src, false))
 	default:
-		src.Debug("unknown tick subcommand", "sub", args[0])
 		return 0, nil
 	}
 }
@@ -148,12 +145,10 @@ func tickFreeze(src Source, freeze bool) error {
 // vanilla: TickCommand.setTickingRate
 func tickRateSet(src Source, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete tick rate")
 		return 0, nil
 	}
 	rate, err := strconv.ParseFloat(args[0], 32)
 	if err != nil {
-		src.Debug("invalid tick rate", "arg", args[0])
 		return 0, nil
 	}
 	src.TickRate().SetRate(float32(rate))
@@ -175,7 +170,6 @@ func tickStep(src Source, args []string) (int32, error) {
 	if len(args) > 0 {
 		ticks, ok := ParseTimeArg(args[0])
 		if !ok {
-			src.Debug("invalid tick step", "arg", args[0])
 			return 0, nil
 		}
 		advance = ticks
@@ -192,7 +186,6 @@ func tickStep(src Source, args []string) (int32, error) {
 // vanilla: TickCommand.sprint, stopSprinting
 func tickSprint(src Source, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete tick sprint")
 		return 0, nil
 	}
 	if args[0] == "stop" {
@@ -203,7 +196,6 @@ func tickSprint(src Source, args []string) (int32, error) {
 	}
 	ticks, ok := ParseTimeArg(args[0])
 	if !ok {
-		src.Debug("invalid tick sprint", "arg", args[0])
 		return 0, nil
 	}
 	if src.TickRate().Sprint(int(ticks)) {

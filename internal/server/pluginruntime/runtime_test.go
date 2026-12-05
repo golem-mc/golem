@@ -25,7 +25,6 @@ func (p enablePlugin) Disable() {
 	}
 }
 
-// Every entry of pluginHookTypes has a mask bit.
 func TestListenerMaskCoversEveryHook(t *testing.T) {
 	var b pluginBus
 	b.listeners = map[reflect.Type][]*pluginListener{}
@@ -40,8 +39,6 @@ func TestListenerMaskCoversEveryHook(t *testing.T) {
 	}
 }
 
-// An Enable that errors while a release panics leaves the plugin disabled and
-// returns.
 func TestEnableErrorWithPanickingCleanup(t *testing.T) {
 	var host *Host
 	r := New([]plugin.Registration{{Name: "p", Plugin: enablePlugin{enable: func() error {
@@ -71,8 +68,6 @@ func TestOnTickOnlyOnBoundGoroutine(t *testing.T) {
 	}
 }
 
-// Calling Disable more than once runs each plugin's Disable once and does not
-// panic on the second call.
 func TestDisableIsIdempotent(t *testing.T) {
 	var calls int
 	r := New([]plugin.Registration{{Name: "p", Plugin: enablePlugin{disable: func() { calls++ }}}}, func(*Host) plugin.Server { return nil })

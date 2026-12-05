@@ -9,42 +9,23 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestInstance is a minecraft:test_instance entry, the fields the test
-// instance block reads.
-// vanilla: GameTestInstance, TestData
 type TestInstance struct {
-	Type string // "minecraft:block_based" or "minecraft:function"
-	// Function is a function test's test function; "" for a block-based one.
-	Function string
-	// Environment is the environment's id; "" for one written inline.
-	Environment string
-	// Env is the environment the test's batch runs in.
-	Env       TestEnvironment
-	Dimension string
-	Structure string
-	// Rotation indexes vanilla's Rotation order (none, clockwise_90, 180,
-	// counterclockwise_90).
-	Rotation int32
-	Padding  int32 // 0 to 128
-	// MaxTicks is the tick count after which a test with no result times
-	// out, at least 1; SetupTicks are waited before it starts.
-	MaxTicks, SetupTicks int32
-	// MaxAttempts and RequiredSuccesses, both at least 1, make a test with
-	// more than one attempt flaky: it runs again until it has passed
-	// RequiredSuccesses times or can no longer.
+	Type                           string
+	Function                       string
+	Environment                    string
+	Env                            TestEnvironment
+	Dimension                      string
+	Structure                      string
+	Rotation                       int32
+	Padding                        int32
+	MaxTicks, SetupTicks           int32
 	MaxAttempts, RequiredSuccesses int32
-	// Required tells a failure that fails the run from an optional one.
-	Required bool
-	// SkyAccess leaves the barrier ceiling off the structure.
-	SkyAccess bool
+	Required                       bool
+	SkyAccess                      bool
 }
 
-// testRotations are the Rotation codec's names in enum order.
 var testRotations = []string{"none", "clockwise_90", "180", "counterclockwise_90"}
 
-// DecodeTestInstance reads a test instance entry, resolving its environment
-// through envs, failing where vanilla's codec does.
-// vanilla: GameTestInstance.DIRECT_CODEC, TestData.CODEC
 func DecodeTestInstance(tag nbt.Tag, envs TestEnvironments) (TestInstance, error) {
 	c, ok := tag.(nbt.Compound)
 	if !ok {
@@ -92,7 +73,6 @@ func DecodeTestInstance(tag nbt.Tag, envs TestEnvironments) (TestInstance, error
 	default:
 		return ti, errors.New("unknown test instance type " + ti.Type)
 	}
-	// The environment is a holder: an id names an entry, a map is inline.
 	if _, inline := c["environment"].(nbt.Compound); !inline {
 		if ti.Environment, err = id("environment", true); err != nil {
 			return ti, err
@@ -122,8 +102,6 @@ func DecodeTestInstance(tag nbt.Tag, envs TestEnvironments) (TestInstance, error
 			return ti, err
 		}
 	}
-	// Codec.BOOL reads any number through NbtOps, so only another type
-	// fails; required defaults to true.
 	ti.Required = true
 	for _, key := range []string{"required", "manual_only", "sky_access"} {
 		if t, has := c[key]; has {
@@ -131,7 +109,6 @@ func DecodeTestInstance(tag nbt.Tag, envs TestEnvironments) (TestInstance, error
 			if !ok {
 				return ti, errors.New(key + " is no boolean")
 			}
-			// vanilla: NbtOps.getBooleanValue (byteValue)
 			switch key {
 			case "required":
 				ti.Required = int8(int64(v)) != 0

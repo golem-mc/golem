@@ -6,11 +6,10 @@ import (
 
 // Ban is the /ban command.
 var Ban = Command{
-	Name:   "ban",
-	Level:  PermLevelAdmins,
-	Build:  banNode,
-	Run:    discardResult(runBan),
-	Result: runBan,
+	Name:  "ban",
+	Level: PermLevelAdmins,
+	Build: banNode,
+	Run:   runBan,
 }
 
 // banNode builds the /ban command tree: player profiles, then an optional
@@ -48,7 +47,6 @@ func banNode() *Node {
 // vanilla: BanPlayerCommands.banPlayers
 func runBan(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete ban command")
 		return 0, nil
 	}
 	word, _ := splitTargets(input, args)

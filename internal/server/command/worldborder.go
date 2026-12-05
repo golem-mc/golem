@@ -10,11 +10,10 @@ import (
 
 // Worldborder is the /worldborder command.
 var Worldborder = Command{
-	Name:   "worldborder",
-	Level:  PermLevelGamemasters,
-	Build:  worldborderNode,
-	Run:    discardResult(runWorldborder),
-	Result: runWorldborder,
+	Name:  "worldborder",
+	Level: PermLevelGamemasters,
+	Build: worldborderNode,
+	Run:   runWorldborder,
 }
 
 // WorldBorder is the border of the dimension the runner stands in. Each
@@ -119,7 +118,6 @@ func worldborderNode() *Node {
 // vanilla: WorldBorderCommand
 func runWorldborder(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete worldborder command")
 		return 0, nil
 	}
 	border := src.WorldBorder()
@@ -131,19 +129,16 @@ func runWorldborder(src Source, input string, args []string) (int32, error) {
 		return resultOf(javaDoubleToInt(size), src.Feedback("commands.worldborder.get", text(javaFixed(size, 0))))
 	case "set", "add":
 		if len(rest) == 0 {
-			src.Debug("incomplete worldborder size command")
 			return 0, nil
 		}
 		d, perr := readDoubleWord(rest[0])
 		if perr != nil {
-			src.Debug("worldborder distance did not parse", "arg", rest[0])
 			return 0, nil
 		}
 		var ticks int64
 		if len(rest) > 1 {
 			var ok bool
 			if ticks, ok = ParseTimeArg(rest[1]); !ok {
-				src.Debug("worldborder time did not parse", "arg", rest[1])
 				return 0, nil
 			}
 		}
@@ -159,12 +154,10 @@ func runWorldborder(src Source, input string, args []string) (int32, error) {
 		return worldborderSetSize(src, border, d, ticks)
 	case "center":
 		if len(rest) < 2 {
-			src.Debug("incomplete worldborder center command")
 			return 0, nil
 		}
 		cx, cz, ok := readVec2(rest[:2])
 		if !ok {
-			src.Debug("worldborder centre did not parse", "args", rest[:2])
 			return 0, nil
 		}
 		at := src.Position()
@@ -185,7 +178,6 @@ func runWorldborder(src Source, input string, args []string) (int32, error) {
 	case "warning":
 		return worldborderWarning(src, border, rest)
 	}
-	src.Debug("unknown worldborder subcommand", "arg", args[0])
 	return 0, nil
 }
 
@@ -221,12 +213,10 @@ func worldborderSetSize(src Source, border WorldBorder, distance float64, ticks 
 // vanilla: WorldBorderCommand.setDamageAmount, setDamageBuffer
 func worldborderDamage(src Source, border WorldBorder, rest []string) (int32, error) {
 	if len(rest) < 2 {
-		src.Debug("incomplete worldborder damage command")
 		return 0, nil
 	}
 	v, perr := readDoubleWord(rest[1])
 	if perr != nil || v < 0 {
-		src.Debug("worldborder damage value did not parse", "arg", rest[1])
 		return 0, nil
 	}
 	// The argument is a float, which the border holds widened.
@@ -247,7 +237,6 @@ func worldborderDamage(src Source, border WorldBorder, rest []string) (int32, er
 		border.SetSafeZone(v)
 		return resultOf(javaDoubleToInt(v), feedbackToAdmins(src, "commands.worldborder.damage.buffer.success", formatted))
 	}
-	src.Debug("unknown worldborder damage setting", "arg", rest[0])
 	return 0, nil
 }
 
@@ -255,7 +244,6 @@ func worldborderDamage(src Source, border WorldBorder, rest []string) (int32, er
 // vanilla: WorldBorderCommand.setWarningDistance, setWarningTime
 func worldborderWarning(src Source, border WorldBorder, rest []string) (int32, error) {
 	if len(rest) < 2 {
-		src.Debug("incomplete worldborder warning command")
 		return 0, nil
 	}
 	st := border.State()
@@ -263,7 +251,6 @@ func worldborderWarning(src Source, border WorldBorder, rest []string) (int32, e
 	case "distance":
 		var n int32
 		if _, err := fmt.Sscanf(rest[1], "%d", &n); err != nil || n < 0 {
-			src.Debug("worldborder warning distance did not parse", "arg", rest[1])
 			return 0, nil
 		}
 		if st.WarningBlocks == n {
@@ -274,7 +261,6 @@ func worldborderWarning(src Source, border WorldBorder, rest []string) (int32, e
 	case "time":
 		ticks, ok := ParseTimeArg(rest[1])
 		if !ok || ticks < 0 {
-			src.Debug("worldborder warning time did not parse", "arg", rest[1])
 			return 0, nil
 		}
 		if int64(st.WarningTime) == ticks {
@@ -284,7 +270,6 @@ func worldborderWarning(src Source, border WorldBorder, rest []string) (int32, e
 		return resultOf(int32(ticks), feedbackToAdmins(src, "commands.worldborder.warning.time.success",
 			text(javaFixed(float64(ticks)/20, 2))))
 	}
-	src.Debug("unknown worldborder warning setting", "arg", rest[0])
 	return 0, nil
 }
 

@@ -8,11 +8,10 @@ import (
 
 // PardonIP is the /pardon-ip command.
 var PardonIP = Command{
-	Name:   "pardon-ip",
-	Level:  PermLevelAdmins,
-	Build:  pardonIPNode,
-	Run:    discardResult(runPardonIP),
-	Result: runPardonIP,
+	Name:  "pardon-ip",
+	Level: PermLevelAdmins,
+	Build: pardonIPNode,
+	Run:   runPardonIP,
 }
 
 // pardonIPNode builds the /pardon-ip command tree: an address, suggested from
@@ -49,7 +48,6 @@ func pardonIPNode() *Node {
 // vanilla: PardonIpCommand.unban
 func runPardonIP(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete pardon-ip command")
 		return 0, nil
 	}
 	target := args[0]

@@ -9,18 +9,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// tradeKeys are the fields of a villager_trade file the server reads; any
-// other fails the file, as tools/gen villagertrades does.
 var tradeKeys = []string{
 	"wants", "additional_wants", "gives", "max_uses", "reputation_discount", "xp",
 	"merchant_predicate", "given_item_modifiers", "given_item_modifier", "double_trade_price_enchantments",
 }
 
-// DecodeVillagerTrade reads a villager_trade file. A shape the server does not
-// evaluate (a number provider, a component predicate beyond the water potion,
-// a merchant predicate beyond the villager variant) gives an Unsupported trade
-// whose draw yields no offer, as in registry's built-in trades.
-// vanilla: VillagerTrade.CODEC
 func DecodeVillagerTrade(data []byte) (trade registry.VillagerTrade, err error) {
 	defer recoverLoot(&err)
 	t := object(parseJSON(data), "villager trade")
@@ -105,8 +98,6 @@ func DecodeVillagerTrade(data []byte) (trade registry.VillagerTrade, err error) 
 	return trade, nil
 }
 
-// tradeResult reads a result template, independently of wanted-item predicates.
-// vanilla: ItemStackTemplate.CODEC, ItemStackTemplate.MAP_CODEC
 func tradeResult(v any) protocol.ItemStack {
 	return liveResourceDecoder().tradeResult(v)
 }
@@ -118,7 +109,6 @@ func (decoder ResourceDecoder) tradeResult(v any) protocol.ItemStack {
 	o := object(v, "gives")
 	stack := protocol.ItemStack{ItemID: recipeItem(requireStr(o, "id")), Count: 1}
 	if _, ok := o["count"]; ok {
-		// Codec.INT truncates and wraps before intRange checks the result.
 		stack.Count = int32(int64(requireNum(o, "count")))
 		if stack.Count < 1 || stack.Count > 99 {
 			fail("result count %v is not in 1..99", o["count"])
@@ -135,8 +125,6 @@ func (decoder ResourceDecoder) tradeResult(v any) protocol.ItemStack {
 	return stack
 }
 
-// isWaterComponents is whether a wanted item's components are exactly the
-// water potion, the one component predicate the server evaluates.
 func isWaterComponents(v any) bool {
 	comps, ok := v.(obj)
 	if !ok || len(comps) != 1 {
@@ -150,8 +138,6 @@ func isWaterComponents(v any) bool {
 	return registry.Qualify(potion) == "minecraft:water"
 }
 
-// merchantVariants reads a merchant predicate that tests only the villager's
-// variant: an entity_properties condition on this.
 func merchantVariants(v any) ([]string, bool) {
 	c, ok := v.(obj)
 	if !ok {
@@ -186,8 +172,6 @@ func merchantVariants(v any) ([]string, bool) {
 	return nil, false
 }
 
-// DecodeTradeSet reads a trade_set file. Amount must be a constant.
-// vanilla: TradeSet.CODEC
 func DecodeTradeSet(data []byte) (set registry.PackTradeSet, err error) {
 	defer recoverLoot(&err)
 	o := object(parseJSON(data), "trade set")

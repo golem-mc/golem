@@ -29,13 +29,11 @@ func sayNode() *Node {
 // runSay runs /say <message>, which announces the message to everyone in
 // the world over the say_command chat type, the way the vanilla server
 // broadcasts what its console and its operators say.
-func runSay(src Source, input string, args []string) error {
+func runSay(src Source, input string, args []string) (int32, error) {
 	message, ok := greedyArgument(input, "say")
 	if !ok {
-		src.Debug("incomplete say command")
-		return nil
+		return 1, nil
 	}
-	src.Debug("say", "message", message)
 	src.BroadcastSay(src.ChatArgument("message"), resolveChatMessage(src, message))
-	return nil
+	return 1, nil
 }

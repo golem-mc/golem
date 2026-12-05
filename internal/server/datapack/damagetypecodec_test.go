@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestDecodeDamageTypeRequiredFields checks that message_id, scaling and
-// exhaustion are required. vanilla: DamageType.DIRECT_CODEC
 func TestDecodeDamageTypeRequiredFields(t *testing.T) {
 	for _, tc := range []struct{ json, missing string }{
 		{`{"scaling":"never","exhaustion":0.1}`, "message_id"},
@@ -26,8 +24,6 @@ func TestDecodeDamageTypeRequiredFields(t *testing.T) {
 	}
 }
 
-// TestDecodeDamageTypeEffects checks that effects defaults to hurt, is read
-// when given and refuses an unknown value. vanilla: DamageEffects.CODEC
 func TestDecodeDamageTypeEffects(t *testing.T) {
 	const head = `{"message_id":"zap","scaling":"never","exhaustion":0.1`
 	for _, tc := range []struct {

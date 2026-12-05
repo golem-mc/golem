@@ -79,7 +79,6 @@ func (l *fakeLevel) count(kind string) int {
 	return n
 }
 
-// omenRaid makes the raid a player's omen of the amplifier starts at the origin.
 func omenRaid(l *fakeLevel, amplifier int) (*Raids, *Raid, Player) {
 	rs := New(l)
 	p := Player{UUID: uuid.New(), Alive: true}
@@ -92,8 +91,6 @@ func tick(rs *Raids, n int) {
 	}
 }
 
-// TestWavesPerDifficulty: easy runs three waves, normal five, hard seven.
-// vanilla: Raid.getNumGroups
 func TestWavesPerDifficulty(t *testing.T) {
 	for difficulty, want := range map[uint8]int{0: 0, 1: 3, 2: 5, 3: 7} {
 		if got := NumGroups(difficulty); got != want {
@@ -102,10 +99,6 @@ func TestWavesPerDifficulty(t *testing.T) {
 	}
 }
 
-// TestFirstWaveCompositionPerDifficulty: wave one is four pillagers, plus the
-// difficulty's bonus: up to one vindicator on easy, exactly zero or one more
-// on normal and up to two on hard.
-// vanilla: Raid.getPotentialBonusSpawns, Raid.RaiderType
 func TestFirstWaveCompositionPerDifficulty(t *testing.T) {
 	for _, tc := range []struct {
 		difficulty uint8
@@ -128,9 +121,6 @@ func TestFirstWaveCompositionPerDifficulty(t *testing.T) {
 	}
 }
 
-// TestTheKillerOfARaiderIsAHero: the players who killed raiders get Hero of
-// the Village at the omen level less one when the raid is won.
-// vanilla: Raid.tick, Raid.addHeroOfTheVillage
 func TestTheKillerOfARaiderIsAHero(t *testing.T) {
 	l := newLevel(1)
 	rs, r, _ := omenRaid(l, 1)
@@ -156,9 +146,6 @@ func TestTheKillerOfARaiderIsAHero(t *testing.T) {
 	}
 }
 
-// TestNoSpawnPositionStopsTheRaid: when no wave position is found after six
-// tries the raid stops.
-// vanilla: Raid.tick
 func TestNoSpawnPositionStopsTheRaid(t *testing.T) {
 	l := newLevel(2)
 	l.canSpawn = false
@@ -169,8 +156,6 @@ func TestNoSpawnPositionStopsTheRaid(t *testing.T) {
 	}
 }
 
-// TestRaidsSurviveAReload: the saved compound reads back as the same raid.
-// vanilla: Raids.CODEC
 func TestRaidsSurviveAReload(t *testing.T) {
 	l := newLevel(2)
 	rs, r, _ := omenRaid(l, 2)
@@ -190,8 +175,6 @@ func TestRaidsSurviveAReload(t *testing.T) {
 	}
 }
 
-// TestTheCountdownMovesTheBar: the bar sends a progress for each countdown tick.
-// vanilla: ServerBossEvent.setProgress
 func TestTheCountdownMovesTheBar(t *testing.T) {
 	l := newLevel(2)
 	rs, _, _ := omenRaid(l, 0)
@@ -207,10 +190,6 @@ func TestTheCountdownMovesTheBar(t *testing.T) {
 	}
 }
 
-// TestRavagerRiders: the normal raid's last wave seats a pillager on each
-// ravager; the hard raid's seventh wave an evoker on the first and
-// vindicators on the rest.
-// vanilla: Raid.spawnGroup
 func TestRavagerRiders(t *testing.T) {
 	for _, tc := range []struct {
 		difficulty uint8

@@ -71,8 +71,6 @@ func (s *stopwatchSource) InformAdmins(message protocol.Text) {
 	s.adminWith = message.With
 }
 
-func (s *stopwatchSource) Debug(string, ...any) {}
-
 // TestStopwatchQueryFeedback checks the query prints the seconds the way the
 // client prints a Double argument, and echoes the line to the other operators
 // as vanilla's sendSuccess with broadcast true does.

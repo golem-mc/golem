@@ -2,8 +2,6 @@ package management
 
 import "testing"
 
-// notServedYet are the schema's methods no issue has implemented; it only
-// shrinks.
 var notServedYet = map[string]bool{}
 
 func TestServedMethodsMatchTheSchema(t *testing.T) {

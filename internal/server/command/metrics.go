@@ -22,7 +22,7 @@ var Metrics = Command{
 // runMetrics answers with the report. The tick and CPU lines follow spark's
 // /spark tps (spark: HealthModule, StatisticFormatter); the windows are
 // spark's, measured by time as Paper's are.
-func runMetrics(src Source, input string, args []string) error {
+func runMetrics(src Source, input string, args []string) (int32, error) {
 	m := src.Metrics()
 	now := time.Now()
 	gold := func(s string) protocol.Text { return protocol.Text{Text: s, Color: "gold"} }
@@ -66,10 +66,10 @@ func runMetrics(src Source, input string, args []string) error {
 	}
 	for _, line := range lines {
 		if err := src.Message(line); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return nil
+	return 1, nil
 }
 
 // durationText is the p-th percentile of the sorted durations in

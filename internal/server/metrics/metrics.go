@@ -1,6 +1,3 @@
-// Package metrics keeps the main loop's tick times (vanilla's /tick query,
-// the F3 TPS chart, Paper's /tps and /mspt) and the process's CPU and memory.
-// Recording a tick costs a lock and a few stores; the rest is computed on ask.
 package metrics
 
 import (
@@ -9,26 +6,17 @@ import (
 	"time"
 )
 
-// TickStatsSpan is how many tick durations vanilla's /tick query reads.
-// vanilla: MinecraftServer.TICK_STATS_SPAN
 const TickStatsSpan = 100
 
-// historyLen holds 15 minutes at 20 TPS, /tps's longest window, plus slack
-// for a loop that ticks early.
 const historyLen = 15*60*20 + 200
 
-// cpuEvery is the CPU sampling interval; cpuLen covers the longest (15
-// minute) CPU window.
 const (
 	cpuEvery = time.Second
 	cpuLen   = 15*60 + 2
 )
 
-// noTick marks a tick with no tick before it.
 const noTick = -1
 
-// tickTime is one tick of the main loop, in nanoseconds since the recorder's
-// epoch. Paper: ca.spottedleaf.common.time.TickTime
 type tickTime struct {
 	prevStart, start, end int64
 }
@@ -37,15 +25,13 @@ type cpuSample struct {
 	wall, cpu int64
 }
 
-// Recorder keeps the tick history and CPU samples. Only the loop calls Tick;
-// the queries are safe from any goroutine.
 type Recorder struct {
 	mu     sync.Mutex
 	epoch  time.Time
 	target time.Duration
 
 	ticks     [historyLen]tickTime
-	count     int64 // ticks recorded: vanilla's tickCount
+	count     int64
 	lastStart int64
 
 	profiling    bool
@@ -59,15 +45,12 @@ type Recorder struct {
 	nextCPU  int64
 }
 
-// NewRecorder returns a recorder for a loop that aims at one tick per target.
 func NewRecorder(target time.Duration) *Recorder {
 	return &Recorder{epoch: time.Now(), target: target, lastStart: noTick}
 }
 
-// Target is the time one tick is meant to take.
 func (r *Recorder) Target() time.Duration { return r.target }
 
-// Tick records one tick of the main loop that ran from start to end.
 func (r *Recorder) Tick(start, end time.Time) {
 	s, e := start.Sub(r.epoch).Nanoseconds(), end.Sub(r.epoch).Nanoseconds()
 	r.mu.Lock()
@@ -85,9 +68,6 @@ func (r *Recorder) Tick(start, end time.Time) {
 	r.mu.Unlock()
 }
 
-// StartProfile begins the time profiler /debug start runs, false when it is
-// already running.
-// vanilla: MinecraftServer.startTimeProfiler
 func (r *Recorder) StartProfile(now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -98,9 +78,6 @@ func (r *Recorder) StartProfile(now time.Time) bool {
 	return true
 }
 
-// StopProfile ends the profiler, answering how long it ran and how many
-// ticks the loop recorded meanwhile; false when it was not running.
-// vanilla: MinecraftServer.stopTimeProfiler
 func (r *Recorder) StopProfile(now time.Time) (elapsed time.Duration, ticks int64, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -111,19 +88,14 @@ func (r *Recorder) StopProfile(now time.Time) (elapsed time.Duration, ticks int6
 	return now.Sub(r.profileStart), r.count - r.profileTicks, true
 }
 
-// last returns the i-th most recent tick, 0 the newest; r.mu is held.
 func (r *Recorder) last(i int64) tickTime {
 	return r.ticks[(r.count-1-i)%historyLen]
 }
 
-// held is how many ticks the history still holds; r.mu is held.
 func (r *Recorder) held() int64 {
 	return min(r.count, historyLen)
 }
 
-// TickTimes returns the last TickStatsSpan tick durations in nanoseconds
-// (zero where fewer have run) and their sum integer-divided by TickStatsSpan.
-// vanilla: MinecraftServer.tickTimesNanos, getAverageTickTimeNanos
 func (r *Recorder) TickTimes() (samples [TickStatsSpan]int64, average int64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -136,11 +108,6 @@ func (r *Recorder) TickTimes() (samples [TickStatsSpan]int64, average int64) {
 	return samples, sum / min(TickStatsSpan, max(r.count, 1))
 }
 
-// DebugSample is the F3 TPS chart sample for the cycle ending at now: full
-// cycle, tick, between-tick tasks (always zero: packets are handled on their
-// connections' goroutines) and idle, in nanoseconds. ok is false before the
-// first tick.
-// vanilla: TpsDebugDimensions, MinecraftServer.logFullTickTime
 func (r *Recorder) DebugSample(now time.Time) (sample [4]int64, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -153,8 +120,6 @@ func (r *Recorder) DebugSample(now time.Time) (sample [4]int64, ok bool) {
 	return [4]int64{full, tick, 0, max(full-tick, 0)}, true
 }
 
-// window calls f newest first for each tick that ended no more than window
-// before the newest began (Paper's TickData window). r.mu is held.
 func (r *Recorder) window(window time.Duration, f func(tickTime)) {
 	if r.count == 0 {
 		return
@@ -169,9 +134,6 @@ func (r *Recorder) window(window time.Duration, f func(tickTime)) {
 	}
 }
 
-// TPS is the ticks in the window over the time from each one's predecessor's
-// start to its own; an empty window reads as the target rate.
-// Paper: TickData.getTPSAverage
 func (r *Recorder) TPS(window time.Duration) float64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -190,7 +152,6 @@ func (r *Recorder) TPS(window time.Duration) float64 {
 	return float64(n) / (float64(total) / float64(time.Second))
 }
 
-// Durations returns the window's tick durations in nanoseconds, ascending.
 func (r *Recorder) Durations(window time.Duration) []int64 {
 	r.mu.Lock()
 	d := make([]int64, 0, r.held())
@@ -200,9 +161,6 @@ func (r *Recorder) Durations(window time.Duration) []int64 {
 	return d
 }
 
-// ProcessCPU is the process's share of the machine's CPU over the window (1
-// is every core busy), from the oldest sample inside it to now. ok is false
-// without a platform reading or before the first sample.
 func (r *Recorder) ProcessCPU(window time.Duration, now time.Time) (float64, bool) {
 	cpuNow, ok := processCPU()
 	if !ok {

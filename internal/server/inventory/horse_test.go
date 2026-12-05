@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// horseChest is a mount's saddle, armour and chest slots.
 type horseChest [17]protocol.ItemStack
 
 func (c *horseChest) Slot(i int) protocol.ItemStack   { return c[i] }

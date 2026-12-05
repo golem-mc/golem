@@ -22,7 +22,7 @@ var Mspt = Command{
 // runMspt answers with Paper's two lines, the same components in the same
 // colours.
 // Paper: io.papermc.paper.command.PaperMSPTCommand
-func runMspt(src Source, input string, args []string) error {
+func runMspt(src Source, input string, args []string) (int32, error) {
 	m := src.Metrics()
 	gray := func(s string) protocol.Text { return protocol.Text{Text: s, Color: "gray"} }
 	head := protocol.Text{Text: "Server tick times ", Color: "gold", Extra: []protocol.Text{
@@ -33,7 +33,7 @@ func runMspt(src Source, input string, args []string) error {
 		{Text: ":", Color: "yellow"},
 	}}
 	if err := src.Message(head); err != nil {
-		return err
+		return 0, err
 	}
 
 	times := protocol.Text{Color: "gray"}
@@ -47,7 +47,7 @@ func runMspt(src Source, input string, args []string) error {
 			msptText(float64(s.Min)/1e6), protocol.Text{Text: "/"},
 			msptText(float64(s.Max)/1e6))
 	}
-	return src.Message(protocol.Text{Text: "◴ ", Color: "gold", Extra: []protocol.Text{times}})
+	return resultOf(1, src.Message(protocol.Text{Text: "◴ ", Color: "gold", Extra: []protocol.Text{times}}))
 }
 
 // msptText is one duration in milliseconds: DecimalFormat("########0.0"),

@@ -10,11 +10,10 @@ import (
 
 // Bossbar is the /bossbar command.
 var Bossbar = Command{
-	Name:   "bossbar",
-	Level:  PermLevelGamemasters,
-	Build:  bossbarNode,
-	Run:    discardResult(runBossbar),
-	Result: runBossbar,
+	Name:  "bossbar",
+	Level: PermLevelGamemasters,
+	Build: bossbarNode,
+	Run:   runBossbar,
 }
 
 // bossbarNode builds the /bossbar tree.
@@ -140,19 +139,16 @@ var (
 // vanilla: BossBarCommands
 func runBossbar(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete bossbar command")
 		return 0, nil
 	}
 	if args[0] == "list" {
 		return bossbarList(src)
 	}
 	if len(args) < 2 {
-		src.Debug("incomplete bossbar command")
 		return 0, nil
 	}
 	id, ok := parseResourceLocation(args[1])
 	if !ok {
-		src.Debug("bossbar id is not a resource location", "id", args[1])
 		return 0, nil
 	}
 	switch args[0] {
@@ -165,38 +161,34 @@ func runBossbar(src Source, input string, args []string) (int32, error) {
 	case "set":
 		return bossbarSet(src, input, args, id)
 	}
-	src.Debug("incomplete bossbar command")
 	return 0, nil
 }
 
 // bossbarSet runs the /bossbar set forms.
 func bossbarSet(src Source, input string, args []string, id string) (int32, error) {
 	if len(args) < 3 {
-		src.Debug("incomplete bossbar command")
 		return 0, nil
 	}
 	switch args[2] {
 	case "players":
 		return bossbarSetPlayers(src, input, args, id)
 	case "value":
-		return bossbarSetValue(src, args, id)
+		return bossbarSetNumber(src, args, id, "value", 0, src.SetBossBarValue)
 	case "max":
-		return bossbarSetMax(src, args, id)
+		return bossbarSetNumber(src, args, id, "max", 1, src.SetBossBarMax)
 	case "visible":
 		return bossbarSetVisible(src, args, id)
 	case "name":
 		return bossbarSetName(src, input, args, id)
 	case "color", "style":
 		if len(args) < 4 {
-			src.Debug("incomplete bossbar command")
 			return 0, nil
 		}
 		if args[2] == "color" {
-			return bossbarSetColor(src, args[3], id)
+			return bossbarSetEnum(src, id, "color", args[3], bossColors, src.SetBossBarColor)
 		}
-		return bossbarSetStyle(src, args[3], id)
+		return bossbarSetEnum(src, id, "style", args[3], bossStyles, src.SetBossBarStyle)
 	}
-	src.Debug("incomplete bossbar command")
 	return 0, nil
 }
 
@@ -205,12 +197,10 @@ func bossbarSet(src Source, input string, args []string, id string) (int32, erro
 func bossbarAdd(src Source, input string, args []string, id string) (int32, error) {
 	text, ok := greedyArgument(input, "bossbar", "add", args[1])
 	if !ok {
-		src.Debug("incomplete bossbar command")
 		return 0, nil
 	}
 	name, perr := readComponentArg(text)
 	if perr != nil {
-		src.Debug("bossbar name did not read", "name", text)
 		return 0, nil
 	}
 	// vanilla: ComponentArgument.getResolvedComponent uses the executor before storage.
@@ -250,7 +240,6 @@ func bossbarList(src Source) (int32, error) {
 // vanilla: BossBarCommands.getValue, getMax, getVisible, getPlayers
 func bossbarGet(src Source, args []string, id string) (int32, error) {
 	if len(args) < 3 {
-		src.Debug("incomplete bossbar command")
 		return 0, nil
 	}
 	bar, ok := src.BossBar(id)
@@ -280,7 +269,6 @@ func bossbarGet(src Source, args []string, id string) (int32, error) {
 		return int32(len(online)), feedbackToAdmins(src, "commands.bossbar.get.players.some",
 			bar.Display, entityCount(len(online)), formatNames(online))
 	}
-	src.Debug("incomplete bossbar command")
 	return 0, nil
 }
 
@@ -289,12 +277,10 @@ func bossbarGet(src Source, args []string, id string) (int32, error) {
 func bossbarSetName(src Source, input string, args []string, id string) (int32, error) {
 	text, ok := greedyArgument(input, "bossbar", "set", args[1], "name")
 	if !ok {
-		src.Debug("incomplete bossbar command")
 		return 0, nil
 	}
 	name, perr := readComponentArg(text)
 	if perr != nil {
-		src.Debug("bossbar name did not read", "name", text)
 		return 0, nil
 	}
 	// vanilla: ComponentArgument.getResolvedComponent uses the executor before storage.
@@ -309,62 +295,41 @@ func bossbarSetName(src Source, input string, args []string, id string) (int32, 
 	return 0, feedbackToAdmins(src, "commands.bossbar.set.name.success", res.Display)
 }
 
-// bossbarSetColor runs /bossbar set <id> color <color>.
-// vanilla: BossBarCommands.setColor
-func bossbarSetColor(src Source, word, id string) (int32, error) {
-	color := slices.Index(bossColors, word)
-	if color < 0 {
-		src.Debug("bossbar color did not parse", "color", word)
+// bossbarSetEnum runs /bossbar set <id> color|style <word>: names is the
+// word list the setter's index addresses.
+// vanilla: BossBarCommands.setColor, setStyle
+func bossbarSetEnum(src Source, id, prop, word string, names []string, set func(string, int32) BossBarResult) (int32, error) {
+	index := slices.Index(names, word)
+	if index < 0 {
 		return 0, nil
 	}
-	res := src.SetBossBarColor(id, int32(color))
-	if !res.Existed {
-		return 0, bossbarUnknown(src, id)
-	}
-	if !res.Changed {
-		return 0, refuse(src, "commands.bossbar.set.color.unchanged")
-	}
-	return 0, feedbackToAdmins(src, "commands.bossbar.set.color.success", res.Display)
+	return bossbarSetDone(src, id, prop, set(id, int32(index)), 0)
 }
 
-// bossbarSetStyle runs /bossbar set <id> style <style>.
-// vanilla: BossBarCommands.setStyle
-func bossbarSetStyle(src Source, word, id string) (int32, error) {
-	style := slices.Index(bossStyles, word)
-	if style < 0 {
-		src.Debug("bossbar style did not parse", "style", word)
-		return 0, nil
-	}
-	res := src.SetBossBarStyle(id, int32(style))
-	if !res.Existed {
-		return 0, bossbarUnknown(src, id)
-	}
-	if !res.Changed {
-		return 0, refuse(src, "commands.bossbar.set.style.unchanged")
-	}
-	return 0, feedbackToAdmins(src, "commands.bossbar.set.style.success", res.Display)
-}
-
-// bossbarSetMax runs /bossbar set <id> max <max>.
-// vanilla: BossBarCommands.setMax
-func bossbarSetMax(src Source, args []string, id string) (int32, error) {
+// bossbarSetNumber runs /bossbar set <id> max|value <number>, where the
+// number reads at least min.
+// vanilla: BossBarCommands.setMax, setValue
+func bossbarSetNumber(src Source, args []string, id, prop string, min int64, set func(string, int32) BossBarResult) (int32, error) {
 	if len(args) < 4 {
-		src.Debug("incomplete bossbar command")
 		return 0, nil
 	}
 	v, ok := parseInteger(args[3])
-	if !ok || v < 1 || v > math.MaxInt32 {
-		src.Debug("bossbar max did not parse", "max", args[3])
+	if !ok || v < min || v > math.MaxInt32 {
 		return 0, nil
 	}
-	res := src.SetBossBarMax(id, int32(v))
+	return bossbarSetDone(src, id, prop, set(id, int32(v)), int32(v), entityCount(int(v)))
+}
+
+// bossbarSetDone answers a bar edit's outcome: the unknown id and the
+// unchanged value refuse, and the change reports result and its feedback.
+func bossbarSetDone(src Source, id, prop string, res BossBarResult, result int32, with ...protocol.Text) (int32, error) {
 	if !res.Existed {
 		return 0, bossbarUnknown(src, id)
 	}
 	if !res.Changed {
-		return 0, refuse(src, "commands.bossbar.set.max.unchanged")
+		return 0, refuse(src, "commands.bossbar.set."+prop+".unchanged")
 	}
-	return int32(v), feedbackToAdmins(src, "commands.bossbar.set.max.success", res.Display, entityCount(int(v)))
+	return result, feedbackToAdmins(src, "commands.bossbar.set."+prop+".success", append([]protocol.Text{res.Display}, with...)...)
 }
 
 // bossbarSetPlayers runs /bossbar set <id> players [<targets>]; naming no
@@ -375,7 +340,6 @@ func bossbarSetPlayers(src Source, input string, args []string, id string) (int3
 	if len(args) > 3 {
 		word, rest := splitTargets(input, args[3:])
 		if len(rest) > 0 {
-			src.Debug("incomplete bossbar command")
 			return 0, nil
 		}
 		sel, _, perr := parseSelectorWord(word, 0, src.PermLevel() >= PermLevelGamemasters)
@@ -398,38 +362,14 @@ func bossbarSetPlayers(src Source, input string, args []string, id string) (int3
 		res.Display, entityCount(len(targets)), formatNames(targets))
 }
 
-// bossbarSetValue runs /bossbar set <id> value <value>.
-// vanilla: BossBarCommands.setValue
-func bossbarSetValue(src Source, args []string, id string) (int32, error) {
-	if len(args) < 4 {
-		src.Debug("incomplete bossbar command")
-		return 0, nil
-	}
-	v, ok := parseInteger(args[3])
-	if !ok || v < 0 || v > math.MaxInt32 {
-		src.Debug("bossbar value did not parse", "value", args[3])
-		return 0, nil
-	}
-	res := src.SetBossBarValue(id, int32(v))
-	if !res.Existed {
-		return 0, bossbarUnknown(src, id)
-	}
-	if !res.Changed {
-		return 0, refuse(src, "commands.bossbar.set.value.unchanged")
-	}
-	return int32(v), feedbackToAdmins(src, "commands.bossbar.set.value.success", res.Display, entityCount(int(v)))
-}
-
 // bossbarSetVisible runs /bossbar set <id> visible <visible>.
 // vanilla: BossBarCommands.setVisible
 func bossbarSetVisible(src Source, args []string, id string) (int32, error) {
 	if len(args) < 4 {
-		src.Debug("incomplete bossbar command")
 		return 0, nil
 	}
 	word, ok := boolArgValue([]string{args[3]})
 	if !ok {
-		src.Debug("bossbar visible did not parse", "visible", args[3])
 		return 0, nil
 	}
 	visible := word == "true"

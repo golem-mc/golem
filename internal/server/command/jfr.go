@@ -52,21 +52,20 @@ func jfrNode() *Node {
 	}}
 }
 
-func runJfr(src Source, input string, args []string) error {
+func runJfr(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		return nil
+		return 1, nil
 	}
 	switch args[0] {
 	case "start":
 		if err := startJfr(src.ServerDir()); err != nil {
-			src.Debug("jfr start failed", "error", err)
-			return refuse(src, jfrStartFailedKey)
+			return 0, refuse(src, jfrStartFailedKey)
 		}
-		return src.Feedback(jfrStartedKey)
+		return resultOf(1, src.Feedback(jfrStartedKey))
 	case "stop":
 		path, err := stopJfr()
 		if err != nil {
-			return refuse(src, jfrDumpFailedKey, protocol.Text{Text: err.Error()})
+			return 0, refuse(src, jfrDumpFailedKey, protocol.Text{Text: err.Error()})
 		}
 		// path is absolute, so the base must be too.
 		rel := path
@@ -76,14 +75,14 @@ func runJfr(src Source, input string, args []string) error {
 			}
 		}
 		// vanilla: ComponentUtils.copyOnClickText with underline
-		return src.Feedback(jfrStoppedKey, protocol.Text{
+		return resultOf(1, src.Feedback(jfrStoppedKey, protocol.Text{
 			Text:      rel,
 			Underline: true,
 			ClickCopy: path,
 			HoverText: &protocol.Text{Translate: "chat.copy.click"},
-		})
+		}))
 	}
-	return nil
+	return 1, nil
 }
 
 // startJfr begins a trace into a new file under dir/debug.

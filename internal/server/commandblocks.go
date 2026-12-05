@@ -332,7 +332,7 @@ func (s *Server) runBlockCommand(src *commandBlockSource, line string) int {
 		slog.Debug("unhandled command block command", "input", line)
 		return 0
 	}
-	err := command.RunSafe(cmd, src, line, words[1:])
+	_, err := command.RunSafe(cmd, src, line, words[1:])
 	if parseErr, ok := errors.AsType[*command.ParseError](err); ok {
 		if parseErr.Key != "" {
 			src.fail(parseErr.Key, parseErr.With, line, parseErr.Cursor, parseErr.NoContext)
@@ -486,8 +486,6 @@ func (src *commandBlockSource) Profile() player.Profile {
 func (src *commandBlockSource) ChatArgument(string) *chatsecurity.Message { return nil }
 
 func (src *commandBlockSource) PermLevel() int { return command.PermLevelGamemasters }
-
-func (src *commandBlockSource) Debug(msg string, args ...any) { slog.Debug(msg, args...) }
 
 func (src *commandBlockSource) Info(msg string, args ...any) { slog.Info(msg, args...) }
 

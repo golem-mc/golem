@@ -8,11 +8,10 @@ import (
 
 // List is the /list command.
 var List = Command{
-	Name:   "list",
-	Level:  0,
-	Build:  listNode,
-	Run:    discardResult(runList),
-	Result: runList,
+	Name:  "list",
+	Level: 0,
+	Build: listNode,
+	Run:   runList,
 }
 
 // Translation keys for the /list command's output, as the vanilla client's

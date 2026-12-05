@@ -40,11 +40,10 @@ type pluginTasks struct {
 	ticks     taskQueue
 	nextOrder uint64
 	all       map[*pluginTask]struct{}
-	// Workers share a condition and queue, so scheduling never waits for a worker.
-	work    []*pluginTask
-	ready   *sync.Cond
-	workers sync.WaitGroup
-	stopped bool
+	work      []*pluginTask
+	ready     *sync.Cond
+	workers   sync.WaitGroup
+	stopped   bool
 }
 
 func (s *pluginScheduler) task(fn func()) *pluginTask {
@@ -89,7 +88,6 @@ func (r *Runtime) runTasks() {
 	tasks := &r.tasks
 	tasks.mu.Lock()
 	var due []*pluginTask
-	// The earliest deadline gates all future tasks; equal deadlines use registration order.
 	now := r.current.Load()
 	for len(tasks.ticks) > 0 {
 		t := tasks.ticks[0]
@@ -179,7 +177,6 @@ func (r *pluginTasks) worker() {
 		r.mu.Unlock()
 		t.run()
 		r.mu.Lock()
-		// A one-shot stays owned until the worker finishes, including queue time.
 		if t.period == 0 {
 			delete(r.all, t)
 		}
@@ -211,7 +208,6 @@ func (r *pluginTasks) stop() {
 	r.workers.Wait()
 }
 
-// taskQueue orders deadlines, retaining original registration order for repeats.
 type taskQueue []*pluginTask
 
 func (q taskQueue) Len() int { return len(q) }

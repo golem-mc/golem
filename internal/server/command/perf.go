@@ -42,24 +42,24 @@ func perfNode() *Node {
 	}}
 }
 
-func runPerf(src Source, input string, args []string) error {
+func runPerf(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		return nil
+		return 1, nil
 	}
 	switch args[0] {
 	case "start":
 		started, busy := src.Metrics().StartPerf(time.Now(), func() { _ = finishPerf(src, false) })
 		if busy {
-			return refuse(src, perfReportFailedKey)
+			return 0, refuse(src, perfReportFailedKey)
 		}
 		if !started {
-			return refuse(src, perfAlreadyRunningKey)
+			return 0, refuse(src, perfAlreadyRunningKey)
 		}
-		return feedbackToAdmins(src, perfStartedKey)
+		return resultOf(1, feedbackToAdmins(src, perfStartedKey))
 	case "stop":
-		return finishPerf(src, true)
+		return resultOf(1, finishPerf(src, true))
 	}
-	return nil
+	return 1, nil
 }
 
 // finishPerf ends the run, tells the admins and saves the report. The
@@ -89,7 +89,6 @@ func finishPerf(src Source, command bool) error {
 	}
 	name := "perf-" + time.Now().Format(perfTimeLayout) + ".zip"
 	if err := writePerfReport(filepath.Join(src.ServerDir(), "debug", "profiling"), name, rep); err != nil {
-		src.Debug("perf report failed", "error", err)
 		if command {
 			return refuse(src, perfReportFailedKey)
 		}

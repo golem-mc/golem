@@ -1,6 +1,3 @@
-// Package advancement is the advancement tree, each player's progress and the
-// players/advancements file. It sends nothing: Progress.Flush returns the
-// next Update Advancements' contents for server to write.
 package advancement
 
 import (
@@ -13,20 +10,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Node is one advancement in the tree. vanilla: AdvancementNode
 type Node struct {
 	*registry.Advancement
 	ParentNode *Node
 	Children   []*Node
-	// X and Y are the screen position the layout gave a displayed node:
-	// X its depth, Y its row.
-	X, Y float32
-	// index is the node's place in Tree.nodes, so per-player state can be
-	// slices rather than maps.
-	index int
+	X, Y       float32
+	index      int
 }
 
-// Root is the root of the node's tree, the tab it is drawn in.
 func (n *Node) Root() *Node {
 	for n.ParentNode != nil {
 		n = n.ParentNode
@@ -34,27 +25,18 @@ func (n *Node) Root() *Node {
 	return n
 }
 
-// HasCriterion reports whether name is one of the node's criteria.
 func (n *Node) HasCriterion(name string) bool { return hasCriterion(n, name) }
 
-// Tree is the loaded advancements. vanilla: AdvancementTree
 type Tree struct {
-	nodes []*Node
-	byID  map[string]*Node
-	roots []*Node
-	// byTrigger is each trigger's criteria, so a firing skips the other
-	// nodes; the recipe-unlock advancements alone are over 1700.
-	byTrigger map[string][]criterionRef
-	// heldBy is the inventory_changed criteria of one item predicate by
-	// each item it accepts, and heldAny the others, so a change tests only
-	// the criteria a changed item can pass.
-	heldBy  map[int32][]criterionRef
-	heldAny []criterionRef
-	// stackTests is set when an inventory_changed criterion tests whole stacks.
+	nodes      []*Node
+	byID       map[string]*Node
+	roots      []*Node
+	byTrigger  map[string][]criterionRef
+	heldBy     map[int32][]criterionRef
+	heldAny    []criterionRef
 	stackTests bool
 }
 
-// criterionRef is one criterion of a node, by its index in n.Criteria.
 type criterionRef struct {
 	n *Node
 	i int
@@ -62,16 +44,10 @@ type criterionRef struct {
 
 var vanilla = sync.OnceValue(func() *Tree { return NewTree(registry.Advancements) })
 
-// Vanilla is the tree of the vanilla data pack alone.
 func Vanilla() *Tree { return vanilla() }
 
-// packed is the tree with the data packs' advancements over the vanilla
-// ones, nil while no pack has any.
 var packed atomic.Pointer[Tree]
 
-// Current is the tree in force: the vanilla one with the enabled packs'
-// advancements layered over it. The layer is process-wide, like the pack
-// tags and loot tables.
 func Current() *Tree {
 	if t := packed.Load(); t != nil {
 		return t
@@ -79,8 +55,6 @@ func Current() *Tree {
 	return Vanilla()
 }
 
-// ApplyPackHiding is ApplyPack with the vanilla advancements in hidden left
-// out; a node whose parent is gone goes with it.
 func ApplyPackHiding(pack []registry.Advancement, hidden map[string]bool) *Tree {
 	if len(pack) == 0 && len(hidden) == 0 {
 		packed.Store(nil)
@@ -105,9 +79,6 @@ func ApplyPackHiding(pack []registry.Advancement, hidden map[string]bool) *Tree 
 	return t
 }
 
-// NewTree builds the tree and lays out every displayed root, leaving out a
-// node whose parent is missing.
-// vanilla: ServerAdvancementManager.apply, AdvancementTree.addAll
 func NewTree(advancements []registry.Advancement) *Tree {
 	t := &Tree{byID: map[string]*Node{}, byTrigger: map[string][]criterionRef{}, heldBy: map[int32][]criterionRef{}}
 	pending := make([]*registry.Advancement, len(advancements))
@@ -164,8 +135,6 @@ func NewTree(advancements []registry.Advancement) *Tree {
 			}
 		}
 	}
-	// Vanilla's children are an identity hash set, so its layout varies by run;
-	// sorting by ID keeps this one stable.
 	for _, n := range t.nodes {
 		slices.SortFunc(n.Children, func(a, b *Node) int { return strings.Compare(a.ID, b.ID) })
 	}
@@ -177,14 +146,10 @@ func NewTree(advancements []registry.Advancement) *Tree {
 	return t
 }
 
-// Get returns the node with the given ID, or nil.
 func (t *Tree) Get(id string) *Node { return t.byID[id] }
 
-// Roots returns the tree's roots in load order.
 func (t *Tree) Roots() []*Node { return t.roots }
 
-// All returns every node in load order; the caller must not modify it.
 func (t *Tree) All() []*Node { return t.nodes }
 
-// Len is the number of advancements in the tree.
 func (t *Tree) Len() int { return len(t.nodes) }

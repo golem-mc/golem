@@ -11,17 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The recipe codec reads data pack recipe files into the registry shapes the
-// crafting, cooking, smithing, brewing and stonecutter code matches. It reads the
-// types and fields the built-in tables hold and refuses the rest, so a recipe
-// works as written or is not loaded.
-// vanilla: RecipeManager.prepare, Recipe.CODEC
-
-// cookingTypes are the cooking recipe types, in registry.Cooking* order, with
-// the recipe_book_category ID of each "category" a recipe may name (the IDs
-// are RecipeBookCategories' order).
-// vanilla: SmeltingRecipe, BlastingRecipe, SmokingRecipe and
-// CampfireCookingRecipe MAP_CODEC and recipeBookCategory
 var cookingTypes = [...]struct {
 	name       string
 	categories map[string]int32
@@ -32,24 +21,14 @@ var cookingTypes = [...]struct {
 	registry.CookingCampfire: {"minecraft:campfire_cooking", map[string]int32{"food": 12, "blocks": 12, "misc": 12}},
 }
 
-// craftingCategories are the crafting book categories a recipe's "category"
-// names, by the ID the crafting displays carry.
-// vanilla: CraftingBookCategory
 var craftingCategories = map[string]int32{"building": 0, "redstone": 1, "equipment": 2, "misc": 3}
 
-// builtInRecipeTypes are the types whose behaviour is built into this server
-// (or computed by the client) rather than read from a file.
 var builtInRecipeTypes = []string{
 	"minecraft:crafting_decorated_pot", "minecraft:crafting_special_",
 }
 
-// ErrBuiltInRecipeType is the error of a recipe file whose type the server
-// computes itself: the recipe is valid, only not read from the file.
 var ErrBuiltInRecipeType = errors.New("recipe type is built in and not read from data packs")
 
-// DecodeRecipe reads one recipe file under the resource id into the set. A
-// file that does not decode adds nothing.
-// vanilla: RecipeManager.prepare
 func DecodeRecipe(id string, data []byte, into *registry.PackRecipes) (err error) {
 	return liveResourceDecoder().DecodeRecipe(id, data, into)
 }
@@ -106,7 +85,6 @@ func (decoder ResourceDecoder) DecodeRecipe(id string, data []byte, into *regist
 	return nil
 }
 
-// recipeItem returns the ID of a non-air item.
 func recipeItem(name string) int32 {
 	name = registry.Qualify(name)
 	id, ok := registry.ItemID(name)
@@ -116,17 +94,10 @@ func recipeItem(name string) int32 {
 	return id
 }
 
-// recipeResult reads a recipe's result, an item name or an object of id and
-// count, and the component patch the object may carry. A component the
-// stored-stack reader refuses refuses the recipe.
-// vanilla: ItemStackTemplate.CODEC
 func (decoder ResourceDecoder) recipeResult(o obj) (item, count int32, patch []registry.ResultComponent) {
 	return decoder.resultTemplate(required(o, "result"), true)
 }
 
-// resultTemplate reads a result; needID false allows an object without an id,
-// which makes item 0, the input's item.
-// vanilla: ItemStackTemplate.CODEC, TransmuteResult.CODEC
 func (decoder ResourceDecoder) resultTemplate(v any, needID bool) (item, count int32, patch []registry.ResultComponent) {
 	switch r := v.(type) {
 	case string:
@@ -137,8 +108,6 @@ func (decoder ResourceDecoder) resultTemplate(v any, needID bool) (item, count i
 		}
 		count = 1
 		if _, ok := r["count"]; ok {
-			// vanilla: ExtraCodecs.intRange(1, 99) over Codec.INT, which truncates
-			// a fraction and wraps past int range before the range check
 			count = int32(int64(requireNum(r, "count")))
 			if count < 1 || count > 99 {
 				fail("result count %v is not in 1..99", r["count"])
@@ -153,8 +122,6 @@ func (decoder ResourceDecoder) resultTemplate(v any, needID bool) (item, count i
 	return 0, 0, nil
 }
 
-// resultPatch reads a result's "components" in the component codecs' shapes.
-// vanilla: DataComponentPatch.CODEC
 func (decoder ResourceDecoder) resultPatch(comps obj) []registry.ResultComponent {
 	var patch []registry.ResultComponent
 	var probe protocol.ItemStack
@@ -171,7 +138,6 @@ func (decoder ResourceDecoder) resultPatch(comps obj) []registry.ResultComponent
 	return patch
 }
 
-// keepResult records a recipe's result patch under its ID.
 func keepResult(into *registry.PackRecipes, id string, patch []registry.ResultComponent) {
 	if len(patch) == 0 {
 		delete(into.Results, id)
@@ -183,19 +149,12 @@ func keepResult(into *registry.PackRecipes, id string, patch []registry.ResultCo
 	into.Results[id] = patch
 }
 
-// ingredient is one recipe ingredient: the items it takes, and the tag the
-// client resolves itself when the file named one. Listed is an item list in
-// the file's order, duplicates kept, as the book display sends it.
-// vanilla: Ingredient.display
 type ingredient struct {
 	Items  []int32
 	Listed []int32
 	Tag    string
 }
 
-// recipeIngredient reads an item, a list of items or a #tag, which must hold
-// at least one item.
-// vanilla: Ingredient.CODEC
 func (decoder ResourceDecoder) recipeIngredient(v any) ingredient {
 	ing := ingredient{}
 	if s, ok := v.(string); ok && strings.HasPrefix(s, "#") {
@@ -215,8 +174,6 @@ func (decoder ResourceDecoder) recipeIngredient(v any) ingredient {
 	return ing
 }
 
-// optionalIngredient is recipeIngredient for a field a smithing recipe may
-// leave out, nil when it does.
 func (decoder ResourceDecoder) optionalIngredient(o obj, key string) []int32 {
 	v, ok := o[key]
 	if !ok {
@@ -225,8 +182,6 @@ func (decoder ResourceDecoder) optionalIngredient(o obj, key string) []int32 {
 	return decoder.recipeIngredient(v).Items
 }
 
-// bookSquare is an ingredient as the recipe book's display carries it: the tag
-// the client resolves, or the items.
 func bookSquare(ing ingredient) registry.BookIngredient {
 	if ing.Tag != "" {
 		return registry.BookIngredient{Tag: ing.Tag}
@@ -234,9 +189,6 @@ func bookSquare(ing ingredient) registry.BookIngredient {
 	return registry.BookIngredient{Items: ing.Listed}
 }
 
-// bookCategory returns the "category" a recipe's book info names, def when it
-// names none.
-// vanilla: Recipe.BookInfo.mapCodec
 func bookCategory(o obj, def string) string {
 	if _, ok := o["category"]; ok {
 		return requireStr(o, "category")
@@ -244,8 +196,6 @@ func bookCategory(o obj, def string) string {
 	return def
 }
 
-// bookGroup returns a recipe's group, "" for none.
-// vanilla: Recipe.BookInfo.mapCodec
 func bookGroup(o obj) string {
 	if _, ok := o["group"]; ok {
 		return requireStr(o, "group")
@@ -253,9 +203,6 @@ func bookGroup(o obj) string {
 	return ""
 }
 
-// craftingBase reads what shaped and shapeless recipes share: the result, the
-// book category, the group and the notification flag.
-// vanilla: CraftingRecipe.CraftingBookInfo, Recipe.CommonInfo
 func (decoder ResourceDecoder) craftingBase(id string, o obj, into *registry.PackRecipes) registry.PackCrafting {
 	category := bookCategory(o, "misc")
 	categoryID, ok := craftingCategories[category]
@@ -271,8 +218,6 @@ func (decoder ResourceDecoder) craftingBase(id string, o obj, into *registry.Pac
 	}
 }
 
-// shapelessRecipe reads one to nine ingredients, in any arrangement.
-// vanilla: ShapelessRecipe.MAP_CODEC
 func (decoder ResourceDecoder) shapelessRecipe(id string, o obj, into *registry.PackRecipes) registry.PackCrafting {
 	recipe := decoder.craftingBase(id, o, into)
 	ingredients := list(required(o, "ingredients"), "ingredients")
@@ -287,10 +232,6 @@ func (decoder ResourceDecoder) shapelessRecipe(id string, o obj, into *registry.
 	return recipe
 }
 
-// shapedRecipe reads a pattern of up to 3x3 squares and the key naming what
-// each symbol stands for. The pattern is shrunk to the smallest box holding
-// every symbol, so the recipe matches wherever that box fits in the grid.
-// vanilla: ShapedRecipePattern.Data, ShapedRecipePattern.unpack
 func (decoder ResourceDecoder) shapedRecipe(id string, o obj, into *registry.PackRecipes) registry.PackCrafting {
 	recipe := decoder.craftingBase(id, o, into)
 	var rows [][]rune
@@ -343,9 +284,6 @@ func (decoder ResourceDecoder) shapedRecipe(id string, o obj, into *registry.Pac
 	return recipe
 }
 
-// shrinkPattern cuts the empty rows and columns off a pattern's edges; an
-// all-empty pattern shrinks to nothing.
-// vanilla: ShapedRecipePattern.shrink
 func shrinkPattern(rows [][]rune) [][]rune {
 	top, bottom, left, right := len(rows), -1, len(rows[0]), -1
 	for y, row := range rows {
@@ -366,12 +304,6 @@ func shrinkPattern(rows [][]rune) [][]rune {
 	return out
 }
 
-// cookingRecipe reads a smelting, blasting, smoking or campfire recipe and its
-// book display. The display's ingredient keeps a tag's items too, which
-// placing the recipe in a furnace matches against. Its cookingtime is required;
-// Codec.INT truncates a fraction and wraps a number past int range to its low
-// 32 bits (Gson LazilyParsedNumber.intValue).
-// vanilla: AbstractCookingRecipe.cookingMapCodec, AbstractCookingRecipe.display
 func (decoder ResourceDecoder) cookingRecipe(id string, o obj, categories map[string]int32, into *registry.PackRecipes) registry.PackCooking {
 	category := bookCategory(o, "misc")
 	categoryID, ok := categories[category]
@@ -395,7 +327,6 @@ func (decoder ResourceDecoder) cookingRecipe(id string, o obj, categories map[st
 	}
 }
 
-// trimPattern reads a smithing_trim's pattern, a trim_pattern registry name.
 func trimPattern(v any) int32 {
 	name := registry.Qualify(str(v, "pattern"))
 	patterns, _ := registry.Get("minecraft:trim_pattern")

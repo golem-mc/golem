@@ -8,18 +8,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// enchantmentDecoder collects what DecodeEnchantment leaves out.
 type enchantmentDecoder struct {
-	dropped []string
-	// predicates answers a reference to a predicate file with its JSON; nil
-	// leaves every reference unresolved.
+	dropped    []string
 	predicates func(name string) ([]byte, bool)
 	refDepth   int
 }
 
-// DecodeEnchantmentWith is DecodeEnchantment with the data pack's predicate
-// files, which a "minecraft:reference" requirement names: predicates returns
-// a predicate's JSON by qualified name.
 func DecodeEnchantmentWith(id string, data []byte, predicates func(name string) ([]byte, bool)) (def registry.EnchantmentDef, dropped []string, err error) {
 	defer recoverLoot(&err)
 	d := &enchantmentDecoder{predicates: predicates}
@@ -57,7 +51,6 @@ func linearCost(o obj, key string) (base, perLevel float32) {
 	return float32(requireNum(c, "base")), float32(optNum(c, "per_level_above_first", 0))
 }
 
-// itemSet reads a tag, one item or a list of items.
 func itemSet(v any) (tag string, items []registry.Item) {
 	if s, ok := v.(string); ok && strings.HasPrefix(s, "#") {
 		return registry.Qualify(s[1:]), nil
@@ -96,8 +89,6 @@ func enchantmentSet(v any) (tag string, names []string) {
 	return "", names
 }
 
-// nonEmpty is an entity effect read from an entry; an empty one, whose type
-// the tree does not carry and so is already recorded, drops the entry.
 func nonEmpty(e registry.EnchEntityEffect) registry.EnchEntityEffect {
 	if e == (registry.EnchEntityEffect{}) {
 		panic(lootFailure{})
@@ -105,9 +96,6 @@ func nonEmpty(e registry.EnchEntityEffect) registry.EnchEntityEffect {
 	return e
 }
 
-// keep runs f, which reads one entry, and reports whether it did: a valid entry
-// the tree cannot represent is recorded as dropped instead of failing the file;
-// one vanilla's codec rejects fails it.
 func (d *enchantmentDecoder) keep(where string, f func()) (kept bool) {
 	defer func() {
 		switch r := recover().(type) {
@@ -128,7 +116,6 @@ func (d *enchantmentDecoder) keep(where string, f func()) (kept bool) {
 	return true
 }
 
-// entries reads each entry of a component's list through keep.
 func entries[T any](d *enchantmentDecoder, where string, raw any, read func(obj) T) []T {
 	var out []T
 	for _, x := range list(raw, where) {
@@ -280,9 +267,6 @@ func (d *enchantmentDecoder) effects(e *registry.EnchantmentEffects, o obj) {
 	}
 }
 
-// soundPitch reads a play_sound pitch: a number, or a uniform provider whose
-// maximum is exclusive.
-// vanilla: FloatProviders.codec
 func soundPitch(v any) (low, high float32) {
 	if f, ok := num(v); ok {
 		return float32(f), 0
@@ -295,8 +279,6 @@ func soundPitch(v any) (low, high float32) {
 	return float32(requireNum(o, "min_inclusive")), float32(requireNum(o, "max_exclusive"))
 }
 
-// attributeEffects reads an attribute effect, or an all_of of nothing but
-// attribute effects, as its modifiers; false for any other effect.
 func attributeEffects(eff obj) ([]*registry.EnchAttribute, bool) {
 	switch registry.Qualify(requireStr(eff, "type")) {
 	case "minecraft:attribute":
@@ -365,8 +347,6 @@ func valueEffect(e obj) registry.EnchEffect {
 	return registry.EnchEffect{}
 }
 
-// put stores src in dst, failing when both are set: the sub-effects of an
-// all_of share one struct, so two of a kind would overwrite each other.
 func put[T comparable](dst *T, src T) {
 	var zero T
 	if src == zero {
@@ -386,7 +366,6 @@ var carriedEntityEffects = []string{
 	"minecraft:set_block_properties", "minecraft:spawn_particles",
 }
 
-// entityEffect reads one entity effect; a type vanilla has no codec for fails.
 func (d *enchantmentDecoder) entityEffect(e obj, where string) registry.EnchEntityEffect {
 	var out registry.EnchEntityEffect
 	kind := registry.Qualify(requireStr(e, "type"))
@@ -446,7 +425,6 @@ func (d *enchantmentDecoder) entityEffect(e obj, where string) registry.EnchEnti
 		out.ApplyExhaustion = levelValueOf(required(e, "amount"))
 	case "minecraft:apply_impulse":
 		unknownKeys(e, "an apply impulse effect", "type", "direction", "coordinate_scale", "magnitude")
-		// Only the look itself, direction (0, 0, 1) in the look's frame.
 		if dir := vec3(e["direction"]); dir != [3]float32{0, 0, 1} {
 			unsupported("an apply_impulse with direction %v", dir)
 		}
@@ -465,7 +443,6 @@ func (d *enchantmentDecoder) entityEffect(e obj, where string) registry.EnchEnti
 	case "minecraft:change_item_damage":
 		out.ChangeItemDamage = levelValueOf(required(e, "amount"))
 	case "minecraft:apply_mob_effect":
-		// One effect by name; a tag or a list is a shape the tree lacks.
 		toApply, ok := e["to_apply"].(string)
 		if !ok || strings.HasPrefix(toApply, "#") {
 			unsupported("apply_mob_effect whose to_apply is %v", e["to_apply"])
@@ -497,7 +474,6 @@ func vec3(v any) [3]float32 {
 	return out
 }
 
-// optObject reads an object-valued key that may be absent.
 func optObject(o obj, key string) (obj, bool) {
 	v, ok := o[key]
 	if !ok {
@@ -514,9 +490,6 @@ func optStr(o obj, key string) string {
 	return str(v, key)
 }
 
-// predicateRef reads the pack predicate a requirement names; a list file is
-// the conjunction of its conditions.
-// vanilla: LootItemConditions.reference (ConditionReference)
 func (d *enchantmentDecoder) predicateRef(name string) *registry.EnchCondition {
 	name = registry.Qualify(name)
 	if d.predicates == nil {
@@ -542,9 +515,6 @@ func (d *enchantmentDecoder) predicateRef(name string) *registry.EnchCondition {
 	return d.enchCondition(v)
 }
 
-// enchCondition reads a "requirements" condition: the variants the tree
-// carries, and any other condition the loot codec reads as a loot condition.
-// vanilla: LootItemCondition
 func (d *enchantmentDecoder) enchCondition(v any) (out *registry.EnchCondition) {
 	defer func() {
 		r := recover()
@@ -552,7 +522,6 @@ func (d *enchantmentDecoder) enchCondition(v any) (out *registry.EnchCondition) 
 			return
 		}
 		c, isObject := v.(map[string]any)
-		// A reference stays an error here: the pack's predicates are all read before it.
 		if _, failed := r.(lootFailure); !failed || !isObject || registry.Qualify(optStr(c, "type")) == "minecraft:reference" {
 			panic(r)
 		}
@@ -561,8 +530,6 @@ func (d *enchantmentDecoder) enchCondition(v any) (out *registry.EnchCondition) 
 	return d.nativeCondition(v)
 }
 
-// nativeCondition reads the variants the tree carries, with a predicate
-// reference resolved through d.predicates.
 func (d *enchantmentDecoder) nativeCondition(v any) *registry.EnchCondition {
 	if name, isRef := v.(string); isRef {
 		return d.predicateRef(name)
@@ -698,9 +665,6 @@ func entityProperties(c, predicate obj) *registry.EnchCondition {
 	return out
 }
 
-// asksAfterBody reports whether an entity_properties predicate on "this" asks
-// after what only a snapshot of the body knows: its movement, the block under
-// it, its age, or a flag besides the user-state ones.
 func asksAfterBody(predicate, flags obj) bool {
 	for _, key := range []string{"minecraft:movement_affected_by", "minecraft:movement", "minecraft:periodic_tick"} {
 		if _, ok := predicate[key]; ok {
@@ -715,8 +679,6 @@ func asksAfterBody(predicate, flags obj) bool {
 	return false
 }
 
-// entityState reads the vehicle, flags and player parts of an entity_properties
-// predicate; nil when it asks for none.
 func entityState(p obj) *registry.EnchEntityState {
 	var s registry.EnchEntityState
 	found := false
@@ -754,7 +716,6 @@ func entityState(p obj) *registry.EnchEntityState {
 	return &s
 }
 
-// enchLocation carries sky visibility and a block tag, refusing richer predicates.
 func enchLocation(out *registry.EnchCondition, p obj) {
 	unknownKeys(p, "an enchantment location", "can_see_sky", "block")
 	if _, ok := p["can_see_sky"]; ok {
@@ -772,9 +733,6 @@ func enchLocation(out *registry.EnchCondition, p obj) {
 
 func damageTypeOf(name string) registry.DamageType { d, _ := registry.DamageTypeByName(name); return d }
 
-// explodeEffect reads an explode effect. A wind-burst look is dropped so that
-// the burst's own is used.
-// vanilla: ExplodeEffect.CODEC
 func explodeEffect(e obj) *registry.EnchExplode {
 	unknownKeys(e, "an explode effect", "type", "radius", "knockback_multiplier", "block_interaction", "immune_blocks",
 		"attribute_to_user", "damage_type", "offset", "create_fire", "small_particle", "large_particle", "block_particles", "sound")
@@ -833,8 +791,6 @@ func explodeEffect(e obj) *registry.EnchExplode {
 	return out
 }
 
-// soundOf reads a sound holder: an event name, or {sound_id, range}.
-// vanilla: SoundEvent.CODEC
 func soundOf(v any) protocol.SoundHolder {
 	if name, ok := v.(string); ok {
 		return registry.SoundHolderByName(registry.Qualify(name))

@@ -13,9 +13,6 @@ type mapHoldings struct {
 	hidden         bool
 }
 
-// MapHoldings runs fn with the distinct carried map IDs and whether equipment hides
-// the holder's marker. The IDs must not be modified or retained beyond fn.
-// vanilla: MapItemSavedData.tickCarriedBy, hasMapInvisibilityItemEquipped
 func (p *Player) MapHoldings(fn func(ids []int32, hidden bool)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

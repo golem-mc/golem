@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// statKeys is the keys of one statistic type's registry, which the type
-// counts over.
 func statKeys(statType string) []string {
 	switch statType {
 	case registry.StatMined:
@@ -23,13 +21,8 @@ func statKeys(statType string) []string {
 	return registry.Items
 }
 
-// dotted writes a resource location the way a criteria name spells it.
-// vanilla: Stat.locationToKey
 func dotted(location string) string { return strings.ReplaceAll(location, ":", ".") }
 
-// undotted reads a criteria name part as a resource location split at the
-// first dot; no dot, or an empty namespace, means minecraft.
-// vanilla: Identifier.bySeparator
 func undotted(part string) string {
 	namespace, path, ok := strings.Cut(part, ".")
 	if !ok {
@@ -41,14 +34,10 @@ func undotted(part string) string {
 	return namespace + ":" + path
 }
 
-// StatCriteriaName is the name of the criteria that counts one statistic.
-// vanilla: Stat.buildName
 func StatCriteriaName(statType, key string) string {
 	return dotted(statType) + ":" + dotted(key)
 }
 
-// lookupStat reads minecraft.<stat_type>:minecraft.<key>.
-// vanilla: ObjectiveCriteria.byName, getStat
 func lookupStat(name string) (Criteria, bool) {
 	typePart, keyPart, ok := strings.Cut(name, ":")
 	if !ok {
@@ -61,8 +50,6 @@ func lookupStat(name string) (Criteria, bool) {
 	return Criteria{Name: StatCriteriaName(statType, key), StatType: statType, StatKey: key}, true
 }
 
-// allNames is every criteria name, the custom ones first.
-// vanilla: ObjectiveCriteriaArgument.listSuggestions
 var allNames = sync.OnceValue(func() []string {
 	names := make([]string, 0, len(customCriteria)+len(registry.Items)*5)
 	for _, c := range customCriteria {

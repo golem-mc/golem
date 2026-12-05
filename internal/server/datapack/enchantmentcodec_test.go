@@ -44,8 +44,6 @@ func TestDecodeEnchantmentSoundHolders(t *testing.T) {
 	}
 }
 
-// sameDef compares two definitions as JSON with an empty list read as an
-// absent one, since the generated table writes some lists out empty.
 func sameDef(t *testing.T, got, want registry.EnchantmentDef) bool {
 	t.Helper()
 	enc := func(d registry.EnchantmentDef) string {
@@ -58,9 +56,6 @@ func sameDef(t *testing.T, got, want registry.EnchantmentDef) bool {
 	return enc(got) == enc(want)
 }
 
-// TestDecodeEnchantmentMatchesGeneratedTable checks that the runtime decoder
-// reads vanilla's files into the entries tools/gen wrote, and that a
-// component the tree lacks is named, not fatal.
 func TestDecodeEnchantmentMatchesGeneratedTable(t *testing.T) {
 	for _, name := range []string{"sharpness", "fire_aspect", "binding_curse", "soul_speed", "frost_walker"} {
 		data, err := os.ReadFile("testdata/enchantment/" + name + ".json")
@@ -123,7 +118,6 @@ func TestDecodeEnchantmentItemSets(t *testing.T) {
 	}
 }
 
-// vanilla: TagPredicate.codec
 func TestDecodeEnchantmentDamageHolderSets(t *testing.T) {
 	for _, tc := range []struct {
 		id   string
@@ -191,9 +185,6 @@ func TestDecodeEnchantmentExponentialAndPredicateReference(t *testing.T) {
 	}
 }
 
-// TestDecodeEnchantmentLootRequirements keeps a requirement the enchantment
-// codec has no variant for as a loot condition; one the loot codec refuses
-// fails the file.
 func TestDecodeEnchantmentLootRequirements(t *testing.T) {
 	t.Parallel()
 	effect := func(requirements string) []byte {

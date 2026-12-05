@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// intVec reads a Vec3i, which is absent for zero.
 func intVec(o obj, key string) [3]int32 {
 	if _, ok := o[key]; !ok {
 		return [3]int32{}
@@ -32,7 +31,6 @@ func intVec(o obj, key string) [3]int32 {
 	return out
 }
 
-// gameEventOf reads trigger_game_event, which is absent for none.
 func gameEventOf(o obj) registry.GameEvent {
 	name := optStr(o, "trigger_game_event")
 	if name == "" {
@@ -46,10 +44,8 @@ func gameEventOf(o obj) registry.GameEvent {
 	return ev
 }
 
-// ErrRemovedBlockStateProvider reports a retired block state provider ID.
 var ErrRemovedBlockStateProvider = errors.New("unknown block state provider type")
 
-// vanilla: BlockStateProviderTypes.bootstrap
 func stateProviderType(o obj) string {
 	kind := registry.Qualify(requireStr(o, "type"))
 	switch kind {
@@ -61,9 +57,6 @@ func stateProviderType(o obj) string {
 	return kind
 }
 
-// simpleState reads a simple state provider or a bare state; a registry
-// reference fails the decode. A state is a block name or {id, properties}.
-// vanilla: BlockStateProvider.CODEC, BlockState.FULL_CODEC
 func simpleState(v any) uint16 {
 	if o, ok := v.(obj); ok && o["type"] != nil {
 		if stateProviderType(o) != "minecraft:simple" {
@@ -91,8 +84,6 @@ func simpleState(v any) uint16 {
 	return state
 }
 
-// anchorOf reads a VerticalAnchor: {absolute}, {above_bottom} or {below_top}.
-// vanilla: VerticalAnchor.CODEC
 func anchorOf(v any) registry.EnchAnchor {
 	o := object(v, "a vertical anchor")
 	for _, kind := range []string{"absolute", "above_bottom", "below_top"} {
@@ -108,8 +99,6 @@ func anchorOf(v any) registry.EnchAnchor {
 	return registry.EnchAnchor{}
 }
 
-// blockPredicate reads a block predicate.
-// vanilla: BlockPredicate.CODEC
 func blockPredicate(o obj) *registry.EnchBlockPredicate {
 	kind := registry.Qualify(requireStr(o, "type"))
 	out := &registry.EnchBlockPredicate{Kind: strings.TrimPrefix(kind, "minecraft:"), Offset: intVec(o, "offset")}
@@ -179,9 +168,6 @@ func optPredicate(o obj) *registry.EnchBlockPredicate {
 	return nil
 }
 
-// stateProvider reads a block_state provider: a simple one gives its state, a
-// pure one its raw JSON for the server to compile.
-// vanilla: BlockStateProvider.CODEC
 func stateProvider(v any) (state uint16, raw any) {
 	o, ok := v.(obj)
 	if !ok || o["type"] == nil || stateProviderType(o) == "minecraft:simple" {
@@ -191,8 +177,6 @@ func stateProvider(v any) (state uint16, raw any) {
 	return 0, plainJSON(v)
 }
 
-// checkReplaceProvider decodes the providers nested in v, so a retired or
-// malformed one fails the load.
 func checkReplaceProvider(v any) {
 	o, ok := v.(obj)
 	if !ok || o["type"] == nil {
@@ -211,8 +195,6 @@ func checkReplaceProvider(v any) {
 	}
 }
 
-// plainJSON copies a decoded tree with its numbers as float64, the form the
-// world's provider compiler reads.
 func plainJSON(v any) any {
 	switch x := v.(type) {
 	case obj:
@@ -292,9 +274,6 @@ func particleAxis(pos, vel obj) registry.EnchParticleAxis {
 	return out
 }
 
-// particleOf reads a particle given as a name or as an object with its
-// options, and returns its ID and encoded options.
-// vanilla: ParticleTypes.CODEC
 func particleOf(v any) (id int32, options []byte) {
 	var tag nbt.Tag
 	switch p := v.(type) {

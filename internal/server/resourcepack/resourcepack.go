@@ -1,4 +1,3 @@
-// Package resourcepack holds the server resource pack and the client's answers.
 package resourcepack
 
 import (
@@ -13,28 +12,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// Pack is the resource pack the server offers every client.
 type Pack struct {
-	ID  uuid.UUID
-	URL string
-	// Hash is the SHA-1 as 40 hex characters, or empty for none; it is kept
-	// as configured, so it may be too long to send (HashTooLong).
-	Hash string
-	// Required kicks a client that declines the pack.
+	ID       uuid.UUID
+	URL      string
+	Hash     string
 	Required bool
-	// Prompt is the accept-or-decline screen text as network NBT; nil for default.
-	Prompt []byte
+	Prompt   []byte
 }
 
-// maxHash is the longest hash the Add Resource Pack packet takes.
-// vanilla: ClientboundResourcePackPushPacket.MAX_HASH_LENGTH
 const maxHash = 40
 
 var sha1Pattern = regexp.MustCompile(`(?i)^[a-f0-9]{40}$`)
 
-// Resolve builds the pack from the resource-pack keys: nil when there is none,
-// plus a warning for every key vanilla logs about.
-// vanilla: DedicatedServerProperties.getServerPackInfo
 func Resolve(url, id, sha1, legacyHash, prompt string, required bool) (*Pack, []string) {
 	if url == "" {
 		return nil, nil
@@ -60,7 +49,6 @@ func Resolve(url, id, sha1, legacyHash, prompt string, required bool) (*Pack, []
 		p.Prompt, warnings = parsePrompt(prompt, warnings)
 	}
 	if id == "" {
-		// Java's UUID.nameUUIDFromBytes: an MD5 tagged as version 3.
 		u := uuid.UUID(md5.Sum([]byte(url)))
 		u[6] = u[6]&0x0F | 0x30
 		u[8] = u[8]&0x3F | 0x80
@@ -76,9 +64,6 @@ func Resolve(url, id, sha1, legacyHash, prompt string, required bool) (*Pack, []
 	return p, warnings
 }
 
-// parsePrompt reads resource-pack-prompt into network NBT, or nil with a
-// warning when it does not parse.
-// vanilla: DedicatedServerProperties.parseResourcePackPrompt
 func parsePrompt(prompt string, warnings []string) ([]byte, []string) {
 	tag, dropped, err := protocol.ParseTextJSON(prompt)
 	if err != nil {
@@ -99,15 +84,10 @@ func parsePrompt(prompt string, warnings []string) ([]byte, []string) {
 	return data, warnings
 }
 
-// HashTooLong reports whether Hash is too long for the packet, which fails
-// every client's configuration.
-// vanilla: ClientboundResourcePackPushPacket (constructor)
 func (p *Pack) HashTooLong() bool {
 	return len(utf16.Encode([]rune(p.Hash))) > maxHash
 }
 
-// Put writes the Add Resource Pack body.
-// vanilla: ClientboundResourcePackPushPacket.STREAM_CODEC
 func (p *Pack) Put(b *protocol.Buffer) {
 	b.PutUUID(p.ID)
 	b.PutString(p.URL)
@@ -117,8 +97,6 @@ func (p *Pack) Put(b *protocol.Buffer) {
 	b.PutRaw(p.Prompt)
 }
 
-// Action is the state a client reports for a pack.
-// vanilla: ServerboundResourcePackPacket.Action
 type Action int32
 
 const (
@@ -133,8 +111,6 @@ const (
 	actionCount
 )
 
-// Valid reports whether a is one of the eight actions.
 func (a Action) Valid() bool { return a >= 0 && a < actionCount }
 
-// Terminal reports whether the client is done with the pack, either way.
 func (a Action) Terminal() bool { return a != Accepted && a != Downloaded }

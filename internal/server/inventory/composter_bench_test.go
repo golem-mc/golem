@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkComposterInput measures the hopper's compostable acceptance and
-// single-item transfer into a fresh composter input view.
 func BenchmarkComposterInput(b *testing.B) {
 	for _, tc := range []struct {
 		name    string
@@ -40,8 +38,6 @@ func BenchmarkComposterInput(b *testing.B) {
 	}
 }
 
-// BenchmarkComposterInsertion includes the provider evaluation after the hopper
-// hands its item to the composter; the input-view benchmark ends at that handoff.
 func BenchmarkComposterInsertion(b *testing.B) {
 	for _, tc := range []struct {
 		name string

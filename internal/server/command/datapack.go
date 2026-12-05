@@ -39,11 +39,10 @@ type DataPacks interface {
 
 // DataPackCommand is the /datapack command.
 var DataPackCommand = Command{
-	Name:   "datapack",
-	Level:  PermLevelGamemasters,
-	Build:  datapackNode,
-	Run:    discardResult(runDatapack),
-	Result: runDatapack,
+	Name:  "datapack",
+	Level: PermLevelGamemasters,
+	Build: datapackNode,
+	Run:   runDatapack,
 }
 
 // The translation keys /datapack answers with.
@@ -148,7 +147,6 @@ func escapeIfRequired(s string) string {
 // vanilla: DataPackCommand
 func runDatapack(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete datapack command")
 		return 0, nil
 	}
 	switch args[0] {
@@ -163,7 +161,6 @@ func runDatapack(src Source, input string, args []string) (int32, error) {
 	case "disable":
 		id, _, ok := stringAt(input, args, 1)
 		if !ok {
-			src.Debug("incomplete datapack command")
 			return 0, nil
 		}
 		return editSelection(src, datapackDisableKey, id, false, func(pack datapack.Pack, selected []string) ([]string, error) {
@@ -172,7 +169,6 @@ func runDatapack(src Source, input string, args []string) (int32, error) {
 	case "create":
 		return datapackCreate(src, input, args)
 	}
-	src.Debug("unknown datapack subcommand", "sub", args[0])
 	return 0, nil
 }
 
@@ -230,7 +226,6 @@ func getPack(src Source, id string, enabling bool) (datapack.Pack, error) {
 func datapackEnable(src Source, input string, args []string) (int32, error) {
 	id, next, ok := stringAt(input, args, 1)
 	if !ok {
-		src.Debug("incomplete datapack command")
 		return 0, nil
 	}
 	var place, other string
@@ -238,7 +233,6 @@ func datapackEnable(src Source, input string, args []string) (int32, error) {
 		place = args[next]
 		if place == "before" || place == "after" {
 			if other, _, ok = stringAt(input, args, next+1); !ok {
-				src.Debug("incomplete datapack command")
 				return 0, nil
 			}
 		}
@@ -312,7 +306,6 @@ func reportReload(src Source, reloadErr error) error {
 	if reloadErr == nil {
 		return nil
 	}
-	src.Debug("data pack reload failed", "error", reloadErr)
 	return src.Error("commands.reload.failure")
 }
 
@@ -320,9 +313,7 @@ func reportReload(src Source, reloadErr error) error {
 // vanilla: DataPackCommand.listPacks
 func datapackList(src Source, which string) (int32, error) {
 	packs := src.DataPacks()
-	if err := packs.Reload(); err != nil {
-		src.Debug("data pack scan failed", "error", err)
-	}
+	_ = packs.Reload()
 	var total int32
 	if which != "available" {
 		selected := packs.Selected()
@@ -361,7 +352,6 @@ func datapackCreate(src Source, input string, args []string) (int32, error) {
 	tokens := Tokenize(input)
 	// tokens[0] is "datapack", tokens[1] "create", then the id's words.
 	if !ok || next+1 >= len(tokens) {
-		src.Debug("incomplete datapack command")
 		return 0, nil
 	}
 	text := input[tokens[next+1].Start:]
@@ -384,7 +374,6 @@ func datapackCreate(src Source, input string, args []string) (int32, error) {
 		err = packs.Create(id, data)
 	}
 	if err != nil {
-		src.Debug("data pack create failed", "error", err)
 		return 0, refuse(src, datapackIOFailureKey, protocol.Text{Text: id})
 	}
 	return 1, feedbackToAdmins(src, datapackCreatedKey, protocol.Text{Text: id})

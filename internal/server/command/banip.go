@@ -8,11 +8,10 @@ import (
 
 // BanIP is the /ban-ip command.
 var BanIP = Command{
-	Name:   "ban-ip",
-	Level:  PermLevelAdmins,
-	Build:  banIPNode,
-	Run:    discardResult(runBanIP),
-	Result: runBanIP,
+	Name:  "ban-ip",
+	Level: PermLevelAdmins,
+	Build: banIPNode,
+	Run:   runBanIP,
 }
 
 // banIPNode builds the /ban-ip command tree: an address or an online player's
@@ -49,7 +48,6 @@ func banIPNode() *Node {
 // name, bad address or already-banned address refuses.
 func runBanIP(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete ban-ip command")
 		return 0, nil
 	}
 	target := args[0]

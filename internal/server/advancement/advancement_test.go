@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// node builds a displayed advancement with one criterion.
 func node(id, parent string, hidden bool) registry.Advancement {
 	return registry.Advancement{
 		ID: id, Parent: parent,
@@ -45,7 +44,7 @@ func TestTheVanillaTreeLaysOutEveryTab(t *testing.T) {
 	seen := map[[3]float32]string{}
 	for _, n := range tree.nodes {
 		if n.Root().Display == nil {
-			continue // a tab never drawn (recipes/) has no layout
+			continue
 		}
 		depth := 0
 		for p := n.ParentNode; p != nil; p = p.ParentNode {
@@ -62,7 +61,6 @@ func TestTheVanillaTreeLaysOutEveryTab(t *testing.T) {
 	}
 }
 
-// vanilla: InventoryChangeTrigger.TriggerInstance.matches
 func TestInventoryChangedMatchesChangedStacks(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -97,8 +95,6 @@ func TestInventoryChangedMatchesChangedStacks(t *testing.T) {
 	}
 }
 
-// one builds a tree whose only advancement has the given criteria, each its
-// own requirement group.
 func one(criteria ...registry.AdvancementCriterion) (*Tree, *Progress) {
 	var reqs [][]string
 	for _, c := range criteria {
@@ -143,7 +139,6 @@ func TestBredAnimalsMatchesParentsInEitherOrderAndTheChild(t *testing.T) {
 		registry.AdvancementCriterion{Name: "wolf", Trigger: TriggerBredAnimals, Child: "minecraft:wolf"},
 	)
 	now := time.Now()
-	// The wolf criterion wants a child, which a turtle's egg is not.
 	p.BredAnimals("minecraft:turtle", "minecraft:turtle", "", nil, now)
 	if _, ok := p.obtained[0]["turtle"]; !ok {
 		t.Error("two turtles with no child did not pass the turtle criterion")
@@ -241,7 +236,6 @@ func TestTheFileRoundTrips(t *testing.T) {
 	}
 }
 
-// column is a Blocks reader over a few cells.
 func column(cells map[[3]int32]uint16) Blocks {
 	return Blocks{At: func(dx, dy, dz int32) uint16 { return cells[[3]int32{dx, dy, dz}] }}
 }
@@ -257,8 +251,6 @@ func TestPlacedBlockReadsStateTagsAndNeighbours(t *testing.T) {
 		return registry.MustState("minecraft:creaking_heart", map[string]string{"axis": axis})
 	}
 	transplanter := tree.Get("minecraft:adventure/heart_transplanter")
-	// A log with the heart one below and a log below that, all upright,
-	// passes through the all_of inside any_of; a sideways middle does not.
 	p.PlacedBlock(column(map[[3]int32]uint16{{0, 0, 0}: log("y"), {0, -1, 0}: heart("x"), {0, -2, 0}: log("y")}), stack(int32(registry.ItemPaleOakLog)), now)
 	if p.Obtained(transplanter, "place_pale_oak_log") {
 		t.Fatal("a heart on another axis passed")
@@ -271,7 +263,6 @@ func TestPlacedBlockReadsStateTagsAndNeighbours(t *testing.T) {
 	if !p.Obtained(transplanter, "place_pale_oak_log") {
 		t.Error("log, heart, log in a column did not pass")
 	}
-	// A wheat crop placed passes its own criterion only.
 	p.PlacedBlock(column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:wheat", nil)}), stack(int32(registry.ItemWheatSeeds)), now)
 	if !p.Obtained(tree.Get("minecraft:husbandry/plant_seed"), "wheat") ||
 		p.Obtained(tree.Get("minecraft:husbandry/plant_seed"), "beetroots") {
@@ -299,14 +290,12 @@ func TestItemUsedOnBlockWantsTheToolAndTheBlockState(t *testing.T) {
 	if !p.Obtained(wax, "wax_on") {
 		t.Error("honeycomb on copper did not pass")
 	}
-	// A vault criterion reads the vault's state, not just its name.
 	key, _ := registry.ItemID("minecraft:trial_key")
 	ominous := column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:vault", map[string]string{"ominous": "true"})})
 	p.ItemUsedOnBlock(ominous, stack(key), "", now)
 	if p.Obtained(tree.Get("minecraft:adventure/under_lock_and_key"), "under_lock_and_key") {
 		t.Error("an ominous vault passed the plain vault criterion")
 	}
-	// The jukebox criterion wants a disc and the meadow biome at the jukebox.
 	disc, _ := registry.ItemID("minecraft:music_disc_cat")
 	jukebox := column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:jukebox", nil)})
 	meadows := tree.Get("minecraft:adventure/play_jukebox_in_meadows")
@@ -351,9 +340,6 @@ func TestArrowCriteriaWantTheShaftTheWeaponAndTheVictims(t *testing.T) {
 	}
 }
 
-// TestEntityInteractionCriteriaWantTheItemTheTypeAndTheBody: the held item,
-// the entity type and the body slot each have to match, the shear trigger
-// does not answer an interaction and an unmodelled criterion never passes.
 func TestEntityInteractionCriteriaWantTheItemTheTypeAndTheBody(t *testing.T) {
 	_, p := one(
 		registry.AdvancementCriterion{Name: "mended", Trigger: TriggerInteractedEntity, Items: [][]int32{{7}}, Entity: "minecraft:wolf", Body: []int32{9}, BodyUndamaged: true},
@@ -490,8 +476,6 @@ func TestParseRenamesBiomeAndEntityCriteria(t *testing.T) {
 			t.Errorf("adventuring_time lacks %s", c)
 		}
 	}
-	// nether_wastes is no criterion of adventuring_time (explore_nether has it),
-	// so the renamed criterion is dropped as an unknown one.
 	if got := RenameCriterion("minecraft:adventure/adventuring_time", "minecraft:nether", 2230); got != "minecraft:nether_wastes" {
 		t.Errorf("nether renamed to %s", got)
 	}

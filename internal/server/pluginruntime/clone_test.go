@@ -15,7 +15,6 @@ type cloneSample struct {
 	Flat  [2]int
 }
 
-// A snapshot shares no exported memory with its source.
 func TestClonePluginValueIsDeep(t *testing.T) {
 	orig := &cloneSample{
 		Slice: []cloneInner{{1}, {2}},

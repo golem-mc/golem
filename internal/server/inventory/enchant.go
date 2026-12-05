@@ -6,15 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The enchanting table: Menu[0] the item, Menu[1] the lapis, and ten window
-// properties carrying the offers, drawn from the player's seed, the shelves
-// and the item through internal/server/rules' java.util.Random port. A press spends
-// lapis and levels and rerolls the seed; the server sends properties, sound
-// and corrections.
-// vanilla: EnchantmentMenu
-
-// EnchantStartProps are the properties a table's window opens with: no
-// costs, the player's seed, and the hovers hidden (-1).
 func EnchantStartProps(seed int32) [protocol.EnchantPropertyCount]int32 {
 	var props [protocol.EnchantPropertyCount]int32
 	props[protocol.EnchantPropertySeed] = seed
@@ -27,7 +18,6 @@ func EnchantStartProps(seed int32) [protocol.EnchantPropertyCount]int32 {
 	return props
 }
 
-// EnchantProps is the ten properties for a seed, shelf count and item.
 func EnchantProps(seed int32, shelves int, item protocol.ItemStack) [protocol.EnchantPropertyCount]int32 {
 	costs, clues, levels := rules.EnchantOffers(seed, shelves, item)
 	var props [protocol.EnchantPropertyCount]int32
@@ -38,20 +28,12 @@ func EnchantProps(seed int32, shelves int, item protocol.ItemStack) [protocol.En
 	return props
 }
 
-// EnchantPlan is a press worked out but not yet applied: the enchantments the
-// item gets, the lapis and levels it spends and the offer cost it needs.
 type EnchantPlan struct {
-	Offers []rules.EnchOffer
-	// Cost is the lapis and the levels spent (button + 1).
-	Cost int32
-	// Required is the offer's level cost, the player's level floor.
+	Offers   []rules.EnchOffer
+	Cost     int32
 	Required int32
 }
 
-// PlanEnchant works out a press on button 0-2 without changing menu; false
-// when it cannot pay or draws nothing. costs are the offers stored at the
-// last slot change, not a fresh shelf count.
-// vanilla: EnchantmentMenu.clickMenuButton
 func PlanEnchant(menu []protocol.ItemStack, button, seed int32, costs [3]int32, level int32, creative bool) (EnchantPlan, bool) {
 	item := menu[0]
 	cost := button + 1
@@ -73,9 +55,6 @@ func PlanEnchant(menu []protocol.ItemStack, button, seed int32, costs [3]int32, 
 	return EnchantPlan{Offers: offers, Cost: cost, Required: costs[button]}, true
 }
 
-// ApplyEnchant enchants menu[0] with plan's offers and spends the lapis;
-// false, menu untouched, when the item is gone or the lapis fell short since
-// the plan.
 func ApplyEnchant(menu []protocol.ItemStack, plan EnchantPlan, creative bool) bool {
 	item := menu[0]
 	lapis := menu[1]
@@ -84,14 +63,10 @@ func ApplyEnchant(menu []protocol.ItemStack, plan EnchantPlan, creative bool) bo
 		return false
 	}
 	offers := plan.Offers
-	// A book becomes an enchanted book with stored enchantments. An offer
-	// never lowers a level already set (vanilla: ItemStack.enchant).
 	var enchanted protocol.ItemStack
 	isBook := false
 	if registry.Item(item.ItemID) == registry.ItemBook {
 		isBook = true
-		// The enchanted book keeps the book's components, a custom name
-		// and repair cost among them (vanilla: ItemStack.transmuteCopy).
 		enchanted = item
 		enchanted.ItemID = int32(registry.ItemEnchantedBook)
 	} else {
@@ -106,8 +81,6 @@ func ApplyEnchant(menu []protocol.ItemStack, plan EnchantPlan, creative bool) bo
 		}
 		enchanted.SetEnchantment(isBook, offer.Enchantment, max(levels[offer.Enchantment], offer.Level))
 	}
-	// A creative player's lapis is not spent.
-	// vanilla: ItemStack.consume
 	if !creative {
 		lapis.Count -= cost
 		if lapis.Count <= 0 {
