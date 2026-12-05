@@ -48,10 +48,10 @@ type AdvancementCriterion struct {
 	Name, Trigger string
 	// Player is the trigger's player condition, loot conditions that must all hold of the player; empty for none.
 	Player []LootCondition
-	// Contexts holds the loot conditions over the other entities of the trigger's context (entity, parent, partner, child, zombie, villager), each list of which must all hold of that entity; VictimConds is one condition list per victims entry.
+	// Contexts holds the loot conditions over the other entities of the trigger's context (entity, parent, partner, child, zombie, villager, source, cause), each list of which must all hold of that entity; VictimConds is one condition list per victims entry, or the one for a lightning_strike bystander.
 	Contexts    map[string][]LootCondition
 	VictimConds [][]LootCondition
-	// Damage is the damage test of a player_killed_entity or entity_killed_player criterion, or of a player_hurt_entity or entity_hurt_player one the bespoke fields do not model; nil for none.
+	// Damage is the damage test of a player_killed_entity, entity_killed_player, player_hurt_entity or entity_hurt_player criterion; nil for none.
 	Damage *AdvancementDamage
 	// EffectStates is the amplifier, duration, ambient and visible tests of an effects_changed effect, by name.
 	EffectStates map[string]LootEffectPredicate
@@ -64,12 +64,6 @@ type AdvancementCriterion struct {
 	Potions                   []int32
 	// From and To are a changed_dimension criterion's dimensions; empty matches any.
 	From, To string
-	// Entity is the entity type an effects_changed source, a fall_after_explosion cause or a lightning_strike bystander must have, a type name or "#" and a tag, empty for any.
-	Entity string
-	// Dimension is the dimension a started_riding, item_durability_changed or ride_entity_in_lava criterion wants the player in, empty for any.
-	Dimension string
-	// Vehicle is the entity type a started_riding, item_durability_changed or ride_entity_in_lava criterion wants the player to ride, and Passenger one the vehicle must also carry; each a name or "#" and a tag, empty for any.
-	Vehicle, Passenger string
 	// Biome is the biome a location criterion wants the player in.
 	Biome string
 	// WhereBiome is the biome an item_used_on_block criterion wants at the clicked block, empty for any.
@@ -89,12 +83,6 @@ type AdvancementCriterion struct {
 	HasMinY bool
 	// LevelMin and LevelMax bound a construct_beacon criterion's pyramid level; a LevelMax of 0 is unbounded.
 	LevelMin, LevelMax int32
-	// Direct is the entity type of the projectile a player_hurt_entity criterion wants the damage dealt by, a name or "#" and a tag.
-	Direct string
-	// SmashMin is the least damage a player_hurt_entity criterion wants a mace smash with the held Items to deal, 0 for none.
-	SmashMin float64
-	// Projectile requires an entity_hurt_player hurt dealt by any projectile, and Blocked one a shield blocked.
-	Projectile, Blocked bool
 	// UniqueMin and UniqueMax bound how many different types a killed_by_arrow shot killed, a UniqueMax of 0 unbounded.
 	UniqueMin, UniqueMax int32
 	// Count is the least number of bodies a spear_mobs criterion wants a charge to have stabbed, 0 for any.
@@ -103,8 +91,6 @@ type AdvancementCriterion struct {
 	LootTable string
 	// RecipeID is the recipe a recipe_crafted or crafter_recipe_crafted criterion wants made, with Items the ingredients it must have used, or the one a recipe_unlocked criterion wants unlocked.
 	RecipeID string
-	// LookingAt is the entity type a using_item criterion wants the player to look at, empty for any.
-	LookingAt string
 	// Distance bounds how far a nether_travel, fall_from_height, levitation or ride_entity_in_lava criterion's player got from where it started, or a target_hit projectile from the player; its Horizontal bounds a used_ender_eye player's distance from the structure the eye flies to.
 	Distance        AdvancementDistance
 	StartY, PlayerY AdvancementRange
@@ -112,7 +98,7 @@ type AdvancementCriterion struct {
 	Signal AdvancementRange
 	// Occupied, Full and Empty bound an inventory_changed criterion's counts of occupied, full and empty inventory slots.
 	Occupied, Full, Empty AdvancementRange
-	// Fires bounds how many blocks a lightning_strike criterion's bolt set on fire; its Distance is from the player to the bolt, and its Entity the type one bystander near the bolt must have.
+	// Fires bounds how many blocks a lightning_strike criterion's bolt set on fire; its Distance is from the player to the bolt.
 	Fires AdvancementRange
 	// Block, Enchantment and Bees are what a bee_nest_destroyed criterion wants: the block broken, an enchantment of level 1 or more on the tool, and the exact number of bees inside (0 for any).
 	Block, Enchantment string

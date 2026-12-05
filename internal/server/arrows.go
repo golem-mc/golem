@@ -858,13 +858,12 @@ func (it *arrowEntity) killedByArrow(died bool, victim string) []string {
 	return nil
 }
 
-func (s *Server) arrowHitAdvancements(shooter *client, direct string, killed []string, weapon protocol.ItemStack, victim *advancement.Entity) {
+func (s *Server) arrowHitAdvancements(shooter *client, killed []string, weapon protocol.ItemStack, victim *advancement.Entity) {
 	if shooter == nil {
 		return
 	}
 	if progress := shooter.advancements.Load(); progress != nil {
 		now := time.Now()
-		progress.PlayerHurtProjectile(direct, now)
 		if victim != nil {
 			progress.PlayerHurtEntity(*victim, now)
 		}

@@ -313,7 +313,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/root",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.lightning_rod_with_villager_no_fire.title", Description: "advancements.adventure.lightning_rod_with_villager_no_fire.description", Icon: 840, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "lightning_rod_with_villager_no_fire", Trigger: "minecraft:lightning_strike", Entity: "minecraft:villager", Distance: AdvancementDistance{Absolute: AdvancementRange{Max: 30.0, HasMax: true}}, Fires: AdvancementRange{Min: 0.0, Max: 0.0, HasMin: true, HasMax: true}},
+			{Name: "lightning_rod_with_villager_no_fire", Trigger: "minecraft:lightning_strike", VictimConds: [][]LootCondition{[]LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Type: "minecraft:villager"}}}}, Distance: AdvancementDistance{Absolute: AdvancementRange{Max: 30.0, HasMax: true}}, Fires: AdvancementRange{Min: 0.0, Max: 0.0, HasMin: true, HasMax: true}},
 		},
 		Requirements: [][]string{{"lightning_rod_with_villager_no_fire"}},
 		Telemetry:    true,
@@ -343,7 +343,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/minecraft_trials_edition",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.overoverkill.title", Description: "advancements.adventure.overoverkill.description", Icon: 1374, IconCount: 1, Frame: 1, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "overoverkill", Trigger: "minecraft:player_hurt_entity", Items: [][]int32{{1374}}, SmashMin: 100.0},
+			{Name: "overoverkill", Trigger: "minecraft:player_hurt_entity", Damage: &AdvancementDamage{Dealt: AdvancementRange{Min: 100.0, HasMin: true}, Conds: []LootCondition{LootDamageSource{Tags: []LootDamageTag{{Set: &DamageTypeSet{Tag: DamageTypeTagIDMaceSmash, IsTag: true}, Expected: true}}, Direct: &LootEntityPredicate{Type: "minecraft:player", Mainhand: lootItem(LootItemPredicate{Items: []string{"minecraft:mace"}, Enchantments: nil})}}}}},
 		},
 		Requirements: [][]string{{"overoverkill"}},
 		Telemetry:    true,
@@ -411,7 +411,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/kill_a_mob",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.shoot_arrow.title", Description: "advancements.adventure.shoot_arrow.description", Icon: 1008, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "shot_arrow", Trigger: "minecraft:player_hurt_entity", Direct: "#minecraft:arrows"},
+			{Name: "shot_arrow", Trigger: "minecraft:player_hurt_entity", Damage: &AdvancementDamage{Conds: []LootCondition{LootDamageSource{Tags: []LootDamageTag{{Set: &DamageTypeSet{Tag: DamageTypeTagIDIsProjectile, IsTag: true}, Expected: true}}, Direct: &LootEntityPredicate{Types: []string{"minecraft:arrow", "minecraft:spectral_arrow"}}}}}},
 		},
 		Requirements: [][]string{{"shot_arrow"}},
 		Telemetry:    true,
@@ -452,7 +452,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/spyglass_at_ghast",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.spyglass_at_dragon.title", Description: "advancements.adventure.spyglass_at_dragon.description", Icon: 1188, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "spyglass_at_dragon", Trigger: "minecraft:using_item", Items: [][]int32{{1188}}, LookingAt: "minecraft:ender_dragon"},
+			{Name: "spyglass_at_dragon", Trigger: "minecraft:using_item", Items: [][]int32{{1188}}, Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Player: &LootPlayerPredicate{LookingAt: &LootEntityPredicate{Type: "minecraft:ender_dragon"}}}}}},
 		},
 		Requirements: [][]string{{"spyglass_at_dragon"}},
 		Telemetry:    true,
@@ -462,7 +462,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/spyglass_at_parrot",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.spyglass_at_ghast.title", Description: "advancements.adventure.spyglass_at_ghast.description", Icon: 1188, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "spyglass_at_ghast", Trigger: "minecraft:using_item", Items: [][]int32{{1188}}, LookingAt: "minecraft:ghast"},
+			{Name: "spyglass_at_ghast", Trigger: "minecraft:using_item", Items: [][]int32{{1188}}, Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Player: &LootPlayerPredicate{LookingAt: &LootEntityPredicate{Type: "minecraft:ghast"}}}}}},
 		},
 		Requirements: [][]string{{"spyglass_at_ghast"}},
 		Telemetry:    true,
@@ -472,7 +472,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/root",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.spyglass_at_parrot.title", Description: "advancements.adventure.spyglass_at_parrot.description", Icon: 1188, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "spyglass_at_parrot", Trigger: "minecraft:using_item", Items: [][]int32{{1188}}, LookingAt: "minecraft:parrot"},
+			{Name: "spyglass_at_parrot", Trigger: "minecraft:using_item", Items: [][]int32{{1188}}, Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Player: &LootPlayerPredicate{LookingAt: &LootEntityPredicate{Type: "minecraft:parrot"}}}}}},
 		},
 		Requirements: [][]string{{"spyglass_at_parrot"}},
 		Telemetry:    true,
@@ -492,7 +492,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/kill_a_mob",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.throw_trident.title", Description: "advancements.adventure.throw_trident.description", Icon: 1483, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "shot_trident", Trigger: "minecraft:player_hurt_entity", Direct: "minecraft:trident"},
+			{Name: "shot_trident", Trigger: "minecraft:player_hurt_entity", Damage: &AdvancementDamage{Conds: []LootCondition{LootDamageSource{DirectType: "minecraft:trident", DamageTypes: &DamageTypeSet{Tag: DamageTypeTagIDIsProjectile, IsTag: true}}}}},
 		},
 		Requirements: [][]string{{"shot_trident"}},
 		Telemetry:    true,
@@ -638,7 +638,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/minecraft_trials_edition",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.who_needs_rockets.title", Description: "advancements.adventure.who_needs_rockets.description", Icon: 1370, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "who_needs_rockets", Trigger: "minecraft:fall_after_explosion", Entity: "minecraft:wind_charge", Distance: AdvancementDistance{Y: AdvancementRange{Min: 7.0, HasMin: true}}},
+			{Name: "who_needs_rockets", Trigger: "minecraft:fall_after_explosion", Contexts: map[string][]LootCondition{"cause": []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Type: "minecraft:wind_charge"}}}}, Distance: AdvancementDistance{Y: AdvancementRange{Min: 7.0, HasMin: true}}},
 		},
 		Requirements: [][]string{{"who_needs_rockets"}},
 		Telemetry:    true,
@@ -928,7 +928,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:husbandry/axolotl_in_a_bucket",
 		Display: &AdvancementDisplay{Title: "advancements.husbandry.kill_axolotl_target.title", Description: "advancements.husbandry.kill_axolotl_target.description", Icon: 1138, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "kill_axolotl_target", Trigger: "minecraft:effects_changed", Entity: "minecraft:axolotl"},
+			{Name: "kill_axolotl_target", Trigger: "minecraft:effects_changed", Contexts: map[string][]LootCondition{"source": []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Type: "minecraft:axolotl"}}}}},
 		},
 		Requirements: [][]string{{"kill_axolotl_target"}},
 		Telemetry:    true,
@@ -1038,7 +1038,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:husbandry/root",
 		Display: &AdvancementDisplay{Title: "advancements.husbandry.ride_a_boat_with_a_goat.title", Description: "advancements.husbandry.ride_a_boat_with_a_goat.description", Icon: 975, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "ride_a_boat_with_a_goat", Trigger: "minecraft:started_riding", Vehicle: "#minecraft:boat", Passenger: "minecraft:goat"},
+			{Name: "ride_a_boat_with_a_goat", Trigger: "minecraft:started_riding", Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{VehiclePredicate: &LootEntityPredicate{Passenger: &LootEntityPredicate{Type: "minecraft:goat"}, Types: []string{"minecraft:acacia_boat", "minecraft:bamboo_raft", "minecraft:birch_boat", "minecraft:cherry_boat", "minecraft:dark_oak_boat", "minecraft:jungle_boat", "minecraft:mangrove_boat", "minecraft:oak_boat", "minecraft:pale_oak_boat", "minecraft:poplar_boat", "minecraft:spruce_boat"}}}}}},
 		},
 		Requirements: [][]string{{"ride_a_boat_with_a_goat"}},
 		Telemetry:    true,
@@ -1354,7 +1354,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:nether/root",
 		Display: &AdvancementDisplay{Title: "advancements.nether.ride_strider.title", Description: "advancements.nether.ride_strider.description", Icon: 972, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "used_warped_fungus_on_a_stick", Trigger: "minecraft:item_durability_changed", Items: [][]int32{{972}}, Vehicle: "minecraft:strider"},
+			{Name: "used_warped_fungus_on_a_stick", Trigger: "minecraft:item_durability_changed", Items: [][]int32{{972}}, Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Vehicle: "minecraft:strider"}}}},
 		},
 		Requirements: [][]string{{"used_warped_fungus_on_a_stick"}},
 		Telemetry:    true,
@@ -1364,7 +1364,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:nether/ride_strider",
 		Display: &AdvancementDisplay{Title: "advancements.nether.ride_strider_in_overworld_lava.title", Description: "advancements.nether.ride_strider_in_overworld_lava.description", Icon: 972, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "ride_entity_distance", Trigger: "minecraft:ride_entity_in_lava", Dimension: "minecraft:overworld", Vehicle: "minecraft:strider", Distance: AdvancementDistance{Horizontal: AdvancementRange{Min: 50.0, HasMin: true}}},
+			{Name: "ride_entity_distance", Trigger: "minecraft:ride_entity_in_lava", Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Vehicle: "minecraft:strider", Location: &LootLocationCheck{Dimension: "minecraft:overworld"}}}}, Distance: AdvancementDistance{Horizontal: AdvancementRange{Min: 50.0, HasMin: true}}},
 		},
 		Requirements: [][]string{{"ride_entity_distance"}},
 		Telemetry:    true,
@@ -18970,7 +18970,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:story/obtain_armor",
 		Display: &AdvancementDisplay{Title: "advancements.story.deflect_arrow.title", Description: "advancements.story.deflect_arrow.description", Icon: 1446, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "deflected_projectile", Trigger: "minecraft:entity_hurt_player", Projectile: true, Blocked: true},
+			{Name: "deflected_projectile", Trigger: "minecraft:entity_hurt_player", Damage: &AdvancementDamage{Blocked: new(true), Conds: []LootCondition{LootDamageSource{DamageTypes: &DamageTypeSet{Tag: DamageTypeTagIDIsProjectile, IsTag: true}}}}},
 		},
 		Requirements: [][]string{{"deflected_projectile"}},
 		Telemetry:    true,

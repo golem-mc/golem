@@ -2,7 +2,6 @@ package server
 
 import (
 	"github.com/golem-mc/golem/registry"
-	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -64,9 +63,6 @@ func (c *client) landSmash(w *world.World, fall float64, v smashVictim) {
 	c.srv.broadcastLevelEvent(w,
 		protocol.WorldEventMaceSmash, bx, by, bz, rules.SmashParticles)
 
-	if progress := c.advancements.Load(); progress != nil {
-		progress.PlayerHurtSmash(c.heldItem(protocol.HandMain).ItemID, v.damage, time.Now())
-	}
 	c.smashKnockback(w, fall, v)
 }
 

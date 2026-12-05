@@ -274,36 +274,6 @@ func (decoder ResourceDecoder) advSetTestedItem(c *registry.AdvancementCriterion
 	}
 }
 
-type advEntity struct{ typ, dimension string }
-
-func advEntityPredicate(contexts any) (advEntity, bool) {
-	var out advEntity
-	if contexts == nil {
-		return out, true
-	}
-	l, _ := contexts.([]any)
-	var first obj
-	if len(l) == 1 {
-		first = asObjOr(l[0])
-	}
-	if len(l) != 1 || !advThisProperties(first) {
-		return advEntity{}, false
-	}
-	for key, value := range asObjOr(first["predicate"]) {
-		switch {
-		case key == "minecraft:entity_type":
-			typ, _ := value.(string)
-			out.typ = qualifyRef(typ)
-		case key == "minecraft:location" && keysAre(asObjOr(value), "dimension"):
-			dimension, _ := asObjOr(value)["dimension"].(string)
-			out.dimension = qualifyRef(dimension)
-		default:
-			return advEntity{}, false
-		}
-	}
-	return out, true
-}
-
 func advBlockCheck(blocks any, state obj, offset [3]int32) (registry.AdvancementCondition, bool) {
 	var names []string
 	switch v := blocks.(type) {
@@ -572,6 +542,10 @@ func (decoder ResourceDecoder) advLootContexts(name, trigger string, conditions 
 			c.Player = conds
 			continue
 		}
+		if key == "bystander" {
+			c.VictimConds = [][]registry.LootCondition{conds}
+			continue
+		}
 		if c.Contexts == nil {
 			c.Contexts = map[string][]registry.LootCondition{}
 		}
@@ -628,6 +602,14 @@ func advLootKeys(trigger string) []string {
 		return []string{"player", "zombie", "villager"}
 	case "minecraft:killed_by_arrow", "minecraft:channeled_lightning":
 		return []string{"player", "victims"}
+	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava", "minecraft:using_item":
+		return []string{"player"}
+	case "minecraft:effects_changed":
+		return []string{"player", "source"}
+	case "minecraft:fall_after_explosion":
+		return []string{"player", "cause"}
+	case "minecraft:lightning_strike":
+		return []string{"player", "bystander"}
 	}
 	return nil
 }
@@ -773,7 +755,7 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 			c.LevelMin, c.LevelMax = advRange("beacon level", v)
 		}
 	case "minecraft:effects_changed":
-		only("effects", "source")
+		only("effects")
 		effects := asObjOr(conditions["effects"])
 		for _, name := range sortedKeys(effects) {
 			c.Effects = append(c.Effects, registry.Qualify(name))
@@ -783,12 +765,8 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 				c.EffectStates = states
 			}
 		}
-		source, ok := advEntityPredicate(conditions["source"])
-		c.Entity = source.typ
-		_, hasSource := conditions["source"]
-		c.Unmodelled = c.Unmodelled || !ok || source.dimension != "" || hasSource && source.typ == ""
-	case "minecraft:player_hurt_entity":
-		decoder.advHurtEntity(c, conditions)
+	case "minecraft:player_hurt_entity", "minecraft:entity_hurt_player":
+		c.Unmodelled = len(conditions) > 0
 	case "minecraft:killed_by_arrow":
 		only("fired_from_weapon", "unique_entity_types")
 		decoder.advSetTestedItem(c, conditions, "fired_from_weapon")
@@ -813,8 +791,6 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 	case "minecraft:used_totem":
 		only("item")
 		decoder.advSetTestedItem(c, conditions, "item")
-	case "minecraft:entity_hurt_player":
-		advHurtPlayer(c, conditions)
 	case "minecraft:target_hit":
 		advTargetHit(c, conditions)
 	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava":
@@ -851,12 +827,8 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 			decoder.advSetTestedItems(c, obj{"items": ingredients})
 		}
 	case "minecraft:using_item":
-		only("item", "player")
+		only("item")
 		decoder.advSetTestedItem(c, conditions, "item")
-		if player, ok := conditions["player"]; ok {
-			looking, ok := advLookingAt(player)
-			c.LookingAt, c.Unmodelled = looking, c.Unmodelled || !ok
-		}
 	case "minecraft:bee_nest_destroyed":
 		advBeeNest(c, conditions)
 	}
@@ -979,17 +951,12 @@ func advDistanceTrigger(c *registry.AdvancementCriterion, conditions obj) {
 }
 
 func advFallAfterExplosion(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "distance", "start_position", "cause")
+	advOnly(c, conditions, "distance", "start_position")
 	advDistance(c, asObjOr(conditions["distance"]))
 	if start, ok := conditions["start_position"]; ok {
 		y, ok := advPositionY(asObjOr(start))
 		c.StartY, c.Unmodelled = y, c.Unmodelled || !ok
 	}
-	cause, ok := advEntityPredicate(conditions["cause"])
-	if !ok || cause.dimension != "" {
-		c.Unmodelled = true
-	}
-	c.Entity = cause.typ
 }
 
 func advDistance(c *registry.AdvancementCriterion, distance obj) {
@@ -1004,52 +971,9 @@ func advDistance(c *registry.AdvancementCriterion, distance obj) {
 	}
 }
 
-func advTagIs(tags any, tag string) bool {
-	l, _ := tags.([]any)
-	if len(l) != 1 {
-		return false
-	}
-	t := asObjOr(l[0])
-	id, _ := t["id"].(string)
-	return keysAre(t, "expected", "id") && t["expected"] == true && registry.Qualify(strings.TrimPrefix(id, "#")) == tag
-}
-
 func advThisProperties(cond obj) bool {
 	return keysAre(cond, "condition", "entity", "predicate") && cond["condition"] == "minecraft:entity_properties" &&
 		cond["entity"] == "this"
-}
-
-func advStrip(contexts any, key string) (rest, value any, has bool) {
-	l, _ := contexts.([]any)
-	if len(l) != 1 {
-		return contexts, nil, false
-	}
-	first := asObjOr(l[0])
-	predicate := asObjOr(first["predicate"])
-	value, has = predicate[key]
-	if !has {
-		return contexts, nil, false
-	}
-	p := maps.Clone(predicate)
-	delete(p, key)
-	stripped := maps.Clone(first)
-	stripped["predicate"] = p
-	return []any{stripped}, value, true
-}
-
-func advLookingAt(contexts any) (string, bool) {
-	l, _ := contexts.([]any)
-	if len(l) != 1 {
-		return "", false
-	}
-	cond := asObjOr(l[0])
-	predicate := asObjOr(cond["predicate"])
-	player := asObjOr(predicate["minecraft:type_specific/player"])
-	looking := asObjOr(player["looking_at"])
-	typ, ok := looking["minecraft:entity_type"].(string)
-	ok = ok && advThisProperties(cond) && keysAre(predicate, "minecraft:type_specific/player") &&
-		keysAre(player, "looking_at") && keysAre(looking, "minecraft:entity_type")
-	return qualifyRef(typ), ok
 }
 
 func advSingleName(o obj, oldKey, key string) (string, bool) {
@@ -1110,7 +1034,7 @@ func advSilkLikeEnchantment(item obj) (string, bool) {
 }
 
 func advLightningStrike(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "lightning", "bystander")
+	advOnly(c, conditions, "lightning")
 	if v, has := conditions["lightning"]; has {
 		l, _ := v.([]any)
 		var first obj
@@ -1128,52 +1052,6 @@ func advLightningStrike(c *registry.AdvancementCriterion, conditions obj) {
 				c.Fires = advDoubleRange("blocks set on fire", fires)
 			}
 		}
-	}
-	e, ok := advEntityPredicate(conditions["bystander"])
-	if !ok || e.dimension != "" {
-		c.Unmodelled = true
-	} else {
-		c.Entity = e.typ
-	}
-}
-
-func (decoder ResourceDecoder) advHurtEntity(c *registry.AdvancementCriterion, conditions obj) {
-	if !keysWithin(conditions, "damage", "entity") {
-		c.Unmodelled = true
-		return
-	}
-	damage := asObjOr(conditions["damage"])
-	kind := asObjOr(damage["type"])
-	direct := asObjOr(kind["direct_entity"])
-	typ, _ := direct["minecraft:entity_type"].(string)
-	equipment := asObjOr(direct["minecraft:equipment"])
-	_, entity := conditions["entity"]
-	switch {
-	case entity || !keysAre(kind, "direct_entity", "tags"):
-		c.Unmodelled = true
-	case keysAre(damage, "type") && keysAre(direct, "minecraft:entity_type") &&
-		advTagIs(kind["tags"], "minecraft:is_projectile"):
-		c.Direct = qualifyRef(typ)
-	case keysAre(damage, "type", "dealt") && keysAre(direct, "minecraft:entity_type", "minecraft:equipment") &&
-		keysAre(equipment, "mainhand") && qualifyRef(typ) == "minecraft:player" && advTagIs(kind["tags"], "minecraft:mace_smash"):
-		decoder.advSetSingleItem(c, obj{"item": equipment["mainhand"]}, "item")
-		dealt := advDoubleRange("dealt", damage["dealt"])
-		c.SmashMin, c.Unmodelled = dealt.Min, c.Unmodelled || !dealt.HasMin || dealt.HasMax
-	default:
-		c.Unmodelled = true
-	}
-}
-
-func advHurtPlayer(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "damage")
-	damage := asObjOr(conditions["damage"])
-	kind, typed := damage["type"]
-	c.Projectile = typed
-	c.Blocked, _ = damage["blocked"].(bool)
-	_, hasBlocked := damage["blocked"]
-	if !keysWithin(damage, "type", "blocked") || hasBlocked && !c.Blocked ||
-		typed && (!keysAre(asObjOr(kind), "tags") || !advTagIs(asObjOr(kind)["tags"], "minecraft:is_projectile")) {
-		c.Unmodelled = true
 	}
 }
 
@@ -1228,7 +1106,7 @@ func advBrewedPotion(c *registry.AdvancementCriterion, v any) {
 
 func (decoder ResourceDecoder) advRiding(c *registry.AdvancementCriterion, conditions obj) {
 	if c.Trigger == "minecraft:item_durability_changed" {
-		advOnly(c, conditions, "player", "item", "durability", "delta")
+		advOnly(c, conditions, "item", "durability", "delta")
 		decoder.advSetTestedItem(c, conditions, "item")
 		for key, bound := range map[string]*registry.AdvancementRange{"durability": &c.Durability, "delta": &c.Delta} {
 			if v, ok := conditions[key]; ok {
@@ -1236,31 +1114,8 @@ func (decoder ResourceDecoder) advRiding(c *registry.AdvancementCriterion, condi
 			}
 		}
 	} else {
-		advOnly(c, conditions, "player", "item", "distance")
+		advOnly(c, conditions, "item", "distance")
 		decoder.advSetSingleItem(c, conditions, "item")
 	}
 	advDistance(c, asObjOr(conditions["distance"]))
-	v, ok := conditions["player"]
-	if !ok {
-		return
-	}
-	rest, ride, riding := advStrip(v, "minecraft:vehicle")
-	e, ok := advEntityPredicate(rest)
-	c.Dimension = e.dimension
-	if v == nil || !ok || e.typ != "" {
-		c.Unmodelled = true
-		return
-	}
-	if !riding {
-		return
-	}
-	vehicle := asObjOr(ride)
-	aboard, carries := vehicle["minecraft:passenger"]
-	typ, _ := vehicle["minecraft:entity_type"].(string)
-	passenger, _ := asObjOr(aboard)["minecraft:entity_type"].(string)
-	c.Vehicle, c.Passenger = qualifyRef(typ), qualifyRef(passenger)
-	if typ == "" || !keysWithin(vehicle, "minecraft:entity_type", "minecraft:passenger") ||
-		carries && (passenger == "" || !keysAre(asObjOr(aboard), "minecraft:entity_type")) {
-		c.Unmodelled = true
-	}
 }

@@ -155,7 +155,7 @@ func (s *Server) tellArrowMobHit(hit arrowMobHit) {
 		blow := advancement.Blow{Dealt: hit.dealt, Taken: hit.taken, Type: hit.damageType, Indirect: true,
 			Attacker: s.entityLoot(hit.w, hit.causeID), Direct: func() rules.LootEntity { return thrown }}
 		victim := advancement.Entity{Loot: s.lazyMobLoot(hit.w, hit.victimID), Blow: &blow}
-		s.arrowHitAdvancements(s.entityClient(hit.shooter), hit.direct, hit.killed, hit.weapon, &victim)
+		s.arrowHitAdvancements(s.entityClient(hit.shooter), hit.killed, hit.weapon, &victim)
 	}
 	if hit.thorns.mob == nil {
 		return
@@ -303,8 +303,7 @@ func (s *Server) arrowPlayerOutcome(hit arrowPlayerHit) arrowOutcome {
 		DirectAttacker: directType,
 	}, 0)
 	landedHit, softened := hit.victim.hurt(damage, damageType, cause)
-	switch {
-	case landedHit:
+	if landedHit {
 		hit.victim.arrowKnockbackBy(hit.w, hit.arrow.uuid, hit.vx, hit.vz, punch, !softened, syncVelocityAfterTravel)
 		for _, in := range hit.effects {
 			hit.victim.effectCause = effect.CauseArrow
@@ -315,7 +314,7 @@ func (s *Server) arrowPlayerOutcome(hit arrowPlayerHit) arrowOutcome {
 			s.arrowsMu.Lock()
 			killed := hit.arrow.killedByArrow(hit.victim.player.Vitals().Health <= 0, "minecraft:player")
 			s.arrowsMu.Unlock()
-			s.arrowHitAdvancements(shooterClient, arrowTypeName(hit.arrow), killed, hit.arrow.arrow.Weapon, nil)
+			s.arrowHitAdvancements(shooterClient, killed, hit.arrow.arrow.Weapon, nil)
 		}
 		if hit.arrow.arrow.Trident {
 			return landedOutcome(hit.arrow)
@@ -328,8 +327,6 @@ func (s *Server) arrowPlayerOutcome(hit arrowPlayerHit) arrowOutcome {
 				gameEventPayload(protocol.GameEventArrowHit, 0))
 		}
 		return arrowSpent
-	case cause.freshBlock:
-		s.arrowHitAdvancements(shooterClient, arrowTypeName(hit.arrow), nil, protocol.ItemStack{}, nil)
 	}
 	if hit.arrow.arrow.Trident {
 		return arrowDeflects

@@ -243,14 +243,14 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 	}
 	if p.has("minecraft:vehicle") {
 		vehicle := asObj(p["minecraft:vehicle"], "a vehicle predicate")
-		if !keysAre(vehicle, "minecraft:entity_type") {
-			fail("%s: vehicle predicate %v is one the reading does not know", where, map[string]any(vehicle))
+		if value, ok := vehicle["minecraft:entity_type"].(string); ok && keysAre(vehicle, "minecraft:entity_type") && !strings.HasPrefix(value, "#") {
+			fields = append(fields, "Vehicle: "+gogen.Quote(lootQualified(value)))
+		} else {
+			fields = append(fields, "VehiclePredicate: &"+r.entityPredicate(vehicle, where))
 		}
-		value := vehicle.str("minecraft:entity_type")
-		if strings.HasPrefix(value, "#") {
-			fail("%s: a vehicle named by the tag %s is more than the reading does", where, value)
-		}
-		fields = append(fields, "Vehicle: "+gogen.Quote(lootQualified(value)))
+	}
+	if p.has("minecraft:passenger") {
+		fields = append(fields, "Passenger: &"+r.entityPredicate(asObj(p["minecraft:passenger"], "a passenger predicate"), where))
 	}
 	if p.has("minecraft:location") {
 		location := asObj(p["minecraft:location"], "a location predicate")
@@ -291,6 +291,13 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 			fail("%s: sheep predicate %v is one the reading does not know", where, map[string]any(sheep))
 		}
 		fields = append(fields, fmt.Sprintf("Sheared: lootBool(%s)", lootBool(sheep["sheared"])))
+	}
+	if p.has("minecraft:type_specific/player") {
+		player := asObj(p["minecraft:type_specific/player"], "a player predicate")
+		if !keysAre(player, "looking_at") {
+			fail("%s: player predicate %v is one the reading does not know", where, map[string]any(player))
+		}
+		fields = append(fields, "Player: &LootPlayerPredicate{LookingAt: &"+r.entityPredicate(asObj(player["looking_at"], "a looking_at predicate"), where)+"}")
 	}
 	if p.has("minecraft:type_specific/fishing_hook") {
 		hook := asObj(p["minecraft:type_specific/fishing_hook"], "a fishing hook predicate")
@@ -359,7 +366,7 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 		fields = append(fields, fmt.Sprintf("%s: lootItem(%s)", field, r.itemPredicate(asObj(equipment[slot], "an equipment predicate"), where)))
 	}
 	if !keysWithin(p, "minecraft:flags", "minecraft:vehicle", "minecraft:components", "minecraft:type_specific/sheep", "minecraft:location", "minecraft:distance",
-		"minecraft:type_specific/cube_mob", "minecraft:type_specific/raider", "minecraft:entity_type", "minecraft:equipment",
+		"minecraft:type_specific/cube_mob", "minecraft:type_specific/raider", "minecraft:type_specific/player", "minecraft:passenger", "minecraft:entity_type", "minecraft:equipment",
 		"minecraft:periodic_tick", "minecraft:movement", "minecraft:movement_affected_by", "minecraft:type_specific/fishing_hook") {
 		fail("%s: entity predicate keys %v are ones the reading does not know", where, sortedKeys(p))
 	}
@@ -474,9 +481,13 @@ func (r *lootReader) condition(c obj, where string) string {
 			return fmt.Sprintf("LootDamageSource{DamageTypes: &DamageTypeSet{Tag: %s, IsTag: true}}", damageTypeTagIdent(lootQualified(tag)))
 		}
 		direct, _ := pred.obj("direct_entity")
-		if tag, ok := onlyExpectedTag(tags); keysAre(pred, "direct_entity", "tags") && keysAre(direct, "minecraft:entity_type") && ok {
-			return fmt.Sprintf("LootDamageSource{DirectType: %s, DamageTypes: &DamageTypeSet{Tag: %s, IsTag: true}}",
-				gogen.Quote(lootQualified(direct.str("minecraft:entity_type"))), damageTypeTagIdent(lootQualified(tag)))
+		if tag, ok := onlyExpectedTag(tags); keysAre(pred, "direct_entity", "tags") && ok {
+			if typ, plain := direct["minecraft:entity_type"].(string); plain && keysAre(direct, "minecraft:entity_type") && !strings.HasPrefix(typ, "#") {
+				return fmt.Sprintf("LootDamageSource{DirectType: %s, DamageTypes: &DamageTypeSet{Tag: %s, IsTag: true}}",
+					gogen.Quote(lootQualified(typ)), damageTypeTagIdent(lootQualified(tag)))
+			}
+			return fmt.Sprintf("LootDamageSource{Tags: []LootDamageTag{{Set: &DamageTypeSet{Tag: %s, IsTag: true}, Expected: true}}, Direct: &%s}",
+				damageTypeTagIdent(lootQualified(tag)), r.entityPredicate(direct, where))
 		}
 		source, _ := pred.obj("source_entity")
 		components, _ := source.obj("minecraft:components")

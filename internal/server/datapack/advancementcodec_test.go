@@ -196,7 +196,7 @@ func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 	if c[4].RecipeID != "minecraft:crafter" || len(c[4].Items) != 1 || c[5].LootTable != "minecraft:archaeology/desert_well" {
 		t.Errorf("e, f = %+v, %+v, want the crafter recipe and the desert well loot", c[4], c[5])
 	}
-	if c[6].LookingAt != "minecraft:ghast" || len(c[6].Items) != 1 {
+	if len(c[6].Player) != 1 || len(c[6].Items) != 1 {
 		t.Errorf("g = %+v, want a spyglass at a ghast", c[6])
 	}
 	if h := c[7]; h.Block != "minecraft:bee_nest" || h.Bees != 3 || h.Enchantment != "minecraft:silk_touch" {

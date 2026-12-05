@@ -14,6 +14,13 @@ type preparedAttack struct {
 	smash                              bool
 }
 
+func (b preparedAttack) damageType() registry.DamageType {
+	if b.smash {
+		return rules.DamageTypeMaceSmash
+	}
+	return b.context.DamageType
+}
+
 func (c *client) prepareAttack(held protocol.ItemStack, targetType int32, living bool, victim func() *rules.LootEntity) (preparedAttack, bool) {
 	b := preparedAttack{baseDamage: c.attackDamage()}
 	b.strength = rules.AttackStrengthScale(int(c.attackStrengthTicks.Load()), c.attackSpeed())
