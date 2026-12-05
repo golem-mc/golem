@@ -413,3 +413,98 @@ func TestASpearJabFromTheSaddleSparesTheMount(t *testing.T) {
 		t.Errorf("the level jab left the zombie at %v, want %v", got, want)
 	}
 }
+
+func dataGet(srv *server.Server, selector, path string) (string, bool) {
+	for _, text := range srv.RunLine("data get entity " + selector + " " + path) {
+		if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
+			return text.With[1].Plain(), true
+		}
+	}
+	return "", false
+}
+
+func TestASpearJabHitsEveryKindOfBodyInItsReach(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, summon, selector, path string
+		jabs                         int
+		hit                          func(t *testing.T, srv *server.Server, c *servertest.Client, before string)
+	}{
+		{"armor stand", "summon minecraft:armor_stand 5.5 64 8.5", "@e[type=armor_stand,limit=1]", "Health", 2,
+			func(t *testing.T, srv *server.Server, _ *servertest.Client, _ string) {
+				if got, ok := dataGet(srv, "@e[type=armor_stand,limit=1]", "Health"); ok {
+					t.Errorf("two jabs left the armor stand standing with health %s", got)
+				}
+			}},
+		{"mannequin", "summon minecraft:mannequin 5.5 64 8.5", "@e[type=mannequin,limit=1]", "Health", 1,
+			func(t *testing.T, srv *server.Server, _ *servertest.Client, before string) {
+				got, _ := dataGet(srv, "@e[type=mannequin,limit=1]", "Health")
+				if got == before {
+					t.Errorf("the jab left the mannequin at %s", got)
+				}
+			}},
+		{"painting", "summon minecraft:painting 5 65 9 {facing:2b,variant:\"minecraft:kebab\"}", "@e[type=painting,limit=1]", "variant", 1,
+			func(t *testing.T, srv *server.Server, _ *servertest.Client, _ string) {
+				if got, ok := dataGet(srv, "@e[type=painting,limit=1]", "variant"); ok {
+					t.Errorf("the jab left the painting %s on the wall", got)
+				}
+			}},
+		{"interaction", "summon minecraft:interaction 5.5 64 8.5 {width:1f,height:2f}", "@e[type=interaction,limit=1]", "attack.player", 1,
+			func(t *testing.T, srv *server.Server, c *servertest.Client, _ string) {
+				if _, ok := dataGet(srv, "@e[type=interaction,limit=1]", "attack.player"); !ok {
+					t.Error("the jab left no attack record on the interaction")
+				}
+			}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Jabber")
+			c.FacePlayer(5.5, 64, 5.5, 0, 0)
+			c.Settle()
+			srv.StopTick()
+			srv.GiveSlot("Jabber", player.HotbarSlot, protocol.ItemStack{
+				ItemID: servertest.MustItemID(t, "minecraft:wooden_spear"), Count: 1})
+			srv.TickSurvival()
+			srv.RunLine(tc.summon)
+			before, _ := dataGet(srv, tc.selector, tc.path)
+			for range tc.jabs {
+				chargeByHand(t, srv, "Jabber", 13)
+				c.Stab()
+				c.Settle()
+			}
+			tc.hit(t, srv, c, before)
+		})
+	}
+}
+
+func TestAChargingSpearShakesAnArmorStandTheHolderRunsInto(t *testing.T) {
+	t.Parallel()
+	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Charger")
+	c.FacePlayer(5.5, 64, 5.5, 0, 0)
+	c.Settle()
+	srv.StopTick()
+	srv.GiveSlot("Charger", player.HotbarSlot, protocol.ItemStack{
+		ItemID: servertest.MustItemID(t, "minecraft:iron_spear"), Count: 1})
+	srv.TickSurvival()
+	stand := srv.SpawnArmorStand(5.5, 64, 12.5)
+	c.Settle()
+	c.UseItemRightClicks(protocol.HandMain)
+	c.Settle()
+	shaken := false
+	z := 5.5
+	for range 40 {
+		z += 0.3
+		c.MoveTo(5.5, 64, z, 0, 0)
+		srv.TickSurvival()
+		c.SettleAndCollect(func(id int32, data []byte) {
+			if id != protocol.IDPlayEntityEvent {
+				return
+			}
+			r := protocol.NewReader(data)
+			shaken = shaken || r.ReadI32() == stand && r.ReadU8() == protocol.EntityStatusArmorStandShake
+		})
+	}
+	if !shaken {
+		t.Error("a charging holder never shook the armor stand in its way")
+	}
+}

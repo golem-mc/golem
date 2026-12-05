@@ -55,7 +55,7 @@ func (c *client) stab() {
 		hitSomething = hitSomething || hit
 	}
 	for _, b := range c.piercingBodies(w, ray) {
-		hitSomething = c.stabBody(b, held, pw, damageType, attackDamage, strength) || hitSomething
+		hitSomething = c.stabBody(b, held, pw, damageType, attackDamage, strength, true) || hitSomething
 	}
 	c.attackStrengthTicks.Store(0)
 	c.postPiercingAttack(w, held)
@@ -169,6 +169,17 @@ type stabBody struct {
 	push func(x, y, z float64)
 }
 
+func addStabBodies[B comparable, S any](s *Server, k *trackedKind[B, S], w *world.World, add func(B)) {
+	mu := k.lock(s)
+	mu.Lock()
+	defer mu.Unlock()
+	for b := range k.bodies(s) {
+		if k.world(b) == w {
+			add(b)
+		}
+	}
+}
+
 func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBody {
 	s := c.srv
 	creative := c.player.GameMode() == protocol.GameModeCreative
@@ -240,6 +251,50 @@ func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBo
 			}})
 	}
 	s.endCrystalsMu.Unlock()
+	addStabBodies(s, &standTracker, w, func(ent *armorStandEntity) {
+		if ent.stand.Dead || ent.stand.Marker {
+			return
+		}
+		id := ent.stand.ID
+		add(stabBody{id: id, typeID: protocol.EntityTypeArmorStand, box: entity.NewAABB(ent.stand.BlastBox()),
+			hurt: func(float64) bool { return c.attackArmorStand(id) }})
+	})
+	addStabBodies(s, &mannequinTracker, w, func(ent *mannequinEntity) {
+		if ent.mannequin.Dead {
+			return
+		}
+		add(stabBody{id: ent.mannequin.ID, typeID: protocol.EntityTypeMannequin, box: entity.NewAABB(ent.mannequin.BlastBox()),
+			hurt: func(damage float64) bool {
+				_, landed := s.hurtMannequinFx(ent, damage, registry.DamageTypeSpear, c.player.EntityID+1, c.player.EntityID+1, nil, creative, nil)
+				return landed
+			}})
+	})
+	addStabBodies(s, &paintingTracker, w, func(p *paintingEntity) {
+		id := p.id
+		add(stabBody{id: id, typeID: protocol.EntityTypePainting, box: entity.NewAABB(p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ),
+			hurt: func(float64) bool { return c.attackPainting(id) }})
+	})
+	addStabBodies(s, &frameTracker, w, func(f *frameEntity) {
+		id, typeID := f.id, int32(protocol.EntityTypeItemFrame)
+		if f.glow {
+			typeID = protocol.EntityTypeGlowItemFrame
+		}
+		add(stabBody{id: id, typeID: typeID, box: entity.NewAABB(f.minX, f.minY, f.minZ, f.maxX, f.maxY, f.maxZ),
+			hurt: func(float64) bool { return c.attackItemFrame(id) }})
+	})
+	addStabBodies(s, &knotTracker, w, func(k *knotEntity) {
+		id := k.id
+		add(stabBody{id: id, typeID: protocol.EntityTypeLeashKnot, box: entity.NewAABB(knotTellOf(k).box()),
+			hurt: func(float64) bool { return c.attackKnot(id) }})
+	})
+	addStabBodies(s, &fixtureTracker, w, func(ent *fixtureEntity) {
+		if ent.dead || ent.kind != entity.FixtureInteraction {
+			return
+		}
+		id := ent.id
+		add(stabBody{id: id, typeID: protocol.EntityTypeInteraction, box: entity.NewAABB(entity.FixtureBox(ent.kind, ent.tag, ent.x, ent.y, ent.z)),
+			hurt: func(float64) bool { return c.attackInteraction(id) }})
+	})
 	hits := entity.PiercingHits(w, ray, boxes)
 	out := make([]stabBody, len(hits))
 	for i, h := range hits {
@@ -249,10 +304,10 @@ func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBo
 }
 
 func (c *client) stabBody(b stabBody, held protocol.ItemStack, pw registry.PiercingWeapon,
-	damageType registry.DamageType, attackDamage, strength float64) bool {
+	damageType registry.DamageType, attackDamage, strength float64, dealsDamage bool) bool {
 	ctx := c.attackEnchContext(damageType, b.typeID, nil)
 	damage, magic := rules.StabDamage(held, &ctx, attackDamage, strength)
-	landed := b.hurt(damage)
+	landed := dealsDamage && b.hurt(damage)
 	c.stabEndsSprint(pw)
 	if pw.DealsKnockback && b.push != nil {
 		yaw := float64(c.player.Position().Yaw)

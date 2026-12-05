@@ -125,6 +125,18 @@ func (c *client) tickSpearCharge() {
 		c.srv.mobsMu.Unlock()
 	}
 	affected := false
+	for _, b := range c.piercingBodies(w, ray) {
+		if at, ok := sp.stabbed[b.id]; ok && sp.ticks-at < k.ContactCooldown {
+			continue
+		}
+		sp.stabbed[b.id] = sp.ticks
+		stab, damage, ok := entity.KineticContact(k, used, 1, forward*20, 0, playerBaseAttackDamage)
+		if !ok {
+			continue
+		}
+		pw := registry.PiercingWeapon{DealsKnockback: stab.Knockback}
+		affected = c.stabBody(b, held, pw, damageType, damage, 1, stab.DealsDamage) || affected
+	}
 	for _, i := range hits {
 		var id int32
 		var target [3]float64 // the body's movement per tick
