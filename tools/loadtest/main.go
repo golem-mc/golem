@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
 type options struct {
@@ -134,7 +136,7 @@ func run(o *options) error {
 
 func (o *options) pickPorts() error {
 	for {
-		ports, err := freePorts(3)
+		ports, err := rcon.FreePorts(3)
 		if err != nil {
 			return err
 		}

@@ -13,12 +13,13 @@ import (
 	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
 type env struct {
 	o   *options
 	srv *serverProc
-	rc  *rcon
+	rc  *rcon.Client
 	sum *summary
 
 	observer *bot
@@ -139,7 +140,11 @@ func (e *env) waitIdle(cores float64, limit time.Duration) time.Duration {
 }
 
 func (e *env) cmd(commands ...string) {
-	e.rc.MustRun(commands...)
+	for _, c := range commands {
+		if _, err := e.rc.Run(c); err != nil {
+			panic(fmt.Sprintf("rcon %q: %v", c, err))
+		}
+	}
 }
 
 func (e *env) cmdOut(command string) string {

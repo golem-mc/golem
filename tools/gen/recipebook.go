@@ -92,62 +92,12 @@ type unlockAdvancement struct {
 }
 
 type recipeBookReader struct {
-	dp           *vanilla.DataPack
-	items        map[string]int
+	itemTags
 	itemNames    map[int]string
 	categories   map[string]int
 	freshIDs     map[string]bool
 	effects      map[string]int
 	dyeComponent int
-}
-
-func (r *recipeBookReader) itemID(name string) int {
-	id, ok := r.items[name]
-	if !ok {
-		fail("no such item: %s", name)
-	}
-	return id
-}
-
-func (r *recipeBookReader) expandTag(name string, seen []string) []int {
-	if slices.Contains(seen, name) {
-		return nil
-	}
-	bare := strings.TrimPrefix(name, "#")
-	bare = bare[strings.LastIndex(bare, ":")+1:]
-	file := path.Join("minecraft/tags/item", bare+".json")
-	b, err := dpRead(r.dp, file)
-	if err != nil {
-		fail("%v", err)
-	}
-	var ids []int
-	for _, v := range decode(b, file).list("values") {
-		value := asStr(v, "a tag value")
-		if strings.HasPrefix(value, "#") {
-			ids = append(ids, r.expandTag(value, append(slices.Clone(seen), name))...)
-		} else {
-			ids = append(ids, r.itemID(value))
-		}
-	}
-	return ids
-}
-
-func (r *recipeBookReader) expand(value any) []int {
-	switch v := value.(type) {
-	case []any:
-		var ids []int
-		for _, option := range v {
-			ids = append(ids, r.expand(option)...)
-		}
-		return ids
-	case string:
-		if strings.HasPrefix(v, "#") {
-			return r.expandTag(v, nil)
-		}
-		return []int{r.itemID(v)}
-	}
-	fail("an ingredient of a shape the generator does not read: %v", value)
-	return nil
 }
 
 func (r *recipeBookReader) bookCategory(recipe obj) int {
@@ -393,7 +343,7 @@ func runRecipeBook(e *env) error {
 	}
 	defer dp.Close()
 	r := &recipeBookReader{
-		dp: dp, items: map[string]int{}, itemNames: map[int]string{}, categories: map[string]int{},
+		itemTags: itemTags{map[string]int{}, dp}, itemNames: map[int]string{}, categories: map[string]int{},
 		freshIDs: map[string]bool{}, effects: map[string]int{}, dyeComponent: -1,
 	}
 	for name, entry := range registries["minecraft:mob_effect"].Entries.All() {

@@ -108,59 +108,9 @@ type advancement struct {
 }
 
 type advancementReader struct {
-	items           map[string]int
-	dp              *vanilla.DataPack
+	itemTags
 	loot            *lootReader
 	jukeboxPlayable []int
-}
-
-func (r advancementReader) itemID(name string) int {
-	id, ok := r.items[name]
-	if !ok {
-		fail("no such item: %s", name)
-	}
-	return id
-}
-
-func (r advancementReader) expandTag(name string, seen []string) []int {
-	if slices.Contains(seen, name) {
-		return nil
-	}
-	bare := strings.TrimPrefix(name, "#")
-	bare = bare[strings.LastIndex(bare, ":")+1:]
-	file := path.Join("minecraft/tags/item", bare+".json")
-	b, err := dpRead(r.dp, file)
-	if err != nil {
-		fail("%v", err)
-	}
-	var ids []int
-	for _, v := range decode(b, file).list("values") {
-		value := asStr(v, "a tag value")
-		if strings.HasPrefix(value, "#") {
-			ids = append(ids, r.expandTag(value, append(slices.Clone(seen), name))...)
-		} else {
-			ids = append(ids, r.itemID(value))
-		}
-	}
-	return ids
-}
-
-func (r advancementReader) expand(value any) []int {
-	switch v := value.(type) {
-	case []any:
-		var ids []int
-		for _, x := range v {
-			ids = append(ids, r.expand(x)...)
-		}
-		return ids
-	case string:
-		if strings.HasPrefix(v, "#") {
-			return r.expandTag(v, nil)
-		}
-		return []int{r.itemID(v)}
-	}
-	fail("an item reference of a shape the generator does not read: %v", value)
-	return nil
 }
 
 func (r advancementReader) itemPredicates(where string, conditions obj) [][]int {
@@ -806,7 +756,7 @@ func runAdvancements(e *env) error {
 		return err
 	}
 	defer dp.Close()
-	r := advancementReader{items: items, dp: dp, loot: &lootReader{dp: dp}, jukeboxPlayable: jukeboxPlayable(e, items)}
+	r := advancementReader{itemTags: itemTags{items, dp}, loot: &lootReader{dp: dp}, jukeboxPlayable: jukeboxPlayable(e, items)}
 
 	files, err := vanilla.Files(dp, "minecraft/advancement", ".json")
 	if err != nil {

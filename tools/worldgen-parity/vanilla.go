@@ -9,13 +9,14 @@ import (
 	"hash"
 	"io"
 	"io/fs"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
 type cacheConfig struct {
@@ -135,14 +136,11 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	if err := copyDatapacks(worldDir, run.Datapacks, run.Config); err != nil {
 		return "", err
 	}
-	gamePort, err := freePort()
+	ports, err := rcon.FreePorts(2)
 	if err != nil {
 		return "", err
 	}
-	rconPort, err := freePort()
-	if err != nil {
-		return "", err
-	}
+	gamePort, rconPort := ports[0], ports[1]
 	const password = "worldgen-parity"
 	props := strings.Join([]string{
 		"level-name=world",
@@ -199,7 +197,8 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 		return "", fmt.Errorf("start %s: %w", name, err)
 	}
 	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
+	done := make(chan struct{})
+	go func() { exited <- cmd.Wait(); close(done) }()
 	stopped := false
 	defer func() {
 		if !stopped {
@@ -210,17 +209,17 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 		}
 	}()
 
-	rc, err := waitRcon(fmt.Sprintf("127.0.0.1:%d", rconPort), password, exited)
+	rc, err := rcon.Wait(fmt.Sprintf("127.0.0.1:%d", rconPort), password, 10*time.Minute, done)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w; see console.log", err)
 	}
 	defer rc.Close()
 
-	if _, err := rc.Command("tick freeze"); err != nil {
+	if _, err := rc.Run("tick freeze"); err != nil {
 		return "", err
 	}
 	for _, tile := range r.tiles(forceloadTile) {
-		reply, err := rc.Command(fmt.Sprintf("execute in %s run forceload add %d %d %d %d", d.ID(), tile.X0*16, tile.Z0*16, tile.X1*16+15, tile.Z1*16+15))
+		reply, err := rc.Run(fmt.Sprintf("execute in %s run forceload add %d %d %d %d", d.ID(), tile.X0*16, tile.Z0*16, tile.X1*16+15, tile.Z1*16+15))
 		if err != nil {
 			return "", err
 		}
@@ -232,7 +231,7 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	if err := waitLoaded(rc, d, r, exited); err != nil {
 		return "", err
 	}
-	reply, err := rc.Command("jfr stop")
+	reply, err := rc.Run("jfr stop")
 	if err != nil {
 		return "", err
 	}
@@ -250,10 +249,10 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	if err != nil {
 		return "", fmt.Errorf("read FEATURES order: %w", err)
 	}
-	if _, err := rc.Command("save-all flush"); err != nil {
+	if _, err := rc.Run("save-all flush"); err != nil {
 		return "", err
 	}
-	if _, err := rc.Command("stop"); err != nil && !errors.Is(err, io.EOF) {
+	if _, err := rc.Run("stop"); err != nil && !errors.Is(err, io.EOF) {
 		return "", err
 	}
 	select {
@@ -317,26 +316,7 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	return dest, nil
 }
 
-func waitRcon(addr, password string, exited <-chan error) (*rcon, error) {
-	deadline := time.Now().Add(10 * time.Minute)
-	for {
-		select {
-		case err := <-exited:
-			return nil, fmt.Errorf("the reference server exited during startup (%v); see console.log", err)
-		default:
-		}
-		rc, err := dialRcon(addr, password)
-		if err == nil {
-			return rc, nil
-		}
-		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("rcon at %s: %w", addr, err)
-		}
-		time.Sleep(time.Second)
-	}
-}
-
-func waitLoaded(rc *rcon, d dimension, r chunkRange, exited <-chan error) error {
+func waitLoaded(rc *rcon.Client, d dimension, r chunkRange, exited <-chan error) error {
 	pending := r.positions()
 	deadline := time.Now().Add(30 * time.Minute)
 	for len(pending) > 0 {
@@ -347,7 +327,7 @@ func waitLoaded(rc *rcon, d dimension, r chunkRange, exited <-chan error) error 
 		}
 		var still [][2]int32
 		for _, p := range pending {
-			reply, err := rc.Command(fmt.Sprintf("execute in %s if loaded %d 0 %d", d.ID(), p[0]*16, p[1]*16))
+			reply, err := rc.Run(fmt.Sprintf("execute in %s if loaded %d 0 %d", d.ID(), p[0]*16, p[1]*16))
 			if err != nil {
 				return err
 			}
@@ -365,15 +345,6 @@ func waitLoaded(rc *rcon, d dimension, r chunkRange, exited <-chan error) error 
 		time.Sleep(2 * time.Second)
 	}
 	return nil
-}
-
-func freePort() (int, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
-	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port, nil
 }
 
 func loadVanilla(dir string, d dimension, r chunkRange) (map[[2]int32]*chunkData, error) {

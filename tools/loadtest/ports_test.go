@@ -1,10 +1,14 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/golem-mc/golem/tools/internal/rcon"
+)
 
 func TestFreePortsDistinct(t *testing.T) {
 	for range 1000 {
-		ports, err := freePorts(3)
+		ports, err := rcon.FreePorts(3)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -54,12 +54,14 @@ var keptRecipes = []string{
 	"minecraft:smithing_transform", "minecraft:smithing_trim", "minecraft:brewing",
 }
 
-type ingredientResolver struct {
+type ingredientResolver struct{ itemTags }
+
+type itemTags struct {
 	items map[string]int
 	dp    *vanilla.DataPack
 }
 
-func (r ingredientResolver) itemID(name string) int {
+func (r itemTags) itemID(name string) int {
 	id, ok := r.items[name]
 	if !ok {
 		fail("no such item: %s", name)
@@ -67,7 +69,7 @@ func (r ingredientResolver) itemID(name string) int {
 	return id
 }
 
-func (r ingredientResolver) expandTag(name string, seen []string) []int {
+func (r itemTags) expandTag(name string, seen []string) []int {
 	if slices.Contains(seen, name) {
 		return nil
 	}
@@ -87,7 +89,25 @@ func (r ingredientResolver) expandTag(name string, seen []string) []int {
 			ids = append(ids, r.itemID(value))
 		}
 	}
-	return sortedSet(ids)
+	return ids
+}
+
+func (r itemTags) expand(value any) []int {
+	switch v := value.(type) {
+	case []any:
+		var ids []int
+		for _, x := range v {
+			ids = append(ids, r.expand(x)...)
+		}
+		return ids
+	case string:
+		if strings.HasPrefix(v, "#") {
+			return r.expandTag(v, nil)
+		}
+		return []int{r.itemID(v)}
+	}
+	fail("an item reference of a shape the generator does not read: %v", value)
+	return nil
 }
 
 func sortedSet(ids []int) []int {
@@ -96,23 +116,7 @@ func sortedSet(ids []int) []int {
 	return slices.Compact(out)
 }
 
-func (r ingredientResolver) ingredient(value any) []int {
-	switch v := value.(type) {
-	case []any:
-		var ids []int
-		for _, option := range v {
-			ids = append(ids, r.ingredient(option)...)
-		}
-		return sortedSet(ids)
-	case string:
-		if strings.HasPrefix(v, "#") {
-			return r.expandTag(v, nil)
-		}
-		return []int{r.itemID(v)}
-	}
-	fail("an ingredient of a shape the generator does not read: %v", value)
-	return nil
-}
+func (r ingredientResolver) ingredient(value any) []int { return sortedSet(r.expand(value)) }
 
 func (r ingredientResolver) optional(recipe obj, field string) []int {
 	if !recipe.has(field) {
@@ -259,7 +263,7 @@ func runRecipes(e *env) error {
 		return err
 	}
 	defer dp.Close()
-	r := ingredientResolver{items, dp}
+	r := ingredientResolver{itemTags{items, dp}}
 	potions := map[string]int{}
 	for name, entry := range registries["minecraft:potion"].Entries.All() {
 		potions[name] = entry.ProtocolID
