@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// RenderBiomePreview paints an explorer map's outlines using the caller's biome reader.
-// The reader samples blocks at Y=0; it need not generate terrain chunks.
-// vanilla: MapItem.renderBiomePreviewMap
 func (m *Maps) RenderBiomePreview(id int32, dimension string, biomeAt func(x, y, z int32) string) {
 	data, ok := m.Get(id)
 	if !ok || data.Dimension != dimension || biomeAt == nil {
@@ -23,8 +20,6 @@ func (m *Maps) RenderBiomePreview(id int32, dimension string, biomeAt func(x, y,
 	m.mu.Unlock()
 }
 
-// renderBiomePreview leaves borders and unpainted pixels as they were.
-// vanilla: MapItem.renderBiomePreviewMap
 func renderBiomePreview(data *MapData, biomeAt func(x, y, z int32) string) {
 	scale := int32(1) << uint(data.Scale)
 	startX, startZ := data.CenterX/scale-64, data.CenterZ/scale-64
@@ -46,9 +41,9 @@ func renderBiomePreview(data *MapData, biomeAt func(x, y, z int32) string) {
 					}
 				}
 			}
-			color, brightness := mapColorNone, byte(3) // vanilla: MapColor.Brightness.LOWEST
+			color, brightness := mapColorNone, byte(3)
 			if watery[z*MapSide+x] {
-				color = 15 // vanilla: MapColor.COLOR_ORANGE
+				color = 15
 				switch {
 				case count > 7 && z%2 == 0:
 					wave := (x + int(levelgen.MthSin(float64(z))*7)) / 8 % 5
@@ -68,7 +63,7 @@ func renderBiomePreview(data *MapData, biomeAt func(x, y, z int32) string) {
 					brightness = mapBrightnessLow
 				}
 			} else if count > 0 {
-				color = 26 // vanilla: MapColor.COLOR_BROWN
+				color = 26
 				if count > 3 {
 					brightness = mapBrightnessNormal
 				}
@@ -80,9 +75,6 @@ func renderBiomePreview(data *MapData, biomeAt func(x, y, z int32) string) {
 	}
 }
 
-// MapBiomeReader reads zoomed block biomes, probing unloaded terrain without generating it.
-// Each reader belongs to one preview, since biome probes retain sampling state.
-// vanilla: BiomeManager.getBiome
 func (w *World) MapBiomeReader() func(x, y, z int32) string {
 	sampler, ok := w.gen.(BiomeSampler)
 	if !ok {

@@ -1,10 +1,5 @@
 package world
 
-// blockPosSetOrder returns Java HashSet<BlockPos> iteration order. Only equal
-// full hashes in a tree bin need unsupported JVM identity tie-breaking.
-// blockPosSet models treeification, which changes iteration order, for
-// insertion and for removal.
-// vanilla: Vec3i.hashCode; Java 25 HashMap.putVal, resize, TreeNode
 func blockPosSetOrder(r *decorRegion, in [][3]int32) [][3]int32 {
 	s := blockPosSet{table: make([]*blockPosNode, 16), region: r}
 	seen := make(map[[3]int32]bool, len(in))
@@ -33,19 +28,13 @@ type blockPosNode struct {
 }
 
 type blockPosSet struct {
-	table []*blockPosNode
-	size  int
-	// region is told about an identity-hash tie; nil for a set that does not
-	// report one.
+	table  []*blockPosNode
+	size   int
 	region *decorRegion
-	// lo is a lower bound on the first occupied bucket, so take does not
-	// rescan the empty ones.
-	lo int
-	// free holds the nodes of taken entries and of the last reset.
-	free []*blockPosNode
+	lo     int
+	free   []*blockPosNode
 }
 
-// reset empties the set for a new walk, keeping its nodes.
 func (s *blockPosSet) reset() {
 	for i, head := range s.table {
 		for p := head; p != nil; p = p.next {
@@ -59,7 +48,6 @@ func (s *blockPosSet) reset() {
 	s.size, s.lo = 0, 0
 }
 
-// add is HashSet.add: a position the set holds changes nothing.
 func (s *blockPosSet) add(pos [3]int32) {
 	if len(s.table) == 0 {
 		s.table = make([]*blockPosNode, 16)
@@ -80,9 +68,6 @@ func (s *blockPosSet) add(pos [3]int32) {
 	s.put(x)
 }
 
-// take is it = set.iterator(); it.next(); it.remove(): the first position in
-// iteration order, removed.
-// vanilla: HashMap.HashIterator.remove, HashMap.removeNode
 func (s *blockPosSet) take() ([3]int32, bool) {
 	for ; s.lo < len(s.table); s.lo++ {
 		x := s.table[s.lo]
@@ -102,9 +87,6 @@ func (s *blockPosSet) take() ([3]int32, bool) {
 	return [3]int32{}, false
 }
 
-// removeTreeNode unlinks a node of a tree bin and rebalances; the iterator's
-// remove never untreeifies or moves the root to the front.
-// vanilla: HashMap.TreeNode.removeTreeNode (movable = false)
 func (s *blockPosSet) removeTreeNode(p *blockPosNode) {
 	i := s.index(p.hash)
 	first := s.table[i]
@@ -209,7 +191,6 @@ func (s *blockPosSet) removeTreeNode(p *blockPosNode) {
 	}
 }
 
-// blockPosBalanceDeletion is TreeNode.balanceDeletion.
 func blockPosBalanceDeletion(root, x *blockPosNode) *blockPosNode {
 	for {
 		if x == nil || x == root {
@@ -343,7 +324,6 @@ func (s *blockPosSet) put(x *blockPosNode) {
 				continue
 			}
 			x.tree = true
-			// Tree iteration follows this list, with insertion after the tree parent.
 			x.parent, x.prev, x.next = parent, parent, parent.next
 			if dir < 0 {
 				parent.left = x
@@ -364,7 +344,6 @@ func (s *blockPosSet) put(x *blockPosNode) {
 			count++
 		}
 		p.next = x
-		// vanilla: HashMap.putVal treeifies after the ninth node.
 		if count >= 7 {
 			if len(s.table) < 64 {
 				s.resize()
@@ -379,7 +358,6 @@ func (s *blockPosSet) put(x *blockPosNode) {
 	}
 }
 
-// compare uses signed spread hashes; BlockPos does not implement Comparable<BlockPos>.
 func (s *blockPosSet) compare(x, p *blockPosNode) int {
 	if x.hash < p.hash {
 		return -1
@@ -390,7 +368,6 @@ func (s *blockPosSet) compare(x, p *blockPosNode) int {
 	if s.region != nil {
 		s.region.unorderedSet = true
 	}
-	// Deterministic fallback for the JVM's identity-hash tie, never Vec3i.compareTo.
 	for i := range x.pos {
 		if x.pos[i] < p.pos[i] {
 			return -1
@@ -476,7 +453,6 @@ func (s *blockPosSet) resize() {
 			continue
 		}
 		tree := head.tree
-		// Stable partitions preserve list order, including root-to-front moves.
 		var heads, tails [2]*blockPosNode
 		var counts [2]int
 		for p := head; p != nil; {
@@ -504,7 +480,6 @@ func (s *blockPosSet) resize() {
 			}
 			s.table[i+side*len(old)] = h
 			if tree {
-				// vanilla: HashMap.UNTREEIFY_THRESHOLD
 				if counts[side] <= 6 {
 					blockPosUntreeify(h)
 				} else if heads[1-side] != nil {
@@ -609,17 +584,14 @@ func blockPosBalanceInsertion(root, x *blockPosNode) *blockPosNode {
 	}
 }
 
-// hashPosHash is Vec3i.hashCode: ((y + 31*z) * 31) + x, in 32-bit overflow.
 func hashPosHash(p [3]int32) uint32 {
 	return uint32((p[1]+31*p[2])*31 + p[0])
 }
 
-// hashPosSpread is HashMap's hash spread: h ^ (h >>> 16), unsigned.
 func hashPosSpread(h uint32) uint32 {
 	return h ^ h>>16
 }
 
-// all lists the positions in iteration order.
 func (s *blockPosSet) all() [][3]int32 {
 	out := make([][3]int32, 0, s.size)
 	for _, head := range s.table {

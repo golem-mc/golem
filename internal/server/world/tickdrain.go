@@ -6,9 +6,6 @@ func (t scheduledTick) chunkPos() ChunkPos {
 	return ChunkPos{X: t.pos.x >> 4, Z: t.pos.z >> 4}
 }
 
-// dueTickQueue merges the heads of chunks eligible in the current pass.
-// Each chunk still orders its visits by due time, but the merge compares
-// only priority and sub-tick order. vanilla: LevelTicks.drainContainers
 type dueTickQueue struct {
 	active  bool
 	byChunk map[ChunkPos]*dueTickChunk
@@ -46,7 +43,6 @@ func (h *dueChunkHeap) Pop() any {
 	return chunk
 }
 
-// start takes only due entries from the time-ordered queue.
 func (q *dueTickQueue) start(pending *tickQueue, now int64) {
 	q.active = true
 	if q.byChunk == nil {
@@ -61,8 +57,6 @@ func (q *dueTickQueue) push(t scheduledTick) {
 	pos := t.chunkPos()
 	chunk := q.byChunk[pos]
 	if chunk == nil {
-		// Singleton queues are common on reload. Stable slabs keep both
-		// the chunk records and their first ticks out of individual allocations.
 		if len(q.unused) == 0 {
 			q.unused = make([]dueTickChunk, min(max(len(q.heads), 1), 256))
 		}
@@ -85,8 +79,6 @@ func (q *dueTickQueue) push(t scheduledTick) {
 func (q *dueTickQueue) pop(cur ChunkPos, hasCur bool) scheduledTick {
 	chunk := q.heads[0]
 	if hasCur {
-		// Once selected, the chunk can keep draining while its next visit
-		// matches or beats the best other chunk. Look up just that head.
 		if current := q.byChunk[cur]; current != nil && !chunk.ticks[0].beforeDue(&current.ticks[0]) {
 			chunk = current
 		}
@@ -101,7 +93,6 @@ func (q *dueTickQueue) pop(cur ChunkPos, hasCur bool) scheduledTick {
 	return t
 }
 
-// finish returns any visits left by the pass's budget to the pending queue.
 func (q *dueTickQueue) finish(pending *tickQueue) {
 	if !q.active {
 		return

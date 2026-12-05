@@ -7,27 +7,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// maxLightCells caps the cells a chunk remembers between relights; past it the
-// chunk relights whole columns.
 const maxLightCells = 512
 
-// emitFlag marks a queue entry that lights its cell to the entry's value
-// instead of spreading the cell's own.
 const emitFlag uint8 = 0x80
 
-// lightCell is a block whose write the light engine reads differently.
 type lightCell struct{ x, y, z int32 }
 
-// markLightCell records a write at section-local x, z and y counted from the
-// world's bottom.
 func (c *Chunk) markLightCell(x, y, z int32) {
 	c.lightBands |= 1 << (y/sectionSize + 1)
 	if c.lightOverflow {
 		return
 	}
 	cell := uint32(x) | uint32(z)<<4 | uint32(y)<<8
-	// vanilla: LightEngine.checkBlock queues each position once. Bound the
-	// search so marking distinct cells stays cheap.
 	if slices.Contains(c.lightCells[max(0, len(c.lightCells)-4):], cell) {
 		return
 	}
@@ -38,8 +29,6 @@ func (c *Chunk) markLightCell(x, y, z int32) {
 	c.lightCells = append(c.lightCells, cell)
 }
 
-// dropLightCells forgets the cells in the local column box, whose marks were
-// just cleared.
 func (c *Chunk) dropLightCells(lx0, lx1, lz0, lz1 int32) {
 	c.lightCells = slices.DeleteFunc(c.lightCells, func(p uint32) bool {
 		lx, lz := int32(p&15), int32(p>>4&15)
@@ -51,9 +40,7 @@ func (c *Chunk) dropLightCells(lx0, lx1, lz0, lz1 int32) {
 	}
 }
 
-// dirtyCells returns the cells written in the box since the last relight
-// covering them, false when a mark has no cell behind it and the box must
-// relight whole columns. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) dirtyCells(minX, minZ, maxX, maxZ int32) ([]lightCell, bool) {
 	var cells []lightCell
 	for cx := floorDiv(minX, sectionSize); cx <= floorDiv(maxX, sectionSize); cx++ {
@@ -86,7 +73,6 @@ func (w *World) dirtyCells(minX, minZ, maxX, maxZ int32) ([]lightCell, bool) {
 	return cells, true
 }
 
-// cellsBox is the smallest column box holding every cell.
 func cellsBox(cells []lightCell) (minX, minZ, maxX, maxZ int32) {
 	minX, minZ, maxX, maxZ = cells[0].x, cells[0].z, cells[0].x, cells[0].z
 	for _, c := range cells[1:] {
@@ -96,9 +82,6 @@ func cellsBox(cells []lightCell) (minX, minZ, maxX, maxZ int32) {
 	return
 }
 
-// allDirs is every direction bit of a queue entry's layer byte: bit dir+1
-// says the entry propagates along dir.
-// vanilla: LightEngine.QueueEntry
 const allDirs = 0x7E
 
 func dirBit(dir int32) int { return 2 << dir }
@@ -114,10 +97,6 @@ var lightNeighbors = [dirCount]lightNeighbor{
 	dirEast:  {1, 0, 0, dirEast},
 }
 
-// relightCells restores the fixpoint after the cells changed, touching only
-// light that depended on them: the old blocks' light is removed, then spread
-// back from whatever still holds it. The caller has exclusive use of the world's light.
-// vanilla: LightEngine.runLightUpdates, BlockLightEngine.checkNode, SkyLightEngine.checkNode
 func (w *World) relightCells(cells []lightCell) {
 	ctx := &lightCtx{w: w, trackTouched: true}
 	dq := lightQueues.Get().(*lightQueue)
@@ -137,8 +116,6 @@ func (w *World) relightCells(cells []lightCell) {
 	ctx.runDecreases(dq, iq)
 	ctx.runIncreases(iq)
 
-	// touched holds the chunks a cell was written in; the cells' own chunks
-	// follow, whose light the run may have left unchanged.
 	written := len(ctx.touchedChunks())
 	for _, cl := range cells {
 		if c, ok := ctx.resolve(cl.x, cl.z); ok {
@@ -172,7 +149,6 @@ func (ctx *lightCtx) updateSkyColumns(cells []lightCell, dq, iq *lightQueue) {
 			tops[col] = cl.y
 		}
 	}
-	// Keep the first-seen column order when populating the queues.
 	for _, col := range columns {
 		ctx.updateSkySources(col[0], tops[col], col[1], dq, iq)
 	}
@@ -180,7 +156,6 @@ func (ctx *lightCtx) updateSkyColumns(cells []lightCell, dq, iq *lightQueue) {
 	w.lightColumns = columns[:0]
 }
 
-// putLight sets the cell to v, lower or higher than it held.
 func (ctx *lightCtx) putLight(layer int, x, y, z int32, v uint8) {
 	c, ok := ctx.resolve(x, z)
 	if !ok {
@@ -257,7 +232,6 @@ func (ctx *lightCtx) updateSkySources(x, top, z int32, dq, iq *lightQueue) {
 	}
 }
 
-// sideDimmer reports a loaded side neighbour holding sky light below v.
 func (ctx *lightCtx) sideDimmer(x, y, z int32, v uint8) bool {
 	for _, n := range lightNeighbors[2:] {
 		nx, nz := x+n.dx, z+n.dz
@@ -268,7 +242,6 @@ func (ctx *lightCtx) sideDimmer(x, y, z int32, v uint8) bool {
 	return false
 }
 
-// checkCell queues the light work for a cell whose block changed.
 func (ctx *lightCtx) checkCell(cl lightCell, dq, iq *lightQueue) {
 	state, ok := ctx.blockAt(cl.x, cl.y, cl.z)
 	if !ok || !contains(cl.y) {
@@ -288,7 +261,7 @@ func (ctx *lightCtx) checkCell(cl lightCell, dq, iq *lightQueue) {
 
 	old = ctx.getLight(skyLayer, cl.x, cl.y, cl.z)
 	switch {
-	case old == 15: // a sky source, which the column pass settled
+	case old == 15:
 		dq.push(cl.x, cl.y, cl.z, 15, skyLayer|allDirs&^dirBit(dirUp))
 		iq.push(cl.x, cl.y, cl.z, 15, skyLayer|allDirs&^dirBit(dirUp))
 	case old > 0:
@@ -299,7 +272,6 @@ func (ctx *lightCtx) checkCell(cl lightCell, dq, iq *lightQueue) {
 	}
 }
 
-// pullIn queues each lit neighbour of the cell to spread into it.
 func (ctx *lightCtx) pullIn(cl lightCell, layer int, iq *lightQueue) {
 	for _, n := range lightNeighbors {
 		nx, ny, nz := cl.x+n.dx, cl.y+n.dy, cl.z+n.dz
@@ -312,10 +284,6 @@ func (ctx *lightCtx) pullIn(cl lightCell, layer int, iq *lightQueue) {
 	}
 }
 
-// runDecreases clears the light from dq's cells (each entry holds the level
-// cleared): a neighbour holding less is cleared in turn, one holding as much is
-// queued in iq to spread back.
-// vanilla: BlockLightEngine.propagateDecrease
 func (ctx *lightCtx) runDecreases(dq, iq *lightQueue) {
 	for {
 		e, ok := dq.pop()
@@ -338,7 +306,7 @@ func (ctx *lightCtx) runDecreases(dq, iq *lightQueue) {
 				continue
 			}
 			lx, ly, lz := nx&15, ny-worldMinY, nz&15
-			si := int(ly/sectionSize) + 1 // light has one section below the world
+			si := int(ly/sectionSize) + 1
 			i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
 			to := lightNibbleAt(ctx.readLayer(c, layer)[si], i, high)
 			if to == 0 {
@@ -364,9 +332,6 @@ func (ctx *lightCtx) runDecreases(dq, iq *lightQueue) {
 	}
 }
 
-// runIncreases spreads iq's light, skipping entries whose cell no longer holds
-// the queued level.
-// vanilla: LightEngine.propagateIncreases
 func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 	for {
 		e, ok := iq.pop()
@@ -393,8 +358,6 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 		cx, cz := e.x>>4, e.z>>4
 		start := 0
 		if e.statePlusOne == 0 {
-			// Boundary and decrease seeds often enable just one direction.
-			// Visit enabled bits in neighbour order until the source block is needed.
 			for dirs := (e.layer & allDirs) >> 1; dirs != 0; dirs &= dirs - 1 {
 				k := bits.TrailingZeros8(dirs)
 				n := lightNeighbors[k]
@@ -416,7 +379,6 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 				if old >= e.v-1 {
 					continue
 				}
-				// An emission written into an unloaded cell leaves source nil.
 				fromState = airState
 				if source != nil {
 					fromState = source.sharedBlockAt(e.x&15, e.y, e.z&15)
@@ -442,10 +404,9 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 				continue
 			}
 			lx, ly, lz := nx&15, ny-worldMinY, nz&15
-			si := int(ly/sectionSize) + 1 // light has one section below the world
+			si := int(ly/sectionSize) + 1
 			i, high := lightNibbleIndex(lx, ly%sectionSize, lz)
 			old := lightNibbleAt(ctx.readLayer(c, layer)[si], i, high)
-			// A neighbour holding e.v-1 or more cannot be raised: spread gives at most e.v-1.
 			if old >= e.v-1 {
 				continue
 			}
@@ -455,7 +416,6 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 				continue
 			}
 			ctx.writeLightNibble(c, layer, si, i, high, cand)
-			// A level-1 cell spreads nothing, so it is written but not queued.
 			if cand > 1 {
 				iq.pushWithState(nx, ny, nz, cand, layer|allDirs&^dirBit(n.dir^1), nbState+1)
 			}
@@ -463,8 +423,6 @@ func (ctx *lightCtx) runIncreases(iq *lightQueue) {
 	}
 }
 
-// raise lights the neighbour n of e (in chunk c, nibble si/i/high holding old)
-// when e's light spreads into it, queueing it to spread on.
 func (ctx *lightCtx) raise(iq *lightQueue, e lightEntry, layer int, n lightNeighbor, c *Chunk, fromState uint16, si, i int, high bool, old uint8) {
 	nx, ny, nz := e.x+n.dx, e.y+n.dy, e.z+n.dz
 	nbState := c.sharedBlockAt(nx&15, ny, nz&15)
@@ -473,7 +431,6 @@ func (ctx *lightCtx) raise(iq *lightQueue, e lightEntry, layer int, n lightNeigh
 		return
 	}
 	ctx.writeLightNibble(c, layer, si, i, high, cand)
-	// A level-1 cell spreads nothing, so it is written but not queued.
 	if cand > 1 {
 		iq.pushWithState(nx, ny, nz, cand, layer|allDirs&^dirBit(n.dir^1), nbState+1)
 	}

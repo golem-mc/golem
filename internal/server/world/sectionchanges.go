@@ -6,31 +6,20 @@ import (
 	"sync"
 )
 
-// SectionCell is one changed cell of a section, section-local 0-15 on each axis.
 type SectionCell struct{ X, Y, Z uint8 }
 
-// SectionChange is the cells of one chunk section that changed, in the order
-// each first changed. Section is the section's chunk X, chunk Z and section Y.
 type SectionChange struct {
 	Section [3]int32
 	Cells   []SectionCell
-	// seen has one bit per cell of the section (y<<8|z<<4|x), so marking a
-	// cell twice costs a bit test instead of a scan of Cells.
-	// vanilla: ChunkHolder.changedBlocksPerSection (ShortSet)
-	seen [64]uint64
+	seen    [64]uint64
 }
 
-// SectionChanges collects the cells changed since the last Take, per chunk
-// section, so a tick's changes go out once as the cells' final states.
-// vanilla: ChunkHolder.blockChanged
 type SectionChanges struct {
 	mu       sync.Mutex
-	at       map[[3]int32]int // section -> index into sections
+	at       map[[3]int32]int
 	sections []SectionChange
 }
 
-// Mark records that the cell at (x, y, z) changed. A cell marked twice is
-// recorded once.
 func (c *SectionChanges) Mark(x, y, z int32) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -58,8 +47,6 @@ func (c *SectionChanges) mark(x, y, z int32) {
 	s.Cells = append(s.Cells, cell)
 }
 
-// Take returns the recorded sections, lowest first within each chunk and the
-// chunks in X, then Z order, and forgets them.
 func (c *SectionChanges) Take() []SectionChange {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -73,8 +60,6 @@ func (c *SectionChanges) Take() []SectionChange {
 	return out
 }
 
-// MarkChanged records that the cell at (x, y, z) is to be told to the players
-// at the next flush.
 func (w *World) MarkChanged(x, y, z int32) { w.changed.Mark(x, y, z) }
 
 func (w *World) MarkBlocksChanged(changes []BlockChange) {
@@ -85,26 +70,19 @@ func (w *World) MarkBlocksChanged(changes []BlockChange) {
 	}
 }
 
-// TakeChanged returns the cells marked since the last call, per section.
 func (w *World) TakeChanged() []SectionChange { return w.changed.Take() }
 
-// LightChange is the light sections of one chunk whose light changed: bit i of
-// Sky or Block is light section i, the index into Chunk.skyLight / blockLight.
 type LightChange struct {
 	Pos        ChunkPos
 	Sky, Block uint32
 }
 
-// LightChanges collects the light sections that changed since the last Take,
-// one entry per chunk, in the order each chunk first changed.
-// vanilla: ChunkHolder.sectionLightChanged
 type LightChanges struct {
 	mu    sync.Mutex
 	order []LightChange
-	index map[ChunkPos]int // into order
+	index map[ChunkPos]int
 }
 
-// Mark ORs the change's masks into the chunk's entry, adding it if absent.
 func (c *LightChanges) Mark(ch LightChange) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -120,7 +98,6 @@ func (c *LightChanges) Mark(ch LightChange) {
 	c.order = append(c.order, ch)
 }
 
-// Take returns the recorded changes and forgets them.
 func (c *LightChanges) Take() []LightChange {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -130,13 +107,10 @@ func (c *LightChanges) Take() []LightChange {
 	return out
 }
 
-// MarkLightChanged records that the sections' light is to be told to the
-// players at the next flush.
 func (w *World) MarkLightChanged(changes []LightChange) {
 	for _, ch := range changes {
 		w.lightChanged.Mark(ch)
 	}
 }
 
-// TakeLightChanged returns the light changes marked since the last call.
 func (w *World) TakeLightChanged() []LightChange { return w.lightChanged.Take() }

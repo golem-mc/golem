@@ -11,23 +11,15 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// carriedKind is, for a block entity type the server keeps as a compound, what
-// its codecs do to a command's tag: read normalises the values the way its
-// loadAdditional reads them and writes the fields saveAdditional always writes;
-// fields is the order saveAdditional writes them in, which a compound keeps for
-// the ties of its display order.
-// vanilla: BlockEntity.loadWithComponents, BlockEntity.saveWithFullMetadata
 type carriedKind struct {
 	fields      []string
 	transient   []string
 	records     map[string][]string
 	read        func(nbt.Compound)
 	readInPlace func(entry, previous nbt.Compound)
-	// readAt is read for a kind that also needs its block state.
-	readAt func(e nbt.Compound, state uint16)
+	readAt      func(e nbt.Compound, state uint16)
 }
 
-// vanilla: TrialSpawnerConfig.DIRECT_CODEC, VaultConfig.CODEC
 var (
 	trialConfigFields = []string{
 		"spawn_range", "total_mobs", "simultaneous_mobs", "total_mobs_added_per_player",
@@ -46,7 +38,6 @@ var carriedKinds = map[string]carriedKind{
 		ParseStructureBlock(e).save(func(k string, v nbt.Tag) { e[k] = v })
 	}},
 	"minecraft:test_block": {fields: []string{"mode", "message", "powered"}, read: func(e nbt.Compound) {
-		// vanilla: TestBlockMode.CODEC, getStringOr, getBooleanOr
 		mode, _ := nbt.Get[nbt.String](e, "mode")
 		if !slices.Contains(testBlockModes, string(mode)) {
 			mode = "fail"
@@ -64,7 +55,6 @@ var carriedKinds = map[string]carriedKind{
 		"spawn_data", "ejecting_loot_table", "normal_config", "ominous_config", "target_cooldown_length",
 		"required_player_range",
 	}, records: map[string][]string{"normal_config": trialConfigFields, "ominous_config": trialConfigFields}, read: func(e nbt.Compound) {
-		// FullConfig.MAP_CODEC holds both configs: one refused leaves the default pair.
 		for _, key := range []string{"normal_config", "ominous_config"} {
 			if config, ok := nbt.Get[nbt.CompoundTag](e, key); ok && !trialConfigInRange(config.Entries()) {
 				delete(e, "normal_config")
@@ -128,7 +118,6 @@ func readBrushable(e nbt.Compound) {
 	if item, ok := e["item"]; ok {
 		e["item"] = registry.CodecStackTag(item)
 	}
-	// ItemStack.CODEC refuses an empty stack, which reads as no item.
 	if stack, ok := nbt.Get[nbt.CompoundTag](e, "item"); ok {
 		if item, ok := registry.StoredStack(stack); ok && item.Empty() {
 			delete(e, "item")
@@ -136,8 +125,6 @@ func readBrushable(e nbt.Compound) {
 	}
 }
 
-// trialConfigInRange reports whether the numeric fields of a trial spawner
-// config are numbers within TrialSpawnerConfig.DIRECT_CODEC's ranges.
 func trialConfigInRange(config nbt.Compound) bool {
 	for _, f := range []struct {
 		key      string
@@ -168,11 +155,8 @@ func trialConfigInRange(config nbt.Compound) bool {
 	return true
 }
 
-// testBlockModes are TestBlockMode's names.
 var testBlockModes = []string{"start", "log", "fail", "accept"}
 
-// freshCarriedTag supplies constructor values that differ from loading empty NBT.
-// vanilla: StructureBlockEntity.<init>, TestBlockEntity.<init>, JigsawBlockEntity.<init>
 func freshCarriedTag(block registry.Block, state uint16) nbt.Compound {
 	tag := nbt.Compound{"components": nbt.Compound{}}
 	switch block {
@@ -185,7 +169,7 @@ func freshCarriedTag(block registry.Block, state uint16) nbt.Compound {
 		tag["target"] = nbt.String("minecraft:empty")
 		tag["pool"] = nbt.String("minecraft:empty")
 		tag["final_state"] = nbt.String("minecraft:air")
-		tag["joint"] = nbt.String("rollable") // The constructor uses this for every orientation.
+		tag["joint"] = nbt.String("rollable")
 		tag["placement_priority"] = nbt.Int(0)
 		tag["selection_priority"] = nbt.Int(0)
 	case registry.BlockEndGateway:
@@ -194,10 +178,6 @@ func freshCarriedTag(block registry.Block, state uint16) nbt.Compound {
 	return tag
 }
 
-// readBannerPatterns keeps the layers BannerPatternLayers.CODEC accepts: a
-// list codec drops a refused element and keeps the rest, and no layer left
-// saves no patterns.
-// vanilla: BannerBlockEntity.loadAdditional, ValueInput.read (resultOrPartial)
 func readBannerPatterns(e nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](e, "patterns")
 	if !ok {
@@ -217,9 +197,6 @@ func readBannerPatterns(e nbt.Compound) {
 	e["patterns"] = registry.BannerPatternsTag(layers)
 }
 
-// readSkull keeps a profile and note block sound their codecs accept; a name
-// string is ResolvableProfile.CODEC's compact form.
-// vanilla: SkullBlockEntity.loadAdditional, Identifier.CODEC
 func readSkull(e nbt.Compound) {
 	if profile, ok := e["profile"]; ok {
 		switch {
@@ -241,9 +218,6 @@ func readSkull(e nbt.Compound) {
 	}
 }
 
-// readBlockPos keeps a BlockPos.CODEC value, three ints as an int array, and
-// drops anything else; spawnable limits the position to the world's bounds.
-// vanilla: BlockPos.CODEC, Level.isInSpawnableBounds
 func readBlockPos(e nbt.Compound, key string, spawnable bool) {
 	tag, ok := e[key]
 	if !ok {
@@ -274,9 +248,6 @@ func readBlockPos(e nbt.Compound, key string, spawnable bool) {
 	e[key] = pos
 }
 
-// readBees keeps the occupants Occupant.CODEC accepts and drops each refused
-// one, so the list is always saved.
-// vanilla: BeehiveBlockEntity.loadAdditional, Occupant.LIST_CODEC
 func readBees(e nbt.Compound) {
 	list, ok := nbt.Get[nbt.List](e, "bees")
 	if !ok {
@@ -292,10 +263,6 @@ func readBees(e nbt.Compound) {
 	e["bees"] = kept
 }
 
-// readJigsaw reads every field the way loadAdditional does, so each is saved:
-// a refused id is minecraft:empty, a refused joint the one the orientation
-// implies.
-// vanilla: JigsawBlockEntity.loadAdditional, StructureTemplate.getDefaultJointType
 func readJigsaw(e nbt.Compound, state uint16) {
 	for _, key := range []string{"name", "target", "pool"} {
 		id, _ := nbt.Get[nbt.String](e, key)
@@ -360,7 +327,6 @@ func withoutTransient(entry nbt.Compound) nbt.Compound {
 	return out
 }
 
-// readCarried normalises a command's tag in place as the type's codecs read it.
 func readCarried(chunk *Chunk, entry nbt.Compound) {
 	id, _ := nbt.Get[nbt.String](entry, "id")
 	kind, modelled := carriedKinds[string(id)]
@@ -384,15 +350,11 @@ func readCarried(chunk *Chunk, entry nbt.Compound) {
 	}
 }
 
-// orderedCarried is a carried compound in the order saveWithFullMetadata
-// writes it: the type's own fields, components, then id and position; other
-// fields follow.
 func orderedCarried(entry nbt.Compound) nbt.CompoundTag {
 	id, _ := nbt.Get[nbt.String](entry, "id")
 	kind := carriedKinds[string(id)]
 	entry = withoutTransient(entry)
 	if kind.readInPlace != nil {
-		// Old chunk files may still carry the original command input.
 		entry = maps.Clone(entry)
 		kind.readInPlace(entry, nil)
 	}
@@ -413,7 +375,6 @@ func readTestInstanceBlock(entry, previous nbt.Compound) {
 	entry["data"] = data.Tag()
 }
 
-// vanilla: VaultConfig.CODEC, VaultConfig.validate
 func readVaultConfig(entry nbt.Compound) {
 	config, ok := nbt.Get[nbt.Compound](entry, "config")
 	if !ok {
@@ -453,14 +414,12 @@ func readVaultConfig(entry nbt.Compound) {
 	}
 }
 
-// structureBlockFields are the keys StructureBlock.save writes, in its order.
 func structureBlockFields() []string {
 	var keys []string
 	NewStructureBlock(StructureData).save(func(k string, _ nbt.Tag) { keys = append(keys, k) })
 	return keys
 }
 
-// qualifyString namespaces the string at key, leaving any other tag.
 func qualifyString(c nbt.CompoundTag, key string) {
 	if v, ok := nbt.Get[nbt.String](c.Entries(), key); ok {
 		c.Set(key, nbt.String(registry.Qualify(string(v))))

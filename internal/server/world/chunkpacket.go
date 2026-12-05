@@ -7,10 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// chunkPacketCache is guarded by Chunk.packetMu. Its key uses the immutable
-// terrain forms, light arrays, Chunk.entityGen and each UpdateTag-bearing
-// modelled entity's useGen; update tags fall back to comparing wire bytes so a
-// read-only Use still reuses the cached packet.
+// chunkPacketCache is guarded by Chunk.packetMu.
 type chunkPacketCache struct {
 	packet                               *protocol.CachedPacket
 	encoded, heightmaps, light, entities []byte
@@ -28,9 +25,6 @@ func sameForm(a, b []byte) bool {
 	return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0])
 }
 
-// ownUpdateGensMatch reports whether every UpdateTag-bearing modelled entity
-// in the chunk still has the useGen recorded in want. The caller holds w.mu
-// and has checked entityGen, so the set of entities is unchanged.
 func (c *Chunk) ownUpdateGensMatch(want []blockEntityUpdateGen) bool {
 	for _, entry := range want {
 		be := c.entities[entry.key]
@@ -41,17 +35,10 @@ func (c *Chunk) ownUpdateGensMatch(want []blockEntityUpdateGen) bool {
 	return true
 }
 
-// ChunkPacket returns a shared immutable Chunk Data and Update Light payload.
-// Callers must not change the returned bytes.
 func (w *World) ChunkPacket(c *Chunk) []byte {
 	return w.CachedChunkPacket(c).Data()
 }
 
-// CachedChunkPacket returns the shared payload and compression cache for the
-// chunk's current terrain, light and block entity update tags. Terrain forms
-// built under the read lock are installed only if no write landed meanwhile;
-// a second failed try rebuilds under the write lock. Entity locks are taken
-// with World.mu released, following its lock order.
 func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 	c.packetMu.Lock()
 	defer func() {
@@ -70,8 +57,6 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 				c.encoded, c.heightmaps = encoded, heightmaps
 				c.stale = false
 			case c.stale && tried:
-				// Written during both tries: rebuild under the write lock
-				// rather than race a chunk that never stops changing.
 				w.encodeChunk(c)
 				c.stale = false
 			}
@@ -116,9 +101,6 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 			own = c.appendBlockEntities(nil)
 		}
 		rides := c.snapshotPistonRides()
-		// Snapshot the carried compounds under the lock: a command setting one
-		// replaces the list, and a save reads it. Trial spawners' block state
-		// is read under the same lock.
 		carried := c.carriedEntries()
 		if len(c.hiveTicks) == 0 {
 			carried = slices.Clone(carried)
@@ -127,8 +109,6 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 		w.mu.RUnlock()
 		sortPistonRides(rides)
 
-		// Read useGen before putBlockEntities so a concurrent mutation forces
-		// the next call to rebuild rather than caching a newer gen for older bytes.
 		ownGens := c.packet.ownGens[:0]
 		for _, be := range own {
 			if kindHasUpdateTag(be.Kind) {

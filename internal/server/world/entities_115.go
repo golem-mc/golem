@@ -7,31 +7,27 @@ import (
 	"github.com/google/uuid"
 )
 
-// Data versions of the entity fixes between 1.15 and 1.16.5.
 const (
-	memoryExpiryVersion     = 2505 // vanilla: DataFixers.addFixers (MemoryExpiryDataFix)
-	zombifiedPiglinVersion  = 2509 // vanilla: DataFixers.addFixers (EntityZombifiedPiglinRenameFix)
-	projectileOwnerVersion  = 2511 // vanilla: DataFixers.addFixers (EntityProjectileOwnerFix)
-	entityUUIDVersion       = 2514 // vanilla: DataFixers.addFixers (EntityUUIDFix, ItemStackUUIDFix)
-	gossipUUIDVersion       = 2516 // vanilla: DataFixers.addFixers (GossipUUIDFix)
-	legacyAttributesVersion = 2523 // vanilla: DataFixers.addFixers (AttributesRenameLegacy)
-	striderGravityVersion   = 2529 // vanilla: DataFixers.addFixers (StriderGravityFix)
-	followRangeVersion      = 2533 // vanilla: DataFixers.addFixers (VillagerFollowRangeFix)
-	shulkerRotationVersion  = 2535 // vanilla: DataFixers.addFixers (EntityShulkerRotationFix)
+	memoryExpiryVersion     = 2505
+	zombifiedPiglinVersion  = 2509
+	projectileOwnerVersion  = 2511
+	entityUUIDVersion       = 2514
+	gossipUUIDVersion       = 2516
+	legacyAttributesVersion = 2523
+	striderGravityVersion   = 2529
+	followRangeVersion      = 2533
+	shulkerRotationVersion  = 2535
 )
 
-// uuidKind orders the mob classes EntityUUIDFix handles; each includes the
-// fixes of the ones before it.
 type uuidKind uint8
 
 const (
-	kindLiving uuidKind = iota + 1 // attribute modifiers
-	kindMob                        // + leash
-	kindAnimal                     // + love cause
-	kindOwned                      // + owner
+	kindLiving uuidKind = iota + 1
+	kindMob
+	kindAnimal
+	kindOwned
 )
 
-// vanilla: EntityUUIDFix (the id sets)
 var uuidKinds = func() map[string]uuidKind {
 	m := map[string]uuidKind{"minecraft:armor_stand": kindLiving}
 	for kind, ids := range map[uuidKind]string{
@@ -49,7 +45,6 @@ var uuidKinds = func() map[string]uuidKind {
 	return m
 }()
 
-// vanilla: EntityUUIDFix.PROJECTILES
 var uuidProjectiles = func() map[string]bool {
 	m := map[string]bool{}
 	for id := range strings.FieldsSeq("arrow dragon_fireball firework_rocket fireball llama_spit small_fireball snowball " +
@@ -59,8 +54,6 @@ var uuidProjectiles = func() map[string]bool {
 	return m
 }()
 
-// legacyAttributeNames are the attribute names before 1.16's namespaced ones.
-// vanilla: DataFixers.addFixers (AttributesRenameLegacy)
 var legacyAttributeNames = map[string]string{
 	"generic.maxHealth": "minecraft:generic.max_health", "Max Health": "minecraft:generic.max_health",
 	"zombie.spawnReinforcements": "minecraft:zombie.spawn_reinforcements", "Spawn Reinforcements Chance": "minecraft:zombie.spawn_reinforcements",
@@ -73,9 +66,6 @@ var legacyAttributeNames = map[string]string{
 	"generic.attackSpeed": "minecraft:generic.attack_speed", "generic.armorToughness": "minecraft:generic.armor_toughness",
 }
 
-// upgradePre1165Entity applies the entity fixes between 1.15 and 1.16.5 that
-// are missing at version to one entity (not its passengers), in data version
-// order. A player file takes the generic ones too.
 func upgradePre1165Entity(e nbt.CompoundTag, version int32) {
 	entries := e.Entries()
 	id, _ := nbt.Get[nbt.String](entries, "id")
@@ -135,8 +125,6 @@ func upgradePre1165Entity(e nbt.CompoundTag, version int32) {
 		}
 	case "minecraft:shulker":
 		if rotation, ok := entries["Rotation"].(nbt.List); ok && version < shulkerRotationVersion && len(rotation.Items) > 0 {
-			// vanilla writes doubles; the list keeps its element type, which
-			// every reader of Rotation converts alike.
 			switch v := rotation.Items[0].(type) {
 			case nbt.Float:
 				rotation.Items[0] = v - 180
@@ -147,9 +135,6 @@ func upgradePre1165Entity(e nbt.CompoundTag, version int32) {
 	}
 }
 
-// moveUUIDLongs replaces the long pair oldKey+Most/oldKey+Least with the int
-// array newKey, unless either half is zero.
-// vanilla: AbstractUUIDFix.replaceUUIDLeastMost
 func moveUUIDLongs(m nbt.Compound, oldKey, newKey string) {
 	most, _ := nbt.LongValue(m[oldKey+"Most"])
 	least, _ := nbt.LongValue(m[oldKey+"Least"])
@@ -161,9 +146,6 @@ func moveUUIDLongs(m nbt.Compound, oldKey, newKey string) {
 	m[newKey] = uuidInts(uint64(most), uint64(least))
 }
 
-// moveUUIDString replaces the string UUID under oldKey with the int array
-// under newKey, unless it does not parse.
-// vanilla: AbstractUUIDFix.replaceUUIDString
 func moveUUIDString(m nbt.Compound, oldKey, newKey string) {
 	s, ok := m[oldKey].(nbt.String)
 	if !ok {
@@ -175,9 +157,6 @@ func moveUUIDString(m nbt.Compound, oldKey, newKey string) {
 	}
 }
 
-// moveUUIDML replaces the compound under oldKey holding long M and L with the
-// int array under newKey, unless either is zero.
-// vanilla: AbstractUUIDFix.replaceUUIDMLTag
 func moveUUIDML(m nbt.Compound, oldKey, newKey string) {
 	if u, ok := uuidFromML(m[oldKey]); ok {
 		delete(m, oldKey)
@@ -185,8 +164,6 @@ func moveUUIDML(m nbt.Compound, oldKey, newKey string) {
 	}
 }
 
-// uuidFromML reads a compound of longs M and L as int array UUID; zero halves
-// are no UUID.
 func uuidFromML(tag nbt.Tag) (nbt.IntArray, bool) {
 	ml, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -200,8 +177,6 @@ func uuidFromML(tag nbt.Tag) (nbt.IntArray, bool) {
 	return uuidInts(uint64(most), uint64(least)), true
 }
 
-// fixProjectileOwner moves a projectile's owner to OwnerUUID.
-// vanilla: EntityProjectileOwnerFix
 func fixProjectileOwner(id string, m nbt.Compound) {
 	switch id {
 	case "minecraft:egg", "minecraft:ender_pearl", "minecraft:experience_bottle", "minecraft:snowball", "minecraft:potion":
@@ -219,8 +194,6 @@ func fixProjectileOwner(id string, m nbt.Compound) {
 	}
 }
 
-// fixEntityUUIDs moves an entity's UUIDs to the int array format.
-// vanilla: EntityUUIDFix
 func fixEntityUUIDs(id string, m nbt.Compound) {
 	moveUUIDLongs(m, "UUID", "UUID")
 	kind := uuidKinds[id]
@@ -285,7 +258,6 @@ func fixEntityUUIDs(id string, m nbt.Compound) {
 	}
 }
 
-// fixModifierUUIDs fixes the UUID of each attribute modifier in a list.
 func fixModifierUUIDs(modifiers nbt.Tag) {
 	list, _ := modifiers.(nbt.List)
 	for _, mod := range list.Items {
@@ -295,9 +267,6 @@ func fixModifierUUIDs(modifiers nbt.Tag) {
 	}
 }
 
-// fixStackUUIDsAndNames applies ItemStackUUIDFix and the AttributesRenameLegacy
-// item step to a pre-1.20.5 stack's tag.
-// vanilla: ItemStackUUIDFix, AttributesRenameLegacy.fixItemStackTag
 func fixStackUUIDsAndNames(tag nbt.Compound, id string, version int32) {
 	if version < entityUUIDVersion {
 		fixModifierUUIDs(tag["AttributeModifiers"])

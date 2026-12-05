@@ -2,34 +2,27 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// Data versions of the renames in nameSteps that no chunk fix names.
 const (
-	beehiveVersion     = 2209 // vanilla: DataFixers.addFixers (Rename bee_hive to beehive)
-	copperVersion      = 2690 // vanilla: DataFixers.addFixers (copper oxidized terms)
-	copperSuffixVer    = 2691 // vanilla: DataFixers.addFixers (copper suffixes)
-	deepslateVersion   = 2696 // vanilla: DataFixers.addFixers (grimstone to deepslate)
-	caveVinesVersion   = 2700 // vanilla: DataFixers.addFixers (cave vines blocks)
-	azaleaVersion      = 2717 // vanilla: DataFixers.addFixers (azalea_leaves_flowers)
-	nameBiomeNether    = 2552 // vanilla: DataFixers.addFixers (Nether biome rename)
-	biomeRenamesCaves  = 2838 // vanilla: DataFixers.addFixers (Caves and Cliffs biome renames)
-	deepWarmOceanFixed = 2843 // vanilla: DataFixers.addFixers (Remove Deep Warm Ocean)
+	beehiveVersion     = 2209
+	copperVersion      = 2690
+	copperSuffixVer    = 2691
+	deepslateVersion   = 2696
+	caveVinesVersion   = 2700
+	azaleaVersion      = 2717
+	nameBiomeNether    = 2552
+	biomeRenamesCaves  = 2838
+	deepWarmOceanFixed = 2843
 )
 
-// nameStep is the renames one data fixer makes to item and block names.
 type nameStep struct {
 	version       int32
 	items, blocks map[string]string
 }
 
-// both returns m as the renames of items and of blocks alike.
 func both(m map[string]string) nameStep { return nameStep{items: m, blocks: m} }
 
 func withVersion(v int32, s nameStep) nameStep { s.version = v; return s }
 
-// nameSteps are the item and block renames since 1.15, in version order, that
-// stats and advancement files carry (a chunk or stack has its own fixes in
-// chunknbt.go and renameOldItem for the same data).
-// vanilla: DataFixers.addFixers (ItemRenameFix, LegacyBlockRenameFix)
 var nameSteps = []nameStep{
 	withVersion(beehiveVersion, both(map[string]string{"minecraft:bee_hive": "minecraft:beehive"})),
 	withVersion(fungusRenameVersion, both(map[string]string{
@@ -96,19 +89,14 @@ var nameSteps = []nameStep{
 	withVersion(explorerMapRenameVersion, nameStep{items: templateExplorerMapRenames}),
 }
 
-// RenameOldItem returns an item name as the current version names it, given
-// the DataVersion of the data it was read from.
 func RenameOldItem(name string, version int32) string {
 	return renameOldName(name, version, func(s nameStep) map[string]string { return s.items })
 }
 
-// RenameOldBlock returns a block name as the current version names it, given
-// the DataVersion of the data it was read from.
 func RenameOldBlock(name string, version int32) string {
 	return renameOldName(name, version, func(s nameStep) map[string]string { return s.blocks })
 }
 
-// renameOldName applies, in version order, every step newer than version.
 func renameOldName(name string, version int32, pick func(nameStep) map[string]string) string {
 	cur := registry.Qualify(name)
 	for _, s := range nameSteps {
@@ -124,8 +112,6 @@ func renameOldName(name string, version int32, pick func(nameStep) map[string]st
 	return cur
 }
 
-// RenameOldBiome returns a biome name as the current version names it.
-// vanilla: DataFixers.addFixers (v2552, v2838, v2843)
 func RenameOldBiome(name string, version int32) string {
 	name = registry.Qualify(name)
 	if version < nameBiomeNether && name == "minecraft:nether" {
@@ -142,8 +128,6 @@ func RenameOldBiome(name string, version int32) string {
 	return name
 }
 
-// RenameOldEntity returns an entity type name as the current version names it.
-// vanilla: EntityZombifiedPiglinRenameFix
 func RenameOldEntity(name string, version int32) string {
 	name = registry.Qualify(name)
 	if version < zombifiedPiglinVersion && name == "minecraft:zombie_pigman" {

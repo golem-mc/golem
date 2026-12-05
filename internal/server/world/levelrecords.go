@@ -11,23 +11,16 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Data versions the records below changed form at.
 const (
-	legacyDragonFightVersion = 3459 // DragonFight moved out of DimensionData."1"
-	unflattenTextVersion     = 4290 // text components stored as NBT, not JSON strings
+	legacyDragonFightVersion = 3459
+	unflattenTextVersion     = 4290
 )
 
-// MigrateLevelRecords moves the saved-data records a level.dat older than 26.1
-// holds into their files: the End's dragon fight, custom boss bars, scheduled
-// events and the wandering trader's timer. A file that exists is kept, and each
-// moved key is dropped from level.dat.
-// vanilla: LevelDatToSavedDataPreparationFix, LevelDatToSavedDataFileFix.extractToFile
 func MigrateLevelRecords(root string) error {
 	data, err := readLevelFile(root, levelDatFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
-		// LoadLevel reports it, or falls back to the backup.
 		slog.Warn("could not move the level.dat records to their files", "error", err)
 		return nil
 	}
@@ -97,10 +90,6 @@ func MigrateLevelRecords(root string) error {
 	return writeLevelCompound(root, data)
 }
 
-// legacyDragonFight returns the old DragonFight compound with its fields
-// renamed to ender_dragon_fight.dat's, reading a pre-1.20 world's
-// DimensionData."1".DragonFight when there is no top-level one.
-// vanilla: LevelDatToSavedDataPreparationFix.fixDragonFight, LegacyDragonFightFix
 func legacyDragonFight(data nbt.Compound, version int32) (nbt.Compound, bool) {
 	old, ok := nbt.Get[nbt.Compound](data, "DragonFight")
 	if !ok && version < legacyDragonFightVersion {
@@ -121,7 +110,6 @@ func legacyDragonFight(data nbt.Compound, version int32) (nbt.Compound, bool) {
 			fight[to] = tag
 		}
 	}
-	// vanilla: ExtraDataFixUtils.fixBlockPos
 	if pos, ok := fight["exit_portal_location"].(nbt.Compound); ok {
 		x, okX := nbt.IntField(pos, "X")
 		y, okY := nbt.IntField(pos, "Y")
@@ -137,7 +125,6 @@ func legacyDragonFight(data nbt.Compound, version int32) (nbt.Compound, bool) {
 	return fight, true
 }
 
-// legacyScheduledEvents renames each event's and its callback's fields.
 func legacyScheduledEvents(list nbt.List) nbt.List {
 	events := nbt.List{Elem: nbt.TypeCompound}
 	for _, tag := range list.Items {

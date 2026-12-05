@@ -7,17 +7,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Data versions of the entity fixes a 1.20.3 or 1.20.4 record still needs.
 const (
-	horseBodyArmorVersion        = 3808 // vanilla: DataFixers.addFixers (HorseBodyArmorItemFix)
-	chestedHorsesSlotVersion     = 3809 // ChestedHorsesInventoryZeroIndexingFix
-	wolfHealthVersion            = 3812 // FixWolfHealth
-	areaEffectCloudPotionVersion = 3818 // vanilla: DataFixers.addFixers (AreaEffectCloudPotionFix)
+	horseBodyArmorVersion        = 3808
+	chestedHorsesSlotVersion     = 3809
+	wolfHealthVersion            = 3812
+	areaEffectCloudPotionVersion = 3818
 )
 
-// blockPosFields are the entity fields vanilla's BlockPosFormatAndRenamesFix
-// turns from an {X,Y,Z} compound into an int array, by entity id, with their
-// new names.
 var blockPosFields = map[string]map[string]string{
 	"minecraft:bee":              {"HivePos": "hive_pos", "FlowerPos": "flower_pos"},
 	"minecraft:end_crystal":      {"BeamTarget": "beam_target"},
@@ -30,13 +26,10 @@ var blockPosFields = map[string]map[string]string{
 	"minecraft:vindicator":       {"PatrolTarget": "patrol_target"},
 }
 
-// upgradeLegacyEntity applies the fixes between version (below 4055 and
-// 3945's shape) and the 1.20.5 shapes to an entity and its passengers, in
-// data version order.
 func upgradeLegacyEntity(e nbt.CompoundTag, version int32) {
-	upgradeOldEntity(e, version) // recurses into passengers itself
+	upgradeOldEntity(e, version)
 	if version < storedItemVersion {
-		upgradeLegacyStacks(e, version) // likewise
+		upgradeLegacyStacks(e, version)
 	}
 	upgradeLegacyEntityFields(e, version)
 }
@@ -78,8 +71,6 @@ func upgradeLegacyEntityFields(e nbt.CompoundTag, version int32) {
 	}
 }
 
-// entityType is the type of the entity's namespaced id, and false when the id
-// names no entity type. vanilla: NamespacedSchema.ensureNamespaced
 func entityType(entries nbt.Compound) (registry.EntityType, bool) {
 	id, _ := nbt.Get[nbt.String](entries, "id")
 	name := string(id)
@@ -89,9 +80,6 @@ func entityType(entries nbt.Compound) (registry.EntityType, bool) {
 	return registry.EntityTypeByName(name)
 }
 
-// upgradeHorseBodyArmor moves a horse's ArmorItem, or a llama's DecorItem, to
-// body_armor_item, which always drops, and clears the horse's copy in the
-// chest slot of ArmorItems. vanilla: HorseBodyArmorItemFix
 func upgradeHorseBodyArmor(entries nbt.Compound, typ registry.EntityType, known bool) {
 	if !known {
 		return
@@ -123,9 +111,6 @@ func upgradeHorseBodyArmor(entries nbt.Compound, typ registry.EntityType, known 
 	}
 }
 
-// upgradeChestedSlots shifts the Slot of a pack animal's chest down by two:
-// slots 0 and 1 used to be the saddle and armor.
-// vanilla: ChestedHorsesInventoryZeroIndexingFix
 func upgradeChestedSlots(entries nbt.Compound, typ registry.EntityType, known bool) {
 	if !known {
 		return
@@ -147,8 +132,6 @@ func upgradeChestedSlots(entries nbt.Compound, typ registry.EntityType, known bo
 	}
 }
 
-// upgradeWolfHealth doubles the health of a wolf whose max health is still the
-// old 20. vanilla: FixWolfHealth
 func upgradeWolfHealth(entries nbt.Compound) {
 	attributes, _ := entries["Attributes"].(nbt.List)
 	for _, item := range attributes.Items {
@@ -168,8 +151,6 @@ func upgradeWolfHealth(entries nbt.Compound) {
 	}
 }
 
-// upgradeCloudPotion folds Color, effects and Potion into potion_contents.
-// vanilla: AreaEffectCloudPotionFix
 func upgradeCloudPotion(entries nbt.Compound) {
 	contents := nbt.Compound{}
 	for _, f := range [...]struct{ from, to string }{
@@ -185,8 +166,6 @@ func upgradeCloudPotion(entries nbt.Compound) {
 	}
 }
 
-// upgradeEntityAttributes renames Attributes and the fields of each attribute
-// and gives its modifiers ids. vanilla: AttributeModifierIdFix.fixEntity
 func upgradeEntityAttributes(entries nbt.Compound) {
 	list, ok := entries["Attributes"].(nbt.List)
 	if !ok {

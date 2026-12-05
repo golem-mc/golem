@@ -10,36 +10,21 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// stopwatchesFile is /stopwatch's file: a compound of id to milliseconds run.
-// vanilla: Stopwatches
 const stopwatchesFile = "data/minecraft/stopwatches.dat"
 
-// stopwatchEpoch is the process start the stopwatches measure from; time.Since
-// reads the monotonic clock, so a system clock step does not move them.
-// vanilla: Util.getMillis
 var stopwatchEpoch = time.Now()
 
-// stopwatchMillis is the process's running time in milliseconds, monotonic.
 func stopwatchMillis() int64 { return time.Since(stopwatchEpoch).Milliseconds() }
 
-// stopwatchState is one stopwatch: the process millisecond it was created or
-// restarted at, and the milliseconds it had run before then, so one read from
-// disk resumes with its saved time. It is measured on the monotonic clock, not
-// ticks, so a paused or lagging server does not affect it.
-// vanilla: Stopwatch
 type stopwatchState struct {
 	startedAt int64
 	elapsed   int64
 }
 
-// elapsedMilliseconds is how long the stopwatch has run by now.
 func (s stopwatchState) elapsedMilliseconds(now int64) int64 {
 	return s.elapsed + now - s.startedAt
 }
 
-// Stopwatches is vanilla's Stopwatches saved data: id to running stopwatch,
-// read from data/minecraft/stopwatches.dat at start and written by later saves.
-// vanilla: Stopwatches
 type Stopwatches struct {
 	root string
 
@@ -48,15 +33,12 @@ type Stopwatches struct {
 	dirty   bool
 }
 
-// NewStopwatches loads root's saved stopwatches, which continue from where they
-// stopped.
 func NewStopwatches(root string) *Stopwatches {
 	s := &Stopwatches{root: root, entries: map[string]stopwatchState{}}
 	s.load()
 	return s
 }
 
-// Create starts a stopwatch from now, false if the id is taken.
 func (s *Stopwatches) Create(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -68,7 +50,6 @@ func (s *Stopwatches) Create(id string) bool {
 	return true
 }
 
-// ElapsedSeconds is the stopwatch's elapsed seconds, false if none.
 func (s *Stopwatches) ElapsedSeconds(id string) (float64, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -79,7 +60,6 @@ func (s *Stopwatches) ElapsedSeconds(id string) (float64, bool) {
 	return float64(w.elapsedMilliseconds(stopwatchMillis())) / 1000, true
 }
 
-// Restart resets the stopwatch and runs it from now, false if none.
 func (s *Stopwatches) Restart(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -91,7 +71,6 @@ func (s *Stopwatches) Restart(id string) bool {
 	return true
 }
 
-// Remove drops the named stopwatch, answering false when there is none.
 func (s *Stopwatches) Remove(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -103,7 +82,6 @@ func (s *Stopwatches) Remove(id string) bool {
 	return true
 }
 
-// IDs lists the stopwatch ids in order, for suggestions.
 func (s *Stopwatches) IDs() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -115,9 +93,6 @@ func (s *Stopwatches) IDs() []string {
 	return ids
 }
 
-// Save writes stopwatches.dat while any exist or one was removed since the last
-// save; it stores elapsed milliseconds at the save, from which a later server
-// resumes.
 func (s *Stopwatches) Save() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -136,8 +111,6 @@ func (s *Stopwatches) Save() {
 	s.dirty = false
 }
 
-// load seeds each entry with its saved elapsed time, running from now. No lock:
-// it runs before the stopwatches are shared.
 func (s *Stopwatches) load() {
 	data, err := readSavedData(s.root, stopwatchesFile)
 	if errors.Is(err, errNoSavedData) {

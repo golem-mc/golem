@@ -8,32 +8,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The heightmap types a chunk packet carries, in the order it sends them.
-// vanilla: Heightmap.Types
 const (
 	heightmapWorldSurface           = 1
 	heightmapMotionBlocking         = 4
 	heightmapMotionBlockingNoLeaves = 5
 )
 
-// heightmapBits is ceil(log2(height+1)), enough for every value from an empty
-// column to a full one.
-// vanilla: Heightmap.Types.bitsPerEntry
 func heightmapBits(height int32) int {
 	return bits.Len(uint(height))
 }
 
-// heightmapSolid is the motion-blocking heightmaps' block read, without the
-// fluid half.
-// vanilla: Heightmap.MATERIAL_MOTION_BLOCKING
 func heightmapSolid(state uint16) bool {
 	return registry.BlockOf(state).InTag(registry.TagIDBlocksMotionInHeightmap)
 }
 
-// heightmapTop is the highest y a block can be at in the chunk, or one below
-// the floor when every section in the dimension's band is uniform air. A flat
-// chunk is mostly air, and air above holds nothing.
-// vanilla: ChunkAccess.getHighestSectionPosition
 func (w *World) heightmapTop(c *Chunk) int32 {
 	ceiling := w.dim.minY + w.dim.height - 1
 	for s := (ceiling - worldMinY) / sectionSize; s >= (w.dim.minY-worldMinY)/sectionSize; s-- {
@@ -44,7 +32,6 @@ func (w *World) heightmapTop(c *Chunk) int32 {
 	return w.dim.minY - 1
 }
 
-// heightmapColumnBelow scans a chunk-local column from a top given by heightmapTop.
 func (w *World) heightmapColumnBelow(c *Chunk, lx, lz, top int32) (surface, motion, noLeaves int32) {
 	minY := w.dim.minY - worldMinY
 	for y := top - worldMinY; y >= minY; {
@@ -82,9 +69,6 @@ func (w *World) heightmapColumnBelow(c *Chunk, lx, lz, top int32) (surface, moti
 	return surface, motion, noLeaves
 }
 
-// noLeavesBlockingByState is MOTION_BLOCKING_NO_LEAVES for every state,
-// which generation-time animals stand on.
-// vanilla: Heightmap.Types.MOTION_BLOCKING_NO_LEAVES
 var noLeavesBlockingByState = func() [65536]bool {
 	var m [65536]bool
 	for state := range m {
@@ -94,22 +78,14 @@ var noLeavesBlockingByState = func() [65536]bool {
 	return m
 }()
 
-// NoLeavesHeight is the y of the column's highest motion-blocking non-leaf
-// block, or one below the floor for none or an unloaded chunk.
-// vanilla: Heightmap.Types.MOTION_BLOCKING_NO_LEAVES
 func (w *World) NoLeavesHeight(x, z int32) int32 {
 	return w.highestOf(&noLeavesBlockingByState, x, z)
 }
 
-// OceanFloorHeight is the y of the column's highest block that blocks
-// motion, or one below the floor for none or an unloaded chunk.
-// vanilla: Heightmap.Types.OCEAN_FLOOR
 func (w *World) OceanFloorHeight(x, z int32) int32 {
 	return w.highestOf(&oceanFloorByState, x, z)
 }
 
-// highestOf is the y of the column's highest block whose state the table
-// holds, or one below the floor for none or an unloaded chunk.
 func (w *World) highestOf(table *[65536]bool, x, z int32) int32 {
 	empty := w.dim.minY - 1
 	pos := ChunkPos{X: ChunkOf(float64(x)), Z: ChunkOf(float64(z))}
@@ -166,7 +142,6 @@ func (w *World) encodeHeightmaps(c *Chunk) []byte {
 
 const voidHeightmapBits = 9
 
-// voidHeightmaps is the immutable encoding of three all-zero maps.
 var voidHeightmaps = sync.OnceValue(func() []byte {
 	return packHeightmaps(new([3][sectionSize * sectionSize]uint64), voidHeightmapBits)
 })

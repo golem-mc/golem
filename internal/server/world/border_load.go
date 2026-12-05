@@ -8,15 +8,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// borderFile is vanilla's world border file under a dimension's storage folder.
-// vanilla: WorldBorder.TYPE
 const borderFile = "data/minecraft/world_border.dat"
 
-// LoadBorder returns the saved border, or the default if nothing valid is
-// saved. Pre-26.1 worlds kept the border in the overworld's level.dat Border*
-// fields, the fallback for the three vanilla dimensions. A missing field or out-of-range centre fails
-// vanilla's codec.
-// vanilla: WorldBorder.Settings.CODEC, WorldBorder.applySettings, LegacyWorldBorderFix
 func (w *World) LoadBorder(overworld *World) *Border {
 	data, err := readSavedData(w.storage, borderFile)
 	switch {
@@ -44,7 +37,6 @@ func (w *World) LoadBorder(overworld *World) *Border {
 	return b
 }
 
-// borderSnapshot is every field world_border.dat holds.
 type borderSnapshot struct {
 	BorderState
 	damage, safeZone float64
@@ -53,12 +45,10 @@ type borderSnapshot struct {
 func snapshotBorder(b *Border) borderSnapshot {
 	damage, safe := b.DamageSettings()
 	st := b.State()
-	st.AbsoluteMax = 0 // from server.properties, not saved
+	st.AbsoluteMax = 0
 	return borderSnapshot{BorderState: st, damage: damage, safeZone: safe}
 }
 
-// borderSaved is the border as last loaded or written, so an unchanged border
-// is not rewritten.
 type borderSaved struct {
 	mu   sync.Mutex
 	last borderSnapshot
@@ -71,9 +61,6 @@ func (w *World) noteBorderSaved(b *Border) {
 	w.border.mu.Unlock()
 }
 
-// SaveBorder writes world_border.dat when the border changed since the last
-// load or save; a lerp is saved with its remaining ticks.
-// vanilla: WorldBorder.Settings.CODEC
 func (w *World) SaveBorder(b *Border) {
 	snap := snapshotBorder(b)
 	w.border.mu.Lock()
@@ -129,10 +116,6 @@ func borderFromCompound(data nbt.Compound) (*Border, bool) {
 	return b, true
 }
 
-// legacyBorder reads a pre-26.1 level.dat's Border* fields, false if none. A
-// missing field takes LegacyWorldBorderFix's default, whose warning time is
-// 15, not a new border's 300; the Nether's centre is divided by 8.
-// vanilla: LegacyWorldBorderFix, LevelDatToSavedDataFileFix.extractWorldBorderToFiles
 func legacyBorder(raw nbt.Compound, centerScale float64) (*Border, bool) {
 	found := false
 	for _, k := range [...]string{"BorderCenterX", "BorderCenterZ", "BorderSize", "BorderSizeLerpTime",

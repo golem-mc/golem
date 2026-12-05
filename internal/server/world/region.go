@@ -19,54 +19,30 @@ import (
 	"github.com/klauspost/compress/zlib"
 )
 
-// Region files (.mca, Anvil) hold 32x32 chunks as r.<regionX>.<regionZ>.mca
-// under a dimension's region/: two 4 KiB tables (offsets, timestamps), then
-// data in 4 KiB sectors. An offset entry is the start sector in the upper 24
-// bits and the sector count in the low 8; zero means absent. A record is a
-// big-endian int32 length, a compression byte and the compressed NBT. Vanilla
-// writes deflate (2), or lz4 (4) per region-file-compression; gzip (1) and none
-// (3) are valid too. All are read; writes use the configured one. A record of
-// 256 sectors or more cannot fit the 8-bit count, so its payload goes to
-// c.<x>.<z>.mcc beside the region file and the entry points at a one-sector
-// stub with the external flag.
 const (
 	sectorSize      = 4096
 	chunksPerRegion = 32 * 32
-	regionHeaderLen = 2 * sectorSize // offset table + timestamp table
+	regionHeaderLen = 2 * sectorSize
 
 	compressGzip byte = 1
 	compressZlib byte = 2
 	compressNone byte = 3
 	compressLZ4  byte = 4
 
-	// externalFlag marks a record whose payload is in a c.<x>.<z>.mcc file.
-	// vanilla: RegionFile.EXTERNAL_STREAM_FLAG
 	externalFlag byte = 0x80
 
-	// externalSectorThreshold is the record size that moves to an external
-	// file.
-	// vanilla: RegionFile.EXTERNAL_CHUNK_THRESHOLD
 	externalSectorThreshold = 256
 )
 
-// errUnreadable refuses a write to a chunk whose stored data could not be read,
-// which would lose what the file still holds.
 var errUnreadable = errors.New("its stored data could not be read, so it is not overwritten")
 
-// saveFormat is the compression new records use and whether every write is
-// synced: region-file-compression and sync-chunk-writes.
-// vanilla: RegionFile's constructor takes both
 type saveFormat struct {
 	compression byte
 	sync        bool
 }
 
-// defaultSaveFormat is what a vanilla server writes by default.
 var defaultSaveFormat = saveFormat{compression: compressZlib}
 
-// parseSaveFormat reads region-file-compression, which names a compression
-// rather than numbering it.
-// vanilla: RegionFileVersion.configure
 func parseSaveFormat(name string, sync bool) (saveFormat, error) {
 	format := saveFormat{compression: compressZlib, sync: sync}
 	if !slices.Contains(config.RegionFileCompressions, name) {
@@ -81,56 +57,36 @@ func parseSaveFormat(name string, sync bool) (saveFormat, error) {
 	return format, nil
 }
 
-// regionFile is one open .mca file, its tables cached, sector I/O behind one
-// mutex so a save never lands inside a load from the same region.
 type regionFile struct {
 	path   string
 	file   *os.File
 	format saveFormat
 
-	mu        sync.Mutex
-	offsets   [chunksPerRegion]uint32
-	timestamp [chunksPerRegion]uint32
-	// used marks the sectors the header's entries occupy, so a write never
-	// lands on another chunk's data.
-	// vanilla: RegionBitmap
-	used []bool
-	// unreadable marks the chunks whose stored data failed to read or parse.
-	unreadable [chunksPerRegion]bool
-	// anyUnreadable mirrors whether unreadable has any bit set, so the cache
-	// can ask in O(1) whether the file must stay open.
+	mu            sync.Mutex
+	offsets       [chunksPerRegion]uint32
+	timestamp     [chunksPerRegion]uint32
+	used          []bool
+	unreadable    [chunksPerRegion]bool
 	anyUnreadable bool
-	// pastEnd marks the entries opened with an offset past the end of the
-	// file: the loader reads them as absent, a peek as a failed read.
-	pastEnd [chunksPerRegion]bool
+	pastEnd       [chunksPerRegion]bool
 }
 
-// regionCoords is the region of a chunk, (x >> 5, z >> 5); Go's arithmetic
-// shift rounds toward negative infinity as the format requires.
 func regionCoords(pos ChunkPos) (int32, int32) {
 	return pos.X >> 5, pos.Z >> 5
 }
 
-// regionIndex is a chunk's table slot: the low five bits of each coordinate, x
-// fastest; the mask gives 0-31 for negative coordinates too.
 func regionIndex(x, z int32) int {
 	return int((x & 31) + (z&31)*32)
 }
 
-// regionFilePath returns the path of the region file for (rx, rz) under dir.
 func regionFilePath(dir string, rx, rz int32) string {
 	return filepath.Join(dir, "region", fmt.Sprintf("r.%d.%d.mca", rx, rz))
 }
 
-// externalChunkPath is an oversized chunk's payload file beside the region
-// file, c.<x>.<z>.mcc by the chunk's coordinates.
-// vanilla: RegionFile.getExternalChunkPath
 func externalChunkPath(regionPath string, pos ChunkPos) string {
 	return filepath.Join(filepath.Dir(regionPath), fmt.Sprintf("c.%d.%d.mcc", pos.X, pos.Z))
 }
 
-// openRegion opens or creates a region file and reads its header; a new file
-// gets an empty header so the first save has an offset table to write.
 func openRegion(path string, format saveFormat) (*regionFile, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("create region directory: %w", err)
@@ -138,8 +94,6 @@ func openRegion(path string, format saveFormat) (*regionFile, error) {
 	return openRegionFile(path, format, true)
 }
 
-// peekRegion opens an existing region file without changing it: a missing
-// file, or one too short for its header, is an error.
 func peekRegion(path string, format saveFormat) (*regionFile, error) {
 	return openRegionFile(path, format, false)
 }
@@ -166,8 +120,6 @@ func openRegionFile(path string, format saveFormat, create bool) (*regionFile, e
 			file.Close()
 			return nil, fmt.Errorf("%s: header truncated to %d bytes", path, stat.Size())
 		}
-		// A new or truncated file: write an empty header so both tables exist
-		// before any data is appended.
 		if err := file.Truncate(regionHeaderLen); err != nil {
 			file.Close()
 			return nil, fmt.Errorf("init %s: %w", path, err)
@@ -185,7 +137,6 @@ func openRegionFile(path string, format saveFormat, create bool) (*regionFile, e
 		rf.timestamp[i] = binary.BigEndian.Uint32(header[sectorSize+i*4:])
 		sector, count := int64(rf.offsets[i]>>8), int(rf.offsets[i]&0xFF)
 		if sector*sectorSize > stat.Size() {
-			// Nothing of it is in the file. vanilla: RegionFile constructor
 			slog.Warn("region file entry points past the end of the file, ignoring it",
 				"file", path, "index", i, "sector", sector)
 			rf.offsets[i] = 0
@@ -214,9 +165,6 @@ func (rf *regionFile) free(start, count int) {
 	}
 }
 
-// allocate claims the first run of count free sectors; past the last used
-// sector all are free.
-// vanilla: RegionBitmap.allocate
 func (rf *regionFile) allocate(count int) int {
 	start := 0
 	for {
@@ -235,11 +183,6 @@ func (rf *regionFile) allocate(count int) int {
 	}
 }
 
-// readChunk returns the chunk's decompressed NBT, or (nil, nil) if absent. It
-// reads only the length the record announces: vanilla pads the last sector only
-// on close, so a copy taken while it runs ends mid-sector. A failed read marks
-// the chunk unreadable and later writes to it are refused.
-// vanilla: RegionFile.getChunkDataInputStream
 func (rf *regionFile) readChunk(pos ChunkPos) ([]byte, error) {
 	data, err := rf.chunkData(pos, false)
 	if err != nil {
@@ -248,16 +191,10 @@ func (rf *regionFile) readChunk(pos ChunkPos) ([]byte, error) {
 	return data, err
 }
 
-// peekChunk is readChunk that leaves the record unmarked on a failure, for a
-// reader that does not decide whether the chunk may be written. It fails on an
-// entry the loader reads as absent but vanilla calls invalid: an offset past
-// the end of the file, or a nonzero offset with zero sectors.
-// vanilla: RegionFile.getChunkDataInputStream
 func (rf *regionFile) peekChunk(pos ChunkPos) ([]byte, error) {
 	return rf.chunkData(pos, true)
 }
 
-// chunkData reads and decodes the chunk's record, nil if absent.
 func (rf *regionFile) chunkData(pos ChunkPos, peek bool) ([]byte, error) {
 	index := regionIndex(pos.X, pos.Z)
 	compType, payload, err := rf.readRecord(index, peek)
@@ -273,11 +210,6 @@ func (rf *regionFile) chunkData(pos ChunkPos, peek bool) ([]byte, error) {
 	return nil, fmt.Errorf("chunk %d in %s: %w", index, rf.path, err)
 }
 
-// decodeRecord decompresses a payload. An external record is a stub; the bytes
-// are in the c.<x>.<z>.mcc file, compressed per the type byte under the
-// external flag.
-// vanilla: RegionFile.createChunkInputStream,
-// RegionFile.createExternalChunkInputStream
 func (rf *regionFile) decodeRecord(pos ChunkPos, compType byte, payload []byte) ([]byte, error) {
 	if compType&externalFlag != 0 {
 		data, err := os.ReadFile(externalChunkPath(rf.path, pos))
@@ -289,8 +221,6 @@ func (rf *regionFile) decodeRecord(pos ChunkPos, compType byte, payload []byte) 
 	return decompress(compType, payload)
 }
 
-// markUnreadable marks the chunk at index unusable, for a caller whose parse of
-// readChunk's bytes failed.
 func (rf *regionFile) markUnreadable(index int) {
 	rf.mu.Lock()
 	rf.unreadable[index] = true
@@ -298,16 +228,12 @@ func (rf *regionFile) markUnreadable(index int) {
 	rf.mu.Unlock()
 }
 
-// hasUnreadable reports a chunk in the file that failed to read; such a file is
-// not evicted, so the mark survives a reopen.
 func (rf *regionFile) hasUnreadable() bool {
 	rf.mu.Lock()
 	defer rf.mu.Unlock()
 	return rf.anyUnreadable
 }
 
-// readRecord returns the chunk's compression type and compressed payload, nil
-// if absent.
 func (rf *regionFile) readRecord(index int, peek bool) (byte, []byte, error) {
 	rf.mu.Lock()
 	defer rf.mu.Unlock()
@@ -321,7 +247,7 @@ func (rf *regionFile) readRecord(index int, peek bool) (byte, []byte, error) {
 		return 0, nil, errors.New("it occupies zero sectors")
 	}
 	if offset == 0 || count == 0 {
-		return 0, nil, nil // vanilla drops a zero-sector entry as absent
+		return 0, nil, nil
 	}
 	if sector < regionHeaderLen/sectorSize {
 		return 0, nil, errors.New("it starts inside the header")
@@ -331,10 +257,9 @@ func (rf *regionFile) readRecord(index int, peek bool) (byte, []byte, error) {
 	if _, err := rf.file.ReadAt(head[:], int64(sector)*sectorSize); err != nil {
 		return 0, nil, fmt.Errorf("read its header: %w", err)
 	}
-	// The length covers the compression type byte and the payload.
 	length := int64(binary.BigEndian.Uint32(head[:4]))
 	if length == 0 {
-		return 0, nil, nil // allocated but never written; vanilla reads it as absent
+		return 0, nil, nil
 	}
 	if length-1 > int64(count)*sectorSize-5 {
 		return 0, nil, fmt.Errorf("its length %d overruns its %d sectors", length, count)
@@ -367,7 +292,6 @@ func decompress(compType byte, payload []byte) ([]byte, error) {
 			zr.Close()
 			zlibReaders.Put(zr)
 		}()
-		// Chunk NBT usually deflates tenfold; allow headroom to avoid growth.
 		out := bytes.NewBuffer(make([]byte, 0, len(payload)*16))
 		if _, err := out.ReadFrom(zr); err != nil {
 			return nil, fmt.Errorf("decompress: %w", err)
@@ -393,14 +317,10 @@ func decompress(compType byte, payload []byte) ([]byte, error) {
 	return data, nil
 }
 
-// zlibReaders retains the inflate tables; each output remains caller-owned.
 var zlibReaders sync.Pool
 
-// zlibWriters pools deflate writers: a fresh one allocates and clears about a
-// megabyte of tables, and Reset gives the same bytes.
 var zlibWriters = sync.Pool{New: func() any { w, _ := zlib.NewWriterLevel(nil, 6); return w }}
 
-// compressPayload compresses the NBT with the type the record header will name.
 func compressPayload(compression byte, data []byte) ([]byte, error) {
 	switch compression {
 	case compressZlib:
@@ -424,12 +344,6 @@ func compressPayload(compression byte, data []byte) ([]byte, error) {
 	return nil, fmt.Errorf("unknown compression %d", compression)
 }
 
-// writeChunk writes the chunk, then points the header at the new sectors and
-// frees the old, so a failed write leaves the old copy. A record of
-// externalSectorThreshold sectors or more moves to c.<x>.<z>.mcc with a
-// one-sector stub; a chunk that shrinks back removes its external file. A chunk
-// marked unreadable is not written (the error wraps errUnreadable).
-// vanilla: RegionFile.write
 func (rf *regionFile) writeChunk(pos ChunkPos, nbtData []byte) error {
 	index := regionIndex(pos.X, pos.Z)
 	payload, err := compressPayload(rf.format.compression, nbtData)
@@ -437,12 +351,10 @@ func (rf *regionFile) writeChunk(pos ChunkPos, nbtData []byte) error {
 		return fmt.Errorf("compress chunk %d in %s: %w", index, rf.path, err)
 	}
 
-	// The record: a big-endian length (type byte plus payload), the compression
-	// type, the payload.
 	sectors := (5 + len(payload) + sectorSize - 1) / sectorSize
 	external := sectors >= externalSectorThreshold
 	if external {
-		sectors = 1 // the stub the header points at
+		sectors = 1
 	}
 
 	rf.mu.Lock()
@@ -458,9 +370,6 @@ func (rf *regionFile) writeChunk(pos ChunkPos, nbtData []byte) error {
 	sector := rf.allocate(sectors)
 	old, oldTime := rf.offsets[index], rf.timestamp[index]
 
-	// An external payload goes to a staged file that the commit below renames
-	// to c.<x>.<z>.mcc, and the region gets the stub. An empty staged path
-	// means there is no external half to commit.
 	var staged string
 	if external {
 		if staged, err = rf.stageExternalChunk(pos, payload); err == nil {
@@ -477,7 +386,7 @@ func (rf *regionFile) writeChunk(pos ChunkPos, nbtData []byte) error {
 	}
 	if err != nil {
 		if staged != "" {
-			os.Remove(staged) // the old copy is untouched
+			os.Remove(staged)
 		}
 		rf.free(sector, sectors)
 		return fmt.Errorf("write chunk %d in %s: %w", index, rf.path, err)
@@ -495,15 +404,10 @@ func (rf *regionFile) writeChunk(pos ChunkPos, nbtData []byte) error {
 	}
 	rf.pastEnd[index] = false
 	if staged != "" {
-		// The staged payload is renamed only once the header points at the
-		// stub, so a crash between leaves the old copy readable.
-		// vanilla: RegionFile.write's CommitOp order
 		if err := os.Rename(staged, externalChunkPath(rf.path, pos)); err != nil {
 			return fmt.Errorf("commit chunk %d in %s: %w", index, rf.path, err)
 		}
 	} else if oldExternal {
-		// A chunk that fits again leaves no external file.
-		// vanilla: RegionFile.write's CommitOp
 		if err := os.Remove(externalChunkPath(rf.path, pos)); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("remove chunk %d in %s's old external file: %w", index, rf.path, err)
 		}
@@ -514,9 +418,6 @@ func (rf *regionFile) writeChunk(pos ChunkPos, nbtData []byte) error {
 	return nil
 }
 
-// removeChunk frees a chunk's sectors and clears its entry, so an empty chunk
-// leaves no entry.
-// vanilla: RegionFile.clear
 func (rf *regionFile) removeChunk(pos ChunkPos) error {
 	index := regionIndex(pos.X, pos.Z)
 	rf.mu.Lock()
@@ -551,9 +452,6 @@ func (rf *regionFile) removeChunk(pos ChunkPos) error {
 	return nil
 }
 
-// writeStub writes an external chunk's record in its one sector: length one and
-// the compression or'ed with the external flag.
-// vanilla: RegionFile.createExternalStub
 func (rf *regionFile) writeStub(sector int) error {
 	var stub [sectorSize]byte
 	binary.BigEndian.PutUint32(stub[:4], 1)
@@ -567,15 +465,10 @@ func (rf *regionFile) writeStub(sector int) error {
 	return nil
 }
 
-// stagedExternalPath is where an external payload waits, beside the region file
-// so the committing rename stays in one directory.
 func (rf *regionFile) stagedExternalPath(pos ChunkPos) string {
 	return filepath.Join(filepath.Dir(rf.path), fmt.Sprintf("tmp-%d-%d.mcc", pos.X, pos.Z))
 }
 
-// stageExternalChunk writes an external payload to the staged path the commit
-// renames, so a half-written .mcc never appears under its real name.
-// vanilla: RegionFile.writeToExternalFile's temp file
 func (rf *regionFile) stageExternalChunk(pos ChunkPos, payload []byte) (string, error) {
 	path := rf.stagedExternalPath(pos)
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
@@ -591,8 +484,6 @@ func (rf *regionFile) stageExternalChunk(pos ChunkPos, payload []byte) (string, 
 		return fail(err)
 	}
 	if rf.format.sync {
-		// The payload is the whole chunk, and sync-chunk-writes asks every
-		// write to be durable.
 		if err := file.Sync(); err != nil {
 			return fail(err)
 		}
@@ -604,8 +495,6 @@ func (rf *regionFile) stageExternalChunk(pos ChunkPos, payload []byte) (string, 
 	return path, nil
 }
 
-// writeHeader writes both tables together, so a crash leaves the old or the new
-// header, never half of each.
 func (rf *regionFile) writeHeader() error {
 	header := make([]byte, regionHeaderLen)
 	for i := range chunksPerRegion {
@@ -623,9 +512,6 @@ func (rf *regionFile) writeHeader() error {
 	return nil
 }
 
-// close syncs what the OS still holds and releases the handle, so an unclean
-// stop loses at most the write in flight. Safe after a failed open.
-// vanilla: RegionFile.close
 func (rf *regionFile) close() error {
 	if rf.file == nil {
 		return nil
@@ -638,7 +524,6 @@ func (rf *regionFile) close() error {
 	return closeErr
 }
 
-// chunkExternal reads the previous record's flag before its header is replaced.
 // The region lock is held; an absent record never needs external cleanup.
 func (rf *regionFile) chunkExternal(index int) (bool, error) {
 	offset := rf.offsets[index]

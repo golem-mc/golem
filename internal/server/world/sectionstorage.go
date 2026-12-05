@@ -5,15 +5,9 @@ import (
 	"sync/atomic"
 )
 
-// blockWords holds palette indices at 4-8 bits, then global IDs at directBits.
-// Entries never cross words (vanilla: SimpleBitStorage). Only the locked writer
-// changes words, slots or used; readers load words/slots atomically. A resize
-// publishes a replacement layout through section.blocks.
 type blockWords struct {
-	words   []uint64
-	palette []uint32
-	// slots is a writer-only hash table above four bits (vanilla: Strategy).
-	// Entries pack state<<16 | (slot+1); zero is empty, at most half occupied.
+	words      []uint64
+	palette    []uint32
 	slots      []uint32
 	bits       int
 	perWord    int
@@ -27,7 +21,6 @@ func makeBlockWords(width int) *blockWords {
 	b := &blockWords{
 		words: make([]uint64, (blocksPerSection+perWord-1)/perWord),
 		bits:  width, perWord: perWord, mask: 1<<width - 1,
-		// For indices below 4096 this reciprocal gives exact division by perWord.
 		indexScale: ((1 << 32) + uint64(perWord) - 1) / uint64(perWord),
 	}
 	if width <= maxIndirectBits {
@@ -39,7 +32,6 @@ func makeBlockWords(width int) *blockWords {
 	return b
 }
 
-// newBlockWords starts with every index naming state in a four-bit palette.
 func newBlockWords(state uint16) *blockWords {
 	b := makeBlockWords(minIndirectBits)
 	b.palette[0], b.used = uint32(state), 1
@@ -74,7 +66,6 @@ func (b *blockWords) load(i int) uint16 {
 	return uint16(value)
 }
 
-// paletteSlot returns the state's slot, or used if it has not been inserted.
 func (b *blockWords) paletteSlot(state uint16) int {
 	if b.slots != nil {
 		for i := b.slotHash(state); ; i = (i + 1) & (len(b.slots) - 1) {
@@ -110,9 +101,6 @@ func (b *blockWords) indexSlot(state uint16, slot int) {
 	b.slots[i] = uint32(state)<<16 | uint32(slot+1)
 }
 
-// put returns the replacement storage on a resize. Palette entries are never
-// reused: a reader may still hold an older word naming any previous slot.
-// vanilla: PalettedContainer.onResize
 func (b *blockWords) put(i int, state uint16, shared bool) *blockWords {
 	value := uint64(state)
 	if b.palette != nil {
@@ -168,7 +156,6 @@ func (b *blockWords) clone() *blockWords {
 		indexScale: b.indexScale, mask: b.mask, used: b.used}
 }
 
-// unpack expands entries in index order for scans holding the world lock.
 func (b *blockWords) unpack(states *[blocksPerSection]uint16) {
 	i := 0
 	for _, word := range b.words {

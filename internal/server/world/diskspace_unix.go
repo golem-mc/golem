@@ -4,7 +4,6 @@ package world
 
 import "syscall"
 
-// usableSpace is the bytes a non-root process may still write under dir.
 func usableSpace(dir string) (uint64, error) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs(dir, &st); err != nil {

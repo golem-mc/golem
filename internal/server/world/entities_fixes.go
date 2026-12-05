@@ -7,25 +7,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Data versions of the entity fixes of 1.21.2 and later, each the version a
-// record must be below to need its step.
 const (
-	boatSplitVersion          = 4067 // vanilla: DataFixers.addFixers (BoatSplitFix)
-	salmonSizeVersion         = 4081 // vanilla: DataFixers.addFixers (EntitySalmonSizeFix)
-	followRangeUndoVersion    = 4187 // vanilla: DataFixers.addFixers (EntityAttributeBaseValueFix)
-	tntMinecartFuseVersion    = 4173 // vanilla: DataFixers.addFixers (Rename TNT Minecart fuse)
-	cloudDurationScaleVersion = 4296 // vanilla: DataFixers.addFixers (AreaEffectCloudDurationScaleFix)
-	fallDistanceVersion       = 4303 // vanilla: DataFixers.addFixers (EntityFallDistanceFloatToDoubleFix)
-	thrownPotionSplitVersion  = 4306 // vanilla: DataFixers.addFixers (ThrownPotionSplitFix)
-	inlineBlockPosVersion     = 4314 // vanilla: DataFixers.addFixers (InlineBlockPosFormatFix)
-	copperGolemWeatherVersion = 4535 // vanilla: DataFixers.addFixers (CopperGolemWeatherStateFix)
-	villagerFinalizedVersion  = 4763 // vanilla: DataFixers.addFixers (VillagerSetVillagerDataFinalized)
-	blockStateFieldsVersion   = 5006 // vanilla: DataFixers.addFixers (BlockStateFieldNamesFix)
+	boatSplitVersion          = 4067
+	salmonSizeVersion         = 4081
+	followRangeUndoVersion    = 4187
+	tntMinecartFuseVersion    = 4173
+	cloudDurationScaleVersion = 4296
+	fallDistanceVersion       = 4303
+	thrownPotionSplitVersion  = 4306
+	inlineBlockPosVersion     = 4314
+	copperGolemWeatherVersion = 4535
+	villagerFinalizedVersion  = 4763
+	blockStateFieldsVersion   = 5006
 )
 
-// followRangeFixes maps an entity's saved follow_range base to the one
-// 4187 corrects it to; other bases stay.
-// vanilla: DataFixers.addFixers (EntityAttributeBaseValueFix)
 var followRangeFixes = map[string]map[float64]float64{
 	"minecraft:villager":     {48: 16},
 	"minecraft:bee":          {48: 16},
@@ -35,15 +30,11 @@ var followRangeFixes = map[string]map[float64]float64{
 	"minecraft:warden":       {16: 24},
 }
 
-// boatWoods are the boat variants BoatSplitFix gives an entity of their own;
-// any other Type is oak. The bamboo boat is a raft.
 var boatWoods = map[string]string{
 	"spruce": "spruce", "birch": "birch", "jungle": "jungle", "acacia": "acacia",
 	"cherry": "cherry", "dark_oak": "dark_oak", "mangrove": "mangrove", "bamboo": "bamboo",
 }
 
-// upgradeEntityShapes applies the entity fixes from 1.21.2 on to an entity
-// written at version and to its passengers.
 func upgradeEntityShapes(e nbt.CompoundTag, version int32) {
 	entries := e.Entries()
 	id, _ := nbt.Get[nbt.String](entries, "id")
@@ -126,8 +117,6 @@ func upgradeEntityShapes(e nbt.CompoundTag, version int32) {
 	}
 }
 
-// renameEntityChain renames a chain block state an entity saves.
-// vanilla: LegacyBlockRenameFix (v4541)
 func renameEntityChain(entries nbt.Compound, id string) {
 	for _, key := range entityBlockStateKeys[id] {
 		state, ok := nbt.CompoundView(entries[key])
@@ -142,9 +131,6 @@ func renameEntityChain(entries nbt.Compound, id string) {
 	}
 }
 
-// renameEntityBlockStates renames Name and Properties to id and properties in
-// the block states an entity saves.
-// vanilla: BlockStateFieldNamesFix
 func renameEntityBlockStates(entries nbt.Compound, id string) {
 	keys := entityBlockStateKeys[id]
 	for _, key := range keys {
@@ -155,8 +141,6 @@ func renameEntityBlockStates(entries nbt.Compound, id string) {
 	}
 }
 
-// entityBlockStateKeys are the fields holding a block state, by entity id;
-// vanilla: DataFixers V1451 (arrows), V3325 (block_display), V3683 (tnt), V3938
 var entityBlockStateKeys = map[string][]string{
 	"minecraft:falling_block":  {"BlockState"},
 	"minecraft:enderman":       {"carriedBlockState"},
@@ -175,7 +159,6 @@ var entityBlockStateKeys = map[string][]string{
 	"minecraft:command_block_minecart": {"DisplayState"},
 }
 
-// renameBlockState renames Name and Properties in a block state compound.
 func renameBlockState(tag nbt.Tag) {
 	if state, ok := nbt.CompoundView(tag); ok {
 		renameField(state, "Name", "id")
@@ -183,8 +166,6 @@ func renameBlockState(tag nbt.Tag) {
 	}
 }
 
-// renameParticleBlockState renames the block state of a block particle.
-// vanilla: V3818_4
 func renameParticleBlockState(particle nbt.Compound) {
 	switch typ, _ := particle["type"].(nbt.String); typ {
 	case "minecraft:block", "minecraft:block_marker", "minecraft:falling_dust", "minecraft:dust_pillar":
@@ -192,8 +173,6 @@ func renameParticleBlockState(particle nbt.Compound) {
 	}
 }
 
-// splitBoat gives a boat or chest boat the entity id of its Type.
-// vanilla: BoatSplitFix
 func splitBoat(entries nbt.Compound, id string) {
 	if id != "minecraft:boat" && id != "minecraft:chest_boat" {
 		return
@@ -218,9 +197,6 @@ func splitBoat(entries nbt.Compound, id string) {
 	}
 }
 
-// inlineBlockPos folds an entity's loose block coordinates into one int array
-// each, and renames the fields that moved with them.
-// vanilla: InlineBlockPosFormatFix
 func inlineBlockPos(entries nbt.Compound, id string) {
 	fixInlineBlockPos(entries, "SleepingX", "SleepingY", "SleepingZ", "sleeping_pos")
 	kind, _ := registry.EntityTypeByName(id)
@@ -242,9 +218,6 @@ func inlineBlockPos(entries nbt.Compound, id string) {
 	}
 }
 
-// fixInlineBlockPos moves three int fields into one [I; x, y, z] under to,
-// only when all three exist.
-// vanilla: ExtraDataFixUtils.fixInlineBlockPos
 func fixInlineBlockPos(entries nbt.Compound, xKey, yKey, zKey, to string) {
 	x, xok := entries[xKey]
 	y, yok := entries[yKey]

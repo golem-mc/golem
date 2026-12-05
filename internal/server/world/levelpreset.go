@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 )
 
-// overworldPreset is the world preset of a noise overworld: the normal one,
-// one of the two that read other noise settings with the same biome source,
-// or single_biome_surface, the normal settings with plains everywhere.
-// vanilla: WorldPresets.Bootstrap.registerOverworlds
 type overworldPreset uint8
 
 const (
@@ -28,11 +24,6 @@ const (
 	levelTypeSingleBiome = "minecraft:single_biome_surface"
 )
 
-// parseLevelType returns the world preset a server.properties level-type
-// names: lowercased, with the minecraft namespace when it has none. A preset
-// this server does not generate (largebiomes and default among them, as in
-// vanilla) logs vanilla's warning and gives minecraft:normal.
-// vanilla: DedicatedServerProperties.WorldDimensionData.create
 func parseLevelType(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	id := value
@@ -47,8 +38,6 @@ func parseLevelType(value string) string {
 	return levelTypeNormal
 }
 
-// presetOf returns the overworld preset of a level-type or noise settings name
-// (the two share the names); any other name is the normal overworld.
 func presetOf(name string) overworldPreset {
 	switch name {
 	case levelTypeLargeBiomes:
@@ -61,7 +50,6 @@ func presetOf(name string) overworldPreset {
 	return presetNormal
 }
 
-// settings is the preset's noise settings name in world_gen_settings.dat.
 func (p overworldPreset) settings() string {
 	switch p {
 	case presetLargeBiomes:
@@ -72,8 +60,6 @@ func (p overworldPreset) settings() string {
 	return "minecraft:overworld"
 }
 
-// dimension is the terrain noise the preset's settings build.
-// vanilla: NoiseGeneratorSettings.overworld
 func (p overworldPreset) dimension() terrain.Dimension {
 	switch p {
 	case presetLargeBiomes:
@@ -84,8 +70,6 @@ func (p overworldPreset) dimension() terrain.Dimension {
 	return terrain.Overworld
 }
 
-// terrainPreset is the preset whose noise settings shape the terrain: a
-// single-biome world's own, else the preset.
 func (g *OverworldGenerator) terrainPreset() overworldPreset {
 	if g.preset == presetSingleBiome {
 		return g.terrain

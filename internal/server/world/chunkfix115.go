@@ -9,22 +9,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// Data versions of the 1.15 to 1.16 fixes a Level chunk gets that a 1.16
-// chunk is already past.
 const (
-	furnaceRecipesVersion = 2501 // vanilla: DataFixers.addFixers (FurnaceRecipeFix)
-	wallPropertyVersion   = 2503 // vanilla: DataFixers.addFixers (WallPropertyFix)
-	fungusRenameVersion   = 2508 // vanilla: DataFixers.addFixers (Renamed fungi to fungus)
-	blockEntityUUIDFixed  = 2514 // vanilla: DataFixers.addFixers (BlockEntityUUIDFix)
-	bitStorageAlignFixed  = 2527 // vanilla: DataFixers.addFixers (BitStorageAlignFix)
-	soulFireRenameVersion = 2528 // vanilla: DataFixers.addFixers (Rename soul fire torch and lantern)
-	redstoneWireVersion   = 2531 // vanilla: DataFixers.addFixers (RedstoneWireConnectionsFix)
+	furnaceRecipesVersion = 2501
+	wallPropertyVersion   = 2503
+	fungusRenameVersion   = 2508
+	blockEntityUUIDFixed  = 2514
+	bitStorageAlignFixed  = 2527
+	soulFireRenameVersion = 2528
+	redstoneWireVersion   = 2531
 )
 
 var sideProps = [...]string{"east", "west", "north", "south"}
 
-// fixWallSides turns a wall's boolean sides into "low" and "none".
-// vanilla: WallPropertyFix
 func fixWallSides(props nbt.Compound, version int32) {
 	if version >= wallPropertyVersion {
 		return
@@ -36,9 +32,6 @@ func fixWallSides(props nbt.Compound, version int32) {
 	}
 }
 
-// fixRedstoneSides gives a redstone wire with no neighbour on an axis the
-// "side" connection 1.16 shows for it.
-// vanilla: RedstoneWireConnectionsFix
 func fixRedstoneSides(props nbt.Compound, version int32) {
 	if version >= redstoneWireVersion {
 		return
@@ -62,9 +55,6 @@ func fixRedstoneSides(props nbt.Compound, version int32) {
 	}
 }
 
-// realignBlockStates rewrites block state data a version before 1.16 packed
-// across long boundaries into the one-per-long layout.
-// vanilla: BitStorageAlignFix.addPadding
 func realignBlockStates(data nbt.LongArray, paletteSize int) nbt.LongArray {
 	width := max(4, bits.Len(uint(paletteSize-1)))
 	if len(data) == 0 || 64%width == 0 {
@@ -87,9 +77,6 @@ func realignBlockStates(data nbt.LongArray, paletteSize int) nbt.LongArray {
 	return packLongs(indices, width)
 }
 
-// fixFurnaceRecipes folds a furnace's RecipeLocation and RecipeAmount pairs
-// into the RecipesUsed compound.
-// vanilla: FurnaceRecipeFix.updateFurnaceContents
 func fixFurnaceRecipes(tag nbt.Compound) {
 	n, _ := nbt.IntValue(tag["RecipesUsedSize"])
 	delete(tag, "RecipesUsedSize")
@@ -106,14 +93,10 @@ func fixFurnaceRecipes(tag nbt.Compound) {
 	tag["RecipesUsed"] = used
 }
 
-// uuidInts is a UUID as the four ints the 1.16 formats store.
 func uuidInts(most, least uint64) nbt.IntArray {
 	return nbt.IntArray{int32(most >> 32), int32(most), int32(least >> 32), int32(least)}
 }
 
-// fixBlockEntityUUIDs moves a conduit's target and a skull's owner to the
-// int array UUID format; a skull's Owner becomes SkullOwner.
-// vanilla: BlockEntityUUIDFix
 func fixBlockEntityUUIDs(id string, tag nbt.Compound) {
 	switch id {
 	case "minecraft:conduit":

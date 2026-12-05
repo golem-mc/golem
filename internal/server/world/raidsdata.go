@@ -7,12 +7,8 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// raidsFile is where vanilla keeps a dimension's raids, under its storage
-// folder. vanilla: Raids.TYPE
 const raidsFile = "data/minecraft/raids.dat"
 
-// ReadRaids returns the data compound of the dimension's raids.dat, false
-// when none is saved or it does not read.
 func (w *World) ReadRaids() (nbt.Compound, bool) {
 	data, version, err := readSavedDataVersion(w.storage, raidsFile, MaxSavedData, false)
 	switch {
@@ -25,15 +21,12 @@ func (w *World) ReadRaids() (nbt.Compound, bool) {
 	return nil, false
 }
 
-// WriteRaids saves the data compound as the dimension's raids.dat.
 func (w *World) WriteRaids(data nbt.Compound) {
 	if err := writeSavedData(w.storage, raidsFile, data); err != nil {
 		slog.Error("could not save raids.dat", "dimension", w.dimName, "error", err)
 	}
 }
 
-// raidRenames are the pre-1.21.5 names of a raid's fields.
-// vanilla: RaidRenamesDataFix
 var raidRenames = [][2]string{
 	{"Id", "id"}, {"Started", "started"}, {"Active", "active"}, {"TicksActive", "ticks_active"},
 	{"BadOmenLevel", "raid_omen_level"}, {"GroupsSpawned", "groups_spawned"},
@@ -42,9 +35,6 @@ var raidRenames = [][2]string{
 	{"HeroesOfTheVillage", "heroes_of_the_village"},
 }
 
-// upgradeRaids brings a raids.dat data compound saved at version to the
-// current names and hero UUID format.
-// vanilla: RaidRenamesDataFix (v4309), SavedDataUUIDFix (v2514)
 func upgradeRaids(data nbt.Compound, version int32) {
 	if version >= 4309 {
 		return

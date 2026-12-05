@@ -11,23 +11,15 @@ import (
 
 //go:generate go run ../../../tools/gen templatefix
 
-// templateDataVersionFloor is the oldest structure DataVersion read: the oldest
-// one the chunk upgrade's palette, block entity and entity fixes cover.
 const templateDataVersionFloor = entityDataVersionFloor
 
-// templateChainVersion is where the generated STRUCTURE chain's coverage starts;
-// a file below it first takes the chunk upgrade's fixes.
 const templateChainVersion = 4440
 
 type templateFixEdge struct{ path, target string }
 
-// upgradeTemplate runs the STRUCTURE projection of DataFixers in version order.
-// The schema paths stop at remainder fields, including minecraft:custom_data.
-// vanilla: TemplateSource.read, DataFixTypes.STRUCTURE
 func upgradeTemplate(tag nbt.Compound) error {
 	version, ok := nbt.IntField(tag, "DataVersion")
 	if !ok {
-		// vanilla: TemplateSource.read
 		version = 500
 	}
 	if version < templateDataVersionFloor {
@@ -44,9 +36,6 @@ func upgradeTemplate(tag nbt.Compound) error {
 	return nil
 }
 
-// upgradeOldTemplate applies the chunk upgrade's fixes to the palettes, block
-// entities and entities of a structure written before templateChainVersion.
-// vanilla: DataFixTypes.STRUCTURE (the BLOCK_STATE, BLOCK_ENTITY and ENTITY fixes)
 func upgradeOldTemplate(tag nbt.Compound, version int32) {
 	if palette, ok := nbt.Get[nbt.List](tag, "palette"); ok {
 		fixLegacyPalette(palette, version)
@@ -90,7 +79,6 @@ func upgradeOldTemplate(tag nbt.Compound, version int32) {
 	}
 }
 
-// templateFixer holds one stage's input paths and supported pre-read hook.
 type templateFixer struct {
 	paths       map[string][]templateFixEdge
 	unpackItems bool
@@ -100,13 +88,11 @@ func (schema templateFixer) value(value nbt.Tag, kind string, stage int32) nbt.T
 	if value == nil {
 		return nil
 	}
-	// vanilla: V3818_5.UNPACK_PLAIN_ID
 	if schema.unpackItems && kind == "item_stack" {
 		if id, ok := value.(nbt.String); ok {
 			value = nbt.Compound{"id": id, "count": nbt.Int(1)}
 		}
 	}
-	// vanilla: NamespacedSchema.NAMESPACED_STRING_CODEC
 	switch kind {
 	case "block_name", "item_name", "recipe", "entity_name", "game_event_name":
 		if s, ok := value.(nbt.String); ok && protocol.ValidIdentifier(string(s)) {
@@ -125,7 +111,7 @@ func (schema templateFixer) value(value nbt.Tag, kind string, stage int32) nbt.T
 	c, _ := value.(nbt.Compound)
 	id, _ := nbt.Get[nbt.String](c, "id")
 	switch stage {
-	case 45350: // vanilla: CopperGolemWeatherStateFix
+	case 45350:
 		if kind == "entity" && registry.Qualify(string(id)) == "minecraft:copper_golem" {
 			if _, ok := c["weather_state"]; ok {
 				state, _ := nbt.IntField(c, "weather_state")
@@ -136,7 +122,7 @@ func (schema templateFixer) value(value nbt.Tag, kind string, stage int32) nbt.T
 				c["weather_state"] = nbt.String(name)
 			}
 		}
-	case 45410: // vanilla: BlockRenameFix, ItemRenameFix
+	case 45410:
 		switch kind {
 		case "item_name", "block_name":
 			if s, ok := value.(nbt.String); ok && registry.Qualify(string(s)) == "minecraft:chain" {
@@ -158,16 +144,16 @@ func (schema templateFixer) value(value nbt.Tag, kind string, stage int32) nbt.T
 				}
 			}
 		}
-	case 46490: // vanilla: TridentAnimationFix
+	case 46490:
 		if kind == "data_components" {
 			consumable, _ := nbt.Get[nbt.Compound](c, "minecraft:consumable")
 			templateRenameString(consumable, "animation", "spear", "trident")
 		}
-	case 47630: // vanilla: VillagerSetVillagerDataFinalized, ZombieVillagerSetVillagerDataFinalized
+	case 47630:
 		if kind == "entity" && (registry.Qualify(string(id)) == "minecraft:villager" || registry.Qualify(string(id)) == "minecraft:zombie_villager") {
 			c["VillagerDataFinalized"] = nbt.Byte(1)
 		}
-	case 47690: // vanilla: NamespacedTypeRenameFix (StonecutterRecipeRenameFix.RECIPE_RENAMES)
+	case 47690:
 		if kind == "recipe" {
 			if s, ok := value.(nbt.String); ok {
 				if renamed, ok := templateRecipeRenames[registry.Qualify(string(s))]; ok {
@@ -175,11 +161,11 @@ func (schema templateFixer) value(value nbt.Tag, kind string, stage int32) nbt.T
 				}
 			}
 		}
-	case 48850: // vanilla: RemoveBlockEntityTagFix
+	case 48850:
 		if kind == "block_entity" && registry.Qualify(string(id)) == "minecraft:bed" {
 			return nil
 		}
-	case 48880: // vanilla: RenameNameplateToNameTagFix, AttributesRenameFix
+	case 48880:
 		if kind == "entity" {
 			templateRenameAttributes(c["attributes"], "id")
 		}
@@ -206,8 +192,6 @@ func templateRenameAttributes(value nbt.Tag, key string) {
 	}
 }
 
-// path interprets fields, lists (*), map keys (#), map values (@)
-// and tagged choices (?field=value). Only a typed edge can enter a compound.
 func (schema templateFixer) path(value nbt.Tag, path, target string, stage int32) nbt.Tag {
 	if value == nil {
 		return nil
@@ -224,7 +208,6 @@ func (schema templateFixer) path(value nbt.Tag, path, target string, stage int32
 				list.Items[i] = schema.path(item, rest, target, stage)
 			}
 			if len(list.Items) > 0 && list.Elem != list.Items[0].Type() {
-				// A schema hook can turn a list of plain IDs into stacks.
 				list.Elem = list.Items[0].Type()
 				return list
 			}

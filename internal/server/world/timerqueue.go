@@ -12,26 +12,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// timerQueueFile is the saved-data file the scheduled events live in.
-// vanilla: TimerQueue.TYPE
 const timerQueueFile = "data/minecraft/scheduled_events.dat"
 
-// The callback types a saved event names.
-// vanilla: TimerCallbacks.SERVER_CALLBACKS
 const (
 	timerFunctionType    = "minecraft:function"
 	timerFunctionTagType = "minecraft:function_tag"
 )
 
-// TimerCallback is what a scheduled event runs: the function ID, or every
-// function of the tag ID.
-// vanilla: FunctionCallback, FunctionTagCallback
 type TimerCallback struct {
 	Tag bool
 	ID  string
 }
 
-// timerEvent is one scheduled event; seq orders the events of one tick.
 type timerEvent struct {
 	time int64
 	seq  uint64
@@ -39,31 +31,22 @@ type timerEvent struct {
 	cb   TimerCallback
 }
 
-// TimerQueue is the events /schedule keeps, saved in
-// data/minecraft/scheduled_events.dat.
-// vanilla: TimerQueue
 type TimerQueue struct {
 	root string
 
 	mu    sync.Mutex
-	queue []*timerEvent // by (time, seq)
+	queue []*timerEvent
 	seq   uint64
-	// rows holds each event by id and trigger time, making a second event at
-	// the same id and time a no-op.
 	rows  map[string]map[int64]*timerEvent
 	dirty bool
 }
 
-// NewTimerQueue loads the world's saved events under root.
 func NewTimerQueue(root string) *TimerQueue {
 	q := &TimerQueue{root: root, rows: map[string]map[int64]*timerEvent{}}
 	q.load()
 	return q
 }
 
-// Schedule queues cb under id to run at game time time, unless the id
-// already has an event at that time.
-// vanilla: TimerQueue.schedule
 func (q *TimerQueue) Schedule(id string, time int64, cb TimerCallback) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -80,15 +63,11 @@ func (q *TimerQueue) schedule(id string, time int64, cb TimerCallback) {
 		q.rows[id] = map[int64]*timerEvent{}
 	}
 	q.rows[id][time] = ev
-	// seq only grows, so inserting after equal times keeps scheduling order
-	// within a tick.
 	at := sort.Search(len(q.queue), func(i int) bool { return q.queue[i].time > time })
 	q.queue = slices.Insert(q.queue, at, ev)
 	q.dirty = true
 }
 
-// Remove drops every event of the id and returns how many there were.
-// vanilla: TimerQueue.remove
 func (q *TimerQueue) Remove(id string) int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -99,8 +78,6 @@ func (q *TimerQueue) Remove(id string) int {
 	return len(row)
 }
 
-// IDs returns the ids that have an event, sorted.
-// vanilla: TimerQueue.getEventsIds
 func (q *TimerQueue) IDs() []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -112,9 +89,6 @@ func (q *TimerQueue) IDs() []string {
 	return ids
 }
 
-// Tick runs every event due by now, in order. No lock is held while run runs,
-// so it may schedule and remove events.
-// vanilla: TimerQueue.tick
 func (q *TimerQueue) Tick(now int64, run func(TimerCallback)) {
 	for {
 		q.mu.Lock()
@@ -124,9 +98,6 @@ func (q *TimerQueue) Tick(now int64, run func(TimerCallback)) {
 		}
 		ev := q.queue[0]
 		q.queue = q.queue[1:]
-		// The row is dropped under now, not the event's time, so an event that
-		// ran late keeps its row until a clear.
-		// vanilla: TimerQueue.tick, events.remove(id, currentTick)
 		if row := q.rows[ev.id]; row != nil {
 			delete(row, now)
 			if len(row) == 0 {
@@ -139,7 +110,6 @@ func (q *TimerQueue) Tick(now int64, run func(TimerCallback)) {
 	}
 }
 
-// Save writes the events when they changed since the last save.
 func (q *TimerQueue) Save() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -166,8 +136,6 @@ func (q *TimerQueue) Save() {
 	q.dirty = false
 }
 
-// load schedules the saved events; one undecodable event drops the whole file.
-// vanilla: TimerQueue.codec
 func (q *TimerQueue) load() {
 	data, err := readSavedData(q.root, timerQueueFile)
 	if errors.Is(err, errNoSavedData) {

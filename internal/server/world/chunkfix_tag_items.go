@@ -22,8 +22,6 @@ var (
 	dyeNames = []string{"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"}
 )
 
-// dyeName is the name of a dye colour id; an unknown id is white.
-// vanilla: ExtraDataFixUtils.dyeColorIdToName
 func dyeName(id int32) string {
 	if id >= 0 && int(id) < len(dyeNames) {
 		return dyeNames[id]
@@ -31,9 +29,6 @@ func dyeName(id int32) string {
 	return "white"
 }
 
-// fixBlockPos turns a {X, Y, Z} position into an int array; anything else
-// stays as it is.
-// vanilla: ExtraDataFixUtils.fixBlockPos
 func fixBlockPos(tag nbt.Tag) nbt.Tag {
 	p, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -48,10 +43,6 @@ func fixBlockPos(tag nbt.Tag) nbt.Tag {
 	return nbt.IntArray{x, y, z}
 }
 
-// componentizeBlockEntityTag turns a stack's BlockEntityTag into the
-// components of the block entity's kind; what is left becomes
-// minecraft:block_entity_data (kept with its id).
-// vanilla: ItemStackComponentizationFix.fixBlockEntityTag
 func componentizeBlockEntityTag(c, tag nbt.Compound, itemID string) {
 	be, ok := nbt.CompoundView(tag["BlockEntityTag"])
 	if !ok {
@@ -60,8 +51,6 @@ func componentizeBlockEntityTag(c, tag nbt.Compound, itemID string) {
 	delete(tag, "BlockEntityTag")
 	id, _ := be["id"].(nbt.String)
 	if id == "" {
-		// vanilla: V99.addNames. A superset: vanilla (V704.ITEM_TO_BLOCKENTITY)
-		// names only some items, and leaves the id off for the rest.
 		id = nbt.String(registry.BlockEntityTypes[itemID])
 		if id != "" {
 			be["id"] = id
@@ -125,15 +114,11 @@ func componentizeBlockEntityTag(c, tag nbt.Compound, itemID string) {
 			c["minecraft:bees"] = v
 		}
 	}
-	// An id with nothing else is an empty sub-tag in vanilla and is dropped.
 	if _, hasID := be["id"]; len(be) > 1 || (len(be) == 1 && !hasID) {
 		c["minecraft:block_entity_data"] = be
 	}
 }
 
-// componentizeBlockPredicates turns a CanDestroy or CanPlaceOn list of
-// "block[state]{nbt}" strings into predicates.
-// vanilla: ItemStackComponentizationFix.fixBlockStatePredicates
 func componentizeBlockPredicates(c, tag nbt.Compound, key, component string, hideInTooltip bool) {
 	old, ok := takeKey(tag, key)
 	if !ok {
@@ -179,8 +164,6 @@ func blockPredicate(s string) nbt.Tag {
 	return pred
 }
 
-// componentizeItemKind moves the tag keys only some items carry.
-// vanilla: ItemStackComponentizationFix.fixItemStack
 func componentizeItemKind(c, tag nbt.Compound, id string) {
 	item := itemOrNone(id)
 	move := func(key, component string) {
@@ -327,8 +310,6 @@ func filteredText(raw, filtered nbt.Tag, hasFiltered bool) nbt.Tag {
 	return out
 }
 
-// bookPages is the pages of a book as filtered texts, nil when it has none.
-// vanilla: ItemStackComponentizationFix.fixBookPages
 func bookPages(tag nbt.Compound) nbt.Tag {
 	pages, _ := takeKey(tag, "pages")
 	filtered, _ := takeKey(tag, "filtered_pages")
@@ -347,8 +328,6 @@ func bookPages(tag nbt.Compound) nbt.Tag {
 
 var fireworkShapes = []string{"small_ball", "large_ball", "star", "creeper", "burst"}
 
-// fireworkExplosion renames an explosion's fields.
-// vanilla: ItemStackComponentizationFix.fixFireworkExplosion
 func fireworkExplosion(tag nbt.Tag) nbt.Tag {
 	e, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -377,8 +356,6 @@ var mapDecorationTypes = []string{
 	"village_savanna", "village_snowy", "village_taiga", "jungle_temple", "swamp_hut",
 }
 
-// mapDecoration is one Decorations entry as a map_decorations key and value.
-// vanilla: ItemStackComponentizationFix.fixMapDecoration
 func mapDecoration(tag nbt.Tag) (string, nbt.Tag) {
 	d, _ := nbt.CompoundView(tag)
 	id, _ := d["id"].(nbt.String)
@@ -405,8 +382,6 @@ func validPlayerName(name string) bool {
 	return true
 }
 
-// skullProfile turns a SkullOwner into a profile.
-// vanilla: ItemStackComponentizationFix.fixProfile
 func skullProfile(tag nbt.Tag) nbt.Tag {
 	if name, ok := tag.(nbt.String); ok {
 		if validPlayerName(string(name)) {
@@ -443,8 +418,6 @@ func skullProfile(tag nbt.Tag) nbt.Tag {
 	return out
 }
 
-// itemOrNone returns the item a name stands for, or -1 when this version has
-// no such item.
 func itemOrNone(name string) registry.Item {
 	if n, ok := registry.ItemID(name); ok {
 		return registry.Item(n)

@@ -5,9 +5,6 @@ import (
 	"sync"
 )
 
-// Recently sent packets supplement the packets pinned by pending views. This
-// bounds idle wire forms independently of the simulation distance; 512 holds
-// a complete 21x21 view for later viewers.
 const recentChunkPackets = 512
 
 type retainedChunkPacket struct {
@@ -16,16 +13,13 @@ type retainedChunkPacket struct {
 	recent  *list.Element
 }
 
-// chunkPacketRetention.mu precedes World.mu and lightFormsMu. It is never
-// held while waiting for packetMu: a packet builder may be reading entity tags.
+// chunkPacketRetention.mu precedes World.mu and lightFormsMu.
 type chunkPacketRetention struct {
 	mu      sync.Mutex
 	entries map[ChunkPos]*retainedChunkPacket
 	recent  list.List
 }
 
-// HoldChunkPacket pins a future send's cache until ReleaseChunkPacket, even
-// when generation or another player's chunk batch has yet to finish.
 func (w *World) HoldChunkPacket(pos ChunkPos) {
 	w.packets.mu.Lock()
 	defer w.packets.mu.Unlock()
@@ -37,7 +31,6 @@ func (w *World) HoldChunkPacket(pos ChunkPos) {
 	}
 }
 
-// ReleaseChunkPacket releases one pending send, on send or cancellation.
 func (w *World) ReleaseChunkPacket(pos ChunkPos) {
 	w.packets.mu.Lock()
 	e := w.packets.entries[pos]
@@ -59,7 +52,6 @@ func (w *World) ReleaseChunkPacket(pos ChunkPos) {
 	}
 }
 
-// ChunkPacketHolds returns the pending packet hold count for pos.
 func (w *World) ChunkPacketHolds(pos ChunkPos) int {
 	w.packets.mu.Lock()
 	defer w.packets.mu.Unlock()
@@ -69,8 +61,6 @@ func (w *World) ChunkPacketHolds(pos ChunkPos) int {
 	return 0
 }
 
-// RetainedChunkPackets returns the number of chunk positions currently tracked
-// in the packet retention table.
 func (w *World) RetainedChunkPackets() int {
 	w.packets.mu.Lock()
 	defer w.packets.mu.Unlock()
@@ -144,7 +134,6 @@ func (w *World) evictChunkPacket(c *Chunk) {
 	defer c.packetMu.Unlock()
 	w.packets.mu.Lock()
 	defer w.packets.mu.Unlock()
-	// A new view or send may have adopted the chunk while eviction waited.
 	if e := w.packets.entries[ChunkPos{c.x, c.z}]; e != nil {
 		if e.pending > 0 && e.chunk == nil {
 			w.mu.RLock()
@@ -160,8 +149,6 @@ func (w *World) evictChunkPacket(c *Chunk) {
 	c.packet = chunkPacketCache{}
 	w.mu.RLock()
 	c.lightFormsMu.Lock()
-	// Keep the initialized distinction the light engine reads. Saves
-	// and Update Light can rebuild without retaining these buffers again.
 	c.lightFormsInit = c.lightFormsInit || c.lightEncoded != nil
 	c.lightEncoded, c.chunkLightEncoded = nil, nil
 	c.lightFormsRetained = false
