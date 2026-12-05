@@ -11,8 +11,7 @@ import (
 // UUID identifies a player or an entity.
 type UUID = uuid.UUID
 
-// Key is a namespaced identifier such as minecraft:diamond_sword or
-// warps:home. A plugin's own keys use its name as the namespace.
+// Key is a namespaced identifier such as minecraft:diamond_sword or warps:home.
 type Key struct{ Namespace, Path string }
 
 // MinecraftKey answers the key path in the minecraft namespace.
@@ -30,8 +29,7 @@ func ParseKey(s string) (Key, error) {
 	return Key{ns, path}, nil
 }
 
-// validKeyPart reports whether s uses only the characters vanilla's
-// ResourceLocation allows; a path may also hold '/'.
+// validKeyPart reports whether s uses only the characters vanilla's ResourceLocation allows.
 func validKeyPart(s string, path bool) bool {
 	if s == "" {
 		return false
@@ -81,8 +79,7 @@ func (p BlockPos) Chunk() ChunkPos { return ChunkPos{p.X >> 4, p.Z >> 4} }
 // ChunkPos is a chunk's position, in chunks.
 type ChunkPos struct{ X, Z int }
 
-// Location is a position in a world with a facing. Yaw and Pitch are in
-// degrees, vanilla's convention: yaw 0 faces south, pitch -90 straight up.
+// Location is a position in a world with a facing.
 type Location struct {
 	World      World
 	Pos        Vec3

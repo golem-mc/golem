@@ -1,8 +1,6 @@
 package plugin
 
-// WorldLoadEvent, WorldUnloadEvent and WorldSaveEvent fire as a world is
-// loaded, before it is unloaded, and before it is saved. Bukkit:
-// WorldLoadEvent, WorldUnloadEvent, WorldSaveEvent
+// WorldLoadEvent, WorldUnloadEvent and WorldSaveEvent fire as a world is loaded.
 type WorldLoadEvent struct {
 	Base
 	World World
@@ -18,32 +16,26 @@ type WorldSaveEvent struct {
 	World World
 }
 
-// ChunkLoadEvent fires when a chunk is loaded into the world, New when it
-// was just generated. Bukkit: ChunkLoadEvent
+// ChunkLoadEvent fires when a chunk is loaded into the world, New when it was just generated.
 type ChunkLoadEvent struct {
 	Base
 	Chunk Chunk
 	New   bool
 }
 
-// ChunkUnloadEvent fires on the tick after a chunk left memory; its handle
-// only answers what it held then. Bukkit:
-// ChunkUnloadEvent
+// ChunkUnloadEvent fires on the tick after a chunk left memory.
 type ChunkUnloadEvent struct {
 	Base
 	Chunk Chunk
 }
 
-// ChunkPopulateEvent fires once a new chunk's features are placed. Bukkit:
-// ChunkPopulateEvent
+// ChunkPopulateEvent fires once a new chunk's features are placed.
 type ChunkPopulateEvent struct {
 	Base
 	Chunk Chunk
 }
 
-// PortalCreateEvent fires before a nether portal is lit or created by a
-// trip, or an end platform built; Blocks may be trimmed. Bukkit:
-// PortalCreateEvent
+// PortalCreateEvent fires before a nether portal is lit or created by a trip.
 type PortalCreateEvent struct {
 	Cancellable
 	World  World
@@ -61,8 +53,7 @@ const (
 	PortalEndPlatform
 )
 
-// SpawnChangeEvent fires after a world's spawn moves. Bukkit:
-// SpawnChangeEvent
+// SpawnChangeEvent fires after a world's spawn moves.
 type SpawnChangeEvent struct {
 	Base
 	World    World
@@ -70,7 +61,6 @@ type SpawnChangeEvent struct {
 }
 
 // TimeSkipEvent fires when the time jumps: everyone slept, or /time.
-// Skip may be changed. Bukkit: TimeSkipEvent
 type TimeSkipEvent struct {
 	Cancellable
 	World  World
@@ -87,9 +77,7 @@ const (
 	SkipPlugin
 )
 
-// WeatherChangeEvent fires before a world's raining flag flips; cancelling
-// keeps the current flag. New is the weather the change heads for, thunder
-// included. Bukkit: WeatherChangeEvent
+// WeatherChangeEvent fires before a world's raining flag flips; cancelling keeps the current flag.
 type WeatherChangeEvent struct {
 	Cancellable
 	World   World
@@ -97,17 +85,14 @@ type WeatherChangeEvent struct {
 	Raining bool
 }
 
-// ThunderChangeEvent fires before a world's thundering flag flips, apart
-// from the rain flag's WeatherChangeEvent; cancelling keeps the current
-// flag. Bukkit: ThunderChangeEvent
+// ThunderChangeEvent fires before a world's thundering flag flips.
 type ThunderChangeEvent struct {
 	Cancellable
 	World      World
 	Thundering bool
 }
 
-// LightningStrikeEvent fires before lightning strikes. Bukkit:
-// LightningStrikeEvent
+// LightningStrikeEvent fires before lightning strikes.
 type LightningStrikeEvent struct {
 	Cancellable
 	World     World

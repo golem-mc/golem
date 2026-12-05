@@ -1,19 +1,16 @@
 package plugin
 
-// HelpMap is the table of topics /help answers: one per command, one per
-// plugin, the index and what help.yml adds. Bukkit: HelpMap
+// HelpMap is the table of topics /help answers.
 type HelpMap interface {
-	// Topic answers the topic of this name, ignoring case: "" is the index,
-	// "/warp" a command's, and a plugin's own name its commands'.
+	// Topic answers the topic of this name, ignoring case.
 	Topic(name string) (HelpTopic, bool)
-	// Topics lists every topic except the index, the ones whose names do not
-	// start with a slash first, each group by name. Bukkit: getHelpTopics
+	// Topics lists every topic except the index.
 	Topics() []HelpTopic
-	// Add adds a topic, replacing the one of its name. Bukkit: addTopic
+	// Add adds a topic, replacing the one of its name.
 	Add(t HelpTopic)
 }
 
-// HelpTopic is one page of /help. Bukkit: HelpTopic
+// HelpTopic is one page of /help.
 type HelpTopic interface {
 	Name() string
 	// ShortText is the line the index shows.
@@ -24,8 +21,7 @@ type HelpTopic interface {
 	CanSee(sender CommandSender) bool
 }
 
-// NewHelpTopic answers a topic of fixed text, visible to senders with
-// permission (everyone when it is empty). Bukkit: CustomHelpTopic
+// NewHelpTopic answers a topic of fixed text, visible to senders with permission.
 func NewHelpTopic(name, shortText, fullText, permission string) HelpTopic {
 	return customHelpTopic{name, shortText, shortText + "\n" + fullText, permission}
 }

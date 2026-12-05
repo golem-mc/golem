@@ -6,7 +6,6 @@ import (
 )
 
 // CollectionValues iterates the elements of a list or typed array, or returns nil for other tags.
-// vanilla: NbtOps.getList
 func CollectionValues(tag Tag) iter.Seq[Tag] {
 	switch v := tag.(type) {
 	case List:
@@ -31,16 +30,12 @@ func collectionValues[T any](values []T, tag func(T) Tag) iter.Seq[Tag] {
 	}
 }
 
-// NewList builds a homogeneous list, copying the input slice only when mixed
-// entries need compound wrappers. Entries must be non-nil.
-// vanilla: ListTag.add
+// NewList builds a homogeneous list.
 func NewList(items []Tag) List {
 	return normalizedList(items, true)
 }
 
-// ListOf builds a list holding items as they are, a mixed list's entries
-// unwrapped as the SNBT reader holds them; the encoder wraps them on write.
-// vanilla: ListTag.addTag
+// ListOf builds a list holding items as they are.
 func ListOf(items []Tag) List {
 	if len(items) == 0 {
 		return List{Elem: TypeEnd}
@@ -48,9 +43,8 @@ func ListOf(items []Tag) List {
 	return List{Elem: listElem(items, items[0].Type()), Items: items}
 }
 
-// wrapIfNeeded wraps a mixed list's entry under the empty name unless it is
-// a compound that does not itself look like a wrapper.
-// vanilla: ListTag.wrapIfNeeded
+// wrapIfNeeded wraps a mixed list's entry under the empty name unless it is a compound that
+// does not itself look like a wrapper.
 func wrapIfNeeded(item Tag) CompoundTag {
 	if compound, ok := unwrappedCompound(item); ok {
 		return compound

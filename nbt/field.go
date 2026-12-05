@@ -2,20 +2,14 @@ package nbt
 
 import "math"
 
-// The lenient field reads: a compound's numeric field read at the width the
-// caller wants, whatever width the file stored it at. A missing key, or a
-// field that is no number, reads as absent. A float floors (Mth.floor) where
-// a codec's read of the same tag truncates toward zero, as IntValue does.
-// vanilla: CompoundTag.getXOr, TagValueInput.getXOr, NumericTag.xValue
+// The lenient field reads.
 
-// IntField reads a numeric field as an int: integers keep their low 32 bits,
-// floats floor and clamp, NaN is 0.
+// IntField reads a numeric field as an int.
 func IntField(c Compound, key string) (int32, bool) {
 	return IntElement(c[key])
 }
 
 // IntElement reads one tag as IntField reads a field, for a list element.
-// vanilla: ListTag.getIntOr
 func IntElement(tag Tag) (int32, bool) {
 	switch v := tag.(type) {
 	case Float:
@@ -36,9 +30,7 @@ func ByteField(c Compound, key string) (int8, bool) {
 	return ByteValue(c[key])
 }
 
-// BoolField reads a numeric field as a boolean: its ByteValue is not nought,
-// so -0.5 is true and 256 is false. A missing or non-numeric field is false.
-// vanilla: CompoundTag.getBooleanOr
+// BoolField reads a numeric field as a boolean.
 func BoolField(c Compound, key string) bool {
 	v, ok := ByteValue(c[key])
 	return ok && v != 0
@@ -49,9 +41,7 @@ func FloatField(c Compound, key string) (float32, bool) {
 	return FloatValue(c[key])
 }
 
-// FloatValue reads a numeric tag as a float, converting a long straight to
-// float rather than through a double, which can round onto a float midpoint.
-// vanilla: NumericTag.floatValue
+// FloatValue reads a numeric tag as a float.
 func FloatValue(tag Tag) (float32, bool) {
 	switch v := tag.(type) {
 	case Byte:
@@ -70,8 +60,7 @@ func FloatValue(tag Tag) (float32, bool) {
 	return 0, false
 }
 
-// DoubleFieldOr reads a numeric field as a double, or fallback when it is
-// missing or no number.
+// DoubleFieldOr reads a numeric field as a double, or fallback when it is missing or no number.
 func DoubleFieldOr(c Compound, key string, fallback float64) float64 {
 	switch v := c[key].(type) {
 	case Byte:
