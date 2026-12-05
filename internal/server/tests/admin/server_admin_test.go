@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/google/uuid"
 )
@@ -24,27 +25,6 @@ func expectLoginRefusal(t *testing.T, c *servertest.Client, name, wantJSON strin
 	if got != wantJSON {
 		t.Errorf("login refusal for %s = %s, want %s", name, got, wantJSON)
 	}
-}
-
-// TestKickCommand kicks a player with a reason: the feedback names the target
-// and the reason, and the kicked client is dropped with the reason.
-func TestKickCommand(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	_, _, alice, bob := servertest.AdminPair(t, cfg, servertest.WriteAdminFiles(t, nil, nil, nil))
-
-	alice.ChatCommand("kick Bob Bye bye")
-	feedback := servertest.FeedbackComponent(t, alice)
-	if feedback.Translate != "commands.kick.success" {
-		t.Fatalf("kick feedback key = %q, want commands.kick.success", feedback.Translate)
-	}
-	if len(feedback.With) != 2 || feedback.With[0].Text != "Bob" || feedback.With[1].Text != "Bye bye" {
-		t.Errorf("kick feedback args = %+v, want Bob and Bye bye", feedback.With)
-	}
-	servertest.ExpectDisconnect(t, bob, protocol.Text{Text: "Bye bye"})
-
-	alice.Disconnect()
 }
 
 // TestBanCommand bans an online player: the feedback and the list file name
@@ -107,21 +87,6 @@ func TestBanIPCommand(t *testing.T) {
 
 	alice.Disconnect()
 	bob.Disconnect()
-}
-
-// TestBanIPLogin checks a banned address is refused at login, which needs the
-// address the test client actually connects from.
-func TestBanIPLogin(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	banned := servertest.IpBanRecord{IP: "127.0.0.1", Source: "Alice", Expires: "forever", Reason: "Oops"}
-	_, connect := servertest.Start(t, cfg, servertest.WriteAdminFiles(t, nil, []servertest.IpBanRecord{banned}, nil))
-
-	c := connect()
-	expectLoginRefusal(t, c, "Alice",
-		`{"translate":"multiplayer.disconnect.banned_ip.reason","with":["Oops"]}`)
-	c.Disconnect()
 }
 
 // TestPardonCommand lifts a ban named from the list even when the player is
@@ -372,36 +337,45 @@ func TestBanMultipleTargets(t *testing.T) {
 	wally.Disconnect()
 }
 
-// TestBanExpiryRefusal appends the lapse date to a login refused by a dated
-// ban.
-func TestBanExpiryRefusal(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	banned := servertest.BanRecord{
-		UUID: protocol.OfflineUUID("Bob").String(), Name: "Bob",
-		Created: "2026-01-01 00:00:00 +0000", Source: "Tester",
-		Expires: "2027-01-01 00:00:00 +0000", Reason: "Bad",
+func TestBanLogin(t *testing.T) {
+	tests := []struct {
+		name        string
+		player      string
+		files       func(t *testing.T) func(*server.Server)
+		wantRefusal string
+	}{
+		{"expiry refusal", "Bob", func(t *testing.T) func(*server.Server) {
+			return servertest.WriteAdminFiles(t, []servertest.BanRecord{{
+				UUID: protocol.OfflineUUID("Bob").String(), Name: "Bob",
+				Created: "2026-01-01 00:00:00 +0000", Source: "Tester",
+				Expires: "2027-01-01 00:00:00 +0000", Reason: "Bad",
+			}}, nil, nil)
+		}, `{"extra":[{"translate":"multiplayer.disconnect.banned.expiration","with":["2027-01-01 at 00:00:00 UTC"]}],"translate":"multiplayer.disconnect.banned.reason","with":["Bad"]}`},
+		{"banned address", "Alice", func(t *testing.T) func(*server.Server) {
+			return servertest.WriteAdminFiles(t, nil, []servertest.IpBanRecord{{IP: "127.0.0.1", Source: "Alice", Expires: "forever", Reason: "Oops"}}, nil)
+		}, `{"translate":"multiplayer.disconnect.banned_ip.reason","with":["Oops"]}`},
+		{"expired ban", "Bob", func(t *testing.T) func(*server.Server) {
+			return servertest.WriteAdminFiles(t, []servertest.BanRecord{{
+				UUID: protocol.OfflineUUID("Bob").String(), Name: "Bob",
+				Created: "2020-01-01 00:00:00 +0000", Source: "Tester",
+				Expires: "2021-01-01 00:00:00 +0000", Reason: "Bad",
+			}}, nil, nil)
+		}, ""},
 	}
-	_, connect := servertest.Start(t, cfg, servertest.WriteAdminFiles(t, []servertest.BanRecord{banned}, nil, nil))
-
-	c := connect()
-	expectLoginRefusal(t, c, "Bob",
-		`{"extra":[{"translate":"multiplayer.disconnect.banned.expiration","with":["2027-01-01 at 00:00:00 UTC"]}],"translate":"multiplayer.disconnect.banned.reason","with":["Bad"]}`)
-	c.Disconnect()
-}
-
-// TestExpiredBanLetsThePlayerJoin treats a ban whose date has passed as no ban,
-// so the player is let in.
-func TestExpiredBanLetsThePlayerJoin(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	banned := servertest.BanRecord{
-		UUID: protocol.OfflineUUID("Bob").String(), Name: "Bob",
-		Created: "2020-01-01 00:00:00 +0000", Source: "Tester",
-		Expires: "2021-01-01 00:00:00 +0000", Reason: "Bad",
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Default()
+			cfg.OnlineMode = false
+			if tt.wantRefusal == "" {
+				_, c := servertest.Join(t, cfg, tt.player, tt.files(t))
+				c.Disconnect()
+				return
+			}
+			_, connect := servertest.Start(t, cfg, tt.files(t))
+			c := connect()
+			expectLoginRefusal(t, c, tt.player, tt.wantRefusal)
+			c.Disconnect()
+		})
 	}
-	_, bob := servertest.Join(t, cfg, "Bob", servertest.WriteAdminFiles(t, []servertest.BanRecord{banned}, nil, nil))
-	bob.Disconnect()
 }

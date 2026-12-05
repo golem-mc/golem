@@ -58,29 +58,42 @@ func TestSetblockDestroyBreaksTheBlockItReplaces(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSetblockAirDestroyAnswersSuccess checks a destroy that leaves the
-// break's own air: the command's block is air and the break left air, so the
-// placement is skipped and the command answers success rather than failing on
-// a write that changed nothing.
-func TestSetblockAirDestroyAnswersSuccess(t *testing.T) {
+func TestSetblockDestroyAnswersSuccess(t *testing.T) {
 	t.Parallel()
-	srv, c := setblockActor(t)
+	for _, tc := range []struct {
+		name, old, new string
+		drop           string
+	}{
+		{"air over the break's air", "stone", "air", ""},
+		{"places the new block", "dirt", "stone", "minecraft:dirt"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, c := setblockActor(t)
 
-	stone, ok := registry.FindState("minecraft:stone", nil)
-	if !ok {
-		t.Fatal("the registry has no stone")
+			old, ok := registry.FindState("minecraft:"+tc.old, nil)
+			if !ok {
+				t.Fatalf("the registry has no %s", tc.old)
+			}
+			want, ok := registry.FindState("minecraft:"+tc.new, nil)
+			if !ok {
+				t.Fatalf("the registry has no %s", tc.new)
+			}
+
+			c.ChatCommand("setblock 5 64 3 " + tc.old)
+			servertest.AwaitBlockUpdate(t, c, 5, 64, 3, old)
+			drainPendingPackets(t, srv, c)
+
+			c.ChatCommand("setblock 5 64 3 " + tc.new + " destroy")
+			servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", "5", "64", "3")
+			if got := srv.BlockAt(5, 64, 3); got != want {
+				t.Errorf("block the destroy left = %d, want %d (%s)", got, want, tc.new)
+			}
+			if tc.drop != "" {
+				servertest.ExpectOneDroppedItem(t, srv, tc.drop)
+			}
+			c.Disconnect()
+		})
 	}
-
-	c.ChatCommand("setblock 5 64 3 stone")
-	servertest.AwaitBlockUpdate(t, c, 5, 64, 3, stone)
-	drainPendingPackets(t, srv, c)
-
-	c.ChatCommand("setblock 5 64 3 air destroy")
-	servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", "5", "64", "3")
-	if block := srv.BlockAt(5, 64, 3); block != 0 {
-		t.Errorf("block the destroy left = %d, want 0 (air)", block)
-	}
-	c.Disconnect()
 }
 
 // TestSetblockDestroySpillsABrokenContainersContents checks that destroy's
@@ -113,34 +126,5 @@ func TestSetblockDestroySpillsABrokenContainersContents(t *testing.T) {
 	if got := srv.BlockAt(5, 70, 5); got != stone {
 		t.Errorf("block the destroy placed = %d, want %d (stone)", got, stone)
 	}
-	c.Disconnect()
-}
-
-// TestSetblockDestroyPlacesTheNewBlock checks the other half of destroy: the
-// break's loot lands and the command's own block then takes the cell the
-// break left, answering success.
-func TestSetblockDestroyPlacesTheNewBlock(t *testing.T) {
-	t.Parallel()
-	srv, c := setblockActor(t)
-
-	stone, ok := registry.FindState("minecraft:stone", nil)
-	if !ok {
-		t.Fatal("the registry has no stone")
-	}
-	dirt, ok := registry.FindState("minecraft:dirt", nil)
-	if !ok {
-		t.Fatal("the registry has no dirt")
-	}
-
-	c.ChatCommand("setblock 5 64 3 dirt")
-	servertest.AwaitBlockUpdate(t, c, 5, 64, 3, dirt)
-	drainPendingPackets(t, srv, c)
-
-	c.ChatCommand("setblock 5 64 3 stone destroy")
-	servertest.AwaitCommandFeedback(t, c, "commands.setblock.success", "5", "64", "3")
-	if got := srv.BlockAt(5, 64, 3); got != stone {
-		t.Errorf("block the destroy placed = %d, want %d (stone)", got, stone)
-	}
-	servertest.ExpectOneDroppedItem(t, srv, "minecraft:dirt")
 	c.Disconnect()
 }

@@ -113,50 +113,66 @@ func TestFillPutsItsRegionInTheWorldAndTellsTheSections(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestFillRefusesWhatTheVanillaServerRefuses checks the refusals a fill
-// answers with before anything is written: a region over the cap, a corner
-// whose chunk is not loaded, a corner outside the world, and a fill that
-// changes nothing.
-func TestFillRefusesWhatTheVanillaServerRefuses(t *testing.T) {
+func TestFillAndCloneRefuseWhatTheVanillaServerRefuses(t *testing.T) {
 	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	cfg.GameMode = "creative"
+	for _, tc := range []struct {
+		name    string
+		toobig  string
+		command string
+		area    int64
+		rest    func(t *testing.T, srv *server.Server, c *servertest.Client)
+	}{
+		{"fill", "commands.fill.toobig", "fill 0 -64 0 33 63 33 stone", 147968, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.ChatCommand("fill 2000 64 2000 2000 64 2000 stone")
+			expectFillRefusal(t, c, "argument.pos.unloaded")
+			if got := srv.BlockAt(2000, 64, 2000); got != 0 {
+				t.Errorf("block at the unloaded corner = %d, want air", got)
+			}
+			c.ChatCommand("fill 0 400 0 0 400 0 stone")
+			expectFillRefusal(t, c, "argument.pos.outofworld")
 
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+			c.ChatCommand("fill 0 70 0 0 70 0 glowstone")
+			expectFillFeedback(t, c, nil, 1)
+			c.ChatCommand("fill 0 70 0 0 70 0 glowstone")
+			expectFillRefusal(t, c, "commands.fill.failed")
+		}},
+		{"clone", "commands.clone.toobig", "clone 0 80 0 32 112 32 60 80 60", 35937, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.ChatCommand("clone 10 70 10 11 70 10 10 70 10")
+			servertest.AwaitCommandFailure(t, c, "commands.clone.overlap")
 
-	// Thirty-four by a hundred and twenty-eight by thirty-four is over the
-	// cap of 32768, and the refusal names both the cap and the area, the
-	// area as a long.
-	limit, area := int64(32768), int64(147968)
-	c.ChatCommand("fill 0 -64 0 33 63 33 stone")
-	var toobig protocol.Buffer
-	toobig.PutText(protocol.Text{Color: protocol.ColorRed, Extra: []protocol.Text{{
-		Translate: "commands.fill.toobig",
-		With:      []protocol.Text{{Number: &limit}, {Long: &area}},
-	}}})
-	toobig.PutBool(false)
-	if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got, toobig.Bytes()) {
-		t.Errorf("too-large fill error = % X, want % X", got, toobig.Bytes())
+			c.ChatCommand("clone 2000 64 2000 2001 64 2001 0 70 0")
+			servertest.AwaitCommandFailure(t, c, "argument.pos.unloaded")
+			if got := srv.BlockAt(0, 70, 0); got != 0 {
+				t.Errorf("block at the loaded destination = %d, want air", got)
+			}
+
+			c.ChatCommand("clone 10 90 10 11 91 11 30 90 30 masked")
+			servertest.AwaitCommandFailure(t, c, "commands.clone.failed")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.OnlineMode = false
+			cfg.GameMode = "creative"
+
+			srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+
+			limit, area := int64(32768), tc.area
+			c.ChatCommand(tc.command)
+			var toobig protocol.Buffer
+			toobig.PutText(protocol.Text{Color: protocol.ColorRed, Extra: []protocol.Text{{
+				Translate: tc.toobig,
+				With:      []protocol.Text{{Number: &limit}, {Long: &area}},
+			}}})
+			toobig.PutBool(false)
+			if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got, toobig.Bytes()) {
+				t.Errorf("too-large %s error = % X, want % X", tc.name, got, toobig.Bytes())
+			}
+
+			tc.rest(t, srv, c)
+			c.Disconnect()
+		})
 	}
-
-	// A corner whose chunk is not loaded, and one outside the band of
-	// blocks the world has, are both bare red messages.
-	c.ChatCommand("fill 2000 64 2000 2000 64 2000 stone")
-	expectFillRefusal(t, c, "argument.pos.unloaded")
-	if got := srv.BlockAt(2000, 64, 2000); got != 0 {
-		t.Errorf("block at the unloaded corner = %d, want air", got)
-	}
-	c.ChatCommand("fill 0 400 0 0 400 0 stone")
-	expectFillRefusal(t, c, "argument.pos.outofworld")
-
-	// A fill that changes nothing - the block already where it is being
-	// asked to go - is refused, not celebrated.
-	c.ChatCommand("fill 0 70 0 0 70 0 glowstone")
-	expectFillFeedback(t, c, nil, 1)
-	c.ChatCommand("fill 0 70 0 0 70 0 glowstone")
-	expectFillRefusal(t, c, "commands.fill.failed")
-	c.Disconnect()
 }
 
 // TestFillModesShapeTheRegion checks the modes that decide which cells of the

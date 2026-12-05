@@ -352,41 +352,73 @@ func TestPluginBlockPistonExtendCancel(t *testing.T) {
 	}
 }
 
-// vanilla: CropBlock.randomTick
-func TestPluginBlockGrowCancelAndEdit(t *testing.T) {
+func TestPluginRandomTickBlockEvents(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"cancel", "edit"} {
-		t.Run(mode, func(t *testing.T) {
-			t.Parallel()
-			var grows int
-			ripe := stateOf(t, "minecraft:wheat", map[string]string{"age": "7"})
-			srv, _ := physicsScene(t, func(s plugin.Server) {
-				plugin.Listen(s, func(e *plugin.BlockGrowEvent) {
-					grows++
-					if e.Block.Pos != pos(6, 64, 0) {
-						t.Errorf("grow at %v", e.Block.Pos)
-					}
-					if mode == "cancel" {
-						e.SetCancelled(true)
-					} else {
-						e.NewState = plugin.BlockState(ripe)
-					}
-				})
+	ripe := stateOf(t, "minecraft:wheat", map[string]string{"age": "7"})
+	young := stateOf(t, "minecraft:wheat", map[string]string{"age": "0"})
+	farmland := func(moisture string) uint16 {
+		return stateOf(t, "minecraft:farmland", map[string]string{"moisture": moisture})
+	}
+	grow := func(cancel bool) func(s plugin.Server, fires *int) {
+		return func(s plugin.Server, fires *int) {
+			plugin.Listen(s, func(e *plugin.BlockGrowEvent) {
+				*fires++
+				if e.Block.Pos != pos(6, 64, 0) {
+					t.Errorf("grow at %v", e.Block.Pos)
+				}
+				if cancel {
+					e.SetCancelled(true)
+				} else {
+					e.NewState = plugin.BlockState(ripe)
+				}
 			})
+		}
+	}
+	moisture := func(s plugin.Server, fires *int) {
+		plugin.Listen(s, func(e *plugin.MoistureChangeEvent) {
+			*fires++
+			if e.Block.Pos != pos(6, 63, 0) {
+				t.Errorf("moisture at %v", e.Block.Pos)
+			}
+			e.SetCancelled(true)
+		})
+	}
+	setCrop := func(srv *server.Server) {
+		srv.SetBlockAndTell(6, 63, 0, farmland("7"))
+		srv.SetBlockAndTell(6, 64, 0, young)
+	}
+	setFarmland := func(moisture string, water bool) func(srv *server.Server) {
+		return func(srv *server.Server) {
+			if water {
+				srv.SetBlockAndTell(6, 63, 2, stateOf(t, "minecraft:water", map[string]string{"level": "0"}))
+			}
+			srv.SetBlockAndTell(6, 63, 0, farmland(moisture))
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		listen func(s plugin.Server, fires *int)
+		setup  func(srv *server.Server)
+		y      int32
+		want   uint16
+	}{
+		{"grow cancel", grow(true), setCrop, 64, young},
+		{"grow edit", grow(false), setCrop, 64, ripe},
+		{"moisture dry", moisture, setFarmland("3", false), 63, farmland("3")},
+		{"moisture wet", moisture, setFarmland("0", true), 63, farmland("0")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var fires int
+			srv, _ := physicsScene(t, func(s plugin.Server) { tc.listen(s, &fires) })
 			srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), servertest.CropsTickSpeed)
-			srv.SetBlockAndTell(6, 63, 0, stateOf(t, "minecraft:farmland", map[string]string{"moisture": "7"}))
-			young := stateOf(t, "minecraft:wheat", map[string]string{"age": "0"})
-			srv.SetBlockAndTell(6, 64, 0, young)
+			tc.setup(srv)
 			srv.TickRandomTicks(3000, world.ChunkPos{})
-			if grows == 0 {
-				t.Fatal("no BlockGrowEvent")
+			if fires == 0 {
+				t.Fatal("the event never fired")
 			}
-			want := ripe
-			if mode == "cancel" {
-				want = young
-			}
-			if got := srv.BlockAt(6, 64, 0); got != want {
-				t.Errorf("the crop holds state %d, want %d", got, want)
+			if got := srv.BlockAt(6, tc.y, 0); got != tc.want {
+				t.Errorf("the block holds state %d, want %d", got, tc.want)
 			}
 		})
 	}
@@ -464,41 +496,6 @@ func TestPluginFireBurnIgniteSpread(t *testing.T) {
 				if n := count(); n != 1 {
 					t.Errorf("%d fires stand, want the original only (spread rewritten to stone)", n)
 				}
-			}
-		})
-	}
-}
-
-// vanilla: FarmlandBlock.randomTick
-func TestPluginMoistureChangeCancel(t *testing.T) {
-	t.Parallel()
-	for _, mode := range []string{"dry", "wet"} {
-		t.Run(mode, func(t *testing.T) {
-			t.Parallel()
-			var asked int
-			srv, _ := physicsScene(t, func(s plugin.Server) {
-				plugin.Listen(s, func(e *plugin.MoistureChangeEvent) {
-					asked++
-					if e.Block.Pos != pos(6, 63, 0) {
-						t.Errorf("moisture at %v", e.Block.Pos)
-					}
-					e.SetCancelled(true)
-				})
-			})
-			srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), servertest.CropsTickSpeed)
-			start := "3"
-			if mode == "wet" {
-				start = "0"
-				srv.SetBlockAndTell(6, 63, 2, stateOf(t, "minecraft:water", map[string]string{"level": "0"}))
-			}
-			farmland := stateOf(t, "minecraft:farmland", map[string]string{"moisture": start})
-			srv.SetBlockAndTell(6, 63, 0, farmland)
-			srv.TickRandomTicks(3000, world.ChunkPos{})
-			if asked == 0 {
-				t.Fatal("no MoistureChangeEvent")
-			}
-			if got := srv.BlockAt(6, 63, 0); got != farmland {
-				t.Errorf("a cancelled change left state %d, want %d", got, farmland)
 			}
 		})
 	}

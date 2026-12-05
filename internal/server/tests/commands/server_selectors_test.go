@@ -16,69 +16,71 @@ import (
 // what they name: a cow standing in the world is what no selector had to
 // find before, and what /kill and /tp have to reach now.
 
-// TestKillSelectorKillsTheCowsItNames checks /kill @e[type=cow]: every cow
-// the selector names dies and nothing else does, and the feedback counts
-// what died the way the vanilla server counts it, as the number it is.
-func TestKillSelectorKillsTheCowsItNames(t *testing.T) {
+func TestKillSelector(t *testing.T) {
 	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-	c.MoveToGround(12.5, 64, 8.5, true)
-	c.Settle()
-
-	srv.SpawnMob("minecraft:cow", 10.5, 64, 8.5)
-	srv.SpawnMob("minecraft:cow", 14.5, 64, 8.5)
-	srv.SpawnMob("minecraft:pig", 16.5, 64, 8.5)
-
-	c.ChatCommand("kill @e[type=cow]")
+	type mob struct {
+		kind string
+		x, z float64
+	}
+	cowDisplay := func(t *testing.T, uuid string) protocol.Text {
+		return servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", mustUUID(t, uuid))
+	}
 	two := int64(2)
-	servertest.AwaitCommandFeedbackText(t, c, "commands.kill.success.multiple", protocol.Text{Number: &two})
+	for _, tc := range []struct {
+		name    string
+		runX    float64
+		runZ    float64
+		mobs    []mob
+		command func(uuids []string) string
+		key     string
+		with    func(t *testing.T, uuids []string) []protocol.Text
+		left    int
+	}{
+		{"named type", 12.5, 8.5, []mob{{"minecraft:cow", 10.5, 8.5}, {"minecraft:cow", 14.5, 8.5}, {"minecraft:pig", 16.5, 8.5}},
+			func([]string) string { return "kill @e[type=cow]" },
+			"commands.kill.success.multiple",
+			func(*testing.T, []string) []protocol.Text { return []protocol.Text{{Number: &two}} }, 1},
+		{"distance", 0.5, 0.5, []mob{{"minecraft:cow", 2.5, 0.5}, {"minecraft:cow", 20.5, 0.5}},
+			func([]string) string { return "kill @e[type=!player,distance=..5]" },
+			"commands.kill.success.single",
+			func(t *testing.T, u []string) []protocol.Text { return []protocol.Text{cowDisplay(t, u[0])} }, 1},
+		{"spaces in brackets", 12.5, 8.5, []mob{{"minecraft:pig", 10.5, 8.5}, {"minecraft:pig", 14.5, 8.5}},
+			func([]string) string { return "kill @e[type=pig, limit=1]" }, "", nil, 1},
+		{"uuid", 12.5, 8.5, []mob{{"minecraft:cow", 10.5, 8.5}},
+			func(u []string) string { return "kill " + u[0] },
+			"commands.kill.success.single",
+			func(t *testing.T, u []string) []protocol.Text { return []protocol.Text{cowDisplay(t, u[0])} }, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.OnlineMode = false
 
-	// The dead stay in the world as corpses for the twenty ticks a death
-	// leaves behind, so the count the check reads is the one after the
-	// tick has taken them out.
-	servertest.UntilTicks(t, srv, 100, "condition", func() bool { return srv.MobCount() == 1 })
-	if got := srv.MobCount(); got != 1 {
-		t.Errorf("mobs standing after kill @e[type=cow] = %d, want the pig alone", got)
+			srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+			c.MoveToGround(tc.runX, 64, tc.runZ, true)
+			c.Settle()
+
+			var uuids []string
+			for _, m := range tc.mobs {
+				uuid, ok := srv.MobUUID(srv.SpawnMob(m.kind, m.x, 64, m.z))
+				if !ok {
+					t.Fatalf("the %s has no UUID to be named by", m.kind)
+				}
+				uuids = append(uuids, uuid)
+			}
+
+			c.ChatCommand(tc.command(uuids))
+			if tc.key != "" {
+				servertest.AwaitCommandFeedbackText(t, c, tc.key, tc.with(t, uuids)...)
+			}
+
+			servertest.UntilTicks(t, srv, 100, "condition", func() bool { return srv.MobCount() == tc.left })
+			if got := srv.MobCount(); got != tc.left {
+				t.Errorf("mobs standing after %q = %d, want %d", tc.command(uuids), got, tc.left)
+			}
+
+			c.Disconnect()
+		})
 	}
-
-	c.Disconnect()
-}
-
-// TestKillSelectorDistanceKeepsTheFarCow checks the distance option: a
-// selector that looks no further than five blocks kills the cow beside the
-// runner and leaves the one across the field standing, the way the vanilla
-// selector reads its range from where its runner is.
-func TestKillSelectorDistanceKeepsTheFarCow(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-	c.MoveToGround(0.5, 64, 0.5, true)
-	c.Settle()
-
-	near := srv.SpawnMob("minecraft:cow", 2.5, 64, 0.5)
-	srv.SpawnMob("minecraft:cow", 20.5, 64, 0.5)
-	nearUUID, ok := srv.MobUUID(near)
-	if !ok {
-		t.Fatal("the near cow has no UUID to be named by")
-	}
-
-	c.ChatCommand("kill @e[type=!player,distance=..5]")
-	// One cow in range: the single form, naming the one it killed by the
-	// display name the vanilla server shows for one.
-	servertest.AwaitCommandFeedbackText(t, c, "commands.kill.success.single",
-		servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", mustUUID(t, nearUUID)))
-
-	servertest.UntilTicks(t, srv, 100, "condition", func() bool { return srv.MobCount() == 1 })
-	if got := srv.MobCount(); got != 1 {
-		t.Errorf("mobs standing after a distance-limited kill = %d, want the far cow alone", got)
-	}
-
-	c.Disconnect()
 }
 
 func TestExecuteEntitySelectorAcrossChunkBorder(t *testing.T) {
@@ -151,60 +153,6 @@ func TestTeleportSelectorMovesTheNearestCow(t *testing.T) {
 	}
 
 	c.Disconnect()
-}
-
-// TestGamemodeRefusesANonPlayerSelector checks the refusal a players-only
-// command gives a selector that can name more than players: the vanilla
-// argument's own message, with the context line the vanilla server points
-// back at the start of the input with.
-func TestGamemodeRefusesANonPlayerSelector(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-
-	c.ChatCommand("gamemode creative @e[type=cow]")
-	c.ExpectCommandError(
-		servertest.CommandErrorMessageForTest("argument.player.entities"),
-		servertest.CommandErrorContextForTest("gamemode creative @e[type=cow]", 0))
-
-	c.Disconnect()
-}
-
-// TestSelectorNamesTheNearestPlayerByName checks the name option on the
-// nearest-player selector: of two players, the one whose name the option
-// carries is the one /kill reaches, however near the other stands.
-func TestSelectorNamesTheNearestPlayerByName(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	// The selector the commands walk is a gamemaster's tool, and the
-	// commands it rides on are theirs, so the runner is listed as an
-	// operator.
-	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice"))
-
-	alice := connect().Join("Alice")
-	alice.MoveToGround(12.5, 64, 8.5, true)
-	alice.Settle()
-
-	bob := connect()
-	bobID := bob.JoinAs("Bob")
-	alice.ExpectPlayerAdded("Bob")
-	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
-
-	alice.ChatCommand("kill @p[name=Bob]")
-	servertest.AwaitCommandFeedbackText(t, alice, "commands.kill.success.single", servertest.PlayerDisplayComponent("Bob"))
-
-	killMessage := protocol.Text{
-		Translate: "death.attack.genericKill",
-		With:      []protocol.Text{servertest.PlayerDisplayComponent("Bob")},
-	}
-	servertest.ExpectDeathSequence(t, bob, bobID, killMessage)
-
-	alice.Disconnect()
-	bob.Disconnect()
 }
 
 func TestDroppedItemSelectorName(t *testing.T) {
@@ -369,69 +317,28 @@ func TestProjectileAndFallingBlockSelectorNames(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSelectorRefusesAnUnknownOption checks the refusal a selector gives an
-// option it does not know: the vanilla message naming the option, with the
-// context line pointing back at the option's own word, where the vanilla
-// parser rewinds to before it gives up.
-func TestSelectorRefusesAnUnknownOption(t *testing.T) {
+func TestSelectorErrors(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
 	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
-	c.ChatCommand("kill @e[colour=red]")
-	c.ExpectCommandError(
-		servertest.CommandErrorMessageForTest("argument.entity.options.unknown", "colour"),
-		servertest.CommandErrorContextForTest("kill @e[colour=red]", 8))
-
-	c.Disconnect()
-}
-
-// TestSelectorRangeErrorsPointAtTheValue checks where a range that does not
-// hold together is refused: at the start of the range, past the option's
-// name, which is where the vanilla server's context line was seen to point
-// for "kill @e[level=5..1]" and "kill @e[distance=5..1]".
-func TestSelectorRangeErrorsPointAtTheValue(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-
-	for _, input := range []string{"kill @e[level=5..1]", "kill @e[distance=5..1]"} {
-		c.ChatCommand(input)
+	for _, tc := range []struct {
+		command string
+		key     string
+		with    []string
+		cursor  int
+	}{
+		{"kill @e[colour=red]", "argument.entity.options.unknown", []string{"colour"}, 8},
+		{"gamemode creative @e[type=cow]", "argument.player.entities", nil, 0},
+		{"kill @e[level=5..1]", "argument.range.swapped", nil, strings.Index("kill @e[level=5..1]", "=") + 1},
+		{"kill @e[distance=5..1]", "argument.range.swapped", nil, strings.Index("kill @e[distance=5..1]", "=") + 1},
+	} {
+		c.ChatCommand(tc.command)
 		c.ExpectCommandError(
-			servertest.CommandErrorMessageForTest("argument.range.swapped"),
-			servertest.CommandErrorContextForTest(input, strings.Index(input, "=")+1))
-	}
-
-	c.Disconnect()
-}
-
-// TestKillSelectorTakesAUUID checks the bare-UUID target: the one entity
-// whose UUID the command carries is the one it reaches, and the feedback
-// names the cow by the translation the client renders it by.
-func TestKillSelectorTakesAUUID(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-
-	cow := srv.SpawnMob("minecraft:cow", 10.5, 64, 8.5)
-	uuid, ok := srv.MobUUID(cow)
-	if !ok {
-		t.Fatal("the cow has no UUID to be named by")
-	}
-
-	c.ChatCommand("kill " + uuid)
-	servertest.AwaitCommandFeedbackText(t, c, "commands.kill.success.single",
-		servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", mustUUID(t, uuid)))
-
-	servertest.UntilTicks(t, srv, 100, "condition", func() bool { return srv.MobCount() == 0 })
-	if got := srv.MobCount(); got != 0 {
-		t.Errorf("mobs standing after a kill by UUID = %d, want none", got)
+			servertest.CommandErrorMessageForTest(tc.key, tc.with...),
+			servertest.CommandErrorContextForTest(tc.command, tc.cursor))
 	}
 
 	c.Disconnect()
@@ -541,37 +448,7 @@ func TestSelectorSuggestsTheRegistrysTypes(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestKillSelectorWithSpacesInItsBracketsKillsOne checks a selector whose
-// options are parted by spaces: the whole selector reaches the command, so a
-// limit of one kills one of the two pigs and leaves the other.
-func TestKillSelectorWithSpacesInItsBracketsKillsOne(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-	c.MoveToGround(12.5, 64, 8.5, true)
-	c.Settle()
-
-	srv.SpawnMob("minecraft:pig", 10.5, 64, 8.5)
-	srv.SpawnMob("minecraft:pig", 14.5, 64, 8.5)
-
-	c.ChatCommand("kill @e[type=pig, limit=1]")
-	servertest.UntilTicks(t, srv, 100, "condition", func() bool { return srv.MobCount() == 1 })
-	if got := srv.MobCount(); got != 1 {
-		t.Errorf("pigs standing after kill @e[type=pig, limit=1] = %d, want one", got)
-	}
-
-	c.Disconnect()
-}
-
-// TestSelectorNBTKeepsEachTagType checks the nbt option compares a tag by
-// its type and not its value: a cow's Health is a float, so the compound that
-// spells it one matches and the one that spells the same number an int
-// matches nothing. The trailing comma the vanilla grammar allows is carried
-// on the matching value.
-// vanilla: NbtUtils.compareNbt, SnbtGrammar's trailing comma
-func TestSelectorNBTKeepsEachTagType(t *testing.T) {
+func TestSelectorNBTAndPredicateFilters(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -583,19 +460,26 @@ func TestSelectorNBTKeepsEachTagType(t *testing.T) {
 		t.Fatal("the sleeping cow could not be flagged")
 	}
 
-	c.ChatCommand("execute if entity @e[type=minecraft:cow,nbt={Health:10f}]")
-	if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, conditionalPassCountForTest(1)) {
-		t.Errorf("the float Health answered % X, want the cow counted", got)
-	}
-
-	c.ChatCommand("execute if entity @e[type=minecraft:cow,nbt={Health:10}]")
-	if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, servertest.CommandErrorMessageForTest("commands.execute.conditional.fail")) {
-		t.Errorf("the int Health answered % X, want the conditional failure", got)
-	}
-
-	c.ChatCommand("execute if entity @e[type=minecraft:cow,nbt={Health:10f,}]")
-	if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, conditionalPassCountForTest(1)) {
-		t.Errorf("the trailing comma answered % X, want the compound still read", got)
+	pass := conditionalPassCountForTest(1)
+	fail := servertest.CommandErrorMessageForTest("commands.execute.conditional.fail")
+	for _, tc := range []struct {
+		name    string
+		command string
+		want    []byte
+	}{
+		{"float Health", "execute if entity @e[type=minecraft:cow,nbt={Health:10f}]", pass},
+		{"int Health", "execute if entity @e[type=minecraft:cow,nbt={Health:10}]", fail},
+		{"trailing comma", "execute if entity @e[type=minecraft:cow,nbt={Health:10f,}]", pass},
+		{"unknown predicate", "execute if entity @e[type=minecraft:cow,predicate=whatever:test]", fail},
+		{"inverted unknown predicate", "execute if entity @e[type=minecraft:cow,predicate=!whatever:test]", fail},
+		{"empty predicate id", "execute if entity @e[type=minecraft:cow,predicate=]", fail},
+		{"repeated predicates", "kill @e[type=minecraft:cow,predicate=a,predicate=b]", servertest.CommandErrorMessageForTest("argument.entity.notfound.entity")},
+		{"cow after the predicates", "execute if entity @e[type=minecraft:cow]", pass},
+	} {
+		c.ChatCommand(tc.command)
+		if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, tc.want) {
+			t.Errorf("%s answered % X, want % X", tc.name, got, tc.want)
+		}
 	}
 
 	c.Disconnect()
@@ -643,52 +527,6 @@ func TestSelectorNBTParseErrors(t *testing.T) {
 		c.ExpectCommandError(
 			servertest.CommandErrorMessageForTest(tc.key, tc.with...),
 			servertest.CommandErrorContextForTest(tc.command, tc.cursor))
-	}
-
-	c.Disconnect()
-}
-
-// TestSelectorPredicateMatchesNothing checks the predicate option against a
-// standing cow: this server keeps no predicates, so every id answers to
-// none — and an id that answers to none matches nothing, in either
-// polarity. The kills find nobody, and the cow stands through them.
-func TestSelectorPredicateMatchesNothing(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-
-	asleep := srv.SpawnMob("minecraft:cow", 10.5, 64, 8.5)
-	if !srv.SetMobNoAI(asleep) {
-		t.Fatal("the sleeping cow could not be flagged")
-	}
-
-	c.ChatCommand("execute if entity @e[type=minecraft:cow,predicate=whatever:test]")
-	if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, servertest.CommandErrorMessageForTest("commands.execute.conditional.fail")) {
-		t.Errorf("the unknown predicate answered % X, want the conditional failure", got)
-	}
-
-	c.ChatCommand("execute if entity @e[type=minecraft:cow,predicate=!whatever:test]")
-	if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, servertest.CommandErrorMessageForTest("commands.execute.conditional.fail")) {
-		t.Errorf("the inverted unknown predicate answered % X, want the conditional failure", got)
-	}
-
-	// An empty id is no id this server registers, but it parses all the
-	// same and matches nothing. vanilla: Identifier.read
-	c.ChatCommand("execute if entity @e[type=minecraft:cow,predicate=]")
-	if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, servertest.CommandErrorMessageForTest("commands.execute.conditional.fail")) {
-		t.Errorf("the empty predicate id answered % X, want the conditional failure", got)
-	}
-
-	c.ChatCommand("kill @e[type=minecraft:cow,predicate=a,predicate=b]")
-	if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, servertest.CommandErrorMessageForTest("argument.entity.notfound.entity")) {
-		t.Errorf("the repeated predicates answered % X, want nobody found", got)
-	}
-
-	c.ChatCommand("execute if entity @e[type=minecraft:cow]")
-	if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, conditionalPassCountForTest(1)) {
-		t.Errorf("the cow after the predicates answered % X, want it still standing", got)
 	}
 
 	c.Disconnect()

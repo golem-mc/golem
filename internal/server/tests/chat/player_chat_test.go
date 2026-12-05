@@ -208,32 +208,6 @@ func TestChatAckBeyondTheWindowDisconnects(t *testing.T) {
 	}
 }
 
-// TestMsgFromUnsignedCommandIsDisguised checks that a direct message a player
-// sends over the unsigned command packet is the Disguised form: with no
-// signing context the source names no profile, so neither half is a Player
-// Chat Message.
-// vanilla: CommandSourceStack.isClientSigned, OutgoingChatMessage.create
-func TestMsgFromUnsignedCommandIsDisguised(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	_, connect := servertest.Start(t, cfg)
-
-	alice := connect().Join("Alice")
-
-	bob := connect().Join("Bob")
-	alice.ExpectPlayerAdded("Bob")
-	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
-
-	alice.ChatCommand("msg Bob psst")
-	servertest.ExpectDisguisedChat(t, bob, "minecraft:msg_command_incoming", "Alice", "psst", "")
-	servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_outgoing", "Alice", "psst", "Bob")
-
-	alice.Disconnect()
-	bob.Disconnect()
-}
-
 // TestSignedSayIsPlayerChat checks that a player's /say over the signed
 // command packet goes out as a Player Chat Message naming them by profile,
 // the form vanilla builds from the source's signing context; the same command

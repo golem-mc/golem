@@ -75,54 +75,49 @@ func TestBedClickAtNightPutsTheBodyInTheBed(t *testing.T) {
 	}
 }
 
-// TestBedClickByDayTellsTheSleeperTheSunIsUp clicks a bed at noon and checks
-// the refusal: the no-sleep message, nobody asleep and no occupancy.
-func TestBedClickByDayTellsTheSleeperTheSunIsUp(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.NoTimeSync)
-
-	servertest.StandSleepBed(t, srv)
-	srv.SetPaused(true)
-	srv.SetDayTime(testNoon)
-	c.MoveTo(6.5, 64, 0.5, 0, 0)
-	c.Settle()
-	c.UseBlock(sleepBedHeadX, sleepBedHeadY, sleepBedHeadZ)
-
-	// The spawn the click set even though the sleep is refused, then the
-	// refusal itself.
-	c.ExpectSystemChat("block.minecraft.set_spawn", false)
-	c.ExpectSystemChat("block.minecraft.bed.no_sleep", true)
-	if srv.Sleeping("Actor") {
-		t.Error("a day click put the player to sleep")
+func TestBedClickIsRefused(t *testing.T) {
+	tests := []struct {
+		name  string
+		start func(t *testing.T) (*server.Server, *servertest.Client)
+		set   func(t *testing.T, srv *server.Server)
+		key   string
+		fail  string
+	}{
+		{"by day", func(t *testing.T) (*server.Server, *servertest.Client) {
+			return servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.NoTimeSync)
+		}, func(t *testing.T, srv *server.Server) {
+			servertest.StandSleepBed(t, srv)
+			srv.SetPaused(true)
+			srv.SetDayTime(testNoon)
+		}, "block.minecraft.bed.no_sleep", "a day click put the player to sleep"},
+		{"monster by the bed", func(t *testing.T) (*server.Server, *servertest.Client) {
+			srv, c := servertest.Dial(t, servertest.SurvivalConfig(), servertest.NoTimeSync)
+			srv.StopTick()
+			c.Join("Actor")
+			return srv, c
+		}, func(t *testing.T, srv *server.Server) {
+			servertest.StandSleepBed(t, srv)
+			servertest.SetNight(t, srv)
+			srv.SpawnMob("minecraft:zombie", 7.5, 64, 2.5)
+		}, "block.minecraft.bed.not_safe", "a monster by the bed did not keep the sleeper up"},
 	}
-	servertest.ExpectBlockNamed(t, srv, sleepBedHeadX, sleepBedHeadY, sleepBedHeadZ, "minecraft:red_bed", map[string]string{"occupied": "false"})
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := tt.start(t)
+			tt.set(t, srv)
+			c.MoveTo(6.5, 64, 0.5, 0, 0)
+			c.Settle()
+			c.UseBlock(sleepBedHeadX, sleepBedHeadY, sleepBedHeadZ)
 
-// TestAMonsterByTheBedKeepsTheSleeperUp plants a zombie beside the bed and
-// checks the night click is refused with the not-safe message. The main loop
-// is stopped so the zombie's own mind cannot act between the spawn and the
-// click.
-func TestAMonsterByTheBedKeepsTheSleeperUp(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Dial(t, servertest.SurvivalConfig(), servertest.NoTimeSync)
-	srv.StopTick()
-	c.Join("Actor")
-
-	servertest.StandSleepBed(t, srv)
-	servertest.SetNight(t, srv)
-	srv.SpawnMob("minecraft:zombie", 7.5, 64, 2.5)
-	c.MoveTo(6.5, 64, 0.5, 0, 0)
-	c.Settle()
-	c.UseBlock(sleepBedHeadX, sleepBedHeadY, sleepBedHeadZ)
-
-	// The spawn the click set even though the sleep is refused, then the
-	// refusal itself.
-	c.ExpectSystemChat("block.minecraft.set_spawn", false)
-	c.ExpectSystemChat("block.minecraft.bed.not_safe", true)
-	if srv.Sleeping("Actor") {
-		t.Error("a monster by the bed did not keep the sleeper up")
+			c.ExpectSystemChat("block.minecraft.set_spawn", false)
+			c.ExpectSystemChat(tt.key, true)
+			if srv.Sleeping("Actor") {
+				t.Error(tt.fail)
+			}
+			servertest.ExpectBlockNamed(t, srv, sleepBedHeadX, sleepBedHeadY, sleepBedHeadZ, "minecraft:red_bed", map[string]string{"occupied": "false"})
+		})
 	}
-	servertest.ExpectBlockNamed(t, srv, sleepBedHeadX, sleepBedHeadY, sleepBedHeadZ, "minecraft:red_bed", map[string]string{"occupied": "false"})
 }
 
 // TestLeaveBedStandsTheSleeperUp sends the leave-bed command and checks the

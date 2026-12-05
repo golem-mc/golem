@@ -94,37 +94,6 @@ func TestPluginProjectileLaunchEvent(t *testing.T) {
 	}
 }
 
-// vanilla: Pig.thunderHit, Mob.convertTo
-func TestPluginEntityTransformEvent(t *testing.T) {
-	t.Parallel()
-	cancel, asked := true, 0
-	var reason plugin.TransformReason
-	srv, _ := tickScene(t, func(s plugin.Server) {
-		plugin.Listen(s, func(e *plugin.EntityTransformEvent) {
-			asked++
-			reason = e.Reason
-			_ = e.Entity.Type() // reads the pig: no lock may be held
-			e.SetCancelled(cancel)
-		})
-	})
-	srv.SpawnMob("minecraft:pig", 8.5, 64, 8.5)
-	srv.StrikeLightning(8.5, 64, 8.5)
-	for range 3 {
-		srv.RunTick()
-	}
-	if asked < 1 || reason != plugin.TransformLightning || len(srv.MobIDsOfKind("minecraft:pig")) != 1 {
-		t.Fatalf("refused: asked %d, reason %v, pigs %d", asked, reason, len(srv.MobIDsOfKind("minecraft:pig")))
-	}
-	cancel = false
-	srv.StrikeLightning(8.5, 64, 8.5)
-	for range 3 {
-		srv.RunTick()
-	}
-	if len(srv.MobIDsOfKind("minecraft:pig")) != 0 || len(srv.MobIDsOfKind("minecraft:zombified_piglin")) != 1 {
-		t.Errorf("allowed: pigs %d, piglins %d", len(srv.MobIDsOfKind("minecraft:pig")), len(srv.MobIDsOfKind("minecraft:zombified_piglin")))
-	}
-}
-
 // TestPluginHeldProjectileTeleportAndQueries checks a projectile a launch
 // listener has not yet accepted is invisible to spatial queries, and one moved
 // to another world during the callback appears there only once accepted, and

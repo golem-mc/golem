@@ -4,85 +4,67 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.interact, Leashable.dropLeash
 func TestPluginPlayerLeashEntityEvent(t *testing.T) {
 	t.Parallel()
-	asked, cancel := 0, true
-	var last *plugin.PlayerLeashEntityEvent
-	srv, _, c := blockScene(t, "minecraft:lead", false, func(s plugin.Server) {
-		plugin.Listen(s, func(e *plugin.PlayerLeashEntityEvent) {
-			asked++
-			last = e
-			if e.Entity.Type() != registry.EntityTypeCow || e.Holder.ID() != e.Player.ID() {
-				t.Errorf("entity %v holder %v", e.Entity.Type(), e.Holder)
+	for _, tc := range []struct {
+		name   string
+		kind   registry.EntityType
+		spawn  func(srv *server.Server, c *servertest.Client) int32
+		holder func(srv *server.Server, id int32) (int32, bool)
+	}{
+		{"cow", registry.EntityTypeCow, func(srv *server.Server, c *servertest.Client) int32 {
+			cow := srv.SpawnMob("minecraft:cow", 1.5, 64, 1.5)
+			c.ExpectMobSpawn(protocol.EntityTypeCow)
+			return cow
+		}, (*server.Server).MobLeashHolder},
+		{"boat", registry.EntityTypeOakBoat, func(srv *server.Server, c *servertest.Client) int32 {
+			boat := srv.SpawnBoat(1.5, 64, 1.5, "minecraft:oak_boat")
+			c.Settle()
+			return boat
+		}, (*server.Server).BoatLeashHolder},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			asked, cancel := 0, true
+			var last *plugin.PlayerLeashEntityEvent
+			srv, _, c := blockScene(t, "minecraft:lead", false, func(s plugin.Server) {
+				plugin.Listen(s, func(e *plugin.PlayerLeashEntityEvent) {
+					asked++
+					last = e
+					if e.Entity.Type() != tc.kind || e.Holder.ID() != e.Player.ID() {
+						t.Errorf("entity %v holder %v", e.Entity.Type(), e.Holder)
+					}
+					e.SetCancelled(cancel)
+				})
+			})
+			id := tc.spawn(srv, c)
+			c.UseOn(id)
+			fired(t, srv, c, "leash event", &asked, 1)
+			if holder, ok := tc.holder(srv, id); ok && holder != 0 {
+				t.Fatalf("a cancelled leash tied the %s to %d", tc.name, holder)
 			}
-			e.SetCancelled(cancel)
-		})
-	})
-	cow := srv.SpawnMob("minecraft:cow", 1.5, 64, 1.5)
-	c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.UseOn(cow)
-	fired(t, srv, c, "leash event", &asked, 1)
-	if holder, ok := srv.MobLeashHolder(cow); ok && holder != 0 {
-		t.Fatalf("a cancelled leash tied the cow to %d", holder)
-	}
-	if got := srv.InventorySlot("Miner", player.HotbarSlot); got.Count != 1 {
-		t.Fatalf("the cancelled leash spent the lead: %d left", got.Count)
-	}
-	cancel = false
-	c.UseOn(cow)
-	fired(t, srv, c, "leash event", &asked, 2)
-	if holder, ok := srv.MobLeashHolder(cow); !ok || holder != c.PlayerEntityID || last.Unleash {
-		t.Fatalf("an allowed leash: holder %d, unleash %v", holder, last.Unleash)
-	}
-	c.UseOn(cow)
-	fired(t, srv, c, "unleash event", &asked, 3)
-	if !last.Unleash {
-		t.Error("taking the lead off was not an Unleash")
-	}
-}
-
-// vanilla: AbstractBoat.interact, Entity.interact
-func TestPluginPlayerLeashBoat(t *testing.T) {
-	t.Parallel()
-	asked, cancel := 0, true
-	var last *plugin.PlayerLeashEntityEvent
-	srv, _, c := blockScene(t, "minecraft:lead", false, func(s plugin.Server) {
-		plugin.Listen(s, func(e *plugin.PlayerLeashEntityEvent) {
-			asked++
-			last = e
-			if e.Entity.Type() != registry.EntityTypeOakBoat || e.Holder.ID() != e.Player.ID() {
-				t.Errorf("entity %v holder %v", e.Entity.Type(), e.Holder)
+			if got := srv.InventorySlot("Miner", player.HotbarSlot); got.Count != 1 {
+				t.Fatalf("the cancelled leash spent the lead: %d left", got.Count)
 			}
-			e.SetCancelled(cancel)
+			cancel = false
+			c.UseOn(id)
+			fired(t, srv, c, "leash event", &asked, 2)
+			if holder, ok := tc.holder(srv, id); !ok || holder != c.PlayerEntityID || last.Unleash {
+				t.Fatalf("an allowed leash: holder %d, unleash %v", holder, last.Unleash)
+			}
+			c.UseOn(id)
+			fired(t, srv, c, "unleash event", &asked, 3)
+			if !last.Unleash {
+				t.Error("taking the lead off was not an Unleash")
+			}
 		})
-	})
-	boat := srv.SpawnBoat(1.5, 64, 1.5, "minecraft:oak_boat")
-	c.Settle()
-	c.UseOn(boat)
-	fired(t, srv, c, "boat leash cancel", &asked, 1)
-	if holder, ok := srv.BoatLeashHolder(boat); ok && holder != 0 {
-		t.Fatalf("cancelled boat leash tied boat to %d", holder)
-	}
-	if got := srv.InventorySlot("Miner", player.HotbarSlot); got.Count != 1 {
-		t.Fatalf("cancelled boat leash spent the lead: %d left", got.Count)
-	}
-	cancel = false
-	c.UseOn(boat)
-	fired(t, srv, c, "boat leash allow", &asked, 2)
-	if holder, ok := srv.BoatLeashHolder(boat); !ok || holder != c.PlayerEntityID || last.Unleash {
-		t.Fatalf("allowed boat leash: holder %d, unleash %v", holder, last.Unleash)
-	}
-	c.UseOn(boat)
-	fired(t, srv, c, "boat unleash", &asked, 3)
-	if !last.Unleash {
-		t.Error("taking the boat lead off was not an Unleash")
 	}
 }
 

@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"bytes"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
 
@@ -49,52 +48,6 @@ func TestCloneCopiesARegionToItsDestination(t *testing.T) {
 	// copies, counts every cell once more.
 	c.ChatCommand("clone 20 70 20 21 70 20 40 70 40")
 	expectCloneFeedback(t, c, 2)
-	c.Disconnect()
-}
-
-// TestCloneRefusesWhatTheVanillaServerRefuses checks the refusals a clone
-// answers with before anything is written: a destination that overlaps its
-// source under the normal mode, a region over the cap, and a corner whose
-// chunk is not loaded; and the refusal a masked clone that copied nothing
-// answers with.
-func TestCloneRefusesWhatTheVanillaServerRefuses(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	cfg.GameMode = "creative"
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-
-	// A destination that overlaps the source is refused unless the mode
-	// allows it - force and move both do - whatever the region holds.
-	c.ChatCommand("clone 10 70 10 11 70 10 10 70 10")
-	servertest.AwaitCommandFailure(t, c, "commands.clone.overlap")
-
-	// Thirty-three cubed is over the cap of 32768, and the refusal names
-	// both the cap and the area, the area as a long.
-	limit, area := int64(32768), int64(35937)
-	c.ChatCommand("clone 0 80 0 32 112 32 60 80 60")
-	var toobig protocol.Buffer
-	toobig.PutText(protocol.Text{Color: protocol.ColorRed, Extra: []protocol.Text{{
-		Translate: "commands.clone.toobig",
-		With:      []protocol.Text{{Number: &limit}, {Long: &area}},
-	}}})
-	toobig.PutBool(false)
-	if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got, toobig.Bytes()) {
-		t.Errorf("too-large clone error = % X, want % X", got, toobig.Bytes())
-	}
-
-	// A corner whose chunk is not loaded is a bare red refusal, and nothing
-	// is cloned from the loaded side.
-	c.ChatCommand("clone 2000 64 2000 2001 64 2001 0 70 0")
-	servertest.AwaitCommandFailure(t, c, "argument.pos.unloaded")
-	if got := srv.BlockAt(0, 70, 0); got != 0 {
-		t.Errorf("block at the loaded destination = %d, want air", got)
-	}
-
-	// A masked clone of an all-air region copies nothing and is refused.
-	c.ChatCommand("clone 10 90 10 11 91 11 30 90 30 masked")
-	servertest.AwaitCommandFailure(t, c, "commands.clone.failed")
 	c.Disconnect()
 }
 
