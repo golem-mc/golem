@@ -487,7 +487,7 @@ func (c *Client) ReadSwapAnswer(standID int32, slotOnStand int32) (slot int16, h
 var swapBackground = Background.With(
 	protocol.IDPlaySetHealth, protocol.IDPlayUpdateAttributes, protocol.IDPlaySystemChat,
 	protocol.IDPlayBlockUpdate, protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation,
-	protocol.IDPlaySoundEffect)
+	protocol.IDPlaySoundEffect, protocol.IDPlayTeleportEntity)
 
 // MetaEntry is one field of a Set Entity Metadata packet, as the reader saw
 // it: which field, of which type, and the value read out of it.
