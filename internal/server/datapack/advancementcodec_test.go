@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,6 +37,22 @@ func TestDecodeAdvancementMatchesTheGeneratedTree(t *testing.T) {
 			d := *got.Display
 			d.IconStack = nil
 			got.Display = &d
+		}
+		locations := func(a registry.Advancement) (out []string) {
+			for _, c := range a.Criteria {
+				out = append(out, canon(reflect.ValueOf(c.Location)))
+			}
+			return out
+		}
+		if !slices.Equal(locations(got), locations(want)) {
+			t.Errorf("%s decoded locations %v, want %v", want.ID, locations(got), locations(want))
+		}
+		got.Criteria, want.Criteria = slices.Clone(got.Criteria), slices.Clone(want.Criteria)
+		for i := range got.Criteria {
+			got.Criteria[i].Location = nil
+		}
+		for i := range want.Criteria {
+			want.Criteria[i].Location = nil
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s decoded as\n%+v\nwant\n%+v", want.ID, got, want)

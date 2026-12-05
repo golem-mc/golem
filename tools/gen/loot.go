@@ -357,7 +357,6 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 	return "LootEntityPredicate{" + strings.Join(fields, ", ") + "}"
 }
 
-// locationFields reads a location predicate as the fields of a LootLocationCheck.
 func (r *lootReader) locationFields(location obj, where string) string {
 	if !keysWithin(location, "dimension", "position", "block", "biomes", "structures", "smokey") {
 		fail("%s: location predicate %v is one the reading does not know", where, map[string]any(location))

@@ -64,7 +64,7 @@ type AdvancementCriterion struct {
 	Potions                   []int32
 	// From and To are a changed_dimension criterion's dimensions; empty matches any.
 	From, To string
-	// Location is the loot conditions over the position of a placed_block, item_used_on_block, allay_drop_item_on_block, default_block_use, any_block_use or enter_block criterion, all of which must hold.
+	// Location is the loot conditions over the block position that a criterion tests.
 	Location []LootCondition
 	// Effects names the effects an effects_changed criterion wants the player to have all of.
 	Effects []string

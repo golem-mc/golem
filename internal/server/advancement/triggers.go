@@ -365,7 +365,6 @@ func (p *Progress) BredAnimals(subj *Subjects, at time.Time) bool {
 	return p.triggerWith(TriggerBredAnimals, at, subj, func(*registry.AdvancementCriterion) bool { return true })
 }
 
-// Place is the loot context of a trigger's block position, built only if a criterion tests it.
 type Place func() (*rules.LootContext, rules.LootRand)
 
 func (at Place) holds(conds []registry.LootCondition) bool {
