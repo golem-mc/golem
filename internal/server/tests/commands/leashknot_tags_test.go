@@ -27,6 +27,19 @@ func TestSummonedLeashKnotKeepsTagsAndSilent(t *testing.T) {
 		t.Errorf("Silent read %q, want 1b", silent)
 	}
 
+	srv.RunLine(`data merge entity @e[tag=k,limit=1] {CustomName:"mm",Invulnerable:0b,Silent:0b,Tags:["k","x"],Air:77s}`)
+	for path, want := range map[string]string{"CustomName": `"mm"`, "Invulnerable": "0b", "Air": "77s", "Tags": `["x", "k"]`} {
+		got := ""
+		for _, text := range srv.RunLine("data get entity @e[tag=x,limit=1] " + path) {
+			if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
+				got = text.With[1].Plain()
+			}
+		}
+		if got != want {
+			t.Errorf("merged %s read %q, want %s", path, got, want)
+		}
+	}
+
 	killed := false
 	for _, text := range srv.RunLine("kill @e[tag=k]") {
 		if text.Translate == "commands.kill.success.single" {

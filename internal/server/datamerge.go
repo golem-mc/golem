@@ -124,6 +124,15 @@ func (b *paintingEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
 	})
 }
 
+func (b *knotEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
+	mergeData(e.srv, &knotTracker, b, func() []byte {
+		before := knotMetadataStateOf(b)
+		applyKnotTag(b, data)
+		e.renameTo(b.custom.tag())
+		return knotMetadataTable(b, &before)
+	})
+}
+
 func (b *fallingEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
 	mergeFields(e.srv, &fallingTracker, b, fallingFields, func() { applyFallingTag(b, data) })
 }

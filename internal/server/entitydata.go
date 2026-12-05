@@ -1006,6 +1006,14 @@ func applyPaintingTag(p *paintingEntity, compound nbt.Compound) {
 	hangingChanged()
 }
 
+func applyKnotTag(k *knotEntity, compound nbt.Compound) {
+	k.entityCounters = entityCountersOf(compound)
+	k.invulnerable = nbt.BoolField(compound, "Invulnerable")
+	k.custom = customNameOfTag(compound)
+	k.look = entityLookOf(compound)
+	k.tags.Reset(tagsOfTag(compound))
+}
+
 func frameTag(f *frameEntity) *nbt.OrderedCompound {
 	id := frameEntityID
 	if f.glow {
