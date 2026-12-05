@@ -1,8 +1,6 @@
 package plugin
 
-// BlockBreakEvent fires when a player breaks a block, before it is
-// removed; Drops and Experience may be turned off or changed. Bukkit:
-// BlockBreakEvent
+// BlockBreakEvent fires when a player breaks a block, before it is removed.
 type BlockBreakEvent struct {
 	Cancellable
 	Player     Player
@@ -12,8 +10,7 @@ type BlockBreakEvent struct {
 	Experience int
 }
 
-// BlockDropItemEvent fires with the items a broken block drops, before
-// they spawn; Items may be changed. Bukkit: BlockDropItemEvent
+// BlockDropItemEvent fires with the items a broken block drops, before they spawn.
 type BlockDropItemEvent struct {
 	Cancellable
 	Player Player
@@ -22,8 +19,7 @@ type BlockDropItemEvent struct {
 	Items  []ItemStack
 }
 
-// BlockDamageEvent fires when a player starts breaking a block; InstaBreak
-// may be set. Bukkit: BlockDamageEvent
+// BlockDamageEvent fires when a player starts breaking a block; InstaBreak may be set.
 type BlockDamageEvent struct {
 	Cancellable
 	Player     Player
@@ -39,11 +35,7 @@ type BlockDamageAbortEvent struct {
 	Block  Block
 }
 
-// BlockPlaceEvent fires when a player places a block, with the state it will
-// have and before the world is written; cancelling places and spends nothing
-// and resends the cells to the player.
-// Blocks lists every position a multi-block placement (a bed, a door)
-// sets. Bukkit: BlockPlaceEvent, BlockMultiPlaceEvent
+// BlockPlaceEvent fires when a player places a block.
 type BlockPlaceEvent struct {
 	Cancellable
 	Player   Player
@@ -57,7 +49,6 @@ type BlockPlaceEvent struct {
 }
 
 // SignChangeEvent fires when a player edits a sign; Lines may be changed.
-// Bukkit: SignChangeEvent
 type SignChangeEvent struct {
 	Cancellable
 	Player Player
@@ -66,7 +57,7 @@ type SignChangeEvent struct {
 	Lines  [4]Text
 }
 
-// BlockBurnEvent fires when fire destroys a block. Bukkit: BlockBurnEvent
+// BlockBurnEvent fires when fire destroys a block.
 type BlockBurnEvent struct {
 	Cancellable
 	Block Block
@@ -74,16 +65,14 @@ type BlockBurnEvent struct {
 	Fire *Block
 }
 
-// BlockIgniteEvent fires when a block is set on fire. Bukkit:
-// BlockIgniteEvent
+// BlockIgniteEvent fires when a block is set on fire.
 type BlockIgniteEvent struct {
 	Cancellable
 	Block  Block
 	Cause  IgniteCause
 	Player Player // nil when no player lit it
 	Entity Entity // the igniting entity, if any
-	// Source is the fire that spread or the lava that set this one; nil
-	// for another cause. Bukkit: getIgnitingBlock
+	// Source is the fire that spread or the lava that set this one; nil for another cause.
 	Source *Block
 }
 
@@ -101,8 +90,7 @@ const (
 	IgniteEnderCrystal
 )
 
-// BlockSpreadEvent fires when a block spreads to another: fire, grass,
-// mycelium, vines, mushrooms, sculk, bamboo. Bukkit: BlockSpreadEvent
+// BlockSpreadEvent fires when a block spreads to another.
 type BlockSpreadEvent struct {
 	Cancellable
 	Block    Block
@@ -110,8 +98,7 @@ type BlockSpreadEvent struct {
 	NewState BlockState
 }
 
-// BlockFormEvent fires when a block forms by itself: snow, ice, concrete,
-// cobblestone, obsidian, frosted ice. Bukkit: BlockFormEvent
+// BlockFormEvent fires when a block forms by itself.
 type BlockFormEvent struct {
 	Cancellable
 	Block    Block
@@ -120,24 +107,21 @@ type BlockFormEvent struct {
 	Entity Entity
 }
 
-// BlockFadeEvent fires when a block fades: ice or snow melting, coral
-// dying, fire burning out, farmland drying. Bukkit: BlockFadeEvent
+// BlockFadeEvent fires when a block fades.
 type BlockFadeEvent struct {
 	Cancellable
 	Block    Block
 	NewState BlockState
 }
 
-// BlockGrowEvent fires when a crop, sapling stage, cactus, sugar cane or
-// another plant grows; NewState may be changed. Bukkit: BlockGrowEvent
+// BlockGrowEvent fires when a crop, sapling stage, cactus, sugar cane or another plant grows.
 type BlockGrowEvent struct {
 	Cancellable
 	Block    Block
 	NewState BlockState
 }
 
-// BlockFertilizeEvent fires when bone meal is used on a block; Blocks are
-// the changes it makes. Bukkit: BlockFertilizeEvent
+// BlockFertilizeEvent fires when bone meal is used on a block; Blocks are the changes it makes.
 type BlockFertilizeEvent struct {
 	Cancellable
 	Player Player // nil for a dispenser
@@ -151,8 +135,7 @@ type BlockChange struct {
 	State BlockState
 }
 
-// StructureGrowEvent fires when a sapling or mushroom grows into a tree or
-// huge mushroom; Blocks may be changed. Bukkit: StructureGrowEvent
+// StructureGrowEvent fires when a sapling or mushroom grows into a tree or huge mushroom.
 type StructureGrowEvent struct {
 	Cancellable
 	World  World
@@ -161,8 +144,7 @@ type StructureGrowEvent struct {
 	Blocks []BlockChange
 }
 
-// BlockFromToEvent fires when water or lava flows into a block, and when a
-// dragon egg teleports. Bukkit: BlockFromToEvent
+// BlockFromToEvent fires when water or lava flows into a block, and when a dragon egg teleports.
 type BlockFromToEvent struct {
 	Cancellable
 	From Block
@@ -170,9 +152,7 @@ type BlockFromToEvent struct {
 	Face BlockFace
 }
 
-// BlockPhysicsEvent fires for every neighbour update a block receives:
-// thousands a tick in a busy world, so a listener must be cheap.
-// Cancelling stops the block reacting. Bukkit: BlockPhysicsEvent
+// BlockPhysicsEvent fires for every neighbour update a block receives.
 type BlockPhysicsEvent struct {
 	Cancellable
 	Block  Block
@@ -180,16 +160,14 @@ type BlockPhysicsEvent struct {
 	State  BlockState
 }
 
-// BlockRedstoneEvent fires when a block's redstone power changes; New may
-// be changed. Bukkit: BlockRedstoneEvent
+// BlockRedstoneEvent fires when a block's redstone power changes; New may be changed.
 type BlockRedstoneEvent struct {
 	Base
 	Block    Block
 	Old, New int
 }
 
-// BlockPistonEvent fires before a piston extends or retracts; Blocks are those
-// it moves. Bukkit: BlockPistonExtendEvent, BlockPistonRetractEvent
+// BlockPistonEvent fires before a piston extends or retracts; Blocks are those it moves.
 type BlockPistonEvent struct {
 	Cancellable
 	Piston    Block
@@ -198,11 +176,7 @@ type BlockPistonEvent struct {
 	Blocks    []Block
 }
 
-// BlockDispenseEvent fires when a dispenser or dropper fires; Item and
-// Velocity may be changed. Cancelling returns the item to its slot. Velocity
-// aims a launched projectile; a plain item drop keeps its own motion. Target
-// is the player, mob or armor stand an equipment piece goes onto, nil for any
-// other dispense. Bukkit: BlockDispenseEvent, BlockDispenseArmorEvent
+// BlockDispenseEvent fires when a dispenser or dropper fires; Item and Velocity may be changed.
 type BlockDispenseEvent struct {
 	Cancellable
 	Block    Block
@@ -211,9 +185,7 @@ type BlockDispenseEvent struct {
 	Target   LivingEntity
 }
 
-// BlockExplodeEvent fires when a block explodes (a bed or respawn anchor
-// in the wrong dimension); Blocks may be trimmed, Yield is the share
-// dropped. Bukkit: BlockExplodeEvent
+// BlockExplodeEvent fires when a block explodes.
 type BlockExplodeEvent struct {
 	Cancellable
 	Block  Block
@@ -222,14 +194,13 @@ type BlockExplodeEvent struct {
 	Yield  float32
 }
 
-// LeavesDecayEvent fires when leaves decay. Bukkit: LeavesDecayEvent
+// LeavesDecayEvent fires when leaves decay.
 type LeavesDecayEvent struct {
 	Cancellable
 	Block Block
 }
 
-// NotePlayEvent fires when a note block plays; the note and instrument
-// may be changed. Bukkit: NotePlayEvent
+// NotePlayEvent fires when a note block plays; the note and instrument may be changed.
 type NotePlayEvent struct {
 	Cancellable
 	Block      Block
@@ -237,8 +208,7 @@ type NotePlayEvent struct {
 	Note       int
 }
 
-// BlockCookEvent fires when a furnace, smoker, blast furnace or campfire
-// finishes an item; Result may be changed. Bukkit: BlockCookEvent
+// BlockCookEvent fires when a furnace, smoker, blast furnace or campfire finishes an item.
 type BlockCookEvent struct {
 	Cancellable
 	Block  Block
@@ -246,8 +216,7 @@ type BlockCookEvent struct {
 	Result ItemStack
 }
 
-// FurnaceBurnEvent fires when a furnace consumes fuel; BurnTime may be
-// changed. Bukkit: FurnaceBurnEvent
+// FurnaceBurnEvent fires when a furnace consumes fuel; BurnTime may be changed.
 type FurnaceBurnEvent struct {
 	Cancellable
 	Block    Block
@@ -256,15 +225,13 @@ type FurnaceBurnEvent struct {
 }
 
 // BrewEvent fires when a brewing stand finishes; Results may be changed.
-// Bukkit: BrewEvent
 type BrewEvent struct {
 	Cancellable
 	Block   Block
 	Results [3]ItemStack
 }
 
-// CauldronLevelChangeEvent fires when a cauldron's contents change. Bukkit:
-// CauldronLevelChangeEvent
+// CauldronLevelChangeEvent fires when a cauldron's contents change.
 type CauldronLevelChangeEvent struct {
 	Cancellable
 	Block    Block
@@ -272,22 +239,21 @@ type CauldronLevelChangeEvent struct {
 	NewState BlockState
 }
 
-// TNTPrimeEvent fires when TNT is lit. Bukkit: TNTPrimeEvent
+// TNTPrimeEvent fires when TNT is lit.
 type TNTPrimeEvent struct {
 	Cancellable
 	Block  Block
 	Entity Entity // what lit it, if anything
 }
 
-// SpongeAbsorbEvent fires when a sponge soaks up water; Blocks may be
-// trimmed. Bukkit: SpongeAbsorbEvent
+// SpongeAbsorbEvent fires when a sponge soaks up water; Blocks may be trimmed.
 type SpongeAbsorbEvent struct {
 	Cancellable
 	Block  Block
 	Blocks []BlockPos
 }
 
-// BellRingEvent fires when a bell rings. Bukkit: BellRingEvent
+// BellRingEvent fires when a bell rings.
 type BellRingEvent struct {
 	Cancellable
 	Block  Block
@@ -295,9 +261,7 @@ type BellRingEvent struct {
 	Entity Entity
 }
 
-// GenericGameEvent fires for a vanilla game event (a step, a block change, an
-// eat) that sculk sensors and wardens hear; Radius may be changed. Bukkit:
-// GenericGameEvent
+// GenericGameEvent fires for a vanilla game event.
 type GenericGameEvent struct {
 	Cancellable
 	Event  Key
@@ -307,9 +271,7 @@ type GenericGameEvent struct {
 	Radius int
 }
 
-// MoistureChangeEvent fires when farmland's moisture changes in a random
-// tick; NewState may be edited and a cancel keeps the moisture. Bukkit:
-// MoistureChangeEvent
+// MoistureChangeEvent fires when farmland's moisture changes in a random tick.
 type MoistureChangeEvent struct {
 	Cancellable
 	Block    Block

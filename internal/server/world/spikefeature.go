@@ -2,8 +2,6 @@ package world
 
 import "math"
 
-// spikeFeature is SpikeFeature with its configured replacement predicates.
-// vanilla: SpikeFeature.place
 func spikeFeature(cfg jobj) featureFn {
 	jonly(cfg, "state", "can_place_on", "can_replace")
 	state := compileBlockState(cfg["state"])

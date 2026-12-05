@@ -1,11 +1,5 @@
 package world
 
-// Regenerate generates the chunk at pos afresh from the world's generator,
-// ignoring what is loaded or saved, writes its biomes into the loaded chunk
-// and returns the block states that differ, for the caller to apply with
-// SetBlocks. biomes is true when a biome cell changed; ok is false, with
-// nothing written, when the chunk is not loaded. Block entities and entities
-// the generator would add are not regenerated.
 func (w *World) Regenerate(pos ChunkPos) (changes []BlockChange, biomes, ok bool) {
 	if !w.ChunkLoaded(pos) {
 		return nil, false, false

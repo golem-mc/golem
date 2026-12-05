@@ -9,8 +9,6 @@ import (
 
 const clayBandCount = 192
 
-// MaterialSystem builds a chunk's surface and ore veins with the dimension's
-// material rule. vanilla: MaterialSystem
 type MaterialSystem struct {
 	rs          *RandomState
 	rule        materialRule
@@ -24,7 +22,6 @@ type MaterialSystem struct {
 	icebergPillar, icebergPillarRoof, icebergSurface    *NoiseStack
 }
 
-// newMaterialSystem is vanilla: MaterialSystem.<init>.
 func newMaterialSystem(rs *RandomState, rule materialRule, defaultMat Material) *MaterialSystem {
 	n := func(name string) *NoiseStack { return rs.Noise("minecraft:" + name) }
 	s := &MaterialSystem{
@@ -38,7 +35,6 @@ func newMaterialSystem(rs *RandomState, rule materialRule, defaultMat Material) 
 	return s
 }
 
-// surfaceDepth is vanilla: MaterialSystem.getSurfaceDepth.
 func (s *MaterialSystem) surfaceDepth(x, z int32, rnd levelgen.RandomSource) int32 {
 	v := float64(s.surface.Get3D(float64(x), 0, float64(z)))
 	s.rs.random.SeedAt(rnd, x, 0, z)
@@ -50,7 +46,6 @@ func (s *MaterialSystem) bandFromNoise(y int32, sample float32) Material {
 	return s.bands[(y+offset+clayBandCount)%clayBandCount]
 }
 
-// generateBands is vanilla: MaterialSystem.generateBands.
 func generateBands(r levelgen.RandomSource) [clayBandCount]Material {
 	var bands [clayBandCount]Material
 	for i := range bands {
@@ -80,7 +75,6 @@ func generateBands(r levelgen.RandomSource) [clayBandCount]Material {
 	return bands
 }
 
-// makeBands is vanilla: MaterialSystem.makeBands.
 func makeBands(r levelgen.RandomSource, bands *[clayBandCount]Material, baseWidth int, m Material) {
 	count := int(r.NextIntN(10)) + 6
 	for range count {
@@ -92,7 +86,6 @@ func makeBands(r levelgen.RandomSource, bands *[clayBandCount]Material, baseWidt
 	}
 }
 
-// surfaceColumn reads and writes one column of a chunk.
 type surfaceColumn struct {
 	chunk      SurfaceChunk
 	x, z       int32
@@ -113,13 +106,8 @@ func (c *surfaceColumn) set(y int32, m Material) {
 	}
 }
 
-// isStone is vanilla: MaterialSystem.isStone.
 func isStone(b ColumnBlock) bool { return b == ColumnDefault || b == ColumnOther }
 
-// BuildSurface runs the material rule over every column of the chunk,
-// replacing the blocks the fill placed. possibleBiomes contains every biome the
-// chunk can sample, including across its borders; nil disables biome pruning.
-// vanilla: MaterialSystem.buildSurface
 func (s *MaterialSystem) BuildSurface(chunk SurfaceChunk, chunkX, chunkZ int32, nc *NoiseChunk, biomes Biomes, possibleBiomes []int) {
 	minBlockX, minBlockZ := chunkX*16, chunkZ*16
 	minY, maxY := chunk.MinY(), chunk.MaxY()
@@ -129,7 +117,6 @@ func (s *MaterialSystem) BuildSurface(chunk SurfaceChunk, chunkX, chunkZ int32, 
 	defer ctx.close()
 	rule := s.rule(ctx)
 	eroded, frozen, deepFrozen := biomes.Index("eroded_badlands"), biomes.Index("frozen_ocean"), biomes.Index("deep_frozen_ocean")
-	// A nil set means unknown, so the top biome is always read.
 	sampleTop := possibleBiomes == nil
 	for _, b := range []int{eroded, frozen, deepFrozen} {
 		if b >= 0 && slices.Contains(possibleBiomes, b) {
@@ -155,8 +142,6 @@ func (s *MaterialSystem) BuildSurface(chunk SurfaceChunk, chunkX, chunkZ int32, 
 			ctx.updateXZ(blockX, blockZ, gradX, gradZ)
 			stoneAbove, waterHeight, nextCeilingStoneY := int32(0), int32(noWater), int32(math.MaxInt32)
 			for y := height; y >= minY; y-- {
-				// y at or above nextCeilingStoneY lies in the stone run already
-				// classified; rule writes only touch the current y.
 				if y < nextCeilingStoneY {
 					switch col.block(y) {
 					case ColumnAir:
@@ -192,15 +177,11 @@ func (s *MaterialSystem) BuildSurface(chunk SurfaceChunk, chunkX, chunkZ int32, 
 	}
 }
 
-// surfaceGradients is the height difference across the column in x and in z.
-// vanilla: MaterialSystem.getSurfaceGradientX, getSurfaceGradientZ
 func surfaceGradients(chunk SurfaceChunk, x, z int32) (gradX, gradZ int32) {
 	return chunk.Height(min(x+1, 15), z) - chunk.Height(max(x-1, 0), z),
 		chunk.Height(x, min(z+1, 15)) - chunk.Height(x, max(z-1, 0))
 }
 
-// topMaterial is the block the rule puts at the top of a column at x, y, z,
-// with ok false where it places none. vanilla: MaterialSystem.topMaterial
 func (c *materialContext) topMaterial(rule ruleFn, chunk SurfaceChunk, x, y, z int32, underFluid bool) (Material, bool) {
 	gradX, gradZ := surfaceGradients(chunk, x&15, z&15)
 	c.updateXZ(x, z, gradX, gradZ)
@@ -212,7 +193,6 @@ func (c *materialContext) topMaterial(rule ruleFn, chunk SurfaceChunk, x, y, z i
 	return rule(x, y, z)
 }
 
-// erodedBadlandsExtension is vanilla: MaterialSystem.erodedBadlandsExtension.
 func (s *MaterialSystem) erodedBadlandsExtension(col *surfaceColumn, blockX, blockZ, height int32) {
 	bx, bz := float64(blockX), float64(blockZ)
 	pillarBuffer := math.Min(
@@ -241,7 +221,6 @@ func (s *MaterialSystem) erodedBadlandsExtension(col *surfaceColumn, blockX, blo
 	}
 }
 
-// frozenOceanExtension is vanilla: MaterialSystem.frozenOceanExtension.
 func (s *MaterialSystem) frozenOceanExtension(minSurfaceLevel int32, biomes Biomes, biome int, col *surfaceColumn, blockX, blockZ, height int32) {
 	sea := s.rs.SeaLevel
 	bx, bz := float64(blockX), float64(blockZ)
@@ -270,7 +249,7 @@ func (s *MaterialSystem) frozenOceanExtension(minSurfaceLevel int32, biomes Biom
 		b := col.block(y)
 		air := b == ColumnAir && float64(y) < float64(int32(extensionTop)) && r.NextDouble() > 0.01
 		if !air {
-			// vanilla tests water by the block, which here is any fluid of an ocean column
+			// vanilla tests water by the block; here it is any fluid of an ocean column.
 			water := b == ColumnFluid && float64(y) > float64(int32(extensionBottom)) && y < sea && r.NextDouble() > 0.15
 			if !water {
 				continue

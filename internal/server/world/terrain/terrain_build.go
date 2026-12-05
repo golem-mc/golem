@@ -2,38 +2,24 @@ package terrain
 
 import "github.com/golem-mc/golem/internal/server/world/levelgen"
 
-// CarveChunk is a chunk the terrain build fills, covers with its surface and
-// carves.
 type CarveChunk interface {
 	SurfaceChunk
-	// Get is the material at x, y, z; x and z wrap into the chunk.
 	Get(x, y, z int32) Material
 }
 
-// PostProcessingChunk receives the fluid positions that must be updated when
-// generation finishes. Coordinates are world block coordinates.
 type PostProcessingChunk interface {
 	MarkPosForPostProcessing(x, y, z int32)
 }
 
-// TerrainBiomes is what the biomes decide while a chunk's terrain is built.
 type TerrainBiomes struct {
-	// Surface is read by the surface build, with PossibleBiomes the ids it can
-	// sample (nil disables the pruning).
 	Surface        Biomes
 	PossibleBiomes []int
-	// Carving is read for the top material under a carved grass block.
-	Carving Biomes
-	// Carvers is the carver list of the biome at the min corner of a chunk.
-	// vanilla: NoiseBasedChunkGenerator.getBiomeGenerationSettingsForCarver
-	Carvers func(chunkX, chunkZ int32) []Carver
+	Carving        Biomes
+	Carvers        func(chunkX, chunkZ int32) []Carver
 }
 
-// uncarvable reports the blocks in the uncarvable block tag.
 func (m Material) uncarvable() bool { return m == Bedrock }
 
-// substanceMaterial is the block a substance places; ok is false for the
-// default block.
 func substanceMaterial(s Substance) (m Material, ok bool) {
 	switch s {
 	case SubstanceAir:
@@ -46,12 +32,6 @@ func substanceMaterial(s Substance) (m Material, ok bool) {
 	return Air, false
 }
 
-// BuildTerrain fills the chunk from the final density, builds its surface with
-// the material rule and carves it, without a blender. It returns the mask of
-// blocks reached by carvers, including blocks the aquifer leaves unchanged.
-// The caller owns the mask until it calls Recycle.
-// A chunk implementing PostProcessingChunk receives the deferred fluid updates.
-// vanilla: NoiseBasedChunkGenerator.buildTerrain
 func (rs *RandomState) BuildTerrain(chunk CarveChunk, chunkX, chunkZ int32, b *Beardifier, biomes TerrainBiomes) *CarvingMask {
 	nc := NewNoiseChunk(rs, b, rs.ChunkVolume(chunkX, chunkZ))
 	defer nc.Recycle()
@@ -78,10 +58,6 @@ func (rs *RandomState) BuildTerrain(chunk CarveChunk, chunkX, chunkZ int32, b *B
 	return mask
 }
 
-// CarvingMask runs the nearby chunks' carvers without sampling terrain.
-// carvers returns each source chunk's biome's ordered carver list.
-// The caller owns the mask until it calls Recycle.
-// vanilla: NoiseBasedChunkGenerator.generateCarvers
 func (rs *RandomState) CarvingMask(chunkX, chunkZ int32, carvers func(int32, int32) []Carver) *CarvingMask {
 	g := carveRange{rs.MinY, rs.Height}
 	mask := NewCarvingMask(g.minY+1, g.minY+g.depth-1-carverProtectedTop)
@@ -100,9 +76,6 @@ func (rs *RandomState) CarvingMask(chunkX, chunkZ int32, carvers func(int32, int
 	return mask
 }
 
-// applyCarvingMask replaces the marked blocks with what the aquifer says at
-// zero density, and turns the dirt under a carved grass block into the biome's
-// top material. vanilla: NoiseBasedChunkGenerator.applyCarvingMask
 func (rs *RandomState) applyCarvingMask(chunk CarveChunk, chunkX, chunkZ int32, mask *CarvingMask, nc *NoiseChunk, biomes Biomes, post PostProcessingChunk) {
 	var ctx *materialContext
 	var rule ruleFn

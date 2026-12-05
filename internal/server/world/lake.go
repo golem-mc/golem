@@ -4,14 +4,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// lakeConfig is LakeFeature.Configuration.
 type lakeConfig struct {
 	fluid, barrier               stateProvider
 	canPlace                     blockPred
 	replaceFluid, replaceBarrier blockPred
 }
 
-// vanilla: LakeFeature.CODEC
 func compileLake(cfg jobj) featureFn {
 	jonly(cfg, "fluid", "barrier", "can_place_feature", "can_replace_with_air_or_fluid", "can_replace_with_barrier")
 	c := lakeConfig{
@@ -24,10 +22,8 @@ func compileLake(cfg jobj) featureFn {
 	return func(r *decorRegion, p [3]int32) bool { return r.placeLake(c, p) }
 }
 
-// lakeGridSize is the lake's 16 x 16 x 8 occupancy grid.
 const lakeGridSize = 2048
 
-// lakeRim reports whether a cell outside the lake touches one inside it.
 func lakeRim(grid *[lakeGridSize]bool, x, z, y int) bool {
 	at := func(x, z, y int) bool { return grid[(x*16+z)*8+y] }
 	return !at(x, z, y) && (x < 15 && at(x+1, z, y) || x > 0 && at(x-1, z, y) ||
@@ -35,9 +31,6 @@ func lakeRim(grid *[lakeGridSize]bool, x, z, y int) bool {
 		y < 7 && at(x, z, y+1) || y > 0 && at(x, z, y-1))
 }
 
-// placeLake is LakeFeature: the lake's lower four layers hold the fluid, its
-// upper four air, ringed by barrier blocks.
-// vanilla: LakeFeature.place
 func (r *decorRegion) placeLake(cfg lakeConfig, p [3]int32) bool {
 	if p[1] <= r.minY+4 {
 		return false
@@ -131,7 +124,6 @@ func (r *decorRegion) placeLake(cfg lakeConfig, p [3]int32) bool {
 	return true
 }
 
-// heightmapMod is HeightmapPlacement over a heightmap read.
 func heightmapMod(height func(r *decorRegion, x, z int32) int32) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		if y := height(r, p[0], p[2]); y > r.minY {
@@ -140,17 +132,12 @@ func heightmapMod(height func(r *decorRegion, x, z int32) int32) placementMod {
 	}
 }
 
-// surfaceRelativeMaxMod is SurfaceRelativeThresholdFilter with no minimum.
-// vanilla: SurfaceRelativeThresholdFilter.shouldPlace
 func surfaceRelativeMaxMod(height func(r *decorRegion, x, z int32) int32, maxInclusive int32) placementMod {
 	return filterMod(func(r *decorRegion, p [3]int32) bool {
 		return p[1] <= height(r, p[0], p[2])+maxInclusive
 	})
 }
 
-// oceanFloorWGHeight reads the heightmap frozen before decoration; structures
-// must not lift the threshold of underwater magma into their own floors.
-// vanilla: ProtoChunk.setBlockState, ChunkStatus.CARVERS
 func oceanFloorWGHeight(r *decorRegion, x, z int32) int32 {
 	return r.oceanFloorHeight(x, z)
 }

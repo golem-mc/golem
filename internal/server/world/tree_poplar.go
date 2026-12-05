@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// poplarTrunk is vanilla: PoplarTrunkPlacer.
 type poplarTrunk struct {
 	trunkBase
 	aboveBranches, branches intProvider
@@ -18,7 +17,6 @@ func (p poplarTrunk) placeTrunk(t *treeBuild, height int32, origin treePos) []fo
 	branchHeight := height - p.aboveBranches(t.rng)
 	for y := range height {
 		p.placeLog(t, at(origin, treePos{0, y, 0}), nil)
-		// Vanilla shuffles all six directions at every log, even without a branch.
 		dirs := [...]treePos{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 		shuffle(dirs[:], t.rng)
 		if y != branchHeight-1 {
@@ -43,7 +41,6 @@ func (p poplarTrunk) placeTrunk(t *treeBuild, height int32, origin treePos) []fo
 	return []foliageAttach{{pos: at(origin, treePos{0, branchHeight, 0})}}
 }
 
-// poplarFoliage is vanilla: PoplarFoliagePlacer.
 type poplarFoliage struct {
 	radius, offset, height intProvider
 	sideHoleChance         float32
@@ -74,7 +71,6 @@ func (p poplarFoliage) createFoliage(t *treeBuild, _ int32, a foliageAttach, hei
 
 func poplarPartial(height, y int32) bool { return y == height-1 || y == height-2 }
 
-// poplarCorner is vanilla: PoplarFoliagePlacer.getCornerBlocksToCutForRhombusShape.
 func poplarCorner(dx, dz, radius int32, partial, flip bool) int32 {
 	small := dx > 0 && dz < 0 || dz > 0 && dx < 0
 	if flip {
@@ -113,9 +109,6 @@ func (p poplarFoliage) row(t *treeBuild, origin treePos, radius, y int32, double
 	}
 }
 
-// replaceLeavesWithLog counts its logs as foliage, so leaf-distance updates and
-// decorators receive the same position sets as vanilla's FoliageSetter.
-// vanilla: PoplarFoliagePlacer.replaceLeavesWithLog, tryPlaceLog
 func (p poplarFoliage) replaceLeavesWithLog(t *treeBuild, origin treePos, radius, y int32, double bool, height int32, flip bool) {
 	extra := int32(0)
 	if double {
@@ -131,7 +124,6 @@ func (p poplarFoliage) replaceLeavesWithLog(t *treeBuild, origin treePos, radius
 				continue
 			}
 			pos := at(origin, treePos{dx, y, dz})
-			// getState is evaluated even when the existing block is not a leaf.
 			if t.state(pos) != t.cfg.foliageProvider(t.r, pos) {
 				continue
 			}

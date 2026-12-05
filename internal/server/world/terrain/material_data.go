@@ -1,10 +1,5 @@
 package terrain
 
-// The material rules of each dimension, written out from the data pack's
-// worldgen/material_rule and worldgen/material_condition entries.
-// vanilla: data/minecraft/worldgen/material_rule
-
-// The named conditions. vanilla: data/minecraft/worldgen/material_condition
 var (
 	onFloor            = stoneDepth(0, false, 0, false)
 	onCeiling          = stoneDepth(0, false, 0, true)
@@ -38,16 +33,12 @@ var (
 		ifTrue(isBiome("sulfur_caves"), sulfurCaveBands),
 		ifTrue(verticalGradient("deepslate", absolute(0), absolute(8)), block(Deepslate)))
 
-	// overworldRule is vanilla: material_rule/overworld.
 	overworldRule = sequence(bedrockFloor, copperOreVein, ironOreVein,
 		ifTrue(abovePreliminarySurface, overworldSurface), overworldUnderground)
 
-	// endRule is vanilla: material_rule/end.
 	endRule = block(EndStone)
 )
 
-// surfaceNoiseBands is the three terracotta stripes the surface noise cuts
-// into badlands: bands of -0.909 to -0.5454, -0.1818 to 0.1818 and 0.5454 to 0.909.
 func surfaceNoiseBands(m Material, fallback materialRule) materialRule {
 	return sequence(
 		ifTrue(noiseThreshold("surface", -0.909, -0.5454, false), block(m)),
@@ -63,7 +54,6 @@ func surfaceAbove(noise string, lo float64, m Material) materialRule {
 var (
 	defaultBiomeSurface = sequence(ifTrue(notUnderwater, block(GrassBlock)), block(Dirt))
 
-	// biomeSurface and underBiomeSurface are vanilla: material_rule/overworld/biome_surface and under_biome_surface.
 	biomeSurface = sequence(
 		ifTrue(isBiome("frozen_peaks"), sequence(
 			ifTrue(steep, block(PackedIce)),
@@ -108,7 +98,6 @@ var (
 			gravelOrStoneIfCeiling)),
 		block(Dirt))
 
-	// sharedBiomeSurface is the nested sequence both biome surfaces carry.
 	sharedBiomeSurface = sequence(
 		ifTrue(isBiome("stony_peaks"), sequence(ifTrue(noiseThreshold("calcite", -0.0125, 0.0125, false), block(Calcite)), block(Stone))),
 		ifTrue(isBiome("stony_shore"), sequence(
@@ -121,7 +110,6 @@ var (
 		ifTrue(isBiome("mangrove_swamp"), block(Mud)))
 )
 
-// overworldSurface is vanilla: material_rule/overworld/surface.
 var overworldSurface = sequence(
 	ifTrue(onFloor, sequence(
 		ifTrue(isBiome("wooded_badlands"), ifTrue(yAbove(absolute(97), 2, false), surfaceNoiseBands(CoarseDirt, defaultBiomeSurface))),
@@ -154,7 +142,6 @@ var overworldSurface = sequence(
 		ifTrue(isBiome("warm_ocean", "lukewarm_ocean", "deep_lukewarm_ocean"), sandOrSandstoneIfCeiling),
 		gravelOrStoneIfCeiling)))
 
-// netherRule is vanilla: material_rule/nether.
 var netherRule = sequence(bedrockFloor, bedrockRoof,
 	ifTrue(yAbove(belowTop(5), 0, false), block(Netherrack)),
 	ifTrue(isBiome("basalt_deltas"), sequence(
@@ -177,11 +164,9 @@ var netherRule = sequence(bedrockFloor, bedrockRoof,
 				ifTrue(not(hole), block(Gravel))))))))),
 	block(Netherrack))
 
-// netherGravelPatch is the gravel the patch noise lays between y 30 and 35.
 var netherGravelPatch = ifTrue(noiseThreshold("patch", -0.012, maxDouble, false),
 	ifTrue(yAbove(absolute(30), 0, true), ifTrue(not(yAbove(absolute(35), 0, true)), block(Gravel))))
 
-// netherForestFloor is the nylium floor of the warped and crimson forests.
 func netherForestFloor(wart, nylium Material) materialRule {
 	return ifTrue(not(noiseThreshold("netherrack", 0.54, maxDouble, false)), ifTrue(yAbove(absolute(31), 0, false),
 		sequence(ifTrue(noiseThreshold("nether_wart", 1.17, maxDouble, false), block(wart)), block(nylium))))

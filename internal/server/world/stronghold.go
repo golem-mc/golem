@@ -7,7 +7,6 @@ import (
 
 func init() { overworldStructureTypes["minecraft:stronghold"] = strongholdStructure{} }
 
-// strongholdPiece is a piece of a grown stronghold.
 type strongholdPiece struct{ saved levelgen.StrongholdPieceSave }
 
 func (p *strongholdPiece) bounds() jbox {
@@ -15,7 +14,6 @@ func (p *strongholdPiece) bounds() jbox {
 	return jbox{int32(b.MinX), int32(b.MinY), int32(b.MinZ), int32(b.MaxX), int32(b.MaxY), int32(b.MaxZ)}
 }
 
-// nbt is the piece as saved. vanilla: StructurePiece.createTag
 func (p *strongholdPiece) nbt() nbt.Compound {
 	s := p.saved
 	b := p.bounds()
@@ -36,11 +34,8 @@ func (p *strongholdPiece) nbt() nbt.Compound {
 	return t
 }
 
-// strongholdStructure is the stronghold's structure type.
-// vanilla: StrongholdStructure
 type strongholdStructure struct{}
 
-// generationPoint starts at the chunk's corner. vanilla: StrongholdStructure.findGenerationPoint
 func (strongholdStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	pos := [3]int32{ctx.chunkX * 16, 0, ctx.chunkZ * 16}
 	return pos, func() []structurePiece {

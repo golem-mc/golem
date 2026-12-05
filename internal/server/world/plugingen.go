@@ -9,28 +9,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// PluginGenSpec is how a plugin asked for a world's vanilla terrain.
 type PluginGenSpec struct {
-	// Type is "", "normal", "flat", "large_biomes" or "amplified".
-	Type string
-	// Settings is a flat world's generator-settings JSON, empty for the
-	// default preset.
-	Settings string
-	// Biome is a biome name (minecraft:plains) that fills the whole world.
+	Type         string
+	Settings     string
 	Biome        string
 	NoStructures bool
 	BonusChest   bool
 }
 
-// Plain reports whether the spec asks for nothing beyond the dimension's own
-// generator.
 func (s PluginGenSpec) Plain() bool {
 	return (s.Type == "" || s.Type == "normal") && s.Settings == "" && s.Biome == ""
 }
 
-// NewPluginOverworldGenerator builds the overworld-type terrain a plugin asked
-// for: a noise preset, a single biome, or a flat preset.
-// vanilla: WorldPresets.Bootstrap
 func NewPluginOverworldGenerator(spec PluginGenSpec, shape DimensionShape, seed int64) (Generator, error) {
 	level := levelTypeNormal
 	switch spec.Type {
@@ -74,9 +64,6 @@ func NewPluginOverworldGenerator(spec PluginGenSpec, shape DimensionShape, seed 
 	return g, nil
 }
 
-// newPluginFlat builds a flat world from the spec's layers JSON, which must
-// parse and carry a layers list (the server.properties reader is lenient and
-// would fall back to the default preset).
 func newPluginFlat(spec PluginGenSpec, shape DimensionShape, seed int64) (Generator, error) {
 	flat := NewVanillaFlatGenerator()
 	if strings.TrimSpace(spec.Settings) != "" {
@@ -94,7 +81,6 @@ func newPluginFlat(spec PluginGenSpec, shape DimensionShape, seed int64) (Genera
 	if spec.NoStructures {
 		flat.structureSets, flat.allStructureSets = nil, false
 	}
-	// Layers start at the dimension's min_y; memory starts at worldMinY.
 	if gap := shape.minY - worldMinY; gap > 0 {
 		flat.layers = append([]flatLayer{{state: registry.BlockAir.DefaultState(), height: gap}}, flat.layers...)
 	}

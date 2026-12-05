@@ -22,8 +22,6 @@ func init() { overworldStructureTypes["minecraft:mansion"] = mansionStructure{} 
 
 type mansionStructure struct{}
 
-// vanilla: WoodlandMansionStructure.findGenerationPoint,
-// Structure.getLowestYIn5by5BoxOffset7Blocks
 func (mansionStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	rot := Rotation(ctx.rng.NextIntN(4))
 	x, z := ctx.chunkX*16+7, ctx.chunkZ*16+7
@@ -65,8 +63,6 @@ func newMansionPiece(p levelgen.MansionPiece) *mansionPiece {
 
 func (p *mansionPiece) bounds() jbox { return p.box }
 
-// vanilla: TemplateStructurePiece.addAdditionalSaveData,
-// WoodlandMansionPiece.addAdditionalSaveData
 func (p *mansionPiece) nbt() nbt.Compound {
 	return nbt.Compound{
 		"id": nbt.String("minecraft:wmp"), "GD": nbt.Int(0), "O": nbt.Int(2),
@@ -76,7 +72,6 @@ func (p *mansionPiece) nbt() nbt.Compound {
 	}
 }
 
-// vanilla: TemplateStructurePiece.postProcess, StructureTemplate.placeInWorld
 func (p *mansionPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	var markers []TemplateBlock
 	var placed []posKey
@@ -111,7 +106,6 @@ func (p *mansionPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	}
 }
 
-// vanilla: WoodlandMansionPiece.handleDataMarker
 func (p *mansionPiece) marker(r *decorRegion, b TemplateBlock) {
 	marker, _ := nbt.Get[nbt.String](b.NBT, "metadata")
 	x, y, z := b.Pos[0], b.Pos[1], b.Pos[2]
@@ -124,7 +118,7 @@ func (p *mansionPiece) marker(r *decorRegion, b TemplateBlock) {
 		if d := dirs[marker]; d != "" {
 			state, _ = registry.WithProp(state, registry.PropFacing, d)
 		}
-		state = RotateState(state, Rotation(p.Rotation)) // Marker chests do not mirror their facing.
+		state = RotateState(state, Rotation(p.Rotation))
 		r.set(x, y, z, state)
 		r.placeBlockEntity(x, y, z, state, nbt.Compound{"id": nbt.String("minecraft:chest"), "LootTable": nbt.String("minecraft:chests/woodland_mansion")})
 		return
@@ -146,7 +140,6 @@ func (p *mansionPiece) marker(r *decorRegion, b TemplateBlock) {
 	r.set(x, y, z, airState)
 }
 
-// vanilla: WoodlandMansionStructure.afterPlace
 func (mansionStructure) afterPlace(r *decorRegion, chunk jbox, s *structureStart) {
 	box := s.pieces[0].bounds()
 	for _, p := range s.pieces[1:] {

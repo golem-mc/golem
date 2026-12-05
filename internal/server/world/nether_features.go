@@ -12,40 +12,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The nether's placed features, run as ChunkGenerator.applyBiomeDecoration
-// does. A feature may write into neighbouring chunks, so each chunk is
-// decorated once over a decorRegion (the terrain and protos in reach), and
-// writes landing in a neighbour stay in its proto (decor_protos.go). Overlaps
-// depend on chunk request order, in vanilla too.
-
-// netherGenHeight is the nether dimension's height, bounding feature writes;
-// the terrain fills its lower netherTop blocks.
-// vanilla: DimensionType the_nether
 const netherGenHeight = 256
 
-// netherMaxGenY is VerticalAnchor.belowTop(0), the dimension cut to the noise
-// settings' 128 blocks.
-// vanilla: WorldGenerationContext.getMaxGenY
 const netherMaxGenY = netherTop - 1
 
-// shapedTerrainCap bounds the shaped chunks kept per generator.
-// Interleaved exploration needs room for several simultaneous decoration halos.
 const shapedTerrainCap = 4096
 
-// shapedTerrain is a chunk's carved terrain, shared read-only between
-// decorations.
 type shapedTerrain struct {
-	fluidUpdates []posKey
-	// fill and blocks are each section's, as section holds them.
-	fill   [sectionCount]uint16
-	blocks [sectionCount]*blockWords
-	// maxOceanFloorY bounds the frozen OCEAN_FLOOR_WG height of every column.
+	fluidUpdates   []posKey
+	fill           [sectionCount]uint16
+	blocks         [sectionCount]*blockWords
 	maxOceanFloorY int32
-	// wg caches the WORLD_SURFACE_WG and OCEAN_FLOOR_WG heights per column
-	// (x&15 | (z&15)<<4) as height-minY+1, 0 meaning not computed. Regions
-	// reading one frozen chunk share it through atomic loads and stores of
-	// the same value; not atomic.Int32, as tests copy shapedTerrain.
-	wg [2][256]int32
+	wg             [2][256]int32
 }
 
 func (t *shapedTerrain) blockAt(x, y, z int32) uint16 {
@@ -59,8 +37,6 @@ func (t *shapedTerrain) blockAt(x, y, z int32) uint16 {
 	return t.fill[y/sectionSize]
 }
 
-// keep takes c's blocks, copying the arrays when clone, for a chunk that goes
-// on to be decorated.
 func (t *shapedTerrain) keep(c *Chunk, clone bool) {
 	t.fluidUpdates = append([]posKey(nil), c.pendingGenerated...)
 	for i := range c.sections {
@@ -74,7 +50,6 @@ func (t *shapedTerrain) keep(c *Chunk, clone bool) {
 	t.maxOceanFloorY = t.oceanFloorCeiling()
 }
 
-// restore gives c a copy of the terrain's blocks, as keep took them.
 func (t *shapedTerrain) restore(c *Chunk) {
 	c.pendingGenerated = append(c.pendingGenerated[:0], t.fluidUpdates...)
 	for i := range c.sections {
@@ -92,28 +67,24 @@ func (t *shapedTerrain) restore(c *Chunk) {
 
 type terrainEntry struct {
 	pos    ChunkPos
-	t      *shapedTerrain // set once ready is closed
+	t      *shapedTerrain
 	ready  chan struct{}
-	finals uint32 // bit (dz+2)*5+(dx+2) for final chunks within distance 2
+	finals uint32
 	elem   *list.Element
 }
 
-// shapedTerrainCache keeps recently shaped chunks, since each decoration reads
-// the 5x5 around it.
 type shapedTerrainCache struct {
-	mu    sync.Mutex
-	byPos map[ChunkPos]*terrainEntry
-	lru   list.List // front = most recently used
-	cap   int       // 0 means shapedTerrainCap
-	// compressing holds entries evict removed from byPos that spill has not
-	// filed in cold yet; they stay readable.
+	mu          sync.Mutex
+	byPos       map[ChunkPos]*terrainEntry
+	lru         list.List
+	cap         int
 	compressing map[ChunkPos]*terrainEntry
 	cold        map[ChunkPos]*coldTerrain
-	coldLRU     list.List // front = most recently used
+	coldLRU     list.List
 	coldBytes   int
 }
 
-// takeBack returns an entry still compressing to the hot tier. Callers hold c.mu.
+// takeBack: callers hold c.mu.
 func (c *shapedTerrainCache) takeBack(pos ChunkPos) *terrainEntry {
 	e := c.compressing[pos]
 	if e != nil {
@@ -124,7 +95,6 @@ func (c *shapedTerrainCache) takeBack(pos ChunkPos) *terrainEntry {
 	return e
 }
 
-// cached returns ready terrain without waiting for an in-flight shape.
 func (c *shapedTerrainCache) cached(pos ChunkPos) *shapedTerrain {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -143,7 +113,6 @@ func (c *shapedTerrainCache) cached(pos ChunkPos) *shapedTerrain {
 	return nil
 }
 
-// of shares a single shape among callers; shaped belongs to a caller that will decorate it.
 func (c *shapedTerrainCache) of(pos ChunkPos, shaped *Chunk, limit chan struct{}, shape func(*Chunk)) *shapedTerrain {
 	c.mu.Lock()
 	if c.byPos == nil {
@@ -184,7 +153,7 @@ func (c *shapedTerrainCache) of(pos ChunkPos, shaped *Chunk, limit chan struct{}
 		}
 		chunk := newChunk(pos.X, pos.Z)
 		shape(chunk)
-		t.keep(chunk, false) // only throwaway chunks may donate their arrays
+		t.keep(chunk, false)
 		if limit != nil {
 			<-limit
 		}
@@ -203,7 +172,6 @@ func (c *shapedTerrainCache) remove(e *terrainEntry) {
 	c.lru.Remove(e.elem)
 }
 
-// evict moves ready entries past the cap to compressing and returns them for spill.
 func (c *shapedTerrainCache) evict() (victims []*terrainEntry) {
 	limit := c.cap
 	if limit == 0 {
@@ -221,7 +189,6 @@ func (c *shapedTerrainCache) evict() (victims []*terrainEntry) {
 			c.compressing[e.pos] = e
 			victims = append(victims, e)
 		default:
-			// In-flight shapes keep their single-flight entry until publication.
 		}
 	}
 	return victims
@@ -277,9 +244,6 @@ func (g *NetherGenerator) biomeIndex(r *decorRegion, x, y, z int32) uint {
 	return uint(r.biomeAt(x, y, z))
 }
 
-// biomeAt is the biome a feature's filter reads at a block: the zoomed quart's
-// noise biome.
-// vanilla: BiomeManager.getBiome
 func (r *decorRegion) biomeAt(x, y, z int32) levelgen.NetherBiome {
 	qx, _, qz := levelgen.ZoomedQuart(r.g.zoomSeed, x, y, z)
 	return r.quartBiome(qx, qz)
@@ -289,25 +253,17 @@ func (r *decorRegion) quartBiome(qx, qz int32) levelgen.NetherBiome {
 	key := ChunkPos{X: qx >> 2, Z: qz >> 2}
 	q, ok := r.biomes[key]
 	if !ok {
-		// Read the owning chunk's biome fill: a fresh climate search can
-		// choose a different biome when RTree fitness ties.
-		// vanilla: LevelReader.getNoiseBiome, Climate.RTree.lastResult
 		q = r.g.quartBiomes(key.X, key.Z)
 		r.biomes[key] = q
 	}
 	return q[(qx&3)+1][(qz&3)+1]
 }
 
-// decorateNether decorates the not-yet-decorated chunks around c, then writes
-// what landed in c.
 func (g *NetherGenerator) decorateNether(c *Chunk) {
 	r := newNetherRegion(g, c)
 	r.decorateAround(r.decorate, r.finish)
 }
 
-// DecorateInOrder runs each chunk's features once in seq order, without
-// finishing chunks, so Generate can consume a vanilla recording.
-// vanilla: ChunkStatusTasks.generateFeatures
 func (g *NetherGenerator) DecorateInOrder(seq []ChunkPos) {
 	for _, pos := range seq {
 		c := newChunk(pos.X, pos.Z)
@@ -319,8 +275,6 @@ func (g *NetherGenerator) DecorateInOrder(seq []ChunkPos) {
 	}
 }
 
-// finish updates the shapes of the chunk's marked blocks, now that its 3x3 is
-// decorated, and hands its springs and block entities to the chunk.
 func (r *decorRegion) finish(own *decorProto) {
 	c := r.center
 	r.reconnectShapes(own)
@@ -348,10 +302,6 @@ func (r *decorRegion) finish(own *decorProto) {
 	c.promoteDummies(dummies)
 }
 
-// decorate runs chunk (nx, nz)'s features in step and index order. A feature
-// runs when a biome carrying it is among the surrounding chunks; each placement
-// is then filtered on its own position's biome.
-// vanilla: ChunkGenerator.applyBiomeDecoration
 func (r *decorRegion) decorate(nx, nz int32) {
 	r.nx, r.nz = nx, nz
 	var possible uint8
@@ -362,7 +312,6 @@ func (r *decorRegion) decorate(nx, nz int32) {
 	}
 	ox, oz := nx*sectionSize, nz*sectionSize
 	seed := r.rng.SetDecorationSeed(r.g.seed, ox, oz)
-	// Each step places its structures before its features.
 	bastionDone, fortressDone := false, false
 	for i := range r.g.placed {
 		f := &r.g.placed[i]
@@ -390,17 +339,12 @@ func (r *decorRegion) decorate(nx, nz int32) {
 	}
 }
 
-// netherPlaced is a placed feature: its placement modifiers and the feature
-// they feed.
 type netherPlaced struct {
 	feature levelgen.NetherFeature
 	mods    []placementMod
 	place   func(r *decorRegion, p [3]int32)
 }
 
-// initNetherFeatures builds the placed features in levelgen.NetherFeatures
-// order. spring_lava places nothing: its valid blocks are the overworld's stone
-// and dirt, none of which the nether has.
 func (g *NetherGenerator) initNetherFeatures() {
 	var (
 		lo4, hi4   = int32(4), int32(netherMaxGenY - 4)
@@ -415,7 +359,6 @@ func (g *NetherGenerator) initNetherFeatures() {
 		})
 	}
 	netherrackOnly := func(s uint16) bool { return s == registry.BlockNetherrack.DefaultState() }
-	// vanilla: NetherFeatures.DELTA
 	delta := deltaConfig{
 		contents: registry.BlockLava.DefaultState(), rim: registry.BlockMagmaBlock.DefaultState(),
 		size:    func(rng *levelgen.WorldgenRandom) int32 { return rng.NextIntN(5) + 3 },
@@ -429,7 +372,6 @@ func (g *NetherGenerator) initNetherFeatures() {
 	baseStone := func(s uint16) bool {
 		return s == registry.BlockNetherrack.DefaultState() || s == registry.BlockBasalt.DefaultState() || s == registry.BlockBlackstone.DefaultState()
 	}
-	// vanilla: FireBlock.canSurvive, MushroomBlock.canSurvive
 	setIf := func(state uint16, survives func(r *decorRegion, p [3]int32) bool) func(*decorRegion, [3]int32) {
 		return func(r *decorRegion, p [3]int32) {
 			if survives(r, p) {
@@ -464,8 +406,6 @@ func (g *NetherGenerator) initNetherFeatures() {
 			r.placeSpring(registry.BlockLava.DefaultState(), p, valid, requiresBelow, rocks, holes)
 		}
 	}
-	// patch_crimson_roots has no in_square, so its positions start at the
-	// chunk's corner.
 	crimsonRoots := func(b placementMod) ([]placementMod, func(*decorRegion, [3]int32)) {
 		mods := []placementMod{heightUniformMod(0, netherMaxGenY), b, countMod(96), patchOffset, airFilter}
 		return mods, func(r *decorRegion, p [3]int32) {
@@ -475,8 +415,6 @@ func (g *NetherGenerator) initNetherFeatures() {
 		}
 	}
 
-	// A def builds a feature's modifiers around the biome filter, which follows
-	// the height in every list.
 	type def func(biome placementMod) ([]placementMod, func(*decorRegion, [3]int32))
 	band := func(count placementMod, lo, hi int32, place func(*decorRegion, [3]int32)) def {
 		return func(b placementMod) ([]placementMod, func(*decorRegion, [3]int32)) {
@@ -547,8 +485,6 @@ func (g *NetherGenerator) initNetherFeatures() {
 		"minecraft:ore_debris_small":         single(heightUniformMod(8, netherMaxGenY-8), scattered(2)),
 		"minecraft:ore_ancient_debris_large": single(heightTriangleMod(8, 24), scattered(3)),
 
-		// The nether's own mushrooms take half the chunks at any height; the
-		// forests' take 1 in 256 and 1 in 512 from the heightmap.
 		"minecraft:brown_mushroom_nether": patch(rarityMod(2), heightUniformMod(0, netherMaxGenY), airFilter, setIf(registry.BlockBrownMushroom.DefaultState(), mushroomSurvives)),
 		"minecraft:red_mushroom_nether":   patch(rarityMod(2), heightUniformMod(0, netherMaxGenY), airFilter, setIf(registry.BlockRedMushroom.DefaultState(), mushroomSurvives)),
 		"minecraft:brown_mushroom_normal": patch(rarityMod(256), heightmapMotionBlockingMod, airFilter, setIf(registry.BlockBrownMushroom.DefaultState(), mushroomSurvives)),

@@ -53,8 +53,6 @@ func loadFossilLayer(names []any, processors any) fossilLayer {
 	return layer
 }
 
-// loadFeatureProcessors reads a feature's processor list, by name from the
-// feature templates or inline.
 func loadFeatureProcessors(processors any) ([]structureProcessor, bool) {
 	read := func(name string) ([]byte, error) { return fs.ReadFile(featureTemplates(), name) }
 	raw, err := json.Marshal(processors)
@@ -73,9 +71,6 @@ func loadFeatureProcessors(processors any) ([]structureProcessor, bool) {
 	return procs, protected
 }
 
-// featureProcess runs a feature's processors over each template block; refY
-// is the placement's Y.
-// vanilla: StructureTemplate.processBlockInfos, ProtectedBlockProcessor
 func (r *decorRegion) featureProcess(procs []structureProcessor, protected bool, ref [3]int32) func(uint16, nbt.Compound, [3]int32) (uint16, nbt.Compound, bool) {
 	return func(state uint16, tag nbt.Compound, p [3]int32) (uint16, nbt.Compound, bool) {
 		world := r.get(p[0], p[1], p[2])
@@ -94,7 +89,6 @@ func (r *decorRegion) featureProcess(procs []structureProcessor, protected bool,
 	}
 }
 
-// vanilla: FossilFeature.place
 func fossilFeature(cfg jobj) featureFn {
 	jonly(cfg, "fossil_structures", "overlay_structures", "fossil_processors", "overlay_processors", "max_empty_corners_allowed")
 	base := loadFossilLayer(cfg.arr("fossil_structures"), cfg["fossil_processors"])
@@ -120,7 +114,6 @@ func fossilFeature(cfg jobj) featureFn {
 		}
 		low[1] = max(y-15-r.rng.NextIntN(10), r.minY+10)
 		pos := low
-		// vanilla: StructureTemplate.getZeroPositionWithTransform (Mirror.NONE)
 		switch rotation {
 		case RotateClockwise90:
 			pos[0] += t.Size[2] - 1
@@ -133,7 +126,6 @@ func fossilFeature(cfg jobj) featureFn {
 		if r.countEmptyCorners(t.boundingBox(pos, rotation)) > maxEmpty {
 			return false
 		}
-		// The bound follows the origin's chunk, including its sixteen-block margin.
 		cx, cz := p[0]>>4, p[2]>>4
 		bounds := jbox{cx*16 - 16, r.minY, cz*16 - 16, cx*16 + 31, r.minY + r.height, cz*16 + 31}
 		base.place(r, index, pos, rotation, bounds)
@@ -157,7 +149,6 @@ func (l fossilLayer) place(r *decorRegion, index int32, pos [3]int32, rotation R
 	}
 }
 
-// vanilla: FossilFeature.countEmptyCorners
 func (r *decorRegion) countEmptyCorners(box jbox) int {
 	empty := 0
 	for _, x := range []int32{box.minX, box.maxX} {

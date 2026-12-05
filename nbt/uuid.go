@@ -6,9 +6,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// UUIDToIntArray encodes a UUID as the four big-endian ints the chunk and
-// entity formats keep a reference in.
-// vanilla: UUIDUtil.uuidToIntArray
+// UUIDToIntArray encodes a UUID as the four big-endian ints the chunk and entity formats keep a
+// reference in.
 func UUIDToIntArray(id uuid.UUID) IntArray {
 	words := make(IntArray, 4)
 	for i := range words {
@@ -17,9 +16,7 @@ func UUIDToIntArray(id uuid.UUID) IntArray {
 	return words
 }
 
-// UUIDFromIntArray decodes the UUID four big-endian ints name; ok is false
-// for any other length.
-// vanilla: UUIDUtil.uuidFromIntArray
+// UUIDFromIntArray decodes the UUID four big-endian ints name; ok is false for any other length.
 func UUIDFromIntArray(words IntArray) (uuid.UUID, bool) {
 	if len(words) != 4 {
 		return uuid.Nil, false
@@ -31,11 +28,7 @@ func UUIDFromIntArray(words IntArray) (uuid.UUID, bool) {
 	return id, true
 }
 
-// UUIDWords reads the ints of a UUID from any shape the codec's int stream
-// accepts: an int array, a byte or long array, or a list of numbers, each
-// narrowed as Number.intValue does. ok is false for any other shape; the
-// count is left for UUIDFromIntArray to check.
-// vanilla: UUIDUtil.CODEC, NbtOps.getIntStream, DynamicOps.getIntStream
+// UUIDWords reads the ints of a UUID from any shape the codec's int stream accepts.
 func UUIDWords(tag Tag) (IntArray, bool) {
 	switch v := tag.(type) {
 	case IntArray:
@@ -66,9 +59,7 @@ func UUIDWords(tag Tag) (IntArray, bool) {
 	return nil, false
 }
 
-// UUIDField reads a UUID field in either shape UUIDWords takes; ok is false
-// only when the field is missing or malformed, so the zero UUID reads as a
-// real UUID.
+// UUIDField reads a UUID field in either shape UUIDWords takes.
 func UUIDField(c Compound, key string) (uuid.UUID, bool) {
 	return UUIDElement(c[key])
 }

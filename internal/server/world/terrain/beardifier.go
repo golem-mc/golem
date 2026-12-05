@@ -11,8 +11,6 @@ const (
 	beardKernelSize   = 2 * beardKernelRadius
 )
 
-// beardKernel is the Gaussian falloff by offset, z outer, then x, then y,
-// sampled half a block above the offset's y. vanilla: Beardifier.BEARD_KERNEL
 var beardKernel = func() []float32 {
 	k := make([]float32, beardKernelSize*beardKernelSize*beardKernelSize)
 	for zi := range beardKernelSize {
@@ -29,8 +27,6 @@ var beardKernel = func() []float32 {
 	return k
 }()
 
-// beardSameY is beardContribution(dx, dy, dz, dy) by offset, indexed like
-// beardKernel. Thin beards and junctions pass one Y offset as both arguments.
 var beardSameY = func() []float32 {
 	t := make([]float32, len(beardKernel))
 	for zi := range beardKernelSize {
@@ -44,7 +40,6 @@ var beardSameY = func() []float32 {
 	return t
 }()
 
-// beardContributionSameY is beardContribution(dx, dy, dz, dy), zero out of range.
 func beardContributionSameY(dx, dy, dz int) float32 {
 	xi, yi, zi := dx+beardKernelRadius, dy+beardKernelRadius, dz+beardKernelRadius
 	if uint(xi) >= beardKernelSize || uint(yi) >= beardKernelSize || uint(zi) >= beardKernelSize {
@@ -53,17 +48,12 @@ func beardContributionSameY(dx, dy, dz int) float32 {
 	return beardSameY[(zi*beardKernelSize+xi)*beardKernelSize+yi]
 }
 
-// Beardifier is the density the structures near a chunk add to its terrain.
-// A nil Beardifier adds nothing. vanilla: Beardifier
 type Beardifier struct {
 	rigids    []levelgen.BeardRigid
 	junctions []levelgen.BeardJunction
 	affected  levelgen.BoundingBox
 }
 
-// NewBeardifier returns the beardifier over rigids and junctions, which
-// changes the box around them grown by 24 blocks, or nil when there are none.
-// vanilla: Beardifier.<init>
 func NewBeardifier(rigids []levelgen.BeardRigid, junctions []levelgen.BeardJunction) *Beardifier {
 	if len(rigids) == 0 && len(junctions) == 0 {
 		return nil
@@ -96,11 +86,8 @@ func (b *Beardifier) inside(x, y, z int) bool {
 	return x >= a.MinX && x <= a.MaxX && y >= a.MinY && y <= a.MaxY && z >= a.MinZ && z <= a.MaxZ
 }
 
-// beardifierSampler reads the chunk's beardifier from the context.
-// vanilla: SimpleDensityFunction.BEARDIFIER
 type beardifierSampler struct{}
 
-// BeardifierSampler is vanilla: DensityFunctions.beardifier.
 func BeardifierSampler() Sampler { return beardifierSampler{} }
 
 func (beardifierSampler) Sample(c *Context, x, y, z int32) float32 {
@@ -124,7 +111,6 @@ func (beardifierSampler) SampleVolume(c *Context, out []float32, v Volume) {
 	if limits.MinX > limits.MaxX || limits.MinY > limits.MaxY || limits.MinZ > limits.MaxZ {
 		return
 	}
-	// Each cell keeps the float32 addition order of Beardifier.sampleValueUnchecked.
 	for _, r := range b.rigids {
 		addBeardRigid(out, v, limits, r)
 	}
@@ -140,8 +126,6 @@ func intersectBeardBoxes(a, b levelgen.BoundingBox) levelgen.BoundingBox {
 	}
 }
 
-// beardGridBounds clips to the volume's effective block bounds, then rounds
-// inwards so a strided grid only visits points inside the kernel.
 func beardGridBounds(v Volume, limits, box levelgen.BoundingBox) (levelgen.BoundingBox, bool) {
 	a := intersectBeardBoxes(limits, box)
 	if a.MinX > a.MaxX || a.MinY > a.MaxY || a.MinZ > a.MaxZ {
@@ -159,8 +143,6 @@ func beardGridBounds(v Volume, limits, box levelgen.BoundingBox) (levelgen.Bound
 func addBeardRigid(out []float32, v Volume, limits levelgen.BoundingBox, r levelgen.BeardRigid) {
 	box := r.Box
 	groundY := box.MinY + r.GroundLevelDelta
-	// Rigid X/Z distances are nonnegative. The kernel ends at +11 and
-	// buryContribution is already zero at a distance of 6.
 	const reach = beardKernelRadius - 1
 	radius := reach
 	var lowY, highY int
@@ -279,8 +261,6 @@ func lengthSquared3(x, y, z float32) float32 {
 	return float32(x*x) + float32(y*y) + float32(z*z)
 }
 
-// buryContribution falls from 1 at the piece to 0 six blocks away.
-// vanilla: Beardifier.getBuryContribution
 func buryContribution(dx, dy, dz float32) float32 {
 	d := lengthSquared3(dx, dy, dz)
 	if d >= 36.0 {
@@ -289,8 +269,6 @@ func buryContribution(dx, dy, dz float32) float32 {
 	return 1.0 - float32(math.Sqrt(float64(d)))/6.0
 }
 
-// beardContribution is the kernel's weight at the offset, signed to fill
-// below the ground and carve above it. vanilla: Beardifier.getBeardContribution
 func beardContribution(dx, dy, dz, yToGround int) float32 {
 	xi, yi, zi := dx+beardKernelRadius, dy+beardKernelRadius, dz+beardKernelRadius
 	if xi < 0 || xi >= beardKernelSize || yi < 0 || yi >= beardKernelSize || zi < 0 || zi >= beardKernelSize {
@@ -302,8 +280,6 @@ func beardContribution(dx, dy, dz, yToGround int) float32 {
 	return value * beardKernel[(zi*beardKernelSize+xi)*beardKernelSize+yi]
 }
 
-// fastInvSqrt is the bit-trick inverse square root with one Newton step.
-// vanilla: Mth.fastInvSqrt
 func fastInvSqrt(x float64) float64 {
 	half := 0.5 * x
 	i := 6910469410427058090 - int64(math.Float64bits(x))>>1

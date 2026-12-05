@@ -87,15 +87,13 @@ func runSummon(src Source, input string, args []string) (int32, error) {
 	x, y, z := at.X, at.Y, at.Z
 	rest := args[1:]
 	if len(rest) >= 3 {
-		var ok bool
 		if x, y, z, ok = resolveVec3(src, rest[:3]); !ok {
 			return 1, nil
 		}
 		rest = rest[3:]
 	}
 
-	scalars := map[string]string{}
-	values := map[string]string{}
+	var scalars, values map[string]string
 	var compound nbt.Compound
 	tagged := len(rest) > 0
 	if len(rest) > 0 {
@@ -120,8 +118,8 @@ func runSummon(src Source, input string, args []string) (int32, error) {
 	}
 
 	identity, baseName, ok, err := summonBody(src, name, kind, x, y, z, compound, scalars, values, tagged)
-	if refused := summonErr(src, err, name); refused != nil {
-		return resultOf(1, refused)
+	if errors.Is(err, ErrDuplicateUUID) {
+		return resultOf(1, refuse(src, summonFailedUUIDKey))
 	}
 	if !ok {
 		return 0, refuse(src, summonFailedKey)
@@ -169,13 +167,6 @@ func summonBody(src Source, name string, kind SummonKind, x, y, z float64, compo
 	}
 	_, identity, err = src.Summon(name, x, y, z, compound)
 	return identity, display, err == nil, err
-}
-
-func summonErr(src Source, err error, name string) error {
-	if errors.Is(err, ErrDuplicateUUID) {
-		return refuse(src, summonFailedUUIDKey)
-	}
-	return nil
 }
 
 func dropInvalidBlockStates(tag nbt.CompoundTag, keys []string, passengers bool) {

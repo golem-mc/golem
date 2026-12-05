@@ -16,9 +16,6 @@ var (
 	treeProviders  map[string]string
 )
 
-// OverworldTreeFeature returns the data pack's JSON of a placed
-// (placed = true) or configured tree, mushroom or selector feature of the
-// overworld, by qualified name.
 func OverworldTreeFeature(placed bool, name string) (string, bool) {
 	loadTreeFeatures()
 	m := treeConfigured
@@ -29,7 +26,6 @@ func OverworldTreeFeature(placed bool, name string) (string, bool) {
 	return js, ok
 }
 
-// OverworldStateProvider returns a registered block-state provider document.
 func OverworldStateProvider(name string) (string, bool) {
 	loadTreeFeatures()
 	js, ok := treeProviders[name]

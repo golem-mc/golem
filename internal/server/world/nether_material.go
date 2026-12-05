@@ -58,8 +58,6 @@ var netherProtoChunks = sync.Pool{New: func() any {
 	return terrain.NewProtoChunk(0, 256, terrain.Netherrack)
 }}
 
-// buildTerrain fills, surfaces and optionally carves a chunk with one noise context.
-// vanilla: NoiseBasedChunkGenerator.buildTerrain
 func (g *NetherGenerator) buildTerrain(c *Chunk, carve bool) {
 	chunk := netherProtoChunks.Get().(*terrain.ProtoChunk)
 	defer netherProtoChunks.Put(chunk)

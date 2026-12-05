@@ -6,16 +6,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// findTopSurface is the height of the highest cell of a column whose density
-// is positive. vanilla: FindTopSurfaceFunction.Sampler
 type findTopSurface struct {
 	density, upperBound Sampler
 	lowerBound          int32
 	cellHeight          int32
 }
 
-// FindTopSurface is vanilla: DensityFunctions.findTopSurface; the result does
-// not depend on y. vanilla: SliceFunction.YSampler
 func FindTopSurface(density, upperBound Sampler, lowerBound, stepSize int32) Sampler {
 	return Slice(AxisY, 0, &findTopSurface{density, upperBound, lowerBound, stepSize})
 }
@@ -52,11 +48,8 @@ func (s *findTopSurface) findSurfaceFrom(c *Context, x, z int32, upperBound floa
 	return float32(s.lowerBound)
 }
 
-// endIslands is the end's outer islands. vanilla: EndIslandFunction.Sampler
 type endIslands struct{ noise *SimplexNoise }
 
-// EndOuterIslands is vanilla: DensityFunctions.endOuterIslands; r is the
-// world seed's legacy random source.
 func EndOuterIslands(r levelgen.RandomSource) Sampler {
 	r.ConsumeCount(17292)
 	return &endIslands{&SimplexNoise{newGradientNoise(r, 0.0)}}
@@ -84,8 +77,6 @@ func (s *endIslands) SampleVolume(c *Context, out []float32, v Volume) {
 	}
 }
 
-// sampleGrid3 is the 3x3 step-8 case of SampleVolume: the 25x25 candidate
-// squares of neighbouring columns overlap, so each candidate is tested once.
 func (s *endIslands) sampleGrid3(out []float32, v Volume) {
 	var chunkX, chunkZ, subX, subZ [3]int32
 	for i := range int32(3) {
@@ -96,8 +87,6 @@ func (s *endIslands) sampleGrid3(out []float32, v Volume) {
 	maxima := [9]float32{-100, -100, -100, -100, -100, -100, -100, -100, -100}
 	loX, hiX := min(chunkX[0], chunkX[1], chunkX[2])-12, max(chunkX[0], chunkX[1], chunkX[2])+12
 	loZ, hiZ := min(chunkZ[0], chunkZ[1], chunkZ[2])-12, max(chunkZ[0], chunkZ[1], chunkZ[2])+12
-	// Every candidate chunk inside radius 64 is rejected, so a grid whose
-	// farthest corner is inside it sees only the -100 floor.
 	farX, farZ := max(-int64(loX), int64(hiX)), max(-int64(loZ), int64(hiZ))
 	if farX*farX+farZ*farZ <= 4096 {
 		value := (float32(-100) - 8.0) / 128.0
@@ -139,8 +128,6 @@ func (s *endIslands) sampleGrid3(out []float32, v Volume) {
 	}
 }
 
-// islandSize reports whether chunk (tx, tz) holds an outer island, and its
-// size factor. vanilla: EndIslandFunction.getHeightValue
 func (s *endIslands) islandSize(cx, cz int32) (float32, bool) {
 	tx, tz := int64(cx), int64(cz)
 	if tx*tx+tz*tz <= 4096 || !(s.noise.Get2D(float64(tx), float64(tz)) < -0.9) {
@@ -156,7 +143,6 @@ func islandDoffs(dx, dz int32, islandSize float32) float32 {
 	return clampF(d, -100.0, 80.0)
 }
 
-// heightValue is vanilla: EndIslandFunction.getHeightValue.
 func (s *endIslands) heightValue(sectionX, sectionZ int32) float32 {
 	chunkX := sectionX / 2
 	chunkZ := sectionZ / 2

@@ -11,7 +11,6 @@ type snbtCompletion struct {
 }
 
 // ValueSuggestions returns SNBT grammar completions and their replacement offset.
-// vanilla: Grammar.parseForSuggestions, SnbtGrammar
 func ValueSuggestions(partial string) (int, []string) {
 	c := &snbtCompletion{offset: -1}
 	r := snbtReader{src: partial, far: -1, completion: c}

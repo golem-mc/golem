@@ -10,16 +10,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// geodeDirections are Direction.values() in order, the order a crystal tries
-// its budding cell's neighbours.
 var geodeDirections = [6]struct {
 	d      [3]int32
 	facing string
 }{{[3]int32{0, -1, 0}, "down"}, {[3]int32{0, 1, 0}, "up"}, {[3]int32{0, 0, -1}, "north"},
 	{[3]int32{0, 0, 1}, "south"}, {[3]int32{-1, 0, 0}, "west"}, {[3]int32{1, 0, 0}, "east"}}
 
-// geodeConfig holds the decoded GeodeFeature parameters.
-// vanilla: GeodeFeature.CODEC
 type geodeConfig struct {
 	filling, innerLayer, alternateInnerLayer, middleLayer, outerLayer stateProvider
 	innerPlacements                                                   []uint16
@@ -80,8 +76,6 @@ var amethystGeodeConfig = sync.OnceValue(func() *geodeConfig {
 	}
 })
 
-// geodeFeature reads GeodeFeature.CODEC.
-// vanilla: GeodeFeature.CODEC, GeodeBlockSettings.CODEC, GeodeLayerSettings.CODEC, GeodeCrackSettings.CODEC
 func geodeFeature(cfg jobj) featureFn {
 	jonly(cfg, "blocks", "layers", "crack",
 		"use_potential_placements_chance", "use_alternate_layer0_chance", "placements_require_layer0_alternate",
@@ -174,9 +168,6 @@ func geodeFeature(cfg jobj) featureFn {
 	return func(r *decorRegion, p [3]int32) bool { return r.placeGeodeConfig(p, c) }
 }
 
-// geodeNoise is the parity NormalNoise(-4, 1.0) a geode roughens its shells
-// with, built from the world seed through LegacyRandomSource.
-// vanilla: GeodeFeature.NOISE_PARAMETERS
 func (r *decorRegion) geodeNoise() *terrain.NoiseStack {
 	if r.geode == nil {
 		r.geode = terrain.NewParityNormalNoise(-4, 1.0).Create(levelgen.NewLegacyRandom(r.worldSeed))
@@ -184,14 +175,10 @@ func (r *decorRegion) geodeNoise() *terrain.NoiseStack {
 	return r.geode
 }
 
-// placeGeode is GeodeFeature with the amethyst_geode configuration.
-// vanilla: GeodeFeature.place
 func (r *decorRegion) placeGeode(p [3]int32) bool {
 	return r.placeGeodeConfig(p, amethystGeodeConfig())
 }
 
-// placeGeodeConfig places a geode with the given configuration.
-// vanilla: GeodeFeature.place
 func (r *decorRegion) placeGeodeConfig(p [3]int32, cfg *geodeConfig) bool {
 	rng := r.rng
 	ox, oy, oz := p[0], p[1], p[2]
@@ -250,7 +237,6 @@ func (r *decorRegion) placeGeodeConfig(p [3]int32, cfg *geodeConfig) bool {
 		return dx*dx + dy*dy + dz*dz
 	}
 	var crystals [][3]int32
-	// BlockPos.betweenClosed orders the corners, then visits x fastest.
 	lo, hi := min(cfg.minGenOffset, cfg.maxGenOffset), max(cfg.minGenOffset, cfg.maxGenOffset)
 	for z := oz + lo; z <= oz+hi; z++ {
 		for y := oy + lo; y <= oy+hi; y++ {
@@ -324,8 +310,6 @@ func (r *decorRegion) placeGeodeConfig(p [3]int32, cfg *geodeConfig) bool {
 	return true
 }
 
-// scheduleFluidTick records a fluid tick inside the writable region.
-// vanilla: WorldGenRegion.scheduleTick
 func (r *decorRegion) scheduleFluidTick(x, y, z int32) {
 	if y < r.minY || y >= r.minY+r.height || !r.canWrite(treePos{x, y, z}) {
 		return

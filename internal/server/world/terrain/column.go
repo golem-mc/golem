@@ -1,14 +1,10 @@
 package terrain
 
-// NoiseColumn holds a base terrain column, bottom to top, before material rules.
-// vanilla: NoiseColumn
 type NoiseColumn struct {
 	MinY   int32
 	Blocks []Material
 }
 
-// BaseColumn samples the noise range intersecting the supplied height accessor.
-// A disjoint range returns nil. vanilla: NoiseBasedChunkGenerator.getBaseColumn
 func (rs *RandomState) BaseColumn(x, z, minY, height int32) *NoiseColumn {
 	bottom, top := max(rs.MinY, minY), min(rs.MinY+rs.Height, minY+height)
 	if top <= bottom {
@@ -22,8 +18,6 @@ func (rs *RandomState) BaseColumn(x, z, minY, height int32) *NoiseColumn {
 	return col
 }
 
-// BaseHeight is one above the highest base block accepted by opaque, or minY
-// when none qualifies. vanilla: NoiseBasedChunkGenerator.getBaseHeight
 func (rs *RandomState) BaseHeight(x, z, minY, height int32, opaque func(Material) bool) int32 {
 	bottom, top := max(rs.MinY, minY), min(rs.MinY+rs.Height, minY+height)
 	if top <= bottom {
@@ -36,9 +30,6 @@ func (rs *RandomState) BaseHeight(x, z, minY, height int32, opaque func(Material
 	return y + 1
 }
 
-// iterateNoiseColumn uses sampleVolume, whose float interpolation can differ
-// from sampling the same positions with sampleValue.
-// vanilla: NoiseBasedChunkGenerator.iterateNoiseColumn
 func (rs *RandomState) iterateNoiseColumn(x, z, minY, height int32, visit func(int32, Material) bool) (int32, bool) {
 	n := NewNoiseChunk(rs, nil, NewVolume(1, height, 1, x, minY, z))
 	defer n.Recycle()
@@ -57,9 +48,6 @@ func (rs *RandomState) iterateNoiseColumn(x, z, minY, height int32, visit func(i
 	return 0, false
 }
 
-// TopDefaultY is the highest block of the column whose substance is the default
-// block, or the world's bottom when none is. It matches what DoFill reports
-// over a chunk, without sampling the chunk.
 func (rs *RandomState) TopDefaultY(x, z int32) int32 {
 	n := NewNoiseChunk(rs, nil, NewVolume(1, rs.Height, 1, x, rs.MinY, z))
 	defer n.Recycle()

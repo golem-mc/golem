@@ -1,6 +1,5 @@
 package terrain
 
-// floorDivI is Math.floorDiv.
 func floorDivI(a, b int32) int32 {
 	q := a / b
 	if (a%b != 0) && ((a < 0) != (b < 0)) {
@@ -9,23 +8,18 @@ func floorDivI(a, b int32) int32 {
 	return q
 }
 
-// floorModI is Math.floorMod.
 func floorModI(a, b int32) int32 { return a - floorDivI(a, b)*b }
 
-// interpolated samples its input at cell corners and interpolates the rest.
-// vanilla: InterpolatedFunction.Sampler
 type interpolated struct {
 	input               Sampler
 	cellXZ, cellY       int32
 	cellXZInv, cellYInv float32
 }
 
-// Interpolated is vanilla: DensityFunctions.interpolated.
 func Interpolated(input Sampler, cellSizeXZ, cellSizeY int32) Sampler {
 	return &interpolated{input, cellSizeXZ, cellSizeY, 1.0 / float32(cellSizeXZ), 1.0 / float32(cellSizeY)}
 }
 
-// SampleVolume is vanilla: InterpolatedFunction.Sampler.sampleVolume.
 func (s *interpolated) SampleVolume(c *Context, out []float32, v Volume) {
 	mismatch := v.StepX != s.cellXZ && v.SizeX != 1 || v.StepY != s.cellY && v.SizeY != 1 || v.StepZ != s.cellXZ && v.SizeZ != 1 ||
 		floorModI(v.MinX, s.cellXZ) != 0 || floorModI(v.MinY, s.cellY) != 0 || floorModI(v.MinZ, s.cellXZ) != 0
@@ -97,7 +91,6 @@ func (s *interpolated) sampleWithBlockStep(c *Context, out []float32, v Volume) 
 	c.release(cb)
 }
 
-// fillCell is vanilla: InterpolatedFunction.Sampler.fillCell.
 func (s *interpolated) fillCell(out []float32, ov, cv Volume, cellX, cellY, cellZ int32, v000, v100, v010, v110, v001, v101, v011, v111 float32) {
 	cox := cv.BlockX(cellX) - ov.MinX
 	coy := cv.BlockY(cellY) - ov.MinY
@@ -132,7 +125,6 @@ func (s *interpolated) fillCell(out []float32, ov, cv Volume, cellX, cellY, cell
 	}
 }
 
-// Sample is vanilla: InterpolatedFunction.Sampler.sampleValue.
 func (s *interpolated) Sample(c *Context, x, y, z int32) float32 {
 	xIn := floorModI(x, s.cellXZ)
 	yIn := floorModI(y, s.cellY)

@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// posSet is a java.util.HashSet<BlockPos>: it keeps what insertion order and
-// the final table size give back on iteration, which the tree decorators
-// depend on through their stable sort by y.
 type posSet struct {
 	order []treePos
 	seen  map[treePos]struct{}
@@ -31,8 +28,6 @@ func (s *posSet) has(p treePos) bool { _, ok := s.seen[p]; return ok }
 
 func (s *posSet) len() int { return len(s.order) }
 
-// iteration is the elements in the order HashSet iterates them.
-// vanilla: Vec3i.hashCode, HashMap.hash
 func (s *posSet) iteration() []treePos {
 	var h blockPosSet
 	for _, p := range s.order {
@@ -41,16 +36,12 @@ func (s *posSet) iteration() []treePos {
 	return h.all()
 }
 
-// sortedByY is the decorator context's copy of a set: iteration order, then
-// a stable sort by y.
-// vanilla: TreeDecorator.Context
 func (s *posSet) sortedByY() []treePos {
 	out := s.iteration()
 	slices.SortStableFunc(out, func(a, b treePos) int { return int(a[1]) - int(b[1]) })
 	return out
 }
 
-// foliageAttach is a FoliagePlacer.FoliageAttachment.
 type foliageAttach struct {
 	pos          treePos
 	radiusOffset int32
@@ -58,26 +49,18 @@ type foliageAttach struct {
 	doubleTrunk  bool
 }
 
-// treeBuild is one tree being placed: the sets its blocks go into and the
-// region and random it reads.
 type treeBuild struct {
-	r   *decorRegion
-	rng *levelgen.WorldgenRandom
-	cfg *treeConfig
-	// roots, trunks, foliage and decor are the positions the root placer,
-	// trunk placer, foliage placer and decorators set.
+	r                             *decorRegion
+	rng                           *levelgen.WorldgenRandom
+	cfg                           *treeConfig
 	roots, trunks, foliage, decor posSet
 }
 
 func (t *treeBuild) put(set *posSet, p treePos, state uint16) {
 	set.add(p)
-	// Keep a replaced plant's other half until the shape pass: decorators
-	// must still see it while drawing their positions.
 	t.r.setKnownShape(p[0], p[1], p[2], state)
 }
 
-// setOverPlant sets a tree block, first clearing the other half of a two-tall
-// plant whose half a feature without a shape pass replaces.
 func (r *decorRegion) setOverPlant(p treePos, state uint16) {
 	cur := r.get(p[0], p[1], p[2])
 	dy := int32(0)
@@ -110,11 +93,8 @@ var (
 	treeVine    = func(b registry.Block) bool { return b == registry.BlockVine }
 )
 
-// validTreePos is air or a block trees replace.
-// vanilla: TreeFeature.validTreePos
 func (t *treeBuild) validTreePos(p treePos) bool { return t.is(p, treeAirOrReplaceable) }
 
-// treeConfig is a TreeConfiguration.
 type treeConfig struct {
 	trunkProvider, foliageProvider stateProvider
 	belowTrunk                     optState
@@ -126,9 +106,6 @@ type treeConfig struct {
 	ignoreVines                    bool
 }
 
-// placeTree is TreeFeature.place: false when the tree does not fit or sets
-// nothing.
-// vanilla: TreeFeature.place, TreeFeature.doPlace
 func (r *decorRegion) placeTree(cfg *treeConfig, origin treePos) bool {
 	t := &treeBuild{r: r, rng: r.rng, cfg: cfg}
 	if !t.doPlace(origin) || t.trunks.len() == 0 && t.foliage.len() == 0 {
@@ -173,9 +150,6 @@ func (t *treeBuild) doPlace(origin treePos) bool {
 	return true
 }
 
-// maxFreeTreeHeight is the height the tree fits in: y-2 at the first layer
-// with a blocked cell.
-// vanilla: TreeFeature.getMaxFreeTreeHeight
 func (t *treeBuild) maxFreeTreeHeight(maxHeight int32, pos treePos) int32 {
 	for y := int32(0); y <= maxHeight+1; y++ {
 		rad := t.cfg.minSize.sizeAt(maxHeight, y)
@@ -192,11 +166,6 @@ func (t *treeBuild) maxFreeTreeHeight(maxHeight int32, pos treePos) int32 {
 	return maxHeight
 }
 
-// updateLeaves sets the distance of the leaves within reach of the tree's
-// logs, a pass over the bounding box of everything placed. The per-distance
-// sets drain in HashSet order, which decides which of two visits to a leaf
-// writes last. The shape it fills then goes through updateShapeAtEdge.
-// vanilla: TreeFeature.updateLeaves
 func (t *treeBuild) updateLeaves() {
 	const maxDistance = 7
 	lo, hi := treePos{math.MaxInt32, math.MaxInt32, math.MaxInt32}, treePos{math.MinInt32, math.MinInt32, math.MinInt32}
@@ -265,9 +234,6 @@ func (t *treeBuild) updateLeaves() {
 	t.updateShapeAtEdge(full)
 }
 
-// leafDistanceAt is the distance a block gives its neighbours: 0 for logs, the
-// distance property of leaves, none for anything else.
-// vanilla: LeavesBlock.getOptionalDistanceAt
 func leafDistanceAt(state uint16) (int, bool) {
 	if registry.BlockOf(state).IsPreventsNearbyLeafDecay() {
 		return 0, true
@@ -275,16 +241,12 @@ func leafDistanceAt(state uint16) (int, bool) {
 	return registry.StateInt(state, registry.PropDistance)
 }
 
-// featureSize is a TwoLayersFeatureSize or ThreeLayersFeatureSize.
 type featureSize struct {
-	// minClipped is min_clipped_height, -1 when absent.
 	minClipped                              int32
 	three                                   bool
 	limit, upperLimit, lower, middle, upper int32
 }
 
-// sizeAt is the half-width of the free box at a height of the tree.
-// vanilla: TwoLayersFeatureSize.getSizeAtHeight, ThreeLayersFeatureSize.getSizeAtHeight
 func (f featureSize) sizeAt(height, y int32) int32 {
 	if !f.three {
 		if y < f.limit {

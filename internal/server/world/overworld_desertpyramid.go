@@ -12,15 +12,12 @@ type desertPyramidStructure struct{}
 
 func init() { overworldStructureTypes["minecraft:desert_pyramid"] = desertPyramidStructure{} }
 
-// vanilla: DesertPyramidStructure.findGenerationPoint, SinglePieceStructure
 func (desertPyramidStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	return scatteredGenerationPoint(ctx, 21, 21, func(x, z int32) structurePiece {
 		return newDesertPyramid(ctx.rng, x, z)
 	})
 }
 
-// afterPlace turns a deterministic subset of the saved sand candidates into
-// archaeology blocks. vanilla: DesertPyramidStructure.afterPlace
 func (desertPyramidStructure) afterPlace(r *decorRegion, chunk jbox, s *structureStart) {
 	var candidates [][3]int32
 	for _, piece := range s.pieces {
@@ -81,7 +78,6 @@ func desertSuspiciousSand(r *decorRegion, chunk jbox, p [3]int32) {
 		"LootTable": nbt.String("minecraft:archaeology/desert_pyramid"), "LootTableSeed": nbt.Long(seed)})
 }
 
-// vanilla: DesertPyramidPiece
 type desertPyramidPiece struct {
 	scatteredPiece
 	chests    [4]bool
@@ -116,7 +112,6 @@ func (p *desertPyramidPiece) collapsedRoofPos() [3]int32 {
 	return p.collapsed
 }
 
-// vanilla: DesertPyramidPiece.postProcess
 func (p *desertPyramidPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -313,8 +308,6 @@ func (p *desertPyramidPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	p.addDesertCellar(&pl, r)
 }
 
-// addDesertCellar writes the hidden room and records its collapsed roof's
-// sand candidates. vanilla: DesertPyramidPiece.addCellar
 func (p *desertPyramidPiece) addDesertCellar(pl *piecePlacer, r *decorRegion) {
 	stairs, _ := registry.WithProp(registry.BlockSandstoneStairs.DefaultState(), registry.PropFacing, fenceDirNames[shW])
 	stairs = pl.localState(stairs)

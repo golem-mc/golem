@@ -7,13 +7,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// maxOreSize bounds oreConfig.size, which sizes the scratch a vein is drawn in.
 const maxOreSize = 64
 
-// oreTarget is one of OreConfiguration's target states: a vein turns a block
-// the test accepts into state, the first target that accepts it winning.
 type oreTarget struct {
-	test      func(*registry.BlockTagLookup, uint16, int32) bool // nil for compiled tag tests
+	test      func(*registry.BlockTagLookup, uint16, int32) bool
 	heightTag *oreHeightTag
 	tag       registry.BlockTagID
 	state     uint16
@@ -35,19 +32,13 @@ func (t oreTarget) matches(tags *registry.BlockTagLookup, state uint16, y int32)
 	return tags.InTag(block, t.tag)
 }
 
-// oreConfig is OreConfiguration.
 type oreConfig struct {
-	size int32
-	// discard is discard_chance_on_air_exposure.
+	size    int32
 	discard float32
 	targets []oreTarget
-	// probe is OreFeature.place's check that the vein's box reaches the
-	// terrain; the Nether's roof is bedrock, so its veins always do.
-	probe bool
+	probe   bool
 }
 
-// canReplaceAir keeps the air fast path valid when a pack adds air to a tag
-// or a rule can match by height alone.
 func (cfg *oreConfig) canReplaceAir(tags *registry.BlockTagLookup) bool {
 	for _, t := range cfg.targets {
 		if t.test != nil || tags.InTag(registry.BlockAir, t.tag) ||
@@ -58,9 +49,6 @@ func (cfg *oreConfig) canReplaceAir(tags *registry.BlockTagLookup) bool {
 	return false
 }
 
-// oceanFloorReaches reports whether the OCEAN_FLOOR_WG height of a column is
-// at least y. Its terrain heights stay fixed throughout decoration.
-// vanilla: Heightmap.Types.OCEAN_FLOOR_WG
 func (r *decorRegion) oceanFloorReaches(x, z, y int32) bool {
 	if y <= r.minY {
 		return true
@@ -68,13 +56,10 @@ func (r *decorRegion) oceanFloorReaches(x, z, y int32) bool {
 	return r.oceanFloorHeight(x, z) >= y
 }
 
-// oceanFloorHeight is one above the highest motion-blocking non-fluid block.
 func (r *decorRegion) oceanFloorHeight(x, z int32) int32 {
 	return r.wgHeight(hmOceanFloorWG, x, z)
 }
 
-// adjacentToAir reports air in any of the six neighbours of a block.
-// vanilla: OreFeature.isAdjacentToAir
 func (r *decorRegion) adjacentToAir(x, y, z int32) bool {
 	for _, d := range [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}} {
 		if r.isAir(x+d[0], y+d[1], z+d[2]) {
@@ -84,9 +69,6 @@ func (r *decorRegion) adjacentToAir(x, y, z int32) bool {
 	return false
 }
 
-// placeOre is OreFeature: overlapping spheres along a line, each block a
-// target accepts turned to its state. It reports whether a block was placed.
-// vanilla: OreFeature.place, OreFeature.doPlace
 func (r *decorRegion) placeOre(p [3]int32, cfg *oreConfig) bool {
 	rng := r.rng
 	size := cfg.size
@@ -138,14 +120,12 @@ func (r *decorRegion) placeOre(p [3]int32, cfg *oreConfig) bool {
 					data[i2*4+3] = -1
 				} else {
 					data[i1*4+3] = -1
-					break // every later dr is negative and only re-kills i1
+					break
 				}
 			}
 		}
 	}
 
-	// Vanilla indexes its visited set by sizeXZ though x runs one past it and
-	// aliases into the next row; the set is sized for that.
 	words := int(sizeXZ+1) + int(sizeY+1)*int(sizeXZ) + int(sizeXZ+1)*int(sizeXZ)*int(sizeY) + 1
 	if cap(r.tested) < words {
 		r.tested = make([]bool, words)
@@ -201,9 +181,6 @@ func (r *decorRegion) placeOre(p [3]int32, cfg *oreConfig) bool {
 	return placed
 }
 
-// tryOre replaces the block at a position by the first target that accepts
-// it, unless the air-exposure roll refuses, and reports whether it did.
-// vanilla: AbstractOreFeature.canPlaceOre, AbstractOreFeature.shouldSkipAirCheck
 func (r *decorRegion) tryOre(x, y, z int32, cfg *oreConfig, tags *registry.BlockTagLookup, canReplaceAir bool) bool {
 	cur := r.get(x, y, z)
 	if cur == airState && !canReplaceAir {
@@ -227,7 +204,6 @@ func oreFeature(cfg jobj) featureFn {
 	return func(r *decorRegion, p [3]int32) bool { return r.placeOre(p, c) }
 }
 
-// vanilla: AbstractOreFeature.makeCodec, BlockReplacement.CODEC
 func compileOreConfig(cfg jobj, probe bool) *oreConfig {
 	jonly(cfg, "size", "discard_chance_on_air_exposure", "targets")
 	c := &oreConfig{size: cfg.integer("size"), discard: float32(cfg.num("discard_chance_on_air_exposure")), probe: probe}
@@ -240,8 +216,6 @@ func compileOreConfig(cfg jobj, probe bool) *oreConfig {
 	return c
 }
 
-// compileOreRule reads the state and height tests used by ore target rules.
-// vanilla: RuleTest.CODEC, HeightMatchTest.test, AllOfTest.test, AnyOfTest.test
 func compileOreRule(o jobj) oreTarget {
 	switch jtype := registry.Qualify(o.str("predicate_type")); jtype {
 	case "minecraft:tag_match":
@@ -281,9 +255,6 @@ func compileOreRule(o jobj) oreTarget {
 	return oreTarget{}
 }
 
-// compileHeightTaggedOre folds (A and height) or (not A and B) into a
-// height check for A and a tag check for the other blocks.
-// vanilla: RuleTest.either, OreFeatures.bootstrap
 func compileHeightTaggedOre(o jobj) (oreTarget, bool) {
 	inside, outside, ok := oreRulePair(o, "minecraft:any_of")
 	if !ok {

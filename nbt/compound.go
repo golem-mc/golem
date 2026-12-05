@@ -5,8 +5,7 @@ import (
 	"slices"
 )
 
-// CompoundTag is a compound with mutable named entries. Compound supports
-// map literals; OrderedCompound also retains collision order for chat.
+// CompoundTag is a compound with mutable named entries.
 type CompoundTag interface {
 	Tag
 	Entries() Compound
@@ -18,8 +17,8 @@ func (c Compound) Entries() Compound       { return c }
 func (c Compound) Set(key string, tag Tag) { c[key] = tag }
 func (c Compound) Delete(key string)       { delete(c, key) }
 
-// OrderedCompound retains insertion order within Java HashMap buckets and
-// its capacity after removals. Mutate it through Set and Delete, not Entries.
+// OrderedCompound retains insertion order within Java HashMap buckets and its capacity after
+// removals.
 type OrderedCompound struct {
 	values   Compound
 	keys     []string
@@ -52,8 +51,7 @@ func (c *OrderedCompound) Set(key string, tag Tag) {
 	}
 }
 
-// Clone copies the entries, their order and the retained capacity, sharing
-// the children.
+// Clone copies the entries, their order and the retained capacity, sharing the children.
 func (c *OrderedCompound) Clone() *OrderedCompound {
 	return &OrderedCompound{values: maps.Clone(c.values), keys: slices.Clone(c.keys), capacity: c.capacity}
 }
@@ -65,8 +63,8 @@ func (c *OrderedCompound) Delete(key string) {
 	}
 }
 
-// PlainCopy strips ordering recursively at boundaries whose consumers still
-// require map compounds, without sharing mutable state with the source.
+// PlainCopy strips ordering recursively at boundaries whose consumers still require map
+// compounds, without sharing mutable state with the source.
 func PlainCopy(tag Tag) Tag {
 	switch v := tag.(type) {
 	case CompoundTag:
@@ -86,8 +84,7 @@ func PlainCopy(tag Tag) Tag {
 	}
 }
 
-// CompoundView borrows a compound's entries without stripping its children. Use
-// the original CompoundTag for mutations that add or remove keys.
+// CompoundView borrows a compound's entries without stripping its children.
 func CompoundView(tag Tag) (Compound, bool) {
 	compound, ok := tag.(CompoundTag)
 	if !ok {
@@ -108,8 +105,7 @@ func ShallowCopyCompound(tag CompoundTag) *OrderedCompound {
 	return out
 }
 
-// CompactCompound returns an ordered compound with the table capacity of a fresh
-// copy. It reuses tag if already compact and shares children otherwise.
+// CompactCompound returns an ordered compound with the table capacity of a fresh copy.
 func CompactCompound(tag CompoundTag) *OrderedCompound {
 	if ordered, ok := tag.(*OrderedCompound); ok {
 		half := ordered.capacity / 2

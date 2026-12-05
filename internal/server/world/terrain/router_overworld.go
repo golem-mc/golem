@@ -1,14 +1,10 @@
 package terrain
 
-// vanilla: NoiseRouterData
 const (
-	// yBelowBottom and yAboveTop bound the y function. vanilla: DimensionType.MIN_Y * 2, MAX_Y * 2
 	yBelowBottom = -4064
 	yAboveTop    = 4062
 )
 
-// overworldRouter is vanilla: NoiseRouterData.bootstrap and overworld, for the
-// normal, large-biomes and amplified presets.
 func (rs *RandomState) overworldRouter(dim Dimension) Router {
 	g := rs.graph
 	large := dim == OverworldLarge
@@ -19,8 +15,6 @@ func (rs *RandomState) overworldRouter(dim Dimension) Router {
 		suffix = "_large"
 	}
 
-	// These graph inputs depend only on x and z; slice outside each cache
-	// so its stored volume also has one y row.
 	cache2D := func(s Sampler) Sampler { return Slice(AxisY, 0, g.Cache(s)) }
 	shiftX := cache2D(ShiftA(noise("offset")))
 	shiftZ := cache2D(ShiftB(noise("offset")))
@@ -31,7 +25,6 @@ func (rs *RandomState) overworldRouter(dim Dimension) Router {
 	continents := cache2D(shifted("continentalness" + suffix))
 	erosion := cache2D(shifted("erosion" + suffix))
 	ridge := cache2D(shifted("ridge"))
-	// vanilla: NoiseRouterData.peaksAndValleys
 	ridgesFolded := Mul(Add(Abs(Add(Abs(ridge), constant(-0.6666667))), constant(-0.33333334)), constant(-3.0))
 	jaggedNoise := Slice(AxisY, 0, NoiseSampler(noise("jagged"), 1500.0, 0.0))
 	base3d := NewBlendedNoise(rs.terrainRandom(), 0.25, 0.125, 80.0, 160.0, 8.0)
@@ -42,7 +35,6 @@ func (rs *RandomState) overworldRouter(dim Dimension) Router {
 		root := f(c)
 		return set.Spline(root)
 	}
-	// vanilla: NoiseRouterData.splineWithBlending
 	withBlending := func(s, target Sampler) Sampler { return cache2D(Lerp(BlendAlpha(), target, s)) }
 
 	offset := withBlending(Add(constant(-0.50375), spline(func(c terrainCoords) *splineNode { return c.offsetSpline(amplified) })), BlendOffset())
@@ -82,17 +74,14 @@ func (rs *RandomState) overworldRouter(dim Dimension) Router {
 	}
 }
 
-// offsetToDepth is vanilla: NoiseRouterData.offsetToDepth.
 func offsetToDepth(offset Sampler) Sampler {
 	return Add(YClampedGradient(-64, 320, 1.5, -1.5), offset)
 }
 
-// noiseGradientDensity is vanilla: NoiseRouterData.noiseGradientDensity.
 func noiseGradientDensity(factor, depthWithJaggedness Sampler) Sampler {
 	return Mul(QuarterNegative(Mul(depthWithJaggedness, factor)), constant(4.0))
 }
 
-// slideOverworld is vanilla: NoiseRouterData.slideOverworld.
 func slideOverworld(amplified bool, caves Sampler) Sampler {
 	topStart, topEnd, bottomTarget := int32(80), int32(64), float32(0.1171875)
 	if amplified {
@@ -101,7 +90,6 @@ func slideOverworld(amplified bool, caves Sampler) Sampler {
 	return slide(caves, -64, 384, topStart, topEnd, -0.078125, 0, 24, bottomTarget)
 }
 
-// preliminarySurfaceLevel is vanilla: NoiseRouterData.preliminarySurfaceLevel.
 func preliminarySurfaceLevel(offset, factor Sampler, amplified bool) Sampler {
 	upperBound := Remap(Sub(Div(constant(0.2734375), factor), offset), 1.5, -1.5, -64.0, 320.0)
 	upperBound = Clamp(upperBound, -40.0, 320.0)
@@ -109,29 +97,24 @@ func preliminarySurfaceLevel(offset, factor Sampler, amplified bool) Sampler {
 	return FindTopSurface(density, upperBound, -64, 8)
 }
 
-// yLimitedInterpolatable is vanilla: NoiseRouterData.yLimitedInterpolatable.
 func yLimitedInterpolatable(y, whenInRange Sampler, minY, maxY int32, whenOutOfRange float32, cellXZ, cellY int32) Sampler {
 	return Interpolated(RangeChoice(y, float32(minY), float32(maxY+1), whenInRange, constant(whenOutOfRange)), cellXZ, cellY)
 }
 
-// rarityNoise is vanilla: QuantizedSpaghettiRarity.noiseFunctionForRarity.
 func rarityNoise(n Noise, rarity float32) Sampler {
 	return Mul(NoiseSampler(n, 1.0/float64(rarity), 1.0/float64(rarity)), constant(rarity))
 }
 
-// wrapRarity3D is vanilla: QuantizedSpaghettiRarity.wrapRarity3d.
 func wrapRarity3D(input Sampler, n Noise) Sampler {
 	return Abs(IntervalSelect(input, []float32{-0.5, 0.0, 0.5},
 		[]Sampler{rarityNoise(n, 0.75), rarityNoise(n, 1.0), rarityNoise(n, 1.5), rarityNoise(n, 2.0)}))
 }
 
-// wrapRarity2D is vanilla: QuantizedSpaghettiRarity.wrapRarity2d.
 func wrapRarity2D(input Sampler, n Noise) Sampler {
 	return Abs(IntervalSelect(input, []float32{-0.75, -0.5, 0.5, 0.75},
 		[]Sampler{rarityNoise(n, 0.5), rarityNoise(n, 0.75), rarityNoise(n, 1.0), rarityNoise(n, 2.0), rarityNoise(n, 3.0)}))
 }
 
-// entrances is vanilla: NoiseRouterData.entrances.
 func (rs *RandomState) entrances(spaghettiRoughness Sampler) Sampler {
 	noise := func(name string) *NoiseStack { return rs.Noise("minecraft:" + name) }
 	rarityModulator := rs.graph.Cache(NoiseSampler(noise("spaghetti_3d_rarity"), 2.0, 1.0))
@@ -144,7 +127,6 @@ func (rs *RandomState) entrances(spaghettiRoughness Sampler) Sampler {
 	return rs.graph.Cache(Min(big, Add(spaghettiRoughness, spaghetti3D)))
 }
 
-// noodle is vanilla: NoiseRouterData.noodle.
 func (rs *RandomState) noodle(y Sampler) Sampler {
 	noise := func(name string) *NoiseStack { return rs.Noise("minecraft:" + name) }
 	const ridgeFrequency = 2.6666666666666665
@@ -156,7 +138,6 @@ func (rs *RandomState) noodle(y Sampler) Sampler {
 	return RangeChoice(toggle, -1000000.0, 0.0, constant(64.0), Add(thickness, ridged))
 }
 
-// pillars is vanilla: NoiseRouterData.pillars.
 func (rs *RandomState) pillars() Sampler {
 	noise := func(name string) *NoiseStack { return rs.Noise("minecraft:" + name) }
 	source := NoiseSampler(noise("pillar"), 25.0, 0.3)
@@ -166,7 +147,6 @@ func (rs *RandomState) pillars() Sampler {
 	return rs.graph.Cache(Mul(withRareness, Cube(thickness)))
 }
 
-// spaghetti2D is vanilla: NoiseRouterData.spaghetti2D.
 func (rs *RandomState) spaghetti2D() Sampler {
 	noise := func(name string) *NoiseStack { return rs.Noise("minecraft:" + name) }
 	modulator := NoiseSampler(noise("spaghetti_2d_modulator"), 2.0, 1.0)
@@ -179,7 +159,6 @@ func (rs *RandomState) spaghetti2D() Sampler {
 	return Clamp(Max(caveNoise, layerRidged), -1.0, 1.0)
 }
 
-// underground is vanilla: NoiseRouterData.underground.
 func (rs *RandomState) underground(slopedCheese, entrances, spaghettiRoughness Sampler) Sampler {
 	noise := func(name string) *NoiseStack { return rs.Noise("minecraft:" + name) }
 	spaghetti2D := rs.spaghetti2D()
@@ -195,18 +174,14 @@ func (rs *RandomState) underground(slopedCheese, entrances, spaghettiRoughness S
 	return Max(subtractions, pillars)
 }
 
-// oreVeins is vanilla: NoiseRouterData.registerOreVeins.
 func (rs *RandomState) oreVeins(y Sampler) *VeinConfig {
 	noise := func(name string) *NoiseStack { return rs.Noise("minecraft:" + name) }
-	// The interpolated range covers both veins' y, in whole cells of 8:
-	// floorDiv(-60, 8) * 8 and (floorDiv(50, 8) + 1) * 8, inclusive.
 	const minY, maxY = -64, 56
 	toggle := rs.graph.Cache(yLimitedInterpolatable(y, NoiseSampler(noise("ore_veininess"), 1.5, 1.5), minY, maxY, 0, 4, 8))
 	veinA := Abs(yLimitedInterpolatable(y, NoiseSampler(noise("ore_vein_a"), 4.0, 4.0), minY, maxY, 1, 4, 8))
 	veinB := Abs(yLimitedInterpolatable(y, NoiseSampler(noise("ore_vein_b"), 4.0, 4.0), minY, maxY, 1, 4, 8))
 	mask := rs.graph.Cache(RangeChoice(toggle, -0.4, 0.4, constant(-1.0), Sub(constant(0.08), Max(veinA, veinB))))
 	noVein := constant(-1.0)
-	// vanilla: NoiseRouterData.createOreVeinDensity
 	density := func(veinMinY, veinMaxY int32, veininess Sampler) Vein {
 		edge := Min(Sub(constant(float32(veinMaxY)), y), Sub(y, constant(float32(veinMinY))))
 		roundoff := ClampedMap(edge, 0.0, 20.0, -0.2, 0.0)

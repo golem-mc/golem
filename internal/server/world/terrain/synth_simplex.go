@@ -6,28 +6,21 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// The skew factors of 2D simplex noise. vanilla: SimplexNoise.F2, SimplexNoise.G2
 var (
 	simplexF2 = 0.5 * (math.Sqrt(3.0) - 1.0)
 	simplexG2 = (3.0 - math.Sqrt(3.0)) / 6.0
 )
 
-// SimplexNoise is vanilla: SimplexNoise.
 type SimplexNoise struct{ gradientNoise }
 
-// NewSimplexNoise draws the offsets and then shuffles the permutation.
-// vanilla: SimplexNoise.<init>
 func NewSimplexNoise(r levelgen.RandomSource) *SimplexNoise {
 	return &SimplexNoise{newGradientNoise(r, 256.0)}
 }
 
-// NewSimplexNoiseWithoutOffset draws the offsets but discards them.
-// vanilla: SimplexNoise.<init>(RandomSource, true)
 func NewSimplexNoiseWithoutOffset(r levelgen.RandomSource) *SimplexNoise {
 	return &SimplexNoise{newGradientNoise(r, 0.0)}
 }
 
-// cornerNoise3D is vanilla: SimplexNoise.getCornerNoise3D.
 func cornerNoise3D(index int32, x, y, z, base float64) float64 {
 	t := base - float64(x*x) - float64(y*y) - float64(z*z)
 	if t < 0.0 {
@@ -37,7 +30,6 @@ func cornerNoise3D(index int32, x, y, z, base float64) float64 {
 	return t * t * gradients[index].dotDouble(x, y, z)
 }
 
-// Get2D is vanilla: SimplexNoise.get(double, double).
 func (n *SimplexNoise) Get2D(xIn, yIn float64) float32 {
 	xin := xIn + n.offsetX
 	yin := yIn + n.offsetY
@@ -68,7 +60,6 @@ func (n *SimplexNoise) Get2D(xIn, yIn float64) float32 {
 	return float32(70.0 * (n0 + n1 + n2))
 }
 
-// Get3D is vanilla: SimplexNoise.get(double, double, double).
 func (n *SimplexNoise) Get3D(xIn, yIn, zIn float64) float32 {
 	xin := xIn + n.offsetX
 	yin := yIn + n.offsetY
@@ -117,12 +108,10 @@ func (n *SimplexNoise) Get3D(xIn, yIn, zIn float64) float32 {
 	return float32(32.0 * (n0 + n1 + n2 + n3))
 }
 
-// AddToVolume is vanilla: Noise.addToVolume.
 func (n *SimplexNoise) AddToVolume(out []float32, v Volume, xzScale, yScale float64, amplitude float32) {
 	addToVolumeNaive(n, out, v, xzScale, yScale, amplitude)
 }
 
-// addToVolumeNaive is vanilla: Noise.addToVolume.
 func addToVolumeNaive(n Noise, out []float32, v Volume, xzScale, yScale float64, amplitude float32) {
 	index := 0
 	for iz := range v.SizeZ {

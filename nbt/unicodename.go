@@ -10,8 +10,7 @@ import (
 	"sync"
 )
 
-// unicodeNamesData is the table tools/java/UnicodeNames.java writes
-// (mise run gen:unicodenames).
+// unicodeNamesData is the table tools/java/UnicodeNames.java writes (mise run gen:unicodenames).
 //
 //go:embed unicodenames.txt.gz
 var unicodeNamesData []byte
@@ -51,10 +50,7 @@ func loadUnicodeNames() {
 	}
 }
 
-// codePointOf resolves a \N{...} name the way Character.codePointOf does:
-// ASCII case-insensitive, surrounding spaces ignored, and a code point with
-// no name of its own answered by its "BLOCK NAME HEX" form.
-// vanilla: Character.codePointOf
+// codePointOf resolves a \N{...} name the way Character.codePointOf does.
 func codePointOf(name string) (rune, bool) {
 	unicodeNamesOnce.Do(loadUnicodeNames)
 	name = strings.ToUpper(strings.Trim(name, " "))

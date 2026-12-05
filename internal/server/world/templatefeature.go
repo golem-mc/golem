@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: TemplateFeature.place, TemplateFeatureConfiguration
 func templateFeature(cfg jobj) featureFn {
 	jonly(cfg, "templates", "processors")
 	var procs []structureProcessor
@@ -24,7 +23,6 @@ func templateFeature(cfg jobj) featureFn {
 		data := e.obj("data")
 		jonly(data, "id", "rotations")
 		t := loadFeatureTemplate(data.str("id"))
-		// Entity-bearing templates need placement and loot handling as well.
 		if len(t.Entities) != 0 {
 			modelFail("feature template %s has entities", data.str("id"))
 		}
@@ -67,9 +65,6 @@ func templateFeature(cfg jobj) featureFn {
 	}
 }
 
-// placeFeatureTemplate retains existing water, without spreading sources that
-// came from the template into its dry waterloggable blocks.
-// vanilla: StructureTemplate.placeInWorld
 func (r *decorRegion) placeFeatureTemplate(placed *PlacedTemplate) {
 	locked := make(map[[3]int32]bool)
 	var toFill [][3]int32
@@ -91,9 +86,6 @@ func (r *decorRegion) placeFeatureTemplate(placed *PlacedTemplate) {
 				toFill = append(toFill, pos)
 			}
 		}
-		// A different block drops its old entity; template NBT replaces even an
-		// entity of the same kind via vanilla's temporary barrier block.
-		// vanilla: StructureTemplate.placeInWorld
 		if registry.BlockOf(previousState) != registry.BlockOf(state) || i < len(placed.Tags) && placed.Tags[i] != nil {
 			r.protoAt(b.X, b.Z).dropBlockEntity(b.X&15, b.Y-r.minY, b.Z&15)
 		}

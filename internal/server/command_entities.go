@@ -771,60 +771,18 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 	if !ok {
 		return
 	}
-	to := move.Pos
 	if d := e.srv.findDimension(dim); d != nil && d.name != e.dim {
 		e.teleportAcross(d, move)
 		return
 	}
-	switch ref := e.ref.(type) {
-	case *mobEntity:
+	if ref, ok := e.ref.(*mobEntity); ok {
 		if move.LookAt != nil && (move.Pos.Yaw != asked.Yaw || move.Pos.Pitch != asked.Pitch) {
 			move.LookAt = nil
 		}
 		e.srv.turnTeleportMob(ref, move, by)
-	case *itemEntity:
-		itemTracker.teleportTo(e.srv, ref, to, by)
-	case *arrowEntity:
-		arrowTracker.teleportTo(e.srv, ref, to, by)
-	case *orbEntity:
-		orbTracker.teleportTo(e.srv, ref, to, by)
-	case *tntEntity:
-		tntTracker.teleportTo(e.srv, ref, to, by)
-	case *endCrystalEntity:
-		endCrystalTracker.teleportTo(e.srv, ref, to, by)
-	case *boatEntity:
-		e.srv.teleportBoat(ref, to, to.Yaw, by)
-	case *minecartEntity:
-		e.srv.teleportMinecart(ref, to, to.Yaw, by)
-	case *fallingEntity:
-		fallingTracker.teleportTo(e.srv, ref, to, by)
-	case *thrownEntity:
-		thrownTracker.teleportTo(e.srv, ref, to, by)
-	case *armorStandEntity:
-		e.srv.teleportArmorStand(ref, to, by, move.Command)
-	case *mannequinEntity:
-		e.srv.teleportMannequin(ref, move, by)
-	case *cloudEntity:
-		cloudTracker.teleportTo(e.srv, ref, to, by)
-	case *fangsEntity:
-		e.srv.teleportFangs(ref, move)
-	case *eyeEntity:
-		e.srv.teleportEye(ref, move)
-	case *boltEntity:
-		e.srv.teleportBolt(ref, move)
-	case *fireworkEntity:
-		fireworkTracker.teleportTo(e.srv, ref, to, by)
-	case *bobberEntity:
-		bobberTracker.teleportTo(e.srv, ref, to, by)
-	case *knotEntity:
-		knotTracker.teleportTo(e.srv, ref, to, by)
-	case *paintingEntity:
-		paintingTracker.teleportTo(e.srv, ref, to, by)
-	case *frameEntity:
-		frameTracker.teleportTo(e.srv, ref, to, by)
-	case *fixtureEntity:
-		e.srv.teleportFixture(ref, to)
+		return
 	}
+	e.ops.teleport(e.srv, e.ref, move, by)
 }
 
 func (e *entitySnapshot) LookAt(yaw, pitch float32, _ command.LookAt) {
@@ -847,12 +805,8 @@ func (e *entitySnapshot) Rotate(yaw, pitch float32) {
 		ref.throwable.Yaw, ref.throwable.Pitch = yaw, pitch
 		e.srv.arrowsMu.Unlock()
 		thrownTracker.teleportTo(e.srv, ref, to, "rotate")
-	case *boatEntity:
-		e.srv.teleportBoat(ref, to, yaw, "rotate")
-	case *minecartEntity:
-		e.srv.teleportMinecart(ref, to, yaw, "rotate")
-	case *armorStandEntity:
-		e.srv.teleportArmorStand(ref, to, "rotate", false)
+	case *boatEntity, *minecartEntity, *armorStandEntity, *fixtureEntity:
+		e.ops.teleport(e.srv, ref, command.Move{Pos: to}, "rotate")
 	case *itemEntity:
 		itemTracker.rotate(e.srv, ref, func() { ref.look.yaw, ref.look.pitch = yaw, pitch })
 	case *orbEntity:
@@ -869,8 +823,6 @@ func (e *entitySnapshot) Rotate(yaw, pitch float32) {
 		eyeTracker.rotate(e.srv, ref, func() { ref.yaw, ref.pitch = yaw, pitch })
 	case *mannequinEntity:
 		e.srv.teleportMannequin(ref, command.Move{Pos: to, DeltaX: true, DeltaY: true, DeltaZ: true}, "rotate")
-	case *fixtureEntity:
-		e.srv.teleportFixture(ref, to)
 	}
 }
 
@@ -878,11 +830,7 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 	at := move.Pos
 	s := e.srv
 	var (
-		alive    bool
-		from     *world.World
-		oldID    int32
-		register func()
-
+		cross   crossing
 		severed []seatNews
 	)
 	if s.relocateHeldAcross(e.ref, to, at) {
@@ -890,21 +838,21 @@ func (e *entitySnapshot) teleportAcross(to *dimension, move command.Move) {
 	}
 	switch ref := e.ref.(type) {
 	case *mobEntity:
-		alive, from, oldID, register, severed = s.teleportMobAcross(ref, to, at, at.Yaw, at.Pitch)
-	case dimensionCrosser:
-		alive, from, oldID, register = ref.crossTo(s, to, move)
+		cross.alive, cross.from, cross.oldID, cross.register, severed = s.teleportMobAcross(ref, to, at, at.Yaw, at.Pitch)
+	default:
+		cross = e.ops.cross(s, e.ref, to, move)
 	}
-	if register == nil {
-		if alive {
+	if cross.register == nil {
+		if cross.alive {
 			slog.Error("could not carry an entity across a teleport", "type", e.EntityType())
 		}
 		return
 	}
 	s.stopSeatRiding(e.ref)
 	s.wakeArrivalChunk(to, world.SpawnPos{X: rules.BlockOf(at.X), Y: rules.BlockOf(at.Y), Z: rules.BlockOf(at.Z)})
-	register()
-	s.teleportSpectatorsOf(from, oldID, to, at)
-	s.broadcastWorld(from, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{oldID}))
+	cross.register()
+	s.teleportSpectatorsOf(cross.from, cross.oldID, to, at)
+	s.broadcastWorld(cross.from, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{cross.oldID}))
 	s.sendSeatNews(severed)
 }
 

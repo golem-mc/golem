@@ -47,6 +47,7 @@ type paintingEntity struct {
 }
 
 var paintingTracker = trackedKind[*paintingEntity, struct{}]{
+	twinAt:       posTwin((*Server).paintingTwinAt),
 	unlistOnKill: true,
 	setPos: func(_ *Server, p *paintingEntity, to player.Position) {
 		x, y, z := int32(math.Floor(to.X)), int32(math.Floor(to.Y)), int32(math.Floor(to.Z))
@@ -184,17 +185,6 @@ func (s *Server) hangPaintingWhere(w *world.World, x, y, z, dir int32, stack pro
 
 	sendPacketsToAll(w, watching, shown)
 	return tell, true
-}
-
-func (s *Server) summonPainting(w *world.World, _ plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
-	compound := summonTag(tag, paintingEntityID, x, y, z)
-	compound["block_pos"] = nbt.IntArray{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
-	p, err := summonLoaded(s, w, x, z, compound, paintingOfTag, func(p *paintingEntity) uuid.UUID { return p.uuid })
-	if err != nil {
-		return 0, uuid.Nil, err
-	}
-	paintingTracker.register(s, p)
-	return p.id, p.uuid, nil
 }
 
 var hangingGen atomic.Uint64

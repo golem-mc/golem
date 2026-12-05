@@ -7,14 +7,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// largeDripstoneFeature is LargeDripstoneFeature.place.
 func largeDripstoneFeature(o jobj) featureFn {
 	jonly(o, "replaceable_blocks", "floor_to_ceiling_search_range", "column_radius", "height_scale", "max_column_radius_to_cave_height_ratio", "stalactite_bluntness", "stalagmite_bluntness", "wind_speed", "min_radius_for_wind", "min_bluntness_for_wind")
 	blocks := speleothemBlocks{base: registry.BlockDripstoneBlock, replaceable: blockSetOf(o["replaceable_blocks"])}
-	// vanilla: LargeDripstoneFeature.CODEC
 	search := o.intInOr("floor_to_ceiling_search_range", 1, 512, 30)
 	_ = compileIntIn(o["column_radius"], 1, 16)
-	// Placement draws a uniform radius bounded by the provider and cave height.
 	lo, hi := intProviderRange(o["column_radius"])
 	scale := compileFloatIn(o["height_scale"], 0, 20)
 	downBlunt := compileFloatIn(o["stalactite_bluntness"], .1, 10)
@@ -78,7 +75,6 @@ func (d largeDripstone) height(distance float32) int32 {
 	return int32(speleothemHeight(float64(distance), float64(d.radius), d.scale, d.bluntness))
 }
 
-// embed is LargeDripstone.moveBackUntilBaseIsInsideStoneAndShrinkRadiusIfNecessary.
 func (d *largeDripstone) embed(r *decorRegion, wind dripstoneWind) bool {
 	for d.radius > 1 {
 		p := d.root
@@ -98,7 +94,6 @@ func (d *largeDripstone) embed(r *decorRegion, wind dripstoneWind) bool {
 	return false
 }
 
-// place is LargeDripstone.placeBlocks.
 func (d largeDripstone) place(r *decorRegion, wind dripstoneWind) {
 	for dx := -d.radius; dx <= d.radius; dx++ {
 		for dz := -d.radius; dz <= d.radius; dz++ {

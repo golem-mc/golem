@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// structureStartLoader restores pieces whose placement state cannot be regenerated from the seed.
 type structureStartLoader interface {
 	loadPiece(nbt.Compound) structurePiece
 }
@@ -21,7 +20,6 @@ func (s *structureStart) nbt() nbt.Compound {
 	return structureStartNBT(s.def.Name, s.chunkX, s.chunkZ, children)
 }
 
-// vanilla: StructureStart.loadStaticStart, PiecesContainer.load
 func (g *OverworldGenerator) loadStructureStart(loader structureStartLoader, tag nbt.Compound) *structureStart {
 	id, _ := nbt.Get[nbt.String](tag, "id")
 	def := levelgen.StructureNamed(string(id))
@@ -52,7 +50,6 @@ func (g *OverworldGenerator) loadStructureStart(loader structureStartLoader, tag
 
 const structureProtosFile = "structure_starts.dat"
 
-// OpenProtos restores mutable starts before terrain or decoration asks for them.
 func (g *OverworldGenerator) OpenProtos(dir string) {
 	g.decorState.OpenProtos(dir)
 	data, err := readSavedData(dir, structureProtosFile)
@@ -78,8 +75,6 @@ func (g *OverworldGenerator) OpenProtos(dir string) {
 	}
 }
 
-// FlushProtos keeps mutable starts even when their start chunk has not been handed out.
-// Vanilla saves these with its proto chunks; our block-only protos need a companion file.
 func (g *OverworldGenerator) FlushProtos() {
 	g.claimAll()
 	defer g.releaseAll()
@@ -107,7 +102,7 @@ func (g *OverworldGenerator) FlushProtos() {
 	}
 }
 
-// keepSavedStart is called with mu held; other starts in the same chunk still grow normally.
+// keepSavedStart is called with s.mu held.
 func (s *overworldStructures) keepSavedStart(key [2]int32, id string, tag nbt.Compound) {
 	if s.saved == nil {
 		s.saved = map[[2]int32]nbt.Compound{}

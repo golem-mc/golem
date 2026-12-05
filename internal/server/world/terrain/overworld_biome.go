@@ -6,46 +6,31 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// OverworldBiome is a biome in the overworld's climate parameter list.
 type OverworldBiome uint8
 
-// Name is the biome's registry path.
 func (b OverworldBiome) Name() string { return overworldBiomeNames[b] }
 
 var overworldIndex = sync.OnceValue(func() *levelgen.ClimateIndex {
-	// vanilla: Climate.RTree.CHILDREN_PER_NODE
 	return levelgen.NewClimateIndex(overworldBiomePoints[:], 19)
 })
 
-// OverworldBiomeSource samples the float router and searches its climate index,
-// or answers one biome everywhere when fixed.
-// vanilla: MultiNoiseBiomeSource, FixedBiomeSource
 type OverworldBiomeSource struct {
 	router Router
 	fixed  *OverworldBiome
 }
 
-// NewOverworldBiomeSource uses the climate fields of an overworld random state.
 func NewOverworldBiomeSource(state *RandomState) *OverworldBiomeSource {
 	return &OverworldBiomeSource{router: state.Router}
 }
 
-// NewFixedOverworldBiomeSource answers b at every quart.
-// vanilla: FixedBiomeSource
 func NewFixedOverworldBiomeSource(b OverworldBiome) *OverworldBiomeSource {
 	return &OverworldBiomeSource{fixed: &b}
 }
 
-// NewFixedOverworldBiomeSourceFor answers b at every quart and keeps the
-// state's climate fields for FindSpawnPosition, which reads the climate
-// whatever the biome source.
-// vanilla: FixedBiomeSource, MinecraftServer.setInitialSpawn
 func NewFixedOverworldBiomeSourceFor(state *RandomState, b OverworldBiome) *OverworldBiomeSource {
 	return &OverworldBiomeSource{router: state.Router, fixed: &b}
 }
 
-// OverworldBiomeSampler owns one climate context and the search's previous result.
-// vanilla: Climate.Sampler, Climate.RTree.lastResult
 type OverworldBiomeSampler struct {
 	fixed   *OverworldBiome
 	router  Router
@@ -53,7 +38,6 @@ type OverworldBiomeSampler struct {
 	search  *levelgen.ClimateSearch
 }
 
-// NewSampler starts a search with no previous result; it belongs to one goroutine.
 func (s *OverworldBiomeSource) NewSampler() *OverworldBiomeSampler {
 	if s.fixed != nil {
 		return &OverworldBiomeSampler{fixed: s.fixed}
@@ -61,10 +45,8 @@ func (s *OverworldBiomeSource) NewSampler() *OverworldBiomeSampler {
 	return &OverworldBiomeSampler{router: s.router, context: NewUncachedContext(), search: overworldIndex().NewSearch()}
 }
 
-// quantizeClimate is vanilla: Climate.quantizeCoord.
 func quantizeClimate(value float32) int64 { return int64(float32(value * 10000)) }
 
-// At is the biome at a quart position. vanilla: Climate.Sampler.sample
 func (s *OverworldBiomeSampler) At(qx, qy, qz int32) OverworldBiome {
 	if s.fixed != nil {
 		return *s.fixed
@@ -82,8 +64,6 @@ func (s *OverworldBiomeSampler) At(qx, qy, qz int32) OverworldBiome {
 	return OverworldBiome(s.search.Find(target))
 }
 
-// FindSpawnPosition searches the source's climate with depth forced to zero.
-// vanilla: Climate.Sampler.findSpawnPosition
 func (s *OverworldBiomeSource) FindSpawnPosition() (x, z int32) {
 	r, c := s.router, NewUncachedContext()
 	return levelgen.FindSpawnPosition(func(qx, qz int32) [6]int64 {
@@ -99,14 +79,10 @@ func (s *OverworldBiomeSource) FindSpawnPosition() (x, z int32) {
 	}, levelgen.OverworldSpawnTargets())
 }
 
-// At samples a quart with no previous search result.
 func (s *OverworldBiomeSource) At(qx, qy, qz int32) OverworldBiome {
 	return s.NewSampler().At(qx, qy, qz)
 }
 
-// FillChunk visits quarts section by section, x then y then z within a section.
-// The search's previous result must follow this order to resolve climate ties.
-// vanilla: MultiNoiseBiomeSource.createResolverForChunk, ChunkAccess.fillBiomesFromNoise
 func (s *OverworldBiomeSource) FillChunk(cx, cz int32, set func(x, y, z int32, b OverworldBiome)) {
 	if s.fixed != nil {
 		for x := range int32(4) {
@@ -188,7 +164,6 @@ func (s *OverworldBiomeSource) AllInQuartBox(x0, x1, y0, y1, z0, z1 int32, ok fu
 				first = 1
 			}
 			for y := first; y < v.SizeY; y++ {
-				// A fresh search per quart: carrying the previous result can change ties relative to At.
 				if !ok(OverworldBiome(index.NewSearch().Find(climateTarget(&values, y)))) {
 					return false
 				}

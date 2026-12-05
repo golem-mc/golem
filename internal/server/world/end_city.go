@@ -22,7 +22,6 @@ var endCityTemplates = sync.OnceValue(func() map[string]*Template { return templ
 
 const endCityID = "minecraft:end_city"
 
-// endCityStart is immutable once published by the start cache.
 type endCityStart struct {
 	cx, cz int32
 	pieces []*endCityPiece
@@ -43,8 +42,6 @@ func newEndCityPiece(name string, pos [3]int32, rotation Rotation, overwrite boo
 		box: endCityTemplates()[name].boundingBox(pos, rotation)}
 }
 
-// endCityInCell caches rejected starts too; locating and neighbouring chunks
-// share the same terrain probes and recursive layout.
 func (g *EndGenerator) endCityInCell(gx, gz int32) *endCityStart {
 	key := [2]int32{gx, gz}
 	if build, ok := g.cities.Load(key); ok {
@@ -53,8 +50,6 @@ func (g *EndGenerator) endCityInCell(gx, gz int32) *endCityStart {
 	build, _ := g.cities.LoadOrStore(key, sync.OnceValue(func() *endCityStart {
 		set := levelgen.StructureSetNamed("minecraft:end_cities")
 		cx, cz := set.Placement.PotentialChunk(g.seed, gx*set.Placement.Spacing, gz*set.Placement.Spacing)
-		// End biomes do not depend on height. Rejecting here avoids sampling four
-		// terrain columns for candidates in the central island and the void.
 		biome := g.chunkBiome(cx, cz)
 		if biome != levelgen.EndHighlands && biome != levelgen.EndMidlands {
 			return nil
@@ -71,7 +66,6 @@ func (g *EndGenerator) endCityInCell(gx, gz int32) *endCityStart {
 			dz = -5
 		}
 		y := int32(endHeight)
-		// vanilla: Structure.getLowestYIn5by5BoxOffset7Blocks, getCornerHeights
 		for _, column := range [][2]int32{{x, z}, {x, z + dz}, {x + dx, z}, {x + dx, z + dz}} {
 			t := g.terrainOf(column[0]>>4, column[1]>>4)
 			top := int32(endMinY - 1)
@@ -103,7 +97,6 @@ func (g *EndGenerator) endCityInCell(gx, gz int32) *endCityStart {
 	return build.(func() *endCityStart)()
 }
 
-// eachEndCity follows ChunkGenerator.createReferences' eight-chunk search.
 func (g *EndGenerator) eachEndCity(cx, cz int32, visit func(*endCityStart)) {
 	set := levelgen.StructureSetNamed("minecraft:end_cities")
 	spacing := set.Placement.Spacing
@@ -118,7 +111,6 @@ func (g *EndGenerator) eachEndCity(cx, cz int32, visit func(*endCityStart)) {
 	}
 }
 
-// vanilla: ChunkGenerator.applyBiomeDecoration, TemplateStructurePiece.postProcess
 func (g *EndGenerator) placeEndCities(r *endRegion, cx, cz int32) {
 	chunk := jbox{cx * 16, endMinY, cz * 16, cx*16 + 15, endMinY + endHeight - 1, cz*16 + 15}
 	rng := r.rng
@@ -145,7 +137,6 @@ func (g *EndGenerator) placeEndCities(r *endRegion, cx, cz int32) {
 				if !chunk.inside(x, y, z) {
 					continue
 				}
-				// vanilla: BlockIgnoreProcessor.STRUCTURE_BLOCK; a marker's cell keeps its block.
 				if block == registry.BlockStructureBlock {
 					continue
 				}
@@ -157,7 +148,6 @@ func (g *EndGenerator) placeEndCities(r *endRegion, cx, cz int32) {
 					}
 					tag := b.NBT
 					if block == registry.BlockChest {
-						// vanilla: StructureTemplate.placeInWorld seeds containers before markers.
 						tag = nbt.Copy(tag).(nbt.Compound)
 						tag["LootTableSeed"] = nbt.Long(rng.NextLong())
 					}
@@ -178,7 +168,6 @@ func (g *EndGenerator) placeEndCities(r *endRegion, cx, cz int32) {
 	})
 }
 
-// eachMarker visits DATA blocks in template order after rotation and clipping.
 func (p *endCityPiece) eachMarker(chunk jbox, visit func(string, int32, int32, int32)) {
 	for _, b := range endCityTemplates()[p.name].Palettes[0] {
 		if registry.BlockOf(b.State) != registry.BlockStructureBlock {
@@ -194,8 +183,6 @@ func (p *endCityPiece) eachMarker(chunk jbox, visit func(string, int32, int32, i
 	}
 }
 
-// endCityEntities resolves the entity markers into chunk-owned saved compounds.
-// vanilla: EndCityPieces.EndCityPiece.handleDataMarker
 func (g *EndGenerator) endCityEntities(pos ChunkPos) []nbt.Compound {
 	chunk := jbox{pos.X * 16, endMinY + 1, pos.Z * 16, pos.X*16 + 15, endMinY + endHeight - 1, pos.Z*16 + 15}
 	var out []nbt.Compound
@@ -214,10 +201,8 @@ func (g *EndGenerator) endCityEntities(pos ChunkPos) []nbt.Compound {
 				case strings.HasPrefix(marker, "Sentry"):
 					tag = nbt.Compound{"id": nbt.String("minecraft:shulker")}
 				case strings.HasPrefix(marker, "Elytra"):
-					// South rotated clockwise: south, west, north, east (3D IDs).
 					facing := [...]nbt.Byte{3, 4, 2, 5}[p.rotation]
 					dx, _, dz := TransformTemplatePos(0, 0, 1, MirrorNone, p.rotation)
-					// vanilla: ItemFrame.createBoundingBox shifts the centre toward the support.
 					px, py, pz = px-float64(dx)*0.46875, py+0.5, pz-float64(dz)*0.46875
 					tag = nbt.Compound{"id": nbt.String("minecraft:item_frame"),
 						"block_pos": nbt.IntArray{x, y, z}, "Facing": facing,
@@ -225,7 +210,6 @@ func (g *EndGenerator) endCityEntities(pos ChunkPos) []nbt.Compound {
 				default:
 					return
 				}
-				// Stable identities match the other generators' starting entities.
 				id := uuid.NewSHA1(uuid.NameSpaceOID, fmt.Appendf(nil, "end_city/%d/%d/%d/%d/%d/%d/%d", g.seed, s.cx, s.cz, i, x, y, z))
 				tag["UUID"] = nbt.UUIDToIntArray(id)
 				tag["Pos"] = nbt.List{Elem: nbt.TypeDouble, Items: []nbt.Tag{nbt.Double(px), nbt.Double(py), nbt.Double(pz)}}
@@ -272,8 +256,6 @@ type endCityBuilder struct {
 	shipCreated bool
 }
 
-// add connects the parent's rotated offset to the child's zero position.
-// vanilla: EndCityPieces.addPiece, StructureTemplate.calculateConnectedPosition
 func (b *endCityBuilder) add(pieces *[]*endCityPiece, parent *endCityPiece, offset [3]int32, name string, rotation Rotation, overwrite bool) *endCityPiece {
 	x, y, z := TransformTemplatePos(offset[0], offset[1], offset[2], MirrorNone, parent.rotation)
 	p := newEndCityPiece(name, [3]int32{parent.pos[0] + x, parent.pos[1] + y, parent.pos[2] + z}, rotation, overwrite)
@@ -281,9 +263,6 @@ func (b *endCityBuilder) add(pieces *[]*endCityPiece, parent *endCityPiece, offs
 	return p
 }
 
-// children rejects a whole generated group on the first collision with a
-// different parent tag. The ship flag survives rejected groups.
-// vanilla: EndCityPieces.recursiveChildren
 func (b *endCityBuilder) children(kind, depth int, parent *endCityPiece, offset [3]int32, pieces *[]*endCityPiece) bool {
 	if depth > 8 {
 		return false
@@ -323,7 +302,6 @@ var endCityFatBridges = [...]struct {
 	{RotateCounterclockwise90, [3]int32{0, -1, 8}}, {Rotate180, [3]int32{8, -1, 12}},
 }
 
-// vanilla: EndCityPieces' four SectionGenerators
 func (b *endCityBuilder) generate(kind, depth int, parent *endCityPiece, offset [3]int32, pieces *[]*endCityPiece) bool {
 	rng, rotation := b.rng, parent.rotation
 	add := func(parent *endCityPiece, offset [3]int32, name string, rot Rotation, overwrite bool) *endCityPiece {

@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// replaceSingleBlock reads ReplaceBlockFeature: the first target that matches
-// the block at the origin replaces it.
-// vanilla: ReplaceBlockFeature.place
 func replaceSingleBlock(cfg jobj) featureFn {
 	jonly(cfg, "targets")
 	type replacement struct {
@@ -33,11 +30,8 @@ func replaceSingleBlock(cfg jobj) featureFn {
 	}
 }
 
-// ruleFn is a RuleTest, which may roll the region's random.
 type ruleFn func(r *decorRegion, tags *registry.BlockTagLookup, state uint16, y int32) bool
 
-// compileRule reads a RuleTest; the tag and height tests are the ore rules'.
-// vanilla: RuleTest.CODEC
 func compileRule(o jobj) ruleFn {
 	block := func() registry.Block {
 		b, ok := registry.BlockByName(registry.Qualify(o.str("block")))
@@ -98,12 +92,8 @@ func compileRule(o jobj) ruleFn {
 	}
 }
 
-// yRangeSize is DimensionType.Y_SIZE, the bound of a fill_layer height.
 const yRangeSize = 4064
 
-// fillLayerFeature reads FillLayerFeature: the air of one layer of the 16 x 16
-// columns from the origin becomes the state.
-// vanilla: FillLayerFeature.place
 func fillLayerFeature(cfg jobj) featureFn {
 	jonly(cfg, "height", "state")
 	height := cfg.integer("height")
@@ -124,9 +114,6 @@ func fillLayerFeature(cfg jobj) featureFn {
 	}
 }
 
-// steppedColumnCluster reads SteppedColumnClusterFeature: random columns
-// around the origin, each shorter by its Manhattan distance from it.
-// vanilla: SteppedColumnClusterFeature.place
 func steppedColumnCluster(cfg jobj) featureFn {
 	jonly(cfg, "block", "continue_through", "can_replace", "cannot_place_on", "cluster_reach", "column_count", "column_reach", "height")
 	block := compileState(cfg["block"])
@@ -207,7 +194,6 @@ func steppedColumnCluster(cfg jobj) featureFn {
 		count := columnCount(r.rng)
 		placed := false
 		for range count {
-			// vanilla: BlockPos.randomBetweenClosed
 			span := 2*reach + 1
 			x := p[0] - reach + r.rng.NextIntN(span)
 			y := p[1] + r.rng.NextIntN(1)
@@ -223,9 +209,6 @@ func steppedColumnCluster(cfg jobj) featureFn {
 	}
 }
 
-// springFeature reads SpringFeature: a fluid source in a cavity with exact
-// counts of valid rock neighbours and air holes.
-// vanilla: SpringFeature.CODEC, SpringFeature.place
 func springFeature(cfg jobj) featureFn {
 	jonly(cfg, "state", "requires_block_below", "rock_count", "hole_count", "valid_blocks")
 	fluid := compileFluidState(cfg["state"])
@@ -242,8 +225,6 @@ func springFeature(cfg jobj) featureFn {
 	}
 }
 
-// compileFluidState decodes a FluidState into its legacy block state.
-// vanilla: FluidState.CODEC, FlowingFluid.getLegacyLevel
 func compileFluidState(v any) uint16 {
 	o := jobjOf(v)
 	name, _ := o["Name"].(string)

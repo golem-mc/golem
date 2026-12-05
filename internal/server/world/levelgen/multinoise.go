@@ -5,15 +5,10 @@ import (
 	"sort"
 )
 
-// climateDimensions is Climate.PARAMETER_COUNT: temperature, humidity,
-// continentalness, erosion, depth, weirdness and the offset.
 const climateDimensions = 7
 
-// climateParam is a quantized parameter range, both ends inclusive.
-// vanilla: Climate.Parameter
 type climateParam struct{ min, max int64 }
 
-// distance is how far a target lies outside the range, 0 inside it.
 func (p climateParam) distance(target int64) int64 {
 	above := target - p.max
 	if above > 0 {
@@ -22,32 +17,20 @@ func (p climateParam) distance(target int64) int64 {
 	return max(p.min-target, 0)
 }
 
-// span is the smallest range holding both.
 func (p climateParam) span(o climateParam) climateParam {
 	return climateParam{min(p.min, o.min), max(p.max, o.max)}
 }
 
-// climatePoint is a point of the parameter list: the six ranges and the
-// offset, as the R-tree's seven dimensions.
-// vanilla: Climate.ParameterPoint.parameterSpace
 type climatePoint [climateDimensions]climateParam
 
-// climateTarget is a sampled climate, quantized: temperature, humidity,
-// continentalness, erosion, depth, weirdness and a zero offset.
-// vanilla: Climate.TargetPoint.toParameterArray
 type climateTarget [climateDimensions]int64
 
-// rtreeNode is a leaf holding a biome, or a sub-tree over bounded children
-// whose space spans theirs.
-// vanilla: Climate.RTree.Node
 type rtreeNode struct {
 	space    climatePoint
 	children []*rtreeNode
 	biome    uint8
 }
 
-// distance is the squared distance from the target to the node's box.
-// vanilla: Climate.RTree.Node.distance
 func (n *rtreeNode) distance(target *climateTarget) int64 {
 	var d int64
 	for i := range climateDimensions {
@@ -57,13 +40,11 @@ func (n *rtreeNode) distance(target *climateTarget) int64 {
 	return d
 }
 
-// distanceBelow returns the exact distance only while it can improve limit.
 func (n *rtreeNode) distanceBelow(target *climateTarget, limit int64) int64 {
 	var d int64
 	for i := range climateDimensions {
 		v := n.space[i].distance(target[i])
 		d += v * v
-		// Squared terms cannot decrease the sum; ties keep the candidate.
 		if d >= limit {
 			return limit
 		}
@@ -101,8 +82,6 @@ func (n *rtreeNode) searchSubtree(target *climateTarget, closest *rtreeNode, min
 	return closest, minDistance
 }
 
-// newSubTree spans its children's boxes.
-// vanilla: Climate.RTree.buildParameterSpace
 func newSubTree(children []*rtreeNode) *rtreeNode {
 	n := &rtreeNode{children: children}
 	n.space = children[0].space
@@ -114,7 +93,6 @@ func newSubTree(children []*rtreeNode) *rtreeNode {
 	return n
 }
 
-// centre is the integer-truncated middle of a range.
 func (p climateParam) centre() int64 { return (p.min + p.max) / 2 }
 
 func absInt64(v int64) int64 {
@@ -124,9 +102,6 @@ func absInt64(v int64) int64 {
 	return v
 }
 
-// sortNodes sorts by dimension's centre, then by the following dimensions'
-// (wrapping), stably, so equal nodes keep the order of the previous sort.
-// vanilla: Climate.RTree.sort
 func sortNodes(nodes []*rtreeNode, dimension int, absolute bool) {
 	sort.SliceStable(nodes, func(i, j int) bool {
 		for d := range climateDimensions {
@@ -143,8 +118,6 @@ func sortNodes(nodes []*rtreeNode, dimension int, absolute bool) {
 	})
 }
 
-// bucketize cuts the sorted nodes into runs of fanout^floor(log_fanout(n)) children.
-// vanilla: Climate.RTree.bucketize
 func bucketize(nodes []*rtreeNode, fanout int) []*rtreeNode {
 	f := float64(fanout)
 	expected := int(math.Pow(f, math.Floor(math.Log(float64(len(nodes))-0.01)/math.Log(f))))
@@ -164,8 +137,6 @@ func bucketize(nodes []*rtreeNode, fanout int) []*rtreeNode {
 	return buckets
 }
 
-// cost is the summed extent of a box.
-// vanilla: Climate.RTree.cost
 func (n *rtreeNode) cost() int64 {
 	var c int64
 	for _, p := range n.space {
@@ -174,7 +145,6 @@ func (n *rtreeNode) cost() int64 {
 	return c
 }
 
-// buildRTree is vanilla: Climate.RTree.build.
 func buildRTree(children []*rtreeNode, fanout int) *rtreeNode {
 	if len(children) == 1 {
 		return children[0]

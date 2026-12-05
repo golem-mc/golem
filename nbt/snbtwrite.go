@@ -10,7 +10,6 @@ import (
 )
 
 // Stringify renders a tag the way the codec error messages read it back.
-// vanilla: StringTagVisitor
 func Stringify(tag Tag) string {
 	if tag == nil {
 		return ""
@@ -51,8 +50,7 @@ func Stringify(tag Tag) string {
 	case List:
 		parts := make([]string, len(v.Items))
 		for i, item := range v.Items {
-			// A list whose elements do not share a type is held as {"":x}
-			// wrappers on disk; the writer reads the wrapped value back.
+			// A list whose elements do not share a type is held as {"":x} wrappers on disk.
 			parts[i] = Stringify(ListElement(item))
 		}
 		return "[" + strings.Join(parts, ",") + "]"
@@ -67,9 +65,7 @@ func Stringify(tag Tag) string {
 	return ""
 }
 
-// StringifyKey writes a compound key the way the writer does: bare where it reads
-// as a plain word, quoted otherwise, so that keys like true and false stay
-// quoted.
+// StringifyKey writes a compound key the way the writer does.
 func StringifyKey(key string) string {
 	if key != "" {
 		i := 0
@@ -92,8 +88,7 @@ func StringifyKey(key string) string {
 	return quoteNBTString(key)
 }
 
-// isNBTKeyHead reports whether c may open the bare form of a compound key:
-// the letters, dot and underscore the writer's key pattern starts on.
+// isNBTKeyHead reports whether c may open the bare form of a compound key.
 func isNBTKeyHead(c byte) bool {
 	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c == '.' || c == '_'
 }
@@ -103,10 +98,7 @@ func isNBTKeyTail(c byte) bool {
 	return isNBTKeyHead(c) || c >= '0' && c <= '9' || c == '+' || c == '-'
 }
 
-// quoteNBTString quotes and escapes a string the way the writer does: the
-// quote is the one the string does not already use where it uses either, a
-// backslash and the control characters take their escapes, and a string of
-// neither quote is double quoted.
+// quoteNBTString quotes and escapes a string the way the writer does.
 func quoteNBTString(s string) string {
 	quote := byte(0)
 	for i := 0; i < len(s); i++ {
@@ -154,7 +146,6 @@ func quoteNBTString(s string) string {
 }
 
 // dropZeroSign turns a negative zero into the zero the SNBT reader keeps.
-// vanilla: StringTagVisitor.visitDouble
 func dropZeroSign(f float64) float64 {
 	if f == 0 {
 		return 0
@@ -162,10 +153,7 @@ func dropZeroSign(f float64) float64 {
 	return f
 }
 
-// JavaFloatText renders a float as Java's Float.toString and Double.toString
-// do (before the writer's f or d suffix): the shortest round-tripping
-// decimal, plain from 1e-3 up to 1e7 and scientific outside, always with a
-// digit after the point.
+// JavaFloatText renders a float as Java's Float.toString and Double.toString do.
 func JavaFloatText(f float64, bits int) string {
 	if bits == 32 {
 		f = float64(float32(f))

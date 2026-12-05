@@ -7,11 +7,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// horizontalDirs are Direction.Plane.HORIZONTAL in its order: north, east,
-// south, west, as x and z steps.
 var horizontalDirs = [4][2]int32{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}
 
-// randomHorizontal is Direction.Plane.HORIZONTAL.getRandomDirection.
 func randomHorizontal(rng *levelgen.WorldgenRandom) int {
 	return int(rng.NextIntN(4))
 }
@@ -20,18 +17,15 @@ func horizStep(p treePos, dir int, n int32) treePos {
 	return treePos{p[0] + horizontalDirs[dir][0]*n, p[1], p[2] + horizontalDirs[dir][1]*n}
 }
 
-// trunkPlacer is a TrunkPlacer.
 type trunkPlacer interface {
 	height(rng *levelgen.WorldgenRandom) int32
 	placeTrunk(t *treeBuild, height int32, origin treePos) []foliageAttach
 	isFree(t *treeBuild, p treePos) bool
 }
 
-// trunkBase holds what every trunk placer shares.
 type trunkBase struct {
 	base, randA, randB int32
-	// growThrough also counts as a valid tree position when set.
-	growThrough func(registry.Block) bool
+	growThrough        func(registry.Block) bool
 }
 
 func (tb trunkBase) height(rng *levelgen.WorldgenRandom) int32 {
@@ -44,16 +38,12 @@ func (tb trunkBase) valid(t *treeBuild, p treePos) bool {
 
 func (tb trunkBase) isFree(t *treeBuild, p treePos) bool { return tb.valid(t, p) || t.is(p, treeLog) }
 
-// placeBelow is placeBelowTrunkBlock: the below-trunk provider's block, if it
-// gives one.
 func (tb trunkBase) placeBelow(t *treeBuild, p treePos) {
 	if st, ok := t.cfg.belowTrunk(t.r, p); ok {
 		t.put(&t.trunks, p, st)
 	}
 }
 
-// placeLog sets a log of the trunk provider, changed by mod, where a tree
-// may stand.
 func (tb trunkBase) placeLog(t *treeBuild, p treePos, mod func(uint16) uint16) bool {
 	if !tb.valid(t, p) {
 		return false
@@ -79,7 +69,6 @@ func withAxis(axis string) func(uint16) uint16 {
 	}
 }
 
-// straightTrunk is StraightTrunkPlacer.
 type straightTrunk struct{ trunkBase }
 
 func (s straightTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []foliageAttach {
@@ -90,7 +79,6 @@ func (s straightTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []folia
 	return []foliageAttach{{pos: at(o, treePos{0, height, 0})}}
 }
 
-// forkingTrunk is ForkingTrunkPlacer.
 type forkingTrunk struct{ trunkBase }
 
 func (f forkingTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []foliageAttach {
@@ -139,7 +127,6 @@ func (f forkingTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []foliag
 	return out
 }
 
-// bendingTrunk is BendingTrunkPlacer.
 type bendingTrunk struct {
 	trunkBase
 	minHeightForLeaves int32
@@ -170,8 +157,6 @@ func (b bendingTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []foliag
 	return out
 }
 
-// giantTrunk is GiantTrunkPlacer; jungle adds MegaJungleTrunkPlacer's
-// branches.
 type giantTrunk struct {
 	trunkBase
 	jungle bool
@@ -209,7 +194,6 @@ func (g giantTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []foliageA
 	return out
 }
 
-// darkOakTrunk is DarkOakTrunkPlacer.
 type darkOakTrunk struct{ trunkBase }
 
 func (d darkOakTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []foliageAttach {
@@ -255,7 +239,6 @@ func (d darkOakTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []foliag
 	return out
 }
 
-// fancyTrunk is FancyTrunkPlacer.
 type fancyTrunk struct{ trunkBase }
 
 type fancyCoords struct {
@@ -270,7 +253,6 @@ func (f fancyTrunk) placeTrunk(t *treeBuild, treeHeight int32, o treePos) []foli
 	f.placeBelow(t, at(o, treePos{0, -1, 0}))
 	clustersPerY := min(1, int32(math.Floor(1.382+math.Pow(1.0*float64(height)/13.0, 2.0))))
 	trunkTop := o[1] + trunkHeight
-	// The first cluster sits at relativeY = height-5, not at the trunk top.
 	coords := []fancyCoords{{foliageAttach{pos: at(o, treePos{0, height - 5, 0})}, trunkTop}}
 	for relY := height - 5; relY >= 0; relY-- {
 		shape := fancyCanopyShape(height, relY)
@@ -363,7 +345,6 @@ func (f fancyTrunk) makeLimb(t *treeBuild, start, end treePos, place bool) bool 
 	return true
 }
 
-// cherryTrunk is CherryTrunkPlacer.
 type cherryTrunk struct {
 	trunkBase
 	branchCount, branchLength, branchEnd intProvider
@@ -444,7 +425,6 @@ func (c cherryTrunk) branch(t *treeBuild, treeHeight int32, o treePos, sideways 
 	return foliageAttach{pos: at(end, treePos{0, 1, 0})}
 }
 
-// upwardsBranchingTrunk is UpwardsBranchingTrunkPlacer.
 type upwardsBranchingTrunk struct {
 	trunkBase
 	steps, length intProvider
@@ -496,7 +476,6 @@ func (u upwardsBranchingTrunk) placeBranch(t *treeBuild, treeHeight int32, out [
 }
 
 func parseTrunk(o jobj) trunkPlacer {
-	// vanilla: TrunkPlacer.trunkPlacerParts
 	tb := trunkBase{base: o.intIn("base_height", 0, 32), randA: o.intIn("height_rand_a", 0, 24), randB: o.intIn("height_rand_b", 0, 24)}
 	switch jtype(o) {
 	case "poplar_trunk_placer":
@@ -515,7 +494,6 @@ func parseTrunk(o jobj) trunkPlacer {
 		return fancyTrunk{tb}
 	case "cherry_trunk_placer":
 		start := parseUniformBounds(o["branch_start_offset_from_top"])
-		// vanilla: CherryTrunkPlacer.BRANCH_START_CODEC
 		if start.lo < -16 || start.hi > 0 || start.lo == start.hi {
 			modelFail("branch_start_offset_from_top must have two or more values within [-16, 0]")
 		}

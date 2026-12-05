@@ -2,8 +2,7 @@ package nbt
 
 import "slices"
 
-// Equal answers whether two tags are the same value, a comparison
-// that keeps each tag's type the way the NBT equals does.
+// Equal answers whether two tags are the same value.
 func Equal(a, b Tag) bool {
 	switch v := a.(type) {
 	case Byte:

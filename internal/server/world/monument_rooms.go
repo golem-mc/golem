@@ -5,7 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// room keeps random draws for sponge columns even when they fall outside the chunk.
 func (p *monumentPlacer) room(piece levelgen.MonumentPiece) {
 	switch piece.Kind {
 	case levelgen.MonumentEntry:
@@ -35,7 +34,6 @@ func (p *monumentPlacer) room(piece levelgen.MonumentPiece) {
 	}
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentEntryRoom.postProcess
 func (p *monumentPlacer) roomEntry(piece levelgen.MonumentPiece) {
 	room := piece.Room
 
@@ -59,7 +57,6 @@ func (p *monumentPlacer) roomEntry(piece levelgen.MonumentPiece) {
 	}
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentCoreRoom.postProcess
 func (p *monumentPlacer) roomCore() {
 	p.boxOnWater(1, 8, 0, 14, 8, 14, p.gray)
 	block := p.light
@@ -120,7 +117,6 @@ func (p *monumentPlacer) roomCore() {
 	p.box(12, 1, 13, 12, 1, 13, p.light, p.light)
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentDoubleXYRoom.postProcess
 func (p *monumentPlacer) roomDoubleXY(piece levelgen.MonumentPiece) {
 	room := piece.Room
 
@@ -177,7 +173,6 @@ func (p *monumentPlacer) roomDoubleXY(piece levelgen.MonumentPiece) {
 	p.roomDoors(eastUp, 8, 5, 0, levelgen.MonumentSouth, levelgen.MonumentNorth, levelgen.MonumentEast)
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentDoubleYZRoom.postProcess
 func (p *monumentPlacer) roomDoubleYZ(piece levelgen.MonumentPiece) {
 	room := piece.Room
 
@@ -246,7 +241,6 @@ func (p *monumentPlacer) roomDoubleYZ(piece levelgen.MonumentPiece) {
 	}
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentDoubleZRoom.postProcess
 func (p *monumentPlacer) roomDoubleZ(piece levelgen.MonumentPiece) {
 	room := piece.Room
 
@@ -302,7 +296,6 @@ func (p *monumentPlacer) roomDoubleZ(piece levelgen.MonumentPiece) {
 	p.roomDoors(north, 0, 1, 8, levelgen.MonumentNorth, levelgen.MonumentWest, levelgen.MonumentEast)
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentDoubleXRoom.postProcess
 func (p *monumentPlacer) roomDoubleX(piece levelgen.MonumentPiece) {
 	room := piece.Room
 
@@ -339,7 +332,6 @@ func (p *monumentPlacer) roomDoubleX(piece levelgen.MonumentPiece) {
 	p.roomDoors(east, 8, 1, 0, levelgen.MonumentSouth, levelgen.MonumentNorth, levelgen.MonumentEast)
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentDoubleYRoom.postProcess
 func (p *monumentPlacer) roomDoubleY(piece levelgen.MonumentPiece) {
 	room := piece.Room
 
@@ -404,7 +396,6 @@ func (p *monumentPlacer) roomDoubleY(piece levelgen.MonumentPiece) {
 	}
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentSimpleTopRoom.postProcess
 func (p *monumentPlacer) roomSimpleTop(piece levelgen.MonumentPiece) {
 	room := piece.Room
 
@@ -448,7 +439,6 @@ func (p *monumentPlacer) roomSimpleTop(piece levelgen.MonumentPiece) {
 	}
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentSimpleRoom.postProcess
 func (p *monumentPlacer) roomSimple(piece levelgen.MonumentPiece) {
 	room := piece.Room
 

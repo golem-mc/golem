@@ -32,7 +32,6 @@ func (c speleothemBlocks) placeBase(r *decorRegion, p treePos) bool {
 
 func speleothemEmpty(s uint16) bool { return overworldAirBlocks[registry.BlockOf(s)] || isWater(s) }
 
-// grow is SpeleothemUtils.growSpeleothem and buildBaseToTipColumn.
 func (c speleothemBlocks) grow(r *decorRegion, p treePos, dy, height int32, merge bool) {
 	if !c.isBase(r.get(p[0], p[1]-dy, p[2])) {
 		return
@@ -62,7 +61,6 @@ func (c speleothemBlocks) grow(r *decorRegion, p treePos, dy, height int32, merg
 	}
 }
 
-// speleothemFeature is SpeleothemFeature.place.
 func speleothemFeature(o jobj) featureFn {
 	jonly(o, "base_block", "pointed_block", "replaceable_blocks", "chance_of_taller_generation", "chance_of_directional_spread", "chance_of_spread_radius2", "chance_of_spread_radius3")
 	c := parseSpeleothemBlocks(o)
@@ -122,7 +120,6 @@ type speleothemCluster struct {
 	edgeChance                                                                float32
 }
 
-// vanilla: SpeleothemClusterFeature.CODEC
 func speleothemClusterFeature(o jobj) featureFn {
 	jonly(o, "base_block", "pointed_block", "replaceable_blocks", "floor_to_ceiling_search_range", "height", "radius", "max_stalagmite_stalactite_height_diff", "height_deviation", "speleothem_block_layer_thickness", "density", "wetness", "chance_of_speleothem_at_max_distance_from_center", "max_distance_from_edge_affecting_chance_of_speleothem", "max_distance_from_center_affecting_height_bias")
 	c := speleothemCluster{
@@ -142,7 +139,6 @@ func speleothemClusterFeature(o jobj) featureFn {
 	return c.place
 }
 
-// place is SpeleothemClusterFeature.place.
 func (c speleothemCluster) place(r *decorRegion, p treePos) bool {
 	if !speleothemEmpty(r.get(p[0], p[1], p[2])) {
 		return false
@@ -152,7 +148,6 @@ func (c speleothemCluster) place(r *decorRegion, p treePos) bool {
 	for dx := -xr; dx <= xr; dx++ {
 		for dz := -zr; dz <= zr; dz++ {
 			distance := min(xr-absInt32(dx), zr-absInt32(dz))
-			// vanilla: Mth.clampedMap(float, float, float, float, float)
 			t := float32(distance) / float32(c.edgeDistance)
 			chance := float32(1)
 			if t <= 1 {
@@ -164,8 +159,6 @@ func (c speleothemCluster) place(r *decorRegion, p treePos) bool {
 	return true
 }
 
-// scanSpeleothemEdge is Column.scanDirection with complementary predicates;
-// an edge at searchRange-1 is included, but an empty block there is not.
 func scanSpeleothemEdge(r *decorRegion, p treePos, searchRange, dy int32) (int32, bool) {
 	for i := int32(1); i < searchRange && speleothemEmpty(r.get(p[0], p[1], p[2])); i++ {
 		p[1] += dy
@@ -205,14 +198,11 @@ func (c speleothemCluster) sampleHeight(rng *levelgen.WorldgenRandom, dx, dz int
 	if rng.NextFloat() > density {
 		return 0
 	}
-	// vanilla: getSpeleothemHeight uses the double overload of Mth.clampedMap.
 	t := min(max(float64(absInt32(dx)+absInt32(dz))/float64(c.centerDistance), 0), 1)
 	mean := float32(float64(height)/2 + t*(0-float64(height)/2))
 	return int32(clampedNormal(rng, mean, float32(c.heightDeviation), 0, float32(height)))
 }
 
-// column is SpeleothemClusterFeature.placeColumn. Random draws stay in vanilla
-// order, including the merge draw when either height is zero.
 func (c speleothemCluster) column(r *decorRegion, p treePos, dx, dz int32, wetness float32, chance float64, height int32, density float32) {
 	if !speleothemEmpty(r.get(p[0], p[1], p[2])) {
 		return
@@ -259,7 +249,6 @@ func (c speleothemCluster) column(r *decorRegion, p treePos, dx, dz int32, wetne
 	}
 }
 
-// speleothemHeight is SpeleothemUtils.getSpeleothemHeight.
 func speleothemHeight(distance, radius, scale, bluntness float64) float64 {
 	distance = max(distance, bluntness)
 	r := distance / radius * .384
@@ -273,7 +262,6 @@ func speleothemEmptyOrLava(s uint16) bool {
 	return speleothemEmpty(s) || registry.BlockOf(s) == registry.BlockLava
 }
 
-// speleothemEmbedded is SpeleothemUtils.isCircleMostlyEmbeddedInStone.
 func speleothemEmbedded(r *decorRegion, p treePos, radius int32) bool {
 	if speleothemEmptyOrLava(r.get(p[0], p[1], p[2])) {
 		return false

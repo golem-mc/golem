@@ -5,13 +5,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// rootPlacer is a RootPlacer.
 type rootPlacer interface {
 	trunkOrigin(origin treePos, rng *levelgen.WorldgenRandom) treePos
 	placeRoots(t *treeBuild, origin, trunkOrigin treePos) bool
 }
 
-// mangroveRoots is a MangroveRootPlacer.
 type mangroveRoots struct {
 	trunkOffsetY         intProvider
 	root                 stateProvider
@@ -31,8 +29,6 @@ func (m *mangroveRoots) canPlace(t *treeBuild, p treePos) bool {
 	return t.validTreePos(p) || t.is(p, m.growThrough)
 }
 
-// waterlogged sets waterlogged from the water at p.
-// vanilla: RootPlacer.getPotentiallyWaterloggedState
 func waterlogged(t *treeBuild, p treePos, st uint16) uint16 {
 	if _, has := registry.WithBool(st, registry.PropWaterlogged, false); !has {
 		return st

@@ -19,16 +19,11 @@ type mapOp struct {
 	k, hi float32
 }
 
-// mappedSampler compiles a chain without moving operations across a cache,
-// interpolation or branch. Each operation still rounds separately to float32.
-// vanilla: UnaryFunction.*Sampler, BinaryFunction.Const*Sampler
 type mappedSampler struct {
 	in  Sampler
 	ops []mapOp
 }
 
-// foldedConstant keeps expression values out of literal-only sampler dispatch.
-// vanilla: BinaryFunction
 type foldedConstant struct{ constant }
 
 func mapSampler(in Sampler, op mapOp) Sampler {
@@ -40,7 +35,6 @@ func mapSampler(in Sampler, op mapOp) Sampler {
 		value := op.apply(k)
 		volume := [1]float32{k}
 		op.applyVolume(volume[:])
-		// Scalar Math.min/max and volume comparisons differ for NaN and -0.
 		if math.Float32bits(value) == math.Float32bits(volume[0]) {
 			return foldedConstant{constant(value)}
 		}
@@ -105,8 +99,6 @@ func (op mapOp) apply(v float32) float32 {
 	panic("terrain: unknown map operation")
 }
 
-// applyVolume dispatches once per volume, keeping indirect calls out of the
-// value loop. Min/max keep the volume API's comparison semantics.
 func (op mapOp) applyVolume(out []float32) {
 	switch op.kind {
 	case mapKind(opAdd):

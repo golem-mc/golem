@@ -7,19 +7,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// ruleFn is a compiled rule: the block it places at a position, if any.
-// vanilla: RuleEvaluator
 type ruleFn func(x, y, z int32) (Material, bool)
 
-// materialRule compiles to a ruleFn for one context. vanilla: MaterialRule
 type materialRule func(c *materialContext) ruleFn
 
-// materialCondition compiles to a test of the context's current position.
-// vanilla: MaterialCondition
 type materialCondition func(c *materialContext) func() bool
 
-// anchor is a vertical position relative to the generation bounds.
-// vanilla: VerticalAnchor
 type anchor struct {
 	kind   anchorKind
 	offset int32
@@ -37,7 +30,6 @@ func absolute(y int32) anchor    { return anchor{anchorAbsolute, y} }
 func aboveBottom(n int32) anchor { return anchor{anchorAboveBottom, n} }
 func belowTop(n int32) anchor    { return anchor{anchorBelowTop, n} }
 
-// resolve is vanilla: VerticalAnchor.resolveY with the noise settings' bounds.
 func (a anchor) resolve(minY, height int32) int32 {
 	switch a.kind {
 	case anchorAboveBottom:
@@ -50,18 +42,15 @@ func (a anchor) resolve(minY, height int32) int32 {
 
 const maxDouble = math.MaxFloat64
 
-// mthMap is vanilla: Mth.map.
 func mthMap(v, fromMin, fromMax, toMin, toMax float64) float64 {
 	t := (v - fromMin) / (fromMax - fromMin)
 	return toMin + float64(t*(toMax-toMin))
 }
 
-// block is vanilla: BlockRule.
 func block(m Material) materialRule {
 	return func(*materialContext) ruleFn { return func(_, _, _ int32) (Material, bool) { return m, true } }
 }
 
-// sequence is vanilla: SequenceRule.
 func sequence(rules ...materialRule) materialRule {
 	return func(c *materialContext) ruleFn {
 		if len(rules) == 1 {
@@ -82,7 +71,6 @@ func sequence(rules ...materialRule) materialRule {
 	}
 }
 
-// ifTrue is vanilla: ConditionRule.
 func ifTrue(cond materialCondition, then materialRule) materialRule {
 	return func(c *materialContext) ruleFn {
 		test, run := cond(c), then(c)
@@ -95,13 +83,11 @@ func ifTrue(cond materialCondition, then materialRule) materialRule {
 	}
 }
 
-// bandlands is vanilla: BandlandsRule.
 func bandlands(c *materialContext) ruleFn {
 	sample := c.noise(c.sys.clayBandsOffset, false)
 	return func(_, y, _ int32) (Material, bool) { return c.sys.bandFromNoise(y, float32(sample())), true }
 }
 
-// oreVein is vanilla: OreVeinRule.
 func oreVein(pick func(*VeinConfig) Vein, ore, rawOre, filler Material) materialRule {
 	const rawOreChance = float32(0.02)
 	return func(c *materialContext) ruleFn {
@@ -146,7 +132,6 @@ func not(target materialCondition) materialCondition {
 	}
 }
 
-// isBiome is vanilla: BiomeCondition.
 func isBiome(paths ...string) materialCondition {
 	return func(c *materialContext) func() bool {
 		ids := make([]int, 0, len(paths))
@@ -176,7 +161,6 @@ func isBiome(paths ...string) materialCondition {
 	}
 }
 
-// stoneDepth is vanilla: StoneDepthCondition.
 func stoneDepth(offset int32, addSurfaceDepth bool, secondaryRange int32, ceiling bool) materialCondition {
 	return func(c *materialContext) func() bool {
 		return c.lazyY(func() bool {
@@ -196,7 +180,6 @@ func stoneDepth(offset int32, addSurfaceDepth bool, secondaryRange int32, ceilin
 	}
 }
 
-// yAbove is vanilla: YCondition.
 func yAbove(a anchor, surfaceDepthMultiplier int32, addStoneDepth bool) materialCondition {
 	return func(c *materialContext) func() bool {
 		return c.lazyY(func() bool {
@@ -209,7 +192,6 @@ func yAbove(a anchor, surfaceDepthMultiplier int32, addStoneDepth bool) material
 	}
 }
 
-// water is vanilla: WaterCondition.
 func water(offset, surfaceDepthMultiplier int32, addStoneDepth bool) materialCondition {
 	return func(c *materialContext) func() bool {
 		return c.lazyY(func() bool {
@@ -225,7 +207,6 @@ func water(offset, surfaceDepthMultiplier int32, addStoneDepth bool) materialCon
 	}
 }
 
-// noiseThreshold is vanilla: NoiseThresholdCondition.
 func noiseThreshold(name string, lo, hi float64, is3d bool) materialCondition {
 	return func(c *materialContext) func() bool {
 		n := c.noise(c.sys.rs.Noise("minecraft:"+name), is3d)
@@ -236,7 +217,6 @@ func noiseThreshold(name string, lo, hi float64, is3d bool) materialCondition {
 	}
 }
 
-// verticalGradient is vanilla: VerticalGradientCondition.
 func verticalGradient(name string, trueAtAndBelow, falseAtAndAbove anchor) materialCondition {
 	return func(c *materialContext) func() bool {
 		lo := trueAtAndBelow.resolve(c.sys.rs.MinY, c.sys.rs.Height)
@@ -258,17 +238,14 @@ func verticalGradient(name string, trueAtAndBelow, falseAtAndAbove anchor) mater
 	}
 }
 
-// steep is vanilla: SteepCondition.
 func steep(c *materialContext) func() bool {
 	return c.lazyXZ(func() bool { return c.gradX <= -4 || c.gradZ >= 4 })
 }
 
-// hole is vanilla: HoleCondition.
 func hole(c *materialContext) func() bool {
 	return c.lazyXZ(func() bool { return c.depth <= 0 })
 }
 
-// abovePreliminarySurface is vanilla: AbovePreliminarySurfaceCondition.
 func abovePreliminarySurface(c *materialContext) func() bool {
 	return func() bool { return c.y >= c.minSurfaceLevel() }
 }

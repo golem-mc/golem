@@ -9,30 +9,21 @@ import (
 )
 
 const (
-	// carverRange is how many chunks around a chunk may start a carver that
-	// reaches into it. vanilla: NoiseBasedChunkGenerator.generateCarvers
-	carverRange = 8
-	// carverTunnelRange is vanilla: WorldCarver.getRange, which sets the longest tunnel.
-	carverTunnelRange = 4
-	// carverProtectedTop is how many blocks under the generation range's top a
-	// carver leaves alone in a chunk that is not being upgraded.
+	carverRange        = 8
+	carverTunnelRange  = 4
 	carverProtectedTop = 7
 )
 
 type carverRandom = levelgen.LegacyRandomSource
 
-// floatProvider is a configured float provider.
 type floatProvider func(r *carverRandom) float32
 
-// constantFloat draws nothing. vanilla: ConstantFloat
 func constantFloat(v float32) floatProvider { return func(*carverRandom) float32 { return v } }
 
-// uniformFloat is vanilla: UniformFloat.sample (Mth.randomBetween).
 func uniformFloat(lo, hi float32) floatProvider {
 	return func(r *carverRandom) float32 { return float32(r.NextFloat()*(hi-lo)) + lo }
 }
 
-// trapezoidFloat is vanilla: TrapezoidFloat.sample.
 func trapezoidFloat(lo, hi, plateau float32) floatProvider {
 	span := hi - lo
 	plateauStart := (span - plateau) / 2.0
@@ -44,15 +35,12 @@ func trapezoidFloat(lo, hi, plateau float32) floatProvider {
 	}
 }
 
-// veryBiasedToBottomInt is vanilla: VeryBiasedToBottomInt.sample.
 func veryBiasedToBottomInt(lo, hi int32) func(r *carverRandom) int32 {
 	return func(r *carverRandom) int32 {
 		return lo + r.NextIntN(r.NextIntN(r.NextIntN(hi-lo+1)+1)+1)
 	}
 }
 
-// uniformHeight is a start height between two anchors, both inclusive.
-// vanilla: UniformHeight.sample
 type uniformHeight struct{ lo, hi anchor }
 
 func (h uniformHeight) sample(r *carverRandom, g carveRange) int32 {
@@ -63,12 +51,8 @@ func (h uniformHeight) sample(r *carverRandom, g carveRange) int32 {
 	return r.NextIntN(hi-lo+1) + lo
 }
 
-// carveRange is the generation range of the chunk being carved.
-// vanilla: WorldGenerationContext
 type carveRange struct{ minY, depth int32 }
 
-// CarvingMask records the blocks of one chunk the carvers reached, indexed by
-// local x and z and the y above the mask's bottom. vanilla: CarvingMask
 type CarvingMask struct {
 	minY, maxY, height int32
 	bits               []uint64
@@ -77,7 +61,6 @@ type CarvingMask struct {
 var overworldCarvingMasks, netherCarvingMasks sync.Pool
 
 func carvingMaskPool(height int32) *sync.Pool {
-	// The mask omits the bottom block and the protected blocks at the top.
 	switch height {
 	case 384 - 1 - carverProtectedTop:
 		return &overworldCarvingMasks
@@ -88,7 +71,6 @@ func carvingMaskPool(height int32) *sync.Pool {
 	}
 }
 
-// NewCarvingMask returns an empty mask for the y range minY..maxY.
 func NewCarvingMask(minY, maxY int32) *CarvingMask {
 	height := maxY - minY + 1
 	if pool := carvingMaskPool(height); pool != nil {
@@ -101,7 +83,6 @@ func NewCarvingMask(minY, maxY int32) *CarvingMask {
 	return &CarvingMask{minY: minY, maxY: maxY, height: height, bits: make([]uint64, (256*int(height)+63)/64)}
 }
 
-// Recycle returns the mask for reuse. Call it once, after the last use.
 func (m *CarvingMask) Recycle() {
 	if pool := carvingMaskPool(m.height); pool != nil {
 		pool.Put(m)
@@ -110,7 +91,6 @@ func (m *CarvingMask) Recycle() {
 
 func (m *CarvingMask) index(x, y, z int32) int { return int(y-m.minY) + int(z+x<<4)*int(m.height) }
 
-// Carve marks the block at local x, z and world y. vanilla: CarvingMask.carve
 func (m *CarvingMask) Carve(x, y, z int32) {
 	i := m.index(x, y, z)
 	m.bits[i>>6] |= 1 << (i & 63)
@@ -121,13 +101,10 @@ func (m *CarvingMask) get(x, y, z int32) bool {
 	return m.bits[i>>6]&(1<<(i&63)) != 0
 }
 
-// Get reports whether a block at local x, z and world y was reached by a carver.
-// Positions outside the mask are unmarked.
 func (m *CarvingMask) Get(x, y, z int32) bool {
 	return x >= 0 && x < 16 && z >= 0 && z < 16 && y >= m.minY && y <= m.maxY && m.get(x, y, z)
 }
 
-// Empty is vanilla: CarvingMask.isEmpty.
 func (m *CarvingMask) Empty() bool {
 	for _, w := range m.bits {
 		if w != 0 {
@@ -137,8 +114,6 @@ func (m *CarvingMask) Empty() bool {
 	return true
 }
 
-// Visit calls f for every run of marked blocks in a column, topY and bottomY
-// inclusive; the columns come in index order. vanilla: CarvingMask.visit
 func (m *CarvingMask) Visit(f func(x, z, bottomY, topY int32)) {
 	height := int(m.height)
 	start, end := 0, 0
@@ -166,16 +141,11 @@ func (m *CarvingMask) Visit(f func(x, z, bottomY, topY int32)) {
 	emit()
 }
 
-// Carver is a configured carver. vanilla: WorldCarver
 type Carver interface {
 	isStartChunk(r *carverRandom) bool
-	// carve marks the part of the carver's tunnels that reaches chunk, started
-	// in the chunk at sourceX, sourceZ.
 	carve(g carveRange, r *carverRandom, chunkX, chunkZ, sourceX, sourceZ int32, out *CarvingMask)
 }
 
-// carveEllipsoid marks an ellipsoid's part inside the chunk, skipping the
-// blocks skip rejects. vanilla: WorldCarver.carveEllipsoid
 func carveEllipsoid(chunkX, chunkZ int32, x, y, z, horizontalRadius, verticalRadius float64, out *CarvingMask, skip func(xd, yd, zd float64, y int32) bool) {
 	chunkMinX, chunkMinZ := chunkX*16, chunkZ*16
 	maxDelta := 16 + horizontalRadius*2
@@ -205,8 +175,6 @@ func carveEllipsoid(chunkX, chunkZ int32, x, y, z, horizontalRadius, verticalRad
 	}
 }
 
-// canReach reports whether a tunnel at (x, z) with the steps it has left can
-// still reach the chunk. vanilla: WorldCarver.canReach
 func canReach(chunkX, chunkZ int32, x, z float64, currentStep, totalSteps int32, thickness float32) bool {
 	xd := x - float64(chunkX*16+8)
 	zd := z - float64(chunkZ*16+8)
@@ -215,8 +183,6 @@ func canReach(chunkX, chunkZ int32, x, z float64, currentStep, totalSteps int32,
 	return float64(xd*xd)+float64(zd*zd)-float64(remaining*remaining) <= float64(rr*rr)
 }
 
-// caveCarver is the cave carver, which the Nether's variant configures.
-// vanilla: CaveWorldCarver
 type caveCarver struct {
 	probability                          float32
 	y                                    uniformHeight
@@ -229,7 +195,6 @@ type caveCarver struct {
 
 func (c *caveCarver) isStartChunk(r *carverRandom) bool { return r.NextFloat() <= c.probability }
 
-// vanilla: CaveWorldCarver.carve
 func (c *caveCarver) carve(g carveRange, r *carverRandom, chunkX, chunkZ, sourceX, sourceZ int32, out *CarvingMask) {
 	maxDistance := int32(16 * (carverTunnelRange*2 - 1))
 	caveCount := c.count(r)
@@ -261,7 +226,6 @@ func (c *caveCarver) carve(g carveRange, r *carverRandom, chunkX, chunkZ, source
 	}
 }
 
-// vanilla: CaveWorldCarver.getThickness
 func (c *caveCarver) getThickness(r *carverRandom) float32 {
 	t := c.thickness(r)
 	if c.weirdThicknessBias && r.NextIntN(10) == 0 {
@@ -271,16 +235,11 @@ func (c *caveCarver) getThickness(r *carverRandom) float32 {
 	return t
 }
 
-// createRoom marks a room's single ellipsoid, offset one block east.
-// vanilla: CaveWorldCarver.createRoom
 func (c *caveCarver) createRoom(chunkX, chunkZ int32, x, y, z float64, thickness float32, yScale float64, out *CarvingMask, skip func(xd, yd, zd float64, y int32) bool) {
 	horizontalRadius := 1.5 + float64(float32(levelgen.MthSin(1.5707963705062866)*thickness))
 	carveEllipsoid(chunkX, chunkZ, x+1, y, z, horizontalRadius, horizontalRadius*yScale, out, skip)
 }
 
-// createTunnel walks one tunnel, marking an ellipsoid at most steps; at its
-// split point a thick tunnel forks into two thinner ones and ends.
-// vanilla: CaveWorldCarver.createTunnel
 func (c *caveCarver) createTunnel(chunkX, chunkZ int32, tunnelSeed int64, x, y, z, hMul, vMul float64, thickness, horizontalRotation, verticalRotation float32, step, dist int32, yScale float64, out *CarvingMask, skip func(xd, yd, zd float64, y int32) bool) {
 	r := levelgen.NewLegacyRandom(tunnelSeed)
 	splitPoint := r.NextIntN(dist/2) + dist/4
@@ -325,12 +284,10 @@ func (c *caveCarver) createTunnel(chunkX, chunkZ int32, tunnelSeed int64, x, y, 
 	}
 }
 
-// canyonCarver is the canyon carver. vanilla: CanyonWorldCarver
 type canyonCarver struct {
-	probability      float32
-	y                uniformHeight
-	verticalRotation floatProvider
-	// shape is vanilla: CanyonWorldCarver.Shape
+	probability                                               float32
+	y                                                         uniformHeight
+	verticalRotation                                          floatProvider
 	distanceFactor, thickness, horizontalRadiusFactor, yScale floatProvider
 	widthSmoothness                                           int32
 	verticalRadiusDefaultFactor, verticalRadiusCenterFactor   float32
@@ -338,7 +295,6 @@ type canyonCarver struct {
 
 func (c *canyonCarver) isStartChunk(r *carverRandom) bool { return r.NextFloat() <= c.probability }
 
-// vanilla: CanyonWorldCarver.carve
 func (c *canyonCarver) carve(g carveRange, r *carverRandom, chunkX, chunkZ, sourceX, sourceZ int32, out *CarvingMask) {
 	maxDistance := int32((carverTunnelRange*2 - 1) * 16)
 	x := float64(sourceX*16 + r.NextIntN(16))
@@ -352,10 +308,8 @@ func (c *canyonCarver) carve(g carveRange, r *carverRandom, chunkX, chunkZ, sour
 	c.doCarve(g, chunkX, chunkZ, r.NextLong(), x, y, z, thickness, horizontalRotation, verticalRotation, distance, yScale, out)
 }
 
-// vanilla: CanyonWorldCarver.doCarve
 func (c *canyonCarver) doCarve(g carveRange, chunkX, chunkZ int32, tunnelSeed int64, x, y, z float64, thickness, horizontalRotation, verticalRotation float32, distance int32, yScale float64, out *CarvingMask) {
 	r := levelgen.NewLegacyRandom(tunnelSeed)
-	// Local so ordinary heights stay on the stack; each call has its own.
 	var local [384]float32
 	var widthFactors []float32
 	if int(g.depth) <= len(local) {
@@ -398,9 +352,6 @@ func (c *canyonCarver) doCarve(g carveRange, chunkX, chunkZ int32, tunnelSeed in
 	}
 }
 
-// fillWidthFactors draws each height's squared width factor into factors,
-// redrawn every widthSmoothness heights on average.
-// vanilla: CanyonWorldCarver.initWidthFactors
 func (c *canyonCarver) fillWidthFactors(factors []float32, r *carverRandom) {
 	widthFactor := float32(1)
 	for i := range factors {
@@ -412,8 +363,6 @@ func (c *canyonCarver) fillWidthFactors(factors []float32, r *carverRandom) {
 	}
 }
 
-// updateVerticalRadius narrows the canyon toward its ends.
-// vanilla: CanyonWorldCarver.updateVerticalRadius
 func (c *canyonCarver) updateVerticalRadius(r *carverRandom, verticalRadius float64, distance, currentStep int32) float64 {
 	multiplier := 1 - float32(math.Abs(float64(0.5-float32(currentStep)/float32(distance))))*2
 	factor := c.verticalRadiusDefaultFactor + float32(c.verticalRadiusCenterFactor*multiplier)

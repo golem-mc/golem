@@ -22,53 +22,24 @@ import (
 	"github.com/klauspost/compress/zlib"
 )
 
-// The proto chunks of each dimension: what surrounding
-// decorations have written into a chunk so far. A chunk is decorated once, when a neighbour is requested; its
-// features write into its 3x3, and it is handed out once its own 3x3 is
-// decorated.
-// vanilla: ChunkStatus.FEATURES, ChunkGenerationTask.scheduleLayer
-
-// decorProtoCap bounds the protos in memory when a world is attached; the
-// least recently used go to disk and read back exactly. A proto is dropped from
-// memory and disk once its chunk and eight neighbours are final, as vanilla
-// drops a proto chunk once its neighbours are FULL: nothing reads or writes it
-// again and the world holds the chunk. Several players exploring at once keep
-// more than a few hundred protos live, and a spilled proto costs a deflate and
-// an inflate, so the cap leaves room for them.
 const decorProtoCap = 2048
 
-// decorProtoComplete is the neighbours mask of a proto whose chunk and eight
-// neighbours are final.
 const decorProtoComplete = 1<<9 - 1
 
-// decorProtoSections is the number of sections a decoration may write into:
-// the overworld's, which holds the nether's 16. A proto is indexed from its
-// dimension's lowest block.
 const decorProtoSections = sectionCount
 
 var decorProtoBlocks = sync.Pool{New: func() any { return new([blocksPerSection]uint16) }}
 
-// decorProto holds decorations' blocks in one chunk as state+1 (0 untouched),
-// and whether the chunk's own features have run.
 type decorProto struct {
-	decorated bool
-	// final is set once the chunk was handed out: its 3x3 is decorated and
-	// nothing writes into it.
-	final bool
-	// finals has bit (dz+1)*3+dx+1 set for each final chunk at offset (dx, dz),
-	// itself included.
-	finals uint16
-	blocks [decorProtoSections]*[blocksPerSection]uint16
-	// sources are generated fluid visits, as local positions.
-	sources []posKey
-	// fluidTicks are delayed water ticks booked by post-processing.
+	decorated  bool
+	final      bool
+	finals     uint16
+	blocks     [decorProtoSections]*[blocksPerSection]uint16
+	sources    []posKey
 	fluidTicks []decorFluidTick
-	// shapes are the local positions (y from the region's lowest block) of
-	// placed blocks that need a shape update, entities its chests and spawners.
-	shapes   []posKey
-	entities []protoEntity
-	// used orders the protos for eviction.
-	used uint64
+	shapes     []posKey
+	entities   []protoEntity
+	used       uint64
 }
 
 type decorFluidTick struct {
@@ -86,33 +57,23 @@ func (p *decorProto) transferFluidTicks(c *Chunk, minY int32) {
 	}
 }
 
-// protoEntity is a block entity the decoration of a chunk placed in it.
 type protoEntity struct {
-	spawner bool
-	// hive is a bee nest; lootSeed then holds its bees' ticks_in_hive, 10 bits
-	// each from the lowest, and the count above them.
+	spawner  bool
 	hive     bool
-	x, y, z  int32 // local x and z; y from the dimension's lowest block
+	x, y, z  int32
 	lootSeed int64
-	// tag is the block entity as a structure template carries it, with its loot
-	// seed; nil for the fortress's chests and spawners.
-	tag nbt.Compound
+	tag      nbt.Compound
 }
 
-// isCart reports whether the entity is a mineshaft's chest minecart rather
-// than a block entity.
 func (e protoEntity) isCart() bool {
 	id, _ := nbt.Get[nbt.String](e.tag, "id")
 	return id == "minecraft:chest_minecart"
 }
 
-// isBlockEntity reports whether the entity is a block entity rather than a
-// structure mob (which carries a Pos) or a chest minecart.
 func (e protoEntity) isBlockEntity() bool {
 	return e.tag == nil || e.tag["Pos"] == nil && !e.isCart()
 }
 
-// build is the fortress's spawner or chest; a tagged entity goes through place.
 func (e protoEntity) build(cx, cz, minY int32) *BlockEntity {
 	x, y, z := cx*sectionSize+e.x, e.y+minY, cz*sectionSize+e.z
 	if e.spawner {
@@ -125,9 +86,6 @@ func (e protoEntity) build(cx, cz, minY int32) *BlockEntity {
 	return be
 }
 
-// resolve is the entity at its place in chunk (cx, cz): a block entity
-// compound with its id and absolute x/y/z, or else an entity compound with its
-// id and Pos. seed is the world seed a chest minecart's UUID derives from.
 func (e protoEntity) resolve(cx, cz, minY int32, seed int64) (blockEntity, entity nbt.Compound) {
 	x, y, z := cx*sectionSize+e.x, e.y+minY, cz*sectionSize+e.z
 	switch {
@@ -145,7 +103,6 @@ func (e protoEntity) resolve(cx, cz, minY int32, seed int64) (blockEntity, entit
 	return entry, nil
 }
 
-// place puts the block entity e in chunk c.
 func (e protoEntity) place(c *Chunk, minY int32) {
 	be, _ := e.resolve(c.x, c.z, minY, 0)
 	c.placeGeneratedBlockEntity(be)
@@ -160,12 +117,6 @@ func (c *Chunk) placeGeneratedBlockEntity(entry nbt.Compound) {
 	}
 }
 
-// asSaved shapes a placed carried compound as vanilla saves the
-// entity it loads it into: components even when empty and, for a vault, its
-// config without default fields and its server and shared data even when
-// empty. It modifies entry and returns it.
-// vanilla: BlockEntity.saveWithoutMetadata, VaultBlockEntity.saveAdditional,
-// BeehiveBlockEntity.saveAdditional, TrialSpawnerBlockEntity.saveAdditional
 func asSaved(entry nbt.Compound) nbt.Compound {
 	if _, ok := entry["components"]; !ok {
 		entry["components"] = nbt.Compound{}
@@ -179,7 +130,6 @@ func asSaved(entry nbt.Compound) nbt.Compound {
 	if id != "minecraft:vault" {
 		return entry
 	}
-	// vanilla: VaultConfig.CODEC's lenientOptionalFieldOf defaults
 	if cfg, ok := nbt.Get[nbt.Compound](entry, "config"); ok {
 		cfg = maps.Clone(cfg)
 		for key, def := range map[string]nbt.Tag{
@@ -193,7 +143,6 @@ func asSaved(entry nbt.Compound) nbt.Compound {
 		}
 		entry["config"] = cfg
 	} else {
-		// An absent config loads DEFAULT; key_item itself has no default.
 		entry["config"] = nbt.Compound{"key_item": registry.StackTag(protocol.ItemStack{
 			ItemID: int32(registry.ItemTrialKey), Count: 1,
 		})}
@@ -206,10 +155,6 @@ func asSaved(entry nbt.Compound) nbt.Compound {
 	return entry
 }
 
-// dummyEntityKinds is, per block, the entity generation gives the block when
-// it placed it with no data: a modelled kind, or a banner or skull, whose fresh
-// entity saves no fields. KindNone for a block without one, or whose fresh
-// entity is not modelled.
 var dummyEntityKinds = func() *[registry.BlockCount]BlockEntityKind {
 	t := new([registry.BlockCount]BlockEntityKind)
 	for b := range registry.Block(registry.BlockCount) {
@@ -221,15 +166,11 @@ var dummyEntityKinds = func() *[registry.BlockCount]BlockEntityKind {
 	return t
 }()
 
-// dummyEntity is a generated block that generation gave no data, waiting for
-// its fresh block entity until the chunk's tagged ones are placed.
 type dummyEntity struct {
 	x, y, z int32
 	kind    BlockEntityKind
 }
 
-// appendDummy appends the block at world position (x, y, z) if its state has a
-// fresh entity to promote.
 func appendDummy(dummies []dummyEntity, x, y, z int32, state uint16) []dummyEntity {
 	if kind := dummyEntityKinds[registry.BlockOf(state)]; kind != KindNone {
 		dummies = append(dummies, dummyEntity{x, y, z, kind})
@@ -237,9 +178,6 @@ func appendDummy(dummies []dummyEntity, x, y, z int32, state uint16) []dummyEnti
 	return dummies
 }
 
-// promoteDummies gives each generated block a fresh block entity unless one
-// was placed with it.
-// vanilla: WorldGenRegion.setBlock (the DUMMY tag), LevelChunk.promotePendingBlockEntity
 func (c *Chunk) promoteDummies(dummies []dummyEntity) {
 	for _, d := range dummies {
 		if c.blockEntity(d.x, d.y, d.z) != nil {
@@ -252,7 +190,6 @@ func (c *Chunk) promoteDummies(dummies []dummyEntity) {
 			c.setBlockEntity(newBlockEntity(d.kind, d.x, d.y, d.z))
 			continue
 		}
-		// vanilla: BlockEntity.saveMetadata writes components even when empty
 		c.setCarriedBlockEntity(nbt.Compound{
 			"id": nbt.String(d.kind.Name()), "x": nbt.Int(d.x), "y": nbt.Int(d.y), "z": nbt.Int(d.z),
 			"components": nbt.Compound{},
@@ -290,42 +227,28 @@ func (p *decorProto) release() {
 	}
 }
 
-// dropBlockEntity removes the block entity at local position (x, y, z), y from
-// the dimension's lowest block, once a block without one replaced its block.
-// vanilla: WorldGenRegion.setBlock
 func (p *decorProto) dropBlockEntity(x, y, z int32) {
 	p.entities = slices.DeleteFunc(p.entities, func(e protoEntity) bool {
 		return e.x == x && e.y == y && e.z == z && e.isBlockEntity()
 	})
 }
 
-// decorProtoStore guards membership and eviction; claims guard proto contents.
 type decorProtoStore struct {
-	mu  sync.Mutex
-	mem map[ChunkPos]*decorProto
-	// spilling holds the protos a trim is writing out, one write per chunk at a
-	// time; spilled lists the protos on disk, which are read back on first use.
+	mu       sync.Mutex
+	mem      map[ChunkPos]*decorProto
 	spilling map[ChunkPos]*spillEntry
 	spilled  map[ChunkPos]spilledProto
-	// reading holds the spilled protos a lookup is reading back without s.mu.
-	reading map[ChunkPos]*readEntry
-	// readHook, when set, runs in a read-back after s.mu is released.
-	readHook func(ChunkPos)
-	// resumeHook, when set, runs in a lookup that waited on a read-back, after
-	// the wait and before it retakes s.mu.
-	resumeHook func(ChunkPos)
-	dir        string
-	clock      uint64
-	// cap is the most protos kept in memory with a directory attached.
-	cap int
-	// peak is the most protos held in memory at once.
+	reading  map[ChunkPos]*readEntry
+	// readHook runs without mu; resumeHook runs after a wait, before mu is retaken.
+	readHook          func(ChunkPos)
+	resumeHook        func(ChunkPos)
+	dir               string
+	clock             uint64
+	cap               int
 	peak              int
 	spills, readbacks atomic.Int64
 }
 
-// spilledProto is what a proto on disk keeps in memory: its flags, with finals
-// current where the file holds the value from spill time; dirty means they
-// differ, and a flush saves them.
 type spilledProto struct {
 	decorated, final, dirty bool
 	finals                  uint16
@@ -335,9 +258,6 @@ func flagsOf(p *decorProto) spilledProto {
 	return spilledProto{decorated: p.decorated, final: p.final, finals: p.finals}
 }
 
-// spillEntry is a proto a trim is writing out. done closes once p is encoded,
-// so no one writes into p before. A lookup that takes the proto clears p;
-// cancelled means a lookup took it back or it was dropped, and the file goes.
 type spillEntry struct {
 	pos       ChunkPos
 	p         *decorProto
@@ -346,9 +266,6 @@ type spillEntry struct {
 	cancelled bool
 }
 
-// readEntry is a proto being read back. done closes once the read finishes;
-// flags collects the finals markFinal records meanwhile, and dropped means the
-// proto is discarded instead of stored.
 type readEntry struct {
 	done    chan struct{}
 	flags   spilledProto
@@ -365,16 +282,13 @@ func (s *decorProtoStore) init() {
 	}
 }
 
-// lookup returns a chunk's proto, reading it back from disk if spilled, nil if
-// none.
 func (s *decorProtoStore) lookup(pos ChunkPos) *decorProto {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.lookupLocked(pos)
 }
 
-// lookupLocked may release s.mu while a trim encodes the proto or while the
-// proto is read back from disk.
+// lookupLocked may release s.mu.
 func (s *decorProtoStore) lookupLocked(pos ChunkPos) *decorProto {
 	s.init()
 	for {
@@ -399,8 +313,6 @@ func (s *decorProtoStore) lookupLocked(pos ChunkPos) *decorProto {
 			return p
 		}
 		if re := s.reading[pos]; re != nil {
-			// A trim may move the read proto to spilling before this
-			// resumes, so every state is rechecked.
 			s.mu.Unlock()
 			<-re.done
 			if s.resumeHook != nil {
@@ -441,7 +353,6 @@ func (s *decorProtoStore) lookupLocked(pos ChunkPos) *decorProto {
 	return p
 }
 
-// readFile reads, removes and decodes a spilled proto's file.
 func (s *decorProtoStore) readFile(pos ChunkPos) (*decorProto, error) {
 	path := s.path(pos)
 	data, err := os.ReadFile(path)
@@ -454,8 +365,6 @@ func (s *decorProtoStore) readFile(pos ChunkPos) (*decorProto, error) {
 	return decodeDecorProto(buf.inflate(data))
 }
 
-// flags reports a chunk's proto flags without reading it back; ok is false
-// if it has no proto.
 func (s *decorProtoStore) flags(pos ChunkPos) (f spilledProto, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -472,19 +381,16 @@ func (s *decorProtoStore) flags(pos ChunkPos) (f spilledProto, ok bool) {
 	return f, ok
 }
 
-// decorated reports whether a chunk's own features have run.
 func (s *decorProtoStore) decorated(pos ChunkPos) bool {
 	f, _ := s.flags(pos)
 	return f.decorated
 }
 
-// final reports whether a chunk was handed out with its proto still kept.
 func (s *decorProtoStore) final(pos ChunkPos) bool {
 	f, _ := s.flags(pos)
 	return f.final
 }
 
-// ensure returns the proto of a chunk, creating it empty.
 func (s *decorProtoStore) ensure(pos ChunkPos) *decorProto {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -518,16 +424,12 @@ func (s *decorProtoStore) dropLocked(pos ChunkPos) {
 	}
 }
 
-// markFinal records that pos was handed out: each surrounding chunk learns it,
-// and a proto with all nine final is dropped. A spilled proto learns it in its
-// flags, without a read-back.
 func (s *decorProtoStore) markFinal(pos ChunkPos) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dz := int32(-1); dz <= 1; dz++ {
 			q := ChunkPos{X: pos.X + dx, Z: pos.Z + dz}
-			// pos is at offset (-dx, -dz) from q.
 			bit := uint16(1) << ((1-dz)*3 + 1 - dx)
 			var finals uint16
 			if p := s.mem[q]; p != nil {
@@ -554,9 +456,6 @@ func (s *decorProtoStore) markFinal(pos ChunkPos) {
 	}
 }
 
-// pick parks the least recently used protos over the cap in s.spilling for
-// spillVictims; without a directory they stay, since dropping one would lose
-// blocks neighbours placed.
 func (s *decorProtoStore) pick(skip func(ChunkPos) bool) []*spillEntry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -565,8 +464,6 @@ func (s *decorProtoStore) pick(skip func(ChunkPos) bool) []*spillEntry {
 	}
 	order := make([]ChunkPos, 0, len(s.mem))
 	for pos := range s.mem {
-		// A chunk whose last write is in flight waits for the next trim, so two
-		// writes never race on one file.
 		if s.spilling[pos] == nil && (skip == nil || !skip(pos)) {
 			order = append(order, pos)
 		}
@@ -585,13 +482,11 @@ func (s *decorProtoStore) pick(skip func(ChunkPos) bool) []*spillEntry {
 	return victims
 }
 
-// spillVictims encodes and writes pick's victims without s.mu.
+// spillVictims runs without s.mu.
 func (s *decorProtoStore) spillVictims(victims []*spillEntry) {
 	if len(victims) == 0 {
 		return
 	}
-	// Encode every victim before the first write, so a lookup waits for one
-	// encode and never for the disk.
 	buf := decorProtoBufs.Get().(*decorProtoBuf)
 	defer decorProtoBufs.Put(buf)
 	buf.out.Reset()
@@ -656,8 +551,6 @@ func (s *decorProtoStore) spillLocked(pos ChunkPos) {
 	p.release()
 }
 
-// attach points the store at a directory and learns which protos are in it,
-// with their flags.
 func (s *decorProtoStore) attach(dir string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -674,8 +567,6 @@ func (s *decorProtoStore) attach(dir string) {
 	}
 }
 
-// readDecorProtoFlags inflates a saved proto's header; an unreadable one reads
-// as undecorated, so its chunk is read back, fails and is decorated again.
 func readDecorProtoFlags(path string) spilledProto {
 	f, err := os.Open(path)
 	if err != nil {
@@ -693,12 +584,8 @@ func readDecorProtoFlags(path string) spilledProto {
 	return spilledProto{decorated: h[1]&1 != 0, final: h[1]&2 != 0, finals: binary.LittleEndian.Uint16(h[2:])}
 }
 
-// writeDecorProtoFile is os.WriteFile; a test blocks it to hold a spill.
 var writeDecorProtoFile = os.WriteFile
 
-// decorProtoBuf is the scratch of a spill: raw holds one proto's encoding,
-// out the deflated protos, in the inflated one. Pooled, since a proto encodes
-// to over 100 kB.
 type decorProtoBuf struct {
 	raw []byte
 	out bytes.Buffer
@@ -707,31 +594,24 @@ type decorProtoBuf struct {
 
 var decorProtoBufs = sync.Pool{New: func() any { return new(decorProtoBuf) }}
 
-// decorProtoZlib holds deflate state: a fresh writer allocates about a megabyte
-// of tables. BestSpeed, since most of a proto is zeros; inflate reads any level.
 var decorProtoZlib = sync.Pool{New: func() any {
 	zw, _ := zlib.NewWriterLevel(nil, zlib.BestSpeed)
 	return zw
 }}
 
-// deflate appends p's saved form to b.out: most of its sections are zeros.
 func (b *decorProtoBuf) deflate(p *decorProto) {
 	b.raw = appendDecorProto(b.raw[:0], p)
 	b.deflateRaw()
 }
 
-// deflateRaw appends b.raw's deflated form to b.out.
 func (b *decorProtoBuf) deflateRaw() {
 	zw := decorProtoZlib.Get().(*zlib.Writer)
 	defer decorProtoZlib.Put(zw)
 	zw.Reset(&b.out)
-	// Writes to a bytes.Buffer do not fail.
 	_, _ = zw.Write(b.raw)
 	_ = zw.Close()
 }
 
-// inflate undoes deflate; non-stream bytes come back empty and fail to decode.
-// The result is valid until the next inflate on b.
 func (b *decorProtoBuf) inflate(data []byte) []byte {
 	b.in.Reset()
 	src := bytes.NewReader(data)
@@ -753,13 +633,8 @@ func (b *decorProtoBuf) inflate(data []byte) []byte {
 	return b.in.Bytes()
 }
 
-// decorProtoVersion is the first byte of a saved proto.
 const decorProtoVersion = 7
 
-// appendDecorProto appends p to b: version, flags (decorated, final),
-// neighbours mask, springs, shapes and entities, a section mask, each
-// present section's 4096 states, then optional delayed fluid ticks. Positions
-// are x, y, z as 1, 2, 1 bytes.
 func appendDecorProto(b []byte, p *decorProto) []byte {
 	var flags byte
 	if p.decorated {
@@ -928,20 +803,16 @@ func decodeDecorProto(b []byte) (*decorProto, error) {
 	return p, nil
 }
 
-// decorClaimGap separates the read halos of concurrent decorations.
-// vanilla: ChunkPyramid FEATURES (write radius 1, reads radius 1)
 const decorClaimGap = 6
 
-// decorState keeps terrain and protos shared by neighbouring decorations.
 type decorState struct {
 	// mu guards claims, all, lightReplay and lightDirty. Lock order: mu, then protos.mu.
-	mu     sync.Mutex
-	free   sync.Cond // L = &mu, lazily
-	claims []ChunkPos
-	all    bool // claimAll holds or waits for the whole dimension
-	protos decorProtoStore
-	cache  shapedTerrainCache
-	// A nil lightReplay publishes initialization immediately after FEATURES.
+	mu          sync.Mutex
+	free        sync.Cond
+	claims      []ChunkPos
+	all         bool
+	protos      decorProtoStore
+	cache       shapedTerrainCache
 	lightReplay map[ChunkPos]decorLight
 	lightDirty  map[ChunkPos]bool
 }
@@ -1003,8 +874,6 @@ func (g *decorState) releaseAll() {
 	g.free.Broadcast()
 }
 
-// trim prevents eviction of any proto that a current claim can read. It picks
-// under g.mu, so a later claim finds its victims in spilling or on disk.
 func (g *decorState) trim() {
 	g.mu.Lock()
 	victims := g.protos.pick(func(pos ChunkPos) bool { return g.nearClaim(pos, 3) })
@@ -1019,7 +888,6 @@ func (s *decorProtoStore) touch(p *decorProto) {
 	p.used = s.clock
 }
 
-// BeginLightReplay separates FEATURES completion from light publication.
 func (g *decorState) BeginLightReplay() {
 	g.claimAll()
 	defer g.releaseAll()
@@ -1034,24 +902,18 @@ type decorLight struct {
 	sources          *[256]int32
 }
 
-// OpenProtos attaches the generator to the directory holding its unfinished
-// chunks between runs.
 func (g *decorState) OpenProtos(dir string) {
 	g.claimAll()
 	defer g.releaseAll()
 	g.protos.attach(dir)
 }
 
-// FlushProtos saves every in-memory proto so the next run resumes; vanilla
-// keeps proto chunks in the region files.
 func (g *decorState) FlushProtos() {
 	g.claimAll()
 	defer g.releaseAll()
 	g.protos.flush()
 }
 
-// flush saves every in-memory proto, and the finals of a spilled one that
-// changed since its spill.
 func (s *decorProtoStore) flush() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1064,7 +926,6 @@ func (s *decorProtoStore) flush() {
 			dirty = append(dirty, pos)
 		}
 	}
-	// A deflated header cannot be patched: read back and spill again.
 	for _, pos := range dirty {
 		s.lookupLocked(pos)
 	}

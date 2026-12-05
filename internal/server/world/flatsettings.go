@@ -11,13 +11,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// flatMaxHeight is the limit on one layer's height and on the layers' total.
-// vanilla: DimensionType.Y_SIZE
 const flatMaxHeight = 4064
 
-// flatLayerOf resolves one layer of a flat preset: block with its namespace
-// defaulted to minecraft, height in 0..flatMaxHeight.
-// vanilla: FlatLayerInfo.CODEC
 func flatLayerOf(block string, height int) (flatLayer, error) {
 	if height < 0 || height > flatMaxHeight {
 		return flatLayer{}, fmt.Errorf("layer height %d outside 0..%d", height, flatMaxHeight)
@@ -29,8 +24,6 @@ func flatLayerOf(block string, height int) (flatLayer, error) {
 	return flatLayer{state: state, height: int32(height)}, nil
 }
 
-// withNamespace defaults an identifier's namespace to minecraft.
-// vanilla: Identifier.parse
 func withNamespace(id string) string {
 	if strings.Contains(id, ":") {
 		return id
@@ -38,12 +31,7 @@ func withNamespace(id string) string {
 	return "minecraft:" + id
 }
 
-// flatGeneratorFromSettings decodes server.properties' generator-settings into
-// a flat generator. Like vanilla's resultOrPartial, a bad layer or biome is
-// logged and dropped and the rest kept; only a value with no layers list keeps
-// the default preset. JSON that does not parse also keeps the default preset,
-// where vanilla fails to start.
-// vanilla: DedicatedServerProperties (generator-settings), FlatLevelGeneratorSettings.CODEC
+// Unparsable settings JSON keeps the default preset; vanilla fails to start.
 func flatGeneratorFromSettings(settings string) *FlatGenerator {
 	var in map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(settings), &in); err != nil {
@@ -103,10 +91,6 @@ func flatGeneratorFromSettings(settings string) *FlatGenerator {
 	return g
 }
 
-// setStructureSets records a preset's structure_overrides: present false for
-// an absent key or one that does not decode, which means every set; a #tag
-// means none here; an unknown id makes the whole value not decode.
-// vanilla: FlatLevelGeneratorSettings.CODEC (lenientOptionalFieldOf), FlatLevelSource.createState
 func (g *FlatGenerator) setStructureSets(ids []string, present bool) {
 	g.structureSets, g.allStructureSets = nil, !present
 	if !present {
@@ -130,7 +114,6 @@ func (g *FlatGenerator) setStructureSets(ids []string, present bool) {
 	g.structureSets = sets
 }
 
-// isTrue reports whether a JSON value is true.
 func isTrue(raw json.RawMessage) bool {
 	var b bool
 	return json.Unmarshal(raw, &b) == nil && b

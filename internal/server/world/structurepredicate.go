@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// StructureHasPieceAt reports whether a loaded position is inside a piece of
-// any named structure, following the chunk's saved references to its starts.
-// vanilla: StructureManager.getStructureWithPieceAt, structureHasPieceAt
 func (w *World) StructureHasPieceAt(x, y, z int32, ids []string) bool {
 	for _, id := range ids {
 		if w.StructureContains(x, y, z, id, true) {
@@ -19,8 +16,6 @@ func (w *World) StructureHasPieceAt(x, y, z int32, ids []string) bool {
 	return false
 }
 
-// StructureContains tests saved piece bounds or the full bounds of a structure.
-// vanilla: ChunkGenerator.getMobsAt
 func (w *World) StructureContains(x, y, z int32, id string, piece bool) bool {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	w.mu.RLock()
@@ -41,9 +36,6 @@ func (w *World) StructureContains(x, y, z int32, id string, piece bool) bool {
 	return false
 }
 
-// StructureReferences returns the ids of the structures the chunk at the block
-// column references, nil for an unloaded chunk. Callers must not modify it.
-// vanilla: StructureManager.getAllStructuresAt
 func (w *World) StructureReferences(x, z int32) []string {
 	w.mu.RLock()
 	loaded, ok := w.loadedAt(ChunkPos{X: x >> 4, Z: z >> 4})
@@ -71,9 +63,6 @@ func (w *World) StructureReferences(x, z int32) []string {
 	return ids
 }
 
-// structureStartAt returns the first of ids, in order, whose start's full bounds hold the
-// position, and the chunk of that start. An unloaded chunk answers false.
-// vanilla: StructureManager.getStructureAt
 func (w *World) structureStartAt(x, y, z int32, ids []string) (string, ChunkPos, bool) {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	w.mu.RLock()
@@ -96,7 +85,6 @@ func (w *World) structureStartAt(x, y, z int32, ids []string) (string, ChunkPos,
 	return "", ChunkPos{}, false
 }
 
-// structureBox is a saved bound with the chunk of the start that owns it.
 type structureBox struct {
 	box   jbox
 	start ChunkPos
@@ -107,9 +95,6 @@ type structureBoundsKey struct {
 	piece bool
 }
 
-// structureBoxes caches membership bounds for this chunk. Starts and
-// references are fixed when a chunk finishes generation; block edits do not
-// change them. The caller holds the loaded chunk through Release.
 func (w *World) structureBoxes(loaded *loadedChunk, id string, piece bool) []structureBox {
 	key := structureBoundsKey{id: id, piece: piece}
 	w.mu.RLock()
@@ -132,7 +117,6 @@ func (w *World) structureBoxes(loaded *loadedChunk, id string, piece bool) []str
 			c, _ = w.loadChunk(pos)
 		}
 		if c == nil {
-			// Only starts are needed; generating terrain here would stall the tick.
 			if gen, ok := w.gen.(interface{ saveStructureStarts(*Chunk) }); ok {
 				c = newChunk(pos.X, pos.Z)
 				gen.saveStructureStarts(c)
@@ -168,7 +152,6 @@ func (w *World) structureBoxes(loaded *loadedChunk, id string, piece bool) []str
 				}
 			}
 			if !piece && valid {
-				// vanilla: Structure.adjustBoundingBox
 				if def := levelgen.StructureNamed(id); def != nil && def.Adaptation != levelgen.AdjustNone {
 					full = jbox{full.minX - 12, full.minY - 12, full.minZ - 12, full.maxX + 12, full.maxY + 12, full.maxZ + 12}
 				}
@@ -189,7 +172,6 @@ func (w *World) structureBoxes(loaded *loadedChunk, id string, piece bool) []str
 	return boxes
 }
 
-// saveStructureStarts provides starts and references without terrain or decoration.
 func (g *OverworldGenerator) saveStructureStarts(c *Chunk) { g.saveStructures(c) }
 
 func (g *NetherGenerator) saveStructureStarts(c *Chunk) {

@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -58,6 +57,7 @@ type thrownEntity struct {
 }
 
 var thrownTracker = trackedKind[*thrownEntity, struct{}]{
+	twinAt:  posTwin((*Server).thrownTwinAt),
 	isHeld:  func(it *thrownEntity) bool { return it.held },
 	label:   "thrown body",
 	setDead: func(it *thrownEntity) { it.throwable.Dead = true },
@@ -379,12 +379,9 @@ func (s *Server) summonThrown(w *world.World, _ plugin.SpawnReason, name string,
 			stackOf = read
 		}
 	}
-	identity, live := entityUUIDOfTag(tagged)
-	if !live {
-		identity = uuid.New()
-	}
-	if s.liveEntityUUID(identity) {
-		return 0, uuid.Nil, command.ErrDuplicateUUID
+	identity, err := s.summonIdentity(tagged)
+	if err != nil {
+		return 0, uuid.Nil, err
 	}
 	it, err := s.thrownOfFields(w, kind, stackOf, identity, x, y, z, s.resolveOwner(entityUUIDFieldOf(tagged, "Owner")), tagged)
 	if err != nil {

@@ -22,15 +22,11 @@ func (monumentStructure) generationPoint(ctx *structureContext) ([3]int32, func(
 	}
 	x, z = ctx.chunkX*16+8, ctx.chunkZ*16+8
 	return [3]int32{x, ctx.g.columnHeight(x, z), z}, func() []structurePiece {
-		// Direction.Plane.HORIZONTAL is north, east, south, west.
 		dir := int(ctx.rng.NextIntN(4))
 		return []structurePiece{&monumentBuilding{levelgen.GenerateMonument(ctx.rng, int(ctx.chunkX*16-29), int(ctx.chunkZ*16-29), dir)}}
 	}, true
 }
 
-// Only the building is saved; its children are reconstructed from the world's
-// large-feature seed when a fresh generator reaches an unfinished chunk.
-// vanilla: OceanMonumentStructure.regeneratePiecesAfterLoad
 type monumentBuilding struct{ *levelgen.MonumentLayout }
 
 func (p *monumentBuilding) bounds() jbox { return monumentBox(p.BB) }
@@ -47,7 +43,6 @@ func (p *monumentBuilding) nbt() nbt.Compound {
 	}
 }
 
-// vanilla: OceanMonumentPieces.MonumentBuilding.postProcess
 func (p *monumentBuilding) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	pl := newMonumentPlacer(r, chunk, levelgen.PieceFrame{BB: p.BB, Dir: p.Dir}, levelgen.OverworldSeaLevel)
 	pl.rng = r.rng
@@ -60,7 +55,6 @@ func (p *monumentBuilding) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	}
 }
 
-// vanilla: OceanMonumentPiece.spawnElder, ElderGuardian.<init>
 func (p *monumentPlacer) spawnElder(x, y, z int32) {
 	x, y, z = p.worldPos(x, y, z)
 	if !p.chunk.inside(x, y, z) {

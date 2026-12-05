@@ -2,8 +2,6 @@ package levelgen
 
 import "strconv"
 
-// MansionRoomKind selects a room collection's template category.
-// vanilla: WoodlandMansionPieces.FloorRoomCollection
 type MansionRoomKind uint8
 
 const (
@@ -16,10 +14,6 @@ const (
 	MansionBigSecret
 )
 
-// MansionRoomTemplate chooses a template name without the woodland_mansion/
-// prefix. Floor zero uses the first-floor collection; floors one and two
-// share the second-floor collection. Only upper-floor medium rooms use stairs.
-// vanilla: WoodlandMansionPieces.FirstFloorRoomCollection, SecondFloorRoomCollection
 func MansionRoomTemplate(rng RandomSource, floor int, kind MansionRoomKind, stairs bool) string {
 	prefix, count := "", int32(0)
 	switch kind {
@@ -61,6 +55,5 @@ func MansionRoomTemplate(rng RandomSource, floor int, kind MansionRoomKind, stai
 	default:
 		panic("levelgen: invalid mansion room kind")
 	}
-	// Even a one-template collection consumes nextInt(1).
 	return prefix + strconv.Itoa(int(rng.NextIntN(count))+1)
 }

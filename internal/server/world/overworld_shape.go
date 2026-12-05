@@ -6,14 +6,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 )
 
-// The overworld's terrain shape: vanilla's final density, filled into the
-// chunk as stone, with water and lava where it leaves a block open.
-
-// columnHeights is the Y of each column's topmost solid block, indexed by x
-// then z within the chunk.
 type columnHeights = [sectionSize][sectionSize]int32
 
-// heightsCacheMax caps the cached chunks; past it the map is dropped.
 const heightsCacheMax = 4096
 
 type overworldMaterialChunk struct {
@@ -25,16 +19,12 @@ func (c overworldMaterialChunk) MarkPosForPostProcessing(x, y, z int32) {
 	c.chunk.scheduleGenerated(x&15, y, z&15)
 }
 
-// protoChunks recycles the full-height intermediate chunk of fillTerrain.
 var protoChunks = sync.Pool{New: func() any {
 	return terrain.NewProtoChunk(worldMinY, worldHeight, terrain.Stone)
 }}
 
-// fillTerrain builds the merged terrain status, including material rules and carvers.
-// vanilla: NoiseBasedChunkGenerator.buildTerrain
 func (g *OverworldGenerator) fillTerrain(c *Chunk) {
 	if g.flat != nil {
-		// vanilla: FlatLevelSource.buildTerrain
 		g.flat.fillLayers(c, true)
 		return
 	}
@@ -47,8 +37,6 @@ func (g *OverworldGenerator) fillTerrain(c *Chunk) {
 	c.fillFromProto(proto, &g.materialStates, true)
 }
 
-// chunkHeights caches the top solid block of each base column, before material rules.
-// vanilla: NoiseBasedChunkGenerator.getBaseHeight
 func (g *OverworldGenerator) chunkHeights(cx, cz int32) *columnHeights {
 	key := [2]int32{cx, cz}
 	g.heightsMu.Lock()
@@ -74,7 +62,6 @@ func (g *OverworldGenerator) chunkHeights(cx, cz int32) *columnHeights {
 	})
 	for x := range heights {
 		for z := range heights[x] {
-			// Base heights use the aquifer's barrier blocks as solid too.
 			heights[x][z] = max(heights[x][z], worldMinY)
 		}
 	}
@@ -91,7 +78,6 @@ func (g *OverworldGenerator) storeHeights(cx, cz int32, heights columnHeights) *
 	return &heights
 }
 
-// height is the top solid block of the base column, before material rules.
 func (g *OverworldGenerator) height(x, z int32) int32 {
 	if g.liveHeight != nil {
 		return g.liveHeight(x, z)
@@ -102,9 +88,6 @@ func (g *OverworldGenerator) height(x, z int32) int32 {
 	return g.chunkHeights(ChunkOf(float64(x)), ChunkOf(float64(z)))[x&15][z&15]
 }
 
-// columnHeight is the height searches read for one column: liveHeight's when
-// set, else the cached chunk's when there is one, else one sampled column,
-// which equals it.
 func (g *OverworldGenerator) columnHeight(x, z int32) int32 {
 	if g.liveHeight != nil {
 		return g.liveHeight(x, z)

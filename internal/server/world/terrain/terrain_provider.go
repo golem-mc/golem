@@ -1,13 +1,5 @@
 package terrain
 
-// The overworld's terrain splines, built over the continents, erosion,
-// weirdness and folded-ridges coordinates. Floats are worked at run time in
-// float32: a constant expression Go folded exactly would differ from Java's
-// rounding at every step.
-// vanilla: TerrainProvider
-
-// terrainCoords are the coordinates the splines read: continentalness,
-// erosion, weirdness and peaks-and-valleys.
 type terrainCoords struct {
 	set                                    *splineSet
 	continents, erosion, weirdness, ridges Sampler
@@ -17,7 +9,6 @@ func (c terrainCoords) b(coord Sampler, tf func(float32) float32) *splineBuilder
 	return c.set.builder(coord, tf)
 }
 
-// vanilla: TerrainProvider.AMPLIFIED_OFFSET, AMPLIFIED_FACTOR, AMPLIFIED_JAGGEDNESS
 func amplifiedOffset(v float32) float32 {
 	if v < 0 {
 		return v
@@ -29,12 +20,10 @@ func amplifiedFactor(v float32) float32 { return 1.25 - 6.25/(v+5.0) }
 
 func amplifiedJaggedness(v float32) float32 { return v * 2.0 }
 
-// peaksAndValleys folds weirdness into ridges. vanilla: TerrainProvider.peaksAndValleys
 func peaksAndValleys(weirdness float32) float32 {
 	return -(absF(absF(weirdness)-0.6666667) - 0.33333334) * 3.0
 }
 
-// offsetSpline is vanilla: TerrainProvider.overworldOffset.
 func (c terrainCoords) offsetSpline(amplified bool) *splineNode {
 	tf := identity
 	if amplified {
@@ -50,7 +39,6 @@ func (c terrainCoords) offsetSpline(amplified bool) *splineNode {
 		build()
 }
 
-// factorSpline is vanilla: TerrainProvider.overworldFactor.
 func (c terrainCoords) factorSpline(amplified bool) *splineNode {
 	tf := identity
 	if amplified {
@@ -65,7 +53,6 @@ func (c terrainCoords) factorSpline(amplified bool) *splineNode {
 		build()
 }
 
-// jaggednessSpline is vanilla: TerrainProvider.overworldJaggedness.
 func (c terrainCoords) jaggednessSpline(amplified bool) *splineNode {
 	tf := identity
 	if amplified {
@@ -78,7 +65,6 @@ func (c terrainCoords) jaggednessSpline(amplified bool) *splineNode {
 		build()
 }
 
-// erosionJaggedness is vanilla: TerrainProvider.buildErosionJaggednessSpline.
 func (c terrainCoords) erosionJaggedness(peak0, peak1, high0, high1 float32, tf func(float32) float32) *splineNode {
 	at0 := c.ridgeJaggedness(peak0, high0, tf)
 	at1 := c.ridgeJaggedness(peak1, high1, tf)
@@ -87,7 +73,6 @@ func (c terrainCoords) erosionJaggedness(peak0, peak1, high0, high1 float32, tf 
 		build()
 }
 
-// ridgeJaggedness is vanilla: TerrainProvider.buildRidgeJaggednessSpline.
 func (c terrainCoords) ridgeJaggedness(atPeakRidge, atHighRidge float32, tf func(float32) float32) *splineNode {
 	highSliceStart := peaksAndValleys(0.4)
 	highSliceEnd := peaksAndValleys(0.56666666)
@@ -107,14 +92,12 @@ func (c terrainCoords) ridgeJaggedness(atPeakRidge, atHighRidge float32, tf func
 	return b.build()
 }
 
-// weirdnessJaggedness is vanilla: TerrainProvider.buildWeirdnessJaggednessSpline.
 func (c terrainCoords) weirdnessJaggedness(factor float32, tf func(float32) float32) *splineNode {
 	atNegative := float32(0.63 * factor)
 	atPositive := float32(0.3 * factor)
 	return c.b(c.weirdness, tf).add(-0.01, atNegative).add(0.01, atPositive).build()
 }
 
-// erosionFactor is vanilla: TerrainProvider.getErosionFactor.
 func (c terrainCoords) erosionFactor(base float32, shattered bool, tf func(float32) float32) *splineNode {
 	baseSpline := c.b(c.weirdness, tf).add(-0.2, 6.3).add(0.2, base).build()
 	b := c.b(c.erosion, tf).
@@ -138,7 +121,6 @@ func (c terrainCoords) erosionFactor(base float32, shattered bool, tf func(float
 
 func slope(y1, y2, x1, x2 float32) float32 { return (y2 - y1) / (x2 - x1) }
 
-// mountainRidgeSpline is vanilla: TerrainProvider.buildMountainRidgeSplineWithPoints.
 func (c terrainCoords) mountainRidgeSpline(modulation float32, saddle bool, tf func(float32) float32) *splineNode {
 	b := c.b(c.ridges, tf)
 	allowRiversBelow := float32(-0.7)
@@ -175,7 +157,6 @@ func (c terrainCoords) mountainRidgeSpline(modulation float32, saddle bool, tf f
 	return b.build()
 }
 
-// mountainContinentalness is vanilla: TerrainProvider.mountainContinentalness.
 func mountainContinentalness(ridge, modulation, allowRiversBelow float32) float32 {
 	ridgeOffset := float32(1.17)
 	ridgeAmplitude := float32(0.46082947)
@@ -189,7 +170,6 @@ func mountainContinentalness(ridge, modulation, allowRiversBelow float32) float3
 	return max(continentalness, 0.0)
 }
 
-// mountainRidgeZero is vanilla: TerrainProvider.calculateMountainRidgeZeroContinentalnessPoint.
 func mountainRidgeZero(modulation float32) float32 {
 	ridgeOffset := float32(1.17)
 	ridgeAmplitude := float32(0.46082947)
@@ -198,7 +178,6 @@ func mountainRidgeZero(modulation float32) float32 {
 	return ridgeIntersect/float32(ridgeAmplitude*ridgeSlope) - ridgeOffset
 }
 
-// erosionOffsetSpline is vanilla: TerrainProvider.buildErosionOffsetSpline.
 func (c terrainCoords) erosionOffsetSpline(lowValley, hill, tallHill, mountainFactor, plain, swamp float32, extremeHills, saddle bool, tf func(float32) float32) *splineNode {
 	veryLowErosionMountains := c.mountainRidgeSpline(lerpF32(mountainFactor, 0.6, 1.5), saddle, tf)
 	lowErosionMountains := c.mountainRidgeSpline(lerpF32(mountainFactor, 0.6, 1.0), saddle, tf)
@@ -220,7 +199,6 @@ func (c terrainCoords) erosionOffsetSpline(lowValley, hill, tallHill, mountainFa
 	return b.build()
 }
 
-// ridgeSpline is vanilla: TerrainProvider.ridgeSpline.
 func (c terrainCoords) ridgeSpline(valley, low, mid, high, peaks, minValleySteepness float32, tf func(float32) float32) *splineNode {
 	d1 := max(float32(0.5*float32(low-valley)), minValleySteepness)
 	d2 := float32(5.0 * float32(mid-low))

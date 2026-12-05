@@ -15,7 +15,6 @@ func init() {
 
 type ruinedPortalStructure struct{ id string }
 
-// vanilla: RuinedPortalStructure.findGenerationPoint
 func (t ruinedPortalStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	setups := ruinedPortals().setups[t.id]
 	setup := setups[0]
@@ -57,7 +56,6 @@ func (t ruinedPortalStructure) generationPoint(ctx *structureContext) ([3]int32,
 		}
 		return high
 	}
-	// vanilla: RuinedPortalStructure.findSuitableY
 	switch setup.Placement {
 	case "in_mountain":
 		y = interval(70, y-(b.maxY-b.minY+1))
@@ -88,12 +86,9 @@ func (t ruinedPortalStructure) generationPoint(ctx *structureContext) ([3]int32,
 	}, true
 }
 
-// portalColumns reads the noise terrain without a beardifier, carvers or surface.
-// vanilla: NoiseBasedChunkGenerator.getBaseColumn
 func (g *OverworldGenerator) portalColumns(points [5][2]int32) [5][worldHeight]terrain.Material {
 	var columns [5][worldHeight]terrain.Material
 	if g.flat != nil {
-		// vanilla: FlatLevelSource.getBaseColumn
 		var col [worldHeight]terrain.Material
 		for y := range col {
 			switch s := g.flat.baseLayerAt(int32(y) + worldMinY); {

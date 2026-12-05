@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// providerCompiler resolves the holders in BlockStateProvider.CODEC.
 type providerCompiler struct{ lookup func(string) (string, bool) }
 
 func (c providerCompiler) resolve(v any) any {
@@ -39,14 +38,11 @@ func stateOrExisting(opt optState) stateProvider {
 	}
 }
 
-// vanilla: RandomBlockProvider.getState
 func (c providerCompiler) randomBlock(o jobj) optState {
 	jonly(o, "blocks")
 	names := jstrings(o["blocks"])
 	var states []uint16
 	if len(names) == 1 && strings.HasPrefix(names[0], "#") {
-		// The draw indexes a tag in the data pack's order; the registry's
-		// members are sorted, so a tag whose order differs has its own table.
 		states = orderedTagStates[names[0][1:]]
 		if states == nil {
 			var ok bool
@@ -69,7 +65,6 @@ func (c providerCompiler) randomBlock(o jobj) optState {
 	}
 }
 
-// vanilla: RotatedBlockProvider.getState
 func (c providerCompiler) rotated(o jobj) stateProvider {
 	jonly(o, "state", "direction")
 	source := c.state(o["state"])
@@ -107,7 +102,6 @@ func (c providerCompiler) rotated(o jobj) stateProvider {
 	}
 }
 
-// compileNativeNoise reads NormalNoise.DIRECT_CODEC.
 func compileNativeNoise(o jobj) *terrain.NormalNoise {
 	jonly(o, "base_amplitude", "base_octave", "octave_count", "normalize", "amplitude_modifiers")
 	base, count := o.integer("base_octave"), o.integerOr("octave_count", 1)

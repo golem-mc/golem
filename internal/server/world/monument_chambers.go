@@ -1,6 +1,5 @@
 package world
 
-// vanilla: OceanMonumentPieces.OceanMonumentPenthouse.postProcess
 func (p *monumentPlacer) penthouse() {
 	p.box(2, -1, 2, 11, -1, 11, p.light, p.light)
 	p.box(0, -1, 0, 1, -1, 11, p.gray, p.gray)
@@ -40,7 +39,6 @@ func (p *monumentPlacer) penthouse() {
 	p.spawnElder(6, 1, 6)
 }
 
-// vanilla: OceanMonumentPieces.OceanMonumentWingRoom.postProcess
 func (p *monumentPlacer) wingRoom(design int) {
 	switch design {
 	case 0:

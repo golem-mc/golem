@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// The village and abandoned camp pools' feature elements: placed features
-// from the data generator's table, and the tree table's trees under the names
-// the pools use.
 func init() {
 	for _, name := range []string{
 		"pile_hay", "pile_ice", "pile_melon", "pile_pumpkin", "pile_snow",
@@ -37,7 +34,6 @@ func init() {
 	}
 }
 
-// lazyPlaced compiles a feature on first use.
 func lazyPlaced(build func() featureFn) func(*decorRegion, int32, int32, int32) bool {
 	var once sync.Once
 	var f featureFn

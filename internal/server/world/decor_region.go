@@ -8,67 +8,38 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// terrainSource is what a dimension's generator gives a decorRegion: the
-// shaped terrain around a chunk, its decoration state and its biomes.
 type terrainSource interface {
-	// cachedTerrain returns a chunk's shaped terrain if kept.
 	cachedTerrain(cx, cz int32) *shapedTerrain
-	// terrainOf returns a chunk's shaped terrain; a chunk being generated
-	// passes itself in as shaped so it is not shaped twice.
 	terrainOf(cx, cz int32, shaped *Chunk) *shapedTerrain
 	decor() *decorState
 	isAir(state uint16) bool
-	// biomeIndex is the index in the dimension's biome list of the biome a
-	// feature's filter reads at a block.
 	biomeIndex(r *decorRegion, x, y, z int32) uint
 }
 
-// decorRegion is the world a decoration sees: the terrain under every block
-// the surrounding protos hold.
 type decorRegion struct {
-	// src is the dimension's generator; g is the nether's, nil in the
-	// overworld, for the features that read its tables.
-	src terrainSource
-	g   *NetherGenerator
-	// minY and height are the dimension's lowest block and block height.
-	minY, height int32
-	// live, when set, is read instead of the terrain: a provider run outside
-	// worldgen sees the world's current blocks.
-	live BlockReader
-	// placementWorld permits feature writes throughout the loaded chunks.
+	src            terrainSource
+	g              *NetherGenerator
+	minY, height   int32
+	live           BlockReader
 	placementWorld *World
 	center         *Chunk
 	chunks         map[ChunkPos]*shapedTerrain
-	// near and protos cover the 5x5 around the centre, row by row from the
-	// north-west; a proto is set once a decoration reaches its chunk.
-	near   [decorRegionSpan * decorRegionSpan]*shapedTerrain
-	protos [decorRegionSpan * decorRegionSpan]*decorProto
-	biomes map[ChunkPos]netherQuarts
-	// biomeCells reads the overworld's stored biome cells; nil in the nether.
-	biomeCells *cellReader
-	rng        *levelgen.WorldgenRandom
-	// region is WorldGenRegion.random for chunk nx, nz, made on first use.
-	region levelgen.RandomSource
-	// unorderedSet marks full-hash tree ties requiring JVM identity hashes
-	// for iteration order (blockPosSetOrder).
-	unorderedSet bool
-	// nx, nz is the chunk being decorated; writes outside its 3x3 are dropped.
-	// vanilla: WorldGenRegion.ensureCanWrite
-	nx, nz int32
-	// leafLevels are updateLeaves' toCheck sets, reset between trees.
-	leafLevels [7]blockPosSet
-	// tested is the ore veins' visited set, reused between veins.
-	tested []bool
-	// worldSeed seeds the noise a geode roughens its shells with, geode caches it.
-	worldSeed int64
-	geode     *terrain.NoiseStack
+	near           [decorRegionSpan * decorRegionSpan]*shapedTerrain
+	protos         [decorRegionSpan * decorRegionSpan]*decorProto
+	biomes         map[ChunkPos]netherQuarts
+	biomeCells     *cellReader
+	rng            *levelgen.WorldgenRandom
+	region         levelgen.RandomSource
+	unorderedSet   bool
+	nx, nz         int32
+	leafLevels     [7]blockPosSet
+	tested         []bool
+	worldSeed      int64
+	geode          *terrain.NoiseStack
 }
 
-// decorRegionSpan is the width in chunks a decoration reads densely: the
-// decorated chunks plus the ring each writes into.
 const decorRegionSpan = 5
 
-// slot is the index of a block's chunk in near and protos, or -1 outside them.
 func (r *decorRegion) slot(x, z int32) int {
 	dx, dz := x>>4-r.center.x+decorRegionSpan/2, z>>4-r.center.z+decorRegionSpan/2
 	if dx < 0 || dz < 0 || dx >= decorRegionSpan || dz >= decorRegionSpan {
@@ -90,7 +61,6 @@ func newDecorRegion(src terrainSource, c *Chunk, minY, height int32) *decorRegio
 	return r
 }
 
-// prefetch keeps halo shaping inside the caller's generation permit.
 func (r *decorRegion) prefetch() {
 	for i := range r.near {
 		cx := r.center.x + int32(i%decorRegionSpan) - decorRegionSpan/2
@@ -107,9 +77,6 @@ func (r *decorRegion) prefetch() {
 	}
 }
 
-// get returns the block at a world position, air outside the dimension's
-// height.
-// vanilla: WorldGenRegion.getBlockState
 func (r *decorRegion) get(x, y, z int32) uint16 {
 	if y < r.minY || y >= r.minY+r.height {
 		return airState
@@ -125,13 +92,10 @@ func (r *decorRegion) get(x, y, z int32) uint16 {
 	return r.terrainAt(x, y, z)
 }
 
-// terrainAt is the block the shaped terrain holds, before any decoration
-// wrote; the worldgen heightmaps read it. y must be inside the dimension.
 func (r *decorRegion) terrainAt(x, y, z int32) uint16 {
 	return r.terrainChunk(x, z).blockAt(x&15, y, z&15)
 }
 
-// terrainChunk is the shaped terrain of the chunk holding column (x, z).
 func (r *decorRegion) terrainChunk(x, z int32) *shapedTerrain {
 	if i := r.slot(x, z); i >= 0 {
 		return r.near[i]
@@ -145,10 +109,8 @@ func (r *decorRegion) terrainChunk(x, z int32) *shapedTerrain {
 	return c
 }
 
-// BlockAt is get for the survival rules, which read through BlockReader.
 func (r *decorRegion) BlockAt(x, y, z int32) uint16 { return r.get(x, y, z) }
 
-// BoolRule supplies the rules for post-processing fluids in a fresh chunk.
 func (r *decorRegion) BoolRule(rule GameRuleIndex) bool {
 	if w := r.center.generationWorld; w != nil {
 		return w.BoolRule(rule)
@@ -156,15 +118,10 @@ func (r *decorRegion) BoolRule(rule GameRuleIndex) bool {
 	return GameRuleTable[rule].DefBool
 }
 
-// set writes a block unless outside the feature's writable chunks or the
-// dimension's height.
-// vanilla: WorldGenRegion.setBlock
 func (r *decorRegion) set(x, y, z int32, state uint16) {
 	r.setBlock(x, y, z, state, false)
 }
 
-// setKnownShape keeps tree and bulk ore writes out of automatic post-processing.
-// vanilla: TreeFeature.setBlockKnownShape, OreFeature.doPlace
 func (r *decorRegion) setKnownShape(x, y, z int32, state uint16) {
 	r.setBlock(x, y, z, state, true)
 }
@@ -197,13 +154,11 @@ func (r *decorRegion) setBlock(x, y, z int32, state uint16, knownShape bool) {
 		case registry.BlockBrownMushroom, registry.BlockRedMushroom:
 			r.markPost(x, y, z)
 		case registry.BlockMagmaBlock, registry.BlockSoulSand:
-			// vanilla: Blocks.postProcessAbove
 			r.markPost(x, y+1, z)
 		}
 	}
 }
 
-// entityBlocks are the blocks that have a block entity.
 var entityBlocks = registry.BlocksWhere(func(name string) bool {
 	_, ok := registry.BlockEntityTypes[name]
 	return ok
@@ -219,8 +174,6 @@ func (r *decorRegion) existingProto(x, z int32) *decorProto {
 	return nil
 }
 
-// protoAt returns a block's chunk proto, creating it empty; the region reads
-// only existing protos, so a chunk nothing wrote into keeps none.
 func (r *decorRegion) protoAt(x, z int32) *decorProto {
 	i := r.slot(x, z)
 	if i < 0 {
@@ -241,15 +194,10 @@ func absInt32(v int32) int32 {
 
 func (r *decorRegion) isAir(x, y, z int32) bool { return r.src.isAir(r.get(x, y, z)) }
 
-// motionBlockingHeight is the MOTION_BLOCKING read: one above the highest
-// motion-blocking block, 0 for an empty column.
-// vanilla: WorldGenRegion.getHeight
 func (r *decorRegion) motionBlockingHeight(x, z int32) int32 {
 	return columnMotionBlocking(r.get, x, z, r.minY, r.minY+r.height-1, 0)
 }
 
-// columnMotionBlocking scans a column down from top to bottom for the highest
-// motion-blocking block and returns one above it, or empty when there is none.
 func columnMotionBlocking(get func(x, y, z int32) uint16, x, z, bottom, top, empty int32) int32 {
 	for y := top; y >= bottom; y-- {
 		if motionBlockingByState[get(x, y, z)] {
@@ -259,16 +207,10 @@ func columnMotionBlocking(get func(x, y, z int32) uint16, x, z, bottom, top, emp
 	return empty
 }
 
-// heightAt is the height a heightmap holds: one above the highest block match
-// accepts, the dimension's lowest block for an empty column.
-// vanilla: WorldGenRegion.getHeight
 func (r *decorRegion) heightAt(match func(uint16) bool, x, z int32) int32 {
 	return r.scanDown(x, z, match)
 }
 
-// scanDown returns one above the highest block of column (x, z) hit accepts,
-// r.minY when there is none. A terrain section with no proto blocks over it
-// is uniform and costs one hit test.
 func (r *decorRegion) scanDown(x, z int32, hit func(uint16) bool) int32 {
 	p := r.existingProto(x, z)
 	t := r.terrainChunk(x, z)
@@ -296,8 +238,6 @@ func (r *decorRegion) scanDown(x, z int32, hit func(uint16) bool) int32 {
 	return r.minY
 }
 
-// bindProtos makes the existing protos of pos and its eight neighbours
-// available to the region, marking them used.
 func (r *decorRegion) bindProtos(pos ChunkPos) {
 	st := &r.src.decor().protos
 	for dx := int32(-1); dx <= 1; dx++ {
@@ -314,17 +254,12 @@ func (r *decorRegion) bindProtos(pos ChunkPos) {
 	}
 }
 
-// placementMod is a PlacementModifier passing on the positions it makes from
-// one, depth first, so each position's whole chain draws before the next.
-// vanilla: PlacedFeature.placeWithContext
 type placementMod func(r *decorRegion, p [3]int32, next walkNext)
 
 func (r *decorRegion) walk(mods []placementMod, p [3]int32, place func(*decorRegion, [3]int32)) {
 	walkNext{r, mods, place}.call(p)
 }
 
-// walkNext is the rest of a placement chain, a value so that handing it to a
-// modifier allocates nothing.
 type walkNext struct {
 	r     *decorRegion
 	mods  []placementMod
@@ -347,7 +282,6 @@ func countMod(n int32) placementMod {
 	}
 }
 
-// countUniformMod is CountPlacement over UniformInt.
 func countUniformMod(lo, hi int32) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		for range r.rng.NextIntN(hi-lo+1) + lo {
@@ -356,25 +290,18 @@ func countUniformMod(lo, hi int32) placementMod {
 	}
 }
 
-// inSquareMod spreads over the chunk. vanilla: InSquarePlacement
 func inSquareMod(r *decorRegion, p [3]int32, next walkNext) {
 	x := r.rng.NextIntN(16) + p[0]
 	z := r.rng.NextIntN(16) + p[2]
 	next.call([3]int32{x, p[1], z})
 }
 
-// heightUniformMod is HeightRangePlacement over UniformHeight with the
-// anchors already resolved to blocks.
 func heightUniformMod(lo, hi int32) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		next.call([3]int32{p[0], r.rng.NextIntN(hi-lo+1) + lo, p[2]})
 	}
 }
 
-// heightVeryBiasedMod is HeightRangePlacement over VeryBiasedToBottomHeight
-// with the anchors already resolved to blocks. Mth.nextInt draws nothing for
-// an empty range.
-// vanilla: VeryBiasedToBottomHeight.sample
 func heightVeryBiasedMod(lo, hi, inner int32) placementMod {
 	nextInt := func(r *decorRegion, a, b int32) int32 {
 		if a >= b {
@@ -393,8 +320,6 @@ func heightVeryBiasedMod(lo, hi, inner int32) placementMod {
 	}
 }
 
-// heightTriangleMod is HeightRangePlacement over TrapezoidHeight with no
-// plateau.
 func heightTriangleMod(lo, hi int32) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		rg := hi - lo
@@ -404,14 +329,12 @@ func heightTriangleMod(lo, hi int32) placementMod {
 	}
 }
 
-// heightmapMotionBlockingMod is HeightmapPlacement for MOTION_BLOCKING.
 func heightmapMotionBlockingMod(r *decorRegion, p [3]int32, next walkNext) {
 	if y := r.motionBlockingHeight(p[0], p[2]); y > 0 {
 		next.call([3]int32{p[0], y, p[2]})
 	}
 }
 
-// rarityMod is RarityFilter.
 func rarityMod(chance int32) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		if r.rng.NextFloat() < 1.0/float32(chance) {
@@ -420,8 +343,6 @@ func rarityMod(chance int32) placementMod {
 	}
 }
 
-// biomeMod is BiomeFilter: the biome at the position, as an index into the
-// dimension's biomes, must be in the feature's mask.
 func biomeMod(mask uint64) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		if mask&(1<<r.src.biomeIndex(r, p[0], p[1], p[2])) != 0 {
@@ -430,14 +351,11 @@ func biomeMod(mask uint64) placementMod {
 	}
 }
 
-// triangle is TrapezoidInt.sample for min -n, max n and no plateau.
 func triangle(rng *levelgen.WorldgenRandom, n int32) int32 {
 	a := rng.NextIntN(n + 1)
 	return a - rng.NextIntN(n+1)
 }
 
-// offsetMod is RandomOffsetPlacement with triangle providers: the x, y and z
-// draws in that order. vanilla: TrapezoidInt.sample
 func offsetMod(xz, y int32) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		dx := triangle(r.rng, xz)
@@ -447,7 +365,6 @@ func offsetMod(xz, y int32) placementMod {
 	}
 }
 
-// filterMod is BlockPredicateFilter.
 func filterMod(pred func(r *decorRegion, p [3]int32) bool) placementMod {
 	return func(r *decorRegion, p [3]int32, next walkNext) {
 		if pred(r, p) {
@@ -456,9 +373,6 @@ func filterMod(pred func(r *decorRegion, p [3]int32) bool) placementMod {
 	}
 }
 
-// placeSpring is SpringFeature: a fluid source in a hole whose four sides and
-// floor hold exactly rocks valid blocks and holes open cells.
-// vanilla: SpringFeature.place
 func (r *decorRegion) placeSpring(fluid uint16, p [3]int32, valid func(uint16) bool, requiresBelow bool, rocks, holes int) bool {
 	x, y, z := p[0], p[1], p[2]
 	if !valid(r.get(x, y+1, z)) {
@@ -488,29 +402,21 @@ func (r *decorRegion) placeSpring(fluid uint16, p [3]int32, valid func(uint16) b
 	return true
 }
 
-// scheduleTick books a tick at (x, y, z) for the chunk's first tick.
 func (r *decorRegion) scheduleTick(x, y, z int32) {
 	ps := r.protoAt(x, z)
 	ps.sources = append(ps.sources, posKey{x & 15, y - r.minY, z & 15})
 }
 
-// decorateAround decorates the not-yet-decorated chunks around the centre, x
-// outer and z inner, then writes what landed in it with finish. Shaping runs
-// alongside other chunks' generation; claims protect overlapping decorations.
-// vanilla: ChunkGenerationTask.scheduleLayer
 func (r *decorRegion) decorateAround(decorate func(nx, nz int32), finish func(own *decorProto)) {
 	r.src.decor().decorateAround(ChunkPos{X: r.center.x, Z: r.center.z}, func(pos ChunkPos) {
 		r.decorateChunk(pos, decorate)
 	}, finish)
 }
 
-// decorateAround shares FEATURES results until a chunk and its neighbours are final.
-// vanilla: ChunkGenerationTask.scheduleLayer
 func (decor *decorState) decorateAround(pos ChunkPos, decorate func(ChunkPos), finish func(*decorProto)) {
 	decor.claim(pos)
 	defer decor.release(pos)
 	st := &decor.protos
-	// A final centre's missing neighbours were dropped once complete.
 	centreFinal := st.final(pos)
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dz := int32(-1); dz <= 1; dz++ {
@@ -532,8 +438,6 @@ func (decor *decorState) decorateAround(pos ChunkPos, decorate func(ChunkPos), f
 	decor.trim()
 }
 
-// decorateChunk runs a chunk's features once, leaving its proto unfinished;
-// called under a decoration claim.
 func (r *decorRegion) decorateChunk(pos ChunkPos, decorate func(nx, nz int32)) {
 	if r.src.decor().protos.decorated(pos) {
 		return
@@ -543,9 +447,6 @@ func (r *decorRegion) decorateChunk(pos ChunkPos, decorate func(nx, nz int32)) {
 	r.protoAt(pos.X*sectionSize, pos.Z*sectionSize).decorated = true
 }
 
-// regionRandom is the stream features reach through level.getRandom(), apart
-// from the feature's own; it is seeded per decorated chunk.
-// vanilla: WorldGenRegion.random
 func (r *decorRegion) regionRandom() levelgen.RandomSource {
 	if r.region == nil {
 		r.region = levelgen.NewXoroshiroNamedRandom(r.worldSeed, "minecraft:worldgen_region_random").At(r.nx*16, 0, r.nz*16)
@@ -553,8 +454,6 @@ func (r *decorRegion) regionRandom() levelgen.RandomSource {
 	return r.region
 }
 
-// oceanFloorCeiling bounds the height by the top of the highest section that
-// can contain an ocean floor block. A direct palette has no list of states.
 func (t *shapedTerrain) oceanFloorCeiling() int32 {
 	for i := len(t.blocks) - 1; i >= 0; i-- {
 		top := worldMinY + int32(i+1)*sectionSize
@@ -577,9 +476,6 @@ func (t *shapedTerrain) oceanFloorCeiling() int32 {
 	return worldMinY
 }
 
-// oreBoxReachesFloor tests only the columns inside the box. A height equal
-// to y reaches it because the heightmap returns the first block above the floor.
-// vanilla: OreFeature.place
 func (r *decorRegion) oreBoxReachesFloor(xMin, zMin, xMax, zMax, y int32) bool {
 	if y <= r.minY {
 		return true
@@ -603,8 +499,6 @@ func (r *decorRegion) oreBoxReachesFloor(xMin, zMin, xMax, zMax, y int32) bool {
 	return false
 }
 
-// wgHeight reads the terrain's frozen heights. FEATURES leaves the worldgen heightmaps fixed.
-// vanilla: ChunkStatus.FEATURES, SerializableChunkData.copyOf
 func (r *decorRegion) wgHeight(kind heightmapKind, x, z int32) int32 {
 	return r.wgHeightAt(r.terrainChunk(x, z), kind, x, z)
 }
@@ -616,7 +510,6 @@ func (r *decorRegion) wgHeightAt(t *shapedTerrain, kind heightmapKind, x, z int3
 	}
 	height := r.minY
 	for y := r.minY + r.height - 1; y >= r.minY; {
-		// Uniform sections need one predicate check, including empty sky.
 		section := (y - worldMinY) / sectionSize
 		s := t.fill[section]
 		uniform := t.blocks[section] == nil
@@ -637,9 +530,6 @@ func (r *decorRegion) wgHeightAt(t *shapedTerrain, kind heightmapKind, x, z int3
 	return height
 }
 
-// featuresSkyLight reads the zero-filled initialization halo, before LIGHT
-// propagates. Callers hold a decoration claim, as for get and bindProtos.
-// vanilla: LayerLightSectionStorage.updateSectionStatus, SkyLightSectionStorage.getLightValue
 func (r *decorRegion) featuresSkyLight(x, y, z int32) int {
 	st := &r.src.decor().protos
 	for cx := (x >> 4) - 1; cx <= (x>>4)+1; cx++ {
@@ -662,8 +552,6 @@ func (r *decorRegion) featuresSkyLight(x, y, z int32) int {
 				}
 				continue
 			}
-			// Contributors use their own terrain, including proto writes not bound
-			// to this region. Occupancy can change after any neighbour's write.
 			var t *shapedTerrain
 			if i := r.slot(cx*16, cz*16); i >= 0 {
 				t = r.near[i]
