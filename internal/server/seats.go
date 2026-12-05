@@ -32,9 +32,9 @@ func ridingBodyKind(c nbt.CompoundTag, fromDisk bool) bool {
 		entity.FixtureInteraction, entity.FixtureMarker, armorStandEntityID, mannequinEntityID,
 		endCrystalEntityID:
 		return true
-	case itemEntityID, orbEntityID, tntEntityID, fallingEntityID, frameEntityID, glowFrameEntityID, cloudEntityID:
+	case itemEntityID, orbEntityID, tntEntityID, arrowEntityID, spectralArrowEntityID, tridentEntityID, fireworkEntityID, fallingEntityID, frameEntityID, glowFrameEntityID, cloudEntityID:
 	default:
-		if _, cart := entity.MinecartKindOf(qualified); !cart && entity.BoatKind(string(id)) == "" {
+		if _, cart := entity.MinecartKindOf(qualified); !cart && entity.BoatKind(string(id)) == "" && !thrownTracker.admitsType(qualified) {
 			return false
 		}
 	}

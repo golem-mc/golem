@@ -679,8 +679,24 @@ func (decoder ResourceDecoder) damageHolderSet(id any) *registry.DamageTypeSet {
 	return nil
 }
 
+func qualifyKeys(o obj) obj {
+	out := make(obj, len(o))
+	for k, v := range o {
+		q := registry.Qualify(k)
+		if _, dup := out[q]; dup {
+			fail("Duplicate entry for key %s", q)
+		}
+		out[q] = v
+	}
+	return out
+}
+
 func (decoder ResourceDecoder) itemPredicate(p obj) registry.LootItemPredicate {
 	unknownKeys(p, "item predicate", "items", "count", "components", "predicates")
+	if preds, ok := p["predicates"]; ok {
+		p = maps.Clone(p)
+		p["predicates"] = qualifyKeys(object(preds, "predicates"))
+	}
 	var out registry.LootItemPredicate
 	if needsFullItemPredicate(p) {
 		full := decoder.tags.DecodeItemPredicate(nbtOf(p))
@@ -985,6 +1001,7 @@ func entityPredicate(p obj) registry.LootEntityPredicate {
 }
 
 func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredicate {
+	p = qualifyKeys(p)
 	unknownKeys(p, "entity predicate", "minecraft:flags", "minecraft:vehicle", "minecraft:components",
 		"minecraft:type_specific/sheep", "minecraft:type_specific/cube_mob", "minecraft:type_specific/raider", "minecraft:entity_type", "minecraft:equipment",
 		"minecraft:type_specific/player", "minecraft:type_specific/lightning", "minecraft:type_specific/fishing_hook", "minecraft:predicates",
@@ -1367,7 +1384,11 @@ func (d lootDecoder) function(f obj) registry.LootFunction {
 	case "minecraft:set_custom_data":
 		tag, ok := required(f, "tag").(string)
 		if !ok {
-			fail("Not a string")
+			object, isObject := f["tag"].(map[string]any)
+			if !isObject {
+				fail("Not a string")
+			}
+			tag = snbt(object)
 		}
 		compound, err := nbt.ParseOrderedSNBT(tag)
 		if err != nil {

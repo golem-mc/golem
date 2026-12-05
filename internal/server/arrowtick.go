@@ -208,7 +208,7 @@ func (s *Server) crossArrowPortalsLocked(fx *arrowEffects, gate entityGate) (fly
 			arrowTracker.unfile(it)
 			continue
 		}
-		if it.spawning {
+		if it.spawning || it.riding() {
 			portalAlive = append(portalAlive, it)
 			continue
 		}
@@ -347,6 +347,9 @@ func (s *Server) stepArrow(fx *arrowEffects, in *arrowTickInputs, hv *arrowHangi
 	it.arrow.BindLoot = nil
 	if len(it.arrow.Weapon.Enchantments) > 0 {
 		it.arrow.BindLoot = s.arrowLootBinder(it, bodies)
+	}
+	if it.riding() {
+		it.arrow.VX, it.arrow.VY, it.arrow.VZ = 0, 0, 0
 	}
 	events := it.arrow.Step(it.w, owner, targets)
 	it.arrow.BindLoot = nil
