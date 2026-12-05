@@ -28,20 +28,20 @@ func TestPlaceInlineOtherFeatures(t *testing.T) {
 
 	c.ChatCommand("setblock 48 -52 24 minecraft:stone")
 	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
-	c.ChatCommand(`place feature {type:replace_single_block,targets:[{target:{predicate_type:"minecraft:tag_match",tag:"minecraft:base_stone_overworld"},state:{Name:"minecraft:furnace",Properties:{lit:"true"}}}]} 48 -52 24`)
+	c.ChatCommand(`place feature {type:replace_single_block,targets:[{target:{predicate_type:"minecraft:tag_match",tag:"minecraft:base_stone_overworld"},state:{id:"minecraft:furnace",properties:{lit:"true"}}}]} 48 -52 24`)
 	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(48, -52, 24)) {
 		t.Fatalf("replace_single_block answered %q", got)
 	}
 	wantBlock(t, srv, 48, -52, 24, "minecraft:furnace", map[string]string{"lit": "true", "facing": "north"})
 
-	c.ChatCommand(`place feature {type:fill_layer,height:10,state:{Name:"minecraft:glass"}} 48 -52 24`)
+	c.ChatCommand(`place feature {type:fill_layer,height:10,state:{id:"minecraft:glass"}} 48 -52 24`)
 	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(48, -52, 24)) {
 		t.Fatalf("fill_layer answered %q", got)
 	}
 	wantBlock(t, srv, 48, -54, 24, "minecraft:glass", nil)
 	wantBlock(t, srv, 63, -54, 39, "minecraft:glass", nil)
 
-	c.ChatCommand(`place feature {type:replace_single_block,targets:[{target:{predicate_type:"minecraft:block_match",block:"minecraft:furnace"},state:{Name:"minecraft:gold_block"}}]} 48 -52 24`)
+	c.ChatCommand(`place feature {type:replace_single_block,targets:[{target:{predicate_type:"minecraft:block_match",block:"minecraft:furnace"},state:{id:"minecraft:gold_block"}}]} 48 -52 24`)
 	if got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat); !bytes.Equal(got, success(48, -52, 24)) {
 		t.Fatalf("block_match answered %q", got)
 	}
@@ -121,7 +121,7 @@ func TestPlaceInlineOtherFeatures(t *testing.T) {
 	wantBlock(t, srv, 51, -52, 24, "minecraft:stone", nil)
 	wantBlock(t, srv, 51, -50, 24, "minecraft:stone", nil)
 
-	c.ChatCommand(`place feature {type:fill_layer,height:5000,state:{Name:"minecraft:glass"}} 100000 -52 24`)
+	c.ChatCommand(`place feature {type:fill_layer,height:5000,state:{id:"minecraft:glass"}} 100000 -52 24`)
 	got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
 	want := servertest.CommandErrorMessageForTest("argument.resource_or_id.failed_to_parse", "placed feature: fill_layer: height out of range")
 	if !bytes.Equal(got, want) {
@@ -132,6 +132,37 @@ func TestPlaceInlineOtherFeatures(t *testing.T) {
 	got = c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
 	if bytes.Equal(got, success(48, -52, 24)) {
 		t.Fatal("unknown feature type was accepted")
+	}
+}
+
+func TestPlaceInlineFeatureKeysFollowVanilla(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.BlockTestConfig()
+	cfg.LevelType = "minecraft:flat"
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+	servertest.HoldTicks(t, srv)
+
+	for i, tc := range []struct {
+		def    string
+		placed bool
+	}{
+		{`{type:"minecraft:simple_block",to_place:{id:"minecraft:stone"},foo:1}`, true},
+		{`{type:"minecraft:simple_block",config:{to_place:{id:"minecraft:stone"}}}`, false},
+		{`{type:"minecraft:spring_feature",state:{Name:"minecraft:water",Properties:{falling:"true"}},valid_blocks:["minecraft:stone"]}`, false},
+		{`{type:"minecraft:block_predicate_filter",predicate:{type:"minecraft:would_survive",state:{Name:"minecraft:dandelion"}},feature:{feature:{type:"minecraft:simple_block",to_place:{id:"minecraft:stone"}},placement:[]}}`, false},
+	} {
+		x := int64(48 + 4*i)
+		c.ChatCommand(fmt.Sprintf("place feature %s %d -52 24", tc.def, x))
+		got := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+		if tc.placed {
+			wantBlock(t, srv, int32(x), -52, 24, "minecraft:stone", nil)
+			continue
+		}
+		if bytes.Contains(got, []byte("commands.place.feature.success")) {
+			t.Fatalf("case %d was accepted", i)
+		}
+		c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
+		wantBlock(t, srv, int32(x), -52, 24, "minecraft:air", nil)
 	}
 }
 

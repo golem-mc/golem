@@ -227,19 +227,8 @@ func springFeature(cfg jobj) featureFn {
 
 func compileFluidState(v any) uint16 {
 	o := jobjOf(v)
-	name, _ := o["Name"].(string)
-	if o.has("id") {
-		name = o.str("id")
-	}
-	if name == "" {
-		modelFail("fluid state: missing id")
-	}
-	var props jobj
-	if raw, ok := o["properties"]; ok {
-		props, _ = asJobj(raw)
-	} else if raw, ok := o["Properties"]; ok {
-		props, _ = asJobj(raw)
-	}
+	name := o.str("id")
+	props, _ := asJobj(o["properties"])
 	flowing := func(base uint16) uint16 {
 		level := 8
 		falling := false

@@ -25,7 +25,8 @@ func DecodeInlineFeature(tag nbt.Tag) (feature ConfiguredFeature, err error) {
 func inlineFeatureValue(tag nbt.Tag) any {
 	switch v := tag.(type) {
 	case nbt.Compound:
-		doc := make(jobj, len(v))
+		doc := make(jobj, len(v)+1)
+		doc[inlineKey] = true
 		for k, value := range v {
 			doc[k] = inlineFeatureValue(value)
 		}

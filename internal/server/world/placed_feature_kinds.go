@@ -12,102 +12,98 @@ import (
 type featureFn func(r *decorRegion, p [3]int32) bool
 
 func compileFeature(o jobj) featureFn {
-	cfg, ok := asJobj(o["config"])
-	if !ok {
-		cfg = o
-	}
 	switch jtype(o) {
 	case "simple_block":
-		jonly(cfg, "to_place", "schedule_tick")
-		tick := cfg.flagOr("schedule_tick", false)
-		return simpleBlock(compileOptState(cfg["to_place"]), tick)
+		jonly(o, "to_place", "schedule_tick")
+		tick := o.flagOr("schedule_tick", false)
+		return simpleBlock(compileOptState(o["to_place"]), tick)
 	case "block_column":
-		return blockColumn(cfg)
+		return blockColumn(o)
 	case "block_pile":
-		jonly(cfg, "state_provider")
-		return blockPile(compileState(cfg["state_provider"]))
+		jonly(o, "state_provider")
+		return blockPile(compileState(o["state_provider"]))
 	case "sea_pickle":
-		jonly(cfg, "count")
-		return seaPickle(compileInt(cfg["count"]))
+		jonly(o, "count")
+		return seaPickle(compileInt(o["count"]))
 	case "vines":
-		jonly(cfg)
+		jonly(o)
 		return vines
 	case "multiface_growth":
-		return multifaceGrowth(cfg)
+		return multifaceGrowth(o)
 	case "bamboo":
-		jonly(cfg, "probability")
-		return bamboo(jfloat(cfg["probability"]))
+		jonly(o, "probability")
+		return bamboo(jfloat(o["probability"]))
 	case "vegetation_patch", "waterlogged_vegetation_patch":
-		return vegetationPatch(cfg, jtype(o) == "waterlogged_vegetation_patch")
+		return vegetationPatch(o, jtype(o) == "waterlogged_vegetation_patch")
 	case "coral_tree":
-		jonly(cfg, "feature")
-		return coralTree(placedRef(cfg["feature"]))
+		jonly(o, "feature")
+		return coralTree(placedRef(o["feature"]))
 	case "coral_claw":
-		jonly(cfg, "feature")
-		return coralClaw(placedRef(cfg["feature"]))
+		jonly(o, "feature")
+		return coralClaw(placedRef(o["feature"]))
 	case "large_dripstone":
-		return largeDripstoneFeature(cfg)
+		return largeDripstoneFeature(o)
 	case "speleothem":
-		return speleothemFeature(cfg)
+		return speleothemFeature(o)
 	case "speleothem_cluster":
-		return speleothemClusterFeature(cfg)
+		return speleothemClusterFeature(o)
 	case "sculk_patch":
-		jonly(cfg, "charge_count", "amount_per_charge", "spread_attempts", "growth_rounds", "spread_rounds")
+		jonly(o, "charge_count", "amount_per_charge", "spread_attempts", "growth_rounds", "spread_rounds")
 		c := sculkPatchConfig{
-			chargeCount: int(cfg.integer("charge_count")), amountPerCharge: int(cfg.integer("amount_per_charge")),
-			spreadAttempts: int(cfg.integer("spread_attempts")), growthRounds: int(cfg.integer("growth_rounds")),
-			spreadRounds: int(cfg.integer("spread_rounds")),
+			chargeCount: int(o.integer("charge_count")), amountPerCharge: int(o.integer("amount_per_charge")),
+			spreadAttempts: int(o.integer("spread_attempts")), growthRounds: int(o.integer("growth_rounds")),
+			spreadRounds: int(o.integer("spread_rounds")),
 		}
 		return func(r *decorRegion, p [3]int32) bool { return c.place(r, p[0], p[1], p[2]) }
 	case "fossil":
-		return fossilFeature(cfg)
+		return fossilFeature(o)
 	case "template":
-		return templateFeature(cfg)
+		return templateFeature(o)
 	case "lake":
-		return compileLake(cfg)
+		return compileLake(o)
 	case "ore":
-		return oreFeature(cfg)
+		return oreFeature(o)
 	case "iceberg":
-		jonly(cfg, "state")
-		return icebergFeature(compileBlockState(cfg["state"]))
+		jonly(o, "state")
+		return icebergFeature(compileBlockState(o["state"]))
 	case "spike":
-		return spikeFeature(cfg)
+		return spikeFeature(o)
 	case "disk":
-		jonly(cfg, "half_height", "radius", "target", "state_provider")
-		if h := cfg.integer("half_height"); h < 0 || h > 4 {
+		jonly(o, "half_height", "radius", "target", "state_provider")
+		if h := o.integer("half_height"); h < 0 || h > 4 {
 			modelFail("disk: half_height out of range")
 		}
 		c := diskConfig{
-			halfHeight: cfg.integer("half_height"), radius: compileIntIn(cfg["radius"], 0, 8),
-			target: compilePred(cfg["target"]), state: compileOptState(cfg["state_provider"]),
+			halfHeight: o.integer("half_height"), radius: compileIntIn(o["radius"], 0, 8),
+			target: compilePred(o["target"]), state: compileOptState(o["state_provider"]),
 		}
 		return func(r *decorRegion, p [3]int32) bool { return r.placeDisk(p, &c) }
 	case "desert_well":
-		jonly(cfg)
+		jonly(o)
 		return (*decorRegion).placeDesertWell
 	case "root_system":
-		return rootSystem(cfg)
+		return rootSystem(o)
 	case "tree":
-		tc := parseTreeConfig(cfg)
+		tc := parseTreeConfig(o)
 		return func(r *decorRegion, p [3]int32) bool { return r.placeTree(tc, p) }
 	case "fallen_tree":
-		return parseFallenTree(cfg)
+		return parseFallenTree(o)
 	case "huge_red_mushroom", "huge_brown_mushroom":
-		return parseHugeMushroom(jtype(o) == "huge_red_mushroom", cfg)
+		return parseHugeMushroom(jtype(o) == "huge_red_mushroom", o)
 	case "huge_fungus":
-		return parseHugeFungus(cfg)
+		return parseHugeFungus(o)
 	case "single_block_pillar":
-		return singleBlockPillar(cfg)
+		return singleBlockPillar(o)
 	case "projected_random_patchy_square":
-		return projectedRandomPatchySquare(cfg)
+		return projectedRandomPatchySquare(o)
 	case "random_neighbor_spread":
-		return randomNeighborSpread(cfg)
+		return randomNeighborSpread(o)
 	case "overlay":
-		jonly(cfg, "features")
+		jonly(o, "features")
 		var features []featureFn
-		list, ok := cfg["features"].([]any)
+		list, ok := o["features"].([]any)
 		if !ok {
-			list = []any{cfg["features"]}
+			list = []any{o["features"]}
 		}
 		for _, v := range list {
 			features = append(features, placedRef(v))
@@ -122,9 +118,9 @@ func compileFeature(o jobj) featureFn {
 			return placed
 		}
 	case "sequence":
-		jonly(cfg, "features")
+		jonly(o, "features")
 		var features []featureFn
-		for _, x := range cfg.arr("features") {
+		for _, x := range o.arr("features") {
 			features = append(features, placedRef(x))
 		}
 		return func(r *decorRegion, p [3]int32) bool {
@@ -136,11 +132,11 @@ func compileFeature(o jobj) featureFn {
 			return true
 		}
 	case "weighted_random_selector":
-		jonly(cfg, "features")
+		jonly(o, "features")
 		var features []featureFn
 		var weights []int32
 		var total int32
-		for _, x := range cfg.arr("features") {
+		for _, x := range o.arr("features") {
 			e := jobjOf(x)
 			jonly(e, "data", "weight")
 			features = append(features, placedRef(e["data"]))
@@ -151,17 +147,17 @@ func compileFeature(o jobj) featureFn {
 			return total > 0 && features[pickWeighted(r.rng, weights)](r, p)
 		}
 	case "random_selector":
-		jonly(cfg, "features", "default")
+		jonly(o, "features", "default")
 		type entry struct {
 			chance  float32
 			feature featureFn
 		}
 		var entries []entry
-		for _, e := range cfg.arr("features") {
+		for _, e := range o.arr("features") {
 			e := jobjOf(e)
 			entries = append(entries, entry{float32(e.num("chance")), placedRef(e["feature"])})
 		}
-		def := placedRef(cfg["default"])
+		def := placedRef(o["default"])
 		return func(r *decorRegion, p [3]int32) bool {
 			for _, e := range entries {
 				if r.rng.NextFloat() < e.chance {
@@ -171,15 +167,15 @@ func compileFeature(o jobj) featureFn {
 			return def(r, p)
 		}
 	case "simple_random_selector":
-		jonly(cfg, "features")
+		jonly(o, "features")
 		var list []featureFn
-		for _, x := range cfg["features"].([]any) {
+		for _, x := range o["features"].([]any) {
 			list = append(list, nestedPlaced(jobjOf(x)))
 		}
 		return func(r *decorRegion, p [3]int32) bool { return list[r.rng.NextIntN(int32(len(list)))](r, p) }
 	case "random_boolean_selector":
-		jonly(cfg, "feature_true", "feature_false")
-		yes, no := placedRef(cfg["feature_true"]), placedRef(cfg["feature_false"])
+		jonly(o, "feature_true", "feature_false")
+		yes, no := placedRef(o["feature_true"]), placedRef(o["feature_false"])
 		return func(r *decorRegion, p [3]int32) bool {
 			if r.rng.NextBoolean() {
 				return yes(r, p)
@@ -187,60 +183,60 @@ func compileFeature(o jobj) featureFn {
 			return no(r, p)
 		}
 	case "bonus_chest":
-		jonly(cfg)
+		jonly(o)
 		return func(r *decorRegion, p [3]int32) bool { return r.placeBonusChest(p) }
 	case "end_spike":
-		return parseEndSpike(cfg)
+		return parseEndSpike(o)
 	case "end_gateway":
-		return parseEndGateway(cfg)
+		return parseEndGateway(o)
 	case "end_island":
-		jonly(cfg)
+		jonly(o)
 		return placeEndIsland
 	case "end_platform":
-		jonly(cfg)
+		jonly(o)
 		return placeEndPlatformAt
 	case "end_podium":
-		return parseEndPodium(cfg)
+		return parseEndPodium(o)
 	case "block_blob":
-		return parseBlockBlob(cfg)
+		return parseBlockBlob(o)
 	case "netherrack_replace_blobs":
-		return parseReplaceBlobs(cfg)
+		return parseReplaceBlobs(o)
 	case "delta_feature":
-		return parseDelta(cfg)
+		return parseDelta(o)
 	case "scattered_ore":
-		return parseScatteredOre(cfg)
+		return parseScatteredOre(o)
 	case "void_start_platform":
-		jonly(cfg)
+		jonly(o)
 		return func(r *decorRegion, p [3]int32) bool { return r.placeVoidStartPlatform(p) }
 	case "freeze_top_layer":
-		jonly(cfg)
+		jonly(o)
 		return func(r *decorRegion, p [3]int32) bool {
 			r.placeSnowAndFreeze(featureClimate, p)
 			return true
 		}
 	case "blue_ice":
-		jonly(cfg)
+		jonly(o)
 		return func(r *decorRegion, p [3]int32) bool { return r.placeBlueIce(p) }
 	case "monster_room":
-		jonly(cfg)
+		jonly(o)
 		return func(r *decorRegion, p [3]int32) bool { return r.placeMonsterRoom(p) }
 	case "chorus_plant":
-		jonly(cfg)
+		jonly(o)
 		return placeLiveChorus
 	case "underwater_magma":
-		return underwaterMagmaFeature(cfg)
+		return underwaterMagmaFeature(o)
 	case "replace_single_block":
-		return replaceSingleBlock(cfg)
+		return replaceSingleBlock(o)
 	case "fill_layer":
-		return fillLayerFeature(cfg)
+		return fillLayerFeature(o)
 	case "geode":
-		return geodeFeature(cfg)
+		return geodeFeature(o)
 	case "spring_feature":
-		return springFeature(cfg)
+		return springFeature(o)
 	case "stepped_column_cluster":
-		return steppedColumnCluster(cfg)
+		return steppedColumnCluster(o)
 	case "no_op":
-		jonly(cfg)
+		jonly(o)
 		return func(*decorRegion, [3]int32) bool { return true }
 	default:
 		modelFail("unhandled feature %q", jtype(o))

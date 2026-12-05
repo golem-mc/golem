@@ -172,7 +172,12 @@ func jstrings(v any) []string {
 	return nil
 }
 
+const inlineKey = "\x00inline"
+
 func jonly(o jobj, keys ...string) {
+	if _, ok := o[inlineKey]; ok {
+		return
+	}
 	for k := range o {
 		if k != "type" && !slices.Contains(keys, k) {
 			modelFail("%s: unhandled key %q", jtype(o), k)
@@ -431,16 +436,9 @@ func compileBlockState(v any) uint16 {
 		return b.DefaultState()
 	}
 	o := jobjOf(v)
-	name, _ := o["Name"].(string)
-	if o.has("id") {
-		name = o.str("id")
-	}
+	name := o.str("id")
 	var props map[string]string
-	properties := o["Properties"]
-	if o.has("properties") {
-		properties = o["properties"]
-	}
-	if p, ok := asJobj(properties); ok {
+	if p, ok := asJobj(o["properties"]); ok {
 		props = make(map[string]string, len(p))
 		for k, x := range p {
 			props[k], _ = x.(string)
@@ -849,6 +847,9 @@ func compileMods(list []any, biomes uint64, top bool) []placementMod {
 func compileAnchor(v any) func(minY, height int32) int32 {
 	o := jobjOf(v)
 	for k, x := range o {
+		if k == inlineKey {
+			continue
+		}
 		value := jint(x)
 		switch k {
 		case "absolute":
