@@ -98,6 +98,7 @@ func mannequinTagAs(ent *mannequinEntity, id string) *nbt.OrderedCompound {
 		}
 	}
 	tag.Set("immovable", boolTag(m.Immovable))
+	ent.locator.put(tag)
 	switch {
 	case m.HideLabel:
 		tag.Set("hide_description", boolTag(true))
@@ -145,6 +146,7 @@ func applyMannequinTag(ent *mannequinEntity, compound nbt.Compound) bool {
 	m.FallDistance = nbt.DoubleFieldOr(compound, "fall_distance", 0)
 	ent.tags.Reset(tagsOfTag(compound))
 	ent.custom = customNameOfTag(compound)
+	ent.locator.load(compound)
 	ent.look = entityLookOf(compound)
 	equipment, _ := nbt.Get[nbt.Compound](compound, "equipment")
 	m.MainHand, m.OffHand, m.Worn = heldEquipmentOf(equipment)

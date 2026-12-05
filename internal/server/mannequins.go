@@ -26,10 +26,11 @@ type mannequinEntity struct {
 	uuid      uuid.UUID
 	bodySeat
 	bodyTrack[struct{}]
-	tags   nbt.StringSet
-	custom customName
-	look   entityLook
-	portal rules.EntityPortal
+	tags    nbt.StringSet
+	custom  customName
+	look    entityLook
+	locator locatorBar
+	portal  rules.EntityPortal
 
 	sync  []mannequinSynched
 	shown mannequinShown

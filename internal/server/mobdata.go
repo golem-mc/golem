@@ -3,7 +3,6 @@ package server
 import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
-	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
@@ -45,9 +44,7 @@ func mobTagAs(ent *mobEntity, book map[*entity.Mob]*mobEntity, id string, mode e
 	}
 	m.SaveEntityFields(tag)
 	putTags(tag, ent.tags.Values())
-	if ent.locatorIcon.HasData() {
-		tag.Set("locator_bar_icon", ent.locatorIcon.Tag())
-	}
+	ent.locator.put(tag)
 	putEntityPluginData(tag, mode == saveEntityTag, ent.spawnReason, ent.origin)
 	for _, key := range nbt.HashOrderedKeys(ent.saved) {
 		if key != "attributes" {
@@ -201,10 +198,7 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	}
 	ent.mob.Named = ent.name != nil
 	ent.nameVisible = nbt.BoolField(compound, "CustomNameVisible")
-	ent.locatorIcon = player.LocatorIcon{}
-	if icon, ok := nbt.Get[nbt.Compound](compound, "locator_bar_icon"); ok {
-		ent.locatorIcon = player.LocatorIconFromTag(icon)
-	}
+	ent.locator.load(compound)
 	ent.tags.Reset(tagsOfTag(compound))
 	readSpawnReason(&ent.spawnReason, compound)
 	if ent.w != nil {

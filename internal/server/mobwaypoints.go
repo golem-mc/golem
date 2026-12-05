@@ -18,7 +18,8 @@ type mobWaypointLink struct {
 }
 
 type waypointMob struct {
-	ent *mobEntity
+	ent *mobEntity // nil for armor stands and mannequins
+	id  uuid.UUID
 	w   *world.World
 	waypointPoint
 	transmit float64
@@ -26,7 +27,7 @@ type waypointMob struct {
 }
 
 func (s *Server) mobWaypointSources() []waypointMob {
-	var out []waypointMob
+	out := s.bodyWaypointSources(nil)
 	s.lockTick(&s.mobsMu)
 	defer s.unlockTick(&s.mobsMu)
 	for _, dim := range s.allDims() {
@@ -46,10 +47,30 @@ func (s *Server) mobWaypointSources() []waypointMob {
 			if ent == nil {
 				continue
 			}
-			out = append(out, waypointMob{ent: ent, w: dim.w, waypointPoint: waypointPointAt(m.X, m.Y, m.Z),
-				transmit: transmit, icon: s.teamStyledIcon(ent.uuid, ent.locatorIcon)})
+			out = append(out, waypointMob{ent: ent, id: ent.uuid, w: dim.w, waypointPoint: waypointPointAt(m.X, m.Y, m.Z),
+				transmit: transmit, icon: s.teamStyledIcon(ent.uuid, ent.locator.icon)})
 		}
 	}
+	return out
+}
+
+func (s *Server) bodyWaypointSources(out []waypointMob) []waypointMob {
+	s.lockTick(&s.armorStandsMu)
+	for _, ent := range s.armorStands {
+		if transmit := ent.stand.Attributes().Value(registry.AttributeWaypointTransmitRange); transmit > 0 && !ent.stand.Dead {
+			out = append(out, waypointMob{id: ent.uuid, w: ent.w, waypointPoint: waypointPointAt(ent.stand.X, ent.stand.Y, ent.stand.Z),
+				transmit: transmit, icon: s.teamStyledIcon(ent.uuid, ent.locator.icon)})
+		}
+	}
+	s.unlockTick(&s.armorStandsMu)
+	s.lockTick(&s.mannequinsMu)
+	for _, ent := range s.mannequins {
+		if transmit := ent.mannequin.Attributes.Value(registry.AttributeWaypointTransmitRange); transmit > 0 && !ent.mannequin.Dead {
+			out = append(out, waypointMob{id: ent.uuid, w: ent.w, waypointPoint: waypointPointAt(ent.mannequin.X, ent.mannequin.Y, ent.mannequin.Z),
+				transmit: transmit, icon: s.teamStyledIcon(ent.uuid, ent.locator.icon)})
+		}
+	}
+	s.unlockTick(&s.mannequinsMu)
 	return out
 }
 
@@ -103,11 +124,11 @@ func (s *Server) tickMobWaypoints(rule bool, present []waypointPlayer) {
 func settleMobWaypoint(rule bool, pass uint64, m *waypointMob, v *waypointPlayer) {
 	v0 := waypointViewOf(&m.waypointPoint, v)
 	view := &v0
-	if !rule || v.receive <= 0 || m.ent == v.c.mount.Load() ||
+	if !rule || v.receive <= 0 || m.ent != nil && m.ent == v.c.mount.Load() ||
 		rules.WaypointIgnoresReceiver(false, v.spectator, view.Dist, m.transmit, v.receive) {
 		return
 	}
-	id := m.ent.uuid
+	id := m.id
 	link := v.c.mobWaypoints[id]
 	if link != nil && link.icon != m.icon {
 		v.c.sendIn(nil, protocol.IDPlayWaypoint, waypointUntrackPayload(id))
