@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Deliberate difference from vanilla, the recording is a runtime execution trace, not a JFR file.
 var JfrCommand = Command{
 	Name:  "jfr",
 	Level: PermLevelOwners,
@@ -42,21 +41,20 @@ func jfrNode() *Node {
 	}}
 }
 
-func runJfr(src Source, input string, args []string) error {
+func runJfr(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		return nil
+		return 1, nil
 	}
 	switch args[0] {
 	case "start":
 		if err := startJfr(src.ServerDir()); err != nil {
-			src.Debug("jfr start failed", "error", err)
-			return refuse(src, jfrStartFailedKey)
+			return 0, refuse(src, jfrStartFailedKey)
 		}
-		return src.Feedback(jfrStartedKey)
+		return resultOf(1, src.Feedback(jfrStartedKey))
 	case "stop":
 		path, err := stopJfr()
 		if err != nil {
-			return refuse(src, jfrDumpFailedKey, protocol.Text{Text: err.Error()})
+			return 0, refuse(src, jfrDumpFailedKey, protocol.Text{Text: err.Error()})
 		}
 		rel := path
 		if base, err := filepath.Abs(src.ServerDir()); err == nil {
@@ -64,14 +62,14 @@ func runJfr(src Source, input string, args []string) error {
 				rel = r
 			}
 		}
-		return src.Feedback(jfrStoppedKey, protocol.Text{
+		return resultOf(1, src.Feedback(jfrStoppedKey, protocol.Text{
 			Text:      rel,
 			Underline: true,
 			ClickCopy: path,
 			HoverText: &protocol.Text{Translate: "chat.copy.click"},
-		})
+		}))
 	}
-	return nil
+	return 1, nil
 }
 
 func startJfr(dir string) error {

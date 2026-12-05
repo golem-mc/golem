@@ -7,11 +7,10 @@ import (
 )
 
 var Attribute = Command{
-	Name:   "attribute",
-	Level:  PermLevelGamemasters,
-	Build:  attributeNode,
-	Run:    discardResult(runAttribute),
-	Result: runAttribute,
+	Name:  "attribute",
+	Level: PermLevelGamemasters,
+	Build: attributeNode,
+	Run:   runAttribute,
 }
 
 const attributeRegistry = "minecraft:attribute"

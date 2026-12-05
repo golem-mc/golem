@@ -8,10 +8,9 @@ import (
 )
 
 var Random = Command{
-	Name:   "random",
-	Build:  randomNode,
-	Run:    discardResult(runRandom),
-	Result: runRandom,
+	Name:  "random",
+	Build: randomNode,
+	Run:   runRandom,
 }
 
 const (
@@ -112,14 +111,12 @@ func runRandom(src Source, input string, args []string) (int32, error) {
 		if len(args) > 2 {
 			name, _, ok := readIdentifier(args[2])
 			if !ok {
-				src.Debug("unreadable sequence", "word", args[2])
 				return 0, nil
 			}
 			stream = src.RandomSequence(name)
 		}
 		bounds := readIntRange(args[1])
 		if bounds == nil {
-			src.Debug("unreadable range", "word", args[1])
 			return 0, nil
 		}
 		min := int32(math.MinInt32)
@@ -161,7 +158,6 @@ func runRandom(src Source, input string, args []string) (int32, error) {
 	case "reset":
 		return runRandomReset(src, args)
 	}
-	src.Debug("unknown random form", "form", args[0])
 	return 0, nil
 }
 
@@ -172,7 +168,6 @@ func runRandomReset(src Source, args []string) (int32, error) {
 	if len(args) > 2 {
 		n, ok := parseInteger(args[2])
 		if !ok {
-			src.Debug("unreadable salt", "word", args[2])
 			return 0, nil
 		}
 		salt = int32(n)
@@ -195,7 +190,6 @@ func runRandomReset(src Source, args []string) (int32, error) {
 	}
 	name, _, ok := readIdentifier(args[1])
 	if !ok {
-		src.Debug("unreadable sequence", "word", args[1])
 		return 0, nil
 	}
 	src.ResetRandomSequence(name, salt, hasSalt, includeWorldSeed, includeSequenceID)

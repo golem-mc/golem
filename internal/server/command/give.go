@@ -11,11 +11,10 @@ import (
 )
 
 var Give = Command{
-	Name:   "give",
-	Level:  PermLevelGamemasters,
-	Build:  giveNode,
-	Run:    discardResult(runGive),
-	Result: runGive,
+	Name:  "give",
+	Level: PermLevelGamemasters,
+	Build: giveNode,
+	Run:   runGive,
 }
 
 const (
@@ -61,7 +60,6 @@ func giveNode() *Node {
 
 func runGive(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete give command")
 		return 0, nil
 	}
 	word, rest := splitTargets(input, args)
@@ -70,7 +68,6 @@ func runGive(src Source, input string, args []string) (int32, error) {
 		return 0, err
 	}
 	if len(rest) < 1 {
-		src.Debug("incomplete give command")
 		return 0, nil
 	}
 
@@ -79,7 +76,6 @@ func runGive(src Source, input string, args []string) (int32, error) {
 	rest = rest[span:]
 	stack, ok := parseItemStackComponents(item)
 	if !ok {
-		src.Debug("give item did not parse", "item", item)
 		return 0, nil
 	}
 	if !registry.StackComponentsValid(stack) {
@@ -89,12 +85,10 @@ func runGive(src Source, input string, args []string) (int32, error) {
 	count := int32(1)
 	if len(rest) > 0 {
 		if len(rest) > 1 {
-			src.Debug("give carries trailing words", "words", rest[1:])
 			return 0, nil
 		}
 		n, ok := parseInteger(rest[0])
 		if !ok || n < 1 || n > maxVarInt {
-			src.Debug("invalid give count", "count", rest[0])
 			return 0, nil
 		}
 		count = int32(n)
@@ -695,27 +689,21 @@ func predicateTerm(span joinedSelector, p int) (int, ItemFilter, bool, *ParseErr
 	}
 	p += n
 	after := predicateSpace(text, p)
-	switch {
-	case after < len(text) && text[after] == '=':
+	if after < len(text) && (text[after] == '=' || text[after] == '~') {
+		op := text[after]
+		malformedKey, notValue, malformed := giveComponentMalformedKey, "Not a number", componentValueMalformed
+		if op == '~' {
+			malformedKey, notValue, malformed = givePredicateMalformedKey, "Not a map: ", predicateValueMalformed
+		}
 		valueStart := predicateSpace(text, after+1)
 		value, end, ok := predicateValueSpan(text, valueStart)
 		if !ok {
-			return valueStart, nil, false, &ParseError{Key: giveComponentMalformedKey, With: []string{key, "Not a number"}, Cursor: span.absolute(valueStart)}
+			return valueStart, nil, false, &ParseError{Key: malformedKey, With: []string{key, notValue}, Cursor: span.absolute(valueStart)}
 		}
-		if msg := componentValueMalformed(key, value); msg != "" {
-			return valueStart + end, nil, false, &ParseError{Key: giveComponentMalformedKey, With: []string{key, msg}, Cursor: span.absolute(valueStart + end)}
+		if msg := malformed(key, value); msg != "" {
+			return valueStart + end, nil, false, &ParseError{Key: malformedKey, With: []string{key, msg}, Cursor: span.absolute(valueStart + end)}
 		}
-		return predicateTermFilter(key, '=', value, negate, valueStart+end)
-	case after < len(text) && text[after] == '~':
-		valueStart := predicateSpace(text, after+1)
-		value, end, ok := predicateValueSpan(text, valueStart)
-		if !ok {
-			return valueStart, nil, false, &ParseError{Key: givePredicateMalformedKey, With: []string{key, "Not a map: "}, Cursor: span.absolute(valueStart)}
-		}
-		if msg := predicateValueMalformed(key, value); msg != "" {
-			return valueStart + end, nil, false, &ParseError{Key: givePredicateMalformedKey, With: []string{key, msg}, Cursor: span.absolute(valueStart + end)}
-		}
-		return predicateTermFilter(key, '~', value, negate, valueStart+end)
+		return predicateTermFilter(key, op, value, negate, valueStart+end)
 	}
 	return predicateTermFilter(key, 0, "", negate, p)
 }

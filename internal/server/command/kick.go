@@ -5,11 +5,10 @@ import (
 )
 
 var Kick = Command{
-	Name:   "kick",
-	Level:  PermLevelAdmins,
-	Build:  kickNode,
-	Run:    discardResult(runKick),
-	Result: runKick,
+	Name:  "kick",
+	Level: PermLevelAdmins,
+	Build: kickNode,
+	Run:   runKick,
 }
 
 func kickNode() *Node {
@@ -40,7 +39,6 @@ func kickNode() *Node {
 
 func runKick(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete kick command")
 		return 0, nil
 	}
 	word, _ := splitTargets(input, args)

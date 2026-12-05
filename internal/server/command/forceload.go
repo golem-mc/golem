@@ -9,11 +9,10 @@ import (
 )
 
 var Forceload = Command{
-	Name:   "forceload",
-	Level:  PermLevelGamemasters,
-	Build:  forceloadNode,
-	Run:    discardResult(runForceload),
-	Result: runForceload,
+	Name:  "forceload",
+	Level: PermLevelGamemasters,
+	Build: forceloadNode,
+	Run:   runForceload,
 }
 
 const (

@@ -12,11 +12,10 @@ import (
 )
 
 var Spreadplayers = Command{
-	Name:   "spreadplayers",
-	Level:  PermLevelGamemasters,
-	Build:  spreadplayersNode,
-	Run:    discardResult(runSpreadplayers),
-	Result: runSpreadplayers,
+	Name:  "spreadplayers",
+	Level: PermLevelGamemasters,
+	Build: spreadplayersNode,
+	Run:   runSpreadplayers,
 }
 
 const (
@@ -72,12 +71,10 @@ func spreadplayersNode() *Node {
 
 func runSpreadplayers(src Source, input string, words []string) (int32, error) {
 	if len(words) < 6 {
-		src.Debug("incomplete spreadplayers command")
 		return 0, nil
 	}
 	cx, cz, ok := readVec2(words[:2])
 	if !ok {
-		src.Debug("spreadplayers centre did not parse", "args", words[:2])
 		return 0, nil
 	}
 	at := src.Position()
@@ -85,7 +82,6 @@ func runSpreadplayers(src Source, input string, words []string) (int32, error) {
 	spread, err1 := strconv.ParseFloat(words[2], 32)
 	maxRange, err2 := strconv.ParseFloat(words[3], 32)
 	if err1 != nil || err2 != nil {
-		src.Debug("spreadplayers distances did not parse", "args", words[2:4])
 		return 0, nil
 	}
 
@@ -94,12 +90,10 @@ func runSpreadplayers(src Source, input string, words []string) (int32, error) {
 	rest := words[4:]
 	if rest[0] == "under" {
 		if len(rest) < 4 {
-			src.Debug("incomplete spreadplayers under clause")
 			return 0, nil
 		}
 		h, err := strconv.ParseInt(rest[1], 10, 32)
 		if err != nil {
-			src.Debug("spreadplayers maxHeight did not parse", "arg", rest[1])
 			return 0, nil
 		}
 		maxHeight = int32(h)

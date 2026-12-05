@@ -5,11 +5,10 @@ import (
 )
 
 var Ban = Command{
-	Name:   "ban",
-	Level:  PermLevelAdmins,
-	Build:  banNode,
-	Run:    discardResult(runBan),
-	Result: runBan,
+	Name:  "ban",
+	Level: PermLevelAdmins,
+	Build: banNode,
+	Run:   runBan,
 }
 
 func banNode() *Node {
@@ -40,7 +39,6 @@ func banNode() *Node {
 
 func runBan(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete ban command")
 		return 0, nil
 	}
 	word, _ := splitTargets(input, args)

@@ -119,7 +119,6 @@ func cachedComponent(text string) parsedComponent {
 func componentAfter(src Source, input string, skip int) (nbt.Tag, error) {
 	tokens := Tokenize(input)
 	if len(tokens) <= skip {
-		src.Debug("incomplete component command")
 		return nil, ErrRefused
 	}
 	raw := input[tokens[skip].Start:]

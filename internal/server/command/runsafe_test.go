@@ -38,7 +38,6 @@ func (s *panickingSaySource) CommandTree() *Node                        { return
 func (s *panickingSaySource) InContext(Context) (Source, bool)          { return s, true }
 func (s *panickingSaySource) IntRule(world.GameRuleIndex) int32         { return 65536 }
 func (s *panickingSaySource) PermLevel() int                            { return PermLevelGamemasters - 1 }
-func (s *panickingSaySource) Debug(string, ...any)                      {}
 func (s *panickingSaySource) ChatArgument(string) *chatsecurity.Message { return nil }
 func (s *panickingSaySource) BroadcastSay(*chatsecurity.Message, protocol.Text) {
 	s.says++
@@ -46,9 +45,9 @@ func (s *panickingSaySource) BroadcastSay(*chatsecurity.Message, protocol.Text) 
 }
 
 func TestAPanickingCommandAnswersCommandFailed(t *testing.T) {
-	cmd := Command{Name: "boom", Run: func(Source, string, []string) error { panic("boom") }}
+	cmd := Command{Name: "boom", Run: func(Source, string, []string) (int32, error) { panic("boom") }}
 	src := &failureSource{}
-	if err := RunSafe(cmd, src, "boom", nil); !errors.Is(err, ErrRefused) {
+	if _, err := RunSafe(cmd, src, "boom", nil); !errors.Is(err, ErrRefused) {
 		t.Errorf("RunSafe = %v, want ErrRefused", err)
 	}
 	if len(src.failures) != 1 || src.failures[0].Translate != "command.failed" {

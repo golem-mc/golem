@@ -24,13 +24,11 @@ func sayNode() *Node {
 	}
 }
 
-func runSay(src Source, input string, args []string) error {
+func runSay(src Source, input string, args []string) (int32, error) {
 	message, ok := greedyArgument(input, "say")
 	if !ok {
-		src.Debug("incomplete say command")
-		return nil
+		return 1, nil
 	}
-	src.Debug("say", "message", message)
 	src.BroadcastSay(src.ChatArgument("message"), resolveChatMessage(src, message))
-	return nil
+	return 1, nil
 }

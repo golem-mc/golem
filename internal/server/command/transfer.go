@@ -5,11 +5,10 @@ import (
 )
 
 var Transfer = Command{
-	Name:   "transfer",
-	Level:  PermLevelAdmins,
-	Build:  transferNode,
-	Run:    discardResult(runTransfer),
-	Result: runTransfer,
+	Name:  "transfer",
+	Level: PermLevelAdmins,
+	Build: transferNode,
+	Run:   runTransfer,
 }
 
 func transferNode() *Node {
@@ -50,7 +49,6 @@ func transferNode() *Node {
 
 func runTransfer(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete transfer command")
 		return 0, nil
 	}
 

@@ -10,11 +10,10 @@ import (
 )
 
 var Item = Command{
-	Name:   "item",
-	Level:  PermLevelGamemasters,
-	Build:  itemNode,
-	Run:    discardResult(runItem),
-	Result: runItem,
+	Name:  "item",
+	Level: PermLevelGamemasters,
+	Build: itemNode,
+	Run:   runItem,
 }
 
 const (
@@ -246,18 +245,15 @@ type itemSide struct {
 
 func readItemSide(src Source, input string, args []string) (*itemSide, []string, error) {
 	if len(args) < 1 {
-		src.Debug("incomplete item side")
 		return nil, nil, ErrRefused
 	}
 	switch args[0] {
 	case "block":
 		if len(args) < 4 {
-			src.Debug("incomplete item block")
 			return nil, nil, ErrRefused
 		}
 		x, y, z, ok := resolveBlockPos(src, args[1:4])
 		if !ok {
-			src.Debug("item block position did not parse", "args", args[1:4])
 			return nil, nil, ErrRefused
 		}
 		if key := loadedBlockPosRefusal(src, x, y, z); key != "" {
@@ -272,7 +268,6 @@ func readItemSide(src Source, input string, args []string) (*itemSide, []string,
 		}
 		return &itemSide{entities: entities}, rest, nil
 	}
-	src.Debug("unknown item side", "side", args[0])
 	return nil, nil, ErrRefused
 }
 
@@ -300,7 +295,6 @@ func (s *itemSide) slotCollections(src Source, source registry.SlotSource, notCo
 
 func runItem(src Source, input string, args []string) (int32, error) {
 	if len(args) < 1 {
-		src.Debug("incomplete item command")
 		return 0, nil
 	}
 	switch args[0] {
@@ -313,20 +307,17 @@ func runItem(src Source, input string, args []string) (int32, error) {
 	case "modify":
 		return runItemModify(src, input, args[1:])
 	}
-	src.Debug("unknown item form", "form", args[0])
 	return 0, nil
 }
 
 func readItemSlots(src Source, input string, rest []string) (registry.SlotSource, string, []string, error) {
 	if len(rest) < 1 {
-		src.Debug("incomplete item slots")
 		return nil, "", nil, ErrRefused
 	}
 	span := min(spanCount(rest, plainText, true, false), len(rest))
 	text := wordsIn(input, rest, 0, span)
 	source, name, perr := parseSlotSource(text)
 	if perr != nil {
-		src.Debug("item slot did not parse", "slot", text)
 		return nil, "", nil, ErrRefused
 	}
 	return source, name, rest[span:], nil
@@ -378,7 +369,6 @@ func runItemModify(src Source, input string, args []string) (int32, error) {
 func itemModifierArgs(src Source, input string, words []string) (registry.LootFunction, bool) {
 	fn, err := parseItemModifier(wordsIn(input, words, 0, len(words)))
 	if err != nil {
-		src.Debug("item modifier did not parse", "modifier", words)
 		return nil, false
 	}
 	return fn, true
@@ -394,7 +384,6 @@ func runItemSet(src Source, input string, args []string, mode rules.ItemProvider
 		return 0, err
 	}
 	if len(rest) < 1 {
-		src.Debug("incomplete item set")
 		return 0, ErrRefused
 	}
 	var (
@@ -419,7 +408,6 @@ func runItemSet(src Source, input string, args []string, mode rules.ItemProvider
 			return 0, err
 		}
 	default:
-		src.Debug("unknown item set tail", "tail", rest[0])
 		return 0, ErrRefused
 	}
 	cols, err := side.slotCollections(src, source, itemTargetNoContainerKey)
@@ -456,18 +444,15 @@ func itemWithArgs(src Source, input string, rest []string) (protocol.ItemStack, 
 	rest = rest[span:]
 	stack, ok := parseItemStack(item)
 	if !ok {
-		src.Debug("item did not parse", "item", item)
 		return protocol.ItemStack{}, false
 	}
 	stack.Count = 1
 	if len(rest) > 0 {
 		if len(rest) > 1 {
-			src.Debug("item carries trailing words", "words", rest[1:])
 			return protocol.ItemStack{}, false
 		}
 		n, parsed := parseInteger(rest[0])
 		if !parsed || n < 1 || n > 99 {
-			src.Debug("invalid item count", "count", rest[0])
 			return protocol.ItemStack{}, false
 		}
 		stack.Count = int32(n)

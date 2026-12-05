@@ -5,11 +5,10 @@ import (
 )
 
 var Pardon = Command{
-	Name:   "pardon",
-	Level:  PermLevelAdmins,
-	Build:  pardonNode,
-	Run:    discardResult(runPardon),
-	Result: runPardon,
+	Name:  "pardon",
+	Level: PermLevelAdmins,
+	Build: pardonNode,
+	Run:   runPardon,
 }
 
 func pardonNode() *Node {
@@ -43,7 +42,6 @@ func pardonNode() *Node {
 
 func runPardon(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete pardon command")
 		return 0, nil
 	}
 	word, _ := splitTargets(input, args)

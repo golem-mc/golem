@@ -17,7 +17,7 @@ var Metrics = Command{
 	Run: runMetrics,
 }
 
-func runMetrics(src Source, input string, args []string) error {
+func runMetrics(src Source, input string, args []string) (int32, error) {
 	m := src.Metrics()
 	now := time.Now()
 	gold := func(s string) protocol.Text { return protocol.Text{Text: s, Color: "gold"} }
@@ -61,10 +61,10 @@ func runMetrics(src Source, input string, args []string) error {
 	}
 	for _, line := range lines {
 		if err := src.Message(line); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return nil
+	return 1, nil
 }
 
 func durationText(sorted []int64, p, target float64) protocol.Text {

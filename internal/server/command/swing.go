@@ -8,11 +8,10 @@ import (
 )
 
 var Swing = Command{
-	Name:   "swing",
-	Level:  PermLevelGamemasters,
-	Build:  swingNode,
-	Run:    discardResult(runSwing),
-	Result: runSwing,
+	Name:  "swing",
+	Level: PermLevelGamemasters,
+	Build: swingNode,
+	Run:   runSwing,
 }
 
 const swingFailedKey = "commands.swing.failed.notliving"

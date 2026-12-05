@@ -5,11 +5,10 @@ import (
 )
 
 var Experience = Command{
-	Name:   "experience",
-	Level:  PermLevelGamemasters,
-	Build:  experienceNode,
-	Run:    discardResult(runExperience),
-	Result: runExperience,
+	Name:  "experience",
+	Level: PermLevelGamemasters,
+	Build: experienceNode,
+	Run:   runExperience,
 }
 
 var Xp = Command{
@@ -68,7 +67,6 @@ func xpNode() *Node {
 
 func runExperience(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete experience command")
 		return 0, nil
 	}
 	sub, rest := args[0], args[1:]
@@ -122,15 +120,11 @@ func experienceSet(src Source, input string, args []string) (int32, error) {
 			tracker.trackBool(target, target.SetExperiencePoints(int(amount)))
 		}
 	}
-	if tracker.nonZero == 0 {
-		src.Debug("experience set points past the level's need", "points", amount)
-	}
 	return experienceFeedback(src, &tracker, experienceInvalidPointsKey, "commands.experience.set."+kind+".success.", amount)
 }
 
 func experienceQuery(src Source, input string, args []string) (int32, error) {
 	if len(args) < 1 {
-		src.Debug("incomplete experience query")
 		return 0, nil
 	}
 	word, rest := splitTargets(input, args)
@@ -139,7 +133,6 @@ func experienceQuery(src Source, input string, args []string) (int32, error) {
 		return 0, err
 	}
 	if len(targets) != 1 {
-		src.Debug("experience query names nobody")
 		return 0, refuse(src, argumentPlayerNotFoundKey)
 	}
 	kind := "levels"
@@ -158,7 +151,6 @@ func experienceQuery(src Source, input string, args []string) (int32, error) {
 
 func experienceArgs(src Source, input string, args []string) (kind string, amount int64, targets []Target, ok bool, err error) {
 	if len(args) < 2 {
-		src.Debug("incomplete experience command arguments")
 		return "", 0, nil, false, nil
 	}
 	word, rest := splitTargets(input, args)
@@ -166,12 +158,10 @@ func experienceArgs(src Source, input string, args []string) (kind string, amoun
 		return "", 0, nil, false, err
 	}
 	if len(rest) < 1 {
-		src.Debug("incomplete experience command arguments")
 		return "", 0, nil, false, nil
 	}
 	amount, valid := parseInteger(rest[0])
 	if !valid {
-		src.Debug("experience amount did not parse", "amount", rest[0])
 		return "", 0, nil, false, nil
 	}
 	kind = "points"
@@ -180,7 +170,6 @@ func experienceArgs(src Source, input string, args []string) (kind string, amoun
 		case "points", "levels":
 			kind = rest[1]
 		default:
-			src.Debug("experience kind is not one the tree offers", "kind", rest[1])
 			return "", 0, nil, false, nil
 		}
 	}

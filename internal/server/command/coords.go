@@ -251,43 +251,35 @@ func (r *coordReader) readPositionCentred(block, centre bool) (position, *ParseE
 	return position{local: local, x: cs[0], y: cs[1], z: cs[2]}, nil
 }
 
-func (r *coordReader) readColumnPos() (x, z coord, err *ParseError) {
+// readPair reads two coordinates, each through read, or fails with the
+// incomplete key where nothing is left to read.
+func (r *coordReader) readPair(incomplete string, read func(int, int) (coord, *ParseError)) (a, b coord, err *ParseError) {
 	if !r.canRead() {
-		return coord{}, coord{}, r.fail(keyPos2DIncomplete)
+		return coord{}, coord{}, r.fail(incomplete)
 	}
-	cs, err := r.components(2, keyPos2DIncomplete, func(int, int) (coord, *ParseError) {
-		return r.worldInt()
-	})
+	cs, err := r.components(2, incomplete, read)
 	if err != nil {
 		return coord{}, coord{}, err
 	}
 	return cs[0], cs[1], nil
+}
+
+func (r *coordReader) readColumnPos() (x, z coord, err *ParseError) {
+	return r.readPair(keyPos2DIncomplete, func(int, int) (coord, *ParseError) {
+		return r.worldInt()
+	})
 }
 
 func (r *coordReader) readRotation() (yaw, pitch coord, err *ParseError) {
-	if !r.canRead() {
-		return coord{}, coord{}, r.fail(keyRotIncomplete)
-	}
-	cs, err := r.components(2, keyRotIncomplete, func(int, int) (coord, *ParseError) {
+	return r.readPair(keyRotIncomplete, func(int, int) (coord, *ParseError) {
 		return r.worldDouble(false)
 	})
-	if err != nil {
-		return coord{}, coord{}, err
-	}
-	return cs[0], cs[1], nil
 }
 
 func (r *coordReader) readVec2() (x, z coord, err *ParseError) {
-	if !r.canRead() {
-		return coord{}, coord{}, r.fail(keyPos2DIncomplete)
-	}
-	cs, err := r.components(2, keyPos2DIncomplete, func(int, int) (coord, *ParseError) {
+	return r.readPair(keyPos2DIncomplete, func(int, int) (coord, *ParseError) {
 		return r.worldDouble(true)
 	})
-	if err != nil {
-		return coord{}, coord{}, err
-	}
-	return cs[0], cs[1], nil
 }
 
 func parseCoordinateArgument(parser int32, tokens []Token) *ParseError {

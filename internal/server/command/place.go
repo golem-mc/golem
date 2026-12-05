@@ -1,6 +1,7 @@
 package command
 
 import (
+	"log/slog"
 	"maps"
 	"strconv"
 
@@ -132,23 +133,21 @@ func placePos(src Source, words []string) (x, y, z int32, ok bool, err error) {
 	return x, y, z, true, nil
 }
 
-func runPlace(src Source, input string, args []string) error {
+func runPlace(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete place command")
-		return nil
+		return 1, nil
 	}
 	switch args[0] {
 	case "feature":
-		return runPlaceFeature(src, input, args[1:])
+		return resultOf(1, runPlaceFeature(src, input, args[1:]))
 	case "jigsaw":
-		return runPlaceJigsaw(src, args[1:])
+		return resultOf(1, runPlaceJigsaw(src, args[1:]))
 	case "structure":
-		return runPlaceStructure(src, args[1:])
+		return resultOf(1, runPlaceStructure(src, args[1:]))
 	case "template":
-		return runPlaceTemplate(src, args[1:])
+		return resultOf(1, runPlaceTemplate(src, args[1:]))
 	}
-	src.Debug("place branch is not one the tree offers", "word", args[0])
-	return nil
+	return 1, nil
 }
 
 func chunkSpan(src Source, x0, z0, x1, z1 int32) bool {
@@ -190,7 +189,6 @@ func runPlaceFeature(src Source, input string, args []string) error {
 	}
 	x, y, z, ok, err := placePos(src, args[span:])
 	if !ok {
-		src.Debug("place position did not parse", "args", args[span:])
 		return nil
 	}
 	if err != nil {
@@ -219,7 +217,6 @@ func runPlaceJigsaw(src Source, args []string) error {
 	}
 	x, y, z, ok, err := placePos(src, posWords)
 	if !ok {
-		src.Debug("place position did not parse", "args", posWords)
 		return nil
 	}
 	if err != nil {
@@ -230,7 +227,6 @@ func runPlaceJigsaw(src Source, args []string) error {
 	}
 	depth, err := strconv.Atoi(args[2])
 	if err != nil {
-		src.Debug("place jigsaw depth did not parse", "word", args[2])
 		return nil
 	}
 	switch src.PlaceJigsaw(pool, registry.Qualify(args[1]), depth, x, y, z) {
@@ -249,7 +245,6 @@ func runPlaceStructure(src Source, args []string) error {
 	}
 	x, y, z, ok, err := placePos(src, args[1:])
 	if !ok {
-		src.Debug("place position did not parse", "args", args[1:])
 		return nil
 	}
 	if err != nil {
@@ -357,7 +352,6 @@ func runPlaceTemplate(src Source, args []string) error {
 	}
 	x, y, z, ok, err := placePos(src, posWords)
 	if !ok {
-		src.Debug("place position did not parse", "args", posWords)
 		return nil
 	}
 	if err != nil {
@@ -375,7 +369,6 @@ func runPlaceTemplate(src Source, args []string) error {
 	if len(rest) > 2 {
 		f, perr := strconv.ParseFloat(rest[2], 32)
 		if perr != nil {
-			src.Debug("place integrity did not parse", "word", rest[2])
 			return nil
 		}
 		p.Integrity = float32(f)
@@ -383,7 +376,6 @@ func runPlaceTemplate(src Source, args []string) error {
 	if len(rest) > 3 {
 		s, perr := strconv.ParseInt(rest[3], 10, 32)
 		if perr != nil {
-			src.Debug("place seed did not parse", "word", rest[3])
 			return nil
 		}
 		p.Seed = s
@@ -395,7 +387,6 @@ func runPlaceTemplate(src Source, args []string) error {
 	tpl, found := src.LoadTemplate(id)
 	if !found {
 		if registry.BuiltinTemplates[id] {
-			src.Debug("place template is built in and not loaded", "template", id)
 			return refuse(src, placeTemplateFailedKey)
 		}
 		return refuse(src, placeTemplateInvalidKey, protocol.Text{Text: id})
@@ -408,6 +399,6 @@ func runPlaceTemplate(src Source, args []string) error {
 		return refuse(src, placeTemplateFailedKey)
 	}
 	src.PlaceTemplate(placed, strict)
-	PlaceTemplateEntities(src, placed.Entities, src.Debug)
+	PlaceTemplateEntities(src, placed.Entities, slog.Debug)
 	return feedbackToAdmins(src, placeTemplateSuccessKey, protocol.Text{Text: id}, intText(x), intText(y), intText(z))
 }

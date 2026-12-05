@@ -9,11 +9,10 @@ import (
 )
 
 var Effect = Command{
-	Name:   "effect",
-	Level:  PermLevelGamemasters,
-	Build:  effectNode,
-	Run:    discardResult(runEffect),
-	Result: runEffect,
+	Name:  "effect",
+	Level: PermLevelGamemasters,
+	Build: effectNode,
+	Run:   runEffect,
 }
 
 type EffectTarget interface {

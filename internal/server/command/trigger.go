@@ -7,11 +7,10 @@ import (
 )
 
 var Trigger = Command{
-	Name:   "trigger",
-	Level:  0,
-	Build:  triggerNode,
-	Run:    discardResult(runTrigger),
-	Result: runTrigger,
+	Name:  "trigger",
+	Level: 0,
+	Build: triggerNode,
+	Run:   runTrigger,
 }
 
 const triggerKey = "commands.trigger."
@@ -49,7 +48,6 @@ func primedTriggerCompletions(ctx any, partial string) (int, []string) {
 
 func runTrigger(src Source, _ string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete trigger command")
 		return 0, nil
 	}
 	self, ok := src.SelfEntity().(Target)
@@ -67,7 +65,6 @@ func runTrigger(src Source, _ string, args []string) (int32, error) {
 	if len(args) >= 3 {
 		n, err := strconv.ParseInt(args[2], 10, 32)
 		if err != nil {
-			src.Debug("bad trigger value", "value", args[2])
 			return 0, nil
 		}
 		amount = int32(n)
@@ -79,7 +76,6 @@ func runTrigger(src Source, _ string, args []string) (int32, error) {
 			key = "set.success"
 			change = func(int32) int32 { return amount }
 		default:
-			src.Debug("unknown trigger mode", "args", args)
 			return 0, nil
 		}
 	}

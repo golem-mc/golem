@@ -11,11 +11,10 @@ import (
 
 var (
 	Teleport = Command{
-		Name:   "teleport",
-		Level:  PermLevelGamemasters,
-		Build:  teleportNode,
-		Run:    discardResult(runTeleport),
-		Result: runTeleport,
+		Name:  "teleport",
+		Level: PermLevelGamemasters,
+		Build: teleportNode,
+		Run:   runTeleport,
 	}
 	Tp = Command{
 		Name:  "tp",
@@ -124,13 +123,11 @@ func teleportShape(src Source, input string) []string {
 
 func runTeleport(src Source, input string, words []string) (int32, error) {
 	if len(words) == 0 {
-		src.Debug("incomplete teleport command")
 		return 0, nil
 	}
 
 	shape := teleportShape(src, input)
 	if len(shape) == 0 {
-		src.Debug("teleport command walked no arguments", "input", input)
 		return 0, nil
 	}
 
@@ -159,7 +156,6 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 
 	p, ok := parseVec3(rest)
 	if !ok {
-		src.Debug("teleport position did not parse", "args", rest)
 		return 0, nil
 	}
 	x, y, z := p.at(src)
@@ -185,7 +181,6 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 	case len(remaining) > 0:
 		ryaw, rpitch, ok := parseRotation(remaining)
 		if !ok {
-			src.Debug("teleport rotation did not parse", "args", remaining)
 			return 0, nil
 		}
 		relYaw, relPitch = ryaw.relative, rpitch.relative
@@ -268,12 +263,10 @@ func lookAnglesFrom(from, to player.Position) (float32, float32) {
 
 func parseFacingClause(src Source, input string, words []string) (LookAt, bool, error) {
 	if len(words) == 0 {
-		src.Debug("incomplete facing clause")
 		return LookAt{}, false, nil
 	}
 	if words[0] == "entity" {
 		if len(words) < 2 {
-			src.Debug("incomplete facing entity")
 			return LookAt{}, false, nil
 		}
 		targetWord, after := splitTargets(input, words[1:])
@@ -290,7 +283,6 @@ func parseFacingClause(src Source, input string, words []string) (LookAt, bool, 
 	}
 	x, y, z, ok := resolveVec3(src, words)
 	if !ok {
-		src.Debug("facing position did not parse", "args", words)
 		return LookAt{}, false, nil
 	}
 	return LookAt{Pos: player.Position{X: x, Y: y, Z: z}, FromEyes: src.AnchorEyes()}, true, nil

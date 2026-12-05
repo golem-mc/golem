@@ -23,18 +23,15 @@ var SetIdleTimeout = Command{
 			}},
 		}
 	},
-	Run:    discardResult(runSetIdleTimeout),
-	Result: runSetIdleTimeout,
+	Run: runSetIdleTimeout,
 }
 
 func runSetIdleTimeout(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete setidletimeout command")
 		return 0, nil
 	}
 	minutes, err := strconv.Atoi(args[0])
 	if err != nil {
-		src.Debug("bad setidletimeout minutes", "arg", args[0])
 		return 0, nil
 	}
 	src.SetIdleTimeout(minutes)

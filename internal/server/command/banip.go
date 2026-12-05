@@ -7,11 +7,10 @@ import (
 )
 
 var BanIP = Command{
-	Name:   "ban-ip",
-	Level:  PermLevelAdmins,
-	Build:  banIPNode,
-	Run:    discardResult(runBanIP),
-	Result: runBanIP,
+	Name:  "ban-ip",
+	Level: PermLevelAdmins,
+	Build: banIPNode,
+	Run:   runBanIP,
 }
 
 func banIPNode() *Node {
@@ -42,7 +41,6 @@ func banIPNode() *Node {
 
 func runBanIP(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete ban-ip command")
 		return 0, nil
 	}
 	target := args[0]

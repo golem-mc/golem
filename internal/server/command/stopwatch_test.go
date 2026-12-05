@@ -63,8 +63,6 @@ func (s *stopwatchSource) InformAdmins(message protocol.Text) {
 	s.adminWith = message.With
 }
 
-func (s *stopwatchSource) Debug(string, ...any) {}
-
 func TestStopwatchQueryFeedback(t *testing.T) {
 	for _, tc := range []struct {
 		seconds float64

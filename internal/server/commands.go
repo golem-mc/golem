@@ -169,7 +169,7 @@ func runSourceCommand(src command.Source, input string, tokens []command.Token, 
 	for i, t := range tokens {
 		words[i] = t.Text
 	}
-	result, err := command.ExecSafe(cmd, src, input, words[1:])
+	result, err := command.RunSafe(cmd, src, input, words[1:])
 	if fail, ok := errors.AsType[*command.ParseError](err); ok {
 		if fail.Key == "" {
 			failure(protocol.Text{Text: fail.Text})

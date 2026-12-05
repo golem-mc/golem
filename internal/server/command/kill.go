@@ -5,11 +5,10 @@ import (
 )
 
 var Kill = Command{
-	Name:   "kill",
-	Level:  PermLevelGamemasters,
-	Build:  killNode,
-	Run:    discardResult(runKill),
-	Result: runKill,
+	Name:  "kill",
+	Level: PermLevelGamemasters,
+	Build: killNode,
+	Run:   runKill,
 }
 
 func killNode() *Node {

@@ -27,32 +27,8 @@ func swapButtonSlot(button int32) (int, bool) {
 // hotbarSwap is mode 2: the window slot's stack trades with the keyed hotbar
 // slot, or the off hand for F. A stack the slot refuses stays put.
 func hotbarSwap(view View, inv *player.Inventory, button, slot int32, creative bool, xpLevel int32, outcome *Outcome) {
-	if view.isAnvilResult(slot) {
-		anvilSwap(view, inv, button, creative, xpLevel, outcome)
-		return
-	}
-	if view.isStonecutterResult(slot) {
-		stonecutterSwap(view, inv, button, outcome)
-		return
-	}
-	if view.isSmithingResult(slot) {
-		smithingSwap(view, inv, button, outcome)
-		return
-	}
-	if view.isGrindstoneResult(slot) {
-		grindstoneSwap(view, inv, button, outcome)
-		return
-	}
-	if view.isCartographyResult(slot) {
-		cartographyResultSlot.swap(view, inv, button, outcome)
-		return
-	}
-	if view.isLoomResult(slot) {
-		loomResultSlot.swap(view, inv, button, outcome)
-		return
-	}
-	if view.isMerchantResult(slot) {
-		merchantSwap(view, inv, button, outcome)
+	if r := view.resultSlotAt(slot); r != nil {
+		r.swap(view, inv, button, outcome)
 		return
 	}
 	if view.isResult(slot) {
@@ -255,32 +231,8 @@ func quickMove(view View, inv *player.Inventory, slot int32, creative bool, xpLe
 	if boundArmour(view, inv, slot, creative) {
 		return
 	}
-	if view.isAnvilResult(slot) {
-		shiftAnvilFromResult(view, inv, creative, xpLevel, outcome)
-		return
-	}
-	if view.isStonecutterResult(slot) {
-		shiftStonecutterFromResult(view, inv, outcome)
-		return
-	}
-	if view.isSmithingResult(slot) {
-		shiftSmithingFromResult(view, inv, outcome)
-		return
-	}
-	if view.isGrindstoneResult(slot) {
-		shiftGrindstoneFromResult(view, inv, outcome)
-		return
-	}
-	if view.isCartographyResult(slot) {
-		cartographyResultSlot.shiftFromResult(view, inv, outcome)
-		return
-	}
-	if view.isLoomResult(slot) {
-		loomResultSlot.shiftFromResult(view, inv, outcome)
-		return
-	}
-	if view.isMerchantResult(slot) {
-		shiftMerchantFromResult(view, inv, outcome)
+	if r := view.resultSlotAt(slot); r != nil {
+		r.shiftFromResult(view, inv, outcome)
 		return
 	}
 

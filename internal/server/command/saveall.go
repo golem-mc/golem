@@ -28,12 +28,12 @@ func saveAllNode() *Node {
 	}
 }
 
-func runSaveAll(src Source, input string, args []string) error {
+func runSaveAll(src Source, input string, args []string) (int32, error) {
 	if err := src.Feedback(saveAllSavingKey); err != nil {
-		return err
+		return 0, err
 	}
 	if !src.SaveAll(len(args) > 0) {
-		return refuse(src, saveAllFailedKey)
+		return 0, refuse(src, saveAllFailedKey)
 	}
-	return feedbackToAdmins(src, saveAllSuccessKey)
+	return resultOf(1, feedbackToAdmins(src, saveAllSuccessKey))
 }

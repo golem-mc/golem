@@ -6,11 +6,10 @@ import (
 )
 
 var Recipe = Command{
-	Name:   "recipe",
-	Level:  PermLevelGamemasters,
-	Build:  recipeNode,
-	Run:    discardResult(runRecipe),
-	Result: runRecipe,
+	Name:  "recipe",
+	Level: PermLevelGamemasters,
+	Build: recipeNode,
+	Run:   runRecipe,
 }
 
 type RecipeTarget interface {

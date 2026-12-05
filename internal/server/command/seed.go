@@ -7,11 +7,10 @@ import (
 )
 
 var Seed = Command{
-	Name:   "seed",
-	Level:  PermLevelGamemasters,
-	Build:  seedNode,
-	Run:    discardResult(runSeed),
-	Result: runSeed,
+	Name:  "seed",
+	Level: PermLevelGamemasters,
+	Build: seedNode,
+	Run:   runSeed,
 }
 
 func seedNode() *Node {

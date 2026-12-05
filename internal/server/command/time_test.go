@@ -30,8 +30,6 @@ func (s *querySource) ErrorWith(key string, with ...protocol.Text) error {
 	return nil
 }
 
-func (s *querySource) Debug(string, ...any) {}
-
 func TestTimeQueryTimelineNamesResolvedID(t *testing.T) {
 	src := &querySource{dayTime: 986}
 	_, _ = runTime(src, "time query day", []string{"query", "day"})

@@ -7,11 +7,10 @@ import (
 )
 
 var Whitelist = Command{
-	Name:   "whitelist",
-	Level:  PermLevelAdmins,
-	Build:  whitelistNode,
-	Run:    discardResult(runWhitelist),
-	Result: runWhitelist,
+	Name:  "whitelist",
+	Level: PermLevelAdmins,
+	Build: whitelistNode,
+	Run:   runWhitelist,
 }
 
 func whitelistNode() *Node {
@@ -53,7 +52,6 @@ func whitelistNode() *Node {
 
 func runWhitelist(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete whitelist command")
 		return 0, nil
 	}
 	switch args[0] {
@@ -105,7 +103,6 @@ func runWhitelist(src Source, input string, args []string) (int32, error) {
 
 func whitelistChange(src Source, input string, args []string, remove bool) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete whitelist command")
 		return 0, nil
 	}
 	word, _ := splitTargets(input, args[1:])

@@ -7,11 +7,10 @@ import (
 )
 
 var Difficulty = Command{
-	Name:   "difficulty",
-	Level:  PermLevelGamemasters,
-	Build:  difficultyNode,
-	Run:    discardResult(runDifficulty),
-	Result: runDifficulty,
+	Name:  "difficulty",
+	Level: PermLevelGamemasters,
+	Build: difficultyNode,
+	Run:   runDifficulty,
 }
 
 var difficultyNames = []string{"peaceful", "easy", "normal", "hard"}
@@ -53,7 +52,6 @@ func runDifficulty(src Source, input string, args []string) (int32, error) {
 	if len(args) > 0 {
 		d, ok := parseDifficultyArg(args[0])
 		if !ok {
-			src.Debug("unknown difficulty", "difficulty", args[0])
 			return 0, nil
 		}
 		if d == src.Difficulty() {

@@ -23,12 +23,11 @@ func meNode() *Node {
 	}
 }
 
-func runMe(src Source, input string, args []string) error {
+func runMe(src Source, input string, args []string) (int32, error) {
 	action, ok := greedyArgument(input, "me")
 	if !ok {
-		src.Debug("incomplete me command")
-		return nil
+		return 1, nil
 	}
 	src.BroadcastMe(src.ChatArgument("action"), resolveChatMessage(src, action))
-	return nil
+	return 1, nil
 }

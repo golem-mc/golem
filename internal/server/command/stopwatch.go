@@ -8,11 +8,10 @@ import (
 )
 
 var Stopwatch = Command{
-	Name:   "stopwatch",
-	Level:  PermLevelGamemasters,
-	Build:  stopwatchNode,
-	Run:    discardResult(runStopwatch),
-	Result: runStopwatch,
+	Name:  "stopwatch",
+	Level: PermLevelGamemasters,
+	Build: stopwatchNode,
+	Run:   runStopwatch,
 }
 
 const (
@@ -57,48 +56,28 @@ func stopwatchCompletions(ctx any, partial string) (int, []string) {
 
 func runStopwatch(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete stopwatch command")
 		return 0, nil
 	}
 	switch args[0] {
 	case "create":
-		return stopwatchCreate(src, args[1:])
+		return stopwatchEdit(src, args[1:], src.CreateStopwatch, stopwatchAlreadyExistsKey, stopwatchCreateKey)
 	case "query":
 		return stopwatchQuery(src, args[1:])
 	case "restart":
-		return stopwatchRestart(src, args[1:])
+		return stopwatchEdit(src, args[1:], src.RestartStopwatch, stopwatchDoesNotExistKey, stopwatchRestartKey)
 	case "remove":
-		return stopwatchRemove(src, args[1:])
+		return stopwatchEdit(src, args[1:], src.RemoveStopwatch, stopwatchDoesNotExistKey, stopwatchRemoveKey)
 	default:
-		src.Debug("unknown stopwatch subcommand", "sub", args[0])
 		return 0, nil
 	}
-}
-
-func stopwatchCreate(src Source, args []string) (int32, error) {
-	if len(args) == 0 {
-		src.Debug("incomplete stopwatch create")
-		return 0, nil
-	}
-	id, ok := parseResourceLocation(args[0])
-	if !ok {
-		src.Debug("stopwatch id is not a resource location", "id", args[0])
-		return 0, nil
-	}
-	if !src.CreateStopwatch(id) {
-		return 0, refuse(src, stopwatchAlreadyExistsKey, protocol.Text{Text: id})
-	}
-	return resultOf(1, feedbackToAdmins(src, stopwatchCreateKey, protocol.Text{Text: id}))
 }
 
 func stopwatchQuery(src Source, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete stopwatch query")
 		return 0, nil
 	}
 	id, ok := parseResourceLocation(args[0])
 	if !ok {
-		src.Debug("stopwatch id is not a resource location", "id", args[0])
 		return 0, nil
 	}
 	seconds, ok := src.StopwatchSeconds(id)
@@ -115,34 +94,18 @@ func stopwatchQuery(src Source, args []string) (int32, error) {
 		protocol.Text{Text: nbt.JavaFloatText(seconds, 64)}))
 }
 
-func stopwatchRestart(src Source, args []string) (int32, error) {
+// stopwatchEdit runs /stopwatch create|restart|remove <id>: act answers
+// whether the stopwatch took the change, and a refusal says failKey.
+func stopwatchEdit(src Source, args []string, act func(string) bool, failKey, doneKey string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete stopwatch restart")
 		return 0, nil
 	}
 	id, ok := parseResourceLocation(args[0])
 	if !ok {
-		src.Debug("stopwatch id is not a resource location", "id", args[0])
 		return 0, nil
 	}
-	if !src.RestartStopwatch(id) {
-		return 0, refuse(src, stopwatchDoesNotExistKey, protocol.Text{Text: id})
+	if !act(id) {
+		return 0, refuse(src, failKey, protocol.Text{Text: id})
 	}
-	return resultOf(1, feedbackToAdmins(src, stopwatchRestartKey, protocol.Text{Text: id}))
-}
-
-func stopwatchRemove(src Source, args []string) (int32, error) {
-	if len(args) == 0 {
-		src.Debug("incomplete stopwatch remove")
-		return 0, nil
-	}
-	id, ok := parseResourceLocation(args[0])
-	if !ok {
-		src.Debug("stopwatch id is not a resource location", "id", args[0])
-		return 0, nil
-	}
-	if !src.RemoveStopwatch(id) {
-		return 0, refuse(src, stopwatchDoesNotExistKey, protocol.Text{Text: id})
-	}
-	return resultOf(1, feedbackToAdmins(src, stopwatchRemoveKey, protocol.Text{Text: id}))
+	return resultOf(1, feedbackToAdmins(src, doneKey, protocol.Text{Text: id}))
 }

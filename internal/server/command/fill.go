@@ -7,11 +7,10 @@ import (
 )
 
 var Fill = Command{
-	Name:   "fill",
-	Level:  PermLevelGamemasters,
-	Build:  fillNode,
-	Run:    discardResult(runFill),
-	Result: runFill,
+	Name:  "fill",
+	Level: PermLevelGamemasters,
+	Build: fillNode,
+	Run:   runFill,
 }
 
 const (
@@ -93,12 +92,10 @@ func fillNode() *Node {
 
 func runFill(src Source, input string, args []string) (int32, error) {
 	if len(args) < 7 {
-		src.Debug("incomplete fill command")
 		return 0, nil
 	}
 	x0, y0, z0, ok := resolveBlockPos(src, args[:3])
 	if !ok {
-		src.Debug("fill from position did not parse", "args", args[:3])
 		return 0, nil
 	}
 	if key := loadedBlockPosRefusal(src, x0, y0, z0); key != "" {
@@ -106,7 +103,6 @@ func runFill(src Source, input string, args []string) (int32, error) {
 	}
 	x1, y1, z1, ok := resolveBlockPos(src, args[3:6])
 	if !ok {
-		src.Debug("fill to position did not parse", "args", args[3:6])
 		return 0, nil
 	}
 	if key := loadedBlockPosRefusal(src, x1, y1, z1); key != "" {
@@ -126,7 +122,6 @@ func runFill(src Source, input string, args []string) (int32, error) {
 
 	state, defined, tag, fail := parseBlockStateDefined(args[6])
 	if fail != nil {
-		src.Debug("fill block did not parse", "block", args[6])
 		return 0, blockParseError(input, args[6], fail)
 	}
 	dropInvalidBlockStates(tag, world.BlockStateNBTKeys, false)
@@ -134,7 +129,6 @@ func runFill(src Source, input string, args []string) (int32, error) {
 	mode := fillReplace
 	if len(args) > 7 {
 		if mode, ok = fillModeWord(args[7]); !ok {
-			src.Debug("fill mode is not one the tree offers", "mode", args[7])
 			return 0, nil
 		}
 	}
@@ -143,19 +137,16 @@ func runFill(src Source, input string, args []string) (int32, error) {
 	filtered := len(args) > 8
 	if filtered {
 		if args[7] != "replace" {
-			src.Debug("fill filter outside replace", "args", args[8:])
 			return 0, nil
 		}
 		span := blockSpanCount(args[8:])
 		word := wordsIn(input, args, 8, span)
 		filter, ok = parseBlockPredicate(word)
 		if !ok {
-			src.Debug("fill filter did not parse", "filter", word)
 			return 0, nil
 		}
 		if modeAt := 8 + span; len(args) > modeAt {
 			if mode, ok = fillModeWord(args[modeAt]); !ok {
-				src.Debug("fill filter mode is not one the tree offers", "args", args[modeAt:])
 				return 0, nil
 			}
 		}
@@ -201,8 +192,6 @@ func runFill(src Source, input string, args []string) (int32, error) {
 	if count == 0 {
 		return 0, refuse(src, fillFailedKey)
 	}
-	src.Debug("region filled", "count", count,
-		"from", []int32{x0, y0, z0}, "to", []int32{x1, y1, z1}, "by", src.Name())
 	changed := int64(count)
 	return resultOf(int32(count), feedbackToAdmins(src, fillSuccessKey, protocol.Text{Number: &changed}))
 }

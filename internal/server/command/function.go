@@ -237,7 +237,7 @@ func compileFunction(tree *Node, level int, id string, lines []string) (*Functio
 			fn.beginMacro()
 			template, err := parseMacroTemplate(line[1:], fn.macro.macroArgument)
 			if err != nil {
-				//nolint:staticcheck // ST1005: the message keeps its capital as the wire has it
+				//nolint:staticcheck // ST1005: vanilla's message, capital and single quotes included
 				return nil, fmt.Errorf("Can't parse function line %d: '%s': %w", lineNumber, line[1:], err)
 			}
 			fn.macro.entries = append(fn.macro.entries, macroEntry{template: template})
@@ -448,14 +448,13 @@ func RunFunction(src Source, fn *Function) {
 	_ = f.finish(nil)
 }
 
-func runFunction(src Source, input string, args []string) error {
+func runFunction(src Source, input string, args []string) (int32, error) {
 	f := topFrame(src)
-	return f.finish(runFunctionIn(src, input, args, f, sinkStore(src), false))
+	return resultOf(1, f.finish(runFunctionIn(src, input, args, f, sinkStore(src), false)))
 }
 
 func runFunctionIn(src Source, input string, args []string, f *frame, cb storeFn, ret bool) error {
 	if len(args) == 0 {
-		src.Debug("function without a name")
 		return nil
 	}
 	fns, err := namedFunctions(src, args[0])
@@ -602,7 +601,7 @@ func functionList(fns []*Function) protocol.Text {
 const maxArgCompounds = 4096
 
 var (
-	argCompounds     sync.Map
+	argCompounds     sync.Map // input -> nbt.Compound
 	argCompoundCount atomic.Int32
 )
 
@@ -626,7 +625,6 @@ func functionArguments(src Source, input string, args []string) (nbt.Compound, e
 			argCompoundCount.Add(1)
 		}
 		if perr != nil {
-			src.Debug("function arguments did not read back", "args", rest)
 			return nil, nil
 		}
 		return compound, nil
@@ -640,7 +638,6 @@ func functionArguments(src Source, input string, args []string) (nbt.Compound, e
 	if pathAt := at + 1 + span; pathAt < len(args) {
 		path, perr := parseNBTPath(wordsInTokens(tokens, args, pathAt, len(args)-pathAt))
 		if perr != nil {
-			src.Debug("function with path did not parse", "path", args[pathAt:])
 			return nil, nil
 		}
 		tag, refusal := target.getTag(path)
@@ -710,12 +707,6 @@ func functionStep(src Source, fn *Function, callee *frame, i int) func(*execRun)
 		if err != nil {
 			callee.run.tracer.onError(err)
 		}
-		if err != nil &&
-			!errors.Is(err, ErrRefused) && !errors.Is(err, errStoreThrew) {
-			if _, ok := errors.AsType[*ParseError](err); !ok {
-				src.Debug("function command failed", "function", fn.ID, "command", line.input, "error", err)
-			}
-		}
 		if i+1 < len(fn.lines) {
 			r.later(functionStep(src, fn, callee, i+1))
 		}
@@ -725,7 +716,6 @@ func functionStep(src Source, fn *Function, callee *frame, i int) func(*execRun)
 func runCommandIn(src Source, input string, words []string, f *frame, cb storeFn, ret bool) error {
 	cmd, ok := LookupSource(src, words[0])
 	if !ok || cmd.Run == nil {
-		src.Debug("function command names nothing runnable", "word", words[0])
 		return nil
 	}
 	switch cmd.Name {
@@ -743,7 +733,7 @@ func runCommandIn(src Source, input string, words []string, f *frame, cb storeFn
 	if !f.run.spend() {
 		return nil
 	}
-	result, err := cmd.Exec(src, input, words[1:])
+	result, err := cmd.Run(src, input, words[1:])
 	if ret {
 		cb = chainStores(cb, f.returnValue)
 	}

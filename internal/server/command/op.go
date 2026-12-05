@@ -6,11 +6,10 @@ import (
 )
 
 var Op = Command{
-	Name:   "op",
-	Level:  PermLevelAdmins,
-	Build:  opNode,
-	Run:    discardResult(runOp),
-	Result: runOp,
+	Name:  "op",
+	Level: PermLevelAdmins,
+	Build: opNode,
+	Run:   runOp,
 }
 
 func opNode() *Node {
@@ -34,7 +33,6 @@ func opNode() *Node {
 
 func runOp(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete op command")
 		return 0, nil
 	}
 	return changeOp(src, input, args, true)

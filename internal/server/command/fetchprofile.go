@@ -26,7 +26,7 @@ func fetchProfileNode() *Node {
 		Children: []*Node{
 			{Type: NodeLiteral, Name: "name", Children: []*Node{{
 				Type: NodeArgument, Name: "name", Executable: true, Parser: ParserString,
-				Properties: func(b *protocol.Buffer) { b.PutVarInt(2) },
+				Properties: func(b *protocol.Buffer) { b.PutVarInt(2) }, // greedy phrase
 				Greedy:     true,
 			}}},
 			{Type: NodeLiteral, Name: "id", Children: []*Node{{
@@ -50,11 +50,10 @@ func checkUUIDArg(word string) *ParseError {
 	return nil
 }
 
-func runFetchProfile(src Source, input string, args []string) error {
+func runFetchProfile(src Source, input string, args []string) (int32, error) {
 	tokens := Tokenize(input)
 	if len(args) < 2 || len(tokens) < 3 {
-		src.Debug("incomplete fetchprofile command")
-		return nil
+		return 1, nil
 	}
 	switch args[0] {
 	case "name":
@@ -64,8 +63,7 @@ func runFetchProfile(src Source, input string, args []string) error {
 	case "id":
 		id, err := uuid.Parse(args[1])
 		if err != nil {
-			src.Debug("fetchprofile id the walk did not check", "id", args[1])
-			return nil
+			return 1, nil
 		}
 		profile, ok := src.FetchProfileByID(id)
 		fetchProfileAnswer(src, ok, profile, "commands.fetchprofile.id", protocol.Text{Text: id.String()})
@@ -73,18 +71,18 @@ func runFetchProfile(src Source, input string, args []string) error {
 		word, _ := splitTargets(input, args[1:])
 		targets, err := resolveEntities(src, word)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		profile, ok := src.AvatarProfile(targets[0])
 		if !ok {
 			if err := src.ErrorWith(fetchProfileNoProfileKey, targets[0].DisplayName()); err != nil {
-				return err
+				return 0, err
 			}
-			return ErrRefused
+			return resultOf(1, ErrRefused)
 		}
-		return PrintProfile(src, targets[0].DisplayName(), profile)
+		return resultOf(1, PrintProfile(src, targets[0].DisplayName(), profile))
 	}
-	return nil
+	return 1, nil
 }
 
 func fetchProfileAnswer(src Source, ok bool, profile player.Profile, key string, arg protocol.Text) {

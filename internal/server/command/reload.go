@@ -1,11 +1,10 @@
 package command
 
 var Reload = Command{
-	Name:   "reload",
-	Level:  PermLevelGamemasters,
-	Build:  reloadNode,
-	Run:    discardResult(runReload),
-	Result: runReload,
+	Name:  "reload",
+	Level: PermLevelGamemasters,
+	Build: reloadNode,
+	Run:   runReload,
 }
 
 func reloadNode() *Node {

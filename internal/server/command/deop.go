@@ -1,11 +1,10 @@
 package command
 
 var Deop = Command{
-	Name:   "deop",
-	Level:  PermLevelAdmins,
-	Build:  deopNode,
-	Run:    discardResult(runDeop),
-	Result: runDeop,
+	Name:  "deop",
+	Level: PermLevelAdmins,
+	Build: deopNode,
+	Run:   runDeop,
 }
 
 func deopNode() *Node {
@@ -29,7 +28,6 @@ func deopNode() *Node {
 
 func runDeop(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete deop command")
 		return 0, nil
 	}
 	return changeOp(src, input, args, false)

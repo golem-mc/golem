@@ -3,25 +3,12 @@ package command
 import "sync"
 
 type Command struct {
-	Name   string
-	Level  int
-	Build  func() *Node
-	Run    func(src Source, input string, args []string) error
-	Result func(src Source, input string, args []string) (int32, error)
-}
-
-func (c Command) Exec(src Source, input string, args []string) (int32, error) {
-	if c.Result != nil {
-		result, err := c.Result(src, input, args)
-		if err != nil {
-			return 0, err
-		}
-		return result, nil
-	}
-	if err := c.Run(src, input, args); err != nil {
-		return 0, err
-	}
-	return 1, nil
+	Name  string
+	Level int
+	Build func() *Node
+	// Run answers the command's return value, what an /execute store writes;
+	// a refused or failed run answers 0.
+	Run func(src Source, input string, args []string) (int32, error)
 }
 
 func resultOf(value int32, err error) (int32, error) {
@@ -29,13 +16,6 @@ func resultOf(value int32, err error) (int32, error) {
 		return 0, err
 	}
 	return value, nil
-}
-
-func discardResult(run func(Source, string, []string) (int32, error)) func(Source, string, []string) error {
-	return func(src Source, input string, args []string) error {
-		_, err := run(src, input, args)
-		return err
-	}
 }
 
 var registered []Command
@@ -68,7 +48,6 @@ func init() {
 		Gamemode,
 		Gamerule,
 		Give,
-		// deliberate: Bukkit help replaces vanilla HelpCommand (see Server.bukkitHelpRoots)
 		Item,
 		Kick,
 		Kill,

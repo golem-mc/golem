@@ -11,11 +11,10 @@ import (
 )
 
 var Locate = Command{
-	Name:   "locate",
-	Level:  PermLevelGamemasters,
-	Build:  locateNode,
-	Run:    discardResult(runLocate),
-	Result: runLocate,
+	Name:  "locate",
+	Level: PermLevelGamemasters,
+	Build: locateNode,
+	Run:   runLocate,
 }
 
 const (
@@ -68,7 +67,6 @@ func checkPoiArg(word string) *ParseError {
 
 func runLocate(src Source, _ string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete locate command")
 		return 0, nil
 	}
 	pos := src.Position()
@@ -87,7 +85,6 @@ func runLocate(src Source, _ string, args []string) (int32, error) {
 	case "poi":
 		return locatePoi(src, printable, isTag, sx, sy, sz)
 	}
-	src.Debug("locate expected structure, biome or poi", "word", args[0])
 	return 0, nil
 }
 

@@ -39,37 +39,37 @@ func debugNode() *Node {
 	}}
 }
 
-func runDebug(src Source, input string, args []string) error {
+func runDebug(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		return nil
+		return 1, nil
 	}
 	switch args[0] {
 	case "start":
 		if !src.Metrics().StartProfile(time.Now()) {
-			return refuse(src, debugAlreadyRunningKey)
+			return 0, refuse(src, debugAlreadyRunningKey)
 		}
-		return feedbackToAdmins(src, debugStartedKey)
+		return resultOf(1, feedbackToAdmins(src, debugStartedKey))
 	case "stop":
 		elapsed, ticks, ok := src.Metrics().StopProfile(time.Now())
 		if !ok {
-			return refuse(src, debugNotRunningKey)
+			return 0, refuse(src, debugNotRunningKey)
 		}
 		seconds := elapsed.Seconds()
 		tps := float64(ticks) / seconds
 		n := ticks
 		if err := feedbackToAdmins(src, debugStoppedKey, protocol.Text{Text: javaFixed(seconds, 2)},
 			protocol.Text{Number: &n}, protocol.Text{Text: javaFixed(tps, 2)}); err != nil {
-			return err
+			return 0, err
 		}
 		reportResult(src, true, int32(tps))
-		return nil
+		return 1, nil
 	case "function":
 		if len(args) < 2 {
-			return nil
+			return 1, nil
 		}
-		return runDebugFunction(src, args[1])
+		return resultOf(1, runDebugFunction(src, args[1]))
 	}
-	return nil
+	return 1, nil
 }
 
 func runDebugFunction(src Source, word string) error {
@@ -84,7 +84,6 @@ func runDebugFunction(src Source, word string) error {
 	dir := filepath.Join(src.ServerDir(), "debug")
 	tracer, ferr := openTracer(dir, outputName)
 	if ferr != nil {
-		src.Debug("function trace failed", "error", ferr)
 		return refuse(src, debugTraceFailedKey)
 	}
 	f := topFrame(src)

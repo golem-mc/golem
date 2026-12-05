@@ -7,11 +7,10 @@ import (
 )
 
 var List = Command{
-	Name:   "list",
-	Level:  0,
-	Build:  listNode,
-	Run:    discardResult(runList),
-	Result: runList,
+	Name:  "list",
+	Level: 0,
+	Build: listNode,
+	Run:   runList,
 }
 
 const (

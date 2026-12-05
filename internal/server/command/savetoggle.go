@@ -16,11 +16,11 @@ func saveToggle(name string, on bool, doneKey, alreadyKey string) Command {
 				Required:   PermLevelOwners,
 			}
 		},
-		Run: func(src Source, input string, args []string) error {
+		Run: func(src Source, input string, args []string) (int32, error) {
 			if !src.SetSaving(on) {
-				return refuse(src, alreadyKey)
+				return 0, refuse(src, alreadyKey)
 			}
-			return feedbackToAdmins(src, doneKey)
+			return resultOf(1, feedbackToAdmins(src, doneKey))
 		},
 	}
 }

@@ -16,9 +16,9 @@ func LookupSource(src Source, name string) (Command, bool) {
 		if cmd.Run == nil {
 			return 0, ErrRefused
 		}
-		return cmd.Exec(src, input, nil)
+		return cmd.Run(src, input, nil)
 	}
-	return Command{Name: name, Run: discardResult(run), Result: run}, true
+	return Command{Name: name, Run: run}, true
 }
 
 func dispatchCommand(tree *Node, word string) (Command, bool) {
@@ -66,7 +66,7 @@ func ParseCommand(tree *Node, input string, tokens []Token, allowSelectors bool)
 	run := func(src Source, _ string, _ []string) (int32, error) {
 		return node.Handler(src, input, values)
 	}
-	return Command{Name: name, Run: discardResult(run), Result: run}, fail
+	return Command{Name: name, Run: run}, fail
 }
 
 type ArgumentValue struct {
@@ -178,7 +178,7 @@ func redirectedCommand(tree *Node, input string, tokens []Token, path, readPath 
 		line := found.Name + rest
 		parsed := Tokenize(line)
 		words := wordTexts(parsed)
-		return found.Exec(src, line, words[1:])
+		return found.Run(src, line, words[1:])
 	}
-	return Command{Name: tokens[0].Text, Run: discardResult(run), Result: run}
+	return Command{Name: tokens[0].Text, Run: run}
 }

@@ -22,7 +22,7 @@ func TestParseCommandRetainsWinningArguments(t *testing.T) {
 		if cmd.Run == nil || fail.Err != nil {
 			t.Fatalf("parse=%+v, %+v", cmd, fail)
 		}
-		if result, err := cmd.Exec(nil, input, nil); result != 7 || err != nil {
+		if result, err := cmd.Run(nil, input, nil); result != 7 || err != nil {
 			t.Fatalf("dispatch=%d, %v", result, err)
 		}
 	}

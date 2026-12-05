@@ -70,19 +70,17 @@ func summonNode() *Node {
 	}
 }
 
-func runSummon(src Source, input string, args []string) error {
+func runSummon(src Source, input string, args []string) (int32, error) {
 	name, ok := parseResourceLocation(args[0])
 	if !ok {
-		src.Debug("summon entity name is not a resource location", "name", args[0])
-		return refuse(src, summonInvalidIDKey)
+		return 0, refuse(src, summonInvalidIDKey)
 	}
 	if !entityTypeSummonable(name) {
-		return refuse(src, summonNotSummonableKey, protocol.Text{Text: name})
+		return 0, refuse(src, summonNotSummonableKey, protocol.Text{Text: name})
 	}
 	kind := summonKindOf(name)
 	if kind == summonNone {
-		src.Debug("summon names a type this server does not simulate", "name", name)
-		return refuse(src, summonFailedKey)
+		return 0, refuse(src, summonFailedKey)
 	}
 
 	at := src.Position()
@@ -91,8 +89,7 @@ func runSummon(src Source, input string, args []string) error {
 	if len(rest) >= 3 {
 		var ok bool
 		if x, y, z, ok = resolveVec3(src, rest[:3]); !ok {
-			src.Debug("summon position did not parse", "args", rest[:3])
-			return nil
+			return 1, nil
 		}
 		rest = rest[3:]
 	}
@@ -105,34 +102,30 @@ func runSummon(src Source, input string, args []string) error {
 		verdict, entries, spans, tag := readSummonTag(wordsIn(input, rest, 0, len(rest)))
 		switch verdict {
 		case nbtNotCompound:
-			return refuse(src, summonBadNBTKey)
+			return 0, refuse(src, summonBadNBTKey)
 		case nbtTrailing:
-			return refuse(src, summonTrailingNBTKey)
+			return 0, refuse(src, summonTrailingNBTKey)
 		case nbtMalformed:
-			src.Debug("summon nbt did not parse", "nbt", wordsIn(input, rest, 0, len(rest)))
-			return refuse(src, summonFailedKey)
+			return 0, refuse(src, summonFailedKey)
 		}
 		scalars, values, compound = entries, spans, tag
 		dropInvalidBlockStates(compound, entity.BlockStateNBTKeys, true)
 	}
 
 	if !inSpawnableBounds(x, y, z) {
-		src.Debug("summon position is out of bounds", "x", x, "y", y, "z", z)
-		return refuse(src, summonInvalidPosKey)
+		return 0, refuse(src, summonInvalidPosKey)
 	}
 	if src.Difficulty() == 0 && entity.GoneInPeaceful(entity.MobTypeOf(name)) {
-		return refuse(src, summonPeacefulKey)
+		return 0, refuse(src, summonPeacefulKey)
 	}
 
-	id, identity, baseName, ok, err := summonBody(src, name, kind, x, y, z, compound, scalars, values, tagged)
+	_, identity, baseName, ok, err := summonBody(src, name, kind, x, y, z, compound, scalars, values, tagged)
 	if refused := summonErr(src, err, name); refused != nil {
-		return refused
+		return resultOf(1, refused)
 	}
 	if !ok {
-		src.Debug("summon came to nothing", "name", name)
-		return refuse(src, summonFailedKey)
+		return 0, refuse(src, summonFailedKey)
 	}
-	src.Debug("summoned entity", "name", name, "id", id, "by", src.Name())
 	if team, joined := JoinTagTeam(src.Scoreboard(), identity, compound); team != "" && !joined {
 		src.Info("unable to add entity to team (that team probably doesn't exist)", "team", team)
 	}
@@ -144,7 +137,7 @@ func runSummon(src Source, input string, args []string) error {
 		display = *custom
 	}
 	display = src.EntityDisplayName(name, identity, display)
-	return feedbackToAdmins(src, summonSuccessKey, display)
+	return resultOf(1, feedbackToAdmins(src, summonSuccessKey, display))
 }
 
 func summonBody(src Source, name string, kind summonKind, x, y, z float64, compound nbt.Compound, scalars, values map[string]string, tagged bool) (id int32, identity uuid.UUID, display *protocol.Text, ok bool, err error) {
@@ -225,7 +218,6 @@ func summonBody(src Source, name string, kind summonKind, x, y, z float64, compo
 
 func summonErr(src Source, err error, name string) error {
 	if errors.Is(err, ErrDuplicateUUID) {
-		src.Debug("summon tag's UUID is already a live body's", "name", name)
 		return refuse(src, summonFailedUUIDKey)
 	}
 	return nil

@@ -140,28 +140,24 @@ func blockPredicateCompletions(partial string) (int, []string) {
 	return 0, append(options, prefixedResourceSuggestions("#", partial, tags...)...)
 }
 
-func runSetblock(src Source, input string, args []string) error {
+func runSetblock(src Source, input string, args []string) (int32, error) {
 	if len(args) < 4 {
-		src.Debug("incomplete setblock command")
-		return nil
+		return 1, nil
 	}
 	px, py, pz, ok := resolveBlockPos(src, args[:3])
 	if !ok {
-		src.Debug("setblock position did not parse", "args", args[:3])
-		return nil
+		return 1, nil
 	}
 
 	span := blockSpanCount(args[3:])
 	block := wordsIn(input, args, 3, span)
 	state, defined, tag, fail := parseBlockStateDefined(block)
 	if fail != nil {
-		src.Debug("setblock block did not parse", "block", block)
-		return blockParseError(input, args[3], fail)
+		return resultOf(1, blockParseError(input, args[3], fail))
 	}
 	dropInvalidBlockStates(tag, world.BlockStateNBTKeys, false)
-	// Deliberately unlike vanilla, an unloaded chunk inside the world is loaded and set.
 	if !src.InWorldBounds(px, py, pz) {
-		return refuse(src, loadedBlockPosRefusal(src, px, py, pz))
+		return 0, refuse(src, loadedBlockPosRefusal(src, px, py, pz))
 	}
 
 	var strict, destroy bool
@@ -169,7 +165,7 @@ func runSetblock(src Source, input string, args []string) error {
 		switch args[mode] {
 		case "keep":
 			if src.BlockAt(px, py, pz) != airState {
-				return refuse(src, setblockFailedKey)
+				return 0, refuse(src, setblockFailedKey)
 			}
 		case "destroy":
 			destroy = true
@@ -179,11 +175,10 @@ func runSetblock(src Source, input string, args []string) error {
 	}
 
 	if !src.SetBlockTagged(px, py, pz, state, defined, tag, strict, destroy) {
-		return refuse(src, setblockFailedKey)
+		return 0, refuse(src, setblockFailedKey)
 	}
-	src.Debug("block set", "x", px, "y", py, "z", pz, "by", src.Name())
-	return feedbackToAdmins(src, setblockSuccessKey,
-		blockCoord(px), blockCoord(py), blockCoord(pz))
+	return resultOf(1, feedbackToAdmins(src, setblockSuccessKey,
+		blockCoord(px), blockCoord(py), blockCoord(pz)))
 }
 
 func readBlockStateWord(word string) (name string, overrides map[string]string, tag nbt.Compound, err *ParseError) {
@@ -452,7 +447,7 @@ func parseBlockPredicateArgument(tokens []Token) *ParseError {
 	if strings.HasPrefix(span.text, "#") {
 		id, n, ok := readIdentifier(span.text[1:])
 		if !ok {
-			return nil
+			return nil // the tag is looked up by the command, not here
 		}
 		if _, known := registry.BlockTagMembers(id); !known {
 			return &ParseError{Key: keyBlockTagUnknown, With: []string{id}, Cursor: span.absolute(0)}

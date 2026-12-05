@@ -19,6 +19,7 @@ import (
 // It reports false for a mode no window serves, the outcome empty, so the
 // caller can log the drop. The caller restates the cursor either way.
 func (s *Session) Click(view View, inv *player.Inventory, mode, button, slot int32, creative bool, xpLevel int32, outcome *Outcome) bool {
+	outcome.creative, outcome.xpLevel = creative, xpLevel
 	if !view.Kind.Cooking() {
 		return s.click(view, inv, mode, button, slot, creative, xpLevel, outcome)
 	}
@@ -158,32 +159,8 @@ func takeResult(s *Session, stored, given protocol.ItemStack) bool {
 // halve. A slot that refuses placement draws its stack onto the cursor
 // instead, whole or not at all.
 func clickPickup(s *Session, view View, inv *player.Inventory, button, slot int32, creative bool, xpLevel int32, outcome *Outcome) {
-	if view.isAnvilResult(slot) {
-		anvilFromResult(s, view, inv, creative, xpLevel, outcome)
-		return
-	}
-	if view.isStonecutterResult(slot) {
-		stonecutterFromResult(s, view, inv, outcome)
-		return
-	}
-	if view.isSmithingResult(slot) {
-		smithingFromResult(s, view, inv, outcome)
-		return
-	}
-	if view.isGrindstoneResult(slot) {
-		grindstoneFromResult(s, view, inv, outcome)
-		return
-	}
-	if view.isCartographyResult(slot) {
-		cartographyResultSlot.fromResult(s, view, inv, outcome)
-		return
-	}
-	if view.isLoomResult(slot) {
-		loomResultSlot.fromResult(s, view, inv, outcome)
-		return
-	}
-	if view.isMerchantResult(slot) {
-		merchantFromResult(s, view, inv, outcome)
+	if r := view.resultSlotAt(slot); r != nil {
+		r.fromResult(s, view, inv, outcome)
 		return
 	}
 	if view.isResult(slot) {
@@ -374,32 +351,8 @@ func throwFromSlot(s *Session, view View, inv *player.Inventory, button, slot in
 	if !s.Carried.Empty() {
 		return
 	}
-	if view.isAnvilResult(slot) {
-		anvilThrow(view, inv, creative, xpLevel, outcome)
-		return
-	}
-	if view.isStonecutterResult(slot) {
-		stonecutterThrow(view, inv, button, outcome)
-		return
-	}
-	if view.isSmithingResult(slot) {
-		smithingThrow(view, inv, button, outcome)
-		return
-	}
-	if view.isGrindstoneResult(slot) {
-		grindstoneThrow(view, inv, outcome)
-		return
-	}
-	if view.isCartographyResult(slot) {
-		cartographyResultSlot.throw(view, inv, button, outcome)
-		return
-	}
-	if view.isLoomResult(slot) {
-		loomResultSlot.throw(view, inv, button, outcome)
-		return
-	}
-	if view.isMerchantResult(slot) {
-		merchantThrow(view, inv, button, outcome)
+	if r := view.resultSlotAt(slot); r != nil {
+		r.throw(view, inv, button, outcome)
 		return
 	}
 	if view.isResult(slot) {

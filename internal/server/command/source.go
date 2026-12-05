@@ -18,12 +18,12 @@ import (
 )
 
 type EntityQuery struct {
-	Type         string
-	Dimension    string
-	Box          *[6]float64
+	Type         string      // an entity type's name; "" for any
+	Dimension    string      // a dimension's name; "" for every dimension
+	Box          *[6]float64 // min x, y, z then max x, y, z; nil for anywhere
 	SectionOrder bool
-	UUID         *uuid.UUID
-	Tags         []TagFilter
+	UUID         *uuid.UUID  // the one entity asked for; nil for any
+	Tags         []TagFilter // every one must pass
 
 	Limit  int
 	Accept func(Entity) bool
@@ -255,7 +255,6 @@ type Source interface {
 	PermLevel() int
 	OutgoingMessage(from protocol.Text, message *chatsecurity.Message, to protocol.Text, resolved protocol.Text)
 
-	Debug(msg string, args ...any)
 	Info(msg string, args ...any)
 
 	Feedback(key string, with ...protocol.Text) error

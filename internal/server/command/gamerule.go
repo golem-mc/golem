@@ -10,11 +10,10 @@ import (
 )
 
 var Gamerule = Command{
-	Name:   "gamerule",
-	Level:  PermLevelGamemasters,
-	Build:  gameruleNode,
-	Run:    discardResult(runGamerule),
-	Result: runGamerule,
+	Name:  "gamerule",
+	Level: PermLevelGamemasters,
+	Build: gameruleNode,
+	Run:   runGamerule,
 }
 
 const (
@@ -79,14 +78,12 @@ func gameruleValueArg(rule *world.GameRule) *Node {
 
 func runGamerule(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete gamerule command")
 		return 0, nil
 	}
 
 	id := strings.TrimPrefix(args[0], "minecraft:")
 	kind, min, max, ok := world.RuleBounds(id)
 	if !ok {
-		src.Debug("unknown gamerule", "rule", args[0])
 		return 0, nil
 	}
 
@@ -100,7 +97,6 @@ func runGamerule(src Source, input string, args []string) (int32, error) {
 		return 0, refuse(src, gameruleNotSetKey, protocol.Text{Text: id}, GameRuleValueText(src, id, kind))
 	}
 	if !SetGamerule(src, id, value) {
-		src.Debug("gamerule value did not parse", "rule", id, "value", strings.Join(args[1:], " "))
 		return 0, nil
 	}
 	if err := feedbackToAdmins(src, gameruleSetKey,

@@ -7,11 +7,10 @@ import (
 )
 
 var Gamemode = Command{
-	Name:   "gamemode",
-	Level:  PermLevelGamemasters,
-	Build:  gamemodeNode,
-	Run:    discardResult(runGamemode),
-	Result: runGamemode,
+	Name:  "gamemode",
+	Level: PermLevelGamemasters,
+	Build: gamemodeNode,
+	Run:   runGamemode,
 }
 
 var gameModeNames = commandsyntax.GameModeNames
@@ -59,12 +58,10 @@ func gamemodeArgNode(children ...*Node) *Node {
 
 func runGamemode(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete gamemode command")
 		return 0, nil
 	}
 	mode, ok := parseGameMode(args[0])
 	if !ok {
-		src.Debug("unknown game mode", "mode", args[0])
 		return 0, nil
 	}
 

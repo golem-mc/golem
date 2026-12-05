@@ -218,77 +218,7 @@ func nonEmpty(s protocol.ItemStack) protocol.ItemStack {
 	return s
 }
 
-// merchantFromResult is mode 0: the offer onto an empty cursor or the same
-// item with room for all, either button.
-// vanilla: AbstractContainerMenu.doClick PICKUP, Slot.tryRemove
-func merchantFromResult(s *Session, view View, inv *player.Inventory, outcome *Outcome) {
-	stored := view.Menu[MerchantResultSlot]
-	if !takeResult(s, stored, stored) {
-		return
-	}
-	merchantTake(view, inv, outcome)
-}
-
-// shiftMerchantFromResult is mode 1: the offer moves into the player's
-// things, hotbar end first, repeating while the result is the same item
-// (components aside) and some moved. A remainder is lost to the recompute.
-// vanilla: MerchantMenu.quickMoveStack, AbstractContainerMenu.doClick QUICK_MOVE
-func shiftMerchantFromResult(view View, inv *player.Inventory, outcome *Outcome) {
-	base := view.Kind.Layout().InvBase
-	targets := playerSectionSlots(base, base+player.MainInvSlots)
-	for {
-		result := view.Menu[MerchantResultSlot]
-		if result.Empty() {
-			return
-		}
-		left := moveIntoStacks(view, inv, result, targets, true, outcome)
-		if left.Count == result.Count {
-			return
-		}
-		merchantTake(view, inv, outcome)
-		if view.Menu[MerchantResultSlot].ItemID != result.ItemID {
-			return
-		}
-	}
-}
-
-// merchantSwap is mode 2: the offer into an empty hotbar slot, then the
-// take.
-// vanilla: AbstractContainerMenu.doClick SWAP
-func merchantSwap(view View, inv *player.Inventory, button int32, outcome *Outcome) {
-	invSlot, ok := swapButtonSlot(button)
-	if !ok {
-		return
-	}
-	stored := view.Menu[MerchantResultSlot]
-	if stored.Empty() || !inv.Slots[invSlot].Empty() {
-		return
-	}
-	inv.Set(invSlot, stored)
-	outcome.touchedInv(view, invSlot)
-	if player.VisibleSlot(inv, invSlot) {
-		outcome.Visible = true
-	}
-	merchantTake(view, inv, outcome)
-}
-
-// merchantThrow is mode 4: the whole offer drops whatever Q asks, then the
-// take; Ctrl+Q repeats while the result is the same item.
-// vanilla: MerchantContainer.removeItem, AbstractContainerMenu.doClick THROW,
-// ItemStack.isSameItem
-func merchantThrow(view View, inv *player.Inventory, button int32, outcome *Outcome) {
-	for {
-		stored := view.Menu[MerchantResultSlot]
-		if stored.Empty() {
-			return
-		}
-		merchantTake(view, inv, outcome)
-		outcome.throw(stored)
-		if button == 0 || view.Menu[MerchantResultSlot].ItemID != stored.ItemID {
-			return
-		}
-	}
-}
+var merchantResultSlot = resultSlot{slot: MerchantResultSlot, output: identityStack, take: merchantTake, loseRest: true, sameItem: true}
 
 // SelectTrade handles Select Trade: sets the hint, empties the payments into
 // the player's things and, if both clear, fills them with the offer's costs.

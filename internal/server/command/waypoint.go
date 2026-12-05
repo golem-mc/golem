@@ -11,11 +11,10 @@ import (
 )
 
 var Waypoint = Command{
-	Name:   "waypoint",
-	Level:  PermLevelGamemasters,
-	Build:  waypointNode,
-	Run:    discardResult(runWaypoint),
-	Result: runWaypoint,
+	Name:  "waypoint",
+	Level: PermLevelGamemasters,
+	Build: waypointNode,
+	Run:   runWaypoint,
 }
 
 const (

@@ -5,11 +5,10 @@ import (
 )
 
 var BanList = Command{
-	Name:   "banlist",
-	Level:  PermLevelAdmins,
-	Build:  banListNode,
-	Run:    discardResult(runBanList),
-	Result: runBanList,
+	Name:  "banlist",
+	Level: PermLevelAdmins,
+	Build: banListNode,
+	Run:   runBanList,
 }
 
 func banListNode() *Node {

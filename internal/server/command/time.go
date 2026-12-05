@@ -9,11 +9,10 @@ import (
 )
 
 var Time = Command{
-	Name:   "time",
-	Level:  PermLevelGamemasters,
-	Build:  timeNode,
-	Run:    discardResult(runTime),
-	Result: runTime,
+	Name:  "time",
+	Level: PermLevelGamemasters,
+	Build: timeNode,
+	Run:   runTime,
 }
 
 const (
@@ -176,7 +175,6 @@ func timeNode() *Node {
 
 func runTime(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete time command")
 		return 0, nil
 	}
 	if args[0] == "of" {
@@ -208,14 +206,12 @@ func timeCommand(src Source, input string, args []string, clock string) (int32, 
 	case "rate":
 		return timeRate(src, args[1:], clock)
 	default:
-		src.Debug("unknown time subcommand", "sub", args[0])
 		return 0, nil
 	}
 }
 
 func timeSet(src Source, args []string, clock string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete time set")
 		return 0, nil
 	}
 
@@ -243,12 +239,10 @@ func timeSet(src Source, args []string, clock string) (int32, error) {
 
 func timeAdd(src Source, args []string, clock string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete time add")
 		return 0, nil
 	}
 	ticks, ok := ParseTimeArg(args[0])
 	if !ok {
-		src.Debug("invalid time argument", "arg", args[0])
 		return 0, nil
 	}
 	src.AddClockTime(clock, ticks)
@@ -258,7 +252,6 @@ func timeAdd(src Source, args []string, clock string) (int32, error) {
 
 func timeQuery(src Source, args []string, clock string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete time query")
 		return 0, nil
 	}
 
@@ -277,19 +270,16 @@ func timeQuery(src Source, args []string, clock string) (int32, error) {
 func timeQueryTimeline(src Source, args []string, clock string) (int32, error) {
 	name, ok := parseResourceLocation(args[0])
 	if !ok {
-		src.Debug("timeline name is not a resource location", "name", args[0])
 		return 0, nil
 	}
 	repetition := len(args) > 1 && args[1] == "repetition"
 
 	t, ok := timelines[name]
 	if !ok {
-		src.Debug("timeline the registry has but this server does not", "timeline", name)
 		return 0, nil
 	}
 	_, total, ok := src.ClockTime(clock)
 	if !ok {
-		src.Debug("clock this server keeps no state for", "clock", clock)
 		return 0, nil
 	}
 	if t.clock != clock {
@@ -330,12 +320,10 @@ func timeResume(src Source, clock string) (int32, error) {
 
 func timeRate(src Source, args []string, clock string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete time rate")
 		return 0, nil
 	}
 	rate, err := strconv.ParseFloat(args[0], 32)
 	if err != nil {
-		src.Debug("invalid rate", "arg", args[0])
 		return 0, nil
 	}
 	if !src.SetClockRate(clock, float32(rate)) {
@@ -346,12 +334,10 @@ func timeRate(src Source, args []string, clock string) (int32, error) {
 
 func timeOf(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete time of")
 		return 0, nil
 	}
 	clock, ok := parseResourceLocation(args[0])
 	if !ok {
-		src.Debug("clock is not a resource location", "clock", args[0])
 		return 0, nil
 	}
 	return timeCommand(src, input, args[1:], clock)

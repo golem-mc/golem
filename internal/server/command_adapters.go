@@ -17,8 +17,6 @@ import (
 
 func (c *client) Name() string { return c.player.Name }
 
-func (c *client) Debug(msg string, args ...any) { c.log.Debug(msg, args...) }
-
 func (c *client) Info(msg string, args ...any) { c.log.Info(msg, args...) }
 
 func (c *client) Feedback(key string, with ...protocol.Text) error {

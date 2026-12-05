@@ -14,11 +14,10 @@ const (
 )
 
 var Title = Command{
-	Name:   "title",
-	Level:  PermLevelGamemasters,
-	Build:  titleNode,
-	Run:    discardResult(runTitle),
-	Result: runTitle,
+	Name:  "title",
+	Level: PermLevelGamemasters,
+	Build: titleNode,
+	Run:   runTitle,
 }
 
 func titleNode() *Node {
@@ -65,13 +64,11 @@ func titleFeedback(src Source, key string, targets []Target) (int32, error) {
 
 func runTitle(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
-		src.Debug("incomplete title command")
 		return 0, nil
 	}
 	word, span := selectorWordIn(input, args, 0)
 	rest := args[span:]
 	if len(rest) == 0 {
-		src.Debug("incomplete title command")
 		return 0, nil
 	}
 	var component nbt.Tag
@@ -99,7 +96,6 @@ func runTitle(src Source, input string, args []string) (int32, error) {
 		return titleFeedback(src, "commands.title.reset", targets)
 	case "times":
 		if len(rest) != 4 {
-			src.Debug("incomplete title times command")
 			return 0, nil
 		}
 		var fade [3]int32

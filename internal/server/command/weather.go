@@ -6,11 +6,10 @@ import (
 )
 
 var Weather = Command{
-	Name:   "weather",
-	Level:  PermLevelGamemasters,
-	Build:  weatherNode,
-	Run:    discardResult(runWeather),
-	Result: runWeather,
+	Name:  "weather",
+	Level: PermLevelGamemasters,
+	Build: weatherNode,
+	Run:   runWeather,
 }
 
 const (
@@ -48,7 +47,6 @@ func weatherNode() *Node {
 
 func runWeather(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete weather command")
 		return 0, nil
 	}
 	kind := args[0]
@@ -57,7 +55,6 @@ func runWeather(src Source, input string, args []string) (int32, error) {
 	if len(args) > 1 {
 		ticks, ok := ParseTimeArg(args[1])
 		if !ok {
-			src.Debug("invalid weather duration", "duration", args[1])
 			return 0, nil
 		}
 		duration = int32(ticks)
@@ -83,7 +80,6 @@ func runWeather(src Source, input string, args []string) (int32, error) {
 		t := orRoll(world.ThunderDuration)
 		src.SetWeather(true, true, t, t, 0)
 	default:
-		src.Debug("unknown weather", "weather", kind)
 		return 0, nil
 	}
 	if err := feedbackToAdmins(src, key); err != nil {

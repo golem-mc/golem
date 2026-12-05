@@ -7,11 +7,10 @@ import (
 )
 
 var PardonIP = Command{
-	Name:   "pardon-ip",
-	Level:  PermLevelAdmins,
-	Build:  pardonIPNode,
-	Run:    discardResult(runPardonIP),
-	Result: runPardonIP,
+	Name:  "pardon-ip",
+	Level: PermLevelAdmins,
+	Build: pardonIPNode,
+	Run:   runPardonIP,
 }
 
 func pardonIPNode() *Node {
@@ -41,7 +40,6 @@ func pardonIPNode() *Node {
 
 func runPardonIP(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
-		src.Debug("incomplete pardon-ip command")
 		return 0, nil
 	}
 	target := args[0]

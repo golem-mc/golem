@@ -7,11 +7,10 @@ import (
 )
 
 var Tag = Command{
-	Name:   "tag",
-	Level:  PermLevelGamemasters,
-	Build:  tagNode,
-	Run:    discardResult(runTag),
-	Result: runTag,
+	Name:  "tag",
+	Level: PermLevelGamemasters,
+	Build: tagNode,
+	Run:   runTag,
 }
 
 const (
