@@ -359,8 +359,12 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	if bullet && hit == nil && !blockHit {
 		t.bulletMoved(w, bulletTarget)
 	}
-	t.Yaw = lerpRotation(t.Yaw, arrowTargetYaw(t.VX, t.VZ))
-	t.Pitch = lerpRotation(t.Pitch, arrowTargetPitch(t.VY, t.VX, t.VZ))
+	if t.Kind.IsFireball() || t.Kind.IsWindCharge() {
+		rotateTowardsMovement(&t.Yaw, &t.Pitch, t.VX, t.VY, t.VZ)
+	} else {
+		t.Yaw = lerpRotation(t.Yaw, arrowTargetYaw(t.VX, t.VZ))
+		t.Pitch = lerpRotation(t.Pitch, arrowTargetPitch(t.VY, t.VX, t.VZ))
+	}
 
 	moves := [1]bodyMove{{fx: fromX, fy: fromY, fz: fromZ, tx: t.X, ty: t.Y, tz: t.Z}}
 	snow, inLava := false, false
