@@ -153,11 +153,19 @@ type MobPathScratch struct {
 
 // Unlike vanilla, the range is Chebyshev and an unstandable start cannot reach the target.
 func (p *MobPathScratch) findPath(w World, f footprint, from, to Waypoint, maxRange, reachRange int32) ([]Waypoint, bool) {
-	distance := manhattan(from, to)
+	path, reached := p.findPathToAny(w, f, from, []Waypoint{to}, maxRange, reachRange)
+	return path, reached >= 0
+}
+
+func (p *MobPathScratch) findPathToAny(w World, f footprint, from Waypoint, targets []Waypoint, maxRange, reachRange int32) ([]Waypoint, int) {
+	var distance int32
+	for _, to := range targets {
+		distance = max(distance, manhattan(from, to))
+	}
 	if p == nil {
 		s := getPathScratch(distance)
 		defer s.release()
-		return s.search(w, f, from, to, maxRange, reachRange)
+		return s.search(w, f, from, targets, maxRange, reachRange)
 	}
 	p.calls++
 	slot := &p.normal
@@ -178,7 +186,7 @@ func (p *MobPathScratch) findPath(w World, f footprint, from, to Waypoint, maxRa
 		}
 		s.reset()
 	}()
-	return s.search(w, f, from, to, maxRange, reachRange)
+	return s.search(w, f, from, targets, maxRange, reachRange)
 }
 
 func newPathScratch(tiny bool) *pathScratch {

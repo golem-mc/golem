@@ -299,8 +299,9 @@ func (m *Mob) acquirePoi(t *tickView, a *poiAcquire, match func(rules.POIKind) b
 		picks = append(picks, p)
 	}
 	picks = slices.DeleteFunc(picks, func(p Waypoint) bool { return !valid(p) })
-	for _, p := range picks {
-		if m.pathReaches(t.w, p, reach) {
+	if len(picks) > 0 {
+		if i := m.pathReachesAny(t.w, picks, reach); i >= 0 {
+			p := picks[i]
 			*dst = &GlobalPos{Dim: m.Village.Dimension(), X: p.X, Y: p.Y, Z: p.Z}
 			if happy {
 				t.events = append(t.events, MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusVillagerHappy})
@@ -322,8 +323,11 @@ func (m *Mob) acquirePoi(t *tickView, a *poiAcquire, match func(rules.POIKind) b
 }
 
 func (m *Mob) pathReaches(w World, p Waypoint, reach int32) bool {
-	foot := m.pathFootprint(w)
-	_, reached := m.tickPaths.findPath(w, foot, m.cell(), p, int32(m.maxPathLength()), reach)
+	return m.pathReachesAny(w, []Waypoint{p}, reach) >= 0
+}
+
+func (m *Mob) pathReachesAny(w World, targets []Waypoint, reach int32) int {
+	_, reached := m.tickPaths.findPathToAny(w, m.pathFootprint(w), m.cell(), targets, int32(m.maxPathLength()), reach)
 	return reached
 }
 

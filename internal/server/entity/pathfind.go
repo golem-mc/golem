@@ -672,7 +672,7 @@ func (m *Mob) maxPathLength() float64 {
 }
 
 // The caller must pass empty scratch space.
-func (s *pathScratch) search(w World, f footprint, from, to Waypoint, maxRange, reachRange int32) ([]Waypoint, bool) {
+func (s *pathScratch) search(w World, f footprint, from Waypoint, targets []Waypoint, maxRange, reachRange int32) ([]Waypoint, int) {
 	limit := max(maxRange, 16) * 16
 	if !s.tiny {
 		s.blocks.World = w
@@ -685,10 +685,10 @@ func (s *pathScratch) search(w World, f footprint, from, to Waypoint, maxRange, 
 	}
 	s.visit(from, from, 0)
 	open := &s.open
-	open.push(openCell{cell: from, price: f.remaining(from, to)})
+	open.push(openCell{cell: from, price: f.nearestRemaining(from, targets)})
 	var counter int
 	startStandable := evaluator.traversable(from)
-	best, bestAway := from, distanceTo(from, to)
+	best, bestAway := from, nearestDistance(from, targets)
 	if !startStandable {
 		bestAway = math.Inf(1)
 	}
@@ -698,8 +698,12 @@ func (s *pathScratch) search(w World, f footprint, from, to Waypoint, maxRange, 
 			break
 		}
 		node := open.pop().cell
-		if (node != from || startStandable) && manhattan(node, to) <= reachRange {
-			return s.reconstruct(from, best), true
+		if node != from || startStandable {
+			for i, to := range targets {
+				if manhattan(node, to) <= reachRange {
+					return s.reconstruct(from, best), i
+				}
+			}
 		}
 		columnBlocked := false
 		walked, _ := s.cost(node)
@@ -736,14 +740,14 @@ func (s *pathScratch) search(w World, f footprint, from, to Waypoint, maxRange, 
 			if !s.visit(next, node, price) {
 				continue
 			}
-			if away := distanceTo(next, to); away < bestAway {
+			if away := nearestDistance(next, targets); away < bestAway {
 				best, bestAway = next, away
 			}
 			counter++
-			open.push(openCell{cell: next, price: price + f.remaining(next, to), order: counter})
+			open.push(openCell{cell: next, price: price + f.nearestRemaining(next, targets), order: counter})
 		}
 	}
-	return s.reconstruct(from, best), false
+	return s.reconstruct(from, best), -1
 }
 
 func (s *pathScratch) reconstruct(from, end Waypoint) []Waypoint {
@@ -792,6 +796,22 @@ func (f *footprint) remaining(from, to Waypoint) float64 {
 		to.Y = from.Y
 	}
 	return remaining(from, to)
+}
+
+func (f *footprint) nearestRemaining(from Waypoint, targets []Waypoint) float64 {
+	nearest := f.remaining(from, targets[0])
+	for _, to := range targets[1:] {
+		nearest = min(nearest, f.remaining(from, to))
+	}
+	return nearest
+}
+
+func nearestDistance(from Waypoint, targets []Waypoint) float64 {
+	nearest := distanceTo(from, targets[0])
+	for _, to := range targets[1:] {
+		nearest = min(nearest, distanceTo(from, to))
+	}
+	return nearest
 }
 
 func walkableNear(w World, f footprint, x, y, z float64) (Waypoint, bool) {
