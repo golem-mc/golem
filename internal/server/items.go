@@ -238,7 +238,9 @@ var itemNeighbours = sync.Pool{New: func() any {
 }}
 
 func (s *Server) setItemSeat(it *itemEntity, x, y, z float64) {
+	was := itemSectionOf(it)
 	it.item.SetPos(x, y+entity.ItemHalfSize, z)
+	s.reorderIfSectionChanged(it, itemSectionOf(it) != was)
 	if s.itemCols != nil {
 		s.itemCols.add(it)
 	}
