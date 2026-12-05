@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestABrokenBoatDropsItsItemWithTheVehiclesCustomName: the dropped boat
-// item carries the custom_name the hull was summoned with.
-// vanilla: VehicleEntity.destroy
 func TestABrokenBoatDropsItsItemWithTheVehiclesCustomName(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := servertest.BoatPlayer(t, "survival", "Breaker", 0)

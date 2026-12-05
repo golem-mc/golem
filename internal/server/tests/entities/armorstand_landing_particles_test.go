@@ -8,15 +8,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// landingBurst is one decoded block-particle Level Particles packet.
 type landingBurst struct {
 	state   int32
 	x, y, z float64
 	count   int32
 }
 
-// standDustAfterDrop drops an armor stand from height blocks above a stone
-// floor and returns the block-particle bursts the watcher is sent.
 func standDustAfterDrop(t *testing.T, height float64) (bursts []landingBurst, stone uint16) {
 	t.Helper()
 	srv, c := servertest.BreedingPlayer(t, "creative", "Watcher", "", 0)
@@ -57,9 +54,6 @@ func standDustAfterDrop(t *testing.T, height float64) (bursts []landingBurst, st
 	return bursts, stone
 }
 
-// An armor stand that falls more than 3 blocks bursts block particles where
-// it lands; a shorter fall sends none.
-// vanilla: LivingEntity.checkFallDamage
 func TestAnArmorStandBurstsBlockParticlesAfterALongFall(t *testing.T) {
 	t.Parallel()
 	got, stone := standDustAfterDrop(t, 6)

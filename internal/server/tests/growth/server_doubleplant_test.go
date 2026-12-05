@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The two-tall plants: a placement stands both halves, and however the
-// plant comes apart — either half broken, the ground taken from under it —
-// both halves go and exactly one item drops.
-
-// plantState looks up a half of a two-tall plant.
 func plantState(t *testing.T, name, half string) uint16 {
 	t.Helper()
 	id, ok := registry.FindState(name, map[string]string{"half": half})
@@ -24,8 +19,6 @@ func plantState(t *testing.T, name, half string) uint16 {
 	return id
 }
 
-// grassUnder lays a grass block at (x, y-1, z): the flat world's top is
-// stone, which grows no flowers.
 func grassUnder(t *testing.T, srv *server.Server, x, y, z int32) {
 	t.Helper()
 	grass, _ := registry.FindState("minecraft:grass_block", nil)
@@ -34,8 +27,6 @@ func grassUnder(t *testing.T, srv *server.Server, x, y, z int32) {
 	}
 }
 
-// standPlant stands both halves of a plant at (x, y, z) and (x, y+1, z), on
-// grass.
 func standPlant(t *testing.T, srv *server.Server, name string, x, y, z int32) {
 	t.Helper()
 	grassUnder(t, srv, x, y, z)
@@ -45,7 +36,6 @@ func standPlant(t *testing.T, srv *server.Server, name string, x, y, z int32) {
 	}
 }
 
-// expectAir checks that every listed cell is air.
 func expectAir(t *testing.T, srv *server.Server, cells ...[3]int32) {
 	t.Helper()
 	for _, p := range cells {
@@ -96,9 +86,6 @@ func TestPlacingADoublePlant(t *testing.T) {
 	}
 }
 
-// TestSurvivalBreakingEitherPeonyHalfDropsOnePeony breaks the upper half of
-// one peony and the lower half of another: each plant goes whole, and each
-// leaves one peony.
 func TestSurvivalBreakingEitherPeonyHalfDropsOnePeony(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -120,8 +107,6 @@ func TestSurvivalBreakingEitherPeonyHalfDropsOnePeony(t *testing.T) {
 	}
 }
 
-// TestPeonyPopsWhenItsGroundGoes breaks the grass under a peony: the whole
-// plant comes down and drops its one item.
 func TestPeonyPopsWhenItsGroundGoes(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
@@ -134,9 +119,6 @@ func TestPeonyPopsWhenItsGroundGoes(t *testing.T) {
 	servertest.ExpectOneDroppedItem(t, srv, "minecraft:peony")
 }
 
-// TestShearingTallGrassDropsTwoShortGrass breaks the upper half of tall
-// grass with shears: the table's two short grass, once, from the half that
-// still had its partner.
 func TestShearingTallGrassDropsTwoShortGrass(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Actor")

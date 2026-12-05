@@ -16,18 +16,14 @@ func TestPatrolSpawnerAndLongDistanceWalk(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
 	cfg.GameMode = "creative"
-	// The captain starts beyond the 32-block tracking radius of view distance two.
 	cfg.ViewDistance, cfg.SimulationDistance = 3, config.MinDistance
 	srv, c := servertest.Join(t, cfg, "Patrol", servertest.OpsListing(t, "Patrol"))
 	c.MoveToGround(0.5, 64, 0.5, true)
 	c.Settle()
 	servertest.HoldTicks(t, srv)
 	srv.SetDifficulty(2)
-	// Noon of day six: patrols stay off until the overworld clock reaches 120000.
 	c.ChatCommand("time set 126000")
 	c.Settle()
-	// Seed 9 spawns at (-29, -26); hold its ten-block spawn margin.
-	// The 200-tick walk heads east through the player's streamed chunks.
 	w := srv.OverworldWorld()
 	for x := int32(-3); x <= -2; x++ {
 		for z := int32(-3); z <= -1; z++ {
@@ -56,12 +52,9 @@ func TestPatrolSpawnerAndLongDistanceWalk(t *testing.T) {
 	c.ChatCommand("gamerule spawn_monsters false")
 	c.ChatCommand("gamerule spawn_monsters true")
 	c.Settle()
-	// An item first: the entity IDs seed the pillagers' dice, and this one
-	// sends the leader's patrol target east, through the streamed chunks.
 	srv.SpawnItemEntity(0.5, 90, 0.5, "minecraft:dirt", 1)
 	srv.PatrolSpawnerPass(9)
 	ids := srv.MobIDsOfKind("minecraft:pillager")
-	// Normal difficulty on a new world: ceil(1.5)+1.
 	if len(ids) != 3 {
 		t.Fatalf("patrol size %d, want 3", len(ids))
 	}

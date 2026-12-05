@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// tridentSpawnMetadata reads the next n ticks until a trident is spawned
-// and returns the metadata its pairing told beside the spawn: the packet
-// right after it where that is metadata about it, none otherwise.
 func tridentSpawnMetadata(t *testing.T, c *servertest.Client, srv *server.Server, n int) []tridentMetadata {
 	t.Helper()
 	var id int32

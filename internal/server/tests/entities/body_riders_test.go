@@ -21,7 +21,6 @@ func plainFeedback(lines []protocol.Text) []string {
 	return out
 }
 
-// vanilla: RideCommand.mount, Entity.rideTick, EntityType.loadPassengersRecursive
 func TestNonlivingBodyRiders(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
@@ -126,7 +125,6 @@ func TestNonlivingBodyRiders(t *testing.T) {
 	})
 }
 
-// vanilla: EntityType.loadEntityRecursive, Entity.saveAsPassenger, ServerEntity.sendChanges
 func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
 	t.Parallel()
 	cfg := livingSavedConfig()

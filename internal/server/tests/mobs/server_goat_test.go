@@ -13,7 +13,6 @@ import (
 
 const goatOp = "Herder"
 
-// goatWatch is what a client heard of one goat during a run of ticks.
 type goatWatch struct {
 	lowered, raised int
 	hurt            bool
@@ -53,10 +52,6 @@ func readGoat(t *testing.T, c *servertest.Client, goat int32, w *goatWatch, data
 	}
 }
 
-// TestAGoatPreparesAndRamsAPlayer: a goat eight blocks from a survival
-// player with no ram cooldown walks to a run-up cell, lowers its head
-// (entity event 58), charges, hurts the player and shoves them away from
-// the goat, then raises its head (59).
 func TestAGoatPreparesAndRamsAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rammed", "", 0)
@@ -89,7 +84,6 @@ func TestAGoatPreparesAndRamsAPlayer(t *testing.T) {
 	}
 }
 
-// vanilla: RamTarget.tick reads ATTACK_DAMAGE when the goat hits its target.
 func TestAGoatRamUsesAttackDamage(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -106,7 +100,6 @@ func TestAGoatRamUsesAttackDamage(t *testing.T) {
 			srv, c := servertest.BreedingPlayer(t, "survival", goatOp, "", 0, servertest.OpsListing(t, goatOp))
 			servertest.HoldTicks(t, srv)
 			srv.SetDifficulty(rules.DifficultyNormal)
-			// With the long jump on cooldown, the goat starts with a ram.
 			c.ChatCommand(`summon minecraft:goat 7.5 64 0.5 {Age:` + tc.age + `,Brain:{memories:{"minecraft:long_jump_cooling_down":{value:100000}}}}`)
 			goat := c.ExpectMobSpawn(protocol.EntityTypeGoat)
 			if tc.edit != "" {
@@ -131,7 +124,6 @@ func TestAGoatRamUsesAttackDamage(t *testing.T) {
 	}
 }
 
-// vanilla: RamTarget.tick
 func TestAGoatRamUsesWeaponEnchantmentsAfterDamage(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"survival", "creative"} {
@@ -140,7 +132,6 @@ func TestAGoatRamUsesWeaponEnchantmentsAfterDamage(t *testing.T) {
 			servertest.HoldTicks(t, srv)
 			srv.SetDifficulty(rules.DifficultyNormal)
 
-			// A creative observer leaves the pig as the only target.
 			var pig servertest.SpawnedMob
 			if mode == "creative" {
 				c.ChatCommand("summon minecraft:pig 0.5 64 0.5 {NoAI:1b}")
@@ -187,10 +178,6 @@ func TestAGoatRamUsesWeaponEnchantmentsAfterDamage(t *testing.T) {
 	}
 }
 
-// TestAGoatRammingABlockDropsAHorn: a goat that charges where its target
-// stood and meets a log snaps a horn off (the item with an instrument
-// of its tag), plays the impact and horn-break sounds, and loses the horn
-// from its metadata.
 func TestAGoatRammingABlockDropsAHorn(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -221,8 +208,6 @@ func TestAGoatRammingABlockDropsAHorn(t *testing.T) {
 			if w.sounds[tc.prepare] == 0 {
 				t.Fatalf("the goat never prepared a ram; sounds %v", w.sounds)
 			}
-			// The charge is on: the player steps out of the way, so the goat
-			// runs on into the log behind where they stood.
 			c.MoveTo(0.5, 64, 6.5, 0, 0)
 			c.Settle()
 			dropped := false
@@ -244,7 +229,6 @@ func TestAGoatRammingABlockDropsAHorn(t *testing.T) {
 			if stack.ItemID != horn {
 				t.Fatalf("the drop is item %d, want the goat horn %d", stack.ItemID, horn)
 			}
-			// vanilla: ItemEntity's default pickup delay, 0
 			for _, it := range srv.ItemsInDimension("minecraft:overworld") {
 				if it.Stack.ItemID == horn && it.PickupDelay != 0 {
 					t.Errorf("the dropped horn has pickup delay %d, want 0", it.PickupDelay)
@@ -278,8 +262,6 @@ func TestAGoatRammingABlockDropsAHorn(t *testing.T) {
 	}
 }
 
-// TestMilkingAGoatFillsTheBucket: a grown goat fills the bucket and a
-// bystander hears its milk sound, the screaming goat's own.
 func TestMilkingAGoatFillsTheBucket(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

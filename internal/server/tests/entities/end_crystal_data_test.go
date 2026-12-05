@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: EndCrystal.readAdditionalSaveData
 func TestRemovingShowBottomRestoresEndCrystalBase(t *testing.T) {
 	t.Parallel()
 	const name = "Tester"

@@ -11,10 +11,6 @@ import (
 
 const spawnerCart = "minecraft:spawner_minecart"
 
-// TestASpawnerMinecartSpawnsItsMobNearAPlayerAndBreaksIntoAMinecart: the cart
-// ticks its own spawner, keeps its fields in the saved compound, and leaves a
-// plain minecart when broken.
-// vanilla: MinecartSpawner.tick, getDropItem
 func TestASpawnerMinecartSpawnsItsMobNearAPlayerAndBreaksIntoAMinecart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

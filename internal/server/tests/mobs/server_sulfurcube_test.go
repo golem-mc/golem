@@ -17,7 +17,6 @@ import (
 func TestSulfurCubeBucketReleasesWithoutWaterAndAwardsUsed(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
-	// The player's dry ledge, away from the pond, keeps this a fluid-free release.
 	c.MoveTo(playerX, 64, playerZ, 0, 90)
 	c.Settle()
 	bucketID := servertest.MustItemID(t, "minecraft:sulfur_cube_bucket")
@@ -54,7 +53,6 @@ func TestSulfurCubeBucketReleasesWithoutWaterAndAwardsUsed(t *testing.T) {
 	}
 	empty := servertest.MustItemID(t, "minecraft:bucket")
 	srv.GiveSlot("Striker", player.HotbarSlot, protocol.ItemStack{ItemID: empty, Count: 1})
-	// Bucketable pickup consumes no item-use statistic, unlike BucketItem.use.
 	c.UseOn(id)
 	c.Settle()
 	held := srv.InventorySlot("Striker", player.HotbarSlot)
@@ -97,7 +95,6 @@ func TestSulfurCubeBucketReleasesWithoutWaterAndAwardsUsed(t *testing.T) {
 	}
 }
 
-// sulfurExplosionFixture uses only flat chunks around the player, without a pond.
 func sulfurExplosionFixture(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	cfg := servertest.MobTestConfig()
@@ -126,8 +123,6 @@ func TestExplosiveSulfurCubeFuseAndFlintAndSteel(t *testing.T) {
 			victim := srv.SpawnMob("minecraft:cow", playerX+3, 64, playerZ)
 			srv.SetMobNoAI(victim)
 			before, _ := srv.MobHealth(victim)
-			// Dirt immediately beneath the blast proves block destruction independently
-			// of entity damage, without an enclosure shielding the victim.
 			dirt := registry.MustState("minecraft:dirt", nil)
 			if !srv.SetBlock(9, 63, -3, dirt) {
 				t.Fatal("blast floor not loaded")
@@ -208,7 +203,6 @@ func TestExplosiveSulfurCubeFireExplosionAndPowerPriming(t *testing.T) {
 			} else if fuse != 120 {
 				t.Fatalf("%s fuse = %d, want 120", trigger, fuse)
 			}
-			// Power primes during the first tick; damage primes before that tick.
 			remaining := int(fuse) - 1
 			if trigger == "power" {
 				remaining++
@@ -225,7 +219,6 @@ func TestExplosiveSulfurCubeFireExplosionAndPowerPriming(t *testing.T) {
 	}
 }
 
-// vanilla: SulfurCube.getSplitCount, AbstractCubeMob.remove
 func TestSulfurCubeSplitsOnlyWhenUnprimed(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -263,7 +256,6 @@ func TestSulfurCubeSplitsOnlyWhenUnprimed(t *testing.T) {
 	}
 }
 
-// sulfurCubeWith spawns an adult cube beside the player and feeds it one item.
 func sulfurCubeWith(t *testing.T, srv *server.Server, c *servertest.Client, item string) int32 {
 	t.Helper()
 	id := srv.SpawnMob("minecraft:sulfur_cube", playerX+1, 64, playerZ)
@@ -333,10 +325,6 @@ func TestHotSulfurCubeBurnsAPlayerItPushes(t *testing.T) {
 	}
 }
 
-// TestFilledSulfurCubeKnockbackPitchAndDamageCommand checks that a filled
-// sulfur cube bends knockback by the attacker's pitch on melee hits and by the
-// causing entity's eye and look on /damage ... by <entity>.
-// vanilla: SulfurCube.knockback, DamageCommand.damage
 func TestFilledSulfurCubeKnockbackPitchAndDamageCommand(t *testing.T) {
 	t.Parallel()
 
@@ -351,7 +339,6 @@ func TestFilledSulfurCubeKnockbackPitchAndDamageCommand(t *testing.T) {
 		if len(ids) != 1 {
 			t.Fatalf("expected 1 sulfur cube, got %d", len(ids))
 		}
-		// Let the bare-hand attack cooldown reach full strength (1.0 damage).
 		servertest.RunTicks(t, srv, 10)
 		c.Attack(ids[0])
 		c.Settle()

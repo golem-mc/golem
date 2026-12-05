@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// eggPitches winds the hen's countdown for n eggs and returns the pitch of
-// each egg sound the client hears.
 func eggPitches(t *testing.T, c *servertest.Client, hen func(), n int) []float32 {
 	t.Helper()
 	var pitches []float32
@@ -26,7 +24,6 @@ func eggPitches(t *testing.T, c *servertest.Client, hen func(), n int) []float32
 	return pitches
 }
 
-// TestAHensEggSoundVariesInPitch checks Chicken.aiStep's pitch roll.
 func TestAHensEggSoundVariesInPitch(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())

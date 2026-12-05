@@ -12,14 +12,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// cushionColorIndex is the cushion's DATA_COLOR, after Entity's eight
-// fields. vanilla: Cushion.DATA_COLOR
 const cushionColorIndex = 8
 
 var cushionType = int32(registry.EntityTypeCushion)
 
-// joinCushionPlacer joins a survival player two blocks south of a stone at
-// (3, 63, 3), holding n red cushions.
 func joinCushionPlacer(t *testing.T, n int32, setup ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -32,16 +28,12 @@ func joinCushionPlacer(t *testing.T, n int32, setup ...func(*server.Server)) (*s
 	return srv, c
 }
 
-// placeRedCushion clicks the stone's top as a client does, the cursor on
-// the face, and returns the cushion's spawn.
 func placeRedCushion(c *servertest.Client) servertest.CapturedEntity {
 	c.T.Helper()
 	c.PlaceBlockAt(3, 63, 3, protocol.FaceTop, 1)
 	return c.AwaitSpawn(cushionType)
 }
 
-// awaitRedCushionDrop waits for the one red cushion item a broken cushion
-// lays.
 func awaitRedCushionDrop(t *testing.T, srv *server.Server, ticks int) {
 	t.Helper()
 	var items []server.TestItem
@@ -54,9 +46,6 @@ func awaitRedCushionDrop(t *testing.T, srv *server.Server, ticks int) {
 	}
 }
 
-// TestAPunchedCushionDropsItsItem attacks a placed cushion in survival: it
-// is removed and lays one red cushion.
-// vanilla: BlockAttachedEntity.skipAttackInteraction, Cushion.dropItem
 func TestAPunchedCushionDropsItsItem(t *testing.T) {
 	t.Parallel()
 	srv, c := joinCushionPlacer(t, 1)
@@ -67,13 +56,6 @@ func TestAPunchedCushionDropsItsItem(t *testing.T) {
 	awaitRedCushionDrop(t, srv, 20)
 }
 
-// TestACushionFallsWithTheBlockUnderIt removes the stone a cushion rests
-// on: the survives poll, on the 101st tick of the cushion's life, breaks it
-// and lays its item. The loop is held from before the placement: on a free
-// loop the placement can land after the tick's cushion pass, and the poll
-// then falls on the last tick end a 101-tick wait counts, so one tick of
-// skew fails it.
-// vanilla: BlockAttachedEntity.tick, Cushion.wouldSurviveAt
 func TestACushionFallsWithTheBlockUnderIt(t *testing.T) {
 	t.Parallel()
 	srv, c := joinCushionPlacer(t, 1)
@@ -94,16 +76,11 @@ func TestACushionFallsWithTheBlockUnderIt(t *testing.T) {
 	awaitRedCushionDrop(t, srv, 1)
 }
 
-// TestAnArrowBreaksACushion shoots a plain arrow into a placed cushion
-// along the stone's top: the cushion is removed, lays one red cushion and
-// the shaft is spent.
-// vanilla: Cushion.hurtServer, BlockAttachedEntity.hurtServer
 func TestAnArrowBreaksACushion(t *testing.T) {
 	t.Parallel()
 	srv, c := joinCushionPlacer(t, 1)
 	placeRedCushion(c)
 
-	// Cross the north face at z=3 instead of ending the first tick on it.
 	if id := srv.ShootArrow(3.5, 64.15, 1.75, 0, 0, 1.5); id == 0 {
 		t.Fatal("the arrow never flew")
 	}
@@ -114,8 +91,6 @@ func TestAnArrowBreaksACushion(t *testing.T) {
 	}
 }
 
-// useCushion right-clicks the cushion with the main hand, the sneak key
-// held or not.
 func useCushion(c *servertest.Client, id int32, sneaking bool) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayInteractIn, func(b *protocol.Buffer) {
@@ -126,7 +101,6 @@ func useCushion(c *servertest.Client, id int32, sneaking bool) {
 	})
 }
 
-// awaitSeatY waits for the named player's feet to reach y.
 func awaitSeatY(t *testing.T, srv *server.Server, name string, y float64) {
 	t.Helper()
 	servertest.UntilTicks(t, srv, 20, "the player's feet at the seat", func() bool {
@@ -134,13 +108,6 @@ func awaitSeatY(t *testing.T, srv *server.Server, name string, y float64) {
 	})
 }
 
-// TestAPlayerSitsOnACushion has one player sit on a placed cushion and get
-// up again, while a second watches: a sneaking click seats nobody, a plain
-// one seats the player 0.35 below the cushion's feet with the sit sound, the
-// second player's click on the occupied cushion is refused, a sneak stands
-// the sitter on the cushion's top with the get-up sound, /ride seats them
-// again and the second player's blow breaks the cushion from under them.
-// vanilla: Cushion.interact, Cushion.removePassenger, LivingEntity.dismountVehicle
 func TestAPlayerSitsOnACushion(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -193,11 +160,6 @@ func TestAPlayerSitsOnACushion(t *testing.T) {
 	awaitSeatY(t, srv, "Sitter", 64)
 }
 
-// TestAPlayerLeavingSeatedTakesTheCushion has a player sit on a cushion and
-// leave: the cushion leaves the world with them, without its drop, their
-// file carries it as RootVehicle, and the next join seats them on it again.
-// vanilla: ServerPlayer.saveParentVehicle, PlayerList.remove,
-// ServerPlayer.loadAndSpawnParentVehicle
 func TestAPlayerLeavingSeatedTakesTheCushion(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

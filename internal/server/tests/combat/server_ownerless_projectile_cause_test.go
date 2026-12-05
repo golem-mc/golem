@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAnOwnerlessProjectileIsBothSourceIDsOfTheDamageEventOnAMob checks that
-// a cow hurt by an arrow or trident with no shooter is told the projectile
-// as the cause and as the direct entity.
-// vanilla: AbstractArrow.onHitEntity, ThrownTrident.onHitEntity
 func TestAnOwnerlessProjectileIsBothSourceIDsOfTheDamageEventOnAMob(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

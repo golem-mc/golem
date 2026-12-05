@@ -11,13 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// Status effects on the mob hurt path: Resistance scales a sword blow, Fire
-// Resistance drops fire damage.
-
-// TestResistanceScalesAMobsSwing is the weaker case of the same: at the
-// first level vanilla's Resistance leaves four fifths of the blow, so the
-// sword's whole force lands as that share.
-// vanilla: LivingEntity.getDamageAfterMagicAbsorb
 func TestResistanceScalesAMobsSwing(t *testing.T) {
 	t.Parallel()
 	srv, c, attacker := servertest.JoinAs(t, servertest.CombatTestConfig(), "Duelist", servertest.OpsListing(t, "Duelist"))
@@ -38,16 +31,11 @@ func TestResistanceScalesAMobsSwing(t *testing.T) {
 	}
 }
 
-// burnTwoCows plants a cow under Fire Resistance and a plain one beside it,
-// sets both alight the same way, and returns their entity IDs and the health
-// metadata each told over the ticks asked for.
 func burnTwoCows(t *testing.T, c *servertest.Client, srv *server.Server, setFire func(resistant, plain int32), ticks int) (resistant, plain int32, healths map[int32][]float32) {
 	t.Helper()
 	resistant = srv.SpawnMob("minecraft:cow", 4.5, 64, 0.5)
 	c.ExpectMobSpawn(protocol.EntityTypeCow)
 	srv.SetMobNoAI(resistant)
-	// The effect is given while this is the only cow, so the selector cannot
-	// reach the plain one planted next.
 	c.Give("effect give @e[type=minecraft:cow] minecraft:fire_resistance 999 0", resistant)
 	plain = srv.SpawnMob("minecraft:cow", 12.5, 64, 0.5)
 	c.ExpectMobSpawn(protocol.EntityTypeCow)
@@ -72,12 +60,6 @@ func burnTwoCows(t *testing.T, c *servertest.Client, srv *server.Server, setFire
 	return resistant, plain, healths
 }
 
-// TestFireResistanceSavesABurningMob burns two cows side by side, one under
-// Fire Resistance, and holds that the burning bites only the plain one: the
-// resistant body takes none of the on_fire ticks, so no health is told of it
-// at all, while the plain cow loses the hearts the bites inside the ticks
-// come to.
-// vanilla: LivingEntity.hurtServer, LivingEntity.baseTick
 func TestFireResistanceSavesABurningMob(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Arsonist", servertest.OpsListing(t, "Arsonist"))

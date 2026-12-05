@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: AbstractArrow.findHitEntities, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestAnArrowHitsAMobOverhangingTheNextChunk(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"), func(s *server.Server) {
@@ -24,8 +23,6 @@ func TestAnArrowHitsAMobOverhangingTheNextChunk(t *testing.T) {
 	c.ChatCommand(`tp @e[tag=arrow_target,limit=1] 16.5 64 4.5`)
 	servertest.AwaitSystemChatSaying(t, c, "commands.teleport.success.location.single")
 
-	// The query ends at x=15.75. The padding reaches the chunk holding
-	// the cow's feet, and its expanded hitbox reaches the arrow at x=14.5.
 	srv.ShootArrow(14.5, 65, 0.5, 0, 0, 3)
 	ids := srv.MobIDsOfKind("minecraft:cow")
 	if len(ids) != 1 {
@@ -38,7 +35,6 @@ func TestAnArrowHitsAMobOverhangingTheNextChunk(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractArrow.findHitEntities, Level.getEntities
 func TestAnArrowHitsADragonPartOutsideItsParentsChunkSearch(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"), func(s *server.Server) {
@@ -54,8 +50,6 @@ func TestAnArrowHitsADragonPartOutsideItsParentsChunkSearch(t *testing.T) {
 		t.Fatalf("dragons = %v, want the summoned dragon", ids)
 	}
 
-	// The left wing crosses x=12.25. Even with the padding, the query
-	// ends at x=15.5 and cannot see the chunk holding the parent.
 	owner := servertest.UuidWords(protocol.OfflineUUID("Watcher"))
 	c.ChatCommand(fmt.Sprintf(`summon arrow 12.25 131 3.5 {Motion:[0d,0d,4d],Owner:[I;%d,%d,%d,%d]}`, owner[0], owner[1], owner[2], owner[3]))
 	servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
@@ -66,7 +60,6 @@ func TestAnArrowHitsADragonPartOutsideItsParentsChunkSearch(t *testing.T) {
 	}
 }
 
-// vanilla: ThrownTrident.tick
 func TestLoyalTridentsFindAMobOwnerInADistantChunk(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"), func(s *server.Server) {

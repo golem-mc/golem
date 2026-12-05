@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Entity.updateFluidInteraction, Entity.doWaterSplashEffect
 func TestProjectilesEnteringWaterSplash(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"returning trident", "firework", "eye of ender"} {
@@ -18,7 +17,6 @@ func TestProjectilesEnteringWaterSplash(t *testing.T) {
 			servertest.HoldTicks(t, srv)
 			switch kind {
 			case "returning trident":
-				// A spent trident returns through the basin's wall toward its owner.
 				words := servertest.OfflineUUIDWords("Swimmer")
 				srv.RunLine(fmt.Sprintf(`summon minecraft:trident 8.5 140 4.5 {DealtDamage:1b,Owner:[I;%d,%d,%d,%d],item:{id:"minecraft:trident",count:1,components:{"minecraft:enchantments":{"minecraft:loyalty":3}}}}`, int32(words[0]), int32(words[1]), int32(words[2]), int32(words[3])))
 			case "firework":

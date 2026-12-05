@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestFangsBiteHurtsMobsOnBothSidesOfAChunkBorderAndSparesAllies: fangs on a
-// chunk border hurt the mobs filed on either side in herd order, and spare a
-// pig beside the bite, the owner standing in it and a vex whose summoner
-// stands outside the sections the bite searches.
-// vanilla: EvokerFangs.dealDamageTo, Evoker.considersEntityAsAlly
 func TestFangsBiteHurtsMobsOnBothSidesOfAChunkBorderAndSparesAllies(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -22,10 +17,8 @@ func TestFangsBiteHurtsMobsOnBothSidesOfAChunkBorderAndSparesAllies(t *testing.T
 	servertest.HoldTicks(t, srv)
 
 	owner := srv.SpawnMob("minecraft:evoker", 16, 64, 0.5)
-	// East spawns first, so herd order differs from chunk order.
 	east := srv.SpawnMob("minecraft:pig", 16.3, 64, 0.5)
 	west := srv.SpawnMob("minecraft:pig", 15.7, 64, 0.5)
-	// In a queried chunk but beyond the bite.
 	near := srv.SpawnMob("minecraft:pig", 16, 64, 4.5)
 	distant := srv.SpawnMob("minecraft:evoker", -16.5, 64, 0.5)
 	allyVex := srv.SpawnMob("minecraft:vex", 16, 64, 0.5)

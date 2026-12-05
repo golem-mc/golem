@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// awaitBoatCargoTitle waits for the chest boat's 9x3 window and returns its title.
 func awaitBoatCargoTitle(t *testing.T, srv *server.Server, c *servertest.Client) (protocol.Text, bool) {
 	t.Helper()
 	var title protocol.Text
@@ -35,7 +34,6 @@ func awaitBoatCargoTitle(t *testing.T, srv *server.Server, c *servertest.Client)
 	return title, opened
 }
 
-// vanilla: AbstractChestBoat.openCustomInventoryScreen, interact
 func TestOpeningChestBoatCargoEmitsContainerOpen(t *testing.T) {
 	t.Parallel()
 	for _, riding := range []bool{false, true} {
@@ -84,9 +82,6 @@ func TestOpeningChestBoatCargoEmitsContainerOpen(t *testing.T) {
 	}
 }
 
-// TestASpectatorOpensAChestBoatsCargo: a spectator's click on a chest boat
-// opens its menu, and boards nothing.
-// vanilla: Player.interactOn
 func TestASpectatorOpensAChestBoatsCargo(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.BoatPlayer(t, "spectator", "Ghost", 0)

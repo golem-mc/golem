@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestAnInvalidMoveDisconnectsItsSender sends each move packet with a value
-// vanilla refuses and checks the sender is dropped with the right message: a
-// NaN position or a non-finite rotation for a player, the vehicle's own
-// message for a vehicle. vanilla:
-// ServerGamePacketListenerImpl.containsInvalidValues
 func TestAnInvalidMoveDisconnectsItsSender(t *testing.T) {
 	t.Parallel()
 
@@ -81,9 +76,6 @@ func TestAnInvalidMoveDisconnectsItsSender(t *testing.T) {
 	}
 }
 
-// TestAnAcceptTeleportWithNothingPendingDisconnects checks that a confirm
-// carrying the latest ID, sent after the reader already accepted it, kicks.
-// vanilla: ServerGamePacketListenerImpl.handleAcceptTeleportPacket
 func TestAnAcceptTeleportWithNothingPendingDisconnects(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

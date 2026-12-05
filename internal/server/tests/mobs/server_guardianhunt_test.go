@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// layLake floods the lake the wandering guardian tests swim in.
 func layLake(t *testing.T, srv *server.Server) {
 	t.Helper()
 	water := registry.MustState("minecraft:water", map[string]string{"level": "0"})
@@ -24,11 +23,6 @@ func layLake(t *testing.T, srv *server.Server) {
 	}
 }
 
-// TestAGuardianHuntsASquidWithItsBeam: with no player to hunt, a guardian
-// takes the squid in the lake as its target, tells the client so, and the
-// beam's 1 magic damage and the 5 left of its blow of 6 take the squid from
-// 10 to 4.
-// vanilla: Guardian.GuardianAttackSelector, GuardianAttackGoal.tick
 func TestAGuardianHuntsASquidWithItsBeam(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := guardianTests(t, rules.DifficultyNormal)

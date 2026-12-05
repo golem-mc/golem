@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// Mobs on a camel sit by their own index, and an animal sits 0.2 further
-// along when the camel carries two, all scaled by the camel's scale.
-// vanilla: Camel.getPassengerAttachmentPoint
 func TestCamelMobPassengerSeats(t *testing.T) {
 	t.Parallel()
 	const floor, camelZ = 64, 12.5
@@ -55,9 +52,6 @@ func TestCamelMobPassengerSeats(t *testing.T) {
 
 func ftoa(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
 
-// Two mobs on a happy ghast sit at its first two seats: ahead, then to the
-// side.
-// vanilla: Entity.positionRider, EntityTypes.HAPPY_GHAST passengerAttachments
 func TestHappyGhastMobPassengerSeats(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()

@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The guardian tests reuse the squid tests' pond with the loop stopped, so
-// the guardian lives only the ticks the test runs. The player is the striker
-// of the squid fixture, standing on the ledge at the pond's north end.
-
 const (
 	guardianPlayer = "Striker"
 	lakeXLo        = -12
@@ -21,8 +17,6 @@ const (
 	lakeZLo        = -40
 )
 
-// guardianTests is squidTests with the difficulty given, returning the
-// player's entity ID.
 func guardianTests(t *testing.T, difficulty uint8) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	cfg := servertest.SpawningTestConfig()
@@ -49,8 +43,6 @@ func guardianType(t *testing.T, name string) int32 {
 	return id
 }
 
-// spawnGuardian stands a guardian in the pond with the seed of its position,
-// and returns its entity ID with the spawn packet read.
 func spawnGuardian(t *testing.T, srv *server.Server, c *servertest.Client, kind string, x, y, z float64) int32 {
 	t.Helper()
 	id := srv.SpawnMob(kind, x, y, z)
@@ -62,8 +54,6 @@ func spawnGuardian(t *testing.T, srv *server.Server, c *servertest.Client, kind 
 	return id
 }
 
-// beamWatch follows one guardian's metadata and the player's health tick by
-// tick.
 type beamWatch struct {
 	id         int32
 	meta       servertest.SpawnedMob
@@ -72,7 +62,6 @@ type beamWatch struct {
 	lost       float64
 }
 
-// run ticks the mob pass until the player is first hurt or limit ticks pass.
 func (w *beamWatch) run(t *testing.T, srv *server.Server, c *servertest.Client, limit int) {
 	t.Helper()
 	w.targetedAt, w.hurtAt = -1, -1
@@ -99,12 +88,6 @@ func newBeamWatch(t *testing.T, srv *server.Server, c *servertest.Client, id int
 	return &beamWatch{id: id, meta: servertest.SpawnedMob{EntityID: id, TypeID: guardianType(t, kind)}}
 }
 
-// TestAGuardianChargesItsBeamForEightyTicks: a guardian that has the player
-// in sight tells the client whom its beam is on, and the beam's damage
-// lands exactly eighty ticks after that and not before. On normal the
-// magic hit is 1 and the guardian's own blow of 6 lands its excess of 5
-// through the window the beam opened.
-// vanilla: Guardian.GuardianAttackGoal.tick
 func TestAGuardianChargesItsBeamForEightyTicks(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := guardianTests(t, rules.DifficultyNormal)
@@ -127,7 +110,6 @@ func TestAGuardianChargesItsBeamForEightyTicks(t *testing.T) {
 	if w.lost != 6 {
 		t.Errorf("the beam and the blow cost %v health, want 6 (1 magic + 5 left of the blow)", w.lost)
 	}
-	// The hunt ends with the blow: the target is let go.
 	srv.TickMobs(2)
 	c.SettleAndCollect(func(pid int32, data []byte) {
 		if pid == protocol.IDPlayEntityMetadata && protocol.NewReader(data).ReadVarInt() == id {
@@ -139,10 +121,6 @@ func TestAGuardianChargesItsBeamForEightyTicks(t *testing.T) {
 	}
 }
 
-// TestAnElderGuardianChargesSixtyTicksAndHitsHarder: on hard the elder's beam
-// is 1 + 2 (hard) + 2 (elder) = 5, scaled by 1.5 to 7.5, and its blow of 8
-// scales to 12, so the pair costs 12 and lands after sixty ticks.
-// vanilla: ElderGuardian.getAttackDuration, GuardianAttackGoal.tick
 func TestAnElderGuardianChargesSixtyTicksAndHitsHarder(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := guardianTests(t, rules.DifficultyHard)
@@ -161,10 +139,6 @@ func TestAnElderGuardianChargesSixtyTicksAndHitsHarder(t *testing.T) {
 	}
 }
 
-// TestAnElderGuardianCursesThePlayersAroundIt: every 1200 ticks the elder
-// gives players within 50 blocks mining fatigue III for 6000 ticks and shows
-// them the apparition with game event 10; a silent elder shows it with 0.
-// vanilla: ElderGuardian.customServerAiStep
 func TestAnElderGuardianCursesThePlayersAroundIt(t *testing.T) {
 	t.Parallel()
 	for _, silent := range []bool{false, true} {
@@ -175,8 +149,6 @@ func TestAnElderGuardianCursesThePlayersAroundIt(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			srv, c, _ := guardianTests(t, rules.DifficultyNormal)
-			// A pool forty blocks from the player: out of the elder's
-			// sixteen-block follow range, inside its curse's fifty.
 			water := registry.MustState("minecraft:water", map[string]string{"level": "0"})
 			for x := int32(46); x <= 50; x++ {
 				for z := int32(-12); z <= -4; z++ {
@@ -196,8 +168,6 @@ func TestAnElderGuardianCursesThePlayersAroundIt(t *testing.T) {
 			if _, _, ok := srv.PlayerEffect(guardianPlayer, "minecraft:mining_fatigue"); ok {
 				t.Fatal("the player carries mining fatigue before the curse")
 			}
-			// The curse falls on the tick the elder's age plus its ID
-			// reaches a multiple of 1200; the spawn's own tick was the first.
 			var events []float32
 			cursedAt := -1
 			for tick := 2; tick <= 1200; tick++ {

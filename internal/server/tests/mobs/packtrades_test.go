@@ -15,15 +15,11 @@ type listedOffer struct {
 	maxUses      int32
 }
 
-// armorerOffers opens a summoned level-1 armorer with no offers, on a server
-// whose level holds the pack files given, and reads the Merchant Offers it
-// sends. Not parallel: the trade sets are process-wide.
 func armorerOffers(t *testing.T, files map[string]string) []listedOffer {
 	offers, _ := armorerOfferStacks(t, files)
 	return offers
 }
 
-// armorerOfferStacks is armorerOffers with the result stack of each offer.
 func armorerOfferStacks(t *testing.T, files map[string]string) ([]listedOffer, []protocol.ItemStack) {
 	t.Helper()
 	cfg := servertest.MobTestConfig()
@@ -86,10 +82,6 @@ func armorerOfferStacks(t *testing.T, files map[string]string) ([]listedOffer, [
 	return out, stacks
 }
 
-// TestPackTradesChangeAVillagersOffers checks that a pack's villager_trade,
-// its replacing villager_trade tag and its trade_set decide what a level-1
-// armorer offers, and that without the pack the vanilla trades stay.
-// vanilla: VillagerTrade, TradeSet, VillagerProfession
 func TestPackTradesChangeAVillagersOffers(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTradeSets(nil) })
 	emerald, stick := servertest.MustItemID(t, "minecraft:emerald"), servertest.MustItemID(t, "minecraft:stick")
@@ -104,8 +96,6 @@ func TestPackTradesChangeAVillagersOffers(t *testing.T) {
 		if len(offers) != 1 || offers[0] != (listedOffer{cost: emerald, result: stick, maxUses: 3}) {
 			t.Fatalf("offers = %v, want emerald -> stick with max uses 3", offers)
 		}
-		// At world seed 0, vanilla's pk:armorer rolls nextInt(1) for the pick,
-		// then 1 + nextInt(32) for the result count.
 		if got := stacks[0].Count; got != 27 {
 			t.Errorf("result count = %d, want 27 from the trade set's sequence", got)
 		}

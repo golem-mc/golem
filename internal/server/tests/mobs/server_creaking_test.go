@@ -12,7 +12,6 @@ import (
 
 const creakingPlayer = "Warden"
 
-// creakingWorld stands a player in a flat world with the loop stopped.
 func creakingWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.HostileTestConfig(), creakingPlayer)
@@ -34,10 +33,6 @@ func creakingByID(t *testing.T, srv *server.Server, id int32) server.TestMob {
 	return server.TestMob{}
 }
 
-// TestACreakingFreezesWhileAPlayerLooksAtItAndHuntsOnceWoken: a creaking in
-// front of a player's gaze is held still and woken; looking away lets it go
-// while it stays awake.
-// vanilla: Creaking.checkCanMove
 func TestACreakingFreezesWhileAPlayerLooksAtItAndHuntsOnceWoken(t *testing.T) {
 	t.Parallel()
 	srv, c := creakingWorld(t)
@@ -62,9 +57,6 @@ func TestACreakingFreezesWhileAPlayerLooksAtItAndHuntsOnceWoken(t *testing.T) {
 	}
 }
 
-// TestABoundCreakingTakesNoDamageAndSways: a player's blow on a creaking
-// bound to a heart leaves its health and plays the sway.
-// vanilla: Creaking.hurtServer
 func TestABoundCreakingTakesNoDamageAndSways(t *testing.T) {
 	t.Parallel()
 	srv, c := creakingWorld(t)
@@ -106,8 +98,6 @@ func TestABoundCreakingTakesNoDamageAndSways(t *testing.T) {
 	}
 }
 
-// TestAnUnboundCreakingDiesToOneBlow: only a bound creaking is shielded.
-// vanilla: Creaking.hurtServer
 func TestAnUnboundCreakingDiesToOneBlow(t *testing.T) {
 	t.Parallel()
 	srv, c := creakingWorld(t)

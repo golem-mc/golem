@@ -7,12 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// boatOverColumn boards a rider on a boat held at the top of a bubble column
-// (dragging over magma, lifting over soul sand), its hull above the column's
-// water so it is not sunk out of control, and reads what the rider's
-// client is sent over the next 61 ticks: whether the boat's metadata showed
-// a running bubble time, the boat's entity events in order, and whether the
-// boat was emptied. An emptied boat must then sink below 64 within 3 ticks.
 func boatOverColumn(t *testing.T, name string, drag bool) (bubbled bool, events []uint8, emptied bool) {
 	t.Helper()
 	srv, c, _ := servertest.BoatPlayer(t, "creative", name, 0)
@@ -53,9 +47,6 @@ func boatOverColumn(t *testing.T, name string, drag bool) (bubbled bool, events 
 		return len(events) > 0 && (!drag || emptied)
 	})
 	if emptied {
-		// The server runs the emptied hull from the sink's -0.7: a block
-		// down within a few ticks, where a hull left without it dips under
-		// a tenth and floats back. vanilla: AbstractBoat.tickBubbleColumn
 		servertest.UntilTicks(t, srv, 3, "the emptied boat sinking below 64", func() bool {
 			_, y, _, _, _, ok := srv.BoatState(boatID)
 			return ok && y < 64

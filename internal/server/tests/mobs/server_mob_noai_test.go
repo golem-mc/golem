@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// TestANoAICowStandsStill summons NoAI cows: for two hundred ticks neither
-// walks, turns or falls, and a punch's knockback does not move one. vanilla:
-// Mob.isEffectiveAi is false, so LivingEntity.aiStep runs neither
-// serverAiStep nor travel.
 func TestANoAICowStandsStill(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))
@@ -55,12 +51,6 @@ func TestANoAICowStandsStill(t *testing.T) {
 	}
 }
 
-// TestNoAIMobCountdowns holds the countdowns vanilla runs in aiStep / tick
-// rather than serverAiStep: glow squid dark ticks, vex limited life (including
-// starvation hurt), bee stay-out and hive validity drop, and allay duplication
-// cooldown all advance with NoAI, while AI-gated fields like bee
-// TicksSincePollination do not.
-// vanilla: GlowSquid.aiStep, Vex.tick, Bee.aiStep, Bee.customServerAiStep, Allay.aiStep
 func TestNoAIMobCountdowns(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.MobTestConfig(), "Watcher", func(s *server.Server) {

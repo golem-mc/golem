@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// TestFrogspawnHatches exercises /setblock's scheduled hatch, wire sound and spawn positions.
 func TestFrogspawnHatches(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))

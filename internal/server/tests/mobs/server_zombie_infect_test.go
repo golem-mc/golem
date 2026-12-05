@@ -15,8 +15,6 @@ import (
 
 const infectOffers = `Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:10},sell:{id:"minecraft:paper",count:1},maxUses:16,priceMultiplier:0.2f}]}`
 
-// infectionYard stands a zombie 6 blocks from a librarian villager with the
-// only player in creative.
 func infectionYard(t *testing.T, difficulty uint8) (*server.Server, *servertest.Client, int32, int32) {
 	t.Helper()
 	const name = "Bystander"
@@ -162,7 +160,6 @@ func TestAZombieHuntsItsNonPlayerTargets(t *testing.T) {
 	}
 }
 
-// entityData returns the compound printed by /data get entity.
 func entityData(t *testing.T, c *servertest.Client, selector string) string {
 	t.Helper()
 	c.ChatCommand("data get entity " + selector)

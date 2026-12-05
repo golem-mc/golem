@@ -9,11 +9,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Entity.positionRider, EntityAttachments.getClamped
 func TestMobRiderLiveSeatMatchesVanilla(t *testing.T) {
 	t.Parallel()
-	// Measured on vanilla 26.3 with execute at the rider to teleport an
-	// unmounted marker, then data get entity on the marker.
 	for _, tc := range []struct {
 		mount         string
 		before, after [3]float64

@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestNaturalSpawnSeededOutcome pins spawn order, positions, facing and pack
-// babies on an unchanged world; subsequent passes also expose shifted RNG draws.
 func TestNaturalSpawnSeededOutcome(t *testing.T) {
 	srv, _ := zombieTests(t, servertest.SpawningTestConfig())
 	srv.SetDayTime(midnight)

@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Wolf.BABY_DIMENSIONS, Turtle.BABY_DIMENSIONS, Llama.BABY_DIMENSIONS, Entity.positionRider
 func TestBabyMountPassengerAttachments(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

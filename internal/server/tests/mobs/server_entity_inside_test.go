@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// Block contacts of a mob standing in a crop or an open eyeblossom, black box.
-// vanilla: CropBlock.entityInside, EyeblossomBlock.entityInside
-
-// ravagerInWheat stands a ravager over a row of mature wheat on a held loop,
-// mob_griefing as given, and runs the contact tick. It returns the cells of
-// the row still planted and the item names on the ground.
 func ravagerInWheat(t *testing.T, griefing bool) (planted []int32, items []string) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Farmer", servertest.OpsListing(t, "Farmer"))
@@ -42,12 +36,9 @@ func ravagerInWheat(t *testing.T, griefing bool) (planted []int32, items []strin
 	return planted, items
 }
 
-// TestARavagerTramplesWheatItStandsIn: the cells under its box turn to air
-// and drop wheat; the wheat beyond its reach stays.
 func TestARavagerTramplesWheatItStandsIn(t *testing.T) {
 	t.Parallel()
 	planted, items := ravagerInWheat(t, true)
-	// The ravager's 1.95-wide box at x 4.5 covers cells 3 to 5.
 	if want := []int32{2, 6, 7}; !slices.Equal(planted, want) {
 		t.Errorf("wheat stands at %v, want %v", planted, want)
 	}
@@ -56,9 +47,6 @@ func TestARavagerTramplesWheatItStandsIn(t *testing.T) {
 	}
 }
 
-// beeInEyeblossom stands a bee inside an open eyeblossom on a held loop at
-// the difficulty and returns its poison after the contact tick and after the
-// tick that follows.
 func beeInEyeblossom(t *testing.T, difficulty uint8) (first, second int32, ok bool) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Botanist", servertest.OpsListing(t, "Botanist"))
@@ -77,8 +65,6 @@ func beeInEyeblossom(t *testing.T, difficulty uint8) (first, second int32, ok bo
 	return first, second, ok
 }
 
-// TestAnOpenEyeblossomPoisonsABee: poison for 25 ticks, ticking down and not
-// refreshed while it lasts.
 func TestAnOpenEyeblossomPoisonsABee(t *testing.T) {
 	t.Parallel()
 	first, second, ok := beeInEyeblossom(t, rules.DifficultyNormal)

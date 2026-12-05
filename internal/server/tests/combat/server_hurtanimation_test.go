@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestHurtAnimationGoesToTheVictimWithTheBlowsBearing checks that only the hurt
-// player gets Hurt Animation, with the direction of the blow relative to their
-// yaw, and that a no_knockback hit sends none.
-// vanilla: ServerPlayer.indicateDamage, LivingEntity.dealDefaultKnockback
 func TestHurtAnimationGoesToTheVictimWithTheBlowsBearing(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.CombatTestConfig(), servertest.OpsListing(t, "Victim"))
@@ -43,8 +39,6 @@ func TestHurtAnimationGoesToTheVictimWithTheBlowsBearing(t *testing.T) {
 	victim.ChatCommand("damage @s 1 minecraft:on_fire")
 	victim.ExpectNoneWithinTicks(srv, 20, isAnim)
 
-	// A harming cloud's blow comes from the cloud, not from the world origin.
-	// vanilla: AreaEffectCloud.serverTick, DamageSource.getSourcePosition
 	victim.ChatCommand(`summon area_effect_cloud 0.5 64 2.5 {Radius:3f,Duration:100,WaitTime:0,potion_contents:{potion:"minecraft:harming"}}`)
 	r := protocol.NewReader(victim.ExpectWithinTicks(srv, 40, protocol.IDPlayHurtAnimation))
 	if got := r.ReadVarInt(); got != victimID {

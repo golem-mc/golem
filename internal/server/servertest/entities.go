@@ -434,7 +434,7 @@ func (c *Client) ReadSwapAnswer(standID int32, slotOnStand int32) (slot int16, h
 var swapBackground = Background.With(
 	protocol.IDPlaySetHealth, protocol.IDPlayUpdateAttributes, protocol.IDPlaySystemChat,
 	protocol.IDPlayBlockUpdate, protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation,
-	protocol.IDPlaySoundEffect)
+	protocol.IDPlaySoundEffect, protocol.IDPlayTeleportEntity)
 
 type MetaEntry struct {
 	Index     uint8

@@ -9,13 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A stack's own blocks_attacks and weapon components: any item can be given
-// the ability to block, with its own delay, reductions and wear, and a
-// weapon's disable_blocking_for_seconds is read from the stack it holds.
-// vanilla: BlocksAttacks, Weapon
-
-// blockerHolding joins a survival player with the /give-n item in the first
-// hotbar slot, uses it, and holds the loop once the raise is seen.
 func blockerHolding(t *testing.T, give string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -31,17 +24,11 @@ func blockerHolding(t *testing.T, give string) (*server.Server, *servertest.Clie
 	return srv, c
 }
 
-// hitFromFront has a zombie ahead of the holder deal a mob_attack hit.
 func hitFromFront(srv *server.Server, damage string) {
 	srv.SpawnMob("minecraft:zombie", 0.5, 64, 3.5)
 	srv.RunLine("damage Blocker " + damage + " minecraft:mob_attack by @e[type=zombie,limit=1]")
 }
 
-// TestAGivenItemBlocksAtOnceAndWearsPerHit has a used stick (blocks_attacks
-// with its defaults: no delay, everything blocked) turn a zombie's blow from
-// the front on the next tick, and a sword given the same component wear by
-// the blocked amount.
-// vanilla: BlocksAttacks.CODEC, ItemDamageFunction.DEFAULT
 func TestAGivenItemBlocksAtOnceAndWearsPerHit(t *testing.T) {
 	t.Parallel()
 	srv, _ := blockerHolding(t, "stick[blocks_attacks={}]")
@@ -60,10 +47,6 @@ func TestAGivenItemBlocksAtOnceAndWearsPerHit(t *testing.T) {
 	}
 }
 
-// TestAGivenShieldHalvesTheBlowByItsReduction has a shield given a half
-// reduction and a quarter-second delay stand for five ticks, then take a
-// frontal mob attack: half of it lands.
-// vanilla: BlocksAttacks.resolveBlockedDamage
 func TestAGivenShieldHalvesTheBlowByItsReduction(t *testing.T) {
 	t.Parallel()
 	srv, c := blockerHolding(t, "shield[blocks_attacks={damage_reductions:[{base:0,factor:0.5}],block_delay_seconds:0.25,block_sound:\"item.shield.block\"}]")
@@ -95,9 +78,6 @@ func TestAGivenShieldHalvesTheBlowByItsReduction(t *testing.T) {
 	}
 }
 
-// restartedHolding gives a survival player the /give-n item in the first
-// hotbar slot, restarts the server so the stack goes through the player file,
-// and joins the player again with the loop frozen until held.
 func restartedHolding(t *testing.T, give string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.HostileTestConfig()
@@ -116,10 +96,6 @@ func restartedHolding(t *testing.T, give string) (*server.Server, *servertest.Cl
 	return srv, c
 }
 
-// TestAShieldWithoutBlocksAttacksTakesTheWholeBlow has a shield whose patch
-// removes blocks_attacks come back from a restart still without it: used, it
-// is not raised, and a zombie's frontal blow lands whole.
-// vanilla: DataComponentPatch removal, Item.use
 func TestAShieldWithoutBlocksAttacksTakesTheWholeBlow(t *testing.T) {
 	t.Parallel()
 	srv, c := restartedHolding(t, "shield[!blocks_attacks]")

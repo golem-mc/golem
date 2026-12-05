@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Player.addAdditionalSaveData, LivingEntity.addAdditionalSaveData, Entity.saveWithoutId
 func TestPlayerSavedNBT(t *testing.T) {
 	t.Parallel()
 	cfg := livingSavedConfig()
@@ -54,7 +53,6 @@ func TestPlayerSavedNBT(t *testing.T) {
 		c.ChatCommand("execute if entity @s[nbt={Invulnerable:0b,abilities:" + mode.abilities + "}]")
 		c.ExpectCommandFeedbackText("commands.execute.conditional.pass_count", protocol.Text{Number: new(int64(1))})
 	}
-	// Setting the default still creates an instance; a plain value read does not.
 	c.ChatCommand("attribute @s minecraft:luck base set 0")
 	c.Settle()
 	if got := livingData(t, c, "@s", `attributes[{id:"minecraft:luck"}].base`); got != "0.0d" {

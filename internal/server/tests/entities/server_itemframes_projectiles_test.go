@@ -1,9 +1,5 @@
 package entities
 
-// The thrown bodies' hits on item frames: a snowball or an egg meets the
-// frame's sliver ahead of the wall behind it and runs the frame's hurt
-// before its own break.
-
 import (
 	"testing"
 
@@ -14,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// hangThrownFrame hangs an item frame on the standard wall from a creative
-// hand, optionally filled with a diamond, and steps the actor out of the
-// line a body flies at it.
 func hangThrownFrame(t *testing.T, actor, watcher *servertest.Client, filled bool) servertest.FrameArrival {
 	t.Helper()
 	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: servertest.FrameItemID(t, "minecraft:item_frame"), Count: 1})
@@ -39,10 +32,6 @@ func hangThrownFrame(t *testing.T, actor, watcher *servertest.Client, filled boo
 	return hung
 }
 
-// TestASnowballPopsAFrameItem throws a snowball at a filled frame: the
-// hurt pops the diamond out with the remove-item sound, the frame stays,
-// and the ball breaks on it.
-// vanilla: ItemFrame.hurtServer
 func TestASnowballPopsAFrameItem(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())

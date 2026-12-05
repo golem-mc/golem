@@ -10,16 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The fox's hunting, fleeing, trust and meals, black box with the loop held.
-
 func mobAlive(srv *server.Server, id int32) bool {
 	m, ok := mobWithID(srv, id)
 	return ok && m.ID == id
 }
 
-// TestAFoxStalksAndPouncesOnAChicken: a fox crouches in sight of a chicken,
-// leaps and kills it.
-// vanilla: Fox.StalkPreyGoal, Fox.FoxPounceGoal, landTargetGoal
 func TestAFoxStalksAndPouncesOnAChicken(t *testing.T) {
 	t.Parallel()
 	srv := foxScene(t, false)
@@ -44,9 +39,6 @@ func TestAFoxStalksAndPouncesOnAChicken(t *testing.T) {
 	}
 }
 
-// TestAFoxFleesAPlayerUnlessItTrustsThem: a fox with a player in sight runs
-// off; one that trusts the player stays.
-// vanilla: Fox.registerGoals' AvoidEntityGoal<Player>, Fox.trusts
 func TestAFoxFleesAPlayerUnlessItTrustsThem(t *testing.T) {
 	t.Parallel()
 	for _, trusted := range []bool{false, true} {
@@ -65,9 +57,6 @@ func TestAFoxFleesAPlayerUnlessItTrustsThem(t *testing.T) {
 	}
 }
 
-// TestFedFoxesBreedAKitThatTrustsTheirPlayer: two foxes loved by a player
-// have a baby fox that trusts the player and does not flee them.
-// vanilla: Fox.FoxBreedGoal.breed
 func TestFedFoxesBreedAKitThatTrustsTheirPlayer(t *testing.T) {
 	t.Parallel()
 	srv := foxScene(t, false)
@@ -96,9 +85,6 @@ func TestFedFoxesBreedAKitThatTrustsTheirPlayer(t *testing.T) {
 	}
 }
 
-// TestATrustedFoxDefendsItsPlayer: whatever strikes a trusted player becomes
-// the fox's target.
-// vanilla: Fox.DefendTrustedTargetGoal
 func TestATrustedFoxDefendsItsPlayer(t *testing.T) {
 	t.Parallel()
 	srv := foxScene(t, false)
@@ -114,10 +100,6 @@ func TestATrustedFoxDefendsItsPlayer(t *testing.T) {
 	}
 }
 
-// TestAFoxFinishesAMealWithItsEffectsAndRemainder: a fox holding a honey
-// bottle swallows it after 600 ticks and keeps the glass bottle; a golden
-// apple leaves regeneration.
-// vanilla: Fox.aiStep, Consumable.onConsume, UseRemainder
 func TestAFoxFinishesAMealWithItsEffectsAndRemainder(t *testing.T) {
 	t.Parallel()
 	srv := foxScene(t, false)
@@ -142,9 +124,6 @@ func TestAFoxFinishesAMealWithItsEffectsAndRemainder(t *testing.T) {
 	}
 }
 
-// TestASnowFoxHuntsCodButNotPufferfish: with no other prey, a snow fox goes
-// for a cod in a pool and leaves a pufferfish there alone.
-// vanilla: Fox.registerGoals (AbstractSchoolingFish filter), Pufferfish extends AbstractFish
 func TestASnowFoxHuntsCodButNotPufferfish(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

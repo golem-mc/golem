@@ -10,17 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The refusals an arrow can meet, and what each one is to leave behind:
-// the creative player a refused hurt deflects, the mob inside the window
-// an earlier blow opened, the spectator a projectile passes straight
-// through. The arrow is watched from both ends of every shot — the one
-// who fired it and the one it was fired at — through the wire, the way
-// the shots of the skeleton tests are.
-
-// deflectionWatch is what one client has seen of one arrow: whether a
-// motion packet flew it back the way it came, whether its metadata said
-// it lay in the ground, whether it went out of the world, and whether a
-// blow landed on the body it was aimed at.
 type deflectionWatch struct {
 	c       *servertest.Client
 	arrowID int32
@@ -32,8 +21,6 @@ type deflectionWatch struct {
 	hurt    bool
 }
 
-// record reads one packet into the watch, stepping over the traffic that
-// is not the arrow's or the body's.
 func (w *deflectionWatch) record(id int32, data []byte) {
 	switch id {
 	case protocol.IDPlaySetEntityMotion:
@@ -61,14 +48,8 @@ func (w *deflectionWatch) record(id int32, data []byte) {
 	}
 }
 
-// deflectionSlice is the ticks one client's traffic is read for before the
-// next client's, so each client's keep-alives are answered while another's
-// traffic is being read.
 const deflectionSlice = 6
 
-// watchDeflection runs up to ticks ticks in slices, recording every packet
-// into every watch on the client it arrived at, until done says the
-// watching is over.
 func watchDeflection(t *testing.T, srv *server.Server, ticks int, done func() bool, watches ...*deflectionWatch) {
 	t.Helper()
 	var clients []*servertest.Client
@@ -94,12 +75,6 @@ func watchDeflection(t *testing.T, srv *server.Server, ticks int, done func() bo
 	}
 }
 
-// TestAnArrowBouncesOffACreativePlayer shoots a creative player: the hurt
-// is refused, and the arrow deflects back the way it came — a motion
-// packet reversing its flight, and both clients keeping the shaft alive
-// all the way to the ground. A refused hit may leave nothing pending: the
-// victim switching to survival long afterwards must not take the blow
-// then.
 func TestAnArrowBouncesOffACreativePlayer(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "Shooter"))
@@ -122,8 +97,6 @@ func TestAnArrowBouncesOffACreativePlayer(t *testing.T) {
 	shooter.Settle()
 	victim.Settle()
 
-	// The arrow starts short of the shooter, flies level at the victim's
-	// chest and meets them three blocks in.
 	arrowID := srv.ShootArrow(4.5, 65, 0.5, -2, 0, 0)
 	shot := &deflectionWatch{c: shooter, arrowID: arrowID, bodyID: victimID}
 	struck := &deflectionWatch{c: victim, arrowID: arrowID, bodyID: victimID}
@@ -144,8 +117,6 @@ func TestAnArrowBouncesOffACreativePlayer(t *testing.T) {
 		t.Fatal("a blow landed on the creative player the arrow was refused at")
 	}
 
-	// The victim turns hurtable long after the refusal. The blow may not
-	// arrive then.
 	shooter.ChatCommand("gamemode survival Victim")
 	shooter.Settle()
 	servertest.UntilTicks(t, srv, 1200, "condition", func() bool {
@@ -165,9 +136,6 @@ func TestAnArrowBouncesOffACreativePlayer(t *testing.T) {
 	}
 }
 
-// TestAnArrowPassesThroughASpectator shoots a spectator, whom no projectile
-// can meet at all: the flight pays their body no mind — no deflection,
-// no blow — and lands beyond them with the shaft still in the world.
 func TestAnArrowPassesThroughASpectator(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "Shooter"))

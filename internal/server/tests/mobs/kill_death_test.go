@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LivingEntity.kill, LivingEntity.die, LivingEntity.tickDeath
 func TestKillMobLootIsImmediateWhileFrozen(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

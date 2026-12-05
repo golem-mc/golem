@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// chaseFromCell sets block at (0, 64, 0), spawns an adult zombie at
-// (0.5, y, 0.5) with a player six blocks east, and pumps up to 200 ticks
-// until the zombie's X passes 1.5. It returns whether it did and the
-// highest Y the zombie reached before then.
 func chaseFromCell(t *testing.T, block string, props map[string]string, y float64) (bool, float64) {
 	t.Helper()
 	state, ok := registry.FindState(block, props)
@@ -54,10 +50,6 @@ func chaseFromCell(t *testing.T, block string, props map[string]string, y float6
 	return out, maxY
 }
 
-// TestAZombieInACauldronJumpsOut: the rim (0.75 above the floor) is above the
-// zombie's 0.6 step, so it leaves only by the jump a shape rising above its
-// feet orders, and by a path whose cauldron node is lifted a block.
-// vanilla: MoveControl.tick, PathNavigation.trimPath
 func TestAZombieInACauldronJumpsOut(t *testing.T) {
 	t.Parallel()
 	chaseFromCell(t, "minecraft:cauldron", nil, 64.25)

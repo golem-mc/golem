@@ -10,17 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The environment's damage to players, the vanilla way: the burns of lava
-// and fire and the burning that carries on after them, the drowning of deep
-// water, the pricks of cactus and berry bush, the sear of magma underfoot
-// and the crush of a block that fills the space a head is in. Each test
-// drives the survival ticks itself, so the rhythm a source hurts on is
-// measured in ticks rather than estimated in wall-clock time: the main loop
-// is stopped and every tick's survival pass is run by hand, the way the
-// loading-grace tests do.
-
-// drainMobEffects counts the Update Mob Effect packets the hand-driven ticks
-// sent, the way a test proves a body the environment spared took no effect.
 func drainMobEffects(c *servertest.Client) int {
 	c.T.Helper()
 	count := 0
@@ -32,10 +21,6 @@ func drainMobEffects(c *servertest.Client) int {
 	return count
 }
 
-// expectEnvSound reads until a Sound Effect carrying the named sound
-// arrives, skipping the background traffic, and checks where it played:
-// the fizz of a landed lava bite is the one the environment's tests care
-// to pin.
 func expectEnvSound(srv *server.Server, t *testing.T, c *servertest.Client, sound string) {
 	t.Helper()
 	want, ok := registry.SoundEventID(sound)
@@ -69,13 +54,6 @@ func expectEnvSound(srv *server.Server, t *testing.T, c *servertest.Client, soun
 	t.Fatalf("no %s sound arrived", sound)
 }
 
-// TestFireBurnsAndOutlivesItsBlock checks the fire block's bite and the
-// burn that outlives it: standing in fire bites through the same
-// invulnerability window the lava paces itself by, once every ten ticks
-// however the fire's own tick and the burn's mix themselves; and once the
-// body steps out of the fire the burning carries on, the flame still
-// showing and the on-fire damage keeping its once-a-second rhythm, until
-// the water puts it out.
 func TestFireBurnsAndOutlivesItsBlock(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.EnvironmentConfig()
@@ -93,8 +71,6 @@ func TestFireBurnsAndOutlivesItsBlock(t *testing.T) {
 	c.MoveToGround(0.5, 64, 30.5, true)
 	c.Settle()
 
-	// Standing in the fire: the first tick's bite is the fire's own - the
-	// burn has not begun -, then the rhythm the window keeps.
 	tick(1)
 	got := c.ExpectHealth()
 	if want := float32(19.0); got.Health != want {
@@ -113,9 +89,6 @@ func TestFireBurnsAndOutlivesItsBlock(t *testing.T) {
 	c.ExpectHealth()
 	c.ExpectSurvival(protocol.IDPlayDamageEvent) // the fire's or the burn's own
 
-	// Out of the fire, and the burn goes on for forty ticks: no more
-	// in_fire, the flame still showing, the once-a-second rhythm biting
-	// where it is due.
 	c.MoveToGround(0.5, 64, 31.5, true)
 	c.Settle()
 	tick(40)
@@ -132,9 +105,6 @@ func TestFireBurnsAndOutlivesItsBlock(t *testing.T) {
 			burnt++
 		case protocol.IDPlayEntityMetadata:
 			m := servertest.ReadBurningMetadata(t, data)
-			// The flame rides the metadata unchanged while it burns, so
-			// the only word the burn-out ticks could send about it is
-			// that it went out - and it must not have.
 			if m.EntityID == entityID && m.Flags&protocol.EntityFlagOnFire == 0 {
 				doused = true
 			}
@@ -147,8 +117,6 @@ func TestFireBurnsAndOutlivesItsBlock(t *testing.T) {
 		t.Error("forty ticks out of the fire put the flame out early")
 	}
 
-	// The water puts it out: into the water, and the flame goes off the
-	// metadata and no more damage follows.
 	water := servertest.BlockState(t, "minecraft:water")
 	if !srv.SetBlock(0, 64, 32, water) || !srv.SetBlock(0, 65, 32, water) {
 		t.Fatal("the water's chunk was not loaded")
@@ -174,10 +142,6 @@ func TestFireBurnsAndOutlivesItsBlock(t *testing.T) {
 	}
 }
 
-// TestDrowning checks the breath: the air runs down a tick at a time with
-// the eyes under water and shows in the metadata as it goes, nothing bites
-// until the breath has run twenty ticks past nothing, and the bite that
-// does is the drown's own two.
 func TestDrowning(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.EnvironmentConfig()
@@ -186,13 +150,8 @@ func TestDrowning(t *testing.T) {
 	tick := servertest.StopTicking(t, srv)
 	c := connect()
 	entityID := c.JoinAs("Diver")
-	// The fed body's own regeneration would heal between the drowning
-	// bites and blur the rhythm, the way it would in vanilla; a bar below
-	// the regeneration line keeps the bites alone.
 	srv.SetFood("Diver", 17)
 
-	// Two blocks of water over the ground, the eyes of a body standing in
-	// it inside the second.
 	water := servertest.BlockState(t, "minecraft:water")
 	if !srv.SetBlock(0, 64, 50, water) || !srv.SetBlock(0, 65, 50, water) {
 		t.Fatal("the water's chunk was not loaded")
@@ -200,8 +159,6 @@ func TestDrowning(t *testing.T) {
 	c.MoveToGround(0.5, 64, 50.5, true)
 	c.Settle()
 
-	// The first hundred ticks: the air runs down and the metadata says so,
-	// and nothing bites.
 	tick(100)
 	air := int32(-1)
 	sawAir := false
@@ -220,8 +177,6 @@ func TestDrowning(t *testing.T) {
 	if !sawAir {
 		t.Fatal("a hundred ticks under water sent no air metadata")
 	}
-	// Three hundred minus a hundred ticks of breath: the last metadata
-	// said two hundred.
 	if want := int32(rules.MaxAirSupply - 100); air != want {
 		t.Errorf("the air metadata said %d after a hundred ticks under water, want %d", air, want)
 	}
@@ -229,16 +184,10 @@ func TestDrowning(t *testing.T) {
 		t.Errorf("%d damage events arrived with breath to spare, want none", bitten)
 	}
 
-	// Three hundred and nineteen ticks under water since the dive: the
-	// breath has run to one tick short of the floor, and nothing has
-	// bitten.
 	tick(rules.MaxAirSupply + 19 - 100)
 	if n := servertest.DrainDamage(c); n != 0 {
 		t.Errorf("%d damage events arrived a tick before the floor, want the bite to wait for it", n)
 	}
-	// The three hundred and twentieth is the one: twenty past nothing, two
-	// half-hearts, the event naming the drowning. The bubble event vanilla
-	// broadcasts ahead of the blow arrives with it.
 	tick(1)
 	expectDrownEvent(t, c, entityID)
 	got := c.ExpectHealth()
@@ -247,8 +196,6 @@ func TestDrowning(t *testing.T) {
 	}
 	c.ExpectDamageEvent(entityID, "minecraft:drown", 0)
 
-	// The next bite is twenty ticks behind, the counter having been reset
-	// for the body still under water.
 	tick(19)
 	if n := servertest.DrainDamage(c); n != 0 {
 		t.Errorf("%d damage events arrived before the next drowning was due", n)
@@ -262,13 +209,8 @@ func TestDrowning(t *testing.T) {
 	c.ExpectDamageEvent(entityID, "minecraft:drown", 0)
 }
 
-// expectDrownEvent reads the next Entity Event and checks it is the bubble
-// event vanilla broadcasts for the breath that drowned, on the body that
-// drowned.
 func expectDrownEvent(t *testing.T, c *servertest.Client, entityID int32) {
 	t.Helper()
-	// The air metadata the hand-run ticks broadcast can still be on its
-	// way on a slow machine; the diver's own metadata is stepped over.
 	for id, got := range c.Packets(servertest.ExpectTimeout) {
 		if id == protocol.IDPlayEntityMetadata && protocol.NewReader(got).ReadVarInt() == entityID {
 			continue
@@ -285,9 +227,6 @@ func expectDrownEvent(t *testing.T, c *servertest.Client, entityID int32) {
 	}
 }
 
-// TestDrowningRecover checks the breath the other way: out of the water the
-// air comes back four a tick, the metadata counting it up, and no drowning
-// waits in the counter that was reset.
 func TestDrowningRecover(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.EnvironmentConfig()
@@ -304,9 +243,6 @@ func TestDrowningRecover(t *testing.T) {
 	c.MoveToGround(0.5, 64, 52.5, true)
 	c.Settle()
 
-	// Long enough under water to be well past the half of the breath, then
-	// into the dry cell beside the pool: the air climbs four a tick and the
-	// metadata climbs with it.
 	tick(150)
 	c.MoveToGround(0.5, 64, 51.5, true)
 	c.Settle()
@@ -332,10 +268,6 @@ func TestDrowningRecover(t *testing.T) {
 	}
 }
 
-// TestAWitherRoseWithersAStandingBody checks the wither rose: a body standing
-// in the flower is planted the wither's full forty ticks at amplifier 0 on the
-// tick it steps in, and that wither bites a tick later, on the rhythm it keeps
-// while the flower renews it.
 func TestAWitherRoseWithersAStandingBody(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.EnvironmentConfig()
@@ -345,8 +277,6 @@ func TestAWitherRoseWithersAStandingBody(t *testing.T) {
 	tick := servertest.StopTicking(t, srv)
 	c := connect()
 	entityID := c.JoinAs("Withered")
-	// A bar below the regeneration line keeps the body's own healing out of
-	// the bites, the way the cactus test does.
 	srv.SetFood("Withered", 17)
 
 	rose := servertest.BlockState(t, "minecraft:wither_rose")
@@ -356,9 +286,6 @@ func TestAWitherRoseWithersAStandingBody(t *testing.T) {
 	c.MoveToGround(10.5, 64, 50.7, true)
 	c.Settle()
 
-	// The flower plants its wither after the tick's own effects, so the
-	// effect packet arrives on the first tick; telling it apart from the
-	// renewals that follow is what the freshly-added flags are for.
 	tick(1)
 	c.ExpectMobEffectAdded(entityID, registry.MustMobEffect("minecraft:wither"), 0, 40)
 
@@ -385,12 +312,6 @@ func TestAWitherRoseWithersAStandingBody(t *testing.T) {
 	}
 }
 
-// TestSneakingUnderABlockCrawls checks the crawl: a body that ducks under a
-// gap a crouch no longer fits — the closed trapdoor over its head the
-// classic — is drawn in the swim pose, vanilla's own fallback when neither
-// the standing nor the crouching shape fits where the body stands, without
-// a word from the client: the pose follows the world, on the tick the
-// world changed.
 func TestSneakingUnderABlockCrawls(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.EnvironmentConfig()
@@ -399,26 +320,16 @@ func TestSneakingUnderABlockCrawls(t *testing.T) {
 	tick := servertest.StopTicking(t, srv)
 	c := connect()
 	c.JoinAs("Crawler")
-	// The fed body's own regeneration would heal between the bites and
-	// blur the rhythm, the way it would in vanilla; a bar below the
-	// regeneration line keeps the bites alone.
 	srv.SetFood("Crawler", 17)
 
-	// The flat ground a body stands on is the world's own; the trapdoor
-	// over the head is the test's.
 	c.MoveToGround(0.5, 64, 60.5, true)
 	c.Settle()
 
-	// The sneak alone is the crouch: the shape the body asks for fits
-	// where it stands.
 	c.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) { b.PutU8(protocol.InputSneak) })
 	if got := c.ExpectMetadata(); got.Pose != protocol.PoseSneaking {
 		t.Errorf("pose = %d, want %d (crouching)", got.Pose, protocol.PoseSneaking)
 	}
 
-	// The closed trapdoor over the head takes the gap down below what a
-	// crouch holds: the next tick's pose refresh draws the body down into
-	// the crawl, the swim pose's own shape.
 	trapdoor := servertest.BlockStateWith(t, "minecraft:oak_trapdoor",
 		"facing=north,half=bottom,open=false,powered=false,waterlogged=false")
 	if !srv.SetBlock(0, 65, 60, trapdoor) {
@@ -430,17 +341,12 @@ func TestSneakingUnderABlockCrawls(t *testing.T) {
 		t.Errorf("pose = %d, want %d (swimming, the crawl)", got.Pose, protocol.PoseSwimming)
 	}
 
-	// The crawl's eyes sit four tenths up, clear of the plate: the world
-	// crushes the body no more for standing where it does.
 	tick(12)
 	if n := servertest.DrainDamage(c); n != 0 {
 		t.Errorf("%d damage events arrived once the body crawled, want none", n)
 	}
 }
 
-// TestCreativeIsUntouchedByTheEnvironment checks the mode that cannot be
-// hurt: standing in lava and under water costs a creative player nothing,
-// shows no flame and drowns no breath.
 func TestCreativeIsUntouchedByTheEnvironment(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.EnvironmentConfig()

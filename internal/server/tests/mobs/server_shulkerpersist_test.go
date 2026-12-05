@@ -5,11 +5,8 @@ import (
 	"testing"
 )
 
-// vanilla: Shulker.readAdditionalSaveData, setRawPeekAmount
 func TestSummonedShulkerTakesFullDamageBeforeItsShellCloses(t *testing.T) {
 	t.Parallel()
-	// Generic bypasses armour; player_attack also checks that no covered
-	// modifier reduces an armour-sensitive hit.
 	for _, damageType := range []string{"minecraft:generic", "minecraft:player_attack"} {
 		t.Run(damageType, func(t *testing.T) {
 			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))

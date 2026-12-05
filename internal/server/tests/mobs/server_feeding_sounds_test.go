@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Animal.mobInteract and each kind's playEatingSound override.
 func TestAnimalFeedingSounds(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -12,19 +12,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// zombieArmor is the zombie's natural armor points.
-// vanilla: Zombie.createAttributes
 const zombieArmor = 2.0
 
-// spearJab is what a charged jab of the spear named takes off a zombie: the
-// fist's one plus the spear's own, through the zombie's armor.
 func spearJab(t *testing.T, name string) float64 {
 	t.Helper()
 	return rules.DamageAfterArmour(1+float64(registry.AttackDamage(servertest.MustItemID(t, name))), zombieArmor, 0)
 }
 
-// mobHealthNow is the health of the overworld mob, failing the test for a
-// mob no longer in the herd.
 func mobHealthNow(t *testing.T, srv *server.Server, id int32) float64 {
 	t.Helper()
 	h, ok := srv.MobHealth(id)
@@ -34,9 +28,6 @@ func mobHealthNow(t *testing.T, srv *server.Server, id int32) float64 {
 	return h
 }
 
-// chargeByHand runs the stopped loop's survival pass alone until the named
-// player's swing has wound the ticks given, the mobs left standing where
-// they were planted.
 func chargeByHand(t *testing.T, srv *server.Server, name string, ticks int32) {
 	t.Helper()
 	for i := int32(0); srv.AttackTicks(name) < ticks; i++ {
@@ -47,12 +38,6 @@ func chargeByHand(t *testing.T, srv *server.Server, name string, ticks int32) {
 	}
 }
 
-// TestASpearJabHitsAZombieAlongTheLook gives a player a wooden spear and has
-// them jab at a zombie three blocks ahead. A jab before the spear has wound
-// its full charge does nothing (minimum_attack_charge 1, with vanilla's five
-// ticks of tolerance); the charged jab takes the spear's attack damage off
-// the zombie and wears the spear by one.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerAction (STAB), PiercingWeapon.attack
 func TestASpearJabHitsAZombieAlongTheLook(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Jabber")
@@ -87,11 +72,6 @@ func TestASpearJabHitsAZombieAlongTheLook(t *testing.T) {
 	}
 }
 
-// TestASpearJabPiercesEveryBodyInItsReach lines three zombies up along a
-// player's look: one a block away, inside the spear's minimum reach of two,
-// and two past it, at three and four blocks. The jab passes the near one by
-// and hurts both of the others, the spear taking one wear for each body hit.
-// vanilla: PiercingWeapon.attack, ProjectileUtil.getHitEntitiesAlong
 func TestASpearJabPiercesEveryBodyInItsReach(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Piercer")
@@ -136,7 +116,6 @@ func TestASpearJabHitsBodiesAcrossChunkBorders(t *testing.T) {
 	spear := servertest.MustItemID(t, "minecraft:wooden_spear")
 	srv.GiveSlot("Piercer", player.HotbarSlot, protocol.ItemStack{ItemID: spear, Count: 1})
 	srv.TickSurvival()
-	// The cow's feet are in the next X chunk, beyond the ordinary two-block query padding.
 	cow := spawnScaledCow(t, srv, 16.25, 64, -14.5)
 	zombie := srv.SpawnMob("minecraft:zombie", 10.5, 64, -15.2)
 	srv.SetMobBaby(zombie, false)
@@ -156,11 +135,6 @@ func TestASpearJabHitsBodiesAcrossChunkBorders(t *testing.T) {
 	}
 }
 
-// TestASpearJabStopsAtAWall stands a stone block at eye height a block and a
-// half ahead, nearer than the spear's minimum reach, with a zombie three
-// blocks ahead behind it: the jab hits nothing and wears nothing. With the
-// wall gone the next jab reaches the zombie.
-// vanilla: ProjectileUtil.getHitEntitiesAlong
 func TestASpearJabStopsAtAWall(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Waller")
@@ -201,8 +175,6 @@ func TestASpearJabStopsAtAWall(t *testing.T) {
 	}
 }
 
-// jabber logs in, faces +Z at (5.5, 64, 5.5) and holds a charged wooden
-// spear with the tick stopped.
 func jabber(t *testing.T, srv *server.Server, c *servertest.Client, name string) {
 	t.Helper()
 	c.JoinAs(name)
@@ -213,8 +185,6 @@ func jabber(t *testing.T, srv *server.Server, c *servertest.Client, name string)
 	srv.TickSurvival()
 }
 
-// jabTarget joins a player three blocks ahead of jabber's spot, facing back
-// at the jabber.
 func jabTarget(t *testing.T, connect func() *servertest.Client, name string) *servertest.Client {
 	t.Helper()
 	v := connect()
@@ -225,8 +195,6 @@ func jabTarget(t *testing.T, connect func() *servertest.Client, name string) *se
 	return v
 }
 
-// selfShoves reads up to a settle and returns the Set Entity Motions that
-// name the client's own player, as the z of each.
 func selfShoves(c *servertest.Client) []float64 {
 	c.T.Helper()
 	var shoves []float64
@@ -244,9 +212,6 @@ func selfShoves(c *servertest.Client) []float64 {
 	return shoves
 }
 
-// TestASpearJabShovesAPlayerItHurts jabs a survival player: their client is
-// sent the jab's one shove along the jabber's look, and no default shove.
-// vanilla: Player.stabAttack, Player.causeExtraKnockback
 func TestASpearJabShovesAPlayerItHurts(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.CombatTestConfig())
@@ -267,9 +232,6 @@ func TestASpearJabShovesAPlayerItHurts(t *testing.T) {
 	}
 }
 
-// TestASpearJabCountsTheSpearAsUsed: a landed jab adds one to the spear's
-// used statistic, an uncharged one adds nothing.
-// vanilla: Player.stabAttack, ItemStack.hurtEnemy
 func TestASpearJabCountsTheSpearAsUsed(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Jabber")
@@ -294,7 +256,6 @@ func TestASpearJabCountsTheSpearAsUsed(t *testing.T) {
 	}
 }
 
-// lungeJab is what a charged jab at empty air with a Lunge II spear did.
 type lungeJab struct {
 	motions    []float64 // horizontal speed of each Set Entity Motion naming the jabber
 	motionY    []float64
@@ -303,8 +264,6 @@ type lungeJab struct {
 	exhaustion float64
 }
 
-// jabLunge has a survival player at the food level given, in water or not,
-// jab with a Lunge II spear along +Z at nothing; a second player listens.
 func jabLunge(t *testing.T, food int32, wet bool) lungeJab {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.CombatTestConfig())
@@ -352,11 +311,6 @@ func jabLunge(t *testing.T, food int32, wet bool) lungeJab {
 	return got
 }
 
-// TestALungeSpearJabDashesTheUserForward jabs at empty air with a Lunge II
-// spear while looking horizontally: the user is sent 0.458 * 2 along the
-// look with no vertical change, the spear wears by one, exhaustion rises by
-// 4 * 2 and others hear lunge_2.
-// vanilla: PiercingWeapon.attack, EnchantmentHelper.doPostPiercingAttackEffects
 func TestALungeSpearJabDashesTheUserForward(t *testing.T) {
 	t.Parallel()
 	got := jabLunge(t, 20, false)
@@ -377,10 +331,6 @@ func TestALungeSpearJabDashesTheUserForward(t *testing.T) {
 	}
 }
 
-// chargeSpearTicks has the player hold use with an iron spear for ticks
-// survival passes, stepping stride blocks along +Z before each one, and
-// returns the health of a zombie planted at zombieZ. The loop is stopped so
-// each step is one tick.
 func chargeSpearTicks(t *testing.T, stride float64, ticks int, zombieZ float64) (before, after float64) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Charger")
@@ -405,11 +355,6 @@ func chargeSpearTicks(t *testing.T, stride float64, ticks int, zombieZ float64) 
 	return before, mobHealthNow(t, srv, zombie)
 }
 
-// TestAChargingSpearHurtsAZombieTheHolderRunsInto holds use with an iron
-// spear while running at a zombie (six blocks a second, past the damage
-// condition's relative speed of 4.6), and the zombie takes damage; a holder
-// standing still in its reach does not hurt it.
-// vanilla: KineticWeapon.damageEntities
 func TestAChargingSpearHurtsAZombieTheHolderRunsInto(t *testing.T) {
 	t.Parallel()
 	before, after := chargeSpearTicks(t, 0.3, 24, 12.5)
@@ -422,10 +367,6 @@ func TestAChargingSpearHurtsAZombieTheHolderRunsInto(t *testing.T) {
 	}
 }
 
-// TestASpearJabFromTheSaddleSparesTheMount seats a player on a harnessed happy
-// ghast and has them jab straight down: the ghast keeps its health and the
-// spear its wear. A level jab at a zombie off the ride still lands.
-// vanilla: PiercingWeapon.canHitEntity, Entity.isPassengerOfSameVehicle
 func TestASpearJabFromTheSaddleSparesTheMount(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Jabber")

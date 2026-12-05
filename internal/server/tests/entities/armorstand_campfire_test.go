@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: CampfireBlock.entityInside, ArmorStand.hurtServer
 func TestArmorStandBurnsInLitCampfire(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -53,7 +52,6 @@ func TestArmorStandIgnoresUnlitCampfire(t *testing.T) {
 	}
 }
 
-// vanilla: ArmorStand.hurtServer, LivingEntity.igniteForTicks, Entity.igniteForTicks
 func TestArmorStandBurningTime(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))

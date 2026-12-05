@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestNarrowMobTurnsOffAWaypointDiagonally: a zombie starting off the centre
-// of its cells on both axes banks each waypoint once inside the per-axis
-// reach, so it rounds the end of a wall earlier than a circular reach would
-// let it.
-// vanilla: PathNavigation.followThePath
 func TestNarrowMobTurnsOffAWaypointDiagonally(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -37,7 +32,6 @@ func TestNarrowMobTurnsOffAWaypointDiagonally(t *testing.T) {
 	if z >= 3 {
 		t.Fatalf("zombie at z = %.2f, want it round the wall onto the target's side (z < 3)", z)
 	}
-	// Measured at tick 25: 4.45 with the per-axis reach, 4.58 with a circle.
 	if x > 4.52 {
 		t.Errorf("zombie at x = %.2f after 25 ticks, want it past the wall end by x <= 4.52", x)
 	}

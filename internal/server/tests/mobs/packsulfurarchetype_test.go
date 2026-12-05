@@ -25,11 +25,6 @@ const packBouncyArchetype = `{
   }
 }`
 
-// TestAPackSulfurArchetypeChoosesWhichBlocksItAppliesTo: a pack's bouncy
-// archetype with items [diamond_block] puts the bounciness modifier on a cube
-// holding a diamond block and not on one holding planks, which the built-in
-// archetype matched. The tables are process-wide, so the test is not parallel.
-// vanilla: SulfurCube.matchingArchetypes, SulfurCubeArchetype.DIRECT_CODEC
 func TestAPackSulfurArchetypeChoosesWhichBlocksItAppliesTo(t *testing.T) {
 	t.Cleanup(func() { registry.ApplySulfurArchetypes(nil); registry.ApplyPackRegistries(nil) })
 	cfg := servertest.HostileTestConfig()

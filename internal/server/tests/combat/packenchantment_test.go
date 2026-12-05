@@ -31,12 +31,6 @@ const smiteAll = `{
 	"min_cost":{"base":1,"per_level_above_first":11},
 	"slots":["mainhand"],"supported_items":"#minecraft:enchantable/weapon","weight":1}`
 
-// TestAPackEnchantmentAddsAndOverrides loads a pack with a new enchantment and
-// a Sharpness whose max level is ten: /enchant takes the raised level and the
-// new enchantment up to its own maximum, and a blow with the new one takes its
-// damage off a zombie. The registry tables are process-wide, so the test is
-// not parallel and puts them back.
-// vanilla: Enchantment.DIRECT_CODEC, RegistryDataLoader.WORLD_REGISTRIES
 func TestAPackEnchantmentAddsAndOverrides(t *testing.T) {
 	t.Cleanup(func() {
 		registry.ApplyPackRegistries(nil)
@@ -83,15 +77,12 @@ func TestAPackEnchantmentAddsAndOverrides(t *testing.T) {
 	c.Attack(zombieID)
 	c.ReadTicks(srv, 2, func(int32, []byte) bool { return false })
 	iron := servertest.MustItemID(t, "minecraft:iron_sword")
-	// The zombie's armour of 2 takes 0.4 of every 25 points off the blow.
-	// vanilla: CombatRules.getDamageAfterAbsorb
 	want := 20 - (1+float64(registry.AttackDamage(iron))+5)*(1-0.4/25)
 	if got, _ := srv.MobHealth(zombieID); math.Abs(got-want) > 0.01 {
 		t.Errorf("the zombie has %v health after the blow, want %v (iron sword and 5 from smite_all)", got, want)
 	}
 }
 
-// Enchantment registries are process-wide, so these tests run before parallel tests.
 func valueEffectPack(t *testing.T, name, effects string) string {
 	t.Helper()
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackEnchantments(nil) })
@@ -115,7 +106,6 @@ func valueEffectPack(t *testing.T, name, effects string) string {
 	return dir
 }
 
-// vanilla: EnchantmentHelper.processProjectileCount, ProjectileWeaponItem.draw
 func TestPackMultishotFiresFiveArrows(t *testing.T) {
 	cfg := servertest.BowTestConfig()
 	cfg.LevelName = valueEffectPack(t, "multishot", `{"minecraft:projectile_count":[{"effect":{"type":"minecraft:add","value":{"type":"minecraft:linear","base":4,"per_level_above_first":4}},"requirements":{"type":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:player"}}}]}`)
@@ -138,7 +128,6 @@ func TestPackMultishotFiresFiveArrows(t *testing.T) {
 	}
 }
 
-// vanilla: CrossbowItem.tryLoadProjectiles, ProjectileWeaponItem.useAmmo
 func TestPackCrossbowSpendsAmmoCost(t *testing.T) {
 	cfg := servertest.BowTestConfig()
 	cfg.LevelName = valueEffectPack(t, "heavy_draw", `{"minecraft:ammo_use":[{"effect":{"type":"minecraft:set","value":2}}]}`)
@@ -186,7 +175,6 @@ func TestPackCrossbowSpendsAmmoCost(t *testing.T) {
 	}
 }
 
-// vanilla: TridentItem.releaseUsing, ItemStack.hurtWithoutBreaking
 func TestPackTridentReleaseAmplifiedWearNeverBreaks(t *testing.T) {
 	for _, strength := range []int{-2, 0} {
 		t.Run(fmt.Sprintf("strength_%d", strength), func(t *testing.T) {
@@ -228,12 +216,8 @@ func TestPackTridentReleaseAmplifiedWearNeverBreaks(t *testing.T) {
 	}
 }
 
-// A draw that costs more ammunition than the pillager holds fails: the start
-// sound plays, the end sound does not, and the crossbow stays empty.
-// vanilla: CrossbowItem.tryLoadProjectiles, ProjectileWeaponItem.draw
 func TestPackPillagerFailedDrawIsSilentAtTheEnd(t *testing.T) {
 	t.Run("costs more than held", func(t *testing.T) { pillagerFailedDraw(t, 2, 1) })
-	// A split of -1 is an empty projectile and gives one ammunition back.
 	t.Run("negative cost", func(t *testing.T) { pillagerFailedDraw(t, -1, 2) })
 }
 
@@ -271,8 +255,6 @@ func pillagerFailedDraw(t *testing.T, cost, wantHeld int32) {
 	}) {
 		t.Fatal("the draw played no start sound")
 	}
-	// The start sound plays a fifth into the 25-tick draw, the load on its
-	// last tick: 20 more ticks end the draw, the 2 after are slack.
 	c.ExpectNoneWithinTicks(srv, 22, endSound)
 	if got := srv.MobHand(id).ChargedProjectiles(); len(got) != 0 {
 		t.Errorf("crossbow loaded %v after a draw it could not pay", got)

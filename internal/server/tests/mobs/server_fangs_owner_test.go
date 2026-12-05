@@ -13,17 +13,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// fangsBiteTicks is the ticks a bite needs after its fangs spawn with no warmup.
 const fangsBiteTicks = 8
 
-// fangsDamageEvent is the Damage Event of one bite.
 type fangsDamageEvent struct {
 	victim, damageType, cause, direct int32
 }
 
-// biteWatched summons fangs owned by the player named owner at (x, z) with
-// /summon and reads the fang's ID and the damage event on victim the bite
-// sends to c, if any.
 func biteWatched(t *testing.T, srv *server.Server, c *servertest.Client, owner string, x, z float64, victim int32) (fang int32, event *fangsDamageEvent) {
 	t.Helper()
 	tag := nbt.Stringify(nbt.Compound{"Owner": nbt.UUIDToIntArray(protocol.OfflineUUID(owner))})
@@ -48,10 +43,6 @@ func biteWatched(t *testing.T, srv *server.Server, c *servertest.Client, owner s
 	return fang, event
 }
 
-// TestPlayerOwnedFangsBite: fangs a player owns spare that player, their
-// teammates and an allied mob, and hurt anyone else with unscaled indirect
-// magic damage credited to the player.
-// vanilla: EvokerFangs.dealDamageTo, DamageSource.scalesWithDifficulty
 func TestPlayerOwnedFangsBite(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -89,7 +80,6 @@ func TestPlayerOwnedFangsBite(t *testing.T) {
 		}
 	}
 
-	// A player is told by their own connection, a mob by the owner's.
 	for _, tc := range []struct {
 		name   string
 		client *servertest.Client
@@ -122,7 +112,6 @@ func TestPlayerOwnedFangsBite(t *testing.T) {
 		t.Errorf("husk health = %v, want 14", hp)
 	}
 
-	// A creative owner still cannot hurt an invulnerable mob.
 	srv.SetPlayerGameMode("Owner", protocol.GameModeCreative)
 	if _, ev := biteWatched(t, srv, oc, "Owner", 14.5, 0.5, spared); ev != nil {
 		t.Errorf("invulnerable husk bitten: %+v", ev)
@@ -132,14 +121,12 @@ func TestPlayerOwnedFangsBite(t *testing.T) {
 	}
 	srv.SetPlayerGameMode("Owner", protocol.GameModeSurvival)
 
-	// Thorns on the victim's armor hurt the owner who caused the bite.
 	before := srv.PlayerHealth("Owner")
 	biteWatched(t, srv, oc, "Owner", 12.5, 4.5, thorny)
 	if got := srv.PlayerHealth("Owner"); got >= before {
 		t.Errorf("owner health = %v, want below %v after Thorns", got, before)
 	}
 
-	// The kill is the owner's: the husk drops experience.
 	weak := srv.SpawnMob("minecraft:husk", 12.5, 64, 8.5)
 	srv.SetMobNoAI(weak)
 	srv.SetMobHealth(weak, 4)
@@ -152,7 +139,6 @@ func TestPlayerOwnedFangsBite(t *testing.T) {
 		t.Error("no experience dropped: the kill was not credited to the owner")
 	}
 
-	// The owner in another dimension is still the owner: the teammate is spared.
 	srv.MovePlayerToDimension("Owner", world.NetherName, 8.5, 70, 8.5)
 	if dim := srv.PlayerDimension("Owner"); dim != world.NetherName {
 		t.Fatalf("owner dimension = %q, want the Nether", dim)

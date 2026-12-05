@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The enderman's carried block over the wire, in the world and in its save.
-
-// carriedWatch records the carried-block metadata an enderman's packets say.
 type carriedWatch struct {
 	id    int32
 	state int32
@@ -64,8 +61,6 @@ func TestAnEndermanTakesADirtBlockFromTheWorld(t *testing.T) {
 			}
 		}
 	}
-	// The cell the enderman stood in was already empty, and may have been
-	// walked out of since; exactly one more cell is now air.
 	if taken != 2 {
 		t.Errorf("%d empty cells in the dirt field, want the enderman's own cell and the one block it took", taken)
 	}

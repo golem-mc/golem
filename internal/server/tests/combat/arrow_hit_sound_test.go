@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAnArrowThatHurtsAPlayerPlaysItsHitSound checks that the shaft's hit
-// voice is sent at the body it landed in.
-// vanilla: AbstractArrow.onHitEntity
 func TestAnArrowThatHurtsAPlayerPlaysItsHitSound(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Victim")

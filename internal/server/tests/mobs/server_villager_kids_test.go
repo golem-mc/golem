@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Timelines.VILLAGER_SCHEDULE, PlayTagWithOtherKids, SleepInBed
 func TestAChildVillagerChasesAnotherChildAtPlaytimeThenSleepsAtNight(t *testing.T) {
 	t.Parallel()
 	const name = "Playtime"

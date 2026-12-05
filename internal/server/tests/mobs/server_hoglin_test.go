@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The hoglin and the zoglin over the wire: the charge, the throw, the flight
-// from warped fungus and the zombification.
-// vanilla: Hoglin, HoglinAi, Zoglin
-
 const (
 	hoglin = "minecraft:hoglin"
 	zoglin = "minecraft:zoglin"
@@ -41,7 +37,6 @@ func TestAHoglinChargesAPlayerAndThrowsThem(t *testing.T) {
 	servertest.UntilTicks(t, srv, 200, "the hoglin's target", func() bool { return srv.MobTargetID(h) == playerID })
 	servertest.UntilTicks(t, srv, 400, "the hoglin's blow", func() bool { return srv.PlayerHealth("Slayer") < 20 })
 	lost := 20 - srv.PlayerHealth("Slayer")
-	// vanilla: HoglinBase.hurtAndThrowTarget, 6 / 2 + nextInt(6)
 	if lost < 3 || lost > 8 {
 		t.Errorf("the blow cost %v health, want 3 to 8", lost)
 	}
@@ -50,14 +45,10 @@ func TestAHoglinChargesAPlayerAndThrowsThem(t *testing.T) {
 	at := srv.PlayerPosition("Slayer")
 	dx, dz := at.X-hx, at.Z-hz
 	distance := math.Hypot(dx, dz)
-	// vanilla: HoglinBase.throwTarget passes nextInt(21)-10 to Vec3.yRot
-	// as radians, so the throw can oppose the ordinary 0.4 knockback.
 	throw := math.Hypot(vx-0.4*dx/distance, vz-0.4*dz/distance)
 	if throw < 0.2-1e-6 || throw > 0.7+1e-6 {
 		t.Errorf("the horizontal throw is %v, want 0.2 to 0.7", throw)
 	}
-	// The plain knockback lifts a grounded body by exactly 0.4; the throw
-	// adds up to 0.5 on top.
 	if vy < 0.4 || vy > 0.9 {
 		t.Errorf("the vertical velocity is %v, want 0.4 to 0.9", vy)
 	}
@@ -80,8 +71,6 @@ func TestAHoglinNearWarpedFungusFleesInsteadOfAttacking(t *testing.T) {
 		t.Fatal("the hoglin is gone")
 		return 0
 	}
-	// Within eight blocks of the fungus the hoglin neither hunts nor stays.
-	// vanilla: HoglinAi.initIdleActivity, BecomePassiveIfMemoryPresent
 	for range 4 {
 		servertest.RunTicks(t, srv, 10)
 		if got := srv.MobTargetID(h); got != 0 {
@@ -110,9 +99,6 @@ func TestAHoglinTurnsIntoAZoglinInTheOverworldAfterThreeHundredTicks(t *testing.
 	}
 }
 
-// A blow on one adult hoglin sends the adult hoglins that see it after the
-// attacker.
-// vanilla: HoglinAi.wasHurtBy, broadcastAttackTarget
 func TestHittingAHoglinSendsTheAdultsThatSeeItAfterThePlayer(t *testing.T) {
 	t.Parallel()
 	c, playerID, srv := hoglinWorld2(t)

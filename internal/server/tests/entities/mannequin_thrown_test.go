@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Snowball.onHitEntity, SmallFireball.onHitEntity, LivingEntity.hurtServer
 func TestThrownProjectilesHurtMannequin(t *testing.T) {
 	for _, tc := range []struct {
 		kind, extra string
@@ -44,7 +43,6 @@ func TestThrownProjectilesHurtMannequin(t *testing.T) {
 	}
 }
 
-// vanilla: ServerExplosion.hurtEntities
 func TestExplosionKillsMannequin(t *testing.T) {
 	srv, c := joinMannequinOp(t, "Blaster")
 	for x := int32(8); x <= 16; x++ {
@@ -62,8 +60,6 @@ func TestExplosionKillsMannequin(t *testing.T) {
 	}
 }
 
-// mannequinData reads a number off the first mannequin; ok is false when
-// the answer is an error because the mannequin is gone.
 func mannequinData(t *testing.T, c *servertest.Client, srv *server.Server, path string) (float64, bool) {
 	t.Helper()
 	c.ChatCommand("data get entity @e[type=mannequin,limit=1] " + path)
@@ -89,7 +85,6 @@ func mannequinData(t *testing.T, c *servertest.Client, srv *server.Server, path 
 	return v, true
 }
 
-// vanilla: BlockAttachedEntity.hurtServer, ProjectileUtil.getEntityHitResult
 func TestThrownProjectileBreaksLeashKnot(t *testing.T) {
 	for _, tc := range []struct {
 		name, player, snowball string

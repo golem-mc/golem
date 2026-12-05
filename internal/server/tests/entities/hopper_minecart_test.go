@@ -15,14 +15,10 @@ import (
 
 const hopperCart = "minecraft:hopper_minecart"
 
-// hopperCartAt summons a hopper minecart on the test rails with the tick loop
-// held, so only the passes a test drives move it.
 func hopperCartAt(t *testing.T, srv *server.Server, tag string) int32 {
 	t.Helper()
 	srv.StopTick()
 	servertest.CartRails(t, srv, 3, 6)
-	// The dispatcher refuses input left behind the last argument, so
-	// trim the space an empty tag leaves.
 	srv.RunLine(strings.TrimSpace("summon " + hopperCart + " 4.5 64.0625 1.5 " + tag))
 	for _, cart := range srv.MinecartsInDimension(world.DimensionName) {
 		return cart.ID
@@ -40,9 +36,6 @@ func cartSavedTag(t *testing.T, srv *server.Server, id int32) nbt.Compound {
 	return tag
 }
 
-// TestAHopperMinecartPullsOneItemPerTickFromTheContainerAbove: no cooldown
-// holds the cart between two pulls, and it pushes nothing back.
-// vanilla: MinecartHopper.tryConsumeItems
 func TestAHopperMinecartPullsOneItemPerTickFromTheContainerAbove(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -65,14 +58,12 @@ func TestAHopperMinecartPullsOneItemPerTickFromTheContainerAbove(t *testing.T) {
 	}
 }
 
-// vanilla: MinecartHopper.tryConsumeItems, HopperBlockEntity.getEntityContainer
 func TestAHopperMinecartPullsFromOneOfTwoOverlappingChestCarts(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Testificate")
 	servertest.HoldTicks(t, srv)
 	servertest.CartRails(t, srv, 3, 6)
 	hopper := extraCartAt(t, srv, hopperCart, 4.5, 64.0625, 1.5, "")
-	// Start above the rail search so the first tick leaves both carts in the hopper's reach.
 	first := extraCartAt(t, srv, chestCart, 4.5, 66, 1.5, "")
 	second := extraCartAt(t, srv, chestCart, 4.5, 66, 1.5, "")
 	stone := itemOf(t, "minecraft:stone", 1)
@@ -96,9 +87,6 @@ func TestAHopperMinecartPullsFromOneOfTwoOverlappingChestCarts(t *testing.T) {
 	}
 }
 
-// TestAHopperMinecartTakesAnItemEntityWhole: a stack lying in the cart takes
-// one tick and leaves the world.
-// vanilla: HopperBlockEntity.addItem(Container, ItemEntity)
 func TestAHopperMinecartTakesAnItemEntityWhole(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -114,7 +102,6 @@ func TestAHopperMinecartTakesAnItemEntityWhole(t *testing.T) {
 	}
 }
 
-// vanilla: MinecartHopper.suckInItems
 func TestAHopperMinecartSearchesTheMouthThenTheBody(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -168,7 +155,6 @@ func TestAHopperMinecartKeepsPickupOrderWithManyDrops(t *testing.T) {
 	srv.StowMinecartCargo(cartID, 3, itemOf(t, "minecraft:stone", 63))
 	srv.StowMinecartCargo(cartID, 4, itemOf(t, "minecraft:andesite", 63))
 
-	// This stack intersects both boxes and can only be taken in part.
 	overlap := srv.SpawnItemEntity(4.5, 64.7, 1.5, "minecraft:stone", 2)
 	for range 65 {
 		srv.SpawnItemEntity(4.5, 65.25, 1.5, "minecraft:dirt", 64)
@@ -195,9 +181,6 @@ func TestAHopperMinecartKeepsPickupOrderWithManyDrops(t *testing.T) {
 	}
 }
 
-// TestABrokenHopperMinecartDropsItselfAndItsContents: a broken hopper cart
-// leaves a hopper minecart item and its stacks.
-// vanilla: MinecartHopper.getDropItem
 func TestABrokenHopperMinecartDropsItselfAndItsContents(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -214,9 +197,6 @@ func TestABrokenHopperMinecartDropsItselfAndItsContents(t *testing.T) {
 	}
 }
 
-// TestAHopperMinecartSavesItemsAndEnabled: the saved cart carries Items and
-// Enabled, and a summon with Enabled:0b starts switched off.
-// vanilla: MinecartHopper.addAdditionalSaveData
 func TestAHopperMinecartSavesItemsAndEnabled(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -240,8 +220,6 @@ func TestAHopperMinecartSavesItemsAndEnabled(t *testing.T) {
 	}
 }
 
-// extraCartAt summons a cart of a kind at a position and returns the ID it
-// got, whichever carts stood before.
 func extraCartAt(t *testing.T, srv *server.Server, kind string, x, y, z float64, tag string) int32 {
 	t.Helper()
 	known := map[int32]bool{}
@@ -258,9 +236,6 @@ func extraCartAt(t *testing.T, srv *server.Server, kind string, x, y, z float64,
 	return 0
 }
 
-// TestAHopperBlockPushesIntoAChestCartBelow: a hopper facing down fills the
-// container cart standing in the block below.
-// vanilla: HopperBlockEntity.ejectItems
 func TestAHopperBlockPushesIntoAChestCartBelow(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())

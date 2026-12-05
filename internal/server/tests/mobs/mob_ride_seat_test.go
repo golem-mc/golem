@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestMobRiderSeatHeights: a mob rider stands at its vehicle's passenger
-// attachment less its own vehicle attachment, including the spider rule and
-// per-kind ridingOffset values.
-// vanilla: Entity.positionRider, Spider.getVehicleAttachmentPoint
 func TestMobRiderSeatHeights(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))

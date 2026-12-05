@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestSpawnTuningStopsCreatures checks that a world whose creature limit or
-// tick rate is 0 grows no animals through passes that spawn them by default,
-// that a rate the game time is not a multiple of does the same, and that the
-// default (-1) spawns again.
 func TestSpawnTuningStopsCreatures(t *testing.T) {
 	t.Parallel()
 	srv, _ := creatureTest(t)
@@ -44,8 +40,6 @@ func TestSpawnTuningStopsCreatures(t *testing.T) {
 	}
 }
 
-// TestSpawnTuningStopsMonsters checks that a monster tick rate of 0 stops the
-// natural monsters a night's passes grow by default.
 func TestSpawnTuningStopsMonsters(t *testing.T) {
 	t.Parallel()
 	srv, _ := zombieTests(t, servertest.SpawningTestConfig())

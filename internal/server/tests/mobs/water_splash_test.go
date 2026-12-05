@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// splashPool builds a stone basin with a 3x3 pool of water at y 140 and
-// stands the player beside it, above any terrain.
 func splashPool(t *testing.T, prep ...func(*server.Server)) (*server.Server, *servertest.Client, *atomic.Int32, *atomic.Int32, *atomic.Int32) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), prep...)
@@ -49,7 +47,6 @@ func splashPool(t *testing.T, prep ...func(*server.Server)) (*server.Server, *se
 	return srv, c, &splashes, &flaps, &bounces
 }
 
-// soundsHeard returns the names of the sounds the client receives next.
 func soundsHeard(t *testing.T, c *servertest.Client) map[string]bool {
 	t.Helper()
 	names := map[string]bool{}
@@ -62,10 +59,6 @@ func soundsHeard(t *testing.T, c *servertest.Client) map[string]bool {
 	return names
 }
 
-// projectileSplashes summons a projectile falling into the pool and reports
-// whether the client heard entity.generic.splash once the splash game event
-// was posted within 20 ticks.
-// vanilla: Entity.updateFluidInteraction, Entity.doWaterSplashEffect
 func projectileSplashes(t *testing.T, kind string) {
 	t.Helper()
 	srv, c, splashes, _, _ := splashPool(t)

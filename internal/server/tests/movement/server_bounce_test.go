@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A body that lands on a block with a bounce restitution leaves it with that
-// share of its landing speed reversed; stone gives nothing back, and a slower
-// landing than a tick of gravity gives nothing either.
-// vanilla: Entity.restituteMovementAfterCollisions
-
 func itemVY(t *testing.T, srv *server.Server, id int32) (y, vy float64) {
 	t.Helper()
 	for _, it := range srv.ItemsInDimension(world.DimensionName) {
@@ -27,10 +22,6 @@ func itemVY(t *testing.T, srv *server.Server, id int32) (y, vy float64) {
 	return 0, 0
 }
 
-// TestAnItemDroppedOnSlimeRebounds drops items ten blocks onto slime and onto
-// stone. The slime item climbs back up by a large share of its fall, at 0.8
-// of its landing speed because an item is not a living entity; the stone item
-// never rises.
 func TestAnItemDroppedOnSlimeRebounds(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Dropper")
@@ -75,9 +66,6 @@ func TestAnItemDroppedOnSlimeRebounds(t *testing.T) {
 	}
 }
 
-// TestACowDroppedOnABedBouncesAtThreeQuarters drops a cow onto a bed, a straw
-// bed and stone: the living body leaves the bed at 0.75 of its landing speed,
-// and the straw bed, with no bounceRestitution, holds it down like stone.
 func TestACowDroppedOnABedBouncesAtThreeQuarters(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Dropper")
@@ -104,8 +92,6 @@ func TestACowDroppedOnABedBouncesAtThreeQuarters(t *testing.T) {
 		}
 		_, sv, _, _ := srv.MobVelocity(stoneCow)
 		stoneRise = math.Max(stoneRise, sv)
-		// The straw cow is read only until its AI first walks it: a wander
-		// that steps or jumps off the bed is not a bounce.
 		if wx, wv, wz, _ := srv.MobVelocity(strawCow); wx != 0 || wz != 0 {
 			strawWalked = true
 		} else if !strawWalked {

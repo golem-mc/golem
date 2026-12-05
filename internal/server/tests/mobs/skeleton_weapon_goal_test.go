@@ -8,17 +8,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestASkeletonWithoutABowFightsInMelee stands a skeleton that cannot walk a
-// block from a survival player at midnight: holding a sword or nothing it
-// strikes in melee, and once handed a bow it shoots again.
-// vanilla: AbstractSkeleton.reassessWeaponGoal
 func TestASkeletonWithoutABowFightsInMelee(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name, equipment string
 	}{
 		{"iron sword", `,equipment:{mainhand:{id:"minecraft:iron_sword",count:1}}`},
-		// Summoned with NBT, a skeleton skips finalizeSpawn and its bow.
 		{"empty hands", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -37,13 +32,9 @@ func TestASkeletonWithoutABowFightsInMelee(t *testing.T) {
 			c.ExpectMobSpawn(protocol.EntityTypeSkeleton)
 			servertest.HoldTicks(t, srv)
 
-			// Target pick, the melee goal's first search and its swing fit
-			// well inside 100 ticks.
 			servertest.UntilTicks(t, srv, 100, "the skeleton's blow", func() bool { return srv.PlayerHealth("Prey") < 20 })
 
 			c.ChatCommand("item replace entity @e[type=minecraft:skeleton] weapon.mainhand with minecraft:bow")
-			// The melee hunt stops, the bow goal starts and draws for its 20
-			// ticks before the first arrow.
 			if !servertest.ASpawnOfWithinTicks(c, srv, 100, protocol.EntityTypeArrow) {
 				t.Error("the skeleton handed a bow shot no arrow within 100 ticks")
 			}

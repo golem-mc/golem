@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestCreeperAvoidKeepsCombatTargeting puts a creeper three blocks from a
-// NoAI cat in a barrier pen: it flees an ordinary cat, but not a teammate,
-// an invisible cat or an invulnerable one.
-// vanilla: AvoidEntityGoal.canUse, TargetingConditions.test
 func TestCreeperAvoidKeepsCombatTargeting(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -31,7 +27,6 @@ func TestCreeperAvoidKeepsCombatTargeting(t *testing.T) {
 			})
 			servertest.HoldTicks(t, srv)
 			srv.RunLine("fill -8 179 -8 8 179 8 minecraft:smooth_stone")
-			//PEN
 			srv.RunLine("team add zzt")
 			srv.RunLine("summon minecraft:cat -1.5 180 0.5 " + tc.catTags)
 			srv.RunLine("summon minecraft:creeper 2.5 180 0.5 {Tags:[\"zzt\"]}")

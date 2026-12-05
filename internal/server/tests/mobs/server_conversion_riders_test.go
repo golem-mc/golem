@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ConversionType.SINGLE.convert, ZombieVillager.finishConversion
 func TestCuredZombieVillagerKeepsVehicle(t *testing.T) {
 	t.Parallel()
 	for _, vehicle := range []string{"oak_boat", "minecart"} {
@@ -39,7 +38,6 @@ func TestCuredZombieVillagerKeepsVehicle(t *testing.T) {
 			})
 			next := srv.MobIDsOfKind("minecraft:villager")[0]
 			assertConvertedPassengers(t, c, veh, next, passengers)
-			// Exercise the replacement's reverse link: dismount must remove its seat.
 			srv.RunLine(`ride @e[type=villager,limit=1] dismount`)
 			if got := passengers(veh); len(got) != 0 {
 				t.Errorf("passengers after dismount = %v", got)
@@ -74,7 +72,6 @@ func assertConvertedPassengers(t *testing.T, c *servertest.Client, vehicle, next
 	return seats
 }
 
-// vanilla: ConversionTracker.tick, ConversionType.SINGLE.convert
 func TestDrownedConversionKeepsChicken(t *testing.T) {
 	t.Parallel()
 	for _, bubble := range []bool{false, true} {
@@ -106,8 +103,6 @@ func TestDrownedConversionKeepsChicken(t *testing.T) {
 					t.Errorf("drowned's vehicle = %d, want %d", got, chicken)
 				}
 			} else {
-				// LivingEntity.baseTick dismounts from #dismounts_underwater before
-				// conversion, except at bubble columns.
 				if got := srv.MobVehicleID(next); got != 0 {
 					t.Errorf("drowned in ordinary water still rides %d", got)
 				}
@@ -119,7 +114,6 @@ func TestDrownedConversionKeepsChicken(t *testing.T) {
 	}
 }
 
-// vanilla: ConversionType.SINGLE.convert, Warden.canRide
 func TestPiglinConversionDismountsWarden(t *testing.T) {
 	t.Parallel()
 	const operator = "Watcher"
@@ -149,7 +143,6 @@ func TestPiglinConversionDismountsWarden(t *testing.T) {
 	}
 }
 
-// vanilla: ConversionType.SINGLE.convert
 func TestOutOfTickConversionKeepsMobRides(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -164,7 +157,6 @@ func TestOutOfTickConversionKeepsMobRides(t *testing.T) {
 			t.Parallel()
 			srv, c := wolfScene(t, "Watcher")
 			srv.SetDifficulty(2)
-			// A three-body stack exercises both the old body's rider and vehicle.
 			srv.RunLine(`summon minecraft:spider 2.5 64 0.5 {NoAI:1b,Invulnerable:1b,Tags:[base]}`)
 			srv.RunLine(fmt.Sprintf(`summon minecraft:%s 2.5 64 0.5 {NoAI:1b,Tags:[converting]}`, tc.from))
 			srv.RunLine(`summon minecraft:skeleton 2.5 64 0.5 {NoAI:1b,Invulnerable:1b,Tags:[rider]}`)

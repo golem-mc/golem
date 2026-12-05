@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAnArrowStaysStuckInTheMobItHitsThenFallsOut checks the arrow count a
-// landed arrow adds to a mob's metadata and the 20 * (30 - count) ticks after
-// which it goes back to nought.
-// vanilla: AbstractArrow.onHitEntity, LivingEntity.tick
 func TestAnArrowStaysStuckInTheMobItHitsThenFallsOut(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Watcher")

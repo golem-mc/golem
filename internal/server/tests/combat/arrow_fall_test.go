@@ -10,14 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The shaft let go of the block it stuck in: broken outright, and carried
-// off by a piston. The arrow is watched through the wire from the draw to
-// the pickup, the way the skeleton tests watch one.
-
-// awaitArrowFalls reads the arrow's own metadata and motion until its
-// in-ground flag has turned back off and a motion packet has carried it
-// down, reporting whether the two arrived — the mark of a shaft let go of
-// its block.
 func awaitArrowFalls(t *testing.T, srv *server.Server, c *servertest.Client, arrowID int32) (left, fell bool) {
 	t.Helper()
 	c.ReadTicks(srv, servertest.SkeletonTicks, func(id int32, data []byte) bool {
@@ -42,17 +34,11 @@ func awaitArrowFalls(t *testing.T, srv *server.Server, c *servertest.Client, arr
 	return left, fell
 }
 
-// TestAnArrowFallsWhenTheBlockItStuckInIsBroken shoots an arrow into a
-// wall of stone, waits for the shaft to come to rest, and breaks the wall:
-// the shaft is let go — its in-ground flag turns back off and its fall
-// carries it down — and it can be taken where it lands.
 func TestAnArrowFallsWhenTheBlockItStuckInIsBroken(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Archer")
 	servertest.GiveBowAndArrows(srv, "Archer")
 
-	// The wall: three cells of stone at x=4, high enough that a level shot
-	// meets its face.
 	stone, ok := registry.FindState("minecraft:stone", nil)
 	if !ok {
 		t.Fatal("the block registry has no stone")
@@ -77,7 +63,6 @@ func TestAnArrowFallsWhenTheBlockItStuckInIsBroken(t *testing.T) {
 		t.Fatal("the arrow never came to rest in the wall")
 	}
 
-	// The wall gone, the shaft the world no longer holds is let go.
 	for y := int32(64); y <= 66; y++ {
 		srv.SetBlock(4, y, 0, 0)
 	}
@@ -85,7 +70,6 @@ func TestAnArrowFallsWhenTheBlockItStuckInIsBroken(t *testing.T) {
 		t.Fatalf("the arrow whose block was broken: left=%v fell=%v, want both", left, fell)
 	}
 
-	// It comes down again and the shooter walks over and takes it.
 	landed := c.ReadTicks(srv, servertest.SkeletonTicks, func(id int32, data []byte) bool {
 		return id == protocol.IDPlayEntityMetadata &&
 			protocol.NewReader(data).ReadVarInt() == arrow.EntityID &&

@@ -37,11 +37,6 @@ func eyeFlight(t *testing.T, targets interface {
 	return srv, c
 }
 
-// TestAnEyeOfEnderFliesTowardTheStrongholdAndEnds throws an eye with a
-// target in reach: it spawns as its own entity type with the launch sound,
-// one eye is spent, and after 81 ticks it is removed with its death sound
-// and either drops as an item or shatters in the world event 2003.
-// vanilla: EnderEyeItem.use, EyeOfEnder.tick
 func TestAnEyeOfEnderFliesTowardTheStrongholdAndEnds(t *testing.T) {
 	t.Parallel()
 	srv, c := eyeFlight(t, fixedEyeTarget{40, 30, 0}, "survival")
@@ -101,9 +96,6 @@ func TestAnEyeOfEnderFliesTowardTheStrongholdAndEnds(t *testing.T) {
 	}
 }
 
-// TestAnEyeOfEnderWithNothingToLocateDoesNothing uses an eye where no
-// structure is found: nothing flies and the stack is kept.
-// vanilla: EnderEyeItem.use
 func TestAnEyeOfEnderWithNothingToLocateDoesNothing(t *testing.T) {
 	t.Parallel()
 	srv, c := eyeFlight(t, noEyeTarget{}, "survival")
@@ -124,7 +116,6 @@ func TestAnEyeOfEnderWithNothingToLocateDoesNothing(t *testing.T) {
 	})
 }
 
-// vanilla: SnowballItem.use
 func TestAThrownSnowballSwingsForOthersOnly(t *testing.T) {
 	t.Parallel()
 	srv, watcher := servertest.Join(t, servertest.BowTestConfig(), "Watcher")

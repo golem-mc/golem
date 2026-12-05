@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// golemTargetWorld is a night world whose only player is in creative, so a
-// hostile mob's hunt can only be of another mob.
 func golemTargetWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig(), servertest.OpsListing(t, "Target"))
@@ -20,7 +18,6 @@ func golemTargetWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// golemHurtWithin runs up to n ticks and reports whether the victim lost health.
 func golemHurtWithin(t *testing.T, srv *server.Server, victim int32, full float64, n int) bool {
 	t.Helper()
 	for range n / 5 {
@@ -32,9 +29,6 @@ func golemHurtWithin(t *testing.T, srv *server.Server, victim int32, full float6
 	return false
 }
 
-// TestASkeletonShootsAnIronGolem: a skeleton eight blocks from an iron golem
-// hunts it and its arrows hurt it.
-// vanilla: AbstractSkeleton.registerGoals
 func TestASkeletonShootsAnIronGolem(t *testing.T) {
 	t.Parallel()
 	srv, c := golemTargetWorld(t)
@@ -62,9 +56,6 @@ func TestASkeletonShootsAnIronGolem(t *testing.T) {
 	}
 }
 
-// TestAWitherSkeletonAttacksAPiglin: a wither skeleton hunts a piglin, and a
-// plain skeleton does not.
-// vanilla: WitherSkeleton.registerGoals
 func TestAWitherSkeletonAttacksAPiglin(t *testing.T) {
 	t.Parallel()
 	srv, _ := golemTargetWorld(t)

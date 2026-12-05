@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: EndCrystal.tick, Entity.rideTick, Entity.handlePortal
 func TestMountedCrystalPortalCooldownRuns(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, livingSavedConfig(), "Rider", servertest.OpsListing(t, "Rider"))
@@ -26,7 +25,6 @@ func TestMountedCrystalPortalCooldownRuns(t *testing.T) {
 		t.Errorf("PortalCooldown in air = %s, want 99", got)
 	}
 
-	// The pig's hitbox ends below the portal shape, which starts at 70 + 6/16.
 	c.ChatCommand(`setblock 9 70 3 end_portal`)
 	servertest.AwaitSystemChatSaying(t, c, "commands.setblock.success")
 	servertest.RunTicks(t, srv, 1)

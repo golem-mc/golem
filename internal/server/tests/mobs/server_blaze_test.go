@@ -11,9 +11,6 @@ import (
 
 const blazePlayer = "Singed"
 
-// blazeWorld stands a player in a flat world with the loop stopped and a
-// blaze ten blocks east of them, and returns the blaze's entity ID with its
-// spawn packet read.
 func blazeWorld(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.HostileTestConfig(), blazePlayer)
@@ -31,7 +28,6 @@ func blazeWorld(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	return srv, c, id
 }
 
-// blazeFlight is what a run of ticks showed of one blaze.
 type blazeFlight struct {
 	fireballs []int // the tick of each small fireball's arrival
 	chargedAt int   // the first tick the charged flag was told, -1 for none
@@ -40,8 +36,6 @@ type blazeFlight struct {
 	meta      servertest.SpawnedMob
 }
 
-// run ticks the world up to limit ticks, stopping once the player is hurt
-// unless keepGoing.
 func (f *blazeFlight) run(t *testing.T, srv *server.Server, c *servertest.Client, id int32, limit int, keepGoing bool) {
 	t.Helper()
 	smallFireball := protocol.EntityTypeSmallFireball
@@ -80,11 +74,6 @@ func (f *blazeFlight) run(t *testing.T, srv *server.Server, c *servertest.Client
 	}
 }
 
-// TestABlazeShootsABurstOfThreeFireballs: a blaze that sees a player in range
-// charges (the flag is told), then lets go of three small fireballs six
-// ticks apart and clears the flag; the next burst follows its hundred-tick
-// pause.
-// vanilla: Blaze.BlazeAttackGoal.tick
 func TestABlazeShootsABurstOfThreeFireballs(t *testing.T) {
 	t.Parallel()
 	srv, c, id := blazeWorld(t)
@@ -100,14 +89,11 @@ func TestABlazeShootsABurstOfThreeFireballs(t *testing.T) {
 	if f.chargedAt < 0 || f.fireballs[0]-f.chargedAt < 55 || f.fireballs[0]-f.chargedAt > 65 {
 		t.Errorf("charged at %d, first fireball at %d, want about 60 ticks between", f.chargedAt, f.fireballs[0])
 	}
-	// Six ticks to the burst's end, the 100-tick pause, then a 60-tick charge.
 	if len(f.fireballs) < 4 || f.fireballs[3]-f.fireballs[2] != 166 {
 		t.Errorf("fireballs at %v, want the next burst 166 ticks after the third fireball", f.fireballs)
 	}
 }
 
-// TestABlazeTakesDamageStandingInWater: rain or water hurts a blaze one point a tick.
-// vanilla: Blaze.isSensitiveToWater
 func TestABlazeTakesDamageStandingInWater(t *testing.T) {
 	t.Parallel()
 	srv, c, id := blazeWorld(t)

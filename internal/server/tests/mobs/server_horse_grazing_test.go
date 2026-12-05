@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestHorsesGrazeOnGrassAndLlamasDoNot: a horse on grass lowers its head on
-// 1 tick in 300 for about 50 ticks; a llama never does.
-// vanilla: AbstractHorse.aiStep, Llama.canEatGrass
 func TestHorsesGrazeOnGrassAndLlamasDoNot(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
@@ -23,7 +20,6 @@ func TestHorsesGrazeOnGrassAndLlamasDoNot(t *testing.T) {
 			x, z := 2*i, int32(4*row)
 			srv.SetBlock(x, 63, z, grass)
 			id := srv.SpawnMob(kind, float64(x)+0.5, 64, float64(z)+0.5)
-			// NoAI keeps each on its block; vanilla's aiStep grazes without AI.
 			srv.SetMobNoAI(id)
 			kindOf[id] = kind
 		}

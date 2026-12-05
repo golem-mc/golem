@@ -6,11 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestEntityDataModifyDropsMalformedStackComponents checks that writing a
-// malformed nested stack component onto an item frame's Item or an armor
-// stand's equipment keeps the item without the refused component and sends
-// valid metadata/equipment so a watching client stays connected.
-// vanilla: ItemStack.MAP_CODEC, DataComponentPatch.CODEC, TagValueInput.read
 func TestEntityDataModifyDropsMalformedStackComponents(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))

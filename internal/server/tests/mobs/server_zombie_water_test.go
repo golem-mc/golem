@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAZombieWalksRoundAPuddleRatherThanWadingIt sinks a 5x5 pool one deep
-// into the floor midway between a zombie and its prey: water and the land
-// beside it cost a walker 8 each, so the hunt goes round the pool.
-// vanilla: PathType WATER, WATER_BORDER, WalkNodeEvaluator.checkNeighbourBlocks
 func TestAZombieWalksRoundAPuddleRatherThanWadingIt(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -47,7 +43,6 @@ func TestAZombieWalksRoundAPuddleRatherThanWadingIt(t *testing.T) {
 			t.Fatalf("tick %d: the zombie wades the pool at (%.2f, %.2f, %.2f)", tick, x, y, z)
 		}
 	}
-	// The hunt did pass the pool, rather than keep off it by standing still.
 	if x, _, _, _ := srv.MobPos(zombieID); x < 3 {
 		t.Fatalf("the zombie stopped at x=%.2f, short of the far side of the pool", x)
 	}

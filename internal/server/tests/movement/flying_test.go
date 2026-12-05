@@ -16,13 +16,11 @@ func disallowFlight(s *server.Server) { s.SetAllowFlight(false) }
 
 var flyingKick = protocol.Text{Translate: "multiplayer.disconnect.flying"}
 
-// expectNoKick runs n ticks and fails on a Disconnect among them.
 func expectNoKick(c *servertest.Client, srv *server.Server, n int) {
 	c.T.Helper()
 	c.ExpectNoneWithinTicks(srv, n, servertest.PacketIs(protocol.IDPlayDisconnect))
 }
 
-// joinHeld joins with allow-flight off and the loop held.
 func joinHeld(t *testing.T, cfg *config.Config, name string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := joinWithMoveChecks(t, cfg, name, disallowFlight)
@@ -30,7 +28,6 @@ func joinHeld(t *testing.T, cfg *config.Config, name string) (*server.Server, *s
 	return srv, c
 }
 
-// hover reports one step 5 blocks above the spawn block.
 func hover(c *servertest.Client) {
 	c.T.Helper()
 	c.MoveToGrounded(c.Pos().X, c.Pos().Y+5, c.Pos().Z, 0, 0, false)
@@ -49,7 +46,6 @@ func TestAHoverShortOfTheLimitIsNotKicked(t *testing.T) {
 	ground := c.Pos().Y
 	hover(c)
 	expectNoKick(c, srv, 60)
-	// A landing step resets the count.
 	c.MoveToGrounded(c.Pos().X, ground, c.Pos().Z, 0, 0, true)
 	expectNoKick(c, srv, 60)
 }
@@ -66,8 +62,6 @@ func TestCreativeAndSpectatorPlayersMayHover(t *testing.T) {
 	}
 }
 
-// A passenger is never floating, whatever its seat hangs over.
-// vanilla: ServerGamePacketListenerImpl.tickPlayer
 func TestAPlayerRidingAHorseIsNotKickedForFloating(t *testing.T) {
 	srv, c := joinHeld(t, servertest.SurvivalTestConfig(), "Horseman")
 	x, y, z := int(math.Floor(c.Pos().X)), int(math.Floor(c.Pos().Y)), int(math.Floor(c.Pos().Z))

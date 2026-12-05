@@ -11,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// hurtByCase runs a command that hurts a NoAI zombie, then checks the
-// attacker keys before and after a region reload.
-// vanilla: LivingEntity.addAdditionalSaveData, readAdditionalSaveData
 func hurtByCase(t *testing.T, summonAttacker bool, command, key, ticksKey string) {
 	t.Helper()
 	const name = "Slayer"

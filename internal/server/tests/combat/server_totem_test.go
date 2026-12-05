@@ -10,14 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The totem of undying: a player holding one survives a blow past any
-// health the bar can hold, at one half-heart with the three effects the
-// item's death protection lists, the item spent, the animation (entity
-// event 35) reaching the holder and their watchers both — and /kill, whose
-// damage bypasses invulnerability, still kills through it.
-
-// totemStack is one totem of undying, the one item whose default
-// components carry minecraft:death_protection.
 func totemStack(t *testing.T) protocol.ItemStack {
 	t.Helper()
 	id, ok := registry.ItemID("minecraft:totem_of_undying")
@@ -27,16 +19,10 @@ func totemStack(t *testing.T) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: id, Count: 1}
 }
 
-// TestATotemOfUndyingSavesFromALethalBlow checks the whole save, holder and
-// watcher both: the totem spent out of the hand, the three effects in the
-// item's own words, the animation, the bar standing at the one half-heart
-// the item leaves and the blow's damage event behind it.
 func TestATotemOfUndyingSavesFromALethalBlow(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
 
-	// The watcher is in the world first, so the holder's arrival and the
-	// totem's animation both reach it as they happen.
 	srv, connect := servertest.Start(t, cfg)
 	watcher := connect()
 	watcher.JoinAs("Watcher")
@@ -48,8 +34,6 @@ func TestATotemOfUndyingSavesFromALethalBlow(t *testing.T) {
 	}
 	watcher.ExpectAnnouncement("multiplayer.player.joined", "Holder")
 
-	// The loop is stopped so no vitals tick runs beside the blow: what
-	// reaches the two clients in the reads below is the hurt's own order.
 	srv.StopTick()
 
 	srv.GiveSlot("Holder", player.HotbarSlot, totemStack(t))
@@ -57,9 +41,6 @@ func TestATotemOfUndyingSavesFromALethalBlow(t *testing.T) {
 		t.Fatal("the blow did not land")
 	}
 
-	// The save as the holder hears it: the totem spent out of the hand,
-	// the three effects, the animation, then the bar at one half-heart and
-	// the blow's own damage event.
 	if got := servertest.ExpectEmptiedSlot(holder); got != player.HotbarSlot {
 		t.Errorf("the spent slot = %d, want the hotbar's %d", got, player.HotbarSlot)
 	}
@@ -73,7 +54,6 @@ func TestATotemOfUndyingSavesFromALethalBlow(t *testing.T) {
 	}
 	holder.ExpectDamageEvent(holderID, "minecraft:mob_attack", 1)
 
-	// The watcher's half: the emptied hand, the animation, then the blow.
 	entries := watcher.ExpectEquipment(holderID)
 	if got := servertest.EquipEntry(entries, 0); !got.Empty() {
 		t.Errorf("the watcher was shown the main hand holding %+v after the totem was spent", got)
@@ -89,11 +69,6 @@ func TestATotemOfUndyingSavesFromALethalBlow(t *testing.T) {
 	}
 }
 
-// TestTheMainHandTotemIsSpentBeforeTheOffHand checks the order vanilla's
-// hand pick reads the hands in: a totem in each hand spends the main one's,
-// and once no main-hand item saves the body any more, the offhand's takes
-// the next blow — clearing the effects the first save left before giving
-// the three again. A body no hand saves dies all the same.
 func TestTheMainHandTotemIsSpentBeforeTheOffHand(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
@@ -123,17 +98,12 @@ func TestTheMainHandTotemIsSpentBeforeTheOffHand(t *testing.T) {
 	c.ExpectDamageEvent(holderID, "minecraft:mob_attack", 1)
 	c.ExpectHurtAnimation(holderID)
 
-	// The window the first blow opened runs out on no tick while the loop
-	// is stopped, so the second blow lands only what it beats the first by
-	// — still enough to empty the bar, and around the offhand's totem.
 	if !srv.Hurt("Holder", 100) {
 		t.Fatal("the second blow was dropped by the first's window")
 	}
 	if got := servertest.ExpectEmptiedSlot(c); got != player.OffHandSlot {
 		t.Errorf("the second spent slot = %d, want the offhand's %d", got, player.OffHandSlot)
 	}
-	// The save clears every effect first — the three the first save left —
-	// then gives them again, the clear in effect-ID order.
 	want := []int32{
 		registry.MustMobEffect("minecraft:regeneration"),
 		registry.MustMobEffect("minecraft:fire_resistance"),
@@ -152,8 +122,6 @@ func TestTheMainHandTotemIsSpentBeforeTheOffHand(t *testing.T) {
 		t.Errorf("health after the offhand's save = %v, want 1", got)
 	}
 
-	// No hand saves the third blow, and the body dies in spite of the
-	// bar the second save stood at one half-heart.
 	if !srv.Hurt("Holder", 150) {
 		t.Fatal("the third blow was dropped by the second's window")
 	}
@@ -162,16 +130,10 @@ func TestTheMainHandTotemIsSpentBeforeTheOffHand(t *testing.T) {
 	}
 }
 
-// TestKillStillKillsThroughATotem checks the bypass the totem cannot turn
-// aside: /kill's damage_type minecraft:generic_kill sits in
-// bypasses_invulnerability, so the body dies the whole death with the totem
-// still in hand.
 func TestKillStillKillsThroughATotem(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
 
-	// /kill is a gamemaster's command, so the runner is listed as an
-	// operator.
 	srv, c, entityID := servertest.JoinAs(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 	srv.GiveSlot("Testificate", player.HotbarSlot, totemStack(t))
 

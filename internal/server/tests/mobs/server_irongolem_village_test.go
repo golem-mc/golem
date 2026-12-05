@@ -31,7 +31,6 @@ func TestAnIronGolemPatrolsAndReturnsToItsVillage(t *testing.T) {
 			if outside {
 				startX = 43.5
 			}
-			// Generate only the strip used by the return path.
 			for x := int32(16); x <= 48; x += 16 {
 				srv.LoadBlockAt(x, 63, 0)
 			}

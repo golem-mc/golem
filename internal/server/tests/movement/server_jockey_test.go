@@ -13,26 +13,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// The jockey tests: the riders vanilla's finalizes stand on a mob — a
-// spider's one-in-a-hundred skeleton, a baby zombie's two five-per-hundred
-// chickens — read through real connections where the Set Passengers link
-// travels, and through the spawn pass whose packs the issue asks after. The
-// seed SpawnMob takes from the position makes each lattice deterministic:
-// the same rolls land every run.
-
-// jockeyTestConfig is the configuration the jockey tests run in: survival,
-// so that a swing the rider takes is a real blow.
 func jockeyTestConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	return cfg
 }
 
-// huntAJockey spawns zombies across a lattice of seeded positions — beyond
-// the chunks any watcher is sent, so the search draws no traffic — until
-// one stands on the fresh chicken its own finalize hatched beneath it, and
-// answers the pair. The main loop is stopped beforehand: what the lattice
-// stands up stays planted.
 func huntAJockey(t *testing.T, srv *server.Server, spawns int) (rider, vehicle int32) {
 	t.Helper()
 	for i := range spawns {
@@ -47,7 +33,6 @@ func huntAJockey(t *testing.T, srv *server.Server, spawns int) (rider, vehicle i
 	return 0, 0
 }
 
-// mobKinds lists the live mobs by the entity IDs the packets address them by.
 func mobKinds(mobs []server.TestMob) map[int32]server.TestMob {
 	byID := make(map[int32]server.TestMob, len(mobs))
 	for _, m := range mobs {
@@ -56,9 +41,6 @@ func mobKinds(mobs []server.TestMob) map[int32]server.TestMob {
 	return byID
 }
 
-// awaitMobDamageEvent reads until the Damage Event a landed blow sent the
-// body named, stopping at nothing: the pair's own spawn packets can arrive
-// ahead of it, and the trail a landed hit leaves behind.
 func awaitMobDamageEvent(c *servertest.Client, victimID int32) {
 	c.T.Helper()
 	if !c.Pump(servertest.ExpectTimeout, nil, func(id int32, data []byte) bool {
@@ -78,17 +60,11 @@ func awaitMobDamageEvent(c *servertest.Client, victimID int32) {
 	}
 }
 
-// TestHittingAJockeyRiderLeavesItsSpiderStill swings at a spider jockey's
-// skeleton and expects the spider untouched: the knockback lands on the
-// rider, whose seat clears it, and the pair stays linked.
-// vanilla: LivingEntity.knockback, Entity.rideTick
 func TestHittingAJockeyRiderLeavesItsSpiderStill(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, jockeyTestConfig(), "Watcher")
 	srv.StopTick()
 
-	// The pair at the watcher's arm's length, one driven tick to seat the
-	// rider and show the link.
 	spider := srv.SpawnMob("minecraft:spider", 2, 64, 2)
 	skeleton := srv.SpawnMob("minecraft:skeleton", 2, 64, 2)
 	if !srv.LinkMobsForTest(spider, skeleton) {
@@ -115,10 +91,6 @@ func TestHittingAJockeyRiderLeavesItsSpiderStill(t *testing.T) {
 	}
 }
 
-// TestAJockeyPairSurvivesAChunkReload links a pair, lets its chunk unload and
-// come back, and expects the file to have kept the ride: the reloaded hen
-// carries the rider its compound named.
-// vanilla: Entity.addSaveData's Passengers
 func TestAJockeyPairSurvivesAChunkReload(t *testing.T) {
 	t.Parallel()
 	cfg := jockeyTestConfig()
@@ -158,10 +130,6 @@ func TestAJockeyPairSurvivesAChunkReload(t *testing.T) {
 	}
 }
 
-// TestANestedRiderLoadsFromAVanillaFile plants a hen whose baby zombie exists
-// only nested under its compound — the layout a vanilla save writes — and
-// expects the wake to stand the rider up on the hen.
-// vanilla: Entity.addSaveData
 func TestANestedRiderLoadsFromAVanillaFile(t *testing.T) {
 	t.Parallel()
 	cfg := jockeyTestConfig()
@@ -208,18 +176,12 @@ func TestANestedRiderLoadsFromAVanillaFile(t *testing.T) {
 	}
 }
 
-// TestMidnightSpawnPacksGrowChickenJockeys runs the natural pass through a
-// night, clearing the herd between passes so the caps never close, and
-// expects baby zombies to stand on fresh jockey hens with the Set
-// Passengers link the spawn carries arriving on the wire.
 func TestMidnightSpawnPacksGrowChickenJockeys(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, jockeyTestConfig(), "Watcher")
 	srv.StopTick()
 	srv.SetDayTime(servertest.Midnight)
 
-	// What each drained Set Passengers said: a vehicle's last link is what
-	// it carries now.
 	links := map[int32][]int32{}
 	record := func(id int32, data []byte) {
 		if id == protocol.IDPlaySetPassengers {
@@ -234,10 +196,6 @@ func TestMidnightSpawnPacksGrowChickenJockeys(t *testing.T) {
 		})
 	}
 
-	// A seeded night's worth of passes, stopping at the first pair a pack
-	// stands up; the pass's dice give a pack's babies a few chances in a
-	// thousand, and the herd is cleared between passes so the caps never
-	// close on the next pass's dice.
 	const passes = 9000
 	var keepRider, keepVehicle int32
 	for seed := int64(1); seed <= passes && keepRider == 0; seed++ {
@@ -249,8 +207,6 @@ func TestMidnightSpawnPacksGrowChickenJockeys(t *testing.T) {
 			case m.Vehicle != 0 && m.Kind == "minecraft:zombie" && kinds[m.Vehicle].Kind == "minecraft:chicken":
 				keepRider, keepVehicle = m.ID, m.Vehicle
 			case m.Kind == "minecraft:chicken":
-				// A hen lives on: outlives the monsters between the
-				// passes, whatever rider it once had.
 			default:
 				srv.KillMob(m.ID)
 			}
@@ -260,8 +216,6 @@ func TestMidnightSpawnPacksGrowChickenJockeys(t *testing.T) {
 			drain()
 		}
 	}
-	// A window can close before the mailbox has written the last pass's
-	// links; the settle's answer rides the mailbox behind them.
 	c.SettleAndCollect(record)
 	if keepRider == 0 {
 		t.Fatalf("no baby zombie pack grew a chicken jockey in %d seeded passes", passes)

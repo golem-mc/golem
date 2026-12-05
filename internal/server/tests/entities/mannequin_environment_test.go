@@ -90,8 +90,6 @@ func TestMannequinEffectMetadataAndSavedState(t *testing.T) {
 	}
 }
 
-// giveMannequin is Client.Give with the tick that sends a mannequin's synched
-// delta after its movement.
 func giveMannequin(t *testing.T, c *servertest.Client, srv *server.Server, command string, id int32) *servertest.EffectsWitness {
 	t.Helper()
 	w := servertest.NewEffectsWitness()

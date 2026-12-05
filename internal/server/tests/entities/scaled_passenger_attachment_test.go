@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: LivingEntity.getPassengerRidingPosition, EntityTypes.HORSE
 func TestHorsePassengerAttachmentFollowsScale(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, livingSavedConfig(), "Rider", servertest.OpsListing(t, "Rider"))

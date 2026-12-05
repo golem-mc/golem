@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// goatSpawnAngles reads the body and head yaw of the next goat Spawn Entity.
 func goatSpawnAngles(t *testing.T, srv *server.Server, c *servertest.Client) (yaw, head float32) {
 	t.Helper()
 	goat, _ := registry.EntityTypeID("minecraft:goat")
@@ -39,9 +38,6 @@ func goatRotationConfig() *config.Config {
 	return cfg
 }
 
-// vanilla: Entity.load sets the head before the body, and Goat.setYHeadRot
-// clamps it against the body it had, 0 on a fresh mob; wrapDegrees(180) is
-// -180, so the head ends at -15 (344.53125 once quantized to a byte angle).
 func TestASummonedGoatSendsAHeadNearTheBodyItWasGiven(t *testing.T) {
 	t.Parallel()
 	const name = "GoatRot"
@@ -56,8 +52,6 @@ func TestASummonedGoatSendsAHeadNearTheBodyItWasGiven(t *testing.T) {
 	}
 }
 
-// vanilla: EntityType.spawn seeds head and body from the random yaw before
-// the egg's data loads, so a custom egg without Rotation keeps them equal.
 func TestACustomGoatEggSendsMatchingBodyAndHeadYaw(t *testing.T) {
 	t.Parallel()
 	cfg := goatRotationConfig()

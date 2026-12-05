@@ -35,7 +35,6 @@ func TestShearingASheepSwingsForTheActorAndOthers(t *testing.T) {
 			t.Errorf("swing hand = %d", got)
 		}
 	}
-	// A shorn sheep still consumes a shears click, without swinging or resetting.
 	servertest.RunTicks(t, srv, 30)
 	before := srv.AttackTicks("Shearer")
 	c.UseOn(sheep)

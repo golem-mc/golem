@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestEveryEntityLootTableIsKnown: a killed warden drops its sculk catalyst,
-// and /loot rolls the copper golem's, zombie horse's and camel husk's tables.
-// vanilla: LivingEntity.dropFromLootTable, EntityType.getDefaultLootTable
 func TestEveryEntityLootTableIsKnown(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.MobTestConfig(), "Looter", servertest.OpsListing(t, "Looter"))

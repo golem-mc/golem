@@ -31,7 +31,6 @@ func TestCaveSpiderSkipsSpawnBonusAndHandedness(t *testing.T) {
 	} {
 		bonuses, leftHanded := 0, 0
 		for range 40 {
-			// A summon with explicit NBT skips spawn finalization.
 			c.ChatCommand("summon " + kind.name + " 4.5 64 0.5")
 			spawn := c.AwaitSpawn(kind.id)
 			tag := entityCompound(t, c, spawn.Uuid.String())

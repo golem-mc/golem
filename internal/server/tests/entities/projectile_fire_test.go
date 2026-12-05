@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// projectileFire summons the entity with the NBT at (5.5, 64, 5.5), runs two
-// ticks and reads back its Fire and whether a metadata packet set the on-fire
-// bit; gone is true when `data get` finds nothing.
 func projectileFire(t *testing.T, id, nbtText string, lava bool) (fire int, flagged, gone bool) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -23,7 +20,6 @@ func projectileFire(t *testing.T, id, nbtText string, lava bool) (fire int, flag
 		srv.SetBlock(5, 64, 5, registry.BlockLava.DefaultState())
 	}
 	c.ChatCommand(`summon minecraft:` + id + ` 5.5 64.2 5.5 ` + nbtText)
-	// The summon's reply says the body exists before any tick is counted.
 	c.SettleAndCollect(func(int32, []byte) {})
 	servertest.RunTicks(t, srv, 2)
 	c.SettleAndCollect(func(pid int32, data []byte) {
@@ -53,7 +49,6 @@ func projectileFire(t *testing.T, id, nbtText string, lava bool) (fire int, flag
 	return 0, flagged, true
 }
 
-// vanilla: AbstractHurtingProjectile.tick, Entity.baseTick
 func TestASmallFireballBurnsEveryTick(t *testing.T) {
 	t.Parallel()
 	fire, flagged, gone := projectileFire(t, "small_fireball", `{Motion:[0d,0d,0.1d]}`, false)
@@ -62,7 +57,6 @@ func TestASmallFireballBurnsEveryTick(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractHurtingProjectile.tick, Entity.igniteForTicks
 func TestFireballIgnitionClearsFrozenTicks(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"fireball", "small_fireball"} {
@@ -138,7 +132,6 @@ func TestFireballsDouseSilently(t *testing.T) {
 	}
 }
 
-// vanilla: LavaFluid.entityInside, Entity.lavaIgnite
 func TestAProjectileInLavaIsSetAlight(t *testing.T) {
 	t.Parallel()
 	for _, id := range []string{"ender_pearl", "wind_charge"} {
@@ -155,7 +148,6 @@ func TestAProjectileInLavaIsSetAlight(t *testing.T) {
 	}
 }
 
-// vanilla: LavaFluid.entityInside, ShulkerBullet.hurtServer
 func TestAShulkerBulletInLavaIsDestroyed(t *testing.T) {
 	t.Parallel()
 	if _, _, gone := projectileFire(t, "shulker_bullet", `{NoGravity:1b}`, true); !gone {
@@ -163,7 +155,6 @@ func TestAShulkerBulletInLavaIsDestroyed(t *testing.T) {
 	}
 }
 
-// vanilla: LavaFluid.entityInside
 func TestAFallingBlockInLavaIsSetAlight(t *testing.T) {
 	t.Parallel()
 	fire, _, gone := projectileFire(t, "falling_block", `{BlockState:{Name:"minecraft:sand"},NoGravity:1b,Time:1}`, true)

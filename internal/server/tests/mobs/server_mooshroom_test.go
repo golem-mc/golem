@@ -13,12 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mooshroom, checked against the decompiled MushroomCow against
-// the cow it extends: the bowl vanilla's mobInteract fills with mushroom
-// stew, the shears that turn it into a cow with the five mushrooms of its
-// variant, the Type the brown is summoned and saved under, and the breeding
-// that passes the variant on.
-
 var mooshroomShearSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkLoad).Or(servertest.EntityMoves).With(
 	protocol.IDPlayWorldEvent, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
 	protocol.IDPlayEntityAnimation, protocol.IDPlaySetEntityMotion, protocol.IDPlaySystemChat,
@@ -26,11 +20,6 @@ var mooshroomShearSkip = servertest.Background.Or(servertest.BlockChanges).Or(se
 	protocol.IDPlayDamageEvent, protocol.IDPlayHurtAnimation, protocol.IDPlayEntityMetadata,
 	protocol.IDPlayUpdateAttributes, protocol.IDPlayLevelParticles).Has
 
-// TestBowlOnAMooshroomFillsWithMushroomStew checks MushroomCow.mobInteract's
-// bowl branch: an empty bowl on a grown mooshroom is filled with one
-// mushroom stew, the milking plays from the mooshroom's own body, and the
-// mooshroom is still standing there afterwards. The bucket after it answers
-// AbstractCow's mobInteract behind it: the same milking a cow gives.
 func TestBowlOnAMooshroomFillsWithMushroomStew(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Filler")
@@ -45,9 +34,6 @@ func TestBowlOnAMooshroomFillsWithMushroomStew(t *testing.T) {
 	c.Settle()
 
 	srv.SpawnMob("minecraft:mooshroom", 5.5, 64, 5.5)
-	// The red variant is the metadata client's default, and a spawn says
-	// a default by leaving it out — the pairing below reads every field it
-	// carries, so reaching its end says the variant was not among them.
 	mooshroom := c.ExpectMobSpawn(protocol.EntityTypeMooshroom)
 
 	c.UseOn(mooshroom.EntityID)
@@ -61,8 +47,6 @@ func TestBowlOnAMooshroomFillsWithMushroomStew(t *testing.T) {
 	if got := srv.InventorySlot("Filler", player.HotbarSlot); got.ItemID != stew || got.Count != 1 {
 		t.Errorf("the server's slot holds %+v, want the mushroom stew", got)
 	}
-	// vanilla: entity.mooshroom.milk, played from the body in the neutral
-	// category a mob's own voice speaks in.
 	stewSounds := 0
 	c.SettleAndCollect(func(id int32, data []byte) {
 		if id != protocol.IDPlaySoundEffect {
@@ -89,7 +73,6 @@ func TestBowlOnAMooshroomFillsWithMushroomStew(t *testing.T) {
 		t.Errorf("the bowl played %d mooshroom milkings, want one", stewSounds)
 	}
 
-	// The bucket behind the bowl: AbstractCow.mobInteract's milk bucket.
 	srv.GiveSlot("Filler", player.HotbarSlot, protocol.ItemStack{ItemID: bucket, Count: 1})
 	c.Settle()
 	c.UseOn(mooshroom.EntityID)
@@ -105,10 +88,6 @@ func TestBowlOnAMooshroomFillsWithMushroomStew(t *testing.T) {
 	}
 }
 
-// TestShearingAMooshroomTurnsItIntoACow checks MushroomCow.shear: shears
-// turn a mooshroom into a cow — the old body out of the world, a cow in its
-// place — with the five mushrooms of minecraft:shearing/mooshroom/red laid
-// where it stood, the shear's own sound, and a wear paid by the shears.
 func TestShearingAMooshroomTurnsItIntoACow(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Shearer")
@@ -174,8 +153,6 @@ func TestShearingAMooshroomTurnsItIntoACow(t *testing.T) {
 		t.Errorf("the conversion gave a cow (%v) and removed the mooshroom (%v), want both", cowSpawned, mooshroomGone)
 	}
 
-	// The world's own answer: one cow standing where the mooshroom was, and
-	// the five mushrooms it shed lying around it.
 	if got := srv.MobCount(); got != 1 {
 		t.Fatalf("the world holds %d mobs after the shearing, want the one cow", got)
 	}
@@ -196,15 +173,12 @@ func TestShearingAMooshroomTurnsItIntoACow(t *testing.T) {
 		t.Errorf("the ground holds %d red mushrooms, want vanilla's five", reds)
 	}
 
-	// The shears paid a wear of their own.
 	after := srv.InventorySlot("Shearer", player.HotbarSlot)
 	if after.ItemID != shears {
 		t.Errorf("the held slot holds item %d after the shearing, want the shears", after.ItemID)
 	}
 }
 
-// mooshroomParticle decodes a Level Particles packet of the effect (with
-// options) or smoke type and checks the fields vanilla sends.
 func mooshroomParticle(t *testing.T, data []byte, effect bool) servertest.LevelParticles {
 	t.Helper()
 	var color int32
@@ -220,7 +194,6 @@ func mooshroomParticle(t *testing.T, data []byte, effect bool) servertest.LevelP
 	if effect && (color != -1 || power != 1) {
 		t.Errorf("effect options = color %d power %v, want -1 and 1", color, power)
 	}
-	// vanilla: MushroomCow.mobInteract, getY(0.5) of a 1.4-high body
 	if p.LongDistance || p.Always || p.X != 5.5 || math.Abs(p.Y-64.7) > 1e-6 || p.Z != 5.5 ||
 		p.DX != 0.5 || p.DY != 0 || p.DZ != 0.5 || p.SpeedX != 0 || p.SpeedY != 0.2 || p.SpeedZ != 0 || p.Randomization != 2 {
 		t.Errorf("particle fields = %+v", p)
@@ -228,7 +201,6 @@ func mooshroomParticle(t *testing.T, data []byte, effect bool) servertest.LevelP
 	return p
 }
 
-// vanilla: MushroomCow.mobInteract
 func TestBrownMooshroomFlowerMakesOneSuspiciousStew(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"survival", "creative"} {

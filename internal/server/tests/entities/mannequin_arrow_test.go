@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: AbstractArrow.onHitEntity, LivingEntity.tick
 func TestMannequinLodgedArrowRemoval(t *testing.T) {
 	for _, kind := range []string{"arrow", "spectral_arrow"} {
 		t.Run(kind, func(t *testing.T) {
@@ -26,7 +25,6 @@ func TestMannequinLodgedArrowRemoval(t *testing.T) {
 			if got := servertest.StuckArrows(t, c, srv, id, 0); !slices.Equal(got, []int32{1}) {
 				t.Fatalf("arrow count after /data = %v, want [1]", got)
 			}
-			// Mannequins step before arrows, so the countdown starts after the hit tick.
 			if got := servertest.StuckArrows(t, c, srv, id, 579); len(got) != 0 {
 				t.Fatalf("arrow counts before 580 ticks = %v, want none", got)
 			}
@@ -37,7 +35,6 @@ func TestMannequinLodgedArrowRemoval(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractArrow.onHitEntity, EnchantmentHelper.doPostAttackEffectsWithItemSource
 func TestMannequinProjectileThorns(t *testing.T) {
 	for _, kind := range []string{"arrow", "spectral_arrow", "trident"} {
 		for _, refused := range []bool{false, true} {

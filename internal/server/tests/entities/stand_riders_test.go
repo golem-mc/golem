@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: RideCommand.mount, Entity.positionRider, EntityType.loadPassengersRecursive
 func TestArmorStandAndMannequinRide(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
@@ -71,7 +70,6 @@ func TestArmorStandAndMannequinRide(t *testing.T) {
 		if got := livingData(t, c, pig, "Passengers[0].id"); !strings.Contains(got, "minecraft:"+tc.kind) {
 			t.Errorf("pig passenger id = %s, want %s", got, tc.kind)
 		}
-		// vanilla: EntityTypes.PIG passengerAttachments(0.86875f)
 		checkSeat(3.5, 64.86875-tc.offset)
 		srv.RunRconLine("tp " + pig + " 13.5 64 3.5")
 		servertest.RunTicks(t, srv, 5)

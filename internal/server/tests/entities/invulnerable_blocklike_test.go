@@ -9,15 +9,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// expectBlocklikeStand checks that the cushion, the painting and the knot
-// all still stand and none of them laid its item.
 func expectBlocklikeStand(t *testing.T, srv *server.Server, what string) {
 	t.Helper()
 	if f, p, k := srv.FixtureCount(), srv.PaintingCount(), srv.KnotCount(); f != 1 || p != 1 || k != 1 {
 		t.Errorf("%d cushions, %d paintings and %d knots stand after %s, want one each", f, p, k, what)
 	}
 	for _, it := range srv.ItemsInDimension("minecraft:overworld") {
-		// The blast's broken blocks drop theirs.
 		switch item := registry.Item(it.Stack.ItemID); {
 		case item == registry.ItemPainting, item == registry.ItemLead,
 			item >= registry.ItemWhiteCushion && item <= registry.ItemBlackCushion:
@@ -26,7 +23,6 @@ func expectBlocklikeStand(t *testing.T, srv *server.Server, what string) {
 	}
 }
 
-// vanilla: ServerExplosion.hurtEntities, BlockAttachedEntity.push
 func TestAnExplosionPushBreaksInvulnerableBlocklikeEntities(t *testing.T) {
 	t.Parallel()
 	for _, shielded := range []bool{false, true} {
@@ -39,7 +35,6 @@ func TestAnExplosionPushBreaksInvulnerableBlocklikeEntities(t *testing.T) {
 			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
 			servertest.HoldTicks(t, srv)
 			obsidian := registry.BlockObsidian.DefaultState()
-			// Keep the support intact so only the blast's push can break a body.
 			for x := int32(0); x <= 7; x++ {
 				for z := int32(0); z <= 6; z++ {
 					srv.SetBlock(x, 63, z, obsidian)
@@ -62,8 +57,6 @@ func TestAnExplosionPushBreaksInvulnerableBlocklikeEntities(t *testing.T) {
 			cushion := c.AwaitSpawn(cushionType)
 			c.ChatCommand(`summon minecraft:leash_knot 5 64 4 {Invulnerable:1b}`)
 			knot := c.AwaitSpawn(protocol.EntityTypeLeashKnot)
-			// A fence encloses the knot's exposure samples, so expose it without
-			// waiting for the 100-tick support poll.
 			if !shielded {
 				srv.SetBlock(5, 64, 4, registry.BlockAir.DefaultState())
 			}

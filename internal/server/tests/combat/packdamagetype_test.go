@@ -12,11 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAPackDamageTypeScalesAndNamesItsDeath checks a pack's damage type read
-// through its fields: scaling always multiplies /damage by the difficulty,
-// and a death by it sends death.attack.<message_id>; a generic type stays
-// unscaled. The tables are process-wide, so the test is not parallel.
-// vanilla: DamageType.CODEC, DamageSource.scalesWithDifficulty
 func TestAPackDamageTypeScalesAndNamesItsDeath(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackDamageTypes(nil); registry.ApplyPackRegistries(nil) })
 	const name = "Zapped"

@@ -12,21 +12,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mob breath on the wire: a summoned slime under water sends its air
-// down as metadata index 1 and drowns at the floor, a zombie, which breathes
-// under water, never sends the entry at all, and a cow with water_breathing
-// holds its breath under water the way the effects spare it. The main loop is
-// stopped and every mob tick is the test's own, so the countdown is a count
-// of ticks rather than a guess at wall-clock time.
-
-// mobAir is what one Set Entity Metadata packet said about a mob's breath.
 type mobAir struct {
 	entityID int32
 	hasAir   bool
 	air      int32
 }
 
-// readMobAir parses one Set Entity Metadata packet for the air entry.
 func readMobAir(t *testing.T, data []byte) mobAir {
 	t.Helper()
 	m := mobAir{entityID: protocol.NewReader(data).ReadVarInt()}
@@ -37,23 +28,16 @@ func readMobAir(t *testing.T, data []byte) mobAir {
 	return m
 }
 
-// summonInPool stands a survival watcher beside a walled, two-deep pool and
-// summons a NoAI mob of the kind into it, with the main loop stopped. The
-// walls keep a hopping cube in the water; NoAI keeps every other kind there.
 func summonInPool(t *testing.T, kind string) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	return summonInDeepPool(t, kind, "", 2)
 }
 
-// summonInDeepPool is summonInPool with the pool depth blocks deep and the
-// extra comma-led NBT fields merged into the summon's NoAI.
 func summonInDeepPool(t *testing.T, kind, extraNBT string, depth int32) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
 	c.Settle()
 	srv.StopTick()
-	// The stopped loop streams no chunks, so the pool's own chunk is held by
-	// the test: the mob's tick runs only while its chunk is.
 	release := srv.HoldChunk(5, 5)
 	t.Cleanup(release)
 
@@ -75,8 +59,6 @@ func summonInDeepPool(t *testing.T, kind, extraNBT string, depth int32) (*server
 			srv.SetBlock(i, y, 7, stone)
 		}
 	}
-	// A cell the chunk never loaded is air, so the water cell is the proof
-	// the pool went into a live chunk.
 	if srv.BlockAt(5, 64, 5) != water {
 		t.Fatal("the pool's chunk was not loaded")
 	}
@@ -91,10 +73,6 @@ func summonInDeepPool(t *testing.T, kind, extraNBT string, depth int32) (*server
 	return srv, c, id
 }
 
-// TestASlimeInWaterSendsAirAndDrowns is the issue's repro: a summoned slime
-// under water sends the air metadata index 1 as it counts down — the first
-// tick says 299 — and the breath at the floor drowns it, the bubble burst
-// event ahead of the bite.
 func TestASlimeInWaterSendsAirAndDrowns(t *testing.T) {
 	t.Parallel()
 	srv, c, slimeID := summonInPool(t, "slime")
@@ -116,9 +94,6 @@ func TestASlimeInWaterSendsAirAndDrowns(t *testing.T) {
 		t.Errorf("the first air metadata said %d, want 299", first)
 	}
 
-	// The rest of the countdown reaches the floor on the three hundred and
-	// twentieth tick, the bite told of as the drown's own, its bubble burst
-	// ahead of it.
 	srv.TickMobs(319)
 	drowned, burst := false, false
 	c.SettleAndCollect(func(id int32, data []byte) {
@@ -146,9 +121,6 @@ func TestASlimeInWaterSendsAirAndDrowns(t *testing.T) {
 	}
 }
 
-// TestAMobKeepsItsBreathAcrossARestart checks the Air a mob saves and loads:
-// a cow with a part-spent breath is written out with it, and a restarted
-// world stands it back up with the air it left rather than a full breath.
 func TestAMobKeepsItsBreathAcrossARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -159,8 +131,6 @@ func TestAMobKeepsItsBreathAcrossARestart(t *testing.T) {
 	cowID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
 	c.ExpectMobSpawn(protocol.EntityTypeCow)
 
-	// The loop stopped so the out-of-water refill cannot climb the breath
-	// between the set and the save.
 	srv.StopTick()
 	srv.SetMobAir(cowID, 123)
 	srv.FlushMobs()

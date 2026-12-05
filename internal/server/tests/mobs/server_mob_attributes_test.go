@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// awaitMobAttribute reads Update Attributes packets until one for the
-// entity carries the attribute with a state done accepts.
 func awaitMobAttribute(t *testing.T, c *servertest.Client, entityID, attribute int32, done func(servertest.AttrEntry) bool) {
 	t.Helper()
 	for id, data := range c.Packets(servertest.ExpectTimeout) {
@@ -27,9 +25,6 @@ func awaitMobAttribute(t *testing.T, c *servertest.Client, entityID, attribute i
 	t.Fatalf("no update attributes for entity %d with attribute %d", entityID, attribute)
 }
 
-// TestAttributeCommandEditsAMob sets a cow's base and adds a modifier, which
-// its watchers are told of the next tick, and refuses an attribute the kind lacks;
-// the saved list keeps what the commands changed.
 func TestAttributeCommandEditsAMob(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -46,8 +41,6 @@ func TestAttributeCommandEditsAMob(t *testing.T) {
 		return e.Base == 10 && len(e.Modifiers) == 1 && e.Modifiers[0].Amount == 5
 	})
 
-	// The base of an attribute the cow's supplier lacks is refused: no
-	// packet follows.
 	c.ChatCommand("attribute @e[type=minecraft:cow,limit=1] minecraft:attack_damage base set 4")
 
 	c.Disconnect()
@@ -74,10 +67,6 @@ func TestAttributeCommandEditsAMob(t *testing.T) {
 	}
 }
 
-// TestAttributeSpeedDrivesTheChase has a zombie pace its movement_speed
-// attribute: slowed to 0.02 it closes less than half the distance, and at
-// 1.0 it is on the player within the same window. The pairings alone would
-// leave the hunt running at the kind's own base.
 func TestAttributeSpeedDrivesTheChase(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig(), servertest.OpsListing(t, "Prey"))
@@ -114,7 +103,6 @@ func TestAttributeSpeedDrivesTheChase(t *testing.T) {
 		if id != protocol.IDPlaySetHealth {
 			return false
 		}
-		// Keep the player alive so the hunt can go on.
 		if h := servertest.ExpectHealthReport(c, data); h.Health < 20 {
 			srv.SetHealth("Prey", 20)
 		}
@@ -130,9 +118,6 @@ func TestAttributeSpeedDrivesTheChase(t *testing.T) {
 	}
 }
 
-// TestFrozenZombieListsMovementSpeed has a zombie summoned under a frozen
-// loop list its default movement_speed before any tick.
-// vanilla: Zombie.setBaby
 func TestFrozenZombieListsMovementSpeed(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

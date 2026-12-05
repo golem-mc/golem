@@ -9,8 +9,6 @@ import (
 
 const burstItem = `{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:1,explosions:[{shape:"small_ball",colors:[16711680]}]}}}`
 
-// burstWithin runs n ticks and reports whether the burst event (status 17) and
-// the rocket's removal both arrived.
 func burstWithin(t *testing.T, tag string, n int) (burst, removed bool) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -30,7 +28,6 @@ func burstWithin(t *testing.T, tag string, n int) (burst, removed bool) {
 	return burst, removed
 }
 
-// vanilla: FireworkRocketEntity.readAdditionalSaveData, FireworkRocketEntity.tick
 func TestSummonedFireworkWithoutLifeTimeBurstsAtOnce(t *testing.T) {
 	t.Parallel()
 	if burst, removed := burstWithin(t, "", 2); !burst || !removed {

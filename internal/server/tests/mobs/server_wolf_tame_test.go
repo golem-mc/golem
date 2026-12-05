@@ -17,21 +17,14 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The wolf's tame side, black box: the bone's roll, the sitting toggle, the
-// follow and the teleport, and the owner's quarrels.
-
 const wolfType = "minecraft:wolf"
 
-// wolfScene joins a survival player holding bones at (0.5, 64, 0.5) with
-// the loop held.
 func wolfScene(t *testing.T, name string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, _, c := wolfSceneWith(t, name, servertest.MobTestConfig())
 	return srv, c
 }
 
-// wolfSceneWith is wolfScene on the config given, also handing back the
-// function that connects another client.
 func wolfSceneWith(t *testing.T, name string, cfg *config.Config) (*server.Server, func() *servertest.Client, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, cfg, func(s *server.Server) {
@@ -45,7 +38,6 @@ func wolfSceneWith(t *testing.T, name string, cfg *config.Config) (*server.Serve
 	return srv, connect, c
 }
 
-// tamable reads the wolf's state, failing if it is gone.
 func tamable(t *testing.T, srv *server.Server, id int32) server.TestTamable {
 	t.Helper()
 	st, ok := srv.MobTamable(id)
@@ -55,8 +47,6 @@ func tamable(t *testing.T, srv *server.Server, id int32) server.TestTamable {
 	return st
 }
 
-// wolfStatuses runs the click and reads the tame statuses the wolf was told
-// to show, in order.
 func useAndStatuses(c *servertest.Client, srv *server.Server, id int32) []uint8 {
 	c.T.Helper()
 	c.UseOn(id)
@@ -74,10 +64,6 @@ func useAndStatuses(c *servertest.Client, srv *server.Server, id int32) []uint8 
 	return got
 }
 
-// TestABoneTamesAWolfAndSitsIt: bones are spent one a click, each click
-// showing smoke or hearts, until a roll succeeds; the tamed wolf is the
-// player's, sits, and has forty health.
-// vanilla: Wolf.mobInteract, tryToTame
 func TestABoneTamesAWolfAndSitsIt(t *testing.T) {
 	t.Parallel()
 	srv, c := wolfScene(t, "Owner")
@@ -113,7 +99,6 @@ func TestABoneTamesAWolfAndSitsIt(t *testing.T) {
 	if hp, _ := srv.MobHealth(id); hp != 40 || st.MaxHealth != 40 {
 		t.Errorf("tamed wolf health %v of %v, want 40 of 40", hp, st.MaxHealth)
 	}
-	// A bone on a tame wolf is the toggle, not another roll.
 	before := srv.InventorySlot("Owner", player.HotbarSlot).Count
 	if got := useAndStatuses(c, srv, id); len(got) != 0 {
 		t.Errorf("a bone on a tame wolf drew statuses %v, want none", got)
@@ -128,9 +113,6 @@ func TestABoneTamesAWolfAndSitsIt(t *testing.T) {
 
 func dist(ax, az, bx, bz float64) float64 { return math.Hypot(ax-bx, az-bz) }
 
-// TestATameWolfFollowsItsOwnerUnlessSitting: a standing wolf ten blocks off
-// walks to within a few of its owner; a sitting one stays where it is.
-// vanilla: FollowOwnerGoal
 func TestATameWolfFollowsItsOwnerUnlessSitting(t *testing.T) {
 	t.Parallel()
 	srv, c := wolfScene(t, "Owner")
@@ -145,7 +127,6 @@ func TestATameWolfFollowsItsOwnerUnlessSitting(t *testing.T) {
 		t.Fatal("the owner's click did not sit the wolf")
 	}
 	srv.MoveMob(sitter, 10.5, 4.5)
-	// Once close the wolf strolls again, so the nearest it came is read.
 	nearest := math.Inf(1)
 	for range 120 {
 		servertest.RunTicks(t, srv, 1)
@@ -164,9 +145,6 @@ func TestATameWolfFollowsItsOwnerUnlessSitting(t *testing.T) {
 	}
 }
 
-// TestATameWolfFarFromItsOwnerTeleportsToThem: from twelve blocks the wolf
-// is put two or three blocks off the owner.
-// vanilla: TamableAnimal.tryToTeleportToOwner
 func TestATameWolfFarFromItsOwnerTeleportsToThem(t *testing.T) {
 	t.Parallel()
 	srv, _ := wolfScene(t, "Owner")
@@ -180,8 +158,6 @@ func TestATameWolfFarFromItsOwnerTeleportsToThem(t *testing.T) {
 	}
 }
 
-// TestATameWolfIsSavedWithItsOwner: the file keeps the owner and the order.
-// vanilla: TamableAnimal.addAdditionalSaveData
 func TestATameWolfIsSavedWithItsOwner(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -208,22 +184,16 @@ func TestATameWolfIsSavedWithItsOwner(t *testing.T) {
 	}
 }
 
-// wolfMeta is the tame fields of a wolf's Set Entity Metadata packet.
 type wolfMeta struct {
-	flags    int
-	collar   int
-	owner    uuid.UUID
-	hasOwner bool
-	// begging and begTold are the interested flag and whether it was sent.
+	flags            int
+	collar           int
+	owner            uuid.UUID
+	hasOwner         bool
 	begging, begTold bool
-	// angerEnd and angerTold are the anger end time (index 22) and whether it
-	// was sent.
-	angerEnd  int64
-	angerTold bool
+	angerEnd         int64
+	angerTold        bool
 }
 
-// readWolfMeta parses the entries a wolf's metadata carries, keeping the
-// tamable byte (18) and the owner reference (19).
 func readWolfMeta(t *testing.T, r *protocol.Reader) wolfMeta {
 	t.Helper()
 	entries, ok := servertest.ReadMetadata(r)
@@ -249,10 +219,6 @@ func readWolfMeta(t *testing.T, r *protocol.Reader) wolfMeta {
 	return m
 }
 
-// TestATeleportingWolfAvoidsLavaFireAndWater: with lava, water or fire in
-// the feet cell of every spot around the owner, the wolf is not put in any
-// of them and stays where it was.
-// vanilla: TamableAnimal.canTeleportTo
 func TestATeleportingWolfAvoidsLavaFireAndWater(t *testing.T) {
 	t.Parallel()
 	srv, _ := wolfScene(t, "Owner")
@@ -279,10 +245,6 @@ func TestATeleportingWolfAvoidsLavaFireAndWater(t *testing.T) {
 	}
 }
 
-// TestATamedWolfsDeathIsToldToItsOwnerOnly: the owner gets the death message
-// as system chat, naming the wolf; others get nothing, and with
-// show_death_messages off nobody does.
-// vanilla: TamableAnimal.die
 func TestATamedWolfsDeathIsToldToItsOwnerOnly(t *testing.T) {
 	t.Parallel()
 	for _, shown := range []bool{true, false} {

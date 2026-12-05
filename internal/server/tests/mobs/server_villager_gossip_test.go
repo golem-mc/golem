@@ -20,8 +20,6 @@ func villagerType(t *testing.T) int32 {
 	return id
 }
 
-// openedSpecialPrice opens the villager's trades and returns the first
-// offer's special price; the window is closed again.
 func openedSpecialPrice(t *testing.T, c *servertest.Client, id int32) int32 {
 	t.Helper()
 	c.UseOn(id)
@@ -52,9 +50,6 @@ func openedSpecialPrice(t *testing.T, c *servertest.Client, id int32) int32 {
 	return special
 }
 
-// TestHeroOfTheVillageDiscountsAVillagersTrades: the effect takes a third off
-// a ten-emerald price (floored) while it lasts, and the discount is not kept.
-// vanilla: Villager.updateSpecialPrices
 func TestHeroOfTheVillageDiscountsAVillagersTrades(t *testing.T) {
 	t.Parallel()
 	const name = "Hero"
@@ -76,9 +71,6 @@ func TestHeroOfTheVillageDiscountsAVillagersTrades(t *testing.T) {
 	}
 }
 
-// TestHurtingAVillagerRaisesItsPrices: a hit angers the villager (entity event
-// 13) and costs the player reputation, which marks the prices up.
-// vanilla: Villager.setLastHurtByMob, Villager.updateSpecialPrices
 func TestHurtingAVillagerRaisesItsPrices(t *testing.T) {
 	t.Parallel()
 	const name = "Brute"

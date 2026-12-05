@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestTeamFriendlyFireGatesMobTouches: a slime's touch and a pufferfish's
-// sting hurt a player, unless the mob shares the player's team and the
-// team's friendlyFire is off.
-// vanilla: Entity.doTeamsAllowDamage, AbstractCubeMob.dealDamage, Pufferfish.playerTouch
 func TestTeamFriendlyFireGatesMobTouches(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

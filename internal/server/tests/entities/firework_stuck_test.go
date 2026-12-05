@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// rocketPos reads Pos of the one rocket in a single query, since the read
-// itself runs ticks.
 func rocketPos(t *testing.T, c *servertest.Client, srv *server.Server) (y, z float64) {
 	t.Helper()
 	c.ChatCommand("data get entity @e[type=firework_rocket,limit=1] Pos")
@@ -36,9 +34,6 @@ func rocketPos(t *testing.T, c *servertest.Client, srv *server.Server) (y, z flo
 	return y, z
 }
 
-// vanilla: FireworkRocketEntity.tick, Entity.move (stuckSpeedMultiplier),
-// WebBlock.entityInside, PowderSnowBlock.entityInside. The wanted values were
-// measured on vanilla 26.3.
 func TestFireworkRocketIsSlowedByWebAndSnow(t *testing.T) {
 	for _, tc := range []struct {
 		name, block string

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// shootOnce draws the bow for fifteen hand-driven ticks and releases it.
 func shootOnce(t *testing.T, srv *server.Server, c *servertest.Client, name string) {
 	t.Helper()
 	srv.StopTick()
@@ -29,8 +28,6 @@ func shootOnce(t *testing.T, srv *server.Server, c *servertest.Client, name stri
 	srv.StartTick()
 }
 
-// TestTheBowSpendsHotbarArrowsBeforeMainRows: with arrows in a main row and
-// in the hotbar, the hotbar stack pays for the shot.
 func TestTheBowSpendsHotbarArrowsBeforeMainRows(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Archer")
@@ -51,7 +48,6 @@ func TestTheBowSpendsHotbarArrowsBeforeMainRows(t *testing.T) {
 	}
 }
 
-// vanilla: BowItem.releaseUsing, ProjectileWeaponItem.useAmmo
 func TestPackBowSpendsTheComputedAmmoCost(t *testing.T) {
 	const costTwo = `"minecraft:ammo_use":[{"effect":{"type":"minecraft:set","value":2}}]`
 	for _, tc := range []struct {
@@ -123,9 +119,6 @@ func TestPackBowSpendsTheComputedAmmoCost(t *testing.T) {
 	}
 }
 
-// TestACreativeBowShotKeepsItsArrows: a creative shot spends no arrow, and a
-// creative shot with no arrow touches no inventory slot (vanilla:
-// ProjectileWeaponItem.useAmmo with infinite materials).
 func TestACreativeBowShotKeepsItsArrows(t *testing.T) {
 	t.Parallel()
 	t.Run("with arrows", func(t *testing.T) {

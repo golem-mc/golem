@@ -18,9 +18,6 @@ import (
 
 const pillagerKind = "minecraft:pillager"
 
-// TestAPillagerIsBornWithACrossbow: a spawned pillager holds a crossbow and
-// has 24 health.
-// vanilla: Pillager.populateDefaultEquipmentSlots, createAttributes
 func TestAPillagerIsBornWithACrossbow(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Target")
@@ -35,10 +32,6 @@ func TestAPillagerIsBornWithACrossbow(t *testing.T) {
 	}
 }
 
-// TestAPillagerChargesAndShootsFromRange: a pillager inside its eight-block
-// radius charges its crossbow, then hurts the player without closing to
-// melee reach.
-// vanilla: RangedCrossbowAttackGoal.tick
 func TestAPillagerChargesAndShootsFromRange(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -74,10 +67,6 @@ func TestAPillagerChargesAndShootsFromRange(t *testing.T) {
 	}
 }
 
-// TestAPillagerShowsItsChargeAndShootsPiercingCrossbowArrows: the charging
-// flag (metadata 17) reaches the client while the crossbow draws, and the
-// arrow carries the crossbow hit sound and the weapon's piercing level.
-// vanilla: Pillager.DATA_IS_CHARGING_CROSSBOW, CrossbowItem.createProjectile
 func TestAPillagerShowsItsChargeAndShootsPiercingCrossbowArrows(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -232,10 +221,6 @@ func expectPillagerCrossbowArrow(t *testing.T, c *servertest.Client, srv *server
 	}
 }
 
-// TestPillagerFiresHeldAmmo: a pillager loads the arrow or rocket in its off
-// hand, spending it, honours a preloaded crossbow's stack, and falls back to
-// an ordinary arrow with none.
-// vanilla: Monster.getProjectile, CrossbowItem.tryLoadProjectiles, createProjectile
 func TestPillagerFiresHeldAmmo(t *testing.T) {
 	t.Parallel()
 	const crossbow = `{id:"minecraft:crossbow",count:1`
@@ -246,12 +231,9 @@ func TestPillagerFiresHeldAmmo(t *testing.T) {
 		effect                  string
 		shot                    int32 // spawn type of the first projectile
 		firework                bool
-		// pickups counts the shot arrows by pickup rule, when asserted.
-		pickups map[string]int
-		// broken is whether the volley leaves the crossbow broken.
-		broken bool
-		// burns is whether the hit leaves the villager alight.
-		burns bool
+		pickups                 map[string]int
+		broken                  bool
+		burns                   bool
 	}{
 		{name: "spectral arrow", mainhand: crossbow + `}`, offhand: `{id:"minecraft:spectral_arrow",count:8}`,
 			loaded: registry.ItemSpectralArrow, offCount: 7, effect: "minecraft:glowing", shot: protocol.EntityTypeSpectralArrow},
@@ -264,15 +246,12 @@ func TestPillagerFiresHeldAmmo(t *testing.T) {
 		{name: "rocket in hand", mainhand: crossbow + `}`, offhand: `{id:"minecraft:firework_rocket",count:3}`,
 			loaded: registry.ItemFireworkRocket, offCount: 2, firework: true, shot: protocol.EntityTypeFireworkRocket},
 		{name: "no ammunition", mainhand: crossbow + `}`, loaded: registry.ItemArrow, shot: protocol.EntityTypeArrow},
-		// The loaded stack's own projectile_spawned effects apply, so a Flame arrow ignites.
 		{name: "flame ammunition", mainhand: crossbow + `}`,
 			offhand: `{id:"minecraft:spectral_arrow",count:2,components:{"minecraft:enchantments":{"minecraft:flame":1}}}`,
 			loaded:  registry.ItemSpectralArrow, offCount: 1, shot: protocol.EntityTypeSpectralArrow, burns: true},
-		// A rocket costs three durability, so a crossbow with three left breaks on it.
 		{name: "rocket breaks the crossbow",
 			mainhand: crossbow + `,components:{"minecraft:max_damage":10,"minecraft:damage":7,"minecraft:charged_projectiles":[{id:"minecraft:firework_rocket",count:1}]}}`,
 			loaded:   registry.ItemFireworkRocket, firework: true, shot: protocol.EntityTypeFireworkRocket, broken: true},
-		// Multishot pays for the first arrow only; the two side arrows are free copies.
 		{name: "multishot with one arrow",
 			mainhand: crossbow + `,components:{"minecraft:enchantments":{"minecraft:multishot":1}}}`, offhand: `{id:"minecraft:spectral_arrow",count:1}`,
 			loaded: registry.ItemSpectralArrow, shot: protocol.EntityTypeSpectralArrow,
@@ -361,10 +340,6 @@ func TestPillagerFiresHeldAmmo(t *testing.T) {
 	}
 }
 
-// TestAPillagersRocketFliesFromTheTickAfterItsShot: a mob's rocket is shown on
-// the tick it is shot, at age 0 and unlit; its first step, which lights it, is
-// the next tick's.
-// vanilla: EntityTickList.forEach, FireworkRocketEntity.tick
 func TestAPillagersRocketFliesFromTheTickAfterItsShot(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()

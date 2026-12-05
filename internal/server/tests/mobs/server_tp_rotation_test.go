@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: TeleportCommand.performTeleport, PositionMoveRotation.calculateAbsolute
 func TestTeleportWrapsRelativeMobRotationAgainstTarget(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, tpGroundConfig(), "Watcher")

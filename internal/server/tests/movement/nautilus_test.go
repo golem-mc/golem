@@ -68,7 +68,6 @@ func TestNautilusTamesEquipsAndCarriesRider(t *testing.T) {
 	if !seated {
 		t.Fatal("click did not mount tamed nautilus")
 	}
-	// Server movement accepts a saddled rider's reports, including vertical travel.
 	c.Send(protocol.IDPlayMoveVehicleIn, func(b *protocol.Buffer) {
 		b.PutF64(7.5)
 		b.PutF64(65)

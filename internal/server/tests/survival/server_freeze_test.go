@@ -10,16 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The powder snow's freeze on the wire: the frozen ticks climb as metadata
-// index 7 while a body stands in the snow, the fully frozen one takes a
-// freeze hurt every fortieth tick after, and the leather the
-// freeze_immune_wearables tag names, the freeze_damage rule and the modes
-// that cannot be hurt all hold it off. Each test drives the ticks itself,
-// so the freeze is measured in ticks rather than wall-clock time.
-
-// frozenView is what one Set Entity Metadata packet said about a body's
-// freeze: the frozen ticks where the packet carried them, and the burns
-// and breaths the environment packets ride along with.
 type frozenView struct {
 	entityID  int32
 	flags     uint8
@@ -29,8 +19,6 @@ type frozenView struct {
 	hasFrozen bool
 }
 
-// readFrozenMetadata parses one Set Entity Metadata packet for the fields
-// the freeze ticks change.
 func readFrozenMetadata(t *testing.T, data []byte) frozenView {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -51,11 +39,6 @@ func readFrozenMetadata(t *testing.T, data []byte) frozenView {
 	return v
 }
 
-// inPowderSnow stands a joined player in a powder snow cell of the flat
-// world, with the tick loop stopped and the survival pass the test's to
-// drive; the cell is the z column of the test's own. The chunk is held so
-// the powder snow lands in a loaded cell, the join's own stream being
-// still on its way out.
 func inPowderSnow(t *testing.T, name string, z int32) (*server.Server, *servertest.Client, func(int), int32) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.EnvironmentConfig())
@@ -68,27 +51,15 @@ func inPowderSnow(t *testing.T, name string, z int32) (*server.Server, *serverte
 		t.Fatal("the powder snow's chunk was not loaded")
 	}
 	c.MoveToGround(0.5, 64, float64(z)+0.5, true)
-	// Two tick ends with no move between clear the join's move, so the body
-	// stands still and kicks up no snowflakes.
 	c.EndTick()
 	c.EndTick()
 	c.Settle()
 	return srv, c, tick, entityID
 }
 
-// TestPowderSnowFreezesAPlayer is the freeze whole: a hundred and forty
-// ticks standing in powder snow count the frozen ticks up one a tick — the
-// first tick saying one, the hundred and fortieth the whole of it — and no
-// hurt arrives before the counter is full. A fully frozen body takes one
-// half-heart on every fortieth tick of its own age — the first being the
-// one hundred and sixtieth, twenty past the freeze — and keeps that
-// rhythm.
 func TestPowderSnowFreezesAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c, tick, entityID := inPowderSnow(t, "Frozone", 80)
-	// The fed body's own regeneration would heal between the bites and
-	// blur the rhythm; a bar below the regeneration line keeps the bites
-	// alone.
 	srv.SetFood("Frozone", 17)
 
 	tick(140)
@@ -116,9 +87,6 @@ func TestPowderSnowFreezesAPlayer(t *testing.T) {
 		t.Errorf("%d damage events arrived before the freeze was full, want none", bitten)
 	}
 
-	// The first hurt is the counter's next fortieth tick, twenty past the
-	// freeze itself: one half-heart naming the freeze and nobody behind
-	// it.
 	tick(19)
 	if n := servertest.DrainDamage(c); n != 0 {
 		t.Errorf("%d damage events arrived before the freeze's sixtieth, want none", n)
@@ -129,8 +97,6 @@ func TestPowderSnowFreezesAPlayer(t *testing.T) {
 	}
 	c.ExpectDamageEvent(entityID, "minecraft:freeze", 0)
 
-	// Forty ticks of counter later the rhythm repeats: nothing in between,
-	// one bite at the fortieth.
 	tick(39)
 	if n := servertest.DrainDamage(c); n != 0 {
 		t.Errorf("%d damage events arrived between the freeze's bites, want none", n)
@@ -142,10 +108,6 @@ func TestPowderSnowFreezesAPlayer(t *testing.T) {
 	c.ExpectDamageEvent(entityID, "minecraft:freeze", 0)
 }
 
-// TestAPlayerThawsOutOfPowderSnow checks the way out of the snow: the
-// frozen ticks come back two a tick — the first tick out of the snow
-// saying one hundred and thirty-eight — and the thaw carries no hurt, the
-// counter passing below the full freeze on its way down to nothing.
 func TestAPlayerThawsOutOfPowderSnow(t *testing.T) {
 	t.Parallel()
 	srv, c, tick, entityID := inPowderSnow(t, "Thawed", 82)
@@ -170,8 +132,6 @@ func TestAPlayerThawsOutOfPowderSnow(t *testing.T) {
 		t.Fatalf("%d damage events arrived while the freeze filled, want none", bitten)
 	}
 
-	// Out of the snow, into the dry cell beside it: two frozen ticks come
-	// off a tick, the seventy of them landing the counter at nothing.
 	c.MoveToGround(0.5, 64, 83.5, true)
 	c.Settle()
 	tick(70)
@@ -200,7 +160,6 @@ func TestAPlayerThawsOutOfPowderSnow(t *testing.T) {
 		t.Errorf("%d damage events arrived through the thaw, want none", bitten)
 	}
 
-	// The counter empty, nothing more is sent and nothing bites.
 	tick(30)
 	frozenArrived := false
 	c.SettleAndCollect(func(id int32, data []byte) {
@@ -221,11 +180,6 @@ func TestAPlayerThawsOutOfPowderSnow(t *testing.T) {
 	}
 }
 
-// TestIgnitionClearsTheFreeze checks the thaw a flame brings and the cooldown
-// it waits on: a fire block lights a counter only at nought or above, so a
-// frozen body still counting a douse is not thawed at once, while once the
-// flame takes whole the freeze is cleared outright.
-// vanilla: BaseFireBlock.fireIgnite, Entity.igniteForTicks
 func TestIgnitionClearsTheFreeze(t *testing.T) {
 	t.Parallel()
 	srv, c, tick, entityID := inPowderSnow(t, "Thawing", 94)
@@ -244,9 +198,6 @@ func TestIgnitionClearsTheFreeze(t *testing.T) {
 		t.Fatalf("the frozen metadata before the flame said %d, want 140", frozen)
 	}
 
-	// The snow cell becomes fire. The counter stands in the douse cooldown
-	// from standing outside a flame, so the first tick does not light it and
-	// only the thaw's two come off the freeze.
 	if !srv.SetBlock(0, 64, 94, servertest.BlockState(t, "minecraft:fire")) {
 		t.Fatal("the fire's chunk was not loaded")
 	}
@@ -264,8 +215,6 @@ func TestIgnitionClearsTheFreeze(t *testing.T) {
 		t.Errorf("the frozen metadata on the douse's first flame tick said %d, want the 138 of the thaw alone", frozen)
 	}
 
-	// Once the fire block has walked the counter back to nought it takes,
-	// and the freeze is cleared whole.
 	tick(19)
 	frozen = -1
 	c.SettleAndCollect(func(id int32, data []byte) {
@@ -280,11 +229,6 @@ func TestIgnitionClearsTheFreeze(t *testing.T) {
 	}
 }
 
-// TestPowderSnowSlowsTheFrozen checks the movement slow the powder snow puts
-// on a body: a fully frozen body's client is sent the movement_speed with the
-// transient minecraft:powder_snow modifier of -0.05, half of the player's
-// base pace at the full freeze.
-// vanilla: LivingEntity.tryAddFrost
 func TestPowderSnowSlowsTheFrozen(t *testing.T) {
 	t.Parallel()
 	_, c, tick, entityID := inPowderSnow(t, "Slowpoke", 96)
@@ -299,18 +243,11 @@ func TestPowderSnowSlowsTheFrozen(t *testing.T) {
 		return false
 	}
 	e := c.AwaitAttributes(entityID, servertest.AttrMovementSpeed, full)[servertest.AttrMovementSpeed]
-	// The base 0.1 that movement_speed starts at, less the 0.05 of the full
-	// freeze's slow. The base is a widened float32, hence the slack.
 	if got := e.Value(); math.Abs(got-0.05) > 1e-6 {
 		t.Errorf("the frozen movement speed = %v, want the 0.05 of a full freeze", got)
 	}
 }
 
-// inPowderSnowPit stops the loop of a fresh mob-test world, holds the pit's
-// chunk and fills a three-by-three pit two deep with powder snow over a
-// stone floor: the place a summoned body stands frozen. The clock is held
-// at midnight, so a kind the freeze spares is not burning for a second
-// reason instead.
 func inPowderSnowPit(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -336,8 +273,6 @@ func inPowderSnowPit(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// summonIntoPowderSnow stands a NoAI mob of the kind named into the
-// powder snow pit, and reports the entity ID its packets address it by.
 func summonIntoPowderSnow(t *testing.T, srv *server.Server, c *servertest.Client, kind string) int32 {
 	t.Helper()
 	c.ChatCommand("summon minecraft:" + kind + " 5.5 64 5.5 {NoAI:1b}")
@@ -350,11 +285,6 @@ func summonIntoPowderSnow(t *testing.T, srv *server.Server, c *servertest.Client
 	return id
 }
 
-// TestACowInPowderSnowFreezes checks the mob half of the freeze: a summoned
-// cow standing in powder snow sends its frozen ticks up as metadata — the
-// first tick one, the hundred and fortieth the whole — and the fully
-// frozen body takes the freeze's bite on its own next fortieth tick of age,
-// twenty past the freeze.
 func TestACowInPowderSnowFreezes(t *testing.T) {
 	t.Parallel()
 	srv, c := inPowderSnowPit(t)
@@ -396,8 +326,6 @@ func TestACowInPowderSnowFreezes(t *testing.T) {
 		t.Errorf("%d damage events arrived before the cow's freeze's fortieth, want none", bitten)
 	}
 
-	// The bite itself: a freeze hurt of one on the cow's body, named as
-	// the freeze and nobody behind it.
 	srv.TickMobs(1)
 	bitten, froze := 0, false
 	c.SettleAndCollect(func(id int32, data []byte) {

@@ -16,21 +16,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The breeding of the animals, driven the way the rest of the mobs are —
-// through a real connection. A right-click with the kind's food sets the
-// love mode (Animal.mobInteract, the hearts of entity status 18
-// broadcastEntityEvent answers), two loving adults of a kind find each
-// other and a baby is born at the mother with both parents cooled down for
-// five minutes, a fed baby grows a tenth of the age it owes at a feeding,
-// and a baby follows the grown body of its kind around (FollowParentGoal).
-
-// loveHearts is the entity status Animal.setInLove and
-// finalizeSpawnChildFromBreeding broadcast, status 18, which a client
-// answers with the burst of heart particles of a loving body.
 const loveHearts = 18
 
-// mobWithID finds the one mob of the world standing under the entity ID, or
-// answers false where none is.
 func mobWithID(srv *server.Server, id int32) (server.TestMob, bool) {
 	for _, m := range srv.Mobs() {
 		if m.ID == id {
@@ -40,17 +27,11 @@ func mobWithID(srv *server.Server, id int32) (server.TestMob, bool) {
 	return server.TestMob{}, false
 }
 
-// blocksAway is the plain distance between two places, for a test's message.
 func blocksAway(x0, y0, z0, x1, y1, z1 float64) float64 {
 	dx, dy, dz := x1-x0, y1-y0, z1-z0
 	return math.Sqrt(dx*dx + dy*dy + dz*dz)
 }
 
-// TestEachAnimalFallsInLoveForItsFood: a right-click with the kind's own
-// food (Animal.mobInteract answered through isFood — the same items the
-// animal is tempted by) sets the love mode and broadcasts the hearts of
-// entity status 18, while a right-click with another kind's food does
-// nothing at all: no love, nothing spent.
 func TestEachAnimalFallsInLoveForItsFood(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -69,7 +50,6 @@ func TestEachAnimalFallsInLoveForItsFood(t *testing.T) {
 		t.Run(tc.kind, func(t *testing.T) {
 			t.Parallel()
 			srv, c := servertest.BreedingPlayer(t, "survival", "Feeder", tc.otherFood, 1)
-			// With the world still, every count the test reads is exact.
 			srv.StopTick()
 			srv.SpawnMob(tc.kind, 1.5, 64, 2.5)
 			beast := c.ExpectMobSpawn(tc.entityType)
@@ -77,8 +57,6 @@ func TestEachAnimalFallsInLoveForItsFood(t *testing.T) {
 				t.Fatal("the planted animal is a baby; plant it elsewhere")
 			}
 
-			// Another kind's food is no food of this one's: nothing
-			// happens, and the item is kept.
 			c.UseOn(beast.EntityID)
 			c.Settle()
 			if got := srv.InventorySlot("Feeder", player.HotbarSlot).Count; got != 1 {
@@ -88,18 +66,11 @@ func TestEachAnimalFallsInLoveForItsFood(t *testing.T) {
 				t.Errorf("%s loves for %d after its other-kind food, want no love", tc.kind, m.InLove)
 			}
 
-			// Its own food sets the love mode and shows the hearts.
 			srv.GiveSlot("Feeder", player.HotbarSlot,
 				protocol.ItemStack{ItemID: servertest.MustItemID(t, tc.food), Count: 3})
 			c.UseOn(beast.EntityID)
-			// setInLove's hearts go out ahead of playEatingSound.
 			c.AwaitEntityEvent(beast.EntityID, loveHearts)
 			if tc.kind == "minecraft:pig" {
-				// Alone of the four the pig has an eat sound of its
-				// own (Pig.playEatingSound), played after the hearts.
-				// A spawned pig's sound variant is drawn from the
-				// chunk, so its set's own eat sound is any of the
-				// four; TestAPigsEatSoundComesFromItsSet pins each.
 				_, x, y, z, volume := c.AwaitOneSoundNamed(
 					"minecraft:entity.pig.eat", "minecraft:entity.pig_big.eat",
 					"minecraft:entity.pig_mini.eat", "minecraft:entity.baby_pig.eat")
@@ -118,8 +89,6 @@ func TestEachAnimalFallsInLoveForItsFood(t *testing.T) {
 				t.Errorf("%s's love mode = %d (standing %v), want the 600 of Animal.setInLove", tc.kind, m.InLove, ok)
 			}
 
-			// A hurt the body takes ends the love at once, vanilla's
-			// Animal.actuallyHurt resetting it.
 			c.Attack(beast.EntityID)
 			c.Settle()
 			if m, _ := mobWithID(srv, beast.EntityID); m.InLove != 0 {
@@ -129,11 +98,6 @@ func TestEachAnimalFallsInLoveForItsFood(t *testing.T) {
 	}
 }
 
-// TestTwoFedCowsBreed: two cows fed wheat show the hearts and a baby cow is
-// born at the mother — spawnChildFromBreeding — with an experience orb
-// dropped beside her (the 1-7 of finalizeSpawnChildFromBreeding), and both
-// parents take the five-minute breed cooldown, in which feeding again is
-// refused: nothing spent, nothing shown.
 func TestTwoFedCowsBreed(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:wheat", 64)
@@ -153,10 +117,6 @@ func TestTwoFedCowsBreed(t *testing.T) {
 		return srv.InventorySlot("Rancher", player.HotbarSlot).Count == 62
 	})
 
-	// The two loving cows walk together and the courtship comes to its
-	// breeding within the thirty seconds the love mode lasts.
-	// finalizeSpawnChildFromBreeding drops the orb before spawnChildFromBreeding
-	// stands the child up, so the orb is the first arrival.
 	kind, orb := c.AwaitNextSpawn()
 	if kind != protocol.EntityTypeExperienceOrb {
 		t.Fatalf("the breeding's first arrival was entity type %d, want the experience orb before the child", kind)
@@ -178,8 +138,6 @@ func TestTwoFedCowsBreed(t *testing.T) {
 	if !ok1 || !ok2 || !ok3 {
 		t.Fatalf("the herd keeps %v of the breeding's three", []bool{ok1, ok2, ok3})
 	}
-	// The calf keeps beside its parents — it follows the nearest grown
-	// body of its kind — and neither parent loves any more.
 	if d := math.Min(
 		blocksAway(baby.X, baby.Y, baby.Z, mother.X, mother.Y, mother.Z),
 		blocksAway(baby.X, baby.Y, baby.Z, other.X, other.Y, other.Z)); d > 5 {
@@ -188,8 +146,6 @@ func TestTwoFedCowsBreed(t *testing.T) {
 	if mother.InLove != 0 || other.InLove != 0 {
 		t.Errorf("the parents still love (%d and %d), want the breeding's end of it", mother.InLove, other.InLove)
 	}
-	// Both get the cooldown, the 6000 ticking a down while the world runs;
-	// the waits above cannot have spent more than a few hundred of it.
 	for name, parent := range map[string]server.TestMob{"first": mother, "second": other} {
 		if parent.Age <= 5500 || parent.Age > 6000 {
 			t.Errorf("the %s parent's age = %d, want the 6000 tick breed cooldown", name, parent.Age)
@@ -199,7 +155,6 @@ func TestTwoFedCowsBreed(t *testing.T) {
 		t.Errorf("the calf's age = %d, want a newborn's below %d", baby.Age, entity.BabyAgeStart)
 	}
 
-	// Feeding a cooled-down parent again is refused, the item kept.
 	srv.StopTick()
 	c.UseOn(cow1.EntityID)
 	c.Settle()
@@ -214,10 +169,6 @@ func TestTwoFedCowsBreed(t *testing.T) {
 	}
 }
 
-// TestAFedBabyGrowsUpFaster: feeding a baby is what speeds its growing up
-// (Animal.mobInteract's ageUp branch): a tenth of the age it still owes at
-// every feeding, on the AgeableMob.getSpeedUpSecondsWhenFeeding arithmetic,
-// and no love mode comes of it — no hearts for a calf's mouthful.
 func TestAFedBabyGrowsUpFaster(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Grower", "minecraft:wheat", 64, servertest.OpsListing(t, "Grower"))
@@ -228,8 +179,6 @@ func TestAFedBabyGrowsUpFaster(t *testing.T) {
 		t.Fatal("the summoned calf is a baby, want the age read to make it one")
 	}
 
-	// Two wheat, two tenths: the 2400 of the 24000 a newborn owes, then
-	// the 2160 of the 21600 left standing.
 	c.UseOn(calf.EntityID)
 	c.UseOn(calf.EntityID)
 	c.Settle()
@@ -249,16 +198,11 @@ func TestAFedBabyGrowsUpFaster(t *testing.T) {
 	if !m.Baby {
 		t.Error("the fed calf is grown, want the baby it still is")
 	}
-	// vanilla: AgeableMob.addAdditionalSaveData
 	if got := entityData(t, c, "@e[type=minecraft:cow,limit=1] ForcedAge"); got != "4560" {
 		t.Errorf("the fed calf's ForcedAge = %s, want the 4560 ticks the feedings grew it", got)
 	}
 }
 
-// TestABabyFollowsTheAdultOfItsKind: FollowParentGoal makes a baby keep
-// within three blocks of the grown body of its own kind — the walk a calf
-// seven blocks from an adult takes to close the gap, and no farther than
-// the three the following leaves off at.
 func TestABabyFollowsTheAdultOfItsKind(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Watcher", "", 0, servertest.OpsListing(t, "Watcher"))
@@ -271,9 +215,6 @@ func TestABabyFollowsTheAdultOfItsKind(t *testing.T) {
 		t.Fatal("the summoned calf is a baby, want the age read to make it one")
 	}
 
-	// The walk, in batches of world-steps: FollowParentGoal closes the
-	// seven-block gap within about forty ticks, while the aimless stroll
-	// beside it leaves the gap standing for hundreds.
 	closed := false
 	for range 10 {
 		srv.TickMobs(10)
@@ -295,16 +236,12 @@ func TestABabyFollowsTheAdultOfItsKind(t *testing.T) {
 	}
 }
 
-// TestABabyFollowsADyingAdult: the class query FollowParentGoal runs includes
-// an adult killed this tick, so a calf walks toward the corpse instead of the
-// living adult behind it.
 func TestABabyFollowsADyingAdult(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Watcher", "", 0, servertest.OpsListing(t, "Watcher"))
 	srv.StopTick()
 	c.ChatCommand(`summon minecraft:cow 8.5 64 3.5 {Age:-24000}`)
 	calf := c.ExpectMobSpawn(protocol.EntityTypeCow)
-	// Let the calf land: a walk request waits for the ground.
 	srv.TickMobs(20)
 	before, _ := mobWithID(srv, calf.EntityID)
 	c.ChatCommand(fmt.Sprintf(`summon minecraft:cow %v 64 %v`, before.X-8.5, before.Z))
@@ -319,8 +256,6 @@ func TestABabyFollowsADyingAdult(t *testing.T) {
 	}
 }
 
-// TestABabyFollowsItsParentAmongAHugeHerd: the same walk with seventy more
-// cows in the dimension, enough that the parent search runs on the push grid.
 func TestABabyFollowsItsParentAmongAHugeHerd(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Watcher", "", 0, servertest.OpsListing(t, "Watcher"))
@@ -343,9 +278,6 @@ func TestABabyFollowsItsParentAmongAHugeHerd(t *testing.T) {
 	})
 }
 
-// TestBredYoungOfEachKind: every farm animal breeds a baby of its own kind
-// once two fed adults meet — Pig, Sheep and Chicken.getBreedOffspring beside
-// the cow's own covered above.
 func TestBredYoungOfEachKind(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -385,10 +317,6 @@ func TestBredYoungOfEachKind(t *testing.T) {
 	}
 }
 
-// TestBreedingCreditsTheFeeder: the player whose food set the love is
-// credited animals_bred when the pair breeds; a pair no player fed credits
-// nobody.
-// vanilla: Animal.finalizeSpawnChildFromBreeding
 func TestBreedingCreditsTheFeeder(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -407,7 +335,6 @@ func TestBreedingCreditsTheFeeder(t *testing.T) {
 				c.AwaitEntityEvent(id, loveHearts)
 			}
 			if tc.fed < 2 {
-				// The unfed one is set loving by the world, with no player behind it.
 				srv.SetMobInLove(cows[1], 600)
 			}
 			if tc.fed == 0 {
@@ -421,19 +348,16 @@ func TestBreedingCreditsTheFeeder(t *testing.T) {
 	}
 }
 
-// loveCauseArg is the UUID as /data prints a LoveCause int array.
 func loveCauseArg(id uuid.UUID) protocol.Text {
 	return servertest.NBTArg(nbt.Stringify(nbt.UUIDToIntArray(id)))
 }
 
-// expectNoLoveCause queries the mob's LoveCause and expects the no-match failure.
 func expectNoLoveCause(c *servertest.Client, id uuid.UUID) {
 	c.T.Helper()
 	c.ChatCommand("data get entity " + id.String() + " LoveCause")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "LoveCause"))
 }
 
-// expectLoveCause queries the cow's LoveCause and expects the cause's UUID.
 func expectLoveCause(c *servertest.Client, cow servertest.SpawnedMob, cause uuid.UUID) {
 	c.T.Helper()
 	c.ChatCommand("data get entity " + cow.Uuid.String() + " LoveCause")
@@ -455,8 +379,6 @@ func TestFedCowSavesAndRemovesItsLoveCause(t *testing.T) {
 	expectNoLoveCause(c, cow.Uuid)
 }
 
-// TestVillagerHasNoLoveCause: only Animal kinds hold the field.
-// vanilla: Animal.addAdditionalSaveData, AbstractVillager
 func TestVillagerHasNoLoveCause(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "", 0, servertest.OpsListing(t, "Rancher"))
@@ -468,8 +390,6 @@ func TestVillagerHasNoLoveCause(t *testing.T) {
 	expectNoLoveCause(c, villager.Uuid)
 }
 
-// setLoveCauses summons two cows in love whose causes are the given UUIDs
-// (zero for none), returning them once spawned.
 func setLoveCauses(t *testing.T, srv *server.Server, c *servertest.Client, causes [2]uuid.UUID) [2]servertest.SpawnedMob {
 	t.Helper()
 	srv.SpawnMob("minecraft:cow", 1.5, 64, 2.5)
@@ -486,10 +406,6 @@ func setLoveCauses(t *testing.T, srv *server.Server, c *servertest.Client, cause
 	return cows
 }
 
-// TestMergedLoveCauseCreditsTheBreeder: a LoveCause set by /data merge is
-// credited with animals_bred when the pair breeds, and breeding resets only
-// InLove, so the parents keep the cause.
-// vanilla: Animal.readAdditionalSaveData, finalizeSpawnChildFromBreeding
 func TestMergedLoveCauseCreditsTheBreeder(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "", 0, servertest.OpsListing(t, "Rancher"))
@@ -505,9 +421,6 @@ func TestMergedLoveCauseCreditsTheBreeder(t *testing.T) {
 	}
 }
 
-// TestBreedingCreditsThePartnersBreeder: when the first parent's cause is
-// not online, the partner's cause is credited.
-// vanilla: Animal.getLoveCause, finalizeSpawnChildFromBreeding
 func TestBreedingCreditsThePartnersBreeder(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "", 0, servertest.OpsListing(t, "Rancher"))
@@ -519,9 +432,6 @@ func TestBreedingCreditsThePartnersBreeder(t *testing.T) {
 	}
 }
 
-// TestFoxKitTrustsOnlyOnlineCauses: a parent's cause that is no online player
-// is not trusted by the kit.
-// vanilla: Fox.FoxBreedGoal.breed
 func TestFoxKitTrustsOnlyOnlineCauses(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "", 0, servertest.OpsListing(t, "Rancher"))

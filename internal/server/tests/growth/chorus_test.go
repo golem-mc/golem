@@ -11,25 +11,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The chorus flower's random tick, black-box: a young flower with room above
-// grows a stem upward, a flower it cannot grow at all dies at age five, and a
-// dead flower is no state the dice land on. The growth and death carry the
-// level events 1033 and 1034.
-
-// chorusTestConfig cuts the simulation distance to the client's render
-// distance (four in configure), so the join loads every held chunk up front
-// and the random passes below see a settled world: the paced chunk takes
-// would otherwise grow the chunk set mid-pass and shift the pinned dice.
 func chorusTestConfig() *config.Config {
 	cfg := servertest.BlockTestConfig()
 	cfg.SimulationDistance = 4
 	return cfg
 }
 
-// TestChorusFlowerGrowsUpOnEndStone checks the upward growth: a flower on end
-// stone whose space above is free becomes a chorus plant joined to the flower
-// above (up=true), a young flower stands one block higher, and the growth
-// plays level event 1033 at the new flower.
 func TestChorusFlowerGrowsUpOnEndStone(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, chorusTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -79,9 +66,6 @@ func TestChorusFlowerGrowsUpOnEndStone(t *testing.T) {
 	}
 }
 
-// TestAChorusFlowerBranches checks the sideways growth: a flower whose cell
-// above is hemmed in branches into a neighbouring flower one age older, and
-// the plant it leaves behind joins that branch on the branch's side.
 func TestAChorusFlowerBranches(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, chorusTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -122,10 +106,6 @@ func TestAChorusFlowerBranches(t *testing.T) {
 	}
 }
 
-// TestPlacingAChorusPlantJoinsItsNeighbours checks ChorusPlantBlock's
-// placement: a plant placed on end stone gets down=true, one placed under a
-// chorus flower gets up=true, and a plant beside a plant joins it, whose own
-// side then joins back through the shape update.
 func TestPlacingAChorusPlantJoinsItsNeighbours(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
@@ -140,22 +120,16 @@ func TestPlacingAChorusPlantJoinsItsNeighbours(t *testing.T) {
 	srv.SetBlock(5, 65, 0, servertest.CropsStateOf(t, "minecraft:chorus_flower", map[string]string{"age": "0"}))
 	srv.SetBlock(5, 63, 0, servertest.BlockState(t, "minecraft:end_stone"))
 
-	// On end stone: down only.
 	actor.FacePlayer(4.5, 64, -2.5, 0, 0)
 	actor.PlaceBlock(3, 63, 0, protocol.FaceTop)
 	actor.AwaitBlockState(3, 64, 0, plant(map[string]string{"down": "true"}))
 
-	// Under a flower, on end stone: down and up.
 	actor.PlaceBlock(5, 63, 0, protocol.FaceTop)
 	actor.AwaitBlockState(5, 64, 0, plant(map[string]string{"down": "true", "up": "true"}))
 
-	// Beside the first plant, against its east face: west joins it.
 	actor.PlaceBlock(3, 64, 0, protocol.FaceEast)
 	actor.AwaitBlockState(4, 64, 0, plant(map[string]string{"west": "true", "east": "true"}))
 
-	// North and south plants, a flower to the west, a stone floor below
-	// (which does not support a plant): only the sides join. The plant at
-	// (8,64,0) has a flower west of it and plants north and south.
 	srv.SetBlock(8, 63, 0, servertest.BlockState(t, "minecraft:stone"))
 	srv.SetBlock(7, 64, 0, servertest.CropsStateOf(t, "minecraft:chorus_flower", map[string]string{"age": "0"}))
 	srv.SetBlock(8, 63, -1, servertest.BlockState(t, "minecraft:end_stone"))

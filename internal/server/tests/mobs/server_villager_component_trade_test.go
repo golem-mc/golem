@@ -30,7 +30,6 @@ func TestVillagersSendAndKeepTheirComponentTrades(t *testing.T) {
 			case "cartographer":
 				c.ChatCommand(`summon minecraft:villager 1.5 64 0.5 {NoAI:1b,VillagerData:{profession:"minecraft:cartographer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:8},sell:{id:"minecraft:filled_map",count:1,components:{"minecraft:map_id":7,"minecraft:item_name":{translate:"filled_map.monument"},"minecraft:map_decorations":{"+":{type:"minecraft:monument",x:100d,z:200d,rotation:180f}}}},maxUses:12}]}}`)
 			case "fletcher":
-				// A master fletcher can omit the arrow trade from its two draws.
 				set, _ := registry.FindTradeSet("fletcher/level_5")
 				set.Amount = len(set.Trades)
 				offers := inventory.DrawOffers(nil, set, "minecraft:plains", rand.New(rand.NewSource(1)), nil)
@@ -70,7 +69,6 @@ func TestVillagersSendAndKeepTheirComponentTrades(t *testing.T) {
 					if !ok || !result.Equal(expected) {
 						t.Fatalf("offer %d lost its saved components", i)
 					}
-					// The markers are a modelled field, not a raw component.
 					if tc.component == protocol.DataComponentMapDecorations && len(result.MapDecorations) > 0 {
 						found = true
 					}

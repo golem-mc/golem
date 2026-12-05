@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAScaledZombieHasADoubledBox checks that the scale attribute scales a
-// mob's box on the server.
-// vanilla: LivingEntity.getDimensions
 func TestAScaledZombieHasADoubledBox(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Sizer", servertest.OpsListing(t, "Sizer"))
@@ -31,7 +28,6 @@ func TestAScaledZombieHasADoubledBox(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.onAttributeUpdated, Entity.fudgePositionAfterSizeChange
 func TestAnAirbornePigGrowsAroundItsOldCenter(t *testing.T) {
 	t.Parallel()
 	const name = "Sizer"

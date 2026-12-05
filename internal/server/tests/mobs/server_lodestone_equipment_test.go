@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: EntityEquipment.tick, CompassItem.inventoryTick, LodestoneTracker.tick
 func TestMobBodyAndSaddleCompassesLoseInvalidTargets(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Tracker", servertest.OpsListing(t, "Tracker"))
@@ -43,10 +42,6 @@ func TestMobBodyAndSaddleCompassesLoseInvalidTargets(t *testing.T) {
 	checkTrackers(false)
 }
 
-// TestMobCompassInSavedChunkLosesTargetInOneTick checks a held compass aimed
-// at a never-generated chunk is cleared by the tick that first asks, not the
-// next.
-// vanilla: EntityEquipment.tick, CompassItem.inventoryTick, LodestoneTracker.tick
 func TestMobCompassInSavedChunkLosesTargetInOneTick(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Tracker", servertest.OpsListing(t, "Tracker"))

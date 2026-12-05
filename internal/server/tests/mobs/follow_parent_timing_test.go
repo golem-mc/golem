@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: FollowParentGoal.tick, GroundPathNavigation.canUpdatePath
 func TestCalfFollowTimingOnFlatGround(t *testing.T) {
 	t.Parallel()
 	type sample struct {
@@ -40,7 +39,6 @@ func TestCalfFollowTimingOnFlatGround(t *testing.T) {
 		{
 			name: "mounted adult",
 			setup: []string{
-				// Give the mount a floor collision on its first tick so its slide tests ground friction.
 				`summon minecraft:pig -0.1 180 0.5 {OnGround:1b,Motion:[0.54d,-0.08d,0d],Passengers:[{id:"minecraft:cow",NoAI:1b}]}`,
 				"summon minecraft:cow 8.85 180 0.5 {Age:-24000}",
 			},
@@ -95,8 +93,6 @@ func TestCalfFollowTimingOnFlatGround(t *testing.T) {
 			}
 			srv.SeedMob(calf, 823)
 
-			// Vanilla 26.3 /data get Pos samples with an even-ID calf, whose
-			// second full goal tick is tick 2. Allow for trig rounding.
 			const tolerance = 0.00002
 			lastTick, firstNear, next := tc.want[len(tc.want)-1].tick, 0, 0
 			for tick := 1; tick <= lastTick; tick++ {

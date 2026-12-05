@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: MinecartItem.useOn, VehicleEntity.destroy
 func TestAHandPlacedMinecartKeepsItsItemNameThroughBreaking(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -50,7 +49,6 @@ func TestAHandPlacedMinecartKeepsItsItemNameThroughBreaking(t *testing.T) {
 	}
 }
 
-// vanilla: BoatItem.getBoat, EntityType.createDefaultStackConfig
 func TestAHandPlacedBoatLoadsMatchingEntityData(t *testing.T) {
 	t.Parallel()
 	for _, matching := range []bool{true, false} {

@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPackLootRequirementsReadVehicleVictims tests that a blow's loot
-// conditions read the NBT tags of a boat or a minecart: a stick's one point of
-// damage ten times over stays under the 40 a vehicle takes before it breaks,
-// and the enchantment's 10 more breaks it only when the vehicle is tagged.
-// vanilla: Enchantment.damageContext, VehicleEntity.hurtServer
 func TestPackLootRequirementsReadVehicleVictims(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackEnchantments(nil) })
 	cfg := servertest.MobTestConfig()

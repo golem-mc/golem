@@ -11,12 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-// The strength and weakness effects on a player's melee blow: the blow is
-// the attack_damage attribute, so an effect's modifier rides it and every
-// caller - a bare fist, a blade, and the sweep the blade raises - reads the
-// same number. The zombie's natural two armour points soften what lands, so
-// the health each test wants is the blow put through DamageAfterArmour.
-
 func TestAnEffectChangesAMeleeBlow(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -57,9 +51,6 @@ func TestAnEffectChangesAMeleeBlow(t *testing.T) {
 	}
 }
 
-// TestAWeaknessFistOnAMobLandsNothing swings the same clamped-to-nought fist
-// at a mob: none of a landed blow's feedback plays, not even the nodamage
-// sound a mob's refused hurt answers with.
 func TestAWeaknessFistOnAMobLandsNothing(t *testing.T) {
 	t.Parallel()
 	srv, attacker, watcher := feedbackFixture(t)

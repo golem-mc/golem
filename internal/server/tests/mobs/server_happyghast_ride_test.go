@@ -9,13 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAHarnessedHappyGhastSeatsRidersAndFliesWhereTheFirstSteers: a plain
-// click on a harnessed ghast seats the player with the goggles coming down,
-// a second player takes the next seat, the first's Move Vehicle reports fly
-// it, and stepping off sets the rider on top; the last one off lifts the
-// goggles.
-// vanilla: HappyGhast.mobInteract, addPassenger, removePassenger,
-// getControllingPassenger, getDismountLocationForPassenger
 func TestAHarnessedHappyGhastSeatsRidersAndFliesWhereTheFirstSteers(t *testing.T) {
 	t.Parallel()
 	srv, connect, c := wolfSceneWith(t, "Rider", servertest.MobTestConfig())
@@ -83,7 +76,6 @@ func TestAHarnessedHappyGhastSeatsRidersAndFliesWhereTheFirstSteers(t *testing.T
 	}
 }
 
-// vanilla: HappyGhast.addPassenger, HappyGhast.removePassenger
 func TestHappyGhastGogglesFollowFixturePassengers(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Observer")

@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: HappyGhast.checkRestriction
 func TestHappyGhastUpdatesItsHome(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -43,7 +42,6 @@ func TestHappyGhastUpdatesItsHome(t *testing.T) {
 	checkHome(1, "32", "[I; 4, 70, 0]")
 }
 
-// vanilla: HappyGhast.checkRestriction, PathfinderMob.whenLeashedTo
 func TestGhastlingUsesTheLeashHomeWhileLeashed(t *testing.T) {
 	t.Parallel()
 	const watcher = "Watcher"
@@ -71,7 +69,6 @@ func TestGhastlingUsesTheLeashHomeWhileLeashed(t *testing.T) {
 	}
 }
 
-// vanilla: HappyGhast.checkRestriction, HappyGhast.removePassenger
 func TestHappyGhastClearsHomeWhenItsLastRiderLeaves(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

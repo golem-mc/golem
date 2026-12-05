@@ -7,20 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The weathering copper's oxidation, black-box: the bare copper block
-// climbing a stage under the pass's dice until the first change the test
-// catches, the waxed twin holding through every pass, and the state
-// properties — a slab's half, a door's halves and hinge, a chest's facing
-// — arriving at the next stage whole. The dice are pinned and the tick
-// rule raised the way the farm tests pin and raise theirs; one stage is
-// the only change a landed die can write, so the caught change names the
-// stage the block stopped on.
-
-// TestCopperOxidizesOnRandomTicks checks the family's advance: a copper
-// block's first stage under the random ticks is exposed_copper, and the
-// waxed twin two squares off stays waxed through the same passes — wax
-// is not one of the stages a neighbour's weathering sees, so the bare
-// block beside it advances as if alone.
 func TestCopperOxidizesOnRandomTicks(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))

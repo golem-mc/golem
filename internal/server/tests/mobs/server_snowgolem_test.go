@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// golemYard joins one creative player and plants a snow golem at the middle
-// of the cell (8, 64, 8) over the flat world's stone, biome as given.
 func golemYard(t *testing.T, biome string) (*server.Server, int32) {
 	t.Helper()
 	cfg := servertest.MobTestConfig()
@@ -24,10 +22,6 @@ func golemYard(t *testing.T, biome string) (*server.Server, int32) {
 	return srv, id
 }
 
-// TestASnowGolemMeltsInTheHeatOfADesert: snow_golem_melts is set in the
-// desert, and the golem takes an on_fire point whenever its hurt window
-// lets one in.
-// vanilla: SnowGolem.aiStep
 func TestASnowGolemMeltsInTheHeatOfADesert(t *testing.T) {
 	t.Parallel()
 	srv, id := golemYard(t, "minecraft:desert")
@@ -37,9 +31,6 @@ func TestASnowGolemMeltsInTheHeatOfADesert(t *testing.T) {
 	}
 }
 
-// TestASnowGolemLeavesASnowTrail: it lays a snow layer in the air cell at
-// its feet, and none with mob_griefing off.
-// vanilla: SnowGolem.aiStep
 func TestASnowGolemLeavesASnowTrail(t *testing.T) {
 	t.Parallel()
 	snow := servertest.MustState(t, "minecraft:snow", map[string]string{"layers": "1"})

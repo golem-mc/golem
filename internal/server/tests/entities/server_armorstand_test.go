@@ -1,12 +1,5 @@
 package entities
 
-// The armor stand tests: the item's placement — facing its placer, the yaw
-// snapped to the 45 degrees between; /summon's stand carrying the tagged
-// state the way a saved stand's wake reads it; a punch's shake and the
-// second punch within the window taking the stand down with its drops, the
-// creative hand's one punch alone; and the interact's slot swap, the click
-// offset picking the slot and the DisabledSlots mask locking it.
-
 import (
 	"fmt"
 	"reflect"
@@ -24,12 +17,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// armorStandItemID is the item a placed stand comes from and a broken one
-// leaves behind.
 var armorStandItemID = servertest.RegistryItemID("minecraft:armor_stand")
 
-// armorStandAt is where the stand with the given entity ID stands in the
-// overworld.
 func armorStandAt(t *testing.T, srv *server.Server, id int32) server.TestArmorStand {
 	t.Helper()
 	for _, ent := range srv.ArmorStandsInDimension(world.DimensionName) {
@@ -41,10 +30,6 @@ func armorStandAt(t *testing.T, srv *server.Server, id int32) server.TestArmorSt
 	return server.TestArmorStand{}
 }
 
-// TestASummonedArmorStandCarriesItsTag summons a stand whose tag names
-// every field a save keeps — the four tool-mode flags, the invisibility,
-// the slot mask and a pose — and reads each back off the spawn: the
-// metadata word for word, the rotation entries at the indices they ride.
 func TestASummonedArmorStandCarriesItsTag(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -84,7 +69,6 @@ func TestASummonedArmorStandCarriesItsTag(t *testing.T) {
 	if _, sent := spawn.Pose[protocol.MetadataIndexArmorStandRightLeg]; sent {
 		t.Errorf("the default RightLeg rotation was sent, want it left out")
 	}
-	// The whole equipment arrives, six slots empty: a stand bare of it.
 	if len(spawn.Equipment) != 6 {
 		t.Fatalf("the stand's equipment carries %d entries, want all 6 slots", len(spawn.Equipment))
 	}
@@ -96,17 +80,10 @@ func TestASummonedArmorStandCarriesItsTag(t *testing.T) {
 	if servertest.StandsStanding(srv) != 1 {
 		t.Errorf("the server holds %d armor stands, want the one that was summoned", servertest.StandsStanding(srv))
 	}
-	// The success line names what stood up the way Entity.getDisplayName
-	// does: the type's own translation, with the UUID insertion and the
-	// show-entity hover.
 	c.ExpectCommandFeedbackText("commands.summon.success",
 		servertest.EntityDisplayComponent("minecraft:armor_stand", "entity.minecraft.armor_stand", spawn.Identity))
 }
 
-// TestAPlacedStandCarriesItsItemsEntityData holds an armor stand item whose
-// entity_data component — a TypedEntityData, the armor_stand type id then
-// the compound — names the small flag and places it: the stand reads the
-// compound's fields, as a summon's tag would.
 func TestAPlacedStandCarriesItsItemsEntityData(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Placer")
@@ -129,8 +106,6 @@ func TestAPlacedStandCarriesItsItemsEntityData(t *testing.T) {
 	}
 }
 
-// entityDataComponent builds a minecraft:entity_data component's raw value:
-// the TypedEntityData of an entity type id and then the network compound.
 func entityDataComponent(t *testing.T, entityType int32, compound nbt.Compound) protocol.RawComponent {
 	t.Helper()
 	tag, err := nbt.EncodeNetwork(compound)
@@ -143,14 +118,6 @@ func entityDataComponent(t *testing.T, entityType int32, compound nbt.Compound) 
 	return protocol.RawComponent{Type: protocol.DataComponentEntityData, Data: b.Bytes()}
 }
 
-// TestASurvivorsPunchesShakeThenBreakAnArmorStand punches a survival
-// player's stand twice: the first lands the shake of entity event 32 and
-// the second, within its window, breaks the stand out of the world — the
-// removal, the break sound and the drops, both the equipment the stand
-// was dressed in and the item it is. A stand punched again after more than
-// the window stands the shake again instead of breaking. The tick loop is
-// stepped by hand, so the window is counted in game ticks however long the
-// packets between the punches take.
 func TestASurvivorsPunchesShakeThenBreakAnArmorStand(t *testing.T) {
 	t.Parallel()
 	clock := servertest.NewStepClock()
@@ -159,8 +126,6 @@ func TestASurvivorsPunchesShakeThenBreakAnArmorStand(t *testing.T) {
 		s.SetKeepAlive(time.Hour, time.Hour)
 	})
 
-	// A stand dressed before it is punched: the summon's tag carries a
-	// chestplate worth breaking.
 	chestplate := servertest.RegistryItemID("minecraft:diamond_chestplate")
 	c.ChatCommand(`summon minecraft:armor_stand 3.5 64 3.5 {equipment:{chest:{id:"minecraft:diamond_chestplate",count:1}}}`)
 	spawn := c.ExpectArmorStandSpawn()
@@ -168,22 +133,17 @@ func TestASurvivorsPunchesShakeThenBreakAnArmorStand(t *testing.T) {
 		t.Fatalf("the summoned stand's chest holds item %d, want the chestplate %d", got.ItemID, chestplate)
 	}
 
-	// In reach of the stand.
 	c.MoveToGrounded(3.5, 64, 5.5, 180, 40, true)
 	c.Settle()
-	// Past the world's first ticks, where vanilla's lastHit starting at
-	// nought reads a punch as already within the window.
 	servertest.StepTicks(t, srv, clock, 10)
 	c.Settle() // finish reading the equipped stand's initial attribute update
 
-	// The first punch: the shake, the stand left standing.
 	c.Attack(spawn.EntityID)
 	c.ExpectEntityEvent(spawn.EntityID, protocol.EntityStatusArmorStandShake)
 	if got := servertest.StandsStanding(srv); got != 1 {
 		t.Fatalf("the server holds %d armor stands after the shake, want the standing one", got)
 	}
 
-	// The second punch within the window: the break, with the drops.
 	c.Attack(spawn.EntityID)
 	c.ExpectRemoval(spawn.EntityID)
 	c.ExpectArmorStandSound("minecraft:entity.armor_stand.break", protocol.SoundCategoryNeutral, 1.0, 1.0, 3.5, 64, 3.5)
@@ -201,11 +161,6 @@ func TestASurvivorsPunchesShakeThenBreakAnArmorStand(t *testing.T) {
 	servertest.WaitFor(t, srv, 200, func() bool { return servertest.StandsStanding(srv) == 0 })
 }
 
-// TestAnArrowBreaksAnArmorStandAndLaysItsDrops shoots a survival stand
-// dressed in a chestplate: an arrow's damage is of the
-// always_kills_armor_stands tag, so the stand breaks at once — the removal,
-// the break sound, and the item it is and its equipment laid behind.
-// vanilla: ArmorStand.hurtServer, DamageTypeTags.ALWAYS_KILLS_ARMOR_STANDS
 func TestAnArrowBreaksAnArmorStandAndLaysItsDrops(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Archer", servertest.OpsListing(t, "Archer"))
@@ -217,7 +172,6 @@ func TestAnArrowBreaksAnArmorStandAndLaysItsDrops(t *testing.T) {
 		t.Fatalf("the summoned stand's chest holds item %d, want the chestplate %d", got.ItemID, chestplate)
 	}
 
-	// The archer's own body stands clear of the line the shot runs.
 	c.MoveToGrounded(3.5, 64, 6.5, 0, 0, true)
 	c.Settle()
 
@@ -237,17 +191,10 @@ func TestAnArrowBreaksAnArmorStandAndLaysItsDrops(t *testing.T) {
 	if drops[armorStandItemID] != 1 {
 		t.Errorf("the broken stand's drops hold %d armor stand items, want its one", drops[armorStandItemID])
 	}
-	// A landed plain shaft plays its own hit voice before it is spent.
-	// vanilla: AbstractArrow.onHitEntity
 	servertest.ExpectSoundEvent(t, c, "minecraft:entity.arrow.hit")
 	servertest.WaitFor(t, srv, 200, func() bool { return servertest.StandsStanding(srv) == 0 })
 }
 
-// TestACreativePlayersArrowBreaksAnArmorStandWithoutDropping shoots a
-// creative hand's own shaft into a dressed stand: the hurt takes it down
-// the same, while the drop of it skips the item and the equipment for a
-// shooter whose infinite materials leave nothing to lay.
-// vanilla: ArmorStand.hurtServer
 func TestACreativePlayersArrowBreaksAnArmorStandWithoutDropping(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Archer", servertest.OpsListing(t, "Archer"))
@@ -270,11 +217,6 @@ func TestACreativePlayersArrowBreaksAnArmorStandWithoutDropping(t *testing.T) {
 	}
 }
 
-// TestAnAdventurePlayersArrowCannotBreakAnArmorStand switches an operator
-// to adventure and shoots their own shaft at a stand: the hurt is refused
-// for a hand that may not build, so the stand stands and the shaft bounces
-// off it.
-// vanilla: ArmorStand.hurtServer
 func TestAnAdventurePlayersArrowCannotBreakAnArmorStand(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Archer", servertest.OpsListing(t, "Archer"))
@@ -300,8 +242,6 @@ func TestAnAdventurePlayersArrowCannotBreakAnArmorStand(t *testing.T) {
 	}
 }
 
-// TestACreativePunchBreaksAnArmorStandAtOnce swings a creative hand's one
-// punch at a stand: no shake and no drops, the stand gone.
 func TestACreativePunchBreaksAnArmorStandAtOnce(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Creator", servertest.OpsListing(t, "Creator"))
@@ -317,9 +257,6 @@ func TestACreativePunchBreaksAnArmorStandAtOnce(t *testing.T) {
 	servertest.WaitFor(t, srv, 200, func() bool { return servertest.StandsStanding(srv) == 0 })
 }
 
-// TestAnArmorStandTakesAHeldPieceAtItsOwnSlot holds a helmet and clicks
-// the stand's feet: the piece goes to its own slot, the head, wherever the
-// click landed. An empty hand clicking the head takes it back.
 func TestAnArmorStandTakesAHeldPieceAtItsOwnSlot(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Dresser", servertest.OpsListing(t, "Dresser"))
@@ -330,8 +267,6 @@ func TestAnArmorStandTakesAHeldPieceAtItsOwnSlot(t *testing.T) {
 	c.Settle()
 
 	helmet := servertest.RegistryItemID("minecraft:diamond_helmet")
-	// The helmet in hand, the click at the feet: it lands on the head, and
-	// a creative hand keeps its stack.
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: helmet, Count: 1})
 	c.InteractAt(stand.EntityID, protocol.HandMain, 0, 0.2, 0)
 	slot, held, onStand := c.ReadSwapAnswer(stand.EntityID, 5)
@@ -342,7 +277,6 @@ func TestAnArmorStandTakesAHeldPieceAtItsOwnSlot(t *testing.T) {
 		t.Errorf("the stand's head slot holds %v after the click at the feet, want the helmet", onStand)
 	}
 
-	// A bare hand clicking the head takes it back.
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{})
 	c.InteractAt(stand.EntityID, protocol.HandMain, 0, 1.7, 0)
 	slot, held, onStand = c.ReadSwapAnswer(stand.EntityID, 5)
@@ -354,9 +288,6 @@ func TestAnArmorStandTakesAHeldPieceAtItsOwnSlot(t *testing.T) {
 	}
 }
 
-// TestAnArmlessStandRefusesAHandItem holds a sword to a stand that shows no
-// arms: the hand slot is refused and nothing answers. With the arms shown,
-// the sword lands in the main hand.
 func TestAnArmlessStandRefusesAHandItem(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Dresser", servertest.OpsListing(t, "Dresser"))
@@ -373,7 +304,6 @@ func TestAnArmlessStandRefusesAHandItem(t *testing.T) {
 	c.InteractAt(armless.EntityID, protocol.HandMain, 0.3, 1.2, 0)
 	c.ExpectNoneWithinTicks(srv, 10, servertest.PacketIs(protocol.IDPlayContainerSlot))
 
-	// The stand that shows its arms takes it.
 	c.InteractAt(armed.EntityID, protocol.HandMain, 0.3, 1.2, 0)
 	slot, _, onStand := c.ReadSwapAnswer(armed.EntityID, 0)
 	if slot != int16(player.HotbarSlot) || onStand.ItemID != sword {
@@ -381,9 +311,6 @@ func TestAnArmlessStandRefusesAHandItem(t *testing.T) {
 	}
 }
 
-// TestALockedHeadSlotRefusesTheClick summons a stand whose head is disabled
-// by the mask's +0 bit — 1<<4, the head's EquipmentSlot id, which is not
-// its wire index — and holds a helmet to it: nothing answers.
 func TestALockedHeadSlotRefusesTheClick(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Dresser", servertest.OpsListing(t, "Dresser"))
@@ -399,13 +326,8 @@ func TestALockedHeadSlotRefusesTheClick(t *testing.T) {
 	c.ExpectNoneWithinTicks(srv, 10, servertest.PacketIs(protocol.IDPlayContainerSlot))
 }
 
-// TestABlastKillsBothStandsInRange fires a lethal blast at two visible stands
-// side by side: both are killed, the one that shifts into the other's slot
-// included.
 func TestABlastKillsBothStandsInRange(t *testing.T) {
 	t.Parallel()
-	// No tick runs between the summons and the blast, so the stands cannot
-	// fall out of the blast's range however late the loop would have run.
 	clock := servertest.NewStepClock()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Blaster", servertest.OpsListing(t, "Blaster"), func(s *server.Server) {
 		s.SetTickClock(clock, nil)
@@ -424,9 +346,6 @@ func TestABlastKillsBothStandsInRange(t *testing.T) {
 	}
 }
 
-// TestAnArmorStandRefusesACeilingedPlacement places a stone in the cell the
-// stand's box would fill and tries to stand one there: the placement is
-// refused and nothing stands.
 func TestAnArmorStandRefusesACeilingedPlacement(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Placer")
@@ -447,10 +366,6 @@ func TestAnArmorStandRefusesACeilingedPlacement(t *testing.T) {
 	}
 }
 
-// TestAnArmorStandSurvivesARestart summons one dressed and posed, saves
-// the world and stands a server back up on it: the entity file holds the
-// flags, the pose and the equipment the vanilla save writes, and the stand
-// comes back at the same identity and the same state.
 func TestAnArmorStandSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -479,14 +394,9 @@ func TestAnArmorStandSurvivesARestart(t *testing.T) {
 	standCommandText(t, c, "data merge entity "+stand+" {fall_distance:3.25d}", "commands.data.entity.modified")
 	checkFall(srv, "3.25d")
 
-	// The save runs while the chunk stands loaded — the player leaving
-	// would give it up to its entity file without a write.
 	srv.FlushMobs()
 	c.Disconnect()
 	srv.Shutdown()
-	// On disk the compound is the vanilla one: the flag set, the pose's
-	// parts, the slot-less mask left out and the equipment by its slots'
-	// names — the save a vanilla server would hand back.
 	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:armor_stand", func(compound nbt.Compound) {
 		identity, ok := nbt.Get[nbt.IntArray](compound, "UUID")
 		if !ok || len(identity) != 4 {
@@ -499,8 +409,6 @@ func TestAnArmorStandSurvivesARestart(t *testing.T) {
 				break
 			}
 		}
-		// The five flags and the mask are always written, the marker
-		// alone left out while clear.
 		for key, want := range map[string]nbt.Tag{
 			"Small":         nbt.Byte(1),
 			"ShowArms":      nbt.Byte(1),
@@ -536,8 +444,6 @@ func TestAnArmorStandSurvivesARestart(t *testing.T) {
 		}
 	})
 
-	// A restarted server wakes it back as it was, the same identity
-	// included.
 	restarted := *cfg
 	againSrv, reconnect := servertest.Start(t, &restarted)
 	again := reconnect()
@@ -565,9 +471,6 @@ func TestAnArmorStandSurvivesARestart(t *testing.T) {
 	checkFall(againSrv, "3.25d")
 }
 
-// witherSkullAtStand summons a stand at x=4.5 and an owned wither skull
-// flying at it from x=0.5, and waits for the skull's wither_skull hurt to
-// break the stand. The skull's blast is too small to reach the owner.
 func witherSkullAtStand(t *testing.T, srv *server.Server, owner uuid.UUID) {
 	t.Helper()
 	words := servertest.UuidWords(owner)

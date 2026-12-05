@@ -42,9 +42,7 @@ func writeBiomePackFiles(t *testing.T, levelDir string, files map[string]string)
 	}
 }
 
-// vanilla: Cat.CatRelaxOnOwnerGoal.stop
 func TestCatGiftBiome(t *testing.T) {
-	// Startup publishes process-wide biome tables.
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
 		registry.ApplyPackBiomeClimates(nil)
@@ -129,11 +127,6 @@ func TestCatGiftBiome(t *testing.T) {
 	}
 }
 
-// TestPackBiomeOverrideControlsNaturalSpawning starts a server with a data
-// pack whose minecraft:plains override has an empty monster list and a
-// creature list of only cows, then runs natural spawning and chunk-generation
-// mob spawning over plains and expects no monsters and only cows.
-// The tables are process-wide, so the test is not parallel.
 func TestPackBiomeOverrideControlsNaturalSpawning(t *testing.T) {
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
@@ -191,10 +184,6 @@ func TestPackBiomeOverrideControlsNaturalSpawning(t *testing.T) {
 	}
 }
 
-// TestPackBiomeOverrideClimateFormsSnow starts a server on a flat plains world
-// with a data pack that makes minecraft:plains snowy (temperature -0.5) and
-// verifies that rain forms snow layers and freezes exposed water.
-// The tables are process-wide, so the test is not parallel.
 func TestPackBiomeOverrideClimateFormsSnow(t *testing.T) {
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
@@ -255,10 +244,6 @@ func TestPackBiomeOverrideClimateFormsSnow(t *testing.T) {
 	}
 }
 
-// packGolemYard joins one creative player on a flat world whose level holds a
-// pack overriding the given biomes (name to JSON), labels neighbouring chunks
-// with the yard biomes and plants a snow golem in each, then runs one held
-// tick. Golem i stands in chunk i.
 func packGolemYard(t *testing.T, overrides map[string]string, yardBiomes ...string) (*server.Server, []int32) {
 	t.Helper()
 	t.Cleanup(func() {
@@ -301,12 +286,6 @@ func expectGolemHealth(t *testing.T, srv *server.Server, id int32, where string,
 	}
 }
 
-// TestPackBiomeOverrideSnowGolemMelts: a plains override with
-// gameplay/snow_golem_melts burns a golem in dry weather on the first tick; a
-// desert replacement without the built-in melt attribute and an untouched
-// meadow in the same world do not. A server started afterwards on an unpacked
-// world does not keep the plains modifier. The tables are process-wide, so
-// the test is not parallel.
 func TestPackBiomeOverrideSnowGolemMelts(t *testing.T) {
 	const plains = `{"has_precipitation": true, "temperature": 0.8, "downfall": 0.4,
 		"effects": {"water_color": "#3f76e4"}, "carvers": [], "features": [],
@@ -321,8 +300,6 @@ func TestPackBiomeOverrideSnowGolemMelts(t *testing.T) {
 	expectGolemHealth(t, srv, ids[2], "an untouched biome", 4)
 	srv.Shutdown()
 
-	// The registry cleanup stays on the outer test: startup itself must clear
-	// the snapshot.
 	cfg := servertest.MobTestConfig()
 	cfg.GameMode = "creative"
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
@@ -339,9 +316,7 @@ func TestPackBiomeOverrideSnowGolemMelts(t *testing.T) {
 	expectGolemHealth(t, srv, id, "unpacked plains", 4)
 }
 
-// vanilla: Mob.isSunBurnTick, AbstractPiglin.isConverting, Hoglin.isConverting
 func TestBiomeMobEnvironment(t *testing.T) {
-	// Startup publishes process-wide biome tables.
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
 		registry.ApplyPackBiomeClimates(nil)
@@ -411,7 +386,6 @@ func TestBiomeMobEnvironment(t *testing.T) {
 	var protected []int32
 	for i, x := range []int{12, 20} {
 		for j, kind := range []string{zombie, piglin, hoglin} {
-			// Keep the mobs in their biomes without disabling their conversion AI.
 			z := 2 + j*5
 			c.ChatCommand(fmt.Sprintf("fill %d 64 %d %d 65 %d minecraft:stone", x-1, z-1, x+1, z+1))
 			c.ChatCommand(fmt.Sprintf("fill %d 64 %d %d 65 %d minecraft:air", x, z, x, z))

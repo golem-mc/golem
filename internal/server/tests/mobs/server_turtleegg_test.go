@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestATurtleEggHatchesIntoBabyTurtlesBeforeDawn: in the hatch window every
-// random tick on a sand-backed egg raises its stage, and the tick at stage 2
-// removes the block and stands one baby turtle per egg along the cell's edge.
-// vanilla: TurtleEggBlock.randomTick
 func TestATurtleEggHatchesIntoBabyTurtlesBeforeDawn(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -25,7 +21,6 @@ func TestATurtleEggHatchesIntoBabyTurtlesBeforeDawn(t *testing.T) {
 	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:sand", nil)
 	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:turtle_egg", map[string]string{"eggs": "2", "hatch": "0"})
 
-	// Single passes, so a stage is seen before the next die can land.
 	next := func() uint16 {
 		before := srv.BlockAt(5, 64, 0)
 		for range 100 {
@@ -64,8 +59,6 @@ func TestATurtleEggHatchesIntoBabyTurtlesBeforeDawn(t *testing.T) {
 	}
 }
 
-// TestATurtleEggOffSandOrByDayDoesNotHatch: an egg on a non-sand block never
-// advances, and by day it advances at the attribute's default chance only.
 func TestATurtleEggOffSandOrByDayDoesNotHatch(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))

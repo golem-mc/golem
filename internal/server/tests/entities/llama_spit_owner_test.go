@@ -9,7 +9,6 @@ import (
 
 const summonFallingSpit = `summon minecraft:llama_spit ~ ~2 ~ {Motion:[0.0,-0.5,0.0]`
 
-// vanilla: LlamaSpit.onHitEntity hurts only for a LivingEntity owner.
 func TestLlamaSpitWithoutLivingOwnerHurtsNothing(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -33,7 +32,6 @@ func TestLlamaSpitWithoutLivingOwnerHurtsNothing(t *testing.T) {
 	}
 }
 
-// vanilla: LlamaSpit.onHitEntity, EntityReference.getEntity
 func TestLlamaSpitWithLivingOwnerHurtsPlayer(t *testing.T) {
 	for _, tc := range []struct {
 		name, summon  string

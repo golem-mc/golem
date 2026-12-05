@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestBoatCrossesPortals: an unridden boat that a portal takes arrives in the
-// other dimension and leaves no entry in its old chunk's index (the harness's
-// cleanup checks the index).
-// vanilla: Entity.teleportCrossDimension
 func TestBoatCrossesPortals(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -48,9 +44,6 @@ func TestBoatCrossesPortals(t *testing.T) {
 	}
 }
 
-// TestVehicleKeepsFlagsAcrossDimension: a boat and a minecart keep Silent,
-// Glowing, Invulnerable and NoGravity when a command moves them to the nether.
-// vanilla: Entity.teleportCrossDimension, Entity.restoreFrom
 func TestVehicleKeepsFlagsAcrossDimension(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"oak_boat", "oak_chest_boat", "minecart", "chest_minecart"} {

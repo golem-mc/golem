@@ -14,11 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The camel: its body, the two seats, the sitting pose, the dash and cactus
-// breeding.
-// vanilla: Camel
-
-// camelSaddled is a camel that has long stood, wearing a saddle.
 const camelSaddled = `{LastPoseTick:0L,equipment:{saddle:{id:"minecraft:saddle",count:1}}}`
 
 func camelType(t *testing.T) int32 {
@@ -30,8 +25,6 @@ func camelType(t *testing.T) int32 {
 	return id
 }
 
-// camelRiders joins the named players beside a saddled camel and returns the
-// camel's entity ID; the loop is stopped and the mobs have ticked once.
 func camelRiders(t *testing.T, names ...string) (*server.Server, []*servertest.Client, int32) {
 	t.Helper()
 	s, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, names[0]))
@@ -54,9 +47,6 @@ func camelRiders(t *testing.T, names ...string) (*server.Server, []*servertest.C
 	return s, clients, camel.EntityID
 }
 
-// TestTwoPlayersRideOneCamelInOneSetPassengersPacket: the second player's
-// click seats them behind the first, and the packet names both.
-// vanilla: Camel.mobInteract, canAddPassenger
 func TestTwoPlayersRideOneCamelInOneSetPassengersPacket(t *testing.T) {
 	t.Parallel()
 	_, clients, id := camelRiders(t, "First", "Second")
@@ -78,7 +68,6 @@ func TestTwoPlayersRideOneCamelInOneSetPassengersPacket(t *testing.T) {
 	}
 }
 
-// vanilla: Camel.getPassengerAttachmentPoint, Camel.getBodyAnchorAnimationYOffset, Entity.positionRider
 func TestCamelPassengerSeatsFollowScale(t *testing.T) {
 	t.Parallel()
 	const camel = "@e[type=minecraft:camel,tag=seat_test,limit=1]"
@@ -124,9 +113,7 @@ func TestCamelPassengerSeatsFollowScale(t *testing.T) {
 	}{
 		{"standing", 0, [2]float64{standingHeight, standingHeight}},
 		{"sitting", -900, [2]float64{sittingHeight + 0.2, sittingHeight + 0.2}},
-		// At age 1001 the sit is 28 ticks in and both seats are at their flex point.
 		{"sitting down", -973, [2]float64{sittingHeight + 1.43 - 0.5*drop, sittingHeight + 1.43 - 0.1*drop}},
-		// At 24 ticks the front seat reaches its flex point and the rear is 3/4 of the way there.
 		{"standing up", 977, [2]float64{standingHeight - 0.4*drop, standingHeight - (1-0.75*0.35)*drop}},
 	} {
 		if tc.last != 0 {
@@ -154,17 +141,12 @@ func TestCamelPassengerSeatsFollowScale(t *testing.T) {
 	}
 }
 
-// TestARidersJumpMakesASaddledCamelDash: the jump input sets DASH (metadata
-// 19) and plays the dash sound.
-// vanilla: Camel.handleStartJump
 func TestARidersJumpMakesASaddledCamelDash(t *testing.T) {
 	t.Parallel()
 	srv, clients, id := camelRiders(t, "Rider")
 	rider := clients[0]
 	rider.UseOn(id)
 	rider.Settle()
-	// The camel's first tick, with a rider aboard: unridden, its sit goal may
-	// pick the pose and a sitting camel cannot dash.
 	srv.TickMobs(1)
 	rider.Send(protocol.IDPlayPlayerCommand, func(b *protocol.Buffer) {
 		b.PutVarInt(rider.PlayerEntityID)
@@ -198,9 +180,6 @@ func TestARidersJumpMakesASaddledCamelDash(t *testing.T) {
 	}
 }
 
-// TestTwoCamelsFedCactusBreedABaby: cactus sends each camel into love and the
-// pair bears a baby camel.
-// vanilla: Camel.handleEating, canMate
 func TestTwoCamelsFedCactusBreedABaby(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:cactus", 8, func(s *server.Server) {
@@ -227,9 +206,6 @@ func TestTwoCamelsFedCactusBreedABaby(t *testing.T) {
 	}
 }
 
-// TestForwardInputStandsARiddenSittingCamelUp: a rider holding forward gets a
-// settled sitting camel to its feet, which the last pose change tick tells.
-// vanilla: Camel.tickRidden
 func TestForwardInputStandsARiddenSittingCamelUp(t *testing.T) {
 	t.Parallel()
 	s, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Rider"))
@@ -239,8 +215,6 @@ func TestForwardInputStandsARiddenSittingCamelUp(t *testing.T) {
 	rider.Settle()
 	s.StopTick()
 	s.SetWorldAge(1000)
-	// The sit animation has finished, but RandomSitting cannot stand the
-	// camel up before the rider sends forward input.
 	rider.ChatCommand("summon minecraft:camel 5.5 64 5.5 {LastPoseTick:-900L,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}")
 	id := rider.AwaitSpawn(camelType(t)).EntityID
 	s.TickMobs(1)

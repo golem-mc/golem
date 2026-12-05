@@ -6,18 +6,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestTwoFedVillagersWithAFreeBedHaveAChild: two adults with twelve food
-// points each court, and the child is born a baby once a bed is left over
-// after both parents took theirs.
-// vanilla: InteractWith (BREED_TARGET), VillagerMakeLove
 func TestTwoFedVillagersWithAFreeBedHaveAChild(t *testing.T) {
 	t.Parallel()
 	const fed = ` {Inventory:[{id:"minecraft:bread",count:3}]}`
 	villagersCourt(t, fed, fed, true)
 }
 
-// villagersCourt summons two villagers with the given NBT beside free beds
-// and reports whether a child is born within the courtship window.
 func villagersCourt(t *testing.T, first, second string, wantChild bool) {
 	t.Helper()
 	const name = "Matchmaker"

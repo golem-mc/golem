@@ -84,16 +84,12 @@ func TestAHappyGhastPullsABoatByFourPoints(t *testing.T) {
 	}
 }
 
-// TestABoatPullsABoatLeashedToIt summons a boat and, eight blocks east, one
-// whose lead names the first by UUID, and finds the second drawn in.
-// vanilla: Leashable.restoreLeashFromSave, Leashable.tickLeash
 func TestABoatPullsABoatLeashedToIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
 	c.MoveToGround(2.5, 64, 5.5, true)
 	c.Settle()
 	servertest.HoldTicks(t, srv)
-	// Blue ice leaves the hulls the slip a lead's pull needs to reach them.
 	srv.RunLine(`fill -2 63 -2 12 63 3 minecraft:blue_ice`)
 	srv.RunLine(`summon minecraft:oak_boat 0.5 64 0.5 {UUID:[I;1,2,3,4]}`)
 	srv.RunLine(`summon minecraft:oak_boat 8.5 64 0.5 {leash:{UUID:[I;1,2,3,4]}}`)
@@ -101,8 +97,6 @@ func TestABoatPullsABoatLeashedToIt(t *testing.T) {
 	if len(ids) != 2 {
 		t.Fatalf("boats = %v, want two", ids)
 	}
-	// The hull slides on past the one that holds it and shoves it, so the
-	// pull shows as the closest the two come, not where they rest.
 	closest := math.Inf(1)
 	for range 8 {
 		servertest.RunTicks(t, srv, 5)
@@ -115,9 +109,6 @@ func TestABoatPullsABoatLeashedToIt(t *testing.T) {
 	}
 }
 
-// TestASneakingClickOnABoatTiesTheLedMobToIt leads a pig, sneak-uses a boat
-// and finds the pig's lead held by the boat.
-// vanilla: Entity.interact, Leashable.leashableInArea
 func TestASneakingClickOnABoatTiesTheLedMobToIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")

@@ -32,13 +32,6 @@ const gatherSword = `{
 	"min_cost":{"base":1,"per_level_above_first":11},
 	"slots":["mainhand"],"supported_items":"#minecraft:enchantable/weapon","weight":1}`
 
-// TestAPackEnchantmentScalesMobExperienceAndKeepsEquipment loads a pack whose
-// sword multiplies a mob kill's experience by ten and whose helmet is never
-// dropped on death: a zombie killed with the sword leaves orbs worth ten
-// times a zombie's 5, and a zombie wearing the helmet with a guaranteed drop
-// leaves none, where a plain helmet is dropped. The registry tables are
-// process-wide, so the test is not parallel and puts them back.
-// vanilla: EnchantmentHelper.processMobExperience, EnchantmentHelper.has(PREVENT_EQUIPMENT_DROP)
 func TestAPackEnchantmentScalesMobExperienceAndKeepsEquipment(t *testing.T) {
 	t.Cleanup(func() {
 		registry.ApplyPackRegistries(nil)
@@ -71,8 +64,6 @@ func TestAPackEnchantmentScalesMobExperienceAndKeepsEquipment(t *testing.T) {
 
 	xpSword := sword
 
-	// kill summons a still zombie with the given NBT and fights it with the
-	// sword, returning what lay on the ground and the orbs' total worth.
 	helmetsOnGround := func() (n int) {
 		for _, it := range srv.ItemsInDimension("minecraft:overworld") {
 			if it.Item == "minecraft:diamond_helmet" {
@@ -114,8 +105,6 @@ func TestAPackEnchantmentScalesMobExperienceAndKeepsEquipment(t *testing.T) {
 	if worth != 50 {
 		t.Errorf("the zombie killed with the pack sword left orbs worth %d, want 50", worth)
 	}
-	// A helmet at a tiny drop chance stays put with the plain sword; the
-	// pack's equipment_drops adds two to the attacker's chance.
 	const faint = `equipment:{head:{id:"minecraft:diamond_helmet",count:1}},drop_chances:{head:0.001f}`
 	if helmets, _ := kill(faint); helmets != 0 {
 		t.Errorf("%d helmets at drop chance 0.001 dropped with a plain kill, want none", helmets)

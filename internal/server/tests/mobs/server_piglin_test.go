@@ -10,18 +10,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The piglin and the piglin brute over the wire: hostility toward players
-// without gold armour, the gold-ingot barter and the zombification outside
-// the Nether.
-// vanilla: PiglinAi, PiglinBruteAi, AbstractPiglin
-
 const (
 	barterPiglin = "minecraft:piglin"
 	bruteKind    = "minecraft:piglin_brute"
 )
 
-// huntsWithin reports whether the mob names the player as its target within
-// n ticks.
 func huntsWithin(t *testing.T, srv *server.Server, mob, player int32, n int) bool {
 	t.Helper()
 	for range n / 5 {
@@ -65,8 +58,6 @@ func TestAPiglinHuntsAPlayerUnlessInGoldArmour(t *testing.T) {
 	}
 }
 
-// barterWorld is piglinWorld with the player in golden boots, so the piglin
-// beside it stays peaceful.
 func barterWorld(t *testing.T) (*servertest.Client, int32, *server.Server) {
 	t.Helper()
 	c, id, srv := piglinWorld(t)
@@ -107,7 +98,6 @@ func TestAPiglinAdmiresAGoldIngotThenThrowsABarterItem(t *testing.T) {
 	}
 }
 
-// vanilla: NearestItemSensor.doTick, StartAdmiringItemIfSeen, PiglinAi.updateActivity
 func TestAPiglinAdmiresGoldInsideItsVerticalSearchBox(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -126,7 +116,6 @@ func TestAPiglinAdmiresGoldInsideItsVerticalSearchBox(t *testing.T) {
 			servertest.HoldTicks(t, srv)
 			c.ChatCommand("gamemode creative")
 			c.MoveToGround(2.5, 64, 0.5, true)
-			// The shield keeps the piglin in its admire activity without trying to walk to the distant ingot.
 			c.ChatCommand(`summon piglin 5.5 64 0.5 {IsImmuneToZombification:1b,CanPickUpLoot:1b,IsBaby:0b,equipment:{offhand:{id:"minecraft:shield",count:1}},attributes:[{id:"minecraft:movement_speed",base:0d}]}`)
 			c.ChatCommand(fmt.Sprintf(`summon item 5.5 %d 0.5 {NoGravity:1b,Item:{id:"minecraft:gold_ingot",count:1}}`, tc.y))
 			c.Settle()
@@ -172,8 +161,6 @@ func TestAPiglinHuntsAnAdultHoglin(t *testing.T) {
 	t.Parallel()
 	c, _, srv := barterWorld(t)
 	hoglin := srv.SpawnMob("minecraft:hoglin", 8.5, 64, 6.5)
-	// A fresh piglin rests 600 to 2400 ticks before its first hunt, longer
-	// than the 300 ticks it lasts in the overworld.
 	c.ChatCommand("summon minecraft:piglin 8.5 64 10.5 {IsImmuneToZombification:1b}")
 	c.Settle()
 	var p int32
@@ -208,9 +195,6 @@ func TestAPiglinAttacksAWitherSkeleton(t *testing.T) {
 	})
 }
 
-// A piglin holding a crossbow charges it and shoots the player from range
-// instead of closing to melee reach.
-// vanilla: PiglinAi.initFightActivity, CrossbowAttack
 func TestAPiglinWithACrossbowChargesAndShoots(t *testing.T) {
 	t.Parallel()
 	c, _, srv := piglinWorld(t)

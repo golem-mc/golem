@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// mannequinConfig is the spawn chunk alone, which is all a mannequin test
-// reads.
 func mannequinConfig() *config.Config {
 	cfg := servertest.MobTestConfig()
 	cfg.ViewDistance = config.MinDistance
@@ -21,7 +19,6 @@ func mannequinConfig() *config.Config {
 	return cfg
 }
 
-// joinMannequinOp joins an operator on a held loop.
 func joinMannequinOp(t *testing.T, name string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, mannequinConfig(), name, servertest.OpsListing(t, name))
@@ -29,8 +26,6 @@ func joinMannequinOp(t *testing.T, name string) (*server.Server, *servertest.Cli
 	return srv, c
 }
 
-// metaOfMannequin returns the field a mannequin's metadata carries at the
-// index, failing the test when it is absent.
 func metaOfMannequin(t *testing.T, meta []servertest.MetaEntry, index uint8) *servertest.MetaEntry {
 	t.Helper()
 	entry := servertest.MetaOf(meta, index)
@@ -40,7 +35,6 @@ func metaOfMannequin(t *testing.T, meta []servertest.MetaEntry, index uint8) *se
 	return entry
 }
 
-// mannequinArrival is a mannequin as the watcher is first shown it.
 type mannequinArrival struct {
 	id         int32
 	x, y, z    float64
@@ -48,7 +42,6 @@ type mannequinArrival struct {
 	meta       []servertest.MetaEntry
 }
 
-// mannequinSpawnOf decodes an Add Entity, reporting whether it is a mannequin's.
 func mannequinSpawnOf(data []byte) (mannequinArrival, bool) {
 	r := protocol.NewReader(data)
 	var got mannequinArrival
@@ -62,8 +55,6 @@ func mannequinSpawnOf(data []byte) (mannequinArrival, bool) {
 	return got, true
 }
 
-// awaitMannequin runs ticks until the client has been sent a mannequin's
-// spawn and its metadata.
 func awaitMannequin(t *testing.T, c *servertest.Client, srv *server.Server) mannequinArrival {
 	t.Helper()
 	var got mannequinArrival
@@ -92,7 +83,6 @@ func awaitMannequin(t *testing.T, c *servertest.Client, srv *server.Server) mann
 	return got
 }
 
-// dataOfMannequin runs /data get on the mannequin and returns the answer.
 func dataOfMannequin(t *testing.T, c *servertest.Client, srv *server.Server, path string) string {
 	t.Helper()
 	c.ChatCommand("data get entity @e[type=mannequin,limit=1] " + path)
@@ -114,8 +104,6 @@ func dataOfMannequin(t *testing.T, c *servertest.Client, srv *server.Server, pat
 	return answer
 }
 
-// namesTranslation reports whether the text or anything nested in it carries
-// the translation key.
 func namesTranslation(text protocol.Text, key string) bool {
 	if text.Translate == key {
 		return true
@@ -128,8 +116,6 @@ func namesTranslation(text protocol.Text, key string) bool {
 	return false
 }
 
-// selects reports whether a selector finds anything, by giving what it finds
-// a tag not yet in use.
 func selects(c *servertest.Client, srv *server.Server, selector, tag string) bool {
 	c.ChatCommand("tag " + selector + " add " + tag)
 	found := false
@@ -147,9 +133,6 @@ func selects(c *servertest.Client, srv *server.Server, selector, tag string) boo
 	return found
 }
 
-// TestASummonedMannequinCarriesItsTag summons a crouching, immovable,
-// left-handed mannequin and reads its pose, hand and immovable flag off the
-// spawn and its pose back through /data get.
 func TestASummonedMannequinCarriesItsTag(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Summoner")
@@ -182,8 +165,6 @@ func TestASummonedMannequinCarriesItsTag(t *testing.T) {
 	}
 }
 
-// TestAMannequinSurvivesARestart checks that a mannequin's own fields are
-// saved with its chunk and come back with it.
 func TestAMannequinSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := mannequinConfig()
@@ -247,9 +228,6 @@ func TestAMannequinSurvivesARestart(t *testing.T) {
 	}
 }
 
-// TestATeleportedMannequinMovesForItsWatcher checks that /tp and /rotate move
-// and turn a mannequin for a player watching it.
-// vanilla: TeleportCommand.performTeleport, RotateCommand.rotate
 func TestATeleportedMannequinMovesForItsWatcher(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Porter")
@@ -257,11 +235,6 @@ func TestATeleportedMannequinMovesForItsWatcher(t *testing.T) {
 	c.ChatCommand(`summon minecraft:mannequin 1.5 64 1.5`)
 	spawn := awaitMannequin(t, c, srv)
 
-	// readMove runs a command and reads the Teleport Entity and the Rotate
-	// Head that turns the player model's head with the body; head is the
-	// packed angle. The head is sent with the command's answer, the move by
-	// the next tracking pass.
-	// vanilla: Entity.teleportSetPosition, Entity.forceSetRotation
 	readMove := func(what, command string) (x, y, z float64, yaw, pitch float32, head uint8) {
 		t.Helper()
 		var moved, turned []byte
@@ -302,7 +275,6 @@ func TestATeleportedMannequinMovesForItsWatcher(t *testing.T) {
 		t.Errorf("rotated to x %v facing (%v, %v) head %d, want x 3.5 facing (45, 0) head 32 (45°)", x, yaw, pitch, head)
 	}
 
-	// vanilla: Entity.teleportCrossDimension
 	c.ChatCommand(`execute in minecraft:the_nether run tp @e[type=mannequin,limit=1] 8.5 70 8.5`)
 	c.Settle()
 	if selects(c, srv, "@e[type=mannequin,distance=..100]", "left") {
@@ -313,9 +285,6 @@ func TestATeleportedMannequinMovesForItsWatcher(t *testing.T) {
 	}
 }
 
-// summonPunchable summons a mannequin a block in front of the player and
-// waits until the player's swing is whole again; it returns the mannequin's
-// ID.
 func summonPunchable(t *testing.T, c *servertest.Client, srv *server.Server, name string) int32 {
 	t.Helper()
 	c.ChatCommand("summon minecraft:mannequin ~ ~ ~1")
@@ -324,7 +293,6 @@ func summonPunchable(t *testing.T, c *servertest.Client, srv *server.Server, nam
 	return id
 }
 
-// mannequinHurtSeen is what a watcher was told of a hurt mannequin.
 type mannequinHurtSeen struct {
 	damageEvent bool
 	causeID     int32 // the damage event's cause: entity ID + 1, 0 for none
@@ -335,12 +303,9 @@ type mannequinHurtSeen struct {
 	healthSent  bool
 	statuses    []uint8
 	removed     bool
-	// order is the damage event, death event and health or pose metadata as they arrived.
-	order []string
+	order       []string
 }
 
-// readMannequinHurt reads n ticks of what the client is told of the
-// mannequin, stopping once stop holds.
 func readMannequinHurt(c *servertest.Client, srv *server.Server, id int32, n int, stop func(*mannequinHurtSeen) bool) *mannequinHurtSeen {
 	c.T.Helper()
 	seen := &mannequinHurtSeen{}
@@ -389,10 +354,6 @@ func readMannequinHurt(c *servertest.Client, srv *server.Server, id int32, n int
 	return seen
 }
 
-// TestAPunchedMannequinIsHurt checks that a full-strength bare-handed punch
-// lands on a mannequin: the damage event caused by the player, the generic
-// hurt sound and its health down to 19.
-// vanilla: Player.attack, LivingEntity.hurtServer
 func TestAPunchedMannequinIsHurt(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Puncher")
@@ -415,10 +376,6 @@ func TestAPunchedMannequinIsHurt(t *testing.T) {
 	}
 }
 
-// TestAMannequinLoadedWithZeroHealthKeepsItsPose checks that a mannequin
-// summoned with no health shows its saved pose, not the dying one: only a
-// lethal hit sets that.
-// vanilla: Mannequin.readAdditionalSaveData, LivingEntity.die
 func TestAMannequinLoadedWithZeroHealthKeepsItsPose(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Loader")
@@ -429,10 +386,6 @@ func TestAMannequinLoadedWithZeroHealthKeepsItsPose(t *testing.T) {
 	}
 }
 
-// TestAMannequinDamagedToDeathIsRemoved checks that /damage for its whole
-// health kills a mannequin: the death sound, the dying pose and entity
-// event 3, then, after its 20 ticks of dying, the poof and its removal.
-// vanilla: LivingEntity.hurtServer, die, tickDeath
 func TestAMannequinDamagedToDeathIsRemoved(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Killer")
@@ -443,7 +396,6 @@ func TestAMannequinDamagedToDeathIsRemoved(t *testing.T) {
 	seen := readMannequinHurt(c, srv, id, 3, func(s *mannequinHurtSeen) bool {
 		return slices.Contains(s.statuses, protocol.EntityStatusDeath) && s.healthSent && s.poseSent
 	})
-	// The health and the dying pose follow the damage and death events.
 	if want := []string{"damage", "death", "meta"}; !slices.Equal(seen.order, want) {
 		t.Errorf("order = %v, want %v", seen.order, want)
 	}
@@ -472,10 +424,6 @@ func TestAMannequinDamagedToDeathIsRemoved(t *testing.T) {
 	}
 }
 
-// TestAMannequinPairingLeavesPendingHealthForTheTrackingPass checks that a
-// watcher joining before the tracking pass neither starves the existing
-// watcher of a pending health change nor sees it as stale.
-// vanilla: ServerEntity.addPairing, sendChanges
 func TestAMannequinPairingLeavesPendingHealthForTheTrackingPass(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Owner")
@@ -490,23 +438,14 @@ func TestAMannequinPairingLeavesPendingHealthForTheTrackingPass(t *testing.T) {
 	}
 }
 
-// TestAMannequinPairsAWatcherFromItsLastSentFlags checks that a watcher
-// joining while a glow is pending is paired from what the clients were last
-// sent, and that the pairing leaves the glow dirty: cleared again before the
-// tracking pass, it still opens that tick's movement, so a teleport arrives
-// off the period, and no watcher is left outlined.
-// vanilla: ServerEntity.sendPairingData, sendChanges, LivingEntity.updateDirtyEffects
 func TestAMannequinPairsAWatcherFromItsLastSentFlags(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, mannequinConfig(), "Owner")
 	servertest.HoldTicks(t, srv)
-	// A hidden effect stays, so the clear leaves the particles as they were.
 	srv.RunLine(`summon minecraft:mannequin 0.5 100 0.5 {Tags:[s],NoGravity:1b}`)
 	srv.RunLine(`effect give @e[tag=s,limit=1] minecraft:speed 100 0 true`)
 	servertest.RunTicks(t, srv, 1)
 	c.Settle()
-	// Calibrate: a lone teleport arrives on a scheduled tick (every 2), so
-	// the next tick is off the period.
 	srv.RunLine(`tp @e[tag=s,limit=1] 0.5 101 0.5`)
 	var id int32
 	if !c.ReadTicks(srv, 2, func(pid int32, data []byte) bool {
@@ -549,7 +488,6 @@ func TestAMannequinPairsAWatcherFromItsLastSentFlags(t *testing.T) {
 	if !teleported {
 		t.Error("the teleport waited for the scheduled tick: the pairing consumed the dirty glow")
 	}
-	// The first metadata after the spawn is the pairing's.
 	spawned, paired, glowing := false, false, false
 	late.ReadTicks(srv, 0, func(pid int32, data []byte) bool {
 		switch pid {

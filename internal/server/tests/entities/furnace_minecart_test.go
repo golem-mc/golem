@@ -14,14 +14,10 @@ import (
 
 const furnaceCart = "minecraft:furnace_minecart"
 
-// furnaceCartAt summons a furnace cart at the test rails' x=4.5 with the tick
-// loop held.
 func furnaceCartAt(t *testing.T, srv *server.Server, nbtText string) int32 {
 	t.Helper()
 	srv.StopTick()
 	servertest.CartRails(t, srv, 0, 30)
-	// The dispatcher refuses input left behind the last argument, so
-	// trim the space an empty tag leaves.
 	srv.RunLine(strings.TrimSpace("summon " + furnaceCart + " 4.5 64.0625 1.5 " + nbtText))
 	for _, cart := range srv.MinecartsInDimension(world.DimensionName) {
 		return cart.ID
@@ -39,10 +35,6 @@ func savedFuel(t *testing.T, srv *server.Server, id int32) int16 {
 	return int16(fuel)
 }
 
-// TestCoalFuelsAFurnaceCartUpToTheCap: each right-click spends a coal for
-// 3600 ticks and lights the cart on its next tick; the ninth would pass 32000
-// and keeps its coal. Charcoal is fuel, a stick is not.
-// vanilla: MinecartFurnace.interact, addFuel
 func TestCoalFuelsAFurnaceCartUpToTheCap(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -83,7 +75,6 @@ func TestCoalFuelsAFurnaceCartUpToTheCap(t *testing.T) {
 	if got := savedFuel(t, srv, id); got != 3599+7*3600 {
 		t.Fatalf("fuel after eight coal = %d, want %d", got, 3599+7*3600)
 	}
-	// 3599 + 8*3600 = 32399 passes the cap.
 	c.InteractAt(id, protocol.HandMain, 0.5, 0.5, 0.5)
 	c.Settle()
 	if got := savedFuel(t, srv, id); got != 3599+7*3600 {
@@ -102,15 +93,10 @@ func TestCoalFuelsAFurnaceCartUpToTheCap(t *testing.T) {
 	}
 }
 
-// TestALitFurnaceCartOutrunsAPlainCart: a pushed furnace cart keeps moving
-// where an unpushed one has rolled to a stop, and stays under its halved top
-// speed of 0.2 a tick.
-// vanilla: MinecartFurnace.applyNaturalSlowdown, getMaxSpeed
 func TestALitFurnaceCartOutrunsAPlainCart(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 	furn := furnaceCartAt(t, srv, "{Fuel:3600s,PushX:0.5d}")
-	// The plain cart runs its own line, clear of the furnace cart's push.
 	for x := int32(0); x <= 30; x++ {
 		if !srv.SetBlock(x, 64, 4, servertest.MustState(t, "minecraft:rail", map[string]string{"shape": "east_west"})) {
 			t.Fatalf("the rail at (%d, 64, 4) did not stand", x)
@@ -139,9 +125,6 @@ func TestALitFurnaceCartOutrunsAPlainCart(t *testing.T) {
 	}
 }
 
-// TestAFurnaceCartKeepsItsFuelAcrossASave: Fuel and the push save and load,
-// and the load clamps nothing.
-// vanilla: MinecartFurnace.addAdditionalSaveData, readAdditionalSaveData
 func TestAFurnaceCartKeepsItsFuelAcrossASave(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())

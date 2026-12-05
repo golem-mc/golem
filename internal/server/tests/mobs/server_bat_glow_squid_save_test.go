@@ -9,13 +9,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestASummonedBatFliesUnderACeiling checks the initial resting bit under a
-// ceiling, before the AI can randomly settle a flying bat.
-// vanilla: SummonCommand, Bat.readAdditionalSaveData
 func TestASummonedBatFliesUnderACeiling(t *testing.T) {
 	t.Parallel()
-	// Tracking still runs while frozen, but Bat.customServerAiStep cannot
-	// replace the loaded flags with its one-in-a-hundred resting roll.
 	srv, c, _ := servertest.JoinAs(t, servertest.MobTestConfig(), "Spelunker", servertest.OpsListing(t, "Spelunker"), func(srv *server.Server) {
 		srv.SetTickFrozen(true)
 	})

@@ -14,8 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// hitZombieWith has a sword enchanted by a pack post_attack effect strike a
-// zombie that stands still beside the attacker, returning the server.
 func hitZombieWith(t *testing.T, effect string, functions map[string]string, before ...func(*server.Server)) (*server.Server, int32) {
 	t.Helper()
 	cfg := servertest.MobTestConfig()
@@ -47,7 +45,6 @@ func hitZombieWith(t *testing.T, effect string, functions map[string]string, bef
 	return srv, zombie
 }
 
-// executeHolds reports whether an `execute if entity` line passed.
 func executeHolds(out []protocol.Text) bool {
 	return strings.Contains(fmt.Sprint(out), "conditional.pass")
 }
@@ -62,7 +59,6 @@ func zombieCount(srv *server.Server) int {
 	return n
 }
 
-// vanilla: RunFunction.apply
 func TestPackRunFunctionRunsAsVictim(t *testing.T) {
 	srv, _ := hitZombieWith(t, `{"type":"minecraft:run_function","function":"pack:mark"}`,
 		map[string]string{"mark": "tag @s add marked\n"})
@@ -71,7 +67,6 @@ func TestPackRunFunctionRunsAsVictim(t *testing.T) {
 	}
 }
 
-// vanilla: ReplaceBlock.apply, BlockStateProvider.DIRECT_CODEC
 func TestPackReplaceBlockUnderVictim(t *testing.T) {
 	const state = `{"id":"minecraft:gold_block"}`
 	for _, tc := range []struct{ name, provider string }{
@@ -87,7 +82,6 @@ func TestPackReplaceBlockUnderVictim(t *testing.T) {
 	}
 }
 
-// vanilla: BlockStateProviderTypes.bootstrap, RegistryDataLoader.load
 func TestPackRefusesLegacySimpleStateProvider(t *testing.T) {
 	const provider = `{"type":"minecraft:simple_state_provider","state":{"id":"minecraft:gold_block"}}`
 	for _, tc := range []struct{ name, effect string }{
@@ -114,7 +108,6 @@ func TestPackRefusesLegacySimpleStateProvider(t *testing.T) {
 	}
 }
 
-// vanilla: BlockStateProviderTypes.bootstrap, ReplaceBlock.apply, ReplaceDisk.apply
 func TestPackReplaceWithCurrentStateProviders(t *testing.T) {
 	const noise = `"seed":42,"noise":{"base_octave":-3},"scale":1`
 	for _, tc := range []struct {
@@ -142,7 +135,6 @@ func TestPackReplaceWithCurrentStateProviders(t *testing.T) {
 	}
 }
 
-// vanilla: BlockStateProvider.TYPED_CODEC
 func TestPackRefusesRetiredStateProviderIDs(t *testing.T) {
 	for _, tc := range []struct {
 		name, retired, provider string
@@ -181,7 +173,6 @@ func TestPackRefusesRetiredStateProviderIDs(t *testing.T) {
 	}
 }
 
-// vanilla: SummonEntityEffect.apply
 func TestPackSummonEntityBesideVictim(t *testing.T) {
 	srv, _ := hitZombieWith(t, `{"type":"minecraft:summon_entity","entity":"minecraft:zombie"}`, nil)
 	if n := zombieCount(srv); n != 2 {

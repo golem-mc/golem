@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAVillagerThrowsAGiftToAHeroOfTheVillage: after the first wait, a
-// villager in view of a player with the effect throws an item at them.
-// vanilla: GiveGiftToHero
 func TestAVillagerThrowsAGiftToAHeroOfTheVillage(t *testing.T) {
 	t.Parallel()
 	const name = "Hero"
@@ -18,7 +15,6 @@ func TestAVillagerThrowsAGiftToAHeroOfTheVillage(t *testing.T) {
 	c.MoveToGround(0.5, 64, 0.5, true)
 	c.Settle()
 	servertest.HoldTicks(t, srv)
-	// A fence keeps the villager in view without hiding it from the hero.
 	c.ChatCommand("fill 2 64 -1 4 64 1 minecraft:oak_fence hollow")
 	c.ChatCommand("summon minecraft:villager 3.5 64 0.5 {VillagerData:{profession:\"minecraft:farmer\",level:1,type:\"minecraft:plains\"}}")
 	c.AwaitSpawn(villagerType(t))
@@ -28,7 +24,6 @@ func TestAVillagerThrowsAGiftToAHeroOfTheVillage(t *testing.T) {
 	if !ok {
 		t.Fatal("no item entity type")
 	}
-	// The loop is run in steps so the client answers keep-alives.
 	for range 14 {
 		servertest.RunTicks(t, srv, 100)
 		thrown := false

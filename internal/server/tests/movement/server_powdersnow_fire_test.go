@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A burning body in powder snow is put out, and the block melts for a player
-// and for a mob only while mob_griefing is on.
-// vanilla: PowderSnowBlock.entityInside
-
 func TestPowderSnowPutsOutAndMeltsForABurningPlayer(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.EnvironmentConfig())

@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAMinecartsDataWriteTellsOnlyWhatItTurned merges a tag onto a held-up
-// cart, first at rest and then rocking from a blow: neither write tells the
-// no-gravity flag it left as it was, and the rocking goes on as the tick's
-// winding down alone, its direction never told again.
-// vanilla: EntityDataAccessor.setData, SynchedEntityData.set, packDirty
 func TestAMinecartsDataWriteTellsOnlyWhatItTurned(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Carter"))

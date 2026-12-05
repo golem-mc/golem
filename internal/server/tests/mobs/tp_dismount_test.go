@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Entity.teleportSameDimension stops the riding; a carried rider
-// moves with its mount instead.
 func TestTeleportDismountsOnlyADirectlyTargetedRider(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")

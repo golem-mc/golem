@@ -72,7 +72,6 @@ func checkEntityCounters(t *testing.T, srv *server.Server, selector, stage strin
 	}
 }
 
-// vanilla: Entity.load, Entity.saveWithoutId, Entity.baseTick, BlockAttachedEntity.tick
 func TestNonLivingEntityCountersOnSummonAndTick(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -113,7 +112,6 @@ func TestCloudCountersSurviveDimensionChange(t *testing.T) {
 	checkEntityCounters(t, srv, clouds[0].UUID.String(), "after changing dimension", entityCountersAtSummon)
 }
 
-// vanilla: Entity.saveAsPassenger, EntityTypes.LEASH_KNOT
 func TestNonLivingEntityCountersSurviveRestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -134,7 +132,6 @@ func TestNonLivingEntityCountersSurviveRestart(t *testing.T) {
 	servertest.FreezeUntilHeld(t, again)
 	connect().Join("Watcher")
 	servertest.HoldTicks(t, again)
-	// Summoning in the saved chunk wakes its entity file before a game tick.
 	again.RunRconLine("summon marker 5.5 72 5.5")
 	for _, tc := range entityCounterCases {
 		t.Run(tc.kind, func(t *testing.T) {

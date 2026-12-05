@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestARiderLeavingOnAHorseRejoinsSeated: the file carries the horse and
-// the rider attached, the horse leaves the world with them, and the next
-// join raises it with the player aboard.
-// vanilla: ServerPlayer.saveParentVehicle, PlayerList.remove
 func TestARiderLeavingOnAHorseRejoinsSeated(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAWildWolfFleesLlamasButATameWolfStays exercises both llama kinds.
-// vanilla: Wolf.registerGoals, Wolf.WolfAvoidEntityGoal
 func TestAWildWolfFleesLlamasButATameWolfStays(t *testing.T) {
 	for _, kind := range []string{"minecraft:llama", "minecraft:trader_llama"} {
 		t.Run(kind, func(t *testing.T) {

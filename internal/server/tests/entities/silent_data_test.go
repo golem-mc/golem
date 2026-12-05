@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.load, Entity.saveWithoutId, Entity.setSilent
 func TestSilentEntityDataAndMetadata(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Listener", servertest.OpsListing(t, "Listener"))
@@ -28,7 +27,6 @@ func TestSilentEntityDataAndMetadata(t *testing.T) {
 			checkSilentData(t, r.Run("data get entity "+target+" Silent"), true)
 			for _, value := range []string{"0b", "1b"} {
 				checkSilentMetadata(t, r.Run("data merge entity "+target+" {Silent:"+value+"}"), id, value == "1b")
-				// Vanilla omits a false Silent from saved data.
 				checkSilentData(t, r.Run("data get entity "+target+" Silent"), value == "1b")
 			}
 			r.Run("kill " + target)

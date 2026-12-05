@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestPackArrowLootRequirements tests a bow enchantment whose damage effect
-// carries loot conditions on the shooter and on the hit body: an arrow that
-// meets them kills an iron golem, one that does not leaves it alive.
-// vanilla: Enchantment.damageContext, EnchantmentHelper.modifyDamage
 func TestPackArrowLootRequirements(t *testing.T) {
 	for _, tc := range []struct {
 		name, requirement string
@@ -32,7 +28,6 @@ func TestPackArrowLootRequirements(t *testing.T) {
 			}
 			shootEast(t, srv, c)
 			full, _ := srv.MobHealth(golem)
-			// Until the arrow lands: the golem is hurt or dead.
 			servertest.UntilTicks(t, srv, 60, "arrow hits the golem", func() bool {
 				health, alive := srv.MobHealth(golem)
 				return !alive || health < full

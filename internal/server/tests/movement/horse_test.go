@@ -12,14 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The horse as the wire shows it: its spawn metadata, the saddle a tame one
-// takes, the seat a click gives, the rearing of a wild one and of a jumping
-// one, and the steering that the rider's client reports.
-// vanilla: Horse, AbstractHorse
-
-// horseSummon stands up a horse next to a player with the tag given and
-// returns it with the server's tick stopped, so only the packets under test
-// arrive.
 func horseSummon(t *testing.T, tag string) (rider *servertest.Client, horse horseBody, srv *server.Server) {
 	t.Helper()
 	cfg := servertest.MobTestConfig()
@@ -34,11 +26,8 @@ func horseSummon(t *testing.T, tag string) (rider *servertest.Client, horse hors
 	return rider, expectHorseSpawn(rider), s
 }
 
-// horseBody is the horse a spawn packet showed.
 type horseBody struct{ entityID int32 }
 
-// expectHorseSpawn reads to the horse's Spawn Entity; the packets of its
-// pairing behind it are left for the next read.
 func expectHorseSpawn(c *servertest.Client) horseBody {
 	c.T.Helper()
 	for id, data := range c.Packets(servertest.ExpectTimeout) {
@@ -56,8 +45,6 @@ func expectHorseSpawn(c *servertest.Client) horseBody {
 	return horseBody{}
 }
 
-// horseMetadata reads the horse-specific fields out of a Set Entity Metadata
-// packet, -1 for a field the packet does not carry.
 func horseMetadata(c *servertest.Client, data []byte) (flags, variant int) {
 	c.T.Helper()
 	flags, variant = -1, -1
@@ -73,9 +60,6 @@ func horseMetadata(c *servertest.Client, data []byte) (flags, variant int) {
 	return flags, variant
 }
 
-// TestSaddlingATameHorseTellsTheSaddleAndSpendsIt: a saddle used on a tame
-// horse fills the slot — told as a Set Equipment of the saddle's slot 7 — and
-// is spent from the hand.
 func TestSaddlingATameHorseTellsTheSaddleAndSpendsIt(t *testing.T) {
 	t.Parallel()
 	rider, horse, srv := horseSummon(t, "{Tame:1b}")
@@ -112,8 +96,6 @@ func TestSaddlingATameHorseTellsTheSaddleAndSpendsIt(t *testing.T) {
 	}
 }
 
-// TestAClickSeatsThePlayerOnATameHorse: a bare click on a tame horse lists the
-// player as its passenger, the sneak key puts them off and the list empty.
 func TestAClickSeatsThePlayerOnATameHorse(t *testing.T) {
 	t.Parallel()
 	rider, horse, _ := horseSummon(t, "{Tame:1b}")
@@ -145,9 +127,6 @@ func TestAClickSeatsThePlayerOnATameHorse(t *testing.T) {
 	}
 }
 
-// TestASaddledHorseFollowsItsRiderAndRearsOnTheJump: a saddled horse is
-// moved by the rider's Move Vehicle reports and told to everyone else, and a
-// jump command rears it with the jump sound.
 func TestASaddledHorseFollowsItsRiderAndRearsOnTheJump(t *testing.T) {
 	t.Parallel()
 	rider, horse, srv := horseSummon(t, "{Tame:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}")
@@ -192,7 +171,6 @@ func TestASaddledHorseFollowsItsRiderAndRearsOnTheJump(t *testing.T) {
 		t.Error("the jump left the horse standing on four legs")
 	}
 
-	// A leap past ten blocks is put back.
 	rider.Send(protocol.IDPlayMoveVehicleIn, func(b *protocol.Buffer) {
 		b.PutF64(40.5)
 		b.PutF64(64)
@@ -212,8 +190,6 @@ func TestASaddledHorseFollowsItsRiderAndRearsOnTheJump(t *testing.T) {
 	}
 }
 
-// TestHorseSpawnsWithItsVariantAndTameFlag: the spawn metadata carries the
-// variant int and the tame bit of the flag byte.
 func TestHorseSpawnsWithItsVariantAndTameFlag(t *testing.T) {
 	t.Parallel()
 	s, rider := servertest.Join(t, servertest.MobTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
@@ -235,8 +211,6 @@ func TestHorseSpawnsWithItsVariantAndTameFlag(t *testing.T) {
 	}
 }
 
-// TestSneakClickingATameHorseDoesNotMountIt: with the sneak key held a tame
-// horse's click is the mount screen's, not a seat.
 func TestSneakClickingATameHorseDoesNotMountIt(t *testing.T) {
 	t.Parallel()
 	rider, horse, _ := horseSummon(t, "{Tame:1b}")
@@ -253,9 +227,6 @@ func TestSneakClickingATameHorseDoesNotMountIt(t *testing.T) {
 	})
 }
 
-// TestRiddenHorseLandingUsesTheHorseNumbersAndHurtsTheRider: a 9-block
-// fall costs the horse floor((9-6)*0.5) and the rider the generic 6, with
-// the horse's land sound and no generic fall sound.
 func TestRiddenHorseLandingUsesTheHorseNumbersAndHurtsTheRider(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -323,7 +294,6 @@ func TestRiddenHorseLandingUsesTheHorseNumbersAndHurtsTheRider(t *testing.T) {
 	}
 }
 
-// horseSummonAt is horseSummon for a wild horse dropped from the height given.
 func horseSummonAt(t *testing.T, y string) (*servertest.Client, horseBody, *server.Server) {
 	t.Helper()
 	s, rider := servertest.Join(t, servertest.MobTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
@@ -334,12 +304,6 @@ func horseSummonAt(t *testing.T, y string) (*servertest.Client, horseBody, *serv
 	return rider, expectHorseSpawn(rider), s
 }
 
-// TestARiderIsToldTheirHorsesEffects: the player riding a horse gets its
-// effects as Update and Remove Mob Effect packets (their client computes the
-// jump from them), on mounting, on every change and on dismounting; a player
-// not riding gets none.
-// vanilla: ServerPlayer.startRiding, ServerPlayer.removeVehicle,
-// LivingEntity.sendEffectToPassengers
 func TestARiderIsToldTheirHorsesEffects(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Rider"))
@@ -428,7 +392,6 @@ func TestARiderIsToldTheirHorsesEffects(t *testing.T) {
 		t.Fatalf("clearing slow falling while ridden sent %v", log)
 	}
 
-	// A tipped arrow's effect on the mount takes another path than /effect.
 	log = nil
 	rider.ChatCommand(`summon minecraft:arrow 7.5 64.3 5.5 {NoGravity:1b,Motion:[-0.5d,0.0d,0.0d],item:{id:"minecraft:tipped_arrow",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:poison"}}}}`)
 	run(6)
@@ -456,9 +419,6 @@ func TestARiderIsToldTheirHorsesEffects(t *testing.T) {
 	}
 }
 
-// TestARiderWhoseEyesGoUnderWaterIsThrownOff: a horse throws its rider off
-// once their eyes are under water, a boat keeps its rider.
-// vanilla: LivingEntity.baseTick, Entity.dismountsUnderwater
 func TestARiderWhoseEyesGoUnderWaterIsThrownOff(t *testing.T) {
 	t.Parallel()
 	rider, horse, srv := horseSummon(t, "{Tame:1b}")

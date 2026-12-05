@@ -9,15 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A melee blow on a player folds into the victim's kept velocity: each
-// knockback halves the old horizontal motion, and an airborne victim keeps
-// its vertical motion rather than being lifted.
-// vanilla: LivingEntity.knockback, Player.causeExtraKnockback
-
-// strikeMovingVictim joins a fencer on the ground at (2.5, 64, 5.5) facing
-// east and a victim at (4.5, 64.5 or 64, 5.5), gives the victim the kept
-// velocity v, lets the fencer's full-strength blow with held land on it and
-// returns the shove the victim's client is sent.
 func strikeMovingVictim(t *testing.T, held protocol.ItemStack, onGround bool, v [3]float64, prep ...func(fencer *servertest.Client)) []float64 {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.CombatTestConfig(), servertest.OpsListing(t, "Fencer"))
@@ -45,8 +36,6 @@ func strikeMovingVictim(t *testing.T, held protocol.ItemStack, onGround bool, v 
 	victim.Settle()
 	srv.SetPlayerVelocity("Victim", v[0], v[1], v[2])
 	fencer.Attack(victimID)
-	// The blow is taken on the fencer's connection, so it is waited on
-	// without running a tick that would age the kept velocity.
 	servertest.PollUntil(t, 10*time.Second, func() bool {
 		return srv.AttackTicks("Fencer") < servertest.SwingRecovered
 	})
@@ -64,19 +53,12 @@ func strikeMovingVictim(t *testing.T, held protocol.ItemStack, onGround bool, v 
 	return shove
 }
 
-// TestAnAirborneVictimKeepsItsVerticalVelocity: a bare-handed blow from the
-// west on a falling victim moving (0.3, -0.2, 0.1) halves the horizontal
-// and adds the 0.4 east, leaving the fall alone.
 func TestAnAirborneVictimKeepsItsVerticalVelocity(t *testing.T) {
 	t.Parallel()
 	shove := strikeMovingVictim(t, protocol.ItemStack{}, false, [3]float64{0.3, -0.2, 0.1})
 	wantShove(t, shove, [3]float64{0.15 + 0.4, -0.2, 0.05}, "the airborne victim")
 }
 
-// TestAGroundedVictimsVelocityIsHalvedByEachKnockback: a Knockback I blow
-// from the west, the fencer facing east, on a grounded victim moving 0.4
-// east. The hurt's knockback leaves 0.2+0.4, the extra halves that and adds
-// its 0.5; the lift stays at the 0.4 cap.
 func TestAGroundedVictimsVelocityIsHalvedByEachKnockback(t *testing.T) {
 	t.Parallel()
 	sword := servertest.EnchantedStack(t, "minecraft:iron_sword", "minecraft:knockback", 1)

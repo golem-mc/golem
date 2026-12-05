@@ -6,11 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPackTradedEquipmentTagLimitsEnchantedArmor checks that an armorer's
-// built-in enchanted armor offers draw from the loaded on_traded_equipment
-// tag: with efficiency and feather falling in it, only feather falling can
-// apply to armor, and efficiency never shows.
-// vanilla: EnchantWithLevelsFunction.run, RegistryCodecs.homogeneousList
 func TestPackTradedEquipmentTagLimitsEnchantedArmor(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil); registry.ApplyPackTradeSets(nil) })
 	featherFalling, _ := registry.EnchantmentID("minecraft:feather_falling")

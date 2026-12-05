@@ -1,7 +1,5 @@
 package combat
 
-// soulSpeedOverride is vanilla's soul_speed.json with the speed modifier's
-// base amount raised to 0.2.
 const soulSpeedOverride = `{"anvil_cost":8,"description":{"translate":"enchantment.minecraft.soul_speed"},
 	"max_cost":{"base":25,"per_level_above_first":10},"max_level":3,"min_cost":{"base":10,"per_level_above_first":10},
 	"slots":["feet"],"supported_items":"#minecraft:enchantable/foot_armor","weight":1,

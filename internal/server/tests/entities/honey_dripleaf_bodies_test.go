@@ -24,7 +24,6 @@ func rconData(t *testing.T, srv *server.Server, selector, path string) float64 {
 	return v
 }
 
-// vanilla: BigDripleafBlock.entityInside, canEntityTilt
 func TestMannequinTiltsBigDripleaf(t *testing.T) {
 	t.Parallel()
 	srv, _ := joinMannequinOp(t, "Tilter")
@@ -57,7 +56,6 @@ type honeyLane struct {
 	sounds            int
 }
 
-// vanilla: HoneyBlock.entityInside, ServerEntity.sendChanges
 func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Slider")
@@ -148,7 +146,6 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 			t.Errorf("%s: the watcher was sent no Set Entity Motion while it slid", l.name)
 		}
 	}
-	// vanilla: EntityTypes.FALLING_BLOCK updateInterval 20
 	read(10, false)
 	read(1, true)
 	if !slideMotion || !slideMove {
@@ -169,7 +166,6 @@ func TestHoneyWallsSlideOrbsFallingBlocksAndMannequins(t *testing.T) {
 	}
 }
 
-// vanilla: FallingBlockEntity.getRequiresPrecisePosition, ServerEntity.sendChanges
 func TestFallingBlockWallCollisionSendsAbsoluteSyncAfterMotion(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "WallWatcher")
@@ -212,7 +208,6 @@ func TestFallingBlockWallCollisionSendsAbsoluteSyncAfterMotion(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.checkInsideBlocks, HoneyBlock.entityInside
 func TestMannequinHoneyContactIsSwept(t *testing.T) {
 	t.Parallel()
 	srv, _ := joinMannequinOp(t, "Sweeper")

@@ -73,7 +73,6 @@ func TestVehicleFireDataMatchesIgnition(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.saveWithoutId, Entity.load, Entity.baseTick, AbstractMinecart.tick
 func TestReloadedVehicleKeepsItsBurn(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -89,7 +88,6 @@ func TestReloadedVehicleKeepsItsBurn(t *testing.T) {
 	}
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
-	// Persist the lava's 300 ticks, then leave it before the first restored tick.
 	srv.SetBlock(4, 70, 4, 0)
 	srv.SetBlock(7, 70, 4, 0)
 	srv.FlushMobs()

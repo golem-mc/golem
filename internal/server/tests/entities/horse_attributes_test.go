@@ -27,8 +27,6 @@ func equineAttributes(t *testing.T, c *servertest.Client, selector string) map[s
 	return entries
 }
 
-// vanilla: AbstractHorse.finalizeSpawn, Horse, AbstractChestedHorse,
-// SkeletonHorse, ZombieHorse.randomizeAttributes
 func TestEquineSpawnAttributesPersist(t *testing.T) {
 	t.Parallel()
 	cfg := livingSavedConfig()
@@ -46,7 +44,6 @@ func TestEquineSpawnAttributesPersist(t *testing.T) {
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			selector := "@e[type=" + tc.kind + ",limit=1]"
-			// Omitting NBT invokes finalizeSpawn, unlike the defaults regression.
 			c.ChatCommand("summon " + tc.kind + " ~ ~ ~3")
 			servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
 			c.ChatCommand("data merge entity " + selector + " {NoAI:1b,PersistenceRequired:1b}")

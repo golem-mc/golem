@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: AbstractCubeMob.push, AbstractCubeMob.dealDamage
 func TestCubeContactHurtsIronGolemAndPlaysAttackSound(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, summon string }{

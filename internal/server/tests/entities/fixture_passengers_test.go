@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: ServerEntity.sendPairingData, ClientboundSetPassengersPacket
 func TestLateJoinKeepsMixedMobPassengers(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -59,7 +58,6 @@ func TestLateJoinKeepsMixedMobPassengers(t *testing.T) {
 			}
 		}
 	})
-	// Cow and pig may pair in either order.
 	if !slices.Equal(pigPairing, want) {
 		t.Errorf("cow passengers in pig pairing = %v, want %v", pigPairing, want)
 	}
@@ -68,8 +66,6 @@ func TestLateJoinKeepsMixedMobPassengers(t *testing.T) {
 	}
 }
 
-// vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive,
-// Entity.startRiding, RideCommand.mount
 func TestFixturesRideAnyVehicle(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
@@ -115,7 +111,6 @@ func TestFixturesRideAnyVehicle(t *testing.T) {
 			t.Errorf("%s Passengers = %s, want %s", selector, got, want)
 		}
 	}
-	// The rider stands at the top of the stand's box.
 	if got := livingData(t, c, "@e[tag=p1,limit=1]", "Pos[1]"); got != "65.975d" {
 		t.Errorf("item display y = %s, want 65.975d", got)
 	}
@@ -132,7 +127,6 @@ func TestFixturesRideAnyVehicle(t *testing.T) {
 	if got := seats[spawned[protocol.EntityTypeInteraction]]; len(got) != 1 {
 		t.Errorf("interaction passengers on the wire = %v", got)
 	}
-	// The interaction's top is 66; a zombie sits 0.7 below the seat.
 	if got := livingData(t, c, "@e[tag=husk,limit=1]", "Pos[1]"); !strings.HasPrefix(got, "65.3") {
 		t.Errorf("husk y = %s, want 65.3", got)
 	}

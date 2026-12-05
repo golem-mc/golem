@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// surfaceParticles counts the splash and bubble particles of one tick.
 func surfaceParticles(t *testing.T, srv *server.Server, c *servertest.Client) (splash, bubble int) {
 	t.Helper()
 	c.ReadTicks(srv, 1, func(id int32, data []byte) bool {
@@ -30,9 +29,6 @@ func surfaceParticles(t *testing.T, srv *server.Server, c *servertest.Client) (s
 	return splash, bubble
 }
 
-// A player in the top cell of a bubble column kicks up a splash and bubbles
-// each tick; a spectator does not.
-// vanilla: Player.onAboveBubbleColumn, Entity.sendBubbleColumnParticles
 func TestPlayerAtBubbleColumnSurfaceSplashes(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Elevator", func(srv *server.Server) {

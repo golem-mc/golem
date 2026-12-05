@@ -11,15 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The fishing rod as the wire tells it: a use of the rod casts a bobber —
-// the spawn the client draws its line from — a second use reels it in,
-// and what the reel finds decides what the world sees next: the item and
-// the orb a catch pays out, the shove a hooked body takes toward its
-// angler.
-
-// fishingMeta is one Set Entity Metadata packet the hook's own two fields
-// came in: the body it is caught in — one on the wire past the ID — and
-// the bite, each told only where the packet carried it.
 type fishingMeta struct {
 	id         int32
 	hooked     int32
@@ -28,11 +19,6 @@ type fishingMeta struct {
 	bitingTold bool
 }
 
-// fishingRead collects the wire while the ticks run (the loop must be
-// held), keeping the traffic a
-// hook's life is made of — the sounds, the spawns, the metadata of the
-// two fields, the motions, the entity events and the removals — and
-// stepping over the rest.
 func fishingRead(c *servertest.Client, srv *server.Server, ticks int) (sounds []servertest.ThrownSound, spawns []servertest.ThrownSpawn,
 	metas []fishingMeta, motions []servertest.ThrownVelocity, events []servertest.ThrownEvent, removes [][]int32) {
 	c.T.Helper()
@@ -100,7 +86,6 @@ func fishingRead(c *servertest.Client, srv *server.Server, ticks int) (sounds []
 	return sounds, spawns, metas, motions, events, removes
 }
 
-// spawnsOf keeps the spawns of the entity type named.
 func spawnsOf(spawns []servertest.ThrownSpawn, entityType int32) []servertest.ThrownSpawn {
 	var out []servertest.ThrownSpawn
 	for _, s := range spawns {
@@ -111,8 +96,6 @@ func spawnsOf(spawns []servertest.ThrownSpawn, entityType int32) []servertest.Th
 	return out
 }
 
-// givenRod stands the survival angler named with a rod in hand, freshly
-// cast and wanting it.
 func givenRod(t *testing.T, name string) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c, id := servertest.JoinAs(t, servertest.BowTestConfig(), name)
@@ -121,19 +104,11 @@ func givenRod(t *testing.T, name string) (*server.Server, *servertest.Client, in
 	return srv, c, id
 }
 
-// TestACastPutsABobberOnTheWire aims a rod level and south and reads the
-// cast whole: the throw's sound at the angler's feet, the Spawn Entity of
-// the fishing bobber type — at the eye, a third of a block along the
-// look, leaving on the line's own speed — and the angler's entity ID in
-// the data field. A second use reels the hook back: the retrieval's
-// sound, the hook out of the world, the rod untouched either way.
 func TestACastPutsABobberOnTheWire(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := givenRod(t, "Angler")
 	c.MoveTo(0.5, 64, 0.5, 0, 0)
 	servertest.UseHeld(c, 0, 0)
-	// The flight crosses the whole render distance before it lands; ten
-	// ticks carry the cast and its first passes.
 	sounds, spawns, _, _, _, _ := fishingRead(c, srv, 10)
 
 	cast := spawnsOf(spawns, protocol.EntityTypeFishingBobber)
@@ -144,8 +119,6 @@ func TestACastPutsABobberOnTheWire(t *testing.T) {
 	if bobber.OwnerID != playerID {
 		t.Errorf("the bobber's data field names entity %d, want the angler's %d", bobber.OwnerID, playerID)
 	}
-	// Born at the eye — 1.62 over the feet — and a third of a block along
-	// the southbound look.
 	if d := bobber.Y - (64 + 1.62); d < -0.01 || d > 0.01 {
 		t.Errorf("the bobber was born at y=%v, want the angler's eye", bobber.Y)
 	}
@@ -155,9 +128,6 @@ func TestACastPutsABobberOnTheWire(t *testing.T) {
 	if d := bobber.Z - (0.5 + 0.3); d < -0.01 || d > 0.01 {
 		t.Errorf("the bobber was born at z=%v, want a third of a block south", bobber.Z)
 	}
-	// Leaving on the look's own line: no share east, the 1.1 the six
-	// tenths and the half both scale the southbound ray by, each axis's
-	// triangle running to a hundredth past.
 	if bobber.Vx != 0 {
 		t.Errorf("a level cast moved east at %v, want the line's own zero", bobber.Vx)
 	}
@@ -190,8 +160,6 @@ func TestACastPutsABobberOnTheWire(t *testing.T) {
 		t.Errorf("the throw's sound pitch = %v, want the roll's third to a half", throwSound.Pitch)
 	}
 
-	// The second use reels: the hook back, the sound of it, and no new
-	// bobber in the world of either.
 	servertest.UseHeld(c, 0, 0)
 	sounds, spawns, _, _, _, removes := fishingRead(c, srv, 10)
 	if after := spawnsOf(spawns, protocol.EntityTypeFishingBobber); len(after) != 0 {
@@ -225,17 +193,9 @@ func TestACastPutsABobberOnTheWire(t *testing.T) {
 	}
 }
 
-// TestReelingInABittenHookPaysTheCatch casts a rod into a pool, winds the
-// water's countdown to the bite's door and reads the bite come — the
-// splash and the catchable flag on the wire — then reels in and checks
-// the catch paid out: the loot of the fishing table tossed from the hook
-// as an item entity, an orb of experience at the angler's feet, and the
-// one wear the catch costs the rod.
 func TestReelingInABittenHookPaysTheCatch(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := givenRod(t, "Fisher")
-	// A three-by-three pool, a cell deep, south of where the angler
-	// stands: the cast in the follow aims down at its middle.
 	for x := int32(1); x <= 3; x++ {
 		for z := int32(2); z <= 4; z++ {
 			srv.SetBlock(x, 63, z, servertest.MustState(t, "minecraft:water", nil))
@@ -243,7 +203,6 @@ func TestReelingInABittenHookPaysTheCatch(t *testing.T) {
 	}
 	c.MoveTo(2.5, 64, 1.5, 0, 40)
 
-	// The cast: a hook into the pool.
 	servertest.UseHeld(c, 0, 40)
 	_, castSpawns, _, _, _, _ := fishingRead(c, srv, 20)
 	cast := spawnsOf(castSpawns, protocol.EntityTypeFishingBobber)
@@ -252,9 +211,6 @@ func TestReelingInABittenHookPaysTheCatch(t *testing.T) {
 	}
 	hookID, hookX := cast[0].EntityID, cast[0].X
 
-	// The water's countdown wound to the bite's door: the bite reads
-	// as the metadata's catchable flag and the splash of a fish
-	// taking the hook.
 	if !srv.WindBobberBite("Fisher") {
 		t.Fatal("no hook was out to wind")
 	}
@@ -280,9 +236,6 @@ func TestReelingInABittenHookPaysTheCatch(t *testing.T) {
 		t.Fatal("the wound hook never bit")
 	}
 
-	// The reel, inside the nibble's window: the catch is tossed from
-	// the hook, an orb stands at the angler's feet, the retrieval's
-	// sound plays, and the rod wears the one a catch costs.
 	servertest.UseHeld(c, 0, 40)
 	sounds, spawns, _, _, _, removes := fishingRead(c, srv, 40)
 	var retrieveSound *servertest.ThrownSound
@@ -326,9 +279,6 @@ func TestReelingInABittenHookPaysTheCatch(t *testing.T) {
 		"minecraft:nautilus_shell": true, "minecraft:bow": true,
 		"minecraft:enchanted_book": true,
 	}
-	// The catch, tossed from the hook and already on its way to the
-	// angler: taken to hand by the time the test reads, or lying where
-	// the water caught it — one item of the fishing table either way.
 	var caughtAt [3]float64
 	for _, s := range spawnsOf(spawns, protocol.EntityTypeItem) {
 		caughtAt = [3]float64{s.X, s.Y, s.Z}
@@ -341,7 +291,6 @@ func TestReelingInABittenHookPaysTheCatch(t *testing.T) {
 	if items := srv.ItemsInDimension(world.DimensionName); len(items) == 1 {
 		ofTheLoot = items[0].Item
 	} else {
-		// The pickup reached it first: whatever slot filled is the catch.
 		for slot := 0; slot <= 45; slot++ {
 			if stack := srv.InventorySlot("Fisher", slot); !stack.Empty() && stack.ItemID != rod {
 				ofTheLoot, _ = registry.ItemName(stack.ItemID)
@@ -368,17 +317,11 @@ func TestReelingInABittenHookPaysTheCatch(t *testing.T) {
 	if d := orbs[0].Y - (64 + 0.5); d < -0.3 || d > 0.3 {
 		t.Errorf("the orb stood at y=%v, want it half a block over the angler's feet", orbs[0].Y)
 	}
-	// The rod wears one a catch.
 	if got := srv.InventorySlot("Fisher", 36); got.Damage != 1 {
 		t.Errorf("the rod's damage = %d after a catch, want the one a catch wears", got.Damage)
 	}
 }
 
-// TestReelingInAHookOnAMobPullsIt casts at a cow standing frozen on the
-// beam, reads the hook take it — the hooked-entity field naming the cow
-// on the wire — and reels in: the cow takes the pull toward its angler,
-// told as its motion at once, and the rod wears the five a body's hook
-// costs.
 func TestReelingInAHookOnAMobPullsIt(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := givenRod(t, "Puller")
@@ -386,8 +329,6 @@ func TestReelingInAHookOnAMobPullsIt(t *testing.T) {
 	if !srv.SetMobNoAI(cowID) {
 		t.Fatal("the cow never stood still")
 	}
-	// East of the angler, pitched down onto the body's box: the hook
-	// crosses it on the third tick of its flight.
 	c.MoveTo(0.5, 64, 0.5, -90, 10)
 	servertest.UseHeld(c, -90, 10)
 	sounds, spawns, metas, _, _, _ := fishingRead(c, srv, 40)
@@ -416,8 +357,6 @@ func TestReelingInAHookOnAMobPullsIt(t *testing.T) {
 		t.Fatalf("the hook never named the cow on the wire")
 	}
 
-	// The reel: the cow takes the pull — a tenth of the way to the angler
-	// — and the wire hears of it at once.
 	servertest.UseHeld(c, -90, 10)
 	_, _, _, motions, events, removes := fishingRead(c, srv, 40)
 	var pull *servertest.ThrownVelocity
@@ -461,10 +400,6 @@ func TestReelingInAHookOnAMobPullsIt(t *testing.T) {
 	}
 }
 
-// TestASpectatorsRodCastsNothing reads the gate the other use handlers
-// keep: an operator flying as a spectator with a rod in hand casts
-// nothing — no bobber, no throw sound — and the same use back in
-// survival casts.
 func TestASpectatorsRodCastsNothing(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Ghost", servertest.OpsListing(t, "Ghost"))
@@ -494,8 +429,6 @@ func TestASpectatorsRodCastsNothing(t *testing.T) {
 	}
 }
 
-// fishingParticle is one Level Particles packet the hook's water gave off:
-// the type, the place, the spread, the speed and the count.
 type fishingParticle struct {
 	particle          int32
 	x, y, z           float64
@@ -503,8 +436,6 @@ type fishingParticle struct {
 	count             int32
 }
 
-// fishingParticles collects the Level Particles packets while the ticks run,
-// stepping over the rest.
 func fishingParticles(c *servertest.Client, srv *server.Server, ticks int) []fishingParticle {
 	c.T.Helper()
 	var out []fishingParticle
@@ -527,8 +458,6 @@ func fishingParticles(c *servertest.Client, srv *server.Server, ticks int) []fis
 	return out
 }
 
-// TestTheHookGoesWhenTheRodLeavesTheHand puts the rod out of the angler's
-// hands and checks the line goes: no rod held, no hook.
 func TestTheHookGoesWhenTheRodLeavesTheHand(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := givenRod(t, "Stasher")
@@ -560,10 +489,6 @@ func TestTheHookGoesWhenTheRodLeavesTheHand(t *testing.T) {
 	}
 }
 
-// TestAnEnchantedRodsCastCarriesItsLuckAndLure gives the angler a rod
-// enchanted with Luck of the Sea III and Lure II and checks the cast's
-// hook carries what the rod reads: three luck and the two hundred ticks
-// off the wait.
 func TestAnEnchantedRodsCastCarriesItsLuckAndLure(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := givenRod(t, "Enchanter")

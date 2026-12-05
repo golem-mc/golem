@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPiercingArrowKeepsItsImpactVelocityAtAWall checks a body hit uses the
-// incoming flight even when the same step embeds the shaft in a wall.
-// vanilla: AbstractArrow.stepMoveAndHit, Projectile.calculateHorizontalHurtKnockbackDirection
 func TestPiercingArrowKeepsItsImpactVelocityAtAWall(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -54,7 +51,6 @@ func TestPiercingArrowKeepsItsImpactVelocityAtAWall(t *testing.T) {
 			if math.Abs(vx) > 0.01 || vy <= 0 || vz < 0.39 {
 				t.Errorf("one-tick victim velocity = [%v %v %v], want upward and forward along +Z", vx, vy, vz)
 			}
-			// Players still travel after the world's single step has ended.
 			if tc.frozen {
 				srv.SetTickFrozen(true)
 			}

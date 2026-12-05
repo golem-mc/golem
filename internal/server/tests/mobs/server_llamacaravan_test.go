@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// llamaDistance is the horizontal distance between two mobs.
 func llamaDistance(t *testing.T, srv *server.Server, a, b int32) float64 {
 	t.Helper()
 	ax, _, az, okA := srv.MobPos(a)
@@ -21,14 +20,12 @@ func llamaDistance(t *testing.T, srv *server.Server, a, b int32) float64 {
 	return servertest.Abs64(ax-bx) + servertest.Abs64(az-bz)
 }
 
-// vanilla: LlamaFollowCaravanGoal.tick, PathNavigation.createPath
 func TestALlamaDescendsStepsToJoinItsCaravan(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder",
 		func(srv *server.Server) { servertest.FreezeUntilHeld(t, srv) })
 	servertest.HoldTicks(t, srv)
 
-	// The high platform and the lower floor straddle a section boundary.
 	stone := registry.BlockStone.DefaultState()
 	for x := int32(0); x <= 15; x++ {
 		for z := int32(12); z <= 20; z++ {
@@ -65,7 +62,6 @@ func TestALlamaDescendsStepsToJoinItsCaravan(t *testing.T) {
 	follower := srv.SpawnMob("minecraft:llama", 2.5, 150, 15.5)
 	servertest.RunTicks(t, srv, 40)
 	x, y, z, ok := srv.MobPos(follower)
-	// Vanilla reaches the middle steps in 40 ticks on this fixture.
 	const wantX, wantY, wantZ = 7.00, 146.00, 15.51
 	if !ok || servertest.Abs64(x-wantX) > 1 || servertest.Abs64(y-wantY) > 1 || servertest.Abs64(z-wantZ) > 1 {
 		t.Fatalf("follower after 40 ticks = (%.2f, %.2f, %.2f), want it partway down the steps near (%.2f, %.2f, %.2f)",
@@ -73,9 +69,6 @@ func TestALlamaDescendsStepsToJoinItsCaravan(t *testing.T) {
 	}
 }
 
-// TestALlamaFollowsALeashedLlamaUntilTheLeadGoes: a llama beside a leashed
-// llama walks up to it, and lets go when the lead comes off.
-// vanilla: LlamaFollowCaravanGoal.canUse, canContinueToUse
 func TestALlamaFollowsALeashedLlamaUntilTheLeadGoes(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
@@ -109,10 +102,6 @@ func TestALlamaFollowsALeashedLlamaUntilTheLeadGoes(t *testing.T) {
 	}
 }
 
-// TestALlamaIgnoresAScaledLeadFiledOutsideItsSearchSections: a scale-12 lead
-// on a lead whose box reaches the follower's search window is joined only
-// when its position is filed in a section that window touches.
-// vanilla: LlamaFollowCaravanGoal.canUse, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestALlamaIgnoresAScaledLeadFiledOutsideItsSearchSections(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -146,11 +135,6 @@ func TestALlamaIgnoresAScaledLeadFiledOutsideItsSearchSections(t *testing.T) {
 	}
 }
 
-// TestALlamaReachesAScaledLeadAmongAHerdOfLeashedLlamas: with 64 other
-// leashed llamas the search runs through the grid, which still finds a
-// scale-16 lead whose box overlaps the window and whose cell is one beyond
-// the ordinary llama's reach.
-// vanilla: LlamaFollowCaravanGoal.canUse, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestALlamaReachesAScaledLeadAmongAHerdOfLeashedLlamas(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
@@ -160,8 +144,6 @@ func TestALlamaReachesAScaledLeadAmongAHerdOfLeashedLlamas(t *testing.T) {
 
 	scale := nbt.Compound{"attributes": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
 		nbt.Compound{"id": nbt.String("minecraft:scale"), "base": nbt.Double(16)}}}}
-	// The lead's cell is one past the follower's reach by the unscaled width;
-	// the fillers and the holder stand outside the follower's window.
 	lead := srv.SpawnMobTagged("minecraft:llama", 6.0, 64, 5.5, scale)
 	if lead == 0 {
 		t.Fatal("the lead was refused")
@@ -185,10 +167,6 @@ func TestALlamaReachesAScaledLeadAmongAHerdOfLeashedLlamas(t *testing.T) {
 	}
 }
 
-// TestACowAcrossTheSectionBoundaryFromAScaledCowIsNotCrammed: with a limit of
-// one, an ordinary cow overlapping a scale-16 cow takes cramming damage only
-// when the giant is filed in a section its box query reaches.
-// vanilla: LivingEntity.pushEntities, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestACowAcrossTheSectionBoundaryFromAScaledCowIsNotCrammed(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -226,11 +204,6 @@ func TestACowAcrossTheSectionBoundaryFromAScaledCowIsNotCrammed(t *testing.T) {
 	}
 }
 
-// TestSummonedLlamaCaravanApproachMatchesVanilla: a freshly summoned llama
-// starts off the ground (vanilla Entity.load) and approaches a stationary
-// scale-12 leashed lead among 64 other leashed llamas at vanilla's exact
-// tick-by-tick pace, colliding with the scaled lead's box at the same tick.
-// vanilla: SummonCommand.createEntity, Entity.load, LlamaFollowCaravanGoal.tick
 func TestSummonedLlamaCaravanApproachMatchesVanilla(t *testing.T) {
 	t.Parallel()
 	for _, tagged := range []bool{false, true} {
@@ -274,8 +247,6 @@ func TestSummonedLlamaCaravanApproachMatchesVanilla(t *testing.T) {
 				t.Fatalf("summoned follower started on ground, want false before first tick")
 			}
 
-			// Tick 1 lands the llama (OnGround becomes true, no path yet).
-			// Tick 2 starts walking if (2+id)%2 == 0, else tick 3 does.
 			want10, want40 := -10.1+2.0249, -10.1+9.4472
 			if (2+follower)%2 == 0 {
 				want10, want40 = -10.1+2.3211, -10.1+9.5254
@@ -300,13 +271,6 @@ func TestSummonedLlamaCaravanApproachMatchesVanilla(t *testing.T) {
 	}
 }
 
-// TestAScaledLlamaIsCrammedByACowThatDoesNotQueryItsSection: with a limit of
-// one, a scale-16 llama whose box reaches a mooshroom takes cramming damage
-// while the mooshroom, whose padded query window misses the llama's section,
-// does not.
-// The fixture is 144 blocks (nine sections, thirty-six grid cells) closer to
-// the spawn than where it was observed, so the section and cell offsets match.
-// vanilla: LivingEntity.pushEntities, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestAScaledLlamaIsCrammedByACowThatDoesNotQueryItsSection(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -324,7 +288,6 @@ func TestAScaledLlamaIsCrammedByACowThatDoesNotQueryItsSection(t *testing.T) {
 	}
 	llamaBefore, _ := srv.MobHealth(llama)
 	cowBefore, _ := srv.MobHealth(cow)
-	// The llama dies within 100 ticks, so read both after 20.
 	servertest.RunTicks(t, srv, 20)
 	llamaAfter, ok1 := srv.MobHealth(llama)
 	cowAfter, ok2 := srv.MobHealth(cow)

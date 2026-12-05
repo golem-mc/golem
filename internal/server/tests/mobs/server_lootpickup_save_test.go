@@ -48,7 +48,6 @@ func TestAllaySavesEffectiveLootPickup(t *testing.T) {
 		t.Fatalf("pickup cooldown = %s, want 1", got)
 	}
 	expect("0b")
-	// vanilla: CountDownCooldownTicks.stop erases the zero-valued memory next tick.
 	servertest.RunTicks(t, srv, 1)
 	if got := entityData(t, c, selector+`Brain.memories."minecraft:item_pickup_cooldown_ticks".value`); got != "0" {
 		t.Fatalf("pickup cooldown = %s, want 0", got)

@@ -1,16 +1,11 @@
 package entities
 
-// A shaft or a thrown body meets a minecart as it meets any body, a cart
-// being pickable for as long as it stands: an arrow breaks it and leaves
-// the cart item, a snowball only rocks it.
-
 import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: AbstractMinecart.isPickable, VehicleEntity.hurtServer
 func TestAnArrowBreaksAMinecartAndLeavesItsItem(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := cartPlayer(t, "survival", "Archer", 0)

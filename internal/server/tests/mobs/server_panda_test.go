@@ -24,8 +24,6 @@ func pandaBabies(srv *server.Server) (babies int) {
 	return babies
 }
 
-// mobAttribute reads the attribute value of the first mob of the kind
-// through /attribute.
 func mobAttribute(t *testing.T, c *servertest.Client, kind, attribute string) float64 {
 	t.Helper()
 	c.ChatCommand("attribute @e[type=" + kind + ",limit=1] " + attribute + " get")
@@ -45,7 +43,6 @@ func mobAttribute(t *testing.T, c *servertest.Client, kind, attribute string) fl
 	return v
 }
 
-// feedPanda feeds the panda bamboo and reads, in ticks, the hearts that follow.
 func feedPanda(t *testing.T, srv *server.Server, c *servertest.Client, id int32) {
 	t.Helper()
 	c.UseOn(id)
@@ -60,8 +57,6 @@ func feedPanda(t *testing.T, srv *server.Server, c *servertest.Client, id int32)
 	}
 }
 
-// plantPandas joins with the world frozen, holds the loop before anything
-// spawns or is fed, and leaves two fed pandas whose bamboo is spent.
 func plantPandas(t *testing.T, bamboo bool) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:bamboo", 64,

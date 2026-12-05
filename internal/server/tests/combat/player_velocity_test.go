@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A player's knockback is kept server-side as the delta movement a ranged mob
-// leads its aim by, not only sent to their client.
-
-// A kept shove ages like a body's motion and is gone a few ticks later.
 func TestAPlayersKeptVelocityDecays(t *testing.T) {
 	t.Parallel()
 	srv, c, victimID := servertest.JoinAs(t, servertest.CombatTestConfig(), "Victim")
@@ -27,8 +23,6 @@ func TestAPlayersKeptVelocityDecays(t *testing.T) {
 	}
 }
 
-// firstShove runs ticks until the victim's first Set Entity Velocity arrives
-// and returns it, so the kept velocity is read before it has aged far.
 func firstShove(t *testing.T, c *servertest.Client, srv *server.Server, entityID int32) [][3]float64 {
 	t.Helper()
 	var out [][3]float64

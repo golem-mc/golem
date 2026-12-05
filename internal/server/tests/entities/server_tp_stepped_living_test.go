@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// An armor stand or mannequin, both LivingEntity, reaches the client on a
-// stepped path whose duration is the ticks since its previous movement tick,
-// idle ones included, so an idle entity's next teleport takes one interval.
-// vanilla: SteppedInterpolationTracker, ServerEntity.sendChanges
 func TestTeleportCommandSteppedPathLastsOneTrackingInterval(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []struct {
@@ -38,8 +34,6 @@ func TestTeleportCommandSteppedPathLastsOneTrackingInterval(t *testing.T) {
 				var id int32
 				for i, y := range []float64{103, 112} {
 					if i > 0 {
-						// A multiple of both intervals, so the teleport lands
-						// between two scheduled gates.
 						servertest.RunTicks(t, srv, 6)
 					}
 					srv.RunLine(fmt.Sprintf(`tp @e[tag=s,limit=1] 0.5 %v 0.5`, y))
@@ -65,14 +59,6 @@ func TestTeleportCommandSteppedPathLastsOneTrackingInterval(t *testing.T) {
 	}
 }
 
-// A change to an armor stand's or mannequin's synched data, or a /data load,
-// opens one movement tick off the period and is consumed by whichever tick
-// opens: the teleport that follows waits for the next scheduled tick, and its
-// path lasts the ticks since the pass the change opened. A change that leaves
-// the synched value as it was opens nothing, and a changed attribute alone
-// waits for the next movement tick.
-// vanilla: ServerEntity.sendChanges, Entity.needsSync, SteppedInterpolationTracker,
-// SynchedEntityData.set
 func TestDirtyDataOpensOneMovementTick(t *testing.T) {
 	t.Parallel()
 	const (
@@ -93,16 +79,9 @@ func TestDirtyDataOpensOneMovementTick(t *testing.T) {
 		{"zero_damage", mannequin, ``, `damage @e[tag=s,limit=1] 0 generic`, false, false, 0},
 		{"visible_refresh", mannequin, `effect give @e[tag=s,limit=1] speed 100 0 false`, `effect give @e[tag=s,limit=1] speed 200 0 false`, true, false, 0},
 		{"hidden_refresh", mannequin, `effect give @e[tag=s,limit=1] speed 100 0 true`, `effect give @e[tag=s,limit=1] speed 200 0 true`, false, false, 0},
-		// The first hidden effect turns the ambient flag on.
 		{"hidden_first", mannequin, ``, `effect give @e[tag=s,limit=1] speed 100 0 true`, true, false, 0},
-		// A refresh whose particle option vanilla reuses changes nothing.
 		{"omen_refresh", mannequin, `effect give @e[tag=s,limit=1] trial_omen 100 0 false`, `effect give @e[tag=s,limit=1] trial_omen 200 0 false`, false, false, 0},
-		// The modifier changes, the synched fields do not.
 		{"hidden_amplifier", mannequin, `effect give @e[tag=s,limit=1] speed 100 0 true`, `effect give @e[tag=s,limit=1] speed 100 1 true`, false, true, 0},
-		// A splash hurts and heals back to full before tracking (6 harm, 8
-		// heal): the health stays dirty. It lands after the mannequins'
-		// tracking pass, so the next tick's pass sees it. It starts above the
-		// box (101 to 102.8): a sweep from inside the box meets nothing.
 		{name: "damage_healed", kinds: mannequin, line: `summon splash_potion 0.5 103.5 0.5 {Motion:[0d,-1d,0d],Item:{id:"minecraft:splash_potion",count:1,components:{"minecraft:potion_contents":{custom_effects:[{id:"minecraft:instant_damage",duration:1},{id:"minecraft:instant_health",amplifier:1b,duration:1}]}}}}`, opens: true, lead: 1},
 	}
 	for _, kind := range []struct {
@@ -130,8 +109,6 @@ func TestDirtyDataOpensOneMovementTick(t *testing.T) {
 							}
 							servertest.RunTicks(t, srv, 1)
 							c.Settle()
-							// Calibrate: a lone teleport arrives on a scheduled
-							// tick, and the entity ID comes with it.
 							srv.RunLine(`tp @e[tag=s,limit=1] 0.5 101 0.5`)
 							var id int32
 							if !c.ReadTicks(srv, kind.interval, func(pid int32, data []byte) bool {
@@ -145,8 +122,6 @@ func TestDirtyDataOpensOneMovementTick(t *testing.T) {
 								t.Fatal("no calibration teleport")
 							}
 							c.Settle()
-							// The next scheduled tick is interval ticks on; the
-							// one after it is off the period.
 							idle := kind.interval - 1
 							if !scheduled {
 								idle = kind.interval
@@ -157,7 +132,6 @@ func TestDirtyDataOpensOneMovementTick(t *testing.T) {
 							attributesOf := func(pid int32, data []byte) bool {
 								return pid == protocol.IDPlayUpdateAttributes && protocol.NewReader(data).ReadVarInt() == id
 							}
-							// The tick the change opens or shares.
 							attributesNow := c.ReadTicks(srv, 1, attributesOf)
 							c.Settle()
 							if tc.attributes && attributesNow != scheduled {
@@ -165,8 +139,6 @@ func TestDirtyDataOpensOneMovementTick(t *testing.T) {
 							}
 							attributesLater := false
 							srv.RunLine(`tp @e[tag=s,limit=1] 0.5 105 0.5`)
-							// The dirty pass is consumed, so the teleport waits for
-							// the next scheduled tick, the ticks since the pass.
 							var sync servertest.EntityPositionSync
 							if !c.ReadTicks(srv, kind.interval, func(pid int32, data []byte) bool {
 								attributesLater = attributesLater || attributesOf(pid, data)
@@ -178,7 +150,6 @@ func TestDirtyDataOpensOneMovementTick(t *testing.T) {
 							}) {
 								t.Fatal("no Teleport Entity")
 							}
-							// The attributes follow the movement within its tick.
 							attributesLater = c.ReadTicks(srv, 0, attributesOf) || attributesLater
 							if tc.attributes && attributesLater == scheduled {
 								t.Errorf("attributes with the next scheduled tick: %v, want %v", attributesLater, !scheduled)
@@ -198,9 +169,6 @@ func TestDirtyDataOpensOneMovementTick(t *testing.T) {
 	}
 }
 
-// A synched change and a teleport that share a pass reach a watcher as the
-// movement first and the metadata after it, running or frozen.
-// vanilla: ServerEntity.sendChanges
 func TestDirtyDataFollowsMovement(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []struct {
@@ -241,7 +209,6 @@ func TestDirtyDataFollowsMovement(t *testing.T) {
 							t.Fatal("no calibration teleport")
 						}
 						c.Settle()
-						// The tick after a scheduled one is off the period.
 						srv.RunLine(line)
 						srv.RunLine(`tp @e[tag=s,limit=1] 0.5 105 0.5`)
 						metaFirst := false
@@ -260,7 +227,6 @@ func TestDirtyDataFollowsMovement(t *testing.T) {
 						if metaFirst {
 							t.Error("metadata arrived before the movement")
 						}
-						// The movement is followed by the data, then the attributes.
 						var after []string
 						c.ReadTicks(srv, 0, func(pid int32, data []byte) bool {
 							if pid == protocol.IDPlayEntityMetadata && servertest.MetadataEntityID(data) == id {

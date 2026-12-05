@@ -12,8 +12,6 @@ const helmetEnchantment = `{"anvil_cost":1,"description":{"text":"E"},"max_level
 	"min_cost":{"base":1,"per_level_above_first":0},"max_cost":{"base":50,"per_level_above_first":0},
 	"slots":["head"],"supported_items":"#minecraft:enchantable/head_armor","effects":%s}`
 
-// takeOffHelmet clicks the helmet in the head slot with an empty cursor and
-// reports whether it stayed,.
 func takeOffHelmet(t *testing.T, name, enchantment string, files map[string]string) (stayed bool) {
 	t.Helper()
 	cfg := servertest.BowTestConfig()
@@ -24,14 +22,11 @@ func takeOffHelmet(t *testing.T, name, enchantment string, files map[string]stri
 	srv.GiveSlot(name, player.ArmorSlot, servertest.EnchantedStack(t, "minecraft:iron_helmet", enchantment, 1))
 	w.SettleTrackingState()
 	w.Click(player.ArmorSlot, 0, protocol.ClickModePickup)
-	// The click is the connection's own handling: the settle waits for it.
 	w.SettleTrackingState()
 	servertest.RunTicks(t, srv, 2)
 	return !srv.InventorySlot(name, player.ArmorSlot).Empty()
 }
 
-// A pack enchantment with prevent_armor_change binds like Curse of Binding.
-// vanilla: EnchantmentHelper.has(stack, PREVENT_ARMOR_CHANGE), ArmorSlot.mayPickup
 func TestPackPreventArmorChangeBindsTheHelmet(t *testing.T) {
 	files := map[string]string{
 		"data/pk/enchantment/sticky.json": `{"anvil_cost":1,"description":{"text":"Sticky"},"max_level":1,"weight":1,
@@ -44,8 +39,6 @@ func TestPackPreventArmorChangeBindsTheHelmet(t *testing.T) {
 	}
 }
 
-// A pack enchantment's damage_immunity for #is_fire spares its wearer lava.
-// vanilla: EnchantmentHelper.isImmuneToDamage, LivingEntity.isInvulnerableTo
 func TestPackDamageImmunityKeepsTheWearerOutOfLavaHarm(t *testing.T) {
 	const name = "Walker"
 	files := map[string]string{

@@ -9,15 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// The mob loot tests: a mob set to CanPickUpLoot — the tag a summon reads —
-// takes what lies within reach of its box and wears or holds the pieces it
-// can better, the mob griefing rule vetoing the whole pass, and the wire the
-// taking is told by: the pickup, the item's removal and the Set Equipment
-// that names the new piece. Every body the tests need is summoned through
-// its tag, and stands NoAI so it stays where its item is laid.
-
-// overworldHoldsItem reports whether the item entity with the given ID is
-// still lying in the overworld.
 func overworldHoldsItem(srv *server.Server, id int32) bool {
 	for _, it := range srv.ItemsInDimension("minecraft:overworld") {
 		if it.ID == id {
@@ -32,8 +23,6 @@ var lootSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.C
 	protocol.IDPlaySystemChat, protocol.IDPlayEntityMetadata, protocol.IDPlayUpdateAttributes,
 	protocol.IDPlayEntityAnimation).Has
 
-// equipmentOf parses one Set Equipment packet, answering the entity it is
-// about and its entries.
 func equipmentOf(data []byte) (int32, []servertest.EquipmentEntry) {
 	r := protocol.NewReader(data)
 	entityID := r.ReadVarInt()
@@ -48,11 +37,6 @@ func equipmentOf(data []byte) (int32, []servertest.EquipmentEntry) {
 	}
 }
 
-// waitForLootTaken watches the wire for one mob's taking of one item: the
-// Pickup Item of the stack flying to the mob, the item's body leaving the
-// world, and the Set Equipment putting what it took in the given slot. It
-// fails the test for any tell that never came, and waits the item's
-// disappearance out on the server too.
 func waitForLootTaken(t *testing.T, srv *server.Server, c *servertest.Client, mob, item int32, slot uint8, want int32) {
 	t.Helper()
 	var pickup, removed, dressed bool
@@ -95,11 +79,6 @@ func waitForLootTaken(t *testing.T, srv *server.Server, c *servertest.Client, mo
 	servertest.UntilTicks(t, srv, 100, "condition", func() bool { return !overworldHoldsItem(srv, item) })
 }
 
-// TestALootPickingZombieWearsTheHelmetItFinds drops an iron helmet at the
-// feet of a zombie summoned with CanPickUpLoot:1b — bare-headed, its main
-// hand empty — and reads the taking as the wire carries it: the helmet
-// flying to the zombie, the item's body leaving the world, and the Set
-// Equipment that names its head holding the helmet.
 func TestALootPickingZombieWearsTheHelmetItFinds(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Looter"))

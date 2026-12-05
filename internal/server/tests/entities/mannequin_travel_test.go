@@ -114,7 +114,6 @@ func TestAMannequinTakesAPunchKnockback(t *testing.T) {
 	}
 }
 
-// mannequinMotionPacket is a Set Entity Motion of id, decoded.
 func mannequinMotionPacket(data []byte, id int32) (v [3]float64, ok bool) {
 	r := protocol.NewReader(data)
 	if r.ReadVarInt() != id {
@@ -124,9 +123,6 @@ func mannequinMotionPacket(data []byte, id int32) (v [3]float64, ok bool) {
 	return v, true
 }
 
-// An absolute /tp stops the drift along every axis and the fall, so the
-// watcher is told zero motion on the next movement gate, ahead of the teleport
-// sync, and the straight fall again after it.
 func TestACommandTeleportResetsAFallingMannequinMotionForItsWatcher(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Stopping")
@@ -138,14 +134,9 @@ func TestACommandTeleportResetsAFallingMannequinMotionForItsWatcher(t *testing.T
 	}) {
 		t.Fatal("no drifting downward Set Entity Motion while the mannequin fell")
 	}
-	// The match was a movement gate (every second tick) and the command runs in
-	// the next tick's start, so one idle tick puts it on the following gate.
 	c.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
 	c.ChatCommand("tp @e[type=mannequin,limit=1] 3.5 120 3.5")
 	c.Settle()
-	// One tick at a time: the stop and the sync on the command's gate, nothing
-	// on the tick between, the straight fall on the next gate with a sync, as
-	// the ground flag clears (one step of 0.0784 down).
 	var grounds []bool
 	tick := func() string {
 		var events []string
@@ -185,14 +176,11 @@ func TestACommandTeleportResetsAFallingMannequinMotionForItsWatcher(t *testing.T
 			t.Fatalf("tick %d after the teleport: watcher saw %s, want %s", i, got, want)
 		}
 	}
-	// The destination sync keeps the command's ground flag; the next one is midair.
 	if len(grounds) != 2 || !grounds[0] || grounds[1] {
 		t.Errorf("onGround of the two syncs = %v, want [true false]", grounds)
 	}
 }
 
-// The first step after a /tp keeps the command's ground flag for the sync but
-// is no landing, so a fall from height does no damage in midair.
 func TestACommandTeleportDoesNotLandAFallingMannequinInMidair(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Midair")
@@ -210,8 +198,6 @@ func TestACommandTeleportDoesNotLandAFallingMannequinInMidair(t *testing.T) {
 	}
 }
 
-// A mannequin summoned with motion is spawned with it, and the watcher is told
-// the stop when physics brings it to rest.
 func TestAMannequinSummonedWithMotionTellsItsWatcherTheStop(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Drifting")
@@ -239,17 +225,12 @@ func TestAMannequinSummonedWithMotionTellsItsWatcherTheStop(t *testing.T) {
 	}
 }
 
-// A watcher who comes into range on the movement gate that samples the stop,
-// or after it, is spawned with the rest velocity, not the one the mannequin
-// last moved with, and is not told the stop again.
 func TestAMannequinSpawnsWithItsCurrentMotionForALateWatcher(t *testing.T) {
 	t.Parallel()
-	// Two setup ticks pair the watcher on the stop's gate, three after it.
 	for _, setup := range []int{2, 3} {
 		t.Run(fmt.Sprint(setup), func(t *testing.T) {
 			t.Parallel()
 			srv, c := joinMannequinOp(t, fmt.Sprint("Unwatched", setup))
-			// Diagonally beyond the 32-block tracking range, inside the joined chunk view.
 			c.ChatCommand("summon mannequin 30.5 70 30.5 {NoGravity:1b,Motion:[0.0d,-0.002d,0.0d]}")
 			c.ExpectNoneWithinTicks(srv, setup, func(packet int32, data []byte) bool {
 				_, ok := mannequinSpawnOf(data)
@@ -278,8 +259,6 @@ func TestAMannequinSpawnsWithItsCurrentMotionForALateWatcher(t *testing.T) {
 	}
 }
 
-// A /tp with a relative Y also drops the fall (the relative horizontal axes
-// keep their drift): the watcher is told zero vertical motion and the destination sync carries the command's ground flag.
 func TestARelativeCommandTeleportResetsAFallingMannequinMotionForItsWatcher(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "Relative")
@@ -292,7 +271,6 @@ func TestARelativeCommandTeleportResetsAFallingMannequinMotionForItsWatcher(t *t
 		t.Fatal("no drifting downward Set Entity Motion while the mannequin fell")
 	}
 	c.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
-	// Relative to the executing player, far above the mannequin's fall.
 	c.ChatCommand("tp @e[type=mannequin,limit=1] ~ ~50 ~")
 	c.Settle()
 	var stopped, synced, ground bool

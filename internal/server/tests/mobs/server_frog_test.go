@@ -134,8 +134,6 @@ func TestTwoFedFrogsLayFrogspawn(t *testing.T) {
 	}
 }
 
-// frogWatch records the poses a frog's Set Entity Metadata carries and
-// the sounds played, per sound name.
 func frogWatch(t *testing.T, c *servertest.Client, frog int32, poses map[int32]bool, sounds map[string]int) func(int32, []byte) bool {
 	return func(id int32, data []byte) bool {
 		switch id {
@@ -151,11 +149,6 @@ func frogWatch(t *testing.T, c *servertest.Client, frog int32, poses map[int32]b
 	}
 }
 
-// TestAFrogLongJumpsToALilyPad: on a stone platform in the sky, a frog whose
-// cooldown is gone has a lily pad on dry ground and one over water to choose
-// from; it long jumps to the dry one, in the long jumping pose, with the
-// long_jump sound and then the step sound.
-// vanilla: FrogAi.isAcceptableLandingSpot, LongJumpToPreferredBlock
 func TestAFrogLongJumpsToALilyPad(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", goatOp, "", 0, servertest.OpsListing(t, goatOp))

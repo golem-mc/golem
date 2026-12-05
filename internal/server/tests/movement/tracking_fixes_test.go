@@ -13,12 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// Tracking beyond the movement schedule: per-player removals, forgetting
-// on a dimension change, what an entry into range carries, and the removal
-// of a body whose life the tick ends.
-
-// awaitShownIds reads until a Spawn Entity of the expected type has arrived
-// for every id wanted, within the given ticks.
 func awaitShownIds(t *testing.T, c *servertest.Client, srv *server.Server, ticks int, want map[int32]int32) {
 	t.Helper()
 	missing := maps.Clone(want)
@@ -46,9 +40,6 @@ func awaitShownIds(t *testing.T, c *servertest.Client, srv *server.Server, ticks
 	}
 }
 
-// TestABodyLeavingOnePlayersRangeIsRemovedForThatPlayerAlone walks one
-// player away from an orb, a primed TNT, a falling block and a stuck arrow:
-// the leaver is told each is removed, the player who stays is not.
 func TestABodyLeavingOnePlayersRangeIsRemovedForThatPlayerAlone(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -58,9 +49,6 @@ func TestABodyLeavingOnePlayersRangeIsRemovedForThatPlayerAlone(t *testing.T) {
 	leaver := connect().Join("Leaver")
 	keeper := connect().Join("Keeper")
 
-	// The orb lies past the eight blocks it follows a player from, the
-	// fuse outlasts the test, and the sand starts at the top of the world
-	// so its landing's own removal comes long after the keeper's check.
 	orbID := srv.SpawnOrb(4.5, 64, 30.5, 1)
 	tntID := srv.SpawnTNT(6.5, 64, 4.5, 400)
 	arrowID := srv.SpawnStuckArrow("disallowed", 2.5, 64.5, 6.5)
@@ -71,18 +59,12 @@ func TestABodyLeavingOnePlayersRangeIsRemovedForThatPlayerAlone(t *testing.T) {
 	fallingID := leaver.AwaitFallingSpawn().EntityID
 	keeper.AwaitFallingSpawn()
 
-	// 120 blocks east is out of the 64 blocks four chunks of sight reach.
-	// No settle here: it would drop the removals the move brings.
 	leaver.MoveToGround(120.5, 64, 0.5, true)
 
 	servertest.AwaitRemovalsOfTicks(t, leaver, srv, 40, orbID, tntID, arrowID, fallingID)
 	servertest.ExpectNoRemovalOfTicks(t, keeper, srv, 10, orbID, tntID, arrowID, fallingID)
 }
 
-// TestADimensionChangeForgetsEveryBodyTheClientSaw sends a player through
-// the nether and back: the Respawn cleared the client's world, so the orb,
-// the stuck arrow and the egg in flight are shown again on the way home. A
-// second player keeps their chunks, and so the bodies, loaded meanwhile.
 func TestADimensionChangeForgetsEveryBodyTheClientSaw(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -92,12 +74,8 @@ func TestADimensionChangeForgetsEveryBodyTheClientSaw(t *testing.T) {
 	connect().Join("Holder")
 	crosser := connect().Join("Crosser")
 	crosser.Settle()
-	// Held, so the egg's flight is counted in ticks and the crossing's
-	// wall-clock chunk loading cannot let it land before the way home.
 	servertest.HoldTicks(t, srv)
 
-	// The orb past the eight blocks it follows a player from, and the egg
-	// thrown from high enough that its flight outlasts the round trip.
 	orbID := srv.SpawnOrb(10.5, 64, 4.5, 27)
 	arrowID := srv.SpawnStuckArrow("disallowed", 3.5, 64.5, 6.5)
 	eggID := srv.ThrowThrown(entity.ThrownEgg, 20.5, 310, 0.5, 0, -90, 0, 1)
@@ -114,8 +92,6 @@ func TestADimensionChangeForgetsEveryBodyTheClientSaw(t *testing.T) {
 	awaitShownIds(t, crosser, srv, 20, bodies)
 }
 
-// TestAnArrowThatHitsAMobIsRemoved shoots a cow: the arrow is discarded
-// with the hit, and the client is told so.
 func TestAnArrowThatHitsAMobIsRemoved(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher")
@@ -140,8 +116,6 @@ func TestAnArrowThatHitsAMobIsRemoved(t *testing.T) {
 	t.Fatalf("cow hurt: %v, arrow removed: %v; want both", hurt, removed)
 }
 
-// awaitFallingStart reads until the metadata of the falling block id arrives
-// and returns the start position it carries.
 func awaitFallingStart(t *testing.T, srv *server.Server, c *servertest.Client, id int32) (x, y, z int32) {
 	t.Helper()
 	if !c.ReadTicks(srv, 200, func(packetID int32, data []byte) bool {
@@ -168,7 +142,6 @@ func awaitFallingStart(t *testing.T, srv *server.Server, c *servertest.Client, i
 	return x, y, z
 }
 
-// countSpawnsOf counts Spawn Entity packets carrying id over n ticks.
 func countSpawnsOf(srv *server.Server, c *servertest.Client, id int32, n int) int {
 	c.T.Helper()
 	count := 0
@@ -185,11 +158,6 @@ func countSpawnsOf(srv *server.Server, c *servertest.Client, id int32, n int) in
 	return count
 }
 
-// TestARespawnedPlayerSeesThePlayerNearItAgain kills a player and respawns
-// them in the same dimension, with another player standing near. The Respawn
-// forgets the respawned client's tracking records, so the other player's
-// body must be sent again; the onlooker, who never lost it, gets the new
-// body once from the respawn's broadcast and no second time from the tick.
 func TestARespawnedPlayerSeesThePlayerNearItAgain(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -206,7 +174,6 @@ func TestARespawnedPlayerSeesThePlayerNearItAgain(t *testing.T) {
 	}
 	dier.ExpectAnnouncement("multiplayer.player.joined", "Watcher")
 
-	// Eight blocks off, well inside the player tracking range.
 	watcher.MoveToGround(8.5, 64, 0.5, true)
 	dier.Settle()
 	watcher.Settle()
@@ -221,24 +188,14 @@ func TestARespawnedPlayerSeesThePlayerNearItAgain(t *testing.T) {
 		b.PutVarInt(protocol.ClientCommandPerformRespawn)
 	})
 
-	// The respawned player is shown the watcher's body again.
 	if _, ok := awaitSpawnAt(t, dier, watcherID); !ok {
 		t.Fatal("the respawned player was never shown the watcher's body again")
 	}
-	// The watcher is sent the new body once, by the respawn's own
-	// broadcast, and not a second time by the tick.
 	if n := countSpawnsOf(srv, watcher, dierID, 40); n != 1 {
 		t.Errorf("the watcher was sent the dier's body %d times after the respawn, want one", n)
 	}
 }
 
-// TestARespawnedPlayerForgetsTheMobFarFromTheSpawn kills a player standing
-// beside a cow and respawns them at a spawn point hundreds of blocks away. A
-// same-dimension Respawn leaves the client's world standing, so the cow left
-// at the death spot must be taken out by an explicit Remove Entities instead
-// of standing there as a ghost. A second player stays by the cow, so its
-// chunk stays loaded and the remove the dier must be sent is the respawn's
-// own rather than the chunk unload's.
 func TestARespawnedPlayerForgetsTheMobFarFromTheSpawn(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -255,7 +212,6 @@ func TestARespawnedPlayerForgetsTheMobFarFromTheSpawn(t *testing.T) {
 	}
 	dier.ExpectAnnouncement("multiplayer.player.joined", "Watcher")
 
-	// The cow stands near the world spawn both players start at.
 	mobID := srv.SpawnMob("minecraft:cow", 3.5, 64, 3.5)
 	if got := dier.ExpectMobSpawn(protocol.EntityTypeCow).EntityID; got != mobID {
 		t.Fatalf("the cow spawned as entity %d, want %d", got, mobID)
@@ -266,8 +222,6 @@ func TestARespawnedPlayerForgetsTheMobFarFromTheSpawn(t *testing.T) {
 	dier.Settle()
 	watcher.Settle()
 
-	// The respawn comes back hundreds of blocks away, well out of the cow's
-	// tracking range.
 	dier.ChatCommand("spawnpoint Dier 600 64 600")
 	dier.Settle()
 
@@ -287,10 +241,6 @@ func TestARespawnedPlayerForgetsTheMobFarFromTheSpawn(t *testing.T) {
 	}
 }
 
-// TestAFallingBlockCarriesWhereItsFallBegan checks the start position a
-// falling block's pairing carries, vanilla's DATA_START_POS: to a player
-// who saw the fall begin, and to one who walks into range mid-fall, whose
-// spawn is no longer at the start.
 func TestAFallingBlockCarriesWhereItsFallBegan(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -308,7 +258,6 @@ func TestAFallingBlockCarriesWhereItsFallBegan(t *testing.T) {
 		t.Fatalf("start position on first sight = (%d, %d, %d), want (5, 319, 3)", x, y, z)
 	}
 
-	// Once the dropper sees it move, the fall is under way.
 	if !dropper.Pump(servertest.ExpectTimeout, nil, func(packetID int32, data []byte) bool {
 		return packetID == protocol.IDPlayEntityPosition && protocol.NewReader(data).ReadVarInt() == id
 	}) {
@@ -323,8 +272,6 @@ func TestAFallingBlockCarriesWhereItsFallBegan(t *testing.T) {
 	}
 }
 
-// awaitSpawnAt reads until a Spawn Entity for id arrives and returns the x it
-// places the body at.
 func awaitSpawnAt(t *testing.T, c *servertest.Client, id int32) (float64, bool) {
 	t.Helper()
 	for packetID, data := range c.Packets(servertest.ExpectTimeout) {

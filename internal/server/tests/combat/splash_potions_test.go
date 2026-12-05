@@ -12,19 +12,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The thrown potions as the wire carries them. A splash shatters on
-// impact with the glass sound's world event and poisons whoever its spray
-// reaches, the distance scaling the poison's duration; a lingering one
-// leaves an area effect cloud that keeps poisoning the bodies standing
-// inside it while it shrinks, and then expires and poisons no one any
-// more.
-
 const potionDeadlineTicks = 120
 
-// potionStack writes a stack of the item given carrying a brewed potion
-// and nothing else: the potion by its ID, no custom colour, no custom
-// effects and no custom name — the shape of the value the wire's
-// potion_contents component holds.
 func potionStack(t *testing.T, item string, potion int32, count int32) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -41,9 +30,6 @@ func potionStack(t *testing.T, item string, potion int32, count int32) protocol.
 	}
 }
 
-// poisonBrewing is the ID of the plain poison brewing; poisonEffect the
-// status effect it hands out, poisonFlags the flags the drinking tests'
-// packet carries.
 var (
 	poisonBrewing       = registry.MustPotion("minecraft:poison")
 	poisonEffect        = registry.MustMobEffect("minecraft:poison")
@@ -54,15 +40,11 @@ var (
 	poisonFlags         = uint8(0x02 | 0x04 | 0x08)
 )
 
-// poisonColour is the opaque ARGB the poison brewing's particles travel
-// with: the brewing's one effect's own colour, at full alpha.
 func poisonColour() int32 {
 	opaque := int32(0xFF)
 	return opaque<<24 | int32(registry.MobEffectOf(poisonEffect).Color&0xFFFFFF)
 }
 
-// worldEffect is one World Event packet: the event number, the block it
-// plays at and the data the potion's colour rides as.
 type worldEffect struct {
 	event   int32
 	x, y, z int32
@@ -77,8 +59,6 @@ func worldEffectFor(data []byte) worldEffect {
 	return w
 }
 
-// cloudMeta is what one Set Entity Metadata packet said about an area
-// effect cloud: the entries it carried, each with whether it was there.
 type cloudMeta struct {
 	entityID     int32
 	hasRadius    bool
@@ -90,8 +70,6 @@ type cloudMeta struct {
 	colour       int32
 }
 
-// readCloudMeta parses one Set Entity Metadata packet of a cloud the test
-// hears; ok is false for anyone else's metadata.
 func readCloudMeta(c *servertest.Client, data []byte, clouds map[int32]bool) (cloudMeta, bool) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -131,30 +109,21 @@ func readCloudMeta(c *servertest.Client, data []byte, clouds map[int32]bool) (cl
 	return m, true
 }
 
-// potionWitness collects what a potion's throw and its aftermath told the
-// wire: the sounds, the thrown body's and the cloud's spawns, the world
-// events, the thrown bodies' item metadata and removals, and the living
-// bodies' effect tells — the poison particles a body's metadata carried,
-// the mob-effect packets the players were sent, and the magic bites'
-// damage events with the healths. It steps over the rest.
 type potionWitness struct {
-	sounds      []servertest.ThrownSound
-	spawns      []servertest.ThrownSpawn
-	metas       []servertest.ThrownMeta
-	events      []servertest.ThrownEvent
-	worldEvents []worldEffect
-	mobEffects  []servertest.MobEffect
-	cloudMetas  []cloudMeta
-	healths     map[int32][]float32
-	// particleTells holds the body's effect particles in the order their
-	// metadata told of them, one entry per packet that carried the entry.
+	sounds        []servertest.ThrownSound
+	spawns        []servertest.ThrownSpawn
+	metas         []servertest.ThrownMeta
+	events        []servertest.ThrownEvent
+	worldEvents   []worldEffect
+	mobEffects    []servertest.MobEffect
+	cloudMetas    []cloudMeta
+	healths       map[int32][]float32
 	particleTells map[int32][][][2]int32
-	// magicBites counts the magic damage events, by the body each bit.
-	magicBites map[int32]int
-	removes    map[int32]int
-	bodies     map[int32]bool
-	clouds     map[int32]bool
-	thrownIDs  map[int32]bool
+	magicBites    map[int32]int
+	removes       map[int32]int
+	bodies        map[int32]bool
+	clouds        map[int32]bool
+	thrownIDs     map[int32]bool
 }
 
 func newPotionWitness() *potionWitness {
@@ -169,13 +138,10 @@ func newPotionWitness() *potionWitness {
 	}
 }
 
-// hears marks a living body whose effect metadata the witness reads.
 func (w *potionWitness) hears(entityID int32) {
 	w.bodies[entityID] = true
 }
 
-// listenWhile reads the packets the window leaves and keeps the potion's
-// parts of them.
 func (w *potionWitness) listenWhile(srv *server.Server, c *servertest.Client, ticks int) {
 	c.T.Helper()
 	c.ReadTicks(srv, ticks, func(gotID int32, data []byte) bool {
@@ -184,7 +150,6 @@ func (w *potionWitness) listenWhile(srv *server.Server, c *servertest.Client, ti
 	})
 }
 
-// note keeps one packet's potion-relevant parts.
 func (w *potionWitness) note(c *servertest.Client, packetID int32, data []byte) {
 	c.T.Helper()
 	switch packetID {
@@ -255,7 +220,6 @@ func (w *potionWitness) note(c *servertest.Client, packetID int32, data []byte) 
 	}
 }
 
-// removeEntitiesOf reads one Remove Entities packet's IDs.
 func removeEntitiesOf(c *servertest.Client, data []byte) []int32 {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -266,8 +230,6 @@ func removeEntitiesOf(c *servertest.Client, data []byte) []int32 {
 	return ids
 }
 
-// readThrownItemMeta parses the item-slot metadata of one thrown body the
-// test hears, reporting whether the packet was its.
 func readThrownItemMeta(c *servertest.Client, data []byte, thrownIDs map[int32]bool) (servertest.ThrownMeta, bool) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -291,8 +253,6 @@ func readThrownItemMeta(c *servertest.Client, data []byte, thrownIDs map[int32]b
 	return m, m.Item != 0
 }
 
-// spawnOfType is the first spawn of the entity type given, nil if none
-// came.
 func (w *potionWitness) spawnOfType(entityType int32) *servertest.ThrownSpawn {
 	for i := range w.spawns {
 		if w.spawns[i].EntityType == entityType {
@@ -302,7 +262,6 @@ func (w *potionWitness) spawnOfType(entityType int32) *servertest.ThrownSpawn {
 	return nil
 }
 
-// soundNamed is the first sound of the name given, nil if none played.
 func (w *potionWitness) soundNamed(name string) *servertest.ThrownSound {
 	for i := range w.sounds {
 		if w.sounds[i].Name == name {
@@ -312,9 +271,6 @@ func (w *potionWitness) soundNamed(name string) *servertest.ThrownSound {
 	return nil
 }
 
-// throwSounds checks a throw's own sound whole: the name given, at the
-// category given, from the thrower's feet, at the vanilla half, at the
-// roll's pitch.
 func (w *potionWitness) throwSounds(t *testing.T, name string, category int32) {
 	t.Helper()
 	sound := w.soundNamed(name)
@@ -335,15 +291,6 @@ func (w *potionWitness) throwSounds(t *testing.T, name string, category int32) {
 	}
 }
 
-// TestASplashPoisonPotionShattersAndPoisonsTheCowBesideIt uses a splash
-// Poison potion aimed at the thrower's own feet and walks the whole
-// shatter over the wire: the throw's spawn and sound, the glass break's
-// world event with the poison's colour at the impact's block, no
-// entity-status event a thrown potion never plays, one removal, and the
-// poison landing in the cow a block and a half away — the particles its
-// metadata tells the watchers of, and the magic bite the rhythm lands
-// within the window. The hand threw one of its two potions and kept no
-// glass bottle: thrown potions vanish whole.
 func TestASplashPoisonPotionShattersAndPoisonsTheCowBesideIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Dial(t, servertest.MobTestConfig())
@@ -382,7 +329,6 @@ func TestASplashPoisonPotionShattersAndPoisonsTheCowBesideIt(t *testing.T) {
 	if d := thrown.X - 0.5; d < -0.02 || d > 0.02 {
 		t.Errorf("the potion was born at x=%v, want the thrower's own", thrown.X)
 	}
-	// The potion leaves at the power of a half, pitched down.
 	speed := thrown.Vx*thrown.Vx + thrown.Vy*thrown.Vy + thrown.Vz*thrown.Vz
 	if speed < 0.2 || speed > 0.3 {
 		t.Errorf("the potion flies at %v blocks a tick squared, want the half power's square's neighbourhood", speed)
@@ -392,8 +338,6 @@ func TestASplashPoisonPotionShattersAndPoisonsTheCowBesideIt(t *testing.T) {
 	}
 	w.throwSounds(t, "minecraft:entity.splash_potion.throw", protocol.SoundCategoryPlayer)
 
-	// The item the body is a stack of: one splash potion, twice — the
-	// spawn's telling and the tracked entity's first pass.
 	metas := 0
 	for i := range w.metas {
 		if w.metas[i].Id == thrown.EntityID {
@@ -407,10 +351,6 @@ func TestASplashPoisonPotionShattersAndPoisonsTheCowBesideIt(t *testing.T) {
 		t.Fatalf("the potion's metadata arrived %d times, want the spawn's and the first pass's", metas)
 	}
 
-	// The shatter: the glass break's particle world event at the impact's
-	// block,
-	// carrying the poison's colour. No entity event beside it: the
-	// status-three the egg and the snowball play is their own classes'.
 	splashEvents := 0
 	for _, ev := range w.worldEvents {
 		if ev.event != 2002 || ev.data != poisonColour() {
@@ -432,8 +372,6 @@ func TestASplashPoisonPotionShattersAndPoisonsTheCowBesideIt(t *testing.T) {
 		t.Errorf("the potion was taken out of the world %d times, want the shatter's once", w.removes[thrown.EntityID])
 	}
 
-	// The poison in the cow: the particles its metadata tells the
-	// watchers of, and the bite the rhythm lands within the window.
 	tells := w.particleTells[cow]
 	if len(tells) == 0 {
 		t.Fatal("the splash never poisoned the cow")
@@ -448,18 +386,11 @@ func TestASplashPoisonPotionShattersAndPoisonsTheCowBesideIt(t *testing.T) {
 		t.Errorf("the poisoned cow's healths = %v, want the bite's tell under ten", healths)
 	}
 
-	// The survival hand threw one of its two potions and no bottle crept
-	// into its place.
 	if left := srv.InventorySlot("Splasher", 36); left.ItemID != splash.ItemID || left.Count != 1 {
 		t.Errorf("the hand holds %+v after the throw, want one thrown potion poorer and no bottle", left)
 	}
 }
 
-// TestASplashPoisonPotionScalesItsPoisonByDistance throws a splash Poison
-// potion at the thrower's own feet and reads the two updates the poison
-// comes as: the thrower, whose box holds the shatter, takes the brewing's
-// whole 900 ticks, while the player standing two blocks east takes the
-// fraction its distance leaves.
 func TestASplashPoisonPotionScalesItsPoisonByDistance(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
@@ -504,9 +435,6 @@ func TestASplashPoisonPotionScalesItsPoisonByDistance(t *testing.T) {
 	if mine.Amplifier != 0 || mine.Duration != 900 || mine.Flags != poisonFlags {
 		t.Errorf("the thrower's poison = %+v, want the brewing's whole 900 ticks at the drinking flags", mine)
 	}
-	// Two blocks east: the box gap to the shatter is under a block, the
-	// margin the hit test's adds taking it to one — the brewing's 900
-	// ticks scaled by somewhere near a quarter off.
 	if theirs.Amplifier != 0 || theirs.Flags != poisonFlags {
 		t.Errorf("the bystander's poison = %+v, want the poison at the drinking flags", theirs)
 	}
@@ -516,14 +444,6 @@ func TestASplashPoisonPotionScalesItsPoisonByDistance(t *testing.T) {
 	}
 }
 
-// TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires throws a
-// lingering Poison potion at the thrower's feet and follows the cloud it
-// leaves: the spawn of minecraft:area_effect_cloud where the potion
-// shattered, its metadata carrying only the coloured particle its defaults
-// leave out, the glass break's world event beside it, and then the poison
-// itself — a cow teleported into the cloud gets it, a cleared poison comes
-// back within the cloud's reapplication, and once the shrunk cloud is done
-// the poison clears for good.
 func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Lingerer"))
@@ -533,27 +453,18 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 	c.EnterWorldAs("Lingerer")
 	c.Settle()
 
-	// The cow starts well clear of the cloud the throw will leave, and
-	// walks in only once the cloud is stood up.
 	cow := srv.SpawnMob("minecraft:cow", 6.5, 64, 0.5)
 	cowSpawn := c.ExpectMobSpawn(protocol.EntityTypeCow)
 	if cowSpawn.EntityID != cow {
 		t.Fatalf("the planted cow spawned as id %d, want %d", cowSpawn.EntityID, cow)
 	}
 	srv.SetMobNoAI(cow)
-	// Held from the throw on: the thrower stands where the cloud comes up,
-	// and a free loop's extra ticks before the stop below would let the
-	// cloud's pass touch it and spend half a block of the radius.
 	servertest.HoldTicks(t, srv)
 
 	srv.GiveSlot("Lingerer", 36, potionStack(t, "minecraft:lingering_potion", poisonBrewing, 1))
 	c.MoveTo(0.5, 64, 0.5, -90, 90)
 	servertest.UseHeld(c, -90, 90)
 
-	// The stream up to the cloud's arrival: everything the throw and the
-	// shatter told on the way, one cloud pairing at its end — the spawn
-	// and the metadata that follows it. The tick loop stops behind the
-	// pairing, so the pass's calendar is the test's own from here.
 	w := newPotionWitness()
 	w.hears(cow)
 	if !c.ReadTicksSkipping(srv, potionDeadlineTicks, nil, func(id int32, data []byte) bool {
@@ -568,10 +479,6 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 		t.Fatal("no area effect cloud arrived for the lingering throw")
 	}
 	srv.StopTick()
-	// The loop's last ticks may have told their own metadata before the
-	// stop landed — waiting's flip among them — so the settle that waits
-	// for the server to settle collects instead of dropping: whatever the
-	// cloud told is the witness's to check.
 	c.SettleAndCollect(func(id int32, data []byte) { w.note(c, id, data) })
 
 	thrown := w.spawnOfType(protocol.EntityTypeLingeringPotion)
@@ -617,9 +524,6 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 	if d := cloud.Z - 0.5; d < -0.1 || d > 0.1 {
 		t.Errorf("the cloud stands at z=%v, want the shatter point's own", cloud.Z)
 	}
-	// The cloud's first metadata: only the particle it rains is no
-	// default — the radius and the waiting flag stay the client's own
-	// 3.0 and clear until they change.
 	spawnMetas := 0
 	for _, m := range w.cloudMetas {
 		if m.entityID != cloud.EntityID || !m.hasParticle {
@@ -637,14 +541,8 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 		t.Fatalf("the cloud's particle metadatas = %d, want the spawn's one", spawnMetas)
 	}
 
-	// The thrower steps clear of the cloud before the pass's calendar
-	// runs again: the player it stands on would be its first body, and
-	// every touch of one costs the cloud half a block of its radius.
 	c.ChatCommand("tp Lingerer -6.0 64 0.5")
 
-	// A tick of the cloud and a tick of the cows: the cloud's pass runs
-	// only every fifth tick, so anything less than five ticks after a
-	// change is soon.
 	tick := func() {
 		srv.TickClouds(1)
 		srv.TickMobs(1)
@@ -659,9 +557,6 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 		return len(tells) > 0 && len(tells[len(tells)-1]) == 0
 	}
 
-	// The cloud's first tick turns the waiting flag on, held behind the
-	// wait its brewing's cloud enters the world on — told live at the
-	// stop's edge or by the first hand tick, whichever reached the wire.
 	tick()
 	waitingTold := false
 	for _, m := range w.cloudMetas {
@@ -673,8 +568,6 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 		t.Error("the cloud's waiting flag was never told, want the first tick's true")
 	}
 
-	// The cow walks into the cloud and the cloud's pass poisons it once
-	// the wait's ten ticks are spent and a five-tick pass falls.
 	c.ChatCommand("tp @e[type=minecraft:cow] 2.0 64 0.5")
 	for range 15 {
 		tick()
@@ -686,8 +579,6 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 		t.Fatal("the cloud never poisoned the cow that walked into it")
 	}
 
-	// The cloud's reapplication: a poison cleared from the cow comes back
-	// within the twenty ticks the cloud waits between its touches.
 	w.particleTells[cow] = nil
 	c.ChatCommand("effect clear @e[type=minecraft:cow]")
 	for range 8 {
@@ -714,25 +605,16 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 		t.Errorf("the cloud's repoisoned particles = %v, want %v", tells[len(tells)-1], servertest.PoisonParticles)
 	}
 
-	// The cow walks out again. Then a late joiner is shown the standing
-	// cloud whole — the spawn, the particle, and the radius the shrink
-	// has carried so far — through the same send-off every body of the
-	// dimension gets at a join or an arrival.
 	c.ChatCommand("tp @e[type=minecraft:cow] 9.0 64 0.5")
 	tick()
 	w.particleTells[cow] = nil
 	radii := w.radiusMetas(cloud.EntityID)
 
-	// The join runs on the wall clock with the world frozen: the watcher
-	// joins into the cloud's own place, and the ticks a slow join takes
-	// would have the cloud's pass touch it there.
 	servertest.FreezeUntilHeld(t, srv)
 	servertest.ReleaseTicks(t, srv)
 	late := connect()
 	late.Login("Watcher")
 	late.Configure()
-	// The cloud's pairing rides among the join's own send-offs, so the
-	// join's read collects rather than drops it.
 	w2 := newPotionWitness()
 	late.ReadJoin(func(id int32, data []byte) { w2.note(late, id, data) })
 	late.MarkLoaded()
@@ -754,16 +636,9 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 	}
 	srv.StopTick()
 	srv.SetTickFrozen(false) // the hand ticks below are the world's own again
-	// The watcher joined into the cloud's own place, and every body its
-	// pass touches costs the radius half a block: they step clear too,
-	// so the shrink's descent is the shrink's alone.
 	c.ChatCommand("tp Watcher -8.0 64 0.5")
 	tick()
 
-	// The cloud shrinks to its expiry: the radius's metadata tells a
-	// smaller cloud each tick past the wait, the removal takes the cloud
-	// out of the world, and a cleared poison stays cleared — the expired
-	// cloud poisons no one any more.
 	removed := false
 	for range 480 {
 		tick()
@@ -813,8 +688,6 @@ func TestALingeringPotionLeavesAShrinkingCloudThatPoisonsAndExpires(t *testing.T
 	}
 }
 
-// radiusMetas is the cloud's radius tells, in the order their metadata
-// arrived.
 func (w *potionWitness) radiusMetas(entityID int32) []float32 {
 	var out []float32
 	for _, m := range w.cloudMetas {
@@ -874,10 +747,6 @@ func TestThrownPotionCustomColor(t *testing.T) {
 	})
 }
 
-// TestALingeringPotionWithoutEffectsLeavesNoCloud throws a lingering water
-// and a lingering mundane potion: neither has an effect to rain, so neither
-// leaves an area effect cloud, though each still plays its shatter's world
-// events and is taken out of the world.
 func TestALingeringPotionWithoutEffectsLeavesNoCloud(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
@@ -914,10 +783,6 @@ func TestALingeringPotionWithoutEffectsLeavesNoCloud(t *testing.T) {
 	}
 }
 
-// TestASplashWaterPotionDousesFireAndPutsOutTheBurning throws a splash
-// water bottle at the thrower's own feet with a fire block beside them and
-// the thrower alight: the water puts the fire out and douses the thrower,
-// and leaves no cloud of any kind.
 func TestASplashWaterPotionDousesFireAndPutsOutTheBurning(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Dial(t, servertest.MobTestConfig())
@@ -952,10 +817,6 @@ func TestASplashWaterPotionDousesFireAndPutsOutTheBurning(t *testing.T) {
 	}
 }
 
-// TestASplashHarmingPotionScalesItsInstantDamageByDistance reads a splash
-// Strong Harming's instant damage by distance: the thrower under the shatter
-// takes the whole twelve of the brewing's second level, while a body two
-// blocks away takes the distance-scaled share under it.
 func TestASplashHarmingPotionScalesItsInstantDamageByDistance(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
@@ -990,8 +851,6 @@ func TestASplashHarmingPotionScalesItsInstantDamageByDistance(t *testing.T) {
 	}
 }
 
-// deathMessage is the System Chat payload of an indirect magic death of the
-// player named victim, by killer.
 func deathMessage(victim string, killer protocol.Text) []byte {
 	var want protocol.Buffer
 	want.PutText(protocol.Text{
@@ -1002,8 +861,6 @@ func deathMessage(victim string, killer protocol.Text) []byte {
 	return want.Bytes()
 }
 
-// cloudHere stands an ownerless cloud over the spawn and drives the cloud
-// pass by hand until done reports true; the loop must be stopped.
 func cloudHere(t *testing.T, srv *server.Server, specs []protocol.PotionEffectSpec, done func() bool) {
 	t.Helper()
 	srv.SpawnOwnerlessCloud(0.5, 64, 0.5, specs)
@@ -1016,10 +873,6 @@ func cloudHere(t *testing.T, srv *server.Server, specs []protocol.PotionEffectSp
 	t.Fatal("the cloud never landed its effects")
 }
 
-// TestACloudsMagicBypassesAMobsArmour drives a healing cloud over a zombie in
-// a diamond chestplate: the harm is the unarmoured share, since indirect
-// magic bypasses armour.
-// vanilla: DamageTypeTagsProvider (BYPASSES_ARMOR), HealOrHarmMobEffect.applyInstantaneousEffect
 func TestACloudsMagicBypassesAMobsArmour(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -1039,9 +892,6 @@ func TestACloudsMagicBypassesAMobsArmour(t *testing.T) {
 	}
 }
 
-// TestASplashPotionDoesNotSplashASpectator splashes a Poison potion on a
-// body in spectator mode: the thrower beside the shatter is poisoned, the
-// spectator no projectile or splash may touch is not.
 func TestASplashPotionDoesNotSplashASpectator(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Splasher"))
@@ -1092,12 +942,8 @@ func TestASplashPotionDoesNotSplashASpectator(t *testing.T) {
 	})
 }
 
-// shatterOrder is the packet order a shatter's telling is checked in: the
-// first index of each kind named by a test.
 type shatterOrder struct {
-	ids []int32
-	// spawnTypes carries the entity type each Spawn Entity named, -1 for
-	// every other packet.
+	ids        []int32
 	spawnTypes []int32
 }
 
@@ -1130,10 +976,6 @@ func (o *shatterOrder) firstSpawn(entityType int32) int {
 	return -1
 }
 
-// TestASplashWaterPotionReachesOnlyWithinFourBlocks douses the burning
-// bodies a splash water bottle reaches and no further: a body two blocks
-// from the shatter is put out, one past the four-block centre-to-centre
-// reach is left burning.
 func TestASplashWaterPotionReachesOnlyWithinFourBlocks(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
@@ -1155,9 +997,6 @@ func TestASplashWaterPotionReachesOnlyWithinFourBlocks(t *testing.T) {
 	near.Settle()
 	far.Settle()
 
-	// The loop is stopped and ticked by hand: the burn counts down per
-	// tick, so a throw or a poll that a loaded machine delays must not let
-	// the far body's own fire run out between the shatter and the read.
 	srv.StopTick()
 	srv.SetPlayerFire("Near", 200)
 	srv.SetPlayerFire("Far", 200)
@@ -1166,10 +1005,6 @@ func TestASplashWaterPotionReachesOnlyWithinFourBlocks(t *testing.T) {
 	servertest.UseHeld(a, -90, 90)
 	a.Settle()
 
-	// A doused body's burn falls into the douse cooldown, twenty below
-	// nought, rather than counting down from zero. The flight is a few
-	// ticks; the far body's 200 outlast the budget, so it still burns
-	// unless the splash reached it too.
 	const flightBudget = 40
 	for range flightBudget {
 		if srv.PlayerFire("Near") <= 0 {
@@ -1185,8 +1020,6 @@ func TestASplashWaterPotionReachesOnlyWithinFourBlocks(t *testing.T) {
 	}
 }
 
-// splashWaterAt gives a thrower a splash water bottle and throws it straight
-// down at (0.5, 64, 0.5), then runs the ticks the flight and shatter take.
 func splashWaterAt(t *testing.T, srv *server.Server, c *servertest.Client, name string) {
 	t.Helper()
 	srv.GiveSlot(name, 36, potionStack(t, "minecraft:splash_potion", registry.MustPotion("minecraft:water"), 1))
@@ -1195,9 +1028,6 @@ func splashWaterAt(t *testing.T, srv *server.Server, c *servertest.Client, name 
 	c.ReadTicks(srv, 40, func(int32, []byte) bool { return false })
 }
 
-// TestASplashWaterPotionHurtsAndTeleportsAnEnderman splashes water beside an
-// enderman: it loses one health to the indirect magic blow and blinks away.
-// vanilla: AbstractThrownPotion.onHitAsWater, EnderMan.hurtServer
 func TestASplashWaterPotionHurtsAndTeleportsAnEnderman(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Dial(t, servertest.MobTestConfig())

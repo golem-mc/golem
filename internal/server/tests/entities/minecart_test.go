@@ -15,18 +15,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The minecart tests, black-box: the cart a rail item stands and the ride
-// it then takes, driven through a real connection in the flat world the
-// harness grows. A lit powered rail shoves a resting cart off along its
-// line; the line's slopes lift it and its curves bend it; a rider boards
-// by the click and dismounts by the sneak, carried where the cart holds
-// them while they ride; a detector rail under the wheels signals while
-// the cart crosses it; and a sword's blow breaks the cart and leaves the
-// item it was.
-
-// cartPlayer joins a player of the game mode given holding count
-// minecarts, standing where the flat world's ground is. The connect it
-// hands back raises the further clients the watching tests read.
 func cartPlayer(t *testing.T, gameMode, name string, count int32) (*server.Server, *servertest.Client, func() *servertest.Client) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -42,17 +30,11 @@ func cartPlayer(t *testing.T, gameMode, name string, count int32) (*server.Serve
 	return srv, c, connect
 }
 
-// awaitMinecartSpawn reads until a cart's Spawn Entity arrives.
 func awaitMinecartSpawn(c *servertest.Client) servertest.BoatSpawn {
 	c.T.Helper()
 	return servertest.AwaitBoatSpawn(c, servertest.CartMinecartType(c.T))
 }
 
-// TestALaidMinecartStandsOnTheRailAndIsSpent: the minecart item used on a
-// rail stands the cart at the rail's centre a sixteenth over its floor,
-// spends the item outside creative, and shows every watcher a minecart
-// arrival.
-// vanilla: MinecartItem.useOn
 func TestALaidMinecartStandsOnTheRailAndIsSpent(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := cartPlayer(t, "survival", "Layer", 2)
@@ -79,18 +61,10 @@ func TestALaidMinecartStandsOnTheRailAndIsSpent(t *testing.T) {
 	}
 }
 
-// TestAPoweredRailShovesARestingCartAlongItsLine is the issue's own: a
-// rail line, a minecart laid on a lit powered rail, and the pushing block
-// behind the rail — the cart rides east along the line, pinned to its
-// lane, and the empty cart's running pace spends itself to a stand before
-// the line's end.
-// vanilla: OldMinecartBehavior.moveAlongTrack's power half
 func TestAPoweredRailShovesARestingCartAlongItsLine(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := cartPlayer(t, "survival", "Driver", 1)
 	servertest.CartRails(t, srv, 2, 14)
-	// The pusher: a stone ending the line behind the lit rail, which the
-	// rest-launch shoves the cart away from.
 	if !srv.SetBlock(1, 64, 1, servertest.MustState(t, "minecraft:stone", nil)) ||
 		!srv.SetBlock(2, 64, 1, servertest.MustState(t, "minecraft:powered_rail",
 			map[string]string{"shape": "east_west", "powered": "true"})) {
@@ -104,8 +78,6 @@ func TestAPoweredRailShovesARestingCartAlongItsLine(t *testing.T) {
 	spawned := awaitMinecartSpawn(c)
 	cartID := spawned.EntityID
 
-	// Two ticks in, the shove has landed and the first step east been
-	// taken.
 	srv.TickMinecarts(2)
 	x, _, z, _, ok := srv.MinecartState(cartID)
 	if !ok {
@@ -118,7 +90,6 @@ func TestAPoweredRailShovesARestingCartAlongItsLine(t *testing.T) {
 		t.Errorf("the cart rides at z=%v, want pinned to its lane's z=1.5", z)
 	}
 
-	// The ride runs east and spends itself to a stand on the line.
 	srv.TickMinecarts(200)
 	x2, y, _, _, ok := srv.MinecartState(cartID)
 	if !ok {
@@ -133,8 +104,6 @@ func TestAPoweredRailShovesARestingCartAlongItsLine(t *testing.T) {
 	if got, want := y, 64.0625; servertest.Abs64(got-want) > 0.001 {
 		t.Errorf("the cart rides the flat line at y=%v, want its lane %v", got, want)
 	}
-	// The ride told its own: the packets a watcher holds carry the cart
-	// east, one whole relative step about it at least.
 	if !c.ReadTicksSkipping(srv, 100, servertest.BoatSkip, func(id int32, data []byte) bool {
 		switch id {
 		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot:
@@ -152,17 +121,9 @@ func TestAPoweredRailShovesARestingCartAlongItsLine(t *testing.T) {
 	}
 }
 
-// TestAMinecartClimbsASlopeOntoTheRaisedLine: a cart with a powered start
-// reaches the slope and rides it up the whole cell — its height climbing
-// the way the slope's lane pages it — onto the raised line beyond, where
-// it carries on east at that line's own height.
-// vanilla: OldMinecartBehavior.moveAlongTrack's ascending half
 func TestAMinecartClimbsASlopeOntoTheRaisedLine(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := cartPlayer(t, "survival", "Climber", 1)
-	// The launcher, the flats, the slope, and the raised line with the
-	// stone its rails stand on. Three lit rails: the slope takes the
-	// head of steam one alone will not give.
 	stone := servertest.MustState(t, "minecraft:stone", nil)
 	if !srv.SetBlock(1, 64, 1, stone) {
 		t.Fatal("the pusher did not stand")
@@ -198,8 +159,6 @@ func TestAMinecartClimbsASlopeOntoTheRaisedLine(t *testing.T) {
 	spawned := awaitMinecartSpawn(c)
 	cartID := spawned.EntityID
 
-	// Twenty-four ticks in, the ride is onto the raised line: the lane a
-	// sixteenth over its rails, the x run still climbing east.
 	srv.TickMinecarts(24)
 	x, y, _, _, ok := srv.MinecartState(cartID)
 	if !ok {
@@ -211,7 +170,6 @@ func TestAMinecartClimbsASlopeOntoTheRaisedLine(t *testing.T) {
 	if got, want := y, 65.0625; servertest.Abs64(got-want) > 0.001 {
 		t.Errorf("the cart climbs to y=%v, want the raised line's lane %v", got, want)
 	}
-	// The ride carries on east along the raised line.
 	srv.TickMinecarts(30)
 	x2, _, _, _, ok := srv.MinecartState(cartID)
 	if !ok {
@@ -222,11 +180,6 @@ func TestAMinecartClimbsASlopeOntoTheRaisedLine(t *testing.T) {
 	}
 }
 
-// TestAMinecartCarriesItsRiderAlongTheLine: the server drives the cart
-// every step of the ride, so the rider it carries moves with it — the seat
-// the server holds them at following the cart down the line, away from
-// where the boarding sat them.
-// vanilla: Entity.positionRider
 func TestAMinecartCarriesItsRiderAlongTheLine(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := cartPlayer(t, "creative", "Rider", 1)
@@ -260,9 +213,6 @@ func TestAMinecartCarriesItsRiderAlongTheLine(t *testing.T) {
 	if servertest.Abs64(seated.X-x0) > 0.001 {
 		t.Errorf("the rider stands at x=%v, want the cart's %v: the seat carries them", seated.X, x0)
 	}
-	// Ridden, the cart keeps to its slower pace: three-quarters of a step
-	// a tick against the empty cart's whole, which the position at the
-	// fixed tick count shows.
 	srv.TickMinecarts(6)
 	x1, _, _, _, _ := srv.MinecartState(cartID)
 	carried := srv.PlayerPosition("Rider")
@@ -274,12 +224,6 @@ func TestAMinecartCarriesItsRiderAlongTheLine(t *testing.T) {
 	}
 }
 
-// TestADetectorRailSignalsWhileTheCartCrossesIt: the lit powered rail
-// shoves the cart down the line and across a detector rail; the cart's
-// crossing turns the detector on, its neighbor lamp lit — and once the
-// cart has gone past, the twenty-tick look-back takes the press down
-// again.
-// vanilla: DetectorRailBlock.checkPressed
 func TestADetectorRailSignalsWhileTheCartCrossesIt(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := cartPlayer(t, "creative", "Watcher", 1)
@@ -290,8 +234,6 @@ func TestADetectorRailSignalsWhileTheCartCrossesIt(t *testing.T) {
 			map[string]string{"shape": "east_west", "powered": "true"})) {
 		t.Fatal("the launcher's chunks are not loaded")
 	}
-	// The detector early in the line, where the ride is fast: the cart
-	// crosses it and runs on, rather than stalling over it.
 	if !srv.SetBlock(6, 64, 1, servertest.MustState(t, "minecraft:detector_rail",
 		map[string]string{"shape": "east_west", "powered": "false"})) {
 		t.Fatal("the detector did not stand")
@@ -302,8 +244,6 @@ func TestADetectorRailSignalsWhileTheCartCrossesIt(t *testing.T) {
 	c.MoveTo(3.5, 64, 2.9, 0, 60)
 	c.Settle()
 
-	// The loop's own ticks carry the whole ride, so the touch passes and
-	// the scheduled looks run as they would in the real game.
 	c.PlaceBlock(3, 64, 1, protocol.FaceTop)
 	spawned := awaitMinecartSpawn(c)
 	cartID := spawned.EntityID
@@ -312,9 +252,6 @@ func TestADetectorRailSignalsWhileTheCartCrossesIt(t *testing.T) {
 		map[string]string{"shape": "east_west", "powered": "true"})
 	lampOn, _ := registry.FindState("minecraft:redstone_lamp",
 		map[string]string{"lit": "true"})
-	// The press holds for twenty ticks, so waiting until the lamp has
-	// followed it too leaves both standing when the assertions read them,
-	// rather than catching the detector mid-tick before the lamp's wake.
 	servertest.WaitForTicks(t, srv, 400, func() bool {
 		return srv.BlockAt(6, 64, 1) == pressed && srv.BlockAt(6, 64, 2) == lampOn
 	}, "the cart never pressed the detector and lit the lamp")
@@ -323,9 +260,6 @@ func TestADetectorRailSignalsWhileTheCartCrossesIt(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 6, 64, 1, "minecraft:detector_rail",
 		map[string]string{"powered": "true"})
 
-	// The cart runs on and the press comes down again: the twenty-tick
-	// look-back finds no cart in the search box, the detector goes dark
-	// and the lamp follows on its own turn-off's delay.
 	lampOff, _ := registry.FindState("minecraft:redstone_lamp",
 		map[string]string{"lit": "false"})
 	servertest.WaitForTicks(t, srv, 400, func() bool {
@@ -335,17 +269,11 @@ func TestADetectorRailSignalsWhileTheCartCrossesIt(t *testing.T) {
 		map[string]string{"powered": "false"})
 	servertest.ExpectBlockNamed(t, srv, 6, 64, 2, "minecraft:redstone_lamp",
 		map[string]string{"lit": "false"})
-	// The ride itself went on east, well past the detector.
 	if x, _, _, _, ok := srv.MinecartState(cartID); !ok || x < 7.5 {
 		t.Errorf("the cart stands at x=%v (found %v), want east past the detector", x, ok)
 	}
 }
 
-// TestASwordBlowBreaksAMinecartAndDropsItSelf: a survival blow's
-// accumulated damage past forty destroys the cart — one diamond sword's
-// hit is far past it — leaving the minecart item standing where the wreck
-// was.
-// vanilla: VehicleEntity.hurtServer, VehicleEntity.destroy
 func TestASwordBlowBreaksAMinecartAndDropsItSelf(t *testing.T) {
 	t.Parallel()
 	srv, c, connect := cartPlayer(t, "survival", "Breaker", 1)
@@ -364,7 +292,6 @@ func TestASwordBlowBreaksAMinecartAndDropsItSelf(t *testing.T) {
 	c.Settle()
 	c.Attack(cartID)
 
-	// The wreck is removed from every view and its item left standing.
 	removed := watcher.ReadTicksSkipping(srv, 100, servertest.BoatSkip, func(id int32, data []byte) bool {
 		if id != protocol.IDPlayRemoveEntities {
 			return false
@@ -387,8 +314,6 @@ func TestASwordBlowBreaksAMinecartAndDropsItSelf(t *testing.T) {
 	}
 }
 
-// expectItemToss checks a spawned item's velocity is a toss: 0.2 up and
-// a sideways nudge within 0.1, which is never both exactly zero.
 func expectItemToss(t *testing.T, got servertest.BoatSpawn) {
 	t.Helper()
 	if servertest.Abs64(got.Vy-0.2) > 0.01 {
@@ -402,10 +327,6 @@ func expectItemToss(t *testing.T, got servertest.BoatSpawn) {
 	}
 }
 
-// TestACreativeBlowDiscardsAMinecartWithNoDrop: a creative blow is
-// instabuild's own answer — the cart goes at once and nothing is left
-// where it stood.
-// vanilla: VehicleEntity.hurtServer's discard
 func TestACreativeBlowDiscardsAMinecartWithNoDrop(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := cartPlayer(t, "creative", "Dropper", 1)
@@ -427,11 +348,6 @@ func TestACreativeBlowDiscardsAMinecartWithNoDrop(t *testing.T) {
 	}
 }
 
-// TestARiderCrossingAPortalTakesTheirCartAlong: a rider whose cart stands
-// in a lit portal crosses with it — vanilla's handlePortal carries the
-// vehicle's own passengers — so the cart is re-homed in the dimension
-// arrived at, still holding the rider.
-// vanilla: Entity.handlePortal
 func TestARiderCrossingAPortalTakesTheirCartAlong(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)
@@ -446,15 +362,11 @@ func TestARiderCrossingAPortalTakesTheirCartAlong(t *testing.T) {
 		t.Fatalf("the portal interior is %d, want the lit portal's %d", got, portalX)
 	}
 
-	// An empty cart in the portal crosses alone on its first tick, so no
-	// tick runs until the rider is aboard.
 	servertest.HoldTicks(t, srv)
 	cartID := srv.SpawnMinecart(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, float64(servertest.PortalInnerZ)+0.5)
 	if cartID == 0 {
 		t.Fatal("SpawnMinecart came to nothing")
 	}
-	// Board from beside the portal: the seat puts the rider in the portal
-	// block, and a creative player crosses on the first tick of standing.
 	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, float64(servertest.PortalInnerZ)+1.5, 0, 0)
 	c.Settle()
 	c.UseOn(cartID)
@@ -471,8 +383,6 @@ func TestARiderCrossingAPortalTakesTheirCartAlong(t *testing.T) {
 	if got := srv.PlayerDimension("Crosser"); got != world.NetherName {
 		t.Fatalf("dimension after the crossing = %q, want the nether", got)
 	}
-	// The cart crossed with the rider and still holds them, in the
-	// dimension arrived at.
 	if dim := srv.MinecartDimension(cartID); dim != world.NetherName {
 		t.Errorf("the cart is in %q, want the nether with its rider", dim)
 	}
@@ -484,11 +394,6 @@ func TestARiderCrossingAPortalTakesTheirCartAlong(t *testing.T) {
 	}
 }
 
-// TestATeleportedRiderLeavesTheCartBehind: a command's teleport across
-// dimensions drops the cart, since ServerPlayer.teleport removes the
-// vehicle unless the transition is as a passenger — only the vehicle's own
-// portal crossing carries its rider.
-// vanilla: ServerPlayer.teleport
 func TestATeleportedRiderLeavesTheCartBehind(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)
@@ -506,14 +411,11 @@ func TestATeleportedRiderLeavesTheCartBehind(t *testing.T) {
 		t.Fatalf("the cart holds %v, want the rider aboard", riders)
 	}
 
-	// Once the rider is gone the overworld chunk would unload and take the
-	// cart with it; the test reads the cart where it stayed.
 	srv.RunLine("forceload add 0 0")
 	c.ChatCommand("execute in minecraft:the_nether run tp @s 8 40 8")
 	servertest.PollUntil(t, 20*time.Second, func() bool {
 		return srv.PlayerDimension("Teleporter") == world.NetherName
 	})
-	// The cart stayed in the overworld, its seat given back.
 	if dim := srv.MinecartDimension(cartID); dim != world.DimensionName {
 		t.Errorf("the cart is in %q, want left behind in the overworld", dim)
 	}
@@ -523,8 +425,6 @@ func TestATeleportedRiderLeavesTheCartBehind(t *testing.T) {
 	if riders := srv.MinecartPassengerIDs(cartID); len(riders) != 0 {
 		t.Errorf("passengers after the teleport = %v, want none", riders)
 	}
-	// The nether's stream read through, so the server is not left holding
-	// chunks nobody is reading.
 	if _, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn); !ok {
 		t.Fatal("no respawn arrived for the teleport")
 	}
@@ -533,10 +433,6 @@ func TestATeleportedRiderLeavesTheCartBehind(t *testing.T) {
 	}
 }
 
-// TestARiderHoldingForwardNudgesTheCart: a player at rest on a flat rail who
-// holds forward creeps the cart along their heading, and on a dark powered
-// rail the nudge overrides the halt. Without the key the cart stays put.
-// vanilla: OldMinecartBehavior.moveAlongTrack, ServerPlayer.getLastClientMoveIntent
 func TestARiderHoldingForwardNudgesTheCart(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -565,7 +461,6 @@ func TestARiderHoldingForwardNudgesTheCart(t *testing.T) {
 			if riders := servertest.AwaitPassengersFor(c, cartID); len(riders) != 1 {
 				t.Fatalf("the cart holds %v, want the rider aboard", riders)
 			}
-			// Face east, down the line.
 			c.Send(protocol.IDPlayRotation, func(b *protocol.Buffer) {
 				b.PutF32(-90)
 				b.PutF32(0)
@@ -597,7 +492,6 @@ func TestARiderHoldingForwardNudgesTheCart(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractBoat.canVehicleCollide, Entity.collide
 func TestACartMoveStopsAtMobsAndVehicles(t *testing.T) {
 	for _, onRail := range []bool{true, false} {
 		for _, kind := range []string{"cow", "boat", "cart"} {

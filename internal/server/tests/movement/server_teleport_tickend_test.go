@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAWalkingStepSendsNoTickEnd keeps the short step's ride: the tick ends
-// MoveTo sends for a teleport-sized move are not sent after a walk, which a
-// throw must still ride.
 func TestAWalkingStepSendsNoTickEnd(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Walker")

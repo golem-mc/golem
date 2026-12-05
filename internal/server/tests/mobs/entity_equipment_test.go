@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPlayerEquipmentSendsBodyAndSaddle checks that the Set Equipment packet
-// carries the body and saddle stacks under slot ordinals 6 and 7.
 func TestPlayerEquipmentSendsBodyAndSaddle(t *testing.T) {
 	t.Parallel()
 	armor, _ := registry.ItemID("minecraft:leather_horse_armor")

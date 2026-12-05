@@ -20,8 +20,6 @@ func standAt(t *testing.T, srv *server.Server, id int32) server.TestArmorStand {
 	return server.TestArmorStand{}
 }
 
-// An armor stand falling onto a boat or a shulker rests on it.
-// vanilla: Entity.collide, AbstractBoat.canBeCollidedWith, Shulker.canBeCollidedWith
 func TestArmorStandRestsOnBoatAndShulker(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, servertest.BlockTestConfig())
@@ -40,8 +38,6 @@ func TestArmorStandRestsOnBoatAndShulker(t *testing.T) {
 	}
 }
 
-// A sliding armor stand stops against a shulker's side.
-// vanilla: Entity.collide, Shulker.canBeCollidedWith
 func TestArmorStandStopsAtShulker(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, servertest.BlockTestConfig())
@@ -60,8 +56,6 @@ func TestArmorStandStopsAtShulker(t *testing.T) {
 	}
 }
 
-// A sliding armor stand pushes a minecart it reaches.
-// vanilla: ArmorStand.pushEntities, AbstractMinecart.push
 func TestArmorStandPushesMinecart(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, servertest.BlockTestConfig())
@@ -75,7 +69,6 @@ func TestArmorStandPushesMinecart(t *testing.T) {
 	if len(carts) != 1 || carts[0].X < 7 {
 		t.Errorf("carts %+v, want the cart pushed east of 6.5", carts)
 	}
-	// The stand takes a quarter of the push back; without it the stand ends at 6.23.
 	if x := srv.ArmorStandsInDimension(world.DimensionName)[0].X; x >= 6.2 {
 		t.Errorf("stand at x=%v, want it slowed by the cart", x)
 	}

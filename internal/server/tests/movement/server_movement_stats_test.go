@@ -8,14 +8,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// customStatOf reads one of a player's minecraft:custom statistics.
 func customStatOf(srv *server.Server, name, key string) int32 {
 	return srv.StatValue(name, registry.StatCustom, key)
 }
 
-// TestFallsOfTwoBlocksOrMoreCountFallDistance: a landing after a fall of five
-// blocks adds 500 to fall_one_cm; a hop of one block adds nothing.
-// vanilla: Player.causeFallDamage
 func TestFallsOfTwoBlocksOrMoreCountFallDistance(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Faller")

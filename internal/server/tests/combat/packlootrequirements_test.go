@@ -18,10 +18,6 @@ func lootDamageEnchant(requirements string) string {
 	"effects":{"minecraft:damage":[{"effect":{"type":"minecraft:add","value":10},"requirements":` + requirements + `}]}}`
 }
 
-// TestPackEnchantmentLootRequirements tests an effect whose requirements are
-// loot conditions the enchantment codec has no variant for: an attacker's
-// sneaking flag and the NBT tags of the hurt body.
-// vanilla: Enchantment.CONDITIONAL_CODEC, LootItemCondition.DIRECT_CODEC
 func TestPackEnchantmentLootRequirements(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackEnchantments(nil) })
 	cfg := servertest.MobTestConfig()
@@ -69,7 +65,6 @@ func TestPackEnchantmentLootRequirements(t *testing.T) {
 		c.Attack(zombieID)
 		c.ReadTicks(srv, 2, func(int32, []byte) bool { return false })
 		health, _ := srv.MobHealth(zombieID)
-		// The zombie's armour of 2 takes 0.4 of every 25 points off the blow.
 		return (20 - health) / (1 - 0.4/25)
 	}
 	check := func(what string, got, want float64) {

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: SulfurCube.getSquishSound
 func TestSulfurCubeLandingSound(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

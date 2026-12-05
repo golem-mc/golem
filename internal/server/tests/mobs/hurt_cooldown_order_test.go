@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A burn sees the cooldown before it counts down, and a block hit's HurtTime
-// survives the tick.
-// vanilla: LivingEntity.baseTick, Entity.applyEffectsFromBlocks
 func TestBlockHitsAfterTheCooldownCountdown(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.MobTestConfig(), "Burner",

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: SulfurCube.getEquipmentSlotForItem, LivingEntity.createEquipmentSlotAccess
 func TestSulfurCubeItemBodyRestrictions(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()

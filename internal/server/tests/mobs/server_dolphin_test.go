@@ -40,7 +40,6 @@ func TestADolphinOnLandFlopsAndDriesOut(t *testing.T) {
 	if hp, _ := srv.MobHealth(id); hp != 9 {
 		t.Fatalf("health at tick 2400 = %g, want 9", hp)
 	}
-	// Dolphin.tick attempts damage every tick; LivingEntity's hurt cooldown still applies.
 	srv.TickMobs(10)
 	if hp, _ := srv.MobHealth(id); hp != 8 {
 		t.Fatalf("health after hurt cooldown = %g, want 8", hp)
@@ -53,7 +52,6 @@ func TestADolphinSurfacesForAirUnderARoof(t *testing.T) {
 	srv, c := squidTests(t)
 	stone := registry.BlockStone.DefaultState()
 	water := registry.BlockWater.DefaultState()
-	// A deeper pond with an air pocket under its roof; only these loaded chunks are needed.
 	for x := int32(pondXLo); x <= pondXHi; x++ {
 		for z := int32(pondZLo); z <= pondZHi; z++ {
 			for y := int32(58); y <= 63; y++ {
@@ -76,7 +74,6 @@ func TestADolphinSurfacesForAirUnderARoof(t *testing.T) {
 	id := c.ExpectMobSpawn(fishType(t, "minecraft:dolphin")).EntityID
 	c.Settle()
 	surfaced := false
-	// One full breath budget also catches repeated failures to resurface.
 	for tick := range 4800 {
 		srv.TickMobs(1)
 		m, ok := fishAt(srv, id)
@@ -169,7 +166,6 @@ func TestADolphinPicksUpAndTossesWaterItemsWithPickupDelay(t *testing.T) {
 		}
 		return false
 	})
-	// vanilla: Dolphin.ItemGoal.drop, EntityTickList.forEach
 	if tossed.Count != 12 || tossed.PickupDelay != 40 {
 		t.Fatalf("tossed item %+v, want stack of 12 and delay 40 on the toss tick", *tossed)
 	}

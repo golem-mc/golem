@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestMobRidesBoatAtItsVehicleAttachment: a NoAI mob aboard a boat or raft
-// has its feet at the hull's seat less the mob's own vehicle attachment.
-// The wanted heights were measured on vanilla 26.3.
-// vanilla: Entity.positionRider, AbstractBoat.getPassengerAttachmentPoint
 func TestMobRidesBoatAtItsVehicleAttachment(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := servertest.BoatPlayer(t, "creative", "Seater", 0)

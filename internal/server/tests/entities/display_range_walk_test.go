@@ -8,15 +8,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A display that stays put is removed from a player who walks out of its
-// tracking range and spawned afresh when the player walks back in.
-// vanilla: ChunkMap.TrackedEntity.updatePlayer
 func TestDisplayRespawnsAfterPlayerLeavesAndReentersRange(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Walker")
 	servertest.HoldTicks(t, srv)
 	srv.RunLine("summon block_display 0 70 0.5 {UUID:[I;1,2,3,4]}")
-	// Until the tick that told them, so the walk starts from a known state.
 	servertest.RunTicks(t, srv, 2)
 	spawns, removals := 0, 0
 	count := func(id int32, _ []byte) bool {

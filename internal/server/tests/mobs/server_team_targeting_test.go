@@ -6,15 +6,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAnIronGolemSparesAZombieOnItsTeam stands an iron golem 4 blocks from a
-// zombie: it targets the zombie within 60 ticks, but never once both are on
-// one team, and the zombie never targets the golem then either.
-// vanilla: TargetingConditions.test, Entity.isAlliedTo
 func TestAnIronGolemSparesAZombieOnItsTeam(t *testing.T) {
 	t.Parallel()
 	for _, team := range []bool{false, true} {
 		srv, _ := golemInteractionScene(t, "Bystander")
-		// A creative bystander leaves the golem as the zombie's only prey.
 		srv.RunLine("gamemode creative Bystander")
 		golem := srv.SpawnMob("minecraft:iron_golem", 6.5, 64, 4.5)
 		zombie := srv.SpawnMob("minecraft:zombie", 10.5, 64, 4.5)
@@ -39,9 +34,6 @@ func TestAnIronGolemSparesAZombieOnItsTeam(t *testing.T) {
 	}
 }
 
-// TestAZombieStruckByATeammateDoesNotRetaliate has a survival player strike a
-// zombie: it targets the player, but not when both are on one team.
-// vanilla: HurtByTargetGoal.HURT_BY_TARGETING, TargetGoal.canContinueToUse
 func TestAZombieStruckByATeammateDoesNotRetaliate(t *testing.T) {
 	t.Parallel()
 	for _, team := range []bool{false, true} {

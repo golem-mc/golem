@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestAWindChargeBurstsAtTheFeetPushingTheThrowerUnhurt checks the throw
-// into the ground under the thrower: the charge flies as a wind_charge
-// body, bursts without breaking the ground, hurts nobody and pushes the
-// thrower upward through the Explosion packet, whose particle and sound are
-// the burst's own.
-// vanilla: WindChargeItem.use, WindCharge.explode, SimpleExplosionDamageCalculator
 func TestAWindChargeBurstsAtTheFeetPushingTheThrowerUnhurt(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Thrower")
@@ -60,7 +54,6 @@ func TestAWindChargeBurstsAtTheFeetPushingTheThrowerUnhurt(t *testing.T) {
 	if !burst.Pushed || burst.KY < 0.3 {
 		t.Errorf("thrower pushed = %v with ky %.3f, want a real upward push", burst.Pushed, burst.KY)
 	}
-	// The unscaled push at this range tops out well under the 1.22 times it.
 	if burst.KY > 1.22 {
 		t.Errorf("ky %.3f is past the 1.22 multiplier's ceiling", burst.KY)
 	}
@@ -80,10 +73,6 @@ func TestAWindChargeBurstsAtTheFeetPushingTheThrowerUnhurt(t *testing.T) {
 	}
 }
 
-// TestAWindChargeBurstPullsALeverAndRespectsTheCooldown checks that the
-// burst toggles a lever beside it, and that a second use inside the ten
-// ticks of the item's cooldown throws nothing.
-// vanilla: LeverBlock.onExplosionHit, UseCooldown
 func TestAWindChargeBurstPullsALeverAndRespectsTheCooldown(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.BowTestConfig(), "Thrower")
@@ -115,9 +104,6 @@ func TestAWindChargeBurstPullsALeverAndRespectsTheCooldown(t *testing.T) {
 	}
 }
 
-// TestAWindChargeFliesOnAfterItsThrowerLogsOut checks that a charge in
-// flight survives its thrower leaving.
-// vanilla: EntityReference.getEntity, AbstractHurtingProjectile.tick
 func TestAWindChargeFliesOnAfterItsThrowerLogsOut(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BowTestConfig())
@@ -125,15 +111,12 @@ func TestAWindChargeFliesOnAfterItsThrowerLogsOut(t *testing.T) {
 	c.JoinAs("Thrower")
 	srv.GiveSlot("Thrower", 36, protocol.ItemStack{ItemID: servertest.MustItem("minecraft:wind_charge"), Count: 4})
 	c.MoveTo(0.5, 64, 0.5, 0, -90)
-	// A second player keeps the chunks loaded once the thrower is gone.
 	w := connect()
 	w.JoinAs("Watcher")
 	w.MoveTo(40.5, 64, 0.5, 0, 0)
 
 	servertest.HoldTicks(t, srv)
 	servertest.UseHeld(c, 0, -90)
-	// Held ticks run back to back, so the throw has to be handled before they
-	// are counted against its budget.
 	c.Settle()
 	servertest.WaitFor(t, srv, 100, func() bool { return len(srv.ThrownInDimension("minecraft:overworld")) > 0 })
 	c.Disconnect()

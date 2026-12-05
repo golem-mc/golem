@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// villagerYard joins a player and holds the loop.
 func villagerYard(t *testing.T, setup ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Villager", "", 0, setup...)
@@ -18,8 +17,6 @@ func villagerYard(t *testing.T, setup ...func(*server.Server)) (*server.Server, 
 	return srv, c
 }
 
-// advanceVillager runs n ticks and folds the metadata the villager drew into
-// seen.
 func advanceVillager(t *testing.T, srv *server.Server, c *servertest.Client, n int, seen *servertest.VariantSeen) {
 	t.Helper()
 	servertest.RunTicks(t, srv, n)
@@ -34,12 +31,8 @@ func advanceVillager(t *testing.T, srv *server.Server, c *servertest.Client, n i
 	})
 }
 
-// Villager professions' registry IDs.
 const professionLibrarian = 9
 
-// TestAJoblessVillagerBesideALecternBecomesALibrarian: it takes the lectern
-// as its potential job site, walks up to it and takes the profession.
-// vanilla: AcquirePoi, GoToPotentialJobSite, AssignProfessionFromJobSite
 func TestAJoblessVillagerBesideALecternBecomesALibrarian(t *testing.T) {
 	t.Parallel()
 	srv, c := villagerYard(t)
@@ -59,10 +52,6 @@ func TestAJoblessVillagerBesideALecternBecomesALibrarian(t *testing.T) {
 	t.Errorf("villager data after 200 ticks %v, want the librarian %d", seen.Meta[protocol.MetadataIndexVillagerVillagerData], professionLibrarian)
 }
 
-// TestAVillagerSleepsInItsBedAtNightAndWakesInTheMorning: at night it walks
-// to the bed, lies in it (pose, bed position, occupied bed), and by day it
-// gets up and frees the bed.
-// vanilla: SleepInBed, WakeUp, LivingEntity.startSleeping, stopSleeping
 func TestAVillagerSleepsInItsBedAtNightAndWakesInTheMorning(t *testing.T) {
 	t.Parallel()
 	srv, c := villagerYard(t)
@@ -118,12 +107,8 @@ func TestAVillagerSleepsInItsBedAtNightAndWakesInTheMorning(t *testing.T) {
 	}
 }
 
-// TestAVillagerAtItsJobSiteRestocksItsTrades: at work it refills the offers
-// it used and raises their demand.
-// vanilla: WorkAtPoi, Villager.restock
 func TestAVillagerAtItsJobSiteRestocksItsTrades(t *testing.T) {
 	t.Parallel()
-	// Work goals use game time as well as the mob's seeded random stream.
 	srv, c := villagerYard(t, func(s *server.Server) { servertest.FreezeUntilHeld(t, s) })
 	srv.SetDayTime(3000)
 	srv.SetBlock(3, 64, 0, stateOf(t, "minecraft:lectern", map[string]string{"facing": "north"}))
@@ -139,8 +124,6 @@ func TestAVillagerAtItsJobSiteRestocksItsTrades(t *testing.T) {
 	id := srv.SpawnVillagerAtJobSite("minecraft:librarian", offers, 2.5, 64, 0.5, 3, 64, 0)
 	seen := servertest.VariantSeen{EntityID: id, Meta: map[uint8][]int32{}}
 
-	// WorkAtPoi rolls once per 300 ticks, at even odds, and only by the site:
-	// 1200 ticks give it four tries within the work period.
 	for range 120 {
 		advanceVillager(t, srv, c, 10, &seen)
 		saved, _ := srv.VillagerSaved(id)

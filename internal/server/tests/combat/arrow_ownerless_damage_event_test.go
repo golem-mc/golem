@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: AbstractArrow.onHitEntity, ClientboundDamageEventPacket
 func TestAnOwnerlessArrowIsBothCauseAndDirectOfThePlayersDamageEvent(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Target", func(s *server.Server) {
@@ -44,9 +43,6 @@ func TestAnOwnerlessArrowIsBothCauseAndDirectOfThePlayersDamageEvent(t *testing.
 	}
 }
 
-// A worn damage_immunity requiring is_direct spares the wearer an ownerless
-// arrow, which is its own direct, but not an owned one.
-// vanilla: AbstractArrow.onHitEntity, DamageSource.isDirect, DamageSourcePredicate
 func TestDirectImmunityCoversAnOwnerlessArrowOnly(t *testing.T) {
 	const name = "Wearer"
 	files := map[string]string{"data/pk/enchantment/deflect.json": `{"anvil_cost":1,"description":{"text":"Deflect"},"max_level":1,"weight":1,

@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The wolf's care, black box: the collar dye, healing by meat, and the
-// breeding of tame wolves, with the loop held.
-
-// giveHand puts the stack in the hotbar slot the scene's player holds.
 func giveHand(t *testing.T, srv *server.Server, name, item string, count int32) {
 	t.Helper()
 	srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, item), Count: count})
@@ -27,10 +23,6 @@ func wolfState(t *testing.T, srv *server.Server, id int32) server.TestWolf {
 	return st
 }
 
-// TestMeatHealsAHurtTameWolfByTwiceItsNutrition: a hurt tame wolf eats the
-// meat and heals 2 x nutrition, capped at its maximum; at full health the
-// meat sets it in love instead.
-// vanilla: Wolf.mobInteract, TamableAnimal.feed
 func TestMeatHealsAHurtTameWolfByTwiceItsNutrition(t *testing.T) {
 	t.Parallel()
 	srv, c := wolfScene(t, "Owner")
@@ -57,7 +49,6 @@ func TestMeatHealsAHurtTameWolfByTwiceItsNutrition(t *testing.T) {
 	if hp, _ := srv.MobHealth(id); hp != 40 {
 		t.Errorf("health after the last steak = %v, want the 40 maximum", hp)
 	}
-	// At full health the meat is love, not healing.
 	c.UseOn(id)
 	c.Settle()
 	if left := srv.InventorySlot("Owner", player.HotbarSlot).Count; left != 5 {
@@ -74,10 +65,6 @@ func TestMeatHealsAHurtTameWolfByTwiceItsNutrition(t *testing.T) {
 	}
 }
 
-// TestTwoFedTameWolvesBreedATamePup: loving tame wolves breed; the pup is a
-// baby, tame, owned by the mother's owner, takes one parent's variant and
-// wears the parents' collars mixed.
-// vanilla: Wolf.canMate, Wolf.getBreedOffspring
 func TestTwoFedTameWolvesBreedATamePup(t *testing.T) {
 	t.Parallel()
 	srv, c := wolfScene(t, "Owner")

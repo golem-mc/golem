@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestADyingMobIsToldDyingWithZeroHealth kills a zombie with /kill and holds
-// the death sequence vanilla gives its watchers: the death sound, then the
-// death entity event, and metadata that sets the pose to dying and the health
-// to zero.
-// vanilla: LivingEntity.hurtServer, LivingEntity.die
 func TestADyingMobIsToldDyingWithZeroHealth(t *testing.T) {
 	t.Parallel()
 	const name = "Slayer"

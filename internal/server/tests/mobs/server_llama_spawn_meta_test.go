@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestLlamaSpawnsTellStrengthAndVariant: a summoned llama or trader llama's
-// metadata carries its Strength and Variant VarInts next to the inherited
-// horse flags and chest fields, which the mob reader decodes.
-// vanilla: Llama.defineSynchedData
 func TestLlamaSpawnsTellStrengthAndVariant(t *testing.T) {
 	t.Parallel()
 	const name = "Watcher"

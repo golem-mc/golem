@@ -17,19 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The portals the non-player kinds cross. An item thrown into a nether
-// portal leaves the overworld and arrives in the nether as the stack it
-// carried; a primed TNT keeps the fuse it had left and burns it on the far
-// side; a mob walks through; and the cooldown of a crossing stops the body
-// that arrives inside the portal it came by from going straight back. The
-// departing side sees the body go as a Remove Entities and the arriving
-// side sees the one that got there as a Spawn Entity carrying the same
-// UUID — the vanilla teleportCrossDimension pair, a new entity of the same
-// identity raised from the old one's own tag.
-
-// itemSpawnOf reads a Spawn Entity packet as an item entity's arrival: the
-// entity ID and the UUID it was spawned under, or false for a spawn of some
-// other kind.
 func itemSpawnOf(data []byte) (int32, string, bool) {
 	r := protocol.NewReader(data)
 	id := r.ReadVarInt()
@@ -40,9 +27,6 @@ func itemSpawnOf(data []byte) (int32, string, bool) {
 	return id, u.String(), true
 }
 
-// awaitItemSpawn reads until a Spawn Entity packet for an item entity
-// arrives, stepping over the spawns of other kinds — a joining player's
-// body among them — and returns the ID and UUID it was spawned under.
 func awaitItemSpawn(t *testing.T, c *servertest.Client) (int32, string) {
 	t.Helper()
 	for {
@@ -52,23 +36,11 @@ func awaitItemSpawn(t *testing.T, c *servertest.Client) (int32, string) {
 	}
 }
 
-// TestAnItemDroppedIntoAPortalTravelsToTheNether checks the crossing a
-// player's own throw makes: the stack dropped into a lit portal is shown to
-// the thrower as it leaves their hand, taken back out of their world as a
-// Remove Entities the tick the portal takes it, and stands in the nether
-// as the same stack under the same identity — where a second player,
-// waiting there, is shown the body that got there.
 func TestAnItemDroppedIntoAPortalTravelsToTheNether(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)
 	srv, connect := servertest.Start(t, cfg)
 
-	// A second player waits in the nether eight blocks south of where the
-	// crossing arrives, out of the stack's pickup reach. Their view keeps
-	// the arrival's neighbours loaded: the stack flies on north out of the
-	// arrival's chunk, and a chunk no one holds would unload and save it.
-	// They leave before the thrower joins, so the thrower's only removal is
-	// the stack's.
 	mover := connect().Join("Arrival")
 	srv.MovePlayerToDimension("Arrival", world.NetherName, 0, 80, 8)
 	if _, ok := servertest.ReadUntilViewSent(t, mover); !ok {
@@ -84,16 +56,11 @@ func TestAnItemDroppedIntoAPortalTravelsToTheNether(t *testing.T) {
 		t.Fatal("the item registry has no minecraft:stone")
 	}
 	watcher.SetCreativeSlot(36, protocol.ItemStack{ItemID: stone, Count: 3})
-	// One block south of the portal, facing it — yaw 180 looks north, the
-	// -Z the portal's interior lies in — and the drop key throws one stone
-	// of the stack into it.
 	watcher.MoveTo(5.0, servertest.PortalFloorY, 5.5, 180, 0)
 	servertest.DropHeld(watcher, 5, servertest.PortalFloorY, 5)
 
 	itemID, itemUUID := awaitItemSpawn(t, watcher)
 
-	// The crossing: the body the thrower was shown is taken back out of
-	// their world.
 	remove := protocol.NewReader(watcher.AwaitPlay(protocol.IDPlayRemoveEntities))
 	if got := remove.ReadVarInt(); got != 1 {
 		t.Fatalf("removed entities = %d, want 1", got)
@@ -102,10 +69,6 @@ func TestAnItemDroppedIntoAPortalTravelsToTheNether(t *testing.T) {
 		t.Errorf("removed entity = %d, want the item's %d", got, itemID)
 	}
 
-	// The arrival: the stack in the nether, the same identity, and none of
-	// it left in the overworld. The waiting player's view holds stacks of
-	// its own, plants the terrain pops among them, so the arrival is told
-	// by its UUID.
 	var arrival server.TestItem
 	servertest.WaitFor(t, srv, 400, func() bool {
 		nether := srv.ItemsInDimension(world.NetherName)
@@ -120,9 +83,6 @@ func TestAnItemDroppedIntoAPortalTravelsToTheNether(t *testing.T) {
 		t.Errorf("the arrival holds %q x%d, want the thrown stone", arrival.Item, arrival.Count)
 	}
 
-	// The waiting player is shown the body that got there: a Spawn Entity
-	// of its own, under a new entity ID and the same UUID the departing one
-	// carried.
 	for {
 		arrivalID, arrivalUUID := awaitItemSpawn(t, mover)
 		if arrivalUUID != itemUUID {
@@ -135,10 +95,6 @@ func TestAnItemDroppedIntoAPortalTravelsToTheNether(t *testing.T) {
 	}
 }
 
-// TestAMobCarriesItsRiderThroughAPortal stands a pig with a zombie seated on
-// it by /ride inside a lit portal: the rider may not use the portal itself,
-// so the pig takes it along, and both arrive in the nether still riding.
-// vanilla: Entity.canUsePortal, Entity.teleportCrossDimension
 func TestAMobCarriesItsRiderThroughAPortal(t *testing.T) {
 	t.Parallel()
 	const name = "Rider"
@@ -182,9 +138,6 @@ func TestAMobCarriesItsRiderThroughAPortal(t *testing.T) {
 	}
 }
 
-// thrownSpawnOf reads a Spawn Entity packet as a thrown egg's arrival: the
-// entity ID and the UUID it was spawned under and the speed it still flies
-// with, or false for a spawn of some other kind.
 func thrownSpawnOf(data []byte) (int32, string, float64, bool) {
 	r := protocol.NewReader(data)
 	id := r.ReadVarInt()
@@ -198,10 +151,6 @@ func thrownSpawnOf(data []byte) (int32, string, float64, bool) {
 	return id, u.String(), vz, true
 }
 
-// awaitThrownEggSpawn reads until a Spawn Entity packet for a thrown egg
-// arrives, stepping over the spawns of other kinds — a joining player's
-// body among them — and returns the ID and UUID it was spawned under and
-// the speed it was given.
 func awaitThrownEggSpawn(t *testing.T, c *servertest.Client) (int32, string, float64) {
 	t.Helper()
 	for {
@@ -211,16 +160,6 @@ func awaitThrownEggSpawn(t *testing.T, c *servertest.Client) (int32, string, flo
 	}
 }
 
-// TestAThrownEggFliesThroughAPortalToTheNether throws an egg level at a lit
-// portal standing a block out of the spawn and checks the crossing: the egg
-// the thrower was shown is taken back out of their world as a Remove
-// Entities, and the body that got there is shown to a player already
-// standing in the nether — a Spawn Entity under a new entity ID and the same
-// UUID the departing one carried, with the flight's own speed still in it.
-// The nether portal the crossing needs is built beforehand by dropping a
-// stone through the same portal, so the arrival stands where a second
-// player can be waiting for the egg rather than chasing a body that flies
-// on and breaks the tick after it lands.
 func TestAThrownEggFliesThroughAPortalToTheNether(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.CrossingTestConfig(t)
@@ -230,17 +169,11 @@ func TestAThrownEggFliesThroughAPortalToTheNether(t *testing.T) {
 
 	servertest.LightPortal(t, srv, thrower)
 
-	// A stone dropped through the portal first: its crossing builds the
-	// nether portal the egg is to arrive by, and its arrival says where
-	// that stands.
 	stone, ok := registry.ItemID("minecraft:stone")
 	if !ok {
 		t.Fatal("the item registry has no minecraft:stone")
 	}
 	thrower.SetCreativeSlot(36, protocol.ItemStack{ItemID: stone, Count: 1})
-	// One block south of the portal, facing it — yaw 180 looks north, the
-	// -Z the portal's interior lies in — and the drop key throws the stone
-	// into it.
 	thrower.MoveTo(5.0, servertest.PortalFloorY, 5.5, 180, 0)
 	servertest.DropHeld(thrower, 5, servertest.PortalFloorY, 5)
 	servertest.WaitFor(t, srv, 400, func() bool {
@@ -249,10 +182,6 @@ func TestAThrownEggFliesThroughAPortalToTheNether(t *testing.T) {
 	})
 	spot := srv.ItemsInDimension(world.NetherName)[0]
 
-	// A second player standing in the nether two blocks out of the
-	// arrival's plane — the walk-out a built portal clears, so their own
-	// standing does not send them straight back — inside the four blocks
-	// a thrown body is shown within.
 	mover := connect().Join("Arrival")
 	srv.MovePlayerToDimension("Arrival", world.NetherName,
 		math.Floor(spot.X), math.Floor(spot.Y), math.Floor(spot.Z)+2)
@@ -260,15 +189,8 @@ func TestAThrownEggFliesThroughAPortalToTheNether(t *testing.T) {
 		t.Fatal("the nether never arrived for the mover")
 	}
 
-	// The throw: an egg from two blocks south of the portal's plane, level
-	// with the interior's middle, facing it — yaw 180 looks north — and a
-	// level throw crosses the plane inside its one tick and a half of
-	// flight: a tick boundary stands the egg inside the portal's cell, the
-	// crossing's own question.
 	srv.GiveSlot("Thrower", 36, protocol.ItemStack{ItemID: servertest.MustItem("minecraft:egg"), Count: 16})
 	thrower.MoveTo(5.0, servertest.PortalFloorY, 6.0, 180, 0)
-	// The same spot again, the movement the throw rides nought — the walk
-	// out of the spawn's is not the northward flight's own.
 	thrower.MoveTo(5.0, servertest.PortalFloorY, 6.0, 180, 0)
 	servertest.UseHeld(thrower, 180, 0)
 
@@ -277,8 +199,6 @@ func TestAThrownEggFliesThroughAPortalToTheNether(t *testing.T) {
 		t.Errorf("the thrown egg's spawn velocity vz = %v, want the northward flight's own speed", eggVZ)
 	}
 
-	// The crossing: the body the thrower was shown is taken back out of
-	// their world.
 	remove := protocol.NewReader(thrower.AwaitPlay(protocol.IDPlayRemoveEntities))
 	if got := remove.ReadVarInt(); got != 1 {
 		t.Fatalf("removed entities = %d, want 1", got)
@@ -287,13 +207,6 @@ func TestAThrownEggFliesThroughAPortalToTheNether(t *testing.T) {
 		t.Errorf("removed entity = %d, want the egg's %d", got, eggID)
 	}
 
-	// The arrival, as the waiting mover is shown it: a Spawn Entity of its
-	// own, under a new entity ID and the same UUID the departing one
-	// carried, with the flight's own speed still in it — vanilla's
-	// transition carrying the movement relative, the egg keeps flying on
-	// the far side. The spawn goes out the moment the body is registered,
-	// so the reading needs no racing against a flight that ends the tick
-	// after it lands.
 	arrivalID, arrivalUUID, arrivalVZ := awaitThrownEggSpawn(t, mover)
 	if arrivalID == eggID {
 		t.Errorf("the arrival reused the departed body's entity id %d, want a new one", eggID)
@@ -305,9 +218,6 @@ func TestAThrownEggFliesThroughAPortalToTheNether(t *testing.T) {
 		t.Errorf("the arrival's spawn velocity vz = %v, want the flight carried on at its own speed", arrivalVZ)
 	}
 
-	// And the arrival's own life: the egg breaks on the far side the tick
-	// after it lands, and the standing player is told so — the body the
-	// spawn showed is taken back out again.
 	gone := protocol.NewReader(mover.AwaitPlay(protocol.IDPlayRemoveEntities))
 	if got := gone.ReadVarInt(); got != 1 {
 		t.Fatalf("removed entities at the arrival = %d, want 1", got)
@@ -317,10 +227,6 @@ func TestAThrownEggFliesThroughAPortalToTheNether(t *testing.T) {
 	}
 }
 
-// TestAMobStandingWhereAPortalIsLitCrossesAfterAnIdleStretch lights the
-// portal around a pig that has stood in a dimension with no portal block
-// for a while, so the mob portal pass has been skipped, and checks the pig
-// still crosses.
 func TestAMobStandingWhereAPortalIsLitCrossesAfterAnIdleStretch(t *testing.T) {
 	t.Parallel()
 	const name = "Lighter"
@@ -337,8 +243,6 @@ func TestAMobStandingWhereAPortalIsLitCrossesAfterAnIdleStretch(t *testing.T) {
 	})
 }
 
-// TestAMobsPortalCooldownRunsDownWithNoPortalBlockLoaded checks the cooldown
-// still ticks to 0 in a dimension with no portal block.
 func TestAMobsPortalCooldownRunsDownWithNoPortalBlockLoaded(t *testing.T) {
 	t.Parallel()
 	const name = "Waiter"
@@ -359,7 +263,6 @@ func TestAMobsPortalCooldownRunsDownWithNoPortalBlockLoaded(t *testing.T) {
 	})
 }
 
-// vanilla: NetherPortalBlock.entityInside, EndPortalBlock.entityInside, Entity.processPortalCooldown
 func TestAMobPassengerPortalCooldownRunsDownDuringContact(t *testing.T) {
 	t.Parallel()
 	for _, portal := range []registry.Block{registry.BlockNetherPortal, registry.BlockEndPortal} {
@@ -396,16 +299,10 @@ func TestAMobPassengerPortalCooldownRunsDownDuringContact(t *testing.T) {
 	}
 }
 
-// portalCensusFound reports whether the command line finds a body: a
-// conditional pass in its output.
 func portalCensusFound(srv *server.Server, line string) bool {
 	return strings.Contains(fmt.Sprint(srv.RunLine(line)), "conditional.pass")
 }
 
-// TestFireworksCrystalsAndMannequinsCrossPortals sends each kind through a lit
-// nether portal, an end portal floor and an end gateway with an exit set, and
-// finds it at the destination and no longer where it started.
-// vanilla: Entity.baseTick, handlePortal, EndCrystal.tick
 func TestFireworksCrystalsAndMannequinsCrossPortals(t *testing.T) {
 	t.Parallel()
 	nether := []string{
@@ -422,9 +319,7 @@ func TestFireworksCrystalsAndMannequinsCrossPortals(t *testing.T) {
 	for _, tc := range []struct {
 		name, kind, dim string
 		setup           []string
-		// at is the selector the body is found by at the destination; a
-		// gateway's landing is searched near its exit, off the tick.
-		at string
+		at              string
 	}{
 		{"firework nether", "firework_rocket", "the_nether", nether, "x=2,y=65,z=2,distance=..300"},
 		{"crystal nether", "end_crystal", "the_nether", nether, "x=2,y=65,z=2,distance=..300"},
@@ -466,14 +361,10 @@ func TestFireworksCrystalsAndMannequinsCrossPortals(t *testing.T) {
 	}
 }
 
-// TestAnEndCrystalTeleportedAcrossADimensionArrives moves a crystal with
-// /execute in ... run tp.
-// vanilla: Entity.teleportCrossDimension
 func TestAnEndCrystalTeleportedAcrossADimensionArrives(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.CrossingTestConfig(t), "Sailor", servertest.OpsListing(t, "Sailor"))
 	servertest.HoldTicks(t, srv)
-	// No player is in the nether, so the arrival's chunk is held for it.
 	srv.RunLine("execute in minecraft:the_nether run forceload add 0 0")
 	srv.RunLine("summon end_crystal 2.5 65 2.5 {ShowBottom:0b}")
 	srv.RunLine("execute as @e[type=end_crystal,limit=1] in minecraft:the_nether run tp @s 0 100 0")
@@ -488,9 +379,6 @@ func TestAnEndCrystalTeleportedAcrossADimensionArrives(t *testing.T) {
 	}
 }
 
-// TestACrystalAndAMannequinSaveAndLoadPortalCooldown sends each kind through
-// an end gateway and reads the cooldown it keeps, then merges one in.
-// vanilla: Entity.saveWithoutId, Entity.load
 func TestACrystalAndAMannequinSaveAndLoadPortalCooldown(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"end_crystal", "mannequin"} {

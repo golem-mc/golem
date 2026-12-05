@@ -12,10 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// bowPack writes a data pack with one bow enchantment whose effects component
-// is body (the inside of the "effects" object) and the given functions, and
-// returns the level directory. The registry tables are process-wide, so these
-// tests must not run in parallel.
 func bowPack(t *testing.T, body string, functions map[string]string) string {
 	t.Helper()
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil); registry.ApplyPackEnchantments(nil) })
@@ -62,7 +58,6 @@ func shootEast(t *testing.T, srv *server.Server, c *servertest.Client) servertes
 	return servertest.ExpectArrowSpawn(srv, c)
 }
 
-// vanilla: EnchantmentHelper.onHitBlock, RunFunction.apply
 func TestPackHitBlockRunsFunctionAsArrow(t *testing.T) {
 	srv, c := joinArcher(t, bowPack(t,
 		`"minecraft:hit_block":[{"effect":{"type":"minecraft:run_function","function":"pack:mark"}}]`,
@@ -81,7 +76,6 @@ func TestPackHitBlockRunsFunctionAsArrow(t *testing.T) {
 	}
 }
 
-// vanilla: ExplodeEffect.apply, ClientboundExplodePacket
 func TestPackExplodeSendsItsOwnParticleAndSound(t *testing.T) {
 	srv, c := joinArcher(t, bowPack(t, `"minecraft:projectile_spawned":[{"effect":{"type":"minecraft:explode","radius":1,
 		"block_interaction":"none","small_particle":{"type":"minecraft:flame"},"large_particle":{"type":"minecraft:flame"},

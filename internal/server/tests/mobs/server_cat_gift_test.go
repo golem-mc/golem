@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestALeashedCatsMorningGiftStartsAtItsHolder: the gift of a cat tied to a
-// fence five blocks from the bed lands beyond the cells a teleport from the
-// cat's own block could reach.
-// vanilla: CatRelaxOnOwnerGoal.giveMorningGift
 func TestALeashedCatsMorningGiftStartsAtItsHolder(t *testing.T) {
 	t.Parallel()
 	const name = "Sleeper"
@@ -31,14 +27,11 @@ func TestALeashedCatsMorningGiftStartsAtItsHolder(t *testing.T) {
 	c.ExpectLinkPacket()
 
 	drop := wakeToCatGift(t, srv, c, name, cat.EntityID)
-	// The cat stands by the bed (cell x 6): a teleport from there reaches
-	// cell 11 and the gift lies at most a block behind the body, x 12.
 	if drop.X <= 6+5+1 {
 		t.Errorf("the gift lies at x %v, within reach of the cat's own block", drop.X)
 	}
 }
 
-// vanilla: CatRelaxOnOwnerGoal.giveMorningGift
 func TestALeashedCatsMorningGiftUsesHolderInAnotherDimension(t *testing.T) {
 	t.Parallel()
 	const (
@@ -69,8 +62,6 @@ func TestALeashedCatsMorningGiftUsesHolderInAnotherDimension(t *testing.T) {
 	if got, ok := srv.MobLeashHolder(cat.EntityID); !ok || got != herder.PlayerEntityID {
 		t.Fatalf("cat's holder after waking = %d (%v), want %d", got, ok, herder.PlayerEntityID)
 	}
-	// The teleport reaches five blocks from the holder's X, and the body
-	// offset adds at most one more. This range excludes the cat's own reach.
 	if drop.X < holderBlockX-6 || drop.X > holderBlockX+6 {
 		t.Errorf("gift x = %v, want within six blocks of the holder's x %d", drop.X, holderBlockX)
 	}
@@ -78,7 +69,6 @@ func TestALeashedCatsMorningGiftUsesHolderInAnotherDimension(t *testing.T) {
 
 func wakeToCatGift(t *testing.T, srv *server.Server, c *servertest.Client, name string, catID int32) servertest.ItemDrop {
 	t.Helper()
-	// The seed makes the gift roll succeed.
 	const catGiftSeed = 10
 	servertest.StandSleepBed(t, srv)
 	servertest.SetNight(t, srv)
@@ -89,7 +79,6 @@ func wakeToCatGift(t *testing.T, srv *server.Server, c *servertest.Client, name 
 	if !srv.Sleeping(name) {
 		t.Fatal("the bed click did not put the owner to sleep")
 	}
-	// The goal starts while the owner sleeps; the wake below ends it.
 	servertest.RunTicks(t, srv, 3)
 	srv.SeedMob(catID, catGiftSeed)
 	for range 101 - srv.SleepTicks(name) {

@@ -15,33 +15,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The natural spawning tests: the pass that fills the dark with monsters,
-// driven the way every other test drives the server — through a real
-// connection — with the passes themselves run by hand. The main loop is
-// stopped for them and each pass takes a seed of its own, so a run is the
-// same run every time: the flat world the harness grows, the player standing
-// where the join puts them, the clock set where the test wants it, and the
-// dice seeded. The command tests keep the loop running, being about what a
-// command says and does rather than about what the world grows.
-
-// midnight and noon are the two times of day the tests set the clock to:
-// midnight is the darkest hour the day timeline carries and noon the
-// brightest.
 const (
 	midnight = 18000
 	noon     = 6000
 )
 
-// spawnPasses bounds how many seeded passes a test throws at the world before
-// it gives up on a zombie: each pass is cheap, and the rate a flat world's
-// night produces monsters at leaves a few hundred passes a comfortable
-// margin over what a run needs.
 const spawnPasses = 400
 
-// zombieTests is the flat world's own fixture: the player stands where the
-// join puts them, at the centre of the world spawn's own chunk, and the
-// server's main loop is stopped so that only the passes the test runs by hand
-// decide what the world grows.
 func zombieTests(t *testing.T, cfg *config.Config, setup ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "Watcher", setup...)
@@ -50,9 +30,6 @@ func zombieTests(t *testing.T, cfg *config.Config, setup ...func(*server.Server)
 	return srv, c
 }
 
-// TestMonstersDoNotSpawnOutsideTheWorldBorder runs the midnight passes inside a
-// 96-block border and expects every monster in the chunks wholly inside it
-// (blocks -32..47).
 func TestMonstersDoNotSpawnOutsideTheWorldBorder(t *testing.T) {
 	t.Parallel()
 	srv, _ := zombieTests(t, servertest.SpawningTestConfig())
@@ -160,26 +137,12 @@ func TestSpawnPassesStandMobsOnTheSurface(t *testing.T) {
 	}
 }
 
-// TestSpawnPassReachesSimulationDistance pins the reach of the natural spawn
-// to the server's simulation distance rather than to what the client asked to
-// be sent: the test's client asks for four chunks of world while the
-// simulation distance is the default ten, and a midnight's passes are
-// expected both to hold the simulation distance's world for the player and to
-// grow monsters in chunks the client never asked for - the ones the server
-// keeps loaded for the world's own sake. A chunk is counted beyond the ask
-// when it stands outside the send view of the login's render distance, the
-// neighbor ring included.
 func TestSpawnPassReachesSimulationDistance(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SpawningTestConfig()
-	// The simulation distance the harness would have taken down to the
-	// render distance stays at its default ten: the whole point of the test
-	// is the reach the server keeps when the client asks for less.
 	srv, _ := zombieTests(t, cfg, servertest.FullSimulationDistance)
 	srv.SetDayTime(midnight)
 
-	// The holds the load radius keeps are taken after the batch that ends
-	// the loading screen, so they are waited for before the passes run.
 	servertest.WaitFor(t, srv, 600, func() bool { return srv.LoadedChunks() == 441 })
 	srv.SetDayTime(midnight)
 
@@ -199,10 +162,6 @@ func TestSpawnPassReachesSimulationDistance(t *testing.T) {
 	}
 }
 
-// TestSpawnPassStaysInsideTheSimulationDistance: with the view and simulation
-// distances both 4, the send view's fifth ring is loaded but does not
-// entity-tick, so no pack starts or lands there.
-// vanilla: ServerChunkCache.tickChunks, NaturalSpawner.isRightDistanceToPlayerAndSpawnPoint
 func TestSpawnPassStaysInsideTheSimulationDistance(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SpawningTestConfig()
@@ -226,10 +185,6 @@ func TestSpawnPassStaysInsideTheSimulationDistance(t *testing.T) {
 	}
 }
 
-// TestZombiesDoNotSpawnInDaylight runs the same passes at noon and expects
-// nothing: the surface's sky light with the day's darkening taken off is
-// brighter than any roll of the spawn light test, and the random sky-light
-// die alone cannot carry a spawn.
 func TestZombiesDoNotSpawnInDaylight(t *testing.T) {
 	t.Parallel()
 	srv, _ := zombieTests(t, servertest.SpawningTestConfig())
@@ -243,9 +198,6 @@ func TestZombiesDoNotSpawnInDaylight(t *testing.T) {
 	}
 }
 
-// TestZombiesDoNotSpawnOnPeaceful sets the difficulty to peaceful and runs
-// the midnight passes: the spawn rules refuse every monster before the dice
-// are even thrown at a place for it.
 func TestZombiesDoNotSpawnOnPeaceful(t *testing.T) {
 	t.Parallel()
 	srv, _ := zombieTests(t, servertest.SpawningTestConfig())
@@ -260,13 +212,6 @@ func TestZombiesDoNotSpawnOnPeaceful(t *testing.T) {
 	}
 }
 
-// TestZombiesSpawnOnlyInDarkness puts a light source down inside the ground
-// the spawns land on, runs the midnight passes, and expects the monsters to
-// have kept out of its light: the block light the source spreads is above the
-// limit the dimension type carries, which is no light at all, so every spawn
-// the passes managed is one in a cell the light has not reached. The dark
-// rest of the field still grows its zombies, which is what makes the
-// assertion about the light rather than about nothing spawning at all.
 func TestZombiesSpawnOnlyInDarkness(t *testing.T) {
 	t.Parallel()
 	srv, _ := zombieTests(t, servertest.SpawningTestConfig())
@@ -295,17 +240,6 @@ func TestZombiesSpawnOnlyInDarkness(t *testing.T) {
 	}
 }
 
-// TestMonsterSpawnCapStopsSpawning runs the midnight passes until the world
-// is full and then some: the caps the pass counts — seventy monsters for the
-// seventeen by seventeen of chunks one player's reach covers, the same
-// seventy over each player's own neighbourhood — stop the spawns at that
-// share, and no later pass adds another. The cap is read before each chunk's
-// dice and the packs are up to four, so the world settles a little over the
-// cap rather than exactly on it, the way the vanilla server's own pass does:
-// the last pack to be let through is what carries it over. A spider jockey's
-// skeleton rider is not one of the pack's four (vanilla's pack count only
-// counts the mobs the loop itself stands up), nor is a zombie horse's zombie,
-// so riders are left out of the upper bound.
 func TestMonsterSpawnCapStopsSpawning(t *testing.T) {
 	t.Parallel()
 	srv, _ := zombieTests(t, servertest.SpawningTestConfig())
@@ -314,8 +248,6 @@ func TestMonsterSpawnCapStopsSpawning(t *testing.T) {
 	for seed := int64(1); seed <= 2000; seed++ {
 		srv.SpawnPass(seed)
 	}
-	// The cap counts the monster category alone, so a baby zombie's jockey
-	// hen is not counted.
 	monsters, riders := 0, 0
 	for _, m := range srv.Mobs() {
 		if entity.MonsterKind(entity.MobTypeOf(m.Kind)) {
@@ -325,7 +257,6 @@ func TestMonsterSpawnCapStopsSpawning(t *testing.T) {
 			}
 		}
 	}
-	// The cap counts riders too, so the pack mobs alone stay within 69 + 4.
 	if monsters < 70 || monsters-riders > 73 {
 		t.Fatalf("the world holds %d monsters (%d riders) after two thousand passes, want the cap's seventy and the last pack's overspill", monsters, riders)
 	}
@@ -338,15 +269,6 @@ func TestMonsterSpawnCapStopsSpawning(t *testing.T) {
 	}
 }
 
-// The summon tests. A command runs as an operator here, the way the vanilla
-// server's gamemasters' level asks for; the ops.json the list is read from is
-// the one the operator tests write.
-
-// TestSummonSpawnsZombieWithFeedback runs /summon as an operator and expects
-// the zombie it names to stand three blocks south of them, shown to them by
-// the spawn the mobs are shown by, with the success line vanilla's own
-// command answers with — the line naming what stood up by the name the client
-// renders its kind with.
 func TestSummonSpawnsZombieWithFeedback(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SpawningTestConfig()
@@ -358,8 +280,6 @@ func TestSummonSpawnsZombieWithFeedback(t *testing.T) {
 
 	c.ChatCommand("summon minecraft:zombie ~ ~ ~3")
 
-	// The feedback and what the command did both ride the mailbox; the
-	// reading steps over to the feedback with everything else kept.
 	servertest.AwaitSummonFeedback(t, c, "minecraft:zombie", "entity.minecraft.zombie")
 
 	data := c.ExpectPlay(protocol.IDPlaySpawnEntity)
@@ -378,8 +298,6 @@ func TestSummonSpawnsZombieWithFeedback(t *testing.T) {
 	if len(mobs) != 1 {
 		t.Fatalf("%d mobs stand in the world after the summon, want the one", len(mobs))
 	}
-	// Where it stands now is not asked after: the spawn above pinned where
-	// it stood up, and a tick of its own may have walked it on since.
 	if mobs[0].Kind != "minecraft:zombie" {
 		t.Errorf("the summon stood up a %s, want a zombie", mobs[0].Kind)
 	}
@@ -387,10 +305,6 @@ func TestSummonSpawnsZombieWithFeedback(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSummonReadsNBTAndSpawns runs the summon with a compound tag after the
-// position, which the vanilla argument reads: the tag's shape is asked after
-// and its fields are set on the mob, and the summon stands it up all the
-// same, the success line naming it by its kind where the tag names no name.
 func TestSummonReadsNBTAndSpawns(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SpawningTestConfig()
@@ -408,10 +322,6 @@ func TestSummonReadsNBTAndSpawns(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSummonedItemsAreNamedByTheirStack summons item entities, whose success
-// line names them the way ItemEntity's name is its stack's: a block item by
-// the block's translation, and a tag carrying no stack at all by the air the
-// vanilla entity holds for its one tick, a success rather than a refusal.
 func TestSummonedItemsAreNamedByTheirStack(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SpawningTestConfig()
@@ -431,13 +341,6 @@ func TestSummonedItemsAreNamedByTheirStack(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSummonRefusedToNonOps runs the summon as a player who is no operator:
-// the tree they were sent carries no summon at all, so the word is an unknown
-// command to them the way it is to a vanilla client, and the server says so
-// the same way it says it about any word it does not know. The operator list
-// the test points the server at is an empty one, which is what takes the
-// floating default level away from everyone it does not name — which is
-// everyone.
 func TestSummonRefusedToNonOps(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SpawningTestConfig()
@@ -445,8 +348,6 @@ func TestSummonRefusedToNonOps(t *testing.T) {
 	c.Login("Nobody")
 	c.Configure()
 
-	// The command tree arrives during the join; read it out and check the
-	// summon is not in it before the rest of the join is read.
 	var nodes []servertest.TestCommandNode
 	sawCommands := false
 	for packetID, data := range c.Stream() {
@@ -483,43 +384,17 @@ func TestSummonRefusedToNonOps(t *testing.T) {
 	c.Disconnect()
 }
 
-// The creature pass tests. Every four hundredth game tick the persistent
-// categories join the monsters in the spawn walk, and the animals stand up
-// under their own cap of ten and their own rule: the grass block underfoot
-// and the undarkened light at the cell over eight — which the noon and the
-// midnight pass alike, the check being where the cell stands, not what hour
-// it is. The tests run them at noon, where no monster can appear, so the
-// herd the passes grow is all theirs.
-
-// creaturePasses bounds how many seeded creature passes a test throws at the
-// world: the pass runs once per call, and a flat grassland's noon leaves a
-// few hundred calls room to fill the cap over.
 const creaturePasses = 400
 
-// creatureTest is the creature pass's own fixture: the same flat world and
-// standing player the monster tests use, the loop stopped so the passes the
-// test runs by hand decide what the world grows. The flat ground the
-// generator fills is stone, which is ground no animal may stand up on — the
-// rule asks the grass block — so the fixture lays the grass meadow the
-// animals are rolled onto over the reach the passes walk, all of it the
-// plains biome the flat generator fills.
 func creatureTest(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := zombieTests(t, servertest.SpawningTestConfig())
 	srv.SetDayTime(noon)
-	// The simulation distance's chunks load behind the join; the grass is
-	// laid once they all stand, or the ones that came later stay stone and
-	// a slow machine's passes find no grass to roll on.
 	servertest.AwaitChunksSettled(t, srv)
 	layGrass(t, srv, -79, 79, -79, 79)
 	return srv, c
 }
 
-// layGrass sets the grass block over the surface of the stretch named, the
-// meadow the creature tests roll their spawns onto: the flat world's own
-// ground is stone, and the animal rule keeps every creature off it. Columns
-// the loaded reach does not cover are left alone, the pass never rolling in
-// a chunk it cannot see.
 func layGrass(t *testing.T, srv *server.Server, x0, x1, z0, z1 int32) {
 	t.Helper()
 	grass, ok := registry.FindState("minecraft:grass_block", nil)
@@ -533,10 +408,6 @@ func layGrass(t *testing.T, srv *server.Server, x0, x1, z0, z1 int32) {
 	}
 }
 
-// TestCreaturesSpawnOnlyOnGrass lays a stone floor over a stretch of the
-// field, runs the same passes, and expects the animals to have kept off it:
-// the block below a spawn must be the grass block the rule names, so every
-// spawn the passes managed is one on the grass the stone left alone.
 func TestCreaturesSpawnOnlyOnGrass(t *testing.T) {
 	t.Parallel()
 	srv, _ := creatureTest(t)
@@ -565,11 +436,6 @@ func TestCreaturesSpawnOnlyOnGrass(t *testing.T) {
 	}
 }
 
-// TestCreatureSpawnCapStopsSpawning runs the creature passes until the world
-// is full and then some: the creature category's cap is ten for the
-// seventeen by seventeen of chunks one player's reach covers, and the packs
-// are four strong, so the world settles a little over the cap the way the
-// monsters' does, and no later pass adds another.
 func TestCreatureSpawnCapStopsSpawning(t *testing.T) {
 	t.Parallel()
 	srv, _ := creatureTest(t)
@@ -589,8 +455,6 @@ func TestCreatureSpawnCapStopsSpawning(t *testing.T) {
 	}
 }
 
-// TestSpawnBodiesUsePlayerBox checks that a player's body is the box of their
-// pose and scale: a crawler's is 0.6 high, a scaled player's is scaled.
 func TestSpawnBodiesUsePlayerBox(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, servertest.SpawningTestConfig())
@@ -608,13 +472,3 @@ func TestSpawnBodiesUsePlayerBox(t *testing.T) {
 		}
 	}
 }
-
-// The water category tests. The two water categories the vanilla walk holds —
-// WATER_CREATURE, the squid's, and UNDERGROUND_WATER_CREATURE, the glow
-// squid's — are friendly but not persistent, so they join the walk on every
-// pass, each under its own cap of five and each with a rule of its own: the
-// squid's a band of water heights around the sea level, the glow squid's
-// water in the dark thirty-three and more under it. The tests run on the
-// seeded overworld: a superflat carries its own sea level of the world's
-// floor, a band no squid can reach the water of, while the seeded sea level
-// is the overworld's sixty-three.

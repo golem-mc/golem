@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Cat.mobInteract, Wolf.mobInteract, AbstractNautilus.mobInteract, TamableAnimal.feed
 func TestTameAnimalHealingUsesStackFood(t *testing.T) {
 	t.Parallel()
 	for _, animal := range []struct {
@@ -30,7 +29,6 @@ func TestTameAnimalHealingUsesStackFood(t *testing.T) {
 			srv.SpawnMob("minecraft:"+animal.kind, 2.5, 64, 0.5)
 			mob := c.ExpectMobSpawn(animal.entityType)
 			srv.SetMobOwner(mob.EntityID, protocol.OfflineUUID(name))
-			// A raised cap lets the cat receive all ten points of the patched cod.
 			c.ChatCommand("attribute @e[type=minecraft:" + animal.kind + ",limit=1] minecraft:max_health base set 40")
 			servertest.AwaitSystemChatSaying(t, c, "commands.attribute.base_value.set.success")
 			for _, patch := range []string{"default", "nutrition ten", "removed food", "zero nutrition"} {
@@ -68,7 +66,6 @@ func TestTameAnimalHealingUsesStackFood(t *testing.T) {
 	}
 }
 
-// vanilla: Fox.isConsumableFood, Fox.canHoldItem, Fox.aiStep
 func TestFoxFoodUsesStackComponents(t *testing.T) {
 	t.Parallel()
 	for _, patch := range []string{"default", "removed food", "removed consumable", "added food", "added food and consumable"} {

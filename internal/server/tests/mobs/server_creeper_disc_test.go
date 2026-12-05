@@ -9,15 +9,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// creeperShotBy kills a creeper at one health with an arrow the given kind of
-// mob owns, and returns the item names that lie where it died.
 func creeperShotBy(t *testing.T, srv *server.Server, shooterKind string) []string {
 	t.Helper()
 	return creeperShotThen(t, srv, shooterKind, 1, false)
 }
 
-// creeperShotThen shoots a creeper of the given health and, when kill is set,
-// /kills it after the arrow landed.
 func creeperShotThen(t *testing.T, srv *server.Server, shooterKind string, health float64, kill bool) []string {
 	t.Helper()
 	creeper := srv.SpawnMob("minecraft:creeper", 4.5, 65, 0.5)
@@ -58,8 +54,6 @@ func countDiscs(names []string) int {
 	return n
 }
 
-// TestCreeperShotBySkeletonDropsADisc pins the creeper's second loot pool,
-// which wants a skeleton-tagged attacker; a cow's arrow does not open it.
 func TestCreeperShotBySkeletonDropsADisc(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -73,8 +67,6 @@ func TestCreeperShotBySkeletonDropsADisc(t *testing.T) {
 	}
 }
 
-// flameScene stops the loop and returns the server a burning arrow is flown
-// against.
 func flameScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)

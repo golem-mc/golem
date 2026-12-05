@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: ServerEntity.sendChanges, ClientboundSetPassengersPacket
 func TestFixtureSeatPassengerLists(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Rider", servertest.OpsListing(t, "Rider"))
@@ -66,7 +65,6 @@ func TestFixtureSeatPassengerLists(t *testing.T) {
 			return
 		}
 		vehicle, riders := servertest.ReadPassengers(viewer, data)
-		// A mob rider's pairing also carries its mount's base list.
 		if len(riders) > 1 {
 			passengers[vehicle] = riders
 		}

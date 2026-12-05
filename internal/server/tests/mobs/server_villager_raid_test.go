@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BellBlockEntity.updateEntities, ReactToBell, LocateHidingPlace, SetHiddenState
 func TestABellMakesAVillagerHideWithoutOccupyingTheBed(t *testing.T) {
 	t.Parallel()
 	srv, c := villagerYard(t, func(s *server.Server) { servertest.FreezeUntilHeld(t, s) })

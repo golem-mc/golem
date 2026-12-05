@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: AbstractVillager.getOffers, ShowTradesToPlayer
 func TestAFreshLibrarianGeneratesOffersToDisplay(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "FreshCustomer", "minecraft:emerald", 1)
@@ -16,7 +15,6 @@ func TestAFreshLibrarianGeneratesOffersToDisplay(t *testing.T) {
 	srv.SetDayTime(2000)
 	id := srv.SpawnVillagerWithOffers("minecraft:librarian", 1, nil, 2.5, 64, 0.5)
 	awaitVillagerDisplay(t, srv, c, id, func(stack protocol.ItemStack) bool {
-		// Two of the three novice trades are drawn, so the bookshelf is optional.
 		return stack.Count == 1 && (stack.ItemID == servertest.MustItemID(t, "minecraft:bookshelf") ||
 			stack.ItemID == servertest.MustItemID(t, "minecraft:enchanted_book") && len(stack.StoredEnchantments) > 0)
 	})

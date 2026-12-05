@@ -15,7 +15,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: CatSpawner.spawnInHut, Cat.finalizeSpawn
 func TestAHutSpawnsAPersistentBlackCat(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -37,7 +36,6 @@ func TestAHutSpawnsAPersistentBlackCat(t *testing.T) {
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)
 
-	// Seed 1 rolls (-23, -19) from the player, inside the saved hut piece.
 	srv.CatSpawnerPass(1)
 	cat := c.ExpectMobSpawn(protocol.EntityTypeCat)
 	if x, y, z, ok := srv.MobPos(cat.EntityID); !ok || x != 1.5 || y != 64 || z != 5.5 {
@@ -60,8 +58,6 @@ func TestAHutSpawnsAPersistentBlackCat(t *testing.T) {
 	}
 }
 
-// plantHutChunk writes a minimal full chunk with a floor at y=63 and
-// imported structure records, before the server opens its region files.
 func plantHutChunk(t *testing.T, level string, pos world.ChunkPos, structures nbt.Compound) {
 	t.Helper()
 	root := nbt.Compound{

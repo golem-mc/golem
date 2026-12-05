@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: HoglinAi.initIdleActivity, BabyFollowAdult.create
 func TestABabyHoglinFollowsAnAdultHoglin(t *testing.T) {
 	t.Parallel()
 	_, srv := hoglinWorld(t)

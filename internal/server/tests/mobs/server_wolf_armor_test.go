@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The wolf's armor, anger, begging, prey and voices, black box, with the
-// loop held.
-
-// wolfSeen is what a client was told over some ticks about one wolf.
 type wolfSeen struct {
 	sounds   []string
 	statuses []uint8
@@ -23,7 +19,6 @@ type wolfSeen struct {
 	meta     []wolfMeta
 }
 
-// watchWolf runs n ticks and gathers what the client heard and saw of the wolf.
 func watchWolf(t *testing.T, c *servertest.Client, srv *server.Server, id int32, n int) wolfSeen {
 	t.Helper()
 	var seen wolfSeen
@@ -74,7 +69,6 @@ func (w wolfSeen) status(status uint8) bool {
 	return slices.Contains(w.statuses, status)
 }
 
-// ownedWolf is a still tame wolf of "Owner" beside the player.
 func ownedWolf(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := wolfScene(t, "Owner")
@@ -85,10 +79,6 @@ func ownedWolf(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	return srv, c, id
 }
 
-// TestTheOwnerDressesATameWolfInArmor: the owner's wolf armor goes on a grown
-// wolf with a bare body, is spent, sounds and is told in the body slot; a
-// second one, a stranger's and a pup's are refused.
-// vanilla: Wolf.mobInteract
 func TestTheOwnerDressesATameWolfInArmor(t *testing.T) {
 	t.Parallel()
 	srv, c, id := ownedWolf(t)
@@ -121,11 +111,6 @@ func TestTheOwnerDressesATameWolfInArmor(t *testing.T) {
 	}
 }
 
-// TestWolfArmorSoaksBlowsAndCracks: a blow wears the armor by its damage
-// rounded up and leaves the health; crossing a cracking threshold plays the
-// crack sound with scute particles; a type that bypasses the armor wounds the
-// wolf, and the armor's hurt sound is the armor's.
-// vanilla: Wolf.actuallyHurt, Crackiness.WOLF_ARMOR
 func TestWolfArmorSoaksBlowsAndCracks(t *testing.T) {
 	t.Parallel()
 	srv, c, id := ownedWolf(t)
@@ -145,7 +130,6 @@ func TestWolfArmorSoaksBlowsAndCracks(t *testing.T) {
 	if _, hurt, _ := srv.WolfVoice(id); hurt != "minecraft:item.wolf_armor.damage" {
 		t.Errorf("armor hurt sound = %q", hurt)
 	}
-	// 64 durability: more than 5% worn crosses the first crack.
 	srv.HurtMobByWorld(id, 1, "minecraft:cactus")
 	seen := watchWolf(t, c, srv, id, 25)
 	if !seen.heard("minecraft:item.wolf_armor.crack") || !seen.particle {
@@ -163,9 +147,6 @@ func TestWolfArmorSoaksBlowsAndCracks(t *testing.T) {
 	}
 }
 
-// TestWolfArmorBreaksAtItsLimit: the blow that wears it through removes it,
-// tells the body break and plays the break sound.
-// vanilla: LivingEntity.onEquippedItemBroken
 func TestWolfArmorBreaksAtItsLimit(t *testing.T) {
 	t.Parallel()
 	srv, c, id := ownedWolf(t)
@@ -180,10 +161,6 @@ func TestWolfArmorBreaksAtItsLimit(t *testing.T) {
 	}
 }
 
-// TestAHurtWildWolfStaysAngryAndRefusesBones: a blow starts the 20 to 39
-// second anger, which runs down a tick at a time; a bone on an angry wild
-// wolf is neither spent nor a taming roll.
-// vanilla: NeutralMob.updatePersistentAnger, Wolf.mobInteract
 func TestAHurtWildWolfStaysAngryAndRefusesBones(t *testing.T) {
 	t.Parallel()
 	srv, c := wolfScene(t, "Owner")
@@ -218,9 +195,6 @@ func TestAHurtWildWolfStaysAngryAndRefusesBones(t *testing.T) {
 	}
 }
 
-// TestAWildWolfHuntsSheepButATameOneDoesNot: the wild wolf turns on a sheep
-// in reach; the tame one leaves it be.
-// vanilla: Wolf.registerGoals, NonTameRandomTargetGoal
 func TestAWildWolfHuntsSheepButATameOneDoesNot(t *testing.T) {
 	t.Parallel()
 	for _, tame := range []bool{false, true} {
@@ -242,10 +216,6 @@ func TestAWildWolfHuntsSheepButATameOneDoesNot(t *testing.T) {
 	}
 }
 
-// TestAnAngryWolfTargetsThePlayerItIsAngryAt: under universal_anger a wolf
-// angered with no named target turns on the nearby player; without the rule
-// it leaves them be.
-// vanilla: Wolf.registerGoals, NearestAttackableTargetGoal
 func TestAnAngryWolfTargetsThePlayerItIsAngryAt(t *testing.T) {
 	t.Parallel()
 	for _, universal := range []bool{false, true} {

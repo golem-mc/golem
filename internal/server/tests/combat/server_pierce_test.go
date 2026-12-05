@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestAPiercingArrowFliesOnThroughAnArmorStand checks a stand the arrow
-// breaks does not use the arrow up when it has a pierce level, which a plain
-// arrow's does.
-// vanilla: AbstractArrow.onHitEntity
 func TestAPiercingArrowFliesOnThroughAnArmorStand(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -36,9 +32,6 @@ func TestAPiercingArrowFliesOnThroughAnArmorStand(t *testing.T) {
 	}
 }
 
-// TestAPiercingArrowIsNotBlockedByAShield checks the raised shield lets a
-// pierce level through.
-// vanilla: LivingEntity.applyItemBlocking
 func TestAPiercingArrowIsNotBlockedByAShield(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())

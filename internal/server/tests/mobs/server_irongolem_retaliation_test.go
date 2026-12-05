@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: IronGolem.registerGoals/canAttack, HurtByTargetGoal
 func TestAnIronGolemRetaliatesAgainstItsSurvivalAttacker(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
@@ -58,7 +57,6 @@ func TestAnIronGolemRetaliatesAgainstItsSurvivalAttacker(t *testing.T) {
 			}
 
 			if !tc.retaliates {
-				// Check each tick so a briefly selected target cannot go unnoticed.
 				for range 60 {
 					servertest.RunTicks(t, srv, 1)
 					if got := srv.MobTargetID(id); got != 0 {
@@ -71,8 +69,6 @@ func TestAnIronGolemRetaliatesAgainstItsSurvivalAttacker(t *testing.T) {
 				return
 			}
 
-			// Retreat while ticks are held: a stationary melee swing cannot pass
-			// the pursuit assertion, and knockback cannot move the golem toward us.
 			c.MoveToGround(-5.5, 64, 0.5, true)
 			c.Settle()
 			servertest.UntilTicks(t, srv, 20, "the golem to target its attacker", func() bool {

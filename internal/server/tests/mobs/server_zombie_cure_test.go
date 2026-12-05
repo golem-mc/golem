@@ -50,7 +50,6 @@ func TestAWeakZombieVillagerEatsAnAppleAndCuresWithItsTrades(t *testing.T) {
 	if !curing {
 		t.Fatal("the client was not told the zombie villager is curing")
 	}
-	// Shorten the saved countdown; the rest of the conversion uses the real tick path.
 	c.ChatCommand(`data merge entity @e[type=minecraft:zombie_villager,limit=1] {ConversionTime:2}`)
 	c.Settle()
 	servertest.RunTicks(t, srv, 2)

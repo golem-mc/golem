@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// Piglins anger at a player who opens a guarded container in their sight or
-// breaks a guarded block.
-// vanilla: PiglinAi.angerNearbyPiglins
-
 func openChestBeside(t *testing.T, c *servertest.Client, srv *server.Server) {
 	t.Helper()
 	c.ChatCommand("setblock 3 64 0 minecraft:chest")
@@ -31,8 +27,6 @@ func TestAPiglinAngersAtAPlayerOpeningAChestInItsSight(t *testing.T) {
 	}
 }
 
-// gearedPlayers puts golden boots on each named player so that no piglin
-// hunts them unprovoked.
 func gearedPlayers(c *servertest.Client, names ...string) {
 	for _, n := range names {
 		c.ChatCommand("item replace entity " + n + " armor.feet with minecraft:golden_boots")

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestADeathOffALadderNamesTheLadder climbs a ladder and falls from it onto
-// the ground: the fall is worded "fell off a ladder", not the generic fall.
-// vanilla: FallLocation.getCurrentFallLocation, CombatTracker.getFallMessage
 func TestADeathOffALadderNamesTheLadder(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.CombatTestConfig(), "Climber")
@@ -32,9 +29,6 @@ func TestADeathOffALadderNamesTheLadder(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestAShortFallDeathIsHittingTheGround dies of a 4.5 block fall, which no
-// knock-off entry words: the message is "hit the ground too hard".
-// vanilla: CombatTracker.getDeathMessage
 func TestAShortFallDeathIsHittingTheGround(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.CombatTestConfig(), "Faller")

@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Hoglin.ageBoundaryReached, Zoglin.setBaby, Goat.ageBoundaryReached
 func TestAgeSetsMobAttackDamageBase(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
@@ -32,7 +31,6 @@ func TestAgeSetsMobAttackDamageBase(t *testing.T) {
 		checkBase("adult_"+tc.kind, tc.adultBase)
 	}
 
-	// LivingEntity reads the saved base and modifiers before AgeableMob sets Age.
 	c.ChatCommand(`summon hoglin 7 64 5 {Age:-2,NoAI:1b,Tags:[growing],attributes:[{id:"minecraft:attack_damage",base:10d,modifiers:[{id:"test:bonus",amount:2d,operation:"add_value"}]}]}`)
 	checkBase("growing", "0.5")
 	const growing = "@e[tag=growing,limit=1]"
@@ -54,7 +52,6 @@ func TestAgeSetsMobAttackDamageBase(t *testing.T) {
 	}
 }
 
-// vanilla: HoglinBase.hurtAndThrowTarget
 func TestBabyHoglinDealsItsEditedAttackDamage(t *testing.T) {
 	t.Parallel()
 	c, _, srv := hoglinWorld2(t)

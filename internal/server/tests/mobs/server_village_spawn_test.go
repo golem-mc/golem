@@ -9,8 +9,6 @@ import (
 )
 
 func TestGeneratedVillageMobsWakeAndSendVillagerData(t *testing.T) {
-	// Save one real village-centre chunk before a server can wake its entities;
-	// the surrounding view uses the harness's flat terrain to keep generation cheap.
 	dir := t.TempDir()
 	w, err := world.NewWorld(dir, world.NewOverworldGenerator(0))
 	if err != nil {

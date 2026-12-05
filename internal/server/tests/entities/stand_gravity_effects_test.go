@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: LivingEntity.getEffectiveGravity, LivingEntity.travelInAir
 func TestStandAndMannequinGravityEffects(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, mannequinConfig(), "Watcher")
@@ -38,7 +37,6 @@ func TestStandAndMannequinGravityEffects(t *testing.T) {
 		maxStepFall     float64
 	}{
 		{"levitation", "effect give %s levitation 10 0", 0.699, 0.01, true, 0},
-		// The vanilla playtest measured a 1.656-block drop in 20 ticks.
 		{"slow_falling", "effect give %s slow_falling 10 0", -1.656, 0.01, true, 0.2},
 		{"zero_gravity", "attribute %s minecraft:gravity base set 0", 0, 0, false, 0},
 	}
@@ -70,7 +68,6 @@ func TestStandAndMannequinGravityEffects(t *testing.T) {
 					t.Errorf("vertical displacement in 20 ticks = %v, want %v ± %v", got, tc.rise, tc.tolerance)
 				}
 				if tc.checkFall {
-					// Travel can bank only the current tick's descent after the reset.
 					if got := read(t, target, "fall_distance"); got < 0 || got > tc.maxStepFall {
 						t.Errorf("fall distance = %v, want 0 through %v", got, tc.maxStepFall)
 					}

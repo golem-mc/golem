@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: AbstractSkeleton.registerGoals
 func TestASkeletonFleesAWolf(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -21,7 +20,6 @@ func TestASkeletonFleesAWolf(t *testing.T) {
 	srv.SetDayTime(6000)
 	stone := registry.MustState("minecraft:stone", nil)
 	air := registry.MustState("minecraft:air", nil)
-	// Keep the entire escape path shaded, with room to run beyond six blocks.
 	for x := int32(0); x <= 31; x++ {
 		for z := int32(0); z <= 31; z++ {
 			srv.SetBlock(x, 63, z, stone)
@@ -48,7 +46,6 @@ func TestASkeletonFleesAWolf(t *testing.T) {
 	})
 }
 
-// vanilla: AbstractSkeleton.registerGoals, AvoidEntityGoal.canUse
 func TestASkeletonFleesAWolfInADenseHerd(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -61,7 +58,6 @@ func TestASkeletonFleesAWolfInADenseHerd(t *testing.T) {
 	srv.SetSpawning(false)
 	srv.SetDayTime(18000)
 
-	// Use enough mobs for the spatial query, with room beside them to flee.
 	for i := range 65 {
 		cow := srv.SpawnMob("minecraft:cow", float64(i%13)+0.5, 64, float64(i/13)+5.5)
 		if !srv.SetMobNoAI(cow) {

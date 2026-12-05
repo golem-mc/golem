@@ -77,7 +77,6 @@ func TestWardenSniffingSendsPoseAndClientAnger(t *testing.T) {
 	srv.SetSpawning(false)
 	srv.SetDifficulty(2)
 	pos := srv.PlayerPosition("Sniffed")
-	// A wall excludes sight; sniffing still finds the player within six blocks.
 	stone := servertest.MustState(t, "minecraft:stone", nil)
 	for y := int32(pos.Y); y < int32(pos.Y)+4; y++ {
 		srv.SetBlock(int32(pos.X)+2, y, int32(pos.Z), stone)
@@ -259,7 +258,6 @@ func TestWardenSonicBoomHurtsAndPushesAnArmouredMob(t *testing.T) {
 	if hp, ok := srv.MobHealth(target); !ok || hp != 90 {
 		t.Fatalf("armoured golem health = %v, present %v", hp, ok)
 	}
-	// The ray's 1.25 horizontal push adds to half-resisted default knockback.
 	vx, _, _, ok := srv.MobVelocity(target)
 	if !ok || math.Abs(vx+1.45) > 0.02 {
 		t.Fatalf("half-resistant sonic vx = %v, present %v", vx, ok)
@@ -268,7 +266,6 @@ func TestWardenSonicBoomHurtsAndPushesAnArmouredMob(t *testing.T) {
 
 func summonCagedAngryWarden(t *testing.T, srv *server.Server, c *servertest.Client, suspect uuid.UUID) int32 {
 	t.Helper()
-	// Confine the warden so its pursuit cannot turn into a melee attack.
 	stone := servertest.MustState(t, "minecraft:stone", nil)
 	for x := int32(7); x <= 9; x++ {
 		for z := int32(-1); z <= 1; z++ {
@@ -309,7 +306,6 @@ func TestWardenHearsALivingMobSource(t *testing.T) {
 			srv.SetMobHealth(horse, 1)
 			source, _ := srv.MobUUID(horse)
 			if relay {
-				// The horse is outside 16 blocks; only the sensor can reach the warden.
 				srv.SetBlock(int32(pos.X)+8, int32(pos.Y), int32(pos.Z), registry.BlockSculkSensor.DefaultState())
 			}
 			srv.GiveSlot("MobListener", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:wheat"), Count: 1})
@@ -345,7 +341,6 @@ func TestWardenAngersAtAThrowersShoot(t *testing.T) {
 	id := srv.SpawnMob("minecraft:warden", pos.X+10, pos.Y, pos.Z)
 	kind, _ := registry.EntityTypeID("minecraft:warden")
 	c.AwaitSpawn(kind)
-	// Yaw 90 faces -X, away from the warden.
 	c.MoveTo(pos.X, pos.Y, pos.Z, 90, 0)
 	srv.GiveSlot("Thrower", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:snowball"), Count: 1})
 	c.Settle()

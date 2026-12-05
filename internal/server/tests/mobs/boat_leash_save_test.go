@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// boatTiedToThePlayer stands a boat beside the joined player and ties it to
-// them with the one lead given, leaving the hand empty.
 func boatTiedToThePlayer(t *testing.T, srv *server.Server, c *servertest.Client) int32 {
 	t.Helper()
 	boatID := srv.SpawnBoat(5.5, 64, 7.5, "minecraft:oak_boat")
@@ -26,15 +24,11 @@ func boatTiedToThePlayer(t *testing.T, srv *server.Server, c *servertest.Client)
 	return boatID
 }
 
-// boatOnAKnot ties a boat to the player and moves it onto a knot on a fence
-// at (6, 64, 5), leaving the hand empty.
 func boatOnAKnot(t *testing.T, srv *server.Server, c *servertest.Client) (int32, servertest.SpawnedKnot) {
 	t.Helper()
 	c.ChatCommand("setblock 6 64 5 minecraft:oak_fence")
 	c.Settle()
 	boatID := boatTiedToThePlayer(t, srv, c)
-	// The use on the fence moves the boat onto a knot there.
-	// vanilla: LeadItem.bindPlayerMobs
 	c.UseBlock(6, 64, 5)
 	knot := c.ExpectKnotSpawn()
 	if attached, holding := c.ExpectLinkPacket(); attached != boatID || holding != knot.EntityID {
@@ -44,9 +38,6 @@ func boatOnAKnot(t *testing.T, srv *server.Server, c *servertest.Client) (int32,
 	return boatID, knot
 }
 
-// TestShearsOnAKnotCutABoatsLead uses shears on a knot holding a boat: the
-// lead is cut and dropped, and the emptied knot comes down.
-// vanilla: LeashFenceKnotEntity.interact, Entity.shearOffAllLeashConnections
 func TestShearsOnAKnotCutABoatsLead(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))

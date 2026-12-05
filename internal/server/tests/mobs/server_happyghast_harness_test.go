@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// harnessScene is a still grown happy ghast beside a survival player holding
-// item.
 func harnessScene(t *testing.T, item string) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := wolfScene(t, "Rider")
@@ -28,10 +26,6 @@ func bodyItem(srv *server.Server, id int32) string {
 	return name
 }
 
-// TestAHarnessGoesOnAGrownHappyGhastAndShearsTakeItOff: a held harness goes
-// in the bare body slot, spent and heard, and watchers see it; shears take it
-// off again, dropping it and wearing by one.
-// vanilla: Equippable.equipOnTarget, Mob.attemptToShearEquipment
 func TestAHarnessGoesOnAGrownHappyGhastAndShearsTakeItOff(t *testing.T) {
 	t.Parallel()
 	srv, c, id := harnessScene(t, "minecraft:blue_harness")
@@ -71,9 +65,6 @@ func TestAHarnessGoesOnAGrownHappyGhastAndShearsTakeItOff(t *testing.T) {
 	}
 }
 
-// TestAGhastlingRefusesAHarness: the body slot is a grown happy ghast's
-// alone, so a harness on a ghastling is neither worn nor spent.
-// vanilla: HappyGhast.canUseSlot, HappyGhast.mobInteract
 func TestAGhastlingRefusesAHarness(t *testing.T) {
 	t.Parallel()
 	srv, c, id := harnessScene(t, "minecraft:blue_harness")

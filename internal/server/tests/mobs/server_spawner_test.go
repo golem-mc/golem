@@ -11,14 +11,6 @@ import (
 	server "github.com/golem-mc/golem/internal/server"
 )
 
-// The spawner block tests: a spawner set by /setblock with its SpawnData,
-// the player standing where the join puts them at (0.5, 64, 0.5) on the
-// flat world's surface, the clock at midnight so the surface is dark enough
-// for a monster, and the block entity pass run by hand with the main loop
-// stopped, so only the spawner stands mobs up.
-
-// spawnerTests joins an operator, runs the command with the loop still
-// running, and stops the loop once the spawner's data has gone out.
 func spawnerTests(t *testing.T, command string, before ...string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -39,9 +31,6 @@ func spawnerTests(t *testing.T, command string, before ...string) (*server.Serve
 	return srv, c
 }
 
-// zombiesAround lists the zombies the server holds, failing for any that
-// stands outside the spawner at (4, 64, 4)'s spawn range of 4: the centred
-// spread on x and z, and the block below, level or above on y.
 func zombiesAround(t *testing.T, srv *server.Server) int {
 	t.Helper()
 	n := 0
@@ -58,10 +47,6 @@ func zombiesAround(t *testing.T, srv *server.Server) int {
 	return n
 }
 
-// TestSpawnerSpawnsItsMobUpToTheCap sets a zombie spawner with short delays
-// beside the player and runs its ticks: zombies come, all within the spawn
-// range, and the count stops at the six MaxNearbyEntities defaults to.
-// vanilla: BaseSpawner.serverTick
 func TestSpawnerSpawnsItsMobUpToTheCap(t *testing.T) {
 	t.Parallel()
 	srv, c := spawnerTests(t,
@@ -78,10 +63,6 @@ func TestSpawnerSpawnsItsMobUpToTheCap(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSpawnerCustomSpawnRulesReplaceTheDarknessCheck sets a zombie spawner at
-// noon: with custom_spawn_rules allowing every light level zombies come; with
-// none the monster darkness check keeps them away.
-// vanilla: BaseSpawner.serverTick
 func TestSpawnerCustomSpawnRulesReplaceTheDarknessCheck(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -111,10 +92,6 @@ func TestSpawnerCustomSpawnRulesReplaceTheDarknessCheck(t *testing.T) {
 	}
 }
 
-// TestSpawnerIdlesWithoutAPlayerOrTheRule checks the two gates on the tick:
-// a required player range the player stands outside, and the
-// spawner_blocks_work game rule off.
-// vanilla: BaseSpawner.isNearPlayer, ServerLevel.isSpawnerBlockEnabled
 func TestSpawnerIdlesWithoutAPlayerOrTheRule(t *testing.T) {
 	t.Parallel()
 	t.Run("out of range", func(t *testing.T) {
@@ -144,9 +121,6 @@ func TestSpawnerIdlesWithoutAPlayerOrTheRule(t *testing.T) {
 	})
 }
 
-// TestSpawnerIdlesForSpectatorsAndPeaceful checks that a spectator alone
-// does not wake a spawner and that peaceful difficulty refuses a zombie.
-// vanilla: EntityGetter.hasNearbyAlivePlayer, Monster.checkMonsterSpawnRules
 func TestSpawnerIdlesForSpectatorsAndPeaceful(t *testing.T) {
 	t.Parallel()
 	for _, prep := range []string{"gamemode spectator", "difficulty peaceful"} {
@@ -165,11 +139,6 @@ func TestSpawnerIdlesForSpectatorsAndPeaceful(t *testing.T) {
 	}
 }
 
-// TestSpawnerDelayRollHonorsEmptyPotentials ticks a pig spawner whose delay
-// is spent: the delay event always goes out, and the next spawn data is
-// re-sent only when the potentials list has an entry to roll. An explicit
-// empty list rolls nothing; an omitted one defaults to a single entry.
-// vanilla: BaseSpawner.delay, BaseSpawner.load
 func TestSpawnerDelayRollHonorsEmptyPotentials(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

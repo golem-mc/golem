@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A display stays shown while a player walks inside one section, even past
-// its tracking range, and is removed within two ticks of the step into the
-// next section.
-// vanilla: ChunkMap.tick (movedPlayers)
 func TestDisplayRangeIsRecheckedWhenTheWalkerChangesSection(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.HostileTestConfig(), "Walker")
@@ -30,12 +26,10 @@ func TestDisplayRangeIsRecheckedWhenTheWalkerChangesSection(t *testing.T) {
 		c.MoveTo(x, float64(world.GroundLevel), 0.5, 0, 0)
 		c.ReadTicks(srv, 1, count)
 	}
-	// 64 is the last block inside the range: the walk enters x section 4 there.
 	for x := 1.0; x <= 64; x += 3 {
 		step(x)
 	}
 	step(64)
-	// Past the range edge, inside the same section.
 	for x := 65.0; x < 80; x += 3 {
 		step(x)
 		if removals != 0 {

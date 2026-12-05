@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestTheKillerBunnyIsNamedAndBites: the rabbit variant 99 is named
-// "Killer Bunny" unless it has a name, does not flee, and its bite plays the
-// hostile-category attack sound.
 func TestTheKillerBunnyIsNamedAndBites(t *testing.T) {
 	t.Parallel()
 	const name = "Hunter"

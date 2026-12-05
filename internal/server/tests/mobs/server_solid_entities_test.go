@@ -60,8 +60,6 @@ func TestFallingBodiesLandOnAParkedHappyGhast(t *testing.T) {
 	srv.SetDayTime(18000)
 	c.ChatCommand("summon minecraft:happy_ghast 5.5 64 5.5 {NoAI:1b}")
 	c.Settle()
-	// Arm its still timeout, then leave orb attraction range. The timeout
-	// does not count down during the ghast's first sixty ticks.
 	c.MoveToGround(4.5, 68, 5.5, true)
 	c.Settle()
 	servertest.RunTicks(t, srv, 1)

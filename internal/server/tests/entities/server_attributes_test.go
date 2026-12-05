@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// What equipment does to a player's attributes, and what the clients are
-// told of it: the armour bar and the attack-cooldown indicator are drawn
-// from the attributes the server sends with Update Attributes.
-
 func hasModifier(e servertest.AttrEntry, id string) bool {
 	for _, m := range e.Modifiers {
 		if m.Id == id {
@@ -24,10 +20,6 @@ func hasModifier(e servertest.AttrEntry, id string) bool {
 	return false
 }
 
-// TestWearingAChestplateSendsTheArmour checks the armour bar's source: an
-// iron chestplate put on reaches the wearer, and everyone who can see them,
-// as the armor attribute's chestplate modifier of six; taken off, the
-// attribute comes back with no modifier at all.
 func TestWearingAChestplateSendsTheArmour(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -60,10 +52,6 @@ func TestWearingAChestplateSendsTheArmour(t *testing.T) {
 	}
 }
 
-// TestHoldingASwordSetsTheAttackSpeed checks what the attack-cooldown
-// indicator is drawn from: a diamond sword in hand puts its attack speed
-// modifier on the attribute the client is sent, its attack damage staying
-// on the server, and putting it away takes the modifier back off.
 func TestHoldingASwordSetsTheAttackSpeed(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -90,12 +78,6 @@ func TestHoldingASwordSetsTheAttackSpeed(t *testing.T) {
 	}
 }
 
-// TestEnchantedGearPutsItsAttributeModifiersOn checks the attributes the
-// client reads its movement and dig prediction from: each enchantment's
-// data-file modifier follows the piece carrying it under the file's own
-// id over the slot, reaches the wearer and everyone watching them, and
-// comes off with the piece.
-// vanilla: LivingEntity.collectEquipmentChanges, EnchantmentHelper.forEachModifier
 func TestEnchantedGearPutsItsAttributeModifiersOn(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -110,7 +92,6 @@ func TestEnchantedGearPutsItsAttributeModifiersOn(t *testing.T) {
 	watcher.ExpectPlayerAdded("Wearer")
 	clients := []*servertest.Client{wearer, watcher}
 
-	// Depth Strider III: three thirds of water movement efficiency.
 	srv.GiveSlot("Wearer", player.ArmorSlot+3, servertest.EnchantedStack(t, "minecraft:iron_boots", "minecraft:depth_strider", 3))
 	striding := func(e servertest.AttrEntry) bool { return hasModifier(e, "minecraft:enchantment.depth_strider/feet") }
 	for _, c := range clients {
@@ -121,9 +102,6 @@ func TestEnchantedGearPutsItsAttributeModifiersOn(t *testing.T) {
 		}
 	}
 
-	// Swift Sneak III: three fifteens over the three tenths the attribute
-	// starts at, in the float the vanilla calculation runs in - which
-	// rounds above the float32 nearest to 0.45.
 	srv.GiveSlot("Wearer", player.ArmorSlot+2, servertest.EnchantedStack(t, "minecraft:iron_leggings", "minecraft:swift_sneak", 3))
 	sneaking := func(e servertest.AttrEntry) bool { return hasModifier(e, "minecraft:enchantment.swift_sneak/legs") }
 	for _, c := range clients {
@@ -134,7 +112,6 @@ func TestEnchantedGearPutsItsAttributeModifiersOn(t *testing.T) {
 		}
 	}
 
-	// Efficiency V: the level squared plus one of mining efficiency.
 	srv.GiveSlot("Wearer", player.HotbarSlot, servertest.EnchantedStack(t, "minecraft:diamond_pickaxe", "minecraft:efficiency", 5))
 	digging := func(e servertest.AttrEntry) bool { return hasModifier(e, "minecraft:enchantment.efficiency/mainhand") }
 	for _, c := range clients {
@@ -168,12 +145,6 @@ func TestEnchantedGearPutsItsAttributeModifiersOn(t *testing.T) {
 	}
 }
 
-// TestEffectModifiersReachTheAttributes checks the effect attribute table
-// past the movement speed: Luck a point and Unluck one off the luck
-// attribute, absorption its four a level on max_absorption, and haste and
-// mining fatigue their tenth on attack_speed, all as attributes the client
-// reads off Update Attributes.
-// vanilla: MobEffects.LUCK, UNLUCK, ABSORPTION, HASTE, MINING_FATIGUE
 func TestEffectModifiersReachTheAttributes(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Lucky")
@@ -221,11 +192,6 @@ func TestEffectModifiersReachTheAttributes(t *testing.T) {
 	}
 }
 
-// TestHealthBoostRaisesTheMaxHealthTheClientDraws checks the attribute the
-// hearts bar is drawn from: Health Boost I puts its four a level on
-// max_health as an add_value modifier beside the twenty base, and the
-// modifier comes off again when the effect runs out.
-// vanilla: MobEffects.HEALTH_BOOST, LivingEntity.onEffectsRemoved
 func TestHealthBoostRaisesTheMaxHealthTheClientDraws(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Boosted")
@@ -243,8 +209,6 @@ func TestHealthBoostRaisesTheMaxHealthTheClientDraws(t *testing.T) {
 		t.Errorf("max health under Health Boost I = %+v, want the twenty base and %+v", e, want)
 	}
 
-	// Twenty ticks after the effect was given, the one whose countdown
-	// reaches zero removes it and the modifier with it.
 	for range 19 {
 		srv.TickSurvival()
 	}

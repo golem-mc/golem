@@ -68,7 +68,6 @@ func expectProtected(t *testing.T, srv *server.Server, kind string) {
 	}
 }
 
-// vanilla: Entity.load, Entity.saveWithoutId, Entity.isInvulnerableToBase
 func TestInvulnerableSavedKindsRefuseDamageCommands(t *testing.T) {
 	for _, kind := range invulnerableKinds {
 		t.Run(kind, func(t *testing.T) {
@@ -81,7 +80,6 @@ func TestInvulnerableSavedKindsRefuseDamageCommands(t *testing.T) {
 			expectProtected(t, srv, kind)
 			c.ChatCommand("damage " + target + " 100 minecraft:out_of_world")
 			c.Settle()
-			// A non-explosion hurt pops a filled frame before breaking the frame.
 			if kind == "item_frame" || kind == "glow_item_frame" {
 				if _, ok := protectedTag(t, srv, kind)["Item"]; ok {
 					t.Fatal("bypassing damage did not pop the item")
@@ -97,10 +95,8 @@ func TestInvulnerableSavedKindsRefuseDamageCommands(t *testing.T) {
 	}
 }
 
-// vanilla: VehicleEntity.hurtServer, ItemFrame.hurtServer
 func TestInvulnerableSavedKindsRefuseSurvivalAttacksAndArrows(t *testing.T) {
 	for _, kind := range invulnerableKinds {
-		// ItemEntity is not pickable.
 		if kind == "item" {
 			continue
 		}
@@ -112,7 +108,6 @@ func TestInvulnerableSavedKindsRefuseSurvivalAttacksAndArrows(t *testing.T) {
 			}
 			c.Settle()
 			expectProtected(t, srv, kind)
-			// The shaft crosses the box clear of the player and reaches the wall.
 			srv.ShootArrow(4.5, 64.4, 3.5, 0, 0, 3)
 			servertest.RunTicks(t, srv, 5)
 			expectProtected(t, srv, kind)

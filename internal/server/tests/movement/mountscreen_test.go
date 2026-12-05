@@ -9,19 +9,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mount screen: a sneaking click on a tame horse, donkey or mule, or the
-// inventory key while riding one, opens it over the mount's own saddle,
-// armour and chest.
-// vanilla: AbstractHorse.openCustomInventoryScreen, HorseInventoryMenu
-
-// The wire numbers of the saddle's and the body's equipment slots.
-// vanilla: EquipmentSlot.SADDLE, EquipmentSlot.BODY
 const (
 	saddleWireSlot = 7
 	bodyWireSlot   = 6
 )
 
-// sneakClick is a main-hand click on the entity with the sneak key held.
 func sneakClick(c *servertest.Client, id int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayInteractIn, func(b *protocol.Buffer) {
@@ -32,8 +24,6 @@ func sneakClick(c *servertest.Client, id int32) {
 	})
 }
 
-// openMountScreen reads the Mount Screen Open for the entity and the window
-// content behind it, and returns the window, its chest columns and slots.
 func openMountScreen(t *testing.T, c *servertest.Client, id int32) (*servertest.WindowedClient, int32, []protocol.ItemStack) {
 	t.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlayMountScreenOpen))
@@ -57,8 +47,6 @@ func stackOf(t *testing.T, name string, count int32) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: id, Count: count}
 }
 
-// wornAfterTick runs a mob tick and returns what the mob's equipment packets
-// told for the wire slot.
 func wornAfterTick(t *testing.T, c *servertest.Client, tick func(), id int32, slot uint8) protocol.ItemStack {
 	t.Helper()
 	var got protocol.ItemStack
@@ -87,8 +75,6 @@ func wornAfterTick(t *testing.T, c *servertest.Client, tick func(), id int32, sl
 	return got
 }
 
-// TestSneakClickingAChestedDonkeyOpensItsChest: the screen has the chest's
-// five columns, shows what the donkey carries, and a click takes it out.
 func TestSneakClickingAChestedDonkeyOpensItsChest(t *testing.T) {
 	t.Parallel()
 	rider, id, _ := equineSummon(t, "minecraft:donkey",
@@ -110,8 +96,6 @@ func TestSneakClickingAChestedDonkeyOpensItsChest(t *testing.T) {
 	w.ExpectClickResult(map[int16]protocol.ItemStack{2: {}}, stone)
 }
 
-// TestASaddlePutInTheMountScreenSaddlesTheHorse: the screen's saddle slot is
-// the horse's own, so a saddle placed there is worn and told.
 func TestASaddlePutInTheMountScreenSaddlesTheHorse(t *testing.T) {
 	t.Parallel()
 	rider, horse, srv := horseSummon(t, "{Tame:1b}")
@@ -133,9 +117,6 @@ func TestASaddlePutInTheMountScreenSaddlesTheHorse(t *testing.T) {
 	}
 }
 
-// TestTheInventoryKeyOpensTheRiddenHorsesScreen: the rider's inventory key
-// opens the horse's screen, not their own.
-// vanilla: ServerGamePacketListenerImpl.handlePlayerCommand
 func TestTheInventoryKeyOpensTheRiddenHorsesScreen(t *testing.T) {
 	t.Parallel()
 	rider, horse, _ := horseSummon(t, "{Tame:1b}")
@@ -149,7 +130,6 @@ func TestTheInventoryKeyOpensTheRiddenHorsesScreen(t *testing.T) {
 	openMountScreen(t, rider, horse.entityID)
 }
 
-// vanilla: AbstractHorse.openCustomInventoryScreen
 func TestABystanderCannotOpenAMountWithPassengers(t *testing.T) {
 	t.Parallel()
 	rider, id, srv := equineSummon(t, "minecraft:horse", `{Tame:1b,Passengers:[{id:"minecraft:pig"}]}`)
@@ -164,9 +144,6 @@ func TestABystanderCannotOpenAMountWithPassengers(t *testing.T) {
 	})
 }
 
-// TestHorseArmourGoesOnByClick: a tame horse takes the clicked armour into
-// its body slot; a donkey does not wear it.
-// vanilla: AbstractHorse.mobInteract's equipBodyArmor
 func TestHorseArmourGoesOnByClick(t *testing.T) {
 	t.Parallel()
 	rider, horse, srv := horseSummon(t, "{Tame:1b}")
@@ -191,9 +168,6 @@ func TestHorseArmourGoesOnByClick(t *testing.T) {
 	}
 }
 
-// TestTheMountScreenClosesWhenTheMountDies: the open screen goes once the
-// horse is gone.
-// vanilla: AbstractMountInventoryMenu.stillValid
 func TestTheMountScreenClosesWhenTheMountDies(t *testing.T) {
 	t.Parallel()
 	rider, id, srv := equineSummon(t, "minecraft:donkey", `{Tame:1b,ChestedHorse:1b}`)

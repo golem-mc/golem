@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// soundsSeen reads n ticks of c's stream and returns the registry IDs of the
-// sound effects and the world events the server sent.
 func soundsSeen(c *servertest.Client, srv *server.Server, n int) (sounds map[int32]bool, events map[int32]bool) {
 	sounds, events = map[int32]bool{}, map[int32]bool{}
 	c.ReadTicks(srv, n, func(id int32, data []byte) bool {
@@ -35,10 +33,6 @@ func soundID(t *testing.T, name string) int32 {
 	return id
 }
 
-// A Silent item frame, painting and falling anvil send no sound or level
-// event for the actions the player and the body cause; a plain frame still
-// sends its add and rotate sounds.
-// vanilla: Entity.playSound, AnvilBlock.onLand, AnvilBlock.onBrokenAfterFall
 func TestSilentHangingAndFallingEntitiesMakeNoSound(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Op", servertest.OpsListing(t, "Op"))

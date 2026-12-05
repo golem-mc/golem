@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// halloweenHeads spawns zombies on the given date and counts the pumpkin heads.
 func halloweenHeads(t *testing.T, now time.Time) int {
 	t.Helper()
 	srv, c := servertest.Dial(t, servertest.BlockTestConfig(), servertest.NoTimeSync)
@@ -28,8 +27,6 @@ func halloweenHeads(t *testing.T, now time.Time) int {
 	return heads
 }
 
-// TestZombiesSpawnWithPumpkinsOnHalloween drives the server's spawn door with
-// the date set, so the clock the spawn reads is what decides.
 func TestZombiesSpawnWithPumpkinsOnHalloween(t *testing.T) {
 	t.Parallel()
 	if n := halloweenHeads(t, time.Date(2026, time.October, 31, 12, 0, 0, 0, time.UTC)); n == 0 {

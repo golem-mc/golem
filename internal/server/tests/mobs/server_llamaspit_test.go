@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestALlamaSpitsAtItsAttackerAndHurtsThem: a llama the player hits targets
-// them, spits, the spit hurts the player and the llama drops its target.
-// vanilla: Llama.spit, LlamaSpit.onHitEntity, RangedAttackGoal
 func TestALlamaSpitsAtItsAttackerAndHurtsThem(t *testing.T) {
 	t.Parallel()
 	const name = "Spitter"

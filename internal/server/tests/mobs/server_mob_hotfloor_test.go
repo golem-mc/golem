@@ -8,14 +8,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// cowOn stands a NoAI cow on a block of the kind given, with the main loop
-// stopped, wearing boots, and returns it with the server.
 func cowOn(t *testing.T, floor string, boots protocol.ItemStack) (*server.Server, int32) {
 	t.Helper()
 	return mobOn(t, "minecraft:cow", floor, boots)
 }
 
-// mobOn is cowOn for the mob kind given.
 func mobOn(t *testing.T, kind, floor string, boots protocol.ItemStack) (*server.Server, int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher")
@@ -35,10 +32,6 @@ func mobOn(t *testing.T, kind, floor string, boots protocol.ItemStack) (*server.
 	return srv, id
 }
 
-// TestAMobOnAMagmaBlockTakesHotFloorDamage: a cow standing on magma loses a
-// point whenever its invulnerability window opens, one in ten ticks; on
-// stone it loses nothing, and frost walker boots hold the burn off.
-// vanilla: MagmaBlock.stepOn
 func TestAMobOnAMagmaBlockTakesHotFloorDamage(t *testing.T) {
 	t.Parallel()
 	frost := servertest.EnchantedStack(t, "minecraft:diamond_boots", "minecraft:frost_walker", 1)
@@ -67,9 +60,6 @@ func TestAMobOnAMagmaBlockTakesHotFloorDamage(t *testing.T) {
 	}
 }
 
-// TestRainPutsOutOnlyAnUnroofedBurningMob: in rain a burning cow under open
-// sky is extinguished, one under a roof keeps burning.
-// vanilla: Entity.isInRain, Level.isRainingAt
 func TestRainPutsOutOnlyAnUnroofedBurningMob(t *testing.T) {
 	t.Parallel()
 	srv, roofed := cowOn(t, "minecraft:stone", protocol.ItemStack{})
@@ -84,7 +74,6 @@ func TestRainPutsOutOnlyAnUnroofedBurningMob(t *testing.T) {
 	srv.SetWeatherState(true, false, 100000, 100000, 0)
 	srv.SetMobFire(roofed, 1000)
 	srv.SetMobFire(open, 1000)
-	// The rain level fades in 0.01 a tick and counts as raining past 0.2.
 	for range 30 {
 		srv.TickWeather()
 	}

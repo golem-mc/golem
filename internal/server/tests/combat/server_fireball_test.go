@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// fireballWall launches a hurting projectile of the kind at the block at
-// (6, 65, 0) from three blocks west of it and runs the loop until it is gone.
 func fireballWall(t *testing.T, srv *server.Server, kind entity.ThrownKind, power int) {
 	t.Helper()
 	if srv.LaunchFireball(kind, 3.5, 65.5, 0.5, 1, 0, 0, 0, power) == 0 {
@@ -20,9 +18,6 @@ func fireballWall(t *testing.T, srv *server.Server, kind entity.ThrownKind, powe
 	servertest.DriveTargetTicks(srv, 30)
 }
 
-// TestALargeFireballBlowsAHoleInSoftGround checks the power 1 blast on a
-// dirt block, and that mob_griefing off keeps the block.
-// vanilla: LargeFireball.onHit
 func TestALargeFireballBlowsAHoleInSoftGround(t *testing.T) {
 	t.Parallel()
 	for _, griefing := range []bool{true, false} {
@@ -43,9 +38,6 @@ func TestALargeFireballBlowsAHoleInSoftGround(t *testing.T) {
 	}
 }
 
-// TestFireballsHurtAndIgniteTheMobTheyHit checks the 5 points and the burn
-// of a small fireball and the 6 of a large one.
-// vanilla: SmallFireball.onHitEntity, LargeFireball.onHitEntity
 func TestFireballsHurtAndIgniteTheMobTheyHit(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -61,9 +53,6 @@ func TestFireballsHurtAndIgniteTheMobTheyHit(t *testing.T) {
 			t.Parallel()
 			srv, _ := flameScene(t)
 			srv.SetGameRule("mob_griefing", false)
-			// x=8.5: a fireball whose tick starts inside the mob's box grown by
-			// the hit margin does not hit it that tick (AABB.clip), so the cow
-			// sits where a flight step begins outside that box.
 			cow := srv.SpawnMob("minecraft:cow", 8.5, 64, 0.5)
 			before, _ := srv.MobHealth(cow)
 
@@ -73,7 +62,6 @@ func TestFireballsHurtAndIgniteTheMobTheyHit(t *testing.T) {
 			servertest.DriveTargetTicks(srv, 30)
 
 			after, _ := srv.MobHealth(cow)
-			// A large fireball's blast also lands, so only the floor is pinned.
 			if before-after < tc.damage {
 				t.Errorf("health %v -> %v, want at least %v lost", before, after, tc.damage)
 			}
@@ -84,9 +72,6 @@ func TestFireballsHurtAndIgniteTheMobTheyHit(t *testing.T) {
 	}
 }
 
-// TestAWitherSkullWithersByDifficulty checks the 8 magic-free points of a
-// skull and its Wither: 10 seconds on normal, 40 on hard, none on easy.
-// vanilla: WitherSkull.onHitEntity
 func TestAWitherSkullWithersByDifficulty(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -124,9 +109,6 @@ func TestAWitherSkullWithersByDifficulty(t *testing.T) {
 	}
 }
 
-// TestASmallFireballIgnitesAndHurtsAPlayer checks the 5 unattributed points
-// and the burn a fireball leaves on a player.
-// vanilla: SmallFireball.onHitEntity
 func TestASmallFireballIgnitesAndHurtsAPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Actor")
@@ -148,8 +130,6 @@ func TestASmallFireballIgnitesAndHurtsAPlayer(t *testing.T) {
 	}
 }
 
-// fireballChunks is a server with its loop stopped and only the chunks
-// holding the given block columns loaded, for a fireball's entity ticks.
 func fireballChunks(t *testing.T, columns ...[2]int32) *server.Server {
 	t.Helper()
 	srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
@@ -173,14 +153,10 @@ func spawnScaledCow(t *testing.T, srv *server.Server, x, y, z float64) int32 {
 	if cow == 0 {
 		t.Fatal("the cow was refused")
 	}
-	// A tagged summon installs its scaled hitbox on its first mob tick.
 	srv.TickMobs(1)
 	return cow
 }
 
-// scaledCowFlight launches a small fireball along +x at z=fz, one tick short
-// of a scale-16 cow centred at (24.5, 64, cz), and returns its health before
-// and after that tick.
 func scaledCowFlight(t *testing.T, fz, cz float64) (before, after float64) {
 	t.Helper()
 	srv := fireballChunks(t, [2]int32{17, int32(fz)}, [2]int32{24, int32(cz)})
@@ -194,10 +170,6 @@ func scaledCowFlight(t *testing.T, fz, cz float64) (before, after float64) {
 	return before, after
 }
 
-// TestAFireballHitsAScaledMobWhoseCentreIsOffTheFlight checks the box the
-// flight is tested against is the mob's own: a scale-16 cow six blocks off
-// the line, in the same chunk, is still struck.
-// vanilla: EntitySection.getEntities, LivingEntity.getBoundingBox
 func TestAFireballHitsAScaledMobWhoseCentreIsOffTheFlight(t *testing.T) {
 	t.Parallel()
 	if before, after := scaledCowFlight(t, 0.5, 6.5); after >= before {
@@ -205,10 +177,6 @@ func TestAFireballHitsAScaledMobWhoseCentreIsOffTheFlight(t *testing.T) {
 	}
 }
 
-// TestAFireballSkipsAScaledMobFiledBeyondTheSectionPadding checks a mob whose
-// centre is in the next chunk, past the two blocks of padding around the
-// flight, is not offered even though its box overlaps the flight.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestAFireballSkipsAScaledMobFiledBeyondTheSectionPadding(t *testing.T) {
 	t.Parallel()
 	if before, after := scaledCowFlight(t, 12.8, 16.5); after != before {
@@ -216,10 +184,6 @@ func TestAFireballSkipsAScaledMobFiledBeyondTheSectionPadding(t *testing.T) {
 	}
 }
 
-// TestAFireballReachesAScaledMobFiledInTheChunkItsOwnBoxPadsInto checks the
-// query uses the fireball's own 0.3125-wide box, so the padded bound just
-// reaches the cow's chunk.
-// vanilla: ProjectileUtil.getEntityHitResult, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestAFireballReachesAScaledMobFiledInTheChunkItsOwnBoxPadsInto(t *testing.T) {
 	t.Parallel()
 	if before, after := scaledCowFlight(t, 12.86, 16.5); after >= before {
@@ -267,11 +231,6 @@ func TestAFireballFlightQueriesTheSectionsItPadsInto(t *testing.T) {
 	}
 }
 
-// TestAFireballSparesItsOwnersFellowPassengerFiledOutOfReach checks the
-// thrower stays excluded while the moved flight box still touches a mob in
-// the thrower's boat whose centre is in a chunk the flight's own query does
-// not reach: a scale-16 cow seated with the thrower is never struck.
-// vanilla: Projectile.isOutsideOwnerCollisionRange, Projectile.checkLeftOwner
 func TestAFireballSparesItsOwnersFellowPassengerFiledOutOfReach(t *testing.T) {
 	t.Parallel()
 	srv := fireballChunks(t, [2]int32{16, 12}, [2]int32{24, 16})
@@ -282,9 +241,6 @@ func TestAFireballSparesItsOwnersFellowPassengerFiledOutOfReach(t *testing.T) {
 		t.Fatal("could not seat the thrower and the cow")
 	}
 	before, _ := srv.MobHealth(cow)
-	// From outside the cow's box (x 17.3..31.7) into it: the moved flight
-	// box touches the cow from the first tick, while the query reaches the
-	// cow's chunk (z 16..) only from the fourth, still short of the box.
 	if srv.LaunchFireball(entity.ThrownSmallFireball, 16.1, 65.0, 12.0, 1, 0, 1, owner, 1) == 0 {
 		t.Fatal("could not launch")
 	}

@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LivingEntity.hurtServer, checkTotemDeathProtection
 func TestATotemSavesAMannequin(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "TotemHolder")
@@ -59,7 +58,6 @@ func assertSpentMannequinHand(t *testing.T, c *servertest.Client, srv *server.Se
 	}
 }
 
-// vanilla: DeathProtection.applyEffects, TeleportRandomlyConsumeEffect.apply
 func TestAMannequinAppliesCustomDeathProtectionEffectsInOrder(t *testing.T) {
 	t.Parallel()
 	srv, c := joinMannequinOp(t, "TotemEffects")
@@ -94,7 +92,6 @@ func TestAMannequinAppliesCustomDeathProtectionEffectsInOrder(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.knockback
 func TestAMannequinsKnockbackResistanceStopsAPunch(t *testing.T) {
 	t.Parallel()
 	for _, resist := range []bool{false, true} {

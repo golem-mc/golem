@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: AttributeMap.pack, Rabbit.setVariant, LivingEntity.collectEquipmentChanges
 func TestMobSavesDefaultValuedAttributeInstances(t *testing.T) {
 	t.Parallel()
 	cfg := livingSavedConfig()
@@ -28,7 +27,6 @@ func TestMobSavesDefaultValuedAttributeInstances(t *testing.T) {
 		servertest.AwaitSystemChatSaying(t, c, "commands.data.entity.modified")
 	}
 	checkMobAttributeFixtures(t, c, "merged")
-	// The equipment's instances come with the first tick, not the command.
 	servertest.RunTicks(t, srv, 1)
 	c.Settle()
 	checkMobAttributeFixtures(t, c, "ticked")
@@ -37,7 +35,6 @@ func TestMobSavesDefaultValuedAttributeInstances(t *testing.T) {
 		servertest.AwaitSystemChatSaying(t, c, "commands.data.entity.modified")
 	}
 	checkMobAttributeFixtures(t, c, "ticked-merged")
-	// vanilla: Rabbit.setVariant keeps the evil attack bonus transient.
 	c.ChatCommand(`summon rabbit ~ ~ ~3 {NoAI:1b,NoGravity:1b,RabbitType:99,Tags:["k"]}`)
 	servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
 	killer := equineAttributes(t, c, "@e[tag=k,limit=1]")
@@ -48,7 +45,6 @@ func TestMobSavesDefaultValuedAttributeInstances(t *testing.T) {
 		t.Errorf("killer bunny saved its transient modifier: %v", killer)
 	}
 	tags := map[string]string{"r": "rabbit", "p": "pig", "k": "rabbit"}
-	// Ticked bodies save movement_speed too, which the reload keeps.
 	servertest.RunTicks(t, srv, 1)
 	c.Settle()
 	want := map[string]map[string]nbt.Compound{}
@@ -70,18 +66,15 @@ func TestMobSavesDefaultValuedAttributeInstances(t *testing.T) {
 	checkMobAttributeFixtures(t, c, "reloaded")
 	for tag := range tags {
 		got := equineAttributes(t, c, "@e[tag="+tag+",limit=1]")
-		// A reloaded body has not ticked, so only the loaded entries remain.
 		if !reflect.DeepEqual(got, want[tag]) {
 			t.Errorf("%s reloaded attributes = %v, want %v", tag, got, want[tag])
 		}
 	}
-	// The transient variant modifier is rebuilt from RabbitType on load.
 	if got := attributeValue(t, c, "@e[tag=k,limit=1]", "attack_damage"); got != "8.0" {
 		t.Errorf("reloaded killer bunny attack = %s, want 8.0", got)
 	}
 }
 
-// vanilla: AbstractCow.createAttributes, LivingEntity.removeFrost, AttributeMap.pack
 func TestTickedNoAICowSavesDefaultMovementSpeed(t *testing.T) {
 	t.Parallel()
 	cfg := livingSavedConfig()
@@ -122,7 +115,6 @@ func TestTickedNoAICowSavesDefaultMovementSpeed(t *testing.T) {
 	}
 }
 
-// vanilla: AttributeMap.pack
 func TestEquippedZombieAttributeOrder(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, livingSavedConfig(), "Scribe", servertest.OpsListing(t, "Scribe"))
@@ -132,7 +124,6 @@ func TestEquippedZombieAttributeOrder(t *testing.T) {
 	servertest.RunTicks(t, srv, 20)
 	c.Settle()
 
-	// Recorded from a vanilla 26.3 server after stepping 20 ticks.
 	const want = `[{id: "minecraft:movement_speed", base: 0.23000000417232513d}, {id: "minecraft:attack_damage", base: 3.0d}]`
 	parse := func(text string) nbt.List {
 		t.Helper()
@@ -147,7 +138,6 @@ func TestEquippedZombieAttributeOrder(t *testing.T) {
 		return list
 	}
 	data := livingData(t, c, "@e[type=zombie,tag=attr_order,limit=1]", "attributes")
-	// An iron sword also supplies attack_speed, which the zombie's supplier lacks.
 	got := slices.DeleteFunc(parse(data).Items, func(item nbt.Tag) bool {
 		entry, _ := nbt.CompoundView(item)
 		return entry["id"] == nbt.String("minecraft:attack_speed")
@@ -200,7 +190,6 @@ func checkMobAttributeFixtures(t *testing.T, c *servertest.Client, stage string)
 	if len(wants) != 2 {
 		t.Fatalf("%s fixtures cover %d mobs, want 2", stage, len(wants))
 	}
-	// AttributeMap's holder identities can change list order between JVMs.
 	for tag, want := range wants {
 		if got := equineAttributes(t, c, "@e[tag="+tag+",limit=1]"); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s %s attributes = %v, want %v", stage, tag, got, want)
@@ -208,7 +197,6 @@ func checkMobAttributeFixtures(t *testing.T, c *servertest.Client, stage string)
 	}
 }
 
-// attributeValue is the value `/attribute <selector> <attribute> get` reports.
 func attributeValue(t *testing.T, c *servertest.Client, selector, attribute string) string {
 	t.Helper()
 	c.ChatCommand("attribute " + selector + " " + attribute + " get")

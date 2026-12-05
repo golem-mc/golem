@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// On Peaceful no mob may take a player as its combat target.
-// vanilla: LivingEntity.canAttack, TargetingConditions.test
-
 func TestAGoatDoesNotRamAPlayerOnPeaceful(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rammed", "", 0)

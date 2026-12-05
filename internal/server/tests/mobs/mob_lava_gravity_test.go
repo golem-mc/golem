@@ -23,7 +23,6 @@ func TestMobSinksInShallowLavaWithReducedGravity(t *testing.T) {
 	if !ok {
 		t.Fatal("iron golem disappeared")
 	}
-	// vanilla: LivingEntity.travelInLava, getFluidFallingAdjustedMovement
 	const want = -0.003 - 0.01/4
 	if math.Abs(vy-want) > 1e-9 {
 		t.Errorf("first travel tick: vertical velocity = %.12g, want %.12g", vy, want)

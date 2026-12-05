@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: TntBlock.onProjectileHit, CampfireBlock.onProjectileHit, Entity.isOnFire
 func TestBurningProjectileReactsWithFireBlocks(t *testing.T) {
 	for _, kind := range []string{"snowball", "firework_rocket"} {
 		for _, burning := range []bool{true, false} {

@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// holderEgg is a spawn egg carrying a registry-holder variant component.
 func holderEgg(t *testing.T, egg string, component int32, registryName, entry string, builtin []string) protocol.ItemStack {
 	t.Helper()
 	entries := builtin
@@ -45,9 +44,6 @@ func savedField(t *testing.T, srv *server.Server, kind, path string) string {
 	return ""
 }
 
-// TestSpawnEggsTakeTheirMobVariantComponents: a spawn egg's variant
-// component decides the hatched mob (Entity.applyComponentsFromItemStack),
-// read back from the saved tag.
 func TestSpawnEggsTakeTheirMobVariantComponents(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.EggPlayer(t, "creative", "Breeder", "minecraft:wolf_spawn_egg", 1)
@@ -57,13 +53,11 @@ func TestSpawnEggsTakeTheirMobVariantComponents(t *testing.T) {
 		extra map[int32]int32 // further components on the egg, each a wire id
 		want  [][2]string     // saved-tag path and value
 	}{
-		// the collar rides on the variant egg; a variant on one kind leaves the other alone
 		{"minecraft:wolf", holderEgg(t, "minecraft:wolf_spawn_egg", protocol.DataComponentWolfVariant, "minecraft:wolf_variant", "minecraft:black", nil),
 			map[int32]int32{protocol.DataComponentWolfCollar: 11}, [][2]string{{"variant", `"minecraft:black"`}, {"CollarColor", "11b"}}},
 		{"minecraft:villager", holderEgg(t, "minecraft:villager_spawn_egg", protocol.DataComponentVillagerVariant, "minecraft:villager_type", "minecraft:snow",
 			[]string{"minecraft:desert", "minecraft:jungle", "minecraft:plains", "minecraft:savanna", "minecraft:snow", "minecraft:swamp", "minecraft:taiga"}),
 			nil, [][2]string{{"VillagerData.type", `"minecraft:snow"`}}},
-		// a wolf collar on a sheep egg is not the sheep's
 		{"minecraft:sheep", enumEgg(t, "minecraft:sheep_spawn_egg", protocol.DataComponentSheepColor, 14),
 			map[int32]int32{protocol.DataComponentWolfCollar: 11}, [][2]string{{"Color", "14b"}}},
 		{"minecraft:fox", enumEgg(t, "minecraft:fox_spawn_egg", protocol.DataComponentFoxVariant, 1),

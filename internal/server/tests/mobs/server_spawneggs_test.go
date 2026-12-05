@@ -13,11 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestASpawnEggPlacesItsMobWhereVanillaDoes uses a cow egg on blocks the way
-// SpawnEggItem.useOn reads them: a block with no collision shape (grass) is
-// spawned into, anything else is spawned beside on the clicked face, and the
-// body drops onto what the cell holds (EntityType.getYOffset). One egg of
-// the two is spent.
 func TestASpawnEggPlacesItsMobWhereVanillaDoes(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -63,9 +58,6 @@ func TestASpawnEggPlacesItsMobWhereVanillaDoes(t *testing.T) {
 	}
 }
 
-// TestASpawnEggOnItsOwnAdultSpawnsABaby: a zombie egg used on a grown
-// zombie spawns a baby zombie where the parent stands
-// (SpawnEggItem.spawnOffspringFromSpawnEgg), spending the egg.
 func TestASpawnEggOnItsOwnAdultSpawnsABaby(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.EggPlayer(t, "survival", "Breeder", "minecraft:zombie_spawn_egg", 2)
@@ -89,8 +81,6 @@ func TestASpawnEggOnItsOwnAdultSpawnsABaby(t *testing.T) {
 	})
 }
 
-// TestAMonsterEggInPeacefulIsRefused: EntityType.canSpawn refuses a monster
-// in peaceful, and the egg is kept.
 func TestAMonsterEggInPeacefulIsRefused(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.EggPlayer(t, "survival", "Pacifist", "minecraft:zombie_spawn_egg", 1)
@@ -106,14 +96,10 @@ func TestAMonsterEggInPeacefulIsRefused(t *testing.T) {
 	}
 }
 
-// TestASpawnEggUsedAtWaterSpawnsInIt: Use Item with the look on a water
-// source (SpawnEggItem.use's SOURCE_ONLY clip) spawns the mob in the
-// water's cell, with no drop onto the floor.
 func TestASpawnEggUsedAtWaterSpawnsInIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.EggPlayer(t, "survival", "Swimmer", "minecraft:cow_spawn_egg", 1)
 	srv.SetBlock(2, 64, 3, servertest.MustState(t, "minecraft:water", map[string]string{"level": "0"}))
-	// From the eye (0.5, 65.62, 0.5) at the middle of the water cell.
 	dx, dy, dz := 2.0, 64.5-65.62, 3.0
 	yaw := float32(-math.Atan2(dx, dz) * 180 / math.Pi)
 	pitch := float32(-math.Atan2(dy, math.Hypot(dx, dz)) * 180 / math.Pi)
@@ -132,9 +118,6 @@ func TestASpawnEggUsedAtWaterSpawnsInIt(t *testing.T) {
 	})
 }
 
-// farmVariantCases are the three farm animals with the entity type their
-// babies spawn as, the variant serializer their metadata uses and the warm
-// variant ID the nether picks for them.
 var farmVariantCases = []struct {
 	kind, egg   string
 	entityType  int32
@@ -149,9 +132,6 @@ var farmVariantCases = []struct {
 		registry.MustID("minecraft:chicken_variant", "minecraft:warm")},
 }
 
-// variantFieldOf finds the farm animal variant entry an entity's metadata
-// carries, or reports false where it carries none and the client's default
-// stands.
 func variantFieldOf(entries []servertest.MetaEntry, variantType int32) (int32, bool) {
 	for _, e := range entries {
 		if e.Typ == variantType {
@@ -161,27 +141,18 @@ func variantFieldOf(entries []servertest.MetaEntry, variantType int32) (int32, b
 	return 0, false
 }
 
-// netherEggPlayer joins a survival player into the nether holding count of
-// the named spawn egg in the first hotbar slot, standing at the arrival.
 func netherEggPlayer(t *testing.T, name, egg string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.MobTestConfig()
 	cfg.GameMode = "survival"
 	srv, c := servertest.Join(t, cfg, name)
 	srv.MovePlayerToDimension(name, world.NetherName, 0.5, 64, 0.5)
-	// Hold the arrival chunk for the test: its send is asynchronous, and a mob
-	// planted in a chunk the player does not hold yet is saved away by the
-	// next mob tick and stands back up under a new ID.
 	t.Cleanup(srv.HoldChunkInDimension(world.NetherName, 0, 0))
 	c.Settle()
 	srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, egg), Count: 2})
 	return srv, c
 }
 
-// TestASpawnedFarmAnimalCarriesItsBiomeVariant: a spawn egg's adult carries
-// the variant finalizeSpawn picks from the biome it lands in — warm in the
-// nether — and no variant field at all where the biome is not tagged warm or
-// cold, the client's own temperate default.
 func TestASpawnedFarmAnimalCarriesItsBiomeVariant(t *testing.T) {
 	t.Parallel()
 	for _, tc := range farmVariantCases {

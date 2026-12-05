@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: LlamaSpit, Projectile.addAdditionalSaveData, Projectile.readAdditionalSaveData
 func TestLlamaSpitHasNoItemData(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Tester",
@@ -38,7 +37,6 @@ func TestLlamaSpitHasNoItemData(t *testing.T) {
 	c.ExpectCommandFailure(missingItem)
 }
 
-// vanilla: EntityType.LLAMA_SPIT, Projectile.addAdditionalSaveData
 func TestLlamaSpitSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -80,7 +78,6 @@ func TestLlamaSpitSurvivesARestart(t *testing.T) {
 	})
 }
 
-// vanilla: LlamaSpit.tick applyGravity, Entity.isNoGravity, EntityType.LLAMA_SPIT
 func TestLlamaSpitKeepsItsPlaceAcrossAChunkUnload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// saddledHorse is a still tame horse beside a survival player, saddled by a
-// click, with the player holding shears.
 func saddledHorse(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := wolfScene(t, "Rider")
@@ -80,7 +78,6 @@ func TestShearsTakeTheEquipmentOffAMount(t *testing.T) {
 	}
 }
 
-// vanilla: Mob.shearItem uses the unrotated average of the current passenger attachments.
 func TestShearedEquipmentSpawnPosition(t *testing.T) {
 	t.Parallel()
 	const horseSeatY = float64(float32(1.44375))
@@ -146,8 +143,6 @@ func TestShearedEquipmentSpawnPosition(t *testing.T) {
 	}
 }
 
-// shearScene is a still mob of the kind beside a survival player holding
-// shears, wearing the named items in its body and saddle slots.
 func shearScene(t *testing.T, kind, body, saddle string) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	srv, c := wolfScene(t, "Rider")
@@ -163,8 +158,6 @@ func shearScene(t *testing.T, kind, body, saddle string) (*server.Server, *serve
 	return srv, c, id
 }
 
-// TestShearsTakeHorseArmourBeforeTheSaddle: the body slot goes first.
-// vanilla: Mob.attemptToShearEquipment walks EquipmentSlot.VALUES
 func TestShearsTakeHorseArmourBeforeTheSaddle(t *testing.T) {
 	t.Parallel()
 	srv, c, id := shearScene(t, "minecraft:horse", "minecraft:iron_horse_armor", "minecraft:saddle")
@@ -181,7 +174,6 @@ func TestShearsTakeHorseArmourBeforeTheSaddle(t *testing.T) {
 	}
 }
 
-// vanilla: Mob.attemptToShearEquipment checks slots in declaration order.
 func TestShearsCheckEveryEquipmentSlot(t *testing.T) {
 	t.Parallel()
 	slots := []struct{ name, commandSlot, stack string }{

@@ -13,17 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The mob tests for status effects: /effect gives a mob an effect and the
-// body runs its rhythm — poison bites on vanilla's twenty-five ticks — with
-// the effect's particles reaching whoever tracks the mob in its metadata and
-// no effect packet sent to anyone, a tired mob clearing or outliving its
-// effects, the undead and the spiders refusing what they refuse, a wither
-// and a venomous blow biting, a mob's effects saved to active_effects and
-// standing up with the mob again, and a tipped arrow leaving its effect in
-// the body it strikes.
-
-// healthsWhileTicking drives n mob ticks a test at a time and collects the
-// health the metadata told of the given body, in the order it was told.
 func healthsWhileTicking(c *servertest.Client, srv *server.Server, entityID int32, ticks int) []float32 {
 	c.T.Helper()
 	var healths []float32
@@ -42,22 +31,12 @@ func healthsWhileTicking(c *servertest.Client, srv *server.Server, entityID int3
 	return healths
 }
 
-// summonedNoAI stands a motionless mob of the kind before the reader, the
-// way a summon with NoAI does. With midnight keeping the sun off it, a
-// body that neither walks nor hunts is one whose health only an effect can
-// move, which is what the effect tests want.
 func summonedNoAI(c *servertest.Client, kind string, entityType int32, where string) servertest.SpawnedMob {
 	c.T.Helper()
 	c.ChatCommand("summon " + kind + " " + where + " {NoAI:1b}")
 	return c.ExpectMobSpawn(entityType)
 }
 
-// TestEffectGivePoisonsAMobOnItsRhythm gives a poison to /effect's target
-// and watches the body run it: the tracking player gets the effect
-// particles in the mob's own metadata and no effect packet at all, and the
-// poison bites a heart every twenty-five ticks, down to the one it leaves a
-// body at and no further. The zombie given the same poison keeps none: an
-// undead body refuses it, and the command answers with the give's failed.
 func TestEffectGivePoisonsAMobOnItsRhythm(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Poisoner", servertest.OpsListing(t, "Poisoner"))
@@ -96,9 +75,6 @@ func TestEffectGivePoisonsAMobOnItsRhythm(t *testing.T) {
 		t.Errorf("the poisoned cow's particles = %v, want %v", got, servertest.PoisonParticles)
 	}
 
-	// The rhythm: a bite on the very tick the poison counts down from,
-	// then one every twenty-five, to the single heart the poison leaves a
-	// body at.
 	healths := healthsWhileTicking(c, srv, cow, 225)
 	if len(healths) != 9 {
 		t.Fatalf("the poisoned cow's health over 225 ticks = %v, want nine bites", healths)
@@ -111,7 +87,6 @@ func TestEffectGivePoisonsAMobOnItsRhythm(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.updateInvisibilityStatus, areAllEffectsAmbient
 func TestMobEffectAmbienceSurvivesClearing(t *testing.T) {
 	t.Parallel()
 	const name = "Observer"
@@ -157,11 +132,6 @@ func TestMobEffectAmbienceSurvivesClearing(t *testing.T) {
 	}
 }
 
-// TestInstantHealthAndHarmTurnOnTheUndead checks the two instant effects
-// against the minecraft:inverted_healing_and_harm the zombie carries: a
-// health the zombie is given takes six off it as magic, a harm gives four
-// back, and the regeneration it is also given never lands at all — the
-// undead keep none of it.
 func TestInstantHealthAndHarmTurnOnTheUndead(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Alchemist", servertest.OpsListing(t, "Alchemist"))
@@ -229,11 +199,6 @@ func TestInstantHealthAndHarmTurnOnTheUndead(t *testing.T) {
 	}
 }
 
-// TestAMobsEffectIsSavedIntoItsFile gives a cow a poison that outlasts the
-// save and reads the entity file back: the effect under active_effects in
-// the shape vanilla's MobEffectInstance codec writes. A server started on
-// the world again stands the cow up with the effect still on it, told to
-// whoever joins to see it.
 func TestAMobsEffectIsSavedIntoItsFile(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -264,7 +229,6 @@ func TestAMobsEffectIsSavedIntoItsFile(t *testing.T) {
 	})
 	srv.Shutdown()
 
-	// Let the join finish before the cow wakes, so the wait drives the reload.
 	restarted, reconnect := servertest.Start(t, cfg, func(s *server.Server) {
 		servertest.FreezeUntilHeld(t, s)
 	})
@@ -290,11 +254,6 @@ func TestAMobsEffectIsSavedIntoItsFile(t *testing.T) {
 	}
 }
 
-// TestATippedArrowBitesItsEffectOntoAMob plants a tipped arrow from an
-// entity file on a collision course with a planted cow and reads what the
-// shaft leaves in the body: the effect the tip carries told to whoever
-// sees the cow, and the poison's bite landing by the rhythm the body runs
-// it on.
 func TestATippedArrowBitesItsEffectOntoAMob(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -345,8 +304,6 @@ func TestATippedArrowBitesItsEffectOntoAMob(t *testing.T) {
 	c.MarkLoaded()
 	servertest.UntilTicks(t, srv, 200, "condition", func() bool {
 		if woken == 0 || len(w.Particles[woken]) == 0 {
-			// The cow and the shaft's effect are still on their
-			// way; the settle reads on until both arrive.
 			c.SettleAndCollect(func(id int32, data []byte) { w.NoteCow(c, id, data, &woken) })
 		}
 		return len(w.Particles[woken]) > 0
@@ -358,9 +315,6 @@ func TestATippedArrowBitesItsEffectOntoAMob(t *testing.T) {
 		t.Errorf("the poisoned cow's particles = %v, want %v", got, servertest.PoisonParticles)
 	}
 
-	// The poison the tip left bites on the body's own rhythm: the magic
-	// damage event and the health it tells, once the arrow's own
-	// invulnerability window has let the bite through.
 	srv.StopTick()
 	c.Settle()
 	magic := registry.MustID("minecraft:damage_type", "minecraft:magic")
@@ -387,11 +341,6 @@ func TestATippedArrowBitesItsEffectOntoAMob(t *testing.T) {
 	}
 }
 
-// TestAWitherRoseWithersAMob stands a cow in a wither rose and watches the
-// flower plant its own wither: the effect's particles on the body's metadata
-// and the wither damage its rhythm lands, with no /effect command behind it.
-// The flower plants after the body's effects tick, so the effect appears a
-// tick before its first bite.
 func TestAWitherRoseWithersAMob(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -447,10 +396,6 @@ func TestAWitherRoseWithersAMob(t *testing.T) {
 	}
 }
 
-// TestInvisibilityAndGlowingFlagsReachAMobsTrackers gives a cow the
-// invisibility and the glowing effect over the command and reads the shared
-// flags each change tells: 0x20 once the invisibility is on, the 0x40 added
-// with the glowing, each bit cleared again by the clear.
 func TestInvisibilityAndGlowingFlagsReachAMobsTrackers(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Vanisher", servertest.OpsListing(t, "Vanisher"))
@@ -481,10 +426,6 @@ func TestInvisibilityAndGlowingFlagsReachAMobsTrackers(t *testing.T) {
 	}
 }
 
-// TestAbsorptionOnAMobIsNeverTold gives a zombie Absorption II and checks no
-// index-17 entry is sent (on a mob that index is another field and the
-// client kicks on the type mismatch), then that the hearts are saved.
-// vanilla: Player.DATA_PLAYER_ABSORPTION_ID, LivingEntity.addAdditionalSaveData
 func TestAbsorptionOnAMobIsNeverTold(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -528,11 +469,6 @@ func TestAbsorptionOnAMobIsNeverTold(t *testing.T) {
 	})
 }
 
-// TestExtendingColoredMobEffectResendsParticles checks that extending a cow's
-// sole visible Speed effect at the same amplifier resends its colored particle
-// metadata (both through /effect and through /data merge), without repeating on
-// the next tick, while extending a fixed-particle effect (infested) does not.
-// vanilla: LivingEntity.updateSynchronizedMobEffectParticles, MobEffect.createParticleOptions
 func TestExtendingColoredMobEffectResendsParticles(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -554,7 +490,6 @@ func TestExtendingColoredMobEffectResendsParticles(t *testing.T) {
 		t.Errorf("extended speed particles = %v, want [%v]", got, wantSpeed)
 	}
 
-	// Advancing a tick must not repeat the already-sent particle metadata.
 	bodies := map[int32]bool{cow: true}
 	var afterTick [][][2]int32
 	srv.TickMobs(1)
@@ -570,7 +505,6 @@ func TestExtendingColoredMobEffectResendsParticles(t *testing.T) {
 		t.Errorf("next tick resent particles = %v, want none", afterTick)
 	}
 
-	// A /data merge rewriting active_effects goes through the tracked metadata delta.
 	var merged [][][2]int32
 	c.ChatCommand(`data merge entity @e[type=minecraft:cow,limit=1] {active_effects:[{id:"minecraft:speed",duration:2400,amplifier:0b}]}`)
 	c.SettleAndCollect(func(id int32, data []byte) {
@@ -585,8 +519,6 @@ func TestExtendingColoredMobEffectResendsParticles(t *testing.T) {
 		t.Errorf("data merge speed particles = %v, want [[%v]]", merged, wantSpeed)
 	}
 
-	// A fixed-particle effect (SimpleParticleType singleton in vanilla) does not
-	// resend when refreshed with the same particle list.
 	c.Give("effect clear @e[type=minecraft:cow]", cow)
 	wantInfested := [2]int32{protocol.ParticleInfested, 0}
 	infested := c.Give("effect give @e[type=minecraft:cow] minecraft:infested 30 0", cow)

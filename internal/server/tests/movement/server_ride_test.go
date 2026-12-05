@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// rideWorld joins the operator Rider and a second player, Other, in a flat
-// world with a boat of the kind given standing beside them.
 func rideWorld(t *testing.T, kind string) (srv *server.Server, boat int32, c *servertest.Client) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -28,7 +26,6 @@ func rideWorld(t *testing.T, kind string) (srv *server.Server, boat int32, c *se
 	return srv, boat, c
 }
 
-// riderOf is the name of the boat's driver, empty for an empty boat.
 func riderOf(srv *server.Server, boat int32) string {
 	name, _ := srv.BoatRider(boat)
 	return name
@@ -137,8 +134,6 @@ func TestRideMountsAndDismountsABoatRider(t *testing.T) {
 	}
 }
 
-// TestRideSeatsAPlayerInAMinecart: a cart is a seat /ride fills and empties,
-// and a rider in one is refused a second mount.
 func TestRideSeatsAPlayerInAMinecart(t *testing.T) {
 	t.Parallel()
 	srv, _, c := rideWorld(t, "minecraft:oak_boat")
@@ -160,7 +155,6 @@ func TestRideSeatsAPlayerInAMinecart(t *testing.T) {
 	}
 }
 
-// TestRideRefusesABodyAsItsOwnVehicle: a body is never its own vehicle.
 func TestRideRefusesABodyAsItsOwnVehicle(t *testing.T) {
 	t.Parallel()
 	srv, _, c := rideWorld(t, "minecraft:oak_boat")
@@ -171,9 +165,6 @@ func TestRideRefusesABodyAsItsOwnVehicle(t *testing.T) {
 	servertest.AwaitSystemChatSaying(t, c, "commands.ride.mount.failure.loop")
 }
 
-// TestRideSeatsAMobOnAMobAndTheRunnerOnAMob: a zombie sits on a pig, the
-// runner sits on a cow, each Set Passengers is sent, and a stack that would
-// close on itself is refused as a loop.
 func TestRideSeatsAMobOnAMobAndTheRunnerOnAMob(t *testing.T) {
 	t.Parallel()
 	srv, _, c := rideWorld(t, "minecraft:oak_boat")
@@ -217,8 +208,6 @@ func TestRideSeatsAMobOnAMobAndTheRunnerOnAMob(t *testing.T) {
 	}
 }
 
-// rideMobWorld is rideWorld with the loop held, so a mob stands where the
-// test put it until a tick is asked for.
 func rideMobWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, _, c := rideWorld(t, "minecraft:oak_boat")
@@ -226,8 +215,6 @@ func rideMobWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestRideKeepsARiderOnADyingMountUntilItIsRemoved: the rider leaves a killed
-// mob when the corpse is removed twenty ticks later, not when it dies.
 func TestRideKeepsARiderOnADyingMountUntilItIsRemoved(t *testing.T) {
 	t.Parallel()
 	srv, c := rideMobWorld(t)
@@ -255,9 +242,6 @@ func TestRideKeepsARiderOnADyingMountUntilItIsRemoved(t *testing.T) {
 	}
 }
 
-// fallWrittenOffByRiding drops from y=90 to y=66 in the air, boards with the
-// ride command given, rides 2 ticks, dismounts and lands on the spot it is put
-// at, and returns the damage events that arrived.
 func fallWrittenOffByRiding(t *testing.T, srv *server.Server, c *servertest.Client, mount string) int {
 	t.Helper()
 	srv.SetPlayerGameMode("Rider", protocol.GameModeSurvival)
@@ -265,8 +249,6 @@ func fallWrittenOffByRiding(t *testing.T, srv *server.Server, c *servertest.Clie
 	for y := 90.0; y >= 66; y -= 6 {
 		c.MoveToGround(0.5, y, 0.5, false)
 	}
-	// The reply is what says the command ran: a bare RunTicks could pass its
-	// ticks before the command's packet is read.
 	c.ChatCommand(mount)
 	c.ExpectWithinTicks(srv, 10, protocol.IDPlaySystemChat)
 	servertest.RunTicks(t, srv, 2)

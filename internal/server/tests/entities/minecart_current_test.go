@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAWaterCurrentCarriesAMinecartOffItsRails: a cart with no rail in a
-// flowing 1-wide channel is pushed downstream like any other body.
-// vanilla: AbstractMinecart.tick, Entity.updateFluidInteraction
 func TestAWaterCurrentCarriesAMinecartOffItsRails(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

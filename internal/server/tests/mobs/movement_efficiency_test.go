@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A mob's movement_efficiency attribute lerps the block speed factor to 1.
-// vanilla: LivingEntity.getBlockSpeedFactor
 func TestMobMovementEfficiencyCancelsSoulSandSlowdown(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
@@ -20,7 +18,6 @@ func TestMobMovementEfficiencyCancelsSoulSandSlowdown(t *testing.T) {
 	soul := servertest.BlockState(t, "minecraft:soul_sand")
 	stone := servertest.BlockState(t, "minecraft:stone")
 	air := servertest.BlockState(t, "minecraft:air")
-	// Rows of z: 1 stone, 4 soul sand with base 0, 7 soul sand with base 1.
 	var ids [3]int32
 	for i, r := range []struct {
 		z    int32

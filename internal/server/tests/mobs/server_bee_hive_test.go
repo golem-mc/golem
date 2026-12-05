@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A broken or harvested hive frees its bees at the player.
-// vanilla: BeehiveBlock.playerDestroy, BeehiveBlockEntity.emptyAllLivingFromHive
-
 func hiveState(t *testing.T, name, props string) uint16 {
 	t.Helper()
 	m := map[string]string{}
@@ -29,7 +26,6 @@ func hiveState(t *testing.T, name, props string) uint16 {
 	return id
 }
 
-// storedBee is one hive occupant: a bee carrying nectar or not.
 func storedBee(nectar bool) nbt.Compound {
 	data := nbt.Compound{"id": nbt.String(bee)}
 	if nectar {
@@ -38,8 +34,6 @@ func storedBee(nectar bool) nbt.Compound {
 	return nbt.Compound{"entity_data": data, "ticks_in_hive": nbt.Int(5), "min_ticks_in_hive": nbt.Int(600)}
 }
 
-// beesFreed ticks until a bee exists and returns the bees then, before any
-// sting ends the anger.
 func beesFreed(t *testing.T, srv *server.Server, want int) []int32 {
 	t.Helper()
 	for range 60 {
@@ -60,7 +54,6 @@ func putHive(srv *server.Server, x, y, z int32, state uint16, bees ...nbt.Compou
 	srv.SetBlockEntityTagAt(x, y, z, "minecraft:beehive", nbt.Compound{"bees": nbt.List{Elem: nbt.TypeCompound, Items: items}})
 }
 
-// vanilla: BeehiveBlockEntity.addOccupant, releaseOccupant
 func TestABeeEnteringItsNestLeavesNoBodyUntilReleased(t *testing.T) {
 	t.Parallel()
 	c, _, srv := beeWorld(t, rules.DifficultyNormal)
@@ -72,7 +65,6 @@ func TestABeeEnteringItsNestLeavesNoBodyUntilReleased(t *testing.T) {
 		t.Fatalf("%d bodies after summoning, want %d", got, before+1)
 	}
 	servertest.UntilTicks(t, srv, 40, "the bee entering its nest", func() bool { return storedCount(srv) == 1 })
-	// MobIDsOfKind reads tracking records; MobCount also catches untracked bodies.
 	for range 20 {
 		if got := srv.MobCount(); got != before {
 			t.Fatalf("%d bodies while the bee is stored, want %d", got, before)
@@ -82,7 +74,6 @@ func TestABeeEnteringItsNestLeavesNoBodyUntilReleased(t *testing.T) {
 		}
 		servertest.RunTicks(t, srv, 1)
 	}
-	// A nectar-free occupant stays at least 600 ticks, then waits for daylight.
 	servertest.RunTicks(t, srv, 600)
 	if got := srv.MobCount(); got != before || storedCount(srv) != 1 {
 		t.Fatalf("%d bodies, %d stored after the night; want %d bodies and one stored", got, storedCount(srv), before)
@@ -137,10 +128,6 @@ func nestState(t *testing.T) uint16 {
 	return hiveState(t, "minecraft:bee_nest", "[facing=north,honey_level=0]")
 }
 
-// TestASilkTouchedNestDropsItsBeesAndHoney: the silk-touched nest's item
-// carries its occupants and honey level through copy_components and
-// copy_state. vanilla: BeehiveBlockEntity.collectImplicitComponents,
-// CopyBlockState.run
 func TestASilkTouchedNestDropsItsBeesAndHoney(t *testing.T) {
 	t.Parallel()
 	c, _, srv := beeWorld(t, rules.DifficultyNormal)
@@ -150,7 +137,6 @@ func TestASilkTouchedNestDropsItsBeesAndHoney(t *testing.T) {
 	c.Settle()
 	c.BreakBlock(5, 64, 2)
 	c.Settle()
-	// beeWorld holds the loop; a survival dig of a nest takes ticks.
 	servertest.UntilTicks(t, srv, 40, "the nest broken", func() bool { return srv.BlockAt(5, 64, 2) == 0 })
 	drop := servertest.ExpectOneDroppedItem(t, srv, "minecraft:bee_nest")
 	if bees, ok := drop.Stack.BeesOf(); !ok || len(bees) != 1 {
@@ -178,9 +164,6 @@ func TestACreativeBreakFreesNoBees(t *testing.T) {
 	}
 }
 
-// Stored bees' clocks read the same on every tick and after a rewrite of the
-// hive's data.
-// vanilla: BeehiveBlockEntity.tickOccupants
 func TestAHiveReadsItsBeesClockEveryTickAndAfterARewrite(t *testing.T) {
 	t.Parallel()
 	_, _, srv := beeWorld(t, rules.DifficultyNormal)

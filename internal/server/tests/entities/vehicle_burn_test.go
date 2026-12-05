@@ -10,12 +10,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.lavaHurt, VehicleEntity.hurtServer
 func TestAMinecartInLavaBreaksAndDropsItsItem(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Burner", servertest.OpsListing(t, "Burner"))
 	servertest.HoldTicks(t, srv)
-	// The last rail crosses lava and leads into its pool; the cart straddles the edge.
 	srv.SetBlock(3, 63, 4, registry.MustState("minecraft:lava", nil))
 	srv.SetBlock(3, 64, 4, registry.MustState("minecraft:rail", map[string]string{"shape": "east_west"}))
 	srv.SetBlock(4, 64, 4, registry.MustState("minecraft:lava", nil))
@@ -32,7 +30,6 @@ func TestAMinecartInLavaBreaksAndDropsItsItem(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.lavaHurt, VehicleEntity.hurtServer
 func TestABoatInLavaBreaksAndDropsItsItem(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Burner", servertest.OpsListing(t, "Burner"))
@@ -51,9 +48,6 @@ func TestABoatInLavaBreaksAndDropsItsItem(t *testing.T) {
 	}
 }
 
-// TestABoatInFireTellsWatchersItIsOnFire: the on-fire bit of the shared
-// flags is sent once the hull's burn has started counting down.
-// vanilla: Entity.baseTick, BaseFireBlock.fireIgnite
 func TestABoatInFireTellsWatchersItIsOnFire(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Burner"))
@@ -61,7 +55,6 @@ func TestABoatInFireTellsWatchersItIsOnFire(t *testing.T) {
 	watcher := connect().Join("Watcher")
 	servertest.HoldTicks(t, srv)
 	srv.SetBlock(4, 64, 4, registry.MustState("minecraft:fire", nil))
-	// Keep the hull alive until the watcher receives its on-fire flag.
 	c.ChatCommand(`summon oak_boat 4.5 64.5 4.5 {Invulnerable:1b,NoGravity:1b}`)
 	boat := c.AwaitSpawn(protocol.EntityTypeOakBoat).EntityID
 	flags, ok := watcher.MetaEntryWithinTicks(srv, 3, boat, protocol.MetadataIndexEntityFlags)

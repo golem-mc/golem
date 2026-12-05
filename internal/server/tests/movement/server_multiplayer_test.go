@@ -14,9 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPlayersSeeEachOther checks the two halves of a player becoming visible:
-// what the arriving client is told about the world it is joining, and what the
-// world is told about the arrival.
 func TestPlayersSeeEachOther(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -30,9 +27,6 @@ func TestPlayersSeeEachOther(t *testing.T) {
 	joiner.Login("Joiner")
 	joiner.Configure()
 
-	// The join sequence puts the player into the world before it names who
-	// else is there, and the tab list it ends in carries everyone, the
-	// joiner included.
 	info := protocol.NewReader(joiner.AwaitPlay(protocol.IDPlayPlayerInfoUpdate))
 	info.ReadU8() // actions
 	if got := info.ReadVarInt(); got != 2 {
@@ -58,8 +52,6 @@ func TestPlayersSeeEachOther(t *testing.T) {
 		t.Errorf("tab list = %v, want both players", listed)
 	}
 
-	// And a body for the player who was already there. Nobody is spawned into
-	// their own world: the client draws the player it is controlling itself.
 	spawn := protocol.NewReader(joiner.Expect(protocol.IDPlaySpawnEntity))
 	spawn.ReadVarInt() // entity ID
 	if got, want := spawn.ReadUUID(), protocol.OfflineUUID("Watcher"); got != want {
@@ -69,9 +61,6 @@ func TestPlayersSeeEachOther(t *testing.T) {
 		t.Errorf("spawn entity type = %d, want %d", got, protocol.EntityTypePlayer)
 	}
 
-	// The skin layers the watcher chose come with the body, or the joining
-	// client draws them without a hat or jacket. 0x7F is every layer, which is
-	// what a client with default settings asks for.
 	if got := joiner.ExpectMetadata(); got.SkinParts != 0x7F {
 		t.Errorf("skin parts = %#02x, want 0x7F", got.SkinParts)
 	}
@@ -82,23 +71,14 @@ func TestPlayersSeeEachOther(t *testing.T) {
 		}
 	})
 
-	// The other side of it: the player who was already there sees the arrival
-	// before hearing about it.
 	joinerEntity := watcher.ExpectPlayerAdded("Joiner")
 	watcher.ExpectAnnouncement("multiplayer.player.joined", "Joiner")
 
-	// And sees them go the same way round.
 	joiner.Conn.Close()
 	watcher.ExpectPlayerRemoved(joinerEntity, "Joiner")
 	watcher.ExpectAnnouncement("multiplayer.player.left", "Joiner")
 }
 
-// TestALeavingPlayerIsAnnouncedBeforeItsSavesDrain checks that a departure is
-// announced before it waits out the saves of the chunks it gave up. A player
-// who arrives while those saves drain was not in the world when the leaver was
-// removed, so the departure is none of their business and they must not read
-// the leave message. The departure is held in that window while the second
-// player joins.
 func TestALeavingPlayerIsAnnouncedBeforeItsSavesDrain(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -108,14 +88,11 @@ func TestALeavingPlayerIsAnnouncedBeforeItsSavesDrain(t *testing.T) {
 
 	connect().Join("Leaver")
 
-	// Taken before the drop, while the leaver is still in the player list.
 	gone := srv.Gone("Leaver")
 	if gone == nil {
 		t.Fatal("the leaver was not online to look up")
 	}
 
-	// Hold the departure after it has left the player list and announced
-	// itself, before it waits on the saves of the chunks it gave up.
 	reached := make(chan struct{})
 	release := make(chan struct{})
 	var once sync.Once
@@ -124,8 +101,6 @@ func TestALeavingPlayerIsAnnouncedBeforeItsSavesDrain(t *testing.T) {
 		<-release
 	})
 
-	// Dropped, not disconnected: the test client's disconnect waits for the
-	// connection handler to return, which is parked at the seam.
 	if !srv.DropConnection("Leaver") {
 		t.Fatal("the leaver was not connected to drop")
 	}
@@ -135,7 +110,6 @@ func TestALeavingPlayerIsAnnouncedBeforeItsSavesDrain(t *testing.T) {
 		t.Fatal("the departure never reached the wait for its chunks' saves")
 	}
 
-	// A player arriving now was not there when the leaver left.
 	keeper := connect().Join("Keeper")
 
 	close(release)
@@ -145,9 +119,6 @@ func TestALeavingPlayerIsAnnouncedBeforeItsSavesDrain(t *testing.T) {
 		t.Fatal("the departure did not finish once released")
 	}
 
-	// The departure is over, so anything it broadcast is queued on the
-	// keeper's mailbox ahead of the ping this settle answers: a leave
-	// message would be read here.
 	var sawLeave bool
 	keeper.SettleAndCollect(func(id int32, _ []byte) {
 		if id == protocol.IDPlaySystemChat {
@@ -159,8 +130,6 @@ func TestALeavingPlayerIsAnnouncedBeforeItsSavesDrain(t *testing.T) {
 	}
 }
 
-// TestMovementReachesTheOtherPlayers checks that a player who moves takes their
-// body with them for everyone watching.
 func TestMovementReachesTheOtherPlayers(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -175,18 +144,11 @@ func TestMovementReachesTheOtherPlayers(t *testing.T) {
 	entityID := watcher.ExpectPlayerAdded("Mover")
 	watcher.ExpectAnnouncement("multiplayer.player.joined", "Mover")
 
-	// The join's own traffic is history; the ticks that follow say only what
-	// the test makes the players do.
 	servertest.HoldTicks(t, srv)
 	watcher.SettleAndCollect(func(int32, []byte) {})
 
-	// Where the server put the player, which is what its first step is
-	// measured from.
 	const startX, startY, startZ = 0.5, 64.0, 0.5
 
-	// A step small enough to send as a difference, which is how nearly all
-	// movement travels. The ground state stays the one the body spawned with,
-	// or its first change would ask for an absolute sync instead.
 	mover.Send(protocol.IDPlayPosition, func(b *protocol.Buffer) {
 		b.PutF64(startX + 1)
 		b.PutF64(startY)
@@ -208,8 +170,6 @@ func TestMovementReachesTheOtherPlayers(t *testing.T) {
 		t.Error("the player was reported on the ground, want airborne")
 	}
 
-	// Turning on the spot moves the head as well as the body, or the other
-	// clients draw a player looking the way they last walked.
 	mover.Send(protocol.IDPlayRotation, func(b *protocol.Buffer) {
 		b.PutF32(90)
 		b.PutF32(0)
@@ -229,9 +189,6 @@ func TestMovementReachesTheOtherPlayers(t *testing.T) {
 		t.Errorf("head yaw = %d, want 64 (a quarter turn)", got)
 	}
 
-	// A step too long to be a difference has to go as an absolute position.
-	// Thirty blocks: past the eight a relative move reaches, still inside
-	// the tracking range — the pair's pairing is not this test's subject.
 	mover.Send(protocol.IDPlayPosition, func(b *protocol.Buffer) {
 		b.PutF64(startX + 30)
 		b.PutF64(startY)
@@ -247,8 +204,6 @@ func TestMovementReachesTheOtherPlayers(t *testing.T) {
 		t.Errorf("teleported to x=%g, want %g", got, startX+30)
 	}
 
-	// Standing still is not worth a packet, so the next thing the watcher
-	// hears is the player leaving rather than a move that went nowhere.
 	mover.Send(protocol.IDPlayPosition, func(b *protocol.Buffer) {
 		b.PutF64(startX + 30)
 		b.PutF64(startY)
@@ -259,10 +214,6 @@ func TestMovementReachesTheOtherPlayers(t *testing.T) {
 	watcher.ExpectPlayerRemoved(entityID, "Mover")
 }
 
-// TestEquipmentReachesTheOtherPlayers checks that what a player is holding and
-// wearing shows up on everyone else's screen: when it changes through the
-// creative inventory, when the held hotbar slot changes, and when the hands are
-// swapped.
 func TestEquipmentReachesTheOtherPlayers(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -283,8 +234,6 @@ func TestEquipmentReachesTheOtherPlayers(t *testing.T) {
 	shield, _ := registry.ItemID("minecraft:shield")
 	stone, _ := registry.ItemID("minecraft:stone")
 
-	// A helmet put on through the creative inventory, which places it in the
-	// head slot directly.
 	actor.Send(protocol.IDPlayCreativeSlot, func(b *protocol.Buffer) {
 		b.PutI16(player.ArmorSlot)
 		b.PutSlot(protocol.ItemStack{ItemID: helmet, Count: 1})
@@ -294,8 +243,6 @@ func TestEquipmentReachesTheOtherPlayers(t *testing.T) {
 		t.Errorf("head = %+v, want the helmet", got)
 	}
 
-	// A diamond in the hotbar: the selected slot (0 by default) is the main
-	// hand, so the others see it there.
 	actor.Send(protocol.IDPlayCreativeSlot, func(b *protocol.Buffer) {
 		b.PutI16(player.HotbarSlot)
 		b.PutSlot(protocol.ItemStack{ItemID: diamond, Count: 1})
@@ -305,7 +252,6 @@ func TestEquipmentReachesTheOtherPlayers(t *testing.T) {
 		t.Errorf("main hand = %+v, want the diamond", got)
 	}
 
-	// A shield in the off hand.
 	actor.Send(protocol.IDPlayCreativeSlot, func(b *protocol.Buffer) {
 		b.PutI16(player.OffHandSlot)
 		b.PutSlot(protocol.ItemStack{ItemID: shield, Count: 1})
@@ -315,23 +261,17 @@ func TestEquipmentReachesTheOtherPlayers(t *testing.T) {
 		t.Errorf("off hand = %+v, want the shield", got)
 	}
 
-	// A stone in a hotbar slot the player is not holding. The others cannot
-	// see it, so no equipment packet is sent.
 	actor.Send(protocol.IDPlayCreativeSlot, func(b *protocol.Buffer) {
 		b.PutI16(player.HotbarSlot + 1)
 		b.PutSlot(protocol.ItemStack{ItemID: stone, Count: 1})
 	})
 
-	// Switching to that slot makes the stone the main hand, which the others
-	// see.
 	actor.Send(protocol.IDPlayHeldItemIn, func(b *protocol.Buffer) { b.PutI16(1) })
 	entries = watcher.ExpectEquipment(entityID)
 	if got := servertest.EquipEntry(entries, protocol.EquipMainHand); got.ItemID != stone || got.Count != 1 {
 		t.Errorf("main hand after switching = %+v, want the stone", got)
 	}
 
-	// Swapping hands: the stone goes to the off hand, the shield to the main.
-	// The helmet stays on.
 	actor.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
 		b.PutVarInt(protocol.PlayerActionSwapItemInHand)
 		b.PutPosition(0, 0, 0) // unused for a swap
@@ -353,11 +293,6 @@ func TestEquipmentReachesTheOtherPlayers(t *testing.T) {
 	watcher.ExpectPlayerRemoved(entityID, "Actor")
 }
 
-// TestASecondLoginReplacesTheFirstConnection checks the duplicate-login
-// handover: a second connection under a name already in the world takes that
-// name over. The old connection is told why it is going, and its save, its
-// departure from the world and its leave message all happen before the
-// newcomer is registered.
 func TestASecondLoginReplacesTheFirstConnection(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -371,25 +306,15 @@ func TestASecondLoginReplacesTheFirstConnection(t *testing.T) {
 	oldEntity := watcher.ExpectPlayerAdded("Alpha")
 	watcher.ExpectAnnouncement("multiplayer.player.joined", "Alpha")
 
-	// The first connection moves somewhere of its own, so the file the
-	// handover writes can be told apart from the spawn the newcomer would be
-	// given on its own.
 	first.MoveTo(42.5, 70, 12.5, 0, 0)
 	first.Settle()
 
-	// The step's chunks may still be streaming to the first connection,
-	// which stops answering them: an answer written after the handover
-	// closed it would fail on a broken pipe.
 	first.NoBatchAcks = true
 
-	// A second login under the same name. Vanilla replaces the first
-	// connection rather than refusing the newcomer.
 	second := connect()
 	second.Login("Alpha")
 	second.Configure()
 
-	// Everyone watching sees the old body and its tab entry go, and hears
-	// about the departure, before the newcomer arrives and is announced.
 	watcher.ExpectPlayerRemoved(oldEntity, "Alpha")
 	watcher.ExpectAnnouncement("multiplayer.player.left", "Alpha")
 	newEntity := watcher.ExpectPlayerAdded("Alpha")
@@ -398,7 +323,6 @@ func TestASecondLoginReplacesTheFirstConnection(t *testing.T) {
 		t.Errorf("replacement reused entity id %d, want a fresh body", oldEntity)
 	}
 
-	// The first connection is told why it was dropped, in vanilla's words.
 	data := first.AwaitPlay(protocol.IDPlayDisconnect)
 	var want protocol.Buffer
 	want.PutText(protocol.Text{Translate: "multiplayer.disconnect.duplicate_login"})
@@ -406,8 +330,6 @@ func TestASecondLoginReplacesTheFirstConnection(t *testing.T) {
 		t.Errorf("disconnect reason = % X, want % X", data, want.Bytes())
 	}
 
-	// The newcomer picks up where the old connection left off: the position
-	// it restored is the one the handover's save wrote.
 	if got := second.SpawnedAt(); got.X != 42.5 || got.Y != 70 || got.Z != 12.5 {
 		t.Errorf("rejoined at (%g, %g, %g), want (42.5, 70, 12.5)", got.X, got.Y, got.Z)
 	}

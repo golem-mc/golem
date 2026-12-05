@@ -14,29 +14,12 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The leash tests: a lead ties a cow to the player that used it, the tie
-// arriving as a Set Entity Link; a mob at arm's length is pulled back by
-// the elastic stretch of the lead, and one walked twelve blocks out drops
-// the lead back as the item it is; a fence holds the lead as a leash knot,
-// which hands its mob back over and comes down with its fence's loss; a
-// monster refuses the lead, and a holder who dies lets go of the animals.
-// The readers here are the mob tests' in spirit but their own in
-// tolerance: the lead's uses swing an arm and answer a block click, and a
-// holder's death interrupts, and the waiting steps over all of that the
-// way the mob tests step over the hurt of a landed hit.
-
-// giveLead puts a stack of leads in the hotbar slot a use holds, so each
-// of these tests starts its cow a lead's reach away with the means to tie
-// it.
 func giveLead(t *testing.T, srv *server.Server, name string, count int32) {
 	t.Helper()
 	lead := servertest.ItemIDOrDie(t, "minecraft:lead")
 	srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: lead, Count: count})
 }
 
-// TestUseLeadOnACowTiesItToThePlayer checks the lead's use on a cow: the
-// hold arrives as a Set Entity Link naming the cow attached to the player
-// that used it, and one lead of the stack is spent.
 func TestUseLeadOnACowTiesItToThePlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
@@ -52,8 +35,6 @@ func TestUseLeadOnACowTiesItToThePlayer(t *testing.T) {
 	}
 
 	c.UseOn(cowID)
-	// The tie's telling: the hold naming the cow on its holder, and the
-	// hand's spent count — whichever order the wire carries them in.
 	attached, holding, slot, stack := c.ExpectTieAnswer()
 	if attached != cowID {
 		t.Errorf("the link attaches entity %d, want the cow %d", attached, cowID)
@@ -75,10 +56,6 @@ func TestUseLeadOnACowTiesItToThePlayer(t *testing.T) {
 	}
 }
 
-// TestTheLeashedMobIsPulledTowardItsHolder is the elastic stretch: a cow
-// held eight blocks out is dragged back by the lead, arriving closer to
-// the holder than it started.
-// vanilla: Leashable.checkElasticInteractions
 func TestTheLeashedMobIsPulledTowardItsHolder(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
@@ -94,8 +71,6 @@ func TestTheLeashedMobIsPulledTowardItsHolder(t *testing.T) {
 		t.Fatalf("the pre-walk link holds entity %d, want the holder", holding)
 	}
 
-	// Eight blocks out: past the elastic band the lead slack allows, well
-	// short of the twelve it snaps at.
 	c.MoveToGround(-2.5, 64, 5.5, true)
 	c.Settle()
 	srv.TickMobs(15)
@@ -112,9 +87,6 @@ func TestTheLeashedMobIsPulledTowardItsHolder(t *testing.T) {
 	}
 }
 
-// TestALeashedCowComesAfterItsHolder checks that a cow inside the elastic
-// slack walks to within two blocks of its holder and takes the lead's home.
-// vanilla: PathfinderMob.closeRangeLeashBehaviour, PathfinderMob.whenLeashedTo
 func TestALeashedCowComesAfterItsHolder(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
@@ -136,8 +108,6 @@ func TestALeashedCowComesAfterItsHolder(t *testing.T) {
 	if !ok {
 		t.Fatal("the cow is gone from the world")
 	}
-	// The walk ends within navReach of the cell two blocks short (x 3.5), so
-	// the cow halts in cell 4.
 	if x > 4.9 {
 		t.Errorf("the cow stands at x %f, want it walked in from 5.5 to cell 4", x)
 	}
@@ -159,7 +129,6 @@ func TestLlamasUseSinglePointLeashes(t *testing.T) {
 		"Rotation": nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(0), nbt.Float(0)}},
 	}
 	ghast := srv.SpawnMobTagged("minecraft:happy_ghast", 8.5, 64, 5.5, still)
-	// At this spacing the single leash point is slack while the outer pair of a quad leash pulls.
 	llama := srv.SpawnMobTagged("minecraft:llama", 2.75, 64, 5.5, still)
 	traderLlama := srv.SpawnMobTagged("minecraft:trader_llama", 14.25, 64, 5.5, still)
 	srv.SetMobLeashHolder(llama, ghast)
@@ -281,18 +250,11 @@ func TestALeadLetsGoOfItsMob(t *testing.T) {
 	}
 }
 
-// TestALeadOnAFenceTiesTheMobToAKnot checks the fence half of the lead: a
-// holder that right-clicks a fence with a lead moves its tied mob onto a
-// knot the fence carries — no lead spent, the mob's hold told to the
-// knot, the knot shown as the entity it is — and a use on the knot hands
-// the mob back to the holder, the knot coming down with the last of it.
 func TestALeadOnAFenceTiesTheMobToAKnot(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))
 	c.MoveToGround(2.5, 64, 5.5, true)
 	c.Settle()
-	// A fence beside the cow, stood by the command rather than a click, so
-	// the hand is the lead's alone through the test.
 	c.ChatCommand("setblock 6 64 5 minecraft:oak_fence")
 	c.Settle()
 
@@ -304,11 +266,8 @@ func TestALeadOnAFenceTiesTheMobToAKnot(t *testing.T) {
 		t.Fatalf("the tie holds entity %d, want the holder", holding)
 	}
 
-	// The lead's use on the fence: the mob moves onto the knot it stands.
 	c.UseBlock(6, 64, 5)
 	knot := c.ExpectKnotSpawn()
-	// The spawn packet carries the fence's cell corner, vanilla's own
-	// getAddEntityPacket, not the body's standing centre.
 	if servertest.Abs64(knot.X-6.0) > 1e-6 || servertest.Abs64(knot.Y-64.0) > 1e-6 || servertest.Abs64(knot.Z-5.0) > 1e-6 {
 		t.Errorf("the knot spawn sits at (%f, %f, %f), want the fence's corner (6, 64, 5)", knot.X, knot.Y, knot.Z)
 	}
@@ -316,15 +275,12 @@ func TestALeadOnAFenceTiesTheMobToAKnot(t *testing.T) {
 		t.Errorf("the fence's link holds (%d, %d), want the cow %d on the knot %d",
 			attached, holding, cowID, knot.EntityID)
 	}
-	// The click on the fence spent nothing: the lead is still one in hand.
 	c.Settle()
 	if got := srv.InventorySlot("Herder", player.HotbarSlot); got.ItemID != servertest.ItemIDOrDie(t, "minecraft:lead") || got.Count != 1 {
 		t.Errorf("the hand after the knot = %+v, want the one lead the fence did not spend", got)
 	}
 
 	srv.StopTick()
-	// The use on the knot hands the mob back to the holder, and with the
-	// last of its mobs gone the knot comes down.
 	c.UseOn(knot.EntityID)
 	if attached, holding := c.ExpectLinkPacket(); attached != cowID || holding != c.PlayerEntityID {
 		t.Errorf("the take-back links (%d, %d), want the cow %d on its holder", attached, holding, cowID)
@@ -337,22 +293,14 @@ func TestALeadOnAFenceTiesTheMobToAKnot(t *testing.T) {
 	}
 }
 
-// TestAHolderInAnotherDimensionKeepsItsLeash checks the level half of the
-// holder check: a player that crosses to the nether is neither dead nor
-// gone, so the cow left in the overworld keeps its lead — vanilla only
-// skips the pull across the two levels.
-// vanilla: Leashable.tickLeash
 func TestAHolderInAnotherDimensionKeepsItsLeash(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
 	c := connect().Join("Herder")
 	c.MoveToGround(2.5, 64, 5.5, true)
 	c.Settle()
-	// A second player stays behind in the overworld, keeping the cow's
-	// chunk loaded while its holder crosses away.
 	watcher := connect().Join("Watcher")
 	watcher.Settle()
-	// Drain the first player's view of the watcher's join.
 	c.Settle()
 	srv.StopTick()
 
@@ -376,11 +324,6 @@ func TestAHolderInAnotherDimensionKeepsItsLeash(t *testing.T) {
 	}
 }
 
-// TestALeashedMobCrossingAPortalDropsItsLead checks the lead a dimension
-// travel carries: the twin holds it as an unresolved lead while no holder
-// of its new dimension claims it, and once the hundred-tick grace passes the
-// lead drops, laid at the mob in the nether.
-// vanilla: Entity.teleportCrossDimension, Leashable.restoreLeashFromSave
 func TestALeashedMobCrossingAPortalDropsItsLead(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Herder")
@@ -388,8 +331,6 @@ func TestALeashedMobCrossingAPortalDropsItsLead(t *testing.T) {
 	c.Settle()
 	srv.StopTick()
 
-	// A nether portal block at the cow's cell, placed direct: a non-player
-	// crosses on its first tick standing in one.
 	_, portalX, _, _ := servertest.PortalStates(t)
 	if !srv.SetBlock(6, 64, 5, portalX) {
 		t.Fatal("placing the portal block failed")
@@ -409,17 +350,12 @@ func TestALeashedMobCrossingAPortalDropsItsLead(t *testing.T) {
 		t.Fatalf("the nether holds %+v, want the one cow that crossed", mobs)
 	}
 	twinID := mobs[0].ID
-	// No player is in the nether, so its chunk is forced for the twin to
-	// tick (vanilla: DistanceManager.inEntityTickingRange).
 	srv.ForceChunkInDimension(world.NetherName, int32(math.Floor(mobs[0].X))>>4, int32(math.Floor(mobs[0].Z))>>4)
-	// Frozen, so the twin cannot wander off the arrival platform.
 	srv.SetMobNoAI(twinID)
 	if holder, ok := srv.MobLeashHolderInDimension(world.NetherName, twinID); !ok || holder != c.PlayerEntityID {
 		t.Fatalf("the twin's holder = %d (%v), want the player %d still holding it", holder, ok, c.PlayerEntityID)
 	}
 
-	// The holder stayed behind, so the lead waits out the hundred-tick
-	// grace, still held at fifty.
 	srv.TickMobs(50)
 	if holder, ok := srv.MobLeashHolderInDimension(world.NetherName, twinID); !ok || holder != c.PlayerEntityID {
 		t.Errorf("the twin's holder after fifty ticks = %d (%v), want the player %d", holder, ok, c.PlayerEntityID)
@@ -428,9 +364,6 @@ func TestALeashedMobCrossingAPortalDropsItsLead(t *testing.T) {
 	if holder, ok := srv.MobLeashHolderInDimension(world.NetherName, twinID); !ok || holder != 0 {
 		t.Errorf("the twin's holder after the grace = %d (%v), want the lead let go", holder, ok)
 	}
-	// The lead lands in the portal the arrival stands in, and a dropped
-	// item crosses on its first tick in one, so it may have come back to
-	// the overworld by the time it is read. Either side holds it.
 	found := false
 	for _, dim := range []string{world.NetherName, world.DimensionName} {
 		for _, it := range srv.ItemsInDimension(dim) {
@@ -445,10 +378,6 @@ func TestALeashedMobCrossingAPortalDropsItsLead(t *testing.T) {
 	}
 }
 
-// TestALeashedMobKeepsItsLeadWhenTheHolderFollows checks the other end of the
-// carried lead: a holder that crosses into the mob's new dimension within the
-// grace claims the twin's lead, so it stays held instead of dropping.
-// vanilla: Entity.teleportCrossDimension, Leashable.restoreLeashFromSave
 func TestALeashedMobKeepsItsLeadWhenTheHolderFollows(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Herder")
@@ -476,9 +405,6 @@ func TestALeashedMobKeepsItsLeadWhenTheHolderFollows(t *testing.T) {
 	}
 	twinID := mobs[0].ID
 
-	// The holder follows to the twin within the grace: a holder of the
-	// mob's own dimension claims the lead, which then rides out the whole
-	// grace and stays.
 	srv.MovePlayerToDimension("Herder", world.NetherName, mobs[0].X, mobs[0].Y, mobs[0].Z)
 	srv.TickMobs(1)
 	if holder, ok := srv.MobLeashHolderInDimension(world.NetherName, twinID); !ok || holder != c.PlayerEntityID {
@@ -490,9 +416,6 @@ func TestALeashedMobKeepsItsLeadWhenTheHolderFollows(t *testing.T) {
 	}
 }
 
-// leashedCowOnAKnot stands a fence at (x, 64, 5), ties the holder's cow to
-// it and moves the cow onto the knot the fence carries, returning the cow
-// and the knot. The holder stands where moveToGround put them.
 func leashedCowOnAKnot(t *testing.T, srv *server.Server, c *servertest.Client, x int32) (int32, servertest.SpawnedKnot) {
 	t.Helper()
 	c.ChatCommand(fmt.Sprintf("setblock %d 64 5 minecraft:oak_fence", x))
@@ -513,10 +436,6 @@ func leashedCowOnAKnot(t *testing.T, srv *server.Server, c *servertest.Client, x
 	return cowID, knot
 }
 
-// TestAKnotBroughtDownByAnAttack checks the knot's hurt: a player's swing in
-// reach brings it down with the untie said where it stood, and the mob it
-// held drops its lead.
-// vanilla: BlockAttachedEntity.hurtServer
 func TestAKnotBroughtDownByAnAttack(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))
@@ -525,7 +444,6 @@ func TestAKnotBroughtDownByAnAttack(t *testing.T) {
 
 	_, knot := leashedCowOnAKnot(t, srv, c, 6)
 	srv.StopTick()
-	// Into the knot's reach before the swing; out of it the blow is spent.
 	c.MoveTo(5.0, 64, 5.5, 0, 0)
 	c.Settle()
 	c.Attack(knot.EntityID)
@@ -539,9 +457,6 @@ func TestAKnotBroughtDownByAnAttack(t *testing.T) {
 	}
 }
 
-// TestShearsCutALead: shears on a leashed cow lay
-// the lead, tell the hold gone and wear the shears one point.
-// vanilla: Entity.interact, Entity.shearOffAllLeashConnections
 func TestShearsCutALead(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
@@ -573,10 +488,6 @@ func TestShearsCutALead(t *testing.T) {
 	}
 }
 
-// TestShearsOnAKnotedSheepCutTheLeadAndKeepTheWool: shears on a sheep held by
-// a knot cut the lead and bring the emptied knot down, and the sheep keeps its
-// wool.
-// vanilla: Entity.interact, Entity.shearOffAllLeashConnections
 func TestShearsOnAKnotedSheepCutTheLeadAndKeepTheWool(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -616,7 +527,6 @@ func TestShearsOnAKnotedSheepCutTheLeadAndKeepTheWool(t *testing.T) {
 	if got := srv.InventorySlot("Herder", player.HotbarSlot); got.Damage != 1 {
 		t.Errorf("the shears' wear = %d, want 1", got.Damage)
 	}
-	// Neither wool nor the sheared flag may follow the cut.
 	servertest.RunTicks(t, srv, 1)
 	c.SettleAndCollect(func(id int32, data []byte) {
 		switch id {
@@ -630,9 +540,6 @@ func TestShearsOnAKnotedSheepCutTheLeadAndKeepTheWool(t *testing.T) {
 	})
 }
 
-// TestADispenserCutsTheLeadOfACow: a dispenser's shears cut the lead of a
-// mob it cannot shear and wear one point.
-// vanilla: ShearsDispenseItemBehavior.tryShearEntity
 func TestADispenserCutsTheLeadOfACow(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))
@@ -661,8 +568,6 @@ func TestADispenserCutsTheLeadOfACow(t *testing.T) {
 	}
 }
 
-// tieCowToCow sets up a lead on cow a, led by the player, and a second cow
-// b beside it, then sneak-clicks b: a's lead moves onto b.
 func tieCowToCow(t *testing.T) (*server.Server, *servertest.Client, int32, int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
@@ -684,9 +589,6 @@ func tieCowToCow(t *testing.T) (*server.Server, *servertest.Client, int32, int32
 	return srv, c, a, b
 }
 
-// TestASneakingClickTiesTheLedMobOntoAnotherMob checks Entity.interact's
-// first branch: the leads the player holds move onto the sneak-clicked mob,
-// spending nothing, and stay there.
 func TestASneakingClickTiesTheLedMobOntoAnotherMob(t *testing.T) {
 	t.Parallel()
 	srv, _, a, b := tieCowToCow(t)

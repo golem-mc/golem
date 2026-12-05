@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.load, Entity.saveWithoutId, Entity.setGlowingTag
 func TestProjectileAndFixtureLookData(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Watcher", servertest.OpsListing(t, "Watcher"))
@@ -84,7 +83,6 @@ func TestProjectileAndFixtureLookData(t *testing.T) {
 	}
 }
 
-// vanilla: FireworkRocketEntity.tick
 func TestSilentFireworkLaunch(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Listener", servertest.OpsListing(t, "Listener"))

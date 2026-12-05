@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestLightningTurnsAVillagerIntoAWitch: a bolt on a villager outside
-// peaceful replaces it with a persistent witch that keeps the villager's
-// name; on peaceful the villager stays and is hurt instead.
-// vanilla: Villager.thunderHit
 func TestLightningTurnsAVillagerIntoAWitch(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -52,8 +48,6 @@ func TestLightningTurnsAVillagerIntoAWitch(t *testing.T) {
 				if !srv.MobPersistent(m.ID) {
 					t.Error("the witch is not persistent")
 				}
-				// The conversion takes the bolt's first harm tick; the witch is
-				// hurt only by a later one.
 				if hp, _ := srv.MobHealth(m.ID); hp != 26 {
 					t.Errorf("the witch has %v health, want a fresh witch's 26", hp)
 				}

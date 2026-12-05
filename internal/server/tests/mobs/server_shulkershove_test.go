@@ -58,9 +58,6 @@ func TestShulkerShellsShoveAMobInOrder(t *testing.T) {
 	}
 }
 
-// TestAMountedShulkerBlocksAStationaryShellsFace: a rider carried across a
-// push-grid cell boundary still counts as inside the neighbour's hull.
-// vanilla: Shulker.canStayAt, ServerLevel.tickPassenger
 func TestAMountedShulkerBlocksAStationaryShellsFace(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
@@ -69,14 +66,11 @@ func TestAMountedShulkerBlocksAStationaryShellsFace(t *testing.T) {
 	srv.RunLine(`setblock 4 100 0 stone`)
 	srv.RunLine(`summon pig -0.3 100 0.5 {Tags:[carrier],Motion:[0.0,0.0,0.0]}`)
 	srv.RunLine(`summon shulker -0.3 100 0.5 {Tags:[rider],AttachFace:0b,NoAI:1b}`)
-	// The shell is spawned last so it ticks after the pig has carried its rider.
 	srv.RunLine(`summon shulker 3.5 100 0.5 {Tags:[still],AttachFace:5b,Peek:100b}`)
 	still := srv.MobIDsOfKind("minecraft:shulker")[1]
 	srv.RunLine(`ride @e[tag=rider,limit=1] mount @e[tag=carrier,limit=1]`)
 	srv.RunLine(`data merge entity @e[tag=carrier,limit=1] {Motion:[2.65d,0.0d,0.0d]}`)
 	servertest.RunTicks(t, srv, 1)
-	// The rider fills the east face's opening, so the shell takes the floor
-	// where it stands rather than teleporting.
 	face, _, _ := srv.ShulkerState(still)
 	x, y, z, _ := srv.MobPos(still)
 	if face != 0 || x != 3.5 || y != 100 || z != 0.5 {
@@ -84,9 +78,6 @@ func TestAMountedShulkerBlocksAStationaryShellsFace(t *testing.T) {
 	}
 }
 
-// TestAShulkerUnderALilyPadTakesTheStoneBeside: a lily pad's underside is not
-// a full face, so a shell with air beneath it attaches to the stone beside it.
-// vanilla: Shulker.findAttachableSurface, Block.isFaceFull
 func TestAShulkerUnderALilyPadTakesTheStoneBeside(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.HostileTestConfig(), "Watcher")
@@ -101,13 +92,6 @@ func TestAShulkerUnderALilyPadTakesTheStoneBeside(t *testing.T) {
 	}
 }
 
-// TestAnOpeningShellDoesNotShoveItsOwnVehicle: a shell riding a boat, a
-// minecart or a mob leaves that carrier in place while the free ravager in its
-// swept slab moves. The shell is scaled to 0.75 so the slab lies inside the
-// carrier's box, and mounting resets it to face down, so the test turns it
-// west and it opens east. Over a cart the ravager stands on the cart's box,
-// which keeps ordinary cart collisions out of the measurement.
-// vanilla: Shulker.onPeekAmountChange, Entity.isPassengerOfSameVehicle
 func TestAnOpeningShellDoesNotShoveItsOwnVehicle(t *testing.T) {
 	t.Parallel()
 	for _, carrier := range []string{"boat", "minecart", "pig"} {
@@ -147,7 +131,6 @@ func TestAnOpeningShellDoesNotShoveItsOwnVehicle(t *testing.T) {
 				x, _, _, _ := srv.MobPos(srv.MobIDsOfKind("minecraft:pig")[0])
 				return x
 			}
-			// A minecart's box is 0.7 tall; the shell's slab is 0.75 tall.
 			fy := sy
 			if carrier == "minecart" {
 				fy = 100.72

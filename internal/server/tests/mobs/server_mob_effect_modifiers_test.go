@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: MobEffect.addAttributeModifiers; Health Boost is MobEffects.HEALTH_BOOST
-
 const savedBoostPigNBT = `{NoAI:1b,Health:18.0f,` +
 	`attributes:[{id:"minecraft:max_health",base:10d,modifiers:[{id:"minecraft:effect.health_boost",amount:8d,operation:"add_value"}]}]}`
 
@@ -21,14 +19,11 @@ func effectModifierConfig() *config.Config {
 	return cfg
 }
 
-// attributeGet is the value `/attribute ... get` reports, read without a tick.
 func attributeGet(c *servertest.Client, selector, attribute string) string {
 	c.T.Helper()
 	return attributeReply(c, "attribute "+selector+" "+attribute+" get", "commands.attribute.value.get.success")
 }
 
-// attributeReply runs an /attribute command and returns the last argument of
-// its key's feedback, read without a tick.
 func attributeReply(c *servertest.Client, command, key string) string {
 	c.T.Helper()
 	c.ChatCommand(command)
@@ -45,8 +40,6 @@ func attributeReply(c *servertest.Client, command, key string) string {
 	return got
 }
 
-// dataQuery runs a /data get command and returns its printed value, read
-// without a tick.
 func dataQuery(c *servertest.Client, command string) string {
 	c.T.Helper()
 	c.ChatCommand(command)
@@ -229,7 +222,6 @@ func TestAnEffectMovesItsModifierBehindTheOthers(t *testing.T) {
 	}
 }
 
-// vanilla: Piglin.setBaby adds the baby modifier only when the state is written
 func TestBabyPiglinKeepsACommandsBabyModifier(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))

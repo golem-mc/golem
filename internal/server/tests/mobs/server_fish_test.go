@@ -14,9 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The cod and salmon tests reuse the squid tests' pond and hand-driven
-// ticks: the loop is stopped, so the fish live only the ticks the test runs.
-
 func fishType(t *testing.T, name string) int32 {
 	t.Helper()
 	id, ok := registry.EntityTypeID(name)
@@ -35,11 +32,6 @@ func fishAt(srv *server.Server, id int32) (server.TestMob, bool) {
 	return server.TestMob{}, false
 }
 
-// TestACodSwimsAboutItsPond: over two hundred ticks a cod wanders through the
-// water, never leaving the pond's sides and ending in the water. A swim order
-// that ends under a node above leaves the momentum of the climb, which can
-// carry the fish up through the surface for a moment.
-// vanilla: AbstractFish.FishSwimGoal, AbstractFish.FishMoveControl
 func TestACodSwimsAboutItsPond(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -71,9 +63,6 @@ func TestACodSwimsAboutItsPond(t *testing.T) {
 	}
 }
 
-// TestAFishOutOfWaterFlopsAndSuffocates: a cod on dry land flops with its
-// sound, then drowns when its breath runs out.
-// vanilla: AbstractFish.aiStep, WaterAnimal.handleAirSupply
 func TestAFishOutOfWaterFlopsAndSuffocates(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -116,11 +105,6 @@ func hotbarFish(t *testing.T, srv *server.Server, item string) {
 		protocol.ItemStack{ItemID: servertest.MustItemID(t, item), Count: 1})
 }
 
-// TestAWaterBucketScoopsUpAFishAndPouringReleasesIt: the water bucket used on
-// a salmon turns into a salmon bucket with the fish's size and data, the
-// fish is gone, and pouring the bucket lets out a salmon of that size marked
-// as from a bucket.
-// vanilla: Bucketable.bucketMobPickup, MobBucketItem.spawn
 func TestAWaterBucketScoopsUpAFishAndPouringReleasesIt(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -149,7 +133,6 @@ func TestAWaterBucketScoopsUpAFishAndPouringReleasesIt(t *testing.T) {
 		t.Errorf("the bucket's Health = %v (%v), want the salmon's 2", hp, ok)
 	}
 
-	// vanilla: Bucketable.saveDefaultDataToBucketTag
 	c.ChatCommand(`data get entity @s SelectedItem.components."minecraft:bucket_entity_data"`)
 	line := servertest.FeedbackComponent(t, c)
 	const want = `{Health: 2.0f, Invulnerable: 1b, PersistenceRequired: 1b, NoAI: 1b, Glowing: 1b}`
@@ -157,7 +140,6 @@ func TestAWaterBucketScoopsUpAFishAndPouringReleasesIt(t *testing.T) {
 		t.Fatalf("scooped payload: %s, want %s", line.Plain(), want)
 	}
 
-	// Aimed from the ledge at the pond, the bucket pours its fish out.
 	c.MoveTo(playerX, 64, playerZ, 180, 60)
 	c.Settle()
 	servertest.UseHeld(c, 180, 60)
@@ -184,9 +166,6 @@ func TestAWaterBucketScoopsUpAFishAndPouringReleasesIt(t *testing.T) {
 	}
 }
 
-// TestFishFormSchools: a cluster of salmon sorts itself into schools of at
-// most five, the followers keeping to their leader.
-// vanilla: FollowFlockLeaderGoal, AbstractSchoolingFish
 func TestFishFormSchools(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -216,7 +195,6 @@ func TestFishFormSchools(t *testing.T) {
 	}
 }
 
-// heard is one sound effect packet as the client reads it.
 type heard struct {
 	name     string
 	category int32
@@ -245,7 +223,6 @@ func collectSounds(c *servertest.Client) []heard {
 	return out
 }
 
-// vanilla: TropicalFish.saveToBucketTag, MobBucketItem.spawn
 func TestTropicalFishBucketPreservesVariant(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -315,17 +292,11 @@ func summonTropicalFish(t *testing.T, c *servertest.Client, tag string) int32 {
 	return c.AwaitSpawn(fishType(t, "minecraft:tropical_fish")).EntityID
 }
 
-// TestAPufferfishPuffsUpNearAPlayerAndDeflatesAfter: a survival player within
-// two blocks takes it to state 1 at once and state 2 after the inflate
-// counter passes 40; with the player gone it deflates after 60 and 100 ticks.
-// vanilla: Pufferfish.tick, PufferfishPuffGoal
 func TestAPufferfishPuffsUpNearAPlayerAndDeflatesAfter(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
 	id := summonSquid(t, c, "minecraft:pufferfish", fishType(t, "minecraft:pufferfish"), pondCentreX, pondNorth)
 	state := func() int { st, _ := srv.MobFishState(id); return st.PuffState }
-	// The fish flees a player, so each tick the player stands two blocks off
-	// it again: inside the puff box, outside the sting's.
 	near := true
 	var told []int32 // the puff states index 17 carried, in order
 	collect := func(packetID int32, data []byte) {
@@ -350,7 +321,6 @@ func TestAPufferfishPuffsUpNearAPlayerAndDeflatesAfter(t *testing.T) {
 			c.SettleAndCollect(collect)
 		}
 	}
-	// Goal selection runs every other tick.
 	ticks(2)
 	if state() != 1 {
 		t.Fatalf("puff state %d two ticks after a player came near, want 1", state())
@@ -370,7 +340,6 @@ func TestAPufferfishPuffsUpNearAPlayerAndDeflatesAfter(t *testing.T) {
 	near = false
 	c.MoveTo(playerX, 64, pondZLo+20, 0, 0)
 	c.Settle()
-	// The goal stops on its first selection; the deflate timer then counts.
 	ticks(3)
 	if state() != 2 {
 		t.Fatalf("puff state %d just after the player left, want 2", state())
@@ -389,7 +358,6 @@ func TestAPufferfishPuffsUpNearAPlayerAndDeflatesAfter(t *testing.T) {
 	}
 }
 
-// vanilla: Player.aiStep, Pufferfish.playerTouch, TickRateManager.isEntityFrozen
 func TestAFullPufferfishStingsWhileTheWorldIsFrozen(t *testing.T) {
 	t.Parallel()
 	const name = "Striker"
@@ -454,14 +422,9 @@ func TestAFullPufferfishStingsWhileTheWorldIsFrozen(t *testing.T) {
 	}
 }
 
-// TestAFullPufferfishHurtsAndPoisonsATouchingPlayer: the player in a state-2
-// fish's box loses 3 health, is told game event 9 and is poisoned for 120
-// ticks.
-// vanilla: Pufferfish.playerTouch
 func TestAFullPufferfishHurtsAndPoisonsATouchingPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
-	// Normal leaves the sting's 3 unscaled.
 	srv.SetDifficulty(rules.DifficultyNormal)
 	id := summonSquidTagged(t, c, "minecraft:pufferfish", fishType(t, "minecraft:pufferfish"), pondCentreX, pondNorth, "{PuffState:2}")
 	c.Settle()
@@ -507,9 +470,6 @@ func TestAFullPufferfishHurtsAndPoisonsATouchingPlayer(t *testing.T) {
 	if want := registry.MustMobEffect("minecraft:poison"); poison.Effect != want || poison.Duration != 120 || poison.Amplifier != 0 {
 		t.Errorf("the effect update = %+v, want poison for 120 ticks at amplifier 0", poison)
 	}
-	// The shove follows the sting and the poison, at full strength: the
-	// default knockback's 0.4.
-	// vanilla: ServerEntity.sendChanges
 	if got := strings.Join(order, ","); !strings.HasPrefix(got, "sting,effect,motion") {
 		t.Errorf("packet order = %s, want the sting and the poison before the motion", got)
 	}
@@ -521,9 +481,6 @@ func TestAFullPufferfishHurtsAndPoisonsATouchingPlayer(t *testing.T) {
 	}
 }
 
-// TestANoAIFullPufferfishHurtsAndPoisonsATouchingPlayer: the touch runs from
-// the player and the fish's aiStep, neither of which needs AI.
-// vanilla: Pufferfish.playerTouch, Mob.isEffectiveAi
 func TestANoAIFullPufferfishHurtsAndPoisonsATouchingPlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -542,9 +499,6 @@ func TestANoAIFullPufferfishHurtsAndPoisonsATouchingPlayer(t *testing.T) {
 	}
 }
 
-// TestANoAIFullPufferfishHurtsAndPoisonsANearbyMob: the aiStep sting reaches
-// a scary mob without AI.
-// vanilla: Pufferfish.aiStep
 func TestANoAIFullPufferfishHurtsAndPoisonsANearbyMob(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -563,9 +517,6 @@ func TestANoAIFullPufferfishHurtsAndPoisonsANearbyMob(t *testing.T) {
 	}
 }
 
-// TestANoAIFullPufferfishStingsAPlayerRidingABoat: a rider touches within the
-// boat's box too, past the on-foot reach.
-// vanilla: Player.aiStep, Pufferfish.playerTouch
 func TestANoAIFullPufferfishStingsAPlayerRidingABoat(t *testing.T) {
 	t.Parallel()
 	srv, c := squidTests(t)
@@ -574,7 +525,6 @@ func TestANoAIFullPufferfishStingsAPlayerRidingABoat(t *testing.T) {
 	c.Settle()
 	c.ChatCommand("ride @s mount @e[type=oak_boat,limit=1]")
 	c.Settle()
-	// 1.8 sideways of the boat's centre: outside the rider's own 1.3.
 	c.ChatCommand("summon minecraft:pufferfish 10.3 64 -2.5 {PuffState:2,NoAI:1b,Silent:1b}")
 	c.Settle()
 	before := srv.PlayerHealth("Striker")
@@ -584,11 +534,6 @@ func TestANoAIFullPufferfishStingsAPlayerRidingABoat(t *testing.T) {
 	}
 }
 
-// TestAScaledNoAIPufferfishStingsOnlyAPlayerWhoseSectionWalkFilesIt: the
-// player's contact query visits sections 2 blocks past the player's box
-// sideways, and files a fish by its position, so a huge fish filed one
-// section farther is missed though its box overlaps.
-// vanilla: Player.aiStep, EntitySectionStorage.forEachAccessibleNonEmptySection
 func TestAScaledNoAIPufferfishStingsOnlyAPlayerWhoseSectionWalkFilesIt(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -613,7 +558,6 @@ func TestAScaledNoAIPufferfishStingsOnlyAPlayerWhoseSectionWalkFilesIt(t *testin
 	}
 }
 
-// vanilla: MobBucketItem.spawn, EntityType.getYOffset
 func TestBucketMobSpawnHeight(t *testing.T) {
 	t.Parallel()
 	const name = "BucketTester"
@@ -677,7 +621,6 @@ func TestBucketMobSpawnHeight(t *testing.T) {
 	}
 }
 
-// vanilla: BucketItem.use, BucketItem.emptyContents, MobBucketItem.checkExtraContent
 func TestBucketMobFallbackPosition(t *testing.T) {
 	t.Parallel()
 	const name = "BucketTester"

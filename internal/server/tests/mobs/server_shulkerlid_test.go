@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// putShulker stands a shulker box facing the given way at (4, 64, 0).
 func putShulker(t *testing.T, srvSet func(x, y, z int32, state uint16) bool, facing string) {
 	t.Helper()
 	state, ok := registry.FindState("minecraft:shulker_box", map[string]string{"facing": facing})
@@ -17,8 +16,6 @@ func putShulker(t *testing.T, srvSet func(x, y, z int32, state uint16) bool, fac
 	}
 }
 
-// TestAShulkerBoxWithItsLidBlockedStaysShut checks ShulkerBoxBlock.canOpen:
-// the half block in front of the box's face must be free of collision.
 func TestAShulkerBoxWithItsLidBlockedStaysShut(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -53,8 +50,6 @@ func TestAShulkerBoxWithItsLidBlockedStaysShut(t *testing.T) {
 	}
 }
 
-// TestAShulkerBoxAlreadyOpenOpensForASecondPlayer checks that a box with its
-// lid up skips the test.
 func TestAShulkerBoxAlreadyOpenOpensForASecondPlayer(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())

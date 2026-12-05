@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// boatPool holds srv's loop and floods a still one-deep pool, x 5..12 and
-// z 4..11 at y=63, clear of the joined player at the origin.
 func boatPool(t *testing.T, name string) *server.Server {
 	t.Helper()
 	srv, _, _ := servertest.BoatPlayer(t, "creative", name, 0)
@@ -22,7 +20,6 @@ func boatPool(t *testing.T, name string) *server.Server {
 	return srv
 }
 
-// boatX is the boat's x, failing the test if it is gone.
 func boatX(t *testing.T, srv *server.Server, id int32) float64 {
 	t.Helper()
 	x, _, _, _, _, ok := srv.BoatState(id)
@@ -32,9 +29,6 @@ func boatX(t *testing.T, srv *server.Server, id int32) float64 {
 	return x
 }
 
-// TestTwoOverlappingBoatsPushEachOtherApart: two empty boats on still
-// water 0.3 apart on X each take the other's push and drift apart.
-// vanilla: AbstractBoat.tick, AbstractBoat.push
 func TestTwoOverlappingBoatsPushEachOtherApart(t *testing.T) {
 	t.Parallel()
 	srv := boatPool(t, "Raftsman")

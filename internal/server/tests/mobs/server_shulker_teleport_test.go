@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Shulker.startRiding, tick, hurtServer, teleportSomewhere
 func TestHurtShulkerTeleportsOutOfVehicle(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"oak_boat", "minecart", "pig"} {
@@ -76,7 +75,6 @@ func TestHurtShulkerTeleportsOutOfVehicle(t *testing.T) {
 			if len(passengers) != 0 {
 				t.Errorf("vehicle still lists %v after teleport", passengers)
 			}
-			// The shulker's movement cadence is three ticks.
 			servertest.RunTicks(t, srv, 3)
 			c.SettleAndCollect(collect)
 			if !told {
