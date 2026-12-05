@@ -103,6 +103,45 @@ func BenchmarkLeaveUnloadedAfterRevisits(b *testing.B) {
 	}
 }
 
+func BenchmarkTickMobsFewChunkChanges(b *testing.B) {
+	s := revisitServer(b)
+	s.SetSpawning(false)
+	w := s.allDims()[0].w
+	var held []world.ChunkPos
+	for x := range int32(50) {
+		for z := range int32(40) {
+			pos := world.ChunkPos{X: x, Z: z}
+			w.Acquire(pos)
+			held = append(held, pos)
+		}
+	}
+	b.Cleanup(func() {
+		for _, pos := range held {
+			w.Release(pos)
+		}
+	})
+	s.mobTickForce = true
+	s.tickMobs()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		var churn []world.ChunkPos
+		for z := range int32(4) {
+			pos := world.ChunkPos{X: 1000, Z: z}
+			w.Acquire(pos)
+			churn = append(churn, pos)
+		}
+		s.mobTickForce = true
+		s.tickMobs()
+		for _, pos := range churn {
+			w.Release(pos)
+		}
+		w.FlushSaves()
+		s.mobTickForce = true
+		s.tickMobs()
+	}
+}
+
 func TestMobChunksFollowLoadsAndUnloads(t *testing.T) {
 	s := revisitServer(t)
 	s.SetSpawning(false)
