@@ -551,7 +551,7 @@ func (s *Server) tickRaiderViews(tick int64) {
 		v.InVillage = v.Active && r.dim.isVillage(bx, by, bz)
 		if v.Active && !v.Over && (tick+int64(r.id))%raiderHomeInterval == 0 {
 			v.Homes = []entity.RaidPos{}
-			for _, p := range r.dim.villages.Around(bx, by, bz, entity.RaidHomeRadius, tick, rules.VillageScanTicks) {
+			for _, p := range r.dim.villages.Around(nil, bx, by, bz, entity.RaidHomeRadius, tick, rules.VillageScanTicks) {
 				if p.Kind != rules.POIHome {
 					continue
 				}

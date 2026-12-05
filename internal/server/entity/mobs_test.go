@@ -256,10 +256,8 @@ type indexedVillage struct {
 
 func (v indexedVillage) POIs(match func(rules.POIKind) bool, x, y, z int32, radius int) []Waypoint {
 	var out []Waypoint
-	for _, p := range v.idx.Around(int(x), int(y), int(z), radius, *v.tick, rules.VillageScanTicks) {
-		if match(p.Kind) {
-			out = append(out, Waypoint{int32(p.X), int32(p.Y), int32(p.Z)})
-		}
+	for _, p := range v.idx.Around(match, int(x), int(y), int(z), radius, *v.tick, rules.VillageScanTicks) {
+		out = append(out, Waypoint{int32(p.X), int32(p.Y), int32(p.Z)})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return manhattan3(out[i], Waypoint{x, y, z}) < manhattan3(out[j], Waypoint{x, y, z})
