@@ -3,6 +3,7 @@ package entity
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -41,7 +42,7 @@ func TestAClosedShulkerTurnsArrowsAndWearsArmor(t *testing.T) {
 	if m.armoured(10) != 10 {
 		t.Errorf("an open shell takes 10 as %v, want 10", m.armoured(10))
 	}
-	if hurt := m.HurtByArrow(2, 1, 0, 0, HurtSource{ID: 9, Living: true, Player: true}); !hurt.Accepted {
+	if hurt := m.HurtByShot(2, 1, 0, 0, HurtSource{ID: 9, Living: true, Player: true}, rules.DamageTypeArrow, nil); !hurt.Accepted {
 		t.Error("an open shulker turned an arrow")
 	}
 	m.Health = m.defaultAttribute(registry.AttributeMaxHealth)
@@ -60,7 +61,7 @@ func TestAClosedShulkerTurnsArrowsAndWearsArmor(t *testing.T) {
 	// Wait out the first hit's damage window to isolate the shell's deflection.
 	m.InvulnTicks = 0
 	health := m.Health
-	if hurt := m.HurtByArrow(2, 1, 0, 0, HurtSource{ID: 9, Living: true, Player: true}); hurt.Accepted || m.Health != health {
+	if hurt := m.HurtByShot(2, 1, 0, 0, HurtSource{ID: 9, Living: true, Player: true}, rules.DamageTypeArrow, nil); hurt.Accepted || m.Health != health {
 		t.Errorf("a shut shulker took an arrow: landed %v, health %v of %v", hurt.Accepted, m.Health, health)
 	}
 }

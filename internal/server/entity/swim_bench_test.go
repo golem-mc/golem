@@ -3,6 +3,8 @@ package entity
 import (
 	"github.com/golem-mc/golem/registry"
 
+	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/google/uuid"
 	"testing"
 )
 
@@ -37,7 +39,7 @@ func BenchmarkTickWaterHerd(b *testing.B) {
 				for i, m := range herd {
 					if i%2 != 0 && step%100 == 0 {
 						m.Health = m.MaxHealth
-						m.HurtByMob(1, herd[i-1])
+						m.HurtByMobWith(1, rules.DamageTypeMobAttack, herd[i-1], 0, uuid.Nil, nil)
 					}
 					// Keep the herd in water throughout long benchmark samples.
 					m.X, m.Y, m.Z = float64(i%16)*2+0.5, 63, float64(i/16)*2+0.5

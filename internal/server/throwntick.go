@@ -571,7 +571,7 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 		hurt, damageType = s.fireballHitMob(&fx.fireballs, tw.dim, it, m, shooter, from)
 	case t.Kind == entity.ThrownLlamaSpit:
 		damageType = rules.DamageTypeSpit
-		hurt = m.HurtByProjectile(entity.LlamaSpitDamage, damageType, t.VX, t.VZ, shooter, from)
+		hurt = m.HurtVia(entity.LlamaSpitDamage, damageType, shooter, uuid.Nil, -t.VX, -t.VZ, from)
 	case t.Kind == entity.ThrownShulkerBullet:
 		damageType = rules.DamageTypeMobProjectile
 		hurt = s.bulletHitMob(&fx.fireballs, tw.dim, it, m, shooter, from)
@@ -580,7 +580,7 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 		damageType = rules.DamageTypeWindCharge
 		hurt = m.HurtByWindCharge(ev.Damage, t.VX, t.VZ, shooter, from)
 	default:
-		hurt = m.HurtByThrown(ev.Damage, t.VX, t.VZ, shooter, from)
+		hurt = m.HurtVia(ev.Damage, rules.DamageTypeThrown, shooter, uuid.Nil, -t.VX, -t.VZ, from)
 	}
 	if !hurt.BodyHurt && !hurt.Accepted {
 		return

@@ -9,6 +9,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 func floor(w testWorld, x0, z0, x1, z1, y int32, state uint16) {
@@ -200,7 +201,7 @@ func TestAHurtCowPanicsWhileItsHurtIsFresh(t *testing.T) {
 	floor(w, -30, -30, 30, 30, 63, stone)
 
 	cow := NewMob(TypeCow, 1, 0.5, 64, 0.5, 2)
-	if !cow.TakeDamage(3, Player{X: 0.5, Y: 64, Z: 1.5}) {
+	if !cow.TakeAttack(3, rules.DamageTypePlayerAttack, Player{X: 0.5, Y: 64, Z: 1.5}, 0, true).Accepted {
 		t.Fatal("the hit did not land")
 	}
 	if got := cow.LastDamageType(); got != rules.DamageTypePlayerAttack {
@@ -236,17 +237,17 @@ func TestAnInvulnerableMobTurnsAsideOrdinaryHarms(t *testing.T) {
 	cow.Invulnerable = true
 	beforeVX, beforeVY, beforeVZ := cow.VX, cow.VY, cow.VZ
 
-	if hurt := cow.HurtByArrow(2, -2, 0, 0, HurtSource{ID: 7, Living: true, Player: true}); hurt.Accepted {
+	if hurt := cow.HurtByShot(2, -2, 0, 0, HurtSource{ID: 7, Living: true, Player: true}, rules.DamageTypeArrow, nil); hurt.Accepted {
 		t.Error("a survival arrow landed on an invulnerable cow")
 	}
-	if landed := cow.HurtByMob(2, NewMob(TypeZombie, 2, 0.5, 64, 0.5, 2)); landed {
+	if landed := cow.HurtByMobWith(2, rules.DamageTypeMobAttack, NewMob(TypeZombie, 2, 0.5, 64, 0.5, 2), 0, uuid.Nil, nil).Accepted; landed {
 		t.Error("a mob's blow landed on an invulnerable cow")
 	}
 	if cow.VX != beforeVX || cow.VY != beforeVY || cow.VZ != beforeVZ {
 		t.Errorf("a refused arrow or blow shoved the cow to (%v, %v, %v), want (%v, %v, %v)",
 			cow.VX, cow.VY, cow.VZ, beforeVX, beforeVY, beforeVZ)
 	}
-	cow.HurtByBlast(2, -1, 0, 0, rules.DamageTypeExplosion, false)
+	cow.HurtByCausedBlast(2, -1, 0, 0, rules.DamageTypeExplosion, HurtSource{})
 	if cow.Health != 10 {
 		t.Errorf("an invulnerable cow lost health to ordinary harms: %v", cow.Health)
 	}
@@ -255,7 +256,7 @@ func TestAnInvulnerableMobTurnsAsideOrdinaryHarms(t *testing.T) {
 			cow.VX, cow.VY, cow.VZ, beforeVX-1, beforeVY, beforeVZ)
 	}
 
-	if hurt := cow.HurtByArrow(2, 0, 0, 0, HurtSource{ID: 7, Living: true, Player: true, Creative: true}); !hurt.Accepted {
+	if hurt := cow.HurtByShot(2, 0, 0, 0, HurtSource{ID: 7, Living: true, Player: true, Creative: true}, rules.DamageTypeArrow, nil); !hurt.Accepted {
 		t.Error("a creative arrow was turned aside by the flag")
 	}
 	if cow.Health >= 10 {
@@ -310,7 +311,7 @@ func TestAKnockbackShovesAMobAwayFromTheHit(t *testing.T) {
 	cow := NewMob(TypeCow, 1, 5.5, 64, 0.5, 1)
 	cow.OnGround = true
 
-	if !cow.TakeDamage(1, Player{X: 7.5, Y: 64, Z: 0.5}) {
+	if !cow.TakeAttack(1, rules.DamageTypePlayerAttack, Player{X: 7.5, Y: 64, Z: 0.5}, 0, true).Accepted {
 		t.Fatal("the first hit did not land")
 	}
 	if !closeEnough(cow.VX, -knockbackStrength) || !closeEnough(cow.VY, knockbackStrength) || cow.VZ != 0 {
@@ -319,7 +320,7 @@ func TestAKnockbackShovesAMobAwayFromTheHit(t *testing.T) {
 	}
 
 	before := cow.VX
-	if !cow.TakeDamage(5, Player{X: 5.6, Y: 64, Z: 0.5}) {
+	if !cow.TakeAttack(5, rules.DamageTypePlayerAttack, Player{X: 5.6, Y: 64, Z: 0.5}, 0, true).Accepted {
 		t.Error("a hit of five with four of excess over the last hurt was absorbed outright")
 	}
 	if cow.VX != before {
@@ -332,7 +333,7 @@ func TestAKnockbackShovesAMobAwayFromTheHit(t *testing.T) {
 
 	hen := NewMob(TypeChicken, 2, 5.5, 64, 0.5, 7)
 	hen.OnGround = true
-	if !hen.TakeDamage(1, Player{X: hen.X, Y: hen.Y + 2, Z: hen.Z}) {
+	if !hen.TakeAttack(1, rules.DamageTypePlayerAttack, Player{X: hen.X, Y: hen.Y + 2, Z: hen.Z}, 0, true).Accepted {
 		t.Fatal("the overhead hit did not land")
 	}
 	if got := math.Hypot(hen.VX, hen.VZ); !closeEnough(got, knockbackStrength) {
@@ -430,7 +431,7 @@ func TestAMobOutOfHealthDiesAndItsTickSaysSo(t *testing.T) {
 	if cow.Dead {
 		t.Fatal("a fresh cow is dead, want it alive with its ten")
 	}
-	if !cow.TakeDamage(6, Player{X: 2.5, Y: 64, Z: 0.5}) {
+	if !cow.TakeAttack(6, rules.DamageTypePlayerAttack, Player{X: 2.5, Y: 64, Z: 0.5}, 0, true).Accepted {
 		t.Fatal("the first hit did not land")
 	}
 	if cow.Dead || cow.Health != 4 {
@@ -439,13 +440,13 @@ func TestAMobOutOfHealthDiesAndItsTickSaysSo(t *testing.T) {
 	for range hurtCooldown + 1 {
 		cow.Tick(w, nil)
 	}
-	if !cow.TakeDamage(4, Player{X: 2.5, Y: 64, Z: 0.5}) {
+	if !cow.TakeAttack(4, rules.DamageTypePlayerAttack, Player{X: 2.5, Y: 64, Z: 0.5}, 0, true).Accepted {
 		t.Fatal("the mortal hit did not land")
 	}
 	if !cow.Dead || cow.Health != 0 {
 		t.Fatalf("after the last four: dead=%v health=%v, want dead at zero", cow.Dead, cow.Health)
 	}
-	if cow.TakeDamage(1, Player{X: 2.5, Y: 64, Z: 0.5}) {
+	if cow.TakeAttack(1, rules.DamageTypePlayerAttack, Player{X: 2.5, Y: 64, Z: 0.5}, 0, true).Accepted {
 		t.Error("a hit on a dead mob landed, want it refused")
 	}
 
@@ -537,7 +538,7 @@ func TestAPlayersHitKnocksAMobLikeLivingEntityKnockback(t *testing.T) {
 	zombie := NewMob(TypeZombie, 1, 0.5, 70, 0.5, 1)
 	zombie.OnGround = false
 	zombie.VX, zombie.VY = 0.6, -0.5
-	if hurt := zombie.TakeDamageExtra(1, Player{X: 3.5, Y: 70, Z: 0.5}, 0); !hurt.Accepted {
+	if hurt := zombie.TakeAttack(1, rules.DamageTypePlayerAttack, Player{X: 3.5, Y: 70, Z: 0.5}, 0, true); !hurt.Accepted {
 		t.Fatal("the hit did not land")
 	}
 	if want := 0.3 - knockbackStrength; !closeEnough(zombie.VX, want) {
@@ -550,14 +551,14 @@ func TestAPlayersHitKnocksAMobLikeLivingEntityKnockback(t *testing.T) {
 	ground := NewMob(TypeZombie, 2, 0.5, 64, 0.5, 2)
 	ground.OnGround = true
 	ground.VY = 0.1
-	ground.TakeDamageExtra(1, Player{X: 3.5, Y: 64, Z: 0.5}, 0)
+	ground.TakeAttack(1, rules.DamageTypePlayerAttack, Player{X: 3.5, Y: 64, Z: 0.5}, 0, true)
 	if !closeEnough(ground.VY, 0.4) {
 		t.Errorf("a grounded zombie's VY = %v, want the cap 0.4", ground.VY)
 	}
 
 	over := NewMob(TypeZombie, 3, 0.5, 64, 0.5, 3)
 	over.OnGround = true
-	over.TakeDamageExtra(1, Player{X: 0.5, Y: 66, Z: 0.5}, 0)
+	over.TakeAttack(1, rules.DamageTypePlayerAttack, Player{X: 0.5, Y: 66, Z: 0.5}, 0, true)
 	if h := math.Hypot(over.VX, over.VZ); !closeEnough(h, knockbackStrength) {
 		t.Errorf("a hit from overhead pushed %v sideways, want %v in a random direction", h, knockbackStrength)
 	}
@@ -566,7 +567,7 @@ func TestAPlayersHitKnocksAMobLikeLivingEntityKnockback(t *testing.T) {
 func TestKnockbackResistanceScalesAMobsShove(t *testing.T) {
 	golem := NewMob(TypeIronGolem, 1, 0.5, 64, 0.5, 1)
 	golem.OnGround = true
-	if hurt := golem.TakeDamageExtra(1, Player{X: 3.5, Y: 64, Z: 0.5}, 0.5); !hurt.Accepted {
+	if hurt := golem.TakeAttack(1, rules.DamageTypePlayerAttack, Player{X: 3.5, Y: 64, Z: 0.5}, 0.5, true); !hurt.Accepted {
 		t.Fatal("the hit did not land")
 	}
 	if golem.VX != 0 || golem.VZ != 0 || golem.VY != 0 {
@@ -574,7 +575,7 @@ func TestKnockbackResistanceScalesAMobsShove(t *testing.T) {
 	}
 	cow := NewMob(TypeCow, 2, 0.5, 64, 0.5, 2)
 	cow.OnGround = true
-	cow.TakeDamageExtra(1, Player{X: 3.5, Y: 64, Z: 0.5}, 0)
+	cow.TakeAttack(1, rules.DamageTypePlayerAttack, Player{X: 3.5, Y: 64, Z: 0.5}, 0, true)
 	if cow.VX == 0 {
 		t.Error("a cow with no resistance was not shoved")
 	}
@@ -640,7 +641,7 @@ func TestAMobBlowShovesFromTheAttackersPositionAfterTheGate(t *testing.T) {
 	cow := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
 	zombie := NewMob(TypeZombie, 2, 2.5, 64, 0.5, 2)
 	cow.Gate = movingGate{to: zombie, x: -1.5}
-	if !cow.HurtByMob(2, zombie) {
+	if !cow.HurtByMobWith(2, rules.DamageTypeMobAttack, zombie, 0, uuid.Nil, nil).Accepted {
 		t.Fatal("the blow did not land")
 	}
 	if cow.VX <= 0 {

@@ -1406,9 +1406,9 @@ func (s *Server) landingMobBlow(strike mobStrike) {
 	var landed bool
 	if goatRam {
 		damageType = rules.DamageTypeMobAttackNoAggro
-		landed = victim.HurtByRam(dealt, strike.mob).Accepted
+		landed = victim.HurtByMobWith(dealt, rules.DamageTypeMobAttackNoAggro, strike.mob, 0, uuid.Nil, nil).Accepted
 	} else {
-		landed = victim.HurtByMobOwned(dealt, strike.mob, ownerID).Accepted
+		landed = victim.HurtByMobWith(dealt, rules.DamageTypeMobAttack, strike.mob, ownerID, uuid.Nil, nil).Accepted
 	}
 	if strike.ram {
 		victim.KnockbackAlong(strike.ramYaw, strike.ramPush)

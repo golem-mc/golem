@@ -72,10 +72,10 @@ func (s *Server) hurtMobVia(w *world.World, m, source *entity.Mob, direct *direc
 	var landed bool
 	if direct != nil {
 		s.pendingExploder = direct.removed
-		landed = m.HurtByMobVia(amount, damageType, source, direct.identity, direct.x, direct.z).Accepted
+		landed = m.HurtByMobWith(amount, damageType, source, 0, direct.identity, &[2]float64{direct.x, direct.z}).Accepted
 		s.pendingExploder = nil // under mobsMu, which guards it
 	} else {
-		landed = m.HurtByMobAs(amount, damageType, source).Accepted
+		landed = m.HurtByMobWith(amount, damageType, source, 0, uuid.Nil, nil).Accepted
 	}
 	var health []byte
 	var sends []mobSend

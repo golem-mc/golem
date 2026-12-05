@@ -81,7 +81,7 @@ func (s *Server) fireballHitMob(pass *fireballPass, dim *dimension, it *thrownEn
 	if t.Kind == entity.ThrownSmallFireball {
 		m.IgniteForTicksBy(entity.SmallFireballBurnTicks, entity.CombustSource{By: pluginEntity{id: it.uuid}})
 	}
-	hurt := m.HurtByProjectile(damage, damageType, t.VX, t.VZ, shooter, from)
+	hurt := m.HurtVia(damage, damageType, shooter, uuid.Nil, -t.VX, -t.VZ, from)
 	if !hurt.Accepted {
 		m.SetMetadataFireTicks(prior)
 		return hurt, damageType

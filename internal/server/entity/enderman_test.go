@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 func wideFloor(w testWorld, t testing.TB) {
@@ -152,7 +153,7 @@ func TestAnEndermanTeleportsAwayFromAnArrow(t *testing.T) {
 	m := newEnderman()
 	m.Tick(w, nil)
 	x, z := m.X, m.Z
-	hurt := m.HurtByArrow(6, 1, 0, 0, HurtSource{ID: 5, Living: true, Player: true})
+	hurt := m.HurtByShot(6, 1, 0, 0, HurtSource{ID: 5, Living: true, Player: true}, rules.DamageTypeArrow, nil)
 	if hurt != (HurtResult{}) {
 		t.Fatalf("HurtByArrow = %+v, want the hit refused", hurt)
 	}
@@ -184,16 +185,16 @@ func TestAnEndermanTeleportsFromEveryProjectile(t *testing.T) {
 	wideFloor(w, t)
 	hits := map[string]func(m *Mob) bool{
 		"thrown": func(m *Mob) bool {
-			return m.HurtByThrown(0, 1, 0, HurtSource{ID: 5, Living: true, Player: true}, nil).Accepted
+			return m.HurtVia(0, rules.DamageTypeThrown, HurtSource{ID: 5, Living: true, Player: true}, uuid.Nil, -1, 0, nil).Accepted
 		},
 		"wind charge": func(m *Mob) bool {
 			return m.HurtByWindCharge(1, 1, 0, HurtSource{ID: 5, Living: true, Player: true}, nil).Accepted
 		},
 		"fireball": func(m *Mob) bool {
-			return m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, HurtSource{ID: 5, Living: true, Player: true}, nil).Accepted
+			return m.HurtVia(6, rules.DamageTypeFireball, HurtSource{ID: 5, Living: true, Player: true}, uuid.Nil, -1, 0, nil).Accepted
 		},
 		"trident": func(m *Mob) bool {
-			return m.HurtByTrident(8, 1, 0, 0, HurtSource{ID: 5, Living: true, Player: true}).Accepted
+			return m.HurtByShot(8, 1, 0, 0, HurtSource{ID: 5, Living: true, Player: true}, rules.DamageTypeTrident, nil).Accepted
 		},
 	}
 	for name, hit := range hits {
@@ -214,7 +215,7 @@ func TestAnEndermanTeleportsFromEveryProjectile(t *testing.T) {
 	m := newEnderman()
 	m.Tick(w, nil)
 	x, z := m.X, m.Z
-	if hurt := m.HurtByProjectile(LlamaSpitDamage, rules.DamageTypeSpit, 1, 0, HurtSource{ID: 5, Living: true}, nil); !hurt.Accepted {
+	if hurt := m.HurtVia(LlamaSpitDamage, rules.DamageTypeSpit, HurtSource{ID: 5, Living: true}, uuid.Nil, -1, 0, nil); !hurt.Accepted {
 		t.Error("spit: hit was refused, want landed")
 	}
 	if m.Health >= m.MaxHealth {

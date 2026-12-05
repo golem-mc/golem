@@ -250,7 +250,7 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 			if c := owner.player; c != nil {
 				hurt = m.HurtByPlayerThorns(hit.Damage, hit.DamageType, projectileHurtSource(c.player.EntityID, c, nil), cause.x, cause.z)
 			} else if owner.mob != nil {
-				hurt = m.HurtByMobAs(hit.Damage, hit.DamageType, owner.mob)
+				hurt = m.HurtByMobWith(hit.Damage, hit.DamageType, owner.mob, 0, uuid.Nil, nil)
 			} else {
 				hurt = m.HurtByCommand(hit.Damage, hit.DamageType, cause.mobHurtSource(), uuid.Nil, cause.x, cause.z, nil)
 			}

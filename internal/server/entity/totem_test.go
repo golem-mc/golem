@@ -39,7 +39,7 @@ func TestATotemLeavesAMobAtOneHealthExceptAgainstTheVoid(t *testing.T) {
 				m.OffHand = totem
 			}
 			m.Health = 1
-			m.hurtVia(100, tc.damageType, HurtSource{}, uuid.Nil, 0, 0, nil)
+			m.HurtVia(100, tc.damageType, HurtSource{}, uuid.Nil, 0, 0, nil)
 			if m.Dead == tc.survives {
 				t.Fatalf("Dead = %v, want %v", m.Dead, !tc.survives)
 			}

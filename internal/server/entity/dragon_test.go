@@ -9,6 +9,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 func TestDragonPartDamageAndImmunities(t *testing.T) {
@@ -17,7 +18,7 @@ func TestDragonPartDamageAndImmunities(t *testing.T) {
 	for part := range 8 {
 		m.Health, m.InvulnTicks = 200, 0
 		m.AimDragonPart(part)
-		m.TakeDamage(8, Player{EntityID: 7, X: 5, Y: 128})
+		m.TakeAttack(8, rules.DamageTypePlayerAttack, Player{EntityID: 7, X: 5, Y: 128}, 0, true)
 		want := 197.0
 		if part == DragonHead || part == DragonNeck {
 			want = 192
@@ -27,7 +28,7 @@ func TestDragonPartDamageAndImmunities(t *testing.T) {
 		}
 	}
 	m.Health, m.InvulnTicks = 200, 0
-	m.HurtByMob(8, NewMob(TypeZombie, 10, 0, 128, 0, 2))
+	m.HurtByMobWith(8, rules.DamageTypeMobAttack, NewMob(TypeZombie, 10, 0, 128, 0, 2), 0, uuid.Nil, nil)
 	m.HurtByWorld(8, rules.DamageTypeCactus)
 	if m.Health != 200 {
 		t.Fatalf("non-player damage changed health: %v", m.Health)
@@ -37,7 +38,7 @@ func TestDragonPartDamageAndImmunities(t *testing.T) {
 	}
 	m.dragon.phase = dragonDying
 	m.AimDragonPart(DragonHead)
-	if m.TakeDamage(8, Player{EntityID: 7, X: 5, Y: 128}) || m.Health != 200 {
+	if m.TakeAttack(8, rules.DamageTypePlayerAttack, Player{EntityID: 7, X: 5, Y: 128}, 0, true).Accepted || m.Health != 200 {
 		t.Error("dying phase accepted damage")
 	}
 }
@@ -112,7 +113,7 @@ func TestDragonContactAttacks(t *testing.T) {
 		t.Fatalf("mob contact=%+v", events)
 	}
 	m.AimDragonPart(DragonHead)
-	m.TakeDamage(1, Player{EntityID: 20})
+	m.TakeAttack(1, rules.DamageTypePlayerAttack, Player{EntityID: 20}, 0, true)
 	if events = m.dragonContacts([]Player{p}, []*Mob{cow}, nil); len(events) != 0 {
 		t.Fatal("hurt dragon attacked")
 	}
@@ -189,7 +190,7 @@ func TestDragonKillingBlowFliesToPodiumThenDies(t *testing.T) {
 	m.SetDragonPhase(DragonHolding, 0)
 	m.Health = 1
 	m.AimDragonPart(DragonHead)
-	m.TakeDamage(8, Player{EntityID: 7})
+	m.TakeAttack(8, rules.DamageTypePlayerAttack, Player{EntityID: 7}, 0, true)
 	if m.Dead || m.Health != 1 || m.DragonPhase() != dragonDying {
 		t.Fatalf("killing blow: dead=%v health=%v phase=%v", m.Dead, m.Health, m.DragonPhase())
 	}
@@ -228,22 +229,22 @@ func TestASittingDragonReflectsShotsAndTakesOffAfterFiftyDamage(t *testing.T) {
 	m.SetDragonPhase(DragonHolding, 0)
 	m.SetDragonPhase(DragonSittingFlaming, 0)
 	m.AimDragonPart(DragonHead)
-	if hurt := m.HurtByArrow(40, 1, 0, 3, HurtSource{ID: 20, Living: true, Player: true}); hurt.Accepted {
+	if hurt := m.HurtByShot(40, 1, 0, 3, HurtSource{ID: 20, Living: true, Player: true}, rules.DamageTypeArrow, nil); hurt.Accepted {
 		t.Fatal("sitting dragon accepted an arrow")
 	}
-	if hurt := m.HurtByTridentFrom(40, 1, 0, 3, HurtSource{ID: 20, Living: true, Player: true}, nil); hurt.Accepted {
+	if hurt := m.HurtByShot(40, 1, 0, 3, HurtSource{ID: 20, Living: true, Player: true}, rules.DamageTypeTrident, nil); hurt.Accepted {
 		t.Fatal("sitting dragon accepted a trident")
 	}
 	if hurt := m.HurtByWindCharge(40, 1, 0, HurtSource{ID: 20, Living: true, Player: true}, nil); hurt.Accepted {
 		t.Fatal("sitting dragon accepted a wind charge")
 	}
 	source := Player{EntityID: 20, X: 1, Y: 80}
-	m.TakeDamage(50, source)
+	m.TakeAttack(50, rules.DamageTypePlayerAttack, source, 0, true)
 	if !m.DragonSitting() || m.Health != 150 {
 		t.Fatalf("at threshold: phase=%d health=%v", m.DragonPhase(), m.Health)
 	}
 	m.InvulnTicks = 0
-	m.TakeDamage(1, source)
+	m.TakeAttack(1, rules.DamageTypePlayerAttack, source, 0, true)
 	if m.DragonPhase() != DragonTakeoff || m.dragon.sittingDamage != 0 {
 		t.Fatal("more than fifty damage did not force takeoff")
 	}

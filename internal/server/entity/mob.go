@@ -2911,10 +2911,6 @@ func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) fl
 	return amount
 }
 
-func (m *Mob) HurtByBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, creative bool) {
-	m.HurtByCausedBlast(amount, kx, ky, kz, damageType, HurtSource{Creative: creative})
-}
-
 func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, cause HurtSource) {
 	m.noteWardenHurt(cause.ID, false)
 	if hurt := m.plainHurtBy(amount, damageType, cause); hurt.BodyHurt {
@@ -3013,10 +3009,6 @@ func (m *Mob) knockback(power, xd, zd float64) {
 	m.Impulse = true
 }
 
-func (m *Mob) HurtByFall(amount float64, damageType registry.DamageType, fromX, fromZ float64) bool {
-	return m.HurtByFallFrom(amount, damageType, fromX, fromZ, nil)
-}
-
 func (m *Mob) HurtByFallFrom(amount float64, damageType registry.DamageType, fromX, fromZ float64, from *HitSource) bool {
 	if m.Dead || amount <= 0 {
 		return false
@@ -3038,13 +3030,9 @@ func (m *Mob) HurtByFallFrom(amount float64, damageType registry.DamageType, fro
 	return true
 }
 
-func (m *Mob) HurtByFirework(amount float64, damageType registry.DamageType, cause HurtSource, fromX, fromZ float64, from *HitSource) HurtResult {
-	return m.hurtVia(amount, damageType, cause, uuid.Nil, fromX-m.X, fromZ-m.Z, from)
-}
-
 func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, fromX, fromZ float64, from *HitSource) HurtResult {
 	if cause.ID != 0 {
-		return m.hurtVia(amount, damageType, cause, direct, fromX-m.X, fromZ-m.Z, from)
+		return m.HurtVia(amount, damageType, cause, direct, fromX-m.X, fromZ-m.Z, from)
 	}
 	hurt := m.HurtByWorld(amount, damageType)
 	if hurt.BodyHurt && !hurt.Softened && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
@@ -3053,7 +3041,7 @@ func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, caus
 	return hurt
 }
 
-func (m *Mob) hurtVia(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, knX, knZ float64, source *HitSource) (hurt HurtResult) {
+func (m *Mob) HurtVia(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, knX, knZ float64, source *HitSource) (hurt HurtResult) {
 	if m.dodgesProjectile(damageType, cause.Creative) {
 		return HurtResult{}
 	}
@@ -3296,24 +3284,7 @@ func (m *Mob) throughWindow(amount float64, damageType registry.DamageType, crea
 	return mayLand, false
 }
 
-func (m *Mob) TakeDamage(amount float64, source Player) bool {
-	return m.TakeDamageExtra(amount, source, 0).Accepted
-}
-
-func (m *Mob) TakeDamageExtra(amount float64, source Player, extraKnockback float64) HurtResult {
-	return m.TakeDamageTypedExtra(amount, rules.DamageTypePlayerAttack, source, extraKnockback)
-}
-
-func (m *Mob) TakeDamageTypedExtra(amount float64, damageType registry.DamageType, source Player, extraKnockback float64) HurtResult {
-	return m.takeAttack(amount, damageType, source, extraKnockback, true)
-}
-
-func (m *Mob) TakeStabDamage(amount float64, damageType registry.DamageType, source Player) HurtResult {
-	return m.takeAttack(amount, damageType, source, 0, false)
-}
-
-func (m *Mob) takeAttack(amount float64, damageType registry.DamageType, source Player, extraKnockback float64,
-	defaultKnockback bool) (hurt HurtResult) {
+func (m *Mob) TakeAttack(amount float64, damageType registry.DamageType, source Player, extraKnockback float64, defaultKnockback bool) (hurt HurtResult) {
 	if m.dragon != nil {
 		before := m.Health
 		defer func() { m.dragonSittingDamage(before) }()
@@ -3494,27 +3465,7 @@ func (m *Mob) LastDamageType() registry.DamageType {
 	return m.lastDamageType
 }
 
-func (m *Mob) HurtByMob(amount float64, source *Mob) bool {
-	return m.HurtByMobOwned(amount, source, 0).Accepted
-}
-
-func (m *Mob) HurtByMobOwned(amount float64, source *Mob, ownerID int32) HurtResult {
-	return m.hurtByMob(amount, rules.DamageTypeMobAttack, source, ownerID, uuid.Nil, nil)
-}
-
-func (m *Mob) HurtByRam(amount float64, source *Mob) HurtResult {
-	return m.hurtByMob(amount, rules.DamageTypeMobAttackNoAggro, source, 0, uuid.Nil, nil)
-}
-
-func (m *Mob) HurtByMobAs(amount float64, damageType registry.DamageType, source *Mob) HurtResult {
-	return m.hurtByMob(amount, damageType, source, 0, uuid.Nil, nil)
-}
-
-func (m *Mob) HurtByMobVia(amount float64, damageType registry.DamageType, source *Mob, direct uuid.UUID, fromX, fromZ float64) HurtResult {
-	return m.hurtByMob(amount, damageType, source, 0, direct, &[2]float64{fromX, fromZ})
-}
-
-func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *Mob, ownerID int32, direct uuid.UUID, push *[2]float64) (hurt HurtResult) {
+func (m *Mob) HurtByMobWith(amount float64, damageType registry.DamageType, source *Mob, ownerID int32, direct uuid.UUID, push *[2]float64) (hurt HurtResult) {
 	if m.dragon != nil {
 		defer dragonHurtResult(m.dragonAccepts(amount), &hurt)
 	}
@@ -3523,14 +3474,11 @@ func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *
 		return HurtResult{}
 	}
 	from := source.HitSource()
-	pushFrom := func() (float64, float64) {
-		if push != nil {
-			return push[0], push[1]
-		}
-		return source.X, source.Z
+	fromX, fromZ := source.X, source.Z
+	if push != nil {
+		fromX, fromZ = push[0], push[1]
 	}
 	if m.sulfurBlocked(damageType) {
-		fromX, fromZ := pushFrom()
 		m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
 		return HurtResult{Accepted: true, Softened: true}
 	}
@@ -3565,28 +3513,14 @@ func (m *Mob) hurtByMob(amount float64, damageType registry.DamageType, source *
 	if soft {
 		return hurt
 	}
-	fromX, fromZ := pushFrom()
+	if push == nil {
+		fromX, fromZ = source.X, source.Z
+	}
 	m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
 	return hurt
 }
 
-func (m *Mob) HurtByArrow(amount, flightVX, flightVZ, punch float64, shooter HurtSource) HurtResult {
-	return m.HurtByArrowFrom(amount, flightVX, flightVZ, punch, shooter, nil)
-}
-
-func (m *Mob) HurtByArrowFrom(amount, flightVX, flightVZ, punch float64, shooter HurtSource, from *HitSource) HurtResult {
-	return m.hurtByShot(amount, flightVX, flightVZ, punch, shooter, rules.DamageTypeArrow, from)
-}
-
-func (m *Mob) HurtByTrident(amount, flightVX, flightVZ, punch float64, shooter HurtSource) HurtResult {
-	return m.HurtByTridentFrom(amount, flightVX, flightVZ, punch, shooter, nil)
-}
-
-func (m *Mob) HurtByTridentFrom(amount, flightVX, flightVZ, punch float64, shooter HurtSource, from *HitSource) HurtResult {
-	return m.hurtByShot(amount, flightVX, flightVZ, punch, shooter, rules.DamageTypeTrident, from)
-}
-
-func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooter HurtSource, damageType registry.DamageType, from *HitSource) (hurt HurtResult) {
+func (m *Mob) HurtByShot(amount, flightVX, flightVZ, punch float64, shooter HurtSource, damageType registry.DamageType, from *HitSource) (hurt HurtResult) {
 	if m.DragonSitting() {
 		return HurtResult{}
 	}
@@ -3601,13 +3535,7 @@ func (m *Mob) hurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 	if m.Dead || amount <= 0 {
 		return HurtResult{}
 	}
-	if m.ShulkerClosed() || m.witherDeflects() {
-		return HurtResult{}
-	}
-	if from != nil && m.witherSpares(from.Type) {
-		return HurtResult{}
-	}
-	if m.dodgesProjectile(damageType, shooter.Creative) {
+	if m.ShulkerClosed() || m.witherDeflects() || from != nil && m.witherSpares(from.Type) || m.dodgesProjectile(damageType, shooter.Creative) {
 		return HurtResult{}
 	}
 	if m.sulfurBlocked(damageType) {
@@ -3660,10 +3588,6 @@ func (m *Mob) arrowPunch(flightVX, flightVZ, punch float64) {
 	m.Impulse = true
 }
 
-func (m *Mob) HurtByThrown(amount, flightVX, flightVZ float64, thrower HurtSource, from *HitSource) HurtResult {
-	return m.hurtVia(amount, rules.DamageTypeThrown, thrower, uuid.Nil, -flightVX, -flightVZ, from)
-}
-
 func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, thrower HurtSource, from *HitSource) HurtResult {
 	if m.DragonSitting() {
 		return HurtResult{}
@@ -3671,11 +3595,7 @@ func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, thrower HurtS
 	if m.witherDeflects() {
 		return HurtResult{}
 	}
-	return m.hurtVia(amount, rules.DamageTypeWindCharge, thrower, uuid.Nil, -flightVX, -flightVZ, from)
-}
-
-func (m *Mob) HurtByProjectile(amount float64, damageType registry.DamageType, flightVX, flightVZ float64, shooter HurtSource, from *HitSource) HurtResult {
-	return m.hurtVia(amount, damageType, shooter, uuid.Nil, -flightVX, -flightVZ, from)
+	return m.HurtVia(amount, rules.DamageTypeWindCharge, thrower, uuid.Nil, -flightVX, -flightVZ, from)
 }
 
 func (m *Mob) lavaContact(w World, scan *contactScan, events []MobEvent) []MobEvent {

@@ -249,7 +249,7 @@ func (m *Mob) HurtByInstantMagic(amount, fromX, fromZ float64, owner HurtSource,
 			return HurtResult{}
 		}
 	}
-	hurt := m.hurtVia(amount, rules.DamageTypeIndirectMagic, owner, uuid.Nil, fromX-m.X, fromZ-m.Z, nil)
+	hurt := m.HurtVia(amount, rules.DamageTypeIndirectMagic, owner, uuid.Nil, fromX-m.X, fromZ-m.Z, nil)
 	if owner.ID == 0 && !thrown {
 		m.endermanHurtRoll(rules.DamageTypeIndirectMagic, owner.Creative)
 	}
