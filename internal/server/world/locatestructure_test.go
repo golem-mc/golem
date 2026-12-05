@@ -72,6 +72,14 @@ func TestOverworldLocatesStronghold(t *testing.T) {
 	if !slices.Contains(rings, [2]int32{x >> 4, z >> 4}) {
 		t.Errorf("(%d, %d) is not a ring chunk", x, z)
 	}
+	for _, c := range rings {
+		for _, d := range [][2]int32{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			x, z := c[0]+d[0], c[1]+d[1]
+			if got := g.inStrongholdRing(x, z); got != slices.Contains(rings, [2]int32{x, z}) {
+				t.Fatalf("inStrongholdRing(%d, %d) = %v", x, z, got)
+			}
+		}
+	}
 	// Moving next to a ring chunk makes it the nearest.
 	target := rings[100]
 	if nx, nz, _, ok := g.NearestStructure([]string{"minecraft:stronghold"}, target[0]*16+8, 32, target[1]*16+8, 100); !ok || nx>>4 != target[0] || nz>>4 != target[1] {
@@ -120,6 +128,29 @@ func BenchmarkStrongholdRingTestNewSeed(b *testing.B) {
 		g.rings = &strongholdRings{seed: g.seed, batch: ringBatch}
 		g.inStrongholdRing(0, 0)
 	}
+}
+
+// BenchmarkStrongholdRingMiss is the ring test of a chunk near the origin that
+// is no ring chunk, on a warmed generator.
+func BenchmarkStrongholdRingMiss(b *testing.B) {
+	g := NewOverworldGenerator(0)
+	g.inStrongholdRing(0, 0)
+	b.Run("serial", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := range b.N {
+			g.inStrongholdRing(int32(i&31), int32((i>>5)&31))
+		}
+	})
+	b.Run("parallel", func(b *testing.B) {
+		b.ReportAllocs()
+		b.RunParallel(func(pb *testing.PB) {
+			i := 0
+			for pb.Next() {
+				g.inStrongholdRing(int32(i&31), int32((i>>5)&31))
+				i++
+			}
+		})
+	})
 }
 
 // TestNetherLocatesRuinedPortalsAndFossils: the two structures the nether

@@ -1,8 +1,9 @@
 package server
 
 import (
-	"sync"
+	"github.com/google/uuid"
 
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/nbt"
 )
@@ -14,8 +15,30 @@ type entityOps struct {
 	pos func(any) (x, y, z float64)
 
 	rot func(any) (yaw, pitch float32)
+
+	view   func(*Server, any) snapView
+	origin func(*Server, any) command.Entity
 }
 
+func withView[E any](ops entityOps, view func(*Server, E) snapView) entityOps {
+	ops.view = func(s *Server, ref any) snapView { return view(s, ref.(E)) }
+	return ops
+}
+
+func withOwner[E any](ops entityOps, owner func(E) (int32, uuid.UUID)) entityOps {
+	view := ops.view
+	ops.origin = func(s *Server, ref any) command.Entity {
+		v := view(s, ref)
+		v.mu.Lock()
+		id, who := owner(ref.(E))
+		v.mu.Unlock()
+		if id != 0 {
+			return s.relatedByID(v.w, id)
+		}
+		return s.relatedByUUID(who)
+	}
+	return ops
+}
 func withRot[E any](ops entityOps, rot func(E) (yaw, pitch float32)) entityOps {
 	ops.rot = func(ref any) (float32, float32) { return rot(ref.(E)) }
 	return ops
@@ -37,34 +60,29 @@ func entityDataWriter[E any](write func(E, string) *nbt.OrderedCompound) func(E)
 	return func(ent E) *nbt.OrderedCompound { return write(ent, "") }
 }
 
-func (e *entitySnapshot) bind(mu *sync.Mutex, tags *nbt.StringSet, ops *entityOps) {
-	e.mu, e.liveTags, e.ops = mu, tags, ops
-	e.tags = tags.Values()
-}
-
 var (
 	mobEntityOps        entityOps
-	itemEntityOps       = withRot(withPos(entityOpsFor(entityDataWriter(itemTagAs), itemTracker.kill), func(it *itemEntity) (x, y, z float64) { return it.item.X, it.item.Y - entity.ItemHalfSize, it.item.Z }), func(it *itemEntity) (yaw, pitch float32) { return it.look.yaw, it.look.pitch })
-	orbEntityOps        = entityOpsFor(entityDataWriter(orbTagAs), orbTracker.kill)
-	arrowEntityOps      = entityOpsFor(entityDataWriter(arrowTagAs), arrowTracker.kill)
-	thrownEntityOps     = entityOpsFor(entityDataWriter(thrownTagAs), thrownTracker.kill)
-	tntEntityOps        = entityOpsFor(entityDataWriter(tntTagAs), tntTracker.kill)
-	boatEntityOps       = entityOpsFor(boatDataTag, (*Server).killBoat)
-	minecartEntityOps   = entityOpsFor(minecartDataTag, (*Server).killMinecart)
-	fallingEntityOps    = entityOpsFor(entityDataWriter(fallingTagAs), fallingTracker.kill)
-	armorStandEntityOps = withRot(withPos(entityOpsFor(armorStandDataTag, standTracker.kill), func(a *armorStandEntity) (x, y, z float64) { return a.stand.X, a.stand.Y, a.stand.Z }), func(a *armorStandEntity) (yaw, pitch float32) { return a.stand.Yaw, a.look.pitch })
-	mannequinEntityOps  = withRot(withPos(entityOpsFor(entityDataWriter(mannequinTagAs), (*Server).killMannequin), func(m *mannequinEntity) (x, y, z float64) { return m.mannequin.X, m.mannequin.Y, m.mannequin.Z }), func(m *mannequinEntity) (yaw, pitch float32) { return m.mannequin.Yaw, m.mannequin.Pitch })
-	cloudEntityOps      = entityOpsFor(entityDataWriter(cloudTagAs), cloudTracker.kill)
-	fangsEntityOps      = entityOpsFor(entityDataWriter(fangsTagAs), fangsTracker.kill)
-	eyeEntityOps        = entityOpsFor(entityDataWriter(eyeTagAs), eyeTracker.kill)
-	boltEntityOps       = entityOpsFor(entityDataWriter(boltTagAs), boltTracker.kill)
-	fireworkEntityOps   = entityOpsFor(entityDataWriter(fireworkTagAs), fireworkTracker.kill)
-	bobberEntityOps     = entityOpsFor(entityDataWriter(bobberTagAs), bobberTracker.kill)
-	knotEntityOps       = entityOpsFor(entityDataWriter(knotTagAs), knotTracker.kill)
-	paintingEntityOps   = entityOpsFor(entityDataWriter(paintingTagAs), paintingTracker.kill)
-	frameEntityOps      = entityOpsFor(entityDataWriter(frameTagAs), frameTracker.kill)
-	endCrystalEntityOps = withRot(withPos(entityOpsFor(entityDataWriter(endCrystalTagAs), (*Server).killEndCrystal), func(c *endCrystalEntity) (x, y, z float64) { return c.crystal.X, c.crystal.Y, c.crystal.Z }), func(c *endCrystalEntity) (yaw, pitch float32) { return c.look.yaw, c.look.pitch })
-	fixtureEntityOps    = withRot(withPos(entityOpsFor(entityDataWriter(fixtureTagAs), fixtureTracker.kill), func(f *fixtureEntity) (x, y, z float64) { return f.x, f.y, f.z }), func(f *fixtureEntity) (yaw, pitch float32) { return f.yaw, f.pitch })
+	itemEntityOps       = withOwner(withView(withRot(withPos(entityOpsFor(entityDataWriter(itemTagAs), itemTracker.kill), func(it *itemEntity) (x, y, z float64) { return it.item.X, it.item.Y - entity.ItemHalfSize, it.item.Z }), func(it *itemEntity) (yaw, pitch float32) { return it.look.yaw, it.look.pitch }), itemView), func(it *itemEntity) (int32, uuid.UUID) { return 0, it.thrower })
+	orbEntityOps        = withView(entityOpsFor(entityDataWriter(orbTagAs), orbTracker.kill), orbView)
+	arrowEntityOps      = withOwner(withView(entityOpsFor(entityDataWriter(arrowTagAs), arrowTracker.kill), arrowView), func(it *arrowEntity) (int32, uuid.UUID) { return it.arrow.OwnerID, uuid.Nil })
+	thrownEntityOps     = withOwner(withView(entityOpsFor(entityDataWriter(thrownTagAs), thrownTracker.kill), thrownView), func(it *thrownEntity) (int32, uuid.UUID) { return it.throwable.OwnerID, uuid.Nil })
+	tntEntityOps        = withOwner(withView(entityOpsFor(entityDataWriter(tntTagAs), tntTracker.kill), tntView), func(it *tntEntity) (int32, uuid.UUID) { return it.tnt.OwnerID, uuid.Nil })
+	boatEntityOps       = withView(entityOpsFor(boatDataTag, (*Server).killBoat), boatView)
+	minecartEntityOps   = withView(entityOpsFor(minecartDataTag, (*Server).killMinecart), minecartView)
+	fallingEntityOps    = withView(entityOpsFor(entityDataWriter(fallingTagAs), fallingTracker.kill), fallingView)
+	armorStandEntityOps = withView(withRot(withPos(entityOpsFor(armorStandDataTag, standTracker.kill), func(a *armorStandEntity) (x, y, z float64) { return a.stand.X, a.stand.Y, a.stand.Z }), func(a *armorStandEntity) (yaw, pitch float32) { return a.stand.Yaw, a.look.pitch }), armorStandView)
+	mannequinEntityOps  = withView(withRot(withPos(entityOpsFor(entityDataWriter(mannequinTagAs), (*Server).killMannequin), func(m *mannequinEntity) (x, y, z float64) { return m.mannequin.X, m.mannequin.Y, m.mannequin.Z }), func(m *mannequinEntity) (yaw, pitch float32) { return m.mannequin.Yaw, m.mannequin.Pitch }), mannequinView)
+	cloudEntityOps      = withOwner(withView(entityOpsFor(entityDataWriter(cloudTagAs), cloudTracker.kill), cloudView), func(it *cloudEntity) (int32, uuid.UUID) { return 0, it.ownerUUID })
+	fangsEntityOps      = withView(entityOpsFor(entityDataWriter(fangsTagAs), fangsTracker.kill), fangsView)
+	eyeEntityOps        = withView(entityOpsFor(entityDataWriter(eyeTagAs), eyeTracker.kill), eyeView)
+	boltEntityOps       = withView(entityOpsFor(entityDataWriter(boltTagAs), boltTracker.kill), boltView)
+	fireworkEntityOps   = withOwner(withView(entityOpsFor(entityDataWriter(fireworkTagAs), fireworkTracker.kill), fireworkView), func(it *fireworkEntity) (int32, uuid.UUID) { return 0, it.ownerUUID })
+	bobberEntityOps     = withOwner(withView(entityOpsFor(entityDataWriter(bobberTagAs), bobberTracker.kill), bobberView), func(it *bobberEntity) (int32, uuid.UUID) { return 0, it.owner })
+	knotEntityOps       = withView(entityOpsFor(entityDataWriter(knotTagAs), knotTracker.kill), knotView)
+	paintingEntityOps   = withView(entityOpsFor(entityDataWriter(paintingTagAs), paintingTracker.kill), paintingView)
+	frameEntityOps      = withView(entityOpsFor(entityDataWriter(frameTagAs), frameTracker.kill), frameView)
+	endCrystalEntityOps = withView(withRot(withPos(entityOpsFor(entityDataWriter(endCrystalTagAs), (*Server).killEndCrystal), func(c *endCrystalEntity) (x, y, z float64) { return c.crystal.X, c.crystal.Y, c.crystal.Z }), func(c *endCrystalEntity) (yaw, pitch float32) { return c.look.yaw, c.look.pitch }), endCrystalView)
+	fixtureEntityOps    = withView(withRot(withPos(entityOpsFor(entityDataWriter(fixtureTagAs), fixtureTracker.kill), func(f *fixtureEntity) (x, y, z float64) { return f.x, f.y, f.z }), func(f *fixtureEntity) (yaw, pitch float32) { return f.yaw, f.pitch }), fixtureView)
 )
 
 func init() {

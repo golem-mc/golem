@@ -63,13 +63,15 @@ func containsID(ids []string, id string) bool {
 // preferred biome by reading a 57x57 quart square, so the starts are laid out
 // at once and each is resolved the first time a search needs it.
 type strongholdRings struct {
-	mu sync.Mutex
+	mu   sync.Mutex
+	once sync.Once
 	// seed lays the starts out: the level seed, 0 in a flat world.
 	seed     int64
 	starts   []levelgen.RingStart
 	chunks   [][2]int32
 	resolved []bool
-	batch    int // starts resolved at once
+	byX      [strongholdCount]uint8 // start indices sorted by their start's X
+	batch    int                    // starts resolved at once
 }
 
 // sharedRings holds each seed and preset's stronghold layout for every
@@ -146,13 +148,18 @@ func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
 	}
 }
 
-// layOut lays the ring starts out on first use; the caller holds r.mu.
+// layOut lays the ring starts out on first use, without r.mu: starts and byX
+// are immutable afterwards.
 func (g *OverworldGenerator) layOut(r *strongholdRings) {
-	if r.starts == nil {
+	r.once.Do(func() {
 		r.starts = levelgen.ConcentricRingStarts(r.seed, strongholdDistance, strongholdSpread, strongholdCount)
 		r.chunks = make([][2]int32, len(r.starts))
 		r.resolved = make([]bool, len(r.starts))
-	}
+		for i := range r.byX {
+			r.byX[i] = uint8(i)
+		}
+		slices.SortStableFunc(r.byX[:], func(a, b uint8) int { return cmp.Compare(r.starts[a].X, r.starts[b].X) })
+	})
 }
 
 // nearestStronghold finds the nearest stronghold whose start chunk lies in a

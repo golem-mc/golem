@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
@@ -46,6 +45,8 @@ var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
 	setDead:          func(ent *armorStandEntity) { ent.stand.Dead = true },
 	hasDead:          func(s *Server) *bool { return &s.standHasDead },
 	unlistOnKill:     true,
+	portal:           func(it *armorStandEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet:       func(_ *Server, it *armorStandEntity, to player.Position) { it.stand.SetPos(to.X, to.Y, to.Z) },
 	trackWorldChunks: true,
 	admitsType:       func(typ string) bool { return typ == armorStandEntityID },
 	steppedPath:      true,
@@ -475,7 +476,7 @@ func (c *client) attackArmorStand(target int32) bool {
 	}
 	outcome := ent.stand.Punch(int64(s.ticksRun.Load()), creative)
 	victim := smashVictim{id: ent.stand.ID, x: ent.stand.X, y: ent.stand.Y, z: ent.stand.Z,
-		onGround: ent.stand.OnGround, loot: snapshotLoot(s.armorStandSnapshot(ent, nil))}
+		onGround: ent.stand.OnGround, loot: snapshotLoot(s.snapshotOf(&armorStandEntityOps, ent, nil))}
 	bx0, by0, bz0, bx1, by1, bz1 := ent.stand.BlastBox()
 	victim.halfWidth = (bx1 - bx0) / 2
 	var shake []byte
@@ -926,7 +927,7 @@ func (s *Server) tickArmorStands() {
 				gates = append(gates, gatewayTouch{
 					w: ent.w, x: gx, y: gy, z: gz, mu: &s.armorStandsMu,
 					portal: &ent.portal, cooldown: portalCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveArmorStand(ent, to) },
+					move: func(to player.Position) { standTracker.gatewayMove(s, ent, to) },
 				})
 			}
 		}
@@ -985,22 +986,12 @@ func (s *Server) finishArmorStandTravel(ent *armorStandEntity, kind rules.Portal
 }
 
 func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compound, reason plugin.SpawnReason) (*armorStandEntity, error) {
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
 	compound := summonTag(tag, armorStandEntityID, x, y, z)
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	w.Acquire(pos)
-	ent := armorStandOfTag(s, w, compound)
-	w.Release(pos)
-	if ent == nil {
-		return nil, errNotSimulated
+	ent, err := summonLoaded(s, w, x, z, compound, armorStandOfTag, func(ent *armorStandEntity) uuid.UUID { return ent.uuid })
+	if err != nil {
+		return nil, err
 	}
 	ent.stand.SetPos(x, y, z)
-	if s.summonDuplicate(ent.uuid) {
-		return nil, command.ErrDuplicateUUID
-	}
 	ent.spawnReason = spawnReasonCode(reason)
 	standTracker.register(s, ent)
 	s.bodySpawned(ent.uuid, reason)

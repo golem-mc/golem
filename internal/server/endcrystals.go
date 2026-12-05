@@ -40,6 +40,8 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 		ent.look.yaw, ent.look.pitch = to.Yaw, to.Pitch
 	},
 	unlisted:         func(_ *Server, ent *endCrystalEntity) { ent.crystal.Dead = true },
+	portal:           func(it *endCrystalEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet:       func(_ *Server, it *endCrystalEntity, to player.Position) { it.crystal.SetPos(to.X, to.Y, to.Z) },
 	admitsType:       func(typ string) bool { return typ == endCrystalEntityID },
 	invalidatePiston: func(dim *dimension) { dim.pistons.endCrystals.built = false },
 	pistonBit:        pistonEndCrystals,
@@ -141,7 +143,7 @@ func (s *Server) tickEndCrystals() {
 		x, y, z int32
 	}
 	var fires []spot
-	var travels []endCrystalTravel
+	var travels []portalTravel[*endCrystalEntity]
 	var gates []gatewayTouch
 	gate := s.newEntityGate()
 	s.lockTick(&s.endCrystalsMu)
@@ -161,18 +163,8 @@ func (s *Server) tickEndCrystals() {
 				ent.portal.Step(registry.BlockAir.DefaultState(), rules.PortalTransitionTime, portalCooldownTicks)
 			}
 		} else {
-			state, kind, due := gate.stepPortal(ent.w, c.X, c.Y, c.Z, &ent.portal, portalCooldownTicks)
-			s.notePortalTouch(nil, ent.uuid, ent.w, c.X, c.Y, c.Z, state)
-			if due {
-				endCrystalTracker.unfile(ent)
-				travels = append(travels, endCrystalTravel{ent: ent, kind: kind})
+			if endCrystalTracker.portalStep(s, gate, ent, portalCooldownTicks, &gates, &travels) {
 				continue
-			}
-			if state == rules.EndGatewayState {
-				gatewayTouchAt(&gates, ent.w, c.X, c.Y, c.Z, gatewayTouch{
-					mu: &s.endCrystalsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveEndCrystal(ent, to) },
-				})
 			}
 		}
 		alive = append(alive, ent)
@@ -185,7 +177,12 @@ func (s *Server) tickEndCrystals() {
 	s.endCrystals = alive
 	s.unlockTick(&s.endCrystalsMu)
 	for _, tr := range travels {
-		s.finishEndCrystalTravel(tr.ent, tr.kind)
+		ent := tr.it
+		endCrystalTracker.crossPortal(s, ent, tr.kind, s.registerEndCrystal, func(to *world.World, at player.Position) (*endCrystalEntity, bool) {
+			at.Pitch = ent.look.pitch
+			twin := s.endCrystalTwinAt(ent, to, at)
+			return twin, twin != nil
+		}, nil)
 	}
 	s.touchGateways(gates)
 	for _, f := range fires {
@@ -194,19 +191,6 @@ func (s *Server) tickEndCrystals() {
 		}
 	}
 	endCrystalTracker.frozenPass(s, watchers)
-}
-
-type endCrystalTravel struct {
-	ent  *endCrystalEntity
-	kind rules.PortalKind
-}
-
-func (s *Server) finishEndCrystalTravel(ent *endCrystalEntity, kind rules.PortalKind) {
-	endCrystalTracker.crossPortal(s, ent, kind, s.registerEndCrystal, func(to *world.World, at player.Position) (*endCrystalEntity, bool) {
-		at.Pitch = ent.look.pitch
-		twin := s.endCrystalTwinAt(ent, to, at)
-		return twin, twin != nil
-	}, nil)
 }
 
 func (s *Server) endCrystalTwinAt(ent *endCrystalEntity, to *world.World, pos player.Position) *endCrystalEntity {
@@ -398,7 +382,7 @@ func (c *client) attackEndCrystal(target int32) bool {
 	strength := rules.AttackStrengthScale(int(c.attackStrengthTicks.Load()), c.attackSpeed())
 	c.attackStrengthTicks.Store(0)
 	// Evaluate the conditions after releasing the crystal lock.
-	snap := s.endCrystalSnapshot(ent, nil)
+	snap := s.snapshotOf(&endCrystalEntityOps, ent, nil)
 	s.endCrystalsMu.Unlock()
 	ctx := c.attackEnchContext(meleeDamageType(held), protocol.EntityTypeEndCrystal, snapshotLoot(snap))
 	plain := rules.AttackDamage(attackDamage, false, 1)
@@ -579,10 +563,6 @@ func (s *Server) killEndCrystal(ent *endCrystalEntity) {
 	s.destroyEndCrystal(ent, 0)
 }
 
-func (s *Server) gatewayMoveEndCrystal(ent *endCrystalEntity, to player.Position) {
-	endCrystalTracker.teleport(s, ent, func() { ent.crystal.SetPos(to.X, to.Y, to.Z) })
-}
-
 func (s *Server) teleportEndCrystalAcross(ent *endCrystalEntity, to *dimension, pos player.Position) (alive bool, from *world.World, oldID int32, register func()) {
 	s.endCrystalsMu.Lock()
 	var twin *endCrystalEntity
@@ -601,20 +581,8 @@ func (s *Server) teleportEndCrystalAcross(ent *endCrystalEntity, to *dimension, 
 	return alive, ent.w, ent.crystal.ID, func() { s.registerEndCrystal(twin) }
 }
 
-func (s *Server) endCrystalSnapshot(ent *endCrystalEntity, q *entityQuery) *entitySnapshot {
-	typ := endCrystalEntityID
-	if rejectsEntityHead(q, typ, ent.uuid, ent.tags) {
-		return nil
-	}
+func endCrystalView(s *Server, ent *endCrystalEntity) snapView {
 	c := ent.crystal
-	if c.Dead {
-		return nil
-	}
-	e := s.snapshot(q, ent.tags, ent, c.ID, typ, "End Crystal", ent.uuid,
-		s.dimensionOfWorld(ent.w).name, player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: ent.look.yaw, Pitch: ent.look.pitch}, box6(c.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.endCrystalsMu, &ent.tags, &endCrystalEntityOps)
-	return e
+	return snapView{dead: c.Dead, id: c.ID, w: ent.w, mu: &s.endCrystalsMu, tags: &ent.tags, uuid: ent.uuid, typ: endCrystalEntityID, plain: "End Crystal",
+		pos: player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: ent.look.yaw, Pitch: ent.look.pitch}, box: box6(c.BlastBox())}
 }

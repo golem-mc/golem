@@ -812,14 +812,71 @@ func (k *trackedKind[B, S]) crossPortal(s *Server, b B, kind rules.PortalKind, r
 				at := k.pose(twin)
 				slog.Debug("body travelled through a portal", "to", to.name, "x", at.x, "y", at.y, "z", at.z)
 			}
-		}, func() {
-			mu := k.lock(s)
-			mu.Lock()
-			k.appendLocked(s, b)
-			k.unfile(b)
-			k.file(s, b)
-			mu.Unlock()
-		}, watchers)
+		}, func() { k.putBack(s, b) }, watchers)
+}
+
+type portalTravel[B any] struct {
+	it   B
+	kind rules.PortalKind
+}
+
+func (k *trackedKind[B, S]) putBack(s *Server, b B) {
+	mu := k.lock(s)
+	mu.Lock()
+	if k.reappend != nil {
+		k.reappend(s, b)
+	} else {
+		k.appendLocked(s, b)
+		k.unfile(b)
+		k.file(s, b)
+	}
+	mu.Unlock()
+}
+
+func (k *trackedKind[B, S]) portalStep(s *Server, gate entityGate, b B, cooldown int, gates *[]gatewayTouch, travels *[]portalTravel[B]) bool {
+	p, w, portal := k.pose(b), k.world(b), k.portal(b)
+	y := p.y + k.portalLift
+	state, kind, due := gate.stepPortal(w, p.x, y, p.z, portal, cooldown)
+	s.notePortalTouch(nil, k.uuid(b), w, p.x, y, p.z, state)
+	if !due && state == rules.EndGatewayState {
+		gatewayTouchAt(gates, w, p.x, y, p.z, gatewayTouch{
+			mu: k.lock(s), portal: portal, cooldown: cooldown,
+			move: func(to player.Position) { k.gatewayMove(s, b, to) },
+		})
+	}
+	if !due {
+		return false
+	}
+	k.unfile(b)
+	*travels = append(*travels, portalTravel[B]{it: b, kind: kind})
+	return true
+}
+
+func (k *trackedKind[B, S]) gatewayMove(s *Server, b B, to player.Position) {
+	k.teleport(s, b, func() {
+		if !k.dead(b) {
+			k.gatewaySet(s, b, to)
+		}
+	})
+}
+
+func (k *trackedKind[B, S]) crossPortalStanding(s *Server, b B, kind rules.PortalKind,
+	twinAt func(to *dimension, spot world.SpawnPos) B, register func(B)) {
+	from := k.pose(b)
+	pos := player.Position{X: from.x, Y: from.y, Z: from.z}
+	var none B
+	s.crossPortal(k.world(b), k.id(b), pos, kind, func(to *dimension, spot world.SpawnPos, exitAxis [2]int32) func() {
+		twin := twinAt(to, spot)
+		if any(twin) == any(none) {
+			slog.Error("could not carry a body across a portal", "id", k.id(b))
+			return nil
+		}
+		if k.portalYaw != nil {
+			yaw := k.portalYaw(twin)
+			*yaw += portalTurnAt(k.world(b), kind, player.Position{X: from.x, Y: from.y, Z: from.z, Yaw: *yaw}, exitAxis)
+		}
+		return func() { register(twin) }
+	}, func() { k.putBack(s, b) })
 }
 
 func netherArrivalPosition(from, to *world.World, pos player.Position, exit world.SpawnPos, width, height float64, centered bool) player.Position {

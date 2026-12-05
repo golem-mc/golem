@@ -76,36 +76,30 @@ type condition struct {
 }
 
 type advCriterion struct {
-	name, trigger            string
-	items                    [][]int
-	from, to                 string
-	entity, dimension, biome string
-	whereBiome               string
-	player, damage           string
-	contexts, victims        []string
-	feet                     []int
-	steppingOn               []string
-	structures               []string
-	where                    []*condition
-	effects                  []string
-	direct                   string
-	smashMin                 float64
-	projectile               bool
-	uniqueMin, uniqueMax     int
-	count                    int
-	minY                     *float64
-	levelMin, levelMax       int
-	unmodelled               bool
-	lootTable                string
-	recipeID, lookingAt      string
-	block, enchantment       string
-	bees                     int
-	distance                 advDistance
-	startY, playerY          advRange
-	vehicle, passenger       string
-	blocked                  bool
-	signal, fires            advRange
-	occupied, full, empty    advRange
+	name, trigger         string
+	items                 [][]int
+	from, to              string
+	biome, whereBiome     string
+	player, damage        string
+	contexts, victims     []string
+	feet                  []int
+	steppingOn            []string
+	structures            []string
+	where                 []*condition
+	effects               []string
+	uniqueMin, uniqueMax  int
+	count                 int
+	minY                  *float64
+	levelMin, levelMax    int
+	unmodelled            bool
+	lootTable             string
+	recipeID              string
+	block, enchantment    string
+	bees                  int
+	distance              advDistance
+	startY, playerY       advRange
+	signal, fires         advRange
+	occupied, full, empty advRange
 }
 
 // advRange is a min/max bound over a double; a nil end is open.
@@ -207,36 +201,6 @@ func (r advancementReader) itemPredicates(where string, conditions obj) [][]int 
 	return out
 }
 
-// playerHurtEntity reads a player_hurt_entity criterion: projectile damage by
-// one kind of shaft, or a player's mace smash that dealt at least a damage,
-// the only shapes fired; any other is unmodelled.
-func (r advancementReader) playerHurtEntity(where string, conditions obj, c *advCriterion) {
-	damage, _ := conditions.obj("damage")
-	kind := asObjOr(damage["type"])
-	direct := asObjOr(kind["direct_entity"])
-	projectileTags := []any{map[string]any{"expected": true, "id": "#minecraft:is_projectile"}}
-	smashTags := []any{map[string]any{"expected": true, "id": "#minecraft:mace_smash"}}
-	equipment := asObjOr(direct["minecraft:equipment"])
-	switch {
-	case conditions.has("entity"):
-		c.unmodelled = true
-	case keysAre(damage, "type") && keysAre(kind, "direct_entity", "tags") && keysAre(direct, "minecraft:entity_type") &&
-		jsonEqual(kind["tags"], projectileTags):
-		c.direct, _ = direct["minecraft:entity_type"].(string)
-	case keysAre(damage, "type", "dealt") && keysAre(kind, "direct_entity", "tags") &&
-		keysAre(direct, "minecraft:entity_type", "minecraft:equipment") && keysAre(equipment, "mainhand") &&
-		direct["minecraft:entity_type"] == "minecraft:player" && jsonEqual(kind["tags"], smashTags):
-		c.items = r.singleItem(where, obj{"item": equipment["mainhand"]}, "item")
-		dealt := doubleRange(where, "dealt", damage["dealt"])
-		if dealt.min == nil || dealt.max != nil {
-			fail("%s: unmodelled player_hurt_entity dealt %v", where, damage["dealt"])
-		}
-		c.smashMin = *dealt.min
-	default:
-		c.unmodelled = true
-	}
-}
-
 // inventoryChanged reads an inventory_changed criterion's item predicates and
 // slot counts. vanilla: InventoryChangeTrigger.TriggerInstance
 func (r advancementReader) inventoryChanged(where string, conditions obj, c *advCriterion) {
@@ -260,37 +224,6 @@ func (r advancementReader) singleItem(where string, conditions obj, key string) 
 	return r.itemPredicates(where, obj{"items": []any{conditions[key]}})
 }
 
-type entityInfo struct{ typ, dimension string }
-
-// entityPredicate reads an entity's type and dimension, or false for a
-// predicate beyond them.
-func entityPredicate(where string, contexts any) (entityInfo, bool) {
-	var out entityInfo
-	if contexts == nil {
-		return out, true
-	}
-	list, _ := contexts.([]any)
-	var first obj
-	if len(list) == 1 {
-		first = asObjOr(list[0])
-	}
-	if len(list) != 1 || !keysAre(first, "condition", "entity", "predicate") ||
-		first["condition"] != "minecraft:entity_properties" || first["entity"] != "this" {
-		fail("%s: unknown entity condition %v", where, contexts)
-	}
-	for key, value := range asObjOr(first["predicate"]) {
-		switch {
-		case key == "minecraft:entity_type":
-			out.typ, _ = value.(string)
-		case key == "minecraft:location" && keysAre(asObjOr(value), "dimension"):
-			out.dimension, _ = asObjOr(value)["dimension"].(string)
-		default:
-			return entityInfo{}, false
-		}
-	}
-	return out, true
-}
-
 func (r advancementReader) lootContexts(where string, conditions obj, c *advCriterion, keys ...string) {
 	for _, key := range keys {
 		switch {
@@ -305,43 +238,6 @@ func (r advancementReader) lootContexts(where string, conditions obj, c *advCrit
 			c.contexts = append(c.contexts, gogen.Quote(key)+": "+r.loot.conditions(conditions.list(key), where))
 		}
 	}
-}
-
-// riderPredicate reads a player condition on the player's dimension and
-// the type of its vehicle and of one of the vehicle's passengers, or false
-// for one beyond them.
-func riderPredicate(where string, contexts any) (dimension, vehicle, passenger string, ok bool) {
-	list, _ := contexts.([]any)
-	if len(list) != 1 {
-		return "", "", "", false
-	}
-	first := asObjOr(list[0])
-	predicate := asObjOr(first["predicate"])
-	rest := obj{}
-	for k, v := range predicate {
-		if k != "minecraft:vehicle" {
-			rest[k] = v
-		}
-	}
-	stripped := obj{}
-	maps.Copy(stripped, first)
-	stripped["predicate"] = map[string]any(rest)
-	e, ok := entityPredicate(where, []any{map[string]any(stripped)})
-	if !ok || e.typ != "" {
-		return "", "", "", false
-	}
-	if !predicate.has("minecraft:vehicle") {
-		return e.dimension, "", "", true
-	}
-	ride := asObjOr(predicate["minecraft:vehicle"])
-	aboard := asObjOr(ride["minecraft:passenger"])
-	vehicle, _ = ride["minecraft:entity_type"].(string)
-	passenger, _ = aboard["minecraft:entity_type"].(string)
-	if vehicle == "" || !keysWithin(ride, "minecraft:entity_type", "minecraft:passenger") ||
-		ride.has("minecraft:passenger") && (passenger == "" || !keysAre(aboard, "minecraft:entity_type")) {
-		return "", "", "", false
-	}
-	return e.dimension, vehicle, passenger, true
 }
 
 func newBlockCheck(blocks any, state obj, offset [3]float64) *blockCheck {
@@ -608,27 +504,6 @@ func playerY(where string, contexts []any) (advRange, bool) {
 	return positionY(where, asObjOr(predicate["minecraft:location"]))
 }
 
-// lookingAtType reads a player condition that only names the entity type the
-// player looks at.
-func lookingAtType(contexts []any) (string, bool) {
-	if len(contexts) != 1 {
-		return "", false
-	}
-	cond := asObjOr(contexts[0])
-	predicate := asObjOr(cond["predicate"])
-	if !keysAre(cond, "condition", "entity", "predicate") || cond.strOr("condition", "") != "minecraft:entity_properties" ||
-		cond.strOr("entity", "") != "this" || !keysAre(predicate, "minecraft:type_specific/player") {
-		return "", false
-	}
-	player := asObjOr(predicate["minecraft:type_specific/player"])
-	looking := asObjOr(player["looking_at"])
-	if !keysAre(player, "looking_at") || !keysAre(looking, "minecraft:entity_type") {
-		return "", false
-	}
-	typ, ok := looking["minecraft:entity_type"].(string)
-	return typ, ok
-}
-
 // silkLikeEnchantment reads an item predicate that only wants one enchantment
 // at level 1 or more and returns its ID.
 func silkLikeEnchantment(where string, item obj) string {
@@ -672,8 +547,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		}
 		r.lootContexts(where, conditions, &c, "entity")
 		if conditions.has("killing_blow") {
-			source := map[string]any{"condition": "minecraft:damage_source_properties", "predicate": conditions["killing_blow"]}
-			c.damage = "&AdvancementDamage{Conds: " + r.loot.conditions([]any{source}, where) + "}"
+			c.damage = r.damage(where, asObjOr(conditions["killing_blow"]), true)
 		}
 	case "minecraft:bred_animals":
 		if !keysWithin(conditions, "child", "parent", "partner") {
@@ -733,7 +607,10 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		if !keysWithin(conditions, "damage", "entity") {
 			unknown("player_hurt_entity conditions")
 		}
-		r.playerHurtEntity(where, conditions, &c)
+		r.lootContexts(where, conditions, &c, "entity")
+		if conditions.has("damage") {
+			c.damage = r.damage(where, asObjOr(conditions["damage"]), false)
+		}
 	case "minecraft:killed_by_arrow":
 		if !keysWithin(conditions, "fired_from_weapon", "victims", "unique_entity_types") {
 			unknown("killed_by_arrow conditions")
@@ -772,11 +649,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 			unknown("using_item conditions")
 		}
 		c.items = r.singleItem(where, conditions, "item")
-		if looking, ok := lookingAtType(conditions.listOr("player")); ok {
-			c.lookingAt = looking
-		} else if conditions.has("player") {
-			c.unmodelled = true
-		}
+		r.lootContexts(where, conditions, &c, "player")
 	case "minecraft:bee_nest_destroyed":
 		if !keysWithin(conditions, "blocks", "item", "num_bees_inside", "player") || conditions.has("player") {
 			unknown("bee_nest_destroyed conditions")
@@ -818,9 +691,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		}
 		effects, _ := conditions.obj("effects")
 		c.effects = sortedKeys(effects)
-		source, ok := entityPredicate(where, conditions["source"])
-		c.entity = source.typ
-		c.unmodelled = !ok || source.dimension != "" || conditions.has("source") && source.typ == ""
+		r.lootContexts(where, conditions, &c, "source")
 		for _, v := range effects {
 			if len(asObjOr(v)) > 0 {
 				c.unmodelled = true
@@ -850,25 +721,21 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 			c.playerY, c.unmodelled = y, c.unmodelled || !ok
 		}
 	case "minecraft:fall_after_explosion":
-		fallAfterExplosion(where, &c, conditions, unknown)
+		r.fallAfterExplosion(where, &c, conditions, unknown)
 	case "minecraft:lightning_strike":
-		lightningStrike(where, &c, conditions, unknown)
+		r.lightningStrike(where, &c, conditions, unknown)
 	case "minecraft:used_totem":
 		if !keysWithin(conditions, "item") {
 			unknown("used_totem conditions")
 		}
 		c.items = r.singleItem(where, conditions, "item")
 	case "minecraft:entity_hurt_player":
-		if !keysWithin(conditions, "damage", "player") {
+		if !keysWithin(conditions, "damage") {
 			unknown("entity_hurt_player conditions")
 		}
-		damage, _ := conditions.obj("damage")
-		kind := asObjOr(damage["type"])
-		projectileTags := []any{map[string]any{"expected": true, "id": "#minecraft:is_projectile"}}
-		c.projectile = damage.has("type")
-		c.blocked, _ = damage["blocked"].(bool)
-		c.unmodelled = conditions.has("player") || !keysWithin(damage, "type", "blocked") ||
-			damage.has("blocked") && !c.blocked || c.projectile && (!keysAre(kind, "tags") || !jsonEqual(kind["tags"], projectileTags))
+		if conditions.has("damage") {
+			c.damage = r.damage(where, asObjOr(conditions["damage"]), false)
+		}
 	case "minecraft:target_hit":
 		if !keysWithin(conditions, "signal_strength", "projectile", "player") {
 			unknown("target_hit conditions")
@@ -898,11 +765,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		c.items = r.singleItem(where, conditions, "item")
 		c.distance = distanceOf(where, conditions["distance"])
 		c.unmodelled = conditions.has("durability") || conditions.has("delta")
-		if conditions.has("player") {
-			var ok bool
-			c.dimension, c.vehicle, c.passenger, ok = riderPredicate(where, conditions["player"])
-			c.unmodelled = c.unmodelled || !ok
-		}
+		r.lootContexts(where, conditions, &c, "player")
 	case "minecraft:enter_block":
 		if !keysWithin(conditions, "blocks", "state", "player") {
 			unknown("enter_block conditions")
@@ -1133,8 +996,7 @@ var Advancements = []Advancement{
 				fields = append(fields, "To: "+gogen.Quote(c.to))
 			}
 			for _, kv := range []struct{ field, value string }{
-				{"Entity", c.entity}, {"Dimension", c.dimension}, {"Biome", c.biome}, {"WhereBiome", c.whereBiome},
-				{"Vehicle", c.vehicle}, {"Passenger", c.passenger},
+				{"Biome", c.biome}, {"WhereBiome", c.whereBiome},
 			} {
 				if kv.value != "" {
 					fields = append(fields, kv.field+": "+gogen.Quote(kv.value))
@@ -1159,12 +1021,6 @@ var Advancements = []Advancement{
 			if len(c.effects) > 0 {
 				fields = append(fields, "Effects: []string{"+quoteAll(c.effects)+"}")
 			}
-			if c.direct != "" {
-				fields = append(fields, "Direct: "+gogen.Quote(c.direct))
-			}
-			if c.smashMin != 0 {
-				fields = append(fields, "SmashMin: "+gogen.Float(c.smashMin))
-			}
 			if c.player != "" {
 				fields = append(fields, "Player: "+c.player)
 			}
@@ -1176,12 +1032,6 @@ var Advancements = []Advancement{
 			}
 			if c.damage != "" {
 				fields = append(fields, "Damage: "+c.damage)
-			}
-			if c.projectile {
-				fields = append(fields, "Projectile: true")
-			}
-			if c.blocked {
-				fields = append(fields, "Blocked: true")
 			}
 			if c.uniqueMin != 0 {
 				fields = append(fields, fmt.Sprintf("UniqueMin: %d", c.uniqueMin))
@@ -1212,9 +1062,6 @@ var Advancements = []Advancement{
 			}
 			if c.recipeID != "" {
 				fields = append(fields, "RecipeID: "+gogen.Quote(c.recipeID))
-			}
-			if c.lookingAt != "" {
-				fields = append(fields, "LookingAt: "+gogen.Quote(c.lookingAt))
 			}
 			if c.lootTable != "" {
 				fields = append(fields, "LootTable: "+gogen.Quote(c.lootTable))
@@ -1269,9 +1116,7 @@ var Advancements = []Advancement{
 	return e.emit("registry/advancements_gen.go", f)
 }
 
-// fallAfterExplosion reads fall_after_explosion's distance, start Y and the
-// type of the entity that caused the explosion.
-func fallAfterExplosion(where string, c *advCriterion, conditions obj, unknown func(string)) {
+func (r advancementReader) fallAfterExplosion(where string, c *advCriterion, conditions obj, unknown func(string)) {
 	if !keysWithin(conditions, "distance", "start_position", "cause") {
 		unknown("fall_after_explosion conditions")
 	}
@@ -1280,17 +1125,10 @@ func fallAfterExplosion(where string, c *advCriterion, conditions obj, unknown f
 		y, ok := positionY(where, asObj(conditions.field("start_position"), "a start position"))
 		c.startY, c.unmodelled = y, !ok
 	}
-	e, ok := entityPredicate(where, conditions["cause"])
-	if !ok || e.dimension != "" {
-		c.unmodelled = true
-	} else {
-		c.entity = e.typ
-	}
+	r.lootContexts(where, conditions, c, "cause")
 }
 
-// lightningStrike reads lightning_strike's distance from the player to the
-// bolt, the blocks the bolt set on fire, and the type of the bystander.
-func lightningStrike(where string, c *advCriterion, conditions obj, unknown func(string)) {
+func (r advancementReader) lightningStrike(where string, c *advCriterion, conditions obj, unknown func(string)) {
 	if !keysWithin(conditions, "player", "lightning", "bystander") {
 		unknown("lightning_strike conditions")
 	}
@@ -1314,10 +1152,35 @@ func lightningStrike(where string, c *advCriterion, conditions obj, unknown func
 			}
 		}
 	}
-	e, ok := entityPredicate(where, conditions["bystander"])
-	if !ok || e.dimension != "" {
-		c.unmodelled = true
-	} else {
-		c.entity = e.typ
+	if conditions.has("bystander") {
+		c.victims = append(c.victims, r.loot.conditions(conditions.list("bystander"), where))
 	}
+}
+
+func (r advancementReader) damage(where string, damage obj, killingBlow bool) string {
+	var fields []string
+	var terms []any
+	source := damage
+	if !killingBlow {
+		if !keysWithin(damage, "dealt", "taken", "blocked", "type", "source_entity") {
+			fail("%s: unmodelled damage %v", where, map[string]any(damage))
+		}
+		for _, k := range []string{"dealt", "taken"} {
+			if damage.has(k) {
+				fields = append(fields, strings.ToUpper(k[:1])+k[1:]+": "+goRange(doubleRange(where, k, damage[k])))
+			}
+		}
+		if damage.has("blocked") {
+			fields = append(fields, fmt.Sprintf("Blocked: new(%v)", damage["blocked"]))
+		}
+		if damage.has("source_entity") {
+			terms = append(terms, map[string]any{"condition": "minecraft:entity_properties", "entity": "attacker", "predicate": damage["source_entity"]})
+		}
+		source = asObjOr(damage["type"])
+	}
+	if killingBlow || damage.has("type") {
+		terms = append(terms, map[string]any{"condition": "minecraft:damage_source_properties", "predicate": map[string]any(source)})
+	}
+	fields = append(fields, "Conds: "+r.loot.conditions(terms, where))
+	return "&AdvancementDamage{" + strings.Join(fields, ", ") + "}"
 }

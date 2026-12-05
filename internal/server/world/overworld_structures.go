@@ -3,6 +3,7 @@ package world
 import (
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"slices"
+	"sort"
 	"sync"
 	"sync/atomic"
 
@@ -213,19 +214,26 @@ func (g *OverworldGenerator) structureSets() []*levelgen.StructureSet {
 // vanilla: ConcentricRingsStructurePlacement.isPlacementChunk
 func (g *OverworldGenerator) inStrongholdRing(x, z int32) bool {
 	r := g.rings
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	g.layOut(r)
 	const reach = ringMoveBlocks / 16
-	var near []int
-	for i, s := range r.starts {
-		if abs32(s.X-x) <= reach && abs32(s.Z-z) <= reach {
-			near = append(near, i)
+	var buf [strongholdCount]int
+	near := buf[:0]
+	for k := sort.Search(len(r.byX), func(k int) bool { return r.starts[r.byX[k]].X >= x-reach }); k < len(r.byX); k++ {
+		s := r.starts[r.byX[k]]
+		if s.X > x+reach {
+			break
+		}
+		if abs32(s.Z-z) <= reach {
+			near = append(near, int(r.byX[k]))
 		}
 	}
-	if len(near) > 0 {
-		g.resolve(r, near)
+	if len(near) == 0 {
+		return false
 	}
+	slices.Sort(near)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	g.resolve(r, near)
 	// An unresolved entry of r.chunks is {0, 0}, so only near starts count.
 	return slices.ContainsFunc(near, func(i int) bool { return r.chunks[i] == [2]int32{x, z} })
 }

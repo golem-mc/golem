@@ -14,7 +14,7 @@ import (
 func (c *client) Vehicle() (command.Entity, bool) {
 	if it := c.vehicle.Load(); it != nil {
 		c.srv.boatsMu.Lock()
-		snap := c.srv.boatSnapshot(it, nil)
+		snap := c.srv.snapshotOf(&boatEntityOps, it, nil)
 		c.srv.boatsMu.Unlock()
 		if snap != nil {
 			return snap, true
@@ -22,7 +22,7 @@ func (c *client) Vehicle() (command.Entity, bool) {
 	}
 	if it := c.minecart.Load(); it != nil {
 		c.srv.minecartsMu.Lock()
-		snap := c.srv.minecartSnapshot(it, nil)
+		snap := c.srv.snapshotOf(&minecartEntityOps, it, nil)
 		c.srv.minecartsMu.Unlock()
 		if snap != nil {
 			return snap, true
@@ -36,7 +36,7 @@ func (c *client) Vehicle() (command.Entity, bool) {
 	}
 	if ent := c.cushion.Load(); ent != nil {
 		c.srv.fixturesMu.Lock()
-		snap := c.srv.fixtureSnapshot(ent, nil)
+		snap := c.srv.snapshotOf(&fixtureEntityOps, ent, nil)
 		c.srv.fixturesMu.Unlock()
 		if snap != nil {
 			return snap, true
@@ -99,7 +99,7 @@ func (e *entitySnapshot) Vehicle() (command.Entity, bool) {
 	}
 	if cart != nil {
 		s.minecartsMu.Lock()
-		snap := s.minecartSnapshot(cart, nil)
+		snap := s.snapshotOf(&minecartEntityOps, cart, nil)
 		s.minecartsMu.Unlock()
 		if snap == nil {
 			return nil, false
@@ -110,7 +110,7 @@ func (e *entitySnapshot) Vehicle() (command.Entity, bool) {
 		return nil, false
 	}
 	s.boatsMu.Lock()
-	snap := s.boatSnapshot(boat, nil)
+	snap := s.snapshotOf(&boatEntityOps, boat, nil)
 	s.boatsMu.Unlock()
 	if snap == nil {
 		return nil, false

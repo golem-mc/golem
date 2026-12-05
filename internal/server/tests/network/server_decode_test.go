@@ -520,11 +520,9 @@ func TestAnUnwantedConfigurationReplyDisconnectsItsSender(t *testing.T) {
 			b.PutBool(false)
 		}, wantDisconnect("multiplayer.disconnect.unexpected_query_response"), "no configuration disconnect for an unsolicited cookie response"},
 	}
+	_, connect := servertest.Start(t, servertest.BlockTestConfig())
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			_, connect := servertest.Start(t, servertest.BlockTestConfig())
-
 			sender := connect()
 			sender.Login("Sender")
 

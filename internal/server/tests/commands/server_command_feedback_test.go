@@ -44,24 +44,25 @@ func stoneGiveFeedback(t *testing.T, to protocol.Text) protocol.Text {
 
 func TestCommandFeedbackBroadcast(t *testing.T) {
 	t.Parallel()
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice", "Bob"))
+
+	alice := servertest.JoinFeedbackWorld(t, connect, "Alice", nil)
+	bob := servertest.JoinFeedbackWorld(t, connect, "Bob", []*servertest.Client{alice})
+	charlie := servertest.JoinFeedbackWorld(t, connect, "Charlie", []*servertest.Client{alice, bob})
+
+	// The rule row goes last: it leaves send_command_feedback off.
 	for _, tc := range []struct {
 		name    string
 		command string
 		ruleOff bool
 	}{
 		{"reaches the other operator", "give @s stone", false},
-		{"silenced by send_command_feedback", "give @s stone", true},
 		{"execute as echoes under the entity", "execute as @s run give @s stone", false},
+		{"silenced by send_command_feedback", "give @s stone", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := config.Default()
-			cfg.OnlineMode = false
-			_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice", "Bob"))
-
-			alice := servertest.JoinFeedbackWorld(t, connect, "Alice", nil)
-			bob := servertest.JoinFeedbackWorld(t, connect, "Bob", []*servertest.Client{alice})
-			charlie := servertest.JoinFeedbackWorld(t, connect, "Charlie", []*servertest.Client{alice, bob})
-
 			if tc.ruleOff {
 				alice.ChatCommand("gamerule send_command_feedback false")
 				alice.Settle()
@@ -70,22 +71,22 @@ func TestCommandFeedbackBroadcast(t *testing.T) {
 
 				servertest.AwaitNoSystemChat(t, bob)
 				servertest.AwaitNoSystemChat(t, charlie)
-			} else {
-				alice.ChatCommand(tc.command)
-				feedback := stoneGiveFeedback(t, servertest.PlayerDisplayComponent("Alice"))
-				servertest.AwaitCommandFeedbackText(t, alice, "commands.give.success.single", feedback.With...)
-				alice.Settle()
-
-				servertest.AwaitAdminBroadcast(t, bob, servertest.PlayerDisplayComponent("Alice"), feedback)
-				servertest.AwaitNoSystemChat(t, alice)
-				servertest.AwaitNoSystemChat(t, charlie)
+				return
 			}
+			alice.ChatCommand(tc.command)
+			feedback := stoneGiveFeedback(t, servertest.PlayerDisplayComponent("Alice"))
+			servertest.AwaitCommandFeedbackText(t, alice, "commands.give.success.single", feedback.With...)
+			alice.Settle()
 
-			alice.Disconnect()
-			bob.Disconnect()
-			charlie.Disconnect()
+			servertest.AwaitAdminBroadcast(t, bob, servertest.PlayerDisplayComponent("Alice"), feedback)
+			servertest.AwaitNoSystemChat(t, alice)
+			servertest.AwaitNoSystemChat(t, charlie)
 		})
 	}
+
+	alice.Disconnect()
+	bob.Disconnect()
+	charlie.Disconnect()
 }
 
 // TestCommandFailuresWearTheErrorForm has an operator run the commands that

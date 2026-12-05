@@ -56,7 +56,7 @@ func (s *Server) newCommandCartSource(it *minecartEntity, trackOutput bool) *com
 		by:  src.Profile,
 	}
 	src.pos = player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw}
-	if snap := s.minecartSnapshot(it, nil); snap != nil {
+	if snap := s.snapshotOf(&minecartEntityOps, it, nil); snap != nil {
 		src.self = snap
 	}
 	return src

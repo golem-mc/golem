@@ -309,18 +309,6 @@ func (e Entity) subjects() *Subjects {
 	return &Subjects{By: map[string]func() rules.LootEntity{"entity": e.Loot}, Blow: e.Blow}
 }
 
-func typeMatches(want, got string) bool {
-	if want == "" {
-		return true
-	}
-	tag, isTag := strings.CutPrefix(want, "#")
-	if !isTag {
-		return want == got
-	}
-	id, ok := registry.EntityTypeID(got)
-	return ok && registry.EntityTypeInTag(id, tag)
-}
-
 func (p *Progress) PlayerKilledEntity(victim Entity, at time.Time) bool {
 	return p.triggerWith(TriggerPlayerKilledEntity, at, victim.subjects(), func(*registry.AdvancementCriterion) bool { return true })
 }
@@ -516,11 +504,9 @@ func (p *Progress) FilledBucket(item protocol.ItemStack, at time.Time) bool {
 	})
 }
 
-func (p *Progress) EffectsChanged(active []rules.LootEffect, source string, subj *Subjects, at time.Time) bool {
+func (p *Progress) EffectsChanged(active []rules.LootEffect, source string, at time.Time) bool {
+	subj := &Subjects{By: map[string]func() rules.LootEntity{"source": typeOnly(source)}}
 	return p.triggerWith(TriggerEffectsChanged, at, subj, func(c *registry.AdvancementCriterion) bool {
-		if c.Entity != "" && (source == "" || !typeMatches(c.Entity, source)) {
-			return false
-		}
 		for _, want := range c.Effects {
 			if !slices.ContainsFunc(active, func(e rules.LootEffect) bool { return e.Name == want }) {
 				return false
@@ -579,23 +565,8 @@ func (p *Progress) FishingRodHooked(caught []protocol.ItemStack, at time.Time) b
 	})
 }
 
-func (p *Progress) PlayerHurtProjectile(direct string, at time.Time) bool {
-	return p.trigger(TriggerPlayerHurtEntity, at, func(c *registry.AdvancementCriterion) bool {
-		return c.Direct != "" && typeMatches(c.Direct, direct)
-	})
-}
-
 func (p *Progress) PlayerHurtEntity(victim Entity, at time.Time) bool {
-	return p.triggerWith(TriggerPlayerHurtEntity, at, victim.subjects(), func(c *registry.AdvancementCriterion) bool {
-		return c.Damage != nil
-	})
-}
-
-func (p *Progress) PlayerHurtSmash(held int32, damage float64, at time.Time) bool {
-	return p.trigger(TriggerPlayerHurtEntity, at, func(c *registry.AdvancementCriterion) bool {
-		return c.SmashMin > 0 && damage >= c.SmashMin &&
-			(len(c.Items) == 0 || slices.Contains(c.Items[0], held))
-	})
+	return p.triggerWith(TriggerPlayerHurtEntity, at, victim.subjects(), func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) KilledByArrow(victims []string, weapon protocol.ItemStack, at time.Time) bool {
@@ -603,23 +574,30 @@ func (p *Progress) KilledByArrow(victims []string, weapon protocol.ItemStack, at
 	for _, v := range victims {
 		unique[v] = true
 	}
-	subj := &Subjects{Victims: typeOnly(victims), Distinct: true}
+	subj := &Subjects{Victims: typesOnly(victims), Distinct: true}
 	return p.triggerWith(TriggerKilledByArrow, at, subj, func(c *registry.AdvancementCriterion) bool {
 		n := int32(len(unique))
 		return itemPasses(c, weapon) && n >= c.UniqueMin && (c.UniqueMax == 0 || n <= c.UniqueMax)
 	})
 }
 
-func typeOnly(names []string) []func() rules.LootEntity {
+func typeOnly(name string) func() rules.LootEntity {
+	if name == "" {
+		return nil
+	}
+	return func() rules.LootEntity { return rules.LootEntity{Type: name} }
+}
+
+func typesOnly(names []string) []func() rules.LootEntity {
 	out := make([]func() rules.LootEntity, len(names))
 	for i, name := range names {
-		out[i] = func() rules.LootEntity { return rules.LootEntity{Type: name} }
+		out[i] = typeOnly(name)
 	}
 	return out
 }
 
 func (p *Progress) ChanneledLightning(struck []string, at time.Time) bool {
-	subj := &Subjects{Victims: typeOnly(struck)}
+	subj := &Subjects{Victims: typesOnly(struck)}
 	return p.triggerWith(TriggerChanneledLightning, at, subj, func(*registry.AdvancementCriterion) bool { return true })
 }
 
@@ -660,21 +638,8 @@ func (p *Progress) recipeCrafted(trigger, recipe string, used []protocol.ItemSta
 	})
 }
 
-func (p *Progress) UsingItem(item protocol.ItemStack, lookingAt func() string, at time.Time) bool {
-	var looked *string
-	return p.trigger(TriggerUsingItem, at, func(c *registry.AdvancementCriterion) bool {
-		if !itemPasses(c, item) {
-			return false
-		}
-		if c.LookingAt == "" {
-			return true
-		}
-		if looked == nil {
-			name := lookingAt()
-			looked = &name
-		}
-		return *looked == c.LookingAt
-	})
+func (p *Progress) UsingItem(item protocol.ItemStack, at time.Time) bool {
+	return p.trigger(TriggerUsingItem, at, func(c *registry.AdvancementCriterion) bool { return itemPasses(c, item) })
 }
 
 func apart(d registry.AdvancementDistance, a, b [3]float64) bool {
@@ -688,15 +653,15 @@ func (p *Progress) Moved(trigger string, start, now [3]float64, at time.Time) bo
 }
 
 func (p *Progress) FallAfterExplosion(impact, now [3]float64, cause string, at time.Time) bool {
-	return p.trigger(TriggerFallAfterExplosion, at, func(c *registry.AdvancementCriterion) bool {
-		return c.StartY.Matches(impact[1]) && apart(c.Distance, impact, now) && typeMatches(c.Entity, cause)
+	subj := &Subjects{By: map[string]func() rules.LootEntity{"cause": typeOnly(cause)}}
+	return p.triggerWith(TriggerFallAfterExplosion, at, subj, func(c *registry.AdvancementCriterion) bool {
+		return c.StartY.Matches(impact[1]) && apart(c.Distance, impact, now)
 	})
 }
 
 func (p *Progress) LightningStrike(pos, bolt [3]float64, fires int, bystanders []string, at time.Time) bool {
-	return p.trigger(TriggerLightningStrike, at, func(c *registry.AdvancementCriterion) bool {
-		return c.Fires.Matches(float64(fires)) && apart(c.Distance, pos, bolt) &&
-			(c.Entity == "" || slices.ContainsFunc(bystanders, func(t string) bool { return typeMatches(c.Entity, t) }))
+	return p.triggerWith(TriggerLightningStrike, at, &Subjects{Victims: typesOnly(bystanders)}, func(c *registry.AdvancementCriterion) bool {
+		return c.Fires.Matches(float64(fires)) && apart(c.Distance, pos, bolt)
 	})
 }
 
@@ -724,10 +689,7 @@ func (p *Progress) UsedTotem(item protocol.ItemStack, at time.Time) bool {
 }
 
 func (p *Progress) EntityHurtPlayer(b Blow, at time.Time) bool {
-	projectile := b.Type.InTag(registry.DamageTypeTagIDIsProjectile)
-	return p.triggerWith(TriggerEntityHurtPlayer, at, &Subjects{Blow: &b}, func(c *registry.AdvancementCriterion) bool {
-		return c.Damage != nil || (!c.Projectile || projectile) && (!c.Blocked || b.Blocked)
-	})
+	return p.triggerWith(TriggerEntityHurtPlayer, at, &Subjects{Blow: &b}, func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) TargetHit(signal int32, from, hit [3]float64, at time.Time) bool {
@@ -736,33 +698,18 @@ func (p *Progress) TargetHit(signal int32, from, hit [3]float64, at time.Time) b
 	})
 }
 
-type Rider struct {
-	Dimension, Vehicle string
-	Passengers         []string
+func (p *Progress) StartedRiding(at time.Time) bool {
+	return p.trigger(TriggerStartedRiding, at, func(*registry.AdvancementCriterion) bool { return true })
 }
 
-func (r Rider) holds(c *registry.AdvancementCriterion) bool {
-	if c.Dimension != "" && c.Dimension != r.Dimension {
-		return false
-	}
-	if c.Vehicle != "" && (r.Vehicle == "" || !typeMatches(c.Vehicle, r.Vehicle)) {
-		return false
-	}
-	return c.Passenger == "" || slices.ContainsFunc(r.Passengers, func(t string) bool { return typeMatches(c.Passenger, t) })
-}
-
-func (p *Progress) StartedRiding(who Rider, at time.Time) bool {
-	return p.trigger(TriggerStartedRiding, at, who.holds)
-}
-
-func (p *Progress) ItemDurabilityChanged(item protocol.ItemStack, durability, delta int32, who Rider, at time.Time) bool {
+func (p *Progress) ItemDurabilityChanged(item protocol.ItemStack, durability, delta int32, at time.Time) bool {
 	return p.trigger(TriggerItemDurability, at, func(c *registry.AdvancementCriterion) bool {
-		return itemPasses(c, item) && c.Durability.Matches(float64(durability)) && c.Delta.Matches(float64(delta)) && who.holds(c)
+		return itemPasses(c, item) && c.Durability.Matches(float64(durability)) && c.Delta.Matches(float64(delta))
 	})
 }
 
-func (p *Progress) RodeInLava(who Rider, start, now [3]float64, at time.Time) bool {
+func (p *Progress) RodeInLava(start, now [3]float64, at time.Time) bool {
 	return p.trigger(TriggerRideInLava, at, func(c *registry.AdvancementCriterion) bool {
-		return who.holds(c) && apart(c.Distance, start, now)
+		return apart(c.Distance, start, now)
 	})
 }

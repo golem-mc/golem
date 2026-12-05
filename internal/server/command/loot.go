@@ -355,9 +355,9 @@ func lootToolWords(src Source, input string, words []string) (protocol.ItemStack
 	if span != len(words) {
 		return protocol.ItemStack{}, false, nil
 	}
-	stack, ok := parseItemStack(wordsIn(input, words, 0, span))
+	stack, ok, err := parseItemStackOrRefuse(src, wordsIn(input, words, 0, span))
 	if !ok {
-		return protocol.ItemStack{}, false, nil
+		return protocol.ItemStack{}, false, err
 	}
 	stack.Count = 1
 	return stack, true, nil

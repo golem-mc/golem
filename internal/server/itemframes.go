@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -241,19 +240,9 @@ func (s *Server) hangFrame(w *world.World, x, y, z, dir int32, glow bool, stack 
 func (s *Server) summonFrame(w *world.World, name string, x, y, z float64, tag nbt.Compound) (*frameEntity, error) {
 	compound := summonTag(tag, name, x, y, z)
 	compound["block_pos"] = nbt.IntArray{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	w.Acquire(pos)
-	f := frameOfTag(s, w, compound)
-	w.Release(pos)
-	if f == nil {
-		return nil, errNotSimulated
-	}
-	if s.summonDuplicate(f.uuid) {
-		return nil, command.ErrDuplicateUUID
+	f, err := summonLoaded(s, w, x, z, compound, frameOfTag, func(f *frameEntity) uuid.UUID { return f.uuid })
+	if err != nil {
+		return nil, err
 	}
 	frameTracker.register(s, f)
 	return f, nil

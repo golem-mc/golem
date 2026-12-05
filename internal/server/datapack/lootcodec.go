@@ -580,7 +580,7 @@ func (decoder ResourceDecoder) damageSource(p obj) registry.LootCondition {
 		if expected, _ := tag["expected"].(bool); expected && len(tag) == 2 {
 			var direct string
 			if d, isObj := p["direct_entity"].(map[string]any); len(p) == 2 && isObj && len(d) == 1 {
-				if t, isStr := d["minecraft:entity_type"].(string); isStr {
+				if t, isStr := d["minecraft:entity_type"].(string); isStr && !strings.HasPrefix(t, "#") {
 					direct = registry.Qualify(t)
 				}
 			}

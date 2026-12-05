@@ -68,8 +68,6 @@ type damageCause struct {
 
 	blocked bool
 
-	freshBlock bool
-
 	shieldAsked bool
 
 	shove bool
@@ -162,9 +160,6 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 	})
 	if !landed {
 		if fresh && blocked > 0 {
-			if cause != nil {
-				cause.freshBlock = true
-			}
 			c.hurtAdvancements(damageType, cause, original, 0, true)
 			c.playShieldBlock(blockSound)
 			c.playHurtSound(damageType.Info().Effects.PlayerHurtSound())

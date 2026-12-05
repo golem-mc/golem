@@ -307,33 +307,24 @@ func TestItemUsedOnBlockWantsTheToolAndTheBlockState(t *testing.T) {
 	}
 }
 
-func TestArrowCriteriaWantTheShaftTheWeaponAndTheVictims(t *testing.T) {
+func TestArrowCriteriaWantTheWeaponAndTheVictims(t *testing.T) {
 	_, p := one(
-		registry.AdvancementCriterion{Name: "arrow", Trigger: TriggerPlayerHurtEntity, Direct: "#minecraft:arrows"},
-		registry.AdvancementCriterion{Name: "trident", Trigger: TriggerPlayerHurtEntity, Direct: "minecraft:trident"},
 		registry.AdvancementCriterion{Name: "pair", Trigger: TriggerKilledByArrow, Items: [][]int32{{5}},
 			VictimConds: [][]registry.LootCondition{isType("minecraft:phantom"), isType("minecraft:phantom")}},
 		registry.AdvancementCriterion{Name: "five", Trigger: TriggerKilledByArrow, UniqueMin: 5, UniqueMax: 5},
-		registry.AdvancementCriterion{Name: "mace", Trigger: TriggerPlayerHurtEntity, Unmodelled: true},
 	)
 	p.SetPlayerContext(func() (*rules.LootContext, rules.LootRand) { return &rules.LootContext{}, nil })
 	now := time.Now()
-	p.PlayerHurtProjectile("minecraft:spectral_arrow", now)
 	p.KilledByArrow([]string{"minecraft:phantom"}, stack(5), now)
 	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:phantom"}, stack(4), now)
-	if len(p.obtained[0]) != 1 || p.obtained[0]["arrow"].IsZero() {
-		t.Fatalf("after a spectral arrow, one phantom and a bow's pair: %v", p.obtained[0])
+	if len(p.obtained[0]) != 0 {
+		t.Fatalf("after one phantom and a pair shot from the wrong weapon: %v", p.obtained[0])
 	}
 	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:cow", "minecraft:phantom"}, stack(5), now)
 	p.KilledByArrow([]string{"a", "b", "c", "d", "e", "e"}, stack(4), now)
 	for _, name := range []string{"pair", "five"} {
 		if _, ok := p.obtained[0][name]; !ok {
 			t.Errorf("%s was not obtained: %v", name, p.obtained[0])
-		}
-	}
-	for _, name := range []string{"trident", "mace"} {
-		if _, ok := p.obtained[0][name]; ok {
-			t.Errorf("%s was obtained", name)
 		}
 	}
 }

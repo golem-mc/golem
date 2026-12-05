@@ -47,7 +47,7 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 	if register == nil {
 		return 0, uuid.Nil, errNotSimulated
 	}
-	if s.summonDuplicate(identity) {
+	if s.liveEntityUUID(identity) {
 		return 0, uuid.Nil, command.ErrDuplicateUUID
 	}
 	register()
@@ -56,7 +56,7 @@ func (s *Server) summonSaved(w *world.World, name string, x, y, z float64, tag n
 
 func (s *Server) summonIdentity(tag nbt.Compound) (identity uuid.UUID, tagged bool, err error) {
 	identity, tagged = entityUUIDOfTag(tag)
-	if tagged && s.summonDuplicate(identity) {
+	if tagged && s.liveEntityUUID(identity) {
 		return uuid.Nil, false, command.ErrDuplicateUUID
 	}
 	return identity, tagged, nil

@@ -9,6 +9,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/google/uuid"
 )
@@ -146,6 +147,11 @@ type trackedKind[B any, S any] struct {
 	portalDimensions func(B) (width, height float64)
 
 	portalCentered bool
+	portalLift     float64
+	portalYaw      func(B) *float32
+	portal         func(B) *rules.EntityPortal
+	gatewaySet     func(*Server, B, player.Position)
+	reappend       func(*Server, B)
 	// Invalidate the piston cache under the kind's lock whenever the pose changes.
 	invalidatePiston func(*dimension)
 
