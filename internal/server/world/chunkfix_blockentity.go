@@ -12,7 +12,7 @@ const (
 	bannerPatternVersion     = 3818
 	playerHeadProfileVersion = 3820
 	jukeboxSongTicksVersion  = 3945
-	lockPredicateVersion     = 4068 // vanilla: DataFixers.addFixers (ContainerBlockEntityLockPredicateFix)
+	lockPredicateVersion     = 4068
 	bedBlockEntityVersion    = 4885
 )
 

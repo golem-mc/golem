@@ -35,7 +35,7 @@ var chunkRootKeysModelled = map[string]bool{
 var chunkRootKeysNotCarried = map[string]bool{
 	"block_ticks": true,
 	"fluid_ticks": true,
-	"isLightOn":   true,
+	"isLightOn":   true, // Light lives in LightData; vanilla would load a carried isLightOn as lit with no light.
 }
 
 func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compound, error) {

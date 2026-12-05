@@ -206,7 +206,7 @@ func (w *World) newLightJoin(pos ChunkPos, c *Chunk) *lightJoin {
 	return j
 }
 
-// Light, the new one is left to putChunk. The caller holds w.mu for writing and has checked current.
+// The caller holds w.mu for writing and has checked current.
 func (j *lightJoin) install(w *World) {
 	for i, c := range j.touched {
 		o := j.over[i]

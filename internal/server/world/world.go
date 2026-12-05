@@ -693,7 +693,7 @@ func (w *World) unloadSaved(pos ChunkPos, chunk *Chunk, gen uint64) {
 	}
 }
 
-// removeChunk drops a chunk from the loaded world. The caller holds mu.
+// The caller holds w.mu.
 func (w *World) removeChunk(pos ChunkPos, loaded *loadedChunk) {
 	w.removeChunkBlockEntities(loaded.chunk)
 	w.dropChunkTicks(pos)

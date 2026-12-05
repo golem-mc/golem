@@ -250,7 +250,6 @@ func LoadLevel(dir string) (*LevelData, error) {
 	} else if seed, ok := worldSeed(dataTag); ok {
 		level.Seed, level.HasSeed = seed, true
 	}
-	// The level.dat keeps difficulty and lock in difficulty_settings; with none, easy stands in.
 	level.Difficulty = DifficultyEasy
 	if settings, ok := nbt.Get[nbt.Compound](dataTag, "difficulty_settings"); ok {
 		if name, ok := nbt.Get[nbt.String](settings, "difficulty"); ok {
@@ -387,7 +386,7 @@ var difficultyByName = map[string]uint8{
 	"normal": DifficultyNormal, "hard": DifficultyHard,
 }
 
-// olderVersion reports whether an older build of this server wrote the level.
+// No DataVersion means an older build of this server wrote the level, so it is not upgraded.
 func (level *LevelData) olderVersion() bool {
 	v, ok := nbt.Get[nbt.Int](level.raw, "DataVersion")
 	return ok && v != 0 && v < dataVersion
