@@ -166,18 +166,12 @@ func CollapsingPortals(w BlockReader, x, y, z int32) [][3]int32 {
 }
 
 const (
-	portalSearchOverworld = 128
-	portalSearchNether    = 16
+	PortalSearchOverworld = 128
+	PortalSearchNether    = 16
 )
 
-func NetherPortalExit(inNether bool, x, y, z float64) (toNether bool, at world.SpawnPos, radius int32) {
-
-	scale, radius := 1.0/8, int32(portalSearchNether)
-	if inNether {
-		scale, radius = 8, portalSearchOverworld
-	}
-	at = world.SpawnPos{X: int32(math.Floor(x * scale)), Y: int32(math.Floor(y)), Z: int32(math.Floor(z * scale))}
-	return !inNether, at, radius
+func NetherPortalExit(scale, x, y, z float64) world.SpawnPos {
+	return world.SpawnPos{X: int32(math.Floor(x * scale)), Y: int32(math.Floor(y)), Z: int32(math.Floor(z * scale))}
 }
 
 type PortalSearch struct {

@@ -676,11 +676,36 @@ func compilePred(v any) blockPred {
 		return at(func(s uint16) bool { return set[registry.BlockOf(s)] })
 	case "matching_fluids":
 		jonly(o, "fluids", "offset")
-		names := jstrings(o["fluids"])
-		for i, name := range names {
-			names[i] = registry.Qualify(name)
+		var names []string
+		for _, name := range jstrings(o["fluids"]) {
+			names = append(names, fluidEntry(registry.Qualify(strings.TrimPrefix(name, "#")), strings.HasPrefix(name, "#"))...)
 		}
 		return at(func(s uint16) bool { return slices.Contains(names, fluidName(s)) })
+	case "matching_biomes":
+		jonly(o, "biomes")
+		var names []string
+		for _, name := range jstrings(o["biomes"]) {
+			if tag, ok := strings.CutPrefix(name, "#"); ok {
+				members, _ := registry.BiomeTagMembers(registry.Qualify(tag))
+				names = append(names, members...)
+			} else {
+				names = append(names, registry.Qualify(name))
+			}
+		}
+		return func(r *decorRegion, p [3]int32) bool {
+			return slices.Contains(names, r.biomeOf(p[0], p[1], p[2]).Name())
+		}
+	case "height_range":
+		jonly(o, "min_inclusive", "max_inclusive")
+		low, high := compileAnchor(o["min_inclusive"]), compileAnchor(o["max_inclusive"])
+		return func(r *decorRegion, p [3]int32) bool {
+			return p[1] >= low(r.minY, r.height) && p[1] <= high(r.minY, r.height)
+		}
+	case "unobstructed":
+		jonly(o, "offset")
+		return func(r *decorRegion, p [3]int32) bool {
+			return r.obstructed == nil || !r.obstructed(p[0], p[1], p[2])
+		}
 	case "solid":
 		jonly(o, "offset")
 		return at(registry.IsSolid)
@@ -741,6 +766,19 @@ func compilePred(v any) blockPred {
 		}
 	}
 	modelFail("unhandled block predicate %q", jtype(o))
+	return nil
+}
+
+func fluidEntry(name string, tag bool) []string {
+	if !tag {
+		return []string{name}
+	}
+	switch name {
+	case registry.BlockWater.Name():
+		return []string{"minecraft:water", "minecraft:flowing_water"}
+	case registry.BlockLava.Name():
+		return []string{"minecraft:lava", "minecraft:flowing_lava"}
+	}
 	return nil
 }
 
@@ -826,6 +864,90 @@ func compileAnchor(v any) func(minY, height int32) int32 {
 	return nil
 }
 
+type heightSampler func(r *decorRegion, minY, height int32) int32
+
+func compileHeight(v any) heightSampler {
+	h := jobjOf(v)
+	if !h.has("type") {
+		anchor := compileAnchor(h)
+		return func(_ *decorRegion, minY, height int32) int32 { return anchor(minY, height) }
+	}
+	switch jtype(h) {
+	case "constant":
+		jonly(h, "value")
+		anchor := compileAnchor(h["value"])
+		return func(_ *decorRegion, minY, height int32) int32 { return anchor(minY, height) }
+	case "uniform":
+		jonly(h, "min_inclusive", "max_inclusive")
+		low, high := compileAnchor(h["min_inclusive"]), compileAnchor(h["max_inclusive"])
+		return func(r *decorRegion, minY, height int32) int32 {
+			lo, hi := low(minY, height), high(minY, height)
+			if lo > hi {
+				return lo
+			}
+			return r.rng.NextIntN(hi-lo+1) + lo
+		}
+	case "trapezoid":
+		jonly(h, "min_inclusive", "max_inclusive", "plateau")
+		low, high := compileAnchor(h["min_inclusive"]), compileAnchor(h["max_inclusive"])
+		plateau := h.integerOr("plateau", 0)
+		return func(r *decorRegion, minY, height int32) int32 {
+			lo, hi := low(minY, height), high(minY, height)
+			if lo > hi {
+				return lo
+			}
+			rg := hi - lo
+			if plateau >= rg {
+				return r.rng.NextIntN(rg+1) + lo
+			}
+			start := (rg - plateau) / 2
+			return lo + r.rng.NextIntN(rg-start+1) + r.rng.NextIntN(start+1)
+		}
+	case "biased_to_bottom", "very_biased_to_bottom":
+		jonly(h, "min_inclusive", "max_inclusive", "inner")
+		low, high := compileAnchor(h["min_inclusive"]), compileAnchor(h["max_inclusive"])
+		inner := h.integerOr("inner", 1)
+		if inner < 1 {
+			modelFail("%s: inner must be at least 1", jtype(h))
+		}
+		very := jtype(h) == "very_biased_to_bottom"
+		between := func(r *decorRegion, a, b int32) int32 {
+			if a >= b {
+				return a
+			}
+			return r.rng.NextIntN(b-a+1) + a
+		}
+		return func(r *decorRegion, minY, height int32) int32 {
+			lo, hi := low(minY, height), high(minY, height)
+			if hi-lo-inner+1 <= 0 {
+				return lo
+			}
+			if very {
+				upper := between(r, lo+inner, hi)
+				biased := between(r, lo, upper-1)
+				return between(r, lo, biased-1+inner)
+			}
+			limit := r.rng.NextIntN(hi - lo - inner + 1)
+			return r.rng.NextIntN(limit+inner) + lo
+		}
+	case "weighted_list":
+		jonly(h, "distribution")
+		var provs []heightSampler
+		var weights []int32
+		for _, e := range h.arr("distribution") {
+			e := jobjOf(e)
+			provs = append(provs, compileHeight(e["data"]))
+			weights = append(weights, jint(e["weight"]))
+		}
+		checkProviderWeights(weights, "height provider")
+		return func(r *decorRegion, minY, height int32) int32 {
+			return provs[pickWeighted(r.rng, weights)](r, minY, height)
+		}
+	}
+	modelFail("unhandled height provider %q", jtype(h))
+	return nil
+}
+
 func compileMod(o jobj, biomes uint64, top bool) placementMod {
 	switch jtype(o) {
 	case "count":
@@ -893,13 +1015,7 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 		}
 	case "height_range":
 		jonly(o, "height")
-		h := jobjOf(o["height"])
-		jonly(h, "min_inclusive", "max_inclusive")
-		kind := jtype(h)
-		if kind != "uniform" && kind != "trapezoid" {
-			modelFail("unhandled height provider %q", kind)
-		}
-		low, high := compileAnchor(h["min_inclusive"]), compileAnchor(h["max_inclusive"])
+		sample := compileHeight(o["height"])
 		return func(r *decorRegion, p [3]int32, next walkNext) {
 			minY, height := r.minY, r.height
 			if g, ok := r.src.(*OverworldGenerator); ok {
@@ -908,12 +1024,24 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 			if r.g != nil {
 				height = min(height, netherTop)
 			}
-			lo, hi := low(minY, height), high(minY, height)
-			mod := heightUniformMod(lo, hi)
-			if kind == "trapezoid" {
-				mod = heightTriangleMod(lo, hi)
+			next.call([3]int32{p[0], sample(r, minY, height), p[2]})
+		}
+	case "fixed_placement":
+		jonly(o, "positions")
+		var positions [][3]int32
+		for _, v := range o.arr("positions") {
+			c, ok := v.([]any)
+			if !ok || len(c) != 3 {
+				modelFail("fixed_placement position %v is not [x, y, z]", v)
 			}
-			mod(r, p, next)
+			positions = append(positions, [3]int32{jint(c[0]), jint(c[1]), jint(c[2])})
+		}
+		return func(_ *decorRegion, p [3]int32, next walkNext) {
+			for _, q := range positions {
+				if q[0]>>4 == p[0]>>4 && q[2]>>4 == p[2]>>4 {
+					next.call(q)
+				}
+			}
 		}
 	case "count_on_every_layer":
 		jonly(o, "count")

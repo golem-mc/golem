@@ -40,6 +40,7 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/command_damage_nonliving.go: comparison with an entity name":   {count: 1, issue: 6380},
 	"internal/server/command_entities.go: comparison with an entity name":           {count: 1, issue: 6380},
 	"internal/server/command_scope.go: string registry lookup":                      {count: 1, issue: 6380},
+	"internal/server/world/stem.go: string block lookup":                            {count: 1, boundary: "data pack dimension type infiniburn tag name"},
 	"internal/server/enchanteffects.go: string block lookup":                        {count: 1, boundary: "data pack enchantment block tag name"},
 	"internal/server/enchanteffects.go: string damage lookup":                       {count: 1, boundary: "data pack enchantment damage type name"},
 	"internal/server/entity/blocktables.go: string block lookup":                    {count: 2, issue: 6380},

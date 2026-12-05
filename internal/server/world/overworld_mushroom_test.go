@@ -22,7 +22,7 @@ func TestOverworldMushroomAutomaticMarks(t *testing.T) {
 			r.set(5, 99, 5, registry.BlockMycelium.DefaultState())
 			state := b.DefaultState()
 			if simple {
-				if !simpleBlock(func(*decorRegion, [3]int32) uint16 { return state }, false)(r, [3]int32{5, 100, 5}) {
+				if !simpleBlock(func(*decorRegion, [3]int32) (uint16, bool) { return state, true }, false)(r, [3]int32{5, 100, 5}) {
 					t.Fatal("simple_block failed")
 				}
 			} else {

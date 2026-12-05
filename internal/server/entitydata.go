@@ -1170,6 +1170,7 @@ func armorStandTagAs(ent *armorStandEntity, id string) *nbt.OrderedCompound {
 		tag.Set("Marker", boolTag(true))
 	}
 	tag.Set("Pose", armorStandPoseTag(s))
+	ent.locator.put(tag)
 	putEntityPluginData(tag, id != "", ent.spawnReason, ent.origin)
 	return tag
 }
@@ -1294,6 +1295,7 @@ func applyArmorStandTag(ent *armorStandEntity, compound nbt.Compound) {
 	s.FireTicks = fireOfTag(compound)
 	ent.tags.Reset(tagsOfTag(compound))
 	ent.custom = customNameOfTag(compound)
+	ent.locator.load(compound)
 	readSpawnReason(&ent.spawnReason, compound)
 	if ent.w != nil {
 		readOrigin(&ent.origin, ent.w.DimensionName(), compound)

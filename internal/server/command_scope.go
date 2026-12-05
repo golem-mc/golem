@@ -461,6 +461,10 @@ func (ws worldScope) DimensionKnown(name string) bool {
 	return slices.ContainsFunc(ws.srv.allDims(), func(d *dimension) bool { return d.name == name })
 }
 
+func (ws worldScope) CoordinateScale(name string) float64 {
+	return ws.srv.dimensionByName(name).w.CoordinateScale()
+}
+
 func (ws worldScope) BlockAt(x, y, z int32) uint16 { return ws.in().w.BlockAt(x, y, z) }
 
 func (ws worldScope) HoldChunk(x, z int32) (release func()) {
@@ -1149,7 +1153,7 @@ func (ws worldScope) BlockBoxLoaded(x0, z0, x1, z1 int32) bool {
 }
 
 func (ws worldScope) PlaceFeature(feature world.ConfiguredFeature, x, y, z int32) bool {
-	changes, extras, ok := ws.in().w.PlaceConfiguredFeature(feature, rand.Int63(), x, y, z)
+	changes, extras, ok := ws.in().w.PlaceConfiguredFeature(feature, rand.Int63(), x, y, z, ws.srv.fullBlockObstructed(ws.in().w))
 	if ok {
 		ws.writeFeature(changes, extras)
 	}
