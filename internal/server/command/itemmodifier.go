@@ -155,7 +155,9 @@ func patchComponent(stack *protocol.ItemStack, name, value string, remove bool) 
 	case "minecraft:enchantment_glint_override":
 		stack.GlintOverride = protocol.GlintUnset
 	default:
-		return false
+		if remove {
+			return false
+		}
 	}
 	component, _ := registry.ComponentID(name)
 	if remove {
