@@ -162,6 +162,18 @@ type SlotCollection interface {
 	ModifySlots(modify func(SlotAccess), sel SlotSelector)
 }
 
+func EachItem(col SlotCollection, fn func(protocol.ItemStack)) {
+	if slots, ok := col.(sliceSlotCollection); ok {
+		for _, slot := range slots {
+			fn(slot.Get())
+		}
+		return
+	}
+	for _, stack := range col.ItemCopies() {
+		fn(stack)
+	}
+}
+
 type emptySlotCollection struct{}
 
 func (emptySlotCollection) ItemCopies() []protocol.ItemStack                 { return nil }

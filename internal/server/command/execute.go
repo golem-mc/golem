@@ -1459,9 +1459,9 @@ func stepItemsConditional(src Source, ctxs []execContext, want condWant, rest []
 			}
 			count := 0
 			for _, entity := range found {
-				for _, stack := range slotSourceStacks(view, source, func(name string) []rules.SlotAccess { return entitySlotAccess(entity, name) }) {
+				rules.EachItem(slotSourceCollection(view, source, func(name string) []rules.SlotAccess { return entitySlotAccess(entity, name) }), func(stack protocol.ItemStack) {
 					count += test(stack)
-				}
+				})
 			}
 			return condAnswer{passed: count > 0, count: count}
 		})
@@ -1486,11 +1486,11 @@ func stepItemsConditional(src Source, ctxs []execContext, want condWant, rest []
 			return condAnswer{}
 		}
 		count := 0
-		for _, stack := range slotSourceStacks(view, source, func(name string) []rules.SlotAccess {
-			return blockSlotAccess(view, x, y, z, size, name)
-		}) {
+		rules.EachItem(slotSourceCollection(view, source, func(name string) []rules.SlotAccess {
+			return blockSlotAccess(view, x, y, z, size, name, true)
+		}), func(stack protocol.ItemStack) {
 			count += test(stack)
-		}
+		})
 		return condAnswer{passed: count > 0, count: count}
 	})
 	return next, arity, ask, nil
