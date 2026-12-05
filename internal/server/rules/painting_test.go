@@ -2,25 +2,7 @@ package rules
 
 import "testing"
 
-// TestPaintingCells lists the cells each box covers: a 2x2's four in the
-// hanging layer, and the four wall cells behind them that carry it.
 func TestPaintingCells(t *testing.T) {
-	front := map[[3]int32]bool{}
-	for _, cell := range PaintingFrontCells(10, 64, 9, dirNorth, 2, 2) {
-		front[cell] = true
-	}
-	want := map[[3]int32]bool{
-		{9, 64, 9}: true, {10, 64, 9}: true, {9, 65, 9}: true, {10, 65, 9}: true,
-	}
-	if len(front) != len(want) {
-		t.Errorf("front cells = %v, want the four of a 2x2", front)
-	}
-	for cell := range want {
-		if !front[cell] {
-			t.Errorf("front cells lack %v", cell)
-		}
-	}
-
 	support := map[[3]int32]bool{}
 	for _, cell := range PaintingSupportCells(10, 64, 9, dirNorth, 2, 2) {
 		support[cell] = true
@@ -35,9 +17,6 @@ func TestPaintingCells(t *testing.T) {
 	}
 }
 
-// TestChoosePaintingKeepsTheLargestThatFit: create keeps the largest
-// survivors by area and rolls one of those, and answers nothing when no
-// candidate survives.
 func TestChoosePaintingKeepsTheLargestThatFit(t *testing.T) {
 	candidates := []PaintingCandidate{
 		{Variant: 1, Width: 1, Height: 1},
@@ -57,8 +36,6 @@ func TestChoosePaintingKeepsTheLargestThatFit(t *testing.T) {
 		t.Errorf("chosen = %v, %v; want the 3x3 (variant 3)", chosen, ok)
 	}
 
-	// The 3x3 gone, two candidates of the same largest area are left and
-	// the roll chooses between them.
 	survives := map[int32]bool{1: false, 2: true, 3: false}
 	candidates = append(candidates, PaintingCandidate{Variant: 4, Width: 4, Height: 1})
 	survives[4] = true

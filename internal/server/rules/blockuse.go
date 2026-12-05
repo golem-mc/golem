@@ -9,21 +9,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The decisions of blocks that answer an item, or a bare hand, on their own:
-// cakes and candles, flower pots, composters and cauldrons. The server spends
-// the items and plays the sounds.
-
-// LevelEventComposterFill is played when an item goes into a composter, with
-// data 1 when the level rose. vanilla: LevelEvent.COMPOSTER_FILL
 const LevelEventComposterFill = 1500
 
-// CakeSlice is what a bite of cake feeds: FoodData.eat(2, 0.1), whose
-// saturation is nutrition × modifier × 2. vanilla: CakeBlock.eat
 var CakeSlice = registry.Food{Nutrition: 2, Saturation: 0.4}
 
-// CakeBite is a cake after one bite: one more bite taken, or air once the
-// seventh is gone. A candle cake is eaten as a fresh cake. vanilla:
-// CakeBlock.eat, CandleCakeBlock.useWithoutItem
 func CakeBite(state uint16) (uint16, bool) {
 	bites := "0"
 	switch {
@@ -43,8 +32,6 @@ func CakeBite(state uint16) (uint16, bool) {
 	return registry.WithInt(registry.BlockCake.DefaultState(), registry.PropBites, n+1)
 }
 
-// CandleOnCake is the candle cake an untouched cake becomes when a candle
-// is put on it. vanilla: CakeBlock.useItemOn
 func CandleOnCake(state uint16, item registry.Item) (uint16, bool) {
 	if state != registry.BlockCake.DefaultState() || !item.InTag(registry.ItemTagIDCandles) {
 		return 0, false
@@ -56,8 +43,6 @@ func CandleOnCake(state uint16, item registry.Item) (uint16, bool) {
 	return (candleCake[block] - 1).DefaultState(), true
 }
 
-// candleCake maps each candle block to its candle cake block plus one, so
-// zero means none.
 var candleCake = func() *[registry.BlockCount]registry.Block {
 	t := new([registry.BlockCount]registry.Block)
 	for b := range registry.Block(registry.BlockCount) {
@@ -71,9 +56,6 @@ var candleCake = func() *[registry.BlockCount]registry.Block {
 	return t
 }()
 
-// CandleOut is a lit candle, or a lit candle cake clicked on its upper half,
-// put out by an empty hand. vanilla: CandleBlock.useItemOn,
-// CandleCakeBlock.useItemOn
 func CandleOut(state uint16, cursorY float32) (uint16, bool) {
 	block := registry.BlockOf(state)
 	if !registry.StateBool(state, registry.PropLit) ||
@@ -83,7 +65,6 @@ func CandleOut(state uint16, cursorY float32) (uint16, bool) {
 	return registry.WithBool(state, registry.PropLit, false)
 }
 
-// The tables store the target plus one so zero means no entry.
 var (
 	pottedBy   = new([registry.ItemCount]registry.Block)
 	potContent = new([registry.BlockCount]registry.Item)
@@ -106,8 +87,6 @@ func init() {
 	}
 }
 
-// BlockUseKind identifies which block interaction consumed a click.
-// vanilla: ServerPlayerGameMode.useItemOn
 type BlockUseKind uint8
 
 const (
@@ -116,8 +95,6 @@ const (
 	BlockUseDefault
 )
 
-// FlowerPotUse pots or unpots a plant; ItemAir means empty hand or no hand-back.
-// vanilla: FlowerPotBlock.useItemOn, useWithoutItem
 func FlowerPotUse(state uint16, item registry.Item, mainHand bool) (after uint16, taken bool, handBack registry.Item, use BlockUseKind) {
 	block := registry.BlockOf(state)
 	content := potContent[block]
@@ -139,9 +116,6 @@ func FlowerPotUse(state uint16, item registry.Item, mainHand bool) (after uint16
 	return registry.BlockFlowerPot.DefaultState(), false, content - 1, BlockUseDefault
 }
 
-// ComposterInsert consumes a compostable below level 7 and evaluates its
-// layers in the block interaction context. Level 7 spends only the click.
-// vanilla: ComposterBlock.useItemOn, addLayer
 func ComposterInsert(state uint16, stack protocol.ItemStack, ctx *LootContext, rng *rand.Rand) (after uint16, inserted, used bool) {
 	layers, compostable := registry.StackCompostable(stack)
 	if registry.BlockOf(state) != registry.BlockComposter || !compostable {
@@ -154,12 +128,12 @@ func ComposterInsert(state uint16, stack protocol.ItemStack, ctx *LootContext, r
 	case 7:
 		return state, false, true
 	}
-	// Each layer reads the current state, including within a villager's batch.
+
 	context := *ctx
 	context.BlockState, context.HasBlock = state, true
 	roller := lootRoller{ctx: &context, rng: rng}
 	if n := roller.numInt(layers); n > 0 {
-		// Java adds as int before clamping, including overflow.
+
 		next := max(int32(0), min(int32(7), int32(level)+n))
 		after, _ = registry.WithInt(state, registry.PropLevel, int(next))
 		return after, true, true
@@ -167,20 +141,16 @@ func ComposterInsert(state uint16, stack protocol.ItemStack, ctx *LootContext, r
 	return state, true, true
 }
 
-// ComposterReady reports whether a composter holds bone meal to take out.
 func ComposterReady(state uint16) bool {
 	return registry.BlockOf(state) == registry.BlockComposter && registry.StateValue(state, registry.PropLevel) == "8"
 }
 
-// CauldronBucket is the result of pouring or filling a bucket.
-// vanilla: CauldronInteractions
 type CauldronBucket struct {
-	State  uint16        // the cauldron's new state
-	Bucket registry.Item // the item the bucket becomes
+	State  uint16
+	Bucket registry.Item
 	Sound  registry.Sound
 }
 
-// CauldronBucketUse answers a bucket; refused spends the click, ok false passes it.
 func CauldronBucketUse(state uint16, item registry.Item, waterAbove bool) (use CauldronBucket, refused, ok bool) {
 	block := registry.BlockOf(state)
 	if !block.InGroup(registry.GroupCauldron) {
@@ -216,17 +186,12 @@ func CauldronBucketUse(state uint16, item registry.Item, waterAbove bool) (use C
 	return CauldronBucket{}, false, false
 }
 
-// BellHit reports whether a click rings the bell: only a side face its
-// attachment exposes (the skirt's two faces on a floor bell, the wall's two
-// ends on a wall bell, any side on a ceiling bell), below the skirt's mouth.
-// face is the packet's face number, also the ring event's direction value.
-// vanilla: BellBlock.isProperHit
 func BellHit(state uint16, face int32, clickY float32) bool {
 	if registry.BlockOf(state) != registry.BlockBell || face < protocol.FaceBottom || face > protocol.FaceEast {
 		return false
 	}
 	if face == protocol.FaceBottom || face == protocol.FaceTop || clickY > 0.8124 {
-		// 0.8124 is vanilla's own constant, the skirt top just under 13/16.
+
 		return false
 	}
 	zFace := face == protocol.FaceNorth || face == protocol.FaceSouth
@@ -243,16 +208,11 @@ func BellHit(state uint16, face int32, clickY float32) bool {
 	return false
 }
 
-// ContainerHitSlot is the front cell a click on a shelf hit, numbered across
-// then down from 0; false for any other face. facing is the shelf's; vanilla
-// flips the hit axis for north and east faces.
-// vanilla: SelectableSlotContainer.getHitSlot, ChiseledBookShelfBlock.getHitSlot
 func ContainerHitSlot(facing string, rows, columns int, ctx PlacementContext) (int, bool) {
 	if blocklogic.FaceName(int(ctx.Face)) != facing {
 		return 0, false
 	}
-	// The default is the south case: the columns run west to east.
-	// vanilla: SelectableSlotContainer.getRelativeHitCoordinatesForBlockFace
+
 	across := ctx.CursorX
 	switch facing {
 	case "north":
@@ -262,36 +222,27 @@ func ContainerHitSlot(facing string, rows, columns int, ctx PlacementContext) (i
 	case "east":
 		across = 1 - ctx.CursorZ
 	}
-	// The rows count from the top; the columns count along the axis the
-	// front lies across.
+
 	return hitSection(across, columns) + hitSection(1-ctx.CursorY, rows)*columns, true
 }
 
-// hitSection is vanilla's getSection: which of maxSections even slices
-// along an axis a coordinate falls into, clamped rather than read past the
-// edge for a cursor outside the block.
 func hitSection(coordinate float32, maxSections int) int {
 	pixel := coordinate * 16
 	section := int(pixel / (16 / float32(maxSections)))
 	return min(max(section, 0), maxSections-1)
 }
 
-// CauldronItem is a bottle, a dyed item, a banner or a shulker box used on
-// a cauldron.
 type CauldronItem struct {
-	State  uint16             // the cauldron's new state
-	Result protocol.ItemStack // what the hand gets in place of one of the item
-	// InPlace makes Result the whole held stack, the dye washed out of it,
-	// rather than one item's replacement.
+	State  uint16
+	Result protocol.ItemStack
+
 	InPlace bool
-	// LimitCreative is createFilledResult's flag: a creative player keeps
-	// the hand, and is given the result only when no slot already holds it.
+
 	LimitCreative bool
-	Sound         registry.Sound      // empty for the interactions that play none
-	Stat          registry.CustomStat // the custom statistic the use counts
+	Sound         registry.Sound
+	Stat          registry.CustomStat
 }
 
-// lowerCauldron is LayeredCauldronBlock.lowerFillLevel on a water cauldron.
 func lowerCauldron(level int) uint16 {
 	if level <= 1 {
 		return registry.BlockCauldron.DefaultState()
@@ -300,12 +251,10 @@ func lowerCauldron(level int) uint16 {
 	return state
 }
 
-// CauldronItemUse answers a non-bucket stack on a cauldron; ok false passes the click.
-// vanilla: CauldronInteractions.bootStrap
 func CauldronItemUse(state uint16, held protocol.ItemStack) (use CauldronItem, ok bool) {
 	item := registry.Item(held.ItemID)
 	contents, hasContents := held.PotionContentsOf()
-	// PotionContents.is(WATER) excludes custom effects; splash potions do not fill.
+
 	waterBottle := item == registry.ItemPotion && hasContents && PotionIsWater(contents)
 	glass := protocol.ItemStack{ItemID: int32(registry.ItemGlassBottle), Count: 1}
 	switch registry.BlockOf(state) {

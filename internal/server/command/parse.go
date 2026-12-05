@@ -129,11 +129,6 @@ type MessageArgumentRange struct {
 	Start, End int
 }
 
-func MatchPathArguments(node *Node, input string, tokens []Token, allowSelectors bool) ([]*Node, []MessageArgumentRange, *Failure) {
-	path, steps, fail := matchPath(node, input, tokens, allowSelectors)
-	return path, steps.messageArguments(nil), fail
-}
-
 func SignableArguments(node *Node, input string, tokens []Token, allowSelectors bool) ([]MessageArgumentRange, *Failure) {
 	_, steps, fail := matchPath(node, input, tokens, allowSelectors)
 	return steps.messageArguments(node), fail
@@ -187,11 +182,10 @@ type attempt struct {
 }
 
 type pathStep struct {
-	node         *Node
-	readNode     *Node
-	prev         *pathStep
-	message      MessageArgumentRange
-	redirectFrom *Node
+	node     *Node
+	readNode *Node
+	prev     *pathStep
+	message  MessageArgumentRange
 }
 
 func (s *pathStep) messageArguments(stopAt *Node) []MessageArgumentRange {
@@ -263,7 +257,6 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 		remaining = []Token{{Start: len(input), Gap: input[end:]}}
 	}
 	if node.Redirect != nil {
-		redirectFrom := node
 		for node.Redirect != nil {
 			node = node.Redirect
 		}
@@ -272,7 +265,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			if path.readNode != nil {
 				readNode = path.readNode
 			}
-			path = &pathStep{node: node, readNode: readNode, prev: path.prev, message: path.message, redirectFrom: redirectFrom}
+			path = &pathStep{node: node, readNode: readNode, prev: path.prev, message: path.message}
 		}
 	}
 

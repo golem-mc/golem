@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// bundleOf is a bundle stack holding the given entries, built through the
-// same component accessors the click path uses.
 func bundleOf(t *testing.T, entries ...protocol.ItemStack) protocol.ItemStack {
 	t.Helper()
 	stack := protocol.ItemStack{ItemID: itemID(t, "minecraft:bundle"), Count: 1}
@@ -16,8 +14,6 @@ func bundleOf(t *testing.T, entries ...protocol.ItemStack) protocol.ItemStack {
 	return stack
 }
 
-// TestABundleTakesTheClickedStack checks the bundle on the cursor being
-// filled to whatever it can hold.
 func TestABundleTakesTheClickedStack(t *testing.T) {
 	stones := protocol.ItemStack{ItemID: itemID(t, "minecraft:stone"), Count: 64}
 
@@ -35,8 +31,6 @@ func TestABundleTakesTheClickedStack(t *testing.T) {
 	}
 }
 
-// TestABundleWillNotTakeAShulkerBox checks what may not sit inside a
-// container staying in its slot when a bundle on the cursor is clicked on it.
 func TestABundleWillNotTakeAShulkerBox(t *testing.T) {
 	shulker := protocol.ItemStack{ItemID: itemID(t, "minecraft:shulker_box"), Count: 1}
 	inv := &player.Inventory{}
@@ -53,8 +47,6 @@ func TestABundleWillNotTakeAShulkerBox(t *testing.T) {
 	}
 }
 
-// TestAClickedBundleTakesTheCursorStack checks a bundle in a slot taking the
-// stack on the cursor in on a left click.
 func TestAClickedBundleTakesTheCursorStack(t *testing.T) {
 	stones := protocol.ItemStack{ItemID: itemID(t, "minecraft:stone"), Count: 64}
 	inv := &player.Inventory{}

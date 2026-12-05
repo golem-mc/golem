@@ -282,7 +282,7 @@ func spawnTerrainPossible(w SpawnWorld, t MobType, x, y, z int32, category Spawn
 	case t == TypeGuardian || t == TypeDrowned || t == TypeDolphin || IsNautilus(t):
 		return rules.IsWater(w.BlockAt(x, y, z))
 	case t == TypeStrider:
-		return rules.IsLava(w.BlockAt(x, y, z))
+		return registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockLava
 	case t == TypeOcelot:
 		return SpawnableBelow(w.BlockAt(x, y-1, z), t)
 	case category == CategoryAxolotls || category == CategoryWaterCreature || category == CategoryUndergroundWater || category == CategoryWaterAmbient:

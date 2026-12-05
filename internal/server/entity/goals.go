@@ -846,7 +846,7 @@ func isStableDestination(w World, m *Mob, spot Waypoint) bool {
 	if m.Type == TypeDolphin {
 		return !registry.IsSolidRender(w.BlockAt(spot.X, spot.Y, spot.Z))
 	}
-	if m.IsStrider() && rules.IsLava(w.BlockAt(spot.X, spot.Y, spot.Z)) {
+	if m.IsStrider() && registry.BlockOf(w.BlockAt(spot.X, spot.Y, spot.Z)) == registry.BlockLava {
 		return true
 	}
 	return registry.IsSolidRender(w.BlockAt(spot.X, spot.Y-1, spot.Z))

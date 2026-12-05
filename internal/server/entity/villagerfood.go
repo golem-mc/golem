@@ -5,7 +5,6 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/rules"
-	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -252,15 +251,4 @@ func (m *Mob) BreedVillager(baby, partner *Mob, biome registry.Biome) {
 	baby.Villager = VillagerData{Type: typ, Profession: "minecraft:none", Level: 1, Finalized: true}
 	baby.InvalidateMetadataVillager()
 	baby.vb.home, m.vb.childHome = m.vb.childHome, nil
-}
-
-func (m *Mob) saveFood(out nbt.CompoundTag) {
-	out.Set("FoodLevel", nbt.Byte(int8(m.FoodLevel)))
-}
-
-func (m *Mob) loadFood(c nbt.Compound) {
-	if v, ok := nbt.ByteField(c, "FoodLevel"); ok {
-		m.FoodLevel = int32(v)
-	}
-	m.loadInventory(c)
 }

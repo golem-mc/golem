@@ -12,7 +12,6 @@ func stackOf(t *testing.T, name string, count int32) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: itemID(t, name), Count: count}
 }
 
-// breadOffer sells 6 bread for 2 emeralds, 4 times.
 func breadOffer(t *testing.T) Offer {
 	t.Helper()
 	return Offer{
@@ -25,9 +24,6 @@ func merchantView(menu []protocol.ItemStack, offers []Offer, hint int32) View {
 	return View{Kind: KindMerchant, Menu: menu, Offers: offers, Hint: hint}
 }
 
-// TestOfferPriceFollowsDemandAndSpecialPrice pins the first cost's count:
-// demand scales it by the multiplier and floors, the special price adds,
-// and it stays between 1 and a stack.
 func TestOfferPriceFollowsDemandAndSpecialPrice(t *testing.T) {
 	o := Offer{CostA: Cost{ItemID: itemID(t, "minecraft:emerald"), Count: 10}, PriceMultiplier: 0.2, Demand: 3}
 	if got := o.PricedCountA(); got != 16 {
@@ -47,10 +43,6 @@ func TestOfferPriceFollowsDemandAndSpecialPrice(t *testing.T) {
 	}
 }
 
-// TestTheMerchantTakeSpendsTheCostAndCountsTheUse covers the plain click on
-// the result: the cost leaves the payment, the use is counted in the shared
-// list and the experience reported, and the result stays on offer while
-// the payment still covers it.
 func TestTheMerchantTakeSpendsTheCostAndCountsTheUse(t *testing.T) {
 	offers := []Offer{breadOffer(t)}
 	menu := []protocol.ItemStack{stackOf(t, "minecraft:emerald", 5), {}, offers[0].Result}
@@ -70,7 +62,6 @@ func TestTheMerchantTakeSpendsTheCostAndCountsTheUse(t *testing.T) {
 	if !menu[MerchantResultSlot].Equal(offers[0].Result) {
 		t.Errorf("result = %+v, want the offer still on", menu[MerchantResultSlot])
 	}
-	// A cursor holding something else refuses the take: no use is spent.
 	session.Carried = stackOf(t, "minecraft:dirt", 1)
 	outcome = Outcome{}
 	session.Click(view, &player.Inventory{}, protocol.ClickModePickup, 0, MerchantResultSlot, false, 0, &outcome)
@@ -79,9 +70,6 @@ func TestTheMerchantTakeSpendsTheCostAndCountsTheUse(t *testing.T) {
 	}
 }
 
-// TestShiftClickOnTheMerchantResultTradesUntilItRunsOut pins the repeating
-// quick move: every pass moves the offer home and spends a use, until the
-// payment no longer covers it or the offer is sold out.
 func TestShiftClickOnTheMerchantResultTradesUntilItRunsOut(t *testing.T) {
 	offers := []Offer{breadOffer(t)}
 	menu := []protocol.ItemStack{stackOf(t, "minecraft:emerald", 7), {}, offers[0].Result}
@@ -104,19 +92,6 @@ func TestShiftClickOnTheMerchantResultTradesUntilItRunsOut(t *testing.T) {
 	}
 }
 
-// twoOffers pays 10 emeralds for bread and 5 for apples.
-func twoOffers(t *testing.T) []Offer {
-	t.Helper()
-	emerald := itemID(t, "minecraft:emerald")
-	return []Offer{
-		{CostA: Cost{ItemID: emerald, Count: 10}, Result: stackOf(t, "minecraft:bread", 1), MaxUses: 4},
-		{CostA: Cost{ItemID: emerald, Count: 5}, Result: stackOf(t, "minecraft:apple", 1), MaxUses: 4},
-	}
-}
-
-// TestSelectTradeMovesTheCostsFromTheThings pins tryMoveItems: the old
-// payments go home first, the new costs come out of the things as far as a
-// stack, and a second cost fills the second slot.
 func TestSelectTradeMovesTheCostsFromTheThings(t *testing.T) {
 	offer := Offer{
 		CostA:  Cost{ItemID: itemID(t, "minecraft:emerald"), Count: 1},
@@ -150,7 +125,6 @@ func TestSelectTradeMovesTheCostsFromTheThings(t *testing.T) {
 		t.Errorf("the old payment is %d dirt in the things, want 2", dirt)
 	}
 
-	// An index past the list moves nothing.
 	before := menu[0]
 	SelectTrade(view, inv, 5, &outcome)
 	if !menu[0].Equal(before) {

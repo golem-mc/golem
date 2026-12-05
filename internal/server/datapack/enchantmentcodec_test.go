@@ -27,7 +27,7 @@ func TestDecodeEnchantmentSoundHolders(t *testing.T) {
 		{`[]`, nil},
 	} {
 		raw := fmt.Sprintf(`{"supported_items":"minecraft:trident","max_level":3,"effects":{"minecraft:post_piercing_attack":[{"effect":{"type":"minecraft:play_sound","sound":%s,"volume":1,"pitch":1}}]}}`, tc.raw)
-		def, dropped, err := DecodeEnchantment("example:sound", []byte(raw))
+		def, dropped, err := DecodeEnchantmentWith("example:sound", []byte(raw), nil)
 		if err != nil || len(dropped) != 0 {
 			t.Fatalf("decode: %v, dropped %v", err, dropped)
 		}
@@ -44,8 +44,6 @@ func TestDecodeEnchantmentSoundHolders(t *testing.T) {
 	}
 }
 
-// sameDef compares two definitions as JSON with an empty list read as an
-// absent one, since the generated table writes some lists out empty.
 func sameDef(t *testing.T, got, want registry.EnchantmentDef) bool {
 	t.Helper()
 	enc := func(d registry.EnchantmentDef) string {
@@ -58,16 +56,13 @@ func sameDef(t *testing.T, got, want registry.EnchantmentDef) bool {
 	return enc(got) == enc(want)
 }
 
-// TestDecodeEnchantmentMatchesGeneratedTable checks that the runtime decoder
-// reads vanilla's files into the entries tools/gen wrote, and that a
-// component the tree lacks is named, not fatal.
 func TestDecodeEnchantmentMatchesGeneratedTable(t *testing.T) {
 	for _, name := range []string{"sharpness", "fire_aspect", "binding_curse", "soul_speed", "frost_walker"} {
 		data, err := os.ReadFile("testdata/enchantment/" + name + ".json")
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, dropped, err := DecodeEnchantment("minecraft:"+name, data)
+		got, dropped, err := DecodeEnchantmentWith("minecraft:"+name, data, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -82,29 +77,29 @@ func TestDecodeEnchantmentMatchesGeneratedTable(t *testing.T) {
 			t.Errorf("%s dropped %v", name, dropped)
 		}
 	}
-	_, dropped, err := DecodeEnchantment("pk:unknown", []byte(`{"supported_items":"minecraft:bow","max_level":1,"effects":{"pk:no_such_component":{}}}`))
+	_, dropped, err := DecodeEnchantmentWith("pk:unknown", []byte(`{"supported_items":"minecraft:bow","max_level":1,"effects":{"pk:no_such_component":{}}}`), nil)
 	if err != nil || len(dropped) != 1 {
 		t.Errorf("unknown component: dropped %v, error %v", dropped, err)
 	}
 }
 
 func TestDecodeEnchantmentUnknownEffectTypeFails(t *testing.T) {
-	_, _, err := DecodeEnchantment("pk:x", []byte(`{"supported_items":"minecraft:bow","max_level":1,
-		"effects":{"minecraft:post_attack":[{"enchanted":"attacker","affected":"victim","effect":{"type":"minecraft:no_such_effect"}}]}}`))
+	_, _, err := DecodeEnchantmentWith("pk:x", []byte(`{"supported_items":"minecraft:bow","max_level":1,
+		"effects":{"minecraft:post_attack":[{"enchanted":"attacker","affected":"victim","effect":{"type":"minecraft:no_such_effect"}}]}}`), nil)
 	if err == nil || errors.Is(err, ErrUnsupported) {
 		t.Errorf("error %v: want a rejection, not an unsupported entry", err)
 	}
 }
 
 func TestDecodeEnchantmentItemSets(t *testing.T) {
-	def, dropped, err := DecodeEnchantment("pk:x", []byte(`{
+	def, dropped, err := DecodeEnchantmentWith("pk:x", []byte(`{
 		"supported_items":["minecraft:diamond_sword","iron_sword"],
 		"primary_items":"minecraft:bow",
 		"exclusive_set":["minecraft:sharpness","pk:other"],
 		"max_level":2,
 		"effects":{"minecraft:damage":[{"effect":{"type":"minecraft:add","value":{"type":"minecraft:linear","base":5,"per_level_above_first":5}}}],
 			"minecraft:tick":[],
-			"minecraft:post_attack":[{"enchanted":"attacker","affected":"victim","effect":{"type":"minecraft:apply_impulse","direction":[0,1,0],"coordinate_scale":[1,1,1],"magnitude":1}}]}}`))
+			"minecraft:post_attack":[{"enchanted":"attacker","affected":"victim","effect":{"type":"minecraft:apply_impulse","direction":[0,1,0],"coordinate_scale":[1,1,1],"magnitude":1}}]}}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +118,6 @@ func TestDecodeEnchantmentItemSets(t *testing.T) {
 	}
 }
 
-// vanilla: TagPredicate.codec
 func TestDecodeEnchantmentDamageHolderSets(t *testing.T) {
 	for _, tc := range []struct {
 		id   string
@@ -141,7 +135,7 @@ func TestDecodeEnchantmentDamageHolderSets(t *testing.T) {
     "effects":{"minecraft:damage_protection":[{"effect":{"type":"minecraft:add","value":10},
     "requirements":{"type":"minecraft:damage_source_properties","predicate":{"is_direct":false,
     "tags":[{"id":%s,"expected":%t},{"id":"#minecraft:bypasses_invulnerability","expected":false}]}}}]}}`, tc.id, expected)
-			def, dropped, err := DecodeEnchantment("pk:holders", []byte(raw))
+			def, dropped, err := DecodeEnchantmentWith("pk:holders", []byte(raw), nil)
 			if err != nil || len(dropped) != 0 {
 				t.Fatalf("%s/%t: dropped %v, error %v", tc.id, expected, dropped, err)
 			}
@@ -159,7 +153,7 @@ func TestDecodeEnchantmentExponentialAndPredicateReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	def, dropped, err := DecodeEnchantment("pk:exp", data)
+	def, dropped, err := DecodeEnchantmentWith("pk:exp", data, nil)
 	if err != nil || len(dropped) != 0 {
 		t.Fatalf("exponential: %v, dropped %v", err, dropped)
 	}
@@ -172,7 +166,7 @@ func TestDecodeEnchantmentExponentialAndPredicateReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, dropped, err = DecodeEnchantment("pk:ref", data); err != nil || len(dropped) == 0 {
+	if _, dropped, err = DecodeEnchantmentWith("pk:ref", data, nil); err != nil || len(dropped) == 0 {
 		t.Errorf("without the pack's predicates the reference is dropped: %v, %v", err, dropped)
 	}
 	pred, err := os.ReadFile("testdata/enchantment/arrow_ammo_predicate.json")
@@ -191,9 +185,6 @@ func TestDecodeEnchantmentExponentialAndPredicateReference(t *testing.T) {
 	}
 }
 
-// TestDecodeEnchantmentLootRequirements keeps a requirement the enchantment
-// codec has no variant for as a loot condition; one the loot codec refuses
-// fails the file.
 func TestDecodeEnchantmentLootRequirements(t *testing.T) {
 	t.Parallel()
 	effect := func(requirements string) []byte {
@@ -211,7 +202,7 @@ func TestDecodeEnchantmentLootRequirements(t *testing.T) {
 		{`{"type":"minecraft:inverted","term":{"type":"minecraft:entity_scores","entity":"this","scores":{"x":1}}}`, true},
 		{`{"type":"minecraft:location_check","predicate":{"dimension":"minecraft:the_end"}}`, true},
 	} {
-		def, dropped, err := DecodeEnchantment("pk:loot", effect(tc.requirements))
+		def, dropped, err := DecodeEnchantmentWith("pk:loot", effect(tc.requirements), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -222,19 +213,19 @@ func TestDecodeEnchantmentLootRequirements(t *testing.T) {
 }
 
 func TestDecodeEnchantmentUnknownConditionFails(t *testing.T) {
-	_, _, err := DecodeEnchantment("pk:x", []byte(`{"supported_items":"minecraft:bow","max_level":1,
-		"effects":{"minecraft:damage":[{"effect":{"type":"minecraft:add","value":1},"requirements":{"type":"minecraft:no_such_condition"}}]}}`))
+	_, _, err := DecodeEnchantmentWith("pk:x", []byte(`{"supported_items":"minecraft:bow","max_level":1,
+		"effects":{"minecraft:damage":[{"effect":{"type":"minecraft:add","value":1},"requirements":{"type":"minecraft:no_such_condition"}}]}}`), nil)
 	if err == nil || errors.Is(err, ErrUnsupported) {
 		t.Errorf("error %v: want a rejection", err)
 	}
 }
 
 func TestEnchantmentLegacyConditionKeyRefused(t *testing.T) {
-	_, _, err := DecodeEnchantment("pk:legacy", []byte(`{"description":{"text":"x"},"max_level":1,"weight":1,"anvil_cost":1,
+	_, _, err := DecodeEnchantmentWith("pk:legacy", []byte(`{"description":{"text":"x"},"max_level":1,"weight":1,"anvil_cost":1,
 		"min_cost":{"base":1,"per_level_above_first":0},"max_cost":{"base":9,"per_level_above_first":0},
 		"slots":["mainhand"],"supported_items":"#minecraft:enchantable/weapon",
 		"effects":{"minecraft:damage":[{"effect":{"type":"minecraft:add","value":1},
-		"requirements":{"condition":"minecraft:entity_scores","entity":"this","scores":{"x":1}}}]}}`))
+		"requirements":{"condition":"minecraft:entity_scores","entity":"this","scores":{"x":1}}}]}}`), nil)
 	if err == nil || errors.Is(err, ErrUnsupported) || !strings.Contains(err.Error(), "No key type in MapLike[") {
 		t.Fatalf("error %v: want the file refused with No key type", err)
 	}
@@ -247,7 +238,7 @@ func TestDecodeEnchantmentPositionSourceNames(t *testing.T) {
 		ok  bool
 	}{{"entity_position", true}, {"in_bounding_box", true}, {"minecraft:entity_position", false}, {"minecraft:in_bounding_box", false}} {
 		raw := fmt.Sprintf(`{"supported_items":"minecraft:trident","max_level":3,"effects":{"minecraft:post_piercing_attack":[{"effect":{"type":"minecraft:spawn_particles","particle":"minecraft:flame","horizontal_position":{"type":%q},"vertical_position":{"type":%q},"horizontal_velocity":{},"vertical_velocity":{}}}]}}`, tc.typ, tc.typ)
-		_, dropped, err := DecodeEnchantment("example:pos", []byte(raw))
+		_, dropped, err := DecodeEnchantmentWith("example:pos", []byte(raw), nil)
 		if (err == nil && len(dropped) == 0) != tc.ok {
 			t.Errorf("%s: err %v, dropped %v, want ok=%t", tc.typ, err, dropped, tc.ok)
 		}

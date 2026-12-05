@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkUpdateNeighborShapes measures the neighbour shape pass around a
-// placed block whose four sides hold a fence, a wall, a stair and a gate.
 func BenchmarkUpdateNeighborShapes(b *testing.B) {
 	fence, _ := registry.FindState("minecraft:oak_fence", nil)
 	wall, _ := registry.FindState("minecraft:cobblestone_wall", nil)
@@ -22,7 +20,7 @@ func BenchmarkUpdateNeighborShapes(b *testing.B) {
 	}{{0, 0, stone}, {1, 0, fence}, {-1, 0, wall}, {0, 1, stair}, {0, -1, gate}} {
 		w.SetBlock(c.x, y, c.z, c.state)
 	}
-	// Settle the neighbours so the loop measures the no-change path.
+
 	UpdateNeighborShapes(w, 0, y, 0)
 	b.ReportAllocs()
 	for b.Loop() {
@@ -30,7 +28,6 @@ func BenchmarkUpdateNeighborShapes(b *testing.B) {
 	}
 }
 
-// BenchmarkNeighborShapedState measures connection and corner changes from an unsettled state.
 func BenchmarkNeighborShapedState(b *testing.B) {
 	for _, block := range []registry.Block{registry.BlockOakFence, registry.BlockIronBars, registry.BlockCobblestoneWall, registry.BlockOakFenceGate, registry.BlockOakStairs} {
 		b.Run(block.Name(), func(b *testing.B) {

@@ -2,9 +2,6 @@ package rules
 
 import "testing"
 
-// The vectors are what a real java.util.Random prints for the same seeds,
-// run on a JDK: the port has to step through the same states the JVM's own
-// does, draw for draw, or the offers a table makes drift from vanilla's.
 func TestJavaRandomMatchesTheJVM(t *testing.T) {
 	vectors := []struct {
 		seed    int64

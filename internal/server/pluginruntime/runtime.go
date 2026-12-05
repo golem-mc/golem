@@ -16,7 +16,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// Host owns one plugin's lifecycle and runtime resources.
 type Host struct {
 	api          plugin.Server
 	runtime      *Runtime
@@ -32,12 +31,8 @@ type Host struct {
 	owned        []func()
 }
 
-// Runtime owns the compiled-in plugins and their shared mechanisms.
 type Runtime struct {
-	current atomic.Int64
-	// tickGoroutine is getg() of the tick loop's goroutine. Comparing g
-	// pointers is sound: a g is reused only after its goroutine exits, and
-	// the stored one belongs to the live tick loop.
+	current       atomic.Int64
 	tickGoroutine atomic.Uintptr
 	hosts         []*Host
 	order         []*Host
@@ -49,14 +44,13 @@ type Runtime struct {
 	callsMu       sync.Mutex
 	calls         []tickCall
 	callsPending  atomic.Bool
-	callsQueued   chan struct{} // holds one signal while calls wait
+	callsQueued   chan struct{}
 	stopped       chan struct{}
 	disableOnce   sync.Once
 	connections   connectionTasks
 	bindEvent     func(plugin.Event, plugin.Server) func()
 }
 
-// New creates handles without invoking plugins; Load starts their lifecycle.
 func New(registrations []plugin.Registration, adapter func(*Host) plugin.Server) *Runtime {
 	r := &Runtime{stopped: make(chan struct{}), callsQueued: make(chan struct{}, 1)}
 	byName := make(map[string]*Host)
@@ -75,16 +69,13 @@ func New(registrations []plugin.Registration, adapter func(*Host) plugin.Server)
 	return r
 }
 
-// Any reports whether a plugin is registered.
 func (r *Runtime) Any() bool { return r != nil && len(r.hosts) != 0 }
 
-// Load invokes loaders in stable dependency order before world construction.
 func (r *Runtime) Load() {
 	byName := make(map[string]*Host, len(r.hosts))
 	for _, h := range r.hosts {
 		byName[h.Name()] = h
 	}
-	// Stable topological ordering includes optional edges only when present.
 	pending := slices.Clone(r.hosts)
 ordering:
 	for len(pending) > 0 {
@@ -134,7 +125,6 @@ ordering:
 	}
 }
 
-// Enable starts plugins after world construction.
 func (r *Runtime) Enable() {
 	for _, h := range r.order {
 		missing := false
@@ -169,8 +159,6 @@ func (r *Runtime) Enable() {
 	}
 }
 
-// Disable stops plugins in reverse dependency order and joins workers.
-// Calling it more than once is safe.
 func (r *Runtime) Disable() {
 	r.disableOnce.Do(func() {
 		defer r.stopCalls()
@@ -189,8 +177,6 @@ func (r *Runtime) Disable() {
 	})
 }
 
-// cleanup releases the plugin's resources. A panic in one release is logged
-// and does not stop the others or the server.
 func (h *Host) cleanup() {
 	if !h.closed.CompareAndSwap(false, true) {
 		return
@@ -211,7 +197,6 @@ func (h *Host) cleanup() {
 	}
 }
 
-// Own releases a server adapter's resource when this plugin closes.
 func (h *Host) Own(release func()) {
 	h.ownedMu.Lock()
 	if h.closed.Load() {
@@ -223,7 +208,6 @@ func (h *Host) Own(release func()) {
 	h.ownedMu.Unlock()
 }
 
-// Done closes when the plugin's resources must be released.
 func (h *Host) Done() <-chan struct{} { return h.done }
 
 func (h *Host) guard(fn func() error) (err error) {
@@ -235,30 +219,21 @@ func (h *Host) guard(fn func() error) (err error) {
 	return fn()
 }
 
-// PanicError is a plugin's recovered panic. Its message is the panic's value;
-// the console prints Stack, the goroutine's stack where it panicked, under
-// the log line.
 type PanicError struct {
 	Value any
 	stack []byte
 }
 
-// Recovered wraps p, just recovered, with the stack of the panic; call it in
-// the deferred function that recovered.
 func Recovered(p any) *PanicError { return &PanicError{Value: p, stack: debug.Stack()} }
 
 func (e *PanicError) Error() string { return fmt.Sprintf("panic: %v", e.Value) }
 
-// Stack is the stack trace of the panicking goroutine.
 func (e *PanicError) Stack() string { return string(e.stack) }
 
-// Logger answers the logger tagged with the plugin name.
 func (h *Host) Logger() *slog.Logger { return slog.Default().With("plugin", h.Name()) }
 
-// Name answers the registration name.
 func (h *Host) Name() string { return h.registration.Name }
 
-// DataDir creates and answers the plugin's data directory.
 func (h *Host) DataDir() string {
 	dir := filepath.Join("plugins", h.Name())
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -284,11 +259,8 @@ func (h *Host) info() plugin.Info {
 	return info
 }
 
-// Plugins answers a snapshot of all plugin identities and enable states.
 func (h *Host) Plugins() []plugin.Info { return h.runtime.Plugins() }
 
-// Plugins answers a snapshot of every registered plugin's identity and
-// enable state; none without a runtime.
 func (r *Runtime) Plugins() []plugin.Info {
 	if r == nil {
 		return nil
@@ -300,7 +272,6 @@ func (r *Runtime) Plugins() []plugin.Info {
 	return infos
 }
 
-// Generator resolves a "<plugin>[:<id>]" spec to a plugin's generator.
 func (h *Host) Generator(world plugin.Key, spec string) (plugin.Generator, error) {
 	name, id, _ := strings.Cut(spec, ":")
 	for _, p := range h.runtime.hosts {
@@ -323,19 +294,14 @@ func (h *Host) Generator(world plugin.Key, spec string) (plugin.Generator, error
 	return nil, fmt.Errorf("no plugin named %q", name)
 }
 
-// Events answers this plugin's event registrations.
 func (h *Host) Events() plugin.Events { return &h.events }
 
-// Scheduler answers this plugin's task scheduler.
 func (h *Host) Scheduler() plugin.Scheduler { return &h.scheduler }
 
-// Services answers this plugin's service registry handle.
 func (h *Host) Services() plugin.Services { return &h.services }
 
-// Current answers the tick counter, including frozen ticks.
 func (r *Runtime) Current() int64 { return r.current.Load() }
 
-// StartTick runs due tasks before tick-start listeners.
 func (r *Runtime) StartTick() {
 	r.tickGoroutine.Store(getg())
 	r.current.Add(1)
@@ -347,19 +313,12 @@ func (r *Runtime) StartTick() {
 	r.drainCalls()
 }
 
-// BindTick makes the calling goroutine the tick goroutine, for a test that
-// drives ticks by hand with the main loop stopped.
 func (r *Runtime) BindTick() { r.tickGoroutine.Store(getg()) }
 
-// OnTick reports whether the caller is the tick goroutine, the one that last
-// ran StartTick.
 func (r *Runtime) OnTick() bool { return r.tickGoroutine.Load() == getg() }
 
-// Has is the allocation-free hook gate.
 func (r *Runtime) Has(id int) bool { return r.bus.has(id) }
 
-// Fire delivers an event without holding runtime locks.
 func (r *Runtime) Fire(event plugin.Event) { r.bus.fire(event) }
 
-// BindEvents installs the server boundary conversion for listener-owned handles.
 func (r *Runtime) BindEvents(bind func(plugin.Event, plugin.Server) func()) { r.bindEvent = bind }

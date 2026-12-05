@@ -310,7 +310,7 @@ func (s *Server) hurtMobByPlayerFangs(w *world.World, m *entity.Mob, it fangsEff
 		return
 	}
 	self := owner.LootEntity
-	owner.hurtEntityAdvancements(advancement.Entity{Type: m.Type.Name(), Loot: s.mobLootOf(w, m), Blow: &advancement.Blow{
+	owner.hurtEntityAdvancements(advancement.Entity{Loot: s.mobLootOf(w, m), Blow: &advancement.Blow{
 		Dealt: entity.FangsDamage, Taken: taken, Type: rules.DamageTypeIndirectMagic, Attacker: self, Indirect: true,
 		Direct: func() rules.LootEntity { return rules.LootEntity{Type: "minecraft:evoker_fangs"} }}})
 	weapon := owner.heldItem(protocol.HandMain)

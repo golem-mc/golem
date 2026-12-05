@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ServerExplosion.getSeenPercent, SlabBlock.getShape, AABB.clipPoint
 func TestExplosionExposureClipsCollisionShapes(t *testing.T) {
 	slab := registry.BlockStoneSlab.DefaultState()
 	wetSlab, ok := registry.WithBool(slab, registry.PropWaterlogged, true)
@@ -38,8 +37,7 @@ func TestExplosionExposureClipsCollisionShapes(t *testing.T) {
 			raw := stubBlocks{{1, 64, 0}: tc.state, {2, 64, 0}: tc.behind}
 			prefilled := NewPrefilledBlocks(raw, -1, 63, -1, 3, 65, 1)
 			defer prefilled.Release()
-			// A snapshot that begins at the slab also exercises the walk
-			// used when an endpoint lies outside the prefilled box.
+
 			narrow := NewPrefilledBlocks(raw, 1, 64, 0, 3, 64, 0)
 			defer narrow.Release()
 			for _, reader := range []struct {

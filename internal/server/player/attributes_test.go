@@ -11,7 +11,6 @@ func TestAttributeValueOrdersTheOperations(t *testing.T) {
 	a.AddModifier(registry.AttributeMovementSpeed, Modifier{ID: "minecraft:total", Amount: 1, Operation: registry.AttributeAddMultipliedTotal})
 	a.AddModifier(registry.AttributeMovementSpeed, Modifier{ID: "minecraft:add", Amount: 0.1, Operation: registry.AttributeAddValue})
 	a.AddModifier(registry.AttributeMovementSpeed, Modifier{ID: "minecraft:base", Amount: 0.5, Operation: registry.AttributeAddMultipliedBase})
-	// (0.1 + 0.1) * 1.5 * 2
 	base := float64(float32(0.1))
 	if got, want := a.Value(registry.AttributeMovementSpeed), (base+0.1)*1.5*2; got != want {
 		t.Errorf("speed = %v, want %v", got, want)
@@ -29,7 +28,6 @@ func TestAttributesReportChangesOnceIntroduced(t *testing.T) {
 		t.Errorf("changes before the introduction = %+v, want none", got)
 	}
 	all := a.Introduce()
-	// The map holds the three starts plus the armour the modifier made.
 	if len(all) != len(startingAttributes)+1 {
 		t.Errorf("introduced %d attributes, want %d", len(all), len(startingAttributes)+1)
 	}
@@ -37,8 +35,6 @@ func TestAttributesReportChangesOnceIntroduced(t *testing.T) {
 		t.Errorf("first introduced = %+v, want the armour with its modifier", all[0])
 	}
 
-	// The same modifier again changes nothing; a non-syncable attribute
-	// changes nothing the client hears of.
 	a.AddModifier(registry.AttributeArmor, Modifier{ID: "minecraft:armor.chestplate", Amount: 6})
 	a.AddModifier(registry.AttributeKnockbackResistance, Modifier{ID: "minecraft:armor.chestplate", Amount: 0.1})
 	if got := a.TakeDirty(); len(got) != 0 {
@@ -59,8 +55,6 @@ func TestAttributesReportChangesOnceIntroduced(t *testing.T) {
 	}
 }
 
-// TestAttributesSaveRoundTrip saves a changed base and a persistent modifier
-// and loads them onto a fresh map, leaving the transient modifier behind.
 func TestAttributesSaveRoundTrip(t *testing.T) {
 	var a Attributes
 	a.SetBase(registry.AttributeArmor, 5)
@@ -87,8 +81,6 @@ func TestAttributesSaveRoundTrip(t *testing.T) {
 	}
 }
 
-// TestAttributeSetHoldsEveryAttribute pins that attributeSet, one bit per
-// attribute ID, is wide enough for the registry.
 func TestAttributeSetHoldsEveryAttribute(t *testing.T) {
 	if registry.NumAttributes > 64 {
 		t.Fatalf("%d attributes do not fit the uint64 attributeSet", registry.NumAttributes)

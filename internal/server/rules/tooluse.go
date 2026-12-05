@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Level events a tool's right-click plays. vanilla: LevelEvent
 const (
 	LevelEventExtinguishFire = 1009
 	LevelEventWaxOn          = 3003
@@ -14,29 +13,19 @@ const (
 	LevelEventScrape         = 3005
 )
 
-// SoundWaxOn plays beside the wax-on level event, which is particles only.
-// vanilla: HoneycombItem.useOn
 const SoundWaxOn = registry.SoundItemHoneycombWaxOn
 
-// ToolUse is what an item's right-click does to a block: the axe's, the
-// shovel's and the honeycomb's useOn. The tool takes one wear for it, or
-// one of the item is spent when Consumes.
 type ToolUse struct {
-	State    uint16 // the block's new state
+	State    uint16
 	Consumes bool
-	Sound    registry.Sound // played to everyone but the user; empty for none
-	// LevelEvent is played at the block (and at a double chest's other
-	// half, when HasPartner), to everyone but the user; zero for none.
+	Sound    registry.Sound
+
 	LevelEvent int32
-	// PartnerDX, PartnerDZ locate a double chest's other half.
+
 	PartnerDX, PartnerDZ int32
 	HasPartner           bool
 }
 
-// AxeConversion is what an axe turns a block state into, trying a strip, a
-// scrape of one oxidation stage and a wax removal in that order. A strip
-// keeps only the axis; the copper conversions keep every property.
-// vanilla: AxeItem.evaluateNewBlockState
 func AxeConversion(state uint16) (ToolUse, bool) {
 	block := registry.BlockOf(state)
 	var use ToolUse
@@ -60,10 +49,6 @@ func AxeConversion(state uint16) (ToolUse, bool) {
 	return use, true
 }
 
-// TransformHeldBackByShield reports whether a main-hand axe, hoe or shovel
-// click is the player raising the off-hand shield instead of transforming
-// the block, which a sneak overrides.
-// vanilla: BlockTransformer.playerHasBlockingItemUseIntent
 func TransformHeldBackByShield(hand int32, offHand protocol.ItemStack, sneaking bool) bool {
 	if hand != protocol.HandMain || offHand.Empty() || sneaking {
 		return false
@@ -72,10 +57,6 @@ func TransformHeldBackByShield(hand int32, offHand protocol.ItemStack, sneaking 
 	return blocks
 }
 
-// ShovelConversion is what a shovel's click on a face of (x, y, z) does: a
-// path flattened out of ground with air above it, unless heldBack (see
-// TransformHeldBackByShield) or the face is the bottom. A lit campfire is put
-// out by the campfire's own use instead. vanilla: ShovelItem.useOn
 func ShovelConversion(w BlockReader, x, y, z, face int32, heldBack bool) (ToolUse, bool) {
 	if face == protocol.FaceBottom {
 		return ToolUse{}, false
@@ -89,8 +70,6 @@ func ShovelConversion(w BlockReader, x, y, z, face int32, heldBack bool) (ToolUs
 	return ToolUse{}, false
 }
 
-// MudConversion is the mud a water bottle turns a convertible_to_mud block
-// into; a click on the bottom face converts nothing. vanilla: PotionItem.useOn
 func MudConversion(state uint16, face int32) (uint16, bool) {
 	if face == protocol.FaceBottom {
 		return 0, false
@@ -101,10 +80,6 @@ func MudConversion(state uint16, face int32) (uint16, bool) {
 	return registry.BlockMud.DefaultState(), true
 }
 
-// WaterDowseCells is the cells a water splash douses at the block its flight
-// met: the block one step out along the face the potion broke against, the
-// hit block itself, and that first cell's four horizontal neighbours.
-// vanilla: AbstractThrownPotion.onHitBlock
 func WaterDowseCells(x, y, z, face int32) [6][3]int32 {
 	off := protocol.FaceOffset[face]
 	ex, ey, ez := x+off[0], y+off[1], z+off[2]
@@ -116,11 +91,6 @@ func WaterDowseCells(x, y, z, face int32) [6][3]int32 {
 	}
 }
 
-// DowseFire is what a water splash leaves of a block: fire becomes air
-// (state 0); a lit candle or campfire is unlit (the campfire with level
-// event 1009); candle reports a candle, whose extinguish sound the caller
-// plays. false for blocks water ignores.
-// vanilla: AbstractThrownPotion.dowseFire
 func DowseFire(state uint16) (newState uint16, levelEvent int32, candle, ok bool) {
 	if b := registry.BlockOf(state); b == registry.BlockFire || b == registry.BlockSoulFire {
 		return 0, 0, false, true
@@ -132,24 +102,15 @@ func DowseFire(state uint16) (newState uint16, levelEvent int32, candle, ok bool
 		st, found := registry.WithBool(state, registry.PropLit, false)
 		return st, LevelEventExtinguishFire, false, found
 	}
-	// A candle or a candle cake: CandleOut's unlit logic, the cursorY past
-	// a half taking the cake branch water douses whether or not it is
-	// clicked on its upper half.
+
 	if st, out := CandleOut(state, 1); out {
 		return st, 0, true, true
 	}
 	return 0, 0, false, false
 }
 
-// horizontalSteps is the x, z step along each horizontal facing: the side a
-// carved pumpkin's seeds are thrown out of, the cell a bed's facing points at
-// from its foot.
 var horizontalSteps = map[string][2]int32{"north": {0, -1}, "south": {0, 1}, "west": {-1, 0}, "east": {1, 0}}
 
-// PumpkinCarve is what shears make of a pumpkin clicked on face: a carved
-// pumpkin facing the clicked side, or the player for a top or bottom click,
-// and the horizontal step its seeds are thrown along. vanilla:
-// PumpkinBlock.useItemOn
 func PumpkinCarve(face int32, yaw float32) (state uint16, dx, dz int32) {
 	facing := facingFromPlayer(yaw)
 	if face != protocol.FaceTop && face != protocol.FaceBottom {
@@ -164,10 +125,6 @@ func PumpkinCarve(face int32, yaw float32) (state uint16, dx, dz int32) {
 	return state, horizontalSteps[facing][0], horizontalSteps[facing][1]
 }
 
-// HoneycombWax is what a honeycomb makes of a copper block: its waxed form
-// with every property kept, the wax-on particles and sound for everyone but
-// the user, and one honeycomb spent.
-// vanilla: HoneycombItem.useOn
 func HoneycombWax(state uint16) (ToolUse, bool) {
 	waxed, ok := registry.BlockOf(state).Waxed()
 	if !ok {
@@ -183,10 +140,6 @@ func HoneycombWax(state uint16) (ToolUse, bool) {
 	return use, true
 }
 
-// FlintLight is the lit state of an unlit, dry campfire, candle or candle
-// cake, which flint and steel lights instead of starting a fire. vanilla:
-// FlintAndSteelItem.useOn, CampfireBlock.canLight, CandleBlock.canLight,
-// CandleCakeBlock.canLight
 func FlintLight(state uint16) (uint16, bool) {
 	if registry.StateValue(state, registry.PropLit) != "false" {
 		return 0, false
@@ -203,9 +156,6 @@ func FlintLight(state uint16) (uint16, bool) {
 	return registry.WithBool(state, registry.PropLit, true)
 }
 
-// BerryPick is what picking a ripe berry block leaves: the loot table the
-// berries roll, the block left behind, the pick sound, and the loot
-// context the roll runs against.
 type BerryPick struct {
 	Table string
 	After uint16
@@ -213,15 +163,10 @@ type BerryPick struct {
 	Loot  LootContext
 }
 
-// BerryHarvest is a ripe sweet berry bush or a glow-berried cave vine
-// picked by hand; a bone meal in hand is left to grow a bush short of full
-// instead. vanilla: SweetBerryBushBlock.useItemOn and useWithoutItem,
-// CaveVines.use
 func BerryHarvest(state uint16, boneMeal bool) (BerryPick, bool) {
 	var pick BerryPick
 	var ok bool
-	// The roll reads the state as the pick found it — the bush's own
-	// table pays one more berry for age 3.
+
 	pick.Loot = LootContext{BlockState: state, HasBlock: true}
 	age := registry.StateValue(state, registry.PropAge)
 	switch {
@@ -243,9 +188,6 @@ func BerryHarvest(state uint16, boneMeal bool) (BerryPick, bool) {
 	return pick, true
 }
 
-// ShearsTrim stops a growing plant's head (kelp, weeping and twisting
-// vines, cave vines) by setting it to the last age. vanilla:
-// ShearsItem.useOn
 func ShearsTrim(state uint16) (ToolUse, bool) {
 	switch registry.BlockOf(state) {
 	case registry.BlockKelp, registry.BlockWeepingVines, registry.BlockTwistingVines, registry.BlockCaveVines:

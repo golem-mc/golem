@@ -18,7 +18,6 @@ func (s scatterBlocks) BlockAt(x, y, z int32) uint16 {
 	return 0
 }
 
-// TestCachedBlocksKeepExposure checks the cache changes no exposure.
 func TestCachedBlocksKeepExposure(t *testing.T) {
 	raw := scatterBlocks{seed: 7}
 	c := NewCachedBlocks(raw, 0.5, 64, 0.5, 9)
@@ -33,8 +32,6 @@ func TestCachedBlocksKeepExposure(t *testing.T) {
 	}
 }
 
-// TestPrefilledBlocksKeepExposure checks concurrent reads from a prefilled box
-// match the underlying reader.
 func TestExplosionExposureConcurrentPrefilledReads(t *testing.T) {
 	raw := scatterBlocks{seed: 7}
 	p := NewPrefilledBlocks(raw, -12, 52, -12, 13, 77, 13)
@@ -67,7 +64,6 @@ func TestExplosionExposureConcurrentPrefilledReads(t *testing.T) {
 	}
 }
 
-// vanilla: ServerExplosion.getSeenPercent, AABB.clipPoint
 func TestExplosionExposureEndpoint(t *testing.T) {
 	raw := testWorld{{0, 0, 0}: registry.BlockStone.DefaultState()}
 	prefilled := NewPrefilledBlocks(raw, -11, 0, 0, 3, 1, 1)

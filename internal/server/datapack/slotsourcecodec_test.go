@@ -32,8 +32,6 @@ func TestDecodeSlotSource(t *testing.T) {
 	}
 }
 
-// TestDecodeResolvesStagedLayers checks that loot and its nested predicates
-// resolve names against the same candidate layers.
 func TestDecodeResolvesStagedLayers(t *testing.T) {
 	layers := registry.StagePackLayers()
 	tags, problems := registry.BuildPackTags(registry.PackTags{

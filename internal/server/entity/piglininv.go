@@ -122,29 +122,29 @@ func (m *Mob) inventoryDrops() []protocol.ItemStack {
 	return drops
 }
 
-func (m *Mob) putInventory(out nbt.CompoundTag) {
-	var items []nbt.Tag
-	for _, stack := range m.barter.Inventory {
-		if !stack.Empty() {
-			items = append(items, registry.StackTag(stack))
-		}
-	}
-	out.Set("Inventory", nbt.List{Elem: nbt.TypeCompound, Items: items})
-}
-
-func (m *Mob) loadInventory(tag nbt.Compound) {
-	list, ok := nbt.Get[nbt.List](tag, "Inventory")
-	if !ok {
-		return
-	}
-	m.barter.Inventory = [piglinInventorySize]protocol.ItemStack{}
-	for _, entry := range list.Items {
-		if item, ok := nbt.CompoundView(entry); ok {
-			if stack, ok := registry.StoredStack(item); ok {
-				m.addToInventory(stack)
+func (m *Mob) inventoryField(c mobCodec) {
+	c.field("Inventory", c.built(func() nbt.Tag {
+		var items []nbt.Tag
+		for _, stack := range m.barter.Inventory {
+			if !stack.Empty() {
+				items = append(items, registry.StackTag(stack))
 			}
 		}
-	}
+		return nbt.List{Elem: nbt.TypeCompound, Items: items}
+	}), func(t nbt.Tag) {
+		list, ok := t.(nbt.List)
+		if !ok {
+			return
+		}
+		m.barter.Inventory = [piglinInventorySize]protocol.ItemStack{}
+		for _, entry := range list.Items {
+			if item, ok := nbt.CompoundView(entry); ok {
+				if stack, ok := registry.StoredStack(item); ok {
+					m.addToInventory(stack)
+				}
+			}
+		}
+	})
 }
 
 func (m *Mob) CarriedInventory() []protocol.ItemStack {

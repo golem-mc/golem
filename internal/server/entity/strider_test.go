@@ -5,7 +5,6 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -45,7 +44,7 @@ func TestStridersSpawnOnlyInLava(t *testing.T) {
 					return
 				}
 				striders++
-				if !rules.IsLava(w.BlockAt(int32(math.Floor(r.X)), int32(r.Y), int32(math.Floor(r.Z)))) {
+				if registry.BlockOf(w.BlockAt(int32(math.Floor(r.X)), int32(r.Y), int32(math.Floor(r.Z)))) != registry.BlockLava {
 					t.Errorf("strider requested at (%v, %v, %v), outside lava", r.X, r.Y, r.Z)
 				}
 			})

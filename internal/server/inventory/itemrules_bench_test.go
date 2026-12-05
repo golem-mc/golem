@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkHopperItemRules exercises the item checks in sided hopper transfers.
 func BenchmarkHopperItemRules(b *testing.B) {
 	for _, tc := range []struct {
 		name    string
@@ -29,7 +28,7 @@ func BenchmarkHopperItemRules(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				hopper.slots[0] = stack
-				moved, _ := Eject(hopper, dest, tc.face)
+				moved, _ := EjectGated(hopper, dest, tc.face, nil)
 				if moved != tc.accepts {
 					b.Fatal("unexpected transfer result")
 				}

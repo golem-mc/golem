@@ -335,17 +335,17 @@ func (o *Orb) insideEffects(w World, move bodyMove, supState uint16, events *[]O
 		switch {
 		case rules.IsLayeredCauldron(state):
 			steps.addCauldron(x, y, z)
-		case rules.IsPowderSnow(state):
+		case registry.BlockOf(state) == registry.BlockPowderSnow:
 			steps.addSnow(x, y, z)
 		case fluid == fluidWater:
 			steps.addWater()
 		case fluid == fluidLava || sweptLavaCauldron(x, y, z, state, from, dx, dy, dz):
 			steps.addLava()
-		case rules.IsCactus(state):
+		case registry.BlockOf(state) == registry.BlockCactus:
 			o.hurt(cactusDamage, events)
 		case rules.IsFire(state):
 			damage := fireBlockDamage
-			if rules.IsSoulFire(state) {
+			if registry.BlockOf(state) == registry.BlockSoulFire {
 				damage = soulFireDamage
 			}
 			steps.addFire(damage)

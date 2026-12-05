@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// groundWorld is stone below y=64 and a wall at x=12, over air.
 type groundWorld struct{}
 
 func (groundWorld) BlockAt(x, y, z int32) uint16 {
@@ -20,9 +19,6 @@ func (groundWorld) BlockAt(x, y, z int32) uint16 {
 	return 0
 }
 
-// explosionBlocksMap keeps vanilla's float operations and a map of reached
-// cells, independent of the production bitset and its reach bound.
-// vanilla: ServerExplosion.calculateExplodedPositions
 func explosionBlocksMap(w BlockReader, rng *rand.Rand, x, y, z, radius float64, override func(bx, by, bz int32) (float64, bool)) [][3]int32 {
 	destroyed := map[[3]int32]struct{}{}
 	for gx := range 16 {
@@ -73,7 +69,7 @@ func explosionBlocksMap(w BlockReader, rng *rand.Rand, x, y, z, radius float64, 
 }
 
 func TestExplosionBlocksMatchesMapRayCast(t *testing.T) {
-	// A resistance under -0.3 lets rays outrun the bitset's reach.
+
 	runaway := func(bx, by, bz int32) (float64, bool) { return -0.9, by > 62 }
 	cases := []struct {
 		name     string
@@ -86,8 +82,7 @@ func TestExplosionBlocksMatchesMapRayCast(t *testing.T) {
 		{"big", 12, 0.5, 66, 0.5, nil},
 		{"wind", 1.2, 5.5, 64.5, 5.5, func(bx, by, bz int32) (float64, bool) { return -0.3, true }},
 		{"runaway", 4, 8.5, 72, 8.5, runaway},
-		// The first step's greatest X component straddles a cell boundary
-		// only when the grid components round to float before normalizing.
+
 		{"positive_boundary", 0.34, 0.7013244978332901, 72.5, 0.5, nil},
 		{"negative_boundary", 0.34, 0.2986755021667099, 72.5, 0.5, nil},
 		{"fractional_resistance", 4.1, -0.125, 67.0625, -0.875, func(int32, int32, int32) (float64, bool) { return 0.123456789, true }},
@@ -105,8 +100,7 @@ func TestExplosionBlocksMatchesMapRayCast(t *testing.T) {
 				if len(want) == 0 {
 					t.Fatal("empty reference")
 				}
-				// One nextFloat per boundary ray, regardless of resistance
-				// or the number of steps the remaining power can afford.
+
 				raysRNG := rand.New(rand.NewSource(seed))
 				for range 16*16*16 - 14*14*14 {
 					raysRNG.Float32()
@@ -137,17 +131,6 @@ func BenchmarkExplosionBlocks(b *testing.B) {
 	}
 }
 
-type blastReadCounter struct {
-	BlockReader
-	reads map[[3]int32]int
-}
-
-func (w blastReadCounter) BlockAt(x, y, z int32) uint16 {
-	w.reads[[3]int32{x, y, z}]++
-	return w.BlockReader.BlockAt(x, y, z)
-}
-
-// caveGroundWorld replaces only groundWorld's air, preserving its obstacles.
 type caveGroundWorld struct{}
 
 func (caveGroundWorld) BlockAt(x, y, z int32) uint16 {
@@ -192,59 +175,4 @@ func TestBlastResistanceFollowsTheFluid(t *testing.T) {
 	if len(want) == 0 || !slices.Equal(got, want) {
 		t.Fatalf("cave air: %d cells, want %d (or different cells)", len(got), len(want))
 	}
-}
-
-type blastSourceCounter struct {
-	rand.Source
-	draws int
-}
-
-func (s *blastSourceCounter) Int63() int64 {
-	s.draws++
-	return s.Source.Int63()
-}
-
-type blastFirstCellReader struct {
-	t      *testing.T
-	source *blastSourceCounter
-	reads  int
-}
-
-func (w *blastFirstCellReader) BlockAt(_, _, _ int32) uint16 {
-	if w.reads == 0 && w.source.draws != 1 {
-		w.t.Fatalf("first block read followed %d RNG draws, want one", w.source.draws)
-	}
-	w.reads++
-	return registry.BlockStone.DefaultState()
-}
-
-// orderedBlastReader records first visits, independent of the cache's layout.
-type orderedBlastReader struct {
-	BlockReader
-	visits [][3]int32
-	seen   map[[3]int32]bool
-}
-
-func (w *orderedBlastReader) BlockAt(x, y, z int32) uint16 {
-	pos := [3]int32{x, y, z}
-	if !w.seen[pos] {
-		w.seen[pos] = true
-		w.visits = append(w.visits, pos)
-	}
-	return w.BlockReader.BlockAt(x, y, z)
-}
-
-type mixedBlastReader struct{ fluid bool }
-
-func (w mixedBlastReader) BlockAt(x, y, z int32) uint16 {
-	if (x+3*y+5*z)&7 == 0 {
-		if w.fluid {
-			return registry.BlockWater.DefaultState()
-		}
-		return registry.BlockStone.DefaultState()
-	}
-	if (x+y+z)&3 == 0 {
-		return registry.BlockOakSlab.DefaultState()
-	}
-	return registry.BlockAir.DefaultState()
 }

@@ -89,7 +89,7 @@ func parseDialog(text string) (DialogRef, *ParseError) {
 	if !registry.ValidDialogType(registry.DialogKind(c)) || !strings.HasPrefix(registry.Qualify(string(kind)), "minecraft:") {
 		return DialogRef{}, &ParseError{Key: modifierFailedParseKey, With: []string{"Unknown dialog type " + string(kind)}, Cursor: len(text)}
 	}
-	if msg := dialogCheck(c); msg != "" {
+	if msg := registry.DialogMalformed(c); msg != "" {
 		return DialogRef{}, &ParseError{Key: modifierFailedParseKey, With: []string{msg}, Cursor: len(text)}
 	}
 	return DialogRef{Inline: c}, nil
@@ -108,7 +108,7 @@ func DialogOf(tag nbt.Tag) (DialogRef, bool) {
 		return DialogRef{Index: i}, ok
 	case nbt.Compound:
 		kind, ok := v["type"].(nbt.String)
-		if !ok || !registry.ValidDialogType(registry.DialogKind(v)) || !strings.HasPrefix(registry.Qualify(string(kind)), "minecraft:") || dialogCheck(v) != "" {
+		if !ok || !registry.ValidDialogType(registry.DialogKind(v)) || !strings.HasPrefix(registry.Qualify(string(kind)), "minecraft:") || registry.DialogMalformed(v) != "" {
 			return DialogRef{}, false
 		}
 		return DialogRef{Inline: v}, true

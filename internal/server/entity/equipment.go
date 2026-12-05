@@ -317,6 +317,8 @@ func (mobs Mobs) TakeLootWithPreparedGrid(items []LootItem, grid *BoxGrid) []Loo
 
 var LootSlotNames = [6]string{"mainhand", "offhand", "feet", "legs", "chest", "head"}
 
+var slotKeys = [8]string(append(LootSlotNames[:], "body", "saddle"))
+
 const GuaranteedDropChance = 2
 
 const guaranteedDropChance = GuaranteedDropChance

@@ -2,8 +2,6 @@ package rules
 
 import "testing"
 
-// TestAWitherTAlongEitherAxisIsMatched: the skulls over the soul sand bar and
-// stem match along X and along Z, and the axis is told.
 func TestAWitherTAlongEitherAxisIsMatched(t *testing.T) {
 	sand := defaultState(t, "minecraft:soul_sand")
 	skull := defaultState(t, "minecraft:wither_skeleton_skull")

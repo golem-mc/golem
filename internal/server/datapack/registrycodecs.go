@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// codecField is one key of a registry entry's codec: its check, and whether the
-// codec lets the key be absent.
 type codecField struct {
 	check    func(nbt.Tag) error
 	optional bool
@@ -26,14 +24,12 @@ func identifierCheck(t nbt.Tag) error {
 	if !found {
 		ns, path = "minecraft", string(s)
 	}
-	// vanilla: Identifier.bySeparator, isValidNamespace (rejects "..")
 	if ns == ".." || !validNamespace(ns) || !validPath(path) {
 		return fmt.Errorf("not a valid resource location: %s", s)
 	}
 	return nil
 }
 
-// enumField accepts one of the listed strings, as a closed enum codec does.
 func enumField(allowed ...string) func(nbt.Tag) error {
 	return func(t nbt.Tag) error {
 		s, ok := t.(nbt.String)
@@ -47,8 +43,6 @@ func enumField(allowed ...string) func(nbt.Tag) error {
 	}
 }
 
-// textField accepts what ComponentSerialization.CODEC reads: a string, a
-// list or a compound. Their contents are not checked.
 func textField(t nbt.Tag) error {
 	switch t.(type) {
 	case nbt.String, nbt.List, nbt.Compound:
@@ -65,8 +59,6 @@ func stringField(t nbt.Tag) error {
 }
 
 func boolField(t nbt.Tag) error {
-	// JSON true and false become bytes; the numeric forms are not accepted by
-	// Codec.BOOL.
 	if _, ok := t.(nbt.Byte); ok {
 		return nil
 	}
@@ -80,8 +72,6 @@ func compoundField(t nbt.Tag) error {
 	return nil
 }
 
-// soundField accepts SoundEvent.CODEC's two forms: an id, or a compound with
-// a sound_id.
 func soundField(t nbt.Tag) error {
 	if c, ok := t.(nbt.Compound); ok {
 		id, ok := c["sound_id"]
@@ -169,9 +159,6 @@ func listField(item func(nbt.Tag) error) func(nbt.Tag) error {
 	}
 }
 
-// selectors checks SpawnPrioritySelectors.CODEC's shape: a list of entries
-// with an int priority and an optional condition map. The conditions'
-// contents are not checked.
 func selectors(t nbt.Tag) error {
 	return listField(func(e nbt.Tag) error {
 		return checkFields(e, map[string]codecField{
@@ -225,18 +212,11 @@ func fieldsOf(pairs ...any) map[string]codecField {
 
 func opt(check func(nbt.Tag) error) codecField { return codecField{check: check, optional: true} }
 
-// modelVariant is a pig, cow or chicken variant: a ModelType name, an asset
-// and the spawn rules.
 func modelVariant(models ...string) map[string]codecField {
 	return fieldsOf("asset_id", identifierCheck, "model", opt(enumField(models...)),
 		"baby_asset_id", identifierCheck, "spawn_conditions", selectors)
 }
 
-// registryCodecs are the client-side codecs of the registries a data pack
-// commonly fills, by registry name without the namespace. A registry absent
-// here, and the contents of text components, sound events, spawn conditions
-// and dialogs, are not checked beyond what is listed.
-// vanilla: RegistryDataLoader.SYNCHRONIZED_REGISTRIES, each DIRECT_CODEC
 var registryCodecs = map[string]map[string]codecField{
 	"painting_variant": fieldsOf("width", rangedInt(1, 16), "height", rangedInt(1, 16),
 		"asset_id", identifierCheck, "title", opt(textField), "author", opt(textField)),
@@ -265,11 +245,6 @@ func wolfAssets(t nbt.Tag) error {
 	return checkFields(t, fieldsOf("wild", identifierCheck, "tame", identifierCheck, "angry", identifierCheck))
 }
 
-// ValidateRegistryEntry checks a pack entry of a synchronized registry
-// (name as in registry.Synchronized) against the field types, required keys
-// and ranges of the codec the client decodes it with. A registry it does not
-// know passes. The error reads like the client's own.
-// vanilla: RegistryDataLoader.load
 func ValidateRegistryEntry(registryName string, tag nbt.Tag) error {
 	fields, ok := registryCodecs[strings.TrimPrefix(registryName, "minecraft:")]
 	if !ok {

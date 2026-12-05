@@ -984,6 +984,14 @@ func lootBool(b bool) *bool { return new(b) }
 //go:fix inline
 func lootItem(p LootItemPredicate) *LootItemPredicate { return new(p) }
 
+func itemPredicateSNBT(text string) *ItemPredicate {
+	predicate, err := nbt.ParseOrderedSNBT(text)
+	if err != nil {
+		panic(err)
+	}
+	return new(DecodeItemPredicate(predicate.Entries()))
+}
+
 func (LootSetCount) isLootFunction()                  {}
 func (LootApplyBonus) isLootFunction()                {}
 func (LootExplosionDecay) isLootFunction()            {}

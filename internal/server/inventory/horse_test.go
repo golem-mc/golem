@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// horseChest is a mount's saddle, armour and chest slots.
 type horseChest [17]protocol.ItemStack
 
 func (c *horseChest) Slot(i int) protocol.ItemStack   { return c[i] }
@@ -65,8 +64,3 @@ func TestHorseShiftClickFillsArmourThenSaddleThenChest(t *testing.T) {
 		t.Errorf("stone went to chest slot 0 as %+v", got)
 	}
 }
-
-// saddleOnly is a mount that wears no body armour, as a donkey.
-type saddleOnly struct{ horseChest }
-
-func (*saddleOnly) Fits(slot int, _ protocol.ItemStack) bool { return slot != HorseArmorSlot }

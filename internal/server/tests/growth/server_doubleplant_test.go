@@ -56,53 +56,44 @@ func expectAir(t *testing.T, srv *server.Server, cells ...[3]int32) {
 	}
 }
 
-// TestPlacingAPeonyStandsBothHalves places a peony on the ground and checks
-// the upper half stands above the lower one.
-func TestPlacingAPeonyStandsBothHalves(t *testing.T) {
+func TestPlacingADoublePlant(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
-
-	grassUnder(t, srv, 5, 64, 0)
-	c.SetCreativeSlot(player.HotbarSlot, servertest.ItemStack(t, "minecraft:peony", 1))
-	c.FacePlayer(0.5, 64, 0.5, 0, 0)
-	c.PlaceBlock(5, 63, 0, protocol.FaceTop)
-	c.Settle()
-
-	servertest.ExpectBlockNamed(t, srv, 5, 64, 0, "minecraft:peony", map[string]string{"half": "lower"})
-	servertest.ExpectBlockNamed(t, srv, 5, 65, 0, "minecraft:peony", map[string]string{"half": "upper"})
-}
-
-// TestPlacingADoorFacesTheLookDirection places a door looking south: both
-// halves stand, facing the way the player looks.
-func TestPlacingADoorFacesTheLookDirection(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
-
-	c.SetCreativeSlot(player.HotbarSlot, servertest.ItemStack(t, "minecraft:oak_door", 1))
-	c.FacePlayer(0.5, 64, 0.5, 0, 0)
-	c.PlaceBlock(5, 63, 0, protocol.FaceTop)
-	c.Settle()
-
-	servertest.ExpectBlockNamed(t, srv, 5, 64, 0, "minecraft:oak_door", map[string]string{"half": "lower", "facing": "south"})
-	servertest.ExpectBlockNamed(t, srv, 5, 65, 0, "minecraft:oak_door", map[string]string{"half": "upper", "facing": "south"})
-}
-
-// TestPlacingTwoDoorsMakesADoubleDoor places a door and then a second beside
-// it on the player's right, the look south both times: the second door's
-// hinge mirrors the first's, the free edges meeting in the middle.
-func TestPlacingTwoDoorsMakesADoubleDoor(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
-
-	c.SetCreativeSlot(player.HotbarSlot, servertest.ItemStack(t, "minecraft:oak_door", 1))
-	c.FacePlayer(0.5, 64, 0.5, 0, 0)
-	c.PlaceBlock(5, 63, 0, protocol.FaceTop)
-	c.Settle()
-	c.PlaceBlock(4, 63, 0, protocol.FaceTop)
-	c.Settle()
-
-	servertest.ExpectBlockNamed(t, srv, 5, 64, 0, "minecraft:oak_door", map[string]string{"half": "lower", "hinge": "left"})
-	servertest.ExpectBlockNamed(t, srv, 4, 64, 0, "minecraft:oak_door", map[string]string{"half": "lower", "hinge": "right"})
+	type want struct {
+		x, y  int32
+		props map[string]string
+	}
+	tests := []struct {
+		name   string
+		item   string
+		grass  bool
+		placeX []int32
+		want   []want
+	}{
+		{"a peony stands both halves", "minecraft:peony", true, []int32{5}, []want{
+			{5, 64, map[string]string{"half": "lower"}}, {5, 65, map[string]string{"half": "upper"}}}},
+		{"a door faces the look direction", "minecraft:oak_door", false, []int32{5}, []want{
+			{5, 64, map[string]string{"half": "lower", "facing": "south"}}, {5, 65, map[string]string{"half": "upper", "facing": "south"}}}},
+		{"two doors make a double door", "minecraft:oak_door", false, []int32{5, 4}, []want{
+			{5, 64, map[string]string{"half": "lower", "hinge": "left"}}, {4, 64, map[string]string{"half": "lower", "hinge": "right"}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
+			if tt.grass {
+				grassUnder(t, srv, 5, 64, 0)
+			}
+			c.SetCreativeSlot(player.HotbarSlot, servertest.ItemStack(t, tt.item, 1))
+			c.FacePlayer(0.5, 64, 0.5, 0, 0)
+			for _, x := range tt.placeX {
+				c.PlaceBlock(x, 63, 0, protocol.FaceTop)
+				c.Settle()
+			}
+			for _, w := range tt.want {
+				servertest.ExpectBlockNamed(t, srv, w.x, w.y, 0, tt.item, w.props)
+			}
+		})
+	}
 }
 
 // TestSurvivalBreakingEitherPeonyHalfDropsOnePeony breaks the upper half of

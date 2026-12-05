@@ -17,7 +17,6 @@ func TestCollectArgumentsPacketOrder(t *testing.T) {
 	seen := []Signature{{0: 255}}
 	parsed := []Argument{{"first", "héllo  世界 "}, {"second", "@a waves"}}
 	decoder := NewDecoder(profile, session, true)
-	// A typed message and both command arguments share the index sequence.
 	body := NewBody("typed", now.UnixMilli(), salt, seen)
 	if _, err := decoder.Decode(sign(t, key, profile, data.ID, 0, body), body, now); err != nil {
 		t.Fatal(err)
@@ -40,7 +39,6 @@ func TestCollectArgumentsPacketOrder(t *testing.T) {
 		if body.Timestamp() != now.UnixMilli() || body.Salt() != salt || !slices.Equal(body.LastSeen(), seen) {
 			t.Fatal("argument body changed")
 		}
-		// Repeated whisper deliveries and execution forks reuse the same link.
 		copyContext := arguments
 		again, _ := copyContext.Message(entry.Name)
 		if again.Index() != message.Index() || *again.Signature() != *message.Signature() {

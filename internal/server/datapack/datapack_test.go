@@ -19,10 +19,6 @@ func write(t *testing.T, path, body string) {
 	}
 }
 
-// TestLoadFunctionsLayersThePacks checks the function files read from a
-// world's packs: ids from namespace and path, a later pack's file replacing
-// an earlier one's, a folder with no pack.mcmeta and a file named with an
-// invalid id skipped.
 func TestLoadFunctionsLayersThePacks(t *testing.T) {
 	world := t.TempDir()
 	if got, err := LoadFunctions(nil, nil); err != nil || len(got) != 0 {
@@ -66,10 +62,6 @@ func TestLoadFunctionsLayersThePacks(t *testing.T) {
 	}
 }
 
-// TestLoadFunctionTagsLayersThePacks checks the tag files read from a world's
-// packs: entries of a later pack following an earlier pack's, replace
-// dropping them, string and object entries, tag references, and a file that
-// does not parse skipped.
 func TestLoadFunctionTagsLayersThePacks(t *testing.T) {
 	world := t.TempDir()
 	packs := filepath.Join(world, Dir)
@@ -110,8 +102,6 @@ func TestLoadFunctionTagsLayersThePacks(t *testing.T) {
 	}
 }
 
-// TestZipPackLoads checks a .zip pack is listed as file/<name>.zip and its
-// functions are read.
 func TestZipPackLoads(t *testing.T) {
 	world := t.TempDir()
 	var buf bytes.Buffer
@@ -169,11 +159,11 @@ func TestOverlayDirectoriesLayerOverThePack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if data, ok, err := StructureFile(world, dirs, "ns:s"); err != nil || !ok || string(data) != "overlay" {
-		t.Errorf("StructureFile = %q, %v, %v, want overlay", data, ok, err)
+	if data, ok, err := structureFile(world, openViews(dirs), "ns:s"); err != nil || !ok || string(data) != "overlay" {
+		t.Errorf("structureFile = %q, %v, %v, want overlay", data, ok, err)
 	}
-	if ids := ListStructures(world, dirs); !slices.Equal(ids, []string{"ns:s"}) {
-		t.Errorf("ListStructures = %q, want [ns:s]", ids)
+	if ids := listStructures(world, openViews(dirs)); !slices.Equal(ids, []string{"ns:s"}) {
+		t.Errorf("listStructures = %q, want [ns:s]", ids)
 	}
 	fns, err := LoadFunctions(dirs, skip)
 	if err != nil {

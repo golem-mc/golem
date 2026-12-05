@@ -5,12 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The crafting_transmute, crafting_dye and crafting_imbue recipe types, which
-// rewrite one grid stack, and their recipe book displays.
-
-// specialBase reads what the three types share: the book category, the group
-// and the notification flag, as the display of the recipe.
-// vanilla: CraftingRecipe.CraftingBookInfo, Recipe.CommonInfo
 func specialBase(id string, o obj) (registry.CraftingDisplay, string) {
 	category := bookCategory(o, "misc")
 	categoryID, ok := craftingCategories[category]
@@ -20,9 +14,6 @@ func specialBase(id string, o obj) (registry.CraftingDisplay, string) {
 	return registry.CraftingDisplay{Name: id, Category: categoryID, Notify: flag(o, "show_notification", true)}, bookGroup(o)
 }
 
-// materialCount reads a transmute recipe's material_count, an exact number or
-// an object of min and max, within 1 to 8.
-// vanilla: TransmuteRecipe.MATERIAL_COUNT_BOUNDS
 func materialCount(o obj) (lo, hi int32) {
 	v, ok := o["material_count"]
 	if !ok {
@@ -32,7 +23,6 @@ func materialCount(o obj) (lo, hi int32) {
 		lo, hi = int32(int64(f)), int32(int64(f))
 	} else {
 		r := object(v, "material_count")
-		// A missing end is unbounded, which no allowed range encloses.
 		lo, hi = int32(int64(requireNum(r, "min"))), int32(int64(requireNum(r, "max")))
 	}
 	if lo < 1 || hi > 8 || lo > hi {
@@ -41,8 +31,6 @@ func materialCount(o obj) (lo, hi int32) {
 	return lo, hi
 }
 
-// transmuteRecipe reads a crafting_transmute recipe.
-// vanilla: TransmuteRecipe.MAP_CODEC, TransmuteRecipe.display
 func (decoder ResourceDecoder) transmuteRecipe(id string, o obj, into *registry.PackRecipes) registry.PackTransmute {
 	display, group := specialBase(id, o)
 	input, material := decoder.recipeIngredient(required(o, "input")), decoder.recipeIngredient(required(o, "material"))
@@ -83,8 +71,6 @@ func (decoder ResourceDecoder) transmuteRecipe(id string, o obj, into *registry.
 	return recipe
 }
 
-// dyeRecipe reads a crafting_dye recipe.
-// vanilla: DyeRecipe.MAP_CODEC, DyeRecipe.display
 func (decoder ResourceDecoder) dyeRecipe(id string, o obj, into *registry.PackRecipes) registry.PackDye {
 	display, group := specialBase(id, o)
 	target, dye := decoder.recipeIngredient(required(o, "target")), decoder.recipeIngredient(required(o, "dye"))
@@ -108,8 +94,6 @@ func (decoder ResourceDecoder) dyeRecipe(id string, o obj, into *registry.PackRe
 	}
 }
 
-// imbueRecipe reads a crafting_imbue recipe.
-// vanilla: ImbueRecipe.MAP_CODEC, ImbueRecipe.display
 func (decoder ResourceDecoder) imbueRecipe(id string, o obj, into *registry.PackRecipes) registry.PackImbue {
 	display, group := specialBase(id, o)
 	source, material := decoder.recipeIngredient(required(o, "source")), decoder.recipeIngredient(required(o, "material"))

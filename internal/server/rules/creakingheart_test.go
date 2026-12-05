@@ -4,9 +4,6 @@ import (
 	"testing"
 )
 
-// TestCreakingHeartOutputScalesTheDistanceIn32Blocks: 15 beside the creaking,
-// one less per 32/15 blocks, 0 from 32 blocks on.
-// vanilla: CreakingHeartBlockEntity.computeAnalogOutputSignal
 func TestCreakingHeartOutputScalesTheDistanceIn32Blocks(t *testing.T) {
 	for _, tc := range []struct {
 		distance float64
@@ -18,9 +15,6 @@ func TestCreakingHeartOutputScalesTheDistanceIn32Blocks(t *testing.T) {
 	}
 }
 
-// TestCreakingProtectorKeptAsksNightDistanceAndEyes: the heart keeps its
-// creaking only while all three allow it, a persistent one outliving the day.
-// vanilla: CreakingHeartBlockEntity.serverTick
 func TestCreakingProtectorKeptAsksNightDistanceAndEyes(t *testing.T) {
 	for _, tc := range []struct {
 		night, persistent bool

@@ -12,25 +12,15 @@ import (
 	"time"
 )
 
-// timeLayout is a criterion's obtained time in the file.
-// vanilla: AdvancementProgress.OBTAINED_TIME_FORMAT, "yyyy-MM-dd HH:mm:ss Z"
 const timeLayout = "2006-01-02 15:04:05 -0700"
 
-// dataVersionKey is the world version stamp DataFixTypes.wrapCodec adds.
 const dataVersionKey = "DataVersion"
 
-// savedProgress is one advancement's entry in the file.
 type savedProgress struct {
 	Criteria map[string]string `json:"criteria,omitempty"`
 	Done     bool              `json:"done"`
 }
 
-// Parse reads a progress file. An entry for an advancement the tree lacks is
-// kept for the save, unlike vanilla, because the tree leaves out the
-// recipe-unlock advancements vanilla files are full of. A criterion the
-// advancement lacks, or with an unparsable time, is dropped.
-// Ids and criteria older versions named differently are renamed first.
-// vanilla: PlayerAdvancements.load, applyFrom, DataFixTypes.ADVANCEMENTS
 func Parse(tree *Tree, data []byte) (*Progress, error) {
 	var root map[string]json.RawMessage
 	if err := json.Unmarshal(data, &root); err != nil {
@@ -44,7 +34,6 @@ func Parse(tree *Tree, data []byte) (*Progress, error) {
 			version = v
 		}
 	}
-	// An id already current in the file wins over a renamed old one.
 	current := make(map[string]json.RawMessage, len(root))
 	for id, raw := range root {
 		if id == dataVersionKey {
@@ -71,7 +60,6 @@ func Parse(tree *Tree, data []byte) (*Progress, error) {
 		if json.Unmarshal(raw, &saved) != nil {
 			continue
 		}
-		// A criterion already current wins over a renamed old one.
 		for _, renamed := range []bool{true, false} {
 			for old, when := range saved.Criteria {
 				name := RenameCriterion(id, old, version)
@@ -94,8 +82,6 @@ func Parse(tree *Tree, data []byte) (*Progress, error) {
 	return p, nil
 }
 
-// Load reads a progress file. A missing file reads as no progress with no
-// error; a damaged one as no progress and the error.
 func Load(tree *Tree, path string) (*Progress, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -111,11 +97,6 @@ func Load(tree *Tree, path string) (*Progress, error) {
 	return p, nil
 }
 
-// Reload rebuilds the progress over tree, keeping what is obtained of the
-// advancements tree still has and, as Parse does, the saved entries of the
-// others. The next Flush resets the client's tree and sends it afresh, and
-// no tab is selected.
-// vanilla: PlayerAdvancements.reload
 func (p *Progress) Reload(tree *Tree) {
 	data, err := p.Encode(0)
 	if err != nil {
@@ -132,16 +113,12 @@ func (p *Progress) Reload(tree *Tree) {
 	p.first, p.selectedTab = true, nil
 }
 
-// Tree is the tree the progress is over.
 func (p *Progress) Tree() *Tree {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.tree
 }
 
-// Encode returns the progress file stamped with dataVersion: every
-// advancement with a criterion obtained.
-// vanilla: PlayerAdvancements.save, asData
 func (p *Progress) Encode(dataVersion int32) ([]byte, error) {
 	p.mu.Lock()
 	entries := make(map[string]json.RawMessage, len(p.unknown))
@@ -166,7 +143,6 @@ func (p *Progress) Encode(dataVersion int32) ([]byte, error) {
 	}
 	p.mu.Unlock()
 
-	// Gson's pretty printing, two spaces deep, with the version stamp last.
 	ids := make([]string, 0, len(entries))
 	for id := range entries {
 		ids = append(ids, id)
@@ -186,8 +162,6 @@ func (p *Progress) Encode(dataVersion int32) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// Save writes through a synced temp file renamed into place, so a crash or
-// power loss leaves either the old file or the new one whole.
 func (p *Progress) Save(path string, dataVersion int32) error {
 	data, err := p.Encode(dataVersion)
 	if err != nil {
@@ -196,7 +170,6 @@ func (p *Progress) Save(path string, dataVersion int32) error {
 	return WriteFile(path, data)
 }
 
-// WriteFile writes encoded advancement progress the way Save does.
 func WriteFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

@@ -15,7 +15,7 @@ func TestTradeEnchantmentsChargeOnlyInATradeContext(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		fn.IncludeAdditionalCost = enabled
 		rng := rand.New(rand.NewSource(7))
-		rng.Int63() // consume the choice of the only enchantment
+		rng.Int63()
 		want := int32(0)
 		if enabled {
 			want = 2 + int32(rng.Intn(15)) + 3
@@ -24,7 +24,7 @@ func TestTradeEnchantmentsChargeOnlyInATradeContext(t *testing.T) {
 		if cost != want || got.StoredEnchantments[mending] != 1 {
 			t.Fatalf("enabled %v: cost %d, enchantments %v; want %d and mending I", enabled, cost, got.StoredEnchantments, want)
 		}
-		outside := ApplyItemModifier(fn, protocol.ItemStack{ItemID: book, Count: 1}, rand.New(rand.NewSource(7)), nil)
+		outside := ApplyItemModifierIn(fn, protocol.ItemStack{ItemID: book, Count: 1}, rand.New(rand.NewSource(7)), nil, nil)
 		if outside.StoredEnchantments[mending] != 1 {
 			t.Fatal("enchantment flag changed a non-trade modifier")
 		}

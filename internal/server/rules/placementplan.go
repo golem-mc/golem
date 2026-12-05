@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// PlacementWorld is the read-only world surface used by block-item decisions.
 type PlacementWorld interface {
 	SurvivalReader
 	MinY() int32
@@ -20,14 +19,12 @@ type PlacementWorld interface {
 	PlacementSurvives(uint16, int32, int32, int32) bool
 }
 
-// PlacementSignals supplies power reads without giving placement rules server ownership.
 type PlacementSignals interface {
 	CrafterPlacement(int32, int32, int32) bool
 	HasNeighborSignal(int32, int32, int32) bool
 	RepeaterLocked(int32, int32, int32, int) bool
 }
 
-// BlockPlacement carries decisions; callers retain writes, obstruction checks and packets.
 type BlockPlacement struct {
 	Block              registry.Block
 	State, Upper       uint16
@@ -35,7 +32,6 @@ type BlockPlacement struct {
 	Triggered, TooHigh bool
 }
 
-// PlanBlockPlacement follows BlockPlaceContext and BlockItem.getPlacementState order.
 func PlanBlockPlacement(w PlacementWorld, power PlacementSignals, block registry.Block, defaultState uint16, ctx PlacementContext, x, y, z int32, nextInt func(int) int) (BlockPlacement, bool) {
 	face := ctx.Face
 	p := BlockPlacement{Block: block, State: defaultState, X: x, Y: y, Z: z}
@@ -48,7 +44,7 @@ func PlanBlockPlacement(w PlacementWorld, power PlacementSignals, block registry
 	if p.Y > w.MinY()+w.Height()-1 || p.Y < w.MinY() {
 		return p, false
 	}
-	// vanilla: KelpBlock / SeagrassBlock.getStateForPlacement
+
 	if (p.Block == registry.BlockKelp || p.Block == registry.BlockSeagrass) && !waterFullAt(w, p.X, p.Y, p.Z) {
 		return p, false
 	}
@@ -123,7 +119,6 @@ func PlanBlockPlacement(w PlacementWorld, power PlacementSignals, block registry
 
 type blockPlacementRule func(BlockPlacement, PlacementWorld, PlacementSignals, PlacementContext, [3]int32) (BlockPlacement, bool, bool)
 
-// First matching rule wins, just as the ordered item-use-on handlers do.
 var blockPlacementRules = [...]blockPlacementRule{
 	BlockPlacement.neighborShape,
 	BlockPlacement.attachedShape,

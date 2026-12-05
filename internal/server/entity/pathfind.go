@@ -174,7 +174,7 @@ func pathfindableOpen(state uint16) bool {
 }
 
 func floorsFeet(state uint16) bool {
-	return blockExtent(state) != 0 && !pathfindableOpen(state) || rules.IsPowderSnow(state)
+	return blockExtent(state) != 0 && !pathfindableOpen(state) || registry.BlockOf(state) == registry.BlockPowderSnow
 }
 
 func walkableAt(w World, f footprint, x, y, z int32) bool {
@@ -184,7 +184,7 @@ func walkableAt(w World, f footprint, x, y, z int32) bool {
 }
 
 func lavaSurface(w World, x, y, z int32) bool {
-	return rules.IsLavaSource(w.BlockAt(x, y, z)) && !rules.IsLava(w.BlockAt(x, y+1, z))
+	return rules.IsLavaSource(w.BlockAt(x, y, z)) && registry.BlockOf(w.BlockAt(x, y+1, z)) != registry.BlockLava
 }
 
 const (
@@ -219,7 +219,7 @@ func burningBlock(state uint16) bool {
 		return false
 	}
 	_, lit := rules.CampfireDamage(state)
-	return rules.IsFire(state) || rules.IsHotFloor(state) || rules.IsLavaCauldron(state) || lit
+	return rules.IsFire(state) || registry.BlockOf(state) == registry.BlockMagmaBlock || registry.BlockOf(state) == registry.BlockLavaCauldron || lit
 }
 
 func blockPathType(state uint16) int {
@@ -244,7 +244,7 @@ func classifyBlockPathType(state uint16) int {
 	if isTrapdoorPathType(state) {
 		return pathTrapdoor
 	}
-	if rules.IsPowderSnow(state) {
+	if registry.BlockOf(state) == registry.BlockPowderSnow {
 		return pathPowderSnow
 	}
 	block := registry.BlockOf(state)
@@ -258,7 +258,7 @@ func classifyBlockPathType(state uint16) int {
 	case registry.BlockPointedDripstone, registry.BlockSulfurSpike, registry.BlockWitherRose:
 		return pathDamageCautious
 	}
-	if rules.IsLava(state) {
+	if registry.BlockOf(state) == registry.BlockLava {
 		return pathLava
 	}
 	if burningBlock(state) {
@@ -638,7 +638,7 @@ func powderSnowAtLevel(w World, f footprint, x, y, z int32) bool {
 				if f.blocksBody(state) {
 					return false
 				}
-				snow = snow || rules.IsPowderSnow(state)
+				snow = snow || registry.BlockOf(state) == registry.BlockPowderSnow
 			}
 		}
 	}

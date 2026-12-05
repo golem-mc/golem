@@ -14,34 +14,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The loot table and predicate codec reads data pack JSON into the registry
-// shapes internal/server/rules rolls. It reads the subset tools/gen loot reads and
-// refuses anything else rather than approximating, so a table is rolled as
-// written or not loaded.
-// vanilla: LootTable.DIRECT_CODEC, LootItemCondition.DIRECT_CODEC
-
-// lootFailure is the panic a decoding step raises; the entry points recover
-// it into an error.
 type lootFailure struct {
-	msg string
-	// fatal carries a registry decoding error past the enchantment's entry fallback.
-	fatal error
-	// An optional field or list supplies a partial result to Codec.either.
-	partial bool
-	// overflow is a weighted list's total weight overflowing; the error is
-	// ErrWeightOverflow.
-	overflow bool
-	// unsupported marks input vanilla accepts but this server cannot represent.
+	msg         string
+	fatal       error
+	partial     bool
+	overflow    bool
 	unsupported bool
 }
 
-// ErrUnsupported marks a decode failure of input vanilla accepts but the
-// server cannot represent, as opposed to input vanilla's codec rejects.
 var ErrUnsupported = errors.New("unsupported")
 
 func fail(format string, args ...any) { panic(lootFailure{msg: fmt.Sprintf(format, args...)}) }
 
-// unsupported fails like fail for input vanilla's codec accepts.
 func unsupported(format string, args ...any) {
 	panic(lootFailure{msg: fmt.Sprintf(format, args...), unsupported: true})
 }
@@ -67,7 +51,6 @@ func recoverLoot(err *error) {
 	}
 }
 
-// partialLoot retains an optional field's default or a list's decoded elements.
 func partialLoot() {
 	r := recover()
 	if failure, ok := r.(lootFailure); ok {
@@ -92,16 +75,12 @@ func parseJSON(data []byte) any {
 	return v
 }
 
-// DecodeLootTable reads one loot table file, resolving names against layers.
 func DecodeLootTable(layers *registry.PackLayers, data []byte) (table registry.LootTable, err error) {
 	defer recoverLoot(&err)
 	decoder := NewResourceDecoder(layers)
 	return (lootDecoder{ResourceDecoder: decoder, legacyFunctions: true}).lootTable(object(parseJSON(data), "loot table")), nil
 }
 
-// DecodeLootTableValue reads a loot table already parsed into the shapes
-// encoding/json gives, as an inline /loot argument is. Functions require
-// the current type discriminator; file decoders also accept function.
 func DecodeLootTableValue(v any) (table registry.LootTable, err error) {
 	defer recoverLoot(&err)
 	return (lootDecoder{ResourceDecoder: liveResourceDecoder(), inlineLootTable: true}).lootTable(object(v, "loot table")), nil
@@ -111,9 +90,6 @@ func init() {
 	registry.DecodeBuiltinPredicate = func(data []byte) (registry.LootCondition, error) { return DecodePredicate(nil, data) }
 }
 
-// DecodePredicate reads a predicate file: a condition, or a list that must
-// all hold. It resolves names against layers.
-// vanilla: LootDataType.PREDICATES
 func DecodePredicate(layers *registry.PackLayers, data []byte) (registry.LootCondition, error) {
 	return (lootDecoder{ResourceDecoder: NewResourceDecoder(layers)}).decodePredicate(data)
 }
@@ -131,36 +107,24 @@ func (d lootDecoder) decodePredicate(data []byte) (cond registry.LootCondition, 
 	return d.condition(object(v, "predicate")), nil
 }
 
-// DecodeItemModifier reads an item modifier file: one function, or a list
-// of them run in order. It resolves names against layers.
-// vanilla: LootDataType.MODIFIERS
 func DecodeItemModifier(layers *registry.PackLayers, data []byte) (fn registry.LootFunction, err error) {
 	defer recoverLoot(&err)
 	decoder := NewResourceDecoder(layers)
 	return (lootDecoder{ResourceDecoder: decoder, legacyFunctions: true}).itemModifier(parseJSON(data)), nil
 }
 
-// DecodeItemModifierValue reads an item modifier already parsed into the
-// shapes encoding/json gives (objects, lists, strings, bools, json.Number),
-// as an inline /item modify argument is. Functions require the current type
-// discriminator; file decoders also accept the legacy function discriminator.
 func DecodeItemModifierValue(v any) (fn registry.LootFunction, err error) {
 	defer recoverLoot(&err)
 	return (lootDecoder{ResourceDecoder: liveResourceDecoder()}).itemModifier(v), nil
 }
 
-// lootDecoder keeps file compatibility and inline loot-table codec errors separate.
 type lootDecoder struct {
 	ResourceDecoder
 	legacyFunctions bool
 	inlineLootTable bool
-	// nbtInput is a command's inline SNBT rather than a JSON file.
-	nbtInput bool
+	nbtInput        bool
 }
 
-// itemModifier reads a typed function, or else a holder set of modifiers run
-// in order.
-// vanilla: LootItemFunctions.DIRECT_CODEC
 func (d lootDecoder) itemModifier(v any) registry.LootFunction {
 	if o, ok := v.(obj); ok {
 		return d.function(o)
@@ -189,9 +153,6 @@ func list(v any, what string) []any {
 	return l
 }
 
-// holderList reads the direct form of a holder set: a list, or a single
-// holder standing for a list of one.
-// vanilla: HolderSetCodec.directCodec, ExtraCodecs.compactListCodec
 func holderList(v any) []any {
 	if v == nil {
 		return nil
@@ -215,7 +176,7 @@ func requireStr(o obj, key string) string {
 }
 
 func num(v any) (float64, bool) {
-	if b, isBool := v.(bool); isBool { // an SNBT 1b/0b arrives as a bool
+	if b, isBool := v.(bool); isBool {
 		if b {
 			return 1, true
 		}
@@ -255,7 +216,7 @@ func flag(o obj, key string, def bool) bool {
 		return def
 	}
 	if n, isNum := num(v); isNum && (n == 0 || n == 1) {
-		return n == 1 // an SNBT byte: true and false are 1b and 0b
+		return n == 1
 	}
 	b, isBool := v.(bool)
 	if !isBool {
@@ -311,7 +272,6 @@ func required(o obj, key string) any {
 	return v
 }
 
-// intAt and floatAt read a required context int or float provider field.
 func (d lootDecoder) intAt(o obj, key string) registry.LootNumber {
 	return d.intProvider(required(o, key))
 }
@@ -319,13 +279,8 @@ func (d lootDecoder) floatAt(o obj, key string) registry.LootNumber {
 	return d.floatProvider(required(o, key))
 }
 
-// intProvider reads a context int provider holder: a registry entry's name
-// or an inline provider.
-// vanilla: ContextIntProviders.CODEC
 func (d lootDecoder) intProvider(v any) registry.LootNumber { return providerOf(v, d.nestedIntTag) }
 
-// floatProvider reads a context float provider holder.
-// vanilla: ContextFloatProviders.CODEC
 func (d lootDecoder) floatProvider(v any) registry.LootNumber { return providerOf(v, d.nestedFloatTag) }
 
 func providerOf(v any, decode func(nbt.Tag) (registry.LootNumber, string)) registry.LootNumber {
@@ -377,18 +332,14 @@ func (d lootDecoder) entry(o obj) registry.LootEntry {
 	case "minecraft:loot_table":
 		ref, ok := o["value"].(string)
 		if !ok {
-			// vanilla: NestedLootTable.CODEC, an Either of a key and a table
 			inline := d.lootTable(object(o["value"], "value"))
 			return registry.LootReference{Inline: &inline, Weight: weight, Quality: quality, Conditions: conds, Functions: d.modifiers(o)}
 		}
 		return registry.LootReference{Table: registry.Qualify(ref), Weight: weight, Quality: quality, Conditions: conds, Functions: d.modifiers(o)}
 	case "minecraft:tag":
 		if items, ok := o["items"]; ok {
-			// vanilla: TagEntry.MAP_CODEC, ExpandableContainerBase.expandableFields
 			return registry.LootTag{Items: lootItems(holderSet(items, "item", d.tags.ItemTagMembers)), Expand: flag(o, "expand", false), Weight: weight, Conditions: conds, Functions: d.modifiers(o)}
 		}
-		// A pack in the earlier format names the tag and must say expand; a tag no pack
-		// defines holds nothing.
 		items, _ := d.tags.ItemTagMembers(registry.Qualify(strings.TrimPrefix(requireStr(o, "name"), "#")))
 		items = slices.Clone(items)
 		slices.Sort(items)
@@ -402,7 +353,6 @@ func (d lootDecoder) entry(o obj) registry.LootEntry {
 	return nil
 }
 
-// tagMembers resolves a tag against the tags loaded now, sorted.
 func tagMembers(kind, tag string, members func(string) ([]string, bool)) []string {
 	names, ok := members(registry.Qualify(tag))
 	if !ok {
@@ -413,7 +363,6 @@ func tagMembers(kind, tag string, members func(string) ([]string, bool)) []strin
 	return names
 }
 
-// holderSet reads one name, a list of names or a #tag.
 func holderSet(v any, kind string, members func(string) ([]string, bool)) []string {
 	switch k := v.(type) {
 	case []any:
@@ -432,9 +381,6 @@ func holderSet(v any, kind string, members func(string) ([]string, bool)) []stri
 	return nil
 }
 
-// conditions reads the optional condition holder of a pool, an entry or a
-// function.
-// vanilla: LootItemCondition.CODEC.optionalFieldOf("condition")
 func (d lootDecoder) conditions(o obj) []registry.LootCondition {
 	if v, ok := o["condition"]; ok {
 		return []registry.LootCondition{d.conditionHolder(v)}
@@ -442,9 +388,6 @@ func (d lootDecoder) conditions(o obj) []registry.LootCondition {
 	return nil
 }
 
-// conditionHolder reads a predicate's name, resolved when evaluated, or an
-// inline condition.
-// vanilla: LootItemCondition.CODEC
 func (d lootDecoder) conditionHolder(v any) registry.LootCondition {
 	if name, ok := v.(string); ok {
 		return registry.LootReferenceCondition{Name: holderName(name)}
@@ -477,9 +420,6 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// condition reads a condition of tools/gen loot's set, plus reference and
-// the weather, time, score, environment and value checks.
-// vanilla: LootItemConditions
 func condition(c obj) registry.LootCondition {
 	return (lootDecoder{ResourceDecoder: liveResourceDecoder()}).condition(c)
 }
@@ -500,7 +440,6 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 		out := registry.LootEnchantedChance{
 			Enchantment: registry.Qualify(requireStr(c, "enchantment")), Unenchanted: requireNum(c, "unenchanted_chance"),
 		}
-		// The linear form keeps its float64 numbers, as the generated tables do.
 		if registry.Qualify(optStr(enchanted, "type")) == "minecraft:linear" {
 			out.Base, out.PerLevel = requireNum(enchanted, "base"), requireNum(enchanted, "per_level_above_first")
 			return out
@@ -559,7 +498,6 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 		return registry.LootReferenceCondition{Name: registry.Qualify(requireStr(c, "name"))}
 	case "minecraft:time_check":
 		clock := registry.Qualify(requireStr(c, "clock"))
-		// vanilla: RegistryFixedCodec, which refuses an unknown holder at decode time
 		if clocks, _ := registry.Get("minecraft:world_clock"); clocks.ID(clock) < 0 {
 			fail("Failed to get element %s from registry minecraft:world_clock", clock)
 		}
@@ -617,15 +555,10 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 	return nil
 }
 
-// lootEntityTargets are the context entities a condition may name.
-// vanilla: LootContext.EntityTarget
 var lootEntityTargets = []string{
 	"this", "attacker", "direct_attacker", "attacking_player", "target_entity", "interacting_entity",
 }
 
-// contextRange reads an int or float range predicate: a provider is a point,
-// an object of optional min and max a line.
-// vanilla: IntRangePredicate.CODEC, FloatRangePredicate.CODEC
 func contextRange(v any, provider func(any) registry.LootNumber) registry.LootRange {
 	if o, ok := v.(map[string]any); ok && o["type"] == nil {
 		var out registry.LootRange
@@ -642,8 +575,6 @@ func contextRange(v any, provider func(any) registry.LootNumber) registry.LootRa
 
 func (decoder ResourceDecoder) damageSource(p obj) registry.LootCondition {
 	unknownKeys(p, "damage source predicate", "tags", "direct_entity", "source_entity", "is_direct")
-	// The shapes the generated tables write: one expected tag, optionally with
-	// a direct entity type; or only a source entity type and frog variant.
 	if tags := list(valueOr(p, "tags", []any{}), "tags"); len(tags) == 1 && (len(p) == 1 || len(p) == 2 && p["direct_entity"] != nil) {
 		tag := object(tags[0], "tag")
 		if expected, _ := tag["expected"].(bool); expected && len(tag) == 2 {
@@ -703,9 +634,6 @@ func (decoder ResourceDecoder) damageTypeSet(id any, direct string) registry.Loo
 	return registry.LootAnyOf{Terms: terms}
 }
 
-// damageHolderSet reads a #tag, one damage type or a list. Bare tag keys
-// remain readable for packs in the earlier format when no damage type has that name.
-// vanilla: TagPredicate.codec
 func damageHolderSet(id any) *registry.DamageTypeSet {
 	return liveResourceDecoder().damageHolderSet(id)
 }
@@ -750,8 +678,6 @@ func (decoder ResourceDecoder) itemPredicate(p obj) registry.LootItemPredicate {
 	if preds, ok := p["predicates"]; ok {
 		po := object(preds, "predicates")
 		unknownKeys(po, "item predicates", componentPredicateTypes...)
-		// An empty object asks only that the component be there.
-		// vanilla: AnyValue
 		for _, presence := range []struct {
 			key string
 			dst *bool
@@ -793,9 +719,6 @@ func (decoder ResourceDecoder) itemPredicate(p obj) registry.LootItemPredicate {
 	return out
 }
 
-// componentPredicateTypes are the partial component predicate types an item
-// predicate names.
-// vanilla: DataComponentPredicates
 var componentPredicateTypes = []string{
 	"minecraft:damage", "minecraft:enchantments", "minecraft:stored_enchantments", "minecraft:potion_contents",
 	"minecraft:custom_data", "minecraft:container", "minecraft:bundle_contents", "minecraft:firework_explosion",
@@ -804,11 +727,6 @@ var componentPredicateTypes = []string{
 	"minecraft:dyed_color", "minecraft:map_id",
 }
 
-// needsFullItemPredicate reports an item predicate that asks for more than the
-// item set, enchantments and component presence the loot tables read, which
-// registry.ItemPredicate then answers. It checks the shapes vanilla's codec
-// rejects the whole file for.
-// vanilla: ItemPredicate.CODEC, DataComponentMatchers.CODEC
 func needsFullItemPredicate(p obj) bool {
 	full := false
 	if c, ok := p["count"]; ok {
@@ -841,8 +759,6 @@ func needsFullItemPredicate(p obj) bool {
 	return full
 }
 
-// nbtOf converts a JSON object to the NBT the stored form of the same value
-// has, which the codecs of components and predicates read.
 func nbtOf(v obj) nbt.Compound {
 	compound, err := nbt.ParseOrderedSNBT(snbt(map[string]any(v)))
 	if err != nil {
@@ -851,10 +767,6 @@ func nbtOf(v obj) nbt.Compound {
 	return compound.Entries()
 }
 
-// componentTests reads an entity's partial component predicates. Only
-// villager/variant and custom_data are components an entity holds; the other
-// predicate types decode and never match.
-// vanilla: EntityPartialComponentsPredicate, DataComponentPredicate.CODEC
 func componentTests(predicates obj) []registry.LootComponentTest {
 	var out []registry.LootComponentTest
 	for name, v := range predicates {
@@ -894,9 +806,6 @@ func componentTests(predicates obj) []registry.LootComponentTest {
 	return out
 }
 
-// locationPredicate reads a LocationPredicate; an empty one matches every
-// loaded position.
-// vanilla: LocationPredicate.CODEC
 func (decoder ResourceDecoder) locationPredicate(predicate obj) registry.LootLocationCheck {
 	unknownKeys(predicate, "location predicate", "position", "biomes", "structures", "dimension", "smokey", "light", "block", "fluid", "can_see_sky")
 	var out registry.LootLocationCheck
@@ -964,8 +873,6 @@ func (decoder ResourceDecoder) locationPredicate(predicate obj) registry.LootLoc
 	return out
 }
 
-// fluidTagMembers lists the fluids of the two fluid tags.
-// vanilla: FluidTags.WATER, FluidTags.LAVA
 func fluidTagMembers(tag string) ([]string, bool) {
 	switch registry.Qualify(tag) {
 	case "minecraft:water":
@@ -976,8 +883,6 @@ func fluidTagMembers(tag string) ([]string, bool) {
 	return nil, false
 }
 
-// playerPredicate reads PlayerPredicate.
-// vanilla: PlayerPredicate.CODEC
 func (decoder ResourceDecoder) playerPredicate(o obj) *registry.LootPlayerPredicate {
 	unknownKeys(o, "player predicate", "level", "food", "gamemode", "stats", "recipes", "advancements", "looking_at", "input")
 	out := &registry.LootPlayerPredicate{}
@@ -1052,13 +957,8 @@ func (decoder ResourceDecoder) playerPredicate(o obj) *registry.LootPlayerPredic
 	return out
 }
 
-// SlotRangeKnown says whether a slot range name is one /item names; the
-// command package sets it. A nil one accepts every name.
-// vanilla: SlotRanges.CODEC
 var SlotRangeKnown func(name string) bool
 
-// doubleRange reads the bound key of o: one number or a min/max object,
-// open when absent.
 func doubleRange(o obj, key string) registry.AdvancementRange {
 	if v, ok := o[key]; ok {
 		return advDoubleRange(key, v)
@@ -1097,7 +997,6 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 			obj := object(v, key)
 			nested := decoder.entityPredicate(obj)
 			if key == "minecraft:vehicle" && len(obj) == 1 && nested.Type != "" {
-				// The generated tables write a plain vehicle type this way.
 				out.Vehicle = nested.Type
 				continue
 			}
@@ -1261,7 +1160,6 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 	return out
 }
 
-// intRange reads an IntRange: absent ends stay nil.
 func intRange(v any) (lo, hi *float64) {
 	if v == nil {
 		return nil, nil
@@ -1279,9 +1177,6 @@ func intRange(v any) (lo, hi *float64) {
 	return lo, hi
 }
 
-// intLimit reads a limit_count's bounds, context int providers; absent ends
-// stay nil.
-// vanilla: IntLimit.CODEC
 func (d lootDecoder) intLimit(o obj) (lo, hi registry.LootNumber) {
 	bound := func(key string) registry.LootNumber {
 		if v, ok := o[key]; ok {
@@ -1292,8 +1187,6 @@ func (d lootDecoder) intLimit(o obj) (lo, hi registry.LootNumber) {
 	return bound("min"), bound("max")
 }
 
-// lootConditionTypes is every loot condition type the game registers.
-// vanilla: LootItemConditionTypes.bootstrap
 var lootConditionTypes = []string{
 	"inverted", "any_of", "all_of", "random_chance", "random_chance_with_enchanted_bonus",
 	"entity_properties", "killed_by_player", "entity_scores", "match_block", "match_tool",
@@ -1302,9 +1195,6 @@ var lootConditionTypes = []string{
 	"enchantment_active_check", "environment_attribute_check",
 }
 
-// lootFunctionTypes is every loot function type the game registers, which
-// tells a type this server leaves out from one that does not exist.
-// vanilla: LootItemFunctions.bootstrap
 var lootFunctionTypes = []string{
 	"set_count", "set_item", "enchant_with_levels", "enchant_randomly",
 	"set_enchantments", "set_custom_data", "set_components", "furnace_smelt",
@@ -1328,8 +1218,6 @@ func (d lootDecoder) functions(v any) []registry.LootFunction {
 	return out
 }
 
-// holderName reads a holder's registry name; a tag names a holder set,
-// which this server does not model.
 func holderName(name string) string {
 	if strings.HasPrefix(name, "#") {
 		unsupported("a holder set %s is not supported by this server", name)
@@ -1337,10 +1225,6 @@ func holderName(name string) string {
 	return registry.Qualify(name)
 }
 
-// modifiers reads the optional modifier holder of a table, a pool or an
-// entry as the functions it runs in order. A pack in the earlier format
-// lists them under functions instead, which is still read.
-// vanilla: LootItemFunctions.CODEC.optionalFieldOf("modifier")
 func (d lootDecoder) modifiers(o obj) []registry.LootFunction {
 	v, ok := o["modifier"]
 	if !ok {
@@ -1359,9 +1243,6 @@ func (d lootDecoder) modifiers(o obj) []registry.LootFunction {
 	return []registry.LootFunction{fn}
 }
 
-// modifierHolder reads an item modifier's name, resolved when applied, an
-// inline function, or a list of holders run in order.
-// vanilla: LootItemFunctions.CODEC, SequenceFunction.INLINE_CODEC
 func (d lootDecoder) modifierHolder(v any) registry.LootFunction {
 	switch h := v.(type) {
 	case string:
@@ -1375,9 +1256,6 @@ func (d lootDecoder) modifierHolder(v any) registry.LootFunction {
 	return d.function(object(v, "modifier"))
 }
 
-// modifierAlternatives retains the failed branches of the direct and holder-set
-// codecs. A list's partial result already supplies its element's error.
-// vanilla: LootItemFunctions.DIRECT_CODEC, HolderSetCodec.directCodec
 func modifierAlternatives(v any, direct bool) {
 	r := recover()
 	if r == nil {
@@ -1401,9 +1279,6 @@ func modifierAlternatives(v any, direct bool) {
 	panic(lootFailure{msg: msg})
 }
 
-// modifierHolders reads a list of item modifier holders, each a name or an
-// inline typed function.
-// vanilla: LootItemFunctions.LIST_CODEC
 func (d lootDecoder) modifierHolders(v any) []registry.LootFunction {
 	if d.inlineLootTable {
 		if _, name := v.(string); !name {
@@ -1429,17 +1304,13 @@ func (decoder ResourceDecoder) enchantOptions(f obj) (names []string, tag string
 	names = holderSet(v, "enchantment", decoder.tags.EnchantmentTagMembers)
 	if s, isTag := v.(string); isTag {
 		if name, ok := strings.CutPrefix(s, "#"); ok {
-			// The members are read when the function runs, so a reload of the tag applies.
 			return nil, registry.Qualify(name)
 		}
 	}
 	return names, ""
 }
 
-// function reads one item function of the set tools/gen loot reads.
-// vanilla: LootItemFunctions
 func (d lootDecoder) function(f obj) registry.LootFunction {
-	// A pack in the earlier format keys the type as function.
 	key := "type"
 	if _, ok := f[key]; !ok && d.legacyFunctions {
 		if _, ok := f["function"]; ok {
@@ -1543,7 +1414,7 @@ func (d lootDecoder) function(f obj) registry.LootFunction {
 			fail("Unknown loot context parameter: %s", src)
 		}
 		if src == "block_entity" {
-			src = "" // the generated tables leave the default source empty
+			src = ""
 		}
 		return registry.LootCopyComponents{Source: src, Include: includeList(f), Exclude: stringList(f["exclude"]), Conditions: conds}
 	case "minecraft:set_random_dyes":
@@ -1568,9 +1439,6 @@ func (d lootDecoder) function(f obj) registry.LootFunction {
 		}
 		return registry.LootSetStewEffect{Effects: effects, Conditions: conds}
 	case "minecraft:exploration_map":
-		// The defaults are ExplorationMapFunction's DEFAULT_* constants;
-		// destination is a holder set, where a pack in the earlier format names a
-		// bare tag key, read as one when no structure has that name.
 		decoration := "minecraft:mansion"
 		var destination any = "#minecraft:on_treasure_maps"
 		if v, ok := f["destination"]; ok {
@@ -1651,15 +1519,10 @@ func (d lootDecoder) function(f obj) registry.LootFunction {
 	return nil
 }
 
-// contextNBTTargets are the context arguments an NBT provider reads.
-// vanilla: LootContextArg.createArgCodec
 var contextNBTTargets = []string{
 	"this", "attacker", "direct_attacker", "attacking_player", "target_entity", "interacting_entity", "block_entity",
 }
 
-// nbtSource reads an NBT provider: a context target as a bare string, or a
-// typed context or storage object.
-// vanilla: NbtProviders.CODEC
 func nbtSource(v any) registry.LootNBTSource {
 	target := func(name string) registry.LootNBTSource {
 		if !slices.Contains(contextNBTTargets, name) {
@@ -1682,8 +1545,6 @@ func nbtSource(v any) registry.LootNBTSource {
 	return registry.LootNBTSource{}
 }
 
-// copyOps reads the operations of copy_custom_data.
-// vanilla: CopyCustomDataFunction.CopyOperation.CODEC
 func copyOps(v any) []registry.LootCopyOp {
 	ops := []registry.LootCopyOp{}
 	for _, e := range list(v, "ops") {
@@ -1697,7 +1558,6 @@ func copyOps(v any) []registry.LootCopyOp {
 	return ops
 }
 
-// setName reads set_name; a missing name leaves the stack as it was.
 func setName(f obj, conds []registry.LootCondition) registry.LootFunction {
 	target, ok := f["target"].(string)
 	if ok && target != "custom_name" && target != "item_name" {
@@ -1711,9 +1571,6 @@ func setName(f obj, conds []registry.LootCondition) registry.LootFunction {
 	return registry.LootSetName{Name: name, ItemName: target == "item_name", Entity: textEntity(f), Conditions: conds}
 }
 
-// textEntity reads the optional entity a text function resolves its
-// selectors against.
-// vanilla: LootContextArg.ENTITY_CODEC
 func textEntity(f obj) string {
 	v, ok := f["entity"]
 	if !ok {
@@ -1726,7 +1583,6 @@ func textEntity(f obj) string {
 	return name
 }
 
-// textComponent reads a JSON text component, one this model can hold.
 func textComponent(v any) protocol.Text {
 	raw, _ := json.Marshal(v)
 	tag, _, err := protocol.ParseTextJSON(string(raw))
@@ -1740,9 +1596,6 @@ func textComponent(v any) protocol.Text {
 	return text
 }
 
-// listOperation reads the mode, offset and size of a ListOperation whose
-// list holds at most maxSize entries.
-// vanilla: ListOperation.codec
 func listOperation(f obj, maxSize int) registry.LootListOperation {
 	op := registry.LootListOperation{Mode: "append", Size: -1}
 	if v, ok := f["mode"]; ok {
@@ -1773,8 +1626,6 @@ func listOperation(f obj, maxSize int) registry.LootListOperation {
 	return op
 }
 
-// attributeModifier reads one modifier of set_attributes.
-// vanilla: SetAttributesFunction.Modifier.CODEC
 func (d lootDecoder) attributeModifier(m obj) registry.LootAttributeModifier {
 	out := registry.LootAttributeModifier{ID: registry.Qualify(requireStr(m, "id")), Amount: d.floatAt(m, "amount")}
 	out.Attribute = registry.Qualify(requireStr(m, "attribute"))
@@ -1803,8 +1654,6 @@ func (d lootDecoder) attributeModifier(m obj) registry.LootAttributeModifier {
 	return out
 }
 
-// includeList reads copy_components' optional include: nil when absent
-// (copy everything), non-nil when present, even if empty.
 func includeList(f obj) []string {
 	if _, ok := f["include"]; !ok {
 		return nil
@@ -1836,7 +1685,6 @@ func bonusFormula(f obj) registry.LootBonusFormula {
 	return nil
 }
 
-// snbt writes a JSON value as the SNBT a set_components keeps it as.
 func snbt(v any) string {
 	switch k := v.(type) {
 	case map[string]any:
@@ -1886,9 +1734,6 @@ func lootItems(names []string) []registry.Item {
 	return items
 }
 
-// lootEffects reads a MobEffectsPredicate: effect name to the tests of its
-// active instance.
-// vanilla: MobEffectsPredicate.CODEC
 func lootEffects(v any) map[string]registry.LootEffectPredicate {
 	out := map[string]registry.LootEffectPredicate{}
 	for name, ev := range object(v, "effects") {

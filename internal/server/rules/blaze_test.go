@@ -2,9 +2,6 @@ package rules
 
 import "testing"
 
-// TestABlazeDropsRodsOnlyForAPlayerAndGrowsWithLooting: the rod's nought to
-// one needs a player's kill, and looting III stretches it to at most four.
-// vanilla: entities/blaze.json
 func TestABlazeDropsRodsOnlyForAPlayerAndGrowsWithLooting(t *testing.T) {
 	for _, drops := range rollMany(t, "minecraft:entities/blaze", LootContext{}, 200, 701) {
 		if len(drops) != 0 {

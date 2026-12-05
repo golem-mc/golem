@@ -147,15 +147,15 @@ func vehicleBurnPass(w World, move bodyMove, rel AABB, fire, frozen *int, dead *
 		switch {
 		case rules.IsFire(state):
 			damage := fireBlockDamage
-			if rules.IsSoulFire(state) {
+			if registry.BlockOf(state) == registry.BlockSoulFire {
 				damage = soulFireDamage
 			}
 			steps.addFire(damage)
-		case rules.IsPowderSnow(state):
+		case registry.BlockOf(state) == registry.BlockPowderSnow:
 			steps.addSnow(x, y, z)
 		case rules.IsLayeredCauldron(state):
 			steps.addCauldron(x, y, z)
-		case rules.IsCactus(state):
+		case registry.BlockOf(state) == registry.BlockCactus:
 			hurt(float64(cactusDamage), rules.DamageTypeCactus, false)
 		case sweptLavaCauldron(x, y, z, state, from, dx, dy, dz):
 			steps.addLava()

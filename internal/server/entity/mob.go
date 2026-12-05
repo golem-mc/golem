@@ -3699,11 +3699,11 @@ func (m *Mob) powderSnowFlakes(w World, players []Player, events []MobEvent) []M
 		return events
 	}
 	feet := m.cell()
-	if !rules.IsPowderSnow(w.BlockAt(feet.X, feet.Y, feet.Z)) {
+	if registry.BlockOf(w.BlockAt(feet.X, feet.Y, feet.Z)) != registry.BlockPowderSnow {
 		return events
 	}
 	m.mobBox().insideCells(func(x, y, z int32) {
-		if !rules.IsPowderSnow(w.BlockAt(x, y, z)) || m.Rand.Intn(2) == 0 {
+		if registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockPowderSnow || m.Rand.Intn(2) == 0 {
 			return
 		}
 		sx := float64(m.Rand.Float32()*2-1) * 0.083333336
@@ -3732,7 +3732,7 @@ func (m *Mob) powderSnowContact(w World, scan *contactScan, events []MobEvent) [
 	}
 	var cells [][3]int32
 	m.mobBox().insideCells(func(x, y, z int32) {
-		if rules.IsPowderSnow(w.BlockAt(x, y, z)) {
+		if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockPowderSnow {
 			cells = append(cells, [3]int32{x, y, z})
 		}
 	})

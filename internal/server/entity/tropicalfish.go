@@ -51,7 +51,7 @@ func (m *Mob) finalizeTropicalFish(group *SpawnGroup) {
 
 func tropicalFishSpawnPositionOK(w SpawnWorld, x, y, z int32) bool {
 	if !rules.IsWater(w.BlockAt(x, y, z)) || !rules.IsWater(w.BlockAt(x, y-1, z)) ||
-		!rules.IsWaterBlock(w.BlockAt(x, y+1, z)) {
+		registry.BlockOf(w.BlockAt(x, y+1, z)) != registry.BlockWater {
 		return false
 	}
 	return w.Biome(x, y, z).InTag(registry.BiomeTagIDAllowsTropicalFishSpawnsAtAnyHeight) ||

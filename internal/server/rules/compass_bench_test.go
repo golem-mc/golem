@@ -13,8 +13,6 @@ func (benchLodestoneWorld) LodestoneCached(x, y, z int32) (present, known bool) 
 
 var clearLostLodestoneBench protocol.ItemStack
 
-// BenchmarkClearLostLodestone runs the tick guard over component-bearing
-// non-compasses and tracked compasses whose lodestone is gone.
 func BenchmarkClearLostLodestone(b *testing.B) {
 	tracker := protocol.LodestoneTracker{
 		Target:  &protocol.LodestoneTarget{Dimension: "minecraft:overworld", X: 2, Y: 64, Z: 1},

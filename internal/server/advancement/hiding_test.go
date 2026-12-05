@@ -2,11 +2,8 @@ package advancement
 
 import "testing"
 
-// TestApplyPackHidingDropsTheNodeAndItsChildren checks that a hidden vanilla
-// advancement leaves the tree with every advancement below it.
-// vanilla: ServerAdvancementManager.apply
 func TestApplyPackHidingDropsTheNodeAndItsChildren(t *testing.T) {
-	t.Cleanup(func() { ApplyPack(nil) })
+	t.Cleanup(func() { ApplyPackHiding(nil, nil) })
 	if Vanilla().Get("minecraft:story/mine_stone") == nil || Vanilla().Get("minecraft:story/upgrade_tools") == nil {
 		t.Fatal("the vanilla tree lacks the story advancements this test hides")
 	}

@@ -8,27 +8,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The merchant window's part of a click: Menu[0] and Menu[1] the payments,
-// Menu[MerchantResultSlot] the stored result, recomputed by RecomputeMerchant
-// after any payment change. Offers is shared with the merchant: a take bumps
-// Uses in place.
-// vanilla: MerchantMenu, MerchantContainer, MerchantResultSlot
-
-// Cost is an item and count a trade asks for. The only component predicate
-// modelled is Water.
-// vanilla: ItemCost
 type Cost struct {
 	ItemID int32
 	Count  int32
-	// Water requires the stack's potion_contents to be exactly the water
-	// potion.
-	Water bool
+	Water  bool
 }
 
 var waterPotion = registry.MustPotion("minecraft:water")
 
-// matches reports whether a stack is of the cost's item and components.
-// vanilla: ItemCost.test
 func (c Cost) matches(s protocol.ItemStack) bool {
 	if s.Empty() || s.ItemID != c.ItemID {
 		return false
@@ -41,9 +28,6 @@ func (c Cost) matches(s protocol.ItemStack) bool {
 		len(contents.CustomEffects) == 0 && contents.CustomName == nil
 }
 
-// PutPredicate writes the cost's component predicate for the Merchant Offers
-// packet.
-// vanilla: DataComponentExactPredicate.STREAM_CODEC
 func (c Cost) PutPredicate(b *protocol.Buffer) {
 	if !c.Water {
 		b.PutVarInt(0)
@@ -54,8 +38,6 @@ func (c Cost) PutPredicate(b *protocol.Buffer) {
 	b.PutPotionContents(protocol.PotionContents{Potion: waterPotion})
 }
 
-// Offer is one trade, vanilla's MerchantOffer. A zero CostB.Count means the
-// trade has no second cost.
 type Offer struct {
 	CostA, CostB    Cost
 	Result          protocol.ItemStack
@@ -64,34 +46,23 @@ type Offer struct {
 	SpecialPrice    int32
 	Demand          int32
 	PriceMultiplier float32
-	// RewardExp is whether a trade drops an experience orb.
-	RewardExp bool
+	RewardExp       bool
 }
 
-// HasCostB reports whether the trade asks for a second item.
 func (o Offer) HasCostB() bool { return o.CostB.Count > 0 }
 
-// PricedCountA is the first cost's count after demand and the special
-// price, clamped to one stack.
-// vanilla: MerchantOffer.getModifiedCostCount
 func (o Offer) PricedCountA() int32 {
 	base := o.CostA.Count
 	demand := max(0, int32(math.Floor(float64(float32(base*o.Demand)*o.PriceMultiplier))))
 	return min(max(base+demand+o.SpecialPrice, 1), registry.MaxStackSize(o.CostA.ItemID))
 }
 
-// ReputationDiscount lowers each offer's price by the villager's reputation
-// of the player scaled by the offer's price multiplier.
-// vanilla: Villager.updateSpecialPrices
 func ReputationDiscount(offers []Offer, reputation int) {
 	for i := range offers {
 		offers[i].SpecialPrice -= int32(math.Floor(float64(float32(reputation) * offers[i].PriceMultiplier)))
 	}
 }
 
-// HeroDiscount lowers each offer's price for a player with Hero of the
-// Village at the given amplifier, by at least one item.
-// vanilla: Villager.updateSpecialPrices
 func HeroDiscount(offers []Offer, amplifier int32) {
 	modifier := 0.3 + 0.0625*float64(amplifier)
 	for i := range offers {
@@ -99,12 +70,8 @@ func HeroDiscount(offers []Offer, amplifier int32) {
 	}
 }
 
-// OutOfStock reports whether the trade has no uses left.
-// vanilla: MerchantOffer.isOutOfStock
 func (o Offer) OutOfStock() bool { return o.Uses >= o.MaxUses }
 
-// satisfiedBy reports whether the two payment stacks pay for the trade.
-// vanilla: MerchantOffer.satisfiedBy
 func (o Offer) satisfiedBy(a, b protocol.ItemStack) bool {
 	if !o.CostA.matches(a) || a.Count < o.PricedCountA() {
 		return false
@@ -115,9 +82,6 @@ func (o Offer) satisfiedBy(a, b protocol.ItemStack) bool {
 	return b.Empty()
 }
 
-// take spends the trade's cost out of the two stacks, reporting whether
-// they paid for it.
-// vanilla: MerchantOffer.take
 func (o Offer) take(a, b *protocol.ItemStack) bool {
 	if !o.satisfiedBy(*a, *b) {
 		return false
@@ -129,9 +93,6 @@ func (o Offer) take(a, b *protocol.ItemStack) bool {
 	return true
 }
 
-// recipeFor is the index of the offer the payment buys, -1 for none. An
-// in-range hint is the only offer checked; hint 0 is no hint.
-// vanilla: MerchantOffers.getRecipeFor
 func recipeFor(offers []Offer, a, b protocol.ItemStack, hint int32) int {
 	if hint > 0 && int(hint) < len(offers) {
 		if offers[hint].satisfiedBy(a, b) {
@@ -147,9 +108,6 @@ func recipeFor(offers []Offer, a, b protocol.ItemStack, hint int32) int {
 	return -1
 }
 
-// activeOffer is the offer the payments buy, slots as costs A and B or
-// swapped when the first does not pay; ok is false when none is in stock.
-// vanilla: MerchantContainer.updateSellItem
 func activeOffer(menu []protocol.ItemStack, offers []Offer, hint int32) (index int, ok bool) {
 	a, b := menu[0], menu[1]
 	if a.Empty() {
@@ -167,13 +125,9 @@ func activeOffer(menu []protocol.ItemStack, offers []Offer, hint int32) (index i
 	return -1, false
 }
 
-// RecomputeMerchant recomputes the result from the payments, reporting
-// whether it changed; with no offers the slot is left alone.
-// vanilla: MerchantContainer.updateSellItem
 func RecomputeMerchant(menu []protocol.ItemStack, offers []Offer, hint int32) (stored bool) {
 	var result protocol.ItemStack
 	if menu[0].Empty() && menu[1].Empty() {
-		// no payment, no result
 	} else if len(offers) == 0 {
 		return false
 	} else if i, ok := activeOffer(menu, offers, hint); ok {
@@ -186,12 +140,8 @@ func RecomputeMerchant(menu []protocol.ItemStack, offers []Offer, hint int32) (s
 	return true
 }
 
-// merchantTake spends the cost, counts the use, reports its experience and
-// recomputes.
-// vanilla: MerchantResultSlot.onTake
 func merchantTake(view View, inv *player.Inventory, outcome *Outcome) {
 	i, ok := activeOffer(view.Menu, view.Offers, view.Hint)
-	// vanilla: MerchantResultSlot.checkTakeAchievements, ItemStack.onCraftedBy
 	if result := view.Menu[MerchantResultSlot]; !result.Empty() {
 		outcome.Crafted = append(outcome.Crafted, result)
 	}
@@ -220,9 +170,6 @@ func nonEmpty(s protocol.ItemStack) protocol.ItemStack {
 
 var merchantResultSlot = resultSlot{slot: MerchantResultSlot, output: identityStack, take: merchantTake, loseRest: true, sameItem: true}
 
-// SelectTrade handles Select Trade: sets the hint, empties the payments into
-// the player's things and, if both clear, fills them with the offer's costs.
-// vanilla: MerchantMenu.setSelectionHint, MerchantMenu.tryMoveItems
 func SelectTrade(view View, inv *player.Inventory, index int32, outcome *Outcome) {
 	if index < 0 || int(index) >= len(view.Offers) {
 		return
@@ -250,9 +197,6 @@ func SelectTrade(view View, inv *player.Inventory, index int32, outcome *Outcome
 	}
 }
 
-// moveToPayment fills a payment slot with the cost's item from the player's
-// things, up to a stack.
-// vanilla: MerchantMenu.moveFromInventoryToPaymentSlot
 func moveToPayment(view View, inv *player.Inventory, payment int32, cost Cost, outcome *Outcome) {
 	base := view.Kind.Layout().InvBase
 	for slot := base; slot < base+player.MainInvSlots; slot++ {

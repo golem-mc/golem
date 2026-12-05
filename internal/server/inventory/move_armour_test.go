@@ -8,16 +8,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestShiftClickEquipsArmourFromThePlayersThings checks the piece of
-// armour a shift-click moves out of the player's own things: it tries
-// the armour slot its equippable component names first - vanilla:
-// InventoryMenu.quickMoveStack - and falls in between the main
-// inventory and the hotbar only when that slot is taken.
 func TestShiftClickEquipsArmourFromThePlayersThings(t *testing.T) {
 	chestplate := protocol.ItemStack{ItemID: itemID(t, "minecraft:iron_chestplate"), Count: 1}
 	helmet := protocol.ItemStack{ItemID: itemID(t, "minecraft:diamond_helmet"), Count: 1}
 
-	// A chestplate in the main inventory goes straight onto its slot.
 	inv := &player.Inventory{}
 	inv.Set(player.MainSlot, chestplate)
 	var outcome Outcome
@@ -33,7 +27,6 @@ func TestShiftClickEquipsArmourFromThePlayersThings(t *testing.T) {
 		t.Error("a shift-click that put armour on was not marked for the equipment broadcast")
 	}
 
-	// One in the hotbar goes the same way, onto the slot it belongs in.
 	inv = &player.Inventory{}
 	inv.Set(player.HotbarSlot, helmet)
 	outcome = Outcome{}
@@ -46,8 +39,6 @@ func TestShiftClickEquipsArmourFromThePlayersThings(t *testing.T) {
 		t.Errorf("hotbar slot 36 = %+v, want it emptied by the move", inv.Slots[player.HotbarSlot])
 	}
 
-	// Its slot taken, the piece falls in between the main inventory and
-	// the hotbar: nothing is forced onto the worn one.
 	inv = &player.Inventory{}
 	inv.Set(player.ArmorSlot+1, chestplate)
 	inv.Set(player.MainSlot, chestplate)
@@ -61,9 +52,6 @@ func TestShiftClickEquipsArmourFromThePlayersThings(t *testing.T) {
 		t.Errorf("the chest slot holds %+v, want the worn chestplate untouched", got)
 	}
 
-	// And a piece already worn moves the other way, into the main
-	// inventory and the hotbar - which is where the vanilla server's
-	// quickMoveStack sends the armour slots' stacks.
 	inv = &player.Inventory{}
 	inv.Set(player.ArmorSlot, helmet)
 	outcome = Outcome{}
@@ -77,11 +65,6 @@ func TestShiftClickEquipsArmourFromThePlayersThings(t *testing.T) {
 	}
 }
 
-// TestBindingCurseKeepsWornArmourOn checks every way a survival player
-// takes a worn piece with Curse of Binding off: a click, a shift-click, a
-// number-key swap, a drop and a double-click gather all leave it in place, while creative is free
-// to.
-// vanilla: ArmorSlot.mayPickup
 func TestBindingCurseKeepsWornArmourOn(t *testing.T) {
 	curse, ok := registry.EnchantmentID("minecraft:binding_curse")
 	if !ok {
@@ -125,7 +108,6 @@ func TestBindingCurseKeepsWornArmourOn(t *testing.T) {
 		}
 	}
 
-	// A cursed piece in the main inventory moves freely.
 	inv := &player.Inventory{}
 	inv.Set(player.MainSlot, cursed)
 	session := &Session{}
@@ -134,8 +116,6 @@ func TestBindingCurseKeepsWornArmourOn(t *testing.T) {
 		t.Errorf("the cursed helmet in the main inventory did not come up: %+v", session.Carried)
 	}
 
-	// The double click that gathers leaves a worn cursed pumpkin alone: it
-	// stacks to 64, so the sweep reaches the armour slot.
 	pumpkin := protocol.ItemStack{ItemID: itemID(t, "minecraft:carved_pumpkin"), Count: 1,
 		Enchantments: map[int32]int32{curse: 1}}
 	for _, creative := range []bool{false, true} {

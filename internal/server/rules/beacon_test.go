@@ -10,10 +10,6 @@ func beaconEffect(name string) int32 {
 	return registry.MustMobEffect(name)
 }
 
-// TestBeaconValidateEffects walks the choices a beacon of each level may
-// hold: the primary of the level alone, the secondary only a fourth level
-// buys, never a primary regeneration, and the unmade choice that clears.
-// vanilla: BeaconBlockEntity.validateEffects
 func TestBeaconValidateEffects(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -50,15 +46,8 @@ func TestBeaconValidateEffects(t *testing.T) {
 	}
 }
 
-// worldMinY is the overworld's own floor, the low line the pyramid stops
-// at for the stubs these tests read.
 const worldMinY = int32(-64)
 
-// TestBeaconPyramidLevelCounting counts the pyramid layers a beacon stands
-// on: one per unbroken square of base blocks, nothing for a gap in the
-// first, the layers above a break to the first uncounted, and the base
-// materials the tag holds all counting alike.
-// vanilla: BeaconBlockEntity.updateBase
 func TestBeaconPyramidLevelCounting(t *testing.T) {
 	t.Parallel()
 	iron := registry.BlockStates["minecraft:iron_block"]
@@ -66,7 +55,6 @@ func TestBeaconPyramidLevelCounting(t *testing.T) {
 	diamond := registry.BlockStates["minecraft:diamond_block"]
 	dirt := registry.BlockStates["minecraft:dirt"]
 
-	// A full pyramid of mixed base materials, all in the base tag.
 	blocks := stubBlocks{}
 	for step := int32(1); step <= 4; step++ {
 		for x := -step; x <= step; x++ {
@@ -78,20 +66,18 @@ func TestBeaconPyramidLevelCounting(t *testing.T) {
 	if got := BeaconPyramidLevel(blocks, 0, 0, 0, worldMinY); got != 4 {
 		t.Errorf("a full pyramid counts %d, want 4", got)
 	}
-	// The other base materials count alike: still the four levels.
+
 	blocks[[3]int32{0, -1, 0}] = gold
 	blocks[[3]int32{0, -2, 0}] = diamond
 	if got := BeaconPyramidLevel(blocks, 0, 0, 0, worldMinY); got != 4 {
 		t.Errorf("a pyramid of mixed base materials counts %d, want 4", got)
 	}
 
-	// A block of the middle of the first layer missing undoes everything.
 	delete(blocks, [3]int32{0, -1, 0})
 	if got := BeaconPyramidLevel(blocks, 0, 0, 0, worldMinY); got != 0 {
 		t.Errorf("a pyramid with a hole in its base counts %d, want 0", got)
 	}
 
-	// The fourth layer gone leaves three: each layer below it whole.
 	blocks[[3]int32{0, -1, 0}] = iron
 	for x := int32(-4); x <= 4; x++ {
 		for z := int32(-4); z <= 4; z++ {
@@ -102,20 +88,16 @@ func TestBeaconPyramidLevelCounting(t *testing.T) {
 		t.Errorf("a three-layer pyramid counts %d, want 3", got)
 	}
 
-	// A corner of the second layer out costs the layers from it up.
 	blocks[[3]int32{2, -2, 2}] = dirt
 	if got := BeaconPyramidLevel(blocks, 0, 0, 0, worldMinY); got != 1 {
 		t.Errorf("a pyramid with a dirt corner at its second layer counts %d, want 1", got)
 	}
 
-	// Nothing but the beacon's own floor stands: no pyramid at all.
 	if got := BeaconPyramidLevel(stubBlocks{}, 0, 0, 0, worldMinY); got != 0 {
 		t.Errorf("bare ground counts %d, want 0", got)
 	}
 }
 
-// beamReaches scans the column above a beacon at (0, 64, 0) to top and
-// reports whether the finished scan holds a beam section.
 func beamReaches(blocks stubBlocks, top int32) bool {
 	blocks[[3]int32{0, 64, 0}] = registry.BlockStates["minecraft:beacon"]
 	var scan BeaconScan
@@ -124,10 +106,6 @@ func beamReaches(blocks stubBlocks, top int32) bool {
 	return scan.HasSection
 }
 
-// TestBeaconBeamScan checks the column a beacon's beam climbs: whatever
-// occludes light fully stops it, the glasses it passes through pick up,
-// and bedrock above is the one opaque block the beam climbs past.
-// vanilla: BeaconBlockEntity.tick
 func TestBeaconBeamScan(t *testing.T) {
 	t.Parallel()
 	blocks := stubBlocks{}
@@ -156,9 +134,6 @@ func TestBeaconBeamScan(t *testing.T) {
 	}
 }
 
-// TestBeaconScanFromMinYReachesABeaconAtYZero: the fresh cursor minY-1 lets
-// the scan start at a beacon at Y=0, which the zero cursor would skip.
-// vanilla: BeaconBlockEntity.setLevel
 func TestBeaconScanFromMinYReachesABeaconAtYZero(t *testing.T) {
 	t.Parallel()
 	blocks := stubBlocks{{0, 0, 0}: registry.BlockStates["minecraft:beacon"]}

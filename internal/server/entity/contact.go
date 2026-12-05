@@ -33,16 +33,16 @@ var contactOf = func() *[registry.BlockCount]contactSet {
 			bit  contactSet
 			test func(uint16) bool
 		}{
-			{contactCactus, rules.IsCactus},
-			{contactBerryBush, rules.IsSweetBerryBush},
+			{contactCactus, func(s uint16) bool { return registry.BlockOf(s) == registry.BlockCactus }},
+			{contactBerryBush, func(s uint16) bool { return registry.BlockOf(s) == registry.BlockSweetBerryBush }},
 			{contactStuck, func(s uint16) bool { _, _, _, ok := rules.StuckMultiplier(s, true, false); return ok }},
-			{contactLavaCauldron, rules.IsLavaCauldron},
-			{contactPowderSnow, rules.IsPowderSnow},
+			{contactLavaCauldron, func(s uint16) bool { return registry.BlockOf(s) == registry.BlockLavaCauldron }},
+			{contactPowderSnow, func(s uint16) bool { return registry.BlockOf(s) == registry.BlockPowderSnow }},
 			{contactLayeredCauldron, rules.IsLayeredCauldron},
-			{contactWitherRose, rules.IsWitherRose},
+			{contactWitherRose, func(s uint16) bool { return registry.BlockOf(s) == registry.BlockWitherRose }},
 			{contactCrop, rules.IsTrampledCrop},
 			{contactEyeblossom, func(s uint16) bool { return registry.BlockOf(s) == registry.BlockOpenEyeblossom }},
-			{contactHoney, rules.IsHoneyBlock},
+			{contactHoney, func(s uint16) bool { return registry.BlockOf(s) == registry.BlockHoneyBlock }},
 			{contactBubbleColumn, func(s uint16) bool { _, ok := rules.BubbleColumnDrag(s); return ok }},
 		} {
 			if c.test(s) {

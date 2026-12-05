@@ -6,25 +6,20 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// File is where the board is saved, under the world directory.
 const File = "data/minecraft/scoreboard.dat"
 
-// Dirty says the board changed since it was last packed.
 func (b *Board) Dirty() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.dirty
 }
 
-// MarkDirty has the next save write the board, for a save that failed.
 func (b *Board) MarkDirty() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.dirty = true
 }
 
-// Pack returns scoreboard.dat's data compound and marks the board clean.
-// vanilla: ScoreboardSaveData.Packed
 func (b *Board) Pack() nbt.Compound {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -79,9 +74,6 @@ func (b *Board) Pack() nbt.Compound {
 	}
 }
 
-// Load fills an empty board from scoreboard.dat, skipping unreadable entries.
-// It sends no events: no client has joined yet.
-// vanilla: ScoreboardSaveData.loadFrom
 func (b *Board) Load(data nbt.Compound) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -92,7 +84,6 @@ func (b *Board) Load(data nbt.Compound) {
 			continue
 		}
 		name, _ := nbt.Get[nbt.String](entry, "Name")
-		// vanilla: Objective.Packed (optionalFieldOf, the default left out)
 		criteriaName := nbt.String("dummy")
 		if v, ok := nbt.Get[nbt.String](entry, "CriteriaName"); ok {
 			criteriaName = v
@@ -159,12 +150,8 @@ func boolByte(v bool) nbt.Byte {
 	return 0
 }
 
-// formatTypes are the number formats' saved type ids, indexed by FormatKind.
 var formatTypes = []string{"minecraft:blank", "minecraft:styled", "minecraft:fixed"}
 
-// packFormat saves a number format: its type, a styled one's style inline, a
-// fixed one's component under value.
-// vanilla: NumberFormatTypes.CODEC
 func packFormat(f *NumberFormat) nbt.Compound {
 	out := nbt.Compound{}
 	if f.Kind == FormatStyled {

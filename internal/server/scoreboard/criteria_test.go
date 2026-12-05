@@ -2,9 +2,6 @@ package scoreboard
 
 import "testing"
 
-// TestUpdateCriteriaWritesReadOnlyObjectives checks that the game's write
-// reaches a read-only objective, skips others, and a Sampler writes only a
-// change.
 func TestUpdateCriteriaWritesReadOnlyObjectives(t *testing.T) {
 	b := New(nil)
 	health, _ := LookupCriteria("health")

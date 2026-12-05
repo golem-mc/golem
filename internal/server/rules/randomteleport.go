@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// RandomTeleportWorld is the slice of the world a random teleport reads.
 type RandomTeleportWorld interface {
 	BlockReader
 	BoxCollides(minX, minY, minZ, maxX, maxY, maxZ float64) bool
@@ -18,16 +17,8 @@ type RandomTeleportWorld interface {
 	LogicalHeight() int32
 }
 
-// randomTeleportAttempts is how many spots a teleport_randomly tries.
-// vanilla: TeleportRandomlyConsumeEffect.apply
 const randomTeleportAttempts = 16
 
-// RandomTeleport picks a chorus fruit destination: up to 16 tries within
-// diameter/2 per axis (y clamped to the logical height), each dropped to the
-// first motion-blocking block and kept if a 0.6 x 1.8 body fits clear of
-// blocks and liquid, with neither the floor nor a block in the body in
-// #consumable_does_not_teleport_to. false when none fits.
-// vanilla: TeleportRandomlyConsumeEffect.apply, LivingEntity.randomTeleport
 func RandomTeleport(w RandomTeleportWorld, x, y, z float64, diameter float32, dice *rand.Rand) (nx, ny, nz float64, ok bool) {
 	d := float64(diameter)
 	minY := float64(w.MinY())
@@ -43,9 +34,6 @@ func RandomTeleport(w RandomTeleportWorld, x, y, z float64, diameter float32, di
 	return 0, 0, 0, false
 }
 
-// landRandomTeleport clamps the point into the border, drops it to the
-// ground below and reports where a player's body fits there.
-// vanilla: LivingEntity.randomTeleport, LivingEntity.checkPositionAndTeleport
 func landRandomTeleport(w RandomTeleportWorld, x, y, z float64) (nx, ny, nz float64, ok bool) {
 	x, z = w.ClampToBorder(x, z)
 	bx, bz := int32(math.Floor(x)), int32(math.Floor(z))
@@ -80,9 +68,6 @@ func landRandomTeleport(w RandomTeleportWorld, x, y, z float64) (nx, ny, nz floa
 	return x, y, z, true
 }
 
-// AnyBlockIn reports whether a block whose cell the box touches, edges
-// included, matches.
-// vanilla: LevelReader.findBlocksIn
 func AnyBlockIn(w BlockReader, minX, minY, minZ, maxX, maxY, maxZ float64, match func(uint16) bool) bool {
 	for cy := int32(math.Floor(minY)); cy <= int32(math.Floor(maxY)); cy++ {
 		for cz := int32(math.Floor(minZ)); cz <= int32(math.Floor(maxZ)); cz++ {
@@ -96,8 +81,6 @@ func AnyBlockIn(w BlockReader, minX, minY, minZ, maxX, maxY, maxZ float64, match
 	return false
 }
 
-// CanTeleportTo reports a block a random teleport can land on.
-// vanilla: LivingEntity.randomTeleport
 func CanTeleportTo(state uint16) bool {
 	return registry.BlockOf(state).InTag(registry.TagIDEntitiesCanTeleportTo)
 }

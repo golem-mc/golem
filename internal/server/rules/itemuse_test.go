@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Item.getUseDuration
 func TestDefaultUseIsInstant(t *testing.T) {
 	stack := func(item registry.Item) protocol.ItemStack {
 		return protocol.ItemStack{ItemID: int32(item), Count: 1}

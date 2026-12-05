@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 type stuckFactor [3]float64
@@ -42,7 +43,7 @@ func blockSpeedFactorSupported(w World, x, feetY, z float64, sup rules.Support, 
 
 func speedFactorHere(state uint16) (factor float64, useHere bool) {
 	here := rules.BlockSpeedFactor(state)
-	return here, here != 1 || rules.IsWaterBlock(state) || rules.IsBubbleColumn(state)
+	return here, here != 1 || registry.BlockOf(state) == registry.BlockWater || registry.BlockOf(state) == registry.BlockBubbleColumn
 }
 
 func blockJumpFactor(w World, x, feetY, z float64) float64 {
@@ -62,11 +63,11 @@ func stuckIn(w World, box AABB, x, feetY, z float64, living, weaving, skipWeb, s
 	fx, fy, fz := int32(math.Floor(x)), int32(math.Floor(feetY)), int32(math.Floor(z))
 	box.insideCells(func(cx, cy, cz int32) {
 		state := w.BlockAt(cx, cy, cz)
-		if living && rules.IsPowderSnow(state) && (cx != fx || cy != fy || cz != fz) {
+		if living && registry.BlockOf(state) == registry.BlockPowderSnow && (cx != fx || cy != fy || cz != fz) {
 			return
 		}
 		mx, my, mz, ok := rules.StuckMultiplier(state, living, weaving)
-		if !ok || skipWeb && rules.IsCobweb(state) || skipBerry && rules.IsSweetBerryBush(state) {
+		if !ok || skipWeb && registry.BlockOf(state) == registry.BlockCobweb || skipBerry && registry.BlockOf(state) == registry.BlockSweetBerryBush {
 			return
 		}
 		out = stuckFactor{mx, my, mz}
@@ -78,5 +79,5 @@ func insideNonLiving(state uint16, sideways bool, stuck *stuckFactor) (flake boo
 	if mx, my, mz, ok := rules.StuckMultiplier(state, false, false); ok {
 		*stuck = stuckFactor{mx, my, mz}
 	}
-	return sideways && rules.IsPowderSnow(state)
+	return sideways && registry.BlockOf(state) == registry.BlockPowderSnow
 }

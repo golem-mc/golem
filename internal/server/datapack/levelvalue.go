@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// decodeLevelValue reads a level-based value: a bare number or a compound
-// with a type.
-// vanilla: LevelBasedValue.CODEC
 func decodeLevelValue(tag nbt.Tag) (*registry.EnchLevelValue, string) {
 	if v, ok := nbt.FloatValue(tag); ok {
 		return &registry.EnchLevelValue{Kind: registry.EnchValueConstant, Constant: v}, ""

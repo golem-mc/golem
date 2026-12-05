@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// TestShiftClickRoutesBetweenTheWindowsSections checks the routing of the
-// shift-click, which is every window's own decision about where a stack
-// goes: a chest hands the player's things back from the hotbar's far end, a
-// player's own window moves between its main inventory and hotbar, and a
-// furnace tries the slot the item belongs in.
 func TestShiftClickRoutesBetweenTheWindowsSections(t *testing.T) {
 	apples := protocol.ItemStack{ItemID: itemID(t, "minecraft:apple"), Count: 10}
 	stone := protocol.ItemStack{ItemID: itemID(t, "minecraft:stone"), Count: 64}
@@ -21,9 +16,6 @@ func TestShiftClickRoutesBetweenTheWindowsSections(t *testing.T) {
 	rawIron := protocol.ItemStack{ItemID: itemID(t, "minecraft:raw_iron"), Count: 1}
 	coal := protocol.ItemStack{ItemID: itemID(t, "minecraft:coal"), Count: 1}
 
-	// A chest's slot lands in the player's things counted from the
-	// hotbar's far end: nothing to merge with and a window of 63 slots,
-	// so the first empty from the back is window slot 62.
 	chest := make(slots, 27)
 	chest[3] = apples
 	inv := &player.Inventory{}
@@ -45,9 +37,6 @@ func TestShiftClickRoutesBetweenTheWindowsSections(t *testing.T) {
 			outcome.EntitySlots)
 	}
 
-	// The player's things land in the chest's first free slot, counted from
-	// the front: window slot 27 is the main inventory's first, so it lands
-	// in the chest's slot 0.
 	chest = make(slots, 27)
 	inv = &player.Inventory{}
 	inv.Set(player.MainSlot, stone)
@@ -62,7 +51,6 @@ func TestShiftClickRoutesBetweenTheWindowsSections(t *testing.T) {
 		t.Errorf("main inventory slot 9 = %+v, want it emptied by the move", inv.Slots[player.MainSlot])
 	}
 
-	// In the player's own window, each section moves to the other.
 	inv = &player.Inventory{}
 	inv.Set(player.HotbarSlot, pearls)
 	outcome = Outcome{}
@@ -81,7 +69,6 @@ func TestShiftClickRoutesBetweenTheWindowsSections(t *testing.T) {
 		t.Errorf("hotbar slot 36 = %+v, want the diamonds moved in from the main inventory", got)
 	}
 
-	// The furnace tries where the item belongs.
 	furnace := make(slots, 3)
 	inv = &player.Inventory{}
 	inv.Set(player.MainSlot, rawIron)
@@ -106,11 +93,6 @@ func TestShiftClickRoutesBetweenTheWindowsSections(t *testing.T) {
 
 }
 
-// TestShiftClickOutOfACookingWindowMovesInputAndFuelForwards checks which
-// end of the player's things the three cooking windows' shift-click fills:
-// the ingredient and the fuel walk forwards from window slot 3, the first
-// main-inventory slot, and only the output walks backwards from the hotbar's
-// far end. vanilla: AbstractFurnaceMenu.quickMoveStack
 func TestShiftClickOutOfACookingWindowMovesInputAndFuelForwards(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -121,8 +103,6 @@ func TestShiftClickOutOfACookingWindowMovesInputAndFuelForwards(t *testing.T) {
 		{"smoker", KindSmoker},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// The ingredient slot 0 and the fuel slot 1: an empty
-			// inventory's first main-inventory slot is window slot 3.
 			for _, in := range []struct {
 				slot  int32
 				stack protocol.ItemStack
@@ -146,7 +126,6 @@ func TestShiftClickOutOfACookingWindowMovesInputAndFuelForwards(t *testing.T) {
 				}
 			}
 
-			// The output slot 2 still empties into the hotbar's far end.
 			ingots := protocol.ItemStack{ItemID: itemID(t, "minecraft:iron_ingot"), Count: 3}
 			furnace := make(slots, 3)
 			furnace[2] = ingots

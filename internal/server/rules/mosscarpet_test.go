@@ -13,8 +13,6 @@ func mossProps(t *testing.T, s uint16) map[string]string {
 	return registry.ParseStateProps(raw)
 }
 
-// TestMossyCarpetSidesGrowTallAndTopperLosesBaselessSides covers the tall
-// side under a topper and the topper losing a side its base lacks.
 func TestMossyCarpetSidesGrowTallAndTopperLosesBaselessSides(t *testing.T) {
 	stone, _ := registry.FindState("minecraft:stone", nil)
 	topper, _ := registry.FindState(paleMossCarpet, map[string]string{

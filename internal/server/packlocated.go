@@ -106,7 +106,7 @@ func (c *client) lootBody(pos player.Position) *rules.LootEntity {
 		int64(c.player.Vitals().AgeTicks), [3]float64{movement.X, movement.Y, movement.Z})
 }
 
-func bodyLootEntity(w rules.BlockAt, kind string, x, y, z, halfWidth float64, flags rules.LootEntityFlags, age int64, movement [3]float64) *rules.LootEntity {
+func bodyLootEntity(w rules.BlockReader, kind string, x, y, z, halfWidth float64, flags rules.LootEntityFlags, age int64, movement [3]float64) *rules.LootEntity {
 	return new(lootBody).fill(w, kind, x, y, z, halfWidth, flags, age, movement)
 }
 
@@ -118,7 +118,7 @@ type lootBody struct {
 
 var lootBodies = sync.Pool{New: func() any { return new(lootBody) }}
 
-func (b *lootBody) fill(w rules.BlockAt, kind string, x, y, z, halfWidth float64, flags rules.LootEntityFlags, age int64, movement [3]float64) *rules.LootEntity {
+func (b *lootBody) fill(w rules.BlockReader, kind string, x, y, z, halfWidth float64, flags rules.LootEntityFlags, age int64, movement [3]float64) *rules.LootEntity {
 	bx, by, bz := rules.StandingBlock(w, x, y, z, halfWidth)
 	b.facts = rules.LootFacts{Flags: flags, TickCount: age, Movement: movement}
 	b.place = rules.LootPlace{X: x, Y: y, Z: z,

@@ -5,15 +5,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Save is the player file's attributes list: the loaded list with this map's
-// instances written over their entries, plus each other instance with a
-// non-default base or a persistent modifier. Loaded entries the map lacks are
-// kept; nil for none. Transient modifiers are rebuilt each tick, never saved.
-// vanilla: AttributeMap.save, AttributeInstance.pack
 func (a *Attributes) Save(loaded *nbt.List) *nbt.List { return a.SaveExcept(loaded, nil) }
 
-// SaveExcept is Save leaving out the attributes in skip, whose saved entries
-// another writer owns; a loaded entry for one is kept as it was.
 func (a *Attributes) SaveExcept(loaded *nbt.List, skip map[string]bool) *nbt.List {
 	a.init()
 	var items []nbt.Tag
@@ -27,7 +20,7 @@ func (a *Attributes) SaveExcept(loaded *nbt.List, skip map[string]bool) *nbt.Lis
 				continue
 			}
 			if ok && a.supplier != nil && !a.Has(registry.AttributeID(attr.ID)) {
-				continue // vanilla: AttributeMap.load skips what the supplier lacks
+				continue
 			}
 			items = append(items, item)
 		}
@@ -49,16 +42,11 @@ func (a *Attributes) SaveExcept(loaded *nbt.List, skip map[string]bool) *nbt.Lis
 	return &nbt.List{Elem: nbt.TypeCompound, Items: items}
 }
 
-// SavePlayer saves every instantiated player attribute, including defaults.
 func (a *Attributes) SavePlayer(loaded *nbt.List) *nbt.List {
 	list := a.pack(loaded, true)
 	return &list
 }
 
-// SaveInstances packs mob and armor-stand instances, including defaults.
-// A synthetic instance is included if loaded from disk or withSynthetic is set.
-// It is nil for nothing to save, and an empty list when every loaded entry was
-// dropped, which must replace the loaded list.
 func (a *Attributes) SaveInstances(loaded *nbt.List, withSynthetic bool) *nbt.List {
 	list := a.pack(loaded, withSynthetic)
 	if len(list.Items) == 0 {
@@ -70,7 +58,6 @@ func (a *Attributes) SaveInstances(loaded *nbt.List, withSynthetic bool) *nbt.Li
 	return &list
 }
 
-// vanilla: AttributeMap.pack
 func (a *Attributes) pack(loaded *nbt.List, withSynthetic bool) nbt.List {
 	a.init()
 	order := a.insertionOrder[:a.instanceCount]
@@ -83,7 +70,6 @@ func (a *Attributes) pack(loaded *nbt.List, withSynthetic bool) nbt.List {
 			}
 		}
 		if withSynthetic {
-			// Native instances and loaded data precede first-tick defaults.
 			for _, id := range a.insertionOrder[:a.instanceCount] {
 				if a.synthetic.has(registry.AttributeID(id)) {
 					order = append(order, id)
@@ -101,7 +87,7 @@ func (a *Attributes) pack(loaded *nbt.List, withSynthetic bool) nbt.List {
 		for _, item := range loaded.Items {
 			attr, ok := savedAttribute(item)
 			if ok && (packed.has(registry.AttributeID(attr.ID)) || a.supplier != nil && !a.Has(registry.AttributeID(attr.ID))) {
-				continue // vanilla: AttributeMap.load skips what the supplier lacks
+				continue
 			}
 			items = append(items, item)
 		}
@@ -125,7 +111,6 @@ func packInstance(in *AttributeInstance) *nbt.OrderedCompound {
 	return AttributeTag(in.Attribute.Name, in.Base, mods)
 }
 
-// AttributeTag writes AttributeInstance.Packed.CODEC's record in insertion order.
 func AttributeTag(id string, base float64, mods []nbt.Tag) *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(3)
 	tag.Set("id", nbt.String(id))
@@ -136,7 +121,6 @@ func AttributeTag(id string, base float64, mods []nbt.Tag) *nbt.OrderedCompound 
 	return tag
 }
 
-// AttributeModifierTag writes AttributeModifier.MAP_CODEC's record in insertion order.
 func AttributeModifierTag(id string, amount float64, operation string) *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(3)
 	tag.Set("id", nbt.String(id))
@@ -145,13 +129,8 @@ func AttributeModifierTag(id string, amount float64, operation string) *nbt.Orde
 	return tag
 }
 
-// Load applies a saved attributes list, skipping malformed entries and ones a
-// player does not carry.
-// vanilla: AttributeMap.apply
 func (a *Attributes) Load(list nbt.List) {
 	if !a.initialized && a.supplier == nil {
-		// vanilla: LivingEntity.readAdditionalSaveData applies attributes before
-		// Player.readAdditionalSaveData sets speed and ServerPlayer ticks ranges.
 		a.initBases()
 		defer a.initStartingAttributes()
 	}

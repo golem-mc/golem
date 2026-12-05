@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// mustState resolves a block with properties, failing the test on a miss.
 func mustState(t *testing.T, name string, props map[string]string) uint16 {
 	t.Helper()
 	s, ok := registry.FindState(name, props)
@@ -80,8 +79,6 @@ func TestCanBeReplaced(t *testing.T) {
 		{"full vine by vine", vine5, "minecraft:vine", clicked(protocol.FaceNorth, 0.5), false},
 		{"full vine by stone", vine5, "minecraft:stone", clicked(protocol.FaceNorth, 0.5), true},
 
-		// ScaffoldingBlock.canBeReplaced answers the item in hand alone,
-		// for no scaffolding carries the replaceable tag.
 		{"scaffolding by its own item", scaffold, "minecraft:scaffolding", clicked(protocol.FaceTop, 0.5), true},
 		{"scaffolding by stone", scaffold, "minecraft:stone", clicked(protocol.FaceTop, 0.5), false},
 	}

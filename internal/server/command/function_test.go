@@ -55,10 +55,3 @@ func TestCompileFunctionSpellsTheParseFailure(t *testing.T) {
 		}
 	}
 }
-
-type infoSource struct {
-	Source
-	infos []string
-}
-
-func (s *infoSource) Info(msg string, _ ...any) { s.infos = append(s.infos, msg) }

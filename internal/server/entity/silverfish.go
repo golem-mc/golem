@@ -158,7 +158,7 @@ func (g *climbOnPowderSnowGoal) CanStart(t *tickView) bool {
 	}
 	c := g.m.cell()
 	above := t.w.BlockAt(c.X, c.Y+1, c.Z)
-	return rules.IsPowderSnow(above) || len(world.CollisionBoxes(above)) == 0
+	return registry.BlockOf(above) == registry.BlockPowderSnow || len(world.CollisionBoxes(above)) == 0
 }
 
 func (g *climbOnPowderSnowGoal) Start(*tickView)                 {}

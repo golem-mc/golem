@@ -10,37 +10,18 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ComponentPatch sets one data component of a stack from its SNBT value, or
-// removes it when remove is set; false is a component the stack cannot carry.
 type ComponentPatch func(stack *protocol.ItemStack, name, value string, remove bool) bool
 
-// componentPatch is the patch a set_components falls back on where its
-// caller passes none (a loot table's roll); the command package sets it.
 var componentPatch ComponentPatch
 
-// SetComponentPatch installs the fallback patch of set_components.
 func SetComponentPatch(p ComponentPatch) { componentPatch = p }
 
-// CustomDataCopy runs copy_custom_data's operations from source over the
-// stack's custom data, leaving source as it was.
 type CustomDataCopy func(source nbt.Compound, ops []registry.LootCopyOp, stack *protocol.ItemStack)
 
-// customDataCopy runs copy_custom_data, whose NBT paths belong to the command
-// package, which sets it; nil leaves every stack as it was.
 var customDataCopy CustomDataCopy
 
-// SetCustomDataCopy installs the operations of copy_custom_data.
 func SetCustomDataCopy(c CustomDataCopy) { customDataCopy = c }
 
-// ApplyItemModifier runs an item modifier over a stack, with the dice the
-// whole run shares, and caps the result at the item's stack size.
-// vanilla: ItemCommands.applyModifier
-func ApplyItemModifier(fn registry.LootFunction, stack protocol.ItemStack, rng LootRand, patch ComponentPatch) protocol.ItemStack {
-	return ApplyItemModifierIn(fn, stack, rng, patch, nil)
-}
-
-// ApplyItemModifierIn is ApplyItemModifier under a roll context, whose hooks
-// the functions that read the world use; nil is an empty one.
 func ApplyItemModifierIn(fn registry.LootFunction, stack protocol.ItemStack, rng LootRand, patch ComponentPatch, ctx *LootContext) protocol.ItemStack {
 	if ctx == nil {
 		ctx = &LootContext{}
@@ -56,9 +37,6 @@ func ApplyItemModifierIn(fn registry.LootFunction, stack protocol.ItemStack, rng
 	return stack
 }
 
-// ApplyTradeModifiers runs a trade's result functions and extracts the temporary
-// additional_trade_cost component without putting it on the delivered item.
-// vanilla: VillagerTrade.getOffer
 func ApplyTradeModifiers(functions []registry.LootFunction, stack protocol.ItemStack, rng LootRand, ctx *LootContext) (protocol.ItemStack, int32) {
 	var cost int32
 	if ctx == nil {
@@ -74,10 +52,6 @@ func ApplyTradeModifiers(functions []registry.LootFunction, stack protocol.ItemS
 	return stack, cost
 }
 
-// modify runs one item function over a stack, its conditions first. An empty
-// stack stays empty whatever the function: ItemStack.EMPTY ignores every
-// change made to it.
-// vanilla: LootItemConditionalFunction.apply
 func (r *lootRoller) modify(fn registry.LootFunction, s protocol.ItemStack, patch ComponentPatch) protocol.ItemStack {
 	if seq, ok := fn.(registry.LootFunctionSequence); ok {
 		for _, f := range seq.Functions {
@@ -91,12 +65,10 @@ func (r *lootRoller) modify(fn registry.LootFunction, s protocol.ItemStack, patc
 	return r.apply(fn, s, patch)
 }
 
-// apply runs one item function over a stack whose conditions have passed.
 func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch ComponentPatch) protocol.ItemStack {
 	switch k := fn.(type) {
 	case registry.LootExplorationMap:
-		// The stack keeps its item and a failed search leaves it as it was.
-		// vanilla: ExplorationMapFunction.run
+
 		if r.ctx.ExplorationMap != nil {
 			r.ctx.ExplorationMap(k, &s)
 		}
@@ -151,9 +123,7 @@ func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch
 	case registry.LootLimitCount:
 		s.Count = r.limitCount(s.Count, k.Min, k.Max)
 	case registry.LootSetDamage:
-		// An item without durability, or an unbreakable one, keeps its
-		// wear. The fraction is float32 arithmetic.
-		// vanilla: SetItemDamageFunction.run
+
 		if !registry.StackDamageable(s) {
 			return s
 		}
@@ -180,7 +150,7 @@ func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch
 	case registry.LootSetAttributes:
 		s = r.setAttributes(k, s)
 	case registry.LootCopyName:
-		// vanilla: CopyNameFunction.run
+
 		if name, ok := r.ctx.copiedName(k.Source); ok {
 			s.CustomName = name
 		}
@@ -249,7 +219,7 @@ func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch
 	case registry.LootSetFireworks:
 		s = setFireworks(k, s)
 	case registry.LootSetContainerLoot:
-		// vanilla: SetContainerLootTable.run
+
 		s.ContainerLoot = protocol.ContainerLoot{Table: k.Table, Seed: k.Seed}
 	case registry.LootSetWritableBookPages:
 		s = setWritableBookPages(k, s)
@@ -275,9 +245,6 @@ func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch
 	return s
 }
 
-// furnaceSmelt returns what smelting count items of item gives, or an empty
-// stack when no furnace recipe takes it, which leaves the stack as it was.
-// vanilla: SmeltItemFunction.run
 func furnaceSmelt(k registry.LootFurnaceSmelt, item, count int32) protocol.ItemStack {
 	smelted := registry.SmeltingResult(protocol.ItemStack{ItemID: item, Count: count})
 	if smelted.Empty() {
@@ -291,9 +258,6 @@ func furnaceSmelt(k registry.LootFurnaceSmelt, item, count int32) protocol.ItemS
 	return smelted
 }
 
-// setContents replaces what the stack holds with the stacks every entry
-// makes, each expanded in turn rather than picked among.
-// vanilla: SetContainerContents.run
 func (r *lootRoller) setContents(k registry.LootSetContents, s protocol.ItemStack) protocol.ItemStack {
 	var contents []protocol.ItemStack
 	var functions [8][]registry.LootFunction
@@ -316,10 +280,6 @@ func (r *lootRoller) setContents(k registry.LootSetContents, s protocol.ItemStac
 	return s
 }
 
-// enchantRandomly puts one enchantment drawn from the options on the stack,
-// at a level between one and the enchantment's highest. A plain book becomes
-// a fresh enchanted book, its components left behind.
-// vanilla: EnchantRandomlyFunction.run
 func (r *lootRoller) enchantRandomly(k registry.LootEnchantRandomly, s protocol.ItemStack) protocol.ItemStack {
 	book := isPlainBook(s)
 	var pool []int32
@@ -352,9 +312,6 @@ func (r *lootRoller) enchantRandomly(k registry.LootEnchantRandomly, s protocol.
 	return s
 }
 
-// enchantWithLevels enchants the stack the way a table offer of the rolled
-// worth would, from the options or every enchantment there is.
-// vanilla: EnchantmentHelper.enchantItem
 func (r *lootRoller) enchantWithLevels(k registry.LootEnchantWithLevels, s protocol.ItemStack) protocol.ItemStack {
 	cost := int(r.numInt(k.Levels))
 	s = EnchantWithLevels(lootEnchantRand{r.rng}, s, cost, enchantmentOptions(k.Options, k.OptionsTag))
@@ -364,9 +321,6 @@ func (r *lootRoller) enchantWithLevels(k registry.LootEnchantWithLevels, s proto
 	return s
 }
 
-// EnchantWithLevels enchants the stack as a table offer of cost would, from
-// the candidate enchantments; a plain book becomes an enchanted book.
-// vanilla: EnchantmentHelper.enchantItem
 func EnchantWithLevels(r EnchantRandom, s protocol.ItemStack, cost int, candidates []int32) protocol.ItemStack {
 	offers := SelectEnchantment(r, s, cost, candidates)
 	if isPlainBook(s) {
@@ -378,9 +332,6 @@ func EnchantWithLevels(r EnchantRandom, s protocol.ItemStack, cost int, candidat
 	return s
 }
 
-// enchantmentOptions resolves an options list to enchantment IDs, every
-// enchantment in registry order for none; a tag is read from the loaded
-// tags, in tag order. vanilla: RegistryCodecs.homogeneousList
 func enchantmentOptions(names []string, tag string) []int32 {
 	if tag != "" {
 		return registry.EnchantmentTagIDs(tag)
@@ -402,9 +353,6 @@ func enchantmentOptions(names []string, tag string) []int32 {
 	return ids
 }
 
-// transmuteBook turns a plain book into an enchanted one, keeping its count
-// and components.
-// vanilla: ItemStack.transmuteCopy
 func transmuteBook(s protocol.ItemStack) protocol.ItemStack {
 	if isPlainBook(s) {
 		s.ItemID = int32(registry.ItemEnchantedBook)
@@ -412,12 +360,10 @@ func transmuteBook(s protocol.ItemStack) protocol.ItemStack {
 	return s
 }
 
-// freshEnchantedBook is a single enchanted book with nothing on it.
 func freshEnchantedBook() protocol.ItemStack {
 	return protocol.ItemStack{ItemID: int32(registry.ItemEnchantedBook), Count: 1}
 }
 
-// enchantLevels is a writable copy of enchantTarget's levels.
 func enchantLevels(s *protocol.ItemStack) map[int32]int32 {
 	levels := maps.Clone(enchantTarget(s))
 	if levels == nil {
@@ -426,9 +372,6 @@ func enchantLevels(s *protocol.ItemStack) map[int32]int32 {
 	return levels
 }
 
-// enchantTarget is the enchantments a stack's magic is written into: an
-// enchanted book's stored ones, anything else's own.
-// vanilla: EnchantmentHelper.getComponentType
 func enchantTarget(s *protocol.ItemStack) map[int32]int32 {
 	if isEnchantedBook(*s) {
 		return s.StoredEnchantments
@@ -436,8 +379,6 @@ func enchantTarget(s *protocol.ItemStack) map[int32]int32 {
 	return s.Enchantments
 }
 
-// setEnchantTarget writes the levels back where enchantTarget read them,
-// an empty set as the component's absence.
 func setEnchantTarget(s *protocol.ItemStack, levels map[int32]int32) {
 	if len(levels) == 0 {
 		levels = nil
@@ -449,9 +390,6 @@ func setEnchantTarget(s *protocol.ItemStack, levels map[int32]int32) {
 	s.SetEnchantments(false, levels)
 }
 
-// upgradeEnchantment raises one enchantment to the level given, keeping a
-// higher one already there.
-// vanilla: ItemEnchantments.Mutable.upgrade
 func upgradeEnchantment(s *protocol.ItemStack, id, level int32) {
 	if level <= 0 || !canStoreEnchantments(*s) {
 		return
@@ -461,8 +399,6 @@ func upgradeEnchantment(s *protocol.ItemStack, id, level int32) {
 	setEnchantTarget(s, levels)
 }
 
-// setLootPotion changes the base potion without losing custom contents.
-// vanilla: PotionContents.withPotion
 func setLootPotion(s *protocol.ItemStack, id int32) {
 	contents, _ := s.PotionContentsOf()
 	contents.Potion = id

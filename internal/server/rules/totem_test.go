@@ -7,16 +7,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// totemOfUndying is the one item a plain stack of holds a death_protection.
 func totemOfUndying() protocol.ItemStack {
 	return protocol.ItemStack{ItemID: registry.MustItem("minecraft:totem_of_undying"), Count: 1}
 }
 
-// TestTotemHandPicksTheSavingHand pins the hand vanilla's totem check reads
-// first — the main hand's item before the offhand's — and the blows no item
-// saves: the bypasses_invulnerability types and hurt from empty hands or
-// items that carry no death_protection.
-// vanilla: LivingEntity.checkTotemDeathProtection
 func TestTotemHandPicksTheSavingHand(t *testing.T) {
 	totem := totemOfUndying()
 	sword := protocol.ItemStack{ItemID: registry.MustItem("minecraft:wooden_sword"), Count: 1}

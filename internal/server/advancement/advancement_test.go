@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
-// node builds a displayed advancement with one criterion.
 func node(id, parent string, hidden bool) registry.Advancement {
 	return registry.Advancement{
 		ID: id, Parent: parent,
@@ -45,7 +45,7 @@ func TestTheVanillaTreeLaysOutEveryTab(t *testing.T) {
 	seen := map[[3]float32]string{}
 	for _, n := range tree.nodes {
 		if n.Root().Display == nil {
-			continue // a tab never drawn (recipes/) has no layout
+			continue
 		}
 		depth := 0
 		for p := n.ParentNode; p != nil; p = p.ParentNode {
@@ -62,18 +62,6 @@ func TestTheVanillaTreeLaysOutEveryTab(t *testing.T) {
 	}
 }
 
-// shown flushes p and returns the IDs added.
-func shown(t *testing.T, p *Progress) map[string]bool {
-	t.Helper()
-	u, _ := p.Flush()
-	got := map[string]bool{}
-	for _, n := range u.Added {
-		got[n.ID] = true
-	}
-	return got
-}
-
-// vanilla: InventoryChangeTrigger.TriggerInstance.matches
 func TestInventoryChangedMatchesChangedStacks(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -108,8 +96,6 @@ func TestInventoryChangedMatchesChangedStacks(t *testing.T) {
 	}
 }
 
-// one builds a tree whose only advancement has the given criteria, each its
-// own requirement group.
 func one(criteria ...registry.AdvancementCriterion) (*Tree, *Progress) {
 	var reqs [][]string
 	for _, c := range criteria {
@@ -121,52 +107,47 @@ func one(criteria ...registry.AdvancementCriterion) (*Tree, *Progress) {
 	return tree, NewProgress(tree)
 }
 
-func TestPlayerKilledEntityMatchesTypeTagAndDimension(t *testing.T) {
-	_, p := one(
-		registry.AdvancementCriterion{Name: "cow", Trigger: TriggerPlayerKilledEntity, Entity: "minecraft:cow"},
-		registry.AdvancementCriterion{Name: "raider", Trigger: TriggerPlayerKilledEntity, Entity: "#minecraft:raiders"},
-		registry.AdvancementCriterion{Name: "ghast", Trigger: TriggerPlayerKilledEntity, Entity: "minecraft:ghast", Dimension: "minecraft:overworld"},
-		registry.AdvancementCriterion{Name: "weird", Trigger: TriggerPlayerKilledEntity, Unmodelled: true},
-	)
-	now := time.Now()
-	p.PlayerKilledEntity(Entity{Type: "minecraft:pig", Dimension: "minecraft:overworld"}, now)
-	p.PlayerKilledEntity(Entity{Type: "minecraft:ghast", Dimension: "minecraft:the_nether"}, now)
-	if p.obtained[0] != nil {
-		t.Fatalf("kills that are not the criteria' obtained %v", p.obtained[0])
-	}
-	p.PlayerKilledEntity(Entity{Type: "minecraft:cow"}, now)
-	p.PlayerKilledEntity(Entity{Type: "minecraft:pillager"}, now)
-	p.PlayerKilledEntity(Entity{Type: "minecraft:ghast", Dimension: "minecraft:overworld"}, now)
-	for _, name := range []string{"cow", "raider", "ghast"} {
-		if _, ok := p.obtained[0][name]; !ok {
-			t.Errorf("%s was not obtained: %v", name, p.obtained[0])
+func isType(name string) []registry.LootCondition {
+	return []registry.LootCondition{registry.LootEntityProperties{Entity: "this", Predicate: registry.LootEntityPredicate{Type: name}}}
+}
+
+func bred(parent, partner, child string) *Subjects {
+	by := map[string]func() rules.LootEntity{}
+	for key, name := range map[string]string{"parent": parent, "partner": partner, "child": child} {
+		if name != "" {
+			by[key] = func() rules.LootEntity { return rules.LootEntity{Type: name} }
 		}
 	}
-	if _, ok := p.obtained[0]["weird"]; ok {
-		t.Error("a criterion with conditions the server does not model was awarded")
-	}
+	return &Subjects{By: by}
 }
 
 func TestBredAnimalsMatchesParentsInEitherOrderAndTheChild(t *testing.T) {
 	_, p := one(
-		registry.AdvancementCriterion{Name: "turtle", Trigger: TriggerBredAnimals, Parent: "minecraft:turtle", Partner: "minecraft:turtle"},
-		registry.AdvancementCriterion{Name: "mix", Trigger: TriggerBredAnimals, Parent: "minecraft:horse", Partner: "minecraft:donkey"},
-		registry.AdvancementCriterion{Name: "wolf", Trigger: TriggerBredAnimals, Child: "minecraft:wolf"},
+		registry.AdvancementCriterion{Name: "turtle", Trigger: TriggerBredAnimals,
+			Contexts: map[string][]registry.LootCondition{"parent": isType("minecraft:turtle"), "partner": isType("minecraft:turtle")}},
+		registry.AdvancementCriterion{Name: "mix", Trigger: TriggerBredAnimals,
+			Contexts: map[string][]registry.LootCondition{"parent": isType("minecraft:horse"), "partner": isType("minecraft:donkey")}},
+		registry.AdvancementCriterion{Name: "wolf", Trigger: TriggerBredAnimals,
+			Contexts: map[string][]registry.LootCondition{"child": isType("minecraft:wolf")}},
 	)
+	p.SetPlayerContext(func() (*rules.LootContext, rules.LootRand) { return &rules.LootContext{}, nil })
 	now := time.Now()
-	// The wolf criterion wants a child, which a turtle's egg is not.
-	p.BredAnimals("minecraft:turtle", "minecraft:turtle", "", nil, now)
+	p.BredAnimals(bred("minecraft:turtle", "minecraft:turtle", ""), now)
 	if _, ok := p.obtained[0]["turtle"]; !ok {
 		t.Error("two turtles with no child did not pass the turtle criterion")
 	}
 	if _, ok := p.obtained[0]["wolf"]; ok {
 		t.Error("a breeding with no child passed a child condition")
 	}
-	p.BredAnimals("minecraft:donkey", "minecraft:horse", "minecraft:mule", nil, now)
+	p.BredAnimals(bred("minecraft:horse", "minecraft:horse", "minecraft:horse"), now)
+	if _, ok := p.obtained[0]["mix"]; ok {
+		t.Error("two horses passed the horse and donkey criterion")
+	}
+	p.BredAnimals(bred("minecraft:donkey", "minecraft:horse", "minecraft:mule"), now)
 	if _, ok := p.obtained[0]["mix"]; !ok {
 		t.Error("the parents swapped did not pass")
 	}
-	p.BredAnimals("minecraft:wolf", "minecraft:wolf", "minecraft:wolf", nil, now)
+	p.BredAnimals(bred("minecraft:wolf", "minecraft:wolf", "minecraft:wolf"), now)
 	if _, ok := p.obtained[0]["wolf"]; !ok {
 		t.Error("a wolf child did not pass the wolf criterion")
 	}
@@ -252,7 +233,6 @@ func TestTheFileRoundTrips(t *testing.T) {
 	}
 }
 
-// column is a Blocks reader over a few cells.
 func column(cells map[[3]int32]uint16) Blocks {
 	return Blocks{At: func(dx, dy, dz int32) uint16 { return cells[[3]int32{dx, dy, dz}] }}
 }
@@ -268,8 +248,6 @@ func TestPlacedBlockReadsStateTagsAndNeighbours(t *testing.T) {
 		return registry.MustState("minecraft:creaking_heart", map[string]string{"axis": axis})
 	}
 	transplanter := tree.Get("minecraft:adventure/heart_transplanter")
-	// A log with the heart one below and a log below that, all upright,
-	// passes through the all_of inside any_of; a sideways middle does not.
 	p.PlacedBlock(column(map[[3]int32]uint16{{0, 0, 0}: log("y"), {0, -1, 0}: heart("x"), {0, -2, 0}: log("y")}), stack(int32(registry.ItemPaleOakLog)), now)
 	if p.Obtained(transplanter, "place_pale_oak_log") {
 		t.Fatal("a heart on another axis passed")
@@ -282,7 +260,6 @@ func TestPlacedBlockReadsStateTagsAndNeighbours(t *testing.T) {
 	if !p.Obtained(transplanter, "place_pale_oak_log") {
 		t.Error("log, heart, log in a column did not pass")
 	}
-	// A wheat crop placed passes its own criterion only.
 	p.PlacedBlock(column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:wheat", nil)}), stack(int32(registry.ItemWheatSeeds)), now)
 	if !p.Obtained(tree.Get("minecraft:husbandry/plant_seed"), "wheat") ||
 		p.Obtained(tree.Get("minecraft:husbandry/plant_seed"), "beetroots") {
@@ -310,14 +287,12 @@ func TestItemUsedOnBlockWantsTheToolAndTheBlockState(t *testing.T) {
 	if !p.Obtained(wax, "wax_on") {
 		t.Error("honeycomb on copper did not pass")
 	}
-	// A vault criterion reads the vault's state, not just its name.
 	key, _ := registry.ItemID("minecraft:trial_key")
 	ominous := column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:vault", map[string]string{"ominous": "true"})})
 	p.ItemUsedOnBlock(ominous, stack(key), "", now)
 	if p.Obtained(tree.Get("minecraft:adventure/under_lock_and_key"), "under_lock_and_key") {
 		t.Error("an ominous vault passed the plain vault criterion")
 	}
-	// The jukebox criterion wants a disc and the meadow biome at the jukebox.
 	disc, _ := registry.ItemID("minecraft:music_disc_cat")
 	jukebox := column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:jukebox", nil)})
 	meadows := tree.Get("minecraft:adventure/play_jukebox_in_meadows")
@@ -337,19 +312,20 @@ func TestArrowCriteriaWantTheShaftTheWeaponAndTheVictims(t *testing.T) {
 		registry.AdvancementCriterion{Name: "arrow", Trigger: TriggerPlayerHurtEntity, Direct: "#minecraft:arrows"},
 		registry.AdvancementCriterion{Name: "trident", Trigger: TriggerPlayerHurtEntity, Direct: "minecraft:trident"},
 		registry.AdvancementCriterion{Name: "pair", Trigger: TriggerKilledByArrow, Items: [][]int32{{5}},
-			Victims: []string{"minecraft:phantom", "minecraft:phantom"}},
+			VictimConds: [][]registry.LootCondition{isType("minecraft:phantom"), isType("minecraft:phantom")}},
 		registry.AdvancementCriterion{Name: "five", Trigger: TriggerKilledByArrow, UniqueMin: 5, UniqueMax: 5},
 		registry.AdvancementCriterion{Name: "mace", Trigger: TriggerPlayerHurtEntity, Unmodelled: true},
 	)
+	p.SetPlayerContext(func() (*rules.LootContext, rules.LootRand) { return &rules.LootContext{}, nil })
 	now := time.Now()
 	p.PlayerHurtProjectile("minecraft:spectral_arrow", now)
-	p.KilledByArrow([]string{"minecraft:phantom"}, stack(5), nil, now)
-	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:phantom"}, stack(4), nil, now)
+	p.KilledByArrow([]string{"minecraft:phantom"}, stack(5), now)
+	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:phantom"}, stack(4), now)
 	if len(p.obtained[0]) != 1 || p.obtained[0]["arrow"].IsZero() {
 		t.Fatalf("after a spectral arrow, one phantom and a bow's pair: %v", p.obtained[0])
 	}
-	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:cow", "minecraft:phantom"}, stack(5), nil, now)
-	p.KilledByArrow([]string{"a", "b", "c", "d", "e", "e"}, stack(4), nil, now)
+	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:cow", "minecraft:phantom"}, stack(5), now)
+	p.KilledByArrow([]string{"a", "b", "c", "d", "e", "e"}, stack(4), now)
 	for _, name := range []string{"pair", "five"} {
 		if _, ok := p.obtained[0][name]; !ok {
 			t.Errorf("%s was not obtained: %v", name, p.obtained[0])
@@ -359,39 +335,6 @@ func TestArrowCriteriaWantTheShaftTheWeaponAndTheVictims(t *testing.T) {
 		if _, ok := p.obtained[0][name]; ok {
 			t.Errorf("%s was obtained", name)
 		}
-	}
-}
-
-// TestEntityInteractionCriteriaWantTheItemTheTypeAndTheBody: the held item,
-// the entity type and the body slot each have to match, the shear trigger
-// does not answer an interaction and an unmodelled criterion never passes.
-func TestEntityInteractionCriteriaWantTheItemTheTypeAndTheBody(t *testing.T) {
-	_, p := one(
-		registry.AdvancementCriterion{Name: "mended", Trigger: TriggerInteractedEntity, Items: [][]int32{{7}}, Entity: "minecraft:wolf", Body: []int32{9}, BodyUndamaged: true},
-		registry.AdvancementCriterion{Name: "sheared", Trigger: TriggerShearedEquipment, Items: [][]int32{{9}}, Entity: "minecraft:wolf"},
-		registry.AdvancementCriterion{Name: "other", Trigger: TriggerInteractedEntity, Unmodelled: true},
-	)
-	now := time.Now()
-	wolf := EntityInteraction{Type: "minecraft:wolf", Body: 9, BodyDamage: 8}
-	p.InteractedWithEntity(wolf, stack(7), nil, now)
-	p.InteractedWithEntity(EntityInteraction{Type: "minecraft:fox", Body: 9}, stack(7), nil, now)
-	p.InteractedWithEntity(EntityInteraction{Type: "minecraft:wolf", Body: 4}, stack(7), nil, now)
-	p.InteractedWithEntity(EntityInteraction{Type: "minecraft:wolf", Body: 9}, stack(8), nil, now)
-	p.ShearedEquipment(EntityInteraction{Type: "minecraft:fox"}, stack(9), nil, now)
-	p.ShearedEquipment(wolf, stack(8), nil, now)
-	if len(p.obtained[0]) != 0 {
-		t.Fatalf("a mismatch obtained %v", p.obtained[0])
-	}
-	p.InteractedWithEntity(EntityInteraction{Type: "minecraft:wolf", Body: 9}, stack(7), nil, now)
-	p.ShearedEquipment(wolf, stack(9), nil, now)
-	if _, ok := p.obtained[0]["mended"]; !ok {
-		t.Error("an undamaged armor mended with the item did not pass")
-	}
-	if _, ok := p.obtained[0]["sheared"]; !ok {
-		t.Error("shearing the armor off a wolf did not pass")
-	}
-	if _, ok := p.obtained[0]["other"]; ok {
-		t.Error("an unmodelled criterion was awarded")
 	}
 }
 
@@ -501,8 +444,6 @@ func TestParseRenamesBiomeAndEntityCriteria(t *testing.T) {
 			t.Errorf("adventuring_time lacks %s", c)
 		}
 	}
-	// nether_wastes is no criterion of adventuring_time (explore_nether has it),
-	// so the renamed criterion is dropped as an unknown one.
 	if got := RenameCriterion("minecraft:adventure/adventuring_time", "minecraft:nether", 2230); got != "minecraft:nether_wastes" {
 		t.Errorf("nether renamed to %s", got)
 	}

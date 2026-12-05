@@ -363,7 +363,7 @@ func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.Pi
 	}
 	if laid && hurts {
 		self := c.LootEntity
-		c.hurtEntityAdvancements(advancement.Entity{Type: kind.Name(), Loot: c.srv.mobLoot(ent), Blow: &advancement.Blow{
+		c.hurtEntityAdvancements(advancement.Entity{Loot: c.srv.mobLoot(ent), Blow: &advancement.Blow{
 			Dealt: damage, Taken: dealt, Type: damageType, Attacker: self, Direct: self}})
 	}
 	c.stabEndsSprint(pw)

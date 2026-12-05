@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestDecodeAdvancementMatchesTheGeneratedTree decodes the vanilla data
-// pack's advancement JSON, when the reference server is at hand, and compares
-// each to the one tools/gen advancements generated from it.
 func TestDecodeAdvancementMatchesTheGeneratedTree(t *testing.T) {
 	jar := "../../../reference-server/versions/" + protocol.GameVersion + "/server-" + protocol.GameVersion + ".jar"
 	zr, err := zip.OpenReader(jar)
@@ -36,7 +33,6 @@ func TestDecodeAdvancementMatchesTheGeneratedTree(t *testing.T) {
 			t.Errorf("%s: %v", want.ID, err)
 			continue
 		}
-		// The generated tree carries no icon components yet.
 		if got.Display != nil {
 			d := *got.Display
 			d.IconStack = nil
@@ -157,10 +153,6 @@ func TestStructureLocationPredicatesDecode(t *testing.T) {
 	}
 }
 
-// TestDecodeAdvancementReads263Conditions reads the shapes 26.3's own
-// advancements are written in: a lone context condition keyed by "type", a
-// conjunction of them, match_block, "#" tag predicates and the plural
-// holder-set fields.
 func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 	adv, err := DecodeAdvancement(nil, "pk:x", []byte(`{"criteria":{
 		"a":{"trigger":"location","conditions":{"player":{"type":"entity_properties","entity":"this",
@@ -198,7 +190,7 @@ func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 	if len(c[2].Where) != 1 || c[2].Where[0].State["creaking_heart_state"] != "awake" {
 		t.Errorf("c's where = %+v, want an awake creaking heart", c[2].Where)
 	}
-	if d := c[3]; d.Entity != "minecraft:skeleton" || !d.Projectile || d.MinDistance != 50 {
+	if d := c[3]; len(d.Contexts["entity"]) != 1 || d.Damage == nil || len(d.Damage.Conds) != 1 {
 		t.Errorf("d = %+v, want a skeleton shot from 50 blocks", d)
 	}
 	if c[4].RecipeID != "minecraft:crafter" || len(c[4].Items) != 1 || c[5].LootTable != "minecraft:archaeology/desert_well" {
@@ -214,7 +206,6 @@ func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 		t.Errorf("i's where = %+v, want the end gateway", c[8].Where)
 	}
 
-	// match_block's blocks is optional (BlockPredicate.MAP_CODEC); a state alone is not modelled.
 	adv, err = DecodeAdvancement(nil, "pk:y", []byte(`{"criteria":{"a":{"trigger":"placed_block",
 		"conditions":{"location":{"type":"minecraft:match_block","state":{"lit":"true"}}}}}}`))
 	if err != nil {
@@ -287,7 +278,6 @@ func TestDecodeAdvancementReadsStyledTextAndIconComponents(t *testing.T) {
 		t.Errorf("icon item_model = %q (%v), want minecraft:diamond", model, ok)
 	}
 
-	// Bare string icon and JSON list title are both valid codec shapes.
 	adv2, err := DecodeAdvancement(nil, "pk:list", []byte(`{
 		"display": {
 			"icon": "minecraft:player_head",

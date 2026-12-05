@@ -54,8 +54,7 @@ func (m *Mob) DragonPhase() int {
 	return m.dragon.phase
 }
 
-func (m *Mob) dragonFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
+func (m *Mob) dragonFields(c mobCodec) {
 	if m.Type != TypeEnderDragon {
 		return
 	}
@@ -64,21 +63,9 @@ func (m *Mob) dragonFields(out nbt.CompoundTag, load bool) {
 		m.InvalidateMetadataDragon()
 	}
 	d := m.dragon
-	if load {
-		if v, ok := nbt.IntField(tag, "DragonPhase"); ok {
-			m.SetDragonPhase(int(v), 0)
-		}
-		if v, ok := nbt.IntField(tag, "DragonDeathTime"); ok {
-			d.deathTime = int(v)
-		}
-		if v, ok := nbt.FloatField(tag, "sitting_damage_received"); ok {
-			d.sittingDamage = float64(v)
-		}
-	} else {
-		out.Set("DragonPhase", nbt.Int(d.phase))
-		out.Set("DragonDeathTime", nbt.Int(d.deathTime))
-		out.Set("sitting_damage_received", nbt.Float(d.sittingDamage))
-	}
+	mobNumber(&c, "DragonPhase", nbt.Int(d.phase), nbt.IntElement, func(v int32) { m.SetDragonPhase(int(v), 0) })
+	mobInteger(&c, "DragonDeathTime", &d.deathTime, 0)
+	mobNumber(&c, "sitting_damage_received", nbt.Float(d.sittingDamage), nbt.FloatValue, func(v float32) { d.sittingDamage = float64(v) })
 }
 
 const (

@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// TestMemberSnapshotsFollowWrites checks that the shared MemberTeams and
-// TeamCollisions snapshots are rebuilt after every write that changes them.
 func TestMemberSnapshotsFollowWrites(t *testing.T) {
 	b := New(func(Event) {})
 	if b.MemberTeams() != nil || teamCollisionsOf(b) != nil {
@@ -64,7 +62,6 @@ func teamCollisionsOf(b *Board) map[string]CollisionRule {
 	return rules
 }
 
-// BenchmarkRejoinTeam re-joins every member of a team to its own team.
 func BenchmarkRejoinTeam(b *testing.B) {
 	for _, n := range []int{200, 2000} {
 		b.Run(strconv.Itoa(n), func(b *testing.B) {

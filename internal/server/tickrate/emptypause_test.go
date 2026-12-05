@@ -32,7 +32,6 @@ func TestEmptyPause(t *testing.T) {
 	}
 }
 
-// vanilla: MinecraftServer.tickServer reads the current threshold each turn.
 func TestEmptyPauseSetSeconds(t *testing.T) {
 	p := NewEmptyPause(2)
 	for range 19 {

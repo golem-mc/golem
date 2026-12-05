@@ -2,6 +2,8 @@ package command
 
 import (
 	"testing"
+
+	"github.com/golem-mc/golem/registry"
 )
 
 func TestTextComponentMalformedAcceptsTheCodecsShapes(t *testing.T) {
@@ -46,8 +48,8 @@ func TestTextComponentMalformedAcceptsTheCodecsShapes(t *testing.T) {
 		`[{text:'a'},{text:'b'}]`,
 	}
 	for _, value := range accepted {
-		if msg := textComponentMalformed(value); msg != "" {
-			t.Errorf("textComponentMalformed(%s) = %q, want accepted", value, msg)
+		if msg := textMalformed(value); msg != "" {
+			t.Errorf("TextComponentMalformed(%s) = %q, want accepted", value, msg)
 		}
 	}
 	refused := []string{
@@ -106,8 +108,13 @@ func TestTextComponentMalformedAcceptsTheCodecsShapes(t *testing.T) {
 		`{text:'a',hover_event:{action:'show_entity',id:'minecraft:zombie',uuid:'00000000-0000-0000-0000-000000000000',name:5}}`,
 	}
 	for _, value := range refused {
-		if msg := textComponentMalformed(value); msg == "" {
-			t.Errorf("textComponentMalformed(%s) accepted a value the codec refuses", value)
+		if msg := textMalformed(value); msg == "" {
+			t.Errorf("TextComponentMalformed(%s) accepted a value the codec refuses", value)
 		}
 	}
+}
+
+func textMalformed(value string) string {
+	tag, _ := valueTag(value)
+	return registry.TextComponentMalformed(tag)
 }

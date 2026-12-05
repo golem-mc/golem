@@ -9,10 +9,9 @@ import (
 	"testing"
 )
 
-// vanilla: EnchantmentHelper's item and entity value component queries.
 func TestPackItemValueEffectsUseComponentsAndContexts(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackEnchantments(nil) })
-	def, dropped, err := datapack.DecodeEnchantment("minecraft:sharpness", []byte(`{
+	def, dropped, err := datapack.DecodeEnchantmentWith("minecraft:sharpness", []byte(`{
       "anvil_cost":1,"description":{"text":"Values"},"max_level":3,"weight":1,
       "min_cost":{"base":1,"per_level_above_first":0},"max_cost":{"base":50,"per_level_above_first":0},
       "slots":["mainhand"],"supported_items":"#minecraft:enchantable/durability",
@@ -25,7 +24,7 @@ func TestPackItemValueEffectsUseComponentsAndContexts(t *testing.T) {
         "minecraft:trident_return_acceleration":[{"effect":{"type":"minecraft:add","value":4.75},"requirements":{"type":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:trident"}}}],
         "minecraft:crossbow_charge_time":{"type":"minecraft:all_of","effects":[{"type":"minecraft:multiply","factor":0.5},{"type":"minecraft:add","value":0.125}]},
         "minecraft:trident_spin_attack_strength":{"type":"minecraft:add","value":3.25}
-      }} `))
+      }} `), nil)
 	if err != nil || len(dropped) != 0 {
 		t.Fatalf("decode: %v, dropped %v", err, dropped)
 	}

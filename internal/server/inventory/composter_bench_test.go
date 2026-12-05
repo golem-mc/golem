@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkComposterInput measures the hopper's compostable acceptance and
-// single-item transfer into a fresh composter input view.
 func BenchmarkComposterInput(b *testing.B) {
 	for _, tc := range []struct {
 		name    string
@@ -31,7 +29,7 @@ func BenchmarkComposterInput(b *testing.B) {
 			for b.Loop() {
 				moves = ComposterMoves{}
 				hopper.slots[0] = stack
-				moved, _ := Eject(hopper, dest, protocol.FaceTop)
+				moved, _ := EjectGated(hopper, dest, protocol.FaceTop, nil)
 				if moved != tc.accepts {
 					b.Fatal("unexpected acceptance")
 				}
@@ -40,8 +38,6 @@ func BenchmarkComposterInput(b *testing.B) {
 	}
 }
 
-// BenchmarkComposterInsertion includes the provider evaluation after the hopper
-// hands its item to the composter; the input-view benchmark ends at that handoff.
 func BenchmarkComposterInsertion(b *testing.B) {
 	for _, tc := range []struct {
 		name string
@@ -63,7 +59,7 @@ func BenchmarkComposterInsertion(b *testing.B) {
 				for b.Loop() {
 					moves = ComposterMoves{}
 					hopper.slots[0] = stack
-					moved, _ := Eject(hopper, dest, protocol.FaceTop)
+					moved, _ := EjectGated(hopper, dest, protocol.FaceTop, nil)
 					if !moved || moves.Received == nil {
 						b.Fatal("compostable refused")
 					}

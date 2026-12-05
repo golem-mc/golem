@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestDrinkPotionAppliesTheBrewingsInOrder drinks a turtle master's potion
-// carrying a custom effect: slowness IV then resistance III in the brewing's
-// own order, then the custom speed, hidden twin and all, each effect told
-// as it lands.
 func TestDrinkPotionAppliesTheBrewingsInOrder(t *testing.T) {
 	speedID := registry.MustMobEffect("minecraft:speed")
 	var contents protocol.PotionContents
@@ -52,17 +48,12 @@ func TestDrinkPotionAppliesTheBrewingsInOrder(t *testing.T) {
 		t.Errorf("custom speed's hidden twin = %+v, want 400 ticks with an icon", custom.Hidden)
 	}
 
-	// A component naming a potion out of the registry carries no brewing
-	// of its own: the customs are the whole drink.
 	var alone effect.Set
 	if changes := DrinkPotion(&v, &alone, nil, protocol.PotionContents{Potion: 999}, 1, &hurts); len(changes) != 0 {
 		t.Errorf("an unknown potion handed %+v, want nothing", changes)
 	}
 }
 
-// TestInstantPotionLandsOnTheSpot drinks a strong healing and a harming
-// potion: the heal of eight and the blow of six land on the drinking tick,
-// neither left as a countdown instance for the next tick to carry out.
 func TestInstantPotionLandsOnTheSpot(t *testing.T) {
 	v := FreshVitals(0)
 	v.Health = 4

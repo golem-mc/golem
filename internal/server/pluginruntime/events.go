@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/plugin"
 )
 
-// Hook identifiers index the listener mask.
 const (
 	ServerLoad = iota
 	PluginEnable
@@ -346,7 +345,6 @@ type pluginBus struct {
 	defined   map[reflect.Type]bool
 }
 
-// has is the allocation-free gate every hook checks before building an event.
 func (b *pluginBus) has(id int) bool { return b.mask[id>>6].Load()&(1<<(id&63)) != 0 }
 
 type pluginEvents struct{ host *Host }
@@ -362,8 +360,6 @@ func validEventType(t reflect.Type) bool {
 	return t != nil && t.Kind() == reflect.Pointer && t.Elem().Kind() == reflect.Struct && t.Elem().PkgPath() == reflect.TypeFor[plugin.Base]().PkgPath() && t.Implements(reflect.TypeFor[plugin.Event]()) && strings.HasSuffix(t.Elem().Name(), "Event")
 }
 
-// definable is a pointer to a struct named ...Event that embeds Base: the
-// shape of an event a plugin defines itself.
 func definable(t reflect.Type) bool {
 	return t != nil && t.Kind() == reflect.Pointer && t.Elem().Kind() == reflect.Struct && t.Implements(reflect.TypeFor[plugin.Event]()) &&
 		strings.HasSuffix(t.Elem().Name(), "Event") && t.Elem().Name() != "Event"
@@ -382,7 +378,6 @@ func (e *pluginEvents) Define(t reflect.Type) {
 	b.defined[t] = true
 }
 
-// known reports whether t is a built-in event type or one a plugin defined.
 func (b *pluginBus) known(t reflect.Type) bool {
 	if validEventType(t) {
 		return true
@@ -416,7 +411,6 @@ func (e *pluginEvents) Register(t reflect.Type, fn func(plugin.Event), opts plug
 	return l
 }
 
-// updateMask runs under mu; calls into plugins always run outside it.
 func (b *pluginBus) updateMask(t reflect.Type) {
 	for i, typ := range pluginHookTypes {
 		if typ == t {
@@ -520,7 +514,6 @@ func (b *pluginBus) dispatch(event plugin.Event, changes *[]plugin.ListenerChang
 	}
 }
 
-// clonePluginValue snapshots event-owned data, retaining live interface handles.
 func clonePluginValue(v reflect.Value) reflect.Value {
 	c := reflect.New(v.Type()).Elem()
 	c.Set(v)
@@ -528,8 +521,6 @@ func clonePluginValue(v reflect.Value) reflect.Value {
 	return c
 }
 
-// deepen replaces what the addressable copy c still shares with its source:
-// exported pointers, slices, maps and map, slice or array interface values.
 func deepen(c reflect.Value) {
 	t := c.Type()
 	if flatType(t) {
@@ -582,10 +573,8 @@ func deepen(c reflect.Value) {
 	}
 }
 
-var flatTypes sync.Map // reflect.Type -> bool
+var flatTypes sync.Map
 
-// flatType reports whether a value of t shares no memory through its exported
-// fields, so a plain copy is a deep copy.
 func flatType(t reflect.Type) bool {
 	if f, ok := flatTypes.Load(t); ok {
 		return f.(bool)
@@ -605,10 +594,6 @@ func flatType(t reflect.Type) bool {
 	return flat
 }
 
-// CloneText snapshots an API component, including nested style and item data.
 func CloneText(t plugin.Text) plugin.Text {
 	return clonePluginValue(reflect.ValueOf(t)).Interface().(plugin.Text)
 }
-
-// HookEventTypes lists the event type of every hook, for a test that listens to all of them.
-func HookEventTypes() []reflect.Type { return pluginHookTypes[:] }

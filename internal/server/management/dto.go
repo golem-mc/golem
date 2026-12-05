@@ -12,28 +12,22 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// playerIn is a player a request names: either field may be missing.
-// vanilla: PlayerDto
 type playerIn struct {
 	ID   *uuid.UUID `json:"id,omitempty"`
 	Name *string    `json:"name,omitempty"`
 }
 
-// playerOut is a player a response or notification carries.
 type playerOut struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
 }
 
-// messageIn is a request's message. vanilla: Message
 type messageIn struct {
 	Literal            *string  `json:"literal"`
 	Translatable       *string  `json:"translatable"`
 	TranslatableParams []string `json:"translatableParams"`
 }
 
-// text returns the message as a component, false when it has none.
-// vanilla: Message.asComponent
 func (m messageIn) text() (protocol.Text, bool) {
 	switch {
 	case m.Translatable != nil:
@@ -48,8 +42,6 @@ func (m messageIn) text() (protocol.Text, bool) {
 	return protocol.Text{}, false
 }
 
-// systemMessage is server/system_message's param.
-// vanilla: ServerStateService.SystemMessage
 type systemMessage struct {
 	Message          messageIn
 	Overlay          bool
@@ -57,10 +49,6 @@ type systemMessage struct {
 	HasReceiving     bool
 }
 
-// decodeSystemMessage decodes the param like SystemMessage.CODEC: message and
-// overlay are required, a malformed receivingPlayers counts as absent.
-// The error is the codec's text, for the Invalid params data; RecordCodecBuilder
-// joins field errors in reverse field order, so overlay is decoded first.
 func decodeSystemMessage(p json.RawMessage) (systemMessage, error) {
 	var m systemMessage
 	obj, err := jsonObject(p)
@@ -94,14 +82,12 @@ func decodeSystemMessage(p json.RawMessage) (systemMessage, error) {
 	return m, nil
 }
 
-// decodeMessage decodes Message.CODEC: translatableParams is lenient.
 func decodeMessage(raw json.RawMessage) (messageIn, error) {
 	var m messageIn
 	obj, err := jsonObject(raw)
 	if err != nil {
 		return m, err
 	}
-	// Reverse field order, as RecordCodecBuilder joins the errors.
 	var errs []string
 	optString := func(k string) *string {
 		v, ok := field(obj, k)
@@ -128,8 +114,6 @@ func decodeMessage(raw json.RawMessage) (messageIn, error) {
 	return m, nil
 }
 
-// decodeString decodes a JSON string; null is not one, though encoding/json
-// would leave the string empty. vanilla: JsonOps.getStringValue
 func decodeString(raw json.RawMessage) (string, error) {
 	var str string
 	if string(raw) == "null" || json.Unmarshal(raw, &str) != nil {
@@ -138,7 +122,6 @@ func decodeString(raw json.RawMessage) (string, error) {
 	return str, nil
 }
 
-// jsonObject decodes raw as an object. vanilla: JsonOps.getMap
 func jsonObject(raw json.RawMessage) (map[string]json.RawMessage, error) {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(raw, &obj) != nil || obj == nil {
@@ -147,8 +130,6 @@ func jsonObject(raw json.RawMessage) (map[string]json.RawMessage, error) {
 	return obj, nil
 }
 
-// field returns obj's value for k; a JSON null counts as missing.
-// vanilla: JsonOps MapLike.get
 func field(obj map[string]json.RawMessage, k string) (json.RawMessage, bool) {
 	v, ok := obj[k]
 	if !ok || string(v) == "null" {
@@ -157,7 +138,6 @@ func field(obj map[string]json.RawMessage, k string) (json.RawMessage, bool) {
 	return v, true
 }
 
-// codecError is a DFU decode failure's text, sent as the Invalid params data.
 type codecError string
 
 func (e codecError) Error() string { return string(e) }
@@ -175,8 +155,6 @@ type versionOut struct {
 	Protocol int    `json:"protocol"`
 }
 
-// serverState is what server/status and its notification carry.
-// vanilla: ServerStateService.ServerState
 type serverState struct {
 	Started bool        `json:"started"`
 	Players []playerOut `json:"players,omitempty"`
@@ -188,7 +166,6 @@ func (s *Server) state() serverState {
 		Version: versionOut{protocol.GameVersion, protocol.Version}}
 }
 
-// players lists the online players. vanilla: PlayerService.get
 func (s *Server) players() []playerOut {
 	online := s.host.OnlinePlayers()
 	out := make([]playerOut, len(online))
@@ -198,8 +175,6 @@ func (s *Server) players() []playerOut {
 	return out
 }
 
-// find returns the online player p names: by id when it has one, else by
-// name ignoring case. vanilla: PlayerList.getPlayer, getPlayerByName
 func (s *Server) find(p playerIn) (OnlinePlayer, bool) {
 	for _, o := range s.host.OnlinePlayers() {
 		switch {

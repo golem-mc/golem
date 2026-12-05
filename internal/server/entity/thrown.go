@@ -370,7 +370,7 @@ func (t *Thrown) StepGather(w World, gather func(*Thrown) (*ArrowTarget, []Arrow
 	wasOnFire := previousFire > 0 && !neverOnFire
 	walkInside(w, moves[:], t.blockBox(0, 0, 0), func(x, y, z int32, state uint16, step int, from AABB, dx, dy, dz float64) bool {
 		t.VY, _ = projectileBubblePush(w, x, y, z, state, from, dx, dy, dz, t.VY, pearl, &bubbles)
-		isSnow, fire := rules.IsPowderSnow(state), rules.IsFire(state)
+		isSnow, fire := registry.BlockOf(state) == registry.BlockPowderSnow, rules.IsFire(state)
 		snow = snow || isSnow
 		fluid := fluidNone
 		if !isSnow && !fire {

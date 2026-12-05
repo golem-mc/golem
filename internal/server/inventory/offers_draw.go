@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// DrawOffers draws a trade set's offers for a villager of the type onto the
-// end of a saved Offers compound, returning a copy. A drawn trade that
-// yields no offer leaves the draw as vanilla's does: it is dropped from the
-// pool (with duplicates) or already out of it.
-// vanilla: AbstractVillager.addOffersFromItemListings,
-// AbstractVillager.addOffersFromItemListingsWithoutDuplicates
 func DrawOffers(tag nbt.Compound, set registry.TradeSet, villagerType string, rng rules.LootRand, ctx *rules.LootContext) nbt.Compound {
 	if ctx != nil {
 		rng = ctx.RandomFor(set.RandomSequence, rng)
@@ -36,15 +30,12 @@ func DrawOffers(tag nbt.Compound, set registry.TradeSet, villagerType string, rn
 	return out
 }
 
-// offerOf appends the trade's saved recipe and reports whether it made one.
-// vanilla: VillagerTrade.getOffer
 func offerOf(t registry.VillagerTrade, villagerType string, rng rules.LootRand, out *[]nbt.Tag, ctx *rules.LootContext) bool {
 	if t.Unsupported || len(t.Variants) > 0 && !slices.Contains(t.Variants, villagerType) {
 		return false
 	}
 	var stack protocol.ItemStack
 	if t.GivesStack != nil {
-		// Component writers replace shared values; Raw also needs its own backing array.
 		stack = *t.GivesStack
 		stack.Raw = slices.Clone(stack.Raw)
 	} else {
@@ -93,9 +84,6 @@ func offerOf(t registry.VillagerTrade, villagerType string, rng rules.LootRand, 
 	return true
 }
 
-// costTag writes an ItemCost with its count clamped to one stack; a count
-// under one makes no offer.
-// vanilla: TradeCost.toItemCost
 func costTag(c registry.TradeCost) (nbt.Compound, bool) {
 	id, ok := registry.ItemID(c.Item)
 	count := min(c.Count, registry.MaxStackSize(id))

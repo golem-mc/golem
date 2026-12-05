@@ -128,11 +128,11 @@ func (m *Mob) standsOnFluid(w World) bool {
 		return false
 	}
 	at := m.cell()
-	return rules.IsLava(w.BlockAt(at.X, at.Y, at.Z))
+	return registry.BlockOf(w.BlockAt(at.X, at.Y, at.Z)) == registry.BlockLava
 }
 
 func lavaStandBoxes(w World, state uint16, x, y, z int32, bottom float64) []world.CollisionBox {
-	if !rules.IsLavaSource(state) || !world.BodyAbove(bottom, float64(y)+striderLiquidTop) || rules.IsLava(w.BlockAt(x, y+1, z)) {
+	if !rules.IsLavaSource(state) || !world.BodyAbove(bottom, float64(y)+striderLiquidTop) || registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockLava {
 		return nil
 	}
 	return lavaStandColumn
@@ -145,7 +145,7 @@ func (m *Mob) floatStrider(w World) {
 		return
 	}
 	at := m.cell()
-	if !world.BodyAbove(m.Y, float64(at.Y)+striderLiquidTop) || rules.IsLava(w.BlockAt(at.X, at.Y+1, at.Z)) {
+	if !world.BodyAbove(m.Y, float64(at.Y)+striderLiquidTop) || registry.BlockOf(w.BlockAt(at.X, at.Y+1, at.Z)) == registry.BlockLava {
 		m.VX *= 0.5
 		m.VY = m.VY*0.5 + 0.05
 		m.VZ *= 0.5
@@ -202,14 +202,14 @@ func newStriderGoToLavaGoal(m *Mob) *striderGoToLavaGoal {
 }
 
 func striderLavaTarget(w World, x, y, z int32) bool {
-	return rules.IsLava(w.BlockAt(x, y, z)) && landPathfindable(w.BlockAt(x, y+1, z))
+	return registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockLava && landPathfindable(w.BlockAt(x, y+1, z))
 }
 
 func landPathfindable(state uint16) bool {
 	if state == 0 {
 		return true
 	}
-	if rules.IsLava(state) {
+	if registry.BlockOf(state) == registry.BlockLava {
 		return false
 	}
 	if int(state) >= registry.StateCount {
@@ -260,7 +260,7 @@ func (g *striderGoToLavaGoal) ShouldContinue(t *tickView) bool {
 func (g *striderGoToLavaGoal) Tick(t *tickView) { g.tick(t) }
 
 func (m *Mob) striderWalkTargetValue(w World, cell Waypoint) float64 {
-	if rules.IsLava(w.BlockAt(cell.X, cell.Y, cell.Z)) {
+	if registry.BlockOf(w.BlockAt(cell.X, cell.Y, cell.Z)) == registry.BlockLava {
 		return 10
 	}
 	if m.InLava() {
@@ -369,7 +369,7 @@ func StriderDismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32) player.Pos
 		}
 	}
 	for _, c := range cells {
-		if rules.IsLava(w.BlockAt(c.X, c.Y, c.Z)) {
+		if registry.BlockOf(w.BlockAt(c.X, c.Y, c.Z)) == registry.BlockLava {
 			continue
 		}
 		floor := rules.DismountHeightAt(w, c.X, c.Y, c.Z)
@@ -388,10 +388,10 @@ func StriderDismountSpot(w rules.BoatWorld, m *Mob, riderYaw float32) player.Pos
 }
 
 func striderSpawnOk(w SpawnWorld, x, y, z int32) bool {
-	if !rules.IsLava(w.BlockAt(x, y, z)) {
+	if registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockLava {
 		return false
 	}
-	for y++; rules.IsLava(w.BlockAt(x, y, z)); y++ {
+	for y++; registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockLava; y++ {
 	}
 	return rules.IsAir(w.BlockAt(x, y, z))
 }

@@ -48,10 +48,10 @@ type AdvancementCriterion struct {
 	Name, Trigger string
 	// Player is the trigger's player condition, loot conditions that must all hold of the player; empty for none.
 	Player []LootCondition
-	// Contexts holds the loot conditions over the other entities of the trigger's context (entity, parent, partner, child, zombie, villager, source, lightning, bystander), each list of which must all hold of that entity; VictimConds is one condition list per victims entry.
+	// Contexts holds the loot conditions over the other entities of the trigger's context (entity, parent, partner, child, zombie, villager), each list of which must all hold of that entity; VictimConds is one condition list per victims entry.
 	Contexts    map[string][]LootCondition
 	VictimConds [][]LootCondition
-	// Damage is the damage test of a player_hurt_entity, entity_hurt_player, player_killed_entity or entity_killed_player criterion the bespoke fields do not model; nil for the criteria they do.
+	// Damage is the damage test of a player_killed_entity or entity_killed_player criterion, or of a player_hurt_entity or entity_hurt_player one the bespoke fields do not model; nil for none.
 	Damage *AdvancementDamage
 	// EffectStates is the amplifier, duration, ambient and visible tests of an effects_changed effect, by name.
 	EffectStates map[string]LootEffectPredicate
@@ -64,14 +64,12 @@ type AdvancementCriterion struct {
 	Potions                   []int32
 	// From and To are a changed_dimension criterion's dimensions; empty matches any.
 	From, To string
-	// Entity is the entity type a player_killed_entity criterion wants of the victim, or an effects_changed source; Child, Parent and Partner those of a bred_animals criterion.
-	Entity, Child, Parent, Partner string
-	// Dimension is the dimension the victim must stand in, or for a ride_entity_in_lava criterion the player, empty for any.
+	// Entity is the entity type an effects_changed source, a fall_after_explosion cause or a lightning_strike bystander must have, a type name or "#" and a tag, empty for any.
+	Entity string
+	// Dimension is the dimension a started_riding, item_durability_changed or ride_entity_in_lava criterion wants the player in, empty for any.
 	Dimension string
 	// Vehicle is the entity type a started_riding, item_durability_changed or ride_entity_in_lava criterion wants the player to ride, and Passenger one the vehicle must also carry; each a name or "#" and a tag, empty for any.
 	Vehicle, Passenger string
-	// Variant is the cat, frog or wolf variant entry a tame_animal or player_interacted_with_entity criterion wants of the entity, empty for any.
-	Variant string
 	// Biome is the biome a location criterion wants the player in.
 	Biome string
 	// WhereBiome is the biome an item_used_on_block criterion wants at the clicked block, empty for any.
@@ -91,28 +89,16 @@ type AdvancementCriterion struct {
 	HasMinY bool
 	// LevelMin and LevelMax bound a construct_beacon criterion's pyramid level; a LevelMax of 0 is unbounded.
 	LevelMin, LevelMax int32
-	// Direct is the entity type of the projectile a player_hurt_entity criterion wants the damage dealt by, or a player_killed_entity criterion wants the killing blow dealt by, a name or "#" and a tag.
+	// Direct is the entity type of the projectile a player_hurt_entity criterion wants the damage dealt by, a name or "#" and a tag.
 	Direct string
 	// SmashMin is the least damage a player_hurt_entity criterion wants a mace smash with the held Items to deal, 0 for none.
 	SmashMin float64
-	// Captain requires the killed raider to wear the ominous banner.
-	Captain bool
-	// Projectile requires a player_killed_entity killing blow, or an entity_hurt_player hurt, dealt by any projectile; MinDistance is the least horizontal distance in blocks between the player and the victim, 0 for none.
-	Projectile  bool
-	MinDistance float64
-	Blocked     bool
-	// Victims are the entity types a killed_by_arrow criterion wants one distinct killed victim each of, or a channeled_lightning criterion one struck entity each of; UniqueMin and UniqueMax bound how many different types the shot killed, a UniqueMax of 0 unbounded.
-	Victims              []string
+	// Projectile requires an entity_hurt_player hurt dealt by any projectile, and Blocked one a shield blocked.
+	Projectile, Blocked bool
+	// UniqueMin and UniqueMax bound how many different types a killed_by_arrow shot killed, a UniqueMax of 0 unbounded.
 	UniqueMin, UniqueMax int32
 	// Count is the least number of bodies a spear_mobs criterion wants a charge to have stabbed, 0 for any.
 	Count int32
-	// Body is the item IDs a player_interacted_with_entity or player_sheared_equipment criterion wants in the entity's body slot, and BodyUndamaged that the piece has taken no damage; the entity type is Entity and the held item Items' one predicate.
-	Body          []int32
-	BodyUndamaged bool
-	// Adult requires a thrown_item_picked_up_by_entity, thrown_item_picked_up_by_player or player_interacted_with_entity criterion's Entity not to be a baby, and Baby requires it to be one; the item is Items' one predicate.
-	Adult, Baby bool
-	// NotWearing is the item IDs such a criterion wants the player to wear none of in its feet, legs, chest or head slot.
-	NotWearing []int32
 	// LootTable is the table a player_generates_container_loot criterion wants rolled, such as "minecraft:chests/bastion_bridge".
 	LootTable string
 	// RecipeID is the recipe a recipe_crafted or crafter_recipe_crafted criterion wants made, with Items the ingredients it must have used, or the one a recipe_unlocked criterion wants unlocked.

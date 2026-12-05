@@ -71,7 +71,6 @@ func TestDrawOffersAddsAndDoublesTheEnchantedBookPrice(t *testing.T) {
 			t.Fatal("temporary surcharge leaked into the sold book")
 		}
 	}
-	// The surcharge, including any doubling, is capped by the wanted stack size.
 	tr.Wants.Count = 60
 	tag := DrawOffers(nil, registry.TradeSet{Amount: 1, Trades: []registry.VillagerTrade{tr}}, "minecraft:plains", tradeRandom(), nil)
 	offers, _ := OffersFromTag(tag)

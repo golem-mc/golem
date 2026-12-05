@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestApplyListOperation checks each ListOperation mode, and that a refused
-// edit leaves the list as it was.
-// vanilla: ListOperation.apply
 func TestApplyListOperation(t *testing.T) {
 	orig := []int{1, 2, 3}
 	repl := []int{9}

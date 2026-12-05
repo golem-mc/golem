@@ -1,4 +1,3 @@
-// Package merchant owns the saved trade codecs shared by entities and menus.
 package merchant
 
 import (
@@ -9,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ReadOffers writes loaded offers in codec form. A list with bad recipes still
-// has a partial result containing the valid ones.
-// vanilla: MerchantOffers.CODEC, TagValueInput.read
 func ReadOffers(tag nbt.CompoundTag) nbt.Compound {
 	if tag == nil {
 		return nil
@@ -32,7 +28,6 @@ func ReadOffers(tag nbt.CompoundTag) nbt.Compound {
 	return out
 }
 
-// vanilla: MerchantOffer.CODEC
 func readOfferRecipe(recipe nbt.Compound) nbt.CompoundTag {
 	buy := readOfferCost(recipe["buy"], true)
 	sell := readOfferResult(recipe["sell"])
@@ -41,7 +36,6 @@ func readOfferRecipe(recipe nbt.Compound) nbt.CompoundTag {
 	}
 	out := nbt.NewOrderedCompound(10)
 	out.Set("buy", buy)
-	// A lenient optional field drops even a partial result.
 	if buyB := readOfferCost(recipe["buyB"], false); buyB != nil {
 		out.Set("buyB", buyB)
 	}
@@ -50,7 +44,6 @@ func readOfferRecipe(recipe nbt.Compound) nbt.CompoundTag {
 	return out
 }
 
-// vanilla: ItemCost.CODEC, DataComponentExactPredicate.CODEC
 func readOfferCost(tag nbt.Tag, partial bool) nbt.CompoundTag {
 	cost, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -118,7 +111,6 @@ func readOfferComponents(tag nbt.Tag, itemID int32, patch bool) (nbt.CompoundTag
 	return out, valid
 }
 
-// vanilla: ItemStack.CODEC
 func readOfferResult(tag nbt.Tag) nbt.Tag {
 	stack, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -129,7 +121,6 @@ func readOfferResult(tag nbt.Tag) nbt.Tag {
 	if !ok || registry.Item(id) == registry.ItemAir {
 		return nil
 	}
-	// The required stack accepts the codec's partial result with a default count.
 	count := intOf(stack, "count", 1)
 	if count < 1 || count > 99 {
 		count = 1
@@ -143,7 +134,6 @@ func readOfferResult(tag nbt.Tag) nbt.Tag {
 	if item, ok := registry.StoredStack(out); ok {
 		return registry.StackTag(item)
 	}
-	// The dispatched component map retains entries that decoded.
 	partial, _ := readOfferComponents(components, id, true)
 	if len(partial.Entries()) == 0 {
 		out.Delete("components")
@@ -153,14 +143,12 @@ func readOfferResult(tag nbt.Tag) nbt.Tag {
 	return registry.CodecStackTag(out)
 }
 
-// State is the saved numeric state of a merchant offer.
 type State struct {
 	Uses, MaxUses, SpecialPrice, Demand, XP int32
 	PriceMultiplier                         float32
 	RewardExp                               bool
 }
 
-// ReadState reads the lenient fields of MerchantOffer.CODEC.
 func ReadState(recipe nbt.Compound) State {
 	state := State{
 		Uses:         intOf(recipe, "uses", 0),
@@ -179,7 +167,6 @@ func ReadState(recipe nbt.Compound) State {
 	return state
 }
 
-// WriteTo writes the non-default fields in MerchantOffer.CODEC order.
 func (s State) WriteTo(recipe nbt.CompoundTag) {
 	reward := nbt.Byte(0)
 	if s.RewardExp {

@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// TestXpNeededForNextLevelIsTheVanillaCurve checks the three segments of
-// Player.getXpNeededForNextLevel against the levels the vanilla table names:
-// seven a level of twice the level at the bottom, thirty-seven of five a
-// level in the middle, and a hundred and twelve of nine a level at the top.
 func TestXpNeededForNextLevelIsTheVanillaCurve(t *testing.T) {
 	cases := []struct{ level, want int }{
 		{0, 7}, {1, 9}, {7, 21}, {14, 35}, {15, 37}, {16, 42}, {29, 107},
@@ -45,9 +41,6 @@ func TestXpDeathDrops(t *testing.T) {
 	}
 }
 
-// TestOrbValueSplitFollowsTheLadder checks the award's cut: the ladder
-// ExperienceOrb.getExperienceValue splits by, whose rungs leave an award of
-// vanilla's own sizes.
 func TestOrbValueSplitFollowsTheLadder(t *testing.T) {
 	cases := []struct {
 		total int
@@ -80,11 +73,6 @@ func TestOrbValueSplitFollowsTheLadder(t *testing.T) {
 	}
 }
 
-// RepairFromXp is vanilla's repairPlayerItems, checked against the numbers
-// ExperienceOrb's own walk runs: a mending item two a point the xp was
-// worth, the share the whole-number division spends of an odd repair's
-// half left over, and a sweep that leaves undamaged magic and worn-out
-// plain tools alone.
 func TestRepairFromXpMendsTwoAPoint(t *testing.T) {
 	pick := enchantedStack(t, "minecraft:diamond_pickaxe", "minecraft:mending", 1)
 	helmet := enchantedStack(t, "minecraft:diamond_helmet", "minecraft:mending", 1)
@@ -114,8 +102,7 @@ func TestRepairFromXpMendsTwoAPoint(t *testing.T) {
 			left:   8,
 		},
 		{
-			// An odd repair spends only its half rounded down: a single
-			// wear against a single point leaves the point whole.
+
 			name:   "an odd repair's half rounds down",
 			pieces: []EnchPiece{worn(pick, 1, "mainhand")},
 			xp:     1,
@@ -144,8 +131,7 @@ func TestRepairFromXpMendsTwoAPoint(t *testing.T) {
 			left:   10,
 		},
 		{
-			// The first candidate's mend spends the seven its fifteen
-			// are worth, and the three left mend six of the helmet.
+
 			name:   "the hands and the armour both",
 			pieces: []EnchPiece{worn(pick, 15, "mainhand"), worn(helmet, 7, "head")},
 			xp:     10,
@@ -153,8 +139,7 @@ func TestRepairFromXpMendsTwoAPoint(t *testing.T) {
 			left:   0,
 		},
 		{
-			// The carry the recursion is: the first candidate's full mend
-			// spends two of ten and the rest mends on into the second.
+
 			name:   "the unspent reaches the next item",
 			pieces: []EnchPiece{worn(pick, 5, "feet"), worn(helmet, 5, "head")},
 			xp:     10,
@@ -175,24 +160,17 @@ func TestRepairFromXpMendsTwoAPoint(t *testing.T) {
 	}
 }
 
-// TestGiveExperiencePointsWalksTheCrossings checks the bar's walk: the
-// crossing arithmetic in the floats vanilla's own field is, which is what
-// makes a level's fill land where a vanilla client would draw it.
 func TestGiveExperiencePointsWalksTheCrossings(t *testing.T) {
 	v := &player.Vitals{}
 	GiveExperiencePoints(v, 30)
 	if v.ExperienceLevel != 3 || v.ExperienceTotal != 30 {
 		t.Errorf("after 30 points: level=%d total=%d, want 3 and 30", v.ExperienceLevel, v.ExperienceTotal)
 	}
-	// The points the query reads off the fill are the two the float chain
-	// the crossings ran in lands under: the same chain vanilla's own float
-	// field runs, so the same hair's difference from the thirds.
+
 	if got := ExperiencePointsWithinLevel(v); got != 2 {
 		t.Errorf("points within the level = %d, want the two the float chain lands under", got)
 	}
 
-	// Negative wrapped level cost: Mth.floor floors -1.29 toward -inf to -2,
-	// rather than truncating toward zero to -1.
 	neg := &player.Vitals{}
 	if accepted, _ := SetExperiencePoints(neg, 1); !accepted {
 		t.Fatal("SetExperiencePoints(1) at level 0 was refused")

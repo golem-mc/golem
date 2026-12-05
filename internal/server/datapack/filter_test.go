@@ -17,10 +17,6 @@ func writePackFile(t *testing.T, pack, rel, body string) {
 	}
 }
 
-// TestFilterHidesLowerPacksFiles checks that a pack's filter removes the
-// functions, resources and structures of the packs below it and keeps its
-// own, and that a filter that does not parse hides nothing.
-// vanilla: MultiPackResourceManager, FallbackResourceManager.getResource
 func TestFilterHidesLowerPacksFiles(t *testing.T) {
 	root := t.TempDir()
 	low, high, broken := filepath.Join(root, "low"), filepath.Join(root, "high"), filepath.Join(root, "broken")
@@ -32,7 +28,6 @@ func TestFilterHidesLowerPacksFiles(t *testing.T) {
 	writePackFile(t, low, "data/x/function/low_only.mcfunction", "say low\n")
 	writePackFile(t, low, "data/x/recipe/r.json", "{}")
 	writePackFile(t, high, "pack.mcmeta", `{"pack":{"description":""},"filter":{"block":[{"namespace":"x","path":"(function/(f|low_only)|recipe/.*|structure/s)\\.(mcfunction|json|nbt)"}]}}`)
-	// An invalid pattern fails the whole section.
 	writePackFile(t, broken, "pack.mcmeta", `{"pack":{"description":""},"filter":{"block":[{"path":"("}]}}`)
 	writePackFile(t, broken, "data/x/function/g.mcfunction", "say g\n")
 
@@ -56,7 +51,7 @@ func TestFilterHidesLowerPacksFiles(t *testing.T) {
 	if err != nil || len(res) != 0 {
 		t.Errorf("recipes = %v, %v, want none", res, err)
 	}
-	data, ok, err := StructureFile(root, []string{low, high}, "x:s")
+	data, ok, err := structureFile(root, openViews([]string{low, high}), "x:s")
 	if err != nil || !ok || string(data) != "high" {
 		t.Errorf("structure = %q, %v, %v, want the filtering pack's", data, ok, err)
 	}

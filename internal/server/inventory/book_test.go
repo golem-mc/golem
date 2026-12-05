@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestRecipeBookOfReadsWhatTagWrites checks a saved book reads back as the
-// same book, and a file without one gives the fresh book.
 func TestRecipeBookOfReadsWhatTagWrites(t *testing.T) {
 	t.Parallel()
 	book := &RecipeBook{
@@ -26,9 +24,6 @@ func TestRecipeBookOfReadsWhatTagWrites(t *testing.T) {
 	}
 }
 
-// TestRecipeBookOfRenamesOldRecipes checks a book saved before 4769 gets the
-// stonecutter recipes' new names, and a current one is left alone.
-// vanilla: DataFixers v4769 "Rename stonecutter recipes"
 func TestRecipeBookOfRenamesOldRecipes(t *testing.T) {
 	t.Parallel()
 	old := &RecipeBook{Known: []string{"minecraft:quartz_slab_from_stonecutting"}}

@@ -226,7 +226,7 @@ func (g *drownedGoToWaterGoal) CanStart(t *tickView) bool {
 	from := g.m.cell()
 	for range 10 {
 		c := Waypoint{from.X + int32(g.m.Rand.Intn(20)-10), from.Y + int32(2-g.m.Rand.Intn(8)), from.Z + int32(g.m.Rand.Intn(20)-10)}
-		if rules.IsWaterBlock(t.w.BlockAt(c.X, c.Y, c.Z)) {
+		if registry.BlockOf(t.w.BlockAt(c.X, c.Y, c.Z)) == registry.BlockWater {
 			g.wanted = c
 			return true
 		}
@@ -264,7 +264,7 @@ func (g *drownedSwimUpGoal) Tick(t *tickView) {
 	}
 	cell, ok := posTowardsWhere(t.w, m, 4, 8, [2]float64{m.X, m.Z}, math.Pi/2, func(c Waypoint) bool {
 		state := t.w.BlockAt(c.X, c.Y, c.Z)
-		return !registry.IsSolidRender(state) && !rules.IsLava(state) && !world.IsAirState(t.w.BlockAt(c.X, c.Y-1, c.Z))
+		return !registry.IsSolidRender(state) && registry.BlockOf(state) != registry.BlockLava && !world.IsAirState(t.w.BlockAt(c.X, c.Y-1, c.Z))
 	})
 	if !ok {
 		g.stuck = true

@@ -318,7 +318,7 @@ func (c *client) attackInteraction(target int32) bool {
 	minX, minY, minZ, maxX, maxY, maxZ := s.fixtureBox(ent)
 	if c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		s.recordInteraction(ent, "attack", c.player.UUID)
-		c.hurtEntityAdvancements(advancement.Entity{Type: "minecraft:interaction", Loot: s.fixtureLoot(ent), Blow: &advancement.Blow{
+		c.hurtEntityAdvancements(advancement.Entity{Loot: s.fixtureLoot(ent), Blow: &advancement.Blow{
 			Dealt: 1, Taken: 1, Type: rules.DamageTypeGeneric, Attacker: c.LootEntity, Direct: c.LootEntity}})
 	}
 	return true
@@ -337,7 +337,7 @@ func (c *client) useInteraction(target, hand int32) bool {
 		pos.X, pos.Y+c.dims(c.player.Appearance().Pose).EyeHeight, pos.Z,
 		minX, minY, minZ, maxX, maxY, maxZ) {
 		s.recordInteraction(ent, "interaction", c.player.UUID)
-		c.interactedWithEntityAdvancements(advancement.EntityInteraction{Type: "minecraft:interaction", Loot: s.fixtureLoot(ent)}, held)
+		c.interactedWithEntityAdvancements(advancement.Entity{Loot: s.fixtureLoot(ent)}, held)
 	}
 	return true
 }

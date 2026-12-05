@@ -1,5 +1,3 @@
-// Package codeofconduct holds the server's Code of Conduct texts: one file per
-// language that the configuration phase shows a joining client.
 package codeofconduct
 
 import (
@@ -10,20 +8,12 @@ import (
 	"strings"
 )
 
-// DefaultDir is the texts' folder, relative to the working directory.
-// vanilla: DedicatedServer.readCodeOfConducts
 const DefaultDir = "codeofconduct"
 
-// Texts maps a lowercase language code (file name minus ".txt") to its text.
 type Texts map[string]string
 
-// colorCodes matches a section-sign formatting code.
-// vanilla: StringUtil.stripColor
 var colorCodes = regexp.MustCompile(`(?i)\x{00A7}[0-9A-FK-OR]`)
 
-// Load reads every .txt file of dir. The folder must exist, and a file that is
-// a link out of it is refused.
-// vanilla: DedicatedServer.readCodeOfConducts
 func Load(dir string) (Texts, error) {
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
 		return nil, fmt.Errorf("code of conduct folder does not exist: %s", dir)
@@ -67,16 +57,12 @@ func Load(dir string) (Texts, error) {
 	return texts, nil
 }
 
-// joinLines re-joins text with "\n", dropping the final line break.
-// vanilla: Files.readAllLines
 func joinLines(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
 	return strings.TrimSuffix(s, "\n")
 }
 
-// Pick returns the text for language, else en_us, else any; false for none.
-// vanilla: ServerConfigurationPacketListenerImpl.addOptionalTasks
 func (t Texts) Pick(language string) (string, bool) {
 	if text, ok := t[strings.ToLower(language)]; ok {
 		return text, true
@@ -84,7 +70,6 @@ func (t Texts) Pick(language string) (string, bool) {
 	if text, ok := t["en_us"]; ok {
 		return text, true
 	}
-	// Vanilla takes its map's first entry; the smallest code keeps this stable.
 	var first string
 	for lang := range t {
 		if first == "" || lang < first {

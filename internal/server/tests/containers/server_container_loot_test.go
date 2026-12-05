@@ -68,7 +68,7 @@ func TestBlockedHopperChecksExactStackLimitBeforePulling(t *testing.T) {
 func rolledLoot(t *testing.T) []protocol.ItemStack {
 	t.Helper()
 	slots := make([]protocol.ItemStack, 27)
-	if !rules.FillLoot(lootTable, &rules.LootContext{}, rules.NewJavaRandom(7), slots) {
+	if !rules.FillLootReviewed(lootTable, &rules.LootContext{}, rules.NewJavaRandom(7), slots, nil) {
 		t.Fatal("the table is unknown")
 	}
 	return slots
@@ -126,7 +126,7 @@ func TestUnseededChestFillsFromItsLootSequence(t *testing.T) {
 	w.UseBlock(4, 64, 0)
 	got := w.ExpectContainerOpen(protocol.MenuGeneric9x3, true, 4, 64, 0)
 	want := make([]protocol.ItemStack, 27)
-	if !rules.FillLoot(lootTable, &rules.LootContext{}, world.NewRandomSequence(12345, lootTable), want) {
+	if !rules.FillLootReviewed(lootTable, &rules.LootContext{}, world.NewRandomSequence(12345, lootTable), want, nil) {
 		t.Fatal("the table is unknown")
 	}
 	for i, stack := range want {

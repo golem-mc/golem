@@ -15,7 +15,7 @@ import (
 // ingredients the furnace's slots after the take (the second coal, no raw
 // iron). vanilla: AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience
 func TestTakingASmeltedResultFiresRecipeCrafted(t *testing.T) {
-	t.Cleanup(func() { advancement.ApplyPack(nil) })
+	t.Cleanup(func() { advancement.ApplyPackHiding(nil, nil) })
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
 	pack := filepath.Join(cfg.LevelName, "datapacks", "a")

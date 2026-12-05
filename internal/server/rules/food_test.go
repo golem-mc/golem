@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// foodOf resolves one meal by name for the tests below.
 func foodOf(t *testing.T, name string) registry.Food {
 	t.Helper()
 	food, ok := registry.FoodOf(itemID(t, name))
@@ -17,16 +16,12 @@ func foodOf(t *testing.T, name string) registry.Food {
 	return food
 }
 
-// TestEatAppliesNutritionAndSaturation runs vanilla's order of a finished
-// meal: the nutrition fills the food bar to its cap, and the saturation
-// follows it but no fuller than the bar itself was left by the meal.
 func TestEatAppliesNutritionAndSaturation(t *testing.T) {
-	bread := foodOf(t, "minecraft:bread") // five nutrition, six saturation
+	bread := foodOf(t, "minecraft:bread")
 	if bread.Nutrition != 5 {
 		t.Fatalf("bread's nutrition is %v, want the vanilla five", bread.Nutrition)
 	}
 
-	// Halfway hungry: both bars take the whole meal.
 	v := player.Vitals{Food: 10, Saturation: 1}
 	Eat(&v, bread)
 	if v.Food != 15 {
@@ -36,8 +31,6 @@ func TestEatAppliesNutritionAndSaturation(t *testing.T) {
 		t.Errorf("the meal left the saturation at %v, want seven", v.Saturation)
 	}
 
-	// A bar nearly full: the food caps at twenty, and the saturation
-	// stops at the bar the meal left, fuller than vanilla's old five.
 	v = player.Vitals{Food: 19, Saturation: 4}
 	Eat(&v, bread)
 	if v.Food != MaxFood {
@@ -47,7 +40,6 @@ func TestEatAppliesNutritionAndSaturation(t *testing.T) {
 		t.Errorf("the meal left the saturation at %v, want it capped by the food bar", v.Saturation)
 	}
 
-	// On a full bar the meal is all saturation, up to the cap.
 	v = player.Vitals{Food: MaxFood, Saturation: 0}
 	Eat(&v, bread)
 	if v.Food != MaxFood || v.Saturation != 6 {
@@ -55,7 +47,6 @@ func TestEatAppliesNutritionAndSaturation(t *testing.T) {
 	}
 }
 
-// TestEatNutritionWrapsAsInt32 checks the food sum overflows like a Java int.
 func TestEatNutritionWrapsAsInt32(t *testing.T) {
 	v := player.Vitals{Food: MaxFood}
 	Eat(&v, registry.Food{Nutrition: 2147483647})

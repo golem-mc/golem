@@ -160,9 +160,9 @@ func TestWardenSonicDamageAndPersistence(t *testing.T) {
 	m.Warden.sonicSoundDelay = 12
 	m.Warden.roarSoundCooldown = 45
 	tag := nbt.Compound{}
-	m.wardenFields(tag, false)
+	m.wardenFields(mobCodec{tag: tag, out: tag})
 	back := newTestWarden()
-	back.wardenFields(tag, true)
+	back.wardenFields(mobCodec{tag: tag, load: true})
 	if back.Warden.sonicCooldown != 73 || back.Warden.sonicSoundDelay != 12 || back.Warden.roarSoundCooldown != 45 {
 		t.Fatal("lost sonic cooldown")
 	}

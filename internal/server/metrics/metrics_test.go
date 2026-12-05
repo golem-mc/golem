@@ -8,8 +8,6 @@ import (
 
 const tick = 50 * time.Millisecond
 
-// run records n ticks of the given length, one every interval, starting at
-// the recorder's epoch plus from, and returns where the next would start.
 func run(r *Recorder, from time.Duration, n int, interval, length time.Duration) time.Duration {
 	for range n {
 		start := r.epoch.Add(from)
@@ -39,7 +37,6 @@ func TestTickTimesDividesByTheTicksRunUntilTheSpanIsFull(t *testing.T) {
 		t.Errorf("%d samples set, want the 10 ticks run", nonZero)
 	}
 
-	// 150 more ticks of 2ms push the 4ms ones out of the span.
 	run(r, time.Second, 150, tick, 2*time.Millisecond)
 	if _, avg := r.TickTimes(); avg != (2 * time.Millisecond).Nanoseconds() {
 		t.Errorf("average after 160 ticks = %d, want 2ms", avg)
@@ -66,8 +63,6 @@ func TestTPSCountsTicksOverTheTimeBetweenTheirStarts(t *testing.T) {
 	if got := r.TPS(time.Minute); math.Abs(got-20) > 1e-9 {
 		t.Errorf("TPS at one tick per 50ms = %v, want 20", got)
 	}
-	// Half a minute at 10 a second: the minute holds both rates, the five
-	// minutes as well, weighted by the time each took.
 	run(r, next, 300, 2*tick, time.Millisecond)
 	if got := r.TPS(30 * time.Second); math.Abs(got-10) > 0.05 {
 		t.Errorf("TPS over the slow half minute = %v, want 10", got)
@@ -96,7 +91,7 @@ func TestTickDoesNotAllocate(t *testing.T) {
 	start := time.Now()
 	if n := testing.AllocsPerRun(1000, func() {
 		r.Tick(start, start.Add(time.Millisecond))
-		r.nextCPU = 0 // sample the CPU every time
+		r.nextCPU = 0
 		start = start.Add(tick)
 	}); n != 0 {
 		t.Errorf("Tick allocates %v times", n)

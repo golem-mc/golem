@@ -6,26 +6,19 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestStairsShape checks StairBlock.getStairsShape on a subject stair facing
-// north at (0, 0, 0), whose ascension side is the cell north of it and whose
-// other side the cell south of it: a perpendicular stair across the
-// ascension side is an outer corner, one across the other side an inner
-// corner — left when the partner faces the counter-clockwise way — each only
-// of the same half, and each refused when the corner's own open side holds a
-// stair facing the subject's way, which is a straight run instead.
 func TestStairsShape(t *testing.T) {
 	north, ok := registry.FindState("minecraft:oak_stairs",
 		map[string]string{"facing": "north", "half": "bottom", "shape": "straight", "waterlogged": "false"})
 	if !ok {
 		t.Fatal("the block registry has no north bottom oak stair")
 	}
-	subject := north // the placed state the shape is computed for
+	subject := north
 	stone := defaultState(t, "minecraft:stone")
 
 	for _, c := range []struct {
 		name  string
-		steps map[[3]int32][2]string // cell → facing, half of a stair there
-		stone [][3]int32             // cells holding stone, which is no partner
+		steps map[[3]int32][2]string
+		stone [][3]int32
 		want  string
 	}{
 		{
@@ -97,8 +90,7 @@ func TestStairsShape(t *testing.T) {
 			want: "outer_right",
 		},
 		{
-			// Only a stair refuses the corner: any other block on the
-			// corner's open side leaves it standing.
+
 			name: "a block that is no stair does not refuse the corner",
 			steps: map[[3]int32][2]string{
 				{0, 0, -1}: {"east", "bottom"},

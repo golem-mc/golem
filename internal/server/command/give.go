@@ -468,11 +468,6 @@ func bareIntLiteral(value string) bool {
 	return err == nil && (n > maxVarInt || n < -maxVarInt-1)
 }
 
-func textComponentMalformed(value string) string {
-	tag, _ := valueTag(value)
-	return textComponentTagMalformed(tag)
-}
-
 func predicateValueMalformed(name, value string) string {
 	tag, _ := valueTag(value)
 	switch name {
@@ -982,12 +977,10 @@ func snbtRefusal(pe *nbt.ParseError, span joinedSelector, at int) *ParseError {
 func componentValueTagMalformed(key string, tag nbt.Tag) string {
 	return registry.ComponentValueMalformed(key, tag)
 }
-func textComponentTagMalformed(tag nbt.Tag) string { return registry.TextComponentMalformed(tag) }
 func parseBannerPatterns(tag nbt.Tag) ([]protocol.BannerPatternLayer, string) {
 	return registry.ParseBannerPatterns(tag)
 }
-func profileComponentTagMalformed(tag nbt.Tag) string { return registry.ProfileComponentMalformed(tag) }
-func minMaxIntsTagMalformed(tag nbt.Tag) string       { return registry.MinMaxIntsTagMalformed(tag) }
+func minMaxIntsTagMalformed(tag nbt.Tag) string { return registry.MinMaxIntsTagMalformed(tag) }
 func minMaxField(c nbt.Compound, name string) (int32, bool, bool) {
 	return registry.MinMaxField(c, name)
 }

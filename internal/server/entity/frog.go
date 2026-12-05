@@ -289,7 +289,7 @@ func (g *frogLaySpawnGoal) Tick(t *tickView) {
 			return false
 		}
 		for _, d := range [4][2]int32{{0, 1}, {-1, 0}, {0, -1}, {1, 0}} {
-			if rules.IsAir(t.w.BlockAt(p.X+d[0], p.Y, p.Z+d[1])) && rules.IsWaterBlock(t.w.BlockAt(p.X+d[0], p.Y-1, p.Z+d[1])) {
+			if rules.IsAir(t.w.BlockAt(p.X+d[0], p.Y, p.Z+d[1])) && registry.BlockOf(t.w.BlockAt(p.X+d[0], p.Y-1, p.Z+d[1])) == registry.BlockWater {
 				return true
 			}
 		}
@@ -386,36 +386,26 @@ func (g *frogCroakGoal) ShouldContinue(*tickView) bool {
 func (g *frogCroakGoal) Stop(*tickView) { g.m.SetMetadataFrogCroaking(false) }
 func (g *frogCroakGoal) Tick(*tickView) { g.m.frog.croak++ }
 
-func (m *Mob) frogBrainFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
-	if load {
-		memories := brainMemories(tag)
+func (m *Mob) frogBrainFields(c mobCodec) {
+	m.brainFields(c, func(memories nbt.Compound) {
 		_, m.pregnant = nbt.Get[nbt.Compound](memories, "minecraft:is_pregnant")
 		m.loadJumpCooldown(memories)
-		return
-	}
-	memories := m.newMemoryMap()
-	if m.pregnant {
-		memories.Set("minecraft:is_pregnant", memoryTag(nbt.NewOrderedCompound(0)))
-	}
-	m.saveJumpCooldown(memories)
-	out.Set("Brain", brainTag(memories))
+	}, func(memories *memoryMap) {
+		if m.pregnant {
+			memories.Set("minecraft:is_pregnant", memoryTag(nbt.NewOrderedCompound(0)))
+		}
+		m.saveJumpCooldown(memories)
+	})
 }
 
-func (m *Mob) goatBrainFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
-	if load {
-		memories := brainMemories(tag)
+func (m *Mob) goatBrainFields(c mobCodec) {
+	m.brainFields(c, func(memories nbt.Compound) {
 		m.loadJumpCooldown(memories)
 		m.Goat.ram.cooldown = brainTicks(memories, "minecraft:ram_cooldown_ticks")
-		return
-	}
-	memories := m.newMemoryMap()
-	m.saveJumpCooldown(memories)
-	if m.Goat.ram.cooldown > 0 {
-		memories.Set("minecraft:ram_cooldown_ticks", memoryTag(nbt.Int(m.Goat.ram.cooldown)))
-	}
-	out.Set("Brain", brainTag(memories))
+	}, func(memories *memoryMap) {
+		m.saveJumpCooldown(memories)
+		memories.setPositive("minecraft:ram_cooldown_ticks", m.Goat.ram.cooldown)
+	})
 }
 
 func brainMemories(tag nbt.Compound) nbt.Compound {
@@ -424,14 +414,22 @@ func brainMemories(tag nbt.Compound) nbt.Compound {
 	return memories
 }
 
-func brainTicks(memories nbt.Compound, key string) int {
+func brainInt(memories nbt.Compound, key string) int32 {
 	mem, _ := nbt.Get[nbt.Compound](memories, key)
 	v, _ := nbt.IntValue(mem["value"])
-	return max(int(v), 0)
+	return v
+}
+
+func brainTicks(memories nbt.Compound, key string) int {
+	return max(int(brainInt(memories, key)), 0)
 }
 
 func brainGlobalPos(memories nbt.Compound, key string) *GlobalPos {
 	mem, _ := nbt.Get[nbt.Compound](memories, key)
+	return memoryGlobalPos(mem)
+}
+
+func memoryGlobalPos(mem nbt.Compound) *GlobalPos {
 	v, _ := nbt.Get[nbt.Compound](mem, "value")
 	dim, ok := nbt.Get[nbt.String](v, "dimension")
 	p, ok2 := nbt.Get[nbt.IntArray](v, "pos")
@@ -452,7 +450,21 @@ func (m *Mob) loadJumpCooldown(memories nbt.Compound) {
 }
 
 func (m *Mob) saveJumpCooldown(memories *memoryMap) {
-	if c := m.longJump().cooldown; c > 0 {
-		memories.Set("minecraft:long_jump_cooling_down", memoryTag(nbt.Int(c)))
+	memories.setPositive("minecraft:long_jump_cooling_down", m.longJump().cooldown)
+}
+
+func (m *Mob) brainFields(c mobCodec, load func(memories nbt.Compound), save func(memories *memoryMap)) {
+	if c.load {
+		load(brainMemories(c.tag))
+		return
+	}
+	memories := m.newMemoryMap()
+	save(memories)
+	c.set("Brain", brainTag(memories))
+}
+
+func (b *memoryMap) setPositive(key string, ticks int) {
+	if ticks > 0 {
+		b.Set(key, memoryTag(nbt.Int(ticks)))
 	}
 }

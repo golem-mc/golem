@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// TestExplorerMapOffersUseTheWorldAndDropFailedSearches: each destination's
-// map is an item of its own, sold with the map the search made on it.
-// vanilla: villager_trade/cartographer/2, ExplorationMapFunction.run
 func TestExplorerMapOffersUseTheWorldAndDropFailedSearches(t *testing.T) {
 	set, _ := registry.FindTradeSet("cartographer/level_2")
 	maps := 0

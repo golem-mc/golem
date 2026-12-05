@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// TestDragDividesTheCarriedStackOverTheMarks checks the paint drag's
-// arithmetic: the left button splits the held stack evenly over the marked
-// slots (the floor of the share each, the remainder on the cursor) and the
-// right leaves one item in each; a slot painted twice is painted once, and
-// a drag that never began has nothing to end.
 func TestDragDividesTheCarriedStackOverTheMarks(t *testing.T) {
 	sticks64 := protocol.ItemStack{ItemID: itemID(t, "minecraft:stick"), Count: 64}
 	sticks32 := protocol.ItemStack{ItemID: sticks64.ItemID, Count: 32}
@@ -21,13 +16,11 @@ func TestDragDividesTheCarriedStackOverTheMarks(t *testing.T) {
 	view := View{Kind: KindChest, ID: 1, Entity: chest}
 	session := &Session{Carried: sticks64}
 
-	// Begin, paint two slots - the one slot painted twice painting once -
-	// and end: sixty-four sticks over two slots is thirty-two each.
 	session.BeginDrag(0, false)
 	session.MarkDrag(view, inv, 10)
 	session.MarkDrag(view, inv, 10)
 	session.MarkDrag(view, inv, 11)
-	session.MarkDrag(view, inv, view.Slots()) // a slot the window does not number
+	session.MarkDrag(view, inv, view.Slots())
 	var outcome Outcome
 	if !session.EndDrag(view, inv, false, 0, &outcome) {
 		t.Fatal("the drag was reported not to have ended")
@@ -46,7 +39,6 @@ func TestDragDividesTheCarriedStackOverTheMarks(t *testing.T) {
 		t.Errorf("the other viewers were not told of both slots: %+v", outcome.EntitySlots)
 	}
 
-	// The uneven share keeps the remainder on the cursor.
 	chest = make(slots, 27)
 	view = View{Kind: KindChest, ID: 1, Entity: chest}
 	session = &Session{Carried: sticks64}
@@ -65,7 +57,6 @@ func TestDragDividesTheCarriedStackOverTheMarks(t *testing.T) {
 		t.Errorf("carried = %+v, want the one stick the slots could not split", got)
 	}
 
-	// The right button leaves one item in each marked slot.
 	stone := protocol.ItemStack{ItemID: itemID(t, "minecraft:stone"), Count: 3}
 	chest = make(slots, 27)
 	view = View{Kind: KindChest, ID: 1, Entity: chest}
@@ -85,7 +76,6 @@ func TestDragDividesTheCarriedStackOverTheMarks(t *testing.T) {
 		t.Errorf("carried = %+v after the one-each split", session.Carried)
 	}
 
-	// A drag that never began reports false on the end and changes nothing.
 	chest = make(slots, 27)
 	view = View{Kind: KindChest, ID: 1, Entity: chest}
 	session = &Session{}
@@ -99,7 +89,6 @@ func TestDragDividesTheCarriedStackOverTheMarks(t *testing.T) {
 		t.Errorf("the never-begun drag changed things: %+v", outcome)
 	}
 
-	// A cancelled drag ends the same way.
 	chest = make(slots, 27)
 	view = View{Kind: KindChest, ID: 1, Entity: chest}
 	session = &Session{Carried: sticks64}
@@ -115,19 +104,11 @@ func TestDragDividesTheCarriedStackOverTheMarks(t *testing.T) {
 	}
 }
 
-// TestDragMarksOnlySlotsItCanFill checks which slots a paint drag takes: a
-// slot holding another stack is not marked, nor is one painted after the
-// cursor's items run out, so the share divides over the marked slots alone
-// rather than every slot the pointer crossed. A drag that marked a single
-// slot runs as a plain pickup instead.
 func TestDragMarksOnlySlotsItCanFill(t *testing.T) {
 	inv := &player.Inventory{}
 	stick := itemID(t, "minecraft:stick")
 	stone5 := protocol.ItemStack{ItemID: itemID(t, "minecraft:stone"), Count: 5}
 
-	// Two sticks painted over three empty slots: the third is past the
-	// items and is not marked, so the left drag leaves one in each of the
-	// first two and nothing on the cursor.
 	chest := make(slots, 27)
 	view := View{Kind: KindChest, ID: 1, Entity: chest}
 	session := &Session{Carried: protocol.ItemStack{ItemID: stick, Count: 2}}
@@ -154,9 +135,6 @@ func TestDragMarksOnlySlotsItCanFill(t *testing.T) {
 		t.Errorf("carried = %+v, want nothing left", session.Carried)
 	}
 
-	// Ten sticks painted over an empty slot, a slot of stone and another
-	// empty slot: the stone is not the sticks' kind and is not marked, so
-	// the share is five each over the two empty slots.
 	chest = make(slots, 27)
 	chest[1] = stone5
 	view = View{Kind: KindChest, ID: 1, Entity: chest}
@@ -181,8 +159,6 @@ func TestDragMarksOnlySlotsItCanFill(t *testing.T) {
 		t.Errorf("carried = %+v, want nothing left", session.Carried)
 	}
 
-	// The right button over more slots than items: the same two sticks
-	// mark only two slots and leave one in each.
 	chest = make(slots, 27)
 	view = View{Kind: KindChest, ID: 1, Entity: chest}
 	session = &Session{Carried: protocol.ItemStack{ItemID: stick, Count: 2}}
@@ -203,8 +179,6 @@ func TestDragMarksOnlySlotsItCanFill(t *testing.T) {
 		t.Errorf("carried = %+v, want nothing after the right drag", session.Carried)
 	}
 
-	// A single mark is a plain pickup: the whole one-item stack goes into
-	// the one slot the pointer reached.
 	chest = make(slots, 27)
 	view = View{Kind: KindChest, ID: 1, Entity: chest}
 	session = &Session{Carried: protocol.ItemStack{ItemID: stick, Count: 1}}

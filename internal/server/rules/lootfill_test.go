@@ -14,7 +14,7 @@ func TestFillLootLaysTheTableIntoFreeSlots(t *testing.T) {
 	heart, _ := registry.ItemID("minecraft:heart_of_the_sea")
 	slots := make([]protocol.ItemStack, 27)
 	slots[5] = protocol.ItemStack{ItemID: heart + 1, Count: 1}
-	if !FillLoot("minecraft:chests/buried_treasure", &LootContext{}, rand.New(rand.NewSource(1)), slots) {
+	if !FillLootReviewed("minecraft:chests/buried_treasure", &LootContext{}, rand.New(rand.NewSource(1)), slots, nil) {
 		t.Fatal("buried_treasure is unknown")
 	}
 	if slots[5].ItemID != heart+1 || slots[5].Count != 1 {
@@ -35,7 +35,7 @@ func TestFillLootEnchantsTheStacksItsTablesEnchant(t *testing.T) {
 	enchanted, books, damaged := 0, 0, 0
 	for seed := range int64(200) {
 		slots := make([]protocol.ItemStack, 27)
-		FillLoot("minecraft:chests/simple_dungeon", &LootContext{}, rand.New(rand.NewSource(seed)), slots)
+		FillLootReviewed("minecraft:chests/simple_dungeon", &LootContext{}, rand.New(rand.NewSource(seed)), slots, nil)
 		for _, s := range slots {
 			if len(s.Enchantments) > 0 {
 				enchanted++
@@ -44,7 +44,7 @@ func TestFillLootEnchantsTheStacksItsTablesEnchant(t *testing.T) {
 				books++
 			}
 		}
-		FillLoot("minecraft:chests/ancient_city", &LootContext{}, rand.New(rand.NewSource(seed)), slots)
+		FillLootReviewed("minecraft:chests/ancient_city", &LootContext{}, rand.New(rand.NewSource(seed)), slots, nil)
 		for _, s := range slots {
 			if s.Damage > 0 {
 				damaged++
@@ -62,11 +62,9 @@ func TestFillLootEnchantsTheStacksItsTablesEnchant(t *testing.T) {
 	}
 }
 
-// Seed 42 of simple_dungeon on an empty 27-slot chest, as the vanilla 26.3
-// server generated it (LootTable.fill with a java.util.Random).
 func TestFillLootSeededMatchesVanillaSimpleDungeon(t *testing.T) {
 	slots := make([]protocol.ItemStack, 27)
-	if !FillLoot("minecraft:chests/simple_dungeon", &LootContext{}, NewJavaRandom(42), slots) {
+	if !FillLootReviewed("minecraft:chests/simple_dungeon", &LootContext{}, NewJavaRandom(42), slots, nil) {
 		t.Fatal("simple_dungeon is unknown")
 	}
 	want := map[int]struct {
@@ -96,8 +94,6 @@ func TestFillLootSeededMatchesVanillaSimpleDungeon(t *testing.T) {
 	}
 }
 
-// Slot layouts from vanilla 26.3's LootTable.fill on an empty 27-slot
-// container (a harness over the server jar's own classes).
 func TestFillLootSeededMatchesVanillaOtherTables(t *testing.T) {
 	cases := []struct {
 		table string
@@ -109,7 +105,7 @@ func TestFillLootSeededMatchesVanillaOtherTables(t *testing.T) {
 	}
 	for _, c := range cases {
 		slots := make([]protocol.ItemStack, 27)
-		if !FillLoot(c.table, &LootContext{}, NewJavaRandom(c.seed), slots) {
+		if !FillLootReviewed(c.table, &LootContext{}, NewJavaRandom(c.seed), slots, nil) {
 			t.Fatalf("%s is unknown", c.table)
 		}
 		var got []string

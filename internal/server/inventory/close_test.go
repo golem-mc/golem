@@ -20,7 +20,6 @@ func TestHandbackPlacesBackTheWayVanillaDoes(t *testing.T) {
 
 	back := s.Close(View{Kind: KindPlayer}, inv, true, false)
 
-	// The held slot first, the off hand next, then the hotbar in order.
 	want := map[int]protocol.ItemStack{
 		player.HotbarSlot + 2: log(64),
 		player.OffHandSlot:    log(64),
@@ -36,7 +35,6 @@ func TestHandbackPlacesBackTheWayVanillaDoes(t *testing.T) {
 		t.Errorf("cursor %+v, dropped %+v, visible %v; want empty, none, true", s.Carried, back.Dropped, back.Visible)
 	}
 
-	// Nothing partial: the first empty hotbar slot, never the empty off hand.
 	inv = &player.Inventory{}
 	grid := []protocol.ItemStack{log(70)}
 	(&Session{}).Close(View{Kind: KindCrafting, Grid: grid}, inv, false, false)
@@ -50,7 +48,6 @@ func TestHandbackPlacesBackTheWayVanillaDoes(t *testing.T) {
 		t.Errorf("off hand = %+v, want empty", inv.Slots[player.OffHandSlot])
 	}
 
-	// A player leaving the world drops everything.
 	inv = &player.Inventory{}
 	inv.Set(2, log(3))
 	back = (&Session{}).Close(View{Kind: KindPlayer}, inv, true, true)

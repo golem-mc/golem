@@ -14,17 +14,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The context int and float provider codec. A decoder answers the codec's
-// error message, empty on success; the message text is what /compute shows.
-
 func init() {
 	registry.DecodeContextProvider = func(data []byte, float bool) (registry.LootNumber, string) {
 		return (lootDecoder{ResourceDecoder: liveResourceDecoder()}).decodeProviderJSON(data, float)
 	}
 }
 
-// ValidatePackContextProviders decodes both provider registries against the staged layers.
-// vanilla: ResourceManagerRegistryLoadTask.load, RegistryDataLoader.RELOADABLE_REGISTRIES
 func ValidatePackContextProviders(layers *registry.PackLayers, ints, floats map[string][]byte) error {
 	d := lootDecoder{ResourceDecoder: NewResourceDecoder(layers)}
 	for _, entries := range []struct {
@@ -49,8 +44,6 @@ func (d lootDecoder) decodeProviderJSON(data []byte, float bool) (registry.LootN
 	if err != nil {
 		return nil, err.Error()
 	}
-	// JSONTag reads the first value; a registry file must consume the document.
-	// vanilla: StrictJsonParser.parse
 	if !json.Valid(data) {
 		return nil, "trailing data after the JSON value"
 	}
@@ -65,21 +58,12 @@ func (d lootDecoder) decodeProviderJSON(data []byte, float bool) (registry.LootN
 	return n, msg
 }
 
-// partialMark prefixes an error whose codec result has a partial value.
-// Codec.either forwards that error unwrapped.
-// vanilla: EitherCodec.decode, ListCodec.decode
 const partialMark = "\x00"
 
-// WeightOverflowMsg is the codec error of a weighted list whose total weight
-// overflows an int. Vanilla throws it from the list's constructor, so it
-// escapes every enclosing codec and fails the whole load or command parse.
-// vanilla: WeightedRandom.getTotalWeight
 const WeightOverflowMsg = "Sum of weights must be <= 2147483647"
 
-// ErrWeightOverflow is WeightOverflowMsg as an error.
 var ErrWeightOverflow = errors.New(WeightOverflowMsg) //nolint:staticcheck // vanilla's wording
 
-// settled drops a partial result, keeping its error.
 func settled(p registry.LootNumber, msg string) (registry.LootNumber, string) {
 	if rest, ok := strings.CutPrefix(msg, partialMark); ok {
 		return nil, rest
@@ -87,8 +71,6 @@ func settled(p registry.LootNumber, msg string) (registry.LootNumber, string) {
 	return p, msg
 }
 
-// eitherNumberOr is Codec.either(number, typed) over the typed branch's
-// result; a partial result passes through.
 func eitherNumberOr(p registry.LootNumber, msg string) (registry.LootNumber, string) {
 	if msg == "" || strings.HasPrefix(msg, partialMark) {
 		return p, msg
@@ -96,11 +78,6 @@ func eitherNumberOr(p registry.LootNumber, msg string) (registry.LootNumber, str
 	return nil, "Failed to parse either. First: Not a number; Second: " + msg
 }
 
-// DecodeIntProvider reads a context int provider: a bare number or a
-// compound with a type, read from a command's inline SNBT. The error is
-// ErrWeightOverflow, which no codec message carries; the message is the
-// codec's refusal otherwise.
-// vanilla: ContextIntProviders.DIRECT_CODEC
 func DecodeIntProvider(tag nbt.Tag) (registry.LootNumber, string, error) {
 	return (lootDecoder{ResourceDecoder: liveResourceDecoder(), nbtInput: true}).decodeInt(tag)
 }
@@ -109,7 +86,6 @@ func (d lootDecoder) decodeInt(tag nbt.Tag) (registry.LootNumber, string, error)
 	return decodeProvider(tag, d.intOrPartial)
 }
 
-// intOrPartial is decodeInt keeping a partial result.
 func (d lootDecoder) intOrPartial(tag nbt.Tag) (registry.LootNumber, string) {
 	if v, ok := nbt.IntValue(tag); ok {
 		return registry.LootConstant{Value: float64(v)}, ""
@@ -117,8 +93,6 @@ func (d lootDecoder) intOrPartial(tag nbt.Tag) (registry.LootNumber, string) {
 	return eitherNumberOr(d.decodeTyped(tag, "context_int_provider_type", intTypes))
 }
 
-// DecodeFloatProvider reads a context float provider.
-// vanilla: ContextFloatProviders.DIRECT_CODEC
 func DecodeFloatProvider(tag nbt.Tag) (registry.LootNumber, string, error) {
 	return (lootDecoder{ResourceDecoder: liveResourceDecoder(), nbtInput: true}).decodeFloat(tag)
 }
@@ -134,19 +108,12 @@ func (d lootDecoder) floatOrPartial(tag nbt.Tag) (registry.LootNumber, string) {
 	return eitherNumberOr(d.decodeTyped(tag, "context_float_provider_type", floatTypes))
 }
 
-// decodeProvider runs decode and drops a partial result. A weight overflow
-// panics out of the nested decoders, as vanilla's constructor throws, and
-// ends here as an error.
 func decodeProvider(tag nbt.Tag, decode func(nbt.Tag) (registry.LootNumber, string)) (n registry.LootNumber, msg string, err error) {
 	defer recoverLoot(&err)
 	n, msg = settled(decode(tag))
 	return n, msg, nil
 }
 
-// ProviderRef is the context_int_provider (or, when float,
-// context_float_provider) entry the name gives. The entry is decoded when
-// evaluated, so a pack's entries may refer to each other in any order.
-// vanilla: ContextIntProviders.CODEC, ContextFloatProviders.CODEC
 func ProviderRef(name string, float bool) (registry.LootNumber, string) {
 	return lootDecoder{}.providerRef(name, float)
 }
@@ -159,10 +126,6 @@ func (d lootDecoder) providerRef(name string, float bool) (registry.LootNumber, 
 	return registry.LootProviderRef{Name: key, Float: float}, ""
 }
 
-// decodeCondition reads a condition holder: an identifier names a pack
-// predicate, a compound is an inline condition. A name is resolved when
-// evaluated, since pack predicates are applied after the loot tables decode.
-// vanilla: LootItemCondition.CODEC
 func (d lootDecoder) decodeCondition(tag nbt.Tag) (registry.LootCondition, string) {
 	if s, ok := tag.(nbt.String); ok {
 		return registry.LootReferenceCondition{Name: registry.Qualify(string(s))}, ""
@@ -181,9 +144,6 @@ func (d lootDecoder) decodeCondition(tag nbt.Tag) (registry.LootCondition, strin
 	return cond, ""
 }
 
-// conditionalOf builds conditional and number_dispatcher over one nested
-// decoder. An absent on_false or default is the constant zero.
-// vanilla: ConditionalProvider.mapCodec, DispatcherProvider.mapCodec
 func conditionalOf(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, string)) (conditional, dispatcher providerDecoder) {
 	optional := func(d lootDecoder, c nbt.Compound, key string) (registry.LootNumber, string) {
 		if t, ok := c[key]; ok {
@@ -245,8 +205,6 @@ func conditionalOf(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, strin
 		def, defaultMsg := optional(d, c, "default")
 		casesErr, partial := strings.CutPrefix(casesMsg, partialMark)
 		if msg := registry.JoinFieldErrors(defaultMsg, casesErr); msg != "" {
-			// vanilla: OptionalFieldCodec.decode supplies a partial default on error,
-			// so only missing or non-list cases leave the record without a value.
 			if casesErr == "" || partial {
 				return registry.LootDispatcher{Cases: cases, Default: def}, partialMark + msg
 			}
@@ -257,7 +215,6 @@ func conditionalOf(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, strin
 	return conditional, dispatcher
 }
 
-// providerDecoder reads one provider type's compound.
 type providerDecoder = func(lootDecoder, nbt.Compound) (registry.LootNumber, string)
 
 type providerTypes map[string]providerDecoder
@@ -282,10 +239,8 @@ func (d lootDecoder) decodeTyped(tag nbt.Tag, registryName string, types provide
 	return nil, "Unknown registry key in ResourceKey[minecraft:root / minecraft:" + registryName + "]: " + name
 }
 
-// mapLike renders a compound as the codec's MapLike message does.
 func mapLike(c nbt.Compound) string { return "MapLike[" + nbt.Stringify(c) + "]" }
 
-// fieldOf reads a required field.
 func fieldOf(c nbt.Compound, key string) (nbt.Tag, string) {
 	t, ok := c[key]
 	if !ok {
@@ -294,8 +249,6 @@ func fieldOf(c nbt.Compound, key string) (nbt.Tag, string) {
 	return t, ""
 }
 
-// nestedInt reads a holder field: an identifier names a registry entry,
-// anything else is an inline provider.
 func (d lootDecoder) nestedInt(c nbt.Compound, key string) (registry.LootNumber, string) {
 	t, msg := fieldOf(c, key)
 	if msg != "" {
@@ -308,7 +261,6 @@ func (d lootDecoder) nestedIntTag(t nbt.Tag) (registry.LootNumber, string) {
 	return settled(d.nestedIntOrPartial(t))
 }
 
-// nestedIntOrPartial is nestedIntTag keeping a partial result.
 func (d lootDecoder) nestedIntOrPartial(t nbt.Tag) (registry.LootNumber, string) {
 	if s, ok := t.(nbt.String); ok {
 		return d.providerRef(string(s), false)
@@ -335,11 +287,7 @@ func (d lootDecoder) nestedFloatOrPartial(t nbt.Tag) (registry.LootNumber, strin
 	return d.floatOrPartial(t)
 }
 
-// listItems is the elements of a list or typed array.
-// vanilla: NbtOps.getStream
 func listItems(t nbt.Tag) ([]nbt.Tag, bool) {
-	// A list keeps its entries as written: a literal {"": x} compound is not
-	// a mixed-list wrapper, so nbt.ListElement must not strip it.
 	if l, ok := t.(nbt.List); ok {
 		return l.Items, true
 	}
@@ -350,9 +298,6 @@ func listItems(t nbt.Tag) ([]nbt.Tag, bool) {
 	return slices.Collect(seq), true
 }
 
-// decodeEach decodes every element, keeping the successes and partial
-// results in order and every failure's message, newest first.
-// vanilla: ListCodec.decode, DataResult.apply2stable
 func decodeEach[T any](items []nbt.Tag, one func(nbt.Tag) (T, string)) ([]T, []string) {
 	var out []T
 	var msgs []string
@@ -370,7 +315,6 @@ func decodeEach[T any](items []nbt.Tag, one func(nbt.Tag) (T, string)) ([]T, []s
 	return out, msgs
 }
 
-// listOf decodes the elements of a list field with one decoder.
 func listOf[T any](c nbt.Compound, key string, one func(nbt.Tag) (T, string)) ([]T, string) {
 	t, msg := fieldOf(c, key)
 	if msg != "" {
@@ -425,8 +369,6 @@ func aggregate(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, string), 
 	}
 }
 
-// weightedChoice reads a distribution list of data and weight entries.
-// vanilla: WeightedList.nonEmptyCodec
 func weightedChoice(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, string)) providerDecoder {
 	return func(d lootDecoder, c nbt.Compound) (registry.LootNumber, string) {
 		t, msg := fieldOf(c, "distribution")
@@ -452,13 +394,9 @@ func weightedChoice(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, stri
 			out.Weights = append(out.Weights, int64(e.weight))
 			total += int64(e.weight)
 		}
-		// The constructor runs on the entries the list codec kept, so an
-		// element's error does not hide the overflow.
-		// vanilla: ListCodec.decode, WeightedList.entryToListCodec
 		if total > math.MaxInt32 {
 			panic(lootFailure{msg: WeightOverflowMsg, overflow: true})
 		}
-		// vanilla: WeightedList's non-zero check runs on the partial list.
 		if total == 0 {
 			msg := registry.JoinFieldErrors(append(msgs, "Weighted list must contain at least one entry with non-zero weight")...)
 			return nil, msg
@@ -470,9 +408,6 @@ func weightedChoice(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, stri
 	}
 }
 
-// weightedEntry decodes one data and weight entry of a weighted list; a
-// partial data with a valid weight is a partial entry.
-// vanilla: Weighted.codec, DataResult.apply2stable
 func weightedEntry(d lootDecoder, item nbt.Tag, nested func(lootDecoder, nbt.Tag) (registry.LootNumber, string)) (registry.LootNumber, int32, string) {
 	entry, ok := item.(nbt.Compound)
 	if !ok {
@@ -503,9 +438,6 @@ func weightedEntry(d lootDecoder, item nbt.Tag, nested func(lootDecoder, nbt.Tag
 	return v, weight, ""
 }
 
-// notANumber is the codec error of a non-numeric value: NbtOps leaves the
-// value out, JsonOps appends it.
-// vanilla: NbtOps.getNumberValue, JsonOps.getNumberValue
 func (d lootDecoder) notANumber(t nbt.Tag) string {
 	if d.nbtInput {
 		return "Not a number"
@@ -515,9 +447,6 @@ func (d lootDecoder) notANumber(t nbt.Tag) string {
 
 var entityTargetNames = []string{"this", "attacker", "direct_attacker", "attacking_player", "target_entity", "interacting_entity"}
 
-// scoreHolder reads a scoreboard name provider into the score node: an
-// entity target name, or a compound of type context or fixed.
-// vanilla: ScoreboardNameProviders.CODEC
 func scoreHolder(tag nbt.Tag, out *registry.LootScore) string {
 	targetOf := func(t nbt.Tag) string {
 		s, ok := t.(nbt.String)
@@ -561,7 +490,6 @@ func scoreHolder(tag nbt.Tag, out *registry.LootScore) string {
 	return "Unknown registry key in ResourceKey[minecraft:root / minecraft:loot_score_provider_type]: " + registry.Qualify(string(typeName))
 }
 
-// identifierField reads a resource location field.
 func identifierField(c nbt.Compound, key string) (string, string) {
 	t, msg := fieldOf(c, key)
 	if msg != "" {
@@ -577,7 +505,6 @@ func identifierField(c nbt.Compound, key string) (string, string) {
 	return registry.Qualify(string(s)), ""
 }
 
-// fallbackOf reads a provider's optional fallback; absent is nil, zero.
 func fallbackOf(d lootDecoder, c nbt.Compound, nested func(lootDecoder, nbt.Tag) (registry.LootNumber, string)) (registry.LootNumber, string) {
 	if f, present := c["fallback"]; present {
 		return nested(d, f)
@@ -585,9 +512,6 @@ func fallbackOf(d lootDecoder, c nbt.Compound, nested func(lootDecoder, nbt.Tag)
 	return nil, ""
 }
 
-// storage reads a storage provider: the storage, the path (kept as text and
-// parsed when evaluated) and the fallback.
-// vanilla: StoredNumberAccess
 func storage(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, string)) providerDecoder {
 	return func(d lootDecoder, c nbt.Compound) (registry.LootNumber, string) {
 		id, idMsg := identifierField(c, "storage")
@@ -607,9 +531,6 @@ func storage(nested func(lootDecoder, nbt.Tag) (registry.LootNumber, string)) pr
 	}
 }
 
-// envAttributeField reads an environment_attribute provider's attribute: an
-// identifier naming an entry of the environment attribute registry.
-// vanilla: EnvironmentAttributeProvider.mapCodec, EnvironmentAttributes.CODEC
 func envAttributeField(c nbt.Compound) (string, registry.EnvAttribute, string) {
 	name, msg := identifierField(c, "attribute")
 	if msg != "" {
@@ -627,9 +548,6 @@ var intTypes, floatTypes providerTypes
 func init() {
 	intConditional, intDispatcher := conditionalOf(lootDecoder.nestedIntTag)
 	intTypes = providerTypes{
-		// No attribute converts to an integer (tools/gen registrytables
-		// stops if one does), so every attribute it names is refused.
-		// vanilla: ints.EnvironmentAttributeValue
 		"environment_attribute": func(_ lootDecoder, c nbt.Compound) (registry.LootNumber, string) {
 			name, _, msg := envAttributeField(c)
 			if msg != "" {
@@ -715,7 +633,6 @@ func init() {
 func init() {
 	floatConditional, floatDispatcher := conditionalOf(lootDecoder.nestedFloatTag)
 	floatTypes = providerTypes{
-		// vanilla: EnchantmentLevelProvider
 		"enchantment_level": func(_ lootDecoder, c nbt.Compound) (registry.LootNumber, string) {
 			t, msg := fieldOf(c, "amount")
 			if msg != "" {
@@ -727,7 +644,6 @@ func init() {
 			}
 			return registry.LootEnchantmentLevel{Amount: v}, ""
 		},
-		// vanilla: floats.EnvironmentAttributeValue
 		"environment_attribute": func(_ lootDecoder, c nbt.Compound) (registry.LootNumber, string) {
 			name, a, msg := envAttributeField(c)
 			if msg != "" {
@@ -790,7 +706,6 @@ func init() {
 	}
 }
 
-// JSONTag reads a data pack's JSON as the tag the provider decoders take.
 func JSONTag(raw []byte) (nbt.Tag, error) {
 	v, err := decodeJSONValue(raw)
 	if err != nil {
@@ -809,7 +724,6 @@ func decodeJSONValue(raw []byte) (any, error) {
 	return v, nil
 }
 
-// TagJSON is the JSON value of an SNBT tag.
 func TagJSON(tag nbt.Tag) any {
 	switch v := tag.(type) {
 	case nbt.String:
