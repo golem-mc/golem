@@ -2,6 +2,8 @@ package protocol
 
 import (
 	"maps"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,7 +40,7 @@ func RawTextOf(tag nbt.Tag) (Text, bool) {
 	if text, ok := StyledTextOf(tag); ok {
 		return text, true
 	}
-	return Text{Raw: tag}, true
+	return Text{Raw: canonicalText(tag)}, true
 }
 
 func ComponentTextOf(tag nbt.Tag) (Text, bool) {
@@ -69,7 +71,7 @@ func StyledTextWithDialog(tag nbt.Tag, validDialog func(nbt.Tag) bool) (Text, bo
 	if !RawTextFits(tag) {
 		return Text{}, false
 	}
-	return Text{Raw: tag}, true
+	return Text{Raw: canonicalText(tag)}, true
 }
 
 func LenientTextOf(tag nbt.Tag) (Text, bool) {
@@ -236,7 +238,11 @@ func validStyleField(key string, value nbt.Tag, validDialog func(nbt.Tag) bool) 
 	switch key {
 	case "color":
 		s, ok := value.(nbt.String)
-		return ok && validColor(string(s))
+		if !ok {
+			return false
+		}
+		_, msg := ParseTextColor(string(s))
+		return msg == ""
 	case "bold", "italic", "underlined", "strikethrough", "obfuscated":
 		var flag bool
 		return booleanTag(value, &flag)
@@ -382,4 +388,92 @@ func PlainTextOf(tag nbt.Tag) string {
 		return out
 	}
 	return ""
+}
+
+func canonicalText(tag nbt.Tag) nbt.Tag {
+	switch v := tag.(type) {
+	case *nbt.OrderedCompound:
+		return canonicalText(v.Entries())
+	case nbt.List:
+		var items []nbt.Tag
+		for i, item := range v.Items {
+			inner := listElementOf(item)
+			out := canonicalText(inner)
+			if reflect.DeepEqual(out, inner) {
+				continue
+			}
+			if items == nil {
+				items = slices.Clone(v.Items)
+			}
+			items[i] = rewrapListElement(item, out)
+		}
+		if items == nil {
+			return tag
+		}
+		return nbt.List{Elem: v.Elem, Items: items}
+	case nbt.CompoundTag:
+		fields := v.Entries()
+		var out nbt.Compound
+		set := func(key string, value nbt.Tag) {
+			if out == nil {
+				out = maps.Clone(fields)
+			}
+			if value == nil {
+				delete(out, key)
+			} else {
+				out[key] = value
+			}
+		}
+		for key, value := range fields {
+			switch key {
+			case "color":
+				if s, ok := value.(nbt.String); ok {
+					if color, msg := ParseTextColor(string(s)); msg == "" && color != string(s) {
+						set(key, nbt.String(color))
+					}
+				}
+			case "shadow_color":
+				if list, ok := value.(nbt.List); ok && len(list.Items) == 4 {
+					var c [4]float32
+					floats := true
+					for i, item := range list.Items {
+						f, ok := listElementOf(item).(nbt.Float)
+						floats = floats && ok
+						c[i] = float32(f)
+					}
+					if floats {
+						set(key, nbt.Int(ColorFromFloat(c[3], c[0], c[1], c[2])))
+					}
+				}
+			case "sprite", "atlas":
+				if s, ok := value.(nbt.String); ok {
+					id := string(s)
+					if !strings.Contains(id, ":") {
+						id = "minecraft:" + id
+					} else if strings.HasPrefix(id, ":") {
+						id = "minecraft" + id
+					}
+					switch {
+					case key == "atlas" && id == "minecraft:blocks":
+						set(key, nil)
+					case id != string(s):
+						set(key, nbt.String(id))
+					}
+				}
+			case "player":
+				if s, ok := value.(nbt.String); ok {
+					set(key, nbt.Compound{"name": s})
+				}
+			case "extra", "with", "separator", "fallback":
+				if inner := canonicalText(value); !reflect.DeepEqual(inner, value) {
+					set(key, inner)
+				}
+			}
+		}
+		if out == nil {
+			return tag
+		}
+		return out
+	}
+	return tag
 }

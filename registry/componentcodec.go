@@ -477,27 +477,8 @@ func textFieldFuzzy(fields nbt.Compound, name string, fuzzy bool, check func(nbt
 }
 
 func textColorMessage(s string) string {
-	if strings.HasPrefix(s, "#") {
-		value, err := strconv.ParseInt(s[1:], 16, 32)
-		switch {
-		case err != nil:
-			return "Invalid color value: " + s
-		case value < 0 || value > 0xFFFFFF:
-			return "Color value out of range: " + s
-		}
-		return ""
-	}
-	if !textNamedColors[s] {
-		return "Invalid color name: " + s
-	}
-	return ""
-}
-
-var textNamedColors = map[string]bool{
-	"black": true, "dark_blue": true, "dark_green": true, "dark_aqua": true,
-	"dark_red": true, "dark_purple": true, "gold": true, "gray": true,
-	"dark_gray": true, "blue": true, "green": true, "aqua": true,
-	"red": true, "light_purple": true, "yellow": true, "white": true,
+	_, msg := protocol.ParseTextColor(s)
+	return msg
 }
 
 func shadowColorMalformed(tag nbt.Tag) string {

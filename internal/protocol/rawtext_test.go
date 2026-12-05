@@ -113,9 +113,11 @@ func TestStyledTextOfKeepsUnmodelledStyle(t *testing.T) {
 		text(nbt.Compound{"italic": nbt.Byte(0)}),
 		text(nbt.Compound{"font": nbt.String("minecraft:alt")}),
 		text(nbt.Compound{"shadow_color": nbt.Int(-1)}),
-		text(nbt.Compound{"shadow_color": floats}),
 		text(nbt.Compound{"extra": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{text(nbt.Compound{"strikethrough": nbt.Byte(1)})}}}),
 		text(nbt.Compound{"hover_event": nbt.Compound{"action": nbt.String("show_text"), "value": text(nbt.Compound{"obfuscated": nbt.Byte(1)})}}),
+	}
+	if got, ok := StyledTextOf(text(nbt.Compound{"shadow_color": floats})); !ok || !nbt.Equal(got.Raw, text(nbt.Compound{"shadow_color": nbt.Int(-65536)})) {
+		t.Errorf("StyledTextOf(float shadow_color) = %+v, %v, want the packed int", got, ok)
 	}
 	for _, tag := range raw {
 		got, ok := StyledTextOf(tag)
