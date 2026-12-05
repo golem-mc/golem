@@ -49,7 +49,6 @@ func (m *Mob) ravagerImmobile() bool {
 }
 
 func ravagerGoals(m *Mob) []goalEntry {
-	// The ravager uses generic melee reach without vanilla's 0.05 horizontal inset.
 	m.ravager.pace = ravagerWalkPace
 	goals := append([]goalEntry{newFloatGoal(m)}, illagerTargets(m, false)...)
 	return withRaidGoals(m, append(goals,
