@@ -141,3 +141,41 @@ func TestOverworldCavesStemHasNoWeather(t *testing.T) {
 		t.Error("entering pk:caves sent rain game event while overworld is raining")
 	}
 }
+
+func TestEnvironmentAttributeCheckDecodesEachValueType(t *testing.T) {
+	cfg := packWorld(t)
+	cfg.LevelType = "minecraft:flat"
+	srv, c := joinPacks(t, cfg)
+	servertest.HoldTicks(t, srv)
+	for _, tc := range []struct {
+		time             string
+		attribute, value string
+		want             bool
+	}{
+		{"1000", "minecraft:visual/sky_color", `"#78a7ff"`, true},
+		{"1000", "minecraft:visual/sky_color", "7907327", true},
+		{"1000", "minecraft:visual/cloud_color", `"#ccffffff"`, true},
+		{"1000", "minecraft:gameplay/water_evaporates", "false", true},
+		{"1000", "minecraft:gameplay/water_evaporates", "true", false},
+		{"1000", "minecraft:gameplay/can_start_raid", "true", true},
+		{"1000", "minecraft:gameplay/eyeblossom_open", `"false"`, true},
+		{"18000", "minecraft:visual/sky_color", `"#78a7ff"`, false},
+		{"18000", "minecraft:visual/sky_color", `"#000000"`, true},
+		{"18000", "minecraft:gameplay/eyeblossom_open", "true", true},
+	} {
+		c.ChatCommand("time set " + tc.time)
+		servertest.FeedbackComponent(t, c)
+		command := `execute if predicate {type:"minecraft:environment_attribute_check",attribute:"` + tc.attribute + `",value:` + tc.value + `}`
+		if tc.want {
+			c.ChatCommand(command + " run say hi")
+			if got := c.ExpectPlay(protocol.IDPlayDisguisedChat); !bytes.Equal(got, sayPayloadForTest("Testificate", "hi")) {
+				t.Errorf("time %s, %s = %s: said % X, want the tail's say", tc.time, tc.attribute, tc.value, got)
+			}
+			continue
+		}
+		c.ChatCommand(command)
+		if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got, servertest.CommandErrorMessageForTest("commands.execute.conditional.fail")) {
+			t.Errorf("time %s, %s = %s: answered % X, want the conditional failure", tc.time, tc.attribute, tc.value, got)
+		}
+	}
+}

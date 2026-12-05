@@ -26,6 +26,8 @@ func (l fakeLevel) Score(holder, objective string) (int32, bool) {
 	return v, ok
 }
 func (l fakeLevel) EnvironmentFloat(string) float32 { return l.env }
+
+func (fakeLevel) EnvironmentColor(string) registry.EnvColor { return registry.EnvColor{} }
 func (l fakeLevel) StorageNumber(storage, path string) (nbt.Tag, bool) {
 	t, ok := l.stored[storage+"/"+path]
 	return t, ok
