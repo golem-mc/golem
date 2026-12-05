@@ -4408,3 +4408,21 @@ var FallingBrokenEvent = map[string]int32{
 	"minecraft:suspicious_gravel": 2001,
 	"minecraft:suspicious_sand":   2001,
 }
+
+// fallingLandEvent is the level event a falling block of this kind plays where it places itself, indexed by Block.
+var fallingLandEvent = [BlockCount]fallingEvent{
+	BlockAnvil:        {1031, true},
+	BlockChippedAnvil: {1031, true},
+	BlockDamagedAnvil: {1031, true},
+}
+
+// fallingBrokenEvent is the level event a falling block of this kind plays where it gives its place up, indexed by Block.
+var fallingBrokenEvent = [BlockCount]fallingEvent{
+	BlockAnvil:            {1029, true},
+	BlockChippedAnvil:     {1029, true},
+	BlockDamagedAnvil:     {1029, true},
+	BlockPointedDripstone: {1045, true},
+	BlockSulfurSpike:      {1052, true},
+	BlockSuspiciousGravel: {2001, true},
+	BlockSuspiciousSand:   {2001, true},
+}

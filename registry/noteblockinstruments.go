@@ -1,16 +1,5 @@
 package registry
 
-var noteBlockInstrumentOf = func() *[BlockCount]string {
-	t := new([BlockCount]string)
-	for b := range Block(BlockCount) {
-		t[b] = "harp"
-		if instrument, ok := noteBlockInstruments[blockInfo[b].name]; ok {
-			t[b] = instrument
-		}
-	}
-	return t
-}()
-
 // NoteBlockInstrumentOf is the instrument a block names a note block, "harp" for every block that sets none.
 func NoteBlockInstrumentOf(b Block) string {
 	if b >= BlockCount {

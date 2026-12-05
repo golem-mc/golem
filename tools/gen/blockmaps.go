@@ -62,13 +62,18 @@ func runBlockResistance(e *env) error {
 	if err := needAtLeast(len(resistance), 1000, "blocks"); err != nil {
 		return err
 	}
+	names := sortedKeys(resistance)
+	symbols, err := idents("Block", names)
+	if err != nil {
+		return err
+	}
 	f := e.file("registry", "by tools/gen blockresistance from a vanilla {version} server")
-	f.WriteString(`// blockExplosionResistance is every block's Block.getExplosionResistance,
-// by name: how much an explosion ray's intensity loses crossing it.
-var blockExplosionResistance = map[string]float64{
+	f.WriteString(`// explosionResistance is every block's Block.getExplosionResistance, indexed
+// by Block: how much an explosion ray's intensity loses crossing it.
+var explosionResistance = [BlockCount]float64{
 `)
-	for _, name := range sortedKeys(resistance) {
-		f.Printf("\t%s: %s,\n", gogen.Quote(name), gogen.Float(resistance[name]))
+	for i, name := range names {
+		f.Printf("\t%s: %s,\n", symbols[i], gogen.Float(resistance[name]))
 	}
 	f.WriteString("}\n")
 	e.logf("wrote %d blocks", len(resistance))
@@ -87,15 +92,20 @@ func runNoteBlockInstruments(e *env) error {
 	if err := needAtLeast(len(instruments), 1000, "blocks"); err != nil {
 		return err
 	}
+	names := sortedKeys(instruments)
+	symbols, err := idents("Block", names)
+	if err != nil {
+		return err
+	}
 	f := e.file("registry", "by tools/gen noteblockinstruments from a vanilla {version} server")
-	f.WriteString(`// noteBlockInstruments is every block's BlockState.instrument other than
-// the harp, by name.
-var noteBlockInstruments = map[string]string{
+	f.WriteString(`// noteBlockInstrumentOf is every block's BlockState.instrument, indexed by
+// Block.
+var noteBlockInstrumentOf = [BlockCount]string{
 `)
 	kept := 0
-	for _, name := range sortedKeys(instruments) {
+	for i, name := range names {
+		f.Printf("\t%s: %s,\n", symbols[i], gogen.Quote(instruments[name]))
 		if instruments[name] != "harp" {
-			f.Printf("\t%s: %s,\n", gogen.Quote(name), gogen.Quote(instruments[name]))
 			kept++
 		}
 	}
