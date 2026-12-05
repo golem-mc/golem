@@ -789,6 +789,7 @@ func (s *Server) relightChanges(w *world.World, changes []world.BlockChange) {
 func (s *Server) tickRedstoneTouch() {
 	s.beginTouchWindows()
 	defer s.endTouchWindows()
+	defer s.clearImpacts()
 	for _, dim := range s.allDims() {
 		p := dim.physics
 		if p.ToucherMissing() {
@@ -839,6 +840,22 @@ type touchBody struct {
 
 func boxBody(minX, minY, minZ, maxX, maxY, maxZ float64) touchBody {
 	return touchBody{x: (minX + maxX) / 2, y: minY, z: (minZ + maxZ) / 2, w: maxX - minX, h: maxY - minY}
+}
+
+// A projectile that dies on impact still counts for the plates under it on its last tick.
+func (s *Server) recordImpact(w *world.World, box [6]float64) {
+	dim := s.dimensionOfWorld(w)
+	dim.impactMu.Lock()
+	dim.impacts = append(dim.impacts, boxBody(box[0], box[1], box[2], box[3], box[4], box[5]))
+	dim.impactMu.Unlock()
+}
+
+func (s *Server) clearImpacts() {
+	for _, dim := range s.allDims() {
+		dim.impactMu.Lock()
+		dim.impacts = dim.impacts[:0]
+		dim.impactMu.Unlock()
+	}
 }
 
 type touchWindow struct {
@@ -971,6 +988,10 @@ func (s *Server) touchBodies(w *world.World, bodies []touchBody) []touchBody {
 		b.living, b.onGround = true, ent.mannequin.OnGround
 		return true
 	})
+	dim := s.dimensionOfWorld(w)
+	dim.impactMu.Lock()
+	bodies = append(bodies, dim.impacts...)
+	dim.impactMu.Unlock()
 	return bodies
 }
 

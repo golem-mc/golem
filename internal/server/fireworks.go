@@ -625,6 +625,7 @@ func (s *Server) tickFireworks() {
 				}
 			}
 			bursts = append(bursts, burst)
+			s.recordImpact(it.w, fireworkTracker.box(it))
 			fireworkTracker.unfile(it)
 			removals[it.w] = append(removals[it.w], it.rocket.ID)
 			s.entityDestroyed(it.uuid)
