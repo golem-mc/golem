@@ -21,6 +21,7 @@ import (
 // Lock order: player list, arrows, mobs.
 
 type arrowEntity struct {
+	bodySeat
 	arrow *entity.Arrow
 	w     *world.World
 	uuid  uuid.UUID
@@ -93,6 +94,7 @@ var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
 		return bodyPose{x: a.X, y: a.Y, z: a.Z, yaw: a.Yaw, pitch: a.Pitch}
 	},
 	pairing: arrowPairing,
+	seat:    (*arrowEntity).riderSeat,
 	own:     func(it *arrowEntity) arrowMetadataState { return arrowMetadataStateOf(it) },
 }
 
@@ -667,7 +669,7 @@ func arrowFirstTick(it *arrowEntity) {
 }
 
 func arrowPairing(it *arrowEntity) []outbound {
-	return spawnAndMetadata(arrowSpawnPayload(it), arrowMetadataPayload(it))
+	return it.seatPairing(spawnAndMetadata(arrowSpawnPayload(it), arrowMetadataPayload(it)))
 }
 
 func arrowSpawnPayload(it *arrowEntity) []byte {

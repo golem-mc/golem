@@ -22,6 +22,7 @@ import (
 // Thrown projectiles share arrowsMu. Send packets after releasing it.
 
 type thrownEntity struct {
+	bodySeat
 	throwable *entity.Thrown
 	w         *world.World
 	uuid      uuid.UUID
@@ -111,6 +112,7 @@ var thrownTracker = trackedKind[*thrownEntity, struct{}]{
 		return bodyPose{x: it.throwable.X, y: it.throwable.Y, z: it.throwable.Z}
 	},
 	pairing: thrownPairing,
+	seat:    (*thrownEntity).riderSeat,
 	delta:   func(it *thrownEntity) []byte { return it.frozenDelta(it.throwable.ID, it.throwable.TicksFrozen) },
 }
 
@@ -500,7 +502,7 @@ func (s *Server) thrownRegistered(it *thrownEntity) {
 }
 
 func thrownPairing(it *thrownEntity) []outbound {
-	return spawnAndMetadata(thrownSpawnPayload(it), thrownMetadataPayload(it, false))
+	return it.seatPairing(spawnAndMetadata(thrownSpawnPayload(it), thrownMetadataPayload(it, false)))
 }
 
 type thrownBreak struct {

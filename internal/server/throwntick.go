@@ -241,6 +241,9 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 		before = *t
 		rollMark = t.RandSrc.Mark()
 	}
+	if it.riding() {
+		t.VX, t.VY, t.VZ = 0, 0, 0
+	}
 	raw := t.StepGather(it.w, func(*entity.Thrown) (*entity.ArrowTarget, []entity.ArrowTarget) {
 		owner := s.gatherTargets(in, it, tw)
 		return owner, in.targets

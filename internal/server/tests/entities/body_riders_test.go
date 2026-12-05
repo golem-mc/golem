@@ -186,3 +186,88 @@ func TestNonlivingBodyRidersSurviveRestart(t *testing.T) {
 		t.Fatalf("reloaded cloud's position = %v, want x=13.5", plainFeedback(got))
 	}
 }
+
+func TestProjectileBodyRiders(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
+	servertest.HoldTicks(t, srv)
+
+	srv.RunRconLine("fill 0 67 0 5 67 6 stone")
+	const onPig = "execute as @e[tag=rider] on vehicle if entity @s[tag=seat]"
+	rides := func() bool {
+		got := srv.RunRconLine(onPig)
+		return len(got) == 1 && got[0].Translate == "commands.execute.conditional.pass_count"
+	}
+	for _, tc := range []struct {
+		kind  string
+		data  string
+		ticks int
+		stays bool
+	}{
+		{kind: "arrow", ticks: 21, stays: true},
+		{kind: "spectral_arrow", ticks: 21, stays: true},
+		{kind: "trident", ticks: 21, stays: true},
+		{kind: "fireball", ticks: 21, stays: true},
+		{kind: "small_fireball", ticks: 21, stays: true},
+		{kind: "dragon_fireball", ticks: 21, stays: true},
+		{kind: "wither_skull", ticks: 21, stays: true},
+		{kind: "wind_charge", ticks: 21, stays: true},
+		{kind: "breeze_wind_charge", ticks: 21, stays: true},
+		{kind: "llama_spit", ticks: 21, stays: true},
+		{kind: "snowball", ticks: 1},
+		{kind: "egg", ticks: 1},
+		{kind: "ender_pearl", ticks: 1},
+		{kind: "splash_potion", ticks: 1},
+		{kind: "experience_bottle", ticks: 1},
+		{kind: "shulker_bullet", ticks: 1},
+		{kind: "firework_rocket", ticks: 1},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			t.Cleanup(func() { srv.RunRconLine("kill @e[tag=seat]"); srv.RunRconLine("kill @e[tag=rider]") })
+			srv.RunRconLine(fmt.Sprintf(`summon pig 2.5 68 3.5 {NoAI:1b,Tags:["seat"],Passengers:[{id:"minecraft:%s",Tags:["rider"]}]}`, tc.kind))
+			if !rides() {
+				t.Fatalf("%s does not ride the pig at tick 0", tc.kind)
+			}
+			servertest.RunTicks(t, srv, tc.ticks)
+			if got := rides(); got != tc.stays {
+				t.Fatalf("%s rides after %d ticks = %v, want %v", tc.kind, tc.ticks, got, tc.stays)
+			}
+		})
+	}
+
+	t.Run("portal", func(t *testing.T) {
+		srv, _ := servertest.Join(t, servertest.CrossingTestConfig(t), "Sailor", servertest.OpsListing(t, "Sailor"))
+		servertest.HoldTicks(t, srv)
+		srv.RunLine("fill 2 64 1 2 68 4 obsidian")
+		srv.RunLine("fill 2 65 2 2 67 3 nether_portal[axis=z]")
+		for _, tc := range []struct {
+			kind  string
+			stays bool
+		}{{"arrow", true}, {"fireball", false}} {
+			srv.RunLine(fmt.Sprintf(`summon pig 2.5 65 2.5 {NoAI:1b,Tags:["pseat"],Passengers:[{id:"minecraft:%s",Tags:["prider"]}]}`, tc.kind))
+			for _, id := range srv.MobIDsOfKind("minecraft:pig") {
+				srv.SetMobPortalCooldown(id, 1<<20)
+			}
+			servertest.RunTicks(t, srv, 200)
+			if got := portalCensusFound(srv, "execute in minecraft:overworld if entity @e[tag=prider,x=2,y=65,z=2,distance=..20]"); got != tc.stays {
+				t.Fatalf("seated %s still in the overworld portal = %v, want %v", tc.kind, got, tc.stays)
+			}
+			srv.RunLine("kill @e[tag=pseat]")
+			srv.RunLine("kill @e[tag=prider]")
+		}
+	})
+
+	t.Run("ride command", func(t *testing.T) {
+		t.Cleanup(func() { srv.RunRconLine("kill @e[tag=seat]"); srv.RunRconLine("kill @e[tag=rider]") })
+		srv.RunRconLine(`summon pig 2.5 68 3.5 {NoAI:1b,Tags:["seat"]}`)
+		srv.RunRconLine(`summon arrow 4.5 70 3.5 {Tags:["rider"]}`)
+		got := srv.RunRconLine("ride @e[tag=rider,limit=1] mount @e[tag=seat,limit=1]")
+		if len(got) != 1 || got[0].Translate != "commands.ride.mount.success" {
+			t.Fatalf("ride = %v", plainFeedback(got))
+		}
+		servertest.RunTicks(t, srv, 21)
+		if !rides() {
+			t.Fatal("arrow stopped riding after 21 ticks")
+		}
+	})
+}

@@ -19,6 +19,7 @@ import (
 // Lock order: fireworks, mobs.
 
 type fireworkEntity struct {
+	bodySeat
 	rocket *entity.Firework
 	w      *world.World
 	uuid   uuid.UUID
@@ -82,6 +83,7 @@ var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
 		return bodyPose{x: r.X, y: r.Y, z: r.Z, yaw: r.Yaw, pitch: r.Pitch}
 	},
 	pairing: fireworkPairing,
+	seat:    (*fireworkEntity).riderSeat,
 
 	portalDimensions: func(*fireworkEntity) (float64, float64) { return 0.25, 0.25 },
 }
@@ -229,7 +231,7 @@ func applyFireworkTag(it *fireworkEntity, compound nbt.Compound) {
 }
 
 func fireworkPairing(it *fireworkEntity) []outbound {
-	return spawnAndMetadata(fireworkSpawnPayload(it), fireworkMetadataPayload(it))
+	return it.seatPairing(spawnAndMetadata(fireworkSpawnPayload(it), fireworkMetadataPayload(it)))
 }
 
 // Hold the fireworks lock while copying a registered rocket.
@@ -237,11 +239,14 @@ func (s *Server) fireworkTwinAt(it *fireworkEntity, to *dimension, pos player.Po
 	body := *it.rocket
 	body.ID = s.nextEntity()
 	body.SetPos(pos.X, pos.Y, pos.Z)
-	twin := *it
-	twin.rocket, twin.w = &body, to.w
-	twin.tracked = nil
-	twin.tags = nbt.NewStringSet(it.tags.Values())
-	return &twin
+	track := it.bodyTrack
+	track.tracked = nil
+	return &fireworkEntity{
+		rocket: &body, w: to.w, uuid: it.uuid, stack: it.stack,
+		bodyTrack: track, shotMark: it.shotMark, portal: it.portal,
+		ownerID: it.ownerID, ownerUUID: it.ownerUUID, tags: nbt.NewStringSet(it.tags.Values()),
+		custom: it.custom, look: it.look, fire: it.fire, skipStep: it.skipStep, spawning: it.spawning,
+	}
 }
 
 func fireworkSpawnPayload(it *fireworkEntity) []byte {
@@ -501,7 +506,7 @@ func (s *Server) tickFireworks() {
 	var travels []portalTravel[*fireworkEntity]
 	portalAlive := s.fireworks[:0]
 	for _, it := range s.fireworks {
-		if it.rocket.Dead || it.skipStep || it.spawning || it.rocket.AttachedTo != 0 {
+		if it.rocket.Dead || it.skipStep || it.spawning || it.rocket.AttachedTo != 0 || it.riding() {
 			portalAlive = append(portalAlive, it)
 			continue
 		}
@@ -583,6 +588,9 @@ func (s *Server) tickFireworks() {
 		from := it.rocket.Box()
 		first := it.rocket.Life == 0
 		it.queue(&shots, it.w, it.rocket.X, it.rocket.Y, it.rocket.Z, it.ownerUUID)
+		if it.riding() {
+			it.rocket.VX, it.rocket.VY, it.rocket.VZ = 0, 0, 0
+		}
 		for _, ev := range it.rocket.Step(it.w, owner, carrier, targets) {
 			if ev.Kind == entity.FireworkHitTarget {
 				landings = append(landings, projectileLanding{w: it.w, x: ev.X, y: ev.Y, z: ev.Z, ownerUUID: it.ownerUUID})
