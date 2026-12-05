@@ -271,9 +271,6 @@ func bossbarSetName(src Source, input string, args []string, id string) (int32, 
 	return 0, feedbackToAdmins(src, "commands.bossbar.set.name.success", res.Display)
 }
 
-// bossbarSetEnum runs /bossbar set <id> color|style <word>: names is the
-// word list the setter's index addresses.
-// vanilla: BossBarCommands.setColor, setStyle
 func bossbarSetEnum(src Source, id, prop, word string, names []string, set func(string, int32) BossBarResult) (int32, error) {
 	index := slices.Index(names, word)
 	if index < 0 {
@@ -282,9 +279,6 @@ func bossbarSetEnum(src Source, id, prop, word string, names []string, set func(
 	return bossbarSetDone(src, id, prop, set(id, int32(index)), 0)
 }
 
-// bossbarSetNumber runs /bossbar set <id> max|value <number>, where the
-// number reads at least min.
-// vanilla: BossBarCommands.setMax, setValue
 func bossbarSetNumber(src Source, args []string, id, prop string, min int64, set func(string, int32) BossBarResult) (int32, error) {
 	if len(args) < 4 {
 		return 0, nil
@@ -296,8 +290,6 @@ func bossbarSetNumber(src Source, args []string, id, prop string, min int64, set
 	return bossbarSetDone(src, id, prop, set(id, int32(v)), int32(v), entityCount(int(v)))
 }
 
-// bossbarSetDone answers a bar edit's outcome: the unknown id and the
-// unchanged value refuse, and the change reports result and its feedback.
 func bossbarSetDone(src Source, id, prop string, res BossBarResult, result int32, with ...protocol.Text) (int32, error) {
 	if !res.Existed {
 		return 0, bossbarUnknown(src, id)

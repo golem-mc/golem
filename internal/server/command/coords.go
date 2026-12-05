@@ -251,8 +251,6 @@ func (r *coordReader) readPositionCentred(block, centre bool) (position, *ParseE
 	return position{local: local, x: cs[0], y: cs[1], z: cs[2]}, nil
 }
 
-// readPair reads two coordinates, each through read, or fails with the
-// incomplete key where nothing is left to read.
 func (r *coordReader) readPair(incomplete string, read func(int, int) (coord, *ParseError)) (a, b coord, err *ParseError) {
 	if !r.canRead() {
 		return coord{}, coord{}, r.fail(incomplete)

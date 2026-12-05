@@ -11,6 +11,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
+// Deliberate difference from vanilla, the recording is a runtime execution trace, not a JFR file.
 var JfrCommand = Command{
 	Name:  "jfr",
 	Level: PermLevelOwners,

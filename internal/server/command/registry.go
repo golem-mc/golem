@@ -6,9 +6,7 @@ type Command struct {
 	Name  string
 	Level int
 	Build func() *Node
-	// Run answers the command's return value, what an /execute store writes;
-	// a refused or failed run answers 0.
-	Run func(src Source, input string, args []string) (int32, error)
+	Run   func(src Source, input string, args []string) (int32, error)
 }
 
 func resultOf(value int32, err error) (int32, error) {
@@ -48,6 +46,7 @@ func init() {
 		Gamemode,
 		Gamerule,
 		Give,
+		// Deliberate difference from vanilla, Bukkit's help replaces HelpCommand (see Server.bukkitHelpRoots).
 		Item,
 		Kick,
 		Kill,

@@ -156,6 +156,7 @@ func runSetblock(src Source, input string, args []string) (int32, error) {
 		return resultOf(1, blockParseError(input, args[3], fail))
 	}
 	dropInvalidBlockStates(tag, world.BlockStateNBTKeys, false)
+	// Deliberately unlike vanilla, an unloaded chunk inside the world is loaded and set.
 	if !src.InWorldBounds(px, py, pz) {
 		return 0, refuse(src, loadedBlockPosRefusal(src, px, py, pz))
 	}

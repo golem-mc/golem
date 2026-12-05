@@ -94,8 +94,6 @@ func stopwatchQuery(src Source, args []string) (int32, error) {
 		protocol.Text{Text: nbt.JavaFloatText(seconds, 64)}))
 }
 
-// stopwatchEdit runs /stopwatch create|restart|remove <id>: act answers
-// whether the stopwatch took the change, and a refusal says failKey.
 func stopwatchEdit(src Source, args []string, act func(string) bool, failKey, doneKey string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
