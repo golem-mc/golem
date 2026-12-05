@@ -917,6 +917,24 @@ func arrowTargetPitch(vy, vx, vz float64) float32 {
 	return float32(math.Atan2(vy, math.Hypot(vx, vz)) * 180 / math.Pi)
 }
 
+func rotateTowardsMovement(yaw, pitch *float32, vx, vy, vz float64) {
+	if vx*vx+vy*vy+vz*vz == 0 {
+		return
+	}
+	*yaw = lerpToward(*yaw, float32(math.Atan2(vz, vx)*180/math.Pi)+90)
+	*pitch = lerpToward(*pitch, float32(math.Atan2(math.Hypot(vx, vz), vy)*180/math.Pi)-90)
+}
+
+func lerpToward(old, target float32) float32 {
+	for target-old < -180 {
+		old -= 360
+	}
+	for target-old >= 180 {
+		old += 360
+	}
+	return old + (target-old)*0.2
+}
+
 func lerpRotation(current, target float32) float32 {
 	delta := float64(target - current)
 	delta = math.Mod(delta+540, 360) - 180
