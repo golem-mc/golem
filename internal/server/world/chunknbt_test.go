@@ -502,22 +502,6 @@ func TestChunkNBTSignText(t *testing.T) {
 	}
 }
 
-// decodedSignSide builds one side of a sign whose first line is the component
-// given, the other three empty, the way a chunk load reads them.
-func decodedSignSide(message nbt.Tag) SignText {
-	elem := nbt.TypeCompound
-	empty := nbt.Tag(nbt.Compound{"": nbt.String("")})
-	if _, ok := message.(nbt.String); ok {
-		elem = nbt.TypeString
-		empty = nbt.String("")
-	}
-	return decodeSignText(nbt.Compound{
-		"messages":         nbt.List{Elem: elem, Items: []nbt.Tag{message, empty, empty, empty}},
-		"color":            nbt.String("black"),
-		"has_glowing_text": nbt.Byte(0),
-	})
-}
-
 // TestChunkNBTFurnaceRecipesUsed checks the smelting history the furnace
 // block entity saves: a compound of recipe id to finished-smelt count, the
 // shape the vanilla server's own RECIPES_USED_CODEC writes - read back out

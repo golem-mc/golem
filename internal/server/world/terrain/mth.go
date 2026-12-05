@@ -45,6 +45,3 @@ func clampF(v, lo, hi float32) float32 {
 
 // sqrtF is vanilla: Mth.sqrt(float).
 func sqrtF(x float32) float32 { return float32(math.Sqrt(float64(x))) }
-
-// floatBits is Float.floatToRawIntBits.
-func floatBits(v float32) uint32 { return math.Float32bits(v) }

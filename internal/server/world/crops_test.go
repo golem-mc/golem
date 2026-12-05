@@ -15,37 +15,6 @@ import (
 // tick after.
 // vanilla: Level.setBlock, ObserverBlock.updateShape
 
-// observerDicePulse drives random tick passes over chunk {0, 0}, the dice
-// reseeded, until changed reports the block the circuit's observer watches
-// — its facing west, (13, 63, 9) — has moved, then drains the eight engine
-// ticks after. It reports how many of those ticks the observer stood
-// powered and whether the lamp behind its output wire was seen lit.
-func observerDicePulse(t *testing.T, w *World, p *Physics, clock *int64, speed int, seed int64, changed func() bool) (pulseTicks int, lampOn bool) {
-	t.Helper()
-	p.rng = rand.New(rand.NewSource(seed))
-	for range 8000 {
-		*clock++
-		p.Tick(*clock)
-		p.RandomTick(*clock, []ChunkPos{{0, 0}}, speed, 1)
-		if !changed() {
-			continue
-		}
-		for range 8 {
-			*clock++
-			p.Tick(*clock)
-			if observerProps(t, w, 14, 63, 9)["powered"] == "true" {
-				pulseTicks++
-			}
-			if _, lamp := rsNameAt(t, w, 16, 63, 9); lamp["lit"] == "true" {
-				lampOn = true
-			}
-		}
-		return pulseTicks, lampOn
-	}
-	t.Fatal("the watched block never moved under the seeded dice")
-	return 0, false
-}
-
 // TestCropGrowthSpeedStartsAtTheVanillaBase pins getGrowthSpeed's base of
 // one over the three-by-three of ground under the crop: a dry field scores
 // four, a wet one ten, and a single same crop diagonal to it halves whatever
@@ -193,26 +162,6 @@ func TestPitcherCropGrowsOnRandomTicksIntoTwoBlocks(t *testing.T) {
 	if got := w.BlockAt(x, y+1, z); got != upper {
 		t.Fatalf("upper half = %d, want %d", got, upper)
 	}
-}
-
-// lightTunnel seals a stone corridor on the ground row, a torch at the far
-// end, and returns the crop cell at its near end whose light is 14 - dist.
-func lightTunnel(t *testing.T, w *World, p *Physics, dist int32) (x, y, z int32) {
-	t.Helper()
-	y = GroundLevel
-	stone := rsState(t, "minecraft:stone", nil)
-	for cx := int32(-1); cx <= dist+1; cx++ {
-		for cz := int32(-1); cz <= 1; cz++ {
-			setBlock(t, w, p, cx, y+1, cz, stone)
-			if cz != 0 || cx == -1 || cx == dist+1 {
-				setBlock(t, w, p, cx, y, cz, stone)
-			}
-		}
-	}
-	setBlock(t, w, p, 0, y-1, 0, rsState(t, "minecraft:farmland", map[string]string{"moisture": "7"}))
-	setBlock(t, w, p, dist, y, 0, torchState)
-	w.Relight(0, 0)
-	return 0, y, 0
 }
 
 // newOneChunkPhysics loads only chunk (0,0); fixtures sit at x=z=8, clear of

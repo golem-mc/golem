@@ -236,12 +236,6 @@ func flatSettingsOf(preset nbt.Compound) (*FlatGenerator, bool) {
 	return g, true
 }
 
-// worldGenSettings is a fresh noise world's world_gen_settings.dat: vanilla's
-// for the preset, which this overworld generator only approximates.
-func worldGenSettings(seed int64, preset overworldPreset) nbt.Compound {
-	return worldGenSettingsFor(seed, overworldNoiseGenerator(preset, terrain.OverworldPlains, presetNormal), true)
-}
-
 // overworldNoiseGenerator is the overworld's noise generator compound: the
 // preset's settings, or for a single-biome preset the fixed biome over the
 // noise settings of noise.

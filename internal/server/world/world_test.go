@@ -627,25 +627,6 @@ func goroutineSitsIn(dump []byte, mark, frame string) bool {
 	return bytes.Contains(block, []byte(frame))
 }
 
-// waitSaveParked waits until the marked save is parked on a block entity's
-// lock inside its chunk save, which is after the entities sorted before the
-// stall's have been read. It fails if Save finishes without ever parking.
-func waitSaveParked(t *testing.T, mark string) {
-	t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
-	buf := make([]byte, 1<<20)
-	for {
-		dump := buf[:runtime.Stack(buf, true)]
-		if goroutineSitsIn(dump, mark, "world.(*BlockEntity).Use(") {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the save never parked on a block entity:\n%s", dump)
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
-
 func TestSetBlocksTouchedChunksAndShulkerLids(t *testing.T) {
 	w := newTestWorld(t, NewFlatGenerator())
 

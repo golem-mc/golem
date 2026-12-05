@@ -2,6 +2,7 @@ package command
 
 import (
 	"errors"
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 	"reflect"
 	"slices"
@@ -2058,7 +2059,7 @@ func scaledTag(typeWord string, v float64) nbt.Tag {
 	case "short":
 		return nbt.Short(int16(javaDoubleToInt(v)))
 	case "long":
-		return nbt.Long(world.JavaLong(v))
+		return nbt.Long(levelgen.JavaLong(v))
 	case "float":
 		return nbt.Float(float32(v))
 	case "double":

@@ -100,20 +100,3 @@ func TestOverworldBiomeProbeMatchesGeneratedChunk(t *testing.T) {
 		t.Errorf("%d of %d cells differ between the probe and the generated chunks, want only the ties", ties, cells)
 	}
 }
-
-// recordingGenerator logs every height a search probes at one column.
-type recordingGenerator struct {
-	FlatGenerator
-	qys []int32
-}
-
-func (g *recordingGenerator) PossibleBiomes() []string { return []string{"minecraft:desert"} }
-
-func (g *recordingGenerator) NewBiomeProbe() func(qx, qy, qz int32) string {
-	return func(qx, qy, qz int32) string {
-		if qx == 0 && qz == 0 {
-			g.qys = append(g.qys, qy)
-		}
-		return "minecraft:plains"
-	}
-}

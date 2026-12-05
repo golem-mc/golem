@@ -121,18 +121,6 @@ func TestAnEmptyStoredPresetIsAVoidWorld(t *testing.T) {
 	}
 }
 
-// flatOf is the flat preset a flat world's generator makes, nil for another
-// generator.
-func flatOf(gen Generator) *FlatGenerator {
-	switch g := gen.(type) {
-	case *FlatGenerator:
-		return g
-	case *OverworldGenerator:
-		return g.Flat()
-	}
-	return nil
-}
-
 // flatVillage is the nearest plains village start of the default flat world
 // for seed 0, and the generator that grew it.
 func flatVillage(t *testing.T) (*OverworldGenerator, *structureStart) {

@@ -116,25 +116,6 @@ func TestCollisionFull(t *testing.T) {
 	}
 }
 
-// sweepBoxes is the sweep's read of boxes drawn in sixteenths, the form the
-// vanilla block classes write theirs in.
-func sweepBoxes(boxes ...[6]float64) []CollisionBox {
-	out := make([]CollisionBox, len(boxes))
-	for i, b := range boxes {
-		out[i] = CollisionBox{b[0] / 16, b[1] / 16, b[2] / 16, b[3] / 16, b[4] / 16, b[5] / 16}
-	}
-	return out
-}
-
-// topOf is the highest top among a state's boxes.
-func topOf(boxes []CollisionBox) float64 {
-	var top float64
-	for _, b := range boxes {
-		top = max(top, b.MaxY)
-	}
-	return top
-}
-
 // TestCollidesAnew is the moved-wrongly read: only a shape the new box
 // crosses and the old one did not counts, a face touched is not crossed, and
 // scaffolding is never asked.

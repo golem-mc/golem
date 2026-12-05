@@ -1,7 +1,6 @@
 package world
 
 import (
-	"math"
 	"testing"
 
 	"github.com/golem-mc/golem/registry"
@@ -148,12 +147,4 @@ func TestAnEyeblossomInTheNetherAndTheEndNeverFlips(t *testing.T) {
 		w.Release(pos)
 		w.Close()
 	}
-}
-
-// distOf reads the delay's span a cascade offset rolls in, the whole
-// dist*5 to dist*10 ticks the distance's five to ten per block truncates
-// to.
-func distOf(d [3]int32) [2]int64 {
-	dist := math.Sqrt(float64(d[0]*d[0] + d[1]*d[1] + d[2]*d[2]))
-	return [2]int64{int64(dist * 5.0), int64(dist * 10.0)}
 }

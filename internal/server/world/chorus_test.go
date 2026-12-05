@@ -84,20 +84,6 @@ func TestChorusBranchBaseJoinsTheBranch(t *testing.T) {
 	}
 }
 
-// chorusBranchesAround counts the chorus flowers in the four horizontal cells
-// around a base.
-func chorusBranchesAround(w *World, x, y, z int32) int {
-	n := 0
-	for _, d := range chorusHorizontalDirs {
-		delta := dirDelta[d]
-		name, _, ok := registry.BlockStateName(w.BlockAt(x+delta[0], y, z+delta[2]))
-		if ok && name == "minecraft:chorus_flower" {
-			n++
-		}
-	}
-	return n
-}
-
 // TestChorusFlowerUnderABlockStops checks the other early return: a flower
 // with a solid block directly above it does nothing.
 func TestChorusFlowerUnderABlockStops(t *testing.T) {

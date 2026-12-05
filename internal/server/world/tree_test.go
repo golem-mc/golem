@@ -8,25 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// growOneOak grows an oak on a stage-1 sapling at (5, 64, 0), its trunk
-// roll pinned, the way growCrop's advanceTree reaches it.
-func growOneOak(t *testing.T, w *World, p *Physics, seed int64) {
-	t.Helper()
-	p.rng = rand.New(rand.NewSource(seed))
-	sapling, ok := registry.FindState("minecraft:oak_sapling", map[string]string{"stage": "1"})
-	if !ok {
-		t.Fatal("the registry holds no oak sapling")
-	}
-	grass, ok := registry.FindState("minecraft:grass_block", nil)
-	if !ok {
-		t.Fatal("the registry holds no grass block")
-	}
-	w.SetBlock(5, 63, 0, grass)
-	w.SetBlock(5, 64, 0, sapling)
-	var changes []BlockChange
-	p.placeGrownFeature("oak", true, 5, 64, 0, []BlockChange{{X: 5, Y: 64, Z: 0, State: airState}}, &changes)
-}
-
 // TestFancyOakWithNoRoomDoesNotGrow checks the fancy oak's free-height
 // check: a block on its own trunk column within the minimum clipped height
 // of four refuses the tree whole, the sapling left standing.
@@ -91,29 +72,6 @@ func litOakSapling(t *testing.T, w *World, p *Physics, stage string) string {
 		t.Fatalf("the sapling's above cell stands at light %d, want nine or more", light)
 	}
 	return statePropsOf(oakSapling(t, stage))
-}
-
-// darkAbove roofs a 13x13 at (x, y+2, z) and relights, leaving the cell at
-// (x, y+1, z) at light eight — the nearest open sky seven columns away.
-func darkAbove(t *testing.T, w *World, x, y, z int32) {
-	t.Helper()
-	for dx := int32(-6); dx <= 6; dx++ {
-		for dz := int32(-6); dz <= 6; dz++ {
-			w.SetBlock(x+dx, y+2, z+dz, registry.BlockStates["minecraft:stone"])
-		}
-	}
-	w.Relight(x, z)
-}
-
-// mangrovePropaguleState resolves a mangrove propagule state, failing the
-// test when the registry does not hold it.
-func mangrovePropaguleState(t *testing.T, overrides map[string]string) uint16 {
-	t.Helper()
-	state, ok := registry.FindState("minecraft:mangrove_propagule", overrides)
-	if !ok {
-		t.Fatalf("the registry holds no mangrove propagule %v", overrides)
-	}
-	return state
 }
 
 // TestSaplingRandomTickCyclesTheStage checks the first half of the vanilla

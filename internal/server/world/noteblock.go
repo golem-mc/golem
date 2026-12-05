@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-const noteBlockName = "minecraft:note_block"
-
 // noteBlockNeighborChanged moves POWERED on the signal's edges and plays the
 // note on a rise. Its own arrival is no neighbour change, so the placed visit
 // reads nothing. A flag-3 write: neighbour update, then the shape pass an

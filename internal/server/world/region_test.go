@@ -248,24 +248,6 @@ func TestRegionZlibIsReadableByVanillaLayout(t *testing.T) {
 	}
 }
 
-// trimLastSector cuts the file right after the record of the chunk at index,
-// simulating a region file that was never closed.
-func trimLastSector(t *testing.T, rf *regionFile, index int) {
-	t.Helper()
-	start := int64(rf.offsets[index]>>8) * sectorSize
-	var head [4]byte
-	if _, err := rf.file.ReadAt(head[:], start); err != nil {
-		t.Fatal(err)
-	}
-	end := start + 4 + int64(binary.BigEndian.Uint32(head[:]))
-	if end%sectorSize == 0 {
-		t.Fatal("the record fills its last sector, so there is nothing to trim")
-	}
-	if err := rf.file.Truncate(end); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestRegionDoesNotOverwriteAnUnreadableChunk checks that a chunk whose data
 // fails to read keeps its bytes: a write to it is refused, and a write to
 // another chunk does not reuse its sectors.

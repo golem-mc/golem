@@ -29,13 +29,6 @@ func sculkCellKindOf(block registry.Block) sculkCellKind {
 	}
 }
 
-func (s *section) sculkCells(kind sculkCellKind) []uint16 {
-	if s.sculk == nil {
-		return nil
-	}
-	return s.sculk[kind]
-}
-
 func (s *section) sculkList(kind sculkCellKind) *[]uint16 {
 	if s.sculk == nil {
 		s.sculk = new(sectionSculkCells)

@@ -19,12 +19,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Terrain shape, in blocks. Sea level is the SeaLevel the login packet sends
-// (63); water fills to the block below it, waterTop.
-const (
-	waterTop = SeaLevel - 1 // the top water block, at y=62
-)
-
 // OverworldGenerator generates the seeded overworld. Build it with NewGenerator
 // (from configuration) or NewOverworldGenerator (from a seed, as tests do).
 type OverworldGenerator struct {

@@ -294,63 +294,6 @@ func BenchmarkEndGenerateOuter(b *testing.B) {
 	}
 }
 
-// checkEndPodium checks EndPodiumFeature's inactive pattern around (0, oy, 0)
-// through at, which reads a world block.
-func checkEndPodium(t *testing.T, g *EndGenerator, at func(x, y, z int32) uint16) {
-	t.Helper()
-	// The origin y is the top solid block at (0, 0), which is the bedrock column's top.
-	top := int32(-1)
-	for y := int32(worldMinY + worldHeight - 1); y >= worldMinY; y-- {
-		if at(0, y, 0) != airState {
-			top = y
-			break
-		}
-	}
-	if top < 0 || at(0, top, 0) != g.bedrockState {
-		t.Fatalf("top block at (0, 0) is %d at y=%d, want bedrock", at(0, top, 0), top)
-	}
-	oy := top - 3
-	if oy < islandTopMin || oy > islandTopMax {
-		t.Fatalf("podium origin y=%d is off the island's surface band", oy)
-	}
-	for dx := int32(-4); dx <= 4; dx++ {
-		for dz := int32(-4); dz <= 4; dz++ {
-			d2 := dx*dx + dz*dz
-			inside := float64(d2) < 6.25
-			if !inside && float64(d2) >= 12.25 {
-				continue
-			}
-			if got := at(dx, oy-1, dz); got != map[bool]uint16{true: g.bedrockState, false: g.endStoneState}[inside] {
-				t.Errorf("block below the origin at (%d, %d) = %d", dx, dz, got)
-			}
-			want := uint16(airState)
-			if !inside {
-				want = g.bedrockState
-			}
-			if dx == 0 && dz == 0 {
-				want = g.bedrockState
-			}
-			if got := at(dx, oy, dz); got != want {
-				t.Errorf("origin layer at (%d, %d) = %d, want %d", dx, dz, got, want)
-			}
-		}
-	}
-	for y := range int32(4) {
-		if at(0, oy+y, 0) != g.bedrockState {
-			t.Errorf("bedrock column missing at y=%d", oy+y)
-		}
-	}
-	for _, f := range [...]struct {
-		dx, dz int32
-		facing string
-	}{{0, -1, "north"}, {0, 1, "south"}, {-1, 0, "west"}, {1, 0, "east"}} {
-		want, _ := registry.FindState("minecraft:wall_torch", map[string]string{"facing": f.facing})
-		if got := at(f.dx, oy+2, f.dz); got != want {
-			t.Errorf("torch facing %s = %d, want %d", f.facing, got, want)
-		}
-	}
-}
-
 // vanilla: EnderDragonFight.exitPortalPattern
 func TestEndPodiumMatches(t *testing.T) {
 	for _, tc := range []struct {
@@ -426,26 +369,6 @@ func TestEndHighlandsGrowChorus(t *testing.T) {
 	}
 	if plants == 0 || flowers == 0 {
 		t.Fatalf("plants = %d, flowers = %d, want both found", plants, flowers)
-	}
-}
-
-// endWindow generates the chunks from (x0, z0) to (x1, z1) and reads blocks
-// across them by world position.
-func endWindow(g *EndGenerator, x0, z0, x1, z1 int32) func(x, y, z int32) uint16 {
-	chunks := map[ChunkPos]*Chunk{}
-	for cz := z0; cz <= z1; cz++ {
-		for cx := x0; cx <= x1; cx++ {
-			c := newChunk(cx, cz)
-			g.Generate(c)
-			chunks[ChunkPos{X: cx, Z: cz}] = c
-		}
-	}
-	return func(x, y, z int32) uint16 {
-		c, ok := chunks[ChunkPos{X: x >> 4, Z: z >> 4}]
-		if !ok {
-			return airState
-		}
-		return c.BlockAt(x&15, y, z&15)
 	}
 }
 

@@ -501,13 +501,6 @@ func (s *decorProtoStore) path(pos ChunkPos) string {
 	return filepath.Join(s.dir, strconv.Itoa(int(pos.X))+"."+strconv.Itoa(int(pos.Z)))
 }
 
-// drop forgets the proto of a chunk, in memory and on disk.
-func (s *decorProtoStore) drop(pos ChunkPos) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.dropLocked(pos)
-}
-
 func (s *decorProtoStore) dropLocked(pos ChunkPos) {
 	if p := s.mem[pos]; p != nil {
 		delete(s.mem, pos)
@@ -641,12 +634,6 @@ func (s *decorProtoStore) spillVictims(victims []*spillEntry) {
 			e.p.release()
 		}
 	}
-}
-
-func (s *decorProtoStore) spill(pos ChunkPos) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.spillLocked(pos)
 }
 
 func (s *decorProtoStore) spillLocked(pos ChunkPos) {
@@ -1084,14 +1071,4 @@ func (s *decorProtoStore) flush() {
 	for pos := range s.mem {
 		s.spillLocked(pos)
 	}
-}
-
-// ProtoStats reports the protos in memory, the peak held at once, and those on
-// disk.
-func (g *decorState) ProtoStats() (mem, peak, spilled int) {
-	g.claimAll()
-	defer g.releaseAll()
-	g.protos.mu.Lock()
-	defer g.protos.mu.Unlock()
-	return len(g.protos.mem), g.protos.peak, len(g.protos.spilled)
 }

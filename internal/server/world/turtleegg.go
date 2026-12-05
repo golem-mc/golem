@@ -11,8 +11,7 @@ var tagSand = registry.BlockTagOf("minecraft:sand")
 // dawn and rarely at any other hour.
 // vanilla: data/minecraft/timeline/day.json, TURTLE_EGG_HATCH_CHANCE
 const (
-	// turtleEggHatchChance is the attribute's default, held outside the window.
-	turtleEggHatchChance = 0.002
+
 	// turtleEggMaxHatch is the hatch stage whose tick breaks the egg.
 	turtleEggMaxHatch = 2
 )

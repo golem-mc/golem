@@ -400,14 +400,6 @@ func (w *World) UseOwnRules(base *World) {
 	w.timeMu.Unlock()
 }
 
-// writeGameRules writes dir's rule file as vanilla reads it: a gzipped unnamed
-// root holding the data compound, each rule under its minecraft: name, boolean
-// as byte, integer as int.
-func writeGameRules(dir string, values *ruleValues) error {
-	data := rulesToCompound(values)
-	return writeSavedData(dir, gameRulesFile, data)
-}
-
 // rulesToCompound is the compound game_rules.dat keeps the rules in.
 func rulesToCompound(values *ruleValues) nbt.Compound {
 	data := nbt.Compound{}

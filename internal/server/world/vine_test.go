@@ -73,21 +73,3 @@ func TestVineStopsSpreadingFromACrowd(t *testing.T) {
 		}
 	}
 }
-
-// tickVine runs the vine at (4, y, 0) through n random ticks.
-func tickVine(w *World, p *Physics, y int32, n int) {
-	for range n {
-		state := w.BlockAt(4, y, 0)
-		if registry.BlockOf(state) != registry.BlockVine {
-			return
-		}
-		var changes []BlockChange
-		p.vineRandomTick(4, y, 0, state, &changes)
-	}
-}
-
-func vineFaceAt(t *testing.T, w *World, x, y, z int32, face string) bool {
-	t.Helper()
-	name, props, _ := registry.BlockStateName(w.BlockAt(x, y, z))
-	return name == "minecraft:vine" && registry.ParseStateProps(props)[face] == "true"
-}

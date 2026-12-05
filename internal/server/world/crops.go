@@ -698,21 +698,3 @@ func placementSurvives(w BlockReader, state uint16, x, y, z int32) bool {
 }
 
 // --- Small reads ---
-
-// statePropsOf is a state's property string, empty for unnamed states.
-func statePropsOf(state uint16) string {
-	_, props, ok := registry.BlockStateName(state)
-	if !ok {
-		return ""
-	}
-	return props
-}
-
-// registryStateName is a state's block name, empty for unnamed states.
-func registryStateName(state uint16) string {
-	name, _, ok := registry.BlockStateName(state)
-	if !ok {
-		return ""
-	}
-	return name
-}

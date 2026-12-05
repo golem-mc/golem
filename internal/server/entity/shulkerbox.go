@@ -1,11 +1,11 @@
 package entity
 
 import (
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 	"slices"
 
 	"github.com/golem-mc/golem/internal/server/player"
-	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -13,7 +13,7 @@ import (
 const shulkerPeekStep = 0.05
 
 func physicalPeek(amount float32) float32 {
-	return 0.5 - world.MthSin(float64((0.5+amount)*float32(math.Pi)))*0.5
+	return 0.5 - levelgen.MthSin(float64((0.5+amount)*float32(math.Pi)))*0.5
 }
 
 func (m *Mob) shulkerBox() AABB {

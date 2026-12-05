@@ -1,30 +1,10 @@
 package world
 
 import (
-	"runtime"
 	"sync"
 	"testing"
 	"time"
 )
-
-// waitFlushWaiting waits until the marked FlushSaves goroutine is blocked in
-// its wait, so a submission made next is ordered after the flush has entered
-// the wait rather than racing its start.
-func waitFlushWaiting(t *testing.T, mark string) {
-	t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
-	buf := make([]byte, 1<<20)
-	for {
-		dump := buf[:runtime.Stack(buf, true)]
-		if goroutineSitsIn(dump, mark, "world.(*World).FlushSaves") {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the flush never reached its wait:\n%s", dump)
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
 
 // TestAPanickingTaskLeavesThePoolRunning pins that a task's panic is the
 // task's alone: the process survives it, its pool slot is given back, and the
@@ -101,22 +81,6 @@ func TestChunkDrainCancelsEveryPendingTask(t *testing.T) {
 	defer e.chunkMu.Unlock()
 	if len(e.chunkQueue) != 0 {
 		t.Fatal("cancelled backlog retained")
-	}
-}
-
-func waitChunkMutex(t *testing.T, mark string) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	buf := make([]byte, 1<<20)
-	for {
-		dump := buf[:runtime.Stack(buf, true)]
-		if goroutineSitsIn(dump, mark, "sync.(*Mutex).Lock(") {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("runner or submitter did not reach queue mutex")
-		}
-		runtime.Gosched()
 	}
 }
 

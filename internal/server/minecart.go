@@ -2,6 +2,7 @@ package server
 
 import (
 	"cmp"
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"log/slog"
 	"math"
 	"math/rand"
@@ -851,7 +852,7 @@ func (c *client) moveIntent() (x, z float64) {
 		left, forward = left/math.Sqrt(length), forward/math.Sqrt(length)
 	}
 	rad := float64(c.player.Position().Yaw * (math.Pi / 180))
-	sin, cos := float64(world.MthSin(rad)), float64(world.MthCos(rad))
+	sin, cos := float64(levelgen.MthSin(rad)), float64(levelgen.MthCos(rad))
 	return left*cos - forward*sin, forward*cos + left*sin
 }
 

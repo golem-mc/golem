@@ -52,16 +52,3 @@ func TestChunkRequestCancellationAndPriority(t *testing.T) {
 		t.Fatal("cancelled queued chunk was loaded")
 	}
 }
-
-// panicGenerator is a flat generator whose generation of one chunk panics.
-type panicGenerator struct {
-	*FlatGenerator
-	at ChunkPos
-}
-
-func (g panicGenerator) Generate(c *Chunk) {
-	if (ChunkPos{c.x, c.z}) == g.at {
-		panic("generation failed")
-	}
-	g.FlatGenerator.Generate(c)
-}

@@ -1,9 +1,9 @@
 package entity
 
 import (
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 
-	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -22,7 +22,7 @@ func (v vec3) normalize() vec3 {
 }
 
 func rotate2(x, y float32, angle float64) (float32, float32) {
-	cos, sin := world.MthCos(angle), world.MthSin(angle)
+	cos, sin := levelgen.MthCos(angle), levelgen.MthSin(angle)
 	return x*cos - y*sin, y*cos + x*sin
 }
 

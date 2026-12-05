@@ -46,9 +46,6 @@ type rtreeNode struct {
 	biome    uint8
 }
 
-// rtreeChildren is Climate.RTree.CHILDREN_PER_NODE.
-const rtreeChildren = 6
-
 // distance is the squared distance from the target to the node's box.
 // vanilla: Climate.RTree.Node.distance
 func (n *rtreeNode) distance(target *climateTarget) int64 {

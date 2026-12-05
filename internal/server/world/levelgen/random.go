@@ -227,12 +227,6 @@ func (f XoroshiroPositionalRandomFactory) SeedAt(r RandomSource, x, y, z int32) 
 	*r.(*XoroshiroRandomSource) = XoroshiroRandomSource{gen: NewXoroshiro128PlusPlus(PositionSeed(x, y, z)^f.Lo, f.Hi)}
 }
 
-// NextFloatAt is At(x, y, z).NextFloat() without allocating the stream.
-func (f XoroshiroPositionalRandomFactory) NextFloatAt(x, y, z int32) float32 {
-	g := NewXoroshiro128PlusPlus(PositionSeed(x, y, z)^f.Lo, f.Hi)
-	return float32(uint64(g.NextLong())>>(64-24)) * floatUnit
-}
-
 // FromHashOf xors SeedFromHashOf(name) into both halves.
 func (f XoroshiroPositionalRandomFactory) FromHashOf(name string) RandomSource {
 	s := SeedFromHashOf(name)

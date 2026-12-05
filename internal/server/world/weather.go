@@ -252,14 +252,6 @@ func (w *World) IsRaining() bool {
 	return w.raining.Load()
 }
 
-// rainLevelNow is Level.getRainLevel(1), the fading level the clients draw.
-func (w *World) rainLevelNow() float32 {
-	t := w.timeWorld()
-	t.timeMu.Lock()
-	defer t.timeMu.Unlock()
-	return w.sky.rainLevel()
-}
-
 // IsThundering is Level.isThundering: the fading thunder level, already scaled
 // by rain, past 0.9.
 func (w *World) IsThundering() bool {

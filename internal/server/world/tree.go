@@ -72,14 +72,6 @@ func (p *Physics) mangrovePropaguleTick(x, y, z int32, state uint16, changes *[]
 	p.advanceTree(x, y, z, state, changes)
 }
 
-// sameSpeciesSapling2x2 reports whether the sapling is one of four of the same
-// block in a 2x2, TreeGrower.isTwoByTwoSapling at the four corner offsets.
-// Stage is ignored, as vanilla compares blocks, not states.
-func (p *Physics) sameSpeciesSapling2x2(x, y, z int32) bool {
-	_, _, ok := p.sapling2x2Origin(x, y, z)
-	return ok
-}
-
 func (p *Physics) sapling2x2Origin(x, y, z int32) (int32, int32, bool) {
 	sapling := registry.BlockOf(p.w.BlockAt(x, y, z))
 	for xo := int32(0); xo >= -1; xo-- {
@@ -96,15 +88,6 @@ func (p *Physics) sapling2x2Origin(x, y, z int32) (int32, int32, bool) {
 		}
 	}
 	return 0, 0, false
-}
-
-// treeLeafFree excludes persistent leaves from replaceable canopy cells.
-func (p *Physics) treeLeafFree(x, y, z int32) bool {
-	if !contains(y) {
-		return false
-	}
-	state := p.w.BlockAt(x, y, z)
-	return int(state) < registry.StateCount && !registry.StateBool(state, registry.PropPersistent) && treeAirOrReplaceable(registry.BlockOf(state))
 }
 
 // settleDistancesFrom walks leaves outward from the growth's logs:

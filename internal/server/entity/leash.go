@@ -1,11 +1,11 @@
 package entity
 
 import (
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
-	"github.com/golem-mc/golem/internal/server/world"
 )
 
 type LeashHolder struct {
@@ -212,12 +212,12 @@ var quadLeashPoints = [...]struct{ x, z float64 }{{-0.5, 0.5}, {-0.5, -0.5}, {0.
 
 func (b leashBody) pull(elastic float64, h LeashHolder) bool {
 	angle := float64(-*b.yaw * float32(math.Pi/180))
-	cos, sin := float64(world.MthCos(angle)), float64(world.MthSin(angle))
+	cos, sin := float64(levelgen.MthCos(angle)), float64(levelgen.MthSin(angle))
 	points := 1
 	var holderCos, holderSin float64
 	if b.quad && h.Quad {
 		angle = float64(-h.Yaw * float32(math.Pi/180))
-		holderCos, holderSin = float64(world.MthCos(angle)), float64(world.MthSin(angle))
+		holderCos, holderSin = float64(levelgen.MthCos(angle)), float64(levelgen.MthSin(angle))
 		points = len(quadLeashPoints)
 	}
 	move := b.movement

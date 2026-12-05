@@ -2,8 +2,6 @@ package world
 
 import (
 	"testing"
-
-	"github.com/golem-mc/golem/nbt"
 )
 
 func TestBorderLerpReachesItsTarget(t *testing.T) {
@@ -43,14 +41,6 @@ func TestBorderOutsideDamage(t *testing.T) {
 	b.SetDamagePerBlock(0)
 	if got := box(40); got != 0 {
 		t.Errorf("damage with no damage per block = %v, want 0", got)
-	}
-}
-
-func borderData(cx float64) nbt.Compound {
-	return nbt.Compound{
-		"center_x": nbt.Double(cx), "center_z": nbt.Double(3), "size": nbt.Double(64),
-		"lerp_time": nbt.Long(0), "lerp_target": nbt.Double(0), "safe_zone": nbt.Double(5),
-		"damage_per_block": nbt.Double(0.2), "warning_blocks": nbt.Int(2), "warning_time": nbt.Int(9),
 	}
 }
 

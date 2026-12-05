@@ -200,8 +200,8 @@ func (g giantTrunk) placeTrunk(t *treeBuild, height int32, o treePos) []foliageA
 		angle := rng.NextFloat() * (math.Pi * 2)
 		var bx, bz int32
 		for b := range int32(5) {
-			bx = int32(1.5 + float32(MthCos(float64(angle)))*float32(b))
-			bz = int32(1.5 + float32(MthSin(float64(angle)))*float32(b))
+			bx = int32(1.5 + float32(levelgen.MthCos(float64(angle)))*float32(b))
+			bz = int32(1.5 + float32(levelgen.MthSin(float64(angle)))*float32(b))
 			g.placeLog(t, at(o, treePos{bx, bh - 3 + b/2, bz}), nil)
 		}
 		out = append(out, foliageAttach{pos: at(o, treePos{bx, bh, bz}), radiusOffset: -2})

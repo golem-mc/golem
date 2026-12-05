@@ -3,7 +3,6 @@ package world
 import (
 	"slices"
 	"sync/atomic"
-	"unsafe"
 )
 
 // blockWords holds palette indices at 4-8 bits, then global IDs at directBits.
@@ -167,10 +166,6 @@ func (b *blockWords) clone() *blockWords {
 	return &blockWords{words: slices.Clone(b.words), palette: slices.Clone(b.palette),
 		slots: slices.Clone(b.slots), bits: b.bits, perWord: b.perWord,
 		indexScale: b.indexScale, mask: b.mask, used: b.used}
-}
-
-func (b *blockWords) bytes() int {
-	return int(unsafe.Sizeof(*b)) + len(b.words)*8 + len(b.palette)*4 + len(b.slots)*4
 }
 
 // unpack expands entries in index order for scans holding the world lock.

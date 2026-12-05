@@ -2,13 +2,13 @@ package command
 
 import (
 	"errors"
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/golem-mc/golem/internal/server/rules"
-	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -92,12 +92,12 @@ func (p position) at(src Source) (x, y, z float64) {
 // vanilla: Vec3.applyLocalCoordinatesToRotation
 func localOffset(yaw, pitch float32, left, up, forwards float64) (x, y, z float64) {
 	const rad = float32(math.Pi) / 180
-	yCos := world.MthCos(float64(float32(float32(yaw+90) * rad)))
-	ySin := world.MthSin(float64(float32(float32(yaw+90) * rad)))
-	xCos := world.MthCos(float64(float32(-pitch * rad)))
-	xSin := world.MthSin(float64(float32(-pitch * rad)))
-	xCosUp := world.MthCos(float64(float32(float32(-pitch+90) * rad)))
-	xSinUp := world.MthSin(float64(float32(float32(-pitch+90) * rad)))
+	yCos := levelgen.MthCos(float64(float32(float32(yaw+90) * rad)))
+	ySin := levelgen.MthSin(float64(float32(float32(yaw+90) * rad)))
+	xCos := levelgen.MthCos(float64(float32(-pitch * rad)))
+	xSin := levelgen.MthSin(float64(float32(-pitch * rad)))
+	xCosUp := levelgen.MthCos(float64(float32(float32(-pitch+90) * rad)))
+	xSinUp := levelgen.MthSin(float64(float32(float32(-pitch+90) * rad)))
 	fx, fy, fz := float64(float32(yCos*xCos)), float64(xSin), float64(float32(ySin*xCos))
 	ux, uy, uz := float64(float32(yCos*xCosUp)), float64(xSinUp), float64(float32(ySin*xCosUp))
 	// left is forwards × up, scaled by -1

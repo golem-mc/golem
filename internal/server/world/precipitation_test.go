@@ -71,17 +71,6 @@ func TestRainingAtStopsAtTheMotionBlockingHeightmap(t *testing.T) {
 	}
 }
 
-// newRainFireWorld is a physics world of the given biome, its dice pinned to
-// the seed given, with the rain at full strength.
-func newRainFireWorld(t *testing.T, biome string, seed int64) (*World, *Physics) {
-	t.Helper()
-	w := newRainWorld(t, biome)
-	p := NewPhysics(w)
-	p.rng = rand.New(rand.NewSource(seed))
-	w.SetDifficulty(DifficultyHard)
-	return w, p
-}
-
 // TestRainingAtSnowsAboveTheSnowLine checks the height correction: a meadow is
 // warm enough to rain at its ground but too cold to by the top of the world.
 func TestRainingAtSnowsAboveTheSnowLine(t *testing.T) {
@@ -191,15 +180,6 @@ func TestMotionHeightTracksTheWrittenColumn(t *testing.T) {
 	if h := w.motionBlockingHeight(0, 0); h != w.dim.minY-1 {
 		t.Errorf("cleared column height = %d, want %d", h, w.dim.minY-1)
 	}
-}
-
-// motionHeightPrimed reports whether the chunk at pos already carries its
-// MOTION_BLOCKING heightmap.
-func motionHeightPrimed(w *World, pos ChunkPos) bool {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	loaded, ok := w.chunks[pos]
-	return ok && loaded.motion != nil
 }
 
 // newPrecipitationWorld is a flat physics world of the given biome with the

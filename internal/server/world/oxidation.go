@@ -75,15 +75,6 @@ func copperStageOf(state uint16) int8 {
 	return copperStages[registry.BlockOf(state)]
 }
 
-// mustBlock is the named block; an unknown name is a table typo.
-func mustBlock(name string) registry.Block {
-	b, ok := registry.BlockByName(name)
-	if !ok {
-		panic("world: unknown block " + name)
-	}
-	return b
-}
-
 // copperRolls reports whether a state spends its own die: doors' upper halves
 // and chests' right halves follow their partner's shape update, though
 // isRandomlyTicking still counts them.

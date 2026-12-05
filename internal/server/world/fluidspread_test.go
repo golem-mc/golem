@@ -6,33 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// uncachedSlopeDistance keeps the individual fluid gates as an oracle for the
-// per-cell classification and wall shortcuts.
-func uncachedSlopeDistance(x, z int32, pass int, fromDX, fromDZ int32, b fluidBehaviour, c *spreadContext) int {
-	lowest := 1000
-	state := c.state(x, z)
-	for _, d := range horizontal4 {
-		if d[0] == fromDX && d[1] == fromDZ {
-			continue
-		}
-		nx, nz := x+d[0], z+d[1]
-		ns := c.state(nx, nz)
-		axis, positive := faceOf(d[0], d[1])
-		if !canMaybePassThrough(c.kind, state, axis, positive, ns, fluidHolding(ns)) || !canHoldSpecific(ns, c.flowingType) {
-			continue
-		}
-		if c.isHole(nx, nz) {
-			return pass
-		}
-		if pass < b.slopeFindDistance {
-			if v := uncachedSlopeDistance(nx, nz, pass+1, -d[0], -d[1], b, c); v < lowest {
-				lowest = v
-			}
-		}
-	}
-	return lowest
-}
-
 // TestLavaSpreadReachByDimension checks the fast-lava drop-off and slope
 // distance: lava reaches 7 blocks where it runs fast, 3 elsewhere.
 func TestLavaSpreadReachByDimension(t *testing.T) {

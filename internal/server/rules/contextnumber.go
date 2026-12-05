@@ -3,9 +3,9 @@ package rules
 import (
 	"errors"
 	"fmt"
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"math"
 
-	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -159,7 +159,7 @@ func (r *lootRoller) intOf(n registry.LootNumber) (int32, error) {
 		if math.IsNaN(v) || math.IsInf(float64(f), 0) {
 			return 0, ArithmeticError("Value " + javaFloat(v) + " can't be safely converted to int")
 		}
-		return narrowInt(world.JavaLong(float64(f)))
+		return narrowInt(levelgen.JavaLong(float64(f)))
 	case registry.LootWeightedList:
 		return r.intOf(k.Values[pickWeighted(r.rng, k.Weights)])
 	case registry.LootConditional:
@@ -449,9 +449,9 @@ func floatUnary(op string, v float32) float32 {
 	case "sqrt":
 		return float32(math.Sqrt(float64(v)))
 	case "sin":
-		return world.MthSin(float64(v))
+		return levelgen.MthSin(float64(v))
 	case "cos":
-		return world.MthCos(float64(v))
+		return levelgen.MthCos(float64(v))
 	}
 	return 0
 }
