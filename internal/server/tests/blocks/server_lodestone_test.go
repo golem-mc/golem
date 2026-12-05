@@ -157,58 +157,38 @@ func expectLockSound(t *testing.T, click lodestoneClick, x, y, z int32) {
 	t.Errorf("the click played no lodestone compass lock among %+v", click.sounds)
 }
 
-// TestACompassLocksOntoALodestone checks the click the feature is: a
-// survival compass used on a lodestone plays the lock sound there and
-// becomes the lodestone compass pointing at the block, the stack of one
-// changed in place and the client told so.
-// vanilla: CompassItem.useOn
 func TestACompassLocksOntoALodestone(t *testing.T) {
-	t.Parallel()
-	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
-	shapeLodestone(t, srv, 2, 63, 1)
-
-	c := connect().Join("Wanderer")
-	srv.GiveSlot("Wanderer", player.HotbarSlot, servertest.ItemStack(t, "minecraft:compass", 1))
-
-	click := clickBlockAndCollect(t, c, 2, 63, 1)
-	expectLockSound(t, click, 2, 63, 1)
-	if len(click.updates) != 1 {
-		t.Fatalf("the click set %d slots (%+v), want the held one alone", len(click.updates), click.updates)
-	}
-	want := lodestoneCompass(t, 1, "minecraft:overworld", 2, 63, 1)
-	if got := slotUpdateOf(t, click, int16(player.HotbarSlot)); !got.Equal(want) {
-		t.Errorf("slot %d = %+v, want %+v", player.HotbarSlot, got, want)
-	}
-	c.Disconnect()
-}
-
-// TestAStackOfTwoCompassesSplitsOneOntoALodestone checks the bigger stack's
-// answer: one compass of the held stack is spent and the locked one lands
-// beside it, the held stack kept plain under its player.
-// vanilla: CompassItem.useOn
-func TestAStackOfTwoCompassesSplitsOneOntoALodestone(t *testing.T) {
-	t.Parallel()
-	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
-	shapeLodestone(t, srv, 2, 63, 1)
-
-	c := connect().Join("Wanderer")
-	srv.GiveSlot("Wanderer", player.HotbarSlot, servertest.ItemStack(t, "minecraft:compass", 2))
-
-	click := clickBlockAndCollect(t, c, 2, 63, 1)
-	expectLockSound(t, click, 2, 63, 1)
-	if len(click.updates) != 2 {
-		t.Fatalf("the click set %d slots (%+v), want the spent held stack and the split-off compass",
-			len(click.updates), click.updates)
-	}
-	plain := servertest.ItemStack(t, "minecraft:compass", 1)
-	if got := slotUpdateOf(t, click, int16(player.HotbarSlot)); !got.Equal(plain) {
-		t.Errorf("slot %d = %+v, want the held stack spent to %+v", player.HotbarSlot, got, plain)
-	}
 	locked := lodestoneCompass(t, 1, "minecraft:overworld", 2, 63, 1)
-	if got := slotUpdateOf(t, click, int16(player.HotbarSlot+1)); !got.Equal(locked) {
-		t.Errorf("slot %d = %+v, want %+v", player.HotbarSlot+1, got, locked)
+	plain := servertest.ItemStack(t, "minecraft:compass", 1)
+	for _, tc := range []struct {
+		name  string
+		count int32
+		want  map[int16]protocol.ItemStack
+	}{
+		{"a stack of one changes in place", 1, map[int16]protocol.ItemStack{int16(player.HotbarSlot): locked}},
+		{"a stack of two splits one off", 2, map[int16]protocol.ItemStack{int16(player.HotbarSlot): plain, int16(player.HotbarSlot + 1): locked}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
+			shapeLodestone(t, srv, 2, 63, 1)
+
+			c := connect().Join("Wanderer")
+			srv.GiveSlot("Wanderer", player.HotbarSlot, servertest.ItemStack(t, "minecraft:compass", tc.count))
+
+			click := clickBlockAndCollect(t, c, 2, 63, 1)
+			expectLockSound(t, click, 2, 63, 1)
+			if len(click.updates) != len(tc.want) {
+				t.Fatalf("the click set %d slots (%+v), want %d", len(click.updates), click.updates, len(tc.want))
+			}
+			for slot, want := range tc.want {
+				if got := slotUpdateOf(t, click, slot); !got.Equal(want) {
+					t.Errorf("slot %d = %+v, want %+v", slot, got, want)
+				}
+			}
+			c.Disconnect()
+		})
 	}
-	c.Disconnect()
 }
 
 // TestALodestoneInTheNetherLocksItsDimensionIntoTheCompass checks the

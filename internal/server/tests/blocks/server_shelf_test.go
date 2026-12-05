@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
@@ -234,27 +235,6 @@ func TestAShelfSideChainLinksItsPoweredNeighbours(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 3, 64, 4, "minecraft:oak_shelf", map[string]string{"side_chain": "right"})
 }
 
-// TestASetblockWithATagKeepsAPoweredShelfLinked replaces an unpowered shelf
-// with a powered one carrying items beside a powered shelf: the shelf's block
-// type is unchanged, so the post-tag wake runs no removal hook to undo the
-// link its placement made.
-// vanilla: ServerLevel.updateNeighboursOnBlockSet, ShelfBlock.affectNeighborsAfterRemoval
-func TestASetblockWithATagKeepsAPoweredShelfLinked(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-	servertest.HoldTicks(t, srv)
-
-	servertest.Setblock(t, c, 3, 64, 5, "redstone_block")
-	servertest.Setblock(t, c, 4, 64, 5, "redstone_block")
-	servertest.Setblock(t, c, 4, 64, 4, "oak_shelf[facing=north,powered=true]")
-	servertest.Setblock(t, c, 3, 64, 4, "oak_shelf[facing=north] strict")
-	servertest.Setblock(t, c, 3, 64, 4, `oak_shelf[facing=north,powered=true]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]}`)
-	servertest.ExpectBlockNamed(t, srv, 4, 64, 4, "minecraft:oak_shelf", map[string]string{"side_chain": "left"})
-	servertest.ExpectBlockNamed(t, srv, 3, 64, 4, "minecraft:oak_shelf", map[string]string{"side_chain": "right"})
-}
-
 // TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow: the shelf's POWERED write
 // is flags 3, so the piston under it rechecks its quasi power (a redstone
 // block beside the shelf) on both edges.
@@ -335,48 +315,57 @@ func TestAShelfChainChangeWakesAQuasiPoweredPistonBelow(t *testing.T) {
 	}
 }
 
-// vanilla: ShelfBlock.neighborChanged, Level.updateNeighbourForOutputSignal
-func TestAShelfPowerEdgeWakesAComparatorThroughStone(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-	servertest.HoldTicks(t, srv)
+func TestShelfSetblockWakesNeighbours(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		run  func(t *testing.T, srv *server.Server, c *servertest.Client)
+	}{
+		{"power edge wakes a comparator through stone", func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			servertest.Setblock(t, c, 4, 64, 5, `oak_shelf[facing=west]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]} strict`)
+			servertest.Setblock(t, c, 5, 64, 5, "stone strict")
+			servertest.Setblock(t, c, 6, 64, 5, "comparator[facing=west,powered=false] strict")
+			servertest.RunTicks(t, srv, 2)
+			servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
 
-	servertest.Setblock(t, c, 4, 64, 5, `oak_shelf[facing=west]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]} strict`)
-	servertest.Setblock(t, c, 5, 64, 5, "stone strict")
-	servertest.Setblock(t, c, 6, 64, 5, "comparator[facing=west,powered=false] strict")
-	// The tag load ran before the comparator existed. vanilla: BlockInput.place
-	servertest.RunTicks(t, srv, 2)
-	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
+			servertest.Setblock(t, c, 4, 65, 5, "redstone_block")
+			servertest.ExpectBlockNamed(t, srv, 4, 64, 5, "minecraft:oak_shelf", map[string]string{"powered": "true"})
+			servertest.UntilTicks(t, srv, 2, "the comparator reading the shelf through stone", func() bool {
+				return registry.StatePowered(srv.BlockAt(6, 64, 5))
+			})
+		}},
+		{"a tagged setblock keeps a powered shelf linked", func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			servertest.Setblock(t, c, 3, 64, 5, "redstone_block")
+			servertest.Setblock(t, c, 4, 64, 5, "redstone_block")
+			servertest.Setblock(t, c, 4, 64, 4, "oak_shelf[facing=north,powered=true]")
+			servertest.Setblock(t, c, 3, 64, 4, "oak_shelf[facing=north] strict")
+			servertest.Setblock(t, c, 3, 64, 4, `oak_shelf[facing=north,powered=true]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]}`)
+			servertest.ExpectBlockNamed(t, srv, 4, 64, 4, "minecraft:oak_shelf", map[string]string{"side_chain": "left"})
+			servertest.ExpectBlockNamed(t, srv, 3, 64, 4, "minecraft:oak_shelf", map[string]string{"side_chain": "right"})
+		}},
+		{"a strict retag wakes an existing comparator only on change", func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			const slotZero = `oak_shelf[facing=west]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]} strict`
+			servertest.Setblock(t, c, 4, 64, 5, slotZero)
+			servertest.Setblock(t, c, 5, 64, 5, "stone strict")
+			servertest.Setblock(t, c, 6, 64, 5, "comparator[facing=west,powered=false] strict")
+			c.ChatCommand("setblock 4 64 5 " + slotZero)
+			servertest.AwaitCommandFailure(t, c, "commands.setblock.failed")
+			servertest.RunTicks(t, srv, 2)
+			servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
 
-	servertest.Setblock(t, c, 4, 65, 5, "redstone_block")
-	servertest.ExpectBlockNamed(t, srv, 4, 64, 5, "minecraft:oak_shelf", map[string]string{"powered": "true"})
-	servertest.UntilTicks(t, srv, 2, "the comparator reading the shelf through stone", func() bool {
-		return registry.StatePowered(srv.BlockAt(6, 64, 5))
-	})
-}
-
-// vanilla: BlockInput.place, ComparatorBlock.checkTickOnNeighbor
-func TestStrictShelfRetagWakesAnExistingComparatorOnlyOnChange(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-	servertest.HoldTicks(t, srv)
-
-	const slotZero = `oak_shelf[facing=west]{Items:[{Slot:0b,id:"minecraft:diamond",count:1}]} strict`
-	servertest.Setblock(t, c, 4, 64, 5, slotZero)
-	servertest.Setblock(t, c, 5, 64, 5, "stone strict")
-	servertest.Setblock(t, c, 6, 64, 5, "comparator[facing=west,powered=false] strict")
-	c.ChatCommand("setblock 4 64 5 " + slotZero)
-	servertest.AwaitCommandFailure(t, c, "commands.setblock.failed")
-	servertest.RunTicks(t, srv, 2)
-	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
-
-	servertest.Setblock(t, c, 4, 64, 5, `oak_shelf[facing=west]{Items:[{Slot:1b,id:"minecraft:diamond",count:1}]} strict`)
-	servertest.RunTicks(t, srv, 1)
-	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
-	servertest.RunTicks(t, srv, 1)
-	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "true"})
+			servertest.Setblock(t, c, 4, 64, 5, `oak_shelf[facing=west]{Items:[{Slot:1b,id:"minecraft:diamond",count:1}]} strict`)
+			servertest.RunTicks(t, srv, 1)
+			servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "false"})
+			servertest.RunTicks(t, srv, 1)
+			servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:comparator", map[string]string{"powered": "true"})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.BlockTestConfig()
+			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+			srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
+			servertest.HoldTicks(t, srv)
+			tc.run(t, srv, c)
+		})
+	}
 }

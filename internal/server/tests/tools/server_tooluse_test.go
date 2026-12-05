@@ -13,29 +13,48 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAnAxeStripsALog: the stripped log keeps the axis, the axe takes one
-// wear, and the strip sound reaches the other player. vanilla:
-// AxeItem.useOn
-func TestAnAxeStripsALog(t *testing.T) {
+func TestToolUseTransformsABlock(t *testing.T) {
 	t.Parallel()
-	srv, actor, watcher := servertest.ToolScene(t, "minecraft:iron_axe")
+	const campfire = ",signal_fire=false,waterlogged=false"
+	for _, tc := range []struct {
+		name, item string
+		y          int32
+		from, to   uint16
+		sound      string
+		noEvents   bool
+		airAbove   bool
+	}{
+		{"axe strips a log", "minecraft:iron_axe", 63, servertest.BlockStateWith(t, "minecraft:oak_log", "axis=x"), servertest.BlockStateWith(t, "minecraft:stripped_oak_log", "axis=x"), "minecraft:item.axe.strip", true, false},
+		{"shovel flattens a path", "minecraft:iron_shovel", 63, registry.BlockStates["minecraft:grass_block"], registry.BlockStates["minecraft:dirt_path"], "minecraft:item.shovel.flatten", false, false},
+		{"flint and steel lights a campfire", "minecraft:flint_and_steel", 64, servertest.BlockStateWith(t, "minecraft:campfire", "facing=north,lit=false"+campfire), servertest.BlockStateWith(t, "minecraft:campfire", "facing=north,lit=true"+campfire), "minecraft:item.flintandsteel.use", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, actor, watcher := servertest.ToolScene(t, tc.item)
 
-	srv.SetBlock(3, 63, 0, servertest.BlockStateWith(t, "minecraft:oak_log", "axis=x"))
-	actor.UseBlock(3, 63, 0)
-	actor.Settle()
+			srv.SetBlock(3, tc.y, 0, tc.from)
+			actor.UseBlock(3, tc.y, 0)
+			actor.Settle()
 
-	if got, want := srv.BlockAt(3, 63, 0), servertest.BlockStateWith(t, "minecraft:stripped_oak_log", "axis=x"); got != want {
-		t.Errorf("the log after the axe = %d, want %d (stripped, axis=x)", got, want)
-	}
-	if got := srv.InventorySlot("Actor", player.HotbarSlot); got.Damage != 1 {
-		t.Errorf("the axe's wear = %d, want 1", got.Damage)
-	}
-	h := servertest.HearTool(t, watcher)
-	if h.Sounds["minecraft:item.axe.strip"] != 1 {
-		t.Errorf("the watcher heard %v, want one item.axe.strip", h.Sounds)
-	}
-	if len(h.Events) != 0 {
-		t.Errorf("a strip sent world events %v, want none", h.Events)
+			if got := srv.BlockAt(3, tc.y, 0); got != tc.to {
+				t.Errorf("the block after the tool = %d, want %d", got, tc.to)
+			}
+			if tc.airAbove {
+				if got := srv.BlockAt(3, tc.y+1, 0); got != 0 {
+					t.Errorf("above the block = %d, want air", got)
+				}
+			}
+			if got := srv.InventorySlot("Actor", player.HotbarSlot); got.Damage != 1 {
+				t.Errorf("the tool's wear = %d, want 1", got.Damage)
+			}
+			h := servertest.HearTool(t, watcher)
+			if h.Sounds[tc.sound] != 1 {
+				t.Errorf("the watcher heard %v, want one %s", h.Sounds, tc.sound)
+			}
+			if tc.noEvents && len(h.Events) != 0 {
+				t.Errorf("a use sent world events %v, want none", h.Events)
+			}
+		})
 	}
 }
 
@@ -120,27 +139,6 @@ func shieldHoldsBack(t *testing.T, tool, into string) {
 	}
 }
 
-// TestAShovelFlattensAPath: grass under air becomes a path, with the
-// flatten sound for the others and one wear. vanilla: ShovelItem.useOn
-func TestAShovelFlattensAPath(t *testing.T) {
-	t.Parallel()
-	srv, actor, watcher := servertest.ToolScene(t, "minecraft:iron_shovel")
-
-	srv.SetBlock(3, 63, 0, registry.BlockStates["minecraft:grass_block"])
-	actor.UseBlock(3, 63, 0)
-	actor.Settle()
-
-	if got, want := srv.BlockAt(3, 63, 0), registry.BlockStates["minecraft:dirt_path"]; got != want {
-		t.Errorf("the grass after the shovel = %d, want %d (dirt path)", got, want)
-	}
-	if got := srv.InventorySlot("Actor", player.HotbarSlot); got.Damage != 1 {
-		t.Errorf("the shovel's wear = %d, want 1", got.Damage)
-	}
-	if h := servertest.HearTool(t, watcher); h.Sounds["minecraft:item.shovel.flatten"] != 1 {
-		t.Errorf("the watcher heard %v, want one item.shovel.flatten", h.Sounds)
-	}
-}
-
 // TestAShovelPutsOutACampfire: a lit campfire goes out, and everyone gets
 // the extinguish event (1009).
 func TestAShovelPutsOutACampfire(t *testing.T) {
@@ -221,31 +219,6 @@ func TestAHoneycombWaxesCopper(t *testing.T) {
 	}
 	if got := servertest.HearTool(t, watcher).Events[3003]; len(got) != 1 || got[0] != [3]int32{3, 64, 0} {
 		t.Errorf("wax-on events at %v, want one at (3, 64, 0)", got)
-	}
-}
-
-// TestFlintAndSteelLightsACampfire: an unlit campfire lights rather than
-// fire starting on top of it, for one wear. vanilla: FlintAndSteelItem.useOn
-func TestFlintAndSteelLightsACampfire(t *testing.T) {
-	t.Parallel()
-	srv, actor, watcher := servertest.ToolScene(t, "minecraft:flint_and_steel")
-
-	const rest = ",signal_fire=false,waterlogged=false"
-	srv.SetBlock(3, 64, 0, servertest.BlockStateWith(t, "minecraft:campfire", "facing=north,lit=false"+rest))
-	actor.UseBlock(3, 64, 0)
-	actor.Settle()
-
-	if got, want := srv.BlockAt(3, 64, 0), servertest.BlockStateWith(t, "minecraft:campfire", "facing=north,lit=true"+rest); got != want {
-		t.Errorf("the campfire after the flint and steel = %d, want %d (lit)", got, want)
-	}
-	if got := srv.BlockAt(3, 65, 0); got != 0 {
-		t.Errorf("above the campfire = %d, want air", got)
-	}
-	if got := srv.InventorySlot("Actor", player.HotbarSlot); got.Damage != 1 {
-		t.Errorf("the flint and steel's wear = %d, want 1", got.Damage)
-	}
-	if h := servertest.HearTool(t, watcher); h.Sounds["minecraft:item.flintandsteel.use"] != 1 {
-		t.Errorf("the watcher heard %v, want one item.flintandsteel.use", h.Sounds)
 	}
 }
 

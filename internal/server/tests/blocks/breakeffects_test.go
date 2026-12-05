@@ -166,30 +166,38 @@ func TestAShatteredDecoratedPotDropsItsSherds(t *testing.T) {
 	expectPotSherds(t, names)
 }
 
-// TestSilkTouchSparesADecoratedPot checks the enchantment on top of the tag:
-// a tool in #breaks_decorated_pots that carries prevents_decorated_pot_shattering
-// leaves the pot whole.
-func TestSilkTouchSparesADecoratedPot(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Digger(t, servertest.EnchantedStack(t, "minecraft:wooden_pickaxe", "minecraft:silk_touch", 1),
-		"minecraft:decorated_pot", nil, true)
+func TestABreakThatLeavesTheBlockItsItem(t *testing.T) {
+	for _, tc := range []struct {
+		name, block string
+		tool        protocol.ItemStack
+	}{
+		{"stable tnt", "minecraft:tnt", protocol.ItemStack{}},
+		{"silk touch spares a decorated pot", "minecraft:decorated_pot", servertest.EnchantedStack(t, "minecraft:wooden_pickaxe", "minecraft:silk_touch", 1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Digger(t, tc.tool, tc.block, nil, true)
+			item, ok := registry.ItemID(tc.block)
+			if !ok {
+				t.Fatalf("the item registry has no %s", tc.block)
+			}
 
-	pot, ok := registry.ItemID("minecraft:decorated_pot")
-	if !ok {
-		t.Fatal("the item registry has no decorated pot")
+			c.BreakBlock(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2])
+			got := c.ReadBreak(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2], func(b servertest.BreakWire) bool {
+				return b.Air && len(b.Drops) == 1
+			})
+			if !got.Air {
+				t.Fatal("the block was never broken")
+			}
+			if slices.Contains(got.Spawns, protocol.EntityTypeTnt) {
+				t.Error("the break stood a primed body up, want no prime")
+			}
+			if len(got.Drops) != 1 || got.Drops[0].ItemID != item {
+				t.Fatalf("the break dropped %+v, want the block's item", got.Drops)
+			}
+			servertest.ExpectAir(t, srv, servertest.DigTarget)
+		})
 	}
-
-	c.BreakBlock(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2])
-	got := c.ReadBreak(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2], func(b servertest.BreakWire) bool {
-		return b.Air && len(b.Drops) == 1
-	})
-	if !got.Air {
-		t.Fatal("the pot was never broken")
-	}
-	if len(got.Drops) != 1 || got.Drops[0].ItemID != pot {
-		t.Fatalf("the silk-touched pot dropped %+v, want the pot item itself", got.Drops)
-	}
-	servertest.ExpectAir(t, srv, servertest.DigTarget)
 }
 
 // TestBreakingUnstableTNTPrimesIt checks TntBlock.playerWillDestroy: a
@@ -222,32 +230,6 @@ func TestBreakingUnstableTNTPrimesIt(t *testing.T) {
 		if name, ok := registry.ItemName(drop.ItemID); ok && name == "minecraft:tnt" {
 			t.Errorf("the priming tnt also dropped %+v, want no item", drop)
 		}
-	}
-}
-
-// TestBreakingStableTNTLeavesItsItem checks the other half of the rule: only
-// the unstable state primes, and a stable TNT breaks to its item.
-func TestBreakingStableTNTLeavesItsItem(t *testing.T) {
-	t.Parallel()
-	_, c := servertest.Digger(t, protocol.ItemStack{}, "minecraft:tnt", nil, true)
-
-	tnt, ok := registry.ItemID("minecraft:tnt")
-	if !ok {
-		t.Fatal("the item registry has no tnt")
-	}
-
-	c.BreakBlock(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2])
-	got := c.ReadBreak(servertest.DigTarget[0], servertest.DigTarget[1], servertest.DigTarget[2], func(b servertest.BreakWire) bool {
-		return b.Air && len(b.Drops) == 1
-	})
-	if !got.Air {
-		t.Fatal("the tnt was never broken")
-	}
-	if slices.Contains(got.Spawns, protocol.EntityTypeTnt) {
-		t.Error("the stable tnt stood a primed body up, want no prime")
-	}
-	if len(got.Drops) != 1 || got.Drops[0].ItemID != tnt {
-		t.Fatalf("the stable tnt dropped %+v, want the tnt item", got.Drops)
 	}
 }
 

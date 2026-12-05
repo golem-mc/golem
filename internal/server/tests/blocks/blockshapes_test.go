@@ -50,81 +50,45 @@ func TestASpawnEggOnATallShapeSpawnsItsMobOnTheCollision(t *testing.T) {
 	}
 }
 
-// TestADroppedItemRestsOnAChestsRimAndStaysOnIt drops a stick over a
-// chest: the chest's collision is its own 14-sixteenths-open rim, so the
-// stick rests on the rim at the chest's floor plus 0.875 and nothing in
-// the ground's way moves it from there — not the escape a body buried
-// inside a full cube's shape would make.
-func TestADroppedItemRestsOnAChestsRimAndStaysOnIt(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Dropper")
-	if !srv.SetBlock(2, 64, 3, servertest.MustState(t, "minecraft:chest",
-		map[string]string{"facing": "north", "type": "single", "waterlogged": "false"})) {
-		t.Fatal("the chest's chunk was not loaded")
+func TestADroppedItemRestsOnTheShapeUnderIt(t *testing.T) {
+	const bowlY = 64 + 11.0/16 + 0.125
+	for _, tc := range []struct {
+		name, player, block string
+		props               map[string]string
+		wantY               float64
+	}{
+		{"chest rim", "Dropper", "minecraft:chest", map[string]string{"facing": "north", "type": "single", "waterlogged": "false"}, 65},
+		{"hopper bowl", "Bowl", "minecraft:hopper", map[string]string{"enabled": "false", "facing": "down"}, bowlY},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.SurvivalConfig(), tc.player)
+			if !srv.SetBlock(2, 64, 3, servertest.MustState(t, tc.block, tc.props)) {
+				t.Fatal("the block's chunk was not loaded")
+			}
+			srv.SpawnItemEntity(2.5, 66, 3.5, "minecraft:stick", 1)
+			rest := func() (x, y, z float64, ok bool) {
+				items := srv.ItemsInDimension(world.DimensionName)
+				if len(items) != 1 {
+					return 0, 0, 0, false
+				}
+				return items[0].X, items[0].Y, items[0].Z, true
+			}
+			servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
+				x, y, z, ok := rest()
+				return ok && x == 2.5 && y == tc.wantY && z == 3.5
+			})
+			x, y, z, _ := rest()
+			if x != 2.5 || y != tc.wantY || z != 3.5 {
+				t.Errorf("the stick came to rest at (%v, %v, %v), want (2.5, %v, 3.5)", x, y, z, tc.wantY)
+			}
+			c.Settle()
+			servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
+				x2, y2, z2, ok := rest()
+				return ok && x2 == 2.5 && y2 == tc.wantY && z2 == 3.5
+			})
+		})
 	}
-	srv.SpawnItemEntity(2.5, 66, 3.5, "minecraft:stick", 1)
-	rest := func() (x, y, z float64, ok bool) {
-		items := srv.ItemsInDimension(world.DimensionName)
-		if len(items) != 1 {
-			return 0, 0, 0, false
-		}
-		return items[0].X, items[0].Y, items[0].Z, true
-	}
-	servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
-		x, y, z, ok := rest()
-		return ok && x == 2.5 && y == 65 && z == 3.5
-	})
-	x, y, z, _ := rest()
-	if x != 2.5 || y != 65 || z != 3.5 {
-		t.Errorf("the stick came to rest at (%v, %v, %v), want the chest's rim at (2.5, 65, 3.5)", x, y, z)
-	}
-	// The rest itself holds: an item lying on the shape neither sinks
-	// into the cell nor gets pushed out of it.
-	c.Settle()
-	servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
-		x2, y2, z2, ok := rest()
-		return ok && x2 == 2.5 && y2 == 65 && z2 == 3.5
-	})
-}
-
-// TestADroppedItemFallsIntoTheHoppersBowl drops a stick over a hopper: the
-// hopper's collision is its own funnel — a mouth whose hole passes the
-// stick's box and a floor under it — so the stick falls through the mouth
-// and rests inside the bowl, where the coarse whole-cube shape would leave
-// it perched on the hopper's cell top.
-func TestADroppedItemFallsIntoTheHoppersBowl(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Bowl")
-	if !srv.SetBlock(2, 64, 3, servertest.MustState(t, "minecraft:hopper",
-		map[string]string{"enabled": "false", "facing": "down"})) {
-		t.Fatal("the hopper's chunk was not loaded")
-	}
-	srv.SpawnItemEntity(2.5, 66, 3.5, "minecraft:stick", 1)
-	// The box the stick's centre comes to rest at: the funnel floor's top,
-	// 11 sixteenths, and the stick's own half size above it.
-	const restY = 64 + 11.0/16 + 0.125
-	rest := func() (x, y, z float64, ok bool) {
-		items := srv.ItemsInDimension(world.DimensionName)
-		if len(items) != 1 {
-			return 0, 0, 0, false
-		}
-		return items[0].X, items[0].Y, items[0].Z, true
-	}
-	servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
-		x, y, z, ok := rest()
-		return ok && x == 2.5 && y == restY && z == 3.5
-	})
-	x, y, z, _ := rest()
-	if x != 2.5 || y != restY || z != 3.5 {
-		t.Errorf("the stick came to rest at (%v, %v, %v), want in the bowl at (2.5, %v, 3.5)",
-			x, y, z, restY)
-	}
-	// The rest itself holds: a stick inside the bowl stays inside it.
-	c.Settle()
-	servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
-		x2, y2, z2, ok := rest()
-		return ok && x2 == 2.5 && y2 == restY && z2 == 3.5
-	})
 }
 
 // TestPlacingACollidingBlockIntoYourOwnCellIsRefused places blocks whose

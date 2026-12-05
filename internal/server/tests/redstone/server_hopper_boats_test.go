@@ -29,15 +29,16 @@ func TestAHopperDrainsAChestBoat(t *testing.T) {
 	}
 }
 
-func TestADropperFeedsAChestBoat(t *testing.T) {
+func TestADropperAndAHopperFeedAChestBoat(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 	servertest.HoldTicks(t, srv)
+	dirt := servertest.ItemStack(t, "minecraft:dirt", 1)
+
 	if !srv.PlaceContainer(4, 64, 0, "minecraft:dropper") {
 		t.Fatal("no dropper")
 	}
 	boat := srv.SpawnBoat(4.5, 64, 1.5, "minecraft:oak_chest_boat")
-	dirt := servertest.ItemStack(t, "minecraft:dirt", 1)
 	srv.SetInventoryAt(4, 64, 0, 0, dirt)
 	srv.Dispense(4, 64, 0, protocol.FaceSouth)
 	if got := srv.BoatCargoAt(boat, 0); !got.Equal(dirt) {
@@ -49,24 +50,18 @@ func TestADropperFeedsAChestBoat(t *testing.T) {
 	if got := srv.ItemsInDimension(world.DimensionName); len(got) != 0 {
 		t.Errorf("dropper spawned items: %+v", got)
 	}
-}
 
-func TestAHopperFeedsAChestBoat(t *testing.T) {
-	t.Parallel()
-	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-	servertest.HoldTicks(t, srv)
-	if !srv.PlaceContainer(4, 64, 0, "minecraft:hopper") {
+	if !srv.PlaceContainer(10, 64, 0, "minecraft:hopper") {
 		t.Fatal("no hopper")
 	}
-	srv.SetLoadedBlock(4, 64, 0, registry.MustState("minecraft:hopper", map[string]string{"facing": "south"}))
-	boat := srv.SpawnBoat(4.5, 64, 1.5, "minecraft:bamboo_chest_raft")
-	dirt := servertest.ItemStack(t, "minecraft:dirt", 1)
-	srv.SetInventoryAt(4, 64, 0, 0, dirt)
+	srv.SetLoadedBlock(10, 64, 0, registry.MustState("minecraft:hopper", map[string]string{"facing": "south"}))
+	boat = srv.SpawnBoat(10.5, 64, 1.5, "minecraft:bamboo_chest_raft")
+	srv.SetInventoryAt(10, 64, 0, 0, dirt)
 	servertest.RunTicks(t, srv, 8)
 	if got := srv.BoatCargoAt(boat, 0); !got.Equal(dirt) {
 		t.Errorf("boat holds %+v, want dirt", got)
 	}
-	if !servertest.NothingIn(srv.InventoryAt(4, 64, 0)) {
+	if !servertest.NothingIn(srv.InventoryAt(10, 64, 0)) {
 		t.Error("hopper kept the dirt")
 	}
 }

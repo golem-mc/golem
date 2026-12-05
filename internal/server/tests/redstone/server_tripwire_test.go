@@ -129,25 +129,6 @@ func TestTripwireHooksAttachThroughTheString(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, x1+1, 64, tripZ, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
 }
 
-// TestStandingOnTheStringPowersBothHooksAndTheirLamps walks the player onto
-// the middle string of an attached line: the string's own POWERED flips, both
-// hooks power, and each hook strongly answers 15 into the lamp it hangs on.
-// vanilla: TripWireBlock.entityInside, TripWireHookBlock.getDirectSignal
-func TestStandingOnTheStringPowersBothHooksAndTheirLamps(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.AttachActor(t)
-	const x0, x1 = 40, 52
-	buildTripwire(t, srv, c, x0, x1)
-
-	c.MoveToGround(float64(x0+6)+0.5, 64, tripZ+0.5, true)
-	expectPropsSettle(t, srv, x0+6, 64, tripZ, "minecraft:tripwire", map[string]string{"powered": "true"})
-	expectPropsSettle(t, srv, x0, 64, tripZ, "minecraft:tripwire_hook", map[string]string{"powered": "true"})
-	expectPropsSettle(t, srv, x1, 64, tripZ, "minecraft:tripwire_hook", map[string]string{"powered": "true"})
-	expectPropsSettle(t, srv, x0-1, 64, tripZ, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
-	expectPropsSettle(t, srv, x1+1, 64, tripZ, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
-	servertest.ExpectSoundEvent(t, c, "minecraft:block.tripwire.click_on")
-}
-
 // TestCuttingTheStringWithShearsDisarmsIt cuts the middle string with
 // shears: the cut sets DISARMED on the string before the break, so the hooks
 // only detach - the string copying itself powered to the removal's wake is
@@ -287,37 +268,48 @@ func TestBreakingAHookDetachesThePartner(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, x1+1, 64, tripZ, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
 }
 
-// TestAPistonDestroyingTheStringFiresTheHooks drives a piston through the
-// middle of an attached line. The destroyed cell's removal runs with
-// movedByPiston false, so both hooks pulse and their re-check then relaxes
-// the line the head has broken.
-// vanilla: PistonBaseBlock.moveBlocks, TripWireBlock.affectNeighborsAfterRemoval
-func TestAPistonDestroyingTheStringFiresTheHooks(t *testing.T) {
+func TestAnAttachedLineFiresItsHooks(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.AttachActor(t)
 	const x0, x1 = 40, 52
-	buildTripwire(t, srv, c, x0, x1)
+	for _, tc := range []struct {
+		name string
+		run  func(t *testing.T, srv *server.Server, c *servertest.Client)
+	}{
+		{"standing on the string powers both hooks and their lamps", func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.MoveToGround(float64(x0+6)+0.5, 64, tripZ+0.5, true)
+			expectPropsSettle(t, srv, x0+6, 64, tripZ, "minecraft:tripwire", map[string]string{"powered": "true"})
+			expectPropsSettle(t, srv, x0, 64, tripZ, "minecraft:tripwire_hook", map[string]string{"powered": "true"})
+			expectPropsSettle(t, srv, x1, 64, tripZ, "minecraft:tripwire_hook", map[string]string{"powered": "true"})
+			expectPropsSettle(t, srv, x0-1, 64, tripZ, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
+			expectPropsSettle(t, srv, x1+1, 64, tripZ, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
+			servertest.ExpectSoundEvent(t, c, "minecraft:block.tripwire.click_on")
+		}},
+		{"a piston destroying the string fires the hooks", func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			servertest.Setblock(t, c, x0+6, 64, tripZ+1, "piston[facing=north]")
+			servertest.Setblock(t, c, x0+6, 64, tripZ+2, "redstone_block")
 
-	// The piston faces north into the string at x0+6, the redstone block
-	// behind it the power that runs the extend.
-	servertest.Setblock(t, c, x0+6, 64, tripZ+1, "piston[facing=north]")
-	servertest.Setblock(t, c, x0+6, 64, tripZ+2, "redstone_block")
+			expectPropsSettle(t, srv, x0, 64, tripZ, "minecraft:tripwire_hook", map[string]string{
+				"attached": "true", "powered": "true",
+			})
+			expectPropsSettle(t, srv, x1, 64, tripZ, "minecraft:tripwire_hook", map[string]string{
+				"attached": "true", "powered": "true",
+			})
+			servertest.ExpectSoundEvent(t, c, "minecraft:block.tripwire.click_on")
 
-	expectPropsSettle(t, srv, x0, 64, tripZ, "minecraft:tripwire_hook", map[string]string{
-		"attached": "true", "powered": "true",
-	})
-	expectPropsSettle(t, srv, x1, 64, tripZ, "minecraft:tripwire_hook", map[string]string{
-		"attached": "true", "powered": "true",
-	})
-	servertest.ExpectSoundEvent(t, c, "minecraft:block.tripwire.click_on")
-
-	// The head lands where the string stood, so the pulse's re-check finds
-	// the line broken and detaches the hooks.
-	expectPropsSettle(t, srv, x0, 64, tripZ, "minecraft:tripwire_hook", map[string]string{
-		"attached": "false", "powered": "false",
-	})
-	expectPropsSettle(t, srv, x1, 64, tripZ, "minecraft:tripwire_hook", map[string]string{
-		"attached": "false", "powered": "false",
-	})
-	servertest.ExpectSoundEvent(t, c, "minecraft:block.tripwire.click_off")
+			expectPropsSettle(t, srv, x0, 64, tripZ, "minecraft:tripwire_hook", map[string]string{
+				"attached": "false", "powered": "false",
+			})
+			expectPropsSettle(t, srv, x1, 64, tripZ, "minecraft:tripwire_hook", map[string]string{
+				"attached": "false", "powered": "false",
+			})
+			servertest.ExpectSoundEvent(t, c, "minecraft:block.tripwire.click_off")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.AttachActor(t)
+			buildTripwire(t, srv, c, x0, x1)
+			tc.run(t, srv, c)
+		})
+	}
 }

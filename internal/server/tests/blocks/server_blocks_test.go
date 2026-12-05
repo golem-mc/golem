@@ -10,171 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBreakingABlockReachesEveryone checks that a player breaking a block
-// broadcasts the change to the other players, acknowledges it to the player who
-// did it, and persists in the world.
-func TestBreakingABlockReachesEveryone(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-
-	watcher := connect().Join("Watcher")
-
-	actor := connect().Join("Actor")
-
-	entityID := watcher.ExpectPlayerAdded("Actor")
-	watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
-
-	// The top of the stone at spawn is y=63: GroundLevel is the first air
-	// block above it, so the stone runs from worldMinY to GroundLevel-1.
-	const x, y, z = int32(0), int32(63), int32(0)
-
-	// The block is stone before anything happens.
-	if got := srv.BlockAt(x, y, z); got != 1 {
-		t.Fatalf("block before break = %d, want 1 (stone)", got)
-	}
-
-	// Breaking it removes it from the world.
-	actor.BreakBlock(x, y, z)
-
-	// The other player sees the block become air.
-	got := watcher.ExpectBlockUpdate()
-	if got.X != x || got.Y != y || got.Z != z {
-		t.Errorf("block update at (%d, %d, %d), want (%d, %d, %d)", got.X, got.Y, got.Z, x, y, z)
-	}
-	if got.State != 0 {
-		t.Errorf("block state after break = %d, want 0 (air)", got.State)
-	}
-
-	// The player who did it is told the server has processed the change.
-	if seq := actor.ExpectBlockAck(); seq != 1 {
-		t.Errorf("block ack sequence = %d, want 1", seq)
-	}
-
-	// The change is in the world, not only on the wire.
-	if got := srv.BlockAt(x, y, z); got != 0 {
-		t.Errorf("block after break = %d, want 0 (air)", got)
-	}
-
-	actor.Conn.Close()
-	watcher.ExpectPlayerRemoved(entityID, "Actor")
-}
-
-// TestPlacingABlockReachesEveryone checks that a player placing a block from
-// their hotbar broadcasts the change to the other players, acknowledges it, and
-// puts the block in the world. The block is placed away from any player, since
-// placing into one is rejected (see TestPlacingIntoAPlayerIsRejected).
-func TestPlacingABlockReachesEveryone(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-
-	watcher := connect().Join("Watcher")
-
-	actor := connect().Join("Actor")
-
-	entityID := watcher.ExpectPlayerAdded("Actor")
-	watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
-
-	// Put a stone in the actor's main hand, the way a creative client does.
-	stone, _ := registry.ItemID("minecraft:stone")
-	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: stone, Count: 1})
-	// The equipment change telling the other players what the actor is
-	// holding arrives before any block they place with it.
-	watcher.ExpectEquipment(entityID)
-
-	// Place a stone well away from any player: the actor is at spawn
-	// (0.5, 64, 0.5), so a block at (5, 64, 0) does not overlap. It goes on
-	// top of the stone at (5, 63, 0), against its top face.
-	const clickX, clickY, clickZ = int32(5), int32(63), int32(0)
-	const placeY = int32(64)
-
-	// The block is air before anything happens.
-	if got := srv.BlockAt(clickX, placeY, clickZ); got != 0 {
-		t.Fatalf("block before place = %d, want 0 (air)", got)
-	}
-
-	actor.PlaceBlock(clickX, clickY, clickZ, protocol.FaceTop)
-
-	// The other player sees the block become stone.
-	got := watcher.ExpectBlockUpdate()
-	if got.X != clickX || got.Y != placeY || got.Z != clickZ {
-		t.Errorf("block update at (%d, %d, %d), want (%d, %d, %d)",
-			got.X, got.Y, got.Z, clickX, placeY, clickZ)
-	}
-	if got.State != 1 {
-		t.Errorf("block state after place = %d, want 1 (stone)", got.State)
-	}
-
-	// The player who did it is told the server has processed the change.
-	if seq := actor.ExpectBlockAck(); seq != 1 {
-		t.Errorf("block ack sequence = %d, want 1", seq)
-	}
-
-	// The change is in the world, not only on the wire.
-	if got := srv.BlockAt(clickX, placeY, clickZ); got != 1 {
-		t.Errorf("block after place = %d, want 1 (stone)", got)
-	}
-
-	actor.Conn.Close()
-	watcher.ExpectPlayerRemoved(entityID, "Actor")
-}
-
-// TestPlacingIntoAPlayerIsRejected checks that a block placed where a player is
-// standing is refused: the world is not changed, the player who tried gets only
-// an acknowledgement (which is enough for the modern client to revert its
-// prediction), and the other players see nothing at all.
-func TestPlacingIntoAPlayerIsRejected(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-
-	watcher := connect().Join("Watcher")
-
-	actor := connect().Join("Actor")
-
-	entityID := watcher.ExpectPlayerAdded("Actor")
-	watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
-
-	// Put a stone in the actor's main hand.
-	stone, _ := registry.ItemID("minecraft:stone")
-	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: stone, Count: 1})
-	watcher.ExpectEquipment(entityID)
-
-	// The actor is standing at spawn (0.5, 64, 0.5). Placing a block at
-	// (0, 64, 0) - on top of the stone at spawn - would put it where the
-	// actor's body is, so the server refuses.
-	const x, y, z = int32(0), int32(63), int32(0)
-	const placeY = int32(64)
-
-	actor.PlaceBlock(x, y, z, protocol.FaceTop)
-
-	// The actor gets only an acknowledgement. The modern client captured the
-	// block's old state before predicting the placement, and reverts to it
-	// once the ack arrives - no Block Update is needed, the way the vanilla
-	// server does not send one either.
-	if seq := actor.ExpectBlockAck(); seq != 1 {
-		t.Errorf("block ack sequence = %d, want 1", seq)
-	}
-
-	// The world did not change.
-	if got := srv.BlockAt(x, placeY, z); got != 0 {
-		t.Errorf("block after rejected place = %d, want 0 (air)", got)
-	}
-
-	// The watcher sees nothing: the rejection went only to the player who
-	// tried. A ping flushes anything the server might have sent, and
-	// expectPlay fails if a Block Update turns up instead of the answer.
-	watcher.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(1) })
-	watcher.ExpectPlay(protocol.IDPlayPingResponse)
-
-	actor.Conn.Close()
-	watcher.ExpectPlayerRemoved(entityID, "Actor")
-}
-
 // TestPlacingIntoAMobIsRejected checks the mobs' half of the placement test
 // the player one pins: a block whose shape would land where an animal's body
 // stands is refused the same vanilla Level.isUnobstructed way — the world and
@@ -624,77 +459,6 @@ func commandBlockState(t *testing.T, name, facing string) uint16 {
 	return s
 }
 
-// TestPlacingFencesConnects checks that placing two fences next to each other
-// connects both: the second fence is placed with a connection toward the
-// first, and the first fence is updated to connect back. The vanilla server's
-// FenceBlock.updateShape does the same on placement and on the neighbour
-// update that follows.
-func TestPlacingFencesConnects(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-
-	watcher := connect().Join("Watcher")
-
-	actor := connect().Join("Actor")
-
-	entityID := watcher.ExpectPlayerAdded("Actor")
-	watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
-
-	// Where every block this test clicks lies within the block
-	// interaction's reach of the actor: vanilla refuses a click past
-	// the reach, so the actor stands where the clicks are.
-	actor.MoveToGround(4.5, 64, 4.5, true)
-	actor.Settle()
-
-	fence, _ := registry.ItemID("minecraft:oak_fence")
-	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: fence, Count: 1})
-	watcher.ExpectEquipment(entityID)
-
-	// Place a fence at (5, 64, 5): no fence neighbours, so all connections
-	// are false (the default state).
-	actor.PlaceBlock(5, 63, 5, protocol.FaceTop)
-	fenceNone := fenceState(t, nil)
-	if got := watcher.ExpectBlockUpdate(); got.State != fenceNone {
-		t.Errorf("first fence state = %d, want %d (no connections)", got.State, fenceNone)
-	}
-
-	// Place a second fence at (6, 64, 5), east of the first. The new fence
-	// connects west; the first fence is updated to connect east.
-	actor.PlaceBlock(6, 63, 5, protocol.FaceTop)
-	fenceWest := fenceState(t, map[string]string{"west": "true"})
-	fenceEast := fenceState(t, map[string]string{"east": "true"})
-
-	// The new fence's update arrives first (from the placement broadcast),
-	// then the first fence's update (from the neighbour reconnection).
-	got := watcher.ExpectBlockUpdate()
-	if got.State != fenceWest {
-		t.Errorf("second fence state = %d, want %d (west=true)", got.State, fenceWest)
-	}
-	if got.X != 6 || got.Y != 64 || got.Z != 5 {
-		t.Errorf("second fence at (%d,%d,%d), want (6,64,5)", got.X, got.Y, got.Z)
-	}
-	got = watcher.ExpectBlockUpdate()
-	if got.State != fenceEast {
-		t.Errorf("first fence reconnected state = %d, want %d (east=true)", got.State, fenceEast)
-	}
-	if got.X != 5 || got.Y != 64 || got.Z != 5 {
-		t.Errorf("first fence reconnect at (%d,%d,%d), want (5,64,5)", got.X, got.Y, got.Z)
-	}
-
-	// Both states ended up in the world.
-	if got := srv.BlockAt(5, 64, 5); got != fenceEast {
-		t.Errorf("world fence at (5,64,5) = %d, want %d", got, fenceEast)
-	}
-	if got := srv.BlockAt(6, 64, 5); got != fenceWest {
-		t.Errorf("world fence at (6,64,5) = %d, want %d", got, fenceWest)
-	}
-
-	actor.Conn.Close()
-	watcher.ExpectPlayerRemoved(entityID, "Actor")
-}
-
 // TestBreakingAFenceUpdatesNeighbours checks that breaking a fence reconnects
 // the fences left behind: a fence next to the broken one loses the connection
 // that pointed at it.
@@ -913,65 +677,6 @@ func TestPlacingAStairInWaterWaterlogsIt(t *testing.T) {
 	}
 	if srv.BlockAt(5, 64, 5) != want {
 		t.Errorf("world stair in water = %d, want %d", srv.BlockAt(5, 64, 5), want)
-	}
-
-	actor.Conn.Close()
-	watcher.ExpectPlayerRemoved(entityID, "Actor")
-}
-
-// TestPlacingBarsConnects checks that placing two iron bars next to each other
-// connects both, the way IronBarsBlock.attachsTo does on placement and on the
-// neighbour update that follows.
-func TestPlacingBarsConnects(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-
-	watcher := connect().Join("Watcher")
-
-	actor := connect().Join("Actor")
-
-	entityID := watcher.ExpectPlayerAdded("Actor")
-	watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
-
-	// Where every block this test clicks lies within the block
-	// interaction's reach of the actor: vanilla refuses a click past
-	// the reach, so the actor stands where the clicks are.
-	actor.MoveToGround(4.5, 64, 4.5, true)
-	actor.Settle()
-
-	bars, _ := registry.ItemID("minecraft:iron_bars")
-	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: bars, Count: 1})
-	watcher.ExpectEquipment(entityID)
-
-	// Place iron bars at (5, 64, 5): no bars neighbours, all connections false.
-	actor.PlaceBlock(5, 63, 5, protocol.FaceTop)
-	barsNone := barsState(t, nil)
-	if got := watcher.ExpectBlockUpdate(); got.State != barsNone {
-		t.Errorf("first bars state = %d, want %d (no connections)", got.State, barsNone)
-	}
-
-	// Place a second iron bars at (6, 64, 5), east of the first. The new bars
-	// connects west; the first bars is updated to connect east.
-	actor.PlaceBlock(6, 63, 5, protocol.FaceTop)
-	barsWest := barsState(t, map[string]string{"west": "true"})
-	barsEast := barsState(t, map[string]string{"east": "true"})
-
-	got := watcher.ExpectBlockUpdate()
-	if got.State != barsWest {
-		t.Errorf("second bars state = %d, want %d (west=true)", got.State, barsWest)
-	}
-	got = watcher.ExpectBlockUpdate()
-	if got.State != barsEast {
-		t.Errorf("first bars reconnected state = %d, want %d (east=true)", got.State, barsEast)
-	}
-
-	if got := srv.BlockAt(5, 64, 5); got != barsEast {
-		t.Errorf("world bars at (5,64,5) = %d, want %d", got, barsEast)
-	}
-	if got := srv.BlockAt(6, 64, 5); got != barsWest {
-		t.Errorf("world bars at (6,64,5) = %d, want %d", got, barsWest)
 	}
 
 	actor.Conn.Close()
@@ -1348,62 +1053,6 @@ func TestPlacingABlockReplacesWater(t *testing.T) {
 	watcher.ExpectPlayerRemoved(entityID, "Actor")
 }
 
-// TestPlacingABlockDoesNotReplaceStone checks that a block placed where another
-// block already stands is rejected when that block is not replaceable: stone is
-// a ordinary solid block, so a second stone placed on top of the first is
-// refused. This was the behaviour before replaceable blocks were modelled, and
-// it still holds for every non-replaceable block.
-func TestPlacingABlockDoesNotReplaceStone(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-
-	watcher := connect().Join("Watcher")
-
-	actor := connect().Join("Actor")
-
-	entityID := watcher.ExpectPlayerAdded("Actor")
-	watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
-
-	// Where every block this test clicks lies within the block
-	// interaction's reach of the actor: vanilla refuses a click past
-	// the reach, so the actor stands where the clicks are.
-	actor.MoveToGround(4.5, 64, 4.5, true)
-	actor.Settle()
-
-	// Place a stone at (5, 64, 5) on top of the stone at (5, 63, 5).
-	stone, _ := registry.ItemID("minecraft:stone")
-	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: stone, Count: 1})
-	watcher.ExpectEquipment(entityID)
-	actor.PlaceBlock(5, 63, 5, protocol.FaceTop)
-	if got := watcher.ExpectBlockUpdate(); got.State != 1 {
-		t.Errorf("first stone state = %d, want 1", got.State)
-	}
-	actor.ExpectBlockChange()
-
-	// Try to place a second stone at the same position. The target (5, 64, 5)
-	// already has stone, which is NOT replaceable, so the placement is rejected.
-	actor.PlaceBlock(5, 63, 5, protocol.FaceTop)
-
-	// The actor gets only an ack.
-	if seq := actor.ExpectBlockAck(); seq != 1 {
-		t.Errorf("rejected stone ack = %d, want 1", seq)
-	}
-
-	// The world still has exactly one stone at (5, 64, 5).
-	if got := srv.BlockAt(5, 64, 5); got != 1 {
-		t.Errorf("world block = %d, want 1 (stone, not replaced)", got)
-	}
-
-	// The watcher sees nothing for the rejected placement.
-	watcher.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(1) })
-	watcher.ExpectPlay(protocol.IDPlayPingResponse)
-
-	actor.Conn.Close()
-	watcher.ExpectPlayerRemoved(entityID, "Actor")
-}
-
 // TestADigBeyondReachBreaksNothing digs at the block whose box's near face
 // lies five and a half blocks from the digger's eye — the reach the block
 // interaction range and its verification buffer allow, the distance the
@@ -1485,5 +1134,179 @@ func TestAPlacementBeyondReachPlacesNothing(t *testing.T) {
 	}
 	if got := srv.BlockAt(7, 65, 5); got == 0 {
 		builder.T.Errorf("nothing was built within the reach, want the dirt placed")
+	}
+}
+
+func TestPlacingConnectingBlocksConnects(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, item string }{
+		{"fence", "minecraft:oak_fence"},
+		{"bars", "minecraft:iron_bars"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			state := func(overrides map[string]string) uint16 {
+				s, ok := registry.FindState(tc.item, overrides)
+				if !ok {
+					t.Fatalf("FindState %s %v: not found", tc.item, overrides)
+				}
+				return s
+			}
+			srv, connect := servertest.Start(t, servertest.BlockTestConfig())
+			watcher := connect().Join("Watcher")
+			actor := connect().Join("Actor")
+			entityID := watcher.ExpectPlayerAdded("Actor")
+			watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
+
+			actor.MoveToGround(4.5, 64, 4.5, true)
+			actor.Settle()
+
+			item, _ := registry.ItemID(tc.item)
+			actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: item, Count: 1})
+			watcher.ExpectEquipment(entityID)
+
+			actor.PlaceBlock(5, 63, 5, protocol.FaceTop)
+			none := state(nil)
+			if got := watcher.ExpectBlockUpdate(); got.State != none {
+				t.Errorf("first state = %d, want %d (no connections)", got.State, none)
+			}
+
+			actor.PlaceBlock(6, 63, 5, protocol.FaceTop)
+			west := state(map[string]string{"west": "true"})
+			east := state(map[string]string{"east": "true"})
+
+			got := watcher.ExpectBlockUpdate()
+			if got.State != west {
+				t.Errorf("second state = %d, want %d (west=true)", got.State, west)
+			}
+			if got.X != 6 || got.Y != 64 || got.Z != 5 {
+				t.Errorf("second at (%d,%d,%d), want (6,64,5)", got.X, got.Y, got.Z)
+			}
+			got = watcher.ExpectBlockUpdate()
+			if got.State != east {
+				t.Errorf("first reconnected state = %d, want %d (east=true)", got.State, east)
+			}
+			if got.X != 5 || got.Y != 64 || got.Z != 5 {
+				t.Errorf("first reconnect at (%d,%d,%d), want (5,64,5)", got.X, got.Y, got.Z)
+			}
+
+			if got := srv.BlockAt(5, 64, 5); got != east {
+				t.Errorf("world at (5,64,5) = %d, want %d", got, east)
+			}
+			if got := srv.BlockAt(6, 64, 5); got != west {
+				t.Errorf("world at (6,64,5) = %d, want %d", got, west)
+			}
+
+			actor.Conn.Close()
+			watcher.ExpectPlayerRemoved(entityID, "Actor")
+		})
+	}
+}
+
+func TestBlockChangeReachesEveryone(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name       string
+		stone      bool
+		x, y, z    int32
+		wantBefore uint16
+		wantAfter  uint16
+	}{
+		{"break", false, 0, 63, 0, 1, 0},
+		{"place", true, 5, 64, 0, 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, connect := servertest.Start(t, servertest.BlockTestConfig())
+			watcher := connect().Join("Watcher")
+			actor := connect().Join("Actor")
+			entityID := watcher.ExpectPlayerAdded("Actor")
+			watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
+
+			if tc.stone {
+				stone, _ := registry.ItemID("minecraft:stone")
+				actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: stone, Count: 1})
+				watcher.ExpectEquipment(entityID)
+			}
+
+			if got := srv.BlockAt(tc.x, tc.y, tc.z); got != tc.wantBefore {
+				t.Fatalf("block before = %d, want %d", got, tc.wantBefore)
+			}
+			if tc.stone {
+				actor.PlaceBlock(tc.x, tc.y-1, tc.z, protocol.FaceTop)
+			} else {
+				actor.BreakBlock(tc.x, tc.y, tc.z)
+			}
+
+			got := watcher.ExpectBlockUpdate()
+			if got.X != tc.x || got.Y != tc.y || got.Z != tc.z {
+				t.Errorf("block update at (%d, %d, %d), want (%d, %d, %d)", got.X, got.Y, got.Z, tc.x, tc.y, tc.z)
+			}
+			if got.State != tc.wantAfter {
+				t.Errorf("block state after = %d, want %d", got.State, tc.wantAfter)
+			}
+			if seq := actor.ExpectBlockAck(); seq != 1 {
+				t.Errorf("block ack sequence = %d, want 1", seq)
+			}
+			if got := srv.BlockAt(tc.x, tc.y, tc.z); got != tc.wantAfter {
+				t.Errorf("block after = %d, want %d", got, tc.wantAfter)
+			}
+
+			actor.Conn.Close()
+			watcher.ExpectPlayerRemoved(entityID, "Actor")
+		})
+	}
+}
+
+func TestPlacingOnAnOccupiedSpotIsRejected(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		reach   bool
+		x, y, z int32
+		want    uint16
+	}{
+		{"player", false, 0, 63, 0, 0},
+		{"stone", true, 5, 63, 5, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, connect := servertest.Start(t, servertest.BlockTestConfig())
+			watcher := connect().Join("Watcher")
+			actor := connect().Join("Actor")
+			entityID := watcher.ExpectPlayerAdded("Actor")
+			watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
+
+			if tc.reach {
+				actor.MoveToGround(4.5, 64, 4.5, true)
+				actor.Settle()
+			}
+
+			stone, _ := registry.ItemID("minecraft:stone")
+			actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: stone, Count: 1})
+			watcher.ExpectEquipment(entityID)
+
+			if tc.reach {
+				actor.PlaceBlock(tc.x, tc.y, tc.z, protocol.FaceTop)
+				if got := watcher.ExpectBlockUpdate(); got.State != 1 {
+					t.Errorf("first stone state = %d, want 1", got.State)
+				}
+				actor.ExpectBlockChange()
+			}
+
+			actor.PlaceBlock(tc.x, tc.y, tc.z, protocol.FaceTop)
+			if seq := actor.ExpectBlockAck(); seq != 1 {
+				t.Errorf("rejected place ack = %d, want 1", seq)
+			}
+			if got := srv.BlockAt(tc.x, tc.y+1, tc.z); got != tc.want {
+				t.Errorf("world block = %d, want %d", got, tc.want)
+			}
+
+			watcher.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(1) })
+			watcher.ExpectPlay(protocol.IDPlayPingResponse)
+
+			actor.Conn.Close()
+			watcher.ExpectPlayerRemoved(entityID, "Actor")
+		})
 	}
 }

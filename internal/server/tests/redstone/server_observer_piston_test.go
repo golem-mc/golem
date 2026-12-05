@@ -40,66 +40,49 @@ func followMovedObserverPulse(t *testing.T, srv *server.Server, observerX, obser
 	return pulseTicks, sawPulse, lampOn, lampOff
 }
 
-// TestPushedObserverPulsesAtItsNewPosition pushes an observer one cell east
-// with a piston and watches the pulse at the position it lands on: the
-// observer runs powered for two game ticks and the dust behind its output
-// lights and takes the lamp with it. The observer watches north, so the face
-// it sees never changes during the move.
-func TestPushedObserverPulsesAtItsNewPosition(t *testing.T) {
+func TestMovedObserverPulsesAtItsNewPosition(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.AttachActor(t)
-	srv.StopTick()
-
-	// The piston pushing east and the observer in front of it; the dust and
-	// lamp sit behind the observer's output at the cell the push lands it
-	// on: the observer's new cell is 7, its output south one further.
-	servertest.Setblock(t, c, 5, 64, 5, "piston[facing=east]")
-	servertest.Setblock(t, c, 6, 64, 5, "observer[facing=north]")
-	servertest.Setblock(t, c, 7, 64, 6, "redstone_wire[north=side]")
-	servertest.Setblock(t, c, 7, 64, 7, "redstone_lamp")
-	// The power beside the piston queues the extend for the next tick.
-	servertest.Setblock(t, c, 5, 64, 6, "redstone_block")
-
-	pulseTicks, sawPulse, lampOn, lampOff := followMovedObserverPulse(t, srv, 7, 5, 7, 7)
-	if !sawPulse {
-		t.Fatal("the pushed observer never reached its new position")
+	type place struct {
+		x, y, z int32
+		block   string
 	}
-	if pulseTicks != 2 {
-		t.Errorf("the pushed observer was powered for %d ticks, want the two-tick pulse", pulseTicks)
-	}
-	if !lampOn || !lampOff {
-		t.Errorf("the lamp behind the output lit=%v dark=%v, want it to light and go dark again", lampOn, lampOff)
-	}
-}
-
-// TestPulledObserverPulsesAtItsNewPosition pulls an observer one cell back
-// with a sticky piston and watches the same pulse: an extended sticky piston
-// left unpowered retracts, carrying the observer back onto the dust behind
-// its output. The observer watches north again, so nothing it watches moves.
-func TestPulledObserverPulsesAtItsNewPosition(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.AttachActor(t)
-	srv.StopTick()
-
-	// The sticky piston extended with its head out, the observer on the
-	// head's far side, and the dust and lamp behind the observer's output
-	// at the cell the pull brings it home to: the observer's new cell is 6,
-	// its output south one further. Placing the extended piston unpowered
-	// queues its own retraction, which is the pull under test.
-	servertest.Setblock(t, c, 5, 64, 5, "sticky_piston[facing=east,extended=true]")
-	servertest.Setblock(t, c, 6, 64, 5, "piston_head[facing=east,type=sticky]")
-	servertest.Setblock(t, c, 7, 64, 5, "observer[facing=north]")
-	servertest.Setblock(t, c, 6, 64, 6, "redstone_wire[north=side]")
-	servertest.Setblock(t, c, 6, 64, 7, "redstone_lamp")
-
-	pulseTicks, sawPulse, lampOn, lampOff := followMovedObserverPulse(t, srv, 6, 5, 6, 7)
-	if !sawPulse {
-		t.Fatal("the pulled observer never reached its new position")
-	}
-	if pulseTicks != 2 {
-		t.Errorf("the pulled observer was powered for %d ticks, want the two-tick pulse", pulseTicks)
-	}
-	if !lampOn || !lampOff {
-		t.Errorf("the lamp behind the output lit=%v dark=%v, want it to light and go dark again", lampOn, lampOff)
+	for _, tc := range []struct {
+		name   string
+		places []place
+		x      int32
+	}{
+		{"pushed", []place{
+			{5, 64, 5, "piston[facing=east]"},
+			{6, 64, 5, "observer[facing=north]"},
+			{7, 64, 6, "redstone_wire[north=side]"},
+			{7, 64, 7, "redstone_lamp"},
+			{5, 64, 6, "redstone_block"},
+		}, 7},
+		{"pulled", []place{
+			{5, 64, 5, "sticky_piston[facing=east,extended=true]"},
+			{6, 64, 5, "piston_head[facing=east,type=sticky]"},
+			{7, 64, 5, "observer[facing=north]"},
+			{6, 64, 6, "redstone_wire[north=side]"},
+			{6, 64, 7, "redstone_lamp"},
+		}, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.AttachActor(t)
+			srv.StopTick()
+			for _, p := range tc.places {
+				servertest.Setblock(t, c, p.x, p.y, p.z, p.block)
+			}
+			pulseTicks, sawPulse, lampOn, lampOff := followMovedObserverPulse(t, srv, tc.x, 5, tc.x, 7)
+			if !sawPulse {
+				t.Fatal("the observer never reached its new position")
+			}
+			if pulseTicks != 2 {
+				t.Errorf("the observer was powered for %d ticks, want the two-tick pulse", pulseTicks)
+			}
+			if !lampOn || !lampOff {
+				t.Errorf("the lamp behind the output lit=%v dark=%v, want it to light and go dark again", lampOn, lampOff)
+			}
+		})
 	}
 }

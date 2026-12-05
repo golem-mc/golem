@@ -14,64 +14,49 @@ import (
 // slot that is occupied leaves the click doing nothing.
 // vanilla: AbstractContainerMenu.doClick SWAP
 
-// TestANumberKeyOnTheCraftingResultCraftsIntoAnEmptyHotbarSlot puts a log in
-// the player's 2x2 and presses 1 on the result: the planks land in the first
-// hotbar slot, the log is spent, and the cursor stays empty.
-func TestANumberKeyOnTheCraftingResultCraftsIntoAnEmptyHotbarSlot(t *testing.T) {
+func TestSwapKeyOnTheCraftingResult(t *testing.T) {
 	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-
-	srv.GiveSlot("Testificate", 9, servertest.ItemStack(t, "minecraft:oak_log", 1))
-	w.Drain()
-	w.PutInGrid(9, 1)
-
-	w.Click(0, 0, protocol.ClickModeSwap)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{
-		0:  {},
-		1:  {},
-		36: servertest.ItemStack(t, "minecraft:oak_planks", 4),
-	}, protocol.ItemStack{})
-	if got := srv.InventorySlot("Testificate", player.HotbarSlot); !got.Equal(servertest.ItemStack(t, "minecraft:oak_planks", 4)) {
-		t.Errorf("hotbar slot 1 = %+v, want four planks", got)
+	type slot struct {
+		index int
+		stack protocol.ItemStack
 	}
-}
-
-// TestFOnTheCraftingResultCraftsIntoTheOffHand is the same with the off-hand
-// swap key.
-func TestFOnTheCraftingResultCraftsIntoTheOffHand(t *testing.T) {
-	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-
-	srv.GiveSlot("Testificate", 9, servertest.ItemStack(t, "minecraft:oak_log", 1))
-	w.Drain()
-	w.PutInGrid(9, 1)
-
-	w.Click(0, 40, protocol.ClickModeSwap)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{
-		0:  {},
-		1:  {},
-		45: servertest.ItemStack(t, "minecraft:oak_planks", 4),
-	}, protocol.ItemStack{})
-}
-
-// TestANumberKeyOnTheCraftingResultNeedsAnEmptySlot leaves the grid alone
-// when the hotbar slot already holds something.
-func TestANumberKeyOnTheCraftingResultNeedsAnEmptySlot(t *testing.T) {
-	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-
-	srv.GiveSlot("Testificate", 9, servertest.ItemStack(t, "minecraft:oak_log", 1))
-	srv.GiveSlot("Testificate", player.HotbarSlot, servertest.ItemStack(t, "minecraft:dirt", 1))
-	w.Drain()
-	w.PutInGrid(9, 1)
-
-	w.Click(0, 0, protocol.ClickModeSwap)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{}, protocol.ItemStack{})
-	if got := srv.InventorySlot("Testificate", 1); !got.Equal(servertest.ItemStack(t, "minecraft:oak_log", 1)) {
-		t.Errorf("grid cell 1 = %+v, want the log kept", got)
+	planks := servertest.ItemStack(t, "minecraft:oak_planks", 4)
+	log := servertest.ItemStack(t, "minecraft:oak_log", 1)
+	dirt := servertest.ItemStack(t, "minecraft:dirt", 1)
+	tests := []struct {
+		name      string
+		hotbar    protocol.ItemStack
+		button    int8
+		want      map[int16]protocol.ItemStack
+		inventory []slot
+	}{
+		{"number key into an empty hotbar slot", protocol.ItemStack{}, 0,
+			map[int16]protocol.ItemStack{0: {}, 1: {}, 36: planks}, []slot{{player.HotbarSlot, planks}}},
+		{"F into the off-hand", protocol.ItemStack{}, 40,
+			map[int16]protocol.ItemStack{0: {}, 1: {}, 45: planks}, nil},
+		{"number key needs an empty slot", dirt, 0,
+			map[int16]protocol.ItemStack{}, []slot{{1, log}, {player.HotbarSlot, dirt}}},
 	}
-	if got := srv.InventorySlot("Testificate", player.HotbarSlot); !got.Equal(servertest.ItemStack(t, "minecraft:dirt", 1)) {
-		t.Errorf("hotbar slot 1 = %+v, want the dirt untouched", got)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
+
+			srv.GiveSlot("Testificate", 9, log)
+			if !tc.hotbar.Empty() {
+				srv.GiveSlot("Testificate", player.HotbarSlot, tc.hotbar)
+			}
+			w.Drain()
+			w.PutInGrid(9, 1)
+
+			w.Click(0, tc.button, protocol.ClickModeSwap)
+			w.ExpectClickResult(tc.want, protocol.ItemStack{})
+			for _, s := range tc.inventory {
+				if got := srv.InventorySlot("Testificate", s.index); !got.Equal(s.stack) {
+					t.Errorf("inventory slot %d = %+v, want %+v", s.index, got, s.stack)
+				}
+			}
+		})
 	}
 }
 

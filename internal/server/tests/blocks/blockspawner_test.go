@@ -96,78 +96,64 @@ func TestABlazeSpawnerSpawnsBesideLava(t *testing.T) {
 	t.Fatal("no blaze appeared at block light 10 in the Nether")
 }
 
-// vanilla: BaseSpawner.serverTick
-func TestSpawnerCapIgnoresFarMobs(t *testing.T) {
+func TestANearbyMobBlocksASpawnerOnlyWhileItCounts(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Spawnwatcher")
-	servertest.HoldTicks(t, srv)
-	srv.SetDifficulty(2)
-	srv.RunLine("time set midnight")
-	srv.RunLine("gamerule max_entity_cramming 0")
-	srv.RunLine("fill 0 64 -2 8 68 6 air")
-	srv.RunLine("fill 0 63 -2 8 63 6 stone")
-	srv.RunLine(`summon minecraft:zombie 5.5 64 2.5 {NoAI:1b,Tags:["beside"]}`)
+	spawner := func(at string, count, maxNearby, spawnRange int) string {
+		return fmt.Sprintf(`setblock %s spawner{Delay:0s,MinSpawnDelay:1s,MaxSpawnDelay:2s,SpawnCount:%ds,MaxNearbyEntities:%ds,SpawnRange:%ds,SpawnData:{entity:{id:"minecraft:zombie",NoAI:1b},custom_spawn_rules:{block_light_limit:[0,15],sky_light_limit:[0,15]}}}`, at, count, maxNearby, spawnRange)
+	}
+	farZombies := []string{"gamerule max_entity_cramming 0", "fill 0 64 -2 8 68 6 air", "fill 0 63 -2 8 63 6 stone", `summon minecraft:zombie 5.5 64 2.5 {NoAI:1b,Tags:["beside"]}`}
 	for i := range 50 {
-		srv.RunLine(fmt.Sprintf(`summon minecraft:zombie %d.5 64 %d.5 {NoAI:1b,Tags:["far"]}`, 44+i%10, 2+i/10))
+		farZombies = append(farZombies, fmt.Sprintf(`summon minecraft:zombie %d.5 64 %d.5 {NoAI:1b,Tags:["far"]}`, 44+i%10, 2+i/10))
 	}
-	srv.RunLine(`setblock 4 64 2 spawner{Delay:0s,MinSpawnDelay:1s,MaxSpawnDelay:2s,SpawnCount:1s,MaxNearbyEntities:1s,SpawnRange:4s,SpawnData:{entity:{id:"minecraft:zombie",NoAI:1b},custom_spawn_rules:{block_light_limit:[0,15],sky_light_limit:[0,15]}}}`)
-
-	countZombies := func() int {
-		n := 0
-		for _, m := range srv.Mobs() {
-			if m.Kind == "minecraft:zombie" {
-				n++
+	for _, tc := range []struct {
+		name         string
+		setup        []string
+		blockedTicks int
+		wantBlocked  int
+		killTag      string
+		freeTicks    int
+		wantAbove    int
+	}{
+		{"far mobs are ignored by the cap", append(farZombies, spawner("4 64 2", 1, 1, 4)), 100, 51, "beside", 30, 50},
+		{"a mob on the edge blocks the spawn", []string{
+			"fill 1 62 3 8 67 10 stone", "fill 5 64 5 7 66 7 air",
+			`summon minecraft:ravager 6.0 64 6.5 {NoAI:1b,Tags:["blocker"]}`,
+			spawner("4 64 6", 16, 10, 2)}, 40, 0, "blocker", 50, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Spawnwatcher")
+			servertest.HoldTicks(t, srv)
+			srv.SetDifficulty(2)
+			srv.RunLine("time set midnight")
+			for _, line := range tc.setup {
+				srv.RunLine(line)
 			}
-		}
-		return n
-	}
-	if got := countZombies(); got != 51 {
-		t.Fatalf("initial zombie count = %d, want 51", got)
-	}
-	servertest.RunTicks(t, srv, 100)
-	if got := countZombies(); got != 51 {
-		t.Fatalf("zombie count after 100 ticks with beside mob = %d, want 51", got)
-	}
-	srv.RunLine("kill @e[tag=beside]")
-	// 20 ticks for the beside corpse's death animation, plus the next spawn round.
-	servertest.RunTicks(t, srv, 30)
-	if got := countZombies(); got <= 50 {
-		t.Fatalf("zombie count after killing beside mob = %d, want > 50", got)
-	}
-	c.Disconnect()
-}
 
-// vanilla: BaseSpawner.serverTick, Mob.checkSpawnObstruction
-func TestSpawnerEdgeMobBlocksSpawn(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Spawnwatcher")
-	servertest.HoldTicks(t, srv)
-	srv.SetDifficulty(2)
-	srv.RunLine("time set midnight")
-	srv.RunLine("fill 1 62 3 8 67 10 stone")
-	srv.RunLine("fill 5 64 5 7 66 7 air")
-	srv.RunLine(`summon minecraft:ravager 6.0 64 6.5 {NoAI:1b,Tags:["blocker"]}`)
-	srv.RunLine(`setblock 4 64 6 spawner{Delay:0s,MinSpawnDelay:1s,MaxSpawnDelay:2s,SpawnCount:16s,MaxNearbyEntities:10s,SpawnRange:2s,SpawnData:{entity:{id:"minecraft:zombie",NoAI:1b},custom_spawn_rules:{block_light_limit:[0,15],sky_light_limit:[0,15]}}}`)
-
-	countZombies := func() int {
-		n := 0
-		for _, m := range srv.Mobs() {
-			if m.Kind == "minecraft:zombie" {
-				n++
+			countZombies := func() int {
+				n := 0
+				for _, m := range srv.Mobs() {
+					if m.Kind == "minecraft:zombie" {
+						n++
+					}
+				}
+				return n
 			}
-		}
-		return n
+			if got := countZombies(); got != tc.wantBlocked {
+				t.Fatalf("initial zombie count = %d, want %d", got, tc.wantBlocked)
+			}
+			servertest.RunTicks(t, srv, tc.blockedTicks)
+			if got := countZombies(); got != tc.wantBlocked {
+				t.Fatalf("zombie count while blocked = %d, want %d", got, tc.wantBlocked)
+			}
+			srv.RunLine("kill @e[tag=" + tc.killTag + "]")
+			servertest.RunTicks(t, srv, tc.freeTicks)
+			if got := countZombies(); got <= tc.wantAbove {
+				t.Fatalf("zombie count after removing the blocker = %d, want > %d", got, tc.wantAbove)
+			}
+			c.Disconnect()
+		})
 	}
-	servertest.RunTicks(t, srv, 40)
-	if got := countZombies(); got != 0 {
-		t.Fatalf("zombie count with edge blocker = %d, want 0", got)
-	}
-	srv.RunLine("kill @e[tag=blocker]")
-	servertest.RunTicks(t, srv, 50)
-	if got := countZombies(); got == 0 {
-		t.Fatal("no zombie spawned after removing edge blocker")
-	}
-	c.Disconnect()
 }
 
 // entityPlaceLog records the entity_place events a server posts.

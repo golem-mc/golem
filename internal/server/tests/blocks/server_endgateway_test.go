@@ -50,42 +50,33 @@ func gatewayBeams(t *testing.T, c *servertest.Client, x, z int32) (beams int, te
 	return beams, teleported
 }
 
-// TestEndGatewayTeleportsToExactExit checks a player in a gateway whose
-// block entity names an exact exit: the beam event, then a teleport to the
-// bottom centre of that block keeping velocity and facing.
-// vanilla: EndGatewayBlock.entityInside, getPortalDestination
-func TestEndGatewayTeleportsToExactExit(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gate")
-	stepIntoGateway(t, srv, c, 3, 3, func() {
-		srv.SetLoadedBlock(20, 120, 20, servertest.BlockState(t, "minecraft:stone"))
-		srv.SetEndGatewayExit(3, gatewayY, 3, 20, 120, 20, true)
-	})
+func TestEndGatewayTeleportsToItsExit(t *testing.T) {
+	for _, tc := range []struct {
+		name                string
+		stone               [][3]int32
+		exit                [3]int32
+		exact               bool
+		wantX, wantY, wantZ float64
+	}{
+		{"exact exit", [][3]int32{{20, 120, 20}}, [3]int32{20, 120, 20}, true, 20.5, 120, 20.5},
+		{"tallest block beside an inexact exit", [][3]int32{{23, 200, 17}, {18, 150, 22}}, [3]int32{20, 75, 20}, false, 23.5, 201, 17.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gate")
+			stepIntoGateway(t, srv, c, 3, 3, func() {
+				for _, p := range tc.stone {
+					srv.SetLoadedBlock(p[0], p[1], p[2], servertest.BlockState(t, "minecraft:stone"))
+				}
+				srv.SetEndGatewayExit(3, gatewayY, 3, tc.exit[0], tc.exit[1], tc.exit[2], tc.exact)
+			})
 
-	srv.TickPortals()
-	got := servertest.ReadSyncPosition(t, c.AwaitPlay(protocol.IDPlaySyncPosition))
-	if got.X != 20.5 || got.Y != 120 || got.Z != 20.5 {
-		t.Errorf("landed at (%v, %v, %v), want the exit's bottom centre (20.5, 120, 20.5)", got.X, got.Y, got.Z)
-	}
-}
-
-// TestEndGatewayLandsOnTheTallestBlockBesideAnInexactExit checks the search
-// around an exit that is not exact: the cell above the tallest full block
-// within 5 columns of two above the exit.
-// vanilla: TheEndGatewayBlockEntity.findExitPosition
-func TestEndGatewayLandsOnTheTallestBlockBesideAnInexactExit(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gate")
-	stepIntoGateway(t, srv, c, 3, 3, func() {
-		srv.SetLoadedBlock(23, 200, 17, servertest.BlockState(t, "minecraft:stone"))
-		srv.SetLoadedBlock(18, 150, 22, servertest.BlockState(t, "minecraft:stone"))
-		srv.SetEndGatewayExit(3, gatewayY, 3, 20, 75, 20, false)
-	})
-
-	srv.TickPortals()
-	got := servertest.ReadSyncPosition(t, c.AwaitPlay(protocol.IDPlaySyncPosition))
-	if got.X != 23.5 || got.Y != 201 || got.Z != 17.5 {
-		t.Errorf("landed at (%v, %v, %v), want above the tallest block (23.5, 201, 17.5)", got.X, got.Y, got.Z)
+			srv.TickPortals()
+			got := servertest.ReadSyncPosition(t, c.AwaitPlay(protocol.IDPlaySyncPosition))
+			if got.X != tc.wantX || got.Y != tc.wantY || got.Z != tc.wantZ {
+				t.Errorf("landed at (%v, %v, %v), want (%v, %v, %v)", got.X, got.Y, got.Z, tc.wantX, tc.wantY, tc.wantZ)
+			}
+		})
 	}
 }
 

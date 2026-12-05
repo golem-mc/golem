@@ -113,31 +113,6 @@ func TestClickingAConnectedCrossLeavesTheWireAlone(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 2, 65, 0, "minecraft:stone", nil)
 }
 
-// TestASlopedLinePowersAndSheds feeds a wire at the foot of a step from a
-// redstone block, through the step onto a crest wire and a lamp, then
-// removes the source: every wire in the slope must come back to zero.
-func TestASlopedLinePowersAndSheds(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.AttachActor(t)
-
-	servertest.Setblock(t, c, 6, 64, 5, "stone")
-	servertest.Setblock(t, c, 7, 65, 5, "redstone_lamp")
-	servertest.Setblock(t, c, 6, 65, 5, "redstone_wire[west=side,east=side]")
-	servertest.Setblock(t, c, 5, 64, 5, "redstone_wire[east=up]")
-	servertest.Setblock(t, c, 4, 64, 5, "redstone_block")
-	c.Settle()
-
-	servertest.ExpectBlockNamed(t, srv, 6, 65, 5, "minecraft:redstone_wire", map[string]string{"power": "14"})
-	servertest.ExpectBlockNamed(t, srv, 7, 65, 5, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
-
-	servertest.Setblock(t, c, 4, 64, 5, "air")
-	c.PumpTicks(srv, 8, func(int32, []byte) bool { return false })
-
-	servertest.ExpectBlockNamed(t, srv, 5, 64, 5, "minecraft:redstone_wire", map[string]string{"power": "0"})
-	servertest.ExpectBlockNamed(t, srv, 6, 65, 5, "minecraft:redstone_wire", map[string]string{"power": "0"})
-	servertest.ExpectBlockNamed(t, srv, 7, 65, 5, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
-}
-
 func wireSides(t *testing.T, srv interface{ BlockAt(x, y, z int32) uint16 }, x, y, z int32) string {
 	t.Helper()
 	name, props := servertest.StateProps(srv.BlockAt(x, y, z))

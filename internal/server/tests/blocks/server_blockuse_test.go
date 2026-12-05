@@ -60,29 +60,44 @@ func TestACakeIsEatenSliceBySlice(t *testing.T) {
 	}
 }
 
-// TestAFlowerPotTakesAndGivesBackAPlant. vanilla: FlowerPotBlock
-func TestAFlowerPotTakesAndGivesBackAPlant(t *testing.T) {
-	t.Parallel()
-	srv, actor, _ := servertest.ToolScene(t, "minecraft:poppy")
-	poppy := servertest.ItemIDOrDie(t, "minecraft:poppy")
+func TestACauldronOrPotTakesAndGivesBack(t *testing.T) {
+	for _, tc := range []struct {
+		name, held, empty, filled string
+		filledProps               string
+		handAfterFill             string
+	}{
+		{"flower pot", "minecraft:poppy", "minecraft:flower_pot", "minecraft:potted_poppy", "", ""},
+		{"cauldron", "minecraft:water_bucket", "minecraft:cauldron", "minecraft:water_cauldron", "level=3", "minecraft:bucket"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, actor, _ := servertest.ToolScene(t, tc.held)
+			emptyState := registry.BlockStates[tc.empty]
+			filledState := servertest.BlockStateWith(t, tc.filled, tc.filledProps)
 
-	srv.SetBlock(3, 64, 0, registry.BlockStates["minecraft:flower_pot"])
-	actor.UseBlock(3, 64, 0)
-	actor.Settle()
-	if got, want := srv.BlockAt(3, 64, 0), registry.MustState("minecraft:potted_poppy", nil); got != want {
-		t.Fatalf("the pot after a poppy = %d, want %d (potted poppy)", got, want)
-	}
-	if got := srv.InventorySlot("Actor", player.HotbarSlot); !got.Empty() {
-		t.Errorf("the hand after potting = %+v, want empty", got)
-	}
+			srv.SetBlock(3, 64, 0, emptyState)
+			actor.UseBlock(3, 64, 0)
+			actor.Settle()
+			if got := srv.BlockAt(3, 64, 0); got != filledState {
+				t.Fatalf("the block after using %s = %d, want %d (%s)", tc.held, got, filledState, tc.filled)
+			}
+			hand := srv.InventorySlot("Actor", player.HotbarSlot)
+			if tc.handAfterFill == "" && !hand.Empty() || tc.handAfterFill != "" && hand.ItemID != servertest.ItemIDOrDie(t, tc.handAfterFill) {
+				t.Errorf("the hand after filling = %+v, want %q", hand, tc.handAfterFill)
+			}
+			if got := srv.BlockAt(3, 65, 0); got != 0 {
+				t.Errorf("above the block = %d, want air", got)
+			}
 
-	actor.UseBlock(3, 64, 0)
-	actor.Settle()
-	if got, want := srv.BlockAt(3, 64, 0), registry.BlockStates["minecraft:flower_pot"]; got != want {
-		t.Errorf("the pot after an empty hand = %d, want %d (empty pot)", got, want)
-	}
-	if got := srv.InventorySlot("Actor", player.HotbarSlot); got.ItemID != poppy || got.Count != 1 {
-		t.Errorf("the hand after unpotting = %+v, want the poppy back", got)
+			actor.UseBlock(3, 64, 0)
+			actor.Settle()
+			if got := srv.BlockAt(3, 64, 0); got != emptyState {
+				t.Errorf("the block after the second use = %d, want %d (%s)", got, emptyState, tc.empty)
+			}
+			if got := srv.InventorySlot("Actor", player.HotbarSlot); got.ItemID != servertest.ItemIDOrDie(t, tc.held) {
+				t.Errorf("the hand after emptying = %+v, want %s back", got, tc.held)
+			}
+		})
 	}
 }
 
@@ -128,34 +143,6 @@ func TestAComposterFillsAndGivesBoneMeal(t *testing.T) {
 	}
 	if meal != 1 {
 		t.Errorf("the composter gave %d bone meal, want 1", meal)
-	}
-}
-
-// TestBucketsFillAndEmptyACauldron. vanilla: CauldronInteractions
-func TestBucketsFillAndEmptyACauldron(t *testing.T) {
-	t.Parallel()
-	srv, actor, _ := servertest.ToolScene(t, "minecraft:water_bucket")
-
-	srv.SetBlock(3, 64, 0, registry.BlockStates["minecraft:cauldron"])
-	actor.UseBlock(3, 64, 0)
-	actor.Settle()
-	if got, want := srv.BlockAt(3, 64, 0), servertest.BlockStateWith(t, "minecraft:water_cauldron", "level=3"); got != want {
-		t.Fatalf("the cauldron after a water bucket = %d, want %d (full water)", got, want)
-	}
-	if got := srv.InventorySlot("Actor", player.HotbarSlot); got.ItemID != servertest.ItemIDOrDie(t, "minecraft:bucket") {
-		t.Errorf("the hand after pouring = %+v, want an empty bucket", got)
-	}
-	if got := srv.BlockAt(3, 65, 0); got != 0 {
-		t.Errorf("above the cauldron = %d, want air (the water went in, not on top)", got)
-	}
-
-	actor.UseBlock(3, 64, 0)
-	actor.Settle()
-	if got := srv.BlockAt(3, 64, 0); got != registry.BlockStates["minecraft:cauldron"] {
-		t.Errorf("the cauldron after an empty bucket = %d, want empty", got)
-	}
-	if got := srv.InventorySlot("Actor", player.HotbarSlot); got.ItemID != servertest.ItemIDOrDie(t, "minecraft:water_bucket") {
-		t.Errorf("the hand after filling = %+v, want a water bucket", got)
 	}
 }
 

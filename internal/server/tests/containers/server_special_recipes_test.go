@@ -21,68 +21,47 @@ func patternedBanner(t *testing.T, name string, count int32) protocol.ItemStack 
 	return banner
 }
 
-// TestABannerBesideAShieldDecoratesIt crafts in the player's 2x2: the
-// shield comes out carrying the banner's layers and its colour as base,
-// and both ingredients are spent.
-func TestABannerBesideAShieldDecoratesIt(t *testing.T) {
-	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-
-	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:shield", 1))
-	w.SetCreativeSlot(37, patternedBanner(t, "minecraft:blue_banner", 1))
-	w.PutInGrid(36, 1)
-	w.PutInGrid(37, 2)
-
-	want := servertest.ItemStack(t, "minecraft:shield", 1)
-	want.SetBannerPatterns([]protocol.BannerPatternLayer{{Pattern: 3, Dye: 14}, {Pattern: 5, Dye: 2}})
-	want.SetBaseColor(11)
-	w.Click(0, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{0: {}, 1: {}, 2: {}}, want)
-	if got := srv.InventorySlot("Testificate", 1); !got.Empty() {
-		t.Errorf("shield cell = %+v, want spent", got)
-	}
-}
-
-// TestAPatternedBannerCopiesOntoABlankOne gives the patterned banner back
-// in its cell, the blank one spent, and the copy on the cursor.
-func TestAPatternedBannerCopiesOntoABlankOne(t *testing.T) {
-	t.Parallel()
-	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-
-	source := patternedBanner(t, "minecraft:blue_banner", 1)
-	w.SetCreativeSlot(36, source)
-	w.SetCreativeSlot(37, servertest.ItemStack(t, "minecraft:blue_banner", 1))
-	w.PutInGrid(36, 1)
-	w.PutInGrid(37, 2)
-
-	w.Click(0, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{0: {}, 1: source, 2: {}}, source)
-}
-
-// RepairItemRecipe: two worn tools of one kind craft into one.
-// vanilla: RepairItemRecipe
-
 func damagedTool(t *testing.T, name string, damage int32) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, name, 1)
 	stack.Damage = damage
 	return stack
 }
-
-// TestTwoDamagedPickaxesCraftIntoOne adds both remainders and 5% of the
-// maximum: an iron pickaxe holds 250, so 50+50+12 remain.
-func TestTwoDamagedPickaxesCraftIntoOne(t *testing.T) {
+func TestSpecialRecipesCraftFromTheGrid(t *testing.T) {
 	t.Parallel()
-	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
+	box := servertest.ItemStack(t, "minecraft:shulker_box", 1)
+	box.Container = []protocol.ItemStack{servertest.ItemStack(t, "minecraft:diamond", 3)}
+	redBox := box
+	redBox.ItemID = servertest.ItemStack(t, "minecraft:red_shulker_box", 1).ItemID
+	shield := servertest.ItemStack(t, "minecraft:shield", 1)
+	shield.SetBannerPatterns([]protocol.BannerPatternLayer{{Pattern: 3, Dye: 14}, {Pattern: 5, Dye: 2}})
+	shield.SetBaseColor(11)
+	source := patternedBanner(t, "minecraft:blue_banner", 1)
 
-	w.SetCreativeSlot(36, damagedTool(t, "minecraft:iron_pickaxe", 200))
-	w.SetCreativeSlot(37, damagedTool(t, "minecraft:iron_pickaxe", 200))
-	w.PutInGrid(36, 1)
-	w.PutInGrid(37, 2)
+	tests := []struct {
+		name        string
+		a, b        protocol.ItemStack
+		cell1, want protocol.ItemStack
+	}{
+		{"banner beside shield", servertest.ItemStack(t, "minecraft:shield", 1), patternedBanner(t, "minecraft:blue_banner", 1), protocol.ItemStack{}, shield},
+		{"patterned banner onto blank", source, servertest.ItemStack(t, "minecraft:blue_banner", 1), source, source},
+		{"dye on shulker box", box, servertest.ItemStack(t, "minecraft:red_dye", 1), protocol.ItemStack{}, redBox},
+		{"dye on leather armour", servertest.ItemStack(t, "minecraft:leather_helmet", 1), servertest.ItemStack(t, "minecraft:red_dye", 1), protocol.ItemStack{}, dyedStack(t, "minecraft:leather_helmet", 0xB02E26)},
+		{"two damaged pickaxes", damagedTool(t, "minecraft:iron_pickaxe", 200), damagedTool(t, "minecraft:iron_pickaxe", 200), protocol.ItemStack{}, damagedTool(t, "minecraft:iron_pickaxe", 138)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
+			w.SetCreativeSlot(36, tc.a)
+			w.SetCreativeSlot(37, tc.b)
+			w.PutInGrid(36, 1)
+			w.PutInGrid(37, 2)
 
-	w.Click(0, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{0: {}, 1: {}, 2: {}}, damagedTool(t, "minecraft:iron_pickaxe", 138))
-	if got := srv.InventorySlot("Testificate", 1); !got.Empty() {
-		t.Errorf("first pickaxe cell = %+v, want spent", got)
+			w.Click(0, 0, protocol.ClickModePickup)
+			w.ExpectClickResult(map[int16]protocol.ItemStack{0: {}, 1: tc.cell1, 2: {}}, tc.want)
+			if got := srv.InventorySlot("Testificate", 1); tc.cell1.Empty() && !got.Empty() {
+				t.Errorf("first cell = %+v, want spent", got)
+			}
+		})
 	}
 }

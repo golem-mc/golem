@@ -170,12 +170,7 @@ func TestBreakingAPressedButtonReleasesTheBlockItHangsOn(t *testing.T) {
 	})
 }
 
-// TestPoweringATorchsBaseTurnsOffTheLampAbove lights a lamp on a block a
-// torch stands under, then powers the torch's base with a wall lever: the
-// torch goes dark two ticks later and the lamp must go with it, which needs
-// the torch's state change to wake the neighbours of its neighbours.
-// vanilla: RedstoneTorchBlock.tick/notifyNeighbors.
-func TestPoweringATorchsBaseTurnsOffTheLampAbove(t *testing.T) {
+func TestPoweredLinesShedTheirPower(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
 
@@ -185,8 +180,15 @@ func TestPoweringATorchsBaseTurnsOffTheLampAbove(t *testing.T) {
 	servertest.Setblock(t, c, 3, 67, 0, "redstone_lamp")
 	servertest.Setblock(t, c, 3, 68, 0, "stone")
 	servertest.Setblock(t, c, 2, 64, 0, "lever[face=wall,facing=west]")
+	servertest.Setblock(t, c, 6, 64, 5, "stone")
+	servertest.Setblock(t, c, 7, 65, 5, "redstone_lamp")
+	servertest.Setblock(t, c, 6, 65, 5, "redstone_wire[west=side,east=side]")
+	servertest.Setblock(t, c, 5, 64, 5, "redstone_wire[east=up]")
+	servertest.Setblock(t, c, 4, 64, 5, "redstone_block")
 	c.Settle()
 	servertest.ExpectBlockNamed(t, srv, 3, 67, 0, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
+	servertest.ExpectBlockNamed(t, srv, 6, 65, 5, "minecraft:redstone_wire", map[string]string{"power": "14"})
+	servertest.ExpectBlockNamed(t, srv, 7, 65, 5, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
 
 	lampOff, _ := registry.FindState("minecraft:redstone_lamp", map[string]string{"lit": "false"})
 	c.UseBlock(2, 64, 0)
@@ -195,6 +197,13 @@ func TestPoweringATorchsBaseTurnsOffTheLampAbove(t *testing.T) {
 
 	servertest.ExpectBlockNamed(t, srv, 3, 65, 0, "minecraft:redstone_torch", map[string]string{"lit": "false"})
 	servertest.ExpectBlockNamed(t, srv, 3, 67, 0, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
+
+	servertest.Setblock(t, c, 4, 64, 5, "air")
+	c.PumpTicks(srv, 8, func(int32, []byte) bool { return false })
+
+	servertest.ExpectBlockNamed(t, srv, 5, 64, 5, "minecraft:redstone_wire", map[string]string{"power": "0"})
+	servertest.ExpectBlockNamed(t, srv, 6, 65, 5, "minecraft:redstone_wire", map[string]string{"power": "0"})
+	servertest.ExpectBlockNamed(t, srv, 7, 65, 5, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
 }
 
 // TestRepeaterPlacedBesideAPoweredDiodeArrivesLocked places a repeater beside

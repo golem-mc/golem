@@ -60,52 +60,6 @@ func TestPlacingARailBesideARailLinesUpWithIt(t *testing.T) {
 	}
 }
 
-// TestPlacingARailBetweenTwoRailsTakesTheCurve places a plain rail with
-// rails standing east and south of it — the third row of the issue's
-// table — and checks the curve the three are left in: the newcomer curves
-// south-east, the rail at its east is re-linked into the line, and the one
-// at its south already pointed at the newcomer so it stays as it was.
-func TestPlacingARailBetweenTwoRailsTakesTheCurve(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder")
-	railPlayer(t, srv, c, "minecraft:rail", 1)
-	if !srv.SetBlock(3, 64, 3, servertest.MustState(t, "minecraft:rail", nil)) ||
-		!srv.SetBlock(2, 64, 4, servertest.MustState(t, "minecraft:rail", nil)) {
-		t.Fatal("the standing rails' chunks are not loaded")
-	}
-	c.PlaceBlock(2, 63, 3, protocol.FaceTop)
-	c.ExpectBlockAck()
-
-	servertest.ExpectBlockNamed(t, srv, 2, 64, 3, "minecraft:rail",
-		map[string]string{"shape": "south_east"})
-	servertest.ExpectBlockNamed(t, srv, 3, 64, 3, "minecraft:rail",
-		map[string]string{"shape": "east_west"})
-	servertest.ExpectBlockNamed(t, srv, 2, 64, 4, "minecraft:rail",
-		map[string]string{"shape": "north_south"})
-}
-
-// TestPlacingARailUnderARaiseDRailAscends places a rail with one standing
-// a block up and one east of it — the last row of the issue's table — and
-// checks the newcomer runs up to it as ascending_east, and the raised rail
-// itself is re-linked to the line the pair makes.
-func TestPlacingARailUnderARaisedRailAscends(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder")
-	railPlayer(t, srv, c, "minecraft:rail", 1)
-	// A stone block to stand the raised rail on, the rail on top of it.
-	if !srv.SetBlock(3, 64, 3, servertest.MustState(t, "minecraft:stone", nil)) ||
-		!srv.SetBlock(3, 65, 3, servertest.MustState(t, "minecraft:rail", nil)) {
-		t.Fatal("the raised rail's chunk is not loaded")
-	}
-	c.PlaceBlock(2, 63, 3, protocol.FaceTop)
-	c.ExpectBlockAck()
-
-	servertest.ExpectBlockNamed(t, srv, 2, 64, 3, "minecraft:rail",
-		map[string]string{"shape": "ascending_east"})
-	servertest.ExpectBlockNamed(t, srv, 3, 65, 3, "minecraft:rail",
-		map[string]string{"shape": "east_west"})
-}
-
 // TestBreakingASignalSourceBesideARailJunctionReshapesIt checks the
 // neighbour change: a redstone block broken beside a rail holding three
 // other rails makes that rail re-derive its shape from the three that are
@@ -297,5 +251,43 @@ func TestAnActivatorRailGoesWithItsSupport(t *testing.T) {
 	if got := srv.BlockAt(4, 65, 3); got != 0 {
 		name, props, _ := registry.BlockStateName(got)
 		t.Errorf("the activator rail above the removed support = %s%v, want air", name, props)
+	}
+}
+
+func TestPlacingARailJoinsItsNeighbours(t *testing.T) {
+	t.Parallel()
+	type rail struct {
+		x, y, z int32
+		block   string
+		shape   string
+	}
+	for _, tc := range []struct {
+		name  string
+		stand []rail
+		want  []rail
+	}{
+		{"ascends under a raised rail",
+			[]rail{{3, 64, 3, "minecraft:stone", ""}, {3, 65, 3, "minecraft:rail", ""}},
+			[]rail{{2, 64, 3, "minecraft:rail", "ascending_east"}, {3, 65, 3, "minecraft:rail", "east_west"}}},
+		{"curves between two rails",
+			[]rail{{3, 64, 3, "minecraft:rail", ""}, {2, 64, 4, "minecraft:rail", ""}},
+			[]rail{{2, 64, 3, "minecraft:rail", "south_east"}, {3, 64, 3, "minecraft:rail", "east_west"}, {2, 64, 4, "minecraft:rail", "north_south"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder")
+			railPlayer(t, srv, c, "minecraft:rail", 1)
+			for _, r := range tc.stand {
+				if !srv.SetBlock(r.x, r.y, r.z, servertest.MustState(t, r.block, nil)) {
+					t.Fatal("the standing blocks' chunk is not loaded")
+				}
+			}
+			c.PlaceBlock(2, 63, 3, protocol.FaceTop)
+			c.ExpectBlockAck()
+
+			for _, r := range tc.want {
+				servertest.ExpectBlockNamed(t, srv, r.x, r.y, r.z, r.block, map[string]string{"shape": r.shape})
+			}
+		})
 	}
 }
