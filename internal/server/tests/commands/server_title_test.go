@@ -241,6 +241,26 @@ func TestTellrawResolvesScoreComponents(t *testing.T) {
 			}
 		}
 	}
+	for _, tc := range []struct {
+		line, djWant, guestWant string
+	}{
+		{`tellraw @a [{"text":"a"},{"score":{"name":"*","objective":"points"}}]`, "7", "3"},
+		{`tellraw @a {"text":"a"}`, "", ""},
+	} {
+		r.ChatCommand(tc.line)
+		for _, who := range []struct {
+			c    *servertest.Client
+			want string
+		}{{r, tc.djWant}, {g, tc.guestWant}} {
+			lines := chatLines(who.c)
+			if len(lines) != 1 || !bytes.Contains(lines[0], []byte{0, 1, 'a'}) {
+				t.Fatalf("%s got %x, want text a", tc.line, lines)
+			}
+			if who.want != "" && !bytes.Contains(lines[0], []byte("\x00\x01"+who.want)) {
+				t.Errorf("%s got %x, want score %s", tc.line, lines, who.want)
+			}
+		}
+	}
 	r.ChatCommand(`tellraw @a {"score":{"name":"@a","objective":"points"}}`)
 	for _, c := range []*servertest.Client{r, g} {
 		lines := chatLines(c)
