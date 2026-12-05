@@ -85,6 +85,19 @@ func TestComputeStoresItsValue(t *testing.T) {
 		t.Errorf("rounded feedback arguments = %+v, want 14 and 7", with)
 	}
 
+	for _, tc := range []struct {
+		provider, key string
+		want          int64
+	}{
+		{`{type:"negate",input:1e30f}`, "rounded", math.MinInt32},
+		{`{type:"max",inputs:[]}`, "rounded", math.MinInt32},
+		{`{type:"ceil",input:1e30f}`, "exact", math.MaxInt32},
+	} {
+		c.ChatCommand("execute store result score @s x run compute default float " + tc.provider)
+		expectCompute(t, c, "command.compute.result.unnamed."+tc.key)
+		expectScore(tc.want)
+	}
+
 	c.Disconnect()
 }
 
@@ -129,6 +142,9 @@ func TestComputeRefusals(t *testing.T) {
 
 	c.ChatCommand(`compute default float {type:"minecraft:div",left:1,right:0}`)
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("command.compute.result.unnamed.invalid", "Infinity"))
+
+	c.ChatCommand(`compute default integer {type:"minecraft:pow",base:2,exponent:-1}`)
+	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("command.compute.result.unnamed.invalid", "negative exponent"))
 
 	const lookup = `{type:"minecraft:enchantment_level",amount:{type:"minecraft:lookup",values:[L;1L,2L],fallback:7}}`
 	for _, command := range []string{

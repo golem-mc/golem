@@ -1353,16 +1353,18 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 			s.customName = name
 		}
 	case registry.LootSetInstrument:
-
-		if s.item != registry.ItemGoatHorn || len(k.Options) == 0 {
-			return s
-		}
-		name := k.Options[r.rng.Int31n(int32(len(k.Options)))]
-		if id, ok := registry.InstrumentID(name); ok {
+		if id, ok := r.pickInstrument(k); ok {
 			s.instrument, s.hasInstrument = id, true
 		}
 	}
 	return s
+}
+
+func (r *lootRoller) pickInstrument(k registry.LootSetInstrument) (int32, bool) {
+	if len(k.Options) == 0 {
+		return 0, false
+	}
+	return registry.InstrumentID(k.Options[r.rng.Int31n(int32(len(k.Options)))])
 }
 
 func (r *lootRoller) copyComponentsFrom(k registry.LootCopyComponents, s lootStack) lootStack {
@@ -1805,6 +1807,10 @@ func locationAtBlock(k registry.LootLocationCheck, ctx *LootContext, x, y, z flo
 }
 
 func (r *lootRoller) damageSource(k registry.LootDamageSource) bool {
+	level, _ := r.ctx.Level.(*lootLevelAt)
+	if r.ctx.DamageType == 0 || !r.ctx.HasOrigin && (level == nil || !level.origin) {
+		return false
+	}
 	if k.DamageTypes != nil {
 		if !k.DamageTypes.Contains(r.ctx.DamageType) || k.DirectType != "" && r.ctx.DirectAttacker.Type != k.DirectType {
 			return false

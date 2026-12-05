@@ -1006,6 +1006,18 @@ func applyPaintingTag(p *paintingEntity, compound nbt.Compound) {
 	hangingChanged()
 }
 
+func knotOfTag(s *Server, w *world.World, compound nbt.Compound) *knotEntity {
+	x, y, z, ok := entityPositionOfTag(compound)
+	identity, hasUUID := entityUUIDOfTag(compound)
+	if !ok || !hasUUID {
+		return nil
+	}
+	k := &knotEntity{id: s.nextEntity(), uuid: identity, w: w,
+		x: int32(math.Floor(x)), y: int32(math.Floor(y)), z: int32(math.Floor(z))}
+	applyKnotTag(k, compound)
+	return k
+}
+
 func applyKnotTag(k *knotEntity, compound nbt.Compound) {
 	k.entityCounters = entityCountersOf(compound)
 	k.invulnerable = nbt.BoolField(compound, "Invulnerable")

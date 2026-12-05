@@ -104,7 +104,7 @@ func TestOnlyAPlayersFireballHurtsAGhastAndItKillsAndDropsTheDisc(t *testing.T) 
 	for seed := range 20 {
 		g := NewMob(TypeGhast, 1, 0.5, 64, 0.5, int64(seed))
 		g.HurtByReflectedFireball(1, 0, HurtSource{ID: 7, Living: true, Player: true})
-		for _, stack := range g.RollDrops(killer, nil) {
+		for _, stack := range g.RollDrops(killer, rules.LevelAt(stubLevelWorld{}, nil, 0, 64, 0)) {
 			if name, _ := registry.ItemName(stack.ItemID); name == "minecraft:music_disc_tears" {
 				discs++
 			}
@@ -117,7 +117,7 @@ func TestOnlyAPlayersFireballHurtsAGhastAndItKillsAndDropsTheDisc(t *testing.T) 
 	g := NewMob(TypeGhast, 1, 0.5, 64, 0.5, 1)
 	g.HurtByReflectedFireball(1, 0, HurtSource{ID: 7, Living: true, Player: true})
 	found := false
-	for _, stack := range g.RollDrops(bare, nil) {
+	for _, stack := range g.RollDrops(bare, rules.LevelAt(stubLevelWorld{}, nil, 0, 64, 0)) {
 		if name, _ := registry.ItemName(stack.ItemID); name == "minecraft:music_disc_tears" {
 			found = true
 		}
@@ -126,3 +126,10 @@ func TestOnlyAPlayersFireballHurtsAGhastAndItKillsAndDropsTheDisc(t *testing.T) 
 		t.Error("a bare-handed player's reflected kill dropped no disc")
 	}
 }
+
+type stubLevelWorld struct{}
+
+func (stubLevelWorld) IsRaining() bool                                            { return false }
+func (stubLevelWorld) IsThundering() bool                                         { return false }
+func (stubLevelWorld) ClockTime(string) (worldAge, total int64, ok bool)          { return 0, 0, false }
+func (stubLevelWorld) EnvironmentFloat(string, float64, float64, float64) float32 { return 0 }

@@ -22,6 +22,7 @@ func paintingCandidate(variant int32) (rules.PaintingCandidate, bool) {
 }
 
 type paintingEntity struct {
+	bodySeat
 	entityCounters
 	entity.Filing
 	id      int32
@@ -73,6 +74,7 @@ var paintingTracker = trackedKind[*paintingEntity, struct{}]{
 		return bodyPose{x: float64(p.x), y: float64(p.y), z: float64(p.z)}
 	},
 	pairing: paintingPairing,
+	seat:    (*paintingEntity).riderSeat,
 }
 
 func newPainting(id int32, identity uuid.UUID, w *world.World, x, y, z, dir, variant, width, height int32) *paintingEntity {
@@ -406,7 +408,7 @@ func (s *Server) snapshotPaintingsLocked(reach *thrownReach) paintingSnapshot {
 }
 
 func paintingPairing(p *paintingEntity) []outbound {
-	return spawnAndMetadata(spawnPaintingPayload(p), paintingMetadataPayload(p))
+	return p.seatPairing(spawnAndMetadata(spawnPaintingPayload(p), paintingMetadataPayload(p)))
 }
 
 func spawnPaintingPayload(p *paintingEntity) []byte {

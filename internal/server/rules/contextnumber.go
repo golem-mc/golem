@@ -539,7 +539,7 @@ func powExact(base, exp int32) (int32, error) {
 		return 0, ArithmeticError("Result of 0 to the power of 0 is undefined")
 	}
 	if exp < 0 {
-		return 0, ArithmeticError("Negative exponent")
+		return 0, ArithmeticError("negative exponent")
 	}
 	result := int64(1)
 	for range exp {
@@ -562,11 +562,7 @@ func javaRound(v float32) float32 {
 }
 
 func mthCeil(v float32) float32 {
-	i := JavaF2I(float64(v))
-	if v > float32(i) {
-		i++
-	}
-	return float32(i)
+	return float32(JavaF2I(math.Ceil(float64(v))))
 }
 
 func pickWeighted(rng LootRand, weights []int64) int {

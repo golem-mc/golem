@@ -240,10 +240,7 @@ func computeFloat(src Source, lc *rules.LootContext, p registry.LootNumber, scal
 		return 0, invalidValue(src, p, formatJavaFloat(original))
 	}
 	scaled := original * scale
-	result := rules.JavaF2I(float64(scaled))
-	if scaled < float32(result) {
-		result--
-	}
+	result := rules.JavaF2I(math.Floor(float64(scaled)))
 	n := int64(result)
 	if float32(result) == original {
 		return resultOf(result, computeFeedback(src, p, computeExactKey, computeNamedExactKey, protocol.Text{Number: &n}))
