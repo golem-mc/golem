@@ -36,11 +36,16 @@ const (
 	timeRateAlreadySameKey     = "commands.time.rate.already_same"
 )
 
-var timeMarkers = map[string]int64{
-	"minecraft:day":      1000,
-	"minecraft:midnight": 18000,
-	"minecraft:night":    13000,
-	"minecraft:noon":     6000,
+var timeMarkers = map[string]struct {
+	ticks int64
+	shown bool
+}{
+	"minecraft:day":                {1000, true},
+	"minecraft:midnight":           {18000, true},
+	"minecraft:night":              {13000, true},
+	"minecraft:noon":               {6000, true},
+	"minecraft:roll_village_siege": {18000, false},
+	"minecraft:wake_up_from_sleep": {0, false},
 }
 
 type timeline struct {
@@ -112,6 +117,7 @@ func timeNode() *Node {
 				b.PutF32(1e-5)
 				b.PutF32(1000)
 			},
+			Float: &FloatArg{Min: 1e-5, Max: 1000, HasMin: true, HasMax: true},
 		}
 		rateNode := &Node{
 			Type:     NodeLiteral,
@@ -384,8 +390,10 @@ func timeMarkerCompletions(ctx any, partial string) (int, []string) {
 		return 0, nil
 	}
 	candidates := make([]string, 0, len(timeMarkers))
-	for name := range timeMarkers {
-		candidates = append(candidates, name)
+	for name, m := range timeMarkers {
+		if m.shown {
+			candidates = append(candidates, name)
+		}
 	}
 	return 0, ResourceSuggestions(partial, candidates...)
 }
@@ -404,11 +412,11 @@ func timeFeedback(src Source, logged bool, key string, clock string, value proto
 }
 
 func resolveTimeMarker(name string) (int64, bool) {
-	if ticks, ok := timeMarkers[name]; ok {
-		return ticks, true
+	if m, ok := timeMarkers[name]; ok {
+		return m.ticks, true
 	}
-	if ticks, ok := timeMarkers["minecraft:"+name]; ok {
-		return ticks, true
+	if m, ok := timeMarkers["minecraft:"+name]; ok {
+		return m.ticks, true
 	}
 	return 0, false
 }

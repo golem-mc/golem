@@ -200,6 +200,8 @@ func TestArgumentParseErrors(t *testing.T) {
 			[]string{"0", "-1"}, strings.Index("clear @s stone -1", "-1")},
 		{"rule below its minimum", "gamerule random_tick_speed -1", "argument.integer.low",
 			[]string{"0", "-1"}, strings.Index("gamerule random_tick_speed -1", "-1")},
+		{"clock rate below the minimum", "time of minecraft:overworld rate 0", "argument.float.low",
+			[]string{"1.0E-5", "0.0"}, len("time of minecraft:overworld rate ")},
 		{"reward below zero", "xp set @s -1", "argument.integer.low",
 			[]string{"0", "-1"}, strings.Index("xp set @s -1", "-1")},
 		{"rule that is no bool", "gamerule keep_inventory maybe", "parsing.bool.invalid",
