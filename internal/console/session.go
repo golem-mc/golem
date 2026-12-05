@@ -156,6 +156,7 @@ func (s *Session) serveEditing() {
 		s.mu.Unlock()
 		return
 	}
+	// Raw mode is taken under s.mu so a racing Close cannot leave the terminal raw.
 	if f, ok := s.in.(*os.File); ok {
 		if state, err := term.MakeRaw(int(f.Fd())); err == nil {
 			s.rawFd, s.rawState = int(f.Fd()), state
@@ -216,6 +217,7 @@ func (s *Session) readInput(reads chan<- inputRead, done <-chan struct{}) {
 	}
 }
 
+// Never hold s.mu across a host call (run, complete, Stop): a log line takes it to draw above the prompt.
 func (s *Session) handleKey(key Key) bool {
 	s.mu.Lock()
 	if key.Kind == KeyCtrlD && len(s.ed.line) == 0 {

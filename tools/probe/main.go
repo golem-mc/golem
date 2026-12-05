@@ -1,4 +1,35 @@
 // Command probe logs in to a Minecraft server and reports what it receives,
+// to compare the packet streams of two servers (usually vanilla and this).
+//
+//	go run ./tools/probe 127.0.0.1:25565            # transcribe a join
+//	DUMP=registries.json go run ./tools/probe ...   # also save every registry and tag
+//	CONFIG_ONLY=1 go run ./tools/probe ...         # capture reference configuration before porting play
+//	PLAY_SECONDS=70 go run ./tools/probe ...        # stay in the world longer
+//	PLAYER=Watcher go run ./tools/probe ...         # log in under another name
+//	CHAT="hello" go run ./tools/probe ...           # say something once in the world
+//	COMMAND="list" go run ./tools/probe ...         # run a command once in the world
+//	COMMAND_DELAY=5 COMMAND=kill ...                # ... that many seconds after joining
+//	SUGGEST="/l" go run ./tools/probe ...           # ask for tab completions
+//	WALK=3 go run ./tools/probe ...                 # walk that many chunks east
+//	ORDER_LIMIT=n go run ./tools/probe ...          # print more of the packet order
+//	GIVE=36:926:5 go run ./tools/probe ...          # put items in slots, as a creative client
+//	USE=1 go run ./tools/probe ...                  # right-click with whatever is in hand
+//	RESPAWN=1 COMMAND=kill go run ./tools/probe ... # die, respawn, and log what follows
+//	HEXDUMP=0x12,0x14 go run ./tools/probe ...      # print those packets as raw hex
+//	TIMES=1 go run ./tools/probe ...                # timestamp every packet sent and received
+//	DEBUG_SAMPLES=1 go run ./tools/probe ...        # subscribe to the F3 TPS chart's samples (ops only)
+//
+// The scripted scenarios, in scenarios.go:
+//
+//	SETUP="fill 64 199 64 68 199 68 stone|fill 70 197 64 98 197 68 stone"
+//	FALL=sprint2 go run ./tools/probe ...           # replay a jump off an edge
+//	BOUNCE=1 go run ./tools/probe ...               # land on a slime block, print the jump statistic
+//	EAT=1 go run ./tools/probe ...                  # hold a meal, three uses in a row
+//	ENCHANT=1 go run ./tools/probe ...              # stand a table in 30 shelves, enchant
+//	PISTON=1 go run ./tools/probe ...               # push and pull a block with a sticky piston
+//	PISTON=door go run ./tools/probe ...            # two facing pistons, the door geometry
+//	ENCHANT_ITEM=golden_pickaxe ENCHANT_BUTTONS="2,1" ... # a different item and presses
+//	ENCHANT_SHELVES=0 ...                           # a table with nothing around it
 package main
 
 import (

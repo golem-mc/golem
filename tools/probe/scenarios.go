@@ -1,4 +1,3 @@
-// The scenarios a probe runs once the world has loaded: SETUP commands, a
 package main
 
 import (

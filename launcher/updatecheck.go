@@ -47,6 +47,7 @@ type cachedVersion struct {
 
 func (l *launcher) versionCachePath() string { return filepath.Join(l.cache, "latest-versions.json") }
 
+// versionsMu must be held.
 func (l *launcher) readVersionCache() map[string]cachedVersion {
 	m := map[string]cachedVersion{}
 	if data, err := os.ReadFile(l.versionCachePath()); err == nil {
@@ -149,6 +150,7 @@ func (c *cli) startUpdateCheck(ctx context.Context, st state) func() []notice {
 		case <-ctx.Done():
 		}
 	}()
+	// Read before the goroutine: a check cut short outlives the start.
 	own, finished := ownVersion(), updateCheckDone
 	done := make(chan []notice, 1)
 	go func() {

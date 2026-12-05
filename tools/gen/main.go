@@ -1,4 +1,6 @@
-// Command gen writes the tables generated from the vanilla server's data:
+// Command gen writes the tables generated from the vanilla server's data.
+//
+//	go run ./tools/gen [flags] name...
 package main
 
 import (

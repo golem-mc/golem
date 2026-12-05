@@ -244,6 +244,7 @@ func (l *launcher) lookupHead(ctx context.Context, mod, repo, major string) (str
 	return version, nil
 }
 
+// headsMu must be held.
 func (l *launcher) readHeads() map[string]headEntry {
 	m := map[string]headEntry{}
 	if data, err := os.ReadFile(l.headsPath()); err == nil && json.Unmarshal(data, &m) != nil {

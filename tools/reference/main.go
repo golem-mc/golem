@@ -1,4 +1,11 @@
-// Command reference downloads and runs the vanilla server and client of the
+// Command reference downloads and runs the vanilla server and client of this version.
+//
+//	go run ./tools/reference setup         # server, client and decompiler jars
+//	go run ./tools/reference run [ARGS]    # the server, on REFERENCE_PORT; ARGS such as --demo go to it
+//	go run ./tools/reference reports       # its built-in registries, as JSON
+//	go run ./tools/reference dump          # what a probe sees: registries.json
+//	go run ./tools/reference client-setup  # the whole client, minus sounds
+//	go run ./tools/reference client-run HOST:PORT [USERNAME]
 package main
 
 import (

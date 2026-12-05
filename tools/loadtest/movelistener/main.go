@@ -1,4 +1,4 @@
-// Command movelistener is golem with a plugin that listens to every
+// Command movelistener is golem with a plugin that listens to every PlayerMoveEvent and does nothing.
 package main
 
 import (

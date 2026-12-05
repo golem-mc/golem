@@ -1,4 +1,4 @@
-// Command golem-launcher runs the server with the plugins launcher.json
+// Command golem-launcher runs the server with the plugins launcher.json names.
 package main
 
 import (

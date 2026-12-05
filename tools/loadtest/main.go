@@ -1,4 +1,8 @@
-// Command loadtest drives a server with bot clients and measures it, to
+// Command loadtest drives a server with bot clients and measures it.
+//
+//	loadtest run -server golem -golem ./golem -scenario players-50 -out results/...
+//	loadtest run -server vanilla -jar server.jar -java .../bin/java -scenario players-50 -out ...
+//	loadtest scenarios
 package main
 
 import (

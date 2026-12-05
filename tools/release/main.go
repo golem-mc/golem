@@ -1,4 +1,7 @@
-// Command release signs a release's SHA256SUMS for the launcher
+// Command release signs a release's SHA256SUMS for the launcher and makes the signing key.
+//
+//	go run ./tools/release sign SHA256SUMS SHA256SUMS.sig   # RELEASE_SIGNING_KEY signs
+//	go run ./tools/release keygen | gh secret set RELEASE_SIGNING_KEY
 package main
 
 import (

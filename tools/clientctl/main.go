@@ -1,4 +1,10 @@
-// Command clientctl drives a Minecraft client running the clientctl agent over HTTP
+// Command clientctl drives a Minecraft client running the clientctl agent over HTTP.
+//
+//	CLIENTCTL=1 mise run client:run 127.0.0.1:25565
+//	go run ./tools/clientctl state
+//	go run ./tools/clientctl chat "/time set noon"
+//	go run ./tools/clientctl input -forward -ticks 20
+//	go run ./tools/clientctl wait -kind death
 package main
 
 import (

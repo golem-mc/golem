@@ -1,4 +1,6 @@
-// Command checktranslations checks every translation key the server sends against
+// Command checktranslations checks every translation key the server sends against the vanilla client's language file.
+//
+//	go run ./tools/checktranslations [-v] [client.jar]
 package main
 
 import (
