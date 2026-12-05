@@ -118,7 +118,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/shoot_arrow",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.bullseye.title", Description: "advancements.adventure.bullseye.description", Icon: 838, IconCount: 1, Frame: 1, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "bullseye", Trigger: "minecraft:target_hit", Distance: AdvancementDistance{Horizontal: AdvancementRange{Min: 30.0, HasMin: true}}, Signal: AdvancementRange{Min: 15.0, Max: 15.0, HasMin: true, HasMax: true}},
+			{Name: "bullseye", Trigger: "minecraft:target_hit", Contexts: map[string][]LootCondition{"projectile": []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Distance: &AdvancementDistance{Horizontal: AdvancementRange{Min: 30.0, HasMin: true}}}}}}, Signal: AdvancementRange{Min: 15.0, Max: 15.0, HasMin: true, HasMax: true}},
 		},
 		Requirements: [][]string{{"bullseye"}},
 		Telemetry:    true,
@@ -149,7 +149,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/root",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.fall_from_world_height.title", Description: "advancements.adventure.fall_from_world_height.description", Icon: 1129, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "fall_from_world_height", Trigger: "minecraft:fall_from_height", Distance: AdvancementDistance{Y: AdvancementRange{Min: 379.0, HasMin: true}}, StartY: AdvancementRange{Min: 319.0, HasMin: true}, PlayerY: AdvancementRange{Max: -59.0, HasMax: true}},
+			{Name: "fall_from_world_height", Trigger: "minecraft:fall_from_height", Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Location: &LootLocationCheck{Position: &[3]AdvancementRange{{}, AdvancementRange{Max: -59.0, HasMax: true}, {}}}}}}, Distance: AdvancementDistance{Y: AdvancementRange{Min: 379.0, HasMin: true}}, StartY: AdvancementRange{Min: 319.0, HasMin: true}},
 		},
 		Requirements: [][]string{{"fall_from_world_height"}},
 		Telemetry:    true,
@@ -313,7 +313,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/root",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.lightning_rod_with_villager_no_fire.title", Description: "advancements.adventure.lightning_rod_with_villager_no_fire.description", Icon: 840, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "lightning_rod_with_villager_no_fire", Trigger: "minecraft:lightning_strike", VictimConds: [][]LootCondition{[]LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Type: "minecraft:villager"}}}}, Distance: AdvancementDistance{Absolute: AdvancementRange{Max: 30.0, HasMax: true}}, Fires: AdvancementRange{Min: 0.0, Max: 0.0, HasMin: true, HasMax: true}},
+			{Name: "lightning_rod_with_villager_no_fire", Trigger: "minecraft:lightning_strike", Contexts: map[string][]LootCondition{"lightning": []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Distance: &AdvancementDistance{Absolute: AdvancementRange{Max: 30.0, HasMax: true}}, Lightning: &LootLightningPredicate{FiredMin: new(0.0), FiredMax: new(0.0)}}}}}, VictimConds: [][]LootCondition{[]LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Type: "minecraft:villager"}}}}},
 		},
 		Requirements: [][]string{{"lightning_rod_with_villager_no_fire"}},
 		Telemetry:    true,
@@ -522,7 +522,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/trade",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.trade_at_world_height.title", Description: "advancements.adventure.trade_at_world_height.description", Icon: 1013, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "trade_at_world_height", Trigger: "minecraft:villager_trade", MinY: 319.0, HasMinY: true},
+			{Name: "trade_at_world_height", Trigger: "minecraft:villager_trade", Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Location: &LootLocationCheck{Position: &[3]AdvancementRange{{}, AdvancementRange{Min: 319.0, HasMin: true}, {}}}}}}},
 		},
 		Requirements: [][]string{{"trade_at_world_height"}},
 		Telemetry:    true,
