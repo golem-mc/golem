@@ -147,6 +147,7 @@ func TestPlaceInlineBlockPredicates(t *testing.T) {
 		placed            bool
 	}{
 		{name: "unobstructed", pred: `{type:"minecraft:unobstructed"}`, placed: true},
+		{name: "unobstructed ignores offset", pred: `{type:"minecraft:unobstructed",offset:[0,5,0]}`, placed: true},
 		{name: "fluid tag", pred: `{type:"minecraft:matching_fluids",fluids:"#minecraft:water",offset:[1,0,0]}`, placed: true},
 		{name: "no rule matches", place: rules},
 		{name: "plains", pred: `{type:"minecraft:matching_biomes",biomes:"minecraft:plains"}`, placed: true},

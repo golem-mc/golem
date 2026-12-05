@@ -684,8 +684,7 @@ func compilePred(v any) blockPred {
 		}
 		return at(func(s uint16) bool { return slices.Contains(names, fluidName(s)) })
 	case "matching_biomes":
-		jonly(o, "biomes", "offset")
-		off := jvec(o)
+		jonly(o, "biomes")
 		var names []string
 		for _, name := range jstrings(o["biomes"]) {
 			if tag, ok := strings.CutPrefix(name, "#"); ok {
@@ -696,7 +695,7 @@ func compilePred(v any) blockPred {
 			}
 		}
 		return func(r *decorRegion, p [3]int32) bool {
-			return slices.Contains(names, r.biomeOf(p[0]+off[0], p[1]+off[1], p[2]+off[2]).Name())
+			return slices.Contains(names, r.biomeOf(p[0], p[1], p[2]).Name())
 		}
 	case "height_range":
 		jonly(o, "min_inclusive", "max_inclusive")
@@ -706,9 +705,8 @@ func compilePred(v any) blockPred {
 		}
 	case "unobstructed":
 		jonly(o, "offset")
-		off := jvec(o)
 		return func(r *decorRegion, p [3]int32) bool {
-			return r.obstructed == nil || !r.obstructed(p[0]+off[0], p[1]+off[1], p[2]+off[2])
+			return r.obstructed == nil || !r.obstructed(p[0], p[1], p[2])
 		}
 	case "solid":
 		jonly(o, "offset")
