@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/google/uuid"
 )
 
 type squidHurtGate struct {
@@ -37,11 +38,11 @@ func TestSquidRemembersOnlyLivingCausesThatDrawAnger(t *testing.T) {
 	squid := NewMob(TypeGlowSquid, 1, 0, 64, 0, 1)
 	cow := NewMob(TypeCow, 2, 1, 64, 0, 2)
 
-	if hurt := squid.HurtByArrow(1, 1, 0, 0, HurtSource{ID: 3}); hurt != (HurtResult{BodyHurt: true}) {
+	if hurt := squid.HurtByShot(1, 1, 0, 0, HurtSource{ID: 3}, rules.DamageTypeArrow, nil); hurt != (HurtResult{BodyHurt: true}) {
 		t.Errorf("arrow with nonliving owner = %+v, want a refused body hit", hurt)
 	}
 	squid.InvulnTicks = 0
-	if hurt := squid.HurtByRam(1, cow); hurt != (HurtResult{BodyHurt: true}) {
+	if hurt := squid.HurtByMobWith(1, rules.DamageTypeMobAttackNoAggro, cow, 0, uuid.Nil, nil); hurt != (HurtResult{BodyHurt: true}) {
 		t.Errorf("no-anger mob hit = %+v, want a refused body hit", hurt)
 	}
 	squid.InvulnTicks = 0

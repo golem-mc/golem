@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/google/uuid"
 )
 
 const TypeGhast = registry.EntityTypeGhast
@@ -30,7 +31,7 @@ const ReflectedFireballDamage = 1000.0
 func (m *Mob) HurtByReflectedFireball(flightVX, flightVZ float64, shooter HurtSource) HurtResult {
 	m.reflected = true
 	defer func() { m.reflected = false }()
-	return m.HurtByProjectile(ReflectedFireballDamage, rules.DamageTypeFireball, flightVX, flightVZ, shooter, nil)
+	return m.HurtVia(ReflectedFireballDamage, rules.DamageTypeFireball, shooter, uuid.Nil, -flightVX, -flightVZ, nil)
 }
 
 type ghastState struct {

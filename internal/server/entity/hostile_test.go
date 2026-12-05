@@ -4,6 +4,7 @@ import (
 	"math/rand"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -184,7 +185,7 @@ func TestAZombieRetaliatesOnWhoeverStruckIt(t *testing.T) {
 	floor64(w, t)
 	z := hunter()
 	attacker := survivor(7, 5.5)
-	z.TakeDamage(1, attacker)
+	z.TakeAttack(1, rules.DamageTypePlayerAttack, attacker, 0, true)
 	players := []Player{attacker, survivor(8, 1.2)}
 	for range 5 {
 		z.Tick(w, players)
@@ -197,7 +198,7 @@ func TestAZombieRetaliatesOnWhoeverStruckIt(t *testing.T) {
 	}
 	struck := hunter()
 	creative := Player{X: 5.5, Y: 64, Z: 0.5, EntityID: 3, Huntable: false}
-	struck.TakeDamage(1, creative)
+	struck.TakeAttack(1, rules.DamageTypePlayerAttack, creative, 0, true)
 	players = []Player{creative}
 	for range 5 {
 		struck.Tick(w, players)

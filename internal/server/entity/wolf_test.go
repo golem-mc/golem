@@ -36,7 +36,7 @@ func TestAStruckWolfTurnsOnItsAttackerAndRalliesThePack(t *testing.T) {
 	wolf := NewMob(TypeWolf, 1, 0.5, 64, 0.5, 3)
 	packmate := NewMob(TypeWolf, 2, 3.5, 64, 3.5, 4)
 	attacker := survivor(7, 5.5)
-	wolf.TakeDamage(1, attacker)
+	wolf.TakeAttack(1, rules.DamageTypePlayerAttack, attacker, 0, true)
 	for range 5 {
 		wolf.tick(w, []Player{attacker}, []*Mob{packmate})
 	}
@@ -53,7 +53,7 @@ func TestAWolfBitesForFour(t *testing.T) {
 	floor64(w, t)
 	wolf := NewMob(TypeWolf, 1, 0.5, 64, 0.5, 3)
 	attacker := survivor(7, 1.0)
-	wolf.TakeDamage(1, attacker)
+	wolf.TakeAttack(1, rules.DamageTypePlayerAttack, attacker, 0, true)
 	bitten := false
 	for i := 0; i < 60 && !bitten; i++ {
 		for _, ev := range wolf.Tick(w, []Player{attacker}) {
@@ -105,7 +105,7 @@ func TestATameWolfSitsWithoutItsOwnerAndStandsWithThem(t *testing.T) {
 	if !near.Tamable.SittingPose {
 		t.Error("an ordered wolf stands")
 	}
-	near.TakeDamage(1, survivor(9, 3))
+	near.TakeAttack(1, rules.DamageTypePlayerAttack, survivor(9, 3), 0, true)
 	for range 6 {
 		near.tick(w, []Player{owner}, nil)
 	}

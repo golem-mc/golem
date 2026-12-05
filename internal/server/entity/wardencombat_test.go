@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 func TestWardenRoarSelectsAngrySuspect(t *testing.T) {
@@ -170,16 +171,16 @@ func TestWardenSonicDamageAndPersistence(t *testing.T) {
 	item, _ := registry.ItemID("minecraft:netherite_chestplate")
 	target.Worn[2] = protocol.ItemStack{ItemID: item, Count: 1}
 	before := target.Health
-	if !target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m).Accepted || before-target.Health != 10 {
+	if !target.HurtByMobWith(10, registry.DamageTypeSonicBoom, m, 0, uuid.Nil, nil).Accepted || before-target.Health != 10 {
 		t.Fatalf("sonic damage = %v", before-target.Health)
 	}
-	if target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m).Accepted {
+	if target.HurtByMobWith(10, registry.DamageTypeSonicBoom, m, 0, uuid.Nil, nil).Accepted {
 		t.Fatal("sonic ignored hurt window")
 	}
 	target.InvulnTicks = 0
 	target.AddEffect(effect.New(registry.MustMobEffect("minecraft:resistance"), 100, 0, false, true, true))
 	before = target.Health
-	target.HurtByMobAs(10, registry.DamageTypeSonicBoom, m)
+	target.HurtByMobWith(10, registry.DamageTypeSonicBoom, m, 0, uuid.Nil, nil)
 	if math.Abs(before-target.Health-8) > 1e-9 {
 		t.Fatalf("resisted sonic damage = %v", before-target.Health)
 	}

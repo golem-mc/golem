@@ -14,7 +14,7 @@ func hardWorld() testWorld {
 }
 
 func hurtAndTick(m *Mob, w World) []MobEvent {
-	m.TakeDamage(1, Player{EntityID: 7, X: 2, Y: 64, Z: 0.5})
+	m.TakeAttack(1, rules.DamageTypePlayerAttack, Player{EntityID: 7, X: 2, Y: 64, Z: 0.5}, 0, true)
 	var calls []MobEvent
 	for _, ev := range m.Tick(w, nil) {
 		if ev.Kind == MobCalledReinforcement {

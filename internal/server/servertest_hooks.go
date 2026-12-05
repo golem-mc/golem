@@ -5005,7 +5005,7 @@ func (s *Server) HurtMobByMob(victim, shooter int32, amount float64, typ any) {
 			if ent := s.mobByEntityIDLocked(s.world, shooter); ent != nil {
 				owner = ent.mob
 			}
-			m.HurtByProjectile(amount, damageType, 0, 0, projectileHurtSource(shooter, nil, owner), nil)
+			m.HurtVia(amount, damageType, projectileHurtSource(shooter, nil, owner), uuid.Nil, 0, 0, nil)
 		}
 	}
 }
@@ -5272,7 +5272,7 @@ func (s *Server) HurtMobByPlayerProjectile(victim int32, name string, amount flo
 	defer s.mobsMu.Unlock()
 	for m := range s.herdOf(s.world).book {
 		if m.ID == victim {
-			m.HurtByProjectile(amount, damageType, 0, 0, entity.HurtSource{ID: c.player.EntityID, UUID: c.player.UUID, Living: true}, nil)
+			m.HurtVia(amount, damageType, entity.HurtSource{ID: c.player.EntityID, UUID: c.player.UUID, Living: true}, uuid.Nil, 0, 0, nil)
 		}
 	}
 }

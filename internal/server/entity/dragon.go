@@ -215,7 +215,7 @@ func (m *Mob) DragonCrystalDestroyed(id int32, x, z float64, source *Player) (la
 			cause = HurtSource{ID: source.EntityID, UUID: source.UUID, Living: true, Player: true, Creative: source.Creative}
 			damageType = rules.DamageTypePlayerExplosion
 		}
-		hurt := m.hurtVia(10, damageType, cause, uuid.Nil, x-m.X, z-m.Z, nil)
+		hurt := m.HurtVia(10, damageType, cause, uuid.Nil, x-m.X, z-m.Z, nil)
 		landed, softened = hurt.Accepted, hurt.Softened
 		m.AimDragonPart(DragonBody)
 	}

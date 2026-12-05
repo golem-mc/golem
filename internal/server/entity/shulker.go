@@ -6,6 +6,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 const TypeShulker = registry.EntityTypeShulker
@@ -88,7 +89,7 @@ func (m *Mob) noteShulkerHurt() {
 
 func (m *Mob) HurtByShulkerBullet(amount, flightVX, flightVZ float64, shooter HurtSource, source *HitSource) HurtResult {
 	from := m.mobBox()
-	hurt := m.HurtByProjectile(amount, rules.DamageTypeMobProjectile, flightVX, flightVZ, shooter, source)
+	hurt := m.HurtVia(amount, rules.DamageTypeMobProjectile, shooter, uuid.Nil, -flightVX, -flightVZ, source)
 	if hurt.Accepted && m.IsShulker() && !m.Shulker.teleport {
 		m.Shulker.split, m.Shulker.splitFrom = true, from
 	}

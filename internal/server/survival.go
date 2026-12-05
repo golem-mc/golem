@@ -1940,7 +1940,7 @@ func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra f
 		defer m.AimDragonPart(entity.DragonBody)
 	}
 	if stab != nil {
-		hurt = m.TakeStabDamage(damage, stab.damageType, attacker)
+		hurt = m.TakeAttack(damage, stab.damageType, attacker, 0, false)
 		if stab.knockback {
 			m.KnockbackAlong(attacker.Yaw, rules.StabKnockback)
 			if extra > 0 {
@@ -1952,7 +1952,7 @@ func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra f
 		if damageType == 0 {
 			damageType = rules.DamageTypePlayerAttack
 		}
-		hurt = m.TakeDamageTypedExtra(damage, damageType, attacker, extra)
+		hurt = m.TakeAttack(damage, damageType, attacker, extra, true)
 	}
 	if !hurt.Accepted {
 		return nil, nil, false, false

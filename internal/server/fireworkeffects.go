@@ -5,6 +5,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/google/uuid"
 	"math"
 	"slices"
 )
@@ -55,8 +56,7 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 			continue
 		}
 		from := ownerHitSource(m, owner, func() *entity.Mob { return shooter })
-		hurt := m.HurtByFirework(rules.FireworkBurstFalloffDamage(amount, d),
-			rules.DamageTypeFireworks, cause, burst.x, burst.z, from)
+		hurt := m.HurtVia(rules.FireworkBurstFalloffDamage(amount, d), rules.DamageTypeFireworks, cause, uuid.Nil, burst.x-m.X, burst.z-m.Z, from)
 		if !hurt.BodyHurt && !hurt.Accepted {
 			continue
 		}

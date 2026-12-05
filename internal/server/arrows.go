@@ -347,9 +347,9 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 	}
 	oldVX, oldVY, oldVZ, oldImpulse := m.VX, m.VY, m.VZ, m.Impulse
 	if it.arrow.Trident {
-		hurt = m.HurtByTridentFrom(ev.Damage, ev.VX, ev.VZ, punch, shooter, from)
+		hurt = m.HurtByShot(ev.Damage, ev.VX, ev.VZ, punch, shooter, rules.DamageTypeTrident, from)
 	} else {
-		hurt = m.HurtByArrowFrom(ev.Damage, ev.VX, ev.VZ, punch, shooter, from)
+		hurt = m.HurtByShot(ev.Damage, ev.VX, ev.VZ, punch, shooter, rules.DamageTypeArrow, from)
 	}
 	if m.TookDodge() || (!hurt.Accepted && m.Type == entity.TypeEnderman) {
 		if it.arrow.Trident {

@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
+	"github.com/google/uuid"
 )
 
 type fortressTestWorld struct {
@@ -92,7 +93,7 @@ func TestAFortressPieceSpawnsTheFortressList(t *testing.T) {
 
 func TestOnlyAPlayersFireballHurtsAGhastAndItKillsAndDropsTheDisc(t *testing.T) {
 	m := NewMob(TypeGhast, 1, 0.5, 64, 0.5, 1)
-	if hurt := m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, HurtSource{ID: 9, Living: true}, nil); hurt.Accepted || m.Health != 10 {
+	if hurt := m.HurtVia(6, rules.DamageTypeFireball, HurtSource{ID: 9, Living: true}, uuid.Nil, -1, 0, nil); hurt.Accepted || m.Health != 10 {
 		t.Fatalf("a mob's fireball hurt a ghast: landed %v health %v", hurt.Accepted, m.Health)
 	}
 	if hurt := m.HurtByReflectedFireball(1, 0, HurtSource{ID: 7, Living: true, Player: true}); !hurt.Accepted || m.Health != 0 {

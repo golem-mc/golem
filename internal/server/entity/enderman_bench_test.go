@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/google/uuid"
 )
 
 func BenchmarkEndermanProjectileGate(b *testing.B) {
@@ -13,7 +14,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 	player := HurtSource{ID: 5, Living: true, Player: true}
 	warm := newEnderman()
 	warm.Tick(w, nil)
-	warm.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, shooter, nil)
+	warm.HurtVia(6, rules.DamageTypeFireball, shooter, uuid.Nil, -1, 0, nil)
 
 	b.Run("cow/world_nonprojectile", func(b *testing.B) {
 		m := NewMob(TypeCow, 1, 0.5, 64, 0.5, 1)
@@ -34,7 +35,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 		for b.Loop() {
 			m.Health, m.HurtTime, m.InvulnTicks = maxHP, 0, 0
 			m.VX, m.VY, m.VZ = 0, 0, 0
-			m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, shooter, nil)
+			m.HurtVia(6, rules.DamageTypeFireball, shooter, uuid.Nil, -1, 0, nil)
 		}
 	})
 
@@ -47,7 +48,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 			m.Health, m.HurtTime, m.InvulnTicks = maxHP, 0, 0
 			m.SetPos(0.5, 64, 0.5)
 			m.enderman.hurtTeleports = m.enderman.hurtTeleports[:0]
-			m.HurtByProjectile(6, rules.DamageTypeFireball, 1, 0, shooter, nil)
+			m.HurtVia(6, rules.DamageTypeFireball, shooter, uuid.Nil, -1, 0, nil)
 		}
 	})
 
@@ -61,7 +62,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 			m.SetPos(0.5, 64, 0.5)
 			m.VX, m.VY, m.VZ = 0, 0, 0
 			m.enderman.hurtTeleports = m.enderman.hurtTeleports[:0]
-			m.HurtByProjectile(LlamaSpitDamage, rules.DamageTypeSpit, 1, 0, shooter, nil)
+			m.HurtVia(LlamaSpitDamage, rules.DamageTypeSpit, shooter, uuid.Nil, -1, 0, nil)
 		}
 	})
 
@@ -74,7 +75,7 @@ func BenchmarkEndermanProjectileGate(b *testing.B) {
 			m.Health, m.HurtTime, m.InvulnTicks = maxHP, 0, 0
 			m.SetPos(0.5, 64, 0.5)
 			m.enderman.hurtTeleports = m.enderman.hurtTeleports[:0]
-			m.HurtByArrow(6, 1, 0, 0, player)
+			m.HurtByShot(6, 1, 0, 0, player, rules.DamageTypeArrow, nil)
 		}
 	})
 }

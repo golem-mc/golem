@@ -22,7 +22,7 @@ func (m *Mob) HurtByWaterSplash(fromX, fromZ float64, owner HurtSource) HurtResu
 	if !m.kind().waterSensitive || m.Dead || m.InvulnerableTo(rules.DamageTypeIndirectMagic, owner.Creative) {
 		return HurtResult{}
 	}
-	hurt := m.hurtVia(waterSplashDamage, rules.DamageTypeIndirectMagic, owner, uuid.Nil, fromX-m.X, fromZ-m.Z, nil)
+	hurt := m.HurtVia(waterSplashDamage, rules.DamageTypeIndirectMagic, owner, uuid.Nil, fromX-m.X, fromZ-m.Z, nil)
 	m.repeatedlyTryToTeleport()
 	return hurt
 }
