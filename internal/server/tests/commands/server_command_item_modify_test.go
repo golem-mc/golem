@@ -216,3 +216,17 @@ func TestItemModifyComponentFunctions(t *testing.T) {
 	})
 	c.Disconnect()
 }
+
+func TestItemModifySetNameLetsTheOuterStyleOverrideASingleSelector(t *testing.T) {
+	t.Parallel()
+	srv, c := dialItemBarrel(t)
+	c.ChatCommand(`summon armor_stand 3.5 64 3.5 {Tags:["zq"],CustomName:{text:"Standy",color:"blue"}}`)
+	c.Settle()
+	c.ChatCommand("item replace block 2 64 3 container.0 with minecraft:stone")
+	awaitBarrelSlot(t, srv, 0, "stone", func(s protocol.ItemStack) bool { return !s.Empty() })
+
+	c.ChatCommand(`execute as @e[tag=zq] run item modify block 2 64 3 container.0 {type:"set_name",entity:"this",name:{selector:"@s",color:"red"}}`)
+	awaitBarrelSlot(t, srv, 0, "the stand's name in red", func(s protocol.ItemStack) bool {
+		return s.CustomName != nil && s.CustomName.Text == "Standy" && s.CustomName.Color == "red" && len(s.CustomName.Extra) == 0
+	})
+}
