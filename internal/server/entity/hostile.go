@@ -719,11 +719,27 @@ func (m *Mob) inMeleeReach(p *Player) bool {
 	if m.Type == TypeRavager {
 		inset = ravagerAttackInset
 	}
+	half := m.BbWidth()/2 - inset
+	minX, maxX, minZ, maxZ := m.X-half, m.X+half, m.Z-half, m.Z+half
+	if mx, mz, mh := m.mountExtent(); mh > 0 {
+		minX, maxX = math.Min(minX, mx-mh), math.Max(maxX, mx+mh)
+		minZ, maxZ = math.Min(minZ, mz-mh), math.Max(maxZ, mz+mh)
+	}
 	within := func(reach float64) bool {
-		edge := m.BbWidth()/2 - inset + reach + w/2
-		return math.Abs(m.X-p.X) < edge && math.Abs(m.Z-p.Z) < edge
+		reach += w / 2
+		return p.X > minX-reach && p.X < maxX+reach && p.Z > minZ-reach && p.Z < maxZ+reach
 	}
 	return within(maxReach) && (minReach <= 0 || !within(minReach))
+}
+
+func (m *Mob) mountExtent() (x, z, half float64) {
+	if v := m.Vehicle; v != nil {
+		return v.X, v.Z, v.BbWidth() / 2
+	}
+	if m.RidesVehicle {
+		return m.MountX, m.MountZ, m.MountHalf
+	}
+	return 0, 0, 0
 }
 
 var defaultAttackReach = math.Sqrt(float64(float32(2.04))) - float64(float32(0.6))

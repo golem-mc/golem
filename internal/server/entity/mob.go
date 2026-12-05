@@ -1225,6 +1225,8 @@ type Mob struct {
 	damagedEvent      bool
 	Persistence       bool
 	RidesVehicle      bool
+	MountX, MountZ    float64
+	MountHalf         float64
 	InRaid            bool
 	LeashHolderID     int32
 	LivingEffects
