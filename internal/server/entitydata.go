@@ -1657,6 +1657,8 @@ func entityRotationOfTag(compound nbt.Compound) (yaw, pitch float32) {
 	if value, ok := rotation.Items[1].(nbt.Float); ok {
 		pitch = float32(value)
 	}
+	yaw = float32(math.Mod(float64(yaw), 360))
+	pitch = min(max(float32(math.Mod(float64(pitch), 360)), -90), 90)
 	return yaw, pitch
 }
 
