@@ -299,7 +299,6 @@ var leashBackground = mobBackground.With(
 	protocol.IDPlaySetHealth, protocol.IDPlayCombatDeath, protocol.IDPlayRespawn,
 	protocol.IDPlaySyncPosition, protocol.IDPlaySetPassengers)
 
-// ownMetadata steps over the player's own pose turning and the metadata of a body this client spawned.
 func (c *Client) ownMetadata(id int32, data []byte) bool {
 	if id != protocol.IDPlayEntityMetadata {
 		return false

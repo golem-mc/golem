@@ -281,7 +281,6 @@ var EntityMoves = NewPacketSet(
 
 var BlockChanges = NewPacketSet(protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks)
 
-// ExpectSkipping reads until packetID, stepping over skip and what a step takes; anything else fails.
 func (c *Client) ExpectSkipping(packetID int32, skip PacketSet, steps ...func(id int32, data []byte) bool) []byte {
 	c.T.Helper()
 	for gotID, data := range c.Packets(ExpectTimeout) {
