@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// UpgradeScoreboard brings a scoreboard.dat's data compound saved at a
-// DataVersion to the current shape.
-// vanilla: DataFixTypes.SAVED_DATA_SCOREBOARD
 func UpgradeScoreboard(data nbt.Compound, version int32) {
 	if version < 3566 {
 		fixDisplaySlots(data)
@@ -19,15 +16,12 @@ func UpgradeScoreboard(data nbt.Compound, version int32) {
 	}
 }
 
-// slotColors are the team colors of display slots 3..18.
 var slotColors = []string{
 	"black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple",
 	"gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple",
 	"yellow", "white",
 }
 
-// fixDisplaySlots renames the slot_N keys of DisplaySlots.
-// vanilla: ScoreboardDisplaySlotFix.SLOT_RENAMES
 func fixDisplaySlots(data nbt.Compound) {
 	slots, ok := nbt.Get[nbt.Compound](data, "DisplaySlots")
 	if !ok {
@@ -57,9 +51,6 @@ func fixDisplaySlots(data nbt.Compound) {
 	}
 }
 
-// unflattenScoreboardText turns the JSON text fields of objectives and teams
-// into components.
-// vanilla: UnflattenTextComponentFix
 func unflattenScoreboardText(data nbt.Compound) {
 	for list, keys := range map[string][]string{
 		"Objectives": {"DisplayName"},

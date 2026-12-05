@@ -7,22 +7,15 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// pluginMetaFile is what a plugin-created dimension keeps of its own: the
-// seed it was created with and its spawn. A dimension has no level.dat.
 const pluginMetaFile = "data/minecraft/plugin_world.dat"
 
-// PluginMeta is a plugin world's saved seed and spawn. Level is its age,
-// clocks, weather and difficulty, nil in a file written before a plugin world
-// kept them.
 type PluginMeta struct {
 	Seed  int64
 	Spawn SpawnPos
-	// Gen is how the world's terrain was asked for, so a reload rebuilds it.
 	Gen   PluginGenSpec
 	Level *pluginLevel
 }
 
-// pluginLevel is the level state a plugin dimension keeps of its own.
 type pluginLevel struct {
 	age        int64
 	difficulty uint8
@@ -31,8 +24,6 @@ type pluginLevel struct {
 	clocks     nbt.Compound
 }
 
-// ReadPluginMeta reads the dimension's plugin_world.dat under the world in dir,
-// before the world is opened; ok is false when the dimension is new.
 func ReadPluginMeta(dir, name string) (m PluginMeta, ok bool) {
 	data, err := readSavedData(DimensionDir(dir, name), pluginMetaFile)
 	if err != nil {
@@ -65,16 +56,12 @@ func ReadPluginMeta(dir, name string) (m PluginMeta, ok bool) {
 	return m, true
 }
 
-// SetPluginGen records how the world's terrain was asked for, which
-// SavePluginMeta writes.
 func (w *World) SetPluginGen(gen PluginGenSpec) {
 	w.timeMu.Lock()
 	w.pluginGen = gen
 	w.timeMu.Unlock()
 }
 
-// SavePluginMeta writes the world's plugin_world.dat: its seed, spawn, terrain
-// spec and level state as they stand.
 func (w *World) SavePluginMeta() {
 	w.timeMu.Lock()
 	l := w.level
@@ -99,8 +86,6 @@ func (w *World) SavePluginMeta() {
 	}
 }
 
-// SetOwnSeedAndSpawn gives a dimension without a level.dat a seed and a spawn
-// of its own, which SeedValue and SpawnIn then answer.
 func (w *World) SetOwnSeedAndSpawn(seed int64, spawn SpawnPos) {
 	w.timeMu.Lock()
 	defer w.timeMu.Unlock()
@@ -109,8 +94,6 @@ func (w *World) SetOwnSeedAndSpawn(seed int64, spawn SpawnPos) {
 	w.level.Spawn, w.level.SpawnDim = spawn, w.dimName
 }
 
-// RestoreLevel puts a saved plugin world's age, clocks, weather and difficulty
-// back; a nil level (a new world) keeps the defaults.
 func (w *World) RestoreLevel(m PluginMeta) {
 	l := m.Level
 	if l == nil {

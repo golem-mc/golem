@@ -12,14 +12,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// dataVersion is the world version written, as internal/server/playerdata.go stamps
-// player files: the jar's version.json world_version (5023 for 26.3), not the
-// protocol number, which the game uses to decide what a world needs upgraded.
 const dataVersion = 5023
 
-// chunkRootKeysModelled are the root tags encodeChunkNBTWith writes from the
-// chunk's fields, so a decode keeps them out of carriedRoot instead of holding
-// a stale copy the next save would overwrite.
 var chunkRootKeysModelled = map[string]bool{
 	"DataVersion":    true,
 	"xPos":           true,
@@ -39,31 +33,13 @@ var chunkRootKeysModelled = map[string]bool{
 }
 
 // chunkRootKeysNotCarried are root tags deliberately not carried. block_ticks
-// and fluid_ticks are written from the physics queue.
-//
-// isLightOn is dropped because vanilla reads it as lightCorrect
-// (SerializableChunkData.java:121,224) and skips relighting, expecting light in
-// each section's BlockLight and SkyLight; this server keeps light in its
-// private LightData key, so a carried isLightOn would load in vanilla as lit
-// with no light.
 var chunkRootKeysNotCarried = map[string]bool{
 	"block_ticks": true,
 	"fluid_ticks": true,
 	"isLightOn":   true,
 }
 
-// encodeChunkNBTWith builds a chunk's on-disk root: DataVersion, position,
-// status and a section compound each with named block-state and biome palettes.
-//
-// Live block entities are written from what they hold, unmodelled kinds as the
-// compounds read, so a vanilla world keeps its signs and trial spawners; the
-// entities list and unmodelled root tags (structures, PostProcessing,
-// carving_mask, UpgradeData) are carried for the same reason.
-//
 // live is the live entities' compounds, read under their own locks without a
-// world lock; the rest is read under the caller's world read lock so SetBlock
-// or a relight cannot change it mid-encode. This is saveChunk's two-phase
-// order.
 func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compound, error) {
 	sections := make([]nbt.Tag, 0, sectionCount)
 	bottomY := int32(worldMinY / sectionSize)
@@ -71,13 +47,8 @@ func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compoun
 		sections = append(sections, encodeSectionNBT(&c.sections[i], bottomY+int32(i)))
 	}
 
-	// Unmodelled tags go back out as read, under the fresh root written over
-	// them.
 	root := nbt.Compound{}
 	maps.Copy(root, c.savedRoot())
-	// A chunk from another version keeps its claim, so the data it carries
-	// unread still asks for the game's upgrade; a generated chunk has no claim
-	// and takes this one.
 	root["DataVersion"] = nbt.Int(c.claimedVersion())
 	root["xPos"] = nbt.Int(c.x)
 	root["yPos"] = nbt.Int(bottomY)
@@ -89,11 +60,7 @@ func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compoun
 		root["plugins"] = c.pluginData
 	}
 	root["sections"] = nbt.List{Elem: nbt.TypeCompound, Items: sections}
-	// The client recomputes heightmaps from the blocks, so a written chunk
-	// carries an empty compound.
 	root["Heightmaps"] = nbt.Compound{}
-	// Tick delays are relative to this save's game time.
-	// vanilla: SerializableChunkData.copyOf (the packed ticks)
 	if len(ticks.block) > 0 {
 		root["block_ticks"] = encodeSavedTicks(ticks.block)
 	}
@@ -101,16 +68,12 @@ func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compoun
 		root["fluid_ticks"] = encodeSavedTicks(ticks.fluid)
 	}
 	root["InfiniBurn"] = nbt.String("minecraft:infiniburn_overworld")
-	// Cache the light so a reload need not recompute it: the wire-format bytes
-	// are stored verbatim and decoded on load, lightCorrect marking them valid.
 	if c.lightCorrect && c.hasLightForms() {
 		root["lightCorrect"] = nbt.Byte(1)
 		root["LightData"] = nbt.ByteArray(c.lightForm())
 	}
 	pistonTags := c.encodePistonRides()
 	blockEntities := make([]nbt.Tag, 0, len(live)+len(pistonTags)+len(c.carriedBlockEntities.Items))
-	// A file older than the furnace burn-time fixer gets furnace progress under
-	// the old names, so the fixer does not run over the current ones.
 	if c.claimedVersion() < furnaceBurnTimeVersion {
 		for _, entry := range live {
 			if compound, ok := entry.(nbt.CompoundTag); ok {
@@ -121,7 +84,6 @@ func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compoun
 	blockEntities = append(blockEntities, live...)
 	blockEntities = append(blockEntities, pistonTags...)
 	blockEntities = append(blockEntities, c.savedCarriedEntries()...)
-	// Text is a JSON string until the file's text component fixer.
 	if c.claimedVersion() < textComponentVersion {
 		blockEntities = flattenBlockEntities(blockEntities)
 	}
@@ -134,8 +96,6 @@ func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compoun
 	return root, nil
 }
 
-// claimedVersion is the file's DataVersion claim, or the current one when there
-// is none (generated, or a zero claim, which level.dat's rule reads alike).
 func (c *Chunk) claimedVersion() int32 {
 	if c.dataVersion != 0 {
 		return c.dataVersion
@@ -143,9 +103,6 @@ func (c *Chunk) claimedVersion() int32 {
 	return dataVersion
 }
 
-// encodeSectionNBT writes a section: its Y, block_states (named palette, plus
-// packed longs if more than one state) and biomes (one name per distinct biome,
-// plus packed per-cell indices if mixed).
 func encodeSectionNBT(s *section, y int32) nbt.Compound {
 	palette, indices := s.blockPalette()
 
@@ -157,7 +114,6 @@ func encodeSectionNBT(s *section, y int32) nbt.Compound {
 			paletteType = nbt.TypeCompound
 		}
 	}
-	// Defer mixed-list wrappers to the encoder so they need not be allocated.
 	blockStates := nbt.Compound{
 		"palette": nbt.List{Elem: paletteType, Items: paletteEntries},
 	}
@@ -176,9 +132,6 @@ func encodeSectionNBT(s *section, y int32) nbt.Compound {
 		},
 	}
 	if s.biomes != nil {
-		// One packed index per cell, at the width the palette's entries need.
-		// A cell array holding one biome (a whole-section /fillbiome) has no
-		// width to pack at, so it saves as the single-entry form.
 		var palette [biomesPerSection]int32
 		var cellIndices [biomesPerSection]uint16
 		cellPalette := palette[:s.biomePalette(&palette, &cellIndices)]
@@ -199,9 +152,6 @@ func encodeSectionNBT(s *section, y int32) nbt.Compound {
 	}
 }
 
-// blockPalette returns the section's distinct states in first-seen order and
-// each block's index; a uniform (nil blocks) section gets a one-entry palette
-// and no indices.
 func (s *section) blockPalette() (palette []uint16, indices []uint16) {
 	blocks := s.blocks.Load()
 	if blocks == nil {
@@ -210,7 +160,6 @@ func (s *section) blockPalette() (palette []uint16, indices []uint16) {
 	return mixedPalette(blocks)
 }
 
-// mixedPalette is blockPalette for a section with a block array.
 func mixedPalette(blocks *blockWords) (palette []uint16, indices []uint16) {
 	var states [blocksPerSection]uint16
 	blocks.unpack(&states)
@@ -223,14 +172,8 @@ func mixedPalette(blocks *blockWords) (palette []uint16, indices []uint16) {
 	return palette, indices
 }
 
-// indexScratch holds mixedPalette's index slices; encodeSectionNBT returns
-// them once packed.
 var indexScratch = sync.Pool{New: func() any { s := make([]uint16, blocksPerSection); return &s }}
 
-// paletteOf returns the distinct states in first-seen order and a table of
-// each one's index plus one (zero for absent). A table, not a map, because the
-// lookup runs for every block of every section sent or saved; return it through
-// releasePalette.
 func paletteOf(states *[blocksPerSection]uint16) ([]uint16, *[1 << 16]uint16) {
 	slots := paletteSlots.Get().(*[1 << 16]uint16)
 	palette := make([]uint16, 0, 8)
@@ -246,8 +189,6 @@ func paletteOf(states *[blocksPerSection]uint16) ([]uint16, *[1 << 16]uint16) {
 	return palette, slots
 }
 
-// releasePalette clears the entries paletteOf set and returns the table to the
-// pool, where tables are all zero.
 func releasePalette(palette []uint16, slots *[1 << 16]uint16) {
 	for _, state := range palette {
 		slots[state] = 0
@@ -257,11 +198,6 @@ func releasePalette(palette []uint16, slots *[1 << 16]uint16) {
 
 var paletteSlots = sync.Pool{New: func() any { return new([1 << 16]uint16) }}
 
-// blockPaletteEntry is a state's compact codec tag.
-// An unknown ID (newer version or mod) is written as air so a vanilla client
-// can still read the chunk.
-//
-// The tags are cached and shared: a caller must not write into one.
 func blockPaletteEntry(stateID uint16) nbt.Tag {
 	if int(stateID) >= registry.StateCount {
 		stateID = airState
@@ -280,9 +216,6 @@ func buildBlockPaletteEntry(stateID uint16) nbt.Tag {
 	return registry.BlockStateCodecTag(stateID)
 }
 
-// packLongs packs indices into a long array at bitsPerEntry bits from the low
-// bit up, never crossing a long boundary: putPacked's wire layout, as an NBT
-// long array.
 func packLongs(indices []uint16, bitsPerEntry int) nbt.LongArray {
 	perLong := 64 / bitsPerEntry
 	longs := make(nbt.LongArray, 0, (len(indices)+perLong-1)/perLong)
@@ -296,8 +229,6 @@ func packLongs(indices []uint16, bitsPerEntry int) nbt.LongArray {
 	return longs
 }
 
-// biomeName is a biome ID's registry name, or plains for an out-of-range ID
-// (what a newer world's unknown biome reduces to).
 func biomeName(id int32) string {
 	reg, ok := registry.Get("minecraft:worldgen/biome")
 	if !ok {
@@ -309,7 +240,6 @@ func biomeName(id int32) string {
 	return reg.Entries[id]
 }
 
-// biomeID is a biome name's ID, or plains if unregistered.
 func biomeID(name string) int32 {
 	reg, ok := registry.Get("minecraft:worldgen/biome")
 	if !ok {
@@ -322,32 +252,18 @@ func biomeID(name string) int32 {
 	return id
 }
 
-// chunkDataVersionFloor is the oldest chunk DataVersion read: the first after
-// the Level unwrapping and the height, biome and tick list fixes this server
-// does not carry (1.18 is 2860). The fixes after it are fixOldChunkRoot,
-// fixLegacyPalette and fixOldBlockEntity.
-// vanilla: DataFixers.addFixers (v2842 ChunkRenamesFix, v2843 OverreachingTickFix)
 const chunkDataVersionFloor = 2843
 
-// entityDataVersionFloor is the oldest DataVersion of a stored entity read:
-// older ones are from before 1.15, whose fixes are not ported.
 const entityDataVersionFloor = levelChunkFloor
 
-// entityFixesBelow is the DataVersion of 1.16.5: an entity saved before it
-// goes through upgradePre1165Entity first.
-// vanilla: DataFixers.addFixers (v2586)
 const entityFixesBelow = 2586
 
-// Data versions of the block renames a chunk palette from below them gets.
 const (
-	creakingHeartStateVersion = 4294 // vanilla: DataFixers.addFixers (CreakingHeartBlockStateFix)
-	testBlockModeVersion      = 4305 // vanilla: DataFixers.addFixers (rename test block mode)
-	ironChainVersion          = 4541 // vanilla: DataFixers.addFixers (Rename chain to iron_chain)
+	creakingHeartStateVersion = 4294
+	testBlockModeVersion      = 4305
+	ironChainVersion          = 4541
 )
 
-// fixLegacyPalette renames, in place and keeping each entry's key spelling, the
-// blocks and properties a palette of the given data version predates.
-// vanilla: LegacyBlockPropertyRenameAndFix, LegacyBlockRenameFix
 func fixLegacyPalette(palette nbt.List, version int32) {
 	if version >= ironChainVersion {
 		return
@@ -373,9 +289,6 @@ func fixLegacyPalette(palette nbt.List, version int32) {
 	}
 }
 
-// legacyPaletteFixes are fixLegacyPalette's fixes by the block name they
-// match. A data fixer matches names from before the upgrade, which need not
-// be blocks any more, so the key is a string rather than a registry.Block.
 var legacyPaletteFixes = map[string]func(entry, props nbt.Compound, nameKey string, version int32){
 	"minecraft:creaking_heart": func(_, props nbt.Compound, _ string, version int32) {
 		if active, ok := props["active"]; ok && version < creakingHeartStateVersion {
@@ -416,7 +329,6 @@ var legacyPaletteFixes = map[string]func(entry, props nbt.Compound, nameKey stri
 		if version >= cauldronRenameVersion {
 			return
 		}
-		// vanilla: CauldronRenameFix
 		if level, _ := props["level"].(nbt.String); level == "" || level == "0" {
 			delete(entry, "Properties")
 			delete(entry, "properties")
@@ -434,8 +346,6 @@ var legacyPaletteFixes = map[string]func(entry, props nbt.Compound, nameKey stri
 	},
 }
 
-// renameSoulFire is the fix that renames a block from before
-// soulFireRenameVersion to name.
 func renameSoulFire(name string) func(entry, props nbt.Compound, nameKey string, version int32) {
 	return func(entry, _ nbt.Compound, nameKey string, version int32) {
 		if version < soulFireRenameVersion {
@@ -444,14 +354,9 @@ func renameSoulFire(name string) func(entry, props nbt.Compound, nameKey string,
 	}
 }
 
-// checkChunkFormat rejects a record older than decodeChunkNBT reads, a
-// DataVersion below chunkDataVersionFloor or below levelChunkFloor for a Level
-// wrapper, or a Status without namespace from a version that wrote one. A
-// chunk in the Level layout is rewritten in place to the current one.
 func checkChunkFormat(root nbt.Compound) error {
 	version, _ := nbt.IntField(root, "DataVersion")
 	if _, ok := root["Level"]; ok {
-		// A Level wrapper with no DataVersion is from before 1.9.
 		if version < levelChunkFloor {
 			return &unsupportedVersionError{version: int32(version)}
 		}
@@ -467,16 +372,12 @@ func checkChunkFormat(root nbt.Compound) error {
 	return nil
 }
 
-// unsupportedVersionError is a record saved before chunkDataVersionFloor,
-// which this server has no data fixers for.
 type unsupportedVersionError struct{ version int32 }
 
 func (e *unsupportedVersionError) Error() string {
 	return fmt.Sprintf("chunk data version %d is below %d", e.version, chunkDataVersionFloor)
 }
 
-// chunkIsFull reports whether the root is a readable, fully generated chunk;
-// a Status other than "minecraft:full" is (false, nil).
 func chunkIsFull(root nbt.Compound) (bool, error) {
 	if err := checkChunkFormat(root); err != nil {
 		return false, err
@@ -486,8 +387,6 @@ func chunkIsFull(root nbt.Compound) (bool, error) {
 	return string(status) == "minecraft:full", nil
 }
 
-// sectionBlockStates returns a section's block_states with the legacy palette
-// renames of dataVersion (0: unknown) applied.
 func sectionBlockStates(sec nbt.Compound, dataVersion int32) (nbt.Compound, bool) {
 	bs, ok := nbt.Get[nbt.Compound](sec, "block_states")
 	if ok && dataVersion != 0 {
@@ -497,18 +396,6 @@ func sectionBlockStates(sec nbt.Compound, dataVersion int32) (nbt.Compound, bool
 	return bs, ok
 }
 
-// decodeChunkNBT reads a chunk's root into a Chunk with its sections, biome
-// cells and carried block entities; the world that loads it does the wire
-// encoding, since a narrower dimension encodes only its band.
-//
-// A Status other than "minecraft:full" returns (nil, nil), so the caller
-// generates it like a never-saved chunk: vanilla worlds hold half-generated
-// chunks ("minecraft:empty", "minecraft:carved", ...) that would load all air
-// or half built.
-//
-// An older format, or an unknown block name or property, is an error: only the
-// block renames since chunkDataVersionFloor are fixed, and reading it as air or regenerating would let the next save
-// replace the original. Sections outside the overworld's Y range are skipped.
 func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 	if full, err := chunkIsFull(root); !full {
 		return nil, err
@@ -518,17 +405,12 @@ func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 	z, _ := nbt.IntField(root, "zPos")
 	c := newChunk(int32(x), int32(z))
 	c.pluginData, _ = nbt.Get[nbt.Compound](root, "plugins")
-	// Keep the file's claim for the save: data carried unread is still in that
-	// version's shape.
 	if version, ok := nbt.IntField(root, "DataVersion"); ok && version != 0 {
 		c.dataVersion = int32(version)
 	}
-	// LastUpdate as read; a save stamps the world's game time over it
-	// (saveChunk).
 	if lastUpdate, ok := nbt.Get[nbt.Long](root, "LastUpdate"); ok {
 		c.lastUpdate = int64(lastUpdate)
 	}
-	// The stored age is where the next pass's counting resumes.
 	if inhabited, ok := nbt.Get[nbt.Long](root, "InhabitedTime"); ok {
 		c.inhabitedTime = int64(inhabited)
 	}
@@ -589,8 +471,6 @@ func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 		c.carriedEntities = ent
 	}
 
-	// Load cached light if this server wrote it; a vanilla chunk has no
-	// LightData and is relit in Acquire.
 	if lightData, ok := nbt.Get[nbt.ByteArray](root, "LightData"); ok {
 		if c.decodeLight(lightData) {
 			c.lightFormsInit = true
@@ -614,7 +494,6 @@ func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 	return c, nil
 }
 
-// carryChunkRoot returns every root tag except the modelled and the
 // deliberately dropped ones.
 func carryChunkRoot(root nbt.Compound) nbt.Compound {
 	carried := nbt.Compound{}
@@ -627,9 +506,6 @@ func carryChunkRoot(root nbt.Compound) nbt.Compound {
 	return carried
 }
 
-// blockStatesLayout reads a section's block_states palette as state IDs and
-// checks its packed data covers every cell. data is empty for a uniform
-// section; stateIDs is empty for one with no palette.
 func blockStatesLayout(bs nbt.Compound) (stateIDs []uint16, data nbt.LongArray, bitsPerEntry int, err error) {
 	palette, _ := nbt.Get[nbt.List](bs, "palette")
 	if len(palette.Items) == 0 {
@@ -656,9 +532,6 @@ func blockStatesLayout(bs nbt.Compound) (stateIDs []uint16, data nbt.LongArray, 
 	return stateIDs, data, bitsPerEntry, nil
 }
 
-// blockStatesAt reads the states of the given cells (y<<8|z<<4|x) of a
-// section's block_states without building the section; a cell index outside
-// the palette reads as air, as in decodeSectionBlocks.
 func blockStatesAt(bs nbt.Compound, cells []int, out []uint16) error {
 	stateIDs, data, bitsPerEntry, err := blockStatesLayout(bs)
 	if err != nil {
@@ -682,11 +555,6 @@ func blockStatesAt(bs nbt.Compound, cells []int, out []uint16) error {
 	return nil
 }
 
-// decodeSectionBlocks fills a section from block_states: a single-entry palette
-// without data fills it whole, otherwise the longs unpack to palette indices.
-// The file has no bits-per-entry, so the palette size decides it, and an array
-// too short for 4096 entries at that width is refused rather than read past.
-// vanilla: PalettedContainer.unpack
 func decodeSectionBlocks(s *section, bs nbt.Compound) error {
 	stateIDs, data, bitsPerEntry, err := blockStatesLayout(bs)
 	if err != nil || len(stateIDs) == 0 {
@@ -698,7 +566,6 @@ func decodeSectionBlocks(s *section, bs nbt.Compound) error {
 	}
 	perLong := 64 / bitsPerEntry
 
-	// Counts must represent all 4096 cells, including an explicit uniform array.
 	counts := make([]uint32, len(stateIDs))
 	blocks := adoptPackedBlocks(stateIDs, data, bitsPerEntry, counts)
 	if blocks == nil {
@@ -735,7 +602,6 @@ func decodeSectionBlocks(s *section, bs nbt.Compound) error {
 	s.colliding, s.comparators, s.crossings = 0, 0, 0
 	var sculkCounts [sculkCellKinds]int
 	var touches, shapes int32
-	// Invalid indices read as air, which contributes to none of these tallies.
 	for pIdx, state := range stateIDs {
 		if n := int(counts[pIdx]); n > 0 {
 			if kind := s.countState(state, n, &touches, &shapes); kind != noSculkCell {
@@ -751,12 +617,6 @@ func decodeSectionBlocks(s *section, bs nbt.Compound) error {
 	return nil
 }
 
-// adoptPackedBlocks builds storage straight from the saved words when the file's
-// palette already is the in-memory layout: width 4-8, distinct states and every
-// index inside the palette. It counts each index into counts and returns nil
-// (counts then meaningless) for anything else, which the cell-by-cell decoder
-// handles. data holds at least a section's words.
-// vanilla: PalettedContainer.unpack
 func adoptPackedBlocks(stateIDs []uint16, data nbt.LongArray, bitsPerEntry int, counts []uint32) *blockWords {
 	if bitsPerEntry > maxIndirectBits {
 		return nil
@@ -785,7 +645,6 @@ func adoptPackedBlocks(stateIDs []uint16, data nbt.LongArray, bitsPerEntry int, 
 			word >>= bitsPerEntry
 		}
 		if take < b.perWord {
-			// Padding past the last cell is not part of the section.
 			long &= int64(1)<<(take*bitsPerEntry) - 1
 		}
 		b.words[w] = uint64(long)
@@ -794,9 +653,6 @@ func adoptPackedBlocks(stateIDs []uint16, data nbt.LongArray, bitsPerEntry int, 
 	return b
 }
 
-// packedIndices reads count indices of bitsPerEntry bits from a packed long
-// array (packLongs' layout); a short array reads zero, the palette's first
-// entry, for cells it does not reach.
 func packedIndices(data nbt.LongArray, bitsPerEntry, count int) []uint16 {
 	perLong := 64 / bitsPerEntry
 	mask := uint64(1)<<bitsPerEntry - 1
@@ -811,17 +667,10 @@ func packedIndices(data nbt.LongArray, bitsPerEntry, count int) []uint16 {
 	return indices
 }
 
-// decodeSectionBiomes fills the 4x4x4 biome cells from biomes: a single entry
-// covers the section; otherwise packed data whose width comes from the palette
-// size alone, not the long count. An index past the palette, or data short of
-// the grid, reads the first biome rather than failing the load.
-// vanilla: PalettedContainer.unpack
 func decodeSectionBiomes(s *section, bi nbt.Compound) {
 	palette, _ := nbt.Get[nbt.List](bi, "palette")
 	ids := make([]int32, 0, len(palette.Items))
 	for _, entry := range palette.Items {
-		// A non-name entry becomes plains instead of being dropped, so later
-		// entries keep their indices.
 		name, _ := entry.(nbt.String)
 		ids = append(ids, biomeID(string(name)))
 	}
@@ -852,7 +701,6 @@ func decodeSectionBiomes(s *section, bi nbt.Compound) {
 	s.biomes = cells
 }
 
-// uniform reports whether every cell holds the given biome.
 func uniform(cells []int32, biome int32) bool {
 	for _, cell := range cells {
 		if cell != biome {
@@ -862,8 +710,6 @@ func uniform(cells []int32, biome int32) bool {
 	return true
 }
 
-// resolveBlockState turns a block state palette entry into a state ID; ok
-// is false for an unregistered name, property or value.
 func resolveBlockState(entry nbt.Tag) (id uint16, ok bool) {
 	switch entry.(type) {
 	case nbt.CompoundTag, nbt.String:
@@ -875,8 +721,6 @@ func resolveBlockState(entry nbt.Tag) (id uint16, ok bool) {
 	if !ok {
 		return id, false
 	}
-	// FindState falls back to the default state for unmatched properties, and
-	// reading that would drop the stored values on the next save.
 	have := registry.StateProps(id)
 	for k, v := range overrides {
 		if have[k] != v {
@@ -886,14 +730,10 @@ func resolveBlockState(entry nbt.Tag) (id uint16, ok bool) {
 	return id, true
 }
 
-// String form for error messages.
 func (c *Chunk) String() string {
 	return fmt.Sprintf("chunk(%d,%d)", c.x, c.z)
 }
 
-// rebaseBlockEntityPos moves a block entity's x/z into chunk (cx, cz), keeping
-// the in-chunk offset.
-// vanilla: BlockEntity.getPosFromTag
 func rebaseBlockEntityPos(entry nbt.CompoundTag, cx, cz int32) {
 	x, _ := nbt.Get[nbt.Int](entry.Entries(), "x")
 	z, _ := nbt.Get[nbt.Int](entry.Entries(), "z")

@@ -5,7 +5,6 @@ import (
 	"sync/atomic"
 )
 
-// MaxTicketRadius caps the radius of a plugin chunk ticket.
 const MaxTicketRadius = 32
 
 type ticketKey struct {
@@ -13,29 +12,19 @@ type ticketKey struct {
 	radius int
 }
 
-// chunkTickets is the plugin tickets of one dimension. They are not saved:
-// a plugin adds them again when it enables.
 type chunkTickets struct {
 	mu sync.Mutex
 	// generation is bumped under mu after changing ticket counts.
-	generation atomic.Uint64
-	// held counts the identical tickets added at one centre and radius.
-	held map[ticketKey]int
-	// ticking counts, per chunk, the tickets that block-tick it.
-	ticking map[ChunkPos]int
-	// loaded and entity count, per chunk, the tickets that load it and that
-	// entity-tick it.
+	generation     atomic.Uint64
+	held           map[ticketKey]int
+	ticking        map[ChunkPos]int
 	loaded, entity map[ChunkPos]int
-	// entityHeld counts, per chunk, the test holds that entity-tick it.
-	entityHeld map[ChunkPos]int
-	// timed is the expiry tick of each ticket placed with AddTimedTicket.
-	timed map[ticketKey]int64
+	entityHeld     map[ChunkPos]int
+	timed          map[ticketKey]int64
 }
 
-// TicketGeneration identifies the current ticket counts for ticking decisions.
 func (w *World) TicketGeneration() uint64 { return w.tickets.generation.Load() }
 
-// ticketSquare lists the chunks within reach (Chebyshev) of pos.
 func ticketSquare(pos ChunkPos, reach int) []ChunkPos {
 	if reach < 0 {
 		return nil
@@ -49,11 +38,6 @@ func ticketSquare(pos ChunkPos, reach int) []ChunkPos {
 	return out
 }
 
-// AddTicket keeps the chunks within radius of pos loaded, and those within
-// radius-1 block-ticking, until a matching RemoveTicket. It returns the
-// loaded chunks; a radius outside 0..MaxTicketRadius adds nothing.
-// vanilla: ServerChunkCache.addTicketWithRadius (level 33 - radius,
-// ChunkLevel.isBlockTicking)
 func (w *World) AddTicket(pos ChunkPos, radius int) []ChunkPos {
 	if radius < 0 || radius > MaxTicketRadius {
 		return nil
@@ -84,8 +68,6 @@ func (w *World) AddTicket(pos ChunkPos, radius int) []ChunkPos {
 	return loaded
 }
 
-// RemoveTicket undoes one AddTicket with the same pos and radius; without
-// one it does nothing.
 func (w *World) RemoveTicket(pos ChunkPos, radius int) {
 	t := &w.tickets
 	key := ticketKey{pos, radius}
@@ -119,10 +101,6 @@ func (w *World) RemoveTicket(pos ChunkPos, radius int) {
 	}
 }
 
-// AddTimedTicket places an AddTicket that ExpireTickets removes once the
-// world's age reaches until; placing it again at the same pos and radius
-// moves the expiry instead of adding a second ticket.
-// vanilla: TicketStorage.addTicket (a ticket's timeout is renewed)
 func (w *World) AddTimedTicket(pos ChunkPos, radius int, until int64) {
 	key := ticketKey{pos, radius}
 	t := &w.tickets
@@ -140,7 +118,6 @@ func (w *World) AddTimedTicket(pos ChunkPos, radius int, until int64) {
 	w.AddTicket(pos, radius)
 }
 
-// ExpireTickets removes the timed tickets whose expiry is at or before now.
 func (w *World) ExpireTickets(now int64) {
 	t := &w.tickets
 	t.mu.Lock()
@@ -157,7 +134,6 @@ func (w *World) ExpireTickets(now int64) {
 	}
 }
 
-// ChunkTicketed reports whether a plugin ticket makes pos tick.
 func (w *World) ChunkTicketed(pos ChunkPos) bool {
 	t := &w.tickets
 	t.mu.Lock()
@@ -165,8 +141,6 @@ func (w *World) ChunkTicketed(pos ChunkPos) bool {
 	return t.ticking[pos] > 0
 }
 
-// ChunkTicketEntityTicking reports whether a plugin ticket or a test hold entity-ticks pos.
-// vanilla: ChunkLevel.isEntityTicking (level <= 31)
 func (w *World) ChunkTicketEntityTicking(pos ChunkPos) bool {
 	t := &w.tickets
 	t.mu.Lock()
@@ -174,7 +148,6 @@ func (w *World) ChunkTicketEntityTicking(pos ChunkPos) bool {
 	return t.entity[pos] > 0 || t.entityHeld[pos] > 0
 }
 
-// BlockTickTicketCoverage reports whether a ticket or test hold makes pos eligible for scheduled ticks and block entity ticks.
 func (w *World) BlockTickTicketCoverage(pos ChunkPos) bool {
 	t := &w.tickets
 	t.mu.Lock()
@@ -195,7 +168,6 @@ func (w *World) BlockTickTicketCoverage(pos ChunkPos) bool {
 	return false
 }
 
-// AnyChunkTicketed reports whether any plugin ticket is held.
 func (w *World) AnyChunkTicketed() bool {
 	t := &w.tickets
 	t.mu.Lock()
@@ -203,9 +175,6 @@ func (w *World) AnyChunkTicketed() bool {
 	return len(t.held) > 0
 }
 
-// HoldEntityTicking makes pos entity-tick, and keeps it loaded, until the
-// release it returns is called. It is the test hooks' way to simulate a chunk
-// no player stands near; plugin tickets are not involved.
 func (w *World) HoldEntityTicking(pos ChunkPos) (release func()) {
 	t := &w.tickets
 	t.mu.Lock()
@@ -227,8 +196,6 @@ func (w *World) HoldEntityTicking(pos ChunkPos) (release func()) {
 	}
 }
 
-// AnyEntityTicketed reports whether a plugin ticket or a held chunk
-// entity-ticks anything.
 func (w *World) AnyEntityTicketed() bool {
 	t := &w.tickets
 	t.mu.Lock()

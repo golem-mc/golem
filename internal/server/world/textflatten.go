@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// unflattenMessages converts a message list's JSON strings to components.
 func unflattenMessages(list nbt.List) nbt.List {
 	items := make([]nbt.Tag, len(list.Items))
 	for i, item := range list.Items {
@@ -19,8 +18,6 @@ func unflattenMessages(list nbt.List) nbt.List {
 	return mixedList(items)
 }
 
-// unflattenBlockEntityText applies UnflattenTextComponentFix to a block entity:
-// sign messages and a CustomName.
 func unflattenBlockEntityText(entries nbt.Compound) {
 	if name, ok := entries["CustomName"]; ok {
 		entries["CustomName"] = unflattenJSON(name)
@@ -38,8 +35,6 @@ func unflattenBlockEntityText(entries nbt.Compound) {
 	}
 }
 
-// flattenText writes a component as the JSON string a file older than
-// textComponentVersion stores.
 func flattenText(tag nbt.Tag) nbt.Tag {
 	data, err := json.Marshal(textJSONValue(nbt.ListElement(tag)))
 	if err != nil {
@@ -48,7 +43,6 @@ func flattenText(tag nbt.Tag) nbt.Tag {
 	return nbt.String(data)
 }
 
-// textJSONValue is the JSON value of a component tag; a byte is a flag.
 func textJSONValue(tag nbt.Tag) any {
 	switch v := tag.(type) {
 	case nbt.String:
@@ -82,8 +76,6 @@ func textJSONValue(tag nbt.Tag) any {
 	return nil
 }
 
-// flattenedBlockEntityText returns the fields of a block entity to write over
-// its entries so an older file's fixers read its text; nil when it has none.
 func flattenedBlockEntityText(entries nbt.Compound) map[string]nbt.Tag {
 	var out map[string]nbt.Tag
 	set := func(key string, value nbt.Tag) {
@@ -116,8 +108,6 @@ func flattenedBlockEntityText(entries nbt.Compound) map[string]nbt.Tag {
 	return out
 }
 
-// flattenBlockEntities returns the list's entries with their text as JSON
-// strings. The entries are copied: a carried one is kept in memory as read.
 func flattenBlockEntities(entries []nbt.Tag) []nbt.Tag {
 	out := make([]nbt.Tag, len(entries))
 	for i, entry := range entries {
@@ -138,7 +128,6 @@ func flattenBlockEntities(entries []nbt.Tag) []nbt.Tag {
 	return out
 }
 
-// fixSignClickEvents renames the click and hover events in a sign's lines.
 func fixSignClickEvents(entries nbt.Compound) {
 	for _, side := range []string{"front_text", "back_text"} {
 		text, ok := nbt.Get[nbt.Compound](entries, side)
@@ -155,9 +144,6 @@ func fixSignClickEvents(entries nbt.Compound) {
 	}
 }
 
-// fixTextEvents renames hoverEvent and clickEvent in a component and in the
-// components under it, and returns the component.
-// vanilla: TextComponentHoverAndClickEventFix
 func fixTextEvents(tag nbt.Tag) nbt.Tag {
 	switch v := tag.(type) {
 	case nbt.List:
@@ -187,8 +173,6 @@ func fixTextEvents(tag nbt.Tag) nbt.Tag {
 	return tag
 }
 
-// fixListItemEvents is fixTextEvents for a list item, which a mixed list
-// wraps in a compound with one empty key.
 func fixListItemEvents(item nbt.Tag) nbt.Tag {
 	if wrapper, ok := item.(nbt.Compound); ok && len(wrapper) == 1 {
 		if inner, ok := wrapper[""]; ok {
@@ -229,8 +213,6 @@ func fixHoverEvent(hover nbt.Compound) nbt.Compound {
 	return hover
 }
 
-// fixClickEvent renames a click event's value by its action; nil drops an
-// event vanilla finds invalid.
 func fixClickEvent(click nbt.Compound) nbt.Compound {
 	action, _ := nbt.Get[nbt.String](click, "action")
 	value, _ := click["value"].(nbt.String)

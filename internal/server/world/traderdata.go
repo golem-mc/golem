@@ -8,20 +8,13 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// wanderingTraderFile is the wandering trader spawner's server-wide file.
-// vanilla: WanderingTraderData.TYPE
 const wanderingTraderFile = "data/minecraft/wandering_trader.dat"
 
-// TraderSpawnState is the wandering trader spawner's saved countdown: ticks
-// until the next roll and its percent chance.
-// vanilla: WanderingTraderData
 type TraderSpawnState struct {
 	SpawnDelay  int32
 	SpawnChance int32
 }
 
-// WanderingTraderData is the saved TraderSpawnState, read at start and written
-// by later saves when it changed.
 type WanderingTraderData struct {
 	root string
 
@@ -30,9 +23,6 @@ type WanderingTraderData struct {
 	dirty bool
 }
 
-// NewWanderingTraderData loads root's wandering_trader.dat, with vanilla's
-// defaults (24000 ticks, 25%) for a missing file or field.
-// vanilla: WanderingTraderData.CODEC
 func NewWanderingTraderData(root string) *WanderingTraderData {
 	d := &WanderingTraderData{root: root, state: TraderSpawnState{SpawnDelay: 24000, SpawnChance: 25}}
 	data, err := readSavedData(root, wanderingTraderFile)
@@ -52,7 +42,6 @@ func NewWanderingTraderData(root string) *WanderingTraderData {
 }
 
 // Update runs f on the state under the lock and marks it for saving if f
-// changed it.
 func (d *WanderingTraderData) Update(f func(*TraderSpawnState)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -61,7 +50,6 @@ func (d *WanderingTraderData) Update(f func(*TraderSpawnState)) {
 	d.dirty = d.dirty || d.state != was
 }
 
-// Save writes wandering_trader.dat if the state changed since the last save.
 func (d *WanderingTraderData) Save() {
 	d.mu.Lock()
 	defer d.mu.Unlock()

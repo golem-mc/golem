@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// SpawnChunk holds an origin; other chunks use ordinary live world lookups.
 type SpawnChunk struct {
 	*World
 	origin    *loadedChunk
@@ -17,7 +16,6 @@ type SpawnChunk struct {
 	fortress  bool
 }
 
-// HoldSpawnChunk holds pos if loaded; a successful hold needs Close.
 func (w *World) HoldSpawnChunk(pos ChunkPos) (SpawnChunk, bool) {
 	w.mu.RLock()
 	l, _ := w.loadedAt(pos)
@@ -37,18 +35,14 @@ func (w *World) HoldSpawnChunk(pos ChunkPos) (SpawnChunk, bool) {
 	return SpawnChunk{World: w, origin: l, fortress: fortress}, true
 }
 
-// Close releases the origin's user hold.
 func (s *SpawnChunk) Close() { s.Release(s.origin.pos) }
 
-// InOrigin reports whether the position belongs to the held chunk.
 func (s *SpawnChunk) InOrigin(x, z int32) bool {
 	return x>>4 == s.origin.pos.X && z>>4 == s.origin.pos.Z
 }
 
-// HasFortresses reports the underlying generator's fortress capability.
 func (s *SpawnChunk) HasFortresses() bool { return s.fortress }
 
-// BlockAt reads the origin's atomic section storage directly.
 func (s *SpawnChunk) BlockAt(x, y, z int32) uint16 {
 	if s.InOrigin(x, z) {
 		return s.origin.chunk.sharedBlockAt(x&15, y, z&15)
@@ -56,7 +50,6 @@ func (s *SpawnChunk) BlockAt(x, y, z int32) uint16 {
 	return s.World.BlockAt(x, y, z)
 }
 
-// SurfaceHeight reads the live origin heightmap initialized at acquisition.
 func (s *SpawnChunk) SurfaceHeight(x, z int32) int32 {
 	if s.InOrigin(x, z) {
 		return s.OriginSurfaceHeight(x&15, z&15)
@@ -64,20 +57,16 @@ func (s *SpawnChunk) SurfaceHeight(x, z int32) int32 {
 	return s.World.SurfaceHeight(x, z)
 }
 
-// OriginSurfaceHeight reads the initialized live height at origin-local coordinates.
 func (s *SpawnChunk) OriginSurfaceHeight(x, z int32) int32 {
 	return atomic.LoadInt32(&s.origin.surface.Load()[x][z])
 }
 
-// ChunkLoadedAt knows the held origin cannot unload.
 func (s *SpawnChunk) ChunkLoadedAt(x, z int32) bool {
 	return s.InOrigin(x, z) || s.nearAt(ChunkPos{X: x >> 4, Z: z >> 4}) != nil || s.World.ChunkLoadedAt(x, z)
 }
 
-// ResetSpawnStep discards the biome memo before a walk step or after a sink.
 func (s *SpawnChunk) ResetSpawnStep() { s.biomeRead = false }
 
-// Biome shares only the last position read during one synchronous walk step.
 func (s *SpawnChunk) Biome(x, y, z int32) registry.Biome {
 	pos := [3]int32{x, y, z}
 	if !s.biomeRead || pos != s.biomePos {
@@ -87,10 +76,6 @@ func (s *SpawnChunk) Biome(x, y, z int32) registry.Biome {
 	return s.biome
 }
 
-// SpawnBiome is Biome mapped through representatives, with invalid IDs passed
-// through. It skips the jittered corner only when every parent of one loaded
-// grid maps to the same representative.
-// vanilla: BiomeManager.getBiome
 func (s *SpawnChunk) SpawnBiome(x, y, z int32, reps *[registry.BiomeCount]registry.Biome) registry.Biome {
 	w := s.World
 	minQY, maxQY := w.MinY()>>2, (w.MinY()+w.Height()-1)>>2
@@ -117,8 +102,6 @@ func mapSpawnBiome(b registry.Biome, reps *[registry.BiomeCount]registry.Biome) 
 	return reps[b]
 }
 
-// InitialSpawnBlocked is the initial spawn check's isRedstoneConductor.
-// vanilla: NaturalSpawner.spawnCategoryForPosition
 func (s *SpawnChunk) InitialSpawnBlocked(x, y, z int32) bool {
 	if !s.InOrigin(x, z) {
 		return s.ConductorAt(x, y, z)
@@ -147,10 +130,6 @@ func (s *SpawnChunk) spawnBlockedAt(x, y, z int32, bits uint64) bool {
 	return bits == 2
 }
 
-// spawnCollision holds 32 two-bit cells per word, each independently 00
-// unknown, 01 false, 10 true or 11 live; a nonzero word says nothing about its
-// other cells. Shulker lid changes do not write the block state. Singleton
-// arrays are never accessed.
 type spawnCollision [128]atomic.Uint64
 
 var spawnAll, spawnNone spawnCollision
@@ -197,7 +176,6 @@ func (s *SpawnChunk) initialSpawnBlocked(sec *section, i int) uint64 {
 		return bits
 	}
 	b := sec.blocks.Load()
-	// Two equal, repeated-nibble words describe 32 copies of one state.
 	if b != nil && b.bits == 4 {
 		j := (i &^ 31) >> 4
 		lo, hi := b.words[j], b.words[j+1]
@@ -216,7 +194,6 @@ func (s *SpawnChunk) initialSpawnBlocked(sec *section, i int) uint64 {
 	return bits
 }
 
-// mergeSpawnCells ORs cells into a word without losing concurrent fills; a
 // cell both sides hold agrees, since storage cannot change under the read lock.
 func mergeSpawnCells(word *atomic.Uint64, cells uint64) {
 	for {
@@ -227,7 +204,6 @@ func mergeSpawnCells(word *atomic.Uint64, cells uint64) {
 	}
 }
 
-// Only the class is static; a live entry still resolves the lid at the cell.
 var spawnCollisionKinds = func() (kinds [65536]uint8) {
 	for state := range kinds {
 		switch {

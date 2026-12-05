@@ -9,38 +9,22 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// chunkTicketsFile is where vanilla keeps a dimension's chunk tickets, under its
-// storage folder. vanilla: TicketStorage.TYPE
 const chunkTicketsFile = "data/minecraft/chunk_tickets.dat"
 
 const (
-	// forcedTicketType is the ticket type /forceload adds. vanilla: TicketType.FORCED
-	forcedTicketType = "minecraft:forced"
-	// forcedTicketLevel is the level of a forced chunk's ticket: entity
-	// ticking. vanilla: ChunkMap.FORCED_TICKET_LEVEL, ChunkLevel.ENTITY_TICKING_LEVEL
-	forcedTicketLevel = 31
-	// MaxForceLoadChunks caps the chunks one /forceload add or remove names.
-	// vanilla: ForceLoadCommand.MAX_CHUNK_LIMIT
+	forcedTicketType   = "minecraft:forced"
+	forcedTicketLevel  = 31
 	MaxForceLoadChunks = 256
 )
 
-// forcedReach is how far from a forced chunk the chunks stay loaded: the
-// 8 neighbours block-tick and the ring beyond them is the loaded border.
-// vanilla: ChunkLevel.FULL_CHUNK_LEVEL (33) minus ChunkMap.FORCED_TICKET_LEVEL (31)
 const forcedReach = 2
 
-// forcedChunks is the chunks /forceload keeps loaded in one dimension; each
-// holds its whole forcedFootprint with one Acquire per chunk while forced.
 type forcedChunks struct {
-	set map[ChunkPos]struct{}
-	// others are saved tickets of other types, carried to the next write
-	// untouched.
+	set    map[ChunkPos]struct{}
 	others []nbt.Tag
 	dirty  bool
 }
 
-// loadForcedChunks reads the dimension's ticket file; a missing or unusable
-// one reads as no tickets.
 func (w *World) loadForcedChunks() {
 	w.forced = &forcedChunks{set: map[ChunkPos]struct{}{}}
 	data, version, err := readSavedDataVersion(w.storage, chunkTicketsFile, MaxSavedData, false)
@@ -71,9 +55,6 @@ func (w *World) loadForcedChunks() {
 	}
 }
 
-// upgradeForcedTickets turns the pre-1.21.5 {Forced: [L; packed...]} into
-// forced tickets.
-// vanilla: ForcedChunkToTicketFix (v4297)
 func upgradeForcedTickets(data nbt.Compound, version int32) {
 	if version >= 4297 {
 		return
@@ -96,9 +77,6 @@ func upgradeForcedTickets(data nbt.Compound, version int32) {
 	delete(data, "Forced")
 }
 
-// ticketPos reads a ticket's chunk_pos: an int pair, or a packed long whatever
-// the file's version.
-// vanilla: ChunkTicketUnpackPosFix (v4309), ChunkPos.pack
 func ticketPos(tag nbt.Tag) (ChunkPos, bool) {
 	switch v := tag.(type) {
 	case nbt.IntArray:
@@ -112,7 +90,6 @@ func ticketPos(tag nbt.Tag) (ChunkPos, bool) {
 	return ChunkPos{}, false
 }
 
-// forcedFootprint is the chunks a forced chunk at pos keeps loaded.
 func forcedFootprint(pos ChunkPos) []ChunkPos {
 	out := make([]ChunkPos, 0, (2*forcedReach+1)*(2*forcedReach+1))
 	for dz := -forcedReach; dz <= forcedReach; dz++ {
@@ -123,10 +100,6 @@ func forcedFootprint(pos ChunkPos) []ChunkPos {
 	return out
 }
 
-// HoldForcedChunks loads every forced chunk with its footprint and keeps
-// them held, which the server runs once at startup. It returns how many
-// distinct chunks that is.
-// vanilla: MinecraftServer.prepareLevels
 func (w *World) HoldForcedChunks() int {
 	var held []ChunkPos
 	distinct := map[ChunkPos]struct{}{}
@@ -141,10 +114,6 @@ func (w *World) HoldForcedChunks() int {
 	return len(distinct)
 }
 
-// SetChunkForced forces or releases the chunk at pos, reporting whether that
-// changed anything. A forced chunk is loaded at once, with its footprint, and
-// stays loaded.
-// vanilla: ServerLevel.setChunkForced
 func (w *World) SetChunkForced(pos ChunkPos, forced bool) bool {
 	w.mu.Lock()
 	_, was := w.forced.set[pos]
@@ -171,9 +140,6 @@ func (w *World) SetChunkForced(pos ChunkPos, forced bool) bool {
 	return true
 }
 
-// ForcedChunks lists the forced chunks in /forceload query's order: sorted
-// packed longs, so by z, then x as unsigned 32-bit.
-// vanilla: ForceLoadCommand.listForceLoad, ChunkPos.pack
 func (w *World) ForcedChunks() []ChunkPos {
 	w.mu.RLock()
 	out := make([]ChunkPos, 0, len(w.forced.set))
@@ -190,14 +156,12 @@ func (w *World) ForcedChunks() []ChunkPos {
 	return out
 }
 
-// AnyChunkForced reports whether any chunk is forced.
 func (w *World) AnyChunkForced() bool {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return len(w.forced.set) > 0
 }
 
-// ChunkForced reports whether the chunk at pos is forced.
 func (w *World) ChunkForced(pos ChunkPos) bool {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -205,8 +169,6 @@ func (w *World) ChunkForced(pos ChunkPos) bool {
 	return ok
 }
 
-// saveForcedChunks writes the ticket file when the forced set changed since
-// the last write.
 func (w *World) saveForcedChunks() {
 	w.mu.Lock()
 	if !w.forced.dirty {

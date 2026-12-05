@@ -11,38 +11,21 @@ import (
 	"github.com/pierrec/lz4/v4"
 )
 
-// Compression type 4 is not the LZ4 frame format but lz4-java's LZ4Block
-// framing: 64 KiB blocks, each in an envelope of magic, token byte,
-// little-endian int32 compressed and uncompressed lengths, the block's XXH32,
-// then the raw LZ4 block (stored verbatim when LZ4 cannot shrink it). An
-// envelope with both lengths zero ends the stream.
-// vanilla: RegionFileVersion.VERSION_LZ4 over net.jpountz.lz4.LZ4BlockOutputStream
 const (
 	lz4BlockMagic   = "LZ4Block"
-	lz4MethodStored = byte(0x10) // block stored verbatim
-	lz4MethodLZ4    = byte(0x20) // block in the raw LZ4 block format
+	lz4MethodStored = byte(0x10)
+	lz4MethodLZ4    = byte(0x20)
 
-	// lz4Level65536 is the 64 KiB block's size class, 32 - bits.Len(64*1024-1)
-	// - 10: the token's low nibble, which a reader turns back into the bound 1
-	// << (10 + level).
 	lz4Level65536 = byte(6)
 	lz4BlockSize  = 64 * 1024
 
-	// lz4ChecksumSeed is XXH32's default seed, used for every block.
-	// vanilla: LZ4BlockOutputStream.DEFAULT_SEED
 	lz4ChecksumSeed = 0x9747B28C
 
-	// The envelope checksum is XXH32 without its top four bits: lz4-java
-	// computes it through StreamingXXHash32.asChecksum, whose getValue masks
-	// with 0xFFFFFFF, for both LZ4Block streams.
 	lz4ChecksumMask = 0x0FFFFFFF
 
-	// lz4EnvelopeLen is the magic, the token and the three lengths.
 	lz4EnvelopeLen = len(lz4BlockMagic) + 1 + 4 + 4 + 4
 )
 
-// lz4CompressStream frames data as vanilla reads it: one envelope per 64 KiB
-// block, then the empty terminator.
 func lz4CompressStream(data []byte) []byte {
 	out := make([]byte, 0, len(data)+2*lz4EnvelopeLen)
 	for len(data) > 0 {
@@ -57,15 +40,12 @@ func lz4CompressStream(data []byte) []byte {
 		}
 		out = appendEnvelope(out, method|lz4Level65536, body, block)
 	}
-	// The terminal envelope: both lengths and the checksum zero.
 	out = append(out, lz4BlockMagic...)
 	out = append(out, lz4MethodStored|lz4Level65536)
 	var zeros [12]byte
 	return append(out, zeros[:]...)
 }
 
-// appendEnvelope adds one envelope: magic, token, both lengths, the raw block's
-// checksum, then body.
 func appendEnvelope(dst []byte, token byte, body, raw []byte) []byte {
 	var head [lz4EnvelopeLen]byte
 	copy(head[:len(lz4BlockMagic)], lz4BlockMagic)
@@ -77,14 +57,10 @@ func appendEnvelope(dst []byte, token byte, body, raw []byte) []byte {
 	return append(dst, body...)
 }
 
-// lz4Checksum is the truncated XXH32 an envelope carries.
 func lz4Checksum(raw []byte) uint32 {
 	return xxhash32(raw, lz4ChecksumSeed) & lz4ChecksumMask
 }
 
-// lz4DecompressStream reads LZ4Block framing, refusing broken structure or
-// checksums rather than decoding what it can, so a damaged chunk is unreadable
-// instead of half-read.
 func lz4DecompressStream(data []byte) ([]byte, error) {
 	var out bytes.Buffer
 	for {
@@ -109,8 +85,6 @@ func lz4DecompressStream(data []byte) ([]byte, error) {
 			}
 			return out.Bytes(), nil
 		}
-		// The token's low nibble is the size class, which bounds both lengths
-		// before anything is allocated.
 		if compressedLen == 0 || originalLen > 1<<(10+(token&0xF)) ||
 			(method == lz4MethodStored && originalLen != compressedLen) {
 			return nil, errors.New("lz4: block lengths out of bounds")
@@ -137,8 +111,6 @@ func lz4DecompressStream(data []byte) ([]byte, error) {
 	}
 }
 
-// xxhash32 is XXH32, each envelope's checksum of its uncompressed bytes.
-// vanilla: net.jpountz.xxhash in the same library
 func xxhash32(data []byte, seed uint32) uint32 {
 	const (
 		p1 = 2654435761

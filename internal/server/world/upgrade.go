@@ -12,21 +12,13 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// UpgradeOptions are the command line's --eraseCache and --recreateRegionFiles.
 type UpgradeOptions struct {
-	// EraseCache also drops the cached heightmaps and light of every chunk.
 	EraseCache bool
-	// Recreate writes each region to a fresh file that replaces the old one.
-	Recreate bool
+	Recreate   bool
 }
 
-// CurrentDataVersion is the DataVersion a written chunk claims.
 const CurrentDataVersion = dataVersion
 
-// UpgradeWorld rewrites every chunk, entity and poi record of every dimension
-// under root at the current DataVersion. A record older than this server reads
-// is left as stored and logged.
-// vanilla: WorldUpgrader.work
 func UpgradeWorld(root string, opts UpgradeOptions) error {
 	dims, err := filepath.Glob(filepath.Join(root, "dimensions", "*", "*"))
 	if err != nil {
@@ -55,7 +47,6 @@ func UpgradeWorld(root string, opts UpgradeOptions) error {
 	return nil
 }
 
-// upgradeFolder runs fix over every record of every region file in dir.
 func upgradeFolder(dir string, opts UpgradeOptions, fix func(nbt.Compound, bool) error) error {
 	files, err := filepath.Glob(filepath.Join(dir, "r.*.*.mca"))
 	if err != nil {
@@ -70,12 +61,10 @@ func upgradeFolder(dir string, opts UpgradeOptions, fix func(nbt.Compound, bool)
 	return nil
 }
 
-// upgradeRegion rewrites one region file, in place or into a fresh file
-// renamed over it.
 func upgradeRegion(path string, opts UpgradeOptions, fix func(nbt.Compound, bool) error) error {
 	var rx, rz int32
 	if _, err := fmt.Sscanf(filepath.Base(path), "r.%d.%d.mca", &rx, &rz); err != nil {
-		return nil // not a region file name
+		return nil
 	}
 	src, err := openRegion(path, defaultSaveFormat)
 	if err != nil {
@@ -137,13 +126,11 @@ func upgradeRegion(path string, opts UpgradeOptions, fix func(nbt.Compound, bool
 	return os.Rename(target, path)
 }
 
-// stampVersion sets the current DataVersion on a record.
 func stampVersion(root nbt.Compound) error {
 	root["DataVersion"] = nbt.Int(dataVersion)
 	return nil
 }
 
-// upgradeEntityRecord moves a chunk's stored entities to the current shape.
 func upgradeEntityRecord(root nbt.Compound, _ bool) error {
 	version, _ := nbt.IntField(root, "DataVersion")
 	if version != 0 && version < entityDataVersionFloor {
@@ -155,16 +142,11 @@ func upgradeEntityRecord(root nbt.Compound, _ bool) error {
 	return stampVersion(root)
 }
 
-// upgradeChunkRecord applies the fixes decodeChunkNBT applies in memory to a
-// chunk's root, stamps the current DataVersion and, with erase, drops the
-// cached heightmaps and light.
-// vanilla: WorldUpgrader.verifyChunkPosAndEraseCache
 func upgradeChunkRecord(root nbt.Compound, erase bool) error {
 	if err := checkChunkFormat(root); err != nil {
 		return err
 	}
 	if entities, ok := nbt.Get[nbt.List](root, "entities"); ok && len(entities.Items) > 0 {
-		// Only the running server moves these to the entity region.
 		return errors.New("chunk still holds its entities in the layout before 1.18")
 	}
 	fixOldChunkRoot(root)
@@ -203,7 +185,6 @@ func upgradeChunkRecord(root nbt.Compound, erase bool) error {
 		root["block_entities"] = be
 	}
 	if erase {
-		// LightData and lightCorrect are this server's own light cache.
 		for _, key := range []string{"Heightmaps", "isLightOn", "LightData", "lightCorrect"} {
 			delete(root, key)
 		}

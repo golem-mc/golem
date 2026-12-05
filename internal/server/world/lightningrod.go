@@ -8,38 +8,22 @@ import (
 )
 
 const (
-	// lightningRodTicks is how long a strike holds a rod powered.
-	// vanilla: LightningRodBlock.ACTIVATION_TICKS
 	lightningRodTicks = 8
 
-	// LightningRodRange is the block radius a strike looks for a rod in.
-	// vanilla: LightningRodBlock.RANGE
 	LightningRodRange = 128
 
-	// lightningRodTickEvent tags a struck rod's queue entry, so a waterlogged
-	// rod's fluid visit neither stands for it nor blocks it.
 	lightningRodTickEvent = 1<<5 | 1<<7
 
-	// levelEventLightningRodSparks is the electric spark burst; the data is
-	// the rod's axis, or -1 for sparks in every direction.
-	// vanilla: LevelEvent.PARTICLES_ELECTRIC_SPARK
 	levelEventLightningRodSparks = 3002
 )
 
-// isLightningRod reports a lightning rod of any stage, waxed or not; the eight
-// blocks have consecutive IDs.
-// vanilla: BlockTags.LIGHTNING_RODS
 func isLightningRod(state uint16) bool {
 	b := registry.BlockOf(state)
 	return b >= registry.BlockLightningRod && b <= registry.BlockWaxedOxidizedLightningRod
 }
 
-// LightningRodAt reports a lightning rod at the cell.
 func (w *World) LightningRodAt(x, y, z int32) bool { return isLightningRod(w.BlockAt(x, y, z)) }
 
-// ClosestLightningRod finds the rod a strike over the column's centre goes to:
-// the nearest within LightningRodRange that tops its column.
-// vanilla: ServerLevel.findLightningRod
 func (w *World) ClosestLightningRod(cx, cy, cz int32) (x, y, z int32, ok bool) {
 	const r = LightningRodRange
 	type cand struct {
@@ -88,9 +72,6 @@ func (w *World) ClosestLightningRod(cx, cy, cz int32) (x, y, z int32, ok bool) {
 	return 0, 0, 0, false
 }
 
-// LightningStruck powers a rod at the cell and scrapes the weathering copper
-// around it.
-// vanilla: LightningBolt.tick
 func (p *Physics) LightningStruck(x, y, z int32) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -104,8 +85,6 @@ func (p *Physics) LightningStruck(x, y, z int32) ([]BlockChange, []Effect, []TNT
 	return changes, effects, primes
 }
 
-// lightningRodPower powers a struck rod and books the tick that releases it.
-// vanilla: LightningRodBlock.onLightningStrike
 func (p *Physics) lightningRodPower(x, y, z int32, state uint16, changes *[]BlockChange) {
 	f := facingOfState(state)
 	next, _ := registry.WithBool(state, registry.PropPowered, true)
@@ -118,7 +97,6 @@ func (p *Physics) lightningRodPower(x, y, z int32, state uint16, changes *[]Bloc
 	})
 }
 
-// lightningRodAxis is the ordinal of the rod's facing axis: x 0, y 1, z 2.
 func lightningRodAxis(f int) int32 {
 	switch f {
 	case dirDown, dirUp:
@@ -129,16 +107,11 @@ func lightningRodAxis(f int) int32 {
 	return 0
 }
 
-// lightningRodUpdateNeighbours wakes the neighbours of the block the rod
-// strongly powers.
-// vanilla: LightningRodBlock.updateNeighbours
 func (p *Physics) lightningRodUpdateNeighbours(x, y, z int32, f int, changes *[]BlockChange) {
 	front := blocklogic.Opposite(f)
 	p.wireWakeNeighbors(x+dirDelta[front][0], y+dirDelta[front][1], z+dirDelta[front][2], changes)
 }
 
-// lightningRodTick releases a rod.
-// vanilla: LightningRodBlock.tick
 func (p *Physics) lightningRodTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	next, _ := registry.WithBool(state, registry.PropPowered, false)
 	p.setClientShaped(x, y, z, next, changes)
@@ -146,8 +119,6 @@ func (p *Physics) lightningRodTick(x, y, z int32, state uint16, changes *[]Block
 	p.lightningRodUpdateNeighbours(x, y, z, facingOfState(state), changes)
 }
 
-// lightningRodOnPlace books the release of a rod that arrived powered.
-// vanilla: LightningRodBlock.onPlace
 func (p *Physics) lightningRodOnPlace(x, y, z int32, state, oldState uint16) {
 	if isLightningRod(oldState) || !registry.StatePowered(state) {
 		return
@@ -155,7 +126,6 @@ func (p *Physics) lightningRodOnPlace(x, y, z int32, state, oldState uint16) {
 	p.scheduleBooked(p.rodBooked, x, y, z, p.now+lightningRodTicks, lightningRodTickEvent)
 }
 
-// copperPrevious is WeatheringCopper.PREVIOUS_BY_BLOCK; BlockAir marks no previous stage.
 var copperPrevious = func() *[registry.BlockCount]registry.Block {
 	previous := new([registry.BlockCount]registry.Block)
 	for more := range registry.Block(registry.BlockCount) {
@@ -174,10 +144,6 @@ var waxedCopper = func() [registry.BlockCount]bool {
 	return waxed
 }()
 
-// clearCopperOnLightningStrike unoxidizes the struck copper and walks a few
-// random paths over the copper around it, scraping a stage off each step; waxed
-// copper starts walks but does not change.
-// vanilla: LightningBolt.clearCopperOnLightningStrike
 func (p *Physics) clearCopperOnLightningStrike(x, y, z int32, changes *[]BlockChange) {
 	state := p.w.BlockAt(x, y, z)
 	block := registry.BlockOf(state)
@@ -204,9 +170,6 @@ func (p *Physics) clearCopperOnLightningStrike(x, y, z int32, changes *[]BlockCh
 	}
 }
 
-// scrapeStepNear tries ten random cells around a cell and scrapes the first
-// weathering copper one stage.
-// vanilla: LightningBolt.randomStepCleaningCopper
 func (p *Physics) scrapeStepNear(x, y, z int32, changes *[]BlockChange) (int32, int32, int32, bool) {
 	for range 10 {
 		cx, cy, cz := x+int32(p.rng.Intn(3))-1, y+int32(p.rng.Intn(3))-1, z+int32(p.rng.Intn(3))-1

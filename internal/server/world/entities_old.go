@@ -6,20 +6,19 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Data versions of the entity and spawner fixes between 1.16.5 and 1.20.3.
 const (
-	arrowPickupVersion       = 2702 // vanilla: DataFixers.addFixers (AbstractArrowPickupFix)
-	spawnerDataVersion       = 2831 // vanilla: DataFixers.addFixers (SpawnerDataFix)
-	catVariantVersion        = 3086 // vanilla: DataFixers.addFixers (EntityVariantFix for cats)
-	frogVariantVersion       = 3087 // vanilla: DataFixers.addFixers (EntityVariantFix for frogs)
-	paintingFieldsVersion    = 3090 // vanilla: DataFixers.addFixers (EntityPaintingFieldsRenameFix)
-	goatStateVersion         = 3093 // vanilla: DataFixers.addFixers (EntityGoatMissingStateFix)
-	britishShorthairVersion  = 3097 // vanilla: DataFixers.addFixers (VariantRenameFix)
-	spawnEggVersion          = 3209 // vanilla: DataFixers.addFixers (ItemStackSpawnEggFix)
-	effectDurationVersion    = 3322 // vanilla: DataFixers.addFixers (EffectDurationFix)
-	primedTntVersion         = 3683 // vanilla: DataFixers.addFixers (PrimedTntBlockStateFixer)
-	projectileItemVersion    = 3685 // vanilla: DataFixers.addFixers (FixProjectileStoredItem)
-	tippedArrowPotionVersion = 3818 // vanilla: DataFixers.addFixers (TippedArrowPotionToItemFix, v3818_2)
+	arrowPickupVersion       = 2702
+	spawnerDataVersion       = 2831
+	catVariantVersion        = 3086
+	frogVariantVersion       = 3087
+	paintingFieldsVersion    = 3090
+	goatStateVersion         = 3093
+	britishShorthairVersion  = 3097
+	spawnEggVersion          = 3209
+	effectDurationVersion    = 3322
+	primedTntVersion         = 3683
+	projectileItemVersion    = 3685
+	tippedArrowPotionVersion = 3818
 )
 
 var catVariants = [...]string{
@@ -30,10 +29,6 @@ var catVariants = [...]string{
 
 var frogVariants = [...]string{"minecraft:temperate", "minecraft:warm", "minecraft:cold"}
 
-// upgradeOldEntity applies the entity fixes of the versions between 1.16.5 and
-// 1.20.3 that are still missing at version to an entity and its passengers,
-// in data version order. It runs before the item stacks are componentized, as
-// the fixes after it that make or edit a stack work on the pre-1.20.5 shape.
 func upgradeOldEntity(e nbt.CompoundTag, version int32) {
 	entries := e.Entries()
 	if version < entityFixesBelow {
@@ -123,9 +118,6 @@ func upgradeOldEntity(e nbt.CompoundTag, version int32) {
 	}
 }
 
-// variantFromInt sets variant to the name of the number under field, keeping
-// field; a number with no name gets fallback, and with none the entity is left.
-// vanilla: EntityVariantFix
 func variantFromInt(entries nbt.Compound, field string, names []string, fallback string) {
 	n, ok := nbt.IntValue(entries[field])
 	if !ok {
@@ -139,9 +131,6 @@ func variantFromInt(entries nbt.Compound, field string, names []string, fallback
 	}
 }
 
-// moveArrowPotion moves an arrow's potion, effects and colour into its item's
-// tag, where the componentization turns them into potion_contents.
-// vanilla: TippedArrowPotionToItemFix
 func moveArrowPotion(entries nbt.Compound) {
 	potion, hasPotion := takeKey(entries, "Potion")
 	effects, hasEffects := takeKey(entries, "custom_potion_effects")
@@ -170,9 +159,6 @@ func moveArrowPotion(entries nbt.Compound) {
 	entries["item"] = item
 }
 
-// fixEffectDurations rewrites each effect's FactorCalculationData timestamp
-// into the ticks it has been active.
-// vanilla: EffectDurationFix.fixEffect
 func fixEffectDurations(list nbt.Tag) {
 	effects, ok := list.(nbt.List)
 	if !ok {
@@ -200,9 +186,6 @@ func fixEffectDurations(list nbt.Tag) {
 	}
 }
 
-// fixEntityEffectIDs gives an entity's effects their names, and its fields
-// their new names.
-// vanilla: MobEffectIdFix.entityFixer
 func fixEntityEffectIDs(id string, entries nbt.Compound) {
 	switch id {
 	case "minecraft:mooshroom":
@@ -227,9 +210,6 @@ func fixEntityEffectIDs(id string, entries nbt.Compound) {
 	fixEffectInstances(entries, "ActiveEffects", "active_effects")
 }
 
-// fixEffectInstances renames the list under from to to, with each effect's
-// numeric Id replaced by its name and its fields renamed.
-// vanilla: MobEffectIdFix.updateMobEffectInstanceList
 func fixEffectInstances(entries nbt.Compound, from, to string) {
 	list, ok := entries[from].(nbt.List)
 	if !ok {
@@ -258,8 +238,6 @@ func fixEffectInstance(effect nbt.Compound) {
 	}
 }
 
-// fixStackEffects applies the effect fixes to the tag of a pre-1.20.5 stack.
-// vanilla: MobEffectIdFix.itemStackFixer, EffectDurationFix
 func fixStackEffects(tag nbt.Compound, id string, version int32) {
 	potion := id == "minecraft:potion" || id == "minecraft:splash_potion" ||
 		id == "minecraft:lingering_potion" || id == "minecraft:tipped_arrow"
@@ -288,7 +266,6 @@ func fixStackEffects(tag nbt.Compound, id string, version int32) {
 	}
 }
 
-// spawnEggs are the entities ItemStackSpawnEggFix knows an egg for.
 var spawnEggs = func() map[string]bool {
 	m := map[string]bool{}
 	for _, name := range [...]string{
@@ -304,9 +281,6 @@ var spawnEggs = func() map[string]bool {
 	return m
 }()
 
-// fixSpawnEgg turns a pig spawn egg with an EntityTag into the egg of that
-// entity, or leaves it a pig egg when the entity has none.
-// vanilla: ItemStackSpawnEggFix
 func fixSpawnEgg(entries nbt.Compound) {
 	tag, _ := nbt.CompoundView(entries["tag"])
 	entity, _ := nbt.CompoundView(tag["EntityTag"])
@@ -321,9 +295,6 @@ func fixSpawnEgg(entries nbt.Compound) {
 	}
 }
 
-// fixSpawnerData wraps a spawner's SpawnData and SpawnPotentials in the
-// weighted entry shape, then brings the entities inside them up to date.
-// vanilla: SpawnerDataFix
 func fixSpawnerData(entries nbt.Compound, version int32) {
 	if data, ok := nbt.CompoundView(entries["SpawnData"]); ok {
 		entries["SpawnData"] = nbt.Compound{"entity": data}
@@ -350,8 +321,6 @@ func fixSpawnerData(entries nbt.Compound, version int32) {
 	upgradeSpawnerEntities(entries, version)
 }
 
-// upgradeSpawnerEntities upgrades the entities a spawner in the weighted entry
-// shape holds.
 func upgradeSpawnerEntities(entries nbt.Compound, version int32) {
 	upgradeOne := func(data nbt.Tag) {
 		if m, ok := nbt.CompoundView(data); ok {

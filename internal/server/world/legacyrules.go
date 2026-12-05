@@ -9,19 +9,10 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Before 26.1 game rules lived in level.dat, which vanilla's upgrade extracts
-// into game_rules.dat: from 1.21.11 (data version 4658) as game_rules in
-// game_rules.dat's form, before that as GameRules with string values under old
-// camelCase names.
-// vanilla: GameRuleRegistryFix, LevelDatToSavedDataFileFix
 const gameRuleRegistryVersion = 4658
 
-// gameRulesFileVersion is the data version 26.1 moved the rules to
-// game_rules.dat at; older worlds keep them in level.dat.
 const gameRulesFileVersion = 4772
 
-// legacyRule is one rename GameRuleRegistryFix makes: the old name, the rule
-// it became, whether a boolean's sense flipped, and an integer's clamp.
 type legacyRule struct {
 	old      string
 	id       string
@@ -35,9 +26,6 @@ func lint(old, id string, min, max int32) legacyRule {
 	return legacyRule{old: old, id: id, min: min, max: max}
 }
 
-// legacyRules in GameRuleRegistryFix's order; of two old names for one rule the
-// later wins. doFireTick and allowFireTicksAwayFromPlayer, which together
-// became fire_spread_radius_around_player, are handled apart.
 var legacyRules = []legacyRule{
 	lbool("allowEnteringNetherUsingPortals", "allow_entering_nether_using_portals"),
 	lbool("announceAdvancements", "show_advancement_messages"),
@@ -100,9 +88,6 @@ var legacyRules = []legacyRule{
 	lbool("waterSourceConversion", "water_source_conversion"),
 }
 
-// rulesFromLevel reads a pre-26.1 level.dat's rules into values, reporting
-// whether level.dat holds rules at all (an empty GameRules counts, as vanilla's
-// upgrade prefers it over game_rules.dat).
 func rulesFromLevel(values *ruleValues, raw nbt.Compound) bool {
 	if rules, ok := nbt.Get[nbt.Compound](raw, "game_rules"); ok {
 		rulesFromCompound(values, rules)
@@ -124,10 +109,8 @@ func rulesFromLevel(values *ruleValues, raw nbt.Compound) bool {
 		}
 		value := values[RuleIndex(l.id)]
 		if r.Kind == RuleBool {
-			// Java's Boolean.parseBoolean.
 			value.b = strings.EqualFold(text, "true") != l.inverted
 		} else {
-			// Java's Integer.parseInt, which no whitespace passes.
 			n, err := strconv.ParseInt(text, 10, 32)
 			if err != nil {
 				continue
@@ -151,9 +134,6 @@ func rulesFromLevel(values *ruleValues, raw nbt.Compound) bool {
 	return true
 }
 
-// rulesToLevel writes values into a pre-26.1 level.dat in its version's form,
-// so vanilla's upgrade carries rules changed here. A rule with no old name is
-// added under the first.
 func rulesToLevel(values *ruleValues, raw nbt.Compound) {
 	version, _ := nbt.Get[nbt.Int](raw, "DataVersion")
 	if _, ok := nbt.Get[nbt.Compound](raw, "game_rules"); ok || version >= gameRuleRegistryVersion {

@@ -10,29 +10,25 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Data versions of the item component fixes a 1.20.5 to 1.21.4 block entity
-// still needs; the generated STRUCTURE chain starts at templateChainVersion.
 const (
-	customNameOverrideVersion  = 3825 // vanilla: DataFixers.addFixers (ItemStackCustomNameToOverrideComponentFix)
-	attributeModifierIdVersion = 3945 // vanilla: DataFixers.addFixers (AttributeModifierIdFix)
-	ominousBannerRarityVersion = 4054 // vanilla: DataFixers.addFixers (OminousBannerRarityFix)
-	attributeIdPrefixVersion   = 4055 // vanilla: DataFixers.addFixers (AttributeIdPrefixFix)
-	foodConsumableVersion      = 4059 // vanilla: DataFixers.addFixers (FoodToConsumableFix)
-	damageResistantVersion     = 4064 // vanilla: DataFixers.addFixers (FireResistantToDamageResistantComponentFix)
-	customModelDataVersion     = 4175 // vanilla: DataFixers.addFixers (CustomModelDataExpandFix)
-	textComponentVersion       = 4290 // vanilla: DataFixers.addFixers (UnflattenTextComponentFix)
-	entityVariantVersion       = 4299 // vanilla: DataFixers.addFixers (EntitySpawnerItemVariantComponentFix)
-	tooltipDisplayVersion      = 4307 // vanilla: DataFixers.addFixers (TooltipDisplayComponentFix)
-	potDecorationsVersion      = 4996 // vanilla: DataFixers.addFixers (PotDecorationsComponentUnflatteningFix)
-	swingAnimationVersion      = 5007 // vanilla: DataFixers.addFixers (SwingAnimationComponentSplitFix)
-	explorerMapVersion         = 5008 // vanilla: DataFixers.addFixers (ExplorerMapItemFix, MapColorComponentRemovalFix)
-	explorerMapRenameVersion   = 5012 // vanilla: DataFixers.addFixers (ItemRenameFix, explorer map items)
-	blockTransformerVersion    = 5014 // vanilla: DataFixers.addFixers (RemoveBlockTransformerComponentFix)
-	buriedTreasureMapVersion   = 5016 // vanilla: DataFixers.addFixers (UnfilledBuriedTreasureMapFix)
+	customNameOverrideVersion  = 3825
+	attributeModifierIdVersion = 3945
+	ominousBannerRarityVersion = 4054
+	attributeIdPrefixVersion   = 4055
+	foodConsumableVersion      = 4059
+	damageResistantVersion     = 4064
+	customModelDataVersion     = 4175
+	textComponentVersion       = 4290
+	entityVariantVersion       = 4299
+	tooltipDisplayVersion      = 4307
+	potDecorationsVersion      = 4996
+	swingAnimationVersion      = 5007
+	explorerMapVersion         = 5008
+	explorerMapRenameVersion   = 5012
+	blockTransformerVersion    = 5014
+	buriedTreasureMapVersion   = 5016
 )
 
-// fixStoredComponents upgrades the components of every stack under tag from
-// the shapes of data version version to the current ones.
 func fixStoredComponents(tag nbt.Tag, version int32) {
 	switch v := tag.(type) {
 	case nbt.List:
@@ -61,10 +57,6 @@ func fixStoredComponents(tag nbt.Tag, version int32) {
 	}
 }
 
-// fixPreTextComponents runs the fixes that add or remove a component, of data
-// versions 3825 to 4068: they take the components' CompoundTag, whose key order
-// a plain map write would corrupt, and read a text component as the JSON
-// string it still is.
 func fixPreTextComponents(components nbt.CompoundTag, id string, version int32) {
 	c := components.Entries()
 	item := itemOrNone(id)
@@ -92,8 +84,6 @@ func fixPreTextComponents(components nbt.CompoundTag, id string, version int32) 
 	}
 }
 
-// fixComponentShapes runs the component fixes after version, in version order,
-// for the components of a stack of the item id.
 func fixComponentShapes(c nbt.Compound, id string, version int32) {
 	if version < attributeModifierIdVersion {
 		fixAttributeModifierIDs(c)
@@ -111,8 +101,6 @@ func fixComponentShapes(c nbt.Compound, id string, version int32) {
 		}
 	}
 	if data, ok := nbt.CompoundView(c["minecraft:block_entity_data"]); ok && isSignID(data) {
-		// A key added to an ordered compound through its map is never written,
-		// so the fixed sign data replaces the original as a plain copy.
 		plain, _ := nbt.PlainCopy(c["minecraft:block_entity_data"]).(nbt.Compound)
 		fixStackSign(plain, version)
 		c["minecraft:block_entity_data"] = plain
@@ -150,18 +138,12 @@ func fixComponentShapes(c nbt.Compound, id string, version int32) {
 	}
 }
 
-// mapNames are the custom names of a generated explorer map that the item
-// name replaces.
-// vanilla: ItemStackCustomNameToOverrideComponentFix.MAP_NAMES
 var mapNames = []string{
 	"filled_map.buried_treasure", "filled_map.explorer_jungle", "filled_map.explorer_swamp", "filled_map.mansion",
 	"filled_map.monument", "filled_map.trial_chambers", "filled_map.village_desert", "filled_map.village_plains",
 	"filled_map.village_savanna", "filled_map.village_snowy", "filled_map.village_taiga",
 }
 
-// jsonTranslationKey is the translate key of a text component stored as a JSON
-// string.
-// vanilla: LegacyComponentDataFixUtils.extractTranslationString
 func jsonTranslationKey(tag nbt.Tag) (string, bool) {
 	s, ok := tag.(nbt.String)
 	if !ok {
@@ -175,10 +157,6 @@ func jsonTranslationKey(tag nbt.Tag) (string, bool) {
 	return key, ok
 }
 
-// customNameOverrides reports whether the custom name of a stack of item is
-// the name of an ominous banner or a generated map, which the item name
-// replaces.
-// vanilla: ItemStackCustomNameToOverrideComponentFix
 func customNameOverrides(c nbt.Compound, item registry.Item) bool {
 	key, ok := jsonTranslationKey(c["minecraft:custom_name"])
 	if !ok {
@@ -192,9 +170,6 @@ const (
 	ominousBannerName = `{"translate":"` + ominousBannerKey + `"}`
 )
 
-// fixOminousBannerRarity gives an ominous banner's components the plain item
-// name and the uncommon rarity.
-// vanilla: OminousBannerRarityFix
 func fixOminousBannerRarity(components nbt.CompoundTag) {
 	if key, ok := jsonTranslationKey(components.Entries()["minecraft:item_name"]); ok && key == ominousBannerKey {
 		components.Set("minecraft:item_name", nbt.String(ominousBannerName))
@@ -202,10 +177,6 @@ func fixOminousBannerRarity(components nbt.CompoundTag) {
 	}
 }
 
-// upgradeComponentEntities upgrades the entities an item's components hold:
-// entity_data, a spawner's SpawnData and SpawnPotentials, and a hive's bees.
-// bucket_entity_data is not typed as an entity by vanilla.
-// vanilla: V3818_3, V3818_5
 func upgradeComponentEntities(c nbt.Compound, id string, version int32) {
 	upgradeEmbeddedEntity(c["minecraft:entity_data"], id, version)
 	if data, ok := nbt.CompoundView(c["minecraft:block_entity_data"]); ok {
@@ -230,9 +201,6 @@ func upgradeComponentEntities(c nbt.Compound, id string, version int32) {
 	}
 }
 
-// fixStackComponents runs the fixes of data versions 4996 to 5016 on a stack:
-// they delete components and change the item id, so they take the stack's
-// CompoundTag, whose key order a plain map write would corrupt.
 func fixStackComponents(stack, components nbt.CompoundTag, version int32) {
 	if version < potDecorationsVersion {
 		if v, ok := components.Entries()["minecraft:pot_decorations"]; ok {
@@ -248,7 +216,6 @@ func fixStackComponents(stack, components nbt.CompoundTag, version int32) {
 	}
 	id, _ := stack.Entries()["id"].(nbt.String)
 	if version < explorerMapVersion {
-		// vanilla: ExplorerMapItemFix, MapColorComponentRemovalFix
 		components.Delete("minecraft:map_color")
 		if string(id) == registry.ItemFilledMap.Name() {
 			templateExplorerMap(stack)
@@ -259,15 +226,12 @@ func fixStackComponents(stack, components nbt.CompoundTag, version int32) {
 		components.Delete("minecraft:block_transformer")
 	}
 	if version < buriedTreasureMapVersion && string(id) == registry.ItemMap.Name() {
-		// vanilla: UnfilledBuriedTreasureMapFix
 		if name, ok := components.Entries()["minecraft:item_name"].(nbt.CompoundTag); ok && templatePlainTranslation(name) == "filled_map.buried_treasure" {
 			name.Set("translate", nbt.String("item.minecraft.buried_treasure_map"))
 		}
 	}
 }
 
-// stripAttributePrefix drops the generic./horse./player./zombie. prefix of an
-// attribute id. vanilla: AttributeIdPrefixFix.replaceId
 func stripAttributePrefix(id string) string {
 	name := strings.TrimPrefix(id, "minecraft:")
 	for _, prefix := range []string{"generic.", "horse.", "player.", "zombie."} {
@@ -278,8 +242,6 @@ func stripAttributePrefix(id string) string {
 	return id
 }
 
-// fixModifierTypePrefixes strips the prefix from the type of each modifier in
-// a stack's attribute_modifiers. vanilla: AttributesRenameFix.fixDataComponentsOld
 func fixModifierTypePrefixes(c nbt.Compound) {
 	wrapper, ok := nbt.CompoundView(c["minecraft:attribute_modifiers"])
 	if !ok {
@@ -313,8 +275,6 @@ func numberValue(tag nbt.Tag) (float32, bool) {
 	return 0, false
 }
 
-// attributeModifierIDs maps the UUIDs vanilla modifiers had to their ids.
-// vanilla: AttributeModifierIdFix.ID_MAP
 var attributeModifierIDs = map[[4]int32]string{}
 
 func init() {
@@ -365,8 +325,6 @@ func init() {
 	}
 }
 
-// attributeModifierNames maps the names of modifiers without a known UUID.
-// vanilla: AttributeModifierIdFix.NAME_MAP
 var attributeModifierNames = map[string]string{
 	"Random spawn bonus":                 "minecraft:random_spawn_bonus",
 	"Random zombie-spawn bonus":          "minecraft:zombie_random_spawn_bonus",
@@ -375,7 +333,6 @@ var attributeModifierNames = map[string]string{
 	"Zombie reinforcement caller charge": "minecraft:reinforcement_caller_charge",
 }
 
-// parseUUIDInts parses a dashed UUID into the four ints an NBT UUID is stored as.
 func parseUUIDInts(s string) (out [4]int32, ok bool) {
 	hex := strings.ReplaceAll(s, "-", "")
 	if len(hex) != 32 {
@@ -395,9 +352,6 @@ func parseUUIDInts(s string) (out [4]int32, ok bool) {
 	return out, true
 }
 
-// fixAttributeModifierIDs replaces each modifier's uuid and name by an id,
-// merging modifiers that share a named id.
-// vanilla: AttributeModifierIdFix.fixModifiers
 func fixAttributeModifierIDs(c nbt.Compound) {
 	wrapper, ok := nbt.CompoundView(c["minecraft:attribute_modifiers"])
 	if !ok {
@@ -408,8 +362,6 @@ func fixAttributeModifierIDs(c nbt.Compound) {
 	}
 }
 
-// fixModifierIDs gives each modifier of the list an id in place of its uuid
-// and name, merging the ones that share a named id.
 func fixModifierIDs(modifiers nbt.List) nbt.List {
 	var out []nbt.Tag
 	index := map[string]int{}
@@ -469,9 +421,6 @@ func uuidString(u [4]int32) string {
 	return s[:8] + "-" + s[8:12] + "-" + s[12:16] + "-" + s[16:20] + "-" + s[20:]
 }
 
-// fixFoodToConsumable moves the eating time and effects of a food component
-// into a consumable component.
-// vanilla: FoodToConsumableFix
 func fixFoodToConsumable(c nbt.Compound) {
 	food, ok := nbt.CompoundView(c["minecraft:food"])
 	if !ok {
@@ -517,8 +466,6 @@ func isSignID(data nbt.Compound) bool {
 	return IsSignKind(kind)
 }
 
-// fixStackSign runs the chunk path's sign fixes on a sign stack's
-// block_entity_data.
 func fixStackSign(data nbt.Compound, version int32) {
 	if version < signsOpFlagVersion {
 		data["allow_op_features"] = nbt.Byte(1)
@@ -543,9 +490,6 @@ func unflattenText(c nbt.Compound, key string) {
 	}
 }
 
-// unflattenJSON parses a text component stored as a JSON string; a string that
-// is not JSON stays as it is.
-// vanilla: UnflattenTextComponentFix.unflattenJson
 func unflattenJSON(tag nbt.Tag) nbt.Tag {
 	s, ok := tag.(nbt.String)
 	if !ok {
@@ -558,8 +502,6 @@ func unflattenJSON(tag nbt.Tag) nbt.Tag {
 	return fixTextEvents(jsonToNBT(value))
 }
 
-// jsonToNBT converts a decoded JSON value as vanilla's JsonOps conversion
-// does: whole numbers are ints, others doubles, booleans bytes.
 func jsonToNBT(v any) nbt.Tag {
 	switch v := v.(type) {
 	case string:
@@ -590,8 +532,6 @@ func jsonToNBT(v any) nbt.Tag {
 	return nbt.String("")
 }
 
-// mixedList is a list whose items may differ in type: vanilla stores each in
-// a one-key compound then, which the codec reads back to the same values.
 func mixedList(items []nbt.Tag) nbt.List {
 	if len(items) == 0 {
 		return nbt.List{Elem: nbt.TypeEnd}
@@ -606,10 +546,6 @@ func mixedList(items []nbt.Tag) nbt.List {
 	return nbt.List{Elem: elem, Items: items}
 }
 
-// fixTooltipDisplay moves the show_in_tooltip flags and hide_* components into
-// minecraft:tooltip_display and unwraps the components that only wrapped the
-// flag.
-// vanilla: TooltipDisplayComponentFix
 func fixTooltipDisplay(c nbt.Compound) {
 	var hidden []string
 	hide := func(name string) {
@@ -676,18 +612,13 @@ func boolTag(b bool) nbt.Byte {
 	return 0
 }
 
-// boolValue reads a lenient boolean: any non-zero number is true.
 func boolValue(tag nbt.Tag) bool {
 	n, _ := numberValue(tag)
 	return n != 0
 }
 
-// additionalTooltipComponents are the components hide_additional_tooltip hid.
-// vanilla: TooltipDisplayComponentFix.CONVERTED_ADDITIONAL_TOOLTIP_TYPES
 var additionalTooltipComponents = []string{"minecraft:banner_patterns", "minecraft:bees", "minecraft:block_entity_data", "minecraft:block_state", "minecraft:bundle_contents", "minecraft:charged_projectiles", "minecraft:container", "minecraft:container_loot", "minecraft:firework_explosion", "minecraft:fireworks", "minecraft:instrument", "minecraft:map_id", "minecraft:painting/variant", "minecraft:pot_decorations", "minecraft:potion_contents", "minecraft:tropical_fish/pattern", "minecraft:written_book_content"}
 
-// unflattenBookText parses the JSON of a written book's pages.
-// vanilla: UnflattenTextComponentFix (written_book_content)
 func unflattenBookText(c nbt.Compound) {
 	book, ok := nbt.CompoundView(c["minecraft:written_book_content"])
 	if !ok {
@@ -702,8 +633,6 @@ func unflattenBookText(c nbt.Compound) {
 	}
 }
 
-// tropicalPatterns maps the pattern bits of a packed tropical fish variant.
-// vanilla: EntitySpawnerItemVariantComponentFix.getPattern
 var tropicalPatterns = map[int32]string{
 	256: "sunstreak", 512: "snooper", 768: "dasher", 1024: "brinely", 1280: "spotty",
 	1: "flopper", 257: "stripey", 513: "glitter", 769: "blockfish", 1025: "betty", 1281: "clayfish",
@@ -711,9 +640,6 @@ var tropicalPatterns = map[int32]string{
 
 var axolotlVariants = []string{"lucy", "wild", "gold", "cyan", "blue"}
 
-// fixEntityVariants moves the variant of a bucket, or the painting variant of
-// a painting, out of its entity data into its own component.
-// vanilla: EntitySpawnerItemVariantComponentFix
 func fixEntityVariants(c nbt.Compound, item registry.Item) {
 	bucket, _ := nbt.CompoundView(c["minecraft:bucket_entity_data"])
 	switch item {

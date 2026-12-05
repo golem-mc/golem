@@ -2,7 +2,6 @@ package world
 
 import "sync"
 
-// BlockSnapshot remembers each touched section as it was on its first read.
 // It is local to one read-only operation, with no world lock held between reads.
 type BlockSnapshot struct {
 	w        *World
@@ -27,15 +26,12 @@ var blockSnapshotPool = sync.Pool{New: func() any {
 	return &BlockSnapshot{sections: make(map[[3]int32]*snapshotSection)}
 }}
 
-// SnapshotBlocks starts an independent, lazy section snapshot without loading chunks.
-// The caller must Release it after the operation's last read.
 func (w *World) SnapshotBlocks() *BlockSnapshot {
 	s := blockSnapshotPool.Get().(*BlockSnapshot)
 	s.w = w
 	return s
 }
 
-// Release forgets the captured sections and reuses their memory for another operation.
 func (s *BlockSnapshot) Release() {
 	keep := len(s.sections) <= 64
 	s.w = nil
@@ -49,7 +45,6 @@ func (s *BlockSnapshot) Release() {
 	}
 }
 
-// BlockAt reads a cell from the snapshot, including air in unloaded sections.
 func (s *BlockSnapshot) BlockAt(x, y, z int32) uint16 {
 	key := [3]int32{x >> 4, y >> 4, z >> 4}
 	way := &s.ways[(key[0]&3)|((key[1]&3)<<2)|((key[2]&3)<<4)]
@@ -79,7 +74,6 @@ func (s *BlockSnapshot) section(key [3]int32) *snapshotSection {
 		source := &loaded.chunk.sections[ly>>4]
 		section.fill = source.fill
 		if words := source.blocks.Load(); words != nil {
-			// Copy only the read layout; palette lookup slots belong to writers.
 			b := &section.blocks
 			b.words = append(b.words[:0], words.words...)
 			b.palette = nil

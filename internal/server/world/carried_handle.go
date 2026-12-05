@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// CarriedBlockEntity identifies one loaded, unmodelled block entity.
 type CarriedBlockEntity struct {
 	w     *World
 	chunk *Chunk
@@ -14,13 +13,10 @@ type CarriedBlockEntity struct {
 	kind  string
 }
 
-// Pos returns the block position.
 func (b *CarriedBlockEntity) Pos() [3]int32 { return b.pos }
 
-// Kind returns the saved block entity type.
 func (b *CarriedBlockEntity) Kind() string { return b.kind }
 
-// CarriedBlockEntity returns a live handle without loading a chunk.
 func (w *World) CarriedBlockEntity(x, y, z int32) *CarriedBlockEntity {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -35,7 +31,6 @@ func (w *World) CarriedBlockEntity(x, y, z int32) *CarriedBlockEntity {
 	return w.carriedHandle(l.chunk, tag)
 }
 
-// CarriedBlockEntities lists a live chunk's unmodelled block entities.
 func (w *World) CarriedBlockEntities(c *Chunk) []*CarriedBlockEntity {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -80,7 +75,6 @@ func (b *CarriedBlockEntity) loaded() (*loadedChunk, bool) {
 }
 
 // Read visits the current tag under the world lock, false after removal or unload.
-// The callback must neither retain nor modify tags; nil only checks validity.
 func (b *CarriedBlockEntity) Read(read func(nbt.Compound)) bool {
 	b.w.mu.RLock()
 	defer b.w.mu.RUnlock()
@@ -94,7 +88,6 @@ func (b *CarriedBlockEntity) Read(read func(nbt.Compound)) bool {
 	return ok
 }
 
-// Edit replaces fields and marks the chunk dirty without a gameplay wake.
 // The callback holds the world lock and must replace, never mutate, nested tags.
 func (b *CarriedBlockEntity) Edit(edit func(nbt.Compound)) bool {
 	b.w.mu.Lock()
@@ -115,7 +108,6 @@ func (b *CarriedBlockEntity) Edit(edit func(nbt.Compound)) bool {
 		entry := maps.Clone(b.chunk.foldHiveTicks(old))
 		delete(b.chunk.hiveTicks, b.pos)
 		edit(entry)
-		// Replace in place: private data must not reorder carried tickers.
 		b.chunk.carriedBlockEntities.Items[i] = entry
 		b.chunk.entityGen++
 		l.markDirty()
@@ -124,7 +116,6 @@ func (b *CarriedBlockEntity) Edit(edit func(nbt.Compound)) bool {
 	return false
 }
 
-// ReadPluginData visits one private value without copying unrelated values.
 func (b *CarriedBlockEntity) ReadPluginData(key string, read func(nbt.Tag)) {
 	b.Read(func(tag nbt.Compound) {
 		data, _ := nbt.Get[nbt.Compound](tag, "plugins")
@@ -132,7 +123,6 @@ func (b *CarriedBlockEntity) ReadPluginData(key string, read func(nbt.Tag)) {
 	})
 }
 
-// PluginDataKeys lists accepted private keys without a gameplay wake.
 func (b *CarriedBlockEntity) PluginDataKeys(keep func(nbt.Tag) bool) (keys []string) {
 	b.Read(func(tag nbt.Compound) {
 		data, _ := nbt.Get[nbt.Compound](tag, "plugins")
@@ -141,7 +131,6 @@ func (b *CarriedBlockEntity) PluginDataKeys(keep func(nbt.Tag) bool) (keys []str
 	return keys
 }
 
-// SetPluginData changes one private value; nil deletes it and stale handles do nothing.
 func (b *CarriedBlockEntity) SetPluginData(key string, value nbt.Tag) {
 	b.Edit(func(tag nbt.Compound) {
 		data, _ := nbt.Get[nbt.Compound](tag, "plugins")

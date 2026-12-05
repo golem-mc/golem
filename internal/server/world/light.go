@@ -10,40 +10,26 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// lightRadius is how far a change can affect light, and so the recompute
-// radius: both kinds decay at least 1 per block from at most 15.
 const lightRadius = 15
 
-// Light layer indices for the BFS queue.
 const (
 	skyLayer   = 0
 	blockLayer = 1
 )
 
-// spread uses registry's light direction indices (the Direction ordinals the
-// per-face occlusion test is keyed by), the same ordinals as redstone.go's
-// dirDown..dirEast.
-
-// lightSectionOf maps a world Y to its light section index: 0 below the world,
-// 1..sectionCount inside it, sectionCount+1 above. Floor division keeps a Y
-// below the world below index 0 rather than folding it in.
 func lightSectionOf(y int32) int {
 	return int(floorDiv(y-worldMinY, sectionSize)) + 1
 }
 
-// lightLocalY is a world Y's offset within its light section, 0..sectionSize-1.
 func lightLocalY(y int32) int32 {
 	return (y - worldMinY) - int32(lightSectionOf(y)-1)*sectionSize
 }
 
-// lightNibbleIndex returns the byte holding a section-local nibble and whether
-// it is the high one.
 func lightNibbleIndex(lx, ly, lz int32) (i int, high bool) {
 	i = blockIndex(lx, ly, lz)
 	return i / 2, i&1 != 0
 }
 
-// lightNibble reads a section-local nibble.
 func lightNibble(s *[lightArrayLen]byte, lx, ly, lz int32) uint8 {
 	i, high := lightNibbleIndex(lx, ly, lz)
 	return lightNibbleAt(s, i, high)
@@ -59,9 +45,6 @@ func lightNibbleAt(s *[lightArrayLen]byte, i int, high bool) uint8 {
 	return s[i] & 0x0F
 }
 
-// lightGet returns the section-local light value. A nil array is all zero, and
-// a Y outside the light sections reads 0; the World accessors apply the
-// dimension's rule around it.
 func (c *Chunk) lightGet(layer *[lightSections]*[lightArrayLen]byte, lx, y, lz int32) uint8 {
 	si := lightSectionOf(y)
 	if si < 0 || si >= lightSections {
@@ -74,9 +57,6 @@ func (c *Chunk) lightGet(layer *[lightSections]*[lightArrayLen]byte, lx, y, lz i
 	return lightNibble(s, lx, lightLocalY(y), lz)
 }
 
-// lightSet writes a section-local light value of the layer (skyLayer or
-// blockLayer), through writableLight; a Y outside the light sections is
-// ignored.
 func (c *Chunk) lightSet(layer int, lx, y, lz int32, v uint8) {
 	si := lightSectionOf(y)
 	if si < 0 || si >= lightSections {
@@ -94,7 +74,6 @@ func (c *Chunk) lightSet(layer int, lx, y, lz int32, v uint8) {
 	}
 }
 
-// lightLayer is the chunk's arrays of the layer, skyLayer or blockLayer.
 func (c *Chunk) lightLayer(layer int) *[lightSections]*[lightArrayLen]byte {
 	if layer == skyLayer {
 		return &c.skyLight
@@ -102,29 +81,20 @@ func (c *Chunk) lightLayer(layer int) *[lightSections]*[lightArrayLen]byte {
 	return &c.blockLight
 }
 
-// writableLight is section si of the chunk's layer, ready to write in place.
 func (c *Chunk) writableLight(layer, si int) *[lightArrayLen]byte {
 	return writableLight(c.lightLayer(layer), &c.lightBorrowed[layer], si)
 }
 
-// allLightSections is a lightBorrowed mask with every light section set.
 const allLightSections uint32 = 1<<lightSections - 1
 
-// lightArrays recycles light arrays: a shadow's copies when its relight is
-// dropped, and the arrays writableLight hands out.
 var lightArrays = sync.Pool{New: func() any { return new([lightArrayLen]byte) }}
 
-// newLightArray is a light array holding from's nibbles, for a section about
-// to be written.
 func newLightArray(from *[lightArrayLen]byte) *[lightArrayLen]byte {
 	a := lightArrays.Get().(*[lightArrayLen]byte)
 	*a = *from
 	return a
 }
 
-// writableLight returns section si of arrs to write in place: a fresh dark
-// array where there is none, a private copy where borrowed marks the array as
-// shared (lightBorrowed), which a write must never reach.
 func writableLight(arrs *[lightSections]*[lightArrayLen]byte, borrowed *uint32, si int) *[lightArrayLen]byte {
 	s, bit := arrs[si], uint32(1)<<si
 	if s != nil && *borrowed&bit == 0 {
@@ -139,9 +109,6 @@ func writableLight(arrs *[lightSections]*[lightArrayLen]byte, borrowed *uint32, 
 	return s
 }
 
-// skyLightBelow reads the stored cell, or the bottom row of the nearest
-// stored section above when the section is missing, or 15 past top.
-// vanilla: SkyLightSectionStorage.getLightValue
 func (c *Chunk) skyLightBelow(lx, y, lz int32, top int) uint8 {
 	si, ly := lightSectionOf(y), lightLocalY(y)
 	if si < 0 {
@@ -156,16 +123,10 @@ func (c *Chunk) skyLightBelow(lx, y, lz int32, top int) uint8 {
 	return 15
 }
 
-// lightTopSection is the light section just above the dimension, at or above
-// which sky light reads 15 (the overworld's is over y=319).
 func (w *World) lightTopSection() int {
 	return lightSectionOf(w.dim.minY + w.dim.height)
 }
 
-// SkyLightAt is the sky light at the coordinates: 0 in an unloaded chunk or a
-// dimension without sky light (no engine fills it), 15 above the dimension, and
-// below it the stored cell or the bottom row of the nearest stored section above.
-// vanilla: LevelLightEngine.getRawBrightness, SkyLightSectionStorage.getLightValue
 func (w *World) SkyLightAt(x, y, z int32) uint8 {
 	if !w.dim.skyLight {
 		return 0
@@ -194,9 +155,6 @@ func (w *World) chunkSkyLightAt(c *Chunk, lx, y, lz int32) uint8 {
 	return c.lightGet(&c.skyLight, lx, y, lz)
 }
 
-// BlockLightAt is the block light at the coordinates: 0 in an unloaded chunk or
-// outside the dimension, where vanilla stores no section.
-// vanilla: LayerLightSectionStorage.getStoredLevel
 func (w *World) BlockLightAt(x, y, z int32) uint8 {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	w.mu.RLock()
@@ -216,8 +174,6 @@ func (w *World) chunkBlockLightAt(c *Chunk, lx, y, lz int32) uint8 {
 	return c.lightGet(&c.blockLight, lx, y, lz)
 }
 
-// rawBrightnessAt reads both light layers from the same loaded chunk.
-// vanilla: LevelLightEngine.getRawBrightness
 func (w *World) rawBrightnessAt(x, y, z int32, skyDarken int) uint8 {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	w.mu.RLock()
@@ -234,23 +190,14 @@ func (w *World) rawBrightnessAt(x, y, z int32, skyDarken int) uint8 {
 	return uint8(max(int(block), int(sky)-skyDarken))
 }
 
-// lightArrayEmpty reports an all-zero (or nil) light array.
 func lightArrayEmpty(a *[lightArrayLen]byte) bool {
 	return a == nil || *a == darkSection
 }
 
-// lightArrayFull reports an array of all 15s, the uniformly lit sky section the
-// wire omits from both masks so the client keeps its full default.
 func lightArrayFull(a *[lightArrayLen]byte) bool {
 	return *a == fullSection
 }
 
-// encodeLightForm writes the wire light data: four BitSets (sky, block, empty
-// sky, empty block) then the 2048-byte sky and block arrays. Uniformly dark
-// sections go in the empty masks; sky sections from omitFullFrom up that are
-// uniformly lit are in neither sky mask, which only a whole-chunk send may do
-// since the client starts every section full.
-// vanilla: ClientboundLightUpdatePacketData
 func (c *Chunk) encodeLightForm(omitFullFrom int, f lightFilter, pos *ChunkPos) []byte {
 	var m lightMasks
 	for i := range lightSections {
@@ -259,7 +206,6 @@ func (c *Chunk) encodeLightForm(omitFullFrom int, f lightFilter, pos *ChunkPos) 
 		case lightArrayEmpty(sky):
 			m.emptySky |= 1 << i
 		case i >= omitFullFrom && lightArrayFull(sky):
-			// In neither sky mask: the client's default is full.
 		default:
 			m.sky |= 1 << i
 		}
@@ -272,30 +218,21 @@ func (c *Chunk) encodeLightForm(omitFullFrom int, f lightFilter, pos *ChunkPos) 
 	return m.filter(f).encode(c.skyLight[:], c.blockLight[:], pos)
 }
 
-// lightFilter keeps the light sections to send: bit i of sky or block is light
-// section i of that layer.
 type lightFilter struct{ sky, block uint64 }
 
-// allLight keeps every section.
 var allLight = lightFilter{^uint64(0), ^uint64(0)}
 
-// filter ANDs each layer's mask and empty mask with that layer's filter.
 func (m lightMasks) filter(f lightFilter) lightMasks {
 	return lightMasks{m.sky & f.sky, m.block & f.block, m.emptySky & f.sky, m.emptyBlock & f.block}
 }
 
-// lightMasks is the wire light data's four BitSets, bit i for light section i.
 type lightMasks struct{ sky, block, emptySky, emptyBlock uint64 }
 
-// encode writes the optional chunk position, then the masks and selected
-// arrays. An update with no selected sections has no packet.
 func (m lightMasks) encode(sky, block []*[lightArrayLen]byte, pos *ChunkPos) []byte {
 	if pos != nil && m.sky|m.block|m.emptySky|m.emptyBlock == 0 {
 		return nil
 	}
 	var b protocol.Buffer
-	// The coordinates, masks and counts fit in 64 bytes; each array has a
-	// 2-byte VarInt length.
 	b.Grow(64 + (bits.OnesCount64(m.sky)+bits.OnesCount64(m.block))*(2+lightArrayLen))
 	if pos != nil {
 		b.PutVarInt(pos.X)
@@ -310,7 +247,6 @@ func (m lightMasks) encode(sky, block []*[lightArrayLen]byte, pos *ChunkPos) []b
 	return b.Bytes()
 }
 
-// putLightArrays writes the count, then the array of each section in mask.
 func putLightArrays(b *protocol.Buffer, mask uint64, arrays []*[lightArrayLen]byte) {
 	b.PutVarInt(int32(bits.OnesCount64(mask)))
 	for i, arr := range arrays {
@@ -320,14 +256,8 @@ func putLightArrays(b *protocol.Buffer, mask uint64, arrays []*[lightArrayLen]by
 	}
 }
 
-// encodeLight is the light as Update Light and the disk cache carry it: every
-// non-empty section, uniformly lit ones included, so an update corrects a
-// section that became full instead of leaving it stale.
 func (c *Chunk) encodeLight() []byte { return c.encodeLightForm(lightSections, allLight, nil) }
 
-// encodeChunkLight is a Chunk Data packet's light: uniformly lit sky sections
-// above the one over the highest non-air block section are omitted, safe
-// because of the client's full default; vanilla sends the ones up to there.
 func (c *Chunk) encodeChunkLight() []byte {
 	top := len(c.sections) - 1
 	for top >= 0 && c.sections[top].isUniform(airState) {
@@ -336,21 +266,16 @@ func (c *Chunk) encodeChunkLight() []byte {
 	return c.encodeLightForm(top+3, allLight, nil)
 }
 
-// decodeLight parses encodeLight's format back into the chunk's arrays, so
-// cached light loads from disk without a recompute.
 func (c *Chunk) decodeLight(data []byte) bool {
 	r := protocol.NewReader(data)
 	skyMask := r.ReadBitSet()
 	blockMask := r.ReadBitSet()
-	// The empty masks name the all-zero sections, which is what absent sections
-	// already read as (nil here), so both are skipped.
 	r.ReadBitSet()
 	r.ReadBitSet()
 	if r.Err() != nil {
 		return false
 	}
 
-	// Read sky arrays: one per bit set in skyMask, in ascending section order.
 	nSky := r.ReadVarInt()
 	for i := range lightSections {
 		if skyMask&(1<<i) == 0 {
@@ -367,7 +292,6 @@ func (c *Chunk) decodeLight(data []byte) bool {
 		c.loadLightArray(skyLayer, i, (*[lightArrayLen]byte)(raw))
 	}
 
-	// Read block arrays: one per bit set in blockMask.
 	nBlock := r.ReadVarInt()
 	for i := range lightSections {
 		if blockMask&(1<<i) == 0 {
@@ -387,8 +311,6 @@ func (c *Chunk) decodeLight(data []byte) bool {
 	return r.Err() == nil
 }
 
-// loadLightArray shares uniform cached sections without losing the distinction
-// between a stored dark sky section and an absent one (skyLightBelow).
 func (c *Chunk) loadLightArray(layer, si int, a *[lightArrayLen]byte) {
 	var shared *[lightArrayLen]byte
 	switch *a {
@@ -405,8 +327,6 @@ func (c *Chunk) loadLightArray(layer, si int, a *[lightArrayLen]byte) {
 	c.lightBorrowed[layer] |= 1 << si
 }
 
-// LightPacket builds an Update Light (0x30) payload for the chunk, nil if not
-// loaded.
 func (w *World) LightPacket(pos ChunkPos) []byte {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -421,28 +341,23 @@ func (w *World) LightPacket(pos ChunkPos) []byte {
 	return b.Bytes()
 }
 
-// hasLightForms reports whether the chunk has encoded light, current or stale.
 func (c *Chunk) hasLightForms() bool {
 	c.lightFormsMu.Lock()
 	defer c.lightFormsMu.Unlock()
 	return c.lightFormsInit || c.lightEncoded != nil
 }
 
-// invalidateLightForms marks both encoded forms out of date. The caller holds
 // w.mu for writing.
 func (c *Chunk) invalidateLightForms() {
 	c.lightFormsInit = true
 	c.lightEncoded, c.chunkLightEncoded = nil, nil
 }
 
-// lightForm returns the Update Light form of the chunk's light, building it
 // if out of date. The caller holds w.mu, read or write, so the arrays are not
-// written meanwhile.
 func (c *Chunk) lightForm() []byte {
 	return c.encodedLightForm(&c.lightEncoded, c.encodeLight)
 }
 
-// chunkLightForm is lightForm for the Chunk Data form.
 func (c *Chunk) chunkLightForm() []byte {
 	return c.encodedLightForm(&c.chunkLightEncoded, c.encodeChunkLight)
 }
@@ -462,7 +377,6 @@ func (c *Chunk) encodedLightForm(slot *[]byte, encode func() []byte) []byte {
 
 // --- Engine ---
 
-// floorDiv divides two integers rounding towards negative infinity.
 func floorDiv(a, b int32) int32 {
 	q := a / b
 	if (a^b) < 0 && a%b != 0 {
@@ -471,49 +385,32 @@ func floorDiv(a, b int32) int32 {
 	return q
 }
 
-// lightCtx caches chunks in a 4x4 direct-mapped table to skip map lookups:
-// light spreads at most 15 blocks, so any 4x4 chunk neighborhood (64x64 blocks)
-// fits without collisions, including unloaded nil neighbors.
-// vanilla: LightEngine.lastChunkPos / lastChunk
 type lightCtx struct {
-	w *World
-	// cache is indexed by (cx&3)<<2 | (cz&3); cacheValid tracks populated slots
-	// so unloaded (nil) chunks are cached too.
+	w     *World
 	cache [16]struct {
 		c      *Chunk
 		cx, cz int32
 	}
 	cacheValid uint16
-	// alone, when set, is the only chunk the engine sees: one not yet in the
 	// world, lit without w.mu with everything around unloaded.
-	alone *Chunk
-	// trackTouched collects each chunk whose light was written, once. Small
-	// relights fit in touchedBuf, while larger ones spill into touched.
+	alone        *Chunk
 	trackTouched bool
 	touchedBuf   [4]*Chunk
 	touchedCount int
 	touched      []*Chunk
 	lastTouched  *Chunk
-	// extra, when set, is a chunk not yet in the map that the engine sees at
-	// its position: one being joined before its insert.
-	extra *Chunk
-	// cow, when non-nil, holds the light reads and writes instead of the
+	extra        *Chunk
 	// chunks' arrays, so a run under the read lock leaves the world untouched;
-	// lastC and lastO cache the latest lookup.
 	cow   map[*Chunk]*lightOverlay
 	lastC *Chunk
 	lastO *lightOverlay
 }
 
-// lightOverlay is a chunk's light as a copy-on-write run sees it: its section
-// pointers, each written section replaced by a private copy. Both are indexed
-// by skyLayer, blockLayer; borrowed is Chunk.lightBorrowed's mask.
 type lightOverlay struct {
 	layers   [2][lightSections]*[lightArrayLen]byte
 	borrowed [2]uint32
 }
 
-// layer is the light array set of c the engine reads and writes for layer.
 func (ctx *lightCtx) layer(c *Chunk, layer int) *[lightSections]*[lightArrayLen]byte {
 	if ctx.cow == nil {
 		return c.lightLayer(layer)
@@ -521,7 +418,6 @@ func (ctx *lightCtx) layer(c *Chunk, layer int) *[lightSections]*[lightArrayLen]
 	return &ctx.overlay(c).layers[layer]
 }
 
-// writable is section si of c's layer as ctx sees it, ready to write in place.
 func (ctx *lightCtx) writable(c *Chunk, layer, si int) *[lightArrayLen]byte {
 	if ctx.cow == nil {
 		return c.writableLight(layer, si)
@@ -530,9 +426,6 @@ func (ctx *lightCtx) writable(c *Chunk, layer, si int) *[lightArrayLen]byte {
 	return writableLight(&o.layers[layer], &o.borrowed[layer], si)
 }
 
-// readLayer is layer for a read used at once: a chunk without an overlay is
-// read from its own arrays, so only a write allocates one. The result is stale
-// after a write to c.
 func (ctx *lightCtx) readLayer(c *Chunk, layer int) *[lightSections]*[lightArrayLen]byte {
 	if ctx.cow != nil {
 		if ctx.lastC == c {
@@ -562,7 +455,6 @@ func (ctx *lightCtx) overlay(c *Chunk) *lightOverlay {
 	return o
 }
 
-// chunkAt is the chunk at (cx, cz), nil if not loaded.
 func (ctx *lightCtx) chunkAt(cx, cz int32) *Chunk {
 	if ctx.extra != nil && cx == ctx.extra.x && cz == ctx.extra.z {
 		return ctx.extra
@@ -581,7 +473,7 @@ func (ctx *lightCtx) chunkAt(cx, cz int32) *Chunk {
 }
 
 func (ctx *lightCtx) resolve(x, z int32) (*Chunk, bool) {
-	cx, cz := x>>4, z>>4 // floorDiv by sectionSize, which is 16
+	cx, cz := x>>4, z>>4
 	slot := uint((cx&3)<<2 | (cz & 3))
 	e := &ctx.cache[slot]
 	if ctx.cacheValid&(1<<slot) != 0 && e.cx == cx && e.cz == cz {
@@ -619,7 +511,6 @@ func (ctx *lightCtx) writeLightNibble(c *Chunk, layer, si, i int, high bool, v u
 	ctx.touch(c)
 }
 
-// touch records that a cell of c was written.
 func (ctx *lightCtx) touch(c *Chunk) {
 	if !ctx.trackTouched || c == ctx.lastTouched {
 		return
@@ -647,12 +538,6 @@ func (ctx *lightCtx) touchedChunks() []*Chunk {
 	return ctx.touchedBuf[:ctx.touchedCount]
 }
 
-// spread is the light passing from a cell holding v and fromState, along dir,
-// into a neighbour holding nbState: less the neighbour's dampening (at least
-// 1), or nothing when the two shapes cover the shared face (in vanilla's rules
-// only between shape-occluding states like slabs and stairs). Sky light at 15
-// needs no special case: such cells are column sources, and the cell below one
-// is a source itself or sealed by the face test the column fill used.
 func spread(v uint8, dir int, fromState, nbState uint16) uint8 {
 	if registry.LightFacesSeal(fromState, dir, nbState) {
 		return 0
@@ -664,12 +549,11 @@ func spread(v uint8, dir int, fromState, nbState uint16) uint8 {
 	return v - uint8(damp)
 }
 
-// lightEntry is a pending light propagation, packed into 16 bytes.
 type lightEntry struct {
 	x, y, z      int32
 	v            uint8
 	layer        uint8
-	statePlusOne uint16 // zero if unknown or the state ID wrapped when offset
+	statePlusOne uint16
 }
 
 type lightQueue struct {
@@ -677,11 +561,8 @@ type lightQueue struct {
 	head    int
 }
 
-// lightQueues recycles BFS queues, which reach hundreds of thousands of entries
-// for a chunk's sky light.
 var lightQueues = sync.Pool{New: func() any { return new(lightQueue) }}
 
-// release empties the queue and returns it to lightQueues.
 func (q *lightQueue) release() {
 	q.entries, q.head = q.entries[:0], 0
 	lightQueues.Put(q)
@@ -691,8 +572,6 @@ func (q *lightQueue) push(x, y, z int32, v uint8, layer int) {
 	q.pushWithState(x, y, z, v, layer, 0)
 }
 
-// pushWithState appends an entry; a full array first reuses the consumed prefix when it
-// is at least as large as the unread suffix, so the copy is amortised.
 func (q *lightQueue) pushWithState(x, y, z int32, v uint8, layer int, statePlusOne uint16) {
 	if len(q.entries) == cap(q.entries) && q.head > 0 && q.head >= len(q.entries)-q.head {
 		n := copy(q.entries, q.entries[q.head:])
@@ -710,8 +589,6 @@ func (q *lightQueue) pop() (lightEntry, bool) {
 	return e, true
 }
 
-// wipeLightBox clears sky and block light in the box for loaded chunks: whole
-// sections inside are nilled, partial ones cleared cell by cell.
 func (w *World) wipeLightBox(minX, minZ, maxX, maxZ int32) {
 	minCx, minCz := floorDiv(minX, sectionSize), floorDiv(minZ, sectionSize)
 	maxCx, maxCz := floorDiv(maxX, sectionSize), floorDiv(maxZ, sectionSize)
@@ -734,8 +611,6 @@ func (w *World) wipeLightBox(minX, minZ, maxX, maxZ int32) {
 					c.blockLight[sy] = nil
 					continue
 				}
-				// The light sections below and above the world hold nothing to
-				// clear.
 				if sy == 0 || sy == lightSections-1 {
 					continue
 				}
@@ -749,25 +624,21 @@ func (w *World) wipeLightBox(minX, minZ, maxX, maxZ int32) {
 	}
 }
 
-// clearNibbleBox zeroes every row of a section with local x in [lx0, lx1] and z
-// in [lz0, lz1], at every y.
 func clearNibbleBox(s *[lightArrayLen]byte, lx0, lx1, lz0, lz1 int32) {
 	setNibbleBox(s, lx0, lx1, lz0, lz1, 0)
 }
 
-// setNibbleBox sets to v every row with local x in [lx0, lx1] and z in [lz0,
-// lz1], at every y; a row's x run is contiguous, two cells a byte.
 func setNibbleBox(s *[lightArrayLen]byte, lx0, lx1, lz0, lz1 int32, v uint8) {
 	both := v&0x0F | v<<4
 	for ly := range int32(sectionSize) {
 		for lz := lz0; lz <= lz1; lz++ {
 			half := blockIndex(0, ly, lz) / 2
 			x0, x1 := lx0, lx1
-			if x0&1 == 1 { // the run starts on a high nibble
+			if x0&1 == 1 {
 				s[half+int(x0)/2] = s[half+int(x0)/2]&0x0F | v<<4
 				x0++
 			}
-			if x1&1 == 0 && x1 >= x0 { // the run ends on a low nibble
+			if x1&1 == 0 && x1 >= x0 {
 				s[half+int(x1)/2] = s[half+int(x1)/2]&0xF0 | v&0x0F
 				x1--
 			}
@@ -778,21 +649,8 @@ func setNibbleBox(s *[lightArrayLen]byte, lx0, lx1, lz0, lz1 int32, v uint8) {
 	}
 }
 
-// fillSkyColumns lights each column in the box top-down, as
-// ChunkSkyLightSources does. Starting from the virtual air above the top, each
-// cell is a 15 source until an edge into it is occluded: the cell below dampens
-// (a full block, leaves, water) or the two shapes cover the shared face (a
-// bottom slab's underside). Below that edge the BFS lights from the column's
-// sides and, for a dampening block, from the source above.
-//
-// Every cell left below 15 seeds the BFS, but a 15 cell seeds only where it can
-// light something: sideways an in-box neighbour's run of 15 or a loaded outside
-// cell under 14, and downward only the column's lowest source. Otherwise the
-// open sky, most of a chunk, would go through the queue to light nothing.
 func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue) {
 	const worldTop = worldMinY + worldHeight
-	// floors holds per box column the lowest y left at 15 (worldTop with no
-	// sources), or noColumn where the chunk is not loaded.
 	const noColumn = worldMinY - 1
 	width, depth := maxX-minX+1, maxZ-minZ+1
 	floorCount := int(width * depth)
@@ -819,9 +677,6 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 			lx1 := min(cx*16+15, maxX) - cx*16
 			lz0 := max(cz*16, minZ) - cz*16
 			lz1 := min(cz*16+15, maxZ) - cz*16
-			// Sections above the highest non-empty one are open air in every
-			// column: the scan starts below them, and a whole-chunk box lights
-			// them as arrays of 15.
 			startY := int32(worldTop)
 			for startY > worldMinY && c.sections[(startY-worldMinY)/sectionSize-1].isUniform(airState) {
 				startY -= sectionSize
@@ -840,13 +695,12 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 				for lz := lz0; lz <= lz1; lz++ {
 					wx, wz := cx*16+lx, cz*16+lz
 					floor := startY
-					var topState uint16 = airState // the virtual air above the world
+					var topState uint16 = airState
 					for y := startY - 1; y >= worldMinY; y-- {
 						state := c.sharedBlockAt(lx, y, lz)
-						// Air under air, the open sky, needs no table lookups.
 						if (state != airState || topState != airState) &&
 							(registry.LightDampening(state) != 0 || registry.LightFacesSeal(topState, dirDown, state)) {
-							break // the edge into this cell is occluded: it and everything below go through the BFS
+							break
 						}
 						c.lightSet(skyLayer, lx, y, lz, 15)
 						floor = y
@@ -855,7 +709,6 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 					floors[(wx-minX)*depth+(wz-minZ)] = floor
 				}
 			}
-			// The section above the world is always full sky light (15).
 			si := lightSections - 1
 			if c.skyLight[si] == nil {
 				c.skyLight[si] = &fullSection
@@ -864,13 +717,7 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 		}
 	}
 
-	// The 15 cells with a neighbour to light: beside an in-box neighbour's run
-	// of 15 or a loaded outside cell under 14, plus each column's lowest
-	// source, whose below-neighbour is the first cell the column did not light
-	// itself.
 	sides := [4][2]int32{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
-	// Count by offset into the box, so a box ending at math.MaxInt32 stops
-	// instead of wrapping.
 	for i := range width {
 		x := minX + i
 		for j := range depth {
@@ -879,12 +726,7 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 			if floor == noColumn {
 				continue
 			}
-			// below is the highest of the in-box neighbours' floors, under
-			// which one may hold less than 15; a neighbour without sources sits
-			// at worldTop and wants light at every height.
 			below := floor
-			// The outside neighbours' sky arrays, looked up once per column
-			// rather than per cell.
 			var outside [4]struct {
 				c      *Chunk
 				arr    *[lightSections]*[lightArrayLen]byte
@@ -910,8 +752,6 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 					below = max(below, f)
 				}
 			}
-			// With no loaded neighbour outside the box, the open sky above the
-			// tallest floor seeds nothing, so the walk stops there.
 			top := int32(worldTop)
 			if n == 0 {
 				top = min(top, max(floor+1, below))
@@ -932,9 +772,6 @@ func (ctx *lightCtx) fillSkyColumns(minX, minZ, maxX, maxZ int32, q *lightQueue)
 	}
 }
 
-// scanEmitters seeds the box's block light emitters, a chunk at a time,
-// skipping sections with no emitter (nearly all).
-// vanilla: ChunkAccess.findBlockLightSources
 func (ctx *lightCtx) scanEmitters(minX, minZ, maxX, maxZ int32, q *lightQueue) {
 	minCx, minCz := floorDiv(minX, sectionSize), floorDiv(minZ, sectionSize)
 	maxCx, maxCz := floorDiv(maxX, sectionSize), floorDiv(maxZ, sectionSize)
@@ -982,10 +819,6 @@ func (ctx *lightCtx) scanEmitters(minX, minZ, maxX, maxZ int32, q *lightQueue) {
 	}
 }
 
-// seedShell queues the cells just outside the box that would raise the box cell
-// beside them. The outside was lit before and is left as is, so inward is the
-// only way a shell cell has anything new to give. It walks one column at a
-// time, looking up each column's two chunks once.
 func (ctx *lightCtx) seedShell(minX, minZ, maxX, maxZ int32, q *lightQueue) {
 	shades := lightShades{}
 	west, east, north, south := boxSides(minX, minZ, maxX, maxZ)
@@ -1009,30 +842,21 @@ func (ctx *lightCtx) seedShell(minX, minZ, maxX, maxZ int32, q *lightQueue) {
 	}
 }
 
-// boxSides reports which sides have a column beyond them: none past the int32
-// range, where minX-1 or maxX+1 would wrap.
 func boxSides(minX, minZ, maxX, maxZ int32) (west, east, north, south bool) {
 	return minX > math.MinInt32, maxX < math.MaxInt32, minZ > math.MinInt32, maxZ < math.MaxInt32
 }
 
-// stepped is v+d for d in -1..1, false where it would wrap past int32.
 func stepped(v, d int32) (int32, bool) {
 	s := v + d
 	return s, (s < v) == (d < 0)
 }
 
-// addClamped is v+d clamped to int32, so a box grown by the light radius at the
-// range's edge stops instead of wrapping.
 func addClamped(v, d int32) int32 {
 	return int32(min(max(int64(v)+int64(d), math.MinInt32), math.MaxInt32))
 }
 
-// lightShades caches per chunk whether each section array is uniformly dark
-// (nil included) or 15, for one seeding pass that writes no light. Keyed by
-// chunk so a border column costs two lookups per section, not three.
 type lightShades map[*Chunk]*chunkShades
 
-// chunkShades are one chunk's shades, by light section.
 type chunkShades struct {
 	sky, block [lightSections]uint8
 }
@@ -1044,8 +868,6 @@ const (
 )
 
 var (
-	// Shared uniform sections are read-only; writableLight copies on mutation.
-	// vanilla: DataLayer.fill, DataLayer.getData
 	darkSection [lightArrayLen]byte
 	fullSection = func() (a [lightArrayLen]byte) {
 		for i := range a {
@@ -1078,11 +900,6 @@ func shadeOf(a *[lightArrayLen]byte) uint8 {
 	return shadeMixed
 }
 
-// seedAcross queues each cell of column (ox, oz) that would raise the cell one
-// step along dir in column (ix, iz). Both chunks are looked up once, and a
-// section that cannot seed (outer side with no block light and either no sky
-// light or an inner side already at 15) is skipped whole. It reads the chunks'
-// own arrays, so it runs before any light is written.
 func (ctx *lightCtx) seedAcross(ox, oz, ix, iz, dir int32, q *lightQueue, shades lightShades) {
 	oc, ok := ctx.resolve(ox, oz)
 	if !ok {
@@ -1118,19 +935,16 @@ func (ctx *lightCtx) seedAcross(ox, oz, ix, iz, dir int32, q *lightQueue, shades
 	}
 }
 
-// relightBox wipes and recomputes all light in the full-height box
-// [minX,maxX]×[minZ,maxZ], clipped to loaded chunks, with shell cells seeding
 // inflow. The caller holds the world write lock.
 func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 	minCx, minCz := floorDiv(minX, sectionSize), floorDiv(minZ, sectionSize)
 	maxCx, maxCz := floorDiv(maxX, sectionSize), floorDiv(maxZ, sectionSize)
 	type chunkSnapshot struct {
 		pos  ChunkPos
-		had  bool // the chunk had encoded light
-		ring bool // outside the box: rewritten only where the BFS raised it
+		had  bool
+		ring bool
 	}
 	var snapshots []chunkSnapshot
-	// Snapshot chunks inside the box (these get wiped and recomputed)...
 	for cx := minCx; cx <= maxCx; cx++ {
 		for cz := minCz; cz <= maxCz; cz++ {
 			pos := ChunkPos{cx, cz}
@@ -1144,9 +958,6 @@ func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 	if len(snapshots) == 0 {
 		return
 	}
-	// ...and loaded neighbours within lightRadius, which the BFS can spread
-	// into without wiping; their encoded light is rebuilt so cross-border
-	// spread reaches the wire.
 	snapset := make(map[ChunkPos]bool, len(snapshots))
 	for _, s := range snapshots {
 		snapset[s.pos] = true
@@ -1183,8 +994,6 @@ func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 
 	for _, snap := range snapshots {
 		loaded := w.chunks[snap.pos]
-		// A ring chunk with no raised cell still holds the light its encoded
-		// forms came from.
 		if snap.ring && snap.had && !slices.Contains(ctx.touchedChunks(), loaded.chunk) {
 			loaded.chunk.lightCorrect = true
 			loaded.chunk.lightGen++
@@ -1196,9 +1005,7 @@ func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 	}
 }
 
-// lightAlone lights a chunk not yet in the world from its own blocks,
 // neighbours unloaded: the bulk of the work, without w.mu, so prepared chunks
-// light in parallel. Its join (newLightJoin) finishes it as it enters the map.
 func (w *World) lightAlone(c *Chunk) {
 	c.lightDirty = [sectionSize]uint16{}
 	c.lightCells, c.lightOverflow = nil, false
@@ -1214,7 +1021,6 @@ func (w *World) lightAlone(c *Chunk) {
 	ctx.runIncreases(q)
 }
 
-// joinBorders runs light across the chunk's four borders, both ways.
 func (ctx *lightCtx) joinBorders(pos ChunkPos) {
 	minX, minZ := pos.X*16, pos.Z*16
 	maxX, maxZ := minX+15, minZ+15

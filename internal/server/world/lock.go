@@ -9,14 +9,9 @@ import (
 )
 
 // sessionLockFile is held locked while a world is open, so a second process
-// cannot keep its own region offset tables and free-sector maps for the same
-// files.
-// vanilla: DirectoryLock.LOCK_FILE
 const sessionLockFile = "session.lock"
 
-// errSessionLocked is the reason vanilla's DirectoryLock reports when the
 // session lock is held elsewhere.
-// vanilla: DirectoryLock.LockException
 var errSessionLocked = errors.New("already locked (possibly by other Minecraft instance?)")
 
 // SessionLock is a session.lock held on a world folder.
@@ -26,9 +21,6 @@ type SessionLock struct {
 }
 
 // Lock takes the session lock on dir, creating the file if needed. A second
-// Lock on the folder fails while the first is held, so two servers never write
-// one world's regions from two sets of tables.
-// vanilla: DirectoryLock.create
 func Lock(dir string) (*SessionLock, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
@@ -38,8 +30,6 @@ func Lock(dir string) (*SessionLock, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The snowman is vanilla's marker in the held file.
-	// vanilla: DirectoryLock.create
 	if _, err := file.WriteString("\u2603"); err != nil {
 		file.Close()
 		return nil, err
@@ -63,7 +53,6 @@ func Lock(dir string) (*SessionLock, error) {
 }
 
 // Release gives the session lock back and closes the file. Calling it more
-// than once is safe.
 func (l *SessionLock) Release() error {
 	if l == nil {
 		return nil

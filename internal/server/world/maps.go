@@ -14,13 +14,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// MapSide is the width and the height of a map's face in pixels; a saved
-// map's colours are the square of it. vanilla: MapItemSavedData.MAP_SIZE
 const MapSide = 128
 
-// The map_decoration_type registry ids of map markers, from the registry
-// report; banner colours run from white at 10 to black at 25.
-// vanilla: MapDecorationTypes, MapDecorationType.STREAM_CODEC
 const (
 	DecorationPlayer          = 0
 	DecorationFrame           = 1
@@ -28,20 +23,14 @@ const (
 	DecorationPlayerOffLimits = 7
 )
 
-// Decoration is a map marker as the wire carries it: type id, pixel and
-// direction. Name is a banner's name, nil otherwise.
 type Decoration struct {
 	Type int32
 	X, Y int8
 	Rot  int8
 	Name *protocol.Text
-	// key names a banner's marker so toggling it finds its entry; empty
-	// otherwise.
-	key string
+	key  string
 }
 
-// MapBanner is a banner a map tracks: block position, base colour name and
-// custom name. vanilla: MapBanner
 type MapBanner struct {
 	X, Y, Z int32
 	Color   string
@@ -57,7 +46,6 @@ func (b MapBanner) equal(o MapBanner) bool {
 	return b.Name == nil || b.Name.Plain() == o.Name.Plain()
 }
 
-// bannerColors names the colour of each banner block, standing or wall.
 var bannerColors = func() map[registry.Block]string {
 	m := map[registry.Block]string{}
 	for color := range bannerDecorations {
@@ -70,9 +58,6 @@ var bannerColors = func() map[registry.Block]string {
 	return m
 }()
 
-// BannerAt reads the banner at a position: its block's colour and the block
-// entity's custom name; false without a banner block entity.
-// vanilla: MapBanner.fromWorld
 func (w *World) BannerAt(x, y, z int32) (MapBanner, bool) {
 	color, ok := bannerColors[registry.BlockOf(w.BlockAt(x, y, z))]
 	if !ok {
@@ -86,70 +71,39 @@ func (w *World) BannerAt(x, y, z int32) (MapBanner, bool) {
 }
 
 // MapData is one saved map: scale, whether a cartography table locked it, one
-// colour byte per pixel, the saved banner and frame markers, and the centre and
-// dimension new markers are placed against.
 type MapData struct {
 	Scale  int8
 	Locked bool
 	Colors [MapSide * MapSide]byte
 
-	CenterX, CenterZ int32
-	Dimension        string
-	// TrackingPosition and UnlimitedTracking are whether a holder's marker is
-	// drawn (default true) and whether the map tracks past its edge (default
-	// false).
+	CenterX, CenterZ  int32
+	Dimension         string
 	TrackingPosition  bool
 	UnlimitedTracking bool
 
-	// Decorations are the file's banner and frame markers, in file order.
-	Decorations []Decoration
-	// Banners are the banners the map tracks, saved as the "banners" list.
-	Banners []MapBanner
-	// frames is the file's "frames" list, kept so a rewrite writes it back.
-	frames nbt.List
-	// ItemDecorations are targets imported from carried items, not saved map markers.
+	Decorations        []Decoration
+	Banners            []MapBanner
+	frames             nbt.List
 	ItemDecorations    []Decoration
 	itemDecorationKeys map[string]bool
 }
 
-// mapIDCounterFile holds the highest map id allocated. A missing file reads -1
-// (vanilla's NO_MAP_ID), so a world's first map is 0.
-// vanilla: MapIndex
 const mapIDCounterFile = "data/minecraft/maps/last_id.dat"
 
-// Maps is the world's saved maps, one file per map at
-// data/minecraft/maps/<id>.dat, server-wide outside every dimension's folder,
-// so a map brought from vanilla keeps its pixels. A file is read when a player
-// first holds its map and cached, missing or unreadable ones as absent. Maps an
-// empty map item makes are stored here, drawn from the holder's surroundings
-// and redrawn as they walk.
-// vanilla: SavedDataStorage.readSavedData, MapItemSavedData.CODEC
 type Maps struct {
-	root string
-	mu   sync.RWMutex
-	// files caches each map read by id; nil is a file that gave nothing to
-	// show.
-	files map[int32]*MapData
-	// lastID is the highest map id allocated, read from the counter file on the
-	// first create; -1 is NO_MAP_ID.
-	lastID int32
-	// counterRead is whether lastID has been read from the counter file.
-	counterRead bool
-	// dirty is the maps made this run that the next save still owes.
-	dirty map[int32]bool
-	// counterDirty is whether lastID moved since the last save.
+	root         string
+	mu           sync.RWMutex
+	files        map[int32]*MapData
+	lastID       int32
+	counterRead  bool
+	dirty        map[int32]bool
 	counterDirty bool
 }
 
-// NewMaps holds the maps of the world under root.
 func NewMaps(root string) *Maps {
 	return &Maps{root: root, files: map[int32]*MapData{}, dirty: map[int32]bool{}}
 }
 
-// Get returns the saved map for id and whether one exists. An id no file
-// answers (negative, missing or unreadable) is no map, as vanilla treats a
-// filled map without saved data.
-// vanilla: MapItem.getSavedData, ServerLevel.getMapData
 func (m *Maps) Get(id int32) (*MapData, bool) {
 	if id < 0 {
 		return nil, false
@@ -170,10 +124,6 @@ func (m *Maps) Get(id int32) (*MapData, bool) {
 	return data, data != nil
 }
 
-// Create makes a fresh map (blank, tracking on, unlimited tracking off) centred
-// on the area its origin falls in (128 pixels doubled per scale step), stores
-// it under the next id, and returns both.
-// vanilla: MapItem.create, MapItemSavedData.createFresh, MapIndex.getNextMapId
 func (m *Maps) Create(dimension string, originX, originZ int32, scale int8) (int32, *MapData) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -191,7 +141,6 @@ func (m *Maps) Create(dimension string, originX, originZ int32, scale int8) (int
 }
 
 // store saves data under the next id and returns it; m.mu is held.
-// vanilla: MapIndex.getNextMapId
 func (m *Maps) store(data *MapData) int32 {
 	if !m.counterRead {
 		m.lastID = m.readCounter()
@@ -204,9 +153,6 @@ func (m *Maps) store(data *MapData) int32 {
 	return m.lastID
 }
 
-// Scalable reports whether the map can be extended: it has saved data, is not
-// an exploration map and is below the largest scale.
-// vanilla: MapExtendingRecipe.matches
 func (m *Maps) Scalable(id int32) bool {
 	data, ok := m.Get(id)
 	if !ok || data.Scale >= 4 {
@@ -220,18 +166,13 @@ func (m *Maps) Scalable(id int32) bool {
 	return true
 }
 
-// Markers is a fresh copy of the map's file markers followed by its
 // carried-item markers, taken under the lock: ToggleBanner, CheckBanners and
-// AddItemDecorations replace those slices from other goroutines.
 func (m *Maps) Markers(data *MapData) []Decoration {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return append(slices.Clone(data.Decorations), data.ItemDecorations...)
 }
 
-// Scaled saves a blank map one scale larger, around the same centre, under a
-// fresh id and returns that id.
-// vanilla: MapItemSavedData.scaled, MapItem.scaleMap
 func (m *Maps) Scaled(id int32) (int32, bool) {
 	data, ok := m.Get(id)
 	if !ok {
@@ -243,8 +184,6 @@ func (m *Maps) Scaled(id int32) (int32, bool) {
 }
 
 // Locked saves a locked copy of the map (centre, scale, tracking, markers
-// and colours) under a fresh id and returns that id.
-// vanilla: MapItemSavedData.locked, MapItem.lockMap
 func (m *Maps) Locked(id int32) (int32, bool) {
 	data, ok := m.Get(id)
 	if !ok {
@@ -270,7 +209,6 @@ func (m *Maps) Locked(id int32) (int32, bool) {
 }
 
 // State is the map's scale and whether it is locked; ok is false for an id
-// with no saved data.
 func (m *Maps) State(id int32) (scale int8, locked, ok bool) {
 	data, ok := m.Get(id)
 	if !ok {
@@ -279,9 +217,6 @@ func (m *Maps) State(id int32) (scale int8, locked, ok bool) {
 	return data.Scale, data.Locked, true
 }
 
-// readCounter reads the highest allocated map id, -1 (NO_MAP_ID) for a missing
-// or unreadable counter.
-// vanilla: MapIndex.CODEC
 func (m *Maps) readCounter() int32 {
 	data, err := readSavedData(m.root, mapIDCounterFile)
 	if errors.Is(err, errNoSavedData) {
@@ -296,11 +231,6 @@ func (m *Maps) readCounter() int32 {
 	return -1
 }
 
-// read loads a map file, gzipped {DataVersion, data} in the MapItemSavedData
-// shape. An unreadable file gives nothing (vanilla's colours for it would be
-// zeros anyway), and so does one missing the codec's required dimension or
-// centre.
-// vanilla: MapItemSavedData.CODEC
 func (m *Maps) read(id int32) *MapData {
 	data, version, err := readSavedDataVersion(m.root, fmt.Sprintf("data/minecraft/maps/%d.dat", id), MaxSavedData, false)
 	if errors.Is(err, errNoSavedData) {
@@ -335,8 +265,6 @@ func (m *Maps) read(id int32) *MapData {
 		saved.UnlimitedTracking = unlimited != 0
 	}
 	if scale, ok := nbt.IntValue(data["scale"]); ok {
-		// The codec clamps the scale to 0-4 whatever the file says.
-		// vanilla: Mth.clamp in the codec constructor
 		saved.Scale = int8(min(max(scale, 0), 4))
 	}
 	if locked, ok := nbt.IntValue(data["locked"]); ok {
@@ -354,9 +282,6 @@ func (m *Maps) read(id int32) *MapData {
 	return saved
 }
 
-// upgradeMapData brings a map file written at DataVersion version to the shape
-// the codec reads.
-// vanilla: LegacyDimensionIdFix.fixMap, BlockPosFormatAndRenamesFix.fixMapSavedData, UnflattenTextComponentFix
 func upgradeMapData(data nbt.Compound, version int32) {
 	if version < 2537 {
 		if n, ok := nbt.IntValue(data["dimension"]); ok {
@@ -408,8 +333,6 @@ func renameKey(c nbt.Compound, from, to string) {
 	}
 }
 
-// Save writes the maps made since the last save and the counter, if either
-// moved; maps read from files are never rewritten.
 func (m *Maps) Save() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -435,10 +358,6 @@ func (m *Maps) Save() {
 	m.counterDirty = false
 }
 
-// encode writes a map in the codec's shape: dimension, centre and colours
-// always, scale and flags only where they differ from the defaults (optional
-// fields).
-// vanilla: MapItemSavedData.CODEC
 func (d *MapData) encode() nbt.Compound {
 	data := nbt.Compound{
 		"dimension": nbt.String(d.Dimension),
@@ -475,9 +394,6 @@ func (d *MapData) encode() nbt.Compound {
 	return data
 }
 
-// bannerDecorations maps each banner colour to its map_decoration_type id, from
-// the registry report.
-// vanilla: MapBanner.getDecoration, MapDecorationTypes
 var bannerDecorations = map[string]int32{
 	"white":      10,
 	"orange":     11,
@@ -497,10 +413,6 @@ var bannerDecorations = map[string]int32{
 	"black":      25,
 }
 
-// fileDecorations places the file's banner and frame markers, false for a file
-// the codec would refuse (an unknown banner colour, an unrepresentable name, a
-// frame without rotation or id).
-// vanilla: MapItemSavedData.CODEC, the MapBanner and MapFrame lists
 func (d *MapData) fileDecorations(data nbt.Compound) ([]Decoration, bool) {
 	var decorations []Decoration
 	if banners, ok := nbt.Get[nbt.List](data, "banners"); ok {
@@ -562,11 +474,6 @@ func (d *MapData) fileDecorations(data nbt.Compound) ([]Decoration, bool) {
 	return decorations, true
 }
 
-// PlaceDecoration turns a world position into a marker's pixel, false for a
-// marker off a map that does not track past its edge. gameTime and hasLevel are
-// the level the marker came from (a saved marker has none): a nether map turns
-// its markers by the level's time, others by yRot degrees.
-// vanilla: MapItemSavedData.addDecoration, calculateDecorationLocationAndType
 func (d *MapData) PlaceDecoration(typeID int32, x, z, yRot float64, gameTime int64, hasLevel bool) (Decoration, bool) {
 	scaling := float64(int32(1) << uint(d.Scale))
 	xDelta := (x - float64(d.CenterX)) / scaling
@@ -591,10 +498,6 @@ func (d *MapData) PlaceDecoration(typeID int32, x, z, yRot float64, gameTime int
 	return Decoration{Type: typeID, X: clampMapCoordinate(xDelta), Y: clampMapCoordinate(zDelta), Rot: d.rotation(yRot, gameTime, hasLevel)}, true
 }
 
-// rotation is a marker's direction: the nether's scramble of the level's time
-// on a nether map, else the degrees rounded to sixteenths, masked to the wire's
-// four bits.
-// vanilla: MapItemSavedData.calculateRotation, MapDecoration's rot & 0xF
 func (d *MapData) rotation(yRot float64, gameTime int64, hasLevel bool) int8 {
 	if d.Dimension == NetherName && hasLevel {
 		s := int32(gameTime / 10)
@@ -607,16 +510,10 @@ func (d *MapData) rotation(yRot float64, gameTime int64, hasLevel bool) int8 {
 	return int8(adjusted*16/360) & 0xF
 }
 
-// insideMap reports whether a block offset from the centre is on the face,
-// within the -63..63 the clamp pins.
-// vanilla: MapItemSavedData.isInsideMap
 func insideMap(xDelta, zDelta float64) bool {
 	return xDelta >= -63 && zDelta >= -63 && xDelta <= 63 && zDelta <= 63
 }
 
-// clampMapCoordinate is a block offset's wire pixel, half a pixel per block,
-// edges pinned.
-// vanilla: MapItemSavedData.clampMapCoordinate
 func clampMapCoordinate(delta float64) int8 {
 	if delta <= -63 {
 		return -128
@@ -627,9 +524,6 @@ func clampMapCoordinate(delta float64) int8 {
 	return int8(delta*2 + 0.5)
 }
 
-// AddItemDecorations imports previously unseen target keys from a carried map.
-// These markers live on the item on disk, and in the map's marker set at runtime.
-// vanilla: MapItemSavedData.tickCarriedBy
 func (m *Maps) AddItemDecorations(id int32, entries map[string]protocol.MapDecoration) {
 	if len(entries) == 0 {
 		return
@@ -673,15 +567,9 @@ func (m *Maps) AddItemDecorations(id int32, entries map[string]protocol.MapDecor
 	}
 }
 
-// maxTrackedDecorations bounds the banner and frame markers one map keeps.
-// vanilla: MapItemSavedData.TRACKED_DECORATION_LIMIT
 const maxTrackedDecorations = 256
 
-// ToggleBanner removes the map's marker for the banner if it tracks that very
-// banner, else adds one; false when the banner is off the face or the map
-// holds too many markers. Slices are replaced, never edited, since
 // CheckBanners ranges over Banners after releasing the lock.
-// vanilla: MapItemSavedData.toggleBanner
 func (m *Maps) ToggleBanner(id int32, banner MapBanner) bool {
 	data, ok := m.Get(id)
 	if !ok {
@@ -703,7 +591,6 @@ func (m *Maps) ToggleBanner(id int32, banner MapBanner) bool {
 	if len(data.Decorations) >= maxTrackedDecorations {
 		return false
 	}
-	// A banner at the same position with another colour or name is replaced.
 	if i := slices.IndexFunc(data.Banners, func(b MapBanner) bool { return b.key() == banner.key() }); i >= 0 {
 		data.removeBanner(i)
 	}
@@ -722,9 +609,6 @@ func (d *MapData) removeBanner(i int) {
 	d.Decorations = slices.DeleteFunc(slices.Clone(d.Decorations), func(x Decoration) bool { return x.key == key })
 }
 
-// CheckBanners drops the markers of banners that are gone or changed in w, for
-// a map of w's dimension.
-// vanilla: MapItemSavedData.checkBanners
 func (m *Maps) CheckBanners(id int32, w *World) {
 	data, ok := m.Get(id)
 	if !ok {

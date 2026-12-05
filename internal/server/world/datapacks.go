@@ -2,9 +2,6 @@ package world
 
 import "github.com/golem-mc/golem/nbt"
 
-// DataPacks returns the pack ids level.dat lists as enabled, in layer order,
-// and as disabled. ok is false for a level.dat without a DataPacks compound.
-// vanilla: DataPackConfig.CODEC
 func (w *World) DataPacks() (enabled, disabled []string, ok bool) {
 	w.timeMu.Lock()
 	defer w.timeMu.Unlock()
@@ -15,8 +12,6 @@ func (w *World) DataPacks() (enabled, disabled []string, ok bool) {
 	return stringList(packs, "Enabled"), stringList(packs, "Disabled"), true
 }
 
-// SetDataPacks replaces the DataPacks compound level.dat is written with.
-// vanilla: MinecraftServer.reloadResources, WorldData.setDataConfiguration
 func (w *World) SetDataPacks(enabled, disabled []string) {
 	w.timeMu.Lock()
 	defer w.timeMu.Unlock()
@@ -48,8 +43,6 @@ func stringTags(ids []string) nbt.List {
 	return nbt.List{Elem: nbt.TypeString, Items: items}
 }
 
-// SavedDataPacks is the pack selection level.dat under dir lists, ok false for
-// a new world or a level.dat without one; the world is not opened.
 func SavedDataPacks(dir string) (enabled, disabled []string, ok bool) {
 	level, err := LoadLevel(dir)
 	if err != nil || !level.existed {

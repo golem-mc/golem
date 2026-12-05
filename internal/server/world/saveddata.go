@@ -13,25 +13,14 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// MaxSavedData bounds a saved data file's decompressed size, on write as on
-// read, so every file the server writes it can read back. Vanilla reads without
-// a byte quota; the bound only stops a crafted file exhausting memory, and is
-// vanilla's uncompressed quota (100 MiB), far beyond what forced chunks, a
-// timer queue or a scoreboard reach.
-// vanilla: SavedDataStorage.readTagFromDisk, NbtAccounter.uncompressedQuota
 const MaxSavedData = 100 << 20
 
-// errNoSavedData is readSavedData's answer for a file that does not exist.
 var errNoSavedData = errors.New("no such saved data file")
 
-// readSavedData reads the data compound of a gzipped {DataVersion, data} saved
-// data file under dir.
 func readSavedData(dir, name string) (nbt.Compound, error) {
 	return readSavedDataWithin(dir, name, MaxSavedData)
 }
 
-// readSavedDataWithin is readSavedData with the decompression cap of the
-// caller's choosing.
 func readSavedDataWithin(dir, name string, limit int) (nbt.Compound, error) {
 	return readSavedDataTags(dir, name, limit, false)
 }
@@ -41,7 +30,6 @@ func readSavedDataTags(dir, name string, limit int, ordered bool) (nbt.Compound,
 	return data, err
 }
 
-// readSavedDataVersion also returns the file's DataVersion, 0 without one.
 func readSavedDataVersion(dir, name string, limit int, ordered bool) (nbt.Compound, int32, error) {
 	path := filepath.Join(dir, name)
 	file, err := os.Open(path)
@@ -83,10 +71,6 @@ func readSavedDataVersion(dir, name string, limit int, ordered bool) (nbt.Compou
 	return data.Entries(), int32(version), nil
 }
 
-// writeSavedData writes data as the saved data file name under dir. A tree past
-// MaxSavedData is refused and the existing file kept, rather than writing one
-// the next start would refuse.
-// vanilla: LevelStorageSource.writeSavedData
 func writeSavedData(dir, name string, data nbt.Compound) error {
 	encoded, err := nbt.Encode("", nbt.Compound{"data": data, "DataVersion": nbt.Int(dataVersion)})
 	if err != nil {
@@ -110,10 +94,6 @@ func writeSavedData(dir, name string, data nbt.Compound) error {
 	return writeFileSynced(path, compressed.Bytes())
 }
 
-// writeFileSynced writes data via path.tmp, synced before renaming over the old
-// file: a crash mid-write leaves the old file, and a power loss after the
-// rename cannot leave an empty one.
-// vanilla: NbtIo.writeCompressed uses StandardOpenOption.SYNC
 func writeFileSynced(path string, data []byte) error {
 	tmp := path + ".tmp"
 	file, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
@@ -137,16 +117,11 @@ func writeFileSynced(path string, data []byte) error {
 	return nil
 }
 
-// ReadSavedData reads the saved data file name under dir, decompressed to at
-// most limit bytes; ok is false without the file. Every file the server writes
-// fits MaxSavedData.
 func ReadSavedData(dir, name string, limit int) (data nbt.Compound, ok bool, err error) {
 	data, _, ok, err = ReadSavedDataVersion(dir, name, limit)
 	return data, ok, err
 }
 
-// ReadSavedDataVersion is ReadSavedData that also returns the file's
-// DataVersion, 0 when it has none.
 func ReadSavedDataVersion(dir, name string, limit int) (data nbt.Compound, version int32, ok bool, err error) {
 	data, version, err = readSavedDataVersion(dir, name, limit, false)
 	if errors.Is(err, errNoSavedData) {
@@ -155,7 +130,6 @@ func ReadSavedDataVersion(dir, name string, limit int) (data nbt.Compound, versi
 	return data, version, err == nil, err
 }
 
-// WriteSavedData writes data as the saved data file name under dir.
 func WriteSavedData(dir, name string, data nbt.Compound) error {
 	return writeSavedData(dir, name, data)
 }

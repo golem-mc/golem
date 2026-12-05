@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The MapColor palette ids the drawing code names itself. The rest come from
-// registry.BlockMapColor. vanilla: MapColor.MATERIAL_COLORS
 const (
 	mapColorNone  byte = 0
 	mapColorDirt  byte = 10
@@ -15,20 +13,12 @@ const (
 	mapColorWater byte = 12
 )
 
-// The MapColor.Brightness ids a packed map colour carries in its low two
-// bits. vanilla: MapColor.Brightness
 const (
 	mapBrightnessLow    = 0
 	mapBrightnessNormal = 1
 	mapBrightnessHigh   = 2
 )
 
-// Draw paints the map from the world around the holder, what an empty map shows
-// on first use. The whole face is sampled at once: vanilla's one-column-in-16
-// sweep while held only spreads the work over ticks, and the first draw has no
-// earlier packet to spread against. Unloaded chunks are left blank rather than
-// forced in.
-// vanilla: MapItem.update
 func (m *Maps) Draw(id int32, w *World, holderX, holderZ float64) {
 	data, ok := m.Get(id)
 	if !ok || data.Dimension != w.Name() {
@@ -44,15 +34,9 @@ func (m *Maps) Draw(id int32, w *World, holderX, holderZ float64) {
 	m.mu.Unlock()
 }
 
-// MapPatch is the rectangle of pixels a redraw changed: top-left pixel, width
-// and height.
 type MapPatch struct{ X, Z, Width, Height uint8 }
 
-// Update redraws the one-column-in-16 stripe step selects, a held map's
 // per-tick sweep, and reports the changed rectangle. An absent, locked or
-// other-dimension map redraws nothing (inventoryTick's guard). step counts the
-// map's own ticks, so the stripe walks the face while carried.
-// vanilla: MapItem.update, MapItemSavedData.HoldingPlayer
 func (m *Maps) Update(id int32, w *World, holderX, holderZ float64, step uint32) (MapPatch, bool) {
 	data, ok := m.Get(id)
 	if !ok || data.Locked || data.Dimension != w.Name() {
@@ -110,7 +94,7 @@ func renderMapFace(w *World, data *MapData, holderX, holderZ float64, due func(i
 			}
 
 			var (
-				counts            [64]int // vanilla: MapColor.MATERIAL_COLORS
+				counts            [64]int
 				order             [64]byte
 				orderLen          int
 				averageAreaHeight float64
@@ -125,7 +109,6 @@ func renderMapFace(w *World, data *MapData, holderX, holderZ float64, due func(i
 			}
 
 			if ceiling {
-				// vanilla: MapItem.update's hasCeiling branch
 				noise := int32(areaX) + int32(areaZ)*231871
 				noise = noise*noise*31287121 + noise*11
 				if (noise>>20)&1 == 0 {
@@ -207,10 +190,6 @@ func renderMapFace(w *World, data *MapData, holderX, holderZ float64, due func(i
 	}
 }
 
-// correctFluidState is the state whose colour a fluid block draws: the fluid's
-// own block unless the state's top face is sturdy, so a waterlogged full block
-// keeps its colour.
-// vanilla: MapItem.getCorrectStateForFluidBlock
 func correctFluidState(state uint16) uint16 {
 	if fluidHolding(state).kind == fluidNone || registry.FaceSturdy(state, dirUp, registry.SupportFull) {
 		return state

@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// envIndex selects the environment layers read by gameplay ticks.
 type envIndex uint8
 
 const (
@@ -44,7 +43,6 @@ var tickEnvironmentNames = [envCount]string{
 	envCanStartRaid:         "minecraft:gameplay/can_start_raid",
 }
 
-// LoadEnvironment applies the dimension type once, after registries and tags load.
 func (w *World) LoadEnvironment() error {
 	d, err := registry.DecodeEnvDimension(w.dim.typ)
 	if err != nil {
@@ -84,8 +82,6 @@ func (w *World) setEnvironment(d registry.EnvDimension) {
 	t.envSeq.Add(1)
 }
 
-// envSnapshot caches dimension-wide (biome-less) environment values for one
-// envSeq on the time world.
 type envSnapshot struct {
 	seq            uint64
 	skyDarken      int
@@ -93,10 +89,7 @@ type envSnapshot struct {
 	piglinsZombify bool
 }
 
-// envCached returns the cached dimension-wide snapshot, recomputing it when
-// any environment input on the time world has changed since the last fill.
 func (w *World) envCached() *envSnapshot {
-	// Load seq before computing so a concurrent write invalidates the stored snapshot.
 	seq := w.timeWorld().envSeq.Load()
 	if snap := w.envCache.Load(); snap != nil && snap.seq == seq {
 		return snap
@@ -116,21 +109,17 @@ func (w *World) envLayers(attribute string) (envLayers, bool) {
 		l, ok := w.environment[attribute]
 		return l, ok
 	}
-	// A world without resolved pack layers reads the generated defaults.
 	return envLayersFor(registry.EnvDimensionDefaults(w.dim.typ), attribute)
 }
 
-// environmentGlobal reads an attribute with no biome contribution.
 func (w *World) environmentGlobal(attribute envIndex) float32 {
 	return w.envValue(w.tickEnvLayers(attribute), "")
 }
 
-// CatGiftChance reads gameplay/cat_waking_up_gift_chance at the waking cat's position.
 func (w *World) CatGiftChance(x, y, z float64) float32 {
 	return w.environmentFloat(w.tickEnvLayers(envCatGiftChance), x, y, z)
 }
 
-// environmentAtBlock reads a gameplay attribute at a block's own biome cell.
 func (w *World) environmentAtBlock(attribute envIndex, x, y, z int32) float32 {
 	l := w.tickEnvLayers(attribute)
 	biome := ""
@@ -148,18 +137,13 @@ func (w *World) tickEnvLayers(attribute envIndex) *envLayers {
 	return &w.tickEnvironment[attribute]
 }
 
-// The alphas of WeatherAttributes' FloatWithAlpha targets.
 const (
 	weatherRainAlpha    = 0.3125
 	weatherThunderAlpha = 0.52734375
 )
 
-// weatherFloat is one float attribute's rain and thunder entries.
 type weatherFloat struct{ rain, thunder registry.EnvFloatEntry }
 
-// weatherFloats are the float attributes weather changes, by their
-// FloatWithAlpha or set value; they live in code, not the data pack.
-// vanilla: WeatherAttributes.RAIN, WeatherAttributes.THUNDER
 var weatherFloats = map[string]weatherFloat{
 	"minecraft:gameplay/bees_stay_in_hive": {
 		rain:    registry.EnvFloatEntry{Op: registry.EnvOr, Value: 1, Alpha: 1},
@@ -179,14 +163,6 @@ var weatherFloats = map[string]weatherFloat{
 	},
 }
 
-// EnvironmentFloat is a float-convertible environment attribute's value at a
-// position, a loot context's read: the default, then the dimension type's
-// entry, the biome's (positional attributes only, by the 4x4x4 cell and
-// none in an unloaded chunk), each timeline's track at its clock and the
-// weather, clamped into the attribute's range. An attribute that is not
-// float-convertible reads 0.
-// vanilla: EnvironmentAttributeReader.getValue(LootContext, EnvironmentAttribute),
-// EnvironmentAttributeSystem.addDefaultLayers
 func (w *World) EnvironmentFloat(attribute string, x, y, z float64) float32 {
 	l, ok := w.envLayers(attribute)
 	if !ok {
@@ -210,31 +186,23 @@ func (w *World) envValueAt(l *envLayers, x, y, z float64) float32 {
 	return w.envValue(l, biome)
 }
 
-// envLayers is a supported attribute's layers in one dimension type, looked up
-// once: the type's entry, the timeline tracks and the weather's entries.
 type envLayers struct {
-	name     string
-	attr     registry.EnvAttribute
-	dim      registry.EnvFloatEntry
-	hasDim   bool
-	hasBiome bool
-	tracks   []envTrack
-	weather  weatherFloat
-	// hasWeather is whether weather moves the attribute at all; a world that
-	// cannot have weather skips the layer too.
+	name       string
+	attr       registry.EnvAttribute
+	dim        registry.EnvFloatEntry
+	hasDim     bool
+	hasBiome   bool
+	tracks     []envTrack
+	weather    weatherFloat
 	hasWeather bool
 }
 
-// envTrack is a timeline's track of one attribute and the clock it reads.
 type envTrack struct {
 	clock  string
 	period int32
 	track  registry.EnvFloatTrack
 }
 
-// SetTestTimelines installs a game test's layers over the defaults and returns
-// a teardown restoring the previous layers, including an enclosing environment.
-// vanilla: TestEnvironmentDefinition.Timelines.setup, teardown
 func (w *World) SetTestTimelines(timelines []registry.EnvTimeline) func() {
 	t := w.timeWorld()
 	t.timeMu.Lock()
@@ -250,7 +218,6 @@ func (w *World) SetTestTimelines(timelines []registry.EnvTimeline) func() {
 	}
 }
 
-// envLayersFor collects one supported attribute's dimension and dynamic layers.
 func envLayersFor(d registry.EnvDimension, attribute string) (l envLayers, ok bool) {
 	l.attr, ok = registry.EnvAttributeByName(attribute)
 	if !ok || !l.attr.Float && !l.attr.Discrete {
@@ -268,9 +235,6 @@ func envLayersFor(d registry.EnvDimension, attribute string) (l envLayers, ok bo
 	return l, true
 }
 
-// envValue layers the attribute over its default: the dimension type's entry,
-// the biome's (none for ""), each timeline and the weather, then clamps.
-// vanilla: EnvironmentAttributeSystem.addDefaultLayers
 func (w *World) envValue(l *envLayers, biome string) float32 {
 	v := l.attr.Default
 	if l.hasDim {
@@ -285,7 +249,6 @@ func (w *World) envValue(l *envLayers, biome string) float32 {
 	if len(l.tracks) == 0 && !l.hasWeather && timelines == nil {
 		return l.attr.Sanitize(v)
 	}
-	// Other dimensions read the overworld's clocks, and its timeMu guards
 	// every world's sky levels too, so one lock covers both.
 	t := w.timeWorld()
 	t.timeMu.Lock()
@@ -298,7 +261,6 @@ func (w *World) envValue(l *envLayers, biome string) float32 {
 	if l.hasWeather && w.CanHaveWeather() {
 		thunder := w.sky.thunderLevel()
 		rain := w.sky.rainLevel() - thunder
-		// vanilla: WeatherAttributes.addLayer
 		if rain > 0 {
 			v = l.blend(rain, v, l.weather.rain.Apply(v))
 		}
@@ -306,7 +268,6 @@ func (w *World) envValue(l *envLayers, biome string) float32 {
 			v = l.blend(thunder, v, l.weather.thunder.Apply(v))
 		}
 	}
-	// Test timelines follow all default layers, including weather.
 	if timelines != nil {
 		for _, tl := range *timelines {
 			if track, ok := tl.Tracks[l.name]; ok {
@@ -319,10 +280,6 @@ func (w *World) envValue(l *envLayers, biome string) float32 {
 	return l.attr.Sanitize(v)
 }
 
-// InClouds reports a box of the height given, standing at the position,
-// within the cloud layer. Only dimension types with a cloud height (the
-// overworld's) have clouds.
-// vanilla: Entity.isInClouds
 func (w *World) InClouds(x, y, z, height float64) bool {
 	l := w.tickEnvLayers(envCloudHeight)
 	if !l.hasDim {
@@ -332,8 +289,6 @@ func (w *World) InClouds(x, y, z, height float64) bool {
 	return y+height >= bottom && y <= bottom+4
 }
 
-// blend steps discrete attributes as soon as a weather layer has any weight.
-// vanilla: LerpFunction.ofConstant
 func (l *envLayers) blend(alpha, from, to float32) float32 {
 	if l.attr.Discrete {
 		return to

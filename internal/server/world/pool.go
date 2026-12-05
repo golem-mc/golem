@@ -8,10 +8,6 @@ import (
 	"sync"
 )
 
-// Generation and lighting share a priority queue with bounded runners; I/O
-// has its own semaphore. Equal priorities retain submission order.
-// vanilla: ChunkTaskPriorityQueue
-// Relights after block changes merge through relightlane.go.
 type executors struct {
 	chunkSem   chan struct{}
 	ioSem      chan struct{}
@@ -21,19 +17,12 @@ type executors struct {
 	chunkSeq   uint64
 	ioWg       sync.WaitGroup
 
-	// stopped is set by stop before it waits, so a task submitted during or
-	// after the wait runs inline instead of Adding to a WaitGroup whose Wait
-	// may be returning (Add concurrent with reaching zero is forbidden). That
-	// window exists after Shutdown closes the world while the last connection
 	// still asks for chunks. mu guards stopped.
 	mu      sync.RWMutex
 	stopped bool
 }
 
 func newExecutors() *executors {
-	// Scale by the scheduler's CPU budget, leaving room for network, tick
-	// and I/O work, as vanilla sizes its worldgen executor from available
-	// processors.
 	cores := runtime.GOMAXPROCS(0)
 	chunk := chunkRunnerLimit(cores)
 	io := max(1, min(cores/4, 2))
@@ -43,9 +32,6 @@ func newExecutors() *executors {
 	}
 }
 
-// submit runs task on a goroutine bounded by sem and tracked by wg, or inline
-// on the caller once the pool has stopped. done, if non-nil, is the submitter's
-// own counter, decremented with the task so it can wait on just its tasks; it
 // is bumped under the same lock, and an inline run never touches it.
 func (e *executors) submit(sem chan struct{}, wg, done *sync.WaitGroup, task func()) {
 	e.mu.RLock()
@@ -70,9 +56,6 @@ func (e *executors) submit(sem chan struct{}, wg, done *sync.WaitGroup, task fun
 	}()
 }
 
-// runPoolTask returns the runner even when a task panics. A failed chunk's
-// result channel stays unanswered, as with the I/O pool, but cancelling it
-// does not block; a failed relight answers its requests nil.
 func runPoolTask(task func()) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -82,7 +65,6 @@ func runPoolTask(task func()) {
 	task()
 }
 
-// submitChunk queues task on the shared generation/lighting pool.
 func (e *executors) submitChunk(task func()) {
 	e.queueChunk(task, 0)
 }
@@ -114,8 +96,6 @@ func (e *executors) queueChunk(task func(), priority int) *chunkTask {
 	return queued
 }
 
-// chunkRunners bounds generation and lighting across dimensions. Halo terrain
-// is shaped inline so work cannot escape a runner's permit.
 var chunkRunners = sync.OnceValue(func() chan struct{} {
 	return make(chan struct{}, chunkRunnerLimit(runtime.GOMAXPROCS(0)))
 })
@@ -141,39 +121,23 @@ func (e *executors) runChunks() {
 	}
 }
 
-// submitIOTracked runs task on the I/O pool, also registered with done (may be
-// nil), so a caller can wait for just its saves.
 func (e *executors) submitIOTracked(done *sync.WaitGroup, task func()) {
 	e.submit(e.ioSem, &e.ioWg, done, task)
 }
 
-// waitChunk blocks until every queued generation and light task has finished,
-// so a benchmark measures a change's own light work. Safe only while nothing
-// else submits: a WaitGroup forbids an Add from zero concurrent with Wait.
 func (e *executors) waitChunk() { e.chunkWg.Wait() }
 
-// waitIO blocks until every queued save has finished. Like waitChunk it is safe
-// only without concurrent submitters (writers quiesced or their saves parked);
-// beside a live writer use drainIO.
 func (e *executors) waitIO() { e.ioWg.Wait() }
 
-// drainIO blocks until every queued save has finished, holding submissions out
 // with the write lock so no release Adds beside the Wait; held-out tasks run
-// after, the pool staying open (stop closes it). It waits for the whole
-// backlog, not one submitter's.
 func (e *executors) drainIO() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.ioWg.Wait()
 }
 
-// FlushLighting blocks until every generation and light task taken has
-// finished, for a benchmark of light-scheduling work to measure it inside its
-// window rather than racing the next iteration.
 func (w *World) FlushLighting() { w.exec.waitChunk() }
 
-// stop waits for in-flight tasks; later submissions run inline on their
-// callers.
 func (e *executors) stop() {
 	e.mu.Lock()
 	e.stopped = true

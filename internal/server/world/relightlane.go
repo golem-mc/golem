@@ -8,7 +8,6 @@ import (
 
 type relightBox struct{ minX, minZ, maxX, maxZ int32 }
 
-// RelightCompletion tracks asynchronous bookings sharing a result handler.
 type RelightCompletion struct {
 	sync.WaitGroup
 	Handle func(*World, []LightChange)
@@ -35,7 +34,7 @@ type relightReq struct {
 	relightBox
 	first relightAnswer
 	more  []relightAnswer
-	next  int // next member of the merged group, or -1
+	next  int
 }
 
 func (r *relightReq) append(answer relightAnswer) {
@@ -58,11 +57,7 @@ func (r *relightReq) answer(w *World, changed []LightChange) {
 	r.first, r.more = relightAnswer{}, nil
 }
 
-// relightLane queues relights after block changes. One drain task at a time
-// takes everything queued and merges overlapping boxes, so a run of changes to
-// the same ground (a lava flow's steps) is one wipe and refill under the write
 // lock, holding one pool slot (which chunk generation would wait behind) rather
-// than one each.
 type relightLane struct {
 	mu      sync.Mutex
 	queue   []relightReq
@@ -72,24 +67,17 @@ type relightLane struct {
 	collect bool
 }
 
-// Give a burst of writes time to queue before taking a shadow that those
-// writes would invalidate. Bound the wait while writes are still arriving.
 const relightQuiet = 2 * time.Millisecond
-const relightBatchLimit = 150 * time.Millisecond // three ticks at 20 TPS
+const relightBatchLimit = 150 * time.Millisecond
 
-// relightGroup is the merged box of one or more requests.
 type relightGroup struct {
 	relightBox
-	first, last int // indexes into the batch
+	first, last int
 }
 
-// maxRelightWipe caps a merged group's wipe at four single-column wipes, so a
 // scattered burst cannot chain into a box whose relight holds the write lock
-// past a tick.
 const maxRelightWipe = 4 * (2*lightRadius + 1) * (2*lightRadius + 1)
 
-// wipeArea is the columns the group's relight wipes: its box widened by the
-// light radius.
 func (b relightBox) wipeArea() int64 {
 	return int64(b.maxX-b.minX+1+2*lightRadius) * int64(b.maxZ-b.minZ+1+2*lightRadius)
 }
@@ -101,11 +89,6 @@ func (b relightBox) union(o relightBox) relightBox {
 	}
 }
 
-// mergeRelights groups the requests, joining two when the joined wipe is no
-// larger than the two apart and within maxRelightWipe, so merging never adds
-// work. A box already over the cap still absorbs the boxes it contains, so a
-// large request is neither split nor relit twice. Groups keep their first
-// request's order.
 func mergeRelights(batch []relightReq) []relightGroup {
 	groups := make([]relightGroup, 0, len(batch))
 	for j := range batch {
@@ -119,8 +102,6 @@ func mergeRelights(batch []relightReq) []relightGroup {
 			if area > a+b || area > maxRelightWipe && area > max(a, b) {
 				continue
 			}
-			// The grown group may now reach others: remove it and rescan from
-			// the start.
 			batch[o.last].next = g.first
 			g.relightBox, g.first = u, o.first
 			at = min(at, i)
@@ -134,26 +115,17 @@ func mergeRelights(batch []relightReq) []relightGroup {
 	return groups
 }
 
-// RelightAreaAsync queues one light recompute for the column box plus the light
-// radius and returns a channel receiving the changed light sections. One request for a
-// batch's whole span (an explosion's crater) gives the same light as one per
-// column, without re-wiping overlaps. A merged request receives the group's
-// changed sections, or nil where another member got them, so each is told once.
 func (w *World) RelightAreaAsync(minX, minZ, maxX, maxZ int32) <-chan []LightChange {
 	done := make(chan []LightChange, 1)
 	w.RelightAreaThen(minX, minZ, maxX, maxZ, func(changed []LightChange) { done <- changed })
 	return done
 }
 
-// RelightAreaThen queues a recompute and calls then when it finishes. Only the
-// first member of a merged group receives its changes. The other members get
 // nil. The callback runs without world or lane locks and must not wait on the lane.
 func (w *World) RelightAreaThen(minX, minZ, maxX, maxZ int32, then func([]LightChange)) {
 	w.queueRelight(relightBox{minX, minZ, maxX, maxZ}, relightAnswer{then: then})
 }
 
-// RelightAreaTracked queues a recompute and tracks its completion, combining
-// adjacent bookings for the same box and handler into one count.
 func (w *World) RelightAreaTracked(minX, minZ, maxX, maxZ int32, completion *RelightCompletion) {
 	completion.Add(1)
 	w.queueRelight(relightBox{minX, minZ, maxX, maxZ}, relightAnswer{completion: completion, bookings: 1})
@@ -183,13 +155,11 @@ func (w *World) queueRelight(box relightBox, answer relightAnswer) {
 	}
 }
 
-// drainRelights relights the queue batch by batch until it is empty.
 func (w *World) drainRelights() {
 	l := &w.relights
 	var batch []relightReq
 	defer func() {
 		if p := recover(); p != nil {
-			// Answer every waiter nil and let the next request start a drain.
 			l.mu.Lock()
 			queued := l.queue
 			l.queue = nil
@@ -246,10 +216,6 @@ func (w *World) drainRelights() {
 	}
 }
 
-// A dark edit has nothing to propagate if neither its sections nor their
-// neighbours contain light or emitters. Check whole sections so this still
-// works after the per-cell marks overflow. Keep the check and clear atomic
-// with block writes and other light installs.
 func (w *World) settleDarkRelight(box relightBox) bool {
 	minX, minZ := addClamped(box.minX, -lightRadius), addClamped(box.minZ, -lightRadius)
 	maxX, maxZ := addClamped(box.maxX, lightRadius), addClamped(box.maxZ, lightRadius)
@@ -265,11 +231,10 @@ func (w *World) settleDarkRelight(box relightBox) bool {
 			}
 		}
 	}
-	// The virtual sky above the top block section may be a source.
 	if bands == 0 || bands&(1<<(lightSections-2)) != 0 {
 		return false
 	}
-	bands = (bands | bands<<1 | bands>>1) &^ 1 // no propagation below the world
+	bands = (bands | bands<<1 | bands>>1) &^ 1
 	for x := addClamped(minX, -1) >> 4; x <= addClamped(maxX, 1)>>4; x++ {
 		for z := addClamped(minZ, -1) >> 4; z <= addClamped(maxZ, 1)>>4; z++ {
 			loaded := w.chunks[ChunkPos{x, z}]

@@ -8,23 +8,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// savedTick is a scheduled tick as a chunk file stores it: block or fluid,
-// position, delay after the save, priority.
-// vanilla: SavedTick (the i, x, y, z, t and p tags)
 type savedTick struct {
 	id       string
 	x, y, z  int32
 	delay    int32
 	priority int32
-	// seq is the booking order of a snapshot entry, for sorting; not saved. A
-	// decoded entry carries its negative sub-tick order within the list.
-	seq int64
+	seq      int64
 }
 
-// decodeSavedTicks reads block_ticks or fluid_ticks for pos; entries missing
-// their id or position or lying outside pos are dropped before numbering, and a
-// negative delay is due at once.
-// vanilla: SerializableChunkData.parse, SavedTick.codec, LevelChunkTicks.unpack
 func decodeSavedTicks(root nbt.Compound, key string, pos ChunkPos) []savedTick {
 	list, ok := nbt.Get[nbt.List](root, key)
 	if !ok {
@@ -50,8 +41,6 @@ func decodeSavedTicks(root nbt.Compound, key string, pos ChunkPos) []savedTick {
 			delay: max(t, 0), priority: pr,
 		})
 	}
-	// vanilla: LevelChunkTicks.unpack hands out subTickOrder index - size, so a
-	// loaded tick drains before any tick booked after the load.
 	for i := range out {
 		out[i].seq = int64(i - len(out))
 	}
@@ -70,22 +59,16 @@ func encodeSavedTicks(ticks []savedTick) nbt.List {
 	return nbt.List{Elem: nbt.TypeCompound, Items: items}
 }
 
-// chunkTicks is a chunk's pending ticks in the two lists a file keeps.
 type chunkTicks struct {
 	block, fluid []savedTick
 }
 
-// loadedTick is a tick read from a chunk file, waiting for the physics engine
-// to take it.
 type loadedTick struct {
 	savedTick
 	fluid bool
 }
 
-// ticksOfChunk snapshots the chunk's saved ticks, using the source set by
-// NewPhysics when present.
 // Called with no world lock held: the engine's lock is taken before the
-// world's.
 func (w *World) ticksOfChunk(pos ChunkPos) chunkTicks {
 	w.mu.RLock()
 	if source := w.tickSource; source != nil {
@@ -97,7 +80,6 @@ func (w *World) ticksOfChunk(pos ChunkPos) chunkTicks {
 	return out
 }
 
-// loadedTicksOfChunk copies the ticks still waiting for physics to adopt
 // them. The caller holds w.mu.
 func (w *World) loadedTicksOfChunk(pos ChunkPos) chunkTicks {
 	var out chunkTicks
@@ -114,8 +96,6 @@ func (w *World) loadedTicksOfChunk(pos ChunkPos) chunkTicks {
 	return out
 }
 
-// takeLoadedTicks returns and clears the ticks loaded from files and the chunks
-// unloaded since the last call.
 func (w *World) takeLoadedTicks() (loaded []loadedTick, unloaded []ChunkPos) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -126,7 +106,6 @@ func (w *World) takeLoadedTicks() (loaded []loadedTick, unloaded []ChunkPos) {
 	return loaded, unloaded
 }
 
-// queueLoadedTicks moves a chunk's loaded ticks to the world's hand-over list.
 // The caller holds w.mu.
 func (w *World) queueLoadedTicks(c *Chunk) {
 	w.pendingLoaded = append(w.pendingLoaded, c.loadedTicks...)
@@ -134,7 +113,6 @@ func (w *World) queueLoadedTicks(c *Chunk) {
 	w.loadedTicksPending.Store(len(w.pendingLoaded) > 0)
 }
 
-// dropChunkTicks notes the chunk left memory: its queued ticks go too, unsaved
 // ones included. The caller holds w.mu.
 func (w *World) dropChunkTicks(pos ChunkPos) {
 	kept := w.pendingLoaded[:0]
@@ -149,7 +127,6 @@ func (w *World) dropChunkTicks(pos ChunkPos) {
 	w.unloadsPending.Store(true)
 }
 
-// takeUnloads returns and clears the chunks unloaded since the last take,
 // without locking when there are none.
 func (w *World) takeUnloads() []ChunkPos {
 	if !w.unloadsPending.Load() {
@@ -163,10 +140,6 @@ func (w *World) takeUnloads() []ChunkPos {
 	return unloaded
 }
 
-// prepareTick takes the unloads that must precede a new booking, with
-// takeLoaded the loaded ticks too, and, for a scheduled tick, flags its chunk
-// for a save. Vanilla does not mark a chunk unsaved for a new tick, losing
-// ticks booked after the last save on shutdown.
 func (w *World) prepareTick(x, z int32, dirty, takeLoaded bool) (loaded []loadedTick, unloaded []ChunkPos) {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	if !w.unloadsPending.Load() && (!takeLoaded || !w.loadedTicksPending.Load()) {
@@ -189,13 +162,9 @@ func (w *World) prepareTick(x, z int32, dirty, takeLoaded bool) (loaded []loaded
 	return loaded, unloaded
 }
 
-// chunkTicks is physics' pending ticks inside the chunk, as the file lists
-// them; piston-event entries are block events, not ticks, and are not saved.
 func (p *Physics) chunkTicks(pos ChunkPos) chunkTicks {
 	p.mu.Lock()
 	// Snapshot both lists under p.mu so adoption cannot move an entry
-	// between the two reads. The loaded entries retain their file order
-	// and precede any new bookings.
 	p.w.mu.RLock()
 	out := p.w.loadedTicksOfChunk(pos)
 	p.w.mu.RUnlock()
@@ -208,18 +177,12 @@ func (p *Physics) chunkTicks(pos ChunkPos) chunkTicks {
 		add(t)
 	}
 	p.mu.Unlock()
-	// The heap's backing slice is in heap order, not booking order; the
-	// reload hands out sub-tick order from the saved list, and due and
-	// priority are restored from each entry. Sorted after the unlock so
-	// Physics.Tick is not held up.
-	// vanilla: LevelChunkTicks.pack
 	bySeq := func(a, b savedTick) int { return cmp.Compare(a.seq, b.seq) }
 	slices.SortFunc(out.block[pendingBlocks:], bySeq)
 	slices.SortFunc(out.fluid[pendingFluids:], bySeq)
 	return out
 }
 
-// collectTick adds t to out when it is a saved tick of chunk pos.
 func (p *Physics) collectTick(out *chunkTicks, pos ChunkPos, t scheduledTick) {
 	if t.pos.x>>4 != pos.X || t.pos.z>>4 != pos.Z || p.tickCancelled(t) {
 		return
@@ -240,8 +203,6 @@ func (p *Physics) collectTick(out *chunkTicks, pos ChunkPos, t scheduledTick) {
 	out.block = append(out.block, st)
 }
 
-// isTickEvent reports whether a queue entry tagged event is a scheduled tick
-// (block or fluid); the rest are piston events, block events in vanilla.
 func isTickEvent(event uint8) bool {
 	switch event {
 	case 0, leafTickEvent, coralTickEvent, redstoneTickEvent, sculkTickEvent, lightningRodTickEvent,
@@ -252,11 +213,8 @@ func isTickEvent(event uint8) bool {
 	return false
 }
 
-// fluidType is a fluid as vanilla's registry tells them apart: water and
-// flowing water are two, as are lava and flowing lava. Zero is none.
 type fluidType uint8
 
-// fluidBook is a fluid visit's booking: one per position and type.
 type fluidBook struct {
 	pos blockKey
 	typ fluidType
@@ -281,7 +239,6 @@ func (t fluidType) name() string {
 	return "minecraft:flowing_" + name[len("minecraft:"):]
 }
 
-// fluidTypeNamed is the type a saved fluid tick names, zero for an unknown one.
 func fluidTypeNamed(name string) fluidType {
 	for _, kind := range []fluidKind{fluidWater, fluidLava} {
 		for _, src := range []fluidType{0, 1} {
@@ -293,32 +250,22 @@ func fluidTypeNamed(name string) fluidType {
 	return 0
 }
 
-// adoptLoadedTicks drops the ticks of unloaded chunks and queues loaded ones.
 // Runs under p.mu.
 func (p *Physics) adoptLoadedTicks() {
 	loaded, unloaded := p.w.takeLoadedTicks()
 	p.adoptTicksAt(p.now-1, loaded, unloaded)
 }
 
-// adoptTicks discards the unloaded chunks' ticks and then queues loaded,
-// for a load between game ticks, when p.now is still the previous tick's time.
 // Runs under p.mu.
 func (p *Physics) adoptTicks(loaded []loadedTick, unloaded []ChunkPos) {
 	p.adoptTicksAt(p.now, loaded, unloaded)
 }
 
-// adoptTicksAt queues loaded ticks relative to the game time base. A chunk
-// loaded between game ticks is based on the previous tick's time, which is
-// one before p.now once Tick has advanced it.
-// vanilla: LevelChunkTicks.unpack
 func (p *Physics) adoptTicksAt(base int64, loaded []loadedTick, unloaded []ChunkPos) {
 	p.discardUnloadedTicks(unloaded)
 	for _, t := range loaded {
 		due := base + int64(t.delay)
 		if t.fluid {
-			// The booking keeps its saved type whatever the cell holds now;
-			// dispatch checks the cell.
-			// vanilla: LevelChunkTicks.<init>, ServerLevel.tickFluid
 			if typ := fluidTypeNamed(t.id); typ != 0 {
 				p.insertTick(scheduledTick{pos: blockKey{t.x, t.y, t.z}, fluid: typ, due: due, priority: int(t.priority), seq: t.seq})
 			}
@@ -330,10 +277,7 @@ func (p *Physics) adoptTicksAt(base int64, loaded []loadedTick, unloaded []Chunk
 	}
 }
 
-// discardUnloadedTicks removes old bookings before any new booking can reuse
-// their positions, including between game ticks while the world is frozen.
 // Runs under p.mu.
-// vanilla: LevelTicks.removeContainer
 func (p *Physics) discardUnloadedTicks(unloaded []ChunkPos) {
 	if len(unloaded) > 0 {
 		gone := make(map[ChunkPos]bool, len(unloaded))
@@ -364,10 +308,8 @@ func (p *Physics) discardUnloadedTicks(unloaded []ChunkPos) {
 	}
 }
 
-// adoptBlockTick restores the booking of a saved tick, including its type
 // when the cell holds a replacement. Runs under p.mu.
 func (p *Physics) adoptBlockTick(t scheduledTick) {
-	// vanilla: TickPriority.byValue clamps an out-of-range saved priority.
 	t.priority = max(tickPriorityExtremelyHigh, min(t.priority, 3))
 	x, y, z := t.pos.x, t.pos.y, t.pos.z
 	block := t.block
@@ -385,8 +327,6 @@ func (p *Physics) adoptBlockTick(t scheduledTick) {
 	s := survivalOf[state]
 	switch {
 	case block == registry.BlockMovingPiston:
-		// A ride's landing whatever priority it was saved at.
-		// vanilla: PistonMovingBlockEntity.tick
 		if matches {
 			p.schedulePistonFinalize(x, y, z, t.due)
 		}
@@ -425,12 +365,10 @@ func (p *Physics) adoptBlockTick(t scheduledTick) {
 	t.event = event
 	p.scheduleBookedTick(booked, t)
 	if event == survivalTickEvent && s.kind == surviveSpeleothem && s.dir == dirUp {
-		// vanilla: SpeleothemBlock.tick drops a hanging stalactite on any block tick.
 		p.fallBooked[t.pos] = true
 	}
 }
 
-// forgetBooking clears the bookkeeping a dropped queue entry held.
 func (p *Physics) forgetBooking(t scheduledTick) {
 	switch t.event {
 	case frogspawnHatchEvent:
@@ -475,16 +413,12 @@ func (p *Physics) forgetBooking(t scheduledTick) {
 	}
 }
 
-// tickIndex maps chunks to offsets in one heap so a save can skip other chunks.
 // Mutating the heap invalidates the offsets. Only under Physics.mu.
 type tickIndex struct {
 	byChunk map[ChunkPos][]int32
-	// scanned is set once a snapshot scanned the heap: the index is built on
-	// the next snapshot that finds the heap unchanged.
 	scanned bool
 }
 
-// queuedIn calls f on the heap entries of chunk pos, in heap slice order.
 func (idx *tickIndex) queuedIn(queue tickQueue, pos ChunkPos, f func(scheduledTick)) {
 	if idx.byChunk == nil {
 		if !idx.scanned {

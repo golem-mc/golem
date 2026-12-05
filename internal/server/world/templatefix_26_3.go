@@ -5,19 +5,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// templateFix26_3 applies the STRUCTURE-reachable fixes after data version 4903.
-// Stages are DataFixUtils keys (version*10 + subversion).
 func templateFix26_3(value nbt.Tag, kind string, stage int32) nbt.Tag {
 	c, _ := value.(nbt.Compound)
 	id, _ := nbt.Get[nbt.String](c, "id")
 	switch stage {
-	case 49960: // vanilla: PotDecorationsComponentUnflatteningFix
+	case 49960:
 		if kind == "data_components" {
 			if v, ok := c["minecraft:pot_decorations"]; ok {
 				c["minecraft:pot_decorations"] = templateUnpackPot(v)
 			}
 		}
-	case 49961: // vanilla: PotDecorationsBlockEntityUnflatteningFix
+	case 49961:
 		if kind == "block_entity" && id == "minecraft:decorated_pot" {
 			v, ok := c["sherds"]
 			if !ok {
@@ -25,16 +23,16 @@ func templateFix26_3(value nbt.Tag, kind string, stage int32) nbt.Tag {
 			}
 			c["sherds"] = templateUnpackPot(v)
 		}
-	case 50020: // vanilla: SignsOpFlagFix
+	case 50020:
 		if kind == "block_entity" && (id == "minecraft:sign" || id == "minecraft:hanging_sign") {
 			c["allow_op_features"] = nbt.Byte(1)
 		}
-	case 50060: // vanilla: BlockStateFieldNamesFix
+	case 50060:
 		if kind == "block_state" {
 			templateRenameField(c, "Name", "id")
 			templateRenameField(c, "Properties", "properties")
 		}
-	case 50070: // vanilla: SwingAnimationComponentSplitFix
+	case 50070:
 		if kind == "data_components" {
 			if animation, ok := c["minecraft:swing_animation"]; ok {
 				delete(c, "minecraft:swing_animation")
@@ -42,14 +40,14 @@ func templateFix26_3(value nbt.Tag, kind string, stage int32) nbt.Tag {
 				c["minecraft:interact_animation"] = animation
 			}
 		}
-	case 50080: // vanilla: ExplorerMapItemFix, MapColorComponentRemovalFix
+	case 50080:
 		if kind == "data_components" {
 			delete(c, "minecraft:map_color")
 		}
 		if kind == "item_stack" && id == "minecraft:filled_map" {
 			templateExplorerMap(c)
 		}
-	case 50120: // vanilla: ItemRenameFix
+	case 50120:
 		if kind == "item_name" {
 			if s, ok := value.(nbt.String); ok {
 				if renamed, ok := templateExplorerMapRenames[registry.Qualify(string(s))]; ok {
@@ -57,11 +55,11 @@ func templateFix26_3(value nbt.Tag, kind string, stage int32) nbt.Tag {
 				}
 			}
 		}
-	case 50140: // vanilla: RemoveBlockTransformerComponentFix
+	case 50140:
 		if kind == "data_components" {
 			delete(c, "minecraft:block_transformer")
 		}
-	case 50160: // vanilla: UnfilledBuriedTreasureMapFix
+	case 50160:
 		if kind == "item_stack" && id == "minecraft:map" {
 			components, _ := nbt.Get[nbt.Compound](c, "components")
 			if templatePlainTranslation(components["minecraft:item_name"]) == "filled_map.buried_treasure" {
@@ -80,8 +78,6 @@ func templateRenameField(c nbt.Compound, from, to string) {
 	}
 }
 
-// templateUnpackPot aborts on empty IDs; missing or non-string sides become bricks.
-// vanilla: PotDecorationsComponentUnflatteningFix.unpackList
 func templateUnpackPot(value nbt.Tag) nbt.Tag {
 	list, ok := value.(nbt.List)
 	if !ok {
@@ -103,7 +99,6 @@ func templateUnpackPot(value nbt.Tag) nbt.Tag {
 	return result
 }
 
-// templatePlainTranslation is ExtraDataFixUtils.getPlainTranslationKey.
 func templatePlainTranslation(value nbt.Tag) string {
 	c, _ := nbt.CompoundView(value)
 	if len(c) == 1 {
@@ -121,7 +116,6 @@ var templateExplorerMapRenames = map[string]string{
 	"minecraft:jungle_explorer_map":   "minecraft:jungle_pyramid_map",
 }
 
-// vanilla: ExplorerMapItemFix
 func templateExplorerMap(item nbt.CompoundTag) {
 	components, _ := nbt.CompoundView(item.Entries()["components"])
 	decorations, _ := nbt.CompoundView(components["minecraft:map_decorations"])

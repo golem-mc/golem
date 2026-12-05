@@ -6,11 +6,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Rotation is a template rotation about the vertical axis.
-// vanilla: Rotation
 type Rotation int
 
-// The rotations, in the order of vanilla's Rotation enum.
 const (
 	RotateNone Rotation = iota
 	RotateClockwise90
@@ -18,18 +15,14 @@ const (
 	RotateCounterclockwise90
 )
 
-// Mirror is a template mirror.
-// vanilla: Mirror
 type Mirror int
 
-// The mirrors in Mirror enum order; left-right flips Z, front-back flips X.
 const (
 	MirrorNone Mirror = iota
 	MirrorLeftRight
 	MirrorFrontBack
 )
 
-// ParseRotation reads the serialized name of a rotation.
 func ParseRotation(s string) (Rotation, bool) {
 	switch s {
 	case "none":
@@ -44,7 +37,6 @@ func ParseRotation(s string) (Rotation, bool) {
 	return 0, false
 }
 
-// ParseMirror reads the serialized name of a mirror.
 func ParseMirror(s string) (Mirror, bool) {
 	switch s {
 	case "none":
@@ -57,7 +49,6 @@ func ParseMirror(s string) (Mirror, bool) {
 	return 0, false
 }
 
-// horizontals are the horizontal directions in clockwise order.
 var horizontals = [4]string{"north", "east", "south", "west"}
 
 func horizontalIndex(d string) int {
@@ -69,8 +60,6 @@ func horizontalIndex(d string) int {
 	return -1
 }
 
-// rotateDir turns a direction by the rotation; up and down stay.
-// vanilla: Rotation.rotate(Direction)
 func rotateDir(d string, r Rotation) string {
 	i := horizontalIndex(d)
 	if i < 0 {
@@ -79,8 +68,6 @@ func rotateDir(d string, r Rotation) string {
 	return horizontals[(i+int(r))%4]
 }
 
-// mirrorDir flips a direction along the mirror's axis.
-// vanilla: Mirror.mirror(Direction)
 func mirrorDir(d string, m Mirror) string {
 	i := horizontalIndex(d)
 	if i < 0 || m == MirrorNone {
@@ -93,8 +80,6 @@ func mirrorDir(d string, m Mirror) string {
 	return d
 }
 
-// railDirs are the directions each rail shape names, ascending shapes
-// carrying the way up.
 var railDirs = map[string][2]string{
 	"north_south": {"north", "south"}, "east_west": {"east", "west"},
 	"ascending_east": {"east", ""}, "ascending_west": {"west", ""},
@@ -103,9 +88,6 @@ var railDirs = map[string][2]string{
 	"north_west": {"north", "west"}, "north_east": {"north", "east"},
 }
 
-// mapRailShape maps a rail shape's directions through f; a straight shape stays
-// itself when its pair maps to the same axis.
-// vanilla: BaseRailBlock.rotate, BaseRailBlock.mirror
 func mapRailShape(shape string, f func(string) string) string {
 	dirs, ok := railDirs[shape]
 	if !ok {
@@ -123,14 +105,10 @@ func mapRailShape(shape string, f func(string) string) string {
 	return shape
 }
 
-// rotateSteps turns an integer rotation of the given number of steps.
-// vanilla: Rotation.rotate(int, int)
 func rotateSteps(v int, r Rotation, steps int) int {
 	return (v + int(r)*steps/4) % steps
 }
 
-// mirrorSteps flips an integer rotation of the given number of steps.
-// vanilla: Mirror.mirror(int, int)
 func mirrorSteps(v int, m Mirror, steps int) int {
 	half := steps / 2
 	c := v
@@ -146,11 +124,6 @@ func mirrorSteps(v int, m Mirror, steps int) int {
 	return v
 }
 
-// RotateState rotates a state's orientation properties: facing, axis, the four
-// sides of fences, walls, panes, vines and wire, a rail's shape, and the
-// 16-step rotation of signs, banners and skulls, and the jigsaw and crafter
-// orientation.
-// vanilla: BlockState.rotate
 func RotateState(state uint16, r Rotation) uint16 {
 	if r == RotateNone {
 		return state
@@ -179,7 +152,6 @@ func RotateState(state uint16, r Rotation) uint16 {
 	return state
 }
 
-// rotateSides moves side values in clockwise order, preserving the original reads.
 func rotateSides(state uint16, r Rotation, m Mirror) uint16 {
 	sides := [...]registry.Prop{registry.PropNorth, registry.PropEast, registry.PropSouth, registry.PropWest}
 	before := state
@@ -195,9 +167,6 @@ func rotateSides(state uint16, r Rotation, m Mirror) uint16 {
 	return state
 }
 
-// MirrorState mirrors a state, RotateState's counterpart; a door's hinge and a
-// stair's corner swap sides.
-// vanilla: BlockState.mirror
 func MirrorState(state uint16, m Mirror) uint16 {
 	if m == MirrorNone {
 		return state
@@ -215,7 +184,6 @@ func MirrorState(state uint16, m Mirror) uint16 {
 		if _, rail := railDirs[shape]; rail {
 			state, _ = registry.WithProp(state, registry.PropShape, mapRailShape(shape, func(d string) string { return mirrorDir(d, m) }))
 		} else if f := registry.StateValue(state, registry.PropFacing); f != "" && mirrorDir(f, m) != f {
-			// vanilla: StairBlock.mirror swaps the corner only when the mirror turns the stair around.
 			state, _ = registry.WithProp(state, registry.PropShape, swapLeftRight(shape))
 		}
 	}
@@ -226,8 +194,6 @@ func MirrorState(state uint16, m Mirror) uint16 {
 	return state
 }
 
-// mapOrientation maps both halves of a "front_top" orientation through f.
-// vanilla: OctahedralGroup.rotate(FrontAndTop)
 func mapOrientation(o string, f func(string) string) string {
 	front, top, ok := strings.Cut(o, "_")
 	if !ok {
@@ -236,7 +202,6 @@ func mapOrientation(o string, f func(string) string) string {
 	return f(front) + "_" + f(top)
 }
 
-// swapLeftRight swaps left and right in a property value.
 func swapLeftRight(v string) string {
 	switch v {
 	case "left":

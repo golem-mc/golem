@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Bits of a pre-1.20.5 stack's HideFlags.
-// vanilla: ItemStackComponentizationFix
 const (
 	hideEnchantments = 1
 	hideModifiers    = 2
@@ -22,8 +20,6 @@ const (
 	hideUpgrades     = 128
 )
 
-// legacyItemEntities are the entities an item's id-less EntityTag describes.
-// vanilla: V705.ITEM_TO_ENTITY
 var legacyItemEntities = map[string]string{
 	"minecraft:armor_stand":                "minecraft:armor_stand",
 	"minecraft:painting":                   "minecraft:painting",
@@ -134,9 +130,6 @@ var legacyItemEntities = map[string]string{
 	"minecraft:hopper_minecart":            "minecraft:hopper_minecart",
 }
 
-// componentizeTag moves the tag of a legacy stack, already renamed, into
-// entries["components"]; what is left of the tag becomes custom_data.
-// vanilla: ItemStackComponentizationFix.fixItemStack
 func componentizeTag(entries nbt.Compound, id string) {
 	item := itemOrNone(id)
 	tag, ok := nbt.CompoundView(entries["tag"])
@@ -227,9 +220,6 @@ func componentizeTag(entries nbt.Compound, id string) {
 	}
 }
 
-// addTagIDs gives a stack's BlockEntityTag and EntityTag the id of the kind
-// the item places.
-// vanilla: V99.addNames
 func addTagIDs(tag nbt.Compound, item registry.Item) {
 	if be, ok := nbt.CompoundView(tag["BlockEntityTag"]); ok && item >= 0 && (item == registry.ItemShield || item.InTag(registry.ItemTagIDBanners)) {
 		be["id"] = nbt.String("minecraft:banner")
@@ -319,9 +309,6 @@ func componentizeDisplay(c, display nbt.Compound, id string, hide int) {
 	}
 }
 
-// strictJSON reports whether a legacy text component is a JSON string, array
-// or object; anything else vanilla drops.
-// vanilla: LegacyComponentDataFixUtils.isStrictlyValidJson
 func strictJSON(tag nbt.Tag) bool {
 	s, ok := tag.(nbt.String)
 	if !ok {
@@ -331,8 +318,6 @@ func strictJSON(tag nbt.Tag) bool {
 	return t != "" && strings.ContainsAny(t[:1], `{["`) && json.Valid([]byte(t))
 }
 
-// booleanBlockStateProperties are the block state keys whose stored byte
-// vanilla turns into "true" or "false".
 var booleanBlockStateProperties = map[string]bool{
 	"attached": true, "bottom": true, "conditional": true, "disarmed": true, "drag": true, "enabled": true,
 	"extended": true, "eye": true, "falling": true, "hanging": true, "has_bottle_0": true, "has_bottle_1": true,
@@ -344,8 +329,6 @@ var booleanBlockStateProperties = map[string]bool{
 	"slot_3_occupied": true, "slot_4_occupied": true, "slot_5_occupied": true, "cracked": true, "crafting": true,
 }
 
-// fixBlockStateTag stringifies the values of a BlockStateTag.
-// vanilla: ItemStackComponentizationFix.fixBlockStateTag
 func fixBlockStateTag(tag nbt.Tag) nbt.Tag {
 	in, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -368,8 +351,6 @@ func fixBlockStateTag(tag nbt.Tag) nbt.Tag {
 	return out
 }
 
-// fixLegacyModifier turns an AttributeModifiers entry into its component form.
-// vanilla: ItemStackComponentizationFix.fixAttributeModifier
 func fixLegacyModifier(tag nbt.Tag) nbt.Tag {
 	in, _ := nbt.CompoundView(tag)
 	out := nbt.Compound{"name": nbt.String(""), "amount": nbt.Double(0), "operation": nbt.String("add_value")}

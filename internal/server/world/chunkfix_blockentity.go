@@ -6,19 +6,16 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Data versions of the block entity fixes of 1.20.5 to 1.21.9.
 const (
-	blockPosFormatVersion    = 3813 // vanilla: DataFixers.addFixers (BlockPosFormatAndRenamesFix)
-	beehiveRenameVersion     = 3818 // vanilla: DataFixers.addFixers (BeehiveFieldRenameFix)
-	bannerPatternVersion     = 3818 // vanilla: DataFixers.addFixers (BannerPatternFormatFix, v3818_1)
-	playerHeadProfileVersion = 3820 // vanilla: DataFixers.addFixers (PlayerHeadBlockProfileFix)
-	jukeboxSongTicksVersion  = 3945 // vanilla: DataFixers.addFixers (JukeboxTicksSinceSongStartedFix)
+	blockPosFormatVersion    = 3813
+	beehiveRenameVersion     = 3818
+	bannerPatternVersion     = 3818
+	playerHeadProfileVersion = 3820
+	jukeboxSongTicksVersion  = 3945
 	lockPredicateVersion     = 4068 // vanilla: DataFixers.addFixers (ContainerBlockEntityLockPredicateFix)
-	bedBlockEntityVersion    = 4885 // vanilla: DataFixers.addFixers (RemoveBlockEntityTagFix)
+	bedBlockEntityVersion    = 4885
 )
 
-// bannerPatternIDs are the short banner pattern codes and their ids.
-// vanilla: BannerPatternFormatFix.PATTERN_ID_MAP
 var bannerPatternIDs = map[string]string{
 	"b": "minecraft:base", "bl": "minecraft:square_bottom_left", "br": "minecraft:square_bottom_right",
 	"tl": "minecraft:square_top_left", "tr": "minecraft:square_top_right", "bs": "minecraft:stripe_bottom",
@@ -36,9 +33,6 @@ var bannerPatternIDs = map[string]string{
 	"moj": "minecraft:mojang", "pig": "minecraft:piglin",
 }
 
-// fixBlockPosField turns a {X,Y,Z} compound under from into an int array under
-// to; a value that is not such a compound moves as it is.
-// vanilla: BlockPosFormatAndRenamesFix.fixFields, ExtraDataFixUtils.fixBlockPos
 func fixBlockPosField(tag nbt.Compound, from, to string) {
 	value, ok := takeKey(tag, from)
 	if !ok {
@@ -55,8 +49,6 @@ func fixBlockPosField(tag nbt.Compound, from, to string) {
 	tag[to] = value
 }
 
-// fixBeehive renames a beehive's bees and their fields.
-// vanilla: BeehiveFieldRenameFix
 func fixBeehive(tag nbt.Compound) {
 	renameField(tag, "Bees", "bees")
 	bees, _ := nbt.Get[nbt.List](tag, "bees")
@@ -69,8 +61,6 @@ func fixBeehive(tag nbt.Compound) {
 	}
 }
 
-// upgradeBeeEntities upgrades the entity each of a hive's bees holds.
-// vanilla: V1460 and V3818 type bees[].entity_data as ENTITY
 func upgradeBeeEntities(tag nbt.Compound, version int32) {
 	bees, _ := nbt.Get[nbt.List](tag, "bees")
 	for _, item := range bees.Items {
@@ -80,8 +70,6 @@ func upgradeBeeEntities(tag nbt.Compound, version int32) {
 	}
 }
 
-// fixBannerPatterns renames a banner's layers to the id and colour name form.
-// vanilla: BannerPatternFormatFix.fixTag
 func fixBannerPatterns(tag nbt.Compound) {
 	renameField(tag, "Patterns", "patterns")
 	patterns, ok := nbt.Get[nbt.List](tag, "patterns")
@@ -105,9 +93,6 @@ func fixBannerPatterns(tag nbt.Compound) {
 	}
 }
 
-// dyeColorName is the dye name of a colour number; a number out of range is
-// white.
-// vanilla: ExtraDataFixUtils.dyeColorIdToName
 func dyeColorName(id int32) string {
 	if id < 0 || int(id) >= len(dyeNames) {
 		return dyeNames[0]
@@ -115,8 +100,6 @@ func dyeColorName(id int32) string {
 	return dyeNames[id]
 }
 
-// fixSkullProfile turns a head's SkullOwner (or ExtraType) into a profile.
-// vanilla: PlayerHeadBlockProfileFix
 func fixSkullProfile(tag nbt.Compound) {
 	owner, ok := tag["SkullOwner"]
 	if !ok {
@@ -130,9 +113,6 @@ func fixSkullProfile(tag nbt.Compound) {
 	tag["profile"] = skullProfile(owner)
 }
 
-// fixJukeboxTicks replaces a jukebox's start tick bookkeeping with the ticks
-// since its song started.
-// vanilla: JukeboxTicksSinceSongStartedFix
 func fixJukeboxTicks(tag nbt.Compound) {
 	count, _ := nbt.LongValue(tag["TickCount"])
 	start, _ := nbt.LongValue(tag["RecordStartTick"])
@@ -145,8 +125,6 @@ func fixJukeboxTicks(tag nbt.Compound) {
 }
 
 // fixContainerLock turns a Lock string into an item predicate on the custom
-// name; an empty or non-string lock is dropped.
-// vanilla: ContainerBlockEntityLockPredicateFix, LockComponentPredicateFix.fixLock
 func fixContainerLock(tag nbt.Compound) {
 	value, ok := takeKey(tag, "Lock")
 	if !ok {
@@ -160,15 +138,11 @@ func fixContainerLock(tag nbt.Compound) {
 }
 
 // lockPredicate is the item predicate matching a stack named name.
-// vanilla: LockComponentPredicateFix.fixLock
 func lockPredicate(name string) nbt.Compound {
 	quoted := strings.NewReplacer(`"`, `\"`, `\`, `\\`).Replace(name)
 	return nbt.Compound{"components": nbt.Compound{"minecraft:custom_name": nbt.String(`"` + quoted + `"`)}}
 }
 
-// fixBannerOverride moves an ominous banner's custom name into its item name
-// component; fixStoredComponents then gives it the uncommon rarity.
-// vanilla: BannerEntityCustomNameToOverrideComponentFix
 func fixBannerOverride(tag nbt.Compound) {
 	if key, ok := jsonTranslationKey(tag["CustomName"]); ok && key == ominousBannerKey {
 		tag["components"] = nbt.Compound{"minecraft:item_name": tag["CustomName"], "minecraft:hide_additional_tooltip": nbt.Compound{}}

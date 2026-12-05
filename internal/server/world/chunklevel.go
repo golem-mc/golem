@@ -8,50 +8,27 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// levelChunkFloor is the oldest DataVersion of a chunk in the pre-1.18 layout
-// (a Level wrapper) that unwrapLevelChunk reads: 1.15, the first that has
-// the 1.15 biome array. Older ones need the 1.13 and 1.14 chunk fixes, which
-// are not ported.
 const levelChunkFloor = 2225
 
-// Data versions of the block and item renames a 1.16.5 chunk gets that a
-// 1.17 chunk is already past.
 const (
-	cauldronRenameVersion  = 2679 // vanilla: DataFixers.addFixers (CauldronRenameFix)
-	grassPathRenameVersion = 2680 // vanilla: DataFixers.addFixers (Renamed grass path to dirt path)
+	cauldronRenameVersion  = 2679
+	grassPathRenameVersion = 2680
 )
 
-// Section counts and offsets of the height change.
-// vanilla: ChunkHeightAndBiomeFix
 const (
 	oldSectionCount = 16
 	newSectionCount = 24
 	newMinSectionY  = -4
-	// topBiomeCells is the first cell of an old biome array's top layer.
-	topBiomeCells = 1008
+	topBiomeCells   = 1008
 )
 
-// levelRenames are the Level fields that keep their value under a new name.
-// vanilla: ChunkRenamesFix, ChunkProtoTickListFix (LiquidTicks)
 var levelRenames = [][2]string{
 	{"Sections", "sections"}, {"TileEntities", "block_entities"}, {"TileTicks", "block_ticks"},
 	{"LiquidTicks", "fluid_ticks"}, {"Entities", "entities"}, {"Structures", "structures"},
 }
 
-// levelProtoKeys are the Level fields of a chunk still being generated; a full
-// chunk has no use for them and the new layout sizes them for 24 sections.
-// vanilla: ChunkHeightAndBiomeFix.updateChunkTag
 var levelProtoKeys = []string{"Biomes", "Heightmaps", "CarvingMasks", "LiquidsToBeTicked", "PostProcessing", "ToBeTicked", "Lights"}
 
-// unwrapLevelChunk rewrites a chunk in the layout before 1.18 (everything
-// under a Level compound, one block palette and packed array per section, a
-// biome int array) in place to the 1.18 layout decodeChunkNBT reads. It
-// leaves the chunk's entities under "entities", for the caller to hand to the
-// entity loader, which keeps those from before entityDataVersionFloor as stored.
-//
-// Not carried over: the blending data and below-zero retrogeneration vanilla
-// adds for chunks of a noise world, which this server has no use for.
-// vanilla: ChunkRenamesFix, ChunkHeightAndBiomeFix, ChunkProtoTickListFix
 func unwrapLevelChunk(root nbt.Compound, version int32) error {
 	level, ok := nbt.Get[nbt.Compound](root, "Level")
 	if !ok {
@@ -107,9 +84,6 @@ func unwrapLevelChunk(root nbt.Compound, version int32) error {
 	return nil
 }
 
-// fixLevelSectionBlocks turns a section's Palette and BlockStates into the
-// block_states compound; a section without both is air.
-// vanilla: ChunkHeightAndBiomeFix.makeOptimizedPalettedContainer
 func fixLevelSectionBlocks(sec nbt.Compound, version int32) {
 	palette, hasPalette := nbt.Get[nbt.List](sec, "Palette")
 	data, hasData := nbt.Get[nbt.LongArray](sec, "BlockStates")
@@ -123,7 +97,6 @@ func fixLevelSectionBlocks(sec nbt.Compound, version int32) {
 	}
 	bs := nbt.Compound{"palette": palette}
 	if len(palette.Items) > 1 {
-		// Data wider than the palette needs is a palette padded with air.
 		if stored := len(data) * 64 / blocksPerSection; stored > bits.Len(uint(len(palette.Items)-1)) {
 			air := nbt.Compound{"Name": nbt.String("minecraft:air")}
 			for len(palette.Items) < 1<<(stored-1)+1 {
@@ -136,11 +109,6 @@ func fixLevelSectionBlocks(sec nbt.Compound, version int32) {
 	sec["block_states"] = bs
 }
 
-// biomeContainers builds the biome palette container of each of the 24
-// sections from an old biome array: 1024 entries cover sections 0 to 15 and
-// repeat their bottom and top layers beyond, 1536 cover all 24; anything else
-// leaves every container nil, which reads as the default biome.
-// vanilla: ChunkHeightAndBiomeFix.getBiomeContainers
 func biomeContainers(old nbt.IntArray) []nbt.Compound {
 	containers := make([]nbt.Compound, newSectionCount)
 	switch len(old) {
@@ -162,9 +130,6 @@ func biomeContainers(old nbt.IntArray) []nbt.Compound {
 	return containers
 }
 
-// biomeContainer packs the 64 biome cells of a section, palette in order of
-// first use.
-// vanilla: ChunkHeightAndBiomeFix.makeBiomeContainer
 func biomeContainer(cell func(int) int32) nbt.Compound {
 	index := map[int32]uint16{}
 	var palette []nbt.Tag
@@ -186,8 +151,6 @@ func biomeContainer(cell func(int) int32) nbt.Compound {
 	return container
 }
 
-// oldBiomeName is the current name of a pre-1.18 numeric biome ID; an unknown
-// ID is plains.
 func oldBiomeName(id int32) string {
 	name, ok := oldBiomeIDs[id]
 	if !ok {
@@ -199,9 +162,6 @@ func oldBiomeName(id int32) string {
 	return name
 }
 
-// shiftUpgradeIndices moves the section indices of an UpgradeData up by the
-// sections the height change added below.
-// vanilla: ChunkHeightAndBiomeFix.shiftUpgradeData
 func shiftUpgradeIndices(upgrade nbt.Compound) {
 	indices, ok := nbt.Get[nbt.Compound](upgrade, "Indices")
 	if !ok {
@@ -216,8 +176,6 @@ func shiftUpgradeIndices(upgrade nbt.Compound) {
 	upgrade["Indices"] = shifted
 }
 
-// oldBiomeIDs are the numeric biome IDs of before 1.18 and their names then.
-// vanilla: ChunkHeightAndBiomeFix.BIOMES_BY_ID
 var oldBiomeIDs = map[int32]string{
 	0:   "minecraft:ocean",
 	1:   "minecraft:plains",
@@ -308,8 +266,6 @@ var oldBiomeIDs = map[int32]string{
 	182: "minecraft:stony_peaks",
 }
 
-// biomeRenames are the biome renames of 1.18, and of the removed deep warm ocean.
-// vanilla: CavesAndCliffsRenames.RENAMES, DataFixers.addFixers (v2843)
 var biomeRenames = map[string]string{
 	"minecraft:badlands_plateau":                 "minecraft:badlands",
 	"minecraft:bamboo_jungle_hills":              "minecraft:bamboo_jungle",
