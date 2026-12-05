@@ -1344,6 +1344,9 @@ type snapView struct {
 }
 
 func (s *Server) snapshotOf(ops *entityOps, ref any, q *entityQuery) *entitySnapshot {
+	if q != nil && q.Box != nil && ops.box != nil && q.RejectsBox(ops.box(ref)) {
+		return nil
+	}
 	v := ops.view(s, ref)
 	if v.dead || rejectsEntityHead(q, v.typ, v.uuid, *v.tags) {
 		return nil
@@ -1370,7 +1373,7 @@ func itemView(s *Server, it *itemEntity) snapView {
 	x, y, z := it.item.FeetPosition()
 	return snapView{dead: it.item.Dead, id: it.item.ID, w: it.w, mu: &s.itemsMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:item",
 		custom: it.custom.tag(), stack: &it.item.Stack,
-		pos: player.Position{X: x, Y: y, Z: z, Yaw: it.look.yaw, Pitch: it.look.pitch}, box: box6(it.item.BlastBox())}
+		pos: player.Position{X: x, Y: y, Z: z, Yaw: it.look.yaw, Pitch: it.look.pitch}, box: itemTracker.box(it)}
 }
 
 func arrowView(s *Server, it *arrowEntity) snapView {
@@ -1379,14 +1382,14 @@ func arrowView(s *Server, it *arrowEntity) snapView {
 	_, eye, _ := a.EyePosition()
 	return snapView{dead: a.Dead, id: a.ID, w: it.w, mu: &s.arrowsMu, tags: &it.tags, uuid: it.uuid, typ: typ, plain: itemEnglishName(typ),
 		custom: it.custom.tag(), pos: player.Position{X: a.X, Y: a.Y, Z: a.Z, Yaw: a.Yaw, Pitch: a.Pitch},
-		box: box6(a.BlastBox()), eye: eye - a.Y, hasEye: true}
+		box: arrowTracker.box(it), eye: eye - a.Y, hasEye: true}
 }
 
 func orbView(s *Server, it *orbEntity) snapView {
 	o := it.orb
 	return snapView{dead: o.Dead, id: o.ID, w: it.w, mu: &s.orbsMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:experience_orb", plain: "Experience Orb",
 		custom: it.custom.tag(), pos: player.Position{X: o.X, Y: o.Y, Z: o.Z, Yaw: it.look.yaw, Pitch: it.look.pitch},
-		box: box6(o.BlastBox())}
+		box: orbTracker.box(it)}
 }
 
 func thrownView(s *Server, it *thrownEntity) snapView {
@@ -1395,14 +1398,14 @@ func thrownView(s *Server, it *thrownEntity) snapView {
 	_, eye, _ := t.EyePosition()
 	return snapView{dead: t.Dead, id: t.ID, w: it.w, mu: &s.arrowsMu, tags: &it.tags, uuid: it.uuid, typ: typ, plain: entityTypeDescription(typ).Plain(),
 		custom: it.custom.tag(), pos: player.Position{X: t.X, Y: t.Y, Z: t.Z, Yaw: t.Yaw, Pitch: t.Pitch},
-		box: box6(t.BlastBox()), eye: eye - t.Y, hasEye: true}
+		box: thrownTracker.box(it), eye: eye - t.Y, hasEye: true}
 }
 
 func tntView(s *Server, it *tntEntity) snapView {
 	t := it.tnt
 	return snapView{dead: t.Dead, id: t.ID, w: it.w, mu: &s.tntMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:tnt", plain: "Primed TNT",
 		custom: it.custom.tag(), pos: player.Position{X: t.X, Y: t.Y, Z: t.Z, Yaw: it.look.yaw, Pitch: it.look.pitch},
-		box: box6(t.BlastBox())}
+		box: tntTracker.box(it)}
 }
 
 func boatView(s *Server, it *boatEntity) snapView {
@@ -1411,14 +1414,14 @@ func boatView(s *Server, it *boatEntity) snapView {
 	_, eye, _ := b.EyePosition()
 	return snapView{dead: b.Dead, id: b.ID, w: it.w, mu: &s.boatsMu, tags: &it.tags, uuid: it.uuid, typ: typ, plain: entityTypeDescription(typ).Plain(),
 		custom: it.custom.tag(), pos: player.Position{X: b.X, Y: b.Y, Z: b.Z, Yaw: b.Yaw, Pitch: it.look.pitch},
-		box: box6(b.BlastBox()), eye: eye - b.Y, hasEye: true}
+		box: boatTracker.box(it), eye: eye - b.Y, hasEye: true}
 }
 
 func minecartView(s *Server, it *minecartEntity) snapView {
 	m := it.cart
 	return snapView{dead: m.Dead, id: m.ID, w: it.w, mu: &s.minecartsMu, tags: &it.tags, uuid: it.uuid, typ: it.kind.Name(), plain: it.kindInfo().Name,
 		custom: it.custom.tag(), pos: player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: it.look.pitch},
-		box: box6(m.BlastBox())}
+		box: minecartTracker.box(it)}
 }
 
 func fallingView(s *Server, it *fallingEntity) snapView {
@@ -1429,7 +1432,7 @@ func fallingView(s *Server, it *fallingEntity) snapView {
 	}}
 	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fallingMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:falling_block", plain: name.Plain(), name: &name,
 		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.look.yaw, Pitch: it.look.pitch},
-		box: box6(f.BlastBox())}
+		box: fallingTracker.box(it)}
 }
 
 func armorStandView(s *Server, ent *armorStandEntity) snapView {
@@ -1437,41 +1440,39 @@ func armorStandView(s *Server, ent *armorStandEntity) snapView {
 	_, eye, _ := stand.EyePosition()
 	return snapView{dead: stand.Dead, id: stand.ID, w: ent.w, mu: &s.armorStandsMu, tags: &ent.tags, uuid: ent.uuid, typ: "minecraft:armor_stand", plain: "Armor Stand",
 		custom: ent.custom.tag(), pos: player.Position{X: stand.X, Y: stand.Y, Z: stand.Z, Yaw: stand.Yaw, Pitch: ent.look.pitch},
-		box: box6(stand.BlastBox()), eye: eye - stand.Y, hasEye: true}
+		box: standTracker.box(ent), eye: eye - stand.Y, hasEye: true}
 }
 
 func cloudView(s *Server, it *cloudEntity) snapView {
 	c := it.cloud
 	return snapView{dead: c.Dead, id: c.ID, w: it.w, mu: &s.arrowsMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:area_effect_cloud", plain: "Area Effect Cloud",
 		custom: it.custom.tag(), pos: player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: it.look.yaw, Pitch: it.look.pitch},
-		box: box6(c.Box().Corners())}
+		box: cloudTracker.box(it)}
 }
 
 func fireworkView(s *Server, it *fireworkEntity) snapView {
 	f := it.rocket
 	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fireworksMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:firework_rocket", plain: "Firework Rocket",
 		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: f.Yaw, Pitch: f.Pitch},
-		box: box6(f.X-entity.FireworkHalfWidth, f.Y, f.Z-entity.FireworkHalfWidth,
-			f.X+entity.FireworkHalfWidth, f.Y+entity.FireworkHeight, f.Z+entity.FireworkHalfWidth)}
+		box: fireworkTracker.box(it)}
 }
 
 func bobberView(s *Server, it *bobberEntity) snapView {
 	h := it.hook
 	return snapView{dead: h.Dead, id: h.ID, w: it.w, mu: &s.bobbersMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:fishing_bobber", plain: "Fishing Bobber",
 		custom: it.custom.tag(), pos: player.Position{X: h.X, Y: h.Y, Z: h.Z, Yaw: h.Yaw, Pitch: h.Pitch},
-		box: box6(h.X-entity.BobberHalfSize, h.Y, h.Z-entity.BobberHalfSize,
-			h.X+entity.BobberHalfSize, h.Y+entity.BobberHeight, h.Z+entity.BobberHalfSize)}
+		box: bobberTracker.box(it)}
 }
 
 func knotView(s *Server, it *knotEntity) snapView {
 	return snapView{id: it.id, w: it.w, mu: &s.knotsMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:leash_knot", plain: "Leash Knot",
-		custom: it.custom.tag(), pos: player.Position{X: knotX(it), Y: knotY(it), Z: knotZ(it)}, box: box6(knotBox(it))}
+		custom: it.custom.tag(), pos: player.Position{X: knotX(it), Y: knotY(it), Z: knotZ(it)}, box: knotBoxOf(it)}
 }
 
 func paintingView(s *Server, it *paintingEntity) snapView {
 	return snapView{id: it.id, w: it.w, mu: &s.paintingsMu, tags: &it.tags, uuid: it.uuid, typ: paintingEntityID, plain: "Painting",
 		custom: it.custom.tag(), pos: player.Position{X: paintingCentreX(it), Y: paintingCentreY(it), Z: paintingCentreZ(it)},
-		box: box6(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ)}
+		box: paintingBoxOf(it)}
 }
 
 func frameView(s *Server, it *frameEntity) snapView {
@@ -1481,7 +1482,7 @@ func frameView(s *Server, it *frameEntity) snapView {
 	}
 	return snapView{id: it.id, w: it.w, mu: &s.framesMu, tags: &it.tags, uuid: it.uuid, typ: typ, plain: plain,
 		custom: it.custom.tag(), pos: player.Position{X: frameCentreX(it), Y: frameCentreY(it), Z: frameCentreZ(it)},
-		box: box6(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ)}
+		box: frameBoxOf(it)}
 }
 
 func fixedPlayerType(name string) bool {
@@ -1671,4 +1672,22 @@ func sortBySection(entities []command.Entity) {
 	for i := range keyed {
 		entities[i] = keyed[i].e
 	}
+}
+
+func knotBoxOf(k *knotEntity) [6]float64 { return box6(knotBox(k)) }
+
+func paintingBoxOf(p *paintingEntity) [6]float64 {
+	return box6(p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ)
+}
+
+func frameBoxOf(f *frameEntity) [6]float64 {
+	return box6(f.minX, f.minY, f.minZ, f.maxX, f.maxY, f.maxZ)
+}
+
+func fixtureBoxOf(f *fixtureEntity) [6]float64 {
+	return box6(entity.FixtureBox(f.kind, f.tag, f.x, f.y, f.z))
+}
+
+func boltBoxOf(b *boltEntity) [6]float64 {
+	return box6(b.bolt.X, b.bolt.Y, b.bolt.Z, b.bolt.X, b.bolt.Y, b.bolt.Z)
 }

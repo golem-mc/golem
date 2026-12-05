@@ -445,7 +445,7 @@ func mannequinView(s *Server, ent *mannequinEntity) snapView {
 	m := ent.mannequin
 	return snapView{dead: m.Dead || m.Dying(), id: m.ID, w: ent.w, mu: &s.mannequinsMu, tags: &ent.tags, uuid: ent.uuid, typ: mannequinEntityID, plain: "Mannequin",
 		custom: ent.custom.tag(), pos: player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: m.Pitch},
-		box: box6(m.BlastBox()), eye: m.EyeHeight(), hasEye: true}
+		box: mannequinTracker.box(ent), eye: m.EyeHeight(), hasEye: true}
 }
 
 func (ent *mannequinEntity) mergeData(e *entitySnapshot, data nbt.Compound) {

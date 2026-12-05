@@ -225,8 +225,10 @@ func (g *villagerBreedGoal) Stop(*tickView) {
 
 func (m *Mob) giveBirth(t *tickView, partner *Mob) {
 	c := m.cell()
-	for _, p := range m.Village.POIs(isHome, c.X, c.Y, c.Z, villagerBedScan) {
-		if !isHome(rules.POIKindOf(t.w.BlockAt(p.X, p.Y, p.Z))) || m.poiTaken(t, p) > 0 || !m.pathReaches(t.w, p, 1) {
+	pois := m.Village.POIs(isHome, c.X, c.Y, c.Z, villagerBedScan)
+	taken := m.poiTakenCounts(t, pois)
+	for _, p := range pois {
+		if !isHome(rules.POIKindOf(t.w.BlockAt(p.X, p.Y, p.Z))) || taken[p] > 0 || !m.pathReaches(t.w, p, 1) {
 			continue
 		}
 		m.vb.childHome = &GlobalPos{Dim: m.Village.Dimension(), X: p.X, Y: p.Y, Z: p.Z}

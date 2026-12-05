@@ -160,15 +160,6 @@ func poiTickets(k rules.POIKind) int {
 	return 1
 }
 
-func (v *villagerMemory) owns(dim string, p Waypoint) bool {
-	for owned := range v.claims(dim) {
-		if owned == p {
-			return true
-		}
-	}
-	return false
-}
-
 func (v *villagerMemory) claims(dim string) iter.Seq[Waypoint] {
 	return func(yield func(Waypoint) bool) {
 		for _, g := range [...]*GlobalPos{v.home, v.jobSite, v.potentialJobSite, v.meetingPoint, v.childHome} {
@@ -187,18 +178,37 @@ func (m *Mob) VillageClaims(dim string) iter.Seq[Waypoint] {
 	}
 }
 
-func (m *Mob) poiTaken(t *tickView, p Waypoint) int {
-	dim := m.Village.Dimension()
-	n := 0
-	if m.vb.owns(dim, p) {
-		n++
+func (m *Mob) poiTakenCounts(t *tickView, pois []Waypoint) map[Waypoint]int {
+	taken := make(map[Waypoint]int, len(pois))
+	for _, p := range pois {
+		taken[p] = 0
 	}
-	for _, o := range t.villagerMobs() {
-		if !o.Dead && o.vb.owns(dim, p) {
+	dim := m.Village.Dimension()
+	count := func(v *villagerMemory) {
+		var seen [5]Waypoint
+		n := 0
+	claims:
+		for p := range v.claims(dim) {
+			if _, ok := taken[p]; !ok {
+				continue
+			}
+			for _, q := range seen[:n] {
+				if q == p {
+					continue claims
+				}
+			}
+			seen[n] = p
 			n++
+			taken[p]++
 		}
 	}
-	return n
+	count(&m.vb)
+	for _, o := range t.villagerMobs() {
+		if !o.Dead {
+			count(&o.vb)
+		}
+	}
+	return taken
 }
 
 func acquirableJobSite(profession string, k rules.POIKind) bool {
@@ -263,7 +273,9 @@ func (m *Mob) acquirePoi(t *tickView, a *poiAcquire, match func(rules.POIKind) b
 	}
 	c := m.cell()
 	var picks []Waypoint
-	for _, p := range m.Village.POIs(match, c.X, c.Y, c.Z, acquireScan) {
+	var taken map[Waypoint]int
+	pois := m.Village.POIs(match, c.X, c.Y, c.Z, acquireScan)
+	for _, p := range pois {
 		if len(picks) == acquireBatch {
 			break
 		}
@@ -271,7 +283,10 @@ func (m *Mob) acquirePoi(t *tickView, a *poiAcquire, match func(rules.POIKind) b
 		if !match(kind) {
 			continue
 		}
-		if m.poiTaken(t, p) >= poiTickets(kind) {
+		if taken == nil {
+			taken = m.poiTakenCounts(t, pois)
+		}
+		if taken[p] >= poiTickets(kind) {
 			continue
 		}
 		if r := a.retry[p]; r != nil {
