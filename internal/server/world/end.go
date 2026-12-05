@@ -153,9 +153,11 @@ func (g *EndGenerator) fillTerrain(c *Chunk, t *endTerrain) {
 			for ; word != 0; word &= word - 1 {
 				i := w<<6 | bits.TrailingZeros64(word)
 				if b == nil {
-					b = newBlockWords(airState)
+					b = newBlockWords(airState).put(i, g.endStoneState, false)
+				} else {
+					word, shift := b.offset(i)
+					b.words[word] |= 1 << shift
 				}
-				b = b.put(i, g.endStoneState, false)
 				x, z := int32(i&15), int32(i>>4&15)
 				c.lightDirty[x] |= 1 << z
 				if !c.lightOverflow {
