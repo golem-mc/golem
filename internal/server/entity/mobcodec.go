@@ -503,11 +503,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		c.flag("Johnny", &m.Johnny, mobOnlyTrue|mobOmitZero)
 	}
 	if m.Type == TypePiglin || m.Type == TypePillager || m.Type == TypeWanderingTrader {
-		if load {
-			m.loadInventory(c.tag)
-		} else {
-			m.putInventory(c.out)
-		}
+		m.inventoryField(c)
 	}
 }
 
@@ -735,11 +731,12 @@ func (m *Mob) villagerFields(c mobCodec) {
 	if c.load {
 		m.loadBrain(c.tag)
 		m.loadSleepingPos(c.tag)
-		m.loadFood(c.tag)
 	} else {
 		m.saveBrain(c.out)
-		m.putInventory(c.out)
-		m.saveFood(c.out)
+	}
+	m.inventoryField(c)
+	mobNumber(&c, "FoodLevel", nbt.Byte(int8(m.FoodLevel)), nbt.ByteValue, func(v int8) { m.FoodLevel = int32(v) })
+	if !c.load {
 		m.saveGossip(c.out)
 	}
 	c.field("LastRestock", nbt.Long(m.vb.lastRestock), nil)
