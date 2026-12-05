@@ -15,6 +15,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
@@ -357,11 +358,11 @@ func summonThrownKind(name string) (entity.ThrownKind, string) {
 	return entity.ThrownEgg, "minecraft:egg"
 }
 
-func (s *Server) summonThrown(w *world.World, name string, x, y, z float64, tag nbt.Compound) (*thrownEntity, error) {
+func (s *Server) summonThrown(w *world.World, _ plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	kind, item := summonThrownKind(name)
 	stack, ok := registry.ItemID(item)
 	if !ok {
-		return nil, errNotSimulated
+		return 0, uuid.Nil, errNotSimulated
 	}
 	stackOf := protocol.ItemStack{ItemID: stack, Count: 1}
 	tagged := maps.Clone(tag)
@@ -383,14 +384,14 @@ func (s *Server) summonThrown(w *world.World, name string, x, y, z float64, tag 
 		identity = uuid.New()
 	}
 	if s.liveEntityUUID(identity) {
-		return nil, command.ErrDuplicateUUID
+		return 0, uuid.Nil, command.ErrDuplicateUUID
 	}
 	it, err := s.thrownOfFields(w, kind, stackOf, identity, x, y, z, s.resolveOwner(entityUUIDFieldOf(tagged, "Owner")), tagged)
 	if err != nil {
-		return nil, err
+		return 0, uuid.Nil, err
 	}
 	s.registerThrown(it)
-	return it, nil
+	return it.throwable.ID, it.uuid, nil
 }
 
 func savedThrownKind(typ int32) (entity.ThrownKind, bool) {

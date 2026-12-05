@@ -11,6 +11,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
@@ -333,15 +334,15 @@ func (s *Server) spawnFallingBlock(w *world.World, f world.FallingSpawn) *fallin
 	return it
 }
 
-func (s *Server) summonFallingBlock(w *world.World, x, y, z float64, tag nbt.Compound) (*fallingEntity, error) {
+func (s *Server) summonFallingBlock(w *world.World, _ plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	compound := summonTag(tag, fallingEntityID, x, y, z)
 	it, err := summonLoaded(s, w, x, z, compound, fallingOfTag, func(it *fallingEntity) uuid.UUID { return it.uuid })
 	if err != nil {
-		return nil, err
+		return 0, uuid.Nil, err
 	}
 	it.fb.SetPos(x, y, z)
 	s.registerFalling(it)
-	return it, nil
+	return it.fb.ID, it.uuid, nil
 }
 
 func (s *Server) registerFalling(it *fallingEntity) {

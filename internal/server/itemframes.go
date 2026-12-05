@@ -237,15 +237,15 @@ func (s *Server) hangFrame(w *world.World, x, y, z, dir int32, glow bool, stack 
 	return tell, true
 }
 
-func (s *Server) summonFrame(w *world.World, name string, x, y, z float64, tag nbt.Compound) (*frameEntity, error) {
+func (s *Server) summonFrame(w *world.World, _ plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	compound := summonTag(tag, name, x, y, z)
 	compound["block_pos"] = nbt.IntArray{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
 	f, err := summonLoaded(s, w, x, z, compound, frameOfTag, func(f *frameEntity) uuid.UUID { return f.uuid })
 	if err != nil {
-		return nil, err
+		return 0, uuid.Nil, err
 	}
 	frameTracker.register(s, f)
-	return f, nil
+	return f.id, f.uuid, nil
 }
 
 func (s *Server) addFrameCellsLocked(f *frameEntity) {

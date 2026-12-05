@@ -385,22 +385,8 @@ type Source interface {
 	ChunkForced(x, z int32) bool
 	SetChunkForced(x, z int32, forced bool) bool
 	SummonMob(kind string, x, y, z float64) (int32, uuid.UUID, bool)
-	SummonMobTagged(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonOrb(x, y, z float64, value int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonTNT(x, y, z float64, fuse int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonItem(x, y, z float64, stack protocol.ItemStack, pickupDelay int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error)
+	Summon(id string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
 	EntityDisplayName(entityType string, id uuid.UUID, name protocol.Text) protocol.Text
-	SummonLightning(x, y, z float64) (int32, uuid.UUID, bool)
-	SummonArmorStand(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonFallingBlock(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonArrow(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonThrown(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonPainting(x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonFixture(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonSaved(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonFrame(name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonBoat(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
-	SummonMinecart(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
 
 	ReadCommandStorage(id string, fn func(storage nbt.CompoundTag))
 	ModifyCommandStorage(id string, fn func(live nbt.CompoundTag) (changed bool))
