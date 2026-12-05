@@ -227,77 +227,43 @@ func TestAFireballReachesAScaledMobFiledInTheChunkItsOwnBoxPadsInto(t *testing.T
 	}
 }
 
-// TestAFireballSkipsAScaledMobFiledInASectionBelowThePadding checks a mob
-// whose feet are in a lower 16-block section than the padded flight is not
-// offered even though its box overlaps the flight.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
-func TestAFireballSkipsAScaledMobFiledInASectionBelowThePadding(t *testing.T) {
+func TestAFireballFlightQueriesTheSectionsItPadsInto(t *testing.T) {
 	t.Parallel()
-	srv := fireballChunks(t, [2]int32{17, 0}, [2]int32{24, 0})
-	cow := spawnScaledCow(t, srv, 24.5, 64, 0.5)
-	before, _ := srv.MobHealth(cow)
-	// Cow box reaches y 64..86; the flight at y 85 pads down to 80.8, section 5.
-	if srv.LaunchFireball(entity.ThrownSmallFireball, 17.25, 85.0, 0.5, 1, 0, 0, 0, 1) == 0 {
-		t.Fatal("could not launch")
+	tests := []struct {
+		name        string
+		cowX, cowY  float64
+		flightY     float64
+		accelerated bool
+		wantHurt    bool
+	}{
+		{"section below the padding is skipped", 24.5, 64, 85, false, false},
+		{"section above the flight is skipped", 24.5, 80, 79, false, false},
+		{"section four blocks below is reached", 24.5, 64, 83, false, true},
+		{"saved acceleration reaches a mob in one tick", 12.5, 64, 65, true, true},
 	}
-	srv.TickEntities(1)
-	if after, _ := srv.MobHealth(cow); after != before {
-		t.Errorf("health %v -> %v, want the cow skipped", before, after)
-	}
-}
-
-// TestAFireballSkipsAScaledMobFiledInTheSectionAboveTheFlight checks a mob
-// whose feet are in the section above the flight's top is not offered, though
-// the flight is within 2 blocks of that section's boundary.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
-func TestAFireballSkipsAScaledMobFiledInTheSectionAboveTheFlight(t *testing.T) {
-	t.Parallel()
-	srv := fireballChunks(t, [2]int32{17, 0}, [2]int32{24, 0})
-	cow := spawnScaledCow(t, srv, 24.5, 80, 0.5)
-	before, _ := srv.MobHealth(cow)
-	// Flight top at y 79.2 is section 4, the cow's feet are in section 5.
-	if srv.LaunchFireball(entity.ThrownSmallFireball, 17.25, 79.0, 0.5, 1, 0, 0, 0, 1) == 0 {
-		t.Fatal("could not launch")
-	}
-	srv.TickEntities(1)
-	if after, _ := srv.MobHealth(cow); after != before {
-		t.Errorf("health %v -> %v, want the cow skipped", before, after)
-	}
-}
-
-// TestAFireballReachesAScaledMobFiledInTheSectionFourBlocksBelow checks the
-// padding below the flight is 4 blocks: a flight 3 blocks above a section
-// boundary still offers the mob filed in the section below.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection
-func TestAFireballReachesAScaledMobFiledInTheSectionFourBlocksBelow(t *testing.T) {
-	t.Parallel()
-	srv := fireballChunks(t, [2]int32{17, 0}, [2]int32{24, 0})
-	cow := spawnScaledCow(t, srv, 24.5, 64, 0.5)
-	before, _ := srv.MobHealth(cow)
-	// Flight at y 83 pads down to 79, section 4 with the cow's feet.
-	if srv.LaunchFireball(entity.ThrownSmallFireball, 17.25, 83.0, 0.5, 1, 0, 0, 0, 1) == 0 {
-		t.Fatal("could not launch")
-	}
-	srv.TickEntities(1)
-	if after, _ := srv.MobHealth(cow); after >= before {
-		t.Errorf("health %v -> %v, want the fireball to hurt it", before, after)
-	}
-}
-
-// TestAFireballWithSavedAccelerationReachesAMobInOneTick checks the sweep
-// is queried over the velocity after the acceleration is applied.
-// vanilla: AbstractHurtingProjectile.tick, ProjectileUtil.getEntityHitResult
-func TestAFireballWithSavedAccelerationReachesAMobInOneTick(t *testing.T) {
-	t.Parallel()
-	srv := fireballChunks(t, [2]int32{0, 0})
-	cow := srv.SpawnMob("minecraft:cow", 12.5, 64, 0.5)
-	before, _ := srv.MobHealth(cow)
-
-	srv.LaunchAcceleratedFireball(entity.ThrownSmallFireball, 3.5, 65.0, 0.5, 1, 0, 0, 10)
-	srv.TickEntities(1)
-
-	if after, _ := srv.MobHealth(cow); after >= before {
-		t.Errorf("health %v -> %v, want the fireball to hurt it", before, after)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var srv *server.Server
+			var cow int32
+			if tt.accelerated {
+				srv = fireballChunks(t, [2]int32{0, 0})
+				cow = srv.SpawnMob("minecraft:cow", tt.cowX, tt.cowY, 0.5)
+			} else {
+				srv = fireballChunks(t, [2]int32{17, 0}, [2]int32{24, 0})
+				cow = spawnScaledCow(t, srv, tt.cowX, tt.cowY, 0.5)
+			}
+			before, _ := srv.MobHealth(cow)
+			if tt.accelerated {
+				srv.LaunchAcceleratedFireball(entity.ThrownSmallFireball, 3.5, tt.flightY, 0.5, 1, 0, 0, 10)
+			} else if srv.LaunchFireball(entity.ThrownSmallFireball, 17.25, tt.flightY, 0.5, 1, 0, 0, 0, 1) == 0 {
+				t.Fatal("could not launch")
+			}
+			srv.TickEntities(1)
+			if after, _ := srv.MobHealth(cow); (after < before) != tt.wantHurt {
+				t.Errorf("health %v -> %v, want hurt %v", before, after, tt.wantHurt)
+			}
+		})
 	}
 }
 

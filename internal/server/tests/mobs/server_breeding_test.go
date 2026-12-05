@@ -441,25 +441,7 @@ func expectLoveCause(c *servertest.Client, cow servertest.SpawnedMob, cause uuid
 		servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid), loveCauseArg(cause))
 }
 
-// TestFedCowSavesItsLoveCause: feeding stores the feeder's UUID as LoveCause,
-// which /data get reports.
-// vanilla: Animal.addAdditionalSaveData
-func TestFedCowSavesItsLoveCause(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:wheat", 64, servertest.OpsListing(t, "Rancher"))
-	srv.SpawnMob("minecraft:cow", 1.5, 64, 2.5)
-	cow := c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.UseOn(cow.EntityID)
-	c.Settle()
-	c.ChatCommand("data get entity " + cow.Uuid.String() + " LoveCause")
-	c.ExpectCommandFeedbackText("commands.data.entity.query",
-		servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid), loveCauseArg(protocol.OfflineUUID("Rancher")))
-}
-
-// TestRemovedLoveCauseClears: /data remove of LoveCause reloads the compound
-// without it, so the cause is gone.
-// vanilla: DataCommands.removeData, Animal.readAdditionalSaveData
-func TestRemovedLoveCauseClears(t *testing.T) {
+func TestFedCowSavesAndRemovesItsLoveCause(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:wheat", 64, servertest.OpsListing(t, "Rancher"))
 	srv.SpawnMob("minecraft:cow", 1.5, 64, 2.5)
@@ -570,48 +552,37 @@ func TestFoxKitTrustsOnlyOnlineCauses(t *testing.T) {
 	}
 }
 
-// TestMergedZeroLoveCauseIsKept: an all-zero LoveCause is a stored cause.
-// vanilla: Animal.readAdditionalSaveData, UUIDUtil.CODEC
-func TestMergedZeroLoveCauseIsKept(t *testing.T) {
+func TestMergedLoveCauseIsKept(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:wheat", 64, servertest.OpsListing(t, "Rancher"))
-	servertest.HoldTicks(t, srv)
-	srv.SpawnMob("minecraft:cow", 1.5, 64, 2.5)
-	cow := c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.ChatCommand("data merge entity " + cow.Uuid.String() + " {LoveCause:[I;0,0,0,0]}")
-	c.ExpectCommandFeedbackText("commands.data.entity.modified", servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid))
-	expectLoveCause(c, cow, uuid.UUID{})
-}
-
-// TestMergedShortListLoveCauseIsKept: a four-element list of shorts is a
-// LoveCause, each element narrowed to an int.
-// vanilla: UUIDUtil.CODEC, DynamicOps.getIntStream
-func TestMergedShortListLoveCauseIsKept(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:wheat", 64, servertest.OpsListing(t, "Rancher"))
-	servertest.HoldTicks(t, srv)
-	srv.SpawnMob("minecraft:cow", 1.5, 64, 2.5)
-	cow := c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.ChatCommand("data merge entity " + cow.Uuid.String() + " {LoveCause:[1s,2s,3s,4s]}")
-	c.ExpectCommandFeedbackText("commands.data.entity.modified", servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid))
-	expectLoveCause(c, cow, uuid.UUID{0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4})
-}
-
-// TestAppendedMixedListLoveCauseIsKept: a list of shorts with a double
-// appended is a LoveCause once copied from storage, each element narrowed
-// to an int.
-// vanilla: ListTag.addTag, NbtOps.getIntStream, UUIDUtil.CODEC
-func TestAppendedMixedListLoveCauseIsKept(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:wheat", 64, servertest.OpsListing(t, "Rancher"))
-	servertest.HoldTicks(t, srv)
-	srv.SpawnMob("minecraft:cow", 1.5, 64, 2.5)
-	cow := c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.ChatCommand("data merge storage review:uuid {words:[1s,2s,3s]}")
-	c.ExpectCommandFeedback("commands.data.storage.modified", "review:uuid")
-	c.ChatCommand("data modify storage review:uuid words append value 4.9d")
-	c.ExpectCommandFeedback("commands.data.storage.modified", "review:uuid")
-	c.ChatCommand("data modify entity " + cow.Uuid.String() + " LoveCause set from storage review:uuid words")
-	c.ExpectCommandFeedbackText("commands.data.entity.modified", servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid))
-	expectLoveCause(c, cow, uuid.UUID{0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4})
+	tests := []struct {
+		name    string
+		storage []string
+		command string
+		want    uuid.UUID
+	}{
+		{"all zero", nil, "data merge entity %s {LoveCause:[I;0,0,0,0]}", uuid.UUID{}},
+		{"list of shorts", nil, "data merge entity %s {LoveCause:[1s,2s,3s,4s]}", uuid.UUID{0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4}},
+		{
+			"shorts with an appended double",
+			[]string{"data merge storage review:uuid {words:[1s,2s,3s]}", "data modify storage review:uuid words append value 4.9d"},
+			"data modify entity %s LoveCause set from storage review:uuid words",
+			uuid.UUID{0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.BreedingPlayer(t, "survival", "Rancher", "minecraft:wheat", 64, servertest.OpsListing(t, "Rancher"))
+			servertest.HoldTicks(t, srv)
+			srv.SpawnMob("minecraft:cow", 1.5, 64, 2.5)
+			cow := c.ExpectMobSpawn(protocol.EntityTypeCow)
+			for _, line := range tt.storage {
+				c.ChatCommand(line)
+				c.ExpectCommandFeedback("commands.data.storage.modified", "review:uuid")
+			}
+			c.ChatCommand(fmt.Sprintf(tt.command, cow.Uuid.String()))
+			c.ExpectCommandFeedbackText("commands.data.entity.modified", servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid))
+			expectLoveCause(c, cow, tt.want)
+		})
+	}
 }
