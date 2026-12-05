@@ -130,6 +130,10 @@ func (b *Boat) gravity() float64 {
 	return boatGravity
 }
 
+func (b *Boat) ResetRidingMotion() {
+	b.VX, b.VY, b.VZ = 0, 0-b.gravity(), 0
+}
+
 func (b *Boat) Step(w World, ridden bool) {
 	b.StepLeashed(w, ridden, nil, player.Velocity{})
 }
