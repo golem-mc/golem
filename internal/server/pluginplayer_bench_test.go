@@ -28,3 +28,22 @@ func BenchmarkPlayerSnapshot(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkPluginPlayerHealth(b *testing.B) {
+	s, _ := newTrackerBenchServer(b)
+	c := s.playerClients()[0]
+	c.profile.UUID = c.player.UUID
+	c.pluginReady.Store(true)
+	c.player.UpdateVitals(func(v *player.Vitals) { v.Health = 17 })
+	p := pluginPlayer{c: c}
+	const want = 17
+	if !p.IsValid() {
+		b.Fatal("invalid player")
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if p.Health() != want {
+			b.Fatal("health")
+		}
+	}
+}
