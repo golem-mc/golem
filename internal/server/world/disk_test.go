@@ -29,11 +29,11 @@ func TestDiskClearsTallPlantAboveIt(t *testing.T) {
 	r.set(8, y+1, 8, lower)
 	r.set(8, y+2, 8, upper)
 
-	place := compileFeature(parseJSON(`{"type":"disk","config":{
+	place := compileFeature(parseJSON(`{"type":"disk",
 		"half_height":0,"radius":2,
 		"target":{"type":"matching_blocks","blocks":"minecraft:grass_block"},
 		"state_provider":{"type":"minecraft:simple","state":{"id":"minecraft:sand"}}
-	}}`))
+	}`))
 	if !place(r, [3]int32{8, y, 8}) {
 		t.Fatal("disk placed nothing")
 	}

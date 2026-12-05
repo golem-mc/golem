@@ -12,10 +12,7 @@ import (
 type featureFn func(r *decorRegion, p [3]int32) bool
 
 func compileFeature(o jobj) featureFn {
-	cfg, ok := asJobj(o["config"])
-	if !ok {
-		cfg = o
-	}
+	cfg := o
 	switch jtype(o) {
 	case "simple_block":
 		jonly(cfg, "to_place", "schedule_tick")
