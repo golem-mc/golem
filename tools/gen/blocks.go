@@ -278,7 +278,25 @@ var FallingLandEvent = map[string]int32{
 	for _, name := range sortedKeys(brokenEvents) {
 		f.Printf("\t%s: %d,\n", gogen.Quote(name), brokenEvents[name])
 	}
-	f.WriteString("}\n")
+	f.WriteString("}\n\n")
+	for _, t := range []struct {
+		doc, name string
+		events    map[string]int
+	}{
+		{"the level event a falling block of this kind plays where it places itself", "fallingLandEvent", landEvents},
+		{"the level event a falling block of this kind plays where it gives its place up", "fallingBrokenEvent", brokenEvents},
+	} {
+		names := sortedKeys(t.events)
+		symbols, err := idents("Block", names)
+		if err != nil {
+			return err
+		}
+		f.Printf("// %s is %s, indexed by Block.\nvar %s = [BlockCount]fallingEvent{\n", t.name, t.doc, t.name)
+		for i, name := range names {
+			f.Printf("\t%s: {%d, true},\n", symbols[i], t.events[name])
+		}
+		f.WriteString("}\n\n")
+	}
 
 	last := ""
 	for _, name := range sortedKeys(placeable) {

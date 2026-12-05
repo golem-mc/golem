@@ -61,7 +61,7 @@ func TestBlockResistanceWritesFloatsAndRefusesAShortDump(t *testing.T) {
 	w := newWorkspace(t)
 	w.java(map[string]string{"BlockResistance": each(blockNames(1000), "%s 1.5") + "minecraft:stone 6.0\nminecraft:obsidian 1200.0"})
 	w.gen("blockresistance")
-	w.wantContains("registry/blockresistance_gen.go", `"minecraft:stone": 6.0,`, `"minecraft:obsidian": 1200.0,`, `"minecraft:b7": 1.5,`)
+	w.wantContains("registry/blockresistance_gen.go", `BlockStone: 6.0,`, `BlockObsidian: 1200.0,`, `BlockB7: 1.5,`)
 	w.java(map[string]string{"BlockResistance": "minecraft:stone 6.0"})
 	if stderr := w.genFails("blockresistance"); !strings.Contains(stderr, "is the classpath right") {
 		t.Errorf("stderr = %q", stderr)
