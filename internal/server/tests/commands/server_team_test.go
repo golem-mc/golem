@@ -384,3 +384,23 @@ func TestTeamRejoinKeepsMembersInPlace(t *testing.T) {
 		t.Errorf("team a members %+v, want only the second marker", with)
 	}
 }
+
+func TestTeamPrefixResolvesScore(t *testing.T) {
+	t.Parallel()
+	_, c := servertest.StartExecuteWorld(t, "Testificate")
+
+	c.ChatCommand("scoreboard objectives add o dummy")
+	expectScoreboardFeedback(t, c, "commands.scoreboard.objectives.add.success")
+	c.ChatCommand("scoreboard players set fake o 7")
+	expectScoreboardFeedback(t, c, "commands.scoreboard.players.set.success.single")
+	c.ChatCommand("team add red")
+	expectTeamPacket(t, c, "red", 0)
+	expectTeamPacket(t, c, "red", 2)
+	expectScoreboardFeedback(t, c, "commands.team.add.success")
+
+	c.ChatCommand(`team modify red prefix {score:{name:"fake",objective:"o"}}`)
+	if p := expectTeamPacket(t, c, "red", 2); len(p.prefix.Extra) != 1 || p.prefix.Extra[0].Text != "7" {
+		t.Errorf("prefix %+v, want the resolved score 7", p.prefix)
+	}
+	expectScoreboardFeedback(t, c, "commands.team.option.prefix.success")
+}
