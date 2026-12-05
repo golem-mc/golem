@@ -14,7 +14,11 @@ import (
 
 func shulkerTagPackConfig(t *testing.T) *config.Config {
 	t.Helper()
-	t.Cleanup(func() { registry.ApplyPackTags(nil); registry.ApplyPackRegistries(nil) })
+	t.Cleanup(func() {
+		registry.ApplyPackTags(nil)
+		registry.ApplyPackRegistries(nil)
+		registry.ApplyPackRecipes(registry.PackRecipes{})
+	})
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
 	pack := filepath.Join(cfg.LevelName, "datapacks", "p")
