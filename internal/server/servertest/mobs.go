@@ -2231,8 +2231,13 @@ func (c *Client) ReadVariantMetadata(r *protocol.Reader, seen *VariantSeen) {
 			if e.Index == protocol.MetadataIndexLivingHealth {
 				seen.Health = e.FloatVal
 			}
-		case protocol.MetadataBoolean, protocol.MetadataByte:
+		case protocol.MetadataByte:
 			seen.Meta[e.Index] = []int32{int32(e.ByteVal)}
+		case protocol.MetadataBoolean:
+			seen.Meta[e.Index] = []int32{0}
+			if e.FlagVal {
+				seen.Meta[e.Index][0] = 1
+			}
 		case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataHumanoidArm, protocol.MetadataOptionalBlockState:
 			seen.Meta[e.Index] = []int32{e.VarintVal}
 		case protocol.MetadataVillagerData:
