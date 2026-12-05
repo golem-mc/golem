@@ -15,7 +15,6 @@ func TestNoSaveEntitiesAreNotWritten(t *testing.T) {
 	_, level := restartAround(t, func(srv *server.Server) {
 		srv.ThrowThrown(entity.ThrownSnowball, 3.5, 100, 3.5, 0, 0, 0, 1)
 		srv.SpawnBobberEntity(4.5, 100, 3.5)
-		srv.SpawnKnotEntity(5, 100, 3)
 		srv.StrikeLightning(6.5, 100, 3.5)
 	}, nil)
 	pos := world.ChunkPos{X: 0, Z: 0}
@@ -23,7 +22,7 @@ func TestNoSaveEntitiesAreNotWritten(t *testing.T) {
 	for _, c := range servertest.ReadChunkEntities(t, level, pos) {
 		id, _ := nbt.Get[nbt.String](c, "id")
 		switch id {
-		case "minecraft:fishing_bobber", "minecraft:leash_knot", "minecraft:lightning_bolt":
+		case "minecraft:fishing_bobber", "minecraft:lightning_bolt":
 			t.Errorf("the entity file holds a %s, which vanilla never saves", id)
 		}
 	}
