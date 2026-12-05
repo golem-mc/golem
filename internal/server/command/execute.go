@@ -1459,7 +1459,7 @@ func stepItemsConditional(src Source, ctxs []execContext, want condWant, rest []
 			}
 			count := 0
 			for _, entity := range found {
-				rules.EachItem(slotSourceCollection(view, source, func(name string) []rules.SlotAccess { return entitySlotAccess(entity, name) }), func(stack protocol.ItemStack) {
+				rules.EachItem(slotSourceCollection(view, source, func(name string) []rules.SlotAccess { return entitySlotAccess(entity, name, true) }), func(stack protocol.ItemStack) {
 					count += test(stack)
 				})
 			}
