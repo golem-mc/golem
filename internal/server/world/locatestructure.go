@@ -90,6 +90,7 @@ const ringMoveBlocks = 128
 
 const ringBatch = 4
 
+// resolve: the caller holds r.mu.
 func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
 	if b, ok := g.fixedBiome(); ok {
 		preferred := b.InTag(strongholdPreferredTag)
@@ -118,7 +119,7 @@ func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
 	}
 }
 
-// layOut runs without r.mu; the biome search takes it and releases it around accept.
+// starts and byX are immutable after layOut, so they are read without r.mu.
 func (g *OverworldGenerator) layOut(r *strongholdRings) {
 	r.once.Do(func() {
 		r.starts = levelgen.ConcentricRingStarts(r.seed, strongholdDistance, strongholdSpread, strongholdCount)
