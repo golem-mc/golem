@@ -35,7 +35,7 @@ func (t *endTerrain) solid(x, y, z int32) bool {
 	return t[i>>6]&(1<<(i&63)) != 0
 }
 
-var endTerrainBuilds atomic.Int64 // read only by tests
+var endTerrainBuilds atomic.Int64
 
 const endTerrainCacheSize = 4096
 
