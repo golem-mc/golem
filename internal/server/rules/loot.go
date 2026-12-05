@@ -199,7 +199,7 @@ type LootLevel interface {
 type LocationReader interface {
 	DimensionName() string
 
-	ChunkLoadedAt(x, z int32) bool
+	LoadedAt(x, y, z int32) bool
 
 	MaxLocalRawLightAt(x, y, z int32) uint8
 	CanSeeSky(x, y, z int32) bool
@@ -1726,11 +1726,11 @@ func locationAt(k registry.LootLocationCheck, ctx *LootContext, x, y, z float64,
 	}
 	bx, by, bz := BlockOf(x), BlockOf(y), BlockOf(z)
 
-	loaded := loc != nil && loc.ChunkLoadedAt(bx, bz)
+	loaded := loc != nil && loc.LoadedAt(bx, by, bz)
 	if len(k.Biomes) > 0 && (ctx.BiomeAt == nil || !slices.Contains(k.Biomes, ctx.BiomeAt(off[0], off[1], off[2]))) {
 		return false
 	}
-	if len(k.Structures) > 0 && (!loaded || !loc.StructureHasPieceAt(bx, by, bz, k.Structures)) {
+	if k.Structures != nil && (!loaded || !loc.StructureHasPieceAt(bx, by, bz, k.Structures)) {
 		return false
 	}
 	if k.Smokey != nil && (!loaded || loc.SmokeyAt(bx, by, bz) != *k.Smokey) {

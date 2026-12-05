@@ -40,7 +40,7 @@ func benchTickInventoryAdvancements(b *testing.B, water bool) {
 	if water {
 		pending := registry.Advancement{ID: "bench:pending_water", Criteria: []registry.AdvancementCriterion{{
 			Name: "in_water", Trigger: advancement.TriggerEnterBlock,
-			Where: []registry.AdvancementCondition{{Blocks: []string{"minecraft:water"}, State: map[string]string{"level": "1"}}},
+			Location: []registry.LootCondition{registry.LootBlockState{Block: "minecraft:water", Properties: []registry.LootStateProperty{{Key: "level", Value: "1"}}}},
 		}}, Requirements: [][]string{{"in_water"}}}
 		tree = advancement.NewTree(append(slices.Clone(registry.Advancements), pending))
 	}

@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"io"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -136,7 +135,7 @@ func TestStructureLocationPredicatesDecode(t *testing.T) {
 		{"empty", `"structures":[]`, []string{}, false},
 		{"tag", `"structures":"#minecraft:eye_of_ender_located"`, []string{"minecraft:stronghold"}, false},
 		{"combined", `"structures":"fortress","biomes":"plains"`, []string{"minecraft:fortress"}, false},
-		{"light is modelled", `"structures":"fortress","light":{"light":7}`, nil, false},
+		{"light is modelled", `"structures":"fortress","light":{"light":7}`, []string{"minecraft:fortress"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body := `{"criteria":{"here":{"trigger":"minecraft:location","conditions":{"player":[{
@@ -146,7 +145,11 @@ func TestStructureLocationPredicatesDecode(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := adv.Criteria[0]
-			if !reflect.DeepEqual(got.Structures, tc.want) || got.Unmodelled != tc.unmodelled {
+			var structures []string
+			if len(got.Player) == 1 {
+				structures = got.Player[0].(registry.LootEntityProperties).Predicate.Location.Structures
+			}
+			if !reflect.DeepEqual(structures, tc.want) || got.Unmodelled != tc.unmodelled {
 				t.Errorf("decoded %+v, want structures %v, unmodelled %v", got, tc.want, tc.unmodelled)
 			}
 		})
@@ -181,14 +184,15 @@ func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 		}
 	}
 	c := adv.Criteria
-	if !slices.Equal(c[0].Structures, []string{"minecraft:stronghold"}) {
-		t.Errorf("a's structures = %v, want the stronghold", c[0].Structures)
+	if want := []registry.LootCondition{registry.LootEntityProperties{Entity: "this", Predicate: registry.LootEntityPredicate{
+		Location: &registry.LootLocationCheck{Structures: []string{"minecraft:stronghold"}}}}}; !reflect.DeepEqual(c[0].Player, want) {
+		t.Errorf("a's player = %+v, want the stronghold", c[0].Player)
 	}
-	if len(c[1].Where) != 1 || c[1].Where[0].Smokey == nil || !*c[1].Where[0].Smokey || len(c[1].Items) != 1 {
+	if want := []registry.LootCondition{registry.LootLocationCheck{Block: "#minecraft:beehives", Properties: []registry.LootStateProperty{}, Smokey: new(true)}}; !reflect.DeepEqual(c[1].Location, want) || len(c[1].Items) != 1 {
 		t.Errorf("b = %+v, want a smoked beehive and a glass bottle", c[1])
 	}
-	if len(c[2].Where) != 1 || c[2].Where[0].State["creaking_heart_state"] != "awake" {
-		t.Errorf("c's where = %+v, want an awake creaking heart", c[2].Where)
+	if want := []registry.LootCondition{registry.LootMatchBlock{Blocks: []string{"minecraft:creaking_heart"}, Properties: []registry.LootStateProperty{{Key: "creaking_heart_state", Value: "awake"}}}}; !reflect.DeepEqual(c[2].Location, want) {
+		t.Errorf("c's location = %+v, want an awake creaking heart", c[2].Location)
 	}
 	if d := c[3]; len(d.Contexts["entity"]) != 1 || d.Damage == nil || len(d.Damage.Conds) != 1 {
 		t.Errorf("d = %+v, want a skeleton shot from 50 blocks", d)
@@ -202,17 +206,8 @@ func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 	if h := c[7]; h.Block != "minecraft:bee_nest" || h.Bees != 3 || h.Enchantment != "minecraft:silk_touch" {
 		t.Errorf("h = %+v, want a silk-touched bee nest with 3 bees", h)
 	}
-	if len(c[8].Where) != 1 || !slices.Equal(c[8].Where[0].Blocks, []string{"minecraft:end_gateway"}) {
-		t.Errorf("i's where = %+v, want the end gateway", c[8].Where)
-	}
-
-	adv, err = DecodeAdvancement(nil, "pk:y", []byte(`{"criteria":{"a":{"trigger":"placed_block",
-		"conditions":{"location":{"type":"minecraft:match_block","state":{"lit":"true"}}}}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !adv.Criteria[0].Unmodelled {
-		t.Errorf("a match_block without blocks = %+v, want unmodelled", adv.Criteria[0])
+	if want := []registry.LootCondition{registry.LootBlockState{Block: "minecraft:end_gateway", Properties: []registry.LootStateProperty{}}}; !reflect.DeepEqual(c[8].Location, want) {
+		t.Errorf("i's location = %+v, want the end gateway", c[8].Location)
 	}
 }
 

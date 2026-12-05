@@ -2,7 +2,6 @@ package advancement
 
 import (
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -346,19 +345,8 @@ func (p *Progress) EntityKilledPlayer(killer Entity, at time.Time) bool {
 	return p.triggerWith(TriggerEntityKilledPlayer, at, killer.subjects(), func(*registry.AdvancementCriterion) bool { return true })
 }
 
-type Standing struct {
-	Feet     int32
-	OnGround bool
-	On       uint16
-}
-
-func (p *Progress) Location(biome string, inStructure func([]string) bool, s Standing, at time.Time) bool {
-	return p.trigger(TriggerLocation, at, func(c *registry.AdvancementCriterion) bool {
-		return (c.Biome == "" || c.Biome == biome) &&
-			(c.Structures == nil || inStructure != nil && inStructure(c.Structures)) &&
-			(c.Feet == nil || slices.Contains(c.Feet, s.Feet)) &&
-			(c.SteppingOn == nil || s.OnGround && blockNamed(c.SteppingOn, s.On))
-	})
+func (p *Progress) Location(at time.Time) bool {
+	return p.trigger(TriggerLocation, at, func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) ConsumeItem(item protocol.ItemStack, at time.Time) bool {
@@ -377,75 +365,38 @@ func (p *Progress) BredAnimals(subj *Subjects, at time.Time) bool {
 	return p.triggerWith(TriggerBredAnimals, at, subj, func(*registry.AdvancementCriterion) bool { return true })
 }
 
-type Blocks struct {
-	At     func(dx, dy, dz int32) uint16
-	Loaded func(dx, dy, dz int32) bool
+// Place is the loot context of a trigger's block position, built only if a criterion tests it.
+type Place func() (*rules.LootContext, rules.LootRand)
+
+func (at Place) holds(conds []registry.LootCondition) bool {
+	if len(conds) == 0 {
+		return true
+	}
+	ctx, rng := at()
+	return playerHolds(conds, ctx, rng)
 }
 
-func blockNamed(blocks []string, state uint16) bool {
-	name, _, ok := registry.BlockStateName(state)
-	return ok && slices.ContainsFunc(blocks, func(want string) bool {
-		tag, isTag := strings.CutPrefix(want, "#")
-		return want == name || isTag && registry.BlockOf(state).InTag(registry.BlockTagOf(tag))
-	})
-}
-
-func holds(cond *registry.AdvancementCondition, at Blocks) bool {
-	switch {
-	case len(cond.All) > 0:
-		return !slices.ContainsFunc(cond.All, func(t registry.AdvancementCondition) bool { return !holds(&t, at) })
-	case len(cond.Any) > 0:
-		return slices.ContainsFunc(cond.Any, func(t registry.AdvancementCondition) bool { return holds(&t, at) })
-	}
-	state := at.At(cond.Offset[0], cond.Offset[1], cond.Offset[2])
-	if !blockNamed(cond.Blocks, state) {
-		return false
-	}
-	if cond.Smokey != nil {
-		if at.Loaded != nil && !at.Loaded(cond.Offset[0], cond.Offset[1], cond.Offset[2]) ||
-			rules.HiveSedated(at.At, cond.Offset[0], cond.Offset[1], cond.Offset[2]) != *cond.Smokey {
-			return false
-		}
-	}
-	for key, want := range cond.State {
-		if p, known := registry.PropNamed(key); !known || !registry.StateHas(state, p) || registry.StateValue(state, p) != want {
-			return false
-		}
-	}
-	return true
-}
-
-func allHold(conds []registry.AdvancementCondition, at Blocks) bool {
-	for i := range conds {
-		if !holds(&conds[i], at) {
-			return false
-		}
-	}
-	return true
-}
-
-func (p *Progress) PlacedBlock(at Blocks, tool protocol.ItemStack, when time.Time) bool {
+func (p *Progress) PlacedBlock(at Place, tool protocol.ItemStack, when time.Time) bool {
 	return p.trigger(TriggerPlacedBlock, when, func(c *registry.AdvancementCriterion) bool {
-		return itemPasses(c, tool) && allHold(c.Where, at)
+		return itemPasses(c, tool) && at.holds(c.Location)
 	})
 }
 
-func (p *Progress) ItemUsedOnBlock(at Blocks, tool protocol.ItemStack, biome string, when time.Time) bool {
+func (p *Progress) ItemUsedOnBlock(at Place, tool protocol.ItemStack, when time.Time) bool {
 	return p.trigger(TriggerItemUsedOnBlock, when, func(c *registry.AdvancementCriterion) bool {
-		return itemPasses(c, tool) && (c.WhereBiome == "" || c.WhereBiome == biome) &&
-			allHold(c.Where, at)
+		return itemPasses(c, tool) && at.holds(c.Location)
 	})
 }
 
-func (p *Progress) DefaultBlockUse(at Blocks, when time.Time) bool {
+func (p *Progress) DefaultBlockUse(at Place, when time.Time) bool {
 	return p.trigger(TriggerDefaultBlockUse, when, func(c *registry.AdvancementCriterion) bool {
-		return len(c.Items) == 0 && allHold(c.Where, at)
+		return len(c.Items) == 0 && at.holds(c.Location)
 	})
 }
 
-func (p *Progress) AnyBlockUse(at Blocks, tool protocol.ItemStack, when time.Time) bool {
+func (p *Progress) AnyBlockUse(at Place, tool protocol.ItemStack, when time.Time) bool {
 	return p.trigger(TriggerAnyBlockUse, when, func(c *registry.AdvancementCriterion) bool {
-		return itemPasses(c, tool) && allHold(c.Where, at)
+		return itemPasses(c, tool) && at.holds(c.Location)
 	})
 }
 
@@ -466,9 +417,9 @@ func (p *Progress) RaidOmen(at time.Time) bool {
 	return p.trigger(TriggerRaidOmen, at, func(*registry.AdvancementCriterion) bool { return true })
 }
 
-func (p *Progress) AllayDropItemOnBlock(at Blocks, item protocol.ItemStack, when time.Time) bool {
+func (p *Progress) AllayDropItemOnBlock(at Place, item protocol.ItemStack, when time.Time) bool {
 	return p.trigger(TriggerAllayDropItemOnBlock, when, func(c *registry.AdvancementCriterion) bool {
-		return itemPasses(c, item) && allHold(c.Where, at)
+		return itemPasses(c, item) && at.holds(c.Location)
 	})
 }
 
@@ -666,9 +617,9 @@ func (p *Progress) LightningStrike(bolt [3]float64, fires int, bystanders []stri
 	return p.triggerWith(TriggerLightningStrike, at, subj, func(*registry.AdvancementCriterion) bool { return true })
 }
 
-func (p *Progress) EnterBlock(at Blocks, when time.Time) bool {
+func (p *Progress) EnterBlock(at Place, when time.Time) bool {
 	return p.trigger(TriggerEnterBlock, when, func(c *registry.AdvancementCriterion) bool {
-		return allHold(c.Where, at)
+		return at.holds(c.Location)
 	})
 }
 
