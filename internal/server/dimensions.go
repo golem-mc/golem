@@ -611,7 +611,6 @@ func (dim *dimension) sortedLoadedPositions() []world.ChunkPos {
 	return dim.sortedLoaded
 }
 
-// mergeLoadedChanges replays changes into the sorted list in one pass.
 func (dim *dimension) mergeLoadedChanges(changes []world.LoadedChange) {
 	final := make(map[world.ChunkPos]bool, len(changes))
 	for _, c := range changes {

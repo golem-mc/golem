@@ -82,7 +82,7 @@ type World struct {
 	tickingChunks    map[ChunkPos]struct{}
 	near             [nearSlots * nearSlots]atomic.Pointer[loadedChunk]
 	chunkSet         atomic.Uint64
-	// loadedLog holds the loads and unloads from version loadedLogBase on, guarded by mu.
+	// guarded by mu
 	loadedLog     []LoadedChange
 	loadedLogBase uint64
 	forcedGen     atomic.Uint64
@@ -772,7 +772,6 @@ func (w *World) ForcedGeneration() uint64 { return w.forcedGen.Load() }
 
 func (w *World) ChunkSetVersion() uint64 { return w.chunkSet.Load() }
 
-// LoadedChange is a chunk that loaded or unloaded.
 type LoadedChange struct {
 	Pos    ChunkPos
 	Loaded bool
@@ -787,8 +786,6 @@ func (w *World) logLoadedChange(pos ChunkPos, loaded bool) {
 	w.chunkSet.Add(1)
 }
 
-// LoadedChangesSince appends the changes after version and returns the version they lead to,
-// or false when the log no longer reaches back that far.
 func (w *World) LoadedChangesSince(version uint64, dst []LoadedChange) ([]LoadedChange, uint64, bool) {
 	w.mu.RLock()
 	defer w.mu.RUnlock()

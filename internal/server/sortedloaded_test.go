@@ -54,3 +54,26 @@ func TestSortedLoadedPositionsFollowsLoadsAndUnloads(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkSortedLoadedPositions(b *testing.B) {
+	w, err := world.NewWorld(b.TempDir(), world.NewFlatGenerator())
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { _ = w.Close() })
+	dim := &dimension{w: w}
+	for i := range int32(5000) {
+		w.Acquire(world.ChunkPos{X: i % 71, Z: i / 71})
+	}
+	dim.sortedLoadedPositions()
+	b.ResetTimer()
+	for i := range b.N {
+		p := world.ChunkPos{X: 100 + int32(i%4), Z: 100}
+		w.Acquire(p)
+		dim.sortedLoadedPositions()
+		var done sync.WaitGroup
+		w.ReleaseWait(p, &done)
+		done.Wait()
+		dim.sortedLoadedPositions()
+	}
+}
