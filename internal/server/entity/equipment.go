@@ -407,7 +407,13 @@ func (m *Mob) TookLoot(take LootTake, stack protocol.ItemStack) protocol.ItemSta
 	}
 	if take.Slot == "inventory" {
 		stack.Count = take.Count
-		return m.addToInventory(stack)
+		rest := m.addToInventory(stack)
+		if m.Type == TypePiglin && !rest.Empty() {
+			tx, ty, tz := m.randomThrowTarget()
+			m.queued = append(m.queued, m.throwEvent(rest, tx, ty+1, tz, piglinThrowSpeed, piglinThrowSpeed, piglinThrowDrop))
+			return protocol.ItemStack{}
+		}
+		return rest
 	}
 	i := lootSlotIndex(take.Slot)
 	if i < 0 {

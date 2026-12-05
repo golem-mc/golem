@@ -340,8 +340,7 @@ func (s *stagedSlots) takePiglin(m *Mob, stack protocol.ItemStack) (slot string,
 		return "", 0, false
 	}
 	if !equippableInMobSlot(stack, slot) {
-		// Unlike vanilla, a full piglin inventory leaves the unequippable item on the ground.
-		return "inventory", 1, m.canAddToInventory(stack)
+		return "inventory", 1, true
 	}
 	equipped := stack
 	equipped.Count = 1
