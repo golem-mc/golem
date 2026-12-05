@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// serverTree writes Go files under a internal/server/ directory of a temporary root.
 func serverTree(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -98,11 +97,11 @@ func f(i int, mode string) {
 		t.Errorf("exit %d", code)
 	}
 	for _, want := range []string{
-		"a.go:6: gameMode.adventure is not in the client's language file", // one entry of the list is not a key
-		"a.go:7: container. + kind(mode) resolved by its prefix alone",    // the prefix has keys under it
-		"a.go:8: chat.<suffix> is not in the client's language file",      // it has none
+		"a.go:6: gameMode.adventure is not in the client's language file",
+		"a.go:7: container. + kind(mode) resolved by its prefix alone",
+		"a.go:8: chat.<suffix> is not in the client's language file",
 		"a.go:10: gameMode. + mode + .x resolved by its prefix alone",
-		"3 keys checked, 2 missing, 2 unresolvable", // survival, creative and the literal sum "changed"
+		"3 keys checked, 2 missing, 2 unresolvable",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)

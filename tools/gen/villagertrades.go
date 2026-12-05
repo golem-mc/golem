@@ -19,16 +19,6 @@ func init() {
 	})
 }
 
-// Inputs: the data pack's trade_set files, the villager_trade tags they name
-// and the villager_trade files those list, in tag order (the draw indexes the
-// list). A trade is read as plain data: wants, an optional second want, gives,
-// max uses, xp, the reputation discount and the villager variants it is
-// restricted to. Number providers must be constants. Given-item modifiers
-// and wanted-item components outside the model are marked Unsupported so
-// the draw still counts them. Enchantment, dye, stew and potion modifiers and their result filters
-// and explorer maps are evaluated. Any other key,
-// or a predicate other than a villager variant list, stops the generation.
-
 var vtKeys = []string{
 	"wants", "additional_wants", "gives", "max_uses", "reputation_discount", "xp",
 	"merchant_predicate", "given_item_modifiers", "given_item_modifier", "double_trade_price_enchantments",
@@ -65,8 +55,6 @@ func runVillagerTrades(e *env) error {
 		}
 		return out + "}"
 	}
-	// modelled is whether a cost's component predicate is one the server
-	// evaluates: none, or the plain water potion.
 	modelled := func(o obj) bool { return !o.has("components") || isWater(o) }
 	lr := &lootReader{dp: dp}
 	readTrade := func(id string) string {
@@ -129,8 +117,6 @@ func runVillagerTrades(e *env) error {
 	var sets, tagsBody strings.Builder
 	tags := map[string][]string{}
 	tradeIDs := map[string]bool{}
-	// readTagOnce records the tag and the tags it nests, with their entries as
-	// the file lists them, so a pack's change to one reaches the sets.
 	var readTagOnce func(name string, seen []string)
 	readTagOnce = func(name string, seen []string) {
 		if slices.Contains(seen, name) {
@@ -209,7 +195,6 @@ func mustRead(dp *vanilla.DataPack, file string) []byte {
 	return b
 }
 
-// variantsOf reads a merchant predicate that tests the villager's variant.
 func variantsOf(pred obj, file string) []string {
 	if pred.str("condition") != "minecraft:entity_properties" || pred.str("entity") != "this" {
 		fail("%s: merchant_predicate is not an entity_properties test of this", file)
@@ -233,8 +218,6 @@ func variantsOf(pred obj, file string) []string {
 	return out
 }
 
-// isWater is whether a cost's components are exactly minecraft:potion_contents
-// naming the water potion, the one predicate any trade uses.
 func isWater(o obj) bool {
 	components, ok := o.obj("components")
 	if !ok || len(components) != 1 {
@@ -244,8 +227,6 @@ func isWater(o obj) bool {
 	return ok && len(contents) == 1 && contents.strOr("potion", "") == "minecraft:water"
 }
 
-// tradeModifiers checks every field before using the shared loot generator.
-// Unknown shapes stop generation; explicitly unimplemented families skip the trade.
 func tradeModifiers(r *lootReader, list []any, file string) ([]string, bool) {
 	supported := true
 	var out []string
@@ -288,7 +269,6 @@ func tradeModifiers(r *lootReader, list []any, file string) ([]string, bool) {
 			fail("%s: unmodelled trade modifier fields %v", file, sortedKeys(f))
 		}
 	}
-	// Generate only after every modifier's shape has been checked.
 	if supported {
 		for _, v := range list {
 			out = append(out, r.function(asObj(v, file), file))

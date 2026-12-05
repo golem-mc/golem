@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// VersionInfo is version.json from the reference jar, not launcher metadata.
 type VersionInfo struct {
 	ID              string    `json:"id"`
 	Name            string    `json:"name"`
@@ -25,7 +24,6 @@ type VersionInfo struct {
 	} `json:"pack_version"`
 }
 
-// VersionInfo reads the selected client jar and refuses a different release.
 func (r Ref) VersionInfo() (VersionInfo, error) {
 	var v VersionInfo
 	jar, err := r.ClientJar()
@@ -51,10 +49,8 @@ func (r Ref) VersionInfo() (VersionInfo, error) {
 	return v, nil
 }
 
-// Packets is packets.json, keyed by state, direction and namespaced packet name.
 type Packets map[string]map[string]map[string]Entry
 
-// Packets reads the packet IDs of the reference server.
 func (r Ref) Packets() (Packets, error) {
 	var packets Packets
 	if err := r.readJSON(r.ReportPath("packets.json"), &packets); err != nil {
@@ -63,7 +59,6 @@ func (r Ref) Packets() (Packets, error) {
 	return packets, nil
 }
 
-// ID resolves a packet without treating a missing entry as packet zero.
 func (p Packets) ID(state, direction, name string) (int32, error) {
 	e, ok := p[state][direction][name]
 	if !ok || e.ProtocolID < 0 {

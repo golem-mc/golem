@@ -13,7 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// requestOrder acquires finished chunks in the dimension's default order.
 func requestOrder(d dimension, r chunkRange) []world.ChunkPos {
 	var out []world.ChunkPos
 	if d.Name == "the_nether" {
@@ -34,8 +33,6 @@ func requestOrder(d dimension, r chunkRange) []world.ChunkPos {
 	return out
 }
 
-// decorationOrder returns the recording as it is: it covers spawn, and replay
-// never decorates a chunk the recording lacks. Worker interleaving is kept.
 func decorationOrder(recorded [][2]int32) []world.ChunkPos {
 	var out []world.ChunkPos
 	for _, p := range recorded {
@@ -44,14 +41,8 @@ func decorationOrder(recorded [][2]int32) []world.ChunkPos {
 	return out
 }
 
-// parityOverworld keeps NewWorld from running the overworld spawn search,
-// which would decorate chunks before the recorded FEATURES order is replayed.
-// Embedding preserves the proto store and the generator's other interfaces.
 type parityOverworld struct{ *world.OverworldGenerator }
 
-// replayedLightWorld reads sky light as the SPAWN step sees it: from the
-// replayed column sources, not the finished world's relit light.
-// vanilla: ChunkStatusTasks.generateSpawn, Animal.isBrightEnoughToSpawn
 type replayedLightWorld struct {
 	*world.World
 	g *world.OverworldGenerator
@@ -61,16 +52,12 @@ func (w replayedLightWorld) SkyLightAt(x, y, z int32) uint8 {
 	return w.g.ReplayedSkyLight(w.BlockAt, x, y, z)
 }
 
-// structureMobFinalizer finalizes a structure mob in dim at the difficulty
-// OriginalMobs uses.
 func structureMobFinalizer(dim string) world.StructureMobFinalizer {
 	return func(tag nbt.Compound, biome registry.Biome, blackCat bool, rng levelgen.RandomSource) nbt.Compound {
 		return entity.FinalizeStructureTag(tag, dim, biome, blackCat, originalMobDifficulty(0, 0), rng)
 	}
 }
 
-// generateOurs generates the range with our generator in a throwaway world
-// directory, touching no network or existing world.
 func generateOurs(d dimension, seed int64, config cacheConfig, r chunkRange, recorded []recordedStep) (map[[2]int32]*chunkData, error) {
 	dir, err := os.MkdirTemp("", "worldgen-parity-")
 	if err != nil {
@@ -78,7 +65,6 @@ func generateOurs(d dimension, seed int64, config cacheConfig, r chunkRange, rec
 	}
 	defer os.RemoveAll(dir)
 
-	// The nether and the end hang off an overworld, which owns level.dat.
 	g := world.NewOverworldGeneratorFor(config.levelType(), seed)
 	if config.levelType() == "minecraft:flat" {
 		g = world.NewFlatOverworldGeneratorFor(seed, config.GeneratorSettings)
@@ -112,7 +98,6 @@ func generateOurs(d dimension, seed int64, config cacheConfig, r chunkRange, rec
 			}
 		}
 		for _, step := range publishedDuringFeatures(recorded) {
-			// A reload keeps the worldgen heightmaps, so it replays as nothing.
 			if step.Load {
 				continue
 			}
@@ -164,7 +149,6 @@ func generateOurs(d dimension, seed int64, config cacheConfig, r chunkRange, rec
 			}
 			cd.Entities = w.TakeGeneratedEntities(pos)
 			cd.EntitiesRecorded = true
-			// vanilla: FlatLevelSource.spawnOriginalMobs is empty
 			if d.Name == "the_nether" || d.Name == "overworld" && g.Flat() == nil {
 				for _, m := range entity.OriginalMobs(spawnWorld, seed, entity.ChunkPos{X: cx, Z: cz}, nextID, originalMobDifficulty) {
 					cd.Entities = append(cd.Entities, savedMob(m))
@@ -177,16 +161,12 @@ func generateOurs(d dimension, seed int64, config cacheConfig, r chunkRange, rec
 	return out, nil
 }
 
-// originalMobDifficulty is a new world's local difficulty: normal, at clock 0,
-// inhabited time 0 and a full moon.
 func originalMobDifficulty(float64, float64) rules.LocalDifficulty {
 	local := rules.NewLocalDifficulty(rules.DifficultyNormal, rules.EffectiveDifficulty(rules.DifficultyNormal, 0, 0, 1))
 	local.Moon = 1
 	return local
 }
 
-// savedMob is a mob's entity file compound: id, position and rotation, then
-// the mob's own keys.
 func savedMob(m *entity.Mob) nbt.Compound {
 	tag := nbt.Compound{
 		"id":       nbt.String(m.Type.Name()),

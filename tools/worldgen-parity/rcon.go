@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// rcon is a minimal Source RCON client: little-endian length, request ID and
-// type, then a NUL-terminated body and one more NUL.
 type rcon struct {
 	conn net.Conn
 	id   int32
@@ -38,7 +36,6 @@ func dialRcon(addr, password string) (*rcon, error) {
 	return r, nil
 }
 
-// Command runs one command and returns its output.
 func (r *rcon) Command(cmd string) (string, error) {
 	_, body, err := r.roundTrip(rconCommand, cmd)
 	return body, err
@@ -54,7 +51,6 @@ func (r *rcon) roundTrip(kind int32, body string) (int32, string, error) {
 	pkt = binary.LittleEndian.AppendUint32(pkt, uint32(kind))
 	pkt = append(pkt, body...)
 	pkt = append(pkt, 0, 0)
-	// Generating a chunk on a loaded machine can hold a command for a while.
 	if err := r.conn.SetDeadline(time.Now().Add(5 * time.Minute)); err != nil {
 		return 0, "", err
 	}

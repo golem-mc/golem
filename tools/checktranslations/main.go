@@ -1,18 +1,6 @@
-// Command checktranslations checks every translation key the server sends against
-// the vanilla client's own language file (loaded as vanilla.LoadClientLanguage
-// does):
+// Command checktranslations checks every translation key the server sends against the vanilla client's language file.
 //
 //	go run ./tools/checktranslations [-v] [client.jar]
-//
-// The server sends translation keys, not sentences. A key the client does not know
-// shows as the raw key, and one whose template wants more arguments than the
-// server sends shows as the raw template; both have been seen in a real client.
-//
-// Keys are read from internal/server/**/*.go (not the tests) with go/parser. Keys built by
-// concatenation are followed where they can be: a suffix from a named string list
-// is tried for every entry, a computed suffix is resolved as far as its prefix, and
-// what cannot be resolved is reported, not guessed. -v also prints every key with
-// its template and the number of arguments the template wants.
 package main
 
 import (
@@ -71,26 +59,11 @@ func run(args []string, root string, stdout, stderr io.Writer) int {
 }
 
 var (
-	// templatePlaceholder is the template reader itself,
-	// TranslatableContents.decomposeTemplate: a %s takes the next argument in
-	// line, a %N$s takes the Nth, %% is a percent, and anything else is a
-	// format the client refuses, showing the raw template.
 	templatePlaceholder = regexp.MustCompile(`%(?:(\d+)\$)?([A-Za-z%]|$)`)
-	// keyShape is what a translation key looks like: dot-joined words, in the
-	// shape every key the client's language files carry has. The case is left
-	// to each word, since keys name things (death.attack.outOfWorld,
-	// gameMode.changed) whose spelling carries capitals.
-	keyShape = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$`)
-	// prefixShape is what the literal half of a concatenation looks like: the
-	// same shape with the last word still to come, which is what a prefix such
-	// as "gameMode." is.
-	prefixShape = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*\.$`)
+	keyShape            = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$`)
+	prefixShape         = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*\.$`)
 )
 
-// keyNamespaces are the namespaces translation keys start with, the ones the
-// messages this server sends come from. A dotted literal outside these is not
-// a key the client would look up (a file name such as ops.json is not), so it
-// is not a candidate. The language file's own namespaces are added to them.
 var keyNamespaces = []string{
 	"commands", "command", "argument", "arguments", "death", "multiplayer",
 	"chat", "permissions", "gameMode", "parsing", "block", "item",
@@ -101,26 +74,19 @@ var keyNamespaces = []string{
 	"spawn", "instrument", "jukebox", "trim_pattern", "trim_material",
 }
 
-// notKeys are dotted literals in a key namespace that are not keys: file and flag
-// names, and a key the server names only because a datafixer matches on a legacy
-// spelling the client no longer has.
 var notKeys = map[string]bool{
 	"pack.mcmeta":                true,
 	"test.parallel":              true,
-	"filled_map.buried_treasure": true, // vanilla: UnfilledBuriedTreasureMapFix
-	"item.minecraft.unknown":     true, // no vanilla key: the client shows it raw
+	"filled_map.buried_treasure": true,
+	"item.minecraft.unknown":     true,
 }
 
-// argumentCount counts the arguments a template wants: each %s takes the next and
-// each %N$s the Nth, and the count is the furthest either reaches (a template that
-// skips one still wants the ones past it). The second result says whether an
-// unsupported specifier was found, which makes the client show the raw template.
 func argumentCount(template string) (needed int, unsupported bool) {
 	sequential := 0
 	for _, m := range templatePlaceholder.FindAllStringSubmatch(template, -1) {
 		position, kind := m[1], m[2]
 		if kind == "%" {
-			continue // %% prints one percent and takes nothing
+			continue
 		}
 		if kind != "s" {
 			unsupported = true
@@ -138,16 +104,13 @@ func argumentCount(template string) (needed int, unsupported bool) {
 	return needed, unsupported
 }
 
-// operand is one term of a concatenation: the literal it is, or the identifier
-// the expression begins with.
 type operand struct {
 	value   string
 	literal bool
-	name    string // the leftmost identifier of a dynamic operand
-	text    string // the source it is written with
+	name    string
+	text    string
 }
 
-// concat is a chain of + whose operands include a string literal.
 type concat struct {
 	path     string
 	line     int
@@ -160,11 +123,7 @@ type literal struct {
 	value string
 }
 
-// scan is what the files hold: every string literal, every concatenation, and
-// the []string lists dynamic operands can name.
 type scan struct {
-	// parts are the literals of a concatenation with a dynamic operand: a
-	// fragment of a key, completed by the other operands.
 	parts    map[*ast.BasicLit]bool
 	literals []literal
 	concats  []concat
@@ -201,8 +160,6 @@ func stringValue(e ast.Expr) (string, bool) {
 	return v, err == nil
 }
 
-// flattenAdd lists the operands of a chain of +, left to right, and the
-// position of the first +.
 func flattenAdd(e ast.Expr) (operands []ast.Expr, firstPlus token.Pos) {
 	if b, ok := e.(*ast.BinaryExpr); ok && b.Op == token.ADD {
 		left, plus := flattenAdd(b.X)
@@ -214,8 +171,6 @@ func flattenAdd(e ast.Expr) (operands []ast.Expr, firstPlus token.Pos) {
 	return []ast.Expr{e}, token.NoPos
 }
 
-// stringList reads the string literals of a []string{...}, those inside
-// nested braces left out.
 func stringList(lit *ast.CompositeLit) []string {
 	var out []string
 	ast.Inspect(lit, func(n ast.Node) bool {
@@ -245,7 +200,6 @@ func isStringSlice(t ast.Expr) bool {
 }
 
 func (s *scan) file(path string, f *ast.File, fset *token.FileSet) {
-	// A concatenation is a chain of +, taken whole from its outermost node.
 	inChain := map[ast.Expr]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch x := n.(type) {
@@ -273,7 +227,6 @@ func (s *scan) file(path string, f *ast.File, fset *token.FileSet) {
 					}
 				}
 			}
-			// Mark the chain's own nodes, so each is read once from its top.
 			for e := ast.Expr(x); ; {
 				b, ok := e.(*ast.BinaryExpr)
 				if !ok || b.Op != token.ADD {
@@ -388,7 +341,6 @@ func check(lang map[string]string, serverDir string, verbose bool, stdout, stder
 			continue
 		}
 		if _, ok := lang[l.value]; !ok && hasPrefixKey(lang, l.value+".") {
-			// A key stem the code completes with a suffix it passes on.
 			unresolved = append(unresolved, problem{l.path, l.line, l.value + " completed by its caller"})
 			continue
 		}
@@ -404,9 +356,6 @@ func check(lang map[string]string, serverDir string, verbose bool, stdout, stder
 				dynamics = append(dynamics, o)
 			}
 		}
-		// Only a sum whose literal parts spell the front of a key is one that
-		// builds a key; anything else is the ordinary string arithmetic a Go
-		// file is full of.
 		var prefixes, rest []string
 		for _, v := range literals {
 			if prefixShape.MatchString(v) {
@@ -420,7 +369,7 @@ func check(lang map[string]string, serverDir string, verbose bool, stdout, stder
 		}
 		prefix := strings.Join(prefixes, "")
 		if !namespaces[strings.SplitN(prefix, ".", 2)[0]] {
-			continue // not a key's namespace (a slot name such as hotbar.)
+			continue
 		}
 		switch {
 		case len(dynamics) == 0:

@@ -7,18 +7,11 @@ import (
 	"strings"
 )
 
-// stageCategory attributes a block to the generation stage that places it,
-// so that the wrong blocks of the whole range can be ranked by stage. The
-// split is by block, not by an intermediate vanilla chunk status: a block
-// of one kind that two stages can both place (stone from the noise and from
-// an ore blob) lands in the category of the usual one.
 type stageCategory struct {
-	Name string
-	// Stage is the pipeline step the blocks belong to.
+	Name  string
 	Stage string
 }
 
-// stageCategories lists the categories in the order the report prints them.
 var stageCategories = []stageCategory{
 	{"air", "terrain shape (noise, aquifers, carvers)"},
 	{"stone", "terrain shape (noise, aquifers, carvers)"},
@@ -45,7 +38,6 @@ var categoryIndex = func() map[string]int {
 	return m
 }()
 
-// categoryOf sorts a block name into a stageCategories entry.
 func categoryOf(name string) string {
 	name = strip(name)
 	switch name {
@@ -113,7 +105,6 @@ func isPlant(name string) bool {
 	return strings.HasPrefix(name, "potted_")
 }
 
-// categoryCache is categoryOf memoized over every state ID.
 var categoryCache = func() []uint8 {
 	out := make([]uint8, 1<<16)
 	for i := range out {
@@ -122,22 +113,16 @@ var categoryCache = func() []uint8 {
 	return out
 }()
 
-// stageStat counts one category over the range.
 type stageStat struct {
 	Category string `json:"category"`
 	Stage    string `json:"stage"`
-	// Vanilla and Ours are the blocks of the category on each side; Both is
-	// those at the same position with the same state.
-	Vanilla int `json:"vanilla"`
-	Ours    int `json:"ours"`
-	Both    int `json:"both"`
+	Vanilla  int    `json:"vanilla"`
+	Ours     int    `json:"ours"`
+	Both     int    `json:"both"`
 }
 
-// Wrong is the blocks of the category that are in the wrong place or absent
-// on one side: each is counted once, on the side that has it.
 func (s stageStat) Wrong() int { return s.Vanilla + s.Ours - 2*s.Both }
 
-// biomeStat is one biome over the range, in 4x4x4 cells.
 type biomeStat struct {
 	Biome   string `json:"biome"`
 	Vanilla int    `json:"vanilla"`
@@ -145,25 +130,15 @@ type biomeStat struct {
 	Both    int    `json:"both"`
 }
 
-// stageReport is the per-stage breakdown of one comparison.
 type stageReport struct {
-	Stages []stageStat `json:"stages"`
-	Biomes []biomeStat `json:"biomes"`
-	// Structures counts the vanilla structure starts in the range by type,
-	// and OurStructures ours.
-	Structures    map[string]int `json:"structures"`
-	OurStructures map[string]int `json:"our_structures"`
-	// SurfaceBlocks counts, over columns whose highest solid block is the
-	// same Y on both sides, how often that block is the same.
-	SurfaceBlocks ratio `json:"surface_blocks"`
-	// Underground counts the air blocks between each column's own surface
-	// and 8 blocks below it, to tell a caved hillside from open air: the
-	// vanilla count of air below the surface is the volume noise caves and
-	// carvers have to reproduce.
-	UndergroundAir statCount `json:"underground_air"`
+	Stages         []stageStat    `json:"stages"`
+	Biomes         []biomeStat    `json:"biomes"`
+	Structures     map[string]int `json:"structures"`
+	OurStructures  map[string]int `json:"our_structures"`
+	SurfaceBlocks  ratio          `json:"surface_blocks"`
+	UndergroundAir statCount      `json:"underground_air"`
 }
 
-// statCount is a Vanilla/Ours/Both triple.
 type statCount struct {
 	Vanilla int `json:"vanilla"`
 	Ours    int `json:"ours"`
@@ -236,8 +211,6 @@ func stageReportOf(d dimension, vanilla, ours map[[2]int32]*chunkData) *stageRep
 	return rep
 }
 
-// underground counts the air in the column below the column's own surface
-// (so open sky never counts), down to the dimension's floor.
 func (rep *stageReport) underground(d dimension, v, o *chunkData, x, z, vy, oy int) {
 	for y := d.MinY; y < d.MinY+d.Height; y++ {
 		vAir := y < vy && classCache[v.Blocks[v.index(x, y, z)]] == classAir
@@ -254,7 +227,6 @@ func (rep *stageReport) underground(d dimension, v, o *chunkData, x, z, vy, oy i
 	}
 }
 
-// writeText prints the per-stage breakdown.
 func (rep *stageReport) writeText(w io.Writer, top int) {
 	fmt.Fprintf(w, "\nper stage (blocks; wrong = missing from ours + extra in ours):\n")
 	fmt.Fprintf(w, "  %-20s %-40s %12s %12s %12s %12s\n", "category", "stage", "vanilla", "ours", "same", "wrong")
@@ -296,7 +268,6 @@ func (rep *stageReport) writeText(w io.Writer, top int) {
 	}
 }
 
-// writeText prints the block entity counts and the commonest differing keys.
 func (rep blockEntityReport) writeText(w io.Writer, top int) {
 	fmt.Fprintf(w, "\nblock entities (vanilla / ours / same id / identical): %d / %d / %d / %d\n", rep.Vanilla, rep.Ours, rep.SameID, rep.Identical)
 	for i, p := range rep.Pairs {
@@ -307,7 +278,6 @@ func (rep blockEntityReport) writeText(w io.Writer, top int) {
 	}
 }
 
-// writeText prints the entity counts and the commonest differing keys.
 func (rep entityReport) writeText(w io.Writer, top int) {
 	if !rep.Recorded {
 		fmt.Fprintln(w, "\nentities: not recorded (rerun with -record-entities)")

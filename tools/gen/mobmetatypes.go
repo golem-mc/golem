@@ -12,7 +12,6 @@ import (
 	"strings"
 )
 
-// validateMetaSourceTypes resolves storage using syntax only, without importing entity.
 func validateMetaSourceTypes(root string, groups []metaGroup) error {
 	types := map[string]ast.Expr{}
 	methods := map[string]map[string]ast.Expr{}

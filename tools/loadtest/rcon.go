@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// rcon is a remote-console client: both servers run its commands as the
-// server console.
 type rcon struct {
 	mu   sync.Mutex
 	conn net.Conn
@@ -77,7 +75,6 @@ func (c *rcon) read() (int32, string, error) {
 	return int32(binary.LittleEndian.Uint32(head[4:])), string(body[:len(body)-2]), nil
 }
 
-// Run runs one command and returns the console's reply.
 func (c *rcon) Run(command string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -88,7 +85,6 @@ func (c *rcon) Run(command string) (string, error) {
 	return body, err
 }
 
-// MustRun runs commands and panics on a broken connection.
 func (c *rcon) MustRun(commands ...string) {
 	for _, cmd := range commands {
 		if _, err := c.Run(cmd); err != nil {

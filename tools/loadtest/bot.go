@@ -15,7 +15,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// countingConn counts the bytes read off the wire, before decompression.
 type countingConn struct {
 	net.Conn
 	read *atomic.Int64
@@ -27,53 +26,42 @@ func (c countingConn) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// behaviour is what a bot does each client tick, once the server has placed it.
 type behaviour interface {
-	// step returns the position to report this tick, and whether it moved.
 	step(b *bot, tick int) (x, y, z float64, yaw float32, onGround, moved bool)
 }
 
-// observer is a behaviour that also sees every play packet, on the bot's
-// reading goroutine.
 type observer interface {
 	observe(b *bot, id int32, data []byte)
 }
 
-// bot is one offline-mode client in the play state.
 type bot struct {
 	name     string
 	conn     *protocol.Conn
 	raw      net.Conn
-	port     uint16 // the server's, for the handshake
+	port     uint16
 	bytesIn  atomic.Int64
 	packets  atomic.Int64
 	viewAsk  int8
 	behave   behaviour
-	onSample func(sample []int64) // debug samples, the observer's only
-	idCounts map[int32]int        // packets by ID, when set (the observer's)
-	trace    bool                 // LOADTEST_TRACE names this bot: log its world packets
+	onSample func(sample []int64)
+	idCounts map[int32]int
+	trace    bool
 
-	// tickMu keeps a teleport's confirm from landing between a tick's step
-	// and the move it sends, which would report the old position after it.
 	tickMu sync.Mutex
 
-	mu        sync.Mutex
-	placed    bool // the first Synchronize Player Position has been confirmed
-	x, y, z   float64
-	yaw       float32
-	chunks    map[[2]int32]bool // loaded on the client
-	chunkLog  []chunkArrival    // arrivals since the last mark
-	markTime  time.Time
-	markAfter bool // a teleport after mark() resets markTime to its arrival
-	chunksIn  atomic.Int64
-	dead      atomic.Bool
-	// latency is the server's keep-alive round trip for this bot, as the tab
-	// list reports it (every 600 ticks on both servers); pings are the round
-	// trips of the bot's own ping_request, answered behind every packet
-	// already queued for it, once a second.
+	mu             sync.Mutex
+	placed         bool
+	x, y, z        float64
+	yaw            float32
+	chunks         map[[2]int32]bool
+	chunkLog       []chunkArrival
+	markTime       time.Time
+	markAfter      bool
+	chunksIn       atomic.Int64
+	dead           atomic.Bool
 	latency, pings []timedSample
 	joinedAt       time.Time
-	lostAt         atomic.Int64 // unix nanoseconds the connection failed, 0 while it plays
+	lostAt         atomic.Int64
 
 	err  atomic.Pointer[error]
 	done chan struct{}
@@ -81,10 +69,9 @@ type bot struct {
 
 type timedSample struct {
 	at time.Time
-	v  float64 // milliseconds
+	v  float64
 }
 
-// samplesIn returns the values of samples taken from start to end.
 func samplesIn(samples []timedSample, start, end time.Time) []float64 {
 	var v []float64
 	for _, s := range samples {
@@ -96,11 +83,10 @@ func samplesIn(samples []timedSample, start, end time.Time) []float64 {
 }
 
 type chunkArrival struct {
-	at   time.Duration // since markTime
+	at   time.Duration
 	x, z int32
 }
 
-// dialBot connects, logs in and configures; the play loop starts with run.
 func dialBot(addr, name string, viewAsk int8, behave behaviour) (*bot, error) {
 	_, ps, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -147,7 +133,6 @@ func (b *bot) fail(err error) {
 	b.raw.Close()
 }
 
-// Err is why the bot stopped, nil while it plays.
 func (b *bot) Err() error {
 	if p := b.err.Load(); p != nil {
 		return *p
@@ -185,8 +170,6 @@ func (b *bot) login() error {
 	}
 }
 
-// configure answers the configuration phase in whatever order the server
-// sends it, the way tools/probe does.
 func (b *bot) configure() error {
 	for {
 		id, data, err := b.conn.ReadPacket()
@@ -210,13 +193,13 @@ func (b *bot) configure() error {
 			b.send(protocol.IDClientInformation, func(w *protocol.Buffer) {
 				w.PutString("en_us")
 				w.PutI8(b.viewAsk)
-				w.PutVarInt(0)   // chat mode
-				w.PutBool(true)  // chat colors
-				w.PutU8(0x7F)    // skin parts
-				w.PutVarInt(1)   // main hand
-				w.PutBool(false) // text filtering
-				w.PutBool(true)  // listed
-				w.PutVarInt(0)   // particles
+				w.PutVarInt(0)
+				w.PutBool(true)
+				w.PutU8(0x7F)
+				w.PutVarInt(1)
+				w.PutBool(false)
+				w.PutBool(true)
+				w.PutVarInt(0)
 			})
 		case protocol.IDConfigKeepAlive:
 			if err := b.conn.WritePacket(protocol.IDConfigKeepAliveIn, data); err != nil {
@@ -237,8 +220,6 @@ func (b *bot) configure() error {
 	}
 }
 
-// run reads the play state until the connection closes, and ticks the
-// behaviour at 20 Hz.
 func (b *bot) run() {
 	b.mu.Lock()
 	b.joinedAt = time.Now()
@@ -281,7 +262,6 @@ func (b *bot) run() {
 		case protocol.IDPlaySyncPosition:
 			b.teleported(data)
 		case protocol.IDPlayChunkBatchFinished:
-			// The most a server takes: the bot never holds the stream back.
 			b.send(protocol.IDPlayChunkBatchReceived, func(w *protocol.Buffer) { w.PutF32(64) })
 		case protocol.IDPlayChunkData:
 			r := protocol.NewReader(data)
@@ -325,9 +305,8 @@ func (b *bot) run() {
 	}
 }
 
-// playerInfo records the bot's own latency from a latency-only update.
 func (b *bot) playerInfo(data []byte) {
-	const updateLatency = 0x10 // the actions bit set of only UPDATE_LATENCY
+	const updateLatency = 0x10
 	r := protocol.NewReader(data)
 	if r.ReadU8() != updateLatency {
 		return
@@ -345,7 +324,6 @@ func (b *bot) playerInfo(data []byte) {
 	}
 }
 
-// pingLoop sends a ping_request carrying the send time once a second.
 func (b *bot) pingLoop() {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
@@ -392,7 +370,6 @@ func (b *bot) teleported(data []byte) {
 	flags := r.ReadI32()
 	b.tickMu.Lock()
 	defer b.tickMu.Unlock()
-	// Runs after b.mu is released and sends the resolved position.
 	defer b.send(protocol.IDPlayConfirmTeleport, func(w *protocol.Buffer) {
 		w.PutVarInt(tid)
 		w.PutF64(x)
@@ -474,7 +451,6 @@ func (b *bot) tickLoop() {
 	}
 }
 
-// waitPlaced waits for the server to have put the bot in the world.
 func (b *bot) waitPlaced(timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
@@ -492,7 +468,6 @@ func (b *bot) waitPlaced(timeout time.Duration) error {
 	return fmt.Errorf("%s not placed within %s", b.name, timeout)
 }
 
-// waitChunks waits until the client holds n chunks.
 func (b *bot) waitChunks(n int, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
@@ -500,7 +475,7 @@ func (b *bot) waitChunks(n int, timeout time.Duration) error {
 		have := len(b.chunks)
 		b.mu.Unlock()
 		if have >= n {
-			time.Sleep(2 * time.Second) // let the last ones finish loading server-side
+			time.Sleep(2 * time.Second)
 			return nil
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -508,7 +483,6 @@ func (b *bot) waitChunks(n int, timeout time.Duration) error {
 	return fmt.Errorf("%s: fewer than %d chunks within %s", b.name, n, timeout)
 }
 
-// pos is where the bot's body is.
 func (b *bot) pos() (x, y, z float64, yaw float32) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -521,7 +495,6 @@ func (b *bot) setPos(x, y, z float64, yaw float32) {
 	b.mu.Unlock()
 }
 
-// markOnTeleport starts a new chunk log at the next teleport's arrival.
 func (b *bot) markOnTeleport() {
 	b.mu.Lock()
 	b.markAfter = true
@@ -530,15 +503,12 @@ func (b *bot) markOnTeleport() {
 	b.mu.Unlock()
 }
 
-// arrivals returns the chunk log since the mark and the chunk the bot stands in.
 func (b *bot) arrivals() ([]chunkArrival, int32, int32) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return append([]chunkArrival(nil), b.chunkLog...), int32(math.Floor(b.x / 16)), int32(math.Floor(b.z / 16))
 }
 
-// viewCount counts the distinct chunks logged since the mark within radius
-// (Chebyshev) of the bot.
 func (b *bot) viewCount(radius int32) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -552,8 +522,6 @@ func (b *bot) viewCount(radius int32) int {
 	return len(seen)
 }
 
-// missingNear counts the chunks within radius (Chebyshev) of the bot that
-// the client does not hold.
 func (b *bot) missingNear(radius int32) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -571,7 +539,6 @@ func (b *bot) missingNear(radius int32) int {
 
 func (b *bot) close() { b.raw.Close() }
 
-// idle stands still.
 type idle struct{}
 
 func (idle) step(b *bot, _ int) (float64, float64, float64, float32, bool, bool) {
@@ -579,10 +546,8 @@ func (idle) step(b *bot, _ int) (float64, float64, float64, float32, bool, bool)
 	return x, y, z, yaw, true, false
 }
 
-// walker wanders between random points within radius of the origin, on
-// flat ground at the height the server placed it.
 type walker struct {
-	radius, speed float64 // blocks, blocks per tick
+	radius, speed float64
 	rng           *rand.Rand
 	tx, tz        float64
 	has           bool
@@ -604,7 +569,6 @@ func (w *walker) step(b *bot, _ int) (float64, float64, float64, float32, bool, 
 	return x, y, z, yaw, true, true
 }
 
-// flyer flies in a straight line along its heading once moving is set.
 type flyer struct {
 	dx, dz, speed float64
 	moving        atomic.Bool

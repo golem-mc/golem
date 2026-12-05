@@ -13,13 +13,10 @@ import (
 //go:embed catalog.json
 var embeddedCatalog []byte
 
-// catalogURL is where the current catalog is fetched from, so plugins added
-// later show up without a launcher release.
 var catalogURL = "https://raw.githubusercontent.com/golem-mc/golem/main/launcher/catalog.json"
 
 const catalogTimeout = 3 * time.Second
 
-// catalog lists the plugins plugin add offers.
 type catalog struct {
 	Plugins []catalogPlugin `json:"plugins"`
 }
@@ -29,7 +26,7 @@ type catalogPlugin struct {
 	Description string          `json:"description"`
 	Path        string          `json:"path"`
 	Modules     []catalogModule `json:"modules,omitempty"`
-	Requires    []string        `json:"requires,omitempty"` // paths installed with it
+	Requires    []string        `json:"requires,omitempty"`
 }
 
 type catalogModule struct {
@@ -37,8 +34,6 @@ type catalogModule struct {
 	Description string `json:"description"`
 }
 
-// parseCatalog decodes a catalog and checks that every requirement names a
-// catalog path.
 func parseCatalog(data []byte) (catalog, error) {
 	var c catalog
 	if err := json.Unmarshal(data, &c); err != nil {
@@ -64,8 +59,6 @@ func parseCatalog(data []byte) (catalog, error) {
 	return c, nil
 }
 
-// loadCatalog fetches the current catalog, and answers the embedded copy
-// when that fails for any reason.
 func loadCatalog(ctx context.Context) catalog {
 	if c, err := fetchCatalog(ctx, catalogURL); err == nil {
 		return c

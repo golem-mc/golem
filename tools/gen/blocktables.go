@@ -1,12 +1,5 @@
 package main
 
-// Block types whose class extends FallingBlock or schedules its own tick to hand
-// the block to a FallingBlockEntity: the gravity blocks. Checked against the
-// server jar: SandBlock, ColoredFallingBlock, ConcretePowderBlock, AnvilBlock and
-// DragonEggBlock extend FallingBlock; BrushableBlock implements Fallable and falls
-// on the same isFree test; ScaffoldingBlock falls a column's bottom once its
-// distance runs out of support, the closest match for the engine's "nothing below
-// holds it" trigger.
 var fallingTypes = map[string]bool{
 	"minecraft:sand":            true,
 	"minecraft:colored_falling": true,
@@ -17,31 +10,16 @@ var fallingTypes = map[string]bool{
 	"minecraft:scaffolding":     true,
 }
 
-// Block types whose definition carries the block their kind turns into in
-// water: the concrete powders, whose ConcretePowderBlock holds the concrete
-// of the same colour the field names. The falling entity reads the pair off
-// this table rather than off a name suffix, so a block whose powder and
-// concrete spellings ever drift apart stays right.
 var solidifyTypes = map[string]bool{
 	"minecraft:concrete_powder": true,
 }
 
-// Block types whose class extends IronBarsBlock: iron bars, glass panes, stained
-// glass panes and copper bars. They share the cross-collision properties and
-// IronBarsBlock.attachsTo (connects to other IronBarsBlocks, walls and sturdy
-// faces, not fences). Waxed copper bars use iron_bars, not weathering_copper_bar:
-// waxing stops weathering, so the behaviour class swaps.
 var barsTypes = map[string]bool{
 	"minecraft:iron_bars":             true,
 	"minecraft:stained_glass_pane":    true,
 	"minecraft:weathering_copper_bar": true,
 }
 
-// The level events a falling block's landing plays, by definition type
-// (AnvilBlock.onLand 1031, AnvilBlock.onBrokenAfterFall 1029,
-// BrushableBlock.onBrokenAfterFall 2001, the speleothems' 1045 and 1052), read off
-// the server jar. Every other gravity block lands silently on the server: the
-// thud is the client's, on the block update.
 var fallingLandEvents = map[string]int{
 	"minecraft:anvil": 1031,
 }
@@ -53,15 +31,12 @@ var fallingBrokenEvents = map[string]int{
 	"minecraft:sulfur_spike":      1052,
 }
 
-// blockGroup is one of the class families the block rules key on: the types and
-// names it takes in, and the names it leaves out.
 type blockGroupSpec struct {
 	name              string
 	types             []string
 	members, excludes []string
 }
 
-// blockGroups lists the families in the order their flags are written.
 var blockGroupSpecs = []blockGroupSpec{
 	{"Door", []string{"minecraft:door", "minecraft:weathering_copper_door"}, []string{}, []string{}},
 	{"Trapdoor", []string{"minecraft:trapdoor", "minecraft:weathering_copper_trapdoor"}, []string{}, []string{}},

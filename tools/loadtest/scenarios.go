@@ -21,9 +21,8 @@ type scenario struct {
 const (
 	normal = "minecraft:normal"
 	flat   = "minecraft:flat"
-	// ground is the flat world's floor, where a body standing on it is.
 	ground = -60
-	walk   = 4.317 / 20 // blocks per tick
+	walk   = 4.317 / 20
 )
 
 var scenarios = map[string]scenario{
@@ -53,8 +52,6 @@ var scenarios = map[string]scenario{
 	"tnt-huge":            {flat, tntHuge},
 }
 
-// setup runs build commands and logs their replies, so a command one server
-// does not know shows up in setup.log.
 func (e *env) setup(commands ...string) {
 	f, _ := os.OpenFile(filepath.Join(e.o.out, "setup.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	defer f.Close()
@@ -67,10 +64,6 @@ func (e *env) setup(commands ...string) {
 	}
 }
 
-// flatStart joins the creative observer above the origin, waits for the
-// chunks around it (nothing stays loaded without a player), and sets the
-// rules every flat scenario shares: no natural spawns, a fixed time of day
-// and clear weather.
 func (e *env) flatStart(daytime string, observerY float64) error {
 	if err := e.joinObserver("creative", 0.5, observerY, 0.5); err != nil {
 		return err
@@ -94,12 +87,8 @@ func idleScenario(e *env) error {
 	return nil
 }
 
-// viewFull is the chunk count a bot's view of 10 is taken as filled at:
-// vanilla's round view holds fewer than the 441 of the square.
 const viewFull = 300
 
-// place teleports every bot to its own spot on a circle of radius r at
-// y=200, and returns once the chunk streams have gone quiet or after limit.
 func (e *env) place(bots []*bot, r float64, limit time.Duration) time.Duration {
 	for _, b := range bots {
 		b.markOnTeleport()
@@ -109,10 +98,6 @@ func (e *env) place(bots []*bot, r float64, limit time.Duration) time.Duration {
 		a := 2 * math.Pi * float64(i) / float64(len(bots))
 		e.cmd(fmt.Sprintf("tp %s %.1f 200 %.1f", b.name, r*math.Cos(a)+0.5, r*math.Sin(a)+0.5))
 	}
-	// Done once every bot holds most of its view and nothing arrived for 5 s;
-	// a server that blocks its loop on a teleport, or works off generation
-	// a previous round left queued, goes quiet long before that, so quiet
-	// alone ends the round only after two minutes.
 	last, lastCount := time.Now(), int64(-1)
 	for time.Since(start) < limit {
 		time.Sleep(time.Second)
@@ -136,9 +121,6 @@ type botViewTime struct {
 	Seconds *float64 `json:"seconds"`
 }
 
-// viewTimes summarises how long each bot took to fill its view after its
-// last teleport. Milestones use the full square at the configured view
-// distance and include only bots that reached that milestone.
 func (e *env) viewTimes(bots []*bot) map[string]any {
 	var first, t50, t90, t100, finals []float64
 	byBot := make([]botViewTime, len(bots))
@@ -211,12 +193,9 @@ func chunksTP(n int) func(*env) error {
 		}
 		e.setup("gamemode creative @a")
 		time.Sleep(10 * time.Second)
-		// A first round into fresh terrain warms the JIT and the generator.
 		took := e.place(bots, 3000, 2*time.Minute)
 		e.sum.Extra["warm"] = e.viewTimes(bots)
 		e.sum.Extra["warm_round_s"] = took.Seconds()
-		// Generation the warm round left queued would otherwise run into the
-		// measured one.
 		e.sum.Extra["settle_s"] = e.waitIdle(1.5, 4*time.Minute).Seconds()
 		var mainTook time.Duration
 		var done sync.WaitGroup
@@ -294,7 +273,6 @@ func players(n int) func(*env) error {
 	}
 }
 
-// pen walls in the 61x61 floor around the origin with glass three high.
 func (e *env) pen() {
 	e.setup(fmt.Sprintf("fill -31 %d -31 31 %d 31 glass hollow", ground, ground+2),
 		fmt.Sprintf("fill -30 %d -30 30 %d 30 air", ground, ground+2))
@@ -348,9 +326,6 @@ func items(n int) func(*env) error {
 	}
 }
 
-// redstoneClocks builds 512 observer pair clocks, each driving a piston on
-// both sides: a row is piston, observer facing east, observer facing west,
-// piston, along x; 64 rows along z in 8 groups.
 func redstoneClocks(e *env) error {
 	if err := e.flatStart("6000", ground+10); err != nil {
 		return err
@@ -364,8 +339,6 @@ func redstoneClocks(e *env) error {
 			fmt.Sprintf("fill %d %d -32 %d %d 31 observer[facing=east]", x+1, ground, x+1, ground),
 		)
 	}
-	// The west-facing column last: placing it is the change the east-facing
-	// observers see, which starts each clock.
 	for g := range 8 {
 		x := -20 + 5*g
 		cmds = append(cmds, fmt.Sprintf("fill %d %d -32 %d %d 31 observer[facing=west]", x+2, ground, x+2, ground))
@@ -376,8 +349,6 @@ func redstoneClocks(e *env) error {
 	return nil
 }
 
-// hoppers builds 2048 rings of four hoppers, each hopper holding a stack
-// that the ring passes round for ever: 8192 hoppers in a 128x64 field.
 func hoppers(e *env) error {
 	if err := e.flatStart("6000", ground+10); err != nil {
 		return err
@@ -407,9 +378,6 @@ func hoppers(e *env) error {
 	return nil
 }
 
-// fluidField raises a stone platform at y=-50 over x0..x0+w-1, z -64..63
-// and sets water sources on its north half and lava on its south half,
-// every 8 blocks; the fluids spread over it and pour off its edges.
 func fluidField(x0, w int) []string {
 	cmds := []string{
 		fmt.Sprintf("fill %d -50 -64 %d -50 -1 stone", x0, x0+w-1),
@@ -431,7 +399,6 @@ func fluids(e *env) error {
 	if err := e.flatStart("6000", -40); err != nil {
 		return err
 	}
-	// A smaller field to the east first, so the measured one meets warm code.
 	e.setup(fluidField(96, 32)...)
 	time.Sleep(e.o.warmup)
 	main := fluidField(-64, 128)
@@ -444,21 +411,16 @@ func tnt(e *env) error {
 	return tntCube(e, 16, 16)
 }
 
-// tntHuge lights a 35x35x35 cube, some 43000 primed TNT.
 func tntHuge(e *env) error {
 	return tntCube(e, 35, 35)
 }
 
-// tntCube lights a cube of TNT, side wide and tall high at most, and counts
-// the primed bodies while it burns.
 func tntCube(e *env, side, high int) error {
 	if err := e.flatStart("6000", ground+10); err != nil {
 		return err
 	}
-	// A 6x6x6 warm-up block, 60 blocks away from the measured one.
 	e.setup(fmt.Sprintf("fill 60 %d 60 65 %d 65 tnt", ground, ground+5), fmt.Sprintf("setblock 66 %d 60 redstone_block", ground))
 	time.Sleep(e.o.warmup)
-	// /fill takes at most 32768 blocks, so the cube goes up a layer at a time.
 	for y := ground; y < ground+high; y++ {
 		e.setup(fmt.Sprintf("fill -8 %d 24 %d %d %d tnt", y, -8+side-1, y, 24+side-1))
 	}
@@ -484,7 +446,6 @@ func tntCube(e *env, side, high int) error {
 	return nil
 }
 
-// chatPlayers relays 50 unsigned lines a second to 50 recipients with no plugins.
 func chatPlayers(e *env) error {
 	if err := e.flatStart("6000", ground+10); err != nil {
 		return err
@@ -516,7 +477,6 @@ func (*chatSpeaker) step(b *bot, tick int) (float64, float64, float64, float32, 
 	return b.x, b.y, b.z, b.yaw, true, false
 }
 
-// connectionPacketsPlayers exercises common-packet hook gates without plugins.
 func connectionPacketsPlayers(e *env) error {
 	if err := e.flatStart("6000", ground+10); err != nil {
 		return err
@@ -525,9 +485,8 @@ func connectionPacketsPlayers(e *env) error {
 		return err
 	}
 	time.Sleep(e.o.warmup)
-	// Startup spawns and random block work otherwise vary between comparison runs.
 	e.setup("gamerule random_tick_speed 0", "kill @e[type=!minecraft:player]", "kill @e[type=!minecraft:player]")
-	time.Sleep(time.Second) // let killed bodies and their drops leave the trackers
+	time.Sleep(time.Second)
 	e.measure("main", e.o.measure, measureOpts{profile: true})
 	return nil
 }

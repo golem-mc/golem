@@ -14,8 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// blockClass is the coarse kind of a block that the terrain-shape stage
-// decides before surface rules and features dress it.
 type blockClass uint8
 
 const (
@@ -24,9 +22,6 @@ const (
 	classSolid
 )
 
-// classOf sorts a state into air, fluid or solid. Waterlogged blocks and the
-// always-submerged plants count as fluid, since the shape stage put water
-// there and a feature only decorated it.
 func classOf(state uint16) blockClass {
 	switch blockName(state) {
 	case "minecraft:air", "minecraft:cave_air", "minecraft:void_air":
@@ -41,8 +36,6 @@ func classOf(state uint16) blockClass {
 	return classSolid
 }
 
-// classCache memoizes classOf over every state ID; the comparison calls it
-// for every block of every chunk on both sides.
 var classCache = func() []blockClass {
 	out := make([]blockClass, 1<<16)
 	for i := range out {
@@ -51,7 +44,6 @@ var classCache = func() []blockClass {
 	return out
 }()
 
-// ratio is a matched-of-total count.
 type ratio struct {
 	Match int `json:"match"`
 	Total int `json:"total"`
@@ -66,7 +58,6 @@ func (r *ratio) add(ok bool) {
 
 func (r ratio) merge(o ratio) ratio { return ratio{r.Match + o.Match, r.Total + o.Total} }
 
-// Percent is the share matched, 100 for an empty count.
 func (r ratio) Percent() float64 {
 	if r.Total == 0 {
 		return 100
@@ -76,7 +67,6 @@ func (r ratio) Percent() float64 {
 
 func (r ratio) String() string { return fmt.Sprintf("%6.2f%%", r.Percent()) }
 
-// chunkResult is the comparison of one chunk.
 type chunkResult struct {
 	DifferingBlocks   int         `json:"differing_blocks"`
 	BubbleColumnWater int         `json:"bubble_column_water"`
@@ -86,30 +76,21 @@ type chunkResult struct {
 	X                 int32       `json:"x"`
 	Z                 int32       `json:"z"`
 	Exact             ratio       `json:"exact"`
-	// NonAir is the exact match over the blocks that are not air on at least
-	// one side, which the empty sky does not inflate.
-	NonAir ratio `json:"non_air"`
-	Shape  ratio `json:"shape"`
-	Biome  ratio `json:"biome"`
-	// Surface counts columns whose highest non-air block is at the same Y,
-	// and SurfaceDiff sums the absolute Y differences.
-	Surface     ratio `json:"surface"`
-	SurfaceDiff int   `json:"surface_diff"`
-	// TerrainTop is Surface over the terrain blocks alone, so that trees,
-	// plants, snow layers, ice and fluid do not move it.
-	TerrainTop     ratio `json:"terrain_top"`
-	TerrainTopDiff int   `json:"terrain_top_diff"`
+	NonAir            ratio       `json:"non_air"`
+	Shape             ratio       `json:"shape"`
+	Biome             ratio       `json:"biome"`
+	Surface           ratio       `json:"surface"`
+	SurfaceDiff       int         `json:"surface_diff"`
+	TerrainTop        ratio       `json:"terrain_top"`
+	TerrainTopDiff    int         `json:"terrain_top_diff"`
 }
 
-// confusion is a vanilla block that our generator put something else in
-// place of, counted over the whole range.
 type confusion struct {
 	Vanilla string `json:"vanilla"`
 	Ours    string `json:"ours"`
 	Count   int    `json:"count"`
 }
 
-// firstDifference locates a chunk's residuals in the recorded FEATURES order.
 type firstDifference struct {
 	X                 int32       `json:"x"`
 	Z                 int32       `json:"z"`
@@ -121,7 +102,6 @@ type firstDifference struct {
 	Pairs             []confusion `json:"pairs"`
 }
 
-// report is the whole comparison.
 type report struct {
 	FirstDiffering []firstDifference `json:"first_differing"`
 	Seed           int64             `json:"seed"`
@@ -134,48 +114,32 @@ type report struct {
 	Surface        ratio             `json:"surface"`
 	SurfaceDiff    float64           `json:"surface_mean_abs_diff"`
 	TerrainTop     ratio             `json:"terrain_top"`
-	// TerrainTopDiff is the mean absolute difference of the terrain top.
-	TerrainTopDiff float64       `json:"terrain_top_mean_abs_diff"`
-	SectionY       []sectionStat `json:"sections"`
-	Confusions     []confusion   `json:"confusions"`
-	Chunks         []chunkResult `json:"chunks"`
-	// PostProcessAge counts growing-plant heads that differ only in age, which
-	// vanilla draws from the level random when post-processing makes the head.
+	TerrainTopDiff float64           `json:"terrain_top_mean_abs_diff"`
+	SectionY       []sectionStat     `json:"sections"`
+	Confusions     []confusion       `json:"confusions"`
+	Chunks         []chunkResult     `json:"chunks"`
 	PostProcessAge int               `json:"post_process_age"`
 	Stages         *stageReport      `json:"stages_report"`
 	BlockEntities  blockEntityReport `json:"block_entities"`
 	Entities       entityReport      `json:"entities"`
 }
 
-// blockEntityReport compares the saved block entities of the range.
 type blockEntityReport struct {
-	Vanilla int `json:"vanilla"`
-	Ours    int `json:"ours"`
-	// SameID counts positions both sides have with the same id, Identical
-	// those whose compounds are equal bar position and keepPacked.
-	SameID    int `json:"same_id"`
-	Identical int `json:"identical"`
-	// Pairs counts, per id and top-level key, the positions where that key
-	// differs; "<only vanilla>" and "<only ours>" stand for a missing entity.
-	Pairs []blockEntityPair `json:"pairs"`
+	Vanilla   int               `json:"vanilla"`
+	Ours      int               `json:"ours"`
+	SameID    int               `json:"same_id"`
+	Identical int               `json:"identical"`
+	Pairs     []blockEntityPair `json:"pairs"`
 }
 
-// entityReport compares the saved entities of the range, paired per chunk by
-// id and nearest position (pairEntities).
 type entityReport struct {
-	// Recorded is false for a vanilla cache entry without its entities.
-	Recorded bool `json:"recorded"`
-	Vanilla  int  `json:"vanilla"`
-	Ours     int  `json:"ours"`
-	Paired   int  `json:"paired"`
-	// Identical counts pairs with no differing key.
-	Identical int `json:"identical"`
-	// Pairs counts, per id and top-level key, the pairs where that key
-	// differs; "<only vanilla>" and "<only ours>" stand for an unpaired entity.
-	Pairs []blockEntityPair `json:"pairs"`
-	// FluidDrops counts vanilla's item entities, block drops from water
-	// flowing while vanilla records; they are neither paired nor in Vanilla.
-	FluidDrops int `json:"fluid_drops"`
+	Recorded   bool              `json:"recorded"`
+	Vanilla    int               `json:"vanilla"`
+	Ours       int               `json:"ours"`
+	Paired     int               `json:"paired"`
+	Identical  int               `json:"identical"`
+	Pairs      []blockEntityPair `json:"pairs"`
+	FluidDrops int               `json:"fluid_drops"`
 }
 
 type blockEntityPair struct {
@@ -184,17 +148,12 @@ type blockEntityPair struct {
 	Count int    `json:"count"`
 }
 
-// sectionStat is the exact and shape match of one section height over the
-// whole range.
 type sectionStat struct {
 	Y     int   `json:"y"`
 	Exact ratio `json:"exact"`
 	Shape ratio `json:"shape"`
 }
 
-// compare compares every chunk of the range present on both sides. A chunk
-// vanilla lacks is an error, since the reference run was asked for all of
-// them.
 func compare(d dimension, seed int64, r chunkRange, vanilla, ours map[[2]int32]*chunkData, diff io.Writer) (*report, error) {
 	rep := &report{Seed: seed, Dimension: d.Name, Range: r, SectionY: make([]sectionStat, d.sections())}
 	for i := range rep.SectionY {
@@ -259,8 +218,6 @@ func compare(d dimension, seed int64, r chunkRange, vanilla, ours map[[2]int32]*
 	return rep, nil
 }
 
-// addChunk compares the entities of one chunk, tallying each differing
-// (id, key) in pairs and writing it to diff as "entity x y z id key".
 func (rep *entityReport) addChunk(v, o []nbt.Compound, pairs map[[2]string]int, diff io.Writer) error {
 	kept := make([]nbt.Compound, 0, len(v))
 	for _, e := range v {
@@ -318,14 +275,8 @@ func (rep *entityReport) addChunk(v, o []nbt.Compound, pairs map[[2]string]int, 
 	return nil
 }
 
-// entityPairDistance is how far apart, in blocks, two entities of one id may
-// stand and still pair.
 const entityPairDistance = 1.0
 
-// pairEntities pairs each vanilla entity, in order, with the nearest unpaired
-// ours of the same id within entityPairDistance; of equally near ones the
-// first in o wins. Both are sorted by sortedEntities. The result holds the
-// index into o per vanilla entity, -1 for none.
 func pairEntities(v, o []nbt.Compound) []int {
 	out := make([]int, len(v))
 	taken := make([]bool, len(o))
@@ -355,7 +306,6 @@ func pairEntities(v, o []nbt.Compound) []int {
 	return out
 }
 
-// sortedEntities is a copy of the entities sorted by id, then x, y and z.
 func sortedEntities(es []nbt.Compound) []nbt.Compound {
 	es = slices.Clone(es)
 	slices.SortStableFunc(es, func(a, b nbt.Compound) int {
@@ -371,7 +321,6 @@ func sortedEntities(es []nbt.Compound) []nbt.Compound {
 	return es
 }
 
-// entityPos is an entity's saved Pos; false without three doubles.
 func entityPos(e nbt.Compound) ([3]float64, bool) {
 	var out [3]float64
 	list, _ := nbt.Get[nbt.List](e, "Pos")
@@ -388,11 +337,6 @@ func entityPos(e nbt.Compound) ([3]float64, bool) {
 	return out, true
 }
 
-// differingEntityKeys lists, sorted, the top-level keys a pair differs in:
-// Pos and Rotation always, then every other key both sides have but UUID and
-// the unseededEntityKeys. Passengers compare as their ids, attributes by id
-// (attributesEqual) and Rotation with the yaw folded into [0, 360); two empty
-// lists are equal whatever their element types.
 func differingEntityKeys(v, o nbt.Compound) []string {
 	id, _ := nbt.Get[nbt.String](v, "id")
 	var keys []string
@@ -431,16 +375,12 @@ func differingEntityKeys(v, o nbt.Compound) []string {
 	return keys
 }
 
-// unseededEntityKeys are the (id, key) pairs vanilla rolls on the entity's
-// own unseeded random, so no generator can match them.
 var unseededEntityKeys = map[[2]string]bool{
-	{"minecraft:chicken", "EggLayTime"}:   true, // vanilla: Chicken.eggTime
-	{"minecraft:armadillo", "scute_time"}: true, // vanilla: Armadillo.pickNextScuteDropTime
-	{"minecraft:shulker", "Rotation"}:     true, // vanilla: LivingEntity.<init> (unseeded yaw; end-city sentries skip finalizeSpawn)
+	{"minecraft:chicken", "EggLayTime"}:   true,
+	{"minecraft:armadillo", "scute_time"}: true,
+	{"minecraft:shulker", "Rotation"}:     true,
 }
 
-// tagsEqual compares NBT tags by value, treating plain and ordered compounds
-// alike and treating any two empty lists as equal regardless of element type.
 func tagsEqual(a, b nbt.Tag) bool {
 	switch a := a.(type) {
 	case nbt.List:
@@ -459,12 +399,8 @@ func tagsEqual(a, b nbt.Tag) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// yawTolerance is how far apart, in degrees, two folded yaws may be and still
-// match: a float32 yaw stored past 360 has lost about 3e-5 of precision.
 const yawTolerance = 1e-3
 
-// rotationsEqual compares two Rotation lists, the yaw folded into [0, 360)
-// and the pitch as it is.
 func rotationsEqual(a, b nbt.Tag) bool {
 	al, _ := a.(nbt.List)
 	bl, _ := b.(nbt.List)
@@ -480,7 +416,6 @@ func rotationsEqual(a, b nbt.Tag) bool {
 	return min(d, 360-d) <= yawTolerance && tagsEqual(al.Items[1], bl.Items[1])
 }
 
-// foldYaw is a yaw in degrees folded into [0, 360).
 func foldYaw(yaw float64) float64 {
 	if yaw = math.Mod(yaw, 360); yaw < 0 {
 		yaw += 360
@@ -488,30 +423,21 @@ func foldYaw(yaw float64) float64 {
 	return yaw
 }
 
-// zombieKinds are the entities whose attributes vanilla rolls in part on
-// the entity's unseeded random (vanilla: Zombie.handleAttributes).
 var zombieKinds = map[nbt.String]bool{
 	"minecraft:zombie": true, "minecraft:husk": true, "minecraft:drowned": true,
 	"minecraft:zombie_villager": true, "minecraft:zombified_piglin": true,
 }
 
-// zombieRolledModifiers are, per attribute, the modifier ids
-// Zombie.handleAttributes rolls; leader_zombie_bonus is dropped on every
-// attribute.
 var zombieRolledModifiers = map[string]nbt.String{
 	"minecraft:knockback_resistance": "minecraft:random_spawn_bonus",
 	"minecraft:follow_range":         "minecraft:zombie_random_spawn_bonus",
 }
 
-// attributeEntry is one attribute of an attributes list: its base, nil when
-// unsaved or dropped, and its modifiers sorted by id.
 type attributeEntry struct {
 	base      nbt.Tag
 	modifiers []nbt.Tag
 }
 
-// attributeEntries maps an attributes list's ids to their entries, less what
-// a zombie kind rolls on its unseeded random.
 func attributeEntries(id nbt.String, tag nbt.Tag) map[string]attributeEntry {
 	list, _ := tag.(nbt.List)
 	out := make(map[string]attributeEntry, len(list.Items))
@@ -541,9 +467,6 @@ func attributeEntries(id nbt.String, tag nbt.Tag) map[string]attributeEntry {
 	return out
 }
 
-// attributesEqual compares two attributes lists by id, since vanilla's order
-// comes from AttributeMap's hash: the ids both hold must agree on base and
-// modifiers, and an id only one holds differs only when it has modifiers.
 func attributesEqual(id nbt.String, a, b nbt.Tag) bool {
 	ae, be := attributeEntries(id, a), attributeEntries(id, b)
 	for attr, x := range ae {
@@ -566,7 +489,6 @@ func attributesEqual(id nbt.String, a, b nbt.Tag) bool {
 	return true
 }
 
-// passengerIDs is a Passengers list's ids in order, as a list of strings.
 func passengerIDs(tag nbt.Tag) nbt.Tag {
 	list, _ := tag.(nbt.List)
 	out := nbt.List{Elem: nbt.TypeString, Items: make([]nbt.Tag, 0, len(list.Items))}
@@ -578,8 +500,6 @@ func passengerIDs(tag nbt.Tag) nbt.Tag {
 	return out
 }
 
-// addChunk compares the block entities of one chunk, tallying each differing
-// (id, key) in pairs and writing it to diff as "be x y z id key".
 func (rep *blockEntityReport) addChunk(v, o *chunkData, pairs map[[2]string]int, diff io.Writer) error {
 	positions := slices.Collect(maps.Keys(v.BlockEntities))
 	for pos := range o.BlockEntities {
@@ -640,8 +560,6 @@ func (rep *blockEntityReport) addChunk(v, o *chunkData, pairs map[[2]string]int,
 	return nil
 }
 
-// comparableBlockEntity is a copy of a compound without the keys that only
-// locate it; nil stays nil.
 func comparableBlockEntity(c nbt.Compound) nbt.Compound {
 	if c == nil {
 		return nil
@@ -653,7 +571,6 @@ func comparableBlockEntity(c nbt.Compound) nbt.Compound {
 	return c
 }
 
-// sortedBlockEntityPairs orders the tally by count descending, then id and key.
 func sortedBlockEntityPairs(pairs map[[2]string]int) []blockEntityPair {
 	out := make([]blockEntityPair, 0, len(pairs))
 	for p, n := range pairs {
@@ -671,7 +588,6 @@ func sortedBlockEntityPairs(pairs map[[2]string]int) []blockEntityPair {
 	return out
 }
 
-// sortedConfusions aggregates state differences by block name.
 func sortedConfusions(pairs map[[2]uint16]int) []confusion {
 	byName := map[[2]string]int{}
 	for p, n := range pairs {
@@ -694,7 +610,6 @@ func sortedConfusions(pairs map[[2]uint16]int) []confusion {
 	return out
 }
 
-// rankFirst keeps residual chunks in recorded order, excluding classified scheduled-tick differences.
 func (rep *report) rankFirst(recorded [][2]int32, top int) {
 	if recorded == nil {
 		return
@@ -717,7 +632,6 @@ func (rep *report) rankFirst(recorded [][2]int32, top int) {
 	}
 }
 
-// stateText formats a state with sorted property keys for a diff line.
 func stateText(state uint16) string {
 	var out strings.Builder
 	out.WriteString(strip(blockName(state)))
@@ -733,8 +647,6 @@ func stateText(state uint16) string {
 	return out.String()
 }
 
-// compareChunk compares one chunk, adding to the per-section stats and to
-// the mismatched (vanilla, ours) state pairs.
 func compareChunk(v, o *chunkData, ticks map[[3]int32]bool, sections []sectionStat, pairs map[[2]uint16]int, diff io.Writer) (chunkResult, error) {
 	res := chunkResult{X: v.X, Z: v.Z}
 	localPairs := map[[2]uint16]int{}
@@ -787,7 +699,6 @@ func compareChunk(v, o *chunkData, ticks map[[3]int32]bool, sections []sectionSt
 	return res, nil
 }
 
-// fluidTickResidue conservatively classifies eligible pairs at or beside a generated tick.
 func fluidTickResidue(vanilla, ours uint16, pos [3]int32, ticks map[[3]int32]bool) bool {
 	v, o := strip(blockName(vanilla)), strip(blockName(ours))
 	eligible := (v == "water" || v == "lava") && (o == "air" || o == "cave_air" || o == "water" || o == "lava" || categoryOf(o) == "plant" || caveVine(o)) ||
@@ -803,9 +714,6 @@ func fluidTickResidue(vanilla, ours uint16, pos [3]int32, ticks map[[3]int32]boo
 	return false
 }
 
-// headAgeOnly is whether both states are the same growing-plant head and
-// differ only in age.
-// vanilla: GrowingPlantHeadBlock.getStateForPlacement, LevelChunk.postProcessGeneration
 func headAgeOnly(vanilla, ours uint16) bool {
 	b := registry.BlockOf(vanilla)
 	if registry.BlockOf(ours) != b || !plantHeads[b] {
@@ -821,21 +729,12 @@ var plantHeads = map[registry.Block]bool{
 	registry.BlockTwistingVines: true, registry.BlockKelp: true,
 }
 
-// vineTipResidue is whether a cave vine can be vanilla's tip only because
-// fluid washed out the vine below it, which the caller checks is residue.
-// vanilla: GrowingPlantBodyBlock.updateShape
 func vineTipResidue(vanilla, ours uint16) bool {
 	return strip(blockName(vanilla)) == "cave_vines" && strip(blockName(ours)) == "cave_vines_plant"
 }
 
-// caveVine is whether a stripped block name is part of a cave vine, which
-// flowing fluid washes out since it does not block motion.
-// vanilla: FlowingFluid.canHoldAnyFluid
 func caveVine(name string) bool { return name == "cave_vines" || name == "cave_vines_plant" }
 
-// surfaceY is the Y of the highest non-air block in a column, or one below
-// the dimension for a column of nothing but air.
-// vanilla: Heightmap.Types.WORLD_SURFACE
 func surfaceY(c *chunkData, x, z int) int {
 	for y := c.Dim.MinY + c.Dim.Height - 1; y >= c.Dim.MinY; y-- {
 		if classCache[c.Blocks[c.index(x, y, z)]] != classAir {
@@ -845,10 +744,6 @@ func surfaceY(c *chunkData, x, z int) int {
 	return c.Dim.MinY - 1
 }
 
-// terrainTopY is the Y of the highest terrain block in a column: stone and the
-// blocks that replace it, not fluid, plants, trees, snow layers or ice. It is
-// the column's height before surface rules and features dress it, bar caves
-// that open it.
 func terrainTopY(c *chunkData, x, z int) int {
 	for y := c.Dim.MinY + c.Dim.Height - 1; y >= c.Dim.MinY; y-- {
 		if terrainCache[c.Blocks[c.index(x, y, z)]] {
@@ -858,7 +753,6 @@ func terrainTopY(c *chunkData, x, z int) int {
 	return c.Dim.MinY - 1
 }
 
-// terrainCache is whether a state ID is a terrain block.
 var terrainCache = func() []bool {
 	out := make([]bool, 1<<16)
 	for i := range out {
@@ -880,8 +774,6 @@ func abs(n int) int {
 	return n
 }
 
-// writeText prints the report for a reader: the totals per stage, the match
-// per section height, the commonest mismatches and the worst chunks.
 func (rep *report) writeText(w io.Writer, top int) {
 	r := rep.Range
 	fmt.Fprintf(w, "seed %d, %s, chunks %d,%d to %d,%d (%d chunks)\n\n", rep.Seed, rep.Dimension, r.X0, r.Z0, r.X1, r.Z1, len(rep.Chunks))

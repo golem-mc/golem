@@ -19,30 +19,6 @@ func init() {
 	})
 }
 
-// The recipe book packets a client gets at join: the property sets its filters
-// test (the items a furnace takes, the smithing bases, ...), the stonecutter list
-// and the crafting displays. Tags are expanded into item IDs.
-//
-// Vanilla builds each property set from the ingredients of one recipe kind
-// (furnace from smelting, blast furnace from blasting, smoker and campfire from
-// theirs, the three smithing sets from the template, base and addition).
-//
-// Which recipes a player starts with is written in the data pack's advancements,
-// not its recipes: a recipe-unlock advancement whose only criterion is
-// minecraft:tick is a starting recipe. Display IDs count the recipes that have
-// one in alphabetical order; the special recipes the client computes and the
-// decorated pot have none.
-//
-// Deliberate difference from vanilla: the property sets travel in report order
-// (sets by name, items by item registry ID). Vanilla sends them in an order that
-// changes with every server run (hash-salted iteration) and the client only looks
-// them up, so a stable order keeps the generated file stable. The stonecutter
-// list keeps vanilla's alphabetical order.
-
-// recipePropertySets are the property sets vanilla builds, named as the client
-// looks them up, with the recipes that feed each: a recipe type, a smithing
-// field, or a brewing recipe's bottle or reagent. The names and the extraction are vanilla's own (RecipeManager's
-// property set table).
 var recipePropertySets = []struct{ name, recipeType, smithing, brewing string }{
 	{"minecraft:blast_furnace_input", "minecraft:blasting", "", ""},
 	{"minecraft:brewing_input", "", "", "input"},
@@ -55,9 +31,6 @@ var recipePropertySets = []struct{ name, recipeType, smithing, brewing string }{
 	{"minecraft:smoker_input", "minecraft:smoking", "", ""},
 }
 
-// The recipe types whose class defines no display, so they take a display ID
-// from no recipe: the special recipes the client computes itself, the
-// decorated pot and brewing. Transmutation can have several displays.
 const noDisplayPrefix = "minecraft:crafting_special_"
 
 func hasDisplay(recipeType string) bool {
@@ -65,11 +38,6 @@ func hasDisplay(recipeType string) bool {
 		recipeType != "minecraft:brewing"
 }
 
-// bookCategories maps a recipe type onto its book category, for the types whose
-// data pack file does not carry it. Shaped and shapeless recipes carry their own
-// (misc when absent); cooking recipes land in the book of the block that cooks
-// them; stonecutter and smithing categories are the type's alone. Anything else is
-// refused.
 var bookCategories = map[string]string{
 	"minecraft:smelting":           "furnace_%s",
 	"minecraft:blasting":           "blast_furnace_%s",
@@ -116,7 +84,6 @@ type stonecut struct {
 	input, result, count int
 }
 
-// unlockAdvancement is a recipe-unlock advancement, as far as the book reads it.
 type unlockAdvancement struct {
 	Criteria vanilla.Ordered[obj] `json:"criteria"`
 	Rewards  struct {
@@ -124,8 +91,6 @@ type unlockAdvancement struct {
 	} `json:"rewards"`
 }
 
-// recipeBookReader holds the registries and the data pack the tables are read
-// from.
 type recipeBookReader struct {
 	dp           *vanilla.DataPack
 	items        map[string]int
@@ -144,9 +109,6 @@ func (r *recipeBookReader) itemID(name string) int {
 	return id
 }
 
-// expandTag resolves #namespace:tag into the concrete items it collects. The
-// data pack is the vanilla one, so every tag is a file of the minecraft
-// namespace named after the tag itself.
 func (r *recipeBookReader) expandTag(name string, seen []string) []int {
 	if slices.Contains(seen, name) {
 		return nil
@@ -170,7 +132,6 @@ func (r *recipeBookReader) expandTag(name string, seen []string) []int {
 	return ids
 }
 
-// expand is one ingredient: an item, or an item list, or a #tag.
 func (r *recipeBookReader) expand(value any) []int {
 	switch v := value.(type) {
 	case []any:
@@ -193,10 +154,6 @@ func (r *recipeBookReader) bookCategory(recipe obj) int {
 	recipeType := recipe.str("type")
 	var name string
 	if strings.HasPrefix(recipeType, "minecraft:crafting_") {
-		// The crafting categories name their registry entries in full; the
-		// short forms the data pack also takes (building, redstone, equipment,
-		// misc) are its own prefixes of them.
-		// vanilla: RecipeBookCategories
 		category := recipe.strOr("category", "misc")
 		if category == "building" {
 			category = "building_blocks"
@@ -216,8 +173,6 @@ func (r *recipeBookReader) bookCategory(recipe obj) int {
 	return id
 }
 
-// propertySets gathers, for each set, every item its recipes' ingredients
-// accept, tags expanded; the order within the set is the item registry's.
 func (r *recipeBookReader) propertySets(recipes []namedRecipe) map[string]map[int]bool {
 	sets := map[string]map[int]bool{}
 	for _, ps := range recipePropertySets {
@@ -250,8 +205,6 @@ func (r *recipeBookReader) propertySets(recipes []namedRecipe) map[string]map[in
 	return sets
 }
 
-// stonecutter reads the stonecutter recipes, in the alphabetical recipe order
-// vanilla sends.
 func (r *recipeBookReader) stonecutter(recipes []namedRecipe) ([]stonecut, error) {
 	var out []stonecut
 	for _, nr := range recipes {
@@ -271,9 +224,6 @@ func (r *recipeBookReader) stonecutter(recipes []namedRecipe) ([]stonecut, error
 	return out, nil
 }
 
-// loadAdvancements reads the recipe-unlock advancements for the recipes one
-// asks nothing but a first tick of (the crafting table's), which is the book a
-// player starts with; the rest are unlocked by the advancements' rewards.
 func (r *recipeBookReader) loadAdvancements() error {
 	const dir = "minecraft/advancement/recipes"
 	files, err := vanilla.Files(r.dp, dir, ".json")
@@ -300,10 +250,6 @@ func (r *recipeBookReader) loadAdvancements() error {
 	return nil
 }
 
-// squareOf is one ingredient as the wire and the matcher see it: a tag the
-// client resolves, or the item list in the file's order, which the display
-// sends.
-// vanilla: Ingredient.display
 func (r *recipeBookReader) squareOf(value any) bookSquare {
 	if s, ok := value.(string); ok && strings.HasPrefix(s, "#") {
 		return bookSquare{s[1:], r.expand(value)}
@@ -311,11 +257,8 @@ func (r *recipeBookReader) squareOf(value any) bookSquare {
 	return bookSquare{"", r.expand(value)}
 }
 
-// squares reads a crafting recipe's squares and, for a shaped one, its size.
 func (r *recipeBookReader) squares(recipe obj, shaped bool) (squares []bookSquare, width, height int) {
 	if !shaped {
-		// The placing of a shapeless recipe runs it over the whole grid, so
-		// its ingredients need no shape of their own.
 		for _, value := range recipe.list("ingredients") {
 			squares = append(squares, r.squareOf(value))
 		}
@@ -327,7 +270,7 @@ func (r *recipeBookReader) squares(recipe obj, shaped bool) (squares []bookSquar
 		for _, char := range row {
 			value, present := key[string(char)]
 			if char == ' ' || !present {
-				squares = append(squares, bookSquare{}) // a square the recipe leaves out
+				squares = append(squares, bookSquare{})
 			} else {
 				squares = append(squares, r.squareOf(value))
 			}
@@ -336,8 +279,6 @@ func (r *recipeBookReader) squares(recipe obj, shaped bool) (squares []bookSquar
 	return squares, len(rows[0]), len(rows)
 }
 
-// displayIDOf counts the recipes with a display before id in the alphabetical
-// scan.
 func displayIDOf(recipes []namedRecipe, id string) int {
 	n := 0
 	for _, other := range recipes {
@@ -348,12 +289,8 @@ func displayIDOf(recipes []namedRecipe, id string) int {
 	return n
 }
 
-// cookingKinds are the recipe types of the furnace displays, in the order of
-// registry.FurnaceDisplay.Kind and PackRecipes.Cooking.
 var cookingKinds = []string{"minecraft:smelting", "minecraft:blasting", "minecraft:smoking", "minecraft:campfire_cooking"}
 
-// recipeGroupIDs numbers the recipes' group names by first appearance, and
-// returns them in ID order.
 func recipeGroupIDs(recipes []namedRecipe) (ids map[string]int, names []string) {
 	ids = map[string]int{}
 	for _, nr := range recipes {
@@ -367,9 +304,6 @@ func recipeGroupIDs(recipes []namedRecipe) (ids map[string]int, names []string) 
 	return ids, names
 }
 
-// furnaceDisplays builds one furnace display per cooking recipe, in display ID
-// order. The group IDs are the crafting displays' scan.
-// vanilla: AbstractCookingRecipe.display
 func (r *recipeBookReader) furnaceDisplays(recipes []namedRecipe) ([]furnaceDisplay, error) {
 	groupIDs, _ := recipeGroupIDs(recipes)
 	var out []furnaceDisplay
@@ -398,14 +332,7 @@ func (r *recipeBookReader) furnaceDisplays(recipes []namedRecipe) ([]furnaceDisp
 	return out, nil
 }
 
-// displays builds one crafting display per craftable recipe: its squares as the
-// wire's tag-or-items and as expanded item IDs, including the result component patch.
 func (r *recipeBookReader) displays(recipes []namedRecipe) (displays []craftingDisplay, err error) {
-	// The group IDs vanilla's all-display scan assigns: every recipe's group
-	// gets the number of its first appearance in the alphabetical scan,
-	// counted over all recipes (displays or not, since the scan reads the
-	// group before it reaches for the recipe's displays). The empty group
-	// names none. Entries without one carry -1.
 	groupIDs, _ := recipeGroupIDs(recipes)
 	for _, nr := range recipes {
 		recipeType := nr.recipe.str("type")
@@ -432,7 +359,6 @@ func (r *recipeBookReader) displays(recipes []namedRecipe) (displays []craftingD
 			if !ok {
 				return nil, fmt.Errorf("%s: unknown stew effect %s", nr.id, effect.id)
 			}
-			// vanilla: SuspiciousStewEffects.STREAM_CODEC
 			data := []byte{1}
 			data = binary.AppendUvarint(data, uint64(effectID))
 			data = binary.AppendUvarint(data, uint64(uint32(effect.duration)))
@@ -485,9 +411,6 @@ func runRecipeBook(e *env) error {
 		r.categories[name] = entry.ProtocolID
 	}
 
-	// The recipes of the data pack, in the alphabetical order of their files,
-	// which is the order the vanilla server loads them in (its recipe map is
-	// keyed by a sorted tree map).
 	var recipes []namedRecipe
 	files, err := vanilla.Files(dp, "minecraft/recipe", ".json")
 	if err != nil {

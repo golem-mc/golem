@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// NBT tag types, deliberately not shared with internal/protocol/text.go (nor is the
-// string decoding): a mistake shared by both sides would parse our own
-// packets consistently wrong and still report leftover=0.
 const (
 	tagEnd = iota
 	tagI8
@@ -27,8 +24,6 @@ const (
 	tagI64Array
 )
 
-// readComponent reads a text component, returning it rendered and as the raw
-// NBT to compare with protocol.Buffer.PutText. data must be r's payload.
 func readComponent(data []byte, r *protocol.Reader) (rendered string, raw []byte) {
 	start := len(data) - r.Remaining()
 	rendered = readNBT(r)
@@ -38,8 +33,6 @@ func readComponent(data []byte, r *protocol.Reader) (rendered string, raw []byte
 	return rendered, data[start : len(data)-r.Remaining()]
 }
 
-// readNBT reads a network NBT value, whose root tag carries no name, and
-// renders it in a form close to the SNBT the game writes.
 func readNBT(r *protocol.Reader) string {
 	tag := r.ReadU8()
 	if tag == tagEnd {
@@ -71,8 +64,6 @@ func readPayload(r *protocol.Reader, tag uint8) string {
 	case tagCompound:
 		return readCompound(r)
 	default:
-		// An unknown tag makes the rest of the payload unreadable, which shows
-		// up as leftover bytes on the line reporting the packet.
 		return fmt.Sprintf("<tag %d?>", tag)
 	}
 }
@@ -118,8 +109,6 @@ func readCompound(r *protocol.Reader) string {
 	return "{" + strings.Join(fields, ",") + "}"
 }
 
-// readNBTString reads Java's modified UTF-8, with runes outside the basic
-// plane as two surrogates.
 func readNBTString(r *protocol.Reader) string {
 	length := int(r.ReadU16())
 	raw := make([]byte, 0, length)
@@ -144,7 +133,7 @@ func readNBTString(r *protocol.Reader) string {
 			units = append(units, uint16(b&0x0F)<<12|uint16(raw[i+1]&0x3F)<<6|uint16(raw[i+2]&0x3F))
 			i += 3
 		default:
-			return string(raw) // not modified UTF-8, show it as it came
+			return string(raw)
 		}
 	}
 	return string(utf16.Decode(units))

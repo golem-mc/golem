@@ -2,7 +2,6 @@ package commandsyntax
 
 import "github.com/golem-mc/golem/nbt"
 
-// Error is a grammar failure with its translation arguments and input cursor.
 type Error struct {
 	Key    string
 	With   []string

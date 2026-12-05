@@ -19,28 +19,22 @@ import (
 	"github.com/golem-mc/golem/launcher/ui"
 )
 
-// usageError is a command line that is wrong: main exits 2 for it, as Go's
-// flag package does.
 type usageError struct{ msg string }
 
 func (e usageError) Error() string { return e.msg }
 
-// cli is one run of the launcher's command line.
 type cli struct {
 	l          *launcher
 	configPath string
 	out, errw  io.Writer
 	ui         *ui.UI
-	color      string // the -color the ui was made for
+	color      string
 	start      time.Time
-	// stop releases the interrupt handler before the server takes over.
-	stop func()
+	stop       func()
 }
 
-// uiClock is the clock of the launcher's output; tests stop it.
 var uiClock ui.Clock = ui.RealClock{}
 
-// setColor makes the output for the -color flag's value.
 func (c *cli) setColor(color string) error {
 	if c.ui != nil && color == c.color {
 		return nil
@@ -66,13 +60,11 @@ func (c *cli) setColor(color string) error {
 
 type handler func(ctx context.Context, c *cli, args []string) error
 
-// command is one subcommand; flags registers its own flags and answers the
-// function that runs it.
 type command struct {
 	name  string
-	usage string // arguments, after the name
+	usage string
 	short string
-	help  string // what it does, flags and an example
+	help  string
 	flags func(fs *flag.FlagSet) handler
 }
 
@@ -139,7 +131,6 @@ Flags:
 
 Example:
   golem-launcher run -- --port 25566`,
-		// flags is nil: execute handles run, which also takes the top-level -rebuild.
 	},
 	{
 		name: "build", usage: "[-o file]",
@@ -336,13 +327,10 @@ func findCommand(name string) *command {
 	return nil
 }
 
-// commandLine is a command's line in a list of commands, its name
-// highlighted.
 func commandLine(st ui.Style, cmd command) string {
 	return "  " + st.Paint(ui.Cyan, cmd.name) + strings.Repeat(" ", 14-len(cmd.name)) + " " + cmd.short + "\n"
 }
 
-// topUsage is the top-level help text.
 func topUsage(st ui.Style) string {
 	var b strings.Builder
 	for _, cmd := range commands {
@@ -356,8 +344,6 @@ func (cmd *command) usageText() string {
 		cmd.help + "\n\nFlags on every command:\n" + globalFlagsHelp
 }
 
-// styleHelp makes help text's headings bold and highlights the flags it
-// describes.
 func styleHelp(st ui.Style, text string) string {
 	if !st.On() {
 		return text
@@ -383,8 +369,6 @@ func styleHelp(st ui.Style, text string) string {
 	return b.String()
 }
 
-// helpFor prints the help of the command words names, or the top-level
-// help when there are none.
 func (c *cli) helpFor(words []string) error {
 	st := c.ui.Out()
 	if len(words) == 0 {
@@ -406,11 +390,9 @@ func (c *cli) helpFor(words []string) error {
 	return usageError{fmt.Sprintf("help: unknown command %q", strings.Join(words, " "))}
 }
 
-// execute runs the command line args, with results on out and progress and
-// errors on errw.
 func execute(ctx context.Context, args []string, out, errw io.Writer, stop func()) error {
 	c := &cli{out: out, errw: errw, stop: stop}
-	_ = c.setColor("auto") // the flags may change it; auto never fails
+	_ = c.setColor("auto")
 	defer func() { c.ui.Close() }()
 	c.start = c.ui.Now()
 	err := c.execute(ctx, args)
@@ -433,7 +415,6 @@ func (c *cli) execute(ctx context.Context, args []string) error {
 	fs.SetOutput(io.Discard)
 	g.register(fs, true)
 	rest, err := parseInterleavedLeading(fs, args)
-	// Apply -color even when parsing failed, so help and usage errors honour it.
 	if cerr := c.setColor(g.color); err == nil {
 		err = cerr
 	}
@@ -506,7 +487,6 @@ func (c *cli) execute(ctx context.Context, args []string) error {
 	return nil
 }
 
-// usageFailure prints err and the usage to errw and answers it as a usageError.
 func (c *cli) usageFailure(cmd *command, err error) error {
 	hint := "Run golem-launcher --help for the commands.\n"
 	if cmd != nil {
@@ -516,7 +496,6 @@ func (c *cli) usageFailure(cmd *command, err error) error {
 	return usageError{err.Error()}
 }
 
-// parseInterleaved parses flags anywhere among args and answers the rest.
 func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 	var pos []string
 	for {
@@ -532,8 +511,6 @@ func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 	}
 }
 
-// parseInterleavedLeading parses the flags before the command word, and
-// answers that word and what follows it unparsed.
 func parseInterleavedLeading(fs *flag.FlagSet, args []string) ([]string, error) {
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -541,7 +518,6 @@ func parseInterleavedLeading(fs *flag.FlagSet, args []string) ([]string, error) 
 	return fs.Args(), nil
 }
 
-// state is launcher.json parsed.
 type state struct {
 	cfg     config
 	plugins []pluginSpec
@@ -625,7 +601,6 @@ func (c *cli) run(ctx context.Context, rebuild bool, serverArgs []string) error 
 	printNotices(c.ui, notices())
 	c.ui.OK("golem %s · %s · ready in %s", st.cfg.Server, plural(len(st.plugins), "plugin"), ui.Duration(c.ui.Since(c.start)))
 	c.stop()
-	// The server's console starts on a clean line.
 	c.ui.Close()
 	return startServer(bin, serverArgs)
 }
@@ -653,8 +628,6 @@ func (c *cli) build(ctx context.Context, outFile string) error {
 	return nil
 }
 
-// save writes cfg to launcher.json if the server and plugins it names
-// resolve and pass the build checks (verify), and prints what changed.
 func (c *cli) save(ctx context.Context, old state, cfg config, verify bool) error {
 	st, err := c.parse(cfg)
 	if err != nil {
@@ -690,11 +663,8 @@ func (c *cli) save(ctx context.Context, old state, cfg config, verify bool) erro
 	return nil
 }
 
-// change is one difference between two configs: a version that changed
-// from old to new, or an entry added (no old) or removed (no new).
 type change struct{ name, old, new string }
 
-// diffConfig answers what differs between two configs.
 func diffConfig(a, b config) []change {
 	var d []change
 	if a.Server != b.Server {
@@ -730,8 +700,6 @@ func diffConfig(a, b config) []change {
 	return d
 }
 
-// localEntry writes the directory arg the way launcher.json names it: as
-// given when absolute, else relative to launcher.json.
 func (c *cli) localEntry(arg string) string {
 	if filepath.IsAbs(arg) {
 		return arg
@@ -752,14 +720,12 @@ func (c *cli) localEntry(arg string) string {
 	return rel
 }
 
-// addition is one plugin argument of plugin add, resolved.
 type addition struct {
 	entry, pkg string
-	same       []int // indexes of the listed plugins of its module, which move with it
+	same       []int
 	version    string
 }
 
-// resolveAdd resolves one plugin add argument against the listed plugins.
 func (c *cli) resolveAdd(ctx context.Context, st state, arg string) (addition, error) {
 	if isLocalPath(arg) {
 		entry := c.localEntry(arg)
@@ -778,8 +744,6 @@ func (c *cli) resolveAdd(ctx context.Context, st state, arg string) (addition, e
 	if err != nil {
 		return addition{}, err
 	}
-	// A build has one version of a module, so the module's other
-	// packages move with this one.
 	mod, _, err := c.l.latestPlugin(ctx, p, ch)
 	if err != nil {
 		return addition{}, err
@@ -791,8 +755,6 @@ func (c *cli) resolveAdd(ctx context.Context, st state, arg string) (addition, e
 	return addition{entry: p + "@" + v, pkg: p, same: same, version: v}, nil
 }
 
-// pluginAdd looks every argument up at once and writes them to launcher.json
-// together, after one build check; if any fails nothing is written.
 func (c *cli) pluginAdd(ctx context.Context, args []string) error {
 	st, err := c.load(ctx)
 	if err != nil {
@@ -822,7 +784,7 @@ func (c *cli) pluginAdd(ctx context.Context, args []string) error {
 			cfg.Plugins[i] = st.plugins[i].Path + "@" + a.version
 		}
 		i := slices.IndexFunc(st.plugins, func(s pluginSpec) bool { return s.Path == a.pkg })
-		if i < 0 { // not listed before: it may be one of this command's
+		if i < 0 {
 			i = slices.Index(cfg.Plugins[len(st.plugins):], a.entry)
 			if i >= 0 {
 				i += len(st.plugins)
@@ -837,8 +799,6 @@ func (c *cli) pluginAdd(ctx context.Context, args []string) error {
 	return c.save(ctx, st, cfg, true)
 }
 
-// moduleEntries answers the indexes of the remote plugins whose package is
-// in module mod (as of mod's latest version).
 func (c *cli) moduleEntries(ctx context.Context, plugins []pluginSpec, mod string, ch updateChannel) ([]int, error) {
 	var r []int
 	for i, p := range plugins {
@@ -856,8 +816,6 @@ func (c *cli) moduleEntries(ctx context.Context, plugins []pluginSpec, mod strin
 	return r, nil
 }
 
-// findPlugin answers the index of the plugin name selects: by import path,
-// by entry, or by last path element.
 func findPlugin(plugins []pluginSpec, name string) (int, error) {
 	match := func(f func(pluginSpec) bool) []int {
 		var r []int
@@ -883,8 +841,6 @@ func findPlugin(plugins []pluginSpec, name string) (int, error) {
 	return 0, fmt.Errorf("no plugin %q in launcher.json (see plugin list)", name)
 }
 
-// lastElement is the last path element of a module path, without a /vN
-// major version suffix.
 func lastElement(p string) string {
 	base := path.Base(p)
 	if len(base) > 1 && base[0] == 'v' && strings.Trim(base[1:], "0123456789") == "" {
@@ -904,8 +860,6 @@ func (c *cli) pluginRemove(ctx context.Context, name string) error {
 	}
 	cfg := st.cfg
 	cfg.Plugins = slices.Delete(slices.Clone(cfg.Plugins), i, i+1)
-	// Dropping a plugin cannot introduce a version conflict, so no build
-	// check runs.
 	return c.save(ctx, st, cfg, false)
 }
 
@@ -943,7 +897,6 @@ func (c *cli) pluginList(ctx context.Context) error {
 	return ui.Table(c.out, c.ui.Out(), []string{"PLUGIN", "VERSION", "SOURCE", "LATEST"}, rows)
 }
 
-// countRemote answers how many of plugins are not local directories.
 func countRemote(plugins []pluginSpec) int {
 	n := 0
 	for _, p := range plugins {
@@ -989,8 +942,6 @@ func (c *cli) serverCmd(ctx context.Context, args []string) error {
 	return c.save(ctx, st, cfg, true)
 }
 
-// newer is whether latest is a later version than current; a commit has no
-// order, so any other version counts.
 func newer(current, latest string) bool {
 	if semver.IsValid(current) && semver.IsValid(latest) {
 		return semver.Compare(latest, current) > 0
@@ -1048,8 +999,6 @@ func (c *cli) update(ctx context.Context, server bool, names []string) error {
 		}
 	}
 	ch := cfg.updateChannel()
-	// One round of lookups: the plugins are asked at once, and a dev update
-	// starts each moved module's download as its commit is known.
 	if ch == devChannel {
 		c.l.prefetchCtx = ctx
 	}
@@ -1084,9 +1033,6 @@ func (c *cli) update(ctx context.Context, server bool, names []string) error {
 			if err != nil {
 				return err
 			}
-			// Every package of the module moves, so one build has one
-			// version of it. latestOf's query is remembered, so this asks
-			// go nothing more.
 			mod, _, err := c.l.latestPlugin(ctx, p.Path, ch)
 			if err != nil {
 				return err
@@ -1123,7 +1069,6 @@ func (c *cli) check(ctx context.Context) error {
 	return nil
 }
 
-// cacheClean deletes what launcher.json does not need from the cache.
 func (c *cli) cacheClean(ctx context.Context) error {
 	st, err := c.load(ctx)
 	if err != nil {

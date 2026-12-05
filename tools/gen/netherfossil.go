@@ -19,12 +19,8 @@ func init() {
 	})
 }
 
-// netherFossilArchive is where the packed data pack files are written.
 const netherFossilArchive = "internal/server/world/netherfossil.zip"
 
-// netherFossilFiles are the data pack files the fossil reads: the structure,
-// its structure set and the templates NetherFossilPieces picks from.
-// vanilla: NetherFossilPieces.FOSSILS
 var netherFossilFiles = func() []string {
 	out := []string{
 		"minecraft/worldgen/structure/nether_fossil.json",
@@ -36,8 +32,6 @@ var netherFossilFiles = func() []string {
 	return out
 }()
 
-// strictJSON decodes b into v and stops on a field v does not name, so a data
-// pack field the port does not model fails the generator.
 func strictJSON(name string, b []byte, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
@@ -47,8 +41,6 @@ func strictJSON(name string, b []byte, v any) error {
 	return nil
 }
 
-// runNetherFossil packs the files under the data pack's own paths and formats,
-// after checking that the structure and its set hold only what the port models.
 func runNetherFossil(e *env) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {
@@ -109,8 +101,6 @@ func runNetherFossil(e *env) error {
 				return fmt.Errorf("%s: %+v differs from what the nether fossil port models", name, s)
 			}
 		}
-		// A template is gzip already; Store keeps the archive from deflating it
-		// again. The zero Modified time keeps the archive byte-stable.
 		method := zip.Deflate
 		if strings.HasSuffix(name, ".nbt") {
 			method = zip.Store

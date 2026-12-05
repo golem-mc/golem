@@ -15,7 +15,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// env is one run: the server, its console, the observer and the bots.
 type env struct {
 	o   *options
 	srv *serverProc
@@ -32,12 +31,10 @@ type env struct {
 
 type tickSample struct {
 	at   time.Time
-	tick int64 // ns spent in the tick method
-	full int64 // ns of the whole cycle
+	tick int64
+	full int64
 }
 
-// profileTickWindow selects observer receipt times in (start, end]. For CPU
-// requests this approximates the sampling interval, including HTTP overhead.
 func profileTickWindow(samples []tickSample, start, end time.Time) []float64 {
 	var ticks []float64
 	for _, s := range samples {
@@ -56,36 +53,28 @@ type summary struct {
 	Extra          map[string]any     `json:"extra"`
 	BotsLost       int                `json:"bots_lost"`
 	BotErrors      []string           `json:"bot_errors,omitempty"`
-	// ConnectedS is the shortest time any client stayed in play, to the
-	// end of the run or its connection's loss.
-	ConnectedS float64 `json:"connected_s_min"`
-	Error      string  `json:"error,omitempty"`
+	ConnectedS     float64            `json:"connected_s_min"`
+	Error          string             `json:"error,omitempty"`
 }
 
-// window is what one measured interval saw.
 type window struct {
-	Seconds     float64     `json:"seconds"`
-	Ticks       int         `json:"ticks"`
-	TPS         float64     `json:"tps"`
-	MSPT        stats       `json:"mspt"`
-	TickQuery   []tickQuery `json:"tick_query,omitempty"`
-	CPUCores    float64     `json:"cpu_cores"` // CPU seconds per wall second
-	RSSMiBMean  float64     `json:"rss_mib_mean"`
-	RSSMiBMax   float64     `json:"rss_mib_max"`
-	BytesIn     int64       `json:"bytes_in"` // wire bytes all clients received
-	BytesPerSec float64     `json:"bytes_per_s"`
-	Chunks      int64       `json:"chunks"` // chunk data packets all clients received
-	ChunksPerS  float64     `json:"chunks_per_s"`
-	ObserverPPS float64     `json:"observer_packets_per_s"`
-	// BytesPerTick is BytesIn over the window's ticks.
-	BytesPerTick float64 `json:"bytes_per_tick"`
-	// KeepAliveMS is the keep-alive round trip each client's tab list
-	// reported during the window (the server's smoothed figure); PingMS the
-	// round trip of the clients' own ping_request, queued behind the same
-	// packets a keep-alive waits on.
-	KeepAliveMS stats          `json:"keepalive_rtt_ms"`
-	PingMS      stats          `json:"ping_rtt_ms"`
-	Extra       map[string]any `json:"extra,omitempty"`
+	Seconds      float64        `json:"seconds"`
+	Ticks        int            `json:"ticks"`
+	TPS          float64        `json:"tps"`
+	MSPT         stats          `json:"mspt"`
+	TickQuery    []tickQuery    `json:"tick_query,omitempty"`
+	CPUCores     float64        `json:"cpu_cores"`
+	RSSMiBMean   float64        `json:"rss_mib_mean"`
+	RSSMiBMax    float64        `json:"rss_mib_max"`
+	BytesIn      int64          `json:"bytes_in"`
+	BytesPerSec  float64        `json:"bytes_per_s"`
+	Chunks       int64          `json:"chunks"`
+	ChunksPerS   float64        `json:"chunks_per_s"`
+	ObserverPPS  float64        `json:"observer_packets_per_s"`
+	BytesPerTick float64        `json:"bytes_per_tick"`
+	KeepAliveMS  stats          `json:"keepalive_rtt_ms"`
+	PingMS       stats          `json:"ping_rtt_ms"`
+	Extra        map[string]any `json:"extra,omitempty"`
 }
 
 type stats struct {
@@ -131,8 +120,6 @@ func (e *env) sampleProc() {
 	}
 }
 
-// waitIdle waits until the server has used under cores of CPU for 5 s, or
-// limit, and returns how long it waited.
 func (e *env) waitIdle(cores float64, limit time.Duration) time.Duration {
 	start := time.Now()
 	for time.Since(start) < limit {
@@ -151,12 +138,10 @@ func (e *env) waitIdle(cores float64, limit time.Duration) time.Duration {
 	return time.Since(start)
 }
 
-// cmd runs console commands, failing the run on a broken console.
 func (e *env) cmd(commands ...string) {
 	e.rc.MustRun(commands...)
 }
 
-// cmdOut runs one command and returns its reply.
 func (e *env) cmdOut(command string) string {
 	out, err := e.rc.Run(command)
 	if err != nil {
@@ -165,8 +150,6 @@ func (e *env) cmdOut(command string) string {
 	return out
 }
 
-// joinObserver joins the opped observer, which records every tick's time,
-// and moves it to x, y, z unless x is NaN.
 func (e *env) joinObserver(gamemode string, x, y, z float64) error {
 	b, err := dialBot(e.o.gameAddr(), "Observer", int8(e.o.view), idle{})
 	if err != nil {
@@ -191,7 +174,6 @@ func (e *env) joinObserver(gamemode string, x, y, z float64) error {
 		e.setup(fmt.Sprintf("tp Observer %g %g %g", x, y, z))
 	}
 	time.Sleep(time.Second)
-	// The F3 TPS chart's samples, sent to operators only.
 	b.send(protocol.IDPlayDebugSubscriptionRequest, func(w *protocol.Buffer) {
 		w.PutVarInt(1)
 		w.PutVarInt(protocol.DebugSubscriptionTickTime)
@@ -199,7 +181,6 @@ func (e *env) joinObserver(gamemode string, x, y, z float64) error {
 	return nil
 }
 
-// spawnBots joins n bots at rate per second and returns them once all are in.
 func (e *env) spawnBots(n int, prefix string, rate float64, view int8, behave func(i int) behaviour) ([]*bot, error) {
 	out := make([]*bot, n)
 	var wg sync.WaitGroup
@@ -242,14 +223,12 @@ func parseTickQuery(s string) (tickQuery, bool) {
 	return tickQuery{Mean: f(m[1]), P50: f(p[1]), P95: f(p[2]), P99: f(p[3])}, true
 }
 
-// measureOpts are the side captures of a window.
 type measureOpts struct {
-	profile         bool          // pprof or JFR over the window's first 30 s
-	profileDuration time.Duration // zero uses the first 30 s
+	profile         bool
+	profileDuration time.Duration
 	during          func(stop <-chan struct{})
 }
 
-// measure records a window of d under label.
 func (e *env) measure(label string, d time.Duration, mo measureOpts) *window {
 	e.logf("measure %s for %s", label, d)
 	all := append([]*bot{}, e.bots...)
@@ -300,8 +279,6 @@ func (e *env) measure(label string, d time.Duration, mo measureOpts) *window {
 	time.Sleep(d)
 	close(stop)
 	end := time.Now()
-	// The clients' counters at the window's end, before the side work (a
-	// round of teleports) that may outlast it finishes.
 	bytes1, chunks1 := make([]int64, len(all)), make([]int64, len(all))
 	for i, b := range all {
 		bytes1[i], chunks1[i] = b.bytesIn.Load(), b.chunksIn.Load()
@@ -311,8 +288,6 @@ func (e *env) measure(label string, d time.Duration, mo measureOpts) *window {
 		obs1 = e.observer.packets.Load()
 	}
 	wg.Wait()
-	// The teleport round may outlast the measurement window and its CPU
-	// profile. Capture live retention after that round has finished.
 	if mo.profile && e.o.profile && e.srv.kind == "golem" {
 		name := filepath.Join(e.o.out, "profile-"+label, "heap-final.pb.gz")
 		if err := fetch("http://"+e.srv.pprof+"/debug/pprof/heap?gc=1", name); err != nil {
@@ -376,7 +351,6 @@ func (e *env) measure(label string, d time.Duration, mo measureOpts) *window {
 	return w
 }
 
-// capture records the profiles of a window into the run's directory.
 func (e *env) capture(label string, d time.Duration) (cpuStart, cpuEnd time.Time) {
 	dir := filepath.Join(e.o.out, "profile-"+label)
 	_ = os.MkdirAll(dir, 0o755)
@@ -399,7 +373,6 @@ func (e *env) capture(label string, d time.Duration) (cpuStart, cpuEnd time.Time
 		for _, p := range []string{"heap", "allocs", "mutex", "block"} {
 			_ = fetch(base+p, filepath.Join(dir, p+".pb.gz"))
 		}
-		// Collect after CPU profiling so the forced GC cannot inflate its samples.
 		_ = fetch(base+"heap?gc=1", filepath.Join(dir, "heap-live.pb.gz"))
 		_ = fetch(base+"heap?debug=1", filepath.Join(dir, "heap.txt"))
 		_ = fetch(base+"goroutine?debug=1", filepath.Join(dir, "goroutine.txt"))
@@ -419,8 +392,6 @@ func (e *env) capture(label string, d time.Duration) (cpuStart, cpuEnd time.Time
 	return
 }
 
-// botHealth notes the bots that were kicked or dropped, and how long the
-// shortest-lived stayed.
 func (e *env) botHealth() {
 	now := time.Now()
 	e.sum.ConnectedS = math.Inf(1)

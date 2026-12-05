@@ -13,12 +13,10 @@ import (
 	"github.com/golem-mc/golem/tools/internal/clientctl"
 )
 
-// agent stands in for the clientctl agent: it records each call and answers
-// from a script.
 type agent struct {
 	mu    sync.Mutex
 	calls []string
-	state []string // JSON answers to GET /state, in turn
+	state []string
 }
 
 func (a *agent) ServeHTTP(w http.ResponseWriter, r *http.Request) {

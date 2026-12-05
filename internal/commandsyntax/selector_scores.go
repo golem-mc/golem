@@ -1,6 +1,5 @@
 package commandsyntax
 
-// expect reads the one character the option's syntax requires next.
 func (p *selParser) expect(c byte) *Error {
 	if !p.r.canRead() || p.r.peek() != c {
 		return &Error{Key: keyExpectedSymbol, With: []string{string(c)}, Cursor: p.absolute()}
@@ -9,7 +8,6 @@ func (p *selParser) expect(c byte) *Error {
 	return nil
 }
 
-// readBoolean reads true or false the way StringReader.readBoolean does.
 func (p *selParser) readBoolean() (bool, *Error) {
 	start := p.r.pos
 	if !p.r.canRead() {
@@ -25,15 +23,12 @@ func (p *selParser) readBoolean() (bool, *Error) {
 	}
 }
 
-// skipListSeparator skips the comma after a list entry, where one stands.
 func (p *selParser) skipListSeparator() {
 	if p.r.canRead() && p.r.peek() == ',' {
 		p.r.skip()
 	}
 }
 
-// parseScores keeps the last range when an objective is repeated.
-// vanilla: EntitySelectorOptions scores option
 func (p *selParser) parseScores() *Error {
 	if err := p.expect('{'); err != nil {
 		return err
@@ -50,7 +45,7 @@ func (p *selParser) parseScores() *Error {
 		p.r.skipWhitespace()
 		value, err := p.r.parseRange(ParseIntEnd, "parsing.int.invalid", false)
 		if err != nil {
-			err.Cursor += p.inputStart // the range reads within the selector
+			err.Cursor += p.inputStart
 			return err
 		}
 		expected[name] = value
@@ -67,14 +62,11 @@ func (p *selParser) parseScores() *Error {
 	return nil
 }
 
-// AdvancementWant requires completion or named criteria states.
 type AdvancementWant struct {
 	Done     bool
 	Criteria map[string]bool
 }
 
-// parseAdvancements narrows nonempty requirements to players.
-// vanilla: EntitySelectorOptions advancements option
 func (p *selParser) parseAdvancements() *Error {
 	if err := p.expect('{'); err != nil {
 		return err
@@ -147,7 +139,6 @@ func (p *selParser) parseCriteria() (map[string]bool, *Error) {
 	return criteria, nil
 }
 
-// TeamWant names a team (empty for none), optionally inverted.
 type TeamWant struct {
 	Name   string
 	Invert bool

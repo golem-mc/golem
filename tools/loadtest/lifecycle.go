@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// lifecyclePlayers exercises joins, peer quits and operator kicks without plugins.
 func lifecyclePlayers(e *env) error {
 	if err := e.flatStart("6000", ground+10); err != nil {
 		return err
@@ -23,7 +22,6 @@ func lifecyclePlayers(e *env) error {
 				return
 			case <-pace.C:
 			}
-			// Reuse saved profiles and the observer's already-generated chunks.
 			name := fmt.Sprintf("Lifecycle%d", joins%10)
 			b, err := dialBot(e.o.gameAddr(), name, 2, idle{})
 			if err != nil {

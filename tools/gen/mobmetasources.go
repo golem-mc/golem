@@ -102,7 +102,6 @@ func metaPathName(path string) string {
 	return out.String()
 }
 
-// These shape inputs also refresh the simulation's box when their metadata changes.
 var mobBoxSources = map[string]string{
 	"m.BabyAge":         "",
 	"m.Warden.Pose":     "",
@@ -160,7 +159,6 @@ func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
 		fmt.Fprintf(&out, "MobMetadata%s MobMetadataGroup = %d\n", name, i)
 	}
 	out.WriteString(")\n// Has reports whether the capture group is pending.\nfunc (mask MobMetadataMask) Has(group MobMetadataGroup) bool { return mask[group/64] & (1 << (group%64)) != 0 }\n")
-	// Revision sources reconcile here instead of overriding promoted effect operations.
 	out.WriteString("type mobMetadataExternal struct {\n")
 	for i, s := range sources {
 		if strings.HasSuffix(s.path, "()") {

@@ -96,8 +96,6 @@ func TestVerifyRelease(t *testing.T) {
 	}
 }
 
-// TestPluginCannotImportInternal checks that Go itself, not the launcher,
-// keeps a plugin out of the server's internal packages.
 func TestPluginCannotImportInternal(t *testing.T) {
 	root, err := filepath.Abs("..")
 	if err != nil {
@@ -111,8 +109,6 @@ func TestPluginCannotImportInternal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The server's own go.mod, renamed, so every dependency of the
-	// internal package resolves offline from the module cache.
 	mod := strings.Replace(string(gomod), "module "+serverModule, "module example.com/cheat", 1) +
 		"\nrequire " + serverModule + " v0.0.0\nreplace " + serverModule + " => " + root + "\n"
 	dir := t.TempDir()
@@ -237,7 +233,6 @@ func TestDefaultServerInsideCheckout(t *testing.T) {
 			t.Errorf("the written path %q does not resolve: %v", cfg.Server, err)
 		}
 	}
-	// A module that is not the server's does not make a checkout.
 	other := t.TempDir()
 	writeMod(t, other, "example.com/other")
 	if got := checkoutRoot(other); got != "" {
@@ -245,8 +240,6 @@ func TestDefaultServerInsideCheckout(t *testing.T) {
 	}
 }
 
-// fixture is a launcher.json in a temp directory, a fake module proxy and a
-// local server checkout; no test here touches the network.
 type fixture struct {
 	t      *testing.T
 	dir    string
@@ -256,9 +249,6 @@ type fixture struct {
 	goLine string
 }
 
-// newFixture serves, from a file:// proxy: the server at v1.0.0 and v1.5.0,
-// example.com/warps v1.0.0 (needs the server v1.0.0) and v1.1.0 (needs
-// v1.5.0), and example.com/shops v1.0.0 and v1.2.0.
 func newFixture(t *testing.T, launcherJSON string) *fixture {
 	t.Helper()
 	out, err := exec.Command("go", "env", "GOVERSION").Output()
@@ -273,8 +263,6 @@ func newFixture(t *testing.T, launcherJSON string) *fixture {
 	t.Setenv("GOSUMDB", "off")
 	t.Setenv("GOMODCACHE", filepath.Join(f.dir, "modcache"))
 	t.Setenv("GOPRIVATE", "")
-	// go makes the module cache read-only; the temp directory must be
-	// removable.
 	t.Cleanup(func() {
 		filepath.WalkDir(f.dir, func(p string, d os.DirEntry, err error) error {
 			if err == nil && d.IsDir() {
@@ -302,8 +290,6 @@ func newFixture(t *testing.T, launcherJSON string) *fixture {
 	return f
 }
 
-// publish adds one module version to the fake proxy; require is a require
-// directive's body or "".
 func (f *fixture) publish(path, version, require string, files map[string]string) {
 	f.t.Helper()
 	src := filepath.Join(f.dir, "src", path+"@"+version)
@@ -359,7 +345,6 @@ func (f *fixture) publishHead(path, version, require string, files map[string]st
 	}
 }
 
-// run runs the launcher with args and the fixture's -config and -cache.
 func (f *fixture) run(args ...string) (stdout, stderr string, err error) {
 	var out, errw bytes.Buffer
 	args = append([]string{"-config", f.config, "-cache", f.cache}, args...)
@@ -451,7 +436,6 @@ func TestPluginAddRefusedNeedingNewerServer(t *testing.T) {
 	if got := f.loadCfg(); got.Server != "v1.0.0" || len(got.Plugins) != 0 {
 		t.Errorf("launcher.json changed: %+v", got)
 	}
-	// An older release of it fits.
 	f.must("plugin", "add", "example.com/warps@v1.0.0")
 	if got := f.loadCfg().Plugins; !slices.Equal(got, []string{"example.com/warps@v1.0.0"}) {
 		t.Errorf("plugins = %q", got)
@@ -468,8 +452,6 @@ func TestPluginList(t *testing.T) {
 	}
 }
 
-// publishKit adds example.com/kit v1.0.0 and v1.3.0 to the fake proxy: one
-// module whose plugins are the packages spawn and homes below its root.
 func (f *fixture) publishKit() {
 	for _, v := range []string{"v1.0.0", "v1.3.0"} {
 		f.publish("example.com/kit", v, "", map[string]string{"spawn/spawn.go": "package spawn\n", "homes/homes.go": "package homes\n"})
@@ -486,7 +468,6 @@ func TestPackageInModuleAddListOutdatedUpdate(t *testing.T) {
 	if got := f.loadCfg().Plugins; !slices.Equal(got, []string{"example.com/shops@v1.0.0", "example.com/kit/spawn@v1.3.0"}) {
 		t.Fatalf("plugins after a versionless add = %q", got)
 	}
-	// A second package of the module takes the first along to its version.
 	f.must("plugin", "add", "example.com/kit/homes@v1.0.0")
 	want := []string{"example.com/shops@v1.0.0", "example.com/kit/spawn@v1.0.0", "example.com/kit/homes@v1.0.0"}
 	if got := f.loadCfg().Plugins; !slices.Equal(got, want) {
@@ -506,7 +487,6 @@ func TestPackageInModuleAddListOutdatedUpdate(t *testing.T) {
 		}
 	}
 
-	// Updating one package moves its module's other package, not another module.
 	f.must("update", "spawn")
 	want = []string{"example.com/shops@v1.0.0", "example.com/kit/spawn@v1.3.0", "example.com/kit/homes@v1.3.0"}
 	if got := f.loadCfg().Plugins; !slices.Equal(got, want) {
@@ -583,7 +563,6 @@ func TestOutdatedAndUpdate(t *testing.T) {
 			t.Errorf("outdated lacks %q:\n%s", want, out)
 		}
 	}
-	// Updating one plugin without the server it needs is refused.
 	if _, _, err := f.run("update", "warps"); err == nil || !strings.Contains(err.Error(), "v1.5.0") {
 		t.Errorf("update warps = %v, want a refusal naming v1.5.0", err)
 	}

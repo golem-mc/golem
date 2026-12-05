@@ -20,29 +20,20 @@ func init() {
 	})
 }
 
-// modeledTypes are the "type" values internal/server/world/placed_feature*.go
-// implements: placement modifiers, block predicates, state providers, int
-// and height providers, and configured features. A feature using any other
-// type is left out of the file and stays unplaced.
 var modeledTypes = map[string]bool{
-	// placement modifiers
 	"offset": true, "count_on_every_layer": true,
 	"random_chance": true,
 	"count":         true, "in_square": true, "heightmap": true, "biome": true, "rarity_filter": true,
 	"random_offset": true, "block_predicate_filter": true, "noise_threshold_count": true,
 	"noise_based_count": true, "height_range": true, "environment_scan": true,
 	"surface_relative_threshold_filter": true, "randomly_selected": true,
-	// block predicates
 	"matching_block_tag": true, "matching_blocks": true, "matching_fluids": true, "would_survive": true,
 	"all_of": true, "any_of": true, "not": true, "solid": true, "replaceable": true,
 	"has_sturdy_face": true, "true": true, "inside_world_bounds": true, "volume_match": true,
-	// state providers
 	"copy_properties": true, "dual_noise": true, "noise": true, "noise_threshold": true,
 	"random_block": true, "randomized_int": true, "rotated": true, "rule_based": true, "simple": true, "weighted": true,
-	// int and height providers
 	"constant": true, "uniform": true, "biased_to_bottom": true, "clamped": true,
 	"weighted_list": true, "trapezoid": true, "clamped_normal": true,
-	// configured features
 	"simple_block": true, "block_column": true, "seagrass": true, "kelp": true,
 	"sea_pickle": true, "vines": true, "simple_random_selector": true, "random_boolean_selector": true,
 	"multiface_growth": true, "bamboo": true, "block_pile": true, "vegetation_patch": true, "waterlogged_vegetation_patch": true,
@@ -50,29 +41,19 @@ var modeledTypes = map[string]bool{
 	"spike": true, "disk": true, "desert_well": true, "fossil": true,
 	"single_block_pillar": true, "projected_random_patchy_square": true, "overlay": true, "random_neighbor_spread": true,
 	"sequence": true, "weighted_random_selector": true, "template": true, "lake": true, "root_system": true,
-	// template processor block entity modifiers
 	"append_loot": true,
 }
 
-// jigsawPlacedFeatures are the placed features of the village pools'
-// feature elements that are not in the vegetal step; the trees they name are
-// the tree table's checked ones.
 var jigsawPlacedFeatures = []string{
 	"pile_hay", "pile_ice", "pile_melon", "pile_pumpkin", "pile_snow",
 	"flower_plain", "patch_taiga_grass", "patch_berry_bush", "patch_cactus",
 }
 
-// modeledPredicates are the "predicate_type" values (rule tests) the runtime
-// implements.
 var modeledPredicates = map[string]bool{
 	"tag_match": true, "height_match": true, "any_of": true, "all_of": true, "not": true,
 	"block_match": true, "always_true": true,
 }
 
-// runPlacedFeatures runs the server's data generator and keeps, of the
-// overworld's placed features, those made only of modeled types, each
-// as one line: its name, a tab, and its JSON with the configured features it
-// names written in place.
 func runPlacedFeatures(e *env) error {
 	if _, err := exec.LookPath("java"); err != nil {
 		return fmt.Errorf("java is not on the PATH; the gen tasks provide it through mise (java = temurin-25)")
@@ -106,7 +87,7 @@ func runPlacedFeatures(e *env) error {
 	kept, skipped := 0, 0
 	for _, name := range names {
 		if name == "sculk_patch_deep_dark" {
-			continue // sculk-features owns the native composition.
+			continue
 		}
 		doc, err := r.placed(name)
 		if err != nil {
@@ -130,8 +111,6 @@ func runPlacedFeatures(e *env) error {
 	return e.emitBytes("internal/server/world/levelgen/placed_features.txt", out.Bytes())
 }
 
-// overworldFeatureNames reads the names of every step's features from
-// overworld_features.txt, in order.
 func overworldFeatureNames(e *env) ([]string, error) {
 	data, err := os.ReadFile(filepath.Join(e.root, "internal", "server", "world", "terrain", "overworld_features.txt"))
 	if err != nil {
@@ -147,7 +126,6 @@ func overworldFeatureNames(e *env) ([]string, error) {
 	return names, nil
 }
 
-// featureReader reads the data generator's worldgen JSON.
 type featureReader struct {
 	root string
 	fsys fs.FS
@@ -169,8 +147,6 @@ func (r featureReader) load(kind, name string) (any, error) {
 	return v, json.Unmarshal(data, &v)
 }
 
-// placed reads a placed feature and writes its configured feature, and the
-// placed features the selectors name, in place.
 func (r featureReader) placed(name string) (map[string]any, error) {
 	v, err := r.load("placed_feature", name)
 	if err != nil {
@@ -191,8 +167,6 @@ func (r featureReader) resolvePlaced(doc map[string]any) error {
 	return r.resolveConfigured(doc["feature"])
 }
 
-// resolveConfigured replaces the placed-feature names a selector holds with
-// the features themselves.
 func (r featureReader) resolveConfigured(v any) error {
 	switch t := v.(type) {
 	case map[string]any:
@@ -231,15 +205,11 @@ func (r featureReader) resolveConfigured(v any) error {
 	return nil
 }
 
-// isPlaced reports whether a string in a list names a placed feature rather
-// than a block, which the lists of blocks hold too.
 func (r featureReader) isPlaced(name string) bool {
 	_, err := fs.Stat(r.filesystem(), "placed_feature/"+strings.TrimPrefix(name, "minecraft:")+".json")
 	return err == nil
 }
 
-// unmodeled lists the types and rule-test predicate types in a document that
-// the runtime does not model.
 func unmodeled(v any) []string {
 	seen := map[string]bool{}
 	var walk func(any)

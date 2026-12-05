@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// These write a file straight from a Java program rather than parsing what it
-// prints: the program takes the output path as its argument. The program
-// writes to a scratch file and the runner compares or moves it into place, so
-// -check does not touch the tree.
-
 func init() {
 	register(generator{name: "poplar-golden", doc: "internal/server/world/testdata/poplar_golden.txt: 26.3 poplar trunk and foliage placers", run: func(e *env) error {
 		return runGoldenFile(e, "PoplarGolden", "internal/server/world/testdata/poplar_golden.txt")
@@ -206,8 +201,6 @@ func runGoldenFile(e *env, helper, rel string, inputs ...string) error {
 	return e.emitBytes(rel, data)
 }
 
-// The names come from the JDK the program runs on, not from the server, so
-// there is no classpath.
 func runUnicodeNames(e *env) error {
 	if _, err := exec.LookPath("java"); err != nil {
 		return fmt.Errorf("java is not on the PATH; the gen tasks provide it through mise (java = temurin-25)")

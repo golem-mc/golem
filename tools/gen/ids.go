@@ -17,11 +17,6 @@ func init() {
 	})
 }
 
-// A constant is the type's name followed by the registry path in PascalCase,
-// split on underscores and periods (minecraft:tnt is BlockTnt): a reader turns any
-// name into its constant without looking it up, and a version bump renames
-// nothing it keeps.
-
 var identPath = regexp.MustCompile(`^[a-z0-9_.]+$`)
 
 func ident(prefix, name string) (string, error) {
@@ -39,7 +34,6 @@ func ident(prefix, name string) (string, error) {
 	return b.String(), nil
 }
 
-// idents names every entry, refusing two that share a constant.
 func idents(prefix string, names []string) ([]string, error) {
 	out := make([]string, len(names))
 	seen := map[string]string{}
@@ -57,7 +51,6 @@ func idents(prefix string, names []string) ([]string, error) {
 	return out, nil
 }
 
-// runRegistryIDs writes file with one untyped constant per entry of a registry.
 func runRegistryIDs(e *env, registry, prefix, file, doc string) error {
 	registries, err := e.ref.Registries()
 	if err != nil {
@@ -97,7 +90,6 @@ func runIDs(e *env) error {
 	if err != nil {
 		return err
 	}
-	// The block report and the registry report have to come from the same run.
 	var missing []string
 	for _, name := range blockNames {
 		if _, ok := blocks.Get(name); !ok {
@@ -114,8 +106,6 @@ func runIDs(e *env) error {
 		return fmt.Errorf("block report and registry report disagree; same version?\n  %s", strings.Join(missing[:min(5, len(missing))], ", "))
 	}
 
-	// A block's states are a contiguous run of state IDs in block registry
-	// order, which is what lets BlockOf be built from one range per block.
 	type span struct{ first, deflt int }
 	spans := make([]span, len(blockNames))
 	next := 0

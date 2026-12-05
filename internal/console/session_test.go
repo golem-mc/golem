@@ -10,16 +10,12 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// fakeHost is a ConsoleHost the session tests drive: it keeps the lines it
-// was given, answers each with what the test queued for it, and completes
-// with what the test handed it.
 type fakeHost struct {
-	lines   []string
-	replies [][]protocol.Text
-	start   int
-	matches []string
-	stopped bool
-	// onSuggest, when set, runs as the console asks for completions.
+	lines     []string
+	replies   [][]protocol.Text
+	start     int
+	matches   []string
+	stopped   bool
 	onSuggest func()
 }
 
@@ -42,13 +38,10 @@ func (h *fakeHost) Suggest(text string) (int, []string) {
 
 func (h *fakeHost) Stop() { h.stopped = true }
 
-// testNow is the time the sessions under test read, and replied the prefix
-// their replies carry for it.
 var testNow = time.Date(2026, 10, 16, 21, 4, 5, 0, time.Local)
 
 const replied = "[21:04:05] [Server thread/INFO]: "
 
-// served runs a console over the input given and answers what it printed.
 func served(t *testing.T, host *fakeHost, input string) string {
 	t.Helper()
 	var out bytes.Buffer
@@ -58,8 +51,6 @@ func served(t *testing.T, host *fakeHost, input string) string {
 	return out.String()
 }
 
-// pressed runs a console that edits, over the key presses the shorthand
-// carries, and answers what it printed.
 func pressed(t *testing.T, host *fakeHost, shorthand string) string {
 	t.Helper()
 	var out bytes.Buffer
@@ -68,8 +59,6 @@ func pressed(t *testing.T, host *fakeHost, shorthand string) string {
 	return out.String()
 }
 
-// decodeForTest is the bytes the keys' shorthand stands for, which the
-// terminal would have sent: a readable line of the editor tests' keys.
 func decodeForTest(t *testing.T, shorthand string) string {
 	t.Helper()
 	var b strings.Builder
@@ -132,8 +121,6 @@ func TestSessionEditingTypesAndSubmits(t *testing.T) {
 	if len(host.lines) != 1 || host.lines[0] != "say hi" {
 		t.Fatalf("ran %q, want say hi", host.lines)
 	}
-	// The submitted line is left on its row, the prompt and all, and the
-	// row is then ended for the answer's lines to follow.
 	if !strings.Contains(out, "\r\x1b[J"+prompt+"say hi\r") || !strings.Contains(out, "\x1b[8C\r\n") {
 		t.Errorf("output %q does not carry the submitted row", out)
 	}
@@ -146,8 +133,6 @@ func TestSessionEditingRedrawsAroundKeys(t *testing.T) {
 	host := &fakeHost{}
 	out := pressed(t, host, "say_hi left x")
 
-	// The redraws repaint the prompt and the line as it stands, wiping
-	// whatever stood on the row before.
 	if !strings.Contains(out, "\r\x1b[J"+prompt+"say hi") {
 		t.Errorf("output %q does not carry the first redraw", out)
 	}
@@ -190,8 +175,6 @@ func TestSessionEditingTabListsTheChoices(t *testing.T) {
 	host := &fakeHost{start: 1, matches: []string{"say", "seed", "summon"}}
 	out := pressed(t, host, "tab enter")
 
-	// Several matches are completed as far as they agree and listed, and
-	// the line submitted is what the common prefix left it at.
 	if len(host.lines) != 1 || host.lines[0] != "s" {
 		t.Fatalf("ran %q, want the common prefix", host.lines)
 	}
@@ -259,9 +242,6 @@ func TestSessionRepliesInColour(t *testing.T) {
 	}
 }
 
-// TestSessionRepliesGoToTheLogFile has a console whose file is attached run a
-// line: the stream keeps the reply in colour while the file takes the plain
-// line.
 func TestSessionRepliesGoToTheLogFile(t *testing.T) {
 	host := &fakeHost{replies: [][]protocol.Text{{{Text: "Saved the game", Color: protocol.ColorRed}}}}
 	var out, file bytes.Buffer

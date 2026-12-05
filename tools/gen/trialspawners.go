@@ -22,9 +22,6 @@ func init() {
 	})
 }
 
-// runTrialSpawners writes each data pack trial_spawner config as the SNBT the
-// entity package parses on demand: a number with a fraction or exponent is a
-// double, any other an int, as JsonOps converts them.
 func runTrialSpawners(e *env) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {

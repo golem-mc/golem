@@ -6,7 +6,6 @@ import (
 )
 
 func TestQuoteMatchesJSONDumps(t *testing.T) {
-	// Each want is the input as an escaped, plain-ASCII literal.
 	cases := []struct{ in, want string }{
 		{"minecraft:stone", `"minecraft:stone"`},
 		{`a"b\c`, `"a\"b\\c"`},
@@ -15,7 +14,6 @@ func TestQuoteMatchesJSONDumps(t *testing.T) {
 		{"\x00\x1f\x7f", `"\u0000\u001f\u007f"`},
 		{"caf\u00e9", `"caf\u00e9"`},
 		{"\u2603", `"\u2603"`},
-		// Beyond the BMP a Go literal takes \U, not a surrogate pair.
 		{"\U0001f600", `"\U0001f600"`},
 	}
 	for _, c := range cases {

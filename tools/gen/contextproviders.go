@@ -18,9 +18,6 @@ func init() {
 	})
 }
 
-// The provider decoder lives in internal/server/command, so the table keeps each entry
-// as the JSON the data pack ships and leaves the reading to that decoder.
-// vanilla: ContextIntProviders, ContextFloatProviders, Registries.PREDICATE
 func runContextProviders(e *env) error {
 	dp, err := e.ref.DataPack()
 	if err != nil {

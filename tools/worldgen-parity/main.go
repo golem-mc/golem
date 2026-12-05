@@ -1,6 +1,4 @@
 // Command worldgen-parity compares this repository's world generators with
-// vanilla's, block by block and biome cell by biome cell, for one seed,
-// dimension and chunk range. See tools/README.md.
 package main
 
 import (
@@ -18,7 +16,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// chunkRange is an inclusive rectangle of chunk coordinates.
 type chunkRange struct {
 	X0 int32 `json:"x0"`
 	Z0 int32 `json:"z0"`
@@ -42,7 +39,6 @@ func (r chunkRange) positions() [][2]int32 {
 	return out
 }
 
-// tiles splits the range into rectangles at most size chunks on a side.
 func (r chunkRange) tiles(size int32) []chunkRange {
 	var out []chunkRange
 	for z := r.Z0; z <= r.Z1; z += size {
@@ -53,7 +49,6 @@ func (r chunkRange) tiles(size int32) []chunkRange {
 	return out
 }
 
-// parsePair reads "x,z".
 func parsePair(s string) (int32, int32, error) {
 	a, b, ok := strings.Cut(s, ",")
 	if !ok {
@@ -99,8 +94,6 @@ func main() {
 }
 
 func run(seedSpec, dimName, from, to, refDir, jar, heap, scope, jsonOut, digestsOut, diffOut string, top int, verbose bool, datapacks []string, structures, recordEntities bool, levelType, generatorSettings string) error {
-	// Both servers hash a non-numeric level-seed the same way; passing the
-	// resolved number to vanilla keeps the two from parsing it differently.
 	seed := world.ParseSeed(seedSpec)
 	d, ok := dimensions[dimName]
 	if !ok {
@@ -218,7 +211,6 @@ func run(seedSpec, dimName, from, to, refDir, jar, heap, scope, jsonOut, digests
 	return nil
 }
 
-// stringList collects repeated flags in their load order.
 type stringList []string
 
 func (s *stringList) String() string         { return strings.Join(*s, ",") }
