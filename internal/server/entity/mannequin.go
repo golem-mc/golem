@@ -207,6 +207,11 @@ type MannequinStep struct {
 	DamageType  registry.DamageType
 	PowderSound registry.Sound
 	Powder      bool
+
+	Particles     int32
+	ParticleState uint16
+	ParticleX     float64
+	ParticleZ     float64
 }
 
 func (m *Mannequin) Step(w World) (out MannequinStep) {
@@ -257,6 +262,15 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 	landed := m.travel(w, NewAABB(m.BlastBox()), width/2, gravity, slowFalling, lift, levitating)
 	if rules.FallResetSweep(w, max(m.FallDistance, landed), from, player.Position{X: m.X, Y: m.Y, Z: m.Z}, false, false) {
 		m.FallDistance, landed = 0, 0
+	}
+	if out.Particles = rules.LandingParticleCount(landed, m.Attributes.Value(registry.AttributeSafeFallDistance)); out.Particles > 0 {
+		ox, _, oz, state := rules.OnPosCellFall(w, m.X, m.Y, m.Z, width/2, landed)
+		if registry.BlockOf(state) == registry.BlockAir {
+			out.Particles = 0
+		} else {
+			out.ParticleState = state
+			out.ParticleX, out.ParticleZ = rules.LandingParticleXZ(m.X, m.Z, ox, oz)
+		}
 	}
 	if landed > 0 && out.Damage == 0 {
 		block := rules.FallOn(rules.OnPosFall(w, m.X, m.Y, m.Z, width/2, landed))

@@ -17,8 +17,6 @@ func init() {
 	})
 }
 
-// The generated names are the registry package's DamageScaling,
-// DeathMessageType and DamageEffects constants.
 var (
 	damageScalings = map[string]string{
 		"never":                            "DamageScalesNever",

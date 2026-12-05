@@ -15,7 +15,6 @@ type recordedStep struct {
 	Light string
 }
 
-// featuresOnly excludes reloads from decoration indices.
 func featuresOnly(steps []recordedStep) [][2]int32 {
 	var out [][2]int32
 	for _, step := range steps {
@@ -26,7 +25,6 @@ func featuresOnly(steps []recordedStep) [][2]int32 {
 	return out
 }
 
-// featuresOrder reads decoration starts and light publication across worker threads.
 func featuresOrder(jsonBytes []byte, level string) ([]recordedStep, error) {
 	var data struct {
 		Recording struct {
@@ -89,7 +87,6 @@ func featuresOrder(jsonBytes []byte, level string) ([]recordedStep, error) {
 			events = append(events, feature{step, start})
 		}
 	}
-	// JFR file order groups events from different workers, not their start times.
 	sort.SliceStable(events, func(i, j int) bool { return events[i].start.Before(events[j].start) })
 	out := make([]recordedStep, 0, len(events))
 	for _, e := range events {
@@ -104,12 +101,6 @@ func featuresOrder(jsonBytes []byte, level string) ([]recordedStep, error) {
 	return out, nil
 }
 
-// publishedDuringFeatures moves the light completions recorded while a
-// FEATURES step ran, up to the worker's next event, ahead of that step. The
-// recording runs one worker thread, and the light thread publishes a batch's
-// section map before its completions end, so a step's late reads (small
-// mushrooms in VEGETAL_DECORATION) already see it.
-// vanilla: ThreadedLevelLightEngine.runUpdate, LayerLightSectionStorage.swapSectionMap
 func publishedDuringFeatures(steps []recordedStep) []recordedStep {
 	out := slices.Clone(steps)
 	for i := 0; i < len(out); i++ {

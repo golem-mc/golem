@@ -27,45 +27,28 @@ import (
 	"github.com/golem-mc/golem/launcher/ui"
 )
 
-// serverPrivate (a variable so tests can serve the server from a fake proxy)
-// is whether serverModule's repository is private, as in a private fork. A
-// private one is fetched with git, credentials and all, and never asked of the
-// public module proxy or checksum database (GOPRIVATE).
 var serverPrivate = false
 
-// buildSchema changes when a build of the same inputs would come out
-// differently, so older cached builds are not reused.
 const buildSchema = "1"
 
 type launcher struct {
-	cache string
-	http  *http.Client
-	ui    *ui.UI
-	clock clock
-	// versionsMu guards the version cache file (versionCachePath).
-	versionsMu sync.Mutex
-	// queries holds queryModule's answers, so a command asks go once per
-	// module query however many plugins share the module; queriesMu guards
-	// it, as the update check asks in parallel.
-	queriesMu sync.Mutex
-	queries   map[string]queryAnswer
-	// toolchainMu serialises toolchain's download: concurrent queries share
-	// its zip and unpack directory.
-	toolchainMu sync.Mutex
-	// headsMu guards github-heads.json and headCalls; zips holds the module
-	// downloads a dev update started, and prefetchZips asks for them.
-	headsMu     sync.Mutex
-	headCalls   map[string]*headCall
-	zips        sync.WaitGroup
-	prefetchCtx context.Context
-	// modCacheOnce finds go's module cache directory once.
+	cache        string
+	http         *http.Client
+	ui           *ui.UI
+	clock        clock
+	versionsMu   sync.Mutex
+	queriesMu    sync.Mutex
+	queries      map[string]queryAnswer
+	toolchainMu  sync.Mutex
+	headsMu      sync.Mutex
+	headCalls    map[string]*headCall
+	zips         sync.WaitGroup
+	prefetchCtx  context.Context
 	modCacheOnce sync.Once
 	modCacheDir  string
 	modCacheErr  error
 }
 
-// testLauncher, when set, adjusts every new launcher; tests give it a fake
-// clock or HTTP transport.
 var testLauncher func(*launcher)
 
 func newLauncher(cache string, u *ui.UI) *launcher {
@@ -76,8 +59,6 @@ func newLauncher(cache string, u *ui.UI) *launcher {
 	return l
 }
 
-// step runs f as the step name: a spinner while it runs, then ✓, or ✗ and
-// the go command's messages when it fails.
 func (l *launcher) step(name string, f func() error) error {
 	t := l.ui.Step(name)
 	if err := f(); err != nil {
@@ -92,7 +73,6 @@ func (l *launcher) step(name string, f func() error) error {
 	return nil
 }
 
-// plural answers n and noun, "no plugins", "1 plugin", "3 plugins".
 func plural(n int, noun string) string {
 	switch n {
 	case 0:
@@ -103,8 +83,6 @@ func plural(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
-// server answers the binary to run: the release when there are no plugins
-// and one is published, else a build.
 func (l *launcher) server(ctx context.Context, cfg config, srvDir string, plugins []pluginSpec, rebuild bool) (string, error) {
 	if len(plugins) == 0 && !rebuild && srvDir == "" {
 		bin, err := l.release(ctx, cfg.Server)
@@ -116,7 +94,6 @@ func (l *launcher) server(ctx context.Context, cfg config, srvDir string, plugin
 	return l.build(ctx, cfg, srvDir, plugins, rebuild)
 }
 
-// buildKey names the cache directory of a build of cfg's server and plugins.
 func buildKey(cfg config, srvDir string, plugins []pluginSpec) string {
 	specs := make([]string, len(plugins))
 	for i, p := range plugins {
@@ -128,10 +105,6 @@ func buildKey(cfg config, srvDir string, plugins []pluginSpec) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// build answers a build of the server with plugins, reusing a cached one
-// unless the server (srvDir, when local) or a plugin is a local directory,
-// whose source can change under the same name (the go build cache keeps that
-// rebuild short).
 func (l *launcher) build(ctx context.Context, cfg config, srvDir string, plugins []pluginSpec, rebuild bool) (string, error) {
 	dir := filepath.Join(l.cache, "builds", buildKey(cfg, srvDir, plugins))
 	bin := filepath.Join(dir, exe("golem"))
@@ -145,9 +118,6 @@ func (l *launcher) build(ctx context.Context, cfg config, srvDir string, plugins
 		return "", err
 	}
 
-	// The release's own flags (tools/release), no cgo, so no C toolchain is
-	// needed, and the server's PGO profile; but GOAMD64 is this CPU's level
-	// (env), since the binary only runs here.
 	tmp := bin + ".tmp"
 	err = l.step(fmt.Sprintf("building golem %s with %s", cfg.Server, plural(len(plugins), "plugin")), func() error {
 		dirOut, err := g.run("list", "-m", "-f", "{{.Dir}}", serverModule)
@@ -167,9 +137,6 @@ func (l *launcher) build(ctx context.Context, cfg config, srvDir string, plugins
 	return bin, os.Rename(tmp, bin)
 }
 
-// resolve writes the main module for cfg's server and plugins into workDir,
-// resolves its dependencies and runs the checks, answering the go runner
-// to build with. Nothing is compiled.
 func (l *launcher) resolve(ctx context.Context, workDir string, cfg config, srvDir string, plugins []pluginSpec) (*goRun, error) {
 	gobin, err := l.goCommand(ctx)
 	if err != nil {
@@ -177,9 +144,6 @@ func (l *launcher) resolve(ctx context.Context, workDir string, cfg config, srvD
 	}
 	g := &goRun{ctx: ctx, bin: gobin, toolchain: "local", noSumDB: cfg.updateChannel() == devChannel && githubHeads}
 
-	// The server's go.mod names the toolchain every later step runs.
-	// A local checkout is built as it is, as v0.0.0 (a replace has no
-	// version of its own), and needs no network or token.
 	srv := modInfo{Version: "v0.0.0", GoMod: filepath.Join(srvDir, "go.mod")}
 	if srvDir == "" {
 		err := l.step("downloading golem "+cfg.Server, func() (err error) {
@@ -200,15 +164,10 @@ func (l *launcher) resolve(ctx context.Context, workDir string, cfg config, srvD
 	if err := writeModule(g.dir, goLine, plugins); err != nil {
 		return nil, err
 	}
-	// The server is required, not fetched with go get: go get of a version
-	// would downgrade or drop a plugin needing a newer one, where the check
-	// below should name it.
 	edit := []string{"mod", "edit", "-require=" + serverModule + "@" + srv.Version}
 	if srvDir != "" {
 		edit = append(edit, "-replace="+serverModule+"="+srvDir)
 	}
-	// A local module is replaced once however many of its packages are
-	// listed; go get takes package paths and finds their modules itself.
 	get := []string{"get"}
 	replaced := map[string]bool{}
 	for _, p := range plugins {
@@ -219,8 +178,6 @@ func (l *launcher) resolve(ctx context.Context, workDir string, cfg config, srvD
 			}
 		} else {
 			if g.noSumDB {
-				// A require names the module, so go does not ask the proxy
-				// which shorter path provides the package.
 				edit = append(edit, "-require="+githubModule(p.Path)+"@"+p.Version)
 				continue
 			}
@@ -253,9 +210,6 @@ func (l *launcher) resolve(ctx context.Context, workDir string, cfg config, srvD
 	return g, nil
 }
 
-// writeModule writes a fresh main module into dir: a main package importing
-// the plugins, so their init functions register them, then running the
-// server.
 func writeModule(dir, goLine string, plugins []pluginSpec) error {
 	if err := os.RemoveAll(dir); err != nil {
 		return err
@@ -270,7 +224,6 @@ func writeModule(dir, goLine string, plugins []pluginSpec) error {
 	return os.WriteFile(filepath.Join(dir, "main.go"), mainSource(plugins), 0o644)
 }
 
-// mainSource is the generated main package.
 func mainSource(plugins []pluginSpec) []byte {
 	var b bytes.Buffer
 	b.WriteString("// Code generated by golem-launcher. DO NOT EDIT.\n\npackage main\n\nimport (\n")
@@ -290,8 +243,6 @@ func mainSource(plugins []pluginSpec) []byte {
 	return b.Bytes()
 }
 
-// toolchainOf answers the toolchain a go.mod file asks for: its toolchain
-// line, else its go line as a release.
 func toolchainOf(gomod string) (string, error) {
 	data, err := os.ReadFile(gomod)
 	if err != nil {
@@ -308,7 +259,6 @@ func toolchainOf(gomod string) (string, error) {
 		return "", fmt.Errorf("%s has no go line", gomod)
 	}
 	v := "go" + f.Go.Version
-	// "go 1.27" means the first release of 1.27, go1.27.0.
 	if strings.Count(v, ".") == 1 {
 		v += ".0"
 	}
@@ -318,16 +268,12 @@ func toolchainOf(gomod string) (string, error) {
 	return v, nil
 }
 
-// check refuses a build whose plugins would change the server: a newer
-// server than launcher.json names, a newer version of a module the server
-// uses (unless allowed), or an import of the server's internals.
 func (l *launcher) check(g *goRun, cfg config, srvDir, want, goLine string) error {
 	err := l.step("checking the server version", func() error {
 		got, err := g.run("list", "-m", "-f", "{{.Version}}", serverModule)
 		if err != nil {
 			return err
 		}
-		// A local checkout stands in for every version a plugin asks for.
 		if got = strings.TrimSpace(got); got != want && srvDir == "" {
 			graph, _ := g.run("mod", "graph")
 			return fmt.Errorf("launcher.json names server %s, but a plugin needs %s (%s); run `golem-launcher server %s` to raise it, or use an older plugin",
@@ -368,12 +314,8 @@ func (l *launcher) check(g *goRun, cfg config, srvDir, want, goLine string) erro
 	return err
 }
 
-// listFormat prints a package's module, version, path and imports, one
-// package a line.
 const listFormat = `{{with .Module}}{{.Path}} {{.Version}}{{else}}std -{{end}} {{.ImportPath}}{{range .Imports}} {{.}}{{end}}`
 
-// moduleVersions answers the version of each module listFormat's lines
-// name.
 func moduleVersions(list string) map[string]string {
 	v := map[string]string{}
 	for line := range strings.Lines(list) {
@@ -384,8 +326,6 @@ func moduleVersions(list string) map[string]string {
 	return v
 }
 
-// upgrades answers the modules the server's own build links that the
-// plugin build links at a newer version.
 func upgrades(base, plugins string) []string {
 	got := moduleVersions(plugins)
 	var up []string
@@ -398,11 +338,8 @@ func upgrades(base, plugins string) []string {
 	return up
 }
 
-// baseline answers listFormat's lines for the server built with no plugins,
-// kept per server version.
 func (l *launcher) baseline(g *goRun, srvDir, version, goLine string) (string, error) {
 	cached := filepath.Join(l.cache, "baselines", baselineName(version))
-	// A local checkout changes under one name, so its baseline is not kept.
 	if data, err := os.ReadFile(cached); err == nil && srvDir == "" {
 		return string(data), nil
 	}
@@ -435,13 +372,10 @@ func (l *launcher) baseline(g *goRun, srvDir, version, goLine string) (string, e
 	return list, os.WriteFile(cached, []byte(list), 0o644)
 }
 
-// baselineName is the file name of a server version's baseline.
 func baselineName(version string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(version))
 }
 
-// requirers answers the modules go mod graph says require target, other
-// than the generated main module.
 func requirers(graph, target string) []string {
 	var r []string
 	sc := bufio.NewScanner(strings.NewReader(graph))
@@ -458,24 +392,16 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// goRun runs go commands in dir with the build's fixed environment.
 type goRun struct {
 	ctx       context.Context
 	bin, dir  string
 	toolchain string
-	// noSumDB exempts golem-mc's modules from the checksum database, which
-	// stalls on every new commit; the dev channel sets it.
-	noSumDB bool
+	noSumDB   bool
 }
 
-// env is the caller's environment with the settings the build depends on
-// replaced. GITHUB_TOKEN, when set, reaches git as an HTTP header for
-// github.com only, the way actions/checkout passes its token.
 func (g *goRun) env() []string {
 	fixed := map[string]string{
 		"GOTOOLCHAIN": g.toolchain,
-		// The user's flags could change the build; go get and tidy keep
-		// go.mod complete, so the default -mod=readonly holds.
 		"GOFLAGS":     "",
 		"GOWORK":      "off",
 		"CGO_ENABLED": "0",
@@ -510,8 +436,6 @@ func (g *goRun) env() []string {
 	return env
 }
 
-// run runs go with args, answering its standard output. Its standard error
-// is kept for the error a failure answers, which the step prints.
 func (g *goRun) run(args ...string) (string, error) {
 	cmd := exec.CommandContext(g.ctx, g.bin, args...)
 	cmd.Dir = g.dir
@@ -525,7 +449,6 @@ func (g *goRun) run(args ...string) (string, error) {
 	return string(out), nil
 }
 
-// goError is a go command that failed, with what it wrote to standard error.
 type goError struct {
 	args   []string
 	err    error
@@ -536,12 +459,10 @@ func (e *goError) Error() string { return "go " + strings.Join(e.args, " ") + ":
 
 func (e *goError) Unwrap() error { return e.err }
 
-// modInfo is go mod download -json's answer.
 type modInfo struct {
 	Version, GoMod, Dir, Error string
 }
 
-// download fetches one module version outside any main module.
 func (g *goRun) download(spec string) (modInfo, error) {
 	d := *g
 	d.dir = os.TempDir()
@@ -556,9 +477,6 @@ func (g *goRun) download(spec string) (modInfo, error) {
 	return m, json.Unmarshal([]byte(out), &m)
 }
 
-// amd64Level is the highest GOAMD64 level this CPU supports, up to v3 ("" off
-// amd64). v4's AVX-512 is left out: the compiler gains little from it, and some
-// CPUs lower their clock while running it.
 func amd64Level() string {
 	if runtime.GOARCH != "amd64" {
 		return ""

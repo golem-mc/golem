@@ -16,10 +16,9 @@ func TestViewTimesCompletion(t *testing.T) {
 	}
 	partial := &bot{name: "partial", x: complete.x, z: complete.z}
 	for _, a := range complete.chunkLog[:285] {
-		a.at *= 10 // A slow partial view must not contribute a t100 sample.
+		a.at *= 10
 		partial.chunkLog = append(partial.chunkLog, a)
 	}
-	// Repeated chunks and chunks beyond the configured view do not count.
 	partial.chunkLog = append(partial.chunkLog, partial.chunkLog...)
 	partial.chunkLog = append(partial.chunkLog, chunkArrival{at: time.Hour, x: 111, z: -100})
 

@@ -19,27 +19,11 @@ func init() {
 	})
 }
 
-// The recipe files come from the data pack, item IDs from the data report, trim
-// materials from the per-item component reports, and the trim registry order from
-// registry/registries_gen.go.
-//
-// Only the types this server acts on are kept: crafting_shaped and
-// crafting_shapeless, the four cooking kinds, smithing_transform, smithing_trim
-// and brewing. A recipe whose result has data components is skipped, except the
-// shapeless suspicious stew ones (kept as effect and duration), crafting_imbue
-// (its result takes the source's potion_contents) and brewing (its result's
-// potion).
-//
-// Ingredients are expanded to item ID sets here, following tags recursively
-// through the data pack's item tags: a tag is fixed for the version, so following
-// it at run time would only repeat this.
-
 type recipeStewEffect struct {
 	id       string
 	duration int
 }
 
-// readStewEffect reads the only fixed result component these recipe tables model.
 func readStewEffect(file string, result obj) (*recipeStewEffect, error) {
 	components, has := result.obj("components")
 	if !has || len(components) == 0 {
@@ -53,14 +37,9 @@ func readStewEffect(file string, result obj) (*recipeStewEffect, error) {
 		return nil, fmt.Errorf("%s: want one stew effect, got %d", file, len(effects))
 	}
 	effect := asObj(effects[0], "a stew effect")
-	// vanilla: SuspiciousStewEffects.Entry.CODEC
 	return &recipeStewEffect{effect.str("id"), effect.intOr("duration", 160)}, nil
 }
 
-// defaultCookTime is the time a cooking recipe takes, in ticks, per recipe
-// type; a recipe that says nothing takes the default of its own class.
-// vanilla: SmeltingRecipe, BlastingRecipe, SmokingRecipe,
-// CampfireCookingRecipe getDefaultCookingTime.
 var defaultCookTime = map[string]int{
 	"minecraft:smelting":         200,
 	"minecraft:blasting":         100,
@@ -68,8 +47,6 @@ var defaultCookTime = map[string]int{
 	"minecraft:campfire_cooking": 600,
 }
 
-// keptRecipes are the types written; everything else in the data pack is
-// skipped as not implemented.
 var keptRecipes = []string{
 	"minecraft:crafting_shaped", "minecraft:crafting_shapeless", "minecraft:crafting_imbue",
 	"minecraft:crafting_transmute", "minecraft:crafting_dye",
@@ -77,8 +54,6 @@ var keptRecipes = []string{
 	"minecraft:smithing_transform", "minecraft:smithing_trim", "minecraft:brewing",
 }
 
-// ingredientResolver turns the ingredients of the recipe files into item ID
-// sets.
 type ingredientResolver struct{ itemTags }
 
 type itemTags struct {
@@ -94,9 +69,6 @@ func (r itemTags) itemID(name string) int {
 	return id
 }
 
-// expandTag resolves #namespace:tag into the concrete items it collects. The
-// data pack is the vanilla one, so every tag is a file of the minecraft
-// namespace named after the tag itself.
 func (r itemTags) expandTag(name string, seen []string) []int {
 	if slices.Contains(seen, name) {
 		return nil
@@ -146,9 +118,6 @@ func sortedSet(ids []int) []int {
 
 func (r ingredientResolver) ingredient(value any) []int { return sortedSet(r.expand(value)) }
 
-// optional is the ingredient a smithing recipe's field names, expanded as
-// above, or nil where the recipe leaves the field out: the codec of both
-// smithing kinds allows a template and an addition to be absent.
 func (r ingredientResolver) optional(recipe obj, field string) []int {
 	if !recipe.has(field) {
 		return nil
@@ -172,8 +141,6 @@ func ingredientLists(lists [][]int) string {
 	return strings.Join(parts, ", ")
 }
 
-// goField writes an ingredient as a struct field would hold it; nil is the
-// ingredient the recipe leaves out.
 func goField(ids []int, present bool) string {
 	if !present {
 		return "nil"
@@ -188,10 +155,6 @@ type brewing struct {
 	result, resultPotion int
 }
 
-// brewing reads a brewing recipe of the one shape the pack uses and the
-// table holds: a bottle of one named potion, a bare reagent, and a result
-// that is an item with a potion and nothing else.
-// vanilla: BrewingRecipe.MAP_CODEC, PotionIngredient.MAP_CODEC
 func (r ingredientResolver) brewing(file, id string, recipe obj, potions map[string]int) brewing {
 	input := asObj(recipe.field("input"), "a brewing input")
 	reagent := asObj(recipe.field("reagent"), "a brewing reagent")
@@ -220,14 +183,12 @@ type smithingIngredients struct {
 	hasTemplate, hasAddition bool
 }
 
-// imbue is a row of ImbueRecipes.
 type imbue struct {
 	id               string
 	source, material []int
 	result, count    int
 }
 
-// transmute and dye are the rows of TransmuteRecipes and DyeRecipes.
 type transmute struct {
 	id              string
 	input, material []int
@@ -241,7 +202,6 @@ type dye struct {
 	result, count int
 }
 
-// writeRewriting writes the imbue, transmute and dye tables.
 func writeRewriting(f *gogen.File, imbues []imbue, transmutes []transmute, dyes []dye) {
 	f.WriteString("// ImbueRecipes holds every crafting_imbue recipe of the data pack.\n")
 	f.WriteString("var ImbueRecipes = []ImbueRecipe{\n")
@@ -263,9 +223,6 @@ func writeRewriting(f *gogen.File, imbues []imbue, transmutes []transmute, dyes 
 	f.WriteString("}\n\n")
 }
 
-// rewriting reads a crafting_transmute or crafting_dye recipe. A result with
-// components is not modelled, and an empty id keeps the input's item (0).
-// vanilla: TransmuteResult.MAP_CODEC
 func (r ingredientResolver) rewriting(file, id, kind string, recipe, result obj) (transmute, dye, error) {
 	if result.has("components") {
 		return transmute{}, dye{}, fmt.Errorf("%s: a %s result with components is not modelled", file, kind)
@@ -313,9 +270,6 @@ func runRecipes(e *env) error {
 	}
 	componentsDir := e.ref.ReportPath("minecraft/components/item")
 
-	// trimMaterialOf is the trim material an item provides, from the
-	// minecraft:provides_trim_material component the data report carries for
-	// it; no such component is no trim material.
 	trimMaterialOf := func(item string) int {
 		file := path.Join(componentsDir, item[strings.LastIndex(item, ":")+1:]+".json")
 		components, _ := readObj(file).obj("components")
@@ -331,9 +285,6 @@ func runRecipes(e *env) error {
 		return id
 	}
 
-	// The trim materials, one per item the trim_materials tag collects: the
-	// additions a smithing_trim may name. An item in the tag providing no
-	// material stops the generation rather than being guessed about.
 	trimMaterialItems := map[int]int{}
 	tagFile := "minecraft/tags/item/trim_materials.json"
 	tagBytes, err := dpRead(dp, tagFile)
@@ -411,10 +362,6 @@ func runRecipes(e *env) error {
 		}
 		recipe := decode(b, file)
 		kind := recipe.str("type")
-		// The special recipe files carry no result at all: the client
-		// computes what they make, so there is nothing to read. The smithing
-		// kinds have theirs read below; a trim makes its base the result,
-		// transformed by the ingredients alone.
 		if !slices.Contains(keptRecipes, kind) {
 			skipped[kind]++
 			continue
@@ -439,9 +386,6 @@ func runRecipes(e *env) error {
 		if kind == "minecraft:smithing_transform" {
 			result := asObj(recipe.field("result"), "a result")
 			if result.has("components") {
-				// A result carrying data components cannot be handed to a
-				// player (see protocol.Buffer.ReadSlot), so the recipe is
-				// skipped, though the data pack carries none.
 				skipped[kind+" with components"]++
 				continue
 			}
@@ -486,7 +430,6 @@ func runRecipes(e *env) error {
 		}
 
 		if result.has("components") {
-			// Any other component is not read from a recipe.
 			skipped[kind+" with components"]++
 			continue
 		}
@@ -507,18 +450,12 @@ func runRecipes(e *env) error {
 			}
 			shapedRecipes = append(shapedRecipes, shaped{id, len(rows[0]), len(rows), cells, resultID, resultCount})
 		case "minecraft:crafting_shapeless":
-			// A shapeless list may hold the same ingredient twice, which is
-			// one item in each of two squares, so the duplicates are kept.
 			var ingredients [][]int
 			for _, v := range recipe.list("ingredients") {
 				ingredients = append(ingredients, r.ingredient(v))
 			}
 			shapelessRecipes = append(shapelessRecipes, shapeless{id, ingredients, resultID, resultCount})
 		default:
-			// The recipe's id is the resource location the vanilla server
-			// loads the file under (the minecraft namespace plus the file's
-			// name) and is what a furnace's RecipesUsed compound keys its
-			// counts by.
 			cookingRecipes[kind] = append(cookingRecipes[kind], cooking{
 				id, r.ingredient(recipe.field("ingredient")),
 				resultID, resultCount, recipe.numOr("experience", 0), recipe.intOr("cookingtime", defaultCookTime[kind])})
@@ -551,15 +488,11 @@ func runRecipes(e *env) error {
 		f.Printf("// %s holds every %s recipe of the data pack.\n", variable, kind)
 		f.Printf("var %s = []CookingRecipe{\n", variable)
 		for _, c := range cookingRecipes[kind] {
-			// The ingredient is a struct field rather than a slice element
-			// here, so its type cannot be elided the way the other lists can.
 			f.Printf("\t{\"%s\", Ingredient%s, %d, %d, %s, %d},\n", c.id, goInts(c.ingredient), c.result, c.count,
 				gogen.Float(c.experience), c.cookTime)
 		}
 		f.WriteString("}\n\n")
 	}
-	// The smithing tables: both kinds take their ingredients whole, the way a
-	// struct field does; nil is the ingredient the recipe leaves out.
 	f.WriteString("// SmithingTransformRecipes holds every smithing_transform recipe of the data pack.\n")
 	f.WriteString("var SmithingTransformRecipes = []SmithingTransformRecipe{\n")
 	for _, s := range transforms {
@@ -605,8 +538,6 @@ func runRecipes(e *env) error {
 	return e.emit("registry/recipes_gen.go", f)
 }
 
-// indexedRegistry maps the entries of a synchronized registry to their IDs,
-// the position registry/registries_gen.go gives them.
 func indexedRegistry(e *env, registry string) (map[string]int, error) {
 	names, err := syncedEntries(e, registry)
 	if err != nil {
@@ -619,9 +550,6 @@ func indexedRegistry(e *env, registry string) (map[string]int, error) {
 	return out, nil
 }
 
-// shrunkPattern reads a shaped recipe's pattern rows with the blank edge rows
-// and columns cut off, so the recipe's size is that of its symbols' box.
-// vanilla: ShapedRecipePattern.shrink
 func shrunkPattern(recipe obj) []string {
 	var rows []string
 	for _, row := range recipe.list("pattern") {

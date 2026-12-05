@@ -18,9 +18,6 @@ func init() {
 	})
 }
 
-// treeRoots are the placed features of the overworld's decoration whose
-// features grow trees or huge mushrooms. Each is read with everything its
-// selectors reach.
 var treeRoots = []string{
 	"trees_windswept_savanna", "trees_sparse_jungle", "trees_badlands", "trees_jungle",
 	"trees_savanna", "pale_garden_vegetation", "dark_forest_vegetation", "trees_flower_forest",
@@ -29,17 +26,12 @@ var treeRoots = []string{
 	"trees_taiga", "trees_grove", "trees_windswept_hills", "trees_snowy", "trees_mangrove",
 	"trees_swamp", "trees_water", "trees_plains", "trees_cherry", "trees_dappled_forest", "mushroom_island_vegetation",
 	"bamboo_vegetation", "rooted_azalea_tree", "warm_ocean_vegetation",
-	// The abandoned camps' tree pools name these as feature pool elements.
 	"bamboo_in_structure", "birch_checked", "cherry_bees_005", "cherry_checked",
 	"orange_poplar", "red_poplar", "yellow_poplar",
 }
 
-// treeConfiguredRoots are configured features that tree decorators place by
-// name.
 var treeConfiguredRoots = []string{"nylium_bonemeal", "pale_moss_patch"}
 
-// treeCollector reads the placed and configured features reachable from the
-// roots: a configured feature's selectors name further placed features.
 type treeCollector struct {
 	dp         *vanilla.DataPack
 	placed     map[string]json.RawMessage
@@ -68,8 +60,6 @@ func runOverworldTrees(e *env) error {
 	if err != nil {
 		return err
 	}
-	// Every configured feature is kept, including types the server does not
-	// compile: /place feature then refuses those at placement time.
 	for _, f := range files {
 		if err := c.addConfigured("minecraft:" + strings.TrimSuffix(f, ".json")); err != nil {
 			return err
@@ -139,7 +129,6 @@ func (c *treeCollector) addPlaced(name string) error {
 	return c.addConfiguredRef(p.Feature)
 }
 
-// addConfiguredRef follows a configured feature given by name or inline.
 func (c *treeCollector) addConfiguredRef(ref json.RawMessage) error {
 	var name string
 	if json.Unmarshal(ref, &name) == nil {
@@ -152,13 +141,12 @@ func (c *treeCollector) addConfiguredRef(ref json.RawMessage) error {
 	if err := json.Unmarshal(ref, &inline); err != nil {
 		return err
 	}
-	if inline.Type != "" { // a configured feature written in place
+	if inline.Type != "" {
 		return c.follow("inline", ref)
 	}
 	return c.addConfiguredRef(inline.Feature)
 }
 
-// addPlacedRef follows a placed feature given by name or inline.
 func (c *treeCollector) addPlacedRef(ref json.RawMessage) error {
 	var name string
 	if json.Unmarshal(ref, &name) == nil {
@@ -188,10 +176,7 @@ func (c *treeCollector) addConfigured(name string) error {
 	return nil
 }
 
-// follow adds the features a configured feature's selectors name.
 func (c *treeCollector) follow(name string, raw json.RawMessage) error {
-	// vanilla: Feature.DIRECT_CODEC dispatches the concrete feature's fields
-	// directly.
 	var header struct {
 		Type string `json:"type"`
 	}
@@ -224,7 +209,6 @@ func (c *treeCollector) follow(name string, raw json.RawMessage) error {
 		}
 	case "minecraft:simple_random_selector", "minecraft:sequence", "minecraft:overlay":
 		if err := json.Unmarshal(cf.Features, &refs); err != nil {
-			// vanilla: PlacedFeature.LIST_CODEC permits a single holder too.
 			refs = []json.RawMessage{cf.Features}
 		}
 	case "minecraft:weighted_random_selector":

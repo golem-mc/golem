@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// workspace is a repository root and a reference directory to generate with.
 type workspace struct {
 	t         *testing.T
 	root, ref string
@@ -98,8 +97,6 @@ func (w *workspace) read(rel string) string {
 	return string(b)
 }
 
-// squash collapses runs of blanks, so a check does not depend on how gofmt
-// lined up a table.
 func squash(s string) string { return blanks.ReplaceAllString(s, " ") }
 
 var blanks = regexp.MustCompile(`[ \t]+`)
@@ -147,7 +144,6 @@ func TestTagdefsKeepReferencesAndNestedNames(t *testing.T) {
 	}
 }
 
-// biomeRegistry writes the registry file the biomespawns generator reads biome names from.
 func (w *workspace) biomeRegistry(names ...string) {
 	var entries strings.Builder
 	for _, n := range names {
@@ -195,7 +191,6 @@ func TestRegistriesResolveTagsAndRefuseAStaleReport(t *testing.T) {
 			map[string]any{"name": "minecraft:biome", "entries": []string{"minecraft:plains", "minecraft:desert"}},
 			map[string]any{"name": "minecraft:banner_pattern", "entries": []string{"minecraft:cross"}},
 		},
-		// Neither the registries nor the built-in ones arrive sorted.
 		"tags": []any{
 			map[string]any{"registry": "minecraft:biome", "tags": []any{
 				map[string]any{"name": "minecraft:b", "ids": []int{1}},
@@ -223,9 +218,9 @@ func TestRegistriesResolveTagsAndRefuseAStaleReport(t *testing.T) {
 	got := w.read("registry/registries_gen.go")
 	for _, want := range []string{
 		`const Version = "` + vanilla.DefaultVersion + `"`,
-		`{Name: "minecraft:a", Entries: []string{`, // tags sorted by name
+		`{Name: "minecraft:a", Entries: []string{`,
 		`{Name: "minecraft:base", IDs: []int32{1, 0}}`,
-		"var BlockTags = map[string][]string{\n\t\"minecraft:base\": {\n\t\t\"minecraft:dirt\",\n\t\t\"minecraft:stone\",", // members sorted
+		"var BlockTags = map[string][]string{\n\t\"minecraft:base\": {\n\t\t\"minecraft:dirt\",\n\t\t\"minecraft:stone\",",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
@@ -242,14 +237,12 @@ func TestRegistriesResolveTagsAndRefuseAStaleReport(t *testing.T) {
 			t.Errorf("%s should come before %s:\n%s", order[0], order[1], got)
 		}
 	}
-	// IDs can remain in range across releases while naming different blocks.
 	w.write(w.root, "dump.json", strings.Replace(dump, `"`+vanilla.DefaultVersion+`"`, `"1.0"`, 1))
 	if code, stderr := runWith("registries"); code != 1 || !strings.Contains(stderr, "captured from 1.0, expected "+vanilla.DefaultVersion) {
 		t.Errorf("exit %d, %q; wanted a version mismatch", code, stderr)
 	}
 	w.write(w.root, "dump.json", dump)
 
-	// A tag naming a block the report lacks is not written short.
 	w.report("registries.json", `{"minecraft:block": {"entries": {"minecraft:stone": {"protocol_id": 0}}}}`)
 	if code, stderr := runWith("registries"); code != 1 || !strings.Contains(stderr, "minecraft:base") {
 		t.Errorf("exit %d, %q", code, stderr)

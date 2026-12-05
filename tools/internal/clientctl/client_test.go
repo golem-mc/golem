@@ -17,7 +17,7 @@ func TestCallReportsWhatIsNotTheAgent(t *testing.T) {
 		name    string
 		status  int
 		body    string
-		wantErr string // empty: a Result comes back
+		wantErr string
 	}{
 		{"an agent failure", 404, `{"ok": false, "error": "no such endpoint: /x"}`, ""},
 		{"an empty error page", 502, ``, "HTTP 502"},
@@ -43,7 +43,7 @@ func TestWaitTicksUsesClientTicks(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		ticks   []int
-		ready   int // snapshot index, or -1 if the predicate never holds
+		ready   int
 		budget  int
 		wantErr string
 	}{

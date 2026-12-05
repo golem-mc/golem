@@ -8,8 +8,6 @@ import (
 	"os/exec"
 )
 
-// runServer runs the server as a child, with the launcher's console, and
-// exits with its status: there is no exec to replace the process with.
 func runServer(bin string, args []string) error {
 	cmd := exec.Command(bin, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr

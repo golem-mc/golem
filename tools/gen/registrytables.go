@@ -20,21 +20,10 @@ func init() {
 	})
 }
 
-// The tables come from the server jar, its libraries, the reports and the data
-// pack; a missing registry entry or an unsupported data shape stops the generation.
-// Deliberate policies: shulker conduction is evaluated from the open state in
-// world.chestBlocked, not the coarse default-state table; effect metadata keeps a
-// coloured fallback for particles the writer does not encode; the coarse piston
-// tables keep their leaf/bud/shulker selection while piston bases use the engine's
-// extended-state check; dye colours drop the ARGB alpha byte.
-
 var tableLine = regexp.MustCompile(`TABLE (\w+) ([^\n]+)`)
 
-// tableWriter writes the variables of the file in the order they are given.
 type tableWriter struct{ f *gogen.File }
 
-// emit writes `var name = typ{ "key": value, ... }` sorted by key; the values
-// are Go source.
 func (w tableWriter) emit(name, typ string, values map[string]string) {
 	w.f.Printf("var %s = %s{\n", name, typ)
 	for _, k := range sortedKeys(values) {
@@ -43,7 +32,6 @@ func (w tableWriter) emit(name, typ string, values map[string]string) {
 	w.f.WriteString("}\n\n")
 }
 
-// seq writes `var name = []typ{ v, ... }` in the order given.
 func (w tableWriter) seq(name, typ string, values []string) {
 	w.f.Printf("var %s = []%s{\n", name, typ)
 	for _, v := range values {
@@ -62,7 +50,6 @@ func (w tableWriter) flags(name string, rows [][]string, keyCol int, keep func(r
 	w.emit(name, "map[string]bool", values)
 }
 
-// numberText formats a JSON number as it is written into a table: whole numbers plain, others in float form.
 func numberText(v any) string {
 	switch x := v.(type) {
 	case int64:
@@ -78,7 +65,6 @@ func numberText(v any) string {
 	return ""
 }
 
-// tablesGen holds what the tables are read from.
 type tablesGen struct {
 	e          *env
 	w          tableWriter
@@ -92,7 +78,6 @@ func (g *tablesGen) entryNames(registry string) ([]string, error) {
 	return g.registries.NamesByID("minecraft:" + registry)
 }
 
-// objects reads every JSON file under data/minecraft/<folder>, by name.
 func (g *tablesGen) objects(folder string) (map[string]obj, error) {
 	dir := path.Join("minecraft", folder)
 	files, err := vanilla.Files(g.dp, dir, ".json")
@@ -113,7 +98,6 @@ func (g *tablesGen) objects(folder string) (map[string]obj, error) {
 	return out, nil
 }
 
-// sortedRows are the rows of a kind ordered by an integer column.
 func (g *tablesGen) sortedRows(kind string, col int) [][]string {
 	out := slices.Clone(g.rows[kind])
 	slices.SortStableFunc(out, func(a, b []string) int { return atoi(a[col]) - atoi(b[col]) })
@@ -170,8 +154,6 @@ func runRegistryTables(e *env) error {
 	return e.emit("registry/tables_gen.go", f)
 }
 
-// checkTableRows stops the generation when the rows the Java program printed
-// and the registries report disagree on what exists.
 func checkTableRows(registries vanilla.Registries, rows map[string][][]string) error {
 	for _, c := range []struct{ kind, registry string }{
 		{"ATTRIBUTE", "attribute"}, {"ENVATTR", "environment_attribute"}, {"EFFECT", "mob_effect"}, {"COMPONENT", "data_component_type"}, {"REDSTONE", "block"},
@@ -207,7 +189,6 @@ func checkTableRows(registries vanilla.Registries, rows map[string][][]string) e
 	return nil
 }
 
-// javaTables writes the tables the Java program's rows make.
 func (g *tablesGen) javaTables() {
 	w, rows := g.w, g.rows
 	intCol := func(r []string, col int) int { return atoi(r[col]) }
@@ -260,7 +241,6 @@ func (g *tablesGen) javaTables() {
 	}
 	w.emit("itemBlocks", "map[string]string", itemBlocks)
 
-	// vanilla: PushReaction
 	reactions := []string{"PUSH_PULL", "PUSH", "POPPED", "IMMOVEABLE", "IGNORE_ENTITY"}
 	for _, r := range rows["PISTON"] {
 		if !slices.Contains(reactions, r[1]) {
@@ -291,8 +271,6 @@ func (g *tablesGen) javaTables() {
 		componentIDs[r[0]] = fmt.Sprint(e.ProtocolID)
 	}
 	w.emit("ItemComponentIDs", "map[string]int32", componentIDs)
-	// Shulker conduction depends on its open state and is handled by
-	// world.chestBlocked.
 	for _, p := range []struct {
 		name string
 		col  int
@@ -312,7 +290,6 @@ func (g *tablesGen) javaTables() {
 	}
 }
 
-// dataTables writes the tables read from the data pack and the registries.
 func (g *tablesGen) dataTables() error {
 	w := g.w
 	biomes, err := g.objects("worldgen/biome")
@@ -409,7 +386,6 @@ func (g *tablesGen) dataTables() error {
 	return nil
 }
 
-// itemComponentDefaults writes the set of components in each item prototype.
 func (g *tablesGen) itemComponentDefaults(items []string, components map[string]obj) error {
 	names, err := g.entryNames("data_component_type")
 	if err != nil {
@@ -444,7 +420,6 @@ func (g *tablesGen) itemComponentDefaults(items []string, components map[string]
 	return g.itemPrototypeValues(items, components, ids)
 }
 
-// itemTables writes the tables read from the per-item component reports.
 func (g *tablesGen) itemTables() error {
 	w, e := g.w, g.e
 	components := map[string]obj{}

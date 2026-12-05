@@ -15,25 +15,6 @@ func init() {
 	})
 }
 
-// Sound types are set in the vanilla Java code, not in the reports, so five
-// classes of the client jar are decompiled and read together:
-//
-//	Blocks        block name -> SoundType or BlockSetType/WoodType
-//	SoundType     type name  -> place sound field (GRAVEL -> GRAVEL_PLACE)
-//	SoundEvents   field name -> sound event name (GRAVEL_PLACE -> block.gravel.place)
-//	BlockSetType  type name  -> SoundType
-//	WoodType      type name  -> (SoundType, hangingSignSoundType)
-//
-// Most blocks call .sound(SoundType.X) or a helper in Blocks.register(). Buttons,
-// doors, trapdoors, pressure plates and fence gates take theirs from the
-// BlockSetType or WoodType in their constructor; signs use WoodType.soundType and
-// hanging signs hangingSignSoundType. The default is STONE. Stairs, slabs and walls
-// take the sound of their base block. The block report lists the block names:
-// whatever the code does not resolve is looked up by stripping dye and weathering
-// prefixes. The same resolution gives each block its SoundType, whose volume,
-// pitch and five events blocksoundtypes_gen.go carries.
-
-// soundClasses are the classes to extract and decompile.
 var soundClasses = []struct{ name, class string }{
 	{"Blocks", "net/minecraft/world/level/block/Blocks.class"},
 	{"SoundType", "net/minecraft/world/level/block/SoundType.class"},
@@ -42,20 +23,14 @@ var soundClasses = []struct{ name, class string }{
 	{"WoodType", "net/minecraft/world/level/block/state/properties/WoodType.class"},
 }
 
-// hardcodedHelpers are the helper methods in Blocks that hardcode a SoundType
-// rather than taking one as an argument.
 var hardcodedHelpers = []struct{ helper, sound string }{
 	{"netherStemProperties", "STEM"},
 	{"candleProperties", "CANDLE"},
 }
 
-// defaultSound are the blocks that set no sound, so they keep the properties
-// default STONE, and that no register call or collection names by their
-// report name.
 var defaultSound = []string{"minecraft:potted_azalea_bush", "minecraft:potted_flowering_azalea_bush"}
 
 var (
-	// ColorCollection.zipMap(..., (color, id) -> Blocks.registerSlab(id, BASE.pick(color))).
 	colorCollCopy  = regexp.MustCompile(`public static final ColorCollection<Block> (\w+) = ColorCollection\.zipMap\([^;]*?Blocks\.register(?:Stair|Slab)\(id, \(Block\)(\w+)\.pick\(color\)\)`)
 	soundEventDecl = regexp.MustCompile(`public static final SoundEvent (\w+) = SoundEvents\.register\("([^"]+)"\)`)
 	soundTypeDecl  = regexp.MustCompile(`public static final SoundType (\w+) = new SoundType\(([^,]+), ([^,]+), ` +
@@ -75,8 +50,6 @@ var (
 	ofFullCopy     = regexp.MustCompile(`ofFullCopy\(\(BlockBehaviour\)\(\(BlockBehaviour\)(\w+)\.`)
 )
 
-// parseSoundEvents maps SoundEvents field names to wire sound names
-// (minecraft:block.x.place).
 func parseSoundEvents(text string) map[string]string {
 	events := map[string]string{}
 	for _, m := range soundEventDecl.FindAllStringSubmatch(text, -1) {
@@ -85,15 +58,11 @@ func parseSoundEvents(text string) map[string]string {
 	return events
 }
 
-// soundTypeSpec is a SoundType's constructor arguments: volume and pitch as
-// written, then the break, step, place, hit and fall SoundEvents field names.
 type soundTypeSpec struct {
 	volume, pitch               string
 	brk, step, place, hit, fall string
 }
 
-// parseSoundTypeSpecs maps SoundType field names to their constructor
-// arguments.
 func parseSoundTypeSpecs(text string) map[string]soundTypeSpec {
 	types := map[string]soundTypeSpec{}
 	for _, m := range soundTypeDecl.FindAllStringSubmatch(text, -1) {
@@ -105,9 +74,6 @@ func parseSoundTypeSpecs(text string) map[string]soundTypeSpec {
 	return types
 }
 
-// parseBlockSetTypes maps BlockSetType names to their SoundType field name.
-// The full constructor has SoundType as the 6th argument; the secondary
-// constructor BlockSetType(name) defaults to SoundType.WOOD.
 func parseBlockSetTypes(text string) map[string]string {
 	types := map[string]string{}
 	for _, m := range blockSetFull.FindAllStringSubmatch(text, -1) {
@@ -123,10 +89,6 @@ func parseBlockSetTypes(text string) map[string]string {
 
 type woodSounds struct{ sign, hanging string }
 
-// parseWoodTypes maps WoodType names to (soundType, hangingSignSoundType). The
-// full constructor has SoundType as the 3rd arg and hangingSignSoundType as the
-// 4th; the secondary constructor WoodType(name, BlockSetType.X) defaults to
-// (WOOD, HANGING_SIGN).
 func parseWoodTypes(text string) map[string]woodSounds {
 	types := map[string]woodSounds{}
 	for _, m := range woodTypeFull.FindAllStringSubmatch(text, -1) {
@@ -140,9 +102,6 @@ func parseWoodTypes(text string) map[string]woodSounds {
 	return types
 }
 
-// extractSoundType reads the SoundType out of a register call's argument
-// string: a direct .sound(), a helper method with a SoundType argument, a
-// hardcoded helper, a BlockSetType, a WoodType, or the STONE default.
 func extractSoundType(args string, blockSetTypes map[string]string, woodTypes map[string]woodSounds, fieldName string) string {
 	if m := directSound.FindStringSubmatch(args); m != nil {
 		return m[1]
@@ -157,13 +116,11 @@ func extractSoundType(args string, blockSetTypes map[string]string, woodTypes ma
 			return h.sound
 		}
 	}
-	// BlockSetType.X: the block class constructor sets the sound from it.
 	if m := blockSetRef.FindStringSubmatch(args); m != nil {
 		if st := blockSetTypes[strings.ToLower(m[1])]; st != "" {
 			return st
 		}
 	}
-	// WoodType.X: signs use soundType, hanging signs use hangingSignSoundType.
 	if m := woodTypeRef.FindStringSubmatch(args); m != nil {
 		if wt, ok := woodTypes[strings.ToLower(m[1])]; ok {
 			if strings.Contains(fieldName, "HANGING_SIGN") {
@@ -175,15 +132,11 @@ func extractSoundType(args string, blockSetTypes map[string]string, woodTypes ma
 	return "STONE"
 }
 
-// parseBlocks maps block field names to their SoundType from all the
-// registration patterns.
 func parseBlocks(text string, blockSetTypes map[string]string, woodTypes map[string]woodSounds) map[string]string {
 	blocks := map[string]string{}
-	// Standard: public static final Block X = Blocks.register(...);
 	for _, m := range registerCall.FindAllStringSubmatch(text, -1) {
 		blocks[m[1]] = extractSoundType(m[2], blockSetTypes, woodTypes, m[1])
 	}
-	// Stairs, slabs and walls inherit the sound from the base block.
 	for _, method := range []string{"registerLegacyStair", "registerStair", "registerSlab", "registerWall"} {
 		re := regexp.MustCompile(`public static final Block (\w+) = Blocks\.` + method + `\(\w+\.(\w+), (\w+)(?:, [^)]*)?\);`)
 		for _, m := range re.FindAllStringSubmatch(text, -1) {
@@ -194,29 +147,20 @@ func parseBlocks(text string, blockSetTypes map[string]string, woodTypes map[str
 			}
 		}
 	}
-	// ColorCollection: dyed blocks share one sound. Add the base name so the
-	// cross-reference can strip the colour prefix and look it up. The call may
-	// span multiple lines, so the sound is searched for in the text between
-	// the call and the next public static final.
 	for _, loc := range colorCollRegs.FindAllStringSubmatchIndex(text, -1) {
 		base := strings.TrimPrefix(strings.ToLower(text[loc[2]:loc[3]]), "dyed_")
 		upper := strings.ToUpper(base)
 		blocks[upper] = extractSoundType(statementAfter(text, loc[0], loc[1]), blockSetTypes, woodTypes, upper)
 	}
-	// Dyed stairs and slabs inherit the sound from the dyed base block.
 	for _, m := range colorCollCopy.FindAllStringSubmatch(text, -1) {
 		if sound, ok := blocks[m[2]]; ok {
 			blocks[m[1]] = sound
 		}
 	}
-	// WeatheringCopperCollection: copper blocks share one sound. The call may
-	// span multiple lines (the COPPER_BLOCK one has a multi-line lambda).
 	for _, loc := range copperCollRegs.FindAllStringSubmatchIndex(text, -1) {
 		name := text[loc[2]:loc[3]]
 		blocks[name] = extractSoundType(statementAfter(text, loc[0], loc[1]), blockSetTypes, woodTypes, name)
 	}
-	// Copper collections that use ofFullCopy(BASE) inherit the sound from BASE.
-	// This is a second pass because BASE may not have been parsed yet.
 	for _, loc := range copperCollRegs.FindAllStringSubmatchIndex(text, -1) {
 		name := text[loc[2]:loc[3]]
 		if blocks[name] != "STONE" {
@@ -231,10 +175,6 @@ func parseBlocks(text string, blockSetTypes map[string]string, woodTypes map[str
 	return blocks
 }
 
-// findSound looks up a block's sound, stripping dye and weathering prefixes:
-// minecraft:black_wool -> minecraft:wool, minecraft:exposed_copper ->
-// minecraft:copper_block, minecraft:waxed_exposed_copper ->
-// minecraft:copper_block.
 func findSound(name string, sounds map[string]string, depth int) (string, bool) {
 	if depth > 6 {
 		return "", false
@@ -242,7 +182,6 @@ func findSound(name string, sounds map[string]string, depth int) (string, bool) 
 	if s, ok := sounds[name]; ok {
 		return s, true
 	}
-	// Strip the minecraft: namespace before trying colour/weathering prefixes.
 	if rest, ok := strings.CutPrefix(name, "minecraft:"); ok {
 		if s, ok := findSound(rest, sounds, depth+1); ok {
 			return s, true
@@ -257,12 +196,9 @@ func findSound(name string, sounds map[string]string, depth int) (string, bool) 
 		if s, ok := findSound(stripped, sounds, depth+1); ok {
 			return s, true
 		}
-		// The raw sounds map uses fully-qualified names.
 		if s, ok := findSound("minecraft:"+stripped, sounds, depth+1); ok {
 			return s, true
 		}
-		// For weathering prefixes also try the _block suffix (exposed_copper
-		// is copper_block).
 		if slices.Contains(weatheringPrefixes, p) {
 			if s, ok := findSound(stripped+"_block", sounds, depth+1); ok {
 				return s, true
@@ -295,7 +231,6 @@ func runBlockSoundTypes(e *env) error {
 	woodTypes := parseWoodTypes(sources["WoodType"])
 	blocks := parseBlocks(sources["Blocks"], blockSetTypes, woodTypes)
 
-	// Resolve block field names to minecraft names.
 	rawTypes := map[string]string{}
 	var missing []string
 	for _, field := range sortedKeys(blocks) {
@@ -316,10 +251,6 @@ func runBlockSoundTypes(e *env) error {
 		return fmt.Errorf("no block sound resolved from the decompiled classes; did CFR's output change shape?")
 	}
 
-	// Cross-reference with the block report to fill in blocks registered via
-	// ColorCollection, WeatheringCopperCollection, etc.: anything not directly
-	// in the Blocks.register() calls. Names that are no reported block (the
-	// family names of those collections) are dropped.
 	types := map[string]string{}
 	for _, name := range reportBlocks.Keys() {
 		if t, ok := findSound(name, rawTypes, 0); ok {
@@ -336,8 +267,6 @@ func runBlockSoundTypes(e *env) error {
 	return emitBlockSoundTypes(e, parseSoundTypeSpecs(sources["SoundType"]), soundEvents, types)
 }
 
-// emitBlockSoundTypes writes the SoundType of every block: its table of
-// types, used ones only, and the type each block carries.
 func emitBlockSoundTypes(e *env, specs map[string]soundTypeSpec, events, blockTypes map[string]string) error {
 	registries, err := e.ref.Registries()
 	if err != nil {

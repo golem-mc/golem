@@ -20,18 +20,6 @@ func init() {
 	})
 }
 
-// One JSON file per item in the reports holds its default data components: stack
-// size, durability, food, tool rules, attribute modifiers. This moves them into Go
-// in item registry order, so the table follows the wire IDs.
-//
-// Tool rules name the blocks they cover (a block, a list, or a # tag, which may
-// hold tags). Tags are expanded into block-name sets, and sets several rules share
-// are written once. Rules keep their order: the first that covers a block decides.
-// Whether a block needs the correct tool at all is the block's own fact (blockdrops
-// reads it beside the hardness).
-
-// attributeOperations are AttributeModifier.Operation's names, as the
-// registry's constants for them.
 var attributeOperations = map[string]string{
 	"add_value":            "AttributeAddValue",
 	"add_multiplied_base":  "AttributeAddMultipliedBase",
@@ -40,10 +28,6 @@ var attributeOperations = map[string]string{
 
 const defaultConsumeSound = "minecraft:entity.generic.eat"
 
-// blockTagMembers lists the blocks of a block tag, following the # tag
-// references inside it. The reference is what a rule or another tag names one
-// by: a # followed by the tag's own name, or by a fully qualified minecraft:
-// one.
 func blockTagMembers(dp *vanilla.DataPack, reference string, seen []string) []string {
 	name := strings.TrimPrefix(strings.TrimPrefix(reference, "#"), "minecraft:")
 	if slices.Contains(seen, name) {
@@ -70,15 +54,12 @@ func blockTagMembers(dp *vanilla.DataPack, reference string, seen []string) []st
 }
 
 func effectSpec(effect obj) string {
-	// A MobEffectInstance as a component writes it, with the codec's
-	// defaults: show_icon follows show_particles when left out.
 	particles := effect.boolOr("show_particles", true)
 	return fmt.Sprintf("{Effect: %s, Amplifier: %d, Duration: %d, Ambient: %t, ShowParticles: %t, ShowIcon: %t}",
 		gogen.Quote(effect.str("id")), effect.intOr("amplifier", 0), effect.intOr("duration", 0),
 		effect.boolOr("ambient", false), particles, effect.boolOr("show_icon", particles))
 }
 
-// consumeEffect writes one on_consume_effects entry as a ConsumeEffect literal.
 func (r *itemPropsReader) consumeEffect(item string, effect obj) string {
 	switch effect.str("type") {
 	case "minecraft:apply_effects":
@@ -119,8 +100,6 @@ func (r *itemPropsReader) consumeEffect(item string, effect obj) string {
 	return ""
 }
 
-// goName is an item's name as a Go identifier: each underscore-separated part
-// capitalised, the rest lowered.
 func goName(name string) string {
 	var b strings.Builder
 	for part := range strings.SplitSeq(strings.TrimPrefix(name, "minecraft:"), "_") {
@@ -161,20 +140,14 @@ type consumableSpec struct {
 	drink     bool
 }
 
-// itemPropsReader reads the item component reports into the tables the
-// generated file is made of.
 type itemPropsReader struct {
 	dp          *vanilla.DataPack
 	blockReport vanilla.Blocks
 	sounds      soundHolders
 
-	// The expanded block sets the tool rules name, deduplicated so that a set
-	// several rules share is written out once and pointed at by each of them.
 	blockSets     []toolBlocks
 	blockSetIndex map[string]int
 
-	// Tools and foods become named values of their own so the table reads as
-	// one line per item; everything else is a number.
 	tools            map[string]toolSpec
 	foods            map[string]foodSpec
 	consumables      map[string]consumableSpec
@@ -187,8 +160,6 @@ type itemEntry struct {
 	multi bool
 }
 
-// toolBlocks is what one tool rule names: tags, resolved against the loaded
-// tags when the rule is asked, and blocks listed inline.
 type toolBlocks struct {
 	tags   []string
 	blocks []string
@@ -215,9 +186,6 @@ func (r *itemPropsReader) blockSet(tb toolBlocks) int {
 	return r.blockSetIndex[key]
 }
 
-// ruleBlocks are the tags and blocks one tool rule names. A tag is kept by
-// name so that a data pack's changes to it count; it may be empty here, as
-// incorrect_for_diamond_tool is in this version.
 func (r *itemPropsReader) ruleBlocks(blocks any) toolBlocks {
 	var entries []string
 	switch v := blocks.(type) {
@@ -234,7 +202,7 @@ func (r *itemPropsReader) ruleBlocks(blocks any) toolBlocks {
 	for _, entry := range entries {
 		if after, ok := strings.CutPrefix(entry, "#"); ok {
 			tag := qualified(after)
-			blockTagMembers(r.dp, entry, nil) // stops on a tag the data does not define
+			blockTagMembers(r.dp, entry, nil)
 			tb.tags = append(tb.tags, tag)
 		} else {
 			tb.blocks = append(tb.blocks, qualified(entry))
@@ -244,8 +212,6 @@ func (r *itemPropsReader) ruleBlocks(blocks any) toolBlocks {
 }
 
 func (r *itemPropsReader) tool(tool obj) toolSpec {
-	// A rule may leave out speed or correct_for_drops; vanilla's
-	// getMiningSpeed and isCorrectForDrops then skip it for that question.
 	spec := toolSpec{
 		defaultSpeed: tool.numOr("default_mining_speed", 1.0),
 		perBlock:     tool.intOr("damage_per_block", 1),
@@ -270,9 +236,6 @@ func (r *itemPropsReader) tool(tool obj) toolSpec {
 func attributeModifiers(name string, components obj) []attributeModifier {
 	var modifiers []attributeModifier
 	for _, v := range components.listOr("minecraft:attribute_modifiers") {
-		// Every modifier, in the component's order: an equipped item's go onto
-		// the wearer's attributes in that order. The display only decides the
-		// tooltip, which is the client's.
 		mod := asObj(v, "an attribute modifier")
 		op, known := attributeOperations[mod.str("operation")]
 		if !known {
@@ -286,12 +249,9 @@ func attributeModifiers(name string, components obj) []attributeModifier {
 	return modifiers
 }
 
-// combatParts are the literals of the attack range, the piercing weapon, the
-// kinetic weapon, the minimum attack charge and the damage type, in the order the table lists them.
 func (r *itemPropsReader) combatParts(components obj) []string {
 	var parts []string
 	if ar, ok := components.obj("minecraft:attack_range"); ok {
-		// The codec's defaults, vanilla's AttackRange.CODEC.
 		var fields []string
 		for _, kd := range []struct {
 			key, field string
@@ -303,7 +263,6 @@ func (r *itemPropsReader) combatParts(components obj) []string {
 		parts = append(parts, fmt.Sprintf("AttackRange: &AttackRange{%s}", strings.Join(fields, ", ")))
 	}
 	if pw, ok := components.obj("minecraft:piercing_weapon"); ok {
-		// The codec's defaults, vanilla's PiercingWeapon.CODEC.
 		sound, hitSound := "SoundNone", "SoundNone"
 		if pw.has("sound") {
 			sound = r.sounds.sound(pw.str("sound"))
@@ -315,7 +274,6 @@ func (r *itemPropsReader) combatParts(components obj) []string {
 			pw.boolOr("deals_knockback", true), pw.boolOr("dismounts", false), sound, hitSound))
 	}
 	if kw, ok := components.obj("minecraft:kinetic_weapon"); ok {
-		// The codec's defaults, vanilla's KineticWeapon.CODEC.
 		cond := func(key string) string {
 			c, ok := kw.obj(key)
 			if !ok {
@@ -337,7 +295,6 @@ func (r *itemPropsReader) combatParts(components obj) []string {
 			kwSound("sound"), kwSound("hit_sound")))
 	}
 	if anim, ok := components.obj("minecraft:attack_animation"); ok && (anim.has("type") || anim.has("duration")) {
-		// The codec's defaults, vanilla's SwingAnimation.CODEC.
 		kind := map[string]int{"none": 0, "whack": 1, "stab": 2}
 		t, known := kind[strings.TrimPrefix(anim.strOr("type", "whack"), "minecraft:")]
 		if !known {
@@ -354,9 +311,6 @@ func (r *itemPropsReader) combatParts(components obj) []string {
 	return parts
 }
 
-// meal reads the food and the consumable of an item, recording the ones that
-// need a value of their own. A meal with nothing but its seconds needs no
-// Consumable of its own: ConsumableOf reads those off the Food.
 func (r *itemPropsReader) meal(name string, components obj) (inConsumables bool) {
 	food, hasFood := components.obj("minecraft:food")
 	if hasFood {
@@ -397,7 +351,6 @@ func (r *itemPropsReader) meal(name string, components obj) (inConsumables bool)
 	return true
 }
 
-// item reads one item's components into its line of the table.
 func (r *itemPropsReader) item(name string, components obj) itemEntry {
 	parts := []string{fmt.Sprintf("MaxStack: %d", components.intOr("minecraft:max_stack_size", 64))}
 	if components.has("minecraft:max_damage") {
@@ -416,7 +369,6 @@ func (r *itemPropsReader) item(name string, components obj) itemEntry {
 		parts = append(parts, fmt.Sprintf("Enchantable: %d", int(enchantable.num("value"))))
 	}
 	if weapon, ok := components.obj("minecraft:weapon"); ok {
-		// The codec's defaults, vanilla's Weapon.CODEC.
 		parts = append(parts, fmt.Sprintf("Weapon: &Weapon{DamagePerAttack: %d, DisableBlockingSeconds: %s}",
 			weapon.intOr("item_damage_per_attack", 1), gogen.Float(weapon.numOr("disable_blocking_for_seconds", 0))))
 	}
@@ -443,14 +395,8 @@ func (r *itemPropsReader) item(name string, components obj) itemEntry {
 	return r.finish(name, components, parts, modifiers, inConsumables)
 }
 
-// finish appends what follows the tool, food and consumable on an item's line.
 func (r *itemPropsReader) finish(name string, components obj, parts []string, modifiers []attributeModifier, inConsumables bool) itemEntry {
 	if rep, ok := components.obj("minecraft:repairable"); ok {
-		// The items the anvil repairs the item with: a single reference, a #
-		// tag or a plain item, kept raw: the tag resolves at runtime against
-		// the registry's own item tags, the plain name against the item
-		// registry. Anything else in a report is refused rather than guessed
-		// at.
 		items, isString := rep["items"].(string)
 		if !isString {
 			fail("%s has a repairable of a shape the generator does not read: %v", name, rep["items"])
@@ -460,8 +406,6 @@ func (r *itemPropsReader) finish(name string, components obj, parts []string, mo
 	if ba, ok := components.obj("minecraft:blocks_attacks"); ok {
 		parts = append(parts, "BlocksAttacks: "+r.blocksAttacksLiteral(name, ba))
 	}
-	// An item without use_effects posts no use vibration at all.
-	// vanilla: ItemStack.causeUseVibration, UseEffects.DEFAULT
 	if ue, ok := components.obj("minecraft:use_effects"); !ok || !ue.boolOr("interact_vibrations", true) {
 		parts = append(parts, "NoInteractVibrations: true")
 	}
@@ -477,8 +421,6 @@ func (r *itemPropsReader) finish(name string, components obj, parts []string, mo
 		parts = append(parts, fmt.Sprintf("DeathProtection: %sDeathProtection", goName(name)))
 	}
 	parts = append(parts, r.combatParts(components)...)
-	// The consumable rides on its food's line, so adding one does not break
-	// the alignment of the table around it.
 	consumableLine := 0
 	if inConsumables {
 		consumableLine = 1
@@ -495,10 +437,6 @@ func runItemProps(e *env) error {
 	if err != nil {
 		return err
 	}
-	// minecraft:damage is the component protocol.DataComponentDamage names.
-	// The registry it belongs to is built into the client, so a version bump
-	// that renumbers it has to move the constant too; regenerating after the
-	// bump is what catches that.
 	componentRegistry, ok := registries["minecraft:data_component_type"]
 	if !ok {
 		return fmt.Errorf("the registries report has no minecraft:data_component_type")
@@ -530,11 +468,8 @@ func runItemProps(e *env) error {
 		tools:  map[string]toolSpec{}, foods: map[string]foodSpec{},
 		consumables: map[string]consumableSpec{}, deathProtections: map[string][]string{},
 	}
-	// One pass over every item's components, in the item registry's order.
 	var props []itemEntry
 	for _, name := range itemRegistry {
-		// The report files are named by the item's own path; the namespace the
-		// registry carries is left off them.
 		file := filepath.Join(e.ref.ReportPath("minecraft/components/item"), name[strings.Index(name, ":")+1:]+".json")
 		raw, err := os.ReadFile(file)
 		if os.IsNotExist(err) {
@@ -553,7 +488,6 @@ func runItemProps(e *env) error {
 	return e.emit("registry/itemprops_gen.go", f)
 }
 
-// write lays out the table and the named values it points at.
 func (r *itemPropsReader) write(f *gogen.File, props []itemEntry) {
 	f.WriteString("import \"github.com/golem-mc/golem/internal/protocol\"\n\n")
 	f.WriteString(`// The per-item component data the lookups in itemprops.go answer from:
@@ -604,8 +538,6 @@ var %sTool = &Tool{
 		}
 		f.Printf("\tDefaultMiningSpeed: %s,\n", gogen.Float(tool.defaultSpeed))
 		f.Printf("\tDamagePerBlock: %d,\n", tool.perBlock)
-		// Written every time: the component's default is true, which is not
-		// the Go zero the field left out would read back as.
 		f.Printf("\tCanDestroyBlocksInCreative: %t,\n}\n", tool.creative)
 	}
 
@@ -682,8 +614,6 @@ var %sDeathProtection = []ConsumeEffect{
 	}
 }
 
-// blocksAttacksLiteral is the Go literal of an item's blocks_attacks, with
-// the codec's defaults filled in. vanilla: BlocksAttacks.CODEC
 func (r *itemPropsReader) blocksAttacksLiteral(item string, ba obj) string {
 	reductions := []string{"{Angle: 90.0, Base: 0.0, Factor: 1.0}"}
 	if ba.has("damage_reductions") {
@@ -725,8 +655,6 @@ func (r *itemPropsReader) blocksAttacksLiteral(item string, ba obj) string {
 	return "&BlocksAttacks{" + strings.Join(parts, ", ") + "}"
 }
 
-// damageTypeSetLiteral is the literal of a damage type holder set: a "#tag",
-// one name or a list of names.
 func damageTypeSetLiteral(item string, v any) string {
 	switch set := v.(type) {
 	case string:

@@ -32,7 +32,6 @@ func runLanguage(e *env) error {
 // answers with the template a client of this version would show.
 var vanillaLanguage = map[string]string{
 `)
-	// Sorted by key, one entry per line; gofmt lines the values up.
 	for _, key := range sortedKeys(entries) {
 		f.Printf("\t%s: %s,\n", strconv.Quote(key), strconv.Quote(entries[key]))
 	}

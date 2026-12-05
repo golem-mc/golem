@@ -41,10 +41,13 @@ func TestAMannequinFallsAndTellsItsWatcher(t *testing.T) {
 		damaged    bool
 		fallSounds int
 		bigFalls   int
+		bursts     int
 	}{
-		{"stone", "summon mannequin 3.5 69 3.5", 64, 18, true, 1, 0},
-		{"silent in powder snow", "summon mannequin 3.5 70 3.5 {Silent:1b}", powderTop, 20, false, 0, 0},
-		{"powder snow", "summon mannequin 3.5 70 3.5", powderTop, 20, false, 1, 0},
+		{"stone", "summon mannequin 3.5 69 3.5", 64, 18, true, 1, 0, 1},
+		{"short fall", "summon mannequin 3.5 66 3.5", 64, 20, false, 0, 0, 0},
+		{"silent stone", "summon mannequin 3.5 69 3.5 {Silent:1b}", 64, 18, true, 1, 0, 1},
+		{"silent in powder snow", "summon mannequin 3.5 70 3.5 {Silent:1b}", powderTop, 20, false, 0, 0, 1},
+		{"powder snow", "summon mannequin 3.5 70 3.5", powderTop, 20, false, 1, 0, 1},
 	} {
 		c.Run(t, tc.name, func(t *testing.T) {
 			if tc.landY == powderTop {
@@ -53,7 +56,7 @@ func TestAMannequinFallsAndTellsItsWatcher(t *testing.T) {
 			c.ChatCommand(tc.summon)
 			id := awaitMannequin(t, c, srv).id
 			var moved, damaged bool
-			var small, big int
+			var small, big, bursts int
 			see := func(packet int32, data []byte) bool {
 				switch packet {
 				case protocol.IDPlayTeleportEntity:
@@ -62,6 +65,13 @@ func TestAMannequinFallsAndTellsItsWatcher(t *testing.T) {
 					}
 				case protocol.IDPlayDamageEvent:
 					damaged = damaged || protocol.NewReader(data).ReadVarInt() == id
+				case protocol.IDPlayLevelParticles:
+					if protocol.NewReader(data).ReadVarInt() == protocol.ParticleBlock {
+						bursts++
+						if small+big > 0 {
+							t.Error("block burst came after the fall sound")
+						}
+					}
 				case protocol.IDPlaySoundEffect:
 					sound, _, _, _, _, _, _ := servertest.ReadAmbient(t, data)
 					switch sound {
@@ -78,9 +88,9 @@ func TestAMannequinFallsAndTellsItsWatcher(t *testing.T) {
 				see(packet, data)
 				return false
 			})
-			if !moved || damaged != tc.damaged || small != tc.fallSounds || big != tc.bigFalls {
-				t.Errorf("watcher saw landing at y %v=%v damage=%v small=%d big=%d; want damage=%v small=%d big=%d",
-					tc.landY, moved, damaged, small, big, tc.damaged, tc.fallSounds, tc.bigFalls)
+			if !moved || damaged != tc.damaged || small != tc.fallSounds || big != tc.bigFalls || bursts != tc.bursts {
+				t.Errorf("watcher saw landing at y %v=%v damage=%v small=%d big=%d bursts=%d; want damage=%v small=%d big=%d bursts=%d",
+					tc.landY, moved, damaged, small, big, bursts, tc.damaged, tc.fallSounds, tc.bigFalls, tc.bursts)
 			}
 			if health, _ := nbt.FloatField(mannequinTravelData(t, c, srv), "Health"); health != tc.health {
 				t.Errorf("health = %v, want %v", health, tc.health)

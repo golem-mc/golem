@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// notDirected are the generators `go generate` leaves out, with the reason.
 var notDirected = map[string]string{
 	"registries": "needs a registry dump from a running vanilla server (tools/probe)",
 }
@@ -28,8 +27,6 @@ func repoRoot(t *testing.T) string {
 
 var directive = regexp.MustCompile(`(?m)^//go:generate go run (?:\.\./)+tools/gen ([a-z0-9 -]+)$`)
 
-// directedNames collects the generator names the //go:generate lines under
-// the repository name, with the file each sits in.
 func directedNames(t *testing.T, root string) map[string]string {
 	t.Helper()
 	found := map[string]string{}
@@ -64,8 +61,6 @@ func directedNames(t *testing.T, root string) map[string]string {
 	return found
 }
 
-// Every generator is reachable from `go generate ./...`, or says why not, and
-// every directive names a generator that exists.
 func TestEveryGeneratorHasADirective(t *testing.T) {
 	directed := directedNames(t, repoRoot(t))
 	for _, name := range sortedNames() {
@@ -87,7 +82,6 @@ func TestEveryGeneratorHasADirective(t *testing.T) {
 
 var misePrefix = regexp.MustCompile(`(?m)^\[tasks\."gen:([a-z0-9-]+)"\]\n(?:[^\[\n][^\n]*\n)*?run = "go run \./tools/gen ([a-z0-9-]+)"$`)
 
-// Every generator has a gen:<name> mise task that runs it.
 func TestEveryGeneratorHasAMiseTask(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join(repoRoot(t), "mise.toml"))
 	if err != nil {

@@ -16,25 +16,20 @@ import (
 	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
-// serverProc is a server under test, started in a fresh directory and
-// pinned to its CPUs.
 type serverProc struct {
-	kind     string // "golem" or "vanilla"
+	kind     string
 	cmd      *exec.Cmd
 	stdin    io.WriteCloser
 	dir      string
 	out      string
-	pprof    string // golem's pprof address, empty when not profiling
+	pprof    string
 	jcmd     string
 	rconAddr string
 	start    time.Time
-	exit     chan struct{} // closed when the process has exited
+	exit     chan struct{}
 }
 
-// properties both servers start with; the scenario adds its world type.
 func properties(levelType string, o *options) map[string]string {
-	// Vanilla's flat preset places villages, which golem does not:
-	// off, so the flat scenarios hold only what they build.
 	structures := strconv.FormatBool(levelType != flat)
 	return map[string]string{
 		"server-port":                   strconv.Itoa(o.port),
@@ -62,8 +57,6 @@ func properties(levelType string, o *options) map[string]string {
 	}
 }
 
-// portsFree waits until nothing answers on the game and RCON ports, so a
-// run never talks to the server of the run before it.
 func portsFree(o *options, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
@@ -163,11 +156,10 @@ func (s *serverProc) stop(rc *rcon.Client) {
 
 func (s *serverProc) pid() int { return s.cmd.Process.Pid }
 
-// procSample is the server process's CPU time and resident memory.
 type procSample struct {
 	wall time.Time
-	cpu  float64 // seconds of user and system time
-	rss  float64 // MiB
+	cpu  float64
+	rss  float64
 }
 
 func readProc(pid int) (procSample, error) {
@@ -176,12 +168,11 @@ func readProc(pid int) (procSample, error) {
 	if err != nil {
 		return ps, err
 	}
-	// Fields after the parenthesised command; utime and stime are 14 and 15.
 	rest := string(stat[strings.LastIndexByte(string(stat), ')')+2:])
 	f := strings.Fields(rest)
 	ut, _ := strconv.ParseFloat(f[11], 64)
 	st, _ := strconv.ParseFloat(f[12], 64)
-	ps.cpu = (ut + st) / 100 // CLK_TCK
+	ps.cpu = (ut + st) / 100
 	status, err := os.Open(fmt.Sprintf("/proc/%d/status", pid))
 	if err != nil {
 		return ps, err
@@ -197,7 +188,6 @@ func readProc(pid int) (procSample, error) {
 	return ps, nil
 }
 
-// fetch saves a pprof endpoint's response to path.
 func fetch(url, path string) error {
 	resp, err := http.Get(url)
 	if err != nil {

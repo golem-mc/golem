@@ -17,9 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// readRegionChunk reads one chunk's NBT out of the region files in the
-// world's folder ("region" or "entities"), or returns nil when the region
-// holds no record for it.
 func readRegionChunk(worldDir, folder string, x, z int32) (nbt.Compound, error) {
 	path := filepath.Join(worldDir, folder, fmt.Sprintf("r.%d.%d.mca", x>>5, z>>5))
 	f, err := os.Open(path)
@@ -31,8 +28,6 @@ func readRegionChunk(worldDir, folder string, x, z int32) (nbt.Compound, error) 
 	}
 	defer f.Close()
 
-	// The header is 1024 big-endian location words: a 3-byte sector offset
-	// and a 1-byte sector count, sectors being 4 KiB.
 	var loc [4]byte
 	if _, err := f.ReadAt(loc[:], int64(4*((x&31)+(z&31)*32))); err != nil {
 		return nil, fmt.Errorf("%s header: %w", path, err)
@@ -86,9 +81,6 @@ func readRegionChunk(worldDir, folder string, x, z int32) (nbt.Compound, error) 
 	return c, nil
 }
 
-// readEntitiesChunk reads one chunk's saved entities out of the world's
-// entities region files; a chunk without a record has none.
-// vanilla: EntityStorage.readEntities
 func readEntitiesChunk(worldDir string, x, z int32) ([]nbt.Compound, error) {
 	root, err := readRegionChunk(worldDir, "entities", x, z)
 	if err != nil || root == nil {
@@ -107,9 +99,6 @@ func readEntitiesChunk(worldDir string, x, z int32) ([]nbt.Compound, error) {
 	return out, nil
 }
 
-// decodeVanillaChunk turns a saved chunk into chunkData, resolving every
-// palette entry against this repository's registries. A section the save
-// leaves out reads as air in plains.
 func decodeVanillaChunk(d dimension, root nbt.Compound) (*chunkData, error) {
 	xTag, _ := nbt.IntValue(root["xPos"])
 	zTag, _ := nbt.IntValue(root["zPos"])
@@ -134,7 +123,7 @@ func decodeVanillaChunk(d dimension, root nbt.Compound) (*chunkData, error) {
 		sy, _ := nbt.ByteValue(sec["Y"])
 		base := int(sy) * 16
 		if base < d.MinY || base >= d.MinY+d.Height {
-			continue // the light-only sections above and below the world
+			continue
 		}
 		if bs, ok := nbt.Get[nbt.Compound](sec, "block_states"); ok {
 			states, err := blockPalette(bs)
@@ -147,8 +136,6 @@ func decodeVanillaChunk(d dimension, root nbt.Compound) (*chunkData, error) {
 				return nil, fmt.Errorf("chunk %d,%d section %d blocks: %w", cd.X, cd.Z, sy, err)
 			}
 			for i, p := range idx {
-				// The section stores (y<<4|z)<<4|x, which is index's
-				// order within one section.
 				cd.Blocks[(base-d.MinY)*columnBlocks+i] = states[p]
 			}
 		}
@@ -182,8 +169,6 @@ func decodeVanillaChunk(d dimension, root nbt.Compound) (*chunkData, error) {
 	return cd, nil
 }
 
-// structureStarts lists the structures whose start is in this chunk; the
-// chunks they only reach into hold references to it instead.
 func structureStarts(root nbt.Compound, cx, cz int32) []string {
 	structs, _ := nbt.Get[nbt.Compound](root, "structures")
 	starts, _ := nbt.Get[nbt.Compound](structs, "starts")
@@ -205,7 +190,6 @@ func structureStarts(root nbt.Compound, cx, cz int32) []string {
 	return out
 }
 
-// blockPalette resolves a section's block palette to state IDs.
 func blockPalette(bs nbt.Compound) ([]uint16, error) {
 	pal, ok := nbt.Get[nbt.List](bs, "palette")
 	if !ok || len(pal.Items) == 0 {
@@ -213,7 +197,6 @@ func blockPalette(bs nbt.Compound) ([]uint16, error) {
 	}
 	out := make([]uint16, len(pal.Items))
 	for i, t := range pal.Items {
-		// vanilla: BlockState.CODEC encodes default states as registry names.
 		if name, ok := t.(nbt.String); ok {
 			id, found := registry.FindState(string(name), nil)
 			if !found {
@@ -242,9 +225,6 @@ func blockPalette(bs nbt.Compound) ([]uint16, error) {
 	return out, nil
 }
 
-// resolveState finds the state a vanilla palette entry names, insisting on
-// every property matching: FindState falls back to the default state, which
-// would hide a property our registry spells differently.
 func resolveState(name string, props map[string]string) uint16 {
 	id, ok := registry.FindState(name, props)
 	if !ok {
@@ -257,7 +237,6 @@ func resolveState(name string, props map[string]string) uint16 {
 	return id
 }
 
-// encodeProps is the sorted key=value form BlockStateName returns.
 func encodeProps(props map[string]string) string {
 	keys := make([]string, 0, len(props))
 	for k := range props {
@@ -271,10 +250,6 @@ func encodeProps(props map[string]string) string {
 	return strings.Join(parts, ",")
 }
 
-// unpackPalette reads count palette indices of the given width out of a
-// packed long array. Entries never straddle two longs. A single-entry
-// palette stores no data and reads as all zeros.
-// vanilla: SimpleBitStorage, PalettedContainer.unpack
 func unpackPalette(data []int64, paletteSize, count, bitsPerEntry int) ([]int, error) {
 	out := make([]int, count)
 	if paletteSize <= 1 {
@@ -296,8 +271,6 @@ func unpackPalette(data []int64, paletteSize, count, bitsPerEntry int) ([]int, e
 	return out, nil
 }
 
-// ceilLog2 is the bits needed to number n palette entries.
-// vanilla: Mth.ceillog2
 func ceilLog2(n int) int {
 	if n <= 1 {
 		return 0

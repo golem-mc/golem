@@ -9,22 +9,13 @@ import (
 	"unicode/utf8"
 )
 
-// screen is a terminal small enough to check the console's drawing against:
-// it prints runes at their display width, wraps at the margin as xterm and
-// tmux do, scrolls, reflows wrapped rows on a resize as tmux does, and knows
-// the few sequences the console sends.
 type screen struct {
 	t             *testing.T
 	width, height int
-	// cells holds each row's runes; a wide rune's second cell is -1.
-	cells [][]rune
-	// wrapped marks a row whose text ran on into the next by wrapping,
-	// which a resize joins back up.
-	wrapped []bool
-	// x may equal width: the cursor then waits on the margin until the
-	// next rune wraps it, as a real terminal's does.
-	x, y int
-	rest []byte
+	cells         [][]rune
+	wrapped       []bool
+	x, y          int
+	rest          []byte
 }
 
 func newScreen(t *testing.T, width, height int) *screen {
@@ -47,8 +38,6 @@ func (s *screen) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// step interprets the first rune or sequence of b, answering the bytes it
-// took, or zero when b holds only the start of one.
 func (s *screen) step(b []byte) int {
 	switch b[0] {
 	case '\r':
@@ -134,13 +123,10 @@ func (s *screen) lineFeed() {
 	s.wrapped = append(s.wrapped[1:], false)
 }
 
-// resize changes the width, joining wrapped rows into their lines and
-// wrapping those again at the new width, the cursor moving with its text.
-// Narrow runes only.
 func (s *screen) resize(width int) {
 	type line struct {
 		text   []rune
-		cursor int // the cursor's offset in the line, or -1
+		cursor int
 	}
 	var lines []line
 	cur := line{cursor: -1}
@@ -177,7 +163,6 @@ func (s *screen) resize(width int) {
 			s.wrapped = append(s.wrapped, i < rows-1)
 		}
 	}
-	// The rows the reflow added run off the bottom, blank ones first.
 	for len(s.cells) > s.height && len(s.cells)-1 > s.y {
 		last := len(s.cells) - 1
 		if strings.TrimRight(string(s.cells[last]), "\x00") != "" {
@@ -195,7 +180,6 @@ func (s *screen) resize(width int) {
 	}
 }
 
-// rows is the screen's text, trailing blanks and blank rows trimmed.
 func (s *screen) rows() []string {
 	var rows []string
 	for _, row := range s.cells {
@@ -217,12 +201,8 @@ func (s *screen) rows() []string {
 	return rows
 }
 
-// cursor is where the cursor shows, a cursor waiting on the margin showing
-// in the last column.
 func (s *screen) cursor() (x, y int) { return min(s.x, s.width-1), s.y }
 
-// onScreen runs an editing console over the input on a screen of the size
-// given, answering the session and the screen.
 func onScreen(t *testing.T, input string, width, height int) (*Session, *screen, *fakeHost) {
 	t.Helper()
 	host := &fakeHost{}
@@ -249,8 +229,6 @@ func TestScreenWrappedLineRedrawsInPlace(t *testing.T) {
 	input := "say " + long + strings.Repeat("\x1b[D", 4) + "Z\x7f\x7f"
 	_, scr, _ := onScreen(t, input, 100, 30)
 
-	// Left four, Z, two backspaces: the Z and the rune before it are gone,
-	// and the cursor stands where the Z was typed, less one.
 	line := "say " + long[:115] + long[116:]
 	text := prompt + line
 	wantScreen(t, scr, []string{text[:100], text[100:]}, 21, 1)
@@ -262,8 +240,6 @@ func TestScreenWideRunesPlaceTheCursorByColumns(t *testing.T) {
 }
 
 func TestLoneEscapeTimesOut(t *testing.T) {
-	// The escape key, then a key a moment later: the escape is given up on
-	// and the later key types as itself.
 	r, w := io.Pipe()
 	host := &fakeHost{}
 	s := newSession(r, io.Discard, io.Discard, host, true)
@@ -288,8 +264,6 @@ func TestLoneEscapeTimesOut(t *testing.T) {
 	}
 }
 
-// resizedScreen types the line on a screen of the first width, resizes it to
-// the second when the console asks for completions (tab), and types the rest.
 func resizedScreen(t *testing.T, before, after int, line, rest string) *screen {
 	t.Helper()
 	scr := newScreen(t, before, 30)
@@ -305,7 +279,6 @@ func resizedScreen(t *testing.T, before, after int, line, rest string) *screen {
 	return scr
 }
 
-// wrapRows is text cut into rows of the width.
 func wrapRows(text string, width int) []string {
 	var rows []string
 	for len(text) > width {
@@ -330,8 +303,6 @@ func at(rows []string, i int) string {
 }
 
 func TestScreenInterruptWipesAWrappedLine(t *testing.T) {
-	// Ctrl-C with the cursor on the second row wipes both rows (the blank
-	// row is where the line stood); the buffered line is drawn once below.
 	_, scr, host := onScreen(t, "say abcdefghijklmnop\x03", 10, 10)
 	wantScreen(t, scr, []string{"", "> say abcd", "efghijklmn", "op"}, 2, 3)
 	if !host.stopped {

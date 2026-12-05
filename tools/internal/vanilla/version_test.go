@@ -42,8 +42,6 @@ func TestVersionInfoReadsJarMetadataAndRejectsAnotherRelease(t *testing.T) {
 		t.Errorf("version.json = %+v", v)
 	}
 
-	// ClientJar prefers a fully installed client; a leftover one must not
-	// silently supply the metadata of the release being migrated away from.
 	if err := os.Mkdir(filepath.Join(ref.Dir, "client"), 0o755); err != nil {
 		t.Fatal(err)
 	}

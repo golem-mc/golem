@@ -1,6 +1,5 @@
 package main
 
-// The type declarations and prose recipebook_gen.go carries between its tables.
 const recipeBookTypes = `// The tables behind the recipe book packets a client is sent at join: the
 // item groups its filters test against, the stonecutter's recipe list, and
 // the recipes a player knows the moment they arrive. tools/gen recipebook

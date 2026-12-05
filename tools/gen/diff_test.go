@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// TestDiffCutsAtTheLimitAndCountsTheRest deletes a file of n lines, whose
-// diff is n+3 lines long.
 func TestDiffCutsAtTheLimitAndCountsTheRest(t *testing.T) {
 	if _, err := exec.LookPath("diff"); err != nil {
 		t.Skip("no diff on the PATH")
@@ -18,11 +16,11 @@ func TestDiffCutsAtTheLimitAndCountsTheRest(t *testing.T) {
 	notice := func(more int) string { return fmt.Sprintf("... %d more diff lines\n", more) }
 	for _, c := range []struct {
 		lines int
-		want  string // the notice at the end, if any
+		want  string
 	}{
 		{maxDiffLines - 3, ""},
 		{maxDiffLines - 2, notice(1)},
-		{maxDiffLines + 40, notice(43)}, // 103 diff lines, 60 shown
+		{maxDiffLines + 40, notice(43)},
 	} {
 		var old strings.Builder
 		for i := range c.lines {

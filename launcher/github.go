@@ -23,24 +23,16 @@ import (
 	modzip "golang.org/x/mod/zip"
 )
 
-// The dev channel resolves a golem-mc module's HEAD from GitHub: the module
-// proxy fetches every new commit upstream before it answers, which takes
-// 15-30 s per module.
 var (
 	githubAPI   = "https://api.github.com"
 	codeloadURL = "https://codeload.github.com"
-	// githubHeads turns the GitHub lookup off; tests that stand in for the
-	// module proxy do.
 	githubHeads = true
 )
 
 const githubOrg = "github.com/golem-mc"
 
-// majorSuffix is the /vN a module path ends in from v2 on.
 var majorSuffix = regexp.MustCompile(`^v([2-9]|[1-9][0-9]+)$`)
 
-// headEntry is what the launcher remembers of one module's main branch, so a
-// request with its ETags can be answered 304.
 type headEntry struct {
 	ETag     string   `json:"etag"`
 	Version  string   `json:"version"`
@@ -48,7 +40,6 @@ type headEntry struct {
 	Tags     []string `json:"tags,omitempty"`
 }
 
-// headCall is one module's lookup in flight, shared by every query for it.
 type headCall struct {
 	done    chan struct{}
 	version string
@@ -57,11 +48,6 @@ type headCall struct {
 
 func (l *launcher) headsPath() string { return filepath.Join(l.cache, "github-heads.json") }
 
-// githubHead answers the query q (module@HEAD) from GitHub. handled is false
-// when q is not for a golem-mc module, or the lookup failed (said in the
-// step's output): go answers those. A path below a repository's root, and
-// github.com/golem-mc itself, are answered as no module, so nested modules
-// are not found on this path.
 func (l *launcher) githubHead(ctx context.Context, q string) (version string, handled bool, err error) {
 	mod, ok := strings.CutSuffix(q, "@HEAD")
 	if !githubHeads || !ok || !strings.HasPrefix(mod+"/", "github.com/") {
@@ -107,8 +93,6 @@ func (l *launcher) githubHead(ctx context.Context, q string) (version string, ha
 	return c.version, true, nil
 }
 
-// githubModule answers the module of package p: the repository's root for a
-// path under github.com/golem-mc (with its /vN suffix), p itself otherwise.
 func githubModule(p string) string {
 	rest, ok := strings.CutPrefix(p, githubOrg+"/")
 	if !ok {
@@ -121,15 +105,13 @@ func githubModule(p string) string {
 	return githubOrg + "/" + elems[0]
 }
 
-// ghResult is one GitHub API answer.
 type ghResult struct {
 	body []byte
 	etag string
-	same bool // 304
+	same bool
 	err  error
 }
 
-// ghGet GETs an API path, conditional on etag when it is not "".
 func (l *launcher) ghGet(ctx context.Context, p, etag string) ghResult {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, githubAPI+p, nil)
 	if err != nil {
@@ -157,16 +139,12 @@ func (l *launcher) ghGet(ctx context.Context, p, etag string) ghResult {
 	return ghResult{err: fmt.Errorf("GET %s: %s", p, resp.Status)}
 }
 
-// lookupHead answers the version go names for mod@HEAD, the module at the
-// root of repo with major version suffix major ("" or "vN").
 func (l *launcher) lookupHead(ctx context.Context, mod, repo, major string) (string, error) {
 	api := "/repos/golem-mc/" + repo
 	l.headsMu.Lock()
 	old := l.readHeads()[mod]
 	l.headsMu.Unlock()
 
-	// The commit and the tags are asked at once; so is the zip, once the
-	// commit's sha is known, long before the version is.
 	commitC, tagsC := make(chan ghResult, 1), make(chan ghResult, 1)
 	etag := ""
 	if old.Version != "" {
@@ -196,7 +174,6 @@ func (l *launcher) lookupHead(ctx context.Context, mod, repo, major string) (str
 	sha := commit.SHA
 	var zipC chan zipResult
 	if pctx := l.prefetchCtx; pctx != nil {
-		// Not ctx: pluginModule cancels it once it has its answer.
 		zipC = make(chan zipResult, 1)
 		go func() {
 			data, err := l.codeload(pctx, repo, sha)
@@ -225,8 +202,6 @@ func (l *launcher) lookupHead(ctx context.Context, mod, repo, major string) (str
 	if base == "" {
 		version = module.PseudoVersion(major, "", commit.Commit.Committer.Date, sha[:12])
 	} else {
-		// go bases the version on the newest tag below the commit; any
-		// other shape of history is left to it.
 		cmp := l.ghGet(ctx, api+"/compare/"+base+"..."+sha+"?per_page=1", "")
 		if cmp.err != nil {
 			return "", cmp.err
@@ -269,8 +244,7 @@ func (l *launcher) lookupHead(ctx context.Context, mod, repo, major string) (str
 	return version, nil
 }
 
-// readHeads answers the remembered main branches by module. headsMu must be
-// held.
+// headsMu must be held.
 func (l *launcher) readHeads() map[string]headEntry {
 	m := map[string]headEntry{}
 	if data, err := os.ReadFile(l.headsPath()); err == nil && json.Unmarshal(data, &m) != nil {
@@ -279,8 +253,6 @@ func (l *launcher) readHeads() map[string]headEntry {
 	return m
 }
 
-// newestTag answers the highest release or pre-release tag of the module
-// whose path has major version suffix major, or "".
 func newestTag(tags []string, major string) string {
 	best := ""
 	for _, t := range tags {
@@ -302,7 +274,6 @@ type zipResult struct {
 	err  error
 }
 
-// codeload downloads repo's source at sha.
 func (l *launcher) codeload(ctx context.Context, repo, sha string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, codeloadURL+"/golem-mc/"+repo+"/zip/"+sha, nil)
 	if err != nil {
@@ -319,10 +290,8 @@ func (l *launcher) codeload(ctx context.Context, repo, sha string) ([]byte, erro
 	return io.ReadAll(resp.Body)
 }
 
-// waitZips waits for the prefetched modules to be in the module cache.
 func (l *launcher) waitZips() { l.zips.Wait() }
 
-// modCache answers go's module cache directory.
 func (l *launcher) modCache(ctx context.Context) (string, error) {
 	l.modCacheOnce.Do(func() {
 		var gobin string
@@ -338,9 +307,6 @@ func (l *launcher) modCache(ctx context.Context) (string, error) {
 	return l.modCacheDir, l.modCacheErr
 }
 
-// installZip writes the source archive data of a GitHub repository into go's
-// module cache as mod@version, in go's format, so go neither asks the proxy
-// nor the checksum database for it.
 func (l *launcher) installZip(ctx context.Context, mod, version string, t time.Time, data []byte) error {
 	cache, err := l.modCache(ctx)
 	if err != nil {
@@ -365,7 +331,6 @@ func (l *launcher) installZip(ctx context.Context, mod, version string, t time.T
 	defer os.RemoveAll(tmp)
 	src := filepath.Join(tmp, "src")
 	for _, f := range zr.File {
-		// The archive's files sit in one directory, <repo>-<sha>.
 		_, name, ok := strings.Cut(f.Name, "/")
 		if !ok || name == "" || !f.Mode().IsRegular() || !filepath.IsLocal(name) {
 			continue
@@ -407,7 +372,6 @@ func (l *launcher) installZip(ctx context.Context, mod, version string, t time.T
 		Version string
 		Time    time.Time
 	}{version, t.UTC()})
-	// .info last: it is what says the version is cached.
 	for _, w := range []struct {
 		ext  string
 		data []byte

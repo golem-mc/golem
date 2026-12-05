@@ -83,7 +83,6 @@ func (g *tablesGen) itemPrototypeValues(items []string, components map[string]ob
 	return nil
 }
 
-// itemTableComponents reads defaults only when the release registers the component.
 func itemTableComponents(e *env, component string) (map[string]obj, bool) {
 	registries, err := e.ref.Registries()
 	if err != nil {
@@ -111,8 +110,6 @@ func itemTableComponents(e *env, component string) (map[string]obj, bool) {
 	return result, true
 }
 
-// cookingNumber evaluates only the two furnace contexts represented by the tables.
-// vanilla: CookingFuel, Quotient.getIntUnsafe, ConditionalValue
 func cookingNumber(r lootCodec, kind string, v any, fast bool, stack []string) float64 {
 	if n, ok := asNum(v); ok {
 		if math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || n > math.MaxInt32 || kind == "int" && math.Trunc(n) != n {
@@ -192,9 +189,6 @@ func componentFuels(e *env) (map[string]int, bool) {
 	return fuels, true
 }
 
-// brewingFuels reads the brews each brewing fuel loads. The table carries no
-// speed, so a fuel that does not brew at the plain one stops the generation.
-// vanilla: BrewingFuel
 func brewingFuels(e *env) map[string]int {
 	fuels := map[string]int{}
 	components, present := itemTableComponents(e, "minecraft:brewing_fuel")
@@ -220,7 +214,6 @@ func brewingFuels(e *env) map[string]int {
 	return fuels
 }
 
-// componentCompost keeps ResolvableInt references so packs can override them.
 func componentCompost(e *env) (map[string]string, bool) {
 	components, present := itemTableComponents(e, "minecraft:compostable")
 	if !present {

@@ -1,16 +1,10 @@
-// Command clientctl drives a Minecraft client running the clientctl agent over HTTP
-// (see tools/internal/clientctl for what the agent answers).
-//
-// Start the client with the agent, then send commands:
+// Command clientctl drives a Minecraft client running the clientctl agent over HTTP.
 //
 //	CLIENTCTL=1 mise run client:run 127.0.0.1:25565
 //	go run ./tools/clientctl state
 //	go run ./tools/clientctl chat "/time set noon"
 //	go run ./tools/clientctl input -forward -ticks 20
 //	go run ./tools/clientctl wait -kind death
-//
-// The agent's port is CLIENTCTL_PORT (default 25700); CLIENTCTL_HOST names another
-// machine.
 package main
 
 import (
@@ -197,10 +191,6 @@ func dispatch(command string, args []string, c *clientctl.Client, stderr io.Writ
 	return nil, fmt.Errorf("no command %q\n%s", command, usage)
 }
 
-// parseArgs reads the flags of fl and exactly n positional arguments, in any
-// order (`click 5 -button 1` and `click -button 1 5` alike, as argparse did).
-// A negative number is a positional (`click -999` clicks outside the window),
-// and everything after -- is. missing is the error when there are fewer.
 func parseArgs(fl *flag.FlagSet, args []string, n int, missing string) ([]string, error) {
 	var pos []string
 	for i := 0; i < len(args); i++ {
@@ -213,8 +203,6 @@ func parseArgs(fl *flag.FlagSet, args []string, n int, missing string) ([]string
 			pos = append(pos, args[i+1:]...)
 			break
 		}
-		// A flag goes to the flag set with its value, which is the next
-		// argument unless the flag is a boolean or has an =.
 		take := 1
 		if name, _, hasValue := strings.Cut(strings.TrimLeft(tok, "-"), "="); !hasValue && i+1 < len(args) {
 			if f := fl.Lookup(name); f != nil && !isBoolFlag(f) {

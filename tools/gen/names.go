@@ -2,28 +2,20 @@ package main
 
 import "fmt"
 
-// The registries the client keeps to itself: the report lists their entries
-// by protocol ID, and these generators write the names out in that order, so
-// a name's position is its ID.
-
-// nameTable is one Go variable holding a registry's names.
 type nameTable struct {
-	registry string // key in registries.json
-	variable string
-	doc      string // the variable's comment, verbatim
-	set      bool   // a map[string]bool instead of a []string
-	// idType, when set, also declares an int32 type of that name with one
-	// constant per entry, named by ident, valued at its ID (plus one for reserveZero).
+	registry    string
+	variable    string
+	doc         string
+	set         bool
 	idType      string
-	idDoc       string // idType's comment, verbatim
-	reserveZero bool   // Registry IDs are offset by one, reserving zero for none.
+	idDoc       string
+	reserveZero bool
 }
 
-// nameFile is one generated file.
 type nameFile struct {
 	out    string
 	pkg    string
-	from   string // completes the header; {version} is the Minecraft version
+	from   string
 	tables []nameTable
 }
 

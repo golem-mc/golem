@@ -19,23 +19,15 @@ import (
 	"github.com/golem-mc/golem/tools/internal/rcon"
 )
 
-// cacheConfig separates worlds generated with different server settings.
 type cacheConfig struct {
-	Version         string   `json:"version"`
-	Datapacks       []string `json:"datapacks,omitempty"`
-	DatapackDigests []string `json:"datapack_digests,omitempty"`
-	NoStructures    bool     `json:"no_structures,omitempty"`
-	// LevelType is the world preset, empty for minecraft:normal so the
-	// caches recorded before it keep their names.
-	LevelType string `json:"level_type,omitempty"`
-	// GeneratorSettings is a flat world's generator-settings JSON, empty for
-	// the default flat world.
-	GeneratorSettings string `json:"generator_settings,omitempty"`
+	Version           string   `json:"version"`
+	Datapacks         []string `json:"datapacks,omitempty"`
+	DatapackDigests   []string `json:"datapack_digests,omitempty"`
+	NoStructures      bool     `json:"no_structures,omitempty"`
+	LevelType         string   `json:"level_type,omitempty"`
+	GeneratorSettings string   `json:"generator_settings,omitempty"`
 }
 
-// levelTypeID is a -level-type value as vanilla looks it up: lowercased, in
-// the minecraft namespace when it names none, and empty for minecraft:normal.
-// vanilla: DedicatedServerProperties.WorldDimensionData.create
 func levelTypeID(value string) string {
 	id := strings.ToLower(strings.TrimSpace(value))
 	if !strings.Contains(id, ":") {
@@ -47,7 +39,6 @@ func levelTypeID(value string) string {
 	return id
 }
 
-// levelType is the world preset both servers generate.
 func (c cacheConfig) levelType() string {
 	if c.LevelType == "" {
 		return "minecraft:normal"
@@ -55,40 +46,31 @@ func (c cacheConfig) levelType() string {
 	return c.LevelType
 }
 
-// propertyValue escapes a server.properties value for java.util.Properties.
 var propertyValue = strings.NewReplacer(`\`, `\\`, ":", `\:`, "=", `\=`, "\n", `\n`).Replace
 
-// matches reports whether a cache recorded under c serves a run of other.
-// Pack caches recorded before digests cannot identify the resources used.
 func (c cacheConfig) matches(other cacheConfig) bool {
 	return c.Version == other.Version && c.NoStructures == other.NoStructures && slices.Equal(c.Datapacks, other.Datapacks) &&
 		len(c.DatapackDigests) == len(c.Datapacks) && slices.Equal(c.DatapackDigests, other.DatapackDigests) &&
 		c.LevelType == other.LevelType && c.GeneratorSettings == other.GeneratorSettings
 }
 
-// suffix is the cache path suffix that tells configurations apart.
 func (c cacheConfig) suffix() string {
 	data, _ := json.Marshal(c)
 	return fmt.Sprintf("_%x", sha256.Sum256(data))[:17]
 }
 
-// cacheMeta describes the cached world's generation and recorded range.
 type cacheMeta struct {
 	cacheConfig
 	Dimension string     `json:"dimension"`
 	Seed      int64      `json:"seed"`
 	Range     chunkRange `json:"range"`
-	// Order is "server-start" when the FEATURES order was recorded from server
-	// start on one worker; a cache without it recorded from after spawn.
-	Order    string `json:"order"`
-	Reloads  bool   `json:"reloads,omitempty"`
-	Lighting int    `json:"lighting,omitempty"`
+	Order     string     `json:"order"`
+	Reloads   bool       `json:"reloads,omitempty"`
+	Lighting  int        `json:"lighting,omitempty"`
 }
 
-// cacheOrder is cacheMeta.Order of the caches this tool writes.
 const cacheOrder = "server-start"
 
-// cacheLighting includes source priming and both light-stage completions.
 const cacheLighting = 2
 
 func cacheOrderFor(d dimension) string {
@@ -98,9 +80,6 @@ func cacheOrderFor(d dimension) string {
 	return cacheOrder
 }
 
-// findCached returns a cached vanilla dimension for the seed whose range
-// covers r, or "" when there is none. With recordEntities an entry without
-// its entities/ folder does not count.
 func findCached(cacheDir string, d dimension, seed int64, r chunkRange, config cacheConfig, recordEntities bool) string {
 	entries, err := os.ReadDir(cacheDir)
 	if err != nil {
@@ -131,28 +110,18 @@ func findCached(cacheDir string, d dimension, seed int64, r chunkRange, config c
 	return ""
 }
 
-// vanillaRun is how a reference server is started for one world.
 type vanillaRun struct {
 	Config    cacheConfig
 	Datapacks []string
-	Jar       string // the server jar, absolute
-	RunDir    string // where the jar unpacks its libraries and writes its world
-	Heap      string // the JVM's -Xmx
-	Scope     string // the systemd MemoryMax the JVM runs under; "" runs it bare
-	Verbose   bool   // copy the server's console to stderr
+	Jar       string
+	RunDir    string
+	Heap      string
+	Scope     string
+	Verbose   bool
 }
 
-// forceloadTile is the chunks per side of one /forceload command: the command
-// takes at most 256 chunks.
 const forceloadTile = 16
 
-// generateVanilla generates the range on the reference server and moves the
-// dimension's region and entities files into a new cache entry, returning its
-// directory.
-//
-// /tick freeze runs before any chunk in the range is forceloaded, so no tick
-// moves fluids on a generated chunk; the spawn chunks do tick for the few
-// seconds before the freeze.
 func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r chunkRange) (string, error) {
 	if _, err := os.Stat(run.Jar); err != nil {
 		return "", fmt.Errorf("reference server jar: %w (run 'mise run reference:setup')", err)
@@ -173,9 +142,6 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	}
 	gamePort, rconPort := ports[0], ports[1]
 	const password = "worldgen-parity"
-	// pause-when-empty-seconds=0 keeps an empty server ticking its chunk
-	// loading; max-tick-time=-1 keeps the watchdog from killing a server
-	// that a loaded machine slows down.
 	props := strings.Join([]string{
 		"level-name=world",
 		fmt.Sprintf("level-seed=%d", seed),
@@ -201,14 +167,9 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 		return "", err
 	}
 
-	// --jfrProfile (net.minecraft.server.Main) records from server start, so spawn
-	// is covered; one background thread (Util.MAX_THREADS_SYSTEM_PROPERTY) keeps
-	// FEATURES tasks from overlapping.
 	args := []string{"-Xmx" + run.Heap, "-Dmax.bg.threads=1", "-jar", run.Jar, "--jfrProfile", "--port", fmt.Sprint(gamePort), "nogui"}
 	name := "java"
 	if run.Scope != "" && !userBus() {
-		// A systemd unit has no user session; its own MemoryMax
-		// bounds the JVM instead.
 		fmt.Fprintln(os.Stderr, "no systemd user bus; running the reference server without -memory-max")
 	} else if run.Scope != "" {
 		args = append([]string{"--user", "--scope", "-q", "-p", "MemoryMax=" + run.Scope, "-p", "MemorySwapMax=0", "java"}, args...)
@@ -226,7 +187,6 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 		out = io.MultiWriter(logFile, os.Stderr)
 	}
 	cmd.Stdout, cmd.Stderr = out, out
-	// stdin stays open so the server's console reader does not see EOF.
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return "", err
@@ -258,13 +218,12 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	if _, err := rc.Run("tick freeze"); err != nil {
 		return "", err
 	}
-	// forceload takes at most 256 chunks per call.
 	for _, tile := range r.tiles(forceloadTile) {
 		reply, err := rc.Run(fmt.Sprintf("execute in %s run forceload add %d %d %d %d", d.ID(), tile.X0*16, tile.Z0*16, tile.X1*16+15, tile.Z1*16+15))
 		if err != nil {
 			return "", err
 		}
-		if !strings.HasPrefix(reply, "Marked") { // commands.forceload.added.*
+		if !strings.HasPrefix(reply, "Marked") {
 			return "", fmt.Errorf("forceload %v: %q", tile, reply)
 		}
 	}
@@ -276,7 +235,7 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	if err != nil {
 		return "", err
 	}
-	const stoppedPrefix = "JFR profiling stopped and dumped to " // commands.jfr.stopped
+	const stoppedPrefix = "JFR profiling stopped and dumped to "
 	if !strings.HasPrefix(reply, stoppedPrefix) || len(reply) == len(stoppedPrefix) {
 		return "", fmt.Errorf("jfr stop: %q", reply)
 	}
@@ -320,14 +279,10 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return "", err
 	}
-	// A world keeps every dimension's files, the overworld's too, under
-	// dimensions/<namespace>/<path>, not in region/, DIM-1/ and DIM1/.
 	regionDir := filepath.Join(worldDir, "dimensions", "minecraft", d.Name, "region")
 	if err := os.Rename(regionDir, filepath.Join(dest, "region")); err != nil {
 		return "", fmt.Errorf("keep the region files: %w", err)
 	}
-	// A dimension whose range saved no entity has no entities folder; an empty
-	// one still marks the entry as recorded.
 	entitiesDir := filepath.Join(worldDir, "dimensions", "minecraft", d.Name, "entities")
 	if err := os.Rename(entitiesDir, filepath.Join(dest, "entities")); os.IsNotExist(err) {
 		err = os.Mkdir(filepath.Join(dest, "entities"), 0o755)
@@ -361,8 +316,6 @@ func generateVanilla(run vanillaRun, cacheDir string, d dimension, seed int64, r
 	return dest, nil
 }
 
-// waitLoaded polls until every chunk of the range is loaded at entity
-// ticking, which a forceloaded chunk reaches only once fully generated.
 func waitLoaded(rc *rcon.Client, d dimension, r chunkRange, exited <-chan error) error {
 	pending := r.positions()
 	deadline := time.Now().Add(30 * time.Minute)
@@ -394,8 +347,6 @@ func waitLoaded(rc *rcon.Client, d dimension, r chunkRange, exited <-chan error)
 	return nil
 }
 
-// loadVanilla reads every chunk of the range out of a cached world, and its
-// entities where the entry recorded them.
 func loadVanilla(dir string, d dimension, r chunkRange) (map[[2]int32]*chunkData, error) {
 	_, err := os.Stat(filepath.Join(dir, "entities"))
 	recorded := err == nil
@@ -423,7 +374,6 @@ func loadVanilla(dir string, d dimension, r chunkRange) (map[[2]int32]*chunkData
 	return out, nil
 }
 
-// loadFeaturesOrder returns nil for a cache created without a recording.
 func loadFeaturesOrder(dir string) ([]recordedStep, error) {
 	f, err := os.Open(filepath.Join(dir, "features.txt"))
 	if errors.Is(err, os.ErrNotExist) {
@@ -459,7 +409,6 @@ func loadFeaturesOrder(dir string) ([]recordedStep, error) {
 	return out, scanner.Err()
 }
 
-// datapackNames validates packs before starting a server or selecting a cache.
 func datapackNames(paths []string) ([]string, error) {
 	var names []string
 	for _, path := range paths {
@@ -497,7 +446,6 @@ func (c *cacheConfig) loadDatapacks(paths []string) error {
 	return nil
 }
 
-// datapackDigest includes the relative paths and contents of the entries CopyFS copies.
 func datapackDigest(pack fs.FS) (string, error) {
 	type file struct {
 		path string
@@ -562,8 +510,6 @@ func copyDatapacks(worldDir string, paths []string, config cacheConfig) error {
 		if err := os.CopyFS(dest, os.DirFS(path)); err != nil {
 			return fmt.Errorf("copy data pack %s: %w", path, err)
 		}
-		// A pack can change between lookup and copying. Only record worlds
-		// whose copied resources match the cache configuration.
 		digest, err := datapackDigest(os.DirFS(dest))
 		if err != nil {
 			return fmt.Errorf("verify copied data pack %s: %w", path, err)
@@ -575,7 +521,6 @@ func copyDatapacks(worldDir string, paths []string, config cacheConfig) error {
 	return nil
 }
 
-// userBus reports whether systemd-run --user can reach a user manager.
 func userBus() bool {
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if dir == "" {

@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/vanilla"
 )
 
-// configurationProfile lets the registry capture precede a protocol migration.
-// It changes IDs only: a changed layout must still fail the probe's readers.
 type configurationProfile struct {
 	version       string
 	protocol      int32
@@ -86,7 +84,6 @@ func (p configurationProfile) incoming(id int32) int32 {
 	if canonical, ok := p.in[id]; ok {
 		return canonical
 	}
-	// A newly added packet can reuse an old ID that had a different layout.
 	return -1
 }
 

@@ -23,8 +23,6 @@ func state(t *testing.T, name string, props map[string]string) uint16 {
 
 var overworld = dimensions["overworld"]
 
-// filled is an overworld chunk of stone up to y=0 and air above it, all
-// plains.
 func filled(t *testing.T, x, z int32) *chunkData {
 	stone := state(t, "minecraft:stone", nil)
 	c := newChunkData(overworld, x, z)
@@ -70,18 +68,13 @@ func TestCompareCountsEachStage(t *testing.T) {
 	v, o := filled(t, 0, 0), filled(t, 0, 0)
 	deepslate := state(t, "minecraft:deepslate", nil)
 	water := state(t, "minecraft:water", nil)
-	// One block of another solid: an exact miss but a shape match.
 	o.Blocks[o.index(0, -64, 0)] = deepslate
-	// One column raised by three blocks of stone: misses on both, and the
-	// surface three blocks off.
 	stone := state(t, "minecraft:stone", nil)
 	for y := 1; y <= 3; y++ {
 		o.Blocks[o.index(5, y, 5)] = stone
 	}
-	// A waterlogged block where vanilla has water: a shape match.
 	o.Blocks[o.index(9, 0, 9)] = water
 	v.Blocks[v.index(9, 0, 9)] = state(t, "minecraft:oak_stairs", map[string]string{"waterlogged": "true"})
-	// Two biome cells off.
 	o.Biomes[0] = biomeID("minecraft:desert")
 	o.Biomes[cellIndex(3, 95, 3)] = biomeID("minecraft:desert")
 
@@ -96,7 +89,6 @@ func TestCompareCountsEachStage(t *testing.T) {
 	if want := chunkBlocks - 3; rep.Shape.Match != want {
 		t.Errorf("shape = %d, want %d", rep.Shape.Match, want)
 	}
-	// Non-air covers the 65 stone layers plus the three raised blocks.
 	if want := 65*columnBlocks + 3; rep.NonAir.Total != want || rep.NonAir.Match != want-5 {
 		t.Errorf("non-air = %d/%d, want %d/%d", rep.NonAir.Match, rep.NonAir.Total, want-5, want)
 	}
@@ -209,7 +201,6 @@ func TestCompareDiffAndDecorationOrder(t *testing.T) {
 	if len(rep.FirstDiffering) != 1 {
 		t.Fatal("top did not limit first_differing")
 	}
-	// A chunk with only reference scheduled ticks cannot lead the residual ranking.
 	o1.Blocks[o1.index(2, 1, 2)] = state(t, "minecraft:air", nil)
 	rep, err = compare(overworld, 0, r, v, o, nil)
 	if err != nil {
@@ -225,7 +216,6 @@ type failingDiffWriter struct{}
 
 func (failingDiffWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
-// mob is a saved entity of the kind at the position, facing yaw.
 func mob(id string, x, y, z float64, yaw float32) nbt.Compound {
 	return nbt.Compound{
 		"id":       nbt.String("minecraft:" + id),
@@ -290,8 +280,6 @@ func TestCompareEntities(t *testing.T) {
 	}
 }
 
-// attr is a saved attribute with the base and modifiers, each modifier given
-// as id and amount.
 func attr(id string, base float64, mods ...any) nbt.Compound {
 	c := nbt.Compound{"id": nbt.String("minecraft:" + id), "base": nbt.Double(base)}
 	if len(mods) > 0 {
@@ -308,7 +296,6 @@ func attr(id string, base float64, mods ...any) nbt.Compound {
 	return c
 }
 
-// withAttributes is the mob with the attributes list.
 func withAttributes(e nbt.Compound, attrs ...nbt.Compound) nbt.Compound {
 	list := nbt.List{Elem: nbt.TypeCompound}
 	for _, a := range attrs {
@@ -384,8 +371,6 @@ func TestBlockEntityTagEquality(t *testing.T) {
 		return rep, diff.String()
 	}
 
-	// Same entries in plain vs ordered compounds with different insertion order
-	// and empty lists of different element types must match with no diff lines.
 	rep, diff := run(makeVanilla(), makeOurs("minecraft:spider", nil))
 	if be := rep.BlockEntities; be.Vanilla != 1 || be.Ours != 1 || be.SameID != 1 || be.Identical != 1 || len(be.Pairs) != 0 {
 		t.Fatalf("identical block entity report = %+v, want 1/1/1/1 with no pairs", be)
@@ -394,7 +379,6 @@ func TestBlockEntityTagEquality(t *testing.T) {
 		t.Fatalf("identical block entity diff = %q, want empty", diff)
 	}
 
-	// Changing a nested value inside the ordered compound flags only SpawnData once.
 	rep, diff = run(makeVanilla(), makeOurs("minecraft:zombie", nil))
 	wantPairs := []blockEntityPair{{"minecraft:mob_spawner", "SpawnData", 1}}
 	if be := rep.BlockEntities; be.Identical != 0 || be.SameID != 1 || !reflect.DeepEqual(be.Pairs, wantPairs) {
@@ -404,7 +388,6 @@ func TestBlockEntityTagEquality(t *testing.T) {
 		t.Fatalf("changed nested value diff = %q, want %q", diff, want)
 	}
 
-	// Changing a list length flags only SpawnPotentials once.
 	potential := nbt.NewOrderedCompound(1)
 	potential.Set("weight", nbt.Int(1))
 	rep, diff = run(makeVanilla(), makeOurs("minecraft:spider", []nbt.Tag{potential}))
@@ -416,7 +399,6 @@ func TestBlockEntityTagEquality(t *testing.T) {
 		t.Fatalf("changed list length diff = %q, want %q", diff, want)
 	}
 
-	// List order and numeric tag types remain significant.
 	o := makeOurs("minecraft:spider", nil)
 	o.BlockEntities[pos]["Delay"] = nbt.Int(20)
 	o.BlockEntities[pos]["Order"] = nbt.List{

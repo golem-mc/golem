@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// enchIntVec is a Vec3i as a Go [3]int32, zero when absent.
 func enchIntVec(o obj, key string) string {
 	if !o.has(key) {
 		return "[3]int32{}"
@@ -17,7 +16,6 @@ func enchIntVec(o obj, key string) string {
 	return fmt.Sprintf("[3]int32{%s, %s, %s}", enchNum(l[0]), enchNum(l[1]), enchNum(l[2]))
 }
 
-// enchGameEvent is the trigger_game_event of a replace effect as Go.
 func enchGameEvent(o obj) string {
 	if !o.has("trigger_game_event") {
 		return "GameEventNone"
@@ -29,7 +27,6 @@ func enchGameEvent(o obj) string {
 	return name
 }
 
-// enchBlockState is a simple state provider's state as Go.
 func enchBlockState(v any) string {
 	if o, ok := v.(map[string]any); ok && o["type"] != nil {
 		p := obj(o)
@@ -52,7 +49,6 @@ func enchBlockState(v any) string {
 	return fmt.Sprintf("MustState(%q, map[string]string{%s})", qualified(state.str("id")), strings.Join(parts, ", "))
 }
 
-// enchBlockPredicate is a block predicate as Go, the kinds replace_disk uses.
 func enchBlockPredicate(o obj) string {
 	kind := qualified(o.str("type"))
 	short := strings.TrimPrefix(kind, "minecraft:")
@@ -117,7 +113,6 @@ func qualifiedAll(names []string) []string {
 	return out
 }
 
-// enchReplaceDisk is a replace_disk effect as Go.
 func enchReplaceDisk(e obj) string {
 	unknownKeys(e, "a replace_disk effect", "type", "offset", "predicate", "block_state", "trigger_game_event", "radius", "height")
 	fields := []string{"Offset: " + enchIntVec(e, "offset"), "State: " + enchBlockState(e.field("block_state"))}
@@ -128,7 +123,6 @@ func enchReplaceDisk(e obj) string {
 	return "Replace: &EnchReplace{" + strings.Join(fields, ", ") + "}"
 }
 
-// enchFloatRange is a float provider (a number or uniform) as Go.
 func enchFloatRange(v any) string {
 	if v == nil {
 		return "EnchFloatRange{}"
@@ -143,7 +137,6 @@ func enchFloatRange(v any) string {
 	return fmt.Sprintf("EnchFloatRange{Min: %s, Max: %s}", enchNum(o.field("min_inclusive")), enchNum(o.field("max_exclusive")))
 }
 
-// enchParticleAxis is one axis of spawn_particles as Go.
 func enchParticleAxis(pos, vel obj) string {
 	unknownKeys(pos, "a position source", "type", "offset", "scale")
 	unknownKeys(vel, "a velocity source", "movement_scale", "base")
@@ -163,7 +156,6 @@ func enchParticleAxis(pos, vel obj) string {
 		enchNum(pos.numOr("offset", 0)), enchNum(scale), enchNum(vel.numOr("movement_scale", 0)), enchFloatRange(vel["base"]))
 }
 
-// enchSpawnParticles is a spawn_particles effect with a data-less particle as Go.
 func enchSpawnParticles(e obj) string {
 	unknownKeys(e, "a spawn_particles effect", "type", "particle", "horizontal_position", "vertical_position",
 		"horizontal_velocity", "vertical_velocity", "speed")
@@ -188,9 +180,6 @@ func enchSpawnParticles(e obj) string {
 		axis("horizontal_position", "horizontal_velocity"), axis("vertical_position", "vertical_velocity"), enchFloatRange(e["speed"]))
 }
 
-// enchLocatedEntries writes a location_changed or tick component. An
-// all_of of attribute effects becomes one entry per attribute, sharing the
-// original entry's Group.
 func (w *enchantmentWriter) locatedEntries(list []any, component string) string {
 	var kept []string
 	for group, x := range list {
@@ -215,8 +204,6 @@ func (w *enchantmentWriter) locatedEntries(list []any, component string) string 
 	return "[]EnchLocated{" + strings.Join(kept, ", ") + "}"
 }
 
-// enchAttributeEffects reads an attribute effect, or an all_of of nothing
-// but attribute effects, as EnchAttribute literals.
 func enchAttributeEffects(e obj) ([]string, bool) {
 	switch qualified(e.str("type")) {
 	case "minecraft:attribute":

@@ -11,7 +11,6 @@ import (
 
 var definitionLine = regexp.MustCompile(`(?m)DEFINITION (minecraft:[a-z0-9_]+) ([A-Za-z0-9]+) (\S+)$`)
 
-// blockDefinitions fills the class information omitted from the 26.3 block report.
 func blockDefinitions(e *env, blocks vanilla.Blocks) (map[string]vanilla.BlockDefinition, error) {
 	definitions := map[string]vanilla.BlockDefinition{}
 	for name, block := range blocks.All() {
@@ -57,7 +56,6 @@ func parseBlockDefinitions(blocks vanilla.Blocks, out string) (map[string]vanill
 	return definitions, nil
 }
 
-// blockClassType preserves the codec labels consumed by the block rules.
 func blockClassType(class string) string {
 	aliases := map[string]string{
 		"SnowyBlock": "snowy_dirt", "RedStoneWireBlock": "redstone_wire", "RedStoneOreBlock": "redstone_ore",
@@ -65,7 +63,6 @@ func blockClassType(class string) string {
 		"WeatheringCopperBarsBlock": "weathering_copper_bar", "EnchantingTableBlock": "enchantment_table",
 		"TripWireBlock": "tripwire", "PiglinWallSkullBlock": "piglinwallskull",
 		"WeatheringCopperTrapDoorBlock": "weathering_copper_trapdoor", "CopperBulbBlock": "copper_bulb_block",
-		// These classes replace or extend the existing families in 26.3.
 		"LeavesBlock": "untinted_particle_leaves", "PathBlock": "dirt_path", "StrawBedBlock": "bed",
 	}
 	if alias, ok := aliases[class]; ok {

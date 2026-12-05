@@ -5,9 +5,6 @@ import (
 	"unicode"
 )
 
-// wideRanges are the runes a terminal gives two columns: Unicode 15.1's East
-// Asian Wide and Fullwidth, each range stretched over the unassigned and
-// zero-width code points between them so the table stays short.
 var wideRanges = [][2]rune{
 	{0x1100, 0x115F}, {0x231A, 0x231B}, {0x2329, 0x232A}, {0x23E9, 0x23EC},
 	{0x23F0, 0x23F0}, {0x23F3, 0x23F3}, {0x25FD, 0x25FE}, {0x2614, 0x2615},
@@ -31,8 +28,6 @@ var wideRanges = [][2]rune{
 	{0x1F93C, 0x1F945}, {0x1F947, 0x1F9FF}, {0x1FA70, 0x1FAF8}, {0x20000, 0x3FFFD},
 }
 
-// runeWidth is how many columns a terminal gives r: none for a combining
-// mark or a format character, two for a wide one, one for the rest.
 func runeWidth(r rune) int {
 	switch {
 	case r < 0x300:

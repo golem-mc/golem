@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// keys turns a written shorthand into the keys it stands for: characters
-// typed as themselves, special keys by the names the constants carry.
 func keys(t *testing.T, shorthand string) []Key {
 	t.Helper()
 	var keys []Key
@@ -41,8 +39,6 @@ func keys(t *testing.T, shorthand string) []Key {
 		case "ctrl-k":
 			keys = append(keys, Key{Kind: KeyKill})
 		default:
-			// The characters of the word, whose underscores stand for
-			// the typed spaces a shorthand's own spaces cannot be.
 			for _, r := range part {
 				if r == '_' {
 					r = ' '
@@ -54,9 +50,6 @@ func keys(t *testing.T, shorthand string) []Key {
 	return keys
 }
 
-// press presses the keys of a shorthand on a fresh editor, accepting what
-// an enter submits the way the session does, and answers what the last key
-// left behind — after a submit, the line it carried in.
 func press(t *testing.T, shorthand string) (string, int, editAction) {
 	t.Helper()
 	e := &editor{}
@@ -134,8 +127,6 @@ func TestEditorHistoryWalks(t *testing.T) {
 		return line, action
 	}
 
-	// Two lines submitted, then the history walked up and back down, the
-	// line being typed kept for the walk's return.
 	if line, action := press("say_one enter"); line != "say one" || action != editSubmit {
 		t.Fatalf("first submit = %q, %v", line, action)
 	}
@@ -164,8 +155,6 @@ func TestEditorHistoryWalks(t *testing.T) {
 		t.Errorf("down past the draft = %v, want editIgnore", action)
 	}
 
-	// A recalled line edited and submitted again joins the history as the
-	// line it became.
 	if line, _ := press("up"); line != "say two" {
 		t.Fatalf("recall = %q, want say two", line)
 	}
@@ -189,8 +178,6 @@ func TestEditorAcceptRecordsHistory(t *testing.T) {
 		t.Fatalf("editor not reset: %q, %d, %d", e.Text(), e.cursor, e.histPos)
 	}
 
-	// An empty line joins no history, and the same line twice keeps one
-	// entry.
 	e.Accept()
 	if len(e.history) != 1 {
 		t.Errorf("empty accept grew the history to %v", e.history)

@@ -21,7 +21,6 @@ func sha(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// mojang stands in for the manifest, the metadata and the files they link to.
 type mojang struct {
 	*httptest.Server
 	mu       sync.Mutex
@@ -51,7 +50,7 @@ func newMojang(t *testing.T, version string) *mojang {
 			_, _ = w.Write(m.meta(version))
 		case r.URL.Path == "/index.json":
 			_, _ = w.Write(assetIndex)
-		case strings.Count(r.URL.Path, "/") == 2 && len(strings.Split(r.URL.Path, "/")[1]) == 2: // an asset: /<2 hex>/<hash>
+		case strings.Count(r.URL.Path, "/") == 2 && len(strings.Split(r.URL.Path, "/")[1]) == 2:
 			_, _ = w.Write([]byte("asset"))
 		default:
 			if b, ok := m.files[r.URL.Path]; ok {
@@ -114,7 +113,6 @@ func TestSetupDownloadsOnceAndWritesTheServerFiles(t *testing.T) {
 			t.Errorf("server.properties lacks %q:\n%s", want, props)
 		}
 	}
-	// A second setup finds every file right and downloads none of them again.
 	before := m.requests["/server.jar"] + m.requests["/client.jar"] + m.requests["/cfr.jar"]
 	if err := setup(m.fetcher(), cfg, m.URL+"/cfr.jar", sha([]byte("cfr")), &out); err != nil {
 		t.Fatal(err)
@@ -161,8 +159,6 @@ func TestClientCommandJoinsOfflineAndCarriesTheAgentWhenAsked(t *testing.T) {
 	if strings.Contains(line, "mac.jar") || strings.Contains(line, "javaagent") {
 		t.Errorf("command = %s", line)
 	}
-	// The offline-mode UUID is the name-based (MD5) UUID of "OfflinePlayer:"
-	// and the name, as a vanilla server derives it.
 	if !strings.Contains(line, "--uuid ") {
 		t.Error("no --uuid")
 	}
@@ -190,7 +186,6 @@ func TestOfflineUUIDIsTheNameBasedOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// uuid.NameSpaceDNS, "OfflinePlayer:Tester", version 3.
 	const want = "8272b588-b0a4-382b-ab0c-4a835a0248ad"
 	for i, a := range cmd {
 		if a == "--uuid" && cmd[i+1] == want {

@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/tools/internal/clientctl"
 )
 
-// TestUseInClient needs a disposable world and an operator in a running real
-// client. It exercises the Java agent, not an HTTP stand-in.
 func TestUseInClient(t *testing.T) {
 	if os.Getenv("CLIENTCTL_USE_TEST") != "1" {
 		t.Skip("set CLIENTCTL_USE_TEST=1 with a real client joined as an operator in a disposable world")
@@ -61,7 +59,6 @@ func TestUseInClient(t *testing.T) {
 			chat(t, "/clear @s")
 			slot, section, key := "hotbar.0", "slots", "0"
 			if offhand {
-				// A nonempty main hand that passes must also allow the offhand.
 				chat(t, "/item replace entity @s hotbar.0 with minecraft:stick")
 				slot, section, key = "weapon.offhand", "equipment", "offhand"
 			}

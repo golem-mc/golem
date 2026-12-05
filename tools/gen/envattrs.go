@@ -9,22 +9,17 @@ import (
 	"github.com/golem-mc/golem/tools/internal/gogen"
 )
 
-// envAttr is one ENVATTR row: an environment attribute's type data.
 type envAttr struct {
 	toFloat, toInt, positional, discrete bool
 	deflt, lo, hi                        string
 }
 
-// envFloatOps are the float modifiers by their codec name, as the registry
-// constants name them; override is the entry a bare value decodes to.
-// vanilla: AttributeModifier.FLOAT_LIBRARY
 var envFloatOps = map[string]string{
 	"override": "EnvOverride", "alpha_blend": "EnvAlphaBlend", "add": "EnvAdd",
 	"subtract": "EnvSubtract", "multiply": "EnvMultiply", "minimum": "EnvMinimum", "maximum": "EnvMaximum",
 	"and": "EnvAnd", "nand": "EnvNand", "or": "EnvOr", "nor": "EnvNor", "xor": "EnvXor", "xnor": "EnvXnor",
 }
 
-// envFloat32 writes a Java float's text as a Go float32 expression.
 func envFloat32(s string) string {
 	switch s {
 	case "Infinity":
@@ -32,16 +27,12 @@ func envFloat32(s string) string {
 	case "-Infinity":
 		return "negInf"
 	}
-	// Java's Float.toString is the shortest text that reads back as the
-	// same float, which a float32 constant does too.
 	if _, err := strconv.ParseFloat(s, 32); err != nil {
 		fail("environment attribute value %q: %v", s, err)
 	}
 	return s
 }
 
-// envArgument encodes a supported modifier argument in the shared numeric form.
-// vanilla: FloatWithAlpha.CODEC
 func envArgument(op string, v any, where string) string {
 	if b, ok := v.(bool); ok {
 		if b {
@@ -62,9 +53,6 @@ func envArgument(op string, v any, where string) string {
 	return "Value: " + gogen.Float(o.num("value")) + ", Alpha: " + gogen.Float(o.numOr("alpha", 1))
 }
 
-// envEntry reads an attribute map entry: a bare value overrides, a
-// compound names its modifier and argument.
-// vanilla: EnvironmentAttributeMap.Entry.createCodec
 func envEntry(v any, where string) string {
 	op := "override"
 	if m, ok := v.(map[string]any); ok && obj(m).has("modifier") {
@@ -79,8 +67,6 @@ func envEntry(v any, where string) string {
 	return "{Op: " + ident + ", " + envArgument(op, v, where) + "}"
 }
 
-// envFloatEntries are the numeric and discrete entries of an attributes map,
-// as Go source of a map[string]EnvFloatEntry; "" when there are none.
 func envFloatEntries(attrs map[string]envAttr, m obj, where string) string {
 	var lines []string
 	for _, name := range sortedKeys(m) {
@@ -98,8 +84,6 @@ func envFloatEntries(attrs map[string]envAttr, m obj, where string) string {
 	return "{" + strings.Join(lines, ", ") + "}"
 }
 
-// envEase reads a keyframe track's easing.
-// vanilla: EasingType.CODEC
 func envEase(v any, where string) string {
 	switch v {
 	case nil, "linear":
@@ -123,9 +107,6 @@ func envEase(v any, where string) string {
 	return "EnvEase{Kind: EnvEaseCubicBezier, Controls: [4]float32{" + strings.Join(parts, ", ") + "}}"
 }
 
-// envTimeline writes a timeline's supported tracks as an EnvTimeline literal,
-// "" for a timeline without any.
-// vanilla: Timeline.DIRECT_CODEC, AttributeTrack.createCodec, KeyframeTrack.mapCodec
 func envTimeline(attrs map[string]envAttr, t obj, where string) string {
 	tracks, _ := t.obj("tracks")
 	var lines []string
@@ -165,10 +146,6 @@ func envTimeline(attrs map[string]envAttr, t obj, where string) string {
 		gogen.Quote(t.str("clock")), t.intOr("period_ticks", 0), strings.Join(lines, ", "))
 }
 
-// envAttributeTables writes the environment attributes and supported layers
-// the data pack gives them: each dimension type's constants, each biome's
-// modifiers and the tracks of each dimension type's timelines. The
-// weather layer is code in vanilla (WeatherAttributes) and in internal/server/world.
 func (g *tablesGen) envAttributeTables() error {
 	attrs := map[string]envAttr{}
 	values := map[string]string{}
@@ -178,8 +155,6 @@ func (g *tablesGen) envAttributeTables() error {
 		}
 		a := envAttr{toFloat: r[2] == "true", toInt: r[3] == "true", positional: r[4] == "true", discrete: r[2] == "false" && r[5] != "-", deflt: r[5], lo: r[6], hi: r[7]}
 		if a.toInt {
-			// No 26.3 attribute converts to an integer; the int provider
-			// refuses every attribute until one does.
 			return fmt.Errorf("%s converts to an integer, which the /compute int provider does not model", r[0])
 		}
 		attrs[r[0]] = a
@@ -207,7 +182,6 @@ func (g *tablesGen) envAttributeTables() error {
 	if err != nil {
 		return err
 	}
-	// resolve flattens a timeline holder set: a tag, an id or a list of them.
 	var resolve func(v any, where string) []string
 	resolve = func(v any, where string) []string {
 		switch x := v.(type) {

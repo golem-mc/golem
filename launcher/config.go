@@ -16,25 +16,12 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-// config is launcher.json.
 type config struct {
-	// Server is the server's version: a release tag, a pseudo-version or a
-	// commit; or a local golem checkout, relative to launcher.json,
-	// which is rebuilt on every start.
-	Server string `json:"server"`
-	// Plugins are package import paths with a version (path@v1.2.3 or
-	// path@commit), or local package directories inside a module, which are
-	// rebuilt on every start. The package may sit below its module's root.
-	Plugins []string `json:"plugins"`
-	// Channel is the source of latest versions. Unset follows releases.
-	Channel *updateChannel `json:"channel,omitempty"`
-	// AllowDependencyUpgrades lets a plugin raise the version of a module
-	// the server itself uses, which is otherwise refused: the server was
-	// tested with its own versions.
-	AllowDependencyUpgrades bool `json:"allow-dependency-upgrades,omitempty"`
-	// UpdateCheck, false, turns off the check on start for newer versions
-	// of the server, the plugins and the launcher; unset is on.
-	UpdateCheck *bool `json:"updateCheck,omitempty"`
+	Server                  string         `json:"server"`
+	Plugins                 []string       `json:"plugins"`
+	Channel                 *updateChannel `json:"channel,omitempty"`
+	AllowDependencyUpgrades bool           `json:"allow-dependency-upgrades,omitempty"`
+	UpdateCheck             *bool          `json:"updateCheck,omitempty"`
 }
 
 type updateChannel string
@@ -53,9 +40,6 @@ func (c config) updateChannel() updateChannel {
 	return *c.Channel
 }
 
-// pluginSpec is one entry of Plugins: the package Path, at Version or, when
-// local, in Dir. Module and ModDir (its go.mod's directory) are known only
-// for a local entry; a remote one's module is asked of go (pluginModule).
 type pluginSpec struct {
 	Path, Version, Dir string
 	Module, ModDir     string
@@ -68,21 +52,14 @@ func (p pluginSpec) String() string {
 	return p.Path + "@" + p.Version
 }
 
-// commit is an abbreviated or full commit hash.
 var commit = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 
-// isPinned reports whether v names one version for good: an exact semantic
-// version (a pseudo-version is one) or a commit, never a branch or "latest".
 func isPinned(v string) bool {
 	return semver.IsValid(v) && semver.Canonical(v) == strings.TrimSuffix(v, "+incompatible") || commit.MatchString(v)
 }
 
-// isLocalPath is whether a "server" or plugin entry names a directory, not a
-// version or import path.
 func isLocalPath(s string) bool { return strings.HasPrefix(s, ".") || filepath.IsAbs(s) }
 
-// serverDir answers the absolute directory of a local server checkout, or ""
-// when Server is a version. base is the directory holding launcher.json.
 func (c config) serverDir(base string) (string, error) {
 	if !isLocalPath(c.Server) {
 		return "", nil
@@ -102,8 +79,6 @@ func (c config) serverDir(base string) (string, error) {
 	return dir, nil
 }
 
-// checkoutRoot answers the nearest directory at or above dir whose go.mod is
-// serverModule's, or "".
 func checkoutRoot(dir string) string {
 	for {
 		if data, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil && modfile.ModulePath(data) == serverModule {
@@ -117,9 +92,6 @@ func checkoutRoot(dir string) string {
 	}
 }
 
-// defaultServer answers the "server" for a new launcher.json in dir: the
-// checkout it is inside, else this launcher's version, else the latest
-// release (latest asks GitHub; a source build has no version of its own).
 func defaultServer(dir string, latest func() (string, error)) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -145,8 +117,6 @@ func defaultServer(dir string, latest func() (string, error)) (string, error) {
 	return v, nil
 }
 
-// loadConfig reads path, writing one that runs the server defaultServer
-// picks, with no plugins, when there is none.
 func loadConfig(path string, latest func() (string, error)) (config, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -183,8 +153,6 @@ func writeConfig(path string, cfg config) error {
 	return os.WriteFile(path, append(data, '\n'), 0o644)
 }
 
-// pluginSpecs parses Plugins; a local directory is relative to base, the
-// directory holding launcher.json.
 func (c config) pluginSpecs(base string) ([]pluginSpec, error) {
 	var specs []pluginSpec
 	for _, s := range c.Plugins {
@@ -214,8 +182,6 @@ func (c config) pluginSpecs(base string) ([]pluginSpec, error) {
 			if p.Module != "" && q.Module == p.Module && q.ModDir != p.ModDir {
 				return nil, fmt.Errorf("plugins %s and %s: module %s is in both %s and %s", q.Dir, p.Dir, p.Module, q.ModDir, p.ModDir)
 			}
-			// A local module's -replace covers every version of it, so a
-			// remote entry inside it would be built from the local checkout.
 			for _, lr := range [][2]pluginSpec{{q, p}, {p, q}} {
 				l, r := lr[0], lr[1]
 				if l.Module != "" && r.Module == "" && (r.Path == l.Module || strings.HasPrefix(r.Path, l.Module+"/")) {
@@ -228,8 +194,6 @@ func (c config) pluginSpecs(base string) ([]pluginSpec, error) {
 	return specs, nil
 }
 
-// localPlugin parses the local entry s: a package directory, whose module is
-// the nearest go.mod at or above it.
 func localPlugin(base, s string) (pluginSpec, error) {
 	dir := s
 	if !filepath.IsAbs(dir) {

@@ -57,7 +57,6 @@ func runMobMeta(e *env) error {
 	return e.emitBytes("internal/server/mobmeta_gen.go", out)
 }
 
-// parseMobMeta validates the complete schema before the generator writes anything.
 func parseMobMeta(src []byte) ([]metaGroup, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), "mobmeta.go", src, 0)
 	if err != nil {
@@ -229,7 +228,6 @@ func metaPosition(expr ast.Expr) (int, error) {
 	return value, nil
 }
 
-// metaBody checks state selectors and records writes so omissions cannot silently zero a field.
 func metaBody(body, receiver string, owned map[string]bool) (map[string]bool, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), "body.go", "package server; func _(){\n"+body+"\n}", 0)
 	if err != nil {
@@ -292,7 +290,6 @@ func generateMobMeta(groups []metaGroup) ([]byte, error) {
 		out.WriteString("}\n")
 	}
 	out.WriteString("func mobMetadataTable(w *mobMetaWriter, ent *mobEntity, now, was *mobMetadataState) {\norder := mobMetadataSpawn[:]; if w.delta { order = mobMetadataDelta[:] }; for _, encode := range order { encode(w, ent, now, was) }\n}\n")
-	// Hoist the shared kind lookup without making unrelated partial captures read it.
 	const familyLookup = "entity.Family(m.Type)"
 	captures := make([]string, len(groups))
 	familyMask := make([]uint64, (count+63)/64)

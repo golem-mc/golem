@@ -19,38 +19,30 @@ const (
 	selN = 'n'
 )
 
-// Selector ordering before applying the result limit.
 const (
 	OrderArbitrary = iota
 	OrderNearest
 	OrderFurthest
 	OrderRandom
 
-	// MaxAll is the limit a selector that takes everything carries:
-	// EntitySelectorParser's Integer.MAX_VALUE.
 	MaxAll = math.MaxInt32
 )
 
-// Bounds retains optional ends for numeric and rotation ranges.
 type Bounds struct {
 	Min, Max float64
 	HasMin   bool
 	HasMax   bool
 }
 
-// MatchesSqr compares a squared measure against squared bounds.
 func (b *Bounds) MatchesSqr(value float64) bool {
 	return !(b.HasMin && value < b.Min*b.Min || b.HasMax && value > b.Max*b.Max)
 }
 
-// Matches compares a measure against optional bounds.
 func (b *Bounds) Matches(value float64) bool {
 	return !(b.HasMin && value < b.Min || b.HasMax && value > b.Max)
 }
 
-// Selector retains parsed target data without executable predicates.
 type Selector struct {
-	// Bare names and UUIDs bypass bracket filters and dimension limits.
 	Name                                          string
 	UUID                                          uuid.UUID
 	HasUUID                                       bool
@@ -67,7 +59,6 @@ type Selector struct {
 	LootPredicates                                []LootPredicateWant
 }
 
-// selReader tracks byte offsets relative to the selector's start.
 type selReader struct {
 	input string
 	pos   int
@@ -87,7 +78,6 @@ func (r *selReader) skipWhitespace() {
 	}
 }
 
-// IsWhitespace is the whitespace Brigadier skips.
 func IsWhitespace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'
 }
@@ -112,7 +102,7 @@ func (r *selReader) readUnquoted() string {
 
 func (r *selReader) readQuoted(quote byte) (string, *Error) {
 	start := r.pos
-	r.pos++ // the opening quote
+	r.pos++
 	var out []byte
 	for r.canRead() {
 		c := r.peek()
@@ -139,7 +129,6 @@ func (r *selReader) readQuoted(quote byte) (string, *Error) {
 	return "", &Error{Key: "parsing.quote.expected.end", Cursor: start}
 }
 
-// IsAllowedInUnquotedString reports Brigadier's unquoted string character set.
 func IsAllowedInUnquotedString(c byte) bool {
 	return c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' ||
 		c == '_' || c == '.' || c == '+' || c == '-'
@@ -150,7 +139,6 @@ func isIdentifierChar(c byte) bool {
 		c == '.' || c == '_' || c == '-' || c == ':'
 }
 
-// readIdentifier accepts implicit and empty minecraft namespaces.
 func (r *selReader) readIdentifier() (string, *Error) {
 	start := r.pos
 	for r.canRead() && isIdentifierChar(r.peek()) {
@@ -163,8 +151,6 @@ func (r *selReader) readIdentifier() (string, *Error) {
 	return qualify(id), nil
 }
 
-// readPredicateID allows an empty prefix and path slashes, unlike type values.
-// vanilla: Identifier.read
 func (r *selReader) readPredicateID() (string, *Error) {
 	start := r.pos
 	name, n, ok := ReadIdentifier(r.input[start:])
@@ -176,7 +162,6 @@ func (r *selReader) readPredicateID() (string, *Error) {
 	return name, nil
 }
 
-// isRangeInputChar excludes plus signs and the range's ".." delimiter.
 func (r *selReader) isRangeInputChar() bool {
 	c := r.peek()
 	if c >= '0' && c <= '9' || c == '-' {
@@ -196,7 +181,6 @@ func (r *selReader) readRangeNumber() (string, bool) {
 	return r.input[start:r.pos], start != r.pos
 }
 
-// parseRange allows swapped ends only for rotation ranges.
 func (r *selReader) parseRange(parse func(string) (float64, bool), invalid string, allowSwapped bool) (*Bounds, *Error) {
 	start := r.pos
 	if !r.canRead() {
@@ -238,25 +222,22 @@ func (r *selReader) parseRange(parse func(string) (float64, bool), invalid strin
 	return &Bounds{Min: minValue, Max: maxValue, HasMin: HasMin, HasMax: HasMax}, nil
 }
 
-// ParseFloatEnd reads a double range endpoint.
 func ParseFloatEnd(text string) (float64, bool) {
 	value, err := strconv.ParseFloat(text, 64)
 	return value, err == nil
 }
 
-// ParseIntEnd reads an int32 range endpoint.
 func ParseIntEnd(text string) (float64, bool) {
 	value, err := strconv.ParseInt(text, 10, 32)
 	return float64(value), err == nil
 }
 
-// InvertState closes after a positive value, allowing multiple negative values first.
 type InvertState uint8
 
 const (
-	InvertNone     InvertState = iota
-	InvertSingle               // a positive value was parsed; the option is closed
-	InvertMultiple             // only negative values so far
+	InvertNone InvertState = iota
+	InvertSingle
+	InvertMultiple
 )
 
 func (s InvertState) canParse(invert bool) bool {
@@ -276,7 +257,6 @@ func (s *InvertState) mark(invert bool) {
 	}
 }
 
-// selParser retains option applicability and the grammar's last completion stage.
 type selParser struct {
 	CompletionState
 	r                                        selReader
@@ -323,8 +303,6 @@ func (p *selParser) parseSelectorBody() *Error {
 		return &Error{Key: keySelectorUnknown, With: []string{"@" + string(letter)}, Cursor: p.absolute()}
 	}
 	if addAlive {
-		// The alive filter the @e and @n letters add: the dead are
-		// never picked by either.
 		p.addFilter(Filter{Kind: FilterAlive})
 	}
 	p.Stage = SuggestOpenOptions
@@ -364,7 +342,6 @@ func (p *selParser) parseNameOrUUID() *Error {
 
 var errNotAUUID = errors.New("not a UUID")
 
-// ParseUUIDStrict accepts only dashed UUIDs, as Java's UUID.fromString does.
 func ParseUUIDStrict(word string) (uuid.UUID, error) {
 	if len(word) != 36 || word[8] != '-' || word[13] != '-' || word[18] != '-' || word[23] != '-' {
 		return uuid.Nil, errNotAUUID
@@ -374,13 +351,10 @@ func ParseUUIDStrict(word string) (uuid.UUID, error) {
 
 func (p *selParser) absolute() int { return p.inputStart + p.r.pos }
 
-// vanilla: EntitySelectorParser.parseOptions
 func (p *selParser) parseOptions() *Error {
 	p.Stage = SuggestOptionsKey
 	for {
 		p.r.skipWhitespace()
-		// Where a key would begin, past the whitespace the list tolerates,
-		// which is where the key Suggestions replace from.
 		p.OptionStart = p.r.pos
 		if !p.r.canRead() || p.r.peek() == ']' {
 			break
@@ -411,8 +385,6 @@ func (p *selParser) parseOptions() *Error {
 		p.Stage = SuggestOptionsNextOrClose
 		if p.r.canRead() && p.r.peek() == ',' {
 			p.r.skip()
-			// A comma re-arms the option-name Suggestions, as the vanilla
-			// loop does before it reads the next option.
 			p.Stage = SuggestOptionsKey
 			continue
 		}
@@ -422,7 +394,7 @@ func (p *selParser) parseOptions() *Error {
 		return &Error{Key: keyOptionsUnterminated, Cursor: p.absolute()}
 	}
 	if p.r.canRead() {
-		p.r.skip() // the ]
+		p.r.skip()
 		p.Stage = SuggestNothing
 		return nil
 	}
@@ -461,7 +433,6 @@ type option struct {
 	handle func(*selParser) *Error
 }
 
-// vanilla: EntitySelectorOptions
 var options = []*option{
 	{
 		name: "name",
@@ -479,8 +450,6 @@ var options = []*option{
 				return p.rollbackInapplicable(mark, "name")
 			}
 			p.NameState.mark(invert)
-			// The comparison is against the entity's plain name, the text
-			// Entity.getPlainTextName reads off its display name.
 			p.addFilter(Filter{Kind: FilterName, Name: value, Invert: invert})
 			return nil
 		},
@@ -492,7 +461,7 @@ var options = []*option{
 			mark := p.r.pos
 			value, err := p.r.parseRange(ParseFloatEnd, "parsing.double.invalid", false)
 			if err != nil {
-				err.Cursor += p.inputStart // the range reads within the selector
+				err.Cursor += p.inputStart
 				return err
 			}
 			if value.HasMin && value.Min < 0 || value.HasMax && value.Max < 0 {
@@ -510,15 +479,13 @@ var options = []*option{
 			mark := p.r.pos
 			value, err := p.r.parseRange(ParseIntEnd, "parsing.int.invalid", false)
 			if err != nil {
-				err.Cursor += p.inputStart // the range reads within the selector
+				err.Cursor += p.inputStart
 				return err
 			}
 			if value.HasMin && value.Min < 0 || value.HasMax && value.Max < 0 {
 				return &Error{Key: keyOptionsLevelNegative, Cursor: p.inputStart + mark}
 			}
 			p.sel.Level = value
-			// The level belongs to players alone, so the pick is pinned to
-			// the players.
 			p.sel.IncludesEntities = false
 			p.addFilter(Filter{Kind: FilterLevel, Bounds: value})
 			return nil
@@ -536,7 +503,7 @@ var options = []*option{
 		handle: func(p *selParser) *Error {
 			value, err := p.r.parseRange(ParseFloatEnd, "parsing.float.invalid", true)
 			if err != nil {
-				err.Cursor += p.inputStart // the range reads within the selector
+				err.Cursor += p.inputStart
 				return err
 			}
 			p.sel.RotX = value
@@ -549,7 +516,7 @@ var options = []*option{
 		handle: func(p *selParser) *Error {
 			value, err := p.r.parseRange(ParseFloatEnd, "parsing.float.invalid", true)
 			if err != nil {
-				err.Cursor += p.inputStart // the range reads within the selector
+				err.Cursor += p.inputStart
 				return err
 			}
 			p.sel.RotY = value
@@ -566,8 +533,6 @@ var options = []*option{
 			p.r.skipWhitespace()
 			text, any := p.r.readRangeNumber()
 			if !any {
-				// Brigadier's readInt refuses an empty read with the
-				// expected-integer message.
 				return &Error{Key: "parsing.int.expected", Cursor: p.absolute()}
 			}
 			value, ok := strconv.ParseInt(text, 10, 32)
@@ -663,18 +628,13 @@ var options = []*option{
 			p.Stage = SuggestTypeValues
 			p.ValueStart = mark
 			if p.isTag() {
-				// A tag narrows the pick to the entity types it groups; tags
-				// may be listed any number of times, each once.
 				id, err := p.r.readIdentifier()
 				if err != nil {
-					// A bare # reads as the empty tag id, which groups no
-					// types.
 					id = ""
 				}
 				if p.TypeState == InvertSingle || p.SeenTypeTags[id] {
 					return p.rollbackInapplicable(mark, "type")
 				}
-				// An unknown tag parses all the same and matches nothing.
 				p.addFilter(Filter{Kind: FilterTypeTag, Name: id, Invert: invert})
 				p.TypeState = InvertMultiple
 				if p.SeenTypeTags == nil {
@@ -694,7 +654,6 @@ var options = []*option{
 				return &Error{Key: keyOptionsTypeInvalid, With: []string{id}, Cursor: p.inputStart + mark}
 			}
 			if id == "minecraft:player" && !invert {
-				// A positive player type pins the pick to the players.
 				p.sel.IncludesEntities = false
 			}
 			if !invert {
@@ -733,9 +692,6 @@ var options = []*option{
 				return &Error{Key: summonBadNBTKey, Cursor: p.inputStart + mark + end}
 			}
 			p.r.pos = mark + end
-			// Matched against saveWithoutId; a body with no save form is
-			// the empty compound, so an empty pattern still Matches.
-			// vanilla: EntitySelectorOptions' nbt option, Entity.saveWithoutId
 			p.addFilter(Filter{Kind: FilterNBT, Pattern: want, Invert: invert})
 			return nil
 		},
@@ -760,9 +716,6 @@ var options = []*option{
 			if err != nil {
 				return &Error{Key: err.Key, Cursor: p.inputStart + mark}
 			}
-			// An unknown id never Matches either way; a known one is read
-			// when the selector runs, so a reload is seen.
-			// vanilla: EntitySelectorOptions' predicate option
 			p.sel.LootPredicates = append(p.sel.LootPredicates, LootPredicateWant{Name: qualify(id), Invert: invert})
 			return nil
 		},
@@ -790,7 +743,6 @@ func coordinateOption(name string, field func(*selParser) **float64) *option {
 	}
 }
 
-// rollbackInapplicable refuses at the original option value's cursor.
 func (p *selParser) rollbackInapplicable(mark int, name string) *Error {
 	return &Error{Key: keyOptionsInapplicable, With: []string{name}, Cursor: p.inputStart + mark}
 }
@@ -821,16 +773,12 @@ func identifierPrefix(word string) int {
 	return n
 }
 
-// readIdentifier accepts implicit and empty minecraft namespaces.
-// vanilla: Identifier.read
 func ReadIdentifier(word string) (name string, n int, ok bool) {
 	n = identifierPrefix(word)
 	name, ok = ParseIdentifier(word[:n])
 	return name, n, ok
 }
 
-// ParseIdentifier allows empty parts but refuses a slash in the namespace.
-// vanilla: Identifier.parse
 func ParseIdentifier(prefix string) (string, bool) {
 	if before, after, ok := strings.Cut(prefix, ":"); ok {
 		namespace, path := before, after
@@ -866,9 +814,6 @@ func isCharValid(c byte) bool {
 		c == '_' || c == ':' || c == '/' || c == '.' || c == '-'
 }
 
-// Suggestion stages: the points a parse stands at when it stops, each one the
-// tab completion reads its matches off — the suggesters EntitySelectorParser
-// hands its Suggestions field. SuggestNothing offers nothing.
 type SuggestStage int
 
 const (
@@ -885,7 +830,6 @@ const (
 	SuggestGamemodeValues
 )
 
-// FilterKind identifies an executable selector predicate's captured data.
 type FilterKind uint8
 
 const (
@@ -900,7 +844,6 @@ const (
 	FilterAdvancements
 )
 
-// Filter retains one predicate in the order the selector parsed it.
 type Filter struct {
 	Kind         FilterKind
 	Name         string
@@ -911,19 +854,16 @@ type Filter struct {
 	Advancements map[string]*AdvancementWant
 }
 
-// LootPredicateWant is one predicate option, evaluated against the current pack.
 type LootPredicateWant struct {
 	Name   string
 	Invert bool
 }
 
-// TagFilter is one tag option, also used before snapshotting entities.
 type TagFilter struct {
 	Name   string
 	Invert bool
 }
 
-// Passes tests a tag collection through its size and membership lookup.
 func (f TagFilter) Passes(size int, contains func(string) bool) bool {
 	held := size == 0
 	if f.Name != "" {
@@ -932,7 +872,6 @@ func (f TagFilter) Passes(size int, contains func(string) bool) bool {
 	return held != f.Invert
 }
 
-// CompletionState retains the grammar's last completion stage and option states.
 type CompletionState struct {
 	Stage                                          SuggestStage
 	Position, OptionStart, ValueStart              int
@@ -951,8 +890,6 @@ func (p *selParser) completion() CompletionState {
 	return p.CompletionState
 }
 
-// ParseSelector reads one selector without requiring consumption of the whole input.
-// entityTypeExists must look up the caller's current entity registry.
 func ParseSelector(text string, start int, allowSelectors bool, entityTypeExists func(string) bool) (*Selector, CompletionState, int, *Error) {
 	p := &selParser{r: selReader{input: text}, inputStart: start, entityTypeExists: entityTypeExists}
 	p.Stage = SuggestNameOrSelector
@@ -973,7 +910,6 @@ func ParseSelector(text string, start int, allowSelectors bool, entityTypeExists
 	return &p.sel, p.completion(), p.r.pos, nil
 }
 
-// ParseRange reads a numeric range using the caller's number and error forms.
 func ParseRange(text string, parse func(string) (float64, bool), invalid string, allowSwapped bool) (*Bounds, int, *Error) {
 	r := selReader{input: text}
 	b, err := r.parseRange(parse, invalid, allowSwapped)
@@ -990,5 +926,4 @@ func qualify(id string) string {
 	return id
 }
 
-// GameModeNames lists the game modes in protocol order.
 var GameModeNames = []string{"survival", "creative", "adventure", "spectator"}

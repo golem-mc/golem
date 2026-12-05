@@ -184,7 +184,7 @@ func (s *Server) tickMannequins() {
 		if ent.look.silent {
 			step.Powder = false
 		}
-		if step.Remove || step.Damage > 0 || step.Powder {
+		if step.Remove || step.Damage > 0 || step.Powder || step.Particles > 0 {
 			effects = append(effects, mannequinTickEffect{ent: ent, step: step, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
 	}
@@ -215,6 +215,9 @@ func (s *Server) tickMannequins() {
 		}
 		for _, hurt := range fx.hurts {
 			s.tellMannequinHurt(hurt)
+		}
+		if fx.step.Particles > 0 {
+			s.sendBlockParticles(fx.ent.w, protocol.ParticleBlock, fx.step.ParticleState, fx.step.ParticleX, fx.pos.Y, fx.step.ParticleZ, 0, 0, 0, 0.15, fx.step.Particles)
 		}
 		if fx.step.Remove {
 			s.broadcastWorld(fx.ent.w, protocol.IDPlayEntityEvent,

@@ -23,21 +23,19 @@ const (
 	keyCancel
 )
 
-// pickRow is one line of the picker: a plugin or one of its modules.
 type pickRow struct {
 	path, name, desc string
 	module           bool
 	requires         []string
 }
 
-// picker is the checkbox list's state; keys drive it and view draws it.
 type picker struct {
 	rows      []pickRow
 	installed map[string]bool
 	ticked    map[string]bool
-	neededBy  map[string]string // path -> name of the plugin that pulled it in
+	neededBy  map[string]string
 	cursor    int
-	msg       string // shown under the list: why the last key was refused
+	msg       string
 	done      bool
 	cancelled bool
 }
@@ -63,7 +61,6 @@ func (p *picker) row(path string) *pickRow {
 	return nil
 }
 
-// needs answers the name of a ticked entry that requires path, or "".
 func (p *picker) needs(path string) string {
 	for _, r := range p.rows {
 		if p.ticked[r.path] && slices.Contains(r.requires, path) {
@@ -118,7 +115,6 @@ func (p *picker) toggle() {
 	}
 }
 
-// key applies one key.
 func (p *picker) key(k key) {
 	p.msg = ""
 	switch k {
@@ -135,7 +131,6 @@ func (p *picker) key(k key) {
 	}
 }
 
-// selection answers the ticked paths, in list order.
 func (p *picker) selection() []string {
 	var r []string
 	for _, row := range p.rows {
@@ -148,7 +143,6 @@ func (p *picker) selection() []string {
 
 const pickerHeader = "Select plugins to install (space: toggle, enter: install, q: cancel)"
 
-// view answers the lines of the list (without line ends).
 func (p *picker) view(st ui.Style) []string {
 	indentOf := func(r pickRow) string {
 		if r.module {
@@ -190,15 +184,13 @@ func (p *picker) view(st ui.Style) []string {
 	return lines
 }
 
-// parseKeys turns terminal input into keys. It answers the keys of buf and
-// how many bytes it used; an escape sequence cut off at the end is left.
 func parseKeys(buf []byte) (keys []key, n int) {
 	for n < len(buf) {
 		b := buf[n]
 		switch b {
 		case 0x1b:
 			if n+1 == len(buf) {
-				return append(keys, keyCancel), n + 1 // a lone Esc
+				return append(keys, keyCancel), n + 1
 			}
 			if buf[n+1] != '[' && buf[n+1] != 'O' {
 				keys = append(keys, keyCancel)
@@ -223,7 +215,7 @@ func parseKeys(buf []byte) (keys []key, n int) {
 			keys, n = append(keys, keyToggle), n+1
 		case '\r', '\n':
 			keys, n = append(keys, keyEnter), n+1
-		case 'q', 3, 4: // q, Ctrl-C, Ctrl-D
+		case 'q', 3, 4:
 			keys, n = append(keys, keyCancel), n+1
 		default:
 			n++
@@ -232,14 +224,11 @@ func parseKeys(buf []byte) (keys []key, n int) {
 	return keys, n
 }
 
-// canPick answers whether plugin add can open the list: stdin and stdout
-// are terminals.
 func (c *cli) canPick() bool {
 	f, ok := c.out.(*os.File)
 	return ok && ui.Terminal(f) && ui.Terminal(os.Stdin)
 }
 
-// pickPlugins runs the list and adds what is ticked.
 func (c *cli) pickPlugins(ctx context.Context) error {
 	st, err := c.load(ctx)
 	if err != nil {
@@ -261,8 +250,6 @@ func (c *cli) pickPlugins(ctx context.Context) error {
 	return c.pluginAdd(ctx, sel)
 }
 
-// runPicker shows p on the terminal until enter or cancel, and restores the
-// terminal on every way out.
 func (c *cli) runPicker(p *picker) error {
 	fd := int(os.Stdin.Fd())
 	old, err := term.MakeRaw(fd)

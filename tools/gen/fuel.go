@@ -10,9 +10,6 @@ func init() {
 	})
 }
 
-// The burn times are the cooking_fuel components of the item components report;
-// the brewing fuels are the brewing_fuel components.
-
 func runFuel(e *env) error {
 	fuels, present := componentFuels(e)
 	if !present {

@@ -17,22 +17,6 @@ func init() {
 	})
 }
 
-// Block state IDs are compiled into the client, not sent, so they only mean
-// something to a client of this exact version. BlockStates maps every item that
-// has a block of the same name to that block's default state, which is what a
-// placed block uses.
-//
-// BlockIDs is each block's ID in the minecraft:block registry (its position in the
-// registries report). The wire names block IDs only inside a block predicate's set
-// (can_place_on, can_break); this turns them back into names.
-
-// Fence gates and leaves are instanceof checks in vanilla too, but their tags
-// (minecraft:fence_gates, minecraft:leaves) list exactly the same blocks, so
-// registry.IsFenceGate and IsLeaves read BlockTags; registry_test.go pins both. A
-// type list is only worth keeping where no tag matches (bars), since it needs a
-// manual revisit for every new type. The same goes for replaceable blocks: the
-// minecraft:replaceable tag is what vanilla tests (BlockState.canBeReplaced).
-
 func runBlocks(e *env) error {
 	blocks, err := e.ref.Blocks()
 	if err != nil {
@@ -54,10 +38,6 @@ func runBlocks(e *env) error {
 	if !ok {
 		return fmt.Errorf("the registries report has no minecraft:block")
 	}
-	// The block report and the registry report have to come from the same run,
-	// or the state IDs and the registry IDs answer to different versions. A
-	// block the registry does not name stops the generation rather than
-	// emitting a table with a hole in it.
 	var unknown []string
 	for name := range blocks.All() {
 		if _, ok := blockRegistry.Entries.Get(name); !ok {
@@ -73,9 +53,6 @@ func runBlocks(e *env) error {
 			strings.Join(unknown[:min(5, len(unknown))], ", "))
 	}
 
-	// An item places a block when both share a name. Most blocks have a single
-	// state, but a block with properties has several; the default state is the
-	// one a placed block starts in, so that is the state ID we keep.
 	placeable := map[string]int{}
 	for name := range items.Entries.All() {
 		block, ok := blocks.Get(name)
@@ -89,24 +66,17 @@ func runBlocks(e *env) error {
 				break
 			}
 		}
-		// A block with no default state would be one the game never places,
-		// but every block has one in practice; the guard is for safety.
 		if !found {
 			continue
 		}
 		placeable[name] = defaultID
 	}
 
-	// BlockTypes is each block's definition type, which the per-family rules
-	// key on.
 	blockTypes := map[string]string{}
 	for name, definition := range definitions {
 		blockTypes[name] = definition.Type
 	}
 
-	// BarsBlocks stands in for a Java instanceof, which has nothing to do with
-	// whether a block has an item form, so it is collected by walking the block
-	// report rather than the item registry the loop above follows.
 	bars := map[string]bool{}
 	gravity := map[string]bool{}
 	solidify := map[string]string{}
@@ -310,7 +280,6 @@ var FallingLandEvent = map[string]int32{
 	return e.emit("registry/blocks_gen.go", f)
 }
 
-// blockRegistryIDs lists the registry's names as a set, for sorting.
 func blockRegistryIDs(r vanilla.Registry) map[string]bool {
 	m := make(map[string]bool, r.Entries.Len())
 	for name := range r.Entries.All() {
@@ -319,9 +288,6 @@ func blockRegistryIDs(r vanilla.Registry) map[string]bool {
 	return m
 }
 
-// blockGroupsFor lists, per block, the families it belongs to in the order the
-// families are declared. A family naming a type or block the report lacks
-// stops the generation: the report and the table are from different versions.
 func blockGroupsFor(blocks map[string]vanilla.BlockDefinition) (map[string][]string, error) {
 	known := map[string]bool{}
 	for _, b := range blocks {

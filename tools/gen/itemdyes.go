@@ -17,8 +17,6 @@ func init() {
 	})
 }
 
-// dyeColorNames is vanilla's DyeColor enum by name; a component naming any
-// other colour stops the generator.
 var dyeColorNames = []string{"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"}
 
 func runItemDyes(e *env) error {

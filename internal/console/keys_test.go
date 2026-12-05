@@ -2,15 +2,12 @@ package console
 
 import "testing"
 
-// decode reads the keys one chunk of a terminal's bytes carries.
 func decode(t *testing.T, b []byte) []Key {
 	t.Helper()
 	var kr keyReader
 	return kr.Keys(b)
 }
 
-// decodeInChunks reads the keys bytes cut into pieces would arrive as,
-// which is how a read can cut an escape sequence or a rune in half.
 func decodeInChunks(t *testing.T, chunks ...string) []Key {
 	t.Helper()
 	var kr keyReader
@@ -66,7 +63,6 @@ func TestDecodeKeys(t *testing.T) {
 			if keys[0].Rune != test.wantRune {
 				t.Errorf("rune = %q, want %q", keys[0].Rune, test.wantRune)
 			}
-			// The whole input was consumed by the one key.
 			var kr keyReader
 			kr.Keys([]byte(test.input))
 			if len(kr.pending) != 0 {
@@ -77,8 +73,6 @@ func TestDecodeKeys(t *testing.T) {
 }
 
 func TestDecodeEscapeKey(t *testing.T) {
-	// The escape key, given up on, is one ignored key; the key typed after
-	// it is itself rather than half of an alt-keypress.
 	var kr keyReader
 	if keys := kr.Keys([]byte("lis\x1b")); len(keys) != 3 || !kr.waiting() {
 		t.Fatalf("decoded %v, waiting %v; want three runes and a held escape", keys, kr.waiting())
@@ -90,7 +84,6 @@ func TestDecodeEscapeKey(t *testing.T) {
 		t.Fatalf("decoded %v, want t", keys)
 	}
 
-	// The escape key just before an arrow drops only the escape.
 	keys := decode(t, []byte("\x1b\x1b[D"))
 	if len(keys) != 2 || keys[0].Kind != KeyUnknown || keys[1].Kind != KeyLeft {
 		t.Fatalf("decoded %v, want unknown then left", keys)

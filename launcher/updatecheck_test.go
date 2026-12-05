@@ -16,12 +16,11 @@ import (
 	"time"
 )
 
-// fakeClock is a clock the test moves by hand.
 type fakeClock struct {
 	mu     sync.Mutex
 	now    time.Time
 	timers []fakeTimer
-	armed  chan struct{} // gets one value per After
+	armed  chan struct{}
 }
 
 type fakeTimer struct {
@@ -61,8 +60,6 @@ func (f *fakeClock) Advance(d time.Duration) {
 	})
 }
 
-// fakeReleases answers GitHub's latest-release query with latest; offline
-// fails every request and hang blocks it until its context ends.
 type fakeReleases struct {
 	mu            sync.Mutex
 	latest        string
@@ -94,10 +91,6 @@ func (r *fakeReleases) count() int {
 	return r.requests
 }
 
-// startFixture is a fixture whose launchers use a fake clock and release
-// source, with the given launcher version, and whose cached releases of the
-// server let run start without a build; started records the binaries run
-// handed over to.
 type startFixture struct {
 	*fixture
 	clock    *fakeClock
@@ -131,7 +124,6 @@ func newStartFixture(t *testing.T, launcherJSON, launcherVersion, latest string)
 	return f
 }
 
-// cli answers a command line of the fixture with plain output.
 func (f *startFixture) cli() *cli {
 	c := &cli{configPath: f.config, out: &bytes.Buffer{}, errw: io.Discard}
 	if err := c.setColor("never"); err != nil {
@@ -141,8 +133,6 @@ func (f *startFixture) cli() *cli {
 	return c
 }
 
-// start runs the launcher's default command and answers what it printed
-// besides the steps and the summary: the update notices.
 func (f *startFixture) start() string {
 	f.t.Helper()
 	n := len(f.started)
@@ -156,7 +146,6 @@ func (f *startFixture) start() string {
 	return withoutSteps(errw)
 }
 
-// withoutSteps answers plain output with the lines of finished steps left out.
 func withoutSteps(s string) string {
 	var b strings.Builder
 	for line := range strings.Lines(s) {
@@ -167,7 +156,6 @@ func withoutSteps(s string) string {
 	return b.String()
 }
 
-// noticeLines answers ns as plain mode prints them.
 func noticeLines(ns []notice) []string {
 	var lines []string
 	for _, n := range ns {
@@ -194,7 +182,6 @@ func TestStartNoticesNoneWhenCurrent(t *testing.T) {
 	if got := f.start(); got != "" {
 		t.Errorf("start with everything current printed %q", got)
 	}
-	// A build from a checkout has no version of its own to compare.
 	version = ""
 	f.releases.latest = "v2.0.0"
 	f.clock.Advance(versionCacheTTL)
@@ -233,7 +220,7 @@ func TestStartNoticesTimeout(t *testing.T) {
 		if r.err != nil || r.out != "" {
 			t.Errorf("start after the timeout: err %v, printed %q", r.err, r.out)
 		}
-	case <-time.After(30 * time.Second): // a guard against a hang, not a wait the test counts on
+	case <-time.After(30 * time.Second):
 		t.Fatal("the start still waits for the update check after its timeout")
 	}
 	if len(f.started) != 1 {
@@ -241,8 +228,6 @@ func TestStartNoticesTimeout(t *testing.T) {
 	}
 }
 
-// A check that finished before the timeout is reported even when the build
-// holds the start past it.
 func TestStartNoticesFinishedBeforeSlowBuild(t *testing.T) {
 	f := newStartFixture(t, `{"server": "v1.0.0", "plugins": []}`, "v0.1.0", "v1.5.0")
 	finished := make(chan struct{}, 1)
@@ -258,13 +243,11 @@ func TestStartNoticesFinishedBeforeSlowBuild(t *testing.T) {
 		strings.TrimSuffix(launcherNotice, "\n"),
 		strings.TrimSuffix(updateHint, "\n"),
 	}
-	for range 20 { // select picks at random between ready cases
+	for range 20 {
 		notices := c.startUpdateCheck(context.Background(), st)
 		<-f.clock.armed
 		<-finished
 		f.clock.Advance(updateCheckTimeout)
-		// Lets the expiry goroutine mark the check expired, so that both
-		// answers are ready; the test passes without it but misses a lost one.
 		time.Sleep(5 * time.Millisecond)
 		if got := noticeLines(notices()); !slices.Equal(got, want) {
 			t.Fatalf("notices = %q, want %q", got, want)
@@ -286,7 +269,6 @@ func TestStartNoticesCache(t *testing.T) {
 	if f.releases.count() != n {
 		t.Errorf("a start within %v of the last check made %d requests", versionCacheTTL, f.releases.count()-n)
 	}
-	// outdated always asks, and refreshes the cache for the next start.
 	f.releases.latest = "v2.0.0"
 	if out := f.must("outdated"); !strings.Contains(out, "v2.0.0") {
 		t.Errorf("outdated answered from the cache:\n%s", out)
@@ -316,8 +298,6 @@ func TestStartNoticesOptOut(t *testing.T) {
 	}
 }
 
-// Plugins are checked like the server, from the fake module proxy; local
-// entries never are. updateNotices is called directly so no build runs.
 func TestUpdateNoticesPluginsAndLocal(t *testing.T) {
 	f := newStartFixture(t, `{"server": "./srv", "plugins": ["example.com/shops@v1.0.0", "example.com/warps@v1.0.0", "./mine"]}`, "", "v1.5.0")
 	writeMod(t, filepath.Join(f.dir, "srv"), serverModule)
@@ -338,15 +318,13 @@ func TestUpdateNoticesPluginsAndLocal(t *testing.T) {
 	if f.releases.count() != 0 {
 		t.Errorf("a local server was looked up (%d requests)", f.releases.count())
 	}
-	// Within the cache's lifetime no lookup reaches the (now unreachable)
-	// proxy; after it, a failed lookup is silent.
 	t.Setenv("GOPROXY", "off")
 	f.clock.Advance(versionCacheTTL - time.Minute)
 	if got := noticeLines(c.updateNotices(context.Background(), st, "")); !slices.Equal(got, want) {
 		t.Errorf("cached notices = %q, want %q", got, want)
 	}
 	f.clock.Advance(time.Minute)
-	c.l = newLauncher(f.cache, c.ui) // a new command: no remembered queries
+	c.l = newLauncher(f.cache, c.ui)
 	if got := c.updateNotices(context.Background(), st, ""); len(got) != 0 {
 		t.Errorf("notices with the proxy off = %q", got)
 	}
