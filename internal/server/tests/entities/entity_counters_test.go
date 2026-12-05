@@ -136,6 +136,12 @@ func TestNonLivingEntityCountersSurviveRestart(t *testing.T) {
 	for _, tc := range entityCounterCases {
 		t.Run(tc.kind, func(t *testing.T) {
 			selector := selectors[tc.kind]
+			if tc.kind == "leash_knot" {
+				if out := again.RunRconLine("execute if entity " + selector); len(out) != 1 || !namesTranslation(out[0], "commands.execute.conditional.fail") {
+					t.Fatalf("expected the leash knot to be absent on restart, got %v", out)
+				}
+				return
+			}
 			checkEntityCounters(t, again, selector, "after restart", entityCountersAtSummon)
 		})
 	}

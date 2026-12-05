@@ -31,6 +31,7 @@ type savedSpec[B any] struct {
 	ofTag       func(*Server, *world.World, nbt.Compound) B
 	summonOf    func(*Server, *world.World, nbt.Compound) B
 	summonable  bool
+	noWake      bool
 	show        func(*Server, B)
 	afterLoad   func(*Server, B)
 	tag         func(B) *nbt.OrderedCompound
@@ -217,6 +218,9 @@ func (b *savedBody[B, S]) register(s *Server, bodies []any) {
 
 func (b *savedBody[B, S]) load(h *mobHerd, s *Server, compound nbt.Compound, fromDisk bool) (any, uuid.UUID) {
 	var zero B
+	if fromDisk && b.noWake {
+		return nil, uuid.Nil
+	}
 	body := b.ofTag(s, h.w, compound)
 	if body == zero {
 		return nil, uuid.Nil
@@ -324,8 +328,7 @@ func init() {
 		ofTag: paintingOfTag, tag: paintingTag, show: paintingTracker.register,
 	})
 	knots := savedOf(&knotTracker, savedSpec[*knotEntity]{
-		ofTag: knotOfTag, tag: func(k *knotEntity) *nbt.OrderedCompound { return knotTagAs(k, knotEntityID) },
-		show: knotTracker.register, summonable: true,
+		ofTag: knotOfTag, show: knotTracker.register, summonable: true, noWake: true,
 	})
 	frames := savedOf(&frameTracker, savedSpec[*frameEntity]{
 		ofTag: frameOfTag, tag: frameTag, show: frameTracker.register,

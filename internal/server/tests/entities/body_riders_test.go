@@ -366,18 +366,6 @@ func TestHangingAndShortLivedBodyRiders(t *testing.T) {
 	}
 }
 
-func TestALeashKnotIsSavedToItsEntityFile(t *testing.T) {
-	t.Parallel()
-	cfg := livingSavedConfig()
-	cfg.LevelName = t.TempDir()
-	srv, _ := servertest.Join(t, cfg, "Observer")
-	srv.RunRconLine(`summon leash_knot 2.5 68 3.5`)
-	if !srv.SaveAll(true) {
-		t.Fatal("the save failed")
-	}
-	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:leash_knot", func(nbt.Compound) {})
-}
-
 func TestVehiclesRideOtherEntities(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, livingSavedConfig(), "Observer")
