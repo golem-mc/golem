@@ -23,7 +23,6 @@ func (c *client) TransmitsWaypoint() bool {
 	return transmit > 0
 }
 
-// locatorBar is the waypoint state of a living entity; listed mirrors vanilla's mutateIcon re-tracking it.
 type locatorBar struct {
 	icon   player.LocatorIcon
 	listed bool
