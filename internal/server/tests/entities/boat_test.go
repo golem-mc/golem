@@ -292,9 +292,6 @@ func assertSteppedOutOfTheHull(t *testing.T, pos player.Position, bx, by, bz flo
 	}
 }
 
-// TestABoatStepsItsRiderOffBesideTheHull: a rider sneaking off a boat on open
-// ground or floating beside a shore is sent beside the hull, on the side they
-// face, crouched on the ground.
 func TestABoatStepsItsRiderOffBesideTheHull(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

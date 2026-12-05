@@ -86,9 +86,6 @@ func TestTeleportTakesARidingPlayerOffTheirMount(t *testing.T) {
 	}
 }
 
-// TestRideMountsAndDismountsABoatRider has /ride seat a player or a mob on a
-// boat and take it off again, with vanilla's feedback and the refusals of a
-// rider mounting twice and a body not riding.
 func TestRideMountsAndDismountsABoatRider(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
