@@ -39,7 +39,7 @@ func TestPackUnimplementedEnchantmentEffectStillSent(t *testing.T) {
 func TestPackUnsupportedEnchantmentRequirementStillSent(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	cfg.LevelName = servertest.PackEnchantments(t, map[string]string{
-		"data/pk/enchantment/ammo.json": spawnEnchantment(`{"effect":{"type":"minecraft:apply_impulse","direction":[0,1,0],"coordinate_scale":[1,1,1],"magnitude":1},"requirements":{"type":"minecraft:environment_attribute_check","attribute":"minecraft:gameplay/can_start_raid","value":true}}`),
+		"data/pk/enchantment/ammo.json": spawnEnchantment(`{"effect":{"type":"minecraft:apply_impulse","direction":[0,1,0],"coordinate_scale":[1,1,1],"magnitude":1},"requirements":{"type":"minecraft:environment_attribute_check","attribute":"minecraft:visual/moon_phase","value":"full_moon"}}`),
 	})
 	servertest.JoinAs(t, cfg, "Joiner")
 	ench, _ := registry.Get("minecraft:enchantment")

@@ -16,8 +16,9 @@ var (
 
 // EnvAttribute is a minecraft:environment_attribute entry.
 type EnvAttribute struct {
-	Float, Positional, Discrete bool
-	Default, Min, Max           float32
+	Float, Positional, Discrete, RGB, ARGB bool
+	Default, Min, Max                      float32
+	DefaultColor                           EnvColor
 }
 
 // EnvAttributeByName looks up an environment attribute by its full name.
@@ -163,11 +164,12 @@ func EnvTimelineByName(name string) (EnvTimeline, bool) {
 	return t, ok
 }
 
-// EnvTimeline is a timeline's clock, period (0 for none) and supported tracks.
+// EnvTimeline is a timeline's clock, period (0 for none) and supported float, discrete and colour tracks.
 type EnvTimeline struct {
 	Clock  string
 	Period int32
 	Tracks map[string]EnvFloatTrack
+	Colors map[string]EnvColorTrack
 }
 
 // EnvFloatTrack is a timeline track of a float attribute: the modifier whose argument the keyframes give.

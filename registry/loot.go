@@ -375,10 +375,11 @@ type LootEnchantmentActive struct {
 	Active bool
 }
 
-// LootEnvironmentCheck requires a float-convertible environment attribute, read at the roll's origin, to equal Value.
+// LootEnvironmentCheck requires an environment attribute, read at the roll's origin, to equal Color for a colour attribute and Value otherwise, a boolean or tri-state being 1, 0 or -1.
 type LootEnvironmentCheck struct {
 	Attribute string
 	Value     float32
+	Color     *EnvColor
 }
 
 // LootValueCheck requires a number to be in a range: Float reads both as floats (float_value_check), otherwise as integers (int_value_check).

@@ -18,6 +18,7 @@ type lootWorld interface {
 	BiomeAt(x, y, z int32) string
 	LocationReader() rules.LocationReader
 	EnvironmentFloat(attribute string, x, y, z float64) float32
+	EnvironmentColor(attribute string, x, y, z float64) registry.EnvColor
 	IsRaining() bool
 	IsThundering() bool
 	ClockTime(clock string) (worldAge, total int64, ok bool)
