@@ -63,16 +63,20 @@ func (s *Server) lookup(p playerIn) (player.Profile, bool) {
 	return s.host.LookupProfile(p.ID, name)
 }
 
-func (s *Server) resolvePlayers(raw json.RawMessage) ([]player.Profile, error) {
-	in, err := decodeList(raw, decodePlayer)
+func resolveList[In, T any](raw json.RawMessage, decode func(json.RawMessage) (In, error), resolve func(In) (T, bool)) ([]T, error) {
+	in, err := decodeList(raw, decode)
 	if err != nil {
 		return nil, errInvalidParams(err.Error())
 	}
-	out := make([]player.Profile, 0, len(in))
-	for _, p := range in {
-		if profile, ok := s.lookup(p); ok {
-			out = append(out, profile)
+	out := make([]T, 0, len(in))
+	for _, x := range in {
+		if t, ok := resolve(x); ok {
+			out = append(out, t)
 		}
 	}
 	return out, nil
+}
+
+func (s *Server) resolvePlayers(raw json.RawMessage) ([]player.Profile, error) {
+	return resolveList(raw, decodePlayer, s.lookup)
 }
