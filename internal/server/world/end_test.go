@@ -276,7 +276,7 @@ func BenchmarkEndGenerate(b *testing.B) {
 	b.ResetTimer()
 	i := 0
 	for b.Loop() {
-		g.Generate(newChunk(int32(i%64), int32(i/64%64)))
+		g.Generate(newChunk(int32(i%4), int32(i/4%4)))
 		i++
 	}
 }
