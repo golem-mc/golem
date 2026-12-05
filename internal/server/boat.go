@@ -2252,7 +2252,7 @@ func (s *Server) killBoat(it *boatEntity) {
 	s.boatsMu.Unlock()
 }
 
-func (s *Server) teleportBoat(it *boatEntity, to player.Position, yaw float32, by string) {
+func (s *Server) teleportBoat(it *boatEntity, to player.Position, yaw float32, by string, move command.Move) {
 	type riderSeat struct {
 		c       *client
 		x, y, z float64
@@ -2265,7 +2265,10 @@ func (s *Server) teleportBoat(it *boatEntity, to player.Position, yaw float32, b
 		s.minecartsMu.Unlock()
 		it.boat.SetPos(to.X, to.Y, to.Z)
 		it.boat.Yaw, it.look.pitch = yaw, to.Pitch
-		it.boat.VX, it.boat.VY, it.boat.VZ = 0, 0, 0
+		it.boat.VX, it.boat.VY, it.boat.VZ = move.Carry(it.boat.VX, it.boat.VY, it.boat.VZ)
+		if move.Command {
+			it.boat.OnGround = true
+		}
 		it.firstX, it.firstY, it.firstZ = to.X, to.Y, to.Z
 		for i, p := range it.passengers {
 			if p.c != nil {

@@ -53,6 +53,7 @@ var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
 		it.rocket.SetPos(to.X, to.Y, to.Z)
 		it.rocket.VX, it.rocket.VY, it.rocket.VZ = 0, 0, 0
 	},
+	vel:              func(it *fireworkEntity) (vx, vy, vz *float64) { return &it.rocket.VX, &it.rocket.VY, &it.rocket.VZ },
 	portal:           func(it *fireworkEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet:       func(_ *Server, it *fireworkEntity, to player.Position) { it.rocket.SetPos(to.X, to.Y, to.Z) },
 	invalidatePiston: func(dim *dimension) { dim.pistons.fireworks.built = false },

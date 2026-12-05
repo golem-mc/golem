@@ -485,7 +485,7 @@ func (s *Server) mannequinTwinAt(ent *mannequinEntity, to *dimension, move comma
 	m.Yaw = pos.Yaw
 	m.Pitch = pos.Pitch
 	if move.Command {
-		m.VX, m.VZ = mannequinTeleportMotion(ent.mannequin, move)
+		m.VX, _, m.VZ = move.Carry(ent.mannequin.VX, 0, ent.mannequin.VZ)
 	}
 	return twin
 }
@@ -501,7 +501,7 @@ func (s *Server) teleportMannequin(ent *mannequinEntity, move command.Move, by s
 		m.SetPos(to.X, to.Y, to.Z)
 		m.Yaw = to.Yaw
 		m.Pitch = to.Pitch
-		m.VX, m.VZ = mannequinTeleportMotion(m, move)
+		m.VX, _, m.VZ = move.Carry(m.VX, 0, m.VZ)
 		if !move.DeltaY || move.Command {
 			m.VY = 0
 		}
@@ -515,16 +515,6 @@ func (s *Server) teleportMannequin(ent *mannequinEntity, move command.Move, by s
 		s.tellWatchers(ent.w, watchers, []outbound{{id: protocol.IDPlayHeadRotation, data: mannequinHeadPayload(id, to.Yaw)}})
 	}
 	logTeleported("mannequin", to, by)
-}
-
-func mannequinTeleportMotion(m *entity.Mannequin, move command.Move) (vx, vz float64) {
-	if move.DeltaX {
-		vx = m.VX
-	}
-	if move.DeltaZ {
-		vz = m.VZ
-	}
-	return vx, vz
 }
 
 func mannequinHeadPayload(id int32, yaw float32) []byte {

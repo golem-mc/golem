@@ -39,6 +39,8 @@ var orbTracker = trackedKind[*orbEntity, struct{}]{
 		it.orb.VX, it.orb.VY, it.orb.VZ = 0, 0, 0
 		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
 	},
+	vel:              func(it *orbEntity) (vx, vy, vz *float64) { return &it.orb.VX, &it.orb.VY, &it.orb.VZ },
+	ground:           func(it *orbEntity) *bool { return &it.orb.OnGround },
 	trackWorldChunks: true,
 
 	admitsType:       func(typ string) bool { return typ == orbEntityID },

@@ -193,6 +193,8 @@ type trackedKind[B any, S any] struct {
 	leave        func(*Server, B) func()
 
 	setPos func(*Server, B, player.Position)
+	vel    func(B) (vx, vy, vz *float64)
+	ground func(B) *bool
 	label  string
 }
 
@@ -307,9 +309,27 @@ func (k *trackedKind[B, S]) kill(s *Server, b B) {
 }
 
 func (k *trackedKind[B, S]) teleportTo(s *Server, b B, to player.Position, by string) {
-	k.teleport(s, b, func() { k.setPos(s, b, to) })
+	k.teleportMove(s, b, command.Move{Pos: to}, by)
+}
+
+func (k *trackedKind[B, S]) teleportMove(s *Server, b B, m command.Move, by string) {
+	k.teleport(s, b, func() {
+		var px, py, pz *float64
+		var vx, vy, vz float64
+		if k.vel != nil {
+			px, py, pz = k.vel(b)
+			vx, vy, vz = m.Carry(*px, *py, *pz)
+		}
+		k.setPos(s, b, m.Pos)
+		if k.vel != nil {
+			*px, *py, *pz = vx, vy, vz
+		}
+		if m.Command && k.ground != nil {
+			*k.ground(b) = true
+		}
+	})
 	if k.label != "" {
-		logTeleported(k.label, to, by)
+		logTeleported(k.label, m.Pos, by)
 	}
 }
 

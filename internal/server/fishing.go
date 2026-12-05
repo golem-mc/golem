@@ -58,6 +58,8 @@ var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
 		it.hook.SetPos(to.X, to.Y, to.Z)
 		it.hook.VX, it.hook.VY, it.hook.VZ = 0, 0, 0
 	},
+	vel:         func(it *bobberEntity) (vx, vy, vz *float64) { return &it.hook.VX, &it.hook.VY, &it.hook.VZ },
+	ground:      func(it *bobberEntity) *bool { return &it.hook.OnGround },
 	admitsType:  func(typ string) bool { return typ == bobberEntityID },
 	rangeChunks: registry.EntityTypeFishingBobber.Size().TrackingRange,
 	interval:    registry.EntityTypeFishingBobber.Size().UpdateInterval,

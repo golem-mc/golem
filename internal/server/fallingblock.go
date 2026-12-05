@@ -44,6 +44,8 @@ var fallingTracker = trackedKind[*fallingEntity, struct{}]{
 		it.fb.VX, it.fb.VY, it.fb.VZ = 0, 0, 0
 		it.look.yaw, it.look.pitch = to.Yaw, to.Pitch
 	},
+	vel:              func(it *fallingEntity) (vx, vy, vz *float64) { return &it.fb.VX, &it.fb.VY, &it.fb.VZ },
+	ground:           func(it *fallingEntity) *bool { return &it.fb.OnGround },
 	portal:           func(it *fallingEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet:       func(s *Server, it *fallingEntity, to player.Position) { it.fb.SetPos(to.X, to.Y, to.Z) },
 	trackWorldChunks: true,

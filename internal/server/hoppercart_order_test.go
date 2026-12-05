@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/golem-mc/golem/internal/server/command"
 	mrand "math/rand"
 	"runtime"
 	"slices"
@@ -64,7 +65,7 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 	westCart := s.spawnMinecart(w, "minecraft:chest_minecart", -0.3, 64, 0.5)
 	check("several", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
 		boatTarget{s: s, it: westBoat}, boatTarget{s: s, it: eastBoat})
-	s.teleportMinecart(eastCart, player.Position{X: -0.4, Y: 64, Z: 0.5}, 0, "test")
+	s.teleportMinecart(eastCart, player.Position{X: -0.4, Y: 64, Z: 0.5}, 0, "test", command.Move{})
 	s.killBoat(westBoat)
 	check("refiled", cartTarget{s: s, it: eastCart}, cartTarget{s: s, it: westCart},
 		boatTarget{s: s, it: eastBoat})

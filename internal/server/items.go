@@ -70,6 +70,8 @@ var itemTracker = trackedKind[*itemEntity, struct{}]{
 			s.itemCols.add(it)
 		}
 	},
+	vel:    func(it *itemEntity) (vx, vy, vz *float64) { return &it.item.VX, &it.item.VY, &it.item.VZ },
+	ground: func(it *itemEntity) *bool { return &it.item.OnGround },
 	portal: func(it *itemEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet: func(s *Server, it *itemEntity, to player.Position) {
 		was := itemSectionOf(it)

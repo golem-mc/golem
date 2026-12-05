@@ -105,6 +105,19 @@ type Move struct {
 	LookAt       *LookAt
 }
 
+func (m Move) Carry(vx, vy, vz float64) (float64, float64, float64) {
+	if !m.Command {
+		return 0, 0, 0
+	}
+	if !m.DeltaX {
+		vx = 0
+	}
+	if !m.DeltaZ {
+		vz = 0
+	}
+	return vx, 0, vz
+}
+
 type LookAt struct {
 	Pos      player.Position
 	FromEyes bool

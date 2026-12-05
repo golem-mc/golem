@@ -49,6 +49,8 @@ var tntTracker = trackedKind[*tntEntity, int]{
 		it.tnt.VX, it.tnt.VY, it.tnt.VZ = 0, 0, 0
 		it.usedPortal = true
 	},
+	vel:    func(it *tntEntity) (vx, vy, vz *float64) { return &it.tnt.VX, &it.tnt.VY, &it.tnt.VZ },
+	ground: func(it *tntEntity) *bool { return &it.tnt.OnGround },
 	portal: func(it *tntEntity) *rules.EntityPortal { return &it.portal },
 	gatewaySet: func(s *Server, it *tntEntity, to player.Position) {
 		it.tnt.SetPos(to.X, to.Y, to.Z)
