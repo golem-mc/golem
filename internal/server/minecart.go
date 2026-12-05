@@ -147,18 +147,18 @@ func (s *Server) spawnMinecartFromItem(w *world.World, kind string, x, y, z floa
 	return it
 }
 
-func (s *Server) summonMinecart(w *world.World, kind string, x, y, z float64, tag nbt.Compound, reason plugin.SpawnReason) (*minecartEntity, error) {
+func (s *Server) summonMinecart(w *world.World, reason plugin.SpawnReason, kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	compound := summonTag(tag, kind, x, y, z)
 	it, err := summonLoaded(s, w, x, z, compound, minecartOfTag, func(it *minecartEntity) uuid.UUID { return it.uuid })
 	if err != nil {
-		return nil, err
+		return 0, uuid.Nil, err
 	}
 	it.cart.SetPos(x, y, z)
 	it.spawnReason = spawnReasonCode(reason)
 	if err := s.registerSummonedVehicle(w, compound, vehicleSeat{cart: it}, reason); err != nil {
-		return nil, err
+		return 0, uuid.Nil, err
 	}
-	return it, nil
+	return it.cart.ID, it.uuid, nil
 }
 
 func (s *Server) registerMinecart(it *minecartEntity) {

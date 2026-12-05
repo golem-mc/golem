@@ -78,8 +78,8 @@ func runSummon(src Source, input string, args []string) (int32, error) {
 	if !entityTypeSummonable(name) {
 		return 0, refuse(src, summonNotSummonableKey, protocol.Text{Text: name})
 	}
-	kind := summonKindOf(name)
-	if kind == summonNone {
+	kind := SummonKindOf(name)
+	if kind == SummonNone {
 		return 0, refuse(src, summonFailedKey)
 	}
 
@@ -119,7 +119,7 @@ func runSummon(src Source, input string, args []string) (int32, error) {
 		return 0, refuse(src, summonPeacefulKey)
 	}
 
-	_, identity, baseName, ok, err := summonBody(src, name, kind, x, y, z, compound, scalars, values, tagged)
+	identity, baseName, ok, err := summonBody(src, name, kind, x, y, z, compound, scalars, values, tagged)
 	if refused := summonErr(src, err, name); refused != nil {
 		return resultOf(1, refused)
 	}
@@ -140,80 +140,35 @@ func runSummon(src Source, input string, args []string) (int32, error) {
 	return resultOf(1, feedbackToAdmins(src, summonSuccessKey, display))
 }
 
-func summonBody(src Source, name string, kind summonKind, x, y, z float64, compound nbt.Compound, scalars, values map[string]string, tagged bool) (id int32, identity uuid.UUID, display *protocol.Text, ok bool, err error) {
+func summonBody(src Source, name string, kind SummonKind, x, y, z float64, compound nbt.Compound, scalars, values map[string]string, tagged bool) (identity uuid.UUID, display *protocol.Text, ok bool, err error) {
 	switch kind {
-	case summonOrb:
-		value, _ := nbt.ShortField(compound, "Value")
-		id, identity, err = src.SummonOrb(x, y, z, int(value), nbt.BoolField(compound, "NoGravity"), compound)
-		ok = err == nil
-	case summonItem:
+	case SummonItem:
 		stack, pickupDelay, stackOK := summonItemStack(values, scalars)
 		if !stackOK {
-			display = &protocol.Text{Translate: "block.minecraft.air"}
-			id, identity, ok = 0, uuid.New(), true
-			break
+			return uuid.New(), &protocol.Text{Translate: "block.minecraft.air"}, true, nil
 		}
 		itemTag, _ := nbt.Get[nbt.Compound](compound, "Item")
 		if full, whole := registry.StoredStack(itemTag); whole && !full.Empty() {
 			stack = full
+		} else {
+			compound["Item"] = registry.StackTag(stack)
 		}
 		itemName := rules.ItemTypeName(stack)
 		display = &itemName
-		id, identity, err = src.SummonItem(x, y, z, stack, pickupDelay, nbt.BoolField(compound, "NoGravity"), compound)
-		ok = err == nil
-	case summonLightning:
-		id, identity, err = src.SummonSaved(name, x, y, z, compound)
-		ok = err == nil
-	case summonTNT:
-		fuse := entity.TNTDefaultFuse
-		if v, isNumber := nbt.ShortField(compound, "fuse"); isNumber {
-			fuse = int(v)
-		}
-		id, identity, err = src.SummonTNT(x, y, z, fuse, nbt.BoolField(compound, "NoGravity"), compound)
-		ok = err == nil
-	case summonArmorStand:
-		id, identity, err = src.SummonArmorStand(x, y, z, compound)
-		ok = err == nil
-	case summonFallingBlock:
+		compound["PickupDelay"] = nbt.Long(pickupDelay)
+	case SummonFallingBlock:
 		display = &protocol.Text{
 			Translate: "entity.minecraft.falling_block_type",
 			With:      []protocol.Text{{Translate: summonBlockKey(compound[entity.BlockStateKeyFalling])}},
 		}
-		id, identity, err = src.SummonFallingBlock(x, y, z, compound)
-		ok = err == nil
-	case summonArrow:
-		id, identity, err = src.SummonArrow(name, x, y, z, compound)
-		ok = err == nil
-	case summonThrown:
-		id, identity, err = src.SummonThrown(name, x, y, z, compound)
-		ok = err == nil
-	case summonSaved:
-		id, identity, err = src.SummonSaved(name, x, y, z, compound)
-		ok = err == nil
-	case summonPainting:
-		id, identity, err = src.SummonPainting(x, y, z, compound)
-		ok = err == nil
-	case summonFrame:
-		id, identity, err = src.SummonFrame(name, x, y, z, compound)
-		ok = err == nil
-	case summonFixture:
-		id, identity, err = src.SummonFixture(name, x, y, z, compound)
-		ok = err == nil
-	case summonMinecart:
-		id, identity, err = src.SummonMinecart(name, x, y, z, compound)
-		ok = err == nil
-	case summonBoat:
-		id, identity, err = src.SummonBoat(entity.BoatKind(name), x, y, z, compound)
-		ok = err == nil
-	case summonMob:
-		if tagged {
-			id, identity, err = src.SummonMobTagged(name, x, y, z, compound)
-			ok = err == nil
-		} else {
-			id, identity, ok = src.SummonMob(name, x, y, z)
+	case SummonMob:
+		if !tagged {
+			_, identity, ok = src.SummonMob(name, x, y, z)
+			return identity, nil, ok, nil
 		}
 	}
-	return id, identity, display, ok, err
+	_, identity, err = src.Summon(name, x, y, z, compound)
+	return identity, display, err == nil, err
 }
 
 func summonErr(src Source, err error, name string) error {
@@ -297,68 +252,65 @@ func entityTypeSummonable(name string) bool {
 	return !noSummonEntityTypes[name]
 }
 
-type summonKind uint8
+type SummonKind uint8
 
 const (
-	summonNone summonKind = iota
-	summonOrb
-	summonItem
-	summonLightning
-	summonTNT
-	summonArmorStand
-	summonFallingBlock
-	summonArrow
-	summonThrown
-	summonSaved
-	summonPainting
-	summonFrame
-	summonFixture
-	summonMinecart
-	summonBoat
-	summonMob
+	SummonNone SummonKind = iota
+	SummonOrb
+	SummonItem
+	SummonTNT
+	SummonArmorStand
+	SummonFallingBlock
+	SummonArrow
+	SummonThrown
+	SummonSaved
+	SummonPainting
+	SummonFrame
+	SummonFixture
+	SummonMinecart
+	SummonBoat
+	SummonMob
 )
 
-func summonKindOf(name string) summonKind {
+func SummonKindOf(name string) SummonKind {
 	switch name {
 	case "minecraft:experience_orb":
-		return summonOrb
+		return SummonOrb
 	case "minecraft:item":
-		return summonItem
-	case "minecraft:lightning_bolt":
-		return summonLightning
+		return SummonItem
 	case "minecraft:tnt":
-		return summonTNT
+		return SummonTNT
 	case "minecraft:armor_stand":
-		return summonArmorStand
+		return SummonArmorStand
 	case "minecraft:falling_block":
-		return summonFallingBlock
+		return SummonFallingBlock
 	case "minecraft:arrow", "minecraft:spectral_arrow", "minecraft:trident":
-		return summonArrow
+		return SummonArrow
 	case "minecraft:snowball", "minecraft:egg", "minecraft:ender_pearl",
 		"minecraft:splash_potion", "minecraft:lingering_potion", "minecraft:experience_bottle",
 		"minecraft:small_fireball", "minecraft:fireball", "minecraft:dragon_fireball", "minecraft:wither_skull",
 		"minecraft:wind_charge", "minecraft:breeze_wind_charge", "minecraft:shulker_bullet", "minecraft:llama_spit":
-		return summonThrown
-	case "minecraft:end_crystal", "minecraft:area_effect_cloud", "minecraft:evoker_fangs",
+		return SummonThrown
+	case "minecraft:lightning_bolt", "minecraft:end_crystal", "minecraft:area_effect_cloud", "minecraft:evoker_fangs",
 		"minecraft:firework_rocket", "minecraft:eye_of_ender", "minecraft:leash_knot", "minecraft:mannequin":
-		return summonSaved
+		return SummonSaved
 	case "minecraft:painting":
-		return summonPainting
+		return SummonPainting
 	case "minecraft:item_frame", "minecraft:glow_item_frame":
-		return summonFrame
+		return SummonFrame
 	}
 	switch {
 	case entity.FixtureKind(name):
-		return summonFixture
+		return SummonFixture
 	case entity.BoatKind(name) != "":
-		return summonBoat
+		return SummonBoat
 	case entity.SpawnableKind(entity.MobTypeOf(name)):
-		return summonMob
+		return SummonMob
 	}
 	if _, cart := entity.MinecartKindOf(name); cart {
-		return summonMinecart
+		return SummonMinecart
 	}
-	return summonNone
+	return SummonNone
 }
 
 func summonItemStack(values, scalars map[string]string) (protocol.ItemStack, int, bool) {

@@ -184,15 +184,15 @@ func (s *Server) hangPaintingWhere(w *world.World, x, y, z, dir int32, stack pro
 	return tell, true
 }
 
-func (s *Server) summonPainting(w *world.World, x, y, z float64, tag nbt.Compound) (*paintingEntity, error) {
+func (s *Server) summonPainting(w *world.World, _ plugin.SpawnReason, _ string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	compound := summonTag(tag, paintingEntityID, x, y, z)
 	compound["block_pos"] = nbt.IntArray{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
 	p, err := summonLoaded(s, w, x, z, compound, paintingOfTag, func(p *paintingEntity) uuid.UUID { return p.uuid })
 	if err != nil {
-		return nil, err
+		return 0, uuid.Nil, err
 	}
 	s.registerPainting(p)
-	return p, nil
+	return p.id, p.uuid, nil
 }
 
 func (s *Server) registerPainting(p *paintingEntity) {

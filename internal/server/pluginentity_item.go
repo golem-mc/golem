@@ -42,13 +42,13 @@ func (w pluginWorld) DropItem(pos plugin.Vec3, s plugin.ItemStack, naturally boo
 		return nil
 	}
 	ws := worldScope{srv: w.srv, in: func() *dimension { return w.dim }, quiet: true}
-	tag := nbt.Compound{}
+	tag := nbt.Compound{"Item": registry.StackTag(st), "PickupDelay": nbt.Long(10)}
 	if naturally {
 		rng := w.srv.levelRng
 		pos = plugin.Vec3{X: pos.X + (rng.Float64()-.5)/2, Y: pos.Y + (rng.Float64()-.5)/2 - .125, Z: pos.Z + (rng.Float64()-.5)/2}
 		tag["Motion"] = nbt.NewList([]nbt.Tag{nbt.Double(rng.Float64()*.2 - .1), nbt.Double(.2), nbt.Double(rng.Float64()*.2 - .1)})
 	}
-	_, id, err := ws.SummonItem(pos.X, pos.Y, pos.Z, st, 10, false, tag)
+	_, id, err := ws.Summon("minecraft:item", pos.X, pos.Y, pos.Z, tag)
 	if err != nil {
 		return nil
 	}

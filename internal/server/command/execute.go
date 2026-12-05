@@ -1026,8 +1026,8 @@ func stepSummon(src Source, ctxs []execContext, forked bool, rest []string) ([]e
 		}
 		return nil, 2, nil
 	}
-	kind := summonKindOf(name)
-	if kind == summonNone {
+	kind := SummonKindOf(name)
+	if kind == SummonNone {
 		for _, ctx := range ctxs {
 			view, ok := ctx.view(src)
 			if !ok {
@@ -1049,11 +1049,11 @@ func stepSummon(src Source, ctxs []execContext, forked bool, rest []string) ([]e
 		var id uuid.UUID
 		var made bool
 		var err error
-		if kind == summonItem {
-			_, id, err = view.SummonItem(ctx.pos.X, ctx.pos.Y, ctx.pos.Z, protocol.ItemStack{}, 10, false, nil)
+		if kind == SummonItem {
+			_, id, err = view.Summon("minecraft:item", ctx.pos.X, ctx.pos.Y, ctx.pos.Z, nbt.Compound{"PickupDelay": nbt.Long(10)})
 			made = true
 		} else {
-			_, id, _, made, err = summonBody(view, name, kind, ctx.pos.X, ctx.pos.Y, ctx.pos.Z, nil, nil, nil, false)
+			id, _, made, err = summonBody(view, name, kind, ctx.pos.X, ctx.pos.Y, ctx.pos.Z, nil, nil, nil, false)
 		}
 		if made && err == nil {
 			if found := view.Entities(EntityQuery{UUID: &id}); len(found) > 0 {

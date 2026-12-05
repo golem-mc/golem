@@ -594,10 +594,10 @@ func lootGive(src Source, word string, drop lootDrop) (int32, error) {
 func lootSpawn(src Source, x, y, z float64, drop lootDrop) (int32, error) {
 	for _, stack := range drop.stacks {
 		rng := src.Random()
-		tag := nbt.Compound{"Motion": nbt.List{Elem: nbt.TypeDouble, Items: []nbt.Tag{
+		tag := nbt.Compound{"Item": registry.StackTag(stack), "PickupDelay": nbt.Long(lootItemPickupDelay), "Motion": nbt.List{Elem: nbt.TypeDouble, Items: []nbt.Tag{
 			nbt.Double(rng.Float64()*0.2 - 0.1), nbt.Double(0.2), nbt.Double(rng.Float64()*0.2 - 0.1),
 		}}}
-		_, _, _ = src.SummonItem(x, y, z, stack, lootItemPickupDelay, false, tag)
+		_, _, _ = src.Summon("minecraft:item", x, y, z, tag)
 	}
 	return int32(len(drop.stacks)), lootFeedback(src, drop.stacks, drop.table)
 }

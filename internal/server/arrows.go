@@ -635,15 +635,15 @@ func newArrowEntity(s *Server, w *world.World, x, y, z, vx, vy, vz float64,
 	return it
 }
 
-func (s *Server) summonArrow(w *world.World, name string, x, y, z float64, tag nbt.Compound) (*arrowEntity, error) {
+func (s *Server) summonArrow(w *world.World, _ plugin.SpawnReason, name string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
 	it, err := summonLoaded(s, w, x, z, summonTag(tag, name, x, y, z), arrowOfTag, func(it *arrowEntity) uuid.UUID { return it.uuid })
 	if err != nil {
-		return nil, err
+		return 0, uuid.Nil, err
 	}
 	it.arrow.OwnerID = s.resolveOwner(it.ownerUUID)
 	it.arrow.SetPos(x, y, z)
 	s.registerArrow(it)
-	return it, nil
+	return it.arrow.ID, it.uuid, nil
 }
 
 func (s *Server) registerArrow(it *arrowEntity) {
