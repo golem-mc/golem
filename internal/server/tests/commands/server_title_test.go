@@ -180,10 +180,7 @@ func TestTellrawResolvesSelectorsAgainstTheSender(t *testing.T) {
 	r.ChatCommand(`tellraw @a {"text":"Hi ","extra":[{"selector":"@s"}]}`)
 	want := rawChat(nbt.Compound{
 		"text": nbt.String("Hi "),
-		"extra": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{nbt.Compound{
-			"text":  nbt.String(""),
-			"extra": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{protocol.TextTag(playerNameText("DJ"))}},
-		}}},
+		"extra": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{protocol.TextTag(playerNameText("DJ"))}},
 	})
 	for _, who := range []struct {
 		c    *servertest.Client
@@ -215,15 +212,10 @@ func TestTellrawResolvesScoreComponents(t *testing.T) {
 	chatLines(g)
 
 	shown := func(n string) []byte {
-		items := []nbt.Tag{}
 		if n != "" {
-			items = append(items, nbt.Compound{"text": nbt.String(n)})
+			return rawChat(nbt.String(n))
 		}
-		c := nbt.Compound{"text": nbt.String("")}
-		if len(items) > 0 {
-			c["extra"] = nbt.List{Elem: nbt.TypeCompound, Items: items}
-		}
-		return rawChat(c)
+		return rawChat(nbt.Compound{"text": nbt.String("")})
 	}
 	for _, tc := range []struct{ name, djWant, guestWant string }{
 		{"DJ", "7", "7"},
@@ -273,7 +265,7 @@ func TestTellrawResolvesScoreComponents(t *testing.T) {
 	}
 
 	bar := func(n string) []byte {
-		return textPayload(protocol.Text{Text: "", Extra: []protocol.Text{{Text: n}}}, nil)
+		return textPayload(protocol.Text{Text: n}, nil)
 	}
 	r.ChatCommand(`title @a actionbar {"score":{"name":"*","objective":"points"}}`)
 	for _, who := range []struct {
