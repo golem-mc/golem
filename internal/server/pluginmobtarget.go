@@ -40,7 +40,7 @@ func (s *Server) askTargetChanges(h *mobHerd, prev map[*entity.Mob]int32) {
 		var verdict *plugin.EntityTargetEvent
 		var retarget int32 // the listener's replacement target, resolved with the locks released
 		s.askUnlocked(func() {
-			e := &plugin.EntityTargetEvent{Entity: pendingMob{id: ent.uuid}, Reason: plugin.TargetOther}
+			e := &plugin.EntityTargetEvent{Entity: pluginMobHandle(ent.uuid), Reason: plugin.TargetOther}
 			switch rel := s.relatedByID(w, c.now); {
 			case c.now == 0:
 				e.Reason = plugin.TargetForgot

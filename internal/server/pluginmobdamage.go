@@ -84,7 +84,7 @@ func (g mobBarterGate) Ask(m *entity.Mob, input protocol.ItemStack, outcome []pr
 	if ent == nil {
 		return outcome
 	}
-	e := &plugin.PiglinBarterEvent{Piglin: pendingMob{id: ent.uuid}, Input: pluginStack(input)}
+	e := &plugin.PiglinBarterEvent{Piglin: pluginMobHandle(ent.uuid), Input: pluginStack(input)}
 	for _, st := range outcome {
 		e.Outcome = append(e.Outcome, pluginStack(st))
 	}

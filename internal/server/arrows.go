@@ -76,6 +76,7 @@ var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
 		it.arrow.Yaw, it.arrow.Pitch = at.Yaw, at.Pitch
 		it.arrow.OwnerID = s.resolveOwner(it.ownerUUID)
 	},
+	box: func(it *arrowEntity) [6]float64 { return corners(it.arrow.BlastBox()) },
 	pose: func(it *arrowEntity) bodyPose {
 		a := it.arrow
 		return bodyPose{x: a.X, y: a.Y, z: a.Z, yaw: a.Yaw, pitch: a.Pitch}

@@ -135,6 +135,7 @@ var boatTracker = trackedKind[*boatEntity, boatShown]{
 		it.boat.VX, it.boat.VY, it.boat.VZ = 0, 0, 0
 		it.boat.Yaw = at.Yaw
 	},
+	box: func(it *boatEntity) [6]float64 { return corners(it.boat.BlastBox()) },
 	pose: func(it *boatEntity) bodyPose {
 		b := it.boat
 		return bodyPose{x: b.X, y: b.Y, z: b.Z, yaw: b.Yaw, onGround: b.OnGround}

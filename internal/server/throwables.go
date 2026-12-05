@@ -94,6 +94,7 @@ var thrownTracker = trackedKind[*thrownEntity, struct{}]{
 		it.throwable.VX, it.throwable.VY, it.throwable.VZ = 0, 0, 0
 		it.throwable.OwnerID = s.resolveOwner(it.ownerUUID)
 	},
+	box: func(it *thrownEntity) [6]float64 { return corners(it.throwable.BlastBox()) },
 	pose: func(it *thrownEntity) bodyPose {
 		return bodyPose{x: it.throwable.X, y: it.throwable.Y, z: it.throwable.Z}
 	},

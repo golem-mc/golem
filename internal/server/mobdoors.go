@@ -78,7 +78,7 @@ func (s *Server) mobMayBreakDoor(w *world.World, op entity.DoorOp) bool {
 		return true
 	}
 	e := &plugin.EntityBreakDoorEvent{
-		Entity: pendingMob{id: ent.uuid},
+		Entity: pluginMobHandle(ent.uuid),
 		Block:  plugin.Block{World: pluginWorld{srv: s, dim: s.dimensionOfWorld(w), host: s.pluginAdapter}, Pos: plugin.BlockPos{X: int(op.X), Y: int(op.Y), Z: int(op.Z)}},
 	}
 	s.firePluginEvent(e)

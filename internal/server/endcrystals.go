@@ -54,6 +54,7 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 	crossed: func(_ *Server, it *endCrystalEntity, _ player.Position) {
 		it.crystal.VX, it.crystal.VY, it.crystal.VZ = 0, 0, 0
 	},
+	box: func(ent *endCrystalEntity) [6]float64 { return corners(ent.crystal.BlastBox()) },
 	pose: func(ent *endCrystalEntity) bodyPose {
 		c := ent.crystal
 		return bodyPose{x: c.X, y: c.Y, z: c.Z, vx: c.VX, vy: c.VY, vz: c.VZ}

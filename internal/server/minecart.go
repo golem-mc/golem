@@ -88,6 +88,7 @@ var minecartTracker = trackedKind[*minecartEntity, minecartMeta]{
 		it.cart.VX, it.cart.VY, it.cart.VZ = 0, 0, 0
 		it.cart.Yaw = at.Yaw
 	},
+	box: func(it *minecartEntity) [6]float64 { return corners(it.cart.BlastBox()) },
 	portalDimensions: func(*minecartEntity) (float64, float64) {
 		return 2 * entity.MinecartHalfWidth, entity.MinecartHeight
 	},

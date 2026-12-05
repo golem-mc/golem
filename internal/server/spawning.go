@@ -272,66 +272,17 @@ func (s *Server) appendSpawnBodies(bodies []entity.SpawnBody, dim *dimension, pl
 	}
 	bodies = s.appendMobSpawnBodies(bodies, dim, area, bounded, 0, false)
 
-	lockedDo(&s.tntMu, func() {
-		for _, it := range s.tnts {
-			if it.w != dim.w || it.tnt.Dead {
-				continue
-			}
-			add(entity.SpawnBody{
-				MinX: it.tnt.X - entity.TNTHalfWidth, MinY: it.tnt.Y, MinZ: it.tnt.Z - entity.TNTHalfWidth,
-				MaxX: it.tnt.X + entity.TNTHalfWidth, MaxY: it.tnt.Y + entity.TNTHeight, MaxZ: it.tnt.Z + entity.TNTHalfWidth,
-			})
-		}
-	})
-
-	lockedDo(&s.fallingMu, func() {
-		for _, it := range s.fallings {
-			if it.w != dim.w || it.fb.Dead {
-				continue
-			}
-			add(entity.SpawnBody{
-				MinX: it.fb.X - entity.FallingHalfWidth, MinY: it.fb.Y, MinZ: it.fb.Z - entity.FallingHalfWidth,
-				MaxX: it.fb.X + entity.FallingHalfWidth, MaxY: it.fb.Y + entity.FallingHeight, MaxZ: it.fb.Z + entity.FallingHalfWidth,
-			})
-		}
-	})
-
-	lockedDo(&s.boatsMu, func() {
-		for _, it := range s.boats {
-			if it.w != dim.w || it.boat.Dead {
-				continue
-			}
-			add(entity.SpawnBody{
-				MinX: it.boat.X - entity.BoatHalfWidth, MinY: it.boat.Y, MinZ: it.boat.Z - entity.BoatHalfWidth,
-				MaxX: it.boat.X + entity.BoatHalfWidth, MaxY: it.boat.Y + entity.BoatHeight, MaxZ: it.boat.Z + entity.BoatHalfWidth,
-			})
-		}
-	})
-
-	lockedDo(&s.minecartsMu, func() {
-		for _, it := range s.minecarts {
-			if it.w != dim.w || it.cart.Dead {
-				continue
-			}
-			minX, minY, minZ, maxX, maxY, maxZ := it.cart.Box()
-			add(entity.SpawnBody{
-				MinX: minX, MinY: minY, MinZ: minZ,
-				MaxX: maxX, MaxY: maxY, MaxZ: maxZ,
-			})
-		}
-	})
-
-	lockedDo(&s.endCrystalsMu, func() {
-		for _, ent := range s.endCrystals {
-			if ent.w != dim.w || ent.crystal.Dead {
-				continue
-			}
-			minX, minY, minZ, maxX, maxY, maxZ := ent.crystal.BlastBox()
-			add(entity.SpawnBody{
-				MinX: minX, MinY: minY, MinZ: minZ,
-				MaxX: maxX, MaxY: maxY, MaxZ: maxZ,
-			})
-		}
-	})
+	gatherSpawnBodies(s, &tntTracker, dim.w, add)
+	gatherSpawnBodies(s, &fallingTracker, dim.w, add)
+	gatherSpawnBodies(s, &boatTracker, dim.w, add)
+	gatherSpawnBodies(s, &minecartTracker, dim.w, add)
+	gatherSpawnBodies(s, &endCrystalTracker, dim.w, add)
 	return bodies
+}
+
+func gatherSpawnBodies[B, S any](s *Server, k *trackedKind[B, S], w *world.World, add func(entity.SpawnBody)) {
+	eachLive(s, k, w, func(b B) {
+		box := k.box(b)
+		add(entity.SpawnBody{MinX: box[0], MinY: box[1], MinZ: box[2], MaxX: box[3], MaxY: box[4], MaxZ: box[5]})
+	})
 }

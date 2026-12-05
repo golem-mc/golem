@@ -65,6 +65,7 @@ var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
 		it.rocket.VX, it.rocket.VY, it.rocket.VZ = 0, 0, 0
 		it.rocket.Yaw, it.rocket.Pitch = at.Yaw, at.Pitch
 	},
+	box: func(it *fireworkEntity) [6]float64 { return corners(it.rocket.BlastBox()) },
 	pose: func(it *fireworkEntity) bodyPose {
 		r := it.rocket
 		return bodyPose{x: r.X, y: r.Y, z: r.Z, yaw: r.Yaw, pitch: r.Pitch}

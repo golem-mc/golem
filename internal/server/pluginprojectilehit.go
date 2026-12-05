@@ -75,7 +75,7 @@ func (s *Server) hitAskOf(id uuid.UUID, passed *[]int32, allowedOut *int32, bodi
 func (s *Server) resolveHitAsks(asks []arrowHitAsk) {
 	for _, a := range asks {
 		e := &plugin.ProjectileHitEvent{
-			Projectile: pendingProjectile{id: a.id},
+			Projectile: pluginProjectileHandle(a.id),
 			Hit:        plugin.RayHit{Pos: plugin.Vec3{X: a.x, Y: a.y, Z: a.z}, Entity: a.target},
 		}
 		s.firePluginEvent(e)
@@ -95,7 +95,7 @@ func (s *Server) fireBlockHits(hits []arrowBlockHit) {
 	for _, h := range hits {
 		b := s.pluginBlock(h.w, h.hit.X, h.hit.Y, h.hit.Z)
 		s.firePluginEvent(&plugin.ProjectileHitEvent{
-			Projectile: pendingProjectile{id: h.id},
+			Projectile: pluginProjectileHandle(h.id),
 			Hit: plugin.RayHit{Pos: plugin.Vec3{X: h.x, Y: h.y, Z: h.z}, Block: &b,
 				Face: plugin.BlockFace(h.hit.Face)},
 		})

@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -149,29 +148,6 @@ func (c *client) deathPlan(message protocol.Text, damageType registry.DamageType
 	return plan
 }
 
-func bindPluginEntity(e plugin.Entity, host *pluginHost) plugin.Entity {
-	switch h := e.(type) {
-	case nil:
-		return nil
-	case pluginPlayer:
-		h.host = host
-		return h
-	case pluginEntity:
-		if body, ok := host.entityByUUID(uuid.UUID(h.id), ""); ok {
-			return host.pluginEntityOf(body)
-		}
-		h.host = host
-		return h
-	case pluginRemoved:
-		if body, ok := host.entityByUUID(h.id, ""); ok {
-			return host.pluginEntityOf(body)
-		}
-		h.host = host
-		return h
-	}
-	return e
-}
-
 type removedBody struct {
 	id  uuid.UUID
 	typ registry.EntityType
@@ -195,17 +171,8 @@ func (r pluginRemoved) Pos() plugin.Vec3          { return r.at.Pos }
 
 func (r pluginRemoved) Type() registry.EntityType { return r.typ }
 
-func bindPluginItem(e plugin.ItemEntity, host *pluginHost) plugin.ItemEntity {
-	if h, ok := e.(pluginItemEntity); ok {
-		h.host = host
-		return h
-	}
-	return e
-}
-
 func bindPluginSource(src *plugin.DamageSource, host *pluginHost) {
-	src.Causing = bindPluginEntity(src.Causing, host)
-	src.Direct = bindPluginEntity(src.Direct, host)
+	src.Causing, src.Direct = bindHandle(src.Causing, host), bindHandle(src.Direct, host)
 }
 
 type mobDeathNote struct {
@@ -250,26 +217,11 @@ func (s *Server) fireMobDeaths(fx *mobEffects) {
 	}
 }
 
+func (h pluginEntity) hostless() pluginEntity { return h }
+
 func pluginLivingHandle(id uuid.UUID) plugin.LivingEntity {
 	base := pluginEntity{id: id}
 	return pluginLivingEntity{pluginEntity: base, livingOps: livingOps{base}}
-}
-
-func bindPluginLiving(e plugin.LivingEntity, host *pluginHost) plugin.LivingEntity {
-	if h, ok := e.(pluginLivingEntity); ok {
-		id := h.id
-		if list := (worldScope{srv: host.srv}).Entities(command.EntityQuery{UUID: &id, IncludeDead: true}); len(list) > 0 {
-			if b, ok := host.pluginEntityOf(list[0]).(plugin.LivingEntity); ok {
-				return b
-			}
-		}
-		h.host, h.e.host = host, host
-		return h
-	}
-	if b, ok := bindPluginEntity(e, host).(plugin.LivingEntity); ok {
-		return b
-	}
-	return e
 }
 
 func (c *client) totemAllowed(damageType registry.DamageType) bool {
@@ -460,7 +412,7 @@ func (c *client) fireVehicle(id uuid.UUID, action plugin.VehicleAction) bool {
 		return true
 	}
 	e := &plugin.VehicleEvent{Entity: pluginPlayer{c: c}, Action: action}
-	e.Vehicle = pendingVehicle{id: id}
+	e.Vehicle = pluginVehicleHandle(id)
 	r.Fire(e)
 	return !e.Cancelled()
 }
@@ -478,7 +430,7 @@ func (c *client) sheepDyeAllowed(ent *mobEntity, colour string) (string, bool) {
 	if !takes {
 		return colour, true // Dye refuses it with nothing fired
 	}
-	e := &plugin.SheepDyeWoolEvent{Sheep: pendingMob{id: ent.uuid}, Player: pluginPlayer{c: c}, Color: plugin.DyeColor(entity.DyeOfColour(colour))}
+	e := &plugin.SheepDyeWoolEvent{Sheep: pluginMobHandle(ent.uuid), Player: pluginPlayer{c: c}, Color: plugin.DyeColor(entity.DyeOfColour(colour))}
 	r.Fire(e)
 	if e.Cancelled() {
 		return "", false
@@ -494,7 +446,7 @@ func (s *Server) fireExpBottle(br thrownBreak) int {
 	if r == nil || !r.Has(pluginruntime.ExpBottle) {
 		return br.xp
 	}
-	e := &plugin.ExpBottleEvent{Bottle: pendingProjectile{id: br.uuid}, Experience: br.xp}
+	e := &plugin.ExpBottleEvent{Bottle: pluginProjectileHandle(br.uuid), Experience: br.xp}
 	r.Fire(e)
 	return max(e.Experience, 0)
 }
@@ -514,146 +466,12 @@ func (s *Server) fireEggThrow(br thrownBreak) int {
 	return max(e.Hatches, 0)
 }
 
-type (
-	pendingMob struct {
-		mobHandle
-		id uuid.UUID
-	}
-	pendingProjectile struct {
-		projectileHandle
-		id uuid.UUID
-	}
-	pendingVillager struct {
-		plugin.Villager
-		id uuid.UUID
-	}
-	pendingHanging struct {
-		plugin.Hanging
-		id uuid.UUID
-	}
-	pendingVehicle struct {
-		vehicleHandle
-		id uuid.UUID
-	}
-)
-
-type (
-	mobHandle        = plugin.Mob
-	projectileHandle = plugin.Projectile
-	vehicleHandle    = plugin.Vehicle
-)
-
-func bindPending[T plugin.Entity](e T, id uuid.UUID, host *pluginHost) T {
-	if b, ok := bindPluginEntity(pluginEntity{id: id}, host).(T); ok {
-		return b
-	}
-	return e
-}
-
-func bindPluginVehicleEvents(event plugin.Event, host *pluginHost) {
-	switch e := event.(type) {
-	case *plugin.SheepDyeWoolEvent:
-		if p, ok := e.Sheep.(pendingMob); ok {
-			e.Sheep = bindPending(e.Sheep, p.id, host)
-		}
-		e.Player = bindPluginPlayer(e.Player, host)
-	case *plugin.ProjectileLaunchEvent:
-		if p, ok := e.Projectile.(pendingProjectile); ok {
-			e.Projectile = bindPending(e.Projectile, p.id, host)
-		}
-	case *plugin.EntityPotionEffectEvent:
-		e.Entity = bindPluginLiving(e.Entity, host)
-	case *plugin.PotionSplashEvent:
-		if p, ok := e.Potion.(pluginPotion); ok {
-			p.host = host
-			e.Potion = p
-		}
-	case *plugin.LingeringPotionSplashEvent:
-		if p, ok := e.Potion.(pluginPotion); ok {
-			p.host = host
-			e.Potion = p
-		}
-	case *plugin.EntityKnockbackEvent:
-		e.Entity = bindPluginEntity(e.Entity, host)
-		e.Pusher = bindPluginEntity(e.Pusher, host)
-	case *plugin.PlayerLeashEntityEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
-		e.Entity = bindPluginEntity(e.Entity, host)
-		e.Holder = bindPluginEntity(e.Holder, host)
-	case *plugin.EntityInteractEvent:
-		e.Entity = bindPluginEntity(e.Entity, host)
-	case *plugin.EntitySpawnEvent:
-		e.Entity = bindPluginEntity(e.Entity, host)
-	case *plugin.EntityTargetEvent:
-		if p, ok := e.Entity.(pendingMob); ok {
-			e.Entity = bindPending(e.Entity, p.id, host)
-		}
-		if e.Target != nil {
-			e.Target = bindPluginLiving(e.Target, host)
-		}
-	case *plugin.ProjectileHitEvent:
-		if p, ok := e.Projectile.(pendingProjectile); ok {
-			e.Projectile = bindPending(e.Projectile, p.id, host)
-		}
-		if l, ok := e.Hit.Entity.(plugin.LivingEntity); ok {
-			e.Hit.Entity = bindPluginLiving(l, host)
-		}
-	case *plugin.PlayerEggThrowEvent:
-		e.Player = bindPluginPlayer(e.Player, host)
-		e.Egg = bindPluginEntity(e.Egg, host)
-	case *plugin.ExpBottleEvent:
-		if p, ok := e.Bottle.(pendingProjectile); ok {
-			e.Bottle = bindPending(e.Bottle, p.id, host)
-		}
-	case *plugin.VehicleEvent:
-		if p, ok := e.Vehicle.(pendingVehicle); ok {
-			e.Vehicle = bindPending(e.Vehicle, p.id, host)
-		}
-		e.Entity = bindPluginEntity(e.Entity, host)
-	case *plugin.VehicleMoveEvent:
-		if p, ok := e.Vehicle.(pendingVehicle); ok {
-			e.Vehicle = bindPending(e.Vehicle, p.id, host)
-		}
-	case *plugin.EntityMoveEvent:
-		e.Entity = bindPluginLiving(e.Entity, host)
-	case *plugin.EntityMountEvent:
-		e.Entity, e.Vehicle = bindPluginEntity(e.Entity, host), bindPluginEntity(e.Vehicle, host)
-	case *plugin.EntityDismountEvent:
-		e.Entity, e.Vehicle = bindPluginEntity(e.Entity, host), bindPluginEntity(e.Vehicle, host)
-	case *plugin.CreeperPowerEvent:
-		if p, ok := e.Creeper.(pendingMob); ok {
-			e.Creeper = bindPending(e.Creeper, p.id, host)
-		}
-	case *plugin.SlimeSplitEvent:
-		if p, ok := e.Slime.(pendingMob); ok {
-			base := pluginEntity{host: host, id: p.id}
-			e.Slime = pluginMobEntity{pluginEntity: base, livingOps: livingOps{base}, mobOps: mobOps{base}}
-		}
-	case *plugin.EntityTameEvent:
-		if p, ok := e.Entity.(pendingTameable); ok {
-			e.Entity = bindPending(e.Entity, p.id, host)
-		}
-		e.Owner = bindPluginPlayer(e.Owner, host)
-	case *plugin.EntityToggleGlideEvent:
-		e.Entity = bindPluginLiving(e.Entity, host)
-	case *plugin.EntityEnterLoveModeEvent:
-		if p, ok := e.Entity.(pendingBreedable); ok {
-			e.Entity = bindPending(e.Entity, p.id, host)
-		}
-		e.Player = bindPluginPlayer(e.Player, host)
-	case *plugin.EntityAirChangeEvent:
-		e.Entity = bindPluginLiving(e.Entity, host)
-	case *plugin.EntityShootBowEvent:
-		e.Entity = bindPluginLiving(e.Entity, host)
-	}
-}
-
 func (c *client) loveAllowed(ent *mobEntity, ticks int) int {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.EntityEnterLoveMode) {
 		return ticks
 	}
-	e := &plugin.EntityEnterLoveModeEvent{Entity: pendingBreedable{id: ent.uuid}, Player: pluginPlayer{c: c}, Ticks: ticks}
+	e := &plugin.EntityEnterLoveModeEvent{Entity: hostlessHandle[plugin.Breedable](handleOf(pluginEntity{id: ent.uuid}, shapeBreedable)), Player: pluginPlayer{c: c}, Ticks: ticks}
 	r.Fire(e)
 	if e.Cancelled() {
 		return 0
@@ -674,28 +492,14 @@ func (c *client) shootBowAllowed(bow protocol.ItemStack, force float64, consume 
 	return float64(max(e.Force, 0)), e.Consume, true
 }
 
-type breedableHandle = plugin.Breedable
-
-type pendingBreedable struct {
-	breedableHandle
-	id uuid.UUID
-}
-
 func (c *client) tameAllowed(ent *mobEntity) bool {
 	r := c.srv.plugins
 	if r == nil || !r.Has(pluginruntime.EntityTame) {
 		return true
 	}
-	e := &plugin.EntityTameEvent{Entity: pendingTameable{id: ent.uuid}, Owner: pluginPlayer{c: c}}
+	e := &plugin.EntityTameEvent{Entity: hostlessHandle[plugin.Tameable](handleOf(pluginEntity{id: ent.uuid}, shapeTameable)), Owner: pluginPlayer{c: c}}
 	r.Fire(e)
 	return !e.Cancelled()
-}
-
-type tameableHandle = plugin.Tameable
-
-type pendingTameable struct {
-	tameableHandle
-	id uuid.UUID
 }
 
 func (c *client) pluginEaten(before player.Vitals, item protocol.ItemStack) {
@@ -733,7 +537,7 @@ func (s *Server) fireSlimeSplits(splits []cubeSplit) []cubeSplit {
 		}
 		group := splits[i:j]
 		i = j
-		e := &plugin.SlimeSplitEvent{Slime: pendingMob{id: group[0].from.uuid}, Count: len(group)}
+		e := &plugin.SlimeSplitEvent{Slime: pluginMobHandle(group[0].from.uuid), Count: len(group)}
 		r.Fire(e)
 		if e.Cancelled() {
 			continue
@@ -743,4 +547,30 @@ func (s *Server) fireSlimeSplits(splits []cubeSplit) []cubeSplit {
 		}
 	}
 	return out
+}
+
+func hostlessHandle[T plugin.Entity](e plugin.Entity) T {
+	h, _ := e.(T)
+	return h
+}
+
+func pluginMobHandle(id uuid.UUID) plugin.Mob {
+	return hostlessHandle[plugin.Mob](handleOf(pluginEntity{id: id}, shapeMob))
+}
+
+func pluginProjectileHandle(id uuid.UUID) plugin.Projectile {
+	return hostlessHandle[plugin.Projectile](handleOf(pluginEntity{id: id}, shapeProjectile))
+}
+
+func pluginVillagerHandle(id uuid.UUID) plugin.Villager {
+	return hostlessHandle[plugin.Villager](pluginVillagerOf(pluginEntity{id: id}, registry.EntityTypeVillager))
+}
+
+func pluginHangingHandle(id uuid.UUID) plugin.Hanging {
+	return hostlessHandle[plugin.Hanging](pluginTypedHandle(pluginEntity{id: id}, registry.EntityTypePainting))
+}
+
+func pluginVehicleHandle(id uuid.UUID) plugin.Vehicle {
+	b := pluginEntity{id: id}
+	return pluginVehicleEntity{b, vehicleOps{b}}
 }
