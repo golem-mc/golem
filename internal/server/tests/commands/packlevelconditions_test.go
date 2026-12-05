@@ -43,6 +43,8 @@ func TestPackConditionsReadWeatherTimeAndScores(t *testing.T) {
 	const raining = `execute if predicate {type:"minecraft:weather_check",raining:true}`
 
 	says(raining, false)
+	says(`execute if predicate {type:"minecraft:damage_source_properties"}`, false)
+	says(`execute if predicate {type:"minecraft:damage_source_properties",predicate:{}}`, false)
 	says(`execute if predicate {type:"minecraft:weather_check"} run say hi`, true)
 	expectGave(t, c, "loot give @s loot pk:rainy", "minecraft:stick", 1)
 	c.ChatCommand("weather rain 100000")
