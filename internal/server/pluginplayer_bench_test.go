@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/scoreboard"
+	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
 
@@ -27,4 +28,21 @@ func BenchmarkPlayerSnapshot(b *testing.B) {
 			b.Fatal("missing player snapshot")
 		}
 	}
+}
+
+func BenchmarkPluginPlayerInventory(b *testing.B) {
+	s, _ := newTrackerBenchServer(b)
+	inv := pluginPlayer{c: s.playerClients()[0]}.Inventory()
+	b.Run("Count", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			inv.Count(registry.ItemStone)
+		}
+	})
+	b.Run("Contents", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			inv.Contents()
+		}
+	})
 }

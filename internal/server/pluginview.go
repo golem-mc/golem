@@ -101,6 +101,24 @@ func (s topSlots) get(i int) (out protocol.ItemStack) {
 	return out
 }
 
+func (s topSlots) each(fn func(int, *protocol.ItemStack) bool) {
+	cv, ok := s.v.window()
+	if !ok {
+		return
+	}
+	n := s.size()
+	cv.inventory(s.v.p.c, func(inv *player.Inventory) {
+		cv.use(func() {
+			for i := range n {
+				st := cv.stack(inv, int32(i))
+				if !fn(i, &st) {
+					return
+				}
+			}
+		})
+	})
+}
+
 func (s topSlots) set(i int, st protocol.ItemStack) {
 	cv, ok := s.v.window()
 	if !ok || cv.kind == windowPlayer || i < 0 || i >= s.size() {
