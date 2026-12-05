@@ -102,7 +102,7 @@ func (m *Mob) sees(t *tickView, o *Mob) bool {
 
 func (m *Mob) nearestSeen(t *tickView, distSq float64, accept func(*Mob) bool) *Mob {
 	var best *Mob
-	for _, o := range m.herdNear(t, m.followRange()) {
+	for _, o := range m.herdNear(t, min(m.followRange(), math.Sqrt(distSq))) {
 		if o == m || !o.Alive() || accept != nil && !accept(o) {
 			continue
 		}
