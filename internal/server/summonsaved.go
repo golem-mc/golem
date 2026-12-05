@@ -32,15 +32,6 @@ func (s *Server) summonSaved(w *world.World, _ plugin.SpawnReason, name string, 
 		if e := s.boltOfTag(w, compound); e != nil {
 			id, identity, register = e.bolt.ID, e.uuid, func() { boltTracker.register(s, e) }
 		}
-	case knotEntityID:
-		cx, cy, cz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
-		var ok bool
-		if identity, ok = entityUUIDOfTag(compound); !ok {
-			return 0, uuid.Nil, errNotSimulated
-		}
-		k := &knotEntity{id: s.nextEntity(), uuid: identity, w: w, x: cx, y: cy, z: cz}
-		applyKnotTag(k, compound)
-		id, register = k.id, func() { knotTracker.register(s, k) }
 	}
 	if register == nil {
 		return 0, uuid.Nil, errNotSimulated

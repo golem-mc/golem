@@ -285,23 +285,30 @@ func TestHangingAndShortLivedBodyRiders(t *testing.T) {
 	for _, tc := range []struct {
 		kind, data string
 		gone       int
+		snapX      string
 	}{
-		{"painting", `variant:"minecraft:kebab",facing:2b,`, 121},
-		{"leash_knot", "", 121},
-		{"cushion", "", 121},
-		{"evoker_fangs", "Warmup:100,", 0},
-		{"eye_of_ender", "", 0},
-		{"ominous_item_spawner", `item:{id:"minecraft:stone",count:1},spawn_item_after_ticks:100L,`, 0},
+		{"painting", `variant:"minecraft:kebab",facing:2b,`, 121, "2.5d"},
+		{"leash_knot", "", 121, "2.5d"},
+		{"cushion", "", 121, ""},
+		{"evoker_fangs", "Warmup:100,", 0, ""},
+		{"eye_of_ender", "", 0, ""},
+		{"ominous_item_spawner", `item:{id:"minecraft:stone",count:1},spawn_item_after_ticks:100L,`, 0, ""},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			t.Cleanup(func() { srv.RunRconLine("kill @e[tag=seat]"); srv.RunRconLine("kill @e[tag=rider]") })
-			srv.RunRconLine(fmt.Sprintf(`summon pig 2.5 68 3.5 {NoAI:1b,NoGravity:1b,Tags:["seat"],Passengers:[{id:"minecraft:%s",%sTags:["rider"]}]}`, tc.kind, tc.data))
+			srv.RunRconLine(fmt.Sprintf(`summon pig 2.3 68 3.7 {NoAI:1b,NoGravity:1b,Tags:["seat"],Passengers:[{id:"minecraft:%s",%sTags:["rider"]}]}`, tc.kind, tc.data))
 			if !rides() {
 				t.Fatalf("%s does not ride the pig at tick 0", tc.kind)
 			}
 			servertest.RunTicks(t, srv, 21)
 			if !rides() {
 				t.Fatalf("%s stopped riding within 21 ticks", tc.kind)
+			}
+			if tc.snapX != "" {
+				got := srv.RunRconLine("data get entity @e[tag=rider,limit=1] Pos[0]")
+				if len(got) != 1 || len(got[0].With) < 2 || got[0].With[1].Plain() != tc.snapX {
+					t.Fatalf("%s Pos[0] = %v, want the block centre %s", tc.kind, plainFeedback(got), tc.snapX)
+				}
 			}
 			if tc.gone > 0 {
 				servertest.RunTicks(t, srv, tc.gone-21)
@@ -311,4 +318,16 @@ func TestHangingAndShortLivedBodyRiders(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestALeashKnotIsSavedToItsEntityFile(t *testing.T) {
+	t.Parallel()
+	cfg := livingSavedConfig()
+	cfg.LevelName = t.TempDir()
+	srv, _ := servertest.Join(t, cfg, "Observer")
+	srv.RunRconLine(`summon leash_knot 2.5 68 3.5`)
+	if !srv.SaveAll(true) {
+		t.Fatal("the save failed")
+	}
+	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:leash_knot", func(nbt.Compound) {})
 }

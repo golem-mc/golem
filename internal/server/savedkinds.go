@@ -323,7 +323,10 @@ func init() {
 	paintings := savedOf(&paintingTracker, savedSpec[*paintingEntity]{
 		ofTag: paintingOfTag, tag: paintingTag, show: paintingTracker.register,
 	})
-	knots := savedOf(&knotTracker, savedSpec[*knotEntity]{ofTag: knotOfTag, show: knotTracker.register})
+	knots := savedOf(&knotTracker, savedSpec[*knotEntity]{
+		ofTag: knotOfTag, tag: func(k *knotEntity) *nbt.OrderedCompound { return knotTagAs(k, knotEntityID) },
+		show: knotTracker.register, summonable: true,
+	})
 	frames := savedOf(&frameTracker, savedSpec[*frameEntity]{
 		ofTag: frameOfTag, tag: frameTag, show: frameTracker.register,
 		leave: (*Server).removeFrameCellsLocked,
