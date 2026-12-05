@@ -159,7 +159,7 @@ type witherBars struct {
 }
 
 var witherTitle = sync.OnceValue(func() nbt.Tag {
-	return nbt.String(mobTypeName(&entity.Mob{Type: entity.TypeWither}).Plain())
+	return protocol.TextTag(mobTypeName(&entity.Mob{Type: entity.TypeWither}))
 })
 
 func witherBarOf(w *world.World, ent *mobEntity) witherBarView {

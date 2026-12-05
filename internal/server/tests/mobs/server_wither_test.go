@@ -1,6 +1,7 @@
 package mobs
 
 import (
+	"bytes"
 	"fmt"
 	"testing"
 
@@ -70,6 +71,9 @@ func TestTheThirdSkullOnTheSoulSandTSummonsAnInvulnerableWither(t *testing.T) {
 			return
 		}
 		added = true
+		if !bytes.Contains(data, []byte("entity.minecraft.wither")) {
+			t.Errorf("the bar title is not the translatable wither name: %q", data)
+		}
 		if tail := data[len(data)-3:]; tail[0] != 5 || tail[1] != 0 || tail[2] != 1 {
 			t.Errorf("the bar ends colour %d overlay %d flags %#x, want purple 5, progress 0, darken 1", tail[0], tail[1], tail[2])
 		}
