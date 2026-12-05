@@ -442,13 +442,13 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		mobNumber(&c, "life_ticks", tagIf(limited, nbt.Int(ticks)), nbt.IntElement, func(v int32) { m.SetVexLife(int(v)) })
 		mobNumber(&c, "owner", c.uuidTag(m.Vex.OwnerUUID != uuid.Nil, m.Vex.OwnerUUID), nbt.UUIDElement, func(v uuid.UUID) { m.Vex.OwnerUUID = v })
 	case TypeSkeleton:
-		mobIntTag(&c, "StrayConversionTime", m.StrayConverting, m.StrayConversionTime, func(v int) {
+		mobIntTag(&c, "StrayConversionTime", m.StrayConverting, m.StrayConversionTime, -1, func(v int) {
+			m.SetMetadataStrayConverting(v != -1)
 			if v != -1 {
-				m.SetMetadataStrayConverting(true)
 				m.StrayConversionTime = v
 			}
 		})
-		mobIntTag(&c, "FreezingTime", m.lastInPowderSnow, m.inPowderSnowTime, func(v int) { m.inPowderSnowTime = v })
+		mobIntTag(&c, "FreezingTime", m.lastInPowderSnow, m.inPowderSnowTime, 0, func(v int) { m.inPowderSnowTime = v })
 	}
 	if setType != nil {
 		c.field("Type", typeName, func(t nbt.Tag) {
@@ -506,7 +506,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		m.angerFields(c, now())
 	}
 	if !c.load || m.Type == TypeVindicator {
-		c.flag("Johnny", &m.Johnny, mobOnlyTrue|mobOmitZero)
+		c.flag("Johnny", &m.Johnny, mobOmitZero)
 	}
 	if m.Type == TypePiglin || m.Type == TypePillager || m.Type == TypeWanderingTrader {
 		m.inventoryField(c)
@@ -546,10 +546,11 @@ func (m *Mob) variantFields(c mobCodec) {
 func (m *Mob) ageFields(c mobCodec) {
 	family := Family(m.Type)
 	if family == TypeZombie {
-		mobIntTag(&c, "InWaterTime", m.waterFluid.eyesIn, m.InWaterTime, func(v int) { m.InWaterTime = v })
-		mobIntTag(&c, "DrownedConversionTime", m.DrownedConverting, m.DrownedConversionTime, func(v int) {
+		mobIntTag(&c, "InWaterTime", m.waterFluid.eyesIn, m.InWaterTime, 0, func(v int) { m.InWaterTime = v })
+		mobIntTag(&c, "DrownedConversionTime", m.DrownedConverting, m.DrownedConversionTime, -1, func(v int) {
+			m.SetMetadataDrownedConverting(v != -1)
 			if v != -1 {
-				m.DrownedConverting, m.DrownedConversionTime = true, v
+				m.DrownedConversionTime = v
 			}
 		})
 		c.flag("CanBreakDoors", &m.CanBreakDoors, 0)
@@ -562,8 +563,12 @@ func (m *Mob) ageFields(c mobCodec) {
 			m.SetBaby(baby)
 		}
 	case savesAge(m.Type):
-		mobIntTag(&c, "Age", true, m.BabyAge, func(v int) { m.SetAge(c.w, v) })
-		mobInteger(&c, "ForcedAge", &m.forcedAge, 0)
+		mobIntTag(&c, "Age", true, m.BabyAge, 0, func(v int) {
+			if v != m.BabyAge {
+				m.SetAge(c.w, v)
+			}
+		})
+		mobInteger(&c, "ForcedAge", &m.forcedAge, mobDefaultZero)
 		c.flag("AgeLocked", &m.AgeLocked, 0)
 	}
 }
@@ -685,7 +690,7 @@ func orElse[T any](read func(nbt.Tag) (T, bool), fallback T) func(nbt.Tag) (T, b
 	}
 }
 
-func mobIntTag(c *mobCodec, key string, active bool, v int, load func(int)) {
+func mobIntTag(c *mobCodec, key string, active bool, v, absent int, load func(int)) {
 	if !c.load {
 		if !active {
 			v = -1
@@ -693,6 +698,8 @@ func mobIntTag(c *mobCodec, key string, active bool, v int, load func(int)) {
 		c.set(key, nbt.Int(int32(v)))
 	} else if v, ok := nbt.IntField(c.tag, key); ok {
 		load(int(v))
+	} else {
+		load(absent)
 	}
 }
 

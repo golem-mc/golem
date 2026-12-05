@@ -76,6 +76,7 @@ func TestDolphinBreathMoistnessAndSave(t *testing.T) {
 	if IsAnimal(TypeDolphin) || !Leashable(TypeDolphin) || back.EyeHeight() != 0.09375 {
 		t.Fatal("ageable water creature capabilities")
 	}
+	back.SetBaby(false)
 	back.LoadFrom(nbt.Compound{}, nil, nil)
 	if back.dolphin.gotFish {
 		t.Fatal("absent GotFish did not default false")
