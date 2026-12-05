@@ -409,7 +409,7 @@ func (c *client) attackEndCrystal(target int32) bool {
 	strength := rules.AttackStrengthScale(int(c.attackStrengthTicks.Load()), c.attackSpeed())
 	c.attackStrengthTicks.Store(0)
 	// Evaluate the conditions after releasing the crystal lock.
-	snap := s.endCrystalSnapshot(ent, nil)
+	snap := s.snapshotOf(&endCrystalEntityOps, ent, nil)
 	s.endCrystalsMu.Unlock()
 	ctx := c.attackEnchContext(meleeDamageType(held), protocol.EntityTypeEndCrystal, snapshotLoot(snap))
 	plain := rules.AttackDamage(attackDamage, false, 1)
@@ -619,20 +619,8 @@ func (s *Server) teleportEndCrystalAcross(ent *endCrystalEntity, to *dimension, 
 	return alive, ent.w, ent.crystal.ID, func() { s.registerEndCrystal(twin) }
 }
 
-func (s *Server) endCrystalSnapshot(ent *endCrystalEntity, q *entityQuery) *entitySnapshot {
-	typ := endCrystalEntityID
-	if rejectsEntityHead(q, typ, ent.uuid, ent.tags) {
-		return nil
-	}
+func endCrystalView(s *Server, ent *endCrystalEntity) snapView {
 	c := ent.crystal
-	if c.Dead {
-		return nil
-	}
-	e := s.snapshot(q, ent.tags, ent, c.ID, typ, "End Crystal", ent.uuid,
-		s.dimensionOfWorld(ent.w).name, player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: ent.look.yaw, Pitch: ent.look.pitch}, box6(c.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.endCrystalsMu, &ent.tags, &endCrystalEntityOps)
-	return e
+	return snapView{dead: c.Dead, id: c.ID, w: ent.w, mu: &s.endCrystalsMu, tags: &ent.tags, uuid: ent.uuid, typ: endCrystalEntityID, plain: "End Crystal",
+		pos: player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: ent.look.yaw, Pitch: ent.look.pitch}, box: box6(c.BlastBox())}
 }

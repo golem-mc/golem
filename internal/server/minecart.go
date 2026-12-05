@@ -917,7 +917,7 @@ func (c *client) attackMinecart(target int32) {
 	pos := c.player.Position()
 	c.srv.minecartsMu.Lock()
 	minX, minY, minZ, maxX, maxY, maxZ := it.cart.Box()
-	snap := c.srv.minecartSnapshot(it, nil)
+	snap := c.srv.snapshotOf(&minecartEntityOps, it, nil)
 	c.srv.minecartsMu.Unlock()
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return

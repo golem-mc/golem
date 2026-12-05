@@ -488,7 +488,7 @@ func (c *client) attackArmorStand(target int32) bool {
 	}
 	outcome := ent.stand.Punch(int64(s.ticksRun.Load()), creative)
 	victim := smashVictim{id: ent.stand.ID, x: ent.stand.X, y: ent.stand.Y, z: ent.stand.Z,
-		onGround: ent.stand.OnGround, loot: snapshotLoot(s.armorStandSnapshot(ent, nil))}
+		onGround: ent.stand.OnGround, loot: snapshotLoot(s.snapshotOf(&armorStandEntityOps, ent, nil))}
 	bx0, by0, bz0, bx1, by1, bz1 := ent.stand.BlastBox()
 	victim.halfWidth = (bx1 - bx0) / 2
 	var shake []byte

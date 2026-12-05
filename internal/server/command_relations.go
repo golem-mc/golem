@@ -38,7 +38,7 @@ func (s *Server) relatedByID(w *world.World, id int32) command.Entity {
 	if k := s.knotByEntityID(w, id); k != nil {
 		s.knotsMu.Lock()
 		defer s.knotsMu.Unlock()
-		return s.knotSnapshot(k, nil)
+		return s.snapshotOf(&knotEntityOps, k, nil)
 	}
 	return nil
 }
@@ -115,57 +115,15 @@ func (e *entitySnapshot) Relation(name string) []command.Entity {
 
 func (e *entitySnapshot) relation(name string) []command.Entity {
 	s := e.srv
+	if e.ops != nil && e.ops.origin != nil {
+		if name != "origin" {
+			return nil
+		}
+		return firstRelated(e.ops.origin(s, e.ref))
+	}
 	switch ref := e.ref.(type) {
 	case *mobEntity:
 		return s.mobRelation(ref, e, name)
-	case *arrowEntity:
-		if name != "origin" {
-			return nil
-		}
-		s.arrowsMu.Lock()
-		id := ref.arrow.OwnerID
-		s.arrowsMu.Unlock()
-		return firstRelated(s.relatedByID(ref.w, id))
-	case *thrownEntity:
-		if name != "origin" {
-			return nil
-		}
-		s.arrowsMu.Lock()
-		id := ref.throwable.OwnerID
-		s.arrowsMu.Unlock()
-		return firstRelated(s.relatedByID(ref.w, id))
-	case *fireworkEntity:
-		if name != "origin" {
-			return nil
-		}
-		s.fireworksMu.Lock()
-		owner := ref.ownerUUID
-		s.fireworksMu.Unlock()
-		return firstRelated(s.relatedByUUID(owner))
-	case *bobberEntity:
-		if name != "origin" {
-			return nil
-		}
-		s.bobbersMu.Lock()
-		owner := ref.owner
-		s.bobbersMu.Unlock()
-		return firstRelated(s.relatedByUUID(owner))
-	case *tntEntity:
-		if name != "origin" {
-			return nil
-		}
-		s.tntMu.Lock()
-		id := ref.tnt.OwnerID
-		s.tntMu.Unlock()
-		return firstRelated(s.relatedByID(ref.w, id))
-	case *cloudEntity:
-		if name != "origin" {
-			return nil
-		}
-		s.arrowsMu.Lock()
-		owner := ref.ownerUUID
-		s.arrowsMu.Unlock()
-		return firstRelated(s.relatedByUUID(owner))
 	case *boatEntity:
 		return s.boatRelation(ref, name)
 	case *minecartEntity:
@@ -188,14 +146,6 @@ func (e *entitySnapshot) relation(name string) []command.Entity {
 			out = append(out, snap)
 		}
 		return out
-	case *itemEntity:
-		if name != "origin" {
-			return nil
-		}
-		s.itemsMu.Lock()
-		owner := ref.thrower
-		s.itemsMu.Unlock()
-		return firstRelated(s.relatedByUUID(owner))
 	}
 	return nil
 }

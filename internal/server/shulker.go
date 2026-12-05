@@ -190,7 +190,7 @@ func (c *client) attackBullet(it *thrownEntity) {
 	t := it.throwable
 	minX, minY, minZ, maxX, maxY, maxZ := t.BlastBox()
 	dead := t.Dead
-	snap := s.thrownSnapshot(it, nil)
+	snap := s.snapshotOf(&thrownEntityOps, it, nil)
 	s.arrowsMu.Unlock()
 	if dead || !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return

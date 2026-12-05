@@ -556,20 +556,11 @@ func boltTagAs(it *boltEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-func (s *Server) boltSnapshot(it *boltEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:lightning_bolt"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func boltView(s *Server, it *boltEntity) snapView {
 	b := it.bolt
-	pos := player.Position{X: b.X, Y: b.Y, Z: b.Z, Yaw: it.yaw, Pitch: it.pitch}
-	e := s.snapshot(q, it.tags, it, b.ID, typ, "Lightning Bolt", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos, box6(b.X, b.Y, b.Z, b.X, b.Y, b.Z))
-	if e != nil {
-		e.bind(&s.boltMu, &it.tags, &boltEntityOps)
-		e.setCustomName(it.custom.tag())
-	}
-	return e
+	return snapView{id: b.ID, w: it.w, mu: &s.boltMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:lightning_bolt", plain: "Lightning Bolt",
+		custom: it.custom.tag(), pos: player.Position{X: b.X, Y: b.Y, Z: b.Z, Yaw: it.yaw, Pitch: it.pitch},
+		box: box6(b.X, b.Y, b.Z, b.X, b.Y, b.Z)}
 }
 
 func (s *Server) killBolt(it *boltEntity) {

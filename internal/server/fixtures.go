@@ -232,30 +232,17 @@ func (s *Server) tickFixtureTracking() {
 	}
 }
 
-func (s *Server) fixtureSnapshot(ent *fixtureEntity, q *entityQuery) *entitySnapshot {
-	typ := ent.kind
-	if rejectsEntityHead(q, typ, ent.uuid, ent.tags) {
-		return nil
-	}
-	if ent.dead {
-		return nil
-	}
-	pos := player.Position{X: ent.x, Y: ent.y, Z: ent.z, Yaw: ent.yaw, Pitch: ent.pitch}
+func fixtureView(s *Server, ent *fixtureEntity) snapView {
 	minX, minY, minZ, maxX, maxY, maxZ := entity.FixtureBox(ent.kind, ent.tag, ent.x, ent.y, ent.z)
-	e := s.snapshot(q, ent.tags, ent, ent.id, typ, fixtureEnglishName(ent.kind), ent.uuid,
-		s.dimensionOfWorld(ent.w).name, pos, box6(minX, minY, minZ, maxX, maxY, maxZ))
-	if e == nil {
-		return nil
-	}
-	e.setCustomName(ent.tag["CustomName"])
-	e.bind(&s.fixturesMu, &ent.tags, &fixtureEntityOps)
-	return e
+	return snapView{dead: ent.dead, id: ent.id, w: ent.w, mu: &s.fixturesMu, tags: &ent.tags, uuid: ent.uuid, typ: ent.kind, plain: fixtureEnglishName(ent.kind),
+		custom: ent.tag["CustomName"], pos: player.Position{X: ent.x, Y: ent.y, Z: ent.z, Yaw: ent.yaw, Pitch: ent.pitch},
+		box: box6(minX, minY, minZ, maxX, maxY, maxZ)}
 }
 
 func (s *Server) fixtureLoot(ent *fixtureEntity) func() rules.LootEntity {
 	return func() rules.LootEntity {
 		s.fixturesMu.Lock()
-		snap := s.fixtureSnapshot(ent, nil)
+		snap := s.snapshotOf(&fixtureEntityOps, ent, nil)
 		s.fixturesMu.Unlock()
 		if snap == nil {
 			return rules.LootEntity{Type: ent.kind}

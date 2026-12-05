@@ -52,7 +52,7 @@ func (c *client) pickedAvatar(target int32) (protocol.Text, nbt.Compound, bool) 
 	if found == nil || !inReach(minX, minY, minZ, maxX, maxY, maxZ) {
 		return protocol.Text{}, nil, false
 	}
-	snap := s.mannequinSnapshot(found, nil)
+	snap := s.snapshotOf(&mannequinEntityOps, found, nil)
 	if snap == nil {
 		return protocol.Text{}, nil, false
 	}

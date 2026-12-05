@@ -879,7 +879,7 @@ func (it *fireworkEntity) spawnedTarget(s *Server) enchantTarget {
 func (it *fireworkEntity) spawnedSnapshot(s *Server) *entitySnapshot {
 	s.fireworksMu.Lock()
 	defer s.fireworksMu.Unlock()
-	return s.fireworkSnapshot(it, nil)
+	return s.snapshotOf(&fireworkEntityOps, it, nil)
 }
 
 func (it *fireworkEntity) spawned(s *Server) {

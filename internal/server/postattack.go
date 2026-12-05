@@ -353,7 +353,7 @@ func (s *Server) bindBlowLoot(w *world.World, ctx *rules.EnchContext, attacker, 
 		case b.mannequin != nil:
 			return func() *rules.LootEntity {
 				s.mannequinsMu.Lock()
-				snap := s.mannequinSnapshot(b.mannequin, nil)
+				snap := s.snapshotOf(&mannequinEntityOps, b.mannequin, nil)
 				s.mannequinsMu.Unlock()
 				if snap == nil {
 					return nil

@@ -419,7 +419,7 @@ func (c *client) attackMannequin(target int32) bool {
 		return false
 	}
 	minX, minY, minZ, maxX, maxY, maxZ := ent.mannequin.BlastBox()
-	snap := s.mannequinSnapshot(ent, nil)
+	snap := s.snapshotOf(&mannequinEntityOps, ent, nil)
 	s.mannequinsMu.Unlock()
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return true
@@ -463,25 +463,11 @@ func (s *Server) killMannequin(ent *mannequinEntity) {
 		removeEntitiesPayload([]int32{ent.mannequin.ID}))
 }
 
-func (s *Server) mannequinSnapshot(ent *mannequinEntity, q *entityQuery) *entitySnapshot {
-	typ := mannequinEntityID
-	if rejectsEntityHead(q, typ, ent.uuid, ent.tags) {
-		return nil
-	}
+func mannequinView(s *Server, ent *mannequinEntity) snapView {
 	m := ent.mannequin
-	if m.Dead || m.Dying() {
-		return nil
-	}
-	pos := player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: m.Pitch}
-	e := s.snapshot(q, ent.tags, ent, m.ID, typ, "Mannequin", ent.uuid,
-		s.dimensionOfWorld(ent.w).name, pos, box6(m.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	e.eye = m.EyeHeight()
-	e.bind(&s.mannequinsMu, &ent.tags, &mannequinEntityOps)
-	e.setCustomName(ent.custom.tag())
-	return e
+	return snapView{dead: m.Dead || m.Dying(), id: m.ID, w: ent.w, mu: &s.mannequinsMu, tags: &ent.tags, uuid: ent.uuid, typ: mannequinEntityID, plain: "Mannequin",
+		custom: ent.custom.tag(), pos: player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: m.Pitch},
+		box: box6(m.BlastBox()), eye: m.EyeHeight(), hasEye: true}
 }
 
 func (s *Server) setMannequinData(ent *mannequinEntity, data nbt.Compound) {
