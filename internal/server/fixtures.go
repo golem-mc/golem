@@ -329,11 +329,15 @@ func (ent *fixtureEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
 		s.fixturesMu.Unlock()
 		return
 	}
-	before := fixtureFields(ent)
-	if entity.IsDisplayFixture(ent.kind) {
-		before = slices.DeleteFunc(before, func(f metaField) bool { return f.index == entity.DisplayStartDelayIndex })
+	watchers := trackedWatchers(ent.tracked)
+	var before metaFields
+	if len(watchers) > 0 {
+		before = fixtureFields(ent)
+		if entity.IsDisplayFixture(ent.kind) {
+			before = slices.DeleteFunc(before, func(f metaField) bool { return f.index == entity.DisplayStartDelayIndex })
+		}
 	}
-	ent.tag = maps.Clone(data)
+	ent.tag = data
 	fixtureTracker.invalidatePistonGrid(s, ent)
 	if x, y, z, ok := entityPositionOfTag(data); ok && (x != ent.x || y != ent.y || z != ent.z) {
 		ent.x, ent.y, ent.z = x, y, z
@@ -349,8 +353,10 @@ func (ent *fixtureEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
 	if _, has := data["Tags"]; has {
 		ent.tags.Reset(tagsOfTag(data))
 	}
-	payload := metadataChanges(ent.id, before, fixtureFields(ent))
-	watchers := trackedWatchers(ent.tracked)
+	var payload []byte
+	if len(watchers) > 0 {
+		payload = metadataChanges(ent.id, before, fixtureFields(ent))
+	}
 	w := ent.w
 	s.fixturesMu.Unlock()
 	s.sendEntityMetadata(w, watchers, payload)
