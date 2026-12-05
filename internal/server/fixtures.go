@@ -219,10 +219,9 @@ func (s *Server) tickFixtureTracking() {
 }
 
 func fixtureView(s *Server, ent *fixtureEntity) snapView {
-	minX, minY, minZ, maxX, maxY, maxZ := entity.FixtureBox(ent.kind, ent.tag, ent.x, ent.y, ent.z)
 	return snapView{dead: ent.dead, id: ent.id, w: ent.w, mu: &s.fixturesMu, tags: &ent.tags, uuid: ent.uuid, typ: ent.kind, plain: fixtureEnglishName(ent.kind),
 		custom: ent.tag["CustomName"], pos: player.Position{X: ent.x, Y: ent.y, Z: ent.z, Yaw: ent.yaw, Pitch: ent.pitch},
-		box: box6(minX, minY, minZ, maxX, maxY, maxZ)}
+		box: fixtureBoxOf(ent)}
 }
 
 func (s *Server) fixtureLoot(ent *fixtureEntity) func() rules.LootEntity {

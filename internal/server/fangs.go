@@ -403,9 +403,7 @@ func fangsTagAs(it *fangsEntity, id string) *nbt.OrderedCompound {
 
 func fangsView(s *Server, it *fangsEntity) snapView {
 	f := it.fangs
-	half := entity.FangsWidth / 2
-	height := float64(float32(entity.FangsHeight))
 	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fangs.mu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:evoker_fangs", plain: "Evoker Fangs",
 		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
-		box: box6(f.X-half, f.Y, f.Z-half, f.X+half, f.Y+height, f.Z+half)}
+		box: fangsTracker.box(it)}
 }
