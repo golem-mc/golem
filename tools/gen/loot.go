@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -29,6 +30,9 @@ type lootReader struct {
 }
 
 func lootQualified(name string) string {
+	if tag, isTag := strings.CutPrefix(name, "#"); isTag {
+		return "#" + lootQualified(tag)
+	}
 	if strings.HasPrefix(name, "minecraft:") {
 		return name
 	}
@@ -219,30 +223,10 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 		fields = append(fields, "Passenger: &"+r.entityPredicate(asObj(p["minecraft:passenger"], "a passenger predicate"), where))
 	}
 	if p.has("minecraft:location") {
-		location := asObj(p["minecraft:location"], "a location predicate")
-		if !keysWithin(location, "dimension", "position") {
-			fail("%s: location predicate %v is one the reading does not know", where, map[string]any(location))
-		}
-		var checks []string
-		if location.has("dimension") {
-			checks = append(checks, "Dimension: "+gogen.Quote(lootQualified(location.str("dimension"))))
-		}
-		if location.has("position") {
-			position := asObj(location["position"], "a position predicate")
-			if !keysWithin(position, "x", "y", "z") {
-				fail("%s: position predicate %v is one the reading does not know", where, map[string]any(position))
-			}
-			var axes []string
-			for _, axis := range []string{"x", "y", "z"} {
-				bound := "{}"
-				if position.has(axis) {
-					bound = goRange(doubleRange(where, axis, position[axis]))
-				}
-				axes = append(axes, bound)
-			}
-			checks = append(checks, "Position: &[3]AdvancementRange{"+strings.Join(axes, ", ")+"}")
-		}
-		fields = append(fields, "Location: &LootLocationCheck{"+strings.Join(checks, ", ")+"}")
+		fields = append(fields, "Location: &LootLocationCheck{"+r.locationFields(asObj(p["minecraft:location"], "a location predicate"), where)+"}")
+	}
+	if p.has("minecraft:stepping_on") {
+		fields = append(fields, "SteppingOn: &LootLocationCheck{"+r.locationFields(asObj(p["minecraft:stepping_on"], "a stepping_on predicate"), where)+"}")
 	}
 	if p.has("minecraft:distance") {
 		fields = append(fields, "Distance: &"+goDistance(distanceOf(where, p["minecraft:distance"])))
@@ -367,10 +351,63 @@ func (r *lootReader) entityPredicate(p obj, where string) string {
 	}
 	if !keysWithin(p, "minecraft:flags", "minecraft:vehicle", "minecraft:components", "minecraft:type_specific/sheep", "minecraft:location", "minecraft:distance",
 		"minecraft:type_specific/cube_mob", "minecraft:type_specific/raider", "minecraft:type_specific/player", "minecraft:passenger", "minecraft:entity_type", "minecraft:equipment",
-		"minecraft:periodic_tick", "minecraft:movement", "minecraft:movement_affected_by", "minecraft:type_specific/fishing_hook", "minecraft:type_specific/lightning") {
+		"minecraft:periodic_tick", "minecraft:movement", "minecraft:movement_affected_by", "minecraft:stepping_on", "minecraft:type_specific/fishing_hook", "minecraft:type_specific/lightning") {
 		fail("%s: entity predicate keys %v are ones the reading does not know", where, sortedKeys(p))
 	}
 	return "LootEntityPredicate{" + strings.Join(fields, ", ") + "}"
+}
+
+func (r *lootReader) locationFields(location obj, where string) string {
+	if !keysWithin(location, "dimension", "position", "block", "biomes", "structures", "smokey") {
+		fail("%s: location predicate %v is one the reading does not know", where, map[string]any(location))
+	}
+	var parts []string
+	if location.has("dimension") {
+		parts = append(parts, "Dimension: "+gogen.Quote(lootQualified(location.str("dimension"))))
+	}
+	if location.has("position") {
+		position := asObj(location["position"], "a position predicate")
+		if !keysWithin(position, "x", "y", "z") {
+			fail("%s: position predicate %v is one the reading does not know", where, map[string]any(position))
+		}
+		var axes []string
+		for _, axis := range []string{"x", "y", "z"} {
+			bound := "{}"
+			if position.has(axis) {
+				bound = goRange(doubleRange(where, axis, position[axis]))
+			}
+			axes = append(axes, bound)
+		}
+		parts = append(parts, "Position: &[3]AdvancementRange{"+strings.Join(axes, ", ")+"}")
+	}
+	block, _ := location.obj("block")
+	if block.has("blocks") {
+		if !keysWithin(block, "blocks", "state") {
+			fail("%s: location predicate block %v is one the reading does not know", where, map[string]any(block))
+		}
+		state, _ := block.obj("state")
+		parts = append(parts, fmt.Sprintf("Block: %s, Properties: []LootStateProperty{%s}",
+			gogen.Quote(lootQualified(block.str("blocks"))), stateProperties(state)))
+	}
+	if location.has("biomes") {
+		parts = append(parts, fmt.Sprintf("Biomes: []string{%s}", quotedList(r.nameList("worldgen/biome", location["biomes"]))))
+	}
+	if location.has("structures") {
+		parts = append(parts, fmt.Sprintf("Structures: []string{%s}", quotedList(r.nameList("worldgen/structure", location["structures"]))))
+	}
+	if location.has("smokey") {
+		parts = append(parts, "Smokey: new("+lootBool(location["smokey"])+")")
+	}
+	if len(parts) == 0 {
+		fail("%s: location predicate %v asks after nothing the reading knows", where, map[string]any(location))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func withKey(o obj, key string, value any) obj {
+	out := maps.Clone(o)
+	out[key] = value
+	return out
 }
 
 var equipmentFields = map[string]string{
@@ -446,27 +483,19 @@ func (r *lootReader) condition(c obj, where string) string {
 			offset[i] = c.intOr(axis, 0)
 		}
 		predicate, _ := c.obj("predicate")
-		if !keysWithin(predicate, "block", "biomes") {
-			fail("%s: location predicate fields %v are ones the reading does not know", where, sortedKeys(predicate))
-		}
-		var parts []string
-		block, _ := predicate.obj("block")
-		if block.has("blocks") {
-			if !keysWithin(block, "blocks", "state") {
-				fail("%s: location predicate block %v is one the reading does not know", where, map[string]any(block))
+		if block, _ := predicate.obj("block"); block != nil {
+			if names, isList := block["blocks"].([]any); isList {
+				terms := make([]string, len(names))
+				for i, name := range names {
+					single, one := maps.Clone(c), maps.Clone(block)
+					one["blocks"] = name
+					single["predicate"] = map[string]any(withKey(predicate, "block", map[string]any(one)))
+					terms[i] = r.condition(single, where)
+				}
+				return "LootAnyOf{Terms: []LootCondition{" + strings.Join(terms, ", ") + "}}"
 			}
-			state, _ := block.obj("state")
-			parts = append(parts, fmt.Sprintf("Block: %s, Properties: []LootStateProperty{%s}",
-				gogen.Quote(lootQualified(block.str("blocks"))), stateProperties(state)))
 		}
-		if predicate.has("biomes") {
-			parts = append(parts, fmt.Sprintf("Biomes: []string{%s}", quotedList(r.nameList("worldgen/biome", predicate["biomes"]))))
-		}
-		if len(parts) == 0 {
-			fail("%s: location predicate %v asks after nothing the reading knows", where, map[string]any(predicate))
-		}
-		parts = append(parts, fmt.Sprintf("OffsetX: %d, OffsetY: %d, OffsetZ: %d", offset[0], offset[1], offset[2]))
-		return "LootLocationCheck{" + strings.Join(parts, ", ") + "}"
+		return "LootLocationCheck{" + r.locationFields(predicate, where) + fmt.Sprintf(", OffsetX: %d, OffsetY: %d, OffsetZ: %d", offset[0], offset[1], offset[2]) + "}"
 	case "minecraft:entity_properties":
 		predicate, _ := c.obj("predicate")
 		return fmt.Sprintf("LootEntityProperties{Entity: %s, Predicate: %s}",

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -472,9 +473,22 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 		}
 		return out
 	case "minecraft:location_check":
-		out := d.locationPredicate(object(valueOr(c, "predicate", obj{}), "predicate"))
-		out.OffsetX, out.OffsetY, out.OffsetZ = int32(optNum(c, "offsetX", 0)), int32(optNum(c, "offsetY", 0)), int32(optNum(c, "offsetZ", 0))
-		return out
+		predicate := object(valueOr(c, "predicate", obj{}), "predicate")
+		check := func(predicate obj) registry.LootLocationCheck {
+			out := d.locationPredicate(predicate)
+			out.OffsetX, out.OffsetY, out.OffsetZ = int32(optNum(c, "offsetX", 0)), int32(optNum(c, "offsetY", 0)), int32(optNum(c, "offsetZ", 0))
+			return out
+		}
+		if block, isObj := predicate["block"].(obj); isObj {
+			if names, isList := block["blocks"].([]any); isList {
+				terms := make([]registry.LootCondition, len(names))
+				for i, name := range names {
+					terms[i] = check(withKey(predicate, "block", withKey(block, "blocks", name)))
+				}
+				return registry.LootAnyOf{Terms: terms}
+			}
+		}
+		return check(predicate)
 	case "minecraft:entity_properties":
 		entity, _ := c["entity"].(string)
 		if entity == "" {
@@ -845,7 +859,7 @@ func (decoder ResourceDecoder) locationPredicate(predicate obj) registry.LootLoc
 		out.Biomes = holderSet(raw, "worldgen/biome", decoder.tags.BiomeTagMembers)
 	}
 	if raw := predicate["structures"]; raw != nil {
-		out.Structures = holderSet(raw, "worldgen/structure", registry.StructureTagMembers)
+		out.Structures = append([]string{}, holderSet(raw, "worldgen/structure", registry.StructureTagMembers)...)
 	}
 	if raw, ok := predicate["dimension"]; ok {
 		out.Dimension = registry.Qualify(str(raw, "dimension"))
@@ -1754,5 +1768,11 @@ func lootEffects(v any) map[string]registry.LootEffectPredicate {
 		}
 		out[name] = ep
 	}
+	return out
+}
+
+func withKey(o obj, key string, value any) obj {
+	out := maps.Clone(o)
+	out[key] = value
 	return out
 }

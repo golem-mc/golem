@@ -3,7 +3,6 @@ package advancement
 import (
 	"encoding/json"
 	"github.com/golem-mc/golem/internal/protocol"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -153,24 +152,21 @@ func TestBredAnimalsMatchesParentsInEitherOrderAndTheChild(t *testing.T) {
 	}
 }
 
-func TestLocationConsumeAndEnchantedMatchTheirConditions(t *testing.T) {
+func TestConsumeAndEnchantedMatchTheirConditions(t *testing.T) {
 	_, p := one(
-		registry.AdvancementCriterion{Name: "plains", Trigger: TriggerLocation, Biome: "minecraft:plains"},
 		registry.AdvancementCriterion{Name: "bread", Trigger: TriggerConsumeItem, Items: [][]int32{{7}}},
 		registry.AdvancementCriterion{Name: "any", Trigger: TriggerConsumeItem},
 		registry.AdvancementCriterion{Name: "enchant", Trigger: TriggerEnchantedItem},
 		registry.AdvancementCriterion{Name: "anywhere", Trigger: TriggerLocation, Unmodelled: true},
 	)
 	now := time.Now()
-	p.Location("minecraft:desert", nil, Standing{}, now)
 	p.ConsumeItem(protocol.ItemStack{ItemID: 8, Count: 1}, now)
 	if _, ok := p.obtained[0]["bread"]; ok || len(p.obtained[0]) != 1 {
-		t.Fatalf("after another biome and another food: %v", p.obtained[0])
+		t.Fatalf("after another food: %v", p.obtained[0])
 	}
-	p.Location("minecraft:plains", nil, Standing{}, now)
 	p.ConsumeItem(protocol.ItemStack{ItemID: 7, Count: 1}, now)
 	p.EnchantedItem(protocol.ItemStack{ItemID: 7, Count: 1}, 1, now)
-	for _, name := range []string{"plains", "bread", "any", "enchant"} {
+	for _, name := range []string{"bread", "any", "enchant"} {
 		if _, ok := p.obtained[0][name]; !ok {
 			t.Errorf("%s was not obtained: %v", name, p.obtained[0])
 		}
@@ -233,8 +229,19 @@ func TestTheFileRoundTrips(t *testing.T) {
 	}
 }
 
-func column(cells map[[3]int32]uint16) Blocks {
-	return Blocks{At: func(dx, dy, dz int32) uint16 { return cells[[3]int32{dx, dy, dz}] }}
+func column(cells map[[3]int32]uint16) Place {
+	return func() (*rules.LootContext, rules.LootRand) {
+		at := func(dx, dy, dz int32) uint16 { return cells[[3]int32{dx, dy, dz}] }
+		return &rules.LootContext{BlockState: at(0, 0, 0), HasBlock: true, BlockAt: at}, nil
+	}
+}
+
+func inBiome(at Place, biome string) Place {
+	return func() (*rules.LootContext, rules.LootRand) {
+		ctx, rng := at()
+		ctx.BiomeAt = func(int32, int32, int32) string { return biome }
+		return ctx, rng
+	}
 }
 
 func TestPlacedBlockReadsStateTagsAndNeighbours(t *testing.T) {
@@ -278,30 +285,30 @@ func TestItemUsedOnBlockWantsTheToolAndTheBlockState(t *testing.T) {
 	stick, _ := registry.ItemID("minecraft:stick")
 	copper := column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:copper_block", nil)})
 	wax := tree.Get("minecraft:husbandry/wax_on")
-	p.ItemUsedOnBlock(copper, stack(stick), "", now)
-	p.ItemUsedOnBlock(column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:stone", nil)}), stack(honeycomb), "", now)
+	p.ItemUsedOnBlock(copper, stack(stick), now)
+	p.ItemUsedOnBlock(column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:stone", nil)}), stack(honeycomb), now)
 	if p.Obtained(wax, "wax_on") {
 		t.Fatal("the wrong tool or the wrong block passed")
 	}
-	p.ItemUsedOnBlock(copper, stack(honeycomb), "", now)
+	p.ItemUsedOnBlock(copper, stack(honeycomb), now)
 	if !p.Obtained(wax, "wax_on") {
 		t.Error("honeycomb on copper did not pass")
 	}
 	key, _ := registry.ItemID("minecraft:trial_key")
 	ominous := column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:vault", map[string]string{"ominous": "true"})})
-	p.ItemUsedOnBlock(ominous, stack(key), "", now)
+	p.ItemUsedOnBlock(ominous, stack(key), now)
 	if p.Obtained(tree.Get("minecraft:adventure/under_lock_and_key"), "under_lock_and_key") {
 		t.Error("an ominous vault passed the plain vault criterion")
 	}
 	disc, _ := registry.ItemID("minecraft:music_disc_cat")
 	jukebox := column(map[[3]int32]uint16{{0, 0, 0}: registry.MustState("minecraft:jukebox", nil)})
 	meadows := tree.Get("minecraft:adventure/play_jukebox_in_meadows")
-	p.ItemUsedOnBlock(jukebox, stack(disc), "minecraft:plains", now)
-	p.ItemUsedOnBlock(jukebox, stack(stick), "minecraft:meadow", now)
+	p.ItemUsedOnBlock(inBiome(jukebox, "minecraft:plains"), stack(disc), now)
+	p.ItemUsedOnBlock(inBiome(jukebox, "minecraft:meadow"), stack(stick), now)
 	if p.Obtained(meadows, "play_jukebox_in_meadows") {
 		t.Fatal("a jukebox outside a meadow, or a stick, passed")
 	}
-	p.ItemUsedOnBlock(jukebox, stack(disc), "minecraft:meadow", now)
+	p.ItemUsedOnBlock(inBiome(jukebox, "minecraft:meadow"), stack(disc), now)
 	if !p.Obtained(meadows, "play_jukebox_in_meadows") {
 		t.Error("a disc in a meadow jukebox did not pass")
 	}
@@ -347,28 +354,6 @@ func TestRecipeCraftedWantsTheRecipeAndADistinctItemPerPredicate(t *testing.T) {
 	}
 	if !p.RecipeCrafted("pot", stacks(1, 2, 9), time.Now()) {
 		t.Error("two sherds did not pass the criterion")
-	}
-}
-
-func TestLocationRequiresBiomeAndAnyStructurePiece(t *testing.T) {
-	_, p := one(
-		registry.AdvancementCriterion{Name: "both", Trigger: TriggerLocation, Biome: "minecraft:plains", Structures: []string{"minecraft:fortress", "minecraft:bastion_remnant"}},
-		registry.AdvancementCriterion{Name: "empty", Trigger: TriggerLocation, Structures: []string{}},
-	)
-	now := time.Now()
-	inside := func(ids []string) bool { return slices.Contains(ids, "minecraft:bastion_remnant") }
-	p.Location("minecraft:desert", inside, Standing{}, now)
-	p.Location("minecraft:plains", nil, Standing{}, now)
-	p.Location("minecraft:plains", func([]string) bool { return false }, Standing{}, now)
-	if len(p.obtained[0]) != 0 {
-		t.Fatalf("a missing biome or piece awarded %v", p.obtained[0])
-	}
-	p.Location("minecraft:plains", inside, Standing{}, now)
-	if _, ok := p.obtained[0]["both"]; !ok {
-		t.Error("matching biome and the second structure did not award both")
-	}
-	if _, ok := p.obtained[0]["empty"]; ok {
-		t.Error("empty structure set matched")
 	}
 }
 

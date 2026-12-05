@@ -64,18 +64,8 @@ type AdvancementCriterion struct {
 	Potions                   []int32
 	// From and To are a changed_dimension criterion's dimensions; empty matches any.
 	From, To string
-	// Biome is the biome a location criterion wants the player in.
-	Biome string
-	// WhereBiome is the biome an item_used_on_block criterion wants at the clicked block, empty for any.
-	WhereBiome string
-	// Feet is the item IDs a location criterion wants in the player's feet slot, nil for any.
-	Feet []int32
-	// SteppingOn is the blocks, names or one "#" and a tag, a location criterion wants the player standing on, nil for any.
-	SteppingOn []string
-	// Structures accepts any listed structure containing the player in a piece; nil imposes no structure condition, an empty list never matches.
-	Structures []string
-	// Where is the location conditions of a placed_block, item_used_on_block, allay_drop_item_on_block, default_block_use or any_block_use criterion, all of which must hold; for enter_block, the one check of the block entered.
-	Where []AdvancementCondition
+	// Location is the loot conditions over the block position that a criterion tests.
+	Location []LootCondition
 	// Effects names the effects an effects_changed criterion wants the player to have all of.
 	Effects []string
 	// LevelMin and LevelMax bound a construct_beacon criterion's pyramid level; a LevelMax of 0 is unbounded.
@@ -136,16 +126,4 @@ func (d AdvancementDistance) Matches(dx, dy, dz float32) bool {
 	abs := func(f float32) float64 { return math.Abs(float64(f)) }
 	return d.X.Matches(abs(dx)) && d.Y.Matches(abs(dy)) && d.Z.Matches(abs(dz)) &&
 		d.Horizontal.MatchesSqr(float64(dx*dx+dz*dz)) && d.Absolute.MatchesSqr(float64(dx*dx+dy*dy+dz*dz))
-}
-
-// AdvancementCondition is one loot condition over the blocks around a trigger's position: all of All, any of Any, or, when both are empty, a check that the block at Offset is one of Blocks with the State properties.
-type AdvancementCondition struct {
-	All, Any []AdvancementCondition
-	// Blocks are block names or one "#" and a block tag.
-	Blocks []string
-	State  map[string]string
-	// Offset is relative to the trigger's position.
-	Offset [3]int32
-	// Smokey, when set, is whether a lit campfire's smoke must reach the cell.
-	Smokey *bool
 }

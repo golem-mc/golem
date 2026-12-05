@@ -127,11 +127,3 @@ func (b *lootBody) fill(w rules.BlockReader, kind string, x, y, z, halfWidth flo
 	b.ent = rules.LootEntity{Type: kind, Facts: func() rules.LootFacts { return b.facts }, Place: &b.place}
 	return &b.ent
 }
-
-func (c *client) boots() protocol.ItemStack {
-	var boots protocol.ItemStack
-	c.player.Inventory(func(inv *player.Inventory) {
-		boots = inv.Slots[player.ArmorSlot+3]
-	})
-	return boots
-}

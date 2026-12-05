@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"maps"
 	"path"
 	"path/filepath"
 	"reflect"
@@ -43,31 +42,13 @@ func asObjOr(v any) obj {
 
 func jsonEqual(a, b any) bool { return reflect.DeepEqual(a, b) }
 
-type blockCheck struct {
-	blocks []string
-	state  map[string]string
-	offset [3]float64
-	smokey bool
-}
-
-type condition struct {
-	all, any []*condition
-	isAll    bool
-	isAny    bool
-	check    *blockCheck
-}
-
 type advCriterion struct {
 	name, trigger         string
 	items                 [][]int
 	from, to              string
-	biome, whereBiome     string
 	player, damage        string
 	contexts, victims     []string
-	feet                  []int
-	steppingOn            []string
-	structures            []string
-	where                 []*condition
+	location              string
 	effects               []string
 	uniqueMin, uniqueMax  int
 	count                 int
@@ -161,130 +142,26 @@ func (r advancementReader) lootContexts(where string, conditions obj, c *advCrit
 	}
 }
 
-func newBlockCheck(blocks any, state obj, offset [3]float64) *blockCheck {
-	var names []string
-	switch v := blocks.(type) {
-	case string:
-		names = []string{v}
-	case []any:
-		for _, x := range v {
-			names = append(names, asStr(x, "a block"))
-		}
-	default:
-		fail("blocks of a shape the generator does not read: %v", blocks)
-	}
-	values := map[string]string{}
-	for k, v := range state {
-		s, ok := v.(string)
-		if !ok {
-			return nil
-		}
-		values[k] = s
-	}
-	return &blockCheck{blocks: names, state: values, offset: offset}
-}
-
-func locationCondition(where string, cond obj) *condition {
-	switch kind := cond.str("condition"); kind {
-	case "minecraft:all_of", "minecraft:any_of":
-		var terms []*condition
-		for _, t := range cond.list("terms") {
-			term := locationCondition(where, asObj(t, "a condition term"))
-			if term == nil {
-				return nil
-			}
-			terms = append(terms, term)
-		}
-		if kind == "minecraft:all_of" {
-			return &condition{all: terms, isAll: true}
-		}
-		return &condition{any: terms, isAny: true}
-	case "minecraft:block_state_property":
-		if !keysWithin(cond, "condition", "block", "properties") {
-			fail("%s: unknown block_state_property %v", where, map[string]any(cond))
-		}
-		props, _ := cond.obj("properties")
-		check := newBlockCheck(cond.field("block"), props, [3]float64{})
-		if check == nil {
-			return nil
-		}
-		return &condition{check: check}
-	case "minecraft:match_block":
-		if !keysWithin(cond, "condition", "blocks", "state") {
-			fail("%s: unknown match_block %v", where, cond)
-		}
-		props, _ := cond.obj("state")
-		check := newBlockCheck(cond.field("blocks"), props, [3]float64{})
-		if check == nil {
-			return nil
-		}
-		return &condition{check: check}
-	case "minecraft:location_check":
-		if !keysWithin(cond, "condition", "predicate", "offsetX", "offsetY", "offsetZ") {
-			fail("%s: unknown location_check %v", where, map[string]any(cond))
-		}
-		predicate := asObj(cond.field("predicate"), "a location predicate")
-		block, _ := predicate.obj("block")
-		if !keysWithin(predicate, "block", "smokey") || !predicate.has("block") || !keysWithin(block, "blocks", "state") || !block.has("blocks") {
-			return nil
-		}
-		state, _ := block.obj("state")
-		check := newBlockCheck(block["blocks"], state, [3]float64{cond.numOr("offsetX", 0), cond.numOr("offsetY", 0), cond.numOr("offsetZ", 0)})
-		if check == nil {
-			return nil
-		}
-		if smokey, ok := predicate["smokey"]; ok {
-			if want, isBool := smokey.(bool); !isBool || !want {
-				return nil
-			}
-			check.smokey = true
-		}
-		return &condition{check: check}
-	}
-	fail("%s: unknown loot condition %v", where, map[string]any(cond))
-	return nil
-}
-
 func (r advancementReader) locationConditions(where string, contexts []any, c *advCriterion) {
+	var rest []any
 	for _, x := range contexts {
 		cond := asObj(x, "a location condition")
-		if cond.str("condition") == "minecraft:match_tool" {
-			predicate := asObj(cond.field("predicate"), "a tool predicate")
-			if jsonEqual(map[string]any(predicate), map[string]any{"predicates": map[string]any{"minecraft:jukebox_playable": map[string]any{}}}) {
-				c.items = [][]int{r.jukeboxPlayable}
-				continue
-			}
-			if !keysAre(predicate, "items") {
-				c.unmodelled = true
-				continue
-			}
-			c.items = r.itemPredicates(where, obj{"items": []any{map[string]any(predicate)}})
+		if cond.str("condition") != "minecraft:match_tool" {
+			rest = append(rest, x)
 			continue
 		}
-		if biome, rest, ok := whereBiome(cond); ok && c.trigger == "minecraft:item_used_on_block" &&
-			(c.whereBiome == "" || c.whereBiome == biome) {
-			c.whereBiome, cond = biome, rest
-		}
-		if parsed := locationCondition(where, cond); parsed == nil {
+		predicate := asObj(cond.field("predicate"), "a tool predicate")
+		if jsonEqual(map[string]any(predicate), map[string]any{"predicates": map[string]any{"minecraft:jukebox_playable": map[string]any{}}}) {
+			c.items = [][]int{r.jukeboxPlayable}
+		} else if !keysAre(predicate, "items") {
 			c.unmodelled = true
 		} else {
-			c.where = append(c.where, parsed)
+			c.items = r.itemPredicates(where, obj{"items": []any{map[string]any(predicate)}})
 		}
 	}
-}
-
-func whereBiome(cond obj) (biome string, rest obj, ok bool) {
-	predicate := asObjOr(cond["predicate"])
-	biome, _ = predicate["biomes"].(string)
-	if cond["condition"] != "minecraft:location_check" || biome == "" || strings.HasPrefix(biome, "#") ||
-		cond.numOr("offsetX", 0) != 0 || cond.numOr("offsetY", 0) != 0 || cond.numOr("offsetZ", 0) != 0 {
-		return "", nil, false
+	if len(rest) > 0 {
+		c.location = r.loot.conditions(rest, where)
 	}
-	stripped := maps.Clone(predicate)
-	delete(stripped, "biomes")
-	rest = maps.Clone(cond)
-	rest["predicate"] = map[string]any(stripped)
-	return biome, rest, true
 }
 
 func rangeOf(where, what string, v any) (lo, hi int) {
@@ -330,62 +207,6 @@ func distanceOf(where string, v any) advDistance {
 		}
 	}
 	return d
-}
-
-func (r advancementReader) locationTrigger(where string, conditions obj, c *advCriterion) {
-	players := conditions.list("player")
-	if len(players) != 1 {
-		c.unmodelled = true
-		return
-	}
-	cond := asObjOr(players[0])
-	predicate := asObjOr(cond["predicate"])
-	location := asObjOr(predicate["minecraft:location"])
-	equipment := asObjOr(predicate["minecraft:equipment"])
-	feet := asObjOr(equipment["feet"])
-	stepping := asObjOr(predicate["minecraft:stepping_on"])
-	block := asObjOr(stepping["block"])
-	if !keysAre(cond, "condition", "entity", "predicate") || cond["condition"] != "minecraft:entity_properties" ||
-		cond["entity"] != "this" || len(predicate) == 0 ||
-		!keysWithin(predicate, "minecraft:location", "minecraft:equipment", "minecraft:stepping_on") ||
-		predicate.has("minecraft:location") && (!keysWithin(location, "biomes", "structures") || len(location) == 0) ||
-		predicate.has("minecraft:equipment") && (!keysAre(equipment, "feet") || !keysAre(feet, "items")) ||
-		predicate.has("minecraft:stepping_on") && (!keysAre(stepping, "block") || !keysAre(block, "blocks")) {
-		c.unmodelled = true
-		return
-	}
-	if feet.has("items") {
-		c.feet = sortedSet(r.expand(feet["items"]))
-	}
-	if block.has("blocks") {
-		c.steppingOn = newBlockCheck(block["blocks"], nil, [3]float64{}).blocks
-	}
-	if value, present := location["biomes"]; present {
-		biome, ok := value.(string)
-		if !ok || strings.HasPrefix(biome, "#") {
-			c.unmodelled = true
-		} else {
-			c.biome = biome
-		}
-	}
-	if value, present := location["structures"]; present {
-		c.structures = []string{}
-		switch v := value.(type) {
-		case string:
-			if tag, ok := strings.CutPrefix(v, "#"); ok {
-				r := lootReader{dp: r.dp}
-				c.structures = append(c.structures, r.sortedTag("worldgen/structure", tag)...)
-			} else {
-				c.structures = append(c.structures, v)
-			}
-		case []any:
-			for _, id := range v {
-				c.structures = append(c.structures, asStr(id, "a structure"))
-			}
-		default:
-			fail("%s: invalid structures %v", where, value)
-		}
-	}
 }
 
 func positionY(where string, location obj) (advRange, bool) {
@@ -448,7 +269,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		if !keysAre(conditions, "player") {
 			unknown("location conditions")
 		}
-		r.locationTrigger(where, conditions, &c)
+		r.lootContexts(where, conditions, &c, "player")
 	case "minecraft:placed_block", "minecraft:item_used_on_block", "minecraft:allay_drop_item_on_block":
 		if !keysWithin(conditions, "location", "player") {
 			unknown(trigger + " conditions")
@@ -630,12 +451,9 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 			unknown("enter_block conditions")
 		}
 		state, _ := conditions.obj("state")
-		check := newBlockCheck(singleRegistryName(conditions, "blocks"), state, [3]float64{})
-		if check == nil || conditions.has("player") {
-			c.unmodelled = true
-		} else {
-			c.where = []*condition{{check: check}}
-		}
+		c.unmodelled = conditions.has("player")
+		c.location = r.loot.conditions([]any{map[string]any{
+			"condition": "minecraft:block_state_property", "block": singleRegistryName(conditions, "blocks"), "properties": map[string]any(state)}}, where)
 	}
 	return c
 }
@@ -646,43 +464,6 @@ func translate(where string, component any) string {
 		fail("%s: unmodelled text component %v", where, component)
 	}
 	return o.str("translate")
-}
-
-func goCondition(c *condition) string {
-	if c.isAll || c.isAny {
-		key, terms := "Any", c.any
-		if c.isAll {
-			key, terms = "All", c.all
-		}
-		parts := make([]string, len(terms))
-		for i, t := range terms {
-			parts[i] = "{" + goCondition(t) + "}"
-		}
-		return fmt.Sprintf("%s: []AdvancementCondition{%s}", key, strings.Join(parts, ", "))
-	}
-	blocks := make([]string, len(c.check.blocks))
-	for i, b := range c.check.blocks {
-		blocks[i] = gogen.Quote(b)
-	}
-	fields := []string{"Blocks: []string{" + strings.Join(blocks, ", ") + "}"}
-	if len(c.check.state) > 0 {
-		var pairs []string
-		for _, k := range sortedKeys(c.check.state) {
-			pairs = append(pairs, gogen.Quote(k)+": "+gogen.Quote(c.check.state[k]))
-		}
-		fields = append(fields, "State: map[string]string{"+strings.Join(pairs, ", ")+"}")
-	}
-	if c.check.smokey {
-		fields = append(fields, "Smokey: new(true)")
-	}
-	if c.check.offset != [3]float64{} {
-		var offs []string
-		for _, o := range c.check.offset {
-			offs = append(offs, fmt.Sprintf("%v", o))
-		}
-		fields = append(fields, "Offset: [3]int32{"+strings.Join(offs, ", ")+"}")
-	}
-	return strings.Join(fields, ", ")
 }
 
 func goRange(r advRange) string {
@@ -849,28 +630,8 @@ var Advancements = []Advancement{
 			if c.to != "" {
 				fields = append(fields, "To: "+gogen.Quote(c.to))
 			}
-			for _, kv := range []struct{ field, value string }{
-				{"Biome", c.biome}, {"WhereBiome", c.whereBiome},
-			} {
-				if kv.value != "" {
-					fields = append(fields, kv.field+": "+gogen.Quote(kv.value))
-				}
-			}
-			if len(c.feet) > 0 {
-				fields = append(fields, "Feet: []int32"+goInts(c.feet))
-			}
-			if c.steppingOn != nil {
-				fields = append(fields, "SteppingOn: []string{"+quoteAll(c.steppingOn)+"}")
-			}
-			if c.structures != nil {
-				fields = append(fields, "Structures: []string{"+quotedList(c.structures)+"}")
-			}
-			if len(c.where) > 0 {
-				parts := make([]string, len(c.where))
-				for i, w := range c.where {
-					parts[i] = "{" + goCondition(w) + "}"
-				}
-				fields = append(fields, "Where: []AdvancementCondition{"+strings.Join(parts, ", ")+"}")
+			if c.location != "" {
+				fields = append(fields, "Location: "+c.location)
 			}
 			if len(c.effects) > 0 {
 				fields = append(fields, "Effects: []string{"+quoteAll(c.effects)+"}")

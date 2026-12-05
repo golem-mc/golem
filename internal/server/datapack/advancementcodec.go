@@ -274,115 +274,23 @@ func (decoder ResourceDecoder) advSetTestedItem(c *registry.AdvancementCriterion
 	}
 }
 
-func advBlockCheck(blocks any, state obj, offset [3]int32) (registry.AdvancementCondition, bool) {
-	var names []string
-	switch v := blocks.(type) {
-	case string:
-		names = []string{qualifyRef(v)}
-	case []any:
-		for _, x := range v {
-			names = append(names, qualifyRef(str(x, "a block")))
-		}
-	default:
-		fail("blocks are not a name, a list or a tag")
-	}
-	values := map[string]string{}
-	for k, v := range state {
-		s, ok := v.(string)
-		if !ok {
-			return registry.AdvancementCondition{}, false
-		}
-		values[k] = s
-	}
-	cond := registry.AdvancementCondition{Blocks: names, Offset: offset}
-	if len(values) > 0 {
-		cond.State = values
-	}
-	return cond, true
-}
-
-func advLocation(cond obj) (registry.AdvancementCondition, bool) {
-	switch kind := requireStr(cond, "condition"); kind {
-	case "minecraft:all_of", "minecraft:any_of":
-		var terms []registry.AdvancementCondition
-		for _, t := range holderList(required(cond, "terms")) {
-			term, ok := advLocation(object(t, "a condition term"))
-			if !ok {
-				return registry.AdvancementCondition{}, false
-			}
-			terms = append(terms, term)
-		}
-		if kind == "minecraft:all_of" {
-			return registry.AdvancementCondition{All: terms}, true
-		}
-		return registry.AdvancementCondition{Any: terms}, true
-	case "minecraft:block_state_property":
-		if !keysWithin(cond, "condition", "block", "properties") {
-			return registry.AdvancementCondition{}, false
-		}
-		return advBlockCheck(required(cond, "block"), asObjOr(cond["properties"]), [3]int32{})
-	case "minecraft:match_block":
-		if !keysWithin(cond, "condition", "blocks", "state") || cond["blocks"] == nil {
-			return registry.AdvancementCondition{}, false
-		}
-		return advBlockCheck(cond["blocks"], asObjOr(cond["state"]), [3]int32{})
-	case "minecraft:location_check":
-		if !keysWithin(cond, "condition", "predicate", "offsetX", "offsetY", "offsetZ") {
-			return registry.AdvancementCondition{}, false
-		}
-		predicate := object(required(cond, "predicate"), "a location predicate")
-		block := asObjOr(predicate["block"])
-		smokey, hasSmokey := predicate["smokey"].(bool)
-		if _, present := predicate["smokey"]; !keysWithin(predicate, "block", "smokey") || !keysWithin(block, "blocks", "state") ||
-			block["blocks"] == nil || present && !hasSmokey {
-			return registry.AdvancementCondition{}, false
-		}
-		offset := [3]int32{int32(optNum(cond, "offsetX", 0)), int32(optNum(cond, "offsetY", 0)), int32(optNum(cond, "offsetZ", 0))}
-		check, ok := advBlockCheck(block["blocks"], asObjOr(block["state"]), offset)
-		if hasSmokey {
-			check.Smokey = &smokey
-		}
-		return check, ok
-	}
-	return registry.AdvancementCondition{}, false
-}
-
 func (decoder ResourceDecoder) advLocations(contexts []any, c *registry.AdvancementCriterion) {
+	var rest []any
 	for _, x := range contexts {
 		cond := object(x, "a location condition")
-		if cond["condition"] == "minecraft:match_tool" {
-			predicate := object(required(cond, "predicate"), "a tool predicate")
-			if reflect.DeepEqual(map[string]any(predicate), map[string]any{"predicates": map[string]any{"minecraft:jukebox_playable": map[string]any{}}}) {
-				c.Items = [][]int32{jukeboxPlayable()}
-				continue
-			}
-			decoder.advSetTestedItems(c, obj{"items": []any{predicate}})
+		if cond["condition"] != "minecraft:match_tool" {
+			rest = append(rest, x)
 			continue
 		}
-		if biome, rest, ok := advWhereBiome(cond); ok && c.Trigger == "minecraft:item_used_on_block" &&
-			(c.WhereBiome == "" || c.WhereBiome == biome) {
-			c.WhereBiome, cond = biome, rest
+		predicate := object(required(cond, "predicate"), "a tool predicate")
+		if reflect.DeepEqual(map[string]any(predicate), map[string]any{"predicates": map[string]any{"minecraft:jukebox_playable": map[string]any{}}}) {
+			c.Items = [][]int32{jukeboxPlayable()}
+			continue
 		}
-		if parsed, ok := advLocation(cond); ok {
-			c.Where = append(c.Where, parsed)
-		} else {
-			c.Unmodelled = true
-		}
+		decoder.advSetTestedItems(c, obj{"items": []any{predicate}})
 	}
-}
-
-func advWhereBiome(cond obj) (biome string, rest obj, ok bool) {
-	predicate := asObjOr(cond["predicate"])
-	biome, _ = predicate["biomes"].(string)
-	if cond["condition"] != "minecraft:location_check" || biome == "" || strings.HasPrefix(biome, "#") ||
-		optNum(cond, "offsetX", 0) != 0 || optNum(cond, "offsetY", 0) != 0 || optNum(cond, "offsetZ", 0) != 0 {
-		return "", nil, false
-	}
-	stripped := maps.Clone(predicate)
-	delete(stripped, "biomes")
-	rest = maps.Clone(cond)
-	rest["predicate"] = map[string]any(stripped)
-	return registry.Qualify(biome), rest, true
+	conds, ok := decoder.advLootConditions(rest)
+	c.Location, c.Unmodelled = conds, c.Unmodelled || !ok
 }
 
 func jukeboxPlayable() []int32 {
@@ -601,7 +509,7 @@ func advLootKeys(trigger string) []string {
 		return []string{"player", "cause"}
 	case "minecraft:lightning_strike":
 		return []string{"player", "lightning", "bystander"}
-	case "minecraft:villager_trade":
+	case "minecraft:villager_trade", "minecraft:location":
 		return []string{"player"}
 	case "minecraft:target_hit":
 		return []string{"player", "projectile"}
@@ -730,7 +638,7 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 	case "minecraft:bred_animals", "minecraft:tame_animal", "minecraft:summoned_entity", "minecraft:channeled_lightning":
 		only()
 	case "minecraft:location":
-		decoder.advLocationTrigger(c, conditions)
+		only()
 	case "minecraft:placed_block", "minecraft:item_used_on_block", "minecraft:allay_drop_item_on_block",
 		"minecraft:default_block_use", "minecraft:any_block_use":
 		only("location", "player")
@@ -792,9 +700,8 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 			c.Unmodelled = true
 			return
 		}
-		cond, ok := advBlockCheck(block, asObjOr(conditions["state"]), [3]int32{})
-		c.Unmodelled = c.Unmodelled || !ok
-		c.Where = []registry.AdvancementCondition{cond}
+		conds, ok := decoder.advLootConditions([]any{obj{"condition": "minecraft:block_state_property", "block": block, "properties": asObjOr(conditions["state"])}})
+		c.Location, c.Unmodelled = conds, c.Unmodelled || !ok
 	case "minecraft:lightning_strike":
 		only()
 	case "minecraft:player_generates_container_loot":
@@ -818,65 +725,6 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		}
 	case "minecraft:bee_nest_destroyed":
 		advBeeNest(c, conditions)
-	}
-}
-
-func (decoder ResourceDecoder) advLocationTrigger(c *registry.AdvancementCriterion, conditions obj) {
-	if len(conditions) == 0 {
-		return
-	}
-	if !keysAre(conditions, "player") {
-		c.Unmodelled = true
-		return
-	}
-	players := list(conditions["player"], "player")
-	if len(players) != 1 {
-		c.Unmodelled = true
-		return
-	}
-	cond := asObjOr(players[0])
-	predicate := asObjOr(cond["predicate"])
-	location := asObjOr(predicate["minecraft:location"])
-	equipment := asObjOr(predicate["minecraft:equipment"])
-	feet := asObjOr(equipment["feet"])
-	stepping := asObjOr(predicate["minecraft:stepping_on"])
-	block := asObjOr(stepping["block"])
-	_, hasLocation := predicate["minecraft:location"]
-	_, hasEquipment := predicate["minecraft:equipment"]
-	_, hasStepping := predicate["minecraft:stepping_on"]
-	if !advThisProperties(cond) || len(predicate) == 0 ||
-		!keysWithin(predicate, "minecraft:location", "minecraft:equipment", "minecraft:stepping_on") ||
-		hasLocation && (!keysWithin(location, "biomes", "structures") || len(location) == 0) ||
-		hasEquipment && (!keysAre(equipment, "feet") || !keysAre(feet, "items")) ||
-		hasStepping && (!keysAre(stepping, "block") || !keysAre(block, "blocks")) {
-		c.Unmodelled = true
-		return
-	}
-	if hasEquipment {
-		c.Feet = decoder.advItems(feet["items"])
-	}
-	if hasStepping {
-		check, ok := advBlockCheck(block["blocks"], nil, [3]int32{})
-		if !ok {
-			c.Unmodelled = true
-			return
-		}
-		c.SteppingOn = check.Blocks
-	}
-	if value, present := location["biomes"]; present {
-		if biome, ok := value.(string); ok && !strings.HasPrefix(biome, "#") {
-			c.Biome = registry.Qualify(biome)
-		} else {
-			c.Unmodelled = true
-		}
-	}
-	if value, present := location["structures"]; present {
-		c.Structures = append([]string{}, holderSet(value, "structure", registry.StructureTagMembers)...)
-		for _, id := range c.Structures {
-			if !registry.StructureExists(id) {
-				fail("unknown structure %s", id)
-			}
-		}
 	}
 }
 
@@ -930,11 +778,6 @@ func advDistance(c *registry.AdvancementCriterion, distance obj) {
 			*r = advDoubleRange("distance "+k, v)
 		}
 	}
-}
-
-func advThisProperties(cond obj) bool {
-	return keysAre(cond, "condition", "entity", "predicate") && cond["condition"] == "minecraft:entity_properties" &&
-		cond["entity"] == "this"
 }
 
 func advSingleName(o obj, oldKey, key string) (string, bool) {
