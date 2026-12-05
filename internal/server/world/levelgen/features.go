@@ -1,12 +1,7 @@
 package levelgen
 
-// FeatureSlot is where a placed feature sits in a dimension's decoration:
-// its step and its index among that step's features, which together seed
-// its random. vanilla: FeatureSorter.buildFeaturesPerStep, WorldgenRandom.setFeatureSeed
 type FeatureSlot struct{ Step, Index int32 }
 
-// EndFeatureSlots are the End's placed features as FeatureSorter orders the
-// features of its five biomes, taken in TheEndBiomeSource's order.
 var EndFeatureSlots = map[string]FeatureSlot{
 	"minecraft:end_island_decorated": {0, 0},
 	"minecraft:end_gateway_return":   {4, 0},
@@ -15,19 +10,12 @@ var EndFeatureSlots = map[string]FeatureSlot{
 	"minecraft:end_platform":         {10, 0},
 }
 
-// NetherFeature is a placed feature of the Nether's decoration with the
-// biomes whose feature lists carry it, as a bit set indexed by NetherBiome.
 type NetherFeature struct {
 	Name   string
 	Slot   FeatureSlot
 	Biomes uint8
 }
 
-// NetherFeatures are the placed features FeatureSorter orders from the
-// feature lists of the Nether's five biomes, taken in the parameter list's
-// order, by step and then index. The table is derived from the biome
-// definitions in the data pack.
-// vanilla: FeatureSorter.buildFeaturesPerStep, MultiNoiseBiomeSource
 var NetherFeatures = []NetherFeature{
 	{"minecraft:basalt_pillar", FeatureSlot{2, 0}, 1 << SoulSandValley},
 	{"minecraft:delta", FeatureSlot{4, 0}, 1 << BasaltDeltas},
@@ -68,10 +56,8 @@ var NetherFeatures = []NetherFeature{
 	{"minecraft:crimson_forest_vegetation", FeatureSlot{9, 9}, 1 << CrimsonForest},
 }
 
-// EndBiome is one of the End's five biomes.
 type EndBiome uint8
 
-// The End's biomes, in TheEndBiomeSource's order.
 const (
 	TheEnd EndBiome = iota
 	EndHighlands

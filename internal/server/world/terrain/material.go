@@ -1,10 +1,7 @@
 package terrain
 
-// Material is a block the material rules place.
 type Material uint8
 
-// The blocks the overworld, Nether and End material rules place, in the order
-// of materialNames.
 const (
 	Air Material = iota
 	Water
@@ -65,17 +62,12 @@ var materialNames = [materialCount]string{
 	"light_gray_terracotta", "packed_ice", "ice", "snow_block", "powder_snow", "calcite",
 }
 
-// Name is the block's registry path.
 func (m Material) Name() string { return materialNames[m] }
 
-// IsFluid reports whether the block's default state has a fluid.
 func (m Material) IsFluid() bool { return m == Water || m == Lava }
 
-// ColumnBlock is what the surface walk tells apart in a column.
 type ColumnBlock uint8
 
-// The kinds of block the surface walk sees: the dimension's default block is
-// the only one the rules replace, and any other solid block counts as stone.
 const (
 	ColumnAir ColumnBlock = iota
 	ColumnFluid
@@ -83,28 +75,17 @@ const (
 	ColumnOther
 )
 
-// SurfaceChunk is the chunk a surface is built in; x and z are block
-// coordinates inside it.
 type SurfaceChunk interface {
-	// MinY and MaxY are the chunk's lowest and highest y.
 	MinY() int32
 	MaxY() int32
-	// Height is the y of the highest block the WORLD_SURFACE_WG heightmap
-	// counts at local x, z; it follows Set. vanilla: ChunkAccess.getHeight
 	Height(localX, localZ int32) int32
-	// TopFilledY is the top block of the highest section with a block in it.
 	TopFilledY() int32
-	// Block reads air below the chunk's lowest y.
 	Block(x, y, z int32) ColumnBlock
 	Set(x, y, z int32, m Material)
 }
 
-// Biomes is a world's biome lookup as the surface rules read it.
 type Biomes interface {
-	// Index is the biome id of a registry path, or -1 if the version has none.
 	Index(path string) int
-	// At is vanilla: BiomeManager.getBiome.
 	At(x, y, z int32) int
-	// Temperature is vanilla: Biome.getTemperature, the height-adjusted value.
 	Temperature(biome int, x, y, z, seaLevel int32) float32
 }

@@ -10,8 +10,6 @@ var treeVineFaces = [4]struct {
 	prop registry.Prop
 }{{dirNorth, registry.PropNorth}, {dirSouth, registry.PropSouth}, {dirWest, registry.PropWest}, {dirEast, registry.PropEast}}
 
-// treeShape holds the filled cells of a tree's inclusive bounding box.
-// vanilla: BitSetDiscreteVoxelShape
 type treeShape struct {
 	lo, size treePos
 	bits     []uint64
@@ -22,7 +20,6 @@ func newTreeShape(lo, hi treePos) treeShape {
 	return treeShape{lo: lo, size: size, bits: make([]uint64, (size[0]*size[1]*size[2]+63)/64)}
 }
 
-// index requires p to be inside the box.
 func (s treeShape) index(p treePos) int32 {
 	return ((p[0]-s.lo[0])*s.size[1]+p[1]-s.lo[1])*s.size[2] + p[2] - s.lo[2]
 }
@@ -37,14 +34,6 @@ func (s treeShape) has(p treePos) bool {
 	return s.bits[i>>6]&(uint64(1)<<(i&63)) != 0
 }
 
-// updateShapeAtEdge runs the shape update vanilla gives every block on the
-// outside faces of the tree's shape and its neighbours, in the order of
-// DiscreteVoxelShape.forAllFaces (lines along Z, then Y, then X). Only the
-// updates that can change a block are modelled: soil-supported plants, mushrooms, vines,
-// hanging propagules and pale moss carpets lose or gain support, two-tall plants
-// lose orphaned halves, fences and walls adjust their arms, and leaves and water
-// only schedule ticks.
-// vanilla: StructureTemplate.updateShapeAtEdge, DiscreteVoxelShape.forAllFaces
 func (t *treeBuild) updateShapeAtEdge(shape treeShape) {
 	lo, size := shape.lo, shape.size
 	for _, ax := range [3][3]int{{0, 1, 2}, {2, 0, 1}, {1, 2, 0}} {
@@ -75,8 +64,6 @@ func dirOfAxis(axis, sign int) int {
 	return [3][2]int{{dirWest, dirEast}, {dirDown, dirUp}, {dirNorth, dirSouth}}[axis][(sign+1)/2]
 }
 
-// faceUpdate updates the shape of the block at p from direction d and of the
-// block beyond it from the opposite side.
 func (t *treeBuild) faceUpdate(p treePos, d int) {
 	n := at(p, dirDelta[d])
 	st, ns := t.state(p), t.state(n)
@@ -88,32 +75,19 @@ func (t *treeBuild) faceUpdate(p treePos, d int) {
 	}
 }
 
-// shapeUpdate is BlockState.updateShape for the blocks a tree can leave
-// unsupported, and walls beside it.
-// vanilla: VineBlock.updateShape, MangrovePropaguleBlock.updateShape, MossyCarpetBlock.updateShape, WallBlock.updateShape
 func (t *treeBuild) shapeUpdate(state uint16, p treePos, d int) uint16 {
-	// A disk can replace soil, and crops and mushrooms can lack suitable light;
-	// removing plants here changes what later patches draw from their RNG.
-	// vanilla: VegetationBlock.updateShape, SeagrassBlock.updateShape
 	if s := survivalOf[state]; (s.kind == surviveSoil || s.kind == surviveCrop || s.kind == surviveMushroom || s.kind == surviveSturdyUnless) && s.tick == 0 && s.watch&(1<<d) != 0 &&
 		!canSurvive(t.r, p[0], p[1], p[2], state) {
 		return airState
 	}
-	// A canopy's bottom face reaches the litter below it, which a path now
-	// under it no longer supports.
-	// vanilla: VegetationBlock.updateShape, LeafLitterBlock.canSurvive
 	if registry.BlockOf(state) == registry.BlockLeafLitter && !canSurvive(t.r, p[0], p[1], p[2], state) {
 		return airState
 	}
-	// Decorators can replace soil beneath existing snow; the tree's edge pass
-	// settles its snowy property after all decorators have placed their blocks.
-	// vanilla: SnowyBlock.updateShape, SnowyBlock.isSnowySetting
 	if d == dirUp && registry.StateHas(state, registry.PropSnowy) {
 		next, _ := registry.WithBool(state, registry.PropSnowy,
 			registry.BlockOf(t.state(at(p, dirDelta[dirUp]))).InTag(registry.TagIDSnow))
 		return next
 	}
-	// vanilla: DoublePlantBlock.updateShape
 	if b := registry.BlockOf(state); b.IsDoublePlant() && isDoublePlantState(b, stateIntOr(state, registry.PropAge, 0)) {
 		half := registry.StateValue(state, registry.PropHalf)
 		if half == "lower" && d == dirUp || half == "upper" && d == dirDown {
@@ -126,7 +100,6 @@ func (t *treeBuild) shapeUpdate(state uint16, p treePos, d int) uint16 {
 		}
 	}
 
-	// vanilla: FenceBlock.updateShape
 	if b := registry.BlockOf(state); b.Type() == registry.BlockTypeFence && d >= dirNorth {
 		neighbour := t.state(at(p, dirDelta[d]))
 		next, _ := registry.WithBool(state, facePropIDs[d], registry.ConnectsToFence(b, neighbour, faceProps[d]))
@@ -159,10 +132,6 @@ func (t *treeBuild) shapeUpdate(state uint16, p treePos, d int) uint16 {
 	return state
 }
 
-// vineUpdated drops the faces of a vine that nothing supports, and the vine
-// when none is left.
-// The up face tests the top face of the block above.
-// vanilla: VineBlock.getUpdatedState
 func (t *treeBuild) vineUpdated(state uint16, p treePos) uint16 {
 	above := t.state(at(p, dirDelta[dirUp]))
 	if registry.StateBool(state, registry.PropUp) {

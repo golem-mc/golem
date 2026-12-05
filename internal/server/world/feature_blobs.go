@@ -6,15 +6,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// blockBlobConfig is BlockBlobFeature's configuration.
 type blockBlobConfig struct {
 	state    uint16
 	canPlace blockPred
 }
 
-// placeBlockBlob sinks the origin to the first column the predicate accepts,
-// then stamps three drifting blobs of the state.
-// vanilla: BlockBlobFeature.place
 func (r *decorRegion) placeBlockBlob(p [3]int32, c *blockBlobConfig) bool {
 	x, y, z := p[0], p[1], p[2]
 	for y > r.minY+3 && !c.canPlace(r, [3]int32{x, y - 1, z}) {
@@ -42,16 +38,11 @@ func (r *decorRegion) placeBlockBlob(p [3]int32, c *blockBlobConfig) bool {
 	return true
 }
 
-// replaceBlobsConfig is ReplaceBlobsConfiguration: target is the state a blob
-// replaces, by block.
 type replaceBlobsConfig struct {
 	target, state uint16
 	radius        intProvider
 }
 
-// placeReplaceBlobs replaces every target block within a Manhattan ball
-// around the first one below the origin.
-// vanilla: ReplaceBlobsFeature.place
 func (r *decorRegion) placeReplaceBlobs(p [3]int32, c *replaceBlobsConfig) bool {
 	x, z := p[0], p[2]
 	y := min(max(p[1], r.minY+1), r.minY+r.height-1)
@@ -83,9 +74,6 @@ func (r *decorRegion) placeReplaceBlobs(p [3]int32, c *replaceBlobsConfig) bool 
 	return placed
 }
 
-// placeScatteredOre tries up to size tries around the origin, each placing
-// the first target that accepts the block, with the air-exposure roll.
-// vanilla: ScatteredOreFeature.place
 func (r *decorRegion) placeScatteredOre(p [3]int32, c *oreConfig) bool {
 	rng := r.rng
 	tries := rng.NextIntN(c.size + 1)
@@ -105,10 +93,6 @@ func (r *decorRegion) placeScatteredOre(p [3]int32, c *oreConfig) bool {
 	return placed
 }
 
-// placeVoidStartPlatform is the void world's spawn platform: a stone square
-// of radius 16 around (8, y+3, 8) with cobblestone at its centre, only in the
-// chunks within one of chunk (0, 0); elsewhere it succeeds and writes nothing.
-// vanilla: VoidStartPlatformFeature.place
 func (r *decorRegion) placeVoidStartPlatform(p [3]int32) bool {
 	cx, cz := p[0]>>4, p[2]>>4
 	if max(absInt32(cx), absInt32(cz)) > 1 {
@@ -152,14 +136,11 @@ func parseDelta(cfg jobj) featureFn {
 	return func(r *decorRegion, p [3]int32) bool { return r.placeDelta(p, c) }
 }
 
-// parseScatteredOre reads ScatteredOreConfiguration.
 func parseScatteredOre(cfg jobj) featureFn {
 	c := compileOreConfig(cfg, false)
 	return func(r *decorRegion, p [3]int32) bool { return r.placeScatteredOre(p, c) }
 }
 
-// featureClimate is the climate of the biome at a block, in a live region or
-// the overworld's decoration.
 func featureClimate(r *decorRegion, x, y, z int32) registry.BiomeClimate {
 	switch src := r.src.(type) {
 	case *liveTerrain:

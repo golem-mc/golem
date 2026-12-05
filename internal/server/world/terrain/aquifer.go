@@ -7,21 +7,16 @@ import (
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 )
 
-// Fluid is the fluid of a fluid status. vanilla: Aquifer.FluidStatus.fluidType
 type Fluid uint8
 
-// The fluids an aquifer places.
 const (
 	FluidAir Fluid = iota
 	FluidWater
 	FluidLava
 )
 
-// Substance is what the aquifer decides for a block: the chunk's default
-// block (vanilla's null), or air or a fluid.
 type Substance uint8
 
-// The substances. SubstanceDefault is the settings' default block.
 const (
 	SubstanceDefault Substance = iota
 	SubstanceAir
@@ -31,14 +26,11 @@ const (
 
 func substanceOf(f Fluid) Substance { return Substance(f) + SubstanceAir }
 
-// FluidStatus is a fluid and the level below which it fills.
-// vanilla: Aquifer.FluidStatus
 type FluidStatus struct {
 	Level int32
 	Fluid Fluid
 }
 
-// at is the fluid of the block at y. vanilla: Aquifer.FluidStatus.at
 func (s FluidStatus) at(y int32) Fluid {
 	if y < s.Level {
 		return s.Fluid
@@ -46,11 +38,8 @@ func (s FluidStatus) at(y int32) Fluid {
 	return FluidAir
 }
 
-// FluidPicker is the fluid that fills open blocks where no aquifer decides.
-// vanilla: Aquifer.FluidPicker
 type FluidPicker func(x, y, z int32) FluidStatus
 
-// NewFluidPicker is vanilla: NoiseBasedChunkGenerator.createFluidPicker.
 func NewFluidPicker(seaLevel int32, defaultFluid Fluid) FluidPicker {
 	lava := FluidStatus{-54, FluidLava}
 	sea := FluidStatus{seaLevel, defaultFluid}
@@ -62,16 +51,11 @@ func NewFluidPicker(seaLevel int32, defaultFluid Fluid) FluidPicker {
 	}
 }
 
-// Aquifer decides, for one chunk, which fluid fills an open block and where
-// the barrier between two fluids stays solid. It belongs to its chunk's
-// goroutine. vanilla: Aquifer, Aquifer.NoiseBasedAquifer
 type Aquifer struct {
-	ctx    *Context
-	global FluidPicker
-	// cfg is nil for a disabled aquifer. vanilla: Aquifer.createDisabled
-	cfg    *AquiferConfig
-	random levelgen.PositionalRandomFactory
-	// siteRandom is reseeded per grid location by cacheNeighbors; nil until the first miss.
+	ctx                          *Context
+	global                       FluidPicker
+	cfg                          *AquiferConfig
+	random                       levelgen.PositionalRandomFactory
 	siteRandom                   levelgen.RandomSource
 	shouldSchedule               bool
 	skipSamplingAboveY           int32
@@ -80,7 +64,7 @@ type Aquifer struct {
 	buffers                      *aquiferBuffers
 	minSurfaceQX, minSurfaceQZ   int32
 	surfaceWidth, surfaceDepth   int32
-	surfaceCache                 map[int64]int32 // Samples outside the precomputed rectangle.
+	surfaceCache                 map[int64]int32
 	neighbors                    aquiferNeighbors
 }
 
@@ -91,7 +75,6 @@ type aquiferBuffers struct {
 	surfaceLevels []int32
 }
 
-// aquiferPools use the same column and chunk size classes as scratchPools.
 var aquiferPools [2]sync.Pool
 
 func resizeAquiferBuffer[T any](buf []T, size int) []T {
@@ -113,11 +96,8 @@ const (
 	surfaceAdjustDelta = 8
 )
 
-// flowingSimilarity is vanilla: NoiseBasedAquifer.FLOWING_UPDATE_SIMULARITY.
 var flowingSimilarity = aquiferSimilarity(10*10, 12*12)
 
-// surfaceSamplingOffsets are the chunk offsets whose preliminary surface bounds
-// an aquifer's fluid level. vanilla: NoiseBasedAquifer.SURFACE_SAMPLING_OFFSETS_IN_CHUNKS
 var surfaceSamplingOffsets = [13][2]int32{{0, 0}, {-2, -1}, {-1, -1}, {0, -1}, {1, -1}, {-3, 0}, {-2, 0}, {-1, 0}, {1, 0}, {-2, 1}, {-1, 1}, {0, 1}, {1, 1}}
 
 func gridXZ(b int32) int32          { return b >> 4 }
@@ -125,7 +105,6 @@ func fromGridXZ(g, off int32) int32 { return g<<4 + off }
 func gridY(b int32) int32           { return floorDivI(b, 12) }
 func fromGridY(g, off int32) int32  { return g*12 + off }
 
-// packBlockPos is vanilla: BlockPos.asLong.
 func packBlockPos(x, y, z int32) int64 {
 	return int64(x&0x3FFFFFF)<<38 | int64(z&0x3FFFFFF)<<12 | int64(y&0xFFF)
 }
@@ -134,11 +113,8 @@ func unpackX(p int64) int32 { return int32(p >> 38) }
 func unpackY(p int64) int32 { return int32(p << 52 >> 52) }
 func unpackZ(p int64) int32 { return int32(p << 26 >> 38) }
 
-// NewDisabledAquifer is vanilla: Aquifer.createDisabled.
 func NewDisabledAquifer(global FluidPicker) *Aquifer { return &Aquifer{global: global} }
 
-// NewAquifer is vanilla: Aquifer.Config.create. It samples the surface level
-// over the volume through ctx, as the constructor does.
 func NewAquifer(ctx *Context, cfg *AquiferConfig, random levelgen.PositionalRandomFactory, v Volume, global FluidPicker) *Aquifer {
 	a := &Aquifer{ctx: ctx, global: global, cfg: cfg, random: random}
 	a.minGridX = gridXZ(v.MinX + aquiferSampleX)
@@ -158,7 +134,6 @@ func NewAquifer(ctx *Context, cfg *AquiferConfig, random levelgen.PositionalRand
 	buffers.status = resizeAquiferBuffer(buffers.status, total)
 	buffers.haveStatus = resizeAquiferBuffer(buffers.haveStatus, total)
 	buffers.location = resizeAquiferBuffer(buffers.location, total)
-	// Status values are only read after their validity bit is set.
 	clear(buffers.haveStatus)
 	for i := range buffers.location {
 		buffers.location[i] = noLocation
@@ -178,10 +153,8 @@ func (a *Aquifer) recycle() {
 	}
 }
 
-// chunkPosKey is vanilla: ChunkPos.pack.
 func chunkPosKey(x, z int32) int64 { return int64(uint32(x)) | int64(uint32(z))<<32 }
 
-// surfaceLevel is vanilla: NoiseBasedAquifer.surfaceLevel.
 func (a *Aquifer) surfaceLevel(blockX, blockZ int32) int32 {
 	qx, qz := blockX>>2, blockZ>>2
 	x, z := qx-a.minSurfaceQX, qz-a.minSurfaceQZ
@@ -201,7 +174,6 @@ func (a *Aquifer) surfaceLevel(blockX, blockZ int32) int32 {
 	return v
 }
 
-// maxSurfaceLevel is vanilla: NoiseBasedAquifer.maxSurfaceLevel.
 func (a *Aquifer) maxSurfaceLevel(minBlockX, minBlockZ, maxBlockX, maxBlockZ int32) int32 {
 	minQX, maxQX := minBlockX>>2, maxBlockX>>2
 	minQZ, maxQZ := minBlockZ>>2, maxBlockZ>>2
@@ -230,12 +202,10 @@ func (a *Aquifer) index(gx, gy, gz int32) int32 {
 	return ((gy-a.minGridY)*a.gridSizeZ+(gz-a.minGridZ))*a.gridSizeX + (gx - a.minGridX)
 }
 
-// ShouldScheduleFluidUpdate is vanilla: Aquifer.shouldScheduleFluidUpdate.
 func (a *Aquifer) ShouldScheduleFluidUpdate() bool { return a.shouldSchedule }
 
 func aquiferSimilarity(d1, d2 int32) float64 { return 1.0 - float64(d2-d1)/25.0 }
 
-// ComputeSubstance is vanilla: Aquifer.computeSubstance.
 func (a *Aquifer) ComputeSubstance(x, y, z int32, density float64) Substance {
 	if a.cfg == nil {
 		if density > 0.0 {
@@ -266,7 +236,6 @@ func (a *Aquifer) ComputeSubstance(x, y, z int32, density float64) Substance {
 	for i, horizontal := range n.distanceXZ {
 		dy := n.y[i] - y
 		nd := horizontal + dy*dy
-		// Equal distances prefer the later cell in vanilla's x/y/z visit order.
 		switch {
 		case d1 >= nd:
 			c4, c3, c2, c1 = c3, c2, c1, i
@@ -303,8 +272,6 @@ func (a *Aquifer) ComputeSubstance(x, y, z int32, density float64) Substance {
 	}
 	sim13 := aquiferSimilarity(d1, d3)
 	sim23 := aquiferSimilarity(d2, d3)
-	// s3 is read only when a similarity needs it; the lookup is memoized, so
-	// deferring it cannot change the result.
 	var s3 FluidStatus
 	if sim13 > 0.0 || sim23 > 0.0 || s1 == s2 && (sim13 >= flowingSimilarity || sim23 >= flowingSimilarity) {
 		s3 = a.neighborStatus(c3)
@@ -333,7 +300,6 @@ func (a *Aquifer) ComputeSubstance(x, y, z int32, density float64) Substance {
 	return actual
 }
 
-// pressure is vanilla: NoiseBasedAquifer.calculatePressure.
 func (a *Aquifer) pressure(x, y, z int32, barrierValue *float64, s1, s2 FluidStatus) float64 {
 	t1, t2 := s1.at(y), s2.at(y)
 	if t1 == FluidLava && t2 == FluidWater || t1 == FluidWater && t2 == FluidLava {
@@ -376,9 +342,6 @@ func (a *Aquifer) pressure(x, y, z int32, barrierValue *float64, s1, s2 FluidSta
 	return 2.0 * (noiseValue + gradient)
 }
 
-// aquiferNeighbors keeps the twelve cells in vanilla's x/y/z visit order.
-// Horizontal distances remain valid within a column and vertical grid anchor.
-// Status pointers are filled lazily so sampling order stays unchanged.
 type aquiferNeighbors struct {
 	x, z, anchorY int32
 	valid         bool
@@ -442,7 +405,6 @@ func (a *Aquifer) neighborStatus(i int) FluidStatus {
 
 func (a *Aquifer) adjustSurfaceLevel(level int32) int32 { return level + surfaceAdjustDelta }
 
-// computeFluid is vanilla: NoiseBasedAquifer.computeFluid.
 func (a *Aquifer) computeFluid(x, y, z int32) FluidStatus {
 	global := a.global(x, y, z)
 	lowest := int32(math.MaxInt32)
@@ -476,7 +438,6 @@ func (a *Aquifer) computeFluid(x, y, z int32) FluidStatus {
 	return FluidStatus{level, a.computeFluidType(x, y, z, global, level)}
 }
 
-// clampedMapD is vanilla: Mth.clampedMap(double, ...).
 func clampedMapD(v, fromMin, fromMax, toMin, toMax float64) float64 {
 	f := (v - fromMin) / (fromMax - fromMin)
 	if f < 0.0 {
@@ -488,13 +449,11 @@ func clampedMapD(v, fromMin, fromMax, toMin, toMax float64) float64 {
 	return toMin + float64(f*(toMax-toMin))
 }
 
-// mapD is vanilla: Mth.map(double, ...).
 func mapD(v, fromMin, fromMax, toMin, toMax float64) float64 {
 	f := (v - fromMin) / (fromMax - fromMin)
 	return toMin + float64(f*(toMax-toMin))
 }
 
-// computeSurfaceLevel is vanilla: NoiseBasedAquifer.computeSurfaceLevel.
 func (a *Aquifer) computeSurfaceLevel(x, y, z int32, global FluidStatus, lowestSurface int32, centerUnderGlobal bool) int32 {
 	var partially, fully float64
 	if float64(a.cfg.Exclusion.Sample(a.ctx, x, y, z)) > 0.0 {
@@ -521,7 +480,6 @@ func (a *Aquifer) computeSurfaceLevel(x, y, z int32, global FluidStatus, lowestS
 	return wayBelowMinY
 }
 
-// randomizedFluidSurfaceLevel is vanilla: NoiseBasedAquifer.computeRandomizedFluidSurfaceLevel.
 func (a *Aquifer) randomizedFluidSurfaceLevel(x, y, z, lowestSurface int32) int32 {
 	cellX := floorDivI(x, 16)
 	cellY := floorDivI(y, 40)
@@ -532,7 +490,6 @@ func (a *Aquifer) randomizedFluidSurfaceLevel(x, y, z, lowestSurface int32) int3
 	return min(lowestSurface, middleY+quantized)
 }
 
-// computeFluidType is vanilla: NoiseBasedAquifer.computeFluidType.
 func (a *Aquifer) computeFluidType(x, y, z int32, global FluidStatus, level int32) Fluid {
 	fluid := global.Fluid
 	if level <= -10 && level != wayBelowMinY && global.Fluid != FluidLava {

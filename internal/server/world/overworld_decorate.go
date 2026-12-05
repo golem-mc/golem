@@ -10,11 +10,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// maskCacheSize bounds the per-chunk biome sets kept for decoration.
 const maskCacheSize = 8192
 
-// overworldPlaced is a placed feature: its placement modifiers, ending in the
-// biome filter, and the feature they feed.
 type overworldPlaced struct {
 	feature terrain.OverworldFeature
 	mods    []placementMod
@@ -37,17 +34,11 @@ func (g *OverworldGenerator) isAir(state uint16) bool {
 	return overworldAirBlocks[registry.BlockOf(state)]
 }
 
-// biomeIndex is the biome a feature's filter reads at a block: the zoomed
-// quart's stored biome cell. Resampling skips the chunk fill's search history.
-// vanilla: BiomeManager.getBiome, LevelReader.getNoiseBiome
 func (g *OverworldGenerator) biomeIndex(r *decorRegion, x, y, z int32) uint {
 	qx, qy, qz := levelgen.ZoomedQuart(g.zoomSeed, x, y, z)
 	return uint(r.biomeCells.cell(qx, qy, qz))
 }
 
-// biomeMask is the set of biomes in a chunk's cells.
-// Generate stores its own chunk's mask, so only neighbours are computed here.
-// vanilla: ChunkAccess.collectBiomesInPalette
 func (g *OverworldGenerator) biomeMask(cx, cz int32) uint64 {
 	pos := ChunkPos{X: cx, Z: cz}
 	g.masksMu.Lock()
@@ -63,7 +54,6 @@ func (g *OverworldGenerator) biomeMask(cx, cz int32) uint64 {
 	return m
 }
 
-// storeMask caches a chunk's biome set; called under masksMu.
 func (g *OverworldGenerator) storeMask(pos ChunkPos, m uint64) {
 	if len(g.masks) >= maskCacheSize {
 		clear(g.masks)
@@ -71,17 +61,12 @@ func (g *OverworldGenerator) storeMask(pos ChunkPos, m uint64) {
 	g.masks[pos] = m
 }
 
-// decorateOverworld decorates the not-yet-decorated chunks around c, then
-// writes what landed in c.
 func (g *OverworldGenerator) decorateOverworld(c *Chunk) {
 	r := newDecorRegion(g, c, worldMinY, worldHeight)
 	r.biomeCells = &cellReader{g: g}
 	r.decorateAround(r.decorateOverworld, r.finishOverworld)
 }
 
-// DecorateInOrder runs each chunk's features once in seq order, without
-// finishing chunks, so later Generate calls can consume the recorded results.
-// vanilla: ChunkStatusTasks.generateFeatures, ChunkGenerator.applyBiomeDecoration
 func (g *OverworldGenerator) DecorateInOrder(seq []ChunkPos) {
 	for _, pos := range seq {
 		c := newChunk(pos.X, pos.Z)
@@ -94,9 +79,6 @@ func (g *OverworldGenerator) DecorateInOrder(seq []ChunkPos) {
 	}
 }
 
-// PrimeLightSources captures the columns before INITIALIZE_LIGHT waits on the
-// light engine. Writes while that future is pending do not update the sources.
-// vanilla: ChunkStatusTasks.initializeLight, ProtoChunk.setBlockState
 func (g *OverworldGenerator) PrimeLightSources(pos ChunkPos) {
 	g.claimAll()
 	defer g.releaseAll()
@@ -120,13 +102,8 @@ func (g *OverworldGenerator) PrimeLightSources(pos ChunkPos) {
 	g.lightReplay[pos] = decorLight{sources: sources}
 }
 
-// ReplayedSkyLight is the sky light vanilla's engine computes at a cell from
-// the replayed column floors over the blocks get returns: 15 at or above the
-// floor, else the best level spread from a floor within 14 steps. It must not
-// run concurrently with decoration or light replay.
-// vanilla: ChunkSkyLightSources, SkyLightEngine
 func (g *OverworldGenerator) ReplayedSkyLight(get func(x, y, z int32) uint16, x, y, z int32) uint8 {
-	const reach = 14 // a source of 15 loses at least one a step
+	const reach = 14
 	floors := map[[2]int32]int32{}
 	isSource := func(cx, cy, cz int32) bool {
 		key := [2]int32{cx, cz}
@@ -180,9 +157,6 @@ func (g *OverworldGenerator) ReplayedSkyLight(get func(x, y, z int32) uint16, x,
 	return levels[cell{x, y, z}]
 }
 
-// ReplayLight publishes a completed light-engine update, including pending
-// section-status writes. Callbacks run after swapSectionMap.
-// vanilla: ThreadedLevelLightEngine.runUpdate
 func (g *OverworldGenerator) ReplayLight(pos ChunkPos, lit bool) {
 	g.claimAll()
 	defer g.releaseAll()
@@ -204,12 +178,9 @@ func (g *OverworldGenerator) ReplayLight(pos ChunkPos, lit bool) {
 	clear(g.lightDirty)
 }
 
-// finishOverworld copies the chunk's proto into it and hands it generated ticks.
 func (r *decorRegion) finishOverworld(own *decorProto) {
 	c := r.center
 	r.reconnectShapes(own)
-	// Aquifer marks are the only entries so far; vanilla's post-processing re-shapes them.
-	// vanilla: LevelChunk.postProcessGeneration, NoiseBasedChunkGenerator.doFill
 	for _, k := range c.pendingGenerated {
 		x, y, z := c.x*16+k[0], k[1], c.z*16+k[2]
 		if registry.BlockOf(r.get(x, y, z)).InTag(registry.TagIDSpeleothems) {
@@ -248,9 +219,6 @@ func (r *decorRegion) finishOverworld(own *decorProto) {
 	c.promoteDummies(dummies)
 }
 
-// hiveEntry is the carried beehive compound for a decorated bee nest at
-// (x, y, z); packed holds its bees as protoEntity.lootSeed does.
-// vanilla: BeehiveDecorator, BeehiveBlockEntity.storeBee, BlockEntity.saveWithoutMetadata
 func hiveEntry(x, y, z int32, packed int64) nbt.Compound {
 	bees := make([]nbt.Tag, packed>>30)
 	for i := range bees {
@@ -268,17 +236,11 @@ func hiveEntry(x, y, z int32, packed int64) nbt.Compound {
 	}
 }
 
-// decorateOverworld runs chunk (nx, nz)'s structures and placed features in
-// step and index order, a step's structures first. A feature runs when a biome carrying it is among the surrounding
-// chunks; each placement is then filtered on its own position's biome.
-// vanilla: ChunkGenerator.applyBiomeDecoration
 func (r *decorRegion) decorateOverworld(nx, nz int32) {
 	g := r.src.(*OverworldGenerator)
 	r.nx, r.nz = nx, nz
 	r.region = nil
 	r.worldSeed = g.seed
-	// vanilla: ChunkGenerator.applyBiomeDecoration creates a fresh stream per
-	// chunk; setSeed alone retains WorldgenRandom's cached Gaussian.
 	r.rng = levelgen.NewWorldgenRandom(0)
 	var possible uint64
 	for dx := int32(-1); dx <= 1; dx++ {
@@ -307,9 +269,6 @@ func (r *decorRegion) decorateOverworld(nx, nz int32) {
 	}
 }
 
-// initOverworldFeatures builds the placed features that are ported, in
-// terrain.OverworldFeatures order; a feature without an entry here is not
-// placed, though its slot still counts in the order.
 func (g *OverworldGenerator) initOverworldFeatures() {
 	g.placed = g.placed[:0]
 	features := g.overworldFeatures()
@@ -330,8 +289,6 @@ func (g *OverworldGenerator) initOverworldFeatures() {
 		return func(r *decorRegion, p [3]int32) { r.placeSpring(fluid, p, valid, true, 4, 1) }
 	}
 	lavaHeight := heightVeryBiasedMod(worldMinY, top-8, 8)
-	// def is a feature's placement modifiers short of the biome filter, and
-	// what they feed.
 	type def struct {
 		mods  []placementMod
 		place func(*decorRegion, [3]int32)
@@ -382,10 +339,6 @@ func (g *OverworldGenerator) initOverworldFeatures() {
 	}
 }
 
-// overworldFeatures is terrain.OverworldFeatures as the biome source orders
-// them: a single-biome world's are plains' own, indexed within each step among
-// those alone, which reseeds every feature after one plains lacks.
-// vanilla: ChunkGenerator.featuresPerStep, FeatureSorter.buildFeaturesPerStep
 func (g *OverworldGenerator) overworldFeatures() []terrain.OverworldFeature {
 	if g.preset != presetSingleBiome {
 		return terrain.OverworldFeatures
@@ -403,10 +356,6 @@ func (g *OverworldGenerator) overworldFeatures() []terrain.OverworldFeature {
 	return out
 }
 
-// cartTag is the compound of a chest minecart a mineshaft stood at
-// (x, y, z). The UUID is derived from the cart's place; vanilla draws a random
-// one.
-// vanilla: MineshaftPieces.MineShaftCorridor.createChest
 func cartTag(seed int64, x, y, z int32, cart nbt.Compound) nbt.Compound {
 	tag := nbt.Copy(cart).(nbt.Compound)
 	tag["UUID"] = nbt.UUIDToIntArray(uuid.NewSHA1(uuid.NameSpaceOID, fmt.Appendf(nil, "mineshaft_cart/%d/%d/%d/%d", seed, x, y, z)))

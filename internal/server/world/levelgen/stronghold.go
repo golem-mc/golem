@@ -1,20 +1,12 @@
 package levelgen
 
-// The stronghold's piece tree, grown from its start staircase.
-// vanilla: StrongholdStructure, StrongholdPieces
-
 const (
 	strongholdMaxDepth = 50
-	// strongholdReach is how far, in blocks, a piece's foot may lie from the
-	// start piece along either axis.
-	strongholdReach = 112
-	// strongholdLowestY is the lowest y a piece's box may start at.
-	strongholdLowestY = 10
-	strongholdStartY  = 64
-	// strongholdBelowSea is how far under the sea level the tree's top is kept.
+	strongholdReach    = 112
+	strongholdLowestY  = 10
+	strongholdStartY   = 64
 	strongholdBelowSea = 10
-	// strongholdNoKind marks no imposed kind.
-	strongholdNoKind = shFiller
+	strongholdNoKind   = shFiller
 )
 
 type shKind uint8
@@ -43,8 +35,6 @@ var shIDs = [...]string{
 	shFiller: "minecraft:shfc",
 }
 
-// shBoxes holds, per kind, the offset and the size of the box a piece takes
-// at its foot.
 var shBoxes = [...]pieceShape{
 	shStraight:           {-1, -1, 0, 5, 5, 7},
 	shPrisonHall:         {-1, -1, 0, 9, 5, 11},
@@ -59,7 +49,6 @@ var shBoxes = [...]pieceShape{
 	shPortalRoom:         {-4, -1, 0, 11, 8, 16},
 }
 
-// shDoor is vanilla: StrongholdPiece.SmallDoorType.
 type shDoor uint8
 
 const (
@@ -71,31 +60,22 @@ const (
 
 var shDoorNames = [...]string{"OPENING", "WOOD_DOOR", "GRATES", "IRON_DOOR"}
 
-// strongholdPiece is one piece of a stronghold; the flags and counts it keeps
-// depend on its kind. vanilla: StrongholdPieces.StrongholdPiece
 type strongholdPiece struct {
-	kind     shKind
-	bb       BoundingBox
-	dir      fdir
-	genDepth int
-	door     shDoor
-	// left, right (straight), leftLow, leftHigh, rightLow, rightHigh (five
-	// crossing), tall (library).
-	flags [4]bool
-	// roomType is the room crossing's layout; steps the filler's length.
+	kind            shKind
+	bb              BoundingBox
+	dir             fdir
+	genDepth        int
+	door            shDoor
+	flags           [4]bool
 	roomType, steps int
 }
 
-// StrongholdTag is one saved field of a piece beyond its id, box, orientation,
-// depth and entry door; Byte tells a byte from an int.
 type StrongholdTag struct {
 	Name  string
 	Value int
 	Byte  bool
 }
 
-// StrongholdPieceSave is a piece as a chunk saves it.
-// vanilla: StructurePiece.createTag
 type StrongholdPieceSave struct {
 	ID          string
 	BB          BoundingBox
@@ -140,27 +120,21 @@ func (p *strongholdPiece) save() StrongholdPieceSave {
 	return s
 }
 
-// shWeight is one entry of the piece table. vanilla: StrongholdPieces.PieceWeight
 type shWeight struct {
 	kind              shKind
 	weight, maxPlaced int
 	placed            int
-	// minDepth is the depth a piece must be deeper than.
-	minDepth int
+	minDepth          int
 }
 
 func (w *shWeight) valid() bool { return w.maxPlaced == 0 || w.placed < w.maxPlaced }
 
 func (w *shWeight) doPlace(depth int) bool { return w.valid() && depth > w.minDepth }
 
-// strongholdTree is the state of one growth of the tree; vanilla keeps it in
-// static fields. vanilla: StrongholdPieces.resetPieces
 type strongholdTree struct {
-	rng     *LegacyRandomSource
-	weights []*shWeight
-	// imposed is the kind the next piece is forced to, or strongholdNoKind.
-	imposed shKind
-	// previous is the weight picked last, which the next pick may not repeat.
+	rng      *LegacyRandomSource
+	weights  []*shWeight
+	imposed  shKind
 	previous *shWeight
 	pieces   []*strongholdPiece
 	pending  []*strongholdPiece
@@ -184,7 +158,6 @@ func (t *strongholdTree) collision(box BoundingBox) *strongholdPiece {
 	return p
 }
 
-// randomDoor is vanilla: StrongholdPiece.randomSmallDoor.
 func (t *strongholdTree) randomDoor() shDoor {
 	switch t.rng.NextIntN(5) {
 	case 2:
@@ -197,8 +170,6 @@ func (t *strongholdTree) randomDoor() shDoor {
 	return shOpening
 }
 
-// create is each piece's createPiece: the piece at a foot, or nil when its box
-// is too low or collides.
 func (t *strongholdTree) create(kind shKind, footX, footY, footZ int, d fdir, depth int) *strongholdPiece {
 	s := shBoxes[kind]
 	box := orientBox(footX, footY, footZ, s.offX, s.offY, s.offZ, s.width, s.height, s.depth, d)
@@ -231,7 +202,6 @@ func (t *strongholdTree) create(kind shKind, footX, footY, footZ int, d fdir, de
 	return p
 }
 
-// fromSmallDoor is vanilla: StrongholdPieces.generatePieceFromSmallDoor.
 func (t *strongholdTree) fromSmallDoor(footX, footY, footZ int, d fdir, depth int) *strongholdPiece {
 	total := 0
 	hasAny := false
@@ -283,7 +253,6 @@ attempts:
 	return nil
 }
 
-// fillerBox is vanilla: FillerCorridor.findPieceBox.
 func (t *strongholdTree) fillerBox(footX, footY, footZ int, d fdir) (BoundingBox, bool) {
 	box := orientBox(footX, footY, footZ, -1, -1, 0, 5, 5, 4, d)
 	hit := t.collision(box)
@@ -298,7 +267,6 @@ func (t *strongholdTree) fillerBox(footX, footY, footZ int, d fdir) (BoundingBox
 	return BoundingBox{}, false
 }
 
-// add is vanilla: StrongholdPieces.generateAndAddPiece.
 func (t *strongholdTree) add(footX, footY, footZ int, d fdir, depth int) {
 	if depth > strongholdMaxDepth {
 		return
@@ -317,7 +285,6 @@ func (t *strongholdTree) child(p *strongholdPiece, side childSide, yOff, off int
 	t.add(x, y, z, d, p.genDepth)
 }
 
-// addChildren is each piece's addChildren.
 func (t *strongholdTree) addChildren(p *strongholdPiece) {
 	northEast := p.dir == dN || p.dir == dE
 	switch p.kind {
@@ -345,7 +312,6 @@ func (t *strongholdTree) addChildren(p *strongholdPiece) {
 		t.child(p, sideLeft, 1, 4)
 		t.child(p, sideRight, 1, 4)
 	case shFiveCrossing:
-		// vanilla swaps the two offsets for west and north.
 		zA, zB := 3, 5
 		if p.dir == dW || p.dir == dN {
 			zA, zB = 8-zA, 8-zB
@@ -368,10 +334,6 @@ func (t *strongholdTree) addChildren(p *strongholdPiece) {
 	}
 }
 
-// NewStrongholdPieces grows the stronghold that starts in a chunk, retrying
-// with the seed plus the try until a portal room fits, and moves it below the
-// generator's sea level and above its minimum Y.
-// vanilla: StrongholdStructure.generatePieces
 func NewStrongholdPieces(seed int64, chunkX, chunkZ int32, seaLevel, minY int) []StrongholdPieceSave {
 	rng := NewLegacyRandom(0)
 	for tries := int64(0); ; tries++ {
@@ -379,8 +341,6 @@ func NewStrongholdPieces(seed int64, chunkX, chunkZ int32, seaLevel, minY int) [
 		t := newStrongholdTree(rng)
 		start := &strongholdPiece{kind: shStart, dir: fdir(rng.NextIntN(4)), door: shOpening}
 		x, z := int(chunkX)*16+2, int(chunkZ)*16+2
-		// 5 by 11 by 5, so the same whichever way it faces.
-		// vanilla: StructurePiece.makeBoundingBox
 		start.bb = BoundingBox{x, strongholdStartY, z, x + 4, strongholdStartY + 10, z + 4}
 		t.start = start
 		t.pieces = append(t.pieces, start)
@@ -402,7 +362,6 @@ func NewStrongholdPieces(seed int64, chunkX, chunkZ int32, seaLevel, minY int) [
 	}
 }
 
-// moveBelowSeaLevel is vanilla: StructurePiecesBuilder.moveBelowSeaLevel.
 func (t *strongholdTree) moveBelowSeaLevel(seaLevel, minY int) {
 	box := unionOf(t.pieces, func(p *strongholdPiece) BoundingBox { return p.bb })
 	maxY := seaLevel - strongholdBelowSea

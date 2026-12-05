@@ -12,15 +12,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// KindStructureBlock is the block entity id of the structure block, which
-// the world carries as a raw compound.
 const KindStructureBlock = "minecraft:structure_block"
 
-// StructureMode is a structure block's mode, vanilla's StructureMode ordinals.
-// vanilla: StructureMode
 type StructureMode int
 
-// The modes, in wire order.
 const (
 	StructureSave StructureMode = iota
 	StructureLoad
@@ -28,13 +23,8 @@ const (
 	StructureData
 )
 
-// MaxStructureAxis bounds each axis of a structure block's offset and size.
-// vanilla: StructureBlockEntity.MAX_OFFSET_PER_AXIS, MAX_SIZE_PER_AXIS
 const MaxStructureAxis = 48
 
-// structureScanRadius is how far from a save block detectSize looks for
-// corner blocks on x and z.
-// vanilla: StructureBlockEntity.detectSize
 const structureScanRadius = 80
 
 var (
@@ -43,7 +33,6 @@ var (
 	mirrorLegacy       = [...]string{"NONE", "LEFT_RIGHT", "FRONT_BACK"}
 )
 
-// StateName is the value of the block state's mode property.
 func (m StructureMode) StateName() string {
 	return strings.ToLower(structureModeNames[m])
 }
@@ -58,8 +47,6 @@ func structureModeOfState(state uint16) StructureMode {
 	return StructureLoad
 }
 
-// StructureBlock is the data of a structure block entity.
-// vanilla: StructureBlockEntity
 type StructureBlock struct {
 	Name                      string
 	Author, Metadata          string
@@ -73,8 +60,6 @@ type StructureBlock struct {
 	Seed                      int64
 }
 
-// NewStructureBlock is a fresh entity of a block in the given mode.
-// vanilla: StructureBlockEntity.<init>
 func NewStructureBlock(mode StructureMode) StructureBlock {
 	return StructureBlock{Pos: [3]int32{0, 1, 0}, Mode: mode, IgnoreEntities: true, ShowBox: true, Integrity: 1}
 }
@@ -90,9 +75,6 @@ func legacyIndex(names []string, tag nbt.Tag, def int) int {
 	return def
 }
 
-// ParseStructureBlock reads a structure block entity compound, clamping the
-// offset and size as the game does and defaulting a missing mode to DATA.
-// vanilla: StructureBlockEntity.loadAdditional
 func ParseStructureBlock(c nbt.Compound) StructureBlock {
 	s := NewStructureBlock(StructureData)
 	str := func(k string) string { v, _ := nbt.Get[nbt.String](c, k); return string(v) }
@@ -102,8 +84,6 @@ func ParseStructureBlock(c nbt.Compound) StructureBlock {
 		}
 		return def
 	}
-	// A name that is no identifier reads as none.
-	// vanilla: StructureBlockEntity.setStructureName
 	s.Name, _ = ParseStructureName(str("name"))
 	s.Author, s.Metadata = str("author"), str("metadata")
 	for i, k := range [3]string{"X", "Y", "Z"} {
@@ -131,15 +111,12 @@ func ParseStructureBlock(c nbt.Compound) StructureBlock {
 	return s
 }
 
-// Compound is the entity's saved form, without the id and position.
 func (s StructureBlock) Compound() nbt.Compound {
 	c := nbt.Compound{}
 	s.save(func(k string, v nbt.Tag) { c[k] = v })
 	return c
 }
 
-// save sets the entity's fields in the order saveAdditional writes them.
-// vanilla: StructureBlockEntity.saveAdditional
 func (s StructureBlock) save(set func(string, nbt.Tag)) {
 	b := func(v bool) nbt.Byte {
 		if v {
@@ -168,9 +145,6 @@ func (s StructureBlock) save(set func(string, nbt.Tag)) {
 	set("seed", nbt.Long(s.Seed))
 }
 
-// ParseStructureName returns the qualified template id of a structure block
-// name; ok is false for an empty name or one that is no identifier.
-// vanilla: Identifier.tryParse
 func ParseStructureName(name string) (string, bool) {
 	if name == "" {
 		return "", false
@@ -197,20 +171,13 @@ func ParseStructureName(name string) (string, bool) {
 	return ns + ":" + path, true
 }
 
-// CornerBox is the box the corner blocks of a save block enclose.
 type CornerBox struct{ Min, Max [3]int32 }
 
-// DetectSize finds the offset and size a save block at pos takes from the
-// corner blocks of its name. corners are the positions of CORNER blocks
-// sharing the name inside the scan box. ok is false when the box is not more
-// than one block across on every axis.
-// vanilla: StructureBlockEntity.detectSize, calculateEnclosingBoundingBox
 func DetectSize(pos [3]int32, corners [][3]int32) (offset, size [3]int32, ok bool) {
 	if len(corners) == 0 {
 		return offset, size, false
 	}
 	box := CornerBox{corners[0], corners[0]}
-	// A single corner encloses the save block too.
 	enclose := corners[1:]
 	if len(corners) == 1 {
 		enclose = [][3]int32{pos}
@@ -230,21 +197,16 @@ func DetectSize(pos [3]int32, corners [][3]int32) (offset, size [3]int32, ok boo
 	return offset, size, true
 }
 
-// StructureScanBox is the cube detectSize looks for corner blocks in, given
-// the world's block height range.
 func StructureScanBox(pos [3]int32, minY, maxY int32) (lo, hi [3]int32) {
 	return [3]int32{pos[0] - structureScanRadius, minY, pos[2] - structureScanRadius},
 		[3]int32{pos[0] + structureScanRadius, maxY, pos[2] + structureScanRadius}
 }
 
-// CarriedAt is a carried block entity compound and where it stands.
 type CarriedAt struct {
 	Pos [3]int32
 	Tag nbt.Compound
 }
 
-// TickingCarriedOfKind lists the carried block entities of one id in the
-// ticking chunks.
 func (w *World) TickingCarriedOfKind(kind string) []CarriedAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -255,7 +217,6 @@ func (w *World) TickingCarriedOfKind(kind string) []CarriedAt {
 	return out
 }
 
-// forTickingCarriedOfKind visits existing list slots while the caller holds w.mu.
 func (w *World) forTickingCarriedOfKind(kind string, visit func(*loadedChunk, int, CarriedAt)) {
 	for pos := range w.tickingChunks {
 		loaded := w.chunks[pos]
@@ -274,8 +235,6 @@ func (w *World) forTickingCarriedOfKind(kind string, visit func(*loadedChunk, in
 	}
 }
 
-// CarriedOfKind lists the carried block entities of one id inside the box,
-// over the loaded chunks only.
 func (w *World) CarriedOfKind(kind string, lo, hi [3]int32) []CarriedAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -305,10 +264,6 @@ func (w *World) CarriedOfKind(kind string, lo, hi [3]int32) []CarriedAt {
 	return out
 }
 
-// CaptureTemplate reads the box of size from origin into a template. read
-// answers the state and the block entity compound of a cell; blocks whose
-// state is in skip (structure voids) are left out.
-// vanilla: StructureTemplate.fillFromWorld
 func CaptureTemplate(origin, size [3]int32, read func(x, y, z int32) (uint16, nbt.Compound), skip func(uint16) bool) *Template {
 	t := &Template{Author: "?"}
 	if size[0] < 1 || size[1] < 1 || size[2] < 1 {
@@ -336,13 +291,10 @@ func CaptureTemplate(origin, size [3]int32, read func(x, y, z int32) (uint16, nb
 			}
 		}
 	}
-	// The scan is already by y, x, z, so each list is in placement order.
 	t.Palettes = [][]TemplateBlock{slices.Concat(full, other, entities)}
 	return t
 }
 
-// Encode is the template as the gzip-compressed .nbt file the game saves.
-// vanilla: StructureTemplate.save
 func (t *Template) Encode(dataVersion int32) ([]byte, error) {
 	var palette []nbt.Tag
 	index := map[uint16]int32{}
@@ -404,19 +356,14 @@ func intList(v ...int32) nbt.List {
 	return nbt.List{Elem: nbt.TypeInt, Items: items}
 }
 
-// StructureTrigger is a structure block a power rise reached.
 type StructureTrigger struct{ X, Y, Z int32 }
 
-// TakeStructureTriggers hands the triggers over and empties them.
 func (p *Physics) TakeStructureTriggers() []StructureTrigger {
 	out := p.structureTriggers
 	p.structureTriggers = nil
 	return out
 }
 
-// structureBlockPowerChanged re-reads the power of a structure block and
-// books a trigger on a rise.
-// vanilla: StructureBlock.neighborChanged
 func (p *Physics) structureBlockPowerChanged(x, y, z int32) {
 	s, tag, ok := p.w.StructureBlockAt(x, y, z)
 	if !ok {
@@ -433,8 +380,6 @@ func (p *Physics) structureBlockPowerChanged(x, y, z int32) {
 	}
 }
 
-// MergeStructureBlock is the carried compound with the entity's fields
-// written over it, keeping any key the entity does not model.
 func MergeStructureBlock(old nbt.Compound, s StructureBlock) nbt.Compound {
 	out := make(nbt.Compound, len(old)+20)
 	maps.Copy(out, old)
@@ -442,8 +387,6 @@ func MergeStructureBlock(old nbt.Compound, s StructureBlock) nbt.Compound {
 	return out
 }
 
-// StructureBlockAt reads the position's structure block entity, creating one
-// from the block state if needed. ok is false for other blocks.
 func (w *World) StructureBlockAt(x, y, z int32) (s StructureBlock, tag nbt.Compound, ok bool) {
 	if tag, ok = w.BlockEntityTag(x, y, z); ok {
 		if id, _ := nbt.Get[nbt.String](tag, "id"); id == KindStructureBlock {
@@ -461,29 +404,18 @@ func (w *World) StructureBlockAt(x, y, z int32) (s StructureBlock, tag nbt.Compo
 	return s, tag, ok
 }
 
-// LoadInfo takes the template's author and size onto the block.
-// vanilla: StructureBlockEntity.loadStructureInfo
 func (s *StructureBlock) LoadInfo(t *Template) {
 	s.Author = t.Author
 	s.Size = t.Size
 }
 
-// CapturedEntity is a live entity found in a box to save: its absolute
-// position and its saved compound with the id, or an empty compound for
-// a passenger.
 type CapturedEntity struct {
 	Pos [3]float64
 	NBT nbt.Compound
 }
 
-// EntityReader lists the non-player entities whose boxes meet the block box
-// from lo up to, not including, hi.
 type EntityReader func(lo, hi [3]int32) []CapturedEntity
 
-// templateEntity is the stored form of an entity found in the box at origin:
-// the position and a painting's anchor relative to it; the UUID stays, placing
-// drops it.
-// vanilla: StructureTemplate.fillEntityList
 func templateEntity(e CapturedEntity, origin [3]int32) TemplateEntity {
 	out := TemplateEntity{NBT: nbt.Copy(e.NBT).(nbt.Compound)}
 	for i := range out.Pos {
@@ -500,10 +432,6 @@ func templateEntity(e CapturedEntity, origin [3]int32) TemplateEntity {
 	return out
 }
 
-// Save captures the block's box (the block at pos) into the store's template of
-// its name, writing the file if toDisk. False for a name or file the store
-// cannot save.
-// vanilla: StructureBlockEntity.saveStructure
 func (s StructureBlock) Save(w *World, store *TemplateStore, pos [3]int32, toDisk bool, entities EntityReader) bool {
 	id, ok := ParseStructureName(s.Name)
 	if !ok {
@@ -514,11 +442,6 @@ func (s StructureBlock) Save(w *World, store *TemplateStore, pos [3]int32, toDis
 		func(b registry.Block) bool { return b == registry.BlockStructureVoid }, entities)
 }
 
-// SaveTemplate captures the box of size at origin into the store's template
-// id, leaving out the blocks skip names, and writes the file if toDisk. Every
-// chunk of the box is loaded for the read; entities come from entities unless
-// ignoreEntities. False when the file cannot be written.
-// vanilla: StructureBlockEntity.saveStructure (static)
 func SaveTemplate(w *World, store *TemplateStore, id string, origin, size [3]int32, ignoreEntities bool, author string, toDisk bool, skip func(registry.Block) bool, entities EntityReader) bool {
 	if size[0] > 0 && size[2] > 0 {
 		for cx := origin[0] >> 4; cx <= (origin[0]+size[0]-1)>>4; cx++ {
@@ -553,10 +476,6 @@ func SaveTemplate(w *World, store *TemplateStore, id string, origin, size [3]int
 	return !toDisk || store.Save(id)
 }
 
-// DetectSize sets the block's offset and size from the corner blocks of its
-// name around pos. It is false outside save mode and when no corner box
-// results.
-// vanilla: StructureBlockEntity.detectSize
 func (s *StructureBlock) DetectSize(w *World, pos [3]int32) bool {
 	if s.Mode != StructureSave {
 		return false

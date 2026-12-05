@@ -9,7 +9,6 @@ import (
 
 const dragonFightFile = "data/minecraft/ender_dragon_fight.dat"
 
-// ReadDragonFight reads the End's fight saved data.
 func (w *World) ReadDragonFight() nbt.Compound {
 	data, err := readSavedData(w.storage, dragonFightFile)
 	if err != nil && !errors.Is(err, errNoSavedData) {
@@ -18,7 +17,6 @@ func (w *World) ReadDragonFight() nbt.Compound {
 	return data
 }
 
-// WriteDragonFight persists the End's fight saved data.
 func (w *World) WriteDragonFight(data nbt.Compound) {
 	if err := writeSavedData(w.storage, dragonFightFile, data); err != nil {
 		slog.Error("could not save dragon fight", "error", err)

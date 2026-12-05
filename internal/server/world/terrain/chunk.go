@@ -1,7 +1,5 @@
 package terrain
 
-// ProtoChunk is a chunk of materials under construction; Height follows Set
-// like the WORLD_SURFACE_WG heightmap does. vanilla: ProtoChunk, Heightmap.update
 type ProtoChunk struct {
 	minY, height int32
 	defaultMat   Material
@@ -9,7 +7,6 @@ type ProtoChunk struct {
 	tops         [256]int32
 }
 
-// NewProtoChunk returns an air chunk height blocks tall from minY.
 func NewProtoChunk(minY, height int32, defaultMat Material) *ProtoChunk {
 	c := &ProtoChunk{minY: minY, height: height, defaultMat: defaultMat, blocks: make([]Material, 256*height)}
 	for i := range c.tops {
@@ -18,7 +15,6 @@ func NewProtoChunk(minY, height int32, defaultMat Material) *ProtoChunk {
 	return c
 }
 
-// Reset empties the chunk for reuse, keeping its block buffer.
 func (c *ProtoChunk) Reset() {
 	clear(c.blocks)
 	for i := range c.tops {
@@ -32,10 +28,8 @@ func (c *ProtoChunk) MinY() int32 { return c.minY }
 
 func (c *ProtoChunk) MaxY() int32 { return c.minY + c.height - 1 }
 
-// Height is the y of the top block; an empty column reads minY - 1.
 func (c *ProtoChunk) Height(lx, lz int32) int32 { return c.tops[lz*16+lx] - 1 }
 
-// TopFilledY is the top Y of the highest occupied complete section, or minY - 1.
 func (c *ProtoChunk) TopFilledY() int32 {
 	if c.height%16 == 0 {
 		maxTop := c.minY
@@ -48,7 +42,6 @@ func (c *ProtoChunk) TopFilledY() int32 {
 		return c.minY + ((maxTop-1-c.minY)/16)*16 + 15
 	}
 
-	// A column top can lie in the partial section that this scan ignores.
 	for s := c.height/16 - 1; s >= 0; s-- {
 		for i := range 256 {
 			for y := s * 16; y < s*16+16; y++ {
@@ -61,13 +54,10 @@ func (c *ProtoChunk) TopFilledY() int32 {
 	return c.minY - 1
 }
 
-// Column returns a read-only view of the column at local x, z, starting at minY.
-// Write through Set to keep the column heights current.
 func (c *ProtoChunk) Column(x, z int32) []Material {
 	return c.blocks[c.index(x, c.minY, z):][:c.height]
 }
 
-// Get is the material at x, y, z; x and z wrap into the chunk.
 func (c *ProtoChunk) Get(x, y, z int32) Material { return c.blocks[c.index(x, y, z)] }
 
 func (c *ProtoChunk) Block(x, y, z int32) ColumnBlock {

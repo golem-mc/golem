@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Piece-local directions, in the order of fenceDirNames.
 const (
 	shN = iota
 	shE
@@ -15,8 +14,6 @@ const (
 	shW
 )
 
-// shDirOfOrientation maps a saved orientation (Direction.get2DDataValue) to a
-// piece-local direction.
 var shDirOfOrientation = [4]int{shS, shW, shN, shE}
 
 const (
@@ -25,15 +22,12 @@ const (
 	shLibraryLoot  = "minecraft:chests/stronghold_library"
 )
 
-// shStates holds the block states the stronghold places; the directional ones
-// are indexed by the world direction they face.
 type shStates struct {
 	bricks, cracked, mossy, infested, caveAir, water, lava, cobble, planks, bookshelf, cobweb uint16
 	torch, smoothSlab, smoothDouble, brickSlab, portal                                        uint16
 	wallTorch, cobbleStairs, brickStairs, button, ladder, frame, frameEye                     [4]uint16
 	bars, fence                                                                               [16]uint16
-	// door is indexed by iron, facing, hinge (right), upper half.
-	door [2][4][2][2]uint16
+	door                                                                                      [2][4][2][2]uint16
 }
 
 var shStatesOnce = sync.OnceValue(func() *shStates {
@@ -171,7 +165,6 @@ func (p *strongholdPlacement) smallDoor(kind string, x, y, z int32) {
 	}
 }
 
-// place writes the piece's blocks inside chunk. vanilla: StrongholdPieces.*.postProcess
 func (p *strongholdPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	dir := shDirOfOrientation[p.saved.Orientation&3]
 	pl := strongholdPlacement{newPiecePlacer(r, chunk, levelgen.PieceFrame{BB: toBoundingBox(p.bounds()), Dir: dir}), shStatesOnce()}
@@ -204,7 +197,6 @@ func (p *strongholdPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	}
 }
 
-// tag is a saved field of the piece, 0 when it has none.
 func (p *strongholdPiece) tag(name string) int {
 	for _, t := range p.saved.Tags {
 		if t.Name == name {

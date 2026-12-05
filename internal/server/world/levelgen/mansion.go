@@ -1,7 +1,5 @@
 package levelgen
 
-// Mansion room cells pack a room id, its size and placement flags.
-// vanilla: WoodlandMansionPieces.MansionGrid
 const (
 	MansionRoom1x1      = 1 << 16
 	MansionRoom1x2      = 2 << 16
@@ -14,9 +12,6 @@ const (
 	MansionRoomIDMask   = 0xffff
 )
 
-// MansionFloor is an 11 by 11 grid indexed by x then z. Footprints use 0 for
-// clear, 1 for corridor, 2 for room, 3 for start room and 5 for blocked.
-// vanilla: WoodlandMansionPieces.SimpleGrid
 type MansionFloor [11][11]int
 
 func (g *MansionFloor) get(x, z int) int {
@@ -46,7 +41,6 @@ func (g *MansionFloor) setClear(x, z, v int) {
 	}
 }
 
-// IsHouse reports whether the footprint cell belongs to the mansion.
 func (g *MansionFloor) IsHouse(x, z int) bool {
 	v := g.get(x, z)
 	return v >= 1 && v <= 4
@@ -56,9 +50,6 @@ func (g *MansionFloor) edgesToCorridor(x, z int) bool {
 	return g.get(x-1, z) == 1 || g.get(x+1, z) == 1 || g.get(x, z+1) == 1 || g.get(x, z-1) == 1
 }
 
-// MansionGrid holds the shared lower-floor footprint, the third-floor
-// footprint and the room ids and flags for each floor.
-// vanilla: WoodlandMansionPieces.MansionGrid
 type MansionGrid struct {
 	Base, Third MansionFloor
 	Rooms       [3]MansionFloor
@@ -69,8 +60,6 @@ type mansionGridBuilder struct {
 	rng RandomSource
 }
 
-// NewMansionGrid grows the corridors, groups rooms and chooses the staircase;
-// rng continues at the draw used next by the template placer.
 func NewMansionGrid(rng RandomSource) *MansionGrid {
 	g := &mansionGridBuilder{MansionGrid: &MansionGrid{}, rng: rng}
 	b := &g.Base
@@ -98,12 +87,9 @@ func NewMansionGrid(rng RandomSource) *MansionGrid {
 	return g.MansionGrid
 }
 
-// Direction.Plane.HORIZONTAL iterates north, east, south, west; the random
-// from2DDataValue order is south, west, north, east.
 var mansionDX = [4]int{0, 1, 0, -1}
 var mansionDZ = [4]int{-1, 0, 1, 0}
 
-// vanilla: WoodlandMansionPieces.MansionGrid.recursiveCorridor
 func (g *mansionGridBuilder) corridor(b *MansionFloor, x, z int, heading fdir, depth int) {
 	if depth <= 0 {
 		return
@@ -133,7 +119,6 @@ func (g *mansionGridBuilder) corridor(b *MansionFloor, x, z int, heading fdir, d
 	}
 }
 
-// vanilla: WoodlandMansionPieces.MansionGrid.cleanEdges
 func mansionCleanEdges(b *MansionFloor) bool {
 	touched := false
 	for z := range 11 {
@@ -163,7 +148,6 @@ func mansionCleanEdges(b *MansionFloor) bool {
 	return touched
 }
 
-// vanilla: WoodlandMansionPieces.MansionGrid.setupThirdFloor
 func (g *mansionGridBuilder) setupThirdFloor() {
 	var potential [][2]int
 	floor := &g.Rooms[1]
@@ -220,7 +204,6 @@ func (g *mansionGridBuilder) setupThirdFloor() {
 	}
 }
 
-// vanilla: WoodlandMansionPieces.MansionGrid.identifyRooms
 func (g *mansionGridBuilder) identifyRooms(from, rooms *MansionFloor) {
 	var positions [][2]int
 	for z := range 11 {
@@ -230,7 +213,6 @@ func (g *mansionGridBuilder) identifyRooms(from, rooms *MansionFloor) {
 			}
 		}
 	}
-	// vanilla: Util.shuffle (backwards Fisher-Yates)
 	for i := len(positions); i > 1; i-- {
 		j := int(g.rng.NextIntN(int32(i)))
 		positions[i-1], positions[j] = positions[j], positions[i-1]

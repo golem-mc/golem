@@ -12,16 +12,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// End decorations share proto chunks so later trees see earlier placements,
-// including trees reaching across a chunk boundary.
-
-// The End's minimum y and height. vanilla: DimensionType the_end
 const (
 	endMinY   = 0
 	endHeight = 256
 )
 
-// The End's features' decoration slots. vanilla: GenerationStep.Decoration
 var (
 	slotEndIsland        = levelgen.EndFeatureSlots["minecraft:end_island_decorated"]
 	slotEndGatewayReturn = levelgen.EndFeatureSlots["minecraft:end_gateway_return"]
@@ -29,12 +24,8 @@ var (
 	slotChorusPlant      = levelgen.EndFeatureSlots["minecraft:chorus_plant"]
 )
 
-// endChorusSpread is how far a chorus plant's branches reach from its root.
-// vanilla: ChorusPlantFeature.place
 const endChorusSpread = 8
 
-// endTerrain is one chunk's terrain, one bit per block of the end's 256 layers
-// set for end stone, bit index y<<8 | z<<4 | x.
 type endTerrain [sectionSize * endHeight * sectionSize / 64]uint64
 
 func (t *endTerrain) solid(x, y, z int32) bool {
@@ -42,19 +33,14 @@ func (t *endTerrain) solid(x, y, z int32) bool {
 	return t[i>>6]&(1<<(i&63)) != 0
 }
 
-// endTerrainCacheSize bounds the terrain kept for neighbours' decoration, 8 KiB
-// a chunk.
 const endTerrainCacheSize = 512
 
-// endTerrainCache keeps recent chunk terrain, since each decoration reads its
-// neighbours' too.
 type endTerrainCache struct {
 	mu    sync.Mutex
 	byPos map[ChunkPos]*endTerrain
 	order []ChunkPos
 }
 
-// terrainOf returns the terrain of a chunk, built once and shared read-only.
 func (g *EndGenerator) terrainOf(cx, cz int32) *endTerrain {
 	pos := ChunkPos{X: cx, Z: cz}
 	g.cache.mu.Lock()
@@ -65,8 +51,6 @@ func (g *EndGenerator) terrainOf(cx, cz int32) *endTerrain {
 	}
 	t = new(endTerrain)
 	nc := terrain.NewNoiseChunk(g.state, nil, g.state.ChunkVolume(cx, cz))
-	// The End has no aquifer, so a block is solid exactly where the density is
-	// above 0, which is what DoFill would decide.
 	density := nc.SampleDensity()
 	v := nc.Volume()
 	for z := range v.SizeZ {
@@ -97,8 +81,6 @@ func (g *EndGenerator) terrainOf(cx, cz int32) *endTerrain {
 	return t
 }
 
-// endRegion is the world a decoration sees: the terrain under every block
-// written so far, writes kept by world position.
 type endRegion struct {
 	g             *EndGenerator
 	terrain       map[ChunkPos]*endTerrain
@@ -118,8 +100,6 @@ func newEndRegion(g *EndGenerator) *endRegion {
 	}
 }
 
-// get returns the block at a world position, air outside the end's height
-// (ProtoChunk.getBlockState's void air).
 func (r *endRegion) get(x, y, z int32) uint16 {
 	if y < endMinY || y >= endMinY+endHeight {
 		return airState
@@ -147,9 +127,6 @@ func (r *endRegion) get(x, y, z int32) uint16 {
 	return airState
 }
 
-// set writes a block. No end feature reaches past its neighbours or out of the
-// end's height, so WorldGenRegion.ensureCanWrite never drops one.
-// vanilla: WorldGenRegion.setBlock
 func (r *endRegion) set(x, y, z int32, state uint16) {
 	if r.get(x, y, z) == state {
 		return
@@ -166,7 +143,6 @@ func (r *endRegion) set(x, y, z int32, state uint16) {
 	delete(r.entities, posKey{x, y, z})
 }
 
-// proto reads the shared decoration under the region's claim.
 func (r *endRegion) proto(x, z int32, create bool) *decorProto {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	p, ok := r.protos[pos]
@@ -201,7 +177,6 @@ func (r *endRegion) decorateChunk(pos ChunkPos) {
 	r.proto(pos.X*16, pos.Z*16, true).decorated = true
 }
 
-// DecorateInOrder runs FEATURES once per chunk in a vanilla recording's order.
 func (g *EndGenerator) DecorateInOrder(seq []ChunkPos) {
 	g.claimAll()
 	defer g.releaseAll()
@@ -216,33 +191,22 @@ func (r *endRegion) isAir(x, y, z int32) bool {
 	return r.get(x, y, z) == airState
 }
 
-// motionBlockingHeight is the MOTION_BLOCKING read: one above the highest
-// motion-blocking block, or the end's floor for an empty column.
-// vanilla: WorldGenRegion.getHeight
 func (r *endRegion) motionBlockingHeight(x, z int32) int32 {
 	return columnMotionBlocking(r.get, x, z, endMinY, endMinY+endHeight-1, endMinY)
 }
 
-// featureBiome uses the block's Y to select the zoomed quart even though End
-// erosion is constant throughout the selected chunk.
-// vanilla: BiomeManager.getBiome, TheEndBiomeSource.getNoiseBiome
 func (g *EndGenerator) featureBiome(x, y, z int32) levelgen.EndBiome {
 	qx, _, qz := levelgen.ZoomedQuart(g.zoomSeed, x, y, z)
 	return g.chunkBiome(qx>>2, qz>>2)
 }
 
-// endBiomeCacheSize bounds the chunk biomes kept, which each neighbour's
-// decoration asks for again.
 const endBiomeCacheSize = 8192
 
-// endBiomeCache keeps chunk biomes beyond the central island, whose erosion
-// sampling is a 25x25 noise loop.
 type endBiomeCache struct {
 	mu    sync.Mutex
 	byPos map[ChunkPos]levelgen.EndBiome
 }
 
-// chunkBiome is the biome a whole chunk carries.
 func (g *EndGenerator) chunkBiome(cx, cz int32) levelgen.EndBiome {
 	if int64(cx)*int64(cx)+int64(cz)*int64(cz) <= 4096 {
 		return levelgen.TheEnd
@@ -264,8 +228,6 @@ func (g *EndGenerator) chunkBiome(cx, cz int32) levelgen.EndBiome {
 	return b
 }
 
-// possibleBiomes is the set of biomes in the 3x3 chunks around (cx, cz).
-// vanilla: ChunkGenerator.applyBiomeDecoration
 func (g *EndGenerator) possibleBiomes(cx, cz int32) (possible [levelgen.EndBarrens + 1]bool) {
 	for dz := int32(-1); dz <= 1; dz++ {
 		for dx := int32(-1); dx <= 1; dx++ {
@@ -275,9 +237,6 @@ func (g *EndGenerator) possibleBiomes(cx, cz int32) (possible [levelgen.EndBarre
 	return possible
 }
 
-// decorate runs chunk (cx, cz)'s features step by step. A feature runs when its biome is in the
-// surrounding 3x3; each placement is then filtered on its own position's biome.
-// vanilla: ChunkGenerator.applyBiomeDecoration
 func (g *EndGenerator) decorate(r *endRegion, cx, cz int32) {
 	g.placeEndCities(r, cx, cz)
 	possible := g.possibleBiomes(cx, cz)
@@ -310,9 +269,6 @@ func (g *EndGenerator) decorate(r *endRegion, cx, cz int32) {
 	}
 }
 
-// placeGatewayReturn is end_gateway_return: one try in 700 a chunk, at 3..9
-// blocks above the motion-blocking heightmap, returning to the arrival platform.
-// vanilla: EndPlacements.END_GATEWAY_RETURN, EndGatewayFeature.place
 func (g *EndGenerator) placeGatewayReturn(r *endRegion, ox, oz int32) {
 	if !(r.rng.NextFloat() < float32(1.0)/700) {
 		return
@@ -333,9 +289,6 @@ func (g *EndGenerator) placeGatewayReturn(r *endRegion, ox, oz int32) {
 	r.blockEntities = append(r.blockEntities, endGatewayTag(x, y, z, &[3]int32{100, 50, 0}, true))
 }
 
-// endGatewayTag is a freshly placed gateway's block entity; a nil exit leaves
-// the search for one to the gateway's first tick.
-// vanilla: EndGatewayFeature.place, TheEndGatewayBlockEntity.setExitPosition
 func endGatewayTag(x, y, z int32, exit *[3]int32, exact bool) nbt.Compound {
 	tag := nbt.Compound{
 		"id": nbt.String("minecraft:end_gateway"),
@@ -348,9 +301,6 @@ func endGatewayTag(x, y, z int32, exit *[3]int32, exact bool) nbt.Compound {
 	return tag
 }
 
-// placeEndIslands is end_island_decorated: one chunk in 14 grows an island, two
-// a quarter of the time, at y 55..70.
-// vanilla: EndPlacements.END_ISLAND_DECORATED
 func (g *EndGenerator) placeEndIslands(r *endRegion, ox, oz int32) {
 	rng := r.rng
 	if !(rng.NextFloat() < float32(1.0)/float32(14)) {
@@ -371,9 +321,6 @@ func (g *EndGenerator) placeEndIslands(r *endRegion, ox, oz int32) {
 	}
 }
 
-// endIslandCells stacks shrinking discs downwards from (ox, oy, oz), handing
-// each cell to put.
-// vanilla: EndIslandFeature.place
 func endIslandCells(rng levelgen.RandomSource, ox, oy, oz int32, put func(x, y, z int32)) {
 	size := float32(rng.NextIntN(3)) + 4.0
 	for y := oy; size > 0.5; y-- {
@@ -389,9 +336,6 @@ func endIslandCells(rng levelgen.RandomSource, ox, oy, oz int32, put func(x, y, 
 	}
 }
 
-// EndIslandChanges is the island a live world grows at (x, y, z), seeded by
-// its origin, as the writes that place it.
-// vanilla: ConfiguredFeature.place with RandomSource.create(BlockPos.asLong)
 func EndIslandChanges(x, y, z int32) []BlockChange {
 	rng := levelgen.NewLegacyRandom(int64(x&0x3FFFFFF)<<38 | int64(z&0x3FFFFFF)<<12 | int64(y&0xFFF))
 	var changes []BlockChange
@@ -402,10 +346,6 @@ func EndIslandChanges(x, y, z int32) []BlockChange {
 	return changes
 }
 
-// placeSpikes builds pillars centred in chunk (cx, cz): obsidian from the floor
-// to height, air cleared above y=65 over the pillar's square up to 10 above its
-// top, a guarded pillar's cage, and the bedrock and fire under its crystal.
-// vanilla: EndSpikeFeature.place, EndSpikeFeature.placeSpike
 func (g *EndGenerator) placeSpikes(r *endRegion, cx, cz int32) {
 	for _, p := range g.pillars {
 		if floorDiv(p.x, sectionSize) != cx || floorDiv(p.z, sectionSize) != cz {
@@ -416,14 +356,10 @@ func (g *EndGenerator) placeSpikes(r *endRegion, cx, cz int32) {
 	}
 }
 
-// placePlatform is end_platform at (100, 49, 0).
 func (g *EndGenerator) placePlatform(r *endRegion) {
 	placeEndPlatform(endArrivalX, endArrivalY+1, endArrivalZ, g.obsidianState, r.set)
 }
 
-// placeEndPlatform is obsidian below the origin and three blocks of air from
-// it up, over a 5 x 5 square.
-// vanilla: EndPlatformFeature.createEndPlatform
 func placeEndPlatform(ox, oy, oz int32, obsidian uint16, set func(x, y, z int32, state uint16)) {
 	for dz := int32(-2); dz <= 2; dz++ {
 		for dx := int32(-2); dx <= 2; dx++ {
@@ -438,9 +374,6 @@ func placeEndPlatform(ox, oy, oz int32, obsidian uint16, set func(x, y, z int32,
 	}
 }
 
-// placeChorus is chorus_plant: 0..4 tries a chunk, each on the MOTION_BLOCKING
-// surface of a highlands column.
-// vanilla: EndPlacements.CHORUS_PLANT, ChorusPlantFeature.place
 func (g *EndGenerator) placeChorus(r *endRegion, ox, oz int32) {
 	rng := r.rng
 	count := rng.NextIntN(5)
@@ -458,12 +391,8 @@ func (g *EndGenerator) placeChorus(r *endRegion, ox, oz int32) {
 	}
 }
 
-// chorusStates holds the chorus block states the growth places, resolved once.
 type chorusStates struct {
-	chorusFlower uint16
-	// chorusPlants holds the chorus plant states indexed by down, up, north,
-	// east, south, west connections as bits 0..5, all within
-	// chorusPlantMin..chorusPlantMax.
+	chorusFlower                   uint16
 	chorusPlants                   [64]uint16
 	chorusPlantMin, chorusPlantMax uint16
 }
@@ -479,8 +408,6 @@ func newChorusStates() chorusStates {
 	return c
 }
 
-// chorusRegion is the block access the chorus growth needs, from the End's
-// generation region or a live world's decoration region.
 type chorusRegion interface {
 	get(x, y, z int32) uint16
 	set(x, y, z int32, state uint16)
@@ -493,9 +420,6 @@ func (r *decorRegion) random() *levelgen.WorldgenRandom { return r.rng }
 
 var liveChorus = sync.OnceValue(newChorusStates)
 
-// placeLiveChorus is ChorusPlantFeature.place: a plant on a supporting block
-// grown into a tree.
-// vanilla: ChorusPlantFeature.place
 func placeLiveChorus(r *decorRegion, p treePos) bool {
 	c := liveChorus()
 	x, y, z := p[0], p[1], p[2]
@@ -511,9 +435,6 @@ func (g *chorusStates) supportsChorus(state uint16) bool {
 	return stateInTag(state, registry.TagIDSupportsChorusPlant)
 }
 
-// setChorusPlant places a chorus plant joined to its current neighbours;
-// vanilla never revisits it once the tree is done.
-// vanilla: ChorusPlantBlock.getStateWithConnections
 func (g *chorusStates) setChorusPlant(r chorusRegion, x, y, z int32) {
 	joins := func(s uint16) bool { return s == g.chorusFlower || g.isChorusPlant(s) }
 	var bits int
@@ -536,9 +457,6 @@ func (g *chorusStates) isChorusPlant(s uint16) bool {
 	return s >= g.chorusPlantMin && s <= g.chorusPlantMax
 }
 
-// endChorusNeighborsEmpty reports whether the four horizontal neighbours of a
-// block are air, but for the one in direction ignore (-1 for none).
-// vanilla: ChorusFlowerBlock.allNeighborsEmpty
 func endChorusNeighborsEmpty(r chorusRegion, x, y, z int32, ignore int) bool {
 	for _, dir := range chorusHorizontalDirs {
 		if dir == ignore {
@@ -552,9 +470,6 @@ func endChorusNeighborsEmpty(r chorusRegion, x, y, z int32, ignore int) bool {
 	return true
 }
 
-// growChorus grows one stem: a column up, then branches each growing their own
-// stem, or a dead flower on top if none took.
-// vanilla: ChorusFlowerBlock.growTreeRecursive
 func (g *chorusStates) growChorus(r chorusRegion, x, y, z, startX, startZ int32, depth int) {
 	rng := r.random()
 	height := rng.NextIntN(4) + 1
@@ -595,8 +510,6 @@ func (g *chorusStates) growChorus(r chorusRegion, x, y, z, startX, startZ int32,
 	}
 }
 
-// chorusPlantStates resolves the 64 chorus plant states (down, up, north, east,
-// south, west as bits 0..5) and their range.
 func chorusPlantStates() (states [64]uint16, lo, hi uint16) {
 	lo, hi = math.MaxUint16, 0
 	for i := range states {
@@ -613,13 +526,8 @@ func chorusPlantStates() (states [64]uint16, lo, hi uint16) {
 	return states, lo, hi
 }
 
-// BlockAt reads the End decoration region for shared placement and shape rules.
 func (r *endRegion) BlockAt(x, y, z int32) uint16 { return r.get(x, y, z) }
 
-// placeSpike builds a pillar from minY up: obsidian under its top, air above
-// y=65 over its square, a guarded one's cage, and the bedrock and fire under
-// and at its crystal.
-// vanilla: EndSpikeFeature.placeSpike
 func placeSpike(p endPillar, minY int32, set func(int32, int32, int32, uint16)) {
 	rr := p.radius
 	for x := p.x - rr; x <= p.x+rr; x++ {
@@ -661,8 +569,6 @@ func placeSpike(p endPillar, minY int32, set func(int32, int32, int32, uint16)) 
 	set(p.x, p.top+1, p.z, registry.BlockFire.DefaultState())
 }
 
-// EndSpikeRebuild returns a spike's blocks and crystal feet position.
-// vanilla: DragonRespawnStage.SUMMONING_PILLARS
 func EndSpikeRebuild(seed int64, index int) ([]BlockChange, [3]int32) {
 	p := endSpikes(seed)[index]
 	var changes []BlockChange
@@ -672,7 +578,6 @@ func EndSpikeRebuild(seed int64, index int) ([]BlockChange, [3]int32) {
 	return changes, [3]int32{p.x, p.top + 1, p.z}
 }
 
-// EndSpikeTop returns the crystal feet block for one spike.
 func EndSpikeTop(seed int64, index int) [3]int32 {
 	p := endSpikes(seed)[index]
 	return [3]int32{p.x, p.top + 1, p.z}

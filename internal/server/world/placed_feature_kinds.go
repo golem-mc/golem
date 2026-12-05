@@ -9,11 +9,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// featureFn places a configured feature at a position and reports whether it
-// placed anything.
 type featureFn func(r *decorRegion, p [3]int32) bool
 
-// compileFeature reads a configured feature.
 func compileFeature(o jobj) featureFn {
 	cfg, ok := asJobj(o["config"])
 	if !ok {
@@ -109,7 +106,7 @@ func compileFeature(o jobj) featureFn {
 		jonly(cfg, "features")
 		var features []featureFn
 		list, ok := cfg["features"].([]any)
-		if !ok { // vanilla: PlacedFeature.LIST_CODEC permits a single holder too.
+		if !ok {
 			list = []any{cfg["features"]}
 		}
 		for _, v := range list {
@@ -130,7 +127,6 @@ func compileFeature(o jobj) featureFn {
 		for _, x := range cfg.arr("features") {
 			features = append(features, placedRef(x))
 		}
-		// vanilla: SequenceFeature.place
 		return func(r *decorRegion, p [3]int32) bool {
 			for _, f := range features {
 				if !f(r, p) {
@@ -151,7 +147,6 @@ func compileFeature(o jobj) featureFn {
 			weights = append(weights, e.integer("weight"))
 			total += e.integer("weight")
 		}
-		// vanilla: WeightedRandomSelectorFeature.place
 		return func(r *decorRegion, p [3]int32) bool {
 			return total > 0 && features[pickWeighted(r.rng, weights)](r, p)
 		}
@@ -167,7 +162,6 @@ func compileFeature(o jobj) featureFn {
 			entries = append(entries, entry{float32(e.num("chance")), placedRef(e["feature"])})
 		}
 		def := placedRef(cfg["default"])
-		// vanilla: RandomSelectorFeature.place
 		return func(r *decorRegion, p [3]int32) bool {
 			for _, e := range entries {
 				if r.rng.NextFloat() < e.chance {
@@ -186,7 +180,6 @@ func compileFeature(o jobj) featureFn {
 	case "random_boolean_selector":
 		jonly(cfg, "feature_true", "feature_false")
 		yes, no := placedRef(cfg["feature_true"]), placedRef(cfg["feature_false"])
-		// vanilla: RandomBooleanSelectorFeature.place
 		return func(r *decorRegion, p [3]int32) bool {
 			if r.rng.NextBoolean() {
 				return yes(r, p)
@@ -255,8 +248,6 @@ func compileFeature(o jobj) featureFn {
 	}
 }
 
-// stateSurvives is BlockState.canSurvive: a two-tall plant's half asks its own
-// rule, the rest the shared table.
 func stateSurvives(r BlockReader, s uint16, p [3]int32) bool {
 	if registry.BlockOf(s).IsDoublePlant() {
 		return doublePlantSurvives(r, s, p[0], p[1], p[2])
@@ -264,10 +255,8 @@ func stateSurvives(r BlockReader, s uint16, p [3]int32) bool {
 	return placementSurvives(r, s, p[0], p[1], p[2])
 }
 
-// isWater is state.is(Blocks.WATER): the block, whatever its level.
 func isWater(s uint16) bool { return registry.BlockOf(s) == registry.BlockWater }
 
-// simpleBlock is SimpleBlockFeature.
 func simpleBlock(provider stateProvider, scheduleTick bool) featureFn {
 	return func(r *decorRegion, p [3]int32) bool {
 		s := provider(r, p)
@@ -275,12 +264,10 @@ func simpleBlock(provider stateProvider, scheduleTick bool) featureFn {
 			return false
 		}
 		if registry.BlockOf(s).IsDoublePlant() {
-			// The upper half may also take a replaceable cell of the plant's own fluid.
 			if above := r.get(p[0], p[1]+1, p[2]); !r.isAir(p[0], p[1]+1, p[2]) &&
 				(fluidHolding(s) != fluidHolding(above) || !registry.BlockOf(above).IsReplaceable()) {
 				return false
 			}
-			// vanilla: DoublePlantBlock.placeAt
 			lower, _ := registry.WithProp(s, registry.PropHalf, "lower")
 			upper, _ := registry.WithProp(s, registry.PropHalf, "upper")
 			r.set(p[0], p[1], p[2], lower)
@@ -288,7 +275,6 @@ func simpleBlock(provider stateProvider, scheduleTick bool) featureFn {
 			return true
 		}
 		if registry.BlockOf(s) == registry.BlockPaleMossCarpet {
-			// vanilla: MossyCarpetBlock.placeAt
 			carpet := MossyCarpetState(r, s, p[0], p[1], p[2], true)
 			r.set(p[0], p[1], p[2], carpet)
 			if topper, ok := MossyCarpetTopper(r, p[0], p[1], p[2], r.regionRandom().NextBoolean); ok {
@@ -305,7 +291,6 @@ func simpleBlock(provider stateProvider, scheduleTick bool) featureFn {
 	}
 }
 
-// blockColumn is BlockColumnFeature.
 func blockColumn(cfg jobj) featureFn {
 	jonly(cfg, "layers", "direction", "allowed_placement", "prioritize_tip")
 	type layer struct {
@@ -349,9 +334,6 @@ func blockColumn(cfg jobj) featureFn {
 	}
 }
 
-// truncateColumn removes the blocks past newHeight from the layers, from the
-// tip's end when it has priority.
-// vanilla: BlockColumnFeature.truncate
 func truncateColumn(heights []int32, total, newHeight int32, tip bool) {
 	remove := total - newHeight
 	step, start, end := int32(1), 0, len(heights)
@@ -365,13 +347,11 @@ func truncateColumn(heights []int32, total, newHeight int32, tip bool) {
 	}
 }
 
-// reefSpread is the offset of a sea pickle from its origin.
 func reefSpread(r *decorRegion) (int32, int32) {
 	x := diff(r.rng, 8)
 	return x, diff(r.rng, 8)
 }
 
-// diff is nextInt(n) - nextInt(n), the first draw first.
 func diff(rng *levelgen.WorldgenRandom, n int32) int32 {
 	a := rng.NextIntN(n)
 	return a - rng.NextIntN(n)
@@ -379,7 +359,6 @@ func diff(rng *levelgen.WorldgenRandom, n int32) int32 {
 
 var propPickles, _ = registry.PropNamed("pickles")
 
-// seaPickle is SeaPickleFeature.
 func seaPickle(count intProvider) featureFn {
 	return func(r *decorRegion, p [3]int32) bool {
 		placed := false
@@ -397,11 +376,8 @@ func seaPickle(count intProvider) featureFn {
 	}
 }
 
-// vineFaceOrder is the order VinesFeature tries the faces, skipping down.
-// vanilla: Direction.values
 var vineFaceOrder = [5]int{dirUp, dirNorth, dirSouth, dirWest, dirEast}
 
-// vines is VinesFeature: a vine on the first face with something to hold it.
 func vines(r *decorRegion, p [3]int32) bool {
 	if !r.isAir(p[0], p[1], p[2]) {
 		return false
@@ -419,8 +395,6 @@ func vines(r *decorRegion, p [3]int32) bool {
 	return false
 }
 
-// multifaceGrowth is MultifaceGrowthFeature: a face of the block on a host
-// next to the origin or the cell beside it, which may then spread once.
 func multifaceGrowth(cfg jobj) featureFn {
 	jonly(cfg, "block", "search_range", "can_place_on_floor", "can_place_on_ceiling",
 		"can_place_on_wall", "chance_of_spreading", "can_be_placed_on")
@@ -438,7 +412,6 @@ func multifaceGrowth(cfg jobj) featureFn {
 	if cfg.has("chance_of_spreading") {
 		m.chance = float32(cfg.num("chance_of_spreading"))
 	}
-	// vanilla: MultifaceGrowthConfiguration, Direction.Plane.HORIZONTAL order
 	if cfg.flagOr("can_place_on_ceiling", false) {
 		m.dirs = append(m.dirs, dirUp)
 	}
@@ -448,9 +421,6 @@ func multifaceGrowth(cfg jobj) featureFn {
 	if cfg.flagOr("can_place_on_wall", false) {
 		m.dirs = append(m.dirs, dirNorth, dirEast, dirSouth, dirWest)
 	}
-	// search_range only repeats the same cell: vanilla's loop offsets from the
-	// origin each pass, so one try is the whole search. The read only rejects
-	// a non-integer value.
 	_ = cfg.integerOr("search_range", 10)
 	return m.place
 }
@@ -459,12 +429,11 @@ type multiface struct {
 	block  registry.Block
 	hosts  *[registry.BlockCount]bool
 	chance float32
-	dirs   []int // the valid directions, in the configuration's order
+	dirs   []int
 }
 
 func airOrWater(r *decorRegion, s uint16) bool { return r.src.isAir(s) || isWater(s) }
 
-// vanilla: MultifaceGrowthFeature.place
 func (m multiface) place(r *decorRegion, p [3]int32) bool {
 	old := r.get(p[0], p[1], p[2])
 	if !airOrWater(r, old) {
@@ -490,8 +459,6 @@ func (m multiface) place(r *decorRegion, p [3]int32) bool {
 	return false
 }
 
-// shuffled is the valid directions but except, shuffled into buf.
-// vanilla: Util.toShuffledList
 func (m multiface) shuffled(r *decorRegion, except int, buf *[dirCount]int) []int {
 	out := buf[:0]
 	for _, d := range m.dirs {
@@ -503,9 +470,6 @@ func (m multiface) shuffled(r *decorRegion, except int, buf *[dirCount]int) []in
 	return out
 }
 
-// grow places a face toward the first of dirs whose neighbour is a host;
-// false when there is none or that face cannot take it.
-// vanilla: MultifaceGrowthFeature.placeGrowthIfPossible
 func (m multiface) grow(r *decorRegion, p [3]int32, old uint16, dirs []int) bool {
 	for _, d := range dirs {
 		n := dirDelta[d]
@@ -529,9 +493,6 @@ func (m multiface) grow(r *decorRegion, p [3]int32, old uint16, dirs []int) bool
 	return false
 }
 
-// spread grows the face on from to the first shuffled direction that takes
-// it.
-// vanilla: MultifaceSpreader.spreadFromFaceTowardRandomDirection
 func (m multiface) spread(r *decorRegion, s uint16, p [3]int32, from int) {
 	order := [dirCount]int{dirDown, dirUp, dirNorth, dirSouth, dirWest, dirEast}
 	shuffle(order[:], r.rng)
@@ -548,7 +509,6 @@ func (m multiface) spread(r *decorRegion, s uint16, p [3]int32, from int) {
 	}
 }
 
-// vanilla: RandomNeighborSpreadFeature.place
 func randomNeighborSpread(cfg jobj) featureFn {
 	jonly(cfg, "block", "accepted_neighbors", "can_replace", "attempts", "xz_offset", "y_offset")
 	block := compileState(cfg["block"])
@@ -579,7 +539,6 @@ func randomNeighborSpread(cfg jobj) featureFn {
 	}
 }
 
-// vanilla: SingleBlockPillarFeature.place
 func singleBlockPillar(cfg jobj) featureFn {
 	jonly(cfg, "block", "can_replace", "direction", "chance_to_continue", "cap_feature")
 	block := compileState(cfg["block"])
@@ -612,7 +571,6 @@ func singleBlockPillar(cfg jobj) featureFn {
 	}
 }
 
-// vanilla: ProjectedRandomPatchySquare.place
 func projectedRandomPatchySquare(cfg jobj) featureFn {
 	jonly(cfg, "block", "project_through", "size", "max_projection_height")
 	block := compileOptState(cfg["block"])

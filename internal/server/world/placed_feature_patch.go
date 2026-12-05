@@ -7,8 +7,6 @@ import (
 
 var tagBeneathBambooPodzolReplaceable = registry.BlockTagOf("minecraft:beneath_bamboo_podzol_replaceable")
 
-// bambooStates are BambooFeature's four stalk states: trunk, final large,
-// top large and top small.
 var bambooStates = func() (trunk, finalLarge, topLarge, topSmall uint16) {
 	with := func(s uint16, leaves string, stage int) uint16 {
 		s, _ = registry.WithProp(s, registry.PropLeaves, leaves)
@@ -20,7 +18,6 @@ var bambooStates = func() (trunk, finalLarge, topLarge, topSmall uint16) {
 	return trunk, with(trunk, "large", 1), with(trunk, "large", 0), with(trunk, "small", 0)
 }
 
-// bamboo is BambooFeature.
 func bamboo(probability float64) featureFn {
 	trunk, finalLarge, topLarge, topSmall := bambooStates()
 	sapling := registry.BlockBamboo.DefaultState()
@@ -60,15 +57,13 @@ func bamboo(probability float64) featureFn {
 	}
 }
 
-// vegetationPatch is VegetationPatchFeature, and WaterloggedVegetationPatchFeature
-// when waterlogged.
 func vegetationPatch(cfg jobj, waterlogged bool) featureFn {
 	jonly(cfg, "replaceable", "ground_state", "vegetation_feature", "surface", "depth",
 		"extra_bottom_block_chance", "vertical_range", "vegetation_chance", "xz_radius", "extra_edge_column_chance")
 	replaceable := blockSetOf(cfg["replaceable"])
 	ground := compileState(cfg["ground_state"])
 	vegetation := placedRef(cfg["vegetation_feature"])
-	inwards := int32(-1) // the surface's direction: down for a floor
+	inwards := int32(-1)
 	switch cfg.str("surface") {
 	case "floor":
 	case "ceiling":
@@ -76,14 +71,13 @@ func vegetationPatch(cfg jobj, waterlogged bool) featureFn {
 	default:
 		modelFail("vegetation patch surface %q", cfg.str("surface"))
 	}
-	// vanilla: VegetationPatchFeature.makeCodec
 	depth := compileIntIn(cfg["depth"], 1, 128)
 	extraBottom := cfg.floatIn("extra_bottom_block_chance", 0, 1)
 	vertical := cfg.intIn("vertical_range", 1, 256)
 	vegChance := cfg.floatIn("vegetation_chance", 0, 1)
 	radius := compileInt(cfg["xz_radius"])
 	extraEdge := cfg.floatIn("extra_edge_column_chance", 0, 1)
-	faceTowards := dirUp // the face of the ground that must be sturdy
+	faceTowards := dirUp
 	if inwards > 0 {
 		faceTowards = dirDown
 	}
@@ -103,7 +97,6 @@ func vegetationPatch(cfg jobj, waterlogged bool) featureFn {
 		}
 		return true
 	}
-	// vanilla: VegetationPatchFeature.placeGroundPatch
 	groundPatch := func(r *decorRegion, origin [3]int32, xr, zr int32) [][3]int32 {
 		var surface [][3]int32
 		for dx := -xr; dx <= xr; dx++ {
@@ -137,7 +130,6 @@ func vegetationPatch(cfg jobj, waterlogged bool) featureFn {
 		}
 		return surface
 	}
-	// vanilla: WaterloggedVegetationPatchFeature.placeGroundPatch
 	waterPatch := func(r *decorRegion, surface [][3]int32) [][3]int32 {
 		var water [][3]int32
 		for _, p := range surface {
@@ -170,7 +162,6 @@ func vegetationPatch(cfg jobj, waterlogged bool) featureFn {
 				if !waterlogged {
 					vegetation(r, [3]int32{p[0], p[1] - inwards, p[2]})
 				} else if vegetation(r, [3]int32{p[0], p[1] - 1 - inwards, p[2]}) {
-					// vanilla: WaterloggedVegetationPatchFeature.placeVegetation
 					s := r.get(p[0], p[1], p[2])
 					if registry.StateHas(s, registry.PropWaterlogged) && !registry.StateBool(s, registry.PropWaterlogged) {
 						s, _ = registry.WithBool(s, registry.PropWaterlogged, true)

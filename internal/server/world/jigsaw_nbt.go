@@ -6,8 +6,6 @@ import (
 
 var rotationNames = [4]string{"NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90"}
 
-// nbt is the start as a chunk saves it under structures.starts.
-// vanilla: StructureStart.createTag
 func (s *jigsawStart) nbt(id string) nbt.Compound {
 	children := make([]nbt.Tag, len(s.pieces))
 	for i, p := range s.pieces {
@@ -16,8 +14,6 @@ func (s *jigsawStart) nbt(id string) nbt.Compound {
 	return structureStartNBT(id, s.chunkX, s.chunkZ, children)
 }
 
-// nbt is the piece as the start saves it.
-// vanilla: PoolElementStructurePiece.addAdditionalSaveData, StructurePiece.createTag
 func (p *jigsawPiece) nbt() nbt.Compound {
 	junctions := make([]nbt.Tag, len(p.junctions))
 	for i, j := range p.junctions {
@@ -43,8 +39,6 @@ func (p *jigsawPiece) nbt() nbt.Compound {
 	return piece
 }
 
-// nbt is the element as a piece saves it.
-// vanilla: StructurePoolElement.CODEC
 func (e *jigsawElement) nbt() nbt.Compound {
 	switch {
 	case e.list != nil:

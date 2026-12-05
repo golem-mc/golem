@@ -13,12 +13,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// worldGenFile is vanilla's record of the world's seed and each dimension's
-// generator; vanilla will not open a world without it.
-// vanilla: LevelStorageSource.getLevelDataAndDimensions
 const worldGenFile = "data/minecraft/world_gen_settings.dat"
 
-// readWorldGen returns the seed dir's world_gen_settings.dat records.
 func readWorldGen(dir string) (int64, error) {
 	data, err := readSavedData(dir, worldGenFile)
 	if err != nil {
@@ -31,21 +27,12 @@ func readWorldGen(dir string) (int64, error) {
 	return int64(s), nil
 }
 
-// overworldGenerator returns the overworld generator compound from
-// world_gen_settings.dat's data, or a pre-26.1 level.dat's WorldGenSettings.
 func overworldGenerator(settings nbt.Compound) (nbt.Compound, bool) {
 	dims, _ := nbt.Get[nbt.Compound](settings, "dimensions")
 	overworld, _ := nbt.Get[nbt.Compound](dims, DimensionName)
 	return nbt.Get[nbt.Compound](overworld, "generator")
 }
 
-// storedGenerator returns the level-type and flat generator the world under dir
-// was created with (world_gen_settings.dat, else a pre-26.1 level.dat's
-// WorldGenSettings, else the Generator field older builds wrote), so an
-// existing world keeps its generator whatever server.properties says. A noise
-// overworld's level-type is its preset, read from its noise settings name. It
-// reports false for a world being created, and nil flat for a preset missing a
-// piece, which NewGenerator replaces with vanilla's default preset.
 func storedGenerator(dir string) (levelType string, flat *FlatGenerator, ok bool) {
 	data, err := readSavedData(dir, worldGenFile)
 	if err == nil {
@@ -82,10 +69,6 @@ func storedGenerator(dir string) (levelType string, flat *FlatGenerator, ok bool
 	return "", nil, false
 }
 
-// legacyGenerator is the level-type and flat generator a pre-1.16 level.dat's
-// generatorName (lower-cased) and generatorOptions name; buffet (logged)
-// and every other name is the normal overworld.
-// vanilla: WorldGenSettingsFix.fix
 func legacyGenerator(name string, level nbt.Compound) (string, *FlatGenerator) {
 	switch name {
 	case "flat":
@@ -104,7 +87,6 @@ func legacyGenerator(name string, level nbt.Compound) (string, *FlatGenerator) {
 		}
 		flat, _ := flatSettingsOf(nbt.Compound{"layers": layers, "biome": biome})
 		if flat != nil {
-			// The settings this builds carry no has_increased_height_already.
 			flat.raiseToOldGround()
 		}
 		return levelTypeFlat, flat
@@ -120,11 +102,6 @@ func legacyGenerator(name string, level nbt.Compound) (string, *FlatGenerator) {
 	return levelTypeNormal, nil
 }
 
-// flatBelowOldGround reports whether a level.dat's WorldGenSettings is from a
-// flat world saved before the overworld reached down to y=-64 (DataVersion
-// 2832), which raiseToOldGround keeps at its old height. No DataVersion is a
-// level.dat this server wrote.
-// vanilla: WorldGenSettingsHeightAndBiomeFix, AddFlagIfNotPresentFix (2693, 2707, 2825)
 func flatBelowOldGround(level, settings nbt.Compound) bool {
 	v, _ := nbt.IntField(level, "DataVersion")
 	if v == 0 || v >= 2832 {
@@ -136,16 +113,11 @@ func flatBelowOldGround(level, settings nbt.Compound) bool {
 	return v < 2693 || v >= 2707 && v < 2825
 }
 
-// raiseToOldGround puts 64 blocks of air under the layers, so a pre-1.18 flat
-// world's ground still starts at y=0.
-// vanilla: WorldGenSettingsHeightAndBiomeFix.updateLayers
 func (g *FlatGenerator) raiseToOldGround() {
 	air := flatLayer{state: registry.BlockAir.DefaultState(), height: 64}
 	g.layers = append([]flatLayer{air}, g.layers...)
 }
 
-// storedLevelType is storedGenerator's reading of one world-gen settings
-// compound and its overworld generator gen.
 func storedLevelType(settings, gen nbt.Compound) (string, *FlatGenerator) {
 	if kind, _ := nbt.Get[nbt.String](gen, "type"); kind == levelTypeFlat {
 		flat, _ := flatPresetOf(settings)
@@ -168,9 +140,6 @@ func storedLevelType(settings, gen nbt.Compound) (string, *FlatGenerator) {
 	return levelTypeNormal, nil
 }
 
-// flatPresetOf builds the flat generator a world-gen settings compound
-// records, or false for another generator kind or settings flatSettingsOf
-// rejects.
 func flatPresetOf(settings nbt.Compound) (*FlatGenerator, bool) {
 	gen, ok := overworldGenerator(settings)
 	if !ok {
@@ -184,10 +153,6 @@ func flatPresetOf(settings nbt.Compound) (*FlatGenerator, bool) {
 	return flatSettingsOf(preset)
 }
 
-// flatSettingsOf builds the flat generator one flat settings compound (biome
-// and layers) records. False for settings missing their layers or with a
-// layer flatLayerOf rejects; a missing or unknown biome becomes plains, a
-// height-0 layer adds nothing, and an empty list is a void generator.
 func flatSettingsOf(preset nbt.Compound) (*FlatGenerator, bool) {
 	biome, _ := nbt.Get[nbt.String](preset, "biome")
 	raw, ok := nbt.Get[nbt.List](preset, "layers")
@@ -236,9 +201,6 @@ func flatSettingsOf(preset nbt.Compound) (*FlatGenerator, bool) {
 	return g, true
 }
 
-// overworldNoiseGenerator is the overworld's noise generator compound: the
-// preset's settings, or for a single-biome preset the fixed biome over the
-// noise settings of noise.
 func overworldNoiseGenerator(preset overworldPreset, biome terrain.OverworldBiome, noise overworldPreset) nbt.Compound {
 	if preset != presetSingleBiome {
 		return noiseGenerator("minecraft:overworld", preset.settings())
@@ -248,14 +210,10 @@ func overworldNoiseGenerator(preset overworldPreset, biome terrain.OverworldBiom
 	return gen
 }
 
-// flatWorldGenSettings is a fresh flat world's world_gen_settings.dat: its flat
-// generator and whether structures generate.
 func flatWorldGenSettings(seed int64, g *FlatGenerator, structures bool) nbt.Compound {
 	return worldGenSettingsFor(seed, flatGeneratorSettings(g), structures)
 }
 
-// noiseGenerator is the multi-noise generator compound for vanilla's named
-// biome source preset and noise settings.
 func noiseGenerator(preset, settings string) nbt.Compound {
 	return nbt.Compound{
 		"type": nbt.String("minecraft:noise"),
@@ -267,8 +225,6 @@ func noiseGenerator(preset, settings string) nbt.Compound {
 	}
 }
 
-// worldGenSettingsFor wraps the overworld generator with the seed, whether
-// structures generate, and vanilla's default nether and end generators.
 func worldGenSettingsFor(seed int64, overworld nbt.Compound, structures bool) nbt.Compound {
 	return nbt.Compound{
 		"seed":                nbt.Long(seed),
@@ -295,9 +251,6 @@ func worldGenSettingsFor(seed int64, overworld nbt.Compound, structures bool) nb
 	}
 }
 
-// flatGeneratorSettings is the minecraft:flat compound for the world's layers:
-// one entry per slice, its biome, its structure sets (the key left out for
-// every set), features and lakes.
 func flatGeneratorSettings(g *FlatGenerator) nbt.Compound {
 	layers := make([]nbt.Tag, 0, len(g.layers))
 	for _, l := range g.layers {
@@ -333,11 +286,6 @@ func boolByte(b bool) int8 {
 	return 0
 }
 
-// ensureWorldGen writes world_gen_settings.dat if missing: at creation, or for
-// a world an older build of this server created. An older vanilla's level.dat,
-// or one still holding dimension settings, is left for vanilla's upgrade to
-// extract.
-// vanilla: LevelDatToSavedDataFileFix
 func (w *World) ensureWorldGen() error {
 	if _, err := os.Stat(filepath.Join(w.dir, worldGenFile)); err == nil {
 		return nil

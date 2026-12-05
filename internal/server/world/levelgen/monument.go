@@ -1,8 +1,5 @@
 package levelgen
 
-// MonumentRoom is one node of the monument's room graph. Connections and
-// Openings use vanilla's 3D direction order: down, up, north, south, west, east.
-// vanilla: OceanMonumentPieces.RoomDefinition
 type MonumentRoom struct {
 	Index       int
 	Connections [6]*MonumentRoom
@@ -12,7 +9,6 @@ type MonumentRoom struct {
 	scanIndex   int
 }
 
-// MonumentDown through MonumentEast are vanilla's 3D direction indices.
 const (
 	MonumentDown = iota
 	MonumentUp
@@ -45,7 +41,6 @@ func (r *MonumentRoom) findSource(scan int) bool {
 	return false
 }
 
-// MonumentPieceKind identifies the monument's block placers.
 type MonumentPieceKind uint8
 
 const (
@@ -62,8 +57,6 @@ const (
 	MonumentPenthouse
 )
 
-// MonumentPiece is a fitted room or exterior piece; Design selects a simple
-// room's decoration or a wing's elder-guardian chamber.
 type MonumentPiece struct {
 	Kind   MonumentPieceKind
 	Room   *MonumentRoom
@@ -71,8 +64,6 @@ type MonumentPiece struct {
 	Design int
 }
 
-// MonumentLayout holds the ordered room graph and fitted pieces of a building.
-// Dir is 0..3 for north, east, south, west, as in PieceFrame.
 type MonumentLayout struct {
 	BB           BoundingBox
 	Dir          int
@@ -81,9 +72,6 @@ type MonumentLayout struct {
 	Pieces       []MonumentPiece
 }
 
-// GenerateMonument assembles a building at its northwest corner. The caller
-// draws the orientation before passing the structure start's random stream.
-// vanilla: OceanMonumentPieces.MonumentBuilding
 func GenerateMonument(rng RandomSource, west, north, dir int) *MonumentLayout {
 	m := &MonumentLayout{BB: BoundingBox{west, 39, north, west + 57, 61, north + 57}, Dir: dir}
 	m.generateGraph(rng)
@@ -118,7 +106,6 @@ func GenerateMonument(rng RandomSource, west, north, dir int) *MonumentLayout {
 	return m
 }
 
-// vanilla: MonumentBuilding.generateRoomGraph
 func (m *MonumentLayout) generateGraph(rng RandomSource) {
 	var grid [75]*MonumentRoom
 	index := func(x, y, z int) int { return y*25 + z*5 + x }
@@ -148,7 +135,6 @@ func (m *MonumentLayout) generateGraph(rng RandomSource) {
 						continue
 					}
 					if other := grid[index(nx, ny, nz)]; other != nil {
-						// Grid z runs opposite to the piece-local north/south labels.
 						connection := d
 						if nz != z {
 							connection ^= 1
@@ -174,7 +160,6 @@ func (m *MonumentLayout) generateGraph(rng RandomSource) {
 			m.Rooms = append(m.Rooms, r)
 		}
 	}
-	// Only the roof's reverse connection is opened in vanilla.
 	roof.updateOpenings()
 	for i := len(m.Rooms); i > 1; i-- {
 		j := int(rng.NextIntN(int32(i)))
@@ -193,7 +178,6 @@ func (m *MonumentLayout) generateGraph(rng RandomSource) {
 			first := r.findSource(scan)
 			scan++
 			second := false
-			// Short-circuiting also controls the scan counter in Java.
 			if first {
 				second = other.findSource(scan)
 				scan++
@@ -208,7 +192,6 @@ func (m *MonumentLayout) generateGraph(rng RandomSource) {
 	m.Rooms = append(m.Rooms, roof, left, right)
 }
 
-// vanilla: OceanMonumentPiece.makeBoundingBox
 func (m *MonumentLayout) addRoom(kind MonumentPieceKind, r *MonumentRoom, w, h, d int) {
 	x, y, z := r.Index%5, r.Index/25, r.Index/5%5
 	width, depth := w*8, d*8
@@ -230,7 +213,6 @@ func (m *MonumentLayout) addRoom(kind MonumentPieceKind, r *MonumentRoom, w, h, 
 		BB: BoundingBox{ox, y * 4, oz, ox + width - 1, y*4 + h*4 - 1, oz + depth - 1}})
 }
 
-// vanilla: OceanMonumentPieces.Fit*Room, in MonumentBuilding's priority order.
 func (m *MonumentLayout) fitRoom(rng RandomSource, r *MonumentRoom) {
 	available := func(r *MonumentRoom, d int) bool {
 		return r.Openings[d] && !r.Connections[d].claimed

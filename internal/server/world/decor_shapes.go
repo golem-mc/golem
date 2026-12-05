@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// shapeCheckBlocks are the blocks a structure marks for a shape update.
-// vanilla: StructurePiece.SHAPE_CHECK_BLOCKS
 var shapeCheckBlocks = blocksNamed(
 	"minecraft:nether_brick_fence", "minecraft:oak_fence", "minecraft:spruce_fence", "minecraft:dark_oak_fence",
 	"minecraft:pale_oak_fence", "minecraft:acacia_fence", "minecraft:birch_fence", "minecraft:jungle_fence",
@@ -29,17 +27,12 @@ func shapeBlock(name string) registry.Block {
 	return b
 }
 
-// fenceSideProps are the connection properties in fenceDirNames order.
 var fenceSideProps = [4]registry.Prop{registry.PropNorth, registry.PropEast, registry.PropSouth, registry.PropWest}
 
-// Direction ordinals: down, up, north, south, west, east.
 const shFaceUp = 1
 
-// shFaceOrdinal is the ordinal of each horizontal direction, in fenceDirNames order.
 var shFaceOrdinal = [4]int{2, 5, 3, 4}
 
-// markShape records a placed block for reconnectShapes if it is one of
-// shapeCheckBlocks. vanilla: StructurePiece.placeBlock, markPosForPostProcessing
 func (r *decorRegion) markShape(x, y, z int32) {
 	if shapeCheckBlocks[registry.BlockOf(r.get(x, y, z))] {
 		ps := r.protoAt(x, z)
@@ -47,20 +40,13 @@ func (r *decorRegion) markShape(x, y, z int32) {
 	}
 }
 
-// markPost records a block placed by a feature for reconnectShapes whatever
-// its kind. vanilla: ChunkAccess.markPosForPostProcessing
 func (r *decorRegion) markPost(x, y, z int32) {
 	ps := r.protoAt(x, z)
 	ps.shapes = append(ps.shapes, posKey{x & 15, y - r.minY, z & 15})
 }
 
-// multifaceUpdateOrder is Direction.UPDATE_SHAPE_ORDER as direction indices
-// (west, east, north, south, down, up).
 var multifaceUpdateOrder = [dirCount]int{dirWest, dirEast, dirNorth, dirSouth, dirDown, dirUp}
 
-// multifaceShape drops the faces of a multiface block whose host cannot hold
-// them, and the block with its last face.
-// vanilla: MultifaceBlock.updateShape
 func (r *decorRegion) multifaceShape(state uint16, x, y, z int32) uint16 {
 	for _, d := range multifaceUpdateOrder {
 		if stateFaceMask(state) == 0 {
@@ -75,9 +61,6 @@ func (r *decorRegion) multifaceShape(state uint16, x, y, z int32) uint16 {
 	return state
 }
 
-// reconnectShapes is the shape update the chunk's marked blocks get once their
-// neighbours exist: fences and bars connect, a torch or ladder without support
-// breaks. vanilla: ProtoChunk.markPosForPostProcessing, Block.updateFromNeighbourShapes
 func (r *decorRegion) reconnectShapes(own *decorProto) {
 	if len(own.shapes) == 0 {
 		return
@@ -91,9 +74,6 @@ func (r *decorRegion) reconnectShapes(own *decorProto) {
 		b := registry.BlockOf(state)
 		if b == registry.BlockWater && bubbleWaterSource(state) {
 			if col := bubbleColumnStateFor(r.get(x, y-1, z), state); col != state {
-				// The fluid tick spreads sideways over the column's base before
-				// the block tick replaces the source with a bubble column.
-				// vanilla: LevelChunk.postProcessGeneration
 				r.spreadBubbleSource(x, y, z, state)
 				r.set(x, y, z, col)
 				r.breakSeagrassAround(x, y, z)
@@ -114,7 +94,6 @@ func (r *decorRegion) reconnectShapes(own *decorProto) {
 				r.set(x, y, z, airState)
 			}
 		case ladderBlock, wallTorchBlock:
-			// The support is behind the facing; its face toward the block must be full.
 			facing := fenceDirIndex(registry.StateValue(state, registry.PropFacing))
 			o := fenceOffsets[(facing+2)&3]
 			if !registry.FaceSturdy(r.get(x+o[0], y, z+o[1]), shFaceOrdinal[facing], registry.SupportFull) {
@@ -135,11 +114,11 @@ func (r *decorRegion) reconnectShapes(own *decorProto) {
 				r.dropUnsupported(x, y, z)
 				continue
 			}
-			if b.InTag(registry.TagIDSpeleothems) { // a lake's mark above its air or barrier
+			if b.InTag(registry.TagIDSpeleothems) {
 				r.templateShape(x, y, z)
 				continue
 			}
-			if !shapeCheckBlocks[b] { // a disk's mark: a plant that lost its support
+			if !shapeCheckBlocks[b] {
 				r.dropUnsupported(x, y, z)
 				continue
 			}
@@ -156,7 +135,6 @@ func (r *decorRegion) reconnectShapes(own *decorProto) {
 	}
 }
 
-// spreadBubbleSource applies the fluid tick of a marked bubble column base.
 func (r *decorRegion) spreadBubbleSource(x, y, z int32, state uint16) {
 	fs := fluidHolding(state)
 	flows, winners := fluidSideFlows(r, x, y, z, state, fs, fluidBehaviours[fluidWater])
@@ -186,12 +164,6 @@ func (r *decorRegion) spreadBubbleSource(x, y, z int32, state uint16) {
 	}
 }
 
-// breakSeagrassAround is the shape update a write sends its neighbours, for
-// the only blocks a bubble column's write can break: a seagrass that no longer
-// survives (over magma, or a half without its partner) breaks into its water,
-// whose own write updates on. The bubble column's write is flag 2, without
-// UPDATE_KNOWN_SHAPE, unlike the 276 of the marked block's own update.
-// vanilla: BubbleColumnBlock.updateColumn, Level.setBlock, DoublePlantBlock.updateShape, Block.updateOrDestroy, Level.destroyBlock
 func (r *decorRegion) breakSeagrassAround(x, y, z int32) {
 	for _, d := range multifaceUpdateOrder {
 		o := dirDelta[d]
@@ -212,11 +184,6 @@ func (r *decorRegion) breakSeagrassAround(x, y, z int32) {
 	}
 }
 
-// plantShape turns a marked growing-plant body with no plant ahead into its
-// head, and a head with plant ahead into its body. The head's age comes from a
-// random seeded by the world seed and position rather than the level random,
-// so generation stays independent of order.
-// vanilla: GrowingPlantBodyBlock.updateShape, GrowingPlantHeadBlock.updateShape
 func (r *decorRegion) plantShape(b registry.Block, state uint16, x, y, z int32) {
 	g := growingPlantOf(b)
 	n := registry.BlockOf(r.get(x+g.dir[0], y+g.dir[1], z+g.dir[2]))
@@ -224,7 +191,7 @@ func (r *decorRegion) plantShape(b registry.Block, state uint16, x, y, z int32) 
 	var next uint16
 	switch {
 	case b == g.body && !ahead:
-		pos := int64(x&0x3FFFFFF)<<38 | int64(z&0x3FFFFFF)<<12 | int64(y&0xFFF) // BlockPos.asLong
+		pos := int64(x&0x3FFFFFF)<<38 | int64(z&0x3FFFFFF)<<12 | int64(y&0xFFF)
 		age := levelgen.NewLegacyRandom(r.worldSeed ^ pos).NextIntN(plantHeadMaxAge)
 		next, _ = registry.WithInt(g.head.DefaultState(), registry.PropAge, int(age))
 	case b == g.head && ahead:
@@ -233,15 +200,11 @@ func (r *decorRegion) plantShape(b registry.Block, state uint16, x, y, z int32) 
 		return
 	}
 	if b == registry.BlockCaveVines || b == registry.BlockCaveVinesPlant {
-		// vanilla: CaveVinesPlantBlock.updateHeadAfterConvertedFromBody, CaveVinesBlock.updateBodyAfterConvertedFromHead
 		next, _ = registry.WithBool(next, registry.PropBerries, registry.StateBool(state, registry.PropBerries))
 	}
 	r.set(x, y, z, next)
 }
 
-// wallUpdatedFromNeighbours runs a wall's updateShape from every side in
-// update order, so its arms and post follow the blocks around and above.
-// vanilla: Block.updateFromNeighbourShapes, WallBlock.updateShape
 func (r *decorRegion) wallUpdatedFromNeighbours(state uint16, x, y, z int32) uint16 {
 	b := registry.BlockOf(state)
 	for _, d := range multifaceUpdateOrder {
@@ -269,7 +232,6 @@ func fenceDirIndex(name string) int {
 	return 0
 }
 
-// templateShapes settles placed blocks and their neighbours.
 func (r *decorRegion) templateShapes(placed []posKey) {
 	if len(placed) == 0 {
 		return
@@ -284,9 +246,6 @@ func (r *decorRegion) templateShapes(placed []posKey) {
 	for _, k := range placed {
 		shape.fill(treePos(k))
 	}
-	// Edge updates are directional and ordered; eagerly settling every
-	// neighbour changes the sides of stacked walls that vanilla leaves low.
-	// vanilla: StructureTemplate.placeInWorld, updateShapeAtEdge
 	(&treeBuild{r: r}).updateShapeAtEdge(shape)
 	settleTemplateShapes(r, placed)
 }
@@ -297,7 +256,6 @@ type templateShapeRegion interface {
 	set(x, y, z int32, state uint16)
 }
 
-// settleTemplateShapes updates the placed blocks and their horizontal neighbours.
 func settleTemplateShapes(r templateShapeRegion, placed []posKey) {
 	for _, k := range placed {
 		templateShape(r, k[0], k[1], k[2])
@@ -312,8 +270,6 @@ func settleTemplateShapes(r templateShapeRegion, placed []posKey) {
 
 func (r *decorRegion) templateShape(x, y, z int32) { templateShape(r, x, y, z) }
 
-// templateShape updates the neighbour-dependent states after template placement.
-// vanilla: StructureTemplate.placeInWorld, Block.updateFromNeighbourShapes
 func templateShape(r templateShapeRegion, x, y, z int32) {
 	state := r.get(x, y, z)
 	b := registry.BlockOf(state)
@@ -331,7 +287,6 @@ func templateShape(r templateShapeRegion, x, y, z int32) {
 			state, _ = registry.WithProp(state, registry.PropThickness, thickness)
 		}
 	case b.InTag(registry.TagIDDoors):
-		// vanilla: DoorBlock.updateShape
 		half := registry.StateValue(state, registry.PropHalf)
 		dy, other := int32(1), "upper"
 		if half == "upper" {
@@ -342,7 +297,6 @@ func templateShape(r templateShapeRegion, x, y, z int32) {
 			state, _ = registry.WithProp(neighbour, registry.PropHalf, half)
 		}
 	case b.Type() == registry.BlockTypeFence:
-		// vanilla: FenceBlock.updateShape
 		for d, o := range fenceOffsets {
 			state, _ = registry.WithBool(state, fenceSideProps[d], registry.ConnectsToFence(b, r.get(x+o[0], y, z+o[1]), fenceDirNames[d]))
 		}
@@ -372,8 +326,6 @@ func templateShape(r templateShapeRegion, x, y, z int32) {
 	r.set(x, y, z, state)
 }
 
-// finalLightAtLeast13 checks the only paths short enough to carry light
-// of 13: emission is at most 15 and every edge attenuates by at least one.
 func (r *decorRegion) finalLightAtLeast13(x, y, z int32) bool {
 	return r.lightAtLeast13(x, y, z, nil)
 }
@@ -434,8 +386,6 @@ func (r *decorRegion) lightAtLeast13(x, y, z int32, sourceEnabled func(x, z int3
 	return false
 }
 
-// replayedSkyFloor is the column's sky source floor as the replayed light
-// engine holds it: captured by PrimeLightSources, else read from get.
 func (g *decorState) replayedSkyFloor(get func(x, y, z int32) uint16, x, z, minY, height int32) int32 {
 	if light := g.lightReplay[ChunkPos{X: x >> 4, Z: z >> 4}]; light.sources != nil {
 		return light.sources[(z&15)*16+x&15]
@@ -443,8 +393,6 @@ func (g *decorState) replayedSkyFloor(get func(x, y, z int32) uint16, x, z, minY
 	return skySourceFloor(get, x, z, minY, height)
 }
 
-// skySourceFloor is the first source above an occluded downward edge.
-// vanilla: ChunkSkyLightSources.findLowestSourceY; lightCtx.fillSkyColumns
 func skySourceFloor(get func(x, y, z int32) uint16, x, z, minY, height int32) int32 {
 	return skySourceBelow(get, x, z, minY+height, minY, airState)
 }
@@ -460,9 +408,6 @@ func skySourceBelow(get func(x, y, z int32) uint16, x, z, topY, minY int32, top 
 	return minY
 }
 
-// updateSkySourceFloor checks only the two changed edges; an unrelated write
-// must not repair columns missed while INITIALIZE_LIGHT was pending.
-// vanilla: ChunkSkyLightSources.update, updateEdge
 func updateSkySourceFloor(get func(x, y, z int32) uint16, x, y, z, minY, floor int32) int32 {
 	if y+1 < floor {
 		return floor

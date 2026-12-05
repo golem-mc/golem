@@ -8,24 +8,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Decoration steps a flat world's settings adjust.
-// vanilla: GenerationStep.Decoration
 const (
 	lakesStep                = 1
 	topLayerModificationStep = 10
 )
 
-// flatLavaLakes are the LAKES features lakes adds, in order.
-// vanilla: FlatLevelGeneratorSettings.createLakesList
 var flatLavaLakes = []string{"minecraft:lake_lava_underground", "minecraft:lake_lava_surface"}
 
-// overworldFeatures is the flat world's decoration before its fills: with
-// lakes the lava lakes in LAKES, with features the biome's own features in
-// every step but the structure steps (and LAKES when lakes replaces it). Each
-// is slotted by its rank in its step's list and carries biome 0, the one biome
-// a flat world's source answers. A biome outside the overworld's parameter
-// list has no feature data here, so it decorates nothing.
-// vanilla: FlatLevelGeneratorSettings.adjustGenerationSettings, FeatureSorter.buildFeaturesPerStep
 func (g *FlatGenerator) overworldFeatures() []terrain.OverworldFeature {
 	decorate := g.features && (!g.void() || g.biomeName == "minecraft:the_void")
 	biome, known := overworldBiomeNamed(g.biomeName)
@@ -57,8 +46,6 @@ func (g *FlatGenerator) overworldFeatures() []terrain.OverworldFeature {
 	return out
 }
 
-// void reports a flat world whose layers are all air, or that has none.
-// vanilla: FlatLevelGeneratorSettings.updateLayers (voidGen)
 func (g *FlatGenerator) void() bool {
 	for _, l := range g.layers {
 		if registry.BlockOf(l.state) != registry.BlockAir {
@@ -68,7 +55,6 @@ func (g *FlatGenerator) void() bool {
 	return true
 }
 
-// overworldBiomeNamed is the overworld parameter list's biome of a biome id.
 func overworldBiomeNamed(name string) (terrain.OverworldBiome, bool) {
 	for b := range terrain.OverworldBiome(terrain.OverworldBiomeCount) {
 		if name == "minecraft:"+b.Name() {
@@ -78,12 +64,6 @@ func overworldBiomeNamed(name string) (terrain.OverworldBiome, bool) {
 	return 0, false
 }
 
-// fills are the TOP_LAYER_MODIFICATION features that write each y of a layer
-// outside the base, after the step's other features in placed: an air cell of
-// the chunk at that y takes the layer's state. An air layer's fill writes
-// nothing and is left out; it draws no randomness, so its slot changes no
-// other feature.
-// vanilla: FlatLevelGeneratorSettings.adjustGenerationSettings, FillLayerFeature
 func (g *FlatGenerator) fills(placed []terrain.OverworldFeature) []overworldPlaced {
 	index := int32(0)
 	for _, f := range placed {

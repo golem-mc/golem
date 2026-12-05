@@ -13,15 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The overworld's placed features without a hand port are interpreted from
-// the JSON the vanilla data generator writes (levelgen.PlacedFeatureJSON), so
-// their numbers are vanilla's. The generator keeps only features made of the
-// types handled here; a type or key this file does not handle panics at
-// start-up, never places differently.
-
-// jobj is a JSON object of the data pack. The accessors panic on a missing or
-// mistyped key: the files are the generator's output, so a gap is a bug in
-// this port, caught the first time the features are built.
 type jobj map[string]any
 
 func parseJSON(s string) jobj {
@@ -44,7 +35,6 @@ func (o jobj) num(k string) float64 {
 
 func (o jobj) integer(k string) int32 { return int32(o.num(k)) }
 
-// integerOr is an optionalFieldOf integer.
 func (o jobj) integerOr(k string, def int32) int32 {
 	if !o.has(k) {
 		return def
@@ -52,7 +42,6 @@ func (o jobj) integerOr(k string, def int32) int32 {
 	return o.integer(k)
 }
 
-// intIn reads a Codec.intRange field.
 func (o jobj) intIn(k string, lo, hi int32) int32 {
 	n := o.integer(k)
 	if n < lo || n > hi {
@@ -68,7 +57,6 @@ func (o jobj) intInOr(k string, lo, hi, def int32) int32 {
 	return o.intIn(k, lo, hi)
 }
 
-// floatIn reads a Codec.floatRange field.
 func (o jobj) floatIn(k string, lo, hi float32) float32 {
 	n := float32(o.num(k))
 	if !(n >= lo && n <= hi) {
@@ -85,8 +73,6 @@ func (o jobj) str(k string) string {
 	return v
 }
 
-// flag reads a JSON boolean or the numeric tag used by SNBT.
-// vanilla: NbtOps.getBooleanValue
 func (o jobj) flag(k string) bool {
 	v, ok := jbool(o[k])
 	if !ok {
@@ -126,8 +112,6 @@ func (o jobj) arr(k string) []any {
 	return v
 }
 
-// unported marks a feature that uses something this port does not model. The
-// tree features' compile skips such a feature; any other caller lets it panic.
 type unported string
 
 func modelFail(format string, args ...any) {
@@ -139,7 +123,6 @@ func jtype(o jobj) string {
 	return strings.TrimPrefix(s, "minecraft:")
 }
 
-// asJobj reads a JSON object: a decoded one is a plain map.
 func asJobj(v any) (jobj, bool) {
 	switch t := v.(type) {
 	case jobj:
@@ -166,8 +149,6 @@ func jint(v any) int32 {
 	return int32(f)
 }
 
-// jfloat reads a Java float field: the file holds its shortest decimal, which
-// rounds back to the same float32.
 func jfloat(v any) float64 {
 	f, ok := v.(float64)
 	if !ok {
@@ -176,7 +157,6 @@ func jfloat(v any) float64 {
 	return float64(float32(f))
 }
 
-// jstrings reads a holder set: one name or a list of them.
 func jstrings(v any) []string {
 	switch t := v.(type) {
 	case string:
@@ -192,7 +172,6 @@ func jstrings(v any) []string {
 	return nil
 }
 
-// jonly stops at a key the interpreter does not handle.
 func jonly(o jobj, keys ...string) {
 	for k := range o {
 		if k != "type" && !slices.Contains(keys, k) {
@@ -208,7 +187,6 @@ func jvec(o jobj) [3]int32 {
 	return predicateOffset(o, "offset")
 }
 
-// jvecAt reads the x, y, z list under key; zero when it is absent.
 func jvecAt(o jobj, key string) (v [3]int32) {
 	if l, ok := o[key].([]any); ok {
 		for i := range v {
@@ -218,7 +196,6 @@ func jvecAt(o jobj, key string) (v [3]int32) {
 	return v
 }
 
-// vanilla: Vec3i.offsetCodec, StateTestingPredicate, VolumeMatchPredicate
 func predicateOffset(o jobj, key string) [3]int32 {
 	list := o.arr(key)
 	var v [3]int32
@@ -236,8 +213,6 @@ func predicateOffset(o jobj, key string) [3]int32 {
 	return v
 }
 
-// --- Int providers ---
-
 type intProvider func(rng *levelgen.WorldgenRandom) int32
 
 func inclusiveIntBounds(o jobj) (int32, int32) {
@@ -248,8 +223,6 @@ func inclusiveIntBounds(o jobj) (int32, int32) {
 	return lo, hi
 }
 
-// compileInt reads an IntProvider: a bare number is a constant.
-// vanilla: IntProvider.CODEC
 func compileInt(v any) intProvider {
 	if _, ok := v.(float64); ok {
 		c := jint(v)
@@ -278,7 +251,6 @@ func compileInt(v any) intProvider {
 	case "very_biased_to_bottom":
 		jonly(o, "min_inclusive", "max_inclusive")
 		lo, hi := inclusiveIntBounds(o)
-		// vanilla: VeryBiasedToBottomInt.sample
 		return func(rng *levelgen.WorldgenRandom) int32 {
 			outer := rng.NextIntN(hi - lo + 1)
 			middle := rng.NextIntN(outer + 1)
@@ -315,8 +287,6 @@ func compileInt(v any) intProvider {
 	return nil
 }
 
-// intProviderRange is the least and greatest value an IntProvider can yield.
-// vanilla: IntProvider.getMinValue, getMaxValue
 func intProviderRange(v any) (lo, hi int32) {
 	if _, ok := v.(float64); ok {
 		return jint(v), jint(v)
@@ -342,8 +312,6 @@ func intProviderRange(v any) (lo, hi int32) {
 	return lo, hi
 }
 
-// compileIntIn reads an IntProvider whose range must lie within [lo, hi].
-// vanilla: IntProviders.codec(min, max)
 func compileIntIn(v any, lo, hi int32) intProvider {
 	p := compileInt(v)
 	if l, h := intProviderRange(v); l < lo || h > hi {
@@ -354,7 +322,6 @@ func compileIntIn(v any, lo, hi int32) intProvider {
 
 type floatProvider func(rng *levelgen.WorldgenRandom) float32
 
-// compileFloatIn reads a FloatProviders.codec(min, max).
 func compileFloatIn(v any, minValue, maxValue float32) floatProvider {
 	p, lo, hi := compileFloat(v)
 	if !(lo >= minValue && hi <= maxValue) {
@@ -399,7 +366,6 @@ func compileFloat(v any) (floatProvider, float32, float32) {
 		}
 		start := (span - plateau) / 2
 		end := span - start
-		// vanilla: TrapezoidFloat.sample
 		return func(rng *levelgen.WorldgenRandom) float32 {
 			return lo + float32(rng.NextFloat()*end) + float32(rng.NextFloat()*start)
 		}, lo, hi
@@ -408,13 +374,10 @@ func compileFloat(v any) (floatProvider, float32, float32) {
 	return nil, 0, 0
 }
 
-// clampedNormal is ClampedNormalFloat.sample; Mth.normal rounds the Gaussian
-// and the product to float before adding the mean.
 func clampedNormal(rng *levelgen.WorldgenRandom, mean, deviation, lo, hi float32) float32 {
 	return min(max(mean+float32(float32(rng.NextGaussian())*deviation), lo), hi)
 }
 
-// trapezoid is TrapezoidInt.sample.
 func trapezoid(lo, hi, plateau int32) intProvider {
 	between := func(rng *levelgen.WorldgenRandom, a, b int32) int32 { return rng.NextIntN(b-a+1) + a }
 	return func(rng *levelgen.WorldgenRandom) int32 {
@@ -431,7 +394,6 @@ func trapezoid(lo, hi, plateau int32) intProvider {
 	}
 }
 
-// vanilla: WeightedList.nonEmptyCodec
 func checkProviderWeights(weights []int32, provider string) {
 	var total int64
 	for _, weight := range weights {
@@ -445,8 +407,6 @@ func checkProviderWeights(weights []int32, provider string) {
 	}
 }
 
-// pickWeighted draws an index by weight with one nextInt of the total.
-// vanilla: WeightedList.getRandomOrThrow
 func pickWeighted(rng *levelgen.WorldgenRandom, weights []int32) int {
 	var total int32
 	for _, w := range weights {
@@ -461,8 +421,6 @@ func pickWeighted(rng *levelgen.WorldgenRandom, weights []int32) int {
 	}
 	return len(weights) - 1
 }
-
-// --- Block states and providers ---
 
 func compileBlockState(v any) uint16 {
 	if name, ok := v.(string); ok {
@@ -526,14 +484,11 @@ func compileNoise(o jobj, key string) *terrain.NoiseStack {
 	return terrain.NewParityNormalNoise(int(jint(n["firstOctave"])), amps...).Create(rng)
 }
 
-// pickByNoise is NoiseProvider.getRandomState.
 func pickByNoise(states []uint16, noise float32) uint16 {
 	v := min(max((1+noise)/2, 0), 0.9999)
 	return states[int(v*float32(len(states)))]
 }
 
-// compileState reads a BlockStateProvider.
-// vanilla: BlockStateProvider.CODEC
 func compileState(v any) stateProvider { return providerCompiler{}.state(v) }
 
 func (c providerCompiler) state(v any) stateProvider {
@@ -603,14 +558,13 @@ func (c providerCompiler) state(v any) stateProvider {
 			modelFail("dual noise variety must have two bounds")
 		}
 		vlo, vhi := jint(vl[0]), jint(vl[1])
-		if vlo < 1 || vhi > 64 || vlo > vhi { // vanilla: DualNoiseProvider.CODEC
+		if vlo < 1 || vhi > 64 || vlo > vhi {
 			modelFail("dual noise variety must be within 1 to 64")
 		}
 		slowAt := func(x, y, z int32) float32 {
 			return slow.Get3D(float64(float32(x)*slowScale), float64(float32(y)*slowScale), float64(float32(z)*slowScale))
 		}
 		return func(_ *decorRegion, p [3]int32) uint16 {
-			// vanilla: Mth.clampedMap
 			t := min(max((float64(slowAt(p[0], p[1], p[2]))+1)/2, 0), 1)
 			lo, hi := float64(vlo), float64(vhi+1)
 			n := int(lo + t*(hi-lo))
@@ -645,11 +599,8 @@ func (c providerCompiler) state(v any) stateProvider {
 	return nil
 }
 
-// optState is BlockStateProvider.getOptionalState: false for a rule-based
-// provider none of whose rules matched.
 type optState func(r *decorRegion, p [3]int32) (uint16, bool)
 
-// compileOptState reads a BlockStateProvider by its optional state.
 func compileOptState(v any) optState { return providerCompiler{}.optional(v) }
 
 func (c providerCompiler) optional(v any) optState {
@@ -665,7 +616,6 @@ func (c providerCompiler) optional(v any) optState {
 	return func(r *decorRegion, p [3]int32) (uint16, bool) { return sp(r, p), true }
 }
 
-// rules reads RuleBasedStateProvider: the first matching child with a state, else the fallback.
 func (c providerCompiler) rules(o jobj) optState {
 	jonly(o, "rules", "fallback")
 	type rule struct {
@@ -696,13 +646,10 @@ func (c providerCompiler) rules(o jobj) optState {
 	}
 }
 
-// --- Block predicates ---
-
 type blockPred func(r *decorRegion, p [3]int32) bool
 
 func compilePred(v any) blockPred {
 	o := jobjOf(v)
-	// at tests the state at the predicate's offset.
 	at := func(test func(uint16) bool) blockPred {
 		off := jvec(o)
 		return func(r *decorRegion, p [3]int32) bool {
@@ -755,7 +702,6 @@ func compilePred(v any) blockPred {
 			return placementSurvives(r, st, p[0]+off[0], p[1]+off[1], p[2]+off[2])
 		}
 	case "volume_match":
-		// vanilla: VolumeMatchPredicate.test; min and max are inclusive offsets.
 		jonly(o, "min", "max", "match")
 		lo, hi := predicateOffset(o, "min"), predicateOffset(o, "max")
 		for i := range lo {
@@ -800,7 +746,6 @@ func compilePred(v any) blockPred {
 	return nil
 }
 
-// fluidName is the registry name of the fluid a state holds.
 func fluidName(s uint16) string {
 	fs := fluidHolding(s)
 	switch {
@@ -815,8 +760,6 @@ func fluidName(s uint16) string {
 	}
 	return "minecraft:flowing_lava"
 }
-
-// --- Heightmaps ---
 
 type heightmapKind uint8
 
@@ -835,7 +778,6 @@ var heightmapKinds = map[string]heightmapKind{
 	"MOTION_BLOCKING": hmMotionBlocking, "MOTION_BLOCKING_NO_LEAVES": hmMotionBlockingNoLeaves,
 }
 
-// oceanFloorByState is Heightmap.Types.OCEAN_FLOOR's blocksMotion read.
 var oceanFloorByState = func() (m [65536]bool) {
 	for s := range m {
 		m[s] = heightmapSolid(uint16(s))
@@ -843,9 +785,6 @@ var oceanFloorByState = func() (m [65536]bool) {
 	return m
 }()
 
-// heightOf is WorldGenRegion.getHeight: one above the highest block the heightmap
-// counts, the dimension's minimum for an empty column.
-// vanilla: ChunkStatus.heightmapsAfter, ProtoChunk.setBlockState
 func (r *decorRegion) heightOf(kind heightmapKind, x, z int32) int32 {
 	switch kind {
 	case hmWorldSurfaceWG, hmOceanFloorWG:
@@ -861,10 +800,6 @@ func (r *decorRegion) heightOf(kind heightmapKind, x, z int32) int32 {
 	}
 }
 
-// --- Placement modifiers ---
-
-// compileMods reads a placement list. A biome filter is the feature's own
-// biome set; a placed feature inside a selector has none.
 func compileMods(list []any, biomes uint64, top bool) []placementMod {
 	mods := make([]placementMod, len(list))
 	for i, x := range list {
@@ -873,8 +808,6 @@ func compileMods(list []any, biomes uint64, top bool) []placementMod {
 	return mods
 }
 
-// compileAnchor reads a VerticalAnchor once; bounds remain dimension-dependent.
-// vanilla: VerticalAnchor.resolveY
 func compileAnchor(v any) func(minY, height int32) int32 {
 	o := jobjOf(v)
 	for k, x := range o {
@@ -910,7 +843,7 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 		if !top {
 			modelFail("biome filter in a nested placed feature")
 		}
-		if biomes == 0 { // a feature compiled without a biome set places everywhere
+		if biomes == 0 {
 			return func(_ *decorRegion, p [3]int32, next walkNext) { next.call(p) }
 		}
 		return biomeMod(biomes)
@@ -928,7 +861,6 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 	case "random_chance":
 		jonly(o, "chance")
 		chance := float32(jfloat(o["chance"]))
-		// vanilla: RandomChancePlacement.shouldPlace
 		return func(r *decorRegion, p [3]int32, next walkNext) {
 			if r.rng.NextFloat() < chance {
 				next.call(p)
@@ -952,9 +884,6 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 			modelFail("unknown heightmap %v", o["heightmap"])
 		}
 		lo, hi := o.integerOr("min_inclusive", math.MinInt32), o.integerOr("max_inclusive", math.MaxInt32)
-		// The bounds are offsets from the surface, summed in int64 so the
-		// unbounded defaults do not wrap.
-		// vanilla: SurfaceRelativeThresholdFilter
 		return func(r *decorRegion, p [3]int32, next walkNext) {
 			h, y := int64(r.heightOf(kind, p[0], p[2])), int64(p[1])
 			if h+int64(lo) <= y && y <= h+int64(hi) {
@@ -972,8 +901,6 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 		low, high := compileAnchor(h["min_inclusive"]), compileAnchor(h["max_inclusive"])
 		return func(r *decorRegion, p [3]int32, next walkNext) {
 			minY, height := r.minY, r.height
-			// vanilla: WorldGenerationContext; flat generation starts at 0
-			// even when the dimension and its terrain layers start below it.
 			if g, ok := r.src.(*OverworldGenerator); ok {
 				minY = max(minY, g.minY())
 			}
@@ -1000,7 +927,6 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 		jonly(o, "xz_size", "y_size", "include_edges", "include_interior")
 		xz, ySize := compileInt(o["xz_size"]), compileInt(o["y_size"])
 		edges, interior := o.flagOr("include_edges", true), o.flagOr("include_interior", true)
-		// vanilla: CuboidPlacement.modify
 		return func(r *decorRegion, p [3]int32, next walkNext) {
 			height := ySize(r.rng)
 			width := xz(r.rng)
@@ -1059,7 +985,6 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 	case "environment_scan":
 		return compileScan(o)
 	case "randomly_selected":
-		// vanilla: RandomlySelectedPlacement.modify, Util.getRandom
 		jonly(o, "placements")
 		mods := compileMods(o.arr("placements"), biomes, top)
 		if len(mods) == 0 {
@@ -1073,7 +998,6 @@ func compileMod(o jobj, biomes uint64, top bool) placementMod {
 	return nil
 }
 
-// compileScan is EnvironmentScanPlacement.
 func compileScan(o jobj) placementMod {
 	jonly(o, "direction_of_search", "target_condition", "allowed_search_condition", "max_steps")
 	dir := dirDelta[dirIndex(o["direction_of_search"].(string))][1]
@@ -1105,21 +1029,13 @@ func compileScan(o jobj) placementMod {
 	}
 }
 
-// --- Placed features ---
-
-// compilePlaced reads a placed feature: its placement list and the feature
-// they feed. The returned function reports whether anything was placed.
-// vanilla: PlacedFeature.placeWithContext
 func compilePlaced(doc jobj, biomes uint64, top bool) ([]placementMod, featureFn) {
-	if name, ok := doc["feature"].(string); ok { // a tree-table feature, by name
+	if name, ok := doc["feature"].(string); ok {
 		return compileMods(doc.arr("placement"), biomes, top), compileConfigured(registry.Qualify(name))
 	}
 	return compileMods(doc.arr("placement"), biomes, top), compileFeature(doc.obj("feature"))
 }
 
-// nestedPlaced is a placed feature a selector holds, run on a position of the
-// selector's own.
-// vanilla: PlacedFeature.place
 func nestedPlaced(doc jobj) featureFn {
 	mods, feature := compilePlaced(doc, 0, false)
 	return func(r *decorRegion, p [3]int32) bool {
@@ -1133,8 +1049,6 @@ func nestedPlaced(doc jobj) featureFn {
 	}
 }
 
-// placedRef is a placed feature a selector holds: a name in the tree table or
-// an inline one.
 func placedRef(v any) featureFn {
 	if name, ok := v.(string); ok {
 		f := treePlaced(registry.Qualify(name), 0)
@@ -1143,8 +1057,6 @@ func placedRef(v any) featureFn {
 	return nestedPlaced(jobjOf(v))
 }
 
-// compileJSONPlaced builds the placed feature of an overworld feature slot from
-// the data generator's JSON; false for a feature the file does not hold.
 func compileJSONPlaced(f terrain.OverworldFeature) (overworldPlaced, bool) {
 	data := levelgen.PlacedFeatureJSON(f.Name)
 	if data == "" {

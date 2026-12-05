@@ -1,8 +1,5 @@
 package levelgen
 
-// The golden files under testdata come from the vanilla server's own classes;
-// `go generate ./internal/server/world/levelgen` rewrites them (see tools/README.md).
-
 //go:generate go run ../../../../tools/gen overworld-features
 //go:generate go run ../../../../tools/gen placed-features
 //go:generate go run ../../../../tools/gen sculk-features

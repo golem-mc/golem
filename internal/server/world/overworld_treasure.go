@@ -10,7 +10,6 @@ import (
 
 type buriedTreasureStructure struct{}
 
-// vanilla: BuriedTreasureStructure.findGenerationPoint
 func (buriedTreasureStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
 	x, z := ctx.chunkX*16, ctx.chunkZ*16
 	return [3]int32{x + 8, ctx.g.columnHeight(x+8, z+8), z + 8}, func() []structurePiece {
@@ -36,7 +35,6 @@ func (p *buriedTreasurePiece) nbt() nbt.Compound {
 
 var buriedTreasureBase = blockSet(registry.BlockSandstone, registry.BlockStone, registry.BlockAndesite, registry.BlockGranite, registry.BlockDiorite)
 
-// vanilla: BuriedTreasurePiece.postProcess
 func (p *buriedTreasurePiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -54,7 +52,6 @@ func (p *buriedTreasurePiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 		if liquidOrAir(soft) {
 			soft = registry.BlockSand.DefaultState()
 		}
-		// Direction.values: down, up, north, south, west, east.
 		for i, d := range [6]posKey{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}} {
 			nx, ny, nz := x+d[0], y+d[1], z+d[2]
 			if !liquidOrAir(r.get(nx, ny, nz)) {

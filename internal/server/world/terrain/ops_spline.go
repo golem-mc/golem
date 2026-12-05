@@ -2,12 +2,7 @@ package terrain
 
 import "math"
 
-// splineNode is a node of a cubic Hermite spline tree evaluated in float32:
-// a leaf is a constant, an inner node interpolates its points' values along
-// one coordinate. Every product that feeds a sum is wrapped in float32(...),
-// which stops Go fusing it into an FMA. vanilla: CubicSpline
 type splineNode struct {
-	// coord indexes splineSet.coords; -1 for a constant leaf.
 	coord       int
 	constant    float32
 	locations   []float32
@@ -15,9 +10,6 @@ type splineNode struct {
 	derivatives []float32
 }
 
-// splineSet collects the coordinate samplers its splines read; a coordinate
-// used by several nodes is sampled once per evaluation.
-// vanilla: SplineFunction.Sampler
 type splineSet struct{ coords []Sampler }
 
 func (ss *splineSet) index(s Sampler) int {
@@ -30,7 +22,6 @@ func (ss *splineSet) index(s Sampler) int {
 	return len(ss.coords) - 1
 }
 
-// splineBuilder collects points in ascending order. vanilla: CubicSpline.Builder
 type splineBuilder struct {
 	n         splineNode
 	transform func(float32) float32
@@ -42,17 +33,14 @@ func (ss *splineSet) builder(coord Sampler, transform func(float32) float32) *sp
 	return &splineBuilder{n: splineNode{coord: ss.index(coord)}, transform: transform}
 }
 
-// add is a point with a constant value and slope 0.
 func (b *splineBuilder) add(location, value float32) *splineBuilder {
 	return b.addSlope(location, value, 0)
 }
 
-// addSlope is a point with a constant value and the given slope.
 func (b *splineBuilder) addSlope(location, value, slope float32) *splineBuilder {
 	return b.push(location, &splineNode{coord: -1, constant: b.transform(value)}, slope)
 }
 
-// addSpline is a point whose value is another spline, with slope 0.
 func (b *splineBuilder) addSpline(location float32, value *splineNode) *splineBuilder {
 	return b.push(location, value, 0)
 }
@@ -75,10 +63,8 @@ func (b *splineBuilder) build() *splineNode {
 	return &n
 }
 
-// lerpF32 is vanilla: Mth.lerp(float, float, float).
 func lerpF32(alpha, p0, p1 float32) float32 { return lerp(alpha, p0, p1) }
 
-// splineInput lets the recursive sampler use either input without making it escape.
 type splineInput struct {
 	point  *pointInput
 	buffer *bufferInput
@@ -99,14 +85,11 @@ func (n *splineNode) linearExtend(input, value float32, index int) float32 {
 	return value + float32(d*float32(input-n.locations[index]))
 }
 
-// sample is vanilla: CubicSpline.sample.
 func (n *splineNode) sample(in *splineInput) float32 {
 	if n.coord < 0 {
 		return n.constant
 	}
 	input := in.coordinate(n.coord)
-	// vanilla: Multipoint.findIntervalStart, Mth.binarySearch: the first
-	// location above the input, less one.
 	lo, hi := 0, len(n.locations)
 	for hi > lo {
 		mid := lo + (hi-lo)/2
@@ -134,13 +117,11 @@ func (n *splineNode) sample(in *splineInput) float32 {
 	return lerp(t, y1, y2) + float32(float32(t*float32(1-t))*lerp(t, a, b))
 }
 
-// splineSampler is vanilla: SplineFunction.Sampler.
 type splineSampler struct {
 	root   *splineNode
 	coords []Sampler
 }
 
-// Spline is vanilla: DensityFunctions.spline.
 func (ss *splineSet) Spline(root *splineNode) Sampler { return &splineSampler{root, ss.coords} }
 
 type pointInput struct {

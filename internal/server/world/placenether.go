@@ -19,7 +19,6 @@ func (p fortressStartPiece) place(r *decorRegion, _ jbox, _ [3]int32) {
 	}
 }
 
-// isNetherStructure reports whether the nether's generator owns the structure.
 func isNetherStructure(id string) bool {
 	switch id {
 	case bastionID, fortressID, netherFossilID, ruinedPortalID:
@@ -28,8 +27,6 @@ func isNetherStructure(id string) bool {
 	return false
 }
 
-// netherGen is the nether generator the structure starts come from: the
-// world's own in the Nether, a fresh one for the world's seed elsewhere.
 func (w *World) netherGen() *NetherGenerator {
 	if g, ok := w.gen.(*NetherGenerator); ok {
 		return g
@@ -37,9 +34,6 @@ func (w *World) netherGen() *NetherGenerator {
 	return NewNetherGenerator(w.SeedValue())
 }
 
-// netherStart builds the start of a nether structure in chunk (cx, cz) against
-// the loaded world's blocks, nil where the structure finds no point.
-// vanilla: Structure.findGenerationPoint
 func (w *World) netherStart(g *NetherGenerator, id string, cx, cz int32) *structureStart {
 	minY, maxY := w.MinY(), w.MinY()+w.Height()-1
 	start := &structureStart{chunkX: cx, chunkZ: cz}
@@ -76,9 +70,6 @@ func (w *World) netherStart(g *NetherGenerator, id string, cx, cz int32) *struct
 	return start
 }
 
-// findFossilPoint searches the fossil's column of the loaded world for an air
-// block over soul sand or a sturdy top, below the generator's sea level.
-// vanilla: NetherFossilStructure.findGenerationPoint
 func (w *World) findFossilPoint(s *fossilStart) bool {
 	sea := w.gen.SeaLevel()
 	y := s.y0

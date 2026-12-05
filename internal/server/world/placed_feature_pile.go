@@ -2,8 +2,6 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// blockPile is BlockPileFeature: a lumpy pile of blocks on sturdy ground.
-// vanilla: BlockPileFeature.place
 func blockPile(provider stateProvider) featureFn {
 	return func(r *decorRegion, origin [3]int32) bool {
 		if origin[1] < worldMinY+5 {
@@ -11,7 +9,6 @@ func blockPile(provider stateProvider) featureFn {
 		}
 		xr := 2 + r.rng.NextIntN(2)
 		zr := 2 + r.rng.NextIntN(2)
-		// BlockPos.betweenClosed walks x fastest, then y, then z.
 		for z := origin[2] - zr; z <= origin[2]+zr; z++ {
 			for y := origin[1]; y <= origin[1]+1; y++ {
 				for x := origin[0] - xr; x <= origin[0]+xr; x++ {

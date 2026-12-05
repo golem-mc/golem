@@ -12,19 +12,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// StructureLocator is a generator that can find where its structures start
-// without generating chunks.
 type StructureLocator interface {
-	// NearestStructure returns the placement's locate position
-	// and id of the nearest of the structures to the block, searching
-	// radius cells of a random-spread placement. A concentric-rings
-	// placement ignores the radius.
-	// vanilla: ChunkGenerator.findNearestMapStructure
 	NearestStructure(ids []string, x, y, z int32, radius int) (bx, bz int32, id string, ok bool)
 }
 
-// NearestStructure finds the nearest of the structures the dimension's
-// generator places, and reports false when it places none of them.
 func (w *World) NearestStructure(ids []string, x, y, z int32, radius int) (int32, int32, string, bool) {
 	if g, ok := w.gen.(interface {
 		locateStructure([]string, int32, int32, int32, int, func(string, int32, int32) bool, startLookup) (int32, int32, string, bool)
@@ -43,8 +34,6 @@ const (
 	fortressID   = "minecraft:fortress"
 	bastionID    = "minecraft:bastion_remnant"
 
-	// The strongholds structure set's concentric_rings placement.
-	// vanilla: StructureSets.bootstrap
 	strongholdDistance = 32
 	strongholdSpread   = 3
 	strongholdCount    = 128
@@ -59,43 +48,29 @@ func containsID(ids []string, id string) bool {
 	return slices.Contains(ids, id)
 }
 
-// strongholdRings holds the stronghold layout of a seed. A start moves to a
-// preferred biome by reading a 57x57 quart square, so the starts are laid out
-// at once and each is resolved the first time a search needs it.
 type strongholdRings struct {
-	mu   sync.Mutex
-	once sync.Once
-	// seed lays the starts out: the level seed, 0 in a flat world.
+	mu       sync.Mutex
+	once     sync.Once
 	seed     int64
 	starts   []levelgen.RingStart
 	chunks   [][2]int32
 	resolved []bool
-	byX      [strongholdCount]uint8 // start indices sorted by their start's X
-	batch    int                    // starts resolved at once
+	byX      [strongholdCount]uint8
+	batch    int
 }
 
-// sharedRings holds each seed and preset's stronghold layout for every
-// generator of them (ringsKey to *strongholdRings). The layout depends only on
-// those, as the biome source does, and resolving it reads 128 squares of 57x57
-// quarts: seconds of CPU a new generator for a known seed need not repeat.
 var sharedRings sync.Map
 
-// ringsKey keys sharedRings: the preset decides the climate the starts move by,
-// and a flat world's biome (-1 for the noise overworld) replaces it.
 type ringsKey struct {
 	seed      int64
 	preset    overworldPreset
 	flatBiome int32
 }
 
-// ringsOf returns the seed and preset's shared stronghold layout.
 func ringsOf(seed int64, preset overworldPreset) *strongholdRings {
 	return sharedRingsOf(ringsKey{seed, preset, -1})
 }
 
-// ringsFor is the generator's stronghold layout for the level seed. A flat
-// world lays its rings out with seed 0 whatever the level seed.
-// vanilla: ChunkGeneratorStructureState.createForFlat (concentricRingsSeed 0)
 func (g *OverworldGenerator) ringsFor(seed int64) *strongholdRings {
 	if g.flat != nil {
 		return sharedRingsOf(ringsKey{0, g.preset, g.flat.biome})
@@ -111,15 +86,10 @@ func sharedRingsOf(key ringsKey) *strongholdRings {
 	return r.(*strongholdRings)
 }
 
-// ringMoveBlocks bounds how far a ring chunk's centre moves from its start's:
-// the search square's 112 blocks, the quart's 3 and half a chunk.
 const ringMoveBlocks = 128
 
-// ringBatch is how many starts one round resolves at once, one per goroutine.
 const ringBatch = 4
 
-// resolve moves the unresolved starts of the indices to their preferred
-// biome, in parallel; the caller holds r.mu.
 func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
 	if b, ok := g.fixedBiome(); ok {
 		preferred := b.InTag(strongholdPreferredTag)
@@ -148,8 +118,6 @@ func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
 	}
 }
 
-// layOut lays the ring starts out on first use, without r.mu: starts and byX
-// are immutable afterwards.
 func (g *OverworldGenerator) layOut(r *strongholdRings) {
 	r.once.Do(func() {
 		r.starts = levelgen.ConcentricRingStarts(r.seed, strongholdDistance, strongholdSpread, strongholdCount)
@@ -162,11 +130,6 @@ func (g *OverworldGenerator) layOut(r *strongholdRings) {
 	})
 }
 
-// nearestStronghold finds the nearest stronghold whose start chunk lies in a
-// biome strongholds generate in. It resolves the ring starts nearest the block
-// first and stops once no unresolved start can be closer than the best found,
-// since a start moves its chunk at most ringMoveBlocks on each axis.
-// vanilla: ChunkGenerator.getNearestGeneratedStructure (concentric rings)
 func (g *OverworldGenerator) nearestStronghold(ids []string, x, y, z int32, accept func(string, int32, int32) bool, saved startLookup) (int32, int32, string, bool) {
 	if g.noStructures || !containsID(ids, strongholdID) {
 		return 0, 0, "", false
@@ -175,7 +138,6 @@ func (g *OverworldGenerator) nearestStronghold(ids []string, x, y, z int32, acce
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	g.layOut(r)
-	// The ring chunks are compared at (centre, 32, centre).
 	dyy := float64(32-y) * float64(32-y)
 	nearest := func(c [2]int32) float64 {
 		dx, dz := float64(c[0]*16+8-x), float64(c[1]*16+8-z)
@@ -211,7 +173,6 @@ func (g *OverworldGenerator) nearestStronghold(ids []string, x, y, z int32, acce
 			if found && (d > best || d == best && i > bestIndex) {
 				continue
 			}
-			// vanilla: Structure.isValidBiome, read at the chunk's corner at y 0.
 			if !probe(c[0]*4, 0, c[1]*4).InTag(strongholdBiomeTag) {
 				continue
 			}
@@ -219,7 +180,6 @@ func (g *OverworldGenerator) nearestStronghold(ids []string, x, y, z int32, acce
 				continue
 			}
 			if accept != nil {
-				// Reserving can generate this chunk, which reads the ring cache again.
 				accepted := func() bool {
 					r.mu.Unlock()
 					defer r.mu.Lock()
@@ -235,9 +195,6 @@ func (g *OverworldGenerator) nearestStronghold(ids []string, x, y, z int32, acce
 	return bestX, bestZ, strongholdID, found
 }
 
-// NearestStructure finds the nearest fortress, bastion remnant, nether fossil
-// or ruined portal, scanning every wanted placement ring by ring.
-// vanilla: ChunkGenerator.findNearestMapStructure
 func (g *NetherGenerator) NearestStructure(ids []string, x, _, z int32, radius int) (int32, int32, string, bool) {
 	if g.noStructures {
 		return 0, 0, "", false
@@ -303,8 +260,6 @@ func (g *NetherGenerator) NearestStructure(ids []string, x, _, z int32, radius i
 	return 0, 0, "", false
 }
 
-// NearestStructure searches the End cities' triangular random-spread placement.
-// vanilla: ChunkGenerator.getNearestGeneratedStructure
 func (g *EndGenerator) NearestStructure(ids []string, x, _, z int32, radius int) (int32, int32, string, bool) {
 	if !containsID(ids, endCityID) {
 		return 0, 0, "", false
@@ -327,32 +282,23 @@ func (g *EndGenerator) NearestStructure(ids []string, x, _, z int32, radius int)
 	return 0, 0, "", false
 }
 
-// startState is what a chunk's saved data says about a structure's start.
 type startState uint8
 
 const (
-	startUnknown startState = iota // no saved chunk: the generator decides
+	startUnknown startState = iota
 	startPresent
 	startAbsent
 )
 
-// startLookup answers whether chunk (cx, cz) saved a start of the structure.
 type startLookup func(id string, cx, cz int32) startState
 
-// savedStartCacheMax bounds savedStartCache.
-// vanilla: StructureCheck.chunksWithoutStartsInStorage cleared at 131072
 const savedStartCacheMax = 131072
 
-// savedStartCache holds the structure ids with a valid start in each saved
-// chunk read from disk; a saved chunk's starts never change.
 type savedStartCache struct {
 	mu sync.Mutex
 	m  map[ChunkPos][]string
 }
 
-// savedStart reads a chunk's structures.starts from memory, else from its
-// region file.
-// vanilla: StructureCheck.checkStart, tryLoadFromStorage
 func (w *World) savedStart(id string, cx, cz int32) startState {
 	pos := ChunkPos{cx, cz}
 	w.mu.RLock()
@@ -390,12 +336,8 @@ func (w *World) savedStart(id string, cx, cz int32) startState {
 	return startStateOf(ids, id)
 }
 
-// errNotFull stops a read of a chunk that loading would generate again.
 var errNotFull = errors.New("chunk is not fully generated")
 
-// startStateOf maps a chunk's valid start ids (nil: the chunk saved no
-// structures.starts) to the state of one structure.
-// vanilla: StructureCheck.loadStructures returns null without structures.starts
 func startStateOf(ids []string, id string) startState {
 	if ids == nil {
 		return startUnknown
@@ -406,9 +348,6 @@ func startStateOf(ids []string, id string) startState {
 	return startAbsent
 }
 
-// validStartIDs lists the structures a chunk root has a start for: the id
-// matches its key and it has pieces. It is nil when the root has no
-// structures.starts compound, and empty when that compound holds none.
 func validStartIDs(root nbt.Compound) []string {
 	structures, _ := nbt.Get[nbt.Compound](root, "structures")
 	starts, ok := nbt.Get[nbt.Compound](structures, "starts")

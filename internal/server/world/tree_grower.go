@@ -5,17 +5,13 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// weightedFeature is one configured feature key, without "minecraft:", and its weight.
 type weightedFeature struct {
 	key    string
 	weight int
 }
 
-// intner is the slice of *rand.Rand a weighted draw needs.
 type intner interface{ Intn(n int) int }
 
-// pick draws one key; an empty list draws nothing and returns "".
-// vanilla: WeightedList.getRandom
 func pick(list []weightedFeature, r intner) string {
 	total := 0
 	for _, f := range list {
@@ -35,12 +31,9 @@ func pick(list []weightedFeature, r intner) string {
 
 type treeGrower struct {
 	trees, megaTrees, flowerTrees []weightedFeature
-	// minHeight is getMinimumHeight: the base height of the shortest tree's
-	// trunk placer, 0 for a grower with only mega trees.
-	minHeight int32
+	minHeight                     int32
 }
 
-// vanilla: TreeGrower's built-in growers.
 var saplingGrowers = map[registry.Block]treeGrower{
 	registry.BlockOakSapling: {
 		trees:       []weightedFeature{{"oak", 9}, {"fancy_oak", 1}},
@@ -81,8 +74,6 @@ var saplingGrowers = map[registry.Block]treeGrower{
 
 var azaleaGrower = treeGrower{trees: []weightedFeature{{"azalea_tree", 1}}, minHeight: 4}
 
-// feature draws the single tree, from the flower list when flowers are near
-// and the grower has one. vanilla: TreeGrower.getConfiguredFeature
 func (g treeGrower) feature(r intner, hasFlowers bool) string {
 	if hasFlowers && len(g.flowerTrees) > 0 {
 		return pick(g.flowerTrees, r)
@@ -90,9 +81,6 @@ func (g treeGrower) feature(r intner, hasFlowers bool) string {
 	return pick(g.trees, r)
 }
 
-// canGrow is the sapling's bone meal precondition: a grower with only mega
-// trees needs the 2x2. Both draws are spent as vanilla spends them.
-// vanilla: TreeGrower.canGrow
 func (p *Physics) canGrow(x, y, z int32, g treeGrower) bool {
 	feature := g.feature(p.rng, p.treeHasFlowers(x, y, z))
 	mega := pick(g.megaTrees, p.rng)
@@ -103,9 +91,6 @@ func (p *Physics) canGrow(x, y, z int32, g treeGrower) bool {
 	return true
 }
 
-// growSaplingTree draws the mega tree first, used only on a 2x2, then the
-// flower-sensitive single tree. The private feature region makes refusal atomic.
-// vanilla: TreeGrower.growTree
 func (p *Physics) growSaplingTree(x, y, z int32, state uint16, changes *[]BlockChange) {
 	g := saplingGrowers[registry.BlockOf(state)]
 	if mega := pick(g.megaTrees, p.rng); mega != "" {
@@ -144,13 +129,7 @@ func (p *Physics) treeHasFlowers(x, y, z int32) bool {
 	return false
 }
 
-// placeGrownFeature grows a configured feature at a cell; structure marks a
-// tree or mushroom, which StructureGrowEvent listeners may veto or edit before
-// anything is written.
 func (p *Physics) placeGrownFeature(key string, structure bool, x, y, z int32, replacements []BlockChange, changes *[]BlockChange) bool {
-	// Physics.mu -> World.mu is also the order used by set/BlockAt. World
-	// never acquires Physics.mu while holding World.mu; the region only reads
-	// loaded chunks and never generates one or calls back into physics.
 	cells, extras, ok := p.w.placeConfiguredFeature(ConfiguredFeature{Key: "minecraft:" + key}, p.rng.Int63(), x, y, z, replacements)
 	if !ok {
 		return false
@@ -167,8 +146,6 @@ func (p *Physics) placeGrownFeature(key string, structure bool, x, y, z int32, r
 		cell BlockChange
 		old  uint16
 	}
-	// Publish the complete shape before waking neighbours: a root or decorator
-	// must not break because its supporting cell has not been applied yet.
 	for _, c := range cells {
 		old := p.w.BlockAt(c.X, c.Y, c.Z)
 		if !p.w.SetBlock(c.X, c.Y, c.Z, c.State) {
@@ -188,8 +165,6 @@ func (p *Physics) placeGrownFeature(key string, structure bool, x, y, z int32, r
 			}{c, old})
 		}
 	}
-	// A bee nest's bees go in once its block stands.
-	// vanilla: BeehiveDecorator.place
 	for _, tag := range extras.BlockEntities {
 		id, _ := nbt.Get[nbt.String](tag, "id")
 		bx, by, bz := carriedPos(tag)
@@ -204,9 +179,6 @@ func (p *Physics) placeGrownFeature(key string, structure bool, x, y, z int32, r
 	return true
 }
 
-// GrowFeature places the configured feature key (a tree or huge mushroom) with
-// its origin at (x, y, z), as a sapling's growth does without the sapling; false
-// when it does not fit or the key is not a placeable feature.
 func (p *Physics) GrowFeature(key string, x, y, z int32) ([]BlockChange, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

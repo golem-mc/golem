@@ -10,16 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The overworld's mineshafts: a room that grows corridors, crossings and
-// stairs outwards, placed underground below sea level, or around the surface
-// in badlands. vanilla: MineshaftStructure, MineshaftPieces
-
 func init() {
 	overworldStructureTypes["minecraft:mineshaft"] = mineshaftStructure{}
 	overworldStructureTypes["minecraft:mineshaft_mesa"] = mineshaftStructure{mesa: true}
 }
 
-// Piece directions, in Direction.Plane.HORIZONTAL order.
 const (
 	msNorth = iota
 	msEast
@@ -27,7 +22,6 @@ const (
 	msWest
 )
 
-// msData2D is Direction.get2DDataValue by direction.
 var msData2D = [4]int32{2, 3, 0, 1}
 
 const (
@@ -50,20 +44,14 @@ const (
 
 var msPieceIDs = [...]string{msRoom: "minecraft:msroom", msCorridor: "minecraft:mscorridor", msCrossing: "minecraft:mscrossing", msStairs: "minecraft:msstairs"}
 
-// mineshaftStates are the block states a mineshaft places, per wood type
-// (normal, mesa).
 type mineshaftStates struct {
 	air, cobweb, chain, rail uint16
 	planks, wood, fence      [2]uint16
 	planksBlock              [2]registry.Block
 	protected                [2]*[registry.BlockCount]bool
-	// fenceWest and fenceEast are the fence with its west or east side
-	// connected, once mirrored and rotated for a piece's direction.
-	fenceWest, fenceEast [2][4]uint16
-	// torchSouth and torchNorth are the wall torch facing south or north
-	// before the piece's mirror and rotation; railNS and railEW likewise.
-	torchSouth, torchNorth [4]uint16
-	railNS, railEW         [4]uint16
+	fenceWest, fenceEast     [2][4]uint16
+	torchSouth, torchNorth   [4]uint16
+	railNS, railEW           [4]uint16
 }
 
 var mineshaftBlocks = sync.OnceValue(func() *mineshaftStates {
@@ -86,8 +74,6 @@ var mineshaftBlocks = sync.OnceValue(func() *mineshaftStates {
 		s.fence[t] = find("minecraft:"+wood+"_fence", nil)
 		s.planksBlock[t] = registry.BlockOf(s.planks[t])
 		s.protected[t] = blockSet(s.planksBlock[t], registry.BlockOf(s.wood[t]), registry.BlockOf(s.fence[t]), registry.BlockIronChain)
-		// Mirror.LEFT_RIGHT swaps north and south; Rotation.CLOCKWISE_90 turns
-		// west into north and east into south.
 		for d := range 4 {
 			west, east := registry.PropWest, registry.PropEast
 			if d == msWest || d == msEast {
@@ -101,7 +87,6 @@ var mineshaftBlocks = sync.OnceValue(func() *mineshaftStates {
 		return find("minecraft:wall_torch", map[string]string{"facing": facing})
 	}
 	rail := func(shape string) uint16 { return find("minecraft:rail", map[string]string{"shape": shape}) }
-	// By piece direction: south and west mirror, west and east rotate.
 	torchS := [4]string{"south", "west", "north", "east"}
 	torchN := [4]string{"north", "east", "south", "west"}
 	for d := range 4 {
@@ -118,8 +103,6 @@ var mineshaftBlocks = sync.OnceValue(func() *mineshaftStates {
 
 var (
 	mineshaftLiquids = blocksNamed("minecraft:water", "minecraft:lava")
-	// mineshaftFalling is FallingBlock: sand, gravel, concrete powder, anvils
-	// and the dragon egg.
 	mineshaftFalling = registry.BlocksOf(func(b registry.Block) bool {
 		switch b.Type() {
 		case registry.BlockTypeSand, registry.BlockTypeColoredFalling, registry.BlockTypeConcretePowder, registry.BlockTypeAnvil, registry.BlockTypeDragonEgg:
@@ -130,24 +113,18 @@ var (
 	mineshaftReplaceable = blocksNamed("minecraft:glow_lichen", "minecraft:seagrass", "minecraft:tall_seagrass")
 )
 
-// mineshaftPiece is one piece of a mineshaft. vanilla: MineshaftPieces.MineShaftPiece
 type mineshaftPiece struct {
-	kind  mineshaftKind
-	box   jbox
-	depth int32
-	// dir is the piece's direction; hasDir is false for a room and a
-	// crossing, whose blocks are addressed in world coordinates.
-	dir    int
-	hasDir bool
-	mesa   bool
-	// corridor
+	kind                     mineshaftKind
+	box                      jbox
+	depth                    int32
+	dir                      int
+	hasDir                   bool
+	mesa                     bool
 	hasRails, spiderCorridor bool
 	sections                 int32
 	placedSpider             atomic.Bool
-	// crossing
-	twoFloored bool
-	// room: the child entrances, as boxes.
-	entrances []jbox
+	twoFloored               bool
+	entrances                []jbox
 }
 
 func (p *mineshaftPiece) bounds() jbox { return p.box }
@@ -197,7 +174,6 @@ func nbtBool(b bool) nbt.Byte {
 	return 0
 }
 
-// place writes the piece's blocks inside the chunk.
 func (p *mineshaftPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	dir := levelgen.PieceUnoriented
 	if p.hasDir {
@@ -220,8 +196,6 @@ func (p *mineshaftPiece) place(r *decorRegion, chunk jbox, _ [3]int32) {
 	}
 }
 
-// mineshaftStructure grows the normal or the badlands mineshaft.
-// vanilla: MineshaftStructure
 type mineshaftStructure struct{ mesa bool }
 
 func (m mineshaftStructure) generationPoint(ctx *structureContext) ([3]int32, func() []structurePiece, bool) {
@@ -230,7 +204,6 @@ func (m mineshaftStructure) generationPoint(ctx *structureContext) ([3]int32, fu
 	gen := &mineshaftGen{rng: rng, mesa: m.mesa}
 	room := &mineshaftPiece{kind: msRoom, mesa: m.mesa}
 	west, north := ctx.chunkX*16+2, ctx.chunkZ*16+2
-	// Arguments are drawn in order: x, y, z extent.
 	maxX := west + 7 + rng.NextIntN(6)
 	maxY := int32(54) + rng.NextIntN(6)
 	maxZ := north + 7 + rng.NextIntN(6)
@@ -241,7 +214,6 @@ func (m mineshaftStructure) generationPoint(ctx *structureContext) ([3]int32, fu
 	if m.mesa {
 		b := gen.bounds()
 		cx, cy, cz := b.minX+(b.maxX-b.minX+1)/2, b.minY+(b.maxY-b.minY+1)/2, b.minZ+(b.maxZ-b.minZ+1)/2
-		// vanilla: ChunkGenerator.getBaseHeight, WORLD_SURFACE_WG
 		seaLevel := ctx.g.SeaLevel()
 		surface := ctx.g.height(cx, cz) + 1
 		target := seaLevel
@@ -251,7 +223,6 @@ func (m mineshaftStructure) generationPoint(ctx *structureContext) ([3]int32, fu
 		dy = target - cy
 		gen.offset(dy)
 	} else {
-		// vanilla: StructurePiecesBuilder.moveBelowSeaLevel
 		b := gen.bounds()
 		maxY := ctx.g.SeaLevel() - msSeaOffset
 		y1 := b.maxY - b.minY + 1 + ctx.g.minY() + 1
@@ -271,7 +242,6 @@ func (m mineshaftStructure) generationPoint(ctx *structureContext) ([3]int32, fu
 	}, true
 }
 
-// mineshaftGen grows a mineshaft's pieces. vanilla: StructurePiecesBuilder
 type mineshaftGen struct {
 	rng    levelgen.RandomSource
 	mesa   bool
@@ -306,8 +276,6 @@ func (g *mineshaftGen) collides(b jbox) bool {
 	return false
 }
 
-// shaft grows the piece at a foot position, or nil.
-// vanilla: MineshaftPieces.generateAndAddPiece
 func (g *mineshaftGen) shaft(start *mineshaftPiece, x, y, z int32, dir int, depth int32) *mineshaftPiece {
 	if depth > msMaxDepth || absInt32(x-start.box.minX) > msMaxDistance || absInt32(z-start.box.minZ) > msMaxDistance {
 		return nil
@@ -320,7 +288,6 @@ func (g *mineshaftGen) shaft(start *mineshaftPiece, x, y, z int32, dir int, dept
 	return p
 }
 
-// randomShaft is vanilla's createRandomShaftPiece.
 func (g *mineshaftGen) randomShaft(x, y, z int32, dir int, depth int32) *mineshaftPiece {
 	rng := g.rng
 	sel := rng.NextIntN(100)
@@ -361,7 +328,6 @@ func (g *mineshaftGen) randomShaft(x, y, z int32, dir int, depth int32) *minesha
 	return nil
 }
 
-// children grows the pieces that leave p. vanilla: MineShaftPiece.addChildren
 func (g *mineshaftGen) children(start, p *mineshaftPiece) {
 	switch p.kind {
 	case msRoom:
@@ -472,7 +438,6 @@ func (g *mineshaftGen) crossingChildren(start, p *mineshaftPiece) {
 func (g *mineshaftGen) corridorChildren(start, p *mineshaftPiece) {
 	b, d, rng := p.box, p.depth, g.rng
 	sel := rng.NextIntN(4)
-	// y is drawn when the call is made, after the end selection.
 	y := func() int32 { return b.minY - 1 + rng.NextIntN(3) }
 	switch p.dir {
 	case msSouth:
@@ -536,8 +501,6 @@ func (g *mineshaftGen) corridorChildren(start, p *mineshaftPiece) {
 	}
 }
 
-// mineshaftWriter places one piece into the chunk being decorated.
-// vanilla: StructurePiece's block helpers
 type mineshaftWriter struct {
 	piecePlacer
 	p  *mineshaftPiece
@@ -546,7 +509,6 @@ type mineshaftWriter struct {
 
 func (w *mineshaftWriter) isAir(state uint16) bool { return w.r.src.isAir(state) }
 
-// setPlanks is MineShaftPiece.setPlanksBlock.
 func (w *mineshaftWriter) setPlanks(x, y, z int32) {
 	if !w.interior(x, y, z) {
 		return
@@ -561,8 +523,6 @@ func (w *mineshaftWriter) liquid(x, y, z int32) bool {
 	return mineshaftLiquids[registry.BlockOf(w.r.get(x, y, z))]
 }
 
-// invalidLocation is MineShaftPiece.isInInvalidLocation: a blocking biome
-// at the centre of the piece's part in the chunk, or liquid on its shell.
 func (w *mineshaftWriter) invalidLocation() bool {
 	b, c := w.p.box, w.chunk
 	x0, y0, z0 := max(b.minX-1, c.minX), max(b.minY-1, c.minY), max(b.minZ-1, c.minZ)
@@ -596,7 +556,6 @@ func (w *mineshaftWriter) invalidLocation() bool {
 	return false
 }
 
-// upperHalfSphere is StructurePiece.generateUpperHalfSphere.
 func (w *mineshaftWriter) upperHalfSphere(x0, y0, z0, x1, y1, z1 int32, fill uint16) {
 	diagX, diagY, diagZ := float32(x1-x0+1), float32(y1-y0+1), float32(z1-z0+1)
 	cx, cz := float32(x0)+diagX/2, float32(z0)+diagZ/2
@@ -606,7 +565,6 @@ func (w *mineshaftWriter) upperHalfSphere(x0, y0, z0, x1, y1, z1 int32, fill uin
 			nx := (float32(x) - cx) / (diagX * 0.5)
 			for z := z0; z <= z1; z++ {
 				nz := (float32(z) - cz) / (diagZ * 0.5)
-				// float32 conversions keep the products unfused, as Java's are.
 				if float32(float32(nx*nx)+float32(ny*ny))+float32(nz*nz) <= 1.05 {
 					w.put(x, y, z, fill)
 				}
@@ -661,7 +619,6 @@ func (w *mineshaftWriter) postCrossing() {
 	}
 }
 
-// pillar is MineShaftCrossing.placeSupportPillar.
 func (w *mineshaftWriter) pillar(x, y0, z, y1 int32) {
 	if !w.isAir(w.block(x, y1+1, z)) {
 		w.box(x, y0, z, x, y1, z, w.st.planks[w.p.typeIndex()], w.st.air)
@@ -734,8 +691,6 @@ func (w *mineshaftWriter) postCorridor() {
 	}
 }
 
-// chestMinecart is MineShaftCorridor.createChest: the rail, then a chest
-// minecart on it, kept in the chunk's proto until the chunk is finished.
 func (w *mineshaftWriter) chestMinecart(x, y, z int32) {
 	wx, wy, wz := w.worldPos(x, y, z)
 	if !w.chunk.inside(wx, wy, wz) || !w.isAir(w.r.get(wx, wy, wz)) || w.isAir(w.r.get(wx, wy-1, wz)) {
@@ -751,10 +706,9 @@ func (w *mineshaftWriter) chestMinecart(x, y, z int32) {
 	proto.entities = append(proto.entities, protoEntity{
 		x: wx & 15, y: wy - w.r.minY, z: wz & 15,
 		tag: nbt.Compound{
-			"id":            nbt.String("minecraft:chest_minecart"),
-			"LootTable":     nbt.String("minecraft:chests/abandoned_mineshaft"),
-			"LootTableSeed": nbt.Long(seed),
-			// vanilla: AbstractMinecart.addAdditionalSaveData
+			"id":              nbt.String("minecraft:chest_minecart"),
+			"LootTable":       nbt.String("minecraft:chests/abandoned_mineshaft"),
+			"LootTableSeed":   nbt.Long(seed),
 			"Rotation":        nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(0), nbt.Float(0)}},
 			"FlippedRotation": nbt.Byte(0),
 		},
@@ -771,8 +725,6 @@ func (w *mineshaftWriter) doubleSupport(x, y, z int32) {
 	}
 }
 
-// pillarDownOrChainUp is MineShaftCorridor.fillPillarDownOrChainUp: a log
-// column down to solid ground, or a fence and chain up to a ceiling.
 func (w *mineshaftWriter) pillarDownOrChainUp(x, y, z int32) {
 	st, t, r := w.st, w.p.typeIndex(), w.r
 	wx, worldY, wz := w.worldPos(x, y, z)
@@ -807,7 +759,6 @@ func (w *mineshaftWriter) pillarDownOrChainUp(x, y, z int32) {
 	}
 }
 
-// support is MineShaftCorridor.placeSupport.
 func (w *mineshaftWriter) support(x0, y0, z, y1, x1 int32) {
 	for x := x0; x <= x1; x++ {
 		if w.isAir(w.block(x, y1+1, z)) {
@@ -827,14 +778,12 @@ func (w *mineshaftWriter) support(x0, y0, z, y1, x1 int32) {
 	w.maybe(0.05, x0+1, y1, z+1, st.torchNorth[dir])
 }
 
-// maybeCobweb is MineShaftCorridor.maybePlaceCobWeb.
 func (w *mineshaftWriter) maybeCobweb(prob float32, x, y, z int32) {
 	if w.interior(x, y, z) && w.rng.NextFloat() < prob && w.sturdyNeighbours(x, y, z, 2) {
 		w.put(x, y, z, w.st.cobweb)
 	}
 }
 
-// sturdyNeighbours is MineShaftCorridor.hasSturdyNeighbours.
 func (w *mineshaftWriter) sturdyNeighbours(x, y, z int32, count int) bool {
 	wx, wy, wz := w.worldPos(x, y, z)
 	n := 0

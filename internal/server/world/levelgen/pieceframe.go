@@ -1,7 +1,5 @@
 package levelgen
 
-// PieceFrame is the bounding box and orientation a structure piece places its
-// blocks through. Dir is 0..3 for north, east, south, west, or PieceUnoriented.
 type PieceFrame struct {
 	BB  BoundingBox
 	Dir int
@@ -9,9 +7,6 @@ type PieceFrame struct {
 
 const PieceUnoriented = -1
 
-// MapDir turns a piece-local direction into a world one: mirrored front to
-// back when the piece faces south or west, then turned clockwise when it faces
-// west or east. vanilla: StructurePiece.setOrientation
 func (f PieceFrame) MapDir(d int) int {
 	fd, dir := fdir(d), fdir(f.Dir)
 	if (dir == dS || dir == dW) && (fd == dN || fd == dS) {
@@ -23,7 +18,6 @@ func (f PieceFrame) MapDir(d int) int {
 	return int(fd)
 }
 
-// WorldPos is vanilla: StructurePiece.getWorldX, getWorldY, getWorldZ.
 func (f PieceFrame) WorldPos(x, y, z int) (int, int, int) {
 	if f.Dir == PieceUnoriented {
 		return x, y, z

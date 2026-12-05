@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// placeEndSpike builds the pillars whose centre lies in the origin's chunk,
-// each with its crystal. An empty spike list is the level's own ten.
-// vanilla: EndSpikeFeature.place
 func (r *decorRegion) placeEndSpike(p [3]int32, spikes []endPillar, invulnerable bool, beamTarget *[3]int32) bool {
 	if len(spikes) == 0 {
 		t, ok := r.src.(*liveTerrain)
@@ -45,7 +42,6 @@ func (r *decorRegion) placeEndSpike(p [3]int32, spikes []endPillar, invulnerable
 	return true
 }
 
-// parseEndSpike reads EndSpikeFeature's configuration.
 func parseEndSpike(cfg jobj) featureFn {
 	jonly(cfg, "spikes", "crystal_invulnerable", "crystal_beam_target")
 	var spikes []endPillar
@@ -66,9 +62,6 @@ func parseEndSpike(cfg jobj) featureFn {
 	return func(r *decorRegion, p [3]int32) bool { return r.placeEndSpike(p, spikes, invulnerable, beam) }
 }
 
-// parseEndGateway reads EndGatewayFeature's configuration and places the
-// gateway with its cage of bedrock.
-// vanilla: EndGatewayFeature.place
 func parseEndGateway(cfg jobj) featureFn {
 	jonly(cfg, "exit", "exact")
 	var exit *[3]int32

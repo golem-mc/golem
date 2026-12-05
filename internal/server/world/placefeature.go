@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// liveTerrain is the terrainSource of a loaded world: the terrain a feature
-// sees is a copy of the loaded chunks, so the feature's writes stay in its
-// region's protos until the caller diffs them.
 type liveTerrain struct {
 	w *World
 	decorState
@@ -22,7 +19,6 @@ type liveTerrain struct {
 
 func (t *liveTerrain) cachedTerrain(cx, cz int32) *shapedTerrain { return t.terrainOf(cx, cz, nil) }
 
-// terrainOf copies a loaded chunk; an unloaded one reads as empty.
 func (t *liveTerrain) terrainOf(cx, cz int32, _ *Chunk) *shapedTerrain {
 	pos := ChunkPos{X: cx, Z: cz}
 	t.mu.Lock()
@@ -38,14 +34,12 @@ func (t *liveTerrain) terrainOf(cx, cz int32, _ *Chunk) *shapedTerrain {
 	return s
 }
 
-// SeaLevel is the loaded world's sea level.
 func (t *liveTerrain) SeaLevel() int32 { return t.w.SeaLevel() }
 
 func (t *liveTerrain) decor() *decorState                                { return &t.decorState }
 func (t *liveTerrain) isAir(state uint16) bool                           { return overworldAirBlocks[registry.BlockOf(state)] }
 func (t *liveTerrain) biomeIndex(*decorRegion, int32, int32, int32) uint { return 0 }
 
-// chunkIfLoaded returns the loaded chunk at pos, nil if none.
 func (w *World) chunkIfLoaded(pos ChunkPos) *Chunk {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -55,34 +49,21 @@ func (w *World) chunkIfLoaded(pos ChunkPos) *Chunk {
 	return nil
 }
 
-// PlacementExtras are the entities and scheduled ticks a placement leaves
-// besides its blocks.
 type PlacementExtras struct {
-	// BlockEntities carry their id and absolute x, y and z.
-	BlockEntities []nbt.Compound
-	// Entities carry no UUID, so a repeated placement does not collide.
-	Entities []PlacedEntity
-	// ScheduledTicks are absolute positions visited on the next physics tick.
+	BlockEntities  []nbt.Compound
+	Entities       []PlacedEntity
 	ScheduledTicks [][3]int32
 }
 
-// ConfiguredFeature holds a registry key or the generator of an inline definition.
 type ConfiguredFeature struct {
 	Key   string
 	place featureFn
 }
 
-// PlaceConfiguredFeature runs a configured feature at (x, y, z) with a random
-// stream seeded by seed and returns the blocks it changed and their extras,
-// without writing them. ok is false for a feature without a generator here, in an unloaded
-// chunk, or one the feature reports as not placed.
-// vanilla: ConfiguredFeature.place
 func (w *World) PlaceConfiguredFeature(feature ConfiguredFeature, seed int64, x, y, z int32) (changes []BlockChange, extras PlacementExtras, ok bool) {
 	return w.placeConfiguredFeature(feature, seed, x, y, z, nil)
 }
 
-// placeConfiguredFeature stages replacements in the private region so a failed
-// grower leaves its saplings and water untouched.
 func (w *World) placeConfiguredFeature(feature ConfiguredFeature, seed int64, x, y, z int32, replacements []BlockChange) (changes []BlockChange, extras PlacementExtras, ok bool) {
 	center := w.chunkIfLoaded(ChunkPos{X: x >> 4, Z: z >> 4})
 	if center == nil {
@@ -120,7 +101,6 @@ func (w *World) placeConfiguredFeature(feature ConfiguredFeature, seed int64, x,
 	return changes, extras, true
 }
 
-// changesFrom collects the private placement protos in chunk row order.
 func (r *decorRegion) changesFrom(w *World, extras *PlacementExtras) (changes []BlockChange) {
 	protos := r.src.decor().protos.mem
 	for _, pos := range slices.SortedFunc(maps.Keys(protos), func(a, b ChunkPos) int {
@@ -160,10 +140,6 @@ func (r *decorRegion) changesFrom(w *World, extras *PlacementExtras) (changes []
 	return changes
 }
 
-// placedFrom is a generated entity compound as a placement stands it up,
-// without its UUID: a generated UUID derives from the entity's place, so a
-// repeated placement would collide. false for a compound without an id or Pos.
-// vanilla: StructureTemplate.placeEntities
 func placedFrom(tag nbt.Compound) (PlacedEntity, bool) {
 	id, _ := nbt.Get[nbt.String](tag, "id")
 	pos, _ := nbt.Get[nbt.List](tag, "Pos")

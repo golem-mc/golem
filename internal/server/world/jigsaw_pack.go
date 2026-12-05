@@ -14,31 +14,21 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// PackWorldgen is the enabled data packs' structure generation files, by
-// resource id (later packs already replacing earlier ones).
 type PackWorldgen struct {
 	Structures, StructureSets, TemplatePools, ProcessorLists map[string][]byte
-	// Template returns a structure template file (data/<ns>/structure/*.nbt).
-	Template func(id string) ([]byte, bool)
+	Template                                                 func(id string) ([]byte, bool)
 }
 
-// jigsawPackData is the packs' files the jigsaw loader reads before the
-// embedded archive.
 type jigsawPackData struct {
-	// files are the JSON files, by the archive's path.
 	files    map[string][]byte
 	template func(id string) ([]byte, bool)
-	// types are the pack structures the overworld grows.
-	types map[string]structureType
+	types    map[string]structureType
 }
 
 var packJigsaw atomic.Pointer[jigsawPackData]
 
-// packGeneration counts the ApplyPackWorldgen calls, so a generator that read
-// the sets before them reads them again.
 var packGeneration atomic.Uint64
 
-// read returns the pack's file under the archive path name.
 func (p *jigsawPackData) read(name string) ([]byte, bool) {
 	if b, ok := p.files[name]; ok {
 		return b, true
@@ -51,8 +41,6 @@ func (p *jigsawPackData) read(name string) ([]byte, bool) {
 	return nil, false
 }
 
-// structureAllowsBiome reports whether the structure may start in the biome.
-// vanilla: Structure.isValidBiome
 func structureAllowsBiome(def *levelgen.StructureDef, b registry.Biome) bool {
 	if def.BiomeList != nil {
 		return slices.Contains(def.BiomeList, b.Name())
@@ -60,12 +48,6 @@ func structureAllowsBiome(def *levelgen.StructureDef, b registry.Biome) bool {
 	return b.InTag(registry.BiomeTagOf(def.Biomes))
 }
 
-// ApplyPackWorldgen makes the packs' jigsaw structures, structure sets,
-// template pools, processor lists and templates part of generation, over the
-// embedded vanilla data; an empty value removes them. Pack structures that are
-// not jigsaw or that the generator cannot read are logged and skipped, and so
-// are structure sets that are not random_spread. It runs once at start.
-// vanilla: RegistryDataLoader.WORLD_REGISTRIES
 func ApplyPackWorldgen(p PackWorldgen) {
 	defer packGeneration.Add(1)
 	empty := len(p.Structures)+len(p.StructureSets)+len(p.TemplatePools)+len(p.ProcessorLists) == 0
@@ -93,7 +75,6 @@ func ApplyPackWorldgen(p PackWorldgen) {
 	var ids []string
 	for _, id := range slices.Sorted(maps.Keys(p.Structures)) {
 		if levelgen.StructureNamed(id) != nil {
-			// A vanilla id: the pack's file replaces the jigsaw data only.
 			continue
 		}
 		def, err := packStructure(id)
@@ -116,8 +97,6 @@ func ApplyPackWorldgen(p PackWorldgen) {
 		}
 		sets = append(sets, set)
 	}
-	// The loaders were reset before the structures were read; the pack ones
-	// are now known, so the registry follows.
 	registry.ApplyPackStructures(ids)
 	levelgen.SetPackStructures(sets, defs)
 }
@@ -130,9 +109,6 @@ var decorationSteps = []string{
 
 var terrainAdaptations = []string{"none", "bury", "beard_thin", "beard_box", "encapsulate"}
 
-// packStructure reads a pack structure as a jigsaw structure, loading its
-// pools and templates, and returns its settings.
-// vanilla: Structure.DIRECT_CODEC, JigsawStructure.CODEC
 func packStructure(id string) (levelgen.StructureDef, error) {
 	l := newJigsawLoader()
 	file := jigsawDataPath("worldgen/structure", id, ".json")
@@ -187,15 +163,10 @@ func packStructure(id string) (levelgen.StructureDef, error) {
 	default:
 		return def, fmt.Errorf("biomes is neither a tag, a biome nor a list")
 	}
-	// Load the structure under its own id, so the first generation need not.
 	jigsawStructureLoaders[id] = func() *jigsawStructure { return s }
 	return def, nil
 }
 
-// packStructureSet reads a random_spread structure_set. known says whether a
-// structure id exists; entries of unknown structures are dropped and a set
-// without entries is an error.
-// vanilla: StructureSet.DIRECT_CODEC, RandomSpreadStructurePlacement.CODEC
 func packStructureSet(id string, raw []byte, known func(string) bool) (levelgen.StructureSet, error) {
 	var j struct {
 		Structures []struct {
@@ -282,12 +253,8 @@ func packStructureSet(id string, raw []byte, known func(string) bool) (levelgen.
 	return set, nil
 }
 
-// PackWorldgenActive reports whether data packs changed structure generation.
 func PackWorldgenActive() bool { return packJigsaw.Load() != nil }
 
-// ForgetGenerated drops the decorated and shaped chunks the generator kept
-// from before the data packs were read (the spawn search generates chunks
-// while the world opens), so they generate again with the packs' structures.
 func (g *OverworldGenerator) ForgetGenerated() {
 	d := &g.decorState
 	d.claimAll()

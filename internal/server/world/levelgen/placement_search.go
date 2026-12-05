@@ -2,10 +2,6 @@ package levelgen
 
 import "math"
 
-// NearestRandomSpread scans the grid cells in square rings of growing radius
-// around a chunk and returns the placement chunk of the first cell, in scan
-// order, whose structure starts there. The radius counts cells, not chunks.
-// vanilla: ChunkGenerator.getNearestGeneratedStructure (random spread)
 func NearestRandomSpread(seed int64, spacing, separation, salt, originChunkX, originChunkZ int32, maxRadius int, starts func(chunkX, chunkZ int32) bool) (int32, int32, bool) {
 	for radius := int32(0); radius <= int32(maxRadius); radius++ {
 		if cx, cz, ok := RandomSpreadRing(seed, spacing, separation, salt, originChunkX, originChunkZ, radius, starts); ok {
@@ -15,9 +11,6 @@ func NearestRandomSpread(seed int64, spacing, separation, salt, originChunkX, or
 	return 0, 0, false
 }
 
-// RandomSpreadRing scans the edge cells of one ring and returns the placement
-// chunk of the first cell, in scan order, whose structure starts there.
-// vanilla: ChunkGenerator.getNearestGeneratedStructure (random spread)
 func RandomSpreadRing(seed int64, spacing, separation, salt, originChunkX, originChunkZ, radius int32, starts func(chunkX, chunkZ int32) bool) (int32, int32, bool) {
 	for x := -radius; x <= radius; x++ {
 		xEdge := x == -radius || x == radius
@@ -34,17 +27,11 @@ func RandomSpreadRing(seed int64, spacing, separation, salt, originChunkX, origi
 	return 0, 0, false
 }
 
-// RingStart is a ring chunk before its move to a preferred biome, with the
-// random that picks the move. Each ring chunk has its own random, so one can be
-// resolved without the others.
 type RingStart struct {
 	X, Z   int32
 	search RandomSource
 }
 
-// Resolve moves the start to a quart of the preferred biome within 112 blocks,
-// or leaves it where it is when there is none. It consumes the start's random,
-// so it is called once.
 func (s RingStart) Resolve(preferred func(qx, qz int32) bool) [2]int32 {
 	if bx, bz, ok := findBiomeHorizontal(s.X*16+8, s.Z*16+8, 112, preferred, s.search); ok {
 		return [2]int32{bx >> 4, bz >> 4}
@@ -52,10 +39,6 @@ func (s RingStart) Resolve(preferred func(qx, qz int32) bool) [2]int32 {
 	return [2]int32{s.X, s.Z}
 }
 
-// ResolveFixed is Resolve over a source of one biome everywhere: when that
-// biome is preferred, the start moves to a random block within 112 of its
-// chunk's centre, or else stays. It consumes the start's random too.
-// vanilla: FixedBiomeSource.findBiomeHorizontal
 func (s RingStart) ResolveFixed(preferred bool) [2]int32 {
 	if !preferred {
 		return [2]int32{s.X, s.Z}
@@ -65,10 +48,6 @@ func (s RingStart) ResolveFixed(preferred bool) [2]int32 {
 	return [2]int32{x >> 4, z >> 4}
 }
 
-// ConcentricRingStarts lays out the chunks of a concentric_rings placement
-// before any moves to a preferred biome: the stronghold set puts them 32 apart,
-// 3 in the first ring, 128 in all.
-// vanilla: ChunkGeneratorStructureState.generateRingPositions
 func ConcentricRingStarts(seed int64, distance, spread, count int) []RingStart {
 	random := NewLegacyRandom(seed)
 	angle := random.NextDouble() * math.Pi * 2
@@ -93,8 +72,6 @@ func ConcentricRingStarts(seed int64, distance, spread, count int) []RingStart {
 	return out
 }
 
-// ConcentricRingChunks resolves every start of ConcentricRingStarts.
-// preferred says whether the biome at a quart position is one a start moves to.
 func ConcentricRingChunks(seed int64, distance, spread, count int, preferred func(qx, qz int32) bool) [][2]int32 {
 	starts := ConcentricRingStarts(seed, distance, spread, count)
 	out := make([][2]int32, len(starts))
@@ -104,13 +81,8 @@ func ConcentricRingChunks(seed int64, distance, spread, count int, preferred fun
 	return out
 }
 
-// javaRound is Math.round: the floor of x + 0.5.
 func javaRound(x float64) int64 { return int64(math.Floor(x + 0.5)) }
 
-// findBiomeHorizontal samples every quart of the square of the radius around
-// the block and picks one allowed quart uniformly at random, returning its
-// block corner.
-// vanilla: BiomeSource.findBiomeHorizontal with findClosest false
 func findBiomeHorizontal(originX, originZ, radius int32, allowed func(qx, qz int32) bool, random RandomSource) (int32, int32, bool) {
 	centreX, centreZ := originX>>2, originZ>>2
 	noiseRadius := radius >> 2

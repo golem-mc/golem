@@ -4,14 +4,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// placedDef is a placed feature's modifiers short of the biome filter, and the
-// feature they feed.
 type placedDef = struct {
 	mods  []placementMod
 	place func(*decorRegion, [3]int32)
 }
 
-// forestRock is the forest_rock feature's configuration.
 var forestRock = blockBlobConfig{
 	state: registry.BlockMossyCobblestone.DefaultState(),
 	canPlace: func(r *decorRegion, p [3]int32) bool {
@@ -19,8 +16,6 @@ var forestRock = blockBlobConfig{
 	},
 }
 
-// localDefs are the lakes' neighbours in the decoration steps: the monster
-// rooms, the geodes, the forest rock.
 func localDefs() map[string]placedDef {
 	const top = worldMinY + worldHeight - 1
 	room := func(count, lo, hi int32) placedDef {
@@ -44,9 +39,6 @@ func localDefs() map[string]placedDef {
 
 func (r *decorRegion) monsterRoomAt(p [3]int32) { r.placeMonsterRoom(p) }
 
-// placeBlueIce is BlueIceFeature: a blue ice core grown through the water and
-// packed ice under the sea.
-// vanilla: BlueIceFeature.place
 func (r *decorRegion) placeBlueIce(p [3]int32) bool {
 	if p[1] > r.seaLevel()-1 {
 		return false
@@ -57,8 +49,6 @@ func (r *decorRegion) placeBlueIce(p [3]int32) bool {
 	if !is(x, y, z, water) && !is(x, y-1, z, water) {
 		return false
 	}
-	// The six neighbours in Direction.values() order, DOWN skipped for the
-	// packed ice test only.
 	dirs := [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 	touches := func(x, y, z int32, b registry.Block, skipDown bool) bool {
 		for i, d := range dirs {

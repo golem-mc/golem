@@ -17,10 +17,8 @@ type icebergShape struct {
 	a, c, width, height int32
 }
 
-// icebergFeature is IcebergFeature.place with BlockStateConfiguration.
 func icebergFeature(state uint16) featureFn {
 	return func(r *decorRegion, p treePos) bool {
-		// Vanilla ignores the placement height and anchors both halves at sea level.
 		p[1] = SeaLevel
 		rng := r.rng
 		s := icebergShape{r: r, origin: p, state: state, snowOnTop: rng.NextDouble() > .7}
@@ -86,7 +84,6 @@ func icebergFeature(state uint16) featureFn {
 	}
 }
 
-// generateBlock is IcebergFeature.generateIcebergBlock and setIcebergBlock.
 func (s *icebergShape) generateBlock(x, y, z, radius, a, height int32) {
 	rng := s.r.rng
 	var dist float64
@@ -127,7 +124,6 @@ func (s *icebergShape) generateBlock(x, y, z, radius, a, height int32) {
 	s.r.set(p[0], p[1], p[2], state)
 }
 
-// icebergRoundRadius is IcebergFeature.heightDependentRadiusRound.
 func icebergRoundRadius(rng *levelgen.WorldgenRandom, y, height, width int32) int32 {
 	k := 3.5 - rng.NextFloat()
 	scale := (1 - float32(y*y)/(float32(height)*k)) * float32(width)
@@ -141,7 +137,6 @@ func icebergRoundRadius(rng *levelgen.WorldgenRandom, y, height, width int32) in
 	return int32(math.Ceil(float64(scale / 2)))
 }
 
-// icebergSteepRadius is IcebergFeature.heightDependentRadiusSteep.
 func icebergSteepRadius(rng *levelgen.WorldgenRandom, y, height, width int32) int32 {
 	k := 1 + rng.NextFloat()/2
 	scale := (1 - float32(y)/(float32(height)*k)) * float32(width)
@@ -156,7 +151,6 @@ func (r icebergRotation) distance(x, z, a, c int32) float64 {
 	return dx*dx + dz*dz - 1
 }
 
-// cutOut is IcebergFeature.generateCutOut.
 func (s *icebergShape) cutOut() {
 	rng := s.r.rng
 	signX, signZ := int32(1), int32(1)
@@ -189,14 +183,12 @@ func (s *icebergShape) cutOut() {
 		radius := icebergRoundRadius(rng, y, s.height, s.width)
 		s.carve(radius, y, x, z, rotation, false)
 	}
-	// The loop bound draws again on every check, including the last.
 	for y := int32(-1); y > -s.height+rng.NextIntN(5); y-- {
 		radius := icebergSteepRadius(rng, -y, s.height, s.width)
 		s.carve(radius, y, x, z, rotation, true)
 	}
 }
 
-// carve is IcebergFeature.carve and removeFloatingSnowLayer.
 func (s *icebergShape) carve(radius, y, originX, originZ int32, rotation icebergRotation, underWater bool) {
 	a := radius + 1 + s.a/3
 	c := min(radius-3, 3) + s.c/2 - 1
@@ -226,7 +218,6 @@ func isIcebergState(state uint16) bool {
 	return b == registry.BlockPackedIce || b == registry.BlockSnowBlock || b == registry.BlockBlueIce
 }
 
-// smooth is IcebergFeature.smooth; it runs before the submerged half is placed.
 func (s *icebergShape) smooth() {
 	a := s.width / 2
 	if s.ellipse {
