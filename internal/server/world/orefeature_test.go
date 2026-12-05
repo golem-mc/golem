@@ -68,7 +68,7 @@ func TestOreRulesCanReplaceAir(t *testing.T) {
 		r := &decorRegion{src: newGoldenTerrain(), center: c, minY: worldMinY, height: worldHeight, rng: levelgen.NewWorldgenRandom(0)}
 		r.near[r.slot(0, 0)] = frozen
 		place := oreFeature(parseJSON(`{"size":17,"discard_chance_on_air_exposure":0,
-			"targets":[{"target":` + rule + `,"state":{"Name":"minecraft:coal_ore"}}]}`))
+			"targets":[{"target":` + rule + `,"state":{"id":"minecraft:coal_ore"}}]}`))
 		if !place(r, [3]int32{7, 52, 7}) {
 			t.Errorf("ore rule did not replace air: %s", rule)
 		}
