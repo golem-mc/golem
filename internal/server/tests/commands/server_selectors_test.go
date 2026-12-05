@@ -26,6 +26,9 @@ func TestKillSelector(t *testing.T) {
 		return servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", mustUUID(t, uuid))
 	}
 	two := int64(2)
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 	for _, tc := range []struct {
 		name    string
 		runX    float64
@@ -52,10 +55,6 @@ func TestKillSelector(t *testing.T) {
 			func(t *testing.T, u []string) []protocol.Text { return []protocol.Text{cowDisplay(t, u[0])} }, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := config.Default()
-			cfg.OnlineMode = false
-
-			srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 			c.MoveToGround(tc.runX, 64, tc.runZ, true)
 			c.Settle()
 
@@ -78,9 +77,12 @@ func TestKillSelector(t *testing.T) {
 				t.Errorf("mobs standing after %q = %d, want %d", tc.command(uuids), got, tc.left)
 			}
 
-			c.Disconnect()
+			c.ChatCommand("kill @e[type=!player]")
+			servertest.UntilTicks(t, srv, 100, "condition", func() bool { return srv.MobCount() == 0 })
+			c.Settle()
 		})
 	}
+	c.Disconnect()
 }
 
 func TestExecuteEntitySelectorAcrossChunkBorder(t *testing.T) {
