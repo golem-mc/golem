@@ -84,7 +84,6 @@ func TestTimeCommandFeedback(t *testing.T) {
 	})
 
 	ow := textArg("minecraft:overworld")
-	// time add passes the new total as a long, where set passes its own int argument.
 	runTimeSteps(t, srv, c, []timeStep{
 		{"time set 6000", "commands.time.set.absolute", []protocol.Text{ow, intArg(6000)}, 6000, 0, wantDayTime(6000)},
 		{"time set 1000", "commands.time.set.absolute", []protocol.Text{ow, intArg(1000)}, 1000, 0, wantDayTime(1000)},

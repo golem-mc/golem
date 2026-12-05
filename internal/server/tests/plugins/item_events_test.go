@@ -19,7 +19,6 @@ type cancelRow struct {
 	build func(t *testing.T, cancel *bool, asked *int) cancelScene
 }
 
-// cancelThenAllow runs each row's phase with its event cancelled, then again with it allowed.
 func cancelThenAllow(t *testing.T, rows []cancelRow) {
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -83,7 +82,6 @@ func TestPluginItemEntityEventsCancelThenAllow(t *testing.T) {
 					s.SpawnItemEntity(0.5, 66, 10.5, "minecraft:dirt", 3)
 					s.SpawnItemEntity(0.5, 66, 10.5, "minecraft:dirt", 5)
 					return func() {
-						// A settled item scans for neighbours every 40th tick.
 						for range 90 {
 							s.RunTick()
 						}

@@ -142,7 +142,6 @@ func TestPluginMobDamageCancel(t *testing.T) {
 	}
 }
 
-// vanilla: EvokerFangs.dealDamageTo, DamageSources.indirectMagic, DamageCommand.damage
 func TestPluginMobDamageNamesPlayerCause(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

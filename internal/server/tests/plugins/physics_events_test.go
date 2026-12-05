@@ -352,7 +352,6 @@ func TestPluginBlockPistonExtendCancel(t *testing.T) {
 	}
 }
 
-// vanilla: CropBlock.randomTick, FarmlandBlock.randomTick
 func TestPluginRandomTickBlockEvents(t *testing.T) {
 	t.Parallel()
 	ripe := stateOf(t, "minecraft:wheat", map[string]string{"age": "7"})

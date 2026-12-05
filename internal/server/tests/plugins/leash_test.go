@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.interact, Leashable.dropLeash, AbstractBoat.interact
 func TestPluginPlayerLeashEntityEvent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
