@@ -105,7 +105,15 @@ func toggleTooltips(k registry.LootToggleTooltips, s protocol.ItemStack) protoco
 func (r *lootRoller) setAttributes(k registry.LootSetAttributes, s protocol.ItemStack) protocol.ItemStack {
 	var entries []protocol.AttributeModifierEntry
 	if !k.Replace {
-		entries, _ = s.AttributeModifiersOf()
+		var ok bool
+		if entries, ok = s.AttributeModifiersOf(); !ok {
+			for _, m := range registry.StackModifiers(s) {
+				slot, _ := registry.SlotGroupID(m.Slot)
+				entries = append(entries, protocol.AttributeModifierEntry{
+					Attribute: int32(m.Attribute), ID: m.ID, Amount: m.Amount, Operation: int32(m.Operation), Slot: slot,
+				})
+			}
+		}
 	}
 	for _, m := range k.Modifiers {
 		attr, ok := registry.AttributeByName(m.Attribute)
