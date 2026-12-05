@@ -165,7 +165,9 @@ func gatewayLanding(w *world.World, ex, ey, ez int32, exact bool) (px, py, pz fl
 
 func (s *Server) gatewayMoveItem(it *itemEntity, to player.Position) {
 	itemTracker.teleport(s, it, func() {
+		was := itemSectionOf(it)
 		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
+		s.reorderIfSectionChanged(it, itemSectionOf(it) != was)
 	})
 }
 

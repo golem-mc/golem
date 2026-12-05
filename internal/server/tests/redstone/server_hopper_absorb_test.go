@@ -188,6 +188,8 @@ func TestAHopperPickupOrderAfterItemPosWrite(t *testing.T) {
 		{"data round trip to the same packed key", "data", 0.5, dropY, dropY + 1<<24, "diamond"},
 		{"teleport across sections", "teleport", 0.5, 100, 0, "emerald"},
 		{"fall across sections", "fall", 0.5, 80.02, 0, "emerald"},
+		{"end gateway across sections", "gateway", 0.5, 100.2, 0, "emerald"},
+		{"boat across sections", "boat", 0.5, 100, 0, "emerald"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
@@ -241,16 +243,27 @@ func TestAHopperPickupOrderAfterItemPosWrite(t *testing.T) {
 				}
 			case "teleport":
 				srv.RunLine(fmt.Sprintf("tp @e[type=item,tag=diamond,limit=1] 0.5 %g 2.5", dropY))
+			case "boat":
+				setHopperEnabled(false)
+				srv.RunLine("summon oak_boat 0.5 100 2.5 {Tags:[\"boat\"],NoGravity:1b}")
+				srv.RunLine("ride @e[type=item,tag=diamond,limit=1] mount @e[type=oak_boat,tag=boat,limit=1]")
+				srv.RunLine(fmt.Sprintf("tp @e[type=oak_boat,tag=boat,limit=1] 0.5 %g 2.5", dropY-0.5+0.4))
+				servertest.RunTicks(t, srv, 1)
+			case "gateway":
+				setHopperEnabled(false)
+				srv.RunLine("setblock 0 100 2 end_gateway{exit_portal:[I;0,79,2],ExactTeleport:1b,Age:300L}")
+				servertest.RunTicks(t, srv, 2)
+				srv.WaitGatewayMoves()
 			case "fall":
 				setHopperEnabled(false)
 				servertest.RunTicks(t, srv, 1)
 			}
 
 			assertDropAbove(t, srv, "minecraft:diamond", x, y, z)
-			if tc.move == "fall" {
+			if tc.move == "fall" || tc.move == "gateway" || tc.move == "boat" {
 				setHopperEnabled(true)
 			}
-			if tc.move == "teleport" {
+			if tc.move == "teleport" || tc.move == "gateway" {
 				servertest.TickBlockEntitiesByHand(srv, 1)
 			} else {
 				servertest.RunTicks(t, srv, 1)
@@ -268,7 +281,7 @@ func TestAHopperPickupOrderAfterItemPosWrite(t *testing.T) {
 			if len(left) != 1 || left[0].Item != leftItem {
 				t.Fatalf("remaining items = %+v, want only %s", left, leftItem)
 			}
-			if tc.move != "fall" && (left[0].X != 0.5 || left[0].Y != dropY+entity.ItemHalfSize || left[0].Z != 2.5) {
+			if tc.move != "fall" && tc.move != "gateway" && tc.move != "boat" && (left[0].X != 0.5 || left[0].Y != dropY+entity.ItemHalfSize || left[0].Z != 2.5) {
 				t.Errorf("remaining drop at %+v, want %s above the hopper", left[0], leftItem)
 			}
 		})
