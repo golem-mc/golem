@@ -224,6 +224,44 @@ func (r resolver) resolve(tag nbt.Tag, depth int) nbt.Tag {
 	return tag
 }
 
+func staticComponent(tag nbt.Tag, depth int) bool {
+	if depth > resolveDepthLimit {
+		return false
+	}
+	switch v := tag.(type) {
+	case *nbt.OrderedCompound:
+		return staticCompound(v.Entries(), depth)
+	case nbt.CompoundTag:
+		return staticCompound(v.Entries(), depth)
+	case nbt.List:
+		for _, item := range v.Items {
+			if !staticComponent(nbt.ListElement(item), depth+1) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func staticCompound(c nbt.Compound, depth int) bool {
+	switch protocol.ComponentContent(c) {
+	case "score", "selector", "nbt":
+		return false
+	}
+	for _, field := range []string{"with", "extra"} {
+		if list, ok := c[field].(nbt.List); ok && !staticComponent(list, depth+1) {
+			return false
+		}
+	}
+	if fallback, ok := c["fallback"]; ok && !staticComponent(fallback, depth+1) {
+		return false
+	}
+	if hover, ok := nbt.CompoundView(c["hover_event"]); ok && stringField(hover, "action") == "show_text" {
+		return staticComponent(hover["value"], depth+1)
+	}
+	return true
+}
+
 var dynamicFields = []string{"type", "score", "selector", "nbt", "separator", "source", "block", "entity", "storage", "interpret", "plain"}
 
 func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {

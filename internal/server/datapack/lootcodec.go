@@ -315,6 +315,9 @@ func (d lootDecoder) entry(o obj) registry.LootEntry {
 		if !ok {
 			fail("Unknown registry key in ResourceKey[minecraft:root / minecraft:item]: %s", item)
 		}
+		if id == registry.ItemAir {
+			fail("Item must not be minecraft:air")
+		}
 		return registry.LootItemEntry{Item: id, Weight: weight, Quality: quality, Conditions: conds, Functions: d.modifiers(o)}
 	case "minecraft:alternatives", "minecraft:group", "minecraft:sequence":
 		var children []registry.LootEntry
@@ -339,7 +342,7 @@ func (d lootDecoder) entry(o obj) registry.LootEntry {
 		return registry.LootReference{Table: registry.Qualify(ref), Weight: weight, Quality: quality, Conditions: conds, Functions: d.modifiers(o)}
 	case "minecraft:tag":
 		if items, ok := o["items"]; ok {
-			return registry.LootTag{Items: lootItems(holderSet(items, "item", d.tags.ItemTagMembers)), Expand: flag(o, "expand", false), Weight: weight, Conditions: conds, Functions: d.modifiers(o)}
+			return registry.LootTag{Items: lootItems(holderSet(items, "item", d.tags.ItemTagMembers)), Expand: flag(o, "expand", false), Weight: weight, Quality: quality, Conditions: conds, Functions: d.modifiers(o)}
 		}
 		items, _ := d.tags.ItemTagMembers(registry.Qualify(strings.TrimPrefix(requireStr(o, "name"), "#")))
 		items = slices.Clone(items)
@@ -1417,6 +1420,9 @@ func (d lootDecoder) function(f obj) registry.LootFunction {
 		name := registry.Qualify(requireStr(f, "item"))
 		if _, ok := registry.ItemID(name); !ok {
 			fail("Unknown registry key in ResourceKey[minecraft:root / minecraft:item]: %s", name)
+		}
+		if name == "minecraft:air" {
+			fail("Item must not be minecraft:air")
 		}
 		return registry.LootSetItem{Item: name, Conditions: conds}
 	case "minecraft:set_name":

@@ -928,12 +928,12 @@ func (w *World) updateSurface(loaded *loadedChunk, lx, y, lz int32, state uint16
 	h := &s[lx][lz]
 	cur := atomic.LoadInt32(h)
 	switch {
-	case state != airState && y > cur:
+	case !IsAirState(state) && y > cur:
 		atomic.StoreInt32(h, y)
-	case state == airState && y == cur:
+	case IsAirState(state) && y == cur:
 		next := w.dim.minY - 1
 		for y--; y >= worldMinY; y-- {
-			if loaded.chunk.BlockAt(lx, y, lz) != airState {
+			if !IsAirState(loaded.chunk.BlockAt(lx, y, lz)) {
 				next = y
 				break
 			}
@@ -1601,7 +1601,7 @@ func scanSurface(c *Chunk, empty int32) *[16][16]int32 {
 					continue
 				}
 				for y := bottom + sectionSize - 1; y >= bottom; y-- {
-					if c.BlockAt(lx, y, lz) != airState {
+					if !IsAirState(c.BlockAt(lx, y, lz)) {
 						surface[lx][lz], found[lx][lz] = y, true
 						left--
 						break

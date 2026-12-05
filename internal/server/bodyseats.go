@@ -208,14 +208,14 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 		return mountBody(s, &boatTracker, b, vehicle, id, func(b *boatEntity, x, y, z float64) {
 			b.boat.SetPos(x, y, z)
 		}, boatTag, func(b *boatEntity, y float64) float64 {
-			b.boat.VX, b.boat.VY, b.boat.VZ = 0, 0, 0
+			b.boat.ResetRidingMotion()
 			return y
 		})
 	case *minecartEntity:
 		return mountBody(s, &minecartTracker, b, vehicle, id, func(b *minecartEntity, x, y, z float64) {
 			b.cart.SetPos(x, y, z)
 		}, minecartTag, func(b *minecartEntity, y float64) float64 {
-			b.cart.VX, b.cart.VY, b.cart.VZ = 0, 0, 0
+			b.cart.ResetRidingMotion()
 			return y
 		})
 	case *cloudEntity:

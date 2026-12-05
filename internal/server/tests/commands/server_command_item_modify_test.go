@@ -81,6 +81,18 @@ func TestItemModifyBlock(t *testing.T) {
 	awaitItemFailure(t, c, itemTargetNoSlotKey, protocol.Text{Text: "container.27"})
 	c.ChatCommand(`item modify block 3 64 4 container.0 {type:"discard"}`)
 	awaitItemFailure(t, c, itemTargetNoContainerKey, servertest.ItemNumber(3), servertest.ItemNumber(64), servertest.ItemNumber(4))
+	c.ChatCommand("item replace block 2 64 3 container.2 with minecraft:firework_rocket")
+	c.ChatCommand(`item modify block 2 64 3 container.2 {type:"set_fireworks",flight_duration:2,explosions:{values:[{shape:"star",colors:[I;255]}],mode:"replace_all"}}`)
+	awaitBarrelSlot(t, srv, 2, "star explosion with colour 255", func(s protocol.ItemStack) bool {
+		flight, explosions, ok := s.FireworksComponentOf()
+		return ok && flight == 2 && len(explosions) == 1 && slices.Equal(explosions[0].Colors, []int32{255})
+	})
+	c.ChatCommand("item replace block 2 64 3 container.3 with minecraft:firework_star")
+	c.ChatCommand(`item modify block 2 64 3 container.3 {type:"set_firework_explosion",shape:"burst",colors:[I;16711680],trail:true}`)
+	awaitBarrelSlot(t, srv, 3, "burst explosion with colour 16711680", func(s protocol.ItemStack) bool {
+		e, ok := s.FireworkExplosionOf()
+		return ok && e.Trail && slices.Equal(e.Colors, []int32{16711680})
+	})
 	c.Disconnect()
 }
 

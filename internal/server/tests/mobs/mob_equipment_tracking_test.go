@@ -158,3 +158,52 @@ func TestMobEquipmentTickUpdatesEveryWatcher(t *testing.T) {
 	check("removed", "data modify entity "+uuid+" equipment set value {}", empty)
 	check("still-bare", "", nil)
 }
+
+func TestFunctionKitSendsPlayerEquipmentOnce(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.MobTestConfig()
+	cfg.LevelName = servertest.PackEnchantments(t, map[string]string{
+		"data/kit/function/give.mcfunction": "item replace entity Actor armor.head with diamond_helmet\n" +
+			"item replace entity Actor armor.chest with diamond_chestplate\n" +
+			"item replace entity Actor weapon.mainhand with stone\n",
+	})
+	srv, connect := servertest.Start(t, cfg)
+	_, watcher, id := servertest.PaintingWatchers(t, connect)
+	servertest.HoldTicks(t, srv)
+	watcher.Settle()
+	srv.RunLine("function kit:give")
+
+	packets := 0
+	got := map[uint8]protocol.ItemStack{}
+	watcher.ReadTicks(srv, 2, func(packetID int32, data []byte) bool {
+		if packetID != protocol.IDPlayEntityEquipment {
+			return false
+		}
+		r := protocol.NewReader(data)
+		if r.ReadVarInt() != id {
+			return false
+		}
+		packets++
+		for {
+			slot := r.ReadU8()
+			stack, ok := r.ReadSlot()
+			if !ok {
+				t.Fatal("invalid equipment stack")
+			}
+			got[slot&0x7f] = stack
+			if slot&0x80 == 0 {
+				break
+			}
+		}
+		return false
+	})
+	held := 0
+	for _, stack := range got {
+		if !stack.Empty() {
+			held++
+		}
+	}
+	if packets != 1 || held != 3 {
+		t.Fatalf("watcher got %d equipment packets with %d items, want 1 with 3", packets, held)
+	}
+}

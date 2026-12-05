@@ -165,6 +165,10 @@ func fixtureTagWithMode(ent *fixtureEntity, id string, mode entityTagMode) *nbt.
 		case "NoAI", "CanPickUpLoot", "PersistenceRequired", "LeftHanded", "drop_chances",
 			"leash", "home_pos", "home_radius", "DeathLootTable", "DeathLootTableSeed":
 			continue
+		case "brightness":
+			if entity.IsDisplayFixture(ent.kind) {
+				continue
+			}
 		case spawnReasonNBTKey, originNBTKey:
 			if mode == commandEntityTag {
 				continue

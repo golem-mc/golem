@@ -1254,42 +1254,7 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 			s.count = smelted.Count
 		}
 	case registry.LootCopyComponents:
-
-		if k.Source != "" && k.Source != "block_entity" {
-			return r.copyComponentsFrom(k, s)
-		}
-		for _, name := range k.Include {
-			switch name {
-			case "minecraft:container":
-				if len(r.ctx.Container) > 0 {
-					s.container = r.ctx.Container
-				}
-			case "minecraft:custom_name":
-				if r.ctx.CustomName != nil {
-					s.customName = r.ctx.CustomName
-				}
-			case "minecraft:lock":
-				if r.ctx.Lock != nil {
-					s.rest.Lock = r.ctx.Lock
-				}
-			case "minecraft:container_loot":
-				if r.ctx.ContainerLoot.Table != "" {
-					s.containerLoot = r.ctx.ContainerLoot
-				}
-			case "minecraft:profile", "minecraft:note_block_sound",
-				"minecraft:bees", "minecraft:banner_patterns", "minecraft:pot_decorations":
-				if raw, ok := r.ctx.rawComponent(name); ok {
-					s.components = append(s.components, raw)
-				}
-			default:
-				if value, ok := r.ctx.Extra[name]; ok {
-					var scratch protocol.ItemStack
-					if registry.ReadComponent(&scratch, name, value) {
-						s.components = append(s.components, scratch.Raw...)
-					}
-				}
-			}
-		}
+		s = r.copyComponents(k, s)
 	case registry.LootCopyState:
 		if !r.ctx.HasBlock {
 			return s
@@ -1354,7 +1319,7 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 		}
 	case registry.LootSetOminousBottleAmplifier:
 
-		s.ominous, s.hasOminous = min(max(r.numInt(k.Amplifier), 0), 4), true
+		s.ominous, s.hasOminous = r.ominousAmplifier(k), true
 	case registry.LootSetName:
 		name := k.Name
 		if k.ItemName {
@@ -1375,11 +1340,54 @@ func (r *lootRoller) function(f registry.LootFunction, s lootStack) lootStack {
 	return s
 }
 
+func (r *lootRoller) ominousAmplifier(k registry.LootSetOminousBottleAmplifier) int32 {
+	return min(max(r.numInt(k.Amplifier), 0), 4)
+}
+
 func (r *lootRoller) pickInstrument(k registry.LootSetInstrument) (int32, bool) {
 	if len(k.Options) == 0 {
 		return 0, false
 	}
 	return registry.InstrumentID(k.Options[r.rng.Int31n(int32(len(k.Options)))])
+}
+
+func (r *lootRoller) copyComponents(k registry.LootCopyComponents, s lootStack) lootStack {
+	if k.Source != "" && k.Source != "block_entity" {
+		return r.copyComponentsFrom(k, s)
+	}
+	for _, name := range k.Include {
+		switch name {
+		case "minecraft:container":
+			if len(r.ctx.Container) > 0 {
+				s.container = r.ctx.Container
+			}
+		case "minecraft:custom_name":
+			if r.ctx.CustomName != nil {
+				s.customName = r.ctx.CustomName
+			}
+		case "minecraft:lock":
+			if r.ctx.Lock != nil {
+				s.rest.Lock = r.ctx.Lock
+			}
+		case "minecraft:container_loot":
+			if r.ctx.ContainerLoot.Table != "" {
+				s.containerLoot = r.ctx.ContainerLoot
+			}
+		case "minecraft:profile", "minecraft:note_block_sound",
+			"minecraft:bees", "minecraft:banner_patterns", "minecraft:pot_decorations":
+			if raw, ok := r.ctx.rawComponent(name); ok {
+				s.components = append(s.components, raw)
+			}
+		default:
+			if value, ok := r.ctx.Extra[name]; ok {
+				var scratch protocol.ItemStack
+				if registry.ReadComponent(&scratch, name, value) {
+					s.components = append(s.components, scratch.Raw...)
+				}
+			}
+		}
+	}
+	return s
 }
 
 func (r *lootRoller) copyComponentsFrom(k registry.LootCopyComponents, s lootStack) lootStack {

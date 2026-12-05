@@ -25,13 +25,18 @@ func TestExecutePositionedOverHeightmaps(t *testing.T) {
 		}
 		t.Fatalf("%s answered %+v, want one of %v", cmd, got, keys)
 	}
-	for _, x := range []string{"1", "2"} {
+	for _, x := range []string{"1", "2", "3", "4"} {
 		run("setblock "+x+" 200 1 minecraft:stone", "commands.setblock.success", "commands.setblock.failed")
 		run("fill "+x+" 71 1 "+x+" 200 1 minecraft:air", "commands.fill.success")
 		run("setblock "+x+" 70 1 minecraft:stone", "commands.setblock.success", "commands.setblock.failed")
+		if x == "3" || x == "4" {
+			continue
+		}
 		run("setblock "+x+" 71 1 minecraft:water", "commands.setblock.success")
 		run("setblock "+x+" 72 1 minecraft:water", "commands.setblock.success")
 	}
+	run("setblock 3 72 1 minecraft:cave_air", "commands.setblock.success")
+	run("setblock 4 72 1 minecraft:void_air", "commands.setblock.success")
 	run("setblock 1 74 1 minecraft:oak_leaves", "commands.setblock.success")
 
 	for _, tc := range []struct {
@@ -44,6 +49,8 @@ func TestExecutePositionedOverHeightmaps(t *testing.T) {
 		{"1", "ocean_floor", "75.0d"},
 		{"2", "world_surface", "73.0d"},
 		{"2", "ocean_floor", "71.0d"},
+		{"3", "world_surface", "71.0d"},
+		{"4", "world_surface", "71.0d"},
 	} {
 		tag := tc.kind + "_" + tc.x
 		run("execute positioned "+tc.x+" 0 1 positioned over "+tc.kind+

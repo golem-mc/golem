@@ -3,6 +3,7 @@ package server
 import (
 	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/inventory"
+	"github.com/golem-mc/golem/internal/server/player"
 	"slices"
 	"sync"
 
@@ -54,6 +55,17 @@ func (a menuInvSlots) get(i int) protocol.ItemStack {
 	return menuSlots{a.m}.Slot(i)
 }
 
+func (a menuInvSlots) each(fn func(int, *protocol.ItemStack) bool) {
+	a.m.mu.Lock()
+	defer a.m.mu.Unlock()
+	for i := range a.m.slots {
+		st := menuSlots{a.m}.Slot(i)
+		if !fn(i, &st) {
+			return
+		}
+	}
+}
+
 func (a menuInvSlots) set(i int, st protocol.ItemStack) {
 	a.m.mu.Lock()
 	menuSlots{a.m}.Put(i, st)
@@ -73,8 +85,16 @@ type stationSlots struct {
 	title protocol.Text
 }
 
-func (s stationSlots) size() int                 { return int(s.kind.Layout().InvBase) }
-func (stationSlots) get(int) protocol.ItemStack  { return protocol.ItemStack{} }
+func (s stationSlots) size() int                { return int(s.kind.Layout().InvBase) }
+func (stationSlots) get(int) protocol.ItemStack { return protocol.ItemStack{} }
+func (s stationSlots) each(fn func(int, *protocol.ItemStack) bool) {
+	var empty protocol.ItemStack
+	for i := range s.size() {
+		if !fn(i, &empty) {
+			return
+		}
+	}
+}
 func (stationSlots) set(int, protocol.ItemStack) {}
 
 var containerMenuKinds = map[plugin.InventoryType]struct {
@@ -136,6 +156,17 @@ func (s invseeSlots) slot(i int) command.ItemSlot {
 func (s invseeSlots) get(i int) protocol.ItemStack {
 	stack, _ := s.c.ItemIn(s.slot(i))
 	return stack
+}
+func (s invseeSlots) each(fn func(int, *protocol.ItemStack) bool) {
+	s.c.player.ReadInventory(func(inv *player.Inventory) {
+		for i := range s.size() {
+			slot := s.slot(i)
+			kind, index := itemSlotKind(slot)
+			if !fn(i, &inv.Slots[itemWindowSlot(kind, index, inv)]) {
+				return
+			}
+		}
+	})
 }
 func (s invseeSlots) set(i int, st protocol.ItemStack) { s.c.SetItemIn(s.slot(i), st) }
 
