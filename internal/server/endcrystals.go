@@ -49,6 +49,9 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 	world:       func(ent *endCrystalEntity) *world.World { return ent.w },
 	id:          func(ent *endCrystalEntity) int32 { return ent.crystal.ID },
 	dead:        func(ent *endCrystalEntity) bool { return ent.crystal.Dead },
+	crossed: func(_ *Server, it *endCrystalEntity, _ player.Position) {
+		it.crystal.VX, it.crystal.VY, it.crystal.VZ = 0, 0, 0
+	},
 	pose: func(ent *endCrystalEntity) bodyPose {
 		c := ent.crystal
 		return bodyPose{x: c.X, y: c.Y, z: c.Z, vx: c.VX, vy: c.VY, vz: c.VZ}
@@ -599,24 +602,6 @@ func (s *Server) teleportEndCrystal(ent *endCrystalEntity, to player.Position, b
 
 func (s *Server) gatewayMoveEndCrystal(ent *endCrystalEntity, to player.Position) {
 	endCrystalTracker.teleport(s, ent, func() { ent.crystal.SetPos(to.X, to.Y, to.Z) })
-}
-
-func (s *Server) teleportEndCrystalAcross(ent *endCrystalEntity, to *dimension, pos player.Position) (alive bool, from *world.World, oldID int32, register func()) {
-	s.endCrystalsMu.Lock()
-	var twin *endCrystalEntity
-	if alive = !ent.crystal.Dead && slices.Contains(s.endCrystals, ent); alive {
-		if twin = s.endCrystalTwinAt(ent, to.w, pos); twin != nil {
-			ent.crystal.Dead = true
-			endCrystalTracker.unfile(ent)
-			s.endCrystals = slices.DeleteFunc(s.endCrystals, func(o *endCrystalEntity) bool { return o == ent })
-		}
-	}
-	s.endCrystalsMu.Unlock()
-	if twin == nil {
-		return alive, nil, 0, nil
-	}
-	twin.crystal.VX, twin.crystal.VY, twin.crystal.VZ = 0, 0, 0
-	return alive, ent.w, ent.crystal.ID, func() { s.registerEndCrystal(twin) }
 }
 
 func (s *Server) endCrystalSnapshot(ent *endCrystalEntity, q *entityQuery) *entitySnapshot {

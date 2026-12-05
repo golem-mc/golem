@@ -70,6 +70,11 @@ var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
 	world:          func(it *arrowEntity) *world.World { return it.w },
 	id:             func(it *arrowEntity) int32 { return it.arrow.ID },
 	dead:           func(it *arrowEntity) bool { return it.arrow.Dead },
+	crossed: func(s *Server, it *arrowEntity, at player.Position) {
+		it.arrow.VX, it.arrow.VY, it.arrow.VZ = 0, 0, 0
+		it.arrow.Yaw, it.arrow.Pitch = at.Yaw, at.Pitch
+		it.arrow.OwnerID = s.resolveOwner(it.ownerUUID)
+	},
 	pose: func(it *arrowEntity) bodyPose {
 		a := it.arrow
 		return bodyPose{x: a.X, y: a.Y, z: a.Z, yaw: a.Yaw, pitch: a.Pitch}

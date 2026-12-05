@@ -62,6 +62,7 @@ var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
 	world:       func(it *bobberEntity) *world.World { return it.w },
 	id:          func(it *bobberEntity) int32 { return it.hook.ID },
 	dead:        func(it *bobberEntity) bool { return it.hook.Dead },
+	crossed:     func(_ *Server, it *bobberEntity, _ player.Position) { it.hook.VX, it.hook.VY, it.hook.VZ = 0, 0, 0 },
 	pose: func(it *bobberEntity) bodyPose {
 		h := it.hook
 		return bodyPose{x: h.X, y: h.Y, z: h.Z, yaw: h.Yaw, pitch: h.Pitch, onGround: h.OnGround}

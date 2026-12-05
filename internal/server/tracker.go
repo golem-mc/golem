@@ -8,6 +8,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/google/uuid"
 )
@@ -138,7 +139,10 @@ type trackedKind[B any, S any] struct {
 	world func(B) *world.World
 	id    func(B) int32
 	dead  func(B) bool
-	pose  func(B) bodyPose
+
+	crossed func(s *Server, twin B, at player.Position)
+
+	pose func(B) bodyPose
 
 	readBody func(B) (*bodyTrack[S], *world.World, int32, bodyPose)
 

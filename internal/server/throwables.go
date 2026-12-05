@@ -82,6 +82,10 @@ var thrownTracker = trackedKind[*thrownEntity, struct{}]{
 	world:       func(it *thrownEntity) *world.World { return it.w },
 	id:          func(it *thrownEntity) int32 { return it.throwable.ID },
 	dead:        func(it *thrownEntity) bool { return it.throwable.Dead },
+	crossed: func(s *Server, it *thrownEntity, at player.Position) {
+		it.throwable.VX, it.throwable.VY, it.throwable.VZ = 0, 0, 0
+		it.throwable.OwnerID = s.resolveOwner(it.ownerUUID)
+	},
 	pose: func(it *thrownEntity) bodyPose {
 		return bodyPose{x: it.throwable.X, y: it.throwable.Y, z: it.throwable.Z}
 	},
