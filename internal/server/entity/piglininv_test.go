@@ -31,9 +31,9 @@ func TestAPiglinInventorySurvivesSaveAndLoad(t *testing.T) {
 	m.addToInventory(protocol.ItemStack{ItemID: nugget, Count: 7})
 	m.addToInventory(protocol.ItemStack{ItemID: bell, Count: 1})
 	tag := nbt.Compound{}
-	m.putInventory(tag)
+	m.inventoryField(mobCodec{tag: tag, out: tag})
 	again := NewMob(TypePiglin, 2, 0, 64, 0, 2)
-	again.loadInventory(tag)
+	again.inventoryField(mobCodec{tag: tag, load: true})
 	got := again.CarriedInventory()
 	if len(got) != 2 || got[0].ItemID != nugget || got[0].Count != 7 || got[1].ItemID != bell || got[1].Count != 1 {
 		t.Fatalf("loaded inventory = %+v, want 7 nuggets then a bell", got)

@@ -103,27 +103,16 @@ func (m *Mob) dyeColor() uint8 {
 	}
 }
 
-func (m *Mob) shulkerFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
-	if !load {
-		out.Set("AttachFace", nbt.Byte(int8(m.Shulker.Face)))
-		out.Set("Peek", nbt.Byte(int8(m.Shulker.Peek)))
-		out.Set("Color", nbt.Byte(int8(m.ShulkerColor())))
-		return
-	}
-	nface, _ := nbt.IntValue(tag["AttachFace"])
-	face := int8(nface) % 6
-	if face < 0 {
-		face = -face
-	}
-	m.SetMetadataShulkerFace(uint8(face))
-	peek, _ := nbt.ByteField(tag, "Peek")
-	m.SetMetadataShulkerPeek(uint8(peek))
-	n, ok := nbt.ByteField(tag, "Color")
-	if !ok {
-		n = shulkerUndyed
-	}
-	m.SetShulkerColor(uint8(n))
+func (m *Mob) shulkerFields(c mobCodec) {
+	mobNumber(&c, "AttachFace", nbt.Byte(int8(m.Shulker.Face)), orElse(nbt.IntValue, 0), func(v int32) {
+		face := int8(v) % 6
+		if face < 0 {
+			face = -face
+		}
+		m.SetMetadataShulkerFace(uint8(face))
+	})
+	mobNumber(&c, "Peek", nbt.Byte(int8(m.Shulker.Peek)), orElse(nbt.ByteValue, 0), func(v int8) { m.SetMetadataShulkerPeek(uint8(v)) })
+	mobNumber(&c, "Color", nbt.Byte(int8(m.ShulkerColor())), orElse(nbt.ByteValue, shulkerUndyed), func(v int8) { m.SetShulkerColor(uint8(v)) })
 }
 
 func ShulkerLidClearanceBox(facing string, x, y, z int32) AABB {

@@ -79,12 +79,16 @@ func (b *memoryMap) Delete(name string) {
 
 func (m *Mob) cloneMemoryMap(source *memoryMap) *memoryMap {
 	b := m.newMemoryMap()
+	b.addCopy(source)
+	return b
+}
+
+func (b *memoryMap) addCopy(source *memoryMap) {
 	if source != nil {
 		for _, name := range source.keys {
 			b.Set(name, nbt.Snapshot(source.entries[name]))
 		}
 	}
-	return b
 }
 
 func (m *Mob) loadMemoryMap(tag nbt.Tag) *memoryMap {

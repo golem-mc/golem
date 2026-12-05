@@ -484,80 +484,68 @@ func BucketMobInitialWidth(t MobType) float64 {
 
 func (m *Mob) BucketTag() *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(10)
-	for _, flag := range []struct {
-		name string
-		set  bool
-	}{
-		{"NoAI", m.NoAI}, {"Silent", m.Silent}, {"NoGravity", m.NoGravity}, {"Glowing", m.Glowing},
-		{"Invulnerable", m.Invulnerable}, {"PersistenceRequired", m.Persistence},
-	} {
-		if flag.set {
-			tag.Set(flag.name, nbt.Byte(1))
-		}
-	}
-	tag.Set("Health", nbt.Float(m.Health))
-	if m.Type == TypeSulfurCube {
-		tag.Set("age", nbt.Int(m.BabyAge))
-		tag.Set("age_locked", boolTag(m.AgeLocked))
-	}
-	if m.Type == TypeTadpole {
-		m.tadpoleFields(tag, false)
-	}
-	if m.Type == TypeAxolotl {
-		m.saveAxolotlBucket(tag)
-	}
-	if m.Type == TypePufferfish {
-		tag.Set("PuffState", nbt.Int(m.Puffer.State))
-	}
+	m.bucketFields(mobCodec{tag: tag.Entries(), out: tag})
 	return tag
 }
 
 func (m *Mob) LoadBucketTag(data nbt.CompoundTag) {
 	tag, _ := nbt.CompoundView(data)
-	flag := func(name string) (bool, bool) {
-		b, ok := nbt.Get[nbt.Byte](tag, name)
-		return b != 0, ok
+	m.bucketFields(mobCodec{tag: tag, load: true})
+}
+
+func (m *Mob) bucketFields(c mobCodec) {
+	for _, flag := range []struct {
+		name string
+		on   bool
+		set  func(bool)
+	}{
+		{"NoAI", m.NoAI, m.SetMetadataNoAI}, {"Silent", m.Silent, func(v bool) { m.Silent = v }},
+		{"NoGravity", m.NoGravity, m.SetMetadataNoGravity}, {"Glowing", m.Glowing, m.SetMetadataGlowing},
+		{"Invulnerable", m.Invulnerable, func(v bool) { m.Invulnerable = v }},
+		{"PersistenceRequired", m.Persistence, func(v bool) { m.Persistence = m.Persistence || v }},
+	} {
+		c.field(flag.name, tagIf(flag.on, nbt.Byte(1)), func(t nbt.Tag) {
+			if b, ok := t.(nbt.Byte); ok {
+				flag.set(b != 0)
+			}
+		})
 	}
-	if v, ok := flag("NoAI"); ok {
-		m.SetMetadataNoAI(v)
+	var health nbt.Float
+	hasHealth := false
+	mobNumber(&c, "Health", nbt.Float(m.Health), func(t nbt.Tag) (nbt.Float, bool) { h, ok := t.(nbt.Float); return h, ok },
+		func(h nbt.Float) { health, hasHealth = h, true })
+	if c.load {
+		m.SetMetadataFromBucket(true)
 	}
-	if v, ok := flag("Silent"); ok {
-		m.Silent = v
-	}
-	if v, ok := flag("NoGravity"); ok {
-		m.SetMetadataNoGravity(v)
-	}
-	if v, ok := flag("Glowing"); ok {
-		m.SetMetadataGlowing(v)
-	}
-	if v, ok := flag("Invulnerable"); ok {
-		m.Invulnerable = v
-	}
-	if v, ok := flag("PersistenceRequired"); ok && v {
-		m.Persistence = true
-	}
-	if m.Type == TypeSulfurCube {
-		age, _ := nbt.IntField(tag, "age")
-		m.SetMetadataBabyAge(int(age))
-		m.SetMetadataAgeLocked(nbt.BoolField(tag, "age_locked"))
-		if m.IsBaby() {
+	switch m.Type {
+	case TypeSulfurCube:
+		m.babyAgeField(c, "age")
+		m.ageLockedField(c, "age_locked")
+		if c.load && m.IsBaby() {
 			m.SetSize(1, true)
 		}
+	case TypeTadpole:
+		m.tadpoleFields(c)
+	case TypeAxolotl:
+		m.babyAgeField(c, "Age")
+		m.ageLockedField(c, "AgeLocked")
+		c.field("HuntingCooldown", tagIf(m.axolotl.huntingCooldown > 0, nbt.Long(m.axolotl.huntingCooldown)), func(t nbt.Tag) {
+			m.axolotl.huntingCooldown, _ = nbt.LongValue(t)
+		})
+	case TypePufferfish:
+		mobNumber(&c, "PuffState", nbt.Int(m.Puffer.State), orElse(nbt.IntElement, 0), func(v int32) { m.SetPuffState(int(v)) })
 	}
-	if h, ok := nbt.Get[nbt.Float](tag, "Health"); ok {
-		m.SetMetadataHealth(float64(h))
+	if hasHealth {
+		m.SetMetadataHealth(float64(health))
 	}
-	m.SetMetadataFromBucket(true)
-	if m.Type == TypeTadpole {
-		m.tadpoleFields(tag, true)
-	}
-	if m.Type == TypeAxolotl {
-		m.loadAxolotlBucket(tag)
-	}
-	if m.Type == TypePufferfish {
-		puff, _ := nbt.IntField(tag, "PuffState")
-		m.SetPuffState(int(puff))
-	}
+}
+
+func (m *Mob) babyAgeField(c mobCodec, key string) {
+	mobNumber(&c, key, nbt.Int(m.BabyAge), orElse(nbt.IntElement, 0), func(v int32) { m.SetMetadataBabyAge(int(v)) })
+}
+
+func (m *Mob) ageLockedField(c mobCodec, key string) {
+	mobNumber(&c, key, boolTag(m.AgeLocked), orElse(nbt.ByteValue, 0), func(v int8) { m.SetMetadataAgeLocked(v != 0) })
 }
 
 func FishFlopSound(t MobType) registry.Sound {

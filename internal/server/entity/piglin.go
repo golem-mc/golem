@@ -257,11 +257,9 @@ func (m *Mob) InitBruteHome(dim string) {
 	}
 }
 
-func (m *Mob) piglinBrainFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
+func (m *Mob) piglinBrainFields(c mobCodec) {
 	b := &m.barter
-	if load {
-		memories := brainMemories(tag)
+	m.brainFields(c, func(memories nbt.Compound) {
 		b.home, b.huntRest = nil, 0
 		if m.Type == TypePiglinBrute {
 			b.home = brainGlobalPos(memories, "minecraft:home")
@@ -272,16 +270,14 @@ func (m *Mob) piglinBrainFields(out nbt.CompoundTag, load bool) {
 			ttl, _ := nbt.LongValue(hunted["ttl"])
 			b.huntRest = int(max(ttl, 0))
 		}
-		return
-	}
-	memories := m.newMemoryMap()
-	if m.Type == TypePiglinBrute {
-		putBrainGlobalPos(memories, "minecraft:home", b.home)
-	}
-	if b.huntRest > 0 && m.Type == TypePiglin {
-		memories.Set("minecraft:hunted_recently", memoryTag(nbt.Byte(1), int64(b.huntRest)))
-	}
-	out.Set("Brain", brainTag(memories))
+	}, func(memories *memoryMap) {
+		if m.Type == TypePiglinBrute {
+			putBrainGlobalPos(memories, "minecraft:home", b.home)
+		}
+		if b.huntRest > 0 && m.Type == TypePiglin {
+			memories.Set("minecraft:hunted_recently", memoryTag(nbt.Byte(1), int64(b.huntRest)))
+		}
+	})
 }
 
 func (m *Mob) finalizePiglin(dice Dice, local rules.LocalDifficulty, structure bool) {
