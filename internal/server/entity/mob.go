@@ -1225,8 +1225,6 @@ type Mob struct {
 	damagedEvent      bool
 	Persistence       bool
 	RidesVehicle      bool
-	MountX, MountZ    float64
-	MountHalf         float64
 	InRaid            bool
 	LeashHolderID     int32
 	LivingEffects
@@ -1235,9 +1233,10 @@ type Mob struct {
 	ArrowCount, removeArrowTime       int
 	wasInPowderSnow, lastInPowderSnow bool
 
-	dimsValid         bool
-	loadScaleRefresh  loadedScaleRefresh
-	bbWidth, bbHeight float64
+	MountX, MountZ, MountHalf float64
+	dimsValid                 bool
+	loadScaleRefresh          loadedScaleRefresh
+	bbWidth, bbHeight         float64
 
 	wolf                     wolfShake
 	attrs                    *player.Attributes
