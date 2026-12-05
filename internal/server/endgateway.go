@@ -163,29 +163,6 @@ func gatewayLanding(w *world.World, ex, ey, ez int32, exact bool) (px, py, pz fl
 	return px, py, pz
 }
 
-func (s *Server) gatewayMoveItem(it *itemEntity, to player.Position) {
-	itemTracker.teleport(s, it, func() {
-		was := itemSectionOf(it)
-		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
-		s.reorderIfSectionChanged(it, itemSectionOf(it) != was)
-	})
-}
-
-func (s *Server) gatewayMoveOrb(it *orbEntity, to player.Position) {
-	orbTracker.teleport(s, it, func() { it.orb.SetPos(to.X, to.Y, to.Z) })
-}
-
-func (s *Server) gatewayMoveTNT(it *tntEntity, to player.Position) {
-	tntTracker.teleport(s, it, func() {
-		it.tnt.SetPos(to.X, to.Y, to.Z)
-		it.usedPortal = true
-	})
-}
-
-func (s *Server) gatewayMoveFalling(it *fallingEntity, to player.Position) {
-	fallingTracker.teleport(s, it, func() { it.fb.SetPos(to.X, to.Y, to.Z) })
-}
-
 func (s *Server) gatewayMoveMob(ent *mobEntity, to player.Position) {
 	s.mobsMu.Lock()
 	ent.mob.SetPos(to.X, to.Y, to.Z)
@@ -194,45 +171,6 @@ func (s *Server) gatewayMoveMob(ent *mobEntity, to player.Position) {
 	h.pistonGrid.built = false
 	h.portalAtRest = false
 	s.mobsMu.Unlock()
-}
-
-func (s *Server) gatewayMoveThrown(it *thrownEntity, to player.Position) {
-	t := it.throwable
-	thrownTracker.teleport(s, it, func() {
-		if t.Dead {
-			return
-		}
-		t.SetPos(to.X, to.Y, to.Z)
-		if t.Kind == entity.ThrownEnderPearl {
-			t.VX, t.VY, t.VZ, t.Yaw, t.Pitch = 0, 0, 0, 0, 0
-		}
-	})
-}
-
-func (s *Server) gatewayMoveArrow(it *arrowEntity, to player.Position) {
-	arrowTracker.teleport(s, it, func() {
-		if !it.arrow.Dead {
-			it.arrow.SetPos(to.X, to.Y, to.Z)
-		}
-	})
-}
-
-func (s *Server) gatewayMoveFirework(it *fireworkEntity, to player.Position) {
-	fireworkTracker.teleport(s, it, func() {
-		if !it.rocket.Dead {
-			it.rocket.SetPos(to.X, to.Y, to.Z)
-		}
-	})
-}
-
-func (s *Server) gatewayMoveArmorStand(ent *armorStandEntity, to player.Position) {
-	s.armorStandsMu.Lock()
-	if !ent.stand.Dead {
-		ent.stand.SetPos(to.X, to.Y, to.Z)
-		standTracker.invalidatePistonGrid(s, ent)
-		ent.teleported = true
-	}
-	s.armorStandsMu.Unlock()
 }
 
 // The caller releases the vehicle lock before apply takes any other lock.

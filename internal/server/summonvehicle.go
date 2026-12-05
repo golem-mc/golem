@@ -32,7 +32,7 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 	woken.collectTeams(compound, known)
 	carried := s.herdOf(w).standVehicleRiders(s, compound, known, seat, &woken)
 	for _, ent := range woken.mobs {
-		if s.summonDuplicate(ent.uuid) || s.relatedByUUID(ent.uuid) != nil {
+		if s.liveEntityUUID(ent.uuid) || s.relatedByUUID(ent.uuid) != nil {
 			return command.ErrDuplicateUUID
 		}
 		ent.mob.SetPos(x, y, z)

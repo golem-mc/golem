@@ -1,13 +1,11 @@
 package server
 
 import (
-	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/advancement"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -50,6 +48,9 @@ type arrowEntity struct {
 }
 
 var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
+	portalYaw:        func(it *arrowEntity) *float32 { return &it.arrow.Yaw },
+	portal:           func(it *arrowEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet:       func(_ *Server, it *arrowEntity, to player.Position) { it.arrow.SetPos(to.X, to.Y, to.Z) },
 	trackWorldChunks: true,
 
 	admitsType: func(typ string) bool {
@@ -629,20 +630,9 @@ func newArrowEntity(s *Server, w *world.World, x, y, z, vx, vy, vz float64,
 }
 
 func (s *Server) summonArrow(w *world.World, name string, x, y, z float64, tag nbt.Compound) (*arrowEntity, error) {
-	compound := summonTag(tag, name, x, y, z)
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	w.Acquire(pos)
-	it := arrowOfTag(s, w, compound)
-	w.Release(pos)
-	if it == nil {
-		return nil, errNotSimulated
-	}
-	if s.summonDuplicate(it.uuid) {
-		return nil, command.ErrDuplicateUUID
+	it, err := summonLoaded(s, w, x, z, summonTag(tag, name, x, y, z), arrowOfTag, func(it *arrowEntity) uuid.UUID { return it.uuid })
+	if err != nil {
+		return nil, err
 	}
 	it.arrow.OwnerID = s.resolveOwner(it.ownerUUID)
 	it.arrow.SetPos(x, y, z)
@@ -792,39 +782,6 @@ func (s *Server) arrowTwinAt(it *arrowEntity, to *dimension, pos player.Position
 	}
 	twin.arrow.SetPos(pos.X, pos.Y, pos.Z)
 	return twin
-}
-
-func (s *Server) portalTwinOfArrow(it *arrowEntity, to *dimension, arrival world.SpawnPos, kind rules.PortalKind, exitAxis [2]int32) *arrowEntity {
-	twin := s.arrowTwinAt(it, to, standingAt(arrival))
-	if twin == nil {
-		return nil
-	}
-	if turn := portalTurnAt(it.w, kind, player.Position{X: it.arrow.X, Y: it.arrow.Y, Z: it.arrow.Z, Yaw: twin.arrow.Yaw}, exitAxis); turn != 0 {
-		twin.arrow.Yaw += turn
-	}
-	return twin
-}
-
-func (s *Server) finishArrowTravel(it *arrowEntity, kind rules.PortalKind) {
-	pos := player.Position{X: it.arrow.X, Y: it.arrow.Y, Z: it.arrow.Z}
-	s.crossPortal(it.w, it.arrow.ID, pos, kind, func(to *dimension, spot world.SpawnPos, exitAxis [2]int32) func() {
-		twin := s.portalTwinOfArrow(it, to, spot, kind, exitAxis)
-		if twin == nil {
-			slog.Error("could not carry an arrow across a portal")
-			return nil
-		}
-		return func() {
-			twin.arrow.OwnerID = s.resolveOwner(twin.ownerUUID)
-			s.registerArrow(twin)
-			slog.Debug("arrow travelled through a portal",
-				"to", to.name, "x", twin.arrow.X, "y", twin.arrow.Y, "z", twin.arrow.Z)
-		}
-	}, func() {
-		s.arrowsMu.Lock()
-		s.arrows = append(s.arrows, it)
-		arrowTracker.file(s, it)
-		s.arrowsMu.Unlock()
-	})
 }
 
 type arrowCauldron struct {

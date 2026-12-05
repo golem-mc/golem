@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
@@ -42,6 +41,8 @@ type armorStandEntity struct {
 }
 
 var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
+	portal:           func(it *armorStandEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet:       func(_ *Server, it *armorStandEntity, to player.Position) { it.stand.SetPos(to.X, to.Y, to.Z) },
 	trackWorldChunks: true,
 	admitsType:       func(typ string) bool { return typ == armorStandEntityID },
 	steppedPath:      true,
@@ -939,7 +940,7 @@ func (s *Server) tickArmorStands() {
 				gates = append(gates, gatewayTouch{
 					w: ent.w, x: gx, y: gy, z: gz, mu: &s.armorStandsMu,
 					portal: &ent.portal, cooldown: portalCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveArmorStand(ent, to) },
+					move: func(to player.Position) { standTracker.gatewayMove(s, ent, to) },
 				})
 			}
 		}
@@ -998,22 +999,12 @@ func (s *Server) finishArmorStandTravel(ent *armorStandEntity, kind rules.Portal
 }
 
 func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compound, reason plugin.SpawnReason) (*armorStandEntity, error) {
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
 	compound := summonTag(tag, armorStandEntityID, x, y, z)
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	w.Acquire(pos)
-	ent := armorStandOfTag(s, w, compound)
-	w.Release(pos)
-	if ent == nil {
-		return nil, errNotSimulated
+	ent, err := summonLoaded(s, w, x, z, compound, armorStandOfTag, func(ent *armorStandEntity) uuid.UUID { return ent.uuid })
+	if err != nil {
+		return nil, err
 	}
 	ent.stand.SetPos(x, y, z)
-	if s.summonDuplicate(ent.uuid) {
-		return nil, command.ErrDuplicateUUID
-	}
 	ent.spawnReason = spawnReasonCode(reason)
 	s.registerArmorStand(ent)
 	s.bodySpawned(ent.uuid, reason)

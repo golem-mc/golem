@@ -48,7 +48,7 @@ type boatEffects struct {
 	paddles   []boatPaddle
 	steps     []groundStep
 	gateways  []gatewayTouch
-	travels   []boatPortalTravel
+	travels   []portalTravel[*boatEntity]
 
 	flakes []snowflakeSpot
 
@@ -58,11 +58,6 @@ type boatEffects struct {
 type boatPaddle struct {
 	w     *world.World
 	sound entity.PaddleSound
-}
-
-type boatPortalTravel struct {
-	it   *boatEntity
-	kind rules.PortalKind
 }
 
 func (fx *boatEffects) apply(s *Server) {

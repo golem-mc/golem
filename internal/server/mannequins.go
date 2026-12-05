@@ -36,6 +36,8 @@ type mannequinEntity struct {
 }
 
 var mannequinTracker = trackedKind[*mannequinEntity, struct{}]{
+	portal:           func(it *mannequinEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet:       func(_ *Server, it *mannequinEntity, to player.Position) { it.mannequin.SetPos(to.X, to.Y, to.Z) },
 	invalidatePiston: func(dim *dimension) { dim.pistons.mannequins.built = false },
 	pistonBit:        pistonMannequins,
 	admitsType:       func(typ string) bool { return typ == mannequinEntityID },
@@ -127,7 +129,7 @@ func (s *Server) tickMannequins() {
 	pushes := s.mannequinPushInputs(teams)
 	mannequinTracker.pass(s, s.trackingWatchers(), true)
 	var effects []mannequinTickEffect
-	var travels []mannequinPortalTravel
+	var travels []portalTravel[*mannequinEntity]
 	var gates []gatewayTouch
 	var bubbles []bubbleSurface
 	gate := s.newEntityGate()
@@ -145,18 +147,8 @@ func (s *Server) tickMannequins() {
 			alive = append(alive, ent)
 			continue
 		}
-		state, kind, due := gate.stepPortal(ent.w, m.X, m.Y, m.Z, &ent.portal, portalCooldownTicks)
-		s.notePortalTouch(nil, ent.uuid, ent.w, m.X, m.Y, m.Z, state)
-		if due {
-			mannequinTracker.unfile(ent)
-			travels = append(travels, mannequinPortalTravel{ent: ent, kind: kind})
+		if mannequinTracker.portalStep(s, gate, ent, portalCooldownTicks, &gates, &travels) {
 			continue
-		}
-		if state == rules.EndGatewayState {
-			gatewayTouchAt(&gates, ent.w, m.X, m.Y, m.Z, gatewayTouch{
-				mu: &s.mannequinsMu, portal: &ent.portal, cooldown: portalCooldownTicks,
-				move: func(to player.Position) { s.gatewayMoveMannequin(ent, to) },
-			})
 		}
 		alive = append(alive, ent)
 		stepping = append(stepping, ent)
@@ -197,7 +189,12 @@ func (s *Server) tickMannequins() {
 	s.mannequinStepScratch = stepping[:0]
 	s.unlockTick(&s.mannequinsMu)
 	for _, tr := range travels {
-		s.finishMannequinTravel(tr.ent, tr.kind)
+		ent := tr.it
+		mannequinTracker.crossPortal(s, ent, tr.kind, s.registerMannequin, func(to *world.World, at player.Position) (*mannequinEntity, bool) {
+			at.Pitch = ent.mannequin.Pitch
+			twin := s.mannequinTwinAt(ent, s.dimensionOfWorld(to), command.Move{Pos: at})
+			return twin, twin != nil
+		}, nil)
 	}
 	s.touchGateways(gates)
 	s.applyMannequinPushes(pushes)
@@ -234,23 +231,6 @@ func (s *Server) tickMannequins() {
 			s.hurtMannequin(fx.ent, fx.step.Damage, fx.step.DamageType, 0, 0, nil, false)
 		}
 	}
-}
-
-type mannequinPortalTravel struct {
-	ent  *mannequinEntity
-	kind rules.PortalKind
-}
-
-func (s *Server) finishMannequinTravel(ent *mannequinEntity, kind rules.PortalKind) {
-	mannequinTracker.crossPortal(s, ent, kind, s.registerMannequin, func(to *world.World, at player.Position) (*mannequinEntity, bool) {
-		at.Pitch = ent.mannequin.Pitch
-		twin := s.mannequinTwinAt(ent, s.dimensionOfWorld(to), command.Move{Pos: at})
-		return twin, twin != nil
-	}, nil)
-}
-
-func (s *Server) gatewayMoveMannequin(ent *mannequinEntity, to player.Position) {
-	mannequinTracker.teleport(s, ent, func() { ent.mannequin.SetPos(to.X, to.Y, to.Z) })
 }
 
 type mannequinTickEffect struct {
