@@ -736,7 +736,7 @@ func (s *Server) finishBreeding(birth mobBirth) {
 	c := birth.breeder()
 	childless := birth.mother.Type == entity.TypeTurtle || birth.mother.Type == entity.TypeFrog || birth.mother.Type == entity.TypeSniffer
 	if c != nil && childless {
-		c.bredAnimalsAdvancements(birth.mother.Type.Name(), birth.partner.Type.Name(), "", s.breedingParents(birth))
+		c.bredAnimalsAdvancements(s.breedingParents(birth))
 	}
 	if c != nil {
 		c.awardStat(player.Custom(registry.CustomStatAnimalsBred), 1)
@@ -785,7 +785,7 @@ func (s *Server) finishBreeding(birth mobBirth) {
 	if c != nil {
 		ents := s.breedingParents(birth)
 		ents["child"] = s.mobLoot(born)
-		c.bredAnimalsAdvancements(birth.mother.Type.Name(), birth.partner.Type.Name(), born.mob.Type.Name(), ents)
+		c.bredAnimalsAdvancements(ents)
 	}
 	if villager {
 		s.broadcastWorld(birth.w, protocol.IDPlayEntityEvent, entityEventPayload(child, protocol.EntityStatusVillagerHearts))
@@ -3045,7 +3045,7 @@ func (c *client) attackMob(target int32) {
 	c.awardDamageStat(registry.CustomStatDamageDealtAbsorbed, absorbed)
 	c.noteHurtMob(ent.mob.ID)
 	self := c.LootEntity
-	c.hurtEntityAdvancements(advancement.Entity{Type: kind.Name(), Loot: c.srv.mobLoot(ent), Blow: &advancement.Blow{
+	c.hurtEntityAdvancements(advancement.Entity{Loot: c.srv.mobLoot(ent), Blow: &advancement.Blow{
 		Dealt: blow.damage, Taken: dealt, Type: blow.context.DamageType, Attacker: self, Direct: self}})
 
 	w := c.theWorld()
@@ -3825,12 +3825,15 @@ func (s *Server) mobAttackLoot(ent *mobEntity) *rules.LootEntity {
 
 func (s *Server) mobLootLocked(ent *mobEntity) *rules.LootEntity {
 	e := mobLootEntity(ent.mob)
-	m := ent.mob
-	e.Place = &rules.LootPlace{X: m.X, Y: m.Y, Z: m.Z, OnGround: m.OnGround,
-		OnPos: [3]int32{rules.BlockOf(m.X), int32(math.Floor(m.Y - 1e-5)), rules.BlockOf(m.Z)}}
+	e.Place = mobPlace(ent.mob)
 	book := s.herdOf(ent.w).book
 	e.NBT = func() nbt.Compound { return mobTagAs(ent, book, "", lootEntityTag).Entries() }
 	return &e
+}
+
+func mobPlace(m *entity.Mob) *rules.LootPlace {
+	return &rules.LootPlace{X: m.X, Y: m.Y, Z: m.Z, OnGround: m.OnGround,
+		OnPos: [3]int32{rules.BlockOf(m.X), int32(math.Floor(m.Y - 1e-5)), rules.BlockOf(m.Z)}}
 }
 
 func victimLoot(v *client) func() *rules.LootEntity {

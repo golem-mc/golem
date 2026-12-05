@@ -3,6 +3,7 @@ package advancement
 import (
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -82,6 +83,16 @@ type Subjects struct {
 }
 
 func (p *Progress) triggerWith(trigger string, at time.Time, subj *Subjects, match func(c *registry.AdvancementCriterion) bool) bool {
+	if subj != nil && len(subj.By) > 0 {
+		once := *subj
+		once.By = make(map[string]func() rules.LootEntity, len(subj.By))
+		for key, build := range subj.By {
+			if build != nil {
+				once.By[key] = sync.OnceValue(build)
+			}
+		}
+		subj = &once
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.fire(p.tree.byTrigger[trigger], at, subj, match)
@@ -149,30 +160,34 @@ func (s *Subjects) blowHolds(d *registry.AdvancementDamage, player *rules.LootCo
 	return playerHolds(d.Conds, &ec, rng)
 }
 
-func (s *Subjects) hold(c *registry.AdvancementCriterion, player *rules.LootContext, rng rules.LootRand) bool {
-	in := func(build func() rules.LootEntity) (*rules.LootContext, bool) {
-		if build == nil {
-			return nil, false
-		}
-		ec := *player
-		ec.This = build()
-		return &ec, true
+func holdOf(build func() rules.LootEntity, conds []registry.LootCondition, player *rules.LootContext, rng rules.LootRand) bool {
+	if build == nil {
+		return false
 	}
+	ec := *player
+	ec.This = build()
+	return playerHolds(conds, &ec, rng)
+}
+
+func (s *Subjects) hold(c *registry.AdvancementCriterion, player *rules.LootContext, rng rules.LootRand) bool {
 	if c.Damage != nil && !s.blowHolds(c.Damage, player, rng) {
 		return false
 	}
+	var by map[string]func() rules.LootEntity
+	if s != nil {
+		by = s.By
+	}
 	for key, conds := range c.Contexts {
-		var build func() rules.LootEntity
-		if s != nil {
-			build = s.By[key]
-		}
-		ec, ok := in(build)
-		if !ok {
+		if key != "parent" && key != "partner" && !holdOf(by[key], conds, player, rng) {
 			return false
 		}
-		if !playerHolds(conds, ec, rng) {
-			return false
-		}
+	}
+	parent, partner := c.Contexts["parent"], c.Contexts["partner"]
+	mates := func(a, b string) bool {
+		return (parent == nil || holdOf(by[a], parent, player, rng)) && (partner == nil || holdOf(by[b], partner, player, rng))
+	}
+	if !mates("parent", "partner") && !mates("partner", "parent") {
+		return false
 	}
 	if len(c.VictimConds) == 0 {
 		return true
@@ -190,7 +205,7 @@ func (s *Subjects) hold(c *registry.AdvancementCriterion, player *rules.LootCont
 			if s.Distinct && taken[j] {
 				continue
 			}
-			if ec, ok := in(build); ok && playerHolds(conds, ec, rng) {
+			if holdOf(build, conds, player, rng) {
 				i = j
 				break
 			}
@@ -278,12 +293,8 @@ func (p *Progress) ChangedDimension(from, to string, at time.Time) bool {
 }
 
 type Entity struct {
-	Type, Dimension, Direct string
-	Captain                 bool
-	Baby                    bool
-	Distance                float64
-	Loot                    func() rules.LootEntity
-	Blow                    *Blow
+	Loot func() rules.LootEntity
+	Blow *Blow
 }
 
 type Blow struct {
@@ -311,12 +322,7 @@ func typeMatches(want, got string) bool {
 }
 
 func (p *Progress) PlayerKilledEntity(victim Entity, at time.Time) bool {
-	return p.triggerWith(TriggerPlayerKilledEntity, at, victim.subjects(), func(c *registry.AdvancementCriterion) bool {
-		return typeMatches(c.Entity, victim.Type) && (c.Dimension == "" || c.Dimension == victim.Dimension) &&
-			(c.Direct == "" || victim.Direct != "" && typeMatches(c.Direct, victim.Direct)) &&
-			(!c.Captain || victim.Captain) && (!c.Projectile || victim.Direct != "") &&
-			victim.Distance >= c.MinDistance
-	})
+	return p.triggerWith(TriggerPlayerKilledEntity, at, victim.subjects(), func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) HeroOfTheVillage(at time.Time) bool {
@@ -379,14 +385,8 @@ func (p *Progress) EnchantedItem(item protocol.ItemStack, levels int32, at time.
 	})
 }
 
-func (p *Progress) BredAnimals(parent, partner, child string, subj *Subjects, at time.Time) bool {
-	return p.triggerWith(TriggerBredAnimals, at, subj, func(c *registry.AdvancementCriterion) bool {
-		if c.Child != "" && !typeMatches(c.Child, child) {
-			return false
-		}
-		return typeMatches(c.Parent, parent) && typeMatches(c.Partner, partner) ||
-			typeMatches(c.Parent, partner) && typeMatches(c.Partner, parent)
-	})
+func (p *Progress) BredAnimals(subj *Subjects, at time.Time) bool {
+	return p.triggerWith(TriggerBredAnimals, at, subj, func(*registry.AdvancementCriterion) bool { return true })
 }
 
 type Blocks struct {
@@ -484,52 +484,29 @@ func (p *Progress) AllayDropItemOnBlock(at Blocks, item protocol.ItemStack, when
 	})
 }
 
-func (p *Progress) ThrownItemPickedUp(byEntity bool, item protocol.ItemStack, other Entity, worn []int32, at time.Time) bool {
+func (p *Progress) ThrownItemPickedUp(byEntity bool, item protocol.ItemStack, other Entity, at time.Time) bool {
 	trigger := TriggerThrownPickedUpByPlayer
 	if byEntity {
 		trigger = TriggerThrownPickedUpByEntity
 	}
 	return p.triggerWith(trigger, at, other.subjects(), func(c *registry.AdvancementCriterion) bool {
-		return itemPasses(c, item) && typeMatches(c.Entity, other.Type) &&
-			(!c.Adult || !other.Baby) && !slices.ContainsFunc(worn, func(id int32) bool { return slices.Contains(c.NotWearing, id) })
+		return itemPasses(c, item)
 	})
 }
 
-func (p *Progress) TameAnimal(animal, variant string, subj *Subjects, at time.Time) bool {
-	return p.triggerWith(TriggerTameAnimal, at, subj, func(c *registry.AdvancementCriterion) bool {
-		return typeMatches(c.Entity, animal) && (c.Variant == "" || c.Variant == variant)
-	})
+func (p *Progress) TameAnimal(animal Entity, at time.Time) bool {
+	return p.triggerWith(TriggerTameAnimal, at, animal.subjects(), func(*registry.AdvancementCriterion) bool { return true })
 }
 
-type EntityInteraction struct {
-	Type       string
-	Baby       bool
-	Variant    string
-	Body       int32
-	BodyDamage int32
-	Loot       func() rules.LootEntity
-}
-
-func (e EntityInteraction) subjects() *Subjects {
-	return &Subjects{By: map[string]func() rules.LootEntity{"entity": e.Loot}}
-}
-
-func (e EntityInteraction) matches(c *registry.AdvancementCriterion, item protocol.ItemStack, worn []int32) bool {
-	return itemPasses(c, item) && typeMatches(c.Entity, e.Type) &&
-		(!c.Baby || e.Baby) && (!c.Adult || !e.Baby) && (c.Variant == "" || c.Variant == e.Variant) &&
-		(len(c.Body) == 0 || slices.Contains(c.Body, e.Body)) && (!c.BodyUndamaged || e.BodyDamage == 0) &&
-		!slices.ContainsFunc(worn, func(id int32) bool { return slices.Contains(c.NotWearing, id) })
-}
-
-func (p *Progress) InteractedWithEntity(e EntityInteraction, held protocol.ItemStack, worn []int32, at time.Time) bool {
+func (p *Progress) InteractedWithEntity(e Entity, held protocol.ItemStack, at time.Time) bool {
 	return p.triggerWith(TriggerInteractedEntity, at, e.subjects(), func(c *registry.AdvancementCriterion) bool {
-		return e.matches(c, held, worn)
+		return itemPasses(c, held)
 	})
 }
 
-func (p *Progress) ShearedEquipment(e EntityInteraction, item protocol.ItemStack, worn []int32, at time.Time) bool {
+func (p *Progress) ShearedEquipment(e Entity, item protocol.ItemStack, at time.Time) bool {
 	return p.triggerWith(TriggerShearedEquipment, at, e.subjects(), func(c *registry.AdvancementCriterion) bool {
-		return e.matches(c, item, worn)
+		return itemPasses(c, item)
 	})
 }
 
@@ -553,10 +530,8 @@ func (p *Progress) EffectsChanged(active []rules.LootEffect, source string, subj
 	})
 }
 
-func (p *Progress) SummonedEntity(kind string, subj *Subjects, at time.Time) bool {
-	return p.triggerWith(TriggerSummonedEntity, at, subj, func(c *registry.AdvancementCriterion) bool {
-		return typeMatches(c.Entity, kind)
-	})
+func (p *Progress) SummonedEntity(summoned Entity, at time.Time) bool {
+	return p.triggerWith(TriggerSummonedEntity, at, summoned.subjects(), func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) SleptInBed(at time.Time) bool {
@@ -623,29 +598,19 @@ func (p *Progress) PlayerHurtSmash(held int32, damage float64, at time.Time) boo
 	})
 }
 
-func (p *Progress) KilledByArrow(victims []string, weapon protocol.ItemStack, subj *Subjects, at time.Time) bool {
+func (p *Progress) KilledByArrow(victims []string, weapon protocol.ItemStack, at time.Time) bool {
 	unique := map[string]bool{}
 	for _, v := range victims {
 		unique[v] = true
 	}
+	subj := &Subjects{Victims: typeOnly(victims), Distinct: true}
 	return p.triggerWith(TriggerKilledByArrow, at, subj, func(c *registry.AdvancementCriterion) bool {
-		if !itemPasses(c, weapon) {
-			return false
-		}
-		rest := slices.Clone(victims)
-		for _, want := range c.Victims {
-			i := slices.IndexFunc(rest, func(got string) bool { return typeMatches(want, got) })
-			if i < 0 {
-				return false
-			}
-			rest = slices.Delete(rest, i, i+1)
-		}
 		n := int32(len(unique))
-		return n >= c.UniqueMin && (c.UniqueMax == 0 || n <= c.UniqueMax)
+		return itemPasses(c, weapon) && n >= c.UniqueMin && (c.UniqueMax == 0 || n <= c.UniqueMax)
 	})
 }
 
-func TypeOnly(names []string) []func() rules.LootEntity {
+func typeOnly(names []string) []func() rules.LootEntity {
 	out := make([]func() rules.LootEntity, len(names))
 	for i, name := range names {
 		out[i] = func() rules.LootEntity { return rules.LootEntity{Type: name} }
@@ -653,15 +618,9 @@ func TypeOnly(names []string) []func() rules.LootEntity {
 	return out
 }
 
-func (p *Progress) ChanneledLightning(struck []string, subj *Subjects, at time.Time) bool {
-	return p.triggerWith(TriggerChanneledLightning, at, subj, func(c *registry.AdvancementCriterion) bool {
-		for _, want := range c.Victims {
-			if !slices.ContainsFunc(struck, func(got string) bool { return typeMatches(want, got) }) {
-				return false
-			}
-		}
-		return true
-	})
+func (p *Progress) ChanneledLightning(struck []string, at time.Time) bool {
+	subj := &Subjects{Victims: typeOnly(struck)}
+	return p.triggerWith(TriggerChanneledLightning, at, subj, func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) SpearMobs(stabbed int, at time.Time) bool {

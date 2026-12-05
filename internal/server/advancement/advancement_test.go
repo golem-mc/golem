@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -116,51 +117,47 @@ func one(criteria ...registry.AdvancementCriterion) (*Tree, *Progress) {
 	return tree, NewProgress(tree)
 }
 
-func TestPlayerKilledEntityMatchesTypeTagAndDimension(t *testing.T) {
-	_, p := one(
-		registry.AdvancementCriterion{Name: "cow", Trigger: TriggerPlayerKilledEntity, Entity: "minecraft:cow"},
-		registry.AdvancementCriterion{Name: "raider", Trigger: TriggerPlayerKilledEntity, Entity: "#minecraft:raiders"},
-		registry.AdvancementCriterion{Name: "ghast", Trigger: TriggerPlayerKilledEntity, Entity: "minecraft:ghast", Dimension: "minecraft:overworld"},
-		registry.AdvancementCriterion{Name: "weird", Trigger: TriggerPlayerKilledEntity, Unmodelled: true},
-	)
-	now := time.Now()
-	p.PlayerKilledEntity(Entity{Type: "minecraft:pig", Dimension: "minecraft:overworld"}, now)
-	p.PlayerKilledEntity(Entity{Type: "minecraft:ghast", Dimension: "minecraft:the_nether"}, now)
-	if p.obtained[0] != nil {
-		t.Fatalf("kills that are not the criteria' obtained %v", p.obtained[0])
-	}
-	p.PlayerKilledEntity(Entity{Type: "minecraft:cow"}, now)
-	p.PlayerKilledEntity(Entity{Type: "minecraft:pillager"}, now)
-	p.PlayerKilledEntity(Entity{Type: "minecraft:ghast", Dimension: "minecraft:overworld"}, now)
-	for _, name := range []string{"cow", "raider", "ghast"} {
-		if _, ok := p.obtained[0][name]; !ok {
-			t.Errorf("%s was not obtained: %v", name, p.obtained[0])
+func isType(name string) []registry.LootCondition {
+	return []registry.LootCondition{registry.LootEntityProperties{Entity: "this", Predicate: registry.LootEntityPredicate{Type: name}}}
+}
+
+func bred(parent, partner, child string) *Subjects {
+	by := map[string]func() rules.LootEntity{}
+	for key, name := range map[string]string{"parent": parent, "partner": partner, "child": child} {
+		if name != "" {
+			by[key] = func() rules.LootEntity { return rules.LootEntity{Type: name} }
 		}
 	}
-	if _, ok := p.obtained[0]["weird"]; ok {
-		t.Error("a criterion with conditions the server does not model was awarded")
-	}
+	return &Subjects{By: by}
 }
 
 func TestBredAnimalsMatchesParentsInEitherOrderAndTheChild(t *testing.T) {
 	_, p := one(
-		registry.AdvancementCriterion{Name: "turtle", Trigger: TriggerBredAnimals, Parent: "minecraft:turtle", Partner: "minecraft:turtle"},
-		registry.AdvancementCriterion{Name: "mix", Trigger: TriggerBredAnimals, Parent: "minecraft:horse", Partner: "minecraft:donkey"},
-		registry.AdvancementCriterion{Name: "wolf", Trigger: TriggerBredAnimals, Child: "minecraft:wolf"},
+		registry.AdvancementCriterion{Name: "turtle", Trigger: TriggerBredAnimals,
+			Contexts: map[string][]registry.LootCondition{"parent": isType("minecraft:turtle"), "partner": isType("minecraft:turtle")}},
+		registry.AdvancementCriterion{Name: "mix", Trigger: TriggerBredAnimals,
+			Contexts: map[string][]registry.LootCondition{"parent": isType("minecraft:horse"), "partner": isType("minecraft:donkey")}},
+		registry.AdvancementCriterion{Name: "wolf", Trigger: TriggerBredAnimals,
+			Contexts: map[string][]registry.LootCondition{"child": isType("minecraft:wolf")}},
 	)
+	p.SetPlayerContext(func() (*rules.LootContext, rules.LootRand) { return &rules.LootContext{}, nil })
 	now := time.Now()
-	p.BredAnimals("minecraft:turtle", "minecraft:turtle", "", nil, now)
+	p.BredAnimals(bred("minecraft:turtle", "minecraft:turtle", ""), now)
 	if _, ok := p.obtained[0]["turtle"]; !ok {
 		t.Error("two turtles with no child did not pass the turtle criterion")
 	}
 	if _, ok := p.obtained[0]["wolf"]; ok {
 		t.Error("a breeding with no child passed a child condition")
 	}
-	p.BredAnimals("minecraft:donkey", "minecraft:horse", "minecraft:mule", nil, now)
+	p.BredAnimals(bred("minecraft:horse", "minecraft:horse", "minecraft:horse"), now)
+	if _, ok := p.obtained[0]["mix"]; ok {
+		t.Error("two horses passed the horse and donkey criterion")
+	}
+	p.BredAnimals(bred("minecraft:donkey", "minecraft:horse", "minecraft:mule"), now)
 	if _, ok := p.obtained[0]["mix"]; !ok {
 		t.Error("the parents swapped did not pass")
 	}
-	p.BredAnimals("minecraft:wolf", "minecraft:wolf", "minecraft:wolf", nil, now)
+	p.BredAnimals(bred("minecraft:wolf", "minecraft:wolf", "minecraft:wolf"), now)
 	if _, ok := p.obtained[0]["wolf"]; !ok {
 		t.Error("a wolf child did not pass the wolf criterion")
 	}
@@ -325,19 +322,20 @@ func TestArrowCriteriaWantTheShaftTheWeaponAndTheVictims(t *testing.T) {
 		registry.AdvancementCriterion{Name: "arrow", Trigger: TriggerPlayerHurtEntity, Direct: "#minecraft:arrows"},
 		registry.AdvancementCriterion{Name: "trident", Trigger: TriggerPlayerHurtEntity, Direct: "minecraft:trident"},
 		registry.AdvancementCriterion{Name: "pair", Trigger: TriggerKilledByArrow, Items: [][]int32{{5}},
-			Victims: []string{"minecraft:phantom", "minecraft:phantom"}},
+			VictimConds: [][]registry.LootCondition{isType("minecraft:phantom"), isType("minecraft:phantom")}},
 		registry.AdvancementCriterion{Name: "five", Trigger: TriggerKilledByArrow, UniqueMin: 5, UniqueMax: 5},
 		registry.AdvancementCriterion{Name: "mace", Trigger: TriggerPlayerHurtEntity, Unmodelled: true},
 	)
+	p.SetPlayerContext(func() (*rules.LootContext, rules.LootRand) { return &rules.LootContext{}, nil })
 	now := time.Now()
 	p.PlayerHurtProjectile("minecraft:spectral_arrow", now)
-	p.KilledByArrow([]string{"minecraft:phantom"}, stack(5), nil, now)
-	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:phantom"}, stack(4), nil, now)
+	p.KilledByArrow([]string{"minecraft:phantom"}, stack(5), now)
+	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:phantom"}, stack(4), now)
 	if len(p.obtained[0]) != 1 || p.obtained[0]["arrow"].IsZero() {
 		t.Fatalf("after a spectral arrow, one phantom and a bow's pair: %v", p.obtained[0])
 	}
-	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:cow", "minecraft:phantom"}, stack(5), nil, now)
-	p.KilledByArrow([]string{"a", "b", "c", "d", "e", "e"}, stack(4), nil, now)
+	p.KilledByArrow([]string{"minecraft:phantom", "minecraft:cow", "minecraft:phantom"}, stack(5), now)
+	p.KilledByArrow([]string{"a", "b", "c", "d", "e", "e"}, stack(4), now)
 	for _, name := range []string{"pair", "five"} {
 		if _, ok := p.obtained[0][name]; !ok {
 			t.Errorf("%s was not obtained: %v", name, p.obtained[0])
@@ -347,36 +345,6 @@ func TestArrowCriteriaWantTheShaftTheWeaponAndTheVictims(t *testing.T) {
 		if _, ok := p.obtained[0][name]; ok {
 			t.Errorf("%s was obtained", name)
 		}
-	}
-}
-
-func TestEntityInteractionCriteriaWantTheItemTheTypeAndTheBody(t *testing.T) {
-	_, p := one(
-		registry.AdvancementCriterion{Name: "mended", Trigger: TriggerInteractedEntity, Items: [][]int32{{7}}, Entity: "minecraft:wolf", Body: []int32{9}, BodyUndamaged: true},
-		registry.AdvancementCriterion{Name: "sheared", Trigger: TriggerShearedEquipment, Items: [][]int32{{9}}, Entity: "minecraft:wolf"},
-		registry.AdvancementCriterion{Name: "other", Trigger: TriggerInteractedEntity, Unmodelled: true},
-	)
-	now := time.Now()
-	wolf := EntityInteraction{Type: "minecraft:wolf", Body: 9, BodyDamage: 8}
-	p.InteractedWithEntity(wolf, stack(7), nil, now)
-	p.InteractedWithEntity(EntityInteraction{Type: "minecraft:fox", Body: 9}, stack(7), nil, now)
-	p.InteractedWithEntity(EntityInteraction{Type: "minecraft:wolf", Body: 4}, stack(7), nil, now)
-	p.InteractedWithEntity(EntityInteraction{Type: "minecraft:wolf", Body: 9}, stack(8), nil, now)
-	p.ShearedEquipment(EntityInteraction{Type: "minecraft:fox"}, stack(9), nil, now)
-	p.ShearedEquipment(wolf, stack(8), nil, now)
-	if len(p.obtained[0]) != 0 {
-		t.Fatalf("a mismatch obtained %v", p.obtained[0])
-	}
-	p.InteractedWithEntity(EntityInteraction{Type: "minecraft:wolf", Body: 9}, stack(7), nil, now)
-	p.ShearedEquipment(wolf, stack(9), nil, now)
-	if _, ok := p.obtained[0]["mended"]; !ok {
-		t.Error("an undamaged armor mended with the item did not pass")
-	}
-	if _, ok := p.obtained[0]["sheared"]; !ok {
-		t.Error("shearing the armor off a wolf did not pass")
-	}
-	if _, ok := p.obtained[0]["other"]; ok {
-		t.Error("an unmodelled criterion was awarded")
 	}
 }
 

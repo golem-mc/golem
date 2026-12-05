@@ -320,7 +320,7 @@ func (s *Server) applyDragonRitual(fx dragonRitualEffect) {
 			c := s.clients[id]
 			s.mu.RUnlock()
 			if c != nil {
-				c.summonedEntityAdvancements(entity.TypeEnderDragon.Name(), nil)
+				c.summonedEntityAdvancements(func() rules.LootEntity { return rules.LootEntity{Type: entity.TypeEnderDragon.Name()} })
 			}
 		}
 	}

@@ -271,10 +271,8 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		var killer advancement.Entity
 		if k := credit; k != nil {
 			k.scoreKill(c.scoreHolder(), true)
-			victim := c.srv.advancementEntity("minecraft:player", c.theWorld())
-			victim.Loot, victim.Blow = c.LootEntity, &blow
-			k.killedEntityAdvancements(victim)
-			killer = advancement.Entity{Type: "minecraft:player", Loot: k.LootEntity}
+			k.killedEntityAdvancements(advancement.Entity{Loot: c.LootEntity, Blow: &blow})
+			killer = advancement.Entity{Loot: k.LootEntity}
 			c.awardStat(player.Stat{Type: registry.StatTypeKilledBy, Key: int32(registry.EntityTypePlayer)}, 1)
 			credited = true
 		} else if mob := c.srv.mobByEntityID(c.theWorld(), creditID-1); creditID != 0 && mob != nil {
@@ -282,7 +280,7 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 				c.srv.witherRoseLeft(witherRose{w: c.theWorld(), x: pos.X, y: pos.Y, z: pos.Z})
 			}
 			c.awardStat(player.Stat{Type: registry.StatTypeKilledBy, Key: int32(mob.mob.Type)}, 1)
-			killer = advancement.Entity{Type: mob.mob.Type.Name(), Loot: c.srv.mobLoot(mob)}
+			killer = advancement.Entity{Loot: c.srv.mobLoot(mob)}
 			credited = true
 		}
 		if credited {
@@ -1862,7 +1860,7 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			attacker, rules.SweepShove, held, mobCtx, nil)
 		kb := c.srv.holdMobKnockback(ent, c.player.UUID, oldVX, oldVY, oldVZ, oldImpulse)
 		if laid {
-			struck = append(struck, advancement.Entity{Type: m.Type.Name(), Loot: c.srv.mobLoot(ent), Blow: &advancement.Blow{
+			struck = append(struck, advancement.Entity{Loot: c.srv.mobLoot(ent), Blow: &advancement.Blow{
 				Dealt: swept, Taken: healthBefore - m.Health, Type: mobCtx.DamageType, Attacker: self, Direct: self}})
 			c.awardDamageStat(registry.CustomStatDamageDealtResisted, m.BlowResisted)
 			c.awardDamageStat(registry.CustomStatDamageDealtAbsorbed, m.BlowAbsorbed)

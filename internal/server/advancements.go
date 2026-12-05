@@ -114,10 +114,6 @@ func (c *client) changedDimensionAdvancements(from, to string) {
 	}
 }
 
-func (s *Server) advancementEntity(kind string, w *world.World) advancement.Entity {
-	return advancement.Entity{Type: kind, Dimension: s.dimensionOfWorld(w).name}
-}
-
 func (c *client) killedEntityAdvancements(victim advancement.Entity) {
 	if progress := c.advancements.Load(); progress != nil {
 		progress.PlayerKilledEntity(victim, time.Now())
@@ -278,9 +274,9 @@ func subjects(by map[string]func() rules.LootEntity) *advancement.Subjects {
 	return &advancement.Subjects{By: by}
 }
 
-func (c *client) bredAnimalsAdvancements(parent, partner, child string, ents map[string]func() rules.LootEntity) {
+func (c *client) bredAnimalsAdvancements(ents map[string]func() rules.LootEntity) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.BredAnimals(parent, partner, child, subjects(ents), time.Now())
+		progress.BredAnimals(subjects(ents), time.Now())
 	}
 }
 
@@ -324,21 +320,21 @@ func (c *client) recipeUnlockedAdvancements(names []string) {
 	}
 }
 
-func (c *client) tameAnimalAdvancements(animal, variant string, ent func() rules.LootEntity) {
+func (c *client) tameAnimalAdvancements(ent func() rules.LootEntity) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.TameAnimal(animal, variant, subjects(map[string]func() rules.LootEntity{"entity": ent}), time.Now())
+		progress.TameAnimal(advancement.Entity{Loot: ent}, time.Now())
 	}
 }
 
-func (c *client) interactedWithEntityAdvancements(e advancement.EntityInteraction, held protocol.ItemStack) {
+func (c *client) interactedWithEntityAdvancements(e advancement.Entity, held protocol.ItemStack) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.InteractedWithEntity(e, held, c.wornArmourIDs(), time.Now())
+		progress.InteractedWithEntity(e, held, time.Now())
 	}
 }
 
-func (c *client) shearedEquipmentAdvancements(e advancement.EntityInteraction, item protocol.ItemStack) {
+func (c *client) shearedEquipmentAdvancements(e advancement.Entity, item protocol.ItemStack) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.ShearedEquipment(e, item, c.wornArmourIDs(), time.Now())
+		progress.ShearedEquipment(e, item, time.Now())
 	}
 }
 
@@ -350,39 +346,27 @@ func (s *Server) thrownItemPickedUpAdvancements(w *world.World, thrower uuid.UUI
 	var by advancement.Entity
 	throwing := s.clientByUUID(thrower)
 	if throwing != nil && throwing.theWorld() == w {
-		by.Type, by.Loot = playerEntityType, throwing.LootEntity
+		by.Loot = throwing.LootEntity
 		throwing.pickedUpAdvancements(true, item, collector)
 	} else {
 		throwing = nil
 		s.mobsMu.Lock()
 		if m := s.dimensionOfWorld(w).mobs.byUUID[thrower]; m != nil {
-			by = advancement.Entity{Type: m.Type.Name(), Baby: m.IsBaby(), Loot: s.mobLoot(s.dimensionOfWorld(w).mobs.book[m])}
+			by.Loot = s.mobLoot(s.dimensionOfWorld(w).mobs.book[m])
 		}
 		s.mobsMu.Unlock()
 	}
-	if collecting != nil && (throwing != nil || by.Type != "") {
+	if collecting != nil && by.Loot != nil {
 		collecting.pickedUpAdvancements(false, item, by)
 	}
 }
-
-const playerEntityType = "minecraft:player"
 
 func (c *client) pickedUpAdvancements(byEntity bool, item protocol.ItemStack, other advancement.Entity) {
 	progress := c.advancements.Load()
 	if progress == nil {
 		return
 	}
-	progress.ThrownItemPickedUp(byEntity, item, other, c.wornArmourIDs(), time.Now())
-}
-
-func (c *client) wornArmourIDs() []int32 {
-	var worn []int32
-	for _, piece := range c.wornArmour() {
-		if !piece.Empty() {
-			worn = append(worn, piece.ItemID)
-		}
-	}
-	return worn
+	progress.ThrownItemPickedUp(byEntity, item, other, time.Now())
 }
 
 // Call with no locks held.
@@ -413,9 +397,9 @@ func (c *client) effectsChangedAdvancements(source string) {
 	progress.EffectsChanged(entity.LootEffects(c.player.Effects()), source, nil, time.Now())
 }
 
-func (c *client) summonedEntityAdvancements(kind string, ent func() rules.LootEntity) {
+func (c *client) summonedEntityAdvancements(ent func() rules.LootEntity) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.SummonedEntity(kind, subjects(map[string]func() rules.LootEntity{"entity": ent}), time.Now())
+		progress.SummonedEntity(advancement.Entity{Loot: ent}, time.Now())
 	}
 }
 
@@ -840,7 +824,7 @@ func (c *client) hurtAdvancements(damageType registry.DamageType, cause *damageC
 	}
 	if id := causeEntityID(cause); id != 0 {
 		if k := c.srv.entityClient(id - 1); k != nil {
-			k.hurtEntityAdvancements(advancement.Entity{Type: "minecraft:player", Loot: c.LootEntity, Blow: &blow})
+			k.hurtEntityAdvancements(advancement.Entity{Loot: c.LootEntity, Blow: &blow})
 		}
 	}
 }
