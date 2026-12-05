@@ -342,12 +342,7 @@ func (s *Server) blastBoats(b blast, in *blastInputs) {
 	if b.interaction == rules.ExplosionKeep {
 		return
 	}
-	s.boatsMu.Lock()
-	defer s.boatsMu.Unlock()
-	for _, it := range s.boats {
-		if it.boat.Dead || it.w != b.w {
-			continue
-		}
+	eachLive(s, &boatTracker, b.w, func(it *boatEntity) {
 		if dist, ok := in.at.Reach(it.boat.X, it.boat.Y, it.boat.Z); ok {
 			hit := in.at.Hit(in.blocks, dist, it.boat.BlastBox, it.boat.EyePosition)
 			if !b.harmless && !in.spares(it.uuid) {
@@ -355,7 +350,7 @@ func (s *Server) blastBoats(b blast, in *blastInputs) {
 			}
 			it.boat.Push(hit.KX, hit.KY, hit.KZ)
 		}
-	}
+	})
 }
 
 // Release the cart lock before a hurt retakes it.
@@ -368,14 +363,10 @@ func (s *Server) blastMinecarts(b blast, in *blastInputs, fx *blastEffects) {
 		damage float64
 	}
 	var hurts []hurt
-	s.minecartsMu.Lock()
-	for _, it := range s.minecarts {
-		if it.cart.Dead || it.w != b.w {
-			continue
-		}
+	eachLive(s, &minecartTracker, b.w, func(it *minecartEntity) {
 		dist, ok := in.at.Reach(it.cart.X, it.cart.Y, it.cart.Z)
 		if !ok {
-			continue
+			return
 		}
 		hit := in.at.Hit(in.blocks, dist, it.cart.BlastBox, it.cart.EyePosition)
 		it.cart.Push(hit.KX, hit.KY, hit.KZ)
@@ -383,8 +374,7 @@ func (s *Server) blastMinecarts(b blast, in *blastInputs, fx *blastEffects) {
 		if !b.harmless && !in.spares(it.uuid) {
 			hurts = append(hurts, hurt{it, hit.Damage})
 		}
-	}
-	s.minecartsMu.Unlock()
+	})
 	for _, h := range hurts {
 		s.minecartHurtBy(h.it, b.w, h.damage, in.causeCreative, entity.TNTCartHit{DamageType: b.damageType, OwnerID: b.causeID, Ignites: true})
 	}
@@ -545,13 +535,11 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 	var hurtItems [][3]float64
 	verdicts := s.askBlastItems(b, in)
 	s.itemsMu.Lock()
-	for _, it := range in.items {
-		if b.sparesItems() {
-			break
-		}
-		if it.item.Dead || it.w != b.w {
-			continue
-		}
+	items := in.items
+	if b.sparesItems() {
+		items = nil
+	}
+	walkLive(&itemTracker, items, b.w, func(it *itemEntity) {
 		if dist, ok := in.at.Reach(it.item.FeetPosition()); ok {
 			hit := in.at.Hit(in.blocks, dist, it.item.BlastBox, it.item.EyePosition)
 			damage := float32(hit.Damage)
@@ -568,113 +556,84 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 				fx.removed = append(fx.removed, it.item.ID)
 				fx.spills = append(fx.spills, spillOf(it))
 				s.entityDestroyed(it.uuid)
-				continue
+				return
 			}
 			it.item.Push(hit.KX, hit.KY, hit.KZ)
 			queueMotion(fx, &it.bodyTrack, it.item.ID, it.item.VX, it.item.VY, it.item.VZ)
 		}
-	}
+	})
 	s.itemsMu.Unlock()
 	for _, p := range hurtItems {
 		s.gameEvent(b.w, rules.GameEventEntityDamage, p[0], p[1], p[2], s.attackerEventContext(b.causeID))
 	}
 	s.orbsMu.Lock()
-	for _, it := range in.orbs {
-		if it.orb.Dead || it.w != b.w {
-			continue
-		}
+	walkLive(&orbTracker, in.orbs, b.w, func(it *orbEntity) {
 		if dist, ok := in.at.Reach(it.orb.X, it.orb.Y, it.orb.Z); ok {
 			hit := in.at.Hit(in.blocks, dist, it.orb.BlastBox, it.orb.EyePosition)
 			if !b.harmless && !in.spares(it.uuid) && it.orb.HurtDead(hit.Damage) {
 				s.orbHasDead = true
 				fx.removed = append(fx.removed, it.orb.ID)
 				s.entityDestroyed(it.uuid)
-				continue
+				return
 			}
 			it.orb.Push(hit.KX, hit.KY, hit.KZ)
 			queueMotion(fx, &it.bodyTrack, it.orb.ID, it.orb.VX, it.orb.VY, it.orb.VZ)
 		}
-	}
+	})
 	s.orbsMu.Unlock()
 
 	s.arrowsMu.Lock()
-	for _, it := range s.arrows {
-		if it.arrow.Dead || it.w != b.w {
-			continue
-		}
+	walkLive(&arrowTracker, s.arrows, b.w, func(it *arrowEntity) {
 		if dist, ok := in.at.Reach(it.arrow.X, it.arrow.Y, it.arrow.Z); ok {
 			hit := in.at.Hit(in.blocks, dist, it.arrow.BlastBox, it.arrow.EyePosition)
 			it.arrow.Push(hit.KX, hit.KY, hit.KZ)
 			queueMotion(fx, &it.bodyTrack, it.arrow.ID, it.arrow.VX, it.arrow.VY, it.arrow.VZ)
 		}
-	}
-	for _, it := range s.thrown {
-		if it.throwable.Dead || it.w != b.w {
-			continue
-		}
+	})
+	walkLive(&thrownTracker, s.thrown, b.w, func(it *thrownEntity) {
 		if dist, ok := in.at.Reach(it.throwable.X, it.throwable.Y, it.throwable.Z); ok {
 			if it.throwable.Redirectable() {
 				it.throwable.OwnerID, it.ownerUUID = b.causeID, b.causeUUID
 			}
 			if it.throwable.Kind.IsWindCharge() {
-				continue
+				return
 			}
 			hit := in.at.Hit(in.blocks, dist, it.throwable.BlastBox, it.throwable.EyePosition)
 			if it.throwable.Kind == entity.ThrownShulkerBullet && !b.harmless && !in.spares(it.uuid) {
 				fx.bullets = append(fx.bullets, it.strikeBullet())
-				continue
+				return
 			}
 			it.throwable.Push(hit.KX, hit.KY, hit.KZ)
 		}
-	}
+	})
 	s.arrowsMu.Unlock()
 
 	s.blastTNT(b, in, fx, tntParallelMin, runtime.GOMAXPROCS(0))
-	s.fallingMu.Lock()
-	for _, it := range s.fallings {
-		if it.fb.Dead || it.w != b.w {
-			continue
-		}
+	eachLive(s, &fallingTracker, b.w, func(it *fallingEntity) {
 		if dist, ok := in.at.Reach(it.fb.X, it.fb.Y, it.fb.Z); ok {
 			hit := in.at.Hit(in.blocks, dist, it.fb.BlastBox, it.fb.EyePosition)
 			it.fb.Push(hit.KX, hit.KY, hit.KZ)
 		}
-	}
-	s.fallingMu.Unlock()
+	})
 	s.blastDrifters(b, in, fx)
 }
 
 func (s *Server) blastDrifters(b blast, in *blastInputs, fx *blastEffects) {
-	s.fireworksMu.Lock()
-	for _, it := range s.fireworks {
+	eachLive(s, &fireworkTracker, b.w, func(it *fireworkEntity) {
 		r := it.rocket
-		if r.Dead || it.w != b.w {
-			continue
-		}
 		if hit, ok := in.pushAt(r.X, r.Y, r.Z, r.BlastBox, r.EyePosition); ok {
 			r.Push(hit.KX, hit.KY, hit.KZ)
 			queueMotion(fx, &it.bodyTrack, r.ID, r.VX, r.VY, r.VZ)
 		}
-	}
-	s.fireworksMu.Unlock()
-	s.eyesMu.Lock()
-	for _, it := range s.eyes {
+	})
+	eachLive(s, &eyeTracker, b.w, func(it *eyeEntity) {
 		e := it.eye
-		if e.Dead || it.w != b.w {
-			continue
-		}
 		if hit, ok := in.pushAt(e.X, e.Y, e.Z, e.BlastBox, e.EyePosition); ok {
 			e.Push(hit.KX, hit.KY, hit.KZ)
 			queueMotion(fx, &it.bodyTrack, e.ID, e.VX, e.VY, e.VZ)
 		}
-	}
-	s.eyesMu.Unlock()
-
-	s.arrowsMu.Lock()
-	for _, it := range s.clouds {
-		if it.w != b.w {
-			continue
-		}
+	})
+	eachLive(s, &cloudTracker, b.w, func(it *cloudEntity) {
 		c := it.cloud
 		hit, ok := in.pushAt(c.X, c.Y, c.Z,
 			func() (float64, float64, float64, float64, float64, float64) { return c.Box().Corners() },
@@ -682,26 +641,15 @@ func (s *Server) blastDrifters(b blast, in *blastInputs, fx *blastEffects) {
 		if ok {
 			it.vx, it.vy, it.vz = it.vx+hit.KX, it.vy+hit.KY, it.vz+hit.KZ
 		}
-	}
-	s.arrowsMu.Unlock()
-
-	s.fangs.mu.Lock()
-	for _, it := range s.fangs.list {
+	})
+	eachLive(s, &fangsTracker, b.w, func(it *fangsEntity) {
 		f := it.fangs
-		if f.Dead || it.w != b.w {
-			continue
-		}
-		hit, ok := in.pushAt(f.X, f.Y, f.Z,
-			func() (float64, float64, float64, float64, float64, float64) {
-				h := entity.FangsWidth / 2
-				return f.X - h, f.Y, f.Z - h, f.X + h, f.Y + entity.FangsHeight, f.Z + h
-			},
+		hit, ok := in.pushAt(f.X, f.Y, f.Z, f.BlastBox,
 			func() (float64, float64, float64) { return f.X, f.Y + eyeOfHeight(entity.FangsHeight), f.Z })
 		if ok {
 			it.vx, it.vy, it.vz = it.vx+hit.KX, it.vy+hit.KY, it.vz+hit.KZ
 		}
-	}
-	s.fangs.mu.Unlock()
+	})
 
 	s.fixturesMu.Lock()
 	for _, it := range s.fixtures {
@@ -738,14 +686,11 @@ func (s *Server) blastTNT(b blast, in *blastInputs, fx *blastEffects, parallelMi
 	defer s.tntMu.Unlock()
 	near := s.tntBlasts.near(s.tnts, b.x, b.y, b.z, b.radius*2)
 	targets := s.tntBlastTargets[:0]
-	for _, it := range near {
-		if it.tnt.Dead || it.w != b.w {
-			continue
-		}
+	walkLive(&tntTracker, near, b.w, func(it *tntEntity) {
 		if dist, ok := in.at.Reach(it.tnt.X, it.tnt.Y, it.tnt.Z); ok {
 			targets = append(targets, tntBlastTarget{it: it, dist: dist})
 		}
-	}
+	})
 	if len(targets) == 0 {
 		return
 	}

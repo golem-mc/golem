@@ -30,6 +30,7 @@ var fangsTracker = trackedKind[*fangsEntity, struct{}]{
 	world:            func(it *fangsEntity) *world.World { return it.w },
 	id:               func(it *fangsEntity) int32 { return it.fangs.ID },
 	dead:             func(it *fangsEntity) bool { return it.fangs.Dead },
+	box:              func(it *fangsEntity) [6]float64 { return corners(it.fangs.BlastBox()) },
 	pose: func(it *fangsEntity) bodyPose {
 		return it.pose(it.fangs.X, it.fangs.Y, it.fangs.Z)
 	},

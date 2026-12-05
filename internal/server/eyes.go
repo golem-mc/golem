@@ -50,6 +50,7 @@ var eyeTracker = trackedKind[*eyeEntity, struct{}]{
 	world:            func(ent *eyeEntity) *world.World { return ent.w },
 	id:               func(ent *eyeEntity) int32 { return ent.eye.ID },
 	dead:             func(ent *eyeEntity) bool { return ent.eye.Dead },
+	box:              func(ent *eyeEntity) [6]float64 { return corners(ent.eye.BlastBox()) },
 	pose: func(ent *eyeEntity) bodyPose {
 		return ent.pose(ent.eye.X, ent.eye.Y, ent.eye.Z)
 	},

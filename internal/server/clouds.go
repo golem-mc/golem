@@ -75,6 +75,7 @@ var cloudTracker = trackedKind[*cloudEntity, cloudShown]{
 	world:       func(it *cloudEntity) *world.World { return it.w },
 	id:          func(it *cloudEntity) int32 { return it.cloud.ID },
 	dead:        func(it *cloudEntity) bool { return it.cloud.Dead },
+	box:         func(it *cloudEntity) [6]float64 { return corners(it.cloud.Box().Corners()) },
 	pose:        func(it *cloudEntity) bodyPose { return bodyPose{x: it.cloud.X, y: it.cloud.Y, z: it.cloud.Z} },
 	pairing:     cloudPairing,
 	seat:        (*cloudEntity).riderSeat,

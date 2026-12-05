@@ -638,15 +638,53 @@ func (s *Server) pushEntitiesUp(w *world.World, ch world.BlockChange) {
 
 func (s *Server) shoveBodies(w *world.World, sh bodyShove, blockGrowth bool) {
 	collectors := []func(*world.World, bodyShove) []func(){
-		s.collectItemsToPush,
-		s.collectOrbsToPush,
-		s.collectArrowsToPush,
-		s.collectThrownToPush,
-		s.collectTNTsToPush,
-		s.collectFallingsToPush,
-		s.collectBoatsToPush,
-		s.collectMinecartsToPush,
-		s.collectArmorStandsToPush,
+		shoveKind(s, &itemTracker, nil, func(it *itemEntity, sh bodyShove) func() {
+			to := player.Position{X: it.item.X + sh.dx, Y: it.item.Y - entity.ItemHalfSize + sh.dy, Z: it.item.Z + sh.dz}
+			return func() { itemTracker.teleportTo(s, it, to, "push") }
+		}),
+		shoveKind(s, &orbTracker, nil, func(it *orbEntity, sh bodyShove) func() {
+			to := player.Position{X: it.orb.X + sh.dx, Y: it.orb.Y + sh.dy, Z: it.orb.Z + sh.dz}
+			return func() { orbTracker.teleportTo(s, it, to, "push") }
+		}),
+		shoveKind(s, &arrowTracker, nil, func(it *arrowEntity, sh bodyShove) func() {
+			to := player.Position{X: it.arrow.X + sh.dx, Y: it.arrow.Y + sh.dy, Z: it.arrow.Z + sh.dz}
+			return func() { arrowTracker.teleportTo(s, it, to, "push") }
+		}),
+		shoveKind(s, &thrownTracker,
+			func(it *thrownEntity, sh bodyShove) bool {
+				return sh.w != nil && it.throwable.Kind == entity.ThrownShulkerBullet
+			},
+			func(it *thrownEntity, sh bodyShove) func() {
+				x, y, z := it.throwable.X+sh.dx, it.throwable.Y+sh.dy, it.throwable.Z+sh.dz
+				return func() { thrownTracker.teleport(s, it, func() { it.throwable.SetPos(x, y, z) }) }
+			}),
+		shoveKind(s, &tntTracker, nil, func(it *tntEntity, sh bodyShove) func() {
+			to := player.Position{X: it.tnt.X + sh.dx, Y: it.tnt.Y + sh.dy, Z: it.tnt.Z + sh.dz}
+			return func() { tntTracker.teleportTo(s, it, to, "push") }
+		}),
+		shoveKind(s, &fallingTracker, nil, func(it *fallingEntity, sh bodyShove) func() {
+			to := player.Position{X: it.fb.X + sh.dx, Y: it.fb.Y + sh.dy, Z: it.fb.Z + sh.dz}
+			return func() { fallingTracker.teleportTo(s, it, to, "push") }
+		}),
+		shoveKind(s, &boatTracker,
+			func(it *boatEntity, sh bodyShove) bool { return it == sh.ownBoat },
+			func(it *boatEntity, sh bodyShove) func() {
+				to := player.Position{X: it.boat.X + sh.dx, Y: it.boat.Y + sh.dy, Z: it.boat.Z + sh.dz}
+				yaw := it.boat.Yaw
+				return func() { s.teleportBoat(it, to, yaw, "push") }
+			}),
+		shoveKind(s, &minecartTracker,
+			func(it *minecartEntity, sh bodyShove) bool { return it == sh.ownCart },
+			func(it *minecartEntity, sh bodyShove) func() {
+				x, y, z := it.cart.X+sh.dx, it.cart.Y+sh.dy, it.cart.Z+sh.dz
+				return func() { minecartTracker.teleport(s, it, func() { it.cart.SetPos(x, y, z) }) }
+			}),
+		shoveKind(s, &standTracker,
+			func(ent *armorStandEntity, _ bodyShove) bool { return ent.stand.Marker },
+			func(ent *armorStandEntity, sh bodyShove) func() {
+				to := player.Position{X: ent.stand.X + sh.dx, Y: ent.stand.Y + sh.dy, Z: ent.stand.Z + sh.dz, Yaw: ent.stand.Yaw}
+				return func() { s.teleportArmorStand(ent, to, "push", false) }
+			}),
 	}
 	if blockGrowth {
 		collectors = append(collectors, s.collectPlayersToPush)
@@ -712,126 +750,21 @@ func (s *Server) collectMobsToPush(w *world.World, sh bodyShove) []func() {
 	return moves
 }
 
-// Read the list's slice header under mu and run the returned moves after unlocking.
-func collectGrownLift[T any](
-	mu *sync.Mutex,
-	list *[]*T,
-	sh bodyShove,
-	skip func(*T) bool,
-	box func(*T) (minX, minY, minZ, maxX, maxY, maxZ float64),
-	move func(*T, bodyShove) func(),
-) []func() {
-	mu.Lock()
-	defer mu.Unlock()
-	var moves []func()
-	for _, it := range *list {
-		if skip(it) {
-			continue
-		}
-		minX, minY, minZ, maxX, maxY, maxZ := box(it)
-		if !sh.overlaps(minX, minY, minZ, maxX, maxY, maxZ) {
-			continue
-		}
-		moves = append(moves, move(it, sh.clipped([6]float64{minX, minY, minZ, maxX, maxY, maxZ})))
+func shoveKind[B, S any](s *Server, k *trackedKind[B, S], skip func(B, bodyShove) bool, move func(B, bodyShove) func()) func(*world.World, bodyShove) []func() {
+	return func(w *world.World, sh bodyShove) []func() {
+		var moves []func()
+		eachLive(s, k, w, func(b B) {
+			if skip != nil && skip(b, sh) {
+				return
+			}
+			box := k.box(b)
+			if !sh.overlaps(box[0], box[1], box[2], box[3], box[4], box[5]) {
+				return
+			}
+			moves = append(moves, move(b, sh.clipped(box)))
+		})
+		return moves
 	}
-	return moves
-}
-
-func (s *Server) collectItemsToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.itemsMu, &s.items, sh,
-		func(it *itemEntity) bool { return it.item.Dead || it.w != w },
-		func(it *itemEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.item.BlastBox() },
-		func(it *itemEntity, sh bodyShove) func() {
-			to := player.Position{X: it.item.X + sh.dx, Y: it.item.Y - entity.ItemHalfSize + sh.dy, Z: it.item.Z + sh.dz}
-			return func() { itemTracker.teleportTo(s, it, to, "push") }
-		})
-}
-
-func (s *Server) collectOrbsToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.orbsMu, &s.orbs, sh,
-		func(it *orbEntity) bool { return it.orb.Dead || it.w != w },
-		func(it *orbEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.orb.BlastBox() },
-		func(it *orbEntity, sh bodyShove) func() {
-			to := player.Position{X: it.orb.X + sh.dx, Y: it.orb.Y + sh.dy, Z: it.orb.Z + sh.dz}
-			return func() { orbTracker.teleportTo(s, it, to, "push") }
-		})
-}
-
-func (s *Server) collectArrowsToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.arrowsMu, &s.arrows, sh,
-		func(it *arrowEntity) bool { return it.arrow.Dead || it.w != w },
-		func(it *arrowEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.arrow.BlastBox() },
-		func(it *arrowEntity, sh bodyShove) func() {
-			to := player.Position{X: it.arrow.X + sh.dx, Y: it.arrow.Y + sh.dy, Z: it.arrow.Z + sh.dz}
-			return func() { arrowTracker.teleportTo(s, it, to, "push") }
-		})
-}
-
-func (s *Server) collectThrownToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.arrowsMu, &s.thrown, sh,
-		func(it *thrownEntity) bool {
-			return it.throwable.Dead || it.w != w || sh.w != nil && it.throwable.Kind == entity.ThrownShulkerBullet
-		},
-		func(it *thrownEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.throwable.BlastBox() },
-		func(it *thrownEntity, sh bodyShove) func() {
-			x, y, z := it.throwable.X+sh.dx, it.throwable.Y+sh.dy, it.throwable.Z+sh.dz
-			return func() {
-				thrownTracker.teleport(s, it, func() { it.throwable.SetPos(x, y, z) })
-			}
-		})
-}
-
-func (s *Server) collectTNTsToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.tntMu, &s.tnts, sh,
-		func(it *tntEntity) bool { return it.tnt.Dead || it.w != w },
-		func(it *tntEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.tnt.BlastBox() },
-		func(it *tntEntity, sh bodyShove) func() {
-			to := player.Position{X: it.tnt.X + sh.dx, Y: it.tnt.Y + sh.dy, Z: it.tnt.Z + sh.dz}
-			return func() { tntTracker.teleportTo(s, it, to, "push") }
-		})
-}
-
-func (s *Server) collectFallingsToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.fallingMu, &s.fallings, sh,
-		func(it *fallingEntity) bool { return it.fb.Dead || it.w != w },
-		func(it *fallingEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.fb.BlastBox() },
-		func(it *fallingEntity, sh bodyShove) func() {
-			to := player.Position{X: it.fb.X + sh.dx, Y: it.fb.Y + sh.dy, Z: it.fb.Z + sh.dz}
-			return func() { fallingTracker.teleportTo(s, it, to, "push") }
-		})
-}
-
-func (s *Server) collectBoatsToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.boatsMu, &s.boats, sh,
-		func(it *boatEntity) bool { return it.boat.Dead || it.w != w || it == sh.ownBoat },
-		func(it *boatEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.boat.BlastBox() },
-		func(it *boatEntity, sh bodyShove) func() {
-			to := player.Position{X: it.boat.X + sh.dx, Y: it.boat.Y + sh.dy, Z: it.boat.Z + sh.dz}
-			yaw := it.boat.Yaw
-			return func() { s.teleportBoat(it, to, yaw, "push") }
-		})
-}
-
-func (s *Server) collectMinecartsToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.minecartsMu, &s.minecarts, sh,
-		func(it *minecartEntity) bool { return it.cart.Dead || it.w != w || it == sh.ownCart },
-		func(it *minecartEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return it.cart.BlastBox() },
-		func(it *minecartEntity, sh bodyShove) func() {
-			x, y, z := it.cart.X+sh.dx, it.cart.Y+sh.dy, it.cart.Z+sh.dz
-			return func() {
-				minecartTracker.teleport(s, it, func() { it.cart.SetPos(x, y, z) })
-			}
-		})
-}
-
-func (s *Server) collectArmorStandsToPush(w *world.World, sh bodyShove) []func() {
-	return collectGrownLift(&s.armorStandsMu, &s.armorStands, sh,
-		func(ent *armorStandEntity) bool { return ent.stand.Dead || ent.w != w || ent.stand.Marker },
-		func(ent *armorStandEntity) (minX, minY, minZ, maxX, maxY, maxZ float64) { return ent.stand.BlastBox() },
-		func(ent *armorStandEntity, sh bodyShove) func() {
-			to := player.Position{X: ent.stand.X + sh.dx, Y: ent.stand.Y + sh.dy, Z: ent.stand.Z + sh.dz, Yaw: ent.stand.Yaw}
-			return func() { s.teleportArmorStand(ent, to, "push", false) }
-		})
 }
 
 type changeBox struct{ minX, minZ, maxX, maxZ int32 }
@@ -998,111 +931,55 @@ func (s *Server) touchBodies(w *world.World, bodies []touchBody) []touchBody {
 			bodies = append(bodies, b)
 		}
 	})
-	lockedDo(&s.itemsMu, func() {
-		for _, it := range s.items {
-			if it.w == w && !it.item.Dead {
-				b := boxBody(it.item.BlastBox())
-				b.onGround = it.item.OnGround
-				bodies = append(bodies, b)
-			}
-		}
+	bodies = touchKind(s, &itemTracker, w, bodies, func(it *itemEntity, b *touchBody) bool {
+		b.onGround = it.item.OnGround
+		return true
 	})
-	lockedDo(&s.orbsMu, func() {
-		for _, o := range s.orbs {
-			if o.w == w && !o.orb.Dead {
-				b := boxBody(o.orb.BlastBox())
-				b.onGround = o.orb.OnGround
-				bodies = append(bodies, b)
-			}
-		}
+	bodies = touchKind(s, &orbTracker, w, bodies, func(it *orbEntity, b *touchBody) bool {
+		b.onGround = it.orb.OnGround
+		return true
 	})
-	lockedDo(&s.arrowsMu, func() {
-		for _, a := range s.arrows {
-			if a.w == w && !a.arrow.Dead {
-				bodies = append(bodies, boxBody(a.arrow.BlastBox()))
-			}
-		}
-		for _, t := range s.thrown {
-			if t.w == w && !t.throwable.Dead {
-				bodies = append(bodies, boxBody(t.throwable.BlastBox()))
-			}
-		}
+	bodies = touchKind(s, &arrowTracker, w, bodies, nil)
+	bodies = touchKind(s, &thrownTracker, w, bodies, nil)
+	bodies = touchKind(s, &bobberTracker, w, bodies, func(it *bobberEntity, b *touchBody) bool {
+		b.onGround = it.hook.OnGround
+		return true
 	})
-	lockedDo(&s.bobbersMu, func() {
-		for _, it := range s.bobbers {
-			if it.w == w && !it.hook.Dead {
-				b := boxBody(it.hook.BlastBox())
-				b.onGround = it.hook.OnGround
-				bodies = append(bodies, b)
-			}
-		}
+	bodies = touchKind(s, &fireworkTracker, w, bodies, nil)
+	bodies = touchKind(s, &endCrystalTracker, w, bodies, nil)
+	bodies = touchKind(s, &tntTracker, w, bodies, func(it *tntEntity, b *touchBody) bool {
+		b.onGround = it.tnt.OnGround
+		return true
 	})
-	lockedDo(&s.fireworksMu, func() {
-		for _, it := range s.fireworks {
-			if it.w == w && !it.rocket.Dead {
-				bodies = append(bodies, boxBody(it.rocket.Box().Corners()))
-			}
-		}
+	bodies = touchKind(s, &fallingTracker, w, bodies, func(it *fallingEntity, b *touchBody) bool {
+		b.onGround = it.fb.OnGround
+		return true
 	})
-	lockedDo(&s.endCrystalsMu, func() {
-		for _, it := range s.endCrystals {
-			if it.w == w && !it.crystal.Dead {
-				bodies = append(bodies, boxBody(it.crystal.BlastBox()))
-			}
-		}
+	bodies = touchKind(s, &boatTracker, w, bodies, func(it *boatEntity, b *touchBody) bool {
+		b.onGround = it.boat.OnGround
+		return true
 	})
-	lockedDo(&s.tntMu, func() {
-		for _, it := range s.tnts {
-			if it.w == w && !it.tnt.Dead {
-				b := boxBody(it.tnt.BlastBox())
-				b.onGround = it.tnt.OnGround
-				bodies = append(bodies, b)
-			}
-		}
+	bodies = touchKind(s, &minecartTracker, w, bodies, func(it *minecartEntity, b *touchBody) bool {
+		b.onGround = it.cart.OnGround
+		return true
 	})
-	lockedDo(&s.fallingMu, func() {
-		for _, it := range s.fallings {
-			if it.w == w && !it.fb.Dead {
-				b := boxBody(it.fb.BlastBox())
-				b.onGround = it.fb.OnGround
-				bodies = append(bodies, b)
-			}
-		}
+	bodies = touchKind(s, &standTracker, w, bodies, func(ent *armorStandEntity, b *touchBody) bool {
+		b.living, b.onGround = true, ent.stand.OnGround
+		return !ent.stand.Marker
 	})
-	lockedDo(&s.boatsMu, func() {
-		for _, it := range s.boats {
-			if it.w == w && !it.boat.Dead {
-				b := boxBody(it.boat.BlastBox())
-				b.onGround = it.boat.OnGround
-				bodies = append(bodies, b)
-			}
-		}
+	bodies = touchKind(s, &mannequinTracker, w, bodies, func(ent *mannequinEntity, b *touchBody) bool {
+		b.living, b.onGround = true, ent.mannequin.OnGround
+		return true
 	})
-	lockedDo(&s.minecartsMu, func() {
-		for _, it := range s.minecarts {
-			if it.w == w && !it.cart.Dead {
-				b := boxBody(it.cart.BlastBox())
-				b.onGround = it.cart.OnGround
-				bodies = append(bodies, b)
-			}
-		}
-	})
-	lockedDo(&s.armorStandsMu, func() {
-		for _, ent := range s.armorStands {
-			if ent.w == w && !ent.stand.Dead && !ent.stand.Marker {
-				b := boxBody(ent.stand.BlastBox())
-				b.living, b.onGround = true, ent.stand.OnGround
-				bodies = append(bodies, b)
-			}
-		}
-	})
-	lockedDo(&s.mannequinsMu, func() {
-		for _, ent := range s.mannequins {
-			if ent.w == w {
-				b := boxBody(ent.mannequin.BlastBox())
-				b.living, b.onGround = true, ent.mannequin.OnGround
-				bodies = append(bodies, b)
-			}
+	return bodies
+}
+
+func touchKind[B, S any](s *Server, k *trackedKind[B, S], w *world.World, bodies []touchBody, fill func(B, *touchBody) bool) []touchBody {
+	eachLive(s, k, w, func(it B) {
+		box := k.box(it)
+		b := boxBody(box[0], box[1], box[2], box[3], box[4], box[5])
+		if fill == nil || fill(it, &b) {
+			bodies = append(bodies, b)
 		}
 	})
 	return bodies

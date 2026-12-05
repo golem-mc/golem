@@ -56,6 +56,7 @@ var endCrystalTracker = trackedKind[*endCrystalEntity, struct{}]{
 	world:       func(ent *endCrystalEntity) *world.World { return ent.w },
 	id:          func(ent *endCrystalEntity) int32 { return ent.crystal.ID },
 	dead:        func(ent *endCrystalEntity) bool { return ent.crystal.Dead },
+	box:         func(ent *endCrystalEntity) [6]float64 { return corners(ent.crystal.BlastBox()) },
 	pose: func(ent *endCrystalEntity) bodyPose {
 		c := ent.crystal
 		return bodyPose{x: c.X, y: c.Y, z: c.Z, vx: c.VX, vy: c.VY, vz: c.VZ}

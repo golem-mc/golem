@@ -114,18 +114,16 @@ func (s *Server) lightningTargetAround(w *world.World, x, z int32) (int32, int32
 		}
 	}
 	s.armorStandsMu.Unlock()
-	s.mannequinsMu.Lock()
-	for _, ent := range s.mannequins {
+	eachLive(s, &mannequinTracker, w, func(ent *mannequinEntity) {
 		m := ent.mannequin
-		if ent.w != w || m.Dead || m.Dying() || !search.Hits(boxOf(m.BlastBox())) {
-			continue
+		if m.Dying() || !search.Hits(boxOf(m.BlastBox())) {
+			return
 		}
 		cell := [3]int32{rules.BlockOf(m.X), rules.BlockOf(m.Y), rules.BlockOf(m.Z)}
 		if w.SkyLightAt(cell[0], cell[1], cell[2]) == 15 {
 			found = append(found, cell)
 		}
-	}
-	s.mannequinsMu.Unlock()
+	})
 	if px, py, pz, ok := rules.LightningPickTarget(s.levelRng, found); ok {
 		return px, py, pz
 	}
@@ -379,10 +377,9 @@ func (s *Server) boltHurt(it *boltEffect) {
 	s.mobsMu.Unlock()
 	s.chargeCreepers(w, charges)
 	var burned []*itemEntity
-	s.itemsMu.Lock()
-	for _, ent := range s.items {
-		if ent.item.Dead || ent.w != w || !box.Hits(boxOf(ent.item.BlastBox())) {
-			continue
+	eachLive(s, &itemTracker, w, func(ent *itemEntity) {
+		if !box.Hits(boxOf(ent.item.BlastBox())) {
+			return
 		}
 		it.markHit(ent.item.ID)
 		struck = append(struck, "minecraft:item")
@@ -390,13 +387,11 @@ func (s *Server) boltHurt(it *boltEffect) {
 			s.itemHasDead = true
 			burned = append(burned, ent)
 		}
-	}
-	s.itemsMu.Unlock()
+	})
 	var orbsGone []int32
-	s.orbsMu.Lock()
-	for _, ent := range s.orbs {
-		if ent.orb.Dead || ent.w != w || !box.Hits(boxOf(ent.orb.BlastBox())) {
-			continue
+	eachLive(s, &orbTracker, w, func(ent *orbEntity) {
+		if !box.Hits(boxOf(ent.orb.BlastBox())) {
+			return
 		}
 		it.markHit(ent.orb.ID)
 		struck = append(struck, "minecraft:experience_orb")
@@ -404,8 +399,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 			s.orbHasDead = true
 			orbsGone = append(orbsGone, ent.orb.ID)
 		}
-	}
-	s.orbsMu.Unlock()
+	})
 	vehicles, _, _ := s.boatSnapshots(nil)
 	var vehicleHits []int32
 	for _, t := range vehicles[w] {
@@ -424,29 +418,25 @@ func (s *Server) boltHurt(it *boltEffect) {
 		}
 	}
 	var mannequinHits []*mannequinEntity
-	s.mannequinsMu.Lock()
-	for _, ent := range s.mannequins {
+	eachLive(s, &mannequinTracker, w, func(ent *mannequinEntity) {
 		m := ent.mannequin
-		if ent.w != w || m.Dead || m.Dying() || !box.Hits(boxOf(m.BlastBox())) {
-			continue
+		if m.Dying() || !box.Hits(boxOf(m.BlastBox())) {
+			return
 		}
 		it.markHit(m.ID)
 		struck = append(struck, mannequinEntityID)
 		mannequinHits = append(mannequinHits, ent)
-	}
-	s.mannequinsMu.Unlock()
+	})
 	var bulletHits []bulletStrike
-	s.arrowsMu.Lock()
-	for _, ent := range s.thrown {
+	eachLive(s, &thrownTracker, w, func(ent *thrownEntity) {
 		t := ent.throwable
-		if ent.w != w || t.Dead || t.Kind != entity.ThrownShulkerBullet || !box.Hits(boxOf(t.BlastBox())) {
-			continue
+		if t.Kind != entity.ThrownShulkerBullet || !box.Hits(boxOf(t.BlastBox())) {
+			return
 		}
 		it.markHit(t.ID)
 		struck = append(struck, "minecraft:shulker_bullet")
 		bulletHits = append(bulletHits, ent.strikeBullet())
-	}
-	s.arrowsMu.Unlock()
+	})
 	cause := it.cause
 	if cause != uuid.Nil && len(struck) > 0 {
 		if c := s.clientByUUID(cause); c != nil {

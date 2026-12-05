@@ -63,6 +63,7 @@ var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
 	world:       func(ent *armorStandEntity) *world.World { return ent.w },
 	id:          func(ent *armorStandEntity) int32 { return ent.stand.ID },
 	dead:        func(ent *armorStandEntity) bool { return ent.stand.Dead },
+	box:         func(ent *armorStandEntity) [6]float64 { return corners(ent.stand.BlastBox()) },
 	pose: func(ent *armorStandEntity) bodyPose {
 		st := ent.stand
 		return bodyPose{x: st.X, y: st.Y, z: st.Z, yaw: st.Yaw, onGround: st.OnGround}

@@ -141,6 +141,7 @@ type trackedKind[B any, S any] struct {
 	id    func(B) int32
 	dead  func(B) bool
 	pose  func(B) bodyPose
+	box   func(B) [6]float64
 
 	readBody func(B) (*bodyTrack[S], *world.World, int32, bodyPose)
 
@@ -188,6 +189,21 @@ type trackedKind[B any, S any] struct {
 
 	setPos func(*Server, B, player.Position)
 	label  string
+}
+
+func eachLive[B, S any](s *Server, k *trackedKind[B, S], w *world.World, fn func(B)) {
+	mu := k.lock(s)
+	mu.Lock()
+	defer mu.Unlock()
+	walkLive(k, *k.list(s), w, fn)
+}
+
+func walkLive[B, S any](k *trackedKind[B, S], list []B, w *world.World, fn func(B)) {
+	for _, b := range list {
+		if !k.dead(b) && k.world(b) == w {
+			fn(b)
+		}
+	}
 }
 
 func (k *trackedKind[B, S]) chunkOf(b B) world.ChunkPos {
@@ -1055,4 +1071,8 @@ func (k *trackedKind[B, S]) invalidatePistonGrid(s *Server, b B) {
 			return
 		}
 	}
+}
+
+func corners(minX, minY, minZ, maxX, maxY, maxZ float64) [6]float64 {
+	return [6]float64{minX, minY, minZ, maxX, maxY, maxZ}
 }
