@@ -31,29 +31,52 @@ func saddledHorse(t *testing.T) (*server.Server, *servertest.Client, int32) {
 	return srv, c, id
 }
 
-// TestShearsTakeTheSaddleOffAHorse: the saddle drops, the shears wear a
-// point and the unequip sound plays.
-// vanilla: Mob.attemptToShearEquipment
-func TestShearsTakeTheSaddleOffAHorse(t *testing.T) {
+func TestShearsTakeTheEquipmentOffAMount(t *testing.T) {
 	t.Parallel()
-	srv, c, id := saddledHorse(t)
-	c.UseOn(id)
-	seen := watchWolf(t, c, srv, id, 2)
-	if got := srv.MobEquipment(id, "saddle"); !got.Empty() {
-		t.Fatalf("saddle still on after shearing: %v", got)
+	tests := []struct {
+		name   string
+		player string
+		setup  func(t *testing.T) (*server.Server, *servertest.Client, int32)
+		gone   func(srv *server.Server, id int32) bool
+		sound  string
+		drop   string
+	}{
+		{"saddle off a horse", "Rider", saddledHorse,
+			func(srv *server.Server, id int32) bool { return srv.MobEquipment(id, "saddle").Empty() },
+			"minecraft:item.saddle.unequip", "minecraft:saddle"},
+		{"armor off the owner's wolf", "Owner",
+			func(t *testing.T) (*server.Server, *servertest.Client, int32) {
+				srv, c, id := ownedWolf(t)
+				srv.SetWolfArmor(id, "minecraft:wolf_armor", 5)
+				giveHand(t, srv, "Owner", "minecraft:shears", 1)
+				return srv, c, id
+			},
+			func(srv *server.Server, id int32) bool { item, _ := srv.WolfArmor(id); return item == "" },
+			"minecraft:item.armor.unequip_wolf", "minecraft:wolf_armor"},
 	}
-	if !seen.heard("minecraft:item.saddle.unequip") {
-		t.Errorf("no unequip sound in %v", seen.sounds)
-	}
-	found := false
-	for _, it := range srv.ItemsInDimension("minecraft:overworld") {
-		found = found || it.Item == "minecraft:saddle"
-	}
-	if !found {
-		t.Error("the sheared saddle did not drop")
-	}
-	if got := srv.InventorySlot("Rider", player.HotbarSlot); got.Damage != 1 {
-		t.Errorf("shears damage = %d, want 1", got.Damage)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c, id := tt.setup(t)
+			c.UseOn(id)
+			seen := watchWolf(t, c, srv, id, 2)
+			if !tt.gone(srv, id) {
+				t.Fatal("the equipment is still on after shearing")
+			}
+			if !seen.heard(tt.sound) {
+				t.Errorf("no unequip sound in %v", seen.sounds)
+			}
+			found := false
+			for _, it := range srv.ItemsInDimension("minecraft:overworld") {
+				found = found || it.Item == tt.drop
+			}
+			if !found {
+				t.Error("the sheared equipment did not drop")
+			}
+			if got := srv.InventorySlot(tt.player, player.HotbarSlot); got.Damage != 1 {
+				t.Errorf("shears damage = %d, want 1", got.Damage)
+			}
+		})
 	}
 }
 

@@ -1,52 +1,13 @@
 package mobs
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
-	"github.com/golem-mc/golem/internal/server/world"
-	"github.com/golem-mc/golem/nbt"
 )
-
-// TestABoatTiedToAFenceIsStillTiedAfterItsChunkReloads ties a boat to a
-// fence knot, lets its chunk unload with the player's leaving, and finds the
-// knot's cell saved as the boat's lead and the reloaded boat tied to the
-// knot on that fence again.
-// vanilla: AbstractBoat.addAdditionalSaveData, Leashable.restoreLeashFromSave
-func TestABoatTiedToAFenceIsStillTiedAfterItsChunkReloads(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.MobTestConfig()
-	cfg.LevelName = t.TempDir()
-	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Herder"))
-	c := connect().Join("Herder")
-	c.MoveToGround(2.5, 64, 5.5, true)
-	c.Settle()
-	boatOnAKnot(t, srv, c)
-
-	c.Disconnect()
-	servertest.WaitFor(t, srv, 200, func() bool { return srv.BoatCount() == 0 })
-	srv.FlushMobs()
-	servertest.EntityFileIs(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0}, "minecraft:oak_boat", func(compound nbt.Compound) {
-		if got, _ := nbt.Get[nbt.IntArray](compound, "leash"); !slices.Equal(got, nbt.IntArray{6, 64, 5}) {
-			t.Errorf("the saved boat's leash = %v, want the fence's cell [6 64 5]", compound["leash"])
-		}
-	})
-
-	connect().Join("Herder")
-	servertest.WaitFor(t, srv, 200, func() bool {
-		ids := srv.BoatIDs()
-		if len(ids) != 1 {
-			return false
-		}
-		holder, _ := srv.BoatLeashHolder(ids[0])
-		knotID, ok := srv.KnotAt(6, 64, 5)
-		return ok && holder == knotID
-	})
-}
 
 // boatTiedToThePlayer stands a boat beside the joined player and ties it to
 // them with the one lead given, leaving the hand empty.

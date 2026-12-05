@@ -139,63 +139,54 @@ func TestASweepHurtsTheBodiesBesideItsVictim(t *testing.T) {
 	}
 }
 
-// TestASweepReachesABystanderInTheNextChunk strikes a cow in the last block
-// column of one chunk with a bystander whose position is in the next chunk,
-// and holds that the sweep still hurts the bystander.
-func TestASweepReachesABystanderInTheNextChunk(t *testing.T) {
+func TestASweepHurtsTheBystanderBesideItsVictim(t *testing.T) {
 	t.Parallel()
-	f := newSweepFixture(t)
-	f.watcher.MoveToGround(40.5, 64, 40.5, true)
-	f.watcher.Settle()
-	f.fencer.MoveToGround(13.5, 64, 5.5, true)
-	f.fencer.MoveToGround(13.5, 64, 5.5, true)
-	f.ironSword(t)
-
-	f.srv.StopTick()
-	stricken := f.srv.SpawnMob("minecraft:cow", 15.5, 64, 5.5)
-	beside := f.srv.SpawnMob("minecraft:cow", 16.45, 64, 5.5)
-	f.fencer.Settle()
-	f.watcher.Settle()
-
-	f.fencer.Attack(stricken)
-	f.fencer.Settle()
-	heard := f.watcher.HearBodies()
-	if !heard.HurtEvents[beside] {
-		t.Error("the cow across the chunk border took no hurt from the sweep")
+	tests := []struct {
+		name             string
+		fencerX          float64
+		edge             bool
+		stricken, beside float64
+		wantStricken     float32
+		wantBeside       float32
+		checkHurtEvent   bool
+	}{
+		{"in the next chunk", 13.5, false, 15.5, 16.45, 0, 9, true},
+		{"with Sweeping Edge", 2.5, true, 4.5, 5.45, 4, 4.5, false},
 	}
-	if got := heard.Healths[beside]; math.Abs(float64(got)-9) > 0.01 {
-		t.Errorf("the swept cow across the border was left at %v, want 9", got)
-	}
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newSweepFixture(t)
+			f.watcher.MoveToGround(40.5, 64, 40.5, true)
+			f.watcher.Settle()
+			f.fencer.MoveToGround(tt.fencerX, 64, 5.5, true)
+			f.fencer.MoveToGround(tt.fencerX, 64, 5.5, true)
+			sword := servertest.ItemStack(t, "minecraft:iron_sword", 1)
+			if tt.edge {
+				sword = servertest.EnchantedStack(t, "minecraft:iron_sword", "minecraft:sweeping_edge", 3)
+			}
+			f.srv.GiveSlot("Fencer", player.HotbarSlot, sword)
+			servertest.AwaitFullSwing(t, f.srv, "Fencer")
 
-// TestSweepingEdgeRaisesTheSweepHurt plants a bystander cow beside the
-// stricken one and swings a Sweeping Edge III blade at full strength, and
-// holds that the sweep carries the edge's three quarters of the blow over
-// the plain one: a blade whose own blow is six sweeps with one plus
-// three quarters of six, five and a half.
-func TestSweepingEdgeRaisesTheSweepHurt(t *testing.T) {
-	t.Parallel()
-	f := newSweepFixture(t)
-	f.watcher.MoveToGround(40.5, 64, 40.5, true)
-	f.watcher.Settle()
-	f.srv.GiveSlot("Fencer", player.HotbarSlot,
-		servertest.EnchantedStack(t, "minecraft:iron_sword", "minecraft:sweeping_edge", 3))
-	servertest.AwaitFullSwing(t, f.srv, "Fencer")
+			f.srv.StopTick()
+			stricken := f.srv.SpawnMob("minecraft:cow", tt.stricken, 64, 5.5)
+			beside := f.srv.SpawnMob("minecraft:cow", tt.beside, 64, 5.5)
+			f.fencer.Settle()
+			f.watcher.Settle()
 
-	f.srv.StopTick()
-	stricken := f.srv.SpawnMob("minecraft:cow", 4.5, 64, 5.5)
-	beside := f.srv.SpawnMob("minecraft:cow", 5.45, 64, 5.5)
-	f.fencer.Settle()
-	f.watcher.Settle()
-
-	f.fencer.Attack(stricken)
-	f.fencer.Settle()
-	heard := f.watcher.HearBodies()
-	if got := heard.Healths[stricken]; math.Abs(float64(got)-4) > 0.01 {
-		t.Errorf("the stricken cow was left at %v, want the blade's whole six off a ten", got)
-	}
-	if got := heard.Healths[beside]; math.Abs(float64(got)-4.5) > 0.01 {
-		t.Errorf("the swept cow was left at %v, want one plus three quarters of the blow, five and a half, off a ten", got)
+			f.fencer.Attack(stricken)
+			f.fencer.Settle()
+			heard := f.watcher.HearBodies()
+			if tt.checkHurtEvent && !heard.HurtEvents[beside] {
+				t.Error("the bystander took no hurt from the sweep")
+			}
+			if got := heard.Healths[stricken]; tt.wantStricken != 0 && math.Abs(float64(got-tt.wantStricken)) > 0.01 {
+				t.Errorf("the stricken cow was left at %v, want %v", got, tt.wantStricken)
+			}
+			if got := heard.Healths[beside]; math.Abs(float64(got-tt.wantBeside)) > 0.01 {
+				t.Errorf("the swept cow was left at %v, want %v", got, tt.wantBeside)
+			}
+		})
 	}
 }
 

@@ -75,51 +75,54 @@ func TestACrossbowRocketHitsTheNearestBodyAcrossAChunkBorder(t *testing.T) {
 	}
 }
 
-// vanilla: FireworkRocketEntity.tick, onHitEntity
-func TestACrossbowRocketBurstsOnAnArmorStandInItsPath(t *testing.T) {
+func TestACrossbowRocketBurstsOnItsTarget(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Launcher", func(s *server.Server) {
-		servertest.FreezeUntilHeld(t, s)
-	})
-	servertest.HoldTicks(t, srv)
-	stand := srv.SpawnArmorStand(3.5, 64, 3.5)
-	rocket := srv.SpawnFireworkStackAtAngle(servertest.FireworkStack(0, 1), 0.5, 65, 3.5, 1, 0, 0, 100)
-	// At one block per tick the third tick ends at the stand's x = 3.5.
-	if events := readFireworkTraffic(c, srv, 2).eventsOf(rocket.ID); len(events) != 0 {
-		t.Fatalf("rocket burst before reaching the stand: %v", events)
+	tests := []struct {
+		name         string
+		ops          bool
+		ticksBefore  int
+		ticksToBurst int
+		setup        func(t *testing.T, srv *server.Server, c *servertest.Client) (rocket int32, stopped func(traffic *fireworkTraffic) bool)
+	}{
+		{"an armor stand in its path", false, 2, 1, func(t *testing.T, srv *server.Server, c *servertest.Client) (int32, func(*fireworkTraffic) bool) {
+			stand := srv.SpawnArmorStand(3.5, 64, 3.5)
+			rocket := srv.SpawnFireworkStackAtAngle(servertest.FireworkStack(0, 1), 0.5, 65, 3.5, 1, 0, 0, 100)
+			return rocket.ID, func(traffic *fireworkTraffic) bool {
+				return traffic.removedOnce(stand) && srv.ArmorStandCount() == 0
+			}
+		}},
+		{"the ender dragon", true, 3, 3, func(t *testing.T, srv *server.Server, c *servertest.Client) (int32, func(*fireworkTraffic) bool) {
+			c.MoveTo(0.5, 128, 0.5, 0, 0)
+			c.ChatCommand(`summon minecraft:ender_dragon 8.0 128.0 8.0 {DragonPhase:6,Rotation:[0f,0f]}`)
+			c.Settle()
+			if ids := srv.MobIDsOfKind("minecraft:ender_dragon"); len(ids) != 1 {
+				t.Fatalf("dragons = %v, want one", ids)
+			}
+			rocket := srv.SpawnFireworkAtAngle(0.5, 129, 7.5, 1, 0, 0, 100)
+			return rocket.ID, func(traffic *fireworkTraffic) bool { return traffic.removedOnce(rocket.ID) }
+		}},
 	}
-	traffic := readFireworkTraffic(c, srv, 1)
-	if events := traffic.eventsOf(rocket.ID); len(events) != 1 || events[0].Status != protocol.EntityStatusFireworkBurst {
-		t.Errorf("rocket events at x = 3.5: %v, want event 17", events)
-	}
-	if !traffic.removedOnce(stand) || srv.ArmorStandCount() != 0 {
-		t.Error("the stand was not broken by the rocket's burst")
-	}
-}
-
-// vanilla: Projectile.canHitEntity, EnderDragonPart.isPickable
-func TestACrossbowRocketHitsTheEnderDragon(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BowTestConfig(), "Launcher", servertest.OpsListing(t, "Launcher"), func(s *server.Server) {
-		servertest.FreezeUntilHeld(t, s)
-	})
-	servertest.HoldTicks(t, srv)
-	c.MoveTo(0.5, 128, 0.5, 0, 0)
-	c.ChatCommand(`summon minecraft:ender_dragon 8.0 128.0 8.0 {DragonPhase:6,Rotation:[0f,0f]}`)
-	c.Settle()
-	if ids := srv.MobIDsOfKind("minecraft:ender_dragon"); len(ids) != 1 {
-		t.Fatalf("dragons = %v, want one", ids)
-	}
-	rocket := srv.SpawnFireworkAtAngle(0.5, 129, 7.5, 1, 0, 0, 100)
-	if events := readFireworkTraffic(c, srv, 3).eventsOf(rocket.ID); len(events) != 0 {
-		t.Fatalf("rocket burst before reaching the dragon: %v", events)
-	}
-	// The body spans x = 5.5..10.5; six ticks reach x = 6.5, inside it.
-	traffic := readFireworkTraffic(c, srv, 3)
-	if events := traffic.eventsOf(rocket.ID); len(events) != 1 || events[0].Status != protocol.EntityStatusFireworkBurst {
-		t.Errorf("rocket events before passing the dragon: %v, want event 17", events)
-	}
-	if !traffic.removedOnce(rocket.ID) {
-		t.Error("the rocket flew through the dragon's body")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var ops []func(*server.Server)
+			if tt.ops {
+				ops = append(ops, servertest.OpsListing(t, "Launcher"))
+			}
+			ops = append(ops, func(s *server.Server) { servertest.FreezeUntilHeld(t, s) })
+			srv, c := servertest.Join(t, servertest.BowTestConfig(), "Launcher", ops...)
+			servertest.HoldTicks(t, srv)
+			rocket, stopped := tt.setup(t, srv, c)
+			if events := readFireworkTraffic(c, srv, tt.ticksBefore).eventsOf(rocket); len(events) != 0 {
+				t.Fatalf("rocket burst early: %v", events)
+			}
+			traffic := readFireworkTraffic(c, srv, tt.ticksToBurst)
+			if events := traffic.eventsOf(rocket); len(events) != 1 || events[0].Status != protocol.EntityStatusFireworkBurst {
+				t.Errorf("rocket events: %v, want event 17", events)
+			}
+			if !stopped(traffic) {
+				t.Error("the rocket did not break its target or stop")
+			}
+		})
 	}
 }

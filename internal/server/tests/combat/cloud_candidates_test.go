@@ -9,65 +9,63 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestACloudReachesTheLowerChunkFirst stands a one-use cloud on a chunk
-// border with a cow each side, the east one spawned first: the cloud's single
-// hit lands on the west cow, whose chunk is walked first.
-// vanilla: EntitySectionStorage.forEachAccessibleNonEmptySection, AreaEffectCloud.serverTick
-func TestACloudReachesTheLowerChunkFirst(t *testing.T) {
+func TestACloudReachesOnlyTheBodiesItsPassWalks(t *testing.T) {
 	t.Parallel()
-	cfg := servertest.MobTestConfig()
-	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	srv, c, _ := servertest.JoinAs(t, cfg, "Bystander")
-	srv.StopTick()
-	east := srv.SpawnMob("minecraft:cow", 17, 64, 0.5)
-	west := srv.SpawnMob("minecraft:cow", 15, 64, 0.5)
-	c.Settle()
-	srv.SetMobHealth(east, 1)
-	srv.SetMobHealth(west, 1)
-
-	cloud := srv.SpawnOwnerlessCloud(16, 64, 0.5, []protocol.PotionEffectSpec{
-		{ID: registry.MustMobEffect("minecraft:instant_damage"), Duration: 1, ShowParticles: true, ShowIcon: true},
-	})
-	srv.SetCloudRadius(cloud.UUID, 1.6)
-	srv.TuneCloud(cloud.UUID, 600, 0, 20, 0, -1.6, nil)
-	harmed := func(id int32) bool { h, ok := srv.MobHealth(id); return !ok || h < 1 }
-	for range 20 {
-		srv.TickClouds(1)
-		if harmed(east) || harmed(west) {
-			break
-		}
+	type pos struct{ x, z float64 }
+	tests := []struct {
+		name      string
+		effect    string
+		duration  int32
+		cloud     pos
+		cows      [2]pos
+		oneHealth bool
+		radius    float32
+		life      int
+		growth    float32
+		wantHit   [2]bool
+	}{
+		{"the lower chunk first", "minecraft:instant_damage", 1, pos{16, 0.5}, [2]pos{{17, 0.5}, {15, 0.5}}, true, 1.6, 600, -1.6, [2]bool{false, true}},
+		{"a growing cloud stops at its starting box", "minecraft:poison", 100, pos{8.5, 8.5}, [2]pos{{8.5, 8.5}, {11.5, 8.5}}, false, 1, 6, 3, [2]bool{true, false}},
 	}
-	if harmed(east) || !harmed(west) {
-		t.Errorf("east harmed %v, west harmed %v, want only the west cow", harmed(east), harmed(west))
-	}
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.MobTestConfig()
+			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+			srv, c, _ := servertest.JoinAs(t, cfg, "Bystander")
+			srv.StopTick()
+			var cows [2]int32
+			for i, p := range tt.cows {
+				cows[i] = srv.SpawnMob("minecraft:cow", p.x, 64, p.z)
+			}
+			c.Settle()
+			if tt.oneHealth {
+				srv.SetMobHealth(cows[0], 1)
+				srv.SetMobHealth(cows[1], 1)
+			}
 
-// TestAGrowingCloudDoesNotReachBodiesPastItsStartingBox grows a cloud by
-// 3 blocks per hit: the cow past the box the pass started with is left alone.
-// vanilla: AreaEffectCloud.serverTick
-func TestAGrowingCloudDoesNotReachBodiesPastItsStartingBox(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.MobTestConfig()
-	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
-	srv, c, _ := servertest.JoinAs(t, cfg, "Bystander")
-	srv.StopTick()
-	near := srv.SpawnMob("minecraft:cow", 8.5, 64, 8.5)
-	far := srv.SpawnMob("minecraft:cow", 11.5, 64, 8.5)
-	c.Settle()
-
-	cloud := srv.SpawnOwnerlessCloud(8.5, 64, 8.5, []protocol.PotionEffectSpec{
-		{ID: registry.MustMobEffect("minecraft:poison"), Duration: 100, ShowParticles: true, ShowIcon: true},
-	})
-	srv.SetCloudRadius(cloud.UUID, 1)
-	srv.TuneCloud(cloud.UUID, 6, 0, 20, 0, 3, nil)
-	poisoned := func(id int32) bool { _, _, ok := srv.MobEffectOf(id, "minecraft:poison"); return ok }
-	for range 20 {
-		srv.TickClouds(1)
-		if poisoned(near) {
-			break
-		}
-	}
-	if !poisoned(near) || poisoned(far) {
-		t.Errorf("near poisoned %v, far poisoned %v, want only the near cow", poisoned(near), poisoned(far))
+			cloud := srv.SpawnOwnerlessCloud(tt.cloud.x, 64, tt.cloud.z, []protocol.PotionEffectSpec{
+				{ID: registry.MustMobEffect(tt.effect), Duration: tt.duration, ShowParticles: true, ShowIcon: true},
+			})
+			srv.SetCloudRadius(cloud.UUID, tt.radius)
+			srv.TuneCloud(cloud.UUID, tt.life, 0, 20, 0, tt.growth, nil)
+			hit := func(id int32) bool {
+				if tt.oneHealth {
+					h, ok := srv.MobHealth(id)
+					return !ok || h < 1
+				}
+				_, _, ok := srv.MobEffectOf(id, tt.effect)
+				return ok
+			}
+			for range 20 {
+				srv.TickClouds(1)
+				if hit(cows[0]) || hit(cows[1]) {
+					break
+				}
+			}
+			if got := [2]bool{hit(cows[0]), hit(cows[1])}; got != tt.wantHit {
+				t.Errorf("hit %v, want %v", got, tt.wantHit)
+			}
+		})
 	}
 }

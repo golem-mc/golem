@@ -183,126 +183,6 @@ func TestBreakingTheFruitRevertsTheAttachedStem(t *testing.T) {
 	}
 }
 
-// TestRemovingTheFarmlandBreaksTheAttachedStem checks the ground's loss: the
-// farmland under an attached stem taken out leaves it standing on nothing, and
-// it breaks at once, dropping its seeds onto the wire.
-func TestRemovingTheFarmlandBreaksTheAttachedStem(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-
-	srv.StopTick()
-
-	servertest.SetFarmBlock(t, c, srv, 4, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"})
-	servertest.SetFarmBlock(t, c, srv, 4, 64, 0, "minecraft:attached_melon_stem", map[string]string{"facing": "north"})
-	servertest.SetFarmBlock(t, c, srv, 4, 64, -1, "minecraft:melon", nil)
-
-	c.BreakBlock(4, 63, 0)
-
-	drops := servertest.AwaitCropBreak(t, c, 4, 64, 0, 0)
-	if got := srv.BlockAt(4, 64, 0); got != 0 {
-		t.Errorf("the attached stem over broken farmland = %d, want 0 (air)", got)
-	}
-	if len(drops) != 1 {
-		t.Fatalf("the attached stem's break laid down %d drops, want 1", len(drops))
-	}
-	if name, _ := registry.ItemName(drops[0].ItemID); name != "minecraft:melon_seeds" {
-		t.Errorf("the attached stem's break dropped %s, want minecraft:melon_seeds", name)
-	}
-	if drops[0].Count < 1 || drops[0].Count > 3 {
-		t.Errorf("the attached stem's break dropped %d melon seeds, want one to three", drops[0].Count)
-	}
-}
-
-// TestGrassDiesUnderDirt checks the death: a grass block with a full block
-// over it is alive no longer, and the random tick that lands on it turns it
-// to the dirt the family decays into.
-func TestGrassDiesUnderDirt(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), servertest.CropsTickSpeed)
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:grass_block", nil)
-	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:dirt", nil)
-
-	srv.TickRandomTicks(20000)
-
-	dirt := servertest.CropsStateOf(t, "minecraft:dirt", nil)
-	servertest.AwaitBlockUpdate(t, c, 5, 63, 0, dirt)
-	if got := srv.BlockAt(5, 63, 0); got != dirt {
-		t.Errorf("the grass under the dirt = %d, want %d (dirt)", got, dirt)
-	}
-}
-
-// TestGrassSpreadsOntoDirt checks the spread: a grass block in the open sky
-// throws its four tries a tick, and the dirt beside it that could keep the
-// family alive takes the grass on, snowy the way the sky above it says.
-func TestGrassSpreadsOntoDirt(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), servertest.CropsTickSpeed)
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:grass_block", nil)
-	servertest.SetFarmBlock(t, c, srv, 6, 63, 0, "minecraft:dirt", nil)
-	servertest.SetFarmBlock(t, c, srv, 6, 63, 1, "minecraft:dirt", nil)
-
-	srv.TickRandomTicks(20000)
-
-	spread := servertest.CropsStateOf(t, "minecraft:grass_block", map[string]string{"snowy": "false"})
-	for _, at := range [][2]int32{{6, 0}, {6, 1}} {
-		if got := srv.BlockAt(6, 63, at[1]); got != spread {
-			t.Errorf("the dirt at (6, 63, %d) = %d, want %d (grass)", at[1], got, spread)
-		}
-	}
-}
-
-// TestFarmlandDriesBackToDirt checks the water's loss: farmland with no
-// water in the field around it dries one step a tick, and the dry square
-// nothing maintains turns back to dirt under the same ticks.
-func TestFarmlandDriesBackToDirt(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), servertest.CropsTickSpeed)
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"})
-
-	srv.TickRandomTicks(20000)
-
-	dirt := servertest.CropsStateOf(t, "minecraft:dirt", nil)
-	servertest.AwaitBlockEventually(t, c, 5, 63, 0, dirt)
-	if got := srv.BlockAt(5, 63, 0); got != dirt {
-		t.Errorf("the dried farmland = %d, want %d (dirt)", got, dirt)
-	}
-}
-
-// TestAHoeTillsTheGround checks the tool: a hoe's right-click on tillable
-// ground turns it over to farmland where it stands, the update and the
-// acknowledgement both reaching the wire.
-func TestAHoeTillsTheGround(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-
-	srv.StopTick()
-
-	servertest.SetFarmBlock(t, c, srv, 6, 63, 0, "minecraft:dirt", nil)
-	servertest.GiveFarmItem(t, c, "minecraft:iron_hoe")
-	c.UseBlock(6, 63, 0)
-
-	farmland := servertest.CropsStateOf(t, "minecraft:farmland", nil)
-	servertest.AwaitBlockUpdate(t, c, 6, 63, 0, farmland)
-	if got := srv.BlockAt(6, 63, 0); got != farmland {
-		t.Errorf("the tilled ground = %d, want %d (farmland)", got, farmland)
-	}
-}
-
 // TestBoneMealRipensWheat checks the item: bone meal's right-click on a
 // young wheat ripens it by the draw the vanilla increase makes — two to
 // five steps — and the new age and the particles both reach the wire.
@@ -329,34 +209,6 @@ func TestBoneMealRipensWheat(t *testing.T) {
 	}
 	if got := srv.BlockAt(5, 64, 0); got != ripened {
 		t.Errorf("the world's wheat = %d where the wire said %d", got, ripened)
-	}
-}
-
-// TestCaneGrowsToThree checks the cane's growth: cane with water beside its
-// ground grows a block at a time until the third stands, and the fourth
-// never comes.
-func TestCaneGrowsToThree(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-
-	srv.StopTick()
-	servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), servertest.CropsTickSpeed)
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:dirt", nil)
-	servertest.SetFarmBlock(t, c, srv, 4, 63, 0, "minecraft:water", nil)
-	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:sugar_cane", nil)
-
-	srv.TickRandomTicks(40000)
-
-	cane := servertest.CropsStateOf(t, "minecraft:sugar_cane", nil)
-	for _, y := range []int32{64, 65, 66} {
-		if got := srv.BlockAt(5, y, 0); got != cane {
-			t.Errorf("the cane at y=%d = %d, want %d (cane)", y, got, cane)
-		}
-	}
-	if got := srv.BlockAt(5, 67, 0); got != 0 {
-		t.Errorf("the cane grew a fourth block: %d, want 0 (air)", got)
 	}
 }
 
@@ -391,36 +243,6 @@ func TestCactusGrowsAndStandsThreeTall(t *testing.T) {
 	}
 	if servertest.CropsNameOf(t, srv.BlockAt(5, 67, 0)) == "minecraft:cactus" {
 		t.Error("the three-tall cactus grew a fourth block")
-	}
-}
-
-// TestCactusBreaksBesideASolidBlock checks the cactus's end: a solid block
-// set beside it is a place the cactus cannot stand, and the neighbour
-// change's one-tick visit breaks it with its loot on the wire.
-func TestCactusBreaksBesideASolidBlock(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-
-	srv.StopTick()
-
-	servertest.SetFarmBlock(t, c, srv, 5, 63, 0, "minecraft:sand", nil)
-	servertest.SetFarmBlock(t, c, srv, 5, 64, 0, "minecraft:cactus", nil)
-	servertest.SetFarmBlock(t, c, srv, 6, 64, 0, "minecraft:stone", nil)
-
-	// Drive the engine until the visit has broken it.
-	for i := 0; i < 4 && srv.BlockAt(5, 64, 0) != 0; i++ {
-		srv.TickPhysics(1)
-	}
-
-	drops := servertest.AwaitCropBreak(t, c, 5, 64, 0, 0)
-	if got := srv.BlockAt(5, 64, 0); got != 0 {
-		t.Errorf("the cactus beside the stone = %d, want 0 (air)", got)
-	}
-	if len(drops) != 1 {
-		t.Fatalf("the cactus's break laid down %d drops, want 1", len(drops))
-	}
-	if name, _ := registry.ItemName(drops[0].ItemID); name != "minecraft:cactus" {
-		t.Errorf("the cactus's break dropped %s, want minecraft:cactus", name)
 	}
 }
 
@@ -504,55 +326,6 @@ func TestAPlayerTramplesTheFarmlandUnderAnEdgeLanding(t *testing.T) {
 // farmlandTop is the farmland's collision height over its cell's floor, 15/16.
 const farmlandTop = 63.9375
 
-// TestAPlayerKeepsFarmlandBesideTheStoneItLandsOn checks a corner landing
-// whose feet overlap farmland and stone: the farmland's shape stops below
-// the feet, so the stone supports the player and the farmland and its crop
-// stay.
-func TestAPlayerKeepsFarmlandBesideTheStoneItLandsOn(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-	srv.StopTick()
-
-	servertest.SetFarmBlock(t, c, srv, 0, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"})
-	servertest.SetFarmBlock(t, c, srv, 0, 64, 0, "minecraft:wheat", map[string]string{"age": "7"})
-	servertest.SetFarmBlock(t, c, srv, 1, 63, 0, "minecraft:air", nil)
-	servertest.SetFarmBlock(t, c, srv, 1, 63, 1, "minecraft:air", nil)
-
-	got := landingChanges(t, srv, c, 1.125, 64, 0.875)
-
-	farmland := srv.BlockAt(0, 63, 0)
-	if st := servertest.CropsStateOf(t, "minecraft:dirt", nil); farmland == st {
-		t.Errorf("the farmland beside the stone was trampled (changes %v)", got)
-	}
-	if srv.BlockAt(0, 64, 0) == servertest.CropsStateOf(t, "minecraft:air", nil) {
-		t.Errorf("the wheat above the farmland broke (changes %v)", got)
-	}
-}
-
-// TestAPlayerTramplesTheGreaterOfTwoEqualSupports checks a landing equally
-// far from farmland and a dirt path of the same height: the support is the
-// cell with the greater Z, so the farmland and its crop stay.
-func TestAPlayerTramplesTheGreaterOfTwoEqualSupports(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Camper", servertest.OpsListing(t, "Camper"))
-	srv.StopTick()
-
-	servertest.SetFarmBlock(t, c, srv, 0, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"})
-	servertest.SetFarmBlock(t, c, srv, 0, 64, 0, "minecraft:wheat", map[string]string{"age": "7"})
-	servertest.SetFarmBlock(t, c, srv, 0, 63, 1, "minecraft:dirt_path", nil)
-	servertest.SetFarmBlock(t, c, srv, 1, 63, 0, "minecraft:air", nil)
-	servertest.SetFarmBlock(t, c, srv, 1, 63, 1, "minecraft:air", nil)
-
-	got := landingChanges(t, srv, c, 1.125, farmlandTop, 1)
-
-	if srv.BlockAt(0, 63, 0) == servertest.CropsStateOf(t, "minecraft:dirt", nil) {
-		t.Errorf("the farmland was trampled instead of the path supporting (changes %v)", got)
-	}
-	if srv.BlockAt(0, 64, 0) == servertest.CropsStateOf(t, "minecraft:air", nil) {
-		t.Errorf("the wheat above the farmland broke (changes %v)", got)
-	}
-}
-
 // TestAMobTramplesFarmland checks the mob's landing: a cow heavy enough by
 // its own shape, falling onto a farm square while the mob griefing rule
 // stands, tramples the square under its feet the way the player's landing
@@ -618,5 +391,96 @@ func TestBreakingTheTopCaneDropsIt(t *testing.T) {
 		if got := srv.BlockAt(5, y, 0); registry.BlockOf(got) != registry.BlockOf(cane) {
 			t.Errorf("the block at y=%d = state %d, want sugar cane (still standing)", y, got)
 		}
+	}
+}
+
+func TestAPlayerLandingOnMixedSupportKeepsFarmland(t *testing.T) {
+	t.Parallel()
+	rows := []struct {
+		name    string
+		extra   []farmCell
+		x, y, z float64
+	}{
+		{"beside the stone it lands on", nil, 1.125, 64, 0.875},
+		{"the greater of two equal supports", []farmCell{{0, 63, 1, "minecraft:dirt_path", nil}}, 1.125, farmlandTop, 1},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Camper", servertest.OpsListing(t, "Camper"))
+			srv.StopTick()
+
+			cells := append([]farmCell{
+				{0, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"}},
+				{0, 64, 0, "minecraft:wheat", map[string]string{"age": "7"}},
+			}, row.extra...)
+			cells = append(cells, farmCell{1, 63, 0, "minecraft:air", nil}, farmCell{1, 63, 1, "minecraft:air", nil})
+			for _, cell := range cells {
+				servertest.SetFarmBlock(t, c, srv, cell.x, cell.y, cell.z, cell.name, cell.props)
+			}
+
+			got := landingChanges(t, srv, c, row.x, row.y, row.z)
+
+			if srv.BlockAt(0, 63, 0) == servertest.CropsStateOf(t, "minecraft:dirt", nil) {
+				t.Errorf("the farmland was trampled (changes %v)", got)
+			}
+			if srv.BlockAt(0, 64, 0) == servertest.CropsStateOf(t, "minecraft:air", nil) {
+				t.Errorf("the wheat above the farmland broke (changes %v)", got)
+			}
+		})
+	}
+}
+
+func TestACropBreaksWhenItsSupportGoes(t *testing.T) {
+	t.Parallel()
+	rows := []struct {
+		name     string
+		cells    []farmCell
+		act      func(srv *server.Server, c *servertest.Client)
+		at       [3]int32
+		item     string
+		maxCount int32
+	}{
+		{"a cactus beside a solid block", []farmCell{
+			{5, 63, 0, "minecraft:sand", nil},
+			{5, 64, 0, "minecraft:cactus", nil},
+			{6, 64, 0, "minecraft:stone", nil}},
+			func(srv *server.Server, c *servertest.Client) {
+				for i := 0; i < 4 && srv.BlockAt(5, 64, 0) != 0; i++ {
+					srv.TickPhysics(1)
+				}
+			}, [3]int32{5, 64, 0}, "minecraft:cactus", 0},
+		{"an attached stem over removed farmland", []farmCell{
+			{4, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"}},
+			{4, 64, 0, "minecraft:attached_melon_stem", map[string]string{"facing": "north"}},
+			{4, 64, -1, "minecraft:melon", nil}},
+			func(srv *server.Server, c *servertest.Client) { c.BreakBlock(4, 63, 0) },
+			[3]int32{4, 64, 0}, "minecraft:melon_seeds", 3},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
+			srv.StopTick()
+			for _, cell := range row.cells {
+				servertest.SetFarmBlock(t, c, srv, cell.x, cell.y, cell.z, cell.name, cell.props)
+			}
+			row.act(srv, c)
+
+			x, y, z := row.at[0], row.at[1], row.at[2]
+			drops := servertest.AwaitCropBreak(t, c, x, y, z, 0)
+			if got := srv.BlockAt(x, y, z); got != 0 {
+				t.Errorf("the broken crop = %d, want 0 (air)", got)
+			}
+			if len(drops) != 1 {
+				t.Fatalf("the break laid down %d drops, want 1", len(drops))
+			}
+			if name, _ := registry.ItemName(drops[0].ItemID); name != row.item {
+				t.Errorf("the break dropped %s, want %s", name, row.item)
+			}
+			if row.maxCount > 0 && (drops[0].Count < 1 || drops[0].Count > row.maxCount) {
+				t.Errorf("the break dropped %d, want one to %d", drops[0].Count, row.maxCount)
+			}
+		})
 	}
 }

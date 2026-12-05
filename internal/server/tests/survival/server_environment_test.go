@@ -69,60 +69,6 @@ func expectEnvSound(srv *server.Server, t *testing.T, c *servertest.Client, soun
 	t.Fatalf("no %s sound arrived", sound)
 }
 
-// TestLavaBurns checks the lava's own bite: four half-hearts the moment a
-// body stands in it, again ten ticks later, and the burning it leaves
-// showing in the metadata for everyone to see.
-func TestLavaBurns(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.EnvironmentConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-	tick := servertest.StopTicking(t, srv)
-	c := connect()
-	entityID := c.JoinAs("Singed")
-	// The fed body's own regeneration would heal between the bites and
-	// blur the rhythm, the way it would in vanilla; a bar below the
-	// regeneration line keeps the bites alone.
-	srv.SetFood("Singed", 17)
-
-	// A lava source where the player is about to stand, their own cell the
-	// body the vanilla scan asks after.
-	lava := servertest.BlockState(t, "minecraft:lava")
-	if !srv.SetBlock(0, 64, 20, lava) {
-		t.Fatal("the lava's chunk was not loaded")
-	}
-	c.MoveToGround(0.5, 64, 20.5, true)
-	c.Settle()
-
-	// The first tick in the lava: four half-hearts gone, the event naming
-	// the lava and nobody behind it, and the flame showing.
-	tick(1)
-	got := c.ExpectHealth()
-	if want := float32(16.0); got.Health != want {
-		t.Errorf("after one tick in lava: health=%v, want %v", got.Health, want)
-	}
-	c.ExpectDamageEvent(entityID, "minecraft:lava", 0)
-	// The fizz vanilla's lavaHurt plays for a bite that lands.
-	expectEnvSound(srv, t, c, "minecraft:entity.generic.burn")
-	metadata := c.ExpectMetadata()
-	if metadata.EntityID != entityID || metadata.Flags&protocol.EntityFlagOnFire == 0 {
-		t.Errorf("metadata after a tick in lava = %+v, want the on-fire bit set for the player's own body", metadata)
-	}
-
-	// Nine more ticks: nothing, the window the first bite armed still
-	// standing. The tenth bites again.
-	tick(9)
-	if n := servertest.DrainDamage(c); n != 0 {
-		t.Errorf("%d damage events arrived inside the invulnerability window, want none", n)
-	}
-	tick(1)
-	got = c.ExpectHealth()
-	if want := float32(12.0); got.Health != want {
-		t.Errorf("after the second lava bite: health=%v, want %v", got.Health, want)
-	}
-	c.ExpectDamageEvent(entityID, "minecraft:lava", 0)
-}
-
 // TestFireBurnsAndOutlivesItsBlock checks the fire block's bite and the
 // burn that outlives it: standing in fire bites through the same
 // invulnerability window the lava paces itself by, once every ten ticks
@@ -386,47 +332,6 @@ func TestDrowningRecover(t *testing.T) {
 	}
 }
 
-// TestCactusPricks checks the cactus: one half-heart for standing against
-// it, on the ten-tick rhythm every bite shares.
-func TestCactusPricks(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.EnvironmentConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-	tick := servertest.StopTicking(t, srv)
-	c := connect()
-	entityID := c.JoinAs("Pricked")
-	// The fed body's own regeneration would heal between the bites and
-	// blur the rhythm, the way it would in vanilla; a bar below the
-	// regeneration line keeps the bites alone.
-	srv.SetFood("Pricked", 17)
-
-	cactus := servertest.BlockState(t, "minecraft:cactus")
-	if !srv.SetBlock(10, 64, 50, cactus) {
-		t.Fatal("the cactus's chunk was not loaded")
-	}
-	// Standing so the body's own box reaches into the cactus's cell, the
-	// way a body pressed against one does.
-	c.MoveToGround(10.5, 64, 50.7, true)
-	c.Settle()
-
-	tick(1)
-	got := c.ExpectHealth()
-	if want := float32(19.0); got.Health != want {
-		t.Errorf("after one tick against the cactus: health=%v, want %v", got.Health, want)
-	}
-	c.ExpectDamageEvent(entityID, "minecraft:cactus", 0)
-	tick(9)
-	if n := servertest.DrainDamage(c); n != 0 {
-		t.Errorf("%d damage events arrived inside the invulnerability window, want none", n)
-	}
-	tick(1)
-	if got := c.ExpectHealth(); got.Health != 18 {
-		t.Errorf("after the second cactus bite: health=%v, want 18", got.Health)
-	}
-	c.ExpectDamageEvent(entityID, "minecraft:cactus", 0)
-}
-
 // TestAWitherRoseWithersAStandingBody checks the wither rose: a body standing
 // in the flower is planted the wither's full forty ticks at amplifier 0 on the
 // tick it steps in, and that wither bites a tick later, on the rhythm it keeps
@@ -477,67 +382,6 @@ func TestAWitherRoseWithersAStandingBody(t *testing.T) {
 	}
 	if health != 19 {
 		t.Errorf("after the wither's first bite: health=%v, want 19", health)
-	}
-}
-
-// TestSuffocationCrushes checks the wall: a body buried in the stone — the
-// cells its feet and its eyes stand in both filled — crushes for one bite
-// every half second, and taking the stone over its eyes away stops it. The
-// body is buried rather than only head-blocked on purpose: a body whose
-// feet cell stays air fits the crawl's half-block shape where it stands,
-// and the pose the vanilla server draws it in then ducks its eyes out of
-// the stone — one last bite and the crush is over, which the swimmer test
-// below pins. Only a body the crawl cannot fit keeps the standing shape
-// and keeps the stone in its eyes.
-func TestSuffocationCrushes(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.EnvironmentConfig()
-
-	srv, connect := servertest.Start(t, cfg)
-	tick := servertest.StopTicking(t, srv)
-	c := connect()
-	entityID := c.JoinAs("Buried")
-	// The fed body's own regeneration would heal between the bites and
-	// blur the rhythm, the way it would in vanilla; a bar below the
-	// regeneration line keeps the bites alone.
-	srv.SetFood("Buried", 17)
-
-	stone := servertest.BlockState(t, "minecraft:stone")
-	if !srv.SetBlock(10, 64, 60, stone) {
-		t.Fatal("the wall's chunk was not loaded")
-	}
-	if !srv.SetBlock(10, 65, 60, stone) {
-		t.Fatal("the wall's chunk was not loaded")
-	}
-	c.MoveToGround(10.5, 64, 60.5, true)
-	c.Settle()
-
-	tick(1)
-	got := c.ExpectHealth()
-	if want := float32(19.0); got.Health != want {
-		t.Errorf("after one tick in the wall: health=%v, want %v", got.Health, want)
-	}
-	c.ExpectDamageEvent(entityID, "minecraft:in_wall", 0)
-	tick(9)
-	if n := servertest.DrainDamage(c); n != 0 {
-		t.Errorf("%d damage events arrived inside the invulnerability window, want none", n)
-	}
-	tick(1)
-	if got := c.ExpectHealth(); got.Health != 18 {
-		t.Errorf("after the second crush: health=%v, want 18", got.Health)
-	}
-	c.ExpectDamageEvent(entityID, "minecraft:in_wall", 0)
-
-	// The stone over the eyes gone, the crush stops: the body's feet stay
-	// in the stone, so the pose stays standing and the eyes stay where the
-	// stone was — which is now air.
-	if !srv.SetBlock(10, 65, 60, 0) {
-		t.Fatal("the wall's chunk was not loaded")
-	}
-	c.Settle()
-	tick(20)
-	if n := servertest.DrainDamage(c); n != 0 {
-		t.Errorf("%d damage events arrived with the wall gone, want none", n)
 	}
 }
 
@@ -644,5 +488,83 @@ func TestCreativeIsUntouchedByTheEnvironment(t *testing.T) {
 	})
 	if hurt != 0 {
 		t.Errorf("%d damage events arrived for a creative player under water, want none", hurt)
+	}
+}
+
+type bite struct{ x, y, z int32 }
+
+func TestAnEnvironmentBlockBitesOnTheTenTickRhythm(t *testing.T) {
+	t.Parallel()
+	rows := []struct {
+		name        string
+		blocks      []bite
+		block       string
+		standX      float64
+		z           float64
+		damageType  string
+		first, next float32
+		afterFirst  func(t *testing.T, srv *server.Server, c *servertest.Client, entityID int32)
+		afterBites  func(t *testing.T, srv *server.Server, c *servertest.Client, tick func(int))
+	}{
+		{"lava", []bite{{0, 64, 20}}, "minecraft:lava", 0.5, 20.5, "minecraft:lava", 16, 12,
+			func(t *testing.T, srv *server.Server, c *servertest.Client, entityID int32) {
+				expectEnvSound(srv, t, c, "minecraft:entity.generic.burn")
+				metadata := c.ExpectMetadata()
+				if metadata.EntityID != entityID || metadata.Flags&protocol.EntityFlagOnFire == 0 {
+					t.Errorf("metadata after a tick in lava = %+v, want the on-fire bit set for the player's own body", metadata)
+				}
+			}, nil},
+		{"cactus", []bite{{10, 64, 50}}, "minecraft:cactus", 10.5, 50.7, "minecraft:cactus", 19, 18, nil, nil},
+		{"suffocation", []bite{{10, 64, 60}, {10, 65, 60}}, "minecraft:stone", 10.5, 60.5, "minecraft:in_wall", 19, 18, nil,
+			func(t *testing.T, srv *server.Server, c *servertest.Client, tick func(int)) {
+				if !srv.SetBlock(10, 65, 60, 0) {
+					t.Fatal("the wall's chunk was not loaded")
+				}
+				c.Settle()
+				tick(20)
+				if n := servertest.DrainDamage(c); n != 0 {
+					t.Errorf("%d damage events arrived with the wall gone, want none", n)
+				}
+			}},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			srv, connect := servertest.Start(t, servertest.EnvironmentConfig())
+			tick := servertest.StopTicking(t, srv)
+			c := connect()
+			entityID := c.JoinAs("Singed")
+			srv.SetFood("Singed", 17)
+
+			state := servertest.BlockState(t, row.block)
+			for _, at := range row.blocks {
+				if !srv.SetBlock(at.x, at.y, at.z, state) {
+					t.Fatal("the block's chunk was not loaded")
+				}
+			}
+			c.MoveToGround(row.standX, 64, row.z, true)
+			c.Settle()
+
+			tick(1)
+			if got := c.ExpectHealth(); got.Health != row.first {
+				t.Errorf("after one tick: health=%v, want %v", got.Health, row.first)
+			}
+			c.ExpectDamageEvent(entityID, row.damageType, 0)
+			if row.afterFirst != nil {
+				row.afterFirst(t, srv, c, entityID)
+			}
+			tick(9)
+			if n := servertest.DrainDamage(c); n != 0 {
+				t.Errorf("%d damage events arrived inside the invulnerability window, want none", n)
+			}
+			tick(1)
+			if got := c.ExpectHealth(); got.Health != row.next {
+				t.Errorf("after the second bite: health=%v, want %v", got.Health, row.next)
+			}
+			c.ExpectDamageEvent(entityID, row.damageType, 0)
+			if row.afterBites != nil {
+				row.afterBites(t, srv, c, tick)
+			}
+		})
 	}
 }

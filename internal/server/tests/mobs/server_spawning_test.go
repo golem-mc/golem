@@ -4,6 +4,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/config"
@@ -75,65 +76,87 @@ func TestMonstersDoNotSpawnOutsideTheWorldBorder(t *testing.T) {
 	}
 }
 
-// TestZombiesSpawnAtNight runs the spawn pass through a midnight and expects
-// the flat world's dark surface to grow monsters: the biome's list names
-// zombie, spider, skeleton and creeper, the hour's darkness lets the surface
-// through the light check, and the ground under the open sky holds them.
-// Every monster the passes stood up is one the plains list names,
-// standing on the surface, further from the player than the twenty-four
-// blocks the distance rule keeps clear and inside the hundred and
-// twenty-eight a monster may be spawned at. A jockey's finalize stands its
-// own bodies up too — the spider's skeleton rider aloft, the baby zombie's
-// jockey hen on the ground — and the assertion follows them alongside.
-func TestZombiesSpawnAtNight(t *testing.T) {
+func TestSpawnPassesStandMobsOnTheSurface(t *testing.T) {
 	t.Parallel()
-	srv, _ := zombieTests(t, servertest.SpawningTestConfig())
-	srv.SetDayTime(midnight)
-
-	for seed := int64(1); seed <= spawnPasses; seed++ {
-		srv.SpawnPass(seed)
-	}
-	mobs := srv.Mobs()
-	if len(mobs) == 0 {
-		t.Fatal("no monster spawned in a midnight's worth of passes")
-	}
-	spawnable := map[string]bool{
-		"minecraft:zombie":   true,
-		"minecraft:spider":   true,
-		"minecraft:creeper":  true,
-		"minecraft:skeleton": true,
-		// The plains list's weight-10 enderman.
-		"minecraft:enderman": true,
-		// The plains list's weight-5 zombie villager.
-		"minecraft:zombie_villager": true,
-		// The plains list's weight-5 witch.
-		"minecraft:witch": true,
-		// The plains list's weight-5 zombie horse.
-		"minecraft:zombie_horse": true,
-		// The hen a baby zombie's finalize stood beneath it as a jockey.
-		"minecraft:chicken": true,
-	}
-	const px, py, pz = 0.5, 64.0, 0.5
-	for _, m := range mobs {
-		if !spawnable[m.Kind] {
-			t.Errorf("a pass grew a %s, want one of the monsters the server simulates", m.Kind)
-		}
-		if m.Vehicle != 0 {
-			// A jockey rider rides where its vehicle's back holds it,
-			// aloft off the surface the spawn put them on.
-			continue
-		}
-		if m.Y != 64 {
-			t.Errorf("a zombie stands at y=%v, want the flat surface's 64", m.Y)
-		}
+	const px, pz = 0.5, 0.5
+	distSq := func(m server.TestMob) float64 {
 		dx, dz := m.X-px, m.Z-pz
-		distSq := dx*dx + dz*dz
-		if distSq <= 576 {
-			t.Errorf("a zombie stands %.2f blocks from the player, inside the 24 the spawn rule keeps clear", math.Sqrt(distSq))
-		}
-		if distSq > 128*128 {
-			t.Errorf("a zombie stands %.2f blocks from the player, outside the 128 a spawn may be at", math.Sqrt(distSq))
-		}
+		return dx*dx + dz*dz
+	}
+	tests := []struct {
+		name      string
+		start     func(t *testing.T) *server.Server
+		pass      func(srv *server.Server, seed int64)
+		passes    int64
+		spawnable []string
+		check     func(t *testing.T, srv *server.Server, m server.TestMob)
+	}{
+		{
+			"creatures on grass",
+			func(t *testing.T) *server.Server { srv, _ := creatureTest(t); return srv },
+			(*server.Server).SpawnCreaturePass,
+			creaturePasses,
+			[]string{"minecraft:cow", "minecraft:pig", "minecraft:sheep", "minecraft:chicken", "minecraft:horse", "minecraft:donkey"},
+			func(t *testing.T, srv *server.Server, m server.TestMob) {
+				if m.Y != 64 {
+					t.Errorf("a %s stands at y=%v, want the flat surface's 64", m.Kind, m.Y)
+				}
+				if d := distSq(m); d <= 576 {
+					t.Errorf("a %s stands %.2f blocks from the player, inside the 24 the spawn rule keeps clear", m.Kind, math.Sqrt(d))
+				}
+				if name := srv.BlockNameAt(int32(math.Floor(m.X)), 63, int32(math.Floor(m.Z))); name != "minecraft:grass_block" {
+					t.Errorf("a %s stands on %s, want the grass block the animal rule asks for", m.Kind, name)
+				}
+			},
+		},
+		{
+			"zombies at night",
+			func(t *testing.T) *server.Server {
+				srv, _ := zombieTests(t, servertest.SpawningTestConfig())
+				srv.SetDayTime(midnight)
+				return srv
+			},
+			(*server.Server).SpawnPass,
+			spawnPasses,
+			[]string{
+				"minecraft:zombie", "minecraft:spider", "minecraft:creeper", "minecraft:skeleton", "minecraft:enderman",
+				"minecraft:zombie_villager", "minecraft:witch", "minecraft:zombie_horse", "minecraft:chicken",
+			},
+			func(t *testing.T, srv *server.Server, m server.TestMob) {
+				if m.Vehicle != 0 {
+					return
+				}
+				if m.Y != 64 {
+					t.Errorf("a zombie stands at y=%v, want the flat surface's 64", m.Y)
+				}
+				d := distSq(m)
+				if d <= 576 {
+					t.Errorf("a zombie stands %.2f blocks from the player, inside the 24 the spawn rule keeps clear", math.Sqrt(d))
+				}
+				if d > 128*128 {
+					t.Errorf("a zombie stands %.2f blocks from the player, outside the 128 a spawn may be at", math.Sqrt(d))
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv := tt.start(t)
+			for seed := int64(1); seed <= tt.passes; seed++ {
+				tt.pass(srv, seed)
+			}
+			mobs := srv.Mobs()
+			if len(mobs) == 0 {
+				t.Fatal("no mob spawned in the passes")
+			}
+			for _, m := range mobs {
+				if !slices.Contains(tt.spawnable, m.Kind) {
+					t.Errorf("a pass grew a %s, want one of the mobs the server simulates", m.Kind)
+				}
+				tt.check(t, srv, m)
+			}
+		})
 	}
 }
 
@@ -506,49 +529,6 @@ func layGrass(t *testing.T, srv *server.Server, x0, x1, z0, z1 int32) {
 	for x := x0; x <= x1; x++ {
 		for z := z0; z <= z1; z++ {
 			srv.SetBlock(x, 63, z, grass)
-		}
-	}
-}
-
-// TestCreaturesSpawnOnGrass runs the creature pass through a noon on the
-// four-hundredth tick and expects the grassland to grow animals: every mob
-// the passes stood up is one of the farmyard kinds the plains list names
-// and this server simulates, standing on the surface's grass, further from
-// the player than the twenty-four blocks the distance rule keeps clear.
-func TestCreaturesSpawnOnGrass(t *testing.T) {
-	t.Parallel()
-	srv, _ := creatureTest(t)
-
-	for seed := int64(1); seed <= creaturePasses; seed++ {
-		srv.SpawnCreaturePass(seed)
-	}
-	mobs := srv.Mobs()
-	if len(mobs) == 0 {
-		t.Fatal("no creature spawned in a noon's worth of passes")
-	}
-	spawnable := map[string]bool{
-		"minecraft:cow":     true,
-		"minecraft:pig":     true,
-		"minecraft:sheep":   true,
-		"minecraft:chicken": true,
-		"minecraft:horse":   true,
-		"minecraft:donkey":  true,
-	}
-	const px, py, pz = 0.5, 64.0, 0.5
-	for _, m := range mobs {
-		if !spawnable[m.Kind] {
-			t.Errorf("the pass grew a %s, want one of the creatures the server simulates", m.Kind)
-		}
-		if m.Y != 64 {
-			t.Errorf("a %s stands at y=%v, want the flat surface's 64", m.Kind, m.Y)
-		}
-		dx, dz := m.X-px, m.Z-pz
-		distSq := dx*dx + dz*dz
-		if distSq <= 576 {
-			t.Errorf("a %s stands %.2f blocks from the player, inside the 24 the spawn rule keeps clear", m.Kind, math.Sqrt(distSq))
-		}
-		if name := srv.BlockNameAt(int32(math.Floor(m.X)), 63, int32(math.Floor(m.Z))); name != "minecraft:grass_block" {
-			t.Errorf("a %s stands on %s, want the grass block the animal rule asks for", m.Kind, name)
 		}
 	}
 }

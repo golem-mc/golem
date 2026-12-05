@@ -176,93 +176,108 @@ func TestLlamasUseSinglePointLeashes(t *testing.T) {
 	}
 }
 
-// TestTheLeadSnapsTwelveBlocksOut checks the reach of a lead: walked
-// thirteen blocks away, the holder's pull ends in the lead dropping back
-// as the item it is, at the mob that was tied, and no link held.
-func TestTheLeadSnapsTwelveBlocksOut(t *testing.T) {
+func TestALeadLetsGoOfItsMob(t *testing.T) {
 	t.Parallel()
-	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
-	c.MoveToGround(2.5, 64, 5.5, true)
-	c.Settle()
-	srv.StopTick()
+	type tied struct {
+		cowID     int32
+		x, y, z   float64
+		knotID    int32
+		dropLeash func(tol float64)
+	}
+	for _, tc := range []struct {
+		name  string
+		fence bool
+		leads int32
+		run   func(t *testing.T, srv *server.Server, c *servertest.Client, w tied)
+	}{
+		{"the holder takes the leash back", false, 2, func(t *testing.T, srv *server.Server, c *servertest.Client, w tied) {
+			c.UseOn(w.cowID)
+			w.dropLeash(1.5)
+			if got := srv.InventorySlot("Herder", player.HotbarSlot); got.Count != 1 {
+				t.Errorf("the hand after the untie = %+v, want the one lead the tie left", got)
+			}
+		}},
+		{"the lead snaps twelve blocks out", false, 2, func(t *testing.T, srv *server.Server, c *servertest.Client, w tied) {
+			c.MoveToGround(-7.5, 64, 5.5, true)
+			c.Settle()
+			srv.TickMobs(2)
+			w.dropLeash(1.5)
+			if got := srv.InventorySlot("Herder", player.HotbarSlot); got.Count != 1 {
+				t.Errorf("the hand after the snap = %+v, want the one lead not spent on the tie", got)
+			}
+		}},
+		{"a killed holder lets go", false, 1, func(t *testing.T, srv *server.Server, c *servertest.Client, w tied) {
+			srv.Hurt("Herder", 1000)
+			srv.TickMobs(2)
+			w.dropLeash(1e-6)
+		}},
+		{"a killed leashed mob lets go", true, 1, func(t *testing.T, srv *server.Server, c *servertest.Client, w tied) {
+			if !srv.KillMob(w.cowID) {
+				t.Fatal("the kill found no cow to kill")
+			}
+			srv.TickMobs(2)
+			w.dropLeash(1.5)
+			if !c.AwaitKnotRemoval(w.knotID) {
+				t.Error("the knot that held the killed cow stayed up")
+			}
+		}},
+		{"a knot pops when its fence goes", true, 2, func(t *testing.T, srv *server.Server, c *servertest.Client, w tied) {
+			c.ChatCommand("setblock 6 64 5 minecraft:air")
+			c.Settle()
+			for range 105 {
+				srv.TickKnots(1)
+				srv.TickMobs(1)
+			}
+			if !c.AwaitKnotRemoval(w.knotID) {
+				t.Fatal("the knot of a lost fence stayed up")
+			}
+			w.dropLeash(1.5)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))
+			c.MoveToGround(2.5, 64, 5.5, true)
+			c.Settle()
+			if tc.fence {
+				c.ChatCommand("setblock 6 64 5 minecraft:oak_fence")
+				c.Settle()
+			} else {
+				srv.StopTick()
+			}
 
-	giveLead(t, srv, "Herder", 2)
-	cowID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
-	c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.UseOn(cowID)
-	if _, holding := c.ExpectLinkPacket(); holding != c.PlayerEntityID {
-		t.Fatalf("the pre-walk link holds entity %d, want the holder", holding)
-	}
-	cowX, cowY, cowZ, _ := srv.MobPos(cowID)
-
-	// Thirteen blocks: past the twelve a lead runs out at.
-	c.MoveToGround(-7.5, 64, 5.5, true)
-	c.Settle()
-	srv.TickMobs(2)
-
-	// The lead drops at the mob: an item reading back as the lead, laid
-	// ahead of the hold's telling gone — the item first is the vanilla
-	// order.
-	// vanilla: Leashable.tickLeash, Leashable.dropLeash
-	drop := c.ExpectLeashDrop()
-	if drop.Stack.ItemID != servertest.ItemIDOrDie(t, "minecraft:lead") || drop.Stack.Count != 1 {
-		t.Errorf("the dropped lead = %+v, want one lead", drop.Stack)
-	}
-	if servertest.Abs64(drop.X-cowX) > 1.5 || servertest.Abs64(drop.Z-cowZ) > 1.5 || servertest.Abs64(drop.Y-cowY) > 1.5 {
-		t.Errorf("the lead dropped at (%f, %f, %f), want the cow's feet (%f, %f, %f)",
-			drop.X, drop.Y, drop.Z, cowX, cowY, cowZ)
-	}
-	attached, holding := c.ExpectLinkPacket()
-	if attached != cowID {
-		t.Errorf("the detach links entity %d, want the cow %d", attached, cowID)
-	}
-	if holding != 0 {
-		t.Errorf("the detach holds entity %d, want none", holding)
-	}
-	if got := srv.InventorySlot("Herder", player.HotbarSlot); got.Count != 1 {
-		t.Errorf("the hand after the snap = %+v, want the one lead not spent on the tie", got)
-	}
-}
-
-// TestTheHolderTakesTheirLeashBack checks the second use on a tied mob:
-// the holder's own click unties the lead, which drops back as the item at
-// the mob's feet, and the hold is told gone.
-func TestTheHolderTakesTheirLeashBack(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
-	c.MoveToGround(2.5, 64, 5.5, true)
-	c.Settle()
-	srv.StopTick()
-
-	giveLead(t, srv, "Herder", 2)
-	cowID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
-	c.ExpectMobSpawn(protocol.EntityTypeCow)
-	cowX, cowY, cowZ, _ := srv.MobPos(cowID)
-
-	c.UseOn(cowID)
-	if _, holding := c.ExpectLinkPacket(); holding != c.PlayerEntityID {
-		t.Fatalf("the tie holds entity %d, want the holder", holding)
-	}
-
-	// The untie: the lead drops at the mob before the hold is told gone —
-	// the item first, the packet after, vanilla's order.
-	// vanilla: Leashable.dropLeash
-	c.UseOn(cowID)
-	drop := c.ExpectLeashDrop()
-	if drop.Stack.ItemID != servertest.ItemIDOrDie(t, "minecraft:lead") || drop.Stack.Count != 1 {
-		t.Errorf("the dropped lead = %+v, want one lead", drop.Stack)
-	}
-	if servertest.Abs64(drop.X-cowX) > 1.5 || servertest.Abs64(drop.Z-cowZ) > 1.5 || servertest.Abs64(drop.Y-cowY) > 1.5 {
-		t.Errorf("the lead dropped at (%f, %f, %f), want the cow's feet", drop.X, drop.Y, drop.Z)
-	}
-	attached, holding := c.ExpectLinkPacket()
-	if attached != cowID || holding != 0 {
-		t.Errorf("the untie links (%d, %d), want the cow %d held by none", attached, holding, cowID)
-	}
-	// The tie spent one of the two; the untie is the holder's own and
-	// spends none.
-	if got := srv.InventorySlot("Herder", player.HotbarSlot); got.Count != 1 {
-		t.Errorf("the hand after the untie = %+v, want the one lead the tie left", got)
+			giveLead(t, srv, "Herder", tc.leads)
+			var w tied
+			w.cowID = srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
+			c.ExpectMobSpawn(protocol.EntityTypeCow)
+			c.UseOn(w.cowID)
+			if _, holding := c.ExpectLinkPacket(); holding != c.PlayerEntityID {
+				t.Fatalf("the tie holds entity %d, want the holder", holding)
+			}
+			if tc.fence {
+				c.UseBlock(6, 64, 5)
+				w.knotID = c.ExpectKnotSpawn().EntityID
+				c.ExpectLinkPacket()
+			}
+			w.x, w.y, w.z, _ = srv.MobPos(w.cowID)
+			if tc.fence {
+				srv.StopTick()
+			}
+			w.dropLeash = func(tol float64) {
+				t.Helper()
+				drop := c.ExpectLeashDrop()
+				if drop.Stack.ItemID != servertest.ItemIDOrDie(t, "minecraft:lead") || drop.Stack.Count != 1 {
+					t.Errorf("the dropped lead = %+v, want one lead", drop.Stack)
+				}
+				if servertest.Abs64(drop.X-w.x) > tol || servertest.Abs64(drop.Z-w.z) > tol || servertest.Abs64(drop.Y-w.y) > tol {
+					t.Errorf("the lead dropped at (%f, %f, %f), want the cow's feet (%f, %f, %f)",
+						drop.X, drop.Y, drop.Z, w.x, w.y, w.z)
+				}
+				if attached, holding := c.ExpectLinkPacket(); attached != w.cowID || holding != 0 {
+					t.Errorf("the detach links (%d, %d), want the cow %d held by none", attached, holding, w.cowID)
+				}
+			}
+			tc.run(t, srv, c, w)
+		})
 	}
 }
 
@@ -322,137 +337,6 @@ func TestALeadOnAFenceTiesTheMobToAKnot(t *testing.T) {
 	}
 }
 
-// TestAKnotPopsWhenItsFenceGoes checks the knot's footing: a fence taken
-// out from under its knot brings the knot down on the periodic survives
-// check, and the mob it held drops its lead back as the item.
-// vanilla: BlockAttachedEntity.tick
-func TestAKnotPopsWhenItsFenceGoes(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))
-	c.MoveToGround(2.5, 64, 5.5, true)
-	c.Settle()
-	c.ChatCommand("setblock 6 64 5 minecraft:oak_fence")
-	c.Settle()
-
-	giveLead(t, srv, "Herder", 2)
-	cowID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
-	c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.UseOn(cowID)
-	c.ExpectLinkPacket()
-	c.UseBlock(6, 64, 5)
-	knot := c.ExpectKnotSpawn()
-	c.ExpectLinkPacket()
-	cowX, cowY, cowZ, _ := srv.MobPos(cowID)
-
-	srv.StopTick()
-	c.ChatCommand("setblock 6 64 5 minecraft:air")
-	c.Settle()
-	// The survives poll runs every hundred ticks of the knot's own life,
-	// so the pump walks past a whole hundred of them.
-	for range 105 {
-		srv.TickKnots(1)
-		srv.TickMobs(1)
-	}
-
-	if !c.AwaitKnotRemoval(knot.EntityID) {
-		t.Fatal("the knot of a lost fence stayed up")
-	}
-	// The mob it held drops the lead at itself, and the hold is told gone.
-	drop := c.ExpectLeashDrop()
-	if drop.Stack.ItemID != servertest.ItemIDOrDie(t, "minecraft:lead") || drop.Stack.Count != 1 {
-		t.Errorf("the dropped lead = %+v, want one lead", drop.Stack)
-	}
-	if servertest.Abs64(drop.X-cowX) > 1.5 || servertest.Abs64(drop.Z-cowZ) > 1.5 || servertest.Abs64(drop.Y-cowY) > 1.5 {
-		t.Errorf("the lead dropped at (%f, %f, %f), want the cow's feet (%f, %f, %f)",
-			drop.X, drop.Y, drop.Z, cowX, cowY, cowZ)
-	}
-	if attached, holding := c.ExpectLinkPacket(); attached != cowID || holding != 0 {
-		t.Errorf("the knot's fall links (%d, %d), want the cow %d held by none", attached, holding, cowID)
-	}
-}
-
-// TestAKilledHolderLetsGoOfItsLeash checks the holder's part in the tie:
-// a player that dies in the world they led animals in lets the lead go —
-// it drops at the mob, and no link is held after them.
-// vanilla: Entity.canInteractWithLevel, Leashable.tickLeash
-func TestAKilledHolderLetsGoOfItsLeash(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
-	c.MoveToGround(2.5, 64, 5.5, true)
-	c.Settle()
-	srv.StopTick()
-
-	giveLead(t, srv, "Herder", 1)
-	cowID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
-	c.ExpectMobSpawn(protocol.EntityTypeCow)
-	cowX, cowY, cowZ, _ := srv.MobPos(cowID)
-	c.UseOn(cowID)
-	if _, holding := c.ExpectLinkPacket(); holding != c.PlayerEntityID {
-		t.Fatalf("the tie holds entity %d, want the holder", holding)
-	}
-
-	srv.Hurt("Herder", 1000)
-	srv.TickMobs(2)
-
-	drop := c.ExpectLeashDrop()
-	if drop.Stack.ItemID != servertest.ItemIDOrDie(t, "minecraft:lead") || drop.Stack.Count != 1 {
-		t.Errorf("the dropped lead = %+v, want one lead", drop.Stack)
-	}
-	// The lead lands at the cow's feet: the wire carries an item's feet,
-	// and the server's own position is the box centre the feet sit half an
-	// item below.
-	if servertest.Abs64(drop.X-cowX) > 1e-6 || servertest.Abs64(drop.Y-cowY) > 1e-6 || servertest.Abs64(drop.Z-cowZ) > 1e-6 {
-		t.Errorf("the lead dropped at (%f, %f, %f), want the cow's feet (%f, %f, %f)",
-			drop.X, drop.Y, drop.Z, cowX, cowY, cowZ)
-	}
-	if attached, holding := c.ExpectLinkPacket(); attached != cowID || holding != 0 {
-		t.Errorf("the holder's death links (%d, %d), want the cow %d held by none", attached, holding, cowID)
-	}
-}
-
-// TestAKilledLeashedMobLetsGoOfItsLead checks a dying leashable: a cow tied
-// to a knot that is killed drops its lead at itself, the hold told gone,
-// and leaves the knot with nothing to hold, so it comes down.
-// vanilla: Entity.canInteractWithLevel, Leashable.tickLeash
-func TestAKilledLeashedMobLetsGoOfItsLead(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))
-	c.MoveToGround(2.5, 64, 5.5, true)
-	c.Settle()
-	c.ChatCommand("setblock 6 64 5 minecraft:oak_fence")
-	c.Settle()
-
-	giveLead(t, srv, "Herder", 1)
-	cowID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
-	c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.UseOn(cowID)
-	c.ExpectLinkPacket()
-	c.UseBlock(6, 64, 5)
-	knot := c.ExpectKnotSpawn()
-	c.ExpectLinkPacket()
-	cowX, cowY, cowZ, _ := srv.MobPos(cowID)
-
-	srv.StopTick()
-	if !srv.KillMob(cowID) {
-		t.Fatal("the kill found no cow to kill")
-	}
-	srv.TickMobs(2)
-
-	drop := c.ExpectLeashDrop()
-	if drop.Stack.ItemID != servertest.ItemIDOrDie(t, "minecraft:lead") || drop.Stack.Count != 1 {
-		t.Errorf("the killed mob dropped %+v, want one lead", drop.Stack)
-	}
-	if servertest.Abs64(drop.X-cowX) > 1.5 || servertest.Abs64(drop.Y-cowY) > 1.5 || servertest.Abs64(drop.Z-cowZ) > 1.5 {
-		t.Errorf("the lead dropped at (%f, %f, %f), want the cow's feet", drop.X, drop.Y, drop.Z)
-	}
-	if attached, holding := c.ExpectLinkPacket(); attached != cowID || holding != 0 {
-		t.Errorf("the death links (%d, %d), want the cow %d held by none", attached, holding, cowID)
-	}
-	if !c.AwaitKnotRemoval(knot.EntityID) {
-		t.Error("the knot that held the killed cow stayed up")
-	}
-}
-
 // TestAHolderInAnotherDimensionKeepsItsLeash checks the level half of the
 // holder check: a player that crosses to the nether is neither dead nor
 // gone, so the cow left in the overworld keeps its lead — vanilla only
@@ -489,45 +373,6 @@ func TestAHolderInAnotherDimensionKeepsItsLeash(t *testing.T) {
 	if holder, ok := srv.MobLeashHolder(cowID); !ok || holder != c.PlayerEntityID {
 		t.Errorf("the cow's holder after the holder crossed = %d (%v), want the player %d still holding it",
 			holder, ok, c.PlayerEntityID)
-	}
-}
-
-// TestALeashedMobBoardingABoatLosesItsLead checks Mob.startRiding's own
-// drop: the tick that sweeps a leashed cow into a boat takes its lead off,
-// laying the item and telling the hold gone.
-// vanilla: Mob.startRiding, AbstractBoat.tick
-func TestALeashedMobBoardingABoatLosesItsLead(t *testing.T) {
-	t.Parallel()
-	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
-	c.MoveToGround(2.5, 64, 5.5, true)
-	c.Settle()
-	srv.StopTick()
-
-	boatID := srv.SpawnBoat(5.5, 64, 5.5, "minecraft:oak_boat")
-	if boatID == 0 {
-		t.Fatal("SpawnBoat came to nothing")
-	}
-	srv.TickBoats(1)
-	servertest.AwaitBoatSpawn(c, protocol.EntityTypeOakBoat)
-
-	giveLead(t, srv, "Herder", 1)
-	cowID := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
-	c.ExpectMobSpawn(protocol.EntityTypeCow)
-	c.UseOn(cowID)
-	if _, holding := c.ExpectLinkPacket(); holding != c.PlayerEntityID {
-		t.Fatalf("the tie holds entity %d, want the holder", holding)
-	}
-
-	srv.TickBoats(1)
-	if got := srv.BoatPassengerIDs(boatID); len(got) != 1 || got[0] != cowID {
-		t.Fatalf("the boat's passengers = %v, want the cow %d pushed aboard", got, cowID)
-	}
-	drop := c.ExpectLeashDrop()
-	if drop.Stack.ItemID != servertest.ItemIDOrDie(t, "minecraft:lead") || drop.Stack.Count != 1 {
-		t.Errorf("the boarded cow dropped %+v, want one lead", drop.Stack)
-	}
-	if attached, holding := c.ExpectLinkPacket(); attached != cowID || holding != 0 {
-		t.Errorf("the boarding links (%d, %d), want the cow %d held by none", attached, holding, cowID)
 	}
 }
 

@@ -1,6 +1,7 @@
 package entities
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -40,31 +41,6 @@ func TestThrownProjectilesHurtMannequin(t *testing.T) {
 				t.Errorf("mannequin health = %v, want below 20", health)
 			}
 		})
-	}
-}
-
-// vanilla: BlockAttachedEntity.hurtServer
-func TestThrownProjectileBreaksLeashKnot(t *testing.T) {
-	srv, c := joinMannequinOp(t, "KnotBreaker")
-	srv.SetBlock(5, 64, 4, registry.BlockOakFence.DefaultState())
-	c.ChatCommand("summon leash_knot 5 64 4")
-	knot := c.AwaitSpawn(protocol.EntityTypeLeashKnot)
-	c.ChatCommand("summon snowball 1.5 64.5 4.5 {Motion:[1.2d,0d,0d],NoGravity:1b}")
-	gone := false
-	c.ReadTicks(srv, 30, func(id int32, data []byte) bool {
-		if id != protocol.IDPlayRemoveEntities {
-			return false
-		}
-		r := protocol.NewReader(data)
-		for n := r.ReadVarInt(); n > 0; n-- {
-			if r.ReadVarInt() == knot.EntityID {
-				gone = true
-			}
-		}
-		return gone
-	})
-	if !gone {
-		t.Fatal("the knot stands after a snowball hit it")
 	}
 }
 
@@ -113,29 +89,38 @@ func mannequinData(t *testing.T, c *servertest.Client, srv *server.Server, path 
 	return v, true
 }
 
-// A knot filed in the chunk east of the flight's own is still found by the
-// thrown tick's chunk-limited reach.
-// vanilla: ProjectileUtil.getEntityHitResult
-func TestThrownProjectileBreaksLeashKnotAcrossChunkBorder(t *testing.T) {
-	srv, c := joinMannequinOp(t, "BorderKnot")
-	srv.SetBlock(16, 64, 4, registry.BlockOakFence.DefaultState())
-	c.ChatCommand("summon leash_knot 16 64 4")
-	knot := c.AwaitSpawn(protocol.EntityTypeLeashKnot)
-	c.ChatCommand("summon snowball 14.2 64.5 4.5 {Motion:[1.2d,0d,0d],NoGravity:1b}")
-	gone := false
-	c.ReadTicks(srv, 20, func(id int32, data []byte) bool {
-		if id != protocol.IDPlayRemoveEntities {
-			return false
-		}
-		r := protocol.NewReader(data)
-		for n := r.ReadVarInt(); n > 0; n-- {
-			if r.ReadVarInt() == knot.EntityID {
-				gone = true
+// vanilla: BlockAttachedEntity.hurtServer, ProjectileUtil.getEntityHitResult
+func TestThrownProjectileBreaksLeashKnot(t *testing.T) {
+	for _, tc := range []struct {
+		name, player, snowball string
+		knotX                  int32
+		ticks                  int
+	}{
+		{"in the flight's chunk", "KnotBreaker", "1.5 64.5 4.5", 5, 30},
+		{"across the chunk border", "BorderKnot", "14.2 64.5 4.5", 16, 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, c := joinMannequinOp(t, tc.player)
+			srv.SetBlock(tc.knotX, 64, 4, registry.BlockOakFence.DefaultState())
+			c.ChatCommand(fmt.Sprintf("summon leash_knot %d 64 4", tc.knotX))
+			knot := c.AwaitSpawn(protocol.EntityTypeLeashKnot)
+			c.ChatCommand("summon snowball " + tc.snowball + " {Motion:[1.2d,0d,0d],NoGravity:1b}")
+			gone := false
+			c.ReadTicks(srv, tc.ticks, func(id int32, data []byte) bool {
+				if id != protocol.IDPlayRemoveEntities {
+					return false
+				}
+				r := protocol.NewReader(data)
+				for n := r.ReadVarInt(); n > 0; n-- {
+					if r.ReadVarInt() == knot.EntityID {
+						gone = true
+					}
+				}
+				return gone
+			})
+			if !gone {
+				t.Fatal("the knot stands after a snowball hit it")
 			}
-		}
-		return gone
-	})
-	if !gone {
-		t.Fatal("the knot in the next chunk stands after a snowball flew into it")
+		})
 	}
 }

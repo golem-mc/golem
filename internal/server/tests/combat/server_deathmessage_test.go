@@ -56,37 +56,6 @@ func expectFatalDeath(srv *server.Server, c *servertest.Client, victimID int32, 
 	}
 }
 
-// TestAPlayerKillNamesTheWeapon kills a player with a renamed diamond sword:
-// the message is the player's own with the ".item" form, naming the victim,
-// the killer and the sword.
-func TestAPlayerKillNamesTheWeapon(t *testing.T) {
-	t.Parallel()
-	srv, connect := servertest.Start(t, servertest.CombatTestConfig())
-	killer := connect()
-	killer.JoinAs("Killer")
-	killer.MoveToGround(0.5, 64, 0.5, true)
-
-	victim := connect()
-	victimID := victim.JoinAs("Victim")
-	victim.MoveToGround(0.5, 64, 0.5, true)
-	victim.Settle()
-
-	sword := servertest.ItemStack(t, "minecraft:diamond_sword", 1)
-	name := protocol.Text{Text: "Sharp Sword"}
-	sword.CustomName = &name
-	srv.GiveSlot("Killer", player.HotbarSlot, sword)
-	killer.Settle()
-	servertest.AwaitFullSwing(t, srv, "Killer")
-
-	srv.SetHealth("Victim", 1)
-	killer.Attack(victimID)
-
-	expectFatalDeath(srv, victim, victimID, protocol.Text{
-		Translate: "death.attack.player.item",
-		With:      []protocol.Text{servertest.PlayerDisplayComponent("Victim"), servertest.PlayerDisplayComponent("Killer"), rules.ItemText(sword, 1)},
-	})
-}
-
 // A zombie's fatal bite names it with its team formatting, UUID insertion
 // and show-entity hover.
 // vanilla: Entity.getDisplayName, DamageSource.getLocalizedDeathMessage
@@ -137,34 +106,53 @@ func TestAMobKillNamesTheMob(t *testing.T) {
 	}
 }
 
-// TestAnArrowKillNamesTheBow shoots a player with their own arrow while a
-// renamed bow sits in their hand: the message is the arrow's own with the
-// ".item" form, naming the victim, the archer and the bow.
-func TestAnArrowKillNamesTheBow(t *testing.T) {
+func TestAKillNamesTheWeaponInTheKillersHand(t *testing.T) {
 	t.Parallel()
-	srv, connect := servertest.Start(t, servertest.CombatTestConfig())
-	archer := connect()
-	archer.JoinAs("Archer")
-	archer.MoveToGround(20.5, 64, 20.5, true)
+	tests := []struct {
+		name   string
+		killer string
+		x, z   float64
+		item   string
+		label  string
+		key    string
+		strike func(t *testing.T, srv *server.Server, killer *servertest.Client, victimID int32)
+	}{
+		{"a sword blow", "Killer", 0.5, 0.5, "minecraft:diamond_sword", "Sharp Sword", "death.attack.player.item", func(t *testing.T, srv *server.Server, killer *servertest.Client, victimID int32) {
+			servertest.AwaitFullSwing(t, srv, "Killer")
+			srv.SetHealth("Victim", 1)
+			killer.Attack(victimID)
+		}},
+		{"the archer's own arrow", "Archer", 20.5, 20.5, "minecraft:bow", "Long Shot", "death.attack.arrow.item", func(_ *testing.T, srv *server.Server, _ *servertest.Client, _ int32) {
+			srv.SetHealth("Victim", 1)
+			srv.ShootPlayerArrow("Archer", 4.5, 65, 0.75, -2, 0, 0)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, connect := servertest.Start(t, servertest.CombatTestConfig())
+			killer := connect()
+			killer.JoinAs(tt.killer)
+			killer.MoveToGround(tt.x, 64, tt.z, true)
 
-	victim := connect()
-	victimID := victim.JoinAs("Victim")
-	victim.MoveToGround(0.5, 64, 0.5, true)
-	victim.Settle()
+			victim := connect()
+			victimID := victim.JoinAs("Victim")
+			victim.MoveToGround(0.5, 64, 0.5, true)
+			victim.Settle()
 
-	bow := servertest.ItemStack(t, "minecraft:bow", 1)
-	name := protocol.Text{Text: "Long Shot"}
-	bow.CustomName = &name
-	srv.GiveSlot("Archer", player.HotbarSlot, bow)
-	archer.Settle()
+			weapon := servertest.ItemStack(t, tt.item, 1)
+			name := protocol.Text{Text: tt.label}
+			weapon.CustomName = &name
+			srv.GiveSlot(tt.killer, player.HotbarSlot, weapon)
+			killer.Settle()
+			tt.strike(t, srv, killer, victimID)
 
-	srv.SetHealth("Victim", 1)
-	srv.ShootPlayerArrow("Archer", 4.5, 65, 0.75, -2, 0, 0)
-
-	expectFatalDeath(srv, victim, victimID, protocol.Text{
-		Translate: "death.attack.arrow.item",
-		With:      []protocol.Text{servertest.PlayerDisplayComponent("Victim"), servertest.PlayerDisplayComponent("Archer"), rules.ItemText(bow, 1)},
-	})
+			expectFatalDeath(srv, victim, victimID, protocol.Text{
+				Translate: tt.key,
+				With:      []protocol.Text{servertest.PlayerDisplayComponent("Victim"), servertest.PlayerDisplayComponent(tt.killer), rules.ItemText(weapon, 1)},
+			})
+		})
+	}
 }
 
 // killCreditDeath has a zombie hit the op Prey, runs gap ticks, kills Prey

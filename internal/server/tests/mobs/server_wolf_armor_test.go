@@ -180,36 +180,6 @@ func TestWolfArmorBreaksAtItsLimit(t *testing.T) {
 	}
 }
 
-// TestShearsTakeTheArmorOffTheOwnersWolf: the armor drops beside the wolf and
-// the shears wear a point; a stranger's shears do not.
-// vanilla: Mob.attemptToShearEquipment
-func TestShearsTakeTheArmorOffTheOwnersWolf(t *testing.T) {
-	t.Parallel()
-	srv, c, id := ownedWolf(t)
-	srv.SetWolfArmor(id, "minecraft:wolf_armor", 5)
-	giveHand(t, srv, "Owner", "minecraft:shears", 1)
-	c.UseOn(id)
-	seen := watchWolf(t, c, srv, id, 2)
-	if item, _ := srv.WolfArmor(id); item != "" {
-		t.Fatalf("body = %q after shearing", item)
-	}
-	if !seen.heard("minecraft:item.armor.unequip_wolf") {
-		t.Errorf("no unequip sound in %v", seen.sounds)
-	}
-	found := false
-	for _, it := range srv.ItemsInDimension("minecraft:overworld") {
-		if it.Item == "minecraft:wolf_armor" {
-			found = true
-		}
-	}
-	if !found {
-		t.Error("the sheared armor did not drop")
-	}
-	if got := srv.InventorySlot("Owner", player.HotbarSlot); got.Damage != 1 {
-		t.Errorf("shears damage = %d, want 1", got.Damage)
-	}
-}
-
 // TestAHurtWildWolfStaysAngryAndRefusesBones: a blow starts the 20 to 39
 // second anger, which runs down a tick at a time; a bone on an angry wild
 // wolf is neither spent nor a taming roll.

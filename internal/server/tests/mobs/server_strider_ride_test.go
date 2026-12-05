@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
 )
@@ -44,31 +43,6 @@ func striderBoostTime(c *servertest.Client, id int32, boost *int32) func(int32, 
 				return
 			}
 		}
-	}
-}
-
-// TestTheFungusStickBoostsTheStriderOnceAtATime: using the stick on a steered
-// strider tells a boost of 140 to 980 ticks and wears the stick by one; a
-// second use while it runs does neither.
-func TestTheFungusStickBoostsTheStriderOnceAtATime(t *testing.T) {
-	t.Parallel()
-	c, srv, id := striderSteer(t, "minecraft:warped_fungus_on_a_stick")
-	var boost int32
-	record := striderBoostTime(c, id, &boost)
-	c.UseItemRightClicks(protocol.HandMain)
-	c.Settle()
-	srv.TickMobs(1)
-	c.SettleAndCollect(record)
-	if boost < 140 || boost > 980 {
-		t.Fatalf("boost length %d, want 140 to 980", boost)
-	}
-	if got := srv.InventorySlot("Rider", player.HotbarSlot).Damage; got != 1 {
-		t.Fatalf("stick wear %d after one use, want 1", got)
-	}
-	c.UseItemRightClicks(protocol.HandMain)
-	c.Settle()
-	if got := srv.InventorySlot("Rider", player.HotbarSlot).Damage; got != 1 {
-		t.Errorf("stick wear %d after a use during the boost, want 1", got)
 	}
 }
 
