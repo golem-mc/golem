@@ -179,7 +179,7 @@ func (w *World) clipChunkNBT(root nbt.Compound) nbt.Compound {
 				kept = append(kept, item)
 				continue
 			}
-			y, _ := nbt.ByteField(sec, "Y") // absent or non-numeric reads as 0
+			y, _ := nbt.ByteField(sec, "Y")
 			if int32(y) < firstY || int32(y) >= lastY {
 				continue
 			}

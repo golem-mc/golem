@@ -236,7 +236,7 @@ func upgradeSaddle(e nbt.CompoundTag) {
 	id, _ := nbt.Get[nbt.String](e.Entries(), "id")
 	name := string(id)
 	if !strings.Contains(name, ":") {
-		name = "minecraft:" + name // vanilla: NamespacedSchema.ensureNamespaced
+		name = "minecraft:" + name
 	}
 	switch name {
 	case "minecraft:horse", "minecraft:skeleton_horse", "minecraft:zombie_horse", "minecraft:donkey",

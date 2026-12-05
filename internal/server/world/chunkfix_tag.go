@@ -163,7 +163,7 @@ func componentizeTag(entries nbt.Compound, id string) {
 	if v, ok := take("EntityTag"); ok {
 		if e, isMap := nbt.CompoundView(v); isMap {
 			if _, has := e["id"]; !has && legacyItemEntities[id] != "" {
-				e["id"] = nbt.String(legacyItemEntities[id]) // vanilla: V99.addNames
+				e["id"] = nbt.String(legacyItemEntities[id])
 			}
 		}
 		c["minecraft:entity_data"] = v

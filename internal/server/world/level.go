@@ -89,7 +89,7 @@ func defaultLevel(name string) *LevelData {
 		"SpawnX":           nbt.Int(0),
 		"SpawnY":           nbt.Int(GroundLevel),
 		"SpawnZ":           nbt.Int(0),
-		"GameType":         nbt.Int(1), // creative until the server sets server.properties' gamemode
+		"GameType":         nbt.Int(1),
 		"Generator":        nbt.Int(generatorFlat),
 		"RandomSeed":       nbt.Long(0),
 		"MapFeatures":      nbt.Byte(0),

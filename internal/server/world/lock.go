@@ -37,7 +37,6 @@ func Lock(dir string) (*SessionLock, error) {
 	if err := lockSession(file); err != nil {
 		file.Close()
 		if errors.Is(err, errSessionLocked) {
-			// vanilla names the lock's absolute path in the error.
 			if abs, aerr := filepath.Abs(path); aerr == nil {
 				path = abs
 			}

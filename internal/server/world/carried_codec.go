@@ -169,7 +169,7 @@ func freshCarriedTag(block registry.Block, state uint16) nbt.Compound {
 		tag["target"] = nbt.String("minecraft:empty")
 		tag["pool"] = nbt.String("minecraft:empty")
 		tag["final_state"] = nbt.String("minecraft:air")
-		tag["joint"] = nbt.String("rollable") // The constructor uses this for every orientation.
+		tag["joint"] = nbt.String("rollable")
 		tag["placement_priority"] = nbt.Int(0)
 		tag["selection_priority"] = nbt.Int(0)
 	case registry.BlockEndGateway:
