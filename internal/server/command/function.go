@@ -601,7 +601,7 @@ func functionList(fns []*Function) protocol.Text {
 const maxArgCompounds = 4096
 
 var (
-	argCompounds     sync.Map // input -> nbt.Compound
+	argCompounds     sync.Map
 	argCompoundCount atomic.Int32
 )
 

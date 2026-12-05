@@ -448,7 +448,7 @@ func parseBlockPredicateArgument(tokens []Token) *ParseError {
 	if strings.HasPrefix(span.text, "#") {
 		id, n, ok := readIdentifier(span.text[1:])
 		if !ok {
-			return nil // the tag is looked up by the command, not here
+			return nil
 		}
 		if _, known := registry.BlockTagMembers(id); !known {
 			return &ParseError{Key: keyBlockTagUnknown, With: []string{id}, Cursor: span.absolute(0)}

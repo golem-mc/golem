@@ -26,7 +26,7 @@ func fetchProfileNode() *Node {
 		Children: []*Node{
 			{Type: NodeLiteral, Name: "name", Children: []*Node{{
 				Type: NodeArgument, Name: "name", Executable: true, Parser: ParserString,
-				Properties: func(b *protocol.Buffer) { b.PutVarInt(2) }, // greedy phrase
+				Properties: func(b *protocol.Buffer) { b.PutVarInt(2) },
 				Greedy:     true,
 			}}},
 			{Type: NodeLiteral, Name: "id", Children: []*Node{{

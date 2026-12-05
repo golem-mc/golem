@@ -18,12 +18,12 @@ import (
 )
 
 type EntityQuery struct {
-	Type         string      // an entity type's name; "" for any
-	Dimension    string      // a dimension's name; "" for every dimension
-	Box          *[6]float64 // min x, y, z then max x, y, z; nil for anywhere
+	Type         string
+	Dimension    string
+	Box          *[6]float64
 	SectionOrder bool
-	UUID         *uuid.UUID  // the one entity asked for; nil for any
-	Tags         []TagFilter // every one must pass
+	UUID         *uuid.UUID
+	Tags         []TagFilter
 
 	Limit  int
 	Accept func(Entity) bool
