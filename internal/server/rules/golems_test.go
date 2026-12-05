@@ -7,15 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The golem patterns as ordinary unit tests, on the pumpkin, snow and iron
-// arrangements a testWorld holds. The black-box tests in
-// internal/server/server_golems_test.go remain the proof of the build itself — the
-// clear, the mob, the packets around these decisions; these are the checks
-// of the shapes and the precedence the decisions run on.
-
-// TestASnowColumnBuildsASnowGolem checks the ordinary column: two snow
-// blocks under the head, the golem standing in the lower one, the clear
-// walking the head out of the world first.
 func TestASnowColumnBuildsASnowGolem(t *testing.T) {
 	w := testWorld{}
 	snow := defaultState(t, "minecraft:snow_block")
@@ -40,10 +31,6 @@ func TestASnowColumnBuildsASnowGolem(t *testing.T) {
 	}
 }
 
-// TestAnIronTBuildsAnIronGolem checks the ordinary T: the body under the
-// head with an arm either side and the legs two below, the corners the
-// shape demands empty, the golem standing in the legs' cell and the +axis
-// arm leaving the world first.
 func TestAnIronTBuildsAnIronGolem(t *testing.T) {
 	w := testWorld{}
 	iron := defaultState(t, "minecraft:iron_block")
@@ -69,9 +56,6 @@ func TestAnIronTBuildsAnIronGolem(t *testing.T) {
 	}
 }
 
-// TestABrokenPatternBuildsNothing checks the forms vanilla's match refuses:
-// an iron corner filled, the column one snow short or made of the wrong
-// block, and a head that is no golem's head at all.
 func TestABrokenPatternBuildsNothing(t *testing.T) {
 	pumpkin, snow, stone := carvedPumpkin(t),
 		defaultState(t, "minecraft:snow_block"), defaultState(t, "minecraft:stone")
@@ -81,8 +65,7 @@ func TestABrokenPatternBuildsNothing(t *testing.T) {
 		setup func(w testWorld)
 	}{
 		{name: "an iron corner filled", setup: func(w testWorld) {
-			// The whole T with its legs' +x corner filled: no plane the
-			// shape lies in takes it.
+
 			w.set(1, 65, 3, iron)
 			w.set(2, 65, 3, iron)
 			w.set(3, 65, 3, iron)
@@ -114,23 +97,16 @@ func TestABrokenPatternBuildsNothing(t *testing.T) {
 	}
 }
 
-// carvedPumpkin is the carved pumpkin's default state, one of the four
-// facings the pattern's head cell reads the same.
 func carvedPumpkin(t *testing.T) uint16 {
 	t.Helper()
 	return defaultState(t, "minecraft:carved_pumpkin")
 }
 
-// jackOLantern is the lit pumpkin's default state.
 func jackOLantern(t *testing.T) uint16 {
 	t.Helper()
 	return defaultState(t, "minecraft:jack_o_lantern")
 }
 
-// TestACopperColumnBuildsACopperGolemInAnyOrientation checks the pumpkin and
-// one copper block in each of the six directions: the golem stands in the
-// head's cell, the pair is cleared head first, and the chest is the block's
-// stage.
 func TestACopperColumnBuildsACopperGolemInAnyOrientation(t *testing.T) {
 	pumpkin := carvedPumpkin(t)
 	for _, d := range [][3]int32{{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}} {
@@ -151,7 +127,6 @@ func TestACopperColumnBuildsACopperGolemInAnyOrientation(t *testing.T) {
 	}
 }
 
-// vanilla: CarvedPumpkinBlock.trySpawnGolem, replaceCopperBlockWithChest
 func TestNearbyPumpkinUsesTheMatchedCopperGolemHead(t *testing.T) {
 	w := testWorld{}
 	head, _ := registry.WithProp(jackOLantern(t), registry.PropFacing, "east")

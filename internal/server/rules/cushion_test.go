@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestCushionPlacementReadsTheShapesUnderIt checks the placement test on a
-// cushion box at y 64 above a few cells at y 63 and 64.
-// vanilla: Cushion.canBePlacedAt
 func TestCushionPlacementReadsTheShapesUnderIt(t *testing.T) {
 	t.Parallel()
 	stone := registry.BlockStone.DefaultState()

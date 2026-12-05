@@ -11,27 +11,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// maxSlotSourceDepth bounds how far named sources may refer to one another,
-// so a pack whose sources loop yields nothing past it.
 const maxSlotSourceDepth = 16
 
 const (
-	itemContainerMaxSize     = 256  // vanilla: ItemContainerContents.MAX_SIZE
-	chargedProjectilesMaxLen = 1024 // vanilla: ChargedProjectiles.MAX_SIZE
+	itemContainerMaxSize     = 256
+	chargedProjectilesMaxLen = 1024
 )
 
-// SlotAccess reads and writes one slot of a container, entity or item component.
-// vanilla: SlotAccess
 type SlotAccess struct {
 	Get func() protocol.ItemStack
 	Set func(protocol.ItemStack) bool
-	// Update replaces the stored stack in place without Set's side effects (a
-	// bookshelf's interaction record); nil means Set is the only write.
-	// vanilla: ContainerComponentManipulator.ComponentSlotCollection (ItemStack.set)
+
 	Update func(protocol.ItemStack)
 }
 
-// writeBack stores a component-edited parent stack.
 func (a SlotAccess) writeBack(stack protocol.ItemStack) {
 	if a.Update != nil {
 		a.Update(stack)
@@ -40,25 +33,18 @@ func (a SlotAccess) writeBack(stack protocol.ItemStack) {
 	a.Set(stack)
 }
 
-// SlotSelector filters, limits and counts slots selected during replace/modify.
-// vanilla: SlotSelector
 type SlotSelector struct {
 	filter func(protocol.ItemStack) bool
 	limit  int
 	count  *int
 }
 
-// AnySlotSelector selects every slot without a limit.
 func AnySlotSelector() SlotSelector { return SlotSelector{} }
 
-// TrackingSlotSelector selects every slot and increments selected on each hit.
-// vanilla: SlotSelector.tracking
 func TrackingSlotSelector(selected *int) SlotSelector {
 	return SlotSelector{limit: math.MaxInt, count: selected}
 }
 
-// NonEmptyTrackingSlotSelector selects non-empty slots and increments selected.
-// vanilla: SlotSelector.tracking(SlotSelector.NON_EMPTY_SLOTS, selectedCount)
 func NonEmptyTrackingSlotSelector(selected *int) SlotSelector {
 	return SlotSelector{
 		filter: func(s protocol.ItemStack) bool { return !s.Empty() },
@@ -67,7 +53,6 @@ func NonEmptyTrackingSlotSelector(selected *int) SlotSelector {
 	}
 }
 
-// Filter narrows the selector with an additional stack predicate.
 func (s SlotSelector) Filter(pred func(protocol.ItemStack) bool) SlotSelector {
 	prev := s.filter
 	if prev == nil {
@@ -80,7 +65,6 @@ func (s SlotSelector) Filter(pred func(protocol.ItemStack) bool) SlotSelector {
 	return s
 }
 
-// Limit caps how many slots the selector may accept.
 func (s SlotSelector) Limit(n int) SlotSelector {
 	if s.count == nil {
 		return SlotSelector{filter: s.filter, limit: n, count: new(int)}
@@ -91,7 +75,6 @@ func (s SlotSelector) Limit(n int) SlotSelector {
 	return s
 }
 
-// TrySelect tests stack and advances the selection counter when accepted.
 func (s SlotSelector) TrySelect(stack protocol.ItemStack) bool {
 	if s.count != nil {
 		if *s.count >= s.limit {
@@ -106,28 +89,22 @@ func (s SlotSelector) TrySelect(stack protocol.ItemStack) bool {
 	return s.filter == nil || s.filter(stack)
 }
 
-// ItemProviderMode controls how an ItemProvider hands stacks to target slots.
-// vanilla: ItemCommands.replaceItemProvider, fillItemProvider, overrideItemProvider
 type ItemProviderMode int
 
 const (
-	ItemProviderReplace  ItemProviderMode = iota // items in order; slots past the last kept
-	ItemProviderFill                             // items cycled over every slot
-	ItemProviderOverride                         // items in order; slots past the last emptied
+	ItemProviderReplace ItemProviderMode = iota
+	ItemProviderFill
+	ItemProviderOverride
 )
 
-// ItemProvider hands item stacks out to slots one at a time.
-// vanilla: ItemProvider, ArrayItemProvider
 type ItemProvider struct {
 	Items []protocol.ItemStack
 	Mode  ItemProviderMode
 	pos   int
 }
 
-// Restart resets the provider to the first item.
 func (p *ItemProvider) Restart() { p.pos = 0 }
 
-// HasNext reports whether another item is available.
 func (p *ItemProvider) HasNext() bool {
 	switch p.Mode {
 	case ItemProviderFill:
@@ -138,7 +115,6 @@ func (p *ItemProvider) HasNext() bool {
 	return p.pos < len(p.Items)
 }
 
-// Peek returns the next item without advancing.
 func (p *ItemProvider) Peek() protocol.ItemStack {
 	if p.Mode == ItemProviderFill && len(p.Items) > 0 {
 		return p.Items[p.pos%len(p.Items)]
@@ -149,7 +125,6 @@ func (p *ItemProvider) Peek() protocol.ItemStack {
 	return protocol.ItemStack{}
 }
 
-// Next returns the next item and advances.
 func (p *ItemProvider) Next() protocol.ItemStack {
 	stack := p.Peek()
 	if p.Mode == ItemProviderFill && len(p.Items) > 0 {
@@ -162,8 +137,6 @@ func (p *ItemProvider) Next() protocol.ItemStack {
 	return stack
 }
 
-// FindNextNonEmpty advances to the next non-empty item, returning false if none.
-// vanilla: ItemProvider.findNextNonEmpty
 func (p *ItemProvider) FindNextNonEmpty() bool {
 	if p.Mode == ItemProviderFill {
 		for off := range len(p.Items) {
@@ -183,8 +156,6 @@ func (p *ItemProvider) FindNextNonEmpty() bool {
 	return false
 }
 
-// SlotCollection is the resolved set of slots a SlotSource provides.
-// vanilla: SlotCollection
 type SlotCollection interface {
 	ItemCopies() []protocol.ItemStack
 	ReplaceSlotItems(items *ItemProvider, sel SlotSelector) int
@@ -323,9 +294,6 @@ func (c contentsSlotCollection) ModifySlots(modify func(SlotAccess), sel SlotSel
 	}, AnySlotSelector())
 }
 
-// replaceComponentSlots runs replaceSlotItems on a stack's container component
-// and writes the updated component back through parent.
-// vanilla: ContainerComponentManipulator.ComponentSlotCollection.replaceSlotItems
 func replaceComponentSlots(parent SlotAccess, component string, items *ItemProvider, sel SlotSelector) int {
 	stack := parent.Get()
 	switch component {
@@ -380,7 +348,7 @@ func replaceComponentSlots(parent SlotAccess, component string, items *ItemProvi
 			parent.writeBack(stack)
 		}
 		return replaced
-	default: // minecraft:charged_projectiles
+	default:
 		list := slices.Clone(stack.ChargedProjectiles())
 		replaced := 0
 		for i := 0; i < len(list) && items.HasNext(); i++ {
@@ -404,9 +372,6 @@ func replaceComponentSlots(parent SlotAccess, component string, items *ItemProvi
 	}
 }
 
-// modifyComponentSlots runs modifySlots on a stack's container component and
-// writes the updated component back through parent.
-// vanilla: ContainerComponentManipulator.ComponentSlotCollection.modifySlots
 func modifyComponentSlots(parent SlotAccess, component string, modify func(SlotAccess), sel SlotSelector) {
 	stack := parent.Get()
 	switch component {
@@ -447,9 +412,7 @@ func modifyComponentSlots(parent SlotAccess, component string, modify func(SlotA
 					changed = true
 					return true
 				},
-				// A component edit rewrites the entry in place and does not
-				// arm the merge.
-				// vanilla: SlotCollection.FlatMapped, BundleContents.Mutable
+
 				Update: func(s protocol.ItemStack) { list[idx] = s },
 			})
 		}
@@ -457,7 +420,7 @@ func modifyComponentSlots(parent SlotAccess, component string, modify func(SlotA
 			setComponentContents(&stack, component, list, changed)
 			parent.writeBack(stack)
 		}
-	default: // minecraft:charged_projectiles
+	default:
 		list := slices.Clone(stack.ChargedProjectiles())
 		for i := range list {
 			if !sel.TrySelect(list[i]) {
@@ -476,11 +439,6 @@ func modifyComponentSlots(parent SlotAccess, component string, modify func(SlotA
 	}
 }
 
-// setComponentContents writes items back to stack's container component,
-// keeping an explicit empty patch when the item lacks a default for it and
-// clearing any removal when restoring the default. A bundle merges identical
-// entries only when a visit set or appended one.
-// vanilla: ContainerComponentManipulator.setContents, BundleContents.Mutable.tryInsert
 func setComponentContents(stack *protocol.ItemStack, component string, items []protocol.ItemStack, changed bool) {
 	keepEmpty := !registry.ItemHasComponentDefault(stack.ItemID, component)
 	switch component {
@@ -491,7 +449,7 @@ func setComponentContents(stack *protocol.ItemStack, component string, items []p
 			items = mergeBundleStacks(items)
 		}
 		stack.SetBundleContentsPatch(items, keepEmpty)
-	default: // minecraft:charged_projectiles
+	default:
 		stack.SetChargedProjectilesPatch(slices.DeleteFunc(items, protocol.ItemStack.Empty), keepEmpty)
 	}
 }
@@ -528,8 +486,6 @@ func bundleWeightAfterReplace(weight *big.Rat, cur, next protocol.ItemStack) (*b
 	return bundleWeightWithAdded(adjusted, next)
 }
 
-// mergeBundleStacks drops empty stacks and merges identical stackable entries.
-// vanilla: BundleContents.Mutable.mergeIdenticalStacks
 func mergeBundleStacks(items []protocol.ItemStack) []protocol.ItemStack {
 	for i := 0; i < len(items); i++ {
 		if items[i].Empty() {
@@ -552,17 +508,10 @@ func mergeBundleStacks(items []protocol.ItemStack) []protocol.ItemStack {
 	return items
 }
 
-// SlotSourceCollection resolves source in ctx to a readable and writable
-// SlotCollection. An entity or block entity the context does not hold yields
-// an empty collection.
-// vanilla: SlotSource.provide
 func SlotSourceCollection(source registry.SlotSource, ctx *LootContext) SlotCollection {
 	return slotSourceCollection(source, ctx, 0)
 }
 
-// SlotSourceStacks is a copy of the stack in every slot the source finds in
-// the context, empty slots included.
-// vanilla: SlotSource.provide, SlotCollection.itemCopies
 func SlotSourceStacks(source registry.SlotSource, ctx *LootContext) []protocol.ItemStack {
 	return SlotSourceCollection(source, ctx).ItemCopies()
 }
@@ -612,9 +561,6 @@ func slotSourceCollection(source registry.SlotSource, ctx *LootContext, depth in
 	return emptySlotCollection{}
 }
 
-// SlotSourceReadsEntity reports whether resolving the source can read a
-// context entity (any range other than "container" and "block_entity"), so a
-// caller can skip building the entities it would otherwise fill.
 func SlotSourceReadsEntity(source registry.SlotSource) bool {
 	return slotSourceReadsEntity(source, 0)
 }
@@ -645,8 +591,6 @@ func slotSourceReadsEntity(source registry.SlotSource, depth int) bool {
 	return false
 }
 
-// slotRangeAccess reads a range off the context argument the source names.
-// vanilla: RangeSlotSource.provide, SlotProvider.getSlotsFromRange
 func slotRangeAccess(r registry.SlotRangeSource, ctx *LootContext) []SlotAccess {
 	var entity LootEntity
 	switch r.Source {
@@ -676,8 +620,6 @@ func slotRangeAccess(r registry.SlotRangeSource, ctx *LootContext) []SlotAccess 
 	return entity.SlotAccess(r.Slots)
 }
 
-// containerRangeAccess reads a container.N or container.* range off a block
-// entity's snapshot slots; any other range names slots a block entity has none of.
 func containerRangeAccess(slots []protocol.ItemStack, name string) []SlotAccess {
 	index, ok := strings.CutPrefix(name, "container.")
 	if !ok {

@@ -205,22 +205,20 @@ func next(v int32) int32 {
 	return 1 - v
 }
 
-// Read the genes before saved attributes and health so their bases are set.
-func (m *Mob) loadPandaGenes(tag nbt.Compound) {
+// LoadFrom reads the genes before saved attributes and health so their bases are set.
+func (m *Mob) pandaGenes(c mobCodec) {
 	if m.Type != TypePanda {
 		return
 	}
-	name, _ := nbt.Get[nbt.String](tag, "MainGene")
-	m.SetMetadataPandaMain(pandaGeneNamed(string(name)))
-	name, _ = nbt.Get[nbt.String](tag, "HiddenGene")
-	m.SetMetadataPandaHidden(pandaGeneNamed(string(name)))
-	m.setPandaAttributes()
-}
-
-func (m *Mob) savePandaGenes(out nbt.CompoundTag) {
-	if m.Type != TypePanda {
-		return
+	c.field("MainGene", nbt.String(m.Panda.Main.Name()), func(t nbt.Tag) {
+		name, _ := t.(nbt.String)
+		m.SetMetadataPandaMain(pandaGeneNamed(string(name)))
+	})
+	c.field("HiddenGene", nbt.String(m.Panda.Hidden.Name()), func(t nbt.Tag) {
+		name, _ := t.(nbt.String)
+		m.SetMetadataPandaHidden(pandaGeneNamed(string(name)))
+	})
+	if c.load {
+		m.setPandaAttributes()
 	}
-	out.Set("MainGene", nbt.String(m.Panda.Main.Name()))
-	out.Set("HiddenGene", nbt.String(m.Panda.Hidden.Name()))
 }

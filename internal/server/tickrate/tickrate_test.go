@@ -5,10 +5,6 @@ import (
 	"time"
 )
 
-// TestTickGatesOnFrozenStateAndSteps: the game runs until a freeze takes
-// it, runs the steps the freeze is given and no more, and runs again once
-// unfrozen — the steps an unfrozen game is given still running.
-// vanilla: TickRateManager.tick
 func TestTickGatesOnFrozenStateAndSteps(t *testing.T) {
 	m := New()
 	if !m.Running() {
@@ -47,8 +43,6 @@ func TestTickGatesOnFrozenStateAndSteps(t *testing.T) {
 	}
 }
 
-// TestStepStopCancelsStepsLeft: stop clears the steps left, reports whether
-// there were any, and a later step replaces the ones still running.
 func TestStepStopCancelsStepsLeft(t *testing.T) {
 	m := New()
 	if m.StopStep() {
@@ -59,7 +53,7 @@ func TestStepStopCancelsStepsLeft(t *testing.T) {
 	if got := m.Steps(); got != 5 {
 		t.Fatalf("steps = %d, want 5", got)
 	}
-	// A second step replaces the first's count.
+
 	m.Step(4)
 	if got := m.Steps(); got != 4 {
 		t.Fatalf("steps after re-asking = %d, want 4", got)
@@ -75,9 +69,6 @@ func TestStepStopCancelsStepsLeft(t *testing.T) {
 	}
 }
 
-// TestSetRateClampsAndPaces: a rate below the least is clamped to it, and
-// the spacing the loop waits is a second over the rate, whole nanoseconds.
-// vanilla: TickRateManager.setTickRate
 func TestSetRateClampsAndPaces(t *testing.T) {
 	m := New()
 	if got, want := m.Rate(), float32(20); got != want {
@@ -96,10 +87,6 @@ func TestSetRateClampsAndPaces(t *testing.T) {
 	}
 }
 
-// TestSprintClaimsTicksAndFinishes: a sprint unfreezes the game for its
-// claimed ticks, ends on its own with the completed counts when none are
-// left and restores the freeze it found.
-// vanilla: ServerTickRateManager.requestGameToSprint, checkShouldSprintThisTick
 func TestSprintClaimsTicksAndFinishes(t *testing.T) {
 	m := New()
 	m.SetFrozen(true)
@@ -110,13 +97,13 @@ func TestSprintClaimsTicksAndFinishes(t *testing.T) {
 	if m.Frozen() {
 		t.Error("the sprint left the world frozen")
 	}
-	m.Tick() // settle running=true: a sprint starts on a frozen world's state
+	m.Tick()
 	for range 3 {
 		sprint, finished := m.ClaimSprintTick(0)
 		if !sprint || finished != nil {
 			t.Fatalf("claim of an in-flight sprint = %v, %v", sprint, finished)
 		}
-		m.EndSprintTick(1_000_000) // a millisecond a tick
+		m.EndSprintTick(1_000_000)
 	}
 	sprint, finished := m.ClaimSprintTick(0)
 	if sprint || finished == nil {
@@ -125,8 +112,7 @@ func TestSprintClaimsTicksAndFinishes(t *testing.T) {
 	if m.Sprinting() || !m.Frozen() {
 		t.Error("the finished sprint did not put the world back the freeze it found")
 	}
-	// Three ticks of a millisecond each: a thousand a second, 1.00ms a
-	// tick.
+
 	if got, want := finished.TicksPerSecond, int64(1000); got != want {
 		t.Errorf("ticks per second = %d, want %d", got, want)
 	}
@@ -135,9 +121,6 @@ func TestSprintClaimsTicksAndFinishes(t *testing.T) {
 	}
 }
 
-// TestSprintStopReportsTheUnfinished: stopping a sprint reports only the
-// ticks it completed, and a second stop reports none.
-// vanilla: ServerTickRateManager.stopSprinting
 func TestSprintStopReportsTheUnfinished(t *testing.T) {
 	m := New()
 	m.Sprint(10)
@@ -147,7 +130,7 @@ func TestSprintStopReportsTheUnfinished(t *testing.T) {
 		if !sprint {
 			t.Fatal("a claim of a turning sprint was refused")
 		}
-		m.EndSprintTick(2_000_000) // two milliseconds a tick
+		m.EndSprintTick(2_000_000)
 	}
 	report, stopped := m.StopSprint()
 	if !stopped {
@@ -167,8 +150,6 @@ func TestSprintStopReportsTheUnfinished(t *testing.T) {
 	}
 }
 
-// TestJavaTwoDecimals rounds half up on the shortest digits, where Go's
-// formatting rounds ties to even.
 func TestJavaTwoDecimals(t *testing.T) {
 	for _, c := range []struct {
 		in   float64
@@ -177,7 +158,7 @@ func TestJavaTwoDecimals(t *testing.T) {
 		{0, "0.00"},
 		{0.005, "0.01"},
 		{0.004, "0.00"},
-		{0.125, "0.13"}, // Go rounds this tie to 0.12
+		{0.125, "0.13"},
 		{1.999, "2.00"},
 		{2.675, "2.68"},
 		{9.995, "10.00"},

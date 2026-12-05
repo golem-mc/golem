@@ -15,7 +15,7 @@ func TestTradeEnchantmentsChargeOnlyInATradeContext(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		fn.IncludeAdditionalCost = enabled
 		rng := rand.New(rand.NewSource(7))
-		rng.Int63() // consume the choice of the only enchantment
+		rng.Int63()
 		want := int32(0)
 		if enabled {
 			want = 2 + int32(rng.Intn(15)) + 3

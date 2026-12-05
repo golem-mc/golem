@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vineFaces counts the faces a vine state hangs on, VineBlock.countFaces.
 func vineFaces(state uint16) int {
 	n := 0
 	for _, p := range [...]registry.Prop{registry.PropUp, registry.PropNorth, registry.PropSouth, registry.PropWest, registry.PropEast} {
@@ -19,11 +18,6 @@ func vineFaces(state uint16) int {
 	return n
 }
 
-// VinePlacementState adds the first nearest-looking direction (down skipped)
-// whose face is free and can hold a vine, to the cell's vine or a fresh one.
-// A fresh vine with none is refused; a clicked vine with none comes back
-// unchanged, placing nothing.
-// vanilla: VineBlock.getStateForPlacement
 func VinePlacementState(w BlockReader, ctx PlacementContext, x, y, z int32) (uint16, bool) {
 	cur := w.BlockAt(x, y, z)
 	clickedVine := registry.BlockOf(cur) == registry.BlockVine
@@ -44,9 +38,6 @@ func VinePlacementState(w BlockReader, ctx PlacementContext, x, y, z int32) (uin
 	return 0, false
 }
 
-// vineCanSupportAtFace is VineBlock.canSupportAtFace: the neighbour's face
-// toward the vine is full (registry.FaceAttachable), or for a side, the
-// vine above hangs on the same side.
 func vineCanSupportAtFace(w BlockReader, x, y, z int32, d int) bool {
 	if d == dirDown {
 		return false
@@ -61,9 +52,6 @@ func vineCanSupportAtFace(w BlockReader, x, y, z int32, d int) bool {
 	return registry.BlockOf(above) == registry.BlockVine && registry.StateBool(above, blocklogic.FaceProp(d))
 }
 
-// nearestLookingDirections is BlockPlaceContext.getNearestLookingDirections:
-// Direction.orderedByNearest, with the clicked face's opposite moved to the
-// front when the placement went to the face's neighbour.
 func nearestLookingDirections(ctx PlacementContext) [6]int {
 	dirs := orderedByNearest(ctx.Yaw, ctx.Pitch)
 	if ctx.ReplacingClickedOn {
@@ -81,9 +69,6 @@ func nearestLookingDirections(ctx PlacementContext) [6]int {
 	return dirs
 }
 
-// orderedByNearest orders the six directions by angle to the look, read
-// through Mth's sine table so ties at the exact quadrants match.
-// vanilla: Direction.orderedByNearest
 func orderedByNearest(yaw, pitch float32) [6]int {
 	var pi float32 = math.Pi
 	rad := pi / 180

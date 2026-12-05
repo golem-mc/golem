@@ -7,15 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestSheepSpawnColourFollowsTheBiome rolls each palette of the sheep's
-// spawn rule twenty thousand times against a seeded source and holds the
-// shares to the ones the vanilla weighted lists give: the common colour
-// its eighty-two of every hundred, the four leftover dyes their five,
-// five, five and three, and the pink the one of every five hundred common
-// births it rides on. No colour outside the six may ever come out, and the
-// biome decides which palette rolls — the warm one the nether's and the
-// desert's biomes, the cold one the end's and the snowy ones, temperate
-// everywhere else, a biome the registry has never heard of included.
 func TestSheepSpawnColourFollowsTheBiome(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -96,7 +87,6 @@ func TestSheepSpawnColourFollowsTheBiome(t *testing.T) {
 		},
 	}
 
-	// The ten dyes no palette of the spawn rules offers a newborn sheep.
 	never := map[string]bool{
 		"orange": true, "magenta": true, "light_blue": true, "yellow": true,
 		"lime": true, "cyan": true, "purple": true, "blue": true,
@@ -127,9 +117,6 @@ func TestSheepSpawnColourFollowsTheBiome(t *testing.T) {
 	}
 }
 
-// TestSelectVariantToSpawnFollowsTheBiome holds the variant pick to what a
-// vanilla server chose for unsummoned cows, pigs and chickens: cold in
-// snowy plains, warm in the desert, temperate in plains.
 func TestSelectVariantToSpawnFollowsTheBiome(t *testing.T) {
 	rng := levelgen.NewXoroshiroRandom(1)
 	for _, reg := range []string{"minecraft:pig_variant", "minecraft:cow_variant", "minecraft:chicken_variant"} {
@@ -151,9 +138,6 @@ func TestSelectVariantToSpawnFollowsTheBiome(t *testing.T) {
 	}
 }
 
-// TestSelectVariantToSpawnConditions checks moon_brightness and structure
-// conditions on cat_variant: swamp_hut forces all_black at priority 1, full
-// moon includes all_black at priority 0, and a dark moon excludes it.
 func TestSelectVariantToSpawnConditions(t *testing.T) {
 	rng := levelgen.NewXoroshiroRandom(7)
 	inHut := SpawnContext{
@@ -191,7 +175,6 @@ func TestSelectVariantToSpawnConditions(t *testing.T) {
 	}
 }
 
-// testBiome is the biome registered under name, NoBiome for an unknown one.
 func testBiome(name string) registry.Biome {
 	b, _ := registry.BiomeByName(name)
 	return b

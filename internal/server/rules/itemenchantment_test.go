@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// vanilla: EnchantmentHelper's item and entity value component queries.
 func TestPackItemValueEffectsUseComponentsAndContexts(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackEnchantments(nil) })
 	def, dropped, err := datapack.DecodeEnchantmentWith("minecraft:sharpness", []byte(`{

@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestMovementStatPicksTheFirstMatch walks each case of
-// checkMovementStatistics in its order.
 func TestMovementStatPicksTheFirstMatch(t *testing.T) {
 	for _, tc := range []struct {
 		name       string

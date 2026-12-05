@@ -120,10 +120,9 @@ func (m *Mob) wardenStep(t *tickView) bool {
 	return m.wardenSniffStep(t)
 }
 
-func (m *Mob) wardenFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
+func (m *Mob) wardenFields(c mobCodec) {
 	s := &m.Warden
-	m.wardenAngerFields(out, load)
+	m.wardenAngerFields(c)
 	keys := []struct {
 		name  string
 		ticks *int64
@@ -138,10 +137,8 @@ func (m *Mob) wardenFields(out nbt.CompoundTag, load bool) {
 		{"minecraft:vibration_cooldown", &s.vibrationCooldown},
 		{"minecraft:recent_projectile", &s.recentProjectile},
 	}
-	if load {
-		brain, _ := nbt.Get[nbt.Compound](tag, "Brain")
-		memories, _ := nbt.Get[nbt.Compound](brain, "memories")
-		s.memories = m.loadMemoryMap(brain["memories"])
+	m.brainFields(c, func(memories nbt.Compound) {
+		s.memories = m.loadMemoryMap(memories)
 		m.SetMetadataWardenPose(protocol.PoseStanding)
 		s.started, s.digging = false, 0
 		for _, key := range keys {
@@ -163,7 +160,7 @@ func (m *Mob) wardenFields(out nbt.CompoundTag, load bool) {
 		s.memories.Delete("minecraft:is_sniffing")
 		s.sniffTicks, s.sensorDelay, s.nearest, s.disturbanceTicks = 0, 0, 0, 0
 		s.vibrating, s.vibrateTicks, s.vibrationReload = false, 0, false
-		if listener, ok := nbt.Get[nbt.Compound](tag, "listener"); ok {
+		if listener, ok := nbt.Get[nbt.Compound](c.tag, "listener"); ok {
 			candidate, current, travel := decodeWardenListener(listener)
 			s.vibrationCandidate, s.vibration, s.vibrateTicks = candidate, current, travel
 			s.vibrationOfferedAge, s.vibrating = candidate.tick, current.hasVibration
@@ -172,21 +169,20 @@ func (m *Mob) wardenFields(out nbt.CompoundTag, load bool) {
 		if s.emerging > 0 {
 			m.SetMetadataWardenPose(protocol.PoseEmerging)
 		}
-		return
-	}
-	memories := m.cloneMemoryMap(s.memories)
-	for _, key := range keys {
-		if *key.ticks > 0 {
-			memories.Set(key.name, memoryTag(nbt.NewOrderedCompound(0), *key.ticks))
+	}, func(memories *memoryMap) {
+		memories.addCopy(s.memories)
+		for _, key := range keys {
+			if *key.ticks > 0 {
+				memories.Set(key.name, memoryTag(nbt.NewOrderedCompound(0), *key.ticks))
+			}
 		}
-	}
-	if s.sniffing {
-		memories.Set("minecraft:is_sniffing", memoryTag(nbt.NewOrderedCompound(0)))
-	}
-	out.Set("Brain", brainTag(memories))
+		if s.sniffing {
+			memories.Set("minecraft:is_sniffing", memoryTag(nbt.NewOrderedCompound(0)))
+		}
+	})
 	current := s.vibration
 	current.hasVibration = s.vibrating
-	out.Set("listener", vibrationListenerTag(s.vibrationCandidate, current, s.vibrateTicks))
+	c.field("listener", c.built(func() nbt.Tag { return vibrationListenerTag(s.vibrationCandidate, current, s.vibrateTicks) }), nil)
 }
 
 func wardenGoals(m *Mob) []goalEntry {

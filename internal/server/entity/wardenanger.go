@@ -211,44 +211,45 @@ func (m *Mob) wardenAngerTick(t *tickView) {
 	m.SetMetadataWardenClientAnger(m.wardenActiveAnger())
 }
 
-func (m *Mob) wardenAngerFields(out nbt.CompoundTag, load bool) {
-	tag := out.Entries()
+func (m *Mob) wardenAngerFields(c mobCodec) {
 	s := &m.Warden
-	if load {
+	if c.load {
 		s.anger = nil
 		s.hurt = nil
 		m.SetMetadataWardenClientAnger(0)
 		s.conversionDelay = m.Rand.Intn(3)
-		anger, _ := nbt.Get[nbt.Compound](tag, "anger")
+	}
+	c.field("anger", c.built(func() nbt.Tag {
+		list := nbt.List{Elem: nbt.TypeCompound}
+		for _, suspect := range s.anger {
+			if suspect.uuid != uuid.Nil {
+				entry := nbt.NewOrderedCompound(2)
+				entry.Set("uuid", nbt.UUIDToIntArray(suspect.uuid))
+				entry.Set("anger", nbt.Int(suspect.anger))
+				list.Items = append(list.Items, entry)
+			}
+		}
+		anger := nbt.NewOrderedCompound(1)
+		if len(list.Items) > 0 {
+			anger.Set("suspects", list)
+		}
+		return anger
+	}), func(t nbt.Tag) {
+		anger, _ := nbt.CompoundView(t)
 		list, _ := nbt.Get[nbt.List](anger, "suspects")
 		for _, item := range list.Items {
-			c, ok := nbt.CompoundView(item)
+			entry, ok := nbt.CompoundView(item)
 			if !ok {
 				s.anger = nil
 				return
 			}
-			id, validUUID := nbt.UUIDField(c, "uuid")
-			value, validInt := nbt.IntValue(c["anger"])
+			id, validUUID := nbt.UUIDField(entry, "uuid")
+			value, validInt := nbt.IntValue(entry["anger"])
 			if !validUUID || !validInt || value < 0 {
 				s.anger = nil
 				return
 			}
 			s.anger = append(s.anger, wardenSuspect{uuid: id, anger: int(value)})
 		}
-		return
-	}
-	list := nbt.List{Elem: nbt.TypeCompound}
-	for _, suspect := range s.anger {
-		if suspect.uuid != uuid.Nil {
-			entry := nbt.NewOrderedCompound(2)
-			entry.Set("uuid", nbt.UUIDToIntArray(suspect.uuid))
-			entry.Set("anger", nbt.Int(suspect.anger))
-			list.Items = append(list.Items, entry)
-		}
-	}
-	anger := nbt.NewOrderedCompound(1)
-	if len(list.Items) > 0 {
-		anger.Set("suspects", list)
-	}
-	out.Set("anger", anger)
+	})
 }

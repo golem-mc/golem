@@ -16,16 +16,9 @@ type tadpoleState struct {
 	tempting, lookID            int32
 }
 
-func (m *Mob) tadpoleFields(out nbt.CompoundTag, read bool) {
-	tag := out.Entries()
-	if read {
-		age, _ := nbt.IntField(tag, "Age")
-		m.tadpole.age = int(age)
-		m.SetMetadataAgeLocked(nbt.BoolField(tag, "AgeLocked"))
-	} else {
-		out.Set("Age", nbt.Int(m.tadpole.age))
-		out.Set("AgeLocked", boolTag(m.AgeLocked))
-	}
+func (m *Mob) tadpoleFields(c mobCodec) {
+	mobInteger(&c, "Age", &m.tadpole.age, mobDefaultZero)
+	m.ageLockedField(c, "AgeLocked")
 }
 
 func (m *Mob) CanLockAge() bool {
@@ -76,21 +69,13 @@ func (m *Mob) tadpoleBrainStep(t *tickView) {
 	}
 }
 
-func (m *Mob) tadpoleBrainFields(out nbt.CompoundTag, read bool) {
-	tag := out.Entries()
-	if read {
-		brain, _ := nbt.Get[nbt.Compound](tag, "Brain")
-		memories, _ := nbt.Get[nbt.Compound](brain, "memories")
-		cooldown, _ := nbt.Get[nbt.Compound](memories, "minecraft:temptation_cooldown_ticks")
+func (m *Mob) tadpoleBrainFields(c mobCodec) {
+	const key = "minecraft:temptation_cooldown_ticks"
+	m.brainFields(c, func(memories nbt.Compound) {
+		cooldown, _ := nbt.Get[nbt.Compound](memories, key)
 		ticks, _ := nbt.IntValue(cooldown["value"])
 		m.tadpole.temptationCooldown = int(ticks)
-	} else {
-		memories := m.newMemoryMap()
-		if m.tadpole.temptationCooldown > 0 {
-			memories.Set("minecraft:temptation_cooldown_ticks", memoryTag(nbt.Int(m.tadpole.temptationCooldown)))
-		}
-		out.Set("Brain", brainTag(memories))
-	}
+	}, func(memories *memoryMap) { memories.setPositive(key, m.tadpole.temptationCooldown) })
 }
 
 func (m *Mob) tadpoleAgeStep() bool {

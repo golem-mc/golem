@@ -26,7 +26,7 @@ func TestTradeDyesColourOneItemAndFilterUndyedResults(t *testing.T) {
 			}
 			continue
 		}
-		// Seed 1 picks orange, DyeColor.ORANGE's texture colour.
+
 		if rgb, ok := got.DyedColorOf(); !ok || rgb != 16351261 || got.Count != 1 {
 			t.Fatalf("dyed stack %+v, RGB %x, present %v", got, rgb, ok)
 		}
@@ -36,7 +36,6 @@ func TestTradeDyesColourOneItemAndFilterUndyedResults(t *testing.T) {
 	}
 	stack.SetDyedColor(0xFFFFFF)
 	got := ApplyItemModifierIn(registry.LootSetRandomDyes{Count: registry.LootConstant{Value: 1}}, stack, rand.New(rand.NewSource(1)), nil, nil)
-	// White and orange: channel averages (252,191,142), average intensity 252.
 	if rgb, _ := got.DyedColorOf(); rgb != 0xFCBF8E {
 		t.Fatalf("white + orange = %x", rgb)
 	}

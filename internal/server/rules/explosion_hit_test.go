@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestAnExplosionPushesAllButSpectatorsAndCreativeFliers checks whose
-// push rides the Explosion packet.
 func TestAnExplosionPushesAllButSpectatorsAndCreativeFliers(t *testing.T) {
 	for _, c := range []struct {
 		mode   int32

@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// What the status effects do to a body. The effects themselves - stacking,
-// countdown, rhythm - are package effect's; these are the vanilla effect
-// classes' applyEffectTick and the places the damage pipeline reads them.
-
-// The damage types the effects hurt with.
 const (
 	DamageTypeMagic         = registry.DamageTypeMagic
 	DamageTypeWither        = registry.DamageTypeWither
@@ -49,16 +44,10 @@ const (
 	effectJumpBoost      = registry.MobEffectJumpBoost
 )
 
-// HasBlindness reports whether the body carries Blindness, which restricts a
-// player's mobility. vanilla: Player.isMobilityRestricted
 func HasBlindness(effects []effect.Instance) bool { return hasEffect(effects, effectBlindness) }
 
-// HasLevitation reports whether the body carries Levitation.
 func HasLevitation(effects []effect.Instance) bool { return hasEffect(effects, effectLevitation) }
 
-// JumpBoostPower is the rise Jump Boost adds to a jump, a tenth of a block a
-// tick a level; zero without the effect.
-// vanilla: LivingEntity.getJumpBoostPower
 func JumpBoostPower(effects []effect.Instance) float64 {
 	for _, in := range effects {
 		if in.ID == effectJumpBoost {
@@ -68,9 +57,6 @@ func JumpBoostPower(effects []effect.Instance) float64 {
 	return 0
 }
 
-// LevitationLift is the vertical velocity Levitation pulls a body towards,
-// 0.05 a level; ok is false without the effect.
-// vanilla: LivingEntity.travelInAir
 func LevitationLift(effects []effect.Instance) (lift float64, ok bool) {
 	for _, in := range effects {
 		if in.ID == effectLevitation {
@@ -80,29 +66,17 @@ func LevitationLift(effects []effect.Instance) (lift float64, ok bool) {
 	return 0, false
 }
 
-// LevitationTarget is the vertical velocity in blocks per tick for an active amplifier.
-// vanilla: LivingEntity.travelInAir
 func LevitationTarget(amplifier int32) float64 {
 	return 0.05 * float64(amplifier+1)
 }
 
-// SafeFallDistance is the free fall of a body whose only modifiers on the
-// safe_fall_distance attribute are the active effects'.
-// vanilla: Attributes.SAFE_FALL_DISTANCE, MobEffects.JUMP_BOOST
 func SafeFallDistance(effects []effect.Instance) float64 {
 	var a player.Attributes
 	UpdateEffectAttributes(&a, effects)
 	return a.Value(registry.AttributeSafeFallDistance)
 }
 
-// tickEffects runs one tick of the body's effects on the vitals, appending
-// their blows to hurts.
-//
-// Deliberate difference: heals land in place before the food tick, but every
-// hurt goes through the caller's pipeline after the tick, whereas vanilla
-// lands baseTick's own hurts (burn, wall, drowning, void) before
-// tickEffects. So a regeneration heal at full health is capped where
-// vanilla's would follow a burn.
+// Deliberate difference: hurts apply after the food tick, where vanilla's baseTick applies them before.
 func tickEffects(v *player.Vitals, effects *effect.Set, a *player.Attributes, hurts *[]Hurt) []effect.Change {
 	changes := effects.Tick(int32(v.AgeTicks), func(in *effect.Instance) bool {
 		return applyEffectTick(v, effects, a, in, hurts)
@@ -112,7 +86,6 @@ func tickEffects(v *player.Vitals, effects *effect.Set, a *player.Attributes, hu
 	return changes
 }
 
-// Poison immunity beyond the undead tag, and the single-effect immunities.
 var (
 	nautilusEntityType   = mustEntityType("minecraft:nautilus")
 	spiderEntityType     = mustEntityType("minecraft:spider")
@@ -129,12 +102,6 @@ func mustEntityType(name string) int32 {
 	return id
 }
 
-// CanBeAffected reports whether the entity type takes the effect: the
-// ignores-poison-and-regen tag (the undead) refuses both, spiders and nautiluses
-// refuse poison, the parched weakness, and single-effect breeders that one
-// effect. It gates addEffect, so a refused effect never lands.
-// vanilla: LivingEntity.canBeAffected, Spider.canBeAffected,
-// AbstractNautilus.canBeAffected, Parched.canBeAffected, WitherSkeleton.canBeAffected
 func CanBeAffected(entityType, effectID int32) bool {
 	switch {
 	case registry.EntityType(entityType).InTag(registry.EntityTypeTagIDImmuneToInfested):
@@ -157,11 +124,6 @@ func CanBeAffected(entityType, effectID int32) bool {
 	return true
 }
 
-// HealOrHarm is a due instant_health or instant_damage tick: whether it lands
-// as a magic hurt, and 4 health or 6 harm by what it does to the body, shifted
-// left by the amplifier. The inverted-healing-and-harm tag (the undead) swaps
-// the direction, so Healing hurts a zombie for 6.
-// vanilla: HealOrHarmMobEffect.applyEffectTick
 func HealOrHarm(entityType, effectID, amplifier int32) (amount float64, hurt bool) {
 	hurt = effectID == effectInstantDamage
 	if registry.EntityType(entityType).InTag(registry.EntityTypeTagIDInvertedHealingAndHarm) {
@@ -174,24 +136,14 @@ func HealOrHarm(entityType, effectID, amplifier int32) (amount float64, hurt boo
 	return float64(max(javaShift(base, amplifier), 0)), hurt
 }
 
-// InstantAmount scales an instantaneous amount by a splash's or cloud's
-// distance factor, truncating (int)(scale*base + 0.5); a drink's factor 1
-// leaves the base.
-// vanilla: HealOrHarmMobEffect.applyInstantaneousEffect
 func InstantAmount(base, factor float64) float64 {
 	return math.Floor(base*factor + 0.5)
 }
 
-// OozingSlimeCount is the slimes a dying body's oozing asks for.
-// vanilla: MobEffects registers OozingMobEffect with the spawnedCount that
-// answers two whatever the dice say
 func OozingSlimeCount() int {
 	return 2
 }
 
-// OozingSlimesToSpawn clamps the requested count to what the nearby slimes
-// leave of the cramming rule; a rule below 1 applies no cap.
-// vanilla: OozingMobEffect.numberOfSlimesToSpawn
 func OozingSlimesToSpawn(maxEntityCramming, nearbySlimes, numberRequested int) int {
 	if maxEntityCramming < 1 {
 		return numberRequested
@@ -199,21 +151,10 @@ func OozingSlimesToSpawn(maxEntityCramming, nearbySlimes, numberRequested int) i
 	return max(0, min(maxEntityCramming-nearbySlimes, numberRequested))
 }
 
-// WeavingMaxCobwebs is the most cobwebs a dying body's weaving lays, one
-// toss in two a third web. vanilla: MobEffects registers WeavingMobEffect
-// with the maxCobwebs of two plus the next int in two
 func WeavingMaxCobwebs(dice *rand.Rand) int {
 	return 2 + dice.Intn(2)
 }
 
-// applyEffectTick runs one due effect tick, reporting whether it stays.
-// Not here: bad_omen and raid_omen (the raid pass runs them), the
-// attribute-riding effects, the invisible and glowing flags, water
-// breathing's air (HasWaterBreathing), and the client-only nausea, night
-// vision, blindness and darkness.
-// vanilla: the applyEffectTick of HungerMobEffect, PoisonMobEffect,
-// WitherMobEffect, RegenerationMobEffect, AbsorptionMobEffect,
-// SaturationMobEffect and HealOrHarmMobEffect
 func applyEffectTick(v *player.Vitals, effects *effect.Set, a *player.Attributes, in *effect.Instance, hurts *[]Hurt) bool {
 	switch id := in.ID; id {
 	case effectHunger:
@@ -231,7 +172,7 @@ func applyEffectTick(v *player.Vitals, effects *effect.Set, a *player.Attributes
 	case effectAbsorption:
 		return v.Absorption > 0
 	case effectSaturation:
-		// FoodData.eat(amplifier + 1, 1.0f)
+
 		ApplyInstantSaturation(v, *in)
 	case effectInstantHealth, effectInstantDamage:
 		amount, hurt := InstantEffect(protocol.EntityTypePlayer, id, in.Amplifier, 1)
@@ -244,22 +185,16 @@ func applyEffectTick(v *player.Vitals, effects *effect.Set, a *player.Attributes
 	return true
 }
 
-// javaShift is Java's int x << n, whose shift distance is taken mod 32.
 func javaShift(x, n int32) int32 {
 	return x << (n & 31)
 }
 
-// Heal is LivingEntity.heal: nothing for the dead, capped at MaxHealthOf.
 func Heal(v *player.Vitals, effects *effect.Set, a *player.Attributes, amount float64) {
 	if v.Health > 0 {
 		v.Health = math.Min(MaxHealthOf(effects, a), v.Health+amount)
 	}
 }
 
-// MaxHealthOf is the player's max_health attribute value, its health boost
-// modifier first brought in line with the effects so a boost that changed
-// this tick counts before the attribute pass runs. A nil map is a fresh
-// player's. vanilla: LivingEntity.getMaxHealth, MobEffect.addAttributeModifiers
 func MaxHealthOf(effects *effect.Set, a *player.Attributes) float64 {
 	if a == nil {
 		a = &player.Attributes{}
@@ -272,8 +207,6 @@ func MaxHealthOf(effects *effect.Set, a *player.Attributes) float64 {
 	return a.Value(healthBoost.attribute)
 }
 
-// MaxAbsorption is the max_absorption attribute: none but what the
-// absorption effect's modifier adds, four per level.
 func MaxAbsorption(effects *effect.Set) float64 {
 	if in, ok := effects.Get(effectAbsorption); ok {
 		return float64(4 * (in.Amplifier + 1))
@@ -281,22 +214,14 @@ func MaxAbsorption(effects *effect.Set) float64 {
 	return 0
 }
 
-// clampAbsorption is onAttributeUpdated's max_absorption cap: a weaker or
-// ended absorption effect takes the extra hearts above its own with it.
 func clampAbsorption(v *player.Vitals, effects *effect.Set) {
 	v.Absorption = math.Max(0, math.Min(v.Absorption, MaxAbsorption(effects)))
 }
 
-// ClampHealth is onAttributeUpdated's max_health cap: a weaker or ended
-// health boost takes the health above the bar it leaves behind with it.
-// vanilla: LivingEntity.onAttributeUpdated
 func ClampHealth(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
 	v.Health = math.Min(v.Health, MaxHealthOf(effects, a))
 }
 
-// AddEffect gives the body an effect (vanilla: LivingEntity.addEffect),
-// reporting the change if there was one. Absorption fills the extra hearts
-// for the level given, whether or not the effect changed.
 func AddEffect(v *player.Vitals, effects *effect.Set, in effect.Instance) (effect.Change, bool) {
 	change, changed := effects.Add(in)
 	if in.ID == effectAbsorption {
@@ -306,7 +231,6 @@ func AddEffect(v *player.Vitals, effects *effect.Set, in effect.Instance) (effec
 	return change, changed
 }
 
-// RemoveEffect takes one effect off the body.
 func RemoveEffect(v *player.Vitals, effects *effect.Set, a *player.Attributes, id int32) (effect.Change, bool) {
 	change, ok := effects.Remove(id)
 	clampAbsorption(v, effects)
@@ -314,7 +238,6 @@ func RemoveEffect(v *player.Vitals, effects *effect.Set, a *player.Attributes, i
 	return change, ok
 }
 
-// ClearEffects takes every effect off the body (vanilla: LivingEntity.removeAllEffects).
 func ClearEffects(v *player.Vitals, effects *effect.Set, a *player.Attributes) []effect.Change {
 	changes := effects.Clear()
 	clampAbsorption(v, effects)
@@ -322,22 +245,17 @@ func ClearEffects(v *player.Vitals, effects *effect.Set, a *player.Attributes) [
 	return changes
 }
 
-// Consumed is what a finished use's on_consume_effects came to: the effect
-// changes and the ordered actions left to the caller because they need the world.
 type Consumed struct {
 	Changes      []effect.Change
 	WorldActions []registry.ConsumeEffect
 }
 
-// EffectBody is a body whose effects a consume effect changes: the player's
-// vitals and set, or a mob.
 type EffectBody interface {
 	AddEffect(in effect.Instance) (effect.Change, bool)
 	RemoveEffect(id int32) (effect.Change, bool)
 	ClearEffects() []effect.Change
 }
 
-// playerEffects is a player's vitals and effect set as an EffectBody.
 type playerEffects struct {
 	v       *player.Vitals
 	effects *effect.Set
@@ -354,13 +272,10 @@ func (p playerEffects) RemoveEffect(id int32) (effect.Change, bool) {
 
 func (p playerEffects) ClearEffects() []effect.Change { return ClearEffects(p.v, p.effects, p.a) }
 
-// Consume runs a consumable's on_consume_effects on the body, in order.
-// vanilla: Consumable.onConsume and the ConsumeEffect classes
 func Consume(v *player.Vitals, effects *effect.Set, a *player.Attributes, consume []registry.ConsumeEffect, rng *rand.Rand) Consumed {
 	return ConsumeOn(playerEffects{v, effects, a}, consume, rng.Float32)
 }
 
-// ConsumeOn is Consume on any body that carries effects.
 func ConsumeOn(b EffectBody, consume []registry.ConsumeEffect, nextFloat func() float32) Consumed {
 	var out Consumed
 	for _, ce := range consume {
@@ -393,30 +308,18 @@ func ConsumeOn(b EffectBody, consume []registry.ConsumeEffect, nextFloat func() 
 	return out
 }
 
-// FireImmune reports whether fire resistance turns a hurt of the given type
-// away whole (vanilla: LivingEntity.hurtServer).
 func FireImmune(effects []effect.Instance, damageType registry.DamageType) bool {
 	return damageType.InTag(registry.DamageTypeTagIDIsFire) && hasEffect(effects, effectFireResistance)
 }
 
-// HasWaterBreathing reports whether the body's effects spare its breath under
-// water: water_breathing, conduit_power or breath_of_the_nautilus (vanilla:
-// MobEffectUtil.hasWaterBreathing).
 func HasWaterBreathing(effects []effect.Instance) bool {
 	return hasEffect(effects, effectWaterBreathing) ||
 		hasEffect(effects, effectConduitPower) ||
 		hasEffect(effects, effectNautilus)
 }
 
-// turtleHelmetBreathingTicks is how long the water breathing a turtle helmet
-// grants lasts; the helmet refreshes it every tick it is worn out of water.
-// vanilla: Player.turtleHelmetTick
 const turtleHelmetBreathingTicks = 200
 
-// TurtleHelmetBreathing is the turtle helmet's water breathing with the eyes
-// out of water: 200 ticks, not ambient, no particles, icon shown. The caller
-// reads the head slot, the one the equippable component names.
-// vanilla: Player.turtleHelmetTick
 func TurtleHelmetBreathing(head protocol.ItemStack, eyesInWater bool) (effect.Instance, bool) {
 	if eyesInWater || head.Empty() || head.ItemID != int32(registry.ItemTurtleHelmet) {
 		return effect.Instance{}, false
@@ -424,32 +327,20 @@ func TurtleHelmetBreathing(head protocol.ItemStack, eyesInWater bool) (effect.In
 	return effect.New(effectWaterBreathing, turtleHelmetBreathingTicks, 0, false, false, true), true
 }
 
-// ShouldRefillAirSupply reports whether the body's effects let its breath
-// climb back up: breath_of_the_nautilus on its own does not, every other
-// combination does (vanilla: MobEffectUtil.shouldEffectsRefillAirsupply).
 func ShouldRefillAirSupply(effects []effect.Instance) bool {
 	return !hasEffect(effects, effectNautilus) ||
 		hasEffect(effects, effectWaterBreathing) ||
 		hasEffect(effects, effectConduitPower)
 }
 
-// Invisible reports whether the body's effects hide it from other players.
-// vanilla: LivingEntity.updateInvisibilityStatus
 func Invisible(effects []effect.Instance) bool {
 	return hasEffect(effects, effectInvisibility)
 }
 
-// InvisibleToOthers reports a spectator always, any other mode by the
-// Invisibility effect.
-// vanilla: ServerPlayer.updateInvisibilityStatus
 func InvisibleToOthers(mode int32, effects []effect.Instance) bool {
 	return mode == protocol.GameModeSpectator || Invisible(effects)
 }
 
-// SpectatorBodyVisible reports whether a viewer sees a player's body: a
-// spectator viewer only bodies whose camera is on themselves, others no
-// spectator's body.
-// vanilla: ServerPlayer.broadcastToPlayer
 func SpectatorBodyVisible(viewerSpectator, bodySpectator, bodyOnOwnCamera bool) bool {
 	if viewerSpectator {
 		return bodyOnOwnCamera
@@ -457,14 +348,10 @@ func SpectatorBodyVisible(viewerSpectator, bodySpectator, bodyOnOwnCamera bool) 
 	return !bodySpectator
 }
 
-// Glowing reports whether the body's effects outline it through walls.
-// vanilla: LivingEntity.isCurrentlyGlowing
 func Glowing(effects []effect.Instance) bool {
 	return hasEffect(effects, effectGlowing)
 }
 
-// EffectAddedSound is the sound an effect plays when newly added, or SoundNone.
-// vanilla: MobEffect.onEffectAdded, MobEffects.BAD_OMEN
 func EffectAddedSound(id int32) registry.Sound {
 	switch id {
 	case registry.MobEffectBadOmen:
@@ -477,9 +364,6 @@ func EffectAddedSound(id int32) registry.Sound {
 	return registry.SoundNone
 }
 
-// Resist applies the resistance effect to a hurt's damage, a fifth off per
-// level (vanilla: LivingEntity.getDamageAfterMagicAbsorb). Starvation
-// bypasses effects, the void and /kill resistance.
 func Resist(effects []effect.Instance, damageType registry.DamageType, damage float64) float64 {
 	if damageType.InTag(registry.DamageTypeTagIDBypassesEffects) ||
 		damageType.InTag(registry.DamageTypeTagIDBypassesResistance) {
@@ -494,16 +378,11 @@ func Resist(effects []effect.Instance, damageType registry.DamageType, damage fl
 	return damage
 }
 
-// ProtectionBypassed reports whether a hurt skips enchantment protection
-// (vanilla: LivingEntity.getDamageAfterMagicAbsorb returns before it for
-// bypasses_effects and bypasses_enchantments).
 func ProtectionBypassed(damageType registry.DamageType) bool {
 	return damageType.InTag(registry.DamageTypeTagIDBypassesEffects) ||
 		damageType.InTag(registry.DamageTypeTagIDBypassesEnchantments)
 }
 
-// AbsorbDamage spends the body's extra hearts on a hurt first and returns
-// what is left for the health (vanilla: Player.actuallyHurt).
 func AbsorbDamage(v *player.Vitals, damage float64) float64 {
 	left := math.Max(damage-v.Absorption, 0)
 	v.Absorption = math.Max(0, v.Absorption-(damage-left))
@@ -519,8 +398,6 @@ func hasEffect(effects []effect.Instance, id int32) bool {
 	return false
 }
 
-// Levitating reports whether the body carries Levitation, which ends a glide.
-// vanilla: LivingEntity.canGlide
 func Levitating(effects []effect.Instance) bool {
 	return hasEffect(effects, effectLevitation)
 }

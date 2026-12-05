@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 )
 
+const attributesKey = "attributes"
+
 func animalOwner(tag nbt.Tag) (uuid.UUID, bool) {
 	if id, ok := nbt.UUIDElement(tag); ok {
 		return id, true
@@ -27,7 +29,7 @@ func animalOwner(tag nbt.Tag) (uuid.UUID, bool) {
 
 func (m *Mob) SaveTo(tag nbt.Compound, gameTime func() int64) {
 	m.SaveEntityFields(tag)
-	m.SaveWith(tag, gameTime, tag["attributes"], nil, nil, nil)
+	m.SaveWith(tag, gameTime, tag[attributesKey], nil, nil, nil)
 	for key, value := range tag {
 		tag[key] = nbt.PlainCopy(value)
 	}
@@ -61,7 +63,7 @@ func (m *Mob) SaveWith(tag nbt.CompoundTag, gameTime func() int64, keptAttribute
 		if m.IsShulker() {
 			list = shulkerAttributesTag(m, list)
 		}
-		tag.Set("attributes", list)
+		tag.Set(attributesKey, list)
 		if attributes != nil {
 			attributes()
 		}
@@ -81,7 +83,7 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 		}
 	}
 	m.readRolledAttributes(compound)
-	m.loadPandaGenes(compound)
+	m.pandaGenes(c)
 	m.restoreFirst(c)
 	m.loadAttributes(compound)
 	m.healthField(c)
@@ -110,29 +112,27 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 }
 
 func (m *Mob) effectFields(c mobCodec) {
-	if !c.load {
+	c.field("active_effects", c.built(func() nbt.Tag {
 		if effects := effect.Encode(m.AllEffects()); effects != nil {
-			c.set("active_effects", *effects)
+			return *effects
 		}
-	} else if list, ok := c.tag["active_effects"].(nbt.List); ok {
-		m.RestoreEffects(effect.Decode(list))
-		if m.attrs == nil && slices.ContainsFunc(m.effects.All(), func(in effect.Instance) bool { return rules.HasEffectModifier(in.ID) }) {
-			stored, _ := nbt.Get[nbt.List](c.tag, "attributes")
-			m.SetAttributes(m.BuildAttributes(stored))
+		return nil
+	}), func(t nbt.Tag) {
+		if list, ok := t.(nbt.List); ok {
+			m.RestoreEffects(effect.Decode(list))
+			if m.attrs == nil && slices.ContainsFunc(m.effects.All(), func(in effect.Instance) bool { return rules.HasEffectModifier(in.ID) }) {
+				stored, _ := nbt.Get[nbt.List](c.tag, attributesKey)
+				m.SetAttributes(m.BuildAttributes(stored))
+			}
 		}
-	}
+	})
 }
 
 func (m *Mob) loadEquipment(tag nbt.Tag) {
 	if saved, ok := tag.(nbt.CompoundTag); ok {
-		equipment := saved.Entries()
-		m.SetEquipment(protocol.EquipMainHand, StoredSlot(equipment, "mainhand"))
-		m.SetEquipment(protocol.EquipOffHand, StoredSlot(equipment, "offhand"))
-		for i, slot := range ArmorSlotNames {
-			m.SetEquipment(protocol.EquipFeet+i, StoredSlot(equipment, slot))
+		for i, name := range slotKeys {
+			m.SetEquipment(i, StoredSlot(saved.Entries(), name))
 		}
-		m.SetEquipment(protocol.EquipBody, StoredSlot(equipment, "body"))
-		m.SetEquipment(protocol.EquipSaddle, StoredSlot(equipment, "saddle"))
 	}
 }
 
@@ -186,19 +186,12 @@ func (m *Mob) DropChancesTag() *nbt.OrderedCompound {
 	if order == nil {
 		order = defaultDropChancesOrder
 	}
+	var values [8]float32
+	copy(values[:], m.DropChances[:])
+	values[protocol.EquipBody], values[protocol.EquipSaddle] = m.BodyDropChance, m.SaddleDropChance
 	for _, i := range order.slots {
-		var name string
-		var chance float32
-		switch {
-		case i < len(LootSlotNames):
-			name, chance = LootSlotNames[i], m.DropChances[i]
-		case i == 6:
-			name, chance = "body", m.BodyDropChance
-		default:
-			name, chance = "saddle", m.SaddleDropChance
-		}
-		if chance != equipmentDropChance {
-			chances.Set(name, nbt.Float(chance))
+		if values[i] != equipmentDropChance {
+			chances.Set(slotKeys[i], nbt.Float(values[i]))
 		}
 	}
 	return chances
@@ -206,39 +199,26 @@ func (m *Mob) DropChancesTag() *nbt.OrderedCompound {
 
 func ReadDropChances(compound nbt.Compound) (chances [6]float32, body, saddle float32) {
 	chances, body, saddle = DefaultDropChances(), equipmentDropChance, equipmentDropChance
-	read := func(name string, to *float32) {
+	var targets [8]*float32
+	for i := range chances {
+		targets[i] = &chances[i]
+	}
+	targets[protocol.EquipBody], targets[protocol.EquipSaddle] = &body, &saddle
+	for i, name := range slotKeys {
 		if chance, ok := nbt.FloatField(compound, name); ok && chance >= 0 && !math.IsInf(float64(chance), 0) {
-			*to = chance
+			*targets[i] = chance
 		}
 	}
-	for i, slot := range LootSlotNames {
-		read(slot, &chances[i])
-	}
-	read("body", &body)
-	read("saddle", &saddle)
 	return chances, body, saddle
 }
 
 func equipmentTag(m *Mob) *nbt.OrderedCompound {
 	equipment := &nbt.OrderedCompound{}
-	if !m.MainHand.Empty() {
-		equipment.Set("mainhand", registry.StackTag(m.MainHand))
-	}
-	if !m.OffHand.Empty() {
-		equipment.Set("offhand", registry.StackTag(m.OffHand))
-	}
-	for i, slot := range ArmorSlotNames {
-		if !m.Worn[i].Empty() {
-			equipment.Set(slot, registry.StackTag(m.Worn[i]))
+	for i, name := range slotKeys {
+		if stack := m.EquipmentSlot(i); !stack.Empty() {
+			equipment.Set(name, registry.StackTag(stack))
 		}
 	}
-	if !m.Body.Empty() {
-		equipment.Set("body", registry.StackTag(m.Body))
-	}
-	if saddle := m.SaddleSlot(); !saddle.Empty() {
-		equipment.Set("saddle", registry.StackTag(saddle))
-	}
-
 	return equipment
 }
 

@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBlockFriction checks Block.getFriction's table: six tenths for the
-// ordinary blocks, the ice family's higher slick and the slime block's.
-// vanilla: Block.getFriction
 func TestBlockFriction(t *testing.T) {
 	cases := map[string]float64{
 		"minecraft:stone":       0.6,
@@ -26,9 +23,6 @@ func TestBlockFriction(t *testing.T) {
 	}
 }
 
-// TestReplaceableBlocksByState checks what a placement may overwrite: air,
-// the fluids and the replaceable vegetation say yes; a block standing in the
-// way says no.
 func TestReplaceableBlocksByState(t *testing.T) {
 	yes := map[string]uint16{
 		"air":         airState,
@@ -48,9 +42,7 @@ func TestReplaceableBlocksByState(t *testing.T) {
 		"furnace":             defaultState(t, "minecraft:furnace"),
 		"a flower":            defaultState(t, "minecraft:dandelion"),
 		"cobble wall default": defaultState(t, "minecraft:cobblestone_wall"),
-		// A waterlogged block is full of water and still a block standing
-		// in the way: a bucket cannot pour into it any more than a
-		// placement can.
+
 		"waterlogged": mustStateFor(t, "minecraft:oak_fence", map[string]string{"waterlogged": "true"}),
 	}
 	for what, state := range no {
@@ -60,8 +52,6 @@ func TestReplaceableBlocksByState(t *testing.T) {
 	}
 }
 
-// mustStateFor resolves one state of a named block by overrides, so the tests
-// name the exact state they mean.
 func mustStateFor(t *testing.T, name string, overrides map[string]string) uint16 {
 	t.Helper()
 	state, ok := registry.FindState(name, overrides)
@@ -71,11 +61,6 @@ func mustStateFor(t *testing.T, name string, overrides map[string]string) uint16
 	return state
 }
 
-// TestClimbableByState checks the climb question the fall asks of a body's
-// feet: the climbable tag's blocks say yes wherever their facing, an open
-// trapdoor says yes when a ladder of its own facing sits under it, and
-// everything else — a closed trapdoor, a mismatched one, the cobweb that
-// catches a fall by other means — says no.
 func TestClimbableByState(t *testing.T) {
 	eastLadder := mustStateFor(t, "minecraft:ladder", map[string]string{"facing": "east"})
 	southLadder := mustStateFor(t, "minecraft:ladder", map[string]string{"facing": "south"})
@@ -111,9 +96,6 @@ func TestClimbableByState(t *testing.T) {
 	}
 }
 
-// TestWaterByState checks the swimming question: water and every waterlogged
-// state are water, the plants whose getFluidState is a water source are too,
-// lava is the fluid it is not, and nothing dry answers yes.
 func TestWaterByState(t *testing.T) {
 	if !IsWater(defaultState(t, "minecraft:water")) {
 		t.Error("IsWater said no to water itself")

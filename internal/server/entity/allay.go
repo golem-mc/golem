@@ -313,13 +313,10 @@ func (m *Mob) allayFields(c *mobCodec) {
 	if c.load {
 		n, _ := nbt.IntField(c.tag, "DuplicationCooldown")
 		m.SetMetadataAllayCooldown(int64(max(n, 0)))
-		m.Allay.listener = nil
-		if listener, ok := nbt.Get[nbt.Compound](c.tag, "listener"); ok {
-			candidate, current, travel := decodeWardenListener(listener)
-			m.Allay.listener = vibrationListenerTag(candidate, current, travel)
-		}
-		m.loadInventory(c.tag)
-		memories := brainMemories(c.tag)
+	} else {
+		c.set("DuplicationCooldown", nbt.Long(m.Allay.cooldown))
+	}
+	m.brainFields(*c, func(memories nbt.Compound) {
 		liked, _ := nbt.Get[nbt.Compound](memories, "minecraft:liked_player")
 		m.Allay.liked, _ = nbt.UUIDField(liked, "value")
 		m.Allay.likedID = 0
@@ -328,27 +325,29 @@ func (m *Mob) allayFields(c *mobCodec) {
 		pickup, _ := nbt.Get[nbt.Compound](memories, allayPickupKey)
 		value, present := nbt.IntValue(pickup["value"])
 		m.Allay.pickupWait, m.Allay.pickupWaitSet = int(value), present
-		return
-	}
-	memories := m.newMemoryMap()
-	if m.Allay.liked != uuid.Nil {
-		memories.Set("minecraft:liked_player", memoryTag(nbt.UUIDToIntArray(m.Allay.liked)))
-	}
-	putBrainGlobalPos(memories, allayNoteKey, m.Allay.note)
-	if m.Allay.noteTicks > 0 {
-		memories.Set(allayNoteTicksKey, memoryTag(nbt.Int(m.Allay.noteTicks)))
-	}
-	if m.Allay.pickupWaitSet {
-		memories.Set(allayPickupKey, memoryTag(nbt.Int(m.Allay.pickupWait)))
-	}
-	c.set("Brain", brainTag(memories))
-	m.putInventory(c.output())
-	if m.Allay.listener != nil {
-		c.set("listener", m.Allay.listener)
-	} else {
-		c.set("listener", vibrationListenerTag(wardenVibration{}, wardenVibration{}, 0))
-	}
-	c.set("DuplicationCooldown", nbt.Long(m.Allay.cooldown))
+	}, func(memories *memoryMap) {
+		if m.Allay.liked != uuid.Nil {
+			memories.Set("minecraft:liked_player", memoryTag(nbt.UUIDToIntArray(m.Allay.liked)))
+		}
+		putBrainGlobalPos(memories, allayNoteKey, m.Allay.note)
+		memories.setPositive(allayNoteTicksKey, m.Allay.noteTicks)
+		if m.Allay.pickupWaitSet {
+			memories.Set(allayPickupKey, memoryTag(nbt.Int(m.Allay.pickupWait)))
+		}
+	})
+	m.inventoryField(*c)
+	c.field("listener", c.built(func() nbt.Tag {
+		if m.Allay.listener != nil {
+			return m.Allay.listener
+		}
+		return vibrationListenerTag(wardenVibration{}, wardenVibration{}, 0)
+	}), func(t nbt.Tag) {
+		m.Allay.listener = nil
+		if listener, ok := nbt.CompoundView(t); ok {
+			candidate, current, travel := decodeWardenListener(listener)
+			m.Allay.listener = vibrationListenerTag(candidate, current, travel)
+		}
+	})
 }
 
 const (

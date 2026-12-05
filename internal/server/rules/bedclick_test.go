@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestBedRuleOf checks each dimension type's bed and straw bed rules.
 func TestBedRuleOf(t *testing.T) {
 	for _, tc := range []struct {
 		dim   string

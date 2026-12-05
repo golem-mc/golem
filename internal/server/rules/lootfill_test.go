@@ -62,8 +62,6 @@ func TestFillLootEnchantsTheStacksItsTablesEnchant(t *testing.T) {
 	}
 }
 
-// Seed 42 of simple_dungeon on an empty 27-slot chest, as the vanilla 26.3
-// server generated it (LootTable.fill with a java.util.Random).
 func TestFillLootSeededMatchesVanillaSimpleDungeon(t *testing.T) {
 	slots := make([]protocol.ItemStack, 27)
 	if !FillLootReviewed("minecraft:chests/simple_dungeon", &LootContext{}, NewJavaRandom(42), slots, nil) {
@@ -96,8 +94,6 @@ func TestFillLootSeededMatchesVanillaSimpleDungeon(t *testing.T) {
 	}
 }
 
-// Slot layouts from vanilla 26.3's LootTable.fill on an empty 27-slot
-// container (a harness over the server jar's own classes).
 func TestFillLootSeededMatchesVanillaOtherTables(t *testing.T) {
 	cases := []struct {
 		table string

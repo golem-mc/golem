@@ -8,28 +8,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Ticks a CombatTracker keeps its entries without a new hit: 100 outside
-// combat, 300 once a living attacker started one.
-// vanilla: CombatTracker.RESET_DAMAGE_STATUS_TIME, RESET_COMBAT_STATUS_TIME
 const (
 	resetDamageTicks = 100
 	resetCombatTicks = 300
 )
 
-// fallSignificantDistance is the fall (blocks) or damage a hit must pass to
-// decide the death message of a fall.
-// vanilla: CombatTracker.getMostSignificantFall
 const fallSignificantDistance = 5
 
-// killCreditTicks is how long an attacker keeps the kill credit after its
-// last blow. vanilla: LivingEntity.resolvePlayerResponsibleForDamage, baseTick
 const killCreditTicks = 100
 
-// FallLocation is where a body was when it was hurt, the id of the vanilla
-// FallLocation; the empty string is none.
 type FallLocation string
 
-// The fall locations. vanilla: FallLocation
 const (
 	FallLocationGeneric       FallLocation = "generic"
 	FallLocationLadder        FallLocation = "ladder"
@@ -41,8 +30,6 @@ const (
 	FallLocationWater         FallLocation = "water"
 )
 
-// BlockFallLocation is the fall location of the block a body last climbed.
-// vanilla: FallLocation.blockToFallLocation
 func BlockFallLocation(state uint16) FallLocation {
 	block := registry.BlockOf(state)
 	switch block {
@@ -63,27 +50,21 @@ func BlockFallLocation(state uint16) FallLocation {
 	return FallLocationOtherClimb
 }
 
-// CombatEntry is one hurt the tracker remembers.
 type CombatEntry struct {
 	DamageType registry.DamageType
-	// Attacker is who stood behind the blow, nil for none.
+
 	Attacker *Killer
-	// DirectOnly marks an Attacker that is only the projectile or explosive
-	// that carried the blow, with no living causing entity behind it: it words
-	// the death but is neither combat, kill credit nor a knock-off.
-	// vanilla: DamageSource.getEntity, getDirectEntity
+
 	DirectOnly bool
-	// AttackerID is the entity ID behind the blow plus one, zero for none.
+
 	AttackerID   int32
 	Damage       float64
 	FallDistance float64
 	Location     FallLocation
-	// Tick is the body's tick the hurt was recorded at.
+
 	Tick int
 }
 
-// CombatTracker is the recent hurts of one body, which word its death.
-// vanilla: CombatTracker
 type CombatTracker struct {
 	entries        []CombatEntry
 	lastDamageTick int
@@ -91,9 +72,6 @@ type CombatTracker struct {
 	takingDamage   bool
 }
 
-// Record adds a hurt taken at the body's tick. A death clears the tracker
-// (Clear), so no hurt finds a dead body's entries.
-// vanilla: CombatTracker.recordDamage
 func (t *CombatTracker) Record(tick int, entry CombatEntry) {
 	t.recheck(tick)
 	entry.Tick = tick
@@ -105,13 +83,10 @@ func (t *CombatTracker) Record(tick int, entry CombatEntry) {
 	}
 }
 
-// Clear forgets every entry, as a death does.
 func (t *CombatTracker) Clear() {
 	*t = CombatTracker{}
 }
 
-// WithAttackers is a copy of the tracker whose entries' attackers are
-// name(AttackerID), nil for one that is gone.
 func (t *CombatTracker) WithAttackers(name func(attackerID int32) *Killer) CombatTracker {
 	c := *t
 	c.entries = slices.Clone(t.entries)
@@ -123,9 +98,6 @@ func (t *CombatTracker) WithAttackers(name func(attackerID int32) *Killer) Comba
 	return c
 }
 
-// Attackers are the attacker IDs (entity ID plus one) of the remembered
-// hurts, which KillCredit may ask alive about. A tracker whose window has
-// passed at tick remembers nothing.
 func (t *CombatTracker) Attackers(tick int) []int32 {
 	t.recheck(tick)
 	var ids []int32
@@ -137,14 +109,6 @@ func (t *CombatTracker) Attackers(tick int) []int32 {
 	return ids
 }
 
-// KillCredit is the entry whose attacker is credited at tick, nil for none.
-// remembered reports that the body remembers a player who hurt it; player is
-// that player when they can be credited, as an entry with no AttackerID, and
-// nil credits nobody, never a mob. Without a remembered player it is the
-// latest angering attacker if it is still within the memory. alive reports
-// whether an attacker (entity ID plus one) is still there; a nil alive keeps
-// all.
-// vanilla: LivingEntity.getKillCredit
 func (t *CombatTracker) KillCredit(tick int, player *Killer, remembered bool, alive func(attackerID int32) bool) *CombatEntry {
 	t.recheck(tick)
 	credit := func(e *CombatEntry) *CombatEntry {
@@ -159,8 +123,7 @@ func (t *CombatTracker) KillCredit(tick int, player *Killer, remembered bool, al
 	if remembered {
 		return nil
 	}
-	// vanilla: LivingEntity.resolveMobResponsibleForDamage keeps one slot,
-	// so an older mob never stands in for a gone or expired latest one.
+
 	for i := len(t.entries) - 1; i >= 0; i-- {
 		if e := &t.entries[i]; e.Attacker != nil && !e.DirectOnly && !e.DamageType.InTag(registry.DamageTypeTagIDNoAnger) {
 			return credit(e)
@@ -179,20 +142,14 @@ func (t *CombatTracker) recheck(tick int) {
 	}
 }
 
-// isFallVariantType is a damage type whose death_message_type is the fall
-// variants.
-// vanilla: DamageType.deathMessageType
 func isFallVariantType(damageType registry.DamageType) bool {
 	return damageType.Info().DeathMessage == registry.DeathMessageFallVariants
 }
 
-// isFallTagType is a damage type in the is_fall tag.
 func isFallTagType(damageType registry.DamageType) bool {
 	return isFallVariantType(damageType) || damageType == DamageTypeStalagmite
 }
 
-// mostSignificantFall is the entry a fall message is worded by, nil for none.
-// vanilla: CombatTracker.getMostSignificantFall
 func (t *CombatTracker) mostSignificantFall() *CombatEntry {
 	var result, alternative *CombatEntry
 	var altDamage, bestFall float64
@@ -221,9 +178,6 @@ func (t *CombatTracker) mostSignificantFall() *CombatEntry {
 	return nil
 }
 
-// DeathMessage words the death of the body whose last recorded hurt killed
-// it. victim is the body's display name.
-// vanilla: CombatTracker.getDeathMessage
 func (t *CombatTracker) DeathMessage(victim protocol.Text) protocol.Text {
 	tick := 0
 	if len(t.entries) > 0 {
@@ -232,7 +186,6 @@ func (t *CombatTracker) DeathMessage(victim protocol.Text) protocol.Text {
 	return t.DeathMessageAlive(victim, tick, nil, false, nil)
 }
 
-// DeathMessageAlive is DeathMessage at tick whose kill credit is KillCredit's.
 func (t *CombatTracker) DeathMessageAlive(victim protocol.Text, tick int, player *Killer, remembered bool, alive func(attackerID int32) bool) protocol.Text {
 	if len(t.entries) == 0 {
 		return protocol.Text{Translate: "death.attack.generic", With: []protocol.Text{victim}}
@@ -248,16 +201,13 @@ func (t *CombatTracker) DeathMessageAlive(victim protocol.Text, tick int, player
 		}
 	}
 	if last.Attacker == nil && last.DamageType.Info().DeathMessage != registry.DeathMessageIntentionalGameDesign {
-		// A blow with nobody behind it names the kill credit:
-		// "<message>.player".
-		// vanilla: DamageSource.getLocalizedDeathMessage
+
 		if credit := t.KillCredit(tick, player, remembered, alive); credit != nil {
 			return KillCreditMessage(last.DamageType, victim, credit.Attacker)
 		}
 	}
 	if isFallVariantType(last.DamageType) {
-		// No knock-off entry: the plain "death.attack.fall".
-		// vanilla: CombatTracker.getDeathMessage
+
 		return namedDeath("death.attack.fall", victim, last.Attacker)
 	}
 	return DeathMessage(last.DamageType, victim, last.Attacker)

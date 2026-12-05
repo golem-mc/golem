@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// groundWorld is stone below y=64 and a wall at x=12, over air.
 type groundWorld struct{}
 
 func (groundWorld) BlockAt(x, y, z int32) uint16 {
@@ -20,9 +19,6 @@ func (groundWorld) BlockAt(x, y, z int32) uint16 {
 	return 0
 }
 
-// explosionBlocksMap keeps vanilla's float operations and a map of reached
-// cells, independent of the production bitset and its reach bound.
-// vanilla: ServerExplosion.calculateExplodedPositions
 func explosionBlocksMap(w BlockReader, rng *rand.Rand, x, y, z, radius float64, override func(bx, by, bz int32) (float64, bool)) [][3]int32 {
 	destroyed := map[[3]int32]struct{}{}
 	for gx := range 16 {
@@ -73,7 +69,7 @@ func explosionBlocksMap(w BlockReader, rng *rand.Rand, x, y, z, radius float64, 
 }
 
 func TestExplosionBlocksMatchesMapRayCast(t *testing.T) {
-	// A resistance under -0.3 lets rays outrun the bitset's reach.
+
 	runaway := func(bx, by, bz int32) (float64, bool) { return -0.9, by > 62 }
 	cases := []struct {
 		name     string
@@ -86,8 +82,7 @@ func TestExplosionBlocksMatchesMapRayCast(t *testing.T) {
 		{"big", 12, 0.5, 66, 0.5, nil},
 		{"wind", 1.2, 5.5, 64.5, 5.5, func(bx, by, bz int32) (float64, bool) { return -0.3, true }},
 		{"runaway", 4, 8.5, 72, 8.5, runaway},
-		// The first step's greatest X component straddles a cell boundary
-		// only when the grid components round to float before normalizing.
+
 		{"positive_boundary", 0.34, 0.7013244978332901, 72.5, 0.5, nil},
 		{"negative_boundary", 0.34, 0.2986755021667099, 72.5, 0.5, nil},
 		{"fractional_resistance", 4.1, -0.125, 67.0625, -0.875, func(int32, int32, int32) (float64, bool) { return 0.123456789, true }},
@@ -105,8 +100,7 @@ func TestExplosionBlocksMatchesMapRayCast(t *testing.T) {
 				if len(want) == 0 {
 					t.Fatal("empty reference")
 				}
-				// One nextFloat per boundary ray, regardless of resistance
-				// or the number of steps the remaining power can afford.
+
 				raysRNG := rand.New(rand.NewSource(seed))
 				for range 16*16*16 - 14*14*14 {
 					raysRNG.Float32()
@@ -137,7 +131,6 @@ func BenchmarkExplosionBlocks(b *testing.B) {
 	}
 }
 
-// caveGroundWorld replaces only groundWorld's air, preserving its obstacles.
 type caveGroundWorld struct{}
 
 func (caveGroundWorld) BlockAt(x, y, z int32) uint16 {

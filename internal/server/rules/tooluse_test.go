@@ -86,10 +86,10 @@ func TestPumpkinCarve(t *testing.T) {
 	}{
 		{protocol.FaceWest, 0, "west", -1, 0},
 		{protocol.FaceSouth, 90, "south", 0, 1},
-		{protocol.FaceTop, 0, "north", 0, -1},   // looking south
-		{protocol.FaceBottom, 90, "east", 1, 0}, // looking west
-		{protocol.FaceTop, -90, "west", -1, 0},  // looking east
-		{protocol.FaceTop, 180, "south", 0, 1},  // looking north
+		{protocol.FaceTop, 0, "north", 0, -1},
+		{protocol.FaceBottom, 90, "east", 1, 0},
+		{protocol.FaceTop, -90, "west", -1, 0},
+		{protocol.FaceTop, 180, "south", 0, 1},
 	}
 	for _, c := range cases {
 		state, dx, dz := PumpkinCarve(c.face, c.yaw)

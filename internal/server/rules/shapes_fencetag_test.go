@@ -6,11 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A pack that adds a huge mushroom block to #minecraft:fences does not make
-// the neighbour pass connect its faces: the update goes through the block's
-// class, while a real fence still connects to the stone.
-// The tags are process-wide, so the test is not parallel.
-// vanilla: HugeMushroomBlock.updateShape, FenceBlock.updateShape
 func TestFencesTagExpansionKeepsShapeUpdatesOnFenceBlocks(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	registry.ApplyPackTags(registry.PackTags{"minecraft:block": {

@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// EquipmentModifiers returns the modifiers a stack in slot applies: its
-// attribute_modifiers whose group holds the slot, plus its enchantments'
-// attribute effects (data id over the slot). A broken item applies none.
-// vanilla: ItemStack.forEachModifier(EquipmentSlot, ...)
 func EquipmentModifiers(stack protocol.ItemStack, slot string) []registry.AttributeModifier {
 	if stack.Empty() || broken(stack) {
 		return nil
@@ -46,9 +42,6 @@ func EquipmentModifiers(stack protocol.ItemStack, slot string) []registry.Attrib
 	return out
 }
 
-// EquipmentAttributeValue is the attribute's default with only the
-// equipment's modifiers: a mob's view, as mobs keep no attribute map here.
-// vanilla: LivingEntity.collectEquipmentChanges, AttributeInstance.calculateValue
 func EquipmentAttributeValue(pieces []EnchPiece, id registry.AttributeID) float64 {
 	attr := id.Attribute()
 	in := player.AttributeInstance{Attribute: attr, Base: attr.Default}
@@ -62,20 +55,10 @@ func EquipmentAttributeValue(pieces []EnchPiece, id registry.AttributeID) float6
 	return in.Value()
 }
 
-// BurningTimeAttribute scales every ignition's tick count.
-// vanilla: LivingEntity.igniteForTicks
 const BurningTimeAttribute = registry.AttributeBurningTime
 
-// ExplosionKnockbackResistanceAttribute is the share of a blast's push a
-// living body shrugs off.
-// vanilla: ServerExplosion.hurtEntities
 const ExplosionKnockbackResistanceAttribute = registry.AttributeExplosionKnockbackResistance
 
-// ApproximateAttributeWith is the attribute with the stack's
-// attribute_modifiers over base, which a mob's pickup ranks pieces by.
-// Callers pass base 0, exact for the add-value modifiers weapons and armour
-// carry.
-// vanilla: Mob.getApproximateAttributeWith, ItemAttributeModifiers.compute
 func ApproximateAttributeWith(stack protocol.ItemStack, attribute registry.AttributeID, slot string, base float64) float64 {
 	if stack.Empty() {
 		return base
@@ -97,19 +80,14 @@ func ApproximateAttributeWith(stack protocol.ItemStack, attribute registry.Attri
 	return value
 }
 
-// broken is ItemStack.isBroken: worn to its max damage.
 func broken(stack protocol.ItemStack) bool {
 	return registry.StackDamageable(stack) && stack.Damage >= registry.StackMaxDamage(stack)
 }
 
-// UpdateEquipmentAttributes moves the modifiers of every equipment slot whose
-// stack has changed since the last call: the old stack's come off, then the
-// new one's go on. vanilla: LivingEntity.collectEquipmentChanges
 func UpdateEquipmentAttributes(a *player.Attributes, now player.Equipment) {
 	var changed [len(player.EquipmentSlots)]bool
 	for i, slot := range player.EquipmentSlots {
-		// Two empty stacks carry no modifiers; skipping them spares the
-		// component compare on most slots of most players every tick.
+
 		if now[i].Empty() && a.Worn[i].Empty() || now[i].Equal(a.Worn[i]) {
 			continue
 		}
@@ -130,29 +108,21 @@ func UpdateEquipmentAttributes(a *player.Attributes, now player.Equipment) {
 	}
 }
 
-// Player-state modifiers: creative reach, sprint, and the crouch's
-// locator-bar hide.
-// vanilla: ServerPlayer's CREATIVE_*_INTERACTION_RANGE_MODIFIER and
-// WAYPOINT_TRANSMIT_RANGE_CROUCH_MODIFIER, LivingEntity.SPEED_MODIFIER_SPRINTING
 var (
 	creativeBlockRange  = player.Modifier{ID: "minecraft:creative_mode_block_range", Amount: 0.5}
 	creativeEntityRange = player.Modifier{ID: "minecraft:creative_mode_entity_range", Amount: 2}
 	sprintingSpeed      = player.Modifier{ID: "minecraft:sprinting", Amount: float64(float32(0.3)),
 		Operation: registry.AttributeAddMultipliedTotal}
-	// crouchHide takes the whole of a crouching player's waypoint transmit
-	// range down: the crouch is how a player steps off the locator bar.
+
 	crouchHide = player.Modifier{ID: "minecraft:waypoint_transmit_range_crouch", Amount: -1,
 		Operation: registry.AttributeAddMultipliedTotal}
 )
 
-// UpdateStateAttributes puts on or takes off the modifiers that follow the
-// game mode, the sprint and the crouch.
-// vanilla: ServerPlayer.updatePlayerAttributes, LivingEntity.setSprinting
 func UpdateStateAttributes(a *player.Attributes, creative, sprinting, crouching bool) {
 	toggle(a, registry.AttributeBlockInteractionRange, creativeBlockRange, creative)
 	toggle(a, registry.AttributeEntityInteractionRange, creativeEntityRange, creative)
 	toggle(a, registry.AttributeMovementSpeed, sprintingSpeed, sprinting)
-	// ServerPlayer.updatePlayerAttributes obtains the instance even while standing.
+
 	a.Instance(registry.AttributeWaypointTransmitRange)
 	toggle(a, registry.AttributeWaypointTransmitRange, crouchHide, crouching)
 }
@@ -165,15 +135,8 @@ func toggle(a *player.Attributes, attribute registry.AttributeID, m player.Modif
 	}
 }
 
-// freezeSlowModifier is the transient movement_speed modifier the powder
-// snow puts on a body: vanilla's own ID, an ADD_VALUE whose amount follows
-// the frozen share of the full.
 var freezeSlowModifier = player.Modifier{ID: "minecraft:powder_snow", Operation: registry.AttributeAddValue}
 
-// UpdateFreezeAttributes applies powder snow's slow (-0.05 times the frozen
-// share) while frozen ticks remain and the block underneath is not air, and
-// removes it otherwise. It tracks the counter, so is refreshed every tick.
-// vanilla: LivingEntity.tryAddFrost, removeFrost
 func UpdateFreezeAttributes(a *player.Attributes, ticksFrozen int, underfootAir bool) {
 	if ticksFrozen <= 0 || underfootAir {
 		a.RemoveModifier(registry.AttributeMovementSpeed, freezeSlowModifier.ID)
@@ -184,16 +147,6 @@ func UpdateFreezeAttributes(a *player.Attributes, ticksFrozen int, underfootAir 
 	a.AddModifier(registry.AttributeMovementSpeed, m)
 }
 
-// effectModifiers are the effects' attribute modifiers, per level: speed
-// and slowness on movement_speed, strength +3 and weakness -4 attack_damage,
-// jump boost +1 safe_fall_distance, haste and mining fatigue 0.1
-// attack_speed, invisibility all of waypoint_transmit_range, health boost +4
-// max_health, absorption +4 max_absorption, luck and unluck ±1 luck. Speed,
-// slowness, haste, mining fatigue and invisibility multiply the total; the
-// rest add.
-// vanilla: MobEffects.SPEED, SLOWNESS, STRENGTH, WEAKNESS, JUMP_BOOST,
-// HASTE, MINING_FATIGUE, INVISIBILITY, HEALTH_BOOST, ABSORPTION, LUCK,
-// UNLUCK
 var effectModifiers = []effectModifier{
 	{registry.MobEffectSpeed, registry.AttributeMovementSpeed, "minecraft:effect.speed", float64(float32(0.2)), registry.AttributeAddMultipliedTotal},
 	{registry.MobEffectSlowness, registry.AttributeMovementSpeed, "minecraft:effect.slowness", float64(float32(-0.15)), registry.AttributeAddMultipliedTotal},
@@ -209,8 +162,6 @@ var effectModifiers = []effectModifier{
 	{registry.MobEffectUnluck, registry.AttributeLuck, "minecraft:effect.unluck", -1, registry.AttributeAddValue},
 }
 
-// healthBoost is health boost's max_health modifier, which MaxHealthOf
-// applies ahead of the attribute pass.
 var healthBoost = effectModifiers[slices.IndexFunc(effectModifiers, func(em effectModifier) bool {
 	return em.effect == registry.MobEffectHealthBoost
 })]
@@ -223,22 +174,16 @@ type effectModifier struct {
 	operation registry.AttributeOperation
 }
 
-// UpdateEffectAttributes applies the effects' modifiers (amount times
-// amplifier+1) and removes those of ended effects.
-// vanilla: MobEffect.addAttributeModifiers, removeAttributeModifiers
 func UpdateEffectAttributes(a *player.Attributes, active []effect.Instance) {
 	updateEffectAttributes(a, active, func(effectModifier) bool { return true })
 }
 
-// UpdateSupportedEffectAttributes applies effect modifiers to attributes in the body's supplier.
 func UpdateSupportedEffectAttributes(a *player.Attributes, active []effect.Instance) {
 	updateEffectAttributes(a, active, func(em effectModifier) bool { return a.Has(em.attribute) })
 }
 
-// HasEffectModifier reports whether the effect carries an attribute modifier.
 func HasEffectModifier(id int32) bool { return modifierOf(id) != nil }
 
-// effectModifierByID indexes effectModifiers by effect ID.
 var effectModifierByID = func() (t [64]*effectModifier) {
 	for i, em := range effectModifiers {
 		t[em.effect] = &effectModifiers[i]
@@ -253,10 +198,6 @@ func modifierOf(id int32) *effectModifier {
 	return effectModifierByID[id]
 }
 
-// ApplyEffectChange puts on or takes off the one modifier of the changed
-// effect, where the map has its attribute. An add or refresh removes the
-// modifier first, so it is re-added at the end of the list.
-// vanilla: LivingEntity.onEffectUpdated, MobEffect.addAttributeModifiers, removeAttributeModifiers
 func ApplyEffectChange(a *player.Attributes, ch effect.Change) {
 	em := modifierOf(ch.Instance.ID)
 	if em == nil || !a.Has(em.attribute) {
@@ -264,7 +205,7 @@ func ApplyEffectChange(a *player.Attributes, ch effect.Change) {
 	}
 	switch ch.Kind {
 	case effect.Removed:
-		a.Instance(em.attribute) // vanilla creates the instance even without the modifier
+		a.Instance(em.attribute)
 		em.apply(a, ch.Instance, false)
 	default:
 		a.RemoveModifier(em.attribute, em.id)
@@ -286,7 +227,6 @@ func updateEffectAttributes(a *player.Attributes, active []effect.Instance, want
 	}
 }
 
-// apply puts the modifier on for in, or takes it off when the effect is not on.
 func (em effectModifier) apply(a *player.Attributes, in effect.Instance, on bool) {
 	if !on {
 		a.RemoveModifier(em.attribute, em.id)
@@ -297,16 +237,10 @@ func (em effectModifier) apply(a *player.Attributes, in effect.Instance, on bool
 	})
 }
 
-// ArmourValue is what the armour attribute gives the damage formula: its
-// value rounded down, and the toughness as it is.
-// vanilla: LivingEntity.getArmorValue, getDamageAfterArmorAbsorb
 func ArmourValue(a *player.Attributes) (points, toughness float64) {
 	return math.Floor(a.Value(registry.AttributeArmor)), a.Value(registry.AttributeArmorToughness)
 }
 
-// KnockbackScale is what is left of a shove after the knockback
-// resistance, nothing at all from full resistance up.
-// vanilla: LivingEntity.knockback
 func KnockbackScale(a *player.Attributes) float64 {
 	return max(0, 1-a.Value(registry.AttributeKnockbackResistance))
 }

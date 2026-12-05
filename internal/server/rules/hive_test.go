@@ -10,8 +10,6 @@ type oneBlock uint16
 
 func (b oneBlock) BlockAt(x, y, z int32) uint16 { return uint16(b) }
 
-// TestHiveHarvest checks that only a full hive reads full and that emptying
-// it resets the level.
 func TestHiveHarvest(t *testing.T) {
 	if _, full := FullHiveAt(oneBlock(stateOf(t, "minecraft:stone")), 0, 0, 0); full {
 		t.Error("stone is not a hive")

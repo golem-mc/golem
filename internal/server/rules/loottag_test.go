@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Built-in enchant functions read their tag from the loaded tags, so a pack
-// that replaces one changes every built-in table that names it.
 func TestBuiltinEnchantFunctionsFollowLoadedTags(t *testing.T) {
 	unbreaking, _ := registry.EnchantmentID("minecraft:unbreaking")
 	featherFalling, _ := registry.EnchantmentID("minecraft:feather_falling")

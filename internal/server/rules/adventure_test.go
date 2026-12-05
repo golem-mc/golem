@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A can_place_on or can_break component's raw wire bytes, as the client
-// writes them: the list of predicates the caller spells, wrapped as the one
-// component the stack carries. The gates decode the same bytes again, so a
-// rule that matches here is the same bytes that match in play.
 func adventureComponentStack(component int32, predicates func(*protocol.Buffer)) protocol.ItemStack {
 	var value protocol.Buffer
 	predicates(&value)
@@ -21,31 +17,25 @@ func adventureComponentStack(component int32, predicates func(*protocol.Buffer))
 	}
 }
 
-// predicate writes one block predicate's own fields, the body of the list
-// entry the caller counted: the block set the caller spells (or none), one
-// property matcher (or none), and whether the block-entity NBT guard is
-// carried.
 func predicate(b *protocol.Buffer, blocks func(*protocol.Buffer), prop func(*protocol.Buffer), guarded bool) {
 	if blocks == nil {
-		b.PutBool(false) // no block set: every kind passes that half
+		b.PutBool(false)
 	} else {
 		b.PutBool(true)
 		blocks(b)
 	}
 	if prop == nil {
-		b.PutBool(false) // no property matchers
+		b.PutBool(false)
 	} else {
 		b.PutBool(true)
 		b.PutVarInt(1)
 		prop(b)
 	}
 	b.PutBool(guarded)
-	b.PutVarInt(0) // no exact component matchers
-	b.PutVarInt(0) // no partial ones
+	b.PutVarInt(0)
+	b.PutVarInt(0)
 }
 
-// onePredicate is a predicate list of one: the list's count ahead of the
-// single body.
 func onePredicate(blocks func(*protocol.Buffer), prop func(*protocol.Buffer), guarded bool) func(*protocol.Buffer) {
 	return func(b *protocol.Buffer) {
 		b.PutVarInt(1)
@@ -53,9 +43,8 @@ func onePredicate(blocks func(*protocol.Buffer), prop func(*protocol.Buffer), gu
 	}
 }
 
-// inlineBlocks writes a block set of inline block registry IDs.
 func inlineBlocks(b *protocol.Buffer, names ...string) {
-	b.PutVarInt(int32(len(names)) + 1) // one past the count
+	b.PutVarInt(int32(len(names)) + 1)
 	for _, name := range names {
 		id, ok := registry.BlockIDs[name]
 		if !ok {
@@ -65,13 +54,11 @@ func inlineBlocks(b *protocol.Buffer, names ...string) {
 	}
 }
 
-// tagBlocks writes a block set naming a tag.
 func tagBlocks(b *protocol.Buffer, tag string) {
 	b.PutVarInt(0)
 	b.PutString(tag)
 }
 
-// exactProp writes one property matcher of the exact form.
 func exactProp(prop, value string) func(*protocol.Buffer) {
 	return func(b *protocol.Buffer) {
 		b.PutString(prop)
@@ -80,8 +67,6 @@ func exactProp(prop, value string) func(*protocol.Buffer) {
 	}
 }
 
-// rangedProp writes one property matcher of the ranged form, each bound
-// present when its string is not empty.
 func rangedProp(prop, min, max string) func(*protocol.Buffer) {
 	return func(b *protocol.Buffer) {
 		b.PutString(prop)
@@ -97,10 +82,6 @@ func rangedProp(prop, min, max string) func(*protocol.Buffer) {
 	}
 }
 
-// TestAdventureComponentGatesMatch checks the two components' predicate
-// matching: the block set inline or by tag, the exact and ranged property
-// matchers, and the shapes that fit nothing.
-// vanilla: BlockPredicate.matches, StatePropertiesPredicate.matches
 func TestAdventureComponentGatesMatch(t *testing.T) {
 	dirt := registry.BlockStates["minecraft:dirt"]
 	stone := registry.BlockStates["minecraft:stone"]
@@ -222,7 +203,7 @@ func TestAdventureComponentGatesMatch(t *testing.T) {
 		{
 			name: "one predicate not fitting and another fitting",
 			stack: adventureComponentStack(protocol.DataComponentCanPlaceOn, func(b *protocol.Buffer) {
-				b.PutVarInt(2) // the list's count
+				b.PutVarInt(2)
 				predicate(b, func(b *protocol.Buffer) { inlineBlocks(b, "minecraft:stone") }, nil, false)
 				predicate(b, func(b *protocol.Buffer) { inlineBlocks(b, "minecraft:dirt") }, nil, false)
 			}),
@@ -250,12 +231,6 @@ func TestAdventureComponentGatesMatch(t *testing.T) {
 	}
 }
 
-// TestAdventurePredicateVoicesMatchVanilla pins the three matcher quirks the
-// component decoder leaves to the match: a tag named without a namespace is
-// qualified, an exact number is read as its number so "07" is 7, and a range
-// bound the property does not accept fits nothing. It also pins the boolean
-// and enum ranges, which compare by the property's own order.
-// vanilla: StatePropertiesPredicate.matches, IntegerProperty.getValue
 func TestAdventurePredicateVoicesMatchVanilla(t *testing.T) {
 	oakLog := registry.BlockStates["minecraft:oak_log"]
 	wheat7 := mustState(t, "minecraft:wheat", map[string]string{"age": "7"})
@@ -341,10 +316,6 @@ func TestAdventurePredicateVoicesMatchVanilla(t *testing.T) {
 	}
 }
 
-// TestBlockActionRestricted checks the dig gate over every mode: the modes
-// that build dig, spectator touches nothing, and adventure reaches as far
-// as the main hand's can_break.
-// vanilla: Player.blockActionRestricted
 func TestBlockActionRestricted(t *testing.T) {
 	leaves := mustState(t, "minecraft:oak_leaves", map[string]string{"persistent": "true"})
 	stone := registry.BlockStates["minecraft:stone"]
@@ -369,8 +340,7 @@ func TestBlockActionRestricted(t *testing.T) {
 			t.Errorf("BlockActionRestricted(mode %d) = %t, want %t", tc.mode, got, tc.want)
 		}
 	}
-	// The gates answer their own component alone: a can_break set names what
-	// a dig may reach, not what a build may stand on.
+
 	if CanPlaceOnInAdventureMode(breaksLeaves, AdventureTarget{State: stone}) {
 		t.Error("CanPlaceOnInAdventureMode read a can_break set's blocks")
 	}

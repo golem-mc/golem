@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// FillLootReviewed is FillLoot with review seeing the rolled stacks before
-// they are split and placed; it returns the stacks to place, none to place
-// nothing, the table still counting as rolled.
 func FillLootReviewed(name string, ctx *LootContext, rng LootRand, slots []protocol.ItemStack, review func([]protocol.ItemStack) []protocol.ItemStack) bool {
 	table, ok := registry.FindLootTable(name)
 	if !ok {
@@ -36,9 +33,6 @@ func FillLootReviewed(name string, ctx *LootContext, rng LootRand, slots []proto
 	return true
 }
 
-// shuffleAndSplit splits the stacks of more than one item at random while
-// the container has free slots to spare, then shuffles all of them.
-// vanilla: LootTable.shuffleAndSplitItems
 func shuffleAndSplit(stacks []protocol.ItemStack, free int, rng LootRand) []protocol.ItemStack {
 	var result, splittable []protocol.ItemStack
 	for _, s := range stacks {
@@ -74,8 +68,6 @@ func shuffleAndSplit(stacks []protocol.ItemStack, free int, rng LootRand) []prot
 	return result
 }
 
-// nextIntBetween is a uniform integer in [lo, hi], lo when the range is empty.
-// vanilla: Mth.nextInt
 func nextIntBetween(rng LootRand, lo, hi int) int {
 	if lo >= hi {
 		return lo
@@ -83,8 +75,6 @@ func nextIntBetween(rng LootRand, lo, hi int) int {
 	return lo + rng.Intn(hi-lo+1)
 }
 
-// shuffle permutes n items from the end, as vanilla's list shuffle does.
-// vanilla: Util.shuffle
 func shuffle(rng LootRand, n int, swap func(i, j int)) {
 	for i := n; i > 1; i-- {
 		swap(i-1, rng.Intn(i))

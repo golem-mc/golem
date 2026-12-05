@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ItemText is a stack's display name with a show-item hover of count (/give
-// shows one whatever it gave, /item as many as it put). An empty stack, or one of air at any
-// count, shows as air. The name sits in an empty text's Extra, as vanilla nests it.
-// vanilla: ItemStack.getDisplayName
 func ItemText(stack protocol.ItemStack, count int32) protocol.Text {
 	if stack.Empty() || registry.Item(stack.ItemID) == registry.ItemAir {
 		return protocol.Text{
@@ -25,8 +21,7 @@ func ItemText(stack protocol.ItemStack, count int32) protocol.Text {
 		rarity = registry.Rarity(own)
 	}
 	if stack.Enchanted() {
-		// The bump vanilla's ItemStack.getRarity gives: an enchanted stack
-		// is read one step rarer than its item, the rare capping at epic.
+
 		if rarity < registry.RarityRare {
 			rarity = registry.RarityRare
 		} else {
@@ -49,19 +44,15 @@ func ItemText(stack protocol.ItemStack, count int32) protocol.Text {
 	}
 }
 
-// nested wraps name as the empty text the square brackets enclose.
 func nested(name protocol.Text) protocol.Text {
 	return protocol.Text{Extra: []protocol.Text{name}}
 }
 
-// ItemName is a stack's hover name, with its custom name styled in italics.
-// vanilla: ItemStack.getHoverName, ItemStack.getCustomName
 func ItemName(stack protocol.ItemStack) protocol.Text {
 	if stack.CustomName != nil {
 		name := *stack.CustomName
 		if name.Raw != nil {
-			// A Raw text is only its tag; the italic goes on a parent its
-			// own italic:false still overrides.
+
 			return protocol.Text{Italic: true, Extra: []protocol.Text{name}}
 		}
 		name.Italic = true
@@ -73,8 +64,6 @@ func ItemName(stack protocol.ItemStack) protocol.Text {
 	return ItemTypeName(stack)
 }
 
-// ItemTypeName returns the stack's item name, including item-specific overrides.
-// vanilla: ItemStack.getItemName, Item.getName
 func ItemTypeName(stack protocol.ItemStack) protocol.Text {
 	key, ok := registry.ItemTranslationKey(stack.ItemID)
 	if !ok {
@@ -83,7 +72,7 @@ func ItemTypeName(stack protocol.ItemStack) protocol.Text {
 	switch registry.Item(stack.ItemID) {
 	case registry.ItemPotion, registry.ItemSplashPotion, registry.ItemLingeringPotion, registry.ItemTippedArrow:
 		if stack.Removes(protocol.DataComponentPotionContents) {
-			// No contents to name: the item's own name, as Item.getName.
+
 			break
 		}
 		return protocol.Text{Translate: key + ".effect." + potionSuffix(stack)}
@@ -112,10 +101,6 @@ func ItemTypeName(stack protocol.ItemStack) protocol.Text {
 	return protocol.Text{Translate: key}
 }
 
-// potionSuffix names a potion item's contents in its translation key: the
-// custom name, else the potion's name (Potion.name drops a long_ or strong_
-// prefix), else "empty", which a stack without potion_contents also is.
-// vanilla: PotionContents.getName
 func potionSuffix(stack protocol.ItemStack) string {
 	contents, ok := stack.PotionContentsOf()
 	if !ok {

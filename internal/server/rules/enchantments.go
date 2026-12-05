@@ -10,105 +10,64 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Enchantment effects are evaluated from each minecraft:enchantment entry's
-// "effects" map: components (hit damage, armour protection, spared wear) of
-// level-based values, each gated by a loot-predicate condition.
-// vanilla: EnchantmentHelper
-//
-// EnchContext is what the conditions ask about, shaped like vanilla's damage
-// context: damage type, directness, the hit's three bodies by entity type ID,
-// and the stack match_tool tests, empty wherever vanilla's context has no
-// tool, so match_tool refuses outside item contexts. An unset body is -1 and
-// matches nothing.
 type EnchContext struct {
 	Thundering, CanSeeSky bool
 	Block                 registry.Block
 	DamageType            registry.DamageType
-	// Direct is vanilla's DamageSource.isDirect: whether the blow's cause
-	// and its carrier are one - a swung weapon, and the environment's
-	// blows with nobody behind them, but not an arrow its shooter shot.
+
 	Direct bool
-	// Victim, Attacker and DirectAttacker are minecraft:entity_type IDs of
-	// the hurt body, the one the blow is attributed to and the one that
-	// carried it; -1 for none (a causeless environment blow).
+
 	Victim, Attacker, DirectAttacker int32
-	// DirectAttackerFlying includes gliding and ability flight (EntityFlagsPredicate).
+
 	DirectAttackerFlying       bool
 	DirectAttackerFallDistance float64
-	// Tool is what match_tool sees: the item the effect runs on (the tool
-	// worn, the ammunition spent); empty in damage contexts, where vanilla
-	// has no tool.
+
 	Tool protocol.ItemStack
-	// User is the state of the body running a user-side effect.
+
 	User EnchUser
-	// Level and Rand are the enchantment level and the dice a
-	// random_chance condition reads; set per enchantment by the walk that
-	// owns them, nil dice refusing every chance.
+
 	Level int32
 	Rand  *rand.Rand
-	// Active is the location_changed walk's ENCHANTMENT_ACTIVE: whether the
-	// entry was active before this run; nil outside that walk, where
-	// enchantment_active_check fails.
-	// vanilla: Enchantment.locationContext
+
 	Active *bool
-	// Body is a frozen snapshot of the wearer and World the blocks its
-	// position predicates read; a nil Body fails every entity_properties on
-	// "this" that asks after movement, ground contact or age.
+
 	Body  *LootEntity
 	World BlockReader
-	// Place, when set, reads the weather, sky and block a location
-	// condition tests each time one asks: at the origin, or at "this"'s
-	// current position when this is set. Nil tests Thundering, CanSeeSky
-	// and Block.
 	Place func(this bool) EnchPlace
-	// BodyOf builds Body on the first predicate that reads it, so a walk
-	// whose entries never test the body does not snapshot it.
+
 	BodyOf func() *LootEntity
-	// AttackerOf and DirectAttackerOf build the blow's ATTACKING_ENTITY and
-	// DIRECT_ATTACKING_ENTITY for a loot condition; nil leaves them absent.
+
 	AttackerOf, DirectAttackerOf func() *LootEntity
-	// LootWorld fills the level and origin of a loot condition's context;
-	// nil leaves them unset.
+
 	LootWorld func(*LootContext)
 }
 
-// EnchPlace is the weather, sky and block a location condition reads.
 type EnchPlace struct {
 	Thundering, CanSeeSky bool
 	Block                 registry.Block
 }
 
-// EnchUser is the state an entity_properties "this" test reads on the body
-// whose item runs the effect.
 type EnchUser struct {
 	Riding, FallFlying, InWater, IsPlayer bool
-	// GameMode is the name (survival, creative, ...) and Food the food level.
+
 	GameMode string
 	Food     int32
 }
 
-// EnchPiece is one equipment piece: the stack and its EquipmentSlot name
-// (mainhand, offhand, head, chest, legs, feet), which an enchantment's
-// slot list must match for its per-slot effects to count.
 type EnchPiece struct {
 	Stack protocol.ItemStack
 	Slot  string
 }
 
-// enchInstance is one enchantment a stack carries, with its level.
 type enchInstance struct {
 	def   *registry.EnchantmentDef
 	level int32
 }
 
-// enchantsOn reads a stack's enchantments as (enchantment, level) pairs in
-// registry order.
 func enchantsOn(stack protocol.ItemStack) []enchInstance {
 	return enchantsOnInto(nil, stack)
 }
 
-// enchantsOnInto is enchantsOn appending to out, so a hot caller can pass a
-// stack-backed buffer.
 func enchantsOnInto(out []enchInstance, stack protocol.ItemStack) []enchInstance {
 	if len(stack.Enchantments) == 0 {
 		return out
@@ -130,8 +89,6 @@ func enchantsOnInto(out []enchInstance, stack protocol.ItemStack) []enchInstance
 	return out
 }
 
-// enchLevelValue is LevelBasedValue.calculate in float32 throughout, then
-// widened: the amount an attribute modifier carries on the wire.
 func enchLevelValue(v *registry.EnchLevelValue, level int32) float64 {
 	if v == nil {
 		return 0
@@ -140,8 +97,7 @@ func enchLevelValue(v *registry.EnchLevelValue, level int32) float64 {
 	case registry.EnchValueConstant:
 		return float64(v.Constant)
 	case registry.EnchValueLinear:
-		// The explicit float32 on the product stops arm64 fusing the
-		// multiply-add, which would round once where Java rounds twice.
+
 		return float64(v.Base + float32(v.PerLevel*float32(level-1)))
 	case registry.EnchValueFraction:
 		den := enchLevelValue(v.Den, level)
@@ -164,11 +120,6 @@ func enchLevelValue(v *registry.EnchLevelValue, level int32) float64 {
 	return 0
 }
 
-// enchProcessValue applies one value effect; remove_binomial keeps each
-// point only where a roll against its chance says. A nil rng is a caller
-// whose component never rolls in vanilla (damage and protection adds); a
-// binomial it reaches leaves the points rather than inventing a roll.
-// vanilla: EnchantmentValueEffect.process
 func enchProcessValue(e registry.EnchEffect, level int32, rng *rand.Rand, value float64) float64 {
 	switch e.Kind {
 	case registry.EnchAdd:
@@ -176,7 +127,7 @@ func enchProcessValue(e registry.EnchEffect, level int32, rng *rand.Rand, value 
 	case registry.EnchMultiply:
 		return value * enchLevelValue(e.Value, level)
 	case registry.EnchExponential:
-		// vanilla: ScaleExponentially.process computes in double, returns float
+
 		return float64(float32(value * math.Pow(enchLevelValue(e.Value, level), enchLevelValue(e.Exponent, level))))
 	case registry.EnchSet:
 		return enchLevelValue(e.Value, level)
@@ -201,9 +152,6 @@ func enchProcessValue(e registry.EnchEffect, level int32, rng *rand.Rand, value 
 	return value
 }
 
-// enchCondition matches a condition against ctx: match_tool's item,
-// entity_properties' entity types, damage_source_properties' type and
-// directness, and the composites.
 func enchCondition(c *registry.EnchCondition, ctx *EnchContext) bool {
 	if c == nil {
 		return true
@@ -214,8 +162,7 @@ func enchCondition(c *registry.EnchCondition, ctx *EnchContext) bool {
 	case registry.EnchCondLocationCheck:
 		return enchLocationMatches(c, ctx.place(false))
 	case registry.EnchCondMatchTool:
-		// Vanilla's MatchTool: no tool in the context refuses, as does a
-		// tool outside the predicate's item set.
+
 		if ctx.Tool.Empty() {
 			return false
 		}
@@ -263,7 +210,7 @@ func enchCondition(c *registry.EnchCondition, ctx *EnchContext) bool {
 				(c.MinFallDistance == nil || ctx.DirectAttackerFallDistance >= *c.MinFallDistance)
 		}
 		if c.CanSeeSky != nil || c.BlockTag != "" {
-			// vanilla: EntityLocationPredicate reads the entity's own position
+
 			return c.Entity == "this" && enchLocationMatches(c, ctx.place(true))
 		}
 		if c.EntityTypeTag != "" {
@@ -285,7 +232,7 @@ func enchCondition(c *registry.EnchCondition, ctx *EnchContext) bool {
 		}
 		return true
 	case registry.EnchCondRandomChance:
-		// vanilla: LootItemRandomChanceCondition.test
+
 		return ctx.Rand != nil &&
 			ctx.Rand.Float32() < float32(enchLevelValue(c.Chance, ctx.Level))
 	case registry.EnchCondAllOf:
@@ -321,7 +268,6 @@ func enchEntityStateMatches(s *registry.EnchEntityState, u *EnchUser) bool {
 	return s.FoodMin == nil || u.Food >= *s.FoodMin
 }
 
-// place is where a location condition reads, at the origin or at "this".
 func (ctx *EnchContext) place(this bool) EnchPlace {
 	if ctx.Place != nil {
 		return ctx.Place(this)
@@ -334,8 +280,6 @@ func enchLocationMatches(c *registry.EnchCondition, at EnchPlace) bool {
 		(c.BlockTag == "" || at.Block.InTag(registry.BlockTagOf(c.BlockTag)))
 }
 
-// TridentHitEffects reads the thrown weapon's summon and sound effects for a landed hit.
-// vanilla: EnchantmentHelper.doPostAttackEffects, onHitBlock
 func TridentHitEffects(weapon protocol.ItemStack, ctx *EnchContext, block bool) []registry.EnchEntityEffect {
 	var effects []registry.EnchEntityEffect
 	if !block {
@@ -356,9 +300,6 @@ func TridentHitEffects(weapon protocol.ItemStack, ctx *EnchContext, block bool) 
 	return effects
 }
 
-// enchValueEffects runs the value effects of one component on a value: each
-// effect whose condition passes takes the value the one before left, the
-// component's list being the chain vanilla's applyEffects walks.
 func enchValueEffects(list []registry.EnchConditional, level int32, rng *rand.Rand, ctx *EnchContext, value float64) float64 {
 	ctx.Level = level
 	for _, conditional := range list {
@@ -370,10 +311,6 @@ func enchValueEffects(list []registry.EnchConditional, level int32, rng *rand.Ra
 	return value
 }
 
-// EnchantedDamage runs the weapon's damage effects over damage, which is the
-// caller's total with the critical already in, as vanilla passes it: the
-// enchantment share is never multiplied by the critical.
-// vanilla: EnchantmentHelper.modifyDamage
 func EnchantedDamage(weapon protocol.ItemStack, ctx *EnchContext, damage float64) float64 {
 	for _, ench := range enchantsOn(weapon) {
 		damage = enchValueEffects(ench.def.Effects.Damage, ench.level, nil, ctx, damage)
@@ -381,9 +318,6 @@ func EnchantedDamage(weapon protocol.ItemStack, ctx *EnchContext, damage float64
 	return damage
 }
 
-// SmashDamagePerFallenBlock is the extra damage per block fallen the
-// weapon's enchantments (density) add to a mace smash.
-// vanilla: EnchantmentHelper.modifyFallBasedDamage from zero
 func SmashDamagePerFallenBlock(weapon protocol.ItemStack, ctx *EnchContext) float64 {
 	var perBlock float64
 	for _, ench := range enchantsOn(weapon) {
@@ -392,9 +326,6 @@ func SmashDamagePerFallenBlock(weapon protocol.ItemStack, ctx *EnchContext) floa
 	return perBlock
 }
 
-// EnchantedKnockback runs the weapon's knockback effects. The caller halves
-// the result, as getKnockback does.
-// vanilla: EnchantmentHelper.modifyKnockback
 func EnchantedKnockback(weapon protocol.ItemStack, ctx *EnchContext, knockback float64) float64 {
 	for _, ench := range enchantsOn(weapon) {
 		knockback = enchValueEffects(ench.def.Effects.Knockback, ench.level, nil, ctx, knockback)
@@ -402,9 +333,6 @@ func EnchantedKnockback(weapon protocol.ItemStack, ctx *EnchContext, knockback f
 	return knockback
 }
 
-// ArmourEffectiveness is the weapon's armor_effectiveness delta (Breach),
-// added to the armour fraction by DamageAfterArmourEffective.
-// vanilla: EnchantmentHelper.modifyArmorEffectiveness
 func ArmourEffectiveness(weapon protocol.ItemStack, ctx *EnchContext) float64 {
 	var delta float64
 	for _, ench := range enchantsOn(weapon) {
@@ -413,11 +341,6 @@ func ArmourEffectiveness(weapon protocol.ItemStack, ctx *EnchContext) float64 {
 	return delta
 }
 
-// DamageProtection sums the enchantment protection points the equipment
-// raises against one blow, each piece counting only in its working slots
-// and where the damage type passes. Capping at 20 (CombatRules) is the
-// caller's; rng is the victim's, which these components never roll.
-// vanilla: EnchantmentHelper.getDamageProtection
 func DamageProtection(pieces []EnchPiece, ctx *EnchContext, rng *rand.Rand) float64 {
 	var total float64
 	for _, piece := range pieces {
@@ -428,20 +351,13 @@ func DamageProtection(pieces []EnchPiece, ctx *EnchContext, rng *rand.Rand) floa
 			total = enchValueEffects(ench.def.Effects.DamageProtection, ench.level, rng, ctx, total)
 		}
 	}
-	return float64(float32(total)) // vanilla sums into a MutableFloat
+	return float64(float32(total))
 }
 
-// ScaledIgniteTicks is the burn an ignition of ticks leaves a body whose
-// burning_time is scale.
-// vanilla: LivingEntity.igniteForTicks
 func ScaledIgniteTicks(ticks int, scale float64) int {
 	return int(math.Ceil(float64(ticks) * scale))
 }
 
-// ProcessDurabilityChange is the wear a stack takes after its enchantments
-// (unbreaking's remove_binomial, rolled on the holder's rng), truncated to an
-// int. A non-damageable stack takes 0.
-// vanilla: EnchantmentHelper.processDurabilityChange, ItemStack.isDamageableItem
 func ProcessDurabilityChange(stack protocol.ItemStack, n int32, rng *rand.Rand) int32 {
 	if !registry.StackDamageable(stack) {
 		return 0
@@ -457,15 +373,10 @@ func ProcessDurabilityChange(stack protocol.ItemStack, n int32, rng *rand.Rand) 
 	return int32(value)
 }
 
-// ProcessDurabilityChangeWithoutBreaking caps enchanted wear to leave one durability.
-// vanilla: ItemStack.hurtWithoutBreaking
 func ProcessDurabilityChangeWithoutBreaking(stack protocol.ItemStack, n int32, rng *rand.Rand) int32 {
 	return min(ProcessDurabilityChange(stack, n, rng), registry.StackMaxDamage(stack)-1-stack.Damage)
 }
 
-// DurabilityFromXp is the durability xp points of repair are worth to a
-// stack's repair_with_xp enchantments; never below nought.
-// vanilla: EnchantmentHelper.modifyDurabilityToRepairFromXp
 func DurabilityFromXp(stack protocol.ItemStack, xp int) int32 {
 	value := float64(xp)
 	ctx := &EnchContext{Tool: stack}
@@ -478,10 +389,6 @@ func DurabilityFromXp(stack protocol.ItemStack, xp int) int32 {
 	return int32(value)
 }
 
-// BlockExperience is the experience a broken block drops after the tool's
-// block_experience enchantments (silk touch zeroes it); never below nought.
-// A zero LootTool (no player tool) changes nothing.
-// vanilla: EnchantmentHelper.processBlockExperience
 func BlockExperience(tool LootTool, amount int32) int32 {
 	if len(tool.Enchantments) == 0 {
 		return amount
@@ -500,8 +407,6 @@ func BlockExperience(tool LootTool, amount int32) int32 {
 	return int32(max(value, 0))
 }
 
-// equipmentValue runs one component's targeted value effects over the pieces
-// whose enchanted side is owner, each enchantment counting in its own slots.
 func equipmentValue(pieces []EnchPiece, owner string, ctx *EnchContext, rng *rand.Rand, value float64) float64 {
 	for _, piece := range pieces {
 		for _, ench := range enchantsOn(piece.Stack) {
@@ -520,17 +425,11 @@ func equipmentValue(pieces []EnchPiece, owner string, ctx *EnchContext, rng *ran
 	return value
 }
 
-// EquipmentDropChance is a slot's drop chance after the victim's own
-// equipment's equipment_drops effects, then the attacker's.
-// vanilla: EnchantmentHelper.processEquipmentDropChance
 func EquipmentDropChance(victimPieces, attackerPieces []EnchPiece, ctx *EnchContext, rng *rand.Rand, chance float32) float32 {
 	value := equipmentValue(victimPieces, "victim", ctx, rng, float64(chance))
 	return float32(equipmentValue(attackerPieces, "attacker", ctx, rng, value))
 }
 
-// MobExperience is a mob kill's experience after the killer's equipment's
-// mob_experience effects.
-// vanilla: EnchantmentHelper.processMobExperience
 func MobExperience(killerPieces []EnchPiece, ctx *EnchContext, rng *rand.Rand, xp int) int {
 	value := float64(xp)
 	for _, piece := range killerPieces {
@@ -543,9 +442,6 @@ func MobExperience(killerPieces []EnchPiece, ctx *EnchContext, rng *rand.Rand, x
 	return int(value)
 }
 
-// PreventsEquipmentDrop reports whether the stack is kept from dropping when
-// its holder dies (Curse of Vanishing).
-// vanilla: EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)
 func PreventsEquipmentDrop(stack protocol.ItemStack) bool {
 	for _, ench := range enchantsOn(stack) {
 		if ench.def.Effects.PreventEquipmentDrop {
@@ -555,9 +451,6 @@ func PreventsEquipmentDrop(stack protocol.ItemStack) bool {
 	return false
 }
 
-// ImmuneToDamage reports whether an enchantment on the equipment, working in
-// its piece's slot, makes the wearer immune to the damage in ctx.
-// vanilla: EnchantmentHelper.isImmuneToDamage
 func ImmuneToDamage(pieces []EnchPiece, ctx *EnchContext) bool {
 	for _, piece := range pieces {
 		for _, ench := range enchantsOn(piece.Stack) {
@@ -576,10 +469,6 @@ func ImmuneToDamage(pieces []EnchPiece, ctx *EnchContext) bool {
 	return false
 }
 
-// highestLevel is the effects list of the enchantment with the highest level
-// on the stack among those that carry the component, and that level; the
-// first in ID order wins a tie.
-// vanilla: EnchantmentHelper.getHighestLevel
 func highestLevel[T any](stack protocol.ItemStack, component func(*registry.EnchantmentEffects) []T) (list []T, level int32) {
 	for _, ench := range enchantsOn(stack) {
 		if l := component(&ench.def.Effects); l != nil && ench.level > level {
@@ -589,10 +478,6 @@ func highestLevel[T any](stack protocol.ItemStack, component func(*registry.Ench
 	return list, level
 }
 
-// ChargingSounds is the crossbow's start, mid and end sounds (ID -1 absent):
-// the highest-level enchantment's entry for its level, else the plain
-// crossbow's.
-// vanilla: CrossbowItem.getChargingSounds
 func ChargingSounds(stack protocol.ItemStack) registry.EnchChargingSounds {
 	if list, level := highestLevel(stack, func(e *registry.EnchantmentEffects) []registry.EnchChargingSounds { return e.CrossbowChargingSounds }); len(list) > 0 {
 		return list[min(level, int32(len(list)))-1]
@@ -604,9 +489,6 @@ func ChargingSounds(stack protocol.ItemStack) registry.EnchChargingSounds {
 	}
 }
 
-// TridentSound is the sound of a throw or a riptide launch: the
-// highest-level enchantment's entry for its level, else the plain throw's.
-// vanilla: TridentItem.releaseUsing
 func TridentSound(stack protocol.ItemStack) protocol.SoundHolder {
 	if list, level := highestLevel(stack, func(e *registry.EnchantmentEffects) []protocol.SoundHolder { return e.TridentSound }); len(list) > 0 {
 		return list[min(level, int32(len(list)))-1]
@@ -614,10 +496,6 @@ func TridentSound(stack protocol.ItemStack) protocol.SoundHolder {
 	return registry.SoundItemTridentThrow.Holder()
 }
 
-// ProcessAmmoUse is the ammunition one shot spends after the weapon's
-// enchantments (infinity zeroes a plain arrow's cost). match_tool sees the
-// ammunition, not the bow.
-// vanilla: EnchantmentHelper.processAmmoUse
 func ProcessAmmoUse(weapon, ammo protocol.ItemStack) int32 {
 	if len(weapon.Enchantments) == 0 {
 		return 1
@@ -630,21 +508,15 @@ func ProcessAmmoUse(weapon, ammo protocol.ItemStack) int32 {
 	return int32(value)
 }
 
-// IgniteTicks is an ignite effect's seconds as fire ticks, floored at 20 a
-// second. The burning-time attribute multiplier is not modelled (default 1).
-// vanilla: Entity.igniteForSeconds
 func IgniteTicks(seconds float64) int32 {
 	return int32(math.Floor(seconds * 20))
 }
 
-// AttackExplosion is a post-attack explosion at the attacker, without a damage source.
 type AttackExplosion struct {
 	Radius, Knockback float64
 	Interaction       ExplosionInteraction
 }
 
-// PostAttackAction is one conditional effect and the body and item it acts on.
-// Piece indexes victim equipment; -1 identifies the attacker's weapon.
 type PostAttackAction struct {
 	Target string
 	Piece  int
@@ -652,8 +524,6 @@ type PostAttackAction struct {
 	Effect registry.EnchEntityEffect
 }
 
-// PostAttackEffects walks victim equipment before the attacker's weapon.
-// vanilla: EnchantmentHelper.doPostAttackEffectsWithItemSourceOnBreak
 func PostAttackEffects(weapon protocol.ItemStack, victimPieces []EnchPiece, ctx *EnchContext, rng *rand.Rand) []PostAttackAction {
 	var out []PostAttackAction
 	walk := func(stack protocol.ItemStack, slot, owner string, piece int) {
@@ -677,7 +547,6 @@ func PostAttackEffects(weapon protocol.ItemStack, victimPieces []EnchPiece, ctx 
 	return out
 }
 
-// Explosion reads an action's supported wind explosion.
 func (a PostAttackAction) Explosion() (AttackExplosion, bool) {
 	e := a.Effect.Explode
 	if e == nil || !e.WindBurst() {
@@ -686,7 +555,6 @@ func (a PostAttackAction) Explosion() (AttackExplosion, bool) {
 	return AttackExplosion{Radius: max(0, enchLevelValue(e.Radius, a.Level)), Knockback: enchLevelValue(e.KnockbackMultiplier, a.Level), Interaction: ExplosionTrigger}, true
 }
 
-// PostAttackExplosions reads the weapon's attacker-side wind explosions.
 func PostAttackExplosions(weapon protocol.ItemStack, ctx *EnchContext) []AttackExplosion {
 	var out []AttackExplosion
 	for _, a := range PostAttackEffects(weapon, nil, ctx, ctx.Rand) {
@@ -697,8 +565,6 @@ func PostAttackExplosions(weapon protocol.ItemStack, ctx *EnchContext) []AttackE
 	return out
 }
 
-// MobEffects rolls the action's status effect on the target's dice.
-// vanilla: ApplyMobEffect.apply
 func (a PostAttackAction) MobEffects(rng *rand.Rand) []effect.Instance {
 	m := a.Effect.MobEffect
 	if m == nil {
@@ -713,7 +579,6 @@ func (a PostAttackAction) MobEffects(rng *rand.Rand) []effect.Instance {
 	return []effect.Instance{effect.New(id, int32(math.Round(seconds*20)), max(0, int32(math.Round(amplifier))), false, true, true)}
 }
 
-// Retaliation is damage and wear from an enchanted equipment piece.
 type Retaliation struct {
 	Piece      int
 	Damage     float64
@@ -721,8 +586,6 @@ type Retaliation struct {
 	ItemWear   int32
 }
 
-// Retaliation rolls an action's damage on the target's dice.
-// vanilla: DamageEntity.apply
 func (a PostAttackAction) Retaliation(rng *rand.Rand) Retaliation {
 	r := Retaliation{Piece: a.Piece, ItemWear: int32(enchLevelValue(a.Effect.ChangeItemDamage, a.Level))}
 	if hit := a.Effect.DamageEntity; hit != nil {
@@ -732,9 +595,6 @@ func (a PostAttackAction) Retaliation(rng *rand.Rand) Retaliation {
 	return r
 }
 
-// enchRollBetween rolls a point between the two ends in the float the Java
-// arithmetic runs in; a nil pair of dice stands still at the bottom end.
-// vanilla: Mth.randomBetween
 func enchRollBetween(rng *rand.Rand, min, max float64) float64 {
 	if rng == nil {
 		return min
@@ -742,19 +602,11 @@ func enchRollBetween(rng *rand.Rand, min, max float64) float64 {
 	return float64(rng.Float32()*float32(max-min) + float32(min))
 }
 
-// LeveledEffect is an entity effect with the level of the enchantment it came from.
 type LeveledEffect struct {
 	Level  int32
 	Effect registry.EnchEntityEffect
 }
 
-// VisitProjectileSpawned tests the item's projectile_spawned entries one at a
-// time, each at its enchantment's level, and calls visit for each that passes
-// before the next is tested, so a requirement reads the projectile and the
-// world as the earlier effects left them. ctxOf builds the requirement
-// context, its origin where the projectile stands as an enchantment's walk
-// starts; it is not called for an enchantment whose entries require nothing.
-// vanilla: EnchantmentHelper.onProjectileSpawned, Enchantment.onProjectileSpawned
 func VisitProjectileSpawned(item protocol.ItemStack, ctxOf func() *EnchContext, visit func(LeveledEffect)) {
 	var enchBuf [4]enchInstance
 	for _, ench := range enchantsOnInto(enchBuf[:0], item) {
@@ -776,9 +628,6 @@ func VisitProjectileSpawned(item protocol.ItemStack, ctxOf func() *EnchContext, 
 	}
 }
 
-// HitBlockEffects lists the weapon's hit_block effects whose requirements the
-// hit passes.
-// vanilla: EnchantmentHelper.onHitBlock
 func HitBlockEffects(weapon protocol.ItemStack, ctx *EnchContext) []LeveledEffect {
 	var out []LeveledEffect
 	for _, ench := range enchantsOn(weapon) {
@@ -793,11 +642,6 @@ func HitBlockEffects(weapon protocol.ItemStack, ctx *EnchContext) []LeveledEffec
 	return out
 }
 
-// Disenchant removes every non-curse enchantment from the stack's
-// component and returns how many remain; an emptied component is dropped,
-// which the wire treats the same as empty. The experience worth and the
-// stripped item's fate are the caller's.
-// vanilla: GrindstoneMenu.removeNonCursesFrom, EnchantmentTags.CURSE
 func Disenchant(stack *protocol.ItemStack) int {
 	levels := cloneEnchantments(anvilEnchantmentsOf(*stack))
 	for id := range levels {
@@ -813,15 +657,10 @@ func Disenchant(stack *protocol.ItemStack) int {
 	return kept
 }
 
-// EnchLevelValueAt is LevelBasedValue.calculate for the exported callers.
 func EnchLevelValueAt(v *registry.EnchLevelValue, level int32) float32 {
 	return float32(enchLevelValue(v, level))
 }
 
-// enchLevelValueThrows reports whether calculate at level reaches a lookup
-// below level 1, which reads index level-1 and throws. A fraction whose
-// denominator is zero never reads its numerator.
-// vanilla: LevelBasedValue.Lookup.calculate, LevelBasedValue.Fraction.calculate
 func enchLevelValueThrows(v *registry.EnchLevelValue, level int32) bool {
 	if v == nil || level >= 1 {
 		return false
@@ -842,7 +681,6 @@ func enchLevelValueThrows(v *registry.EnchLevelValue, level int32) bool {
 	return false
 }
 
-// itemEnchValue folds an item's conditional value component in its loot context.
 func itemEnchValue(stack protocol.ItemStack, contexts []*EnchContext, component func(*registry.EnchantmentEffects) []registry.EnchConditional, value float64) float64 {
 	ctx := EnchContext{Victim: -1, Attacker: -1, DirectAttacker: -1}
 	if len(contexts) > 0 && contexts[0] != nil {
@@ -855,7 +693,6 @@ func itemEnchValue(stack protocol.ItemStack, contexts []*EnchContext, component 
 	return value
 }
 
-// unfilteredEnchValue folds single value components, which have no requirements.
 func unfilteredEnchValue(stack protocol.ItemStack, contexts []*EnchContext, component func(*registry.EnchantmentEffects) *registry.EnchEffect, value float64) float64 {
 	var rng *rand.Rand
 	if len(contexts) > 0 && contexts[0] != nil {
@@ -869,33 +706,24 @@ func unfilteredEnchValue(stack protocol.ItemStack, contexts []*EnchContext, comp
 	return value
 }
 
-// TridentReturnAcceleration is the thrown stack's return speed before the synced byte clamp.
-// vanilla: EnchantmentHelper.getTridentReturnToOwnerAcceleration
 func TridentReturnAcceleration(stack protocol.ItemStack, ctx ...*EnchContext) int32 {
 	value := itemEnchValue(stack, ctx, func(e *registry.EnchantmentEffects) []registry.EnchConditional { return e.TridentReturnAcceleration }, 0)
 	return max(0, int32(value))
 }
 
-// LocatedAction is one location_changed or tick entry that holds for a worn
-// stack: the slot it sits in, the enchantment's level and the entry.
 type LocatedAction struct {
 	Slot        string
 	Enchantment string
 	Level       int32
 	Entry       registry.EnchLocated
-	// Became is set by LocatedState.Step on an entry that was not active
-	// before the run, the only time an attribute entry applies.
+
 	Became bool
 }
 
-// HasLocated reports whether an enchantment on the stack has a location_changed or tick entry.
 func HasLocated(stack protocol.ItemStack) bool {
 	return HasLocatedPtr(&stack)
 }
 
-// HasLocatedPtr reports whether an enchantment on the stack has a
-// location_changed or tick entry. It is not cached: a reload can change the
-// definitions.
 func HasLocatedPtr(stack *protocol.ItemStack) bool {
 	if len(stack.Enchantments) == 0 {
 		return false
@@ -908,10 +736,6 @@ func HasLocatedPtr(stack *protocol.ItemStack) bool {
 	return false
 }
 
-// LocatedEffects lists the entries of a worn stack's enchantments whose
-// condition holds (tick picks the tick component, else location_changed). A
-// broken stack applies none.
-// vanilla: EnchantmentHelper.runLocationChangedEffects, tickEffects
 func LocatedEffects(stack protocol.ItemStack, slot string, tick bool, ctx *EnchContext, rng *rand.Rand) []LocatedAction {
 	if stack.Empty() || broken(stack) {
 		return nil
@@ -937,9 +761,6 @@ func LocatedEffects(stack protocol.ItemStack, slot string, tick bool, ctx *EnchC
 	return out
 }
 
-// LocatedAttributeModifier is the modifier an attribute entry holds at the
-// action's level, id suffixed with the slot.
-// vanilla: AttributeEffect.makeId, getDirectModifier
 func (a LocatedAction) LocatedAttributeModifier() (registry.AttributeModifier, bool) {
 	attr := a.Entry.Attribute
 	if attr == nil {
@@ -959,19 +780,16 @@ func (a LocatedAction) LocatedAttributeModifier() (registry.AttributeModifier, b
 	}, true
 }
 
-// MobEffects rolls the entry's apply_mob_effect on the dice.
 func (a LocatedAction) MobEffects(rng *rand.Rand) []effect.Instance {
 	return PostAttackAction{Level: a.Level, Effect: a.Entry.Effect}.MobEffects(rng)
 }
 
-// enchLootConditions tests loot conditions against the effect's context.
-// vanilla: Enchantment.damageContext, itemContext, locationContext
 func enchLootConditions(conds []registry.LootCondition, ctx *EnchContext) bool {
 	loot := LootContext{Tool: ToolOf(ctx.Tool), DamageType: ctx.DamageType, EnchantmentActive: ctx.Active, EnchantmentLevel: ctx.Level}
 	if ctx.Body == nil && ctx.BodyOf != nil {
 		ctx.Body = ctx.BodyOf()
 	}
-	// A body the caller gave no snapshot is known by its type alone.
+
 	loot.This = bodyOrType(ctx.Body, ctx.Victim)
 	loot.Attacker = bodyOrType(callBody(ctx.AttackerOf), ctx.Attacker)
 	loot.DirectAttacker = bodyOrType(callBody(ctx.DirectAttackerOf), ctx.DirectAttacker)
@@ -997,7 +815,6 @@ func callBody(f func() *LootEntity) *LootEntity {
 	return f()
 }
 
-// bodyOrType is e, or a body of the entity type typeID (-1 for none) when e is nil.
 func bodyOrType(e *LootEntity, typeID int32) LootEntity {
 	switch {
 	case e != nil:

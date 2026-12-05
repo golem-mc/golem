@@ -17,9 +17,6 @@ func TestPaintingCells(t *testing.T) {
 	}
 }
 
-// TestChoosePaintingKeepsTheLargestThatFit: create keeps the largest
-// survivors by area and rolls one of those, and answers nothing when no
-// candidate survives.
 func TestChoosePaintingKeepsTheLargestThatFit(t *testing.T) {
 	candidates := []PaintingCandidate{
 		{Variant: 1, Width: 1, Height: 1},
@@ -39,8 +36,6 @@ func TestChoosePaintingKeepsTheLargestThatFit(t *testing.T) {
 		t.Errorf("chosen = %v, %v; want the 3x3 (variant 3)", chosen, ok)
 	}
 
-	// The 3x3 gone, two candidates of the same largest area are left and
-	// the roll chooses between them.
 	survives := map[int32]bool{1: false, 2: true, 3: false}
 	candidates = append(candidates, PaintingCandidate{Variant: 4, Width: 4, Height: 1})
 	survives[4] = true

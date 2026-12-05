@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LootTable.getRandomItemsRaw, LootTable.createStackSplitter
 func TestNestedLootAppliesModifiersBeforeSplitting(t *testing.T) {
 	count := func(n float64, add bool) []registry.LootFunction {
 		return []registry.LootFunction{registry.LootSetCount{Count: registry.LootConstant{Value: n}, Add: add}}
@@ -45,15 +44,6 @@ func TestNestedLootAppliesModifiersBeforeSplitting(t *testing.T) {
 	}
 }
 
-// The loot engine against the generated tables, formula by formula: each
-// test rolls a table the data pack carries many times over with a seeded
-// random source and pins the shape vanilla's own arithmetic gives the
-// roll - the bounds a distribution cannot leave, the item an enchantment
-// keeps, the chance a table's own number says. The seeds make a failing
-// roll reproducible, the way every other seeded dice here is.
-
-// stackNames flattens rolled stacks into name-count pairs, the shape the
-// assertions read.
 type lootDrop struct {
 	item  string
 	count int32
@@ -72,8 +62,6 @@ func rollNames(t *testing.T, stacks []protocol.ItemStack) []lootDrop {
 	return drops
 }
 
-// countsOf collects the counts every stack of one item rolled at, across
-// many rolls of a table.
 func countsOf(rolls [][]lootDrop, item string) []int32 {
 	var counts []int32
 	for _, drops := range rolls {
@@ -86,16 +74,12 @@ func countsOf(rolls [][]lootDrop, item string) []int32 {
 	return counts
 }
 
-// toolWith is the LootTool a held stack turns into, the enchantments
-// named by ID in a stack read into names the tables read.
 func toolWith(item string, enchantments map[string]int32) LootTool {
 	tool := LootTool{Item: item, Count: 1, Enchantments: map[string]int32{}}
 	maps.Copy(tool.Enchantments, enchantments)
 	return tool
 }
 
-// rollMany rolls a table the given number of times against fresh copies of
-// the context, each with its own draw of the seeded source.
 func rollMany(t *testing.T, name string, ctx LootContext, times int, seed int64) [][]lootDrop {
 	t.Helper()
 	var out [][]lootDrop
@@ -106,12 +90,6 @@ func rollMany(t *testing.T, name string, ctx LootContext, times int, seed int64)
 	return out
 }
 
-// TestFortuneOreDropsStaysWithinVanillasBounds rolls diamond ore with a
-// fortune III pickaxe over and over: every roll is one to four diamonds,
-// never nothing and never past four, and every size of the range came up -
-// vanilla's ore_drops formula, count times one more than a bonus of zero
-// to the level, the zero chance being one in level+2. The same ore under
-// the same pickaxe without the enchantment is one diamond, every time.
 func TestFortuneOreDropsStaysWithinVanillasBounds(t *testing.T) {
 	fortuned := rollMany(t, "minecraft:blocks/diamond_ore",
 		LootContext{BlockState: registry.MustState("minecraft:diamond_ore", nil), HasBlock: true, Tool: toolWith("minecraft:diamond_pickaxe",
@@ -141,9 +119,6 @@ func TestFortuneOreDropsStaysWithinVanillasBounds(t *testing.T) {
 	}
 }
 
-// TestSilkTouchKeepsTheOre rolls diamond ore with a silk touch pickaxe:
-// the table's alternatives cascade takes the ore block itself, every time,
-// and the same pickaxe with neither enchantment takes the diamond.
 func TestSilkTouchKeepsTheOre(t *testing.T) {
 	silk := rollMany(t, "minecraft:blocks/diamond_ore",
 		LootContext{BlockState: registry.MustState("minecraft:diamond_ore", nil), HasBlock: true, Tool: toolWith("minecraft:iron_pickaxe",
@@ -155,20 +130,13 @@ func TestSilkTouchKeepsTheOre(t *testing.T) {
 	}
 }
 
-// TestLeavesDropSaplingsAtTheTablesChance rolls oak leaves by hand with a
-// seeded source, a thousand times over: the saplings come out at the
-// table's own five per hundred, the sticks at its two, the apples at its
-// half per hundred, and nothing else ever falls. Fortune III lifts each
-// chance to the table's top entry, ten per hundred for the sapling.
 func TestLeavesDropSaplingsAtTheTablesChance(t *testing.T) {
 	const rolls = 4000
 	byHand := rollMany(t, "minecraft:blocks/oak_leaves",
 		LootContext{BlockState: registry.MustState("minecraft:oak_leaves", nil), HasBlock: true, This: LootEntity{Type: "minecraft:player"}}, rolls, 501)
 	items := map[string]int{}
 	for _, drops := range byHand {
-		// Each of the table's three pools rolls once, so a leaf can give
-		// its sapling and its sticks in the one break - but no pool gives
-		// more than the one roll's worth.
+
 		if len(drops) > 3 {
 			t.Fatalf("a hand-broken leaf rolled %+v, want one roll's worth of each pool at most", drops)
 		}
@@ -184,8 +152,7 @@ func TestLeavesDropSaplingsAtTheTablesChance(t *testing.T) {
 			}
 		}
 	}
-	// Four sigma either side of each chance: a reading off by a factor
-	// of two lands far outside, a right one never does.
+
 	bounds := func(got int, chance float64, what string) {
 		t.Helper()
 		want := chance * rolls
@@ -209,13 +176,10 @@ func TestLeavesDropSaplingsAtTheTablesChance(t *testing.T) {
 			}
 		}
 	}
-	// Fortune III's top entry is the ten per hundred, four sigma either
-	// side of which the five of the plain leaves never reaches.
+
 	bounds(saplings, 0.1, "the fortuned sapling")
 }
 
-// sqrtOf is the square root the chance bounds run on, kept as a helper so
-// the test reads in one voice.
 func sqrtOf(v float64) float64 {
 	if v <= 0 {
 		return 0
@@ -227,12 +191,6 @@ func sqrtOf(v float64) float64 {
 	return x
 }
 
-// TestLootingGrowsAMobsDrops rolls a zombie's death against a looting III
-// sword: the rotten flesh's nought to two grows by the rounds of the
-// looting roll, up to five, and never past it, while the swordless death
-// stays within nought to two. The rare pool stays shut to a death nobody
-// is behind, and opens to a player's kill, where the iron comes out at the
-// table's chance.
 func TestLootingGrowsAMobsDrops(t *testing.T) {
 	swordless := rollMany(t, "minecraft:entities/zombie", LootContext{}, 300, 601)
 	for _, count := range countsOf(swordless, "minecraft:rotten_flesh") {
@@ -272,18 +230,12 @@ func TestLootingGrowsAMobsDrops(t *testing.T) {
 			}
 		}
 	}
-	// The table's chance is 0.025, and a kill a player is behind is the
-	// only roll it ever gets - and the rare pool's three entries share
-	// its one roll, so the iron's share is a third of that chance:
-	// about seven irons in eight hundred kills.
+
 	if irons < 2 || irons > 14 {
 		t.Errorf("a player's kill rolled %d rare irons in 800 deaths, want about 7 at the table's 0.025 split three ways", irons)
 	}
 }
 
-// TestASheepDropsItsOwnColourWool rolls the sheep's death with each end of
-// the palette: a white sheep's table is the white wool's, a black one the
-// black wool's, and the mutton beside either is the mutton either way.
 func TestASheepDropsItsOwnColourWool(t *testing.T) {
 	for _, colour := range []string{"white", "black"} {
 		ctx := LootContext{This: LootEntity{Type: "minecraft:sheep", Sheep: true, SheepColour: colour}}
@@ -304,10 +256,6 @@ func TestASheepDropsItsOwnColourWool(t *testing.T) {
 	}
 }
 
-// TestAFurnaceSmeltCooksWhatDiedBurning rolls a pig's death twice: the
-// body on fire leaves cooked porkchops where the furnace_smelt's
-// conditions hold, and the same body cold leaves raw pork, the table
-// having cooked nothing.
 func TestAFurnaceSmeltCooksWhatDiedBurning(t *testing.T) {
 	burning := rollNames(t, RollLoot("minecraft:entities/pig",
 		&LootContext{This: LootEntity{Type: "minecraft:pig", OnFire: true}}, rand.New(rand.NewSource(901))))
@@ -321,10 +269,6 @@ func TestAFurnaceSmeltCooksWhatDiedBurning(t *testing.T) {
 	}
 }
 
-// TestAFireAspectBladeCooksWhatItKills rolls a cow's death against a
-// fire-aspect blade: the direct attacker's weapon answers the smelts_loot
-// tag the table's condition holds it against, and the beef comes out
-// cooked where it does.
 func TestAFireAspectBladeCooksWhatItKills(t *testing.T) {
 	ctx := LootContext{
 		This:           LootEntity{Type: "minecraft:cow"},
@@ -335,8 +279,7 @@ func TestAFireAspectBladeCooksWhatItKills(t *testing.T) {
 	if beefOf(t, drops, "minecraft:cooked_beef") == 0 {
 		t.Fatalf("a cow felled by fire aspect rolled %+v, want cooked beef", drops)
 	}
-	// The same blade carried by an arrow's shot is not the blow's direct
-	// attacker, and the beef stays raw.
+
 	ctx.DirectAttacker = LootEntity{Type: "minecraft:arrow"}
 	drops = rollNames(t, RollLoot("minecraft:entities/cow", &ctx, rand.New(rand.NewSource(1002))))
 	if beefOf(t, drops, "minecraft:beef") == 0 {
@@ -344,8 +287,6 @@ func TestAFireAspectBladeCooksWhatItKills(t *testing.T) {
 	}
 }
 
-// beefOf is how much of the beef the roll named came out, zero being a
-// roll that never gave the cut asked after.
 func beefOf(t *testing.T, drops []lootDrop, want string) int32 {
 	t.Helper()
 	for _, drop := range drops {

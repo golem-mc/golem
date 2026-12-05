@@ -4,8 +4,6 @@ import (
 	"testing"
 )
 
-// TestWaypointFormAndBroken pins the form a waypoint starts in and when a
-// held one is re-made.
 func TestWaypointFormAndBroken(t *testing.T) {
 	if WaypointFormFor(400, true) != WaypointAzimuth || WaypointFormFor(100, false) != WaypointChunk ||
 		WaypointFormFor(100, true) != WaypointBlock {

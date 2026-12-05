@@ -5,16 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The grindstone's maths: the result slot and what taking it pays.
-// vanilla: GrindstoneMenu.createResult, computeResult, mergeItems, and the
-// result slot's onTake
-
-// GrindstoneCombine is the result for the two inputs: nothing for two
-// empties or a stack over one; a lone enchanted item without its non-curse
-// enchantments; two single same items merged with their remaining
-// durability summed plus a twentieth (two unbreakable ones as a stack of
-// two). Only curses survive.
-// vanilla: GrindstoneMenu.createResult
 func GrindstoneCombine(input, additional protocol.ItemStack) protocol.ItemStack {
 	switch {
 	case input.Empty() && additional.Empty():
@@ -27,27 +17,21 @@ func GrindstoneCombine(input, additional protocol.ItemStack) protocol.ItemStack 
 			lone = input
 		}
 		if len(lone.Enchantments) == 0 && len(lone.StoredEnchantments) == 0 {
-			// The lone item without magic has nothing to show.
-			// vanilla: EnchantmentHelper.hasAnyEnchantments
+
 			return protocol.ItemStack{}
 		}
-		// The strip writes into the stack it is handed, and its maps
-		// alias the caller's: a lone input answers with copies of them.
+
 		lone.Enchantments = cloneEnchantments(lone.Enchantments)
 		lone.StoredEnchantments = cloneEnchantments(lone.StoredEnchantments)
 		return grindstoneStripped(lone)
 	}
 	if input.ItemID != additional.ItemID {
-		// Two of different kinds are nothing to make of.
+
 		return protocol.ItemStack{}
 	}
 	return grindstoneMerge(input, additional)
 }
 
-// grindstoneStripped removes non-curse enchantments, resets the repair cost
-// to one raise per kept enchantment, and turns a bare enchanted book back
-// into a book.
-// vanilla: GrindstoneMenu.removeNonCursesFrom
 func grindstoneStripped(copy protocol.ItemStack) protocol.ItemStack {
 	kept := Disenchant(&copy)
 	if isEnchantedBook(copy) && kept == 0 {
@@ -57,8 +41,7 @@ func grindstoneStripped(copy protocol.ItemStack) protocol.ItemStack {
 	for range kept {
 		cost = IncreasedRepairCost(cost)
 	}
-	// The cost starts over with the curses kept; what the inputs had
-	// paid before is gone with their magic.
+
 	copy.SetRepairCost(cost)
 	return copy
 }
@@ -74,7 +57,7 @@ func grindstoneMerge(input, additional protocol.ItemStack) protocol.ItemStack {
 	}
 	merged := input
 	merged.Count = count
-	// The curse merge must not mutate the input's enchantments.
+
 	merged.Enchantments = cloneEnchantments(input.Enchantments)
 	merged.StoredEnchantments = cloneEnchantments(input.StoredEnchantments)
 	if damageable {
@@ -90,10 +73,6 @@ func grindstoneMerge(input, additional protocol.ItemStack) protocol.ItemStack {
 	return grindstoneStripped(merged)
 }
 
-// grindstoneMergeCurses upgrades the additional's curses into the item's
-// component (the strip after removes the rest), so each curse survives at
-// the higher level; one the item has keeps its own.
-// vanilla: GrindstoneMenu.mergeEnchantsFrom, ItemEnchantments.upgrade
 func grindstoneMergeCurses(item *protocol.ItemStack, additional protocol.ItemStack) {
 	component := enchantmentComponent(item)
 	own := *component
@@ -118,10 +97,6 @@ func grindstoneMergeCurses(item *protocol.ItemStack, additional protocol.ItemSta
 	item.SetEnchantments(isEnchantedBook(*item), own)
 }
 
-// GrindstoneWorth is the experience the stack's removed magic is worth:
-// each non-curse enchantment's minimum cost at its level, summed, over the
-// component the stack's own kind keeps its levels in.
-// vanilla: GrindstoneMenu.getExperienceFromItem, Enchantment.getMinCost
 func GrindstoneWorth(stack protocol.ItemStack) int {
 	worth := 0
 	for id, level := range anvilEnchantmentsOf(stack) {
@@ -134,10 +109,6 @@ func GrindstoneWorth(stack protocol.ItemStack) int {
 	return worth
 }
 
-// GrindstoneAward is the orbs for worth: half rounded up, plus as many more
-// points as roll picks below it. Zero worth pays nothing, the sound still
-// playing.
-// vanilla: GrindstoneMenu.getExperienceAmount
 func GrindstoneAward(worth int, roll float64) int {
 	if worth <= 0 {
 		return 0

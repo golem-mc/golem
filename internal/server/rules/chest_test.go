@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestChestPlacementPairsWithASingleBeside places a chest at the origin,
-// the player looking south so it faces north, beside one other chest.
 func TestChestPlacementPairsWithASingleBeside(t *testing.T) {
 	chest := func(name, facing, typ string) uint16 {
 		state, ok := registry.FindState(name, map[string]string{"facing": facing, "type": typ})

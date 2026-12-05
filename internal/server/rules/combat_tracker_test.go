@@ -46,7 +46,6 @@ func TestTrackerAssistedFall(t *testing.T) {
 	wantArgs(t, killer.DeathMessage(trackerVictim), "death.fell.killer", "Alex")
 }
 
-// wantArgs checks a message's translation key and the text of its arguments.
 func wantArgs(t *testing.T, got protocol.Text, key string, args ...string) {
 	t.Helper()
 	if got.Translate != key || len(got.With) != len(args) {

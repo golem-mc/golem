@@ -10,15 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// SurvivalReader is a BlockReader that also answers the world's canSurvive
-// for a state at a cell, which the placement walks test each candidate with.
 type SurvivalReader interface {
 	BlockReader
 	Survives(x, y, z int32, state uint16) bool
 }
 
-// standingAttach is the attachmentDirection of each StandingAndWallBlockItem
-// family, by the type of the block the item places.
 var standingAttach = map[registry.BlockType]int{
 	registry.BlockTypeBaseCoralFan:       dirDown,
 	registry.BlockTypeCoralFan:           dirDown,
@@ -32,9 +28,6 @@ var standingAttach = map[registry.BlockType]int{
 	registry.BlockTypeCeilingHangingSign: dirUp,
 }
 
-// AttachPlacementState is getStateForPlacement for the blocks that hang on
-// something: its state (of the wall variant on a side), and whether a
-// rule here applies. A zero state refuses the placement.
 func AttachPlacementState(w SurvivalReader, b registry.Block, ctx PlacementContext, x, y, z int32) (uint16, bool) {
 	typ := b.Type()
 	looking := nearestLookingDirections(ctx)
@@ -55,8 +48,7 @@ func AttachPlacementState(w SurvivalReader, b registry.Block, ctx PlacementConte
 		}
 		return 0, true
 	case registry.BlockTypeButton, registry.BlockTypeLever, registry.BlockTypeGrindstone:
-		// FaceAttachedHorizontalDirectionalBlock: on a floor or ceiling
-		// the player's heading, on a wall away from the wall.
+
 		for _, d := range looking {
 			face, facing := "wall", blocklogic.FaceName(blocklogic.Opposite(d))
 			switch d {
@@ -74,8 +66,7 @@ func AttachPlacementState(w SurvivalReader, b registry.Block, ctx PlacementConte
 	case registry.BlockTypeAmethystCluster, registry.BlockTypeLightningRod, registry.BlockTypeWeatheringLightningRod:
 		return placeState(b, water, facingValue(clicked)), true
 	case registry.BlockTypeEndRod:
-		// EndRodBlock: clicking the tip of a rod facing the same way
-		// turns the new one around.
+
 		facing := blocklogic.FaceName(clicked)
 		back := dirDeltas[blocklogic.Opposite(clicked)]
 		backState := w.BlockAt(x+back[0], y+back[1], z+back[2])
@@ -91,8 +82,7 @@ func AttachPlacementState(w SurvivalReader, b registry.Block, ctx PlacementConte
 			if d == dirUp || d == dirDown {
 				continue
 			}
-			// The cocoa pod faces its log; the others face away from
-			// their wall.
+
 			facing := blocklogic.FaceName(blocklogic.Opposite(d))
 			if typ == registry.BlockTypeCocoa {
 				facing = blocklogic.FaceName(d)
@@ -117,11 +107,6 @@ func AttachPlacementState(w SurvivalReader, b registry.Block, ctx PlacementConte
 	return 0, false
 }
 
-// bellPlacementState: a top or bottom click stands the bell on the floor or
-// hangs it from the ceiling facing the look; a side click hangs it on that
-// wall (double when both sides are sturdy), falling back to floor or ceiling
-// facing the face's opposite. An unsurvivable state is refused.
-// vanilla: BellBlock.getStateForPlacement
 func bellPlacementState(w SurvivalReader, ctx PlacementContext, x, y, z int32) uint16 {
 	facing := facingFromLook(ctx.Yaw)
 	if axisOf(int(ctx.Face)) == 1 {
@@ -142,9 +127,7 @@ func bellPlacementState(w SurvivalReader, ctx PlacementContext, x, y, z int32) u
 	if s := placeState(registry.BlockBell, false, registry.PropValue{P: registry.PropAttachment, V: attachment}, registry.PropValue{P: registry.PropFacing, V: facing}); w.Survives(x, y, z, s) {
 		return s
 	}
-	// The wall held nothing; the face's opposite stays the facing, and the
-	// bell settles on the floor when the block below is sturdy, else the
-	// ceiling.
+
 	attachment = "ceiling"
 	if registry.FaceSturdy(w.BlockAt(x, y-1, z), dirUp, registry.SupportFull) {
 		attachment = "floor"
@@ -155,24 +138,18 @@ func bellPlacementState(w SurvivalReader, ctx PlacementContext, x, y, z int32) u
 	return 0
 }
 
-// bellDoubleWallNeighbours is the getStateForPlacement doubleAttached test:
-// both blocks on the clicked face's horizontal axis are sturdy toward the
-// cell.
 func bellDoubleWallNeighbours(w BlockReader, face int32, x, y, z int32) bool {
 	switch axisOf(int(face)) {
-	case 0: // east or west
+	case 0:
 		return registry.FaceSturdy(w.BlockAt(x-1, y, z), dirEast, registry.SupportFull) &&
 			registry.FaceSturdy(w.BlockAt(x+1, y, z), dirWest, registry.SupportFull)
-	case 2: // north or south
+	case 2:
 		return registry.FaceSturdy(w.BlockAt(x, y, z-1), dirSouth, registry.SupportFull) &&
 			registry.FaceSturdy(w.BlockAt(x, y, z+1), dirNorth, registry.SupportFull)
 	}
 	return false
 }
 
-// bambooState is BambooStalkBlock.getStateForPlacement: a sapling on soil, a
-// stalk over a stalk or a sapling, or under a stalk, with the age it takes
-// from there; zero in a fluid or off the bamboo soil.
 func bambooState(w BlockReader, b registry.Block, water bool, x, y, z int32) uint16 {
 	if cur := registry.BlockOf(w.BlockAt(x, y, z)); water || cur == registry.BlockWater || cur == registry.BlockLava {
 		return 0
@@ -200,8 +177,6 @@ func bambooState(w BlockReader, b registry.Block, water bool, x, y, z int32) uin
 	return s
 }
 
-// isMultiface reports whether the block is a MultifaceBlock: glow lichen,
-// sculk vein, resin clump.
 func isMultiface(b registry.Block) bool {
 	switch b.Type() {
 	case registry.BlockTypeGlowLichen, registry.BlockTypeSculkVein, registry.BlockTypeMultiface:
@@ -210,9 +185,6 @@ func isMultiface(b registry.Block) bool {
 	return false
 }
 
-// multifaceState is MultifaceBlock.getStateForPlacement: the first looking
-// direction whose face is free and can hold the block is added to the one
-// already in the cell, or to a fresh one; zero when none is.
 func multifaceState(w BlockReader, b registry.Block, looking [6]int, water bool, x, y, z int32) uint16 {
 	base := w.BlockAt(x, y, z)
 	if registry.BlockOf(base) != b {
@@ -230,8 +202,6 @@ func multifaceState(w BlockReader, b registry.Block, looking [6]int, water bool,
 	return 0
 }
 
-// hugeMushroomState is HugeMushroomBlock.getStateForPlacement: a face is set
-// unless the block beside it is the same block.
 func hugeMushroomState(w BlockReader, b registry.Block, x, y, z int32) uint16 {
 	s := b.DefaultState()
 	for d, delta := range dirDeltas {
@@ -241,9 +211,6 @@ func hugeMushroomState(w BlockReader, b registry.Block, x, y, z int32) uint16 {
 	return s
 }
 
-// standingAndWallState is StandingAndWallBlockItem.getPlacementState: along
-// the looking directions, the block itself toward attach and the wall
-// variant's own placement toward a side, the first that survives winning.
 func standingAndWallState(w SurvivalReader, b registry.Block, attach int, looking [6]int, ctx PlacementContext, water bool, x, y, z int32) (uint16, bool) {
 	wallBlock, hasWall := b.WallVariant()
 	var wall uint16
@@ -276,8 +243,6 @@ func standingAndWallState(w SurvivalReader, b registry.Block, attach int, lookin
 	return 0, true
 }
 
-// wallPlacementState is the wall variant's getStateForPlacement: the first
-// horizontal looking direction whose wall takes it, facing away from it.
 func wallPlacementState(w SurvivalReader, wall registry.Block, looking [6]int, ctx PlacementContext, water bool, x, y, z int32) uint16 {
 	typ := wall.Type()
 	for _, d := range looking {
@@ -287,14 +252,12 @@ func wallPlacementState(w SurvivalReader, wall registry.Block, looking [6]int, c
 		off := dirDeltas[d]
 		switch typ {
 		case registry.BlockTypeWallSkull, registry.BlockTypeWitherWallSkull, registry.BlockTypePiglinwallskull, registry.BlockTypePlayerWallHead:
-			// WallSkullBlock has no canSurvive; it wants a block that is
-			// not replaceable behind it.
+
 			if IsReplaceableState(w.BlockAt(x+off[0], y+off[1], z+off[2])) {
 				continue
 			}
 		case registry.BlockTypeWallHangingSign:
-			// It hangs across the clicked face's axis, from a block or
-			// a sign beside it.
+
 			if axisOf(d) == axisOf(int(ctx.Face)) || !wallHangingSignCanPlace(w, x, y, z, blocklogic.Opposite(d)) {
 				continue
 			}
@@ -307,10 +270,6 @@ func wallPlacementState(w SurvivalReader, wall registry.Block, looking [6]int, c
 	return 0
 }
 
-// ceilingHangingSignState places a ceiling sign: on its middle chain, unless
-// the block above has a full bottom or is a hanging sign along the player's
-// axis, when it turns to the player's heading; sneaking always takes the chain.
-// vanilla: CeilingHangingSignBlock.getStateForPlacement
 func ceilingHangingSignState(w SurvivalReader, b registry.Block, ctx PlacementContext, water bool, x, y, z int32) uint16 {
 	above := w.BlockAt(x, y+1, z)
 	heading := registry.FacingIndex(facingFromLook(ctx.Yaw))
@@ -321,8 +280,7 @@ func ceilingHangingSignState(w SurvivalReader, b registry.Block, ctx PlacementCo
 				middle = false
 			}
 		} else if r, ok := registry.StateInt(above, registry.PropRotation); ok && r%4 == 0 && (r%8 == 0) == (axisOf(heading) == axisOf(dirNorth)) {
-			// RotationSegment.convertToDirection: 0 and 8 run north and
-			// south, 4 and 12 east and west.
+
 			middle = false
 		}
 	}
@@ -333,8 +291,6 @@ func ceilingHangingSignState(w SurvivalReader, b registry.Block, ctx PlacementCo
 	return placeState(b, water, registry.PropValue{P: registry.PropAttached, V: strconv.FormatBool(middle)}, rotationValue(rotation))
 }
 
-// wallHangingSignCanPlace is WallHangingSignBlock.canPlace: one end of the
-// bar holds on a sturdy face or on a wall hanging sign along the same axis.
 func wallHangingSignCanPlace(w BlockReader, x, y, z int32, facing int) bool {
 	cw := blocklogic.Clockwise(facing)
 	return wallHangingSignAttaches(w, x, y, z, cw, facing) || wallHangingSignAttaches(w, x, y, z, blocklogic.Opposite(cw), facing)
@@ -349,9 +305,6 @@ func wallHangingSignAttaches(w BlockReader, x, y, z int32, d, facing int) bool {
 	return registry.FaceSturdy(state, blocklogic.Opposite(d), registry.SupportFull)
 }
 
-// speleothemState is SpeleothemBlock.getStateForPlacement for a player who
-// is not sneaking: the tip points away from the vertical look, or the other
-// way where only that holds, and merges with an opposing tip.
 func speleothemState(w SurvivalReader, b registry.Block, ctx PlacementContext, water bool, x, y, z int32) uint16 {
 	tip := dirUp
 	if ctx.Pitch < 0 {
@@ -367,9 +320,6 @@ func speleothemState(w SurvivalReader, b registry.Block, ctx PlacementContext, w
 	return placeState(b, water, registry.PropValue{P: registry.PropVerticalDirection, V: blocklogic.FaceName(tip)}, registry.PropValue{P: registry.PropThickness, V: thickness})
 }
 
-// placeState is the block's default state with the given values it has,
-// waterlogged when the block has the property and the cell held water; zero
-// when a value does not fit.
 func placeState(b registry.Block, water bool, values ...registry.PropValue) uint16 {
 	def := b.DefaultState()
 	kept := make([]registry.PropValue, 0, len(values)+1)
@@ -393,13 +343,10 @@ func rotationValue(r int) registry.PropValue {
 	return registry.PropValue{P: registry.PropRotation, V: strconv.Itoa(r)}
 }
 
-// rotationSegment is RotationSegment.convertToSegment of an angle.
 func rotationSegment(deg float32) int {
 	return int(math.Floor(float64(deg*(16.0/360.0))+0.5)) & 15
 }
 
-// directionSegment is RotationSegment.convertToSegment of a horizontal
-// direction: south 0, west 4, north 8, east 12.
 func directionSegment(d int) int {
 	switch d {
 	case dirWest:

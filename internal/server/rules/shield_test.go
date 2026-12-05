@@ -15,18 +15,13 @@ func shieldProps(t *testing.T) *registry.BlocksAttacks {
 	return b
 }
 
-// TestShieldBlocksByAngleAndDelay checks the block's frontal arc and its
-// delay: a blow from within the forward half plane is turned aside once the
-// shield has been up for the block delay, and one from behind or inside the
-// delay is not.
-// vanilla: LivingEntity.applyItemBlocking, BlocksAttacks.DamageReduction.resolve
 func TestShieldBlocksByAngleAndDelay(t *testing.T) {
 	b := shieldProps(t)
 	delay := BlockDelayTicks(b)
 	if delay != 5 {
 		t.Fatalf("the shield's block delay = %d ticks, want 5", delay)
 	}
-	// The holder at the origin looking along +z, yaw 0.
+
 	cases := []struct {
 		what        string
 		raisedTicks int32
@@ -49,9 +44,6 @@ func TestShieldBlocksByAngleAndDelay(t *testing.T) {
 	}
 }
 
-// TestBlockDisableTicksScalesTheWeaponsSeconds pins the disable a weapon's
-// disable_blocking_for_seconds buys, times the item's cooldown scale.
-// vanilla: BlocksAttacks.disableBlockingForTicks
 func TestBlockDisableTicksScalesTheWeaponsSeconds(t *testing.T) {
 	b := shieldProps(t)
 	if got := BlockDisableTicks(b, 5); got != 100 {

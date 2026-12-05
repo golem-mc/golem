@@ -6,10 +6,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// GameEvent is an internal game-event ID.
 type GameEvent = registry.GameEvent
 
-// The game events the server posts.
 const (
 	GameEventBlockDestroy GameEvent = registry.GameEventBlockDestroy
 	GameEventBlockChange  GameEvent = registry.GameEventBlockChange
@@ -53,41 +51,29 @@ const (
 	GameEventTeleport                    GameEvent = registry.GameEventTeleport
 )
 
-// ignoredWhenSneaking is the minecraft:ignore_vibrations_sneaking tag.
 var ignoredWhenSneaking = [registry.GameEventCount]bool{
 	registry.GameEventHitGround: true, registry.GameEventProjectileShoot: true, registry.GameEventStep: true,
 	registry.GameEventSwim: true, registry.GameEventItemInteractStart: true, registry.GameEventItemInteractFinish: true,
 }
 
-// HiddenBySneaking reports whether a player's sneaking hides the event from
-// vibration listeners. vanilla: VibrationSystem.User.isValidVibration
 func HiddenBySneaking(ev GameEvent, ctx GameEventContext) bool {
 	return ctx.Sneaking && !ctx.Spectator && world.VibrationFrequency(ev) != 0 && ignoredWhenSneaking[ev]
 }
 
-// GameEventContext is what a posted event says about its cause.
-// vanilla: GameEvent.Context
 type GameEventContext struct {
-	// Spectator and Sneaking describe the source entity; both false for none.
 	Spectator, Sneaking bool
-	// Dampens is set when the source entity dampens vibrations: an item entity
-	// holding a dampens_vibrations item. vanilla: Entity.dampensVibrations
+
 	Dampens bool
-	// Affected is the block state the event touched, 0 (air) for none.
+
 	Affected uint16
-	// Player is the UUID of the player behind the event, uuid.Nil for none.
+
 	Player uuid.UUID
-	// Mob is the UUID of the mob behind the event, uuid.Nil for none.
+
 	Mob uuid.UUID
-	// ProjectileOwner is the UUID behind a projectile event; uuid.Nil for none.
+
 	ProjectileOwner uuid.UUID
 }
 
-// VibrationOf turns a game event at a position into the vibration the sculk
-// sensors hear, false when it makes none: a non-vibrating event, a spectator
-// source, a sneaking source for the events sneaking hides, and an event on a
-// block that dampens vibrations (wool, carpet).
-// vanilla: VibrationSystem.User.isValidVibration
 func VibrationOf(ev GameEvent, x, y, z float64, ctx GameEventContext) (world.Vibration, bool) {
 	freq := world.VibrationFrequency(ev)
 	if freq == 0 || ctx.Spectator || ctx.Dampens || (ctx.Sneaking && ignoredWhenSneaking[ev]) {
