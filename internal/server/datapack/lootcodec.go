@@ -437,11 +437,10 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 	case "minecraft:random_chance":
 		return registry.LootRandomChance{Chance: d.floatAt(c, "chance")}
 	case "minecraft:random_chance_with_enchanted_bonus":
-		enchanted := object(c["enchanted_chance"], "enchanted_chance")
 		out := registry.LootEnchantedChance{
 			Enchantment: registry.Qualify(requireStr(c, "enchantment")), Unenchanted: requireNum(c, "unenchanted_chance"),
 		}
-		if registry.Qualify(optStr(enchanted, "type")) == "minecraft:linear" {
+		if enchanted, ok := c["enchanted_chance"].(obj); ok && registry.Qualify(optStr(enchanted, "type")) == "minecraft:linear" {
 			out.Base, out.PerLevel = requireNum(enchanted, "base"), requireNum(enchanted, "per_level_above_first")
 			return out
 		}

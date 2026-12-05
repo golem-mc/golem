@@ -79,6 +79,7 @@ func TestPackConditionsReadWeatherTimeAndScores(t *testing.T) {
 	says(`execute if predicate {type:"minecraft:int_value_check",value:4,test:{min:1,max:{type:"minecraft:uniform",min:4,max:6}}} run say hi`, true)
 	says(`execute if predicate {type:"minecraft:float_value_check",value:0.5,test:0.25}`, false)
 	says(`execute if predicate {type:"minecraft:enchantment_active_check",active:true}`, false)
+	says(`execute if predicate {type:"minecraft:random_chance_with_enchanted_bonus",enchantment:"looting",unenchanted_chance:1,enchanted_chance:0} run say hi`, true)
 }
 
 func TestOverworldCavesStemHasNoWeather(t *testing.T) {
