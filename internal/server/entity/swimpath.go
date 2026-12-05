@@ -85,7 +85,7 @@ func (p *MobPathScratch) findSwimPath(w World, ew, eh int32, start, target Waypo
 	case p == nil && keep:
 		swimScratchPool.Put(s)
 	case p != nil && !keep:
-		p.swim = &swimScratch{nodeGrid: nodeGrid[swimNode]{cells: s.cells, epoch: s.epoch}}
+		p.swim = &swimScratch{cells: s.cells, epoch: s.epoch}
 	}
 	return path
 }
