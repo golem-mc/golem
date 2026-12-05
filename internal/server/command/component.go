@@ -261,7 +261,7 @@ func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {
 			}
 			delete(only, "extra")
 			for k, v := range out {
-				if _, set := only[k]; !set && k != "extra" {
+				if k != "extra" && k != "text" {
 					only[k] = v
 				}
 			}

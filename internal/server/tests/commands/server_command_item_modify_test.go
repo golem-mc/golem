@@ -224,6 +224,7 @@ func TestItemModifySetNameDecodesFullComponent(t *testing.T) {
 	c.ChatCommand("scoreboard objectives add o dummy")
 	c.ChatCommand("scoreboard players set fake o 7")
 	c.ChatCommand(`data modify storage zz:s a set value "plain"`)
+	c.ChatCommand(`data modify storage zz:s b set value {text:"x",color:"red"}`)
 	c.ChatCommand("item replace block 2 64 3 container.0 with minecraft:diamond_sword")
 	awaitBarrelSlot(t, srv, 0, "a diamond sword", func(s protocol.ItemStack) bool { return s.Count == 1 })
 
@@ -236,6 +237,8 @@ func TestItemModifySetNameDecodesFullComponent(t *testing.T) {
 			func(n protocol.Text) bool { return n.Text == "7" }},
 		{"storage nbt", `{nbt:"a",storage:"zz:s",interpret:true}`,
 			func(n protocol.Text) bool { return n.Text == "plain" }},
+		{"an outer colour over a styled result", `{nbt:"b",storage:"zz:s",interpret:true,color:"blue"}`,
+			func(n protocol.Text) bool { return n.Text == "x" && n.Color == "blue" }},
 		{"a hover event", `{text:"hv",hover_event:{action:"show_text",value:"h"}}`,
 			func(n protocol.Text) bool { return n.Text == "hv" && n.HoverText != nil && n.HoverText.Text == "h" }},
 		{"a click event", `{text:"ck",click_event:{action:"run_command",command:"say hi"}}`,
