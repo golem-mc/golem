@@ -16,7 +16,7 @@ func TestAreaAttacksHurtMannequin(t *testing.T) {
 		{"evoker fangs", `summon evoker_fangs 5.5 64 0.5 {Warmup:0}`, 14},
 		{"falling anvil", `summon falling_block 5.5 69 0.5 {BlockState:{Name:"minecraft:anvil"},Time:1,HurtEntities:1b,FallHurtAmount:2f,FallHurtMax:40}`, 12},
 		{"falling dripstone", `summon falling_block 5.5 69 0.5 {BlockState:{Name:"minecraft:pointed_dripstone"},Time:1,HurtEntities:1b,FallHurtAmount:2f,FallHurtMax:40}`, 12},
-		{"dragon fireball cloud", `summon dragon_fireball 5.5 67 0.5 {Motion:[0.0,-0.5,0.0],acceleration_power:0.0d}`, 14},
+		{"dragon fireball cloud", `summon dragon_fireball 9.4 67 0.5 {Motion:[0.0,-0.5,0.0],acceleration_power:0.0d}`, 14},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

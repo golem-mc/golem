@@ -90,15 +90,18 @@ func (s *Server) burstMannequins(bursts []fireworkBurst) {
 		if amount <= 0 {
 			continue
 		}
-		for _, ent := range s.mannequinsWhere(burst.it.w, func(m *entity.Mannequin) bool {
+		var dists []float64
+		for i, ent := range s.mannequinsWhere(burst.it.w, func(m *entity.Mannequin) bool {
 			d := math.Sqrt(entity.Dist2(burst.x, burst.y, burst.z, m.X, m.Y, m.Z))
 			minX, minY, minZ, maxX, maxY, maxZ := m.BlastBox()
-			return rules.FireworkBurstInBurstRange(d) && rules.FireworkBurstVisible(burst.it.w,
-				burst.x, burst.y, burst.z, minX, minY, minZ, maxX, maxY, maxZ)
+			if !rules.FireworkBurstInBurstRange(d) || !rules.FireworkBurstVisible(burst.it.w,
+				burst.x, burst.y, burst.z, minX, minY, minZ, maxX, maxY, maxZ) {
+				return false
+			}
+			dists = append(dists, d)
+			return true
 		}) {
-			m := ent.mannequin
-			d := math.Sqrt(entity.Dist2(burst.x, burst.y, burst.z, m.X, m.Y, m.Z))
-			s.hurtMannequinBy(ent, rules.FireworkBurstFalloffDamage(amount, d), rules.DamageTypeFireworks,
+			s.hurtMannequinBy(ent, rules.FireworkBurstFalloffDamage(amount, dists[i]), rules.DamageTypeFireworks,
 				causeEntityID(&damageCause{entityID: burst.it.ownerID}), burst.it.rocket.ID+1, nil, false, &mannequinKnockback{x: burst.x, z: burst.z})
 		}
 	}
