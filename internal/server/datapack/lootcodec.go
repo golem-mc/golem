@@ -692,7 +692,6 @@ func qualifyKeys(o obj) obj {
 }
 
 func (decoder ResourceDecoder) itemPredicate(p obj) registry.LootItemPredicate {
-	unknownKeys(p, "item predicate", "items", "count", "components", "predicates")
 	if preds, ok := p["predicates"]; ok {
 		p = maps.Clone(p)
 		p["predicates"] = qualifyKeys(object(preds, "predicates"))
@@ -837,16 +836,13 @@ func componentTests(predicates obj) []registry.LootComponentTest {
 }
 
 func (decoder ResourceDecoder) locationPredicate(predicate obj) registry.LootLocationCheck {
-	unknownKeys(predicate, "location predicate", "position", "biomes", "structures", "dimension", "smokey", "light", "block", "fluid", "can_see_sky")
 	var out registry.LootLocationCheck
 	if v, ok := predicate["position"]; ok {
 		position := object(v, "position")
-		unknownKeys(position, "position predicate", "x", "y", "z")
 		out.Position = &[3]registry.AdvancementRange{doubleRange(position, "x"), doubleRange(position, "y"), doubleRange(position, "z")}
 	}
 	if v, ok := predicate["block"]; ok {
 		block := object(v, "block predicate")
-		unknownKeys(block, "block predicate", "blocks", "state", "nbt")
 		switch blocks := block["blocks"].(type) {
 		case nil:
 		case string:
@@ -888,13 +884,11 @@ func (decoder ResourceDecoder) locationPredicate(predicate obj) registry.LootLoc
 	}
 	if v, ok := predicate["light"]; ok {
 		light := object(v, "light predicate")
-		unknownKeys(light, "light predicate", "light")
 		r := doubleRange(light, "light")
 		out.Light = &r
 	}
 	if v, ok := predicate["fluid"]; ok {
 		fluid := object(v, "fluid predicate")
-		unknownKeys(fluid, "fluid predicate", "fluids", "state")
 		out.Fluid = &registry.LootFluidCheck{Properties: stateProperties(fluid["state"])}
 		if raw := fluid["fluids"]; raw != nil {
 			out.Fluid.Fluids = holderSet(raw, "fluid", fluidTagMembers)
@@ -1010,7 +1004,6 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 	var out registry.LootEntityPredicate
 	if v, ok := p["minecraft:flags"]; ok {
 		flags := object(v, "flags")
-		unknownKeys(flags, "entity flags", "is_on_ground", "is_on_fire", "is_sneaking", "is_sprinting", "is_swimming", "is_flying", "is_baby", "is_in_water", "is_fall_flying")
 		for key, dst := range map[string]**bool{
 			"is_on_ground": &out.OnGround, "is_on_fire": &out.OnFire, "is_sneaking": &out.Sneaking,
 			"is_sprinting": &out.Sprinting, "is_swimming": &out.Swimming, "is_flying": &out.Flying,
@@ -1044,13 +1037,11 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 	}
 	if v, ok := p["minecraft:distance"]; ok {
 		d := object(v, "distance")
-		unknownKeys(d, "distance predicate", "x", "y", "z", "horizontal", "absolute")
 		out.Distance = &registry.AdvancementDistance{X: doubleRange(d, "x"), Y: doubleRange(d, "y"), Z: doubleRange(d, "z"),
 			Horizontal: doubleRange(d, "horizontal"), Absolute: doubleRange(d, "absolute")}
 	}
 	if v, ok := p["minecraft:movement"]; ok {
 		m := object(v, "movement")
-		unknownKeys(m, "movement predicate", "x", "y", "z", "speed", "horizontal_speed", "vertical_speed", "fall_distance")
 		out.Movement = &registry.LootMovement{X: doubleRange(m, "x"), Y: doubleRange(m, "y"), Z: doubleRange(m, "z"), Speed: doubleRange(m, "speed"),
 			HorizontalSpeed: doubleRange(m, "horizontal_speed"), VerticalSpeed: doubleRange(m, "vertical_speed"), FallDistance: doubleRange(m, "fall_distance")}
 	}
