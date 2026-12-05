@@ -264,18 +264,7 @@ func (f *FallingBlock) Step(w World) []FallingEvent {
 
 func (f *FallingBlock) RideTick(w World) []FallingEvent {
 	f.VX, f.VY, f.VZ = 0, 0, 0
-	f.OnGround = false
-	f.LandedFall = 0
-	if world.IsAirState(f.BlockState) || f.Y < float64(w.MinY())-64 {
-		f.Dead = true
-		return nil
-	}
-	f.Time++
-	x, y, z := f.blockPosition()
-	if f.expired(w, y) {
-		return f.dropEvent(w, false, x, y, z)
-	}
-	return nil
+	return f.Step(w)
 }
 
 func (f *FallingBlock) expired(w World, y int32) bool {
