@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// craftingTable is the display of minecraft:crafting_table, the shaped
-// two-by-two of the planks tag: the recipe the tests place.
 func craftingTableDisplay(t *testing.T) Recipe {
 	t.Helper()
 	for i := range registry.CraftingDisplays {
@@ -27,10 +25,6 @@ func craftingTableDisplay(t *testing.T) Recipe {
 	return Recipe{}
 }
 
-// TestPlaceRecipeFillsAPlanksGridFromTheInventory checks the placement of
-// the crafting table recipe in the player's own 2x2: the four planks leave
-// the inventory for the grid, one a square, and every cell the placement
-// touched is announced with the result slot behind them.
 func TestPlaceRecipeFillsAPlanksGridFromTheInventory(t *testing.T) {
 	oakPlanks := protocol.ItemStack{ItemID: regItemID(t, "minecraft:oak_planks"), Count: 5}
 	inv := &player.Inventory{}
@@ -59,7 +53,6 @@ func TestPlaceRecipeFillsAPlanksGridFromTheInventory(t *testing.T) {
 	}
 }
 
-// regItemID looks an item's registry id up for the tests.
 func regItemID(t *testing.T, name string) int32 {
 	t.Helper()
 	id, ok := registry.ItemID(name)

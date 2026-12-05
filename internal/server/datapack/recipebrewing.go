@@ -2,9 +2,6 @@ package datapack
 
 import "github.com/golem-mc/golem/registry"
 
-// brewingRecipes expands an input potion set into the table's one-potion rows.
-// The table cannot represent reagent predicates or arbitrary output components.
-// vanilla: BrewingRecipe.MAP_CODEC, PotionIngredient.MAP_CODEC, PotionsPredicate.CODEC
 func (decoder ResourceDecoder) brewingRecipes(id string, o obj) []registry.BrewingRecipe {
 	input := object(required(o, "input"), "input")
 	unknownKeys(input, "brewing input", "item", "potion_contents")

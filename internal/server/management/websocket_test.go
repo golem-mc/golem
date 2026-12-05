@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// clientFrame encodes one client frame, masked unless unmasked is set.
 func clientFrame(fin bool, op byte, payload string, unmasked bool) []byte {
 	b := []byte{op}
 	if fin {
@@ -25,7 +24,6 @@ func clientFrame(fin bool, op byte, payload string, unmasked bool) []byte {
 	return b
 }
 
-// pipe returns a server WSConn and the raw client end, closed with the test.
 func pipe(t *testing.T) (*WSConn, net.Conn) {
 	t.Helper()
 	srv, cli := net.Pipe()
@@ -72,8 +70,6 @@ func TestWSConnJoinsFragmentsAndAnswersPing(t *testing.T) {
 	if want := []byte{0x80 | opPong, 1, 'p'}; string(pong) != string(want) {
 		t.Errorf("pong = % x, want % x", pong, want)
 	}
-	// A pong between the fragments, and a binary message before the next
-	// text, are skipped.
 	write(t, cli, clientFrame(true, opPong, "", false), clientFrame(true, opContinuation, "lo", false))
 	if r := <-got; r.err != nil || string(r.msg) != "hello" {
 		t.Fatalf("ReadMessage = %q, %v, want hello", r.msg, r.err)

@@ -12,15 +12,10 @@ import (
 
 const serviceKeysURL = "https://api.minecraftservices.com/publickeys"
 
-// KeyProvider supplies immutable PROFILE_KEY trust roots. Fetching must happen
-// outside tick and connection-state locks; a failed refresh can return old keys.
 type KeyProvider interface {
 	Keys(context.Context) (*KeySet, error)
 }
 
-// ServiceKeys caches Mojang's service keys and coalesces concurrent fetches.
-// The owning server's shutdown context cancels requests, including requests
-// whose original caller has already stopped waiting.
 type ServiceKeys struct {
 	ctx      context.Context
 	client   *http.Client
@@ -33,20 +28,15 @@ type ServiceKeys struct {
 	fetching chan struct{}
 }
 
-// NewServiceKeys binds the cache to the server lifetime. A nil client uses the
-// default transport; tests inject an HTTP client, never a different trust URL.
 func NewServiceKeys(shutdown context.Context, client *http.Client) *ServiceKeys {
 	if client == nil {
 		client = &http.Client{}
 	}
-	// Do not follow redirects to another trust endpoint or downgrade to HTTP.
 	copied := *client
 	copied.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &ServiceKeys{ctx: shutdown, client: &copied, now: time.Now}
 }
 
-// Keys fetches on first use and after the refresh/retry deadline. Cancellation
-// of one waiter does not cancel the shared request for other connections.
 func (s *ServiceKeys) Keys(ctx context.Context) (*KeySet, error) {
 	for {
 		if err := ctx.Err(); err != nil {
@@ -86,8 +76,6 @@ func (s *ServiceKeys) refresh(done chan struct{}) {
 		s.failures = 0
 		s.next = s.now().Add(24 * time.Hour)
 	} else {
-		// Authlib YggdrasilServicesKeyInfo$1: the first failure retries in five
-		// minutes; each subsequent failure doubles it, capped at 320 minutes.
 		s.next = s.now().Add(5 * time.Minute * time.Duration(1<<min(s.failures, 6)))
 		s.failures = min(s.failures+1, 6)
 	}

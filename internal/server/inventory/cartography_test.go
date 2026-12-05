@@ -8,23 +8,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// The cartography window over the given map, addition and the result
-// slot's stored truth, laid out the way the server's input-change hooks
-// leave them between the clicks it recomputes for.
-
-// cartographyView is the cartography table's window over its two inputs
-// and the result slot's stored truth.
 func cartographyView(mapStack, additional, result protocol.ItemStack) View {
 	return View{Kind: KindCartography, Menu: []protocol.ItemStack{mapStack, additional, result}}
 }
 
-// cartographyHotbarSlot is where the hotbar sits in the cartography
-// table's window: the two inputs and the result ahead of the main
-// twenty-seven.
 const cartographyHotbarSlot = CartographyResultSlot + 1 + (player.HotbarSlot - player.MainSlot)
 
-// cartographyMap builds a filled map of map id 0, the table's map slot
-// taking only a stack with an id.
 func cartographyMap(t *testing.T, count int32) protocol.ItemStack {
 	t.Helper()
 	s := protocol.ItemStack{ItemID: itemID(t, "minecraft:filled_map"), Count: count}
@@ -32,8 +21,6 @@ func cartographyMap(t *testing.T, count int32) protocol.ItemStack {
 	return s
 }
 
-// cartographyMarkedMap builds a filled map marked for one of the table's
-// two marks, the stack its zoom out and lock results hold.
 func cartographyMarkedMap(t *testing.T, count int32, mark int32) protocol.ItemStack {
 	t.Helper()
 	s := cartographyMap(t, count)
@@ -41,16 +28,11 @@ func cartographyMarkedMap(t *testing.T, count int32, mark int32) protocol.ItemSt
 	return s
 }
 
-// dirt builds a dirt stack, the item no cartography recipe asks for.
 func dirt(t *testing.T) protocol.ItemStack {
 	t.Helper()
 	return protocol.ItemStack{ItemID: itemID(t, "minecraft:dirt"), Count: 1}
 }
 
-// TestTheCartographyTakeSpendsOneOfEachInput checks the take behind every
-// mode that reaches the result: one of each input goes, the result keeps
-// offering the same answer, and either input's last piece takes the
-// result with it.
 func TestTheCartographyTakeSpendsOneOfEachInput(t *testing.T) {
 	maps := cartographyMap(t, 2)
 	paper := protocol.ItemStack{ItemID: itemID(t, "minecraft:paper"), Count: 2}
@@ -61,10 +43,6 @@ func TestTheCartographyTakeSpendsOneOfEachInput(t *testing.T) {
 	zoomed := cartographyMarkedMap(t, 1, protocol.MapPostProcessingScale)
 
 	inv := &player.Inventory{}
-	// The first take of a two-and-two input pair: one of each goes, and
-	// the result still offers the same answer, unchecked by the take. The
-	// map the take hands back carries no mark, the plain copy vanilla's
-	// onCraftedBy leaves.
 	view := cartographyView(maps, paper, zoomed)
 	session := &Session{}
 	var outcome Outcome
@@ -85,8 +63,6 @@ func TestTheCartographyTakeSpendsOneOfEachInput(t *testing.T) {
 		t.Error("the take was not marked, want its sound paid for")
 	}
 
-	// The map goes home, clearing the cursor: the plain map the take
-	// handed back no longer matches the marked offer it came from.
 	outcome = Outcome{}
 	session.Click(view, inv, protocol.ClickModePickup, 0, cartographyHotbarSlot, false, 0, &outcome)
 	if got := inv.Slots[player.HotbarSlot]; !got.Equal(mapOne) {
@@ -96,8 +72,6 @@ func TestTheCartographyTakeSpendsOneOfEachInput(t *testing.T) {
 		t.Errorf("the cursor = %+v, want it emptied by the put-away", session.Carried)
 	}
 
-	// The second take spends the last of both, and the result slot goes
-	// empty with them.
 	outcome = Outcome{}
 	session.Click(view, inv, protocol.ClickModePickup, 0, CartographyResultSlot, false, 0, &outcome)
 	if got := session.Carried; !got.Equal(mapOne) {
@@ -114,7 +88,6 @@ func TestTheCartographyTakeSpendsOneOfEachInput(t *testing.T) {
 		t.Errorf("announced %v, want both inputs and the emptied result", outcome.Announce)
 	}
 
-	// With nothing to make the next take announces and spends nothing.
 	outcome = Outcome{}
 	session.Click(view, inv, protocol.ClickModePickup, 0, CartographyResultSlot, false, 0, &outcome)
 	if got := session.Carried; !got.Equal(mapOne) {
@@ -125,12 +98,6 @@ func TestTheCartographyTakeSpendsOneOfEachInput(t *testing.T) {
 	}
 }
 
-// TestTheCartographyTakeStripsTheMark checks that no map leaving the
-// result slot carries the table's minecraft:map_post_processing mark:
-// vanilla's MapItem.onCraftedBy strips it on the plain take, the
-// shift-click, the swap, the throw and the creative clone alike, while
-// the offer the slot holds keeps the mark until the take.
-// vanilla: MapItem.onCraftedBy, CartographyTableMenu's result slot safeClone
 func TestTheCartographyTakeStripsTheMark(t *testing.T) {
 	maps := cartographyMap(t, 2)
 	paper := protocol.ItemStack{ItemID: itemID(t, "minecraft:paper"), Count: 2}
@@ -138,8 +105,6 @@ func TestTheCartographyTakeStripsTheMark(t *testing.T) {
 	mapOne.Count = 1
 	zoomed := cartographyMarkedMap(t, 1, protocol.MapPostProcessingScale)
 
-	// A plain take hands the unmarked map to the cursor, while the offer
-	// the slot still shows keeps its mark.
 	view := cartographyView(maps, paper, zoomed)
 	session := &Session{}
 	var outcome Outcome
@@ -151,8 +116,6 @@ func TestTheCartographyTakeStripsTheMark(t *testing.T) {
 		t.Errorf("the offer = %+v, want it still marked after the take", got)
 	}
 
-	// A shift-click lands the unmarked maps in the player's things,
-	// merging into the plain stack the two takes' worth make.
 	inv := &player.Inventory{}
 	view = cartographyView(maps, paper, zoomed)
 	session = &Session{}
@@ -162,7 +125,6 @@ func TestTheCartographyTakeStripsTheMark(t *testing.T) {
 		t.Errorf("the shifted maps = %+v, want the mark stripped", got)
 	}
 
-	// A number key puts the unmarked map into the hotbar.
 	inv = &player.Inventory{}
 	view = cartographyView(maps, paper, zoomed)
 	session = &Session{}
@@ -172,7 +134,6 @@ func TestTheCartographyTakeStripsTheMark(t *testing.T) {
 		t.Errorf("the swapped map = %+v, want the mark stripped", got)
 	}
 
-	// The Q drops the unmarked map.
 	view = cartographyView(maps, paper, zoomed)
 	session = &Session{}
 	outcome = Outcome{}
@@ -181,7 +142,6 @@ func TestTheCartographyTakeStripsTheMark(t *testing.T) {
 		t.Errorf("the dropped map = %v, want the mark stripped", outcome.Dropped)
 	}
 
-	// A creative clone copies the whole stack without the mark.
 	full := maps
 	full.Count = stackMax(maps)
 	view = cartographyView(maps, paper, zoomed)
@@ -193,17 +153,11 @@ func TestTheCartographyTakeStripsTheMark(t *testing.T) {
 	}
 }
 
-// TestAShiftClickRoutesTheCartographyTable checks the shift-click's
-// routing: out of the player's things the map lays in the map slot, the
-// paper, the empty map and the glass pane in the addition, the rest moves
-// among their own rows, and the inputs home to the player's things.
-// vanilla: CartographyTableMenu.quickMoveStack
 func TestAShiftClickRoutesTheCartographyTable(t *testing.T) {
 	maps := cartographyMap(t, 2)
 	paper := protocol.ItemStack{ItemID: itemID(t, "minecraft:paper"), Count: 3}
 	dirt := protocol.ItemStack{ItemID: itemID(t, "minecraft:dirt"), Count: 3}
 
-	// The filled map lays whole in the map slot.
 	inv := &player.Inventory{}
 	inv.Set(player.HotbarSlot, maps)
 	view := cartographyView(protocol.ItemStack{}, protocol.ItemStack{}, protocol.ItemStack{})
@@ -217,8 +171,6 @@ func TestAShiftClickRoutesTheCartographyTable(t *testing.T) {
 		t.Errorf("the hotbar = %+v, want it emptied by the move", got)
 	}
 
-	// The paper lays in the addition, the empty map and the pane among
-	// them among the same move.
 	for _, addition := range []protocol.ItemStack{paper,
 		{ItemID: itemID(t, "minecraft:map"), Count: 3},
 		{ItemID: itemID(t, "minecraft:glass_pane"), Count: 3}} {
@@ -237,8 +189,6 @@ func TestAShiftClickRoutesTheCartographyTable(t *testing.T) {
 		}
 	}
 
-	// The map slot taken, a map shifted into the window goes nowhere - and
-	// does not fall through to the player's own rows.
 	inv = &player.Inventory{}
 	inv.Set(player.HotbarSlot, maps)
 	view = cartographyView(maps, protocol.ItemStack{}, protocol.ItemStack{})
@@ -248,7 +198,6 @@ func TestAShiftClickRoutesTheCartographyTable(t *testing.T) {
 		t.Errorf("the main rows took %+v, want the map left in the hotbar", got)
 	}
 
-	// What neither input takes moves among the player's own rows.
 	inv = &player.Inventory{}
 	inv.Set(player.HotbarSlot, dirt)
 	view = cartographyView(protocol.ItemStack{}, protocol.ItemStack{}, protocol.ItemStack{})
@@ -261,7 +210,6 @@ func TestAShiftClickRoutesTheCartographyTable(t *testing.T) {
 		t.Errorf("the map slot did take %+v, want the dirt never laid", got)
 	}
 
-	// The inputs home to the player's things, the main rows first.
 	inv = &player.Inventory{}
 	view = cartographyView(maps, paper, protocol.ItemStack{})
 	outcome = Outcome{}

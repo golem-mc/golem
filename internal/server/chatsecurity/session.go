@@ -1,4 +1,3 @@
-// Package chatsecurity implements secure-chat verification without packet routing.
 package chatsecurity
 
 import (
@@ -15,7 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Failure is a vanilla translation key; callers choose disconnect or red chat.
 type Failure string
 
 func (f Failure) Error() string { return string(f) }
@@ -30,22 +28,18 @@ const (
 	OutOfOrderChat    Failure = "chat.disabled.out_of_order_chat"
 )
 
-// SessionData is untrusted wire data. Validation takes its own immutable copy.
-// vanilla: RemoteChatSession.Data, ProfilePublicKey.Data
 type SessionData struct {
 	ID                     uuid.UUID
-	ExpiresAt              int64 // epoch milliseconds
+	ExpiresAt              int64
 	PublicKey, Certificate []byte
 }
 
-// Session is an immutable, certificate-validated remote chat session.
 type Session struct {
 	profile uuid.UUID
 	data    SessionData
 	key     *rsa.PublicKey
 }
 
-// Data returns a copy suitable for INITIALIZE_CHAT encoding.
 func (s *Session) Data() SessionData {
 	d := s.data
 	d.PublicKey = slices.Clone(d.PublicKey)
@@ -53,11 +47,8 @@ func (s *Session) Data() SessionData {
 	return d
 }
 
-// KeySet holds immutable PROFILE_KEY service keys, never profile-property keys.
 type KeySet struct{ keys []*rsa.PublicKey }
 
-// ParseKeys decodes service keys as DER SubjectPublicKeyInfo, taking ownership
-// of no caller buffers. An empty set cannot validate certificates.
 func ParseKeys(encoded ...[]byte) (*KeySet, error) {
 	set := &KeySet{}
 	for _, der := range encoded {
@@ -82,10 +73,6 @@ func parseRSA(der []byte) (*rsa.PublicKey, error) {
 	return rsaKey, nil
 }
 
-// ValidateSession applies renewal ordering and certificate verification. A nil
-// result with nil error means no trusted keys; retain the installed session.
-// The same key data is a no-op even with a different session UUID.
-// vanilla: ServerGamePacketListenerImpl.handleChatSessionUpdate
 func ValidateSession(profile uuid.UUID, data SessionData, old *Session, trusted *KeySet) (*Session, error) {
 	if len(data.PublicKey) > 512 || len(data.Certificate) > 4096 {
 		return nil, InvalidPublicKey
@@ -108,8 +95,6 @@ func ValidateSession(profile uuid.UUID, data SessionData, old *Session, trusted 
 	payload := append([]byte{}, profile[:]...)
 	payload = binary.BigEndian.AppendUint64(payload, uint64(data.ExpiresAt))
 	payload = append(payload, data.PublicKey...)
-	// Authlib YggdrasilServicesKeyInfo.signature uses SHA1withRSA, whereas
-	// ProfilePublicKey.createSignatureValidator uses SHA256withRSA for chat.
 	digest := sha1.Sum(payload)
 	for _, serviceKey := range trusted.keys {
 		if rsa.VerifyPKCS1v15(serviceKey, crypto.SHA1, digest[:], data.Certificate) == nil {

@@ -9,19 +9,14 @@ import (
 	"strings"
 )
 
-// overlayDir is what an overlay entry's directory must match.
-// vanilla: OverlayMetadataSection.PATTERN
 var overlayDir = regexp.MustCompile(`^[-_a-zA-Z0-9.]+$`)
 
-// formatVersion is a pack format: major, then minor.
 type formatVersion struct{ major, minor int }
 
 func (a formatVersion) less(b formatVersion) bool {
 	return a.major < b.major || (a.major == b.major && a.minor < b.minor)
 }
 
-// formatBound reads a min_format or max_format: an int or [major, minor].
-// bareMinor is the minor of a bare int. vanilla: PackFormat.bound
 func formatBound(raw json.RawMessage, bareMinor int) (formatVersion, bool) {
 	var n int
 	if json.Unmarshal(raw, &n) == nil {
@@ -34,9 +29,6 @@ func formatBound(raw json.RawMessage, bareMinor int) (formatVersion, bool) {
 	return formatVersion{}, false
 }
 
-// overlayDirs returns the directories of the pack.mcmeta overlay entries
-// whose format range holds the current format, in list order.
-// vanilla: OverlayMetadataSection.overlaysForVersion
 func overlayDirs(base fs.FS) []string {
 	data, err := fs.ReadFile(base, "pack.mcmeta")
 	if err != nil {
@@ -75,11 +67,8 @@ func overlayDirs(base fs.FS) []string {
 	return dirs
 }
 
-// layeredFS is a pack's overlays over the pack itself, highest priority first.
-// vanilla: OverlayedPackResources
 type layeredFS []fs.FS
 
-// withOverlays returns base under its applicable overlays, or base itself.
 func withOverlays(base fs.FS) (fs.FS, error) {
 	dirs := overlayDirs(base)
 	if len(dirs) == 0 {
@@ -96,8 +85,6 @@ func withOverlays(base fs.FS) (fs.FS, error) {
 	return append(layers, base), nil
 }
 
-// Open opens name from the first layer that has it. pack.mcmeta is always the
-// base's, and a directory lists the union of the layers (ReadDir).
 func (l layeredFS) Open(name string) (fs.File, error) {
 	if name == "pack.mcmeta" {
 		return l[len(l)-1].Open(name)
@@ -115,8 +102,6 @@ func (l layeredFS) Open(name string) (fs.File, error) {
 	return nil, firstErr
 }
 
-// ReadDir merges the layers' entries of a directory by name, the first
-// layer's entry winning, sorted by name.
 func (l layeredFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	seen := map[string]bool{}
 	var out []fs.DirEntry

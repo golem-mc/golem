@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// rpcCode is a JSON-RPC 2.0 error code with its message.
-// vanilla: JsonRPCErrors
 type rpcCode struct {
 	code    int
 	message string
@@ -26,9 +24,6 @@ var (
 	internalError  = rpcCode{-32603, "Internal error"}
 )
 
-// rpcError is a handler's or the dispatch's failure answered with code and
-// data. vanilla: InvalidParameterJsonRpcException, InvalidRequestJsonRpcException,
-// MethodNotFoundJsonRpcException
 type rpcError struct {
 	code rpcCode
 	data string
@@ -36,11 +31,9 @@ type rpcError struct {
 
 func (e *rpcError) Error() string { return e.data }
 
-// errInvalidParams and errInvalidRequest are the failures a method returns.
 func errInvalidParams(data string) error  { return &rpcError{invalidParams, data} }
 func errInvalidRequest(data string) error { return &rpcError{invalidRequest, data} }
 
-// nullID is the id an answer carries when the request's is unknown.
 var nullID = json.RawMessage("null")
 
 type errorObject struct {
@@ -56,8 +49,6 @@ type response struct {
 	Error   *errorObject    `json:"error,omitempty"`
 }
 
-// errorResponse encodes an error answer; blank data is left out.
-// vanilla: JsonRPCUtils.createError
 func errorResponse(id json.RawMessage, c rpcCode, data string) json.RawMessage {
 	if strings.TrimSpace(data) == "" {
 		data = ""
@@ -65,7 +56,6 @@ func errorResponse(id json.RawMessage, c rpcCode, data string) json.RawMessage {
 	return encode(response{JSONRPC: "2.0", ID: id, Error: &errorObject{c.code, c.message, data}})
 }
 
-// encode marshals what this file builds, which always encodes.
 func encode(v any) json.RawMessage {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -74,19 +64,13 @@ func encode(v any) json.RawMessage {
 	return b
 }
 
-// method is an entry in the method table: param is the name of its one
-// parameter, empty for none.
 type method struct {
 	param string
 	run   func(c *conn, p json.RawMessage) (any, error)
 }
 
-// handleMessage answers one text message, or returns nil for none.
-// vanilla: Connection.channelRead0, handleBatchRequest
 func (s *Server) handleMessage(c *conn, msg []byte) json.RawMessage {
 	var v json.RawMessage
-	// The lenient reader also reports Gson's nesting limit, which
-	// encoding/json does not have.
 	if json.Unmarshal(msg, &v) != nil || nestedDeeper(v, lenientNesting) {
 		var err error
 		if v, err = parseLenient(msg); err != nil {
@@ -98,10 +82,9 @@ func (s *Server) handleMessage(c *conn, msg []byte) json.RawMessage {
 		return s.handleObject(c, v)
 	case '[':
 		var entries []json.RawMessage
-		_ = json.Unmarshal(v, &entries) // valid JSON, so it decodes
+		_ = json.Unmarshal(v, &entries)
 		answers := make([]json.RawMessage, 0, len(entries))
 		for _, e := range entries {
-			// Vanilla drops the connection on an entry that is not an object.
 			var a json.RawMessage
 			if e[0] == '{' {
 				a = s.handleObject(c, e)
@@ -117,12 +100,9 @@ func (s *Server) handleMessage(c *conn, msg []byte) json.RawMessage {
 	return errorResponse(nullID, invalidRequest, "")
 }
 
-// handleObject answers one request object, or returns nil for a notification
-// or a response.
-// vanilla: Connection.handleJsonObject
 func (s *Server) handleObject(c *conn, raw json.RawMessage) json.RawMessage {
 	var obj map[string]json.RawMessage
-	_ = json.Unmarshal(raw, &obj) // a valid JSON object, so it decodes
+	_ = json.Unmarshal(raw, &obj)
 	id, hasID := obj["id"]
 	methodRaw, hasMethod := obj["method"]
 	_, hasResult := obj["result"]
@@ -130,8 +110,6 @@ func (s *Server) handleObject(c *conn, raw json.RawMessage) json.RawMessage {
 	params, hasParams := obj["params"]
 
 	name, ok := methodName(methodRaw)
-	// A method that is not a primitive, or an error that is not an object,
-	// throws in GsonHelper and is answered as vanilla's catch-all.
 	if hasMethod && !ok || hasError && errRaw[0] != '{' {
 		slog.Error("Error while handling rpc request", "request", string(raw))
 		return errorResponse(nullID, internalError, "Unknown error handling request - check server logs for stack trace")
@@ -146,7 +124,6 @@ func (s *Server) handleObject(c *conn, raw json.RawMessage) json.RawMessage {
 		}
 		return s.handleRequest(c, id, name, params)
 	case !hasMethod && hasResult && !hasError && hasID:
-		// This server sends no requests, so no response is awaited.
 		slog.Warn(fmt.Sprintf("Received unknown response (id: %s): %s", id, obj["result"]))
 		return nil
 	case !hasMethod && !hasResult && hasError:
@@ -159,8 +136,6 @@ func (s *Server) handleObject(c *conn, raw json.RawMessage) json.RawMessage {
 	return errorResponse(id, invalidRequest, "")
 }
 
-// methodName reads a method the way GsonHelper.getAsString does: a string as
-// is, a number or boolean as its text; anything else fails.
 func methodName(raw json.RawMessage) (string, bool) {
 	if len(raw) == 0 {
 		return "", true
@@ -176,8 +151,6 @@ func methodName(raw json.RawMessage) (string, bool) {
 	return string(raw), true
 }
 
-// validRequestID reports whether id is null, a number or a string.
-// vanilla: Connection.isValidRequestId
 func validRequestID(id json.RawMessage) bool {
 	switch id[0] {
 	case '{', '[', 't', 'f':
@@ -186,10 +159,6 @@ func validRequestID(id json.RawMessage) bool {
 	return true
 }
 
-// handleRequest runs a request and answers it, or returns nil for a
-// notification (id nil) or a method with no result. params is nil when the
-// request has none.
-// vanilla: Connection.handleIncomingRequest
 func (s *Server) handleRequest(c *conn, id json.RawMessage, name string, params json.RawMessage) json.RawMessage {
 	result, err := s.dispatch(c, name, params)
 	rerr := (*rpcError)(nil)
@@ -208,16 +177,12 @@ func (s *Server) handleRequest(c *conn, id json.RawMessage, name string, params 
 	}
 	b, err := json.Marshal(result)
 	if err != nil {
-		// vanilla: EncodeJsonRpcException
 		slog.Error("Failed to encode json rpc response", "method", name, "error", err)
 		return errorResponse(id, internalError, err.Error())
 	}
 	return encode(response{JSONRPC: "2.0", ID: id, Result: b})
 }
 
-// dispatch looks the method up and runs it on params; a panic is recovered
-// as an internal error.
-// vanilla: Connection.dispatchIncomingRequest
 func (s *Server) dispatch(c *conn, name string, params json.RawMessage) (result any, err error) {
 	full, ok := qualify(name)
 	if !ok {
@@ -239,8 +204,6 @@ func (s *Server) dispatch(c *conn, name string, params json.RawMessage) (result 
 	return m.run(c, arg)
 }
 
-// qualify returns the method's full identifier, minecraft: when it names no
-// namespace, or false when it is no identifier. vanilla: Identifier.tryParse
 func qualify(name string) (string, bool) {
 	if !protocol.ValidIdentifier(name) {
 		return "", false
@@ -253,9 +216,6 @@ func qualify(name string) (string, bool) {
 	return "minecraft:" + name, true
 }
 
-// arg picks the method's parameter out of params, nil when the request has
-// none.
-// vanilla: IncomingRpcMethod.Method.apply, IncomingRpcMethod.ParameterlessMethod.apply
 func (m method) arg(params json.RawMessage) (json.RawMessage, error) {
 	if m.param == "" {
 		if params != nil && !emptyArray(params) {
@@ -285,7 +245,6 @@ func (m method) arg(params json.RawMessage) (json.RawMessage, error) {
 	return nil, errInvalidParams("Expected params as array or named")
 }
 
-// emptyArray reports whether v is the JSON array [].
 func emptyArray(v json.RawMessage) bool {
 	return v[0] == '[' && len(bytes.TrimSpace(v[1:len(v)-1])) == 0
 }

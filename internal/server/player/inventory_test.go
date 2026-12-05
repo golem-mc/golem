@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// StoredSlotOf converts a window slot to the number a player file gives it, and
-// reports whether a file has a place for it at all. Crafting slots hold nothing
-// between two sessions, and armour and the off hand are written elsewhere.
 func StoredSlotOf(slot int) (int, bool) {
 	switch {
 	case slot >= HotbarSlot && slot < HotbarSlot+HotbarSlots:
@@ -23,12 +20,7 @@ func StoredSlotOf(slot int) (int, bool) {
 	}
 }
 
-// TestSlotNumbering checks the two numberings a slot has against each other. A
-// player file puts the hotbar first and the window puts it last, so getting
-// this wrong would move everything nine slots every time a player logged in.
 func TestSlotNumbering(t *testing.T) {
-	// Taken from a vanilla server: giving a player three items put them in
-	// window slots 36, 37 and 38, and the file it wrote called those 0, 1 and 2.
 	for window, stored := range map[int]int{36: 0, 37: 1, 44: 8, 9: 9, 35: 35} {
 		if got, ok := StoredSlotOf(window); !ok || got != stored {
 			t.Errorf("StoredSlotOf(%d) = %d, %v; want %d, true", window, got, ok, stored)
@@ -49,9 +41,6 @@ func TestSlotNumbering(t *testing.T) {
 		}
 	}
 
-	// The slots a file has no place for: the crafting grid, which is emptied
-	// when a window closes, and armour and the off hand, which have lived in a
-	// tag of their own since 25w03a.
 	for _, window := range []int{0, 1, 4, ArmorSlot, ArmorSlot + 3, OffHandSlot} {
 		if _, ok := StoredSlotOf(window); ok {
 			t.Errorf("window slot %d was given a place in a player file", window)
@@ -59,8 +48,6 @@ func TestSlotNumbering(t *testing.T) {
 	}
 }
 
-// TestInventoryRoundTrip checks that an inventory written to a player file and
-// read back is the same inventory.
 func TestInventoryRoundTrip(t *testing.T) {
 	stone, _ := registry.ItemID("minecraft:stone")
 	diamond, _ := registry.ItemID("minecraft:diamond")
@@ -74,8 +61,6 @@ func TestInventoryRoundTrip(t *testing.T) {
 	root := nbt.Compound{}
 	inv.StoreInventory(root)
 
-	// The shape a vanilla server writes: one compound per occupied slot, naming
-	// the item rather than numbering it.
 	items, ok := nbt.Get[nbt.List](root, "Inventory")
 	if !ok || len(items.Items) != 3 {
 		t.Fatalf("Inventory = %v, %v; want the three slots that hold something", items, ok)
@@ -105,9 +90,6 @@ func TestInventoryRoundTrip(t *testing.T) {
 	}
 }
 
-// TestSwapHands checks that the F key moves the held item to the off hand and
-// back, and that an item this server cannot represent - one carrying data
-// components, kept in stored - moves with its slot rather than being emptied.
 func TestSwapHands(t *testing.T) {
 	diamond, _ := registry.ItemID("minecraft:diamond")
 	stone, _ := registry.ItemID("minecraft:stone")
@@ -137,9 +119,6 @@ func TestSwapHands(t *testing.T) {
 	}
 }
 
-// TestSwapHandsMovesStoredItem checks that an item with data components - which
-// lives in stored rather than slots, and so is invisible to the client - is
-// carried along when the hands are swapped, rather than being dropped.
 func TestSwapHandsMovesStoredItem(t *testing.T) {
 	diamond, _ := registry.ItemID("minecraft:diamond")
 	enchanted := nbt.Compound{
@@ -172,8 +151,6 @@ func TestSwapHandsMovesStoredItem(t *testing.T) {
 	}
 }
 
-// TestPickBlockSwitchesToHotbarSlot checks that picking a block whose item
-// is already in the hotbar moves the selection to it, not a new stack.
 func TestPickBlockSwitchesToHotbarSlot(t *testing.T) {
 	diamond, _ := registry.ItemID("minecraft:diamond")
 	stone, _ := registry.ItemID("minecraft:stone")
@@ -181,7 +158,7 @@ func TestPickBlockSwitchesToHotbarSlot(t *testing.T) {
 	var inv Inventory
 	inv.Set(HotbarSlot, protocol.ItemStack{ItemID: diamond, Count: 1})
 	inv.Set(HotbarSlot+3, protocol.ItemStack{ItemID: stone, Count: 32})
-	inv.Selected = 0 // holding the diamond
+	inv.Selected = 0
 
 	a, b, ok := inv.Pick(stone, true)
 	if a != -1 || b != -1 || ok {
@@ -198,9 +175,6 @@ func TestPickBlockSwitchesToHotbarSlot(t *testing.T) {
 	}
 }
 
-// TestPickBlockSwapsAMainInventoryStackInCreative checks that creative
-// picks a stack carried in the main inventory by swapping it into the held
-// slot, and conjures only when nothing carried matches.
 func TestPickBlockSwapsAMainInventoryStackInCreative(t *testing.T) {
 	stone, _ := registry.ItemID("minecraft:stone")
 	diamond, _ := registry.ItemID("minecraft:diamond")
@@ -225,10 +199,6 @@ func TestPickBlockSwapsAMainInventoryStackInCreative(t *testing.T) {
 	}
 }
 
-// TestPickSlotSwapsTheHeldSlotForTheInventoryItem checks that picking an
-// item a survival player keeps in the main inventory swaps it with the
-// slot the selection moved to: the stone lands in the hand, and the
-// diamond the held slot gave up stays where it was.
 func TestPickSlotSwapsTheHeldSlotForTheInventoryItem(t *testing.T) {
 	stone, _ := registry.ItemID("minecraft:stone")
 	diamond, _ := registry.ItemID("minecraft:diamond")
@@ -256,9 +226,6 @@ func TestPickSlotSwapsTheHeldSlotForTheInventoryItem(t *testing.T) {
 	}
 }
 
-// TestPickSlotSkipsAnEnchantedSlotWhenTheHotbarIsFull checks that with no
-// empty hotbar slot, getSuitableHotbarSlot's second pass skips the
-// enchanted one the player is holding and swaps the pick in past it.
 func TestPickSlotSkipsAnEnchantedSlotWhenTheHotbarIsFull(t *testing.T) {
 	stone, _ := registry.ItemID("minecraft:stone")
 	diamond, _ := registry.ItemID("minecraft:diamond")
@@ -285,9 +252,6 @@ func TestPickSlotSkipsAnEnchantedSlotWhenTheHotbarIsFull(t *testing.T) {
 	}
 }
 
-// TestAddLandsInTheFirstEmptyItemSlot checks the empty pass: the first
-// empty hotbar slot, then the main inventory - and the off hand passed by
-// even when it is the only slot free.
 func TestAddLandsInTheFirstEmptyItemSlot(t *testing.T) {
 	stone, _ := registry.ItemID("minecraft:stone")
 
@@ -297,7 +261,6 @@ func TestAddLandsInTheFirstEmptyItemSlot(t *testing.T) {
 		t.Fatalf("Add into an empty inventory = %d left in %v, want it all in the first hotbar slot", left, slots)
 	}
 
-	// The off hand holding something is not what makes a slot free.
 	inv = Inventory{}
 	inv.Set(OffHandSlot, protocol.ItemStack{ItemID: stone, Count: 64})
 	left, slots = inv.Add(protocol.ItemStack{ItemID: stone, Count: 1})
@@ -309,9 +272,6 @@ func TestAddLandsInTheFirstEmptyItemSlot(t *testing.T) {
 	}
 }
 
-// TestEquipmentRoundTrip checks that what a player is wearing survives
-// being written to a file and read back: armour and the off hand are not
-// in the Inventory list at all since 25w03a, but named in a tag.
 func TestEquipmentRoundTrip(t *testing.T) {
 	helmet, _ := registry.ItemID("minecraft:diamond_helmet")
 	boots, _ := registry.ItemID("minecraft:golden_boots")
@@ -325,7 +285,6 @@ func TestEquipmentRoundTrip(t *testing.T) {
 	root := nbt.Compound{}
 	inv.StoreInventory(root)
 
-	// Named rather than numbered.
 	equipment, ok := nbt.Get[nbt.Compound](root, "equipment")
 	if !ok {
 		t.Fatal("nothing was written to the equipment tag")
@@ -346,7 +305,6 @@ func TestEquipmentRoundTrip(t *testing.T) {
 		if count, _ := nbt.Get[nbt.Int](entry, "count"); count != 1 {
 			t.Errorf("equipment %s count = %v, want 1", name, count)
 		}
-		// The armour slots carry no Slot field: the name is what places them.
 		if _, ok := entry["Slot"]; ok {
 			t.Errorf("equipment %s was given a Slot field", name)
 		}
@@ -369,11 +327,6 @@ func TestEquipmentRoundTrip(t *testing.T) {
 	}
 }
 
-// TestInventoryKeepsWhatItCannotSend checks that a stack this server cannot put
-// in front of a player survives being loaded and saved anyway. A player who
-// logs into a world played on a vanilla server and out again would otherwise
-// lose every filled shulker box or whatever else they owned whose components
-// this server has no model for.
 func TestInventoryKeepsWhatItCannotSend(t *testing.T) {
 	compass := nbt.Compound{
 		"Slot":  nbt.Byte(1),
@@ -432,8 +385,6 @@ func TestInventoryKeepsWhatItCannotSend(t *testing.T) {
 	}
 }
 
-// TestInventoryIgnoresNonsense checks that a file which is not what this server
-// expects leaves the player with an empty inventory rather than a broken one.
 func TestInventoryIgnoresNonsense(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -467,7 +418,6 @@ func TestInventoryIgnoresNonsense(t *testing.T) {
 		})
 	}
 
-	// A selected slot outside the hotbar is not one the client could point at.
 	for _, selected := range []nbt.Int{-1, 9, 1000} {
 		inv := LoadInventory(nbt.Compound{"SelectedItemSlot": selected})
 		if inv.Selected != 0 {
@@ -476,9 +426,6 @@ func TestInventoryIgnoresNonsense(t *testing.T) {
 	}
 }
 
-// TestContainerContentCoversEverySlot checks the packet a returning player is
-// filled in with: one entry per slot of their window, in slot order, and the
-// cursor left empty.
 func TestContainerContentCoversEverySlot(t *testing.T) {
 	diamond, _ := registry.ItemID("minecraft:diamond")
 
@@ -489,7 +436,7 @@ func TestContainerContentCoversEverySlot(t *testing.T) {
 	if got := r.ReadVarInt(); got != playerWindowID {
 		t.Errorf("window ID = %d, want %d", got, playerWindowID)
 	}
-	r.ReadVarInt() // state ID
+	r.ReadVarInt()
 	if got := r.ReadVarInt(); got != inventorySlots {
 		t.Fatalf("slots = %d, want %d", got, inventorySlots)
 	}
@@ -510,12 +457,6 @@ func TestContainerContentCoversEverySlot(t *testing.T) {
 	}
 }
 
-// TestEquipGoesBySwappable checks the right-click half of what an item's
-// equippable component says: a shield names the off hand but is not
-// swappable, so right-clicking raises it where it is instead of stowing
-// it, and a carved pumpkin stays in the hand. The shift-click is the
-// other way an item goes on, and that one goes by the slot alone - see
-// the inventory package's off-hand test.
 func TestEquipGoesBySwappable(t *testing.T) {
 	shield, _ := registry.ItemID("minecraft:shield")
 	pumpkin, _ := registry.ItemID("minecraft:carved_pumpkin")
@@ -543,7 +484,6 @@ func TestEquipGoesBySwappable(t *testing.T) {
 		t.Error("the head slot holds the pumpkin, want it still empty")
 	}
 
-	// A helmet goes on, and what was worn comes back to the hand.
 	inv = Inventory{}
 	inv.Set(HotbarSlot, protocol.ItemStack{ItemID: helmet, Count: 1})
 	inv.Set(ArmorSlot, protocol.ItemStack{ItemID: pumpkin, Count: 1})
@@ -559,8 +499,6 @@ func TestEquipGoesBySwappable(t *testing.T) {
 	}
 }
 
-// TestBodyAndSaddleRoundTrip checks that the body and saddle slots outside
-// the window are written to the equipment tag and read back from it.
 func TestBodyAndSaddleRoundTrip(t *testing.T) {
 	armor, _ := registry.ItemID("minecraft:leather_horse_armor")
 	saddle, _ := registry.ItemID("minecraft:saddle")

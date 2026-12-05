@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BiomeSpawner is one entry of a biome's natural_mob_spawns category list.
-// vanilla: MobSpawnSettings.SpawnerData, Weighted
 type BiomeSpawner struct {
 	Type     registry.EntityType
 	Weight   int
@@ -22,37 +20,25 @@ type BiomeSpawner struct {
 	MaxCount int
 }
 
-// BiomeSpawnCost is a biome's spawn cost for one entity type.
-// vanilla: MobSpawnSettings.MobSpawnCost
 type BiomeSpawnCost struct {
 	Type   registry.EntityType
 	Charge float64
 	Budget float64
 }
 
-// BiomeOverride is the server-side part of a data pack biome definition:
-// its climate, natural mob spawn lists, spawn costs and chunk-generation
-// creature probability.
-// vanilla: Biome.DIRECT_CODEC, MobSpawnSettings.CODEC
 type BiomeOverride struct {
 	Climate             registry.BiomeClimate
 	Spawners            [registry.MobCategoryCount][]BiomeSpawner
 	SpawnCosts          []BiomeSpawnCost
 	CreatureProbability float32
-	// EnvAttributes are the biome's float and discrete environment
-	// modifiers; never nil, so an override replaces the built-in map whole.
-	EnvAttributes map[string]registry.EnvFloatEntry
+	EnvAttributes       map[string]registry.EnvFloatEntry
 }
 
-// EnvAttributeError is an environment attribute entry vanilla's biome codec
-// rejects, which fails world loading.
 type EnvAttributeError struct{ Err error }
 
 func (e *EnvAttributeError) Error() string { return e.Err.Error() }
 func (e *EnvAttributeError) Unwrap() error { return e.Err }
 
-// normalizeBiomeAttribute omits a null alpha so both the gameplay and network
-// codecs apply FloatWithAlpha's default of one.
 func normalizeBiomeAttribute(entry any) {
 	wrap, _ := entry.(map[string]any)
 	if wrap["modifier"] == "alpha_blend" {
@@ -63,8 +49,6 @@ func normalizeBiomeAttribute(entry any) {
 	}
 }
 
-// jsonBoolOperand checks float operands before NBT conversion turns booleans
-// into numeric bytes.
 func jsonBoolOperand(entry any) bool {
 	if wrap, ok := entry.(map[string]any); ok && wrap["modifier"] != nil {
 		entry = wrap["argument"]
@@ -84,9 +68,6 @@ const (
 	defaultCreatureSpawnProb = float32(0.1)
 )
 
-// DecodeBiome parses a worldgen/biome JSON file's climate and mob spawn
-// settings, rejecting values vanilla's codec refuses.
-// vanilla: Biome.DIRECT_CODEC, Biome.ClimateSettings.CODEC, MobSpawnSettings.CODEC
 func DecodeBiome(data []byte) (BiomeOverride, error) {
 	var raw struct {
 		HasPrecipitation    *bool           `json:"has_precipitation"`
@@ -185,9 +166,6 @@ func DecodeBiome(data []byte) (BiomeOverride, error) {
 	return out, nil
 }
 
-// decodeBiomeMobSpawns reads the natural_mob_spawns attribute entry, either a
-// direct MobSpawnSettings object or an overlay modifier wrapper.
-// vanilla: EnvironmentAttributeMap.Entry.createCodec, AttributeModifier.MOB_SPAWN_SETTINGS_LIBRARY
 func decodeBiomeMobSpawns(raw json.RawMessage) ([registry.MobCategoryCount][]BiomeSpawner, []BiomeSpawnCost, error) {
 	var wrap struct {
 		Modifier *string         `json:"modifier"`
@@ -269,8 +247,6 @@ func decodeBiomeMobSpawns(raw json.RawMessage) ([registry.MobCategoryCount][]Bio
 	return spawners, costs, nil
 }
 
-// decodeBiomeSpawner parses one Weighted<MobSpawnSettings.SpawnerData>.
-// vanilla: Weighted.codec, MobSpawnSettings.SpawnerData.CODEC
 func decodeBiomeSpawner(raw json.RawMessage) (BiomeSpawner, error) {
 	var s struct {
 		Type   *string         `json:"type"`
@@ -287,7 +263,6 @@ func decodeBiomeSpawner(raw json.RawMessage) (BiomeSpawner, error) {
 	if !ok {
 		return BiomeSpawner{}, fmt.Errorf("unknown entity type %q", *s.Type)
 	}
-	// vanilla: MobSpawnSettings.SpawnerData constructor replaces MISC with PIG
 	if et.Category() == registry.MobCategoryMisc {
 		et = registry.EntityTypePig
 	}

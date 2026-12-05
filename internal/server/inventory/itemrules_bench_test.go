@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkHopperItemRules exercises the item checks in sided hopper transfers.
 func BenchmarkHopperItemRules(b *testing.B) {
 	for _, tc := range []struct {
 		name    string

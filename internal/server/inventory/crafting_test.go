@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// TestCraftFromThePlayerGridConsumesWhatItMatched drives the 2x2 of the
-// player's own window a click at a time: two planks stacked one above the
-// other are worth four sticks, and taking the sticks consumes the pair.
 func TestCraftFromThePlayerGridConsumesWhatItMatched(t *testing.T) {
 	planks := protocol.ItemStack{ItemID: itemID(t, "minecraft:oak_planks"), Count: 2}
 	button := protocol.ItemStack{ItemID: itemID(t, "minecraft:oak_button"), Count: 1}
@@ -21,7 +18,6 @@ func TestCraftFromThePlayerGridConsumesWhatItMatched(t *testing.T) {
 	session := &Session{}
 	view := View{}
 
-	// The whole stack into the hand, then one plank into each of slots 1 and 3.
 	var outcome Outcome
 	session.Click(view, inv, protocol.ClickModePickup, 0, player.HotbarSlot, false, 0, &outcome)
 	if got := session.Carried; !got.Equal(planks) {
@@ -31,7 +27,6 @@ func TestCraftFromThePlayerGridConsumesWhatItMatched(t *testing.T) {
 	if got := inv.Slots[playerCraftingGrid]; !got.Equal(protocol.ItemStack{ItemID: planks.ItemID, Count: 1}) {
 		t.Fatalf("grid cell %d = %+v, want one plank placed", playerCraftingGrid, got)
 	}
-	// One plank alone is worth what the data pack says it makes.
 	if got := view.Stack(inv, playerCraftingResult); !got.Equal(button) {
 		t.Errorf("the result of one plank = %+v, want %+v (an oak button)", got, button)
 	}
@@ -39,14 +34,11 @@ func TestCraftFromThePlayerGridConsumesWhatItMatched(t *testing.T) {
 		t.Errorf("announced %+v, want the result slot among them", outcome.Announce)
 	}
 
-	// The second plank lands under the first, and the column is sticks.
 	session.Click(view, inv, protocol.ClickModePickup, 1, playerCraftingGrid+2, false, 0, &outcome)
 	if got := view.Stack(inv, playerCraftingResult); !got.Equal(sticks) {
 		t.Fatalf("the result of the column = %+v, want %+v (the sticks)", got, sticks)
 	}
 
-	// Taking the result consumes the pair: both cells empty, the cursor
-	// holding the sticks.
 	outcome = Outcome{}
 	session.Click(view, inv, protocol.ClickModePickup, 0, playerCraftingResult, false, 0, &outcome)
 	if got := session.Carried; !got.Equal(sticks) {
@@ -57,7 +49,6 @@ func TestCraftFromThePlayerGridConsumesWhatItMatched(t *testing.T) {
 			t.Errorf("grid cell %d = %+v after the craft, want the plank consumed", slot, got)
 		}
 	}
-	// The taking announces the whole grid and the result slot.
 	for _, want := range []int32{
 		playerCraftingResult,
 		playerCraftingGrid, playerCraftingGrid + 1, playerCraftingGrid + 2, playerCraftingGrid + 3,

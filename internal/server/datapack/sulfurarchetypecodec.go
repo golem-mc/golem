@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// DecodeSulfurArchetype parses a sulfur_cube_archetype JSON file. Contact
-// damage amounts are a number or a uniform provider.
-// vanilla: SulfurCubeArchetype.DIRECT_CODEC
 func DecodeSulfurArchetype(data []byte) (registry.SulfurArchetype, error) {
 	var raw struct {
 		Items              json.RawMessage `json:"items"`
@@ -106,9 +103,6 @@ func DecodeSulfurArchetype(data []byte) (registry.SulfurArchetype, error) {
 	return a, nil
 }
 
-// amountBounds reads a constant (a bare number or a constant provider) or a
-// uniform one as its bounds, at least zero.
-// vanilla: FloatProviders.codec
 func amountBounds(data json.RawMessage) (lo, hi float32, err error) {
 	var n float32
 	if json.Unmarshal(data, &n) == nil {

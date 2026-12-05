@@ -29,9 +29,6 @@ func item(t *testing.T, name string) int32 {
 	return id
 }
 
-// TestDecodeShapedShrinksItsPattern checks that a pattern is cut to the box
-// holding its symbols, and that a mirror image shares the shape.
-// vanilla: ShapedRecipePattern.shrink
 func TestDecodeShapedShrinksItsPattern(t *testing.T) {
 	set := decodeRecipe(t, `{"type":"minecraft:crafting_shaped","pattern":["   "," a ","   "],
 		"key":{"a":"minecraft:clay_ball"},"result":{"id":"minecraft:brick","count":3}}`)
@@ -47,11 +44,6 @@ func TestDecodeShapedShrinksItsPattern(t *testing.T) {
 	}
 }
 
-// TestDecodeIngredientsFollowTags checks that a #tag square keeps its tag for
-// the book and expands to the tag's items for matching, that a list is sorted
-// and deduplicated, and that an item leaving a crafting remainder is
-// recorded as one.
-// vanilla: Ingredient.CODEC
 func TestDecodeIngredientsFollowTags(t *testing.T) {
 	set := decodeRecipe(t, `{"type":"minecraft:crafting_shapeless","category":"redstone","group":"g",
 		"ingredients":["#minecraft:logs",["minecraft:water_bucket","minecraft:clay_ball","minecraft:clay_ball"]],
@@ -71,16 +63,12 @@ func TestDecodeIngredientsFollowTags(t *testing.T) {
 	if !slices.Equal(r.Items[1], want) {
 		t.Errorf("list square = %v, want %v", r.Items[1], want)
 	}
-	// The display keeps the file's order and its duplicates.
-	// vanilla: Ingredient.display
 	listed := []int32{item(t, "minecraft:water_bucket"), item(t, "minecraft:clay_ball"), item(t, "minecraft:clay_ball")}
 	if !slices.Equal(r.Squares[1].Items, listed) {
 		t.Errorf("list square displays %v, want %v", r.Squares[1].Items, listed)
 	}
 }
 
-// TestDecodeSmithing checks both smithing kinds, with the template and
-// addition of a transform left out.
 func TestDecodeSmithing(t *testing.T) {
 	set := decodeRecipe(t, `{"type":"minecraft:smithing_transform","base":"minecraft:stick","result":"minecraft:brick"}`)
 	if len(set.SmithingTransform) != 1 || set.SmithingTransform[0].Template != nil || set.SmithingTransform[0].Addition != nil {
@@ -94,8 +82,6 @@ func TestDecodeSmithing(t *testing.T) {
 	}
 }
 
-// TestDecodeRecipeRefusals checks the files that must not load.
-// vanilla: ShapedRecipePattern.Data, Ingredient.CODEC, ItemStackTemplate.CODEC
 func TestDecodeRecipeRefusals(t *testing.T) {
 	shaped := func(pattern, key string) string {
 		return `{"type":"minecraft:crafting_shaped","pattern":` + pattern + `,"key":` + key + `,"result":"minecraft:stick"}`
@@ -142,9 +128,6 @@ func TestDecodeRecipeRefusals(t *testing.T) {
 	}
 }
 
-// TestDecodeRecipeMatchesTheGeneratedTables decodes the vanilla data pack's
-// recipe files, when the reference server is at hand, and compares each one
-// to the table tools/gen built from it.
 func TestDecodeRecipeMatchesTheGeneratedTables(t *testing.T) {
 	jar := "../../../reference-server/versions/" + protocol.GameVersion + "/server-" + protocol.GameVersion + ".jar"
 	zr, err := zip.OpenReader(jar)
@@ -167,7 +150,6 @@ func TestDecodeRecipeMatchesTheGeneratedTables(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Recipes the tables do not hold fail to decode, which is not a mismatch.
 		_ = DecodeRecipe("minecraft:"+strings.TrimSuffix(rest, ".json"), data, &set)
 	}
 	display := map[string]registry.CraftingDisplay{}
@@ -178,7 +160,6 @@ func TestDecodeRecipeMatchesTheGeneratedTables(t *testing.T) {
 	for _, want := range registry.CraftingDisplays {
 		got, ok := display[want.Name]
 		if !ok {
-			// A result with data components.
 			continue
 		}
 		shaped++
@@ -217,7 +198,7 @@ func TestDecodeRecipeMatchesTheGeneratedTables(t *testing.T) {
 	for _, want := range registry.FurnaceDisplays {
 		i := slices.IndexFunc(set.Cooking[want.Kind], func(r registry.PackCooking) bool { return r.Name == want.Name })
 		if i < 0 {
-			continue // reported above
+			continue
 		}
 		got := set.Cooking[want.Kind][i].FurnaceDisplay
 		if got.Category != want.Category || got.Ingredient.Tag != want.Ingredient.Tag ||
@@ -252,8 +233,6 @@ func TestDecodeRecipeMatchesTheGeneratedTables(t *testing.T) {
 	}
 }
 
-// equalIngredient compares as sets: the tables keep a tag's items in the
-// tag's order, the codec sorts them.
 func equalIngredient(a, b registry.Ingredient) bool {
 	a, b = slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b))
 	return slices.Equal(a, b)
@@ -265,14 +244,10 @@ func equalIngredients[A, B ~[]registry.Ingredient](a A, b B) bool {
 
 func equalSquares(a, b []registry.BookIngredient) bool {
 	return slices.EqualFunc(a, b, func(x, y registry.BookIngredient) bool {
-		// The display sends an item list in the file's order.
 		return x.Tag == y.Tag && slices.Equal(x.Items, y.Items)
 	})
 }
 
-// A transmute recipe has one book display per material count, on consecutive
-// IDs, and a pack file of a vanilla ID takes the vanilla IDs.
-// vanilla: TransmuteRecipe.display, RecipeManager.prepare
 func TestTransmuteRecipeDisplaysFollowTheMaterialCount(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	var set registry.PackRecipes

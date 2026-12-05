@@ -11,8 +11,6 @@ func benchRuntime() *Runtime {
 	return New(nil, func(*Host) plugin.Server { return nil })
 }
 
-// BenchmarkStartTickIdle is a tick's start with nothing queued, every tick
-// of a server whose connections fire no events.
 func BenchmarkStartTickIdle(b *testing.B) {
 	r := benchRuntime()
 	for b.Loop() {
@@ -20,8 +18,6 @@ func BenchmarkStartTickIdle(b *testing.B) {
 	}
 }
 
-// BenchmarkStartTickPosted is a tick's start running one posted callback,
-// which no connection waits on.
 func BenchmarkStartTickPosted(b *testing.B) {
 	r := benchRuntime()
 	for b.Loop() {
@@ -30,8 +26,6 @@ func BenchmarkStartTickPosted(b *testing.B) {
 	}
 }
 
-// BenchmarkFireOneListener is the cost of firing an event to one no-op
-// listener, dominated by the snapshot taken before the listener runs.
 func BenchmarkFireOneListener(b *testing.B) {
 	r := New([]plugin.Registration{{Name: "p", Plugin: enablePlugin{enable: func() error { return nil }}}},
 		func(*Host) plugin.Server { return nil })
@@ -62,7 +56,6 @@ func BenchmarkFireOneListener(b *testing.B) {
 	}
 }
 
-// BenchmarkOnTick is the tick-goroutine check hot paths make per event.
 func BenchmarkOnTick(b *testing.B) {
 	r := benchRuntime()
 	r.BindTick()

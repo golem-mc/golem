@@ -29,8 +29,6 @@ func TestProviderListRefusesLiteralEmptyKeyCompound(t *testing.T) {
 }
 
 func TestValidatePackContextProvidersRejectsInvalidFiles(t *testing.T) {
-	// JsonOps includes the bad value in the number error.
-	// vanilla: JsonOps.getNumberValue, Weighted.codec
 	const badWeight = `{"type":"minecraft:weighted_list","distribution":[{"data":1,"weight":"abc"},{"data":2,"weight":1}]}`
 	for _, tc := range []struct {
 		input string

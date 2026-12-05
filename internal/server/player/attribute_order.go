@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Holder.Reference uses JVM identity hashes. These were recorded from one
-// vanilla 26.3 JVM so every attribute map uses the same layout.
 var attributeHashes = [registry.NumAttributes]uint32{
 	registry.AttributeAirDragModifier:              0x44db6d15,
 	registry.AttributeArmor:                        0x77303268,
@@ -51,9 +49,8 @@ var attributeHashes = [registry.NumAttributes]uint32{
 	registry.AttributeWaypointReceiveRange:         0x3354d221,
 }
 
-// vanilla: AttributeMap.pack, Object2ObjectOpenHashMap.rehash, MapIterator.nextEntry
 func packedAttributeOrder(inserted []uint8) []registry.AttributeID {
-	slots := make([]registry.AttributeID, 32) // fastutil's default 16 entries at a 0.75 load factor
+	slots := make([]registry.AttributeID, 32)
 	for i, id := range inserted {
 		putAttributeSlot(slots, registry.AttributeID(id))
 		if i+1 > len(slots)*3/4 {
@@ -75,7 +72,6 @@ func packedAttributeOrder(inserted []uint8) []registry.AttributeID {
 	return order
 }
 
-// putAttributeSlot stores id+1 so zero marks an empty bucket. vanilla: HashCommon.mix
 func putAttributeSlot(slots []registry.AttributeID, id registry.AttributeID) {
 	hash := attributeHashes[id] * 0x9e3779b9
 	mask := uint32(len(slots) - 1)

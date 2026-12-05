@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LootTable.DIRECT_CODEC, LootItemFunctions.TYPED_CODEC
 func TestInlineLootTableFunctionDiscriminators(t *testing.T) {
 	const leaf = `{"KEY":"set_count","count":2}`
 	for name, body := range map[string]string{

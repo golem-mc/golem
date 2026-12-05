@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The functions that write a data component read its values through the
-// component's own file codec (registry.ReadComponent), so a function takes
-// what a saved stack would and refuses the rest.
-
-// componentOf reads v as the named component onto an empty stack.
 func (decoder ResourceDecoder) componentOf(name string, v any) protocol.ItemStack {
 	tag, n, err := nbt.ParseValueTag(snbt(v))
 	if err != nil || n == 0 {
@@ -28,11 +23,6 @@ func (decoder ResourceDecoder) componentOf(name string, v any) protocol.ItemStac
 	return stack
 }
 
-// componentFunction reads the functions whose value is a component's.
-// vanilla: SetBannerPatternFunction, SetBookCoverFunction,
-// SetCustomModelDataFunction, SetFireworkExplosionFunction,
-// SetFireworksFunction, SetContainerLootTable, SetWritableBookPagesFunction,
-// SetWrittenBookPagesFunction, FillPlayerHead, ModifyContainerContents
 func (d lootDecoder) componentFunction(kind string, f obj, conds []registry.LootCondition) (registry.LootFunction, bool) {
 	switch kind {
 	case "minecraft:set_banner_pattern":
@@ -121,16 +111,12 @@ func (d lootDecoder) componentFunction(kind string, f obj, conds []registry.Loot
 		default:
 			fail("No items in component")
 		}
-		// vanilla: LootItemFunctions.CODEC
 		modifier := d.modifierHolder(required(f, "modifier"))
 		return registry.LootModifyContents{Component: component, Modifier: modifier, Conditions: conds}, true
 	}
 	return nil, false
 }
 
-// setCustomModelData reads the four optional list operations; a colour is a
-// context int provider or an RGB colour.
-// vanilla: SetCustomModelDataFunction.MAP_CODEC
 func (d lootDecoder) setCustomModelData(f obj, conds []registry.LootCondition) registry.LootSetCustomModelData {
 	out := registry.LootSetCustomModelData{Conditions: conds}
 	values := func(key string) (obj, []any, bool) {
@@ -151,7 +137,7 @@ func (d lootDecoder) setCustomModelData(f obj, conds []registry.LootCondition) r
 	if o, vs, ok := values("flags"); ok {
 		op := &registry.LootStandAlone[bool]{Operation: listOperation(o, math.MaxInt32)}
 		for _, v := range vs {
-			n, isNum := num(v) // a bool, or an SNBT byte
+			n, isNum := num(v)
 			if !isNum {
 				fail("Not a boolean: %v", v)
 			}
@@ -185,8 +171,6 @@ func (d lootDecoder) setCustomModelData(f obj, conds []registry.LootCondition) r
 	return out
 }
 
-// longAt reads an optional Codec.LONG field, zero when absent, exactly
-// rather than through a float.
 func longAt(o obj, key string) int64 {
 	v, ok := o[key]
 	if !ok {
