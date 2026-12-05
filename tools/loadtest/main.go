@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/golem-mc/golem/tools/internal/rcon"
 	"os"
 	"path/filepath"
 	"sort"
@@ -145,7 +146,7 @@ func run(o *options) error {
 // call, so no two are the same and none equals a port set by flag.
 func (o *options) pickPorts() error {
 	for {
-		ports, err := freePorts(3)
+		ports, err := rcon.FreePorts(3)
 		if err != nil {
 			return err
 		}

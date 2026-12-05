@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/golem-mc/golem/tools/internal/rcon"
 	"math"
 	"os"
 	"os/exec"
@@ -19,7 +20,7 @@ import (
 type env struct {
 	o   *options
 	srv *serverProc
-	rc  *rcon
+	rc  *rcon.Client
 	sum *summary
 
 	observer *bot
@@ -153,7 +154,11 @@ func (e *env) waitIdle(cores float64, limit time.Duration) time.Duration {
 
 // cmd runs console commands, failing the run on a broken console.
 func (e *env) cmd(commands ...string) {
-	e.rc.MustRun(commands...)
+	for _, c := range commands {
+		if _, err := e.rc.Run(c); err != nil {
+			panic(fmt.Sprintf("rcon %q: %v", c, err))
+		}
+	}
 }
 
 // cmdOut runs one command and returns its reply.

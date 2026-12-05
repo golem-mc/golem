@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
+	"github.com/golem-mc/golem/tools/internal/rcon"
 	"io"
 	"net"
 	"net/http"
@@ -80,32 +82,6 @@ func portsFree(o *options, timeout time.Duration) error {
 	return fmt.Errorf("a server is still listening on %d or %d", o.port, o.rconPort)
 }
 
-// freePorts returns n distinct TCP ports nothing listens on at the moment. All
-// listeners stay open until every port is read, so none repeats; another
-// process may still take one before the server binds it.
-func freePorts(n int) ([]int, error) {
-	ports := make([]int, 0, n)
-	for len(ports) < n {
-		ls := make([]net.Listener, 0, n)
-		var err error
-		for range n {
-			var l net.Listener
-			if l, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
-				break
-			}
-			ls = append(ls, l)
-		}
-		for _, l := range ls {
-			ports = append(ports, l.Addr().(*net.TCPAddr).Port)
-			l.Close()
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	return ports[:n], nil
-}
-
 func (o *options) gameAddr() string { return "127.0.0.1:" + strconv.Itoa(o.port) }
 func (o *options) rconAddr() string { return "127.0.0.1:" + strconv.Itoa(o.rconPort) }
 
@@ -169,25 +145,13 @@ func startServer(o *options, levelType, out string) (*serverProc, error) {
 	return s, nil
 }
 
-// waitRCON polls until the remote console answers, which both servers open
-// once the world is loaded.
-func (s *serverProc) waitRCON(timeout time.Duration) (*rcon, error) {
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		select {
-		case <-s.exit:
-			return nil, fmt.Errorf("server exited: %v", s.cmd.ProcessState)
-		default:
-		}
-		if c, err := dialRCON(s.rconAddr, "bench"); err == nil {
-			return c, nil
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-	return nil, fmt.Errorf("no rcon within %s", timeout)
+func (s *serverProc) waitRCON(timeout time.Duration) (*rcon.Client, error) {
+	exited := make(chan error, 1)
+	go func() { <-s.exit; exited <- errors.New(s.cmd.ProcessState.String()) }()
+	return rcon.Wait(s.rconAddr, "bench", timeout, exited)
 }
 
-func (s *serverProc) stop(rc *rcon) {
+func (s *serverProc) stop(rc *rcon.Client) {
 	if rc != nil {
 		go func() { _, _ = rc.Run("stop") }()
 	}

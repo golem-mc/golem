@@ -79,12 +79,15 @@ var keptRecipes = []string{
 
 // ingredientResolver turns the ingredients of the recipe files into item ID
 // sets.
-type ingredientResolver struct {
+type ingredientResolver struct{ itemTags }
+
+// itemTags resolves item names and #tags of the vanilla data pack into item IDs.
+type itemTags struct {
 	items map[string]int
 	dp    *vanilla.DataPack
 }
 
-func (r ingredientResolver) itemID(name string) int {
+func (r itemTags) itemID(name string) int {
 	id, ok := r.items[name]
 	if !ok {
 		fail("no such item: %s", name)
@@ -95,7 +98,7 @@ func (r ingredientResolver) itemID(name string) int {
 // expandTag resolves #namespace:tag into the concrete items it collects. The
 // data pack is the vanilla one, so every tag is a file of the minecraft
 // namespace named after the tag itself.
-func (r ingredientResolver) expandTag(name string, seen []string) []int {
+func (r itemTags) expandTag(name string, seen []string) []int {
 	if slices.Contains(seen, name) {
 		return nil
 	}
@@ -115,7 +118,26 @@ func (r ingredientResolver) expandTag(name string, seen []string) []int {
 			ids = append(ids, r.itemID(value))
 		}
 	}
-	return sortedSet(ids)
+	return ids
+}
+
+// expand is one item reference: an item, or an item list, or a #tag.
+func (r itemTags) expand(value any) []int {
+	switch v := value.(type) {
+	case []any:
+		var ids []int
+		for _, x := range v {
+			ids = append(ids, r.expand(x)...)
+		}
+		return ids
+	case string:
+		if strings.HasPrefix(v, "#") {
+			return r.expandTag(v, nil)
+		}
+		return []int{r.itemID(v)}
+	}
+	fail("an item reference of a shape the generator does not read: %v", value)
+	return nil
 }
 
 func sortedSet(ids []int) []int {
@@ -124,24 +146,7 @@ func sortedSet(ids []int) []int {
 	return slices.Compact(out)
 }
 
-// ingredient expands one ingredient: an item, or an item list, or a #tag.
-func (r ingredientResolver) ingredient(value any) []int {
-	switch v := value.(type) {
-	case []any:
-		var ids []int
-		for _, option := range v {
-			ids = append(ids, r.ingredient(option)...)
-		}
-		return sortedSet(ids)
-	case string:
-		if strings.HasPrefix(v, "#") {
-			return r.expandTag(v, nil)
-		}
-		return []int{r.itemID(v)}
-	}
-	fail("an ingredient of a shape the generator does not read: %v", value)
-	return nil
-}
+func (r ingredientResolver) ingredient(value any) []int { return sortedSet(r.expand(value)) }
 
 // optional is the ingredient a smithing recipe's field names, expanded as
 // above, or nil where the recipe leaves the field out: the codec of both
@@ -303,7 +308,7 @@ func runRecipes(e *env) error {
 		return err
 	}
 	defer dp.Close()
-	r := ingredientResolver{items, dp}
+	r := ingredientResolver{itemTags{items, dp}}
 	potions := map[string]int{}
 	for name, entry := range registries["minecraft:potion"].Entries.All() {
 		potions[name] = entry.ProtocolID
