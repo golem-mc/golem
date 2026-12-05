@@ -25,6 +25,10 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 		{"experience_orb", ""},
 		{"area_effect_cloud", ",Duration:-1"},
 		{"item", `,Item:{id:"minecraft:stick",count:1}`},
+		{"arrow", ""},
+		{"snowball", ""},
+		{"fireball", ""},
+		{"firework_rocket", ""},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			srv.RunLine(`summon minecraft:marker 5.5 64 5.5 {Tags:["x"]}`)
@@ -35,6 +39,10 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 			srv.RunLine("tp " + one + " 8.5 64 8.5 70 50")
 			if !passes(one + " if entity @e[tag=t,nbt={Rotation:[70.0f,50.0f]}]") {
 				t.Error("tp did not set the angles")
+			}
+			srv.RunLine("tp " + one + " 8.5 64 8.5 facing 8.5 64 18.5")
+			if !passes("@e[tag=t,nbt={Rotation:[0.0f,0.0f]}]") {
+				t.Error("tp facing did not set the angles")
 			}
 			srv.RunLine("rotate " + one + " 20 -30")
 			if !passes("@e[tag=t,nbt={Rotation:[20.0f,-30.0f]}]") {

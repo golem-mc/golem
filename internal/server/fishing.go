@@ -57,6 +57,7 @@ var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
 	setPos: func(_ *Server, it *bobberEntity, to player.Position) {
 		it.hook.SetPos(to.X, to.Y, to.Z)
 		it.hook.VX, it.hook.VY, it.hook.VZ = 0, 0, 0
+		it.hook.Yaw, it.hook.Pitch = to.Yaw, to.Pitch
 	},
 	vel:         func(it *bobberEntity) (vx, vy, vz *float64) { return &it.hook.VX, &it.hook.VY, &it.hook.VZ },
 	ground:      func(it *bobberEntity) *bool { return &it.hook.OnGround },
