@@ -1083,6 +1083,7 @@ func (c *client) resetRespawnBody(pos player.Position, respawn respawnKind) bool
 	c.sentFrozen = 0
 	c.sentArrows = 0
 	c.sentStingers = 0
+	c.sentScore = 0
 	c.shown = bodyNow(c.player, bodyShown{})
 	c.trackMu.Unlock()
 	c.resetDig()
@@ -1399,7 +1400,8 @@ func (c *client) tellEnvironment(v player.Vitals) {
 	frozen := v.TicksFrozen != c.sentFrozen
 	arrows := v.ArrowCount != c.sentArrows
 	stingers := v.StingerCount != c.sentStingers
-	if !burn && !air && !frozen && !arrows && !stingers {
+	score := v.Score != c.sentScore
+	if !burn && !air && !frozen && !arrows && !stingers && !score {
 		c.trackMu.Unlock()
 		return
 	}
@@ -1408,10 +1410,11 @@ func (c *client) tellEnvironment(v player.Vitals) {
 	c.sentFrozen = v.TicksFrozen
 	c.sentArrows = v.ArrowCount
 	c.sentStingers = v.StingerCount
+	c.sentScore = v.Score
 	// Release trackMu before broadcasting, which takes s.mu.
 	c.trackMu.Unlock()
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityMetadata,
-		burningMetadata(c.player, burn, fire, air, v.AirSupply, frozen, v.TicksFrozen, arrows, v.ArrowCount, stingers, v.StingerCount))
+		burningMetadata(c.player, burn, fire, air, v.AirSupply, frozen, v.TicksFrozen, arrows, v.ArrowCount, stingers, v.StingerCount, score, v.Score))
 }
 
 func (c *client) exhaust(amount float64) {

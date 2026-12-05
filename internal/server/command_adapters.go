@@ -204,7 +204,6 @@ func (c *client) giveExperience(give func(*player.Vitals) *rules.LevelUp) {
 	if err := c.sendExperience(); err != nil {
 		c.log.Debug("could not send experience", "error", err)
 	}
-	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityMetadata, scoreMetadata(c.player))
 	if levelUp != nil {
 		pos := c.player.Position()
 		c.srv.broadcastSoundID(c.theWorld(),
