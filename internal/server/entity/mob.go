@@ -1655,7 +1655,7 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 	} else if t == TypePhantom {
 	} else if m.IsShulker() {
 		m.ai.wire(shulkerGoals(m)...)
-		m.SnapShulker()
+		m.SetPos(m.X, m.Y, m.Z)
 	} else if t == TypeBreeze {
 	} else if m.IsBlaze() {
 		m.ai.wire(blazeGoals(m)...)

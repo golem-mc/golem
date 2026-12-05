@@ -2137,7 +2137,6 @@ func (s *Server) spawnTaggedMob(dim *dimension, kind entity.MobType, x, y, z flo
 		return 0, false, errNotSimulated
 	}
 	ent.mob.SetPos(x, y, z)
-	ent.mob.SnapShulker()
 	if prep != nil {
 		prep(ent)
 	}
@@ -2355,7 +2354,6 @@ func (s *Server) turnTeleportMob(ent *mobEntity, move command.Move, by string) {
 func (s *Server) placeMob(ent *mobEntity, to player.Position, yaw, pitch float32) {
 	m := ent.mob
 	m.SetPos(to.X, to.Y, to.Z)
-	m.SnapShulker()
 	m.VY = 0
 	m.Yaw, m.Pitch = yaw, clampBodyPitch(pitch)
 	m.HeadYaw = yaw
