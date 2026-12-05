@@ -418,3 +418,18 @@ func testEndFeatures(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkEndGenerateFronts(b *testing.B) {
+	builds := endTerrainBuilds.Load()
+	for b.Loop() {
+		g := NewEndGenerator(5)
+		for round := range 20 {
+			for strip := range 25 {
+				for z := range 21 {
+					g.Generate(newChunk(int32(strip*200+round), int32(z)))
+				}
+			}
+		}
+	}
+	b.ReportMetric(float64(endTerrainBuilds.Load()-builds)/float64(b.N), "builds/op")
+}

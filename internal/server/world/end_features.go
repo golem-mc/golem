@@ -1,9 +1,11 @@
 package world
 
 import (
+	"container/list"
 	"math"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/golem-mc/golem/internal/server/blocklogic"
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
@@ -33,23 +35,32 @@ func (t *endTerrain) solid(x, y, z int32) bool {
 	return t[i>>6]&(1<<(i&63)) != 0
 }
 
-const endTerrainCacheSize = 512
+var endTerrainBuilds atomic.Int64
+
+const endTerrainCacheSize = 4096
+
+type endTerrainEntry struct {
+	pos ChunkPos
+	t   *endTerrain
+}
 
 type endTerrainCache struct {
 	mu    sync.Mutex
-	byPos map[ChunkPos]*endTerrain
-	order []ChunkPos
+	byPos map[ChunkPos]*list.Element
+	order list.List
 }
 
 func (g *EndGenerator) terrainOf(cx, cz int32) *endTerrain {
 	pos := ChunkPos{X: cx, Z: cz}
 	g.cache.mu.Lock()
-	t, ok := g.cache.byPos[pos]
-	g.cache.mu.Unlock()
-	if ok {
-		return t
+	if e, ok := g.cache.byPos[pos]; ok {
+		g.cache.order.MoveToBack(e)
+		g.cache.mu.Unlock()
+		return e.Value.(*endTerrainEntry).t
 	}
-	t = new(endTerrain)
+	g.cache.mu.Unlock()
+	endTerrainBuilds.Add(1)
+	t := new(endTerrain)
 	nc := terrain.NewNoiseChunk(g.state, nil, g.state.ChunkVolume(cx, cz))
 	density := nc.SampleDensity()
 	v := nc.Volume()
@@ -68,16 +79,17 @@ func (g *EndGenerator) terrainOf(cx, cz int32) *endTerrain {
 	g.cache.mu.Lock()
 	defer g.cache.mu.Unlock()
 	if g.cache.byPos == nil {
-		g.cache.byPos = map[ChunkPos]*endTerrain{}
+		g.cache.byPos = map[ChunkPos]*list.Element{}
 	}
-	if _, ok := g.cache.byPos[pos]; !ok {
-		if len(g.cache.order) >= endTerrainCacheSize {
-			delete(g.cache.byPos, g.cache.order[0])
-			g.cache.order = g.cache.order[1:]
-		}
-		g.cache.byPos[pos] = t
-		g.cache.order = append(g.cache.order, pos)
+	if e, ok := g.cache.byPos[pos]; ok {
+		g.cache.order.MoveToBack(e)
+		return e.Value.(*endTerrainEntry).t
 	}
+	if g.cache.order.Len() >= endTerrainCacheSize {
+		oldest := g.cache.order.Remove(g.cache.order.Front()).(*endTerrainEntry)
+		delete(g.cache.byPos, oldest.pos)
+	}
+	g.cache.byPos[pos] = g.cache.order.PushBack(&endTerrainEntry{pos, t})
 	return t
 }
 
