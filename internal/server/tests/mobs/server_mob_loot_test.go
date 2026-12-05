@@ -31,22 +31,14 @@ func overworldHoldsItem(srv *server.Server, id int32) bool {
 // watched: the world's own traffic and the packets everything streams. The
 // tells of the pickup itself — the equipment, the pickup and the removals —
 // are not background here.
-func lootSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-		protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayChunkData,
-		protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-		protocol.IDPlayCenterChunk, protocol.IDPlaySoundEffect,
-		protocol.IDPlayWorldEvent, protocol.IDPlayEntityPosition,
-		protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-		protocol.IDPlayHeadRotation, protocol.IDPlayTeleportEntity,
-		protocol.IDPlaySetEntityMotion, protocol.IDPlayUnloadChunk,
-		protocol.IDPlaySystemChat, protocol.IDPlayEntityMetadata,
-		protocol.IDPlayUpdateAttributes, protocol.IDPlayEntityAnimation:
-		return true
-	}
-	return false
-}
+var lootSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).Or(servertest.EntityMoves).With(
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayWorldEvent,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayUpdateAttributes,
+	protocol.IDPlayEntityAnimation).Has
 
 // equipmentOf parses one Set Equipment packet, answering the entity it is
 // about and its entries.

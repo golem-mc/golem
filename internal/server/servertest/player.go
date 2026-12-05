@@ -695,24 +695,16 @@ func (c *Client) ExpectNoArrowish() {
 // mob's slow death that no assertion here needs: the legs, the falling
 // health's metadata, the drops the death lays down, the sounds every bite
 // and landing plays, and the world's own traffic.
-func BurialNoise(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-		protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayChunkData,
-		protocol.IDPlayAddTransientBlock,
-		protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-		protocol.IDPlayCenterChunk, protocol.IDPlayUnloadChunk,
-		protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent,
-		protocol.IDPlaySystemChat,
-		protocol.IDPlayEntityMetadata, protocol.IDPlayEntityPosition,
-		protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-		protocol.IDPlayHeadRotation, protocol.IDPlaySetEntityMotion,
-		protocol.IDPlayTeleportEntity, protocol.IDPlaySpawnEntity,
-		protocol.IDPlayRemoveEntities, protocol.IDPlayEntityEquipment:
-		return true
-	}
-	return false
-}
+var burialNoise = Background.Or(BlockChanges).Or(ChunkStream).Or(EntityMoves).With(
+	protocol.IDPlayAddTransientBlock,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayWorldEvent,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlayRemoveEntities,
+	protocol.IDPlayEntityEquipment)
 
 // ExpectBodyDamage reads the next Damage Event and checks whose body the
 // damage landed on and what hurt it — the buried mob's version of the
@@ -722,7 +714,7 @@ func (c *Client) ExpectBodyDamage(victimID int32, damageType any) {
 	for gotID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
 		switch {
-		case BurialNoise(gotID):
+		case burialNoise.Has(gotID):
 		case gotID == protocol.IDPlayDamageEvent:
 			r := protocol.NewReader(data)
 			if got := r.ReadVarInt(); got != victimID {

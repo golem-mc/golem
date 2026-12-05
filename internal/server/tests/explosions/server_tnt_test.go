@@ -22,20 +22,14 @@ import (
 // being watched: the world's own traffic and the sounds it makes. The block
 // updates are kept — the crater is read out of them — and so are the
 // movement and metadata packets, the fall and the fuse riding them.
-func tntSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime,
-		protocol.IDPlayUpdateLight, protocol.IDPlayChunkData,
-		protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-		protocol.IDPlayCenterChunk, protocol.IDPlayUnloadChunk,
-		protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-		protocol.IDPlayEntityAnimation, protocol.IDPlayEntityEquipment,
-		protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse,
-		protocol.IDPlaySetEntityMotion:
-		return true
-	}
-	return false
-}
+var tntSkip = servertest.Background.Or(servertest.ChunkStream).With(
+	protocol.IDPlayWorldEvent,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayEntityAnimation,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayPingResponse,
+	protocol.IDPlaySetEntityMotion).Has
 
 // TestABlastTellsItsCraterBatchedPerSection checks what a watching client is
 // told a crater in: one Update Section Blocks packet per chunk section the

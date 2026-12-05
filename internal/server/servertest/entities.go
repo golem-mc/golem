@@ -23,20 +23,16 @@ import (
 // BoatSkip is the background a watching client hears while a boat is being
 // watched: the world's own traffic and the bodies' effects. The movement
 // and metadata packets are not skipped — they are what the boat tests read.
-func BoatSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime,
-		protocol.IDPlayUpdateLight, protocol.IDPlayChunkData,
-		protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-		protocol.IDPlayCenterChunk, protocol.IDPlayUnloadChunk,
-		protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-		protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlayEntityEquipment,
-		protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse,
-		protocol.IDPlaySetEntityMotion, protocol.IDPlayLevelParticles:
-		return true
-	}
-	return false
-}
+var BoatSkip = Background.Or(ChunkStream).With(
+	protocol.IDPlayWorldEvent,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayEntityAnimation,
+	protocol.IDPlaySwingAnimation,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayPingResponse,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlayLevelParticles).Has
 
 // BoatSpawn is a Spawn Entity packet read as a boat's arrival.
 type BoatSpawn struct {
@@ -498,7 +494,7 @@ func (c *Client) ReadSwapAnswer(standID int32, slotOnStand int32) (slot int16, h
 		case protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlaySoundEffect:
 			// The use's own swing, wherever it lands, and the equip sound.
 		default:
-			if !SwapBackground(packetID) {
+			if !swapBackground.Has(packetID) {
 				c.T.Fatalf("unexpected packet 0x%02X in a swap's answer: % X", packetID, data)
 			}
 		}
@@ -511,15 +507,11 @@ func (c *Client) ReadSwapAnswer(standID int32, slotOnStand int32) (slot int16, h
 }
 
 // SwapBackground is the traffic a swap's answer rides along with.
-func SwapBackground(packetID int32) bool {
-	switch packetID {
-	case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-		protocol.IDPlaySetHealth, protocol.IDPlayUpdateAttributes,
-		protocol.IDPlaySystemChat, protocol.IDPlayBlockUpdate:
-		return true
-	}
-	return false
-}
+var swapBackground = Background.With(
+	protocol.IDPlaySetHealth,
+	protocol.IDPlayUpdateAttributes,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayBlockUpdate)
 
 // MetaEntry is one field of a Set Entity Metadata packet, as the reader saw
 // it: which field, of which type, and the value read out of it.
@@ -1630,26 +1622,17 @@ func (c *Client) EnterWorldAndReportEntity(name string) int32 {
 // ItemBackground is the traffic that rides along with a block change, a
 // movement or a hit - the light recomputed around one, the chunk a player
 // walked into, the bars a fall moved - which the item readers read past.
-func ItemBackground(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime,
-		protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-		protocol.IDPlayAckBlockChange,
-		protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-		protocol.IDPlaySetEntityMotion,
-		protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-		protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-		protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-		protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-		protocol.IDPlayTeleportEntity,
-		protocol.IDPlaySetHealth, protocol.IDPlayDamageEvent,
-		protocol.IDPlayHurtAnimation, protocol.IDPlayCombatDeath,
-		protocol.IDPlayLevelParticles,
-		protocol.IDPlaySystemChat:
-		return true
-	}
-	return false
-}
+var itemBackground = Background.Or(BlockChanges).Or(ChunkLoad).Or(EntityMoves).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayWorldEvent,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySetHealth,
+	protocol.IDPlayDamageEvent,
+	protocol.IDPlayHurtAnimation,
+	protocol.IDPlayCombatDeath,
+	protocol.IDPlayLevelParticles,
+	protocol.IDPlaySystemChat)
 
 // ExpectItemPacket reads until the given packet turns up, skipping the
 // background traffic along the way and failing on anything else, which is
@@ -1659,7 +1642,7 @@ func (c *Client) ExpectItemPacket(packetID int32) []byte {
 	c.T.Helper()
 	for gotID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
-		if ItemBackground(gotID) {
+		if itemBackground.Has(gotID) {
 			continue
 		}
 		if gotID == protocol.IDPlayEntityMetadata && packetID == protocol.IDPlaySpawnEntity {
@@ -1741,7 +1724,7 @@ func (c *Client) ExpectNothingItemish() {
 	c.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(1) })
 	for gotID := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
-		if ItemBackground(gotID) {
+		if itemBackground.Has(gotID) {
 			continue
 		}
 		if gotID == protocol.IDPlayPingResponse {

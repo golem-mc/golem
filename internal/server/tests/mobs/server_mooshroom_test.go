@@ -24,25 +24,21 @@ import (
 // the bodies it is not reading whole — the drops' stacks reach it inside
 // readDropStack, and the new cow's state and pace are the world's, not the
 // shearing's.
-func mooshroomShearSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-		protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayChunkData,
-		protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-		protocol.IDPlayCenterChunk, protocol.IDPlayWorldEvent,
-		protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-		protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-		protocol.IDPlayTeleportEntity, protocol.IDPlayContainerSlot,
-		protocol.IDPlayEntityEquipment, protocol.IDPlayEntityAnimation,
-		protocol.IDPlaySetEntityMotion, protocol.IDPlaySystemChat,
-		protocol.IDPlayPickupItem, protocol.IDPlayPingResponse,
-		protocol.IDPlayEntityEvent, protocol.IDPlayDamageEvent,
-		protocol.IDPlayHurtAnimation, protocol.IDPlayEntityMetadata,
-		protocol.IDPlayUpdateAttributes, protocol.IDPlayLevelParticles:
-		return true
-	}
-	return false
-}
+var mooshroomShearSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkLoad).Or(servertest.EntityMoves).With(
+	protocol.IDPlayWorldEvent,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityAnimation,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayPickupItem,
+	protocol.IDPlayPingResponse,
+	protocol.IDPlayEntityEvent,
+	protocol.IDPlayDamageEvent,
+	protocol.IDPlayHurtAnimation,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayUpdateAttributes,
+	protocol.IDPlayLevelParticles).Has
 
 // TestBowlOnAMooshroomFillsWithMushroomStew checks MushroomCow.mobInteract's
 // bowl branch: an empty bowl on a grown mooshroom is filled with one

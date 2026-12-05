@@ -26,20 +26,13 @@ import (
 // the climb test reads a spider's rise out of them — and so are the sound
 // effects, the priming of a fuse being one of the things the tests watch
 // for.
-func blastSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime,
-		protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-		protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-		protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-		protocol.IDPlayUnloadChunk, protocol.IDPlayWorldEvent,
-		protocol.IDPlaySetEntityMotion,
-		protocol.IDPlayEntityAnimation, protocol.IDPlayEntityEquipment,
-		protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse:
-		return true
-	}
-	return false
-}
+var blastSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).With(
+	protocol.IDPlayWorldEvent,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlayEntityAnimation,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayPingResponse).Has
 
 // TestACreeperSwellsAndExplodes walks the whole of a creeper's week over
 // the wire: the fuse begun beside a survival player — the swell direction
