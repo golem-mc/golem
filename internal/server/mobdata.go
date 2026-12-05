@@ -192,7 +192,7 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 		ent.raider = &raiderRef{ent: ent, wave: int(wave), canJoin: nbt.BoolField(compound, "CanJoinRaid"), savedRaid: int(raidID)}
 	}
 	if name, ok := protocol.ComponentTextOf(protocol.CleanStyle(compound["CustomName"])); ok {
-		ent.name = protocol.TextTag(name)
+		ent.setName(protocol.TextTag(name))
 	} else {
 		ent.name = nil
 	}
@@ -339,7 +339,7 @@ func (c *client) nameMob(ent *mobEntity, hand int32) error {
 		s.mobsMu.Unlock()
 		return nil
 	}
-	ent.name = protocol.TextTag(*held.CustomName)
+	ent.setName(protocol.TextTag(*held.CustomName))
 	ent.mob.Persistence = true
 	var b protocol.Buffer
 	b.PutVarInt(ent.mob.ID)
