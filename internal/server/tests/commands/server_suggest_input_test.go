@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSuggestionsTakeAnyText pins the suggestions for a text the vanilla
-// client never sends but any client can: an empty text and one without the
-// slash are completed from their first character, and the range of the
-// answer counts UTF-16 units, so the two-byte é before it is one of them.
 func TestSuggestionsTakeAnyText(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

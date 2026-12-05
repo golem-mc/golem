@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The synchronized registries are process-wide, so this test is not parallel.
 func TestAJukeboxPlaysTheStacksPackSong(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	cfg := servertest.SurvivalTestConfig()

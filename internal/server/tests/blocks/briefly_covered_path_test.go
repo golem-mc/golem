@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestBrieflyCoveredDirtPath checks that a dirt path whose cover is gone by
-// its scheduled tick still turns to dirt, that farmland rechecks and
-// survives, that a path replaced meanwhile is left alone, and that a path
-// that replaced a covered farmland does not take the farmland's visit; a
-// clone of the row carries both bookings with their booked types.
 func TestBrieflyCoveredDirtPath(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

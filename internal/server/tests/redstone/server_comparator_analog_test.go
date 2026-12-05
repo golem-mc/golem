@@ -1,12 +1,5 @@
 package redstone
 
-// vanilla: ComposterBlock.getAnalogOutputSignal, CakeBlock.getAnalogOutputSignal,
-// CandleCakeBlock.getAnalogOutputSignal, LayeredCauldronBlock.getAnalogOutputSignal,
-// LavaCauldronBlock.getAnalogOutputSignal, BeehiveBlock.getAnalogOutputSignal,
-// RespawnAnchorBlock.getAnalogOutputSignal, SculkSensorBlock.getAnalogOutputSignal,
-// CopperBulbBlock.getAnalogOutputSignal, EndPortalFrameBlock.getAnalogOutputSignal,
-// LecternBlock.getAnalogOutputSignal
-
 import (
 	"testing"
 
@@ -14,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestComparatorReadsStateBasedAnalogOutputs reads every block whose analog
-// output is a table lookup of its block state: the five measured rows and the
-// other state-based outputs. Each is placed after the comparator and wire, so
-// the test also covers the change's wake reaching the comparator.
 func TestComparatorReadsStateBasedAnalogOutputs(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -44,10 +33,6 @@ func TestComparatorReadsStateBasedAnalogOutputs(t *testing.T) {
 	}
 }
 
-// TestAComposterChangeReachesItsComparator puts a composter in front of a
-// comparator and raises its level with a real item: the level change reaches
-// the comparator, which raises the wire two ticks later.
-// vanilla: Level.updateNeighbourForOutputSignal
 func TestAComposterChangeReachesItsComparator(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -56,17 +41,12 @@ func TestAComposterChangeReachesItsComparator(t *testing.T) {
 	c.Settle()
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "0")
 
-	// A pumpkin pie is a sure compostable: one insert raises level 0 to 1.
 	c.SetCreativeSlot(player.HotbarSlot, servertest.ItemStack(t, "minecraft:pumpkin_pie", 1))
 	c.UseBlock(4, 64, 0)
 	c.Settle()
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "1")
 }
 
-// TestAComposterChangeWakesThroughAConductor puts a stone between the
-// comparator and the composter: the comparator reads the composter through
-// the conductor, so a change to the composter's state has to wake it there.
-// vanilla: Level.updateNeighbourForOutputSignal, ServerLevel
 func TestAComposterChangeWakesThroughAConductor(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

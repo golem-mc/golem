@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.teleport, EntityDataAccessor.setData
 func TestShortLivedEntityTeleportAndData(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: ServerEntity.sendChanges, MapItemSavedData.tickCarriedBy
 func TestMapFrameMarkersKeepTheirOrder(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -36,11 +35,9 @@ func TestMapFrameMarkersKeepTheirOrder(t *testing.T) {
 			t.Fatalf("%s returned %v, want %s", line, out, key)
 		}
 	}
-	// The viewer's 16-block tracking range covers at most 16 padded chunks.
 	for i := range 16 {
 		run(fmt.Sprintf("summon item_frame 24 64 %d {Fixed:1b,Facing:3b}", i), "commands.summon.success")
 	}
-	// The eastern frame registers first and its decoration wins the shared key.
 	for _, frame := range []struct {
 		name      string
 		x, target int

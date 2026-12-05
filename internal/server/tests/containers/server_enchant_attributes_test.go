@@ -16,15 +16,11 @@ const (
 	attrExplosionKnockbackResistance = 12
 )
 
-// wornPiece is one stack put into one inventory slot.
 type wornPiece struct {
 	slot  int
 	stack protocol.ItemStack
 }
 
-// dressAndAwait puts the pieces on in order and reads until the player's
-// attribute carries mods modifiers, so the map the server reads holds every
-// piece given before the last.
 func dressAndAwait(srv *server.Server, c *servertest.Client, name string, id int32, worn []wornPiece, attribute int32, mods int) {
 	c.T.Helper()
 	for _, p := range worn {
@@ -35,7 +31,6 @@ func dressAndAwait(srv *server.Server, c *servertest.Client, name string, id int
 	}
 }
 
-// brokenStack is the item worn to its max damage.
 func brokenStack(t *testing.T, stack protocol.ItemStack) protocol.ItemStack {
 	t.Helper()
 	stack.Damage = registry.MaxDamage(stack.ItemID)
@@ -45,10 +40,6 @@ func brokenStack(t *testing.T, stack protocol.ItemStack) protocol.ItemStack {
 	return stack
 }
 
-// blastPush runs a TNT-sized blast beside a survival player wearing the
-// pieces given and returns the push the Explosion packet carries for them.
-// mods is the explosion_knockback_resistance modifiers to wait for, or the
-// burning_time ones when awaitBurning is set.
 func blastPush(t *testing.T, name string, worn []wornPiece, awaitBurning bool, mods int) float64 {
 	t.Helper()
 	srv, c, id := servertest.JoinAs(t, servertest.HostileTestConfig(), name)
@@ -77,10 +68,6 @@ func blastPush(t *testing.T, name string, worn []wornPiece, awaitBurning bool, m
 	return push
 }
 
-// TestBlastProtectionShrinksTheBlastPush checks explosion_knockback_resistance:
-// one Blast Protection IV piece (0.6) leaves 40% of the push, a full set
-// (0.6 each, clamped to 1) leaves none, and a broken piece puts nothing on.
-// vanilla: ServerExplosion.hurtEntities, ItemStack.forEachModifier
 func TestBlastProtectionShrinksTheBlastPush(t *testing.T) {
 	t.Parallel()
 	chest := func() protocol.ItemStack {
@@ -103,8 +90,6 @@ func TestBlastProtectionShrinksTheBlastPush(t *testing.T) {
 	if set != 0 {
 		t.Errorf("a full Blast Protection IV set pushes %v, want none", set)
 	}
-	// The broken chestplate goes on first; the boots' burning_time modifier
-	// arriving shows the server has taken both in.
 	broken := blastPush(t, "Broken", []wornPiece{
 		{player.ArmorSlot + 1, brokenStack(t, chest())},
 		{player.ArmorSlot + 3, servertest.EnchantedStack(t, "minecraft:diamond_boots", "minecraft:fire_protection", 1)},
@@ -114,8 +99,6 @@ func TestBlastProtectionShrinksTheBlastPush(t *testing.T) {
 	}
 }
 
-// windChargeLift throws a wind charge at the feet of a player wearing the
-// pieces given and returns the upward push its burst gives them.
 func windChargeLift(t *testing.T, name string, worn []wornPiece, mods int) float64 {
 	t.Helper()
 	srv, c, id := servertest.JoinAs(t, servertest.BowTestConfig(), name)
@@ -142,8 +125,6 @@ func windChargeLift(t *testing.T, name string, worn []wornPiece, mods int) float
 	return 0
 }
 
-// mobBlastPush blasts beside a cow wearing chest, if any, with the tick
-// stopped, and returns the push the blast added to its velocity along x.
 func mobBlastPush(t *testing.T, chest *protocol.ItemStack) float64 {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.HostileTestConfig(), "Watcher")
@@ -166,9 +147,6 @@ func mobBlastPush(t *testing.T, chest *protocol.ItemStack) float64 {
 	return after - before
 }
 
-// TestFireProtectionShortensAPlayersBurn checks burning_time on the player's
-// ignition: 160 ticks of fire become 64 under Fire Protection IV boots.
-// vanilla: LivingEntity.igniteForTicks
 func TestFireProtectionShortensAPlayersBurn(t *testing.T) {
 	t.Parallel()
 	srv, c, id := servertest.JoinAs(t, servertest.HostileTestConfig(), "Boots")

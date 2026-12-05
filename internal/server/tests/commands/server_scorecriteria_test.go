@@ -9,14 +9,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// addObjective makes an objective through the command and reads its feedback.
 func addObjective(t *testing.T, c *servertest.Client, name, criteria string) {
 	t.Helper()
 	c.ChatCommand("scoreboard objectives add " + name + " " + criteria)
 	expectScoreboardFeedback(t, c, "commands.scoreboard.objectives.add.success")
 }
 
-// waitScore ticks until the holder's score in the objective is want.
 func waitScore(t *testing.T, srv *server.Server, holder, objective string, want int32) {
 	t.Helper()
 	servertest.UntilTicks(t, srv, 60, objective+" of "+holder, func() bool {
@@ -25,11 +23,6 @@ func waitScore(t *testing.T, srv *server.Server, holder, objective string, want 
 	})
 }
 
-// TestPlayerCriteriaFollowThePlayer checks that the health, food, level and
-// armor, xp and air objectives are written when the player's value changes,
-// and that a death bumps deathCount while the respawn writes the new body's
-// values again.
-// vanilla: ServerPlayer.doTick, ServerPlayer.die
 func TestPlayerCriteriaFollowThePlayer(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -52,10 +45,6 @@ func TestPlayerCriteriaFollowThePlayer(t *testing.T) {
 	srv.GiveSlot("Testificate", player.ArmorSlot+1, servertest.ItemStack(t, "minecraft:diamond_chestplate", 1))
 	waitScore(t, srv, "Testificate", "o_armor", 8)
 
-	// The respawn is a new body: every objective is written again, the air
-	// one for the first time. The body lands on the experience orbs the
-	// death dropped and picks them up one tick after the first write, so the
-	// reset level is only there for one tick: hold the loop to read it.
 	c.Settle()
 	servertest.HoldTicks(t, srv)
 	servertest.KillAndRespawn(t, c, c.PlayerEntityID, "Testificate")
@@ -67,9 +56,6 @@ func TestPlayerCriteriaFollowThePlayer(t *testing.T) {
 	waitScore(t, srv, "Testificate", "o_air", 300)
 }
 
-// TestKillCountsFollowTheKiller checks that a player's blow on a mob bumps
-// totalKillCount alone and a blow on a player bumps playerKillCount too.
-// vanilla: ServerPlayer.awardKillScore
 func TestKillCountsFollowTheKiller(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.CombatTestConfig(), servertest.OpsListing(t, "Killer"))
@@ -94,7 +80,6 @@ func TestKillCountsFollowTheKiller(t *testing.T) {
 	if v, ok := srv.ScoreOf("Killer", "players"); ok && v != 0 {
 		t.Errorf("playerKillCount = %d after a cow, want none", v)
 	}
-	// The statistics follow the victim as the objectives do.
 	stat := func(key string) int32 { return srv.StatValue("Killer", registry.StatCustom, key) }
 	if mobs, players := stat("minecraft:mob_kills"), stat("minecraft:player_kills"); mobs != 1 || players != 0 {
 		t.Errorf("after a cow mob_kills = %d, player_kills = %d, want 1 and 0", mobs, players)
@@ -110,10 +95,6 @@ func TestKillCountsFollowTheKiller(t *testing.T) {
 	}
 }
 
-// TestTeamKillCriteriaFollowTheTeams checks that a kill bumps the killer in
-// teamkill.<victim's team colour> and the victim, by UUID for a mob, in
-// killedByTeam.<killer's team colour>.
-// vanilla: ServerPlayer.awardKillScore, ServerPlayer.handleTeamKill
 func TestTeamKillCriteriaFollowTheTeams(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.CombatTestConfig(), servertest.OpsListing(t, "Killer"))

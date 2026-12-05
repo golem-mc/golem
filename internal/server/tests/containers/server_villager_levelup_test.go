@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A trade that brings a villager to its next level's experience drops the
-// bonus orb and levels the villager up at once: it draws that level's trades,
-// gets regeneration, and the open window is sent the new offers.
-// vanilla: Villager.rewardTradeXp, Villager.increaseMerchantCareer,
-// Villager.updateSpecialPrices
 func TestATradeLevelsUpAVillagerAndRefreshesTheOpenWindow(t *testing.T) {
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
 	w := servertest.WindowedOf(t, "Buyer", connect())
@@ -72,16 +67,12 @@ func TestATradeLevelsUpAVillagerAndRefreshesTheOpenWindow(t *testing.T) {
 	}
 }
 
-// merchantOffers is the summary of a Merchant Offers packet.
 type merchantOffers struct {
 	window, offers, level, xp int32
 	results                   []int32
 	specialPrices             []int32
 }
 
-// readMerchantOffers decodes a Merchant Offers packet whose costs carry no
-// component predicate.
-// vanilla: ClientboundMerchantOffersPacket, MerchantOffer.writeToStream
 func readMerchantOffers(t *testing.T, data []byte) merchantOffers {
 	t.Helper()
 	r := protocol.NewReader(data)

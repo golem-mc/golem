@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// spyglassWatcher joins a watcher and a holder with a spyglass in the main
-// hand, and returns both with the holder's entity ID.
 func spyglassWatcher(t *testing.T) (srv *server.Server, watcher, holder *servertest.Client, holderID int32, use, stop int32) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -25,8 +23,6 @@ func spyglassWatcher(t *testing.T) (srv *server.Server, watcher, holder *servert
 	return srv, watcher, holder, holderID, use, stop
 }
 
-// expectSpyglassSound reads until the watcher hears the sound with the ID
-// given, at volume 1 and pitch 1.
 func expectSpyglassSound(t *testing.T, w *servertest.Client, id int32) {
 	t.Helper()
 	for packetID, data := range w.Packets(servertest.ExpectTimeout) {
@@ -45,9 +41,6 @@ func expectSpyglassSound(t *testing.T, w *servertest.Client, id int32) {
 	t.Fatalf("sound %d not heard", id)
 }
 
-// TestTheSpyglassPlaysItsUseAndStopSounds raises a spyglass and lets go: a
-// bystander sees the hand-active flag and hears the use sound, then the stop
-// sound on release. vanilla: SpyglassItem.use, SpyglassItem.releaseUsing
 func TestTheSpyglassPlaysItsUseAndStopSounds(t *testing.T) {
 	t.Parallel()
 	_, watcher, holder, id, use, stop := spyglassWatcher(t)

@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The special crafting recipes whose result depends on the grid's content:
-// a banner beside a shield decorates it, and a patterned banner beside a
-// blank one of its colour is copied. vanilla: ShieldDecorationRecipe,
-// BannerDuplicateRecipe
-
 func patternedBanner(t *testing.T, name string, count int32) protocol.ItemStack {
 	t.Helper()
 	banner := servertest.ItemStack(t, name, count)

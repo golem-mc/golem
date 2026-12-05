@@ -9,14 +9,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestCopyComponentsFromToolAndEntity checks that a pack's copy_components
-// reads the breaking tool's custom_data and a dying mob's custom_name.
-// vanilla: CopyComponentsFunction.run, LootContextArg
 func TestCopyComponentsFromToolAndEntity(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)
 	tables := filepath.Join(cfg.LevelName, "datapacks", "a", "data", "minecraft", "loot_table")
-	// dirt names its include; gravel omits it and excludes custom_data.
 	copyTable := func(item, source, component string) string {
 		return `{"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"` + item +
 			`","functions":[{"function":"minecraft:copy_components","source":"` + source +
@@ -41,7 +37,6 @@ func TestCopyComponentsFromToolAndEntity(t *testing.T) {
 		return false
 	})
 
-	// An absent include copies every component but the excluded ones.
 	servertest.Setblock(t, c, 0, 64, 3, "minecraft:gravel")
 	c.BreakBlock(0, 64, 3)
 	servertest.UntilTicks(t, srv, 40, "the gravel drop with the name but not the custom data", func() bool {

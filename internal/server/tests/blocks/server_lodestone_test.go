@@ -17,15 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The lodestone compass, black-box: a compass used on a lodestone plays the
-// lock sound at the block and becomes the compass that points there, the
-// stack of one changes in place and a bigger stack or a creative hand splits
-// one off, the dimension the lodestone stands in is part of what the
-// component carries, the tracker survives a save and a reload, and a tick
-// clears the target of a tracked compass whose lodestone is gone.
-
-// lodestoneCompass is the stack the compass in the hand becomes when used on
-// the lodestone at the given place, the form the slot packets carry it in.
 func lodestoneCompass(t *testing.T, count int32, dimension string, x, y, z int32) protocol.ItemStack {
 	t.Helper()
 	locked := servertest.ItemStack(t, "minecraft:compass", count)
@@ -36,9 +27,6 @@ func lodestoneCompass(t *testing.T, count int32, dimension string, x, y, z int32
 	return locked
 }
 
-// clearedLodestoneCompass is the compass a tick leaves behind once its
-// lodestone is gone: the tracker with no target — the needle spins — and the
-// tracked flag still set.
 func clearedLodestoneCompass(t *testing.T, count int32) protocol.ItemStack {
 	t.Helper()
 	cleared := servertest.ItemStack(t, "minecraft:compass", count)
@@ -46,8 +34,6 @@ func clearedLodestoneCompass(t *testing.T, count int32) protocol.ItemStack {
 	return cleared
 }
 
-// shapeLodestone puts a lodestone into the ground the players stand on,
-// before any of them joins.
 func shapeLodestone(t *testing.T, srv *server.Server, x, y, z int32) {
 	t.Helper()
 	state, ok := registry.FindState("minecraft:lodestone", nil)
@@ -57,22 +43,16 @@ func shapeLodestone(t *testing.T, srv *server.Server, x, y, z int32) {
 	srv.SetLoadedBlock(x, y, z, state)
 }
 
-// lodestoneClick is what one right-click with a held stack put on the wire:
-// the sounds it played and the window slots it set.
 type lodestoneClick struct {
 	sounds  []servertest.PlaySoundEffect
 	updates []servertest.SlotUpdate
 }
 
-// clickBlockAndCollect right-clicks the block at the position with the main
-// hand and reads the click's own answers up to the ack that ends them — over
-// the two echo block updates and the world's own traffic in between.
 func clickBlockAndCollect(t *testing.T, c *servertest.Client, x, y, z int32) lodestoneClick {
 	t.Helper()
 	return clickBlockAndCollectWithHand(t, c, protocol.HandMain, x, y, z)
 }
 
-// clickBlockAndCollectWithHand is clickBlockAndCollect with the hand chosen.
 func clickBlockAndCollectWithHand(t *testing.T, c *servertest.Client, hand, x, y, z int32) lodestoneClick {
 	t.Helper()
 	useBlockWithHand(c, hand, x, y, z)
@@ -97,8 +77,6 @@ func clickBlockAndCollectWithHand(t *testing.T, c *servertest.Client, hand, x, y
 	return click
 }
 
-// useBlockWithHand right-clicks the block at the position with the given
-// hand, the way a client does when it is the thing to do with the block.
 func useBlockWithHand(c *servertest.Client, hand, x, y, z int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayUseItemOn, func(b *protocol.Buffer) {
@@ -114,8 +92,6 @@ func useBlockWithHand(c *servertest.Client, hand, x, y, z int32) {
 	})
 }
 
-// slotUpdateOf picks the slot the click set, failing the test when the click
-// never touched it.
 func slotUpdateOf(t *testing.T, click lodestoneClick, slot int16) protocol.ItemStack {
 	t.Helper()
 	for _, update := range click.updates {
@@ -127,9 +103,6 @@ func slotUpdateOf(t *testing.T, click lodestoneClick, slot int16) protocol.ItemS
 	return protocol.ItemStack{}
 }
 
-// expectLockSound checks the lock sound among what the click played: the
-// lodestone compass lock, in the players category, at the block for
-// everyone — the clicker included — at vanilla's volume and pitch.
 func expectLockSound(t *testing.T, click lodestoneClick, x, y, z int32) {
 	t.Helper()
 	id, ok := registry.SoundEventID("minecraft:item.lodestone_compass.lock")
@@ -143,8 +116,6 @@ func expectLockSound(t *testing.T, click lodestoneClick, x, y, z int32) {
 		if sound.Category != protocol.SoundCategoryPlayer {
 			t.Errorf("the lock sound's category = %d, want %d (players)", sound.Category, protocol.SoundCategoryPlayer)
 		}
-		// The coordinates travel as eighths of a block; the block's centre
-		// is what a block's sound is played at.
 		if wx, wy, wz := (x*8)+4, (y*8)+4, (z*8)+4; sound.X != wx || sound.Y != wy || sound.Z != wz {
 			t.Errorf("the lock sound at (%d %d %d), want the block's centre (%d %d %d)",
 				sound.X, sound.Y, sound.Z, wx, wy, wz)
@@ -191,22 +162,14 @@ func TestACompassLocksOntoALodestone(t *testing.T) {
 	}
 }
 
-// TestALodestoneInTheNetherLocksItsDimensionIntoTheCompass checks the
-// dimension is part of what the tracker carries: a lodestone locked at in
-// the nether says so, which is what makes a compass point there across the
-// worlds.
-// vanilla: CompassItem.useOn, GlobalPos.of
 func TestALodestoneInTheNetherLocksItsDimensionIntoTheCompass(t *testing.T) {
 	t.Parallel()
-	// Each test edits its own copy of the arrival terrain.
 	cfg := servertest.NetherTestConfig(t, servertest.SurvivalTestConfig())
 	srv, c := servertest.Join(t, cfg, "Crosser")
 	srv.GiveSlot("Crosser", player.HotbarSlot, servertest.ItemStack(t, "minecraft:compass", 1))
 
 	srv.MovePlayerToDimension("Crosser", "minecraft:the_nether", 8.5, 40, 8.5)
 	c.MarkLoaded()
-	// The crossing sends its chunks asynchronously; the loaded chunk the
-	// lodestone goes into is what the batch's end says has arrived.
 	c.ExpectViewWithinTicks(srv, 200)
 	state, ok := registry.FindState("minecraft:lodestone", nil)
 	if !ok {
@@ -228,11 +191,6 @@ func TestALodestoneInTheNetherLocksItsDimensionIntoTheCompass(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestALodestoneCompassSurvivesASaveAndReload checks the file the tracker
-// reaches disk in and what a rerun of the server makes of it: the shape a
-// vanilla codec writes — the target's dimension named and its block three
-// ints, tracked at its default left out — and the rejoin handing the
-// stack back as the lodestone compass it was.
 func TestALodestoneCompassSurvivesASaveAndReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -250,8 +208,6 @@ func TestALodestoneCompassSurvivesASaveAndReload(t *testing.T) {
 	c.Disconnect()
 	srv.Shutdown()
 
-	// The file names the tracker the vanilla way: the target compound with
-	// the dimension and the three ints of the block, nothing else beside it.
 	root := servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Keeper"))
 	items, ok := nbt.Get[nbt.List](root, "Inventory")
 	if !ok || len(items.Items) != 1 {
@@ -289,7 +245,6 @@ func TestALodestoneCompassSurvivesASaveAndReload(t *testing.T) {
 		}
 	}
 
-	// A server of its own, as after a restart, pointed at the same world.
 	restarted := *cfg
 	_, reconnect := servertest.Start(t, &restarted)
 	again := reconnect()
@@ -316,10 +271,6 @@ func TestALodestoneCompassSurvivesASaveAndReload(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestABrokenLodestoneClearsTheCompassTarget checks the tracked flag's other
-// side: once the lodestone is gone a tick takes the target off the compass,
-// which spins, while the component and the tracked flag stay.
-// vanilla: CompassItem.inventoryTick, LodestoneTracker.tick
 func TestABrokenLodestoneClearsTheCompassTarget(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -334,7 +285,6 @@ func TestABrokenLodestoneClearsTheCompassTarget(t *testing.T) {
 		t.Fatalf("slot %d = %+v, want %+v", player.HotbarSlot, got, want)
 	}
 
-	// The lodestone broken, and a few ticks past its going.
 	air, _ := registry.FindState("minecraft:air", nil)
 	if !srv.SetBlock(2, 63, 1, air) {
 		t.Fatal("the lodestone did not go")
@@ -348,13 +298,6 @@ func TestABrokenLodestoneClearsTheCompassTarget(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLodestoneCompassUnloadedTarget checks a compass pointing into an
-// unloaded chunk is judged by the saved chunk in one tick: a never-generated
-// chunk and a saved one with no lodestone clear the target, a saved lodestone
-// keeps it, and so do a region file with a truncated header, left as it
-// is, and a header entry pointing past the end of its file, without stopping
-// the others. A crafting input is not ticked. No check loads a chunk.
-// vanilla: LodestoneTracker.tick, PoiManager.existsAtPosition
 func TestLodestoneCompassUnloadedTarget(t *testing.T) {
 	t.Parallel()
 	const dim = "minecraft:overworld"
@@ -368,10 +311,7 @@ func TestLodestoneCompassUnloadedTarget(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Wanderer", func(srv *server.Server) {
 		shapeLodestone(t, srv, withLodestone, 64, withLodestone)
 		stone, _ := registry.FindState("minecraft:stone", nil)
-		// Y=63 is stone already and an untouched chunk is not saved.
 		srv.SetLoadedBlock(without, 64, without, stone)
-		// Written directly: a chunk generated there first would leave the
-		// file's header cached.
 		if err := os.MkdirAll(filepath.Dir(region), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -438,9 +378,6 @@ func TestLodestoneCompassUnloadedTarget(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestOnlyCompassTicksLodestoneTracker checks that a stick carrying a tracker
-// to an air block keeps it, while a compass loses its target.
-// vanilla: Item.inventoryTick, CompassItem.inventoryTick
 func TestOnlyCompassTicksLodestoneTracker(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Wanderer")

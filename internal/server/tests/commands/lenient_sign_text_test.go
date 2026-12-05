@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSetblockSignWithUnreadableHoverDropsHover sets a sign whose first line
-// has an unreadable hover_event and verifies /data get block reads plain "a",
-// while /give still refuses the same unreadable hover in item components.
-// vanilla: SignText.DIRECT_CODEC, TagValueInput.read, ItemParser
 func TestSetblockSignWithUnreadableHoverDropsHover(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -25,7 +21,6 @@ func TestSetblockSignWithUnreadableHoverDropsHover(t *testing.T) {
 		t.Errorf("front_text.messages[0] = %s, want %q", got, `"a"`)
 	}
 
-	// /give must still refuse an unreadable hover in custom_name, item_name, and lore.
 	for _, cmd := range []string{
 		`give Signer stone[minecraft:custom_name={text:"S",hover_event:{action:"show_text"}}]`,
 		`give Signer stone[minecraft:item_name={text:"S",hover_event:{action:"show_text"}}]`,

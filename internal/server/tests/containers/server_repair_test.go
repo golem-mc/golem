@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: GrindstoneMenu.mergeItems, AnvilMenu.createResult
 func TestRepairPairWithDifferentDurabilities(t *testing.T) {
 	t.Parallel()
 	pickaxe := func(durability, damage int32) protocol.ItemStack {

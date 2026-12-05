@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPackConditionsReadWeatherTimeAndScores checks that weather_check,
-// time_check and entity_scores answer execute if predicate from the level's
-// weather, a clock and the scoreboard, and that a pack loot table gated on
-// weather_check loads and rolls the pool the weather allows.
-// vanilla: WeatherCheck, TimeCheck, EntityHasScoreCondition
 func TestPackConditionsReadWeatherTimeAndScores(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)
@@ -30,7 +25,6 @@ func TestPackConditionsReadWeatherTimeAndScores(t *testing.T) {
 	writeFile(t, filepath.Join(data, "loot_table", "rainy.json"),
 		`{"pools":[`+gated(true, "minecraft:diamond")+`,`+gated(false, "minecraft:stick")+`]}`)
 	srv, c := joinPacks(t, cfg)
-	// Held, so the weather fades only while DrainWeather reads its packets.
 	servertest.HoldTicks(t, srv)
 
 	says := func(command string, want bool) {
@@ -48,13 +42,11 @@ func TestPackConditionsReadWeatherTimeAndScores(t *testing.T) {
 	}
 	const raining = `execute if predicate {type:"minecraft:weather_check",raining:true}`
 
-	// A fresh level starts clear, its rain level at zero.
 	says(raining, false)
 	says(`execute if predicate {type:"minecraft:weather_check"} run say hi`, true)
 	expectGave(t, c, "loot give @s loot pk:rainy", "minecraft:stick", 1)
 	c.ChatCommand("weather rain 100000")
 	servertest.FeedbackComponent(t, c)
-	// The rain level fades in a hundredth a tick and counts past 0.2.
 	servertest.DrainWeather(c, srv, 25)
 	if !srv.IsRaining() {
 		t.Fatal("not raining 25 ticks after /weather rain")
@@ -89,10 +81,6 @@ func TestPackConditionsReadWeatherTimeAndScores(t *testing.T) {
 	says(`execute if predicate {type:"minecraft:enchantment_active_check",active:true}`, false)
 }
 
-// TestOverworldCavesStemHasNoWeather checks that a custom level stem using the
-// built-in minecraft:overworld_caves dimension type inherits its ceiling and
-// stays free of rain while the overworld is raining.
-// vanilla: Level.canHaveWeather, data/minecraft/dimension_type/overworld_caves.json
 func TestOverworldCavesStemHasNoWeather(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	cfg := servertest.BlockTestConfig()
@@ -131,7 +119,6 @@ func TestOverworldCavesStemHasNoWeather(t *testing.T) {
 	says(`execute in pk:caves if predicate {type:"minecraft:weather_check",raining:true}`, false)
 	says(`execute in pk:caves if predicate {type:"minecraft:weather_check",raining:false} run say hi`, true)
 
-	// Entering pk:caves while the overworld is raining must not announce rain.
 	c.ChatCommand("execute in pk:caves run tp @s 0 1 0")
 	sawRain := false
 	if !c.ReadTicks(srv, 200, func(id int32, data []byte) bool {

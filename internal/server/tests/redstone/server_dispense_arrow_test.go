@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestADispensedArrowCanBePickedUp checks the shot is collectable and keeps
-// no weapon.
 func TestADispensedArrowCanBePickedUp(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)

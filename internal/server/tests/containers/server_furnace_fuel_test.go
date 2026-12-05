@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestFurnaceBurnsAWoodenPickaxe shift-clicks a wooden pickaxe into a
-// furnace beside a raw iron: the pickaxe goes to the fuel slot, and its 200
-// ticks of burn see the 200-tick smelt through. vanilla: FuelValues
 func TestFurnaceBurnsAWoodenPickaxe(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -17,9 +14,6 @@ func TestFurnaceBurnsAWoodenPickaxe(t *testing.T) {
 
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:furnace", 1))
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
-	// The loop is stopped, so the placement's acknowledgement leaves with
-	// the tick's survival pass the test runs itself; the settle is what
-	// waits for the placement to have been handled first.
 	w.SettleKeeping()
 	srv.TickSurvival()
 	w.ExpectBlockAck()

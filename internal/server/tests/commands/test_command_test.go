@@ -14,13 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestTestCreatePosAndLocate: /test create clears a box beside the player
-// and floors it with bedrock under a test instance block, /test pos names
-// the looked-at block's place in that test and highlights it, and /test
-// locate finds the block by a wildcard over the registered tests. On the
-// flat world the surface beside the player at (0.5, 64, 0.5) is y=64. Not
-// parallel: the pack registry table is process-wide.
-// vanilla: TestCommand.createNewStructure, showPos, locate
 func TestTestCreatePosAndLocate(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	cfg := servertest.BlockTestConfig()
@@ -57,7 +50,6 @@ func TestTestCreatePosAndLocate(t *testing.T) {
 		if test, _ := nbt.Get[nbt.String](data, "test"); test != "minecraft:foo" {
 			t.Errorf("test = %q, want minecraft:foo", test)
 		}
-		// The structure's corner is one up and one south of the block.
 		for x := range int32(3) {
 			for z := int32(4); z < 7; z++ {
 				servertest.ExpectBlockNamed(t, srv, x, 65, z, "minecraft:bedrock", nil)
@@ -70,8 +62,6 @@ func TestTestCreatePosAndLocate(t *testing.T) {
 	})
 
 	c.Run(t, "Pos", func(t *testing.T) {
-		// Standing on the bedrock looking down at (1,65,5), (1,0,1) from the
-		// structure's corner (0,65,4).
 		c.MoveTo(1.5, 66, 5.5, 0, 90)
 		c.Settle()
 		c.ChatCommand("test pos here")
@@ -92,8 +82,6 @@ func TestTestCreatePosAndLocate(t *testing.T) {
 	})
 
 	c.Run(t, "Locate", func(t *testing.T) {
-		// From (1,66,5) the block at (0,64,3) is floor(sqrt(5)) = 2 away; the
-		// click stands 3 north of it, facing south.
 		c.ChatCommand("test locate *:foo")
 		servertest.AwaitCommandFeedbackText(t, c, "commands.test.locate.started")
 		found := protocol.Text{
@@ -124,7 +112,6 @@ func TestTestCreatePosAndLocate(t *testing.T) {
 	})
 }
 
-// Every root child and the retry/grid arguments match the 26.3 commands.json.
 func TestTestCommandTreeMatchesReport(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Tester"))
@@ -153,7 +140,6 @@ func TestTestCommandTreeMatchesReport(t *testing.T) {
 			}
 		}
 	}
-	// vanilla: TestCommand.register
 	want := []string{"run", "runmultiple", "runthese", "runclosest", "runthat", "runfailed", "verify", "locate", "resetclosest", "resetthese", "resetthat", "clearthat", "clearthese", "clearall", "stop", "pos", "create"}
 	if !slices.Equal(children, want) {
 		t.Errorf("test children = %v, want %v", children, want)
@@ -209,7 +195,6 @@ func TestTestCommandTreeMatchesReport(t *testing.T) {
 	c.Disconnect()
 }
 
-// vanilla: TestCommand.run, StructureGridSpawner, RetryOptions
 func TestTestRunCommands(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Tester", servertest.OpsListing(t, "Tester"))

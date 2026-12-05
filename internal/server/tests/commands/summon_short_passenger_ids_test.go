@@ -15,7 +15,6 @@ func executePasses(out []protocol.Text) bool {
 	return strings.Contains(fmt.Sprint(out), "conditional.pass")
 }
 
-// vanilla: EntityType.loadEntityRecursive, EntityType.by
 func TestSummonedPassengersTakeIDsWithoutNamespace(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -33,7 +32,6 @@ func TestSummonedPassengersTakeIDsWithoutNamespace(t *testing.T) {
 	servertest.AwaitSystemChatSaying(t, c, "commands.ride.dismount.success")
 }
 
-// vanilla: EntityType.loadEntityRecursive
 func TestSavedPassengerWithoutNamespaceLoads(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

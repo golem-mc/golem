@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: EntitySelector.findEntities, Entity.kill
 func TestSelectorsFindShortLivedEntities(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

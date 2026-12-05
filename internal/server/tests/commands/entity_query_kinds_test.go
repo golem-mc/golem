@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestEntityQueryTypeAcrossKinds checks that a typed selector finds exactly
-// the one body of its type among bodies of every other tracked kind, and that
-// an untyped one still finds all of them in summon order.
-// vanilla: EntitySelector.findEntities
 func TestEntityQueryTypeAcrossKinds(t *testing.T) {
 	t.Parallel()
 	srv, _, _, _ := servertest.StartExecuteWorldForTwo(t, "Alpha", "Bravo")

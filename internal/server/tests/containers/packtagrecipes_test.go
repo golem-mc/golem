@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// openCraftingWithItemTag starts a server whose pack writes one item tag and
-// opens a crafting table for the player.
-// vanilla: Ingredient, ReloadableServerResources.updateStaticRegistryTags
 func openCraftingWithItemTag(t *testing.T, tag, body string) *servertest.WindowedClient {
 	t.Helper()
 	t.Cleanup(func() {
@@ -58,7 +55,6 @@ func TestAPackTagAddsAnItemToABuiltInRecipe(t *testing.T) {
 func TestAPackTagTakesAnItemOutOfABuiltInRecipe(t *testing.T) {
 	w := openCraftingWithItemTag(t, "planks", `{"replace":true,"values":["minecraft:oak_planks"]}`)
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:birch_planks", 2))
-	// Birch planks no longer make sticks.
 	w.Click(37, 0, protocol.ClickModePickup)
 	w.SettleTrackingState()
 	for _, cell := range []int16{1, 4} {
@@ -71,7 +67,6 @@ func TestAPackTagTakesAnItemOutOfABuiltInRecipe(t *testing.T) {
 			r := protocol.NewReader(data)
 			r.ReadVarInt()
 			w.TrackState(w.Window, r.ReadVarInt())
-			// One plank makes a button, which names birch planks itself.
 			if slot := r.ReadI16(); slot == 0 && cell == 4 {
 				if stack, _ := r.ReadSlot(); !stack.Empty() {
 					t.Errorf("the grid of birch planks has the result %+v", stack)

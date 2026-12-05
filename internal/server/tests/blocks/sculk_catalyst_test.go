@@ -12,22 +12,16 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// catalystScene joins a player over a stone floor with a catalyst at
-// (8,64,8) and kills a mob summoned with the NBT at (x,64,z) beside it, the
-// loop held and seeded; it returns after the kill is handled.
 func catalystScene(t *testing.T, mob, tag string, mobType int32, x, z int) *server.Server {
 	return catalystSceneOn(t, "minecraft:stone", mob, tag, mobType, x, z)
 }
 
-// catalystSceneOn is catalystScene over a floor of the given block.
 func catalystSceneOn(t *testing.T, floor, mob, tag string, mobType int32, x, z int) *server.Server {
 	t.Helper()
 	srv, _ := catalystSceneWith(t, servertest.MobTestConfig(), floor, mob, tag, mobType, x, z)
 	return srv
 }
 
-// catalystSceneWith is catalystSceneOn on the config given, and hands the
-// client back too.
 func catalystSceneWith(t *testing.T, cfg *config.Config, floor, mob, tag string, mobType int32, x, z int) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "Sculker",
@@ -55,7 +49,6 @@ func catalystSceneWith(t *testing.T, cfg *config.Config, floor, mob, tag string,
 	return srv, c
 }
 
-// sculkCensus counts the sculk, the veins and the growths in the scene.
 func sculkCensus(srv *server.Server) (sculk, veins, growths int) {
 	for x := int32(-4); x <= 14; x++ {
 		for y := int32(62); y <= 67; y++ {
@@ -112,9 +105,6 @@ func TestADeathOutOfReachOfACatalystSpreadsNothing(t *testing.T) {
 	}
 }
 
-// playerDeathScene kills a player of two levels standing beside a catalyst
-// (or none), after the command setup, and returns the sculk census and the
-// orbs the death left once 40 ticks have run.
 func playerDeathScene(t *testing.T, catalyst bool, setup ...string) (sculk, veins int, orbs int) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Sculker",
@@ -136,8 +126,6 @@ func playerDeathScene(t *testing.T, catalyst bool, setup ...string) (sculk, vein
 		srv.SetBlock(8, 64, 8, servertest.MustState(t, "minecraft:sculk_catalyst", map[string]string{"bloom": "false"}))
 	}
 	if catalyst {
-		// The body is gone twenty ticks after the death, which drops the player's
-		// chunk tickets; the spread outlasts them.
 		srv.RunLine("forceload add -16 -16 32 32")
 	}
 	srv.SetPhysicsSeed(7)

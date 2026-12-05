@@ -23,7 +23,6 @@ func sendEntityTagQuery(c *servertest.Client, transaction, entityID int32) {
 	})
 }
 
-// readTagQuery decodes a Tag Query Response into its transaction and tag.
 func readTagQuery(t *testing.T, data []byte) (int32, nbt.Tag) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -39,9 +38,6 @@ func readTagQuery(t *testing.T, data []byte) (int32, nbt.Tag) {
 	return transaction, tag
 }
 
-// TestTagQueryAnswersOperator has an operator query a chest, an empty cell
-// and their own entity: each reply carries the query's transaction ID, and
-// the block's compound has no id or position.
 func TestTagQueryAnswersOperator(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

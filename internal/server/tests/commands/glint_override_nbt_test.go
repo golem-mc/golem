@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: DataComponents.ENCHANTMENT_GLINT_OVERRIDE is Codec.BOOL, saved as
-// 0b/1b and read through NbtOps.getBooleanValue (doubleValue() != 0.0).
 func TestGlintOverrideNBT(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.ItemCreativeConfig()
@@ -18,7 +16,6 @@ func TestGlintOverrideNBT(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	sword := servertest.MustItem("minecraft:diamond_sword")
 
-	// Saving: /item writes the byte the held stack reports.
 	for _, tc := range []struct {
 		value, saved string
 	}{{"false", "0b"}, {"true", "1b"}} {
@@ -35,7 +32,6 @@ func TestGlintOverrideNBT(t *testing.T) {
 		}
 	}
 
-	// Loading: raw NBT is read by the component decoder, not copied from a live stack.
 	c.ChatCommand("setblock 2 64 3 minecraft:chest")
 	servertest.RunTicks(t, srv, 2)
 	for _, tc := range []struct {
@@ -71,7 +67,6 @@ func TestGlintOverrideNBT(t *testing.T) {
 	}
 }
 
-// vanilla: ItemParser.State.readComponent, NbtOps.getBooleanValue
 func TestNumericGlintOverrideItemArguments(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.ItemCreativeConfig()

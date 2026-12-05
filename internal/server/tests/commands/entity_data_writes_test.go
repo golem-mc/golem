@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: EntityDataAccessor.setData, AreaEffectCloud.readAdditionalSaveData,
-// FireworkRocketEntity.readAdditionalSaveData, Painting.readAdditionalSaveData
 func TestCommandDataWritesCloudRocketAndPainting(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

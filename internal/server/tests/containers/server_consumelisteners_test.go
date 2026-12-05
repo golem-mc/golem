@@ -13,10 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The consume listeners of components and the chorus fruit's
-// teleport_randomly, black-box: eating the item sends the effects, the
-// teleport moves the player.
-
 func TestConsumeListenersFollowComponents(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"apple listeners", "plain apple", "zero amplifier", "stored zero amplifier", "default bottle", "removed amplifier", "listeners before actions"} {
@@ -145,7 +141,6 @@ func TestChorusFruitMovesThePlayerWithinSixteenBlocks(t *testing.T) {
 	if math.Abs(after.X-before.X) > 8 || math.Abs(after.Z-before.Z) > 8 || math.Abs(after.Y-before.Y) > 8 {
 		t.Errorf("moved from %v to %v, beyond half the 16 diameter", before, after)
 	}
-	// The meal is heard where the teleport lands. vanilla: Consumable.onConsume
 	mu.Lock()
 	defer mu.Unlock()
 	if want := [3]float64{after.X, after.Y, after.Z}; len(eaten) != 1 || eaten[0] != want {

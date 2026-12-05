@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// scoreOf reads a holder's score through RCON.
 func scoreOf(t *testing.T, srv *server.Server, holder string) int {
 	t.Helper()
 	out := srv.RunRconLine("scoreboard players get " + holder + " s")
@@ -19,10 +18,6 @@ func scoreOf(t *testing.T, srv *server.Server, holder string) int {
 	return int(*out[0].With[1].Number)
 }
 
-// TestRepeatingCommandBlockLineCache runs a repeating block whose line forks
-// execute over three entities: each gains one per tick however often the line
-// has run before; reprogramming the block runs the new line on the next tick;
-// a line that does not parse keeps its error in LastOutput on every run.
 func TestRepeatingCommandBlockLineCache(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

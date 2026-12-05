@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestCopyComponentsAbsentIncludeKeepsEnchantments checks that a
-// copy_components with no include carries the tool's enchantments, and an
-// entity source with no include carries its custom_name.
-// vanilla: CopyComponentsFunction.run
 func TestCopyComponentsAbsentIncludeKeepsEnchantments(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)

@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// shulkerDispense stands a dispenser at (4, 64, 0) holding one box (they stack to one),
-// carrying a diamond stack and the name "Stash", and runs one dispense out
-// of the face. prepare changes the world first. The cell the face opens onto
-// is returned.
 func shulkerDispense(t *testing.T, item string, face int32, prepare func(srv *server.Server, w *servertest.WindowedClient)) (*server.Server, [3]int32) {
 	t.Helper()
 	srv, w := servertest.Dispensing(t)
@@ -43,8 +39,6 @@ func shulkerFacing(t *testing.T, state uint16, want string) {
 	}
 }
 
-// checkPlacedShulker asserts the box stands in the cell with its contents and
-// name, and that the dispenser gave it up.
 func checkPlacedShulker(t *testing.T, srv *server.Server, item string, cell [3]int32, wantFacing string) {
 	t.Helper()
 	state := srv.BlockAt(cell[0], cell[1], cell[2])
@@ -65,10 +59,6 @@ func checkPlacedShulker(t *testing.T, srv *server.Server, item string, cell [3]i
 	}
 }
 
-// TestADispenserPlacesAShulkerBox: every colour of shulker box is placed in
-// the cell the face opens onto, facing the dispenser's way over an empty
-// cell below and up over a solid one, with its contents and name.
-// vanilla: ShulkerBoxDispenseBehavior.execute
 func TestADispenserPlacesAShulkerBox(t *testing.T) {
 	t.Parallel()
 	var colours []string

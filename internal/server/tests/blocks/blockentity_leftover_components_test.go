@@ -11,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// A placed block entity keeps the components of its stack that no implicit
-// reader consumed, and a save and reload keeps them.
-// vanilla: BlockEntity.applyComponents, BlockEntity.loadWithComponents
 func TestPlacedBlockEntityKeepsLeftoverComponents(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

@@ -11,32 +11,19 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestSetblockGivesTheBlockItsTag checks the block entity tag a block
-// argument carries: a tag for a block entity this server does not model is
-// carried by the chunk whole and told to the clients as the update tag the
-// packet carries, a container's tag stands its block entity up holding what
-// the tag named but is told to nobody, and a sign goes out in the vanilla
-// sign entity's own shape, whichever keys its tag named.
 func TestSetblockGivesTheBlockItsTag(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
 
-	// /setblock is a gamemaster's command, so the runner is listed as an
-	// operator.
 	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Testificate"))
 	c.Login("Testificate")
 	c.Configure()
 	c.SpawnedAt() // (0.5, 64, 0.5) in the flat world
 	c.SkipJoin()
-	// Flush each placement only after its command has loaded the block entity tag.
 	servertest.HoldTicks(t, srv)
 
-	// A trial spawner in the cooldown state, holding the one field a
-	// command can name on it: the block is placed, the chunk carries the
-	// tag whole, and the clients get the carried compound without the
-	// position the packet does not carry; cooldown_ends_at is saved but not in the update tag.
 	cooldown, ok := registry.FindState("minecraft:trial_spawner", map[string]string{"trial_spawner_state": "cooldown"})
 	if !ok {
 		t.Fatal("the registry has no cooling trial spawner")
@@ -77,10 +64,6 @@ func TestSetblockGivesTheBlockItsTag(t *testing.T) {
 		t.Errorf("carried cooldown_ends_at = %d, want 900000000", got)
 	}
 
-	// A chest with something in its third slot: the tag lands on the block
-	// entity the server models, whose window would show it, and nothing
-	// goes to the clients, which hear of a container through the window
-	// they open.
 	chest, ok := registry.FindState("minecraft:chest", nil)
 	if !ok {
 		t.Fatal("the registry has no chest")
@@ -112,8 +95,6 @@ func TestSetblockGivesTheBlockItsTag(t *testing.T) {
 		t.Errorf("chest slot 3 = %+v, want two diamonds", got)
 	}
 
-	// The sign put beside it is what proves the chest sent nothing: the
-	// next block entity data is the sign's.
 	c.ChatCommand(`setblock 4 64 3 minecraft:oak_sign{is_waxed:1b}`)
 	data = c.ExpectWithinTicks(srv, 1, protocol.IDPlayBlockEntityData)
 	r = protocol.NewReader(data)
@@ -134,8 +115,6 @@ func TestSetblockGivesTheBlockItsTag(t *testing.T) {
 	expectNormalSign(t, compound)
 	c.Drain()
 
-	// A sign with a key vanilla's sign has no field for: the packet is the
-	// sign's own save, and the key has nowhere to go.
 	c.ChatCommand(`setblock 7 64 3 minecraft:oak_sign{foo:1b}`)
 	data = c.ExpectWithinTicks(srv, 1, protocol.IDPlayBlockEntityData)
 	r = protocol.NewReader(data)
@@ -159,8 +138,6 @@ func TestSetblockGivesTheBlockItsTag(t *testing.T) {
 	expectNormalSign(t, compound)
 	c.Drain()
 
-	// A spawner the server models: its own compound goes out, the fields
-	// the tag named among them.
 	c.ChatCommand("setblock 5 64 3 minecraft:spawner{MaxNearbyEntities:9}")
 	data = c.ExpectWithinTicks(srv, 1, protocol.IDPlayBlockEntityData)
 	r = protocol.NewReader(data)
@@ -188,11 +165,6 @@ func TestSetblockGivesTheBlockItsTag(t *testing.T) {
 	c.Disconnect()
 }
 
-// expectNormalSign checks the update tag a sign goes out with is the
-// vanilla sign entity's own save: is_waxed and a full text on each side -
-// four messages, a colour and a glow flag each - and nothing else, the
-// vanillas update tag being saveCustomOnly.
-// vanilla: SignBlockEntity.saveAdditional
 func expectNormalSign(t *testing.T, compound nbt.Compound) {
 	t.Helper()
 	if len(compound) != 3 {
@@ -217,12 +189,6 @@ func expectNormalSign(t *testing.T, compound nbt.Compound) {
 	}
 }
 
-// TestSetblockBadBlockArgNamesWhatIsWrong checks the parse error a block
-// argument the vanilla parser would refuse is answered with: the property
-// faults carry the vanilla keys and the byte they stopped at, and a tag
-// that will not read carries the SNBT reader's key — or, for a shape the
-// client has no key for, the words the reader itself said. Each is
-// followed by the context line pointing into the command.
 func TestSetblockBadBlockArgNamesWhatIsWrong(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -231,10 +197,6 @@ func TestSetblockBadBlockArgNamesWhatIsWrong(t *testing.T) {
 
 	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
-	// The block argument is the fourth word, so every cursor inside it is
-	// its offset in the command. The tag rows are the answers a vanilla
-	// server gives the same commands, whose grammar reports the first
-	// expectation among the entries at the furthest cursor.
 	const prefix = len("setblock 2 64 3 ")
 	chestOffset := prefix + len("minecraft:chest")
 	for _, tc := range []struct {
@@ -295,8 +257,6 @@ func TestSetblockBadBlockArgNamesWhatIsWrong(t *testing.T) {
 		})
 	}
 
-	// A compound that stops short of a value names the unquoted string the
-	// grammar wanted where it stood.
 	input := "setblock 2 64 3 chest{a:}"
 	c.ChatCommand(input)
 	c.ExpectCommandError(

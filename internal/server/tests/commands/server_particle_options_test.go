@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestParticleOptionErrors checks that /particle refuses missing or out-of-range
-// options with vanilla's DFU wording and before parsing coordinates.
 func TestParticleOptionErrors(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.SpawningTestConfig(), "Testificate", servertest.OpsListing(t, "Testificate"))

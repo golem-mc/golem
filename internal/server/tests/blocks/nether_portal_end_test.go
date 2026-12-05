@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestANetherPortalInTheEndLeadsToTheNether checks that a creative player
-// standing in a nether portal block in the end crosses to the nether.
-// vanilla: NetherPortalBlock.getPortalDestination
 func TestANetherPortalInTheEndLeadsToTheNether(t *testing.T) {
 	t.Parallel()
 
@@ -33,10 +30,6 @@ func TestANetherPortalInTheEndLeadsToTheNether(t *testing.T) {
 		return srv.PlayerDimension("Voyager") == world.NetherName
 	})
 
-	// The end's scale is the overworld's, so (80, -40) maps to nether (10, -5);
-	// a missing /8 would land near x=80. A portal is built or reused within
-	// the 16-block search radius of that point.
-	// vanilla: NetherPortalBlock.getPortalDestination, PortalForcer.findClosestPortalPosition
 	pos := srv.PlayerPosition("Voyager")
 	if math.Abs(pos.X-10) > 16 || math.Abs(pos.Z+5) > 16 {
 		t.Errorf("arrived at (%.1f, %.1f), want within 16 blocks of nether (10, -5)", pos.X, pos.Z)

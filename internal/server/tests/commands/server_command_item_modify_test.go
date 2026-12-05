@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// dialItemBarrel is an operator's connection with a barrel at 2 64 3 and
-// the setblock's own answers drained.
 func dialItemBarrel(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Dial(t, servertest.ItemCreativeConfig(), servertest.OpsListing(t, "Testificate"))
@@ -32,16 +30,12 @@ func dialItemBarrel(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// awaitBarrelSlot waits for the barrel's slot to hold what ok accepts.
 func awaitBarrelSlot(t *testing.T, srv *server.Server, slot int, what string, ok func(protocol.ItemStack) bool) {
 	t.Helper()
 	servertest.UntilTicks(t, srv, 200, fmt.Sprintf("barrel slot %d, want %s", slot, what),
 		func() bool { return ok(srv.InventoryAt(2, 64, 3)[slot]) })
 }
 
-// TestItemModifyBlock checks /item modify block running inline modifiers
-// over a barrel's slots, each outcome the one a vanilla server gave
-// for the same command.
 func TestItemModifyBlock(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)
@@ -51,16 +45,12 @@ func TestItemModifyBlock(t *testing.T) {
 	c.ChatCommand("item replace block 2 64 3 container.0 with minecraft:diamond_sword[enchantments={sharpness:2}]")
 	awaitBarrelSlot(t, srv, 0, "a diamond sword", func(s protocol.ItemStack) bool { return s.ItemID == sword })
 
-	// set_damage 0.5 leaves half of the sword's 1561 durability.
 	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"minecraft:set_damage",damage:0.5}`)
 	awaitBarrelSlot(t, srv, 0, "damage 780", func(s protocol.ItemStack) bool { return s.Damage == 780 })
 
-	// set_enchantments with add raises the level already there.
 	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"set_enchantments",enchantments:{sharpness:3},add:true}`)
 	awaitBarrelSlot(t, srv, 0, "sharpness 5", func(s protocol.ItemStack) bool { return s.Enchantments[servertest.SharpnessID(t)] == 5 })
 
-	// set_name, then set_components removing the name and setting damage,
-	// spaces inside the compound included.
 	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"set_name",name:"Hi"}`)
 	awaitBarrelSlot(t, srv, 0, "the custom name Hi", func(s protocol.ItemStack) bool {
 		return s.CustomName != nil && s.CustomName.Text == "Hi"
@@ -70,8 +60,6 @@ func TestItemModifyBlock(t *testing.T) {
 		return s.Damage == 5 && s.CustomName == nil
 	})
 
-	// An empty list changes nothing; a count past the stack size is capped
-	// at it; a negative count empties the slot.
 	c.ChatCommand("item replace block 2 64 3 container.1 with minecraft:stone 3")
 	awaitBarrelSlot(t, srv, 1, "three stone", func(s protocol.ItemStack) bool { return s.ItemID == stone && s.Count == 3 })
 	c.ChatCommand("item modify block 2 64 3 container.1 []")
@@ -82,15 +70,12 @@ func TestItemModifyBlock(t *testing.T) {
 	c.ChatCommand(`item modify block 2 64 3 container.1 {type:"set_count",count:-3}`)
 	awaitBarrelSlot(t, srv, 1, "nothing", protocol.ItemStack.Empty)
 
-	// An empty slot is no slot to modify: 26.3 counts only non-empty ones,
-	// so the word is refused as having none.
 	c.ChatCommand(`item modify block 2 64 3 container.5 [{type:"set_item",item:"diamond"},{type:"set_count",count:5}]`)
 	awaitItemFailure(t, c, itemTargetNoSlotKey, protocol.Text{Text: "container.5"})
 	if got := srv.InventoryAt(2, 64, 3)[5]; !got.Empty() {
 		t.Errorf("barrel slot 5 = %+v, want the empty slot left empty", got)
 	}
 
-	// The target refusals of the replace forms answer here too.
 	c.ChatCommand(`item modify block 2 64 3 container.27 {type:"discard"}`)
 	awaitItemFailure(t, c, itemTargetNoSlotKey, protocol.Text{Text: "container.27"})
 	c.ChatCommand(`item modify block 3 64 4 container.0 {type:"discard"}`)
@@ -98,9 +83,6 @@ func TestItemModifyBlock(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemModifyEntity checks the entity form: the slot a target has is
-// rewritten and named in the feedback, and a slot no target has answers
-// with the no-changes refusal by its raw slot id.
 func TestItemModifyEntity(t *testing.T) {
 	t.Parallel()
 	_, c := dialItem(t, "Testificate")
@@ -121,9 +103,6 @@ func TestItemModifyEntity(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemModifierRefusals checks the inline modifiers the codec refuses:
-// the message names the codec failure, and
-// the cursor stands at the argument's end.
 func TestItemModifierRefusals(t *testing.T) {
 	t.Parallel()
 	_, c := dialItem(t, "Testificate")
@@ -175,9 +154,6 @@ func TestItemModifierRefusals(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemModifyComponentFunctions checks set_lore, set_custom_data and
-// toggle_tooltips over a barrel slot.
-// vanilla: SetLoreFunction, SetCustomDataFunction, ToggleTooltips
 func TestItemModifyComponentFunctions(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)

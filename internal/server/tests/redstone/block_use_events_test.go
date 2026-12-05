@@ -1,7 +1,5 @@
 package redstone
 
-// Block uses by a player post game events at the block. vanilla: CakeBlock.eat, FlowerPotBlock.useItemOn
-
 import (
 	"testing"
 
@@ -10,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestBlockUsesPostBlockChange: each use leaves exactly one block_change at
-// the block's centre, from the player.
-// vanilla: AbstractCandleBlock.extinguish, RespawnAnchorBlock.charge,
-// LecternBlock.resetBookState, ChiseledBookShelfBlockEntity.updateState,
-// SweetBerryBushBlock.useWithoutItem, DaylightDetectorBlock.useWithoutItem,
-// SignBlock.useItemOn, LayeredCauldronBlock.lowerFillLevel, BellBlock.attemptToRing
 func TestBlockUsesPostBlockChange(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: NbtTagArgument, CompoundTagArgument, SnbtGrammar
 func TestCommandStrictSNBTValues(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -25,7 +24,6 @@ func TestCommandStrictSNBTValues(t *testing.T) {
 		{"TRUE", "1b"},
 	} {
 		c.Run(t, tc.input, func(t *testing.T) {
-			// Reset the value so equal consecutive results still modify it.
 			c.ChatCommand("data modify storage t:a v set value {}")
 			c.ExpectCommandFeedback("commands.data.storage.modified", "t:a")
 			c.ChatCommand("data modify storage t:a v set value " + tc.input)

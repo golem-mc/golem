@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// noStage is the byte a Set Block Destroy Stage carries to clear the crack.
 const noStage = 255
 
 type crackPacket struct {
@@ -18,8 +17,6 @@ type crackPacket struct {
 	stage   int32
 }
 
-// cracksOf runs n ticks and returns the Set Block Destroy Stage packets the
-// client was sent in them.
 func cracksOf(t *testing.T, c *servertest.Client, srv *server.Server, n int) []crackPacket {
 	t.Helper()
 	var got []crackPacket
@@ -41,8 +38,6 @@ func cracksOf(t *testing.T, c *servertest.Client, srv *server.Server, n int) []c
 	return got
 }
 
-// crackScene joins a survival miner holding a diamond pickaxe beside stone,
-// and a watcher beside them, on a held loop.
 func crackScene(t *testing.T) (srv *server.Server, miner, watcher *servertest.Client, minerID int32) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -62,8 +57,6 @@ func crackScene(t *testing.T) (srv *server.Server, miner, watcher *servertest.Cl
 	return srv, miner, watcher, minerID
 }
 
-// stagesByTick runs n ticks one at a time and returns the stage of each crack
-// packet the client was sent in each.
 func stagesByTick(t *testing.T, c *servertest.Client, srv *server.Server, n int) [][]int32 {
 	t.Helper()
 	out := make([][]int32, n)
@@ -92,12 +85,6 @@ func sameStages(a, b [][]int32) bool {
 	return true
 }
 
-// TestADigShowsRisingCracksToOtherPlayers: the start of a survival dig shows
-// the first stage to a player nearby and each tick that raises it shows the
-// next, none going out twice; the digger is sent nothing.
-// A diamond pickaxe takes 8/1.5/30 of the stone a tick, so the stage after k
-// ticks is (int)(10*k*0.1778).
-// vanilla: ServerPlayerGameMode.incrementDestroyProgress
 func TestADigShowsRisingCracksToOtherPlayers(t *testing.T) {
 	t.Parallel()
 	srv, miner, watcher, minerID := crackScene(t)
@@ -113,17 +100,12 @@ func TestADigShowsRisingCracksToOtherPlayers(t *testing.T) {
 	if own := cracksOf(t, miner, srv, 0); len(own) != 0 {
 		t.Errorf("the digger was sent crack stages %+v, want none", own)
 	}
-	// The start's stage 1 went out above; each tick after it shows the next
-	// stage; past 9 the client draws none but the number keeps rising,
-	// as the progress does.
 	want := [][]int32{{3}, {5}, {7}, {8}, {10}, {12}, {14}}
 	if gotTicks := stagesByTick(t, watcher, srv, 7); !sameStages(gotTicks, want) {
 		t.Errorf("the stages by tick = %v, want %v", gotTicks, want)
 	}
 }
 
-// TestACancelledDigClearsTheCrack: letting go of the block sends stage -1.
-// vanilla: ServerPlayerGameMode.handleBlockBreakAction ABORT_DESTROY_BLOCK
 func TestACancelledDigClearsTheCrack(t *testing.T) {
 	t.Parallel()
 	srv, miner, watcher, minerID := crackScene(t)
@@ -140,9 +122,6 @@ func TestACancelledDigClearsTheCrack(t *testing.T) {
 	}
 }
 
-// TestAFinishedDigClearsTheCrack: the finishing click that breaks the block
-// sends stage -1, and the block goes.
-// vanilla: ServerPlayerGameMode.handleBlockBreakAction STOP_DESTROY_BLOCK
 func TestAFinishedDigClearsTheCrack(t *testing.T) {
 	t.Parallel()
 	srv, miner, watcher, _ := crackScene(t)
@@ -150,8 +129,6 @@ func TestAFinishedDigClearsTheCrack(t *testing.T) {
 
 	miner.StartDigging(d[0], d[1], d[2])
 	miner.Settle()
-	// Three ticks in, the progress is 4 ticks of 0.178: past the 0.7 a
-	// finishing click breaks at.
 	cracksOf(t, watcher, srv, 3)
 	miner.StopDigging(d[0], d[1], d[2])
 	miner.Settle()
@@ -162,9 +139,6 @@ func TestAFinishedDigClearsTheCrack(t *testing.T) {
 	servertest.ExpectAir(t, srv, d)
 }
 
-// TestACrackReachesOnlyNearbyPlayersOfTheSameDimension: a player 32 blocks
-// from the block or more, and one in another dimension, see no crack.
-// vanilla: ServerLevel.destroyBlockProgress
 func TestACrackReachesOnlyNearbyPlayersOfTheSameDimension(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -175,7 +149,6 @@ func TestACrackReachesOnlyNearbyPlayersOfTheSameDimension(t *testing.T) {
 	}
 	miner, near, far, nether := join("Miner"), join("Near"), join("Far"), join("Nether")
 	miner.MoveToGround(0.5, 64, 0.5, true)
-	// Short hops, each under the move check's limit.
 	for _, x := range []float64{9.5, 18.5, 27.5, 36.5} {
 		far.MoveToGround(x, 64, 0.5, true)
 		far.Settle()

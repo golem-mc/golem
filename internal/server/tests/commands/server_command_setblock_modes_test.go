@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// setblockActor joins an operator in creative, the scene the /setblock mode
-// tests lay out.
 func setblockActor(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -21,10 +19,6 @@ func setblockActor(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestSetblockDestroyBreaksTheBlockItReplaces checks the destroy mode: the
-// block the command replaces breaks the way a player's break does, so its
-// break effect plays and its loot lands on the ground even though the
-// command then leaves the cell air.
 func TestSetblockDestroyBreaksTheBlockItReplaces(t *testing.T) {
 	t.Parallel()
 	srv, c := setblockActor(t)
@@ -96,9 +90,6 @@ func TestSetblockDestroyAnswersSuccess(t *testing.T) {
 	}
 }
 
-// TestSetblockDestroySpillsABrokenContainersContents checks that destroy's
-// break of a container cell spills what the chest held as well as dropping its
-// own loot, before the command's block takes the cell.
 func TestSetblockDestroySpillsABrokenContainersContents(t *testing.T) {
 	t.Parallel()
 	srv, c := setblockActor(t)

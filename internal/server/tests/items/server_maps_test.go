@@ -1,10 +1,5 @@
 package items
 
-// The filled maps a vanilla world already holds: the pixels each map keeps
-// under data/minecraft/maps/<id>.dat, sent as Map Item Data to the player
-// carrying the map — the player file can bring one in hand — and to every
-// player near an item frame holding one.
-
 import (
 	"bytes"
 	"github.com/golem-mc/golem/internal/server"
@@ -17,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// mapColours are the known colours of the test's saved map: one byte per
-// pixel, none of them the zero a blank map's would be.
 func mapColours() []byte {
 	colours := make([]byte, servertest.MapSide*servertest.MapSide)
 	for i := range colours {
@@ -27,11 +20,6 @@ func mapColours() []byte {
 	return colours
 }
 
-// TestAHeldFilledMapShowsItsSavedData is the issue's first half: a world
-// brought over from vanilla holds a map under data/minecraft/maps/0.dat, the
-// player file hands the player the filled map pointing at it, and the join
-// sends the map's own pixels — the scale and the locked flag and the full
-// colour patch — instead of showing blank parchment.
 func TestAHeldFilledMapShowsItsSavedData(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -61,9 +49,6 @@ func TestAHeldFilledMapShowsItsSavedData(t *testing.T) {
 	c.Configure()
 	slots, passed := c.JoinWindow(t)
 
-	// The map itself must make it into the window: a stack whose file
-	// carries a component the stack codec cannot read stays the file's
-	// own, which is the blank parchment of the bug itself.
 	held := slots[player.HotbarSlot]
 	if held.ItemID != servertest.ItemID(t, "minecraft:filled_map") || held.Count != 1 {
 		t.Fatalf("the held slot = %+v, want the file's filled map", held)
@@ -72,10 +57,6 @@ func TestAHeldFilledMapShowsItsSavedData(t *testing.T) {
 		t.Errorf("the held map's id = %d, %v; want the file's map_id 0", id, ok)
 	}
 
-	// The map data rides within the join itself — the first tick after
-	// the join puts the player in the world, while the chunk stream is
-	// still loading — so whatever of it slipped past the window read is
-	// still waiting behind it.
 	if len(passed) == 0 {
 		data, ok := servertest.ReadUntil(t, c, servertest.JoinTimeout, protocol.IDPlayMapData)
 		if !ok {
@@ -91,9 +72,6 @@ func TestAHeldFilledMapShowsItsSavedData(t *testing.T) {
 	if !update.Locked {
 		t.Error("the map is unlocked, want the file's locked flag")
 	}
-	// The holder's own marker: the player starts at (0.5, 64, 0.5) facing
-	// zero, 31.75 pixels west and north of the centre (64, 64) at scale 1;
-	// the placement pins both to -63 and turns the marker to 0.
 	if !update.HasIcons || len(update.Icons) != 2 {
 		t.Fatalf("the map carries %d markers (present %v), want the target and holder",
 			len(update.Icons), update.HasIcons)
@@ -115,23 +93,17 @@ func TestAHeldFilledMapShowsItsSavedData(t *testing.T) {
 	}
 }
 
-// frameShowsMap hangs a map of the named item and map id 0 in a frame and
-// checks the watcher beside it is sent the map's data.
 func frameShowsMap(t *testing.T, item string) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
 	colours := mapColours()
-	// Locked, so the copy the actor still holds in creative is not
-	// redrawn under the pixels the watcher is sent.
 	servertest.WriteMapSavedData(t, cfg.LevelName, 0, 2, true, colours)
 
 	srv, connect := servertest.Start(t, cfg)
 	actor, watcher, _ := servertest.PaintingWatchers(t, connect)
 	servertest.BuildPaintingWall(srv, 4, 64, 65, 5, 5)
 
-	// The frame hangs on the wall's north face, the painting tests' own
-	// spot, and the watcher hears all of it.
 	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{
 		ItemID: servertest.FrameItemID(t, "minecraft:item_frame"), Count: 1})
 	actor.MoveToGround(4.5, 64, 3.5, true)
@@ -141,9 +113,6 @@ func frameShowsMap(t *testing.T, item string) {
 	actor.ExpectBlockAck()
 	actor.ExpectUseEchoes(4, 64, 5, protocol.FaceNorth)
 
-	// The map goes into the frame from the actor's hand; the frame keeps
-	// one of the stack, and the watcher — holding nothing — is sent the
-	// map's pixels.
 	mapStack := servertest.ItemStack(t, item, 1)
 	mapStack.SetMapID(0)
 	actor.SetCreativeSlot(player.HotbarSlot, mapStack)
@@ -161,10 +130,6 @@ func frameShowsMap(t *testing.T, item string) {
 	if !update.Locked {
 		t.Error("the map is unlocked, want the file's locked flag")
 	}
-	// The frame marker: the frame hangs in the cell (4, 64, 4) facing
-	// north, 15 pixels west and north of the centre (64, 64) at scale 2;
-	// the placement pins both to -29 and turns the marker to 8.
-	// The actor still carries the map, so its player marker rides along.
 	var frames []servertest.MapIcon
 	for _, icon := range update.Icons {
 		if icon.TypeID == 1 {
@@ -189,11 +154,6 @@ func frameShowsMap(t *testing.T, item string) {
 	}
 }
 
-// TestAHeldMapMarkerFollowsTheHolder is the tick half of the block: a map
-// sent once keeps its marker on the move. The holder turns east and the
-// marker is sent again, without the pixels, at its new pixel and direction.
-// The map is locked, so only the marker moves: an unlocked one would also
-// redraw the terrain under the holder into the same re-send.
 func TestAHeldMapMarkerFollowsTheHolder(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -232,9 +192,6 @@ func TestAHeldMapMarkerFollowsTheHolder(t *testing.T) {
 		t.Fatalf("the first send's markers = %+v, want the holder's rot 0", first.Icons)
 	}
 
-	// Walk to the map's centre and turn east: the marker moves to the
-	// centre pixel and points 90 degrees round, and the client orders the
-	// marker list again with no colour patch behind it.
 	c.MoveTo(64.5, 64, 64.5, 90, 0)
 	update := c.AwaitMarkerAt(t, 0, func(icon servertest.MapIcon) bool {
 		return icon.TypeID == 0 && int8(icon.X) == 1 && int8(icon.Y) == 1 && int8(icon.Rot) == 4
@@ -243,14 +200,9 @@ func TestAHeldMapMarkerFollowsTheHolder(t *testing.T) {
 		t.Errorf("the update's patch = %d columns, want none", update.Columns)
 	}
 
-	// The holder stands still now, so the list is unchanged and no more
-	// data is sent.
 	servertest.ExpectNoPacket(t, srv, c, 40, protocol.IDPlayMapData)
 }
 
-// awaitMapColour reads until a colour patch for the id carries a pixel of the
-// want colour index, answering the update; it is how a test waits for the
-// terrain a sweep picked up rather than the stripes still loading around it.
 func awaitMapColour(c *servertest.Client, t *testing.T, id int32, want byte) servertest.MapDataUpdate {
 	t.Helper()
 	for packetID, data := range c.Packets(servertest.ExpectTimeout) {
@@ -271,16 +223,11 @@ func awaitMapColour(c *servertest.Client, t *testing.T, id int32, want byte) ser
 	return servertest.MapDataUpdate{}
 }
 
-// holdersOfMapZero starts a server where Cartographer and Bystander both
-// carry locked map 0, Bystander also with the given extra inventory entries,
-// and joins them in that order.
 func holdersOfMapZero(t *testing.T, bystanderExtra ...nbt.Tag) (srv *server.Server, cartographer, bystander *servertest.Client) {
 	t.Helper()
 	return holdersOfMapZeroIn(t, world.DimensionName, bystanderExtra...)
 }
 
-// holdersOfMapZeroIn is holdersOfMapZero with Cartographer standing in the
-// given dimension.
 func holdersOfMapZeroIn(t *testing.T, cartographerDimension string, bystanderExtra ...nbt.Tag) (srv *server.Server, cartographer, bystander *servertest.Client) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -319,13 +266,10 @@ func holdersOfMapZeroIn(t *testing.T, cartographerDimension string, bystanderExt
 	}
 	cartographer = join("Cartographer")
 	bystander = join("Bystander")
-	// A step re-sends the marker lists, so the join's own packets, which
-	// the helper consumed, do not hide the result.
 	bystander.MoveTo(5.5, 64, 5.5, 0, 0)
 	return srv, cartographer, bystander
 }
 
-// playerMarkers is how many player markers an update's list carries.
 func playerMarkers(update servertest.MapDataUpdate) int {
 	n := 0
 	for _, icon := range update.Icons {
@@ -336,9 +280,6 @@ func playerMarkers(update servertest.MapDataUpdate) int {
 	return n
 }
 
-// TestAFrameViewerSeesTheMapsHolders checks a player who sees the map only
-// in an item frame is sent the markers of the players carrying it.
-// vanilla: ServerEntity.sendChanges
 func TestAFrameViewerSeesTheMapsHolders(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -370,8 +311,6 @@ func TestAFrameViewerSeesTheMapsHolders(t *testing.T) {
 	t.Error("the frame viewer never saw the holder's marker")
 }
 
-// awaitBannerMarkers reads map 0's updates until one carries a marker list
-// whose red banner markers number want.
 func awaitBannerMarkers(t *testing.T, c *servertest.Client, want int) []servertest.MapIcon {
 	t.Helper()
 	const redBanner = 24
@@ -397,10 +336,6 @@ func awaitBannerMarkers(t *testing.T, c *servertest.Client, want int) []serverte
 	return nil
 }
 
-// TestAFilledMapTogglesABannerMarker: using the held map on a banner inside
-// its area adds the banner's marker, using it again removes it, and breaking
-// a marked banner removes it too.
-// vanilla: MapItem.useOn, MapItemSavedData.toggleBanner, checkBanners
 func TestAFilledMapTogglesABannerMarker(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -424,8 +359,6 @@ func TestAFilledMapTogglesABannerMarker(t *testing.T) {
 	c.Settle()
 
 	c.UseBlock(2, 64, 2)
-	// The banner at (2, 64, 2) is 31 pixels west and north of the centre
-	// (64, 64) at scale 1: x = (2.5 - 64) / 2 * 2 + 0.5 truncated.
 	banners := awaitBannerMarkers(t, c, 1)
 	if icon := banners[0]; int8(icon.X) != -61 || int8(icon.Y) != -61 {
 		t.Errorf("the banner marker is at (%d, %d), want (-61, -61)", int8(icon.X), int8(icon.Y))
@@ -440,10 +373,6 @@ func TestAFilledMapTogglesABannerMarker(t *testing.T) {
 	awaitBannerMarkers(t, c, 0)
 }
 
-// TestAnOldMapFileIsUpgradedOnLoad: map files from before 1.16 (numeric
-// dimension) and before 1.20.5 (Pos/Color/Name keys) load with their colours,
-// markers and dimension.
-// vanilla: DataFixTypes.SAVED_DATA_MAP_DATA
 func TestAnOldMapFileIsUpgradedOnLoad(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -479,8 +408,6 @@ func TestAnOldMapFileIsUpgradedOnLoad(t *testing.T) {
 		"Inventory":        nbt.List{Elem: nbt.TypeCompound, Items: items},
 		"SelectedItemSlot": nbt.Int(0),
 	})
-	// checkBanners drops the marker of a banner missing from a loaded chunk, so
-	// the banner stands in a chunk nobody has loaded, within a scale-4 map.
 	srv, connect := servertest.Start(t, cfg)
 	c := connect()
 	c.Login(name)
@@ -517,8 +444,6 @@ func TestAnOldMapFileIsUpgradedOnLoad(t *testing.T) {
 			t.Fatalf("map %d: update %v has %d colour bytes, want the file's", id, ok, len(u.Colours))
 		}
 	}
-	// Markers ride on a later update when the data was already sent; wait for
-	// map 1's banner.
 	var banners []servertest.MapIcon
 	for _, icon := range updates[1].Icons {
 		if icon.TypeID == 24 {
@@ -531,8 +456,6 @@ func TestAnOldMapFileIsUpgradedOnLoad(t *testing.T) {
 	if n, ok := banners[0].Name(); !ok || n != "Base" {
 		t.Errorf("banner name = %q, %v; want Base", n, ok)
 	}
-	// The holder is in the overworld: map 3 shows the player marker, the
-	// nether map 2 does not.
 	if playerMarkers(updates[3]) != 1 {
 		t.Errorf("map 3 has %d player markers, want 1", playerMarkers(updates[3]))
 	}

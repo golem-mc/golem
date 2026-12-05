@@ -9,17 +9,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// sculkLandingPhase is the phase of the sensor at (4, 64, 2).
 func sculkLandingPhase(t *testing.T, srv *server.Server) string {
 	t.Helper()
 	_, props := servertest.StatePropsOf(t, srv, 4, 64, 2)
 	return props["sculk_sensor_phase"]
 }
 
-// TestALooseBodyLandingActivatesASculkSensor: a body that falls six blocks
-// onto the ground three and a half blocks from a sensor posts hit_ground
-// (frequency 2); an item of wool dampens it.
-// vanilla: Entity.checkFallDamage, ItemEntity.dampensVibrations
 func TestALooseBodyLandingActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	bodies := []struct {
@@ -56,11 +51,6 @@ func TestALooseBodyLandingActivatesASculkSensor(t *testing.T) {
 	}
 }
 
-// TestAnArmorStandLandingMakesItsFallSound: a stand dropped six blocks says
-// entity.armor_stand.fall, while a 3.5-block drop (below floor threshold), a
-// landing on a hay bale (damageModifier 0.2), and a Silent stand stay quiet.
-// vanilla: LivingEntity.causeFallDamage, LivingEntity.calculateFallDamage,
-// ArmorStand.getFallSounds
 func TestAnArmorStandLandingMakesItsFallSound(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

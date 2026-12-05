@@ -10,10 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// TestEntityQueryPlayersByTypeAndUUID checks that a selector's type or UUID
-// reaches players only when it can match them, and that results keep join
-// order for players, then the marker.
-// vanilla: EntitySelector.findEntities
 func TestEntityQueryPlayersByTypeAndUUID(t *testing.T) {
 	t.Parallel()
 	srv, _, _, _ := servertest.StartExecuteWorldForTwo(t, "Alpha", "Bravo")
@@ -22,8 +18,6 @@ func TestEntityQueryPlayersByTypeAndUUID(t *testing.T) {
 	srv.RunLine("scoreboard objectives add n dummy")
 	srv.RunLine(`summon minecraft:marker 0.5 64 0.5 {UUID:[I;1,2,3,4]}`)
 	names := []struct{ label, who string }{{"A", "@a[name=Alpha,"}, {"B", "@a[name=Bravo,"}, {"M", "@e[type=marker,"}}
-	// ord is assigned by running one command per selector result: the counter
-	// is bumped and copied in the same execute-as pass via a chained run.
 	got := func(sel string) string {
 		srv.RunLine("scoreboard players set #n n 0")
 		srv.RunLine("scoreboard players reset * ord")
@@ -38,7 +32,6 @@ func TestEntityQueryPlayersByTypeAndUUID(t *testing.T) {
 		}
 		return strings.Join(out, "")
 	}
-	// Java's UUID.nameUUIDFromBytes: MD5 of the name alone, version 3.
 	sum := md5.Sum([]byte("OfflinePlayer:Alpha"))
 	sum[6] = sum[6]&0x0f | 0x30
 	sum[8] = sum[8]&0x3f | 0x80

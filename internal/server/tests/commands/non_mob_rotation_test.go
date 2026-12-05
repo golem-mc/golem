@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestNonMobBodiesKeepTeleportAndRotateAngles: /tp, /rotate and
-// `rotated as` read and write both angles of every body, whether or not its
-// packets carry them.
-// vanilla: Entity.teleportTo, Entity.forceSetRotation, Entity.getRotationVector
 func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Op", servertest.OpsListing(t, "Op"))
@@ -52,8 +48,6 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 	}
 }
 
-// TestRotateKeepsBodyMotion: /rotate turns a body without touching its motion.
-// vanilla: RotateCommand.rotate, Entity.forceSetRotation
 func TestRotateKeepsBodyMotion(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Op", servertest.OpsListing(t, "Op"))

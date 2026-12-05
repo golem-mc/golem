@@ -8,25 +8,16 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 )
 
-// TestGameruleCommandQueriesAndSets checks /gamerule: a bare rule name reads
-// the rule out, a value puts it there, the feedback carries the rule and the
-// value the vanilla server's own does, and an integer beyond a rule's range
-// is refused, the rule keeping the value it stood at.
 func TestGameruleCommandQueriesAndSets(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
-	// /gamerule is a gamemaster's command, so the runner is listed as an
-	// operator.
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
-	// The query carries the rule and the value it stands at.
 	c.ChatCommand("gamerule keep_inventory")
 	c.ExpectCommandFeedback("commands.gamerule.query", "keep_inventory", "false")
 
-	// The set puts the rule there and says so; the query after it reads the
-	// value the set left.
 	c.ChatCommand("gamerule keep_inventory true")
 	c.ExpectCommandFeedback("commands.gamerule.set", "keep_inventory", "true")
 	if got := srv.GameRule("keep_inventory"); !got {
@@ -35,15 +26,12 @@ func TestGameruleCommandQueriesAndSets(t *testing.T) {
 	c.ChatCommand("gamerule keep_inventory")
 	c.ExpectCommandFeedback("commands.gamerule.query", "keep_inventory", "true")
 
-	// The tree answers the minecraft:-prefixed spelling as itself.
 	c.ChatCommand("gamerule minecraft:keep_inventory false")
 	c.ExpectCommandFeedback("commands.gamerule.set", "keep_inventory", "false")
 	if got := srv.GameRule("keep_inventory"); got {
 		t.Error("keep_inventory after the prefixed set = true, want false")
 	}
 
-	// An integer rule is held to the range its table row carries: a value
-	// outside it is refused and the rule keeps the value it stood at.
 	c.ChatCommand("gamerule max_snow_accumulation_height 99")
 	c.ExpectCommandError(
 		servertest.CommandErrorMessageForTest("argument.integer.big", "8", "99"),
@@ -58,8 +46,6 @@ func TestGameruleCommandQueriesAndSets(t *testing.T) {
 		t.Errorf("random_tick_speed after a set of 0 = %d, want 0", got)
 	}
 
-	// A quoted value reads as the text inside the quotes, which the walk
-	// and the set both take, so the rule lands at the value it spells.
 	c.ChatCommand(`gamerule keep_inventory "true"`)
 	c.ExpectCommandFeedback("commands.gamerule.set", "keep_inventory", "true")
 	if got := srv.GameRule("keep_inventory"); !got {
@@ -71,9 +57,6 @@ func TestGameruleCommandQueriesAndSets(t *testing.T) {
 		t.Error(`keep_inventory after a set of 'false' = true, want false`)
 	}
 
-	// A boolean value spelled anything else is refused, the way the
-	// vanilla parser reads its word case-sensitively: no feedback, no
-	// change.
 	c.ChatCommand("gamerule keep_inventory True")
 	if got := srv.GameRule("keep_inventory"); got {
 		t.Error("keep_inventory after a set of True = true, want unchanged false")
@@ -82,9 +65,6 @@ func TestGameruleCommandQueriesAndSets(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestGameruleSurvivesRestart checks that the rules a world sets are written
-// to the game rule file and read back by the next server to open the world,
-// so a /gamerule outlives a restart.
 func TestGameruleSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -99,7 +79,6 @@ func TestGameruleSurvivesRestart(t *testing.T) {
 	c.ExpectCommandFeedback("commands.gamerule.set", "random_tick_speed", "7")
 	srv.Shutdown()
 
-	// A server of its own, as after a restart, pointed at the same world.
 	restarted := *cfg
 	restartedSrv, reconnect := servertest.Start(t, &restarted)
 	if got := restartedSrv.GameRule("keep_inventory"); !got {
@@ -111,9 +90,6 @@ func TestGameruleSurvivesRestart(t *testing.T) {
 	_ = reconnect
 }
 
-// TestGameruleResultIsTheRuleValue checks that /execute store result takes a
-// rule's value: the integer itself, 1 or 0 for a boolean.
-// vanilla: GameRules.registerInteger, GameRules.registerBoolean
 func TestGameruleResultIsTheRuleValue(t *testing.T) {
 	t.Parallel()
 	srv, c := joinOpForStore(t)

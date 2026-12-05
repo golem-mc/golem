@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// consumableWorld joins a survival operator named Eater at food level 10
-// with the stack given by /give @s.
 func consumableWorld(t *testing.T, stack string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -29,9 +27,6 @@ func hotbar(srv *server.Server) bool {
 	return !srv.InventorySlot("Eater", player.HotbarSlot).Empty()
 }
 
-// TestAStackWithConsumableAndFoodIsEaten: a stick given consumable and food
-// is eaten over the default 1.6 seconds and restores its own nutrition.
-// vanilla: Consumable.startConsuming, FoodProperties.onConsume
 func TestAStackWithConsumableAndFoodIsEaten(t *testing.T) {
 	t.Parallel()
 	srv, c := consumableWorld(t, "stick[consumable={},food={nutrition:4,saturation:2.4}]")
@@ -53,8 +48,6 @@ func TestAStackWithConsumableAndFoodIsEaten(t *testing.T) {
 	}
 }
 
-// TestConsumableAndFoodSurviveARejoin: both components are saved with the
-// stack and read back.
 func TestConsumableAndFoodSurviveARejoin(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -79,8 +72,6 @@ func TestConsumableAndFoodSurviveARejoin(t *testing.T) {
 	}
 }
 
-// rejoinedWith gives Eater the /give-n stack, has them leave and join again
-// so the stack goes through the player file, and holds the loop.
 func rejoinedWith(t *testing.T, stack string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()

@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// crystalPacket is the next packet with the given ID, the acknowledgements
-// and background traffic before it skipped.
 func crystalPacket(c *servertest.Client, id int32) []byte {
 	c.T.Helper()
 	var got []byte
@@ -27,8 +25,6 @@ func crystalPacket(c *servertest.Client, id int32) []byte {
 
 var endCrystalItemID = servertest.RegistryItemID("minecraft:end_crystal")
 
-// endCrystalPlayer logs a creative player in holding an end crystal, three
-// blocks south of the cell (3, 64, 3).
 func endCrystalPlayer(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Placer")
@@ -85,9 +81,6 @@ func TestEndCrystalGlowing(t *testing.T) {
 	checkFlags("data remove", record.Run("data remove entity "+target+" Glowing"), 0)
 }
 
-// TestAnEndCrystalStandsOnObsidian uses the item on obsidian and on bedrock:
-// the crystal appears centred over the block, with its bottom hidden.
-// vanilla: EndCrystalItem.useOn
 func TestAnEndCrystalStandsOnObsidian(t *testing.T) {
 	t.Parallel()
 	for _, base := range []string{"minecraft:obsidian", "minecraft:bedrock"} {
@@ -108,7 +101,6 @@ func TestAnEndCrystalStandsOnObsidian(t *testing.T) {
 			}
 			meta := protocol.NewReader(crystalPacket(c, protocol.IDPlayEntityMetadata))
 			meta.ReadVarInt()
-			// Only the field that differs from its default is sent.
 			if idx := meta.ReadU8(); idx != protocol.MetadataIndexEndCrystalShowBottom {
 				t.Fatalf("first metadata index = %d, want the show-bottom flag", idx)
 			}
@@ -126,9 +118,6 @@ func TestAnEndCrystalStandsOnObsidian(t *testing.T) {
 	}
 }
 
-// TestEndCrystalPlacementInAirVariants places from survival over each air
-// block and over glass: air, cave air and void air all count as empty.
-// vanilla: EndCrystalItem.useOn, LevelReader.isEmptyBlock
 func TestEndCrystalPlacementInAirVariants(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Placer")
@@ -161,8 +150,6 @@ func TestEndCrystalPlacementInAirVariants(t *testing.T) {
 	}
 }
 
-// TestAnEndCrystalNeedsObsidianAndRoom refuses stone, an occupied cell above
-// and a body in the way.
 func TestAnEndCrystalNeedsObsidianAndRoom(t *testing.T) {
 	t.Parallel()
 	srv, c := endCrystalPlayer(t)
@@ -181,7 +168,6 @@ func TestAnEndCrystalNeedsObsidianAndRoom(t *testing.T) {
 	}
 }
 
-// vanilla: EndCrystalItem.useOn
 func TestItemFrameBlocksEndCrystalPlacement(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -223,7 +209,6 @@ func TestItemFrameBlocksEndCrystalPlacement(t *testing.T) {
 				return
 			}
 
-			// Discard the frame without a dropped item inside the placement box.
 			c.ChatCommand("kill @e[type=" + tc.name + ",limit=1]")
 			servertest.AwaitRemovalsOfTicks(t, c, srv, 0, frame.EntityID)
 			c.PlaceBlockAtCursor(22, 80, 5, protocol.FaceNorth, 0.5, 0.5, 0)
@@ -239,9 +224,6 @@ func TestItemFrameBlocksEndCrystalPlacement(t *testing.T) {
 	}
 }
 
-// TestHittingAnEndCrystalExplodesIt removes the crystal and sets off a
-// power-6 blast at it.
-// vanilla: EndCrystal.hurtServer
 func TestHittingAnEndCrystalExplodesIt(t *testing.T) {
 	t.Parallel()
 	srv, c := endCrystalPlayer(t)
@@ -270,9 +252,6 @@ func TestHittingAnEndCrystalExplodesIt(t *testing.T) {
 	}
 }
 
-// TestABlockCannotBePlacedIntoAnEndCrystal refuses stone in the crystal's
-// cell, and an armor stand there.
-// vanilla: EndCrystal.canBeCollidedWith, BlockItem.canPlace
 func TestABlockCannotBePlacedIntoAnEndCrystal(t *testing.T) {
 	t.Parallel()
 	srv, c := endCrystalPlayer(t)
@@ -291,9 +270,6 @@ func TestABlockCannotBePlacedIntoAnEndCrystal(t *testing.T) {
 	}
 }
 
-// TestAnEndCrystalLightsFireOnlyInTheEnd ticks a crystal in the End and one
-// in the overworld: the End's fills its air cell with fire.
-// vanilla: EndCrystal.tick
 func TestAnEndCrystalLightsFireOnlyInTheEnd(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, servertest.BlockTestConfig())
@@ -313,9 +289,6 @@ func TestAnEndCrystalLightsFireOnlyInTheEnd(t *testing.T) {
 	}
 }
 
-// TestAPlacedEndCrystalUsesUpTheItemInSurvival keeps the stack in creative
-// and takes one in survival.
-// vanilla: EndCrystalItem.useOn
 func TestAPlacedEndCrystalUsesUpTheItemInSurvival(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Placer")

@@ -11,21 +11,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The experience tests: the orbs a kill or a broken ore leaves, the bar they
-// fill, the commands that move it, and what survives a death or a rejoin.
-// They drive a server through real connections the way the survival and mob
-// tests do, and they read the answer off the Set Experience packet, which is
-// what a vanilla client builds its bar from.
-
 var experienceNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
 	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
 	protocol.IDPlayEntityMetadata, protocol.IDPlayPickupItem, protocol.IDPlayPingResponse,
 	protocol.IDPlayRemoveEntities, protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect,
 	protocol.IDPlaySpawnEntity, protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
 
-// readExperience reads packets until a Set Experience arrives, answering
-// keep-alives and stepping over the background an orb or a command leaves
-// behind: the orbs' own packets, the movements, the chunks, the feedback.
 func readExperience(t *testing.T, c *servertest.Client) servertest.ExperienceReport {
 	t.Helper()
 	for gotID, data := range c.Packets(servertest.ExpectTimeout) {
@@ -59,9 +50,6 @@ var deathNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.
 	protocol.IDPlaySetHealth, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
 	protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
 
-// awaitDeath reads packets until the Combat Death packet the dying player's
-// own connection is sent, stepping over everything else a death, a taken orb
-// or the world around them puts on the wire first.
 func awaitDeath(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	for gotID := range c.Packets(servertest.ExpectTimeout) {
@@ -79,39 +67,20 @@ func awaitDeath(t *testing.T, c *servertest.Client) {
 	t.Fatal("no Combat Death packet arrived")
 }
 
-// TestAKillingACowEndsInOrbsAndExperience checks the whole path of a kill's
-// experience: the cow dies to the player's sword, the orb its death leaves is
-// worth the one to three Animal.getBaseExperienceReward rolls, the Take Item
-// Entity packet plays it flying to the killer who stood beside it, and the
-// Set Experience that follows says what the worth did to the bar.
 func TestAKillingACowEndsInOrbsAndExperience(t *testing.T) {
 	t.Parallel()
 	cfg, _ := servertest.ExperienceSetup(t)
 
 	srv, c, entityID := servertest.JoinAs(t, cfg, "Butcher")
 
-	// One blow is the cow's ten health: the fist's one, the netherite
-	// sword's seven and sharpness III's two. Between two blows the first's
-	// panic would run the cow out to the edge of the reach, and the orb
-	// dropped there creeps back over the ground for hundreds of ticks.
 	srv.GiveSlot("Butcher", player.HotbarSlot,
 		servertest.EnchantedStack(t, "minecraft:netherite_sword", "minecraft:sharpness", 3))
 
-	// The cow stands a block beside the player, so the orb its death leaves
-	// is inside the grown body the pickup sweeps with from the tick it
-	// first moves.
 	srv.SpawnMob("minecraft:cow", 1.5, 64, 0.5)
 	cow := c.ExpectMobSpawn(protocol.EntityTypeCow)
 	servertest.AwaitFullSwing(t, srv, "Butcher")
 	c.Attack(cow.EntityID)
 
-	// Two orbs of one may merge into one before the pickup, so the wait is
-	// for the bar to hold the orbs' whole worth rather than for a pickup per
-	// orb. The wait also wants a
-	// pickup recorded: the Set Experience of a take is written ahead of the
-	// Take Item Entity packet announcing it, so a single-orb award's bar
-	// matches its worth one packet ahead of the pickup, and a stop on the
-	// bar alone would come back before the pickup was read.
 	w := servertest.NewOrbWatcher(t, c)
 	w.ReadUntilTicks(srv, 200, func() bool {
 		if len(w.OrbIDs) == 0 || len(w.Exps) == 0 || len(w.Takes) == 0 {
@@ -121,13 +90,8 @@ func TestAKillingACowEndsInOrbsAndExperience(t *testing.T) {
 		for _, v := range w.OrbIDs {
 			worth += v
 		}
-		// The pickup's Take Item can trail the bar's update, so both are
-		// waited for.
 		return int(w.Exps[len(w.Exps)-1].Total) == worth && len(w.Takes) > 0
 	})
-	// The kill's experience arrives as the orbs the award splits it into:
-	// a roll of two is two orbs of one, the getExperienceValue ladder's
-	// own cut, and a roll of three is one orb of three.
 	value := 0
 	for _, v := range w.OrbValues() {
 		if v < 1 || v > 3 {
@@ -159,9 +123,6 @@ func TestAKillingACowEndsInOrbsAndExperience(t *testing.T) {
 	}
 }
 
-// TestAnOrbFollowsAPlayerWithinEightBlocks checks the follow: an orb
-// summoned five blocks from the player is pulled toward them, its movement
-// packets saying so, until it is close enough to be taken.
 func TestAnOrbFollowsAPlayerWithinEightBlocks(t *testing.T) {
 	t.Parallel()
 	cfg, setup := servertest.ExperienceSetup(t, "Caller")
@@ -170,8 +131,6 @@ func TestAnOrbFollowsAPlayerWithinEightBlocks(t *testing.T) {
 
 	c.ChatCommand("summon minecraft:experience_orb 5.5 64 0.5")
 
-	// The orb the summon stood up, by the spawn packet that put it in the
-	// world.
 	w := servertest.NewOrbWatcher(t, c)
 	w.ReadUntilTicks(srv, 60, func() bool { return len(w.OrbIDs) > 0 })
 	if len(w.OrbIDs) != 1 {
@@ -182,9 +141,6 @@ func TestAnOrbFollowsAPlayerWithinEightBlocks(t *testing.T) {
 		orbID = id
 	}
 
-	// The follow: the orb's movement packets, read until one carries it
-	// toward the player whose feet stand five blocks west of where it was
-	// summoned.
 	moved := c.ReadTicksSkipping(srv, 200, nil, func(id int32, data []byte) bool {
 		r := protocol.NewReader(data)
 		switch id {
@@ -200,33 +156,20 @@ func TestAnOrbFollowsAPlayerWithinEightBlocks(t *testing.T) {
 	}
 }
 
-// TestMiningDiamondOreDropsExperience checks the ore half of the sources: a
-// diamond ore broken for its drops by a survival pickaxe leaves the three to
-// seven of its DropExperienceBlock range behind as orbs, which the player who
-// broke it then walks over.
 func TestMiningDiamondOreDropsExperience(t *testing.T) {
 	t.Parallel()
 	cfg, _ := servertest.ExperienceSetup(t)
 
 	srv, c, _ := servertest.JoinAs(t, cfg, "Miner")
 
-	// An iron pickaxe, which is what a diamond ore holds out for.
 	pick, ok := registry.ItemID("minecraft:iron_pickaxe")
 	if !ok {
 		t.Fatal("the item registry has no iron pickaxe")
 	}
 	srv.GiveSlot("Miner", player.HotbarSlot, protocol.ItemStack{ItemID: pick, Count: 1})
 
-	// The miner steps up to the ore before breaking it: one block diagonal
-	// of it, the way a player stands at the block they mine. The distance
-	// matters — an orb whose pop left it resting on the floor of the hole
-	// the ore left is only lifted out by the follow when the player it
-	// pulls toward stands close, and only a risen orb is one a player can
-	// reach.
 	c.MoveToGround(1.5, 64, 1.5, true)
 
-	// The ore, two blocks east, standing in for the stone the flat world
-	// grew there.
 	ore, ok := registry.FindState("minecraft:diamond_ore", nil)
 	if !ok {
 		t.Fatal("the block registry has no diamond ore")
@@ -247,9 +190,6 @@ func TestMiningDiamondOreDropsExperience(t *testing.T) {
 	if len(values) == 0 {
 		t.Fatal("the broken ore left no orbs")
 	}
-	// The ore's range is what the orbs together are worth: the three to
-	// seven of its DropExperienceBlock, cut into the pieces of the ladder
-	// the award splits by - a roll of four is a three and a one.
 	total := 0
 	for _, v := range values {
 		total += v
@@ -261,28 +201,17 @@ func TestMiningDiamondOreDropsExperience(t *testing.T) {
 	if report.Total < 3 || report.Total > 7 {
 		t.Errorf("experience total = %d, want the ore's three to seven", report.Total)
 	}
-	// The level the total lands on: one only where the roll filled the
-	// seven a first level takes, never past it.
 	if want := report.Total / 7; report.Level != want {
 		t.Errorf("experience level = %d, want %d", report.Level, want)
 	}
 }
 
-// TestXpCommandsGiveVanillasNumbers checks the command half: an add of points
-// walks the bar through the levels the points are worth, an add of levels
-// adds them, a set puts one or the other outright, a query reads either back,
-// and each answers with the translation key vanilla's own ExperienceCommand
-// sends.
 func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 	t.Parallel()
 	cfg, setup := servertest.ExperienceSetup(t, "Charter")
 
 	_, c, _ := servertest.JoinAs(t, cfg, "Charter", setup)
 
-	// Thirty points on an empty bar: the crossings the walk takes grow the
-	// level's own need as they go, so thirty points land three levels up
-	// with three of the thirteen the fourth needs - Player.
-	// giveExperiencePoints' walk of the crossings, curve and all.
 	c.ChatCommand("xp add @s 30 points")
 	report := readExperience(t, c)
 	thirty := int64(30)
@@ -295,8 +224,6 @@ func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 		t.Errorf("after 30 points: progress = %g, want the three points left of the crossing", report.Progress)
 	}
 
-	// Two levels on top: the fifth, with the bar's fill and the total
-	// riding through untouched, the way giveExperienceLevels leaves them.
 	c.ChatCommand("xp add @s 2 levels")
 	report = readExperience(t, c)
 	twoLevels := int64(2)
@@ -307,7 +234,6 @@ func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 			report.Total, report.Level, report.Progress)
 	}
 
-	// A set of levels puts the level outright and nothing else.
 	c.ChatCommand("xp set @s 3 levels")
 	report = readExperience(t, c)
 	threeLevels := int64(3)
@@ -317,10 +243,6 @@ func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 		t.Errorf("after set 3 levels: total=%d level=%d, want 30 and 3", report.Total, report.Level)
 	}
 
-	// The queries read the two halves back: the level, and the points the
-	// progress into the level stands at - which is two, the float chain the
-	// crossings ran in landing a hair under the three the thirds sum to,
-	// the same hair vanilla's own float arithmetic lands on.
 	c.ChatCommand("xp query @s levels")
 	threeQueried := int64(3)
 	c.ExpectCommandFeedbackText("commands.experience.query.levels",
@@ -330,8 +252,6 @@ func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 	c.ExpectCommandFeedbackText("commands.experience.query.points",
 		servertest.PlayerDisplayComponent("Charter"), protocol.Text{Number: &twoQueried})
 
-	// A set of points puts the fill within the level, and one naming a
-	// whole level's need or more is refused with the vanilla error.
 	c.ChatCommand("xp set @s 5 points")
 	report = readExperience(t, c)
 	fivePoints := int64(5)
@@ -346,8 +266,6 @@ func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 	c.ChatCommand("xp set @s 13 points")
 	servertest.ExpectCommandError(t, c, "commands.experience.set.points.invalid")
 
-	// Level 477218605 wraps XpNeededForNextLevel to -9; with 1/7 progress
-	// retained from level 0, querying points floors the negative product to -2.
 	c.ChatCommand("xp set @s 0 levels")
 	readExperience(t, c)
 	zeroLevels := int64(0)
@@ -371,10 +289,6 @@ func TestXpCommandsGiveVanillasNumbers(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestXpAddZeroPointsSkipsExperienceUpdate checks that adding zero experience
-// points still reports command success without sending a Set Experience packet
-// or player score metadata update.
-// vanilla: ExperienceCommand.addExperience, ServerPlayer.giveExperiencePoints
 func TestXpAddZeroPointsSkipsExperienceUpdate(t *testing.T) {
 	t.Parallel()
 	cfg, setup := servertest.ExperienceSetup(t, "Charter")
@@ -413,10 +327,6 @@ func TestXpAddZeroPointsSkipsExperienceUpdate(t *testing.T) {
 	c.Disconnect()
 }
 
-// enterWorldReadingExperience runs the join sequence the way enterWorldAs
-// does, reading on the way the Set Experience packet the join carries — the
-// one the vanilla server sends between the held item and the recipes, which
-// is what the player's file was read into.
 func enterWorldReadingExperience(t *testing.T, c *servertest.Client, name string) servertest.ExperienceReport {
 	t.Helper()
 	var entityID int32
@@ -452,10 +362,6 @@ func enterWorldReadingExperience(t *testing.T, c *servertest.Client, name string
 	return servertest.ExperienceReport{}
 }
 
-// TestExperienceSurvivesARejoin checks the persistence: the levels a player
-// banked are the levels the join's own Set Experience packet tells their
-// client about when they come back, read from the file under vanilla's
-// XpLevel.
 func TestExperienceSurvivesARejoin(t *testing.T) {
 	t.Parallel()
 	cfg, setup := servertest.ExperienceSetup(t, "Returnee")
@@ -468,8 +374,6 @@ func TestExperienceSurvivesARejoin(t *testing.T) {
 	readExperience(t, c)
 	c.Disconnect()
 
-	// A whole new connection, the same player: the file the leaving wrote
-	// is the one the join reads.
 	srv.FlushSaves()
 	again := connect()
 	again.Login("Returnee")
@@ -482,10 +386,6 @@ func TestExperienceSurvivesARejoin(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestADeathDropsItsExperienceAndRespawnsWithoutIt checks both ends of a
-// death: the min(level*7, 100) of Player.getBaseExperienceReward left as orbs
-// where the body fell, a player standing there taking them, and the bar the
-// respawn sends coming back empty.
 func TestADeathDropsItsExperienceAndRespawnsWithoutIt(t *testing.T) {
 	t.Parallel()
 	cfg, setup := servertest.ExperienceSetup(t, "Taker", "Dier")
@@ -500,27 +400,16 @@ func TestADeathDropsItsExperienceAndRespawnsWithoutIt(t *testing.T) {
 	taker.Settle()
 	dier.Settle()
 
-	// Two levels on the one who is about to die, which is fourteen points
-	// of death drop - the seven a level the reward multiplies, cut into the
-	// two sevens the award splits it into. The set's own bar packet goes to
-	// the one it was set on.
 	taker.ChatCommand("xp set Dier 2 levels")
 	taker.Settle()
 	dier.Settle()
 
 	taker.ChatCommand("kill Dier")
 
-	// The taker stands a block east of where the body fell, so both orbs
-	// the death left are inside the sweep the pickup runs with, and the
-	// two-tick wait between them is the only thing spacing the takes.
 	w := servertest.NewOrbWatcher(t, taker)
 	w.ReadUntilTicks(srv, 240, func() bool {
 		return len(w.Takes) >= 2 && len(w.Exps) >= 2
 	})
-	// Two sevens, as two orbs - or, one award in forty, as one: the
-	// second seven's ExperienceOrb.tryMergeToExisting rolls nextInt(40)
-	// against the first orb's entity ID and, when they line up, counts
-	// itself into that orb instead, which is then taken twice.
 	values := w.OrbValues()
 	if len(values) != 1 && len(values) != 2 {
 		t.Fatalf("the death left %d orbs, want the two sevens the award split fourteen into", len(values))
@@ -534,15 +423,11 @@ func TestADeathDropsItsExperienceAndRespawnsWithoutIt(t *testing.T) {
 		t.Fatalf("the orbs were taken %d times, want both sevens", len(w.Takes))
 	}
 	report := w.LastExperience()
-	// Fourteen points from nothing: the first seven fills the level it
-	// takes and the second is seven-ninths of the wider one that follows,
-	// the curve the crossings walk.
 	if report.Total != 14 || report.Level != 1 || math.Abs(float64(report.Progress)-7.0/9.0) > 0.02 {
 		t.Errorf("after both orbs: total=%d level=%d progress=%g, want 14, 1 and seven-ninths",
 			report.Total, report.Level, report.Progress)
 	}
 
-	// The dead one respawns into a bar the death emptied.
 	awaitDeath(t, dier)
 	dier.Send(protocol.IDPlayClientCommandIn, func(b *protocol.Buffer) {
 		b.PutVarInt(protocol.ClientCommandPerformRespawn)
@@ -558,9 +443,6 @@ func TestADeathDropsItsExperienceAndRespawnsWithoutIt(t *testing.T) {
 	taker.Disconnect()
 }
 
-// TestHighLevelDeathOrbs checks Player.getBaseExperienceReward's signed 32-bit
-// overflow at level 500000000 (no orbs dropped) alongside an ordinary level-30
-// control capped at 100 points.
 func TestHighLevelDeathOrbs(t *testing.T) {
 	t.Parallel()
 	cfg, setup := servertest.ExperienceSetup(t, "Taker", "HighDier", "ControlDier")
@@ -623,8 +505,6 @@ var respawnNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertes
 	protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
 	protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
 
-// awaitRespawn reads packets until the Respawn packet the respawn sequence
-// opens with, stepping over everything else the dying minute put on the wire.
 func awaitRespawn(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	for gotID := range c.Packets(servertest.ExpectTimeout) {
@@ -642,20 +522,12 @@ func awaitRespawn(t *testing.T, c *servertest.Client) {
 	t.Fatal("no Respawn packet arrived")
 }
 
-// TestTwoOrbsNextToEachOtherMerge checks the merging: two orbs of one value
-// whose ids differ by the forty the merge rule asks for, lying within half a
-// block of each other, become one - the absorbed one's pickups joined into
-// the absorber's count and its body taken out of the world.
 func TestTwoOrbsNextToEachOtherMerge(t *testing.T) {
 	t.Parallel()
 	cfg, _ := servertest.ExperienceSetup(t)
 
 	srv, c, _ := servertest.JoinAs(t, cfg, "Watcher")
 
-	// The pair the rule asks for, with the thirty-nine orbs between their
-	// ids standing far off where no merge of theirs can interfere: the rule
-	// is ids forty apart, and the ids run in spawn order. The watcher reads
-	// from before the first spawn, so its record of the orbs is complete.
 	w := servertest.NewOrbWatcher(t, c)
 	first := srv.SpawnOrb(8, 64, 8, 1)
 	for range 39 {
@@ -663,9 +535,6 @@ func TestTwoOrbsNextToEachOtherMerge(t *testing.T) {
 	}
 	second := srv.SpawnOrb(8.2, 64, 8, 1)
 
-	// One of the pair is gone within the scan's rhythm: the twentieth tick
-	// of whichever orb scans first, or a second later if its first scan ran
-	// before its neighbour existed.
 	removed := int32(0)
 	w.ReadUntilTicks(srv, 120, func() bool { return len(w.Removed) > 0 })
 	for _, id := range w.Removed {
@@ -678,9 +547,6 @@ func TestTwoOrbsNextToEachOtherMerge(t *testing.T) {
 		t.Fatal("neither of the pair was merged away within the scan's rhythm")
 	}
 
-	// The survivor still lies where the pair was, worth what it was worth,
-	// and a player standing near it takes the whole of the merged count:
-	// two pickups, two ticks apart, of the one orb that is left.
 	c.MoveTo(8.5, 64, 8.5, 0, 0)
 	w.ReadUntilTicks(srv, 240, func() bool {
 		return len(w.Takes) >= 2 && len(w.Exps) >= 2

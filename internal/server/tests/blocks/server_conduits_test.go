@@ -15,19 +15,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The conduit, black-box: the cage a conduit stands in — the water of the
-// 3×3×3 about it and the frame cells of the 5×5×5 cage about that — what
-// the sixteen-cell ring of the conduit's own level does for a swimmer
-// within the reach of its frame, and the attack a complete forty-two-cell
-// cage keeps up. Every test drives the ticks by hand with the world's age
-// under its own control, so the conduit's forty-tick rhythm is measured
-// rather than estimated: the age is set to a multiple of forty first, so
-// the refresh lands on the fortieth tick after it.
-
-// conduitRing is the sixteen frame cells of the conduit's own level, the
-// 5×5 ring about the 3×3 its water fills: the smallest frame that
-// activates a conduit.
-// vanilla: ConduitBlockEntity.updateShape
 var conduitRing = [][3]int32{
 	{-2, 0, -2}, {-2, 0, -1}, {-2, 0, 0}, {-2, 0, 1}, {-2, 0, 2},
 	{2, 0, -2}, {2, 0, -1}, {2, 0, 0}, {2, 0, 1}, {2, 0, 2},
@@ -35,11 +22,6 @@ var conduitRing = [][3]int32{
 	{-1, 0, 2}, {0, 0, 2}, {1, 0, 2},
 }
 
-// conduitFullCage is the frame a complete cage is built of, the 42 cells of
-// the 5×5×5 shell the vanilla scan walks — the ring of the conduit's own
-// level among them — listed literally so the test does not re-derive the
-// scan it checks.
-// vanilla: ConduitBlockEntity.updateShape
 var conduitFullCage = [][3]int32{
 	{-2, -2, 0}, {-2, -1, 0}, {-2, 0, -2}, {-2, 0, -1}, {-2, 0, 0}, {-2, 0, 1},
 	{-2, 0, 2}, {-2, 1, 0}, {-2, 2, 0},
@@ -52,10 +34,6 @@ var conduitFullCage = [][3]int32{
 	{2, 0, 2}, {2, 1, 0}, {2, 2, 0},
 }
 
-// buildConduitCage fills the water of the 3×3×3 about x, y, z — the
-// conduit's own waterlogging supplies the middle — and the frame cells
-// named, so the conduit planted there is the frame the scan reads. In a
-// named dimension the blocks land there.
 func buildConduitCage(t *testing.T, srv *server.Server, dimension string, x, y, z int32, frame [][3]int32) {
 	t.Helper()
 	setBlock := func(x, y, z int32, state uint16) {
@@ -69,15 +47,11 @@ func buildConduitCage(t *testing.T, srv *server.Server, dimension string, x, y, 
 			ok = srv.SetBlockInDimension(dimension, x, y, z, state)
 			at = srv.BlockInDimension(dimension, x, y, z)
 		}
-		// A write to a cell that already holds it is not a failure; an
-		// unloaded chunk, whose read comes back air, is.
 		if !ok && at != state {
 			t.Fatal("the cage's chunk was not loaded")
 		}
 	}
 	water, prismarine := servertest.BlockState(t, "minecraft:water"), servertest.BlockState(t, "minecraft:prismarine")
-	// The 3×3×3 fills with water whole, the middle included: the conduit
-	// planted there replaces that water, which is what waterlogs it.
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dy := int32(-1); dy <= 1; dy++ {
 			for dz := int32(-1); dz <= 1; dz++ {
@@ -90,9 +64,6 @@ func buildConduitCage(t *testing.T, srv *server.Server, dimension string, x, y, 
 	}
 }
 
-// placeConduit hands the client a conduit and plants it into the water at
-// x, y, z, which waterlogs it, the way a player sets one into the sea. It
-// then checks the cell and the block entity the world keeps about it.
 func placeConduit(t *testing.T, c *servertest.Client, srv *server.Server, dimension string, x, y, z int32) {
 	t.Helper()
 	c.SetCreativeSlot(player.HotbarSlot, servertest.ItemStack(t, "minecraft:conduit", 1))
@@ -117,12 +88,6 @@ func placeConduit(t *testing.T, c *servertest.Client, srv *server.Server, dimens
 	}
 }
 
-// driveConduitTicks stops the loop and returns the stepper that runs its
-// ticks by hand: the world's age one tick forward first, then the
-// block-entity pass, the survival pass and the mobs', the age ahead of
-// the rest the order the main loop keeps. The conduit refreshes only on
-// the age's forty-tick stride, so the age's phase decides which driven
-// tick a refresh is.
 func driveConduitTicks(t *testing.T, srv *server.Server) func(int) {
 	t.Helper()
 	srv.StopTick()
@@ -138,16 +103,12 @@ func driveConduitTicks(t *testing.T, srv *server.Server) func(int) {
 	}
 }
 
-// phaseConduitAge sets the world's age to a multiple of forty, so the next
-// refresh of the stride is the fortieth tick the stepper drives.
-// vanilla: ConduitBlockEntity.serverTick, the gameTime % 40 gate
 func phaseConduitAge(t *testing.T, srv *server.Server) {
 	t.Helper()
 	age, _ := srv.Time()
 	srv.SetWorldAge(age - age%40)
 }
 
-// conduitTell is what the wire said around one conduit refresh.
 type conduitTell struct {
 	state, strikes        int                    // the state-change and attack sounds heard
 	ambient, shortAmbient int                    // the 80-tick pulse and its short partner
@@ -158,8 +119,6 @@ type conduitTell struct {
 	targets               []uuid.UUID            // the Target the block entity data named
 }
 
-// conduitTellRecorder reads one client's packets into one tell, sifted by
-// the sounds and the victim it is about.
 type conduitTellRecorder struct {
 	t                               *testing.T
 	tell                            *conduitTell
@@ -235,8 +194,6 @@ func (r conduitTellRecorder) record(id int32, data []byte) {
 		if reader.ReadVarInt() != r.victim {
 			return
 		}
-		// The hurt tells one health alone; other packets about the body -
-		// its pose, its flags - are stepped over whole.
 		if index := reader.ReadU8(); index == protocol.MetadataIndexLivingHealth &&
 			reader.ReadVarInt() == protocol.MetadataFloat {
 			r.tell.healths = append(r.tell.healths, reader.ReadF32())
@@ -244,8 +201,6 @@ func (r conduitTellRecorder) record(id int32, data []byte) {
 	}
 }
 
-// collectConduitTells drains everything the clients have to hear into one
-// tell each, so the phases between the conduit's refreshes read as wholes.
 func collectConduitTells(t *testing.T, clients []*servertest.Client, stateSound, attackSound, victim int32) []*conduitTell {
 	t.Helper()
 	tells := make([]*conduitTell, len(clients))
@@ -258,8 +213,6 @@ func collectConduitTells(t *testing.T, clients []*servertest.Client, stateSound,
 	return tells
 }
 
-// conduitTarget reads the UUID the conduit's block entity at x, y, z names
-// as its target, or uuid.Nil while the hunt rests.
 func conduitTarget(t *testing.T, srv *server.Server, x, y, z int32) uuid.UUID {
 	t.Helper()
 	tag, ok := srv.BlockEntityTagAt(x, y, z)
@@ -273,7 +226,6 @@ func conduitTarget(t *testing.T, srv *server.Server, x, y, z int32) uuid.UUID {
 	return intArrayUUID(ids)
 }
 
-// intArrayUUID decodes the UUID four big-endian ints name.
 func intArrayUUID(ids nbt.IntArray) uuid.UUID {
 	var id uuid.UUID
 	for i, v := range ids[:4] {
@@ -282,15 +234,6 @@ func intArrayUUID(ids nbt.IntArray) uuid.UUID {
 	return id
 }
 
-// TestAConduitsRingInWaterPowersTheNearbySwimmer checks the conduit's
-// activation end to end: the frame — the sixteen-cell ring of its own
-// level — the water the 3×3×3 about it holds, and on the refresh's
-// fortieth tick the activation sound with Conduit Power for a swimmer
-// within the ring's reach, ambient and blended in. A dry body the same
-// distance away gets nothing, and the effect wears out on its own once the
-// frame falls a cell short: the deactivation sound alone, no refresh and
-// no removal.
-// vanilla: ConduitBlockEntity.serverTick, applyEffects
 func TestAConduitsRingInWaterPowersTheNearbySwimmer(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -303,9 +246,6 @@ func TestAConduitsRingInWaterPowersTheNearbySwimmer(t *testing.T) {
 	actor := connect()
 	actor.JoinAs("Actor")
 
-	// The cage at the plaza's edge, and beside it the column of water a
-	// swimmer fits in; the actor walks up to reach the conduit's middle
-	// and back out to stay a dry control.
 	const cx, cy, cz = 5, 64, 0
 	buildConduitCage(t, srv, "", cx, cy, cz, conduitRing)
 	water := servertest.BlockState(t, "minecraft:water")
@@ -318,8 +258,6 @@ func TestAConduitsRingInWaterPowersTheNearbySwimmer(t *testing.T) {
 	swimmer.MoveToGround(10.5, 64, -0.5, true)
 	swimmer.Settle()
 
-	// Thirty-nine driven ticks: the conduit has said nothing, the refresh
-	// being what the fortieth is.
 	phaseConduitAge(t, srv)
 	var before conduitTell
 	for range 39 {
@@ -332,8 +270,6 @@ func TestAConduitsRingInWaterPowersTheNearbySwimmer(t *testing.T) {
 		t.Fatalf("the conduit spoke before the refresh tick: %+v", before)
 	}
 
-	// The fortieth: the coming-on sound the whole plaza hears, and the
-	// effect on the swimmer alone.
 	tick(1)
 	tells := collectConduitTells(t, []*servertest.Client{swimmer, actor}, activate, 0, 0)
 	for i, tell := range tells {
@@ -351,10 +287,6 @@ func TestAConduitsRingInWaterPowersTheNearbySwimmer(t *testing.T) {
 	if len(tells[0].effects) != 1 {
 		t.Fatalf("the swimmer was sent %d effects, want one", len(tells[0].effects))
 	}
-	// Conduit Power thirteen seconds long, of the first level, ambient with
-	// its particles and icon, blended in as a new effect: the duration is
-	// the 260 ticks vanilla hands out, which outreaches the forty between
-	// its refreshes.
 	got := tells[0].effects[0]
 	want := servertest.MobEffect{
 		Entity:    swimmerID,
@@ -367,9 +299,6 @@ func TestAConduitsRingInWaterPowersTheNearbySwimmer(t *testing.T) {
 		t.Errorf("the swimmer's effect = %+v, want %+v", got, want)
 	}
 
-	// Forty ticks and a frame block fewer: the conduit goes dark on its
-	// next refresh — the deactivation sound alone, the swimmer's effect
-	// neither refreshed nor taken off.
 	srv.SetBlock(cx-2, cy, cz, 0)
 	tick(40)
 	tells = collectConduitTells(t, []*servertest.Client{swimmer, actor}, deactivate, 0, 0)
@@ -381,10 +310,7 @@ func TestAConduitsRingInWaterPowersTheNearbySwimmer(t *testing.T) {
 	}
 }
 
-// TestConduitUsesLoadedFrameTag checks the first refresh with a replacement frame tag.
-// vanilla: ConduitBlockEntity.updateShape
 func TestConduitUsesLoadedFrameTag(t *testing.T) {
-	// The active tag tables are process-wide.
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
@@ -430,9 +356,6 @@ func TestConduitUsesLoadedFrameTag(t *testing.T) {
 	}
 }
 
-// TestAConduitSkipsASpectatorInReach checks that a spectator swimming in
-// the same water as a survival player gets no Conduit Power.
-// vanilla: ConduitBlockEntity.applyEffects, EntitySelector.NO_SPECTATORS
 func TestAConduitSkipsASpectatorInReach(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Ghost"))
@@ -474,8 +397,6 @@ func TestAConduitSkipsASpectatorInReach(t *testing.T) {
 	}
 }
 
-// buildConduitPool builds a two by two, two deep pool walled in stone above
-// the ground, so nothing held in it swims out of the beam's reach.
 func buildConduitPool(t *testing.T, srv *server.Server) {
 	t.Helper()
 	stone, water := servertest.BlockState(t, "minecraft:stone"), servertest.BlockState(t, "minecraft:water")
@@ -498,13 +419,6 @@ func buildConduitPool(t *testing.T, srv *server.Server) {
 	}
 }
 
-// TestACompleteConduitCageStrikesTheWaterborneZombie checks the attack a
-// complete cage keeps up: against a zombie held in a pool within the
-// beam's eight blocks the conduit picks its target on the refresh tick,
-// strikes it with magic every forty ticks after, and lets it go the moment
-// the frame falls a cell short — the target cleared and the clients told,
-// no strike to follow.
-// vanilla: ConduitBlockEntity.updateAndAttackTarget
 func TestACompleteConduitCageStrikesTheWaterborneZombie(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -524,8 +438,6 @@ func TestACompleteConduitCageStrikesTheWaterborneZombie(t *testing.T) {
 	buildConduitCage(t, srv, "", cx, cy, cz, cage)
 
 	buildConduitPool(t, srv)
-	// One zombie in the pool; its own pass makes its water contact current
-	// before the hunt reads it.
 	zombie := srv.SpawnMob("minecraft:zombie", 10.5, 63, 4.5)
 	if zombie == 0 {
 		t.Fatal("the zombie never spawned")
@@ -535,14 +447,11 @@ func TestACompleteConduitCageStrikesTheWaterborneZombie(t *testing.T) {
 		t.Fatal("the zombie walks under no UUID")
 	}
 
-	// The conduit into the cage's middle, the actor back out of the
-	// plaza's way afterwards.
 	c.MoveToGround(cx+0.5, 64, cz+3.5, true)
 	placeConduit(t, c, srv, "", cx, cy, cz)
 	c.MoveToGround(0.5, 64, 0.5, true)
 	c.Settle()
 
-	// Thirty-nine driven ticks: the hunt has not begun.
 	phaseConduitAge(t, srv)
 	var before conduitTell
 	for range 39 {
@@ -554,10 +463,6 @@ func TestACompleteConduitCageStrikesTheWaterborneZombie(t *testing.T) {
 		t.Fatalf("the conduit spoke before the refresh tick: %+v", before)
 	}
 
-	// The fortieth tick: the target picked and the beam struck — four of
-	// magic, which vanilla's bypasses-armor list lets walk straight through
-	// the zombie's own two points — and the beam's target named to the
-	// clients through the conduit's block entity.
 	tick(1)
 	tells := collectConduitTells(t, []*servertest.Client{c}, activate, attack, zombie)
 	tell := tells[0]
@@ -583,8 +488,6 @@ func TestACompleteConduitCageStrikesTheWaterborneZombie(t *testing.T) {
 		t.Errorf("the conduit's block entity Target = %v, want the zombie's %v", target, zombieUUID)
 	}
 
-	// Forty more: the strike again, the target kept — no new block entity
-	// update, for the beam still names this zombie.
 	tick(40)
 	tells = collectConduitTells(t, []*servertest.Client{c}, activate, attack, zombie)
 	if tell = tells[0]; tell.strikes != 1 || len(tell.damage) != 1 || len(tell.healths) != 1 || tell.healths[0] != 12 {
@@ -595,8 +498,6 @@ func TestACompleteConduitCageStrikesTheWaterborneZombie(t *testing.T) {
 		t.Errorf("the kept target was told again: %d block entity updates, want 0", tell.datas)
 	}
 
-	// A frame block fewer and forty ticks on: the hunt is over — no
-	// strike lands and one more block entity update names nobody.
 	srv.SetBlock(cx-2, cy, cz, 0)
 	tick(40)
 	tells = collectConduitTells(t, []*servertest.Client{c}, activate, attack, zombie)
@@ -611,9 +512,6 @@ func TestACompleteConduitCageStrikesTheWaterborneZombie(t *testing.T) {
 	}
 }
 
-// walledPool fills a two-by-two, two-deep water pool at x, z and walls it in
-// stone above the ground, so a mob put in it stays a waterborne body where it
-// was spawned.
 func walledPool(t *testing.T, srv *server.Server, x, z int32) {
 	t.Helper()
 	stone, water := servertest.BlockState(t, "minecraft:stone"), servertest.BlockState(t, "minecraft:water")

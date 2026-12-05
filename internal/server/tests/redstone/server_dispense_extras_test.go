@@ -28,7 +28,6 @@ func TestADispenserStandsItsArmorStand(t *testing.T) {
 			srv, w := servertest.Dispensing(t)
 			off := protocol.FaceOffset[tc.face]
 			x, y, z := int32(4)+off[0], int32(64)+off[1], off[2]
-			// Even an occupied target must spawn the stand.
 			srv.SetBlock(x, y, z, registry.MustState("minecraft:stone", nil))
 			stack := servertest.ItemStack(t, "minecraft:armor_stand", 2)
 			stack.CustomName = &protocol.Text{Text: "Display"}

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// vanilla: BaseSpawner.load, BaseSpawner.save, SpawnData.CODEC
 func TestSpawnerLoadsDefaultPotentials(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -63,11 +62,9 @@ func TestSpawnerLoadsDefaultPotentials(t *testing.T) {
 	}
 }
 
-// vanilla: MonsterRoomFeature.place, BaseSpawner.setEntityId, BaseSpawner.save
 func TestGeneratedDungeonSpawnerSavesEmptyPotentials(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
-	// Seed 0's chunk (3,-1) holds a dungeon whose spawner is at 59 -12 -13.
 	cfg.LevelName = (servertest.RegionFixture{
 		Seed: 0, GenerateStructures: true,
 		Min: world.ChunkPos{X: 3, Z: -1}, Max: world.ChunkPos{X: 3, Z: -1},

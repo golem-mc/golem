@@ -1,8 +1,5 @@
 package redstone
 
-// Sculk-sensor vibration sources other than the player: priming, teleports,
-// lightning and bursts. vanilla: GameEvent, VibrationSystem
-
 import (
 	"slices"
 	"sync"
@@ -17,7 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// eventLog records the game events posted from now on.
 type eventLog struct {
 	mu   sync.Mutex
 	seen map[string][][3]float64
@@ -44,9 +40,6 @@ func giveFlint(t *testing.T, srv *server.Server) {
 	srv.GiveSlot("Actor", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:flint_and_steel"), Count: 1})
 }
 
-// TestFlintAndSteelOnTNTPostsPrimeFuse: lighting a TNT block posts prime_fuse
-// at its centre.
-// vanilla: TntBlock.prime
 func TestFlintAndSteelOnTNTPostsPrimeFuse(t *testing.T) {
 	t.Parallel()
 	srv, c := survivalScene(t)
@@ -62,9 +55,6 @@ func TestFlintAndSteelOnTNTPostsPrimeFuse(t *testing.T) {
 	}
 }
 
-// TestALightningBoltPostsLightningStrike: a summoned bolt posts the event at
-// itself.
-// vanilla: LightningBolt.tick
 func TestALightningBoltPostsLightningStrike(t *testing.T) {
 	t.Parallel()
 	srv, c := survivalScene(t)
@@ -80,9 +70,6 @@ func TestALightningBoltPostsLightningStrike(t *testing.T) {
 	}
 }
 
-// TestAChorusFruitPostsTeleportAtTheStart: eating the fruit posts teleport at
-// the place left.
-// vanilla: TeleportRandomlyConsumeEffect.apply
 func TestAChorusFruitPostsTeleportAtTheStart(t *testing.T) {
 	t.Parallel()
 	srv, c := survivalScene(t)
@@ -99,7 +86,6 @@ func TestAChorusFruitPostsTeleportAtTheStart(t *testing.T) {
 	}
 }
 
-// vanilla: Entity.startRiding, Entity.removeVehicle
 func TestBoatBoardingAndSneakingOutPostVibrations(t *testing.T) {
 	t.Parallel()
 	srv, c := survivalScene(t)
@@ -162,8 +148,6 @@ func TestMountVibrationsIdentifyTheirPassenger(t *testing.T) {
 
 const saddledCamel = `{LastPoseTick:0L,equipment:{saddle:{id:"minecraft:saddle",count:1}}}`
 
-// camelScene joins a rider beside a camel summoned with nbt; the loop is
-// stopped and the mobs have ticked once.
 func camelScene(t *testing.T, nbt string) (*server.Server, *servertest.Client, int32) {
 	t.Helper()
 	s, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Rider"))
@@ -183,9 +167,6 @@ func camelScene(t *testing.T, nbt string) (*server.Server, *servertest.Client, i
 	return s, rider, camel.EntityID
 }
 
-// TestACamelDashPostsEntityAction: a rider's jump command makes the camel
-// dash, which is heard.
-// vanilla: Camel.handleStartJump
 func TestACamelDashPostsEntityAction(t *testing.T) {
 	t.Parallel()
 	srv, rider, id := camelScene(t, saddledCamel)
@@ -206,7 +187,6 @@ func TestACamelDashPostsEntityAction(t *testing.T) {
 
 const entityPlace = "minecraft:entity_place"
 
-// hostileScene joins a player at the origin on Hard difficulty at night.
 func hostileScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.HostileTestConfig())
@@ -217,8 +197,6 @@ func hostileScene(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestAHensEggPostsEntityPlace: a laid egg is a placement at the hen.
-// vanilla: Chicken.aiStep
 func TestAHensEggPostsEntityPlace(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
@@ -235,8 +213,6 @@ func TestAHensEggPostsEntityPlace(t *testing.T) {
 	}
 }
 
-// TestEvokerFangsPostEntityPlace: each fang is a placement.
-// vanilla: Evoker.EvokerAttackSpellGoal.createSpellEntity
 func TestEvokerFangsPostEntityPlace(t *testing.T) {
 	t.Parallel()
 	srv, c := hostileScene(t)

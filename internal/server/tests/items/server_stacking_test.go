@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// blockProps names the block at a position and reads its properties.
 func blockProps(t *testing.T, srv *server.Server, x, y, z int32) (string, map[string]string) {
 	t.Helper()
 	name, raw, ok := registry.BlockStateName(srv.BlockAt(x, y, z))
@@ -19,8 +18,6 @@ func blockProps(t *testing.T, srv *server.Server, x, y, z int32) (string, map[st
 	return name, registry.ParseStateProps(raw)
 }
 
-// stackingClient joins a player standing beside (5, 64, 5), the cell the
-// stacking tests build in.
 func stackingClient(t *testing.T, survival bool, name string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -33,9 +30,6 @@ func stackingClient(t *testing.T, survival bool, name string) (*server.Server, *
 	return srv, c
 }
 
-// TestTwoSlabsMakeADoubleSlab checks SlabBlock.canBeReplaced: a slab clicked
-// on the top of a bottom slab of its kind fills it to a double slab, one
-// clicked on the side goes beside it, and another kind does not merge.
 func TestTwoSlabsMakeADoubleSlab(t *testing.T) {
 	t.Parallel()
 	srv, c := stackingClient(t, false, "Mason")
@@ -47,7 +41,6 @@ func TestTwoSlabsMakeADoubleSlab(t *testing.T) {
 		t.Fatalf("first slab is %s %v, want a bottom oak slab", name, props)
 	}
 
-	// The side of a bottom slab: the slab goes in the cell beside it.
 	c.PlaceBlockAt(5, 64, 5, protocol.FaceNorth, 0.25)
 	c.ExpectBlockAck()
 	if _, props := blockProps(t, srv, 5, 64, 5); props["type"] != "bottom" {
@@ -57,7 +50,6 @@ func TestTwoSlabsMakeADoubleSlab(t *testing.T) {
 		t.Errorf("the side click placed %s %v beside, want a bottom oak slab", name, props)
 	}
 
-	// Another kind on the top half stays out of the oak slab.
 	servertest.HoldItem(t, c, "minecraft:stone_slab")
 	c.PlaceBlockAt(5, 64, 4, protocol.FaceTop, 0.5)
 	c.ExpectBlockAck()
@@ -65,7 +57,6 @@ func TestTwoSlabsMakeADoubleSlab(t *testing.T) {
 		t.Errorf("a stone slab on an oak slab made it %s %v, want it left a bottom oak slab", name, props)
 	}
 
-	// The top of the bottom slab: the two make a double slab.
 	servertest.HoldItem(t, c, "minecraft:oak_slab")
 	c.PlaceBlockAt(5, 64, 5, protocol.FaceTop, 0.5)
 	c.ExpectBlockAck()

@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestACakeIsEatenSliceBySlice: a bite feeds two and takes a slice, and a
-// candle goes only on an untouched cake. vanilla: CakeBlock
 func TestACakeIsEatenSliceBySlice(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:stick")
@@ -31,7 +29,6 @@ func TestACakeIsEatenSliceBySlice(t *testing.T) {
 		t.Errorf("candles left = %d, want 1", got.Count)
 	}
 
-	// A bite of a candle cake is a bite of a fresh cake, and the candle drops.
 	srv.GiveSlot("Actor", player.HotbarSlot, protocol.ItemStack{})
 	actor.UseBlock(3, 64, 0)
 	actor.Settle()
@@ -51,7 +48,6 @@ func TestACakeIsEatenSliceBySlice(t *testing.T) {
 		t.Errorf("the bite dropped %d candles, want 1", candles)
 	}
 
-	// No candle on a cut cake: the click is a bite instead.
 	srv.GiveSlot("Actor", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.ItemIDOrDie(t, "minecraft:red_candle"), Count: 1})
 	actor.UseBlock(3, 64, 0)
 	actor.Settle()
@@ -101,9 +97,6 @@ func TestACauldronOrPotTakesAndGivesBack(t *testing.T) {
 	}
 }
 
-// TestAComposterFillsAndGivesBoneMeal: a sure compostable raises the level,
-// level 7 turns ready after 20 ticks, and a hand takes the bone meal out.
-// vanilla: ComposterBlock
 func TestAComposterFillsAndGivesBoneMeal(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:pumpkin_pie")
@@ -135,8 +128,6 @@ func TestAComposterFillsAndGivesBoneMeal(t *testing.T) {
 			continue
 		}
 		meal += int(it.Count)
-		// Born on the rim: the feet y+1.01 vanilla's spawn takes, the
-		// centre an item's half box above.
 		if want := float64(64) + 1.01 + entity.ItemHalfSize; it.Y != want {
 			t.Errorf("the bone meal's centre = %g, want %g", it.Y, want)
 		}
@@ -146,8 +137,6 @@ func TestAComposterFillsAndGivesBoneMeal(t *testing.T) {
 	}
 }
 
-// cauldronUse puts the stack in the actor's hand and uses it on a cauldron
-// of the given state, answering the cauldron's state afterwards.
 func cauldronUse(t *testing.T, srv *server.Server, actor *servertest.Client, cauldron uint16, held protocol.ItemStack) uint16 {
 	t.Helper()
 	srv.SetBlock(3, 64, 0, cauldron)
@@ -157,7 +146,6 @@ func cauldronUse(t *testing.T, srv *server.Server, actor *servertest.Client, cau
 	return srv.BlockAt(3, 64, 0)
 }
 
-// TestBottlesFillAndEmptyACauldron. vanilla: CauldronInteractions.bootStrap
 func TestBottlesFillAndEmptyACauldron(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:glass_bottle")
@@ -194,7 +182,6 @@ func TestBottlesFillAndEmptyACauldron(t *testing.T) {
 	}
 }
 
-// TestCauldronWashesDyedArmour. vanilla: CauldronInteractions.dyedItemIteration
 func TestCauldronWashesDyedArmour(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:leather_helmet")
@@ -211,16 +198,11 @@ func TestCauldronWashesDyedArmour(t *testing.T) {
 		t.Errorf("the hand after washing = %+v, want the helmet without its dye", got)
 	}
 
-	// Undyed armour is left for the bare hand: nothing is washed.
 	if got := cauldronUse(t, srv, actor, water("3"), servertest.ItemStack(t, "minecraft:leather_helmet", 1)); got != water("3") {
 		t.Errorf("the cauldron after an undyed helmet = %d, want it unchanged", got)
 	}
 }
 
-// TestAUsedBlockThrowsWhatDoesNotFit: a survival player's leftover from a
-// use is thrown from the thrower's own x and z three tenths of a block
-// under the eyes, with a throw's wait before pickup, not laid at the feet.
-// vanilla: FlowerPotBlock.use, LivingEntity.createItemStackToDrop
 func TestAUsedBlockThrowsWhatDoesNotFit(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:stick")
@@ -251,16 +233,10 @@ func TestAUsedBlockThrowsWhatDoesNotFit(t *testing.T) {
 	}
 }
 
-// TestAnAdventureHandStillUsesTheBlocks: an adventure hand's right-click on
-// a block still answers - the douse, the bite, the chest - while the item's
-// own answers below them stay refused, the echoes telling the client so.
-// vanilla: ItemStack.useOn, ServerPlayerGameMode.useItemOn
 func TestAnAdventureHandStillUsesTheBlocks(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.AdventureScene(t)
 
-	// The placement stays refused: the echoes answer and the ground keeps
-	// its shape.
 	srv.GiveSlot("Actor", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.ItemIDOrDie(t, "minecraft:stone"), Count: 1})
 	actor.PlaceBlock(2, 63, 0, protocol.FaceTop)
 	actor.ExpectUseEchoes(2, 63, 0, protocol.FaceTop)
@@ -268,7 +244,6 @@ func TestAnAdventureHandStillUsesTheBlocks(t *testing.T) {
 		t.Errorf("the adventure placement left %d at (2,64,0), want air", got)
 	}
 
-	// The bite: a cake feeds the hungry hand that holds nothing.
 	srv.SetBlock(2, 64, 0, registry.BlockStates["minecraft:cake"])
 	srv.SetFood("Actor", 10)
 	actor.UseBlock(2, 64, 0)
@@ -277,8 +252,6 @@ func TestAnAdventureHandStillUsesTheBlocks(t *testing.T) {
 		t.Errorf("the cake after a bite = %d, want %d (bites=1)", got, want)
 	}
 
-	// The douse: a lit candle cake clicked on its upper half goes out, the
-	// cursor's height being what says upper half, the hand holding nothing.
 	srv.GiveSlot("Actor", player.HotbarSlot, protocol.ItemStack{})
 	srv.SetBlock(3, 64, 0, servertest.BlockStateWith(t, "minecraft:candle_cake", "lit=true"))
 	actor.PlaceBlockAt(3, 64, 0, protocol.FaceTop, 0.875)
@@ -290,7 +263,6 @@ func TestAnAdventureHandStillUsesTheBlocks(t *testing.T) {
 		t.Errorf("the watcher heard %v, want one block.candle.extinguish", h.Sounds)
 	}
 
-	// The chest: a container opens for the adventure hand.
 	srv.SetBlock(4, 64, 0, registry.BlockStates["minecraft:chest"])
 	actor.UseBlock(4, 64, 0)
 	if opened := chestOpens(t, actor); opened != 1 {
@@ -298,8 +270,6 @@ func TestAnAdventureHandStillUsesTheBlocks(t *testing.T) {
 	}
 }
 
-// chestOpens counts the chest windows the client was shown, one per Open
-// Screen whose menu is the chest's.
 func chestOpens(t *testing.T, c *servertest.Client) int {
 	t.Helper()
 	opened := 0
@@ -316,10 +286,6 @@ func chestOpens(t *testing.T, c *servertest.Client) int {
 	return opened
 }
 
-// TestABareSneakStillUsesTheBlock: the sneak key skips the block's uses only
-// while something is held in either hand, a bare-handed sneak using the
-// block still - the composter empties and the chest opens.
-// vanilla: ServerPlayerGameMode.useItemOn
 func TestABareSneakStillUsesTheBlock(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:stick")
@@ -327,7 +293,6 @@ func TestABareSneakStillUsesTheBlock(t *testing.T) {
 
 	actor.Send(protocol.IDPlayPlayerInput, func(b *protocol.Buffer) { b.PutU8(protocol.InputSneak) })
 
-	// The ready composter empties for the bare sneaking hand.
 	composter := func(level string) uint16 { return servertest.BlockStateWith(t, "minecraft:composter", "level="+level) }
 	srv.SetBlock(3, 64, 0, composter("8"))
 	actor.UseBlock(3, 64, 0)
@@ -345,7 +310,6 @@ func TestABareSneakStillUsesTheBlock(t *testing.T) {
 		t.Errorf("the sneaking extract dropped %d bone meal, want 1", meal)
 	}
 
-	// The chest opens for the bare sneaking hand.
 	srv.SetBlock(4, 64, 0, registry.BlockStates["minecraft:chest"])
 	actor.UseBlock(4, 64, 0)
 	if opened := chestOpens(t, actor); opened != 1 {

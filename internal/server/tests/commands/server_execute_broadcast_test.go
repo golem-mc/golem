@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// An execute as changes the entity of the command source, not whether the
-// source informs the operators, so the echo follows the runner's own rule.
-// vanilla: CommandSourceStack.broadcastToAdmins
-
-// readsSystemChat settles c and reports whether a System Chat line came in
-// ahead of the settle's answer.
 func readsSystemChat(c *servertest.Client) (got bool) {
 	c.SettleAndCollect(func(id int32, _ []byte) {
 		if id == protocol.IDPlaySystemChat {
@@ -23,8 +17,6 @@ func readsSystemChat(c *servertest.Client) (got bool) {
 	return got
 }
 
-// TestExecuteAsFromRconFollowsTheBroadcastProperty runs an execute as over an
-// RCON that does not broadcast to operators: the operator reads nothing.
 func TestExecuteAsFromRconFollowsTheBroadcastProperty(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -40,8 +32,6 @@ func TestExecuteAsFromRconFollowsTheBroadcastProperty(t *testing.T) {
 	}
 }
 
-// TestExecuteAsFromConsoleFollowsTheBroadcastProperty is the same for the
-// server console and broadcast-console-to-ops.
 func TestExecuteAsFromConsoleFollowsTheBroadcastProperty(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -57,9 +47,6 @@ func TestExecuteAsFromConsoleFollowsTheBroadcastProperty(t *testing.T) {
 	}
 }
 
-// TestExecuteAsFromCommandBlockFollowsCommandBlockOutput runs a tracking
-// block under command_block_output false: no echo for the executing entity,
-// and the echo is back once the rule is on again.
 func TestExecuteAsFromCommandBlockFollowsCommandBlockOutput(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

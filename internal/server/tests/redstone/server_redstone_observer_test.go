@@ -8,24 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// The observer a redstone-driven state change reaches: a block the signal
-// rewrites — a lamp, a door, a trapdoor, a fence gate, a hopper, a bell, a
-// note block, a copper bulb or a crafter — is written through a setBlock
-// that leaves vanilla's flag 16 out, and the neighbour shape pass such a
-// write runs (Level.setBlock) is what tells an observer watching one of its
-// faces. Every pulse is checked at each tick, so its two-game-tick width is
-// part of the answer, and the wire and lamp behind the observer prove the
-// pulse carried a signal. The torch adds the tick-written case: its lit
-// flip's flag-3 setBlock reaches an observer the same way, two ticks out.
-// vanilla: RedstoneLampBlock, DoorBlock, TrapDoorBlock, FenceGateBlock,
-// HopperBlock, BellBlock, NoteBlock, CopperBulbBlock, CrafterBlock,
-// RedstoneTorchBlock; Level.setBlock.
-
-// witnessObserverScene stands the block under test at (0,64,4), an observer
-// at (0,64,3) facing south to watch it, and the observer's output wire at
-// (0,64,2) running to a lamp at (0,64,1). The power cell (0,64,5) beside the
-// witness is each edge's to write. The observer goes in last, and the
-// placement wakes must leave it dark.
 func witnessObserverScene(t *testing.T, block, upper string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)
@@ -47,9 +29,6 @@ func witnessObserverScene(t *testing.T, block, upper string) (*server.Server, *s
 	return srv, c
 }
 
-// followWitnessEdge writes the power cell at (x, y, z) and steps the world
-// tick by tick, counting the ticks the observer showed powered and reporting
-// whether the lamp behind it was seen lit and later dark.
 func followWitnessEdge(t *testing.T, srv *server.Server, c *servertest.Client, x, y, z int32, cell string) (pulseTicks int, lampOn, lampOff bool) {
 	t.Helper()
 	servertest.Setblock(t, c, x, y, z, cell)
@@ -67,10 +46,6 @@ func followWitnessEdge(t *testing.T, srv *server.Server, c *servertest.Client, x
 	return pulseTicks, lampOn, lampOff
 }
 
-// TestRedstoneDrivenBlocksPulseTheObserverWatchingThem powers and unpowers
-// each redstone-driven block through the cell beside it: the state change on
-// each edge pulses the observer watching it for two game ticks, and the lamp
-// behind the observer lights and goes dark on each pulse.
 func TestRedstoneDrivenBlocksPulseTheObserverWatchingThem(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, block, upper string }{
@@ -104,10 +79,6 @@ func TestRedstoneDrivenBlocksPulseTheObserverWatchingThem(t *testing.T) {
 	}
 }
 
-// TestTorchLitFlipsPulseTheObserverWatchingIt flips a lever on the support of
-// a torch either way: the torch's lit flip two ticks later pulses the
-// observer standing on the lever's roof, watching the torch, for two game
-// ticks — on going dark and on relighting.
 func TestTorchLitFlipsPulseTheObserverWatchingIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -115,8 +86,6 @@ func TestTorchLitFlipsPulseTheObserverWatchingIt(t *testing.T) {
 
 	servertest.Setblock(t, c, 0, 64, 4, "stone")
 	servertest.Setblock(t, c, 0, 65, 4, "redstone_torch[lit=true]")
-	// The lever lives on the stone's east face; the observer above it faces
-	// west to watch the torch from the east.
 	servertest.Setblock(t, c, 1, 64, 4, "lever[face=wall,facing=east,powered=false]")
 	servertest.Setblock(t, c, 1, 65, 4, "observer[facing=west]")
 	c.Settle()
@@ -145,12 +114,6 @@ func TestTorchLitFlipsPulseTheObserverWatchingIt(t *testing.T) {
 	}
 }
 
-// TestPlayerRedstoneEdgesPulseTheObserverWatchingThem checks that the
-// player-driven writes of a lever pull, a button press and release, a plate
-// edge and a repeater delay click run the shape pass, so an observer watching
-// the block gives one two-tick pulse.
-// vanilla: LeverBlock.pull, ButtonBlock.press, ButtonBlock.checkPressed,
-// BasePressurePlateBlock.checkPressed, RepeaterBlock.useWithoutItem
 func TestPlayerRedstoneEdgesPulseTheObserverWatchingThem(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -187,7 +150,6 @@ func TestPlayerRedstoneEdgesPulseTheObserverWatchingThem(t *testing.T) {
 			if !tc.releases {
 				return
 			}
-			// The oak button lets go 30 ticks after the press, 10 of them run.
 			srv.TickPhysics(19)
 			if _, props := servertest.StateProps(srv.BlockAt(0, 64, 4)); props["powered"] != "true" {
 				t.Fatal("the button let go before its 30 ticks")
@@ -203,14 +165,11 @@ func TestPlayerRedstoneEdgesPulseTheObserverWatchingThem(t *testing.T) {
 	}
 }
 
-// useWatched uses the block the observer watches with an empty hand.
 func useWatched(_ *server.Server, c *servertest.Client) {
 	c.UseBlock(0, 64, 4)
 	c.Settle()
 }
 
-// observerPulseTicks runs 10 physics ticks and counts those the observer at
-// (1,64,4) ends powered.
 func observerPulseTicks(srv *server.Server) int {
 	n := 0
 	for range 10 {
@@ -222,12 +181,6 @@ func observerPulseTicks(srv *server.Server) int {
 	return n
 }
 
-// TestHandToggledDoorsPulseTheObserverWatchingThem opens and then closes a
-// trapdoor, a fence gate and a door by hand: each write leaves flag 16 out, so
-// its shape pass pulses the observer beside it for two game ticks both times.
-// The door is watched at either half, since both halves flip.
-// vanilla: DoorBlock.useWithoutItem, TrapDoorBlock.toggle,
-// FenceGateBlock.useWithoutItem.
 func TestHandToggledDoorsPulseTheObserverWatchingThem(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -263,7 +216,6 @@ func TestHandToggledDoorsPulseTheObserverWatchingThem(t *testing.T) {
 				}
 			}
 		}
-		// Facing west, the observer watches the block on its west side.
 		servertest.Setblock(t, c, tc.observer.x, tc.observer.y, tc.observer.z, "observer[facing=west]")
 	}
 	c.Settle()
@@ -296,12 +248,6 @@ func TestHandToggledDoorsPulseTheObserverWatchingThem(t *testing.T) {
 	}
 }
 
-// TestObserverChainedDueSameTickPulsesAgain checks that when two stacked
-// observers are both due on the same tick (the upper watching the lower),
-// collecting due ticks upfront lets the lower observer's rising edge book the
-// upper observer for tick+2 ahead of its own off-edge, so the upper observer
-// turns off first and catches the lower observer's falling edge.
-// vanilla: LevelTicks.collectTicks, ObserverBlock.updateShape
 func TestObserverChainedDueSameTickPulsesAgain(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))
@@ -311,8 +257,6 @@ func TestObserverChainedDueSameTickPulsesAgain(t *testing.T) {
 	servertest.Setblock(t, c, 0, 64, 1, "stone")
 	servertest.Setblock(t, c, 0, 65, 0, "observer[facing=down,powered=false]")
 
-	// Tick 2: both power on. Tick 4: both power off (upper first, so it sees lower turn off).
-	// Tick 6: upper powers on a second time.
 	servertest.RunTicks(t, srv, 6)
 	if _, powered := servertest.ObserverPowerAt(srv, 0, 65, 0); !powered {
 		t.Errorf("tick 6: upper observer powered = false, want true")

@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// bundleHolder joins a survivor holding a bundle of 3 stacks, newest first,
-// in the first hotbar slot, with the main loop held. The last result is a
-// second player standing nearby.
 func bundleHolder(t *testing.T) (*server.Server, *servertest.Client, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -30,8 +27,6 @@ func bundleHolder(t *testing.T) (*server.Server, *servertest.Client, *servertest
 	return srv, c, watcher
 }
 
-// soundHeard is one Sound Effect packet by registry reference: the sound, the
-// category, where it played in eighths of a block, and how loud.
 type soundHeard struct {
 	sound         int32
 	category      int32
@@ -50,8 +45,6 @@ func (s *soundHeard) read(t *testing.T, data []byte) {
 	}
 }
 
-// soundRegistryWireID is the registry id plus one that the Sound Effect
-// packet names a sound by.
 func soundRegistryWireID(t *testing.T, name string) int32 {
 	t.Helper()
 	id, ok := registry.SoundEventID(name)
@@ -61,7 +54,6 @@ func soundRegistryWireID(t *testing.T, name string) int32 {
 	return id + 1
 }
 
-// startBundleUse sends Use Item and waits for the server to act on it.
 func startBundleUse(t *testing.T, srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	c.UseItemRightClicks(protocol.HandMain)
@@ -71,8 +63,6 @@ func startBundleUse(t *testing.T, srv *server.Server, c *servertest.Client) {
 	}
 }
 
-// bundleSounds counts the bundle remove_one and drop_contents sounds the
-// client has been sent and checks their category, volume and pitch.
 func bundleSounds(t *testing.T, srv *server.Server, c *servertest.Client) (removes, drops []soundHeard) {
 	t.Helper()
 	removeID := soundRegistryWireID(t, "minecraft:item.bundle.remove_one")
@@ -99,16 +89,11 @@ func bundleSounds(t *testing.T, srv *server.Server, c *servertest.Client) (remov
 	return removes, drops
 }
 
-// TestAHeldBundleDropsItsStacksOneByOne holds a bundle of 3 stacks in use: the
-// first use tick drops one, then nothing for ten ticks, then one every other
-// tick, each with the drop sound, until the bundle is empty.
-// vanilla: BundleItem.onUseTick
 func TestAHeldBundleDropsItsStacksOneByOne(t *testing.T) {
 	t.Parallel()
 	srv, c, watcher := bundleHolder(t)
 	startBundleUse(t, srv, c)
 
-	// use tick k runs after k+1 ticks; drops are due at k=0, 12, 14.
 	want := map[int]int{1: 1, 11: 1, 12: 1, 13: 2, 14: 2, 15: 3}
 	items := 0
 	for tick := 1; tick <= 15; tick++ {
@@ -120,8 +105,6 @@ func TestAHeldBundleDropsItsStacksOneByOne(t *testing.T) {
 			t.Fatalf("after %d ticks %d stacks dropped, want %d", tick, got, items)
 		}
 	}
-	// The holder's client plays remove_one itself, so only drop_contents
-	// reaches it; the other player hears both.
 	removes, drops := bundleSounds(t, srv, watcher)
 	if len(removes) != 3 || len(drops) != 3 {
 		t.Fatalf("watcher got %d remove_one and %d drop_contents sounds, want 3 each", len(removes), len(drops))
@@ -130,8 +113,6 @@ func TestAHeldBundleDropsItsStacksOneByOne(t *testing.T) {
 	if len(holderRemoves) != 0 || len(holderDrops) != 3 {
 		t.Fatalf("holder got %d remove_one and %d drop_contents sounds, want 0 and 3", len(holderRemoves), len(holderDrops))
 	}
-	// Fixed-point positions are eighths of a block: the drop sound sits at
-	// the block centre, so every coordinate is 4 mod 8.
 	for _, s := range drops {
 		if s.x%8 != 4 || s.y%8 != 4 || s.z%8 != 4 {
 			t.Fatalf("drop sound at %d,%d,%d, want a block centre", s.x, s.y, s.z)

@@ -6,13 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The bodies a moving piston runs into ride along with it: the head's plate
-// carries what stands in its cell out ahead of it, and a slime block lifts
-// what stands on it.
-// vanilla: PistonMovingBlockEntity.moveCollidedEntities
-
-// TestAPistonHeadPushesAnItemInItsCell is the same extension over a stack of
-// items lying in the head's cell.
 func TestAPistonHeadPushesAnItemInItsCell(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))
@@ -32,9 +25,6 @@ func TestAPistonHeadPushesAnItemInItsCell(t *testing.T) {
 	}
 }
 
-// TestASlimeBlockLeavesAPlayerStandingOnItToTheClient extends a piston upward
-// under a slime block with a player on top; the server does not teleport the
-// player, which would cancel the client's own launch.
 func TestASlimeBlockLeavesAPlayerStandingOnItToTheClient(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))

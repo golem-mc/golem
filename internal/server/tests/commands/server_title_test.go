@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// titlePackets runs one command as the operator and returns the payloads of
-// the title packets and the System Chat lines that came back, by packet ID.
 func titlePackets(c *servertest.Client, command string) map[int32][][]byte {
 	c.T.Helper()
 	got := map[int32][][]byte{}
@@ -139,7 +137,6 @@ func TestTitleAndTellrawNeedPermissionLevelTwo(t *testing.T) {
 	}
 }
 
-// playerNameText is the display name a player's selector resolves to.
 func playerNameText(name string) protocol.Text {
 	id := protocol.OfflineUUID(name)
 	var words [4]uint32
@@ -174,9 +171,6 @@ func chatLines(c *servertest.Client) [][]byte {
 	return lines
 }
 
-// TestTellrawResolvesSelectorsAgainstTheSender checks that @s in a component
-// names the player who ran the command for every recipient.
-// vanilla: ComponentArgument.getResolvedComponent, SelectorContents.resolve
 func TestTellrawResolvesSelectorsAgainstTheSender(t *testing.T) {
 	t.Parallel()
 	_, r, g, _ := startExecuteWorldForTwo(t, "DJ", "Guest")
@@ -191,8 +185,6 @@ func TestTellrawResolvesSelectorsAgainstTheSender(t *testing.T) {
 			"extra": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{protocol.TextTag(playerNameText("DJ"))}},
 		}}},
 	})
-	// DJ's ping answer follows his command; Guest's ping is on another
-	// connection, so his line is read second.
 	for _, who := range []struct {
 		c    *servertest.Client
 		name string
@@ -205,9 +197,6 @@ func TestTellrawResolvesSelectorsAgainstTheSender(t *testing.T) {
 	}
 }
 
-// TestTellrawResolvesScoreComponents checks that a score content shows the
-// holder's score, `*` being each recipient.
-// vanilla: ScoreContents.resolve
 func TestTellrawResolvesScoreComponents(t *testing.T) {
 	t.Parallel()
 	_, r, g, _ := startExecuteWorldForTwo(t, "DJ", "Guest")
@@ -252,7 +241,6 @@ func TestTellrawResolvesScoreComponents(t *testing.T) {
 			}
 		}
 	}
-	// More than one holder refuses before anything is sent.
 	r.ChatCommand(`tellraw @a {"score":{"name":"@a","objective":"points"}}`)
 	for _, c := range []*servertest.Client{r, g} {
 		lines := chatLines(c)
@@ -264,7 +252,6 @@ func TestTellrawResolvesScoreComponents(t *testing.T) {
 		}
 	}
 
-	// /title resolves `*` per recipient too.
 	bar := func(n string) []byte {
 		return textPayload(protocol.Text{Text: "", Extra: []protocol.Text{{Text: n}}}, nil)
 	}
@@ -285,9 +272,6 @@ func TestTellrawResolvesScoreComponents(t *testing.T) {
 	}
 }
 
-// TestTellrawKeepsListsStylesAndEvents checks that the components vanilla
-// reads but the Text model has no field for are sent as typed.
-// vanilla: ComponentArgument.EXAMPLES, Style
 func TestTellrawKeepsListsStylesAndEvents(t *testing.T) {
 	t.Parallel()
 	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
@@ -312,9 +296,6 @@ func TestTellrawKeepsListsStylesAndEvents(t *testing.T) {
 	}
 }
 
-// TestTellrawRefusesBadSyntaxAndBothNbtFlags checks the SNBT parser's own
-// error for unreadable text and the refusal of interpret with plain.
-// vanilla: NbtContents.CODEC, SnbtGrammar
 func TestTellrawRefusesBadSyntaxAndBothNbtFlags(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Start(t, config.Default())
@@ -362,7 +343,6 @@ func TestTellrawRepeatedComponent(t *testing.T) {
 	}
 }
 
-// TestTitleFeedbackCountsTheTargets checks the multiple form of the feedback.
 func TestTitleFeedbackCountsTheTargets(t *testing.T) {
 	t.Parallel()
 	_, r, g, _ := startExecuteWorldForTwo(t, "DJ", "Guest")

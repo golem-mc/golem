@@ -8,27 +8,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The observer watching the farm blocks grow: a random tick's growth is a
-// plain setBlock — the crop's age a flag-2 write, the cane's, the cactus's
-// and the bamboo's new block a flag-3 one — and every write without flag 16
-// runs the neighbour shape pass Level.setBlock ties to it, which is the
-// observer's whole way of knowing. The dice are raised past the farm tests' fifty so a
-// few passes land the growth, and each pulse is proved by the lamp the
-// observer's output lights.
-// vanilla: CropBlock.randomTick, SugarCaneBlock.randomTick,
-// CactusBlock.randomTick, BambooStalkBlock.randomTick,
-// BambooSaplingBlock.randomTick; Level.setBlock, ObserverBlock.updateShape.
-
-// growthTickSpeed is the random tick rule the growth pulses run at: dice
-// enough that a landing on the one watched cell comes within a few passes.
 const growthTickSpeed = 4000
 
-// followRandomGrowthPulse runs random tick passes with the physics ticks
-// their bookings drain on after each one, until grown reports the growth
-// the observer watches, then drives the visits left on the queue. It
-// reports how many of those physics ticks the observer at (ox, oy, oz)
-// stood powered, and whether the lamp at (lx, ly, lz) behind it was seen
-// lit and later dark. grown is read once the pass's five ticks have run.
 func followRandomGrowthPulse(t *testing.T, srv *server.Server, grown func() bool, ox, oy, oz, lx, ly, lz int32) (pulseTicks int, lampOn, lampOff bool) {
 	t.Helper()
 	poll := func() {
@@ -48,8 +29,6 @@ func followRandomGrowthPulse(t *testing.T, srv *server.Server, grown func() bool
 			poll()
 		}
 		if grown() {
-			// No dice are left; the booked on and off edges run out here,
-			// the lamp keeping its light four ticks past the pulse's end.
 			for range 9 {
 				srv.TickPhysics(1)
 				poll()

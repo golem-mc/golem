@@ -14,18 +14,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The book tests: the Edit Book packet's edits and signings of a book and
-// quill, and the Open Book packet the use of a held written book sends. The
-// books travel with their components built byte for byte here, so the tests
-// read the wire shape and not the component writers under test.
-
-// bookEditor is a survival player in the world with empty hands.
 func bookEditor(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	return bookEditorIn(t, "survival")
 }
 
-// bookEditorIn is a player in the given game mode with empty hands.
 func bookEditorIn(t *testing.T, mode string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -35,9 +28,6 @@ func bookEditorIn(t *testing.T, mode string) (*server.Server, *servertest.Client
 	return srv, c
 }
 
-// writablePagesValue builds a minecraft:writable_book_content value by hand:
-// the pages, each with no filtered twin, the way an unfiltered server keeps
-// them.
 func writablePagesValue(pages ...string) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(int32(len(pages)))
@@ -48,9 +38,6 @@ func writablePagesValue(pages ...string) []byte {
 	return b.Bytes()
 }
 
-// writtenValue builds a minecraft:written_book_content value by hand: the
-// title, its absent filtered twin, the author, the first generation, the
-// pages as plain text components and the resolved flag.
 func writtenValue(title, author string, pages ...string) []byte {
 	var b protocol.Buffer
 	b.PutString(title)
@@ -66,7 +53,6 @@ func writtenValue(title, author string, pages ...string) []byte {
 	return b.Bytes()
 }
 
-// writableBook gives a book and quill whose pages the value holds.
 func writableBook(t *testing.T, pages ...string) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, "minecraft:writable_book", 1)
@@ -77,7 +63,6 @@ func writableBook(t *testing.T, pages ...string) protocol.ItemStack {
 	return stack
 }
 
-// writtenBook gives a written book whose contents the value holds.
 func writtenBook(t *testing.T, title, author string, pages ...string) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, "minecraft:written_book", 1)
@@ -88,9 +73,6 @@ func writtenBook(t *testing.T, title, author string, pages ...string) protocol.I
 	return stack
 }
 
-// testPagesOf decodes the minecraft:writable_book_content a stack keeps, so
-// an edit's result is read off the wire and not through the writers under
-// test. The bool reports the component's presence.
 func testPagesOf(t *testing.T, stack protocol.ItemStack) ([]string, bool) {
 	t.Helper()
 	for _, raw := range stack.Raw {
@@ -114,10 +96,6 @@ func testPagesOf(t *testing.T, stack protocol.ItemStack) ([]string, bool) {
 	return nil, false
 }
 
-// testWrittenOf decodes the minecraft:written_book_content a stack keeps:
-// the title, the author, each page's own text, the copy count and whether
-// the server resolved the components. The bool reports the component's
-// presence.
 func testWrittenOf(t *testing.T, stack protocol.ItemStack) (title, author string, pages []string, generation int32, resolved bool, ok bool) {
 	t.Helper()
 	for _, raw := range stack.Raw {
@@ -151,9 +129,6 @@ func testWrittenOf(t *testing.T, stack protocol.ItemStack) (title, author string
 	return "", "", nil, 0, false, false
 }
 
-// editBook sends the Edit Book packet as a client does: the hotbar or
-// off-hand slot it edits, the pages the book then holds and, when it signs,
-// the title.
 func editBook(c *servertest.Client, slot int32, pages []string, title string, signing bool) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayEditBook, func(b *protocol.Buffer) {
@@ -171,8 +146,6 @@ func editBook(c *servertest.Client, slot int32, pages []string, title string, si
 	})
 }
 
-// useItemHand sends the Use Item packet for one hand, with the look a click
-// carries and the block change sequence it answers.
 func useItemHand(c *servertest.Client, hand int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayUseItem, func(b *protocol.Buffer) {
@@ -183,8 +156,6 @@ func useItemHand(c *servertest.Client, hand int32) {
 	})
 }
 
-// expectBookCorrection reads the Set Container Slot packet an accepted edit
-// is answered with and returns the window slot and the stack it carries.
 func expectBookCorrection(t *testing.T, c *servertest.Client) (int16, protocol.ItemStack) {
 	t.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlayContainerSlot))
@@ -200,10 +171,6 @@ func expectBookCorrection(t *testing.T, c *servertest.Client) (int16, protocol.I
 	return slot, stack
 }
 
-// expectNothingFromTheBooks drains what the server queued after an exchange
-// that should have changed nothing, and fails if a correction, a book
-// window or a swing says otherwise. The block change ack a use always sends
-// is not one of them.
 func expectNothingFromTheBooks(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	c.SettleAndCollect(func(id int32, _ []byte) {
@@ -219,8 +186,6 @@ func expectNothingFromTheBooks(t *testing.T, c *servertest.Client) {
 	})
 }
 
-// expectEditBookRejected waits for the disconnect a malformed Edit Book
-// packet is answered with.
 func expectEditBookRejected(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	servertest.ExpectDisconnect(t, c, protocol.Text{
@@ -230,10 +195,6 @@ func expectEditBookRejected(t *testing.T, c *servertest.Client) {
 	})
 }
 
-// TestEditBookUpdatesPages: the pages a book and quill is edited to keep the
-// item and count it had and come back with the sent pages, the server's own
-// inventory agreeing with the correction it sent.
-// vanilla: ServerGamePacketListenerImpl.handleEditBook
 func TestEditBookUpdatesPages(t *testing.T) {
 	t.Parallel()
 	srv, c := bookEditor(t)
@@ -258,10 +219,6 @@ func TestEditBookUpdatesPages(t *testing.T) {
 	}
 }
 
-// TestEditBookWritesAFreshBook: a book and quill straight from the creative
-// menu carries its empty writable_book_content as an item default, not in its
-// patch, and still takes the pages.
-// vanilla: ServerGamePacketListenerImpl.updateBookContents
 func TestEditBookWritesAFreshBook(t *testing.T) {
 	t.Parallel()
 	srv, c := bookEditor(t)
@@ -282,11 +239,6 @@ func TestEditBookWritesAFreshBook(t *testing.T) {
 	}
 }
 
-// TestEditBookSignsTheBook: a book and quill sent with a title becomes one
-// written book of the first generation, the stack the client predicted: its
-// item and count kept, its writable component gone and its contents carried
-// by the written component, authored by the editing player.
-// vanilla: ServerGamePacketListenerImpl.signBook
 func TestEditBookSignsTheBook(t *testing.T) {
 	t.Parallel()
 	srv, c := bookEditor(t)
@@ -317,10 +269,6 @@ func TestEditBookSignsTheBook(t *testing.T) {
 	}
 }
 
-// TestOpenBookOpensWhatItsHandHolds: the use of a written book opens the
-// book's own screen naming the hand that held it, and does not swing the
-// arm - the vanilla server leaves a book's swing to the client.
-// vanilla: WrittenBookItem.use, ServerPlayer.openItemGui
 func TestOpenBookOpensWhatItsHandHolds(t *testing.T) {
 	t.Parallel()
 	srv, c := bookEditor(t)
@@ -340,8 +288,6 @@ func TestOpenBookOpensWhatItsHandHolds(t *testing.T) {
 	}
 }
 
-// TestOpenBookResolvesNbtAndHovers checks dynamic page contents and styles on use.
-// vanilla: WrittenBookContent.resolvePage, ComponentUtils.resolveStyle
 func TestOpenBookResolvesNbtAndHovers(t *testing.T) {
 	t.Parallel()
 	srv, c := bookEditor(t)
@@ -388,7 +334,6 @@ func TestOpenBookResolvesNbtAndHovers(t *testing.T) {
 	}
 }
 
-// vanilla: WrittenBookContent.CODEC, WrittenBookContent.resolveForItem
 func TestGiveDynamicWrittenBookOpensResolvedPages(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))
@@ -398,8 +343,6 @@ func TestGiveDynamicWrittenBookOpensResolvedPages(t *testing.T) {
 	srv.RunLine(`scoreboard objectives add o dummy`)
 	srv.RunLine(`scoreboard players set Actor o 42`)
 	c.ChatCommand(`give @s minecraft:written_book[minecraft:written_book_content={title:"Review",author:"Tester",pages:[{nbt:"v",storage:"t:s"},{raw:{selector:"@s"},filtered:{nbt:"v",storage:"t:s"}},{score:{name:"*",objective:"o"}},{text:"Hover",hover_event:{action:"show_text",value:{nbt:"v",storage:"t:s"}}}]}]`)
-	// Read the clientbound patch directly: ReadSlot intentionally refuses
-	// dynamic pages in stacks received from untrusted clients.
 	r := protocol.NewReader(c.ExpectWithinTicks(srv, 2, protocol.IDPlayContainerSlot))
 	window := r.ReadVarInt()
 	r.ReadVarInt() // state ID

@@ -17,11 +17,6 @@ const chickensConfig = `{
 	"simultaneous_mobs_added_per_player":0,"ticks_between_spawn":2,
 	"spawn_potentials":[{"weight":1,"data":{"entity":{"id":"minecraft:chicken"}}}]}`
 
-// TestATrialSpawnerNamingAPackConfigSpawnsItsMobs: a spawner whose
-// normal_config names a data pack's trial_spawner entry spawns that entry's
-// mob when a player is in range. The registry tables are process-wide, so the
-// test is not parallel and puts them back.
-// vanilla: RegistryDataLoader.WORLD_REGISTRIES, TrialSpawner.Config
 func TestATrialSpawnerNamingAPackConfigSpawnsItsMobs(t *testing.T) {
 	t.Cleanup(func() { entity.ApplyPackTrialSpawnerConfigs(nil) })
 	cfg := servertest.MobTestConfig()
@@ -43,7 +38,6 @@ func TestATrialSpawnerNamingAPackConfigSpawnsItsMobs(t *testing.T) {
 		func(s *server.Server) { s.SetKeepAlive(time.Hour, time.Hour) })
 	servertest.HoldTicks(t, srv)
 	c.MoveToGround(2.5, 64, 5.5, true)
-	// Chickens spawn only on grass.
 	stone := servertest.MustState(t, "minecraft:grass_block", map[string]string{"snowy": "false"})
 	air := servertest.MustState(t, "minecraft:air", nil)
 	for x := int32(-4); x <= 12; x++ {

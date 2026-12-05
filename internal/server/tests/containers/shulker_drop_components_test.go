@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BlockLootSubProvider.createShulkerBoxDrop, ShulkerBoxBlock.playerWillDestroy
 func TestShulkerBoxPlayerDropsKeepLock(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"survival", "creative"} {
@@ -37,7 +36,6 @@ func TestShulkerBoxPlayerDropsKeepLock(t *testing.T) {
 			if drop.Empty() {
 				t.Fatal("broken box did not send a drop")
 			}
-			// Locks have no network codec; inspect the server's dropped stack.
 			items := srv.ItemsInDimension(world.DimensionName)
 			if len(items) != 1 {
 				t.Fatalf("got %d drops, want one box", len(items))

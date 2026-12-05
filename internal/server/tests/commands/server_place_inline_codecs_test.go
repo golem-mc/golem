@@ -49,8 +49,6 @@ func TestPlaceInlineNestedFeatureCodecs(t *testing.T) {
 		}
 	}
 
-	// Probe an unloaded destination so a valid definition fails with the unloaded
-	// position error. Malformed fields must fail during argument decoding.
 	for _, tc := range []struct{ name, def, from, to string }{
 		{"missing soil", tree, ",below_trunk_provider:{id:dirt}", ""},
 		{"trunk height", tree, "base_height:4", "base_height:33"},

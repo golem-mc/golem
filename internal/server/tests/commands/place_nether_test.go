@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// netherCount counts the blocks of one kind within 16 blocks of (x, z) in the
-// nether, by a fill that replaces it with barriers, a band of layers at
-// a time to stay under the fill limit.
 func netherCount(t *testing.T, srv *server.Server, x, z int, block string) int {
 	t.Helper()
 	total := 0
@@ -30,9 +27,6 @@ func netherCount(t *testing.T, srv *server.Server, x, z int, block string) int {
 	return total
 }
 
-// TestPlaceStructureBuildsNetherStructures checks that /place structure and
-// /place jigsaw work in the Nether and build the nether's own structures.
-// vanilla: PlaceCommand.placeStructure, PlaceCommand.placeJigsaw
 func TestPlaceStructureBuildsNetherStructures(t *testing.T) {
 	t.Parallel()
 	servertest.LimitGeneration(t)

@@ -28,11 +28,9 @@ func TestPlaceInlineWaterLake(t *testing.T) {
 	})
 	want.PutBool(false)
 
-	// A shallow roll can miss one half of the grid. Try fresh stone if it does.
 	for range 4 {
 		c.ChatCommand("fill 40 -56 16 55 -49 31 minecraft:stone")
 		c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
-		// The corner cannot touch the lake's rim, but the freeze pass visits it.
 		c.ChatCommand("setblock 40 -52 16 minecraft:water")
 		c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
 		c.ChatCommand("place feature " + inlineWaterLake + " 48 -52 24")
@@ -127,7 +125,6 @@ func TestPlaceInlineLakeRefusals(t *testing.T) {
 		t.Fatalf("unloaded inline lake answered %q, want argument.pos.unloaded", got)
 	}
 
-	// An unloaded position lets us check the codec accepts this plateau without placing a lake.
 	lake := strings.Replace(inlineWaterLake, "{id:water}", randomized+`{type:trapezoid,min:0,max:2,plateau:-1}}`, 1)
 	c.ChatCommand("place feature " + lake + " 100000 -52 24")
 	got = c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)

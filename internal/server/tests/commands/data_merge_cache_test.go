@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestCommandDataMergeSameCompoundTwice checks that a merge argument
-// parsed once still writes its own copy into each target, and that a refused
-// argument refuses the same way on its second run.
-// vanilla: DataCommands.mergeData
 func TestCommandDataMergeSameCompoundTwice(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -40,7 +36,6 @@ func TestCommandDataMergeSameCompoundTwice(t *testing.T) {
 	var refusals [][]byte
 	for range 2 {
 		c.ChatCommand("data merge entity " + sel["b"] + " [1,2]")
-		// the message, then the context line under it
 		refusals = append(refusals, append(c.ExpectPlay(protocol.IDPlaySystemChat), c.ExpectPlay(protocol.IDPlaySystemChat)...))
 	}
 	if !bytes.Equal(refusals[0], refusals[1]) || !bytes.Contains(refusals[0], []byte("argument.nbt.expected.compound")) {
@@ -102,8 +97,6 @@ func TestCommandDataMergeStorageRootOrder(t *testing.T) {
 	const storage = "test:order"
 	c.ChatCommand("data merge storage " + storage + " {q:1,b:2,a:0,c:0,d:0,e:0,f:0,g:0,h:0,i:0,j:0,k:0,l:0}")
 	c.ExpectCommandFeedback("commands.data.storage.modified", storage)
-	// The removed keys leave a larger table behind, where q sorts after b.
-	// vanilla: CompoundTag.copy rebuilds the table before the merge.
 	for _, key := range "acdefghijkl" {
 		c.ChatCommand("data remove storage " + storage + " " + string(key))
 		c.ExpectCommandFeedback("commands.data.storage.modified", storage)

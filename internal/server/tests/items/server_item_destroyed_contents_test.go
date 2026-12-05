@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// countOf sums the item entities of the overworld holding the item.
 func countOf(items []server.TestItem, id int32) int32 {
 	var n int32
 	for _, it := range items {
@@ -21,7 +20,6 @@ func countOf(items []server.TestItem, id int32) int32 {
 	return n
 }
 
-// spillConfig is the block test world with only the spawn chunk in view.
 func spillConfig() *config.Config {
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance = config.MinDistance
@@ -29,8 +27,6 @@ func spillConfig() *config.Config {
 	return cfg
 }
 
-// TestAShulkerBoxBurnedInLavaSpillsItsContents: a destroyed container item
-// lays its stacks down where it burned. vanilla: BlockItem.onDestroyed
 func TestAShulkerBoxBurnedInLavaSpillsItsContents(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, spillConfig(), "Burner")

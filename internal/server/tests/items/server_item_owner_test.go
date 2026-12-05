@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// ownerPickupPair summons two items at the player's feet with no pickup
-// delay, the stone carrying the owner field given and the dirt the one
-// given, waits for both to stand and the dirt to be taken, and runs a few ticks more: the
-// stone has had the same touches by then. It returns what still lies.
 func ownerPickupPair(t *testing.T, name, stoneOwner, dirtOwner string) []string {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), name, servertest.OpsListing(t, name))

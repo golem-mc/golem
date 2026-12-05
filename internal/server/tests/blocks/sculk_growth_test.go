@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: SculkBlock.attemptUseCharge
 func TestSculkGrowthSoundsAtChargeCursor(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Sculker", servertest.OpsListing(t, "Sculker"))
@@ -30,7 +29,6 @@ func TestSculkGrowthSoundsAtChargeCursor(t *testing.T) {
 		servertest.RunTicks(t, srv, 1)
 		srv.SetBlock(8, 64, 8, registry.BlockAir.DefaultState())
 		srv.SetPhysicsSeed(tc.seed)
-		// Multiple cursors give the decay roll enough attempts in one tick.
 		c.ChatCommand(fmt.Sprintf("setblock 1 64 1 minecraft:sculk_catalyst{cursors:[%s]}", cursors))
 		c.Settle()
 		servertest.RunTicks(t, srv, 1)

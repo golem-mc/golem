@@ -8,16 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// A cooking block's progress when it stops making headway: an unlit furnace
-// with nothing it can pair cools what it had by two a tick, and a changed
-// ingredient starts the cook over. Both are vanilla's
-// AbstractFurnaceBlockEntity.serverTick and setItem.
-
-// TestACookingBlocksProgressDecaysWithoutFuel runs a cooking block on a fuel
-// shorter than its recipe until the fuel is spent, then ten ticks more: the
-// progress it reached cools by two a tick rather than standing still. The
-// blast furnace and the smoker burn a fuel in half its time, bamboo's fifty
-// ticks in twenty-five.
 func TestACookingBlocksProgressDecaysWithoutFuel(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -44,8 +34,6 @@ func TestACookingBlocksProgressDecaysWithoutFuel(t *testing.T) {
 			loadCooking(t, srv, w, tc.block, tc.menu, tc.beType, tc.input, 1, 1)
 			srv.SetInventoryAt(4, 64, 0, 1, servertest.ItemStack(t, tc.fuel, 1))
 
-			// The tick the fuel runs out is the last one that counts: the
-			// progress stands at the fuel's burn and a single tick is left.
 			runTheSmelts(t, srv, int(tc.burnTicks))
 			spent, total, lit, _, ok := srv.FurnaceAt(4, 64, 0)
 			if !ok {
@@ -68,10 +56,6 @@ func TestACookingBlocksProgressDecaysWithoutFuel(t *testing.T) {
 	}
 }
 
-// TestACookingBlocksProgressResetsOnANewIngredient cooks half a recipe, then
-// swaps in a different ingredient with the number-key click: the new item
-// zeroes the progress and names its own cook total, and the tick that follows
-// is the first of the new smelt.
 func TestACookingBlocksProgressResetsOnANewIngredient(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

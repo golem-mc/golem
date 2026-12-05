@@ -23,14 +23,11 @@ func TestFillBiomeRewritesCellsAndResendsBiomes(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 
 	before := srv.OverworldNoiseBiomeAt(8, 64, 0)
-	// Cells of the section at y 64..79 (the ninth from the world's bottom at
-	// -64), in wire order: x fastest, then z, then y.
 	var original [64]string
 	for i := range original {
 		original[i] = srv.OverworldNoiseBiomeAt(int32(i&3)*4, 64+int32(i>>4)*4, int32(i>>2&3)*4)
 	}
 	c.ChatCommand("fillbiome 1 65 2 7 70 6 minecraft:desert")
-	// The corners snap down to cell origins: x 0..4, y 64..68, z 0..4.
 	servertest.AwaitCommandFeedbackTextWithin(t, c, fillFeedbackWait, "commands.fillbiome.success.count",
 		fillBiomeText(8, 0, 64, 0, 4, 68, 4)...)
 
@@ -42,7 +39,6 @@ func TestFillBiomeRewritesCellsAndResendsBiomes(t *testing.T) {
 	if pos := r.ReadI64(); pos != 0 {
 		t.Fatalf("chunk pos = %#x, want chunk 0,0", pos)
 	}
-	// The sections' containers come as one length-prefixed byte array.
 	r = protocol.NewReader(r.ReadBytes(1 << 21))
 	var cells [64]int32
 	for sec := 0; r.Remaining() > 0 && r.Err() == nil; sec++ {
@@ -77,9 +73,6 @@ func TestFillBiomeRewritesCellsAndResendsBiomes(t *testing.T) {
 	}
 }
 
-// readBiomeContainer decodes one section's 64-cell biome container: a single
-// value, a palette with packed indices, or packed raw IDs.
-// vanilla: PalettedContainer.write
 func readBiomeContainer(r *protocol.Reader) [64]int32 {
 	var cells [64]int32
 	bitsPer := int(r.ReadU8())
@@ -113,9 +106,6 @@ func readBiomeContainer(r *protocol.Reader) [64]int32 {
 	return cells
 }
 
-// TestFillbiomeSameBiomeIsRefused checks that only cells holding another
-// biome count: a box already of the biome is refused and resends nothing,
-// and the result is the changed count. vanilla: FillBiomeCommand.fill
 func TestFillbiomeSameBiomeIsRefused(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Painter", servertest.OpsListing(t, "Painter"))
@@ -129,7 +119,6 @@ func TestFillbiomeSameBiomeIsRefused(t *testing.T) {
 	c.ChatCommand("fillbiome 0 64 0 0 64 0 minecraft:desert")
 	servertest.AwaitCommandFeedbackTextWithin(t, c, fillFeedbackWait, "commands.fillbiome.success.count",
 		fillBiomeText(1, 0, 64, 0, 0, 64, 0)...)
-	// Of the two cells x 0 and x 4, only x 4 still needs the desert.
 	c.ChatCommand("execute store result storage t:s r int 1 run fillbiome 0 64 0 7 64 0 minecraft:desert")
 	servertest.AwaitCommandFeedbackTextWithin(t, c, fillFeedbackWait, "commands.fillbiome.success.count",
 		fillBiomeText(1, 0, 64, 0, 4, 64, 0)...)
@@ -137,8 +126,4 @@ func TestFillbiomeSameBiomeIsRefused(t *testing.T) {
 	servertest.AwaitCommandFeedback(t, c, "commands.data.storage.query", "t:s", "1")
 }
 
-// fillFeedbackWait is how long a setup fill waits for its success feedback:
-// one fill places up to a thousand blocks, and a runner sharing its cores
-// with the rest of the packages can spend longer on a fill than the default
-// command wait allows.
 const fillFeedbackWait = time.Minute

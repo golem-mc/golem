@@ -14,26 +14,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The recipe book's recipes. A click in the book places its ingredients in
-// the crafting grid, taking them from the inventory; when the player does not
-// have them the client is answered with the ghost recipe instead. The book's
-// open and filtering toggles, and the highlight a recipe loses once looked
-// at, are the player's own, kept across a rejoin in their file.
-
-// craftingTableRecipe is the display ID of minecraft:crafting_table - the
-// shaped two-by-two of the planks tag - as the join's Recipe Book Add names
-// it (internal/server/server_login_test.go reads the entry it belongs to).
 var craftingTableRecipe = displayID("minecraft:crafting_table")
 
-// oakPlanksRecipe is the display ID of minecraft:oak_planks, the shapeless
-// craft of one log into four planks.
 var oakPlanksRecipe = displayID("minecraft:oak_planks")
 
-// oakBoatRecipe is the display ID of minecraft:oak_boat, the five-plank
-// boat whose unlock criterion is water rather than an item.
 var oakBoatRecipe = displayID("minecraft:oak_boat")
 
-// displayID is the display ID the generated table numbers a recipe with.
 func displayID(name string) int32 {
 	display := registry.CraftingDisplayOfName(name)
 	if display == nil {
@@ -42,10 +28,6 @@ func displayID(name string) int32 {
 	return display.ID
 }
 
-// TestTheRecipeBookFillsThePlayersOwnGrid places the one recipe a new
-// player knows in their own 2x2 grid: the four planks it asks for move from
-// the hotbar into the grid, one a square, and the result slot comes to hold
-// the crafting table they make.
 func TestTheRecipeBookFillsThePlayersOwnGrid(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -58,12 +40,11 @@ func TestTheRecipeBookFillsThePlayersOwnGrid(t *testing.T) {
 		t.Error("a placement the inventory could pay was answered with the ghost recipe")
 	}
 	want := map[int16]protocol.ItemStack{
-		0: servertest.ItemStack(t, "minecraft:crafting_table", 1),
-		1: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		2: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		3: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		4: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		// The hotbar slot the four planks came out of.
+		0:  servertest.ItemStack(t, "minecraft:crafting_table", 1),
+		1:  servertest.ItemStack(t, "minecraft:oak_planks", 1),
+		2:  servertest.ItemStack(t, "minecraft:oak_planks", 1),
+		3:  servertest.ItemStack(t, "minecraft:oak_planks", 1),
+		4:  servertest.ItemStack(t, "minecraft:oak_planks", 1),
 		36: servertest.ItemStack(t, "minecraft:oak_planks", 1),
 	}
 	for slot, stack := range want {
@@ -78,9 +59,6 @@ func TestTheRecipeBookFillsThePlayersOwnGrid(t *testing.T) {
 	}
 }
 
-// TestTheRecipeBookFillsACraftingTablesGrid places the same shaped recipe in
-// a crafting table's 3x3, where its two-by-two lands in the top left corner -
-// four squares slot 1, 2, 4 and 5 - leaving the rest of the grid empty.
 func TestTheRecipeBookFillsACraftingTablesGrid(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -99,12 +77,11 @@ func TestTheRecipeBookFillsACraftingTablesGrid(t *testing.T) {
 		t.Error("a placement the inventory could pay was answered with the ghost recipe")
 	}
 	want := map[int16]protocol.ItemStack{
-		0: servertest.ItemStack(t, "minecraft:crafting_table", 1),
-		1: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		2: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		4: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		5: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		// Window slot 37 is the hotbar's first in this window's numbering.
+		0:  servertest.ItemStack(t, "minecraft:crafting_table", 1),
+		1:  servertest.ItemStack(t, "minecraft:oak_planks", 1),
+		2:  servertest.ItemStack(t, "minecraft:oak_planks", 1),
+		4:  servertest.ItemStack(t, "minecraft:oak_planks", 1),
+		5:  servertest.ItemStack(t, "minecraft:oak_planks", 1),
 		37: servertest.ItemStack(t, "minecraft:oak_planks", 1),
 	}
 	for slot, stack := range want {
@@ -121,8 +98,6 @@ func TestTheRecipeBookFillsACraftingTablesGrid(t *testing.T) {
 	}
 }
 
-// knowsSmelting is a player file whose book holds the raw iron smelting
-// recipe.
 func knowsSmelting(t *testing.T) *config.Config {
 	t.Helper()
 	cfg := servertest.SurvivalTestConfig()
@@ -136,8 +111,6 @@ func knowsSmelting(t *testing.T) *config.Config {
 	return cfg
 }
 
-// readBookSquareItems reads an item-list square's items in the order sent: a
-// tag display whose HolderSet announces an inline list of n IDs as n+1.
 func readBookSquareItems(t *testing.T, r *protocol.Reader) []int32 {
 	t.Helper()
 	if typ := r.ReadVarInt(); typ != 6 {
@@ -154,10 +127,6 @@ func readBookSquareItems(t *testing.T, r *protocol.Reader) []int32 {
 	return items
 }
 
-// TestTheRecipeBookFillsAFurnacesInput places the smelting recipe in an open
-// furnace: the raw iron moves into slot 0. With none in the inventory the
-// client is answered with the ghost recipe.
-// vanilla: AbstractFurnaceMenu.handlePlacement
 func TestTheRecipeBookFillsAFurnacesInput(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, knowsSmelting(t))
@@ -181,20 +150,10 @@ func TestTheRecipeBookFillsAFurnacesInput(t *testing.T) {
 	}
 }
 
-// TestTheRecipeBookPlacesAShapelessRecipe places a shapeless recipe in both
-// grids, through a player whose file names it: one oak log moves into the
-// first cell and the result slot comes to hold the four planks it makes.
 func TestTheRecipeBookPlacesAShapelessRecipe(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
 	cfg.LevelName = t.TempDir()
-	// The fixture is the file a vanilla server wrote for the offline
-	// player "Packrat", whose recipe book the data pack filled with every
-	// recipe advancement hands out - the shapeless oak planks among them -
-	// and whose inventory holds seventeen oak logs to place it with. The
-	// player arrives where the file left them, and the flat world this
-	// server generates has stone there, so the air it carved out comes
-	// before the loading screen lifts.
 	before := servertest.InstallPlayerFixture(t, cfg, "Packrat", "vanilla-inventory.dat")
 
 	srv, connect := servertest.Start(t, cfg)
@@ -224,8 +183,6 @@ func TestTheRecipeBookPlacesAShapelessRecipe(t *testing.T) {
 	planks := servertest.ItemID(t, "minecraft:oak_planks")
 	oneLog := protocol.ItemStack{ItemID: log, Count: 1}
 
-	// First in the player's own 2x2: slot 37 carries the seventeen logs of
-	// the file's first hotbar stack, one of which leaves it.
 	w := &servertest.WindowedClient{Client: c, WantBlockEntityType: -1}
 	w.Window = 0
 	w.States = map[int32]int32{0: 1}
@@ -245,9 +202,6 @@ func TestTheRecipeBookPlacesAShapelessRecipe(t *testing.T) {
 		t.Errorf("slot 37 = %+v, want the sixteen logs left of seventeen", got)
 	}
 
-	// Then in a crafting table stood in the carved-out air beside them, the
-	// one-ingredient recipe fills wherever it lands - the first cell - in
-	// the table's 3x3 the same as in the 2x2.
 	table := servertest.BlockState(t, "minecraft:crafting_table")
 	if !srv.SetBlock(x, y, z+1, table) {
 		t.Fatal("could not stand the crafting table")
@@ -267,22 +221,15 @@ func TestTheRecipeBookPlacesAShapelessRecipe(t *testing.T) {
 	} else if got.ItemID != planks || got.Count != 4 {
 		t.Errorf("result slot = %+v, want four oak planks", got)
 	}
-	// Window slot 38 is the hotbar stack the logs ride in, in this
-	// window's numbering: the fifteen left of sixteen.
 	if got := slots[38]; got.ItemID != log || got.Count != 15 {
 		t.Errorf("slot 38 = %+v, want fifteen oak logs", got)
 	}
 }
 
-// TestARecipeThePlayerCannotCraftGetsTheGhostRecipe places the crafting
-// table recipe with too few planks to make it: the answer is the ghost
-// recipe and nothing else, and what the grid held is handed back to the
-// inventory first.
 func TestARecipeThePlayerCannotCraftGetsTheGhostRecipe(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
 
-	// Three planks altogether, none of them spent yet.
 	srv.GiveSlot("Testificate", 36, servertest.ItemStack(t, "minecraft:oak_planks", 3))
 
 	slots, ghost := w.PlaceRecipe(craftingTableRecipe, w.Window, false)
@@ -294,8 +241,6 @@ func TestARecipeThePlayerCannotCraftGetsTheGhostRecipe(t *testing.T) {
 		t.Errorf("a ghosted placement also corrected slots %v, want the inventory left alone", slots)
 	}
 
-	// The next click moves all three onto the grid: the placement still
-	// needs a fourth, the ghost comes again and the grid is handed back.
 	w.Click(36, 0, protocol.ClickModePickup)
 	w.SettleTrackingState()
 	w.Click(1, 0, protocol.ClickModePickup)
@@ -319,10 +264,6 @@ func TestARecipeThePlayerCannotCraftGetsTheGhostRecipe(t *testing.T) {
 	}
 }
 
-// TestRecipeBookSettingsSurviveARejoin flips the book's open and filtering
-// toggles through the Change Recipe Book Settings packet, and reads them
-// back from the join of the connection that follows: the crafting book is
-// open, the furnace is set to filter, and every other switch stays off.
 func TestRecipeBookSettingsSurviveARejoin(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -371,23 +312,16 @@ func TestRecipeBookSettingsSurviveARejoin(t *testing.T) {
 	c.Disconnect()
 }
 
-// bookAdd is one Recipe Book Add as the tests read them: each entry's
-// display ID and flags, and whether the packet replaces the book.
 type bookAdd struct {
 	entries []bookAddEntry
 	replace bool
 }
 
-// bookAddEntry is one entry of a Recipe Book Add: the display ID the packet
-// named and the entry's flags byte.
 type bookAddEntry struct {
 	id    int32
 	flags uint8
 }
 
-// readBookAdd reads one Recipe Book Add whole. Walking a display past its
-// squares is what makes an entry's flags reachable at all, so every slot
-// display shape the server writes is stepped over on the way.
 func readBookAdd(t *testing.T, data []byte) bookAdd {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -416,8 +350,6 @@ func readBookAdd(t *testing.T, data []byte) bookAdd {
 	return add
 }
 
-// readBookDisplay steps over one display: the shape, the squares, the
-// result and the station.
 func readBookDisplay(t *testing.T, r *protocol.Reader) {
 	t.Helper()
 	switch r.ReadVarInt() {
@@ -449,8 +381,6 @@ func readBookDisplay(t *testing.T, r *protocol.Reader) {
 	readBookSlotDisplay(t, r) // the station
 }
 
-// readBookSlotDisplay steps over one square of a display, whichever of the
-// slot display shapes the server filled it with.
 func readBookSlotDisplay(t *testing.T, r *protocol.Reader) {
 	t.Helper()
 	typ := r.ReadVarInt()
@@ -481,8 +411,6 @@ func readBookSlotDisplay(t *testing.T, r *protocol.Reader) {
 	}
 }
 
-// readBookRequirements steps over one square's ID Set: the tag a type 0
-// names, or the set of items an ad-hoc one lists, its count minus one.
 func readBookRequirements(t *testing.T, r *protocol.Reader) {
 	t.Helper()
 	set := r.ReadVarInt()
@@ -495,7 +423,6 @@ func readBookRequirements(t *testing.T, r *protocol.Reader) {
 	}
 }
 
-// bookAddIDs is the set of display IDs the adds named.
 func bookAddIDs(adds []bookAdd) map[int32]bool {
 	ids := map[int32]bool{}
 	for _, add := range adds {
@@ -506,8 +433,6 @@ func bookAddIDs(adds []bookAdd) map[int32]bool {
 	return ids
 }
 
-// bookAddNames names the display IDs the packet named, for a failure
-// message.
 func bookAddNames(t *testing.T, ids map[int32]bool) []string {
 	t.Helper()
 	names := make([]string, 0, len(ids))
@@ -522,8 +447,6 @@ func bookAddNames(t *testing.T, ids map[int32]bool) []string {
 	return names
 }
 
-// bookAddOfNames looks the recipe names' display IDs up: the set a Recipe
-// Book Add is expected to name exactly.
 func bookAddOfNames(t *testing.T, names ...string) map[int32]bool {
 	t.Helper()
 	ids := make(map[int32]bool, len(names))
@@ -537,10 +460,6 @@ func bookAddOfNames(t *testing.T, names ...string) map[int32]bool {
 	return ids
 }
 
-// collectBookAdds pumps the next n ticks, collecting every Recipe Book Add
-// they send, and reports whether any arrived. The unlock rides the mailbox
-// on the tick clock, so a give's grant is there within n ticks or not at
-// all.
 func collectBookAdds(c *servertest.Client, srv *server.Server, n uint64) (adds []bookAdd, arrived bool) {
 	c.T.Helper()
 	c.PumpTicks(srv, n, func(id int32, data []byte) bool {
@@ -552,10 +471,6 @@ func collectBookAdds(c *servertest.Client, srv *server.Server, n uint64) (adds [
 	return adds, len(adds) > 0
 }
 
-// planksUnlockedRecipes are the recipes oak planks unlock, the ones whose
-// recipe advancement's criteria name either them or the planks tag; the
-// crafting table the player arrives knowing is not among them. vanilla: the
-// recipe advancements of vanilla's data pack
 var planksUnlockedRecipes = []string{
 	"minecraft:barrel",
 	"minecraft:oak_button",
@@ -570,8 +485,6 @@ var planksUnlockedRecipes = []string{
 	"minecraft:stick",
 }
 
-// boatRecipes are the recipes the boats' in_water criterion unlocks, every
-// wood's boat among them. vanilla: the boat recipe advancements' in_water
 var boatRecipes = []string{
 	"minecraft:acacia_boat",
 	"minecraft:bamboo_raft",
@@ -586,11 +499,6 @@ var boatRecipes = []string{
 	"minecraft:spruce_boat",
 }
 
-// TestIngredientsUnlockTheirRecipes gives a fresh player oak planks, which
-// passes the unlock criteria of the recipes that ask for them or for the
-// planks tag: each arrives in a Recipe Book Add of its own tick, notified
-// and highlighted as new, without replacing the book. The recipes of the
-// other woods' families stay locked: their criteria name their own planks.
 func TestIngredientsUnlockTheirRecipes(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -626,10 +534,6 @@ func TestIngredientsUnlockTheirRecipes(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestUnlockedRecipesSurviveARejoin unlocks the oak plank recipes, leaves
-// and comes back: the join's book carries the same set plus the crafting
-// table the player arrived knowing, and no grant arrives again, which is
-// the player file's recipeBook at work.
 func TestUnlockedRecipesSurviveARejoin(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -677,18 +581,12 @@ func TestUnlockedRecipesSurviveARejoin(t *testing.T) {
 	}
 	c.MarkLoaded()
 
-	// The set on disk is the one the player left with: nothing is granted
-	// again on the ticks that follow.
 	if adds, arrived := collectBookAdds(c, srv, 3); arrived {
 		t.Errorf("the rejoined player was granted %s again, want no new grant", bookAddNames(t, bookAddIDs(adds)))
 	}
 	c.Disconnect()
 }
 
-// TestStandingInWaterUnlocksTheBoats puts water under a fresh player's
-// feet, which passes the boats' criteria: all eleven name the water a body
-// stands in, and none of them takes an ingredient.
-// vanilla: the boat recipe advancements' in_water
 func TestStandingInWaterUnlocksTheBoats(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig())
@@ -727,7 +625,6 @@ func TestLimitedCraftingRequiresUnlockedRecipes(t *testing.T) {
 				w.UseBlock(4, 64, 0)
 				w.ExpectContainerOpen(protocol.MenuCrafting, false, 0, 0, 0)
 			}
-			// Keep ingredient unlocks from changing the book during the assertions.
 			servertest.HoldTicks(t, srv)
 			log := servertest.ItemStack(t, "minecraft:oak_log", 1)
 			planks := servertest.ItemStack(t, "minecraft:oak_planks", 4)
@@ -744,7 +641,6 @@ func TestLimitedCraftingRequiresUnlockedRecipes(t *testing.T) {
 			w.Click(1, 0, protocol.ClickModePickup)
 			w.ExpectClickResult(map[int16]protocol.ItemStack{0: {}, 1: log}, protocol.ItemStack{})
 
-			// Each way of taking a result must refuse the locked recipe.
 			for _, mode := range []int32{protocol.ClickModePickup, protocol.ClickModeQuickMove, protocol.ClickModeSwap, protocol.ClickModeThrow} {
 				w.Click(0, 0, mode)
 				w.ExpectClickResult(nil, protocol.ItemStack{})
@@ -754,7 +650,6 @@ func TestLimitedCraftingRequiresUnlockedRecipes(t *testing.T) {
 				expectLimitedCraftingResult(w, protocol.ItemStack{})
 			}
 
-			// A stale state forces a full sync, which must also hide the result.
 			w.ClickWithState(0, 0, protocol.ClickModePickup, -1)
 			response := w.CollectClickResponse()
 			if len(response.Contents) != 1 || !response.Contents[0].Slots[0].Empty() || !response.Contents[0].Slots[1].Equal(log) {
@@ -777,7 +672,6 @@ func TestLimitedCraftingRequiresUnlockedRecipes(t *testing.T) {
 	}
 }
 
-// expectLimitedCraftingResult tracks the permission change's new window state.
 func expectLimitedCraftingResult(w *servertest.WindowedClient, want protocol.ItemStack) {
 	w.T.Helper()
 	for _, correction := range w.CollectContainerSlots() {

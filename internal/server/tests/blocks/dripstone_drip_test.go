@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A stalactite drips the fluid above its root into a cauldron below its tip,
-// or turns mud there into clay. The random tick's die is pinned through
-// TransferDripstoneFluid so the chances are tested at their edges.
-// vanilla: PointedDripstoneBlock.maybeTransferFluid,
-// AbstractCauldronBlock.tick
-
 const (
 	dripX, dripZ = 5, 0
 	cauldronY    = 64
@@ -24,7 +18,6 @@ const (
 	worldEventCauldronWater = 1047
 	worldEventCauldronLava  = 1046
 
-	// Vanilla's transfer chances, the thresholds the edges are pinned around.
 	dripWaterChance = float32(0.17578125)
 	dripLavaChance  = float32(0.05859375)
 )
@@ -40,13 +33,9 @@ func dripCauldron(name string, level string) uint16 {
 	return registry.MustState(name, map[string]string{"level": level})
 }
 
-// buildStalactite clears the column above the cauldron cell and builds a
-// two-block stalactite whose tip is at tipY, a stone root above it and the
-// block given on top of the root. The cauldron cell is left for the caller.
 func buildStalactite(t *testing.T, srv *server.Server, dimension string, tipY int32, above uint16) {
 	t.Helper()
 	set := func(y int32, state uint16) {
-		// A write that changes nothing reports false.
 		srv.SetBlockInDimension(dimension, dripX, y, dripZ, state)
 		if got := srv.BlockInDimension(dimension, dripX, y, dripZ); got != state {
 			t.Fatalf("block at y=%d is %d, want %d", y, got, state)
@@ -61,7 +50,6 @@ func buildStalactite(t *testing.T, srv *server.Server, dimension string, tipY in
 	set(tipY+3, above)
 }
 
-// below is the roll just under a chance.
 func below(chance float32) float32 { return math.Nextafter32(chance, 0) }
 
 func TestStalactiteDripsWaterIntoACauldronAfterTheFallDelay(t *testing.T) {
@@ -111,7 +99,6 @@ func TestStalactiteDripsLavaIntoAnEmptyCauldron(t *testing.T) {
 	c.AwaitWorldEvent(worldEventCauldronLava)
 }
 
-// TestStalactiteTransferChances pins the die at both sides of each chance.
 func TestStalactiteTransferChances(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

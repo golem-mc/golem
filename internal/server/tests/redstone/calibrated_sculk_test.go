@@ -1,9 +1,5 @@
 package redstone
 
-// The calibrated sculk sensor: a sixteen-block range, ten active ticks, a
-// frequency filter read off the powered back face, and no signal out of it.
-// vanilla: CalibratedSculkSensorBlock, CalibratedSculkSensorBlockEntity
-
 import (
 	"sync/atomic"
 	"testing"
@@ -14,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// calibratedAt stands a calibrated sensor facing north at (x, 64, 4).
 func calibratedAt(t *testing.T, srv *server.Server, x int32) {
 	t.Helper()
 	srv.SetBlock(x, 64, 4, servertest.MustState(t, "minecraft:calibrated_sculk_sensor",
@@ -27,11 +22,6 @@ func expectCalibrated(t *testing.T, srv *server.Server, x int32, phase, power st
 		map[string]string{"sculk_sensor_phase": phase, "power": power, "facing": "north"})
 }
 
-// TestACalibratedSculkSensorHearsSixteenBlocksForTenTicks places stone twelve
-// blocks from a calibrated sensor and from a plain one: only the calibrated
-// one hears it, with power 4, and goes quiet after ten active ticks.
-// vanilla: CalibratedSculkSensorBlockEntity.VibrationUser.getListenerRadius,
-// CalibratedSculkSensorBlock.getActiveTicks
 func TestACalibratedSculkSensorHearsSixteenBlocksForTenTicks(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -43,7 +33,6 @@ func TestACalibratedSculkSensorHearsSixteenBlocksForTenTicks(t *testing.T) {
 	servertest.RunTicks(t, srv, 11)
 	expectCalibrated(t, srv, 14, "inactive", "0")
 	servertest.RunTicks(t, srv, 1)
-	// 15 - floor(15/16 * 12)
 	expectCalibrated(t, srv, 14, "active", "4")
 	servertest.ExpectBlockNamed(t, srv, 14, 64, 6, "minecraft:sculk_sensor",
 		map[string]string{"sculk_sensor_phase": "inactive", "power": "0"})
@@ -55,10 +44,6 @@ func TestACalibratedSculkSensorHearsSixteenBlocksForTenTicks(t *testing.T) {
 	expectCalibrated(t, srv, 14, "inactive", "0")
 }
 
-// TestACalibratedSculkSensorFiltersByItsBackSignal powers the back of the
-// sensor with 13, the frequency of a placed block: a placed block is heard, a
-// broken one (12) is not.
-// vanilla: CalibratedSculkSensorBlockEntity.VibrationUser.canReceiveVibration
 func TestACalibratedSculkSensorFiltersByItsBackSignal(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -70,7 +55,6 @@ func TestACalibratedSculkSensorFiltersByItsBackSignal(t *testing.T) {
 	c.Settle()
 	servertest.RunTicks(t, srv, 8)
 	expectCalibrated(t, srv, 4, "inactive", "0")
-	// Unfiltered, the same break is heard.
 	srv.SetBlock(4, 64, 5, servertest.MustState(t, "minecraft:air", nil))
 	c.BreakBlock(3, 63, 4)
 	c.Settle()
@@ -84,14 +68,12 @@ func TestACalibratedSculkSensorFiltersByItsBackSignal(t *testing.T) {
 	expectCalibrated(t, srv, 4, "active", "14")
 }
 
-// vanilla: ShelfBlock.neighborChanged, VibrationSystem.VIBRATION_FREQUENCY_FOR_EVENT
 func TestAShelfPowerEdgeActivatesACalibratedSculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
 	servertest.HoldTicks(t, srv)
 	servertest.LayComparatorScene(t, c, srv, 1, 64, 4)
 	calibratedAt(t, srv, 0)
-	// The shelf is at the listener's range limit, the power source beyond it.
 	servertest.Setblock(t, c, 16, 64, 4, "oak_shelf[facing=north]")
 	expectCalibrated(t, srv, 0, "inactive", "0")
 
@@ -114,7 +96,6 @@ func TestAShelfPowerEdgeActivatesACalibratedSculkSensor(t *testing.T) {
 	}
 }
 
-// vanilla: LivingEntity.onEquipItem, VibrationSystem.VIBRATION_FREQUENCY_FOR_EVENT
 func TestSaddlingHorsePostsEquip(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

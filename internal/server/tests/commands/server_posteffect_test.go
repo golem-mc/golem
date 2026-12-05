@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// postEffectsPayload is the Post Effects packet for ids.
 func postEffectsPayload(ids ...string) string {
 	var b protocol.Buffer
 	b.PutVarInt(int32(len(ids)))

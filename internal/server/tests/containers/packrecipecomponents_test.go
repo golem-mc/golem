@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// withComponents returns stack with the named components read onto it.
 func withComponents(t *testing.T, stack protocol.ItemStack, components map[string]nbt.Tag) protocol.ItemStack {
 	t.Helper()
 	for name, value := range components {
@@ -22,7 +21,6 @@ func withComponents(t *testing.T, stack protocol.ItemStack, components map[strin
 	return stack
 }
 
-// vanilla: ItemStackTemplate.CODEC, ShapedRecipe.assemble
 func TestAPackRecipeResultKeepsItsComponents(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.BlockTestConfig()
@@ -48,7 +46,6 @@ func TestAPackRecipeResultKeepsItsComponents(t *testing.T) {
 	}, wand)
 }
 
-// vanilla: AbstractCookingRecipe.assemble, AbstractFurnaceBlockEntity.burn
 func TestAPackSmeltingResultKeepsItsComponents(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.BlockTestConfig()
@@ -77,7 +74,6 @@ func TestAPackSmeltingResultKeepsItsComponents(t *testing.T) {
 	}
 }
 
-// taggedStick is the stick the pack recipes below make.
 func taggedStick(t *testing.T) protocol.ItemStack {
 	t.Helper()
 	return withComponents(t, servertest.ItemStack(t, "minecraft:stick", 1), map[string]nbt.Tag{
@@ -87,7 +83,6 @@ func taggedStick(t *testing.T) protocol.ItemStack {
 
 const taggedStickResult = `"result":{"id":"minecraft:stick","components":{"minecraft:custom_data":{"wand":1}}}`
 
-// vanilla: SingleItemRecipe.assemble
 func TestAPackStonecuttingResultKeepsItsComponents(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.BlockTestConfig()
@@ -106,7 +101,6 @@ func TestAPackStonecuttingResultKeepsItsComponents(t *testing.T) {
 	expectCorrectedSlots(w, map[int16]protocol.ItemStack{stoneResultSlot: taggedStick(t)})
 }
 
-// vanilla: SmithingTransformRecipe.assemble, TransmuteRecipe.createWithOriginalComponents
 func TestAPackSmithingResultLaysItsComponentsOverTheBases(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.SurvivalTestConfig()
@@ -138,7 +132,6 @@ func TestAPackSmithingResultLaysItsComponentsOverTheBases(t *testing.T) {
 	}, protocol.ItemStack{})
 }
 
-// vanilla: CampfireBlockEntity.cookTick
 func TestAPackCampfireResultKeepsItsComponents(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.SurvivalTestConfig()
@@ -166,7 +159,6 @@ func TestAPackCampfireResultKeepsItsComponents(t *testing.T) {
 	}
 }
 
-// vanilla: ServerPlayer.recipeBook, RecipeDisplay.result
 func TestARecipeBookDisplaysAPackResultWithItsComponents(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.SurvivalTestConfig()

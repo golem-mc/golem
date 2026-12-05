@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: LivingEntity.getDimensions, LivingEntity.onAttributeUpdated
 func TestMannequinBoxFollowsScale(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

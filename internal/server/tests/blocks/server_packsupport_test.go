@@ -9,13 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAPackedSoilTagHoldsAFlower checks that a flower's soil is the
-// minecraft:supports_vegetation tag in force: a data pack that adds the
-// netherite block to it lets a poppy stand on one from startup, and /reload
-// with the pack's entry gone refuses it again. The tag tables are
-// process-wide, so the test is not parallel and puts the built-in tags back
-// when it ends.
-// vanilla: VegetationBlock.mayPlaceOn
 func TestAPackedSoilTagHoldsAFlower(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	cfg := servertest.BlockTestConfig()

@@ -11,12 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The door-like hand uses: the iron trapdoor that ignores them, the fence
-// gate that swings away from its opener, and the one sound a swing plays —
-// to everyone but the opener, whose client predicts it.
-
-// vanilla: DoorBlock.useWithoutItem, TrapDoorBlock.useWithoutItem,
-// FenceGateBlock.useWithoutItem
 func TestPoplarBlocksOpenByHand(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"minecraft:poplar_door", "minecraft:poplar_trapdoor", "minecraft:poplar_fence_gate"} {
@@ -52,10 +46,6 @@ func TestPoplarBlocksOpenByHand(t *testing.T) {
 	}
 }
 
-// TestIronTrapdoorIgnoresHandUse right-clicks an iron trapdoor: it stays
-// shut and the click stays free for the held block, which places against it
-// instead — vanilla's InteractionResult.PASS for a set that can't be opened
-// by hand. vanilla: TrapDoorBlock.useWithoutItem
 func TestIronTrapdoorIgnoresHandUse(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
@@ -65,7 +55,6 @@ func TestIronTrapdoorIgnoresHandUse(t *testing.T) {
 		t.Fatal("could not stand the iron trapdoor")
 	}
 
-	// The stone in hand is what a passed click falls through to.
 	stone, _ := registry.ItemID("minecraft:stone")
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: stone, Count: 1})
 	c.UseBlock(5, 64, 0)
@@ -75,11 +64,6 @@ func TestIronTrapdoorIgnoresHandUse(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 5, 65, 0, "minecraft:stone", nil)
 }
 
-// TestGateOpensAwayFromItsOpener opens two fence gates from the south: the
-// one whose facing meets the opener's look direction head-on turns to face
-// away from them, and the one already facing their way keeps its facing —
-// vanilla only turns a gate whose facing is the opener direction's
-// opposite. vanilla: FenceGateBlock.useWithoutItem
 func TestGateOpensAwayFromItsOpener(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
@@ -92,16 +76,12 @@ func TestGateOpensAwayFromItsOpener(t *testing.T) {
 	c.MoveToGround(4.5, 64, 2.5, true)
 	c.Settle()
 
-	// Looking north (yaw 180) meets the first gate face-on: it swings to
-	// face north, away from the opener.
 	c.FacePlayer(4.5, 64, 2.5, 180, 0)
 	c.UseBlock(3, 64, 0)
 	c.Settle()
 	servertest.ExpectBlockNamed(t, srv, 3, 64, 0, "minecraft:oak_fence_gate",
 		map[string]string{"facing": "north", "open": "true"})
 
-	// Looking south (yaw 0) meets the second gate from behind its facing:
-	// it opens where it stands.
 	c.FacePlayer(4.5, 64, 2.5, 0, 0)
 	c.UseBlock(5, 64, 0)
 	c.Settle()
@@ -109,11 +89,6 @@ func TestGateOpensAwayFromItsOpener(t *testing.T) {
 		map[string]string{"facing": "south", "open": "true"})
 }
 
-// TestPlacingAPoweredDoorOpensItInThePlacement places a door beside a
-// redstone block: the placement's first block update is already open and
-// powered, rather than the door standing shut for the redstone pass to swing
-// it with a second sound.
-// vanilla: DoorBlock.getStateForPlacement
 func TestPlacingAPoweredDoorOpensItInThePlacement(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -125,7 +100,6 @@ func TestPlacingAPoweredDoorOpensItInThePlacement(t *testing.T) {
 	entityID := watcher.ExpectPlayerAdded("Actor")
 	watcher.ExpectAnnouncement("multiplayer.player.joined", "Actor")
 
-	// A redstone block beside the door's lower cell powers the placement.
 	redstone, _ := registry.FindState("minecraft:redstone_block", nil)
 	if !srv.SetBlock(4, 64, 0, redstone) {
 		t.Fatal("could not stand the redstone block")
@@ -146,7 +120,6 @@ func TestPlacingAPoweredDoorOpensItInThePlacement(t *testing.T) {
 	actor.FacePlayer(5.5, 64, 2.5, 0, 0)
 	actor.PlaceBlock(5, 63, 0, protocol.FaceTop)
 
-	// The door's lower half on the very first update, before anything else.
 	var lower *servertest.BlockChange
 	doorSounds := 0
 	watcher.ReadTicks(srv, 1200, func(id int32, data []byte) bool {
@@ -172,7 +145,6 @@ func TestPlacingAPoweredDoorOpensItInThePlacement(t *testing.T) {
 		t.Errorf("the door's first update is %s %v, want the lower half open and powered", name, props)
 	}
 
-	// Nothing swings the door afterwards: the placement already opened it.
 	servertest.HoldTicks(t, srv)
 	watcher.ReadTicks(srv, servertest.QuietTicks, func(id int32, data []byte) bool {
 		if id == protocol.IDPlaySoundEffect && protocol.NewReader(data).ReadVarInt()-1 == open {
@@ -190,11 +162,6 @@ func TestPlacingAPoweredDoorOpensItInThePlacement(t *testing.T) {
 	watcher.ExpectPlayerRemoved(entityID, "Actor")
 }
 
-// TestPlacingNextToASignalOpensTrapdoorsAndGates places each trapdoor and
-// fence gate beside a redstone block and with no signal: a powered placement
-// arrives open and powered in its first update with no open sound, an
-// unpowered one closed.
-// vanilla: TrapDoorBlock.getStateForPlacement, FenceGateBlock.getStateForPlacement
 func TestPlacingNextToASignalOpensTrapdoorsAndGates(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ block, sound string }{

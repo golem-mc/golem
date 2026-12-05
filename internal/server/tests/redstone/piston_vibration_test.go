@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAPistonExtendingActivatesASculkSensor: the extend posts block_activate,
-// frequency 10.
-// vanilla: PistonBaseBlock.triggerEvent
 func TestAPistonExtendingActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := comparatorSensorScene(t)
@@ -19,9 +16,6 @@ func TestAPistonExtendingActivatesASculkSensor(t *testing.T) {
 	expectComparator(t, srv, "10")
 }
 
-// TestAStickyPistonRetractingActivatesASculkSensor: the contract posts
-// block_deactivate, frequency 9.
-// vanilla: PistonBaseBlock.triggerEvent
 func TestAStickyPistonRetractingActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := comparatorSensorScene(t)

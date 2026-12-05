@@ -8,16 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The redstone-primed TNT tests: a TNT block that redstone powers must be
-// taken out with the normal flags-3 removal — so water flows in, a wire or
-// door resting on it reacts and an observer watching it fires — and replaced
-// by a primed body shown to the client.
-// vanilla: TntBlock.neighborChanged
-
-// TestPressurePlatePrimesTNTBesideIt stands four TNT blocks around the block
-// a pressure plate sits on, then steps a player onto the plate: every block
-// must go to air, a primed body must stand in its place and be shown to the
-// client, and the four must explode at the end of the fuse.
 func TestPressurePlatePrimesTNTBesideIt(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.BlockTestConfig(), "Plater")

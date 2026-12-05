@@ -10,11 +10,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// oakBoatDisplay is the display ID of minecraft:oak_boat, a recipe a new
-// player does not know.
 var oakBoatDisplay = registry.CraftingDisplayOfName("minecraft:oak_boat").ID
 
-// recipeRun is what one /recipe command sent back.
 type recipeRun struct {
 	adds    [][]byte
 	removes [][]byte
@@ -30,10 +27,6 @@ func (r recipeRun) said(key string) bool {
 	return false
 }
 
-// runRecipe runs command and reads up to its answer in the chat. The server
-// sends the book packet before the answer, so this reads all the command
-// sent; a ping settle would not, since the ping can be answered before the
-// command runs and leave its packets for the next call.
 func runRecipe(c *servertest.Client, command string) recipeRun {
 	c.T.Helper()
 	var got recipeRun
@@ -64,10 +57,6 @@ func recipeClient(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestRecipeGiveAndTakeSendTheBookPackets gives a recipe the player does not
-// know, which arrives as a Recipe Book Add that adds to the book rather than
-// replacing it, then takes it back with a Recipe Book Remove naming its
-// display. Repeating either changes nothing and fails.
 func TestRecipeGiveAndTakeSendTheBookPackets(t *testing.T) {
 	t.Parallel()
 	_, c := recipeClient(t)
@@ -117,8 +106,6 @@ func TestRecipeGiveAndTakeSendTheBookPackets(t *testing.T) {
 	}
 }
 
-// TestRecipeStarGivesEveryRecipe unlocks every recipe kind: the packet carries every display the player did not already hold,
-// and the feedback counts the recipes given.
 func TestRecipeStarGivesEveryRecipe(t *testing.T) {
 	t.Parallel()
 	_, c := recipeClient(t)
@@ -129,7 +116,6 @@ func TestRecipeStarGivesEveryRecipe(t *testing.T) {
 	if len(got.adds) != 1 {
 		t.Fatalf("give * sent %d adds, want 1", len(got.adds))
 	}
-	// The crafting table is the one recipe a new player already holds.
 	if n, want := protocol.NewReader(got.adds[0]).ReadVarInt(), int32(all-1); n != want {
 		t.Errorf("give * added %d entries, want %d", n, want)
 	}
@@ -145,7 +131,6 @@ func TestRecipeStarGivesEveryRecipe(t *testing.T) {
 	}
 }
 
-// TestRecipeUnknownRecipeIsRefused names a recipe the table does not hold.
 func TestRecipeUnknownRecipeIsRefused(t *testing.T) {
 	t.Parallel()
 	_, c := recipeClient(t)
@@ -156,8 +141,6 @@ func TestRecipeUnknownRecipeIsRefused(t *testing.T) {
 	}
 }
 
-// TestRecipeGiveSurvivesARejoin keeps the granted recipe in the player's
-// file: the next join's book names its display.
 func TestRecipeGiveSurvivesARejoin(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

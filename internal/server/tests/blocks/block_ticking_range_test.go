@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// setupTickPair builds a water source and a lit furnace with a smeltable item
-// on a stone floor at chunk column cx.
 func setupTickPair(srv *server.Server, cx int32) (water, furnace [3]int32) {
 	x := cx*16 + 4
 	srv.RunLine(fmt.Sprintf("fill %d 63 0 %d 63 12 stone", x-2, x+8))
@@ -30,9 +28,6 @@ func cookProgress(t *testing.T, srv *server.Server, p [3]int32) int32 {
 	return spent
 }
 
-// Scheduled fluid ticks and block entities hold still outside the simulation
-// distance plus one chunk, and run again once a player comes near.
-// vanilla: LevelTicks.tick, Level.tickBlockEntities, ServerLevel.shouldTickBlocksAt
 func TestBlocksBeyondTheSimulationDistanceStandStill(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -68,20 +63,14 @@ func TestBlocksBeyondTheSimulationDistanceStandStill(t *testing.T) {
 		t.Errorf("far water did not spread once a player came near")
 	}
 
-	// A forced chunk and its neighbours tick with no player near.
 	c.MoveToGround(8.5, 64, 0.5, true)
 	c.Settle()
-	// The returning player's chunk sender may not have acquired this chunk
-	// yet. Hold it across placement and force-loading so an unload cannot
-	// save the visit with time still left on its delay.
 	const forcedColumn = -9
 	w := srv.OverworldWorld()
 	pos := world.ChunkPos{X: forcedColumn}
 	w.Acquire(pos)
 	defer w.Release(pos)
 	forcedWater, forcedFurnace := setupTickPair(srv, forcedColumn)
-	// The source's first visit is due and parked before the chunk is forced.
-	// vanilla: LiquidBlock.onPlace, WaterFluid.getTickDelay (5 ticks)
 	servertest.RunTicks(t, srv, 5)
 	x, y, z := forcedWater[0], forcedWater[1], forcedWater[2]
 	if got := registry.BlockOf(srv.BlockAt(x, y, z)); got != registry.BlockWater {

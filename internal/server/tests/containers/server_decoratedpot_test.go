@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAPotTakesItemsByHand uses a decorated pot with a stick: one goes in
-// and leaves the hand, a second stacks on it, and a different item is
-// refused with the hand intact.
-// vanilla: DecoratedPotBlock.useItemOn
 func TestAPotTakesItemsByHand(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -46,16 +42,12 @@ func TestAPotTakesItemsByHand(t *testing.T) {
 	}
 }
 
-// potEffects is what one use of a pot sent: the sounds by name, the block
-// action's wobble data, and the particle packets.
 type potEffects struct {
 	sounds    []string
 	wobbles   []int32
 	particles int
 }
 
-// usePot right-clicks the pot with the hand and collects what the server
-// sent before it answered the settle.
 func usePot(t *testing.T, w *servertest.WindowedClient, hand int32) potEffects {
 	t.Helper()
 	var e potEffects
@@ -81,5 +73,4 @@ func usePot(t *testing.T, w *servertest.WindowedClient, hand int32) potEffects {
 	return e
 }
 
-// potLootTable is a table that rolls something other than a stick.
 const potLootTable = "minecraft:chests/village/village_plains_house"

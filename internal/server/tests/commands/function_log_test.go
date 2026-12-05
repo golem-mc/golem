@@ -27,11 +27,6 @@ func (s *syncBuf) String() string {
 	return s.b.String()
 }
 
-// TestFunctionSummonsAndSetblocksLogNothingAtInfo runs a function that
-// summons a marker and sets a block 100 times: the server log gets no INFO
-// line for them, while a player's /summon still sends the operator echo.
-// Not parallel: it swaps the default logger.
-// vanilla: SummonCommand.spawnEntity, SetBlockCommand.setBlock
 func TestFunctionSummonsAndSetblocksLogNothingAtInfo(t *testing.T) {
 	logs := &syncBuf{}
 	prev := slog.Default()

@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestContainerSoundRollsTheSoundSource opens a chest with the tick loop
-// stopped and both dice seeded, and reads the pitch back off the wire: the
-// lid's roll is the sound source's first, not the environment's, whose
-// sequence the tick loop runs too.
 func TestContainerSoundRollsTheSoundSource(t *testing.T) {
 	t.Parallel()
 	const soundSeed, environmentSeed = 73831, 91121
@@ -26,9 +22,6 @@ func TestContainerSoundRollsTheSoundSource(t *testing.T) {
 	}
 	c.Settle()
 
-	// With the loop stopped the environment source does not roll between the
-	// seed and the open, so both sources are the test's to place: the pitch
-	// the open plays is the sound source's first.
 	srv.StopTick()
 	srv.SetSoundSeed(soundSeed)
 	srv.SetEnvironmentSeed(environmentSeed)

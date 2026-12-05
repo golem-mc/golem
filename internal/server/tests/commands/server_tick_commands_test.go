@@ -14,15 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The black-box side of the /tick command's rate, freeze, step and sprint
-// subcommands: the translation keys a change answers with, the Set Ticking
-// State and Step Tick packets every change and every join carry, and the
-// pacing the rate and a sprint run the loop itself by.
-
-// gateClock is a clock the test steps one wait at a time: each release lets
-// the loop finish its current wait, and the clock jumps to whatever the
-// loop asked for. The duration each released wait asked for is recorded,
-// so the pacing the loop runs by is what the test reads.
 type gateClock struct {
 	mu      sync.Mutex
 	now     time.Time
@@ -40,9 +31,6 @@ func (c *gateClock) Now() time.Time {
 	return c.now
 }
 
-// Wait jumps the clock forward to t when t lies ahead, then blocks until
-// the test releases the wait; the release is what makes a wait one of the
-// recorded ones. It returns false once the loop is stopped.
 func (c *gateClock) Wait(t time.Time, done <-chan struct{}) bool {
 	c.mu.Lock()
 	d := t.Sub(c.now)
@@ -61,26 +49,20 @@ func (c *gateClock) Wait(t time.Time, done <-chan struct{}) bool {
 	}
 }
 
-// step releases one wait.
 func (c *gateClock) step() { c.release <- struct{}{} }
 
-// paced reports the per-wait durations the loop asked for, in order.
 func (c *gateClock) paced() []time.Duration {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return append([]time.Duration(nil), c.waits...)
 }
 
-// assertPacing checks the per-wait pacing the loop asked for, waiting for
-// the released waits to have recorded themselves first: a release returns
-// before the loop has written its wait down.
 func assertPacing(t *testing.T, clock *gateClock, want ...time.Duration) {
 	t.Helper()
 	servertest.PollUntil(t, 5*time.Second, func() bool { return len(clock.paced()) == len(want) })
 	assertWaits(t, clock.paced(), want...)
 }
 
-// assertWaits checks the pacing the loop asked for wait by wait.
 func assertWaits(t *testing.T, got []time.Duration, want ...time.Duration) {
 	t.Helper()
 	if len(got) != len(want) {
@@ -93,10 +75,6 @@ func assertWaits(t *testing.T, got []time.Duration, want ...time.Duration) {
 	}
 }
 
-// TestTickFreezeHoldsTheWorldAndTellsEveryone: freeze answers with the
-// frozen status and tells every client the world is frozen; the world's
-// age, its clocks and a hanging block the world would otherwise take out
-// stand still while it is; and unfreeze lets them move again.
 func TestTickFreezeHoldsTheWorldAndTellsEveryone(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -107,14 +85,10 @@ func TestTickFreezeHoldsTheWorldAndTellsEveryone(t *testing.T) {
 	c.ExpectTickingState(20, true)
 	c.ExpectCommandFeedback("commands.tick.status.frozen")
 
-	// A tick in flight when the freeze landed may still advance the clock;
-	// from one whole frozen tick to the next, nothing moves.
 	servertest.AwaitTicks(t, srv, 5)
 	age, day := srv.Time()
 	end := srv.EndClockTime()
 
-	// A hanging sand block holds where it stands: the block ticks and the
-	// falling entity both are of the world's passes a freeze gates.
 	sand, ok := registry.FindState("minecraft:sand", nil)
 	if !ok {
 		t.Fatal("the registry has no sand")
@@ -144,15 +118,10 @@ func TestTickFreezeHoldsTheWorldAndTellsEveryone(t *testing.T) {
 	if moving <= age {
 		t.Error("the unfrozen world's age did not move again")
 	}
-	// The released sand goes out of the world as a falling body.
 	servertest.UntilTicks(t, srv, 100, "block at (3, 70, 3)", func() bool { return srv.BlockAt(3, 70, 3) == 0 })
 	c.Disconnect()
 }
 
-// TestTickStepRunsAFrozenGameForward: the steps a frozen game is asked to
-// run are broadcast in the Step Tick packet and run exactly that many game
-// ticks; a time argument's count is what the packet carries, a stop cancels
-// what is left, and an unfrozen game refuses a step.
 func TestTickStepRunsAFrozenGameForward(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -165,7 +134,6 @@ func TestTickStepRunsAFrozenGameForward(t *testing.T) {
 	servertest.AwaitTicks(t, srv, 5)
 	age, _ := srv.Time()
 
-	// A bare step runs one tick.
 	c.ChatCommand("tick step")
 	c.ExpectTickingStep(1)
 	one := int64(1)
@@ -190,12 +158,9 @@ func TestTickStepRunsAFrozenGameForward(t *testing.T) {
 		t.Errorf("the stepped game ran %d ticks, want 5", at-age)
 	}
 
-	// The steps ran out, so there is no step in progress to stop.
 	c.ChatCommand("tick step stop")
 	c.ExpectFailure("commands.tick.step.stop.fail")
 
-	// A stopped step cancels the ticks left; some of the twenty may already
-	// be in flight before the stop lands.
 	c.ChatCommand("tick step 1s")
 	c.ExpectTickingStep(20)
 	twenty := int64(20)
@@ -208,7 +173,6 @@ func TestTickStepRunsAFrozenGameForward(t *testing.T) {
 		t.Errorf("the stopped step still ran %d ticks of its twenty", at-(age+5))
 	}
 
-	// An unfrozen game refuses a step.
 	c.ChatCommand("tick unfreeze")
 	c.ExpectTickingState(20, false)
 	c.ExpectCommandFeedback("commands.tick.status.running")
@@ -220,10 +184,6 @@ func TestTickStepRunsAFrozenGameForward(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestAFrozenWorldHoldsTheFurnaces: a freeze holds a loaded furnace's
-// cooking, its fuel and its progress standing still, and unfreezing sets it
-// going again.
-// vanilla: Level.tickBlockEntities
 func TestAFrozenWorldHoldsTheFurnaces(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -231,8 +191,6 @@ func TestAFrozenWorldHoldsTheFurnaces(t *testing.T) {
 	servertest.LoadFurnace(t, srv, w, "minecraft:raw_iron", 1, 1)
 
 	srv.RunLine("tick freeze")
-	// One whole frozen tick settles the state; the twenty after it are the
-	// ones nothing may move on.
 	srv.RunTick()
 	spent, total, lit, _, ok := srv.FurnaceAt(4, 64, 0)
 	if !ok {
@@ -256,17 +214,12 @@ func TestAFrozenWorldHoldsTheFurnaces(t *testing.T) {
 	}
 }
 
-// TestAFrozenWorldStillShowsMobsWalkedIntoRange: the mobs' own tick is held
-// by a freeze, but the tracking is not.
-// vanilla: ChunkMap.tick
 func TestAFrozenWorldStillShowsMobsWalkedIntoRange(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
 	cfg.ViewDistance = 4
 	srv, c := servertest.Join(t, cfg, "Walker")
 
-	// Hold the mob's chunk so the herd keeps it while nobody stands there,
-	// and plant the cow a hundred blocks east, past the range.
 	release := srv.HoldChunk(100, 0)
 	defer release()
 	id := srv.SpawnMob("minecraft:cow", 100.5, 64, 0.5)
@@ -285,10 +238,6 @@ func TestAFrozenWorldStillShowsMobsWalkedIntoRange(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestTickRateSetsTheLoopPace: /tick rate asks the loop to wait out the
-// spacing of the new rate between its ticks — two a second here, after the
-// twenty a second it starts at — and the console reads the rate back in
-// the success line.
 func TestTickRateSetsTheLoopPace(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -302,9 +251,6 @@ func TestTickRateSetsTheLoopPace(t *testing.T) {
 		t.Errorf("tick rate answer = %+v, want the one 2.0 rate.success line", out)
 	}
 
-	// The loop's first wait is on the spacing it started at; every wait
-	// after waits the 500ms the rate of two paces by. One wait more is
-	// released than paced, so the reads race no partial wait.
 	clock.step()
 	for range 6 {
 		clock.step()
@@ -318,10 +264,6 @@ func TestTickRateSetsTheLoopPace(t *testing.T) {
 	}
 }
 
-// TestTickSprintRunsItsTicksBackToBack: a sprint's claimed ticks pace the
-// loop at zero — back to back with no wait between them — and the sprint
-// ends on its own with the report line, the pacing back at the rate's
-// spacing after it.
 func TestTickSprintRunsItsTicksBackToBack(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -336,9 +278,6 @@ func TestTickSprintRunsItsTicksBackToBack(t *testing.T) {
 		t.Errorf("tick sprint answer = %+v, want the sprinting status line", out)
 	}
 
-	// The initial wait is the start's; the twenty sprint ticks then run
-	// with no wait between them; the iteration that finishes the sprint
-	// paces the plain rate spacing again, and so does the one after it.
 	clock.step()
 	for range 22 {
 		clock.step()
@@ -357,9 +296,6 @@ func TestTickSprintRunsItsTicksBackToBack(t *testing.T) {
 	}
 }
 
-// TestTickQueryNamesTheFrozenAndSprintingState: the query's status line
-// answers the state the game is in, the frozen one while it is frozen and
-// the sprinting one while a sprint turns.
 func TestTickQueryNamesTheFrozenAndSprintingState(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -386,8 +322,6 @@ func TestTickQueryNamesTheFrozenAndSprintingState(t *testing.T) {
 	c.ExpectFeedbackLine("commands.tick.query.rate.sprinting")
 	c.ExpectFeedbackLine("commands.tick.query.percentiles")
 
-	// The sprint was asked over a frozen world, so its end restores the
-	// freeze.
 	c.ChatCommand("tick sprint stop")
 	c.AwaitSprintReport()
 	c.ExpectTickingState(20, true)

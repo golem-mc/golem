@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// watchEngineWrite lays the cells with the physics loop frozen, fails if the
-// observer already pulses, runs act, and steps physics until the observer
-// pulses.
-//
-// vanilla: Level.setBlock runs the shape pass for every flag set without 16.
 func watchEngineWrite(t *testing.T, lay func(c *servertest.Client), act func(c *servertest.Client), ox, oy, oz int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -45,15 +40,10 @@ func TestFallingSandPulsesTheObserverItLeaves(t *testing.T) {
 	}, 6, 67, 0)
 }
 
-// TestABrokenPistonBasePopsItsHeadWithTheBreakEvent checks that the head left
-// without its base is destroyed with level event 2001.
-//
-// vanilla: PistonHeadBlock.updateShape -> Block.updateOrDestroy -> Level.destroyBlock
 func TestABrokenPistonBasePopsItsHeadWithTheBreakEvent(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
 	servertest.HoldTicks(t, srv)
-	// Keep the extended base powered so setup ticks cannot retract the head.
 	servertest.Setblock(t, c, 5, 63, 0, "redstone_block")
 	servertest.Setblock(t, c, 5, 64, 0, "piston[extended=true,facing=east]")
 	servertest.Setblock(t, c, 6, 64, 0, "piston_head[facing=east,type=normal,short=false]")

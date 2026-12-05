@@ -53,7 +53,6 @@ func TestPlacingABlockSwingsTheArmForOthers(t *testing.T) {
 	}
 }
 
-// vanilla: Block.useWithoutItem, Item.useOn, FlowerPotBlock
 func TestBlockUseSwingOutcomes(t *testing.T) {
 	t.Parallel()
 	srv, watcher := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")

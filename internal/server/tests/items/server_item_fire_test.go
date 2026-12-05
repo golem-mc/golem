@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: SummonCommand.createEntity, Entity.load, Entity.baseTick, Entity.saveWithoutId
 func TestSummonedItemAndTNTRetainEntityFireData(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, spillConfig(), "Burner", servertest.OpsListing(t, "Burner"))

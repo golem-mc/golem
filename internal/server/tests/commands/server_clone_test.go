@@ -9,17 +9,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// expectCloneFeedback checks the count feedback a clone that copied
-// something sends, the number the count the command reported.
 func expectCloneFeedback(t *testing.T, c *servertest.Client, count int64) {
 	t.Helper()
 	servertest.ExpectFeedbackSoon(t, c, nil, "commands.clone.success", protocol.Text{Number: &count})
 }
 
-// TestCloneCopiesARegionToItsDestination checks the plain clone: a stone
-// pair copies onto its destination corner - the blocks land, the feedback
-// counts the cells - and a second clone of the same thing counts them all
-// again, the repeats vanilla's barrier write makes of identical states.
 func TestCloneCopiesARegionToItsDestination(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -44,17 +38,11 @@ func TestCloneCopiesARegionToItsDestination(t *testing.T) {
 		}
 	}
 
-	// The same clone again, onto a destination that already holds what it
-	// copies, counts every cell once more.
 	c.ChatCommand("clone 20 70 20 21 70 20 40 70 40")
 	expectCloneFeedback(t, c, 2)
 	c.Disconnect()
 }
 
-// TestCloneModesShapeTheCopy checks the filtration modes: masked copies only
-// the cells that hold something, leaving whatever the destination had where
-// the source held air; a filtered clone copies only the cells its predicate
-// picks - a block name, a property the block carries, or a tag it is in.
 func TestCloneModesShapeTheCopy(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -73,8 +61,6 @@ func TestCloneModesShapeTheCopy(t *testing.T) {
 	}
 	srv.SetBlock(20, 70, 20, stone)
 	srv.SetBlock(21, 70, 20, stone)
-	// The destination is floored with glass at both rows, so what the
-	// masked clone leaves alone is visible.
 	for x := int32(30); x <= 31; x++ {
 		for z := int32(30); z <= 31; z++ {
 			for y := int32(70); y <= 71; y++ {
@@ -83,8 +69,6 @@ func TestCloneModesShapeTheCopy(t *testing.T) {
 		}
 	}
 
-	// Masked copies the stone pair and leaves every glass that stood where
-	// the source held air.
 	c.ChatCommand("clone 20 70 20 21 70 21 30 70 30 masked")
 	expectCloneFeedback(t, c, 2)
 	for x := int32(30); x <= 31; x++ {
@@ -102,8 +86,6 @@ func TestCloneModesShapeTheCopy(t *testing.T) {
 		}
 	}
 
-	// A filtered clone of a predicate nothing matches copies nothing and
-	// is refused; the stone-only predicate copies the pair.
 	c.ChatCommand("clone 20 70 20 21 70 20 40 70 40 filtered minecraft:glass")
 	servertest.AwaitCommandFailure(t, c, "commands.clone.failed")
 	c.ChatCommand("clone 20 70 20 21 70 20 40 70 40 filtered minecraft:stone")
@@ -114,8 +96,6 @@ func TestCloneModesShapeTheCopy(t *testing.T) {
 		}
 	}
 
-	// A property the predicate names picks only the states that carry it:
-	// of two oak logs, only the axis=y one is copied.
 	logY, ok := registry.FindState("minecraft:oak_log", map[string]string{"axis": "y"})
 	if !ok {
 		t.Fatal("the registry has no standing oak log")
@@ -135,8 +115,6 @@ func TestCloneModesShapeTheCopy(t *testing.T) {
 		t.Errorf("block at (50, 73, 50) = %d, want air: the lying log was not picked", got)
 	}
 
-	// A tag predicate picks every block in the tag: the birch log is
-	// copied, the stone beside it is not.
 	birch, ok := registry.FindState("minecraft:birch_log", nil)
 	if !ok {
 		t.Fatal("the registry has no birch log")
@@ -154,10 +132,6 @@ func TestCloneModesShapeTheCopy(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCloneMovesTheSourceAndForceOverlapsIt checks the clone modes: a move
-// copies the region and leaves its source as air, force copies onto a
-// destination that overlaps the source, and move itself may overlap too -
-// what moved onto itself lands back where it stood.
 func TestCloneMovesTheSourceAndForceOverlapsIt(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -173,8 +147,6 @@ func TestCloneMovesTheSourceAndForceOverlapsIt(t *testing.T) {
 	srv.SetBlock(20, 70, 20, stone)
 	srv.SetBlock(21, 70, 20, stone)
 
-	// Move onto itself is allowed, and the region lands back where it
-	// stood: the source that was cleared is written over by its own copy.
 	c.ChatCommand("clone 20 70 20 21 70 20 20 70 20 replace move")
 	expectCloneFeedback(t, c, 2)
 	for x := int32(20); x <= 21; x++ {
@@ -183,7 +155,6 @@ func TestCloneMovesTheSourceAndForceOverlapsIt(t *testing.T) {
 		}
 	}
 
-	// A move elsewhere copies the pair and clears its source.
 	c.ChatCommand("clone 20 70 20 21 70 20 40 70 40 replace move")
 	expectCloneFeedback(t, c, 2)
 	for x := int32(40); x <= 41; x++ {
@@ -197,7 +168,6 @@ func TestCloneMovesTheSourceAndForceOverlapsIt(t *testing.T) {
 		}
 	}
 
-	// Normal mode refuses the overlapping destination that force accepts.
 	c.ChatCommand("clone 40 70 40 41 70 40 41 70 40")
 	servertest.AwaitCommandFailure(t, c, "commands.clone.overlap")
 	c.ChatCommand("clone 40 70 40 41 70 40 41 70 40 replace force")
@@ -205,9 +175,6 @@ func TestCloneMovesTheSourceAndForceOverlapsIt(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCloneCarriesTheBlockEntitiesOfItsCells checks what a clone does with
-// a block's own data: a chest holding items copies with them, a masked move
-// of it carries the items and leaves nothing standing behind.
 func TestCloneCarriesTheBlockEntitiesOfItsCells(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -225,8 +192,6 @@ func TestCloneCarriesTheBlockEntitiesOfItsCells(t *testing.T) {
 
 	diamonds := servertest.ItemStack(t, "minecraft:diamond", 3)
 
-	// A plain clone copies the chest with the diamonds it holds, and the
-	// chest it copied keeps its own.
 	c.ChatCommand("clone 5 70 5 5 70 5 8 70 8")
 	expectCloneFeedback(t, c, 1)
 	got := srv.InventoryAt(8, 70, 8)
@@ -237,7 +202,6 @@ func TestCloneCarriesTheBlockEntitiesOfItsCells(t *testing.T) {
 		t.Errorf("the chest that was copied holds %+v, want it untouched", still)
 	}
 
-	// A masked move carries the items and clears the source.
 	c.ChatCommand("clone 8 70 8 8 70 8 11 70 11 masked move")
 	expectCloneFeedback(t, c, 1)
 	got = srv.InventoryAt(11, 70, 11)

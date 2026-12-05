@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestCommandBlockFeedbackOnlyWhereSomeoneReadsIt runs `data get` in an
-// impulse command block that tracks its output and in one that does not: the
-// first records the query line, the second records none yet succeeds. A
-// function-style store through execute still gets the value.
-// vanilla: CommandSourceStack.sendSuccess, BaseCommandBlock.createSource
 func TestCommandBlockFeedbackOnlyWhereSomeoneReadsIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -30,7 +25,6 @@ func TestCommandBlockFeedbackOnlyWhereSomeoneReadsIt(t *testing.T) {
 		t.Errorf("LastOutput lacks commands.data.entity.query: %+v", out)
 	}
 	for _, x := range []string{"4", "6"} {
-		// No LastOutput is kept, so the get is refused.
 		if out := srv.RunRconLine("data get block " + x + " 64 0 LastOutput"); len(out) != 1 || len(out[0].With) != 0 {
 			t.Errorf("block at %s recorded output: %+v", x, out)
 		}

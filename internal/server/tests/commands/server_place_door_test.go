@@ -16,11 +16,6 @@ import (
 
 const templateDoorFixtures = "testdata/template_doors"
 
-// TestPlaceTemplateDoorTicks compares the original door templates to vanilla
-// 26.3 region snapshots, taken after each frozen single tick. The volume spans
-// the template and one cell on each face to include blocks pushed outside it.
-// Random ticks are disabled to make leaf decay independent of the seed.
-// vanilla: StructureTemplate.placeInWorld, ServerLevel.tick
 func TestPlaceTemplateDoorTicks(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"door_4x4", "door_shinji"} {
@@ -89,8 +84,6 @@ func checkTemplateDoorTicks(t *testing.T, name string) {
 	}
 }
 
-// templateDoorSnapshots starts with an air-filled volume and records each
-// changed cell as a pair of its volume index and palette index.
 type templateDoorSnapshots struct {
 	Origin  [3]int32
 	Size    [3]int32

@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// functionWorld starts a server whose world carries a data pack "test" with
-// the given function files, keyed by their path under data/, and joins an
-// operator.
 func functionWorld(t *testing.T, files map[string]string) *servertest.Client {
 	t.Helper()
 	_, connect := startFunctionServer(t, files, "Testificate")
@@ -22,22 +19,16 @@ func functionWorld(t *testing.T, files map[string]string) *servertest.Client {
 	return c
 }
 
-// startFunctionServer starts a server whose world carries a data pack "test"
-// with the given function files, the named players its operators.
 func startFunctionServer(t *testing.T, files map[string]string, ops ...string) (*server.Server, func() *servertest.Client) {
 	t.Helper()
 	return startFunctionServerIn(t, t.TempDir(), files, ops...)
 }
 
-// startFunctionServerIn is startFunctionServer with dir as the server's
-// directory, where /debug writes its traces.
 func startFunctionServerIn(t *testing.T, dir string, files map[string]string, ops ...string) (*server.Server, func() *servertest.Client) {
 	t.Helper()
 	return startFunctionServerWith(t, dir, files, nil, ops...)
 }
 
-// startFunctionServerWith is startFunctionServerIn with configure, when not
-// nil, applied to the config before the server starts.
 func startFunctionServerWith(t *testing.T, dir string, files map[string]string, configure func(*config.Config), ops ...string) (*server.Server, func() *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -66,16 +57,11 @@ func writeFile(t *testing.T, path, body string) {
 	}
 }
 
-// expectFunctionResult reads the "Function %s returned %s" feedback.
 func expectFunctionResult(c *servertest.Client, id string, value int64) {
 	c.T.Helper()
 	c.ExpectCommandFeedbackText("commands.function.result", protocol.Text{Text: id}, protocol.Text{Number: &value})
 }
 
-// TestFunctionRunsEveryLineSilently checks that /function loads a data pack
-// function and runs each of its commands, comments and blank lines skipped
-// and a trailing backslash joining a line to the next, with only the
-// scheduled line heard: the commands' own feedback is suppressed.
 func TestFunctionRunsEveryLineSilently(t *testing.T) {
 	t.Parallel()
 	c := functionWorld(t, map[string]string{
@@ -88,10 +74,8 @@ func TestFunctionRunsEveryLineSilently(t *testing.T) {
 			"list\n" +
 			"data get storage t:s missing\n",
 		"t/function/nested/deep.mcfunction": "data merge storage t:s {deep:1}\n",
-		// A line that does not parse keeps the whole file out.
-		"t/function/broken.mcfunction": "data merge storage t:s {broken:1}\nnot_a_command\n",
-		// A leading slash is no command.
-		"t/function/slashed.mcfunction": "/data merge storage t:s {slashed:1}\n",
+		"t/function/broken.mcfunction":      "data merge storage t:s {broken:1}\nnot_a_command\n",
+		"t/function/slashed.mcfunction":     "/data merge storage t:s {slashed:1}\n",
 	})
 
 	c.ChatCommand("function t:setup")
@@ -100,7 +84,6 @@ func TestFunctionRunsEveryLineSilently(t *testing.T) {
 	c.ExpectCommandFeedback("commands.data.storage.query", "t:s", "1")
 	c.ChatCommand("data get storage t:s b")
 	c.ExpectCommandFeedback("commands.data.storage.query", "t:s", "2")
-	// The objective was added: a second add is refused.
 	c.ChatCommand("scoreboard objectives add points dummy")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.scoreboard.objectives.add.duplicate"))
 
@@ -116,11 +99,9 @@ func TestFunctionRunsEveryLineSilently(t *testing.T) {
 	c.ChatCommand("data get storage t:s broken")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "broken"))
 
-	// No function tags are loaded: a tag names no functions.
 	c.ChatCommand("function #t:all")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.function.scheduled.no_functions", "t:all"))
 
-	// Tab completion offers the loaded functions.
 	c.CommandSuggestion(1, "/function t:")
 	_, _, _, matches := c.ExpectCommandSuggestions()
 	if want := []string{"t:nested/deep", "t:setup"}; !slices.Equal(matches, want) {
@@ -166,10 +147,6 @@ execute if entity @s[tag=!review_probe] run tellraw @a {"text":"Projectile lost 
 	c.ExpectCommandFeedbackText("commands.execute.conditional.pass_count", protocol.Text{Number: new(int64(1))})
 }
 
-// TestFunctionReturnEndsTheFunction checks /return: a value ends the
-// function and reaches /function's result line and an execute store, a fail
-// returns 0, a return run hands back its command's result, and a function
-// called from another returns to its caller alone.
 func TestFunctionReturnEndsTheFunction(t *testing.T) {
 	t.Parallel()
 	c := functionWorld(t, map[string]string{
@@ -205,7 +182,6 @@ func TestFunctionReturnEndsTheFunction(t *testing.T) {
 	c.ChatCommand("data get storage t:s afterrun")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "afterrun"))
 
-	// The inner call's lines say nothing, and its return ends only itself.
 	c.ChatCommand("function t:outer")
 	c.ExpectCommandFeedback("commands.function.scheduled.single", "t:outer")
 	c.ChatCommand("data get storage t:s outer")
@@ -217,7 +193,6 @@ func TestFunctionReturnEndsTheFunction(t *testing.T) {
 	c.ChatCommand("data get storage t:s late")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "late"))
 
-	// A function that never returns leaves a store untouched.
 	c.ChatCommand("data merge storage t:s {kept:3}")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "t:s")
 	c.ChatCommand("execute store result storage t:s kept int 1 run function t:noreturn")
@@ -227,9 +202,6 @@ func TestFunctionReturnEndsTheFunction(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestFunctionStopsAtTheSequenceLimit checks that max_command_sequence_length
-// caps every command a /function runs, the call itself counted, a return past
-// the limit included, and stops a function that calls itself.
 func TestFunctionStopsAtTheSequenceLimit(t *testing.T) {
 	t.Parallel()
 	c := functionWorld(t, map[string]string{
@@ -247,8 +219,6 @@ func TestFunctionStopsAtTheSequenceLimit(t *testing.T) {
 	c.ChatCommand("data get storage t:c n3")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "n3"))
 
-	// Each round of the loop costs its call and its add, the function
-	// line itself nothing: 1000 commands are 500 rounds.
 	c.ChatCommand("gamerule max_command_sequence_length 1000")
 	c.ExpectCommandFeedback("commands.gamerule.set", "max_command_sequence_length", "1000")
 	c.ChatCommand("scoreboard objectives add c dummy")
@@ -298,8 +268,6 @@ func TestExecuteIfFunction(t *testing.T) {
 	}
 }
 
-// TestDebugFunctionWritesTheTraceFile checks that /debug function runs the
-// function, reports its command count and file, and writes the trace.
 func TestDebugFunctionWritesTheTraceFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

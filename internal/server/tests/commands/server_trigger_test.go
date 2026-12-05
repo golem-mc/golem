@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestTriggerCommand runs /trigger: each run needs the score enabled, locks
-// it again, and refuses an objective that is not a trigger.
 func TestTriggerCommand(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Alice")

@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useBlockEffects right-clicks the block at (x, y, z) on the face given with
-// whatever the actor holds, returning the sounds the actor heard by name and
-// the number of Level Particles packets it was sent.
 func useBlockEffects(t *testing.T, c *servertest.Client, x, y, z, face int32) (map[string]int, int) {
 	t.Helper()
 	c.PlaceBlockAt(x, y, z, face, 0.5)
@@ -34,10 +31,6 @@ func useBlockEffects(t *testing.T, c *servertest.Client, x, y, z, face int32) (m
 	return sounds, particles
 }
 
-// TestAWaterBottleTurnsDirtIntoMud: a water bottle used on dirt's top face
-// leaves mud, gives back a glass bottle, and sends the splash, the bottle
-// empty and the five splash particles.
-// vanilla: PotionItem.useOn
 func TestAWaterBottleTurnsDirtIntoMud(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "Mudder")

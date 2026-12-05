@@ -9,16 +9,11 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// expectSwing reads the Swing Animation packet, holds it to the default
-// animation and returns the entity and the hand it carries.
 func expectSwing(t *testing.T, c *servertest.Client) (int32, int32) {
 	t.Helper()
-	// vanilla: SwingAnimation.DEFAULT, a whack (type 1) of six ticks
 	return expectSwingOf(t, c, 1, 6)
 }
 
-// expectSwingOf reads the Swing Animation packet, holds it to the animation
-// type and duration given and returns the entity and the hand it carries.
 func expectSwingOf(t *testing.T, c *servertest.Client, wantKind, wantTicks int32) (int32, int32) {
 	t.Helper()
 	data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlaySwingAnimation)
@@ -33,9 +28,6 @@ func expectSwingOf(t *testing.T, c *servertest.Client, wantKind, wantTicks int32
 	return id, hand
 }
 
-// TestSwingPlaysTheArmAnimation checks that /swing on a living body
-// broadcasts the main hand or off hand swing and counts it, and that a
-// body that is not living is refused.
 func TestSwingPlaysTheArmAnimation(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Swinger", servertest.OpsListing(t, "Swinger"))
@@ -57,7 +49,6 @@ func TestSwingPlaysTheArmAnimation(t *testing.T) {
 	}
 	servertest.AwaitCommandFeedbackText(t, c, "commands.swing.success.single", name)
 
-	// Bare, the runner swings.
 	c.ChatCommand("swing")
 	if _, hand := expectSwing(t, c); hand != protocol.HandMain {
 		t.Errorf("own swing hand = %d, want main hand", hand)
@@ -69,9 +60,6 @@ func TestSwingPlaysTheArmAnimation(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSwingCommandTree checks the swing subtree the client is sent against
-// 26.3's commands.json: names, parsers, executable nodes and the duration's
-// floor of one tick.
 func TestSwingCommandTree(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Testificate"))

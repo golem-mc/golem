@@ -7,18 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// What a craft leaves behind: an ingredient whose item carries a crafting
-// remainder comes back empty when the take spends it, a milk bucket as an
-// empty bucket, a honey bottle as a glass bottle. Each remainder is set
-// back into the grid cell it came from, into the player's things where the
-// cell still holds its ingredient, and on the ground where neither has
-// room, on every take: a click, a shift-click, a Q throw and the Ctrl+Q
-// repeat. vanilla: ResultSlot.onTake, Item.getCraftingRemainder
-
-// TestCraftingACakeLeavesAnEmptyBucketPerMilkBucket fills a crafting
-// table with the cake recipe and clicks the cake out: the three buckets
-// of milk are spent, and an empty bucket sits in each of their cells -
-// the crafting remainder, not the nothing their consumption leaves.
 func TestCraftingACakeLeavesAnEmptyBucketPerMilkBucket(t *testing.T) {
 	t.Parallel()
 	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -29,9 +17,6 @@ func TestCraftingACakeLeavesAnEmptyBucketPerMilkBucket(t *testing.T) {
 	w.UseBlock(4, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuCrafting, false, 0, 0, 0)
 
-	// The cake's cubes: three milk buckets over sugar, an egg, sugar,
-	// over three wheat, one item per cell out of the hotbar so every
-	// ingredient is spent whole.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:milk_bucket", 1))
 	w.SetCreativeSlot(37, servertest.ItemStack(t, "minecraft:milk_bucket", 1))
 	w.SetCreativeSlot(38, servertest.ItemStack(t, "minecraft:milk_bucket", 1))

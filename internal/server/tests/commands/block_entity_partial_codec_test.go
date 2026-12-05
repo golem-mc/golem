@@ -9,12 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: ValueInput.read, TagValueInput.read (resultOrPartial),
-// BannerBlockEntity.loadAdditional, SkullBlockEntity.loadAdditional,
-// TheEndGatewayBlockEntity.loadAdditional, JigsawBlockEntity.loadAdditional,
-// BeehiveBlockEntity.loadAdditional, TrialSpawnerBlockEntity.loadAdditional,
-// BrushableBlockEntity.loadAdditional, CrafterBlockEntity.loadAdditional,
-// SignBlockEntity.loadAdditional, BaseContainerBlockEntity.loadAdditional
 func TestCommandSetblockBlockEntityKeepsPartialCodecResult(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

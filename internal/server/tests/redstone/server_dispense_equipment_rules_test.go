@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestADispenserKeepsAHeadPieceNobodyWears checks a carved pumpkin or wither
-// skull with no wearer stays in the dispenser with the fail click, where an
-// iron helmet is dropped.
-// vanilla: DispenseItemBehavior (carved pumpkin, wither skeleton skull)
 func TestADispenserKeepsAHeadPieceNobodyWears(t *testing.T) {
 	t.Parallel()
 	for _, item := range []string{"minecraft:carved_pumpkin", "minecraft:wither_skeleton_skull"} {

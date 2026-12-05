@@ -13,8 +13,6 @@ func namedTable() protocol.ItemStack {
 	return protocol.ItemStack{ItemID: int32(registry.ItemEnchantingTable), Count: 1, CustomName: &name}
 }
 
-// A placed table keeps its item's name and titles its window with it.
-// vanilla: EnchantingTableBlockEntity.applyImplicitComponents, EnchantingTableBlock.getMenuProvider
 func TestANamedEnchantingTableTitlesItsWindow(t *testing.T) {
 	t.Parallel()
 	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())

@@ -15,14 +15,11 @@ import (
 
 const vaultX, vaultY, vaultZ = 4, 64, 2
 
-// vaultScene joins a player beside a vault at (4,64,2) over a stone floor,
-// the loop held for the test to step.
 func vaultScene(t *testing.T, state string, tag nbt.Compound) (*server.Server, *servertest.Client) {
 	t.Helper()
 	return vaultSceneIn(t, servertest.MobTestConfig(), state, tag)
 }
 
-// vaultSceneIn is vaultScene under cfg.
 func vaultSceneIn(t *testing.T, cfg *config.Config, state string, tag nbt.Compound) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "Vaulter",
@@ -72,8 +69,6 @@ func vaultTag(t *testing.T, srv *server.Server) nbt.Compound {
 	return tag
 }
 
-// keyConfig is a vault config that rolls one trial key out of the spawner key
-// table and takes the item given as its key.
 func keyConfig(key string) nbt.Compound {
 	return nbt.Compound{"config": nbt.Compound{
 		"loot_table": nbt.String("minecraft:spawners/trial_chamber/key"),
@@ -81,8 +76,6 @@ func keyConfig(key string) nbt.Compound {
 	}}
 }
 
-// pastFailBuffer steps the game clock beyond the first 15 ticks, in which the
-// insert-fail sound is still held back by its zero timestamp.
 func pastFailBuffer(t *testing.T, srv *server.Server) {
 	t.Helper()
 	servertest.RunTicks(t, srv, 16)
@@ -95,10 +88,6 @@ func giveVaultKey(t *testing.T, srv *server.Server, name string, count int32) {
 
 func vaultHotbar(srv *server.Server) protocol.ItemStack { return srv.InventorySlot("Vaulter", 36) }
 
-// TestAVaultWakesForAPlayerAndSleepsWhenTheyLeave: a player within 4 blocks
-// turns an inactive vault active with event 3015, and past 4.5 it goes
-// inactive again with event 3016.
-// vanilla: VaultState.tickAndGetNext
 func TestAVaultWakesForAPlayerAndSleepsWhenTheyLeave(t *testing.T) {
 	t.Parallel()
 	srv, c := vaultScene(t, "inactive", nbt.Compound{})
@@ -123,10 +112,6 @@ func TestAVaultWakesForAPlayerAndSleepsWhenTheyLeave(t *testing.T) {
 	}
 }
 
-// TestAVaultTakesItsKeyAndEjectsItsLoot: the configured key goes in, the vault
-// unlocks for 14 ticks, opens its shutter and throws the rolled item up, and
-// the player is remembered.
-// vanilla: VaultBlockEntity.Server.tryInsertKey, VaultState.tickAndGetNext
 func TestAVaultTakesItsKeyAndEjectsItsLoot(t *testing.T) {
 	t.Parallel()
 	srv, c := vaultScene(t, "inactive", keyConfig("minecraft:trial_key"))
@@ -149,8 +134,6 @@ func TestAVaultTakesItsKeyAndEjectsItsLoot(t *testing.T) {
 		t.Errorf("trial key used stat = %d, want 1", used)
 	}
 
-	// Unlocking lasts 14 ticks, then the shutter opens and 20 ticks later the
-	// first item flies.
 	servertest.RunTicks(t, srv, 13)
 	if got := vaultStateOf(t, srv); got != "unlocking" {
 		t.Fatalf("state = %s 13 ticks in, want unlocking", got)
@@ -194,10 +177,6 @@ func TestAVaultTakesItsKeyAndEjectsItsLoot(t *testing.T) {
 	}
 }
 
-// TestAVaultRefusesAWrongKeyAndKeepsIt: another item, or the other kind of
-// key, plays the fail sound and is not spent; the sound repeats only after 15
-// ticks.
-// vanilla: VaultBlockEntity.Server.isValidToInsert, playInsertFailSound
 func TestAVaultRefusesAWrongKeyAndKeepsIt(t *testing.T) {
 	t.Parallel()
 	srv, c := vaultScene(t, "inactive", keyConfig("minecraft:ominous_trial_key"))
@@ -236,9 +215,6 @@ func TestAVaultRefusesAWrongKeyAndKeepsIt(t *testing.T) {
 	}
 }
 
-// TestAVaultTurnsARewardedPlayerAway: a player in the rewarded set keeps the
-// key and hears the reject sound.
-// vanilla: VaultServerData.hasRewardedPlayer
 func TestAVaultTurnsARewardedPlayerAway(t *testing.T) {
 	t.Parallel()
 	tag := keyConfig("minecraft:trial_key")

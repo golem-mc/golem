@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The loom's own slots and the player's hotbar in its window: banner,
-// dye, pattern item, result, then the player's things from 4.
 const (
 	loomBannerSlot  = int16(0)
 	loomDyeSlot     = int16(1)
@@ -22,7 +20,6 @@ const (
 	loomHotbar0     = int16(4 + (player.HotbarSlot - player.MainSlot))
 )
 
-// loomBanner is a white banner carrying the given layers.
 func loomBanner(t *testing.T, layers ...protocol.BannerPatternLayer) protocol.ItemStack {
 	t.Helper()
 	banner := servertest.ItemStack(t, "minecraft:white_banner", 1)
@@ -32,7 +29,6 @@ func loomBanner(t *testing.T, layers ...protocol.BannerPatternLayer) protocol.It
 	return banner
 }
 
-// openLoom places a loom at (4,64,0) and right-clicks it.
 func openLoom(t *testing.T, w *servertest.WindowedClient) []protocol.ItemStack {
 	t.Helper()
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:loom", 1))
@@ -42,7 +38,6 @@ func openLoom(t *testing.T, w *servertest.WindowedClient) []protocol.ItemStack {
 	return w.ExpectContainerOpen(protocol.MenuLoom, false, 4, 64, 0)
 }
 
-// layInLoom moves a hotbar stack into a loom slot.
 func layInLoom(t *testing.T, w *servertest.WindowedClient, hotbar int16, stack protocol.ItemStack, slot int16) {
 	t.Helper()
 	w.SetCreativeSlot(36+hotbar, stack)
@@ -52,9 +47,6 @@ func layInLoom(t *testing.T, w *servertest.WindowedClient, hotbar int16, stack p
 	w.ExpectClickResult(map[int16]protocol.ItemStack{slot: stack}, protocol.ItemStack{})
 }
 
-// TestLoomAppliesTheSelectedPattern opens a loom with a white banner and
-// black dye, selects the first plain pattern and takes the banner, which
-// carries one layer and costs one banner and one dye.
 func TestLoomAppliesTheSelectedPattern(t *testing.T) {
 	t.Parallel()
 	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -67,8 +59,6 @@ func TestLoomAppliesTheSelectedPattern(t *testing.T) {
 	layInLoom(t, w, 1, dye, loomDyeSlot)
 	servertest.ForgetWindowProps(w)
 
-	// The empty pattern slot offers the no_item_required set; its first
-	// entry is the one button 0 picks.
 	first := registry.BannerPatternTagIDs("minecraft:no_item_required")[0]
 	want := loomBanner(t, protocol.BannerPatternLayer{Pattern: first, Dye: 15})
 	w.ClickButton(0)
@@ -81,7 +71,6 @@ func TestLoomAppliesTheSelectedPattern(t *testing.T) {
 		t.Fatalf("the offered banner's layers = %v, %t, want one", layers, ok)
 	}
 
-	// The take: one banner and one dye spent, the result still offered.
 	servertest.ForgetWindowProps(w)
 	w.Click(loomResultSlot, 0, protocol.ClickModePickup)
 	expectTableTake(w, "minecraft:ui.loom.take_result", map[int16]protocol.ItemStack{
@@ -90,7 +79,6 @@ func TestLoomAppliesTheSelectedPattern(t *testing.T) {
 	}, want)
 }
 
-// storedStack builds a stack from an item and its saved components.
 func storedStack(t *testing.T, item string, components nbt.Compound) protocol.ItemStack {
 	t.Helper()
 	stack, ok := registry.StoredStack(nbt.Compound{
@@ -102,11 +90,6 @@ func storedStack(t *testing.T, item string, components nbt.Compound) protocol.It
 	return stack
 }
 
-// TestLoomOffersAPatternItemsOwnProvidedPatterns lays a flower pattern item
-// whose own provides_banner_patterns lists the flower and creeper patterns:
-// the second button picks the creeper, and a paper, which is not in
-// #loom_patterns, is refused even with the component.
-// vanilla: LoomMenu.isPatternItem, LoomMenu.getSelectablePatterns
 func TestLoomOffersAPatternItemsOwnProvidedPatterns(t *testing.T) {
 	t.Parallel()
 	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())

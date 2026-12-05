@@ -32,8 +32,6 @@ func TestSignsResolveOpComponentsOnLoad(t *testing.T) {
 	for _, kind := range []string{"oak_sign"} {
 		for _, flag := range []string{"", "allow_op_features:1b,"} {
 			t.Run(kind+"/"+flag, func(t *testing.T) {
-				// @p must use the sign's centre rather than the command sender;
-				// @s must have no executor. The NBT position is relative to the sign.
 				c.ChatCommand(fmt.Sprintf(`setblock 12 65 7 %s{%sfront_text:{messages:[{selector:"@p"},{score:{name:"@p",objective:"points"}},{nbt:"CustomName",block:"~ ~-1 ~",interpret:true},{selector:"@s"}]},back_text:{color:"blue",has_glowing_text:true,messages:[{selector:"@p",color:"red",bold:true,extra:[{text:"!"}]},{score:{name:"@a",objective:"points"}},"",""]}}`, kind, flag))
 				c.ExpectCommandFeedback("commands.setblock.success", "12", "65", "7")
 				x, y, z, _, sent := c.AwaitBlockEntityData()
@@ -74,8 +72,6 @@ func TestSignsResolveOpComponentsOnLoad(t *testing.T) {
 					if styled["color"] != nbt.String("red") || styled["bold"] != nbt.Byte(1) {
 						t.Errorf("%s lost line style: %#v", where, styled)
 					}
-					// An ambiguous score selector throws; resolveLine keeps the
-					// original component instead of replacing it with empty text.
 					failed, _ := back[1].(nbt.Compound)
 					if _, ok := failed["score"]; !ok {
 						t.Errorf("%s lost failed score component: %#v", where, back[1])

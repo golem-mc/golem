@@ -10,15 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The loot tables at the wire: what a break or a death lays down, driven
-// the way every black-box test here is — a real connection, real packets —
-// with fixed seeds to make chance failures reproducible. The engine's formulas have their unit
-// tests in internal/server/rules; these pin the wiring: the tool in the breaking
-// hand reaching the table, the enchantments on it reaching its conditions
-// and functions, and the killer's weapon reaching a mob's.
-
-// enchantStack is a stack of the named item carrying one enchantment at a
-// level, the way /give with a component list would leave one.
 func enchantStack(t *testing.T, item, enchantment string, level int32) protocol.ItemStack {
 	t.Helper()
 	id, ok := registry.ItemID(item)
@@ -32,7 +23,6 @@ func enchantStack(t *testing.T, item, enchantment string, level int32) protocol.
 	return protocol.ItemStack{ItemID: id, Count: 1, Enchantments: map[int32]int32{ench: level}}
 }
 
-// plainStack is a plain stack of one of the named item.
 func plainStack(t *testing.T, item string) protocol.ItemStack {
 	t.Helper()
 	id, ok := registry.ItemID(item)
@@ -42,15 +32,10 @@ func plainStack(t *testing.T, item string) protocol.ItemStack {
 	return protocol.ItemStack{ItemID: id, Count: 1}
 }
 
-// dropTicks is how many ticks a kill's drops get to arrive.
 const dropTicks = 40
 
-// leafTicks covers a hand's five ticks to a leaf and the break's drops.
 const leafTicks = 10
 
-// collectDrop takes the first stack of the item named off the wire, the orbs
-// an ore's experience stepping past unread. What comes back says whether one
-// came within servertest.ExpectTimeout.
 func collectDrop(c *servertest.Client, srv *server.Server, want string) (protocol.ItemStack, bool) {
 	var stack protocol.ItemStack
 	found := false
@@ -63,19 +48,12 @@ func collectDrop(c *servertest.Client, srv *server.Server, want string) (protoco
 	return stack, found
 }
 
-// breakAndCollect breaks the block at the position from where the player
-// stands, moves the player beside it first, and collects the drop.
 func breakAndCollect(c *servertest.Client, srv *server.Server, x, y, z int32, want string) (protocol.ItemStack, bool) {
 	c.MoveStep(float64(x)+0.5, float64(y)+1, float64(z)+3.5, true)
 	c.BreakBlock(x, y, z)
 	return collectDrop(c, srv, want)
 }
 
-// TestAFortunePickaxeWidensTheDiamonds breaks a run of diamond ores with a
-// fortune III pickaxe and watches what each lays down: one to four
-// diamonds, never nothing and never past four, with more than the one the
-// plain ore gives having come out of the run — the ore_drops formula the
-// table carries, at the wire.
 func TestAFortunePickaxeWidensTheDiamonds(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Dial(t, servertest.SurvivalConfig())
@@ -116,12 +94,6 @@ func TestAFortunePickaxeWidensTheDiamonds(t *testing.T) {
 	}
 }
 
-// TestOakLeavesDropTheirChances breaks a run of oak leaves three ways:
-// with shears, where the table's match_tool keeps the leaves themselves;
-// bare-handed, where the chances are the only thing that falls and nothing
-// else ever does; and with a fortune III hoe, whose table bonus lifts the
-// sapling's chance to its top entry. A fixed sequence gives repeatable
-// samples for the bare-handed and enchanted breaks.
 func TestOakLeavesDropTheirChances(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.SurvivalConfig(), func(s *server.Server) { s.SetAllowFlight(true) })
@@ -132,16 +104,12 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 		shearsCount, chanceCount                   = 20, 40
 	)
 
-	// Persistent leaves, so no decay rolls the shared loot dice between
-	// the breaks. vanilla: LeavesBlock.isRandomlyTicking
 	leaves, ok := registry.FindState("minecraft:oak_leaves", map[string]string{"persistent": "true"})
 	if !ok {
 		t.Fatal("the block registry has no persistent oak leaves")
 	}
 	leafID, _ := registry.ItemID("minecraft:oak_leaves")
 
-	// Hold the rows through the test so placement and drop counts cannot
-	// depend on when the moving player's chunk sender loads or unloads them.
 	for z := int32(0); z < fortuneStart+chanceCount; z += 16 {
 		t.Cleanup(srv.HoldChunk(x, z))
 	}
@@ -165,14 +133,12 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 		t.Helper()
 		c.MoveStep(float64(x)+0.5, float64(y)+1, float64(z)+3.5, true)
 		c.BreakBlock(x, y, z)
-		// Finish the delayed survival dig before starting the next one.
 		servertest.CollectDropsTicks(c, srv, leafTicks, visit)
 		if state := srv.BlockAt(x, y, z); state != registry.BlockStates["minecraft:air"] {
 			t.Fatalf("leaf at (%d, %d, %d) did not break within %d ticks (state %d)", x, y, z, leafTicks, state)
 		}
 	}
 
-	// The shears: every leaf comes out a leaf, and nothing beside it.
 	srv.GiveSlot("Arborist", player.HotbarSlot, plainStack(t, "minecraft:shears"))
 	for z := int32(shearsStart); z < shearsStart+shearsCount; z++ {
 		drops := 0
@@ -188,9 +154,6 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 		}
 	}
 
-	// Bare hands: the saplings, sticks and apples of the chances, and
-	// nothing else, with the sapling's five per hundred having come up
-	// inside the run.
 	srv.GiveSlot("Arborist", player.HotbarSlot, protocol.ItemStack{})
 	for z := int32(handStart); z < handStart+chanceCount; z++ {
 		breakLeaf(z, func(got protocol.ItemStack) bool {
@@ -203,15 +166,11 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 			return false
 		})
 	}
-	// The saplings are counted where they lie, not off the client's short
-	// windows, which a slow machine's late drops would slip past.
 	saplings := saplingsLying(t, srv, handStart, handStart+chanceCount-1)
 	if saplings == 0 {
 		t.Errorf("forty hand-broken leaves never dropped a sapling at the table's chance")
 	}
 
-	// Fortune III: the sapling's chance is the table's top entry now, and
-	// the run is long enough to tell it from the plain one's five.
 	srv.GiveSlot("Arborist", player.HotbarSlot, enchantStack(t, "minecraft:iron_hoe", "minecraft:fortune", 3))
 	for z := int32(fortuneStart); z < fortuneStart+chanceCount; z++ {
 		breakLeaf(z, func(protocol.ItemStack) bool { return false })
@@ -222,9 +181,6 @@ func TestOakLeavesDropTheirChances(t *testing.T) {
 	}
 }
 
-// saplingsLying counts the oak saplings lying on the ground over the leaf
-// row from z0 to z1, once the count has held still for ten ticks: the
-// drops of the last breaks may still be on their way in.
 func saplingsLying(t *testing.T, srv *server.Server, z0, z1 float64) int {
 	t.Helper()
 	count := func() int {
@@ -246,10 +202,6 @@ func saplingsLying(t *testing.T, srv *server.Server, z0, z1 float64) int {
 	return last
 }
 
-// TestLootingSwordGrowsTheBeef kills a run of cows with a looting III
-// sword: the beef the deaths leave grows past the plain table's one to
-// three, the looting roll the killer's weapon carries, and never past the
-// six the vanilla bound gives.
 func TestLootingSwordGrowsTheBeef(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.HostileTestConfig()
@@ -263,7 +215,6 @@ func TestLootingSwordGrowsTheBeef(t *testing.T) {
 
 	srv.GiveSlot("Butcher", player.HotbarSlot, enchantStack(t, "minecraft:diamond_sword", "minecraft:looting", 3))
 
-	// Eight cows, strung along the X axis clear of each other's reach.
 	cowIDs := make([]int32, 8)
 	for i := range cowIDs {
 		cowIDs[i] = srv.SpawnMob("minecraft:cow", float64(2+i*3)+0.5, 64, 20.5)
@@ -274,12 +225,6 @@ func TestLootingSwordGrowsTheBeef(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	var beef []int32
 	for i, id := range cowIDs {
-		// The killing hand stands within the entity interaction's reach
-		// of the cow where it has wandered to: vanilla refuses a blow past
-		// the reach, and the row of cows outruns any one standing. Each
-		// blow waits out the sword's whole recovery by the ticker, so a
-		// slow machine still lands two whole blows; the second waits for
-		// the first to have landed.
 		x, _, z, ok := srv.MobPos(id)
 		if !ok {
 			t.Fatalf("cow %d of the row is gone before its blow", i)

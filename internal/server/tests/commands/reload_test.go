@@ -13,10 +13,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestReloadPicksUpNewFunctionsAndPacks checks that /reload rereads the
-// function files of an enabled pack and enables a pack folder added since
-// the last scan.
-// vanilla: ReloadCommand
 func TestReloadPicksUpNewFunctionsAndPacks(t *testing.T) {
 	t.Parallel()
 	cfg := packWorld(t)
@@ -39,17 +35,7 @@ func TestReloadPicksUpNewFunctionsAndPacks(t *testing.T) {
 	expectPackList(t, c, "commands.datapack.list.enabled.success", "vanilla", "file/a", "file/b", "file/c")
 }
 
-// TestReloadFailureKeepsOldState checks that a /reload that fails after a new
-// pack was discovered and its functions compiled leaves the loaded functions
-// and the enabled packs as they were, and still answers success. A reload
-// that fails on overflowing weights in a loot table, a predicate or an item
-// modifier keeps the old selection too, and the pack's context providers
-// stay unpublished, also while the load is still validating.
-// vanilla: ReloadCommand.reloadPacks, MinecraftServer.reloadResources,
-// WeightedRandom.getTotalWeight
 func TestReloadFailureKeepsOldState(t *testing.T) {
-	// Not parallel: the context provider layer is process-wide, and another
-	// test's pack load would replace the one this test expects to survive.
 	cfg := packWorld(t)
 	root := filepath.Join(cfg.LevelName, "datapacks")
 	writeFile(t, filepath.Join(root, "a", "data", "x", "context_int_provider", "keep.json"), `{"type":"minecraft:constant","value":17}`)
@@ -58,7 +44,6 @@ func TestReloadFailureKeepsOldState(t *testing.T) {
 	writeFile(t, filepath.Join(root, "a", "data", "x", "function", "new.mcfunction"), "return 4\n")
 	writeFile(t, filepath.Join(root, "c", "pack.mcmeta"), `{"pack":{"description":"pack c"}}`)
 	writeFile(t, filepath.Join(root, "c", "data", "x", "function", "fromc.mcfunction"), "return 3\n")
-	// Packs d and e each hold one overflowing resource of their own.
 	const overflow = `{"type":"minecraft:weighted_list","distribution":[{"data":1,"weight":2147483647},{"data":2,"weight":1}]}`
 	writeFile(t, filepath.Join(root, "d", "pack.mcmeta"), `{"pack":{"description":"pack d"}}`)
 	writeFile(t, filepath.Join(root, "d", "data", "x", "predicate", "p.json"), `{"type":"minecraft:int_value_check","value":`+overflow+`,"test":1}`)
@@ -90,9 +75,6 @@ func TestReloadFailureKeepsOldState(t *testing.T) {
 		checkPackList(t, c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat), "commands.datapack.list.enabled.success", "vanilla", "file/a", "file/b")
 	}
 
-	// The weights overflow in a loot table: the failure comes after the
-	// pack's tags and context providers were read. The table is a FIFO, so
-	// the load waits on it while the other operator reads the live state.
 	if err := os.Remove(filepath.Join(tags, "broken.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -106,12 +88,10 @@ func TestReloadFailureKeepsOldState(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.ChatCommand(`datapack enable "file/c"`)
-	// Opening the write end waits until the load opens the table.
 	fifo, err := os.OpenFile(table, os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A failure below must not leave the load waiting on the table.
 	t.Cleanup(func() { _ = fifo.Close() })
 	other.Drain() // the admin lines of the commands so far
 	other.ChatCommand("compute default integer x:keep")
@@ -141,8 +121,6 @@ func TestReloadFailureKeepsOldState(t *testing.T) {
 	checkPackList(t, c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat), "commands.datapack.list.enabled.success", "vanilla", "file/a", "file/b")
 }
 
-// badPackRecipes are recipe files vanilla's codecs refuse.
-// vanilla: ItemStackTemplate.CODEC, Recipe.CODEC
 var badPackRecipes = map[string]string{
 	"air":    `{"type":"minecraft:crafting_shapeless","ingredients":["minecraft:stick"],"result":{"id":"minecraft:air"}}`,
 	"zero":   `{"type":"minecraft:crafting_shapeless","ingredients":["minecraft:stick"],"result":{"id":"minecraft:stone","count":0}}`,
@@ -158,12 +136,7 @@ const (
 	badPackAdv     = `{"display":{"icon":{"id":"minecraft:stone"},"title":{"text":"x","hover_event":{"action":"show_text"}},"description":"d"},"criteria":{"c":{"trigger":"minecraft:tick"}}}`
 )
 
-// TestReloadRefusedPackElementFailsTheReload checks that a pack holding one
-// recipe or advancement vanilla's codec refuses fails /reload as a whole:
-// the pack's good recipe or advancement stays unknown.
-// vanilla: RegistryDataLoader.load, MinecraftServer.reloadResources
 func TestReloadRefusedPackElementFailsTheReload(t *testing.T) {
-	// Not parallel: the pack layers are process-wide.
 	for _, tc := range []struct{ kind, good, bad, cmd, notFound string }{
 		{"recipe", goodPackRecipe, badPackRecipes["air"], "recipe give @s zz:good", "recipe.notFound"},
 		{"recipe", goodPackRecipe, badPackRecipes["zero"], "recipe give @s zz:good", "recipe.notFound"},
@@ -187,10 +160,6 @@ func TestReloadRefusedPackElementFailsTheReload(t *testing.T) {
 	}
 }
 
-// TestStartWithRefusedPackElementFails checks that a server whose enabled
-// pack holds an element vanilla's codec refuses does not start, and the
-// error names the element.
-// vanilla: WorldLoader.load, RegistryDataLoader.load
 func TestStartWithRefusedPackElementFails(t *testing.T) {
 	cfg := packWorld(t)
 	pack := filepath.Join(cfg.LevelName, "datapacks", "a")

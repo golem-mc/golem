@@ -15,9 +15,6 @@ import (
 
 const trialX, trialY, trialZ = 4, 64, 2
 
-// trialScene joins a player beside a trial spawner at (4,64,2) with a stone
-// floor under the room, the loop held for the test to step. The spawner
-// spawns zombies out of a config that keeps the numbers small.
 func trialScene(t *testing.T, config nbt.Compound) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Trialist",
@@ -45,7 +42,6 @@ func trialState(t *testing.T, state string) uint16 {
 	return servertest.MustState(t, "minecraft:trial_spawner", map[string]string{"trial_spawner_state": state})
 }
 
-// trialConfig is a normal_config spawning zombies.
 func trialConfig(total, simultaneous int32, ticksBetween int32) nbt.Compound {
 	return nbt.Compound{
 		"target_cooldown_length": nbt.Int(100),
@@ -86,11 +82,6 @@ func trialListLen(tag nbt.Compound, key string) int {
 	return len(list.Items)
 }
 
-// TestATrialSpawnerRunsItsNormalCycle: a spawner with a mob goes from inactive
-// to waiting for players, to active once a survival player is in range, spawns
-// up to its simultaneous limit, ejects after the last mob dies and cools down
-// back to waiting with its data reset.
-// vanilla: TrialSpawnerState.tickAndGetNext
 func TestATrialSpawnerRunsItsNormalCycle(t *testing.T) {
 	t.Parallel()
 	srv, _ := trialScene(t, trialConfig(2, 2, 2))
@@ -130,10 +121,6 @@ func TestATrialSpawnerRunsItsNormalCycle(t *testing.T) {
 	}
 }
 
-// TestATrialSpawnerStopsAtItsTotal: with a total of three mobs and one at a
-// time, the spawner stands exactly three up, never two together, and the
-// state data tracks them.
-// vanilla: TrialSpawnerStateData.hasFinishedSpawningAllMobs, isReadyToSpawnNextMob
 func TestATrialSpawnerStopsAtItsTotal(t *testing.T) {
 	t.Parallel()
 	srv, _ := trialScene(t, trialConfig(3, 1, 2))
@@ -166,8 +153,6 @@ func TestATrialSpawnerStopsAtItsTotal(t *testing.T) {
 	}
 }
 
-// setTrialistMode runs /gamemode and settles, so the mode applies before any
-// tick runs.
 func setTrialistMode(t *testing.T, srv *server.Server, c *servertest.Client, name string, mode int32) {
 	t.Helper()
 	c.ChatCommand("gamemode " + name)
@@ -177,9 +162,6 @@ func setTrialistMode(t *testing.T, srv *server.Server, c *servertest.Client, nam
 	}
 }
 
-// TestATrialSpawnerIgnoresCreativePlayers: a creative player in range does not
-// wake the spawner, a survival one does.
-// vanilla: PlayerDetector.NO_CREATIVE_PLAYERS
 func TestATrialSpawnerIgnoresCreativePlayers(t *testing.T) {
 	t.Parallel()
 	srv, c := trialScene(t, trialConfig(1, 1, 2))
@@ -194,9 +176,6 @@ func TestATrialSpawnerIgnoresCreativePlayers(t *testing.T) {
 	})
 }
 
-// TestATrialSpawnerHoldsToItsSimultaneousLimit: with room for five mobs in
-// all but two at a time, an unattended spawner keeps two standing and no more.
-// vanilla: TrialSpawnerStateData.isReadyToSpawnNextMob
 func TestATrialSpawnerHoldsToItsSimultaneousLimit(t *testing.T) {
 	t.Parallel()
 	srv, _ := trialScene(t, trialConfig(5, 2, 1))
@@ -217,7 +196,6 @@ func TestATrialSpawnerHoldsToItsSimultaneousLimit(t *testing.T) {
 	}
 }
 
-// trialLootList is a loot_tables_to_eject list of equally weighted tables.
 func trialLootList(tables ...string) nbt.List {
 	items := make([]nbt.Tag, len(tables))
 	for i, table := range tables {
@@ -226,8 +204,6 @@ func trialLootList(tables ...string) nbt.List {
 	return nbt.List{Elem: nbt.TypeCompound, Items: items}
 }
 
-// playTrialToCooldown kills each mob as it appears and steps until the
-// spawner reaches the cooldown, reporting the world events the player heard.
 func playTrialToCooldown(t *testing.T, srv *server.Server, c *servertest.Client) servertest.ToolHeard {
 	t.Helper()
 	servertest.UntilTicks(t, srv, 800, "the spawner reaching its cooldown", func() bool {
@@ -249,10 +225,6 @@ func trialItems(srv *server.Server, name string) []server.TestItem {
 	return out
 }
 
-// TestATrialSpawnerEjectsItsRewardLoot: the ejecting state rolls one of the
-// configured loot tables for the registered player, throws the items up out of
-// the block and broadcasts level event 3014.
-// vanilla: TrialSpawner.ejectReward
 func TestATrialSpawnerEjectsItsRewardLoot(t *testing.T) {
 	t.Parallel()
 	config := trialConfig(1, 1, 2)
@@ -290,8 +262,6 @@ func TestATrialSpawnerEjectsItsRewardLoot(t *testing.T) {
 	}
 }
 
-// ejectingTrialConfig is a spawner already in the ejecting state with two
-// registered players, the reward tables set to tables.
 func ejectingTrialConfig(tables ...string) nbt.Compound {
 	config := trialConfig(1, 1, 2)
 	config["normal_config"].(nbt.Compound)["loot_tables_to_eject"] = trialLootList(tables...)
@@ -301,12 +271,6 @@ func ejectingTrialConfig(tables ...string) nbt.Compound {
 	return config
 }
 
-// TestATrialSpawnerEjectsOncePerPlayerEveryThirtyTicks: each ejection rolls
-// the kept table once for the first registered player and removes that
-// player; the next one follows 30 ticks later, and the spawner cools down
-// 30 ticks after the last. With no tables the players still leave on the same
-// schedule but nothing drops.
-// vanilla: TrialSpawnerState.EJECTING_REWARD, TrialSpawnerStateData.ejectResultItemsAndPlayerCount
 func TestATrialSpawnerEjectsOncePerPlayerEveryThirtyTicks(t *testing.T) {
 	t.Parallel()
 	const key = "minecraft:spawners/trial_chamber/key"
@@ -325,7 +289,6 @@ func TestATrialSpawnerEjectsOncePerPlayerEveryThirtyTicks(t *testing.T) {
 			players := func() int { return trialListLen(trialTag(t, srv), "registered_players") }
 
 			servertest.UntilTicks(t, srv, 30, "the first ejection", func() bool { return players() == 1 })
-			// Two keys thrown from the same spot merge into one stack.
 			keys := func() int {
 				n := 0
 				for _, it := range trialItems(srv, "minecraft:trial_key") {
@@ -359,8 +322,6 @@ func TestATrialSpawnerEjectsOncePerPlayerEveryThirtyTicks(t *testing.T) {
 	}
 }
 
-// equipmentTrialConfig spawns up to eight zombies at once, each dressed from
-// the equipment table with the given slot drop chances.
 func equipmentTrialConfig(table string, chances nbt.Tag) nbt.Compound {
 	config := trialConfig(8, 8, 2)
 	potential := config["normal_config"].(nbt.Compound)["spawn_potentials"].(nbt.List).Items[0].(nbt.Compound)
@@ -369,7 +330,6 @@ func equipmentTrialConfig(table string, chances nbt.Tag) nbt.Compound {
 	return config
 }
 
-// trialGear spawns the zombies of a config and returns the gear of each.
 func trialGear(t *testing.T, config nbt.Compound) (gear [][6]protocol.ItemStack, chances [][6]float32) {
 	t.Helper()
 	srv, _ := trialScene(t, config)
@@ -382,10 +342,6 @@ func trialGear(t *testing.T, config nbt.Compound) (gear [][6]protocol.ItemStack,
 	return gear, chances
 }
 
-// TestATrialSpawnerDressesItsMobsFromTheEquipmentTable: the melee table gives
-// every zombie an iron or diamond sword, the armour that rolled is trimmed
-// and enchanted, and the slot drop chances land on the slots that were filled.
-// vanilla: TrialSpawner.spawnMob, EquipmentUser.equip
 func TestATrialSpawnerDressesItsMobsFromTheEquipmentTable(t *testing.T) {
 	t.Parallel()
 	gear, chances := trialGear(t, equipmentTrialConfig("minecraft:equipment/trial_chamber_melee",
@@ -419,9 +375,6 @@ func TestATrialSpawnerDressesItsMobsFromTheEquipmentTable(t *testing.T) {
 	}
 }
 
-// TestATrialSpawnerResumesAfterPeacefulSkip: a waiting spawner that could not
-// spawn for 40 ticks goes active and spawns once spawning is allowed again.
-// vanilla: TrialSpawnerState.tickAndGetNext
 func TestATrialSpawnerResumesAfterPeacefulSkip(t *testing.T) {
 	t.Parallel()
 	srv, _ := trialScene(t, trialConfig(2, 2, 2))

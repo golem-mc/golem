@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// pistonPairTemplate is two sticky up-facing pistons at x=0,1 with slime on
-// top and a redstone block beside each, all one placement.
 func pistonPairTemplate() nbt.Compound {
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
 		paletteEntry("minecraft:sticky_piston", map[string]string{"facing": "up", "extended": "false"}),
@@ -28,12 +26,6 @@ func pistonPairTemplate() nbt.Compound {
 	}
 }
 
-// TestPlaceTemplateFiresThePistonBesideTheFirstCellFirst checks that a
-// placement's neighbour updates run after every cell is placed, in cell
-// order, so the first cell's update reaches the second piston before the
-// second cell's reaches the first: the east piston's event is queued first
-// and the slime it pushes carries the west piston away.
-// vanilla: StructureTemplate.placeInWorld
 func TestPlaceTemplateFiresThePistonBesideTheFirstCellFirst(t *testing.T) {
 	t.Parallel()
 	srv, c := startPlaceWorldWith(t, map[string]nbt.Compound{"pair": pistonPairTemplate()})
@@ -56,9 +48,6 @@ func TestPlaceTemplateFiresThePistonBesideTheFirstCellFirst(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPlaceTemplateWaterSourceFlows checks that a placed template's water
-// cell books its own fluid tick, so it spreads to the air beside it.
-// vanilla: StructureTemplate.placeInWorld, Level.setBlock
 func TestPlaceTemplateWaterSourceFlows(t *testing.T) {
 	t.Parallel()
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
@@ -79,10 +68,6 @@ func TestPlaceTemplateWaterSourceFlows(t *testing.T) {
 	c.Disconnect()
 }
 
-// downAndWestPistonPairTemplate is the 4x4 door's contested piston pair: a
-// west-facing piston fed by an east-facing observer looking into air, and a
-// down-facing piston QC-powered via an up-facing sticky piston fed by an
-// east-facing observer whose watched neighbour is placed after it.
 func downAndWestPistonPairTemplate() nbt.Compound {
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
 		paletteEntry("minecraft:piston", map[string]string{"facing": "west", "extended": "false"}),
@@ -104,13 +89,6 @@ func downAndWestPistonPairTemplate() nbt.Compound {
 	}
 }
 
-// TestPlaceTemplateDownPistonFiresBeforeWestPiston checks that a template's
-// per-cell shape pass runs as each block is written, so an observer whose
-// watched neighbour lands later in the same template books its pulse ahead of
-// an earlier observer whose watched cell is air (booked in the post-placement
-// updateFromNeighbourShapes pass). At tick 2, the down-facing piston takes the
-// contested cell ahead of the west-facing piston, as on vanilla 26.3.
-// vanilla: StructureTemplate.placeInWorld, Level.setBlock
 func TestPlaceTemplateDownPistonFiresBeforeWestPiston(t *testing.T) {
 	t.Parallel()
 	srv, c := startPlaceWorldWith(t, map[string]nbt.Compound{"pair4x4": downAndWestPistonPairTemplate()})

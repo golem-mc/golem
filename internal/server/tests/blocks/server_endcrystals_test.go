@@ -11,19 +11,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestEndPillarCrystals saves the chunks the ring of pillars stands in and
-// lists the end's saved entities: ten end crystals, each on its pillar's
-// bedrock cap. Each subtest saves its own server's End; the overworld is the
-// harness's flat one, since only the End's own terrain is read.
 func TestEndPillarCrystals(t *testing.T) {
 	t.Parallel()
-	// None from a second wake of the same chunks.
 	t.Run("EndPillarsCarryOneCrystalEach", func(t *testing.T) {
 		t.Parallel()
 		testEndPillarCrystals(t, false)
 	})
-	// Saved before the tick's first wake, the file is written by the wake
-	// for a write.
 	t.Run("EndPillarsSavedBeforeTheirWakeKeepTheirCrystals", func(t *testing.T) {
 		t.Parallel()
 		testEndPillarCrystals(t, true)
@@ -45,7 +38,6 @@ func testEndPillarCrystals(t *testing.T, saveFirst bool) {
 		}
 	}
 	if saveFirst {
-		// An edit marks each chunk for the save that lands before any wake.
 		stone, _ := registry.FindState("minecraft:stone", nil)
 		for cx := int32(-3); cx <= 2; cx++ {
 			for cz := int32(-3); cz <= 2; cz++ {

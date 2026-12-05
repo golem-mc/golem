@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The /data command over storages, entities and block entities, checked
-// against what a vanilla server answers the same commands with.
-
-// dataWorld joins one operator, the level /data runs at.
 func dataWorld(t *testing.T, name string) *servertest.Client {
 	t.Helper()
 	cfg := config.Default()
@@ -21,10 +17,6 @@ func dataWorld(t *testing.T, name string) *servertest.Client {
 	return c
 }
 
-// TestCommandDataStorageMergeGetAndModify checks the /data forms the
-// storages answer with, wording included: the query a bare get or a path
-// get prints, the scaled form's wording, the modify forms that write, and
-// the refusals the reads of what is not there answer with.
 func TestCommandDataStorageMergeGetAndModify(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -32,25 +24,18 @@ func TestCommandDataStorageMergeGetAndModify(t *testing.T) {
 	c.ChatCommand("data merge storage test:a {x:1}")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:a")
 
-	// The issue's own done: a path get replies with the storage and the
-	// value the path names.
 	c.ChatCommand("data get storage test:a x")
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:a", "1")
 
-	// The bare get shows the whole compound, pretty-printed with the
-	// spacing vanilla's NBT text component puts between entries.
 	c.ChatCommand("data get storage test:a")
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:a", "{x: 1}")
 
-	// The scaled get names the path, the storage, the scale at two
-	// decimals and the product, floored, as a number component.
 	five := int64(5)
 	c.ChatCommand("data get storage test:a x 5")
 	c.ExpectCommandFeedbackText("commands.data.storage.get",
 		protocol.Text{Text: "x"}, protocol.Text{Text: "test:a"},
 		protocol.Text{Text: "5.00"}, protocol.Text{Number: &five})
 
-	// Modify writes through its value and from forms.
 	c.ChatCommand("data modify storage test:a y set value 5")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:a")
 	c.ChatCommand("data get storage test:a y")
@@ -60,8 +45,6 @@ func TestCommandDataStorageMergeGetAndModify(t *testing.T) {
 	c.ChatCommand("data get storage test:a y")
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:a", "1")
 
-	// Remove takes one path out; a second remove of it changes nothing,
-	// which vanilla answers with the merge-unchanged refusal.
 	c.ChatCommand("data remove storage test:a y")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:a")
 	c.ChatCommand("data remove storage test:a y")
@@ -69,22 +52,16 @@ func TestCommandDataStorageMergeGetAndModify(t *testing.T) {
 	c.ChatCommand("data get storage test:a y")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "y"))
 
-	// Only numeric tags take a scale.
 	c.ChatCommand("data merge storage test:a {z:\"hi\"}")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:a")
 	c.ChatCommand("data get storage test:a z 2")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.data.get.invalid", "z"))
 
-	// A storage nobody has written reads as empty; a path into it reads
-	// nothing, as vanilla's own empty storage does.
 	c.ChatCommand("data get storage gone:g")
 	c.ExpectCommandFeedback("commands.data.storage.query", "gone:g", "{}")
 	c.ChatCommand("data get storage gone:g p")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "p"))
 
-	// Modify creates the storage it writes, and a list path it creates
-	// grows by the inserts; a path naming a compound refuses an index
-	// into it the way the list insert does not.
 	c.ChatCommand("data modify storage test:c list append value 3")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:c")
 	c.ChatCommand("data get storage test:c list")
@@ -95,13 +72,9 @@ func TestCommandDataStorageMergeGetAndModify(t *testing.T) {
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:c", "[2, 3]")
 	c.ChatCommand("data modify storage test:c list insert 2 value 4")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:c")
-	// A path naming more than one tag answers the single-value refusal
-	// the get takes.
 	c.ChatCommand("data get storage test:c list[]")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.data.get.multiple"))
 
-	// A path may carry a quoted key with a space in it, spanning the
-	// words the tokenizer split it into.
 	c.ChatCommand("data modify storage test:c \"two words\" set value 5")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:c")
 	c.ChatCommand("data get storage test:c \"two words\"")
@@ -110,11 +83,6 @@ func TestCommandDataStorageMergeGetAndModify(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCommandDataStoragePersistsOverARestart checks the issue's own done:
-// after a shutdown the storage sits in the file vanilla reads — the
-// namespace's command_storage.dat with a contents compound keyed by the
-// storage id's path — and a server restarted on the same world answers a
-// get of it.
 func TestCommandDataStoragePersistsOverARestart(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -126,9 +94,6 @@ func TestCommandDataStoragePersistsOverARestart(t *testing.T) {
 	c.ChatCommand("data merge storage test:a {x:1}")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:a")
 
-	// A merge reaches into the compound an entry already holds, and an
-	// array element edited in place still marks the file dirty, so a
-	// restart reads both back.
 	c.ChatCommand("data merge storage test:m {o:{a:{x:1}}}")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:m")
 	c.ChatCommand("data modify storage test:m o merge value {a:{y:2}}")
@@ -206,9 +171,6 @@ func TestCommandDataStorageMixedListAppendsPersistOverARestart(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCommandDataGetEntityNamesItsHealth checks the entity get: the scoped
-// query of a summoned cow's Health names the cow and its health the way
-// vanilla writes the tag.
 func TestCommandDataGetEntityNamesItsHealth(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -223,8 +185,6 @@ func TestCommandDataGetEntityNamesItsHealth(t *testing.T) {
 		servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid),
 		servertest.NBTArg("10.0f"))
 
-	// The scaled reader floors the product and names the path and the body;
-	// the product rides the wire as a number.
 	twenty := int64(20)
 	c.ChatCommand("data get entity @e[type=minecraft:cow,limit=1] Health 2")
 	c.ExpectCommandFeedbackText("commands.data.entity.get",
@@ -233,7 +193,6 @@ func TestCommandDataGetEntityNamesItsHealth(t *testing.T) {
 		protocol.Text{Text: "2.00"},
 		protocol.Text{Number: &twenty})
 
-	// A path the body does not keep answers with the not-found refusal.
 	c.ChatCommand("data get entity @e[type=minecraft:cow,limit=1] nope")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "nope"))
 
@@ -273,10 +232,6 @@ func TestCommandDataBlockEntityReadsItsTag(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestExecuteIfDataStorageConditional checks the conditional the existing
-// /execute tree offers once storages hold something: a path with a value
-// under it passes, counting the matches the way the other counting
-// conditionals do, and one without fails; the unless form turns them about.
 func TestExecuteIfDataStorageConditional(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -297,9 +252,6 @@ func TestExecuteIfDataStorageConditional(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCommandDataArrayOperations checks the typed arrays as the collections
-// the path reads them as: they grow and shrink, and an element a value
-// cannot narrow changes nothing.
 func TestCommandDataArrayOperations(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -326,10 +278,6 @@ func TestCommandDataArrayOperations(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCommandDataEntityWriteLoadsTheTag checks a merge onto a non-player
-// body: the compound loads onto the live entity, so a get reads it back.
-// A merge that changes nothing refuses first; a player's write is the one
-// the command refuses as invalid.
 func TestCommandDataEntityWriteLoadsTheTag(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -357,9 +305,6 @@ func TestCommandDataEntityWriteLoadsTheTag(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCommandDataScaledGetSaturatesAndRounds checks the scaled read's two
-// arithmetic quirks: the product floors into an int that saturates, and
-// the scale prints at two decimals with halves rounded up.
 func TestCommandDataScaledGetSaturatesAndRounds(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -380,8 +325,6 @@ func TestCommandDataScaledGetSaturatesAndRounds(t *testing.T) {
 		protocol.Text{Text: "v"}, protocol.Text{Text: "test:round"},
 		protocol.Text{Text: "0.13"}, protocol.Text{Number: &eight})
 
-	// The scale's shortest decimal form is what rounds, not its exact binary
-	// value, as Java's "%.2f" rounds the double's own text.
 	c.ChatCommand("data merge storage test:half {n:1}")
 	c.ExpectCommandFeedback("commands.data.storage.modified", "test:half")
 	one := int64(1)
@@ -403,14 +346,10 @@ func TestCommandDataScaledGetSaturatesAndRounds(t *testing.T) {
 	c.Disconnect()
 }
 
-// commandStorageFile is the saved-data file a namespace's storages live in.
 func commandStorageFile(level, namespace string) string {
 	return level + "/data/" + namespace + "/command_storage.dat"
 }
 
-// TestCommandDataModifyCompute checks the compute source: an int provider
-// stores an int, a float provider a float, and the entity context hands
-// the provider its target.
 func TestCommandDataModifyCompute(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -434,7 +373,6 @@ func TestCommandDataModifyCompute(t *testing.T) {
 	c.ChatCommand("data get storage t:s l")
 	c.ExpectCommandFeedback("commands.data.storage.query", "t:s", "[7]")
 
-	// A failed int provider and a non-finite float both store 0.
 	c.ChatCommand(`data modify storage t:s v set compute default integer {type:"minecraft:div",left:1,right:0}`)
 	c.ExpectCommandFeedback("commands.data.storage.modified", "t:s")
 	c.ChatCommand("data get storage t:s v")

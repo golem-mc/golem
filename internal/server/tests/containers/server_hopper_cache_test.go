@@ -28,8 +28,6 @@ func TestAHopperPullsFromAnAddedOrReplacedChestPartner(t *testing.T) {
 	} {
 		c.Run(t, tc.name, func(t *testing.T) {
 			x, z := tc.x, int32(i)*2
-			// Strict writes keep the half above the hopper fixed so a partner
-			// across the boundary can change without touching the target chunk.
 			setBlock := func(x, y int32, block string) {
 				pos := fmt.Sprintf("%d %d %d", x, y, z)
 				c.ChatCommand("setblock " + pos + " " + block + " strict")
@@ -77,7 +75,6 @@ func TestAHopperRetriesAfterEitherInventoryChanges(t *testing.T) {
 	if got := srv.HopperCooldownAt(4, 65, 0); got != 0 {
 		t.Fatalf("blocked hopper cooldown = %d, want 0", got)
 	}
-	// A vacancy wakes the failed push immediately, without an idle cooldown.
 	srv.OverworldWorld().BlockEntity(4, 64, 0).Use(func(be *world.BlockEntity) {
 		be.Put(26, protocol.ItemStack{})
 	})
@@ -85,7 +82,6 @@ func TestAHopperRetriesAfterEitherInventoryChanges(t *testing.T) {
 	if got := srv.InventoryAt(4, 64, 0)[26]; got.ItemID != stone.ItemID || got.Count != 1 {
 		t.Fatalf("opened chest slot = %+v, want one stone", got)
 	}
-	// With only room for dirt, changing the hopper's item must retry too.
 	srv.SetInventoryAt(4, 64, 0, 26, servertest.ItemStack(t, "minecraft:dirt", 63))
 	servertest.TickBlockEntitiesByHand(srv, 8)
 	srv.OverworldWorld().BlockEntity(4, 65, 0).Use(func(be *world.BlockEntity) {
@@ -97,8 +93,6 @@ func TestAHopperRetriesAfterEitherInventoryChanges(t *testing.T) {
 	}
 }
 
-// TestHopperFullnessAfterSlotEdit checks that a blocked hopper notices its own
-// slots changing even when the occupied-slot mask stays the same.
 func TestHopperFullnessAfterSlotEdit(t *testing.T) {
 	t.Parallel()
 	srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
@@ -127,7 +121,6 @@ func TestHopperFullnessAfterSlotEdit(t *testing.T) {
 	}
 	srv.SetInventoryAt(4, 66, 0, 0, servertest.ItemStack(t, "minecraft:stone", 64))
 
-	// A full hopper pulls nothing, then pulls once a full stack shrinks.
 	full := servertest.ItemStack(t, "minecraft:stone", 64)
 	fill(full)
 	pulled(0, 64)
@@ -136,14 +129,12 @@ func TestHopperFullnessAfterSlotEdit(t *testing.T) {
 	srv.SetInventoryAt(4, 65, 0, 0, shrunk)
 	pulled(0, 64)
 
-	// Raising max_stack_size on a full stack makes room at unchanged occupancy.
 	bigger := servertest.ItemStack(t, "minecraft:stone", 16)
 	bigger.SetMaxStackSize(64)
 	source := servertest.ItemStack(t, "minecraft:stone", 64)
 	source.SetMaxStackSize(64)
 	srv.SetInventoryAt(4, 66, 0, 0, source)
 	fill(small)
-	// Outlast the cooldown of the pull above.
 	servertest.TickBlockEntitiesByHand(srv, 7)
 	pulled(0, 16)
 	srv.SetInventoryAt(4, 65, 0, 0, bigger)

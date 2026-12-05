@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: MerchantOffer.CODEC, MerchantResultSlot.onTake
 func TestTradedVillagerRecipeOmitsCodecDefaults(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance

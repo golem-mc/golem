@@ -10,25 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Hoppers moving through the container blocks no window covers, vanilla's
-// getBlockContainer: the composter's two worldly views over the level its
-// block state carries, and the one-slot decorated pot, the three-slot
-// shelves and the copper chest, whose items their block entities hold. The
-// flat world's ground stands at y=63, so the columns the tests build sit
-// from y=64 up, and the cells below stand dug out.
-
-// composterLevel returns the composter at a level, the way a test raises
-// one, its items being the level alone.
 func composterLevel(t *testing.T, level string) uint16 {
 	t.Helper()
 	return registry.MustState("minecraft:composter", map[string]string{"level": level})
 }
 
-// TestAHopperBelowAFullComposterDrainsIt checks the output container: a
-// hopper under a level-8 composter takes its one bone meal through the
-// composter's bottom face, which empties the composter back to level 0.
-// One bone meal is all a full one holds: the next move, the cooldown
-// spent, finds nothing to move.
 func TestAHopperBelowAFullComposterDrainsIt(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -45,12 +31,9 @@ func TestAHopperBelowAFullComposterDrainsIt(t *testing.T) {
 	}
 	srv.StopTick()
 
-	// Two ticks over the empty composter cache the failed pull and exercise
-	// its skip; the level rising must wake the hopper on the next tick.
 	servertest.TickBlockEntitiesByHand(srv, 2)
 	srv.SetLoadedBlock(4, 64, 0, composterLevel(t, "8"))
 
-	// The composter's one bone meal drains, and its level falls to none.
 	servertest.TickBlockEntitiesByHand(srv, 1)
 	if hopper := srv.InventoryAt(4, 63, 0); servertest.NothingIn(hopper) ||
 		!hopper[0].Equal(servertest.ItemStack(t, "minecraft:bone_meal", 1)) {
@@ -63,7 +46,6 @@ func TestAHopperBelowAFullComposterDrainsIt(t *testing.T) {
 		t.Errorf("the hopper's cooldown after the drain is %d, want 8", got)
 	}
 
-	// The next move, the cooldown spent, finds the empty composter done.
 	servertest.TickBlockEntitiesByHand(srv, 8)
 	if hopper := srv.InventoryAt(4, 63, 0); !hopper[0].Equal(servertest.ItemStack(t, "minecraft:bone_meal", 1)) {
 		t.Errorf("the hopper holds %+v, want still the one bone meal", hopper)
@@ -73,12 +55,6 @@ func TestAHopperBelowAFullComposterDrainsIt(t *testing.T) {
 	}
 }
 
-// TestAHopperFeedsTheComposterBelowIt checks the input container: a hopper
-// facing down into a composter below level 7 posts one compostable through
-// its top, the level rising by the roll a cake always wins and the fill
-// event playing with the rose that matches. A composter at level 7, full
-// and waiting for its ready tick, takes nothing and the hopper keeps its
-// cake.
 func TestAHopperFeedsTheComposterBelowIt(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -92,7 +68,6 @@ func TestAHopperFeedsTheComposterBelowIt(t *testing.T) {
 	}
 	srv.StopTick()
 
-	// Two cakes, whose composting chance is the certainty the level rises.
 	if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, "minecraft:cake", 2)) {
 		t.Fatal("the hopper has no block entity to fill")
 	}
@@ -108,8 +83,6 @@ func TestAHopperFeedsTheComposterBelowIt(t *testing.T) {
 		t.Errorf("the feed played no composter fill event; events were %v", w.Events)
 	}
 
-	// A composter that fills to level 7 takes nothing more: the cake
-	// waits in the hopper for the ready tick's bone meal.
 	srv.SetLoadedBlock(4, 63, 0, composterLevel(t, "7"))
 	servertest.TickBlockEntitiesByHand(srv, 9)
 	if hopper := srv.InventoryAt(4, 64, 0); servertest.NothingIn(hopper) || !hopper[0].Equal(servertest.ItemStack(t, "minecraft:cake", 1)) {
@@ -120,21 +93,16 @@ func TestAHopperFeedsTheComposterBelowIt(t *testing.T) {
 	}
 }
 
-// TestAHopperMovesBothWaysThroughADecoratedPot checks the pot's one slot: the
-// hopper under a pot pulls what it holds, one item of the stack per move,
-// and the hopper over it posts into it, the slot's stack growing by each.
 func TestAHopperMovesBothWaysThroughADecoratedPot(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
-	// The pot the hopper below drains.
 	if !srv.PlaceContainer(4, 64, 0, "minecraft:decorated_pot") {
 		t.Fatal("could not place the decorated pot")
 	}
 	if !srv.PlaceContainer(4, 63, 0, "minecraft:hopper") {
 		t.Fatal("could not place the hopper under the pot")
 	}
-	// The pot the hopper above feeds.
 	if !srv.PlaceContainer(6, 64, 0, "minecraft:decorated_pot") {
 		t.Fatal("could not place the second decorated pot")
 	}
@@ -143,7 +111,6 @@ func TestAHopperMovesBothWaysThroughADecoratedPot(t *testing.T) {
 	}
 	srv.StopTick()
 
-	// Two dirt in the pot's one slot, two sticks over the other pot.
 	if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, "minecraft:dirt", 2)) {
 		t.Fatal("the pot has no slot to fill")
 	}
@@ -151,7 +118,6 @@ func TestAHopperMovesBothWaysThroughADecoratedPot(t *testing.T) {
 		t.Fatal("the hopper over the pot has no block entity to fill")
 	}
 
-	// One move one item: a dirt out of the pot, a stick into the other.
 	servertest.TickBlockEntitiesByHand(srv, 1)
 	if got := srv.InventoryAt(4, 64, 0); len(got) != 1 || !got[0].Equal(servertest.ItemStack(t, "minecraft:dirt", 1)) {
 		t.Errorf("the drained pot holds %+v, want one dirt left", got)
@@ -166,8 +132,6 @@ func TestAHopperMovesBothWaysThroughADecoratedPot(t *testing.T) {
 		t.Errorf("the hopper over the pot holds %+v, want one stick left of its two", hopper)
 	}
 
-	// The next moves, the cooldowns spent: the second dirt follows out of
-	// the pot and the second stick lands on the first.
 	servertest.TickBlockEntitiesByHand(srv, 8)
 	if got := srv.InventoryAt(4, 64, 0); len(got) != 1 || !got[0].Empty() {
 		t.Errorf("the drained pot holds %+v, want its last dirt gone", got)
@@ -180,9 +144,6 @@ func TestAHopperMovesBothWaysThroughADecoratedPot(t *testing.T) {
 	}
 }
 
-// TestAHopperMovesBothWaysThroughAShelf checks the shelf's three slots the
-// same way: the hopper under one takes from the first slot with something
-// in it, and the hopper over another fills the first empty one.
 func TestAHopperMovesBothWaysThroughAShelf(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -201,7 +162,6 @@ func TestAHopperMovesBothWaysThroughAShelf(t *testing.T) {
 	}
 	srv.StopTick()
 
-	// Dirt in the shelf's last slot, sticks to feed the other with.
 	if !srv.SetInventoryAt(4, 64, 0, 2, servertest.ItemStack(t, "minecraft:dirt", 1)) {
 		t.Fatal("the shelf has no third slot to fill")
 	}
@@ -220,8 +180,6 @@ func TestAHopperMovesBothWaysThroughAShelf(t *testing.T) {
 		t.Errorf("the fed shelf holds %+v, want a stick in its first slot", got)
 	}
 
-	// The next moves, the cooldowns spent: the stick lands on the first
-	// too, the shelf stacking its slots as any container does.
 	servertest.TickBlockEntitiesByHand(srv, 8)
 	if got := srv.InventoryAt(6, 64, 0); len(got) != 3 || !got[0].Equal(servertest.ItemStack(t, "minecraft:stick", 2)) {
 		t.Errorf("the fed shelf holds %+v, want both sticks in its first slot", got)
@@ -231,10 +189,6 @@ func TestAHopperMovesBothWaysThroughAShelf(t *testing.T) {
 	}
 }
 
-// TestAComparatorReadsADecoratedPot checks the pot's analog output: the
-// comparator beside it reads the fullness of its one slot, fifteen for a full
-// stack and one for a single item.
-// vanilla: DecoratedPotBlock.getAnalogOutputSignal
 func TestAComparatorReadsADecoratedPot(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -256,8 +210,6 @@ func TestAComparatorReadsADecoratedPot(t *testing.T) {
 	servertest.Setblock(t, c, 5, 64, 3, "minecraft:comparator[facing=west,mode=compare,powered=false]")
 	servertest.Setblock(t, c, 5, 64, 4, "stone")
 
-	// A full stack in the one slot reads floor(1/1*14)+1 = 15; one item of
-	// a stack of 64 reads floor(1/64*14)+1 = 1.
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "15")
 	servertest.ExpectWirePower(t, srv, 6, 64, 3, "1")
 }

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// spectatorBesideBlock joins a spectator with the loop stopped.
 func spectatorBesideBlock(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Ghost", servertest.OpsListing(t, "Ghost"))
@@ -19,9 +18,6 @@ func spectatorBesideBlock(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestASpectatorUsingAnEndPortalEntersTheEnd checks the use of an end portal
-// block takes a spectator to the end, with no cooldown.
-// vanilla: ServerPlayerGameMode.useItemOn, EndPortalBlock.getPortalDestination
 func TestASpectatorUsingAnEndPortalEntersTheEnd(t *testing.T) {
 	t.Parallel()
 	srv, c := spectatorBesideBlock(t)
@@ -37,9 +33,6 @@ func TestASpectatorUsingAnEndPortalEntersTheEnd(t *testing.T) {
 	}
 }
 
-// TestASpectatorUsingAnEndGatewayMovesToItsExit checks the use of a gateway
-// with an exit teleports a spectator there.
-// vanilla: ServerPlayerGameMode.useItemOn, EndGatewayBlock.getPortalDestination
 func TestASpectatorUsingAnEndGatewayMovesToItsExit(t *testing.T) {
 	t.Parallel()
 	srv, c := spectatorBesideBlock(t)

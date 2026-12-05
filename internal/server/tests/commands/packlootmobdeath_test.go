@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestMobDeathLootSeesTheKilledMobsFacts checks that a pack loot table
-// testing entity_tags, equipment.head, effects or the team of this drops each
-// item only for a killed mob that has it.
-// vanilla: LivingEntity.dropFromLootTable, EntityPredicate.matches
 func TestMobDeathLootSeesTheKilledMobsFacts(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)

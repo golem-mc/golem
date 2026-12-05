@@ -13,8 +13,6 @@ import (
 
 const gatewayY = 90
 
-// stepIntoGateway stops the loop and stands the player in a gateway at
-// (x, gatewayY, z).
 func stepIntoGateway(t *testing.T, srv *server.Server, c *servertest.Client, x, z int32, setup func()) {
 	t.Helper()
 	srv.StopTick()
@@ -26,8 +24,6 @@ func stepIntoGateway(t *testing.T, srv *server.Server, c *servertest.Client, x, 
 	c.Settle()
 }
 
-// gatewayBeams counts the Block Actions the settle collected for the gateway
-// at (x, gatewayY, z), and fails on one that is not the cooldown event.
 func gatewayBeams(t *testing.T, c *servertest.Client, x, z int32) (beams int, teleported bool) {
 	t.Helper()
 	c.SettleAndCollect(func(id int32, data []byte) {
@@ -80,10 +76,6 @@ func TestEndGatewayTeleportsToItsExit(t *testing.T) {
 	}
 }
 
-// TestEndGatewayCoolsDownForFortyTicks checks the beam event fires once per
-// cooldown, again after 40 ticks, and that a gateway with no exit moves
-// nobody.
-// vanilla: TheEndGatewayBlockEntity.triggerCooldown, COOLDOWN_TIME
 func TestEndGatewayCoolsDownForFortyTicks(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gate")
@@ -106,9 +98,6 @@ func TestEndGatewayCoolsDownForFortyTicks(t *testing.T) {
 	}
 }
 
-// TestEndGatewayIgnoresSpectators checks a spectator in a gateway gets no
-// beam and no teleport.
-// vanilla: Player.tick noPhysics
 func TestEndGatewayIgnoresSpectators(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Ghost", servertest.OpsListing(t, "Ghost"))
@@ -125,9 +114,6 @@ func TestEndGatewayIgnoresSpectators(t *testing.T) {
 	}
 }
 
-// TestEndGatewayCarriesAThrownPearlToTheExit checks a pearl flying in a
-// gateway moves to the exit, stopped, and that the gateway starts its beam.
-// vanilla: EndGatewayBlock.getPortalDestination
 func TestEndGatewayCarriesAThrownPearlToTheExit(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gate")
@@ -148,8 +134,6 @@ func TestEndGatewayCarriesAThrownPearlToTheExit(t *testing.T) {
 	}
 }
 
-// gatewayWithExit stops the loop and sets an exact exit at (20.5, 120, 20.5)
-// for a gateway at (3, gatewayY, 3).
 func gatewayWithExit(t *testing.T, srv *server.Server) {
 	t.Helper()
 	srv.StopTick()
@@ -158,10 +142,6 @@ func gatewayWithExit(t *testing.T, srv *server.Server) {
 	srv.SetEndGatewayExit(3, gatewayY, 3, 20, 120, 20, true)
 }
 
-// TestEndGatewayWithoutAnExitBuildsOneInTheEnd checks a pearl in an End
-// gateway with no exit is sent about 1024 blocks out along the gateway's
-// direction, where a return gateway now leads back.
-// vanilla: TheEndGatewayBlockEntity.getPortalPosition, findOrCreateValidTeleportPos
 func TestEndGatewayWithoutAnExitBuildsOneInTheEnd(t *testing.T) {
 	t.Parallel()
 	const end = "minecraft:the_end"
@@ -169,8 +149,6 @@ func TestEndGatewayWithoutAnExitBuildsOneInTheEnd(t *testing.T) {
 	srv.StopTick()
 	release := srv.HoldChunkInDimension(end, 0, 0)
 	defer release()
-	// The test world keeps nothing of an unloaded chunk, so the stretch the
-	// exit can fall in stays loaded.
 	for cx := int32(40); cx <= 48; cx++ {
 		for cz := int32(40); cz <= 48; cz++ {
 			defer srv.HoldChunkInDimension(end, cx*16, cz*16)()

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: BlockInput.place, StructureBlockEntity.<init>, TestBlockEntity.<init>, JigsawBlockEntity.<init>
 func TestCommandBlockEntityPlacementDefaults(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPackRandomLootTagLimitsDungeonBooks checks that a dungeon chest's
-// enchant_randomly reads on_random_loot from the loaded tags: with a pack
-// replacing it by unbreaking, every enchanted book holds only unbreaking.
-// vanilla: EnchantRandomlyFunction.run, RegistryCodecs.homogeneousList
 func TestPackRandomLootTagLimitsDungeonBooks(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	unbreaking, _ := registry.EnchantmentID("minecraft:unbreaking")

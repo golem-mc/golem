@@ -1,10 +1,5 @@
 package items
 
-// The empty map item: a right-click spends it and makes a fresh filled map
-// centred on the area the player stands in — the item conversion, the face
-// drawn from the terrain around them and the cartography table's take
-// sound.
-
 import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"path/filepath"
@@ -16,14 +11,10 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// mapFilePath is one saved map file under a world's root: the shared
-// data/minecraft/maps folder the server-wide map data lives in.
 func mapFilePath(level, name string) string {
 	return filepath.Join(level, "data", "minecraft", "maps", name)
 }
 
-// readSavedMap reads one saved map file's data compound, the shape the
-// MapItemSavedData codec writes inside the {DataVersion, data} root.
 func readSavedMap(t *testing.T, level, name string) nbt.Compound {
 	t.Helper()
 	root, _, err := servertest.ReadPlayerFileData(mapFilePath(level, name))
@@ -37,14 +28,6 @@ func readSavedMap(t *testing.T, level, name string) nbt.Compound {
 	return data
 }
 
-// TestAnEmptyMapBecomesAFilledOneAtThePlayer: right-clicking an empty map in
-// survival spends it, the cartography table's take sound plays from the
-// player in the players category to the player as well, Map Item Data for
-// the stone ground they stand on arrives with the holder's own marker on
-// it, and the hand ends up holding the filled map that names id 0 — the
-// world's first. The drawn face and the id counter reach the disk on the
-// next save.
-// vanilla: EmptyMapItem.use
 func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -98,9 +81,6 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 	if update.Scale != 0 {
 		t.Errorf("the new map's scale = %d, want 0", update.Scale)
 	}
-	// The player stands at (0.5, 0.5), so their marker sits one pixel in from
-	// the corner of the (0, 0)-centred scale-0 face, pointing the way they
-	// face.
 	if len(update.Icons) != 1 {
 		t.Fatalf("the new map carries %d markers, want the holder's one", len(update.Icons))
 	}
@@ -145,10 +125,6 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 	}
 }
 
-// TestACreativePlayerKeepsTheEmptyMapAndGainsAFilledOne: a creative player's
-// empty map is not spent — their materials are infinite — and the fresh
-// filled map lands in their inventory beside it, naming the same new id.
-// vanilla: EmptyMapItem.use
 func TestACreativePlayerKeepsTheEmptyMapAndGainsAFilledOne(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Cartographer")
@@ -180,9 +156,6 @@ func TestACreativePlayerKeepsTheEmptyMapAndGainsAFilledOne(t *testing.T) {
 	}
 }
 
-// TestTheMapCounterSurvivesARestart: the id counter a save writes is where a
-// restarted server carries on, so the next empty map does not reuse an id.
-// vanilla: MapIndex
 func TestTheMapCounterSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

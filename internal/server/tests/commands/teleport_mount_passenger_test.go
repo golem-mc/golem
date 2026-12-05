@@ -13,16 +13,12 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// angleByte is the protocol angle of degrees.
 func angleByte(degrees float64) uint8 {
 	var b protocol.Buffer
 	b.PutAngle(float32(degrees))
 	return b.Bytes()[0]
 }
 
-// A chicken carrying a pig carrying a cow, each facing its own way, so a rider
-// that took its mount's angles or its mount's clamped pitch reads wrong.
-// vanilla: Entity.calculatePassengerTransition, TeleportCommand.performTeleport
 func TestTeleportTurnsMobPassengerWithMount(t *testing.T) {
 	t.Parallel()
 	const summon = `summon chicken 3.5 64 3.5 {NoAI:1b,NoGravity:1b,Rotation:[170f,-80f],Passengers:[` +
@@ -37,16 +33,12 @@ func TestTeleportTurnsMobPassengerWithMount(t *testing.T) {
 		pig, cow      rot
 		frozen, level bool
 	}{
-		// The pig's pitch clamps to 90 but the cow's turn adds to the
-		// unclamped 110.
 		{name: "absolute turn clamps each rider", tps: []string{"tp @e[type=chicken] 6.5 64 6.5 180 30"},
 			chicken: "[-180.0f, 30.0f]", pig: rot{-350, 90}, cow: rot{-410, 70}},
 		{name: "relative turn wraps its offset", tps: []string{relative},
 			chicken: "[190.0f, -90.0f]", pig: rot{20, -90}, cow: rot{-40, -90}},
 		{name: "relative turn while frozen", tps: []string{relative}, frozen: true,
 			chicken: "[190.0f, -90.0f]", pig: rot{20, -90}, cow: rot{-40, -90}},
-		// The second teleport turns the riders from the mount's stored,
-		// clamped rotation.
 		{name: "absolute after relative", tps: []string{relative, "tp @e[type=chicken,limit=1] 6.5 64 6.5 0 -20"},
 			chicken: "[0.0f, -20.0f]", pig: rot{-170, -20}, cow: rot{-230, -20}},
 		{name: "facing turns only the mount", tps: []string{"tp @e[type=chicken] 6.5 64 6.5 facing 100 64 6.5"}, level: true,
@@ -97,7 +89,6 @@ func TestTeleportTurnsMobPassengerWithMount(t *testing.T) {
 			for i, tp := range tc.tps {
 				last := i == len(tc.tps)-1
 				c.ChatCommand(tp)
-				// ReadTicks passes on what the command sent before its ticks.
 				c.ReadTicks(srv, interval, func(id int32, data []byte) bool {
 					switch id {
 					case protocol.IDPlayEntityRotation:
@@ -109,7 +100,6 @@ func TestTeleportTurnsMobPassengerWithMount(t *testing.T) {
 						}
 						r.ReadBool() // on ground
 						yaw, pitch := r.ReadU8(), r.ReadU8()
-						// A level case sends nothing: any turn of a rider is wrong.
 						if tc.level || yaw == angleByte(w.yaw) && pitch == angleByte(w.pitch) {
 							turned[eid] = true
 						}
@@ -142,14 +132,10 @@ func TestTeleportTurnsMobPassengerWithMount(t *testing.T) {
 	}
 }
 
-// nbtRotation is how /data prints a Rotation of whole degrees.
 func nbtRotation(yaw, pitch float64) string {
 	return "[" + strconv.FormatFloat(yaw, 'f', 1, 64) + "f, " + strconv.FormatFloat(pitch, 'f', 1, 64) + "f]"
 }
 
-// TestTeleportResolvesEachTargetFromItsLiveRotation: the mount's turn has
-// already moved its rider when the rider's own turn in the same command
-// comes up, so the rider's relative offset is worked out from where it is now.
 func TestTeleportResolvesEachTargetFromItsLiveRotation(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

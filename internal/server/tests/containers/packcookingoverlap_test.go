@@ -10,19 +10,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// cookTicks is the first overlap recipe's cooking time; the second takes one
-// tick less, so a duration taken from the wrong recipe shows.
 const cookTicks, laterCookTicks = 10, 9
 
-// overlapPack writes two recipes of kind taking bone, the first making a stick
-// and the second, whose other input is string, a bowl.
 func overlapPack(t *testing.T, cfg *config.Config, kind string) {
 	t.Helper()
 	servertest.WritePackFile(t, cfg, "p", "pk/recipe/a.json", `{"type":"minecraft:`+kind+`","ingredient":["minecraft:feather","minecraft:bone"],"cookingtime":10,"result":{"id":"minecraft:stick"}}`)
 	servertest.WritePackFile(t, cfg, "p", "pk/recipe/b.json", `{"type":"minecraft:`+kind+`","ingredient":["minecraft:bone","minecraft:string"],"cookingtime":9,"result":{"id":"minecraft:bowl"}}`)
 }
 
-// vanilla: RecipeManager.createCheck, AbstractFurnaceBlockEntity.setItem, serverTick
 func TestAFurnaceKeepsItsLastMatchingRecipeForOverlappingInputs(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.BlockTestConfig()
@@ -38,15 +33,12 @@ func TestAFurnaceKeepsItsLastMatchingRecipeForOverlappingInputs(t *testing.T) {
 			t.Fatal("could not place the furnace")
 		}
 	}
-	// The input is loaded from data, which looks no recipe up.
 	servertest.Setblock(t, c, idle, 64, 0, `furnace{Items:[{Slot:0b,id:"minecraft:string",count:1}]}`)
-	// Window slots 30..34 are the hotbar slots 36..40.
 	for i, item := range []string{"minecraft:bone", "minecraft:bone", "minecraft:string", "minecraft:coal", "minecraft:coal", "minecraft:coal", "minecraft:bone"} {
 		w.SetCreativeSlot(int16(36+i), servertest.ItemStack(t, item, 1))
 	}
 	w.Settle()
 	servertest.StopTheLoop(t, srv)
-	// load shift-clicks hotbar slot i into the open furnace's input or fuel.
 	load := func(x int32, hotbar ...int16) {
 		w.Settle()
 		w.UseBlock(x, 64, 0)
@@ -69,8 +61,6 @@ func TestAFurnaceKeepsItsLastMatchingRecipeForOverlappingInputs(t *testing.T) {
 	load(fresh, 0, 3)
 	load(primed, 2, 4)
 	servertest.TickBlockEntitiesByHand(srv, cookTicks)
-	// The idle furnace held string without fuel through the round; its string
-	// is taken out by hand and bone put in, as the primed furnace gets bone.
 	w.Settle()
 	w.UseBlock(idle, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuFurnace, true, idle, 64, 0)
@@ -97,7 +87,6 @@ func TestAFurnaceKeepsItsLastMatchingRecipeForOverlappingInputs(t *testing.T) {
 	}
 }
 
-// vanilla: RecipeManager.createCheck, CampfireBlock.getTicker, LevelChunk.updateBlockEntityTicker
 func TestACampfireKeepsItsLastMatchingRecipeForOverlappingInputs(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.SurvivalTestConfig()
@@ -114,7 +103,6 @@ func TestACampfireKeepsItsLastMatchingRecipeForOverlappingInputs(t *testing.T) {
 	for _, x := range []int32{fresh, primed, relit} {
 		srv.SetBlock(x, 64, 0, lit)
 	}
-	// put loads one food onto the campfire at x.
 	put := func(x int32, food string) {
 		srv.GiveSlot("Testificate", player.HotbarSlot, servertest.ItemStack(t, food, 1))
 		w.Settle()
@@ -129,8 +117,6 @@ func TestACampfireKeepsItsLastMatchingRecipeForOverlappingInputs(t *testing.T) {
 	srv.SetBlock(relit, 64, 0, lit)
 	put(primed, "minecraft:bone")
 	put(relit, "minecraft:bone")
-	// The food placed takes the first match's cook time; the hint only picks
-	// the result when it finishes.
 	servertest.TickBlockEntitiesByHand(srv, laterCookTicks)
 	if !holds(srv.InventoryAt(primed, 64, 0), registry.ItemBone) {
 		t.Errorf("a primed campfire finished its bone after %d ticks, want the first recipe's %d", laterCookTicks, cookTicks)
@@ -162,7 +148,6 @@ func TestACampfireKeepsItsLastMatchingRecipeForOverlappingInputs(t *testing.T) {
 	}
 }
 
-// holds reports whether any of stacks is item.
 func holds(stacks []protocol.ItemStack, item registry.Item) bool {
 	for _, st := range stacks {
 		if registry.Item(st.ItemID) == item && st.Count > 0 {

@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: BlockInput.place, DiodeBlock.onPlace, BlockBehaviour.onPlace
 func TestSetblockWaitsForPowerNeighborChange(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -26,8 +25,6 @@ func TestSetblockWaitsForPowerNeighborChange(t *testing.T) {
 			servertest.Setblock(t, c, 5, 64, 4, "redstone_block")
 			servertest.Setblock(t, c, 5, 64, 5, tc.block)
 			if tc.door {
-				// Complete the door without giving the lower half a real
-				// neighbour change before the assertion.
 				c.ChatCommand("setblock 5 65 5 " + tc.block + "[half=upper] strict")
 				c.Settle()
 			}
@@ -51,7 +48,6 @@ func TestSetblockWaitsForPowerNeighborChange(t *testing.T) {
 	}
 }
 
-// vanilla: DiodeBlock.setPlacedBy, ComparatorBlock.shouldTurnOn
 func TestHandPlacedDiodePowersAfterOneTick(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ item, source string }{

@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestShiftClickOutOfAFurnaceSendsInputAndFuelForwards checks which end of
-// the player's things a shift-click out of a furnace window fills: the
-// ingredient and the fuel walk forwards from window slot 3, the first
-// main-inventory slot, while the output still walks backwards into the
-// hotbar's far end. vanilla: AbstractFurnaceMenu.quickMoveStack
 func TestShiftClickOutOfAFurnaceSendsInputAndFuelForwards(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -35,14 +30,12 @@ func TestShiftClickOutOfAFurnaceSendsInputAndFuelForwards(t *testing.T) {
 	w.UseBlock(4, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuFurnace, true, 4, 64, 0)
 
-	// The ingredient walks forwards to the first main-inventory slot, 3.
 	w.Click(0, 0, protocol.ClickModeQuickMove)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		0: protocol.ItemStack{},
 		3: iron,
 	}, protocol.ItemStack{})
 
-	// The fuel walks forwards too, to the next free one, 4.
 	w.Click(1, 0, protocol.ClickModeQuickMove)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		1: protocol.ItemStack{},

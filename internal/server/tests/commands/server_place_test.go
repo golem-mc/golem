@@ -47,8 +47,6 @@ func templateBlock(state int32, x, y, z int32, tag nbt.Compound) nbt.Compound {
 	return b
 }
 
-// smallTemplate is a 3x1x2 structure: stone, gold and diamond blocks, a stair
-// facing east and a chest holding an item.
 func smallTemplate() nbt.Compound {
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
 		paletteEntry("minecraft:stone", nil),
@@ -72,15 +70,11 @@ func smallTemplate() nbt.Compound {
 	}
 }
 
-// startPlaceWorld starts a world whose generated folder holds the small
-// template as test:small and joins an operator in creative mode.
 func startPlaceWorld(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	return startPlaceWorldWith(t, map[string]nbt.Compound{"small": smallTemplate()})
 }
 
-// startPlaceWorldWith is startPlaceWorld for the given templates, each saved
-// as test:<name>.
 func startPlaceWorldWith(t *testing.T, templates map[string]nbt.Compound, setup ...func(*server.Server)) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -127,8 +121,6 @@ func wantBlock(t *testing.T, srv *server.Server, x, y, z int32, name string, pro
 	servertest.ExpectBlockNamed(t, srv, x, y, z, name, props)
 }
 
-// TestPlaceTemplatePlacesTheBlocks checks the plain /place template: every
-// block lands at its offset from the position, and the chest keeps its item.
 func TestPlaceTemplatePlacesTheBlocks(t *testing.T) {
 	t.Parallel()
 	srv, c := startPlaceWorld(t)
@@ -154,7 +146,6 @@ func TestPlaceTemplatePlacesTheBlocks(t *testing.T) {
 	c.Disconnect()
 }
 
-// vanilla: StructureTemplate.placeInWorld, BlockEntity.setChanged
 func TestStrictTemplateNotifiesAComparatorAfterPlacingTheWholeTemplate(t *testing.T) {
 	t.Parallel()
 	west := map[string]string{"facing": "west"}
@@ -185,15 +176,11 @@ func TestStrictTemplateNotifiesAComparatorAfterPlacingTheWholeTemplate(t *testin
 	wantBlock(t, srv, 12, 70, 10, "minecraft:comparator", map[string]string{"powered": "true"})
 }
 
-// TestPlaceTemplateRotatesAndMirrors checks that clockwise_90 turns the
-// layout and the stair and the chest, and left_right flips Z, leaving a stair
-// facing along X as it is.
 func TestPlaceTemplateRotatesAndMirrors(t *testing.T) {
 	t.Parallel()
 	srv, c := startPlaceWorld(t)
 	c.ChatCommand("place template test:small 20 70 20 clockwise_90")
 	expectPlaced(t, c, "commands.place.template.success", "test:small", 20, 70, 20)
-	// (x, z) -> (-z, x)
 	wantBlock(t, srv, 20, 70, 20, "minecraft:stone", nil)
 	wantBlock(t, srv, 20, 70, 21, "minecraft:gold_block", nil)
 	wantBlock(t, srv, 20, 70, 22, "minecraft:oak_stairs", map[string]string{"facing": "south"})
@@ -202,7 +189,6 @@ func TestPlaceTemplateRotatesAndMirrors(t *testing.T) {
 
 	c.ChatCommand("place template test:small 40 70 40 none left_right")
 	expectPlaced(t, c, "commands.place.template.success", "test:small", 40, 70, 40)
-	// z -> -z
 	wantBlock(t, srv, 40, 70, 40, "minecraft:stone", nil)
 	wantBlock(t, srv, 40, 70, 39, "minecraft:diamond_block", nil)
 	wantBlock(t, srv, 42, 70, 40, "minecraft:oak_stairs", map[string]string{"facing": "east"})
@@ -210,8 +196,6 @@ func TestPlaceTemplateRotatesAndMirrors(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPlaceTemplateRefusals checks the missing template and the unloaded
-// position.
 func TestPlaceTemplateRefusals(t *testing.T) {
 	t.Parallel()
 	_, c := startPlaceWorld(t)
@@ -222,9 +206,6 @@ func TestPlaceTemplateRefusals(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPlaceFeatureAnswersByKey checks that a tree feature grows on grass, one
-// without a loaded-chunk generator or without room fails, and an unknown key
-// is refused as the argument is read.
 func TestPlaceFeatureAnswersByKey(t *testing.T) {
 	t.Parallel()
 	srv, c := startPlaceWorld(t)
@@ -259,8 +240,6 @@ func TestPlaceFeatureAnswersByKey(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPlaceJigsawAndStructureAnswerByKey checks that a pool the data pack
-// names fails to place and an unknown pool or structure is invalid.
 func TestPlaceJigsawAndStructureAnswerByKey(t *testing.T) {
 	t.Parallel()
 	_, c := startPlaceWorld(t)
@@ -273,28 +252,17 @@ func TestPlaceJigsawAndStructureAnswerByKey(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPlaceStructureDesertPyramid checks that a desert pyramid is built on a
-// flat area and that a structure that finds no point here fails.
 func TestPlaceStructureDesertPyramid(t *testing.T) {
 	t.Parallel()
 	srv, c := startPlaceWorld(t)
 	c.ChatCommand("place structure minecraft:desert_pyramid 8 70 8")
 	expectPlaced(t, c, "commands.place.structure.success", "minecraft:desert_pyramid", 8, 70, 8)
 	wantBlock(t, srv, 8, 65, 8, "minecraft:cut_sandstone", nil)
-	// vanilla: OceanMonumentStructure.findGenerationPoint wants ocean biomes
-	// all around.
 	c.ChatCommand("place structure minecraft:monument 8 70 8")
 	servertest.AwaitCommandFailure(t, c, "commands.place.structure.failed")
 	c.Disconnect()
 }
 
-// TestPlaceTemplateRunsOnPlaceBeforeLaterBlocks pins that /place template runs
-// each block's onPlace hook as it lands (before later blocks in the template
-// exist), matching StructureTemplate.placeInWorld. A compare-mode comparator
-// placed before a powered dust schedules its refresh before a subtract-mode
-// comparator placed after the dust, so the subtract comparator never pulses on
-// tick 2.
-// vanilla: StructureTemplate.placeInWorld
 func TestPlaceTemplateRunsOnPlaceBeforeLaterBlocks(t *testing.T) {
 	t.Parallel()
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
@@ -304,11 +272,6 @@ func TestPlaceTemplateRunsOnPlaceBeforeLaterBlocks(t *testing.T) {
 		paletteEntry("minecraft:redstone_wire", map[string]string{"east": "side", "north": "none", "power": "15", "south": "none", "west": "side"}),
 		paletteEntry("minecraft:comparator", map[string]string{"facing": "north", "mode": "subtract", "powered": "false"}),
 	}}
-	// Floor at y=0, circuit at y=1. The extra stone at (3,1,2) precedes the
-	// circuit blocks so a deferred wake pass would hit the dust at (3,1,1)
-	// after both comparators exist; running onPlace during placement schedules
-	// the compare comparator at (1,1,1) when the dust lands, before (4,1,1)
-	// exists.
 	blocks := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
 		templateBlock(0, 1, 0, 1, nil),
 		templateBlock(0, 3, 0, 1, nil),
@@ -338,8 +301,6 @@ func TestPlaceTemplateRunsOnPlaceBeforeLaterBlocks(t *testing.T) {
 	c.Disconnect()
 }
 
-// dustOnContainerTemplate is a 1x2x1 structure of a block-entity block with
-// redstone dust above it, the two blocks in the given order.
 func dustOnContainerTemplate(container string, props map[string]string, dustFirst bool) nbt.Compound {
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
 		paletteEntry("minecraft:"+container, props),
@@ -357,11 +318,6 @@ func dustOnContainerTemplate(container string, props map[string]string, dustFirs
 	}
 }
 
-// TestPlaceTemplateClearsDustOnBlockEntity checks that /place template drops
-// redstone dust standing on a dispenser or hopper, whichever block the
-// template lists first, and that a hopper then reads as unpowered, on the
-// placing tick and on the next one.
-// vanilla: StructureTemplate.placeInWorld
 func TestPlaceTemplateClearsDustOnBlockEntity(t *testing.T) {
 	t.Parallel()
 	down := map[string]string{"facing": "down"}
@@ -395,8 +351,6 @@ func TestPlaceTemplateClearsDustOnBlockEntity(t *testing.T) {
 	check("after one tick")
 }
 
-// readChunkBlockTicks reads the saved block_ticks list of chunk (cx, cz) from
-// its region file after /save-all flush.
 func readChunkBlockTicks(t *testing.T, level string, cx, cz int32) []nbt.Compound {
 	t.Helper()
 	path := filepath.Join(level, "dimensions", "minecraft", "overworld", "region", fmt.Sprintf("r.%d.%d.mca", cx>>5, cz>>5))
@@ -457,12 +411,6 @@ func hasBlockTick(ticks []nbt.Compound, id string, x, y, z, delay int32) bool {
 	return false
 }
 
-// TestPlaceTemplateObserverFacingAirPulses checks that non-strict /place
-// template pulses every placed observer via updateFromNeighbourShapes — even
-// one facing air — leaving an observer block tick pending at t=2, powering the
-// lamp behind it at step 2, unpowering at step 4, and turning the lamp off at
-// step 8. Strict placement leaves the observer quiet.
-// vanilla: StructureTemplate.placeInWorld, Block.updateFromNeighbourShapes, ObserverBlock.updateShape
 func TestPlaceTemplateObserverFacingAirPulses(t *testing.T) {
 	t.Parallel()
 	obsTpl := func(powered string) nbt.Compound {
@@ -493,9 +441,8 @@ func TestPlaceTemplateObserverFacingAirPulses(t *testing.T) {
 		servertest.OpsListing(t, "Testificate"),
 		func(s *server.Server) { servertest.FreezeUntilHeld(t, s) },
 	)
-	// Non-strict place at (10, 70, 10) (chunk 0,0) and strict place at (10, 70, 14).
-	// Also test a powered=true observer at (10, 70, 12), which onPlace resets to
-	// powered=false before updateFromNeighbourShapes runs.
+	servertest.HoldTicks(t, srv)
+	srv.RunLine("tick freeze")
 	c.ChatCommand("place template test:obs 10 70 10")
 	expectPlaced(t, c, "commands.place.template.success", "test:obs", 10, 70, 10)
 	c.ChatCommand("place template test:obs_powered 10 70 12")
@@ -522,52 +469,42 @@ func TestPlaceTemplateObserverFacingAirPulses(t *testing.T) {
 
 	step := func() {
 		t.Helper()
-		c.ChatCommand("tick step 1")
+		srv.RunLine("tick step 1")
 		servertest.RunTicks(t, srv, 1)
 	}
 
-	// Step 1: nothing has fired yet.
 	step()
 	wantBlock(t, srv, 11, 70, 10, "minecraft:observer", map[string]string{"powered": "false"})
 	wantBlock(t, srv, 10, 70, 10, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
 
-	// Step 2: observer powers and lights the lamp; sand begins falling.
 	step()
 	wantBlock(t, srv, 11, 70, 10, "minecraft:observer", map[string]string{"powered": "true"})
 	wantBlock(t, srv, 10, 70, 10, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
 	wantBlock(t, srv, 14, 72, 10, "minecraft:air", nil)
 	wantBlock(t, srv, 11, 70, 12, "minecraft:observer", map[string]string{"powered": "true"})
 	wantBlock(t, srv, 10, 70, 12, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
-	// Strict placement stays quiet.
 	wantBlock(t, srv, 11, 70, 14, "minecraft:observer", map[string]string{"powered": "false"})
 	wantBlock(t, srv, 10, 70, 14, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
 
-	// Step 3: observer still powered, lamp still lit.
 	step()
 	wantBlock(t, srv, 11, 70, 10, "minecraft:observer", map[string]string{"powered": "true"})
 	wantBlock(t, srv, 10, 70, 10, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
 
-	// Step 4: observer unpowers; lamp stays lit for 4 more ticks.
 	step()
 	wantBlock(t, srv, 11, 70, 10, "minecraft:observer", map[string]string{"powered": "false"})
 	wantBlock(t, srv, 10, 70, 10, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
 
-	// Steps 5-7: lamp still lit.
 	for range 3 {
 		step()
 		wantBlock(t, srv, 10, 70, 10, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
 	}
 
-	// Step 8: lamp turns off.
 	step()
 	wantBlock(t, srv, 11, 70, 10, "minecraft:observer", map[string]string{"powered": "false"})
 	wantBlock(t, srv, 10, 70, 10, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
 	c.Disconnect()
 }
 
-// TestPlaceTemplateLoadsLegacyGeneratedStructures checks that a template saved
-// in the pre-26.1 generated/<ns>/structures/ folder is migrated on startup and
-// can be placed with /place template.
 func TestPlaceTemplateLoadsLegacyGeneratedStructures(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -601,9 +538,6 @@ func TestPlaceTemplateLoadsLegacyGeneratedStructures(t *testing.T) {
 	c.Disconnect()
 }
 
-// placeFeatureFits runs /place feature until a roll fits: a feature may
-// refuse a position by chance and answers with the failed
-// line instead of the success one.
 func placeFeatureFits(t *testing.T, c *servertest.Client, id string, x, y, z int64) {
 	t.Helper()
 	var ok protocol.Buffer
@@ -628,9 +562,6 @@ func placeFeatureFits(t *testing.T, c *servertest.Client, id string, x, y, z int
 	t.Fatalf("%s never fit at %d %d %d", id, x, y, z)
 }
 
-// TestPlaceFeatureKnowsNonTreeFeatures checks that /place feature finds the
-// data pack's overlay, disk, iceberg and random-neighbor-spread features,
-// not only the tree and mushroom ones.
 func TestPlaceFeatureKnowsNonTreeFeatures(t *testing.T) {
 	t.Parallel()
 	srv, c := startPlaceWorld(t)
@@ -690,10 +621,6 @@ func TestPlaceFeatureKnowsNonTreeFeatures(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPlaceStructureOnSuperflat pins that /place structure builds on a flat
-// world's ground (y -61 for the default layers), not at the overworld's sea
-// level.
-// vanilla: PlaceCommand.placeStructure, FlatLevelSource.getBaseHeight
 func TestPlaceStructureOnSuperflat(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

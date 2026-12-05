@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPackEntityPredicatesReadFlagsEquipmentTagsAndEffects checks that pack
-// predicates on flags, equipment, entity tags and effects load and answer
-// /execute if predicate from the player's state.
-// vanilla: EntityFlagsPredicate, EntityEquipmentPredicate, EntityTagPredicate, EntityEffectsPredicate
 func TestPackEntityPredicatesReadFlagsEquipmentTagsAndEffects(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)

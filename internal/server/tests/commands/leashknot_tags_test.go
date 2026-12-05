@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSummonedLeashKnotKeepsTagsAndSilent summons a knot with Tags and
-// Silent and finds it by tag, reads Silent back and kills it by name.
-// vanilla: Entity.load
 func TestSummonedLeashKnotKeepsTagsAndSilent(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

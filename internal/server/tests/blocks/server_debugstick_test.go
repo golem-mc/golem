@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// debugStickScene joins the actor, with the debug stick in hand, beside the
-// block at (4, 64, 5) and puts blockName there.
 func debugStickScene(t *testing.T, blockName string, setup ...func(*server.Server)) (*server.Server, *servertest.Client, *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), setup...)
@@ -27,7 +25,6 @@ func debugStickScene(t *testing.T, blockName string, setup ...func(*server.Serve
 	return srv, actor, watcher
 }
 
-// expectDebugStickLine reads the next action bar line and checks it.
 func expectDebugStickLine(t *testing.T, c *servertest.Client, key string, args ...string) {
 	t.Helper()
 	with := make([]protocol.Text, len(args))
@@ -46,17 +43,12 @@ func expectDebugStickLine(t *testing.T, c *servertest.Client, key string, args .
 	}
 }
 
-// stairFacing is the facing the stair at (4, 64, 5) has.
 func stairFacing(t *testing.T, srv *server.Server) string {
 	t.Helper()
 	_, props, _ := registry.BlockStateName(srv.BlockAt(4, 64, 5))
 	return registry.ParseStateProps(props)["facing"]
 }
 
-// TestADebugStickSelectsThenCyclesAProperty is the stick's whole loop for a
-// creative operator: a left click selects the stair's first property and keeps
-// the block, a use steps its value and tells the watcher.
-// vanilla: DebugStickItem.handleInteraction
 func TestADebugStickSelectsThenCyclesAProperty(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := debugStickScene(t, "minecraft:oak_stairs", servertest.OpsListing(t, "Actor"))
@@ -82,9 +74,6 @@ func TestADebugStickSelectsThenCyclesAProperty(t *testing.T) {
 	}
 }
 
-// TestADebugStickDoesNothingForAPlayerWithoutPermission shows no line and
-// leaves the block and the stick as they were; the left click breaks nothing.
-// vanilla: Player.canUseGameMasterBlocks
 func TestADebugStickDoesNothingForAPlayerWithoutPermission(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := debugStickScene(t, "minecraft:oak_stairs")

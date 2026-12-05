@@ -1,12 +1,5 @@
 package redstone
 
-// The sculk shrieker and the amethyst resonance: a sensor's click makes a
-// shrieker shriek for ninety ticks, the shriek warns and darkens, the warning
-// climbs once per 200 ticks; an activating sensor makes the amethyst beside
-// it chime and vibrate in turn.
-// vanilla: SculkShriekerBlock, SculkShriekerBlockEntity, WardenSpawnTracker,
-// SculkSensorBlock.tryResonateVibration
-
 import (
 	"fmt"
 	"testing"
@@ -17,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// shriekerScene stands a sensor at (4, 64, 4) and a shrieker at (6, 64, 4).
 func shriekerScene(t *testing.T, canSummon string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	return shriekerSceneWithWarning(t, canSummon, 0)
@@ -48,10 +40,6 @@ func expectShrieker(t *testing.T, srv *server.Server, canSummon, shrieking strin
 		map[string]string{"shrieking": shrieking, "can_summon": canSummon})
 }
 
-// TestASensorsClickMakesAShriekerShriek has the player place a block beside a
-// sensor: the sensor clicks, the click travels two blocks to the shrieker,
-// which shrieks for ninety ticks.
-// vanilla: SculkShriekerBlockEntity.shriek, SculkShriekerBlock.tick
 func TestASensorsClickMakesAShriekerShriek(t *testing.T) {
 	t.Parallel()
 	srv, c := shriekerScene(t, "false")
@@ -70,10 +58,6 @@ func TestASensorsClickMakesAShriekerShriek(t *testing.T) {
 	expectShrieker(t, srv, "false", "false")
 }
 
-// TestAShriekWarnsAndDarkensWhenItCanSummon: at the end of a shriek the
-// player hears the level 1 warning and takes darkness for 260 ticks; a
-// shrieker that cannot summon does neither.
-// vanilla: SculkShriekerBlockEntity.tryRespond, Warden.applyDarknessAround
 func TestAShriekWarnsAndDarkensWhenItCanSummon(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -106,8 +90,6 @@ func TestAShriekWarnsAndDarkensWhenItCanSummon(t *testing.T) {
 	}
 }
 
-// TestSteppingOnAShriekerSetsItOff stands the player on a shrieker.
-// vanilla: SculkShriekerBlock.stepOn
 func TestSteppingOnAShriekerSetsItOff(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -120,11 +102,6 @@ func TestSteppingOnAShriekerSetsItOff(t *testing.T) {
 		map[string]string{"shrieking": "true", "can_summon": "false"})
 }
 
-// TestAnActivatingSensorMakesAnAmethystBlockResonate puts an amethyst block
-// beside a sensor and a second sensor out of the first block's earshot: the
-// second one hears the amethyst's resonance, with the frequency of the event
-// that lit the first, and the amethyst chimes.
-// vanilla: SculkSensorBlock.tryResonateVibration
 func TestAnActivatingSensorMakesAnAmethystBlockResonate(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -141,6 +118,5 @@ func TestAnActivatingSensorMakesAnAmethystBlockResonate(t *testing.T) {
 	}
 	expectSensor(t, srv, 11, 64, 4, "inactive", "0")
 	servertest.RunTicks(t, srv, 5)
-	// 15 - floor(15/8 * 6)
 	expectSensor(t, srv, 11, 64, 4, "active", "4")
 }

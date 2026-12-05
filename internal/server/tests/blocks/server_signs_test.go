@@ -12,23 +12,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The sign tests: the editor a placement opens, the Update Sign that writes
-// it, the dye and the honeycomb that change it, and both sides of it. Each
-// writes through the wire the way a client does, and reads what the server
-// answers — above all the Block Entity Data a change is told as, which is
-// how another client learns a sign's text.
-
-// signActor joins a player in creative for the sign tests, where placing
-// does not cost the held stack and the packets of a survival inventory are
-// not what is under test.
 func signActor(t *testing.T, name string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), name)
 	return srv, c
 }
 
-// signSide reads one side of a sign out of the NBT a Block Entity Data
-// packet carried: its four plain lines, the colour, the glow.
 func signSide(t *testing.T, data nbt.Compound, side string) (messages [4]string, color string, glowing bool) {
 	t.Helper()
 	compound, ok := nbt.Get[nbt.Compound](data, side)
@@ -55,8 +44,6 @@ func signSide(t *testing.T, data nbt.Compound, side string) (messages [4]string,
 	return messages, color, glowing
 }
 
-// signWaxed reads the wax byte out of the NBT a Block Entity Data packet
-// carried for a sign.
 func signWaxed(t *testing.T, data nbt.Compound) bool {
 	t.Helper()
 	waxed, ok := nbt.Get[nbt.Byte](data, "is_waxed")
@@ -66,10 +53,6 @@ func signWaxed(t *testing.T, data nbt.Compound) bool {
 	return waxed != 0
 }
 
-// placeSignFront stands a player south of the cell x, z holding a sign, and
-// places it on the ground at (x, 64, z) facing them, the position every test
-// in this file wants its signs at. Writing happens in the caller, through
-// the editor this placement has opened.
 func placeSignFront(c *servertest.Client, item string, x, z int32) {
 	c.T.Helper()
 	c.MoveTo(float64(x)+0.5, 64, float64(z)+1.5, 180, 0)
@@ -78,11 +61,6 @@ func placeSignFront(c *servertest.Client, item string, x, z int32) {
 	c.PlaceBlock(x, 63, z, protocol.FaceTop)
 }
 
-// TestPlacingASignOpensTheEditorAndUpdateSignWritesIt covers the whole
-// editor round trip: a placed sign opens its front editor for the placer,
-// the text the editor finishes with lands on the front with its §-codes
-// stripped, and the change is broadcast to the world as the block entity's
-// data, both sides default and unwaxed.
 func TestPlacingASignOpensTheEditorAndUpdateSignWritesIt(t *testing.T) {
 	t.Parallel()
 	srv, c := signActor(t, "Writer")
@@ -97,7 +75,6 @@ func TestPlacingASignOpensTheEditorAndUpdateSignWritesIt(t *testing.T) {
 		t.Error("the placed sign's editor is for the back, want the front")
 	}
 
-	// Flush the placement's empty block entity data before writing the text.
 	c.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
 	c.SendSignUpdate(4, 64, 7, true, [4]string{"Hello", "world", "§6Gold", ""})
 	_, _, _, beType, data := c.AwaitBlockEntityData()
@@ -125,9 +102,6 @@ func TestPlacingASignOpensTheEditorAndUpdateSignWritesIt(t *testing.T) {
 	}
 }
 
-// TestTheSignsBackSideEditsFromTheBack walks around a placed sign and clicks
-// its back: the editor that opens is the back's, and what it writes lands on
-// the back alone, the front's text left as it was.
 func TestTheSignsBackSideEditsFromTheBack(t *testing.T) {
 	t.Parallel()
 	_, c := signActor(t, "Writer")
@@ -139,7 +113,6 @@ func TestTheSignsBackSideEditsFromTheBack(t *testing.T) {
 	c.SendSignUpdate(4, 64, 7, true, [4]string{"One", "Two", "Three", "Four"})
 	c.AwaitBlockEntityData()
 
-	// North of the sign, the back faces the clicker.
 	c.MoveTo(4.5, 64, 5.5, 0, 0)
 	c.Settle()
 	c.UseBlock(4, 64, 7)
@@ -157,10 +130,6 @@ func TestTheSignsBackSideEditsFromTheBack(t *testing.T) {
 	}
 }
 
-// TestAWaxedSignRefusesAnUpdate waxes a sign with a honeycomb — the wax
-// applying even to the player holding the sign's edit — and then refuses
-// their update: the wobble sound and no editor are all a waxed sign ever
-// answers.
 func TestAWaxedSignRefusesAnUpdate(t *testing.T) {
 	t.Parallel()
 	srv, c := signActor(t, "Waxer")
@@ -168,10 +137,8 @@ func TestAWaxedSignRefusesAnUpdate(t *testing.T) {
 
 	placeSignFront(c, "minecraft:oak_sign", 4, 7)
 	c.AwaitOpenSignEditor()
-	// The placement's unwaxed snapshot is sent on the next tick.
 	c.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
 
-	// The honeycomb waxes while the edit is the waxer's own.
 	servertest.GiveHeldItem(c, "minecraft:honeycomb")
 	c.PlaceBlock(4, 64, 7, protocol.FaceTop)
 	x, y, z, beType, data := c.AwaitBlockEntityData()
@@ -191,14 +158,11 @@ func TestAWaxedSignRefusesAnUpdate(t *testing.T) {
 		t.Errorf("wax sound = %q, want item.honeycomb.wax_on", name)
 	}
 
-	// Finish the wax interaction's tick before checking for an edit response.
 	c.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
 
-	// The update of a waxed sign is dropped, editor or none.
 	c.SendSignUpdate(4, 64, 7, true, [4]string{"Nope", "Nope", "Nope", "Nope"})
 	c.ExpectNoneWithinTicks(srv, 3, servertest.PacketIs(protocol.IDPlayBlockEntityData))
 
-	// A bare hand on the waxed sign wobbles and opens nothing.
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{})
 	c.Settle()
 	c.UseBlock(4, 64, 7)
@@ -208,19 +172,13 @@ func TestAWaxedSignRefusesAnUpdate(t *testing.T) {
 	c.ExpectNoneWithinTicks(srv, 3, servertest.PacketIs(protocol.IDPlayOpenSignEditor))
 }
 
-// TestApplyingGlowDyeAndWaxToASign runs the items that change what a sign
-// is over the side facing the clicker: a dye colours it, a glow ink sac
-// makes it glow, an ink sac takes the glow back off, a honeycomb waxes it —
-// each answered with the block entity's data and its own sound.
 func TestApplyingGlowDyeAndWaxToASign(t *testing.T) {
 	t.Parallel()
 	srv, c := signActor(t, "Painter")
 	servertest.HoldTicks(t, srv)
 
-	// The dye, the glow ink and the ink all ask for text to be there.
 	placeSignFront(c, "minecraft:oak_sign", 4, 7)
 	c.AwaitOpenSignEditor()
-	// Drain the placement snapshot before reading the item updates.
 	c.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
 	c.SendSignUpdate(4, 64, 7, true, [4]string{"Some", "text", "on", "it"})
 	c.AwaitBlockEntityData()
@@ -266,11 +224,6 @@ func TestApplyingGlowDyeAndWaxToASign(t *testing.T) {
 	c.AwaitWorldEvent(protocol.WorldEventWaxOn)
 }
 
-// TestAnotherPlayerSeesTheSignTextAndTheEditStaysWithItsHolder watches a
-// second client while the first writes a sign: the text reaches them through
-// the Block Entity Data broadcast, an update from anyone but the editor
-// changes nothing, and the click of the sign — once the writer is done —
-// hands the edit to the watcher to write in kind.
 func TestAnotherPlayerSeesTheSignTextAndTheEditStaysWithItsHolder(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -283,11 +236,8 @@ func TestAnotherPlayerSeesTheSignTextAndTheEditStaysWithItsHolder(t *testing.T) 
 
 	placeSignFront(actor, "minecraft:oak_sign", 4, 7)
 	actor.AwaitOpenSignEditor()
-	// Flush placement before either client writes or reads the sign text.
 	actor.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
 
-	// The watcher tries an update no editor was opened to them for; the
-	// settle runs it through the server before the actor writes.
 	watcher.SendSignUpdate(4, 64, 7, true, [4]string{"Hacked", "", "", ""})
 	watcher.Settle()
 
@@ -296,14 +246,11 @@ func TestAnotherPlayerSeesTheSignTextAndTheEditStaysWithItsHolder(t *testing.T) 
 	if messages, _, _ := signSide(t, data, "front_text"); messages != [4]string{"Mine", "not", "yours", ""} {
 		t.Fatalf("front text = %q, want the writer's", messages)
 	}
-	// The other player sees the same text in the same broadcast.
 	_, _, _, _, seen := watcher.AwaitBlockEntityData()
 	if messages, _, _ := signSide(t, seen, "front_text"); messages != [4]string{"Mine", "not", "yours", ""} {
 		t.Errorf("the watcher saw %q, want the writer's %q", messages, [4]string{"Mine", "not", "yours", ""})
 	}
 
-	// The writer's update spent the edit; the watcher's own click takes the
-	// sign from here.
 	watcher.MoveTo(4.5, 64, 8.5, 180, 0)
 	watcher.Settle()
 	watcher.UseBlock(4, 64, 7)
@@ -319,10 +266,6 @@ func TestAnotherPlayerSeesTheSignTextAndTheEditStaysWithItsHolder(t *testing.T) 
 	}
 }
 
-// TestSignTextSurvivesARestart writes a sign, restarts the server on the
-// same world, and reads the text back through what a dye answers: the
-// reloaded sign still says what was written, told as its own block entity
-// with the dye's new colour on it.
 func TestSignTextSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -333,14 +276,11 @@ func TestSignTextSurvivesARestart(t *testing.T) {
 	c.SendSignUpdate(4, 64, 7, true, [4]string{"Alpha", "Bravo", "Charlie", "Delta"})
 	c.AwaitBlockEntityData()
 
-	// Off the server and back on again, pointed at the same world.
 	c.Disconnect()
 	srv.Shutdown()
 	restarted := *cfg
 	_, reader := servertest.Join(t, &restarted, "Reader")
 
-	// A dye answers with the whole block entity, which says what the
-	// reloaded sign still holds.
 	servertest.GiveHeldItem(reader, "minecraft:red_dye")
 	reader.MoveTo(4.5, 64, 8.5, 180, 0)
 	reader.Settle()
@@ -361,9 +301,6 @@ func TestSignTextSurvivesARestart(t *testing.T) {
 	}
 }
 
-// TestTheApplicatorsSpendOneItemOutsideCreative runs the editor round in
-// survival, where everything costs: the placed sign comes out of the held
-// stack, and the dye that colours it spends one of its own.
 func TestTheApplicatorsSpendOneItemOutsideCreative(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Spender")
@@ -385,8 +322,6 @@ func TestTheApplicatorsSpendOneItemOutsideCreative(t *testing.T) {
 	if _, _, _, front := c.AwaitOpenSignEditor(); !front {
 		t.Fatal("survival placement opened the back editor")
 	}
-	// The editor's packet reaches the client before the placement spends the
-	// stack, so wait for the cost rather than reading the slot once.
 	servertest.WaitForTicks(t, srv, 60, func() bool {
 		return srv.InventorySlot("Spender", player.HotbarSlot).Empty()
 	})
@@ -394,11 +329,9 @@ func TestTheApplicatorsSpendOneItemOutsideCreative(t *testing.T) {
 		t.Errorf("sign stack after the placement = %d, want it spent", held.Count)
 	}
 
-	// Write some text, which a dye asks of the side it colours.
 	c.SendSignUpdate(4, 64, 7, true, [4]string{"Worth", "a", "dye", ""})
 	c.AwaitBlockEntityData()
 
-	// The dye sits in the next slot; the client's held item choice says so.
 	c.Send(protocol.IDPlayHeldItemIn, func(b *protocol.Buffer) { b.PutI16(1) })
 	c.Settle()
 	c.PlaceBlock(4, 64, 7, protocol.FaceTop)
@@ -406,8 +339,6 @@ func TestTheApplicatorsSpendOneItemOutsideCreative(t *testing.T) {
 	if name := c.AwaitSoundName(); name != "minecraft:item.dye.use" {
 		t.Errorf("dye sound = %q, want the dye use", name)
 	}
-	// The applicator's answers reach the client before the dye is spent, so
-	// wait for the cost rather than reading the slot once.
 	servertest.WaitForTicks(t, srv, 60, func() bool {
 		return srv.InventorySlot("Spender", player.HotbarSlot+1).Count == 1
 	})
@@ -416,16 +347,11 @@ func TestTheApplicatorsSpendOneItemOutsideCreative(t *testing.T) {
 	}
 }
 
-// TestAHangingSignOpensItsEditorToo hangs an oak hanging sign from a block
-// above and writes it: the editor opens as it does on the ground's signs,
-// the block entity is the hanging kind, and waxing it wobbles with the
-// hanging sign's own sound.
 func TestAHangingSignOpensItsEditorToo(t *testing.T) {
 	t.Parallel()
 	srv, c := signActor(t, "Hanger")
 	servertest.HoldTicks(t, srv)
 
-	// Hang it from the block above the cell it stands in.
 	srv.SetBlock(5, 66, 7, servertest.MustState(t, "minecraft:stone", nil))
 	c.MoveTo(5.5, 64, 7.5, 0, -89)
 	servertest.GiveHeldItem(c, "minecraft:oak_hanging_sign")
@@ -437,7 +363,6 @@ func TestAHangingSignOpensItsEditorToo(t *testing.T) {
 			t.Fatalf("sign editor at (%d,%d,%d), want (5,65,7)", x, y, z)
 		}
 	}
-	// The placement update carries empty text before the editor writes it.
 	c.ReadTicks(srv, 1, func(int32, []byte) bool { return false })
 	c.SendSignUpdate(5, 65, 7, true, [4]string{"Up", "here", "", ""})
 	_, _, _, beType, data := c.AwaitBlockEntityData()
@@ -451,7 +376,6 @@ func TestAHangingSignOpensItsEditorToo(t *testing.T) {
 		t.Errorf("hanging sign front text = %q, want what was written", messages)
 	}
 
-	// The wax and the wobble of a hanging sign are its own.
 	servertest.GiveHeldItem(c, "minecraft:honeycomb")
 	c.PlaceBlock(5, 65, 7, protocol.FaceTop)
 	_, _, _, _, data = c.AwaitBlockEntityData()
@@ -468,9 +392,6 @@ func TestAHangingSignOpensItsEditorToo(t *testing.T) {
 	}
 }
 
-// TestASneakingPlayerHangsACeilingSignOnItsMiddleChain hangs an oak hanging
-// sign under stone: sneaking hangs it on its middle chain with the 16-way
-// rotation (yaw 45 + 180 is segment 10), standing hangs it rigid.
 func TestASneakingPlayerHangsACeilingSignOnItsMiddleChain(t *testing.T) {
 	t.Parallel()
 	srv, c := signActor(t, "Sneaker")
@@ -503,11 +424,6 @@ func TestASneakingPlayerHangsACeilingSignOnItsMiddleChain(t *testing.T) {
 	}
 }
 
-// TestPlacingAPickedSignKeepsItsText ctrl-picks a sign that was written to and
-// places the picked item: the text travels in minecraft:sign_text_front, not
-// block_entity_data, and is laid on the new sign.
-// vanilla: SignBlockEntity.collectImplicitComponents,
-// SignBlockEntity.removeComponentsFromTag, SignBlockEntity.applyImplicitComponents
 func TestPlacingAPickedSignKeepsItsText(t *testing.T) {
 	t.Parallel()
 	_, c := signActor(t, "Writer")
@@ -531,7 +447,6 @@ func TestPlacingAPickedSignKeepsItsText(t *testing.T) {
 		Dye: 15}); !reflect.DeepEqual(front, want) {
 		t.Errorf("the picked sign's sign_text_front = %+v, want %+v", front, want)
 	}
-	// The empty back is the item's default, no patch.
 	if back, ok := picked.SignTextOf(false); ok {
 		t.Errorf("the picked sign carried sign_text_back %+v, want none", back)
 	}
@@ -539,8 +454,6 @@ func TestPlacingAPickedSignKeepsItsText(t *testing.T) {
 		t.Error("the picked unwaxed sign carried minecraft:waxed")
 	}
 
-	// The ctrl-pick left the sign in hand; put it down again. Its text rides
-	// out in a Block Entity Data packet.
 	c.PlaceBlock(6, 63, 7, protocol.FaceTop)
 	_, placed := collectPlacedSign(c, 6, 64, 7)
 	if placed == nil {
@@ -551,8 +464,6 @@ func TestPlacingAPickedSignKeepsItsText(t *testing.T) {
 	}
 }
 
-// collectPlacedSign settles a sign placement and reports whether an editor
-// opened and the Block Entity Data sent for (x, y, z), nil if none.
 func collectPlacedSign(c *servertest.Client, x, y, z int32) (opened bool, placed nbt.Compound) {
 	c.T.Helper()
 	c.SettleAndCollect(func(id int32, data []byte) {

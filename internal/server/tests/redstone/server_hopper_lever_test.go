@@ -97,9 +97,6 @@ func TestHopperEnabledChangeShapeUpdates(t *testing.T) {
 	}
 }
 
-// A comparator whose lower neighbour's mode toggle shape-updates the comparator
-// above it loses its support: it drops with the break event.
-// vanilla: ComparatorBlock.updateShape, Block.destroyBlock
 func TestStackedComparatorBreakShowsBreakEvent(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

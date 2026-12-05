@@ -14,14 +14,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The hopper's absorb of an item entity as the wire tells it: a stack taken
-// whole is a Remove Entities for its watchers, a partly taken one keeps its
-// body and has its count sent again as Set Entity Metadata. These watch a
-// second client, whose view is where a body left drawn by a silent take
-// would stay.
-
-// removeEntitiesContain reports whether a Remove Entities packet takes the
-// entity named.
 func removeEntitiesContain(data []byte, id int32) bool {
 	r := protocol.NewReader(data)
 	for n := r.ReadVarInt(); n > 0; n-- {
@@ -32,8 +24,6 @@ func removeEntitiesContain(data []byte, id int32) bool {
 	return false
 }
 
-// TestAHopperRemovesAnAbsorbedItemForItsWatchers ticks a hopper with a drop
-// in its mouth and checks removal against each client's view of the drop.
 func TestAHopperRemovesAnAbsorbedItemForItsWatchers(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -131,9 +121,6 @@ func TestHopperMouthTracksBlockReplacement(t *testing.T) {
 	}
 }
 
-// TestAHopperPicksUpTheLowerXSectionFirst registers the diamond before the
-// straddling emerald and moves it into the eastern chunk: vanilla visits the
-// lower-X section first, so the emerald wins the one free slot.
 func TestAHopperPicksUpTheLowerXSectionFirst(t *testing.T) {
 	t.Parallel()
 	srv := servertest.NewTestServer(t, servertest.BlockTestConfig())
@@ -288,9 +275,6 @@ func TestAHopperPickupOrderAfterItemPosWrite(t *testing.T) {
 	}
 }
 
-// TestAHopperTellsWatchersTheRemainderOfAPartlyTakenItem protects that a
-// partial pickup can change the tracked stack even when no whole item entity
-// was taken.
 func TestAHopperTellsWatchersTheRemainderOfAPartlyTakenItem(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -381,9 +365,6 @@ func TestAHopperRemainderPairsWithALateWatcher(t *testing.T) {
 	}
 }
 
-// TestAHopperPicksUpAcrossAChunkBorder covers an item whose centre is in
-// the next chunk, including arrivals after another hopper searched that chunk.
-// vanilla: HopperBlockEntity.getItemsAtAndAbove
 func TestAHopperPicksUpAcrossAChunkBorder(t *testing.T) {
 	t.Parallel()
 	for _, arrival := range []string{"present", "spawned", "teleported"} {
@@ -393,7 +374,6 @@ func TestAHopperPicksUpAcrossAChunkBorder(t *testing.T) {
 			t.Cleanup(srv.HoldChunk(15, 0))
 			t.Cleanup(srv.HoldChunk(16, 0))
 
-			// The first hopper searches both chunks before the second takes its turn.
 			for _, z := range []int32{1, 0} {
 				if !srv.PlaceContainer(16, 64, z, "minecraft:hopper") {
 					t.Fatalf("could not place hopper at z=%d", z)
@@ -438,7 +418,6 @@ func TestAHopperPicksUpAcrossVerticalEdges(t *testing.T) {
 	srv.StopTick()
 	t.Cleanup(srv.HoldChunk(4, 0))
 
-	// vanilla: Hopper.SUCK_AABB, from Y+11/16 to Y+2.
 	const y = -16
 	cases := []struct {
 		name     string
@@ -467,7 +446,6 @@ func TestAHopperPicksUpAcrossVerticalEdges(t *testing.T) {
 		}
 		dropIDs = append(dropIDs, id)
 	}
-	// The earlier hoppers have already searched this chunk when the drop moves.
 	srv.BlockEntityTickBetween(func(be *world.BlockEntity) {
 		if be.X == 9 && be.Y == y && be.Z == 0 {
 			srv.RunLine("tp @e[type=item,x=9.5,y=192,z=0.5,distance=..0.5] 9.5 -15 0.5")

@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestCauldronUsesCountTheirStatistic: each cauldron interaction adds one to
-// the statistic vanilla names for it and to no other.
-// vanilla: CauldronInteractions.bootStrap, emptyBucket, fillBucket
 func TestCauldronUsesCountTheirStatistic(t *testing.T) {
 	t.Parallel()
 	banner := servertest.ItemStack(t, "minecraft:white_banner", 1)
@@ -62,7 +59,6 @@ func TestCauldronUsesCountTheirStatistic(t *testing.T) {
 	}
 }
 
-// cauldronState parses "name" or "name[level=2]" into a block state.
 func cauldronState(t *testing.T, spec string) uint16 {
 	t.Helper()
 	name, props, found := strings.Cut(strings.TrimSuffix(spec, "]"), "[")

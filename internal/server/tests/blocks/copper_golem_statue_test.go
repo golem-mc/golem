@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestClickingACopperGolemStatueCyclesItsPose: an item that is not an axe steps the
-// pose and plays the statue sound. vanilla: CopperGolemStatueBlock.useItemOn
 func TestClickingACopperGolemStatueCyclesItsPose(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher, events := statueScene(t)
@@ -44,9 +42,6 @@ func TestClickingACopperGolemStatueCyclesItsPose(t *testing.T) {
 	}
 }
 
-// statueScene is a survival actor and a watcher at spawn in the smallest view,
-// with the loop stopped, and a count of the block_change events at the statue
-// cell (3, 64, 0).
 func statueScene(t *testing.T) (*server.Server, *servertest.Client, *servertest.Client, func() int) {
 	t.Helper()
 	cfg := servertest.SurvivalTestConfig()
@@ -75,8 +70,6 @@ func statueScene(t *testing.T) (*server.Server, *servertest.Client, *servertest.
 	}
 }
 
-// TestABrokenCopperGolemStatueDropsItsPose: the statue's item keeps the pose
-// through copy_state. vanilla: CopyBlockState.run
 func TestABrokenCopperGolemStatueDropsItsPose(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Sculptor")

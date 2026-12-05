@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestExecutePositionedOverHeightmaps checks that positioned over reads the
-// heightmap it names and lands one above its highest matching block.
-// vanilla: ExecuteCommand (positioned over), Level.getHeight
 func TestExecutePositionedOverHeightmaps(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -19,7 +16,6 @@ func TestExecutePositionedOverHeightmaps(t *testing.T) {
 	srv, c := servertest.Join(t, cfg, "Surveyor", servertest.OpsListing(t, "Surveyor"))
 	servertest.HoldTicks(t, srv)
 
-	// Each command either changes the column or finds it already so.
 	run := func(cmd string, keys ...string) {
 		t.Helper()
 		c.ChatCommand(cmd)
@@ -29,9 +25,6 @@ func TestExecutePositionedOverHeightmaps(t *testing.T) {
 		}
 		t.Fatalf("%s answered %+v, want one of %v", cmd, got, keys)
 	}
-	// Two columns: stone at 70 and water at 71 and 72, the first with oak
-	// leaves at 74. Leaves block motion, so OCEAN_FLOOR counts them; only the
-	// leafless column shows it finding the sea bed.
 	for _, x := range []string{"1", "2"} {
 		run("setblock "+x+" 200 1 minecraft:stone", "commands.setblock.success", "commands.setblock.failed")
 		run("fill "+x+" 71 1 "+x+" 200 1 minecraft:air", "commands.fill.success")

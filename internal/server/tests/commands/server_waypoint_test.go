@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestWaypointListNamesTheTrackedPlayers checks that /waypoint list names
-// every player the world tracks and that a player without operator rights
-// has no such command.
 func TestWaypointListNamesTheTrackedPlayers(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Painter"))
@@ -36,7 +33,6 @@ func TestWaypointListNamesTheTrackedPlayers(t *testing.T) {
 		}
 	}
 
-	// A player whose transmit range is zero is off the list.
 	painter.ChatCommand("attribute Watcher minecraft:waypoint_transmit_range base set 0")
 	servertest.AwaitSystemChatSaying(t, painter, "commands.attribute.base_value.set.success")
 	painter.ChatCommand("waypoint list")

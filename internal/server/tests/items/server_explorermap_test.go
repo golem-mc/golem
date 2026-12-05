@@ -1,11 +1,5 @@
 package items
 
-// The explorer maps (woodland_mansion_map and the rest) are MapItems like
-// filled_map: held or framed they send their map's data, they clone in a
-// crafting grid into more of themselves, and a cartography table locks them
-// but, outside #extendable_maps, does not zoom them.
-// vanilla: Items.WOODLAND_MANSION_MAP (MapItem::new), CartographyTableMenu
-
 import (
 	"testing"
 
@@ -13,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// mansionMap is a woodland mansion map of the given map id.
 func mansionMap(t *testing.T, id int32, count int32) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, "minecraft:woodland_mansion_map", count)

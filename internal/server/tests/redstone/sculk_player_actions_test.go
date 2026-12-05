@@ -1,8 +1,5 @@
 package redstone
 
-// A survival player's bucket, meal, shears, placed entities and horn are vibrations of their own
-// frequency. vanilla: BucketItem.use, Consumable.onConsume, Sheep.mobInteract
-
 import (
 	"fmt"
 	"testing"
@@ -15,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// survivalSensorScene is comparatorSensorScene for a survival player: the
-// scene is laid by the op, who then drops to survival.
 func survivalSensorScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := survivalScene(t)
@@ -24,8 +19,6 @@ func survivalSensorScene(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// survivalScene is survivalSensorScene before the sensor stands, for a test
-// whose setup would make a vibration of its own.
 func survivalScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)
@@ -166,7 +159,6 @@ func TestASurvivalPlayerFinishingBreadMakesAVibration(t *testing.T) {
 	c.Settle()
 	c.UseItemRightClicks(protocol.HandMain)
 	c.Settle()
-	// The meal takes 32 ticks, then the vibration flies.
 	servertest.RunTicks(t, srv, 45)
 	expectComparator(t, srv, "8") // eat
 }
@@ -184,7 +176,6 @@ func TestASurvivalPlayerShearingASheepMakesAVibration(t *testing.T) {
 	expectComparator(t, srv, "6") // shear
 }
 
-// vanilla: Llama.handleEating, AbstractHorse.handleEating, Mob.interact
 func TestEquineFeedVibration(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -226,7 +217,6 @@ func TestASurvivalPlayerPlacingEntitiesMakesVibrations(t *testing.T) {
 		place      func(c *servertest.Client)
 	}{
 		{"cow spawn egg", "minecraft:cow_spawn_egg", func(c *servertest.Client) { c.PlaceBlock(0, 63, 4, protocol.FaceTop) }},
-		// Aimed at the floor two blocks ahead, clear of the placer.
 		{"oak boat", "minecraft:oak_boat", func(c *servertest.Client) {
 			c.FacePlayer(0.5, 64, 4.5, -90, 40)
 			c.Settle()
@@ -247,9 +237,6 @@ func TestASurvivalPlayerPlacingEntitiesMakesVibrations(t *testing.T) {
 	}
 }
 
-// TestToolUsesOnBlocksMakeVibrations: a tool or fire item that changes a block
-// posts block_change (11); fire put in the air posts block_place (13).
-// vanilla: BlockTransformer.transformBlock, ShearsItem.useOn, FlintAndSteelItem.useOn, FireChargeItem.useOn
 func TestToolUsesOnBlocksMakeVibrations(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -281,8 +268,6 @@ func TestToolUsesOnBlocksMakeVibrations(t *testing.T) {
 	}
 }
 
-// A candle put on an intact cake is a block_change vibration.
-// vanilla: CakeBlock.useItemOn
 func TestCandleOnCakeVibration(t *testing.T) {
 	t.Parallel()
 	srv, c := survivalSensorScene(t)

@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestPistonsPopLeavesBudsAndShulkerBoxes extends pistons into blocks whose
-// push reaction is POPPED: the cell is air after the push and the filled
-// shulker box drops with its contents.
-// vanilla: PistonStructureResolver.addBlockLine, PistonBaseBlock.moveBlocks
 func TestPistonsPopLeavesBudsAndShulkerBoxes(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))

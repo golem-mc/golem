@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The charge cursors a death left in the catalyst reach the region file
-// under cursors, and a world opened on that file carries on spreading.
-// vanilla: SculkCatalystBlockEntity.saveAdditional, loadAdditional
 func TestACatalystKeepsItsCursorsAcrossASaveAndReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

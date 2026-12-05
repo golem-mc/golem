@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: SulfurCubeBlockDispenseItemBehavior.dispenseBlock
 func TestDispenserSulfurAbsorptionSelectsEligibleCubeAndReplacesBlock(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Dispensing(t)
@@ -40,8 +39,6 @@ func TestDispenserSulfurAbsorptionSelectsEligibleCubeAndReplacesBlock(t *testing
 			t.Fatalf("ineligible cube %d swallowed stone", id)
 		}
 	}
-	// Same-item refusal falls back to dropping; the next distinct item ejects
-	// the old body without consuming a second item from the dispenser.
 	dispense("minecraft:stone")
 	if got := countDropped(srv.ItemsInDimension(world.DimensionName), "minecraft:stone"); got != 1 {
 		t.Fatalf("same-item fallback dropped %d stone", got)
@@ -53,7 +50,6 @@ func TestDispenserSulfurAbsorptionSelectsEligibleCubeAndReplacesBlock(t *testing
 	if got := countDropped(srv.ItemsInDimension(world.DimensionName), "minecraft:stone"); got != 2 {
 		t.Fatalf("replacement left %d stone, want refused plus ejected", got)
 	}
-	// TNT's explicit behaviour must try absorption instead of spawning primed TNT.
 	dispense("minecraft:tnt")
 	if got := srv.MobEquipment(adult, "body"); got.ItemID != registry.MustItem("minecraft:tnt") {
 		t.Fatalf("TNT body = %+v", got)

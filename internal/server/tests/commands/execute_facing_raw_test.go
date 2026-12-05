@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestExecuteFacingRawAngles: the facing modifier hands the tail vanilla's raw
-// yaw and pitch, computed with the truncated 57.2957763671875 multiplier.
-// vanilla: CommandSourceStack.facing
 func TestExecuteFacingRawAngles(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

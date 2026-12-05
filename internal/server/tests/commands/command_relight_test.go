@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A block written by a command relights its column, whether it emits light
-// or covers the sky. vanilla: LevelChunk.setBlockState
 func TestSetblockRelights(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Tester")
@@ -20,8 +18,6 @@ func TestSetblockRelights(t *testing.T) {
 		if out := srv.RunRconLine(line); len(out) != 1 || out[0].Translate != "commands.setblock.success" {
 			t.Fatalf("%q failed: %+v", line, out)
 		}
-		// The chunk worker can be busy generating terrain while ticks advance.
-		// Hold ticks so they cannot book other relights during this wait.
 		done := make(chan struct{})
 		go func() {
 			srv.WaitRelights()
@@ -35,8 +31,6 @@ func TestSetblockRelights(t *testing.T) {
 	}
 
 	stone := registry.BlockStone.DefaultState()
-	// A sealed stone room over x, z in [1,9], y in [64,67]; the floor at
-	// y=63 is the flat world's stone.
 	for x := int32(1); x <= 9; x++ {
 		for z := int32(1); z <= 9; z++ {
 			for y := int32(64); y <= 67; y++ {

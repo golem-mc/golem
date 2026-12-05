@@ -13,16 +13,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// openWindowedOps is openWindowed with the player listed as an operator, so a
-// jukebox test can lay a playing jukebox with the NBT a save would hold.
 func OpenWindowedOps(t *testing.T, cfg *config.Config) (*server.Server, *servertest.WindowedClient) {
 	t.Helper()
 	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Testificate"))
 	return srv, servertest.WindowedOf(t, "Testificate", c)
 }
 
-// awaitJukeboxEvent waits for the next world event of the given kind and
-// returns where it played and the data it carried.
 func awaitJukeboxEvent(t *testing.T, w *servertest.WindowedClient, event int32) (x, y, z, data int32) {
 	t.Helper()
 	w.AwaitWindowPackets(func(id int32, payload []byte) bool {
@@ -40,18 +36,11 @@ func awaitJukeboxEvent(t *testing.T, w *servertest.WindowedClient, event int32) 
 	return x, y, z, data
 }
 
-// jukeboxCommand builds a /setblock argument for a jukebox holding a disc
-// with the given ticks_since_song_started.
 func JukeboxCommand(disc string, ticks int64) string {
 	return `minecraft:jukebox[has_record=true]{RecordItem:{id:"minecraft:music_disc_` + disc +
 		`",count:1},ticks_since_song_started:` + strconv.FormatInt(ticks, 10) + `L}`
 }
 
-// TestAJukeboxTakesADiscAndReturnsIt uses a disc on an empty jukebox: the disc
-// goes in, one item leaves the hand, has_record stands and the song starts for
-// the world (level event 1010 with the song's minecraft:jukebox_song registry
-// index); the next use gives it back above the block, stops the song (1011)
-// and clears has_record.
 func TestAJukeboxTakesADiscAndReturnsIt(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -100,9 +89,6 @@ func TestAJukeboxTakesADiscAndReturnsIt(t *testing.T) {
 	}
 }
 
-// TestAJukeboxStopsAtTheSongsEnd lays a jukebox at the tick its "11" record
-// has finished - its length plus vanilla's twenty-tick end delay - and ticks
-// it: the song stops (1011), the disc stays in and has_record keeps standing.
 func TestAJukeboxStopsAtTheSongsEnd(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
@@ -127,9 +113,6 @@ func TestAJukeboxStopsAtTheSongsEnd(t *testing.T) {
 	}
 }
 
-// TestAJukeboxComparatorReadsTheStoredDisc lays a jukebox whose song has
-// already finished and a comparator beside it: the comparator reads the
-// stored disc's song output, which does not fall when the song ends.
 func TestAJukeboxComparatorReadsTheStoredDisc(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
@@ -139,8 +122,6 @@ func TestAJukeboxComparatorReadsTheStoredDisc(t *testing.T) {
 	if name, props := servertest.StatePropsOf(t, srv, 3, 64, -1); name != "minecraft:comparator" || props["facing"] != "south" {
 		t.Fatalf("the comparator stands as %s %v, want one facing south into the jukebox", name, props)
 	}
-	// Lay the finished disc, then nudge the comparator so it reads again
-	// after the tag has loaded the block entity.
 	servertest.Setblock(t, w.Client, 3, 64, 0, servertest.JukeboxCommand("cat", 99999))
 	servertest.Setblock(t, w.Client, 3, 65, -1, "minecraft:stone")
 
@@ -154,8 +135,6 @@ func TestAJukeboxComparatorReadsTheStoredDisc(t *testing.T) {
 	})
 }
 
-// sensorFrequency reads the frequency of the last vibration the sensor at
-// (x, y, z) heard.
 func sensorFrequency(t *testing.T, srv *server.Server, x, y, z int32) int32 {
 	t.Helper()
 	tag, _ := srv.BlockEntityTagAt(x, y, z)
@@ -163,7 +142,6 @@ func sensorFrequency(t *testing.T, srv *server.Server, x, y, z int32) int32 {
 	return got
 }
 
-// waitSensorHeard ticks until the sensor goes active.
 func waitSensorHeard(t *testing.T, srv *server.Server, x, y, z int32, what string) {
 	t.Helper()
 	servertest.UntilTicks(t, srv, 20, what, func() bool {
@@ -171,8 +149,6 @@ func waitSensorHeard(t *testing.T, srv *server.Server, x, y, z int32, what strin
 	})
 }
 
-// TestAHopperFeedsAJukebox checks that a hopper above a jukebox pushes a disc
-// into it, which starts the song and is heard as a frequency-11 vibration.
 func TestAHopperFeedsAJukebox(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
@@ -202,9 +178,6 @@ func TestAHopperFeedsAJukebox(t *testing.T) {
 	}
 }
 
-// TestAHopperTakesAJukeboxDisc checks that a hopper below a jukebox pulls the
-// disc out, which is heard as a frequency-11 vibration.
-// vanilla: HopperBlockEntity.suckInItems
 func TestAHopperTakesAJukeboxDisc(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
@@ -283,9 +256,6 @@ func TestSetblockJukeboxRecordTagWakesComparatorThroughStone(t *testing.T) {
 	}
 }
 
-// TestAJukeboxKeepsItsDiscAcrossARestart lays a jukebox holding a disc partway
-// through its song, saves the world and restarts: the disc and the ticks the
-// song has run come back out of the region file.
 func TestAJukeboxKeepsItsDiscAcrossARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -313,8 +283,6 @@ func TestAJukeboxKeepsItsDiscAcrossARestart(t *testing.T) {
 	}
 }
 
-// jukeboxTicks reads a jukebox's saved ticks_since_song_started tag, present
-// only while a song is under way, and reports whether it was.
 func jukeboxTicks(t *testing.T, srv *server.Server, x, y, z int32) (int64, bool) {
 	t.Helper()
 	tag, ok := srv.BlockEntityTagAt(x, y, z)
@@ -325,8 +293,6 @@ func jukeboxTicks(t *testing.T, srv *server.Server, x, y, z int32) (int64, bool)
 	return int64(ticks), ok
 }
 
-// TestBreakingAJukeboxDropsItsDisc breaks a playing jukebox: the song stops
-// (1011) and the disc is popped out above the block.
 func TestBreakingAJukeboxDropsItsDisc(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
@@ -342,10 +308,6 @@ func TestBreakingAJukeboxDropsItsDisc(t *testing.T) {
 	}
 }
 
-// TestAPlayingJukeboxPlacedWithATagLocksTheHopperBelow places a jukebox whose
-// tag already has a song running above a hopper: the tag loads before the
-// neighbour wake, so the hopper reads the 15 and stays disabled with the disc
-// above it. A stopped record leaves the hopper enabled to pull it.
 func TestAPlayingJukeboxPlacedWithATagLocksTheHopperBelow(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -376,8 +338,6 @@ func TestAPlayingJukeboxPlacedWithATagLocksTheHopperBelow(t *testing.T) {
 	}
 }
 
-// TestStrictSetblockLoadsTheBlockEntityTag places a chest with items in strict
-// mode, which skips the neighbour wake but still loads the tag.
 func TestStrictSetblockLoadsTheBlockEntityTag(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -405,10 +365,6 @@ func TestSetblockTagSurvivesReplacingAMovingPiston(t *testing.T) {
 	}
 }
 
-// TestReplacingAPoweredLeverWithAPlayingJukeboxKeepsTheHopperLocked replaces
-// the powered lever locking a hopper with a jukebox whose song is running: the
-// lever's removal reactions run after the tag loads, so the hopper never
-// unlocks and an observer watching it does not pulse.
 func TestReplacingAPoweredLeverWithAPlayingJukeboxKeepsTheHopperLocked(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

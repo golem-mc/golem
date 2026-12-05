@@ -11,15 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The player head's profile: the minecraft:profile component names the skin a
-// head shows, and the block entity's loot table copies it back onto the item
-// the head drops. vanilla: SkullBlockEntity.collectImplicitComponents,
-// the player_head loot table's copy_components.
-
-// profileValue builds the wire value a stack's minecraft:profile component
-// carries: the complete profile shape, the UUID and name, no property list,
-// and an empty skin patch.
-// vanilla: ResolvableProfile.STREAM_CODEC
 func profileValue(t *testing.T, id uuid.UUID, name string) []byte {
 	t.Helper()
 	var value protocol.Buffer
@@ -34,8 +25,6 @@ func profileValue(t *testing.T, id uuid.UUID, name string) []byte {
 	return value.Bytes()
 }
 
-// headWithProfile is a player head stack carrying the profile of the named
-// player, the stack a client sends for a skinned head.
 func headWithProfile(t *testing.T, id uuid.UUID, name string) protocol.ItemStack {
 	t.Helper()
 	itemID, ok := registry.ItemID("minecraft:player_head")
@@ -48,8 +37,6 @@ func headWithProfile(t *testing.T, id uuid.UUID, name string) protocol.ItemStack
 		}}
 }
 
-// profileOf returns the profile component bytes the stack carries, nil for a
-// stack without one.
 func profileOf(stack protocol.ItemStack) []byte {
 	for _, raw := range stack.Raw {
 		if raw.Type == protocol.DataComponentProfile {
@@ -59,9 +46,6 @@ func profileOf(stack protocol.ItemStack) []byte {
 	return nil
 }
 
-// TestBreakingAPlayerHeadDropsItWithItsProfile places a player head carrying
-// a profile and breaks it in survival: the dropped item's components carry
-// the same profile, so the skin is not lost with the block.
 func TestBreakingAPlayerHeadDropsItWithItsProfile(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Miner")
@@ -85,9 +69,6 @@ func TestBreakingAPlayerHeadDropsItWithItsProfile(t *testing.T) {
 	}
 }
 
-// TestAPlacedPlayerHeadKeepsItsProfile places a head, breaks it, and places
-// the drop again: the second break still drops the profile, so placement
-// stored what the first break carried away.
 func TestAPlacedPlayerHeadKeepsItsProfile(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Miner")
@@ -106,7 +87,6 @@ func TestAPlacedPlayerHeadKeepsItsProfile(t *testing.T) {
 		t.Fatal("the first break dropped a head with no profile")
 	}
 
-	// Put the dropped head back in hand and place it in the same hole.
 	srv.GiveSlot("Miner", player.HotbarSlot, drop.Stack)
 	c.PlaceBlock(2, 63, 2, protocol.FaceTop)
 	c.ExpectBlockAck()

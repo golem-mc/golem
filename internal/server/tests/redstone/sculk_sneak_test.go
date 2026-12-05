@@ -6,11 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSneakingPastASculkSensorObtainsAvoidVibration: a sneaking landing the sensor
-// would have heard grants avoid_vibration and leaves the sensor inactive; a
-// standing landing activates it and grants nothing, and so does a sneaking
-// landing out of the sensor's range.
-// vanilla: VibrationSystem.Listener.handleGameEvent
 func TestSneakingPastASculkSensorObtainsAvoidVibration(t *testing.T) {
 	t.Parallel()
 	const adv, criterion = "minecraft:adventure/avoid_vibration", "avoid_vibration"
@@ -33,7 +28,6 @@ func TestSneakingPastASculkSensorObtainsAvoidVibration(t *testing.T) {
 			servertest.HoldTicks(t, srv)
 			c.SendSneak(tc.sneak)
 			c.Settle()
-			// Three blocks: no fall damage, whose entity_damage sneaking does not hide.
 			c.MoveToGround(0.5, 67, 0.5, false)
 			c.MoveToGround(0.5, 64, 0.5, true)
 			c.Settle()

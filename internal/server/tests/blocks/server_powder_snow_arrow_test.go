@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// A burning arrow flying through powder snow is put out, and destroys the
-// snow only while mob_griefing is on: an arrow is no player, so even an
-// ownerless one needs it, and a mob's arrow also needs it for mayInteract.
-// vanilla: PowderSnowBlock.entityInside, Projectile.mayInteract
 func TestBurningArrowInPowderSnowIsPutOutAndMeltsIt(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -39,8 +35,6 @@ func TestBurningArrowInPowderSnowIsPutOutAndMeltsIt(t *testing.T) {
 			if !srv.SetBlock(6, 65, 0, servertest.BlockState(t, "minecraft:powder_snow")) {
 				t.Fatal("could not place the powder snow")
 			}
-			// Half a block a tick: the box reaches the snow cell at x 6.5,
-			// on the third tick, and flies on through it.
 			var id int32
 			if tc.mob {
 				id = srv.ShootMobArrowFrom(cow, 8.0, 65.2, 0.5, -0.5, 0, 0)

@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestTeleportsAreToldOncePerTick checks that teleports of an armor stand
-// and a mob reach a watcher through the tracker's own send: twenty that
-// leave the body where it stood send no Teleport Entity, and twenty to new
-// places in one tick send one, carrying the last place. A frozen world's
-// tracking tells them the same way.
 func TestTeleportsAreToldOncePerTick(t *testing.T) {
 	t.Parallel()
 	for _, frozen := range []bool{false, true} {
@@ -43,7 +38,6 @@ func testTeleportsToldOncePerTick(t *testing.T, frozen bool) {
 	if frozen {
 		srv.RunLine("tick freeze")
 	}
-	// The summons' own first movement ticks pass before anything is counted.
 	c.ReadTicks(srv, 20, func(int32, []byte) bool { return false })
 
 	ids := map[int32]bool{stand.EntityID: true, cow.EntityID: true}
@@ -52,7 +46,6 @@ func testTeleportsToldOncePerTick(t *testing.T, frozen bool) {
 		t.Fatalf("selected %d bodies, want the stand and the cow", len(selected))
 	}
 
-	// Twenty teleports onto the spot each body already stands on.
 	for _, e := range selected {
 		for range 20 {
 			e.Teleport(command.Move{Pos: e.Position()}, world.DimensionName, "test")
@@ -62,7 +55,6 @@ func testTeleportsToldOncePerTick(t *testing.T, frozen bool) {
 		return id == protocol.IDPlayTeleportEntity && ids[protocol.NewReader(data).ReadVarInt()]
 	})
 
-	// Twenty teleports to new places in one tick.
 	for _, e := range selected {
 		at := e.Position()
 		for i := range 20 {
@@ -96,8 +88,6 @@ func testTeleportsToldOncePerTick(t *testing.T, frozen bool) {
 		}
 	}
 
-	// A step below the movement threshold, and a turn on the spot, are each
-	// still a teleport the watcher is told of.
 	for _, step := range []struct {
 		dx  float64
 		yaw float32

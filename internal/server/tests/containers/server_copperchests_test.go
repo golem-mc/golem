@@ -1,9 +1,5 @@
 package containers
 
-// The copper chests: a right-click opens the chest's own 27- or 54-slot
-// window, with the lid action and the conductor-above check, and each
-// weathering stage plays its own open and close sound.
-
 import (
 	"testing"
 
@@ -12,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// copperChestNames are the eight copper chest blocks, unwaxed before waxed.
 var copperChestNames = []string{
 	"minecraft:copper_chest",
 	"minecraft:exposed_copper_chest",
@@ -24,15 +19,11 @@ var copperChestNames = []string{
 	"minecraft:waxed_oxidized_copper_chest",
 }
 
-// copperChestState is the block state of a single copper chest facing north.
 func copperChestState(t *testing.T, name string) uint16 {
 	t.Helper()
 	return registry.MustState(name, map[string]string{"facing": "north", "type": "single", "waterlogged": "false"})
 }
 
-// TestACopperChestOpensLikeAChest: a single copper chest opens the chest's
-// 27-slot window, ahead of which its own open sound plays, and tells the lid
-// to rise naming its own block.
 func TestACopperChestOpensLikeAChest(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -51,10 +42,6 @@ func TestACopperChestOpensLikeAChest(t *testing.T) {
 	w.ExpectLidOf(4, 64, 0, 1, protocol.BlockCopperChestIDs["copper_chest"])
 }
 
-// TestACopperChestsHingeSoundFollowsItsStage: each weathering stage has its
-// own open and close sound, the exposed stage sharing the unaffected one and
-// the waxed variants sharing their unwaxed stage's.
-// vanilla: CopperChestBlock's open and close sounds
 func TestACopperChestsHingeSoundFollowsItsStage(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -74,8 +61,6 @@ func TestACopperChestsHingeSoundFollowsItsStage(t *testing.T) {
 		if !srv.SetBlock(x, 64, 0, copperChestState(t, name)) {
 			t.Fatalf("%s's chunk is not loaded", name)
 		}
-		// The blocks share a chunk but spread past arm's reach, so the
-		// player steps in front of each before using it.
 		w.FacePlayer(float64(x)+0.5, 64, 3.5, 0, 0)
 		w.UseBlock(x, 64, 0)
 		if got, _, _, _ := w.AwaitChestSound(); got != open[name] {
@@ -96,7 +81,6 @@ func TestAHopperPullsAcrossCopperChestHalvesOnlyWhenTheirVariantsMatch(t *testin
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
 	servertest.HoldTicks(t, srv)
 
-	// Strict placement preserves the mismatched halves through setup.
 	w.ChatCommand("setblock 5 64 0 minecraft:hopper[facing=down] strict")
 	w.ExpectCommandFeedback("commands.setblock.success", "5", "64", "0")
 	w.ChatCommand("setblock 5 65 0 minecraft:exposed_copper_chest[facing=north,type=right] strict")

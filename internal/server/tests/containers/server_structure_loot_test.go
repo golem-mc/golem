@@ -8,13 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The tables the structures' containers roll, read from the data pack one by
-// one as the shapes they use are generated: the mineshaft's biome-gated
-// disc, the ice box's suspicious stew, the outpost's goat horn, a trial
-// chamber pot and a trial chamber dispenser.
-// vanilla: RandomizableContainer.unpackLootTable
-
-// structChest places a chest rolling a structure's table under the seed.
 func structChest(t *testing.T, w *servertest.WindowedClient, table string, seed int64) []protocol.ItemStack {
 	t.Helper()
 	servertest.Setblock(t, w.Client, 4, 64, 0,
@@ -24,9 +17,6 @@ func structChest(t *testing.T, w *servertest.WindowedClient, table string, seed 
 	return slots[:27]
 }
 
-// TestAnAbandonedMineshaftChestFillsOnOpen: the mineshaft's table is
-// generated, so its chest opens rolled, and the picture disc its last pool
-// gates on the sulfur caves stays out of a chest in the plains.
 func TestAnAbandonedMineshaftChestFillsOnOpen(t *testing.T) {
 	t.Parallel()
 	_, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())

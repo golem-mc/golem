@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// crafterState returns the block state ID a crafter would be in with the given
-// orientation and triggered flag, crafting at its default.
 func crafterState(t *testing.T, orientation string, triggered bool) uint16 {
 	t.Helper()
 	s, ok := registry.FindState("minecraft:crafter", map[string]string{
@@ -27,11 +25,6 @@ func crafterState(t *testing.T, orientation string, triggered bool) uint16 {
 	return s
 }
 
-// TestCrafterPlacementUsesTheLook checks CrafterBlock.getStateForPlacement:
-// ORIENTATION pairs the front — the nearest looking direction reversed — with
-// a top that is up for a horizontal front and follows the horizontal look
-// when the front is vertical. A crafter placed looking steeply down while
-// facing north is up_north; looking west across the ground is east_up.
 func TestCrafterPlacementUsesTheLook(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.AttachActor(t)
@@ -42,8 +35,6 @@ func TestCrafterPlacementUsesTheLook(t *testing.T) {
 	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: crafter, Count: 1})
 	actor.Settle()
 
-	// Facing north (yaw 180) and looking steeply down: the front is up and
-	// the top is the horizontal look, north.
 	actor.FacePlayer(4.5, 64, 4.5, 180, 60)
 	actor.PlaceBlock(5, 63, 5, protocol.FaceTop)
 	actor.Settle()
@@ -51,7 +42,6 @@ func TestCrafterPlacementUsesTheLook(t *testing.T) {
 		t.Errorf("crafter looking down facing north = %d, want %d (up_north)", got, crafterState(t, "up_north", false))
 	}
 
-	// Looking west horizontally: the front is east and the top is up.
 	actor.FacePlayer(4.5, 64, 4.5, 90, 0)
 	actor.PlaceBlock(6, 63, 5, protocol.FaceTop)
 	actor.Settle()
@@ -60,14 +50,11 @@ func TestCrafterPlacementUsesTheLook(t *testing.T) {
 	}
 }
 
-// crafterFacingSouth stands a crafter at (4, 64, -1) facing south with the
-// engine's main loop stopped, a chest at (4, 64, 0) when withChest is set.
 func crafterFacingSouth(t *testing.T, withChest bool) (*server.Server, *servertest.WindowedClient) {
 	t.Helper()
 	return crafterFacingSouthIn(t, withChest, servertest.BlockTestConfig())
 }
 
-// crafterFacingSouthIn is crafterFacingSouth in a world built from cfg.
 func crafterFacingSouthIn(t *testing.T, withChest bool, cfg *config.Config) (*server.Server, *servertest.WindowedClient) {
 	t.Helper()
 	srv, w := servertest.OpenWindowedOps(t, cfg)
@@ -95,8 +82,6 @@ func crafterFacingSouthIn(t *testing.T, withChest bool, cfg *config.Config) (*se
 	return srv, w
 }
 
-// powerCrafter puts a redstone block on the crafter's roof and runs the
-// physics through the visit it books.
 func powerCrafter(t *testing.T, srv *server.Server, w *servertest.WindowedClient) {
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:redstone_block", 1))
 	w.Sneak(true)
@@ -108,10 +93,6 @@ func powerCrafter(t *testing.T, srv *server.Server, w *servertest.WindowedClient
 	srv.TickPhysics(8)
 }
 
-// TestAPoweredCrafterCraftsIntoTheContainerInFront checks the rise's craft:
-// the grid's recipe result goes into the chest the face opens onto, one
-// item of every filled cell is spent, and the block shows crafting for six
-// ticks. A craft that found room plays neither the sound nor the smoke.
 func TestAPoweredCrafterCraftsIntoTheContainerInFront(t *testing.T) {
 	t.Parallel()
 	srv, w := crafterFacingSouth(t, true)
@@ -169,9 +150,6 @@ func TestCrafterRepairClampsInputDamage(t *testing.T) {
 	}
 }
 
-// TestAPoweredCrafterEjectsTheRemaindersAfterTheResult checks that the
-// ingredients' crafting remainders leave the crafter too: four honey bottles
-// make a honey block and leave four glass bottles.
 func TestAPoweredCrafterEjectsTheRemaindersAfterTheResult(t *testing.T) {
 	t.Parallel()
 	srv, w := crafterFacingSouth(t, true)
@@ -199,9 +177,6 @@ func TestAPoweredCrafterEjectsTheRemaindersAfterTheResult(t *testing.T) {
 	}
 }
 
-// TestAPoweredCrafterWithoutARecipePlaysTheFailEvent checks the failed
-// craft: nothing in the grid matches, so nothing is spent and the crafter
-// clicks with its own event, 1050.
 func TestAPoweredCrafterWithoutARecipePlaysTheFailEvent(t *testing.T) {
 	t.Parallel()
 	srv, w := crafterFacingSouth(t, true)

@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// TestFOverAChestSlotSwapsWithTheOffHand presses F over a chest slot: the
-// stack there trades places with the off hand, which the chest's window has
-// no slot for, so only the chest slot is corrected.
-// vanilla: AbstractContainerMenu.doClick SWAP
 func TestFOverAChestSlotSwapsWithTheOffHand(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -38,17 +34,12 @@ func TestFOverAChestSlotSwapsWithTheOffHand(t *testing.T) {
 		t.Errorf("off hand = %+v, want the apples from the chest", got)
 	}
 
-	// An empty off hand takes the stack and leaves the slot empty.
 	w.Click(5, 40, protocol.ClickModeSwap)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{5: apples}, protocol.ItemStack{})
 	w.Click(5, 40, protocol.ClickModeSwap)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{5: coal}, protocol.ItemStack{})
 }
 
-// expectStonecutterSound reads the take's sound off the wire: the
-// stonecutter's own, at the block's centre, once however many takes the
-// click made.
-// vanilla: StonecutterMenu$2.onTake, one per game tick
 func expectStonecutterSound(w *servertest.WindowedClient, x, y, z int32) {
 	w.T.Helper()
 	w.AwaitWindowPackets(func(id int32, data []byte) bool {

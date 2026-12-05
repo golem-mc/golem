@@ -11,22 +11,16 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// noteHeard collects the note tones (Sound Effect) and note particles
-// (Block Action) a stretch of packets carried for one note block.
 type noteHeard struct {
 	sounds  []noteTone
 	actions int
 }
 
-// noteTone is one played note's sound event and pitch.
 type noteTone struct {
 	sound int32
 	pitch float32
 }
 
-// recordNote keeps the records-category, volume-3 note sounds at (x, y, z)
-// and counts the 0/0 block events there.
-// vanilla: NoteBlock.triggerEvent
 func (h *noteHeard) recordNote(t *testing.T, x, y, z int32, id int32, data []byte) {
 	t.Helper()
 	switch id {
@@ -59,8 +53,6 @@ func (h *noteHeard) recordNote(t *testing.T, x, y, z int32, id int32, data []byt
 	}
 }
 
-// wantTones fails unless exactly the given notes were heard, one particle
-// per tone; mob-head imitations play at pitch 1.
 func (h *noteHeard) wantTones(t *testing.T, instrument string, notes ...int) {
 	t.Helper()
 	if len(h.sounds) != len(notes) || h.actions != len(notes) {
@@ -84,8 +76,6 @@ func (h *noteHeard) wantTones(t *testing.T, instrument string, notes ...int) {
 	}
 }
 
-// noteSound is the sound event id an instrument plays.
-// vanilla: NoteBlockInstrument.getSoundEvent
 func noteSound(t *testing.T, instrument string) int32 {
 	t.Helper()
 	switch instrument {
@@ -99,8 +89,6 @@ func noteSound(t *testing.T, instrument string) int32 {
 	return id
 }
 
-// noteImitated reports whether an instrument is a mob head's voice, whose
-// pitch does not follow the note.
 func noteImitated(instrument string) bool {
 	switch instrument {
 	case "zombie", "skeleton", "creeper", "dragon", "wither_skeleton", "piglin":
@@ -109,7 +97,6 @@ func noteImitated(instrument string) bool {
 	return false
 }
 
-// observerAt is the state id of an observer facing the given way.
 func observerAt(t *testing.T, facing string, powered bool) uint16 {
 	t.Helper()
 	want := "false"
@@ -119,8 +106,6 @@ func observerAt(t *testing.T, facing string, powered bool) uint16 {
 	return servertest.BlockStateWith(t, "minecraft:observer", "facing="+facing+",powered="+want)
 }
 
-// recordObserverFlash counts one packet's powered and unpowered writes of
-// the observer at (x, y, z).
 func recordObserverFlash(t *testing.T, x, y, z int32, facing string, id int32, data []byte) (trues, falses int) {
 	t.Helper()
 	if id != protocol.IDPlayBlockUpdate {
@@ -138,8 +123,6 @@ func recordObserverFlash(t *testing.T, x, y, z int32, facing string, id int32, d
 	return 0, 0
 }
 
-// noteClick right-clicks a block, then ticks so an observer's pulse or a
-// comparator's answer lands, collecting both stretches into record.
 func noteClick(t *testing.T, srv *server.Server, c *servertest.Client, x, y, z int32, record func(int32, []byte)) {
 	t.Helper()
 	c.UseBlock(x, y, z)
@@ -148,16 +131,12 @@ func noteClick(t *testing.T, srv *server.Server, c *servertest.Client, x, y, z i
 	c.SettleAndCollect(record)
 }
 
-// noteTicks ticks out and collects a setblock's scheduled wake.
 func noteTicks(t *testing.T, srv *server.Server, c *servertest.Client, record func(int32, []byte)) {
 	t.Helper()
 	srv.TickPhysics(8)
 	c.SettleAndCollect(record)
 }
 
-// TestARightClickRetunesAndPlaysTheNextNote: each click steps the note up
-// and plays the new note.
-// vanilla: NoteBlock.useWithoutItem
 func TestARightClickRetunesAndPlaysTheNextNote(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -180,8 +159,6 @@ func TestARightClickRetunesAndPlaysTheNextNote(t *testing.T) {
 	}
 }
 
-// TestAnObserverWatchingANoteBlockPulsesOnARetune: the retune is a state
-// change an observer pulses on.
 func TestAnObserverWatchingANoteBlockPulsesOnARetune(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -209,9 +186,6 @@ func TestAnObserverWatchingANoteBlockPulsesOnARetune(t *testing.T) {
 	}
 }
 
-// TestALeverPowersANoteBlockOncePerRisingEdge: each rising edge plays once
-// and sets powered; the fall only clears powered.
-// vanilla: NoteBlock.neighborChanged
 func TestALeverPowersANoteBlockOncePerRisingEdge(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -257,9 +231,6 @@ func TestALeverPowersANoteBlockOncePerRisingEdge(t *testing.T) {
 	heard.wantTones(t, "harp", 0)
 }
 
-// TestTheBlockBelowNamesTheNoteBlocksInstrument: the instrument follows the
-// block below, and an observer sees the change.
-// vanilla: NoteBlock.updateShape
 func TestTheBlockBelowNamesTheNoteBlocksInstrument(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -304,9 +275,6 @@ func TestTheBlockBelowNamesTheNoteBlocksInstrument(t *testing.T) {
 	heard.wantTones(t, "harp", 2)
 }
 
-// TestACoveredNoteBlockTunesButMayNotSound: a base-block instrument sounds
-// only under air, but the click still tunes it.
-// vanilla: NoteBlock.playNote
 func TestACoveredNoteBlockTunesButMayNotSound(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -339,9 +307,6 @@ func TestACoveredNoteBlockTunesButMayNotSound(t *testing.T) {
 	}
 }
 
-// TestASurvivalLeftClickPlaysTheNote: a survival attack plays the note
-// without retuning.
-// vanilla: NoteBlock.attack
 func TestASurvivalLeftClickPlaysTheNote(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestOpeningAContainerCountsItsStatistic: the right-click that opens a
-// container block adds one to that block's custom statistic.
-// vanilla: ChestBlock.useWithoutItem, BarrelBlock.useWithoutItem,
-// CraftingTableBlock.useWithoutItem
 func TestOpeningAContainerCountsItsStatistic(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ block, stat string }{

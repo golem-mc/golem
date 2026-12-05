@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAPistonPushesEveryBodyItDoesNotIgnore puts each kind vanilla's piston
-// carries, and golem once left behind, in the cell a stone block is pushed
-// into.
-// vanilla: PistonMovingBlockEntity.moveCollidedEntities, Entity.getPistonPushReaction
 func TestAPistonPushesEveryBodyItDoesNotIgnore(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, summon string }{
@@ -39,7 +35,6 @@ func TestAPistonPushesEveryBodyItDoesNotIgnore(t *testing.T) {
 	}
 }
 
-// bodyX reads the first body of the type through /data get entity.
 func bodyX(t *testing.T, srv interface {
 	RunLine(string) []protocol.Text
 }, typ string) float64 {

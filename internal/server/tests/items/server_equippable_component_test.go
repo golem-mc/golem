@@ -11,13 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The tests below settle after the packets they send rather than count
-// ticks: the loop is held, and a ping coming back is what says the server
-// handled what was sent before it.
-
-// givenWindowed joins an operator in survival with the smallest view, has
-// them /give themselves item, which lands in the selected hotbar slot, and
-// holds the loop.
 func givenWindowed(t *testing.T, cfg *config.Config, item string) (*server.Server, *servertest.WindowedClient) {
 	t.Helper()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
@@ -26,7 +19,6 @@ func givenWindowed(t *testing.T, cfg *config.Config, item string) (*server.Serve
 	w := servertest.WindowedOf(t, "Testificate", c)
 	w.ChatCommand("give @s " + item)
 	servertest.AwaitSlotUpdates(t, c, 1)
-	// The give's pickup sound and the rest of its traffic.
 	w.Settle()
 	if srv.InventorySlot("Testificate", player.HotbarSlot).Empty() {
 		t.Fatalf("/give @s %s left the hand empty", item)
@@ -35,8 +27,6 @@ func givenWindowed(t *testing.T, cfg *config.Config, item string) (*server.Serve
 	return srv, w
 }
 
-// expectSlot fails unless the window slot holds one of the item, given by
-// name, or is empty for "".
 func expectSlot(t *testing.T, srv *server.Server, slot int, item string) {
 	t.Helper()
 	got := srv.InventorySlot("Testificate", slot)
@@ -51,9 +41,6 @@ func expectSlot(t *testing.T, srv *server.Server, slot int, item string) {
 	}
 }
 
-// TestGivenEquippableStickIsWornByUse: a stick given a head equippable goes
-// on the head when used, with the component's equip sound.
-// vanilla: Item.use, Equippable.swapWithEquipmentSlot
 func TestGivenEquippableStickIsWornByUse(t *testing.T) {
 	t.Parallel()
 	srv, w := givenWindowed(t, servertest.SurvivalTestConfig(), `stick[equippable={slot:"head"}]`)
@@ -65,10 +52,6 @@ func TestGivenEquippableStickIsWornByUse(t *testing.T) {
 	expectSlot(t, srv, player.HotbarSlot, "")
 }
 
-// TestGivenEquippableSurvivesARestart: the stack's own equippable reaches the
-// player file and comes back, so the stick still goes on the head with its
-// own sound.
-// vanilla: Equippable.CODEC
 func TestGivenEquippableSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

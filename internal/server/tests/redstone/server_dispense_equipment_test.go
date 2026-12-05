@@ -13,19 +13,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The equipment and honeycomb behaviours of a dispenser at (4, 64, 0)
-// facing south: the cell in front is (4, 64, 1).
-
-// equipDispense fires one item out of the dispenser and returns the items
-// lying in the world after it, with the events the client heard.
 func equipDispense(t *testing.T, item string, prepare func(srv *server.Server, w *servertest.WindowedClient)) (*server.Server, []server.TestItem, []int32) {
 	t.Helper()
 	srv, items, events, _ := equipDispenseHeard(t, item, prepare)
 	return srv, items, events
 }
 
-// equipDispenseHeard is equipDispense with the sound events the client heard
-// as well.
 func equipDispenseHeard(t *testing.T, item string, prepare func(srv *server.Server, w *servertest.WindowedClient)) (*server.Server, []server.TestItem, []int32, []string) {
 	t.Helper()
 	srv, w := servertest.Dispensing(t)
@@ -60,16 +53,11 @@ func countDropped(items []server.TestItem, name string) int {
 	return n
 }
 
-// standInCell walks the player into the cell the dispenser faces.
 func standInCell(w *servertest.WindowedClient) {
 	w.FacePlayer(4.5, 64, 1.5, 180, 0)
 	w.DrainRecorded()
 }
 
-// TestADispenserDressesAPlayerInFront checks a chestplate lands on the
-// chest slot of the player standing in the cell, with the click and no item
-// on the ground.
-// vanilla: EquipmentDispenseItemBehavior.dispenseEquipment
 func TestADispenserDressesAPlayerInFront(t *testing.T) {
 	t.Parallel()
 	srv, items, events := equipDispense(t, "minecraft:iron_chestplate", func(_ *server.Server, w *servertest.WindowedClient) {
@@ -90,9 +78,6 @@ func TestADispenserDressesAPlayerInFront(t *testing.T) {
 	}
 }
 
-// TestADispenserElytraAndShieldGoWhereTheirComponentSays checks the slot is
-// the equippable component's, so an elytra takes the chest and a shield the
-// off hand.
 func TestADispenserElytraAndShieldGoWhereTheirComponentSays(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -115,8 +100,6 @@ func TestADispenserElytraAndShieldGoWhereTheirComponentSays(t *testing.T) {
 	}
 }
 
-// TestADispenserDropsArmourForAWornSlot checks a slot already worn refuses
-// the piece, which drops, the old one staying.
 func TestADispenserDropsArmourForAWornSlot(t *testing.T) {
 	t.Parallel()
 	srv, items, _ := equipDispense(t, "minecraft:iron_helmet", func(srv *server.Server, w *servertest.WindowedClient) {
@@ -131,10 +114,6 @@ func TestADispenserDropsArmourForAWornSlot(t *testing.T) {
 	}
 }
 
-// TestADispenserDressesAMobThatTakesLoot checks a zombie that picks loot up
-// is helmeted, kept alive with its guaranteed drop, while one that does not
-// gets the piece on the ground.
-// vanilla: Mob.canDispenserEquipIntoSlot, Mob.setGuaranteedDrop
 func TestADispenserDressesAMobThatTakesLoot(t *testing.T) {
 	t.Parallel()
 	var zombie int32
@@ -163,7 +142,6 @@ func TestADispenserDressesAMobThatTakesLoot(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractHorse.canDispenserEquipIntoSlot, Mob.canDispenserEquipIntoSlot
 func TestADispenserDressesEquinesInBodyEquipment(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -223,9 +201,6 @@ func TestADispenserDressesEquinesInBodyEquipment(t *testing.T) {
 	}
 }
 
-// TestADispenserDressesAnArmorStand checks a stand takes the piece for a
-// bare slot and the next piece for that slot drops.
-// vanilla: ArmorStand.canUseSlot
 func TestADispenserDressesAnArmorStand(t *testing.T) {
 	t.Parallel()
 	var stand int32
@@ -247,9 +222,6 @@ func TestADispenserDressesAnArmorStand(t *testing.T) {
 	}
 }
 
-// TestADispenserWaxesTheCopperInFront checks a honeycomb waxes the block in
-// the cell with its properties kept, plays the wax-on event, and is spent.
-// vanilla: HoneycombItem.getWaxed
 func TestADispenserWaxesTheCopperInFront(t *testing.T) {
 	t.Parallel()
 	stairs, ok := registry.FindState("minecraft:weathered_cut_copper_stairs", map[string]string{"facing": "west", "half": "top"})
@@ -277,8 +249,6 @@ func TestADispenserWaxesTheCopperInFront(t *testing.T) {
 	}
 }
 
-// TestADispenserBuildsAGolemWithItsCarvedPumpkin checks the pumpkin is set
-// into the air cell in front when a golem base stands near it.
 func TestADispenserBuildsAGolemWithItsCarvedPumpkin(t *testing.T) {
 	t.Parallel()
 	t.Run("snow column", func(t *testing.T) {
@@ -344,9 +314,6 @@ func TestADispenserBuildsAGolemWithItsCarvedPumpkin(t *testing.T) {
 	})
 }
 
-// TestADispenserDressesAMannequin checks a mannequin takes the piece for a
-// bare slot and the piece is not dropped.
-// vanilla: EquipmentDispenseItemBehavior.dispenseEquipment, LivingEntity.canEquipWithDispenser
 func TestADispenserDressesAMannequin(t *testing.T) {
 	t.Parallel()
 	var mannequin int32

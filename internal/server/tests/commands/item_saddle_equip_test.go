@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: LivingEntity.setItemSlot, LivingEntity.onEquipItem
 func TestItemReplaceSaddleSlotPostsEquip(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"pig", "mannequin"} {
@@ -43,7 +42,6 @@ func TestItemReplaceSaddleSlotPostsEquip(t *testing.T) {
 			if got := c.ExpectSystemChatPastMobs(); !bytes.Equal(got, conditionalPassCountForTest(1)) {
 				t.Errorf("equipment.saddle not saved: %x", got)
 			}
-			// A merge reloads the slot through the entity tag.
 			c.ChatCommand("item replace entity @e[tag=s,limit=1] saddle with minecraft:air")
 			c.ExpectSystemChatPastMobs()
 			c.ChatCommand(`data merge entity @e[tag=s,limit=1] {equipment:{saddle:{id:"minecraft:saddle",count:1}}}`)

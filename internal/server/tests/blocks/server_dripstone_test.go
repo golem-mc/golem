@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// dripstoneState looks up a pointed dripstone state by its column
-// direction and thickness.
 func dripstoneState(t *testing.T, direction, thickness string) uint16 {
 	t.Helper()
 	s, ok := registry.FindState("minecraft:pointed_dripstone", map[string]string{
@@ -22,12 +20,6 @@ func dripstoneState(t *testing.T, direction, thickness string) uint16 {
 	return s
 }
 
-// TestDripstoneThicknessFollowsItsColumn checks that placing a pointed
-// dripstone writes the thickness SpeleothemBlock.calculateSpeleothemThickness
-// derives from the column, for a growing stalagmite, for a stalactite whose
-// middle block goes, and where the two meet.
-// vanilla: SpeleothemBlock.getStateForPlacement, calculateSpeleothemThickness,
-// updateShape
 func TestDripstoneThicknessFollowsItsColumn(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -37,7 +29,6 @@ func TestDripstoneThicknessFollowsItsColumn(t *testing.T) {
 	drip, _ := registry.ItemID("minecraft:pointed_dripstone")
 	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: drip, Count: 1})
 
-	// --- A stalagmite grows one block at a time on the ground ---
 	actor.FacePlayer(0.5, 64, 0.5, 0, 0)
 	actor.PlaceBlock(1, 63, 1, protocol.FaceTop) // (1,64,1)
 	actor.PlaceBlock(1, 64, 1, protocol.FaceTop) // (1,65,1)
@@ -54,8 +45,6 @@ func TestDripstoneThicknessFollowsItsColumn(t *testing.T) {
 		t.Errorf("stalagmite top = %d, want %d (tip)", got, want)
 	}
 
-	// A fourth block pushes the frustum up: the block now two under the tip
-	// is a middle, the bottom stays a base.
 	actor.PlaceBlock(1, 66, 1, protocol.FaceTop) // (1,67,1)
 	actor.Settle()
 
@@ -72,7 +61,6 @@ func TestDripstoneThicknessFollowsItsColumn(t *testing.T) {
 		t.Errorf("four-tall stalagmite top = %d, want %d (tip)", got, want)
 	}
 
-	// --- A stalactite hangs three deep; breaking its middle retips the base ---
 	actor.ChatCommand("setblock 2 67 2 minecraft:stone")
 	actor.FacePlayer(0.5, 64, 0.5, 0, -90)
 	actor.PlaceBlock(2, 67, 2, protocol.FaceBottom) // (2,66,2)
@@ -96,7 +84,6 @@ func TestDripstoneThicknessFollowsItsColumn(t *testing.T) {
 		t.Errorf("stalactite base after its middle went = %d, want %d (tip)", got, want)
 	}
 
-	// --- A stalactite whose tip meets a stalagmite merges ---
 	actor.FacePlayer(0.5, 64, 0.5, 0, 0)
 	actor.PlaceBlock(0, 63, 2, protocol.FaceTop) // stalagmite at (0,64,2)
 	actor.ChatCommand("setblock 0 66 2 minecraft:stone")
@@ -111,7 +98,6 @@ func TestDripstoneThicknessFollowsItsColumn(t *testing.T) {
 		t.Errorf("stalactite meeting a stalagmite = %d, want %d (tip_merge)", got, want)
 	}
 
-	// --- Sneaking skips that merge: the two stay plain tips ---
 	actor.FacePlayer(0.5, 64, 0.5, 0, 0)
 	actor.PlaceBlock(3, 63, 2, protocol.FaceTop) // stalagmite at (3,64,2)
 	actor.ChatCommand("setblock 3 66 2 minecraft:stone")

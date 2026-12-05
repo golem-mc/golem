@@ -10,15 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The minecraft:block_state data component (data component 76): the block
-// state properties a block item carries and applies to the block it places.
-// A light picked with level five places the level five state, and a property
-// the placed block does not carry is passed by.
-
-// blockStateValue builds the value a stack's minecraft:block_state component
-// carries on the wire: a prefixed map, the count then that many pairs of
-// property names and values as strings.
-// vanilla: BlockItemStateProperties.STREAM_CODEC
 func blockStateValue(t *testing.T, props ...[2]string) []byte {
 	t.Helper()
 	var value protocol.Buffer
@@ -30,9 +21,6 @@ func blockStateValue(t *testing.T, props ...[2]string) []byte {
 	return value.Bytes()
 }
 
-// itemWithBlockState is a single stack of the named item carrying
-// minecraft:block_state with the given properties, the stack a client sends
-// for a picked or given block.
 func itemWithBlockState(t *testing.T, name string, props ...[2]string) protocol.ItemStack {
 	t.Helper()
 	id, ok := registry.ItemID(name)
@@ -45,14 +33,11 @@ func itemWithBlockState(t *testing.T, name string, props ...[2]string) protocol.
 		}}
 }
 
-// lightWithBlockState is a light stack carrying minecraft:block_state with
-// the given properties, the stack a client sends for a picked or given light.
 func lightWithBlockState(t *testing.T, props ...[2]string) protocol.ItemStack {
 	t.Helper()
 	return itemWithBlockState(t, "minecraft:light", props...)
 }
 
-// lightState is the light block's state at a level, standing dry.
 func lightState(t *testing.T, level string) uint16 {
 	t.Helper()
 	state, ok := registry.FindState("minecraft:light", map[string]string{"level": level})
@@ -62,16 +47,10 @@ func lightState(t *testing.T, level string) uint16 {
 	return state
 }
 
-// TestPlacingAppliesTheBlockStateComponent checks the placement's side of
-// the component: a light whose stack carries level five places the level
-// five state, both in the world and on the wire, a property the light does
-// not carry is passed by, and so is a value the level does not accept.
-// vanilla: BlockItem.updateBlockStateFromTag
 func TestPlacingAppliesTheBlockStateComponent(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Placer")
 
-	// The stack a creative client picks: a light carrying level five.
 	c.SetCreativeSlot(player.HotbarSlot, lightWithBlockState(t, [2]string{"level", "5"}))
 	c.Settle()
 	c.PlaceBlock(5, 63, 0, protocol.FaceTop)
@@ -83,8 +62,6 @@ func TestPlacingAppliesTheBlockStateComponent(t *testing.T) {
 		t.Errorf("block after place = %d, want the level five light", got)
 	}
 
-	// A property the light does not carry is passed by: the level applies,
-	// the snow does not.
 	c.SetCreativeSlot(player.HotbarSlot,
 		lightWithBlockState(t, [2]string{"level", "5"}, [2]string{"snowy", "true"}))
 	c.Settle()
@@ -94,8 +71,6 @@ func TestPlacingAppliesTheBlockStateComponent(t *testing.T) {
 		t.Errorf("block after place = %d, want the level five light, the snow passed by", got)
 	}
 
-	// A value the level does not accept is passed by too: the light comes
-	// in at the level fifteen a plain placement gives.
 	c.SetCreativeSlot(player.HotbarSlot, lightWithBlockState(t, [2]string{"level", "16"}))
 	c.Settle()
 	c.PlaceBlock(3, 63, 0, protocol.FaceTop)
@@ -106,10 +81,6 @@ func TestPlacingAppliesTheBlockStateComponent(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestGivingABlockStatePlacesTheStateItNames checks the /give side of the
-// component: vanilla's component syntax names the properties, the stack
-// lands in the inventory carrying them, and placing it puts the state they
-// name in the world.
 func TestGivingABlockStatePlacesTheStateItNames(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -121,7 +92,6 @@ func TestGivingABlockStatePlacesTheStateItNames(t *testing.T) {
 	c.Inventory()
 	c.EnterWorld("Testificate")
 
-	// Vanilla's syntax: the item, then its components in brackets.
 	c.ChatCommand(`give @s light[block_state={level:"5"}]`)
 	updates, chats := servertest.AwaitSlotUpdates(t, c, 1)
 	given := lightWithBlockState(t, [2]string{"level", "5"})
@@ -129,8 +99,6 @@ func TestGivingABlockStatePlacesTheStateItNames(t *testing.T) {
 		t.Errorf("give slot update = %+v, want the light carrying level five", updates[0])
 	}
 
-	// The feedback names the light with the component in its hover, the
-	// show-item form of the stack as the files keep it.
 	one := int64(1)
 	servertest.ExpectFeedbackSoon(t, c, chats, "commands.give.success.single",
 		protocol.Text{Number: &one},
@@ -145,9 +113,6 @@ func TestGivingABlockStatePlacesTheStateItNames(t *testing.T) {
 		},
 		servertest.PlayerDisplayComponent("Testificate"))
 
-	// And the given stack places the state its component names. The settle
-	// waits past the placement's own packets, so the world has the state
-	// before it is read.
 	c.PlaceBlock(5, 63, 0, protocol.FaceTop)
 	c.Settle()
 	if got, want := srv.BlockAt(5, 64, 0), lightState(t, "5"); got != want {
@@ -156,12 +121,6 @@ func TestGivingABlockStatePlacesTheStateItNames(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPickBlockCarriesTheBlockStateComponent checks the pick-block path: a
-// middle-clicked light conjures a light stack whose block_state names its
-// level, the component LightBlock.getCloneItemStack always sets, a bee
-// nest's honey level travels only when the client asked for block data, and
-// a survival pick ignores the flag and swaps the plain carried stack.
-// vanilla: LightBlock.getCloneItemStack, BeehiveBlock.getCloneItemStack
 func TestPickBlockCarriesTheBlockStateComponent(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Picker")
@@ -179,14 +138,11 @@ func TestPickBlockCarriesTheBlockStateComponent(t *testing.T) {
 		t.Fatal("could not set the bee nest")
 	}
 
-	// A plain middle-click asks for no block data, and the light carries its
-	// level all the same.
 	light := servertest.PickedStack(t, c, 3, 64, 0, false)
 	if props, ok := light.BlockStatePropertiesOf(); !ok || props["level"] != "5" {
 		t.Errorf("the picked light's block_state = %v, %v; want level five", props, ok)
 	}
 
-	// The bee nest's honey travels only when the client asked for data.
 	withoutData := servertest.PickedStack(t, c, 3, 64, 2, false)
 	if _, ok := withoutData.BlockStatePropertiesOf(); ok {
 		t.Errorf("the picked bee nest carried a block_state with no data asked for")
@@ -197,9 +153,6 @@ func TestPickBlockCarriesTheBlockStateComponent(t *testing.T) {
 	}
 	c.Disconnect()
 
-	// In survival the include-data flag is ignored: the plain bee nest the
-	// player carries matches the pick and swaps into the hand, where a
-	// carried block_state would have stopped the match and picked nothing.
 	plain, ok := registry.ItemID("minecraft:bee_nest")
 	if !ok {
 		t.Fatal("the registry has no bee nest")

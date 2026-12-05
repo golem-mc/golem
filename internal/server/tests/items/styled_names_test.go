@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestStyledItemNamesKeepTheirStyle checks that a name's style the Text model
-// has no field for, and a false italic that overrides an item name's default
-// italic, reach the client as typed.
-// vanilla: Style.Serializer.MAP_CODEC
 func TestStyledItemNamesKeepTheirStyle(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

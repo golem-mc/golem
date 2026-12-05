@@ -13,16 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The piston family through a client's eyes: the way a placement is faced,
-// the state the extended head lands with, the collision the reach of the
-// extended piston's head gives a body stood beside it, and the state a
-// carried block lands with. The drives go through the placement packets and
-// the redstone block the server's own physics reacts to, the results out of
-// the world and the packets a second client hears.
-
-// wireWrite is one block an observing client was told about: the position,
-// the state, whether it rode an Update Section Blocks packet, and the
-// arrival number, shared by the entries of one packet.
 type wireWrite struct {
 	x, y, z int32
 	state   uint16
@@ -31,9 +21,6 @@ type wireWrite struct {
 	arrival int
 }
 
-// wireAction is one Block Action packet a piston's move rides: where the
-// acting block stands, the action and its parameter, and the arrival number
-// of the packet.
 type wireAction struct {
 	x, y, z       int32
 	action, param uint8
@@ -41,10 +28,6 @@ type wireAction struct {
 	arrival       int
 }
 
-// readWireWrites parses the block writes one play packet carries: the single
-// write of a Block Update, the whole list of a Section Blocks Update, and
-// none for the packets that carry none. A watch that counts what reached a
-// client reads both, a piston move's flight riding the batched form.
 func readWireWrites(t *testing.T, id int32, data []byte) []wireWrite {
 	t.Helper()
 	switch id {
@@ -55,8 +38,6 @@ func readWireWrites(t *testing.T, id int32, data []byte) []wireWrite {
 		if r.Err() != nil {
 			t.Fatalf("block update: %v", r.Err())
 		}
-		// Every shape-misagree byte the update has left over fails the
-		// reader already; the entry needs no count of its own.
 		return []wireWrite{{x, y, z, state, false, 0, 0}}
 	case protocol.IDPlaySectionBlocks:
 		r := protocol.NewReader(data)
@@ -80,11 +61,6 @@ func readWireWrites(t *testing.T, id int32, data []byte) []wireWrite {
 	return nil
 }
 
-// watchPistonMove runs trigger, which moves a piston's world itself, and
-// records what a second client then hears for the next game ticks: every
-// block write, every block action, and how many Block Entity Data packets
-// came. The window is read in full rather than stopped early, so the
-// analysis can say what never arrived.
 func watchPistonMove(t *testing.T, srv *server.Server, watcher *servertest.Client, trigger func()) (writes []wireWrite, actions []wireAction, blockEntityData int) {
 	t.Helper()
 	trigger()
@@ -110,18 +86,6 @@ func watchPistonMove(t *testing.T, srv *server.Server, watcher *servertest.Clien
 	return writes, actions, blockEntityData
 }
 
-// TestAStickyPistonsMoveReachesAClientTheVanillaWay checks, for a push and
-// for its pull, the packets a watching client hears, in the shape the vanilla
-// reference server sends them (compared with tools/probe): the block action
-// first - the client builds the whole animation off it, from its own view of
-// the blocks, so it must ride ahead of every update that disturbs the moving
-// cells - then the move's own updates of the same game tick, and the final
-// blocks two game ticks later as one Update Section Blocks packet for the
-// flight cells a section holds. Neither the moving_piston states nor the
-// moving piston's block entity are ever sent: the vanilla client animates
-// purely off the block action, so a server that puts nothing else between it
-// and the move leaves the client to draw the slide.
-// vanilla: PistonBaseBlock.triggerEvent, ChunkHolder.broadcastChanges
 func TestAStickyPistonsMoveReachesAClientTheVanillaWay(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Actor"))
@@ -130,23 +94,16 @@ func TestAStickyPistonsMoveReachesAClientTheVanillaWay(t *testing.T) {
 
 	actor := connect().Join("Actor")
 
-	// The piston at (2, 64, 0) faces east with the block it takes with it
-	// in front and two cells of air ahead. The power on its north side,
-	// in the next chunk's section so its own update never shares a packet
-	// with the move's, is what the triggers write.
 	servertest.Setblock(t, actor, 2, 64, 0, "sticky_piston[facing=east]")
 	servertest.Setblock(t, actor, 3, 64, 0, "stone")
-	// The setup's writes go out at a tick's flush, ahead of the trigger.
 	servertest.RunTicks(t, srv, 1)
 	watcher.Settle()
 
 	extended := servertest.BlockStateWith(t, "minecraft:sticky_piston", "extended=true,facing=east")
 	head := servertest.BlockStateWith(t, "minecraft:piston_head", "facing=east,short=false,type=sticky")
 	stone, _ := registry.FindState("minecraft:stone", nil)
-	// 5 is east, the parameter the action carries.
 	const east = 5
 
-	// The push.
 	writes, actions, beData := watchPistonMove(t, srv, watcher, func() {
 		servertest.Setblock(t, actor, 2, 64, -1, "redstone_block")
 	})
@@ -183,8 +140,6 @@ func TestAStickyPistonsMoveReachesAClientTheVanillaWay(t *testing.T) {
 	if len(base) != 1 || base[0].state != extended {
 		t.Errorf("the push wrote the piston's own cell %v, want one write of the extended base", base)
 	}
-	// The pushed block's cells must arrive exactly once each, with the
-	// final blocks, and share a packet: the two cells sit in one section.
 	if len(moved) != 2 {
 		t.Errorf("the push wrote its moving cells %d times, want the two final states", len(moved))
 	} else {
@@ -202,8 +157,6 @@ func TestAStickyPistonsMoveReachesAClientTheVanillaWay(t *testing.T) {
 
 	watcher.Settle()
 
-	// The pull: the same wire read for the power taken away, the stone
-	// coming home with the piston.
 	retracted := servertest.BlockStateWith(t, "minecraft:sticky_piston", "extended=false,facing=east")
 	air, _ := registry.FindState("minecraft:air", nil)
 	writes, actions, beData = watchPistonMove(t, srv, watcher, func() {
@@ -241,8 +194,6 @@ func TestAStickyPistonsMoveReachesAClientTheVanillaWay(t *testing.T) {
 			t.Errorf("a write of state %d at (%d, %d, %d) rode ahead of the block action", w.state, w.x, w.y, w.z)
 		}
 	}
-	// The pulled block's origin airs with the action's own tick, so the
-	// cell cannot carry anything until the stone comes back to it.
 	if len(origin) != 1 || origin[0].state != air || origin[0].batch {
 		t.Errorf("the pull wrote the pulled block's origin %v, want one Block Update of air in the action's tick", origin)
 	}
@@ -252,15 +203,12 @@ func TestAStickyPistonsMoveReachesAClientTheVanillaWay(t *testing.T) {
 	if len(piston) != 1 || piston[0].state != retracted {
 		t.Errorf("the pull wrote the piston's own cell %v, want one write of the retracted base", piston)
 	}
-	// The stone and the piston land together, one section shared.
 	if len(landed) == 1 && len(piston) == 1 &&
 		(landed[0].packet != piston[0].packet || !landed[0].batch) {
 		t.Errorf("the final blocks of the pull arrived as %d packets, want the one Update Section Blocks batch",
 			len(distinctPackets(append(landed, piston...))))
 	}
 
-	// The pull's origin cell, now empty, and the rest of the row are what
-	// the world says: the witness hears the whole move as vanilla tells it.
 	servertest.ExpectBlockNamed(t, srv, 2, 64, 0, "minecraft:sticky_piston",
 		map[string]string{"facing": "east", "extended": "false"})
 	servertest.ExpectBlockNamed(t, srv, 3, 64, 0, "minecraft:stone", nil)
@@ -269,8 +217,6 @@ func TestAStickyPistonsMoveReachesAClientTheVanillaWay(t *testing.T) {
 	}
 }
 
-// distinctPackets counts the arrival numbers the writes name, the packets
-// they rode.
 func distinctPackets(writes []wireWrite) map[int]bool {
 	packets := make(map[int]bool, len(writes))
 	for _, w := range writes {
@@ -279,12 +225,6 @@ func distinctPackets(writes []wireWrite) map[int]bool {
 	return packets
 }
 
-// TestAnExtendedStickyPistonCarriesAWholeHead powers a sticky piston and
-// checks the head that lands in front of it: PistonBaseBlock.moveBlocks
-// extends a piston_head carrying only the facing and the piston's own type,
-// both kinds leaving short at its registered false — a short head's arm is
-// four pixels short of reaching the base, which is what drew the extended
-// piston's head detached.
 func TestAnExtendedStickyPistonCarriesAWholeHead(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
@@ -297,8 +237,6 @@ func TestAnExtendedStickyPistonCarriesAWholeHead(t *testing.T) {
 		"facing": "east", "extended": "false",
 	})
 
-	// The redstone block beside the piston is the power, its own
-	// placement the block update that runs the extend.
 	c.SetCreativeSlot(player.HotbarSlot, servertest.ItemStack(t, "minecraft:redstone_block", 1))
 	c.PlaceBlock(3, 63, 1, protocol.FaceTop)
 	c.Settle()
@@ -311,13 +249,6 @@ func TestAnExtendedStickyPistonCarriesAWholeHead(t *testing.T) {
 	})
 }
 
-// TestAPistonBreaksAButtonInsteadOfMovingIt powers a piston into a button of
-// each material family: every button's push reaction is DESTROY, so the
-// extend breaks the button where it stands and drops its item, and the head
-// lands in the cell. A button left at NORMAL rides the move to the cell
-// beyond, drops nothing and is still there, which is what a player saw
-// before.
-// vanilla: Blocks.buttonProperties, PistonBaseBlock.moveBlocks
 func TestAPistonBreaksAButtonInsteadOfMovingIt(t *testing.T) {
 	for _, tc := range []struct{ name, item string }{
 		{"oak", "minecraft:oak_button"},
@@ -328,21 +259,14 @@ func TestAPistonBreaksAButtonInsteadOfMovingIt(t *testing.T) {
 			t.Parallel()
 			srv, c := servertest.AttachActor(t)
 
-			// The piston at (2, 64, 0) faces east into the button at
-			// (3, 64, 0), floor-mounted on the world's stone. The ground
-			// under the cell past the button keeps a pushed button
-			// standing there, so only the break puts an item on the ground.
 			servertest.Setblock(t, c, 2, 64, 0, "piston[facing=east]")
 			c.Settle()
 			servertest.Setblock(t, c, 3, 64, 0, tc.item+"[face=floor,facing=north]")
 			servertest.ExpectBlockNamed(t, srv, 3, 64, 0, tc.item, map[string]string{"face": "floor"})
 
-			// The power beside the piston runs the extend.
 			servertest.Setblock(t, c, 2, 64, 1, "redstone_block")
 			expectOnePistonDrop(t, srv, c, tc.item, [3]int32{3, 64, 0})
 
-			// The move lands the head where the button stood; the cell
-			// past it stays air, where a pushed button would be.
 			servertest.AwaitTicks(t, srv, 3)
 			servertest.ExpectBlockNamed(t, srv, 3, 64, 0, "minecraft:piston_head", map[string]string{
 				"facing": "east", "short": "false", "type": "normal",
@@ -352,12 +276,6 @@ func TestAPistonBreaksAButtonInsteadOfMovingIt(t *testing.T) {
 	}
 }
 
-// A piston broken by hand in survival drops itself, its loot table asking
-// for no tool. An extended piston's head is no loot of its own: breaking
-// either half drops the base's item and takes both. Creative drops nothing.
-
-// pistonBreaker joins a player in the named game mode standing at the flat
-// world's spawn, with nothing in either hand.
 func pistonBreaker(t *testing.T, gameMode string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -369,8 +287,6 @@ func pistonBreaker(t *testing.T, gameMode string) (*server.Server, *servertest.C
 	return srv, c
 }
 
-// standRetractedPiston lays the one-block piston the tests break, facing
-// east and unextended.
 func standRetractedPiston(t *testing.T, srv *server.Server, sticky bool) [3]int32 {
 	t.Helper()
 	block := "minecraft:piston"
@@ -383,16 +299,11 @@ func standRetractedPiston(t *testing.T, srv *server.Server, sticky bool) [3]int3
 	return [3]int32{2, 64, 0}
 }
 
-// standExtendedPiston lays the extended pair the tests break: the base at
-// (2, 64, 0) facing east and the head out at (3, 64, 0), the base's item
-// being what either break drops.
 func standExtendedPiston(t *testing.T, srv *server.Server, sticky bool) (base, head [3]int32) {
 	t.Helper()
 	return standExtendedPistonFacing(t, srv, sticky, "east")
 }
 
-// standExtendedPistonFacing lays the extended pair with the base at
-// (2, 64, 0) facing the named direction and the head one cell that way.
 func standExtendedPistonFacing(t *testing.T, srv *server.Server, sticky bool, facing string) (base, head [3]int32) {
 	t.Helper()
 	baseBlock, headType := "minecraft:piston", "type=normal"
@@ -424,11 +335,6 @@ func standExtendedPistonFacing(t *testing.T, srv *server.Server, sticky bool, fa
 	return base, head
 }
 
-// expectOnePistonDrop reads the item spawn the break sent, checks it holds
-// exactly one of the named item at the block the drop came from, and that
-// the world ends with that one item and no other. The spawn's arrival is
-// what says the break has been through: the item is laid while the block
-// changes are still being made.
 func expectOnePistonDrop(t *testing.T, srv *server.Server, c *servertest.Client, item string, at [3]int32) {
 	t.Helper()
 	drop := c.ExpectDroppedItem()
@@ -452,10 +358,6 @@ func expectOnePistonDrop(t *testing.T, srv *server.Server, c *servertest.Client,
 	}
 }
 
-// TestPistonDropsWhenBrokenByHand digs the piston family with nothing in the
-// hand: a retracted piston, an extended one broken at its base and one
-// broken at its head, each leave exactly one item, the sticky pair the
-// sticky piston's own.
 func TestPistonDropsWhenBrokenByHand(t *testing.T) {
 	for _, sticky := range []bool{false, true} {
 		baseBlock, item := "minecraft:piston", "minecraft:piston"
@@ -489,19 +391,12 @@ func TestPistonDropsWhenBrokenByHand(t *testing.T) {
 					at = head
 				}
 				c.BreakBlock(at[0], at[1], at[2])
-				// The drop is laid around the cells' updates - before
-				// them when the base breaks, between them when the head
-				// does - and a survival dig finishes on the tick, so wait
-				// on the updates themselves: a settle only proves the
-				// connection read the break, not that the tick applied it.
 				if tc.extended {
 					c.AwaitAirUpdates(base, head)
 				} else {
 					c.AwaitAirUpdates(base)
 				}
 				expectOnePistonDrop(t, srv, c, item, base)
-				// Both halves go with the break, the head having no loot of
-				// its own to drop.
 				if tc.extended {
 					servertest.ExpectAir(t, srv, base, head)
 				} else {
@@ -512,17 +407,7 @@ func TestPistonDropsWhenBrokenByHand(t *testing.T) {
 	}
 }
 
-// TestAMovedObserverKeepsTheEnginePumping lays out the core a flying machine
-// flies on and kicks it through the observed cell: the piston pushes the
-// slime and the observer out, and the moved observer's landing stops the
-// pulse it left with and books the next, so the machine cycles on its own.
-// A caught state lasts a game tick or two, so the cycle is read off the
-// client's block updates rather than by polling, which a catch-up burst can
-// skip. Both forms of the updates are read, since a move's landing rides a
-// Section Blocks Update when its section holds more than one flight cell.
-// vanilla: PistonMovingBlockEntity.tick, ObserverBlock.updateShape, ObserverBlock.onPlace
 func TestAMovedObserverKeepsTheEnginePumping(t *testing.T) {
-	// Not parallel: a long held-tick run starves under a loaded runner and times out.
 	srv, c := servertest.AttachActor(t)
 
 	servertest.Setblock(t, c, 8, 65, 0, "sticky_piston[facing=east]")
@@ -530,8 +415,6 @@ func TestAMovedObserverKeepsTheEnginePumping(t *testing.T) {
 	servertest.Setblock(t, c, 9, 66, 0, "observer[facing=east]")
 	c.Settle()
 
-	// The kick: a stone in the observed cell starts the pulse, whose back
-	// powers the piston, and the extend carries a powered observer out.
 	servertest.HoldTicks(t, srv)
 	c.ChatCommand("setblock 10 66 0 stone")
 
@@ -568,11 +451,6 @@ func TestAMovedObserverKeepsTheEnginePumping(t *testing.T) {
 	}
 }
 
-// TestAStickyPistonsRetractionKeepsAnAttachedDiode lays a repeater, a
-// comparator and redstone dust on the base of a sticky piston, extends the
-// piston and retracts it: the base turns into a moving piston for the
-// retraction and the wire on it stays.
-// vanilla: PistonBaseBlock.triggerEvent
 func TestAStickyPistonsRetractionKeepsAnAttachedDiode(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, block, kept string }{

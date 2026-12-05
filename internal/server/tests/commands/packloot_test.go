@@ -45,7 +45,6 @@ func TestPackLootUsesOnlyTheOuterSequence(t *testing.T) {
 	}
 	resetAll(0)
 
-	// Vanilla 26.3 on seed 12345 rolls four stacks, then draws 863 from the same sequence.
 	c.ChatCommand(`loot give @s loot {random_sequence:"minecraft:inline_test",pools:[{rolls:{type:"minecraft:uniform",min:1,max:20},entries:[{type:"minecraft:item",name:"minecraft:gold_ingot"}]}]}`)
 	_, chats := servertest.AwaitSlotUpdates(t, c, 4)
 	servertest.ExpectFeedbackSoon(t, c, chats, "commands.drop.success.multiple", servertest.ItemNumber(4))
@@ -55,14 +54,11 @@ func TestPackLootUsesOnlyTheOuterSequence(t *testing.T) {
 	}
 }
 
-// itemLootTable is a one-pool table that always gives count of item.
 func itemLootTable(item string, count int) string {
 	return `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"` + item +
 		`","functions":[{"function":"minecraft:set_count","count":` + strconv.Itoa(count) + `}]}]}]}`
 }
 
-// giveStack runs a /loot give command and returns the one stack it lands,
-// once the command's feedback has been read too.
 func giveStack(t *testing.T, c *servertest.Client, command string) protocol.ItemStack {
 	t.Helper()
 	c.ChatCommand(command)
@@ -81,12 +77,6 @@ func expectGave(t *testing.T, c *servertest.Client, command, item string, count 
 	}
 }
 
-// TestPackLootTablesOverrideAndReload checks that a data pack's loot table
-// replaces the built-in one for a block's drop and for the fishing table, adds
-// a table of its own, and that /reload reads a changed or removed file. The pack
-// layer is process-wide, so the tests that load loot are not parallel with
-// each other and roll blocks no other test of the package rolls.
-// vanilla: ReloadableServerRegistries, LootDataType.TABLES
 func TestPackLootTablesOverrideAndReload(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)
@@ -118,10 +108,6 @@ func TestPackLootTablesOverrideAndReload(t *testing.T) {
 	expectGave(t, c, mine, "minecraft:netherite_block", 1)
 }
 
-// TestPackPredicatesAnswerExecuteAndSelectors checks that a data pack's
-// predicate is what execute if predicate and a selector's predicate option
-// test, and that a loot table's reference condition follows it.
-// vanilla: ReloadableServerRegistries, LootDataType.PREDICATES
 func TestPackPredicatesAnswerExecuteAndSelectors(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)
@@ -132,8 +118,6 @@ func TestPackPredicatesAnswerExecuteAndSelectors(t *testing.T) {
 	writeFile(t, filepath.Join(data, "loot_table", "gated.json"),
 		`{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:clay_ball",`+
 			`"condition":{"type":"minecraft:reference","name":"pk:gate"}}]}]}`)
-	// A holder set names a single holder without a list.
-	// vanilla: HolderSetCodec.directCodec
 	writeFile(t, filepath.Join(data, "predicate", "always.json"), `{"type":"minecraft:random_chance","chance":1}`)
 	writeFile(t, filepath.Join(data, "loot_table", "single_term.json"),
 		`{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:brick",`+
@@ -164,7 +148,6 @@ func TestPackPredicatesAnswerExecuteAndSelectors(t *testing.T) {
 	}
 }
 
-// vanilla: ReloadableServerResources.loadResources, ServerFunctionLibrary.reload
 func TestPackFunctionsResolveNewPredicates(t *testing.T) {
 	for _, phase := range []string{"startup", "reload"} {
 		t.Run(phase, func(t *testing.T) {
@@ -205,10 +188,6 @@ func TestPackFunctionsResolveNewPredicates(t *testing.T) {
 	}
 }
 
-// TestPackItemModifiersRunFromItemModify checks that /item modify runs a data
-// pack's item modifier by name, as one function or a list, and inside an
-// inline list or a sequence's single holder, and follows /reload.
-// vanilla: ReloadableServerRegistries, LootDataType.MODIFIERS
 func TestPackItemModifiersRunFromItemModify(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)
@@ -228,7 +207,6 @@ func TestPackItemModifiersRunFromItemModify(t *testing.T) {
 
 	modify := func(name string, want int32) protocol.ItemStack {
 		t.Helper()
-		// The slot update and the command's feedback arrive in either order.
 		run := func(command string) []servertest.SlotUpdate {
 			c.ChatCommand(command)
 			updates, chats := servertest.AwaitSlotUpdates(t, c, 1)
@@ -251,15 +229,11 @@ func TestPackItemModifiersRunFromItemModify(t *testing.T) {
 		t.Errorf("set_item from a pack left item %d, want %d", got, diamond)
 	}
 	modify("pk:gone", 0)
-	// copy_name loads, and without a block entity leaves the stack as it was.
 	modify("pk:named", 1)
-	// An inline list is a holder set: it names a modifier as well as writing one.
-	// vanilla: LootItemFunctions.DIRECT_CODEC
 	modify(`["pk:plus_two"]`, 3)
 	modify(`[{type:"minecraft:set_count",count:4},"pk:plus_two"]`, 6)
 	modify("pk:one_holder", 3)
 
-	// /item replace ... from reads the same modifier by name.
 	c.ChatCommand("item replace entity @s weapon.mainhand with minecraft:stone 1")
 	if _, chats := servertest.AwaitSlotUpdates(t, c, 1); len(chats) == 0 {
 		c.ExpectPlay(protocol.IDPlaySystemChat)
@@ -279,11 +253,6 @@ func TestPackItemModifiersRunFromItemModify(t *testing.T) {
 	modify("pk:five", 9)
 }
 
-// TestPackLootIgnoresLegacyPluralConditions checks that a data pack loot table
-// whose pool, entry or function carries only the legacy plural "conditions"
-// field rolls as if it had no condition, while the singular "condition" field
-// still gates it.
-// vanilla: LootPool.CODEC, LootPoolEntryContainer.commonFields, LootItemConditionalFunction.commonFields
 func TestPackLootIgnoresLegacyPluralConditions(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)

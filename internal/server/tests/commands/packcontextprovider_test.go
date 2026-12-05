@@ -10,9 +10,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: RegistryDataLoader.RELOADABLE_REGISTRIES, ReloadCommand.reloadPacks
 func TestInvalidContextProviderKeepsPreviousPackResources(t *testing.T) {
-	// The context provider tables are process-wide.
 	t.Cleanup(func() {
 		registry.ApplyPackRegistries(nil)
 		registry.ApplyPackContextProviders(nil, nil)
@@ -105,8 +103,6 @@ func TestInvalidContextProviderKeepsPreviousPackResources(t *testing.T) {
 	exact(8)
 	expectFunctionReturns(t, c, "p:loaded", 2)
 
-	// Removing a holder's target in the candidate must fail even though the
-	// previous selection still has that target.
 	editPack(`datapack disable "file/discovered"`, "commands.datapack.modify.disable")
 	c.ChatCommand("datapack list enabled")
 	expectPackList(t, c, "commands.datapack.list.enabled.success", "vanilla", "file/good", "file/discovered")

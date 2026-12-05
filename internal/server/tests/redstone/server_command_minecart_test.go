@@ -19,10 +19,6 @@ func programMinecart(c *servertest.Client, id int32, line string, track bool) {
 	})
 }
 
-// TestACommandMinecartRunsItsCommandOnAPoweredActivatorRail: an op programs
-// a summoned cart through the packet, a non-op's packet changes nothing, and
-// the cart rolling over a powered activator rail runs the command.
-// vanilla: handleSetCommandMinecart, MinecartCommandBlock.activateMinecart
 func TestACommandMinecartRunsItsCommandOnAPoweredActivatorRail(t *testing.T) {
 	t.Parallel()
 	srv, op := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))
@@ -54,7 +50,6 @@ func TestACommandMinecartRunsItsCommandOnAPoweredActivatorRail(t *testing.T) {
 		t.Fatalf("Command = %s", got)
 	}
 
-	// Give the cart a push east onto the activator.
 	srv.RunLine("data merge entity @e[type=command_block_minecart,limit=1] {Motion:[0.3d,0d,0d]}")
 	gold := servertest.MustState(t, "minecraft:gold_block", nil)
 	servertest.UntilTicks(t, srv, 12, "the activated cart places a gold block", func() bool {
@@ -69,8 +64,6 @@ func TestACommandMinecartRunsItsCommandOnAPoweredActivatorRail(t *testing.T) {
 	})
 }
 
-// entityNBT reads one top-level field of the first command cart through
-// /data get entity.
 func entityNBT(t *testing.T, srv interface{ RunLine(string) []protocol.Text }, path string) string {
 	t.Helper()
 	for _, text := range srv.RunLine("data get entity @e[type=command_block_minecart,limit=1] " + path) {

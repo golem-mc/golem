@@ -6,15 +6,9 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A connecting block beside a cell a sticky piston pulls the block out of
-// drops that side in the tick of the pull.
 func TestAConnectingBlockLosesTheSideAPistonPullsAway(t *testing.T) {
 	t.Parallel()
 	type pos = [3]int32
-	// facing east: the pulled block at (4,64,0) rides into the head cell (3,64,0).
-	// facing down: the pulled block at (2,62,0) rides up into the head cell
-	// (2,63,0); the world below y=64 is stone, so the pane's other sides stay
-	// connected and only the named side is compared.
 	for _, tc := range []struct {
 		name, block, side, gone, pulled, facing string
 		pane, at, ride                          pos
@@ -45,8 +39,6 @@ func TestAConnectingBlockLosesTheSideAPistonPullsAway(t *testing.T) {
 			servertest.Setblock(t, actor, 2, 64, -1, "redstone_block")
 			servertest.RunTicks(t, srv, 1)
 			servertest.Setblock(t, actor, 2, 64, -1, "air")
-			// The side drops in the tick the pull turns the pulled block's
-			// cell into its ride, not a tick later.
 			servertest.UntilTicks(t, srv, 6, "the pull's ride appears", func() bool {
 				name, _ := servertest.StateProps(srv.BlockAt(tc.ride[0], tc.ride[1], tc.ride[2]))
 				return name == "minecraft:moving_piston"
@@ -58,9 +50,6 @@ func TestAConnectingBlockLosesTheSideAPistonPullsAway(t *testing.T) {
 	}
 }
 
-// A connecting block beside a cell that turns into a ride because the block
-// above it moves in (the middle of a pushed column) drops that side in the
-// tick the push begins, and keeps it dropped while the column travels.
 func TestAConnectingBlockLosesTheSideOfACellAPushedColumnEnters(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, block, side string }{
@@ -74,8 +63,6 @@ func TestAConnectingBlockLosesTheSideOfACellAPushedColumnEnters(t *testing.T) {
 			srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Actor"))
 			actor := connect().Join("Actor")
 			servertest.HoldTicks(t, srv)
-			// A retracted piston at (2,64,0) facing up pushes the dirt at
-			// (2,65,0) and (2,66,0); the second's cell takes the first's ride.
 			if !srv.SetBlock(2, 64, 0, servertest.BlockStateWith(t, "minecraft:piston", "extended=false,facing=up")) {
 				t.Fatal("the piston's chunk was not loaded")
 			}
@@ -100,7 +87,6 @@ func TestAConnectingBlockLosesTheSideOfACellAPushedColumnEnters(t *testing.T) {
 			if tc.block == "cobblestone_wall" {
 				gone = "none"
 			}
-			// The ride lasts two ticks; the landed block then reconnects.
 			for i := range 2 {
 				if got := side(); got != gone {
 					t.Fatalf("%s %s = %q on tick %d of the push, want %q", tc.block, tc.side, got, i, gone)

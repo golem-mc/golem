@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAComparatorReadsACopperGolemStatuesPose: standing 1, sitting 2,
-// running 3, star 4, following /setblock and a pose click alike.
-// vanilla: CopperGolemStatueBlock.getAnalogOutputSignal
 func TestAComparatorReadsACopperGolemStatuesPose(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

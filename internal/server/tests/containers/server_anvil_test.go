@@ -10,15 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The anvil result's shift-click and double click, the two paths that must
-// not spend the anvil when the result goes nowhere or the cursor is not its
-// stack. vanilla: ItemCombinerMenu.quickMoveStack, AbstractContainerMenu
-// doClick PICKUP_ALL.
-
-// TestAnAnvilMendsWithAnEnchantedMaterialAndLeavesItsMagic puts a worn
-// diamond sword and a diamond carrying Sharpness V in the anvil: the
-// material mends the sword and its magic stays off the result.
-// vanilla: AnvilMenu.createResult
 func TestAnAnvilMendsWithAnEnchantedMaterialAndLeavesItsMagic(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -51,11 +42,6 @@ func TestAnAnvilMendsWithAnEnchantedMaterialAndLeavesItsMagic(t *testing.T) {
 	w.ExpectClickResult(map[int16]protocol.ItemStack{1: diamond, 2: mended}, protocol.ItemStack{})
 }
 
-// TestAnvilUnchangedHoverName restores an item's own rendered name in the
-// anvil's name field: a translated custom name, a plain item's default name
-// and the name of a potion stripped of its contents price at nothing and
-// leave the result slot empty.
-// vanilla: AnvilMenu.createResult (getHoverName().getString())
 func TestAnvilUnchangedHoverName(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -64,8 +50,6 @@ func TestAnvilUnchangedHoverName(t *testing.T) {
 	srv, w := servertest.OpenWindowed(t, cfg)
 	w.OpenAnvil(srv)
 
-	// put moves the left slot's stack to a fresh inventory slot, then
-	// stack in.
 	var held protocol.ItemStack
 	parked := int16(30)
 	put := func(stack protocol.ItemStack) {
@@ -98,7 +82,6 @@ func TestAnvilUnchangedHoverName(t *testing.T) {
 	put(servertest.ItemStack(t, "minecraft:diamond_sword", 1))
 	w.RenameInAnvil("Diamond Sword", protocol.ItemStack{}, 0)
 
-	// Without potion_contents the potion is named by its item_name.
 	brew := servertest.ItemStack(t, "minecraft:potion", 1)
 	brew.Remove(protocol.DataComponentPotionContents)
 	brew.SetItemName(protocol.Text{Text: "Brew"})
@@ -109,10 +92,6 @@ func TestAnvilUnchangedHoverName(t *testing.T) {
 	w.RenameInAnvil("Uncraftable Potion", renamedBrew, 1)
 }
 
-// TestAnvilClampsInputDamage reads each input's damage clamped to its own
-// durability, as ItemStack.getDamageValue does, for a repair material and for
-// two tools.
-// vanilla: AnvilMenu.createResult
 func TestAnvilClampsInputDamage(t *testing.T) {
 	t.Parallel()
 	pickaxe := func(damage int32) protocol.ItemStack {
@@ -122,8 +101,6 @@ func TestAnvilClampsInputDamage(t *testing.T) {
 	}
 	ingot := servertest.ItemStack(t, "minecraft:iron_ingot", 1)
 
-	// run puts first and second in the anvil, expects the result want and,
-	// after the take, levels of the ten left.
 	run := func(t *testing.T, first, second, want protocol.ItemStack, levels int32) {
 		t.Parallel()
 		cfg := servertest.SurvivalTestConfig()
@@ -150,12 +127,10 @@ func TestAnvilClampsInputDamage(t *testing.T) {
 		}
 	}
 
-	// An ingot mends a quarter of the 250 maximum (62) off the clamped 250.
 	mended := pickaxe(188)
 	mended.RepairCost = 1
 	t.Run("ingot", func(t *testing.T) { run(t, pickaxe(400), ingot, mended, 9) })
 
-	// Two pickaxes read as 250 each: 12% of 250 remains (damage 220).
 	combined := pickaxe(220)
 	combined.RepairCost = 1
 	t.Run("raw400+250", func(t *testing.T) { run(t, pickaxe(400), pickaxe(250), combined, 8) })

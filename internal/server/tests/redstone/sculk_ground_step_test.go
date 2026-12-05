@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestRestingBodyKeepsTriggeringASculkSensor: a minecart, primed TNT or armor
-// stand resting on a sensor schedules its step again every time the sensor
-// can activate, so the sensor is never inactive for long.
-// vanilla: Entity.applyEffectsFromBlocks, SculkSensorBlock.stepOn
 func TestRestingBodyKeepsTriggeringASculkSensor(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -41,8 +37,6 @@ func TestRestingBodyKeepsTriggeringASculkSensor(t *testing.T) {
 	}
 }
 
-// TestBoatLightsRedstoneOre: a boat landing on redstone ore lights it.
-// vanilla: RedStoneOreBlock.stepOn
 func TestBoatLightsRedstoneOre(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

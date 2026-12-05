@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// teamPacket is a decoded Set Player Team packet.
 type teamPacket struct {
 	name    string
 	mode    uint8
@@ -60,14 +59,11 @@ func expectTeamPacket(t *testing.T, c *servertest.Client, name string, mode uint
 	return p
 }
 
-// teamName is the plain display name inside a team's coloured, bracketed
-// feedback form.
 func teamNameOf(t *testing.T, text protocol.Text) (name, color string) {
 	t.Helper()
 	return bracketedName(t, text), text.Color
 }
 
-// TestTeamCommands runs /team through its subcommands and their refusals.
 func TestTeamCommands(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -101,8 +97,6 @@ func TestTeamCommands(t *testing.T) {
 		t.Errorf("unknown team answered %+v, want team.notFound", got)
 	}
 
-	// Each option changes the team once and refuses to change it to what
-	// it already is.
 	c.ChatCommand("team modify red color gold")
 	if p := expectTeamPacket(t, c, "red", 2); p.color != 6 {
 		t.Errorf("color %d, want gold (6)", p.color)
@@ -173,7 +167,6 @@ func TestTeamCommands(t *testing.T) {
 	c.ChatCommand("team modify red color reset")
 	expectScoreboardRefusal(t, c, "commands.team.option.color.unchanged")
 
-	// Joining takes a player off the team they were on.
 	c.ChatCommand("team join red Alice")
 	if p := expectTeamPacket(t, c, "red", 3); !slices.Equal(p.players, []string{"Alice"}) {
 		t.Errorf("join packet players %v, want Alice", p.players)
@@ -226,9 +219,6 @@ func TestTeamCommands(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestTeamsSurviveARestart checks that teams and their members are written
-// to scoreboard.dat and that a joining player is sent each team with its
-// members before anything else.
 func TestTeamsSurviveARestart(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -267,7 +257,6 @@ func TestTeamsSurviveARestart(t *testing.T) {
 		len(players.Items) != 1 || players.Items[0] != nbt.String("Alice") {
 		t.Errorf("saved team %v, want red in red, no friendly fire, never colliding, with Alice", entry)
 	}
-	// vanilla: PlayerTeam.Packed.CODEC leaves a default out
 	for _, key := range []string{"SeeFriendlyInvisibles", "NameTagVisibility", "MemberNamePrefix"} {
 		if _, has := entry[key]; has {
 			t.Errorf("saved team has a default %s", key)
@@ -293,10 +282,6 @@ func TestTeamsSurviveARestart(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestTeamDeathMessageVisibility: a player's death in chat reaches whom the
-// victim's team deathMessageVisibility allows, while the victim's own Combat
-// Death always carries it.
-// vanilla: ServerPlayer.die
 func TestTeamDeathMessageVisibility(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -334,7 +319,6 @@ func TestTeamDeathMessageVisibility(t *testing.T) {
 				})
 				return chat, combat
 			}
-			// A is the runner: its feedback chat is no death message.
 			if chat, combat := heard(a); !combat {
 				t.Errorf("victim: chat %v combat %v, want a Combat Death", chat, combat)
 			}
@@ -348,8 +332,6 @@ func TestTeamDeathMessageVisibility(t *testing.T) {
 	}
 }
 
-// TestTeamRejoinKeepsMembersInPlace checks that joining the team a target is
-// already on tells clients to remove and re-add it, and leaves the member order.
 func TestTeamRejoinKeepsMembersInPlace(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Testificate")

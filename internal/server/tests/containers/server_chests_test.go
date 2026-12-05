@@ -1,10 +1,5 @@
 package containers
 
-// The double and the trapped chest: two chests side by side pair into one
-// window of 54 over both halves, a hopper at either half sees the pair
-// whole, the pair's lid and sound count across both halves, and a trapped
-// chest powers redstone with the count of players looking in.
-
 import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
@@ -14,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// chestPropsOf reads the properties of the block at a position, failing
-// unless it is the block named.
 func chestPropsOf(t *testing.T, srv *server.Server, x, y, z int32, want string) map[string]string {
 	t.Helper()
 	name, props := servertest.StatePropsOf(t, srv, x, y, z)
@@ -25,11 +18,6 @@ func chestPropsOf(t *testing.T, srv *server.Server, x, y, z int32, want string) 
 	return props
 }
 
-// TestTwoChestsPairIntoOneWindowAndSplitWhenOneBreaks checks the pair's
-// life: the second chest takes the right half and turns the first into the
-// left, either half opens six rows over both - the right half's 27 first,
-// vanilla's CompoundContainer order - and breaking one half leaves the other
-// a single with what it held.
 func TestTwoChestsPairIntoOneWindowAndSplitWhenOneBreaks(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -47,8 +35,6 @@ func TestTwoChestsPairIntoOneWindowAndSplitWhenOneBreaks(t *testing.T) {
 		t.Fatalf("the double window has %d slots, want the pair's 54 and the player's 36", len(slots))
 	}
 
-	// The hotbar's first slot is window slot 81, behind the pair's 54 and
-	// the player's main 27.
 	diamonds := servertest.ItemStack(t, "minecraft:diamond", 8)
 	dirt := servertest.ItemStack(t, "minecraft:dirt", 8)
 	w.SetCreativeSlot(36, diamonds)
@@ -81,10 +67,6 @@ func TestTwoChestsPairIntoOneWindowAndSplitWhenOneBreaks(t *testing.T) {
 	}
 }
 
-// TestSneakingAgainstAChestsSidePairsWithIt checks the sneaking placement:
-// against a single chest's side the new chest takes that chest's facing and
-// pairs with it, against its front it stays a single, and a trapped chest
-// never pairs with a plain one.
 func TestSneakingAgainstAChestsSidePairsWithIt(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -94,7 +76,6 @@ func TestSneakingAgainstAChestsSidePairsWithIt(t *testing.T) {
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	w.ExpectBlockAck()
 
-	// Against the front: a single of its own.
 	w.Sneak(true)
 	w.PlaceBlock(4, 64, 0, protocol.FaceNorth)
 	w.ExpectBlockAck()
@@ -102,8 +83,6 @@ func TestSneakingAgainstAChestsSidePairsWithIt(t *testing.T) {
 		t.Errorf("the chest at the front stands %v, want single", props)
 	}
 
-	// Against the east side, looking another way: the clicked chest's
-	// facing, and the right half of the pair.
 	w.FacePlayer(4.5, 64, 3.5, 90, 0)
 	w.PlaceBlock(4, 64, 0, protocol.FaceEast)
 	w.ExpectBlockAck()
@@ -117,7 +96,6 @@ func TestSneakingAgainstAChestsSidePairsWithIt(t *testing.T) {
 		t.Errorf("the chest at the front stands %v after the pair formed, want single", props)
 	}
 
-	// A trapped chest beside the front chest, standing: no pair.
 	w.Sneak(false)
 	w.FacePlayer(4.5, 64, 3.5, 0, 0)
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:trapped_chest", 1))
@@ -133,10 +111,6 @@ func TestSneakingAgainstAChestsSidePairsWithIt(t *testing.T) {
 	}
 }
 
-// TestAHopperSeesADoubleChestWhole checks the hoppers at a pair: one under
-// the right half drains what only the left half holds, and one on top of
-// the left half fills the right half's first slot, both reading the pair as
-// its 54 slots, right half first.
 func TestAHopperSeesADoubleChestWhole(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -163,8 +137,6 @@ func TestAHopperSeesADoubleChestWhole(t *testing.T) {
 	}
 	servertest.HoldTicks(t, srv)
 
-	// Two ticks over the empty pair cache the lower hopper's failed pull and
-	// exercise its skip; filling a half must wake it on the next tick.
 	servertest.TickBlockEntitiesByHand(srv, 2)
 	stick := servertest.ItemStack(t, "minecraft:stick", 1)
 	if !srv.SetInventoryAt(4, 64, 0, 0, stick) {
@@ -178,8 +150,6 @@ func TestAHopperSeesADoubleChestWhole(t *testing.T) {
 		t.Errorf("the left half holds %+v after the drain, want nothing", got)
 	}
 
-	// The lower hopper is on its cooldown now, so what moves next is the
-	// upper hopper's push alone.
 	dirt := servertest.ItemStack(t, "minecraft:dirt", 1)
 	if !srv.SetInventoryAt(4, 65, 0, 0, dirt) {
 		t.Fatal("the upper hopper has no block entity to fill")
@@ -240,9 +210,6 @@ func TestAHopperFillsACustomStackInTheSecondChestHalf(t *testing.T) {
 	}
 }
 
-// TestATrappedChestPowersRedstoneWhileOpen checks the trapped chest: its
-// own block entity and lid block, and a signal of as many players as look
-// in, which a wire beside it carries.
 func TestATrappedChestPowersRedstoneWhileOpen(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -286,9 +253,6 @@ func TestATrappedChestPowersRedstoneWhileOpen(t *testing.T) {
 	wirePower("0")
 }
 
-// TestAChestUnderAConductorStaysShut checks ChestBlock.isChestBlockedAt's
-// block half: a full block above a chest refuses the window, while the click
-// still counts as used.
 func TestAChestUnderAConductorStaysShut(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())

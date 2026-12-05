@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestBlockArgumentsSuggestInsideProperties checks that /setblock and /fill
-// suggest property names after a `[`, values after an `=`, the separators
-// behind a value and a `{` behind a closed list, across spaces inside the
-// list, and that /clone's filter does the same for a #tag.
 func TestBlockArgumentsSuggestInsideProperties(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

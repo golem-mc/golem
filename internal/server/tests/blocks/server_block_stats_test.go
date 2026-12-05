@@ -8,16 +8,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// customStat reads one of the test player's minecraft:custom statistics.
 func customStat(srv interface {
 	StatValue(name, statType, key string) int32
 }, key string) int32 {
 	return srv.StatValue("Testificate", registry.StatCustom, key)
 }
 
-// TestABiteOfCakeCountsASlice: eating a slice of cake or candle cake adds
-// one to eat_cake_slice; a full eater is refused and counts nothing.
-// vanilla: CakeBlock.eat
 func TestABiteOfCakeCountsASlice(t *testing.T) {
 	t.Parallel()
 	for _, block := range []string{"minecraft:cake", "minecraft:candle_cake"} {
@@ -44,9 +40,6 @@ func TestABiteOfCakeCountsASlice(t *testing.T) {
 	}
 }
 
-// TestNoteBlockClicksCountTheirStatistic: a right-click tunes the note and a
-// left-click plays it, each counted on its own.
-// vanilla: NoteBlock.useWithoutItem, NoteBlock.attack
 func TestNoteBlockClicksCountTheirStatistic(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -65,9 +58,6 @@ func TestNoteBlockClicksCountTheirStatistic(t *testing.T) {
 	}
 }
 
-// TestRingingABellCountsIt: a click on the bell's body rings it and counts; a
-// click on its blind side does not.
-// vanilla: BellBlock.onHit
 func TestRingingABellCountsIt(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
