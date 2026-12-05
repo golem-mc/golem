@@ -30,39 +30,23 @@ type frozenView struct {
 }
 
 // readFrozenMetadata parses one Set Entity Metadata packet for the fields
-// the freeze ticks change, stepping over the rest by their declared type.
+// the freeze ticks change.
 func readFrozenMetadata(t *testing.T, data []byte) frozenView {
 	t.Helper()
 	r := protocol.NewReader(data)
 	v := frozenView{entityID: r.ReadVarInt()}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		switch fieldType {
-		case protocol.MetadataByte, protocol.MetadataBoolean:
-			b := r.ReadU8()
-			if index == protocol.MetadataIndexEntityFlags {
-				v.flags = b
-			}
-		case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataHumanoidArm:
-			value := r.ReadVarInt()
-			switch index {
-			case protocol.MetadataIndexAir:
-				v.hasAir, v.air = true, value
-			case protocol.MetadataIndexTicksFrozen:
-				v.hasFrozen, v.frozen = true, value
-			}
-		case protocol.MetadataFloat:
-			r.ReadF32()
-		default:
-			t.Fatalf("unexpected metadata field %d of type %d", index, fieldType)
-		}
+	m, ok := servertest.ReadMetadata(r)
+	if !ok {
+		t.Fatal("entity metadata did not decode")
 	}
-	if err := r.Err(); err != nil {
-		t.Fatalf("entity metadata: %v", err)
+	if e, ok := m.At(protocol.MetadataIndexEntityFlags); ok {
+		v.flags = e.ByteVal
+	}
+	if e, ok := m.At(protocol.MetadataIndexAir); ok {
+		v.hasAir, v.air = true, e.VarintVal
+	}
+	if e, ok := m.At(protocol.MetadataIndexTicksFrozen); ok {
+		v.hasFrozen, v.frozen = true, e.VarintVal
 	}
 	return v
 }

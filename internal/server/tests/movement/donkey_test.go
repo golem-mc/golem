@@ -49,30 +49,14 @@ func equineSummon(t *testing.T, kind, tag string) (rider *servertest.Client, id 
 func chestFlag(data []byte) int {
 	r := protocol.NewReader(data)
 	r.ReadVarInt()
-	chest := -1
-	for {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd || r.Err() != nil {
-			return chest
+	m, _ := servertest.ReadMetadata(r)
+	if e, ok := m.At(protocol.MetadataIndexChestedHorseChest); ok && e.Typ == protocol.MetadataBoolean {
+		if e.FlagVal {
+			return 1
 		}
-		switch r.ReadVarInt() {
-		case protocol.MetadataByte:
-			r.ReadU8()
-		case protocol.MetadataVarInt:
-			r.ReadVarInt()
-		case protocol.MetadataFloat:
-			r.ReadF32()
-		case protocol.MetadataBoolean:
-			v := r.ReadBool()
-			if index == protocol.MetadataIndexChestedHorseChest && v {
-				chest = 1
-			} else if index == protocol.MetadataIndexChestedHorseChest {
-				chest = 0
-			}
-		default:
-			return chest
-		}
+		return 0
 	}
+	return -1
 }
 
 func giveEquineItem(srv *server.Server, rider *servertest.Client, name string) {

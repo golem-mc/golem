@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -218,53 +219,50 @@ func ReadZombieMetadata(c *Client, data []byte) ZombieMetadata {
 	c.T.Helper()
 	r := protocol.NewReader(data)
 	m := ZombieMetadata{EntityID: r.ReadVarInt()}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
+	fields, ok := ReadMetadata(r)
+	if !ok {
+		c.T.Fatal("zombie metadata did not decode")
+	}
+	for _, e := range fields {
+		index, fieldType := e.Index, e.Typ
 		switch index {
 		case protocol.MetadataIndexLivingHealth:
 			if fieldType != protocol.MetadataFloat {
 				c.T.Fatalf("health field type = %d, want %d (a float)", fieldType, protocol.MetadataFloat)
 			}
-			m.Health = r.ReadF32()
+			m.Health = e.FloatVal
 			m.HasHealth = true
 		case protocol.MetadataIndexMobFlags:
 			if fieldType != protocol.MetadataByte {
 				c.T.Fatalf("mob flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
 			}
-			m.Flags = r.ReadU8()
+			m.Flags = e.ByteVal
 			m.HasFlags = true
 		case protocol.MetadataIndexEntityFlags:
 			if fieldType != protocol.MetadataByte {
 				c.T.Fatalf("entity flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
 			}
-			m.OnFire = r.ReadU8()&protocol.EntityFlagOnFire != 0
+			m.OnFire = e.ByteVal&protocol.EntityFlagOnFire != 0
 			m.HasFire = true
 		case protocol.MetadataIndexBaby:
 			if fieldType != protocol.MetadataBoolean {
 				c.T.Fatalf("baby field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
 			}
-			m.Baby = r.ReadU8() != 0
+			m.Baby = e.FlagVal
 			m.HasBaby = true
 		case protocol.MetadataIndexPose:
 			if fieldType != protocol.MetadataPose {
 				c.T.Fatalf("pose field type = %d, want %d (a pose)", fieldType, protocol.MetadataPose)
 			}
-			r.ReadVarInt()
 			m.HasPose = true
 		case protocol.MetadataIndexArrowCount:
 			if fieldType != protocol.MetadataVarInt {
 				c.T.Fatalf("arrow count field type = %d, want %d (a varint)", fieldType, protocol.MetadataVarInt)
 			}
-			r.ReadVarInt()
 		default:
 			if !IsVariantMetadata(fieldType) {
 				c.T.Fatalf("unexpected metadata field %d of type %d", index, fieldType)
 			}
-			r.ReadVarInt()
 		}
 	}
 	if err := r.Err(); err != nil {
@@ -641,8 +639,7 @@ type BodyMetadata struct {
 }
 
 // ReadBodyMetadata parses a Set Entity Metadata packet of one of the
-// bodies the test cares to hear; ok is false for anyone else's metadata,
-// which the caller reads past whatever fields it carries.
+// bodies the test cares to hear; ok is false for anyone else's metadata.
 func ReadBodyMetadata(c *Client, data []byte, bodies map[int32]bool) (BodyMetadata, bool) {
 	c.T.Helper()
 	r := protocol.NewReader(data)
@@ -650,84 +647,29 @@ func ReadBodyMetadata(c *Client, data []byte, bodies map[int32]bool) (BodyMetada
 	if !bodies[m.EntityID] {
 		return m, false
 	}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		switch index {
-		case protocol.MetadataIndexEffectParticles:
-			if fieldType != protocol.MetadataParticles {
-				c.T.Fatalf("effect particles field type = %d, want %d", fieldType, protocol.MetadataParticles)
-			}
-			var particles [][2]int32
-			for range r.ReadVarInt() {
-				p := [2]int32{r.ReadVarInt(), 0}
-				if p[0] == protocol.ParticleEntityEffect {
-					p[1] = r.ReadI32()
-				}
-				particles = append(particles, p)
-			}
-			m.Particles, m.HasParticles = particles, true
-		case protocol.MetadataIndexEffectAmbient:
-			if fieldType != protocol.MetadataBoolean {
-				c.T.Fatalf("effect ambient field type = %d, want %d", fieldType, protocol.MetadataBoolean)
-			}
-			m.Ambient = r.ReadBool()
-			m.HasAmbient = true
-		case protocol.MetadataIndexLivingHealth:
-			if fieldType != protocol.MetadataFloat {
-				c.T.Fatalf("health field type = %d, want %d", fieldType, protocol.MetadataFloat)
-			}
-			m.Health = r.ReadF32()
-			m.HasHealth = true
-		default:
-			SkipBodyEntry(c, r, fieldType)
-		}
+	fields, ok := ReadMetadata(r)
+	if !ok || r.Remaining() != 0 {
+		c.T.Fatalf("body metadata did not decode: %v", r.Err())
 	}
-	if err := r.Err(); err != nil {
-		c.T.Fatalf("body metadata: %v", err)
+	if e, ok := fields.At(protocol.MetadataIndexEffectParticles); ok {
+		if e.Typ != protocol.MetadataParticles {
+			c.T.Fatalf("effect particles field type = %d, want %d", e.Typ, protocol.MetadataParticles)
+		}
+		m.Particles, m.HasParticles = e.Particles, true
 	}
-	if r.Remaining() != 0 {
-		c.T.Errorf("body metadata has %d bytes left over", r.Remaining())
+	if e, ok := fields.At(protocol.MetadataIndexEffectAmbient); ok {
+		if e.Typ != protocol.MetadataBoolean {
+			c.T.Fatalf("effect ambient field type = %d, want %d", e.Typ, protocol.MetadataBoolean)
+		}
+		m.Ambient, m.HasAmbient = e.FlagVal, true
+	}
+	if e, ok := fields.At(protocol.MetadataIndexLivingHealth); ok {
+		if e.Typ != protocol.MetadataFloat {
+			c.T.Fatalf("health field type = %d, want %d", e.Typ, protocol.MetadataFloat)
+		}
+		m.Health, m.HasHealth = e.FloatVal, true
 	}
 	return m, true
-}
-
-// SkipBodyEntry steps the reader over one metadata entry of the types this
-// server's mob metadata carries; one it does not know fails the test, so
-// whatever the server sends stays read.
-func SkipBodyEntry(c *Client, r *protocol.Reader, fieldType int32) {
-	switch fieldType {
-	case protocol.MetadataParticles:
-		for range r.ReadVarInt() {
-			if r.ReadVarInt() == protocol.ParticleEntityEffect {
-				r.ReadI32()
-			}
-		}
-	case protocol.MetadataByte, protocol.MetadataBoolean:
-		r.ReadU8()
-	case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataBlockState, protocol.MetadataHumanoidArm, protocol.MetadataOptionalBlockState, protocol.MetadataArmadilloState, protocol.MetadataWeatheringCopperState, protocol.MetadataCopperGolemState, protocol.MetadataSnifferState:
-		r.ReadVarInt()
-	case protocol.MetadataVarLong:
-		r.ReadVarLong()
-	case protocol.MetadataFloat:
-		r.ReadF32()
-	case protocol.MetadataVillagerData:
-		r.ReadVarInt()
-		r.ReadVarInt()
-		r.ReadVarInt()
-	case protocol.MetadataOptionalPosition:
-		if r.ReadBool() {
-			r.ReadI64()
-		}
-	default:
-		if !IsVariantMetadata(fieldType) {
-			c.T.Fatalf("metadata entry of type %d, which this reader skips", fieldType)
-		}
-		r.ReadVarInt()
-	}
 }
 
 // IsVariantMetadata reports whether the metadata type is a mob's variant or
@@ -1341,393 +1283,159 @@ func SeenMeta(mob SpawnedMob) bool {
 	return mob.EntityID != 0 && mob.Health == 0
 }
 
+// mobRule is one row of the table ReadMobMetadataInto reads a mob's metadata
+// by: the first row whose index (index..to, -1 for any), serializer (types,
+// nil for any) and kind (nil for any) match a field sets it on the mob. The
+// index is shared between kinds, so the order of the rows is the precedence.
+type mobRule struct {
+	index, to int
+	types     []int32
+	kind      func(int32) bool
+	set       func(*SpawnedMob, MetaEntry)
+}
+
+// kindNamed matches the entity types of the given names.
+func kindNamed(names ...string) func(int32) bool {
+	return func(id int32) bool {
+		for _, name := range names {
+			if want, _ := registry.EntityTypeID(name); id == int32(want) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// kindOf matches the given entity type IDs.
+func kindOf(ids ...int32) func(int32) bool {
+	return func(id int32) bool { return slices.Contains(ids, id) }
+}
+
+func ignoreField(*SpawnedMob, MetaEntry) {}
+
+var variantTypes = []int32{protocol.MetadataFrogVariant, protocol.MetadataCowVariant, protocol.MetadataPigVariant,
+	protocol.MetadataChickenVariant, protocol.MetadataWolfVariant, protocol.MetadataCatVariant, protocol.MetadataZombieNautilusVariant}
+
+var soundVariantTypes = []int32{protocol.MetadataCowSoundVariant, protocol.MetadataPigSoundVariant,
+	protocol.MetadataChickenSoundVariant, protocol.MetadataWolfSoundVariant, protocol.MetadataCatSoundVariant}
+
+var (
+	byteType    = []int32{protocol.MetadataByte}
+	boolType    = []int32{protocol.MetadataBoolean}
+	varIntType  = []int32{protocol.MetadataVarInt}
+	llamaKinds  = kindOf(protocol.EntityTypeLlama, protocol.EntityTypeTraderLlama)
+	shulker     = kindNamed("minecraft:shulker")
+	guardian    = kindNamed("minecraft:guardian", "minecraft:elder_guardian")
+	cubeKinds   = kindOf(protocol.EntityTypeSlime, protocol.EntityTypeMagmaCube, protocol.EntityTypeSulfurCube)
+	parrotKind  = kindNamed("minecraft:parrot")
+	axolotlKind = kindNamed("minecraft:axolotl")
+)
+
+// mobRules is read in order; the shared indices (16, 17 and 18, a kind's own
+// from 8 up) are told apart by serializer and kind.
+var mobRules = []mobRule{
+	{protocol.MetadataIndexHorseFlags, 0, byteType, llamaKinds, ignoreField},
+	{protocol.MetadataIndexChestedHorseChest, 0, boolType, llamaKinds, ignoreField},
+	{protocol.MetadataIndexLlamaStrength, 0, varIntType, llamaKinds, func(m *SpawnedMob, e MetaEntry) { m.LlamaStrength, m.HasLlamaStrength = e.VarintVal, true }},
+	{protocol.MetadataIndexLlamaVariant, 0, varIntType, llamaKinds, func(m *SpawnedMob, e MetaEntry) { m.LlamaVariant, m.HasLlamaVariant = e.VarintVal, true }},
+	{protocol.MetadataIndexAir, 0, varIntType, nil, func(m *SpawnedMob, e MetaEntry) { m.Air = e.VarintVal }},
+	{protocol.MetadataIndexDolphinGotFish, 0, boolType, kindNamed("minecraft:dolphin"), func(m *SpawnedMob, e MetaEntry) { m.DolphinGotFish = e.FlagVal }},
+	{protocol.MetadataIndexDolphinMoistness, 0, varIntType, kindNamed("minecraft:dolphin"), func(m *SpawnedMob, e MetaEntry) { m.DolphinMoistness = e.VarintVal }},
+	{protocol.MetadataIndexTamableFlags, 0, byteType, parrotKind, func(m *SpawnedMob, e MetaEntry) { m.TamableFlags = e.ByteVal }},
+	{protocol.MetadataIndexTamableOwner, 0, []int32{protocol.MetadataOptionalLivingEntityReference}, parrotKind, ignoreField},
+	{protocol.MetadataIndexParrotVariant, 0, varIntType, parrotKind, func(m *SpawnedMob, e MetaEntry) { m.Variant = e.VarintVal }},
+	{protocol.MetadataIndexAxolotlVariant, 0, varIntType, axolotlKind, func(m *SpawnedMob, e MetaEntry) { m.Variant = e.VarintVal }},
+	{protocol.MetadataIndexAxolotlPlayingDead, protocol.MetadataIndexAxolotlFromBucket, boolType, axolotlKind, ignoreField},
+	{-1, 0, variantTypes, nil, func(m *SpawnedMob, e MetaEntry) { m.Variant = e.VarintVal }},
+	{-1, 0, soundVariantTypes, nil, func(m *SpawnedMob, e MetaEntry) { m.SoundVariant = e.VarintVal }},
+	{-1, 0, []int32{protocol.MetadataOptionalLivingEntityReference}, nil, func(m *SpawnedMob, e MetaEntry) {
+		if e.FlagVal {
+			m.Owner = e.UUIDVal
+		}
+	}},
+	{protocol.MetadataIndexCatLying, 0, boolType, kindOf(protocol.EntityTypeCat), func(m *SpawnedMob, e MetaEntry) { m.CatLying = e.FlagVal }},
+	{protocol.MetadataIndexCatRelaxing, 0, boolType, kindOf(protocol.EntityTypeCat), func(m *SpawnedMob, e MetaEntry) { m.CatRelaxing = e.FlagVal }},
+	{protocol.MetadataIndexCatCollar, 0, varIntType, kindOf(protocol.EntityTypeCat), func(m *SpawnedMob, e MetaEntry) { m.CatCollar, m.HasCatCollar = uint8(e.VarintVal), true }},
+	{protocol.MetadataIndexPandaUnhappyCounter, protocol.MetadataIndexPandaFlags, nil, kindNamed("minecraft:panda"), ignoreField},
+	{protocol.MetadataIndexShulkerFace, 0, []int32{protocol.MetadataDirection}, shulker, func(m *SpawnedMob, e MetaEntry) { m.ShulkerFace = uint8(e.VarintVal) }},
+	{protocol.MetadataIndexShulkerPeek, 0, byteType, shulker, func(m *SpawnedMob, e MetaEntry) { m.ShulkerPeek = e.ByteVal }},
+	{protocol.MetadataIndexShulkerColor, 0, byteType, shulker, func(m *SpawnedMob, e MetaEntry) { m.ShulkerColor, m.ShulkerColorTold = e.ByteVal, true }},
+	{protocol.MetadataIndexBlazeFlags, 0, byteType, kindNamed("minecraft:blaze"), func(m *SpawnedMob, e MetaEntry) { m.BlazeCharged = e.ByteVal&1 != 0 }},
+	{protocol.MetadataIndexWitherTargetA, protocol.MetadataIndexWitherInvul, varIntType, kindNamed("minecraft:wither"), func(m *SpawnedMob, e MetaEntry) {
+		if e.Index == protocol.MetadataIndexWitherInvul {
+			m.WitherInvul = int(e.VarintVal)
+		} else {
+			m.WitherTargets[e.Index-protocol.MetadataIndexWitherTargetA] = e.VarintVal
+		}
+	}},
+	{protocol.MetadataIndexGhastCharging, 0, boolType, kindNamed("minecraft:ghast"), func(m *SpawnedMob, e MetaEntry) { m.GhastCharging = e.FlagVal }},
+	{protocol.MetadataIndexGuardianMoving, 0, boolType, guardian, func(m *SpawnedMob, e MetaEntry) { m.GuardianMoving = e.FlagVal }},
+	{protocol.MetadataIndexGuardianTarget, 0, varIntType, guardian, func(m *SpawnedMob, e MetaEntry) { m.GuardianTarget = e.VarintVal }},
+	{protocol.MetadataIndexCubeSize, 0, varIntType, cubeKinds, func(m *SpawnedMob, e MetaEntry) { m.CubeSize, m.HasCubeSize = e.VarintVal, true }},
+	{protocol.MetadataIndexSalmonSize, 0, varIntType, nil, func(m *SpawnedMob, e MetaEntry) { m.SalmonSize, m.HasSalmonSize = e.VarintVal, true }},
+	{protocol.MetadataIndexBeeFlags, 0, byteType, kindNamed("minecraft:bee"), func(m *SpawnedMob, e MetaEntry) { m.BeeFlags = e.ByteVal }},
+	{protocol.MetadataIndexFishFromBucket, 0, boolType, kindNamed("minecraft:cod", "minecraft:salmon"), func(m *SpawnedMob, e MetaEntry) { m.FromBucket = e.FlagVal }},
+	{protocol.MetadataIndexGoatScreaming, protocol.MetadataIndexGoatRightHorn, boolType, kindOf(protocol.EntityTypeGoat), func(m *SpawnedMob, e MetaEntry) {
+		if m.GoatFlags == nil {
+			m.GoatFlags = map[uint8]bool{}
+		}
+		m.GoatFlags[e.Index] = e.FlagVal
+	}},
+	{protocol.MetadataIndexSilent, 0, nil, nil, ignoreField},
+	{protocol.MetadataIndexNoGravity, 0, boolType, nil, func(m *SpawnedMob, e MetaEntry) { m.NoGravity = e.FlagVal }},
+	{protocol.MetadataIndexCustomName, 0, []int32{protocol.MetadataOptionalText}, nil, func(m *SpawnedMob, e MetaEntry) { m.Name = e.TextVal }},
+	{protocol.MetadataIndexCustomNameVisible, 0, nil, nil, func(m *SpawnedMob, e MetaEntry) { m.NameVisible = e.FlagVal }},
+	{protocol.MetadataIndexAgeLocked, 0, boolType, kindOf(protocol.EntityTypeCreeper), func(m *SpawnedMob, e MetaEntry) { m.Powered, m.HasPowered = e.FlagVal, true }},
+	{protocol.MetadataIndexAgeLocked, 0, boolType, nil, func(m *SpawnedMob, e MetaEntry) { m.AgeLocked = e.FlagVal }},
+	{protocol.MetadataIndexEntityFlags, 0, byteType, nil, func(m *SpawnedMob, e MetaEntry) { m.BaseFlags = e.ByteVal }},
+	{protocol.MetadataIndexPose, 0, []int32{protocol.MetadataPose}, nil, func(m *SpawnedMob, e MetaEntry) { m.Pose = e.VarintVal }},
+	{protocol.MetadataIndexMobFlags, 0, byteType, nil, func(m *SpawnedMob, e MetaEntry) { m.MobFlags = e.ByteVal }},
+	{protocol.MetadataIndexLivingHealth, 0, []int32{protocol.MetadataFloat}, nil, func(m *SpawnedMob, e MetaEntry) { m.Health = e.FloatVal }},
+	{protocol.MetadataIndexSheepColour, 0, varIntType, kindOf(protocol.EntityTypeFox), func(m *SpawnedMob, e MetaEntry) { m.FoxType, m.HasFoxType = uint8(e.VarintVal), true }},
+	{protocol.MetadataIndexSheepColour, 0, varIntType, kindOf(protocol.EntityTypeRabbit), func(m *SpawnedMob, e MetaEntry) { m.RabbitType, m.HasRabbitType = e.VarintVal, true }},
+	{protocol.MetadataIndexSheepColour, 0, varIntType, kindOf(protocol.EntityTypeGlowSquid), func(m *SpawnedMob, e MetaEntry) { m.GlowSquidDarkTicks, m.HasGlowSquidDarkTicks = e.VarintVal, true }},
+	{protocol.MetadataIndexSheepColour, 0, varIntType, kindOf(protocol.EntityTypeMooshroom), func(m *SpawnedMob, e MetaEntry) { m.MooshroomVariant, m.HasMooshroomVariant = e.VarintVal, true }},
+	{protocol.MetadataIndexSheepColour, 0, boolType, kindOf(protocol.EntityTypeOcelot), func(m *SpawnedMob, e MetaEntry) { m.Trusting = e.FlagVal }},
+	{protocol.MetadataIndexSheepColour, 0, boolType, kindOf(protocol.EntityTypeCreeper), ignoreField},
+	{protocol.MetadataIndexSheepColour, 0, byteType, kindOf(protocol.EntityTypeCat), func(m *SpawnedMob, e MetaEntry) { m.TamableFlags = e.ByteVal }},
+	{protocol.MetadataIndexSheepColour, 0, byteType, nil, func(m *SpawnedMob, e MetaEntry) { m.SheepByte, m.HasSheepByte = e.ByteVal, true }},
+	{protocol.MetadataIndexBaby, 0, byteType, nil, func(m *SpawnedMob, e MetaEntry) { m.GolemFlags, m.HasGolemFlags = e.ByteVal, true }},
+	{protocol.MetadataIndexBaby, 0, []int32{protocol.MetadataWeatheringCopperState}, nil, func(m *SpawnedMob, e MetaEntry) { m.CopperWeather = int(e.VarintVal) }},
+	{protocol.MetadataIndexBaby, 0, varIntType, kindOf(protocol.EntityTypeCreeper), ignoreField},
+	{protocol.MetadataIndexBaby, 0, []int32{protocol.MetadataOptionalBlockState}, kindOf(protocol.EntityTypeEnderman), func(m *SpawnedMob, e MetaEntry) { m.Carried, m.HasCarried = e.VarintVal, true }},
+	{protocol.MetadataIndexBaby, 0, boolType, nil, func(m *SpawnedMob, e MetaEntry) { m.Baby, m.HasBaby = e.FlagVal, true }},
+	{protocol.MetadataIndexFoxFlags, 0, byteType, nil, func(m *SpawnedMob, e MetaEntry) { m.FoxFlags, m.HasFoxFlags = e.ByteVal, true }},
+}
+
 // ReadMobMetadataInto parses a Set Entity Metadata packet's fields into the
-// mob they belong to.
+// mob they belong to; a field no row of mobRules takes fails the test.
 func (c *Client) ReadMobMetadataInto(mob *SpawnedMob, data []byte) {
 	c.T.Helper()
 	meta := protocol.NewReader(data)
 	if got := meta.ReadVarInt(); got != mob.EntityID {
 		c.T.Fatalf("mob metadata for entity %d, want %d", got, mob.EntityID)
 	}
-	for meta.Err() == nil {
-		index := meta.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := meta.ReadVarInt()
-		// Decided before any other decoder: none may consume an armadillo's
-		// state or take the state serializer.
-		if index == protocol.MetadataIndexArmadilloState && (mob.TypeID == protocol.EntityTypeArmadillo || fieldType == protocol.MetadataArmadilloState) {
-			if mob.TypeID != protocol.EntityTypeArmadillo || fieldType != protocol.MetadataArmadilloState {
-				c.T.Fatalf("index %d of entity type %d has serializer %d, want an armadillo state on an armadillo only", index, mob.TypeID, fieldType)
-			}
-			mob.ArmadilloState, mob.HasArmadilloState = meta.ReadVarInt(), true
-			continue
-		}
-		if c.readLlamaField(mob, meta, index, fieldType) {
-			continue
-		}
-		if index == protocol.MetadataIndexAir && fieldType == protocol.MetadataVarInt {
-			mob.Air = meta.ReadVarInt()
-			continue
-		}
-		dolphin, _ := registry.EntityTypeID("minecraft:dolphin")
-		if mob.TypeID == dolphin {
-			switch index {
-			case protocol.MetadataIndexDolphinGotFish:
-				if fieldType != protocol.MetadataBoolean {
-					c.T.Fatalf("dolphin fish serializer = %d", fieldType)
-				}
-				mob.DolphinGotFish = meta.ReadBool()
-				continue
-			case protocol.MetadataIndexDolphinMoistness:
-				if fieldType != protocol.MetadataVarInt {
-					c.T.Fatalf("dolphin moistness serializer = %d", fieldType)
-				}
-				mob.DolphinMoistness = meta.ReadVarInt()
-				continue
-			}
-		}
-		if parrot, _ := registry.EntityTypeID("minecraft:parrot"); mob.TypeID == parrot {
-			switch index {
-			case protocol.MetadataIndexTamableFlags:
-				mob.TamableFlags = meta.ReadU8()
-				continue
-			case protocol.MetadataIndexTamableOwner:
-				if meta.ReadBool() {
-					meta.ReadUUID()
-				}
-				continue
-			case protocol.MetadataIndexParrotVariant:
-				mob.Variant = meta.ReadVarInt()
-				continue
-			}
-		}
-		axolotl, _ := registry.EntityTypeID("minecraft:axolotl")
-		if mob.TypeID == axolotl {
-			switch index {
-			case protocol.MetadataIndexAxolotlVariant:
-				mob.Variant = meta.ReadVarInt()
-				continue
-			case protocol.MetadataIndexAxolotlPlayingDead, protocol.MetadataIndexAxolotlFromBucket:
-				meta.ReadBool()
-				continue
-			case protocol.MetadataIndexAir:
-				meta.ReadVarInt()
-				continue
-			}
-		}
-		switch fieldType {
-		case protocol.MetadataFrogVariant, protocol.MetadataCowVariant, protocol.MetadataPigVariant, protocol.MetadataChickenVariant, protocol.MetadataWolfVariant,
-			protocol.MetadataCatVariant, protocol.MetadataZombieNautilusVariant:
-			mob.Variant = meta.ReadVarInt()
-			continue
-		case protocol.MetadataCowSoundVariant, protocol.MetadataPigSoundVariant, protocol.MetadataChickenSoundVariant, protocol.MetadataWolfSoundVariant,
-			protocol.MetadataCatSoundVariant:
-			mob.SoundVariant = meta.ReadVarInt()
-			continue
-		case protocol.MetadataOptionalLivingEntityReference:
-			if meta.ReadBool() {
-				mob.Owner = meta.ReadUUID()
-			}
-			continue
-		}
-		if mob.TypeID == protocol.EntityTypeCat && index >= protocol.MetadataIndexCatLying && index <= protocol.MetadataIndexCatCollar {
-			switch index {
-			case protocol.MetadataIndexCatLying:
-				mob.CatLying = meta.ReadBool()
-			case protocol.MetadataIndexCatRelaxing:
-				mob.CatRelaxing = meta.ReadBool()
-			default:
-				mob.CatCollar, mob.HasCatCollar = uint8(meta.ReadVarInt()), true
-			}
-			continue
-		}
-		if id, _ := registry.EntityTypeID("minecraft:panda"); mob.TypeID == int32(id) && index >= protocol.MetadataIndexPandaUnhappyCounter && index <= protocol.MetadataIndexPandaFlags {
-			if fieldType == protocol.MetadataVarInt {
-				meta.ReadVarInt()
-			} else {
-				meta.ReadU8()
-			}
-			continue
-		}
-		if isShulkerType(mob.TypeID) && index == protocol.MetadataIndexShulkerFace && fieldType == protocol.MetadataDirection {
-			mob.ShulkerFace = uint8(meta.ReadVarInt())
-			continue
-		}
-		if isShulkerType(mob.TypeID) && index == protocol.MetadataIndexShulkerPeek && fieldType == protocol.MetadataByte {
-			mob.ShulkerPeek = meta.ReadU8()
-			continue
-		}
-		if isShulkerType(mob.TypeID) && index == protocol.MetadataIndexShulkerColor && fieldType == protocol.MetadataByte {
-			mob.ShulkerColor, mob.ShulkerColorTold = meta.ReadU8(), true
-			continue
-		}
-		if isBlazeType(mob.TypeID) && index == protocol.MetadataIndexBlazeFlags && fieldType == protocol.MetadataByte {
-			mob.BlazeCharged = meta.ReadU8()&1 != 0
-			continue
-		}
-		if mob.TypeID == witherTypeID() && fieldType == protocol.MetadataVarInt && index >= protocol.MetadataIndexWitherTargetA && index <= protocol.MetadataIndexWitherInvul {
-			if v := meta.ReadVarInt(); index == protocol.MetadataIndexWitherInvul {
-				mob.WitherInvul = int(v)
-			} else {
-				mob.WitherTargets[index-protocol.MetadataIndexWitherTargetA] = v
-			}
-			continue
-		}
-		if isGhastType(mob.TypeID) && index == protocol.MetadataIndexGhastCharging && fieldType == protocol.MetadataBoolean {
-			mob.GhastCharging = meta.ReadBool()
-			continue
-		}
-		if isGuardianType(mob.TypeID) && index == protocol.MetadataIndexGuardianMoving && fieldType == protocol.MetadataBoolean {
-			mob.GuardianMoving = meta.ReadBool()
-			continue
-		}
-		if isGuardianType(mob.TypeID) && index == protocol.MetadataIndexGuardianTarget && fieldType == protocol.MetadataVarInt {
-			mob.GuardianTarget = meta.ReadVarInt()
-			continue
-		}
-		if index == protocol.MetadataIndexCubeSize && (mob.TypeID == protocol.EntityTypeSlime || mob.TypeID == protocol.EntityTypeMagmaCube || mob.TypeID == protocol.EntityTypeSulfurCube) {
-			if fieldType != protocol.MetadataVarInt {
-				c.T.Fatalf("cube size field type = %d, want %d (a VarInt)", fieldType, protocol.MetadataVarInt)
-			}
-			mob.CubeSize, mob.HasCubeSize = meta.ReadVarInt(), true
-			continue
-		}
-		if index == protocol.MetadataIndexSalmonSize && fieldType == protocol.MetadataVarInt {
-			mob.SalmonSize, mob.HasSalmonSize = meta.ReadVarInt(), true
-			continue
-		}
-		if index == protocol.MetadataIndexBeeFlags && fieldType == protocol.MetadataByte && isBeeType(mob.TypeID) {
-			mob.BeeFlags = meta.ReadU8()
-			continue
-		}
-		if index == protocol.MetadataIndexFishFromBucket && fieldType == protocol.MetadataBoolean && isFishType(mob.TypeID) {
-			mob.FromBucket = meta.ReadBool()
-			continue
-		}
-		if mob.TypeID == protocol.EntityTypeGoat && fieldType == protocol.MetadataBoolean &&
-			index >= protocol.MetadataIndexGoatScreaming && index <= protocol.MetadataIndexGoatRightHorn {
-			if mob.GoatFlags == nil {
-				mob.GoatFlags = map[uint8]bool{}
-			}
-			mob.GoatFlags[index] = meta.ReadBool()
-			continue
-		}
-		switch index {
-		case protocol.MetadataIndexSilent:
-			meta.ReadBool()
-		case protocol.MetadataIndexNoGravity:
-			if fieldType != protocol.MetadataBoolean {
-				c.T.Fatalf("no gravity field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
-			}
-			mob.NoGravity = meta.ReadBool()
-		case protocol.MetadataIndexCustomName:
-			if fieldType != protocol.MetadataOptionalText {
-				c.T.Fatalf("custom name field type = %d, want %d (an optional text)", fieldType, protocol.MetadataOptionalText)
-			}
-			mob.Name, meta = ReadOptionalText(c.T, meta)
-		case protocol.MetadataIndexCustomNameVisible:
-			mob.NameVisible = meta.ReadBool()
-		case protocol.MetadataIndexAgeLocked:
-			// The index is shared: a creeper carries its charged flag
-			// there, the ageable kinds their age lock.
-			if fieldType != protocol.MetadataBoolean {
-				c.T.Fatalf("index 17 field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
-			}
-			if mob.TypeID == protocol.EntityTypeCreeper {
-				mob.Powered = meta.ReadBool()
-				mob.HasPowered = true
-			} else {
-				mob.AgeLocked = meta.ReadBool()
-			}
-		case 0:
-			if fieldType != protocol.MetadataByte {
-				c.T.Fatalf("shared flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
-			}
-			mob.BaseFlags = meta.ReadU8()
-		case protocol.MetadataIndexPose:
-			if fieldType != protocol.MetadataPose {
-				c.T.Fatalf("pose field type = %d, want %d (a pose)", fieldType, protocol.MetadataPose)
-			}
-			mob.Pose = meta.ReadVarInt()
-		case protocol.MetadataIndexMobFlags:
-			if fieldType != protocol.MetadataByte {
-				c.T.Fatalf("mob flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
-			}
-			mob.MobFlags = meta.ReadU8()
-		case protocol.MetadataIndexLivingHealth:
-			if fieldType != protocol.MetadataFloat {
-				c.T.Fatalf("health field type = %d, want %d (a float)", fieldType, protocol.MetadataFloat)
-			}
-			mob.Health = meta.ReadF32()
-		case protocol.MetadataIndexSheepColour:
-			// The index is shared: the sheep carries its colour byte
-			// there, the mooshroom its variant VarInt.
-			if fieldType == protocol.MetadataVarInt {
-				if mob.TypeID == protocol.EntityTypeFox {
-					mob.FoxType = uint8(meta.ReadVarInt())
-					mob.HasFoxType = true
-					continue
-				}
-				if mob.TypeID == protocol.EntityTypeRabbit {
-					mob.RabbitType = meta.ReadVarInt()
-					mob.HasRabbitType = true
-					continue
-				}
-				if mob.TypeID == protocol.EntityTypeGlowSquid {
-					mob.GlowSquidDarkTicks = meta.ReadVarInt()
-					mob.HasGlowSquidDarkTicks = true
-					continue
-				}
-				if mob.TypeID != protocol.EntityTypeMooshroom {
-					c.T.Fatalf("a VarInt at index 18 of entity type %d, want a fox, rabbit, glow squid or mooshroom", mob.TypeID)
-				}
-				mob.MooshroomVariant = meta.ReadVarInt()
-				mob.HasMooshroomVariant = true
-				continue
-			}
-			if fieldType == protocol.MetadataBoolean && mob.TypeID == protocol.EntityTypeOcelot {
-				mob.Trusting = meta.ReadBool()
-				continue
-			}
-			if fieldType == protocol.MetadataBoolean && mob.TypeID == protocol.EntityTypeCreeper {
-				// The creeper's lit-fuse flag rides the index too; the
-				// fuse itself the swell VarInt carries.
-				meta.ReadBool()
-				continue
-			}
-			if fieldType == protocol.MetadataByte && mob.TypeID == protocol.EntityTypeCat {
-				mob.TamableFlags = meta.ReadU8()
-				continue
-			}
-			if fieldType != protocol.MetadataByte {
-				c.T.Fatalf("sheep colour field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
-			}
-			mob.SheepByte = meta.ReadU8()
-			mob.HasSheepByte = true
-		case protocol.MetadataIndexBaby:
-			// The index is shared: the ageable kinds their baby flag, and
-			// the golems their own flags byte — an iron golem the build's
-			// player-created bit landed in.
-			if fieldType == protocol.MetadataByte {
-				mob.GolemFlags = meta.ReadU8()
-				mob.HasGolemFlags = true
-				break
-			}
-			if fieldType == protocol.MetadataWeatheringCopperState {
-				mob.CopperWeather = int(meta.ReadVarInt())
-				break
-			}
-			if fieldType == protocol.MetadataVarInt && mob.TypeID == protocol.EntityTypeCreeper {
-				// The creeper's swell direction rides the index too: 1
-				// while the fuse runs, the idle -1 never told.
-				meta.ReadVarInt()
-				break
-			}
-			if fieldType == protocol.MetadataOptionalBlockState && mob.TypeID == protocol.EntityTypeEnderman {
-				mob.Carried, mob.HasCarried = meta.ReadVarInt(), true
-				break
-			}
-			if fieldType != protocol.MetadataBoolean {
-				c.T.Fatalf("index 16 field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
-			}
-			mob.Baby = meta.ReadU8() != 0
-			mob.HasBaby = true
-		case protocol.MetadataIndexFoxFlags:
-			if fieldType != protocol.MetadataByte {
-				c.T.Fatalf("fox flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
-			}
-			mob.FoxFlags = meta.ReadU8()
-			mob.HasFoxFlags = true
-		default:
-			c.T.Fatalf("unexpected metadata field %d of type %d", index, fieldType)
-		}
+	fields, ok := ReadMetadata(meta)
+	if !ok || meta.Remaining() != 0 {
+		c.T.Fatalf("mob metadata did not decode: %v", meta.Err())
 	}
-	if err := meta.Err(); err != nil {
-		c.T.Fatalf("mob metadata: %v", err)
+	for _, e := range fields {
+		if e.Index == protocol.MetadataIndexArmadilloState && (mob.TypeID == protocol.EntityTypeArmadillo || e.Typ == protocol.MetadataArmadilloState) {
+			if mob.TypeID != protocol.EntityTypeArmadillo || e.Typ != protocol.MetadataArmadilloState {
+				c.T.Fatalf("index %d of entity type %d has serializer %d, want an armadillo state on an armadillo only", e.Index, mob.TypeID, e.Typ)
+			}
+			mob.ArmadilloState, mob.HasArmadilloState = e.VarintVal, true
+			continue
+		}
+		i := slices.IndexFunc(mobRules, func(r mobRule) bool {
+			return (r.index < 0 || int(e.Index) >= r.index && int(e.Index) <= max(r.index, r.to)) &&
+				(r.types == nil || slices.Contains(r.types, e.Typ)) && (r.kind == nil || r.kind(mob.TypeID))
+		})
+		if i < 0 {
+			c.T.Fatalf("unexpected metadata field %d of type %d on entity type %d", e.Index, e.Typ, mob.TypeID)
+		}
+		mobRules[i].set(mob, e)
 	}
-	if meta.Remaining() != 0 {
-		c.T.Errorf("mob metadata has %d bytes left over", meta.Remaining())
-	}
-}
-
-// readLlamaField decodes a llama or trader llama's horse flags, chest,
-// strength and variant fields and reports whether index was one of them.
-// It fails the test on a serializer other than the one vanilla declares.
-func (c *Client) readLlamaField(mob *SpawnedMob, meta *protocol.Reader, index uint8, fieldType int32) bool {
-	if mob.TypeID != protocol.EntityTypeLlama && mob.TypeID != protocol.EntityTypeTraderLlama {
-		return false
-	}
-	var want int32
-	switch index {
-	case protocol.MetadataIndexHorseFlags:
-		want = protocol.MetadataByte
-	case protocol.MetadataIndexChestedHorseChest:
-		want = protocol.MetadataBoolean
-	case protocol.MetadataIndexLlamaStrength, protocol.MetadataIndexLlamaVariant:
-		want = protocol.MetadataVarInt
-	default:
-		return false
-	}
-	if fieldType != want {
-		c.T.Fatalf("llama field %d type = %d, want %d", index, fieldType, want)
-	}
-	switch index {
-	case protocol.MetadataIndexHorseFlags:
-		meta.ReadU8()
-	case protocol.MetadataIndexChestedHorseChest:
-		meta.ReadBool()
-	case protocol.MetadataIndexLlamaStrength:
-		mob.LlamaStrength, mob.HasLlamaStrength = meta.ReadVarInt(), true
-	default:
-		mob.LlamaVariant, mob.HasLlamaVariant = meta.ReadVarInt(), true
-	}
-	return true
-}
-
-// isBlazeType reports whether the entity type is a blaze.
-func isBlazeType(id int32) bool {
-	blaze, _ := registry.EntityTypeID("minecraft:blaze")
-	return id == blaze
-}
-
-// isGhastType reports whether the entity type is a ghast.
-func witherTypeID() int32 {
-	id, _ := registry.EntityTypeID("minecraft:wither")
-	return id
-}
-
-func isGhastType(id int32) bool {
-	ghast, _ := registry.EntityTypeID("minecraft:ghast")
-	return id == ghast
-}
-
-// isGuardianType reports whether the entity type is a guardian or an elder
-// guardian.
-func isGuardianType(id int32) bool {
-	guardian, _ := registry.EntityTypeID("minecraft:guardian")
-	elder, _ := registry.EntityTypeID("minecraft:elder_guardian")
-	return id == guardian || id == elder
-}
-
-// isBeeType reports whether the entity type is a bee.
-func isBeeType(id int32) bool {
-	bee, _ := registry.EntityTypeID("minecraft:bee")
-	return id == bee
-}
-
-// isShulkerType reports whether the entity type is a shulker.
-func isShulkerType(id int32) bool {
-	shulker, _ := registry.EntityTypeID("minecraft:shulker")
-	return id == shulker
-}
-
-// isFishType reports whether the entity type is a cod or a salmon.
-func isFishType(id int32) bool {
-	cod, _ := registry.EntityTypeID("minecraft:cod")
-	salmon, _ := registry.EntityTypeID("minecraft:salmon")
-	return id == cod || id == salmon
 }
 
 // ReadOptionalText reads an optional text component, the network NBT after
@@ -1885,19 +1593,11 @@ func (c *Client) ReadDropStack(d *ItemDrop) {
 				// the slot being read; another body's is background.
 				continue
 			}
-			if index := meta.ReadU8(); index != protocol.MetadataIndexItemSlot {
-				c.T.Fatalf("drop metadata index %d, want %d (the Item slot)", index, protocol.MetadataIndexItemSlot)
+			fields, ok := ReadMetadata(meta)
+			if !ok || len(fields) != 1 || fields[0].Index != protocol.MetadataIndexItemSlot || fields[0].Typ != protocol.MetadataSlot {
+				c.T.Fatalf("drop metadata %+v, want the Item slot alone", fields)
 			}
-			if fieldType := meta.ReadVarInt(); fieldType != protocol.MetadataSlot {
-				c.T.Fatalf("drop field type %d, want %d (a slot)", fieldType, protocol.MetadataSlot)
-			}
-			d.Stack, _ = meta.ReadSlot()
-			if end := meta.ReadU8(); end != protocol.MetadataEnd {
-				c.T.Errorf("drop metadata ended with %#02x, want the 0xFF terminator", end)
-			}
-			if err := meta.Err(); err != nil {
-				c.T.Fatalf("drop metadata: %v", err)
-			}
+			d.Stack = fields[0].SlotVal
 			return
 		case protocol.IDPlaySpawnEntity:
 			// Another drop of the same death can stand in front of this
@@ -2080,29 +1780,30 @@ func ReadArrowMetadata(c *Client, data []byte) ArrowMetadata {
 	c.T.Helper()
 	r := protocol.NewReader(data)
 	m := ArrowMetadata{entityID: r.ReadVarInt()}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		switch fieldType := r.ReadVarInt(); index {
+	fields, ok := ReadMetadata(r)
+	if !ok {
+		c.T.Fatal("arrow metadata did not decode")
+	}
+	for _, e := range fields {
+		index, fieldType := e.Index, e.Typ
+		switch index {
 		case protocol.MetadataIndexEntityFlags:
 			if fieldType != protocol.MetadataByte {
 				c.T.Fatalf("entity flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
 			}
-			m.fire = r.ReadU8()&protocol.EntityFlagOnFire != 0
+			m.fire = e.ByteVal&protocol.EntityFlagOnFire != 0
 			m.Seen = true
 		case protocol.MetadataIndexArrowFlags:
 			if fieldType != protocol.MetadataByte {
 				c.T.Fatalf("arrow flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
 			}
-			m.Crit = r.ReadU8()&protocol.EntityFlagArrowCrit != 0
+			m.Crit = e.ByteVal&protocol.EntityFlagArrowCrit != 0
 			m.Seen = true
 		case protocol.MetadataIndexArrowInGround:
 			if fieldType != protocol.MetadataBoolean {
 				c.T.Fatalf("in-ground field type = %d, want %d (a boolean)", fieldType, protocol.MetadataBoolean)
 			}
-			m.InGround = r.ReadBool()
+			m.InGround = e.FlagVal
 			m.Seen = true
 		default:
 			c.T.Fatalf("unexpected arrow metadata field %d of type %d", index, fieldType)
@@ -2216,26 +1917,17 @@ func (c *Client) ExpectSkeletonSpawn(wantID int32) SkeletonSpawned {
 	if got := meta.ReadVarInt(); got != s.entityID {
 		c.T.Fatalf("skeleton metadata for entity %d, want %d", got, s.entityID)
 	}
-	for meta.Err() == nil {
-		index := meta.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		switch fieldType := meta.ReadVarInt(); index {
-		case protocol.MetadataIndexLivingHealth:
-			if fieldType != protocol.MetadataFloat {
-				c.T.Fatalf("health field type = %d, want %d (a float)", fieldType, protocol.MetadataFloat)
-			}
-			s.Health = meta.ReadF32()
-		case protocol.MetadataIndexMobFlags:
-			// The Mob byte, whose aggressive bit a skeleton that targeted
-			// its prey the tick it stood up already carries.
-			if fieldType != protocol.MetadataByte {
-				c.T.Fatalf("mob flags field type = %d, want %d (a byte)", fieldType, protocol.MetadataByte)
-			}
-			meta.ReadU8()
+	fields, ok := ReadMetadata(meta)
+	if !ok {
+		c.T.Fatal("skeleton metadata did not decode")
+	}
+	for _, e := range fields {
+		switch {
+		case e.Index == protocol.MetadataIndexLivingHealth && e.Typ == protocol.MetadataFloat:
+			s.Health = e.FloatVal
+		case e.Index == protocol.MetadataIndexMobFlags && e.Typ == protocol.MetadataByte:
 		default:
-			c.T.Fatalf("unexpected skeleton metadata field %d of type %d", index, fieldType)
+			c.T.Fatalf("unexpected skeleton metadata field %d of type %d", e.Index, e.Typ)
 		}
 	}
 	if err := meta.Err(); err != nil {
@@ -2536,37 +2228,31 @@ func (c *Client) WatchVariant(srv *server.Server, kind string) VariantSeen {
 // variant.
 func (c *Client) ReadVariantMetadata(r *protocol.Reader, seen *VariantSeen) {
 	c.T.Helper()
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		switch fieldType := r.ReadVarInt(); fieldType {
+	fields, ok := ReadMetadata(r)
+	if !ok {
+		c.T.Fatal("variant metadata did not decode")
+	}
+	for _, e := range fields {
+		switch e.Typ {
 		case protocol.MetadataFloat:
-			if index == protocol.MetadataIndexLivingHealth {
-				seen.Health = r.ReadF32()
-			} else {
-				r.ReadF32()
+			if e.Index == protocol.MetadataIndexLivingHealth {
+				seen.Health = e.FloatVal
 			}
-		case protocol.MetadataByte, protocol.MetadataBoolean:
-			seen.Meta[index] = []int32{int32(r.ReadU8())}
+		case protocol.MetadataBoolean, protocol.MetadataByte:
+			seen.Meta[e.Index] = []int32{int32(e.ByteVal)}
 		case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataHumanoidArm, protocol.MetadataOptionalBlockState:
-			seen.Meta[index] = []int32{r.ReadVarInt()}
+			seen.Meta[e.Index] = []int32{e.VarintVal}
 		case protocol.MetadataVillagerData:
-			seen.Meta[index] = []int32{r.ReadVarInt(), r.ReadVarInt(), r.ReadVarInt()}
+			seen.Meta[e.Index] = e.Ints
 		case protocol.MetadataOptionalPosition:
 			// An absent position is an empty list.
-			seen.Meta[index] = nil
-			if r.ReadBool() {
-				x, y, z := r.ReadPosition()
-				seen.Meta[index] = []int32{x, y, z}
+			seen.Meta[e.Index] = nil
+			if e.FlagVal {
+				seen.Meta[e.Index] = e.PosVal[:]
 			}
 		default:
-			c.T.Fatalf("metadata field %d of type %d", index, fieldType)
+			c.T.Fatalf("metadata field %d of type %d", e.Index, e.Typ)
 		}
-	}
-	if err := r.Err(); err != nil {
-		c.T.Fatalf("variant metadata: %v", err)
 	}
 }
 

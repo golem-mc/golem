@@ -129,31 +129,14 @@ func MetadataPose(t *testing.T, data []byte) (int32, bool) {
 	t.Helper()
 	r := protocol.NewReader(data)
 	r.ReadVarInt() // entity ID
-	pose, found := int32(0), false
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		switch index {
-		case protocol.MetadataIndexEntityFlags, protocol.MetadataIndexSkinParts,
-			protocol.MetadataIndexHandState:
-			r.ReadU8()
-		case protocol.MetadataIndexAir:
-			r.ReadVarInt()
-		case protocol.MetadataIndexMainHand:
-			r.ReadVarInt()
-		case protocol.MetadataIndexPose:
-			pose, found = r.ReadVarInt(), true
-		default:
-			t.Fatalf("unexpected metadata field %d of type %d", index, fieldType)
-		}
+	m, ok := ReadMetadata(r)
+	if !ok {
+		t.Fatal("entity metadata did not decode")
 	}
-	if err := r.Err(); err != nil {
-		t.Fatalf("entity metadata: %v", err)
-	}
-	return pose, found
+	m.Only(t, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexSkinParts, protocol.MetadataIndexHandState,
+		protocol.MetadataIndexAir, protocol.MetadataIndexMainHand, protocol.MetadataIndexPose)
+	e, found := m.At(protocol.MetadataIndexPose)
+	return e.VarintVal, found
 }
 
 // SoleItemY is the height of the one item standing in the overworld, failing

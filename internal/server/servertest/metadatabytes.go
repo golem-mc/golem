@@ -98,18 +98,13 @@ func MetadataIndices(t *testing.T, payload string) []uint8 {
 	if err != nil {
 		t.Fatalf("payload %q: %v", payload, err)
 	}
-	rd := protocol.NewReader(raw)
-	var indices []uint8
-	for rd.Err() == nil {
-		index := rd.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		indices = append(indices, index)
-		StepOverMetadataValue(rd, rd.ReadVarInt())
+	m, ok := ReadMetadata(protocol.NewReader(raw))
+	if !ok {
+		t.Fatalf("payload %q did not decode", payload)
 	}
-	if err := rd.Err(); err != nil {
-		t.Fatalf("payload %q: %v", payload, err)
+	var indices []uint8
+	for _, e := range m {
+		indices = append(indices, e.Index)
 	}
 	return indices
 }

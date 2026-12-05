@@ -41,20 +41,9 @@ func TestAWeakZombieVillagerEatsAnAppleAndCuresWithItsTrades(t *testing.T) {
 		if pid != protocol.IDPlayEntityMetadata {
 			return
 		}
-		r := protocol.NewReader(data)
-		if r.ReadVarInt() != id {
-			return
-		}
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				break
-			}
-			kind := r.ReadVarInt()
-			if index == protocol.MetadataIndexZombieVillagerCuring && kind == protocol.MetadataBoolean {
-				curing = r.ReadBool()
-			} else {
-				servertest.SkipBodyEntry(c, r, kind)
+		if m, ok := servertest.MetadataFor(t, data, id); ok {
+			if e, ok := m.At(protocol.MetadataIndexZombieVillagerCuring); ok && e.Typ == protocol.MetadataBoolean {
+				curing = e.FlagVal
 			}
 		}
 	})
@@ -76,18 +65,9 @@ func TestAWeakZombieVillagerEatsAnAppleAndCuresWithItsTrades(t *testing.T) {
 		if pid != protocol.IDPlayEntityMetadata || r.ReadVarInt() != villager {
 			return
 		}
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				break
-			}
-			kind := r.ReadVarInt()
-			if index == protocol.MetadataIndexVillagerVillagerData && kind == protocol.MetadataVillagerData {
-				r.ReadVarInt()
-				profession, level = r.ReadVarInt(), r.ReadVarInt()
-			} else {
-				servertest.SkipBodyEntry(c, r, kind)
-			}
+		m, _ := servertest.MetadataFor(t, data, villager)
+		if e, ok := m.At(protocol.MetadataIndexVillagerVillagerData); ok && e.Typ == protocol.MetadataVillagerData {
+			profession, level = e.Ints[1], e.Ints[2]
 		}
 	})
 	if profession != professionLibrarian || level != 3 {

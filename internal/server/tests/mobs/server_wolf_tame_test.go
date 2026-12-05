@@ -226,46 +226,25 @@ type wolfMeta struct {
 // tamable byte (18) and the owner reference (19).
 func readWolfMeta(t *testing.T, r *protocol.Reader) wolfMeta {
 	t.Helper()
+	entries, ok := servertest.ReadMetadata(r)
+	if !ok {
+		t.Fatal("wolf metadata did not decode")
+	}
 	m := wolfMeta{flags: -1, collar: -1}
-	for {
-		index := r.ReadU8()
-		if index == 0xFF {
-			break
-		}
-		switch typ := r.ReadVarInt(); typ {
-		case protocol.MetadataByte:
-			v := r.ReadU8()
-			if index == protocol.MetadataIndexTamableFlags {
-				m.flags = int(v)
-			}
-		case protocol.MetadataVarInt:
-			if v := r.ReadVarInt(); index == protocol.MetadataIndexWolfCollar {
-				m.collar = int(v)
-			}
-		case protocol.MetadataVarLong:
-			if v := r.ReadVarLong(); index == protocol.MetadataIndexWolfAngerEnd {
-				m.angerEnd, m.angerTold = v, true
-			}
-		case protocol.MetadataFloat:
-			r.ReadF32()
-		case protocol.MetadataBoolean:
-			v := r.ReadBool()
-			if index == protocol.MetadataIndexWolfBegging {
-				m.begging, m.begTold = v, true
-			}
-		case protocol.MetadataOptionalLivingEntityReference:
-			if m.hasOwner = r.ReadBool(); m.hasOwner {
-				m.owner = r.ReadUUID()
-			}
-		default:
-			if !servertest.IsVariantMetadata(typ) {
-				t.Fatalf("wolf metadata entry %d has type %d, which the test does not read", index, typ)
-			}
-			r.ReadVarInt()
-		}
-		if err := r.Err(); err != nil {
-			t.Fatalf("wolf metadata: %v", err)
-		}
+	if e, ok := entries.At(protocol.MetadataIndexTamableFlags); ok {
+		m.flags = int(e.ByteVal)
+	}
+	if e, ok := entries.At(protocol.MetadataIndexWolfCollar); ok {
+		m.collar = int(e.VarintVal)
+	}
+	if e, ok := entries.At(protocol.MetadataIndexWolfAngerEnd); ok {
+		m.angerEnd, m.angerTold = e.LongVal, true
+	}
+	if e, ok := entries.At(protocol.MetadataIndexWolfBegging); ok {
+		m.begging, m.begTold = e.FlagVal, true
+	}
+	if e, ok := entries.At(protocol.MetadataIndexTamableOwner); ok {
+		m.hasOwner, m.owner = e.FlagVal, e.UUIDVal
 	}
 	return m
 }

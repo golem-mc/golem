@@ -20,28 +20,9 @@ func striderBoostTime(c *servertest.Client, id int32, boost *int32) func(int32, 
 		if packet != protocol.IDPlayEntityMetadata {
 			return
 		}
-		r := protocol.NewReader(data)
-		if r.ReadVarInt() != id {
-			return
-		}
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				return
-			}
-			switch r.ReadVarInt() {
-			case protocol.MetadataByte:
-				r.ReadU8()
-			case protocol.MetadataVarInt:
-				if v := r.ReadVarInt(); index == protocol.MetadataIndexStriderBoost {
-					*boost = v
-				}
-			case protocol.MetadataFloat:
-				r.ReadF32()
-			case protocol.MetadataBoolean:
-				r.ReadBool()
-			default:
-				return
+		if m, ok := servertest.MetadataFor(c.T, data, id); ok {
+			if e, ok := m.At(protocol.MetadataIndexStriderBoost); ok {
+				*boost = e.VarintVal
 			}
 		}
 	}

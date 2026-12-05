@@ -28,23 +28,14 @@ func awaitSheepColour(srv *server.Server, c *servertest.Client, entityID int32) 
 	if c.ReadTicks(srv, 200, func(packetID int32, data []byte) bool {
 		switch packetID {
 		case protocol.IDPlayEntityMetadata:
-			meta := protocol.NewReader(data)
-			if got := meta.ReadVarInt(); got != entityID {
-				c.T.Fatalf("metadata for entity %d while the sheep's colour was waited for, want %d", got, entityID)
+			meta, ok := servertest.MetadataFor(c.T, data, entityID)
+			if !ok {
+				c.T.Fatalf("metadata for another entity while the sheep's colour was waited for, want %d", entityID)
 			}
-			index := meta.ReadU8()
-			fieldType := meta.ReadVarInt()
-			if index != protocol.MetadataIndexSheepColour || fieldType != protocol.MetadataByte {
-				c.T.Fatalf("the sheep's update carried field %d of type %d, want the colour byte", index, fieldType)
+			if len(meta) != 1 || meta[0].Index != protocol.MetadataIndexSheepColour || meta[0].Typ != protocol.MetadataByte {
+				c.T.Fatalf("the sheep's update carried %+v, want the colour byte alone", meta)
 			}
-			colour = meta.ReadU8()
-			end := meta.ReadU8()
-			if err := meta.Err(); err != nil {
-				c.T.Fatalf("the sheep's colour metadata: %v", err)
-			}
-			if end != protocol.MetadataEnd {
-				c.T.Fatalf("the sheep's colour byte arrived with %#02x behind it, want the array's end alone", end)
-			}
+			colour = meta[0].ByteVal
 			return true
 		case protocol.IDPlaySpawnEntity:
 			drop := servertest.ParseItemSpawn(data)

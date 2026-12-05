@@ -172,20 +172,11 @@ func metadataEntityID(data []byte) int32 {
 func itemStackMetadata(data []byte) protocol.ItemStack {
 	r := protocol.NewReader(data)
 	r.ReadVarInt() // the entity, which the stack's own arrival names
-	stack := protocol.ItemStack{}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		if index == protocol.MetadataIndexItemSlot && fieldType == protocol.MetadataSlot {
-			stack, _ = r.ReadSlot()
-			continue
-		}
-		stepOverMetadataValue(r, fieldType)
+	m, _ := servertest.ReadMetadata(r)
+	if e, ok := m.At(protocol.MetadataIndexItemSlot); ok && e.Typ == protocol.MetadataSlot {
+		return e.SlotVal
 	}
-	return stack
+	return protocol.ItemStack{}
 }
 
 // TestABlastInWaterBreaksNoBlocksAndHurtsThePlayerBeside checks the fluid's

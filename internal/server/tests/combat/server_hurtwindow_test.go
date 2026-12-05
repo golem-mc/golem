@@ -145,40 +145,6 @@ func TestAReducedArrowTellsOnlyItsHealth(t *testing.T) {
 	}
 }
 
-// mobMetadataHealth reads the health out of a mob metadata packet, past the
-// air field a drowning mob carries beside it, and reports whether the packet
-// was about the entity named.
-func mobMetadataHealth(c *servertest.Client, data []byte, entityID int32) (float32, bool) {
-	c.T.Helper()
-	r := protocol.NewReader(data)
-	if r.ReadVarInt() != entityID {
-		return 0, false
-	}
-	health := float32(-1)
-	has := false
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		switch fieldType := r.ReadVarInt(); fieldType {
-		case protocol.MetadataByte, protocol.MetadataBoolean:
-			r.ReadU8()
-		case protocol.MetadataVarInt, protocol.MetadataPose, protocol.MetadataHumanoidArm:
-			r.ReadVarInt()
-		case protocol.MetadataFloat:
-			if index == protocol.MetadataIndexLivingHealth {
-				health, has = r.ReadF32(), true
-			} else {
-				r.ReadF32()
-			}
-		default:
-			c.T.Fatalf("mob metadata field %d of type %d", index, fieldType)
-		}
-	}
-	return health, has
-}
-
 // TestHasteAndMiningFatigueSetTheSwingsPace checks the attack cooldown reads
 // the attack_speed attribute with the effects on it: a sword swung just after
 // it arrives recovers further under Haste and less under Mining Fatigue than

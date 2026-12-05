@@ -358,33 +358,22 @@ type BurningMetadataView struct {
 }
 
 // ReadBurningMetadata parses one Set Entity Metadata packet for the entries
-// the environment changes, stepping over the ones it does not: the pose,
-// the skin layers, the hand state.
+// the environment changes.
 func ReadBurningMetadata(t *testing.T, data []byte) BurningMetadataView {
 	t.Helper()
 	r := protocol.NewReader(data)
 	m := BurningMetadataView{EntityID: r.ReadVarInt()}
-	for r.Err() == nil {
-		index := r.ReadU8()
-		if index == protocol.MetadataEnd {
-			break
-		}
-		fieldType := r.ReadVarInt()
-		switch index {
-		case protocol.MetadataIndexEntityFlags:
-			m.Flags = r.ReadU8()
-		case protocol.MetadataIndexAir:
-			m.HasAir = true
-			m.Air = r.ReadVarInt()
-		case protocol.MetadataIndexPose, protocol.MetadataIndexSkinParts,
-			protocol.MetadataIndexHandState, protocol.MetadataIndexMainHand:
-			r.ReadVarInt()
-		default:
-			t.Fatalf("unexpected metadata field %d of type %d", index, fieldType)
-		}
+	fields, ok := ReadMetadata(r)
+	if !ok {
+		t.Fatal("entity metadata did not decode")
 	}
-	if err := r.Err(); err != nil {
-		t.Fatalf("entity metadata: %v", err)
+	fields.Only(t, protocol.MetadataIndexEntityFlags, protocol.MetadataIndexAir, protocol.MetadataIndexPose,
+		protocol.MetadataIndexSkinParts, protocol.MetadataIndexHandState, protocol.MetadataIndexMainHand)
+	if e, ok := fields.At(protocol.MetadataIndexEntityFlags); ok {
+		m.Flags = e.ByteVal
+	}
+	if e, ok := fields.At(protocol.MetadataIndexAir); ok {
+		m.HasAir, m.Air = true, e.VarintVal
 	}
 	return m
 }

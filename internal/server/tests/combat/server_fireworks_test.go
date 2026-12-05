@@ -98,36 +98,23 @@ func readFireworkTraffic(c *servertest.Client, srv *server.Server, ticks int) *f
 		case protocol.IDPlaySpawnEntity:
 			traffic.spawns = append(traffic.spawns, servertest.ReadThrownSpawn(c, data))
 		case protocol.IDPlayEntityMetadata:
-			r := protocol.NewReader(data)
-			id := r.ReadVarInt()
+			id := protocol.NewReader(data).ReadVarInt()
+			fields, _ := servertest.MetadataFor(c.T, data, id)
 			m := fireworkMetadata{entityID: id, pose: -1, attached: -1}
-			for r.Err() == nil {
-				index := r.ReadU8()
-				if index == protocol.MetadataEnd {
-					break
-				}
-				fieldType := r.ReadVarInt()
-				switch {
-				case index == protocol.MetadataIndexItemSlot && fieldType == protocol.MetadataSlot:
-					stack, ok := r.ReadSlot()
-					if !ok {
-						c.T.Fatalf("entity %d's item slot did not read back", id)
-					}
-					m.item = &stack
-				case index == protocol.MetadataIndexFireworkAttachedTo && fieldType == protocol.MetadataOptionalVarInt:
-					m.attached = r.ReadVarInt() - 1
-				case index == protocol.MetadataIndexFireworkShotAtAngle && fieldType == protocol.MetadataBoolean:
-					m.shotAngle = r.ReadBool()
-				case index == protocol.MetadataIndexPose && fieldType == protocol.MetadataPose:
-					m.pose = r.ReadVarInt()
-				case index == protocol.MetadataIndexLivingHealth && fieldType == protocol.MetadataFloat:
-					traffic.healths = append(traffic.healths, servertest.ThrownHealth{Id: id, Health: r.ReadF32()})
-				default:
-					servertest.SkipMetadataField(c, r, fieldType)
-				}
+			if e, ok := fields.At(protocol.MetadataIndexItemSlot); ok && e.Typ == protocol.MetadataSlot {
+				m.item = &e.SlotVal
 			}
-			if r.Err() != nil {
-				c.T.Fatalf("entity metadata: %v", r.Err())
+			if e, ok := fields.At(protocol.MetadataIndexFireworkAttachedTo); ok && e.Typ == protocol.MetadataOptionalVarInt {
+				m.attached = e.VarintVal - 1
+			}
+			if e, ok := fields.At(protocol.MetadataIndexFireworkShotAtAngle); ok && e.Typ == protocol.MetadataBoolean {
+				m.shotAngle = e.FlagVal
+			}
+			if e, ok := fields.At(protocol.MetadataIndexPose); ok && e.Typ == protocol.MetadataPose {
+				m.pose = e.VarintVal
+			}
+			if e, ok := fields.At(protocol.MetadataIndexLivingHealth); ok && e.Typ == protocol.MetadataFloat {
+				traffic.healths = append(traffic.healths, servertest.ThrownHealth{Id: id, Health: e.FloatVal})
 			}
 			traffic.metas = append(traffic.metas, m)
 		case protocol.IDPlayDamageEvent:

@@ -31,26 +31,12 @@ func (w *traderWire) read(c *servertest.Client, id int32, packetID int32, data [
 		if r.ReadVarInt() != id {
 			return
 		}
-		for r.Err() == nil {
-			index := r.ReadU8()
-			if index == protocol.MetadataEnd {
-				break
-			}
-			fieldType := r.ReadVarInt()
-			switch {
-			case index == protocol.MetadataIndexEntityFlags && fieldType == protocol.MetadataByte:
-				w.flags = r.ReadU8()
-			case index == protocol.MetadataIndexHandState && fieldType == protocol.MetadataByte:
-				w.hands = r.ReadU8()
-			case fieldType == protocol.MetadataParticles:
-				for range r.ReadVarInt() {
-					if r.ReadVarInt() == protocol.ParticleEntityEffect {
-						r.ReadI32()
-					}
-				}
-			default:
-				servertest.SkipBodyEntry(c, r, fieldType)
-			}
+		m, _ := servertest.ReadMetadata(r)
+		if e, ok := m.At(protocol.MetadataIndexEntityFlags); ok && e.Typ == protocol.MetadataByte {
+			w.flags = e.ByteVal
+		}
+		if e, ok := m.At(protocol.MetadataIndexHandState); ok && e.Typ == protocol.MetadataByte {
+			w.hands = e.ByteVal
 		}
 	case protocol.IDPlayEntityEquipment:
 		if r.ReadVarInt() != id {

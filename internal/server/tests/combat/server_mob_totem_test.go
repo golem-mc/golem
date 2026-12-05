@@ -60,7 +60,7 @@ func TestAMobHoldingATotemSurvivesALethalBlow(t *testing.T) {
 						t.Error("the zombie died with a totem in its hand")
 					}
 				case protocol.IDPlayEntityMetadata:
-					if p, ok := effectParticlesOf(c, protocol.NewReader(data), zombie.EntityID); ok {
+					if p, ok := effectParticlesOf(c, data, zombie.EntityID); ok {
 						particles = len(p)
 					}
 				case protocol.IDPlayEntityEquipment:

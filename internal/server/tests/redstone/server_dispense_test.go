@@ -613,13 +613,13 @@ func TestADispenserPlacesItsMinecart(t *testing.T) {
 				if seen.X != x || seen.Y != y || seen.Z != z {
 					t.Fatalf("cart at (%g,%g,%g), want (%g,%g,%g)", seen.X, seen.Y, seen.Z, x, y, z)
 				}
-				r := protocol.NewReader(w.ExpectPlay(protocol.IDPlayEntityMetadata))
-				if r.ReadVarInt() != seen.EntityID || r.ReadU8() != protocol.MetadataIndexCustomName || r.ReadVarInt() != protocol.MetadataOptionalText {
+				meta, ok := servertest.MetadataFor(t, w.ExpectPlay(protocol.IDPlayEntityMetadata), seen.EntityID)
+				name, has := meta.At(protocol.MetadataIndexCustomName)
+				if !ok || !has || name.Typ != protocol.MetadataOptionalText || len(meta) != 1 {
 					t.Fatal("missing cart name metadata")
 				}
-				name, r := servertest.ReadOptionalText(t, r)
-				if name != nbt.String("Rail rider") || r.ReadU8() != protocol.MetadataEnd || r.Err() != nil {
-					t.Fatalf("cart name = %q, error = %v", name, r.Err())
+				if name.TextVal != nbt.String("Rail rider") {
+					t.Fatalf("cart name = %q", name.TextVal)
 				}
 				if items := srv.ItemsInDimension(world.DimensionName); len(items) != 0 {
 					t.Fatalf("unexpected dropped items: %+v", items)
