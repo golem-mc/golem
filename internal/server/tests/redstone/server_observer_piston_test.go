@@ -8,17 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 )
 
-// The observer a piston moves: a pushed or pulled observer fires one pulse at
-// the position it lands on, lighting the dust behind its output for the
-// observer's two game ticks. The landing books the pulse itself — the
-// Block.updateFromNeighbourShapes the moving piston runs on the block it sets
-// down calls the observer's own updateShape — so the face the observer
-// watches never has to change.
-
-// followMovedObserverPulse ticks until the moved observer lands at
-// (observerX, 64, observerZ) and then follows it, reporting how many game
-// ticks its powered state is high and whether the lamp at (lampX, 64, lampZ)
-// was seen lit and later dark.
 func followMovedObserverPulse(t *testing.T, srv *server.Server, observerX, observerZ, lampX, lampZ int32) (pulseTicks int, sawPulse, lampOn, lampOff bool) {
 	t.Helper()
 	for tick := 1; tick <= 24; tick++ {

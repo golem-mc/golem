@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestTheEnchantingTableOffersTheLoadedTag checks that the enchanting table
-// draws from the loaded minecraft:in_enchanting_table tag: replacing the tag
-// with only unbreaking makes every offered clue on a diamond pickaxe with 15
-// bookshelves be unbreaking. The tag tables are process-wide, so this test is
-// not parallel.
-// vanilla: EnchantmentMenu.getEnchantmentList
 func TestTheEnchantingTableOffersTheLoadedTag(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	cfg := servertest.BlockTestConfig()

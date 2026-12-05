@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: Level.destroyBlock posts block_destroy at the cell.
 func TestAPoppedTorchActivatesTheSculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))

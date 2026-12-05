@@ -9,13 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A stack's own glider, death_protection and damage_resistant, given with
-// /give, act as the item defaults do: a chestplate or boots with a glider
-// glide, a stick with death_protection saves its holder, and a diamond
-// resistant to is_fire outlasts lava.
-
-// giveHeld runs /give for the player and waits for the stack to land in the
-// first hotbar slot, which it returns.
 func giveHeld(t *testing.T, srv *server.Server, c *servertest.Client, name, item string) protocol.ItemStack {
 	t.Helper()
 	c.ChatCommand("give @s " + item)
@@ -25,9 +18,6 @@ func giveHeld(t *testing.T, srv *server.Server, c *servertest.Client, name, item
 	return srv.InventorySlot(name, player.HotbarSlot)
 }
 
-// TestAGivenGliderOnAnyArmourSlotGlides: a worn stack with its own glider in
-// the slot its equippable names starts and keeps a glide.
-// vanilla: LivingEntity.canGlide, canGlideUsing
 func TestAGivenGliderOnAnyArmourSlotGlides(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -73,9 +63,6 @@ func TestAGivenGliderOnAnyArmourSlotGlides(t *testing.T) {
 	}
 }
 
-// TestAGivenDeathProtectionSavesItsHolder: a stick with its own
-// death_protection is spent on a lethal blow, leaving its holder at one
-// health. vanilla: LivingEntity.checkTotemDeathProtection
 func TestAGivenDeathProtectionSavesItsHolder(t *testing.T) {
 	t.Parallel()
 	const name = "Holder"

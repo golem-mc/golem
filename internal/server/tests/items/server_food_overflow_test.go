@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAnAppleWithOverflowingNutritionEmptiesHunger: the nutrition sum wraps
-// before FoodData clamps it, so the meal reports 0 food.
-// vanilla: FoodData.eat, FoodProperties.onConsume
 func TestAnAppleWithOverflowingNutritionEmptiesHunger(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

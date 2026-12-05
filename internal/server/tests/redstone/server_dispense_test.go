@@ -34,7 +34,6 @@ func TestDispensedItemCanBePickedUpImmediately(t *testing.T) {
 			}
 
 			srv.SetBlockAndTell(4, 64, -1, servertest.MustState(t, "minecraft:redstone_block", nil))
-			// Redstone schedules the dispense four ticks after the rising edge.
 			drop := servertest.ParseItemSpawn(c.ExpectWithinTicks(srv, 4, protocol.IDPlaySpawnEntity))
 			if drop.EntityID == 0 {
 				t.Fatal("the powered container did not spawn an item")
@@ -50,17 +49,6 @@ func TestDispensedItemCanBePickedUpImmediately(t *testing.T) {
 	}
 }
 
-// The dispenser's behaviours, driven by hand out of a dispenser facing
-// south over the flat world's ground: the projectiles the vanilla
-// dispense bootstrap shots (the thrown eggs and snowballs, the tipped and
-// the spectral arrows), the shears at a hive and a body, and the flint and
-// steel's fire and fuses. Each visit comes through the export hook's
-// Dispense, the rising edge the redstone engine would book; the sounds
-// and the clicks the visits play are what the connected client hears.
-
-// TestADispenserThrowsItsEgg checks the egg throw: each of the three eggs
-// of the game, dispensed out of the south face, births a thrown egg out of
-// the face drawn as the item it was, and the slot is spent.
 func TestADispenserThrowsItsEgg(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)
@@ -72,8 +60,6 @@ func TestADispenserThrowsItsEgg(t *testing.T) {
 		srv.Dispense(4, 64, 0, protocol.FaceSouth)
 
 		seen := w.ExpectSpawned(protocol.EntityTypeEgg)
-		// Born 0.7 along the face and a tenth above the line, moving the
-		// way the face points.
 		if seen.X < 4.4 || seen.X > 4.6 || seen.Y < 64.55 || seen.Y > 64.65 || seen.Z < 1.1 || seen.Z > 1.3 {
 			t.Errorf("the %s was born at (%.3f, %.3f, %.3f), want it out of the south face's line", item, seen.X, seen.Y, seen.Z)
 		}
@@ -90,8 +76,6 @@ func TestADispenserThrowsItsEgg(t *testing.T) {
 		t.Fatalf("the three eggs left %d thrown bodies, want three eggs (%v)", len(thrown), thrown)
 	}
 
-	// A projectile's dispense sounds the launch event, never the dispense
-	// click, and none of the eggs dropped.
 	w.DrainRecorded()
 	if !slices.Contains(w.Events, protocol.WorldEventProjectileLaunch) {
 		t.Errorf("the throws played no launch event; events were %v", w.Events)
@@ -104,10 +88,6 @@ func TestADispenserThrowsItsEgg(t *testing.T) {
 	}
 }
 
-// TestADispenserThrowsItsSplashPotion checks the potion throw: the visit
-// births a thrown splash potion out of the face, drawn as the potion it was
-// dispensed from with the brewing's contents riding along — the shatter's
-// own reading — and the slot is spent.
 func TestADispenserThrowsItsSplashPotion(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)
@@ -118,9 +98,6 @@ func TestADispenserThrowsItsSplashPotion(t *testing.T) {
 	srv.Dispense(4, 64, 0, protocol.FaceSouth)
 
 	seen := w.ExpectSpawned(protocol.EntityTypeSplashPotion)
-	// The potion's own dispense config: power 1.375 (the default's 1.1 a
-	// quarter more), uncertainty 3.0. The per-axis spread of ±3.0×0.0172275
-	// leaves the magnitude near 1.375, well clear of the egg's 1.1.
 	speed := math.Sqrt(seen.Vx*seen.Vx + seen.Vy*seen.Vy + seen.Vz*seen.Vz)
 	if speed < 1.28 || speed > 1.47 || seen.Z < 1.1 || seen.Z > 1.3 {
 		t.Errorf("the potion was born at (%.3f, %.3f, %.3f) flying (%.2f, %.2f, %.2f), want it aimed south out of the face at the potion config's power", seen.X, seen.Y, seen.Z, seen.Vx, seen.Vy, seen.Vz)
@@ -146,9 +123,6 @@ func TestADispenserThrowsItsSplashPotion(t *testing.T) {
 	}
 }
 
-// TestADispenserShootsItsTippedArrow checks the tipped arrow's shot: the
-// body goes out as the arrow entity, carrying the poison it was brewed as
-// as its colour metadata.
 func TestADispenserShootsItsTippedArrow(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)
@@ -159,7 +133,6 @@ func TestADispenserShootsItsTippedArrow(t *testing.T) {
 	srv.Dispense(4, 64, 0, protocol.FaceSouth)
 
 	seen := w.ExpectSpawned(protocol.EntityTypeArrow)
-	// The colour of the poison brewing: the effect's own, opaque.
 	poisonID, _ := registry.MobEffectID("minecraft:poison")
 	wantColour := int32(uint32(0xFF000000) | uint32(registry.MobEffectOf(poisonID).Color))
 	data := w.ExpectPlay(protocol.IDPlayEntityMetadata)
@@ -188,14 +161,10 @@ func TestADispenserShootsItsTippedArrow(t *testing.T) {
 	}
 }
 
-// TestADispenserShearsASheep checks the shear at a body: the wool comes off
-// the sheep in the target cell as item entities, the shears wear one and
-// stay, and the visit plays the dispense click of a success.
 func TestADispenserShearsASheep(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)
 
-	// A sheep standing in the cell the face opens onto.
 	srv.SpawnMob("minecraft:sheep", 4.5, 64, 1.5)
 	if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, "minecraft:shears", 1)) {
 		t.Fatal("the dispenser has no block entity to fill")
@@ -225,10 +194,6 @@ func TestADispenserShearsASheep(t *testing.T) {
 	}
 }
 
-// TestADispenserLightsAFireWithItsFlintAndSteel checks the flint and
-// steel's dispense into air it survives in: the fire stands in the target
-// cell, wearing the flint and steel one but keeping it, behind the success
-// click of a behaviour vanilla never marks failed.
 func TestADispenserLightsAFireWithItsFlintAndSteel(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)
@@ -253,10 +218,6 @@ func TestADispenserLightsAFireWithItsFlintAndSteel(t *testing.T) {
 	}
 }
 
-// TestADispenserPrimesTNTWithItsFlintAndSteel checks the flint and steel's
-// dispense at a TNT block: the target becomes a primed body with the
-// default burn, the block gone from its place, and the flint and steel
-// worn but kept.
 func TestADispenserPrimesTNTWithItsFlintAndSteel(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)
@@ -285,11 +246,6 @@ func TestADispenserPrimesTNTWithItsFlintAndSteel(t *testing.T) {
 	}
 }
 
-// TestADispenserLightsItsNetherPortalsFrameWithFlintAndSteel checks the
-// flint and steel's dispense in the nether: the face opening into the cell
-// a complete obsidian frame stands behind lights the portal in place of a
-// fire, wearing the flint and steel — the one branch of the behaviour the
-// overworld's ground cannot stand for.
 func TestADispenserLightsItsNetherPortalsFrameWithFlintAndSteel(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -302,10 +258,6 @@ func TestADispenserLightsItsNetherPortalsFrameWithFlintAndSteel(t *testing.T) {
 	if !srv.PlaceContainerInDimension(world.NetherName, 8, 40, 8, "minecraft:dispenser") {
 		t.Fatal("the nether did not take the dispenser")
 	}
-	// A closed frame around the interior south of the dispenser, running
-	// along X: the (8..9, 40..42, 9) cells, the floor and ceiling above and
-	// below them, the pillars on both sides. The interior starts air, which
-	// SetBlock cannot say by its own return.
 	for _, cell := range [][3]int32{
 		{8, 39, 9}, {9, 39, 9}, {8, 43, 9}, {9, 43, 9},
 		{7, 40, 9}, {7, 41, 9}, {7, 42, 9},
@@ -348,15 +300,6 @@ func TestADispenserLightsItsNetherPortalsFrameWithFlintAndSteel(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestADispenserWashesOutTheBlockItFaces checks that a filled bucket
-// dispensed at a non-solid block empties: the pour's canBeReplaced(Fluid)
-// takes every non-solid block as well as the replaceable tag's, so a poppy
-// and a torch - neither replaceable - are washed out where the placement
-// rule would leave them, and the block's loot is dropped.
-// Lava has no LiquidBlockContainer answer, so the rail it faces is
-// washed out where the water case would waterlog it.
-// vanilla: DispenserBlock's bucket behavior, BucketItem.emptyContents,
-// BlockBehaviour.canBeReplaced(BlockState, Fluid)
 func TestADispenserWashesOutTheBlockItFaces(t *testing.T) {
 	t.Parallel()
 
@@ -395,8 +338,6 @@ func TestADispenserWashesOutTheBlockItFaces(t *testing.T) {
 	}
 }
 
-// bottleDispense dispenses one glass bottle south into the cell (4, 64, 1)
-// as set up by place, and returns what the dispenser holds after.
 func bottleDispense(t *testing.T, place func(srv *server.Server)) (*server.Server, *servertest.WindowedClient, []protocol.ItemStack) {
 	t.Helper()
 	srv, w := servertest.Dispensing(t)
@@ -445,10 +386,6 @@ func TestADispenserFillsABottleFromWater(t *testing.T) {
 	}
 }
 
-// TestADispenserStandsItsSpawnEggsMob checks a spawn egg fired from a
-// dispenser: the mob stands in the cell the face opens onto, dropped onto
-// what the cell holds, the egg is spent and nothing is dropped.
-// vanilla: SpawnEggItemBehavior.execute
 func TestADispenserStandsItsSpawnEggsMob(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -496,10 +433,6 @@ func TestADispenserStandsItsSpawnEggsMob(t *testing.T) {
 	}
 }
 
-// TestADispenserFloatsItsBoat checks that a boat goes onto the water in front
-// of the dispenser, or onto the air above water, and drops as an item
-// anywhere else.
-// vanilla: BoatDispenseItemBehavior.execute
 func TestADispenserFloatsItsBoat(t *testing.T) {
 	t.Parallel()
 	water := func(t *testing.T) uint16 {
@@ -575,7 +508,6 @@ func TestADispenserPlacesItsMinecart(t *testing.T) {
 			step := protocol.FaceOffset[tc.face]
 			tx, ty, tz := int32(4)+step[0], int32(64)+step[1], step[2]
 			srv.SetBlock(tx, ty, tz, servertest.MustState(t, "minecraft:air", nil))
-			// The flat fixture has ground directly below the target.
 			if tc.below {
 				srv.SetBlock(tx, ty-1, tz, servertest.MustState(t, "minecraft:stone", nil))
 			}

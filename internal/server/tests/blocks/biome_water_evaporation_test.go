@@ -15,7 +15,6 @@ import (
 )
 
 func TestBiomeWaterEvaporation(t *testing.T) {
-	// Pack biome tables are process-wide.
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
 		registry.ApplyPackBiomeClimates(nil)
@@ -75,7 +74,6 @@ func TestBiomeWaterEvaporation(t *testing.T) {
 	ice := registry.BlockIce.DefaultState()
 
 	for i, tc := range cases {
-		// In both directions the clicked face and the receiving cell have different biomes.
 		c.Run(t, "bucket/"+tc.biome, func(t *testing.T) {
 			z := int32(2 + 4*i)
 			defer srv.SetBlock(tc.x, 64, z, registry.BlockAir.DefaultState())

@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Book cloning in the player's 2x2: a written book beside book and quills
-// copies one generation up per book and quill, and stays in its cell.
-// vanilla: BookCloningRecipe
-
 func writtenBookAt(t *testing.T, generation int32) protocol.ItemStack {
 	t.Helper()
 	book := servertest.ItemStack(t, "minecraft:written_book", 1)

@@ -11,17 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The shelf's powered state: POWERED follows the neighbour signal, a rise
-// sounding activate and a fall sounding deactivate; the placement reads the
-// power at the cell. A rise links the powered shelves beside it into a side
-// chain at most three long — part left, center or right naming the chain end
-// the shelf is — and a fall or a removal unlinks. A click on the front swaps
-// a whole held stack with one cell, or, when powered, the chain's cells with
-// the hotbar.
-// vanilla: ShelfBlock.neighborChanged, ShelfBlock.getStateForPlacement
-
-// expectShelfSound fails unless the shelf's given sound plays to the client
-// at the block, in the block category at volume and pitch one.
 func expectShelfSound(t *testing.T, c *servertest.Client, sound string, x, y, z int32) {
 	t.Helper()
 	soundID, ok := registry.SoundEventID(sound)
@@ -46,11 +35,6 @@ func expectShelfSound(t *testing.T, c *servertest.Client, sound string, x, y, z 
 	}
 }
 
-// TestAShelfPowersUpWhenARedstoneBlockLandsBesideIt is the rising edge: the
-// block set beside an unpowered shelf turns it powered with the activate
-// sound. The /setblock that stood the shelf wrote the state it was given;
-// the arriving redstone block is the neighbour visit that reads the power.
-// vanilla: ShelfBlock.neighborChanged
 func TestAShelfPowersUpWhenARedstoneBlockLandsBesideIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -65,11 +49,6 @@ func TestAShelfPowersUpWhenARedstoneBlockLandsBesideIt(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 5, 64, 4, "minecraft:oak_shelf", map[string]string{"powered": "true"})
 }
 
-// TestAShelfDropsItsSideChainWhenTheSignalGoes is the falling edge: a
-// powered shelf whose side chain a command had left linked drops the link
-// with its power when the signal goes, with the deactivate sound — and an
-// arriving signal that matches POWERED writes and sounds nothing.
-// vanilla: ShelfBlock.neighborChanged
 func TestAShelfDropsItsSideChainWhenTheSignalGoes(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -87,13 +66,6 @@ func TestAShelfDropsItsSideChainWhenTheSignalGoes(t *testing.T) {
 		map[string]string{"powered": "false", "side_chain": "unconnected"})
 }
 
-// TestAShelfSwapsAWholeHeldStackWithOneCellInSurvival is the unpowered
-// feature: a right-click on one cell of the front puts the whole held stack
-// into that cell and empties the hand, a second click swaps the hand's stack
-// with the cell's, a click with an empty hand takes the cell's stack whole,
-// and a click on an empty cell with an empty hand passes, sounding and
-// moving nothing. Each moving click plays its sound at the block.
-// vanilla: ShelfBlock.swapSingleItem
 func TestAShelfSwapsAWholeHeldStackWithOneCellInSurvival(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Testificate", servertest.OpsListing(t, "Testificate"))
@@ -103,9 +75,6 @@ func TestAShelfSwapsAWholeHeldStackWithOneCellInSurvival(t *testing.T) {
 	srv.GiveSlot("Testificate", player.HotbarSlot, apples)
 	c.Settle()
 
-	// The shelf faces north, so the front is its north face; the cursor at
-	// the middle of it names the middle cell, slot 1 of the vanilla 3x1 hit
-	// grid.
 	click := func() []servertest.PlaySoundEffect {
 		return useOnBookshelfFace(t, c, protocol.HandMain, 3, 64, 0, protocol.FaceNorth, 0.5, 0.5, 0.5)
 	}
@@ -152,12 +121,6 @@ func TestAShelfSwapsAWholeHeldStackWithOneCellInSurvival(t *testing.T) {
 	}
 }
 
-// TestAShelfSwapsItsCellsIntoTheFarHotbarWhenPowered is the powered feature:
-// a shelf powered on its own is a side chain of one, so its three cells swap
-// with the far end of the hotbar, vanilla slots 6 through 8, playing the
-// multi swap once at the clicked shelf and leaving the selected slot out of
-// it.
-// vanilla: ShelfBlock.swapHotbar
 func TestAShelfSwapsItsCellsIntoTheFarHotbarWhenPowered(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -203,12 +166,6 @@ func TestAShelfSwapsItsCellsIntoTheFarHotbarWhenPowered(t *testing.T) {
 	}
 }
 
-// TestAShelfSideChainLinksItsPoweredNeighbours is the linking: three shelves
-// facing north in a row power up one after another, each rise joining the
-// powered ones into a side chain — the easternmost shelf the chain's left
-// end, the westernmost the right end, a shelf between them the centre. A
-// shelf powered alone stays unconnected.
-// vanilla: ShelfBlock.updateSelfAndNeighborsOnPoweringUp
 func TestAShelfSideChainLinksItsPoweredNeighbours(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -235,10 +192,6 @@ func TestAShelfSideChainLinksItsPoweredNeighbours(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 3, 64, 4, "minecraft:oak_shelf", map[string]string{"side_chain": "right"})
 }
 
-// TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow: the shelf's POWERED write
-// is flags 3, so the piston under it rechecks its quasi power (a redstone
-// block beside the shelf) on both edges.
-// vanilla: ShelfBlock.neighborChanged (setBlockAndUpdate)
 func TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -249,7 +202,6 @@ func TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow(t *testing.T) {
 	servertest.Setblock(t, c, 5, 64, 5, "piston[facing=east]")
 	servertest.Setblock(t, c, 5, 65, 5, "oak_shelf[facing=north]")
 
-	// One tick processes the move and two more land the moving block.
 	const moveAndLand = 3
 	servertest.Setblock(t, c, 6, 65, 5, "redstone_block")
 	servertest.UntilTicks(t, srv, moveAndLand, "the piston head landing", func() bool {
@@ -266,7 +218,6 @@ func TestAShelfPowerEdgesWakeAQuasiPoweredPistonBelow(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 5, 65, 5, "minecraft:oak_shelf", map[string]string{"powered": "false"})
 }
 
-// vanilla: SideChainPartBlock.setPart, PistonBaseBlock.getNeighborSignal
 func TestAShelfChainChangeWakesAQuasiPoweredPistonBelow(t *testing.T) {
 	t.Parallel()
 	const shelf = "oak_shelf[facing=north"
@@ -298,8 +249,6 @@ func TestAShelfChainChangeWakesAQuasiPoweredPistonBelow(t *testing.T) {
 			if step.neighborPower {
 				servertest.Setblock(t, c, 6, 65, 4, "redstone_block strict")
 			}
-			// Give the piston quasi power without waking it. Only a change to
-			// the shelf directly above it should wake it in this setup.
 			servertest.Setblock(t, c, 5, 66, 5, "redstone_block strict")
 			const moveAndLand = 3
 			servertest.RunTicks(t, srv, moveAndLand)

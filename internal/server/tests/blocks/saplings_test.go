@@ -8,23 +8,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The saplings, black-box: the random tick the vanilla SaplingBlock runs on
-// its own clock, which carries the stage-0 sapling to stage 1 and then grows
-// the tree the bone meal's own roll grows. The dice are pinned and the tick
-// rule turned up the way the farm tests pin and turn them up, so a pass
-// count the test can afford is a verdict the dice cannot flip.
-
-// saplingSeed is the seed the sapling test pins the dice with.
 const saplingSeed = int64(21)
 
-// saplingTickSpeed is the random tick rule the sapling test runs at, against
-// the default three, so the passes below are tens of hits on the one cell the
-// test watches.
 const saplingTickSpeed = 50
 
-// TestSaplingGrowsOnRandomTicks checks the sapling's own random tick: an oak
-// sapling on dirt in the open sky, under a turned-up random tick rule, is
-// carried through the stage it stands at and grown into a tree.
 func TestSaplingGrowsOnRandomTicks(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -47,8 +34,6 @@ func TestSaplingGrowsOnRandomTicks(t *testing.T) {
 	t.Errorf("the sapling stands as %s %s after 20000 random ticks, want the oak grown", name, props)
 }
 
-// TestMangrovePropaguleGrowsOnRandomTicks checks the standing branch: a
-// standing propagule advances through stage 1 and grows its configured tree.
 func TestMangrovePropaguleGrowsOnRandomTicks(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -94,8 +79,6 @@ func TestConfiguredSaplingsGrowOnRandomTicks(t *testing.T) {
 			srv.StopTick()
 			servertest.SeedPhysics(t, srv, saplingSeed)
 			srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), saplingTickSpeed)
-			// Mangrove roots need ground around the trunk; keep the whole plot
-			// in the join fixture's loaded chunks, above its terrain.
 			for x := int32(1); x <= 15; x++ {
 				for z := int32(1); z <= 15; z++ {
 					srv.SetBlock(x, 99, z, registry.BlockDirt.DefaultState())

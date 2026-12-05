@@ -1,9 +1,3 @@
-// The rails, black-box: the shape each rail takes when it lands — the
-// straight line, the curve or the slope the rails around it dictate — the
-// axis its placement first writes when nothing is around, the re-link that
-// turns the rails beside it, and the re-derivation a neighbouring change
-// sets off; and the powered and activator rail taking redstone and passing
-// it along their own lines. Minecarts are another issue's.
 package blocks
 
 import (
@@ -16,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// railPlayer joins a builder into the flat world holding n of the named
-// rail in its hotbar, standing in reach of the floor east and south of
-// spawn.
 func railPlayer(t *testing.T, srv *server.Server, c *servertest.Client, rail string, n int32) {
 	t.Helper()
 	c.MoveTo(0.5, 64, 3.5, 0, 60)
@@ -26,11 +17,6 @@ func railPlayer(t *testing.T, srv *server.Server, c *servertest.Client, rail str
 	srv.GiveSlot("Builder", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, rail), Count: n})
 }
 
-// TestPlacingARailBesideARailLinesUpWithIt puts each of the four rails down
-// beside one of its own kind and checks the pair line up east-west: the
-// shape derivation reads the rails around it whatever the kind, and the
-// rail already standing re-links to the newcomer. The player faces south,
-// so the north-south placement state is the one the pair has to beat.
 func TestPlacingARailBesideARailLinesUpWithIt(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -46,8 +32,6 @@ func TestPlacingARailBesideARailLinesUpWithIt(t *testing.T) {
 			t.Parallel()
 			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder")
 			railPlayer(t, srv, c, tc.rail, 2)
-			// A rail of the kind standing one east, carrying the shape it
-			// has when nothing around it had a say.
 			if !srv.SetBlock(3, 64, 3, servertest.MustState(t, tc.rail, nil)) {
 				t.Fatal("the standing rail's chunk is not loaded")
 			}
@@ -60,20 +44,10 @@ func TestPlacingARailBesideARailLinesUpWithIt(t *testing.T) {
 	}
 }
 
-// TestBreakingASignalSourceBesideARailJunctionReshapesIt checks the
-// neighbour change: a redstone block broken beside a rail holding three
-// other rails makes that rail re-derive its shape from the three that are
-// left, turning its north-south into the north-east curve and re-linking
-// the rail it turned toward. Rails do not re-derive when the neighbour
-// that went was no signal source — vanilla's plain rail keeps its shape
-// through a lost rail — so it takes the broken signal source to prove the
-// path.
 func TestBreakingASignalSourceBesideARailJunctionReshapesIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder")
 	railPlayer(t, srv, c, "minecraft:rail", 1)
-	// A three-way junction: rails north, east and south, a redstone block
-	// west. Seeded directly, so no shape has been derived anywhere yet.
 	for _, pos := range [][3]int32{{2, 64, 2}, {2, 64, 3}, {2, 64, 4}, {3, 64, 3}} {
 		if !srv.SetBlock(pos[0], pos[1], pos[2], servertest.MustState(t, "minecraft:rail", nil)) {
 			t.Fatalf("the rail at (%d, %d, %d) did not stand", pos[0], pos[1], pos[2])
@@ -88,21 +62,12 @@ func TestBreakingASignalSourceBesideARailJunctionReshapesIt(t *testing.T) {
 	c.BreakBlock(1, 64, 3)
 	c.ExpectBlockAck()
 
-	// The junction rail re-derives from the rails north, south and east of
-	// it — no signal answers now, and the no-signal curve order ends on its
-	// last match, south-east — and the rail at its east is pulled into the
-	// line.
 	servertest.ExpectBlockNamed(t, srv, 2, 64, 3, "minecraft:rail",
 		map[string]string{"shape": "south_east"})
 	servertest.ExpectBlockNamed(t, srv, 3, 64, 3, "minecraft:rail",
 		map[string]string{"shape": "east_west"})
 }
 
-// TestLeverPowersNinePoweredRailsOfTen lays a line of ten bare powered
-// rails beside a floor lever: the bare placements connect east-west on the
-// way in, and the pulled lever lights its own rail plus exactly eight more —
-// the ninth along is past the walk's limit of eight. The lever off takes
-// the whole lit line back down.
 func TestLeverPowersNinePoweredRailsOfTen(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -119,8 +84,6 @@ func TestLeverPowersNinePoweredRailsOfTen(t *testing.T) {
 	lit, _ := registry.FindState("minecraft:powered_rail", map[string]string{"shape": "east_west", "powered": "true"})
 	unpowered, _ := registry.FindState("minecraft:powered_rail", map[string]string{"shape": "east_west", "powered": "false"})
 	c.UseBlock(1, 64, 0)
-	// The ninth lit rail is the last of the one wake, so waiting on it covers
-	// the whole line.
 	servertest.WaitForTicks(t, srv, 60, func() bool {
 		return srv.BlockAt(10, 64, 0) == lit
 	}, "the line's eighth rail past the lever's never lit")
@@ -141,11 +104,6 @@ func TestLeverPowersNinePoweredRailsOfTen(t *testing.T) {
 	}
 }
 
-// TestActivatorRailsPowerTheirOwnLinesOnly gives the activator rail the
-// same lever line the powered rail takes — its own nine of ten — and checks
-// the seam: the powered family passes its power along rails of its own kind,
-// so activators beyond a lit powered rail stay dark as its own lit rails
-// stay past a lit activator.
 func TestActivatorRailsPowerTheirOwnLinesOnly(t *testing.T) {
 	t.Parallel()
 	t.Run("activator line", func(t *testing.T) {
@@ -184,11 +142,6 @@ func TestActivatorRailsPowerTheirOwnLinesOnly(t *testing.T) {
 	})
 }
 
-// TestAPoweredRailSlopeCarriesPowerToBothEnds feeds the flat low rail of a
-// powered slope from the side and checks the slope and the raised high rail
-// light, once for a south slope and once for a north one: the slope's own
-// walk reaches the fed rail from the shape's fixed direction.
-// vanilla: PoweredRailBlock.findPoweredRailSignal.
 func TestAPoweredRailSlopeCarriesPowerToBothEnds(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -237,8 +190,6 @@ func TestAPoweredRailSlopeCarriesPowerToBothEnds(t *testing.T) {
 	}
 }
 
-// TestAnActivatorRailGoesWithItsSupport checks the activator rail's survival:
-// it stands on a rigid block and pops when that support goes.
 func TestAnActivatorRailGoesWithItsSupport(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

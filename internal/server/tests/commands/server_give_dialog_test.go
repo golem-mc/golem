@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: Dialog.CODEC, NoticeDialog.MAP_CODEC, CommonDialogData.MAP_CODEC
 func TestGiveRefusesMalformedDialogClicks(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

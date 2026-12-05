@@ -16,10 +16,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// myTest is the data the screen sends for minecraft:my_test, a 2x1x2 box.
 var myTest = servertest.TestInstanceData{Test: "minecraft:my_test", Size: [3]int32{2, 1, 2}, IgnoreEntities: true}
 
-// awaitSystemText reads up to the next System Chat and checks it is want.
 func awaitSystemText(t *testing.T, c *servertest.Client, want protocol.Text) {
 	t.Helper()
 	var b protocol.Buffer
@@ -31,17 +29,11 @@ func awaitSystemText(t *testing.T, c *servertest.Client, want protocol.Text) {
 	}
 }
 
-// TestTheTestInstanceBlockScreenSetsAndSaves: the screen's packets carry the
-// block's data; Init is answered and keeps the player connected, Set stores
-// the data, and Save writes the box above the block as the test's template,
-// leaving air out.
-// vanilla: ServerGamePacketListenerImpl.handleTestInstanceBlockAction, TestInstanceBlockEntity.saveTest
 func TestTheTestInstanceBlockScreenSetsAndSaves(t *testing.T) {
 	t.Parallel()
 	srv, c, dir := structureScene(t)
 	servertest.HoldTicks(t, srv)
 	servertest.Setblock(t, c, 10, 64, 10, "minecraft:test_instance_block")
-	// Flush the placement update before waiting for the Set update.
 	servertest.RunTicks(t, srv, 1)
 	c.Settle()
 
@@ -63,7 +55,6 @@ func TestTheTestInstanceBlockScreenSetsAndSaves(t *testing.T) {
 		t.Errorf("data = %v, want %v", data, want)
 	}
 
-	// The box starts one up and one south of the block.
 	stone := servertest.MustState(t, "minecraft:stone", nil)
 	air := servertest.MustState(t, "minecraft:air", nil)
 	gold := servertest.MustState(t, "minecraft:gold_block", nil)
@@ -89,9 +80,6 @@ func TestTheTestInstanceBlockScreenSetsAndSaves(t *testing.T) {
 	}
 }
 
-// TestATestInstancePacketNeedsACreativeOperator: a survival player who is no
-// operator stays connected and changes nothing.
-// vanilla: Player.canUseGameMasterBlocks
 func TestATestInstancePacketNeedsACreativeOperator(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -115,7 +103,6 @@ func TestATestInstancePacketNeedsACreativeOperator(t *testing.T) {
 	}
 }
 
-// testInstanceStatus is a Test Instance Block Status payload.
 func testInstanceStatus(status protocol.Text, size *[3]int32) []byte {
 	var b protocol.Buffer
 	b.PutText(status)
@@ -128,16 +115,11 @@ func testInstanceStatus(status protocol.Text, size *[3]int32) []byte {
 	return b.Bytes()
 }
 
-// describeRow is one row of a test's description.
 func describeRow(key string, value protocol.Text, extra ...protocol.Text) protocol.Text {
 	value.Color = "blue"
 	return protocol.Text{Translate: key, With: []protocol.Text{value}, Extra: append([]protocol.Text{{Text: "\n"}}, extra...)}
 }
 
-// testPackScene joins an operator to a world whose data pack registers
-// pk:house (a block-based test of pk:house_shape with padding 1) and the
-// extra files, with a test instance block at 10,64,10. The caller resets
-// the process-wide pack registry table.
 func testPackScene(t *testing.T, files map[string]string) (*server.Server, *servertest.Client, *config.Config) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -162,14 +144,6 @@ func testPackScene(t *testing.T, files map[string]string) (*server.Server, *serv
 	return srv, c, cfg
 }
 
-// TestARegisteredTestInstanceIsDescribedSavedAndReset: a data pack's
-// block-based test is described on Init and Query, Query adds its template's
-// size once saved, Save writes the structure the test names at the padded
-// corner, and Reset clears the padded box and places the structure again.
-// The core pack's always_pass is described as a function test. Not parallel:
-// the pack registry table is process-wide.
-// vanilla: ServerGamePacketListenerImpl.handleTestInstanceBlockAction, GameTestInstance.describe,
-// TestInstanceBlockEntity.saveTest, TestInstanceBlockEntity.resetTest
 func TestARegisteredTestInstanceIsDescribedSavedAndReset(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	srv, c, cfg := testPackScene(t, map[string]string{
@@ -200,11 +174,9 @@ func TestARegisteredTestInstanceIsDescribedSavedAndReset(t *testing.T) {
 			describeRow("test_instance.description.structure", protocol.Text{Text: "minecraft:empty"},
 				describeRow("test_instance.description.batch", protocol.Text{Text: "minecraft:default"}),
 				describeRow("test_instance.description.dimension", protocol.Text{Text: "minecraft:overworld"}))), nil))
-	// TestData.CODEC refuses a negative setup_ticks, so the entry is no test.
 	expectStatus(servertest.TestInstanceInit, servertest.TestInstanceData{Test: "pk:bad"},
 		testInstanceStatus(protocol.Text{Translate: "test_instance.description.no_test", Color: "red"}, nil))
 
-	// With padding 1 the structure starts at 11,66,12, a 2x1x2 box.
 	stone := servertest.MustState(t, "minecraft:stone", nil)
 	air := servertest.MustState(t, "minecraft:air", nil)
 	for _, p := range [][3]int32{{11, 66, 12}, {12, 66, 12}, {11, 66, 13}, {12, 66, 13}} {
@@ -218,7 +190,6 @@ func TestARegisteredTestInstanceIsDescribedSavedAndReset(t *testing.T) {
 	}
 	expectStatus(servertest.TestInstanceQuery, house, testInstanceStatus(described, &[3]int32{2, 1, 2}))
 
-	// The padded box spans 10..13, 65..67, 11..14.
 	gold := servertest.MustState(t, "minecraft:gold_block", nil)
 	for _, p := range [][3]int32{{11, 66, 12}, {12, 66, 13}, {10, 65, 11}, {13, 67, 14}} {
 		srv.SetBlock(p[0], p[1], p[2], gold)
@@ -233,9 +204,6 @@ func TestARegisteredTestInstanceIsDescribedSavedAndReset(t *testing.T) {
 	}
 	servertest.ExpectBlockNamed(t, srv, 10, 64, 10, "minecraft:test_instance_block", nil)
 
-	// clockwise_90 starts the template at the north-east cell, so the stone
-	// at its origin lands at 12,66,12 and the opposite corner stays air.
-	// vanilla: TestInstanceBlockEntity.getStartCorner
 	c.TestInstanceBlockAction(10, 64, 10, servertest.TestInstanceReset, servertest.TestInstanceData{Test: "pk:house_turned", Size: house.Size})
 	awaitSystemText(t, c, protocol.Text{Translate: "test_instance_block.reset_success", Color: "green",
 		With: []protocol.Text{{Text: "pk:house_turned"}}})
@@ -246,18 +214,12 @@ func TestARegisteredTestInstanceIsDescribedSavedAndReset(t *testing.T) {
 	}
 }
 
-// testInstanceDataAt reads the block's stored data.
 func testInstanceDataAt(srv *server.Server, x, y, z int32) nbt.Compound {
 	tag, _ := srv.BlockEntityTagAt(x, y, z)
 	data, _ := nbt.Get[nbt.Compound](tag, "data")
 	return data
 }
 
-// TestRunningAlwaysPassFinishesTheTest: Run on always_pass says the test is
-// starting, walls the structure in barriers, and the runner ends the test a
-// few ticks later: the block's status is finished with no error, the
-// barriers are gone and every player is told it passed.
-// vanilla: TestInstanceBlockEntity.runTest, GameTestInfo.tick, ReportGameListener.testPassed
 func TestRunningAlwaysPassFinishesTheTest(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := structureScene(t)
@@ -269,8 +231,6 @@ func TestRunningAlwaysPassFinishesTheTest(t *testing.T) {
 		servertest.TestInstanceData{Test: "minecraft:always_pass", Size: [3]int32{1, 1, 1}})
 	awaitSystemText(t, c, protocol.Text{Translate: "test_instance_block.starting", With: []protocol.Text{{Text: "minecraft:always_pass"}}})
 	c.Settle()
-	// The empty 1x1x1 structure sits at 10,65,11; its shell's floor is y=64
-	// and its ceiling y=66.
 	servertest.ExpectBlockNamed(t, srv, 9, 65, 11, "minecraft:barrier", nil)
 	servertest.ExpectBlockNamed(t, srv, 10, 66, 11, "minecraft:barrier", nil)
 	servertest.ExpectBlockNamed(t, srv, 10, 64, 10, "minecraft:test_instance_block", nil)
@@ -278,7 +238,6 @@ func TestRunningAlwaysPassFinishesTheTest(t *testing.T) {
 		t.Fatalf("status before the setup ticks = %v, want cleared", got)
 	}
 
-	// Setup ticks 1 and a tick delay of 1 start the test on the third tick.
 	servertest.RunTicks(t, srv, 2)
 	if got := testInstanceDataAt(srv, 10, 64, 10)["status"]; got != nbt.String("cleared") {
 		t.Errorf("status after 2 ticks = %v, want cleared", got)
@@ -307,13 +266,6 @@ func TestRunningAlwaysPassFinishesTheTest(t *testing.T) {
 	}
 }
 
-// TestATestEnvironmentIsSetUpAndTornDown: running a function test whose
-// environment combines a game_rules entry, inline setup and teardown
-// functions, a difficulty, a clock time and a weather sets the rules, runs the
-// setup function and sets the difficulty, time and weather before the setup
-// ticks, and restores all of them, in reverse, once the test has finished. Not parallel: the pack registry table
-// is process-wide.
-// vanilla: GameTestRunner.runBatch, TestEnvironmentDefinition.AllOf, SetGameRules, Functions, SetDifficulty, ClockTime, Weather
 func TestATestEnvironmentIsSetUpAndTornDown(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	srv, c, _ := testPackScene(t, map[string]string{
@@ -369,7 +321,6 @@ func TestATestEnvironmentIsSetUpAndTornDown(t *testing.T) {
 		t.Errorf("during the test raining = %v, thundering = %v, want both", srv.Raining(), srv.Thundering())
 	}
 
-	// Setup ticks 5 and a tick delay of 1 finish always_pass on the seventh tick.
 	servertest.RunTicks(t, srv, 5)
 	if got := testInstanceDataAt(srv, 10, 64, 10)["status"]; got != nbt.String("finished") {
 		t.Fatalf("status after 7 ticks = %v, want finished", got)
@@ -392,23 +343,12 @@ func TestATestEnvironmentIsSetUpAndTornDown(t *testing.T) {
 	}
 }
 
-// TestRunningABlockBasedTestFollowsItsTestBlocks: Run on a block-based test
-// powers the structure's start block on the starting tick; an accept block
-// beside it triggers and the test passes at once, and a fail block beside it
-// fails the test with its message, read again on the tick that ends it, as
-// the failure leaves the block triggered. Not
-// parallel: the pack registry table is process-wide.
-// vanilla: BlockBasedTestInstance.run, TestBlock.neighborChanged, TestBlock.ownSignal, TestBlockEntity.trigger
 func TestRunningABlockBasedTestFollowsItsTestBlocks(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	srv, c, _ := testPackScene(t, map[string]string{})
 	house := servertest.TestInstanceData{Test: "pk:house", Size: [3]int32{2, 1, 2}}
 	const modeStart, modeFail, modeAccept = 0, 2, 3
 
-	// The structure (11..12, 66, 12..13) holds a start block at 11,66,12,
-	// the block under test beside it at 12,66,12 and, unless that is one,
-	// an accept block out of the start block's reach at 12,66,13: a test
-	// with no accept block fails.
 	build := func(mode int32, message string) {
 		t.Helper()
 		air := servertest.MustState(t, "minecraft:air", nil)
@@ -436,7 +376,6 @@ func TestRunningABlockBasedTestFollowsItsTestBlocks(t *testing.T) {
 
 	build(modeAccept, "")
 	run()
-	// No setup ticks and a tick delay of 1 start the test on the second tick.
 	servertest.RunTicks(t, srv, 2)
 	data := testInstanceDataAt(srv, 10, 64, 10)
 	if data["status"] != nbt.String("finished") || data["error_message"] != nil {

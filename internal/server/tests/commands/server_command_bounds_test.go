@@ -7,12 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// TestSetblockRefusesAPositionOutsideTheWorld checks a /setblock position
-// outside the world, past its thirty million blocks or above it: refused
-// before anything is read or written, as unloaded where its chunk is not
-// loaded, the edge of the int32 range among them, and as out of the world
-// where it is. The command after them still runs.
-// vanilla: BlockPosArgument.getLoadedBlockPos
 func TestSetblockRefusesAPositionOutsideTheWorld(t *testing.T) {
 	t.Parallel()
 	srv, c := setblockActor(t)
@@ -34,8 +28,6 @@ func TestSetblockRefusesAPositionOutsideTheWorld(t *testing.T) {
 	c.ChatCommand("setblock 0 400 0 stone")
 	servertest.AwaitCommandFailure(t, c, "argument.pos.outofworld")
 
-	// A loaded chunk past the horizontal limit is out of the world, not
-	// merely unloaded; /fill's corners are held to the same check.
 	release := srv.HoldChunk(30000000, 0)
 	defer release()
 	c.ChatCommand("setblock 30000000 64 0 stone")

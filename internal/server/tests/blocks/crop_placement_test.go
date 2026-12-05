@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestSeedsOnACropAreRefusedButSeedsOnFarmlandPlace checks the placement
-// survival rule for the crops: wheat seeds used on the top face of a wheat
-// crop stand where no crop can survive, so the placement is refused — the
-// stack stays unspent and the client is told the clicked and target cells —
-// while the same seeds on the farmland beside it take, spending one.
 func TestSeedsOnACropAreRefusedButSeedsOnFarmlandPlace(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -27,7 +22,6 @@ func TestSeedsOnACropAreRefusedButSeedsOnFarmlandPlace(t *testing.T) {
 	seeds, _ := registry.ItemID("minecraft:wheat_seeds")
 	srv.GiveSlot("Camper", player.HotbarSlot, protocol.ItemStack{ItemID: seeds, Count: 5})
 
-	// The seeds on the crop: refused.
 	c.PlaceBlock(1, 64, 0, protocol.FaceTop)
 	c.SettleKeeping()
 	srv.FlushBlockAcks()
@@ -45,7 +39,6 @@ func TestSeedsOnACropAreRefusedButSeedsOnFarmlandPlace(t *testing.T) {
 		t.Errorf("held seeds after the refusal = %d of 5, want all 5 (unspent)", got.Count)
 	}
 
-	// The seeds on the farmland: placed.
 	c.PlaceBlock(2, 63, 0, protocol.FaceTop)
 	c.SettleKeeping()
 	srv.FlushBlockAcks()
@@ -62,19 +55,12 @@ func TestSeedsOnACropAreRefusedButSeedsOnFarmlandPlace(t *testing.T) {
 	}
 }
 
-// TestCaneAndCactusPlacementsUseTheirSurvivalRules checks the other plants
-// with a survival rule: sugar cane and cactus used on ground that cannot hold
-// them place nothing and keep the stack, and the same items on ground their
-// own rules accept — cane on sand with water beside its ground, cactus on
-// sand alone — take.
 func TestCaneAndCactusPlacementsUseTheirSurvivalRules(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
 
 	srv.StopTick()
 
-	// The flat world's ground at y=63 is stone, which holds neither cane
-	// nor cactus: (1, 63, 0) and (3, 63, 0) stand on it unchanged.
 	servertest.SetFarmBlock(t, c, srv, 2, 63, 0, "minecraft:sand", nil)
 	servertest.SetFarmBlock(t, c, srv, 2, 63, 1, "minecraft:water", nil)
 	servertest.SetFarmBlock(t, c, srv, 4, 63, 0, "minecraft:sand", nil)
@@ -82,7 +68,6 @@ func TestCaneAndCactusPlacementsUseTheirSurvivalRules(t *testing.T) {
 	cane, _ := registry.ItemID("minecraft:sugar_cane")
 	srv.GiveSlot("Camper", player.HotbarSlot, protocol.ItemStack{ItemID: cane, Count: 3})
 
-	// Cane on stone with no water beside the ground: refused.
 	c.PlaceBlock(1, 63, 0, protocol.FaceTop)
 	c.SettleKeeping()
 	srv.FlushBlockAcks()
@@ -96,7 +81,6 @@ func TestCaneAndCactusPlacementsUseTheirSurvivalRules(t *testing.T) {
 		t.Errorf("held cane after the refusal = %d of 3, want all 3 (unspent)", got.Count)
 	}
 
-	// Cane on sand with water beside the ground: placed.
 	c.PlaceBlock(2, 63, 0, protocol.FaceTop)
 	c.SettleKeeping()
 	srv.FlushBlockAcks()
@@ -115,7 +99,6 @@ func TestCaneAndCactusPlacementsUseTheirSurvivalRules(t *testing.T) {
 	cactus, _ := registry.ItemID("minecraft:cactus")
 	srv.GiveSlot("Camper", player.HotbarSlot, protocol.ItemStack{ItemID: cactus, Count: 3})
 
-	// Cactus on stone: refused.
 	c.PlaceBlock(3, 63, 0, protocol.FaceTop)
 	c.SettleKeeping()
 	srv.FlushBlockAcks()
@@ -129,7 +112,6 @@ func TestCaneAndCactusPlacementsUseTheirSurvivalRules(t *testing.T) {
 		t.Errorf("held cactus after the refusal = %d of 3, want all 3 (unspent)", got.Count)
 	}
 
-	// Cactus on sand: placed.
 	c.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	c.SettleKeeping()
 	srv.FlushBlockAcks()

@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// watchServerWrite lays the cells with an observer at (ox, oy, oz), runs step
-// until the observer pulses or six rounds pass, and fails unless it did.
-//
-// vanilla: Level.setBlock runs the shape pass for every flag set without 16.
 func watchServerWrite(t *testing.T, lay func(t *testing.T, c *servertest.Client), ox, oy, oz int32, facing string, trigger func(srv *server.Server, c *servertest.Client), step func(srv *server.Server)) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))

@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: BlockInput.place, ObserverBlock.updateShape
 func TestCommandPlacedObserverPulses(t *testing.T) {
 	for _, tc := range []struct {
 		command string
@@ -24,7 +23,6 @@ func TestCommandPlacedObserverPulses(t *testing.T) {
 				srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Actor",
 					servertest.OpsListing(t, "Actor"), func(srv *server.Server) { servertest.FreezeUntilHeld(t, srv) })
 				servertest.HoldTicks(t, srv)
-				// Drain the join's chunk tick handoffs before booking the pulse.
 				servertest.RunTicks(t, srv, 1)
 				servertest.Setblock(t, c, 5, 64, 6, "redstone_lamp")
 				for attempt := range 2 {

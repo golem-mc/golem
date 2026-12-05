@@ -11,17 +11,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The registry IDs of the two clocks the minecraft:world_clock registry
-// numbers, what an Update Time entry names its clock by.
 var (
 	overworldClockID = registry.MustID("minecraft:world_clock", "minecraft:overworld")
 	endClockID       = registry.MustID("minecraft:world_clock", "minecraft:the_end")
 )
 
-// textArg, intArg, longArg and floatArg are the shapes a /time feedback
-// argument travels as: the clock, marker and timeline names as plain text,
-// the value /time set ran to as an int, the total an add and the queries
-// answer as a long and the rate as a float.
 func textArg(s string) protocol.Text { return protocol.Text{Text: s} }
 
 func intArg(v int64) protocol.Text { return protocol.Text{Number: &v} }
@@ -129,7 +123,6 @@ func TestTimeClockRunning(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestTimeQueryGametime queries the game time (world age).
 func TestTimeQueryGametime(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -139,9 +132,6 @@ func TestTimeQueryGametime(t *testing.T) {
 		s.SetTimeSync(0)
 		s.SetPaused(true)
 	})
-	// Stop the tick loop so the world age stops advancing. SetPaused only
-	// freezes the day time; the world age increments every tick regardless,
-	// which would race the exact value the query reports.
 	srv.StopTick()
 	c.Join("Testificate")
 
@@ -152,9 +142,6 @@ func TestTimeQueryGametime(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestTimeQueryTimelines queries the timelines the minecraft:timeline
-// registry has: the remainder of the clock's total modulo each period, the
-// period-less timeline's raw total, and the repetition counts.
 func TestTimeQueryTimelines(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -192,9 +179,6 @@ func TestTimeQueryTimelines(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestTimeCommandSuggestions checks that the command tree includes the time
-// command and its literals are suggested, which needs the runner to be an
-// operator: a non-op's tree has no /time to suggest.
 func TestTimeCommandSuggestions(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -209,44 +193,27 @@ func TestTimeCommandSuggestions(t *testing.T) {
 	}{
 		{"partial time", "/tim", []string{"time"}},
 		{"time subcommands", "/time ", []string{"add", "of", "pause", "query", "rate", "resume", "set"}},
-		// The markers the set argument offers are the day timeline's four,
-		// the overworld clock's only.
 		{"time set markers", "/time set ", []string{
 			"minecraft:day", "minecraft:midnight", "minecraft:night", "minecraft:noon",
 		}},
-		// The partial matches the path behind the markers' namespace.
 		{"time set marker paths", "/time set n", []string{"minecraft:night", "minecraft:noon"}},
-		// The literals and the timelines the registry has, offered together.
 		{"time query subcommands", "/time query ", []string{
 			"gametime", "minecraft:day", "minecraft:early_game", "minecraft:moon", "minecraft:villager_schedule", "time",
 		}},
-		// A partial matches the timelines by their path as well as their
-		// full name.
 		{"time query partial", "/time query m", []string{
 			"minecraft:day", "minecraft:early_game", "minecraft:moon", "minecraft:villager_schedule",
 		}},
 		{"time query path", "/time query d", []string{"minecraft:day"}},
-		// The match is the vanilla one: the partial may sit after an
-		// underscore of the entry's name.
 		{"time query after underscore", "/time query sch", []string{"minecraft:villager_schedule"}},
-		// The partial is case folded, like the vanilla resource match.
 		{"time query capitals", "/time query MI", []string{
 			"minecraft:day", "minecraft:early_game", "minecraft:moon", "minecraft:villager_schedule",
 		}},
-		// The clocks the world_clock registry has, matched after the
-		// underscore of their path too.
 		{"time of clocks", "/time of ", []string{"minecraft:overworld", "minecraft:the_end"}},
 		{"time of clock path", "/time of end", []string{"minecraft:the_end"}},
-		// The timelines offered answer for the clock /time of named —
-		// all of them for the overworld's, none for the_end's, whose
-		// timelines this server does not run.
 		{"overworld query timelines", "/time of minecraft:overworld query ", []string{
 			"minecraft:day", "minecraft:early_game", "minecraft:moon", "minecraft:villager_schedule", "time",
 		}},
 		{"the_end query timelines", "/time of the_end query ", []string{"time"}},
-		// The markers /time of's clock is offered are that clock's own: the
-		// overworld's four, and none for the_end, whose timelines this
-		// server does not run.
 		{"overworld set markers", "/time of minecraft:overworld set ", []string{
 			"minecraft:day", "minecraft:midnight", "minecraft:night", "minecraft:noon",
 		}},
@@ -264,12 +231,10 @@ func TestTimeCommandSuggestions(t *testing.T) {
 	c.Disconnect()
 }
 
-// slicesSortedEqual reports whether two string slices are equal.
 func slicesSortedEqual(a, b []string) bool {
 	return slices.Equal(a, b)
 }
 
-// sortedStrings returns a sorted copy of s.
 func sortedStrings(s []string) []string {
 	out := slices.Clone(s)
 	slices.Sort(out)

@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// paneState returns the block state ID of minecraft:glass_pane with the given
-// property overrides and the block's defaults elsewhere.
 func paneState(t *testing.T, overrides map[string]string) uint16 {
 	t.Helper()
 	s, ok := registry.FindState("minecraft:glass_pane", overrides)
@@ -18,8 +16,6 @@ func paneState(t *testing.T, overrides map[string]string) uint16 {
 	return s
 }
 
-// copperBarsState returns the block state ID of minecraft:copper_bars with the
-// given property overrides and the block's defaults elsewhere.
 func copperBarsState(t *testing.T, overrides map[string]string) uint16 {
 	t.Helper()
 	s, ok := registry.FindState("minecraft:copper_bars", overrides)
@@ -29,9 +25,6 @@ func copperBarsState(t *testing.T, overrides map[string]string) uint16 {
 	return s
 }
 
-// TestSetblockConnectsFences checks that a non-strict /setblock of a fence
-// between two fences connects all three: the new fence reads both sides and
-// the writer reshapes the two outer fences through the neighbour update.
 func TestSetblockConnectsFences(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -59,9 +52,6 @@ func TestSetblockConnectsFences(t *testing.T) {
 	}
 }
 
-// TestSetblockConnectsBarsAndPanes checks that a non-strict /setblock of iron
-// bars or a glass pane between two of its own kind connects all three, the
-// CrossCollisionBlock case the fence test covers for fences.
 func TestSetblockConnectsBarsAndPanes(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -96,9 +86,6 @@ func TestSetblockConnectsBarsAndPanes(t *testing.T) {
 	}
 }
 
-// TestSetblockRemovingAFenceDisconnectsIt checks that a non-strict /setblock
-// of air next to a connected fence disconnects it, the break half of the
-// shape update.
 func TestSetblockRemovingAFenceDisconnectsIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -121,9 +108,6 @@ func TestSetblockRemovingAFenceDisconnectsIt(t *testing.T) {
 	}
 }
 
-// TestFallingSandConnectsToWall checks that a falling block's landing next to
-// a wall reshapes the wall: the landed sand is a sturdy neighbour, so the
-// wall takes a low arm toward it.
 func TestFallingSandConnectsToWall(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -149,15 +133,10 @@ func TestFallingSandConnectsToWall(t *testing.T) {
 	}
 }
 
-// TestPistonPushesAFenceToConnect checks that the physics write behind a
-// piston's move reshapes a fence it pushes next to another: the moved fence
-// reconnects and the standing one does too.
 func TestPistonPushesAFenceToConnect(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
 
-	// A piston facing east pushes the fence at (4,64,0) into the gap at
-	// (5,64,0), next to the fence at (6,64,0).
 	c.ChatCommand("setblock 3 64 0 piston[facing=east]")
 	c.ChatCommand("setblock 4 64 0 oak_fence")
 	c.ChatCommand("setblock 6 64 0 oak_fence")
@@ -174,8 +153,6 @@ func TestPistonPushesAFenceToConnect(t *testing.T) {
 		return props["west"] == "true"
 	})
 
-	// The piston head behind the fence has a full plate toward it, so the
-	// fence also connects west.
 	if got := srv.BlockAt(5, 64, 0); got != fenceState(t, map[string]string{"east": "true", "west": "true"}) {
 		t.Errorf("pushed fence = %d, want east=true west=true", got)
 	}
@@ -184,9 +161,6 @@ func TestPistonPushesAFenceToConnect(t *testing.T) {
 	}
 }
 
-// TestAReshapedCrossKeepsWaterlogged checks that the neighbour update keeps a
-// cross block's other properties: a waterlogged fence, iron bars, glass pane
-// or copper bars reshaped by a new neighbour must stay waterlogged.
 func TestAReshapedCrossKeepsWaterlogged(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -212,9 +186,6 @@ func TestAReshapedCrossKeepsWaterlogged(t *testing.T) {
 	servertest.AwaitBlockUpdate(t, c, 5, 64, 11, copperBarsState(t, map[string]string{"east": "true", "waterlogged": "true"}))
 }
 
-// fenceState returns the block state ID an oak_fence would be in with the given
-// connection overrides, falling back to the default state. It is a test helper
-// for the expected state after a placement or a neighbour update.
 func fenceState(t *testing.T, overrides map[string]string) uint16 {
 	t.Helper()
 	s, ok := registry.FindState("minecraft:oak_fence", overrides)
@@ -224,9 +195,6 @@ func fenceState(t *testing.T, overrides map[string]string) uint16 {
 	return s
 }
 
-// barsState returns the block state ID iron_bars would be in with the given
-// connection overrides. It is a test helper for the expected state after a
-// placement or a neighbour update.
 func barsState(t *testing.T, overrides map[string]string) uint16 {
 	t.Helper()
 	s, ok := registry.FindState("minecraft:iron_bars", overrides)
@@ -236,9 +204,6 @@ func barsState(t *testing.T, overrides map[string]string) uint16 {
 	return s
 }
 
-// wallState returns the block state ID cobblestone_wall would be in with the
-// given connection overrides. It is a test helper for the expected state after
-// a placement or neighbour update.
 func wallState(t *testing.T, overrides map[string]string) uint16 {
 	t.Helper()
 	s, ok := registry.FindState("minecraft:cobblestone_wall", overrides)

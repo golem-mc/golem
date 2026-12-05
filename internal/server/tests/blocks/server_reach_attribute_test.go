@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestARaisedBlockInteractionRangeLetsAFarDigLand: a dig is verified
-// against the player's minecraft:block_interaction_range, not a fixed
-// reach, so a base of 10 (10.5 with the creative modifier, plus the 1.0
-// buffer) reaches a block 8.5 from the eyes and the default 4.5 does not.
-// vanilla: Player.blockInteractionRange, ServerPlayerGameMode.handleBlockBreakAction
 func TestARaisedBlockInteractionRangeLetsAFarDigLand(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Reacher", servertest.OpsListing(t, "Reacher"))
@@ -21,7 +16,6 @@ func TestARaisedBlockInteractionRangeLetsAFarDigLand(t *testing.T) {
 	if !ok {
 		t.Fatal("no stone state")
 	}
-	// Eyes at (0.5, 65.62, 0.5); the block's near face is 8.5 away on x.
 	const x, y, z = 9, 65, 0
 
 	t.Run("raised", func(t *testing.T) {

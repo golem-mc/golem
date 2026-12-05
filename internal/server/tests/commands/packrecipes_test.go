@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The pack recipe layer is process-wide, so these tests are not parallel with
-// each other and clear it afterwards.
-
-// recipeFile writes a recipe under pack "a" of the world cfg.LevelName.
 func recipeFile(t *testing.T, level, id, body string) string {
 	t.Helper()
 	ns, name, _ := strings.Cut(id, ":")
@@ -23,13 +19,8 @@ func recipeFile(t *testing.T, level, id, body string) string {
 	return file
 }
 
-// placement is one ingredient put in the player's 2x2 grid: a hotbar slot's
-// item into a grid cell (slots 1 to 4).
 type placement struct{ from, cell int16 }
 
-// gridResult puts one of each placed stack into the grid, as a client's
-// clicks do, returns what the result slot shows once the last is in, and
-// empties the grid again.
 func gridResult(t *testing.T, w *servertest.WindowedClient, placements ...placement) protocol.ItemStack {
 	t.Helper()
 	var result protocol.ItemStack
@@ -84,11 +75,6 @@ const (
 	clayToPlanks = `{"type":"minecraft:crafting_shapeless","ingredients":["minecraft:clay_ball"],"result":{"id":"minecraft:oak_planks","count":7}}`
 )
 
-// TestPackRecipesCraftAndOverride checks that a data pack's shaped recipe
-// crafts in the player's grid, that a pack recipe of a built-in recipe's ID
-// replaces it (the built-in one no longer crafts) while the other built-ins
-// stay.
-// vanilla: RecipeManager.prepare
 func TestPackRecipesCraftAndOverride(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := packWorld(t)
@@ -108,11 +94,6 @@ func TestPackRecipesCraftAndOverride(t *testing.T) {
 	expectCraft(t, "a jungle log", gridResult(t, w, placement{41, 1}), "minecraft:jungle_planks", 4)
 }
 
-// TestPackRecipesReachTheRecipeBookAndUpdateRecipes checks that /recipe give
-// grants a pack recipe's display, that Update Recipes lists the pack's
-// stonecutting recipes and the items its cooking recipes take, and that
-// /reload sends the changed lists.
-// vanilla: RecipeManager.getSynchronizedItemProperties, getSynchronizedStonecutterRecipes
 func TestPackRecipesReachTheRecipeBookAndUpdateRecipes(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := packWorld(t)

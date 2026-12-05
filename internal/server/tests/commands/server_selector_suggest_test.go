@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSelectorOptionSuggestions pins where a selector option's suggestions
-// replace from and what they offer, read off a vanilla server.
 func TestSelectorOptionSuggestions(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

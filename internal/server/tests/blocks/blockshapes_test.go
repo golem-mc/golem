@@ -1,9 +1,3 @@
-// The shape tests: what the collision shapes — the modelled boxes, the tall
-// fences and walls and the chests' 14-sixteenth rims, and the generated
-// shapes no Go model carries — mean for what a client can watch: where a
-// spawn egg's mob lands, where a dropped item rests, which pose a body
-// pressed against a shape keeps, and whether a placement through a shape's
-// empty part goes through.
 package blocks
 
 import (
@@ -16,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestASpawnEggOnATallShapeSpawnsItsMobOnTheCollision checks the egg
-// placement against the shapes whose collision is taller than their cell's
-// look: a fence's and a wall's collision tops stand 24 sixteenths tall, so
-// the cow an egg places on either lands on the shape's top at the cell
-// floor plus 1.5, not on a full cube's 1.0.
 func TestASpawnEggOnATallShapeSpawnsItsMobOnTheCollision(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -91,10 +80,6 @@ func TestADroppedItemRestsOnTheShapeUnderIt(t *testing.T) {
 	}
 }
 
-// TestPlacingACollidingBlockIntoYourOwnCellIsRefused places blocks whose
-// collision shape is non-empty (a carpet, a coral block) into the cell the
-// player stands in, which is refused, while shapeless blocks (a torch, a
-// flower) are accepted.
 func TestPlacingACollidingBlockIntoYourOwnCellIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

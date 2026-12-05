@@ -83,16 +83,11 @@ func TestASummonReadsTheMobTagsASavedMobDoes(t *testing.T) {
 	}
 }
 
-// TestASummonRefusesADuplicateUUID summons a pig with a UUID twice: the
-// second is refused with the duplicate-UUID message and no second mob is
-// left behind, the way tryAddFreshEntityWithPassengers refuses.
 func TestASummonRefusesADuplicateUUID(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
 	srv, c := servertest.Join(t, cfg, "Summoner", servertest.OpsListing(t, "Summoner"))
 
-	// The name makes the first success line one the test can read past the
-	// spawn it announces, leaving nothing for the refusal to be confused with.
 	c.ChatCommand(`summon minecraft:pig 1.5 64 0.5 {UUID:[I;1,2,3,4],CustomName:"Bob"}`)
 	c.ExpectCommandFeedbackText("commands.summon.success", namedDisplay("minecraft:pig", "Bob", 4))
 	c.ChatCommand(`summon minecraft:pig 3.5 64 0.5 {UUID:[I;1,2,3,4]}`)
@@ -110,10 +105,6 @@ func TestASummonRefusesADuplicateUUID(t *testing.T) {
 	}
 }
 
-// TestASummonNamesANamedEntityInTheSuccessLine summons a mob and an armor
-// stand with a custom name: each success line names it by that name, with the
-// UUID insertion and a show-entity hover, not by its kind.
-// vanilla: SummonCommand.spawnEntity, Entity.getDisplayName
 func TestASummonNamesANamedEntityInTheSuccessLine(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -125,8 +116,6 @@ func TestASummonNamesANamedEntityInTheSuccessLine(t *testing.T) {
 	servertest.AwaitCommandFeedbackText(t, c, "commands.summon.success", namedDisplay("minecraft:armor_stand", "Bob", 5))
 }
 
-// namedDisplay is Entity.getDisplayName for an entity of the kind with the
-// UUID [I;1,2,3,last] and a plain custom name.
 func namedDisplay(kind, name string, last uint32) protocol.Text {
 	return protocol.Text{
 		Text:      name,

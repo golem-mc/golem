@@ -10,19 +10,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A stalactite under a dripstone block and a water source grows a tip down
-// or a stalagmite up on the random tick. The dice are seeded; the draw order
-// is the transfer's float, the growth float, then the direction.
-// vanilla: SpeleothemBlock.randomTick
-
 const (
 	growTipY   = 70
 	growFloorY = 60
 	growChance = float32(0.011377778)
 )
 
-// growSeed finds a seed whose draws are the transfer float (ignored), a
-// growth float under or over the chance, and the direction bit given.
 func growSeed(t *testing.T, grows, down bool) int64 {
 	t.Helper()
 	for seed := range int64(1_000_000) {
@@ -40,8 +33,6 @@ func growSeed(t *testing.T, grows, down bool) int64 {
 	return 0
 }
 
-// buildGrowthColumn clears the column, lays a stone floor and puts a
-// down-pointing tip at growTipY under dripstone and a water source.
 func buildGrowthColumn(t *testing.T, srv *server.Server, above, source uint16) {
 	t.Helper()
 	for y := int32(growFloorY + 1); y <= growTipY+4; y++ {
@@ -107,7 +98,6 @@ func TestWaterUnderTheTipBlocksGrowth(t *testing.T) {
 	srv, _ := servertest.AttachActor(t)
 	srv.StopTick()
 	buildGrowthColumn(t, srv, dripstoneBlock(), fluidSource("minecraft:water"))
-	// canTipGrow wants no fluid where the tip would grow.
 	srv.SetBlockInDimension(world.DimensionName, dripX, growTipY-1, dripZ, fluidSource("minecraft:water"))
 
 	srv.RandomTickDripstone(world.DimensionName, growSeed(t, true, true), dripX, growTipY, dripZ)

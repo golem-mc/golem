@@ -14,11 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The /compute command, black-box: the provider kinds the commands tree
-// offers, the result a provider's value stores and the feedback and
-// refusals around it. vanilla: ComputeCommand
-
-// expectCompute reads the feedback of a /compute and checks its key.
 func expectCompute(t *testing.T, c *servertest.Client, key string) protocol.Text {
 	t.Helper()
 	got := servertest.FeedbackComponent(t, c)
@@ -28,7 +23,6 @@ func expectCompute(t *testing.T, c *servertest.Client, key string) protocol.Text
 	return got
 }
 
-// Run serially because data pack providers are process-wide.
 func TestComputeNamesRegistryProviders(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackContextProviders(nil, nil) })
 	cfg := config.Default()
@@ -59,9 +53,6 @@ func TestComputeNamesRegistryProviders(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestComputeStoresItsValue checks that a constant provider answers its
-// value to /execute store, and that an entity's score is readable through a
-// provider and scaled and floored by the float form.
 func TestComputeStoresItsValue(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -88,7 +79,6 @@ func TestComputeStoresItsValue(t *testing.T) {
 	expectCompute(t, c, "command.compute.result.unnamed.rounded")
 	expectScore(14)
 
-	// 14 * 0.5 floors to 7 and differs from the 14 the provider read.
 	c.ChatCommand("compute entity @s float " + read + " 0.5")
 	with := expectCompute(t, c, "command.compute.result.unnamed.rounded").With
 	if len(with) != 2 || with[0].Float == nil || *with[0].Float != 14 || with[1].Number == nil || *with[1].Number != 7 {
@@ -98,8 +88,6 @@ func TestComputeStoresItsValue(t *testing.T) {
 	c.Disconnect()
 }
 
-// Run serially because data pack providers are process-wide.
-// vanilla: ComputeCommand.throwInvalidValue
 func TestComputeInvalidProviderFeedback(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackContextProviders(nil, nil) })
 	cfg := config.Default()
@@ -128,11 +116,6 @@ func TestComputeInvalidProviderFeedback(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestComputeRefusals checks the arithmetic a provider throws, the
-// registry entry no pack defines and a provider the codec refuses: every
-// missing key of a record is reported, in DFU's order (the reverse of the
-// codec's group(...)).
-// vanilla: RecordCodecBuilder, EitherCodec.decode, ListCodec.decode
 func TestComputeRefusals(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -147,9 +130,6 @@ func TestComputeRefusals(t *testing.T) {
 	c.ChatCommand(`compute default float {type:"minecraft:div",left:1,right:0}`)
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("command.compute.result.unnamed.invalid", "Infinity"))
 
-	// The command's context has enchantment level 0, so a lookup reads index
-	// -1 and throws past the arithmetic catch, through /data's too.
-	// vanilla: LevelBasedValue.Lookup.calculate, Commands.performCommand
 	const lookup = `{type:"minecraft:enchantment_level",amount:{type:"minecraft:lookup",values:[L;1L,2L],fallback:7}}`
 	for _, command := range []string{
 		"compute default float " + lookup + " 1",
@@ -168,9 +148,6 @@ func TestComputeRefusals(t *testing.T) {
 	}
 	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
 
-	// Array and zero-weight lists the shared list decoder accepts; both forms
-	// send an exact result as an integer.
-	// vanilla: ComputeCommand.printExactOutput
 	for _, tc := range []struct {
 		command string
 		want    int64
@@ -191,8 +168,6 @@ func TestComputeRefusals(t *testing.T) {
 		}
 	}
 
-	// A refusal's wording: the typed branch of the number-or-provider codec,
-	// or the case list's own error where an element failed.
 	const either = "Failed to parse either. First: Not a number; Second: "
 	const invalidDefault = `{type:"minecraft:constant"}`
 	missing := func(key, of string) string { return "No key " + key + " in MapLike[" + of + "]" }
@@ -275,13 +250,9 @@ func TestComputeRefusals(t *testing.T) {
 		}
 	}
 
-	// A weighted list whose total weight overflows an int is thrown from the
-	// list's constructor, so the command parse fails with no codec wrapping.
-	// vanilla: WeightedRandom.getTotalWeight, CommandDispatcher.parseNodes
 	weighted := func(w int32) string {
 		return `{type:"minecraft:weighted_list",distribution:[{data:1,weight:` + strconv.Itoa(int(w)) + `},{data:2,weight:1}]}`
 	}
-	// Both entries give 5, so the result at the limit is no draw.
 	weightedSame := func(w int32) string {
 		return `{type:"minecraft:weighted_list",distribution:[{data:5,weight:` + strconv.Itoa(int(w)) + `},{data:5,weight:1}]}`
 	}
@@ -301,15 +272,11 @@ func TestComputeRefusals(t *testing.T) {
 			t.Errorf("%s: context = % X, want % X", overflow, data, want)
 		}
 
-		// The exact limit parses and runs.
 		c.ChatCommand("compute default " + kind + " " + weightedSame(math.MaxInt32-1) + suffix)
 		servertest.CheckCommandFeedback(t, c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat),
 			"command.compute.result.unnamed.exact", protocol.Text{Number: new(int64(5))})
 	}
 
-	// Only a genuine overflow is thrown: a constant provider missing its value
-	// whose extra key spells the message is an ordinary codec refusal.
-	// vanilla: MapCodec.decode
 	spoof := `compute default integer {type:"minecraft:constant",note:"Sum of weights must be <= 2147483647"}`
 	c.ChatCommand(spoof)
 	if got, want := c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat), servertest.CommandErrorMessageForTest("command.exception", "Sum of weights must be <= 2147483647"); bytes.Equal(got, want) {
@@ -317,7 +284,6 @@ func TestComputeRefusals(t *testing.T) {
 	}
 	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
 
-	// A table with an overflowing weighted list is no codec error either.
 	const loot = `{pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stick",modifier:{type:"minecraft:set_count",count:`
 	inline := "loot give @s loot " + loot + `{type:"minecraft:weighted_list",distribution:[{data:1,weight:2147483647},{data:2,weight:1}]}}}]}]}`
 	c.ChatCommand(inline)
@@ -327,11 +293,6 @@ func TestComputeRefusals(t *testing.T) {
 	}
 	c.ExpectWithinTicks(srv, 0, protocol.IDPlaySystemChat)
 
-	// The overflow also fails a provider inside a condition, an inline item
-	// modifier (one function or a list), a predicate argument, and a list
-	// whose other entry has a codec error: the sum covers the entries kept.
-	// vanilla: ConditionalProvider.mapCodec, SetItemCountFunction.CODEC, IntValueCheck.CODEC,
-	// ListCodec.decode, WeightedList.entryToListCodec
 	w := weighted(math.MaxInt32)
 	for _, command := range []string{
 		`compute default integer {type:"weighted_list",distribution:[{data:1,weight:2147483647},{data:2,weight:1},{weight:1}]}`,
@@ -353,8 +314,6 @@ func TestComputeRefusals(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestComputeTreeIsSent checks that an operator's command tree carries
-// /compute with its three context sources.
 func TestComputeTreeIsSent(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -388,9 +347,6 @@ func TestComputeTreeIsSent(t *testing.T) {
 	t.Error("the command tree carries no compute node")
 }
 
-// TestComputeProviderThatReadsAsIdIsReference checks that a bare number is an
-// identifier and so a registry lookup that fails.
-// vanilla: ResourceOrIdArgument.createGrammar
 func TestComputeProviderThatReadsAsIdIsReference(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")

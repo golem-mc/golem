@@ -6,11 +6,6 @@ import (
 	"testing"
 )
 
-// TestArgumentParseErrors sends the commands a vanilla server refuses
-// while it reads their arguments, and expects the replies that server
-// answered the same commands with: the key, the values its %s take, and the
-// cursor the context line points at. Refusals the command's own run answers
-// travel without a context line, the reading having stopped nowhere.
 func TestArgumentParseErrors(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.SpawningTestConfig(), "Testificate", servertest.OpsListing(t, "Testificate"))
@@ -20,9 +15,7 @@ func TestArgumentParseErrors(t *testing.T) {
 		command string
 		key     string
 		with    []string
-		// cursor is where the "<--[HERE]" marker points; -1 for the refusals
-		// that are no parse error and travel alone.
-		cursor int
+		cursor  int
 	}{
 		{"unknown item", "give @s minecraft:nonexistent", "argument.item.id.invalid",
 			[]string{"minecraft:nonexistent"},
@@ -104,8 +97,6 @@ func TestArgumentParseErrors(t *testing.T) {
 			nil, len("summon minecraft:zombie ~ ~ ~ {} ")},
 		{"marker that is none", "time set abc", "commands.time.no_time_marker_found",
 			[]string{"minecraft:abc", "minecraft:overworld"}, -1},
-		// The set argument's minimum 0 refuses the word as a time, so the
-		// marker branch takes it and refuses it as its own.
 		{"set below the minimum", "time set -5", "commands.time.no_time_marker_found",
 			[]string{"minecraft:-5", "minecraft:overworld"}, -1},
 		{"set below the minimum with a unit", "time set -5t", "commands.time.no_time_marker_found",
@@ -128,8 +119,6 @@ func TestArgumentParseErrors(t *testing.T) {
 			[]string{"minecraft:nonexistent"}, strings.Index("give @s nonexistent{a:1}", "nonexistent{a:1}")},
 		{"item whose component list never closes", "give @s stone[", "parsing.expected",
 			[]string{"]"}, len("give @s stone[")},
-		// The item parser reads each component entry before the bracket it
-		// was reading towards, so an unknown name wins over the missing one.
 		{"item component that names none", "give @s stone[foo", "arguments.item.component.unknown",
 			[]string{"minecraft:foo"}, strings.Index("give @s stone[foo", "foo")},
 		{"item whose list ends on a comma", "give @s stone[minecraft:damage=1,", "arguments.item.component.expected",
@@ -158,8 +147,6 @@ func TestArgumentParseErrors(t *testing.T) {
 			[]string{"minecraft:nonexistent"}, strings.Index("fill 0 64 0 1 65 1 stone replace #nonexistent", "#nonexistent")},
 		{"clone filter tag that names none", "clone 0 64 0 1 64 0 2 64 2 filtered #nonexistent", "arguments.block.tag.unknown",
 			[]string{"minecraft:nonexistent"}, strings.Index("clone 0 64 0 1 64 0 2 64 2 filtered #nonexistent", "#nonexistent")},
-		// A tag's property list is read vaguely, so an unknown key is not
-		// refused; only its shape is read, and its errors point into it.
 		{"clone filter tag property list never closed",
 			"clone 0 64 0 1 64 0 2 64 2 filtered #minecraft:stairs[facing=north",
 			"argument.block.property.unclosed", nil,
@@ -229,8 +216,6 @@ func TestArgumentParseErrors(t *testing.T) {
 			nil, strings.Index("time add 5t,", ",")},
 		{"duration with a tail", "weather rain 5s!", "command.expected.separator",
 			nil, strings.Index("weather rain 5s!", "!")},
-		// The duration argument's own minimum, refused where its reading
-		// ended, at the end of the word.
 		{"duration below its minimum", "weather rain 0", "argument.time.tick_count_too_low",
 			[]string{"1", "0"}, len("weather rain 0")},
 		{"unit that takes the digit", "time add 1d5", "argument.time.invalid_unit",
@@ -277,9 +262,6 @@ func TestArgumentParseErrors(t *testing.T) {
 			[]string{"255", "256"}, strings.Index("effect give @s speed 5 256", "256")},
 		{"effect amplifier below its minimum", "effect give @s speed 5 -1", "argument.integer.low",
 			[]string{"0", "-1"}, strings.Index("effect give @s speed 5 -1", "-1")},
-		// Identifier.read stops at the first character the location's
-		// alphabet does not cover, so the name read before it is what the
-		// registry lookup refuses, and the cursor stays on that character.
 		{"resource location that reads nowhere", "summon Day", "argument.resource.not_found",
 			[]string{"minecraft:", "minecraft:entity_type"}, strings.Index("summon Day", "Day")},
 		{"namespaced location whose path reads nowhere", "summon minecraft:Day", "argument.resource.not_found",
@@ -288,26 +270,16 @@ func TestArgumentParseErrors(t *testing.T) {
 			[]string{"minecraft:", "minecraft:entity_type"}, strings.Index("summon Pig", "Pig")},
 		{"timeline that ends at its namespace", "time query day:", "argument.resource.not_found",
 			[]string{"day:", "minecraft:timeline"}, len("time query day:")},
-		// A location with a tail is read up to it, and the tail is the
-		// dispatcher's missing separator.
 		{"timeline with a tail", "time query day#x", "command.expected.separator",
 			nil, strings.Index("time query day#x", "#")},
 		{"summon name with a tail", "summon pig#x", "command.expected.separator",
 			nil, strings.Index("summon pig#x", "#")},
-		// The registry lookup and the dispatcher's separator are read before
-		// the command's own summonable check, which the tailed word never
-		// reaches.
 		{"summonable name with a tail", "summon player#x", "command.expected.separator",
 			nil, strings.Index("summon player#x", "#")},
-		// The summonable check is vanilla's run-time getSummonableEntityType,
-		// so its refusal travels without the context line.
 		{"summonable name", "summon player", "entity.not_summonable",
 			[]string{"minecraft:player"}, -1},
-		// A dimension is resolved at run time by the vanilla argument's
-		// getDimension, so its refusal carries no input either.
 		{"unknown dimension", "execute in minecraft:foo run seed", "argument.dimension.invalid",
 			[]string{"minecraft:foo"}, -1},
-		// A run-time refusal stands behind any parse error of the same command.
 		{"dimension then an unknown command", "execute in minecraft:foo run bogus", "command.unknown.argument", nil,
 			strings.Index("execute in minecraft:foo run bogus", "bogus")},
 		{"dimension then an incomplete command", "execute in minecraft:foo", "command.unknown.command", nil,
@@ -318,34 +290,20 @@ func TestArgumentParseErrors(t *testing.T) {
 			strings.Index("summon player foo", "foo")},
 		{"summonable name then an incomplete position", "summon player ~ ~", "argument.pos3d.incomplete", nil,
 			strings.Index("summon player ~ ~", "~ ~")},
-		// EntityAnchorArgument.parse winds its reader back to the word's start
-		// before it throws, so the context window opens there.
 		{"anchor that is none", "execute anchored foo run seed", "argument.anchor.invalid",
 			[]string{"foo"}, strings.Index("execute anchored foo run seed", "foo")},
-		// The read takes the whole word, but its path holds a second colon,
-		// so the location parses nowhere and the invalid-id refusal carries
-		// no arguments, its cursor where the read began.
 		{"identifier that parses nowhere", "summon minecraft:pig:extra", "argument.id.invalid",
 			nil, strings.Index("summon minecraft:pig:extra", "minecraft")},
-		// A function name whose identifier parses nowhere is refused with
-		// the cursor back at the read's start, after the hash a tag opens
-		// with.
 		{"function name that parses nowhere", "execute if function a/b:c", "argument.id.invalid",
 			nil, strings.Index("execute if function a/b:c", "a/b:c")},
 		{"function tag that parses nowhere", "execute if function #a/b:c", "argument.id.invalid",
 			nil, strings.Index("execute if function #a/b:c", "a/b:c")},
-		// The function argument reads its location like any other, so a
-		// word only part of which reads is the dispatcher's missing
-		// separator, one past the hash a tag opens with.
 		{"function name that reads partly", "execute if function Foo", "command.expected.separator",
 			nil, strings.Index("execute if function Foo", "Foo")},
 		{"function name with a tail", "execute if function foo#x", "command.expected.separator",
 			nil, strings.Index("execute if function foo#x", "#x")},
 		{"function tag with a tail", "execute if function #foo#x", "command.expected.separator",
 			nil, strings.Index("execute if function #foo#x", "#x")},
-		// The dispatcher's separator rules read behind a read that
-		// stopped where its last word did: input left unread behind it
-		// is an unknown argument there, whether word or whitespace.
 		{"function arguments with a word behind", "function t:one {v:1} trailing", "command.unknown.argument", nil,
 			strings.Index("function t:one {v:1} trailing", "trailing")},
 		{"function arguments with a space behind", "function t:one {v:1} ", "command.unknown.argument", nil,
@@ -358,38 +316,26 @@ func TestArgumentParseErrors(t *testing.T) {
 			len("time set daytime")},
 		{"bare say with a space behind", "say ", "command.unknown.argument", nil,
 			len("say")},
-		// One trailing space behind a redirecting word is the separator
-		// its continuation skips, so the input ends with no command
-		// after it: the dispatcher's unknown command at the input's end.
 		{"execute as with a space behind", "execute as @a ", "command.unknown.command", nil,
 			len("execute as @a ")},
 		{"execute run with a space behind", "execute as @a run ", "command.unknown.command", nil,
 			len("execute as @a run ")},
 	} {
-		// The cases share one server and one player and run in turn: a
-		// server each, all in parallel, starve the dials at GOMAXPROCS 1.
 		c.Run(t, tc.name, func(t *testing.T) {
 			c.ChatCommand(tc.command)
 			if tc.cursor < 0 {
-				// A refusal of the command's own run is the wrapped
-				// message alone, the way every command failure is sent.
 				c.ExpectCommandFailure(servertest.CommandErrorMessageForTest(tc.key, tc.with...))
 			} else {
 				c.ExpectCommandError(
 					servertest.CommandErrorMessageForTest(tc.key, tc.with...),
 					servertest.CommandErrorContextForTest(tc.command, tc.cursor))
 			}
-			// Nothing follows the reply, so the next case reads its own.
 			expectNoSystemChat(t, c)
 		})
 	}
 	c.Disconnect()
 }
 
-// TestSingleWordStringArguments verifies that single-word brigadier:string
-// arguments reject characters outside Brigadier's unquoted-string alphabet
-// with command.expected.separator at vanilla's cursor, while still accepting
-// all allowed unquoted-string characters.
 func TestSingleWordStringArguments(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.SpawningTestConfig(), "Testificate", servertest.OpsListing(t, "Testificate"))

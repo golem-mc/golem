@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestSlotSources checks that /execute if items and if slots take an inline
-// slot source and a data pack's one by id, and that a loot table's slots
-// entry copies what its source finds in the runner's inventory.
-// vanilla: SlotSourceArgument, SlotSources, SlotLoot
 func TestSlotSources(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil); registry.ApplyPackSlotSources(nil) })
 	cfg := packWorld(t)
@@ -51,7 +47,6 @@ func TestSlotSources(t *testing.T) {
 	pass("execute if slots entity @s pack:limited", 2)
 	pass(`execute if slots entity @s [{type:"minecraft:empty"},"pack:hotbar"]`, 9)
 
-	// The copy joins the diamond in slot 3, which now holds two.
 	expectGave(t, c, "loot give @s loot pack:copy_hotbar", "minecraft:diamond", 2)
 
 	c.ChatCommand("execute if slots entity @s pack:nothing")

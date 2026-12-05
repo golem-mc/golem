@@ -16,11 +16,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The respawn anchor: the glowstone that charges it, the spawn point its
-// charged use sets in the nether, the blast every other dimension answers
-// with, and the charge each respawn spends of it.
-
-// anchorStateOf looks the anchor's state up by its charges.
 func anchorStateOf(charges int) uint16 {
 	state, ok := registry.FindState("minecraft:respawn_anchor",
 		map[string]string{"charges": strconv.Itoa(charges)})
@@ -30,16 +25,11 @@ func anchorStateOf(charges int) uint16 {
 	return state
 }
 
-// clearedByBlast reports whether a cell the anchor's blast cleared holds
-// air or the fire the blast may set there over a solid floor.
-// vanilla: ServerExplosion.createFire
 func clearedByBlast(state uint16) bool {
 	name, _ := servertest.StateProps(state)
 	return state == 0 || name == "minecraft:fire"
 }
 
-// expectAnchorCharges checks that the anchor at the given position holds
-// exactly the charges wanted, the empty dimension naming the overworld.
 func expectAnchorCharges(t *testing.T, srv *server.Server, dimension string, x, y, z int32, want int) {
 	t.Helper()
 	state := srv.BlockAt(x, y, z)
@@ -55,8 +45,6 @@ func expectAnchorCharges(t *testing.T, srv *server.Server, dimension string, x, 
 	}
 }
 
-// useBlockWith right-clicks the block the way a client does with the hand
-// given, useBlock's form for the hand other than the main one.
 func useBlockWith(c *servertest.Client, hand, x, y, z int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayUseItemOn, func(b *protocol.Buffer) {
@@ -72,22 +60,12 @@ func useBlockWith(c *servertest.Client, hand, x, y, z int32) {
 	})
 }
 
-// anchorScene moves the test's player into a room carved out of the nether
-// — a netherrack floor with air over it, standing room for a respawn — and
-// stands the anchor of the charges given in the middle of it. It reports
-// the server, the client ready in the nether, the player's entity ID, and
-// the anchor's position.
 func anchorScene(t *testing.T, name string, charges int) (*server.Server, *servertest.Client, int32, [3]int32) {
 	t.Helper()
-	// The smallest view keeps each dimension crossing to a few chunks, so
-	// the arrival does not depend on how fast the machine generates them.
 	cfg := servertest.SurvivalTestConfig()
 	cfg.ViewDistance = config.MinDistance
 	srv, c, entityID := servertest.JoinAs(t, cfg, name, servertest.OpsListing(t, name))
 
-	// Creative while the nether's chunks arrive: the arrival cell can be
-	// solid, and a survival body suffocates there on the ticks the stream
-	// takes, before the test's own death.
 	srv.SetPlayerGameMode(name, 1)
 	srv.MovePlayerToDimension(name, world.NetherName, 85, 40, 85)
 	if !c.Pump(servertest.JoinTimeout, nil, func(int32, []byte) bool {
@@ -100,11 +78,6 @@ func anchorScene(t *testing.T, name string, charges int) (*server.Server, *serve
 	if !ok {
 		t.Fatal("the block registry has no minecraft:netherrack")
 	}
-	// The room: a floor at y=39 and air up to it through y=43, so every
-	// cell a respawn's stand-up search walks is open ground the search
-	// decides on rather than whatever the nether generated. The cells the
-	// nether generated air in already take no write, so the room is read
-	// back rather than trusting each write's word for it.
 	for x := int32(86); x <= 90; x++ {
 		for z := int32(86); z <= 90; z++ {
 			srv.SetBlockInDimension(world.NetherName, x, 39, z, netherrack)
@@ -131,9 +104,6 @@ func anchorScene(t *testing.T, name string, charges int) (*server.Server, *serve
 	return srv, c, entityID, [3]int32{88, 40, 88}
 }
 
-// expectAnchorDeplete reads the connection for the sound a respawn's
-// anchor point ends with — the spent charge's, played to the fresh body
-// alone — checking it lands at the block given.
 func expectAnchorDeplete(c *servertest.Client, x, y, z int32) {
 	c.T.Helper()
 	soundID, ok := registry.SoundEventID("minecraft:block.respawn_anchor.deplete")
@@ -158,12 +128,6 @@ func expectAnchorDeplete(c *servertest.Client, x, y, z int32) {
 	}
 }
 
-// TestGlowstoneChargesARespawnAnchorUntilItIsFull walks an anchor through
-// its whole charge in the overworld — the charging knows no dimension —
-// and the click that finds it full: there the block's own use answers,
-// and outside the nether that answer is the blast. The empty anchor a
-// bare hand finds answers nothing at all.
-// vanilla: RespawnAnchorBlock.useItemOn, useWithoutItem, charge
 func TestGlowstoneChargesARespawnAnchorUntilItIsFull(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Miner")
@@ -171,13 +135,8 @@ func TestGlowstoneChargesARespawnAnchorUntilItIsFull(t *testing.T) {
 	if !srv.SetBlock(5, 64, 0, anchorStateOf(0)) {
 		t.Fatal("could not stand the anchor")
 	}
-	// Five blocks off, at the edge of the anchor's reach, so the blast the
-	// fifth click raises lands nothing on the clicker and the refused
-	// glowstone stays where the hand holds it.
 	c.StandAt(0.5, 64, 0.5, 0)
 
-	// A bare click on the empty anchor does nothing: no blast, no charge,
-	// no spawn point.
 	c.UseBlock(5, 64, 0)
 	c.Settle()
 	expectAnchorCharges(t, srv, "", 5, 64, 0, 0)
@@ -185,7 +144,6 @@ func TestGlowstoneChargesARespawnAnchorUntilItIsFull(t *testing.T) {
 		t.Error("a bare click on the empty anchor set a spawn point")
 	}
 
-	// Four glowstone charge it one charge each, spending one each.
 	srv.GiveSlot("Miner", player.HotbarSlot,
 		protocol.ItemStack{ItemID: servertest.ItemIDOrDie(t, "minecraft:glowstone"), Count: 5})
 	for i := 1; i <= 4; i++ {
@@ -197,9 +155,6 @@ func TestGlowstoneChargesARespawnAnchorUntilItIsFull(t *testing.T) {
 		}
 	}
 
-	// The fifth glowstone is refused and the click falls to the block's
-	// own use, which outside the nether is the blast: the anchor goes
-	// first and the ground around it with it, the refused glowstone whole.
 	c.PlaceBlock(5, 64, 0, protocol.FaceTop)
 	c.Settle()
 	for _, pos := range [][3]int32{{5, 64, 0}, {5, 63, 1}} {
@@ -213,11 +168,6 @@ func TestGlowstoneChargesARespawnAnchorUntilItIsFull(t *testing.T) {
 	}
 }
 
-// TestAFullAnchorInTheNetherRefusesAGlowstone checks the way a full anchor
-// refuses a glowstone in the nether, the dimension it works in: no charge
-// is added, none of the glowstone spent, and the click falls to the
-// block's own use, which there sets the spawn point.
-// vanilla: RespawnAnchorBlock.useItemOn, useWithoutItem
 func TestAFullAnchorInTheNetherRefusesAGlowstone(t *testing.T) {
 	t.Parallel()
 	srv, c, _, at := anchorScene(t, "Anchorer", 4)
@@ -238,11 +188,6 @@ func TestAFullAnchorInTheNetherRefusesAGlowstone(t *testing.T) {
 	}
 }
 
-// TestTheNetherAnchorSetsItsSpawnPoint charges an anchor in the nether and
-// clicks it bare-handed: the spawn point it sets is the anchor's own cell,
-// and no charge goes with it — the charge is spent by respawning alone. A
-// second click sets the same point and so tells nothing.
-// vanilla: RespawnAnchorBlock.useWithoutItem, ServerPlayer.setRespawnPosition
 func TestTheNetherAnchorSetsItsSpawnPoint(t *testing.T) {
 	t.Parallel()
 	srv, c, _, at := anchorScene(t, "Sleeper", 2)
@@ -257,8 +202,6 @@ func TestTheNetherAnchorSetsItsSpawnPoint(t *testing.T) {
 	}
 	expectAnchorCharges(t, srv, world.NetherName, at[0], at[1], at[2], 2)
 
-	// The point did not move, so the second click tells neither the chat
-	// nor anything else.
 	c.UseBlock(at[0], at[1], at[2])
 	if chats := c.SystemChatsBeforeSettle(); len(chats) != 0 {
 		t.Errorf("the second click produced %d system chats, want none: the point did not move", len(chats))
@@ -266,10 +209,6 @@ func TestTheNetherAnchorSetsItsSpawnPoint(t *testing.T) {
 	expectAnchorCharges(t, srv, world.NetherName, at[0], at[1], at[2], 2)
 }
 
-// TestAChargedAnchorExplodesInTheEnd checks the other dimension the anchor
-// sets no spawn point in: a charged one's use there is the same blast the
-// overworld's is, and the obsidian it stood on takes no harm.
-// vanilla: RespawnAnchorBlock.useWithoutItem
 func TestAChargedAnchorExplodesInTheEnd(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Ender")
@@ -304,20 +243,9 @@ func TestAChargedAnchorExplodesInTheEnd(t *testing.T) {
 	}
 }
 
-// TestANetherAnchorRespawnSpendsItsCharge charges an anchor in the nether,
-// sets its spawn point and walks the deaths through: each respawn stands
-// the body beside the anchor, in the nether, spending one charge; the
-// anchor out of charges refuses the point, and the respawn falls back to
-// the world spawn, telling the client no respawn block is there and
-// dropping the point. A spawnpoint set on the empty anchor returns
-// without a charge to spend, and the fourth respawn also crosses the body
-// home from an overworld death.
-// vanilla: ServerPlayer.findRespawnPositionAndUseSpawnBlock, PlayerList.respawn
 func TestANetherAnchorRespawnSpendsItsCharge(t *testing.T) {
 	t.Parallel()
 	srv, c, entityID, at := anchorScene(t, "Wanderer", 0)
-	// The room's chunk stays held through the phases that leave the nether,
-	// so the anchor at the middle of it stays loaded for the reads.
 	release := srv.HoldChunkInDimension(world.NetherName, at[0], at[2])
 	defer release()
 	beside := player.Position{X: 88.5, Y: 40, Z: 87.5}
@@ -332,8 +260,6 @@ func TestANetherAnchorRespawnSpendsItsCharge(t *testing.T) {
 	c.ExpectSystemChat("block.minecraft.set_spawn", false)
 	c.Settle()
 
-	// The first death returns beside the anchor, one charge the poorer,
-	// with the spent charge's own sound behind the respawn.
 	pos, noBlock := servertest.KillAndRespawn(t, c, entityID, "Wanderer")
 	if noBlock {
 		t.Error("the first respawn said no respawn block")
@@ -353,7 +279,6 @@ func TestANetherAnchorRespawnSpendsItsCharge(t *testing.T) {
 	expectAnchorDeplete(c, at[0], at[1], at[2])
 	c.MarkLoaded()
 
-	// The second spends the last charge and keeps the point.
 	pos, noBlock = servertest.KillAndRespawn(t, c, entityID, "Wanderer")
 	if noBlock {
 		t.Error("the second respawn said no respawn block")
@@ -370,9 +295,6 @@ func TestANetherAnchorRespawnSpendsItsCharge(t *testing.T) {
 	}
 	c.MarkLoaded()
 
-	// The third finds no charge to come back to: the point goes, the
-	// client is told no respawn block is there, and the body falls back
-	// to the world spawn in the overworld.
 	pos, noBlock = servertest.KillAndRespawn(t, c, entityID, "Wanderer")
 	if !noBlock {
 		t.Error("the out-of-charges anchor's respawn told no missing block")
@@ -388,14 +310,9 @@ func TestANetherAnchorRespawnSpendsItsCharge(t *testing.T) {
 		t.Error("the refused point was kept")
 	}
 	expectAnchorCharges(t, srv, world.NetherName, at[0], at[1], at[2], 0)
-	// The crossing streamed the fresh body's health behind the teleport
-	// this reading stopped at; the next death's reader would take that
-	// health for its own. Drain what is left waiting.
 	c.MarkLoaded()
 	c.Settle()
 
-	// A spawnpoint set on the empty anchor returns to it without a charge
-	// to spend, crossing the overworld death home into the nether.
 	c.ChatCommand("execute in minecraft:the_nether run spawnpoint @s 88 40 88")
 	cx, cy, cz := int64(at[0]), int64(at[1]), int64(at[2])
 	zero := float32(0)
@@ -423,9 +340,7 @@ func TestANetherAnchorRespawnSpendsItsCharge(t *testing.T) {
 	expectAnchorDeplete(c, at[0], at[1], at[2])
 }
 
-// vanilla: RespawnAnchorBlock.canSetSpawn, ServerPlayer.findRespawnAndUseSpawnBlock
 func TestBiomeRespawnAnchor(t *testing.T) {
-	// Biome overrides are process-wide.
 	t.Cleanup(func() {
 		entity.ApplyPackBiomeSpawns(nil)
 		registry.ApplyPackBiomeClimates(nil)
@@ -467,7 +382,6 @@ func TestBiomeRespawnAnchor(t *testing.T) {
 	expectAnchorCharges(t, srv, "", plainsX, y, z, 2)
 	c.ExpectSystemChat("block.minecraft.set_spawn", false)
 
-	// An anchor outside the player's load radius must still use its saved biome.
 	c.ChatCommand("tp @s 112 64 8")
 	c.Settle()
 	c.StandAt(112.5, y, z+0.5, 0)
@@ -476,7 +390,6 @@ func TestBiomeRespawnAnchor(t *testing.T) {
 		return !srv.ChunkLoadedInDimension(world.DimensionName, plainsX, z)
 	})
 	srv.SetOverworldBiome(112, z, "minecraft:desert")
-	// The respawn event runs on the tick loop before the teleport is sent.
 	servertest.ReleaseTicks(t, srv)
 	pos, noBlock := servertest.KillAndRespawn(t, c, entityID, name)
 	if noBlock || pos.X != plainsX+0.5 || pos.Y != y || pos.Z != z-0.5 {
@@ -522,9 +435,6 @@ func (p observeRespawn) Enable(s plugin.Server) error {
 
 func (observeRespawn) Disable() {}
 
-// expectNoAnchorDeplete reads the packet stream of a dimension change the
-// credits' respawn runs until its chunks arrive, failing if a respawn anchor
-// deplete sound comes with it: the credits spend no charge, so none sounds.
 func expectNoAnchorDeplete(c *servertest.Client) {
 	c.T.Helper()
 	soundID, ok := registry.SoundEventID("minecraft:block.respawn_anchor.deplete")
@@ -545,10 +455,6 @@ func expectNoAnchorDeplete(c *servertest.Client) {
 	}
 }
 
-// TestARemovedAnchorDropsTheSpawnPoint replaces the anchor a point names
-// with netherrack and dies: neither anchor nor bed, the point is dropped,
-// the client told no respawn block is there, and the body falls to the
-// overworld spawn.
 func TestARemovedAnchorDropsTheSpawnPoint(t *testing.T) {
 	t.Parallel()
 	srv, c, entityID, at := anchorScene(t, "Wanderer", 2)

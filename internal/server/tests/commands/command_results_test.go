@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestCommandsResultIsTheirCount checks that /execute store result takes the
-// count a command answers rather than 1: the entities killed, the blocks
-// filled and tagged, the players given an item.
-// vanilla: KillCommand.kill, FillCommand.fillBlocks, TagCommand.addTag, GiveCommand.giveItem
 func TestCommandsResultIsTheirCount(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

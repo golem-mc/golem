@@ -5,11 +5,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// tableSound watches one exchange for a table's sound. The sound is queued
-// after the click's direct writes, so it must follow every slot, cursor,
-// property and experience packet of the exchange; vanilla sends it ahead of
-// them, which needs the click's answers on the mailbox too.
-// vanilla: StonecutterMenu$2.onTake, EnchantmentMenu.clickMenuButton
 type tableSound struct {
 	w    *servertest.WindowedClient
 	name string
@@ -34,8 +29,6 @@ func (s *tableSound) tap(id int32, data []byte) {
 	}
 }
 
-// expect checks that exactly one such sound came, at the block's centre,
-// and returns its volume and pitch.
 func (s *tableSound) expect(x, y, z int32) (volume, pitch float32) {
 	s.w.T.Helper()
 	if len(s.got) != 1 {
@@ -73,25 +66,16 @@ func expectTableTake(w *servertest.WindowedClient, name string, slots map[int16]
 	}
 }
 
-// expectStonecutterTake reads a stonecutter take's answer: the corrections,
-// then the cutting's sound once however many takes the click made.
-// vanilla: StonecutterMenu$2.onTake, one per game tick
 func expectStonecutterTake(w *servertest.WindowedClient, slots map[int16]protocol.ItemStack, carried protocol.ItemStack) {
 	w.T.Helper()
 	expectTableTake(w, "minecraft:ui.stonecutter.take_result", slots, carried)
 }
 
-// expectCartographyTake reads a cartography take's answer: the corrections,
-// then the table's sound once however many takes the click made.
-// vanilla: CartographyTableMenu's result slot's onTake, one per game tick
 func expectCartographyTake(w *servertest.WindowedClient, slots map[int16]protocol.ItemStack, carried protocol.ItemStack) {
 	w.T.Helper()
 	expectTableTake(w, "minecraft:ui.cartography_table.take_result", slots, carried)
 }
 
-// expectCorrectedSlotsThenChime is expectCorrectedSlots for a press that
-// enchants: the exchange's one chime at the block's centre comes after the
-// slots, the offers and the experience.
 func expectCorrectedSlotsThenChime(w *servertest.WindowedClient, want map[int16]protocol.ItemStack) {
 	w.T.Helper()
 	snd := newTableSound(w, "minecraft:block.enchantment_table.use")

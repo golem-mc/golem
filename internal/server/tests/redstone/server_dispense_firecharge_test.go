@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestADispensedFireChargeFliesAsASmallFireball checks the charge leaves as a
-// small fireball and sets fire to the air in front of the wall it strikes.
-// vanilla: FireChargeItem.asProjectile
 func TestADispensedFireChargeFliesAsASmallFireball(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)
@@ -30,11 +27,6 @@ func TestADispensedFireChargeFliesAsASmallFireball(t *testing.T) {
 	}
 }
 
-// TestADispensedFireChargeLightsTheCampfireItHits checks the burning charge
-// lights an unlit campfire through its onProjectileHit hook. The charge is
-// shot down onto it: one shot south leaves at y 64.5 and passes over the
-// 7/16-tall campfire.
-// vanilla: AbstractHurtingProjectile.shouldBurn, CampfireBlock.onProjectileHit
 func TestADispensedFireChargeLightsTheCampfireItHits(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.Dispensing(t)

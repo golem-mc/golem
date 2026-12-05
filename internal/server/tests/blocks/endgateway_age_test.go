@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: BlockDataAccessor.setData, TheEndGatewayBlockEntity.getUpdateTag, isSpawning
 func TestEndGatewayDataWriteUpdatesTheClientSpawningAge(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The wear tests: what a creative player's infinite materials spare. Each
-// use runs in both modes, so survival's one wear is the control the creative
-// zero is read against.
-
-// durabilityConfig is the wear tests' world: offline, in the mode asked for.
 func durabilityConfig(mode string) *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -23,9 +18,6 @@ func durabilityConfig(mode string) *config.Config {
 	return cfg
 }
 
-// forEachWearMode runs work in creative and survival, handing it the wear
-// the mode should spend: none for a creative player's infinite materials,
-// one for survival.
 func forEachWearMode(t *testing.T, name string, work func(t *testing.T, srv *server.Server, c *servertest.Client, want int32)) {
 	t.Helper()
 	for _, tc := range []struct {
@@ -40,13 +32,9 @@ func forEachWearMode(t *testing.T, name string, work func(t *testing.T, srv *ser
 	}
 }
 
-// TestACreativeSwordBlowSpendsNoBlade hits a cow in both modes: a survival
-// blade takes the blow's wear, a creative one none.
 func TestACreativeSwordBlowSpendsNoBlade(t *testing.T) {
 	t.Parallel()
 	forEachWearMode(t, "Fencer", func(t *testing.T, srv *server.Server, c *servertest.Client, want int32) {
-		// Twice, so the last reported move is none and nothing sweeps by
-		// speed.
 		c.MoveToGround(2.5, 64, 5.5, true)
 		c.MoveToGround(2.5, 64, 5.5, true)
 		c.Settle()
@@ -65,9 +53,6 @@ func TestACreativeSwordBlowSpendsNoBlade(t *testing.T) {
 	})
 }
 
-// TestAnUnbreakableToolTakesNoWear digs an ice block with a plain diamond
-// pickaxe and with an unbreakable one: the plain tool's wear is the control
-// the unbreakable zero is read against.
 func TestAnUnbreakableToolTakesNoWear(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, durabilityConfig("survival"), "Icebreaker")

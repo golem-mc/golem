@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The translation keys /item answers with.
 const (
 	itemBlockSetKey            = "commands.item.block.replace.success.known_item"
 	itemEntitySetSingleKey     = "commands.item.entity.replace.success.single.known_item"
@@ -34,9 +33,6 @@ const (
 	itemPosOutOfWorldKey       = "argument.pos.outofworld"
 )
 
-// itemFailureText builds the expected System Chat payload of a bare red
-// failure carrying arguments, which is the shape the /item run failures
-// arrive in.
 func itemFailureText(key string, with ...protocol.Text) []byte {
 	var b protocol.Buffer
 	inner := protocol.Text{Translate: key, With: with}
@@ -45,9 +41,6 @@ func itemFailureText(key string, with ...protocol.Text) []byte {
 	return b.Bytes()
 }
 
-// awaitItemFailure reads packets until the bare red failure the key and its
-// arguments make arrives, stepping over the slot updates and success lines
-// on the way.
 func awaitItemFailure(t *testing.T, c *servertest.Client, key string, with ...protocol.Text) {
 	t.Helper()
 	want := itemFailureText(key, with...)
@@ -59,17 +52,12 @@ func awaitItemFailure(t *testing.T, c *servertest.Client, key string, with ...pr
 	t.Fatalf("no bare red failure for %s arrived", key)
 }
 
-// dialItem is a creative-mode operator's connection under that config.
 func dialItem(t *testing.T, name string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.ItemCreativeConfig(), name, servertest.OpsListing(t, name))
 	return srv, c
 }
 
-// TestItemReplaceEntitySetsSlots checks /item replace entity with: every
-// slot word the player's own things answer puts the stack and its count in
-// the window slot the word addresses, and the feedback names the target and
-// the item, with the hover previewing the count the stack carried.
 func TestItemReplaceEntitySetsSlots(t *testing.T) {
 	t.Parallel()
 	_, c := dialItem(t, "Testificate")
@@ -107,16 +95,10 @@ func TestItemReplaceEntitySetsSlots(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemEntityRefusals checks the refusals the entity form answers with:
-// the slot words the grammar knows but the player keeps no slot for, and a
-// count past what the item stacks up to.
 func TestItemEntityRefusals(t *testing.T) {
 	t.Parallel()
 	_, c := dialItem(t, "Testificate")
 
-	// An item the body slot does not take fails the set; a slot the player
-	// lacks (the mob inventory band, machine slots past the player's own
-	// containers) is refused by its word.
 	c.ChatCommand("item replace entity @s armor.body with minecraft:dirt 1")
 	awaitItemFailure(t, c, itemNoChangedKnownItem,
 		protocol.Text{Text: "1 minecraft:dirt"})
@@ -125,8 +107,6 @@ func TestItemEntityRefusals(t *testing.T) {
 	c.ChatCommand("item replace entity @s container.36 with minecraft:dirt 1")
 	awaitItemFailure(t, c, itemTargetNoSlotKey, protocol.Text{Text: "container.36"})
 
-	// A count of more than an unstackable item stacks up to: the vanilla
-	// item argument refuses the stack before anything is written.
 	c.ChatCommand("item replace entity @s weapon.mainhand with minecraft:diamond_sword 5")
 	awaitItemFailure(t, c, itemOverstackedKey,
 		protocol.Text{Text: "minecraft:diamond_sword"},
@@ -134,11 +114,6 @@ func TestItemEntityRefusals(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemReplaceBlock checks /item replace block with and from over a
-// container block: the stack lands in the slot the window and the block
-// entity number the same, the feedback names the place and the item, a
-// block that keeps no container and a slot the container does not have are
-// refused, and the from form copies a slot - an empty one as air.
 func TestItemReplaceBlock(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Dial(t, servertest.ItemCreativeConfig(), servertest.OpsListing(t, "Testificate"))
@@ -153,11 +128,8 @@ func TestItemReplaceBlock(t *testing.T) {
 		t.Fatal("the registry has no barrel")
 	}
 	servertest.AwaitBlockUpdate(t, c, 2, 64, 3, barrel)
-	// The setblock's own feedback is drained before the /item forms below,
-	// so their answers are the next thing the client reads.
 	servertest.DrainBlockUpdates(t, c, 8)
 
-	// The with form: the stack, its count carried, into the slot named.
 	c.ChatCommand("item replace block 2 64 3 container.13 with minecraft:stone 4")
 	c.ExpectCommandFeedbackText(itemBlockSetKey, servertest.ItemNumber(1),
 		servertest.ItemNumber(2), servertest.ItemNumber(64), servertest.ItemNumber(3),
@@ -166,20 +138,16 @@ func TestItemReplaceBlock(t *testing.T) {
 		t.Errorf("barrel slot 13 = %+v, want four stone", got)
 	}
 
-	// A slot the container does not have is refused by its number, and the
-	// barrel is left alone.
 	c.ChatCommand("item replace block 2 64 3 container.27 with minecraft:dirt 1")
 	awaitItemFailure(t, c, itemTargetNoSlotKey, protocol.Text{Text: "container.27"})
 	if got := srv.InventoryAt(2, 64, 3)[26]; !got.Empty() {
 		t.Errorf("barrel slot 26 = %+v, want it untouched by the refused set", got)
 	}
 
-	// The other block refusal: a place that keeps no container at all.
 	c.ChatCommand("item replace block 3 64 4 container.0 with minecraft:dirt 1")
 	awaitItemFailure(t, c, itemTargetNoContainerKey,
 		servertest.ItemNumber(3), servertest.ItemNumber(64), servertest.ItemNumber(4))
 
-	// The from form copies a slot whole, an empty one as an empty stack.
 	c.ChatCommand("item replace block 2 64 3 container.1 from block 2 64 3 container.13")
 	c.ExpectCommandFeedbackText(itemBlockReplaceKey, servertest.ItemNumber(1),
 		servertest.ItemNumber(2), servertest.ItemNumber(64), servertest.ItemNumber(3))
@@ -193,15 +161,11 @@ func TestItemReplaceBlock(t *testing.T) {
 		t.Errorf("barrel slot 2 = %+v, want the empty source slot copied as nothing", got)
 	}
 
-	// The from form's source refusal: a slot beyond the source's own.
 	c.ChatCommand("item replace block 2 64 3 container.3 from block 2 64 3 container.30")
 	awaitItemFailure(t, c, itemSourceNoSlotKey, protocol.Text{Text: "container.30"})
 	c.Disconnect()
 }
 
-// TestItemFromEntity checks the from form's entity source: a stack read out
-// of one player's slot lands in another's, and a slot no player keeps
-// answers with the source's own refusal.
 func TestItemFromEntity(t *testing.T) {
 	t.Parallel()
 	_, connect := servertest.Start(t, servertest.ItemCreativeConfig(), servertest.OpsListing(t, "Alice", "Bob"))
@@ -211,7 +175,6 @@ func TestItemFromEntity(t *testing.T) {
 	alice.ExpectPlayerAdded("Bob")
 	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
 
-	// Bob's main hand holds emeralds Alice's hotbar copies.
 	bob.ChatCommand("item replace entity Bob weapon.mainhand with minecraft:emerald 3")
 	updates, _ := servertest.AwaitSlotUpdates(t, bob, 1)
 	if updates[0].Slot != 36 || updates[0].Stack.ItemID != servertest.MustItem("minecraft:emerald") {
@@ -227,14 +190,9 @@ func TestItemFromEntity(t *testing.T) {
 	servertest.ExpectFeedbackSoon(t, alice, chats, itemEntitySingleReplaceKey, servertest.ItemNumber(1),
 		servertest.PlayerDisplayComponent("Alice"))
 
-	// A source slot the player keeps none of answers with the source's
-	// refusal, naming the raw id the word parsed to.
 	alice.ChatCommand("item replace entity Alice hotbar.4 from entity Bob mob.inventory.0")
 	awaitItemFailure(t, alice, itemSourceNoSlotKey, protocol.Text{Text: "mob.inventory.0"})
 
-	// The ender chest and the cursor are the player's own things: writing
-	// one ender slot and reading it back into the hotbar, and the same for
-	// the cursor.
 	alice.ChatCommand("item replace entity Alice enderchest.5 with minecraft:emerald 6")
 	alice.ExpectCommandFeedbackText(itemEntitySetSingleKey, servertest.ItemNumber(1),
 		servertest.PlayerDisplayComponent("Alice"),
@@ -244,8 +202,6 @@ func TestItemFromEntity(t *testing.T) {
 	if updates[0].Slot != 42 || updates[0].Stack.ItemID != servertest.MustItem("minecraft:emerald") || updates[0].Stack.Count != 6 {
 		t.Errorf("Alice's ender copy = %+v, want the six emeralds out of her ender chest", updates[0])
 	}
-	// The read names the emeralds it copied, which is the same message the
-	// ender write itself answered with.
 	servertest.ExpectFeedbackSoon(t, alice, chats, itemEntitySingleReplaceKey, servertest.ItemNumber(1),
 		servertest.PlayerDisplayComponent("Alice"))
 	alice.ChatCommand("item replace entity Alice player.cursor with minecraft:apple 2")
@@ -261,9 +217,6 @@ func TestItemFromEntity(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestItemReplaceMobArmour checks a mob's and an armor stand's armour slots:
-// the head takes a helmet and its viewers are sent it, and the chest takes
-// only a piece worn there. vanilla: LivingEntity.createEquipmentSlotAccess
 func TestItemReplaceMobArmour(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItem(t, "Testificate")
@@ -315,10 +268,6 @@ func TestItemReplaceMobArmour(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemSlotGrammar checks the refusals the walk answers the slot word,
-// the count and the item modifier with while the command is still being read.
-// The slot and modifier refusals point where their word ends; the integer
-// argument's where its number begins.
 func TestItemSlotGrammar(t *testing.T) {
 	t.Parallel()
 	_, c := dialItem(t, "Testificate")
@@ -394,9 +343,6 @@ func TestItemSlotGrammar(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemCopiesBetweenEntityAndBlock checks both directions of a copy
-// across the two source kinds: a stack read out of a player's hand lands in
-// a barrel, and one read out of the barrel lands in the hand.
 func TestItemCopiesBetweenEntityAndBlock(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Dial(t, servertest.ItemCreativeConfig(), servertest.OpsListing(t, "Testificate"))
@@ -439,9 +385,6 @@ func TestItemCopiesBetweenEntityAndBlock(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemRefusedWithoutPermission checks that a player who holds no
-// permission level is offered no /item node at all, so the command reads as
-// unknown rather than running.
 func TestItemRefusedWithoutPermission(t *testing.T) {
 	t.Parallel()
 	const command = "item replace entity @s weapon.mainhand with minecraft:stone"
@@ -454,10 +397,6 @@ func TestItemRefusedWithoutPermission(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemFillCyclesAndOverrideEmpties checks the 26.3 set commands over the
-// nine hotbar slots: fill puts the item in every one, replace only in the
-// first, override in the first and empties the rest.
-// vanilla: ItemCommands.fillItemProvider, overrideItemProvider
 func TestItemFillCyclesAndOverrideEmpties(t *testing.T) {
 	t.Parallel()
 	_, c := dialItem(t, "Testificate")
@@ -501,8 +440,6 @@ func TestItemFillCyclesAndOverrideEmpties(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestItemCommandTree checks the /item tree is the 26.3 report's: replace,
-// fill and override share one shape, modify takes the slots and a modifier.
 func TestItemCommandTree(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "Testificate"))

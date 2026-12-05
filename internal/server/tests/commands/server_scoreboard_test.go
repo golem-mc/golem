@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// expectScoreboardFeedback reads the next System Chat message and fails
-// unless it is the success feedback under key; it returns the arguments.
 func expectScoreboardFeedback(t *testing.T, c *servertest.Client, key string) []protocol.Text {
 	t.Helper()
 	got := servertest.FeedbackComponent(t, c)
@@ -23,8 +21,6 @@ func expectScoreboardFeedback(t *testing.T, c *servertest.Client, key string) []
 	return got.With
 }
 
-// expectScoreboardRefusal reads the next System Chat message and fails
-// unless it is the red refusal under key.
 func expectScoreboardRefusal(t *testing.T, c *servertest.Client, key string) []protocol.Text {
 	t.Helper()
 	got := servertest.FeedbackComponent(t, c)
@@ -34,8 +30,6 @@ func expectScoreboardRefusal(t *testing.T, c *servertest.Client, key string) []p
 	return got.Extra[0].With
 }
 
-// bracketedName is the plain name inside an objective's square-bracketed
-// feedback form.
 func bracketedName(t *testing.T, text protocol.Text) string {
 	t.Helper()
 	if text.Translate != "chat.square_brackets" || len(text.With) != 1 {
@@ -51,8 +45,6 @@ func number(text protocol.Text) int64 {
 	return *text.Number
 }
 
-// TestScoreboardObjectives runs /scoreboard objectives through an empty
-// list, an add, a duplicate add, an unknown criteria, a list and a remove.
 func TestScoreboardObjectives(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -108,7 +100,6 @@ func TestScoreboardObjectives(t *testing.T) {
 	c.Disconnect()
 }
 
-// vanilla: ScoreboardCommand.setScore, CommandResponseTracker.ElementType.NON_ZERO
 func TestScoreboardSetCountsNonZeroValues(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -157,9 +148,6 @@ func TestScoreboardSetCountsNonZeroValues(t *testing.T) {
 	}
 }
 
-// TestScoreboardPlayers runs /scoreboard players: set, add, remove and get
-// on a name that is no player, the empty get, an operation and its division
-// by zero, a read-only objective, enabling a trigger, a reset and a list.
 func TestScoreboardPlayers(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -206,7 +194,6 @@ func TestScoreboardPlayers(t *testing.T) {
 	c.ChatCommand("scoreboard players operation Alice points /= Bob points")
 	expectScoreboardRefusal(t, c, "arguments.operation.div0")
 
-	// Floor division and modulus, not Go's truncating ones.
 	c.ChatCommand("scoreboard players set Bob points -3")
 	expectScoreboardFeedback(t, c, "commands.scoreboard.players.set.success.single")
 	c.ChatCommand("scoreboard players operation Alice points %= Bob points")
@@ -243,8 +230,6 @@ func TestScoreboardPlayers(t *testing.T) {
 	c.Disconnect()
 }
 
-// readObjective decodes an Update Objectives packet's name, mode and, for
-// an add, its display name.
 func readObjective(t *testing.T, data []byte) (name string, mode uint8, display string) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -300,10 +285,6 @@ func readScore(t *testing.T, data []byte) (holder, objective string, value int32
 	return holder, objective, value, display
 }
 
-// TestScoreboardSidebarPackets checks what the clients are told: nothing
-// while an objective is shown nowhere, its objective, slot and scores once
-// the sidebar shows it, each change after, and its removal when the sidebar
-// is cleared.
 func TestScoreboardSidebarPackets(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -317,7 +298,6 @@ func TestScoreboardSidebarPackets(t *testing.T) {
 	if name, mode, display := readObjective(t, c.ExpectPlay(protocol.IDPlayUpdateObjectives)); name != "kills" || mode != 0 || display != "kills" {
 		t.Errorf("objective %q mode %d display %q, want kills added", name, mode, display)
 	}
-	// vanilla: DisplaySlot.SIDEBAR has id 1
 	if slot, name := readDisplay(t, c.ExpectPlay(protocol.IDPlayDisplayObjective)); slot != 1 || name != "kills" {
 		t.Errorf("display slot %d objective %q, want kills in the sidebar", slot, name)
 	}
@@ -332,9 +312,6 @@ func TestScoreboardSidebarPackets(t *testing.T) {
 	}
 	expectScoreboardFeedback(t, c, "commands.scoreboard.players.add.success.single")
 
-	// A holder with another score left loses the one; a holder whose last
-	// score goes is removed from every objective.
-	// vanilla: Scoreboard.resetSinglePlayerScore
 	c.ChatCommand("scoreboard objectives add deaths dummy")
 	expectScoreboardFeedback(t, c, "commands.scoreboard.objectives.add.success")
 	c.ChatCommand("scoreboard players set Alice deaths 1")
@@ -369,10 +346,6 @@ func TestScoreboardSidebarPackets(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestScoreboardSurvivesARestart checks that the board outlives the process:
-// the shutdown writes data/minecraft/scoreboard.dat, and a player joining a
-// second server on the same world is sent the displayed objective and its
-// scores.
 func TestScoreboardSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -444,9 +417,6 @@ func TestScoreboardSurvivesARestart(t *testing.T) {
 	again.Disconnect()
 }
 
-// TestScoreboardPlayersResultIsTheScore checks that /execute store result
-// takes the score /scoreboard players get reads and the sum add leaves.
-// vanilla: ScoreboardCommand.getScore, addScore
 func TestScoreboardPlayersResultIsTheScore(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

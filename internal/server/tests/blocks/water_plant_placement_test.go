@@ -46,7 +46,6 @@ func TestUnsupportedWaterPlantsStayUntilANeighbourChanges(t *testing.T) {
 				t.Errorf("plant after 10 ticks = %s, want %s", got.Name(), tc.block.Name())
 			}
 			servertest.ExpectBlockNamed(t, srv, x, y-1, z, "minecraft:air", nil)
-			// Tall seagrass checks its partner when the block above changes.
 			servertest.Setblock(t, c, x+tc.dx, y+tc.dy, z, "stone")
 			if registry.BlockOf(srv.BlockAt(x, y, z)) == tc.block {
 				t.Errorf("%s survived the neighbour change", tc.block.Name())

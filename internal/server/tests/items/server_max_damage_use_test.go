@@ -15,10 +15,6 @@ func withMaxDamage(stack protocol.ItemStack, n int32) protocol.ItemStack {
 	return stack
 }
 
-// TestASwordWithItsOwnMaxDamageBreaksOnItsLastHit: a sword at max_damage=10
-// with nine wear breaks on the next blow instead of lasting its prototype's
-// 1561 uses.
-// vanilla: ItemStack.hurtAndBreak, ItemStack.getMaxDamage
 func TestASwordWithItsOwnMaxDamageBreaksOnItsLastHit(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, durabilityConfig("survival"), "Fencer")

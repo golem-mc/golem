@@ -17,9 +17,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Right-clicking a villager opens its saved trades as a merchant window; a
-// take counts the use and the experience on the villager.
-
 func breadOffer(uses int32) nbt.Compound {
 	recipe := nbt.Compound{
 		"buy":             nbt.Compound{"id": nbt.String("minecraft:emerald"), "count": nbt.Int(2)},
@@ -131,7 +128,6 @@ func TestAVillagerTradesWithOnePlayerUntilTheWindowCloses(t *testing.T) {
 	}
 }
 
-// openTrade right-clicks the villager and returns how many windows opened.
 func openTrade(w *servertest.WindowedClient, villager int32) int {
 	n := 0
 	w.UseOn(villager)
@@ -144,8 +140,6 @@ func openTrade(w *servertest.WindowedClient, villager int32) int {
 	return n
 }
 
-// windowClosedAfter runs act and reports whether the server then closed the
-// window.
 func windowClosedAfter(srv *server.Server, w *servertest.WindowedClient, act func()) bool {
 	act()
 	closed := false
@@ -156,7 +150,6 @@ func windowClosedAfter(srv *server.Server, w *servertest.WindowedClient, act fun
 	return closed
 }
 
-// vanilla: AbstractVillager.stillValid
 func TestAPlayerWalkedOutOfReachLosesTheTradeWindow(t *testing.T) {
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())
 	w := servertest.WindowedOf(t, "Buyer", connect())
@@ -173,7 +166,6 @@ func tp(srv *server.Server, command string) {
 	console.New(strings.NewReader(command), io.Discard, io.Discard, srv).Serve()
 }
 
-// soundsAfterClick counts the sound effects a click on the villager makes.
 func soundsAfterClick(w *servertest.WindowedClient, villager int32) int {
 	n := 0
 	w.UseOn(villager)
@@ -218,7 +210,6 @@ func TestAVillagerWithAProfessionDrawsItsTradesOnFirstUse(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractVillager.addOffersFromTradeSet
 func TestArmorerOffersRepeatAfterRandomSequenceReset(t *testing.T) {
 	cfg := servertest.MobTestConfig()
 	cfg.LevelSeed = "1"
@@ -247,7 +238,6 @@ func TestArmorerOffersRepeatAfterRandomSequenceReset(t *testing.T) {
 		offers := readMerchantOffers(t, data)
 		w.Window = offers.window
 		w.CloseWindow()
-		// Each window has its own ID. The full offer list should match byte for byte.
 		r := protocol.NewReader(data)
 		r.ReadVarInt()
 		return offers, data[len(data)-r.Remaining():]
@@ -263,7 +253,6 @@ func TestArmorerOffersRepeatAfterRandomSequenceReset(t *testing.T) {
 	}
 }
 
-// vanilla: Slot.tryRemove, MerchantContainer.setChanged, AbstractVillager.notifyTrade
 func TestMerchantsSoundOnceWhenTakingATrade(t *testing.T) {
 	for _, tc := range []struct {
 		name, kind string

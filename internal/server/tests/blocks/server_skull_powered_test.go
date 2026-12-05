@@ -5,12 +5,6 @@ import (
 	"testing"
 )
 
-// A head or skull takes POWERED from the neighbour signal, and one set down
-// beside power arrives powered.
-// vanilla: AbstractSkullBlock.neighborChanged, AbstractSkullBlock.getStateForPlacement
-
-// TestAHeadFollowsTheSignalBesideIt covers both edges, for a floor and a
-// wall head.
 func TestAHeadFollowsTheSignalBesideIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

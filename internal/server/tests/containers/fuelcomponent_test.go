@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// openPlaced places the block from the first hotbar slot at (4,64,0) and opens it.
 func openPlaced(t *testing.T, srv interface{ TickSurvival() }, w *servertest.WindowedClient, block string, menu int32) {
 	t.Helper()
 	w.SetCreativeSlot(36, servertest.ItemStack(t, block, 1))
@@ -21,9 +20,6 @@ func openPlaced(t *testing.T, srv interface{ TickSurvival() }, w *servertest.Win
 	w.ExpectContainerOpen(menu, true, 4, 64, 0)
 }
 
-// TestOwnCookingFuelBurnsEightSmelts: a stick carrying cooking_fuel with a
-// burn time of 1600 cooks eight raw iron from one stick. vanilla:
-// AbstractFurnaceBlockEntity.getBurnDuration
 func TestOwnCookingFuelBurnsEightSmelts(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -49,7 +45,6 @@ func TestOwnCookingFuelBurnsEightSmelts(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractFurnaceBlockEntity.consumeFuel
 func TestFurnaceFuelRemainder(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -61,7 +56,6 @@ func TestFurnaceFuelRemainder(t *testing.T) {
 	glassBottle := servertest.ItemStack(t, "minecraft:glass_bottle", 1)
 	lavaBucket := servertest.ItemStack(t, "minecraft:lava_bucket", 1)
 	lavaBucket.SetMaxStackSize(16)
-	// Run the case that spills last so each case starts with no item entities.
 	for x, tc := range []struct {
 		name, fuel string
 		wantSlot   protocol.ItemStack

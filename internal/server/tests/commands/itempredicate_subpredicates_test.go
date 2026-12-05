@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestCommandItemPredicatesMatchComponentPredicateTypes checks that '~' on a
-// component with a predicate type of its own runs that predicate in
-// /execute if items.
-// vanilla: ItemPredicateArgument, DataComponentPredicates
 func TestCommandItemPredicatesMatchComponentPredicateTypes(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -45,7 +41,6 @@ func TestCommandItemPredicatesMatchComponentPredicateTypes(t *testing.T) {
 		}
 	}
 
-	// /clear with a maxCount of 0 counts the matches without removing them.
 	clearCounts := func(predicate string, want bool) {
 		t.Helper()
 		c.ChatCommand("clear @s " + predicate + " 0")

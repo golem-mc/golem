@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: SummonCommand.createEntity, EntityType.loadPassengersRecursive
 func TestSummonedVehiclesLoadNestedMobPassengers(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"oak_boat", "minecart"} {
@@ -71,7 +70,6 @@ func TestSummonedVehiclesLoadNestedMobPassengers(t *testing.T) {
 					t.Errorf("wire passengers of %d = %v, want [%d]", mount, seats[mount], want)
 				}
 			}
-			// Dismount reads the pig's reverse link to the boat or cart.
 			c.ChatCommand(`ride @e[type=pig,limit=1] dismount`)
 			c.Settle()
 			if got := passengers(vehicle); len(got) != 0 {

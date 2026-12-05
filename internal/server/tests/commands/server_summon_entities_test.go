@@ -14,19 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The /summon of the kinds the simulation already runs beyond the mobs: the
-// falling block by the BlockState its tag named, the arrow and the two
-// thrown bodies with the Motion theirs named, the painting by its facing and
-// variant, and the boats the vanilla ids name — each stood up where the command
-// points through the tag a saved body of the kind reads, and each seen
-// arriving as the spawn packet of its kind.
-
-// TestASummonStandsAFallingBlockUpFromItsBlockStateTag summons a falling
-// block whose tag names stone and holds it up with NoGravity: the body
-// arrives where the command says, drawn as the block state ID riding its
-// spawn's data field, held up as the pairing's metadata says, wearing the
-// UUID its tag named, and the success line names it after its block.
-// vanilla: SummonCommand.createEntity, FallingBlockEntity.getTypeName
 func TestASummonStandsAFallingBlockUpFromItsBlockStateTag(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -57,8 +44,6 @@ func TestASummonStandsAFallingBlockUpFromItsBlockStateTag(t *testing.T) {
 		t.Errorf("%d falling blocks stand, want the one", got)
 	}
 
-	// The success line names what stood up after its block, the way a fall's
-	// display name is its block's.
 	display := protocol.Text{
 		Translate: "entity.minecraft.falling_block_type",
 		With:      []protocol.Text{{Translate: "block.minecraft.stone"}},
@@ -75,10 +60,6 @@ func TestASummonStandsAFallingBlockUpFromItsBlockStateTag(t *testing.T) {
 	})
 }
 
-// TestABareFallingBlockSummonLandsAsSand summons a falling block with no
-// tag: the fresh fall is sand, and the body falls where it was stood and
-// lands as the sand block the floor takes.
-// vanilla: FallingBlockEntity's DEFAULT_BLOCK_STATE
 func TestABareFallingBlockSummonLandsAsSand(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -101,9 +82,6 @@ func TestABareFallingBlockSummonLandsAsSand(t *testing.T) {
 	c.AwaitFallingRemoval(spawn.EntityID)
 }
 
-// TestASummonedArrowArrivesOnTheMotionItsTagNamed summons an arrow with the
-// motion its tag named: the shaft arrives where the command says, flying that
-// motion, ownerless.
 func TestASummonedArrowArrivesOnTheMotionItsTagNamed(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -114,8 +92,6 @@ func TestASummonedArrowArrivesOnTheMotionItsTagNamed(t *testing.T) {
 		t.Errorf("the arrow stands at (%g, %g, %g), want (4.5, 70, 4.5)",
 			arrow.X, arrow.Y, arrow.Z)
 	}
-	// The spawn's packed vector carries the motion to its own quantum, so
-	// the nearest fraction is near enough.
 	if math.Abs(arrow.Vx-0.5) > 1e-4 || arrow.Vy != 0 || arrow.Vz != 0 {
 		t.Errorf("the arrow flies (%g, %g, %g), want the motion its tag named (0.5, 0, 0)",
 			arrow.Vx, arrow.Vy, arrow.Vz)
@@ -125,10 +101,6 @@ func TestASummonedArrowArrivesOnTheMotionItsTagNamed(t *testing.T) {
 	}
 }
 
-// TestASummonedItemFrameHangsWhereItsTagSaid summons each frame type, held
-// up by the Fixed flag the tag names: each arrives as its own entity type
-// where the command points.
-// vanilla: SummonCommand.createEntity, ItemFrame.readAdditionalSaveData
 func TestASummonedItemFrameHangsWhereItsTagSaid(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -143,9 +115,6 @@ func TestASummonedItemFrameHangsWhereItsTagSaid(t *testing.T) {
 		x := 7.5 + float64(i)*4
 		c.ChatCommand(fmt.Sprintf(`summon minecraft:%s %g 70 9.5 {Fixed:1b}`, tc.name, x))
 		spawn := c.AwaitSpawn(tc.entityType)
-		// The spawn names the frame's centre, which for the default
-		// downward facing sits near the cell's ceiling; the cell is what
-		// the command position floors to.
 		cx, cy, cz := int32(math.Floor(spawn.X)), int32(math.Floor(spawn.Y)), int32(math.Floor(spawn.Z))
 		if cx != int32(x) || cy != 70 || cz != 9 {
 			t.Errorf("the %s hangs in the cell (%d, %d, %d), want (%d, 70, 9)",
@@ -157,15 +126,9 @@ func TestASummonedItemFrameHangsWhereItsTagSaid(t *testing.T) {
 	}
 }
 
-// TestASummonedThrownBodiesArriveAsTheirKind summons each summonable thrown
-// body with the motion its tag named: each arrives as its own entity type,
-// flying that motion, and drawn as the stack of its kind the item slot its
-// metadata carries says.
 func TestASummonedThrownBodiesArriveAsTheirKind(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
-	// Frozen, the bodies hang where they were summoned: flying, the first
-	// would land and break before the last is summoned on a slow machine.
 	srv.SetTickFrozen(true)
 
 	for i, tc := range []struct {
@@ -187,8 +150,6 @@ func TestASummonedThrownBodiesArriveAsTheirKind(t *testing.T) {
 			t.Errorf("the %s stands at (%g, %g, %g), want (%g, 70, 2.5)",
 				tc.name, spawn.X, spawn.Y, spawn.Z, x)
 		}
-		// The spawn's packed vector carries the motion to its own quantum,
-		// so the nearest fraction is near enough.
 		if math.Abs(spawn.Vx-0.5) > 1e-4 || spawn.Vy != 0 || spawn.Vz != 0 {
 			t.Errorf("the %s flies (%g, %g, %g), want the motion its tag named (0.5, 0, 0)",
 				tc.name, spawn.Vx, spawn.Vy, spawn.Vz)
@@ -204,17 +165,10 @@ func TestASummonedThrownBodiesArriveAsTheirKind(t *testing.T) {
 	}
 }
 
-// TestASummonedPaintingHangsByItsFacingAndVariant summons a kebab facing
-// north before a stone wall, its tag carrying another block_pos besides: the
-// painting hangs in the cell the command's position floors to — the tag's
-// block_pos never moves it — and the metadata says which way it faces and
-// what it is.
-// vanilla: Painting.readAdditionalSaveData, BlockAttachedEntity.readAdditionalSaveData
 func TestASummonedPaintingHangsByItsFacingAndVariant(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
 
-	// The wall the kebab's one cell hangs on, south of the anchor cell.
 	srv.SetBlock(5, 64, 1, servertest.BlockState(t, "minecraft:stone"))
 
 	c.ChatCommand(`summon minecraft:painting 5.5 64 0.5 ` +
@@ -233,14 +187,9 @@ func TestASummonedPaintingHangsByItsFacingAndVariant(t *testing.T) {
 		t.Errorf("the summoned painting's variant = %v, want the kebab",
 			field)
 	}
-	// A hung painting stays put: the periodic survives poll keeps taking it
-	// for the wall behind it.
 	servertest.PollUntil(t, 10*time.Second, func() bool { return srv.PaintingCount() == 1 })
 }
 
-// TestASummonStandsEveryBoatKindUp summons every id of the boats family the
-// item tag names bare, the chest boats among the plain hulls: each
-// arrives as its own entity type, where the command says.
 func TestASummonStandsEveryBoatKindUp(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
@@ -269,7 +218,6 @@ func TestASummonStandsEveryBoatKindUp(t *testing.T) {
 	sort.Strings(kinds)
 
 	for i, kind := range kinds {
-		// Spaced to keep the last hull inside the range a body is tracked at.
 		x := 2.5 + float64(i)*2.5
 		c.ChatCommand(fmt.Sprintf("summon %s %.1f 64.5 2.5", kind, x))
 		want, ok := registry.EntityTypeID(kind)
@@ -287,11 +235,6 @@ func TestASummonStandsEveryBoatKindUp(t *testing.T) {
 	}
 }
 
-// TestASummonedItemKeepsItsAgeOwnerAndHealth summons an item whose compound
-// names the age, the health and the owner a saved item reads: the item stands
-// with all three, and its age is the unlimited-lifetime marker, so it is
-// still there long past the despawn age.
-// vanilla: ItemEntity.readAdditionalSaveData, ItemEntity.tick
 func TestASummonedItemKeepsItsAgeOwnerAndHealth(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
@@ -319,8 +262,6 @@ func TestASummonedItemKeepsItsAgeOwnerAndHealth(t *testing.T) {
 		t.Errorf("the summoned item's owner = %q, want %q", it.Owner, owner.String())
 	}
 
-	// The marker holds the age still, so the item outlives the despawn age
-	// many times over.
 	srv.StopTick()
 	srv.TickEntities(6001)
 	items = srv.ItemsInDimension(world.DimensionName)
@@ -332,15 +273,9 @@ func TestASummonedItemKeepsItsAgeOwnerAndHealth(t *testing.T) {
 	}
 }
 
-// TestASummonedTNTAndOrbFlyTheMotionTheirTagNamed summons a primed TNT and an
-// experience orb tossed straight up: each climbs on its first ticks.
-// vanilla: SummonCommand.createEntity
 func TestASummonedTNTAndOrbFlyTheMotionTheirTagNamed(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Summoner", servertest.OpsListing(t, "Summoner"))
-	// Frozen, the two hold their launch until the ticks below: the climb
-	// is spent in about twenty ticks, which the waits for the spawns could
-	// otherwise run.
 	srv.SetTickFrozen(true)
 
 	c.ChatCommand(`summon minecraft:tnt 5.5 70 5.5 {fuse:200s,Motion:[0.0d,1.0d,0.0d]}`)

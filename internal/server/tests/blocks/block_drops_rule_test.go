@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestBreakingABlockDropsNothingWithBlockDropsOff: a torch broken in survival
-// drops its item while block_drops stands and nothing once it is off.
-// vanilla: Block.popResource
 func TestBreakingABlockDropsNothingWithBlockDropsOff(t *testing.T) {
 	t.Parallel()
 	for _, drops := range []bool{true, false} {

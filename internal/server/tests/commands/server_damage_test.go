@@ -27,8 +27,6 @@ func damageServer(t *testing.T) (id int32, c *servertest.Client, srv *server.Ser
 	return c.EnterWorldAs("Testificate"), c, srv
 }
 
-// damageCow is a cow with the loop stopped, so the hurt window never counts
-// down between commands.
 func damageCow(t *testing.T) (c *servertest.Client, srv *server.Server, cow int32, target string) {
 	t.Helper()
 	_, c, srv = damageServer(t)
@@ -40,7 +38,6 @@ func damageCow(t *testing.T) (c *servertest.Client, srv *server.Server, cow int3
 	return c, srv, cow, mobTarget(t, srv, cow)
 }
 
-// mobTarget names a mob by its UUID, which no other entity shares.
 func mobTarget(t *testing.T, srv *server.Server, id int32) string {
 	t.Helper()
 	u, ok := srv.MobUUID(id)
@@ -57,8 +54,6 @@ func mobHealthIs(t *testing.T, srv *server.Server, id int32, want float64) {
 	}
 }
 
-// TestDamageCommandHurtsByType checks /damage lowers health by the amount,
-// names the type in the Damage Event and kills with that type's message.
 func TestDamageCommandHurtsByType(t *testing.T) {
 	t.Parallel()
 	id, c := damageClient(t)
@@ -72,8 +67,6 @@ func TestDamageCommandHurtsByType(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestDamageCommandKillsWithTheTypesMessage checks a death from /damage
-// uses the damage type's message.
 func TestDamageCommandKillsWithTheTypesMessage(t *testing.T) {
 	t.Parallel()
 	id, c := damageClient(t)
@@ -90,8 +83,6 @@ func TestDamageCommandKillsWithTheTypesMessage(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestDamageCommandRefusesInvulnerable checks a creative player is not
-// hurt by a type that does not bypass invulnerability.
 func TestDamageCommandRefusesInvulnerable(t *testing.T) {
 	t.Parallel()
 	_, c := damageClient(t)
@@ -103,13 +94,9 @@ func TestDamageCommandRefusesInvulnerable(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestDamageCommandScalesWithDifficulty checks an always-scaling type grows
-// by half on hard and is scaled away on peaceful, and a type that never
-// scales is left alone.
 func TestDamageCommandScalesWithDifficulty(t *testing.T) {
 	t.Parallel()
 	_, c, srv := damageServer(t)
-	// Held, so no regeneration lands between a blow and its reading.
 	servertest.HoldTicks(t, srv)
 
 	srv.SetDifficulty(rules.DifficultyHard)
@@ -136,9 +123,6 @@ func TestDamageCommandScalesWithDifficulty(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestDamageCommandHurtsMob checks the mob path: health lowers by the
-// amount, a hit inside the window that does not beat it is refused and a
-// larger one lands only its excess.
 func TestDamageCommandHurtsMob(t *testing.T) {
 	t.Parallel()
 	c, srv, cow, target := damageCow(t)
@@ -157,8 +141,6 @@ func TestDamageCommandHurtsMob(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestDamageCommandMobArmour checks a mob's natural armour softens a type
-// that does not bypass it and a bypassing type lands whole.
 func TestDamageCommandMobArmour(t *testing.T) {
 	t.Parallel()
 	_, c, srv := damageServer(t)
@@ -175,15 +157,11 @@ func TestDamageCommandMobArmour(t *testing.T) {
 	c.Disconnect()
 }
 
-// expectDamageSource reads the next Damage Event and checks its cause and
-// direct entity IDs (entity ID + 1, 0 for none) and its source position.
 func expectDamageSource(t *testing.T, c *servertest.Client, cause, direct int32, at *[3]float64) {
 	t.Helper()
 	damageSourceIs(t, c.ExpectSurvival(protocol.IDPlayDamageEvent), cause, direct, at)
 }
 
-// damageSourceIs checks a Damage Event's cause and direct entity IDs and its
-// source position.
 func damageSourceIs(t *testing.T, data []byte, cause, direct int32, at *[3]float64) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -210,8 +188,6 @@ func damageSourceIs(t *testing.T, data []byte, cause, direct int32, at *[3]float
 	}
 }
 
-// TestDamageCommandAtGivesThePosition checks the at clause puts its position
-// into the Damage Event and no entity behind the source.
 func TestDamageCommandAtGivesThePosition(t *testing.T) {
 	t.Parallel()
 	_, c := damageClient(t)
@@ -224,9 +200,6 @@ func TestDamageCommandAtGivesThePosition(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestDamageCommandByNamesTheEntity checks the by clause makes the entity
-// both cause and direct source of the Damage Event, without a position, and
-// names it in the death message.
 func TestDamageCommandByNamesTheEntity(t *testing.T) {
 	t.Parallel()
 	c, _, cow, target := damageCow(t)

@@ -14,49 +14,20 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The container tests: the crafting of the player's own 2x2 and a table's
-// 3x3, the click modes of the window protocol, the chests and furnaces the
-// world keeps as block entities, and what breaking one spills.
-//
-// These drive a real connection the way the harness does, one crafted click
-// at a time: the client here predicts nothing (it sends the click with no
-// changed slots and an empty cursor), so every correction the server sends
-// back is the server's own idea of what the click did, which is what the
-// tests are after. A made-up client that tracked no state could not echo the
-// state IDs, so the recorder keeps the last one each window said, the way a
-// real client does, and answers every click with it.
-
-// TestCraftingTableMakesSticksAndAPickaxe opens a crafting table on a
-// right-click, fills its 3x3 the way the shaped recipes want - sticks from a
-// column of two planks, then the pickaxe from three ingots over two sticks -
-// and takes each result once, consuming what the grid held.
 func TestCraftingTableMakesSticksAndAPickaxe(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
-	// A table in hand, placed on the ground next to spawn.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:crafting_table", 1))
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	w.ExpectBlockAck()
 
-	// Right-clicking the table opens it: a minecraft:crafting window with
-	// an empty 3x3 and the player's things behind it.
 	w.UseBlock(4, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuCrafting, false, 0, 0, 0)
 
-	// The hotbar's two stacks: planks in the selected slot, ingots in the
-	// next. In the crafting window's numbering the hotbar is slots 37-45,
-	// so these are 37 and 38.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:oak_planks", 64))
 	w.SetCreativeSlot(37, servertest.ItemStack(t, "minecraft:iron_ingot", 64))
 
-	// Sticks: one plank above another, in the left column of the grid -
-	// window slots 1 and 4 - placed with the right-click that leaves one
-	// of the held stack where it was clicked. Every click is drained in
-	// before the next one, since a click echoing a state the server has
-	// already moved past is answered with the whole window rather than the
-	// slots it changed, and an echo is only fresh once the corrections are
-	// read.
 	w.Click(37, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		37: protocol.ItemStack{},
@@ -65,17 +36,12 @@ func TestCraftingTableMakesSticksAndAPickaxe(t *testing.T) {
 	w.Click(1, 1, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		1: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		// One plank is already worth what the data pack says a plank
-		// alone makes: an oak button.
 		0: servertest.ItemStack(t, "minecraft:oak_button", 1),
 	}, servertest.ItemStack(t, "minecraft:oak_planks", 63))
 
 	w.Click(4, 1, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		4: servertest.ItemStack(t, "minecraft:oak_planks", 1),
-		// What the grid was worth once the second plank landed: sticks,
-		// which beat the button because the shaped recipes are tried
-		// before the shapeless ones.
 		0: servertest.ItemStack(t, "minecraft:stick", 4),
 	}, servertest.ItemStack(t, "minecraft:oak_planks", 62))
 
@@ -84,18 +50,10 @@ func TestCraftingTableMakesSticksAndAPickaxe(t *testing.T) {
 		37: servertest.ItemStack(t, "minecraft:oak_planks", 62),
 	}, protocol.ItemStack{})
 
-	// Taking the sticks leaves them on the cursor, the recipe's planks
-	// consumed: the grid is empty and the result nothing again.
 	w.Click(0, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{1: {}, 4: {}, 0: {}},
 		servertest.ItemStack(t, "minecraft:stick", 4))
 
-	// Two of the sticks go where the pickaxe wants them - a stick under
-	// the middle of the top row and one under that, window slots 5 and 8 -
-	// and the two the pattern does not need go into the main inventory
-	// (window slot 20), out of the cursor's way. Two sticks in the grid
-	// are worth nothing on their own, so the result falls back empty on
-	// the way.
 	w.Click(5, 1, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		5: servertest.ItemStack(t, "minecraft:stick", 1),
@@ -113,9 +71,6 @@ func TestCraftingTableMakesSticksAndAPickaxe(t *testing.T) {
 		20: servertest.ItemStack(t, "minecraft:stick", 2),
 	}, protocol.ItemStack{})
 
-	// Three ingots along the top of the grid - window slots 1, 2 and 3 -
-	// and the grid is worth a pickaxe; the rest of the ingots go back to
-	// the hotbar, since the cursor has to be free to take what it made.
 	w.Click(38, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		38: protocol.ItemStack{},
@@ -130,16 +85,12 @@ func TestCraftingTableMakesSticksAndAPickaxe(t *testing.T) {
 	w.Click(2, 1, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		2: servertest.ItemStack(t, "minecraft:iron_ingot", 1),
-		// Two ingots over the two sticks is the hoe's pattern - a 2x3
-		// box with the sticks under one column of it - which fits beside
-		// the empty third column of the grid.
 		0: servertest.ItemStack(t, "minecraft:iron_hoe", 1),
 	}, servertest.ItemStack(t, "minecraft:iron_ingot", 62))
 
 	w.Click(3, 1, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		3: servertest.ItemStack(t, "minecraft:iron_ingot", 1),
-		// The full pattern: three ingots over the two sticks.
 		0: servertest.ItemStack(t, "minecraft:iron_pickaxe", 1),
 	}, servertest.ItemStack(t, "minecraft:iron_ingot", 61))
 
@@ -148,18 +99,11 @@ func TestCraftingTableMakesSticksAndAPickaxe(t *testing.T) {
 		38: servertest.ItemStack(t, "minecraft:iron_ingot", 61),
 	}, protocol.ItemStack{})
 
-	// Taking it leaves the whole grid empty behind, the way the one shaped
-	// recipe consumed exactly what it matched.
 	w.Click(0, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		1: {}, 2: {}, 3: {}, 5: {}, 8: {}, 0: {},
 	}, servertest.ItemStack(t, "minecraft:iron_pickaxe", 1))
 
-	// Closing the window hands the cursor and the grid back to the player,
-	// so what was crafted is not lost with the window: the pickaxe lands
-	// in an empty hotbar slot (the planks and ingots hold 36 and 37), the
-	// main-inventory sticks stay where they were parked, and the window
-	// the player is left looking at is their own.
 	w.CloseWindow()
 	w.ExpectWindowZero()
 	want := map[int]protocol.ItemStack{
@@ -250,24 +194,15 @@ func TestAChestKeepsWhatItTookInAcrossASave(t *testing.T) {
 	}
 }
 
-// TestTwoPlayersSeeEachOthersChestChanges checks the chest as the shared
-// place it is: two windows on the same contents, each lid action counting
-// whoever is looking in, and a click in one appearing in the other without
-// either of them asking.
 func TestTwoPlayersSeeEachOthersChestChanges(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
 
-	// One player alone puts the chest out and drains the placing away.
 	alice := servertest.WindowedOf(t, "Alice", connect())
 	alice.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:chest", 1))
 	alice.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	alice.ExpectBlockAck()
 
-	// The second player joins the same world, and both open the chest:
-	// the first open lifts the lid for one, the second for both, and the
-	// lid tells everyone either way - Bob hears Alice's open too, being
-	// in the world by then.
 	bob := servertest.WindowedOf(t, "Bob", connect())
 	alice.UseBlock(4, 64, 0)
 	alice.ExpectContainerOpen(protocol.MenuGeneric9x3, true, 4, 64, 0)
@@ -278,8 +213,6 @@ func TestTwoPlayersSeeEachOthersChestChanges(t *testing.T) {
 	bob.ExpectLid(4, 64, 0, 1)
 	bob.ExpectLid(4, 64, 0, 2)
 
-	// Alice puts her stack in, and Bob's window shows it arriving: the
-	// chest's slot corrected in his window's own numbering.
 	diamonds := servertest.ItemStack(t, "minecraft:diamond", 13)
 	alice.SetCreativeSlot(36, diamonds)
 	alice.Click(54, 0, protocol.ClickModePickup)
@@ -288,12 +221,10 @@ func TestTwoPlayersSeeEachOthersChestChanges(t *testing.T) {
 	alice.ExpectClickResult(map[int16]protocol.ItemStack{7: diamonds}, protocol.ItemStack{})
 	bob.AwaitWindowSlot(7, diamonds)
 
-	// What the chest holds now, both ends of it agree on.
 	if got := srv.InventoryAt(4, 64, 0); len(got) == 0 || !got[7].Equal(diamonds) {
 		t.Errorf("the shared chest holds %+v in slot 7, want the diamonds", got)
 	}
 
-	// The lids fall as the two of them look away, each hearing both.
 	bob.CloseWindow()
 	bob.ExpectWindowZero()
 	alice.ExpectLid(4, 64, 0, 1)
@@ -304,23 +235,16 @@ func TestTwoPlayersSeeEachOthersChestChanges(t *testing.T) {
 	bob.ExpectLid(4, 64, 0, 0)
 }
 
-// TestClickModesOnAnOpenChest runs the click modes the container protocol
-// carries, on a chest: the shift-click that moves between the chest and the
-// player's own things, the number-key swap, the paint drag that splits the
-// held stack, the creative middle-click that conjures a full stack, and the
-// drop key that throws out of a window's slot.
 func TestClickModesOnAnOpenChest(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
-	// The chest, opened.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:chest", 1))
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	w.ExpectBlockAck()
 	w.UseBlock(4, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuGeneric9x3, true, 4, 64, 0)
 
-	// Slot 0 of the chest takes the stack of diamonds.
 	diamonds := servertest.ItemStack(t, "minecraft:diamond", 13)
 	w.SetCreativeSlot(36, diamonds)
 	w.Click(54, 0, protocol.ClickModePickup)
@@ -328,19 +252,12 @@ func TestClickModesOnAnOpenChest(t *testing.T) {
 	w.Click(0, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{0: diamonds}, protocol.ItemStack{})
 
-	// The shift-click out of the chest lands the stack in the player's
-	// own things from the hotbar's far end: nothing to merge with, so the
-	// first empty - counted from the back the way the vanilla chest menus
-	// fill - is window slot 62, the last hotbar slot.
 	w.Click(0, 0, protocol.ClickModeQuickMove)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		0:  protocol.ItemStack{},
 		62: diamonds,
 	}, protocol.ItemStack{})
 
-	// Apples into the chest's slot 5, to swap with the hotbar's coal by
-	// the number key that names it: everything in the way of the key
-	// trades places, the chest's slot and the hotbar's.
 	apples := servertest.ItemStack(t, "minecraft:apple", 10)
 	coal := servertest.ItemStack(t, "minecraft:coal", 7)
 	w.SetCreativeSlot(36, apples)
@@ -349,19 +266,12 @@ func TestClickModesOnAnOpenChest(t *testing.T) {
 	w.Click(5, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{5: apples}, protocol.ItemStack{})
 	w.SetCreativeSlot(37, coal)
-	// The number-key swap arrives as mode 2 with the key as its button:
-	// key 2, so button 1, which names the second hotbar slot.
 	w.Click(5, 1, protocol.ClickModeSwap)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		5:  coal,
 		55: apples,
 	}, protocol.ItemStack{})
 
-	// The paint drag: a stack of sticks held on the cursor, the drag
-	// begun (slot -999, button 0 starting a left drag), two slots painted
-	// (button 1 adding a slot to a left drag), and the drag ended (button
-	// 2 ending a left drag), which is the moment the stack divides over
-	// them - a whole stack over two empty slots leaving half in each.
 	sticks64 := servertest.ItemStack(t, "minecraft:stick", 64)
 	sticks32 := servertest.ItemStack(t, "minecraft:stick", 32)
 	w.SetCreativeSlot(38, sticks64)
@@ -379,32 +289,20 @@ func TestClickModesOnAnOpenChest(t *testing.T) {
 		11: sticks32,
 	}, protocol.ItemStack{})
 
-	// The middle click a creative player conjures with: mode 3, and
-	// whatever the slot holds, a full stack of it appears on the cursor,
-	// slot untouched.
 	w.Click(10, 2, protocol.ClickModeClone)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{}, sticks64)
 
-	// The drop key with a stack still on the cursor throws nothing: the
-	// vanilla THROW branch runs only with the cursor empty.
 	w.Click(10, 0, protocol.ClickModeThrow)
 	w.ExpectClickResult(nil, sticks64)
 
-	// The conjured stack goes back into the chest's still-empty slot 12
-	// and the cursor empties.
 	w.Click(12, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{12: sticks64}, protocol.ItemStack{})
 
-	// The drop key inside a window throws what the slot holds out of it:
-	// one stick of the painted stack, on the ground as an item entity, the
-	// slot keeping its thirty-one. The spawn takes the mailbox, so it is
-	// awaited rather than drained.
 	w.Click(10, 0, protocol.ClickModeThrow)
 	w.AwaitWindowSlot(10, servertest.ItemStack(t, "minecraft:stick", 31))
 	w.AwaitCursorItem(protocol.ItemStack{})
 	w.ExpectDrop(servertest.ItemStack(t, "minecraft:stick", 1))
 
-	// What the chest itself judges of all that clicking.
 	contents := srv.InventoryAt(4, 64, 0)
 	if got := contents[5]; !got.Equal(coal) {
 		t.Errorf("chest slot 5 = %+v, want the coal", got)
@@ -417,10 +315,6 @@ func TestClickModesOnAnOpenChest(t *testing.T) {
 	}
 }
 
-// TestClickOutsideAWindowDropsTheCarriedStack clicks the world beyond the
-// window - slot -999 - the way a throw does: a left click drops the whole
-// held stack, a right click one item of it, and the cursor ends holding what
-// is left, which is what the vanilla server's own click outside runs.
 func TestClickOutsideAWindowDropsTheCarriedStack(t *testing.T) {
 	t.Parallel()
 	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -431,8 +325,6 @@ func TestClickOutsideAWindowDropsTheCarriedStack(t *testing.T) {
 	w.UseBlock(4, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuCrafting, false, 0, 0, 0)
 
-	// A stack of five on the cursor: the left click outside throws all
-	// five, and the cursor ends empty.
 	sticks := servertest.ItemStack(t, "minecraft:stick", 5)
 	w.SetCreativeSlot(36, sticks)
 	w.Click(37, 0, protocol.ClickModePickup)
@@ -442,8 +334,6 @@ func TestClickOutsideAWindowDropsTheCarriedStack(t *testing.T) {
 	w.ExpectClickResult(nil, protocol.ItemStack{})
 	w.ExpectDrop(sticks)
 
-	// A fresh stack on the cursor: the right click outside throws one, and
-	// the cursor keeps the other four.
 	w.SetCreativeSlot(36, sticks)
 	w.Click(37, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{37: {}}, sticks)
@@ -452,14 +342,10 @@ func TestClickOutsideAWindowDropsTheCarriedStack(t *testing.T) {
 	w.ExpectDrop(servertest.ItemStack(t, "minecraft:stick", 1))
 }
 
-// TestBreakingAChestSpillsWhatItHeld makes a chest, fills it, and breaks the
-// block: what it held lands on the ground as item entities, the block entity
-// comes out of the world, and there is no window to be had from where it was.
 func TestBreakingAChestSpillsWhatItHeld(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
-	// The chest, filled with a stack of diamonds and closed.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:chest", 1))
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	w.ExpectBlockAck()
@@ -474,22 +360,14 @@ func TestBreakingAChestSpillsWhatItHeld(t *testing.T) {
 	w.CloseWindow()
 	w.ExpectWindowZero()
 
-	// The break settles into a spill and nothing else; creative drops no
-	// chest block, so the one item to land is what the chest held. The
-	// spill's dice are seeded, and the seed's first roll is a piece big
-	// enough to carry the whole stack: seventeen diamonds leave as the
-	// one item they went in as.
 	srv.DropSeed(1)
 	w.BreakBlock(4, 64, 0)
 	w.ExpectDrop(diamonds)
 
-	// The block entity is gone from the world.
 	if got := srv.InventoryAt(4, 64, 0); got != nil {
 		t.Errorf("the broken chest still holds %+v", got)
 	}
 
-	// And right-clicking where the chest was is right-clicking air: no
-	// window opens.
 	w.UseBlock(4, 64, 0)
 	w.SettleAndCollect(func(id int32, _ []byte) {
 		if id == protocol.IDPlayOpenScreen {
@@ -498,26 +376,16 @@ func TestBreakingAChestSpillsWhatItHeld(t *testing.T) {
 	})
 }
 
-// pingNow sends a ping every hundred hand-driven ticks. With the loop
-// stopped no keep-alive goes out, and a hand-driven run long enough on a slow
-// machine would leave the connection silent past the server's read deadline.
 func pingNow(c *servertest.Client, tick int32) {
 	if tick%100 == 0 {
 		c.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(int64(tick)) })
 	}
 }
 
-// TestFurnaceSmeltsRawIronOnTheTick checks the whole of a smelt: the coal
-// lights on the first tick, the properties the furnace's window draws itself
-// with move as the ticks go by, the raw iron becomes an iron ingot on the
-// tick the recipe's cooking time comes to, and the block's lit state falls
-// back when the fuel has burned out.
 func TestFurnaceSmeltsRawIronOnTheTick(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
-	// The furnace, opened: three slots of its own and the player's things
-	// behind them, and an idle furnace's four numbers all at zero.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:furnace", 1))
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	w.ExpectBlockAck()
@@ -535,14 +403,8 @@ func TestFurnaceSmeltsRawIronOnTheTick(t *testing.T) {
 		w.AwaitWindowProperty(property, 0)
 	}
 
-	// The furnace is ticked by hand from here on, so that each tick's
-	// numbers can be checked exactly; the main loop would tick it too. It
-	// stops before the coal goes in, or a tick of its own could light the
-	// furnace between the shift-click and the first tick by hand.
 	srv.StopTick()
 
-	// What smelts into the ingredient slot, what burns into the fuel slot:
-	// the shift-click puts each where the furnace wants it.
 	rawIron := servertest.ItemStack(t, "minecraft:raw_iron", 1)
 	ingot := servertest.ItemStack(t, "minecraft:iron_ingot", 1)
 	w.SetCreativeSlot(36, rawIron)
@@ -558,11 +420,6 @@ func TestFurnaceSmeltsRawIronOnTheTick(t *testing.T) {
 		31: protocol.ItemStack{},
 	}, protocol.ItemStack{})
 
-	// One tick, and the coal has caught: the fuel stands at the 1600 ticks
-	// a coal is worth - it burns down from the next tick on - the smelt is
-	// under way towards the 200 the recipe gives, the fuel slot is empty
-	// of its coal, and the furnace block lights. The tick's telling of the
-	// three slots arrives first, the four numbers after them.
 	srv.TickBlockEntities()
 	w.AwaitWindowSlot(0, rawIron)
 	w.AwaitWindowSlot(1, protocol.ItemStack{})
@@ -577,19 +434,12 @@ func TestFurnaceSmeltsRawIronOnTheTick(t *testing.T) {
 		t.Error("the furnace block did not light")
 	}
 
-	// The smelt works its way there, a property at a time: each tick is
-	// awaited at exactly the progress it should be at, which both pins the
-	// pacing down and keeps the mailbox no deeper than the packets of one
-	// tick, the awaiting itself being the reading.
 	for tick := int32(2); tick <= 199; tick++ {
 		srv.TickBlockEntities()
 		pingNow(w.Client, tick)
 		w.AwaitWindowProperty(protocol.FurnacePropertyProgress, tick)
 	}
 
-	// The two-hundredth tick finishes it: the raw iron is gone, the fuel
-	// slot long since empty, an iron ingot in the output, and the progress
-	// reset to nothing - 199 ticks of the coal spent getting there.
 	srv.TickBlockEntities()
 	w.AwaitWindowSlot(0, protocol.ItemStack{})
 	w.AwaitWindowSlot(1, protocol.ItemStack{})
@@ -603,16 +453,9 @@ func TestFurnaceSmeltsRawIronOnTheTick(t *testing.T) {
 		t.Errorf("after the smelt, %d of the coal's %d ticks are left", lit, litTotal)
 	}
 
-	// The output is taken like anything else, and the ingot is a real
-	// stack a player can hold.
 	w.Click(2, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{2: protocol.ItemStack{}}, ingot)
 
-	// The coal keeps the furnace lit with nothing to smelt, until it
-	// burns out and the block falls back to unlit. The awaiting is of the
-	// fuel itself now, counting down one tick at a time to the last of
-	// the coal - after which the furnace says nothing more, having
-	// nothing left to say.
 	for tick := int32(201); tick <= 1601; tick++ {
 		srv.TickBlockEntities()
 		pingNow(w.Client, tick)
@@ -633,8 +476,6 @@ func TestFurnaceSmeltsRawIronOnTheTick(t *testing.T) {
 	}
 }
 
-// furnaceLit reports whether the furnace block at the position is in its
-// lit state, which is the fire its clients draw with.
 func furnaceLit(srv *server.Server, x, y, z int32) (lit bool, ok bool) {
 	state := srv.BlockAt(x, y, z)
 	name, props, known := registry.BlockStateName(state)
@@ -644,29 +485,16 @@ func furnaceLit(srv *server.Server, x, y, z int32) (lit bool, ok bool) {
 	return registry.ParseStateProps(props)["lit"] == "true", true
 }
 
-// TestAnAnvilMendsARenamedSwordAndChargesForIt opens an anvil, mends a worn
-// sword with a diamond, names the mended sword and takes it, and checks the
-// whole of what the window said on the way: the result the inputs make, the
-// cost the property names for mending and rename alike, the take's level
-// spend, and the anvil's own use event sounding where it stands. The wear
-// roll the take carries cannot falsify any of this: a first wear on a
-// pristine anvil only chips it, and the chipped and damaged anvils answer
-// the same window, while the use event sounds whatever the roll decided.
 func TestAnAnvilMendsARenamedSwordAndChargesForIt(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
 
-	// The anvil, opened: no block entity behind it - the anvil keeps no
-	// state of its own - and thirty-nine slots, its three and the
-	// player's thirty-six.
 	if slots := w.OpenAnvil(srv); len(slots) != 39 {
 		t.Errorf("the anvil window has %d slots, want its 3 and the player's 36", len(slots))
 	}
 
-	// Levels to pay the take from, set the way /xp would.
 	srv.SetExperienceLevels("Testificate", 10)
 
-	// A worn sword onto the anvil's first slot.
 	sword := servertest.ItemStack(t, "minecraft:diamond_sword", 1)
 	sword.Damage = 780
 	srv.GiveSlot("Testificate", player.HotbarSlot, sword)
@@ -676,9 +504,6 @@ func TestAnAnvilMendsARenamedSwordAndChargesForIt(t *testing.T) {
 	w.Click(0, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{0: sword}, protocol.ItemStack{})
 
-	// A diamond onto the second: the window mends the sword by a quarter
-	// of its life, the result carrying the mending's own one-unit repair
-	// cost, and the cost property names one level for it.
 	diamond := servertest.ItemStack(t, "minecraft:diamond", 1)
 	srv.GiveSlot("Testificate", player.HotbarSlot, diamond)
 	w.Drain()
@@ -693,18 +518,11 @@ func TestAnAnvilMendsARenamedSwordAndChargesForIt(t *testing.T) {
 		t.Errorf("the mending's cost = %d, want 1", got)
 	}
 
-	// The name field: this rename names the mended sword, which the
-	// window answers with the renamed result and the rename's own level
-	// on top of the mending's.
 	renamed := mended
 	name := protocol.Text{Text: "Sharp Sword"}
 	renamed.CustomName = &name
 	w.RenameInAnvil("Sharp Sword", renamed, 2)
 
-	// The take: the renamed sword off the result, the inputs emptied
-	// behind it, the cost back to nothing, two of the ten levels gone -
-	// the mending's one and the rename's one - and the anvil's use
-	// event sounding where it stands.
 	w.Click(2, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
 		0: protocol.ItemStack{},
@@ -722,8 +540,6 @@ func TestAnAnvilMendsARenamedSwordAndChargesForIt(t *testing.T) {
 	}
 }
 
-// namedDirt is count dirt carrying the custom name name, the stack the
-// anvil's rename makes of plain dirt.
 func namedDirt(t *testing.T, name string, count int32) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, "minecraft:dirt", count)
@@ -732,20 +548,12 @@ func namedDirt(t *testing.T, name string, count int32) protocol.ItemStack {
 	return stack
 }
 
-// anvilWithNamedCursor opens an anvil with levels to pay from and builds the
-// state the result-click tests start from: count of the renamed dirt on the
-// cursor, the way the window's own take builds it, and one plain dirt
-// swapped into the first input behind the cursor's back - the window worth
-// one more of what the cursor already holds.
 func anvilWithNamedCursor(t *testing.T, count int32) (*server.Server, *servertest.WindowedClient) {
 	t.Helper()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
 	w.OpenAnvil(srv)
-	// Levels to pay the takes from, set the way /xp would.
 	srv.SetExperienceLevels("Testificate", 10)
 
-	// The cursor's stack: count dirt into the first input, renamed, and
-	// the whole result taken onto the empty cursor.
 	srv.GiveSlot("Testificate", player.HotbarSlot, servertest.ItemStack(t, "minecraft:dirt", count))
 	w.Drain()
 	w.Click(30, 0, protocol.ClickModePickup)
@@ -759,8 +567,6 @@ func anvilWithNamedCursor(t *testing.T, count int32) (*server.Server, *servertes
 		t.Errorf("levels after the build take = %d, want 9", got)
 	}
 
-	// One plain dirt into the first input without the cursor's help - the
-	// number-key swap.
 	srv.GiveSlot("Testificate", player.HotbarSlot, servertest.ItemStack(t, "minecraft:dirt", 1))
 	w.Drain()
 	w.Click(0, 0, protocol.ClickModeSwap)
@@ -772,20 +578,12 @@ func anvilWithNamedCursor(t *testing.T, count int32) (*server.Server, *servertes
 	return srv, w
 }
 
-// TestAShiftClickFeedsAnAnvilsInputs shifts an enchanted book out of the
-// player's things into the open anvil: into the first input when it is
-// empty, into the second when the first is taken - and the recompute the
-// moved input triggers answers the combine and its cost.
 func TestAShiftClickFeedsAnAnvilsInputs(t *testing.T) {
 	t.Parallel()
 
-	// The book the shifts carry: one level of sharpness stored in it,
-	// the magic a second input's book hands the anvil's maths.
 	book := servertest.ItemStack(t, "minecraft:enchanted_book", 1)
 	book.StoredEnchantments = map[int32]int32{servertest.SharpnessID(t): 1}
 
-	// Both inputs empty: the book lays in the first, and the recompute
-	// of a lone book leaves the result slot and the cost as they were.
 	t.Run("the first input", func(t *testing.T) {
 		t.Parallel()
 		srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -800,16 +598,12 @@ func TestAShiftClickFeedsAnAnvilsInputs(t *testing.T) {
 		}, protocol.ItemStack{})
 	})
 
-	// The first input taken: the book lays in the second, and the
-	// recompute the moved input triggers makes the sharpness join the
-	// sword, the cost property naming the one level it charged.
 	t.Run("the second", func(t *testing.T) {
 		t.Parallel()
 		srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
 
 		w.OpenAnvil(srv)
 
-		// A sword into the first input, the plain pickup way.
 		sword := servertest.ItemStack(t, "minecraft:diamond_sword", 1)
 		srv.GiveSlot("Testificate", player.HotbarSlot, sword)
 		w.Drain()
@@ -818,7 +612,6 @@ func TestAShiftClickFeedsAnAnvilsInputs(t *testing.T) {
 		w.Click(0, 0, protocol.ClickModePickup)
 		w.ExpectClickResult(map[int16]protocol.ItemStack{0: sword}, protocol.ItemStack{})
 
-		// The book shift-clicked out of the hotbar.
 		srv.GiveSlot("Testificate", player.HotbarSlot, book)
 		w.Drain()
 		w.Click(30, 0, protocol.ClickModeQuickMove)
@@ -839,16 +632,6 @@ func TestAShiftClickFeedsAnAnvilsInputs(t *testing.T) {
 var containerNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.BlockChanges).With(
 	protocol.IDPlayAckBlockChange, protocol.IDPlaySoundEffect, protocol.IDPlaySyncPosition)
 
-// awaitWindowClosed waits, within ticks ticks, for the window the server is
-// closing on its player: the Close Container naming the open window, and the
-// player's own window told hotbar slot 1 holds handedBack (an empty
-// handedBack waits for the close alone). A test with its tick loop stopped
-// passes 0 ticks, once whatever closes the window has run. The teleport's
-// position sync, the block changes of whatever took the container away, and
-// the tick end's acknowledgement of an earlier interaction of this client's
-// own are read past on the way. The slot correction is waited for itself,
-// not settled for: the tick writes it after the close, and the connection
-// can answer a ping between the two.
 func awaitWindowClosed(w *servertest.WindowedClient, srv *server.Server, ticks int, handedBack protocol.ItemStack) {
 	w.T.Helper()
 	closed := false
@@ -891,36 +674,22 @@ func awaitWindowClosed(w *servertest.WindowedClient, srv *server.Server, ticks i
 	}
 }
 
-// TestATeleportedPlayerHasTheirWindowClosed checks the validity the vanilla
-// server runs on the open menu every tick: a player teleported out of reach
-// of the container they were looking into has the window closed on them, the
-// Close Container naming it and the cursor's stack handed back into their
-// inventory.
-// vanilla: AbstractContainerMenu.stillValid
 func TestATeleportedPlayerHasTheirWindowClosed(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
 	w.OpenHopper()
 
-	// A stack lifted onto the cursor, which the close has to hand back.
 	sticks := servertest.ItemStack(t, "minecraft:stick", 7)
 	w.SetCreativeSlot(37, sticks)
 	w.Click(33, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{33: {}}, sticks)
 
-	// The console teleports the player thirty-two blocks out, past the
-	// reach the vanilla menu stays valid within.
 	console.New(strings.NewReader("tp Testificate 32 64 0\n"), io.Discard, io.Discard, srv).Serve()
 
 	awaitWindowClosed(w, srv, 20, sticks)
 }
 
-// TestAContainerGoneFromUnderAWindowClosesIt checks the other half of the
-// open menu's validity: the container has to still be there. A hopper
-// /setblock'd away from the console closes the window on its player, with
-// the cursor handed back.
-// vanilla: Container.stillValidBlockEntity
 func TestAContainerGoneFromUnderAWindowClosesIt(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -932,9 +701,6 @@ func TestAContainerGoneFromUnderAWindowClosesIt(t *testing.T) {
 	w.Click(33, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{33: {}}, sticks)
 
-	// The console replaces the hopper with stone: its block entity goes
-	// with the block, and the window over nothing closes with the next
-	// tick's validity check.
 	console.New(strings.NewReader("setblock 4 64 0 minecraft:stone\n"), io.Discard, io.Discard, srv).Serve()
 
 	awaitWindowClosed(w, srv, 20, sticks)

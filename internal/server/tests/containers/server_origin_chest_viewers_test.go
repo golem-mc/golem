@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A trade or mount window keeps its block position at the origin, so a chest
-// there neither changes nor closes it.
-// vanilla: ContainerOpenersCounter.recheckOpeners, ServerPlayer.containerMenu
 func TestOriginChestChangesLeaveTradeAndMountWindowsAlone(t *testing.T) {
 	t.Parallel()
 	stone := protocol.ItemStack{ItemID: registry.MustItem("minecraft:stone"), Count: 1}
@@ -75,9 +72,6 @@ func TestOriginChestChangesLeaveTradeAndMountWindowsAlone(t *testing.T) {
 			servertest.HoldTicks(t, srv)
 			tc.open(t, srv, w)
 
-			// A lid count of this chest ignores the entity menu: the close
-			// leaves no opener, and so does the recheck booked for five
-			// ticks later.
 			lids := func(ticks int) (counts []int) {
 				breaker.ReadTicks(srv, ticks, func(id int32, data []byte) bool {
 					if id == protocol.IDPlayBlockAction {
@@ -90,12 +84,9 @@ func TestOriginChestChangesLeaveTradeAndMountWindowsAlone(t *testing.T) {
 				})
 				return counts
 			}
-			// The shaft keeps the chest unblocked and the opener in reach.
 			breaker.ChatCommand("fill 0 1 0 0 2 0 minecraft:air")
 			breaker.ChatCommand("tp Breaker 0.5 1 0.5")
 			lids(0)
-			// Open and close land on one tick boundary, so the recheck the
-			// open booked is the one five ticks on, and it finds no opener.
 			breaker.UseBlock(0, 0, 0)
 			if got := lids(0); len(got) != 1 || got[0] != 1 {
 				t.Fatalf("lid counts after opening the chest = %v, want [1]", got)

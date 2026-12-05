@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// bareZombie stands the client beside a still zombie with nothing on its
-// head and returns the zombie's entity ID.
 func bareZombie(t *testing.T, srv *server.Server, w *servertest.WindowedClient) int32 {
 	t.Helper()
 	w.MoveToGround(2.5, 64, 5.5, true)
@@ -23,7 +21,6 @@ func bareZombie(t *testing.T, srv *server.Server, w *servertest.WindowedClient) 
 	return id
 }
 
-// equipmentUpdates runs n ticks and returns the stacks sent for the mob's wire slot.
 func equipmentUpdates(t *testing.T, srv *server.Server, w *servertest.WindowedClient, id int32, n int, wireSlot uint8) []protocol.ItemStack {
 	t.Helper()
 	var updates []protocol.ItemStack
@@ -50,10 +47,6 @@ func equipmentUpdates(t *testing.T, srv *server.Server, w *servertest.WindowedCl
 	return updates
 }
 
-// TestEquipOnInteractPutsTheHelmetOnAZombie: a helmet whose own equippable
-// has equip_on_interact goes on a zombie's bare head when used on it, and
-// the hand is emptied.
-// vanilla: ItemStack.interactLivingEntity, Equippable.equipOnTarget
 func TestEquipOnInteractPutsTheHelmetOnAZombie(t *testing.T) {
 	t.Parallel()
 	srv, w := givenWindowed(t, servertest.SurvivalTestConfig(), `diamond_helmet[equippable={slot:"head",equip_on_interact:true}]`)

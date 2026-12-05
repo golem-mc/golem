@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// tntRuleScene is a stopped server with the actor attached and tnt_explodes
-// set to allowed, and a TNT block at (6,65,0).
 func tntRuleScene(t *testing.T, allowed bool) (*server.Server, *servertest.Client, uint16) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)

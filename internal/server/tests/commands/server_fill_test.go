@@ -16,22 +16,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// fillSectionsFixture is the Update Section Blocks packet a vanilla server
-// answers "fill 20 -64 20 22 -62 22 glowstone" with: one section at
-// (1, -4, 1), twenty-seven glowstone entries, each the state and the
-// section-local cell it landed in. The section, count and cells are a
-// vanilla capture; the state is glowstone's in the blocks report, 8686.
 const fillSectionsFixture = "00000400001ffffc1bc0cafb10d1c8fb10e1cafb10c0ccfb10e1c8fb10e2c8fb10d1ccfb10d0c8fb10d2c8fb10d1cafb10d2cafb10d0cafb10d0ccfb10c2cafb10d2ccfb10c2ccfb10e0c8fb10e2cafb10c1cafb10e0cafb10c0c8fb10c1ccfb10c2c8fb10e0ccfb10e1ccfb10c1c8fb10e2ccfb10"
 
-// awaitSectionBlocks reads packets until an Update Section Blocks packet
-// arrives whose section position and set of changed cells are the captured
-// ones, answering keep-alives, keeping the System Chat messages it passes on
-// the way for the caller - which is where a fill's feedback lands when it
-// races the section packet - and holding everything else read past for
-// whoever reads next. The entries a vanilla server lists come out of a hash
-// of the cells it changed, so the order they ride in is the order that hash
-// made of them; the test reads the section and the count exactly and the
-// entries as the set they are.
 func awaitSectionBlocks(t *testing.T, c *servertest.Client, wantHex string) [][]byte {
 	t.Helper()
 	wantRaw, err := hex.DecodeString(wantHex)
@@ -64,15 +50,11 @@ func awaitSectionBlocks(t *testing.T, c *servertest.Client, wantHex string) [][]
 	return nil
 }
 
-// expectFillFeedback checks the count feedback a fill that changed something
-// sends, the number being the count the command reported.
 func expectFillFeedback(t *testing.T, c *servertest.Client, chats [][]byte, count int64) {
 	t.Helper()
 	servertest.ExpectFeedbackSoon(t, c, chats, "commands.fill.success", protocol.Text{Number: &count})
 }
 
-// expectFillRefusal checks the single bare red message a fill that refuses
-// sends, with no context line after it.
 func expectFillRefusal(t *testing.T, c *servertest.Client, key string) {
 	t.Helper()
 	want := servertest.CommandErrorMessageForTest(key)
@@ -81,10 +63,6 @@ func expectFillRefusal(t *testing.T, c *servertest.Client, key string) {
 	}
 }
 
-// TestFillPutsItsRegionInTheWorldAndTellsTheSections checks /fill against the
-// bytes a vanilla server sent for the same command: the section packet carries
-// every changed cell of the region - state and section-local position - and
-// the feedback names the count.
 func TestFillPutsItsRegionInTheWorldAndTellsTheSections(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -173,11 +151,6 @@ func TestFillAndCloneRefuseWhatTheVanillaServerRefuses(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestFillModesShapeTheRegion checks the modes that decide which cells of the
-// region the fill's block lands in: the default fills everything, hollow
-// walls the region and empties its inside, keep fills only the air, outline
-// walls it and leaves its inside alone, and strict replaces without waking
-// the world.
 func TestFillModesShapeTheRegion(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -208,53 +181,36 @@ func TestFillModesShapeTheRegion(t *testing.T) {
 	expectFillFeedback(t, c, nil, 27)
 	interior(0, "a hollowed inside")
 
-	// Keep fills only what holds air, so it puts the walls' inside back.
 	c.ChatCommand("fill 4 68 4 8 72 8 glass keep")
 	expectFillFeedback(t, c, nil, 27)
 	interior(glass, "a kept fill")
 
-	// Outline touches only the walls, so over a solid region it changes
-	// nothing and is refused.
 	c.ChatCommand("fill 4 68 4 8 72 8 glass outline")
 	expectFillRefusal(t, c, "commands.fill.failed")
 
 	c.ChatCommand("fill 4 68 4 8 72 8 air")
 	expectFillFeedback(t, c, nil, 125)
 
-	// Over an empty region an outline walls it and leaves the inside
-	// holding air.
 	c.ChatCommand("fill 4 68 4 8 72 8 glass outline")
 	expectFillFeedback(t, c, nil, 98)
 	interior(0, "an outlined inside")
 
-	// Strict is the plain fill without the wake.
 	c.ChatCommand("fill 4 68 4 8 72 8 glass strict")
 	expectFillFeedback(t, c, nil, 27)
 	interior(glass, "a strict fill")
 	c.Disconnect()
 }
 
-// drainPendingPackets drops whatever the connection still holds - the tail
-// of a fill's physics arriving behind the feedback that ordered it - so that
-// a later expectNoPacket judges only what arrives after it.
 func drainPendingPackets(t *testing.T, srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	c.Pushback = nil
 	c.ReadTicks(srv, 30, func(int32, []byte) bool { return false })
 }
 
-// fillLightBound is how many Update Light packets the relight that follows
-// the cube fill may cost the client: one relight over the whole region's
-// box, where a column-at-a-time relight storms the client with one packet
-// per chunk it touched per column.
 const fillLightBound = 48
 
-// drainFillRelights counts packets while the workers finish, then flushes their
-// last results. Held ticks cannot bound work on the independent lighting pool.
 func drainFillRelights(t *testing.T, srv *server.Server, c *servertest.Client) int {
 	t.Helper()
-	// Pace pending work on the wall clock so waiting cannot advance the
-	// other client's keep-alive deadline faster than it can answer.
 	servertest.ReleaseTicks(t, srv)
 	done := make(chan struct{})
 	go func() {
@@ -279,18 +235,11 @@ func drainFillRelights(t *testing.T, srv *server.Server, c *servertest.Client) i
 		case <-timer.C:
 			t.Fatal("the fill's relight workers did not finish")
 		default:
-			// Keep flushing while work is pending so a packet flood is counted,
-			// rather than coalesced into one flush after all workers finish.
 			c.ReadTicks(srv, 1, read)
 		}
 	}
 }
 
-// TestFillAnswersTheMaximumRegionPromptly checks the worst a player can ask
-// of /fill: a region of the 32768-block maximum, two shapes of it — a 32³
-// cube and a wide slab — answered within two ticks each, and the
-// relight that follows the cube covering the region's box once rather than
-// once per column.
 func TestFillAnswersTheMaximumRegionPromptly(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -299,7 +248,6 @@ func TestFillAnswersTheMaximumRegionPromptly(t *testing.T) {
 
 	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Testificate"))
 	c := connect().Join("Testificate")
-	// Watch the fill from the border of its chunks' view as well.
 	edge := servertest.JoinAtViewEdge(t, srv, connect, "Edge")
 	servertest.HoldTicks(t, srv)
 
@@ -308,8 +256,6 @@ func TestFillAnswersTheMaximumRegionPromptly(t *testing.T) {
 		t.Fatal("the registry has no stone")
 	}
 
-	// 32×32×32 is the cap at once, in the air over the flat ground: every
-	// one of its cells changes, so the count names the cap.
 	changed := int64(32768)
 	var answer protocol.Buffer
 	answer.PutText(protocol.Text{Translate: "commands.fill.success", With: []protocol.Text{{Number: &changed}}})
@@ -331,8 +277,6 @@ func TestFillAnswersTheMaximumRegionPromptly(t *testing.T) {
 		t.Errorf("the cube fill's relight sent %d Update Light packets, want at most %d", seenLight, fillLightBound)
 	}
 
-	// The same cap in a wide slab: 64×64×8 spans sixteen chunks, the shape
-	// that pays for one re-encode per chunk instead of one per block.
 	c.ChatCommand("fill -48 100 -48 15 107 15 stone")
 	if !c.ReadTicks(srv, 2, func(id int32, data []byte) bool {
 		return id == protocol.IDPlaySystemChat && bytes.Equal(data, answer.Bytes())
@@ -340,8 +284,6 @@ func TestFillAnswersTheMaximumRegionPromptly(t *testing.T) {
 		t.Fatal("the slab fill's answer did not arrive within 2 ticks")
 	}
 
-	// The light work of the slab is drained too, so the run leaves nothing
-	// behind for the cleanup to race, but only the cube's flood is judged.
 	drainFillRelights(t, srv, c)
 
 	for x := int32(-48); x <= 15; x++ {
@@ -365,10 +307,6 @@ func TestFillAnswersTheMaximumRegionPromptly(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestFillDestroyBreaksWhatItCovers checks the destroy mode: the blocks the
-// region held break the way a player's break does, dropping what their loot
-// tables hold, and the fill counts them changed even where its block went
-// nowhere new.
 func TestFillDestroyBreaksWhatItCovers(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -389,8 +327,6 @@ func TestFillDestroyBreaksWhatItCovers(t *testing.T) {
 	c.Disconnect()
 }
 
-// fillDropTotal sums one item's stacks lying in the overworld, the count a
-// destroy's spilled contents and rolled loot should come out with.
 func fillDropTotal(srv *server.Server, name string) int32 {
 	var n int32
 	for _, it := range srv.ItemsInDimension(world.DimensionName) {
@@ -401,11 +337,6 @@ func fillDropTotal(srv *server.Server, name string) int32 {
 	return n
 }
 
-// TestFillCarriesTheTagToEveryCell checks the tag a fill's block argument
-// carries: every cell the fill puts the block in takes the tag the way the
-// vanilla fill gives it to each block it places, the spawners tell the
-// clients their data, a fill that changes nothing is refused, and one whose
-// tag changes what the cells hold counts them again.
 func TestFillCarriesTheTagToEveryCell(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -436,20 +367,15 @@ func TestFillCarriesTheTagToEveryCell(t *testing.T) {
 			}
 		}
 	}
-	// A spawner is one of the entities the clients are told of, so each
-	// cell speaks once.
 	for range 4 {
 		servertest.ExpectBlockEntityData(t, c)
 	}
 	c.Drain()
 
-	// The same fill again changes nothing, which the vanilla server
-	// refuses.
 	c.ChatCommand("fill 20 64 20 21 64 21 minecraft:spawner{MaxNearbyEntities:9}")
 	servertest.AwaitCommandFailure(t, c, "commands.fill.failed")
 	c.Drain()
 
-	// A tag that changes what the cells hold counts them all again.
 	c.ChatCommand("fill 20 64 20 21 64 21 minecraft:spawner{MaxNearbyEntities:12}")
 	servertest.ExpectFeedbackSoon(t, c, nil, "commands.fill.success", protocol.Text{Number: &four})
 	for x := int32(20); x <= 21; x++ {
@@ -467,10 +393,6 @@ func TestFillCarriesTheTagToEveryCell(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestFillReplaceAppliesAFilterWithoutStates checks that a replace filter
-// naming a bare block id, with no block states, still picks the cells: a
-// filter no cell matches fills nothing, and one some cells match fills only
-// those.
 func TestFillReplaceAppliesAFilterWithoutStates(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -506,8 +428,6 @@ func TestFillReplaceAppliesAFilterWithoutStates(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestFillKeepCountsEveryAirAsEmpty checks that keep fills cave air and
-// void air as well as plain air.
 func TestFillKeepCountsEveryAirAsEmpty(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -544,9 +464,6 @@ func TestFillKeepCountsEveryAirAsEmpty(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestBlockArgumentsTakeSpacesInsideTheirBrackets checks that a block state
-// or predicate may carry whitespace inside its property list and block
-// entity tag, and that fill and clone read the predicate across its words.
 func TestBlockArgumentsTakeSpacesInsideTheirBrackets(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

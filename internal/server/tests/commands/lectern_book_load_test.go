@@ -14,7 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LecternBlockEntity.loadAdditional, WrittenBookContent.resolveForItem
 func TestSetblockLecternResolvesItsBook(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -35,7 +34,6 @@ func TestSetblockLecternResolvesItsBook(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 3, 63, 1, "minecraft:comparator", map[string]string{"powered": "false"})
 }
 
-// vanilla: LecternBlockEntity.loadAdditional
 func TestSavedLecternResolvesItsBookOnLoad(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -69,7 +67,6 @@ func TestSavedLecternResolvesItsBookOnLoad(t *testing.T) {
 	}
 }
 
-// vanilla: BlockItem.updateCustomBlockEntityTag, LecternBlockEntity.loadAdditional
 func TestPlacedLecternItemResolvesItsBookData(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

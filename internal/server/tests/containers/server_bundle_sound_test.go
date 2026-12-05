@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: BundleItem.overrideStackedOnOther, overrideOtherStackedOnMe
 func TestBundleClicksPlaySoundsOnlyToNearbyPlayers(t *testing.T) {
 	t.Parallel()
 	dirt := servertest.ItemStack(t, "minecraft:dirt", 64)
@@ -51,7 +50,6 @@ func TestBundleClicksPlaySoundsOnlyToNearbyPlayers(t *testing.T) {
 				w.Click(36, 0, protocol.ClickModePickup)
 				c.Settle()
 			}
-			// Drain setup before watching both sides of the click.
 			watcher.Settle()
 			w.Click(tc.slot, tc.button, protocol.ClickModePickup)
 			var clickerSounds []soundHeard

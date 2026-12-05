@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// structureScene is a creative operator and a world directory the tests read
-// the saved templates from.
 func structureScene(t *testing.T) (*server.Server, *servertest.Client, string) {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -23,7 +21,6 @@ func structureScene(t *testing.T) (*server.Server, *servertest.Client, string) {
 	return srv, c, cfg.LevelName
 }
 
-// buildShape lays three marker blocks in the 3x3x3 box at (11,64,10).
 func buildShape(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	servertest.Setblock(t, c, 11, 64, 10, "minecraft:stone")
@@ -31,8 +28,6 @@ func buildShape(t *testing.T, c *servertest.Client) {
 	servertest.Setblock(t, c, 13, 66, 12, "minecraft:oak_planks")
 }
 
-// saveShape saves the box at (11,64,10) as test:house from a save block at
-// (10,64,10), the offset being one block east.
 func saveShape(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	servertest.Setblock(t, c, 10, 64, 10, "minecraft:structure_block[mode=save]")
@@ -49,10 +44,6 @@ func stateName(state uint16) string {
 	return name
 }
 
-// TestAStructureBlockSavesATemplateTheReaderLoadsBack: the Save button writes
-// the box the block's offset and size name under generated/ as a template
-// file, air included, and the world's template reader reads it unchanged.
-// vanilla: StructureBlockEntity.saveStructure
 func TestAStructureBlockSavesATemplateTheReaderLoadsBack(t *testing.T) {
 	t.Parallel()
 	_, c, dir := structureScene(t)
@@ -84,10 +75,6 @@ func TestAStructureBlockSavesATemplateTheReaderLoadsBack(t *testing.T) {
 	}
 }
 
-// TestAPoweredLoadStructureBlockPlacesTheTemplate: a load block powered by a
-// lever copies the saved shape, turned by its rotation about the block's
-// offset, once per rise.
-// vanilla: StructureBlock.neighborChanged, StructureBlockEntity.placeStructure
 func TestAPoweredLoadStructureBlockPlacesTheTemplate(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := structureScene(t)
@@ -109,21 +96,15 @@ func TestAPoweredLoadStructureBlockPlacesTheTemplate(t *testing.T) {
 	c.UseBlock(30, 65, 10)
 	servertest.RunTicks(t, srv, 4)
 
-	// Clockwise 90 sends (x,z) to (-z,x) around the origin (31,64,10).
 	servertest.ExpectBlockNamed(t, srv, 31, 64, 10, "minecraft:stone", nil)
 	servertest.ExpectBlockNamed(t, srv, 30, 65, 11, "minecraft:gold_block", nil)
 	servertest.ExpectBlockNamed(t, srv, 29, 66, 12, "minecraft:oak_planks", nil)
 
-	// The rise placed once: a block broken after it stays gone while the
-	// lever holds.
 	servertest.Setblock(t, c, 31, 64, 10, "minecraft:air")
 	servertest.RunTicks(t, srv, 4)
 	servertest.ExpectBlockNamed(t, srv, 31, 64, 10, "minecraft:air", nil)
 }
 
-// TestAStructureBlockPacketNeedsACreativeOperator: a player who is no
-// operator, and an operator in survival, change nothing.
-// vanilla: ServerGamePacketListenerImpl.handleSetStructureBlock
 func TestAStructureBlockPacketNeedsACreativeOperator(t *testing.T) {
 	t.Parallel()
 	packet := servertest.StructureBlockPacket{
@@ -165,10 +146,6 @@ func mustState(t *testing.T, mode string) uint16 {
 	return state
 }
 
-// TestDetectSizeTakesTheCornersOfTheSameName: the Detect button sets the save
-// block's offset and size from the corner blocks sharing its name and
-// ignores corners of another name.
-// vanilla: StructureBlockEntity.detectSize
 func TestDetectSizeTakesTheCornersOfTheSameName(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := structureScene(t)
@@ -216,10 +193,6 @@ func loadPacket(x int32, action int32, name string, size [3]int8) servertest.Str
 	}
 }
 
-// TestIntegrityDropsBlocksFromASeededLoad: integrity 0 places nothing, and
-// the same seed at half integrity places the same blocks twice and another
-// seed places different ones.
-// vanilla: StructureBlockEntity.placeStructure, BlockRotProcessor
 func TestIntegrityDropsBlocksFromASeededLoad(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := structureScene(t)
@@ -253,7 +226,6 @@ func TestIntegrityDropsBlocksFromASeededLoad(t *testing.T) {
 	}
 }
 
-// powerAbove puts a lever above the structure block at (x, 64, 10) and flips it.
 func powerAbove(t *testing.T, srv *server.Server, c *servertest.Client, x int32) {
 	t.Helper()
 	servertest.Setblock(t, c, x, 65, 10, "minecraft:lever[face=floor,facing=north]")
@@ -263,9 +235,6 @@ func powerAbove(t *testing.T, srv *server.Server, c *servertest.Client, x int32)
 	servertest.RunTicks(t, srv, 4)
 }
 
-// TestAPoweredSaveBlockCapturesIntoTheCacheOnly: the rise saves the box for
-// the next load but writes no file.
-// vanilla: StructureBlock.trigger
 func TestAPoweredSaveBlockCapturesIntoTheCacheOnly(t *testing.T) {
 	t.Parallel()
 	srv, c, dir := structureScene(t)

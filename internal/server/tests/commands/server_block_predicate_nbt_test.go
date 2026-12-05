@@ -10,19 +10,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBlockPredicateMatchesBlockEntityNBT checks a block predicate's
-// compound: it picks only a cell whose block entity's saved tag contains it,
-// in /execute if block, /clone filtered and /fill replace alike, and a cell
-// with no block entity fails it even where the block or tag matches.
-// vanilla: BlockPredicateArgument.BlockPredicate.test, TagPredicate.test
 func TestBlockPredicateMatchesBlockEntityNBT(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
-	// Two chests two cells apart, so they never join; the first holds a
-	// diamond.
 	c.ChatCommand("setblock 2 100 2 minecraft:chest")
 	c.ExpectCommandFeedback("commands.setblock.success", "2", "100", "2")
 	c.ChatCommand("setblock 4 100 2 minecraft:chest")
@@ -45,7 +38,6 @@ func TestBlockPredicateMatchesBlockEntityNBT(t *testing.T) {
 		{"execute if block 4 100 2 " + diamondChest, fail},
 		{`execute if block 2 100 2 #minecraft:guarded_by_piglins[type=single]{Items:[{id:"minecraft:diamond"}]}`, pass},
 		{"execute if block 6 100 2 #minecraft:replaceable{}", fail},
-		// Air is in the tag, but holds no block entity for {} to match.
 		{"execute if block 3 100 2 #minecraft:replaceable", pass},
 		{"execute if block 3 100 2 #minecraft:replaceable{}", fail},
 	} {
@@ -62,7 +54,6 @@ func TestBlockPredicateMatchesBlockEntityNBT(t *testing.T) {
 
 	one := int64(1)
 
-	// The filtered clone copies the diamond chest alone.
 	c.ChatCommand("clone 2 100 2 4 100 2 2 102 2 filtered " + diamondChest)
 	c.ExpectCommandFeedbackText("commands.clone.success", protocol.Text{Number: &one})
 	if got := srv.BlockAt(2, 102, 2); got != chest {
@@ -72,7 +63,6 @@ func TestBlockPredicateMatchesBlockEntityNBT(t *testing.T) {
 		t.Errorf("clone destination of the empty chest = %d, want air", got)
 	}
 
-	// The fill clears the diamond chest alone.
 	c.ChatCommand("fill 2 100 2 4 100 2 minecraft:air replace " + diamondChest)
 	c.ExpectCommandFeedbackText("commands.fill.success", protocol.Text{Number: &one})
 	if got := srv.BlockAt(2, 100, 2); got != 0 {

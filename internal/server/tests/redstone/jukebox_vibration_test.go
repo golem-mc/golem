@@ -14,11 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A record entering or leaving a jukebox is a block_change vibration
-// (frequency 11) heard by a calibrated sensor tuned to 11. Insertion posts a
-// source-free event for the state change and a player-attributed one for the
-// use; ejection posts only the source-free one, and an empty slot none.
-// vanilla: JukeboxBlockEntity.notifyItemChangedInJukebox, JukeboxPlayable.tryInsertIntoJukebox
 func TestJukeboxDiscChangeVibration(t *testing.T) {
 	t.Parallel()
 	srv, c := survivalScene(t)
@@ -60,7 +55,6 @@ func TestJukeboxDiscChangeVibration(t *testing.T) {
 	}
 	quiet := func() {
 		t.Helper()
-		// Ten active ticks, then ten of cooldown.
 		servertest.UntilTicks(t, srv, 25, "the sensor to settle", func() bool {
 			return registry.StateValue(srv.BlockAt(4, 64, 4), registry.PropSculkSensorPhase) == "inactive"
 		})
@@ -81,9 +75,6 @@ func TestJukeboxDiscChangeVibration(t *testing.T) {
 	expect("ejection", rules.GameEventContext{Affected: empty})
 }
 
-// A click on a jukebox that claims a record but holds none ejects nothing and
-// posts no vibration.
-// vanilla: JukeboxBlock.useWithoutItem, JukeboxBlockEntity.popOutTheItem
 func TestEmptyJukeboxClickIsSilent(t *testing.T) {
 	t.Parallel()
 	srv, c := survivalScene(t)

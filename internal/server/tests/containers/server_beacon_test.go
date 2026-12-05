@@ -16,23 +16,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The beacon's tests: the pyramid its level is counted from, the window
-// over its payment slot, and the Set Beacon Effect its Confirm button
-// sends - the payment spent on the choices the pyramid's level can hold,
-// applied every 80-tick cycle the block entity runs to the players the
-// level's reach covers. The step clock is what makes the cycles land
-// exactly where the tests step.
-
-// The beacon's own slots and the window numbers of the player's things
-// in its window.
 const (
 	beaconPaymentSlot = int16(0)
 	beaconHotbar0     = int16(1 + 27) // the payment slot, then 27 of the player's
 )
 
-// stepBeaconCycle advances the stopped loop to the next tick whose world age
-// the beacon's own 80-tick update runs on, and answers that age. Vanilla's
-// cycle is the game time modulo eighty. vanilla: BeaconBlockEntity.tick
 func stepBeaconCycle(t *testing.T, srv *server.Server, clock *servertest.StepClock) int64 {
 	t.Helper()
 	for {
@@ -43,8 +31,6 @@ func stepBeaconCycle(t *testing.T, srv *server.Server, clock *servertest.StepClo
 	}
 }
 
-// beaconCycleServer is a stopped-clock server: the beacon's cycles land
-// where the test steps rather than fifty milliseconds apart.
 func beaconCycleServer(t *testing.T) (*server.Server, func() *servertest.Client, *servertest.StepClock) {
 	t.Helper()
 	clock := servertest.NewStepClock()
@@ -55,8 +41,6 @@ func beaconCycleServer(t *testing.T) (*server.Server, func() *servertest.Client,
 	return srv, connect, clock
 }
 
-// buildPyramid lays the 3x3 iron layer a one-level pyramid is at the feet
-// of the beacon the tests stand at (4,64,0).
 func buildPyramid(t *testing.T, srv *server.Server) {
 	t.Helper()
 	for dx := int32(-1); dx <= 1; dx++ {
@@ -68,10 +52,6 @@ func buildPyramid(t *testing.T, srv *server.Server) {
 	}
 }
 
-// placeBeacon stands the beacon itself at (4,64,0) from the client's own
-// hotbar, a player's placement of it, and reads the ack the tick the
-// stopped loop owes it carries: the placement settles before the step, so
-// the step's tick is the one that acknowledges it.
 func placeBeacon(t *testing.T, srv *server.Server, clock *servertest.StepClock, w *servertest.WindowedClient) {
 	t.Helper()
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:beacon", 1))
@@ -81,8 +61,6 @@ func placeBeacon(t *testing.T, srv *server.Server, clock *servertest.StepClock, 
 	w.ExpectBlockAck()
 }
 
-// openBeacon opens the beacon at (4,64,0) and reads the window back: the
-// one payment slot and the player's thirty-six things.
 func openBeacon(t *testing.T, w *servertest.WindowedClient) []protocol.ItemStack {
 	t.Helper()
 	w.UseBlock(4, 64, 0)
@@ -93,8 +71,6 @@ func openBeacon(t *testing.T, w *servertest.WindowedClient) []protocol.ItemStack
 	return slots
 }
 
-// payBeacon lays one iron ingot into the payment slot from the client's
-// own hotbar, the two clicks a player's pickup makes of it.
 func payBeacon(t *testing.T, w *servertest.WindowedClient) {
 	t.Helper()
 	ingot := servertest.ItemStack(t, "minecraft:iron_ingot", 1)
@@ -105,28 +81,15 @@ func payBeacon(t *testing.T, w *servertest.WindowedClient) {
 	w.ExpectClickResult(map[int16]protocol.ItemStack{beaconPaymentSlot: ingot}, protocol.ItemStack{})
 }
 
-// chooseBeaconSpeed confirms speed as the primary choice, no secondary.
 func chooseBeaconSpeed(w *servertest.WindowedClient) {
 	w.T.Helper()
 	w.ChooseBeaconEffects(servertest.OptionalEffect{Present: true, Effect: registry.MustMobEffect("minecraft:speed")}, servertest.OptionalEffect{})
 }
 
-// TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor is the beacon's own
-// story: a beacon placed on a 3x3 iron pyramid opens the window of the
-// menu the client knows, whose properties tell the pyramid's one level;
-// one iron ingot paid into the payment slot buys the speed its Confirm
-// asks for; the next cycles give the player in reach the speed for as
-// long as the beacon stands, while a player out of the level's twenty
-// blocks gets nothing. The payment is spent - the slot empties - and the
-// choices stay with the block entity, so the window's reopening tells the
-// speed again.
 func TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor(t *testing.T) {
 	t.Parallel()
 	srv, connect, clock := beaconCycleServer(t)
 
-	// Faraway joins first, so that the packets of its joining and its
-	// walk out of reach all land in Testificate's own join; the joined
-	// world above the placement is quiet from there on.
 	far := servertest.WindowedOf(t, "Faraway", connect())
 	far.MoveTo(30.5, 64, 0.5, 0, 0)
 	far.Settle()
@@ -136,7 +99,6 @@ func TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor(t *testing.T) {
 	buildPyramid(t, srv)
 	placeBeacon(t, srv, clock, near)
 
-	// The window opens showing the pyramid the beacon's own cycle counted.
 	stepBeaconCycle(t, srv, clock)
 	openBeacon(t, near)
 	props := servertest.CollectWindowProps(near)
@@ -154,9 +116,6 @@ func TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor(t *testing.T) {
 	servertest.ForgetWindowProps(near)
 	chooseBeaconSpeed(near)
 
-	// The confirm spends the payment: the chime goes out ahead of the
-	// corrections, the slot empty of the ingot it held, the primary
-	// property holding the speed it bought.
 	corrected, props, chimed := expectBeaconConfirm(near)
 	if !chimed {
 		t.Error("the confirm did not play the power-select chime")
@@ -173,8 +132,6 @@ func TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor(t *testing.T) {
 		t.Errorf("the confirm moved %d properties, want the primary alone", len(props))
 	}
 
-	// The next cycle gives the player in reach the speed: eleven seconds
-	// of it, ambient, the icon and the particles hung on it.
 	speed := registry.MustMobEffect("minecraft:speed")
 	stepBeaconCycle(t, srv, clock)
 	got := near.AwaitMobEffect()
@@ -183,8 +140,6 @@ func TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor(t *testing.T) {
 		t.Errorf("update mob effect = %+v, want %+v", got, want)
 	}
 
-	// The cycle after it refreshes the speed rather than letting it run
-	// out, the same instance told again - no blend the second time.
 	stepBeaconCycle(t, srv, clock)
 	got = near.AwaitMobEffect()
 	want = servertest.MobEffect{Entity: near.PlayerEntityID, Effect: speed, Amplifier: 0, Duration: 220, Flags: 0x01 | 0x02 | 0x04}
@@ -192,7 +147,6 @@ func TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor(t *testing.T) {
 		t.Errorf("the second update mob effect = %+v, want %+v", got, want)
 	}
 
-	// The player out of reach hears none of it, and is still served.
 	far.SettleAndCollect(func(id int32, _ []byte) {
 		switch id {
 		case protocol.IDPlayUpdateMobEffect, protocol.IDPlayRemoveMobEffect:
@@ -202,8 +156,6 @@ func TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor(t *testing.T) {
 	far.Chat("far away")
 	far.ExpectChat("Faraway", "far away")
 
-	// The choices stay with the block entity: the window reopened tells
-	// the level and the speed again.
 	near.CloseWindow()
 	near.SettleAndCollect(func(int32, []byte) {})
 	openBeacon(t, near)
@@ -218,14 +170,11 @@ func TestTheBeaconOnItsIronPyramidGrantsTheSpeedPaidFor(t *testing.T) {
 		t.Errorf("the reopening sent %d properties, want all %d", len(props), len(wantProps))
 	}
 
-	// The payment is gone: the ingot never came back to the hotbar.
 	if got := srv.InventorySlot("Testificate", player.HotbarSlot); !got.Empty() {
 		t.Errorf("the hotbar slot = %+v, want the paid ingot gone", got)
 	}
 }
 
-// buildFullPyramid lays the four layers a level-4 pyramid is under the
-// beacon the tests stand at (4,64,0).
 func buildFullPyramid(t *testing.T, srv *server.Server) {
 	t.Helper()
 	iron := registry.BlockStates["minecraft:iron_block"]
@@ -240,8 +189,6 @@ func buildFullPyramid(t *testing.T, srv *server.Server) {
 	}
 }
 
-// beaconSoundName returns the name a Sound Effect packet plays, "" for
-// another packet.
 func beaconSoundName(id int32, data []byte) string {
 	if id != protocol.IDPlaySoundEffect {
 		return ""
@@ -255,9 +202,6 @@ func beaconSoundName(id int32, data []byte) string {
 	return name
 }
 
-// awaitBeaconSound reads the connection the window rides until the named
-// beacon sound arrives, reading past the other beacon sounds a cycle may
-// play around it.
 func awaitBeaconSound(w *servertest.WindowedClient, want string) {
 	w.T.Helper()
 	w.AwaitWindowPackets(func(id int32, data []byte) bool {
@@ -265,10 +209,6 @@ func awaitBeaconSound(w *servertest.WindowedClient, want string) {
 	})
 }
 
-// TestABeaconWindowTakesOnlyItsPaymentItem opens a beacon's window and lays
-// a stone and an ingot on its payment slot: the stone is refused and stays
-// on the cursor, the ingot goes in.
-// vanilla: BeaconMenu.PaymentSlot.mayPlace
 func TestABeaconWindowTakesOnlyItsPaymentItem(t *testing.T) {
 	t.Parallel()
 	srv, connect, clock := beaconCycleServer(t)
@@ -285,7 +225,6 @@ func TestABeaconWindowTakesOnlyItsPaymentItem(t *testing.T) {
 	w.Click(beaconPaymentSlot, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(nil, stone)
 
-	// The stone back where it came from, then the ingot, which goes in.
 	w.Click(beaconHotbar0, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{beaconHotbar0: stone}, protocol.ItemStack{})
 
@@ -297,12 +236,6 @@ func TestABeaconWindowTakesOnlyItsPaymentItem(t *testing.T) {
 	w.ExpectClickResult(map[int16]protocol.ItemStack{beaconPaymentSlot: ingot}, protocol.ItemStack{})
 }
 
-// TestABeaconShiftClickFeedsAndEmptiesItsPaymentSlot opens a beacon's window
-// and shift-clicks: a lone ingot out of the player's things goes into the
-// payment slot, a stack of two is more than the slot holds and moves within
-// the player's own things instead, and the payment slot's item comes back
-// out into the player's things.
-// vanilla: BeaconMenu.quickMoveStack
 func TestABeaconShiftClickFeedsAndEmptiesItsPaymentSlot(t *testing.T) {
 	t.Parallel()
 	srv, connect, clock := beaconCycleServer(t)
@@ -312,7 +245,6 @@ func TestABeaconShiftClickFeedsAndEmptiesItsPaymentSlot(t *testing.T) {
 	stepBeaconCycle(t, srv, clock)
 	openBeacon(t, w)
 
-	// A lone ingot shifts from the hotbar into the payment slot.
 	ingot := servertest.ItemStack(t, "minecraft:iron_ingot", 1)
 	w.SetCreativeSlot(36, ingot)
 	w.Drain()
@@ -322,8 +254,6 @@ func TestABeaconShiftClickFeedsAndEmptiesItsPaymentSlot(t *testing.T) {
 		beaconPaymentSlot: ingot,
 	}, protocol.ItemStack{})
 
-	// The payment slot's ingot shifts out into the player's things, the
-	// far end the hotbar fills from first.
 	w.Drain()
 	w.Click(beaconPaymentSlot, 0, protocol.ClickModeQuickMove)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
@@ -332,10 +262,6 @@ func TestABeaconShiftClickFeedsAndEmptiesItsPaymentSlot(t *testing.T) {
 	}, protocol.ItemStack{})
 }
 
-// TestABeaconOnAFullPyramidGrantsBothChoices opens a beacon on a level-4
-// pyramid, pays for speed and regeneration, and reads the two effects one
-// cycle applies: the primary at tier zero, the secondary at tier zero too.
-// vanilla: BeaconBlockEntity.applyEffects
 func TestABeaconOnAFullPyramidGrantsBothChoices(t *testing.T) {
 	t.Parallel()
 	srv, connect, clock := beaconCycleServer(t)
@@ -362,10 +288,6 @@ func TestABeaconOnAFullPyramidGrantsBothChoices(t *testing.T) {
 	}
 }
 
-// expectBeaconConfirm drains all of the confirm's answer at once: its
-// power-select chime by name, the spent slot's correction and the window
-// properties it moved - rather than three passes that would each read past
-// the other's packets.
 func expectBeaconConfirm(w *servertest.WindowedClient) (map[int16]protocol.ItemStack, map[int32]int32, bool) {
 	w.T.Helper()
 	corrected, chimed := make(map[int16]protocol.ItemStack), false
@@ -396,7 +318,6 @@ func expectBeaconConfirm(w *servertest.WindowedClient) (map[int16]protocol.ItemS
 			w.TrackState(window, state)
 			corrected[slot] = stack
 		default:
-			// The properties among the rest of the exchange's traffic.
 			w.Record(id, data)
 		}
 	})
@@ -405,9 +326,6 @@ func expectBeaconConfirm(w *servertest.WindowedClient) (map[int16]protocol.ItemS
 	return corrected, props, chimed
 }
 
-// expectBeaconProps checks that a drained set of properties carries each of
-// the ones named - a property the server did not need to send again is one
-// the map may leave out, so only what changed is checked.
 func expectBeaconProps(w *servertest.WindowedClient, props map[int32]int32, want map[int32]int32) {
 	w.T.Helper()
 	for property, value := range want {
@@ -422,12 +340,6 @@ func expectBeaconProps(w *servertest.WindowedClient, props map[int32]int32, want
 	}
 }
 
-// TestABeaconWithoutItsPyramidRefusesItsChoices stands a beacon on bare
-// ground and pays for a choice: the Confirm whose level cannot hold it is
-// the client lying about its menu, and the connection is disconnected.
-// Heard outside a beacon's window at all, the packet is nothing the
-// connection cares about.
-// vanilla: ServerGamePacketListenerImpl.handleSetBeaconPacket
 func TestABeaconWithoutItsPyramidRefusesItsChoices(t *testing.T) {
 	t.Parallel()
 	srv, connect, clock := beaconCycleServer(t)
@@ -436,13 +348,10 @@ func TestABeaconWithoutItsPyramidRefusesItsChoices(t *testing.T) {
 	w := servertest.WindowedOf(t, "Testificate", connect())
 
 	placeBeacon(t, srv, clock, w)
-	// A confirm with no window open is dropped; the connection lives on.
 	chooseBeaconSpeed(w)
 	w.Chat("still here")
 	w.ExpectChat("Testificate", "still here")
 
-	// The ground holds no pyramid: the cycle the window's level is told by
-	// counts none.
 	stepBeaconCycle(t, srv, clock)
 	openBeacon(t, w)
 	props := servertest.CollectWindowProps(w)
@@ -451,7 +360,6 @@ func TestABeaconWithoutItsPyramidRefusesItsChoices(t *testing.T) {
 	payBeacon(t, w)
 	chooseBeaconSpeed(w)
 
-	// Speed wants the level of a pyramid the beacon has none of.
 	var want protocol.Buffer
 	want.PutText(protocol.Text{Translate: "multiplayer.disconnect.generic"})
 	if reason := w.ExpectPlay(protocol.IDPlayDisconnect); !bytes.Equal(reason, want.Bytes()) {
@@ -459,11 +367,6 @@ func TestABeaconWithoutItsPyramidRefusesItsChoices(t *testing.T) {
 	}
 }
 
-// TestACoveredBeaconGrantsNothing covers the beam a beacon's reach runs
-// under with stone: the level the window tells stays where its last count
-// left it, but no cycle after the cover applies anything - the player who
-// had the speed from the cycles before sees no more of it while the cover
-// stands.
 func TestACoveredBeaconGrantsNothing(t *testing.T) {
 	t.Parallel()
 	srv, connect, clock := beaconCycleServer(t)
@@ -477,15 +380,11 @@ func TestACoveredBeaconGrantsNothing(t *testing.T) {
 	chooseBeaconSpeed(w)
 	w.SettleAndCollect(func(int32, []byte) {})
 
-	// One cycle with the beam clear applies the speed.
 	stepBeaconCycle(t, srv, clock)
 	if got := w.AwaitMobEffect(); got.Effect != registry.MustMobEffect("minecraft:speed") {
 		t.Fatalf("the first cycle applied effect %d, want speed", got.Effect)
 	}
 
-	// The beam covered: the two cycles after it apply nothing - the
-	// eleven seconds the one application lasted still cover them, so any
-	// effect packet in the drain is the beacon giving what the cover took.
 	if !srv.SetBlock(4, 65, 0, registry.BlockStates["minecraft:stone"]) {
 		t.Fatal("the chunk at (4,65,0) was not loaded for the cover")
 	}
@@ -499,16 +398,10 @@ func TestACoveredBeaconGrantsNothing(t *testing.T) {
 		}
 	})
 
-	// The window is still the beacon's and still serves, telling the level
-	// its last count stood at.
 	w.Chat("under the cover")
 	w.ExpectChat("Testificate", "under the cover")
 }
 
-// TestBeaconUsesPlayerBounds: the beacon's reach is tested against the
-// player's current box, scaled and all, and ends at the dimension height
-// above the block.
-// vanilla: BeaconBlockEntity.applyEffects
 func TestBeaconUsesPlayerBounds(t *testing.T) {
 	t.Parallel()
 	srv, connect, clock := beaconCycleServer(t)
@@ -530,8 +423,6 @@ func TestBeaconUsesPlayerBounds(t *testing.T) {
 		srv.RunLine("effect clear Smallfry")
 		stepBeaconCycle(t, srv, clock)
 	}
-	// The level-one area ends at x = 4+1+10+10 = 25. A scale-4 half-width is
-	// float32(0.6)*4/2 = 1.2000000476, so a player at 26.2 reaches just in.
 	srv.RunLine("attribute Testificate minecraft:scale base set 4")
 	srv.RunLine("tp Testificate 26.2 64 0.5")
 	srv.RunLine("tp Smallfry 25.75 64 0.5")
@@ -543,8 +434,6 @@ func TestBeaconUsesPlayerBounds(t *testing.T) {
 		t.Error("a scale-1 player outside the area got speed")
 	}
 
-	// vanilla: EntityDimensions.makeBoundingBox uses a float32 half-width.
-	// Both boxes reach past x = 25 by less than a millionth of a block.
 	srv.RunLine("tp Smallfry 25.3 64 0.5")
 	srv.RunLine("attribute Testificate minecraft:scale base set 16")
 	srv.RunLine("tp Testificate 29.8000001 64 0.5")
@@ -556,7 +445,6 @@ func TestBeaconUsesPlayerBounds(t *testing.T) {
 		t.Error("a scale-16 player overlapping the side by float32 rounding got no speed")
 	}
 
-	// The area's top is the block's top, the reach and the dimension height.
 	top := 64 + 1 + 20 + 384
 	srv.RunLine("attribute Testificate minecraft:scale base set 1")
 	srv.RunLine("tp Testificate 4.5 " + fmt.Sprint(top) + " 0.5")
@@ -570,9 +458,6 @@ func TestBeaconUsesPlayerBounds(t *testing.T) {
 	}
 }
 
-// beaconTraffic drains what the beacon's viewer was sent, in order: the
-// names of the sounds heard and "level" for the level property's packet, plus
-// the last level property, -1 if none came.
 func beaconTraffic(w *servertest.WindowedClient) (order []string, level int32) {
 	w.T.Helper()
 	level = -1
@@ -594,8 +479,6 @@ func beaconTraffic(w *servertest.WindowedClient) (order []string, level int32) {
 	return order, level
 }
 
-// beaconSoundsAndLevel is beaconTraffic without the level's place among the
-// sounds.
 func beaconSoundsAndLevel(w *servertest.WindowedClient) (sounds []string, level int32) {
 	w.T.Helper()
 	order, level := beaconTraffic(w)
@@ -607,8 +490,6 @@ func beaconSoundsAndLevel(w *servertest.WindowedClient) (sounds []string, level 
 	return sounds, level
 }
 
-// stepToBeaconAge steps the stopped loop until the next tick runs at the
-// game time age, and returns once it has.
 func stepToBeaconAge(t *testing.T, srv *server.Server, clock *servertest.StepClock, age int64) {
 	t.Helper()
 	for {
@@ -619,10 +500,6 @@ func stepToBeaconAge(t *testing.T, srv *server.Server, clock *servertest.StepClo
 	}
 }
 
-// beaconScanBoundary places a beacon at game time placeAge with glass at
-// glassY above it and reads the cycle at 80, whose scan has not published,
-// then the next, whose count sees the published beam: level 1, the hum, and
-// the traffic want.
 func beaconScanBoundary(t *testing.T, glassY int32, placeAge int64, want []string) {
 	t.Helper()
 	srv, connect, clock := beaconCycleServer(t)
@@ -653,33 +530,17 @@ func beaconScanBoundary(t *testing.T, glassY int32, placeAge int64, want []strin
 	}
 }
 
-// TestBeaconBeamScanPublishesBeforeTheFirstCycleCounts: a beacon created
-// just before game time 80 with glass thirty blocks above has not finished
-// its scan when tick 80 runs, so that tick still sees the unpublished beam:
-// level 0 and no hum. The next cycle sees the published beam: level 1 and
-// the ambient hum, then the level to the open window.
-// vanilla: BeaconBlockEntity.tick
 func TestBeaconBeamScanPublishesBeforeTheFirstCycleCounts(t *testing.T) {
 	t.Parallel()
 	beaconScanBoundary(t, 94, 78, []string{"minecraft:block.beacon.ambient", "level"})
 }
 
-// TestBeaconBeamScanRunsThroughTheFirstFreeCell: with glass 29 blocks above
-// the beacon the scan covers the 31 cells through the air above the glass,
-// four ticks, and finishes on the cycle's own tick: that tick still counts
-// the unpublished beam. The next cycle also publishes, so its hum and
-// activation come before the level to the open window.
-// vanilla: BeaconBlockEntity.tick (Heightmap WORLD_SURFACE is the first free Y)
 func TestBeaconBeamScanRunsThroughTheFirstFreeCell(t *testing.T) {
 	t.Parallel()
 	beaconScanBoundary(t, 93, 76, []string{"minecraft:block.beacon.ambient",
 		"minecraft:block.beacon.activate", "level"})
 }
 
-// TestBeaconBeamScanPowerSelectUsesLastCompletedScan: a block put into the
-// beam's column leaves the power-select chime on until the scan that finds
-// it has finished and published.
-// vanilla: BeaconBlockEntity.dataAccess
 func TestBeaconBeamScanPowerSelectUsesLastCompletedScan(t *testing.T) {
 	t.Parallel()
 	srv, connect, clock := beaconCycleServer(t)
@@ -688,7 +549,6 @@ func TestBeaconBeamScanPowerSelectUsesLastCompletedScan(t *testing.T) {
 	srv.SetBlock(4, 94, 0, registry.BlockStates["minecraft:glass"])
 	stepToBeaconAge(t, srv, clock, 78)
 	placeBeacon(t, srv, clock, w)
-	// The first cycle that counts a lit beacon.
 	stepBeaconCycle(t, srv, clock)
 	stepBeaconCycle(t, srv, clock)
 	openBeacon(t, w)
@@ -705,8 +565,6 @@ func TestBeaconBeamScanPowerSelectUsesLastCompletedScan(t *testing.T) {
 		t.Fatal("a published clear beam did not chime")
 	}
 
-	// The scans run four ticks each, the first from tick 79, so tick 161 checks
-	// cells 84-93. Stone there ends that scan with an empty beam on that step.
 	srv.SetBlock(4, 90, 0, registry.BlockStates["minecraft:stone"])
 	if !confirm() {
 		t.Error("a scan not yet at the stone chimed no more: the previous result must stand")

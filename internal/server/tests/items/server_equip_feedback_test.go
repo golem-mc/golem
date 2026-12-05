@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// sensorBeside puts a sculk sensor 5 blocks from the player and returns its
-// cell.
 func sensorBeside(t *testing.T, srv *server.Server, name string) [3]int32 {
 	t.Helper()
 	at := srv.PlayerPosition(name)
@@ -21,8 +19,6 @@ func sensorBeside(t *testing.T, srv *server.Server, name string) [3]int32 {
 	return cell
 }
 
-// smallWindowed joins a survival player with the smallest view and simulation
-// distance, which the equip tests need no more than.
 func smallWindowed(t *testing.T) (*server.Server, *servertest.WindowedClient) {
 	t.Helper()
 	cfg := servertest.SurvivalTestConfig()
@@ -34,8 +30,6 @@ func smallWindowed(t *testing.T) (*server.Server, *servertest.WindowedClient) {
 	return srv, w
 }
 
-// expectEquipSound reads the sound sent in the current tick and checks its id
-// and that it plays in the players category.
 func expectEquipSound(t *testing.T, srv *server.Server, w *servertest.WindowedClient, sound string) {
 	t.Helper()
 	want, ok := registry.SoundEventID(sound)
@@ -51,9 +45,6 @@ func expectEquipSound(t *testing.T, srv *server.Server, w *servertest.WindowedCl
 	}
 }
 
-// TestRightClickEquipPlaysSoundAndPostsEvent: putting on armour from the hand
-// plays the piece's equip sound for the wearer and posts the equip event.
-// vanilla: LivingEntity.onEquipItem
 func TestRightClickEquipPlaysSoundAndPostsEvent(t *testing.T) {
 	t.Parallel()
 	srv, w := smallWindowed(t)

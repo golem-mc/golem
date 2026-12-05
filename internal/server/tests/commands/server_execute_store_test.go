@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The /execute store kinds that write NBT, each handed the return value or
-// the success of the command the chain ends in.
-// vanilla: ExecuteCommand.storeData
-
 func TestExecuteStoreRejectsMalformedNBTArguments(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -64,9 +60,6 @@ func TestExecuteStoreRejectsMalformedNBTArguments(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestExecuteStoreWritesTheResultIntoStorage checks the storage store: the
-// result of the run's command scaled and cast to the type word, a success
-// written as 1 or 0, a conditional's count, and a nested execute's.
 func TestExecuteStoreWritesTheResultIntoStorage(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -79,8 +72,6 @@ func TestExecuteStoreWritesTheResultIntoStorage(t *testing.T) {
 	c.ChatCommand("data get storage test:a y")
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:a", "21")
 
-	// The scaled value is cast the way Java casts a double: 3.5 stays a
-	// double, and 700 wraps into a byte through the int.
 	c.ChatCommand("execute store result storage test:a d double 0.5 run data get storage test:a x")
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:a", "7")
 	c.ChatCommand("data get storage test:a d")
@@ -90,7 +81,6 @@ func TestExecuteStoreWritesTheResultIntoStorage(t *testing.T) {
 	c.ChatCommand("data get storage test:a b")
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:a", "-68b")
 
-	// A refused command stores 0 as its success, a passing one 1.
 	c.ChatCommand("execute store success storage test:a s byte 1 run data get storage test:a nope")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("arguments.nbtpath.nothing_found", "nope"))
 	c.ChatCommand("data get storage test:a s")
@@ -100,8 +90,6 @@ func TestExecuteStoreWritesTheResultIntoStorage(t *testing.T) {
 	c.ChatCommand("data get storage test:a s")
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:a", "1b")
 
-	// A chain ending on a counting conditional stores the count, directly
-	// and through a nested execute.
 	for range 2 {
 		c.ChatCommand("summon minecraft:cow 2.5 64 2.5")
 		cow := c.ExpectMobSpawn(protocol.EntityTypeCow)
@@ -118,7 +106,6 @@ func TestExecuteStoreWritesTheResultIntoStorage(t *testing.T) {
 	c.ChatCommand("data get storage test:a m")
 	c.ExpectCommandFeedback("commands.data.storage.query", "test:a", "2")
 
-	// A failing conditional stores 0.
 	c.ChatCommand("execute store result storage test:a n int 1 if entity @e[type=minecraft:pig]")
 	c.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.execute.conditional.fail"))
 	c.ChatCommand("data get storage test:a n")
@@ -127,8 +114,6 @@ func TestExecuteStoreWritesTheResultIntoStorage(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestExecuteStoreWritesANestedStoragePathFromTwoContexts checks that each
-// context's write lands on the live storage and creates the missing parents.
 func TestExecuteStoreWritesANestedStoragePathFromTwoContexts(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -152,8 +137,6 @@ func TestExecuteStoreWritesANestedStoragePathFromTwoContexts(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestExecuteStoreWritesIntoAnEntity checks the entity store: the value
-// loads onto the live body.
 func TestExecuteStoreWritesIntoAnEntity(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")
@@ -171,8 +154,6 @@ func TestExecuteStoreWritesIntoAnEntity(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestExecuteStoreWritesIntoABlockEntity checks the block store: the value
-// lands in the block entity's compound.
 func TestExecuteStoreWritesIntoABlockEntity(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -193,8 +174,6 @@ func TestExecuteStoreWritesIntoABlockEntity(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestExecuteStoreIntoABossbarValue checks that the value store moves the
-// bar's fill and tells the players on it.
 func TestExecuteStoreIntoABossbarValue(t *testing.T) {
 	t.Parallel()
 	_, alice, bob := bossbarTwoPlayers(t)
@@ -216,10 +195,6 @@ func TestExecuteStoreIntoABossbarValue(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestExecuteStoreIntoAScore checks the score store: the result or the
-// success written to every holder named, a selector's bodies by name, and
-// the * that names every holder the board knows.
-// vanilla: ExecuteCommand.storeValue
 func TestExecuteStoreIntoAScore(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Testificate")

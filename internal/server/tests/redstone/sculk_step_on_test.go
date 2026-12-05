@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestStandingOnASculkSensorActivatesIt: a player who sneaks onto a sensor and
-// stands still, and a zombie standing on one, even by the edge of its box,
-// activate it within ten ticks; a warden does not.
-// vanilla: SculkSensorBlock.stepOn
 func TestStandingOnASculkSensorActivatesIt(t *testing.T) {
 	t.Parallel()
 	join := func(t *testing.T) (*server.Server, *servertest.Client) {
@@ -41,7 +37,6 @@ func TestStandingOnASculkSensorActivatesIt(t *testing.T) {
 		want       bool
 	}{
 		{"zombie", "minecraft:zombie", 4.5, true},
-		// The centre is over the air beside the sensor.
 		{"zombie off centre", "minecraft:zombie", 5.1, true},
 		{"warden", "minecraft:warden", 4.5, false},
 	} {

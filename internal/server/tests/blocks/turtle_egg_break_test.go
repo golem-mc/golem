@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: TurtleEggBlock.decreaseEggs
 func TestBreakingATurtleEggTakesOneEgg(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()

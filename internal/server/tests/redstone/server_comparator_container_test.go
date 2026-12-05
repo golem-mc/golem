@@ -1,8 +1,5 @@
 package redstone
 
-// vanilla: BlockEntity.setChanged, Level.updateNeighbourForOutputSignal,
-// CompoundContainer.setChanged, ComparatorBlock.newBlockEntity
-
 import (
 	"fmt"
 	"testing"
@@ -60,10 +57,6 @@ func TestComparatorReadsDropperStackLimit(t *testing.T) {
 	}
 }
 
-// placeAComparatorNorthOfHalf places a comparator one block north of the
-// chest half at (x, y, z), clicking the half's north face while sneaking so
-// the click builds instead of opening the pair. The player looks north, so
-// the comparator faces south, its input the half.
 func placeAComparatorNorthOfHalf(t *testing.T, w *servertest.WindowedClient, srv *server.Server, x, y, z int32) {
 	t.Helper()
 	w.FacePlayer(float64(x)+0.5, 64, 3.5, 180, 0)
@@ -77,27 +70,18 @@ func placeAComparatorNorthOfHalf(t *testing.T, w *servertest.WindowedClient, srv
 	}
 }
 
-// TestComparatorFollowsADoubleChestChangedThroughItsWindow puts a comparator
-// beside each half of a double chest, fills the pair, and then moves more
-// through its window: both comparators read the pair as one, so both wires
-// rise with the change even though the click wrote to a single half.
-// vanilla: Level.updateNeighbourForOutputSignal, CompoundContainer.setChanged
 func TestComparatorFollowsADoubleChestChangedThroughItsWindow(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
 	servertest.PlaceChestPair(t, w, "minecraft:chest", 4, 64, 0)
 
-	// Fifteen full stacks in the left half: a pair of 54 slots reads
-	// floor(15/54*14)+1 = 4.
 	dirt := servertest.ItemStack(t, "minecraft:dirt", 64)
 	for slot := range 15 {
 		if !srv.SetInventoryAt(4, 64, 0, slot, dirt) {
 			t.Fatalf("the left half has no slot %d", slot)
 		}
 	}
-	// A wire beyond each comparator, laid first so the comparator's own
-	// tick wakes it rather than racing its placement.
 	wire, _ := registry.FindState("minecraft:redstone_wire", nil)
 	if !srv.SetBlock(4, 64, -2, wire) || !srv.SetBlock(5, 64, -2, wire) {
 		t.Fatal("the wires' chunks are not loaded")
@@ -107,8 +91,6 @@ func TestComparatorFollowsADoubleChestChangedThroughItsWindow(t *testing.T) {
 	servertest.ExpectWirePower(t, srv, 4, 64, -2, "4")
 	servertest.ExpectWirePower(t, srv, 5, 64, -2, "4")
 
-	// Four more stacks through the window: the pair holds 19, which reads
-	// floor(19/54*14)+1 = 5.
 	w.UseBlock(4, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuGeneric9x6, true, 4, 64, 0)
 	for windowSlot := range int16(4) {
@@ -177,7 +159,6 @@ func TestDoubleChestComparatorWakeDependsOnHowTheSlotChanges(t *testing.T) {
 	w.SetCreativeSlot(36, dirt)
 	w.UseBlock(13, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuGeneric9x6, true, 13, 64, 0)
-	// Slot 27 is in the far half, which opens second in this pair.
 	w.Click(27, 0, protocol.ClickModeSwap)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{27: dirt, 81: {}}, protocol.ItemStack{})
 	expectChestSlot(13, dirt)
@@ -185,12 +166,6 @@ func TestDoubleChestComparatorWakeDependsOnHowTheSlotChanges(t *testing.T) {
 	expectPower("window click into the far half", "0", "0", "1")
 }
 
-// TestAComparatorBehindAConductorSeesTheFartherChestHalfTwoTicksLater changes
-// only the half of a double chest farthest from a comparator, through the
-// chest window: the comparator sits three cells from that half, across the
-// chunk border, behind the other half and a stone block. The wake still
-// reaches it, and the wire changes two ticks after the click.
-// vanilla: CompoundContainer.setChanged, Level.updateNeighbourForOutputSignal, ComparatorBlock.refreshOutputState
 func TestAComparatorBehindAConductorSeesTheFartherChestHalfTwoTicksLater(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
@@ -209,8 +184,6 @@ func TestAComparatorBehindAConductorSeesTheFartherChestHalfTwoTicksLater(t *test
 		t.Fatalf("the wire reads %q before the click, want 0", got)
 	}
 
-	// The click changes a single half; slot 0 is in the half the test
-	// checks below to be the one at x=13.
 	dirt := servertest.ItemStack(t, "minecraft:dirt", 64)
 	w.FacePlayer(13.5, 64, 3.5, 0, 0)
 	w.UseBlock(13, 64, 0)
@@ -237,13 +210,6 @@ func TestAComparatorBehindAConductorSeesTheFartherChestHalfTwoTicksLater(t *test
 	}
 }
 
-// TestAComparatorSeesAContainerChangeTwoTicksLater pins the tick the wire
-// changes on, not only that it changes: a hopper move into a chest schedules
-// the comparator reading the chest for two ticks after the move, so the wire
-// is quiet on the move's own tick and the one after, and changes on the
-// second. A change drained a tick after it was made must not add that tick to
-// the comparator's delay.
-// vanilla: Level.updateNeighbourForOutputSignal
 func TestAComparatorSeesAContainerChangeTwoTicksLater(t *testing.T) {
 	t.Parallel()
 	clock := servertest.NewStepClock()
@@ -253,9 +219,6 @@ func TestAComparatorSeesAContainerChangeTwoTicksLater(t *testing.T) {
 	}, servertest.OpsListing(t, "Watcher"))
 	c.Settle()
 
-	// A hopper feeding a chest, a comparator reading the chest, and the wire
-	// the comparator drives. The placements' own ticks settle before the
-	// item goes into the hopper, so the move below is the only wake.
 	servertest.Setblock(t, c, 4, 64, 0, "minecraft:chest")
 	servertest.Setblock(t, c, 4, 65, 0, "minecraft:hopper[facing=down]")
 	wire, _ := registry.FindState("minecraft:redstone_wire", nil)
@@ -271,9 +234,6 @@ func TestAComparatorSeesAContainerChangeTwoTicksLater(t *testing.T) {
 		t.Fatal("the hopper has no slot 0 to fill")
 	}
 
-	// The move lands on the first tick; the comparator's delay is two ticks
-	// from there, so the wire is still quiet on the move's tick and the
-	// next, and changes on the second.
 	servertest.StepTicks(t, srv, clock, 1)
 	if got := servertest.WirePowerAt(srv, 4, 64, -2); got != "0" {
 		t.Fatalf("the wire changed on the move's own tick (power %q), want 0", got)

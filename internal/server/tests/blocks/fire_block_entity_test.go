@@ -6,9 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestABurnedLecternDropsItsBook burns a lectern holding a book: the block
-// entity goes with the block and the book is thrown out.
-// vanilla: LevelChunk.setBlockState, LecternBlockEntity.preRemoveSideEffects
 func TestABurnedLecternDropsItsBook(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))

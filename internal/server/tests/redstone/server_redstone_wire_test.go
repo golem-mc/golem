@@ -10,12 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// The wire's connections around a placement, a break and a /setblock.
-// vanilla: RedStoneWireBlock.getConnectingSide/updateShape/
-// updateIndirectNeighbourShapes, BlockBehaviour.updateNeighbourShapes.
-
-// TestPlacingWireConnectsTheWireAlreadyThere places a dust beside an existing
-// one; both must face each other.
 func TestPlacingWireConnectsTheWireAlreadyThere(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -29,8 +23,6 @@ func TestPlacingWireConnectsTheWireAlreadyThere(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 6, 64, 5, "minecraft:redstone_wire", map[string]string{"west": "side"})
 }
 
-// TestPlacingCrestWireConnectsTheDustAtTheFoot places a wire on top of a step
-// after the dot at its foot; the foot climbs the step.
 func TestPlacingCrestWireConnectsTheDustAtTheFoot(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -45,8 +37,6 @@ func TestPlacingCrestWireConnectsTheDustAtTheFoot(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 6, 65, 5, "minecraft:redstone_wire", map[string]string{"west": "side"})
 }
 
-// TestBreakingTheStepRemovesTheClimb breaks the step a foot dust climbs: the
-// climb goes and the dust on the step falls with its support.
 func TestBreakingTheStepRemovesTheClimb(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -66,9 +56,6 @@ func TestBreakingTheStepRemovesTheClimb(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, 6, 65, 5, "minecraft:air", nil)
 }
 
-// TestClickingALoneDustTogglesItToACross right-clicks an isolated dust dot:
-// the wire's own use flips a dot to the cross state.
-// vanilla: RedStoneWireBlock.useWithoutItem
 func TestClickingALoneDustTogglesItToACross(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -84,11 +71,6 @@ func TestClickingALoneDustTogglesItToACross(t *testing.T) {
 		map[string]string{"north": "side", "south": "side", "east": "side", "west": "side"})
 }
 
-// TestClickingAConnectedCrossLeavesTheWireAlone is the toggle that is a
-// no-op: the four sides a cross is connected through are real neighbour
-// wires, so re-deriving them makes the same cross and nothing is written.
-// A no-op is a PASS, so a held block's own placement still goes ahead.
-// vanilla: RedStoneWireBlock.useWithoutItem
 func TestClickingAConnectedCrossLeavesTheWireAlone(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -123,10 +105,6 @@ func wireSides(t *testing.T, srv interface{ BlockAt(x, y, z int32) uint16 }, x, 
 	return short[props["north"]] + short[props["east"]] + short[props["south"]] + short[props["west"]]
 }
 
-// TestSetblockWireSidesFollowTheNeighboursAndTheGivenProperties pins that a
-// command-placed wire takes the sides the neighbours ask for, and keeps the
-// ones the block argument spelled out beyond that.
-// vanilla: RedStoneWireBlock.getConnectionState
 func TestSetblockWireSidesFollowTheNeighboursAndTheGivenProperties(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -145,21 +123,10 @@ func TestSetblockWireSidesFollowTheNeighboursAndTheGivenProperties(t *testing.T)
 	}
 }
 
-// TestDecayingWireWakeOrderPulsesSideBranch pins that a decaying wire wakes its
-// cell and six neighbours in vanilla's 16-bucket HashSet<BlockPos> order: when
-// replacing a redstone block with unpowered dust, the west wire's SOUTH
-// neighbour (under an unpowered step-up branch) runs before its EAST neighbour
-// at coordinates where SOUTH hashes into the same or earlier bucket, transiently
-// powering the branch and scheduling a repeater pulse two ticks later.
-// vanilla: DefaultRedstoneWireEvaluator.updatePowerStrength, Vec3i.hashCode
 func TestDecayingWireWakeOrderPulsesSideBranch(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
 
-	// At (4, 70, 4), the decaying line's HashSet<BlockPos> order visits the
-	// west wire's SOUTH neighbour (under the step-up branch) while (4, 70, 4)
-	// still holds transient power 14, whereas a fixed [SELF, W, E, D, U, N, S]
-	// order decays the line to 0 first.
 	const bx, by, bz int32 = 4, 70, 4
 	servertest.Setblock(t, c, bx-1, by-1, bz-1, "stone")
 	servertest.Setblock(t, c, bx, by-1, bz-1, "stone")
@@ -168,14 +135,11 @@ func TestDecayingWireWakeOrderPulsesSideBranch(t *testing.T) {
 	servertest.Setblock(t, c, bx-1, by, bz, "stone")
 	servertest.Setblock(t, c, bx-1, by, bz+1, "stone")
 
-	// Powered wire line fed by the redstone block at (bx, by, bz).
 	servertest.Setblock(t, c, bx, by, bz, "redstone_block")
 	servertest.Setblock(t, c, bx-1, by, bz-1, "redstone_wire")
 	servertest.Setblock(t, c, bx, by, bz-1, "redstone_wire")
 	servertest.Setblock(t, c, bx+1, by, bz-1, "redstone_wire")
 
-	// Side branch one block up, disconnected from the redstone block, feeding a
-	// 1-tick repeater directly at (bx-1, by+1, bz+1).
 	servertest.Setblock(t, c, bx-1, by+1, bz, "redstone_wire")
 	servertest.Setblock(t, c, bx-1, by+1, bz+1, "repeater[delay=1,facing=north,locked=false,powered=false]")
 	c.Settle()
@@ -183,8 +147,6 @@ func TestDecayingWireWakeOrderPulsesSideBranch(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, bx-1, by+1, bz+1, "minecraft:repeater", map[string]string{"powered": "false"})
 
 	servertest.HoldTicks(t, srv)
-	// Replace the redstone block with unpowered dust; its onPlace briefly reads
-	// power 14 from (bx, by, bz-1) before the line decays to 0.
 	servertest.Setblock(t, c, bx, by, bz, "redstone_wire[east=none,north=side,power=0,south=none,west=up]")
 
 	servertest.RunTicks(t, srv, 1)
@@ -197,13 +159,6 @@ func TestDecayingWireWakeOrderPulsesSideBranch(t *testing.T) {
 	servertest.ExpectBlockNamed(t, srv, bx-1, by+1, bz+1, "minecraft:repeater", map[string]string{"powered": "false"})
 }
 
-// TestWirePowerDecayFollowsVanillaHashSetOrder checks that replacing a redstone
-// block with dust beside a powered wire and a lower dust line follows vanilla's
-// DefaultRedstoneWireEvaluator HashSet wake order: at (110,-58,99) the east
-// branch decays before the west step wakes so the observer watching the west
-// note block stays quiet, while at (16,-57,11) the west step wakes first and
-// the observer pulses on ticks 2 and 3.
-// vanilla: DefaultRedstoneWireEvaluator.updatePowerStrength, Vec3i.hashCode
 func TestWirePowerDecayFollowsVanillaHashSetOrder(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

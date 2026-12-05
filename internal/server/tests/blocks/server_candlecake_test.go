@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestCakeUsesLoadedCandleItemTag runs serially because tag tables are process-wide.
-// vanilla: CakeBlock.useItemOn
 func TestCakeUsesLoadedCandleItemTag(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	cfg := servertest.BlockTestConfig()
@@ -51,14 +49,6 @@ func TestCakeUsesLoadedCandleItemTag(t *testing.T) {
 	}
 }
 
-// A candle stands on a full top face and fire on a full top face too, so
-// neither goes on a cake's half-height top: the candle clicks are refused,
-// while the candle-cake interaction and the lighting of an unlit candle cake
-// still answer. vanilla: CandleBlock.canSurvive, FireBlock.canSurvive
-
-// TestACandleStaysOffABittenCake clicks the top of a cut cake and of a candle
-// cake with a candle in hand: neither a full top, so the placement is refused
-// with the refusal echoes, the cake left as it stood and the candle unspent.
 func TestACandleStaysOffABittenCake(t *testing.T) {
 	t.Parallel()
 	srv, actor, _ := servertest.ToolScene(t, "minecraft:stick")
@@ -71,8 +61,6 @@ func TestACandleStaysOffABittenCake(t *testing.T) {
 		{"a candle cake", servertest.BlockStateWith(t, "minecraft:red_candle_cake", "lit=false")},
 	} {
 		srv.SetBlock(3, 64, 0, tc.state)
-		// Full food: a cut cake's click is a bite otherwise, and a full
-		// eater is refused it, which is what leaves the item's placement.
 		srv.SetFood("Actor", 20)
 		srv.GiveSlot("Actor", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.ItemIDOrDie(t, "minecraft:red_candle"), Count: 1})
 
@@ -99,9 +87,6 @@ func TestACandleStaysOffABittenCake(t *testing.T) {
 	}
 }
 
-// TestACandleCakePopsWhenItsFloorGoes removes the block under a candle cake:
-// it breaks and drops its candle, like a plain cake.
-// vanilla: CandleCakeBlock.updateShape
 func TestACandleCakePopsWhenItsFloorGoes(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

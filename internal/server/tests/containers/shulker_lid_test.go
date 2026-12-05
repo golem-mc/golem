@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ShulkerBoxBlock.canOpen, CollisionGetter.noCollision
 func TestShulkerBoxLidBlockedByBoat(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -52,7 +51,6 @@ func TestShulkerBoxLidBlockedByBoat(t *testing.T) {
 	click()
 	expectOpen()
 
-	// Give the lid progress so the closing phase outlasts the next click.
 	w.Settle()
 	servertest.RunTicks(t, srv, 2)
 	w.CloseWindow()

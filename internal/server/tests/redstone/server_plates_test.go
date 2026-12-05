@@ -11,11 +11,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// plateX is where the plate tests put their plate: over eight blocks from
-// the player at spawn, out of an orb's follow and an item's pickup.
 const plateX, plateY, plateZ = 12, 64, 0
 
-// plateItems are distinct items, so no two of them merge on the plate.
 var plateItems = []string{
 	"minecraft:stone", "minecraft:dirt", "minecraft:cobblestone", "minecraft:oak_planks",
 	"minecraft:sand", "minecraft:gravel", "minecraft:glass", "minecraft:oak_log",
@@ -23,15 +20,11 @@ var plateItems = []string{
 	"minecraft:magenta_wool", "minecraft:light_blue_wool", "minecraft:yellow_wool", "minecraft:lime_wool",
 }
 
-// plateServer starts a server with one player at spawn and the named plate
-// at plateX/Y/Z, its tick loop stopped so a test can lay its entities down
-// before the first sweep sees any of them.
 func plateServer(t *testing.T, plate string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	return plateServerWith(t, servertest.BlockState(t, plate))
 }
 
-// plateServerWith is plateServer placing the given state.
 func plateServerWith(t *testing.T, state uint16) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c, _ := servertest.JoinAs(t, servertest.BlockTestConfig(), "Plater", servertest.OpsListing(t, "Plater"))
@@ -42,14 +35,11 @@ func plateServerWith(t *testing.T, state uint16) (*server.Server, *servertest.Cl
 	return srv, c
 }
 
-// plateProps reads the plate's state properties.
 func plateProps(srv *server.Server) map[string]string {
 	_, props := servertest.StateProps(srv.BlockAt(plateX, plateY, plateZ))
 	return props
 }
 
-// expectPlateSettles waits for the plate's property to reach want and then
-// checks it holds past the weighted plate's re-check.
 func expectPlateSettles(t *testing.T, srv *server.Server, prop, want string) {
 	t.Helper()
 	servertest.UntilTicks(t, srv, 200, fmt.Sprintf("plate %s = %q", prop, want), func() bool {
@@ -61,10 +51,6 @@ func expectPlateSettles(t *testing.T, srv *server.Server, prop, want string) {
 	}
 }
 
-// TestItemsPressPlates lays item entities on a plate and nothing else: the
-// server's own entity sweep presses it, vanilla ItemEntity.tick running
-// applyEffectsFromBlocks every tick. A weighted plate counts entities, not
-// the items in a stack, up to its budget: ceil(n / max * 15).
 func TestItemsPressPlates(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -98,8 +84,6 @@ func TestItemsPressPlates(t *testing.T) {
 	}
 }
 
-// TestSpectatorDoesNotPressPlate stands a spectator on an oak plate, which
-// vanilla's NO_SPECTATORS leaves up; the same player in creative presses it.
 func TestSpectatorDoesNotPressPlate(t *testing.T) {
 	t.Parallel()
 	srv, c := plateServer(t, "minecraft:oak_pressure_plate")
@@ -117,9 +101,6 @@ func TestSpectatorDoesNotPressPlate(t *testing.T) {
 	expectPlateSettles(t, srv, "powered", "true")
 }
 
-// TestPlateClickSounds checks the click a pressed plate plays: the metal
-// pair for the weighted plates (BlockSetType GOLD and IRON), the wooden one
-// for oak, at volume and pitch one (BasePressurePlateBlock.checkPressed).
 func TestPlateClickSounds(t *testing.T) {
 	t.Parallel()
 	for plate, sound := range map[string]string{
@@ -160,10 +141,6 @@ func TestPlateClickSounds(t *testing.T) {
 	}
 }
 
-// TestArrowsPressPlates sticks an arrow in a plate: wooden and weighted
-// plates count every entity, arrows included, and a stone plate only the
-// living ones. Killing the arrow lets the plate up again.
-// vanilla: PressurePlateBlock.getSignalStrength, WeightedPressurePlateBlock.getSignalStrength
 func TestArrowsPressPlates(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -186,10 +163,6 @@ func TestArrowsPressPlates(t *testing.T) {
 	}
 }
 
-// TestArrowPressesWoodenButton sticks an arrow in a floor button: a wooden
-// button is held down while the arrow stays and lets go once it is gone, a
-// stone one ignores it.
-// vanilla: ButtonBlock.checkPressed
 func TestArrowPressesWoodenButton(t *testing.T) {
 	t.Parallel()
 	for button, pressed := range map[string]string{

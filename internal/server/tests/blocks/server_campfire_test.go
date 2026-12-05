@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// campfireState is the campfire block state with the given lit property.
 func campfireState(t *testing.T, name string, lit bool) uint16 {
 	t.Helper()
 	want := "false"
@@ -23,7 +22,6 @@ func campfireState(t *testing.T, name string, lit bool) uint16 {
 	return state
 }
 
-// countItems counts the item entities of the overworld holding the item.
 func countItems(srv *server.Server, name string) int {
 	n := 0
 	for _, it := range srv.ItemsInDimension("minecraft:overworld") {
@@ -34,9 +32,6 @@ func countItems(srv *server.Server, name string) int {
 	return n
 }
 
-// TestACampfireCooksFoodAndDropsTheResult puts raw beef on a lit campfire: one
-// leaves the hand, nothing drops until the recipe's 600 ticks are done, then
-// a steak lies on the block and the slot is empty.
 func TestACampfireCooksFoodAndDropsTheResult(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -70,9 +65,6 @@ func TestACampfireCooksFoodAndDropsTheResult(t *testing.T) {
 	}
 }
 
-// TestACampfireBurnsAStandingPlayer stands a survival player in a lit
-// campfire and a soul campfire: one and two half-hearts, never in an unlit
-// one.
 func TestACampfireBurnsAStandingPlayer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -112,9 +104,6 @@ func TestACampfireBurnsAStandingPlayer(t *testing.T) {
 	}
 }
 
-// TestBreakingACampfireDropsItsFood destroys a campfire holding a beef: the
-// beef lies on the ground afterwards.
-// vanilla: CampfireBlock.affectNeighborsAfterRemoval
 func TestBreakingACampfireDropsItsFood(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.SurvivalTestConfig())

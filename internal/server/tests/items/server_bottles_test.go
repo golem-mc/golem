@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestBottleFillsFromAWaterSource uses a glass bottle aimed down at a water
-// source and checks the held stack becomes a water bottle while the source
-// stays: a bottle fill takes no source, unlike a bucket.
-// vanilla: BottleItem.use
 func TestBottleFillsFromAWaterSource(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -47,7 +43,6 @@ func TestBottleFillsFromAWaterSource(t *testing.T) {
 	}
 }
 
-// vanilla: BottleItem.use, SeaPickleBlock.getShape
 func TestBottleRayAtSeaPickleCluster(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -93,10 +88,6 @@ func TestBottleRayAtSeaPickleCluster(t *testing.T) {
 	}
 }
 
-// TestACreativeBottleFillKeepsTheBottle: a creative hand's fill leaves the
-// bottle where it is and adds what the filled result asks for, the hand not
-// being one of those. vanilla: ItemUtils.createFilledResult,
-// hasInfiniteMaterials
 func TestACreativeBottleFillKeepsTheBottle(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Dipper")
@@ -126,10 +117,6 @@ func TestACreativeBottleFillKeepsTheBottle(t *testing.T) {
 	}
 }
 
-// TestABottleOnANonWaterTargetDoesNothing aims a bottle down at the stone
-// under a player in a world with no water there: the ray stops on the stone
-// and the fill asks for water, so the hand is left alone.
-// vanilla: BottleItem.use
 func TestABottleOnANonWaterTargetDoesNothing(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Filler")

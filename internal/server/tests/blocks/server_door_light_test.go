@@ -10,16 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAClosedDoorPassesLightIntoTheRoomBehindIt is the end-to-end path a client
-// is told about: a closed stone room whose only opening is a doorway, a torch
-// just outside it and the sky overhead. A door is not a full solid block, so it
-// dampens no light: standing a closed door in the doorway must leave the sky
-// and block light the server computes and sends for the cells at and behind it
-// where the open doorway had them. The room is dark once the doorway is walled
-// up, so any light behind the closed door got there through it; the test reads
-// that light both from the world the relight left and from the Update Light
-// packet the server sent for the room, to a watcher whose view the room's
-// chunk borders.
 func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -29,9 +19,6 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 
 	stone, _ := registry.FindState("minecraft:stone", nil)
 
-	// The room: stone walls over x, z in [1,7], y in [64,66], a two-high
-	// doorway in the west wall at (1,64..65,4), and a stone roof at y=67. The
-	// flat test world's stone at y=63 is the floor.
 	for x := int32(1); x <= 7; x++ {
 		for z := int32(1); z <= 7; z++ {
 			if x != 1 && x != 7 && z != 1 && z != 7 {
@@ -52,14 +39,11 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 	}
 	srv.RelightAt(4, 4)
 
-	// The open doorway lets the sky reach the cell behind it.
 	openSky := srv.SkyLightAt(2, 64, 4)
 	if openSky == 0 {
 		t.Fatalf("an open doorway leaves no sky light behind it")
 	}
 
-	// Wall the doorway up: the room goes dark, so the doorway is the only way
-	// light can reach the cell behind it.
 	srv.SetBlock(1, 64, 4, stone)
 	srv.SetBlock(1, 65, 4, stone)
 	srv.RelightAt(4, 4)
@@ -67,8 +51,6 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 		t.Fatalf("a walled-up room still has light behind the wall: sky %d, block %d, want 0 and 0", sky, block)
 	}
 
-	// Reopen the doorway and stand a closed oak door in it by hand, the
-	// placement path a player's click runs.
 	srv.SetBlock(1, 64, 4, 0)
 	srv.SetBlock(1, 65, 4, 0)
 	srv.RelightAt(4, 4)
@@ -78,8 +60,6 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 	}
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: door, Count: 1})
 	c.Settle()
-	// The click on the floor's top face at (1,63,4) stands the door at
-	// (1,64,4) and its upper half at (1,65,4).
 	c.UseBlock(1, 63, 4)
 	c.Settle()
 	if _, props := doorAt(t, srv, 1, 64, 4); props["open"] != "false" {
@@ -89,9 +69,6 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 		t.Errorf("the closed door passes sky light %d to the cell behind it, want the open doorway's %d", closedSky, openSky)
 	}
 
-	// Light a torch on the ground just outside the doorway by hand. It relights
-	// the column and sends the room's chunk, so the packet that follows carries
-	// the sky and block light a client is told the closed door passes.
 	torch, ok := registry.ItemID("minecraft:torch")
 	if !ok {
 		t.Fatal("no minecraft:torch item")
@@ -100,9 +77,6 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 	c.Settle()
 	c.UseBlock(0, 63, 4)
 	sent := readLightUpdate(t, srv, edge, 0, 0)
-	// The torch changes block light only, so the packet carries the block
-	// sections near it and no sky section: the client keeps the sky light it
-	// has.
 	_, sentDoorBlock := servertest.ReadLightUpdate(t, sent).At(1, 64, 4)
 	sentSky, sentBlock := servertest.ReadLightUpdate(t, sent).At(2, 64, 4)
 	if sentSky != 0 {
@@ -118,7 +92,6 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 		t.Errorf("the sent block light %d disagrees with the world's %d", sentBlock, srv.BlockLightAt(2, 64, 4))
 	}
 
-	// Opening the door by hand changes nothing about the light it passes.
 	wantSky, wantBlock := srv.SkyLightAt(2, 64, 4), srv.BlockLightAt(2, 64, 4)
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{})
 	c.Settle()
@@ -132,7 +105,6 @@ func TestAClosedDoorPassesLightIntoTheRoomBehindIt(t *testing.T) {
 	}
 }
 
-// doorAt reads the door half at a cell, failing the test when it is not a door.
 func doorAt(t *testing.T, srv *server.Server, x, y, z int32) (string, map[string]string) {
 	t.Helper()
 	name, props, ok := registry.BlockStateName(srv.BlockAt(x, y, z))
@@ -142,9 +114,6 @@ func doorAt(t *testing.T, srv *server.Server, x, y, z int32) (string, map[string
 	return name, registry.ParseStateProps(props)
 }
 
-// readLightUpdate reads a watcher's wire until the Update Light for chunk
-// (cx, cz) comes through, stepping over everything else: the watcher stands
-// apart from the change and is sent whatever its own view brings.
 func readLightUpdate(t *testing.T, srv *server.Server, w *servertest.Client, cx, cz int32) []byte {
 	t.Helper()
 	var found []byte

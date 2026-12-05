@@ -27,8 +27,6 @@ func locateCoordinates(x int64, y protocol.Text, z int64, yWord string) protocol
 	}
 }
 
-// expectLocateAnswer holds the loop and reads the answer a locate command
-// sends directly, with no tick run.
 func expectLocateAnswer(t *testing.T, srv *server.Server, c *servertest.Client, want []byte) {
 	t.Helper()
 	if !c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
@@ -51,11 +49,6 @@ func locateError(key string, with ...protocol.Text) []byte {
 
 func num(v int64) protocol.Text { return protocol.Text{Number: &v} }
 
-// TestLocate runs the /locate checks on the flat world against one server: an
-// op "Locator" and a player below level 2. The order matters: the overworld
-// checks run before any point of interest is placed, and the crossings into
-// the nether and the End come last, each into a dimension the player is not
-// in already.
 func TestLocate(t *testing.T) {
 	t.Parallel()
 	servertest.LimitGeneration(t)
@@ -67,7 +60,6 @@ func TestLocate(t *testing.T) {
 	srv.StopTick()
 	c.Settle()
 
-	// The command is unknown below level 2.
 	stranger.Run(t, "RefusedWithoutPermission", func(t *testing.T) {
 		const command = "locate biome minecraft:plains"
 		stranger.ChatCommand(command)
@@ -76,10 +68,6 @@ func TestLocate(t *testing.T) {
 			servertest.CommandErrorContextForTest(command, 0))
 	})
 
-	// The flat world is plains everywhere, so the first sampled column is the
-	// runner's own and the distance is zero, at the runner's height clamped
-	// into the world.
-	// vanilla: BiomeSource.findClosestBiome3d
 	c.Run(t, "BiomeFindsTheStandingColumn", func(t *testing.T) {
 		pos := srv.PlayerPosition("Locator")
 		x, y, z := int64(math.Floor(pos.X)), int64(math.Floor(pos.Y)), int64(math.Floor(pos.Z))
@@ -88,15 +76,12 @@ func TestLocate(t *testing.T) {
 		servertest.AwaitCommandFeedbackText(t, c, "commands.locate.biome.success",
 			protocol.Text{Text: "minecraft:plains"}, locateCoordinates(x, num(y), z, strconv.FormatInt(y, 10)), num(0))
 
-		// A tag names the member found beside it.
 		c.ChatCommand("locate biome #minecraft:is_overworld")
 		servertest.AwaitCommandFeedbackText(t, c, "commands.locate.biome.success",
 			protocol.Text{Text: "#minecraft:is_overworld (minecraft:plains)"},
 			locateCoordinates(x, num(y), z, strconv.FormatInt(y, 10)), num(0))
 	})
 
-	// A biome the dimension's generator cannot make is not found, for an id
-	// and for a tag, and an unknown id is a parse error.
 	c.Run(t, "BiomeNotFound", func(t *testing.T) {
 		c.ChatCommand("locate biome minecraft:desert")
 		servertest.AwaitCommandErrorText(t, c, "commands.locate.biome.not_found", protocol.Text{Text: "minecraft:desert"})
@@ -111,8 +96,6 @@ func TestLocate(t *testing.T) {
 			servertest.CommandErrorContextForTest(bad, len(bad)))
 	})
 
-	// No point of interest is tracked yet, so none is found, and a name
-	// outside the registry is a parse error.
 	c.Run(t, "Poi", func(t *testing.T) {
 		c.ChatCommand("locate poi minecraft:home")
 		servertest.AwaitCommandErrorText(t, c, "commands.locate.poi.not_found", protocol.Text{Text: "minecraft:home"})
@@ -124,8 +107,6 @@ func TestLocate(t *testing.T) {
 			servertest.CommandErrorContextForTest(bad, len(bad)))
 	})
 
-	// A portal block within 256 blocks is a point of interest and the nearest
-	// of two is reported.
 	c.Run(t, "PoiFindsANetherPortal", func(t *testing.T) {
 		servertest.HoldTicks(t, srv)
 		pos := srv.PlayerPosition("Locator")
@@ -139,9 +120,6 @@ func TestLocate(t *testing.T) {
 			protocol.Text{Text: "minecraft:nether_portal"}, locateCoordinates(int64(x+3), protocol.Text{Text: "~"}, int64(z-5), "~"), num(5)))
 	})
 
-	// A bell and a lodestone are found by type, the bell by the village tag
-	// with the member in the name, and an absent type is not found. The
-	// portals placed above are in no village tag.
 	c.Run(t, "PoiTypesAndTags", func(t *testing.T) {
 		servertest.HoldTicks(t, srv)
 		pos := srv.PlayerPosition("Locator")
@@ -163,8 +141,6 @@ func TestLocate(t *testing.T) {
 		expectLocateAnswer(t, srv, c, locateError("commands.locate.poi.not_found", protocol.Text{Text: "minecraft:armorer"}))
 	})
 
-	// A point of interest in another section than the player's is found:
-	// the section mask is read per section, not per chunk.
 	c.Run(t, "PoiInOtherSection", func(t *testing.T) {
 		servertest.HoldTicks(t, srv)
 		pos := srv.PlayerPosition("Locator")
@@ -176,8 +152,6 @@ func TestLocate(t *testing.T) {
 			protocol.Text{Text: "minecraft:cartographer"}, locateCoordinates(int64(x), protocol.Text{Text: "~"}, int64(z+12), "~"), num(12)))
 	})
 
-	// The nether and the End answer with their own biomes, and the
-	// overworld's are not found there. Leaves the player in the End.
 	c.Run(t, "BiomeInOtherDimensions", func(t *testing.T) {
 		servertest.CarryIntoNether(t, srv, c, "Locator", 5, 5)
 		c.ChatCommand("locate biome minecraft:plains")
@@ -186,8 +160,6 @@ func TestLocate(t *testing.T) {
 		servertest.AwaitSystemChatSaying(t, c, "commands.locate.biome.success")
 
 		moveToTheEnd(t, srv, c)
-		// Within 64 chunks of the origin the End is all the_end, so the first
-		// sampled column is the runner's own.
 		pos := srv.PlayerPosition("Locator")
 		x, y, z := int64(math.Floor(pos.X)), int64(math.Floor(pos.Y)), int64(math.Floor(pos.Z))
 		c.ChatCommand("locate biome minecraft:the_end")
@@ -197,8 +169,6 @@ func TestLocate(t *testing.T) {
 		servertest.AwaitCommandErrorText(t, c, "commands.locate.biome.not_found", protocol.Text{Text: "minecraft:nether_wastes"})
 	})
 
-	// The nether's generator places the fortress and the bastion remnant; the
-	// overworld stronghold is not there.
 	c.Run(t, "FortressInTheNether", func(t *testing.T) {
 		servertest.CarryIntoNether(t, srv, c, "Locator", 5, 5)
 
@@ -225,8 +195,6 @@ func TestLocate(t *testing.T) {
 	})
 }
 
-// moveToTheEnd moves the Locator from another dimension into the End and
-// waits for the crossing to arrive.
 func moveToTheEnd(t *testing.T, srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	srv.MovePlayerToDimension("Locator", world.EndName, 5, 60, 5)
@@ -237,15 +205,11 @@ func moveToTheEnd(t *testing.T, srv *server.Server, c *servertest.Client) {
 	}
 }
 
-// TestLocateStronghold stands an op on the overworld of seed 12345 and checks
-// /locate structure against the nearest stronghold the generator places.
-// vanilla: LocateCommand.locateStructure, LocateCommand.showLocateResult
 func TestLocateStronghold(t *testing.T) {
 	t.Parallel()
 	servertest.LimitGeneration(t)
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance = config.MinDistance
-	// The unprefixed "normal": the harness swaps the default spelling for its flat ground.
 	cfg.LevelType = "normal"
 	cfg.LevelSeed = "12345"
 	srv, c := servertest.Join(t, cfg, "Locator", servertest.OpsListing(t, "Locator"))
@@ -260,9 +224,6 @@ func TestLocateStronghold(t *testing.T) {
 	dx, dz := float64(tx-int64(px)), float64(tz-int64(pz))
 	dist := int64(math.Floor(math.Sqrt(dx*dx + dz*dz)))
 
-	// A stronghold is where the overworld generator puts it, shown without a
-	// height; a structure nothing generates is not found, and a name outside
-	// the registry is invalid.
 	c.Run(t, "Structure", func(t *testing.T) {
 		c.ChatCommand("locate structure minecraft:stronghold")
 		servertest.AwaitCommandFeedbackText(t, c, "commands.locate.structure.success",
@@ -286,7 +247,6 @@ func TestLocateStronghold(t *testing.T) {
 		servertest.AwaitCommandErrorText(t, c, "commands.locate.structure.invalid", protocol.Text{Text: "#minecraft:nonexistent"})
 	})
 
-	// /execute store result reads the distance /locate printed.
 	c.Run(t, "StoresTheDistance", func(t *testing.T) {
 		c.ChatCommand(`bossbar add test:bar "The Test Bar"`)
 		c.ChatCommand("execute store result bossbar test:bar value run locate structure minecraft:stronghold")

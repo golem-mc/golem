@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestBookPagesSurviveASaveAndReload checks that a written and a writable
-// book keep their pages, title and author across the player file.
 func TestBookPagesSurviveASaveAndReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()

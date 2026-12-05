@@ -67,7 +67,6 @@ func TestCompostableStackUse(t *testing.T) {
 	}
 }
 
-// The pack layer is process-wide; this test runs before parallel tests start.
 func TestCompostableBlockInteractionProvider(t *testing.T) {
 	srv, actor := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
 	servertest.HoldTicks(t, srv)

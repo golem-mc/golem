@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestStopwatchCommand runs the /stopwatch command's four subcommands and
-// checks vanilla's translation keys: a create and a repeat create, a query
-// whose seconds carry the millisecond precision, a restart and a remove, and
-// the does-not-exist refusal every subcommand but create gives a missing id.
 func TestStopwatchCommand(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -27,8 +23,6 @@ func TestStopwatchCommand(t *testing.T) {
 		t.Errorf("repeat create answered % X, want the already-exists refusal", got)
 	}
 
-	// A query shows the id and the elapsed seconds; the seconds tick with
-	// the wall clock, so the test reads them rather than spelling them.
 	c.ChatCommand("stopwatch query foo:bar")
 	got := servertest.FeedbackComponent(t, c)
 	if got.Translate != "commands.stopwatch.query" {

@@ -8,14 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The components a placed container takes from the item it was placed from:
-// the minecraft:container slots ride into the block entity's own slots, and
-// the minecraft:custom_name names its window. vanilla:
-// BlockEntity.applyComponentsFromItemStack.
-
-// TestAPlacedShulkerBoxKeepsItsContentsAndName places a shulker box carrying
-// diamonds and a custom name, opens it, and checks the window shows both:
-// the contents in the box's own slots and the name as its title.
 func TestAPlacedShulkerBoxKeepsItsContentsAndName(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -30,7 +22,6 @@ func TestAPlacedShulkerBoxKeepsItsContentsAndName(t *testing.T) {
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	w.ExpectBlockAck()
 
-	// The block entity the placement stood up carries the stack's slots.
 	held := srv.InventoryAt(4, 64, 0)
 	if len(held) != 27 {
 		t.Fatalf("the placed box holds %d slots, want 27", len(held))
@@ -52,9 +43,6 @@ func TestAPlacedShulkerBoxKeepsItsContentsAndName(t *testing.T) {
 	}
 }
 
-// TestAPlacedContainerKeepsItsCustomName checks the custom name reaches every
-// container's window, not only the shulker box's: a container placed from a
-// named item opens under that name.
 func TestAPlacedContainerKeepsItsCustomName(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -95,9 +83,6 @@ func TestAPlacedContainerKeepsItsCustomName(t *testing.T) {
 	}
 }
 
-// TestBreakingANamedContainerDropsItNamed places a named chest and breaks it
-// in survival: the dropped item carries the name back through the loot
-// table's copy_components, the round trip whose other half is containerPlaced.
 func TestBreakingANamedContainerDropsItNamed(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Packrat")
@@ -126,9 +111,6 @@ func TestBreakingANamedContainerDropsItNamed(t *testing.T) {
 	}
 }
 
-// TestABrokenBannerDropsItsPatterns places a patterned, named banner and
-// breaks it: the drop keeps both through copy_components.
-// vanilla: BannerBlockEntity.collectImplicitComponents
 func TestABrokenBannerDropsItsPatterns(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Herald")

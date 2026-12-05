@@ -10,14 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The entity scoreboard tags: the /tag command, the tag= selector option
-// against a summon's Tags compound, and their survival of the save files.
-// vanilla: TagCommand, Entity.addTag, EntitySelectorOptions' tag option,
-// Entity's Tags save fields
-
-// TestTagAddsListsAndRemovesAPlayersTag runs the /tag command over the
-// runner themself: add, list, the add and remove that change nothing, and
-// the names a remove suggests, the target's tags.
 func TestTagAddsListsAndRemovesAPlayersTag(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.MobTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
@@ -29,12 +21,10 @@ func TestTagAddsListsAndRemovesAPlayersTag(t *testing.T) {
 	c.ExpectCommandFeedbackText("commands.tag.add.success.single",
 		protocol.Text{Text: "world"}, servertest.PlayerDisplayComponent("Keeper"))
 
-	// The list carries the tags sorted, in green.
 	c.ChatCommand("tag @s list")
 	c.ExpectCommandFeedbackText("commands.tag.list.single.success",
 		servertest.PlayerDisplayComponent("Keeper"), servertest.TagCountText(2), servertest.GreenTagText("hello", "world"))
 
-	// An add that changes nothing and a remove of what is not held.
 	c.ChatCommand("tag @s add hello")
 	c.ExpectTagRefusal("commands.tag.add.failed")
 	c.ChatCommand("tag @s remove what")
@@ -47,10 +37,6 @@ func TestTagAddsListsAndRemovesAPlayersTag(t *testing.T) {
 	c.ExpectCommandFeedbackText("commands.tag.remove.success.single",
 		protocol.Text{Text: "world"}, servertest.PlayerDisplayComponent("Keeper"))
 
-	// Every tag gone: the empty-list line, which counts the targets holding
-	// a tag, so names none. After adding one back, the remove's name
-	// suggestions are the tags the target holds.
-	// vanilla: TagCommand.listTags, CommandResponseTracker (NON_ZERO)
 	c.ChatCommand("tag @s list")
 	c.ExpectCommandFeedbackText("commands.tag.list.multiple.empty", servertest.TagCountText(0))
 	c.ChatCommand("tag @s add alpha")
@@ -68,10 +54,6 @@ func TestTagAddsListsAndRemovesAPlayersTag(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestTheTagSelectorMatchesASummonsTags summons a pig whose compound carried
-// Tags:["b"] beside a plain one, and picks each out by its tags: the named
-// one by tag=b, the plain one by tag=, and nobody by an inverted tag every
-// pig matches.
 func TestTheTagSelectorMatchesASummonsTags(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
@@ -81,21 +63,15 @@ func TestTheTagSelectorMatchesASummonsTags(t *testing.T) {
 	c.ChatCommand("summon minecraft:pig 3.5 64 0.5")
 	plain := c.ExpectMobSpawn(protocol.EntityTypePig)
 
-	// tag=b names the tagged pig alone, so the kill line names it.
 	c.ChatCommand("kill @e[tag=b]")
 	servertest.AwaitCommandFeedbackText(t, c, "commands.kill.success.single",
 		servertest.EntityDisplayComponent("minecraft:pig", "entity.minecraft.pig", tagged.Uuid))
-	// The tag the compound carried is one /tag reads: tag= finds the plain
-	// pig, the only pig carrying none.
 	c.ChatCommand("tag @e[type=minecraft:pig,tag=] add marked")
 	servertest.AwaitCommandFeedbackText(t, c, "commands.tag.add.success.single",
 		protocol.Text{Text: "marked"}, servertest.EntityDisplayComponent("minecraft:pig", "entity.minecraft.pig", plain.Uuid))
-	// An inverted tag every living pig matches: nobody.
 	c.ChatCommand("kill @e[type=minecraft:pig,tag=!marked]")
 	c.ExpectTagRefusal("argument.entity.notfound.entity")
 
-	// The remove's name suggestions read a bracketed selector the line
-	// typed, and offer the tags the pigs it names hold.
 	c.CommandSuggestion(1, "/tag @e[type=minecraft:pig] remove mar")
 	var skipped []servertest.PushedPacket
 	defer func() { c.Unread(skipped...) }()
@@ -122,16 +98,10 @@ func TestTheTagSelectorMatchesASummonsTags(t *testing.T) {
 		return true
 	})
 
-	// The kill's corpse counts until the dying ticks are over: the marked
-	// plain pig is the mob the world is left with.
 	servertest.PollUntil(t, 10*time.Second, func() bool { return srv.MobCount() == 1 })
 	c.Disconnect()
 }
 
-// TestTagsSurviveASaveAndReload writes the tag a summon carried and the tag
-// /tag added onto the mob's file, and /tag's own onto the player's, then
-// reads them back through the file the chunk's save wrote and the one the
-// player left in.
 func TestTagsSurviveASaveAndReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -151,8 +121,6 @@ func TestTagsSurviveASaveAndReload(t *testing.T) {
 	servertest.PollUntil(t, 10*time.Second, func() bool { return srv.MobCount() == 0 })
 	srv.FlushMobs()
 
-	// The entity compound the save wrote the pig under: the summon's tag
-	// and the added one, a pair whatever order the list comes out in.
 	saved := servertest.SavedMobsByUUID(t, cfg.LevelName)
 	compound, ok := saved[pig.Uuid]
 	if !ok {
@@ -171,8 +139,6 @@ func TestTagsSurviveASaveAndReload(t *testing.T) {
 		t.Errorf("the saved pig's Tags = %v, want a and b", tags)
 	}
 
-	// Back through the files: the pig's chunk reloads its tags into the
-	// selector, the player's file replays theirs into /tag.
 	second := connect().Join("Keeper")
 	second.ChatCommand("tag @e[type=minecraft:pig,tag=b] list")
 	servertest.AwaitCommandFeedbackText(t, second, "commands.tag.list.single.success",

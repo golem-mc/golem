@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// alive reports whether an entity carries the tag.
 func alive(srv *server.Server, tag string) bool {
 	for _, line := range srv.RunLine("execute if entity @e[tag=" + tag + "]") {
 		if strings.HasPrefix(line.Translate, "commands.execute.conditional.pass") {
@@ -19,8 +18,6 @@ func alive(srv *server.Server, tag string) bool {
 	return false
 }
 
-// TestALavaCauldronBurnsItemsOrbsAndVehicles: a lava cauldron is lava to every
-// body, not only a living one. vanilla: LavaCauldronBlock.entityInside
 func TestALavaCauldronBurnsItemsOrbsAndVehicles(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, spillConfig(), "Burner")

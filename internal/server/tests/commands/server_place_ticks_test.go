@@ -11,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestPlaceTemplateTickBookings uses the scheduled ticks saved before any
-// simulation to check the placement hooks and the order of the edge pass.
-// vanilla: StructureTemplate.placeInWorld, StructureTemplate.updateShapeAtEdge
 func TestPlaceTemplateTickBookings(t *testing.T) {
 	t.Parallel()
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
@@ -90,8 +87,6 @@ func TestPlaceTemplateTickBookings(t *testing.T) {
 	wantBlock(t, srv, 14, 71, 10, "minecraft:repeater", map[string]string{"powered": "false"})
 	wantBlock(t, srv, 11, 72, 12, "minecraft:observer", map[string]string{"powered": "true"})
 	wantBlock(t, srv, 13, 71, 12, "minecraft:observer", map[string]string{"powered": "true"})
-	// The first face-to-face observer's shape update books the second's
-	// turn-off ahead of its own, while the second's current visit is waiting.
 	c.ChatCommand("save-all flush")
 	servertest.ExpectFeedbackSoon(t, c, nil, "commands.save.success")
 	checkObservers(readChunkBlockTicks(t, cfg.LevelName, 0, 0), []int32{11, 13}, []int32{11, 10})

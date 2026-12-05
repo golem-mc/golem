@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestPlaceTemplateUnsupportedBlocksBecomeAir checks that the shape pass of a
-// placed template turns blocks that cannot stay into air, not their water, and
-// leaves a supported waterlogged block alone.
-// vanilla: StructureTemplate.placeInWorld, StructureTemplate.updateShapeAtEdge
 func TestPlaceTemplateUnsupportedBlocksBecomeAir(t *testing.T) {
 	t.Parallel()
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
@@ -38,10 +34,6 @@ func TestPlaceTemplateUnsupportedBlocksBecomeAir(t *testing.T) {
 	wantBlock(t, srv, 16, 151, 10, "minecraft:oak_stairs", map[string]string{"waterlogged": "true"})
 }
 
-// TestPlaceTemplateWaterlogsThroughPlaceLiquid checks that a template placed
-// over water gives its blocks the water through each block's placeLiquid: a
-// double slab stays dry, and a lit campfire or candle goes out with its sound.
-// vanilla: StructureTemplate.placeInWorld, SlabBlock.placeLiquid, CampfireBlock.placeLiquid, CandleBlock.placeLiquid
 func TestPlaceTemplateWaterlogsThroughPlaceLiquid(t *testing.T) {
 	t.Parallel()
 	palette := nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{

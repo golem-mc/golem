@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestPlaceFeatureOtherKinds checks that /place feature runs the bonus chest,
-// End spike, forest rock, End podium and void platform features on the flat
-// world, each on its own cell. The End spike goes at the centre chunk of the
-// pillar at (42, 0).
 func TestPlaceFeatureOtherKinds(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -53,17 +49,12 @@ func TestPlaceFeatureOtherKinds(t *testing.T) {
 	expectPlaced(t, c, "commands.place.feature.success", "minecraft:void_start_platform", 0, -60, 0)
 	wantBlock(t, srv, 8, -57, 8, "minecraft:cobblestone", nil)
 	wantBlock(t, srv, 0, -57, 0, "minecraft:stone", nil)
-	// Beyond one chunk of the origin chunk it answers success and writes nothing.
 	c.ChatCommand("place feature minecraft:void_start_platform 100 -60 100")
 	expectPlaced(t, c, "commands.place.feature.success", "minecraft:void_start_platform", 100, -60, 100)
 	wantBlock(t, srv, 100, -57, 100, "minecraft:air", nil)
 	c.Disconnect()
 }
 
-// TestPlaceFreezeTopLayerLitWater checks that freeze_top_layer on a loaded
-// flat world freezes only a source cell under block light 10, leaves flowing
-// water and lit cells alone and lays no snow where the lantern lights the cell.
-// vanilla: SnowAndFreezeFeature.place, Biome.shouldFreeze, Biome.shouldSnow
 func TestPlaceFreezeTopLayerLitWater(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -92,9 +83,6 @@ func TestPlaceFreezeTopLayerLitWater(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestPlaceFreezeTopLayerFlatSeaLevel checks that a flat world's sea level
-// (-63) lowers the temperature of a high taiga platform enough for snow.
-// vanilla: Biome.shouldSnow, FlatLevelSource.getSeaLevel
 func TestPlaceFreezeTopLayerFlatSeaLevel(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

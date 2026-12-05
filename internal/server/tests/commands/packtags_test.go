@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestPackBlockTagsLoadAtStartAndReload checks that a data pack's block tag
-// is what a block predicate's tag form tests, from startup and again after
-// /reload rewrites the tag file.
-// vanilla: TagLoader, ReloadableServerResources
 func TestPackBlockTagsLoadAtStartAndReload(t *testing.T) {
 	t.Parallel()
 	cfg := packWorld(t)

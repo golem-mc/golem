@@ -1,12 +1,5 @@
 package blocks
 
-// The blocks a projectile's landing answers whatever its fire: the bell
-// rings, the chorus flower and decorated pot break, the amethyst chimes, the
-// big dripleaf tilts down and a fast trident breaks a speleothem.
-// vanilla: BellBlock.onProjectileHit, ChorusFlowerBlock.onProjectileHit,
-// DecoratedPotBlock.onProjectileHit, AmethystBlock.onProjectileHit,
-// BigDripleafBlock.onProjectileHit, SpeleothemBlock.onProjectileHit
-
 import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 
@@ -18,9 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// shotItems counts the dropped item entities of the overworld by name.
-// flameScene stops the loop and returns the server a burning arrow is flown
-// against, the placement of the block under test left to the caller.
 func flameScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)
@@ -38,8 +28,6 @@ func shotItems(srv *server.Server, name string) int {
 	return n
 }
 
-// TestAnArrowRingsTheBellItHits flies a plain shaft into the side of a floor
-// bell: the bell's block action and sound go out, swung from the face hit.
 func TestAnArrowRingsTheBellItHits(t *testing.T) {
 	t.Parallel()
 	srv, c := flameScene(t)
@@ -72,8 +60,6 @@ func TestAnArrowRingsTheBellItHits(t *testing.T) {
 	}
 }
 
-// TestAnArrowBreaksTheChorusFlowerItHits flies a shaft into a chorus flower:
-// it breaks and drops itself.
 func TestAnArrowBreaksTheChorusFlowerItHits(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -92,10 +78,6 @@ func TestAnArrowBreaksTheChorusFlowerItHits(t *testing.T) {
 	}
 }
 
-// TestAnArrowBreaksTheDecoratedPotItHits flies a shaft into a decorated pot
-// set with no decorations: it breaks cracked, and its EMPTY sides drop
-// nothing.
-// vanilla: DecoratedPotBlock.getDrops, DecoratedPotBlockEntity.loadAdditional
 func TestAnArrowBreaksTheDecoratedPotItHits(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -114,8 +96,6 @@ func TestAnArrowBreaksTheDecoratedPotItHits(t *testing.T) {
 	}
 }
 
-// TestAnArrowChimesTheAmethystItHits flies a shaft into an amethyst block:
-// the chime plays and the block stays.
 func TestAnArrowChimesTheAmethystItHits(t *testing.T) {
 	t.Parallel()
 	srv, c := flameScene(t)
@@ -142,8 +122,6 @@ func TestAnArrowChimesTheAmethystItHits(t *testing.T) {
 	}
 }
 
-// TestAnArrowTiltsTheBigDripleafItHits flies a shaft into a big dripleaf: it
-// tilts fully down, and rights itself a hundred ticks on.
 func TestAnArrowTiltsTheBigDripleafItHits(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -163,8 +141,6 @@ func TestAnArrowTiltsTheBigDripleafItHits(t *testing.T) {
 	}
 }
 
-// TestAFastTridentBreaksTheDripstoneItHits flies a trident past 0.6 blocks a
-// tick into a pointed dripstone: it breaks; an arrow leaves it be.
 func TestAFastTridentBreaksTheDripstoneItHits(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)

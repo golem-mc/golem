@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: NbtPathArgument.NbtPath.insert, ListTag.addTag
 func TestStorageSingleTargetListEdits(t *testing.T) {
 	c := dataWorld(t, "Tester")
 	const id = "test:lists"
@@ -90,7 +89,6 @@ func TestStorageListEditsAvoidCopyingEntries(t *testing.T) {
 	}
 }
 
-// vanilla: DataCommands.manipulateData
 func TestStoragePathRefusalsDiscardEdits(t *testing.T) {
 	root := t.TempDir()
 	srv, _ := startFunctionServerWith(t, t.TempDir(), nil, func(cfg *config.Config) {
@@ -134,7 +132,6 @@ func TestStoragePathRefusalsDiscardEdits(t *testing.T) {
 			}
 		})
 	}
-	// Another successful write must not persist any of the refused edits.
 	srv.RunRconLine(`data modify storage t:other v set value 1`)
 	srv.Shutdown()
 	stored := world.NewCommandStorages(root)

@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestShelfMushroomHangsOnAWall clicks the north face of stone with a shelf
-// mushroom (it faces away from the stone), clicks the top of a block with no
-// wall beside the cell (nothing is placed), then takes the stone away, which
-// pops the mushroom.
-// vanilla: ShelfMushroomBlock.getStateForPlacement, canSurvive, updateShape
 func TestShelfMushroomHangsOnAWall(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -37,9 +32,6 @@ func TestShelfMushroomHangsOnAWall(t *testing.T) {
 	}
 }
 
-// TestBoneMealGrowsAShelfMushroomOnce: the first bone meal ages the mushroom
-// to 1 and is spent; the second is refused and kept.
-// vanilla: ShelfMushroomBlock.isValidBonemealTarget, performBonemeal
 func TestBoneMealGrowsAShelfMushroomOnce(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, survivalPatchConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))

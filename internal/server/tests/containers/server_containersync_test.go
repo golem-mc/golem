@@ -7,22 +7,10 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// What the server tells a viewer of a container that changed: only the slots
-// that differ from the last copy it sent that viewer, so a move of one item
-// is one Set Container Slot, not a resend of the whole container. The state
-// ID advances once per packet, the way the client's next click echoes it.
-// vanilla: AbstractContainerMenu.broadcastChanges
-
-// TestAClickOnAStaleStateRunsAndAnswersTheWholeWindow moves a slot on the
-// server so the window's state moves past the one the client last saw, then
-// clicks the moved slot echoing the old state. The click must still take the
-// stack against the server's slots, and the answer must be the whole window
-// rather than a correction to a prediction about a state that is gone.
 func TestAClickOnAStaleStateRunsAndAnswersTheWholeWindow(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 
-	// A hopper fed by one above it, with the lower hopper's window open.
 	if !srv.PlaceContainer(4, 65, 0, "minecraft:hopper") ||
 		!srv.PlaceContainer(4, 64, 0, "minecraft:hopper") {
 		t.Fatal("the hoppers would not stand")
@@ -33,12 +21,8 @@ func TestAClickOnAStaleStateRunsAndAnswersTheWholeWindow(t *testing.T) {
 	}
 	srv.StopTick()
 
-	// The state the client last saw, before the server moves the window on.
 	stale := w.StateOf(w.Window)
 
-	// The hopper above feeds the open one. The correction is read so the
-	// wire is clear, but the client's next click still echoes the state
-	// from before the move.
 	if !srv.SetInventoryAt(4, 65, 0, 0, servertest.ItemStack(t, "minecraft:dirt", 1)) {
 		t.Fatal("the top hopper has no slot to fill")
 	}
@@ -47,8 +31,6 @@ func TestAClickOnAStaleStateRunsAndAnswersTheWholeWindow(t *testing.T) {
 		t.Fatalf("the hopper move sent %+v, want one correction for slot 0", got)
 	}
 
-	// The click carries the stale state: the server must run it against its
-	// own slots, taking the dirt, and answer with the whole window.
 	dirt := servertest.ItemStack(t, "minecraft:dirt", 1)
 	w.ClickWithState(0, 0, protocol.ClickModePickup, stale)
 	answer := w.CollectClickResponse()
@@ -67,9 +49,6 @@ func TestAClickOnAStaleStateRunsAndAnswersTheWholeWindow(t *testing.T) {
 	}
 }
 
-// TestAClickOnTheCurrentStateAnswersOnlyTheChangedSlots clicks a hopper's own
-// slot echoing the state the server last sent: the click's answer is the slot
-// it changed and the cursor, not the whole window.
 func TestAClickOnTheCurrentStateAnswersOnlyTheChangedSlots(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -86,9 +65,6 @@ func TestAClickOnTheCurrentStateAnswersOnlyTheChangedSlots(t *testing.T) {
 	}
 	srv.StopTick()
 
-	// The click echoes the state the open left the window on. Its answer is
-	// the one slot it changed and the cursor; a whole window would mean the
-	// state was taken for stale.
 	dirt := servertest.ItemStack(t, "minecraft:dirt", 1)
 	w.Click(0, 0, protocol.ClickModePickup)
 	answer := w.CollectClickResponse()
@@ -107,10 +83,6 @@ func TestAClickOnTheCurrentStateAnswersOnlyTheChangedSlots(t *testing.T) {
 	}
 }
 
-// TestClosingAContainerSendsNoWindowContent closes a chest's window and
-// checks the server sends nothing at all: vanilla's doCloseContainer moves
-// to the player's own window without filling it in, and the close handed
-// nothing back, so there is no player-window content to send.
 func TestClosingAContainerSendsNoWindowContent(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -140,9 +112,6 @@ func TestClosingAContainerSendsNoWindowContent(t *testing.T) {
 	}
 }
 
-// TestASpectatorsClickIsRefusedWithTheWholeWindow opens a chest, switches its
-// viewer to spectator, and clicks a slot: the click must move nothing and be
-// answered with the whole window.
 func TestASpectatorsClickIsRefusedWithTheWholeWindow(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Dial(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Testificate"))
@@ -183,10 +152,6 @@ func TestASpectatorsClickIsRefusedWithTheWholeWindow(t *testing.T) {
 	}
 }
 
-// TestAStaleClickOnALitFurnaceResendsTheDataSlots moves a lit furnace's window
-// on past the state its viewer last saw, then clicks on the old state: the
-// full resync must carry the fire and progress properties along with the
-// contents.
 func TestAStaleClickOnALitFurnaceResendsTheDataSlots(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -200,8 +165,6 @@ func TestAStaleClickOnALitFurnaceResendsTheDataSlots(t *testing.T) {
 	w.UseBlock(4, 64, 0)
 	w.ExpectContainerOpen(protocol.MenuFurnace, true, 4, 64, 0)
 
-	// The input and the coal go in through the open window, so the
-	// furnace's numbers keep coming to it.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:raw_iron", 1))
 	w.Click(30, 0, protocol.ClickModeQuickMove)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{
@@ -215,15 +178,12 @@ func TestAStaleClickOnALitFurnaceResendsTheDataSlots(t *testing.T) {
 		31: protocol.ItemStack{},
 	}, protocol.ItemStack{})
 
-	// One tick lights the fuel, and the numbers it told are read past.
 	runTheSmelts(t, srv, 1)
 	if _, _, lit, _, ok := srv.FurnaceAt(4, 64, 0); !ok || lit <= 0 {
 		t.Fatal("the furnace did not light")
 	}
 	w.CollectContainerSlots()
 
-	// The click's answer moves the server on; the click after it echoes the
-	// state from before, so the server answers the whole window.
 	stale := w.StateOf(w.Window)
 	iron := servertest.ItemStack(t, "minecraft:raw_iron", 1)
 	w.Click(0, 0, protocol.ClickModePickup)

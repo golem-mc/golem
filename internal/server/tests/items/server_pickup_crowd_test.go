@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestCrowdedPickupGoesToTheOwner: with more players than the pickup pass
-// walks directly, a drop on a chunk border only its owner may take is taken by
-// the owner, though another player reaches it too.
-// vanilla: ItemEntity.playerTouch
 func TestCrowdedPickupGoesToTheOwner(t *testing.T) {
 	t.Parallel()
 	srv, first, firstID := servertest.JoinAs(t, servertest.MobTestConfig(), "Crowd0", func(s *server.Server) {
@@ -27,7 +23,6 @@ func TestCrowdedPickupGoesToTheOwner(t *testing.T) {
 		clients = append(clients, c)
 	}
 	servertest.HoldTicks(t, srv)
-	// Players 0 and 1 straddle the x=16 border; the rest stay at spawn.
 	clients[0].MoveToGround(15.5, 64, 0.5, true)
 	clients[1].MoveToGround(16.5, 64, 0.5, true)
 	for _, c := range clients[:2] {

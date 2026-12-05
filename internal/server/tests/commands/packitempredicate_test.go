@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestInlineItemPredicatesReadCountComponentsAndPredicates checks that an item
-// predicate in an entity predicate reads count, exact components and the
-// partial component predicates, answering /execute if predicate from the stack
-// the player holds.
-// vanilla: ItemPredicate.CODEC, DataComponentMatchers.CODEC
 func TestInlineItemPredicatesReadCountComponentsAndPredicates(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -86,10 +81,6 @@ func TestInlineItemPredicatesReadCountComponentsAndPredicates(t *testing.T) {
 	answers(potion, false)
 }
 
-// TestPackMatchToolReadsCustomData checks that a data pack's block loot table
-// whose match_tool asks for a custom_data predicate drops its item only for
-// that tool.
-// vanilla: MatchTool, ItemPredicate
 func TestPackMatchToolReadsCustomData(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)
@@ -114,7 +105,6 @@ func TestPackMatchToolReadsCustomData(t *testing.T) {
 	expectGave(t, c, mine, "minecraft:emerald", 1)
 	hold("minecraft:stick")
 	expectGave(t, c, mine, "minecraft:dirt", 1)
-	// The second dirt stacks onto the first.
 	hold("minecraft:stick[custom_data={a:2b}]")
 	expectGave(t, c, mine, "minecraft:dirt", 2)
 }

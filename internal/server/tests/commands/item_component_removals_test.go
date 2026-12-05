@@ -58,7 +58,6 @@ func TestItemCommandsRemoveDefaultComponents(t *testing.T) {
 	}
 
 	c.SwapHotbarSlot(1)
-	// Set armor to zero to measure the full attack before damage reduction.
 	c.ChatCommand(`summon zombie ~ ~ ~2 {NoAI:1b,attributes:[{id:"minecraft:armor",base:0.0d}]}`)
 	zombie := c.ExpectMobSpawn(protocol.EntityTypeZombie)
 	c.Settle()
@@ -153,7 +152,6 @@ func TestItemCommandsRemoveAllRemainingDefaults(t *testing.T) {
 		}
 	}
 
-	// Verify saved inventory NBT carries a removal from word 1 (bit 68).
 	c.ChatCommand("data get entity @s Inventory[{Slot:0b}].components")
 	components := servertest.FeedbackComponent(t, c)
 	if components.Translate != "commands.data.entity.query" || len(components.With) != 2 ||
@@ -161,7 +159,6 @@ func TestItemCommandsRemoveAllRemainingDefaults(t *testing.T) {
 		t.Fatalf("writable book components = %s, want !minecraft:writable_book_content", components.Plain())
 	}
 
-	// Verify a spawn egg with !entity_data spawns nothing when used on the ground.
 	c.ChatCommand("item replace entity @s hotbar.0 with chicken_spawn_egg[!entity_data]")
 	servertest.AwaitSlotUpdates(t, c, 1)
 	servertest.AwaitSystemChatSaying(t, c, itemEntitySetSingleKey)
@@ -202,7 +199,6 @@ func TestRemovedDefaultConsumers(t *testing.T) {
 		return line.With[1].Plain()
 	}
 
-	// 1. Thrown blue_egg[!chicken/variant] keeps its removal on the projectile.
 	replaceSlot("hotbar.0", "blue_egg[!chicken/variant]")
 	servertest.UseHeld(c, 0, 0)
 	c.Settle()
@@ -213,8 +209,6 @@ func TestRemovedDefaultConsumers(t *testing.T) {
 	c.ChatCommand("kill @e[type=egg]")
 	servertest.AwaitSystemChatSaying(t, c, "commands.kill.success.single")
 
-	// 2. Thrown lingering potion preserves both removed (!potion_duration_scale -> 1.0,
-	// omitted from cloud NBT) and explicit (0.5f) duration scales in the spawned cloud.
 	replaceSlot("hotbar.0", `lingering_potion[potion_contents={potion:"minecraft:slowness"},!potion_duration_scale]`)
 	servertest.UseHeld(c, 0, 0)
 	c.Settle()
@@ -237,7 +231,6 @@ func TestRemovedDefaultConsumers(t *testing.T) {
 	c.ChatCommand("kill @e[type=area_effect_cloud]")
 	servertest.AwaitSystemChatSaying(t, c, "commands.kill.success.single")
 
-	// 3. set_contents restores minecraft:container on shulker_box[!container].
 	replaceSlot("hotbar.0", "shulker_box[!container]")
 	c.ChatCommand(`item modify entity @s hotbar.0 {type:"minecraft:set_contents",component:"minecraft:container",entries:[{type:"minecraft:item",name:"minecraft:stick"}]}`)
 	updates, chats := servertest.AwaitSlotUpdates(t, c, 1)
@@ -253,7 +246,6 @@ func TestRemovedDefaultConsumers(t *testing.T) {
 		t.Errorf("restored shulker_box components = %s, want minecraft:container with stick and no removal", shulkerComps)
 	}
 
-	// 4. set_fireworks on firework_rocket[!fireworks] starts from flight 0, not 1.
 	replaceSlot("hotbar.0", "firework_rocket[!fireworks]")
 	c.ChatCommand(`item modify entity @s hotbar.0 {type:"minecraft:set_fireworks"}`)
 	updates, chats = servertest.AwaitSlotUpdates(t, c, 1)
@@ -268,7 +260,6 @@ func TestRemovedDefaultConsumers(t *testing.T) {
 		t.Errorf("modified firework_rocket components = %s, want empty minecraft:fireworks (flight 0)", rocketComps)
 	}
 
-	// 5. Bare and typed /clear predicates match ordinary defaults and skip stripped ones.
 	for _, tc := range []struct {
 		ordinary, stripped string
 		predicates         []string
@@ -291,7 +282,6 @@ func TestRemovedDefaultConsumers(t *testing.T) {
 		}
 	}
 
-	// 6. Clicking a stripped bundle with stone on the cursor swaps instead of inserting.
 	replaceSlot("hotbar.0", "bundle[!bundle_contents]")
 	replaceSlot("hotbar.1", "stone")
 	w := &servertest.WindowedClient{Client: c}
@@ -308,7 +298,6 @@ func TestRemovedDefaultConsumers(t *testing.T) {
 		t.Errorf("slot 37 after clicking stripped bundle = %+v, want empty bundle[!bundle_contents]", got)
 	}
 
-	// 7. Using goat_horn[!instrument] triggers neither horn sound nor cooldown.
 	replaceSlot("hotbar.0", "goat_horn[!instrument]")
 	servertest.UseHeld(c, 0, 0)
 	var sounds, cooldowns int
@@ -360,7 +349,6 @@ func TestItemReplaceExplicitEmptyBundleContents(t *testing.T) {
 		}
 	}
 
-	// Empty bundle_contents on a bundle matches its prototype default and stays unpatched.
 	c.ChatCommand("item replace entity @s hotbar.0 with bundle[bundle_contents=[]]")
 	updates, chats = servertest.AwaitSlotUpdates(t, c, 1)
 	if !slices.ContainsFunc(chats, func(chat []byte) bool { return bytes.Contains(chat, []byte(itemEntitySetSingleKey)) }) {
@@ -374,7 +362,6 @@ func TestItemReplaceExplicitEmptyBundleContents(t *testing.T) {
 		t.Errorf("bundle[bundle_contents=[]] = %+v, want unpatched default bundle", bundle)
 	}
 
-	// Non-compound list entries remain malformed.
 	c.ChatCommand("item replace entity @s hotbar.0 with stone[bundle_contents=[5]]")
 	if line := servertest.FeedbackComponent(t, c); !strings.Contains(line.Plain(), "Malformed 'minecraft:bundle_contents' component") {
 		t.Errorf("stone[bundle_contents=[5]] feedback = %s, want malformed bundle_contents error", line.Plain())

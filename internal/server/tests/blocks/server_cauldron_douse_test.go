@@ -7,10 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// A burning mob, arrow or item in a layered cauldron is put out and the
-// cauldron drops a level.
-// vanilla: LayeredCauldronBlock.entityInside
-
 func TestCauldronPutsOutABurningMobAndDropsALevel(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

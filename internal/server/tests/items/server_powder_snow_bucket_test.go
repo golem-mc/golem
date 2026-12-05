@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAPowderSnowBucketPlacesTheBlockAndComesBackEmpty: Use Item On sets the
-// block over the clicked face, the bucket empties, and the watcher hears the
-// bucket's empty sound rather than the block's place sound.
-// vanilla: BlockItem.place, BucketItem.getEmptySuccessItem
 func TestAPowderSnowBucketPlacesTheBlockAndComesBackEmpty(t *testing.T) {
 	t.Parallel()
 	srv, actor, watcher := servertest.ToolScene(t, "minecraft:powder_snow_bucket")

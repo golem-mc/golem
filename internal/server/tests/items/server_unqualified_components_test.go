@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// runPlain runs a console line and joins the plain text of its replies.
 func runPlain(srv *server.Server, line string) string {
 	var out []string
 	for _, text := range srv.RunLine(line) {
@@ -24,9 +23,6 @@ func unqualifiedServer(t *testing.T) *server.Server {
 	return srv
 }
 
-// TestSetblockChestReadsUnqualifiedComponents: component keys and the ids
-// inside them default to the minecraft namespace, so the chest keeps both stacks.
-// vanilla: DataComponentType.CODEC, Identifier.tryParse
 func TestSetblockChestReadsUnqualifiedComponents(t *testing.T) {
 	t.Parallel()
 	srv := unqualifiedServer(t)

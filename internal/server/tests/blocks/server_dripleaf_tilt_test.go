@@ -1,8 +1,5 @@
 package blocks
 
-// The big dripleaf's tilt from a body landing on it and its redstone reset.
-// vanilla: BigDripleafBlock.entityInside, neighborChanged, tick
-
 import (
 	"testing"
 
@@ -15,9 +12,6 @@ func dripleafTilt(t *testing.T, srvBlock uint16) string {
 	return props["tilt"]
 }
 
-// TestAGroundedPlayerTiltsTheBigDripleafStepByStep stands the actor on a
-// leaf: it goes unstable, partial and full at 10, 10 and 100 ticks, then
-// rights itself.
 func TestAGroundedPlayerTiltsTheBigDripleafStepByStep(t *testing.T) {
 	t.Parallel()
 	srv, c := flameScene(t)
@@ -36,7 +30,6 @@ func TestAGroundedPlayerTiltsTheBigDripleafStepByStep(t *testing.T) {
 		want  string
 	}{{8, "unstable"}, {3, "partial"}, {8, "partial"}, {3, "full"}, {95, "full"}, {10, "none"}} {
 		if step.want == "none" {
-			// A body still standing there would tilt it again.
 			c.MoveToGround(6.5, 66, 4.5, false)
 			c.Settle()
 		}
@@ -50,8 +43,6 @@ func TestAGroundedPlayerTiltsTheBigDripleafStepByStep(t *testing.T) {
 	}
 }
 
-// TestAPoweredBigDripleafStaysFlatAndAPowerResetsATilt checks both halves of
-// the redstone rule.
 func TestAPoweredBigDripleafStaysFlatAndAPowerResetsATilt(t *testing.T) {
 	t.Parallel()
 	srv, c := flameScene(t)
@@ -76,8 +67,6 @@ func TestAPoweredBigDripleafStaysFlatAndAPowerResetsATilt(t *testing.T) {
 	}
 }
 
-// TestAnItemAMobAndAnOrbRestingOnABigDripleafTiltIt lands each body on its
-// own leaf and steps the touch pass.
 func TestAnItemAMobAndAnOrbRestingOnABigDripleafTiltIt(t *testing.T) {
 	t.Parallel()
 	srv, _ := flameScene(t)
@@ -96,8 +85,6 @@ func TestAnItemAMobAndAnOrbRestingOnABigDripleafTiltIt(t *testing.T) {
 			srv.SpawnOrb(fx, fy, fz, 1)
 		}
 	}
-	// The pig lands within a few ticks and then wanders off the leaf, so the
-	// touch pass runs between its ticks.
 	for range 10 {
 		srv.TickEntities(1)
 		srv.TickMobs(1)

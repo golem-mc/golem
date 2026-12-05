@@ -53,7 +53,6 @@ func TestCommandTypedItemComponentFeedback(t *testing.T) {
 			}
 			feedback, _ := nbt.CompoundView(tag)
 			if feedback["translate"] != nbt.String(itemEntitySetSingleKey) {
-				// An argument error also queues a line with the command context.
 				c.ExpectWithinTicks(srv, 3, protocol.IDPlaySystemChat)
 				t.Fatalf("item replace feedback = %s", nbt.Stringify(tag))
 			}

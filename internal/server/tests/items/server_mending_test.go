@@ -7,15 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// The mending tests: the repair pass of an orb's pickup, read from the wire
-// the experience tests read. Vanilla's ExperienceOrb.repairPlayerItems takes
-// a random damaged item carrying a repair_with_xp enchantment from the hands
-// and the armour a player holds, repairs it two a point the orb was worth,
-// and hands what the repair did not spend to the next item and then to the
-// bar — the numbers these tests pin. Most stand one candidate up, so the
-// random pick has nothing to decide between; the two-candidate test is
-// shaped so whichever the pick takes first, its answer is the same.
-
 func TestAnOrbMendsOnlyABreakableHeldItem(t *testing.T) {
 	for _, tc := range []struct {
 		name        string

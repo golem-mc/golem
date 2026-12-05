@@ -11,24 +11,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// oneItemTable is a one-pool table giving item with the functions, a JSON
-// list, applied.
 func oneItemTable(item, functions string) string {
 	return `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"` + item +
 		`","functions":` + functions + `}]}]}`
 }
 
-// TestPackLootComponentFunctionsRoll checks that a data pack's loot tables
-// using each function that writes a data component load and roll: banner
-// patterns, a book's cover and pages, custom model data, firework stars and
-// rockets, a container's loot table, a player head's profile (the runner's
-// own, and the killer's as attacking_player of /loot kill) and a
-// container's contents. The pack layer is process-wide, so this is not
-// parallel with the other tests that load loot.
-// vanilla: SetBannerPatternFunction, SetBookCoverFunction,
-// SetCustomModelDataFunction, SetFireworkExplosionFunction,
-// SetFireworksFunction, SetContainerLootTable, SetWritableBookPagesFunction,
-// SetWrittenBookPagesFunction, FillPlayerHead, ModifyContainerContents
 func TestPackLootComponentFunctionsRoll(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)
@@ -65,8 +52,6 @@ func TestPackLootComponentFunctionsRoll(t *testing.T) {
 	_, c := joinPacks(t, cfg)
 	give := func(name string) protocol.ItemStack { return giveStack(t, c, "loot give @s loot pk:"+name) }
 
-	// The chest lands in the selected hotbar slot; container_loot has no
-	// network codec, so the saved form shows it.
 	if got := give("chest"); got.ItemID != servertest.MustItem("minecraft:chest") {
 		t.Fatalf("pk:chest gave item %d", got.ItemID)
 	}
@@ -123,9 +108,6 @@ func TestPackLootComponentFunctionsRoll(t *testing.T) {
 	}
 }
 
-// TestModifyContentsKeepsEmptyComponents checks that clearing the last entry of
-// a bundle_contents or charged_projectiles component on an item without a
-// default for it leaves an explicit empty component.
 func TestModifyContentsKeepsEmptyComponents(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)

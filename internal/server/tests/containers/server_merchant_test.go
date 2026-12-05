@@ -13,10 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The merchant window: the Open Screen, contents and Merchant Offers a
-// trade opens with, the Select Trade that lays a trade's costs in the
-// payment slots, and the take that spends them and counts a use.
-
 const (
 	merchantPay0    = int16(0)
 	merchantPay1    = int16(1)
@@ -24,7 +20,6 @@ const (
 	merchantHotbar0 = int16(3 + (player.HotbarSlot - player.MainSlot))
 )
 
-// merchantOpening is what a merchant window's open sent.
 type merchantOpening struct {
 	menu    int32
 	slots   []protocol.ItemStack
@@ -32,8 +27,6 @@ type merchantOpening struct {
 	offerID int32
 }
 
-// openMerchantFor opens a merchant window with the offers for the player
-// and reads what the open sent.
 func openMerchantFor(t *testing.T, srv *server.Server, w *servertest.WindowedClient, offers []inventory.Offer) merchantOpening {
 	t.Helper()
 	srv.OpenMerchant("Testificate", offers)
@@ -64,14 +57,12 @@ func openMerchantFor(t *testing.T, srv *server.Server, w *servertest.WindowedCli
 	return got
 }
 
-// selectTrade sends Select Trade and reads the slot corrections it answers with.
 func selectTrade(w *servertest.WindowedClient, index int32) []servertest.ContainerSlotPacket {
 	w.T.Helper()
 	w.Send(protocol.IDPlaySelectTradeIn, func(b *protocol.Buffer) { b.PutVarInt(index) })
 	return w.CollectContainerSlots()
 }
 
-// slotOf is the last stack the packets told for a slot.
 func slotOf(packets []servertest.ContainerSlotPacket, slot int16) (protocol.ItemStack, bool) {
 	for _, packet := range slices.Backward(packets) {
 		if packet.Slot == slot {
@@ -152,10 +143,6 @@ func TestSelectTradeFillsThePaymentAndTheTakeSpendsIt(t *testing.T) {
 	}
 }
 
-// A merchant with a window open turns to its trading player; a villager
-// walks to within two blocks of them, a wandering trader holds still (it only
-// stops, so it starts within reach).
-// vanilla: LookAndFollowTradingPlayerSink, TradeWithPlayerGoal
 func TestMerchantsStayWithTheirTradingPlayer(t *testing.T) {
 	for _, kind := range []string{"villager", "wandering_trader"} {
 		t.Run(kind, func(t *testing.T) {

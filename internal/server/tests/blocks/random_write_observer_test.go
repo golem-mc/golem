@@ -11,11 +11,6 @@ import (
 
 const cropsSeed = int64(21)
 
-// watchRandomWrite lays the cells of a random-tick write with the observer
-// facing the watched cell, runs the dice until done reports the write, and
-// fails the test unless the observer pulsed.
-//
-// vanilla: Level.setBlock runs the shape pass for every flag set without 16.
 func watchRandomWrite(t *testing.T, lay func(t *testing.T, c *servertest.Client, srv *server.Server), watched func(srv *server.Server) bool, ox, oy, oz int32, facing string) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -31,7 +26,6 @@ func watchRandomWrite(t *testing.T, lay func(t *testing.T, c *servertest.Client,
 	if _, powered := servertest.ObserverPowerAt(srv, ox, oy, oz); powered {
 		t.Fatal("setup: the observer was already pulsing")
 	}
-	// The lamp coordinates are unused here: the lamp check is the pulse count.
 	pulseTicks, _, _ := followRandomGrowthPulse(t, srv, func() bool { return watched(srv) }, ox, oy, oz, ox, oy+5, oz)
 	if !watched(srv) {
 		t.Fatal("the write the observer watches never came")
@@ -41,9 +35,6 @@ func watchRandomWrite(t *testing.T, lay func(t *testing.T, c *servertest.Client,
 	}
 }
 
-// watchBoneMealWrite lays the cells, bonemeals the block at (ux, uy, uz) with
-// an observer at (wx+1, wy, wz) facing the cell (wx, wy, wz) the growth writes,
-// and fails the test unless the observer pulsed.
 func watchBoneMealWrite(t *testing.T, lay func(t *testing.T, c *servertest.Client, srv *server.Server), ux, uy, uz, wx, wy, wz int32, what string) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -115,7 +106,6 @@ func TestARandomWritePulsesTheObserverBesideIt(t *testing.T) {
 	}
 }
 
-// vanilla: ServerLevel.tickPrecipitation sets the layer with setBlockAndUpdate.
 func TestSnowfallPulsesTheObserverBesideTheNewLayer(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -130,8 +120,6 @@ func TestSnowfallPulsesTheObserverBesideTheNewLayer(t *testing.T) {
 	servertest.SeedPhysics(t, srv, cropsSeed)
 	srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), growthTickSpeed)
 
-	// A bottom-slab roof refuses the layers, so only the hole at (2, 64, 2)
-	// can take one.
 	slab := registry.MustState("minecraft:stone_slab", map[string]string{"type": "bottom"})
 	for x := range int32(16) {
 		for z := range int32(16) {

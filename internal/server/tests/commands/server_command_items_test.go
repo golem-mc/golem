@@ -14,17 +14,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestGiveCommandPutsItemsInTheInventory checks /give: the items land in the
-// hotbar the way a picked-up item does, the client is told about every slot
-// that changed, and the feedback names the item, the count and the target.
 func TestGiveCommandPutsItemsInTheInventory(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
 
-	// /give is a gamemaster's command, so the runner is listed as an
-	// operator.
 	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
 	diamond, ok := registry.ItemID("minecraft:diamond")
@@ -32,17 +27,11 @@ func TestGiveCommandPutsItemsInTheInventory(t *testing.T) {
 		t.Fatal("the registry has no diamond")
 	}
 
-	// Five diamonds land in the first hotbar slot, in one stack.
 	c.ChatCommand("give @s minecraft:diamond 5")
 	updates, chats := servertest.AwaitSlotUpdates(t, c, 1)
 	if updates[0].Slot != 36 || updates[0].Stack.ItemID != diamond || updates[0].Stack.Count != 5 {
 		t.Errorf("give slot update = %+v, want the hotbar holding five diamonds", updates[0])
 	}
-	// The feedback names the count, the item and who it went to, in that
-	// order; the item is named by its display name, which is the
-	// translation the client renders in the language it plays in, in the
-	// colour the item's rarity draws it in, with the show-item hover a
-	// vanilla feedback points at the item with.
 	five := int64(5)
 	servertest.ExpectFeedbackSoon(t, c, chats, "commands.give.success.single",
 		protocol.Text{Number: &five},
@@ -54,15 +43,12 @@ func TestGiveCommandPutsItemsInTheInventory(t *testing.T) {
 		},
 		servertest.PlayerDisplayComponent("Testificate"))
 
-	// Three more join the same stack, the way a pickup merges.
 	c.ChatCommand("give @s minecraft:diamond 3")
 	updates, _ = servertest.AwaitSlotUpdates(t, c, 1)
 	if updates[0].Slot != 36 || updates[0].Stack.Count != 8 {
 		t.Errorf("give slot update = %+v, want the same stack now holding eight", updates[0])
 	}
 
-	// A bare item name is the minecraft namespace's, and one item is the
-	// count when none is given.
 	stone, ok := registry.ItemID("minecraft:stone")
 	if !ok {
 		t.Fatal("the registry has no stone")
@@ -75,17 +61,12 @@ func TestGiveCommandPutsItemsInTheInventory(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestGiveTargets checks the form that names who receives: the other player
-// is given the items, told about their own slots, and counted in the
-// feedback.
 func TestGiveTargets(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
 
-	// /give is a gamemaster's command, so Alice, the giver, is listed as
-	// an operator; Bob is only ever given to.
 	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice"))
 
 	alice := connect().Join("Alice")
@@ -103,10 +84,6 @@ func TestGiveTargets(t *testing.T) {
 	if updates[0].Stack.ItemID != apple || updates[0].Stack.Count != 2 {
 		t.Errorf("give slot update = %+v, want Bob holding two apples", updates[0])
 	}
-	// The item in the feedback is named by its display name, which is the
-	// translation the client renders in the language it plays in, in the
-	// colour the item's rarity draws it in, with the show-item hover a
-	// vanilla feedback points at the item with.
 	two := int64(2)
 	servertest.AwaitCommandFeedbackText(t, alice, "commands.give.success.single",
 		protocol.Text{Number: &two},
@@ -122,29 +99,18 @@ func TestGiveTargets(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestSetblockPlacesABlock checks /setblock: the block named, with or without
-// its properties, is what the world ends up holding at the position named,
-// and every client is told.
 func TestSetblockPlacesABlock(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
 
-	// /setblock is a gamemaster's command, so the runner is listed as an
-	// operator.
 	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Testificate"))
 	c.Login("Testificate")
 	c.Configure()
-	// The spawn the join puts the player at is read out of the join stream
-	// itself, which ends at the teleport that puts them there; the rest of
-	// the join is skipped past afterwards. The relative setblock below is
-	// measured from it.
 	c.SpawnedAt() // (0.5, 64, 0.5) in the flat world
 	c.SkipJoin()
 
-	// A plain block by its bare name, two blocks east of the player and one
-	// above the ground, which is where the flat world has air to put it in.
 	stone, ok := registry.FindState("minecraft:stone", nil)
 	if !ok {
 		t.Fatal("the registry has no stone")
@@ -155,8 +121,6 @@ func TestSetblockPlacesABlock(t *testing.T) {
 		t.Errorf("block at (2, 64, 3) = %d, want %d (stone)", got, stone)
 	}
 
-	// A block with its properties named, which is the state those
-	// properties spell out.
 	stairs, ok := registry.FindState("minecraft:oak_stairs", map[string]string{"facing": "east", "half": "top"})
 	if !ok {
 		t.Fatal("the registry has no oak stairs")
@@ -169,23 +133,15 @@ func TestSetblockPlacesABlock(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSetblockKeepSparesTheBlock checks the keep mode, which leaves a block
-// that is already there alone, and the bare red failures the attempts that
-// change nothing answer with.
 func TestSetblockKeepSparesTheBlock(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	cfg.GameMode = "creative"
 
-	// /setblock is a gamemaster's command, so the runner is listed as an
-	// operator.
 	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Testificate"))
 	c.Login("Testificate")
 	c.Configure()
-	// The spawn the join puts the player at is read out of the join stream
-	// itself, which ends at the teleport that puts them there; the rest of
-	// the join is skipped past afterwards.
 	c.SpawnedAt() // (0.5, 64, 0.5) in the flat world
 	c.SkipJoin()
 
@@ -198,17 +154,9 @@ func TestSetblockKeepSparesTheBlock(t *testing.T) {
 		t.Fatal("the registry has no dirt")
 	}
 
-	// The stone goes in one block above the ground, which is where the flat
-	// world has air for it.
 	c.ChatCommand("setblock 3 64 3 stone")
 	servertest.AwaitBlockUpdate(t, c, 3, 64, 3, stone)
 
-	// The keep mode finds the stone there and does nothing, which is what
-	// the world still holds and what no second update says. The refusal
-	// is the bare red failure a vanilla server answers the same command
-	// with, waited for past whatever else is on the way, since a change's
-	// block updates mail through and can land after the words a command
-	// writes itself.
 	c.ChatCommand("setblock 3 64 3 dirt keep")
 	servertest.AwaitCommandFailure(t, c, "commands.setblock.failed")
 	servertest.DrainBlockUpdates(t, c, 8)
@@ -216,27 +164,17 @@ func TestSetblockKeepSparesTheBlock(t *testing.T) {
 		t.Errorf("block at (3, 64, 3) = %d, want the stone the keep mode spared", got)
 	}
 
-	// Without the mode the same command replaces it.
 	c.ChatCommand("setblock 3 64 3 dirt")
 	servertest.AwaitBlockUpdate(t, c, 3, 64, 3, dirt)
 	if got := srv.BlockAt(3, 64, 3); got != dirt {
 		t.Errorf("block at (3, 64, 3) = %d, want %d (dirt)", got, dirt)
 	}
 
-	// Setting what is already there changes nothing, which the write
-	// reports as not having happened, and the command refuses the same
-	// way a keep does.
 	c.ChatCommand("setblock 3 64 3 dirt")
 	servertest.AwaitCommandFailure(t, c, "commands.setblock.failed")
 	c.Disconnect()
 }
 
-// TestGiveRefusesMalformedComponents checks the refusals the item stack
-// argument answers a component list with while the command is still being
-// read, which are the ones the vanilla server's item parser words itself: a
-// component the game has never heard of, and the values of the components
-// whose codecs refuse with a message - each with the context line pointing
-// where the vanilla parser's cursor stopped.
 func TestGiveRefusesMalformedComponents(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -344,8 +282,6 @@ func TestGiveRefusesMalformedComponents(t *testing.T) {
 			strings.Index("give @s potion[potion_contents=5]", "5]")},
 		{"damage past the int range",
 			"give @s diamond_sword[damage=2147483648]",
-			// A bare decimal past the int range is no tag the SNBT grammar
-			// reads, so it is refused before the codec sees it.
 			"argument.literal.incorrect",
 			[]string{"."},
 			strings.Index("give @s diamond_sword[damage=2147483648]", "2147483648") + len("2147483648")},
@@ -494,11 +430,9 @@ func TestGiveRefusesMalformedComponents(t *testing.T) {
 		})
 	}
 
-	// A potion effect amplifier is a byte read unsigned: 300 is 44.
 	c.ChatCommand(`give @s potion[potion_contents={potion:"minecraft:water",custom_effects:[{id:"minecraft:speed",amplifier:300}]}]`)
 	servertest.AwaitSlotUpdates(t, c, 1)
 	c.ChatCommand("data get entity @s SelectedItem.components.\"minecraft:potion_contents\".custom_effects[0].amplifier")
-	// The give feedback may still be in flight ahead of the query's answer.
 	var line protocol.Text
 	for range 3 {
 		var ok bool
@@ -511,8 +445,6 @@ func TestGiveRefusesMalformedComponents(t *testing.T) {
 		t.Errorf("amplifier data get = %+v, want 44b", line)
 	}
 
-	// A number the codec narrows is no refusal at all: the repair cost of
-	// one and a half is a repair cost of one, and the item is given.
 	c.ChatCommand("give @s diamond_sword[repair_cost=1.5]")
 	updates, _ := servertest.AwaitSlotUpdates(t, c, 1)
 	sword, ok := registry.ItemID("minecraft:diamond_sword")
@@ -525,10 +457,6 @@ func TestGiveRefusesMalformedComponents(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestClearRefusesMalformedItemPredicates checks the refusals the item
-// predicate argument answers a value its codec cannot decode, where the
-// value's reading stopped: the message carries the codec's own wording.
-// vanilla: ItemPredicateArgument, ComponentPredicateParser
 func TestClearRefusesMalformedItemPredicates(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -590,11 +518,6 @@ func TestClearRefusesMalformedItemPredicates(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestClearMatchesPredicateValues checks the predicate terms /clear tests a
-// stack against: a damage value test leaves a differently worn sword alone
-// and takes it where the wear matches, and a count test misses a stack whose
-// size differs.
-// vanilla: ItemPredicate, ComponentPredicateParser
 func TestClearMatchesPredicateValues(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -602,11 +525,9 @@ func TestClearMatchesPredicateValues(t *testing.T) {
 	cfg.GameMode = "creative"
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
-	// A diamond sword worn five.
 	srv.GiveSlot("Testificate", player.HotbarSlot,
 		protocol.ItemStack{ItemID: servertest.MustItem("minecraft:diamond_sword"), Count: 1, Damage: 5})
 
-	// A wear of seven is not the sword's five, so the clear finds nothing.
 	c.ChatCommand("clear @s diamond_sword[damage=7]")
 	servertest.AwaitCommandErrorText(t, c, "clear.failed.single", servertest.PlayerDisplayComponent("Testificate"))
 	c.Settle()
@@ -615,14 +536,12 @@ func TestClearMatchesPredicateValues(t *testing.T) {
 		t.Errorf("the sword after the miss = %+v, want the worn five left", sword)
 	}
 
-	// The sword's own wear matches, so it goes.
 	c.ChatCommand("clear @s diamond_sword[damage=5]")
 	c.Settle()
 	if got := srv.InventorySlot("Testificate", player.HotbarSlot); !got.Empty() {
 		t.Errorf("the sword after the matching wear = %+v, want it cleared", got)
 	}
 
-	// A count that is not the stack's size finds nothing.
 	c.ChatCommand("give @s stone 3")
 	servertest.AwaitSlotUpdates(t, c, 1)
 	c.ChatCommand("clear @s stone[count=2]")
@@ -634,20 +553,12 @@ func TestClearMatchesPredicateValues(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestGiveThrowsWhatDoesNotFitLikeADrop checks the leftover of a /give: with
-// every item slot full, it is thrown the way a dropped item is — from three
-// tenths of a block under the standing eyes, moving away in the look
-// direction at the throw's strength and pickable at once — rather than laid
-// flat at the feet.
-// vanilla: GiveCommand.giveItem, LivingEntity.createItemStackToDrop
 func TestGiveThrowsWhatDoesNotFitLikeADrop(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalConfig()
 
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
-	// Every one of the 36 item slots holds stone, so none is free for the
-	// give's dirt and all of it is left over.
 	stone := protocol.ItemStack{ItemID: servertest.MustItem("minecraft:stone"), Count: 64}
 	for slot := player.MainSlot; slot < player.OffHandSlot; slot++ {
 		srv.GiveSlot("Testificate", slot, stone)
@@ -658,16 +569,12 @@ func TestGiveThrowsWhatDoesNotFitLikeADrop(t *testing.T) {
 	if item.Stack.ItemID != servertest.MustItem("minecraft:dirt") || item.Stack.Count != 1 {
 		t.Fatalf("the leftover = %+v, want one dirt", item.Stack)
 	}
-	// The thrower's own x and z, the feet three tenths of a block under
-	// the standing eyes.
 	if math.Abs(item.X-0.5) > 1e-9 || math.Abs(item.Z-0.5) > 1e-9 {
 		t.Errorf("the leftover stood at (%v, %v), want the thrower's own x and z", item.X, item.Z)
 	}
 	if want := 64 + 1.62 - entity.ThrowSpawnBelow; math.Abs(item.Y-want) > 1e-9 {
 		t.Errorf("the leftover's feet at y=%v, want %v under the eyes", item.Y, want)
 	}
-	// The velocity of a throw: the look's own 0.3 south (+Z) with the
-	// drop's little spread, not the zero of an item laid on the ground.
 	const nearEnough = 0.021
 	if math.Abs(item.Vz-0.3) > nearEnough || math.Abs(item.Vx) > nearEnough {
 		t.Errorf("the leftover's velocity = (%v, %v, %v), want the throw's 0.3 south", item.Vx, item.Vy, item.Vz)
@@ -675,8 +582,6 @@ func TestGiveThrowsWhatDoesNotFitLikeADrop(t *testing.T) {
 	if item.Vy <= 0 || item.Vy >= 0.2 {
 		t.Errorf("the leftover's rise = %v, want the throw's tenth", item.Vy)
 	}
-	// A leftover waits out no pickup delay, unlike a throw's two seconds:
-	// the receiver can take it back at once.
 	items := srv.ItemsInDimension(world.DimensionName)
 	if len(items) != 1 || items[0].PickupDelay != 0 {
 		t.Errorf("the leftover's pickup delay = %+v, want none", items)
@@ -684,9 +589,6 @@ func TestGiveThrowsWhatDoesNotFitLikeADrop(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestGiveTooManyItemsIsAFailure checks that the give cap throws, so execute
-// store success reads 0.
-// vanilla: GiveCommand.giveItem
 func TestGiveTooManyItemsIsAFailure(t *testing.T) {
 	t.Parallel()
 	srv, c := joinOpForStore(t)
@@ -698,9 +600,6 @@ func TestGiveTooManyItemsIsAFailure(t *testing.T) {
 	}
 }
 
-// TestExecuteItemsAndSlotsCommandTree checks the items and slots conditionals
-// the client is sent against 26.3's commands.json: names, parsers, the
-// executable leaves and their redirect to execute.
 func TestExecuteItemsAndSlotsCommandTree(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Dial(t, servertest.ItemCreativeConfig(), servertest.OpsListing(t, "Testificate"))
@@ -719,7 +618,6 @@ func TestExecuteItemsAndSlotsCommandTree(t *testing.T) {
 	if execute < 0 {
 		t.Fatal("the tree has no execute")
 	}
-	// describe renders a subtree one node per line, in tree order.
 	var describe func(i int32, depth int) string
 	describe = func(i int32, depth int) string {
 		n := nodes[i]
@@ -768,8 +666,6 @@ func TestExecuteItemsAndSlotsCommandTree(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestGiveAirNamesItWithoutHover checks that /give of air answers with the
-// plain [Air] text, since the client refuses a show-item hover of air.
 func TestGiveAirNamesItWithoutHover(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

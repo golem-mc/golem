@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// eggCells lists the cells around the egg that hold an egg.
 func eggCells(srv interface{ BlockAt(x, y, z int32) uint16 }) [][3]int32 {
 	var out [][3]int32
 	for x := int32(-14); x <= 22; x++ {
@@ -36,9 +35,6 @@ func checkEggMoved(t *testing.T, cells [][3]int32) [3]int32 {
 	return d
 }
 
-// TestARightClickTeleportsTheDragonEgg: the egg leaves its cell for another
-// air cell with a block below.
-// vanilla: DragonEggBlock.useWithoutItem
 func TestARightClickTeleportsTheDragonEgg(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -56,8 +52,6 @@ func TestARightClickTeleportsTheDragonEgg(t *testing.T) {
 	}
 }
 
-// TestASurvivalLeftClickTeleportsTheDragonEgg: the attack moves it too.
-// vanilla: DragonEggBlock.attack
 func TestASurvivalLeftClickTeleportsTheDragonEgg(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

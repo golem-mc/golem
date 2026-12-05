@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Ocelot.checkSpawnObstruction, BaseSpawner.serverTick
 func TestAnOcelotSpawnerRequiresGrassOrLeaves(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -52,13 +51,11 @@ func TestAnOcelotSpawnerRequiresGrassOrLeaves(t *testing.T) {
 	}
 }
 
-// vanilla: BaseSpawner.serverTick, Monster.checkAnyLightMonsterSpawnRules
 func TestABlazeSpawnerSpawnsBesideLava(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.NetherTestConfig(t, servertest.BlockTestConfig()), "Spawnwatcher")
 	servertest.HoldTicks(t, srv)
 	srv.MovePlayerToDimension("Spawnwatcher", world.NetherName, 5.5, 181, 11.5)
-	// Chunk delivery runs independently of the held tick loop.
 	servertest.PollUntil(t, 20*time.Second, func() bool { return srv.ChunkLoadedInDimension(world.NetherName, 5, 7) })
 	srv.SetDifficulty(2)
 	for _, command := range []string{
@@ -68,7 +65,6 @@ func TestABlazeSpawnerSpawnsBesideLava(t *testing.T) {
 	} {
 		srv.RunLine("execute in minecraft:the_nether run " + command)
 	}
-	// Relighting, like chunk delivery, runs outside the tick loop.
 	servertest.PollUntil(t, 5*time.Second, func() bool { return srv.BlockLightInDimension(world.NetherName, 5, 181, 7) == 10 })
 	if got := srv.BlockLightInDimension(world.NetherName, 5, 181, 7); got != 10 {
 		t.Fatalf("spawn cell block light = %d, want 10", got)
@@ -156,7 +152,6 @@ func TestANearbyMobBlocksASpawnerOnlyWhileItCounts(t *testing.T) {
 	}
 }
 
-// entityPlaceLog records the entity_place events a server posts.
 type entityPlaceLog struct {
 	mu  sync.Mutex
 	pos [][3]float64

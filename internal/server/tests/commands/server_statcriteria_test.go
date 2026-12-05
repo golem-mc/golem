@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestMinedStoneRaisesAStatisticObjective checks that a statistic criteria is
-// accepted, that breaking stone writes the score of every objective that
-// counts it and no other, and that the Update Score packet carries it.
-// vanilla: ObjectiveCriteria.byName, ServerPlayer.awardStat
 func TestMinedStoneRaisesAStatisticObjective(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.SurvivalConfig(), "Miner", servertest.OpsListing(t, "Miner"))
@@ -39,10 +35,6 @@ func TestMinedStoneRaisesAStatisticObjective(t *testing.T) {
 	}
 }
 
-// TestUnknownStatisticCriteriaAreRefused checks that a stat type or key
-// that does not exist is an invalid criteria, and that a bare key is read in
-// minecraft.
-// vanilla: ObjectiveCriteria.byName
 func TestUnknownStatisticCriteriaAreRefused(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Testificate")

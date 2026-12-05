@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAStacksOwnMaxStackSizeSetsItsSlotLimit: /give splits a stack by its own
-// max_stack_size, a shift-click into a chest keeps that size, the saved chest
-// reloads it, and a damageable item cannot be made stackable.
-// vanilla: ItemStack.getMaxStackSize, ItemStack.validateComponents
 func TestAStacksOwnMaxStackSizeSetsItsSlotLimit(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())

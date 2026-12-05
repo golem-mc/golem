@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ominousTrialConfig is trialConfig with an ominous_config spawning skeletons,
-// the item table a plain item the test can find, and no item spawner dropping
-// anything else.
 func ominousTrialConfig(total, simultaneous, ticksBetween int32) nbt.Compound {
 	config := trialConfig(total, simultaneous, ticksBetween)
 	ominous := maps.Clone(config["normal_config"].(nbt.Compound))
@@ -33,7 +30,6 @@ func trialOminousOf(t *testing.T, srv *server.Server) bool {
 	return registry.ParseStateProps(props)["ominous"] == "true"
 }
 
-// heardAll collects every world event and sound name, whatever the category.
 type heardAll struct {
 	events map[int32][][4]int32
 	sounds map[string]int
@@ -60,16 +56,11 @@ func hearAll(t *testing.T, c *servertest.Client) heardAll {
 	return h
 }
 
-// untilOminous steps until the spawner block is ominous.
 func untilOminous(t *testing.T, srv *server.Server) {
 	t.Helper()
 	servertest.UntilTicks(t, srv, 400, "the spawner turning ominous", func() bool { return trialOminousOf(t, srv) })
 }
 
-// TestABadOmenTurnsATrialSpawnerOminous: a player with bad omen in sight of a
-// spawner turns it ominous, and the omen becomes trial omen lasting 18000
-// ticks a level.
-// vanilla: TrialSpawnerStateData.tryDetectPlayers, transformBadOmenIntoTrialOmen
 func TestABadOmenTurnsATrialSpawnerOminous(t *testing.T) {
 	t.Parallel()
 	srv, c := trialScene(t, ominousTrialConfig(2, 2, 2))
@@ -93,10 +84,6 @@ func TestABadOmenTurnsATrialSpawnerOminous(t *testing.T) {
 	}
 }
 
-// TestAnOminousTrialSpawnerSpawnsFromItsOminousConfig: turning ominous
-// discards the mobs of the normal mode, clears the spawn data and starts the
-// ominous configuration's own mobs, flamed with the soul fire flag.
-// vanilla: TrialSpawnerStateData.resetAfterBecomingOminous, TrialSpawner.spawnMob
 func TestAnOminousTrialSpawnerSpawnsFromItsOminousConfig(t *testing.T) {
 	t.Parallel()
 	srv, c := trialScene(t, ominousTrialConfig(2, 2, 2))
@@ -135,10 +122,6 @@ func TestAnOminousTrialSpawnerSpawnsFromItsOminousConfig(t *testing.T) {
 	}
 }
 
-// TestAnOminousTrialSpawnerDropsItsItemsThroughAnItemSpawner: once the item
-// period has passed, an ominous item spawner appears above a player or a mob,
-// warns, and lets the loot item fall as an item entity.
-// vanilla: TrialSpawnerState.spawnOminousOminousItemSpawner, OminousItemSpawner.tickServer
 func TestAnOminousTrialSpawnerDropsItsItemsThroughAnItemSpawner(t *testing.T) {
 	t.Parallel()
 	config := ominousTrialConfig(100, 1, 1000)
@@ -148,7 +131,6 @@ func TestAnOminousTrialSpawnerDropsItsItemsThroughAnItemSpawner(t *testing.T) {
 	untilOminous(t, srv)
 	hearAll(t, c)
 
-	// The first item spawner waits out the 160 ticks the turn started.
 	var tag nbt.Compound
 	servertest.UntilTicks(t, srv, 400, "an ominous item spawner", func() bool {
 		tag = srv.FixtureSavedTag()
@@ -181,9 +163,6 @@ func TestAnOminousTrialSpawnerDropsItsItemsThroughAnItemSpawner(t *testing.T) {
 	}
 }
 
-// TestAnOminousTrialSpawnerEndsItsOmenAfterTheCooldown: the ominous property
-// goes when the cooldown ends.
-// vanilla: TrialSpawnerState.COOLDOWN, TrialSpawner.removeOminous
 func TestAnOminousTrialSpawnerEndsItsOmenAfterTheCooldown(t *testing.T) {
 	t.Parallel()
 	config := ominousTrialConfig(2, 2, 2)
@@ -200,9 +179,6 @@ func TestAnOminousTrialSpawnerEndsItsOmenAfterTheCooldown(t *testing.T) {
 	}
 }
 
-// TestAnOminousTrialSpawnerSavesItsOminousData: the carried compound keeps the
-// ominous configuration and the item period's end.
-// vanilla: TrialSpawner.store
 func TestAnOminousTrialSpawnerSavesItsOminousData(t *testing.T) {
 	t.Parallel()
 	srv, _ := trialScene(t, ominousTrialConfig(2, 2, 2))

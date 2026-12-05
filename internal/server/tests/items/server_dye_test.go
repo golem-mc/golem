@@ -10,23 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The dyeing of sheep, driven the way the shearing and the milking are —
-// through a real connection. A right-click with a dye item in hand
-// recolours a live, unsheared sheep whose wool is not already that colour,
-// plays the dye sound to everyone but the clicker (whose own client plays
-// it), and spends one dye outside creative, where interactOn hands the
-// item a copy to spend and the original stays whole.
-// vanilla: DyeItem.interactLivingEntity, Player.interactOn
-
 var dyeNoise = servertest.Background.Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
 	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityEvent,
 	protocol.IDPlayEntitySoundEffect, protocol.IDPlayRemoveEntities,
 	protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect, protocol.IDPlayUnloadChunk)
 
-// awaitSheepColour reads the wire until the sheep's own byte arrives and
-// hands it back — the low nibble the colour, bit 0x10 the sheared flag —
-// at the mob readers' own tolerance, the wool a shearing drops consumed
-// with the spawn-and-stack pairings the shearing test reads them by.
 func awaitSheepColour(srv *server.Server, c *servertest.Client, entityID int32) uint8 {
 	c.T.Helper()
 	var colour uint8
@@ -62,21 +50,12 @@ func awaitSheepColour(srv *server.Server, c *servertest.Client, entityID int32) 
 	return 0
 }
 
-// TestDyeingASheepRecoloursItAndSpendsTheDye: a white sheep right-clicked
-// with blue dye wears blue on the wire's own metadata, one dye of the hand
-// is spent on it, and the dye sound reaches everyone but the clicker — an
-// Entity Sound Effect naming the sheep, in the players category a colour's
-// painting plays in, which the clicker's own client plays itself.
-// A second click of the same blue on the blue sheep answers PASS: nothing
-// recolours, nothing is spent.
 func TestDyeingASheepRecoloursItAndSpendsTheDye(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig(), servertest.OpsListing(t, "Dyer"))
 	dyer := connect().Join("Dyer")
 	dyer.MoveToGround(2.5, 64, 5.5, true)
 	dyer.Settle()
-	// With the world still the sheep stands where it was planted, and what
-	// the dyeing sends is the only thing left to arrive.
 	srv.StopTick()
 
 	dyer.ChatCommand("summon minecraft:sheep 5.5 64 5.5 {Color:0b}")
@@ -92,8 +71,6 @@ func TestDyeingASheepRecoloursItAndSpendsTheDye(t *testing.T) {
 	srv.GiveSlot("Dyer", player.HotbarSlot, protocol.ItemStack{ItemID: blue, Count: 3})
 	dyer.Settle()
 
-	// A watcher to hear the dyeing: the sound goes to everyone but the
-	// player whose own client plays it.
 	watcher := connect().Join("Watcher")
 	watcher.Settle()
 	dyer.Settle() // the watcher's arrival, out of the way of the dyeing
@@ -102,16 +79,11 @@ func TestDyeingASheepRecoloursItAndSpendsTheDye(t *testing.T) {
 	if got := awaitSheepColour(srv, dyer, sheep.EntityID); got != 0x0b {
 		dyer.T.Errorf("the dyed sheep's byte = %#02x, want blue's 0x0b", got)
 	}
-	// The settle also waits the spending out: the slot's count is the
-	// handler's own last act.
 	dyer.Settle()
 	if got := srv.InventorySlot("Dyer", player.HotbarSlot); got.ItemID != blue || got.Count != 2 {
 		dyer.T.Errorf("the dyer holds %d blue dye, want the 2 left of 3", got.Count)
 	}
 
-	// The clicker's queue was read past the dyeing whole: a dye sound in
-	// it would be one the server sent the player whose client plays its
-	// own copy.
 	dyer.SettleAndCollect(func(id int32, data []byte) {
 		if id == protocol.IDPlayEntitySoundEffect && servertest.SoundOf(data) == "minecraft:item.dye.use" {
 			dyer.T.Error("the clicker was sent its own dyeing's sound")
@@ -139,7 +111,6 @@ func TestDyeingASheepRecoloursItAndSpendsTheDye(t *testing.T) {
 		watcher.T.Errorf("the watcher heard %d dye sounds, want one", heard)
 	}
 
-	// The same blue on the blue sheep is no dyeing at all.
 	dyer.UseOn(sheep.EntityID)
 	dyer.SettleAndCollect(func(id int32, data []byte) {
 		if id == protocol.IDPlayEntityMetadata {
@@ -151,8 +122,6 @@ func TestDyeingASheepRecoloursItAndSpendsTheDye(t *testing.T) {
 	}
 }
 
-// TestTheOffHandDyesTheSheep: the off hand's dye recolours the sheep and is
-// spent from the off hand, the hand the click named.
 func TestTheOffHandDyesTheSheep(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.BreedingPlayer(t, "survival", "Dyer", "", 0, servertest.OpsListing(t, "Dyer"))

@@ -15,9 +15,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: MinecraftServer.reloadResources, ReloadableServerRegistries.reload
 func TestReloadKeepsTagsLiveUntilValidated(t *testing.T) {
-	// The pack tag and loot layers are process-wide.
 	t.Cleanup(func() {
 		registry.ApplyPackTags(nil)
 		registry.ApplyPackLoot(nil, nil, nil)
@@ -102,8 +100,6 @@ func TestReloadKeepsTagsLiveUntilValidated(t *testing.T) {
 	}
 }
 
-// The writer can open only once validation reaches the table. The deadline
-// bounds a stalled reload and does not advance the held server clock.
 func openReloadFIFO(t *testing.T, path string) *os.File {
 	t.Helper()
 	deadline := time.Now().Add(servertest.ExpectTimeout)

@@ -12,10 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// joinOpForStore joins an operator at the smallest view and simulation
-// distance with the loop held: the commands under test answer from the
-// connection, so no chunk or tick beyond the join is needed. The players in
-// others join before the hold: a join waits for ticks to wake its chunks.
 func joinOpForStore(t *testing.T, others ...string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -29,20 +25,16 @@ func joinOpForStore(t *testing.T, others ...string) (*server.Server, *servertest
 	return srv, c
 }
 
-// storedResult runs cmd under /execute store result into a storage int and
-// returns what /data get reads back.
 func storedResult(t *testing.T, srv *server.Server, c *servertest.Client, cmd string) string {
 	t.Helper()
 	return stored(t, srv, c, "result", cmd)
 }
 
-// storedSuccess is storedResult for /execute store success.
 func storedSuccess(t *testing.T, srv *server.Server, c *servertest.Client, cmd string) string {
 	t.Helper()
 	return stored(t, srv, c, "success", cmd)
 }
 
-// stored is storedResult with the store kind, result or success, given.
 func stored(t *testing.T, srv *server.Server, c *servertest.Client, kind, cmd string) string {
 	t.Helper()
 	c.ChatCommand("execute store " + kind + " storage t:a r int 1 run " + cmd)
@@ -73,7 +65,6 @@ func stored(t *testing.T, srv *server.Server, c *servertest.Client, kind, cmd st
 	return got
 }
 
-// expectStored checks each command's stored result against its want.
 func expectStored(t *testing.T, srv *server.Server, c *servertest.Client, cases [][2]string) {
 	t.Helper()
 	for _, tc := range cases {
@@ -83,9 +74,6 @@ func expectStored(t *testing.T, srv *server.Server, c *servertest.Client, cases 
 	}
 }
 
-// TestExperienceTotalOverflow checks a points award crossing the signed
-// 32-bit limit stores a zero total, in the packet and in XpTotal.
-// vanilla: Player.giveExperiencePoints
 func TestExperienceTotalOverflow(t *testing.T) {
 	t.Parallel()
 	srv, c := joinOpForStore(t)
@@ -124,8 +112,6 @@ func TestExperienceTotalOverflow(t *testing.T) {
 	}
 }
 
-// TestExperienceResults checks the values /experience answers.
-// vanilla: ExperienceCommand.queryExperience, addExperience, setExperience
 func TestExperienceResults(t *testing.T) {
 	t.Parallel()
 	srv, c := joinOpForStore(t, "Bob")

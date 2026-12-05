@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestFetchProfileEntityBuildsTheLinks runs /fetchprofile entity on the
-// runner and on a pig: the player's profile comes with the give link, the pig
-// has none.
-// vanilla: FetchProfileCommand.printForEntity
 func TestFetchProfileEntityBuildsTheLinks(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

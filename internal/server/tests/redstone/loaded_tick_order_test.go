@@ -12,11 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestLoadedObserverTicksOrderAcrossChunkLoadOrders loads two chunks whose
-// saved block_ticks place same-time, same-priority observers at different
-// negative sub-tick orders (-3 in chunk 0, -1 in chunk 1), and checks that the
-// powered lamp updates arrive in vanilla's order whichever chunk loads first.
-// vanilla: LevelChunkTicks.unpack, LevelTicks.drainFromCurrentContainer
 func TestLoadedObserverTicksOrderAcrossChunkLoadOrders(t *testing.T) {
 	lampLit, _ := registry.WithBool(registry.BlockRedstoneLamp.DefaultState(), registry.PropLit, true)
 	tickTag := func(id string, x, y, z, delay int32) nbt.Tag {
@@ -51,8 +46,6 @@ func TestLoadedObserverTicksOrderAcrossChunkLoadOrders(t *testing.T) {
 
 			srv, c := servertest.Join(t, cfg, "Keeper", servertest.OpsListing(t, "Keeper"), freeze)
 			servertest.HoldTicks(t, srv)
-			// Both lamps sit in section (0, 4, 0) so their block updates arrive
-			// in execution order inside one section-blocks packet.
 			servertest.Setblock(t, c, 14, 65, 5, "redstone_lamp")
 			servertest.Setblock(t, c, 15, 65, 7, "redstone_lamp")
 			servertest.Setblock(t, c, 15, 65, 5, "observer[facing=east] strict")
@@ -64,7 +57,6 @@ func TestLoadedObserverTicksOrderAcrossChunkLoadOrders(t *testing.T) {
 			c.Conn.Close()
 			srv.Shutdown()
 
-			// Chunk (0,0) observer sits at index 0 of 3 (-3); chunk (1,0) at index 0 of 1 (-1).
 			setBlockTicks(t, cfg.LevelName, world.ChunkPos{X: 0, Z: 0},
 				tickTag("minecraft:observer", 15, 65, 5, 2),
 				tickTag("minecraft:stone", 14, 64, 5, 2),

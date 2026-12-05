@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: DiodeBlock.checkTickOnNeighbor, RedstoneLampBlock.neighborChanged, LevelTicks.collectTicks
 func TestLampReschedulesWhileItsTickIsDue(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

@@ -11,11 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPackPlayerPredicateReadsGamemodeLevelRecipesAndInput checks that a pack
-// predicate's type_specific/player answers /execute if predicate from the
-// player's game mode, experience level, recipe book, food and last input, and
-// that an exact components test reads a wolf's variant.
-// vanilla: PlayerPredicate, EntityExactDataComponentsPredicate
 func TestPackPlayerPredicateReadsGamemodeLevelRecipesAndInput(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := packWorld(t)
@@ -58,7 +53,6 @@ func TestPackPlayerPredicateReadsGamemodeLevelRecipesAndInput(t *testing.T) {
 		c.Settle()
 	}
 
-	// A fresh survival player: full food, level 0, no jump.
 	for _, name := range []string{"creative", "lvl5", "knows_bread", "jumping", "starving", "hook"} {
 		says(name, "@s", false)
 	}

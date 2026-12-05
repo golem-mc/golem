@@ -12,8 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// shulkerTagPackConfig is a config whose pack replaces #minecraft:shulker_boxes
-// with stone. The tables are process-wide, so callers are not parallel.
 func shulkerTagPackConfig(t *testing.T) *config.Config {
 	t.Helper()
 	t.Cleanup(func() { registry.ApplyPackTags(nil); registry.ApplyPackRegistries(nil) })
@@ -35,9 +33,6 @@ func shulkerTagPackConfig(t *testing.T) *config.Config {
 	return cfg
 }
 
-// A pack that replaces #minecraft:shulker_boxes changes neither which items a
-// shulker box window refuses (shulker boxes) nor which a bundle refuses.
-// vanilla: BlockItem.canFitInsideContainerItems, ShulkerBoxSlot.mayPlace
 func TestAPackShulkerBoxesTagKeepsContainerRestrictions(t *testing.T) {
 	srv, w := servertest.OpenWindowed(t, shulkerTagPackConfig(t))
 	if !registry.Item(servertest.ItemID(t, "minecraft:stone")).InTag(registry.ItemTagIDShulkerBoxes) {
@@ -54,7 +49,6 @@ func TestAPackShulkerBoxesTagKeepsContainerRestrictions(t *testing.T) {
 		carried protocol.ItemStack
 		in      bool
 	}{{"shulker box", box, false}, {"stone", stone, true}} {
-		// pick takes the stack from the first hotbar slot to the cursor.
 		pick := func() {
 			srv.GiveSlot("Testificate", player.HotbarSlot, tc.carried)
 			w.Click(54, 0, protocol.ClickModePickup)
@@ -69,9 +63,7 @@ func TestAPackShulkerBoxesTagKeepsContainerRestrictions(t *testing.T) {
 			w.ExpectClickResult(map[int16]protocol.ItemStack{}, tc.carried)
 		}
 
-		// The same stack dropped on a bundle in the second hotbar slot.
 		if !tc.in {
-			// the shulker box is still on the cursor
 		} else {
 			pick()
 		}
@@ -81,7 +73,6 @@ func TestAPackShulkerBoxesTagKeepsContainerRestrictions(t *testing.T) {
 			w.ExpectClickResult(map[int16]protocol.ItemStack{55: rawBundle(t, tc.carried)}, protocol.ItemStack{})
 		} else {
 			w.ExpectClickResult(map[int16]protocol.ItemStack{}, tc.carried)
-			// Put the refused box back so the next case starts with an empty cursor.
 			w.Click(54, 0, protocol.ClickModePickup)
 			w.ExpectClickResult(map[int16]protocol.ItemStack{54: tc.carried}, protocol.ItemStack{})
 		}

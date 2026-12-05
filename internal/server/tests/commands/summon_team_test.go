@@ -12,11 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSummonTeamTagJoinsTeam checks that a summoned body's Team string puts
-// its UUID on that team, which /team list shows and the summon line formats,
-// that a Team naming no team leaves it off, and that /data merge's Team
-// moves it.
-// vanilla: Entity.load, SummonCommand
 func TestSummonTeamTagJoinsTeam(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -49,7 +44,6 @@ func TestSummonTeamTagJoinsTeam(t *testing.T) {
 		t.Errorf("red's members %+v, want the zombie's UUID alone", with)
 	}
 
-	// A team that does not exist leaves the body on none.
 	c.ChatCommand(`summon zombie ~ ~ ~ {NoAI:1b,UUID:[I;5,6,7,8],Team:"nope"}`)
 	with = awaitFeedbackWith(t, c, "commands.summon.success")
 	if len(with) != 1 || with[0].Translate != "entity.minecraft.zombie" {
@@ -68,11 +62,6 @@ func TestSummonTeamTagJoinsTeam(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestAKilledMobKeepsItsScoresAndTeamUntilItsBodyGoes checks that a killed
-// mob holds its scores and team through its twenty-tick death animation and
-// loses them, with a reset_score to the clients, once its body is removed.
-// vanilla: LivingEntity.tickDeath, ServerLevel.EntityCallbacks.onDestroyed,
-// Scoreboard.entityRemoved
 func TestAKilledMobKeepsItsScoresAndTeamUntilItsBodyGoes(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -130,8 +119,6 @@ func TestAKilledMobKeepsItsScoresAndTeamUntilItsBodyGoes(t *testing.T) {
 	c.Disconnect()
 }
 
-// awaitFeedbackWith reads past the team packets a change sends to the next
-// System Chat message, failing unless it is key, and answers its arguments.
 func awaitFeedbackWith(t *testing.T, c *servertest.Client, key string) []protocol.Text {
 	t.Helper()
 	for id, data := range c.Packets(10 * time.Second) {

@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pistonPushRig joins an operator with the loop held, stone through the destination at Y=63
-// and a piston at (2, 64, 3) facing east, the cell in front of it clear.
 func pistonPushRig(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Pusher", servertest.OpsListing(t, "Pusher"))
@@ -22,9 +20,6 @@ func pistonPushRig(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// TestAPistonPushesAMinecart extends a piston into a cart standing in front
-// of it: the cart moves one block along the push without turning.
-// vanilla: PistonMovingBlockEntity.moveCollidedEntities
 func TestAPistonPushesAMinecart(t *testing.T) {
 	t.Parallel()
 	srv, c := pistonPushRig(t)

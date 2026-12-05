@@ -14,11 +14,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The bone meal beyond the crops, black-box, the dice-pinned results clicked
-// until they land.
-
-// boneMealClicks right-clicks the block up to tries times, each ack waited
-// for, until want holds there.
 func boneMealClicks(t *testing.T, c *servertest.Client, srv *server.Server, x, y, z int32, tries int, want func(name string, props map[string]string) bool) {
 	t.Helper()
 	for range tries {
@@ -34,11 +29,6 @@ func boneMealClicks(t *testing.T, c *servertest.Client, srv *server.Server, x, y
 	t.Fatalf("the block at (%d, %d, %d) never took the shape the bone meal aims for", x, y, z)
 }
 
-// TestBoneMealGrowsASaplingIntoATree checks the growth the stage was one
-// step short of: clicked until the roll lands, the sapling becomes the
-// trunk of the oak this server's overworld generator plants, its canopy
-// of non-persistent leaves standing at the distances the settle walk
-// leaves them, so no leaf keeps the walk's distance seven.
 func TestBoneMealGrowsASaplingIntoATree(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -54,8 +44,6 @@ func TestBoneMealGrowsASaplingIntoATree(t *testing.T) {
 		return name == "minecraft:oak_log"
 	})
 
-	// The trunk: 4 to 6 logs standing where the sapling stood, the grass
-	// under it turned to dirt (vanilla placeBelowTrunkBlock).
 	trunk := int32(0)
 	for {
 		name, _ := servertest.StateProps(srv.BlockAt(5, 64+trunk, 0))
@@ -72,8 +60,6 @@ func TestBoneMealGrowsASaplingIntoATree(t *testing.T) {
 	}
 	top := 64 + trunk - 1
 
-	// The canopy: a leaf over the crown, and the wide ring solid on its
-	// far sides, where the corner clip a shorter tree never takes.
 	if name, _ := servertest.StateProps(srv.BlockAt(5, top+1, 0)); name != "minecraft:oak_leaves" {
 		t.Errorf("above the crown stands %s, want the plus of leaves", name)
 	}
@@ -85,9 +71,6 @@ func TestBoneMealGrowsASaplingIntoATree(t *testing.T) {
 		}
 	}
 
-	// Every leaf of the canopy, counted within the shape the tree can
-	// take: persistent=false the way the feature's leaves are planted,
-	// and a distance the walk reached, one of its one to six.
 	leaves := 0
 	for dx := int32(-2); dx <= 2; dx++ {
 		for dz := int32(-2); dz <= 2; dz++ {
@@ -107,18 +90,11 @@ func TestBoneMealGrowsASaplingIntoATree(t *testing.T) {
 			}
 		}
 	}
-	// The canopy's cells are the three layers and the plus, minus the
-	// three the trunk's column takes over and the four corners a layer
-	// the clip can trim.
 	if leaves < 49 || leaves > 61 {
 		t.Errorf("the tree grew %d leaves, want the 49 to 61 the oak's canopy holds", leaves)
 	}
 }
 
-// TestASaplingWithNoRoomDoesNotGrow checks the refusal the free-spot check
-// makes of a stone over the sapling: the tree that does not fit is not
-// planted — the clicks answer with the sparkle and the ack, and the
-// sapling, the stone and the sky around them keep standing.
 func TestASaplingWithNoRoomDoesNotGrow(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -142,8 +118,6 @@ func TestASaplingWithNoRoomDoesNotGrow(t *testing.T) {
 	if name, _ := servertest.StateProps(srv.BlockAt(5, 65, 0)); name != "minecraft:stone" {
 		t.Errorf("the stone over the sapling became %s, want it standing", name)
 	}
-	// Nothing grew into the room the stone denies the tree: above the
-	// stone, only the open sky the sapling was standing in.
 	for dx := int32(-2); dx <= 2; dx++ {
 		for dz := int32(-2); dz <= 2; dz++ {
 			for y := int32(66); y <= 72; y++ {
@@ -159,10 +133,6 @@ var swingNoise = servertest.Background.Or(servertest.BlockChanges).With(
 	protocol.IDPlayAckBlockChange, protocol.IDPlaySetHealth, protocol.IDPlaySystemChat,
 	protocol.IDPlayWorldEvent)
 
-// TestBoneMealSwingsTheUseArm checks what makes the use show on the
-// screen: the vanilla answer to a target the bone meal accepts is the
-// arm swing the server broadcasts, which is the animation the client
-// plays its own hand — the use on the wire carries nothing else to draw.
 func TestBoneMealSwingsTheUseArm(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -200,16 +170,12 @@ func TestBoneMealSwingsTheUseArm(t *testing.T) {
 	t.Fatal("the bone meal's use never swung the arm")
 }
 
-// plainsBoneMealFlowers is the plains can_spawn_from_bone_meal flower list,
-// which every plains grass spread picks its flowers from.
 var plainsBoneMealFlowers = []string{
 	"minecraft:dandelion", "minecraft:poppy", "minecraft:azure_bluet",
 	"minecraft:oxeye_daisy", "minecraft:cornflower",
 	"minecraft:orange_tulip", "minecraft:red_tulip", "minecraft:pink_tulip", "minecraft:white_tulip",
 }
 
-// TestBoneMealSeedsAGrassBlock checks the spread: short grass and the plains
-// flowers seeded on the grass around the click, nothing beyond it.
 func TestBoneMealSeedsAGrassBlock(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -229,9 +195,6 @@ func TestBoneMealSeedsAGrassBlock(t *testing.T) {
 	srv.FlushBlockAcks()
 	c.ExpectBlockAck()
 
-	// The air over the click is the walk's first candidate, seeded without
-	// fail; a short grass an earlier try seeded can be grown tall by a
-	// later one, the vanilla spread's own order.
 	seeded := 0
 	for x := int32(5); x <= 7; x++ {
 		for z := int32(-1); z <= 1; z++ {
@@ -254,8 +217,6 @@ func TestBoneMealSeedsAGrassBlock(t *testing.T) {
 	if seeded == 0 {
 		t.Error("the bone meal seeded no grass or flower above the grass block")
 	}
-	// Nothing the walk can reach: no candidate over stone, and above the
-	// patch only a tall grass's upper half.
 	for x := int32(3); x <= 9; x++ {
 		for z := int32(-3); z <= 3; z++ {
 			name, props := servertest.StateProps(srv.BlockAt(x, 65, z))
@@ -277,8 +238,6 @@ func TestBoneMealSeedsAGrassBlock(t *testing.T) {
 	}
 }
 
-// grassFlowerNames is the set a biome's grass spread may place: the flower
-// names given plus the two grasses the spread seeds besides.
 func grassFlowerNames(flowers ...string) map[string]bool {
 	set := map[string]bool{
 		"minecraft:short_grass": true,
@@ -290,13 +249,6 @@ func grassFlowerNames(flowers ...string) map[string]bool {
 	return set
 }
 
-// TestBoneMealGrowsTheBiomeFlowers checks the flower the grass spread seeds:
-// the biome's own can_spawn_from_bone_meal features, not a fixed poppy or
-// dandelion. A swamp grows only blue orchids; a plains and a flower forest stay
-// inside their lists (the feature's position noise picks the kind per cell, and
-// the world-package TestBoneMealFlowerForestMatchesPlaceFeature covers that
-// pick, so the flower forest wants no particular kind here). The patch is cleared between clicks so
-// one small lawn yields the samples of many.
 func TestBoneMealGrowsTheBiomeFlowers(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -345,8 +297,6 @@ func TestBoneMealGrowsTheBiomeFlowers(t *testing.T) {
 
 			srv.StopTick()
 			servertest.SeedPhysics(t, srv, servertest.CropsSeed)
-			// The lawn stays inside one chunk: the biome is per chunk, and
-			// a patch across the border would sample the neighbour's.
 			srv.SetOverworldBiome(6, 1, tc.biome)
 			for x := int32(5); x <= 7; x++ {
 				for z := int32(0); z <= 2; z++ {
@@ -357,8 +307,6 @@ func TestBoneMealGrowsTheBiomeFlowers(t *testing.T) {
 
 			air := registry.MustState("minecraft:air", nil)
 			grown := map[string]bool{}
-			// The position noise decides the kind, so the loop only has to
-			// show each wanted state once on the fixed seed.
 			for range 120 {
 				c.UseBlock(6, 63, 1)
 				c.SettleKeeping()
@@ -404,8 +352,6 @@ func TestBoneMealGrowsTheBiomeFlowers(t *testing.T) {
 	}
 }
 
-// TestBoneMealPopsATallFlower checks the tall flower: a lilac given up as an
-// item entity, the flower standing on.
 func TestBoneMealPopsATallFlower(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -439,11 +385,6 @@ func TestBoneMealPopsATallFlower(t *testing.T) {
 	}
 }
 
-// TestBoneMealGrowsAFancyOak checks the fancy oak, weight 1 of the oak
-// grower's 10: seed 58 lands the first bone meal's dice inside
-// it, and the fancy oak stands with a trunk taller than the plain oak's
-// six and branch logs off the trunk's column (vanilla TreeGrower.OAK,
-// FancyTrunkPlacer).
 func TestBoneMealGrowsAFancyOak(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -486,8 +427,6 @@ func TestBoneMealGrowsAFancyOak(t *testing.T) {
 	if !branch {
 		t.Error("the fancy oak grew no branch logs off the trunk's column")
 	}
-	// The canopy is settled the way the plain oak's is: every leaf loose
-	// and at a distance the distance walk reached.
 	for dx := int32(-10); dx <= 10; dx++ {
 		for dz := int32(-10); dz <= 10; dz++ {
 			for y := int32(63); y <= 64+trunk+10; y++ {
@@ -506,13 +445,6 @@ func TestBoneMealGrowsAFancyOak(t *testing.T) {
 	}
 }
 
-// TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree checks the species beyond
-// the oak: two applications of bone meal each — the first the stage, the
-// second the growth the stage opened — and every one of the birch, the
-// spruce, the jungle and the acacia becomes a trunk of its own log with a
-// canopy of its own leaves, the trunk inside the roll vanilla grows it by,
-// the leaves loose and at the distances the settle walk leaves them
-// (vanilla TreeFeatures.BIRCH, SPRUCE, JUNGLE_TREE_NO_VINE and ACACIA).
 func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -542,9 +474,6 @@ func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 	servertest.GiveFarmItem(t, c, "minecraft:bone_meal")
 
 	for _, s := range species {
-		// The player stands by the sapling — a click out of reach is
-		// only acked — and its two applications are clicked in, the
-		// first to the stage and the second to the tree.
 		c.MoveTo(float64(s.x)-0.5, 64, 1.5, 0, 0)
 		c.Settle()
 		boneMealClicks(t, c, srv, s.x, 64, 0, 20, func(name string, props map[string]string) bool {
@@ -554,8 +483,6 @@ func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 			return name == s.log
 		})
 
-		// The trunk: the species' own logs standing where the sapling
-		// stood, over the ground turned to dirt.
 		trunk := int32(0)
 		for {
 			if name, _ := servertest.StateProps(srv.BlockAt(s.x, 64+trunk, 0)); name != s.log {
@@ -577,8 +504,6 @@ func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 		}
 
 		if s.cone {
-			// The cone: the tip leaf one above the crown, and rows
-			// two out, which the spruce's radius always reaches.
 			if name, _ := servertest.StateProps(srv.BlockAt(s.x, 64+trunk, 0)); name != s.leaves {
 				t.Errorf("above the spruce's crown stands %s, want the cone's tip leaf", name)
 			}
@@ -593,8 +518,6 @@ func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 			}
 		}
 		if s.slanted {
-			// The fork: the trunk leans off its own column, and the
-			// tree top stands the vanilla roll tall over the ground.
 			off, top := int32(0), int32(0)
 			for dx := -s.reach; dx <= s.reach; dx++ {
 				for dz := -s.reach; dz <= s.reach; dz++ {
@@ -618,8 +541,6 @@ func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 			}
 		}
 
-		// The canopy: the species' own leaves alone, every one loose
-		// and settled to a distance the walk reached.
 		leaves := int32(0)
 		for dx := -s.reach; dx <= s.reach; dx++ {
 			for dz := -s.reach; dz <= s.reach; dz++ {
@@ -651,8 +572,6 @@ func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 			if leaves < 49 || leaves > 61 {
 				t.Errorf("the %s tree grew %d leaves, want the 49 to 61 the shared canopy holds", s.log, leaves)
 			}
-			// The shared canopy's shape: a leaf over the crown, and
-			// the wide ring solid on its far sides.
 			top := 64 + trunk - 1
 			if name, _ := servertest.StateProps(srv.BlockAt(s.x, top+1, 0)); name != s.leaves {
 				t.Errorf("above the crown stands %s, want the plus of leaves", name)
@@ -667,8 +586,6 @@ func TestBoneMealGrowsEachWoodSaplingIntoItsOwnTree(t *testing.T) {
 	}
 }
 
-// TestBoneMealThickensASeaPickle checks the pickle: filled to four, the
-// water on the coral beside it seeded a pickle of its own.
 func TestBoneMealThickensASeaPickle(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Diver", servertest.OpsListing(t, "Diver"))
@@ -691,8 +608,6 @@ func TestBoneMealThickensASeaPickle(t *testing.T) {
 		t.Fatalf("the pickle stands as %s %v, want pickles=4 after one bone meal", name, props)
 	}
 
-	// The water beside the coral is one of the spread's cells; the dice
-	// decide the click.
 	boneMealClicks(t, c, srv, 6, 64, 0, 30, func(name string, props map[string]string) bool {
 		if name != "minecraft:sea_pickle" || props["pickles"] != "4" {
 			return false
@@ -707,14 +622,8 @@ func TestBoneMealThickensASeaPickle(t *testing.T) {
 	}
 }
 
-// stemSeed pins the stem test's one fruit roll: from age 6 the click that
-// lands age 7 rolls one in three at speed 9, and this seed comes up inside
-// it; no later click can roll again.
 const stemSeed = int64(1)
 
-// TestBoneMealGrowsAPumpkinFromAStem checks the stem: the click that lands
-// age 7 sets the pumpkin beside the stem over the fruit tag's ground and
-// turns the stem to face it.
 func TestBoneMealGrowsAPumpkinFromAStem(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -747,8 +656,6 @@ func TestBoneMealGrowsAPumpkinFromAStem(t *testing.T) {
 	})
 }
 
-// TestBoneMealCostsOneInSurvival checks the cost: one paid out of the stack
-// whether or not the dice came up.
 func TestBoneMealCostsOneInSurvival(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Farmer", servertest.OpsListing(t, "Farmer"))
@@ -784,8 +691,6 @@ func TestBoneMealCostsOneInSurvival(t *testing.T) {
 	}
 }
 
-// TestBoneMealIsFreeInCreative checks the same click in creative: the wheat
-// ripens, the stack untouched.
 func TestBoneMealIsFreeInCreative(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Farmer", servertest.OpsListing(t, "Farmer"))
@@ -818,7 +723,6 @@ func TestBoneMealIsFreeInCreative(t *testing.T) {
 	})
 }
 
-// patchConfig is the creative setup with only the chunks around the test patch.
 func patchConfig() *config.Config {
 	cfg := servertest.BlockTestConfig()
 	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
@@ -831,8 +735,6 @@ func survivalPatchConfig() *config.Config {
 	return cfg
 }
 
-// TestBoneMealSpreadsMoss checks the moss patch: the stone round the clicked
-// moss block turns to moss and vegetation stands above it.
 func TestBoneMealSpreadsMoss(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, patchConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -870,8 +772,6 @@ func TestBoneMealSpreadsMoss(t *testing.T) {
 	}
 }
 
-// TestBoneMealOnWarpedNyliumPlacesCover checks that bone meal on warped nylium
-// scatters warped roots or nether sprouts over the nylium around it.
 func TestBoneMealOnWarpedNyliumPlacesCover(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Gardener", servertest.OpsListing(t, "Gardener"))
@@ -905,10 +805,6 @@ func TestBoneMealOnWarpedNyliumPlacesCover(t *testing.T) {
 	}
 }
 
-// TestMushroomBoneMealCeiling checks that a small mushroom whose huge form
-// cannot fit under the build ceiling refuses the bone meal: red needs
-// Y+4+2 and brown Y+4+3 inside the world, and only an accepted use costs one,
-// whether or not the roll grows the mushroom.
 func TestMushroomBoneMealCeiling(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Farmer", servertest.OpsListing(t, "Farmer"))
@@ -955,8 +851,6 @@ type bonemealBoundaryTarget struct {
 	heightOffset                 int32
 }
 
-// checkBonemealCeiling clicks bone meal one block above and at each target's
-// highest valid Y and checks the stack and growth event for both clicks.
 func checkBonemealCeiling(t *testing.T, targets []bonemealBoundaryTarget) {
 	t.Helper()
 	checkBonemealBoundary(t, 255, -1, targets)
@@ -1041,9 +935,6 @@ func checkBonemealBoundary(t *testing.T, boundaryY, insideStep int32, targets []
 	}
 }
 
-// checkTallPlantHalves checks the column at (4, y, 0) after bone meal on a
-// short grass or fern: both halves of the tall plant when it grew, the
-// original plant alone when it was refused.
 func checkTallPlantHalves(t *testing.T, srv *server.Server, short string, y int32, grew bool) {
 	t.Helper()
 	at := func(y int32) (string, map[string]string) {
@@ -1067,9 +958,6 @@ func checkTallPlantHalves(t *testing.T, srv *server.Server, short string, y int3
 	}
 }
 
-// TestNyliumBonemealUsesDimensionCeiling checks that nylium checks the active
-// dimension's build height rather than the overworld's.
-// vanilla: NyliumBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestNyliumBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
 	checkBonemealCeiling(t, []bonemealBoundaryTarget{
@@ -1078,9 +966,6 @@ func TestNyliumBonemealUsesDimensionCeiling(t *testing.T) {
 	})
 }
 
-// TestNetherFungusBonemealUsesDimensionCeiling checks that a fungus needs
-// buildable space above it in the active dimension.
-// vanilla: NetherFungusBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestNetherFungusBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
 	checkBonemealCeiling(t, []bonemealBoundaryTarget{
@@ -1089,9 +974,6 @@ func TestNetherFungusBonemealUsesDimensionCeiling(t *testing.T) {
 	})
 }
 
-// TestTallGrassBonemealUsesDimensionCeiling checks that short grass and a fern
-// need room for the upper half below the dimension's build height.
-// vanilla: TallGrassBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestTallGrassBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
 	checkBonemealCeiling(t, []bonemealBoundaryTarget{
@@ -1100,9 +982,6 @@ func TestTallGrassBonemealUsesDimensionCeiling(t *testing.T) {
 	})
 }
 
-// TestGrassBlockBonemealUsesDimensionCeiling checks that a grass block needs
-// air above it inside the dimension's build height.
-// vanilla: GrassBlock.isValidBonemealTarget, BoneMealItem.growCrop
 func TestGrassBlockBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
 	checkBonemealCeiling(t, []bonemealBoundaryTarget{
@@ -1110,7 +989,6 @@ func TestGrassBlockBonemealUsesDimensionCeiling(t *testing.T) {
 	})
 }
 
-// vanilla: SaplingBlock.isValidBonemealTarget, AzaleaBlock.isValidBonemealTarget
 func TestTreeBonemealUsesDimensionCeiling(t *testing.T) {
 	t.Parallel()
 	checkBonemealCeiling(t, []bonemealBoundaryTarget{
@@ -1119,7 +997,6 @@ func TestTreeBonemealUsesDimensionCeiling(t *testing.T) {
 	})
 }
 
-// vanilla: BambooSaplingBlock, BambooStalkBlock, GrowingPlantHeadBlock, RootedDirtBlock
 func TestBoneMealUsesDimensionBoundsForBambooVinesAndRoots(t *testing.T) {
 	t.Parallel()
 	t.Run("ceiling", func(t *testing.T) {

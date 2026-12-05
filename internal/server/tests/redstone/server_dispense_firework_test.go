@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: FireworkRocketItem.getEntityJustOutsideOfBlockPos, FireworkRocketEntity.tick
 func TestNorthFacingDispenserLaunchesFireworkAtFaceHeight(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
@@ -48,14 +47,12 @@ func TestNorthFacingDispenserLaunchesFireworkAtFaceHeight(t *testing.T) {
 		t.Fatalf("got %d rockets after launch, want one", len(bodies))
 	}
 	pos := bodies[0].Position()
-	// LpVec3 quantizes the spawn velocity before the client sees it.
 	if wantY := rocket.Y + rocket.Vy; math.Abs(pos.Y-wantY) > 0.0002 {
 		t.Errorf("first-tick rocket y = %.6f, want %.6f", pos.Y, wantY)
 	}
 	if wantZ := rocket.Z + rocket.Vz; math.Abs(pos.Z-wantZ) > 0.0002 {
 		t.Errorf("first-tick rocket z = %.6f, want %.6f", pos.Z, wantZ)
 	}
-	// Vanilla plays the sound after moving, with the packet's coordinates in eighths.
 	wantSound := [3]int32{int32((rocket.X + rocket.Vx) * 8), 883, int32((rocket.Z + rocket.Vz) * 8)}
 	if !heard || sound != wantSound {
 		t.Errorf("launch sound position in eighths = %v (heard %v), want %v", sound, heard, wantSound)

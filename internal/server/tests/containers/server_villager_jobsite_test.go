@@ -10,9 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// jobSiteVillager opens a trade window with a farmer standing by a composter
-// on a held loop, then removes the composter. It returns once the window is
-// open; the villager still has its offers.
 func jobSiteVillager(t *testing.T) (*server.Server, *servertest.WindowedClient, int32) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.MobTestConfig())

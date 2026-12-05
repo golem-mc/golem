@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Keep the parsed collision order in command input; compact SNBT sorts keys.
 func nativeStackInput(tag nbt.Tag) string {
 	var b strings.Builder
 	switch v := tag.(type) {

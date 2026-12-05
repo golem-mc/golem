@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// packWorld puts the packs "a" and "b" on disk, both defining x:f (a
-// returns 1, b returns 2) and a alone x:onlya, and returns the config of a
-// world holding them.
 func packWorld(t *testing.T) *config.Config {
 	t.Helper()
 	cfg := config.Default()
@@ -29,14 +26,12 @@ func packWorld(t *testing.T) *config.Config {
 	return cfg
 }
 
-// joinPacks starts a server on cfg and joins an operator.
 func joinPacks(t *testing.T, cfg *config.Config) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 	return srv, c
 }
 
-// packIDs reads the ids out of a /datapack list line.
 func packIDs(t *testing.T, line protocol.Text) []string {
 	t.Helper()
 	links := line.Extra
@@ -52,13 +47,11 @@ func packIDs(t *testing.T, line protocol.Text) []string {
 	return ids
 }
 
-// expectPackList reads one /datapack list line and checks its key and ids.
 func expectPackList(t *testing.T, c *servertest.Client, key string, want ...string) {
 	t.Helper()
 	checkPackList(t, c.ExpectPlay(protocol.IDPlaySystemChat), key, want...)
 }
 
-// checkPackList checks a /datapack list line already read.
 func checkPackList(t *testing.T, data []byte, key string, want ...string) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -77,8 +70,6 @@ func checkPackList(t *testing.T, data []byte, key string, want ...string) {
 	}
 }
 
-// expectFunctionReturns runs /function and checks the value it returns, or
-// that the function is unknown when want is zero.
 func expectFunctionReturns(t *testing.T, c *servertest.Client, id string, want int64) {
 	t.Helper()
 	c.ChatCommand("function " + id)
@@ -90,11 +81,6 @@ func expectFunctionReturns(t *testing.T, c *servertest.Client, id string, want i
 	expectFunctionResult(c, id, want)
 }
 
-// TestDatapackListEnableDisable checks that /datapack lists the packs in
-// layer order, that disabling one drops its functions, and that enabling it
-// with first, last, before and after changes which pack wins a duplicate
-// function id.
-// vanilla: DataPackCommand
 func TestDatapackListEnableDisable(t *testing.T) {
 	t.Parallel()
 	_, c := joinPacks(t, packWorld(t))
@@ -135,7 +121,6 @@ func TestDatapackListEnableDisable(t *testing.T) {
 	enable(` after "file/b"`, "vanilla", "file/b", "file/a")
 	enable(` after vanilla`, "vanilla", "file/a", "file/b")
 
-	// The last pack wins a duplicate id.
 	c.ChatCommand(`datapack enable "file/a"`)
 	servertest.FeedbackComponent(t, c)
 	expectFunctionReturns(t, c, "x:f", 1)
@@ -147,9 +132,6 @@ func TestDatapackListEnableDisable(t *testing.T) {
 	expectFunctionReturns(t, c, "x:f", 2)
 }
 
-// TestDatapackErrors checks the refusals: an unknown pack, a pack already
-// enabled or not enabled, and a pack that needs a feature flag.
-// vanilla: DataPackCommand.getPack
 func TestDatapackErrors(t *testing.T) {
 	t.Parallel()
 	_, c := joinPacks(t, packWorld(t))
@@ -170,8 +152,6 @@ func TestDatapackErrors(t *testing.T) {
 	fail("datapack disable minecart_improvements", "commands.datapack.disable.failed", "minecart_improvements")
 }
 
-// TestDatapackNeedsPermission checks that a player without a permission
-// level has no /datapack, and that an operator below level 4 has no create.
 func TestDatapackNeedsPermission(t *testing.T) {
 	t.Parallel()
 	cfg := packWorld(t)
@@ -199,10 +179,6 @@ func TestDatapackNeedsPermission(t *testing.T) {
 	}
 }
 
-// TestDatapackEnabledListSurvivesARestart checks that the enabled list and
-// its order are kept in level.dat and the functions follow it after a
-// restart, and that a pack disabled before it stays out.
-// vanilla: WorldData.setDataConfiguration
 func TestDatapackEnabledListSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := packWorld(t)
@@ -232,11 +208,6 @@ func TestDatapackEnabledListSurvivesARestart(t *testing.T) {
 	c2.Disconnect()
 }
 
-// TestDatapackCreate checks that /datapack create makes a pack folder with a
-// pack.mcmeta that loads: the pack lists as available, enabling it loads a
-// function put in its folder, and the name checks refuse an existing pack
-// and a name no folder may have.
-// vanilla: DataPackCommand.createPack
 func TestDatapackCreate(t *testing.T) {
 	t.Parallel()
 	cfg := packWorld(t)

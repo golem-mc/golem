@@ -14,18 +14,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// The Boss Bar packet's payloads, as this server builds them: the add
-// carries the bar's identity, its title, its fill and the three style fields
-// this server holds fixed.
-
-// expectBossBarAdd reads the Boss Event that adds a bar to this client and
-// checks its fields, answering the bar's identity for the packets after it.
 func expectBossBarAdd(t *testing.T, c *servertest.Client, title string, fill float32) uuid.UUID {
 	t.Helper()
 	return checkBossBarAdd(t, c.ExpectPlay(protocol.IDPlayBossEvent), title, fill)
 }
 
-// checkBossBarAdd checks the payload of an add, answering the bar's identity.
 func checkBossBarAdd(t *testing.T, data []byte, title string, fill float32) uuid.UUID {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -61,8 +54,6 @@ func checkBossBarAdd(t *testing.T, data []byte, title string, fill float32) uuid
 	return bar
 }
 
-// expectBossBarProgress reads the Boss Event that moves a bar's fill and
-// checks it names the bar and lands on the fill given.
 func expectBossBarProgress(t *testing.T, c *servertest.Client, bar uuid.UUID, fill float32) {
 	t.Helper()
 	data := c.ExpectPlay(protocol.IDPlayBossEvent)
@@ -84,8 +75,6 @@ func expectBossBarProgress(t *testing.T, c *servertest.Client, bar uuid.UUID, fi
 	}
 }
 
-// expectBossBarRemove reads the Boss Event that takes a bar off this client
-// and checks it names the bar.
 func expectBossBarRemove(t *testing.T, c *servertest.Client, bar uuid.UUID) {
 	t.Helper()
 	data := c.ExpectPlay(protocol.IDPlayBossEvent)
@@ -104,16 +93,11 @@ func expectBossBarRemove(t *testing.T, c *servertest.Client, bar uuid.UUID) {
 	}
 }
 
-// expectNoBossEvent reads for a short while and fails should any Boss Event
-// arrive, for the turns a command takes that send nothing.
 func expectNoBossEvent(t *testing.T, srv *server.Server, c *servertest.Client) {
 	t.Helper()
 	c.ExpectNoneWithinTicks(srv, 5, servertest.PacketIs(protocol.IDPlayBossEvent))
 }
 
-// bossbarTwoPlayers joins the operator that runs the /bossbar lines and a
-// second player the bar is put on, and answers each client once the two can
-// see each other.
 func bossbarTwoPlayers(t *testing.T) (srv *server.Server, alice, bob *servertest.Client) {
 	t.Helper()
 	srv, connect := servertest.Start(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, "Alice"))
@@ -126,20 +110,11 @@ func bossbarTwoPlayers(t *testing.T) (srv *server.Server, alice, bob *servertest
 	return srv, alice, bob
 }
 
-// testBarDisplay is how feedback calls the bar the tests make: its name in
-// brackets, drawn in the bar's colour with the id as the insertion.
-// vanilla: CustomBossEvent.getDisplayName
 var testBarDisplay = protocol.Text{
 	Text: "[", Extra: []protocol.Text{{Text: "The Test Bar"}, {Text: "]"}},
 	Color: "white", Insertion: "test:bar", HoverText: &protocol.Text{Text: "test:bar"},
 }
 
-// numberText is shared with the admin tests (server_admin_test.go): a
-// number as a feedback argument.
-
-// TestBossbarAddAndSetPlayers runs /bossbar add and /bossbar set players: the
-// players the command names are sent the add of the bar, whoever it takes
-// them off the remove, and the one bar keeps its identity through both.
 func TestBossbarAddAndSetPlayers(t *testing.T) {
 	t.Parallel()
 	srv, alice, bob := bossbarTwoPlayers(t)
@@ -153,10 +128,7 @@ func TestBossbarAddAndSetPlayers(t *testing.T) {
 		testBarDisplay, servertest.NumberText(1), servertest.PlayerDisplayComponent("Bob"))
 	bar := expectBossBarAdd(t, bob, "The Test Bar", 0)
 
-	// Moving the bar onto another player sends them the same bar, identity
-	// and title included, and takes the old player off it.
 	alice.ChatCommand("bossbar set test:bar players Alice")
-	// The add reaches the player ahead of the command's own feedback.
 	if got := expectBossBarAdd(t, alice, "The Test Bar", 0); got != bar {
 		t.Errorf("the re-add named bar %s, want the one bar %s", got, bar)
 	}
@@ -164,7 +136,6 @@ func TestBossbarAddAndSetPlayers(t *testing.T) {
 		testBarDisplay, servertest.NumberText(1), servertest.PlayerDisplayComponent("Alice"))
 	expectBossBarRemove(t, bob, bar)
 
-	// Naming the same players again changes nothing, and sends nothing.
 	alice.ChatCommand("bossbar set test:bar players Alice")
 	alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.set.players.unchanged"))
 	expectNoBossEvent(t, srv, alice)
@@ -231,9 +202,6 @@ func TestBossbarSetOnAPlayersBar(t *testing.T) {
 	}
 }
 
-// TestBossbarRefusals checks the words the command answers with when it
-// will not run: a name that names no bar, an id already taken, a player the
-// targets cannot resolve, and a non-op offered no tree to run it through.
 func TestBossbarRefusals(t *testing.T) {
 	t.Parallel()
 	_, alice, bob := bossbarTwoPlayers(t)
@@ -246,13 +214,9 @@ func TestBossbarRefusals(t *testing.T) {
 	alice.ChatCommand(`bossbar add test:bar "Another Bar"`)
 	alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.create.failed", "test:bar"))
 
-	// Targets that name nobody are no refusal: the bar names nobody either
-	// way, which is no change.
 	alice.ChatCommand("bossbar set test:bar players Nobody")
 	alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.set.players.unchanged"))
 
-	// A player without the permission the command asks is offered no
-	// /bossbar at all, and the server answers the command as unknown.
 	input := "bossbar add test:bar2 Bob's Bar"
 	bob.ChatCommand(input)
 	bob.ExpectCommandError(
@@ -264,13 +228,10 @@ func TestBossbarRefusals(t *testing.T) {
 	bob.Disconnect()
 }
 
-// bossBarsPath is where the world under root keeps its custom boss bars.
 func bossBarsPath(root string) string {
 	return filepath.Join(root, "data", "minecraft", "custom_boss_events.dat")
 }
 
-// readBossBarsFile reads the bars the world under root saved, the data
-// compound of custom_boss_events.dat.
 func readBossBarsFile(t *testing.T, root string) nbt.Compound {
 	t.Helper()
 	f, err := os.Open(bossBarsPath(root))
@@ -303,10 +264,6 @@ func readBossBarsFile(t *testing.T, root string) nbt.Compound {
 	return data
 }
 
-// TestBossbarSurvivesARestart checks that a custom bar is saved with the
-// world, as vanilla saves it to data/minecraft/custom_boss_events.dat, and
-// is back after a restart: the id is taken, and a player the bar names is
-// sent it at their next join with the value it was left at.
 func TestBossbarSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -328,9 +285,6 @@ func TestBossbarSurvivesARestart(t *testing.T) {
 
 	srv.Shutdown()
 
-	// Vanilla's packed form: the fields at their default are left out, so
-	// this bar (white, progress, max 100, no flags) names its value, its
-	// visibility, its name and the players.
 	bar, ok := nbt.Get[nbt.Compound](readBossBarsFile(t, cfg.LevelName), "test:bar")
 	if !ok {
 		t.Fatal("the saved world has no test:bar")

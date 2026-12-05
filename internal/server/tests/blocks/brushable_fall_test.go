@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BrushableBlock.tick, BrushableBlock.onBrokenAfterFall
 func TestBrushableBlocksBreakAfterFalling(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -33,7 +32,6 @@ func TestBrushableBlocksBreakAfterFalling(t *testing.T) {
 	var destroys [2]atomic.Int32
 	srv.ObserveGameEvents(func(event string, x, y, z float64) {
 		for i, tc := range cases {
-			// The break is posted at the body's centre, not the cell's centre.
 			if event == "minecraft:block_destroy" && x == float64(tc.x)+0.5 && z == 0.5 &&
 				math.Abs(y-(floorY+1.49)) < 1e-6 {
 				destroys[i].Add(1)

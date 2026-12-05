@@ -6,11 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestLeafTickBookedBeforePistonEventRunsFirst pushes a log from under a
-// persistent leaf whose distance tick was booked before the piston's event:
-// the tick runs ahead of the event in its game tick, so the leaf still sees the
-// log and keeps distance 1 for one more tick.
-// vanilla: ServerLevel.tick (block ticks, then runBlockEvents), LeavesBlock.tick
 func TestLeafTickBookedBeforePistonEventRunsFirst(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor", servertest.OpsListing(t, "Actor"))
@@ -27,7 +22,6 @@ func TestLeafTickBookedBeforePistonEventRunsFirst(t *testing.T) {
 		_, props := servertest.StateProps(srv.BlockAt(2, y, 0))
 		return props["distance"]
 	}
-	// Distances after each tick from a vanilla 26.3 server.
 	want := [][2]string{{"1", "2"}, {"3", "2"}, {"3", "4"}, {"5", "1"}, {"2", "1"}}
 	for i, w := range want {
 		servertest.RunTicks(t, srv, 1)

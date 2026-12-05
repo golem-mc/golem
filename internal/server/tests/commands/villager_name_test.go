@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vanilla: Villager.getTypeName, Entity.getName, SummonCommand.spawnEntity
 func TestVillagerFeedbackNamesItsProfession(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -39,7 +38,6 @@ func TestVillagerFeedbackNamesItsProfession(t *testing.T) {
 				kind, tc.profession, tc.custom))
 			servertest.AwaitCommandFeedbackText(t, c, "commands.summon.success", display)
 
-			// The selector's plain name must agree with the feedback's component.
 			c.ChatCommand(fmt.Sprintf(`kill @e[type=%s,name="%s",limit=1]`, kind, tc.plain))
 			servertest.AwaitCommandFeedbackText(t, c, "commands.kill.success.single", display)
 		})

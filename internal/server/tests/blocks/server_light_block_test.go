@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LightBlock.useWithoutItem
 func TestLightBlockClickCyclesOnlyForGameMaster(t *testing.T) {
 	for _, op := range []bool{true, false} {
 		name := "non-operator"

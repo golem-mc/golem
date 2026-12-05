@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestSetJigsawBlockProgramsTheBlockEntity: a creative operator's Set Jigsaw
-// Block writes the seven fields, `/data get block` reads them back and the
-// client is sent Block Entity Data; a non-operator's packet changes nothing.
-// vanilla: ServerGamePacketListenerImpl.handleSetJigsawBlock
 func TestSetJigsawBlockProgramsTheBlockEntity(t *testing.T) {
 	t.Parallel()
 	_, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Actor"))
@@ -26,7 +22,6 @@ func TestSetJigsawBlockProgramsTheBlockEntity(t *testing.T) {
 		X: 10, Y: 64, Z: 10, Name: "minecraft:a", Target: "minecraft:empty", Pool: "minecraft:empty",
 		FinalState: "minecraft:air", Joint: "rollable", SelectionPriority: 3, Placement: 4,
 	})
-	// The placement's default tag can arrive before the programmed update.
 	var data nbt.Compound
 	for range 4 {
 		var beType int32
@@ -57,10 +52,6 @@ func TestSetJigsawBlockProgramsTheBlockEntity(t *testing.T) {
 	}
 }
 
-// TestJigsawGenerateGrowsThePool: Jigsaw Generate from an operator builds the
-// programmed pool's piece beside the block, replacing the jigsaw blocks; a
-// non-operator's packet is ignored.
-// vanilla: ServerGamePacketListenerImpl.handleJigsawGenerate, JigsawBlockEntity.generate
 func TestJigsawGenerateGrowsThePool(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig(), servertest.OpsListing(t, "Actor"))
@@ -107,7 +98,6 @@ func TestJigsawGenerateGrowsThePool(t *testing.T) {
 	}
 }
 
-// jigsawsAbove counts jigsaw blocks above the source block in the scanned area.
 func jigsawsAbove(at func(x, y, z int32) uint16) int {
 	n := 0
 	for x := int32(-10); x <= 30; x++ {

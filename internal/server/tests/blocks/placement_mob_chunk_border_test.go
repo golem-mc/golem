@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPlacementIsRefusedIntoAMobAcrossAChunkBorder places stone into the
-// cell east of x=15 while a cow whose position is in the next chunk
-// (x=16.2) has its box reaching back into that cell, and holds that the
-// placement is refused until the cow moves clear.
 func TestPlacementIsRefusedIntoAMobAcrossAChunkBorder(t *testing.T) {
 	t.Parallel()
 	const name = "Placer"

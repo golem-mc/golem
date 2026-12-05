@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Display.ItemDisplay.getSlot, SlotAccess.of
 func TestItemDisplayContentsSlot(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItem(t, "Testificate")
@@ -36,7 +35,6 @@ func TestItemDisplayContentsSlot(t *testing.T) {
 				fields = append(fields, entries...)
 			}
 		})
-		// A slot write must not restart transformation interpolation (index 8).
 		if len(fields) != 1 || fields[0].Index != 23 || fields[0].Typ != protocol.MetadataSlot {
 			t.Fatalf("%s: metadata = %+v, want only the displayed item at index 23", cmd, fields)
 		}

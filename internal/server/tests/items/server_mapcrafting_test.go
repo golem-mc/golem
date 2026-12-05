@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Map cloning and extending in a crafting grid: a filled map beside empty
-// maps copies itself with the same id, and one ringed by paper crafts a map
-// of the next scale under a fresh id.
-// vanilla: TransmuteRecipe, MapExtendingRecipe
-
 func filledMapWithID(t *testing.T, id int32) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, "minecraft:filled_map", 1)
@@ -22,8 +17,6 @@ func filledMapWithID(t *testing.T, id int32) protocol.ItemStack {
 	return stack
 }
 
-// mapTableConfig is a creative config whose world already saves map 5 at the
-// given scale.
 func mapTableConfig(t *testing.T, scale int8) *config.Config {
 	t.Helper()
 	cfg := servertest.BlockTestConfig()
@@ -59,8 +52,6 @@ func TestEmptyMapsCloneAFilledMap(t *testing.T) {
 	w.ExpectClickResult(map[int16]protocol.ItemStack{0: {}, 1: {}, 2: {}, 3: {}}, want)
 }
 
-// extendOnTable rings a filled map of id 5 with eight paper on a crafting
-// table and clicks the result.
 func extendOnTable(t *testing.T, scale int8) *servertest.WindowedClient {
 	t.Helper()
 	_, w := servertest.OpenWindowed(t, mapTableConfig(t, scale))

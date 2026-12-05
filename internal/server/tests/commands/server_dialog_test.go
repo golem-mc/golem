@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// sawAfterSettle reports whether a packet with the id arrived before the
-// server answered a ping, so everything sent earlier has been acted on.
 func sawAfterSettle(c *servertest.Client, id int32) bool {
 	c.T.Helper()
 	saw := false
@@ -22,12 +20,6 @@ func sawAfterSettle(c *servertest.Client, id int32) bool {
 	return saw
 }
 
-// TestDialogShowAndClearReachTheSelectedPlayers checks that /dialog show
-// sends one Show Dialog packet naming the registry entry to exactly the
-// selected players, and /dialog clear a Clear Dialog packet to each.
-// There is no client in this environment, so the layout is checked against
-// ByteBufCodecs.holder alone: the entry's position plus one.
-// vanilla: DialogCommand, ClientboundShowDialogPacket
 func TestDialogShowAndClearReachTheSelectedPlayers(t *testing.T) {
 	t.Parallel()
 	_, alice, bob, _ := servertest.StartExecuteWorldForTwo(t, "Alice", "Bob")
@@ -37,7 +29,6 @@ func TestDialogShowAndClearReachTheSelectedPlayers(t *testing.T) {
 	if !ok {
 		t.Fatal("Bob got no Show Dialog packet")
 	}
-	// minecraft:server_links is the third entry of the registry.
 	if want := []byte{3}; !bytes.Equal(data, want) {
 		t.Errorf("Show Dialog = % x, want % x", data, want)
 	}
@@ -57,9 +48,6 @@ func TestDialogShowAndClearReachTheSelectedPlayers(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestDialogShowInlineSendsTheCompound checks that an inline dialog goes out
-// as 0 and the network NBT of the compound.
-// vanilla: ByteBufCodecs.holder
 func TestDialogShowInlineSendsTheCompound(t *testing.T) {
 	t.Parallel()
 	_, alice, bob, _ := servertest.StartExecuteWorldForTwo(t, "Alice", "Bob")
@@ -84,9 +72,6 @@ func TestDialogShowInlineSendsTheCompound(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestDialogResultIsTheTargetCount checks that /execute store result takes
-// the number of selected players, not 1.
-// vanilla: DialogCommand.showDialog
 func TestDialogResultIsTheTargetCount(t *testing.T) {
 	t.Parallel()
 	_, alice, bob, _ := servertest.StartExecuteWorldForTwo(t, "Alice", "Bob")
@@ -102,9 +87,6 @@ func TestDialogResultIsTheTargetCount(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestDialogRefusals checks the unknown dialog, a type no dialog has, an inline dialog missing a required key, a
-// selector that matches nobody and a runner without the permission.
-// vanilla: ResourceOrIdArgument, EntityArgument.getPlayers
 func TestDialogRefusals(t *testing.T) {
 	t.Parallel()
 	_, alice, bob, _ := servertest.StartExecuteWorldForTwo(t, "Alice", "Bob")
@@ -151,10 +133,6 @@ func TestDialogRefusals(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestDialogInlineFieldsAreValidated checks that an inline dialog whose
-// fields the codec refuses is not sent, and that a well-formed multi_action
-// dialog is.
-// vanilla: Dialog.DIRECT_CODEC
 func TestDialogInlineFieldsAreValidated(t *testing.T) {
 	t.Parallel()
 	_, alice, bob, _ := servertest.StartExecuteWorldForTwo(t, "Alice", "Bob")
@@ -255,7 +233,6 @@ func TestDialogInlineFieldsAreValidated(t *testing.T) {
 	bob.Disconnect()
 }
 
-// textFail is the message a text component the codec refuses carries.
 func textFail(compound string) string {
 	return "Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: " +
 		compound + "; Second: No matching codec found"

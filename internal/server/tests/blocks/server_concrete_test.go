@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestPlacedConcretePowderSetsConcrete covers the placements a concrete
-// powder solidifies in: one set with water beside it, one of another colour,
-// one set into a water cell, and one water arrives beside after it stood.
-// Each leaves the concrete of its colour rather than the powder.
-// vanilla: ConcretePowderBlock.getStateForPlacement, updateShape
 func TestPlacedConcretePowderSetsConcrete(t *testing.T) {
 	t.Parallel()
 
@@ -40,7 +35,6 @@ func TestPlacedConcretePowderSetsConcrete(t *testing.T) {
 		c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: powderItem, Count: 1})
 		c.Settle()
 
-		// A water source in the cell east of the one the powder will fill.
 		if !srv.SetBlock(4, 64, 3, water) {
 			t.Fatal("could not stand the water")
 		}
@@ -78,8 +72,6 @@ func TestPlacedConcretePowderSetsConcrete(t *testing.T) {
 		c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: powderItem, Count: 1})
 		c.Settle()
 
-		// A water source in the very cell the placement fills: the clicked
-		// stone is beneath it, and the water is replaceable.
 		if !srv.SetBlock(3, 64, 3, water) {
 			t.Fatal("could not stand the water")
 		}
@@ -94,11 +86,9 @@ func TestPlacedConcretePowderSetsConcrete(t *testing.T) {
 		c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: powderItem, Count: 1})
 		c.Settle()
 
-		// The powder stands on dry ground first.
 		c.PlaceBlock(1, 63, 3, protocol.FaceTop)
 		servertest.WaitForBlock(t, srv, 1, 64, 3, func(s uint16) bool { return s == powder })
 
-		// Water set beside it solidifies it where it stands.
 		c.ChatCommand("setblock 2 64 3 minecraft:water")
 		servertest.WaitForBlock(t, srv, 1, 64, 3, func(s uint16) bool { return s == concrete })
 	})

@@ -8,12 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// The firework special recipes through the player's own 2x2 grid: the result
-// slot shows a rocket or star carrying the components the grid computes.
-// vanilla: FireworkRocketRecipe, FireworkStarRecipe, FireworkStarFadeRecipe
-
-// craftInGrid puts the stacks into the grid cells one after another and
-// expects the last placement to leave the result slot worth want.
 func craftInGrid(w *servertest.WindowedClient, want protocol.ItemStack, stacks ...protocol.ItemStack) {
 	w.T.Helper()
 	for i, stack := range stacks {
@@ -29,7 +23,6 @@ func craftInGrid(w *servertest.WindowedClient, want protocol.ItemStack, stacks .
 	}
 }
 
-// withComponent is a stack of one item carrying a raw component.
 func withComponent(t *testing.T, name string, count int32, component int32, data []byte) protocol.ItemStack {
 	t.Helper()
 	s := servertest.ItemStack(t, name, count)
@@ -37,8 +30,6 @@ func withComponent(t *testing.T, name string, count int32, component int32, data
 	return s
 }
 
-// explosionBytes is the wire form of a firework_explosion: shape, colours,
-// fade colours, trail, twinkle.
 func explosionBytes(shape int32, colours, fade []int32, trail, twinkle bool) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(shape)
@@ -56,8 +47,6 @@ func explosionBytes(shape int32, colours, fade []int32, trail, twinkle bool) []b
 func TestFireworkStarCraftsFromGunpowderAndDyes(t *testing.T) {
 	t.Parallel()
 	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
-	// Fire charge is the large ball, diamond the trail; red's firework
-	// colour is 0xB3312C.
 	want := withComponent(t, "minecraft:firework_star", 1, protocol.DataComponentFireworkExplosion,
 		explosionBytes(1, []int32{0xB3312C}, nil, true, false))
 	craftInGrid(w, want,

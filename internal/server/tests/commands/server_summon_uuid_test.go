@@ -20,9 +20,6 @@ func expectSummonUUIDRefusal(t *testing.T, c *servertest.Client, what string) {
 	}
 }
 
-// TestASummonedBodyRefusesAUUIDAnotherKindHolds summons a marker, then an
-// item and an armor stand with its UUID: each is refused.
-// vanilla: SummonCommand.createEntity, PersistentEntitySectionManager.addEntityUuid
 func TestASummonedBodyRefusesAUUIDAnotherKindHolds(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -46,8 +43,6 @@ func TestASummonedBodyRefusesAUUIDAnotherKindHolds(t *testing.T) {
 	}
 }
 
-// TestAnUnloadedBodyNoLongerHoldsItsUUID leaves an item's chunk behind and
-// summons an item with the same UUID where the player now is.
 func TestAnUnloadedBodyNoLongerHoldsItsUUID(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()

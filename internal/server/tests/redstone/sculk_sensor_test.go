@@ -1,10 +1,5 @@
 package redstone
 
-// The sculk sensor hearing vibrations: a placed, broken or landed-on block
-// within eight blocks reaches it a block a tick later, activates it for
-// thirty ticks with power by distance, then ten ticks of cooldown.
-// vanilla: VibrationSystem, SculkSensorBlock, SculkSensorBlockEntity
-
 import (
 	"testing"
 
@@ -13,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// sensorScene stands an inactive sculk sensor at (4, 64, 4) on the held loop.
 func sensorScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)
@@ -23,8 +17,6 @@ func sensorScene(t *testing.T) (*server.Server, *servertest.Client) {
 	return srv, c
 }
 
-// standAtScene walks the actor to its post before a sensor is laid, so the
-// walk is not heard.
 func standAtScene(c *servertest.Client) {
 	c.T.Helper()
 	c.MoveToGround(0.5, 64, 4.5, true)
@@ -37,19 +29,12 @@ func expectSensor(t *testing.T, srv *server.Server, x, y, z int32, phase, power 
 		map[string]string{"sculk_sensor_phase": phase, "power": power})
 }
 
-// placeStoneAt has the actor, standing at (0.5, 64, 4.5), set stone on the
-// ground at (x, 64, 4), and waits for the server to have handled it.
 func placeStoneAt(c *servertest.Client, x int32) {
 	c.T.Helper()
 	servertest.PlaceFrom(c, "minecraft:stone", 0, 4, -90, x, 63, 4, protocol.FaceTop)
 	c.Settle()
 }
 
-// TestAPlacedBlockActivatesASculkSensor places stone two blocks from the
-// sensor: the vibration travels two ticks, gives power 12, holds thirty
-// ticks, cools ten. The lamp beside the sensor takes the weak signal, the
-// lamp beside the block under it the strong one.
-// vanilla: VibrationSystem.Ticker.tick, SculkSensorBlock.activate, SculkSensorBlock.tick
 func TestAPlacedBlockActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := sensorScene(t)
@@ -61,7 +46,6 @@ func TestAPlacedBlockActivatesASculkSensor(t *testing.T) {
 	servertest.RunTicks(t, srv, 1)
 	expectSensor(t, srv, 4, 64, 4, "inactive", "0")
 	servertest.RunTicks(t, srv, 1)
-	// 15 - floor(15/8 * 2)
 	expectSensor(t, srv, 4, 64, 4, "active", "12")
 	if !servertest.LampLitAt(srv, 5, 64, 4) {
 		t.Error("the lamp beside the active sensor is not lit")
@@ -83,11 +67,6 @@ func TestAPlacedBlockActivatesASculkSensor(t *testing.T) {
 	}
 }
 
-// TestSculkSensorPowerFallsWithDistance places stone seven blocks from one
-// sensor and nine from another: the near one takes power 2 after seven
-// ticks of travel, the far one is out of its eight-block range.
-// vanilla: VibrationSystem.getRedstoneStrengthForDistance,
-// SculkSensorBlockEntity.VibrationUser.LISTENER_RANGE
 func TestSculkSensorPowerFallsWithDistance(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -106,9 +85,6 @@ func TestSculkSensorPowerFallsWithDistance(t *testing.T) {
 	expectSensor(t, srv, 11, 64, 4, "inactive", "0")
 }
 
-// TestASculkSensorsComparatorReadsTheFrequency reads the sensor through a
-// comparator: 13 for a placed block, then 12 for that block broken.
-// vanilla: SculkSensorBlock.getAnalogOutputSignal, VibrationSystem.VIBRATION_FREQUENCY_FOR_EVENT
 func TestASculkSensorsComparatorReadsTheFrequency(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -134,9 +110,6 @@ func TestASculkSensorsComparatorReadsTheFrequency(t *testing.T) {
 	}
 }
 
-// TestALandingActivatesASculkSensor drops the player six blocks three blocks
-// from the sensor: hit_ground reaches it with power 10.
-// vanilla: Entity.checkFallDamage
 func TestALandingActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Lander")
@@ -145,6 +118,5 @@ func TestALandingActivatesASculkSensor(t *testing.T) {
 
 	c.FallSix(0.5)
 	servertest.RunTicks(t, srv, 3)
-	// 15 - floor(15/8 * 3)
 	expectSensor(t, srv, 3, 64, 0, "active", "10")
 }

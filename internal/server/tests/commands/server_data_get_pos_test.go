@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// A function that moves an entity and reads its Pos in the same tick sees the
-// new position, whether the read comes from the selector's snapshot or not.
-// vanilla: EntityDataAccessor.getData
 func TestDataGetPosAfterTeleportInOneFunction(t *testing.T) {
 	cfg := servertest.SurvivalTestConfig()
 	cfg.LevelName = t.TempDir()

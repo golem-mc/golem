@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Not parallel: the pack registry table is process-wide.
-// vanilla: TimeCommand.getDefaultClock, suggestTimeMarkers, suggestTimelines
 func TestTimeUsesPackDimensionTypeClock(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
 	cfg := servertest.BlockTestConfig()

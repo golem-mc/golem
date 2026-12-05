@@ -13,11 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestItemSlotSources checks /item replace, fill, override and modify with
-// inline slot sources (filtered, group, contents, limit_slots) and data-pack
-// slot source ids, bundle weight on non-bundle stacks, explicit empty
-// component preservation, and unnamed no-such-slot refusals.
-// vanilla: ItemCommands, SlotCollection, SlotSourceArgument
 func TestItemSlotSources(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil); registry.ApplyPackSlotSources(nil) })
 	cfg := packWorld(t)
@@ -54,7 +49,6 @@ func TestItemSlotSources(t *testing.T) {
 	run("item fill block 2 64 3 container.* with stone 3")
 	run("item replace block 2 64 3 container.4 with diamond 3")
 
-	// 1. Filtered modify: only the diamond stack in slot 4 becomes count 9.
 	expectFeedback(
 		`item modify block 2 64 3 {type:"filtered",slot_source:{type:"slot_range",slots:"container.*"},item_filter:{items:"minecraft:diamond"}} {type:"set_count",count:9}`,
 		itemBlockModifyKey,
@@ -63,7 +57,6 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("slot 4 after filtered modify = %q, want 9 diamonds", got)
 	}
 
-	// 2. Group replace: replace has one item, so only container.1 changes.
 	expectFeedback(
 		`item replace block 2 64 3 [{type:"slot_range",slots:"container.1"},{type:"slot_range",slots:"container.3"}] with gold_ingot 2`,
 		itemBlockSetKey,
@@ -76,7 +69,6 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("slot 3 after group replace = %q, want unchanged 3 stone", got)
 	}
 
-	// 3. Contents fill on a shulker box in slot 0: fills all 256 container slots.
 	run("item replace block 2 64 3 container.0 with minecraft:shulker_box 1")
 	expectFeedback(
 		`item fill block 2 64 3 {type:"contents",component:"minecraft:container",slot_source:{type:"slot_range",slots:"container.0"}} with stone 2`,
@@ -87,7 +79,6 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("shulker box container after contents fill = %q, want 256 stone slots", got)
 	}
 
-	// 4. Limit slots modify: modifies the first 2 slots (slot 0 and slot 1).
 	expectFeedback(
 		`item modify block 2 64 3 {type:"limit_slots",slot_source:{type:"slot_range",slots:"container.*"},limit:2} {type:"set_count",count:7}`,
 		itemBlockModifyKey,
@@ -99,7 +90,6 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("slot 2 after limit_slots modify = %q, want unchanged 3 stone", got)
 	}
 
-	// 5. Data-pack slot source id in /item replace ... with, and trailing input refusal.
 	expectFeedback(
 		"item replace block 2 64 3 pack:slot_five with emerald 4",
 		itemBlockSetKey,
@@ -119,7 +109,6 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("%s: context = % X, want % X", trailingCmd, got, wantCtx)
 	}
 
-	// 6. Inline slot source in from, and unnamed refusals when nothing is selected.
 	expectFeedback(
 		`item replace block 2 64 3 container.6 from block 2 64 3 {type:"filtered",slot_source:{type:"slot_range",slots:"container.*"},item_filter:{items:"minecraft:emerald"}}`,
 		itemBlockReplaceKey,
@@ -136,8 +125,6 @@ func TestItemSlotSources(t *testing.T) {
 		`item replace block 2 64 3 container.7 from block 2 64 3 {type:"filtered",slot_source:{type:"slot_range",slots:"container.*"},item_filter:{items:"minecraft:netherite_ingot"}}`,
 		"commands.item.source.no_such_slot.unnamed")
 
-	// 7. Bundle weight follows the effective bundle_contents component on any item:
-	// a stone carrying 1 coal weighs 1/16 + 1/64 = 5/64, so 12 fit in a bundle.
 	run("item replace block 2 64 3 container.8 with stone 1")
 	run(`item replace block 2 64 3 {type:"contents",component:"minecraft:bundle_contents",slot_source:{type:"slot_range",slots:"container.8"}} with coal 1`)
 	run("item replace block 2 64 3 container.9 with bundle 1")
@@ -149,9 +136,6 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("bundle contents after filling from stone with coal = %q, want 12 stone", got)
 	}
 
-	// 8. Clearing a contents component keeps an explicit empty patch on items
-	// lacking a default for it, and restores the default (clearing any removal)
-	// on items that have one, for both override and modify.
 	for _, tc := range []struct {
 		component   string
 		defaultItem string
@@ -161,7 +145,6 @@ func TestItemSlotSources(t *testing.T) {
 		{"minecraft:bundle_contents", "bundle", "bundle[!bundle_contents]"},
 		{"minecraft:container", "shulker_box", "shulker_box[!container]"},
 	} {
-		// Override to empty on stone keeps "<component>": [].
 		run("item replace block 2 64 3 container.10 with stone 1")
 		run(fmt.Sprintf(`item replace block 2 64 3 {type:"contents",component:%q,slot_source:{type:"slot_range",slots:"container.10"}} with arrow 1`, tc.component))
 		run(fmt.Sprintf(`item override block 2 64 3 {type:"contents",component:%q,slot_source:{type:"slot_range",slots:"container.10"}} with air 1`, tc.component))
@@ -170,7 +153,6 @@ func TestItemSlotSources(t *testing.T) {
 			t.Errorf("%s override on stone components = %q, want %s", tc.component, got, wantEmpty)
 		}
 
-		// Modify to empty on stone keeps "<component>": [].
 		run("item replace block 2 64 3 container.10 with stone 1")
 		run(fmt.Sprintf(`item replace block 2 64 3 {type:"contents",component:%q,slot_source:{type:"slot_range",slots:"container.10"}} with arrow 1`, tc.component))
 		run(fmt.Sprintf(`item modify block 2 64 3 {type:"contents",component:%q,slot_source:{type:"slot_range",slots:"container.10"}} {type:"set_count",count:0}`, tc.component))
@@ -178,7 +160,6 @@ func TestItemSlotSources(t *testing.T) {
 			t.Errorf("%s modify on stone components = %q, want %s", tc.component, got, wantEmpty)
 		}
 
-		// Clearing on an item with a default drops the empty patch and any removal.
 		run("item replace block 2 64 3 container.11 with " + tc.stripped + " 1")
 		run(fmt.Sprintf(`item replace block 2 64 3 {type:"contents",component:%q,slot_source:{type:"slot_range",slots:"container.11"}} with arrow 1`, tc.component))
 		run(fmt.Sprintf(`item override block 2 64 3 {type:"contents",component:%q,slot_source:{type:"slot_range",slots:"container.11"}} with air 1`, tc.component))
@@ -194,8 +175,6 @@ func TestItemSlotSources(t *testing.T) {
 		}
 	}
 
-	// 9. Contents visits every parent stack even when nothing is replaced in it,
-	// writing an explicit empty component patch on items without a default.
 	run("setblock 2 64 4 minecraft:chest")
 	run("item replace block 2 64 4 container.0 with stone 1")
 	run("item replace block 2 64 4 container.1 with stone 1")
@@ -214,7 +193,6 @@ func TestItemSlotSources(t *testing.T) {
 		}
 	}
 
-	// 10. A bundle the visit sets nothing in keeps its entries unmerged.
 	run("setblock 2 64 5 minecraft:chest")
 	run("item replace block 2 64 5 container.0 with bundle")
 	run("item replace block 2 64 5 container.1 with bundle[bundle_contents=[{id:\"minecraft:stone\"},{id:\"minecraft:stone\"}]]")
@@ -227,7 +205,6 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("untouched bundle contents = %q, want two unmerged stone entries", got)
 	}
 
-	// 11. Component writes leave a bookshelf's last-interacted slot alone.
 	run("setblock 2 64 6 minecraft:chiseled_bookshelf")
 	run("item replace block 2 64 6 container.2 with book")
 	run("item replace block 2 64 6 container.0 with book")
@@ -239,7 +216,6 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("shelf slot 2 components = %q, want empty charged_projectiles patch", got)
 	}
 
-	// 12. A component write on a furnace's input keeps its cooking progress.
 	run("setblock 2 64 7 minecraft:furnace")
 	run("item replace block 2 64 7 container.0 with iron_ore")
 	run("data merge block 2 64 7 {cooking_time_spent:80}")
@@ -251,21 +227,18 @@ func TestItemSlotSources(t *testing.T) {
 		t.Errorf("furnace input charged_projectiles = %q, want arrow", got)
 	}
 
-	// 13. A modify_contents loot modifier that empties a shulker box restores its default.
 	run(`item replace block 2 64 3 container.15 with shulker_box[container=[{slot:0,item:{id:"minecraft:stone"}}]]`)
 	run(`item modify block 2 64 3 container.15 {type:"modify_contents",component:"minecraft:container",modifier:{type:"set_count",count:0}}`)
 	if got := plainQuery(t, srv, "data get block 2 64 3 Items[{Slot:15b}]", "commands.data.block.query"); !strings.Contains(got, `id: "minecraft:shulker_box"`) || strings.Contains(got, "components") {
 		t.Errorf("emptied shulker box = %q, want default shulker box with no components patch", got)
 	}
 
-	// 14. A component write inside a bundle entry does not merge the other entries.
 	run(`item replace block 2 64 3 container.16 with bundle[bundle_contents=[{id:"minecraft:stone"},{id:"minecraft:stone"},{id:"minecraft:stone"}]]`)
 	run(`item replace block 2 64 3 {type:"contents",component:"minecraft:charged_projectiles",slot_source:{type:"contents",component:"minecraft:bundle_contents",slot_source:{type:"slot_range",slots:"container.16"}}} with arrow`)
 	if got := plainQuery(t, srv, `data get block 2 64 3 Items[{Slot:16b}].components."minecraft:bundle_contents"`, "commands.data.block.query"); strings.Count(got, `minecraft:stone`) != 3 || strings.Contains(got, "count: 2") || strings.Count(got, `"minecraft:charged_projectiles": []`) != 2 {
 		t.Errorf("bundle entries after nested component write = %q, want three unmerged stones, two with empty projectiles", got)
 	}
 
-	// 15. A shulker box already stored in a bundle counts toward capacity.
 	run(`item replace block 2 64 3 container.18 with bundle[bundle_contents=[{id:"minecraft:shulker_box"}]]`)
 	run("item replace block 2 64 3 container.19 with bundle")
 	expectRefusal(

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Block.updateFromNeighbourShapes, BlockInput.place and the blocks' updateShape
 func TestCommandPlacementShapes(t *testing.T) {
 	t.Parallel()
 	for _, command := range []string{"setblock", "fill"} {

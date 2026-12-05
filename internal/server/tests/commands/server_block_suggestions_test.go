@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestSetblockSuggestsEveryBlock checks that a block argument offers every
-// block in the registry, sorted and matched the way a resource is: blocks
-// without properties - air, stone_bricks, red_wool - are among them, and a
-// partial that spans both kinds keeps the vanilla order.
 func TestSetblockSuggestsEveryBlock(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -51,7 +47,6 @@ func TestSetblockSuggestsEveryBlock(t *testing.T) {
 		})
 	}
 
-	// The empty prefix offers the whole block registry, sorted.
 	c.CommandSuggestion(2, "/setblock ~ ~ ~ ")
 	_, _, _, matches := c.ExpectCommandSuggestions()
 	want := make([]string, 0, len(registry.BlockTypes))

@@ -9,14 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The blocks vanilla changes on its own: a dirt path under a solid block,
-// frosted ice in the light, and a chorus flower or plant that has lost its
-// hold. Each is a scheduled or random tick the physics engine runs, driven by
-// hand with the main loop stopped the way the farm tests drive theirs.
-
-// TestADirtPathUnderASolidBlockTurnsToDirt checks the path's one-tick death:
-// a solid block set over a dirt path books the visit the vanilla
-// DirtPathBlock.updateShape writes, and the visit turns the path to dirt.
 func TestADirtPathUnderASolidBlockTurnsToDirt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -35,9 +27,6 @@ func TestADirtPathUnderASolidBlockTurnsToDirt(t *testing.T) {
 	}
 }
 
-// TestFrostedIceMeltsUnderTheSky checks the ice's aging tick: an aged block
-// in the open sky, where the raw light is past 11 minus its age, melts to
-// water once the visit the vanilla FrostedIceBlock.onPlace books comes due.
 func TestFrostedIceMeltsUnderTheSky(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -68,14 +57,12 @@ func TestReplacementBlockTick(t *testing.T) {
 	servertest.SetFarmBlock(t, c, srv, 8, y, z, "minecraft:composter", full)
 	observer := servertest.SetFarmBlock(t, c, srv, 8, y, z, "minecraft:observer", map[string]string{"facing": "north", "powered": "false"})
 
-	// vanilla: ComposterBlock.onPlace, FrostedIceBlock.onPlace, ServerLevel.tickBlock
 	for tick := 1; tick <= 19; tick++ {
 		srv.TickPhysics(1)
 		if got := srv.BlockAt(6, y, z); got != waiting {
 			t.Fatalf("tick %d: composter state = %d, want %d (level 7)", tick, got, waiting)
 		}
 	}
-	// The observer's placement pulse has already ended by tick 19.
 	if got := srv.BlockAt(8, y, z); got != observer {
 		t.Fatalf("tick 19: observer state = %d, want %d (unpowered)", got, observer)
 	}
@@ -91,12 +78,6 @@ func TestReplacementBlockTick(t *testing.T) {
 	}
 }
 
-// TestAnUnsupportedChorusFlowerBreaks checks the flower's end: a chorus
-// flower set where nothing holds it up is not where the vanilla
-// ChorusFlowerBlock.canSurvive lets it stand, and the updateShape's one-tick
-// visit destroys it. The block's loot table requires a breaking entity
-// (entity_properties: this), so an unsupported flower breaking on its own
-// leaves no drop, as the vanilla tick's destroyBlock(pos, true) does.
 func TestAnUnsupportedChorusFlowerBreaks(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -117,9 +98,6 @@ func TestAnUnsupportedChorusFlowerBreaks(t *testing.T) {
 	}
 }
 
-// TestAnItemOnAPathIsPushedUpAsItTurnsToDirt checks that the vanilla
-// Block.pushEntitiesUp reaches a dropped item: one resting on the 15/16-high
-// path that becomes full dirt is raised with it, not left inside the block.
 func TestAnItemOnAPathIsPushedUpAsItTurnsToDirt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -135,7 +113,6 @@ func TestAnItemOnAPathIsPushedUpAsItTurnsToDirt(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("item entities in the world = %d, want 1", len(items))
 	}
-	// The item's Y is its box's centre; its feet rest on the dirt's top.
 	if got := items[0].Y - entity.ItemHalfSize; servertest.Abs64(got-64.0) > 0.001 {
 		t.Errorf("the item on the path that turned to dirt = feet y %v, want 64", got)
 	}

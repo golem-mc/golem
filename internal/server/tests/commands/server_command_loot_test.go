@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// diamondBlockTable always rolls one diamond block.
 const diamondBlockTable = "minecraft:blocks/diamond_block"
 
 func TestLootRandomSequenceReset(t *testing.T) {
@@ -57,7 +56,6 @@ func TestLootRandomSequenceReset(t *testing.T) {
 	for i := range replay {
 		replay[i] = roll()
 	}
-	// Vanilla's RandomSequence(12345, "minecraft:entities/zombie").random().nextInt(3).
 	want := [8]int64{0, 0, 1, 2, 2, 2, 2, 0}
 	if first != want || replay != want {
 		t.Errorf("zombie loot before reset = %v, after reset = %v, want %v both times", first, replay, want)
@@ -65,13 +63,11 @@ func TestLootRandomSequenceReset(t *testing.T) {
 	c.Disconnect()
 }
 
-// lootStackText is the stack a /loot run reports, hover included.
 func lootStackText(t *testing.T, item string, count int32) protocol.Text {
 	t.Helper()
 	return servertest.ItemFeedbackText(item, servertest.ItemDisplayKey(t, item), count)
 }
 
-// barrelItems counts the items of the barrel at 2 64 3 that are the item.
 func barrelItems(srv *server.Server, item string) int32 {
 	id := servertest.MustItem(item)
 	var n int32
@@ -83,9 +79,6 @@ func barrelItems(srv *server.Server, item string) int32 {
 	return n
 }
 
-// TestLootInsertMergesIntoContainer checks /loot insert with the loot source:
-// the stack lands in the first empty slot, the next roll tops it up, and the
-// feedback names the stack.
 func TestLootInsertMergesIntoContainer(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)
@@ -107,9 +100,6 @@ func TestLootInsertMergesIntoContainer(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLootReplaceBlockFillsSlots checks /loot replace block: the stacks fill
-// the slots from the named one, a count past the stacks empties the rest and
-// is counted, and a slot past the container is refused.
 func TestLootReplaceBlockFillsSlots(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)
@@ -129,9 +119,6 @@ func TestLootReplaceBlockFillsSlots(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLootKillRollsTheTargetsTable checks the kill source: an iron golem
-// always drops iron ingots, and the player's table is empty, so it rolls
-// nothing and counts zero stacks.
 func TestLootKillRollsTheTargetsTable(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)
@@ -148,9 +135,6 @@ func TestLootKillRollsTheTargetsTable(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLootGiveAndSpawn checks the give target, which lands the stack in the
-// player's hotbar, and the spawn target, which drops it as an item entity at
-// the point.
 func TestLootGiveAndSpawn(t *testing.T) {
 	t.Parallel()
 	_, c := dialItem(t, "Testificate")
@@ -181,8 +165,6 @@ func TestLootGiveAndSpawn(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLootStoresItsCount checks that /execute store result takes the number
-// of stacks the target took.
 func TestLootStoresItsCount(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)
@@ -197,8 +179,6 @@ func TestLootStoresItsCount(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLootReplaceEntityFillsSlot checks /loot replace entity: the stack goes
-// in the slot the word names, here the player's main hand.
 func TestLootReplaceEntityFillsSlot(t *testing.T) {
 	t.Parallel()
 	_, c := dialItem(t, "Testificate")
@@ -214,7 +194,6 @@ func TestLootReplaceEntityFillsSlot(t *testing.T) {
 	c.Disconnect()
 }
 
-// vanilla: LootTable.DIRECT_CODEC, LootItemFunctions.TYPED_CODEC
 func TestLootInlineTableRequiresCurrentFunctionType(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.ItemCreativeConfig()

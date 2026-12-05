@@ -10,11 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestInlineLocationPredicateReadsEveryPart checks that /execute if predicate
-// answers a location predicate's position, dimension, light, sky, fluid,
-// smoke, structure and block nbt parts, and that an empty one
-// matches a loaded position.
-// vanilla: LocationPredicate.matches
 func TestInlineLocationPredicateReadsEveryPart(t *testing.T) {
 	cfg := packWorld(t)
 	srv, c := joinPacks(t, cfg)
@@ -28,7 +23,6 @@ func TestInlineLocationPredicateReadsEveryPart(t *testing.T) {
 		}
 		return s
 	}
-	// Everything is built high above the terrain.
 	const y = 290
 	srv.SetBlock(20, y, 20, state("minecraft:glowstone", nil))
 	srv.SetBlock(20, y, 24, state("minecraft:campfire", map[string]string{"lit": "true"}))
@@ -67,7 +61,6 @@ func TestInlineLocationPredicateReadsEveryPart(t *testing.T) {
 	says("20.5 50 20.5", `position:{y:{min:100}}`, false)
 	says("20.5 50 20.5", `position:{x:{min:20,max:21},y:{max:60}}`, true)
 
-	// A glowstone cell holds block light 15; the sealed stone block holds none.
 	says("20.5 290.5 20.5", `light:{light:{min:15}}`, true)
 	says("20.5 300.5 28.5", `light:{light:{max:7}}`, true)
 	says("20.5 290.5 20.5", `light:{light:{max:7}}`, false)
@@ -76,10 +69,8 @@ func TestInlineLocationPredicateReadsEveryPart(t *testing.T) {
 	says("20.5 305.5 28.5", `can_see_sky:true`, true)
 	says("20.5 295.5 28.5", `can_see_sky:true`, false)
 	says("24.5 295.5 28.5", `can_see_sky:true`, true)
-	// Glass lets sky light through, so the cell under it sees the sky.
 	says("28.5 295.5 28.5", `can_see_sky:true`, true)
 
-	// A dimension without sky light never does, even above its roof.
 	c.ChatCommand("execute in minecraft:the_nether run setblock 0 200 0 minecraft:stone")
 	c.ExpectPlay(protocol.IDPlaySystemChat)
 	c.ChatCommand("execute in minecraft:the_nether positioned 0.5 201 0.5 unless predicate {type:\"minecraft:location_check\",predicate:{can_see_sky:true}} run say hi")
@@ -102,11 +93,9 @@ func TestInlineLocationPredicateReadsEveryPart(t *testing.T) {
 	says("20.5 290.5 36.5", `block:{nbt:"{Items:[{id:\"minecraft:stone\"}]}"}`, false)
 	says("20.5 290.5 32.5", `block:{nbt:"{Items:[{id:\"minecraft:stick\"}]}"}`, false)
 
-	// A position whose chunk is not loaded fails the parts that read it.
 	says("200000.5 150 20.5", `light:{}`, false)
 	says("200000.5 150 20.5", `dimension:"minecraft:overworld"`, true)
 
-	// The usual "player is in the End" predicate, as an entity predicate.
 	c.ChatCommand(`execute if predicate {type:"minecraft:entity_properties",entity:"this",predicate:{"minecraft:location":{dimension:"minecraft:overworld"}}} run say hi`)
 	if got := c.ExpectPlay(protocol.IDPlayDisguisedChat); !bytes.Equal(got, sayPayloadForTest("Testificate", "hi")) {
 		t.Errorf("entity location dimension said % X, want the tail's say", got)

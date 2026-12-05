@@ -18,7 +18,6 @@ const (
 	lootChest = `minecraft:chest{LootTable:"` + lootTable + `",LootTableSeed:7L}`
 )
 
-// vanilla: HopperBlockEntity.inventoryFull, RandomizableContainerBlockEntity.getItem
 func TestBlockedHopperChecksExactStackLimitBeforePulling(t *testing.T) {
 	t.Parallel()
 	stoneItems := func(slots int, firstCount int32) string {
@@ -64,7 +63,6 @@ func TestBlockedHopperChecksExactStackLimitBeforePulling(t *testing.T) {
 	}
 }
 
-// rolledLoot is what the table rolls into an empty chest under the seed.
 func rolledLoot(t *testing.T) []protocol.ItemStack {
 	t.Helper()
 	slots := make([]protocol.ItemStack, 27)
@@ -74,10 +72,6 @@ func rolledLoot(t *testing.T) []protocol.ItemStack {
 	return slots
 }
 
-// TestAChestRollsItsLootTableOnFirstOpen: a chest loaded with a table and a
-// seed opens with the stacks the table rolls, and its next save writes Items
-// and no table.
-// vanilla: RandomizableContainerBlockEntity.createMenu, RandomizableContainer.unpackLootTable
 func TestAChestRollsItsLootTableOnFirstOpen(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
@@ -138,9 +132,6 @@ func TestUnseededChestFillsFromItsLootSequence(t *testing.T) {
 	w.ExpectCommandFeedbackText("commands.random.reset.all.success", servertest.ItemNumber(1))
 }
 
-// TestBreakingAnUnopenedTableChestDropsTheRolledContents: the break rolls the
-// table first, so the spill is the table's stacks.
-// vanilla: Containers.dropContents
 func TestBreakingAnUnopenedTableChestDropsTheRolledContents(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.AttachActor(t)
@@ -158,11 +149,6 @@ func TestBreakingAnUnopenedTableChestDropsTheRolledContents(t *testing.T) {
 	}
 }
 
-// TestAPlacedChestRollsItsStacksContainerLoot places a chest whose stack
-// carries container_loot: a data pick copies the table back onto the item,
-// and opening the chest fills it from the table.
-// vanilla: RandomizableContainerBlockEntity.applyImplicitComponents,
-// RandomizableContainerBlockEntity.collectImplicitComponents
 func TestAPlacedChestRollsItsStacksContainerLoot(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())

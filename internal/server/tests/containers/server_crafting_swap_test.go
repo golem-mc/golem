@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// A number key or F on the crafting result crafts into the empty slot the
-// key names, the take spending the grid and handing back the remainders; a
-// slot that is occupied leaves the click doing nothing.
-// vanilla: AbstractContainerMenu.doClick SWAP
-
 func TestSwapKeyOnTheCraftingResult(t *testing.T) {
 	t.Parallel()
 	type slot struct {
@@ -60,8 +55,6 @@ func TestSwapKeyOnTheCraftingResult(t *testing.T) {
 	}
 }
 
-// swapOnATableResult sets a crafting table's grid to one log and presses
-// button on the result.
 func swapOnATableResult(t *testing.T, button int8) (*server.Server, *servertest.WindowedClient) {
 	t.Helper()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())

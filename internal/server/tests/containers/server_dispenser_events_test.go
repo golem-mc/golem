@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestADispenserBehaviourPostsItsGameEvent runs each behaviour beside a sculk
-// sensor and reads the frequency of the last vibration it heard.
-// vanilla: DispenseItemBehavior (a water bottle on a convertible_to_mud block
-// posts fluid_place; a glass bottle has no mud path), BucketItem.playEmptySound, BlockItem.place
 func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -48,8 +44,6 @@ func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 			w.SettleKeeping()
 			srv.TickSurvival()
 			w.ExpectBlockAck()
-			// The sensor stands after the player's own placement, so only the
-			// dispense is left to be heard.
 			if tc.target != "" {
 				srv.SetBlock(4, 64, 1, servertest.MustState(t, tc.target, targetProps(tc.target)))
 			}
@@ -64,7 +58,6 @@ func TestADispenserBehaviourPostsItsGameEvent(t *testing.T) {
 	}
 }
 
-// targetProps are the properties of the block standing in the target cell.
 func targetProps(name string) map[string]string {
 	if name == "minecraft:bee_nest" {
 		return map[string]string{"facing": "north", "honey_level": "5"}

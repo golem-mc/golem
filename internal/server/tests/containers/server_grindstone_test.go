@@ -10,15 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The grindstone's tests: the window its block opens, the result its two
-// inputs make, and the take that strips the enchantments out and pays the
-// removed levels as orbs at the block. The numbers are the data files'
-// own: a diamond pickaxe's 1561 of life, sharpness's minimum cost of one,
-// and the curse tag holding the binding and vanishing curses.
-// vanilla: GrindstoneMenu
-
-// The grindstone's own slots and the player's hotbar in its window: two
-// inputs, the result, the player's things from 3.
 const (
 	grindInput0  = int16(0)
 	grindInput1  = int16(1)
@@ -26,15 +17,8 @@ const (
 	grindHotbar0 = int16(3 + (player.HotbarSlot - player.MainSlot))
 )
 
-// sharpnessWorth is the experience a lone sharpness I strips off. The
-// award of a worth this small rolls no dice: the worth's rounding-up half
-// is one, and the random below it adds nothing.
 const sharpnessWorth = 1
 
-// openGrindstoneSurvival places the block at (4,64,0) out of a survival
-// player's held stack, which the placement spends, and reads the window
-// its right-click opens, with the loop stopped so the take's orbs lie
-// still where they are laid.
 func openGrindstoneSurvival(t *testing.T, srv *server.Server, w *servertest.WindowedClient) []protocol.ItemStack {
 	t.Helper()
 	srv.GiveSlot("Testificate", player.HotbarSlot, servertest.ItemStack(t, "minecraft:grindstone", 1))
@@ -45,29 +29,16 @@ func openGrindstoneSurvival(t *testing.T, srv *server.Server, w *servertest.Wind
 	return w.ExpectContainerOpen(protocol.MenuGrindstone, false, 4, 64, 0)
 }
 
-// grindstoneTakeAnswer is what a click that took the grindstone's result
-// is answered with: the slot corrections and the cursor of the click
-// itself, and behind them the level event the take plays and the orbs it
-// lays at the block. The event and the orbs travel the broadcast rather
-// than the click's own writes, so they can fall on either side of the
-// answer; each one is read wherever it lands.
 type grindstoneTakeAnswer struct {
-	t     *testing.T
-	w     *servertest.WindowedClient
-	slots map[int16]protocol.ItemStack
-	// carried is nil until the cursor packet arrives.
+	t       *testing.T
+	w       *servertest.WindowedClient
+	slots   map[int16]protocol.ItemStack
 	carried *protocol.ItemStack
 	events  []int32
-	// orbs is each orb's worth by the entity ID its spawn named, zero
-	// until its metadata has been read, and spotted where it was laid.
 	orbs    map[int32]int
 	spotted map[int32][3]float64
 }
 
-// readGrindstoneTake reads the whole answer to a click that took the
-// result: first the click's own packets, which end at the cursor, then -
-// one settle at a time - the worths of the orbs the take laid, until each
-// of them has been told.
 func readGrindstoneTake(w *servertest.WindowedClient) *grindstoneTakeAnswer {
 	a := &grindstoneTakeAnswer{
 		t:       w.T,
@@ -85,8 +56,6 @@ func readGrindstoneTake(w *servertest.WindowedClient) *grindstoneTakeAnswer {
 	if a.carried == nil {
 		a.t.Fatalf("the take's cursor packet did not arrive within %s", servertest.ExpectTimeout)
 	}
-	// At least one settle, so the orbs have had their chance to arrive,
-	// and another for any whose worth has not come with them.
 	w.SettleAndCollect(a.see)
 	for a.pendingWorth() {
 		w.SettleAndCollect(a.see)
@@ -94,7 +63,6 @@ func readGrindstoneTake(w *servertest.WindowedClient) *grindstoneTakeAnswer {
 	return a
 }
 
-// pendingWorth reports whether an orb is still waiting for its worth.
 func (a *grindstoneTakeAnswer) pendingWorth() bool {
 	for _, worth := range a.orbs {
 		if worth == 0 {
@@ -104,8 +72,6 @@ func (a *grindstoneTakeAnswer) pendingWorth() bool {
 	return false
 }
 
-// see files one packet of the take's answer away, everything it does not
-// know left to the shared recorder.
 func (a *grindstoneTakeAnswer) see(id int32, data []byte) {
 	a.t.Helper()
 	switch id {
@@ -160,8 +126,6 @@ func (a *grindstoneTakeAnswer) see(id int32, data []byte) {
 	}
 }
 
-// expectSlots fails unless every slot named was corrected to the empty
-// stack or the one named.
 func (a *grindstoneTakeAnswer) expectSlots(want map[int16]protocol.ItemStack) {
 	a.t.Helper()
 	for slot, wantStack := range want {
@@ -176,7 +140,6 @@ func (a *grindstoneTakeAnswer) expectSlots(want map[int16]protocol.ItemStack) {
 	}
 }
 
-// expectCarried fails unless the cursor ended holding the given stack.
 func (a *grindstoneTakeAnswer) expectCarried(stack protocol.ItemStack) {
 	a.t.Helper()
 	if a.carried == nil || !a.carried.Equal(stack) {
@@ -184,8 +147,6 @@ func (a *grindstoneTakeAnswer) expectCarried(stack protocol.ItemStack) {
 	}
 }
 
-// expectTakeEvent fails unless the take played exactly its own level event
-// where the grindstone stands.
 func (a *grindstoneTakeAnswer) expectTakeEvent(x, y, z int32) {
 	a.t.Helper()
 	if len(a.events) != 1 || a.events[0] != protocol.WorldEventGrindstoneUsed {
@@ -194,11 +155,6 @@ func (a *grindstoneTakeAnswer) expectTakeEvent(x, y, z int32) {
 	}
 }
 
-// expectOrbs fails unless the take laid its orbs where the grindstone
-// stands, worth together the draw the vanilla roll makes of the worth:
-// the rounding-up half, plus as many points again as the random below it.
-// to has to be zero for an award worth nothing, whose orbs are none.
-// vanilla: GrindstoneMenu.getExperienceAmount
 func (a *grindstoneTakeAnswer) expectOrbs(from, to int, x, y, z float64) {
 	a.t.Helper()
 	total := 0
@@ -225,12 +181,6 @@ func (a *grindstoneTakeAnswer) expectOrbs(from, to int, x, y, z float64) {
 	}
 }
 
-// TestTheGrindstoneDisenchantsASwordAndPaysTheRemovedLevels opens a
-// grindstone, lays an enchanted sword on it and checks the result the
-// window shows: the sword without its enchantments, its repair cost
-// started over. Taking the result empties the window and pays the
-// stripped magic as orbs at the block, and a second take of the emptied
-// result gives nothing at all.
 func TestTheGrindstoneDisenchantsASwordAndPaysTheRemovedLevels(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -239,8 +189,6 @@ func TestTheGrindstoneDisenchantsASwordAndPaysTheRemovedLevels(t *testing.T) {
 		t.Fatalf("the grindstone window has %d slots, want its 3 and the player's 36", len(slots))
 	}
 
-	// A sharpness I sword carrying anvil work: the strip takes the
-	// enchantment off and starts the repair cost over.
 	sword := servertest.EnchantedStack(t, "minecraft:diamond_sword", "minecraft:sharpness", 1)
 	sword.RepairCost = 3
 	srv.GiveSlot("Testificate", player.HotbarSlot, sword)
@@ -254,9 +202,6 @@ func TestTheGrindstoneDisenchantsASwordAndPaysTheRemovedLevels(t *testing.T) {
 		grindResult: stripped,
 	}, protocol.ItemStack{})
 
-	// The take: the stripped sword onto the cursor, the result slot
-	// emptied with its inputs, and the sharpness paid as one orb at the
-	// block.
 	w.Click(grindResult, 0, protocol.ClickModePickup)
 	answer := readGrindstoneTake(w)
 	answer.expectSlots(map[int16]protocol.ItemStack{
@@ -268,8 +213,6 @@ func TestTheGrindstoneDisenchantsASwordAndPaysTheRemovedLevels(t *testing.T) {
 	answer.expectTakeEvent(4, 64, 0)
 	answer.expectOrbs(sharpnessWorth, sharpnessWorth, 4.5, 64.5, 0.5)
 
-	// A take of the emptied result answers nothing: the cursor restated
-	// alone, no event played, no orbs laid.
 	w.Click(grindResult, 0, protocol.ClickModePickup)
 	answer = readGrindstoneTake(w)
 	answer.expectSlots(map[int16]protocol.ItemStack{})
@@ -281,7 +224,6 @@ func TestTheGrindstoneDisenchantsASwordAndPaysTheRemovedLevels(t *testing.T) {
 		t.Errorf("the emptied window laid %d orbs, want none", len(answer.orbs))
 	}
 
-	// Closing the window hands the cursor's sword back to the player.
 	w.CloseWindow()
 	w.ExpectWindowZero()
 	if got := srv.InventorySlot("Testificate", player.HotbarSlot); !got.Equal(stripped) {
@@ -346,10 +288,6 @@ func TestTheGrindstoneMergesTwoWornPickaxesIntoARepairedOne(t *testing.T) {
 	}
 }
 
-// TestTheGrindstoneLeavesTheCursesOnAndPaysOnlyForTheRest lays a sword
-// carrying sharpness and the vanishing curse on the grindstone: the
-// result keeps the curse and starts its repair cost over, and the take
-// pays the sharpness alone - what stays is nothing to pay for.
 func TestTheGrindstoneLeavesTheCursesOnAndPaysOnlyForTheRest(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.SurvivalTestConfig())
@@ -362,8 +300,6 @@ func TestTheGrindstoneLeavesTheCursesOnAndPaysOnlyForTheRest(t *testing.T) {
 	w.Drain()
 	w.Click(grindHotbar0, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{grindHotbar0: {}}, cursed)
-	// The vanishing curse stays, and one charm left raises the repair
-	// cost to the doubling's own one.
 	kept := servertest.EnchantedStack(t, "minecraft:diamond_sword", "minecraft:vanishing_curse", 1)
 	kept.RepairCost = 1
 	w.Click(grindInput0, 0, protocol.ClickModePickup)

@@ -10,15 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// waterLily joins a survival player holding count of the item at the first
-// hotbar slot. A test moves it above the pad's cell: the pad has a collision
-// shape, so a body in that cell refuses it.
 func waterLily(t *testing.T, item string, count int32) (*server.Server, *servertest.Client) {
 	t.Helper()
 	return waterLilyIn(t, "survival", item, count)
 }
 
-// waterLilyIn is waterLily for a player in the game mode named.
 func waterLilyIn(t *testing.T, mode, item string, count int32) (*server.Server, *servertest.Client) {
 	t.Helper()
 	cfg := servertest.SurvivalTestConfig()
@@ -37,9 +33,6 @@ func stateOrDie(t *testing.T, name string, props map[string]string) uint16 {
 	return s
 }
 
-// TestALilyPadLaysOnAWaterSurface: Use Item aimed down at a water source puts
-// the pad in the cell above it and spends one of the stack.
-// vanilla: PlaceOnWaterBlockItem.use
 func TestALilyPadLaysOnAWaterSurface(t *testing.T) {
 	t.Parallel()
 	for _, item := range []string{"minecraft:lily_pad", "minecraft:frogspawn"} {

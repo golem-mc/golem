@@ -12,13 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The side effects a player break carries beyond the block itself: the fire's
-// extinguish event, the decorated pot's crack, the unstable TNT's prime and
-// the drop a click throws from the face it was made on.
-
-// TestBreakingFireExtinguishesIt checks the fire's own playerWillDestroy: the
-// break plays the extinguish event 1009 to everyone and, its
-// spawnDestroyParticles being empty, no 2001.
 func TestBreakingFireExtinguishesIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Digger(t, protocol.ItemStack{}, "minecraft:fire", nil, true)
@@ -40,12 +33,6 @@ func TestBreakingFireExtinguishesIt(t *testing.T) {
 	servertest.ExpectAir(t, srv, servertest.DigTarget)
 }
 
-// TestAToolCracksADecoratedPot checks the pot's own playerWillDestroy: an item
-// in #breaks_decorated_pots cracks the pot before the drop is rolled, so the
-// loot table gives the sherds - four bricks for a pot placed from a plain
-// item, its default pot_decorations - and the break event carries the cracked
-// state.
-// vanilla: Items.DECORATED_POT, DecoratedPotBlockEntity.applyImplicitComponents
 func TestAToolCracksADecoratedPot(t *testing.T) {
 	t.Parallel()
 	srv, c, x, y, z := placedPot(t, servertest.ItemStack(t, "minecraft:decorated_pot", 1),
@@ -80,8 +67,6 @@ func TestAToolCracksADecoratedPot(t *testing.T) {
 	}
 }
 
-// sherdPotSides are a decorated pot's faces, indexed back, left, right,
-// front, for the shattered-pot tests: three sherds and a brick.
 func sherdPotSides(t *testing.T) [4]protocol.ItemStack {
 	t.Helper()
 	var sides [4]protocol.ItemStack
@@ -94,8 +79,6 @@ func sherdPotSides(t *testing.T) [4]protocol.ItemStack {
 	return sides
 }
 
-// expectPotSherds checks a shattered pot's drops: one of each face's item,
-// in any order.
 func expectPotSherds(t *testing.T, drops []string) {
 	t.Helper()
 	want := []string{"minecraft:angler_pottery_sherd", "minecraft:arms_up_pottery_sherd",
@@ -107,8 +90,6 @@ func expectPotSherds(t *testing.T, drops []string) {
 	}
 }
 
-// placedPot has a survival player place pot by hand at the dig target and
-// then hold tool, empty for a bare hand.
 func placedPot(t *testing.T, pot, tool protocol.ItemStack) (*server.Server, *servertest.Client, int32, int32, int32) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Digger")
@@ -127,7 +108,6 @@ func placedPot(t *testing.T, pot, tool protocol.ItemStack) (*server.Server, *ser
 	return srv, c, x, y, z
 }
 
-// sherdPot is a decorated pot item whose sides are sherdPotSides.
 func sherdPot(t *testing.T) protocol.ItemStack {
 	t.Helper()
 	pot := servertest.ItemStack(t, "minecraft:decorated_pot", 1)
@@ -137,10 +117,6 @@ func sherdPot(t *testing.T) protocol.ItemStack {
 	return pot
 }
 
-// TestAShatteredDecoratedPotDropsItsSherds places a pot crafted from three
-// sherds and a brick and cracks it with a pickaxe: the loot table's sherds
-// are the items on its faces, not four bricks.
-// vanilla: DecoratedPotBlock.getDrops
 func TestAShatteredDecoratedPotDropsItsSherds(t *testing.T) {
 	t.Parallel()
 	_, c, x, y, z := placedPot(t, sherdPot(t), servertest.ItemStack(t, "minecraft:wooden_pickaxe", 1))
@@ -200,9 +176,6 @@ func TestABreakThatLeavesTheBlockItsItem(t *testing.T) {
 	}
 }
 
-// TestBreakingUnstableTNTPrimesIt checks TntBlock.playerWillDestroy: a
-// survival break of an unstable TNT stands a primed body up where it stood
-// instead of just leaving the hole.
 func TestBreakingUnstableTNTPrimesIt(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Digger(t, protocol.ItemStack{}, "minecraft:tnt", nil, true)
@@ -233,10 +206,6 @@ func TestBreakingUnstableTNTPrimesIt(t *testing.T) {
 	}
 }
 
-// TestAHoeDropsRootsTowardTheClickedFace checks HoeItem's face drop: the
-// hanging roots a tilled rooted dirt gives are thrown from the face clicked,
-// a quarter block plus the item's half width beyond the block, not from its
-// centre.
 func TestAHoeDropsRootsTowardTheClickedFace(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
@@ -255,8 +224,6 @@ func TestAHoeDropsRootsTowardTheClickedFace(t *testing.T) {
 	if drop.Stack.ItemID != roots || drop.Stack.Count != 1 {
 		t.Fatalf("the till dropped %+v, want one hanging_roots (%d)", drop.Stack, roots)
 	}
-	// North is -Z: the drop's centre sits 0.5 + 0.125 past the block face,
-	// and it is thrown out with a tenth of a block that way.
 	if math.Abs(drop.Z-(0.5-(0.5+0.125))) > 1e-6 {
 		t.Errorf("the roots spawned at z=%v, want the face drop's %v", drop.Z, 0.5-0.625)
 	}
@@ -274,10 +241,6 @@ func TestAHoeDropsRootsTowardTheClickedFace(t *testing.T) {
 	}
 }
 
-// popOffEvents breaks the stone at DigTarget with a block that cannot stay
-// without it offset cells away on the far side (offset -1 stands the block
-// above, 1 hangs it below), and returns the block-break states heard and the
-// items dropped. The breaker does not hear its own break.
 func popOffEvents(t *testing.T, block string, props map[string]string, offset int32) (states []uint16, drops int) {
 	t.Helper()
 	srv, c := servertest.Digger(t, protocol.ItemStack{}, "minecraft:stone", nil, true)
@@ -310,10 +273,6 @@ func popOffEvents(t *testing.T, block string, props map[string]string, offset in
 	return states, drops
 }
 
-// TestPoppedOffBlocksPlayTheBreakEvent checks Level.destroyBlock's level event
-// 2001 for a block a shape update removes: the lantern under or over a broken
-// block and a torch on one play the break sound and particles once, and the
-// item still drops.
 func TestPoppedOffBlocksPlayTheBreakEvent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

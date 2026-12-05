@@ -1,9 +1,5 @@
 package redstone
 
-// The sculk sensor's later half: more event sources, wool in the way, the
-// particle that carries a vibration, and the frequency kept in the block
-// entity. vanilla: VibrationSystem, SculkSensorBlockEntity
-
 import (
 	"sync/atomic"
 	"testing"
@@ -16,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// comparatorSensorScene is sensorScene with a comparator reading the sensor.
 func comparatorSensorScene(t *testing.T) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)
@@ -34,8 +29,6 @@ func expectComparator(t *testing.T, srv *server.Server, want string) {
 	}
 }
 
-// TestAnExplosionActivatesASculkSensor: the blast's frequency is 15.
-// vanilla: ServerExplosion.explode
 func TestAnExplosionActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, _ := comparatorSensorScene(t)
@@ -45,9 +38,6 @@ func TestAnExplosionActivatesASculkSensor(t *testing.T) {
 	expectComparator(t, srv, "15")
 }
 
-// TestADoorSwingingActivatesASculkSensor: opening a door is block_open,
-// frequency 10.
-// vanilla: DoorBlock.setOpen
 func TestADoorSwingingActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := comparatorSensorScene(t)
@@ -62,9 +52,6 @@ func TestADoorSwingingActivatesASculkSensor(t *testing.T) {
 	expectComparator(t, srv, "10")
 }
 
-// TestWoolBlocksTheWayOfAVibration: a wool block between the source and the
-// sensor stops the vibration; without it the vibration arrives.
-// vanilla: VibrationSystem.Listener.isOccluded
 func TestWoolBlocksTheWayOfAVibration(t *testing.T) {
 	t.Parallel()
 	srv, c := sensorScene(t)
@@ -90,7 +77,6 @@ func sensorFrequency(t *testing.T, srv *server.Server) int32 {
 	return int32(got)
 }
 
-// vanilla: NoteBlock.playNote, NoteBlock.triggerEvent
 func TestSilentPlayerHeadNoteVibration(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -145,9 +131,6 @@ func TestSilentPlayerHeadNoteVibration(t *testing.T) {
 	}
 }
 
-// TestAThrownSnowballShootsAndLandsAsVibrations: the throw is
-// projectile_shoot (3), the landing on a block projectile_land (2).
-// vanilla: Projectile.tick, Projectile.hitTargetOrDeflectSelf
 func TestAThrownSnowballShootsAndLandsAsVibrations(t *testing.T) {
 	t.Parallel()
 	srv, c := sensorScene(t)
@@ -171,8 +154,6 @@ func TestAThrownSnowballShootsAndLandsAsVibrations(t *testing.T) {
 	}
 }
 
-// TestAPlayersHurtAndDeathAreVibrations: entity_damage is 7, entity_die 15.
-// vanilla: LivingEntity.hurtServer, LivingEntity.die
 func TestAPlayersHurtAndDeathAreVibrations(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.SurvivalTestConfig(), "Lander")
@@ -192,10 +173,6 @@ func TestAPlayersHurtAndDeathAreVibrations(t *testing.T) {
 	}
 }
 
-// TestWalkingActivatesASculkSensor: a step event is posted each time the walk
-// distance (0.6 per block) passes the next whole number, so the second block
-// walked gives one, frequency 1 and power 12 at two blocks.
-// vanilla: Entity.applyMovementEmissionAndPlaySound
 func TestWalkingActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := sensorScene(t)
@@ -209,9 +186,6 @@ func TestWalkingActivatesASculkSensor(t *testing.T) {
 	expectSensor(t, srv, 4, 64, 4, "active", "12")
 }
 
-// TestALeverFlipActivatesASculkSensor: switching a lever on is
-// block_activate (frequency 10), the flip back block_deactivate (9).
-// vanilla: LeverBlock.pull
 func TestALeverFlipActivatesASculkSensor(t *testing.T) {
 	t.Parallel()
 	srv, c := comparatorSensorScene(t)

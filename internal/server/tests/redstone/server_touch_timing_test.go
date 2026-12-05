@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// firstPoweredTick runs held ticks one at a time and returns the first whose
-// end leaves the block at (x, y, z) named name with powered=true, or 0 when
-// none of the limit does.
 func firstPoweredTick(t *testing.T, srv *server.Server, x, y, z int32, name string, limit int) int {
 	t.Helper()
 	for tick := 1; tick <= limit; tick++ {
@@ -23,8 +20,6 @@ func firstPoweredTick(t *testing.T, srv *server.Server, x, y, z int32, name stri
 	return 0
 }
 
-// touchTimingRig joins an operator on a held loop; the scene is laid with
-// commands from the server's console.
 func touchTimingRig(t *testing.T) *server.Server {
 	t.Helper()
 	srv, c := servertest.AttachActor(t)
@@ -33,9 +28,6 @@ func touchTimingRig(t *testing.T) *server.Server {
 	return srv
 }
 
-// TestTouchTimingDetectorRailPressesInTheCartsMoveTick: a cart 3.5 blocks before the
-// rail powers it on the tenth tick, the tick the cart's move reaches it.
-// vanilla: Entity.applyEffectsFromBlocks, DetectorRailBlock.entityInside
 func TestTouchTimingDetectorRailPressesInTheCartsMoveTick(t *testing.T) {
 	t.Parallel()
 	srv := touchTimingRig(t)
@@ -50,9 +42,6 @@ func TestTouchTimingDetectorRailPressesInTheCartsMoveTick(t *testing.T) {
 	}
 }
 
-// TestTouchTimingWoodenButtonPressedByArrowInTheArrowsTick: an arrow falling onto a
-// button presses it on the first tick.
-// vanilla: Entity.applyEffectsFromBlocks, ButtonBlock.entityInside
 func TestTouchTimingWoodenButtonPressedByArrowInTheArrowsTick(t *testing.T) {
 	t.Parallel()
 	srv := touchTimingRig(t)

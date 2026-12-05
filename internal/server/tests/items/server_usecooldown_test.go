@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ItemStack.releaseUsing, BowItem.releaseUsing, CrossbowItem.releaseUsing,
-// TridentItem.releaseUsing, SpyglassItem.releaseUsing
 func TestAGivenUseCooldownStartsOnRelease(t *testing.T) {
 	t.Parallel()
 	for _, item := range []string{"bow", "crossbow", "trident", "spyglass"} {

@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: TheEndGatewayBlockEntity.loadAdditional, portalTick
 func TestCarriedBlockEntitiesSurviveRegionReload(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -25,7 +24,6 @@ func TestCarriedBlockEntitiesSurviveRegionReload(t *testing.T) {
 		c.ChatCommand(fmt.Sprintf("setblock %d 90 3 %s", i+3, kind))
 		servertest.AwaitSystemChatSaying(t, c, "commands.setblock.success")
 	}
-	// Cross the beam interval on the first tick after reopening.
 	srv.SetEndGatewayAge(3, 90, 3, rules.EndGatewayBeamInterval-1)
 	c.Conn.Close()
 	srv.Shutdown()

@@ -8,10 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// The redstone ore lights when it is used, hit or stepped on, and a random
-// tick unlights it.
-// vanilla: RedStoneOreBlock
-
 const growthTickSpeed = 4000
 
 var redstoneOres = []string{"minecraft:redstone_ore", "minecraft:deepslate_redstone_ore"}
@@ -25,7 +21,6 @@ func oreLitState(t *testing.T, name string, lit bool) uint16 {
 	return servertest.CropsStateOf(t, name, map[string]string{"lit": v})
 }
 
-// redstoneOreWorld joins a player and puts the ore at (5, 64, 0), unlit.
 func redstoneOreWorld(t *testing.T, name string) (*server.Server, *servertest.Client) {
 	t.Helper()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Miner", servertest.OpsListing(t, "Miner"))

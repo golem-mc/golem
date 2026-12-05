@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// fishBucket is a filled fish bucket carrying the data a scooped fish saves.
 func fishBucket(t *testing.T, item string, tag nbt.Compound, name string) protocol.ItemStack {
 	t.Helper()
 	bucket := servertest.ItemStack(t, item, 1)
@@ -20,10 +19,6 @@ func fishBucket(t *testing.T, item string, tag nbt.Compound, name string) protoc
 	return bucket
 }
 
-// TestADispenserPoursItsFishBucket: a mob bucket pours its water
-// into the cell the face opens onto, lets the fish out marked as from a
-// bucket with the bucket's health and name, and leaves an empty bucket.
-// vanilla: DispenseItemBehavior (filledBucketBehavior), MobBucketItem.checkExtraContent
 func TestADispenserPoursItsFishBucket(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ bucket, kind string }{

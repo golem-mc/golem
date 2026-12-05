@@ -30,8 +30,6 @@ func fallingBlockDisplay(id uuid.UUID, blockKey string) protocol.Text {
 	return base
 }
 
-// runCmd executes a command and uses a ping barrier to collect its immediate
-// System Chat reply and any Spawn Entity packets without wall-clock sleeps.
 func runCmd(t *testing.T, c *servertest.Client, cmd string) (chats [][]byte, spawns []struct {
 	uuid uuid.UUID
 	typ  int32
@@ -100,11 +98,6 @@ func checkCommandError(t *testing.T, data []byte, key string, args ...string) {
 	}
 }
 
-// TestCommandBlockStateCodecRejectsLegacyForm verifies that 26.2-style
-// {Name, Properties} block states typed into /summon, /data, /setblock, /fill
-// and /particle fail the 26.3 BlockState.CODEC while {id, properties} works
-// (and malformed properties default rather than dropping a valid modern id).
-// vanilla: BlockState.CODEC
 func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
@@ -117,7 +110,6 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 	blockDisplayType, _ := registry.EntityTypeID("minecraft:block_display")
 	endermanType, _ := registry.EntityTypeID("minecraft:enderman")
 
-	// 1. /summon with legacy {Name, Properties} leaves each entity at its vanilla default.
 	t.Run("summon_legacy", func(t *testing.T) {
 		bd, _ := runSummon(t, c, `summon block_display 2.5 68 2.5 {block_state:{Name:"minecraft:oak_log",Properties:{axis:"x"}}}`, blockDisplayType)
 		servertest.CheckCommandFeedback(t, runChat(t, c, fmt.Sprintf(`data get entity %s block_state`, bd)),
@@ -150,14 +142,11 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 		checkCommandError(t, runChat(t, c, fmt.Sprintf(`data get entity %s inBlockState`, arrow)),
 			"arguments.nbtpath.nothing_found", "inBlockState")
 
-		// Nested passenger with legacy {Name, Properties} also drops to default.
 		rider, _ := runSummon(t, c, `summon pig 8.5 68 2.5 {NoAI:1b,Passengers:[{id:"minecraft:enderman",NoAI:1b,carriedBlockState:{Name:"minecraft:oak_log",Properties:{axis:"z"}}}]}`, endermanType)
 		checkCommandError(t, runChat(t, c, fmt.Sprintf(`data get entity %s carriedBlockState`, rider)),
 			"arguments.nbtpath.nothing_found", "carriedBlockState")
 	})
 
-	// 2. /summon with 26.3 {id, properties} (including malformed properties defaulting)
-	// works, and /data merge|modify with legacy resets to default.
 	t.Run("summon_codec_and_data_merge_modify", func(t *testing.T) {
 		bd, _ := runSummon(t, c, `summon block_display 2.5 70 2.5 {block_state:{id:"minecraft:oak_log",properties:{axis:"x"}}}`, blockDisplayType)
 		bdName := servertest.EntityDisplayComponent("minecraft:block_display", "entity.minecraft.block_display", bd)
@@ -165,14 +154,12 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 			"commands.data.entity.query", bdName,
 			prettySNBT(t, `{id: "minecraft:oak_log", properties: {axis: "x"}}`))
 
-		// /data modify with legacy form drops back to air.
 		servertest.CheckCommandFeedback(t, runChat(t, c, fmt.Sprintf(`data modify entity %s block_state set value {Name:"minecraft:stone"}`, bd)),
 			"commands.data.entity.modified", bdName)
 		servertest.CheckCommandFeedback(t, runChat(t, c, fmt.Sprintf(`data get entity %s block_state`, bd)),
 			"commands.data.entity.query", bdName,
 			prettySNBT(t, `"minecraft:air"`))
 
-		// Malformed properties field keeps the valid modern block id at its default state.
 		bdDef, _ := runSummon(t, c, `summon block_display 2.5 72 2.5 {block_state:{id:"minecraft:oak_log",properties:1}}`, blockDisplayType)
 		servertest.CheckCommandFeedback(t, runChat(t, c, fmt.Sprintf(`data get entity %s block_state`, bdDef)),
 			"commands.data.entity.query",
@@ -192,13 +179,11 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 			"commands.data.entity.query", emName,
 			prettySNBT(t, `{id: "minecraft:oak_log", properties: {axis: "z"}}`))
 
-		// /data modify with legacy form drops back to carrying nothing.
 		servertest.CheckCommandFeedback(t, runChat(t, c, fmt.Sprintf(`data modify entity %s carriedBlockState set value {Name:"minecraft:stone"}`, em)),
 			"commands.data.entity.modified", emName)
 		checkCommandError(t, runChat(t, c, fmt.Sprintf(`data get entity %s carriedBlockState`, em)),
 			"arguments.nbtpath.nothing_found", "carriedBlockState")
 
-		// TNT with bare block string, then /data merge with legacy compound resets to tnt.
 		tnt, _ := runSummon(t, c, `summon tnt 4.5 70 2.5 {fuse:1000s,NoGravity:1b,block_state:"minecraft:stone"}`, protocol.EntityTypeTnt)
 		tntName := servertest.EntityDisplayComponent("minecraft:tnt", "entity.minecraft.tnt", tnt)
 		servertest.CheckCommandFeedback(t, runChat(t, c, fmt.Sprintf(`data get entity %s block_state`, tnt)),
@@ -210,7 +195,6 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 			"commands.data.entity.query", tntName,
 			prettySNBT(t, `"minecraft:tnt"`))
 
-		// Arrow summoned with a valid inBlockState, then cleared by a legacy write.
 		arrow, _ := runSummon(t, c, `summon arrow 5.5 70 2.5 {NoGravity:1b,inBlockState:{id:"minecraft:oak_log",properties:{axis:"x"}}}`, protocol.EntityTypeArrow)
 		arrowName := servertest.EntityDisplayComponent("minecraft:arrow", "entity.minecraft.arrow", arrow)
 		servertest.CheckCommandFeedback(t, runChat(t, c, fmt.Sprintf(`data get entity %s inBlockState`, arrow)),
@@ -222,13 +206,10 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 			"arguments.nbtpath.nothing_found", "inBlockState")
 	})
 
-	// 3. Block-entity write paths (/data modify block, /setblock, /fill) reuse one
-	// frozen moving piston in the same chunk.
 	t.Run("moving_piston_block_writes", func(t *testing.T) {
 		runChat(t, c, `setblock 2 66 2 piston[facing=east] replace`)
 		runChat(t, c, `setblock 3 66 2 stone replace`)
 		runChat(t, c, `setblock 2 66 1 redstone_block replace`)
-		// Step only until the moving_piston block entity exists at (4, 66, 2).
 		for step := range 4 {
 			servertest.RunTicks(t, srv, 1)
 			c.Settle()
@@ -248,7 +229,6 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 				"commands.data.block.query", dataPos[0], dataPos[1], dataPos[2], prettySNBT(t, wantSNBT))
 		}
 
-		// /data modify block: legacy resets to air, modern writes x-axis oak log.
 		servertest.CheckCommandFeedback(t, runChat(t, c, `data modify block 4 66 2 blockState set value {Name:"minecraft:oak_log",Properties:{axis:"x"}}`),
 			"commands.data.block.modified", dataPos...)
 		query(`"minecraft:air"`)
@@ -257,7 +237,6 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 			"commands.data.block.modified", dataPos...)
 		query(`{id: "minecraft:oak_log", properties: {axis: "x"}}`)
 
-		// /setblock on the same moving_piston state: legacy resets to air, modern writes x-axis oak log.
 		servertest.CheckCommandFeedback(t, runChat(t, c, `setblock 4 66 2 moving_piston[facing=east,type=normal]{blockState:{Name:"minecraft:oak_log",Properties:{axis:"x"}}} replace`),
 			"commands.setblock.success", setPos...)
 		query(`"minecraft:air"`)
@@ -266,7 +245,6 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 			"commands.setblock.success", setPos...)
 		query(`{id: "minecraft:oak_log", properties: {axis: "x"}}`)
 
-		// One-cell /fill on the same moving_piston state: legacy resets to air, modern writes x-axis oak log.
 		servertest.CheckCommandFeedback(t, runChat(t, c, `fill 4 66 2 4 66 2 moving_piston[facing=east,type=normal]{blockState:{Name:"minecraft:oak_log",Properties:{axis:"x"}}} replace`),
 			"commands.fill.success", servertest.NumberText(1))
 		query(`"minecraft:air"`)
@@ -276,7 +254,6 @@ func TestCommandBlockStateCodecRejectsLegacyForm(t *testing.T) {
 		query(`{id: "minecraft:oak_log", properties: {axis: "x"}}`)
 	})
 
-	// 4. /particle refuses legacy {Name, Properties} with particle.invalidOptions and accepts {id, properties}.
 	t.Run("particle", func(t *testing.T) {
 		if chat := runChat(t, c, `particle block{block_state:{Name:"minecraft:oak_log",Properties:{axis:"x"}}} ~ ~1 ~`); !bytes.Contains(chat, []byte("particle.invalidOptions")) {
 			t.Errorf("legacy particle feedback = %q, want particle.invalidOptions", chat)

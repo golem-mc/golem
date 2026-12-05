@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: PistonMovingBlockEntity.tick, PistonMovingBlockEntity.saveAdditional
 func TestMovingPistonDataReportsPreviousProgress(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.AttachActor(t)

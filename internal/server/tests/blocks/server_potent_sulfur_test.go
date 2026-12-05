@@ -9,11 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The potent sulfur block, black-box: its state follows the water above and
-// the block below, a wet block gasses the swimmers beside it, and a geyser
-// pushes bodies up its water column or erupts on a timer.
-// vanilla: PotentSulfurBlock, PotentSulfurBlockEntity
-
 const sulfurFloorY = 70
 
 func sulfurStateOf(t *testing.T, srv *server.Server, x, y, z int32) string {
@@ -29,10 +24,6 @@ func sulfurStateOf(t *testing.T, srv *server.Server, x, y, z int32) string {
 	return registry.StateValue(state, prop)
 }
 
-// buildSulfurPool lays a 7x7 stone floor at the potent sulfur's level around
-// (cx, cz) with two source blocks of water over it, except the sulfur's own
-// column, and the block named under the sulfur's cell. The sulfur and its two
-// water blocks are set by command afterwards, so the shape updates run.
 func buildSulfurPool(t *testing.T, srv *server.Server, cx, cz int32, under string) {
 	t.Helper()
 	stone := servertest.BlockState(t, "minecraft:stone")
@@ -48,7 +39,6 @@ func buildSulfurPool(t *testing.T, srv *server.Server, cx, cz int32, under strin
 			}
 		}
 	}
-	// SetBlock reports false for an unchanged cell, so the stone case is a no-op.
 	srv.SetBlock(cx, sulfurFloorY-1, cz, servertest.BlockState(t, under))
 }
 
@@ -96,7 +86,6 @@ func TestPotentSulfurGasGivesNauseaToASwimmer(t *testing.T) {
 	if got := sulfurStateOf(t, srv, 8, sulfurFloorY, 8); got != "wet" {
 		t.Fatalf("sulfur under water = %q, want wet", got)
 	}
-	// Two blocks east of the sulfur, the head above the water's top.
 	c.MoveToGround(10.5, 72, 8.5, false)
 	c.Settle()
 	servertest.UntilTicks(t, srv, 20, "nausea on the swimmer", func() bool {
@@ -124,8 +113,6 @@ func TestPotentSulfurContinuousGeyserLaunchesAnItem(t *testing.T) {
 	})
 }
 
-// A continuous geyser lifts a boat and an armor stand too.
-// vanilla: PotentSulfurBlockEntity.LAUNCH_ENTITY_TICKER
 func TestPotentSulfurContinuousGeyserLaunchesABoatAndAnArmorStand(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -153,8 +140,6 @@ func TestPotentSulfurContinuousGeyserLaunchesABoatAndAnArmorStand(t *testing.T) 
 	}
 }
 
-// A body that is not falling fast banks at most one block of fall in the column.
-// vanilla: Entity.checkFallDistanceAccumulation
 func TestPotentSulfurGeyserCapsAMobsFallDistance(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -186,8 +171,6 @@ func TestPotentSulfurDormantGeyserErupts(t *testing.T) {
 	if got := sulfurStateOf(t, srv, 8, sulfurFloorY, 8); got != "dormant" {
 		t.Fatalf("sulfur over magma under water = %q, want dormant", got)
 	}
-	// Two water blocks: the countdown rolls 10*(2-1)+15..30 strides of 20
-	// ticks asleep and 2..3 erupting; the first stride lands within 20 ticks.
 	wait := func(want string, lo, hi int) {
 		t.Helper()
 		for n := 1; n <= hi; n++ {

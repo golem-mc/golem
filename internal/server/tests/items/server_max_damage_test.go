@@ -9,9 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestAStacksOwnMaxDamageEndsItsTool: a pickaxe given max_damage=3 breaks on
-// the third stone it digs, and one whose max_damage is removed never wears.
-// vanilla: ItemStack.getMaxDamage, ItemStack.isDamageableItem
 func TestAStacksOwnMaxDamageEndsItsTool(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, durabilityConfig("survival"), "Digger")

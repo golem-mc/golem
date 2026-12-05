@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestSandAtWorldBottomFallsIntoVoid checks that sand on the overworld's
-// bottom row falls: the cell below the build floor reads as void air.
 func TestSandAtWorldBottomFallsIntoVoid(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))

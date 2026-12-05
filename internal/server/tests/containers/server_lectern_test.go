@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: LecternBlock.useItemOn, LecternBlock.signalPageChange,
-// LecternMenu.clickMenuButton, LecternBlockEntity.getRedstoneSignal
-
 const (
 	lecternPrevPage = 1
 	lecternNextPage = 2
@@ -22,8 +19,6 @@ const (
 	lecternJump     = 100
 )
 
-// lecternServer is a step-clocked server with the player listed as an
-// operator and a comparator reading the lectern at (4, 64, 0) over a wire.
 func lecternServer(t *testing.T) (*server.Server, *servertest.WindowedClient, *servertest.StepClock) {
 	t.Helper()
 	clock := servertest.NewStepClock()
@@ -36,7 +31,6 @@ func lecternServer(t *testing.T) (*server.Server, *servertest.WindowedClient, *s
 	return srv, w, clock
 }
 
-// writableBookOf is a writable book of n pages.
 func writableBookOf(t *testing.T, pages int) protocol.ItemStack {
 	t.Helper()
 	var value protocol.Buffer
@@ -50,8 +44,6 @@ func writableBookOf(t *testing.T, pages int) protocol.ItemStack {
 	return stack
 }
 
-// putBookOnLectern lays a lectern at (4, 64, 0) and puts a book of n pages
-// on it with a click.
 func putBookOnLectern(t *testing.T, srv *server.Server, w *servertest.WindowedClient, clock *servertest.StepClock, pages int) {
 	t.Helper()
 	servertest.Setblock(t, w.Client, 4, 64, 0, "minecraft:lectern[facing=north,has_book=false,powered=false]")
@@ -71,9 +63,6 @@ func lecternProps(t *testing.T, srv *server.Server) map[string]string {
 	return props
 }
 
-// TestALecternTakesABookAndTurnsPages places a book, opens the window, turns
-// pages and checks the powered pulse, the wire a comparator drives and the
-// page the block entity keeps.
 func TestALecternTakesABookAndTurnsPages(t *testing.T) {
 	t.Parallel()
 	srv, w, clock := lecternServer(t)
@@ -82,7 +71,6 @@ func TestALecternTakesABookAndTurnsPages(t *testing.T) {
 	if props := lecternProps(t, srv); props["has_book"] != "true" || props["powered"] != "false" {
 		t.Fatalf("the lectern after the book went on = %v, want has_book=true powered=false", props)
 	}
-	// The first page of eleven reads 1.
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "1")
 
 	w.UseBlock(4, 64, 0)
@@ -101,7 +89,6 @@ func TestALecternTakesABookAndTurnsPages(t *testing.T) {
 	if props := lecternProps(t, srv); props["powered"] != "false" {
 		t.Errorf("the lectern after the pulse = %v, want powered=false", props)
 	}
-	// Page 1 of 0..10 is floor(1/10*14) + 1.
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "2")
 
 	w.ClickButton(lecternJump + 10)
@@ -109,7 +96,6 @@ func TestALecternTakesABookAndTurnsPages(t *testing.T) {
 	servertest.StepTicks(t, srv, clock, 3)
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "15")
 
-	// Past the last page nothing moves and nothing pulses.
 	w.ClickButton(lecternNextPage)
 	w.Settle()
 	if props := lecternProps(t, srv); props["powered"] != "false" {
@@ -123,8 +109,6 @@ func TestALecternTakesABookAndTurnsPages(t *testing.T) {
 	w.AwaitWindowProperty(0, 9)
 }
 
-// TestALecternPowersItsNeighboursWhileThePageTurns reads the pulse off a wire
-// beside the lectern.
 func TestALecternPowersItsNeighboursWhileThePageTurns(t *testing.T) {
 	t.Parallel()
 	srv, w, clock := lecternServer(t)
@@ -149,8 +133,6 @@ func TestALecternPowersItsNeighboursWhileThePageTurns(t *testing.T) {
 	servertest.ExpectWirePower(t, srv, 4, 64, 1, "0")
 }
 
-// TestALecternGivesTheBookBack presses the take button: the book returns to
-// the inventory, has_book clears and the window closes.
 func TestALecternGivesTheBookBack(t *testing.T) {
 	t.Parallel()
 	srv, w, clock := lecternServer(t)
@@ -177,12 +159,9 @@ func TestALecternGivesTheBookBack(t *testing.T) {
 	if !found {
 		t.Error("the taken book is not in the inventory")
 	}
-	// An empty lectern powers nothing: the comparator reads zero.
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "0")
 }
 
-// TestABrokenLecternThrowsItsBook breaks a lectern that holds a book: the
-// book lies on the ground, shifted toward the side the lectern faced.
 func TestABrokenLecternThrowsItsBook(t *testing.T) {
 	t.Parallel()
 	srv, w, clock := lecternServer(t)
@@ -200,14 +179,11 @@ func TestABrokenLecternThrowsItsBook(t *testing.T) {
 	if book == nil {
 		t.Fatal("the broken lectern left no book")
 	}
-	// Facing north: the book is nudged a quarter block toward -z.
 	if book.Z > 64 || book.Z < -1 {
 		t.Errorf("the book lies at z=%.2f, want it toward the lectern's north side", book.Z)
 	}
 }
 
-// TestALecternBookSurvivesTheSave checks the block entity's file form: the
-// book and the page it was left on.
 func TestALecternBookSurvivesTheSave(t *testing.T) {
 	t.Parallel()
 	srv, w, clock := lecternServer(t)
@@ -231,7 +207,6 @@ func TestALecternBookSurvivesTheSave(t *testing.T) {
 	}
 }
 
-// openLectern opens the window of the lectern at (4, 64, 0).
 func openLectern(t *testing.T, w *servertest.WindowedClient) {
 	t.Helper()
 	w.UseBlock(4, 64, 0)
@@ -239,8 +214,6 @@ func openLectern(t *testing.T, w *servertest.WindowedClient) {
 	w.AwaitWindowProperty(0, 0)
 }
 
-// TestAnAdventurePlayerTurnsPagesButCannotTakeTheBook checks the take button
-// is refused for a body that may not build.
 func TestAnAdventurePlayerTurnsPagesButCannotTakeTheBook(t *testing.T) {
 	t.Parallel()
 	srv, w, clock := lecternServer(t)
@@ -257,8 +230,6 @@ func TestAnAdventurePlayerTurnsPagesButCannotTakeTheBook(t *testing.T) {
 	w.AwaitWindowProperty(0, 1)
 }
 
-// lecternWithBookData builds a lectern item carrying block_entity_data with a
-// two-page written book on page 1.
 func lecternWithBookData(t *testing.T) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, "minecraft:lectern", 1)
@@ -288,11 +259,6 @@ func lecternWithBookData(t *testing.T) protocol.ItemStack {
 	return stack
 }
 
-// TestPlacingALecternWithBookDataSetsHasBook checks LecternBlock.getStateForPlacement:
-// a gamemaster placing a lectern with block_entity_data containing Book sets
-// has_book=true so the book is visible and can be opened; a non-operator, a
-// survival operator, or data without Book leaves has_book=false, and an
-// explicit block_state component overrides it.
 func TestPlacingALecternWithBookDataSetsHasBook(t *testing.T) {
 	t.Parallel()
 	lecternItem := lecternWithBookData(t)

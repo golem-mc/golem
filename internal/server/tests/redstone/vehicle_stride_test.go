@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// vanilla: Entity.applyMovementEmissionAndPlaySound, AbstractMinecart.getMovementEmission
 func TestARollingMinecartActivatesASculkSensor(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
@@ -57,7 +56,6 @@ func TestARollingMinecartActivatesASculkSensor(t *testing.T) {
 	}
 }
 
-// vanilla: AbstractBoat.getMovementEmission, ServerGamePacketListenerImpl.handleMoveVehicle
 func TestBoatStridesActivateASculkSensor(t *testing.T) {
 	for _, water := range []bool{false, true} {
 		for _, driven := range []bool{false, true} {

@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// vanilla: EntityDataAccessor.getData, Entity.saveAsPassenger
 func TestDataGetOmitsPassengerPluginData(t *testing.T) {
 	t.Parallel()
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Alice")
@@ -54,7 +53,6 @@ func TestDataGetOmitsCarriedPassengerPluginData(t *testing.T) {
 	kinds := []string{"minecraft:pig", "minecraft:oak_boat", "minecraft:minecart"}
 	saved := make([]nbt.Compound, 0, len(kinds))
 	for i, kind := range kinds {
-		// These kinds are carried as saved compounds when nested in a mob or vehicle.
 		tag, err := nbt.ParseSNBT(fmt.Sprintf(`{id:%q,Pos:[%d.5d,64d,4.5d],NoAI:1b,NoGravity:1b,
 			Passengers:[{id:"minecraft:falling_block","Paper.SpawnReason":"CUSTOM","Paper.Origin":[1d,2d,3d],
 			Passengers:[{id:"minecraft:item","Paper.SpawnReason":"COMMAND","Paper.Origin":[4d,5d,6d]}]}]}`,

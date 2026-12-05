@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Entity.teleport stops the riding before the move
 func TestTeleportTakesMobOutOfBoatOrMinecart(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"oak_boat", "minecart"} {
@@ -64,9 +63,6 @@ func TestTeleportTakesMobOutOfBoatOrMinecart(t *testing.T) {
 	}
 }
 
-// A teleported mob that was not riding gets no boarding cooldown, so a
-// rolling cart still takes it aboard.
-// vanilla: Entity.removeVehicle
 func TestTeleportKeepsFreeMobBoardable(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Teleporter", servertest.OpsListing(t, "Teleporter"))

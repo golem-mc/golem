@@ -9,16 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The blast furnace, the smoker, the brewing stand and the crafter: the four
-// container kinds that had no block entity. The two cooking ones run their
-// own recipe tables at their own speed, which is what separates them from
-// the plain furnace; the brewing stand and the crafter open windows over
-// their own slots.
-
-// loadCooking places one of the cooking blocks at (4, 64, 0), opens the
-// window its menu names, shift-clicks the input into the ingredient slot and
-// the coal into the fuel slot, and closes the window again, so the ticks
-// that follow have nobody to send their progress to.
 func loadCooking(t *testing.T, srv *server.Server, w *servertest.WindowedClient, block string, menu, beType int32, input string, count, coal int32) {
 	t.Helper()
 	w.SetCreativeSlot(36, servertest.ItemStack(t, block, 1))
@@ -83,9 +73,6 @@ func TestABlastFurnaceAndASmokerRunTheirOwnRecipeAtDoubleSpeed(t *testing.T) {
 	}
 }
 
-// TestTheBrewingStandOpensItsFiveSlots places a brewing stand and opens it:
-// the brewing_stand menu with its five block-entity slots and the player's
-// things behind them.
 func TestTheBrewingStandOpensItsFiveSlots(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -104,11 +91,8 @@ func TestTheBrewingStandOpensItsFiveSlots(t *testing.T) {
 		}
 	}
 
-	// The loop stops before the powder goes in: the tick would load it as
-	// fuel power and empty the fuel slot behind the click's own correction.
 	srv.StopTick()
 
-	// Blaze powder laid in the fuel slot, slot 4.
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:blaze_powder", 3))
 	w.Click(5+27, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{5 + 27: {}}, servertest.ItemStack(t, "minecraft:blaze_powder", 3))
@@ -116,10 +100,6 @@ func TestTheBrewingStandOpensItsFiveSlots(t *testing.T) {
 	w.ExpectClickResult(map[int16]protocol.ItemStack{4: servertest.ItemStack(t, "minecraft:blaze_powder", 3)}, protocol.ItemStack{})
 }
 
-// smeltedBlastFurnace runs ten raw iron through a blast furnace at (4,64,0):
-// the blasting recipe counted ten times, ten ingots in the result, and fuel
-// still burning. A coal burns half its time there, eight smelts' worth, so
-// the ten take a second one.
 func smeltedBlastFurnace(t *testing.T, srv *server.Server, w *servertest.WindowedClient) {
 	t.Helper()
 	servertest.StopTheLoop(t, srv)
@@ -140,7 +120,6 @@ func smeltedBlastFurnace(t *testing.T, srv *server.Server, w *servertest.Windowe
 	}
 }
 
-// openBrewingStand places a brewing stand at (4,64,0) and opens it.
 func openBrewingStand(t *testing.T, srv *server.Server, w *servertest.WindowedClient) []protocol.ItemStack {
 	t.Helper()
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:brewing_stand", 1))
@@ -152,10 +131,6 @@ func openBrewingStand(t *testing.T, srv *server.Server, w *servertest.WindowedCl
 	return w.ExpectContainerOpenType(protocol.MenuBrewingStand, protocol.BlockEntityBrewingStand, 4, 64, 0)
 }
 
-// potionBottle is the bottle of a potion: one stack of the item with a
-// potion_contents component naming the potion. The component's bytes are
-// written by hand in the wire's own order, so what a brew produces is
-// checked against the codec rather than against the server's own writer.
 func PotionBottle(t *testing.T, item, potion string) protocol.ItemStack {
 	t.Helper()
 	var contents protocol.Buffer
@@ -174,8 +149,6 @@ func PotionBottle(t *testing.T, item, potion string) protocol.ItemStack {
 	}
 }
 
-// placeBrewingStand places a brewing stand at (4,64,0) with the tick loop
-// stopped, so the ticks that follow are the ones the test runs by hand.
 func placeBrewingStand(t *testing.T, srv *server.Server, w *servertest.WindowedClient) {
 	t.Helper()
 	servertest.StopTheLoop(t, srv)
@@ -186,8 +159,6 @@ func placeBrewingStand(t *testing.T, srv *server.Server, w *servertest.WindowedC
 	w.ExpectBlockAck()
 }
 
-// standSlot puts a stack into one of the brewing stand at (4,64,0)'s
-// slots, the way a click into it would leave it.
 func standSlot(t *testing.T, srv *server.Server, slot int, stack protocol.ItemStack) {
 	t.Helper()
 	if !srv.SetInventoryAt(4, 64, 0, slot, stack) {
@@ -195,8 +166,6 @@ func standSlot(t *testing.T, srv *server.Server, slot int, stack protocol.ItemSt
 	}
 }
 
-// loadBrewingStand fills a placed brewing stand with a water bottle, a
-// nether wart and one blaze powder, the awkward potion's brew.
 func loadBrewingStand(t *testing.T, srv *server.Server) {
 	t.Helper()
 	standSlot(t, srv, 0, servertest.PotionBottle(t, "minecraft:potion", "minecraft:water"))
@@ -204,20 +173,12 @@ func loadBrewingStand(t *testing.T, srv *server.Server) {
 	standSlot(t, srv, 4, servertest.ItemStack(t, "minecraft:blaze_powder", 1))
 }
 
-// TestABrewingStandBrewsAnAwkwardPotion runs a brewing stand's own tick on
-// a stand loaded with a water bottle, a nether wart and one blaze powder:
-// the powder loads as twenty fuel power, the brew the wart fits starts at
-// four hundred ticks, and its last tick pours the awkward potion into the
-// bottle, spends the wart, and leaves the bottle drawn on the block.
 func TestABrewingStandBrewsAnAwkwardPotion(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
 	placeBrewingStand(t, srv, w)
 	loadBrewingStand(t, srv)
 
-	// The first tick loads the powder and starts the brew in the same
-	// breath: twenty fuel power, one spent starting, the countdown at
-	// four hundred, and the powder's slot spent.
 	servertest.TickBlockEntitiesByHand(srv, 1)
 	brewTime, fuel, ok := srv.BrewingAt(4, 64, 0)
 	if !ok {
@@ -230,14 +191,10 @@ func TestABrewingStandBrewsAnAwkwardPotion(t *testing.T) {
 	if got := srv.InventoryAt(4, 64, 0); len(got) != 5 || !got[4].Empty() {
 		t.Errorf("the stand holds %+v, want the blaze powder loaded as fuel", got)
 	}
-	// The bottle went in before any brew: the first tick draws it on the
-	// block as has_bottle_0.
 	if _, props := servertest.StatePropsOf(t, srv, 4, 64, 0); props["has_bottle_0"] != "true" {
 		t.Error("the brewing stand's block does not draw its bottle")
 	}
 
-	// One tick short of the end: the wart is not spent yet, and the
-	// countdown has fallen a tick a turn.
 	servertest.TickBlockEntitiesByHand(srv, 399)
 	brewTime, fuel, _ = srv.BrewingAt(4, 64, 0)
 	if brewTime != 1 || fuel != 19 {
@@ -245,9 +202,6 @@ func TestABrewingStandBrewsAnAwkwardPotion(t *testing.T) {
 			brewTime, fuel)
 	}
 
-	// The four hundred and first tick pours the potion: the bottle now
-	// brews the awkward potion, the wart spent, the fuel power kept, the
-	// potion's brew event played at the stand, and no brew behind it.
 	servertest.TickBlockEntitiesByHand(srv, 1)
 	w.AwaitWindowPackets(func(id int32, data []byte) bool {
 		if id != protocol.IDPlayWorldEvent {
@@ -281,7 +235,6 @@ func TestABrewingStandBrewsAnAwkwardPotion(t *testing.T) {
 		t.Error("the brewed bottle is not drawn on the block")
 	}
 
-	// Nothing restarts on its own: no ingredient is left.
 	servertest.TickBlockEntitiesByHand(srv, 5)
 	if brewTime, fuel, _ := srv.BrewingAt(4, 64, 0); brewTime != 0 || fuel != 19 {
 		t.Errorf("after the brew, five more ticks moved it to (%d, %d), want no second brew",
@@ -289,7 +242,6 @@ func TestABrewingStandBrewsAnAwkwardPotion(t *testing.T) {
 	}
 }
 
-// openCrafter places a crafter at (4,64,0) and opens it.
 func openCrafter(t *testing.T, w *servertest.WindowedClient) []protocol.ItemStack {
 	t.Helper()
 	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:crafter", 1))
@@ -298,16 +250,12 @@ func openCrafter(t *testing.T, w *servertest.WindowedClient) []protocol.ItemStac
 	return openCrafterWindow(t, w)
 }
 
-// openCrafterWindow right-clicks a crafter already standing at (4,64,0) and
-// opens it, which is how a test reopens one a restart brought back.
 func openCrafterWindow(t *testing.T, w *servertest.WindowedClient) []protocol.ItemStack {
 	t.Helper()
 	w.UseBlock(4, 64, 0)
 	return w.ExpectContainerOpenType(protocol.MenuCrafter, protocol.BlockEntityCrafter, 4, 64, 0)
 }
 
-// toggleCrafterSlot sends the slot-state-changed packet disabling one grid
-// slot, the way a client clicking an empty cell does.
 func toggleCrafterSlot(w *servertest.WindowedClient, slot int32, enabled bool) {
 	w.Send(protocol.IDPlayContainerSlotStateChanged, func(b *protocol.Buffer) {
 		b.PutVarInt(slot)
@@ -316,9 +264,6 @@ func toggleCrafterSlot(w *servertest.WindowedClient, slot int32, enabled bool) {
 	})
 }
 
-// TestAHopperSpreadsIntoACrafter fills a crafter's grid with dirt of unequal
-// counts and cobblestone elsewhere, then has a hopper add one dirt: the even
-// spread puts it on the smallest dirt stack rather than filling slot by slot.
 func TestAHopperSpreadsIntoACrafter(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())

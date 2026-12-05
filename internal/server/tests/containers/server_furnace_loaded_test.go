@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: AbstractFurnaceBlockEntity.loadAdditional, serverTick
 func TestALoadedFurnaceUsesItsStoredCookTotal(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -36,7 +35,6 @@ func TestALoadedFurnaceUsesItsStoredCookTotal(t *testing.T) {
 				c.ChatCommand("data get block 2 -60 3 " + field.path)
 				c.ExpectCommandFeedback("commands.data.block.query", "2", "-60", "3", field.want)
 			}
-			// Subsequent recipes use the normal duration, starting at the first smelt.
 			servertest.RunTicks(t, srv, 200-tc.ticks)
 			c.ChatCommand("data get block 2 -60 3 Items[{Slot:2b}].count")
 			c.ExpectCommandFeedback("commands.data.block.query", "2", "-60", "3", "1")

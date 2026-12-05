@@ -10,8 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 )
 
-// TestCommandsPacketSentDuringJoin verifies that the Commands packet is sent
-// during the join sequence, so the client knows what commands the server offers.
 func TestCommandsPacketSentDuringJoin(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -51,9 +49,6 @@ func TestCommandsPacketSentDuringJoin(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestListCommand shows the players who are online. With one player, the output
-// is "There are 1 of a max of N players online: Name", sent as a system chat
-// message carrying the commands.list.players translation key.
 func TestListCommand(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -69,8 +64,6 @@ func TestListCommand(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestListCommandWithMultiplePlayers shows all online players separated by a
-// gray ", ", the way ComponentUtils.formatList does in vanilla.
 func TestListCommandWithMultiplePlayers(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -82,11 +75,9 @@ func TestListCommandWithMultiplePlayers(t *testing.T) {
 
 	bob := connect().Join("Bob")
 
-	// Alice sees Bob arrive before she can run a command.
 	alice.ExpectPlayerAdded("Bob")
 	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
 
-	// Alice runs /list and sees both players, in the order they joined.
 	alice.ChatCommand("list")
 	alice.ExpectListOutput(srv.Config.MaxPlayers, []player.Profile{
 		{Name: "Alice", UUID: protocol.OfflineUUID("Alice")},
@@ -97,8 +88,6 @@ func TestListCommandWithMultiplePlayers(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestListCommandUUIDs shows each player's name followed by their UUID in
-// parentheses, the way /list uuids does in vanilla.
 func TestListCommandUUIDs(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -114,10 +103,6 @@ func TestListCommandUUIDs(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCommandSuggestions completes the command the player is typing. The client
-// normally completes literals itself from the Commands packet, but the server
-// answers a request anyway, so that the system works whether the client asks
-// or not.
 func TestCommandSuggestions(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -160,12 +145,6 @@ func TestCommandSuggestions(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestCommandParseError makes the server reject a command that does not parse:
-// a red error message, then a gray line showing the input and a red italic
-// "<--[HERE]" pointing at where the parser stopped.
-// The cursor is at the end of the input for an incomplete command, at the start
-// of the input for an unknown one, and at the start of the offending word for a
-// command that matches part of the tree and then fails.
 func TestCommandParseError(t *testing.T) {
 	t.Parallel()
 
@@ -181,21 +160,13 @@ func TestCommandParseError(t *testing.T) {
 		{"unknown command", "xyz", "command.unknown.command", nil, 0},
 		{"unknown argument", "time foo", "command.unknown.argument", nil, 5},
 		{"unknown argument under list", "list xyz", "command.unknown.argument", nil, 5},
-		// The timeline argument is a minecraft:resource, so a name the
-		// timeline registry does not hold stops the reading itself, where
-		// the word ends.
 		{"unknown timeline past cursor 10", "time query timeline foo", "argument.resource.not_found",
 			[]string{"minecraft:timeline", "minecraft:timeline"}, 19},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			// A config of the subtest's own: start keeps a non-default
-			// LevelName, so one shared config would be one shared world.
 			cfg := config.Default()
 			cfg.OnlineMode = false
-			// The /time cases walk a command's own subtree, which needs
-			// the runner to be an operator; a listed Testificate offers
-			// the whole tree.
 			_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
 
 			c.ChatCommand(tc.command)

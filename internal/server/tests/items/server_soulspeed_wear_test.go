@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// soulWalk is what a walk of 200 steps between two blocks showed.
 type soulWalk struct {
 	damage    int32
 	heardSoul bool
@@ -20,9 +19,6 @@ type soulWalk struct {
 	idle      int // soul particles sent while the walker stood still
 }
 
-// walkSoulSpeedBoots has a player of the game mode in Soul Speed III diamond
-// boots step 200 times between two blocks of the named kind, then stand
-// still for 10 ticks.
 func walkSoulSpeedBoots(t *testing.T, ground string, mode int32) soulWalk {
 	t.Helper()
 	cfg := config.Default()
@@ -77,8 +73,6 @@ func walkSoulSpeedBoots(t *testing.T, ground string, mode int32) soulWalk {
 		c.SettleAndCollect(collect)
 		servertest.RunTicks(t, srv, 1)
 	}
-	// A client repeats its position when it stands, which zeroes the server's
-	// known movement; one tick takes it in before the standing count starts.
 	c.MoveTo(x0, pos.Y, pos.Z, 0, 0)
 	c.EndTick()
 	servertest.RunTicks(t, srv, 1)

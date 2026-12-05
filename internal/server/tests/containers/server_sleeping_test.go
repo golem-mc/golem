@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: AbstractFurnaceBlockEntity.serverTick, setItem, loadAdditional
 func TestIdleCookingBlocksWakeForFuelAndLoadedProgress(t *testing.T) {
 	for _, tc := range []struct {
 		block, input, output string
@@ -32,13 +31,11 @@ func TestIdleCookingBlocksWakeForFuelAndLoadedProgress(t *testing.T) {
 			if !be.Sleeping() {
 				t.Fatal("unfuelled cooking block did not sleep")
 			}
-			// An oak door fuels exactly one recipe (200 ticks, halved in fast furnaces).
 			srv.SetInventoryAt(4, 64, 0, 1, servertest.ItemStack(t, "minecraft:oak_door", 1))
 			servertest.TickBlockEntitiesByHand(srv, tc.cookTicks)
 			if got := srv.InventoryAt(4, 64, 0)[2]; !got.Equal(servertest.ItemStack(t, "minecraft:"+tc.output, 1)) {
 				t.Fatalf("output after adding fuel = %+v", got)
 			}
-			// One turn extinguishes the block; the next can sleep after that write's wake.
 			servertest.TickBlockEntitiesByHand(srv, 2)
 			if !be.Sleeping() {
 				t.Fatal("spent cooking block did not return to sleep")

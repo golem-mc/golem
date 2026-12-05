@@ -1,9 +1,5 @@
 package blocks
 
-// vanilla: ChiseledBookShelfBlock.useItemOn, useWithoutItem,
-// getAnalogOutputSignal, ChiseledBookShelfBlockEntity.updateState,
-// HopperBlockEntity.getBlockContainer
-
 import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
@@ -15,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// useOnBookshelfFace right-clicks the block at the position on the given face
-// with the given hand and cursor, the way a client aims at one cell of a
-// shelf's front, and answers the sounds the click played before the change
-// acknowledgement that ends it.
 func useOnBookshelfFace(t *testing.T, c *servertest.Client, hand, x, y, z, face int32, cursorX, cursorY, cursorZ float32) []servertest.PlaySoundEffect {
 	t.Helper()
 	c.Send(protocol.IDPlayUseItemOn, func(b *protocol.Buffer) {
@@ -45,9 +37,6 @@ func useOnBookshelfFace(t *testing.T, c *servertest.Client, hand, x, y, z, face 
 	return nil
 }
 
-// bookshelfSlotSound checks one of the shelf's click sounds among a click
-// played: the named one, in the block category, at the block's centre and at
-// vanilla's volume and pitch.
 func bookshelfSlotSound(t *testing.T, sounds []servertest.PlaySoundEffect, want string, x, y, z int32) {
 	t.Helper()
 	id, ok := registry.SoundEventID(want)
@@ -61,8 +50,6 @@ func bookshelfSlotSound(t *testing.T, sounds []servertest.PlaySoundEffect, want 
 		if sound.Category != protocol.SoundCategoryBlock {
 			t.Errorf("the %s category = %d, want %d (blocks)", want, sound.Category, protocol.SoundCategoryBlock)
 		}
-		// The coordinates travel as eighths of a block; the block's centre
-		// is what a block's sound is played at.
 		if wx, wy, wz := (x*8)+4, (y*8)+4, (z*8)+4; sound.X != wx || sound.Y != wy || sound.Z != wz {
 			t.Errorf("the %s at (%d %d %d), want the block's centre (%d %d %d)",
 				want, sound.X, sound.Y, sound.Z, wx, wy, wz)
@@ -75,8 +62,6 @@ func bookshelfSlotSound(t *testing.T, sounds []servertest.PlaySoundEffect, want 
 	t.Errorf("the click played no %s among %+v", want, sounds)
 }
 
-// bookshelfLastSlot reads the last_interacted_slot the block entity at a
-// position keeps. vanilla: ChiseledBookShelfBlockEntity.lastInteractedSlot
 func bookshelfLastSlot(t *testing.T, srv *server.Server, x, y, z int32) int {
 	t.Helper()
 	tag, ok := srv.BlockEntityTagAt(x, y, z)
@@ -90,14 +75,6 @@ func bookshelfLastSlot(t *testing.T, srv *server.Server, x, y, z int32) int {
 	return int(slot)
 }
 
-// TestAChiseledBookshelfTakesABookAndGivesItBack is the feature: a right-click
-// on one cell of a shelf's front with a book in the main hand puts the book in
-// that cell's slot and nowhere else — one item leaving the hand in survival —
-// and the same cell clicked with the hand empty takes it back, the occupied
-// bit following the book both ways, the cell remembered as the last one
-// either way.
-// vanilla: ChiseledBookShelfBlock.addBook, removeBook,
-// ChiseledBookShelfBlockEntity.updateState
 func TestAChiseledBookshelfTakesABookAndGivesItBack(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Testificate", servertest.OpsListing(t, "Testificate"))
@@ -107,9 +84,6 @@ func TestAChiseledBookshelfTakesABookAndGivesItBack(t *testing.T) {
 	srv.GiveSlot("Testificate", player.HotbarSlot, book)
 	c.Settle()
 
-	// The shelf faces north, so the front is its north face: with the cursor
-	// at x=0.1 the cell is the top row's rightmost one, slot 2 of the
-	// vanilla 3x2 hit grid, y=0.75 naming the top row.
 	sounds := useOnBookshelfFace(t, c, protocol.HandMain, 3, 64, 0, protocol.FaceNorth, 0.1, 0.75, 0)
 	bookshelfSlotSound(t, sounds, "minecraft:block.chiseled_bookshelf.insert", 3, 64, 0)
 	if got := srv.InventoryAt(3, 64, 0); len(got) != 6 || !got[2].Equal(book) {
@@ -125,8 +99,6 @@ func TestAChiseledBookshelfTakesABookAndGivesItBack(t *testing.T) {
 		t.Errorf("the last interacted slot after the insert = %d, want 2", got)
 	}
 
-	// The same cell with the now-empty hand: the book comes back to the
-	// player and the bit falls, while the last cell touched stays this one.
 	sounds = useOnBookshelfFace(t, c, protocol.HandMain, 3, 64, 0, protocol.FaceNorth, 0.1, 0.75, 0)
 	bookshelfSlotSound(t, sounds, "minecraft:block.chiseled_bookshelf.pickup", 3, 64, 0)
 	if got := srv.InventoryAt(3, 64, 0); len(got) != 6 || !got[2].Empty() {
@@ -143,12 +115,6 @@ func TestAChiseledBookshelfTakesABookAndGivesItBack(t *testing.T) {
 	}
 }
 
-// TestAComparatorReadsTheChiseledBookshelfsLastInteractedSlot lays a shelf
-// before a comparator: it answers with the last cell a book went into or came
-// out of, from any side, one past that cell's number — 0 before anything has
-// touched it - and each touch is a block change that wakes the comparator to
-// read again.
-// vanilla: ChiseledBookShelfBlock.getAnalogOutputSignal
 func TestAComparatorReadsTheChiseledBookshelfsLastInteractedSlot(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -159,19 +125,12 @@ func TestAComparatorReadsTheChiseledBookshelfsLastInteractedSlot(t *testing.T) {
 
 	book := servertest.ItemStack(t, "minecraft:book", 1)
 	c.SetCreativeSlot(player.HotbarSlot, book)
-	// The bottom-left cell as the shelf's front reads, slot 3.
 	useOnBookshelfFace(t, c, protocol.HandMain, 4, 64, 0, protocol.FaceNorth, 0.75, 0.25, 0)
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "4")
 
-	// Taking the book back leaves the cell last touched, so the shelf still
-	// answers with it.
 	useOnBookshelfFace(t, c, protocol.HandMain, 4, 64, 0, protocol.FaceNorth, 0.75, 0.25, 0)
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "4")
 
-	// A book in another cell — the bottom-right one, slot 5 - moves the
-	// answer to it. The creative hand kept its book through both inserts,
-	// the one the take handed back stacking onto it as vanilla's
-	// inventory add does.
 	useOnBookshelfFace(t, c, protocol.HandMain, 4, 64, 0, protocol.FaceNorth, 0.1, 0.25, 0)
 	servertest.ExpectWirePower(t, srv, 6, 64, 0, "6")
 	if got := srv.InventorySlot("Actor", player.HotbarSlot); !got.Equal(servertest.ItemStack(t, "minecraft:book", 2)) {
@@ -179,11 +138,6 @@ func TestAComparatorReadsTheChiseledBookshelfsLastInteractedSlot(t *testing.T) {
 	}
 }
 
-// TestAChiseledBookshelfLoadedFromNBT lays a shelf with the NBT a save would
-// carry: the books come back in their slots, the last touched cell with them,
-// and the shelf hands a book to the first click of an empty hand as if the
-// world had never gone.
-// vanilla: ChiseledBookShelfBlockEntity.loadAdditional
 func TestAChiseledBookshelfLoadedFromNBT(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -205,12 +159,6 @@ func TestAChiseledBookshelfLoadedFromNBT(t *testing.T) {
 	}
 }
 
-// TestAHopperFeedsAChiseledBookshelf holds a book in a hopper above a shelf:
-// the book lands in the shelf's first empty slot and shows on the block, and
-// a hopper holding dirt keeps it, the shelf taking only the books an insert
-// accepts.
-// vanilla: ChiseledBookShelfBlockEntity.acceptsItemType,
-// ListBackedContainer.canPlaceItem, HopperBlockEntity.getBlockContainer
 func TestAHopperFeedsAChiseledBookshelf(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
@@ -233,7 +181,6 @@ func TestAHopperFeedsAChiseledBookshelf(t *testing.T) {
 		t.Errorf("the fed shelf's last interacted slot = %d, want 0", got)
 	}
 
-	// Dirt stays: the shelf answers only the books the insert accepts.
 	if !srv.SetInventoryAt(4, 64, 0, 0, servertest.ItemStack(t, "minecraft:dirt", 1)) {
 		t.Fatal("the hopper's block entity went with the book")
 	}

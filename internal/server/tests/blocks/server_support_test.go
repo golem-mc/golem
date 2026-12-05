@@ -1,8 +1,5 @@
 package blocks
 
-// Blocks that hang on something: placed where vanilla places them, refused
-// where it refuses them, and popped with their drop when the support goes.
-
 import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"testing"
@@ -13,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// supportState is the block's state with the given properties.
 func supportState(t *testing.T, name string, props map[string]string) uint16 {
 	t.Helper()
 	state, ok := registry.FindState(name, props)
@@ -23,9 +19,6 @@ func supportState(t *testing.T, name string, props map[string]string) uint16 {
 	return state
 }
 
-// TestAWallTorchClimbsTheWallItClicks puts a torch on a wall at eye height,
-// in the cell the body stands in (a torch has no collision): it becomes a
-// wall torch facing away from the wall.
 func TestAWallTorchClimbsTheWallItClicks(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -66,9 +59,6 @@ func TestAWallTorchClimbsTheWallItClicks(t *testing.T) {
 	watcher.ExpectPlayerRemoved(entityID, "Actor")
 }
 
-// TestATorchRefusesTheCeilingItClicks clicks the underside of a floating
-// block with a torch, nothing under the target and no wall beside it: the
-// placement is refused.
 func TestATorchRefusesTheCeilingItClicks(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
@@ -80,7 +70,6 @@ func TestATorchRefusesTheCeilingItClicks(t *testing.T) {
 	stone, _ := registry.ItemID("minecraft:stone")
 	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: stone, Count: 1})
 
-	// A floating block of stone at (4, 66, 6), an air cell under it.
 	actor.PlaceBlock(4, 66, 6, protocol.FaceTop)
 	actor.ExpectBlockAck()
 	actor.ExpectUseEchoes(4, 66, 6, protocol.FaceTop)
@@ -103,7 +92,6 @@ func TestATorchRefusesTheCeilingItClicks(t *testing.T) {
 		t.Errorf("refusal echoes = %v, want the stone (%d) and the air (%d)", echoes, 1, 0)
 	}
 
-	// A refusal drops nothing, where a placement that popped would.
 	actor.SettleAndCollect(func(id int32, _ []byte) {
 		if id == protocol.IDPlaySpawnEntity {
 			t.Errorf("the refused torch left a drop behind")
@@ -113,13 +101,10 @@ func TestATorchRefusesTheCeilingItClicks(t *testing.T) {
 	actor.Conn.Close()
 }
 
-// TestAFlowerRefusesTheStoneItClicks plants a poppy on dirt, then refuses it
-// on stone.
 func TestAFlowerRefusesTheStoneItClicks(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
 
-	// The stone floor gains a block of dirt, and the flower stands on it.
 	dirt, _ := registry.ItemID("minecraft:dirt")
 	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: dirt, Count: 1})
 
@@ -150,7 +135,6 @@ func TestAFlowerRefusesTheStoneItClicks(t *testing.T) {
 		t.Errorf("flower echoes = %v, want the dirt (%d) and the poppy (%d)", echoes, dirtState, want)
 	}
 
-	// Clicked on a stone block's side, the target's floor is stone.
 	stone, _ := registry.ItemID("minecraft:stone")
 	actor.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: stone, Count: 1})
 	actor.PlaceBlock(4, 63, 6, protocol.FaceTop)
@@ -173,8 +157,6 @@ func TestAFlowerRefusesTheStoneItClicks(t *testing.T) {
 	actor.Conn.Close()
 }
 
-// TestARailRefusesTheAirItClicks lays a rail on the floor, then against a
-// wall's side where the target has air under it, which is refused.
 func TestARailRefusesTheAirItClicks(t *testing.T) {
 	t.Parallel()
 	srv, actor := servertest.Join(t, servertest.BlockTestConfig(), "Actor")
@@ -188,7 +170,6 @@ func TestARailRefusesTheAirItClicks(t *testing.T) {
 	actor.FacePlayer(4.5, 64, 6.5, 180, 0)
 	actor.Settle()
 
-	// On the floor the rail stands.
 	actor.PlaceBlockAt(4, 64, 6, protocol.FaceBottom, 0.5)
 	want := supportState(t, "minecraft:rail", nil)
 	actor.ExpectBlockAck()
@@ -196,8 +177,6 @@ func TestARailRefusesTheAirItClicks(t *testing.T) {
 		t.Fatalf("rail on the floor = %d, want %d", got, want)
 	}
 
-	// Against the upper wall block the target (4, 65, 6) has the rail
-	// below it, which holds nothing.
 	actor.PlaceBlockAt(4, 65, 5, protocol.FaceSouth, 0.5)
 	actor.ExpectBlockAck()
 	if got := srv.BlockAt(4, 65, 6); got != 0 {
@@ -210,8 +189,6 @@ func TestARailRefusesTheAirItClicks(t *testing.T) {
 	actor.Conn.Close()
 }
 
-// TestAWallTorchPopsWhenItsWallGoes breaks the wall behind a wall torch: the
-// torch goes too, dropping a torch.
 func TestAWallTorchPopsWhenItsWallGoes(t *testing.T) {
 	t.Parallel()
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
@@ -242,12 +219,8 @@ func TestAWallTorchPopsWhenItsWallGoes(t *testing.T) {
 	}
 	actor.ExpectUseEchoes(4, 65, 5, protocol.FaceSouth)
 
-	// The wall block goes; the torch hanging on it pops with it.
 	actor.BreakBlock(4, 65, 5)
 
-	// The drop and the block changes leave on different goroutines, so a
-	// loaded machine can send them in either order: the updates are read
-	// past the drop's spawn and stack, which are then read back.
 	var updates []servertest.BlockChange
 	var held []servertest.PushedPacket
 	spawned := false
@@ -292,10 +265,6 @@ func TestAWallTorchPopsWhenItsWallGoes(t *testing.T) {
 		t.Errorf("dropped item = %d, want the torch (%d)", drop.Stack.ItemID, id)
 	}
 
-	// The torch landed in the actor's own cell, so the actor collects it a
-	// few ticks later: the held stack grows from one torch to two, which
-	// reaches the watcher as the collection's Pickup Item and Remove
-	// Entities, then one tick later as one more Set Equipment.
 	watcher.ExpectPickup(drop.EntityID, entityID)
 	entries := watcher.ExpectEquipment(entityID)
 	if main := servertest.EquipEntry(entries, 0); main.ItemID != torch || main.Count != 2 {
@@ -307,8 +276,6 @@ func TestAWallTorchPopsWhenItsWallGoes(t *testing.T) {
 	watcher.ExpectPlayerRemoved(entityID, "Actor")
 }
 
-// TestCarpetsAndRedstoneTorchesPopWithTheirSupport takes the block out from
-// under a wool carpet and from behind a redstone wall torch.
 func TestCarpetsAndRedstoneTorchesPopWithTheirSupport(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -329,9 +296,6 @@ func TestCarpetsAndRedstoneTorchesPopWithTheirSupport(t *testing.T) {
 	}
 }
 
-// TestBambooPlacedOnASaplingTurnsItIntoAStalk places bamboo on a bamboo
-// sapling: the sapling becomes a stalk under the new one.
-// vanilla: BambooSaplingBlock.updateShape
 func TestBambooPlacedOnASaplingTurnsItIntoAStalk(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)
@@ -349,9 +313,6 @@ func TestBambooPlacedOnASaplingTurnsItIntoAStalk(t *testing.T) {
 	}
 }
 
-// TestKelpAndSeagrassNeedAFullWaterCell uses kelp and seagrass on the ground
-// under air, under a walled-in water source and under a level-3 flow: only
-// the source takes them.
 func TestKelpAndSeagrassNeedAFullWaterCell(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.AttachActor(t)

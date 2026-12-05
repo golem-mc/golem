@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// placeBlockNextToBarrel puts the block at 2 64 4 and waits for its update.
 func placeBlockNextToBarrel(t *testing.T, c *servertest.Client, name string) {
 	t.Helper()
 	c.ChatCommand("setblock 2 64 4 " + name)
@@ -21,13 +20,8 @@ func placeBlockNextToBarrel(t *testing.T, c *servertest.Client, name string) {
 	servertest.DrainBlockUpdates(t, c, 8)
 }
 
-// tableText is the table name the with-table feedback carries.
 func tableText(name string) protocol.Text { return protocol.Text{Text: name} }
 
-// TestLootMineHonoursTheTool checks the mine source: stone drops cobblestone
-// to a bare hand and itself to a silk touch pickaxe, and the feedback names
-// the block's table.
-// vanilla: LootCommand.dropBlockLoot
 func TestLootMineHonoursTheTool(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)
@@ -50,9 +44,6 @@ func TestLootMineHonoursTheTool(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLootFishRollsTheTable checks the fish source: a table is rolled with
-// the tool and the position, and the fishing table gives a catch.
-// vanilla: LootCommand.dropFishingLoot
 func TestLootFishRollsTheTable(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)
@@ -74,9 +65,6 @@ func TestLootFishRollsTheTable(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestLootInlineTable checks a table given as SNBT: the pool rolls twice
-// and the function sets each stack, and a malformed one is refused.
-// vanilla: ResourceOrIdArgument.lootTable
 func TestLootInlineTable(t *testing.T) {
 	t.Parallel()
 	srv, c := dialItemBarrel(t)
@@ -95,7 +83,6 @@ func TestLootInlineTable(t *testing.T) {
 	c.Disconnect()
 }
 
-// vanilla: SequentialEntry.compose, AlternativesEntry.compose, LootPool.addRandomItem
 func TestLootSequenceKeepsCandidatesBeforeFailure(t *testing.T) {
 	t.Parallel()
 	const emerald = `{type:"minecraft:item",name:"minecraft:emerald"}`
@@ -108,7 +95,6 @@ func TestLootSequenceKeepsCandidatesBeforeFailure(t *testing.T) {
 		entry string
 	}{
 		{"sequence", sequence},
-		// The fallback succeeds and has no weight in the pool's choice.
 		{"successful fallback", `{type:"minecraft:alternatives",children:[` + sequence + `,{type:"minecraft:empty",weight:0}]}`},
 		{"failed alternative stops outer sequence", `{type:"minecraft:sequence",children:[` +
 			`{type:"minecraft:alternatives",children:[` + sequence + `]},` + emerald + `]}`},
@@ -127,7 +113,6 @@ func TestLootSequenceKeepsCandidatesBeforeFailure(t *testing.T) {
 	}
 }
 
-// vanilla: EntryGroup.compose, AlternativesEntry.compose
 func TestLootSingleChildGroupFailureFallsThrough(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.ItemCreativeConfig()
@@ -148,7 +133,6 @@ func TestLootSingleChildGroupFailureFallsThrough(t *testing.T) {
 	c.Disconnect()
 }
 
-// vanilla: LootPoolEntryContainer.adjustOutput
 func TestLootCompositeEntryModifier(t *testing.T) {
 	t.Parallel()
 	const stick = `{type:"minecraft:item",name:"minecraft:stick"}`
@@ -160,7 +144,6 @@ func TestLootCompositeEntryModifier(t *testing.T) {
 		{"group", `{type:"minecraft:group",children:[` + stick + `]` + modifier + `}`},
 		{"alternatives", `{type:"minecraft:alternatives",children:[` + stick + `]` + modifier + `}`},
 		{"sequence", `{type:"minecraft:sequence",children:[` + stick + `]` + modifier + `}`},
-		// The inner modifier runs first, then the outer one replaces the count.
 		{"nested", `{type:"minecraft:group",children:[{type:"minecraft:group",children:[` + stick + `],` +
 			`modifier:{type:"minecraft:set_count",count:5}}]` + modifier + `}`},
 	} {

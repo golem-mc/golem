@@ -14,27 +14,19 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// scheduleFiles are the pack files the schedule tests run: two counters, and
-// tags over them.
 var scheduleFiles = map[string]string{
 	"minecraft/function/schedule_probe.mcfunction": "scoreboard players add #a cnt 1\n",
 	"t/function/count.mcfunction":                  "scoreboard players add #a cnt 1\n",
 	"t/function/count2.mcfunction":                 "scoreboard players add #b cnt 1\n",
-	// first and second leave #o at 6 only when first runs before second.
-	"t/function/first.mcfunction":  "scoreboard players set #o cnt 5\n",
-	"t/function/second.mcfunction": "scoreboard players add #o cnt 1\n",
-	// A level 3 command keeps the whole function from loading.
-	"t/function/grant.mcfunction": "op Testificate\n",
-	// An optional entry that is missing is skipped.
+	"t/function/first.mcfunction":                  "scoreboard players set #o cnt 5\n",
+	"t/function/second.mcfunction":                 "scoreboard players add #o cnt 1\n",
+	"t/function/grant.mcfunction":                  "op Testificate\n",
 	"t/tags/function/all.json": `{"values":["t:count",{"id":"t:count2","required":true},` +
 		`{"id":"t:nope","required":false}]}`,
-	"t/tags/function/outer.json": `{"values":["#t:all","t:count"]}`,
-	// A required entry that is missing keeps the tag out.
+	"t/tags/function/outer.json":  `{"values":["#t:all","t:count"]}`,
 	"t/tags/function/broken.json": `{"values":["t:nope"]}`,
 }
 
-// scheduleWorld starts a server with the schedule pack, its loop held, and
-// joins an operator with the counters at zero.
 func scheduleWorld(t *testing.T) (*server.Server, *servertest.Client, *config.Config) {
 	t.Helper()
 	cfg := config.Default()
@@ -43,8 +35,6 @@ func scheduleWorld(t *testing.T) (*server.Server, *servertest.Client, *config.Co
 	return startScheduleWorld(t, cfg, true)
 }
 
-// startScheduleWorld starts a server on cfg's world; fresh sets up the
-// counters.
 func startScheduleWorld(t *testing.T, cfg *config.Config, fresh bool) (*server.Server, *servertest.Client, *config.Config) {
 	t.Helper()
 	pack := filepath.Join(cfg.LevelName, "datapacks", "test")
@@ -53,8 +43,6 @@ func startScheduleWorld(t *testing.T, cfg *config.Config, fresh bool) (*server.S
 		writeFile(t, filepath.Join(pack, "data", filepath.FromSlash(name)), body)
 	}
 	srv, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Testificate"))
-	// The world's age, which the events are due by, stands still through
-	// the join.
 	servertest.FreezeUntilHeld(t, srv)
 	c := connect().Join("Testificate")
 	if fresh {
@@ -71,7 +59,6 @@ func startScheduleWorld(t *testing.T, cfg *config.Config, fresh bool) (*server.S
 	return srv, c, cfg
 }
 
-// score reads a counter.
 func score(t *testing.T, c *servertest.Client, holder string) int64 {
 	t.Helper()
 	c.ChatCommand("scoreboard players get " + holder + " cnt")
@@ -79,8 +66,6 @@ func score(t *testing.T, c *servertest.Client, holder string) int64 {
 	return number(with[1])
 }
 
-// schedule runs a /schedule and reads the creation line, returning the
-// tick it was queued for.
 func schedule(t *testing.T, c *servertest.Client, args, key, id string, ticks int64) {
 	t.Helper()
 	c.ChatCommand("schedule function " + args)
@@ -90,10 +75,6 @@ func schedule(t *testing.T, c *servertest.Client, args, key, id string, ticks in
 	}
 }
 
-// TestScheduleRunsOnTheDueTick checks that a scheduled function runs on the
-// tick the game time reaches, not before, with the time argument's units,
-// and that it runs once.
-// vanilla: ScheduleCommand.schedule, TimerQueue.tick
 func TestScheduleRunsOnTheDueTick(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := scheduleWorld(t)
@@ -112,7 +93,6 @@ func TestScheduleRunsOnTheDueTick(t *testing.T) {
 		t.Errorf("count 30 ticks on = %d, want it run once", got)
 	}
 
-	// 1s is 20 ticks.
 	schedule(t, c, "t:count 1s", "commands.schedule.created.function", "t:count", 20)
 	servertest.RunTicks(t, srv, 19)
 	if got := score(t, c, "#a"); got != 1 {
@@ -123,16 +103,10 @@ func TestScheduleRunsOnTheDueTick(t *testing.T) {
 		t.Errorf("count at 20 of 20 ticks = %d, want 2", got)
 	}
 
-	// 1d is 24000 ticks; running them would outlast the keep-alive, so the
-	// queued tick count is checked.
 	schedule(t, c, "t:count 1d", "commands.schedule.created.function", "t:count", 24000)
 	c.Disconnect()
 }
 
-// TestScheduleReplaceAndAppend checks that replace, the default, drops the
-// queued events of the function, append keeps them, and an append at a
-// queued time adds nothing.
-// vanilla: ScheduleCommand.schedule, TimerQueue.schedule
 func TestScheduleReplaceAndAppend(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := scheduleWorld(t)
@@ -167,9 +141,6 @@ func TestScheduleReplaceAndAppend(t *testing.T) {
 	}
 }
 
-// TestScheduleClear checks /schedule clear: it removes the events of the
-// name, reports how many, and fails once none are left.
-// vanilla: ScheduleCommand.remove
 func TestScheduleClear(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := scheduleWorld(t)
@@ -206,9 +177,6 @@ func TestScheduleClear(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestScheduleRefusals checks the refusals: a time of zero, a negative time,
-// and a function that is not loaded.
-// vanilla: ScheduleCommand.ERROR_SAME_TICK, FunctionArgument.ERROR_UNKNOWN_FUNCTION
 func TestScheduleRefusals(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := scheduleWorld(t)
@@ -228,10 +196,6 @@ func TestScheduleRefusals(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestScheduledEventsSurviveARestart saves a pending event, checks the file's
-// shape against the vanilla saved data, and runs it on the tick it was due
-// after the server comes back.
-// vanilla: TimerQueue.CODEC
 func TestScheduledEventsSurviveARestart(t *testing.T) {
 	t.Parallel()
 	srv, c, cfg := scheduleWorld(t)
@@ -274,8 +238,6 @@ func TestScheduledEventsSurviveARestart(t *testing.T) {
 
 	restarted := *cfg
 	srv2, c2, _ := startScheduleWorld(t, &restarted, false)
-	// 30 ticks from the schedule, 10 run: 20 remain, the join having run
-	// frozen.
 	age := srv2.WorldAge()
 	remaining := int(int64(t1) - age)
 	if remaining != 20 {
@@ -299,7 +261,6 @@ func TestScheduledEventsSurviveARestart(t *testing.T) {
 	c2.Disconnect()
 }
 
-// readScheduledEvents decodes the events list of a saved scheduled_events.dat.
 func readScheduledEvents(t *testing.T, path string) []nbt.Tag {
 	t.Helper()
 	raw, err := os.ReadFile(path)

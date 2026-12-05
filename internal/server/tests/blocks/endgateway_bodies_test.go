@@ -54,10 +54,8 @@ func TestEndGatewayCarriesEmptyVehicles(t *testing.T) {
 				return p.X == 20.5 && p.Y == 120 && p.Z == 20.5
 			})
 			if cooldown, _ := nbt.IntField(gatewayBodyTag(t, gatewayBody(t, srv, kind)), "PortalCooldown"); cooldown <= 0 || cooldown > 10 {
-				// vanilla: VehicleEntity.getDimensionChangingDelay
 				t.Fatalf("portal cooldown = %v, want 1..10", cooldown)
 			}
-			// A different gateway at the arrival must not bounce the body back.
 			srv.SetLoadedBlock(20, 120, 20, servertest.BlockState(t, "minecraft:end_gateway"))
 			srv.SetEndGatewayExit(20, 120, 20, 3, gatewayY, 3, true)
 			servertest.RunTicks(t, srv, 5)
@@ -72,7 +70,6 @@ func TestEndGatewayCarriesEmptyVehicles(t *testing.T) {
 func TestEndGatewayCarriesFirework(t *testing.T) {
 	t.Parallel()
 	srv, _ := gatewayBodyWorld(t)
-	// Its centre skips the cell in one tick; the swept box still touches it.
 	srv.SpawnFireworkAtAngle(2.5, gatewayY+0.5, 3.5, 2, 0, 0, 10000)
 	servertest.UntilTicks(t, srv, 100, "rocket at gateway exit", func() bool {
 		srv.WaitGatewayMoves() // the landing search runs off the tick
@@ -84,7 +81,6 @@ func TestEndGatewayCarriesFirework(t *testing.T) {
 		t.Fatalf("rocket motion = %v, want its original x velocity 2", motion)
 	}
 	if cooldown, _ := nbt.IntField(tag, "PortalCooldown"); cooldown <= 0 || cooldown > 2 {
-		// vanilla: Projectile.getDimensionChangingDelay
 		t.Fatalf("rocket portal cooldown = %d, want 1..2", cooldown)
 	}
 }
@@ -92,7 +88,6 @@ func TestEndGatewayCarriesFirework(t *testing.T) {
 func TestEndGatewayCarriesArmorStand(t *testing.T) {
 	t.Parallel()
 	srv, _ := gatewayBodyWorld(t)
-	// Only its head overlaps the gateway.
 	srv.SetLoadedBlock(3, gatewayY-1, 3, 0)
 	srv.SpawnArmorStand(3.5, gatewayY-1, 3.5)
 	servertest.UntilTicks(t, srv, 100, "stand at gateway exit", func() bool {

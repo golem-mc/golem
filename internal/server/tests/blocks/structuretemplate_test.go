@@ -30,8 +30,6 @@ func tplBlock(state, x int32, tag nbt.Compound) nbt.Tag {
 	return b
 }
 
-// markerTemplate is a 4x1x1 template of stone, a DATA structure block, a
-// jigsaw and a test block, with an armor stand above the stone.
 func markerTemplate() nbt.Compound {
 	entry := func(name string) nbt.Tag { return nbt.Compound{"Name": nbt.String(name)} }
 	dataBlock := nbt.Compound{"Name": nbt.String("minecraft:structure_block"), "Properties": nbt.Compound{"mode": nbt.String("data")}}
@@ -89,10 +87,6 @@ func loadMarkers(t *testing.T, c *servertest.Client, x int32, ignoreEntities boo
 	servertest.AwaitCommandFeedback(t, c, "structure_block.load_success", "test:markers")
 }
 
-// TestAStructureBlockLoadPlacesTheTemplateEntities: a load block with
-// "ignore entities" off stands up the template's entities at their offset
-// from the placed origin, and one with it on places none.
-// vanilla: StructureTemplate.placeInWorld, StructureTemplate.placeEntities
 func TestAStructureBlockLoadPlacesTheTemplateEntities(t *testing.T) {
 	t.Parallel()
 	_, c := markerScene(t)
@@ -104,10 +98,6 @@ func TestAStructureBlockLoadPlacesTheTemplateEntities(t *testing.T) {
 	}
 }
 
-// TestALoadKeepsDataMarkerJigsawAndTestBlocks: a template's DATA structure
-// block, jigsaw and test block are placed as they are with their block
-// entity data; only world generation turns them into anything else.
-// vanilla: StructureTemplate.placeInWorld
 func TestALoadKeepsDataMarkerJigsawAndTestBlocks(t *testing.T) {
 	t.Parallel()
 	srv, c := markerScene(t)
@@ -126,8 +116,6 @@ func TestALoadKeepsDataMarkerJigsawAndTestBlocks(t *testing.T) {
 	}
 }
 
-// saveWithEntities saves the 3x3x3 box at (11,64,10) from a save block at
-// (10,64,10) as test:stands.
 func saveWithEntities(t *testing.T, c *servertest.Client, ignoreEntities bool) {
 	t.Helper()
 	c.ProgramStructureBlock(servertest.StructureBlockPacket{
@@ -138,11 +126,6 @@ func saveWithEntities(t *testing.T, c *servertest.Client, ignoreEntities bool) {
 	servertest.AwaitCommandFeedback(t, c, "structure_block.save_success", "test:stands")
 }
 
-// TestAStructureBlockSaveCapturesTheEntitiesInTheBox: a save block with
-// "ignore entities" off stores the box's entities (not the player standing
-// in it, nor an entity outside) relative to the box origin with its UUID, one
-// with it on stores none, and a load block places the saved entity again.
-// vanilla: StructureTemplate.fillEntityList
 func TestAStructureBlockSaveCapturesTheEntitiesInTheBox(t *testing.T) {
 	t.Parallel()
 	_, c, dir := structureScene(t)

@@ -10,14 +10,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: BrewingRecipe.MAP_CODEC, BrewingStandBlockEntity.doBrew
 func TestAPackAddsAndOverridesBrewingRecipes(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
 	pack := filepath.Join(cfg.LevelName, "datapacks", "p")
-	// Water and sugar already make mundane in vanilla. Replace that competing
-	// mix so pk:brewing/sugar_water can be the first matching recipe.
 	for file, body := range map[string]string{
 		"data/minecraft/recipe/brewing/potion_water_sugar.json": `{"type":"minecraft:brewing",
 			"input":{"item":"minecraft:brick"},"reagent":{"item":"minecraft:stick"},
@@ -77,8 +74,6 @@ func TestAPackAddsAndOverridesBrewingRecipes(t *testing.T) {
 			t.Errorf("stand %d holds %+v, want %s and spent sugar", stand.x, got, stand.potion)
 		}
 	}
-	// Shift-click the replacement mix's new input and reagent through the
-	// menu: both property sets must include the loaded recipe's items.
 	if !srv.SetInventoryAt(4, 64, 0, 0, protocol.ItemStack{}) {
 		t.Fatal("could not empty the first stand")
 	}

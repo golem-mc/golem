@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// plateEntityCases are the three sensitivities a pressing body meets: a
-// wooden plate counts every entity, a stone plate the living only, and a
-// light weighted plate one entity in its fifteen.
 var plateEntityCases = []struct {
 	plate string
 	prop  string
@@ -20,17 +17,12 @@ var plateEntityCases = []struct {
 	{"minecraft:light_weighted_pressure_plate", "power", "1"},
 }
 
-// TestPrimedTNTPressesPlates stands a primed TNT on each plate: vanilla's
-// PressurePlateBlock counts every entity, the stone plate living only.
-// vanilla: PressurePlateBlock.getSignalStrength, WeightedPressurePlateBlock.getSignalStrength
 func TestPrimedTNTPressesPlates(t *testing.T) {
 	t.Parallel()
 	for _, tc := range plateEntityCases {
 		t.Run(tc.plate, func(t *testing.T) {
 			t.Parallel()
 			srv, _ := plateServer(t, tc.plate)
-			// A long fuse, so the press is watched for as long as it takes
-			// and the blast never races the check.
 			if srv.SpawnTNT(plateX+0.5, plateY, plateZ+0.5, 600) == 0 {
 				t.Fatal("SpawnTNT came to nothing")
 			}
@@ -39,8 +31,6 @@ func TestPrimedTNTPressesPlates(t *testing.T) {
 	}
 }
 
-// TestBoatPressesPlates floats a boat on each plate. The boat rests on the
-// plate and counts like any other body.
 func TestBoatPressesPlates(t *testing.T) {
 	t.Parallel()
 	for _, tc := range plateEntityCases {
@@ -55,9 +45,6 @@ func TestBoatPressesPlates(t *testing.T) {
 	}
 }
 
-// TestArmorStandPressesEveryPlate summons an armour stand on each plate: a
-// living body for every plate kind unless it is a marker.
-// vanilla: ArmorStand.isIgnoringBlockTriggers
 func TestArmorStandPressesEveryPlate(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -82,9 +69,6 @@ func TestArmorStandPressesEveryPlate(t *testing.T) {
 	}
 }
 
-// TestBatDoesNotPressPlates hangs a bat on each plate; vanilla's bat ignores
-// block triggers.
-// vanilla: Bat.isIgnoringBlockTriggers
 func TestBatDoesNotPressPlates(t *testing.T) {
 	t.Parallel()
 	for _, plate := range []string{"minecraft:oak_pressure_plate", "minecraft:stone_pressure_plate"} {

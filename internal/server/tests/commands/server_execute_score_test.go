@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// scoreTestPasses runs an execute score test as a whole command and answers
-// whether the chain's end reported a pass or the conditional failure.
 func scoreTestPasses(t *testing.T, c *servertest.Client, command string) bool {
 	t.Helper()
 	c.ChatCommand(command)
@@ -24,9 +22,6 @@ func scoreTestPasses(t *testing.T, c *servertest.Client, command string) bool {
 	return false
 }
 
-// TestExecuteScoreConditionalReadsTheScoreboard checks the score test against
-// real scores: the comparisons, the matches range, a holder without a score,
-// the unless form and the refusals for a missing objective.
 func TestExecuteScoreConditionalReadsTheScoreboard(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.StartExecuteWorld(t, "Testificate")
@@ -59,7 +54,6 @@ func TestExecuteScoreConditionalReadsTheScoreboard(t *testing.T) {
 		{"execute if score Alice points matches ..4", false},
 		{"execute if score Bob points matches 9..", false},
 		{"execute if score Bob points matches 8..", true},
-		// A holder with no score fails the test, without an error.
 		{"execute if score Nobody points matches 0..", false},
 		{"execute if score Alice points = Nobody points", false},
 		{"execute if score Nobody points = Alice points", false},
@@ -73,7 +67,6 @@ func TestExecuteScoreConditionalReadsTheScoreboard(t *testing.T) {
 		}
 	}
 
-	// The source objective refuses even when the target has no score.
 	c.ChatCommand("execute if score Nobody points = Alice missing")
 	if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got, servertest.CommandErrorMessageForTest("arguments.objective.notFound", "missing")) {
 		t.Errorf("the missing source objective answered % X, want the unknown objective", got)

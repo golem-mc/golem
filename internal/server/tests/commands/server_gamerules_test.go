@@ -11,8 +11,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// readGameRuleValues decodes a Game Rule Values packet into a name to value
-// map and reports the entry count it claimed.
 func readGameRuleValues(t *testing.T, data []byte) (int32, map[string]string) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -30,9 +28,6 @@ func readGameRuleValues(t *testing.T, data []byte) (int32, map[string]string) {
 	return count, values
 }
 
-// TestGameRuleValuesAsOperator has an operator ask for the game rule values,
-// the request the Edit Game Rules screen sends when it opens: every offered
-// rule comes back under its identifier with its current value as text.
 func TestGameRuleValuesAsOperator(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -111,9 +106,6 @@ func TestNonOperatorPacketsAreIgnored(t *testing.T) {
 	}
 }
 
-// TestSetGameRuleAsOperator has an operator send the Set Game Rule packet:
-// the rule is changed and the change carries the same broadcast /gamerule
-// sends, the Game Event an immediate_respawn set owes the players.
 func TestSetGameRuleAsOperator(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -136,8 +128,6 @@ func TestSetGameRuleAsOperator(t *testing.T) {
 		t.Error("immediate_respawn is off after an operator set it true")
 	}
 
-	// An integer rule is set through the same path, the value clamped by the
-	// world rather than the screen.
 	c.SendSetGameRule([2]string{"minecraft:random_tick_speed", "5"})
 	c.Settle()
 	if got := srv.GameRuleValue("random_tick_speed"); got != 5 {
@@ -145,9 +135,6 @@ func TestSetGameRuleAsOperator(t *testing.T) {
 	}
 }
 
-// expectGameruleSetChat reads packets until the commands.gamerule.set system
-// chat arrives, skipping the Update Time broadcasts a rule change can carry,
-// and checks the rule and value it names.
 func expectGameruleSetChat(t *testing.T, c *servertest.Client, rule, value string) {
 	t.Helper()
 	for gotID, data := range c.Stream() {
@@ -170,9 +157,6 @@ func expectGameruleSetChat(t *testing.T, c *servertest.Client, rule, value strin
 	t.Fatal("gamerule set chat did not arrive")
 }
 
-// TestSetGameRuleSendsOperatorChat has an operator set a boolean rule from the
-// packet: the sender is answered the same commands.gamerule.set system chat
-// /gamerule sends.
 func TestSetGameRuleSendsOperatorChat(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -187,9 +171,6 @@ func TestSetGameRuleSendsOperatorChat(t *testing.T) {
 	}
 }
 
-// TestSetGameRuleOutOfRangeIntIsRefused sets an integer rule below its floor
-// from the packet: the value is refused and the rule keeps its old value,
-// where the /gamerule tree would have refused the argument already.
 func TestSetGameRuleOutOfRangeIntIsRefused(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

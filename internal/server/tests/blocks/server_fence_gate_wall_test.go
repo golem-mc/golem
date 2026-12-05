@@ -14,9 +14,6 @@ func gateInWall(srv interface{ BlockAt(x, y, z int32) uint16 }, x, y, z int32) s
 	return props["in_wall"]
 }
 
-// TestFenceGatePlacedBetweenWallsIsInWall places a gate between two walls
-// across its facing, and one with no wall on that axis.
-// vanilla: FenceGateBlock.getStateForPlacement
 func TestFenceGatePlacedBetweenWallsIsInWall(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -32,19 +29,14 @@ func TestFenceGatePlacedBetweenWallsIsInWall(t *testing.T) {
 	c.MoveToGround(5.5, 64, 2.5, true)
 	c.Settle()
 
-	// Facing south, the walls on the x axis lower the gate.
 	c.FacePlayer(5.5, 64, 2.5, 0, 0)
 	c.PlaceBlock(5, 63, 5, protocol.FaceTop)
 	servertest.WaitForTicks(t, srv, 60, func() bool { return gateInWall(srv, 5, 64, 5) == "true" })
 
-	// The wall in front of the gate is on its own axis: not in a wall.
 	c.PlaceBlock(5, 63, 7, protocol.FaceTop)
 	servertest.WaitForTicks(t, srv, 60, func() bool { return gateInWall(srv, 5, 64, 7) == "false" })
 }
 
-// TestFenceGateFollowsWallBeside builds a wall next to a standing gate and
-// breaks it again, by command and by hand.
-// vanilla: FenceGateBlock.updateShape
 func TestFenceGateFollowsWallBeside(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
@@ -58,7 +50,6 @@ func TestFenceGateFollowsWallBeside(t *testing.T) {
 	c.ChatCommand("setblock 6 64 5 cobblestone_wall")
 	servertest.WaitForTicks(t, srv, 60, func() bool { return gateInWall(srv, 5, 64, 5) == "true" })
 
-	// A wall on the far side keeps it lowered after the first goes.
 	c.ChatCommand("setblock 4 64 5 cobblestone_wall")
 	c.ChatCommand("setblock 6 64 5 air")
 	servertest.WaitForBlock(t, srv, 6, 64, 5, func(s uint16) bool { return s == 0 })
@@ -72,7 +63,6 @@ func TestFenceGateFollowsWallBeside(t *testing.T) {
 	c.BreakBlock(4, 64, 5)
 	servertest.WaitForTicks(t, srv, 60, func() bool { return gateInWall(srv, 5, 64, 5) == "false" })
 
-	// A wall north of a south-facing gate is on its own axis.
 	c.ChatCommand("setblock 5 64 4 cobblestone_wall")
 	servertest.WaitForBlock(t, srv, 5, 64, 4, func(s uint16) bool { return s != 0 })
 	servertest.RunTicks(t, srv, 4)

@@ -13,17 +13,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// brushScene is a survival player holding a brush and looking straight down
-// at a suspicious block of the given kind laid under their feet, with the
-// given block entity tag.
 func brushScene(t *testing.T, block string, tag nbt.Compound) (*server.Server, *servertest.Client, [3]int32) {
 	t.Helper()
 	srv, _, c, cell := brushSceneWith(t, servertest.SurvivalTestConfig(), block, tag)
 	return srv, c, cell
 }
 
-// brushSceneWith is brushScene under the given config and setups, also
-// returning the function that connects further clients.
 func brushSceneWith(t *testing.T, cfg *config.Config, block string, tag nbt.Compound, setups ...func(*server.Server)) (*server.Server, func() *servertest.Client, *servertest.Client, [3]int32) {
 	t.Helper()
 	srv, connect := servertest.Start(t, cfg, setups...)
@@ -80,10 +75,6 @@ func dustedAt(t *testing.T, srv *server.Server, cell [3]int32) string {
 
 var archaeologyTag = nbt.Compound{"LootTable": nbt.String("minecraft:archaeology/desert_pyramid")}
 
-// TestBrushingSuspiciousSandAdvancesTheDustedStages: strokes land on the
-// fifth tick and every tenth after, dusted follows the count, and the tenth
-// stroke turns the block to sand.
-// vanilla: BrushItem.onUseTick, BrushableBlockEntity.brush
 func TestBrushingSuspiciousSandAdvancesTheDustedStages(t *testing.T) {
 	t.Parallel()
 	srv, c, cell := brushScene(t, "minecraft:suspicious_sand", archaeologyTag)
@@ -115,10 +106,6 @@ func TestBrushingSuspiciousSandAdvancesTheDustedStages(t *testing.T) {
 	}
 }
 
-// TestFinishingABrushableBlockDropsItsLootAndWearsTheBrush: the roll is
-// dropped with no pickup delay, and only the finishing stroke
-// wears the brush.
-// vanilla: BrushableBlockEntity.brushingCompleted, BrushItem.onUseTick
 func TestFinishingABrushableBlockDropsItsLootAndWearsTheBrush(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.SurvivalTestConfig()
@@ -133,8 +120,6 @@ func TestFinishingABrushableBlockDropsItsLootAndWearsTheBrush(t *testing.T) {
 		t.Fatalf("items on the ground before the last stroke = %d, want 0", n)
 	}
 	servertest.RunTicks(t, srv, 1)
-	// The item starts half its height above the middle of the cell the
-	// brushed (top) face looks into. vanilla: BrushableBlockEntity.dropContent
 	spawned := false
 	c.SettleAndCollect(func(id int32, data []byte) {
 		if id != protocol.IDPlaySpawnEntity {
@@ -159,8 +144,6 @@ func TestFinishingABrushableBlockDropsItsLootAndWearsTheBrush(t *testing.T) {
 	if got := srv.InventorySlot("Brusher", player.HotbarSlot).Damage; got != 1 {
 		t.Errorf("brush wear = %d, want 1", got)
 	}
-	// The player's touch follows the finishing stroke, even though the
-	// newborn item's own tick is deferred. vanilla: LivingEntity.tick, Player.aiStep
 	if n := len(srv.ItemsInDimension("minecraft:overworld")); n != 0 {
 		t.Fatalf("items left on the ground = %d, want 0: the drop is picked up at once", n)
 	}
@@ -183,8 +166,6 @@ func TestFinishingABrushableBlockDropsItsLootAndWearsTheBrush(t *testing.T) {
 	}
 }
 
-// fillInventory leaves the player no room to pick anything up, so a drop
-// stays where it was laid.
 func fillInventory(t *testing.T, srv *server.Server) {
 	t.Helper()
 	dirt := servertest.ItemStack(t, "minecraft:dirt", 64)
@@ -195,8 +176,6 @@ func fillInventory(t *testing.T, srv *server.Server) {
 	}
 }
 
-// brushSoundsHeard runs ticks of a hold over the block and returns the
-// sounds a second player standing by hears.
 func brushSoundsHeard(t *testing.T, block string, tag nbt.Compound, ticks int) []string {
 	t.Helper()
 	srv, connect, c, cell := brushSceneWith(t, servertest.SurvivalTestConfig(), block, tag)
@@ -218,9 +197,6 @@ func brushSoundsHeard(t *testing.T, block string, tag nbt.Compound, ticks int) [
 	return names
 }
 
-// TestBrushStrokeSoundsFollowTheBlock: a stroke sounds as the block it
-// lands on, generic over one that is not brushable, and not to the brusher.
-// vanilla: BrushItem.onUseTick
 func TestBrushStrokeSoundsFollowTheBlock(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

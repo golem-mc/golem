@@ -12,10 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The tests here put the target selectors through the commands that act on
-// what they name: a cow standing in the world is what no selector had to
-// find before, and what /kill and /tp have to reach now.
-
 func TestKillSelector(t *testing.T) {
 	t.Parallel()
 	type mob struct {
@@ -119,11 +115,6 @@ func TestExecuteEntitySelectorAcrossChunkBorder(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestTeleportSelectorMovesTheNearestCow checks the limit and sort options
-// on a command that moves what it names: of two cows at different
-// distances, the nearest one is the one /tp carries, to where the runner
-// stands, and the feedback names the cow by the display name the vanilla
-// server shows for one.
 func TestTeleportSelectorMovesTheNearestCow(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -365,12 +356,6 @@ func TestExecuteAsArmorStandByUUID(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestTheRandomPlayerSelectorPicksByTheSeededShuffle checks @r: the pick
-// goes through the source's Random, which is the level dice the server's
-// root seed seeded, so the one seed picks the one player. Four players
-// stand in the world and the runner kills @r; the feedback names the one
-// the shuffle landed on, which the same seed lands the same every run, and
-// which is nobody the unshuffled first candidate would have been.
 func TestTheRandomPlayerSelectorPicksByTheSeededShuffle(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -389,9 +374,6 @@ func TestTheRandomPlayerSelectorPicksByTheSeededShuffle(t *testing.T) {
 	charlie := connect()
 	charlie.JoinAs("Charlie")
 
-	// The joins' announcements reach the runner late, with no order the
-	// reads could lean on; the feedback read steps over whatever of them
-	// is still in flight.
 	ruler.ChatCommand("kill @r")
 	servertest.AwaitCommandFeedbackText(t, ruler, "commands.kill.success.single",
 		servertest.PlayerDisplayComponent("Charlie"))
@@ -401,11 +383,6 @@ func TestTheRandomPlayerSelectorPicksByTheSeededShuffle(t *testing.T) {
 	}
 }
 
-// TestSelectorSuggestsTheRegistrysTypes checks the type option's values:
-// inside the brackets the client is offered the entity types the registry
-// holds and the tags it groups them by, replacing from after the = they are
-// typed behind, and a value that is chosen hands the word back with the
-// comma or bracket that may follow it.
 func TestSelectorSuggestsTheRegistrysTypes(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -487,11 +464,6 @@ func TestSelectorNBTAndPredicateFilters(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestSelectorNBTParseErrors checks the refusals the two new options make,
-// with the key and the cursor each answer carries: the nbt rows were read off
-// a vanilla server over the wire, answer for answer, and the predicate
-// rows follow the identifier and valueless conventions the other options
-// already read.
 func TestSelectorNBTParseErrors(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -520,8 +492,6 @@ func TestSelectorNBTParseErrors(t *testing.T) {
 			strings.Index("kill @e[predicate]", "predicate")},
 		{"a predicate id that parses nowhere", "kill @e[predicate=a:b:c]", "argument.id.invalid", nil,
 			strings.Index("kill @e[predicate=a:b:c]", "a:b:c")},
-		// An uppercase letter is no identifier character, so the id reads
-		// empty and the option list refuses the character it left behind.
 		{"a predicate whose id reads empty", "kill @e[predicate=Foo]", "argument.entity.options.unterminated", nil,
 			strings.Index("kill @e[predicate=Foo]", "Foo")},
 	} {
@@ -534,8 +504,6 @@ func TestSelectorNBTParseErrors(t *testing.T) {
 	c.Disconnect()
 }
 
-// mustUUID reads the UUID a mob's identity travels as, which the display
-// component of the tests hangs its hover on.
 func mustUUID(t *testing.T, text string) uuid.UUID {
 	t.Helper()
 	id, err := uuid.Parse(text)
@@ -576,9 +544,6 @@ func TestSelectorRotationRanges(t *testing.T) {
 	}
 }
 
-// TestTagSelectorCountsTheTaggedBodies checks the tag option across a
-// player, a fixture, a mob and an untagged item: a named tag, its inversion,
-// the bare tag= that asks for no tags, its inversion and two options at once.
 func TestTagSelectorCountsTheTaggedBodies(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
@@ -591,7 +556,6 @@ func TestTagSelectorCountsTheTaggedBodies(t *testing.T) {
 	c.ChatCommand("scoreboard objectives add x dummy")
 	c.ChatCommand(`summon marker ~ ~ ~ {Tags:["a"]}`)
 	c.ChatCommand(`summon cow ~-2 ~ ~ {Tags:["a","b"]}`)
-	// Five blocks off and never picked up, so it stays the untagged body.
 	c.ChatCommand(`summon item ~5 ~ ~ {Item:{id:"minecraft:stone",count:1},PickupDelay:32767s}`)
 	c.ChatCommand("tag @s add a")
 	cases := []struct {

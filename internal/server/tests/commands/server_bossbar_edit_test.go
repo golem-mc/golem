@@ -8,8 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// bossBarDisplay is how feedback calls a bar with this name, id and colour.
-// vanilla: CustomBossEvent.getDisplayName
 func bossBarDisplay(name, id, color string) protocol.Text {
 	return protocol.Text{
 		Text: "[", Extra: []protocol.Text{{Text: name}, {Text: "]"}},
@@ -17,7 +15,6 @@ func bossBarDisplay(name, id, color string) protocol.Text {
 	}
 }
 
-// expectBossBarName reads the Boss Event that renames a bar.
 func expectBossBarName(t *testing.T, c *servertest.Client, bar uuid.UUID, name string) {
 	t.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlayBossEvent))
@@ -36,7 +33,6 @@ func expectBossBarName(t *testing.T, c *servertest.Client, bar uuid.UUID, name s
 	}
 }
 
-// expectBossBarStyle reads the Boss Event that restyles a bar.
 func expectBossBarStyle(t *testing.T, c *servertest.Client, bar uuid.UUID, color, overlay int32) {
 	t.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlayBossEvent))
@@ -57,8 +53,6 @@ func expectBossBarStyle(t *testing.T, c *servertest.Client, bar uuid.UUID, color
 	}
 }
 
-// bossbarWithBob makes test:bar and puts Bob on it, answering the bar's wire
-// identity.
 func bossbarWithBob(t *testing.T, alice, bob *servertest.Client) uuid.UUID {
 	t.Helper()
 	alice.ChatCommand(`bossbar add test:bar "The Test Bar"`)
@@ -69,9 +63,6 @@ func bossbarWithBob(t *testing.T, alice, bob *servertest.Client) uuid.UUID {
 	return expectBossBarAdd(t, bob, "The Test Bar", 0)
 }
 
-// TestBossbarRemove checks that removing a bar takes it off the players
-// who see it, that it is gone afterwards, and that a hidden bar sends nothing.
-// vanilla: BossBarCommands.removeBar
 func TestBossbarRemove(t *testing.T) {
 	t.Parallel()
 	srv, alice, bob := bossbarTwoPlayers(t)
@@ -86,7 +77,6 @@ func TestBossbarRemove(t *testing.T) {
 	alice.ChatCommand("bossbar get test:bar value")
 	alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.unknown", "test:bar"))
 
-	// A hidden bar is not on anyone's screen, so there is nothing to remove.
 	bar = bossbarWithBob(t, alice, bob)
 	alice.ChatCommand("bossbar set test:bar visible false")
 	alice.ExpectCommandFeedbackText("commands.bossbar.set.visible.success.hidden", testBarDisplay)
@@ -99,8 +89,6 @@ func TestBossbarRemove(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestBossbarList checks the list of bars, whose feedback is not echoed.
-// vanilla: BossBarCommands.listBars
 func TestBossbarList(t *testing.T) {
 	t.Parallel()
 	_, alice, bob := bossbarTwoPlayers(t)
@@ -128,8 +116,6 @@ func TestBossbarList(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestBossbarGet checks each of the four reads.
-// vanilla: BossBarCommands.getValue, getMax, getVisible, getPlayers
 func TestBossbarGet(t *testing.T) {
 	t.Parallel()
 	_, alice, bob := bossbarTwoPlayers(t)
@@ -167,9 +153,6 @@ func TestBossbarGet(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestBossbarSetNameColorStyleMax checks the four setters: each tells the
-// players who see the bar, and a repeat is refused with its own message.
-// vanilla: BossBarCommands.setName, setColor, setStyle, setMax
 func TestBossbarSetNameColorStyleMax(t *testing.T) {
 	t.Parallel()
 	srv, alice, bob := bossbarTwoPlayers(t)
@@ -205,7 +188,6 @@ func TestBossbarSetNameColorStyleMax(t *testing.T) {
 	alice.ChatCommand("bossbar set test:bar max 200")
 	alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.set.max.unchanged"))
 
-	// The maximum starts at 1, as the argument says.
 	input := "bossbar set test:bar max 0"
 	alice.ChatCommand(input)
 	alice.ExpectCommandError(
@@ -213,7 +195,6 @@ func TestBossbarSetNameColorStyleMax(t *testing.T) {
 		servertest.CommandErrorContextForTest(input, len(input)-1),
 	)
 
-	// A hidden bar is restyled without telling anyone.
 	alice.ChatCommand("bossbar set test:bar visible false")
 	alice.ExpectCommandFeedbackText("commands.bossbar.set.visible.success.hidden", bossBarDisplay("Renamed", "test:bar", "dark_red"))
 	expectBossBarRemove(t, bob, bar)

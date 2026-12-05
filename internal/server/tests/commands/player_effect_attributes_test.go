@@ -7,13 +7,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: MobEffect.addAttributeModifiers, AttributeInstance.pack
 func TestPlayerEffectModifiersAreListedInAttributes(t *testing.T) {
 	t.Parallel()
 	_, c, _ := servertest.JoinAs(t, servertest.SurvivalTestConfig(), "DJ", servertest.OpsListing(t, "DJ"))
 	c.Settle()
 
-	// query reads the movement_speed attribute path, failing on any other feedback.
 	query := func(path string) string {
 		t.Helper()
 		c.ChatCommand(`data get entity @s attributes[{id:"minecraft:movement_speed"}]` + path)
@@ -43,8 +41,6 @@ func TestPlayerEffectModifiersAreListedInAttributes(t *testing.T) {
 		t.Fatalf("movement_speed after effect clear = %s, want no modifiers field", got)
 	}
 
-	// A reapplied effect goes last, after the others.
-	// vanilla: LivingEntity.onEffectUpdated
 	for _, cmd := range []string{"effect give @s speed infinite", "effect give @s slowness infinite", "effect give @s speed infinite 1"} {
 		c.ChatCommand(cmd)
 		c.Settle()

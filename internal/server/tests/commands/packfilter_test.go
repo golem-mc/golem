@@ -11,17 +11,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// filterMeta writes pack "b"'s pack.mcmeta with a filter section.
 func filterMeta(t *testing.T, level, block string) {
 	t.Helper()
 	writeFile(t, filepath.Join(level, "datapacks", "b", "pack.mcmeta"),
 		`{"pack":{"description":"pack b"},"filter":{"block":`+block+`}}`)
 }
 
-// TestPackFilterHidesBuiltInRecipes checks that a pack whose filter blocks
-// every minecraft recipe leaves no vanilla recipe to give or craft, while its
-// own and a lower pack's recipes of other namespaces stay.
-// vanilla: MultiPackResourceManager, ResourceFilterSection
 func TestPackFilterHidesBuiltInRecipes(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := packWorld(t)
@@ -42,25 +37,19 @@ func TestPackFilterHidesBuiltInRecipes(t *testing.T) {
 	if got := runRecipe(w.Client, "recipe give Testificate minecraft:stick"); len(got.adds) != 0 {
 		t.Errorf("/recipe give sent %d adds for a hidden vanilla recipe", len(got.adds))
 	}
-	// Only the pack's own recipe is left to give.
 	if got := runRecipe(w.Client, "recipe give Testificate *"); len(got.adds) > 1 || !got.said("commands.recipe.give.success.single") {
 		t.Errorf("/recipe give * sent %d adds (single said: %v) although only the pack's recipe is left",
 			len(got.adds), got.said("commands.recipe.give.success.single"))
 	}
-	// A dyeing recipe is matched from the grid, not listed, and is hidden too.
 	if got := gridResult(t, w, placement{39, 1}, placement{40, 2}); !got.Empty() {
 		t.Errorf("a bundle and a dye craft %+v although a pack's filter hides the dyeing recipes", got)
 	}
 }
 
-// TestPackFilterHidesLowerPacksOnly checks that a filter hides the files of
-// the packs below it and not its own of the same path.
-// vanilla: FallbackResourceManager.getResource
 func TestPackFilterHidesLowerPacksOnly(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
 	cfg := packWorld(t)
 	filterMeta(t, cfg.LevelName, `[{"namespace":"pk","path":"recipe/c.*"}]`)
-	// Pack "a" is below pack "b": its recipe is hidden, "b"'s is not.
 	recipeFile(t, cfg.LevelName, "pk:clay_coal", shapedClayCoal)
 	writeFile(t, filepath.Join(cfg.LevelName, "datapacks", "b", "data", "pk", "recipe", "clay_planks.json"), clayToPlanks)
 	srv, w := servertest.OpenWindowedOps(t, cfg)
@@ -73,9 +62,6 @@ func TestPackFilterHidesLowerPacksOnly(t *testing.T) {
 	}
 }
 
-// TestPackFilterHidesBuiltInLoot checks that a hidden loot table is absent:
-// its block drops nothing while another block still does.
-// vanilla: MultiPackResourceManager, ReloadableServerRegistries
 func TestPackFilterHidesBuiltInLoot(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
 	cfg := servertest.SurvivalTestConfig()
@@ -87,13 +73,11 @@ func TestPackFilterHidesBuiltInLoot(t *testing.T) {
 	defer w.Disconnect()
 	c.MoveToGround(0.5, 64, 0.5, true)
 	c.Settle()
-	// An efficiency V shovel breaks both blocks on the click.
 	c.ChatCommand(`item replace entity @s hotbar.0 with minecraft:netherite_shovel[minecraft:enchantments={"minecraft:efficiency":5}]`)
 	c.Settle()
 	servertest.Setblock(t, c, 2, 64, 0, "minecraft:dirt")
 	servertest.Setblock(t, c, 0, 64, 2, "minecraft:sand")
 	c.BreakBlock(2, 64, 0)
-	// A second dig in the same tick is ignored.
 	servertest.RunTicks(t, srv, 5)
 	c.BreakBlock(0, 64, 2)
 	servertest.UntilTicks(t, srv, 40, "the sand's drop", func() bool {
@@ -111,9 +95,6 @@ func TestPackFilterHidesBuiltInLoot(t *testing.T) {
 	}
 }
 
-// TestPackFilterEmptiesABuiltInTag checks that a hidden built-in tag file
-// leaves the tag empty while the other tags stay.
-// vanilla: TagLoader.load
 func TestPackFilterEmptiesABuiltInTag(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	cfg := packWorld(t)

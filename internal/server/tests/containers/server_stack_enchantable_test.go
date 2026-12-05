@@ -16,9 +16,6 @@ func componentTag(key string, value nbt.Tag) nbt.Tag {
 	return c
 }
 
-// TestAStacksOwnEnchantableDrivesTheTable: a stick given enchantable=10 gets
-// three priced offers on the table, a sword whose enchantable is removed none.
-// vanilla: ItemStack.isEnchantable, EnchantmentHelper.getEnchantmentCost
 func TestAStacksOwnEnchantableDrivesTheTable(t *testing.T) {
 	t.Parallel()
 	srv, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
@@ -44,7 +41,6 @@ func TestAStacksOwnEnchantableDrivesTheTable(t *testing.T) {
 		}
 	}
 
-	// Take the stick back and lay down a sword that lost its enchantable.
 	w.Click(enchItemSlot, 0, protocol.ClickModePickup)
 	w.ExpectClickResult(map[int16]protocol.ItemStack{enchItemSlot: {}}, stick)
 	w.Click(enchHotbar0, 0, protocol.ClickModePickup)

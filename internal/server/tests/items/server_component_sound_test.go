@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: SoundEvent.DIRECT_STREAM_CODEC, LivingEntity.onEquipItem,
-// Consumable.emitParticlesAndSounds, PlaySoundConsumeEffect.apply
 func TestComponentSoundHoldersReachPlayback(t *testing.T) {
 	t.Parallel()
 	for _, action := range []string{"consume", "consume effect", "equip"} {

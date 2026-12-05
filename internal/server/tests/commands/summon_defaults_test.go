@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: SummonCommand.createEntity loads the empty tag before finalizeSpawn.
 func TestBareSummonLoadsMobDefaults(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -45,7 +44,6 @@ func TestBareSummonLoadsMobDefaults(t *testing.T) {
 		})
 	}
 	t.Run("finalization", func(t *testing.T) {
-		// Pillager.finalizeSpawn equips a crossbow after the tag loads.
 		out := srv.RunRconLine("data get entity @e[type=pillager,limit=1] equipment.mainhand.id")
 		if len(out) != 1 || out[0].Translate != "commands.data.entity.query" || len(out[0].With) != 2 || out[0].With[1].Plain() != `"minecraft:crossbow"` {
 			t.Fatalf("bare pillager's crossbow: %+v", out)
@@ -61,7 +59,6 @@ func TestBareSummonLoadsMobDefaults(t *testing.T) {
 	})
 }
 
-// vanilla: Entity.saveWithoutId and each kind's addAdditionalSaveData.
 func TestSummonedEntitySaveDefaults(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -93,7 +90,6 @@ func TestSummonedEntitySaveDefaults(t *testing.T) {
 		c.ChatCommand("summon " + tc.kind + " 4.5 70 4.5 " + tag)
 		servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
 	}
-	// vanilla: Vex.tick sets NoGravity after its first superclass tick.
 	servertest.RunTicks(t, srv, 1)
 	check := func(t *testing.T, client *servertest.Client) {
 		t.Helper()

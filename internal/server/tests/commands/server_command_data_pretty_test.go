@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestDataGetHighlightsTheTagLikeVanilla checks /data get sends the tag as
-// syntax-highlighted pieces.
-// vanilla: TextComponentTagVisitor.RichStyling
 func TestDataGetHighlightsTheTagLikeVanilla(t *testing.T) {
 	t.Parallel()
 	c := dataWorld(t, "Alice")

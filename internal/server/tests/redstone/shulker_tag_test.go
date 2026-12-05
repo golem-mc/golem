@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Blocks.GLASS, ShulkerBoxBlock.getShape, BlockBehaviour.isRedstoneConductor
 func TestShulkerBoxTagDoesNotChangeRedstoneConduction(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil); registry.ApplyPackRegistries(nil) })
 	cfg := servertest.BlockTestConfig()

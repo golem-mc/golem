@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestAChorusFruitTeleportSendsItsParticleEvent: eating the fruit sends
-// level event 2017 at the cell the eater left, whose data packs the clamped
-// offset to the cell the eater reached.
-// vanilla: TeleportRandomlyConsumeEffect.apply
 func TestAChorusFruitTeleportSendsItsParticleEvent(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

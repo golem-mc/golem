@@ -12,13 +12,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// TestJfrStartStop checks /jfr records a trace under debug/ and refuses a
-// second start and a stop with nothing running. Not parallel: a process has
-// one trace.
-// vanilla: JfrCommand
 func TestJfrStartStop(t *testing.T) {
 	dir := t.TempDir()
-	// A relative config path, as a launched server has: the server dir is ".".
 	t.Chdir(dir)
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Alice", servertest.OpsListing(t, "Alice"),
 		func(s *server.Server) { s.SetConfigFile("server.properties") })
@@ -51,7 +46,6 @@ func TestJfrStartStop(t *testing.T) {
 	c.ExpectComponentError("commands.jfr.dump.failed", protocol.Text{Text: "Not currently profiling"})
 }
 
-// TestJfrNeedsOwner checks a level 2 operator is not offered /jfr.
 func TestJfrNeedsOwner(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()

@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: RideCommand.mount, Entity.startRiding, Warden.canRide, EntityTypes
 func TestRideWardenAndNoSaveVehicles(t *testing.T) {
 	t.Parallel()
 	const operator = "Rider"
@@ -20,7 +19,6 @@ func TestRideWardenAndNoSaveVehicles(t *testing.T) {
 		servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
 	}
 
-	// /ride forces a warden onto a pig, boat, minecart and fixture.
 	summon(`summon warden 2.5 64 2.5 {NoAI:1b,Tags:["warden"]}`)
 	for _, vehicle := range []struct {
 		kind, data string
@@ -38,7 +36,6 @@ func TestRideWardenAndNoSaveVehicles(t *testing.T) {
 		servertest.AwaitSystemChatSaying(t, c, "commands.ride.dismount.success")
 	}
 
-	// vanilla: SummonCommand.createEntity, EntityType.loadEntityRecursive
 	summon(`summon leash_knot 10.5 64 2.5 {Tags:["leash_knot"],Passengers:[{id:"text_display",Tags:["knot_fixture"]},{id:"pig",NoAI:1b,Tags:["knot_mob"]}]}`)
 	c.ChatCommand("execute if entity @e[type=leash_knot,tag=leash_knot]")
 	servertest.AwaitCommandFeedbackText(t, c, "commands.execute.conditional.pass_count", servertest.NumberText(1))
@@ -47,7 +44,6 @@ func TestRideWardenAndNoSaveVehicles(t *testing.T) {
 		servertest.AwaitCommandFeedback(t, c, "commands.execute.conditional.pass")
 	}
 
-	// Vehicles with noSave() cannot be ridden by a fixture or a mob.
 	summon(`summon marker 10.5 64 2.5 {Tags:["marker"]}`)
 	summon(`summon lightning_bolt 10.5 64 2.5 {Tags:["lightning_bolt"]}`)
 	srv.SpawnBobberEntity(10.5, 64, 2.5)
@@ -62,7 +58,6 @@ func TestRideWardenAndNoSaveVehicles(t *testing.T) {
 	c.ChatCommand("execute as @e[tag=pig_p] on passengers if entity @s[tag=warden_p]")
 	servertest.AwaitCommandFeedbackText(t, c, "commands.execute.conditional.pass_count", servertest.NumberText(1))
 
-	// Natural boarding still checks whether the mob can ride.
 	summon(`summon oak_boat 2.5 64 10.5 {Tags:["push_boat"]}`)
 	summon(`summon warden 2.5 64 10.5 {NoAI:1b,Tags:["push_warden"]}`)
 	summon(`summon oak_boat 8.5 64 10.5 {Tags:["push_boat_pig"]}`)

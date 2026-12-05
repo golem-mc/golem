@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestDoublePlantShapeUpdateChecksSurvival checks the survival question a
-// tall grass half answers to a shape update: a lower half on stone breaks
-// when a side neighbour is written or its upper half is placed, and one on
-// dirt stays; a neighbour notification alone breaks nothing.
-// vanilla: DoublePlantBlock.updateShape, VegetationBlock.updateShape
 func TestDoublePlantShapeUpdateChecksSurvival(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))

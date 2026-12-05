@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// A stack's own dye component decides the colour a dye item paints; removing
-// it leaves the item unable to dye.
-// vanilla: DyeItem.interactLivingEntity, DataComponents.DYE
-
 func dyeStack(t *testing.T, item string, colour string) protocol.ItemStack {
 	t.Helper()
 	stack := servertest.ItemStack(t, item, 2)

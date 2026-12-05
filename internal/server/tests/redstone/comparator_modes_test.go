@@ -60,7 +60,6 @@ func TestComparatorClickDropsRepeaterAboveIt(t *testing.T) {
 	srv, c := servertest.AttachActor(t)
 	servertest.HoldTicks(t, srv)
 	servertest.LayComparatorScene(t, c, srv, 5, 64, 0)
-	// strict skips the neighbour update that would drop it at placement.
 	servertest.Setblock(t, c, 5, 65, 0, "minecraft:repeater[facing=west] strict")
 	servertest.ExpectBlockNamed(t, srv, 5, 65, 0, "minecraft:repeater", nil)
 	repeater := srv.BlockAt(5, 65, 0)

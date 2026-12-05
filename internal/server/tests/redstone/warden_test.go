@@ -63,7 +63,6 @@ func TestFourthShriekSummonsAnEmergingWarden(t *testing.T) {
 	if spawned.X < 1.5 || spawned.X > 11.5 || spawned.Z < -0.5 || spawned.Z > 9.5 {
 		t.Fatalf("warden outside shrieker's spawn range: %+v", spawned)
 	}
-	// An existing warden suppresses warning and shrieking, even after the player's cooldown.
 	c.BreakBlock(2, 64, 4)
 	c.Settle()
 	servertest.RunTicks(t, srv, 110)
@@ -73,7 +72,6 @@ func TestFourthShriekSummonsAnEmergingWarden(t *testing.T) {
 	if len(srv.Mobs()) != 1 {
 		t.Fatalf("mobs=%v, want one warden", srv.Mobs())
 	}
-	// The initial emergence has ended; darkness still pulses for a nearby survivor.
 	c.SendChangeGameMode(protocol.GameModeSurvival)
 	c.Settle()
 	_, counts, _ := servertest.CollectSoundsTicks(c, srv, 120)

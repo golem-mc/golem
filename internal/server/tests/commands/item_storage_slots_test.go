@@ -7,8 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: ContainerEntity.getChestVehicleSlot, AbstractChestedHorse.getSlot,
-// AbstractHorse.getSlot, AbstractVillager.getSlot
 func TestItemStorageSlots(t *testing.T) {
 	t.Parallel()
 	srv, _ := dialItem(t, "Testificate")

@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-// vanilla: BlockEntity.saveWithFullMetadata, TextComponentTagVisitor
 func TestCommandDataBlockEntityKeepsVanillaCodecForm(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -80,7 +79,6 @@ func TestCommandDataBlockEntityKeepsVanillaCodecForm(t *testing.T) {
 	expectShown(back, "after a restart", pendingSpawn)
 }
 
-// vanilla: MerchantOffers.CODEC, MerchantOffer.CODEC
 func TestCommandDataVillagerOffersKeepVanillaCodecForm(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()
@@ -104,7 +102,6 @@ func TestCommandDataVillagerOffersKeepVanillaCodecForm(t *testing.T) {
 	}
 }
 
-// plainQuery returns the SNBT shown in a data query's feedback.
 func plainQuery(t *testing.T, srv *server.Server, line, key string) string {
 	t.Helper()
 	replies := srv.RunLine(line)

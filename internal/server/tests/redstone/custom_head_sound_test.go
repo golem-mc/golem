@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: NoteBlock.triggerEvent, SoundEvent.DIRECT_STREAM_CODEC, ByteBufCodecs.holder
 func TestCustomHeadNotesUseInlineSoundHolders(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.BlockTestConfig()

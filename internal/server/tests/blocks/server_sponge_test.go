@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestASpongePlacedBesideWaterAbsorbsIt covers the sponge's breadth-first
-// soak: a source, a flow and a waterlogged slab within six cells go, kelp
-// breaks and drops, water past the range stays, and the sponge turns wet.
-// vanilla: SpongeBlock.tryAbsorbWater
 func TestASpongePlacedBesideWaterAbsorbsIt(t *testing.T) {
 	t.Parallel()
 
@@ -31,13 +27,10 @@ func TestASpongePlacedBesideWaterAbsorbsIt(t *testing.T) {
 	c.SetCreativeSlot(player.HotbarSlot, protocol.ItemStack{ItemID: spongeItem, Count: 1})
 	c.Settle()
 
-	// The sponge goes at (3,64,3); the water forms a chain away from it.
 	srv.SetBlock(4, 64, 3, water)
 	srv.SetBlock(5, 64, 3, flow)
 	srv.SetBlock(6, 64, 3, kelp)
 	srv.SetBlock(7, 64, 3, slab)
-	// The line goes on to depth 6 (x=9), which goes, and depth 7 (x=10),
-	// which stays.
 	srv.SetBlock(8, 64, 3, water)
 	srv.SetBlock(9, 64, 3, water)
 	srv.SetBlock(10, 64, 3, water)
@@ -64,7 +57,6 @@ func TestASpongePlacedBesideWaterAbsorbsIt(t *testing.T) {
 		t.Errorf("item entities %d -> %d, want the kelp dropped", items, got)
 	}
 
-	// A sponge with no water near stays dry.
 	c.PlaceBlock(1, 63, 3, protocol.FaceTop)
 	c.Settle()
 	if s := srv.BlockAt(1, 64, 3); s != sponge {
@@ -72,8 +64,6 @@ func TestASpongePlacedBesideWaterAbsorbsIt(t *testing.T) {
 	}
 }
 
-// TestASpongeSoaksWaterThatArrivesBesideIt covers neighborChanged.
-// vanilla: SpongeBlock.neighborChanged
 func TestASpongeSoaksWaterThatArrivesBesideIt(t *testing.T) {
 	t.Parallel()
 	wet := registry.MustState("minecraft:wet_sponge", nil)
@@ -89,8 +79,6 @@ func TestASpongeSoaksWaterThatArrivesBesideIt(t *testing.T) {
 	servertest.WaitForBlock(t, srv, 3, 64, 3, func(s uint16) bool { return s == wet })
 }
 
-// TestAWetSpongePlacedInTheNetherDries covers WetSpongeBlock.onPlace.
-// vanilla: WetSpongeBlock.onPlace
 func TestAWetSpongePlacedInTheNetherDries(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
