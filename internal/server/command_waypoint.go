@@ -41,7 +41,6 @@ func (l *locatorBar) load(compound nbt.Compound) {
 	}
 }
 
-// withWaypoint runs fn on the entity's locator bar and transmit range under its kind's lock.
 func (e *entitySnapshot) withWaypoint(fn func(l *locatorBar, transmit float64)) bool {
 	transmit := func(a *player.Attributes) float64 {
 		if a == nil {
