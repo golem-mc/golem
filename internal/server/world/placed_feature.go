@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/internal/server/world/terrain"
@@ -173,10 +172,10 @@ func jstrings(v any) []string {
 	return nil
 }
 
-var lenientKeys atomic.Int32
+const inlineKey = "\x00inline"
 
 func jonly(o jobj, keys ...string) {
-	if lenientKeys.Load() > 0 {
+	if _, ok := o[inlineKey]; ok {
 		return
 	}
 	for k := range o {
@@ -810,6 +809,9 @@ func compileMods(list []any, biomes uint64, top bool) []placementMod {
 func compileAnchor(v any) func(minY, height int32) int32 {
 	o := jobjOf(v)
 	for k, x := range o {
+		if k == inlineKey {
+			continue
+		}
 		value := jint(x)
 		switch k {
 		case "absolute":
