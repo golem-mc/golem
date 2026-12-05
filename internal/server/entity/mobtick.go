@@ -41,7 +41,6 @@ func (m *Mob) baseTick(w World, scan *contactScan, players []Player, events []Mo
 	events = m.fireContact(w, scan, events)
 	events = m.cactusContact(w, scan, events)
 	events = m.lavaContact(w, scan, events)
-	events = m.powderSnowContact(w, scan, events)
 	events = m.powderSnowFlakes(w, players, events)
 	events = m.cauldronContact(w, scan, events)
 	events = m.douseStep(w, events)

@@ -84,7 +84,6 @@ func TestBaseTickContactEvents(t *testing.T) {
 		{"minecraft:fire", false, MobBurned},
 		{"minecraft:cactus", false, MobBurned},
 		{"minecraft:lava_cauldron", false, MobBurned},
-		{"minecraft:powder_snow", true, MobMeltedSnow},
 		{"minecraft:water_cauldron", true, MobDousedCauldron},
 		{"minecraft:wither_rose", false, MobEffectChanged},
 		{"minecraft:grass_block", false, 0},
