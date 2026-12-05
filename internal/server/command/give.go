@@ -74,12 +74,9 @@ func runGive(src Source, input string, args []string) (int32, error) {
 	span := min(valueSpanCount(rest), len(rest))
 	item := wordsIn(input, rest, 0, span)
 	rest = rest[span:]
-	stack, ok := parseItemStackComponents(item)
-	if !ok {
-		return 0, nil
-	}
-	if !registry.StackComponentsValid(stack) {
-		return 0, refuse(src, "arguments.item.malformed", protocol.Text{Text: "Item cannot be both damageable and stackable"})
+	stack, ok, err := parseItemStackOrRefuse(src, item)
+	if !ok || err != nil {
+		return 0, err
 	}
 
 	count := int32(1)
@@ -114,6 +111,17 @@ func runGive(src Source, input string, args []string) (int32, error) {
 		}
 	}
 	return resultOf(int32(len(targets)), feedbackToAdmins(src, key, with...))
+}
+
+func parseItemStackOrRefuse(src Source, text string) (protocol.ItemStack, bool, error) {
+	stack, ok := parseItemStackComponents(text)
+	if !ok {
+		return stack, false, nil
+	}
+	if !registry.StackComponentsValid(stack) {
+		return stack, false, refuse(src, "arguments.item.malformed", protocol.Text{Text: "Item cannot be both damageable and stackable"})
+	}
+	return stack, true, nil
 }
 
 func parseItemStack(text string) (protocol.ItemStack, bool) {
