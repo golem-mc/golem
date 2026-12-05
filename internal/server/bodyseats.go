@@ -166,6 +166,18 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 		return mountBody(s, &fallingTracker, b, vehicle, id, func(b *fallingEntity, x, y, z float64) {
 			b.fb.SetPos(x, y, z)
 		}, fallingTag, nil)
+	case *arrowEntity:
+		return mountBody(s, &arrowTracker, b, vehicle, id, func(b *arrowEntity, x, y, z float64) {
+			b.arrow.SetPos(x, y, z)
+		}, arrowTag, nil)
+	case *thrownEntity:
+		return mountBody(s, &thrownTracker, b, vehicle, id, func(b *thrownEntity, x, y, z float64) {
+			b.throwable.SetPos(x, y, z)
+		}, thrownTag, nil)
+	case *fireworkEntity:
+		return mountBody(s, &fireworkTracker, b, vehicle, id, func(b *fireworkEntity, x, y, z float64) {
+			b.rocket.SetPos(x, y, z)
+		}, fireworkTag, nil)
 	case *frameEntity:
 		m := mountBody(s, &frameTracker, b, vehicle, id, func(b *frameEntity, x, y, z float64) {
 			s.rehangFrameLocked(b, int32(x), int32(y), int32(z), b.dir)

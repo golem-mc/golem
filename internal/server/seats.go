@@ -26,16 +26,16 @@ const (
 
 func ridingBodyKind(c nbt.CompoundTag, fromDisk bool) bool {
 	id, _ := nbt.Get[nbt.String](c.Entries(), "id")
+	_, hasUUID := entityUUIDOfTag(c)
 	switch registry.Qualify(string(id)) {
 	case entity.FixtureBlockDisplay, entity.FixtureItemDisplay, entity.FixtureTextDisplay,
 		entity.FixtureInteraction, entity.FixtureMarker, armorStandEntityID, mannequinEntityID,
 		endCrystalEntityID:
 		return true
-	case itemEntityID, orbEntityID, tntEntityID, fallingEntityID, frameEntityID, glowFrameEntityID, cloudEntityID:
-		_, hasUUID := entityUUIDOfTag(c)
+	case itemEntityID, orbEntityID, tntEntityID, arrowEntityID, spectralArrowEntityID, tridentEntityID, fireworkEntityID, fallingEntityID, frameEntityID, glowFrameEntityID, cloudEntityID:
 		return !fromDisk || hasUUID
 	}
-	return false
+	return thrownTracker.admitsType(registry.Qualify(string(id))) && (!fromDisk || hasUUID)
 }
 
 func splitBodyRiders(compound nbt.Compound) (nbt.Compound, []nbt.Compound) {

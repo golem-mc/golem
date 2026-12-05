@@ -206,7 +206,7 @@ func (s *Server) crossThrownPortalsLocked(fx *thrownEffects, gate entityGate) {
 			thrownTracker.unfile(it)
 			continue
 		}
-		if thrownTracker.portalStep(s, gate, it, projectileCooldownTicks, &fx.gateways, &fx.travels) {
+		if !it.riding() && thrownTracker.portalStep(s, gate, it, projectileCooldownTicks, &fx.gateways, &fx.travels) {
 			continue
 		}
 		portalAlive = append(portalAlive, it)
@@ -240,6 +240,9 @@ func (s *Server) stepThrown(fx *thrownEffects, in *thrownTickInputs, it *thrownE
 	if asking {
 		before = *t
 		rollMark = t.RandSrc.Mark()
+	}
+	if it.riding() {
+		t.VX, t.VY, t.VZ = 0, 0, 0
 	}
 	raw := t.StepGather(it.w, func(*entity.Thrown) (*entity.ArrowTarget, []entity.ArrowTarget) {
 		owner := s.gatherTargets(in, it, tw)
