@@ -34,34 +34,31 @@ func (m *Mob) AttributeSupplier() *player.Supplier {
 
 func (m *Mob) buildSupplier() *player.Supplier {
 	d := &mobAttributeSuppliers[m.Type]
-	s := &player.Supplier{Names: map[string]bool{}, Bases: map[string]float64{}}
-	for id, attribute := range registry.Attributes {
-		if d.has&(1<<id) != 0 {
-			s.Names[attribute.Name] = true
-			if d.changed&(1<<id) != 0 {
-				s.Bases[attribute.Name] = d.bases[id]
-			}
+	s := player.NewSupplier(uint64(d.has))
+	for id := range registry.Attributes {
+		if d.has&(1<<id) != 0 && d.changed&(1<<id) != 0 {
+			s.Bases[id] = d.bases[id]
 		}
 	}
-	s.Bases["minecraft:movement_speed"] = m.paceBase()
-	s.Bases["minecraft:max_health"] = m.MaxHealth
+	s.Bases[registry.AttributeMovementSpeed] = m.paceBase()
+	s.Bases[registry.AttributeMaxHealth] = m.MaxHealth
 	if m.KillerBunny() {
-		s.Bases["minecraft:armor"] = rabbitEvilArmor
+		s.Bases[registry.AttributeArmor] = rabbitEvilArmor
 	}
 	if lh := m.Zombie.LeaderHealth; lh != 0 {
-		s.Bases["minecraft:max_health"] = m.MaxHealth / (1 + lh)
+		s.Bases[registry.AttributeMaxHealth] = m.MaxHealth / (1 + lh)
 	}
 	if m.Size > 0 {
 		if m.Type != TypeSulfurCube {
-			s.Bases["minecraft:attack_damage"] = float64(m.Size)
+			s.Bases[registry.AttributeAttackDamage] = float64(m.Size)
 		}
 		if m.Type == TypeMagmaCube {
-			s.Bases["minecraft:armor"] = float64(3 * m.Size)
+			s.Bases[registry.AttributeArmor] = float64(3 * m.Size)
 		}
 	}
 	if IsEquine(m.Type) {
-		s.Bases["minecraft:movement_speed"] = m.Horse.Speed
-		s.Bases["minecraft:jump_strength"] = m.Horse.Jump
+		s.Bases[registry.AttributeMovementSpeed] = m.Horse.Speed
+		s.Bases[registry.AttributeJumpStrength] = m.Horse.Jump
 	}
 	return s
 }

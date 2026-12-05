@@ -121,13 +121,4 @@ func (m *Mannequin) hurtAfterEffects(amount float64, typ registry.DamageType) fl
 	return m.absorb(rules.Resist(m.AllEffects(), typ, amount))
 }
 
-var mannequinAttributeSupplier = func() *player.Supplier {
-	s := &player.Supplier{Names: make(map[string]bool)}
-	d := &mobAttributeSuppliers[registry.EntityTypeMannequin]
-	for id, attribute := range registry.Attributes {
-		if d.has&(1<<id) != 0 {
-			s.Names[attribute.Name] = true
-		}
-	}
-	return s
-}()
+var mannequinAttributeSupplier = player.NewSupplier(uint64(mobAttributeSuppliers[registry.EntityTypeMannequin].has))

@@ -101,20 +101,17 @@ func TestAttributeSupplierPerKind(t *testing.T) {
 		}
 		s := m.AttributeSupplier()
 		for _, n := range w.has {
-			if !s.Names["minecraft:"+n] {
+			if !supplierHas(s, n) {
 				t.Errorf("%s lacks %s", typ, n)
 			}
 		}
 		for _, n := range w.lack {
-			if s.Names["minecraft:"+n] {
+			if supplierHas(s, n) {
 				t.Errorf("%s carries %s", typ, n)
 			}
 		}
 		for n, v := range w.base {
-			got, ok := s.Bases["minecraft:"+n]
-			if !ok {
-				got = registryDefault(n)
-			}
+			got := s.Bases[mustAttr(n)]
 			if got != v {
 				t.Errorf("%s %s base = %v, want %v", typ, n, got, v)
 			}
@@ -122,10 +119,12 @@ func TestAttributeSupplierPerKind(t *testing.T) {
 	}
 }
 
-func registryDefault(name string) float64 {
-	a, _ := registry.AttributeByName("minecraft:" + name)
-	return a.Default
+func mustAttr(name string) registry.AttributeID {
+	a, _ := registry.AttributeIDByName("minecraft:" + name)
+	return a
 }
+
+func supplierHas(s *player.Supplier, name string) bool { return s.Has&(1<<mustAttr(name)) != 0 }
 
 func TestALoadedEditListWakesTheMap(t *testing.T) {
 	t.Parallel()
@@ -201,5 +200,13 @@ func TestMobReadsCombatAttributes(t *testing.T) {
 	m.attrs.SetBase(registry.AttributeAttackKnockback, 2)
 	if _, k := m.BlowEnchantments(0, 1, nil); k <= 0 {
 		t.Errorf("attack knockback ignored: %v", k)
+	}
+}
+
+func BenchmarkBuildAttributes(b *testing.B) {
+	m := NewMob(TypeZombie, 1, 0, 0, 0, 1)
+	b.ReportAllocs()
+	for b.Loop() {
+		m.BuildAttributes(nbt.List{})
 	}
 }
