@@ -227,7 +227,7 @@ func (g *mobTargetGoal) CanStart(t *tickView) bool {
 	if g.fromPrey && t.preyKnown {
 		cands = t.prey
 	}
-	if m.push != nil && (g.victimOnly && !m.push.present[g.victim] ||
+	if m.push != nil && ((g.victimOnly || g.kinds == nil && g.matches == nil) && !m.push.present[g.victim] ||
 		g.kinds != nil && !slices.ContainsFunc(g.kinds, func(kind MobType) bool { return m.push.present[kind] })) {
 		cands = nil
 	}
