@@ -64,6 +64,7 @@ var thrownTracker = trackedKind[*thrownEntity, struct{}]{
 	setPos: func(_ *Server, it *thrownEntity, to player.Position) {
 		it.throwable.SetPos(to.X, to.Y, to.Z)
 		it.throwable.VX, it.throwable.VY, it.throwable.VZ = 0, 0, 0
+		it.throwable.Yaw, it.throwable.Pitch = to.Yaw, to.Pitch
 	},
 	vel: func(it *thrownEntity) (vx, vy, vz *float64) {
 		return &it.throwable.VX, &it.throwable.VY, &it.throwable.VZ

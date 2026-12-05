@@ -53,6 +53,7 @@ var arrowTracker = trackedKind[*arrowEntity, arrowMetadataState]{
 	setPos: func(_ *Server, it *arrowEntity, to player.Position) {
 		it.arrow.SetPos(to.X, to.Y, to.Z)
 		it.arrow.VX, it.arrow.VY, it.arrow.VZ = 0, 0, 0
+		it.arrow.Yaw, it.arrow.Pitch = to.Yaw, to.Pitch
 	},
 	vel:              func(it *arrowEntity) (vx, vy, vz *float64) { return &it.arrow.VX, &it.arrow.VY, &it.arrow.VZ },
 	setDead:          func(it *arrowEntity) { it.arrow.Dead = true },

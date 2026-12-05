@@ -52,6 +52,7 @@ var fireworkTracker = trackedKind[*fireworkEntity, struct{}]{
 	setPos: func(_ *Server, it *fireworkEntity, to player.Position) {
 		it.rocket.SetPos(to.X, to.Y, to.Z)
 		it.rocket.VX, it.rocket.VY, it.rocket.VZ = 0, 0, 0
+		it.rocket.Yaw, it.rocket.Pitch = to.Yaw, to.Pitch
 	},
 	vel:              func(it *fireworkEntity) (vx, vy, vz *float64) { return &it.rocket.VX, &it.rocket.VY, &it.rocket.VZ },
 	portal:           func(it *fireworkEntity) *rules.EntityPortal { return &it.portal },
