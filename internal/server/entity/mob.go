@@ -1233,9 +1233,10 @@ type Mob struct {
 	ArrowCount, removeArrowTime       int
 	wasInPowderSnow, lastInPowderSnow bool
 
-	dimsValid         bool
-	loadScaleRefresh  loadedScaleRefresh
-	bbWidth, bbHeight float64
+	MountX, MountZ, MountHalf float64
+	dimsValid                 bool
+	loadScaleRefresh          loadedScaleRefresh
+	bbWidth, bbHeight         float64
 
 	wolf                     wolfShake
 	attrs                    *player.Attributes

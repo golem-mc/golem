@@ -98,9 +98,11 @@ func (fx *boatEffects) apply(s *Server) {
 				})
 			}
 			seat.ent.mob.SetPos(seat.x, seat.y, seat.z)
+			seat.ent.mob.MountX, seat.ent.mob.MountZ, seat.ent.mob.MountHalf = seat.bx, seat.bz, entity.BoatHalfWidth
 		}
 		for _, seat := range fx.carries {
 			seat.ent.mob.SetPos(seat.x, seat.y, seat.z)
+			seat.ent.mob.MountX, seat.ent.mob.MountZ, seat.ent.mob.MountHalf = seat.bx, seat.bz, entity.BoatHalfWidth
 		}
 		for _, seat := range fx.offboards {
 			seat.ent.vehicle = nil

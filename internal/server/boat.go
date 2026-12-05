@@ -420,7 +420,7 @@ func (s *Server) tickBoats() {
 		for i, p := range it.passengers {
 			if p.ent != nil {
 				x, y, z := it.mobSeatOf(len(it.passengers), i, p.ent.mob)
-				fx.carries = append(fx.carries, boatMobSeat{ent: p.ent, x: x, y: y, z: z})
+				fx.carries = append(fx.carries, boatMobSeat{ent: p.ent, x: x, y: y, z: z, bx: it.boat.X, bz: it.boat.Z})
 			}
 		}
 		capacity := entity.BoatCapacity(it.kind)

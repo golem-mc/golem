@@ -38,6 +38,7 @@ func (s *Server) seatMinecartMobs(seats []minecartMobSeat) {
 			continue
 		}
 		m.SetPos(entity.MinecartMobSeat(m, st.x, st.y, st.z))
+		m.MountX, m.MountZ, m.MountHalf = st.x, st.z, entity.MinecartHalfWidth
 		m.VX, m.VY, m.VZ = 0, 0, 0
 		m.FallDistance = 0
 	}
@@ -85,6 +86,7 @@ func (s *Server) seatMobOnMinecart(ent *mobEntity, it *minecartEntity, force, se
 		dropped = true
 	}
 	m.SetPos(entity.MinecartMobSeat(m, x, y, z))
+	m.MountX, m.MountZ, m.MountHalf = x, z, entity.MinecartHalfWidth
 	s.mobsMu.Unlock()
 
 	if dropped {
