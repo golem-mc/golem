@@ -47,6 +47,7 @@ var orbTracker = trackedKind[*orbEntity, struct{}]{
 	world:       func(it *orbEntity) *world.World { return it.w },
 	id:          func(it *orbEntity) int32 { return it.orb.ID },
 	dead:        func(it *orbEntity) bool { return it.orb.Dead },
+	box:         func(it *orbEntity) [6]float64 { return corners(it.orb.BlastBox()) },
 	pose:        func(it *orbEntity) bodyPose { return bodyPose{x: it.orb.X, y: it.orb.Y, z: it.orb.Z} },
 	pairing:     orbPairing,
 	seat:        (*orbEntity).riderSeat,

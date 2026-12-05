@@ -61,6 +61,7 @@ var tntTracker = trackedKind[*tntEntity, int]{
 	world:       func(it *tntEntity) *world.World { return it.w },
 	id:          func(it *tntEntity) int32 { return it.tnt.ID },
 	dead:        func(it *tntEntity) bool { return it.tnt.Dead },
+	box:         func(it *tntEntity) [6]float64 { return corners(it.tnt.BlastBox()) },
 	pose: func(it *tntEntity) bodyPose {
 		return bodyPose{x: it.tnt.X, y: it.tnt.Y, z: it.tnt.Z, onGround: it.tnt.OnGround}
 	},

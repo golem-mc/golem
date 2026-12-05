@@ -62,6 +62,7 @@ var bobberTracker = trackedKind[*bobberEntity, bobberTold]{
 	world:       func(it *bobberEntity) *world.World { return it.w },
 	id:          func(it *bobberEntity) int32 { return it.hook.ID },
 	dead:        func(it *bobberEntity) bool { return it.hook.Dead },
+	box:         func(it *bobberEntity) [6]float64 { return corners(it.hook.BlastBox()) },
 	pose: func(it *bobberEntity) bodyPose {
 		h := it.hook
 		return bodyPose{x: h.X, y: h.Y, z: h.Z, yaw: h.Yaw, pitch: h.Pitch, onGround: h.OnGround}
