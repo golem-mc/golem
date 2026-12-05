@@ -421,6 +421,7 @@ func testEndFeatures(t *testing.T) {
 
 // BenchmarkEndGenerateFronts measures many players loading fresh end chunks at once.
 func BenchmarkEndGenerateFronts(b *testing.B) {
+	builds := endTerrainBuilds.Load()
 	for b.Loop() {
 		g := NewEndGenerator(5)
 		for round := range 20 {
@@ -431,4 +432,5 @@ func BenchmarkEndGenerateFronts(b *testing.B) {
 			}
 		}
 	}
+	b.ReportMetric(float64(endTerrainBuilds.Load()-builds)/float64(b.N), "builds/op")
 }

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/golem-mc/golem/internal/server/blocklogic"
 	"github.com/golem-mc/golem/internal/server/world/levelgen"
@@ -34,6 +35,8 @@ func (t *endTerrain) solid(x, y, z int32) bool {
 	return t[i>>6]&(1<<(i&63)) != 0
 }
 
+var endTerrainBuilds atomic.Int64 // read only by tests
+
 const endTerrainCacheSize = 4096
 
 type endTerrainEntry struct {
@@ -56,6 +59,7 @@ func (g *EndGenerator) terrainOf(cx, cz int32) *endTerrain {
 		return e.Value.(*endTerrainEntry).t
 	}
 	g.cache.mu.Unlock()
+	endTerrainBuilds.Add(1)
 	t := new(endTerrain)
 	nc := terrain.NewNoiseChunk(g.state, nil, g.state.ChunkVolume(cx, cz))
 	density := nc.SampleDensity()
