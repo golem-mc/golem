@@ -103,6 +103,13 @@ func (m *Mob) herdNear(t *tickView, inflate float64) []*Mob {
 	return t.others
 }
 
+func (m *Mob) herdNearUnordered(t *tickView, inflate float64) []*Mob {
+	if m.push != nil && len(t.others) > villagerGridMinHerd {
+		return m.push.gather(m, inflate+1e-6)
+	}
+	return t.others
+}
+
 func (g *avoidGoal) threatens(o *Mob) bool {
 	return (g.monsters && o.Hostile() || slices.Contains(g.mobs, o.Type)) && (g.mobOK == nil || g.mobOK(o))
 }

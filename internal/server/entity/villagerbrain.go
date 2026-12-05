@@ -405,7 +405,7 @@ func (m *Mob) competitorScan(t *tickView) {
 		return
 	}
 	var rivals []*Mob
-	for _, o := range m.herdNear(t, 16) {
+	for _, o := range m.herdNearUnordered(t, 16) {
 		if o.Type == TypeVillager && o != m && !o.Dead && o.vb.jobSite != nil && *o.vb.jobSite == *g &&
 			heldJobSite(o.Villager.Profession, kind) && nearBox(m, o, 16) {
 			rivals = append(rivals, o)
