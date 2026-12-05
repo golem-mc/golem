@@ -398,6 +398,8 @@ func (c *client) attackMannequin(target int32) bool {
 	}
 	minX, minY, minZ, maxX, maxY, maxZ := ent.mannequin.BlastBox()
 	snap := s.snapshotOf(&mannequinEntityOps, ent, nil)
+	victim := smashVictim{id: ent.mannequin.ID, x: ent.mannequin.X, y: ent.mannequin.Y, z: ent.mannequin.Z,
+		onGround: ent.mannequin.OnGround, halfWidth: (maxX - minX) / 2}
 	s.mannequinsMu.Unlock()
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return true
@@ -422,6 +424,10 @@ func (c *client) attackMannequin(target int32) bool {
 		c.sweepHurt(w, held, blow.baseDamage, target, minX, minY, minZ, maxX, maxY, maxZ, blow.strength)
 	}
 	c.landedBlowFeedback(blow.feedback, target)
+	if blow.smash {
+		victim.damage = blow.damage
+		c.landSmash(w, blow.fall, victim)
+	}
 	c.finishMeleeItemEffects(held, blow.context, blow.fall, blow.smash)
 	c.awardWeaponHit(held)
 	c.wearAttackWeapon(registry.StackDamagePerAttack(held))

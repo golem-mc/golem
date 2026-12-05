@@ -153,4 +153,16 @@ func (c *client) smashKnockback(w *world.World, fall float64, v smashVictim) {
 		}
 	}
 	c.srv.armorStandsMu.Unlock()
+
+	c.srv.mannequinsMu.Lock()
+	for _, ent := range c.srv.mannequins {
+		m := ent.mannequin
+		if ent.w != w || m.ID == v.id || m.Dying() {
+			continue
+		}
+		if kx, ky, kz, ok := rules.SmashKnockback(m.X-v.x, m.Y-v.y, m.Z-v.z, fall, 1-rules.KnockbackScale(m.Attributes)); ok {
+			m.Push(kx, ky, kz)
+		}
+	}
+	c.srv.mannequinsMu.Unlock()
 }
