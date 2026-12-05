@@ -1151,9 +1151,22 @@ func (ws worldScope) BlockBoxLoaded(x0, z0, x1, z1 int32) bool {
 func (ws worldScope) PlaceFeature(feature world.ConfiguredFeature, x, y, z int32) bool {
 	changes, extras, ok := ws.in().w.PlaceConfiguredFeature(feature, rand.Int63(), x, y, z)
 	if ok {
-		ws.writePlacement(changes, extras, world.StructurePlaced)
+		ws.writeFeature(changes, extras)
 	}
 	return ok
+}
+
+func (ws worldScope) writeFeature(changes []world.BlockChange, extras world.PlacementExtras) {
+	s, w := ws.srv, ws.in().w
+	for _, ch := range changes {
+		old := w.BlockAt(ch.X, ch.Y, ch.Z)
+		if s.writeBlock(w, ch.X, ch.Y, ch.Z, ch.State, nil, writeLight) {
+			s.updateNeighborShapes(w, ch.X, ch.Y, ch.Z)
+			s.blockTemplatePlaced(w, ch.X, ch.Y, ch.Z, old)
+		}
+	}
+	w.QueuePlacementTicks(extras.ScheduledTicks)
+	ws.applyPlacementExtras(extras)
 }
 
 func (ws worldScope) PlaceStructure(id string, x, z int32) world.StructurePlacement {
@@ -1178,6 +1191,11 @@ func (ws worldScope) writePlacement(changes []world.BlockChange, extras world.Pl
 	}
 	w.QueuePlacementTicks(extras.ScheduledTicks)
 	ws.srv.tellBlockChanges(w, changes)
+	ws.applyPlacementExtras(extras)
+	return res
+}
+
+func (ws worldScope) applyPlacementExtras(extras world.PlacementExtras) {
 	var tells []func()
 	for _, tag := range extras.BlockEntities {
 		id, _ := nbt.Get[nbt.String](tag, "id")
@@ -1190,7 +1208,6 @@ func (ws worldScope) writePlacement(changes []world.BlockChange, extras world.Pl
 		tell()
 	}
 	command.PlaceTemplateEntities(ws, extras.Entities, slog.Debug)
-	return res
 }
 
 func (ws worldScope) ListTemplates() []string {

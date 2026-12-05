@@ -1219,7 +1219,11 @@ func (p *Physics) Tick(gameTime int64) ([]BlockChange, []FallingSpawn, []TNTPrim
 	// vanilla: SpringFeature.place, SimpleBlockFeature.place, SugarCaneBlock.updateShape
 	for _, pos := range p.w.takePendingGenerated() {
 		s := p.w.BlockAt(pos[0], pos[1], pos[2])
-		if fs := fluidHolding(s); fs.kind != fluidNone && fluidContainer(s) {
+		fs := fluidHolding(s)
+		if _, booked := p.fluidBooked[fluidBook{blockKey{pos[0], pos[1], pos[2]}, fluidTypeOf(fs)}]; booked && fs.kind != fluidNone {
+			continue
+		}
+		if fs.kind != fluidNone && fluidContainer(s) {
 			// Post-processing visits the contained fluid, then updateShape
 			// books its next visit. vanilla: LevelChunk.postProcessGeneration
 			p.fluidTick(pos[0], pos[1], pos[2], s, fs, &changes)
