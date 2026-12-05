@@ -107,6 +107,12 @@ func BenchmarkSwimPath(b *testing.B) {
 	}
 }
 
+type swimEntry struct {
+	node  *swimNode
+	f     float64
+	order int
+}
+
 type refSwimOpen []swimEntry
 
 func (h refSwimOpen) Len() int { return len(h) }

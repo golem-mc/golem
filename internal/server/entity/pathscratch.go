@@ -6,13 +6,10 @@ type pathScratch struct {
 	walked   map[Waypoint]float64
 	cameFrom map[Waypoint]Waypoint
 	maluses  map[Waypoint]float64
-	cells    []pathCell
-	origin   Waypoint
-	side     int32
-	epoch    uint32
-	open     frontier
-	blocks   blockCache
-	tiny     bool
+	nodeGrid[pathCell]
+	open   frontier
+	blocks blockCache
+	tiny   bool
 }
 
 // Malus and node stamps are independent because either can be set first.
@@ -34,12 +31,10 @@ const (
 )
 
 func (s *pathScratch) geometry(c Waypoint) *pathCell {
-	x, y, z := uint32(c.X-s.origin.X), uint32(c.Y-s.origin.Y), uint32(c.Z-s.origin.Z)
-	side := uint32(s.side)
-	if max(x, y, z) >= side {
+	n := s.inside(c)
+	if n == nil {
 		return nil
 	}
-	n := &s.cells[(x*side+y)*side+z]
 	n.prepareGeometry(s.epoch)
 	return n
 }
@@ -56,26 +51,44 @@ func (n *pathCell) prepareGeometry(epoch uint32) {
 	}
 }
 
-func (s *pathScratch) prepare(from Waypoint, maxRange int32) {
-	s.side = 0
-	if maxRange < 0 || maxRange > 16 {
+type nodeGrid[N any] struct {
+	cells  []N
+	origin Waypoint
+	side   int32
+	epoch  uint32
+}
+
+const nodeGridMaxRange = 16
+
+func (g *nodeGrid[N]) prepare(from Waypoint, maxRange int32) {
+	g.side = 0
+	if maxRange < 0 || maxRange > nodeGridMaxRange {
 		return
 	}
-	s.side = 2*maxRange + 1
-	s.origin = Waypoint{from.X - maxRange, from.Y - maxRange, from.Z - maxRange}
-	n := int(s.side * s.side * s.side)
-	if len(s.cells) < n {
-		s.cells = make([]pathCell, n)
+	g.side = 2*maxRange + 1
+	g.origin = Waypoint{from.X - maxRange, from.Y - maxRange, from.Z - maxRange}
+	n := int(g.side * g.side * g.side)
+	if len(g.cells) < n {
+		g.cells = make([]N, n)
 	}
-	s.epoch++
-	if s.epoch == 0 {
-		clear(s.cells)
-		s.epoch = 1
+	g.epoch++
+	if g.epoch == 0 {
+		clear(g.cells)
+		g.epoch = 1
 	}
 }
 
-func (s *pathScratch) cell(c Waypoint) *pathCell {
-	return &s.cells[((c.X-s.origin.X)*s.side+c.Y-s.origin.Y)*s.side+c.Z-s.origin.Z]
+func (g *nodeGrid[N]) inside(c Waypoint) *N {
+	x, y, z := uint32(c.X-g.origin.X), uint32(c.Y-g.origin.Y), uint32(c.Z-g.origin.Z)
+	side := uint32(g.side)
+	if max(x, y, z) >= side {
+		return nil
+	}
+	return &g.cells[(x*side+y)*side+z]
+}
+
+func (g *nodeGrid[N]) cell(c Waypoint) *N {
+	return &g.cells[((c.X-g.origin.X)*g.side+c.Y-g.origin.Y)*g.side+c.Z-g.origin.Z]
 }
 
 func (s *pathScratch) cost(c Waypoint) (float64, bool) {
