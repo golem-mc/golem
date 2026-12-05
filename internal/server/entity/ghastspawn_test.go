@@ -133,3 +133,7 @@ func (stubLevelWorld) IsRaining() bool                                          
 func (stubLevelWorld) IsThundering() bool                                         { return false }
 func (stubLevelWorld) ClockTime(string) (worldAge, total int64, ok bool)          { return 0, 0, false }
 func (stubLevelWorld) EnvironmentFloat(string, float64, float64, float64) float32 { return 0 }
+
+func (stubLevelWorld) EnvironmentColor(string, float64, float64, float64) registry.EnvColor {
+	return registry.EnvColor{}
+}

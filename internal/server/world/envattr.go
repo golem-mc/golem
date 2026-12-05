@@ -75,6 +75,7 @@ func (w *World) setEnvironment(d registry.EnvDimension) {
 			w.environment[name] = l
 		}
 	}
+	w.envTimelines = d.Timelines
 	w.skyLight = w.environment["minecraft:gameplay/sky_light_level"]
 	for i, name := range tickEnvironmentNames {
 		w.tickEnvironment[i] = w.environment[name]
@@ -172,13 +173,86 @@ func (w *World) EnvironmentFloat(attribute string, x, y, z float64) float32 {
 }
 
 func (w *World) environmentFloat(l *envLayers, x, y, z float64) float32 {
-	if !l.attr.Float {
-		return 0
-	}
 	if l.hasBiome {
 		return w.envValueAt(l, x, y, z)
 	}
 	return w.envValue(l, "")
+}
+
+type weatherColor struct{ rain, thunder registry.EnvColorEntry }
+
+var weatherColors = map[string]weatherColor{
+	"minecraft:visual/sky_color": {
+		rain:    registry.EnvColorEntry{Op: registry.EnvColorBlendToGray, Arg: registry.EnvColor{0.6, 0.75}},
+		thunder: registry.EnvColorEntry{Op: registry.EnvColorBlendToGray, Arg: registry.EnvColor{0.24, 0.94}},
+	},
+	"minecraft:visual/fog_color": {
+		rain:    registry.EnvColorEntry{Op: registry.EnvColorMultiply, Arg: registry.EnvColorFromARGB(0xff7f7f99)},
+		thunder: registry.EnvColorEntry{Op: registry.EnvColorMultiply, Arg: registry.EnvColorFromARGB(0xff3f3f4c)},
+	},
+	"minecraft:visual/cloud_color": {
+		rain:    registry.EnvColorEntry{Op: registry.EnvColorBlendToGray, Arg: registry.EnvColor{0.24, 0.5}},
+		thunder: registry.EnvColorEntry{Op: registry.EnvColorBlendToGray, Arg: registry.EnvColor{0.095, 0.94}},
+	},
+	"minecraft:visual/sky_light_color": {
+		rain:    registry.EnvColorEntry{Op: registry.EnvColorAlphaBlend, Arg: registry.EnvColorFromARGB(0x4f7a7aff)},
+		thunder: registry.EnvColorEntry{Op: registry.EnvColorAlphaBlend, Arg: registry.EnvColorFromARGB(0x867a7aff)},
+	},
+	"minecraft:visual/sunrise_sunset_color": {
+		rain:    registry.EnvColorEntry{Op: registry.EnvColorMultiply, Arg: registry.EnvColorFromARGB(0xff7f7f99)},
+		thunder: registry.EnvColorEntry{Op: registry.EnvColorMultiply, Arg: registry.EnvColorFromARGB(0xff3f3f4c)},
+	},
+}
+
+func (w *World) EnvironmentColor(attribute string, x, y, z float64) registry.EnvColor {
+	a, ok := registry.EnvAttributeByName(attribute)
+	if !ok || !a.RGB && !a.ARGB {
+		return registry.EnvColor{}
+	}
+	v := a.DefaultColor
+	if e, ok := registry.EnvDimensionColor(w.dim.typ, attribute); ok {
+		v = e.Apply(v, a.RGB)
+	}
+	if a.Positional {
+		biome := w.NoiseBiome(int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))).Name()
+		if e, ok := registry.EnvBiomeColor(biome, attribute); ok {
+			v = e.Apply(v, a.RGB)
+		}
+	}
+	t := w.timeWorld()
+	t.timeMu.Lock()
+	defer t.timeMu.Unlock()
+	timelines := w.envTimelines
+	if w.environment == nil {
+		timelines = registry.EnvTimelines(w.dim.typ)
+	}
+	v = w.applyColorTracks(timelines, attribute, v, a.RGB)
+	if weather, ok := weatherColors[attribute]; ok && w.CanHaveWeather() {
+		thunder := w.sky.thunderLevel()
+		rain := w.sky.rainLevel() - thunder
+		if rain > 0 {
+			v = registry.EnvColorLerp(rain, v, weather.rain.Apply(v, a.RGB))
+		}
+		if thunder > 0 {
+			v = registry.EnvColorLerp(thunder, v, weather.thunder.Apply(v, a.RGB))
+		}
+	}
+	if test := w.testTimelines.Load(); test != nil {
+		v = w.applyColorTracks(*test, attribute, v, a.RGB)
+	}
+	return v
+}
+
+func (w *World) applyColorTracks(timelines []registry.EnvTimeline, attribute string, v registry.EnvColor, rgb bool) registry.EnvColor {
+	t := w.timeWorld()
+	for _, tl := range timelines {
+		if track, ok := tl.Colors[attribute]; ok {
+			if c := t.clock(tl.Clock); c != nil {
+				v = track.Sample(c.total, tl.Period).Apply(v, rgb)
+			}
+		}
+	}
+	return v
 }
 
 func (w *World) envValueAt(l *envLayers, x, y, z float64) float32 {

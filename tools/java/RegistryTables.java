@@ -29,6 +29,8 @@ import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
+import org.joml.Vector3fc;
+import org.joml.Vector4fc;
 
 // Runtime-only registry data; reports/data-pack JSON supply the other tables.
 public class RegistryTables {
@@ -63,6 +65,10 @@ public class RegistryTables {
                     throw new IllegalStateException("Unsupported tri-state default: " + attribute);
                 }
                 values = "-1 -1 1";
+            } else if (attribute.defaultValue() instanceof Vector4fc c) {
+                values = c.x() + "," + c.y() + "," + c.z() + "," + c.w() + " - -";
+            } else if (attribute.defaultValue() instanceof Vector3fc c) {
+                values = c.x() + "," + c.y() + "," + c.z() + ",1.0 - -";
             }
             if (type.toFloat() != null) {
                 if (type != AttributeTypes.FLOAT && type != AttributeTypes.ANGLE_DEGREES) {

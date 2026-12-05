@@ -1180,6 +1180,7 @@ type client struct {
 	sentFrozen   int
 	sentArrows   int
 	sentStingers int
+	sentScore    int32
 	shown        bodyShown
 	effectsDirty atomic.Bool
 

@@ -244,6 +244,10 @@ func (w testWorld) ClockTime(string) (worldAge, total int64, ok bool) { return 0
 
 func (w testWorld) EnvironmentFloat(string, float64, float64, float64) float32 { return 0 }
 
+func (testWorld) EnvironmentColor(string, float64, float64, float64) registry.EnvColor {
+	return registry.EnvColor{}
+}
+
 func (w testWorld) LootReads() world.LootReads { return nil }
 
 func (w testWorld) AmbientLight() float32 { return 0 }
