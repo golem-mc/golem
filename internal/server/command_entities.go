@@ -165,6 +165,9 @@ func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 
 // vanilla saves a passenger at its vehicle's x and z, and the vehicle itself at its own vehicle's.
 func (e *entitySnapshot) vehicleXZ() (x, z float64, ok bool) {
+	if _, mob := e.ref.(*mobEntity); !mob && e.srv.ridingBodies.Load() == 0 {
+		return 0, 0, false
+	}
 	id := e.uuid
 	for range seatDepthLimit {
 		parent := e.srv.seatParent(id)
