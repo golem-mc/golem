@@ -222,14 +222,11 @@ func (f *fieldSet) putDisplay(tag nbt.Compound) {
 	f.vector(displayIndexScale, t.Scale, [3]float32{1, 1, 1})
 	f.quaternion(displayIndexLeftRotation, t.LeftRotation)
 	f.quaternion(displayIndexRightRotation, t.RightRotation)
-	f.byteV(displayIndexBillboard, enumField(tag, "billboard", "fixed", "vertical", "horizontal", "center"), 0)
+	f.byteV(displayIndexBillboard, enumField(tag, "billboard", billboardNames...), 0)
+	block, sky, _ := displayBrightness(tag)
 	brightness := int32(-1)
-	if b, ok := nbt.Get[nbt.Compound](tag, "brightness"); ok {
-		block, hasBlock := nbt.IntValue(b["block"])
-		sky, hasSky := nbt.IntValue(b["sky"])
-		if hasBlock && hasSky && block >= 0 && block <= 15 && sky >= 0 && sky <= 15 {
-			brightness = block<<4 | sky<<20
-		}
+	if block >= 0 {
+		brightness = block<<4 | sky<<20
 	}
 	f.varInt(displayIndexBrightness, brightness, -1)
 	f.float(displayIndexViewRange, floatField(tag, "view_range", 1), 1)
@@ -264,9 +261,7 @@ func (f *fieldSet) putItem(tag nbt.Compound) {
 	if !stack.Empty() || f.all {
 		f.add(displayIndexItem, protocol.MetadataSlot, func(b *protocol.Buffer) { b.PutSlot(stack) })
 	}
-	contexts := []string{"none", "thirdperson_lefthand", "thirdperson_righthand",
-		"firstperson_lefthand", "firstperson_righthand", "head", "gui", "ground", "fixed", "on_shelf"}
-	f.byteV(displayIndexItemContext, enumField(tag, "item_display", contexts...), 0)
+	f.byteV(displayIndexItemContext, enumField(tag, "item_display", itemContextNames...), 0)
 }
 
 func (f *fieldSet) putText(tag nbt.Compound) {
@@ -293,7 +288,7 @@ func (f *fieldSet) putText(tag nbt.Compound) {
 			flags |= mask
 		}
 	}
-	switch enumField(tag, "alignment", "center", "left", "right") {
+	switch enumField(tag, "alignment", alignmentNames...) {
 	case 1:
 		flags |= 8
 	case 2:
@@ -400,6 +395,25 @@ func intField(tag nbt.Compound, key string, def int32) int32 {
 	return def
 }
 
+var (
+	billboardNames   = []string{"fixed", "vertical", "horizontal", "center"}
+	itemContextNames = []string{"none", "thirdperson_lefthand", "thirdperson_righthand", "firstperson_lefthand", "firstperson_righthand", "head", "gui", "ground", "fixed", "on_shelf"}
+	alignmentNames   = []string{"center", "left", "right"}
+)
+
+func displayBrightness(tag nbt.Compound) (block, sky int32, ok bool) {
+	b, has := nbt.Get[nbt.Compound](tag, "brightness")
+	if !has {
+		return -1, -1, false
+	}
+	block, hasBlock := nbt.IntValue(b["block"])
+	sky, hasSky := nbt.IntValue(b["sky"])
+	if hasBlock && hasSky && block >= 0 && block <= 15 && sky >= 0 && sky <= 15 {
+		return block, sky, true
+	}
+	return -1, -1, false
+}
+
 func enumField(tag nbt.Compound, key string, names ...string) int32 {
 	s, _ := nbt.Get[nbt.String](tag, key)
 	for i, name := range names {
@@ -468,7 +482,7 @@ func FixtureSaved(kind string, source nbt.Compound, tag nbt.CompoundTag) {
 	transform.Set("scale", vec(t.Scale[:]...))
 	transform.Set("right_rotation", vec(t.RightRotation[:]...))
 	tag.Set("transformation", transform)
-	set("billboard", nbt.String("fixed"))
+	tag.Set("billboard", nbt.String(billboardNames[enumField(source, "billboard", billboardNames...)]))
 	set("interpolation_duration", nbt.Int(0))
 	set("teleport_duration", nbt.Int(0))
 	set("view_range", nbt.Float(1))
@@ -477,7 +491,12 @@ func FixtureSaved(kind string, source nbt.Compound, tag nbt.CompoundTag) {
 	set("width", nbt.Float(0))
 	set("height", nbt.Float(0))
 	set("glow_color_override", nbt.Int(-1))
-	set("brightness", nil)
+	if block, sky, ok := displayBrightness(source); ok {
+		b := &nbt.OrderedCompound{}
+		b.Set("sky", nbt.Int(sky))
+		b.Set("block", nbt.Int(block))
+		tag.Set("brightness", b)
+	}
 	switch kind {
 	case FixtureBlockDisplay:
 		name, props := registry.BlockStateOf(source[BlockStateKeyDisplay])
@@ -485,16 +504,16 @@ func FixtureSaved(kind string, source nbt.Compound, tag nbt.CompoundTag) {
 		tag.Set(BlockStateKeyDisplay, registry.BlockStateCodecTag(state))
 	case FixtureItemDisplay:
 		setItem()
-		set("item_display", nbt.String("none"))
+		tag.Set("item_display", nbt.String(itemContextNames[enumField(source, "item_display", itemContextNames...)]))
 	case FixtureTextDisplay:
 		set("text", nbt.String(""))
 		set("line_width", nbt.Int(200))
-		set("background", nbt.Int(0x40000000))
+		tag.Set("background", nbt.Int(intField(source, "background", 0x40000000)))
 		set("text_opacity", nbt.Byte(-1))
 		set("shadow", nbt.Byte(0))
 		set("see_through", nbt.Byte(0))
 		set("default_background", nbt.Byte(0))
-		set("alignment", nbt.String("center"))
+		tag.Set("alignment", nbt.String(alignmentNames[enumField(source, "alignment", alignmentNames...)]))
 	}
 }
 
