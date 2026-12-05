@@ -153,9 +153,10 @@ func expectGameruleSetChat(t *testing.T, c *servertest.Client, rule, value strin
 	t.Helper()
 	for gotID, data := range c.Stream() {
 		t.Helper()
-		switch gotID {
-		case protocol.IDPlayUpdateTime:
+		if servertest.TimeSync.Has(gotID) {
 			continue
+		}
+		switch gotID {
 		case protocol.IDPlaySystemChat:
 			var want protocol.Buffer
 			want.PutText(protocol.Text{Translate: "commands.gamerule.set",

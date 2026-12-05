@@ -19,29 +19,11 @@ import (
 // shoots, the bow puts an arrow into the world and the arrow flies, hits,
 // sticks and is picked up by the rules of its own pickup.
 
-// skeletonSkip is the background a client hears while an arrow or a
-// skeleton is being watched: the world's own traffic, the movement packets
-// everything streams, and the motion packets an arrow in flight sends a
-// tick at a time.
-func skeletonSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime,
-		protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-		protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-		protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-		protocol.IDPlayUnloadChunk, protocol.IDPlayWorldEvent,
-		protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-		protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-		protocol.IDPlayTeleportEntity, protocol.IDPlaySetEntityMotion,
-		protocol.IDPlayEntityAnimation, protocol.IDPlayEntityEquipment,
-		protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse,
-		protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySpawnEntity,
-		protocol.IDPlayEntityMetadata, protocol.IDPlayRemoveEntities,
-		protocol.IDPlaySoundEffect:
-		return true
-	}
-	return false
-}
+var skeletonSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).Or(servertest.EntityMoves).With(
+	protocol.IDPlayWorldEvent, protocol.IDPlaySetEntityMotion, protocol.IDPlayEntityAnimation,
+	protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse,
+	protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
+	protocol.IDPlayRemoveEntities, protocol.IDPlaySoundEffect).Has
 
 // waitForArrowMetadata listens for the arrow's own Set Entity Metadata
 // packet for the ticks given (none: the packets already sent) and reports it,

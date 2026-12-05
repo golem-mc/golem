@@ -1245,26 +1245,6 @@ func ReadWindBurst(c *Client, data []byte) WindBurst {
 	return e
 }
 
-// BlastSkip is the background a watching client hears while a monster is
-// being watched: the world's own traffic. The movement packets are kept —
-// the climb test reads a spider's rise out of them — and so are the sound
-// effects, the priming of a fuse being one of the things the tests watch
-// for.
-func BlastSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime,
-		protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate,
-		protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-		protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-		protocol.IDPlayUnloadChunk, protocol.IDPlayWorldEvent,
-		protocol.IDPlaySetEntityMotion,
-		protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlayEntityEquipment,
-		protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse:
-		return true
-	}
-	return false
-}
-
 // GivePearls puts a stack of sixteen ender pearls in the Thrower's first
 // hotbar slot.
 func GivePearls(t *testing.T, srv *server.Server) {

@@ -88,6 +88,17 @@ func TestASpawnedCowIsShownWithTypeAndState(t *testing.T) {
 	}
 }
 
+var cowDyingNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityMetadata,
+	protocol.IDPlayHurtAnimation, protocol.IDPlayLevelParticles, protocol.IDPlayPickupItem,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySetExperience, protocol.IDPlaySoundEffect,
+	protocol.IDPlayWorldEvent)
+
+var cowRemovedNoise = servertest.Background.Or(servertest.EntityMoves).With(
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata, protocol.IDPlayHurtAnimation, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySetExperience, protocol.IDPlaySoundEffect, protocol.IDPlayUnloadChunk)
+
 // TestHittingACowHurtsKnocksAndEventuallyKillsIt runs the whole fight: a
 // sword's hit lands through the same rule a player's fight runs — the fist's
 // one plus the sword's attack damage, on the ground so no critical — takes
@@ -207,6 +218,9 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 	// being the one being waited for.
 	dead := false
 	c.ReadTicks(srv, 5, func(gotID int32, data []byte) bool {
+		if cowDyingNoise.Has(gotID) {
+			return dead
+		}
 		switch gotID {
 		case protocol.IDPlayEntityEvent:
 			died := protocol.NewReader(data)
@@ -222,20 +236,6 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 			if died.Remaining() != 0 {
 				c.T.Errorf("entity status has %d bytes left over", died.Remaining())
 			}
-		case protocol.IDPlayHurtAnimation, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayEntityMetadata, protocol.IDPlayContainerSlot,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayLevelParticles:
-			// The killing hit's own tail, which the tick's death follows.
-		case protocol.IDPlayUpdateTime,
-			protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-			protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-			protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
-			protocol.IDPlaySetExperience, protocol.IDPlayPickupItem:
-			// Background, including the panicked run's traffic.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while the cow was dying", gotID)
 		}
@@ -253,6 +253,9 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 	var drops []servertest.ItemDrop
 	removed := false
 	c.ReadTicks(srv, 30, func(gotID int32, data []byte) bool {
+		if cowRemovedNoise.Has(gotID) {
+			return removed
+		}
 		switch gotID {
 		case protocol.IDPlaySpawnEntity:
 			drop := servertest.ParseItemSpawn(data)
@@ -274,16 +277,6 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 					removed = true
 				}
 			}
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlaySoundEffect, protocol.IDPlayEntityPosition,
-			protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-			protocol.IDPlayHeadRotation, protocol.IDPlayTeleportEntity,
-			protocol.IDPlayUnloadChunk, protocol.IDPlayEntityEvent,
-			protocol.IDPlayHurtAnimation, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayEntityMetadata, protocol.IDPlayContainerSlot,
-			protocol.IDPlayEntityEquipment, protocol.IDPlaySetExperience:
-			// Background, the corpse's own quiet, the killing hit's
-			// trailing packets and the taken orb's experience included.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while the cow was dying", gotID)
 		}
@@ -331,6 +324,19 @@ func TestHittingACowHurtsKnocksAndEventuallyKillsIt(t *testing.T) {
 	t.Fatal("no beef on the ground after the cow's removal")
 }
 
+var shearSoundNoise = servertest.Background.Or(servertest.EntityMoves).With(
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntitySoundEffect, protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect,
+	protocol.IDPlayUnloadChunk)
+
+var secondShearNoise = servertest.ChunkStream.Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayUpdateLight,
+	protocol.IDPlayWorldEvent)
+
 // TestShearingASheepDropsWoolAndMarksItSheared checks the shears on a sheep:
 // one to three wool of the sheep's own colour drop as item entities, and the
 // sheep is marked sheared on the metadata its fleece is drawn from — the low
@@ -374,6 +380,9 @@ func TestShearingASheepDropsWoolAndMarksItSheared(t *testing.T) {
 	sheared := false
 	shearedBefore := sheep.SheepByte
 	for gotID, data := range c.Stream() {
+		if shearSoundNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlaySpawnEntity:
 			drop := servertest.ParseItemSpawn(data)
@@ -399,13 +408,6 @@ func TestShearingASheepDropsWoolAndMarksItSheared(t *testing.T) {
 				}
 				sheared = true
 			}
-		case protocol.IDPlaySoundEffect, protocol.IDPlayEntitySoundEffect, protocol.IDPlayUpdateTime,
-			protocol.IDPlayUpdateLight, protocol.IDPlayEntityPosition,
-			protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-			protocol.IDPlayHeadRotation, protocol.IDPlayTeleportEntity,
-			protocol.IDPlayUnloadChunk, protocol.IDPlayEntityEquipment,
-			protocol.IDPlayContainerSlot, protocol.IDPlaySetEntityMotion:
-			// Background, the shearing sound and the lighter hand included.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X from a shearing", gotID)
 		}
@@ -452,19 +454,10 @@ func TestShearingASheepDropsWoolAndMarksItSheared(t *testing.T) {
 	c.Settle()
 	for range 2 {
 		c.SettleAndCollect(func(gotID int32, data []byte) {
+			if secondShearNoise.Has(gotID) {
+				return
+			}
 			switch gotID {
-			case protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-				protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-				protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-				protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent,
-				protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-				protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-				protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
-				protocol.IDPlaySetEntityMotion,
-				protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot:
-				// Background, a body's motion among it, and everything else
-				// the second click may lawfully cause — an equipment
-				// broadcast, a slot update — which is not wool.
 			case protocol.IDPlaySpawnEntity:
 				t.Error("a second shearing dropped wool off a sheared sheep")
 				drop := servertest.ParseItemSpawn(data)
@@ -480,6 +473,10 @@ func TestShearingASheepDropsWoolAndMarksItSheared(t *testing.T) {
 		})
 	}
 }
+
+var shearNoise = servertest.Background.Or(servertest.EntityMoves).With(
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityMetadata,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlayUnloadChunk)
 
 // TestTheShearReachesOnlyThePlayersWithinEarshot checks the reach of a
 // sheep's shear: it carries to the player at the sheep and not to one forty
@@ -520,6 +517,9 @@ func TestTheShearReachesOnlyThePlayersWithinEarshot(t *testing.T) {
 	// did not hear.
 	heard := false
 	for gotID, data := range shearer.Stream() {
+		if shearNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlayEntitySoundEffect:
 			if servertest.SoundIs(data, "minecraft:entity.sheep.shear") {
@@ -528,13 +528,6 @@ func TestTheShearReachesOnlyThePlayersWithinEarshot(t *testing.T) {
 		case protocol.IDPlaySpawnEntity:
 			drop := servertest.ParseItemSpawn(data)
 			shearer.ReadDropStack(&drop)
-		case protocol.IDPlayEntityMetadata:
-			// The sheep's new state, not a concern here.
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot, protocol.IDPlaySetEntityMotion:
 		default:
 			t.Fatalf("unexpected packet 0x%02X at the shearing", gotID)
 		}

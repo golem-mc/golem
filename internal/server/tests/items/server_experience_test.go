@@ -17,6 +17,12 @@ import (
 // tests do, and they read the answer off the Set Experience packet, which is
 // what a vanilla client builds its bar from.
 
+var experienceNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
+	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityMetadata, protocol.IDPlayPickupItem, protocol.IDPlayPingResponse,
+	protocol.IDPlayRemoveEntities, protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity, protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
+
 // readExperience reads packets until a Set Experience arrives, answering
 // keep-alives and stepping over the background an orb or a command leaves
 // behind: the orbs' own packets, the movements, the chunks, the feedback.
@@ -24,6 +30,9 @@ func readExperience(t *testing.T, c *servertest.Client) servertest.ExperienceRep
 	t.Helper()
 	for gotID, data := range c.Packets(servertest.ExpectTimeout) {
 		t.Helper()
+		if experienceNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlaySetExperience:
 			r := protocol.NewReader(data)
@@ -35,20 +44,6 @@ func readExperience(t *testing.T, c *servertest.Client) servertest.ExperienceRep
 				t.Errorf("set experience has %d bytes left over", r.Remaining())
 			}
 			return report
-		case protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlayPickupItem, protocol.IDPlayRemoveEntities,
-			protocol.IDPlaySystemChat, protocol.IDPlaySoundEffect,
-			protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayWorldEvent,
-			protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayAckBlockChange, protocol.IDPlayPingResponse,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
-			protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-			protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk:
-			// Background: the orb's own packets among them.
 		default:
 			t.Fatalf("unexpected packet 0x%02X while waiting for the experience", gotID)
 		}
@@ -57,6 +52,13 @@ func readExperience(t *testing.T, c *servertest.Client) servertest.ExperienceRep
 	return servertest.ExperienceReport{}
 }
 
+var deathNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
+	protocol.IDPlayContainerSlot, protocol.IDPlayDamageEvent, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent, protocol.IDPlayEntityMetadata, protocol.IDPlayHurtAnimation,
+	protocol.IDPlayPickupItem, protocol.IDPlayRemoveEntities, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySetHealth, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
+
 // awaitDeath reads packets until the Combat Death packet the dying player's
 // own connection is sent, stepping over everything else a death, a taken orb
 // or the world around them puts on the wire first.
@@ -64,24 +66,12 @@ func awaitDeath(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	for gotID := range c.Packets(servertest.ExpectTimeout) {
 		t.Helper()
+		if deathNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlayCombatDeath:
 			return
-		case protocol.IDPlaySetHealth, protocol.IDPlayDamageEvent,
-			protocol.IDPlayHurtAnimation, protocol.IDPlayEntityEvent,
-			protocol.IDPlaySystemChat, protocol.IDPlaySoundEffect,
-			protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlayPickupItem, protocol.IDPlayRemoveEntities,
-			protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayWorldEvent,
-			protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
-			protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-			protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk:
-			// Background: the death's own telling among it.
 		default:
 			t.Fatalf("unexpected packet 0x%02X while waiting for the death", gotID)
 		}
@@ -627,28 +617,24 @@ func TestHighLevelDeathOrbs(t *testing.T) {
 	taker.Disconnect()
 }
 
+var respawnNoise = servertest.Background.Or(servertest.ChunkStream).Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata, protocol.IDPlayPickupItem, protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySystemChat, protocol.IDPlayWorldEvent)
+
 // awaitRespawn reads packets until the Respawn packet the respawn sequence
 // opens with, stepping over everything else the dying minute put on the wire.
 func awaitRespawn(t *testing.T, c *servertest.Client) {
 	t.Helper()
 	for gotID := range c.Packets(servertest.ExpectTimeout) {
 		t.Helper()
+		if respawnNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlayRespawn:
 			return
-		case protocol.IDPlayEntityEvent, protocol.IDPlaySystemChat, protocol.IDPlaySoundEffect,
-			protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlayPickupItem, protocol.IDPlayRemoveEntities,
-			protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayWorldEvent,
-			protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
-			protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-			protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk:
-			// Background: the world going on without the body.
 		default:
 			t.Fatalf("unexpected packet 0x%02X while waiting for the respawn", gotID)
 		}

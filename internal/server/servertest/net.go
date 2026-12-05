@@ -167,17 +167,7 @@ func (c *Client) ClickHashedComponents(added, removed int32) {
 // wrongly-acted-on action sends go out within the tick it was handled in.
 const QuietTicks = 10
 
-// background is the traffic a world sends on its own, which a dropped packet
-// never produces and a handled one always answers with more than.
-func background(id int32, _ []byte) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-		protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-		protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk:
-		return true
-	}
-	return false
-}
+var quiet = Background.Or(ChunkLoad)
 
 // ExpectNothing runs QuietTicks ticks (none on a stopped loop) and fails if anything but background
 // arrives. It is what "the packet was dropped whole" looks like from the
@@ -188,7 +178,7 @@ func (c *Client) ExpectNothing(srv *server.Server) {
 	if srv.TickEnded() == nil {
 		n = 0 // a stopped loop runs no tick; the test drove the ones it wanted
 	}
-	c.ExpectNoneWithinTicks(srv, n, func(id int32, data []byte) bool { return !background(id, data) })
+	c.ExpectNoneWithinTicks(srv, n, func(id int32, data []byte) bool { return !quiet.Has(id) })
 }
 
 // SendPosition reports a step of position alone, the Set Player Position

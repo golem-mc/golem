@@ -18,6 +18,11 @@ import (
 // item a copy to spend and the original stays whole.
 // vanilla: DyeItem.interactLivingEntity, Player.interactOn
 
+var dyeNoise = servertest.Background.Or(servertest.EntityMoves).Or(servertest.BlockChanges).With(
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntitySoundEffect, protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect, protocol.IDPlayUnloadChunk)
+
 // awaitSheepColour reads the wire until the sheep's own byte arrives and
 // hands it back — the low nibble the colour, bit 0x10 the sheared flag —
 // at the mob readers' own tolerance, the wool a shearing drops consumed
@@ -26,6 +31,9 @@ func awaitSheepColour(srv *server.Server, c *servertest.Client, entityID int32) 
 	c.T.Helper()
 	var colour uint8
 	if c.ReadTicks(srv, 200, func(packetID int32, data []byte) bool {
+		if dyeNoise.Has(packetID) {
+			return false
+		}
 		switch packetID {
 		case protocol.IDPlayEntityMetadata:
 			meta := protocol.NewReader(data)
@@ -52,17 +60,6 @@ func awaitSheepColour(srv *server.Server, c *servertest.Client, entityID int32) 
 				c.T.Fatalf("unexpected packet 0x%02X waiting for the sheep's colour", packetID)
 			}
 			c.ReadDropStack(&drop)
-		case protocol.IDPlayEntitySoundEffect, protocol.IDPlaySoundEffect,
-			protocol.IDPlayUpdateTime,
-			protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayUnloadChunk,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot,
-			protocol.IDPlayEntityEvent, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayRemoveEntities:
-			// Background: the shearing or dyeing sound, the clock, the
-			// lighter hand.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X waiting for the sheep's colour", packetID)
 		}

@@ -11,31 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// expectBlockEntityData reads the packet the server broadcasts a block
-// entity's data with, stepping over the noise a command's run and a ticking
-// world fill the stream with, and fails when none arrives within ten seconds.
-func expectBlockEntityData(t *testing.T, c *servertest.Client) []byte {
-	t.Helper()
-	for id, data := range c.Stream() {
-		switch id {
-		case protocol.IDPlayBlockEntityData:
-			return data
-		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlayWorldEvent,
-			protocol.IDPlaySoundEffect, protocol.IDPlayUpdateLight,
-			protocol.IDPlayUpdateTime, protocol.IDPlayEntityMetadata,
-			protocol.IDPlaySystemChat, protocol.IDPlayAckBlockChange,
-			protocol.IDPlaySetHealth, protocol.IDPlayKeepAlive,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
-		default:
-			t.Fatalf("unexpected packet 0x%02X while waiting for block entity data", id)
-		}
-	}
-	t.Fatal("block entity data did not arrive within 10s")
-	return nil
-}
-
 // TestSetblockGivesTheBlockItsTag checks the block entity tag a block
 // argument carries: a tag for a block entity this server does not model is
 // carried by the chunk whole and told to the clients as the update tag the

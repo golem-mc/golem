@@ -21,19 +21,8 @@ import (
 // deadline only covers the tick loop's real-time pace.
 const shieldDeadlineTicks = 400
 
-// shieldSkip steps over only the world's own background, so a shield's
-// news — health, sounds, slots, damage events — is all heard.
-func shieldSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime,
-		protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-		protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-		protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-		protocol.IDPlayUnloadChunk, protocol.IDPlayPingResponse:
-		return true
-	}
-	return false
-}
+var shieldSkip = servertest.Background.Or(servertest.BlockChanges).Or(servertest.ChunkStream).With(
+	protocol.IDPlayPingResponse).Has
 
 // shieldBlocker joins a survival world, raises the shield in the off hand,
 // and returns the client standing at it.

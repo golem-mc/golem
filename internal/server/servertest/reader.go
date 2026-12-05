@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 	"iter"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -244,6 +245,57 @@ func (c *Client) Packets(d time.Duration) iter.Seq2[int32, []byte] {
 	}
 }
 
+type PacketSet [256]bool
+
+func NewPacketSet(ids ...int32) PacketSet { return PacketSet{}.With(ids...) }
+
+func (s PacketSet) With(ids ...int32) PacketSet {
+	for _, id := range ids {
+		s[id] = true
+	}
+	return s
+}
+
+func (s PacketSet) Or(o PacketSet) PacketSet {
+	for id, in := range o {
+		s[id] = s[id] || in
+	}
+	return s
+}
+
+func (s PacketSet) Has(id int32) bool { return uint32(id) < uint32(len(s)) && s[id] }
+
+var TimeSync = NewPacketSet(protocol.IDPlayUpdateTime)
+
+var Background = TimeSync.With(protocol.IDPlayUpdateLight)
+
+var ChunkLoad = NewPacketSet(
+	protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
+	protocol.IDPlayCenterChunk)
+
+var ChunkStream = ChunkLoad.With(protocol.IDPlayUnloadChunk)
+
+var EntityMoves = NewPacketSet(
+	protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
+	protocol.IDPlayHeadRotation, protocol.IDPlayTeleportEntity)
+
+var BlockChanges = NewPacketSet(protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks)
+
+func (c *Client) ExpectSkipping(packetID int32, skip PacketSet, steps ...func(id int32, data []byte) bool) []byte {
+	c.T.Helper()
+	for gotID, data := range c.Packets(ExpectTimeout) {
+		if gotID == packetID {
+			return data
+		}
+		if skip.Has(gotID) || slices.ContainsFunc(steps, func(step func(int32, []byte) bool) bool { return step(gotID, data) }) {
+			continue
+		}
+		c.T.Fatalf("got packet 0x%02X, want 0x%02X", gotID, packetID)
+	}
+	c.T.Fatalf("packet 0x%02X did not arrive within %s", packetID, ExpectTimeout)
+	return nil
+}
+
 // Pump hands consume every packet within d that skip does not name, until
 // consume says the wait is over, and reports whether it did. A nil skip
 // steps over nothing.
@@ -293,9 +345,10 @@ func (c *Client) SettleAndCollectWithin(d time.Duration, record func(id int32, d
 			}
 			// A test's own ping, answered late and still on the wire:
 			// not the answer this settle is waiting on.
-		case protocol.IDPlayUpdateTime:
 		default:
-			record(id, data)
+			if id != protocol.IDPlayUpdateTime {
+				record(id, data)
+			}
 		}
 	}
 	c.T.Fatalf("no ping response within %s", d)

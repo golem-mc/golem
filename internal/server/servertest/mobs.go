@@ -174,25 +174,11 @@ func HostileTestConfig() *config.Config {
 // source is seeded by its spawn, so what it does and when is the same every run.
 const HostileTicks = 400
 
-// HostileSkip is the background any client hears while a zombie is being
-// watched: the world's own traffic and the movement packets everything
-// streams.
-func HostileSkip(id int32) bool {
-	switch id {
-	case protocol.IDPlayUpdateTime,
-		protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-		protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-		protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-		protocol.IDPlayUnloadChunk, protocol.IDPlayWorldEvent,
-		protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-		protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-		protocol.IDPlayTeleportEntity, protocol.IDPlaySetEntityMotion,
-		protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlayEntityEquipment,
-		protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse:
-		return true
-	}
-	return false
-}
+var hostileTraffic = Background.Or(ChunkStream).Or(BlockChanges).Or(EntityMoves).With(
+	protocol.IDPlayWorldEvent, protocol.IDPlaySetEntityMotion, protocol.IDPlayEntityAnimation,
+	protocol.IDPlaySwingAnimation, protocol.IDPlayContainerSlot, protocol.IDPlayPingResponse)
+
+var HostileSkip = hostileTraffic.With(protocol.IDPlayEntityEquipment).Has
 
 // ZombieMetadata is one Set Entity Metadata packet's reading of a zombie's
 // state: the health of the body, the two flag bytes it can carry, and the
@@ -309,18 +295,16 @@ func (c *Client) ExpectHostilePacket(srv *server.Server, packetID int32, check f
 	}
 }
 
-// LeashBackground reports whether a packet is traffic every leash reader
-// steps over: the mob tests' own background, plus the block-change ack of
-// one of these tests' clicks, and the telling of a holder's death — its
-// health, its combat death, its respawn screen, its position sync.
-func LeashBackground(packetID int32) bool {
-	switch packetID {
-	case protocol.IDPlayAckBlockChange, protocol.IDPlaySetHealth,
-		protocol.IDPlayCombatDeath, protocol.IDPlayRespawn, protocol.IDPlaySyncPosition,
-		protocol.IDPlaySetPassengers:
-		return true
+var leashBackground = mobBackground.With(
+	protocol.IDPlaySetHealth, protocol.IDPlayCombatDeath, protocol.IDPlayRespawn,
+	protocol.IDPlaySyncPosition, protocol.IDPlaySetPassengers)
+
+func (c *Client) ownMetadata(id int32, data []byte) bool {
+	if id != protocol.IDPlayEntityMetadata {
+		return false
 	}
-	return MobBackground(packetID)
+	body := protocol.NewReader(data).ReadVarInt()
+	return body == c.PlayerEntityID || c.mobs[body]
 }
 
 // ExpectLinkPacket reads the next Set Entity Link whole — the two entity
@@ -328,35 +312,15 @@ func LeashBackground(packetID int32) bool {
 // standing for none — skipping the traffic every leash reader steps over.
 func (c *Client) ExpectLinkPacket() (attached, holding int32) {
 	c.T.Helper()
-	for gotID, data := range c.Packets(ExpectTimeout) {
-		c.T.Helper()
-		switch gotID {
-		case protocol.IDPlaySetEntityLink:
-			r := protocol.NewReader(data)
-			attached, holding = r.ReadI32(), r.ReadI32()
-			if err := r.Err(); err != nil {
-				c.T.Fatalf("set entity link: %v", err)
-			}
-			if r.Remaining() != 0 {
-				c.T.Errorf("set entity link has %d bytes left over", r.Remaining())
-			}
-			return attached, holding
-		case protocol.IDPlayEntityMetadata:
-			// The player's own pose turning, or a body this test spawned —
-			// the same metadata the mob tests step over.
-			id := protocol.NewReader(data).ReadVarInt()
-			if id != c.PlayerEntityID && !c.mobs[id] {
-				c.T.Fatalf("metadata about body %d while waiting for a link", id)
-			}
-		default:
-			if LeashBackground(gotID) {
-				continue
-			}
-			c.T.Fatalf("unexpected packet 0x%02X while waiting for a link: % X", gotID, data)
-		}
+	r := protocol.NewReader(c.ExpectSkipping(protocol.IDPlaySetEntityLink, leashBackground, c.ownMetadata))
+	attached, holding = r.ReadI32(), r.ReadI32()
+	if err := r.Err(); err != nil {
+		c.T.Fatalf("set entity link: %v", err)
 	}
-	c.T.Fatalf("no link packet within %s", ExpectTimeout)
-	return 0, 0
+	if r.Remaining() != 0 {
+		c.T.Errorf("set entity link has %d bytes left over", r.Remaining())
+	}
+	return attached, holding
 }
 
 // ExpectTieAnswer collects the whole telling of one tie: the Set Entity
@@ -407,7 +371,7 @@ func (c *Client) ExpectTieAnswer() (attached, holding int32, slot int16, stack p
 				c.T.Fatalf("metadata about body %d while waiting for a tie's answer", id)
 			}
 		default:
-			if LeashBackground(gotID) {
+			if leashBackground.Has(gotID) {
 				continue
 			}
 			c.T.Fatalf("unexpected packet 0x%02X while waiting for a tie's answer: % X", gotID, rangeData)
@@ -464,23 +428,12 @@ func ReadKnotSpawn(c *Client, data []byte) (SpawnedKnot, bool) {
 // leash reader steps over walked past on the way.
 func (c *Client) ExpectKnotSpawn() SpawnedKnot {
 	c.T.Helper()
-	for gotID, data := range c.Packets(ExpectTimeout) {
-		c.T.Helper()
-		switch gotID {
-		case protocol.IDPlaySpawnEntity:
-			if k, ok := ReadKnotSpawn(c, data); ok {
-				return k
-			}
-			c.T.Fatalf("a spawn that is not a knot's while waiting for one: % X", data)
-		default:
-			if LeashBackground(gotID) {
-				continue
-			}
-			c.T.Fatalf("unexpected packet 0x%02X while waiting for the knot: % X", gotID, data)
-		}
+	data := c.ExpectSkipping(protocol.IDPlaySpawnEntity, leashBackground)
+	k, ok := ReadKnotSpawn(c, data)
+	if !ok {
+		c.T.Fatalf("a spawn that is not a knot's while waiting for one: % X", data)
 	}
-	c.T.Fatalf("no knot spawn within %s", ExpectTimeout)
-	return SpawnedKnot{}
+	return k
 }
 
 // ExpectLeashDrop waits for the lead laid down — the item's own spawn and
@@ -488,28 +441,15 @@ func (c *Client) ExpectKnotSpawn() SpawnedKnot {
 // them — and returns the drop with its position and stack.
 func (c *Client) ExpectLeashDrop() ItemDrop {
 	c.T.Helper()
-	for gotID, data := range c.Packets(ExpectTimeout) {
-		c.T.Helper()
-		switch gotID {
-		case protocol.IDPlaySpawnEntity:
-			k := ParseItemSpawn(data)
-			if k.EntityID == 0 {
-				c.T.Fatalf("a spawn that is not an item's while waiting for the lead: % X", data)
-			}
-			// The drop's metadata follows its spawn in the same write, so
-			// the stack is the reading of the very next packet.
-			c.ReadDropStack(&k)
-			return k
-		default:
-			// The dying body's pose and health come before its drops.
-			if LeashBackground(gotID) || gotID == protocol.IDPlayEntityMetadata {
-				continue
-			}
-			c.T.Fatalf("unexpected packet 0x%02X while waiting for the dropped lead: % X", gotID, data)
-		}
+	// The dying body's pose and health come before its drops.
+	data := c.ExpectSkipping(protocol.IDPlaySpawnEntity, leashBackground.With(protocol.IDPlayEntityMetadata))
+	k := ParseItemSpawn(data)
+	if k.EntityID == 0 {
+		c.T.Fatalf("a spawn that is not an item's while waiting for the lead: % X", data)
 	}
-	c.T.Fatalf("no dropped lead within %s", ExpectTimeout)
-	return ItemDrop{}
+	// The drop's metadata follows its spawn in the same write.
+	c.ReadDropStack(&k)
+	return k
 }
 
 // AwaitKnotRemoval waits for the Remove Entities taking the knot down — a
@@ -528,7 +468,7 @@ func (c *Client) AwaitKnotRemoval(entityID int32) bool {
 				}
 			}
 		default:
-			if LeashBackground(gotID) || gotID == protocol.IDPlaySetEntityLink {
+			if leashBackground.Has(gotID) || gotID == protocol.IDPlaySetEntityLink {
 				continue
 			}
 			c.T.Fatalf("unexpected packet 0x%02X while waiting for the knot to come down: % X", gotID, data)
@@ -997,32 +937,13 @@ func MobTestConfig() *config.Config {
 	return cfg
 }
 
-// MobBackground reports whether a packet is traffic every mob reader steps
-// over: the world's own stream, the trailing packets of a landed hit, and the
-// orb a player just took — its Set Experience and Pickup are written direct,
-// ahead of the spawn and metadata the mailbox queues, so they can land in
-// front of anything.
-func MobBackground(packetID int32) bool {
-	switch packetID {
-	case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-		protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayChunkData,
-		protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-		protocol.IDPlayCenterChunk, protocol.IDPlaySoundEffect,
-		protocol.IDPlayWorldEvent, protocol.IDPlayEntityPosition,
-		protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-		protocol.IDPlayHeadRotation, protocol.IDPlayTeleportEntity,
-		protocol.IDPlayUnloadChunk, protocol.IDPlayContainerSlot,
-		protocol.IDPlayEntityEquipment, protocol.IDPlayRemoveEntities,
-		protocol.IDPlaySystemChat, protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation,
-		protocol.IDPlayLevelParticles, protocol.IDPlayDamageEvent,
-		protocol.IDPlayHurtAnimation, protocol.IDPlayEntityEvent,
-		protocol.IDPlaySetEntityMotion, protocol.IDPlaySetExperience,
-		protocol.IDPlayPickupItem, protocol.IDPlayAckBlockChange,
-		protocol.IDPlayBlockEntityData:
-		return true
-	}
-	return false
-}
+var mobBackground = Background.Or(BlockChanges).Or(ChunkStream).Or(EntityMoves).With(
+	protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent, protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment, protocol.IDPlayRemoveEntities, protocol.IDPlaySystemChat,
+	protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlayLevelParticles,
+	protocol.IDPlayDamageEvent, protocol.IDPlayHurtAnimation, protocol.IDPlayEntityEvent,
+	protocol.IDPlaySetEntityMotion, protocol.IDPlaySetExperience, protocol.IDPlayPickupItem,
+	protocol.IDPlayAckBlockChange, protocol.IDPlayBlockEntityData)
 
 // ExpectMobPacket reads packets until the asked-for one turns up, answering
 // keep-alives and skipping the background any client hears while a mob is
@@ -1034,43 +955,21 @@ func MobBackground(packetID int32) bool {
 // be sent and may as well fail the test over now.
 func (c *Client) ExpectMobPacket(packetID int32) []byte {
 	c.T.Helper()
-	for gotID, data := range c.Packets(ExpectTimeout) {
-		c.T.Helper()
-		switch gotID {
-		case packetID:
-			if packetID == protocol.IDPlaySpawnEntity {
-				if c.mobs == nil {
-					c.mobs = map[int32]bool{}
-				}
-				c.mobs[protocol.NewReader(data).ReadVarInt()] = true
-			}
-			return data
-		case protocol.IDPlayEntityMetadata:
-			// The player's own metadata turning — a pose or a skin layer
-			// the world was told about — is background to a mob test the
-			// same way the removals are, and so is an earlier mob's (the
-			// hurt of its fall) while the next one's spawn is waited for.
-			id := protocol.NewReader(data).ReadVarInt()
-			if id == c.PlayerEntityID || packetID == protocol.IDPlaySpawnEntity && c.mobs[id] {
-				continue
-			}
-			c.T.Fatalf("metadata about another body while waiting for 0x%02X", packetID)
-		case protocol.IDPlayUpdateAttributes:
-			// An earlier mob's attribute sync, sent a tick after its spawn
-			// and landing while the next spawn is waited for.
-			if packetID == protocol.IDPlaySpawnEntity && c.mobs[protocol.NewReader(data).ReadVarInt()] {
-				continue
-			}
-			c.T.Fatalf("unexpected packet 0x%02X while waiting for 0x%02X: % X", gotID, packetID, data)
-		default:
-			if MobBackground(gotID) {
-				continue
-			}
-			c.T.Fatalf("unexpected packet 0x%02X while waiting for 0x%02X: % X", gotID, packetID, data)
+	data := c.ExpectSkipping(packetID, mobBackground, func(id int32, data []byte) bool {
+		if packetID != protocol.IDPlaySpawnEntity {
+			return id == protocol.IDPlayEntityMetadata && protocol.NewReader(data).ReadVarInt() == c.PlayerEntityID
 		}
+		body := protocol.NewReader(data).ReadVarInt()
+		return (id == protocol.IDPlayEntityMetadata && (body == c.PlayerEntityID || c.mobs[body])) ||
+			(id == protocol.IDPlayUpdateAttributes && c.mobs[body])
+	})
+	if packetID == protocol.IDPlaySpawnEntity {
+		if c.mobs == nil {
+			c.mobs = map[int32]bool{}
+		}
+		c.mobs[protocol.NewReader(data).ReadVarInt()] = true
 	}
-	c.T.Fatalf("packet 0x%02X did not arrive within %s", packetID, ExpectTimeout)
-	return nil
+	return data
 }
 
 // SpawnedMob is one mob as the wire has it arrive: its entity ID and UUID,
@@ -1798,6 +1697,11 @@ func (c *Client) useOn(entityID int32, sneak bool) {
 	})
 }
 
+var movementNoise = Background.With(
+	protocol.IDPlaySoundEffect, protocol.IDPlayHeadRotation, protocol.IDPlayUnloadChunk,
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment, protocol.IDPlayLevelParticles,
+	protocol.IDPlaySetEntityMotion)
+
 // ExpectMobMovement reads until any of the packets a mob's step can travel as
 // arrives within n ticks and reports which one came, which is the whole
 // assertion: the mob moved, and the client was told it did.
@@ -1810,16 +1714,10 @@ func (c *Client) ExpectMobMovement(srv *server.Server, n int) int32 {
 			protocol.IDPlayEntityRotation, protocol.IDPlayTeleportEntity:
 			got = gotID
 			return true
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlaySoundEffect, protocol.IDPlayHeadRotation,
-			protocol.IDPlayUnloadChunk, protocol.IDPlayContainerSlot,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayLevelParticles,
-			protocol.IDPlaySetEntityMotion:
-			// Background traffic, the sword's own wear, the blow's
-			// particles and the running mob's motion among it.
-			return false
 		}
-		c.T.Fatalf("unexpected packet 0x%02X while waiting for a movement", gotID)
+		if !movementNoise.Has(gotID) {
+			c.T.Fatalf("unexpected packet 0x%02X while waiting for a movement", gotID)
+		}
 		return false
 	}) {
 		c.T.Fatalf("the mob did not move within %d ticks", n)
@@ -1910,7 +1808,7 @@ func (c *Client) ReadDropStack(d *ItemDrop) {
 			// own traffic, the kill's trailing packets, and the orb a
 			// player just picked up, its direct Set Experience and Pickup
 			// among them.
-			if MobBackground(gotID) {
+			if mobBackground.Has(gotID) {
 				continue
 			}
 			c.T.Fatalf("unexpected packet 0x%02X while waiting for a drop's metadata: % X", gotID, data)
@@ -2315,6 +2213,10 @@ func MustState(t *testing.T, name string, props map[string]string) uint16 {
 	return state
 }
 
+var blockEntityNoise = Background.Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlaySoundEffect, protocol.IDPlaySystemChat)
+
 // AwaitBlockEntityData reads the next Block Entity Data packet, returning
 // its position, its block entity type and the NBT it carries. The packets a
 // block change also produces ride past — a mob's arrival fails the wait,
@@ -2322,14 +2224,12 @@ func MustState(t *testing.T, name string, props map[string]string) uint16 {
 func (c *Client) AwaitBlockEntityData() (x, y, z int32, beType int32, data nbt.Compound) {
 	c.T.Helper()
 	for id, raw := range c.Packets(ExpectTimeout) {
+		if blockEntityNoise.Has(id) {
+			continue
+		}
 		switch id {
 		case protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata:
 			c.T.Fatalf("a mob's body (packet 0x%02X) while waiting for block entity data", id)
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayAckBlockChange,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlaySystemChat, protocol.IDPlaySoundEffect:
-			// The change's own traffic; read past it.
 		case protocol.IDPlayBlockEntityData:
 			r := protocol.NewReader(raw)
 			x, y, z = r.ReadPosition()
@@ -2459,11 +2359,6 @@ type VariantSeen struct {
 	offHand  protocol.ItemStack
 }
 
-// VariantSkip is the background a variant test reads past.
-func VariantSkip(id int32) bool {
-	return id != protocol.IDPlayEntityEquipment && HostileSkip(id)
-}
-
 // WatchVariant reads the pairing of the next mob of the kind named:
 // Spawn Entity, Set Entity Metadata, Set Equipment where it carries any,
 // and Update Attributes, which the pairing sends last.
@@ -2474,7 +2369,7 @@ func (c *Client) WatchVariant(srv *server.Server, kind string) VariantSeen {
 		c.T.Fatalf("the entity type registry has no %s", kind)
 	}
 	seen := VariantSeen{Meta: map[uint8][]int32{}, Attrs: map[int32]float64{}}
-	done := c.ReadTicksSkipping(srv, HostileTicks, VariantSkip, func(id int32, data []byte) bool {
+	done := c.ReadTicksSkipping(srv, HostileTicks, hostileTraffic.Has, func(id int32, data []byte) bool {
 		r := protocol.NewReader(data)
 		switch id {
 		case protocol.IDPlaySpawnEntity:

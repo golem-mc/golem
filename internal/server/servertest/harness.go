@@ -732,6 +732,16 @@ func (c *Client) MarkLoaded() {
 	c.T.Fatalf("the loaded ping did not come back within %s", ExpectTimeout)
 }
 
+var playNoise = Background.Or(ChunkStream).Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayBlockEntityData, protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata, protocol.IDPlaySetHealth,
+	protocol.IDPlayUpdateAttributes, protocol.IDPlayDamageEvent, protocol.IDPlaySetEntityMotion,
+	protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlayLevelParticles,
+	protocol.IDPlayEntityEvent, protocol.IDPlayHurtAnimation, protocol.IDPlayPickupItem,
+	protocol.IDPlayRemoveEntities, protocol.IDPlayUpdateTags, protocol.IDPlayUpdateRecipes,
+	protocol.IDPlayRecipeBookSettings, protocol.IDPlayAckBlockChange,
+	protocol.IDPlayPlayerInfoUpdate)
+
 // ExpectPlay reads packetID, answering keep-alives and skipping background
 // world and entity updates that can arrive between a command and its reply.
 func (c *Client) ExpectPlay(packetID int32) []byte {
@@ -743,44 +753,12 @@ func (c *Client) ExpectPlay(packetID int32) []byte {
 	defer func() { c.Unread(lids...) }()
 	for gotID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
-		if gotID == packetID {
+		switch {
+		case gotID == packetID:
 			return data
-		}
-		switch gotID {
-		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayBlockEntityData,
-			protocol.IDPlayUpdateLight, protocol.IDPlayUpdateTime:
-			// A fill's batched section update is the same noise as a
-			// single block update.
-		case protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-			protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-			protocol.IDPlayUnloadChunk:
-			// The paced chunk stream behind a move still owed its view;
-			// background to anything else a test waits for.
-		case protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-			protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlaySetHealth, protocol.IDPlayUpdateAttributes,
-			protocol.IDPlayDamageEvent, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation, protocol.IDPlayLevelParticles,
-			protocol.IDPlayEntityEvent, protocol.IDPlayHurtAnimation,
-			protocol.IDPlayPickupItem, protocol.IDPlayRemoveEntities:
-			// A summon's spawn notice, a drifting body's motion, a blow's
-			// effects: noise to a test waiting for an answer.
-		case protocol.IDPlayUpdateTags, protocol.IDPlayUpdateRecipes,
-			protocol.IDPlayRecipeBookSettings:
-			// What a data pack reload sends every player again.
-		case protocol.IDPlayAckBlockChange:
-			// The tick end's answer to an interaction of this client's own:
-			// it rides behind the updates at whatever tick the loop has
-			// run, so it can land in front of anything a test waits for.
-		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity:
-		case protocol.IDPlayPlayerInfoUpdate:
-			// The latency refresh the tab list gets on the loop's clock,
-			// which a test slowed past it by a loaded machine sees.
-		case protocol.IDPlayBlockAction:
+		case gotID == protocol.IDPlayBlockAction:
 			lids = append(lids, PushedPacket{Id: gotID, Data: data})
-		default:
+		case !playNoise.Has(gotID):
 			c.T.Fatalf("got packet 0x%02X, want 0x%02X", gotID, packetID)
 		}
 	}

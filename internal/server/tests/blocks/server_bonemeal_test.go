@@ -155,6 +155,10 @@ func TestASaplingWithNoRoomDoesNotGrow(t *testing.T) {
 	}
 }
 
+var swingNoise = servertest.Background.Or(servertest.BlockChanges).With(
+	protocol.IDPlayAckBlockChange, protocol.IDPlaySetHealth, protocol.IDPlaySystemChat,
+	protocol.IDPlayWorldEvent)
+
 // TestBoneMealSwingsTheUseArm checks what makes the use show on the
 // screen: the vanilla answer to a target the bone meal accepts is the
 // arm swing the server broadcasts, which is the animation the client
@@ -173,6 +177,9 @@ func TestBoneMealSwingsTheUseArm(t *testing.T) {
 	c.UseBlock(5, 64, 0)
 	swung := false
 	for gotID, data := range c.Packets(servertest.ExpectTimeout) {
+		if swingNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlaySwingAnimation:
 			r := protocol.NewReader(data)
@@ -183,13 +190,6 @@ func TestBoneMealSwingsTheUseArm(t *testing.T) {
 				t.Errorf("hand = %d, want %d (the main hand)", got, protocol.HandMain)
 			}
 			swung = true
-		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayUpdateLight, protocol.IDPlayUpdateTime,
-			protocol.IDPlayWorldEvent, protocol.IDPlayAckBlockChange,
-			protocol.IDPlaySetHealth, protocol.IDPlaySystemChat:
-			// The sparkle, the stage, the light, the click's own ack and
-			// a peaceful world's topped-up bars — beside the swing, not
-			// it.
 		default:
 			t.Fatalf("unexpected packet 0x%02X while waiting for the use swing", gotID)
 		}
