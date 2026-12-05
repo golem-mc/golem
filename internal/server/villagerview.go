@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/golem-mc/golem/internal/server/entity"
@@ -19,23 +20,20 @@ type villageView struct {
 func (v *villageView) Dimension() string { return v.dim.name }
 
 func (v *villageView) POIs(match func(rules.POIKind) bool, x, y, z int32, radius int) []entity.Waypoint {
-	type hit struct {
-		p    entity.Waypoint
-		dist int64
-	}
-	var hits []hit
-	for _, p := range v.dim.villages.Around(int(x), int(y), int(z), radius, v.tick, rules.VillageScanTicks) {
-		if match(p.Kind) {
-			dx, dy, dz := int64(p.X)-int64(x), int64(p.Y)-int64(y), int64(p.Z)-int64(z)
-			hits = append(hits, hit{entity.Waypoint{X: int32(p.X), Y: int32(p.Y), Z: int32(p.Z)}, dx*dx + dy*dy + dz*dz})
-		}
-	}
-	slices.SortStableFunc(hits, func(a, b hit) int { return int(a.dist - b.dist) })
-	out := make([]entity.Waypoint, len(hits))
-	for i, h := range hits {
-		out[i] = h.p
+	pois := v.dim.villages.Around(match, int(x), int(y), int(z), radius, v.tick, rules.VillageScanTicks)
+	slices.SortStableFunc(pois, func(a, b rules.POI) int {
+		return cmp.Compare(sqDist(a, x, y, z), sqDist(b, x, y, z))
+	})
+	out := make([]entity.Waypoint, 0, len(pois))
+	for _, p := range pois {
+		out = append(out, entity.Waypoint{X: int32(p.X), Y: int32(p.Y), Z: int32(p.Z)})
 	}
 	return out
+}
+
+func sqDist(p rules.POI, x, y, z int32) int64 {
+	dx, dy, dz := int64(p.X)-int64(x), int64(p.Y)-int64(y), int64(p.Z)-int64(z)
+	return dx*dx + dy*dy + dz*dz
 }
 
 func (v *villageView) Claimed(x, y, z int32) bool {

@@ -254,7 +254,7 @@ func (v *VillageIndex) OccupiedAround(x, y, z, radius int) []POI {
 	return out
 }
 
-func (v *VillageIndex) Around(x, y, z, radius int, tick, maxAge int64) []POI {
+func (v *VillageIndex) Around(match func(POIKind) bool, x, y, z, radius int, tick, maxAge int64) []POI {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	var out []POI
@@ -262,7 +262,7 @@ func (v *VillageIndex) Around(x, y, z, radius int, tick, maxAge int64) []POI {
 		for cz := (z - radius) >> 4; cz <= (z+radius)>>4; cz++ {
 			for _, p := range v.inChunk(world.ChunkPos{X: int32(cx), Z: int32(cz)}, tick, maxAge) {
 				dx, dy, dz := p.X-x, p.Y-y, p.Z-z
-				if dx*dx+dy*dy+dz*dz <= radius*radius {
+				if dx*dx+dy*dy+dz*dz <= radius*radius && (match == nil || match(p.Kind)) {
 					out = append(out, p)
 				}
 			}
