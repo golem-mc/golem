@@ -837,6 +837,10 @@ func (c *Client) ExpectHealth() HealthReport {
 	return h
 }
 
+var survivalNoise = Background.Or(ChunkStream).Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayWorldEvent)
+
 // ExpectSurvival reads packets until it finds the one the test asked for,
 // answering keep-alives and skipping the background traffic that reaches any
 // client between the ones a survival test cares about: the time sync, the
@@ -845,27 +849,7 @@ func (c *Client) ExpectHealth() HealthReport {
 // about, none of those are worth failing a test over on arrival.
 func (c *Client) ExpectSurvival(packetID int32) []byte {
 	c.T.Helper()
-	for gotID, data := range c.Packets(ExpectTimeout) {
-		c.T.Helper()
-		switch gotID {
-		case protocol.IDPlayUpdateTime,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity,
-			protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-			protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-			protocol.IDPlayUnloadChunk, protocol.IDPlaySoundEffect,
-			protocol.IDPlayWorldEvent:
-			// Background traffic; not the packet we are waiting for.
-		case packetID:
-			return data
-		default:
-			c.T.Fatalf("unexpected packet 0x%02X while waiting for 0x%02X", gotID, packetID)
-		}
-	}
-	c.T.Fatalf("packet 0x%02X did not arrive within %s", packetID, ExpectTimeout)
-	return nil
+	return c.ExpectSkipping(packetID, survivalNoise)
 }
 
 // ExpectDamageEvent reads the next Damage Event and checks whose body the
@@ -1061,6 +1045,17 @@ func AbilityFlagsFor(mode uint8) int8 {
 	}
 }
 
+var modeNoise = Background.Or(ChunkLoad).Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlayWorldEvent)
+
 // ExpectModePackets reads the packets one /gamemode produces on the wire for
 // the client whose mode changed: the game event that switches the mode, the
 // abilities that come with it, and the tab-list update. Which of the three is
@@ -1073,24 +1068,10 @@ func (c *Client) ExpectModePackets(playerUUID uuid.UUID, mode uint8, feedback bo
 	done := func() bool { return gotEvent && gotAbilities && gotInfo && (!feedback || gotChat) }
 	for packetID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if modeNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
-		case protocol.IDPlayUpdateTime,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity,
-			protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlayRemoveEntities, protocol.IDPlayEntityEquipment,
-			protocol.IDPlayEntityEvent,
-			protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-			protocol.IDPlayChunkData, protocol.IDPlayChunkBatchStart,
-			protocol.IDPlayChunkBatchFinished, protocol.IDPlayCenterChunk,
-			protocol.IDPlayContainerSlot, protocol.IDPlayAckBlockChange:
-			// Background traffic - the pattern of the world around the
-			// change, not the change itself; the held stack a break or a
-			// placement before it wore is among it, a dig's acks still on
-			// their way, and a body in view coming, going, turning or
-			// catching fire.
 		case protocol.IDPlayGameEvent:
 			r := protocol.NewReader(data)
 			if got := r.ReadU8(); got != protocol.GameEventChangeGameMode {

@@ -353,9 +353,10 @@ func (c *Client) SettleAndCollectWithin(d time.Duration, record func(id int32, d
 			}
 			// A test's own ping, answered late and still on the wire:
 			// not the answer this settle is waiting on.
-		case protocol.IDPlayUpdateTime:
 		default:
-			record(id, data)
+			if id != protocol.IDPlayUpdateTime {
+				record(id, data)
+			}
 		}
 	}
 	c.T.Fatalf("no ping response within %s", d)

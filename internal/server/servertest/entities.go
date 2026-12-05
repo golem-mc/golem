@@ -1387,6 +1387,21 @@ type FrameArrival struct {
 	rotation int32
 }
 
+var frameNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayContainerContent,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySetHealth,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySwingAnimation,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayUpdateAttributes,
+	protocol.IDPlayWorldEvent)
+
 // ExpectFrameSpawn reads until the connection hears a frame of the type
 // arrive — the Spawn Entity, then its metadata — and checks both against
 // vanilla's own: the box centre as the position, a thirty-second of a
@@ -1399,6 +1414,9 @@ func (c *Client) ExpectFrameSpawn(t *testing.T, wantType int32, x, y, z, wantYaw
 	t.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if frameNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlaySpawnEntity:
 			r := protocol.NewReader(data)
@@ -1434,18 +1452,6 @@ func (c *Client) ExpectFrameSpawn(t *testing.T, wantType int32, x, y, z, wantYaw
 			}
 			got.Item, got.rotation = ExpectFrameMetadata(t, c, got.EntityID, wantDir)
 			return got
-		case protocol.IDPlayUpdateTime, protocol.IDPlayEntityPosition,
-			protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-			protocol.IDPlayHeadRotation, protocol.IDPlayEntityMetadata,
-			protocol.IDPlayUpdateAttributes, protocol.IDPlaySystemChat,
-			protocol.IDPlayContainerContent, protocol.IDPlayContainerSlot,
-			protocol.IDPlaySetHealth, protocol.IDPlaySoundEffect,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayAckBlockChange,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayUpdateLight, protocol.IDPlayWorldEvent,
-			protocol.IDPlaySetEntityMotion, protocol.IDPlayTeleportEntity,
-			protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySwingAnimation:
-			// Not what this read waits for.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while waiting for a frame", packetID)
 		}
@@ -1454,6 +1460,20 @@ func (c *Client) ExpectFrameSpawn(t *testing.T, wantType int32, x, y, z, wantYaw
 	return FrameArrival{}
 }
 
+var frameMetaNoise = Background.Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityPosition,
+	protocol.IDPlayEntityPositionRot,
+	protocol.IDPlayEntityRotation,
+	protocol.IDPlayHeadRotation,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySwingAnimation,
+	protocol.IDPlaySystemChat)
+
 // ExpectFrameMetadata reads until the connection hears the entity's
 // metadata, and checks it carries vanilla's frame fields: the direction
 // at 8, the item at 9, the rotation at 10, nothing else.
@@ -1461,6 +1481,9 @@ func ExpectFrameMetadata(t *testing.T, c *Client, entityID, wantDir int32) (item
 	t.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if frameMetaNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlayEntityMetadata:
 			r := protocol.NewReader(data)
@@ -1491,17 +1514,6 @@ func ExpectFrameMetadata(t *testing.T, c *Client, entityID, wantDir int32) (item
 					protocol.MetadataIndexFrameRotation, protocol.MetadataVarInt)
 			}
 			return fields[1].SlotVal, fields[2].VarintVal
-		case protocol.IDPlayUpdateTime, protocol.IDPlayEntityPosition,
-			protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-			protocol.IDPlayHeadRotation, protocol.IDPlaySystemChat,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayUpdateLight, protocol.IDPlayAckBlockChange,
-			protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySwingAnimation:
-			// The relight an async pass books can land in front of the
-			// metadata that follows a spawn, and the tab list's latency
-			// broadcast every 600 ticks; not this read's packet.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while waiting for the frame's metadata", packetID)
 		}
@@ -1510,6 +1522,19 @@ func ExpectFrameMetadata(t *testing.T, c *Client, entityID, wantDir int32) (item
 	return protocol.ItemStack{}, 0
 }
 
+var frameFieldNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySwingAnimation,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayWorldEvent)
+
 // FrameMetadataField reads until the connection hears a metadata change for
 // the frame, and answers the field asked for: the rotation varint or the
 // item slot.
@@ -1517,6 +1542,9 @@ func FrameMetadataField(t *testing.T, c *Client, entityID, index int32) *MetaEnt
 	t.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if frameFieldNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlayEntityMetadata:
 			r := protocol.NewReader(data)
@@ -1530,18 +1558,6 @@ func FrameMetadataField(t *testing.T, c *Client, entityID, index int32) *MetaEnt
 			if f := MetaOf(fields, uint8(index)); f != nil {
 				return f
 			}
-		case protocol.IDPlayUpdateTime, protocol.IDPlayEntityPosition,
-			protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-			protocol.IDPlayHeadRotation, protocol.IDPlaySystemChat,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlaySoundEffect, protocol.IDPlaySpawnEntity,
-			protocol.IDPlayRemoveEntities, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayBlockUpdate, protocol.IDPlayAckBlockChange,
-			protocol.IDPlaySectionBlocks, protocol.IDPlayUpdateLight,
-			protocol.IDPlayWorldEvent, protocol.IDPlayTeleportEntity,
-			protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySwingAnimation:
-			// Not this read's packet: the comparator's state changes land
-			// as block updates between a frame's turns.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while waiting for the frame's metadata", packetID)
 		}
@@ -1735,6 +1751,15 @@ func (c *Client) ExpectNothingItemish() {
 	c.T.Fatalf("no ping response within %s", ExpectTimeout)
 }
 
+var breakNoise = Background.Or(EntityMoves).With(
+	protocol.IDPlayBlockEntityData,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayWorldEvent)
+
 // WaitBreakSettled reads everything one survival break settles into, in
 // whichever order it arrives: the Block Update and its acknowledgement, and
 // the item entity the break dropped with its stack. Which of the four is
@@ -1749,6 +1774,9 @@ func (c *Client) WaitBreakSettled() (BlockChange, DroppedItem) {
 	gotUpdate, gotAck, gotDrop, gotStack := false, false, false, false
 	for packetID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if breakNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlayBlockUpdate:
 			r := protocol.NewReader(data)
@@ -1796,17 +1824,6 @@ func (c *Client) WaitBreakSettled() (BlockChange, DroppedItem) {
 			}
 			drop.Stack = stack
 			gotStack = true
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayContainerSlot,
-			protocol.IDPlayPlayerInfoUpdate, protocol.IDPlayBlockEntityData:
-			// The wear a held tool took over the break, the equipment the
-			// slot's visible change falls in behind, the tab list's
-			// latency broadcast every 600 ticks, and the block entity data
-			// the flush sends with a placed block; read past them.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while reading a break's settlement", packetID)
 		}
@@ -1844,6 +1861,19 @@ func (c *Client) ExpectContainerSlot() (slot int16, stack protocol.ItemStack) {
 	return slot, stack
 }
 
+var blockChangeNoise = Background.Or(ChunkStream).Or(EntityMoves).With(
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayPickupItem,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlayWorldEvent)
+
 // WaitBlockChanged reads the Block Update and Acknowledge Block Change that
 // a block change produces, in whichever order they arrive, skipping the item
 // entity a break may have spawned between them and the fall it takes. It is
@@ -1855,6 +1885,9 @@ func (c *Client) WaitBlockChanged() BlockChange {
 	gotUpdate, gotAck := false, false
 	for packetID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if blockChangeNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
 		case protocol.IDPlayBlockUpdate:
 			r := protocol.NewReader(data)
@@ -1868,25 +1901,6 @@ func (c *Client) WaitBlockChanged() BlockChange {
 			}
 		case protocol.IDPlayAckBlockChange:
 			gotAck = true
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlaySetEntityMotion,
-			protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlayEntityEvent, protocol.IDPlayRemoveEntities,
-			protocol.IDPlayPickupItem,
-			protocol.IDPlayCenterChunk, protocol.IDPlayUnloadChunk,
-			protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-			protocol.IDPlayChunkData, protocol.IDPlayPlayerInfoUpdate:
-			// The drop's spawn, stack, and fall, the wear a held tool
-			// took over the break, the shatter its last break plays, the
-			// merges folding one drop into another's, the pickup waiting
-			// drops reach the player through, the chunk traffic a
-			// walking player's view renewal runs, the tab list's latency
-			// broadcast every 600 ticks, and the rest of the traffic the
-			// two trail behind them; read past it.
 		default:
 			c.T.Fatalf("unexpected packet 0x%02X while reading a block change", packetID)
 		}
@@ -2053,6 +2067,20 @@ func (c *Client) ExpectPaintingSpawnWithinTicks(srv *server.Server, n int, wantD
 	return got
 }
 
+var paintingNoise = EntityMoves.Or(BlockChanges).With(
+	protocol.IDPlayContainerContent,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySetHealth,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayUpdateAttributes,
+	protocol.IDPlayUpdateTime,
+	protocol.IDPlayWorldEvent)
+
 func (c *Client) readPaintingSpawn(t *testing.T, packetID int32, data []byte, wantDir, x, y, z int32) (PaintingSpawn, bool) {
 	t.Helper()
 	switch packetID {
@@ -2083,22 +2111,10 @@ func (c *Client) readPaintingSpawn(t *testing.T, packetID int32, data []byte, wa
 			t.Errorf("painting spawn data = %d, want the direction %d", got.data, wantDir)
 		}
 		return got, true
-	case protocol.IDPlayUpdateTime, protocol.IDPlayEntityPosition,
-		protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-		protocol.IDPlayHeadRotation, protocol.IDPlayEntityMetadata,
-		protocol.IDPlayUpdateAttributes, protocol.IDPlaySystemChat,
-		protocol.IDPlayContainerContent, protocol.IDPlayContainerSlot,
-		protocol.IDPlaySetHealth, protocol.IDPlaySoundEffect,
-		protocol.IDPlayEntityEquipment,
-		protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayWorldEvent,
-		protocol.IDPlaySetEntityMotion, protocol.IDPlayTeleportEntity,
-		protocol.IDPlayPlayerInfoUpdate:
-		// The players' movement between placements, the holds and the
-		// bars a survival body carries, the blocks a break changes,
-		// a sound a change makes and the tab list's latency broadcast;
-		// not what this read waits for.
 	default:
-		c.T.Fatalf("unexpected packet 0x%02X while waiting for a painting", packetID)
+		if !paintingNoise.Has(packetID) {
+			c.T.Fatalf("unexpected packet 0x%02X while waiting for a painting", packetID)
+		}
 	}
 	return PaintingSpawn{}, false
 }
@@ -2116,6 +2132,13 @@ func (c *Client) ExpectPaintingMetadata(t *testing.T, entityID int32, wantDir in
 	t.Fatalf("no metadata for the painting arrived within %s", ExpectTimeout)
 	return 0, 0
 }
+
+var paintingMetaNoise = EntityMoves.With(
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayUpdateTime)
 
 func (c *Client) readPaintingMetadata(t *testing.T, packetID int32, data []byte, entityID, wantDir int32) (dir, variant int32, ok bool) {
 	t.Helper()
@@ -2162,14 +2185,10 @@ func (c *Client) readPaintingMetadata(t *testing.T, packetID int32, data []byte,
 			t.Fatalf("the variant travelled as %d, want a registry ID plus one", fields[1].VarintVal)
 		}
 		return fields[0].VarintVal, fields[1].VarintVal - 1, true
-	case protocol.IDPlayUpdateTime, protocol.IDPlayEntityPosition,
-		protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-		protocol.IDPlayHeadRotation, protocol.IDPlaySystemChat,
-		protocol.IDPlaySetEntityMotion, protocol.IDPlayTeleportEntity,
-		protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment:
-		// Not this read's packet.
 	default:
-		c.T.Fatalf("unexpected packet 0x%02X while waiting for painting metadata", packetID)
+		if !paintingMetaNoise.Has(packetID) {
+			c.T.Fatalf("unexpected packet 0x%02X while waiting for painting metadata", packetID)
+		}
 	}
 	return 0, 0, false
 }

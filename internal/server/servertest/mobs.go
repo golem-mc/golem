@@ -1785,6 +1785,15 @@ func (c *Client) useOn(entityID int32, sneak bool) {
 	})
 }
 
+var movementNoise = Background.With(
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayHeadRotation,
+	protocol.IDPlayUnloadChunk,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayLevelParticles,
+	protocol.IDPlaySetEntityMotion)
+
 // ExpectMobMovement reads until any of the packets a mob's step can travel as
 // arrives within n ticks and reports which one came, which is the whole
 // assertion: the mob moved, and the client was told it did.
@@ -1797,16 +1806,10 @@ func (c *Client) ExpectMobMovement(srv *server.Server, n int) int32 {
 			protocol.IDPlayEntityRotation, protocol.IDPlayTeleportEntity:
 			got = gotID
 			return true
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlaySoundEffect, protocol.IDPlayHeadRotation,
-			protocol.IDPlayUnloadChunk, protocol.IDPlayContainerSlot,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayLevelParticles,
-			protocol.IDPlaySetEntityMotion:
-			// Background traffic, the sword's own wear, the blow's
-			// particles and the running mob's motion among it.
-			return false
 		}
-		c.T.Fatalf("unexpected packet 0x%02X while waiting for a movement", gotID)
+		if !movementNoise.Has(gotID) {
+			c.T.Fatalf("unexpected packet 0x%02X while waiting for a movement", gotID)
+		}
 		return false
 	}) {
 		c.T.Fatalf("the mob did not move within %d ticks", n)
@@ -2302,6 +2305,13 @@ func MustState(t *testing.T, name string, props map[string]string) uint16 {
 	return state
 }
 
+var blockEntityNoise = Background.Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySystemChat)
+
 // AwaitBlockEntityData reads the next Block Entity Data packet, returning
 // its position, its block entity type and the NBT it carries. The packets a
 // block change also produces ride past — a mob's arrival fails the wait,
@@ -2309,14 +2319,12 @@ func MustState(t *testing.T, name string, props map[string]string) uint16 {
 func (c *Client) AwaitBlockEntityData() (x, y, z int32, beType int32, data nbt.Compound) {
 	c.T.Helper()
 	for id, raw := range c.Packets(ExpectTimeout) {
+		if blockEntityNoise.Has(id) {
+			continue
+		}
 		switch id {
 		case protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata:
 			c.T.Fatalf("a mob's body (packet 0x%02X) while waiting for block entity data", id)
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayAckBlockChange,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlaySystemChat, protocol.IDPlaySoundEffect:
-			// The change's own traffic; read past it.
 		case protocol.IDPlayBlockEntityData:
 			r := protocol.NewReader(raw)
 			x, y, z = r.ReadPosition()

@@ -117,6 +117,16 @@ func (c *Client) AwaitAttributes(entityID, attribute int32, done func(AttrEntry)
 	return nil
 }
 
+var windowOpenNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayWorldEvent)
+
 // ExpectOpenTitle is ExpectContainerOpenType with the Open Screen's title
 // handed back too, so a test can read the container's custom name off the
 // wire rather than out of the block entity.
@@ -129,16 +139,10 @@ func (w *WindowedClient) ExpectOpenTitle(menu, beType int32, x, y, z int32) ([]p
 		if w.Record(id, data) {
 			continue
 		}
+		if windowOpenNoise.Has(id) {
+			continue
+		}
 		switch id {
-		case protocol.IDPlayUpdateTime, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayAckBlockChange, protocol.IDPlayUpdateLight,
-			protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-			protocol.IDPlayPlayerInfoUpdate, protocol.IDPlaySpawnEntity,
-			protocol.IDPlayEntityMetadata, protocol.IDPlayHeadRotation,
-			protocol.IDPlayEntityEquipment, protocol.IDPlayEntityPosition,
-			protocol.IDPlayEntityPositionRot, protocol.IDPlayEntityRotation,
-			protocol.IDPlayTeleportEntity, protocol.IDPlaySystemChat:
-			// Background traffic a window's own packets ride along with.
 		case protocol.IDPlayBlockEntityData:
 			w.T.Fatal("block entity data arrived while the window was opening; vanilla sends none")
 		case protocol.IDPlayContainerContent:
@@ -347,6 +351,17 @@ const (
 	MaxHealthTestBase  = 20.0
 )
 
+var healthNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityEvent,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayWorldEvent)
+
 // ExpectHealthish reads until the next Set Health arrives, stepping over the
 // traffic the survival mechanics trail behind them: the slot a worn item or
 // a finished meal corrected, the equipment change a visible slot follows
@@ -357,14 +372,10 @@ func (c *Client) ExpectHealthish() HealthReport {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if healthNoise.Has(packetID) {
+			continue
+		}
 		switch packetID {
-		case protocol.IDPlayUpdateTime, protocol.IDPlayUpdateLight, protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks,
-			protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect, protocol.IDPlayEntityEvent,
-			protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
-			protocol.IDPlayEntityMetadata, protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation, protocol.IDPlayTeleportEntity,
-			protocol.IDPlayAckBlockChange, protocol.IDPlaySetEntityMotion, protocol.IDPlayRemoveEntities:
-			// What the mechanics trail behind them; not the bar itself.
 		case protocol.IDPlaySetHealth:
 			r := protocol.NewReader(data)
 			h := HealthReport{Health: r.ReadF32(), Food: r.ReadVarInt(), Saturation: r.ReadF32()}

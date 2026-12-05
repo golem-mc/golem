@@ -434,6 +434,28 @@ type ChestLid struct {
 	block   int32
 }
 
+var windowNoise = Background.Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayContainerContent,
+	protocol.IDPlayContainerProperty,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayEntityPosition,
+	protocol.IDPlayEntityPositionRot,
+	protocol.IDPlayEntityRotation,
+	protocol.IDPlayLevelParticles,
+	protocol.IDPlayPingResponse,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlayRemoveEntities,
+	protocol.IDPlaySetCursorItem,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySwingAnimation,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayTeleportEntity,
+	protocol.IDPlayWorldEvent)
+
 // AwaitWindowPackets reads packets until fn reports it has taken the one it
 // was waiting for, answering keep-alives and reading past the background
 // traffic a window's own packets ride along with: the broadcasts that
@@ -454,25 +476,7 @@ func (w *WindowedClient) AwaitWindowPackets(fn func(id int32, data []byte) bool)
 		if w.Record(id, data) {
 			continue
 		}
-		switch id {
-		case protocol.IDPlayUpdateTime, protocol.IDPlayPingResponse,
-			protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayAckBlockChange,
-			protocol.IDPlayUpdateLight, protocol.IDPlayLevelParticles,
-			protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect,
-			protocol.IDPlayEntityEquipment, protocol.IDPlaySwingAnimation,
-			protocol.IDPlaySetEntityMotion, protocol.IDPlayRemoveEntities,
-			protocol.IDPlayEntityMetadata, // a thrown stack merging into its neighbour
-			protocol.IDPlayPlayerInfoUpdate,
-			protocol.IDPlaySystemChat,
-			protocol.IDPlayContainerSlot, protocol.IDPlayContainerProperty,
-			protocol.IDPlayContainerContent, protocol.IDPlaySetCursorItem,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayTeleportEntity:
-			// Background to the one being awaited: another tick's
-			// window traffic, and the ordinary life of the world. The
-			// packet being waited for goes through fn before any of
-			// this.
-		default:
+		if !windowNoise.Has(id) {
 			w.T.Fatalf("unexpected packet 0x%02X while waiting for a window packet", id)
 		}
 	}
@@ -890,6 +894,17 @@ func (w *WindowedClient) ExpectWindowZero() []protocol.ItemStack {
 	return slots
 }
 
+var openingNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySpawnEntity,
+	protocol.IDPlaySwingAnimation,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayWorldEvent)
+
 // ExpectContainerOpen reads what a right-click on a container arrives with:
 // the Open Screen putting the window up and the content filling it. It
 // adopts the window ID and its state ID, and hands back what the window
@@ -906,27 +921,10 @@ func (w *WindowedClient) ExpectContainerOpen(menu int32, _ bool, _, _, _ int32) 
 			// for whoever is waiting for it.
 			continue
 		}
+		if openingNoise.Has(id) {
+			continue
+		}
 		switch id {
-		case protocol.IDPlayUpdateTime:
-			// A periodic time sync could land anywhere.
-		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks, protocol.IDPlayAckBlockChange:
-			// A block change still in flight from an earlier placement or
-			// break, on the mailbox like every broadcast; the open itself
-			// begins below.
-		case protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect:
-			// The sounds a block change rides along with.
-		case protocol.IDPlayUpdateLight:
-			// Light recomputed and sent alongside a block change.
-		case protocol.IDPlayPlayerInfoUpdate,
-			protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata,
-			protocol.IDPlayHeadRotation, protocol.IDPlayEntityEquipment,
-			protocol.IDPlaySwingAnimation,
-			protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayTeleportEntity,
-			protocol.IDPlaySystemChat:
-			// Another player arriving - who they are, the body they stand
-			// in and what it wears, the game saying they came - riding
-			// the mailbox like every broadcast; the open is not about them.
 		case protocol.IDPlayBlockEntityData:
 			w.T.Fatal("block entity data arrived while the window was opening; vanilla sends none")
 		case protocol.IDPlayContainerContent:

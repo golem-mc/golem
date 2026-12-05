@@ -367,6 +367,14 @@ func (c *Client) takeCell(id int32, data []byte, match func(BlockChange) bool) (
 	return BlockChange{}, false
 }
 
+var blockUpdateNoise = Background.Or(EntityMoves).With(
+	protocol.IDPlayAckBlockChange,
+	protocol.IDPlayEntityMetadata,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayWorldEvent)
+
 // ExpectBlockUpdate reads the next Block Update the client hears, answering any
 // keep-alive on the way, and returns the position and state it carries. Entity
 // movement packets are skipped, since they are a side effect of the actor
@@ -377,6 +385,9 @@ func (c *Client) ExpectBlockUpdate() BlockChange {
 	defer func() { c.Unread(kept...) }()
 	for gotID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if blockUpdateNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlayBlockUpdate:
 			r := protocol.NewReader(data)
@@ -398,30 +409,6 @@ func (c *Client) ExpectBlockUpdate() BlockChange {
 				c.T.Fatalf("section blocks update carries no cell")
 			}
 			return cell
-		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlaySetEntityMotion, protocol.IDPlayTeleportEntity:
-			// Entity movement between placements, among it the fall a break's
-			// dropped item starts with; not what this helper is waiting for.
-		case protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect:
-			// The break sound/particles and place sound that accompany a block
-			// change; not what this helper is waiting for.
-		case protocol.IDPlayUpdateLight:
-			// Light is recomputed and sent alongside a block change; not what
-			// this helper is waiting for.
-		case protocol.IDPlayUpdateTime:
-			// A periodic time sync that fell between a block change and this
-			// read; not what this helper is waiting for.
-		case protocol.IDPlayEntityMetadata:
-			// A player's pose turning (crouching, crawling under a block),
-			// which the server works out each tick and tells everyone;
-			// not what this helper is waiting for.
-		case protocol.IDPlaySystemChat:
-			// The feedback a command's run writes, which can fall between a
-			// block change and this read; not what this helper is waiting for.
-		case protocol.IDPlayAckBlockChange:
-			// The ack the tick end flushes behind the update it answers;
-			// not what this helper is waiting for.
 		case protocol.IDPlayBlockAction:
 			// A chest's lid action. Vanilla re-sends it every five ticks
 			// while the chest is open, so it has no fixed place among the
@@ -444,6 +431,20 @@ func (c *Client) ExpectBlockUpdate() BlockChange {
 	return BlockChange{}
 }
 
+var blockAckNoise = Background.Or(ChunkStream).Or(EntityMoves).With(
+	protocol.IDPlayBlockEntityData,
+	protocol.IDPlayBossEvent,
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityAnimation,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlayPlayerInfoUpdate,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySetHealth,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlaySwingAnimation,
+	protocol.IDPlaySystemChat,
+	protocol.IDPlayWorldEvent)
+
 // ExpectBlockAck reads the next Acknowledge Block Change the client hears,
 // returning the sequence it acknowledges. The ack is the last packet its
 // interaction put on the road — the tick end flushes it behind the block
@@ -457,43 +458,15 @@ func (c *Client) ExpectBlockAck() int32 {
 	spawned := map[int32]bool{}
 	for gotID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if blockAckNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlayBlockUpdate, protocol.IDPlaySectionBlocks:
 			// A block update the interaction queued - its own broadcast or
 			// the echoes its tail sent - rides in front of the ack; kept
 			// for the reader that comes next.
 			kept = append(kept, PushedPacket{Id: gotID, Data: data})
-		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlaySetEntityMotion, protocol.IDPlayTeleportEntity:
-			// Entity movement between placements, among it the toss a
-			// break's dropped item starts with; skip it.
-		case protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect:
-			// The sound/particles that accompany a block change.
-		case protocol.IDPlayUpdateLight:
-			// Light recomputed and sent alongside a block change.
-		case protocol.IDPlayUpdateTime, protocol.IDPlayPlayerInfoUpdate:
-			// Periodic time sync, and the tab list's latency broadcast
-			// every 600 ticks.
-		case protocol.IDPlayBossEvent:
-			// The end's dragon bar, added on the fight's own clock some
-			// ticks after an arrival, so a loaded machine can put it here.
-		case protocol.IDPlaySetHealth:
-			// The bars a peaceful world's regeneration tops up on its own
-			// clock (ServerPlayer.tickRegeneration); not what this helper
-			// is waiting for.
-		case protocol.IDPlaySystemChat:
-			// The feedback a command's run writes, which can fall between a
-			// block ack and this read; not what this helper is waiting for.
-		case protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment:
-			// The held stack a survival placement or break costs, told to
-			// the client and the others as the change goes out; not what
-			// this helper is waiting for.
-		case protocol.IDPlayBlockEntityData:
-			// The block entity's state a change also produces.
-		case protocol.IDPlayEntityAnimation, protocol.IDPlaySwingAnimation:
-			// The arm swing a use's answer broadcasts, the bone meal's
-			// among them.
 		case protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata:
 			// The item entity a break the engine itself brought about lays
 			// down can overtake the ack, so its spawn and stack are kept for
@@ -506,13 +479,6 @@ func (c *Client) ExpectBlockAck() int32 {
 			if spawned[id] {
 				kept = append(kept, PushedPacket{Id: gotID, Data: data})
 			}
-		case protocol.IDPlayCenterChunk, protocol.IDPlayUnloadChunk,
-			protocol.IDPlayChunkBatchStart, protocol.IDPlayChunkBatchFinished,
-			protocol.IDPlayChunkData:
-			// The view centre a player's movement renews, the chunks it
-			// drops out of view as it does, and the batches the streamed
-			// ones travel in; all of it the same movement's background
-			// noise, none of it what this helper is waiting for.
 		case protocol.IDPlayBlockAction:
 			// A chest's lid action, which vanilla re-sends every five
 			// ticks while the chest is open; kept for whoever reads the
@@ -536,6 +502,13 @@ func (c *Client) ExpectBlockAck() int32 {
 	return 0
 }
 
+var blockSettleNoise = Background.Or(EntityMoves).With(
+	protocol.IDPlayContainerSlot,
+	protocol.IDPlayEntityEquipment,
+	protocol.IDPlaySetEntityMotion,
+	protocol.IDPlaySoundEffect,
+	protocol.IDPlayWorldEvent)
+
 // ExpectBlockChange reads the Block Update and Acknowledge Block Change that a
 // block change produces and returns the block update, past the packets a
 // change's own side effects put on the road. The change's update rides the
@@ -551,6 +524,9 @@ func (c *Client) ExpectBlockChange() BlockChange {
 	spawned := map[int32]bool{}
 	for gotID, data := range c.Packets(ExpectTimeout) {
 		c.T.Helper()
+		if blockSettleNoise.Has(gotID) {
+			continue
+		}
 		switch gotID {
 		case protocol.IDPlayBlockUpdate:
 			r := protocol.NewReader(data)
@@ -563,19 +539,6 @@ func (c *Client) ExpectBlockChange() BlockChange {
 			}
 		case protocol.IDPlayAckBlockChange:
 			gotAck = true
-		case protocol.IDPlayEntityPosition, protocol.IDPlayEntityPositionRot,
-			protocol.IDPlayEntityRotation, protocol.IDPlayHeadRotation,
-			protocol.IDPlaySetEntityMotion, protocol.IDPlayTeleportEntity:
-			// Another body's movement, which a loaded machine can send late.
-		case protocol.IDPlayWorldEvent, protocol.IDPlaySoundEffect:
-			// The sound that accompanies a block change.
-		case protocol.IDPlayUpdateLight:
-			// Light recomputed and sent with the block change.
-		case protocol.IDPlayUpdateTime:
-			// A periodic time sync.
-		case protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment:
-			// The held stack a survival break costs, told to the client and
-			// the others as the change goes out.
 		case protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata:
 			// The item entity a survival break lays down and the stack its
 			// metadata tells of; not what this helper is waiting for.
