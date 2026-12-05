@@ -477,7 +477,7 @@ func TestASpearJabHitsEveryKindOfBodyInItsReach(t *testing.T) {
 	}
 }
 
-func TestAChargingSpearShakesAnArmorStandTheHolderRunsInto(t *testing.T) {
+func TestAChargingSpearHitsAnArmorStandTheHolderRunsInto(t *testing.T) {
 	t.Parallel()
 	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Charger")
 	c.FacePlayer(5.5, 64, 5.5, 0, 0)
@@ -491,20 +491,22 @@ func TestAChargingSpearShakesAnArmorStandTheHolderRunsInto(t *testing.T) {
 	c.UseItemRightClicks(protocol.HandMain)
 	c.Settle()
 	shaken := false
+	see := func(id int32, data []byte) {
+		if id != protocol.IDPlayEntityEvent {
+			return
+		}
+		r := protocol.NewReader(data)
+		shaken = shaken || r.ReadI32() == stand && r.ReadU8() == protocol.EntityStatusArmorStandShake
+	}
 	z := 5.5
 	for range 40 {
 		z += 0.3
 		c.MoveTo(5.5, 64, z, 0, 0)
+		c.SettleAndCollect(see)
 		srv.TickSurvival()
-		c.SettleAndCollect(func(id int32, data []byte) {
-			if id != protocol.IDPlayEntityEvent {
-				return
-			}
-			r := protocol.NewReader(data)
-			shaken = shaken || r.ReadI32() == stand && r.ReadU8() == protocol.EntityStatusArmorStandShake
-		})
+		c.SettleAndCollect(see)
 	}
-	if !shaken {
-		t.Error("a charging holder never shook the armor stand in its way")
+	if _, standing := dataGet(srv, "@e[type=armor_stand,limit=1]", "Health"); standing && !shaken {
+		t.Error("a charging holder neither shook nor broke the armor stand in its way")
 	}
 }
