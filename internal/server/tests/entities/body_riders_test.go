@@ -103,6 +103,21 @@ func TestNonlivingBodyRiders(t *testing.T) {
 		})
 	}
 
+	for _, tc := range []struct{ kind, want string }{
+		{"oak_boat", "-0.04d"},
+		{"minecart", "-0.037999999523162846d"},
+	} {
+		t.Run(tc.kind+" motion", func(t *testing.T) {
+			t.Cleanup(func() { srv.RunRconLine("kill " + rider) })
+			feedback(t, "summon "+tc.kind+" 2.5 68 3.5 {Tags:[\"rider\"]}", "commands.summon.success")
+			feedback(t, "ride "+rider+" mount "+pig, "commands.ride.mount.success")
+			servertest.RunTicks(t, srv, 21)
+			if got := query(t, rider, "Motion[1]"); got != tc.want {
+				t.Errorf("passenger's y motion = %s, want %s", got, tc.want)
+			}
+		})
+	}
+
 	t.Run("falling block lands", func(t *testing.T) {
 		feedback(t, `summon pig 6.5 64 6.5 {NoAI:1b,Passengers:[{id:"minecraft:falling_block",BlockState:{Name:"minecraft:sand"}}]}`, "commands.summon.success")
 		servertest.RunTicks(t, srv, 1)
