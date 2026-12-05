@@ -137,7 +137,7 @@ func (m *Mob) hoglinBroadcast(t *tickView, id int32) {
 	if target == nil || m.IsBaby() || m.Type != TypeHoglin {
 		return
 	}
-	for _, o := range t.others {
+	for _, o := range m.herdNear(t, m.followRange()) {
 		if o == m || o.Type != TypeHoglin || o.IsBaby() || !o.Alive() || o.hoglin.pacified > 0 || o.TargetID == id || !m.sees(t, o) {
 			continue
 		}
@@ -156,7 +156,7 @@ func (m *Mob) hoglinOnHit(t *tickView, id int32) {
 	}
 	if o := t.mobByID(id); o != nil && o.Type == TypePiglin && m.hoglinPiglinsOutnumber(t) {
 		m.hoglinAvoid(t, id)
-		for _, h := range t.others {
+		for _, h := range m.herdNear(t, m.followRange()) {
 			if h != m && adultHoglin(h) && m.sees(t, h) {
 				h.hoglinRetreat(t, id)
 			}
@@ -294,7 +294,7 @@ func (g *zoglinTargetGoal) CanStart(t *tickView) bool {
 			best, id = d, p.EntityID
 		}
 	}
-	for _, o := range t.others {
+	for _, o := range m.herdNear(t, follow) {
 		if o == m || !o.Alive() || o.Invulnerable || o.Type == TypeZoglin || o.Type == TypeCreeper {
 			continue
 		}
