@@ -62,13 +62,12 @@ func TestSpamKicks(t *testing.T) {
 		{"command", func(c *servertest.Client, round int) error { return c.WriteChatCommand("nosuchcommand") },
 			protocol.IDPlaySystemChat, "no command failure arrived before the kick"},
 	}
-	for _, tt := range tests {
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	_, connect := servertest.Start(t, cfg)
+	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			cfg := config.Default()
-			cfg.OnlineMode = false
-
-			_, c := servertest.Join(t, cfg, "Testificate")
+			c := connect().Join(fmt.Sprintf("Testificate%d", i))
 
 			for round := range 20 {
 				if err := tt.write(c, round); err != nil {

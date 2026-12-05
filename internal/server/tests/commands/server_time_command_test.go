@@ -98,6 +98,9 @@ func TestTimeCommandFeedback(t *testing.T) {
 
 func TestTimeClockRunning(t *testing.T) {
 	t.Parallel()
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) { s.SetTimeSync(0) })
 	ow := []protocol.Text{textArg("minecraft:overworld")}
 	for _, tc := range []struct {
 		name  string
@@ -109,6 +112,7 @@ func TestTimeClockRunning(t *testing.T) {
 			{"time resume", "commands.time.resume", ow, 1000, 1, wantPaused(false)},
 		}},
 		{"rate", []timeStep{
+			{"time set 0", "commands.time.set.absolute", append(slices.Clone(ow), intArg(0)), 0, 1, nil},
 			{"time pause", "commands.time.pause", ow, 0, 0, nil},
 			{"time resume", "commands.time.resume", ow, 0, 1, nil},
 			{"time rate 2", "commands.time.rate", append(slices.Clone(ow), floatArg(2)), 0, 2, func(t *testing.T, srv *server.Server) {
@@ -119,13 +123,10 @@ func TestTimeClockRunning(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := config.Default()
-			cfg.OnlineMode = false
-			srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) { s.SetTimeSync(0) })
 			runTimeSteps(t, srv, c, tc.steps, true)
-			c.Disconnect()
 		})
 	}
+	c.Disconnect()
 }
 
 // TestTimeQueryGametime queries the game time (world age).
