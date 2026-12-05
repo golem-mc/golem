@@ -313,6 +313,8 @@ func (m *Mob) allayFields(c *mobCodec) {
 	if c.load {
 		n, _ := nbt.IntField(c.tag, "DuplicationCooldown")
 		m.SetMetadataAllayCooldown(int64(max(n, 0)))
+	} else {
+		c.set("DuplicationCooldown", nbt.Long(m.Allay.cooldown))
 	}
 	m.brainFields(*c, func(memories nbt.Compound) {
 		liked, _ := nbt.Get[nbt.Compound](memories, "minecraft:liked_player")
