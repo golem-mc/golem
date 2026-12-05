@@ -389,7 +389,6 @@ func testBoxInLook(b TestInstanceBlock, from, delta [3]float64) bool {
 	return false
 }
 
-// Reset deliberately uses the clear error for an empty selection.
 func testResetOrClear(src Source, args []string) (int32, error) {
 	src.StopTests()
 	radius := testFullRadius
