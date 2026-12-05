@@ -267,6 +267,5 @@ func eyeView(s *Server, it *eyeEntity) snapView {
 	f := it.eye
 	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.eyesMu, tags: &it.tags, uuid: it.uuid, typ: eyeEntityID, plain: "Eye of Ender",
 		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
-		box: box6(f.X-entity.EyeHalfWidth, f.Y, f.Z-entity.EyeHalfWidth,
-			f.X+entity.EyeHalfWidth, f.Y+entity.EyeHeight, f.Z+entity.EyeHalfWidth)}
+		box: eyeTracker.box(it)}
 }

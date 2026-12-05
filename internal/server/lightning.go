@@ -546,7 +546,7 @@ func boltView(s *Server, it *boltEntity) snapView {
 	b := it.bolt
 	return snapView{id: b.ID, w: it.w, mu: &s.boltMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:lightning_bolt", plain: "Lightning Bolt",
 		custom: it.custom.tag(), pos: player.Position{X: b.X, Y: b.Y, Z: b.Z, Yaw: it.yaw, Pitch: it.pitch},
-		box: box6(b.X, b.Y, b.Z, b.X, b.Y, b.Z)}
+		box: boltBoxOf(it)}
 }
 
 func (s *Server) chargeCreepers(w *world.World, creepers []*mobEntity) {
