@@ -43,7 +43,12 @@ func runTellraw(src Source, input string, args []string) (int32, error) {
 		return 0, err
 	}
 	texts := make([]protocol.Text, len(targets))
+	static := staticComponent(component, 0)
 	for i, target := range targets {
+		if i > 0 && static {
+			texts[i] = texts[0]
+			continue
+		}
 		text, key := resolveToText(src, target, component)
 		if key != "" {
 			return 0, refuse(src, key)
