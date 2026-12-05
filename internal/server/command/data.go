@@ -18,11 +18,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Data is /data: get, merge, modify and remove on an entity's, block
-// entity's or command storage's NBT. Reads see the saved form and writes go
-// back the same way: storages to data/<namespace>/command_storage.dat,
-// blocks through the placement tag, bodies through their saved compounds.
-// vanilla: DataCommands
 var Data = Command{
 	Name:   "data",
 	Level:  PermLevelGamemasters,
@@ -31,7 +26,6 @@ var Data = Command{
 	Build:  dataNode,
 }
 
-// The translation keys /data answers with beyond the path's own.
 const (
 	dataBlockQueryKey       = "commands.data.block.query"
 	dataBlockGetKey         = "commands.data.block.get"
@@ -51,9 +45,6 @@ const (
 	dataInvalidSubstringKey = "commands.data.modify.invalid_substring"
 )
 
-// dataNode builds the /data tree: merge, get and remove for each target kind
-// (a single entity, a position, a storage identifier), then modify.
-// vanilla: DataCommands.register
 func dataNode() *Node {
 	target := func(kind string, children ...*Node) *Node {
 		var child *Node
@@ -73,8 +64,6 @@ func dataNode() *Node {
 		return &Node{Type: NodeArgument, Name: "scale", Parser: ParserDouble,
 			Check: checkDoubleArg, Executable: true}
 	}
-	// Each branch builds its own nodes, the way the tree's callers never
-	// share one below two parents.
 	getPath := func() *Node {
 		node := pathArg("path")
 		node.Executable = true
@@ -90,8 +79,6 @@ func dataNode() *Node {
 		node.Executable = true
 		return node
 	}
-	// The get's target answers on its own — the whole-target query runs
-	// bare — with the path behind it and the scale behind that.
 	getBranch := func(kind string) *Node {
 		branch := target(kind, getPath())
 		branch.Children[0].Executable = true
@@ -122,16 +109,7 @@ func dataNode() *Node {
 	}
 }
 
-// dataModifyNode builds modify: the target path, the five operations (insert
-// reads its index first), and four source forms each: a target kind with
-// an optional path, a string from one with an optional range, a literal, or
-// a context provider's value.
-// vanilla: DataCommands.decorateModification
 func dataModifyNode(target func(string, ...*Node) *Node) *Node {
-	// One source kind: the position, the single target or the identifier
-	// its own target form reads, with the source path behind it. The
-	// source head answers on its own — the whole source compound — so it
-	// carries an executable; the string's range sits behind its path.
 	sourceKind := func(kind string, executable bool) *Node {
 		sourcePath := pathArg("sourcePath")
 		sourcePath.Executable = true
@@ -153,9 +131,6 @@ func dataModifyNode(target func(string, ...*Node) *Node) *Node {
 	sourceKinds := func(executable bool) []*Node {
 		return []*Node{sourceKind("entity", executable), sourceKind("block", executable), sourceKind("storage", executable)}
 	}
-	// The string's range: the start, and the end behind it. Each source
-	// path a string reads reaches it, so every kind's path carries it —
-	// one closing per kind, the tree node for each being its own.
 	stringKind := func(kind string) *Node {
 		end := &Node{Type: NodeArgument, Name: "end", Parser: ParserInteger,
 			Int: &IntArg{}, Executable: true}
@@ -182,8 +157,6 @@ func dataModifyNode(target func(string, ...*Node) *Node) *Node {
 		return &Node{Type: NodeArgument, Name: "value", Parser: ParserNbtTag,
 			NbtValue: true, Executable: true}
 	}
-	// The from and the string, each with the three kinds their own words
-	// name, and the literal value: the choices every operation offers.
 	forms := func() []*Node {
 		return []*Node{
 			{Type: NodeLiteral, Name: "from", Children: sourceKinds(true)},
@@ -215,10 +188,6 @@ func dataModifyNode(target func(string, ...*Node) *Node) *Node {
 	}}
 }
 
-// readDoubleWord reads one word as the brigadier double the scale
-// argument takes, refusing a word that is no double where the vanilla
-// reader throws from.
-// vanilla: DoubleArgumentType.parse
 func readDoubleWord(word string) (float64, *ParseError) {
 	r := &coordReader{s: word}
 	v, err := r.readDouble()
@@ -231,18 +200,11 @@ func readDoubleWord(word string) (float64, *ParseError) {
 	return v, nil
 }
 
-// checkDoubleArg refuses a word that is no double, where the vanilla
-// reader throws from.
-// vanilla: DoubleArgumentType.parse
 func checkDoubleArg(word string) *ParseError {
 	_, err := readDoubleWord(word)
 	return err
 }
 
-// readNBTValue reads one SNBT value of any shape — the tag a data
-// modify's value argument carries — whole and to itself, with the
-// summon reader's own verdicts.
-// vanilla: NbtTagArgument.parse
 func readNBTValue(text string) (nbtRead, nbt.Tag) {
 	return readNBTValueWith(text, false)
 }
@@ -264,31 +226,18 @@ func readNBTValueWith(text string, ordered bool) (nbtRead, nbt.Tag) {
 	return nbtIsCompound, value
 }
 
-// DataTarget is a body whose saved compound /data reads (entity-file form for
-// mobs, player-file for players); false for a kind with no save form, which
-// the command refuses.
-// vanilla: EntityDataAccessor.getData
 type DataTarget interface {
 	DataTag() (nbt.CompoundTag, bool)
 }
 
-// BaseDataTarget is a DataTarget that builds the entry of a key such as Pos
-// or UUID without its whole tag; false defers to DataTag.
 type BaseDataTarget interface {
 	BaseDataTag(key string) (nbt.Tag, bool)
 }
 
-// DataWriter is a DataTarget the /data command can write back: the
-// compound loaded onto the live body. A target that is no DataWriter — a
-// player — refuses the write the way the command refuses a player's.
-// vanilla: EntityDataAccessor.setData
 type DataWriter interface {
 	SetDataTag(data nbt.CompoundTag) bool
 }
 
-// runData runs a /data command the tree accepted. The modify form reads
-// its source before its target; the rest resolve the target's words first
-// and the form's own words after.
 func runData(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
 		src.Debug("data command without a target")
@@ -315,8 +264,6 @@ func runData(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// dataTargetKind is which of the three a /data command resolved its
-// target to.
 type dataTargetKind int
 
 const (
@@ -325,26 +272,15 @@ const (
 	dataTargetStorage
 )
 
-// dataTarget is a command's resolved target: where its reads go, how its
-// write goes back, and everything the messages name the target with.
 type dataTarget struct {
-	src  Source
-	kind dataTargetKind
-	// storage: the id the command named.
-	id string
-	// block: the block entity's position.
-	x, y, z int32
-	// entity: the single body the selector named, and how its merged
-	// compound goes back onto it; nil for a body whose writes refuse.
+	src         Source
+	kind        dataTargetKind
+	id          string
+	x, y, z     int32
 	entity      Entity
 	writeEntity func(nbt.CompoundTag) bool
 }
 
-// resolveDataTarget resolves the target after the kind word at at (token
-// tokenAt): an entity, a position or a storage id, plus the words taken. A
-// refusal has already been sent when ErrRefused comes back.
-// vanilla: EntityDataAccessor.access, BlockDataAccessor.access,
-// StorageDataAccessor.access
 func resolveDataTarget(src Source, args []string, at int, tokens []Token, tokenAt int) (dataTarget, int, error) {
 	var target dataTarget
 	target.src = src
@@ -361,8 +297,6 @@ func resolveDataTarget(src Source, args []string, at int, tokens []Token, tokenA
 		if len(bodies) == 0 {
 			return target, 0, refuse(src, argumentEntityNotFoundKey)
 		}
-		// A body this server keeps no save form of refuses what the
-		// command would read of it; every body it simulates carries one.
 		if _, ok := bodies[0].(DataTarget); !ok {
 			return target, 0, refuse(src, dataEntityInvalidKey)
 		}
@@ -373,7 +307,6 @@ func resolveDataTarget(src Source, args []string, at int, tokens []Token, tokenA
 				if !writer.SetDataTag(data) {
 					return false
 				}
-				// The write is Entity.load of the merged tag, Team included.
 				JoinTagTeam(src.Scoreboard(), body.UUID(), data.Entries())
 				return true
 			}
@@ -397,8 +330,6 @@ func resolveDataTarget(src Source, args []string, at int, tokens []Token, tokenA
 		target.kind, target.x, target.y, target.z = dataTargetBlock, x, y, z
 		return target, 3, nil
 	case "storage":
-		// The messages spell the id with its namespace, the way an
-		// Identifier's own text does.
 		name, _, _ := readIdentifier(args[at+1])
 		target.kind, target.id = dataTargetStorage, name
 		return target, 1, nil
@@ -407,8 +338,6 @@ func resolveDataTarget(src Source, args []string, at int, tokens []Token, tokenA
 	return target, 0, ErrRefused
 }
 
-// dataTargetSpan counts the words a target's own argument takes, read
-// the way resolveDataTarget reads them but resolving nothing.
 func dataTargetSpan(args []string, at int, tokens []Token, tokenAt int) int {
 	if at >= len(args) {
 		return 0
@@ -429,16 +358,10 @@ func dataTargetSpan(args []string, at int, tokens []Token, tokenAt int) int {
 	return 0
 }
 
-// getData is the target's whole compound, the answer the vanilla
-// accessor's getData hands over; a storage nobody has written reads as
-// the empty compound.
-// vanilla: DataAccessor.getData
 func (t dataTarget) getData() nbt.CompoundTag {
 	switch t.kind {
 	case dataTargetBlock:
 		tag, _ := t.src.BlockEntityTagAt(t.x, t.y, t.z)
-		// A carried tag can alias the world: edits must reach setData before
-		// changing it, or the block write sees no change and skips its update.
 		return nbt.Snapshot(tag).(nbt.CompoundTag)
 	case dataTargetEntity:
 		tagged := t.entity.(DataTarget)
@@ -453,8 +376,6 @@ func (t dataTarget) getData() nbt.CompoundTag {
 	}
 }
 
-// readData visits the saved block tag or locked storage without copying it;
-// fn must not retain those tags or call Source methods.
 func (t dataTarget) readData(fn func(nbt.CompoundTag)) {
 	switch t.kind {
 	case dataTargetBlock:
@@ -467,7 +388,6 @@ func (t dataTarget) readData(fn func(nbt.CompoundTag)) {
 	}
 }
 
-// getTag snapshots only the selected block or storage tag.
 func (t dataTarget) getTag(path nbtPath) (nbt.Tag, *pathError) {
 	if t.kind == dataTargetEntity {
 		if base, ok := t.entity.(BaseDataTarget); ok {
@@ -490,25 +410,17 @@ func (t dataTarget) getTag(path nbtPath) (nbt.Tag, *pathError) {
 	return tag, refusal
 }
 
-// modifyData commits fn's path edits when it reports a change. canEditLive
-// permits edits that can refuse without mutating storage; other scoped edits
-// copy the selected root entry. Callbacks run under the storage lock.
 func (t dataTarget) modifyData(path nbtPath, canEditLive func(nbt.CompoundTag) bool, fn func(nbtPath, nbt.CompoundTag) bool) error {
 	if key, scoped := path.rootKey(); t.kind == dataTargetStorage && scoped {
 		t.src.ModifyCommandStorage(t.id, func(live nbt.CompoundTag) bool {
 			if canEditLive != nil && canEditLive(live) {
-				// Storage owns its slices and tags. Reads that escape the lock
-				// take deep snapshots, so an edit may reuse the list's capacity.
 				return fn(path, live)
 			}
 			editPath := path
 			if match, ok := path.nodes[0].(matchRootObjectNode); ok {
 				if !tagsMatchPattern(match.pattern, live) {
-					// A failed root match cannot mutate; let the operation report its refusal.
 					return fn(path, live)
 				}
-				// Check the predicate against the full root, retaining the node for
-				// depth limits and error offsets when editing the detached entry.
 				editPath.nodes = slices.Clone(path.nodes)
 				editPath.nodes[0] = matchRootObjectNode{pattern: nbt.Compound{}}
 			}
@@ -535,10 +447,6 @@ func (t dataTarget) modifyData(path nbtPath, canEditLive func(nbt.CompoundTag) b
 	return nil
 }
 
-// setData puts a modified compound back where the target keeps it, a whole
-// write. An entity that keeps no writable form — a player — refuses here,
-// after the command has found a change to make.
-// vanilla: DataAccessor.setData
 func (t dataTarget) setData(data nbt.CompoundTag) error {
 	switch t.kind {
 	case dataTargetBlock:
@@ -557,10 +465,6 @@ func (t dataTarget) setData(data nbt.CompoundTag) error {
 	}
 }
 
-// runDataGet runs the get form: the bare target first, the path behind
-// it, the scale behind that. The scaled read answers only with numeric
-// tags — the path names one, and the product, floored.
-// vanilla: DataCommands.getData
 func runDataGet(src Source, target dataTarget, rest []string, tokens []Token) (int32, error) {
 	if len(rest) == 0 {
 		return 1, dataQuery(src, target, target.getData())
@@ -591,10 +495,6 @@ func runDataGet(src Source, target dataTarget, rest []string, tokens []Token) (i
 	return result, dataGetScaled(src, target, path.original, scale, int64(result))
 }
 
-// tagResult is the return value of a get that names one tag: a number
-// floored, a list's, an array's or a compound's size, a string's length in
-// UTF-16 units.
-// vanilla: DataCommands.getData(CommandSourceStack, DataAccessor, NbtPath)
 func tagResult(tag nbt.Tag) int32 {
 	switch v := tag.(type) {
 	case nbt.List:
@@ -614,23 +514,18 @@ func tagResult(tag nbt.Tag) int32 {
 	return floorToInt32(value)
 }
 
-// parsedMerge is the verdict and value of a merge argument's text.
 type parsedMerge struct {
 	verdict nbtRead
 	value   nbt.Tag
 }
 
-// mergeCache holds parsedMerge by argument text, which a tick function
-// repeats every tick; it is cleared when it passes mergeCacheMax entries.
-// A cached value is shared, so runDataMerge must only read it.
 var (
-	mergeCache      sync.Map // string -> parsedMerge
+	mergeCache      sync.Map
 	mergeCacheCount atomic.Int32
 )
 
 const mergeCacheMax = 1024
 
-// cachedMergeValue parses a merge argument once per distinct text.
 func cachedMergeValue(text string) (nbtRead, nbt.Tag) {
 	if v, ok := mergeCache.Load(text); ok {
 		pm := v.(parsedMerge)
@@ -645,8 +540,6 @@ func cachedMergeValue(text string) (nbtRead, nbt.Tag) {
 	return verdict, value
 }
 
-// runDataMerge applies a compound to the target and refuses a no-op.
-// vanilla: DataCommands.mergeData
 func runDataMerge(src Source, target dataTarget, rest []string, tokens []Token) (int32, error) {
 	verdict, value := cachedMergeValue(wordsInTokens(tokens, rest, 0, len(rest)))
 	compound, isCompound := value.(nbt.CompoundTag)
@@ -676,9 +569,6 @@ func runDataMerge(src Source, target dataTarget, rest []string, tokens []Token) 
 	return 1, dataModified(src, target)
 }
 
-// runDataRemove runs the remove form: every place the path names in the
-// target, taken out.
-// vanilla: DataCommands.removeData
 func runDataRemove(src Source, target dataTarget, rest []string, tokens []Token) (int32, error) {
 	path, err := parseNBTPath(wordsInTokens(tokens, rest, 0, len(rest)))
 	if err != nil {
@@ -699,9 +589,6 @@ func runDataRemove(src Source, target dataTarget, rest []string, tokens []Token)
 	return int32(removed), dataModified(src, target)
 }
 
-// runDataModify runs modify: a path, one of five operations, and a value from
-// the source form after it. The source resolves before the target.
-// vanilla: DataCommands.manipulateData
 func runDataModify(src Source, input string, args []string, tokens []Token) (int32, error) {
 	const at, tokenAt = 1, 2
 	targetSpan := dataTargetSpan(args, at, tokens, tokenAt)
@@ -758,7 +645,6 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 		if sourceErr != nil {
 			return 0, sourceErr
 		}
-		// The source's own kind word plus the words its argument took.
 		sourceRest := rest[i+1+sourceArgSpan:]
 		var sourcePath nbtPath
 		if len(sourceRest) > 0 {
@@ -822,8 +708,6 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 		}
 	case "append", "prepend", "insert":
 		if form == "value" {
-			// A single insert into an existing list validates depth and index
-			// before writing. ListTag accepts mixed element types.
 			canEditLive = path.canInsertLive
 		}
 	case "merge":
@@ -860,12 +744,6 @@ func runDataModify(src Source, input string, args []string, tokens []Token) (int
 	return int32(changed), dataModified(src, target)
 }
 
-// dataComputeValue evaluates a compute source's provider in the context it
-// names: an int tag or a float tag. A nil tag means the command stops with
-// the error. An arithmetic failure stores 0, as does a NaN or infinite
-// float, and a float is stored unscaled; a lookup read below level 1 is
-// command.failed.
-// vanilla: DataCommands.decorateModification (getInt / getFloat)
 func dataComputeValue(src Source, input string, words []string) (nbt.Tag, error) {
 	lc, rest, err := computeContext(src, input, words)
 	if lc == nil {
@@ -895,10 +773,6 @@ func dataComputeValue(src Source, input string, words []string) (nbt.Tag, error)
 	return nil, nil
 }
 
-// mergeCompound merges src into dst: a compound under a name both hold is
-// merged the same way into the one already there, anything else takes the
-// incoming value.
-// vanilla: CompoundTag.merge
 func mergeCompound(dst, src nbt.CompoundTag) {
 	for _, name := range nbt.HashOrderedKeys(src) {
 		value := src.Entries()[name]
@@ -919,7 +793,6 @@ func mergeCompoundChanged(dst, src nbt.CompoundTag) bool {
 		old, present := dst.Entries()[name]
 		if incoming, ok := value.(nbt.CompoundTag); ok {
 			if existing, ok := old.(nbt.CompoundTag); ok {
-				// The target owns dst, but its children can still belong to live state.
 				child := nbt.OrderedCopy(existing).(nbt.CompoundTag)
 				if mergeCompoundChanged(child, incoming) {
 					dst.Set(name, child)
@@ -936,10 +809,6 @@ func mergeCompoundChanged(dst, src nbt.CompoundTag) bool {
 	return changed
 }
 
-// modifyMerge merges the sources' compound into each place the path names
-// (created where absent), answering how many changed; a non-compound source
-// or place is vanilla's refusal.
-// vanilla: DataCommands.mergeData's manipulator
 func modifyMerge(path nbtPath, data nbt.CompoundTag, values []nbt.Tag) (int, *pathError) {
 	combined := &nbt.OrderedCompound{}
 	for _, value := range values {
@@ -968,10 +837,6 @@ func modifyMerge(path nbtPath, data nbt.CompoundTag, values []nbt.Tag) (int, *pa
 	return changed, nil
 }
 
-// substringProcessor reads the range a string's source keeps: none, the
-// start, or the start and the end, negatives counting from the end of
-// the value.
-// vanilla: DataCommands.substring
 func substringProcessor(src Source, words []string) (func(string) (string, *pathError), *ParseError) {
 	start, end := 0, 0
 	hasStart, hasEnd := false, false
@@ -999,7 +864,7 @@ func substringProcessor(src Source, words []string) (func(string) (string, *path
 		return func(text string) (string, *pathError) { return text, nil }, nil
 	}
 	return func(text string) (string, *pathError) {
-		units := utf16.Encode([]rune(text)) // vanilla: String.substring counts UTF-16 units
+		units := utf16.Encode([]rune(text))
 		from := substringOffset(start, len(units))
 		to := len(units)
 		if hasEnd {
@@ -1012,9 +877,6 @@ func substringProcessor(src Source, words []string) (func(string) (string, *path
 	}, nil
 }
 
-// substringOffset is where an index of a range falls in a value of the
-// length given, negatives counting from its end.
-// vanilla: DataCommands.getOffset
 func substringOffset(offset, length int) int {
 	if offset < 0 {
 		return length + offset
@@ -1022,9 +884,6 @@ func substringOffset(offset, length int) int {
 	return offset
 }
 
-// tagAsText reads a tag the way the string's source does: a string as its
-// own text, a number as its own compact SNBT, anything else refusing.
-// vanilla: DataCommands.getAsText
 func tagAsText(tag nbt.Tag) (string, bool) {
 	switch v := tag.(type) {
 	case nbt.String:
@@ -1035,10 +894,6 @@ func tagAsText(tag nbt.Tag) (string, bool) {
 	return "", false
 }
 
-// fromSourcesOf answers the tags a from's source path names in the
-// source's data, or the source's whole compound where the path was left
-// out.
-// vanilla: DataCommands.resolveSourcePath, getSingletonSource
 func fromSourcesOf(data nbt.CompoundTag, path nbtPath) ([]nbt.Tag, *pathError) {
 	if path.nodes == nil {
 		return []nbt.Tag{data}, nil
@@ -1046,10 +901,6 @@ func fromSourcesOf(data nbt.CompoundTag, path nbtPath) ([]nbt.Tag, *pathError) {
 	return path.get(data)
 }
 
-// stringSources answers the strings the string's source path names: each
-// tag as its own text, a number as its compact SNBT, cut to the range the
-// processor takes of each.
-// vanilla: DataCommands.getAsText, stringifyTagList
 func stringSources(data nbt.CompoundTag, path nbtPath, processor func(string) (string, *pathError)) ([]nbt.Tag, *pathError) {
 	tags, err := path.get(data)
 	if err != nil {
@@ -1070,9 +921,6 @@ func stringSources(data nbt.CompoundTag, path nbtPath, processor func(string) (s
 	return out, nil
 }
 
-// getSingleTag answers the one tag the path names; none or several are
-// the vanilla single-value refusal, which carries no values of its own.
-// vanilla: DataCommands.getSingleTag
 func getSingleTag(path nbtPath, data nbt.CompoundTag) (nbt.Tag, *pathError) {
 	tags, err := path.get(data)
 	if err != nil {
@@ -1084,8 +932,6 @@ func getSingleTag(path nbtPath, data nbt.CompoundTag) (nbt.Tag, *pathError) {
 	return tags[0], nil
 }
 
-// getEntryTag is getSingleTag on a root holding only key: entry. The common
-// reads, the key itself and one of its list's elements, skip the walk.
 func getEntryTag(path nbtPath, key string, entry nbt.Tag) (nbt.Tag, *pathError) {
 	if _, plain := path.nodes[0].(compoundChildNode); !plain {
 		return getSingleTag(path, nbt.Compound{key: entry})
@@ -1103,8 +949,6 @@ func getEntryTag(path nbtPath, key string, entry nbt.Tag) (nbt.Tag, *pathError) 
 	return getSingleTag(path, nbt.Compound{key: entry})
 }
 
-// numericDouble is a numeric tag's value as the game's own reader takes
-// it; ok is false for a tag no number reads.
 func numericDouble(tag nbt.Tag) (float64, bool) {
 	switch v := tag.(type) {
 	case nbt.Byte:
@@ -1123,10 +967,6 @@ func numericDouble(tag nbt.Tag) (float64, bool) {
 	return 0, false
 }
 
-// floorToInt32 floors f into an int as Java's (int) Math.floor does: NaN
-// reads as nought, the cast saturates at the int's bounds, and a negative
-// fraction steps the truncation down one.
-// vanilla: Mth.floor
 func floorToInt32(f float64) int32 {
 	switch {
 	case math.IsNaN(f):
@@ -1143,9 +983,6 @@ func floorToInt32(f float64) int32 {
 	return i
 }
 
-// javaFixed is Java's String.format(Locale.ROOT, "%.<prec>f", v): it rounds
-// the shortest decimal form of v, halves away from zero, keeps the sign of a
-// negative that rounds to zero, and spells out NaN and the infinities.
 func javaFixed(v float64, prec int) string {
 	switch {
 	case math.IsNaN(v):
@@ -1163,9 +1000,6 @@ func javaFixed(v float64, prec int) string {
 	return s
 }
 
-// dataQuery answers a bare target or path query with the target's name and
-// the tag's pretty text, to the runner only: a get never informs operators.
-// vanilla: DataAccessor.getPrintSuccess(Tag)
 func dataQuery(src Source, target dataTarget, tag nbt.Tag) error {
 	if !wantsFeedback(src) {
 		return nil
@@ -1179,9 +1013,6 @@ func dataQuery(src Source, target dataTarget, tag nbt.Tag) error {
 	return src.Feedback(dataStorageQueryKey, protocol.Text{Text: target.id}, prettyText(tag))
 }
 
-// dataGetScaled answers the scaled read: the path, the target named its
-// own way, the scale at two decimals and the floored product.
-// vanilla: DataAccessor.getPrintSuccess(NbtPath, double, int)
 func dataGetScaled(src Source, target dataTarget, path string, scale float64, value int64) error {
 	if !wantsFeedback(src) {
 		return nil
@@ -1200,9 +1031,6 @@ func dataGetScaled(src Source, target dataTarget, path string, scale float64, va
 	return src.Feedback(dataStorageGetKey, pathText, protocol.Text{Text: target.id}, scaleText, valueText)
 }
 
-// dataModified answers the line every write sends, which the vanilla
-// server also broadcasts to the other operators.
-// vanilla: DataAccessor.getModifiedSuccess
 func dataModified(src Source, target dataTarget) error {
 	if !wantsFeedback(src) {
 		return nil
@@ -1216,8 +1044,6 @@ func dataModified(src Source, target dataTarget) error {
 	return feedbackToAdmins(src, dataStorageModifiedKey, protocol.Text{Text: target.id})
 }
 
-// coordinates are the block position as the plain texts the block
-// messages carry it in.
 func coordinates(target dataTarget) []protocol.Text {
 	return []protocol.Text{
 		{Text: strconv.FormatInt(int64(target.x), 10)},
@@ -1226,7 +1052,6 @@ func coordinates(target dataTarget) []protocol.Text {
 	}
 }
 
-// tagTexts are the values a path refusal's message takes.
 func tagTexts(refusal *pathError) []protocol.Text {
 	with := make([]protocol.Text, 0, len(refusal.with))
 	for _, value := range refusal.with {
@@ -1235,20 +1060,15 @@ func tagTexts(refusal *pathError) []protocol.Text {
 	return with
 }
 
-// prettyText is a tag as its own message text.
 func prettyText(tag nbt.Tag) protocol.Text {
 	return PrettyNBTText(tag, true)
 }
 
-// prettyNBTMaxDepth and prettyNBTMaxLength are where the pretty form folds
-// a tag to <...>: nesting depth, and elements shown per array.
-// vanilla: TextComponentTagVisitor.MAX_DEPTH, MAX_LENGTH
 const (
 	prettyNBTMaxDepth  = 64
 	prettyNBTMaxLength = 128
 )
 
-// prettyWriter collects the pieces of a pretty tag; plain drops the colours.
 type prettyWriter struct {
 	pieces []protocol.Text
 	rich   bool
@@ -1261,19 +1081,12 @@ func (w *prettyWriter) add(text, color string) {
 	w.pieces = append(w.pieces, protocol.Text{Text: text, Color: color})
 }
 
-// PrettyNBTText renders a tag as the chat's NBT component does: a space
-// after every colon and comma, syntax highlighting when rich, and arrays and
-// nesting folded to <...>. Keys follow Java HashMap bucket order; the empty
-// indentation pieces vanilla sends are left out.
-// vanilla: TextComponentTagVisitor
 func PrettyNBTText(tag nbt.Tag, rich bool) protocol.Text {
 	w := prettyWriter{rich: rich}
 	w.tag(tag, 0)
 	return protocol.Text{Extra: w.pieces}
 }
 
-// number writes a number's digits gold and its type suffix red, the digits
-// being what nbt.Stringify writes less the suffix.
 func (w *prettyWriter) number(tag nbt.Tag, suffix string) {
 	w.add(strings.TrimSuffix(nbt.Stringify(tag), suffix), protocol.ColorGold)
 	if suffix != "" {
@@ -1281,7 +1094,6 @@ func (w *prettyWriter) number(tag nbt.Tag, suffix string) {
 	}
 }
 
-// quoted writes a string, or a key, with the quotes unstyled.
 func (w *prettyWriter) quoted(s, color string) {
 	q := nbt.Stringify(nbt.String(s))
 	w.add(q[:1], "")
@@ -1291,7 +1103,6 @@ func (w *prettyWriter) quoted(s, color string) {
 
 func (w *prettyWriter) folded() { w.add("<...>", protocol.ColorGray) }
 
-// array writes a typed array's prefix, then up to the first 128 elements.
 func (w *prettyWriter) array(prefix string, n int, element func(int)) {
 	w.add("[", "")
 	w.add(prefix, protocol.ColorRed)
@@ -1371,8 +1182,6 @@ func (w *prettyWriter) tag(tag nbt.Tag, depth int) {
 	}
 }
 
-// prettySimpleKey reports whether a key is written without quotes.
-// vanilla: TextComponentTagVisitor.SIMPLE_VALUE
 func prettySimpleKey(key string) bool {
 	if key == "" {
 		return false

@@ -9,8 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/metrics"
 )
 
-// Tick is the /tick command: query, rate, freeze, unfreeze, step and
-// sprint, turning the main loop's ticking state.
 var Tick = Command{
 	Name:   "tick",
 	Level:  PermLevelAdmins,
@@ -19,8 +17,6 @@ var Tick = Command{
 	Result: runTick,
 }
 
-// Translation keys for the /tick command's output, as the vanilla client's
-// language files know them.
 const (
 	tickStatusRunningKey     = "commands.tick.status.running"
 	tickStatusLaggingKey     = "commands.tick.status.lagging"
@@ -38,13 +34,7 @@ const (
 	tickSprintStopFailKey    = "commands.tick.sprint.stop.fail"
 )
 
-// tickNode builds the /tick command tree, matching the vanilla TickCommand
-// registration: query, rate, step (bare and with a time, plus stop),
-// sprint (with a time, plus stop), unfreeze and freeze.
 func tickNode() *Node {
-	// rate <rate>: a brigadier float, 1.0 to 10000.0, vanilla's
-	// MAX_TICKRATE the ceiling.
-	// vanilla: TickCommand.register
 	rateArg := &Node{
 		Type:        NodeArgument,
 		Name:        "rate",
@@ -55,10 +45,6 @@ func tickNode() *Node {
 		Completions: func(_ any, partial string) (int, []string) { return 0, Suggestions(partial, "20") },
 	}
 
-	// step [<time> | stop]: one step by default, a time argument's ticks
-	// when given, a stop cancelling the steps left. The time argument is
-	// shared with sprint, whose suggestions differ.
-	// vanilla: TickCommand.register, SharedSuggestionProvider.suggest
 	stepTimeArg := func(suggests ...string) *Node {
 		return &Node{
 			Type:        NodeArgument,
@@ -104,9 +90,6 @@ func tickNode() *Node {
 	}
 }
 
-// runTick runs one /tick subcommand, answering what vanilla's returns: the
-// rate as an int for query and rate, 1 or 0 for freeze or unfreeze, else 1.
-// vanilla: TickCommand
 func runTick(src Source, _ string, args []string) (int32, error) {
 	if len(args) == 0 {
 		src.Debug("incomplete tick command")
@@ -131,9 +114,6 @@ func runTick(src Source, _ string, args []string) (int32, error) {
 	}
 }
 
-// tickFreeze holds the game in or lets it out of a freeze, answering with
-// the status line the ticking state now carries.
-// vanilla: TickCommand.setFreeze
 func tickFreeze(src Source, freeze bool) error {
 	src.TickRate().SetFrozen(freeze)
 	status := tickStatusRunningKey
@@ -143,9 +123,6 @@ func tickFreeze(src Source, freeze bool) error {
 	return feedbackToAdmins(src, status)
 }
 
-// tickRateSet aims the loop at the rate, answering with the rate as the
-// one-decimal form the vanilla line carries.
-// vanilla: TickCommand.setTickingRate
 func tickRateSet(src Source, args []string) (int32, error) {
 	if len(args) == 0 {
 		src.Debug("incomplete tick rate")
@@ -161,9 +138,6 @@ func tickRateSet(src Source, args []string) (int32, error) {
 		protocol.Text{Text: javaOneDecimal(float64(float32(rate)))}))
 }
 
-// tickStep asks a frozen game to run a step, one tick by default. Steps the
-// game still has are replaced, and a stop cancels them.
-// vanilla: TickCommand.step, stopStepping
 func tickStep(src Source, args []string) (int32, error) {
 	if len(args) > 0 && args[0] == "stop" {
 		if !src.TickRate().StopStep() {
@@ -186,10 +160,6 @@ func tickStep(src Source, args []string) (int32, error) {
 	return resultOf(1, feedbackToAdmins(src, tickStepSuccessKey, protocol.Text{Number: &advance}))
 }
 
-// tickSprint runs the time argument's ticks without pacing; stop cancels a
-// running sprint. A second sprint replaces the first, whose stop line comes
-// before the sprinting status.
-// vanilla: TickCommand.sprint, stopSprinting
 func tickSprint(src Source, args []string) (int32, error) {
 	if len(args) == 0 {
 		src.Debug("incomplete tick sprint")
@@ -214,10 +184,6 @@ func tickSprint(src Source, args []string) (int32, error) {
 	return resultOf(1, feedbackToAdmins(src, tickStatusSprintingKey))
 }
 
-// tickQuery answers with the status line, the rates and the percentiles of
-// the last 100 tick durations, every number a String formatted with %.1f
-// except the Int sample count.
-// vanilla: TickCommand.tickQuery
 func tickQuery(src Source) (int32, error) {
 	m := src.Metrics()
 	manager := src.TickRate()
@@ -263,16 +229,10 @@ func tickQuery(src Source) (int32, error) {
 		protocol.Text{Number: &n}))
 }
 
-// nanosToMillisString is vanilla's TickCommand.nanosToMilisString: the
-// nanoseconds as float milliseconds to one place.
 func nanosToMillisString(nanos int64) string {
 	return javaOneDecimal(float64(float32(nanos) / float32(1_000_000)))
 }
 
-// javaOneDecimal renders a double the way Java's String.format("%.1f") does:
-// its shortest decimal digits rounded half up, which is not Go's
-// round-half-even on the exact binary value. A Java float is widened first,
-// so a float32 is passed as float64(v).
 func javaOneDecimal(v float64) string {
 	s := strconv.FormatFloat(v, 'f', -1, 64)
 	sign := ""

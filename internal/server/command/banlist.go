@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// BanList is the /banlist command.
 var BanList = Command{
 	Name:   "banlist",
 	Level:  PermLevelAdmins,
@@ -13,9 +12,6 @@ var BanList = Command{
 	Result: runBanList,
 }
 
-// banListNode builds the /banlist command tree: a bare command listing both
-// ban lists, with ips and players naming which one to show.
-// vanilla: BanListCommands
 func banListNode() *Node {
 	return &Node{
 		Type:       NodeLiteral,
@@ -29,10 +25,6 @@ func banListNode() *Node {
 	}
 }
 
-// runBanList runs /banlist [ips|players]. With no argument it shows both the
-// player and the address bans, concatenated; ips or players names one list.
-// Every line is the runner's alone, not broadcast to the other operators.
-// vanilla: BanListCommands.showList
 func runBanList(src Source, input string, args []string) (int32, error) {
 	rows := src.BanList()
 	switch {

@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// PostEffect is the /posteffect command.
 var PostEffect = Command{
 	Name:  "posteffect",
 	Level: PermLevelGamemasters,
@@ -14,8 +13,6 @@ var PostEffect = Command{
 	Run:   runPostEffect,
 }
 
-// postEffectNode builds the /posteffect tree.
-// vanilla: PostEffectCommand.register
 func postEffectNode() *Node {
 	effect := func() *Node {
 		return &Node{
@@ -41,16 +38,10 @@ func postEffectNode() *Node {
 	}
 }
 
-// postEffectArg is the id as translationArg shows it: the literal
-// "namespace:path".
-// vanilla: Component.translationArg(Identifier)
 func postEffectArg(id string) protocol.Text {
 	return protocol.Text{Text: id}
 }
 
-// runPostEffect runs /posteffect add|remove <targets> <id>, clear <targets>
-// and list <target>.
-// vanilla: PostEffectCommand
 func runPostEffect(src Source, input string, args []string) error {
 	if len(args) < 2 {
 		src.Debug("incomplete posteffect command")
@@ -86,8 +77,6 @@ func runPostEffect(src Source, input string, args []string) error {
 		return src.Feedback("commands.posteffect.list.success",
 			targets[0].DisplayName(), count, protocol.Text{Text: strings.Join(ids, ", ")})
 	}
-	// A target that already is in the wanted state counts for nothing; none
-	// that changed fails the command.
 	var changed []Target
 	for _, target := range targets {
 		var did bool

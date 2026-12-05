@@ -15,9 +15,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The translation keys the vanilla server's EntitySelectorParser and
-// EntitySelectorOptions throw while reading a target selector, and the ones
-// EntityArgument throws when the argument's shape and the selector disagree.
 const (
 	keySelectorUnknown      = "argument.entity.selector.unknown"
 	keySelectorNotAllowed   = "argument.entity.selector.not_allowed"
@@ -31,23 +28,14 @@ const (
 	keyOnlyPlayers          = "argument.player.entities"
 )
 
-// ParseError is a Brigadier parse failure, which the client renders as a red
-// message and a context line pointing at Cursor, an offset in the whole
-// input. With fills a dynamic message's %s; a failure the client has no key
-// for carries prose in Text instead.
 type ParseError struct {
-	Key    string
-	With   []string
-	Cursor int
-	Text   string
-	// NoContext says the refusal carries no input, so the caller sends the
-	// message alone with no context line. A message argument's over-length
-	// refusal is built this way. vanilla: MessageArgument.Message.TOO_LONG
+	Key       string
+	With      []string
+	Cursor    int
+	Text      string
 	NoContext bool
 }
 
-// Error makes ParseError an error, spelling the message the way the client
-// will read it once the translation lands.
 func (e *ParseError) Error() string {
 	if e.Key != "" {
 		return messageOf(e.Key, e.With...)
@@ -55,21 +43,13 @@ func (e *ParseError) Error() string {
 	return e.Text
 }
 
-// EntityArg is an entity parser's properties byte: single or multiple
-// targets, players only or any entity. vanilla's EntityArgument checks the
-// selector against it while parsing.
 type EntityArg struct {
 	Single      bool
 	PlayersOnly bool
 
-	// Profile says the argument is a game profile one, whose players-only
-	// check has no exception for @s and reports where the selector ended
-	// rather than at the input's start.
 	Profile bool
 }
 
-// Selector is a parsed target selector: which players and simulated entities
-// it names and its bracket filters. vanilla: EntitySelector
 type Selector struct {
 	commandsyntax.Selector
 	predicates []func(Entity) bool
@@ -85,8 +65,6 @@ var selectorCache = struct {
 	entries map[selectorCacheKey]*Selector
 }{entries: make(map[selectorCacheKey]*Selector)}
 
-// parsedSelector shares successful, immutable parses between runtime resolvers.
-// Permission is part of the key so a privileged parse cannot authorize a selector.
 func parsedSelector(word string, allowSelectors bool) (*Selector, *ParseError) {
 	key := selectorCacheKey{word, allowSelectors}
 	selectorCache.Lock()
@@ -118,7 +96,6 @@ func syntaxError(err *commandsyntax.Error) *ParseError {
 	return &ParseError{Key: err.Key, With: err.With, Cursor: err.Cursor, Text: err.Text}
 }
 
-// selReader adapts range callers to the shared grammar.
 type selReader struct {
 	input string
 	pos   int
@@ -148,7 +125,6 @@ func parseSelectorWord(text string, start int, allow bool) (*Selector, int, *Par
 	return sel, n, nil
 }
 
-// selectorFilter binds parsed values once; registry tags and progress stay live.
 func selectorFilter(f commandsyntax.Filter, currentEntity bool) func(Entity) bool {
 	switch f.Kind {
 	case commandsyntax.FilterAlive:
@@ -201,9 +177,6 @@ func selectorFilter(f commandsyntax.Filter, currentEntity bool) func(Entity) boo
 	}
 }
 
-// anchorPosition is the point the distance and the volume are measured from:
-// the x, y, z options over the runner's own coordinates, which is how
-// EntitySelector's position function resolves them against its source.
 func (sel *Selector) anchorPosition(src Source) player.Position {
 	pos := src.Position()
 	if sel.X != nil {
@@ -218,10 +191,6 @@ func (sel *Selector) anchorPosition(src Source) player.Position {
 	return pos
 }
 
-// volume is the volume options' box: each axis from 0 to the delta plus a
-// block, or from the delta to a block for a negative delta, or, with only a maximum
-// distance, its cube grown a block each way; false for neither.
-// vanilla: EntitySelectorParser.createAabb
 func (sel *Selector) volume(pos player.Position) (minX, minY, minZ, maxX, maxY, maxZ float64, ok bool) {
 	if sel.Dx != nil || sel.Dy != nil || sel.Dz != nil {
 		dx, dy, dz := 0.0, 0.0, 0.0
@@ -257,8 +226,6 @@ func (sel *Selector) volume(pos player.Position) (minX, minY, minZ, maxX, maxY, 
 	return 0, 0, 0, 0, 0, 0, false
 }
 
-// predicate builds the whole test an entity passes: the options' filters, the
-// volume's box, then the distance — EntitySelector.getPredicate's order.
 func (sel *Selector) predicate(src Source, pos player.Position) func(Entity) bool {
 	minX, minY, minZ, maxX, maxY, maxZ, hasBox := sel.volume(pos)
 	var filters []func(Entity) bool
@@ -315,8 +282,6 @@ func (sel *Selector) predicate(src Source, pos player.Position) func(Entity) boo
 
 func acceptAll(Entity) bool { return true }
 
-// rotationFilter wraps the angle and range ends into a turn.
-// vanilla: EntitySelectorParser.createRotationPredicate
 func rotationFilter(b *bounds, angle func(Entity) float32) func(Entity) bool {
 	min := wrapAngle(0)
 	if b.HasMin {
@@ -335,8 +300,6 @@ func rotationFilter(b *bounds, angle func(Entity) float32) func(Entity) bool {
 	}
 }
 
-// wrapDegrees brings an angle into the range -180 to 180 the way
-// Mth.wrapDegrees does.
 func wrapAngle(a float64) float64 {
 	a = math.Mod(a, 360)
 	if a >= 180 {
@@ -348,9 +311,6 @@ func wrapAngle(a float64) float64 {
 	return a
 }
 
-// collectLimit is EntitySelector.getResultLimit: everything for a sorted
-// selector — the sort decides what survives — the limit itself for an
-// arbitrary one.
 func (sel *Selector) collectLimit() int {
 	if sel.Order == commandsyntax.OrderArbitrary {
 		return sel.MaxResults
@@ -358,8 +318,6 @@ func (sel *Selector) collectLimit() int {
 	return commandsyntax.MaxAll
 }
 
-// sortAndLimit orders the picks the selector's sort asks for and cuts them to
-// the limit, EntitySelector.sortAndLimit's own two steps.
 func (sel *Selector) sortAndLimit(src Source, pos player.Position, entities []Entity) []Entity {
 	if len(entities) > 1 {
 		switch sel.Order {
@@ -408,17 +366,13 @@ func (sel *Selector) sortsByDistance() bool {
 	return sel.Order == commandsyntax.OrderNearest || sel.Order == commandsyntax.OrderFurthest
 }
 
-// findEntities resolves the selector: players-only through the player list,
-// a bare name or UUID straight to its entity ignoring filters, the rest
-// swept from the world. Empty is the caller's not-found.
-// vanilla: EntitySelector.findEntities
 func (sel *Selector) findEntities(src Source) []Entity {
 	if !sel.IncludesEntities {
 		return asEntities(sel.findPlayers(src))
 	}
 	if sel.Name != "" {
 		for _, candidate := range src.OnlineTargets() {
-			if strings.EqualFold(candidate.Name(), sel.Name) { // vanilla: PlayerList.getPlayerByName
+			if strings.EqualFold(candidate.Name(), sel.Name) {
 				return []Entity{candidate}
 			}
 		}
@@ -449,10 +403,6 @@ func (sel *Selector) findEntities(src Source) []Entity {
 	return sel.sweep(src, asEntities(src.OnlineTargets()), src.Entities(q))
 }
 
-// query is what the world can rule out before snapshotting: the exact type,
-// the tags, the runner's dimension when world-limited and the volume's box. The sweep
-// still runs every filter on what comes back.
-// vanilla: EntitySelector.addEntities
 func (sel *Selector) query(src Source, pos player.Position) EntityQuery {
 	q := EntityQuery{Type: sel.ExactType, Tags: sel.Tags}
 	if sel.WorldLimited {
@@ -465,13 +415,10 @@ func (sel *Selector) query(src Source, pos player.Position) EntityQuery {
 	return q
 }
 
-// findPlayers resolves the selector against the players of the world, the way
-// EntitySelector.findPlayers does: a bare name or UUID straight to the player
-// it names, and everything else swept out of the player list.
 func (sel *Selector) findPlayers(src Source) []Target {
 	if sel.Name != "" {
 		for _, candidate := range src.OnlineTargets() {
-			if strings.EqualFold(candidate.Name(), sel.Name) { // vanilla: PlayerList.getPlayerByName
+			if strings.EqualFold(candidate.Name(), sel.Name) {
 				return []Target{candidate}
 			}
 		}
@@ -486,9 +433,6 @@ func (sel *Selector) findPlayers(src Source) []Target {
 		return nil
 	}
 	if sel.CurrentEntity {
-		// The runner is a player, so the @s the players-only arguments
-		// take answers with them the same way; anything else here is not
-		// one of the players the argument could carry.
 		for _, candidate := range sel.self(src) {
 			if target, ok := candidate.(Target); ok {
 				return []Target{target}
@@ -504,9 +448,6 @@ func (sel *Selector) findPlayers(src Source) []Target {
 	return targets
 }
 
-// self answers @s: the runner's body if it passes the filters, unsorted and
-// unlimited.
-// vanilla: EntitySelector
 func (sel *Selector) self(src Source) []Entity {
 	self := src.SelfEntity()
 	if self == nil {
@@ -518,18 +459,12 @@ func (sel *Selector) self(src Source) []Entity {
 	return []Entity{self}
 }
 
-// sweep is both resolves' common half: the dimension searched, filters, sort
-// and limit. Players are searched first, as entities too; a nil entity pool
-// searches players alone.
 func (sel *Selector) sweep(src Source, players []Entity, entities []Entity) []Entity {
 	pos := sel.anchorPosition(src)
 	test := sel.predicate(src, pos)
 	limit := sel.collectLimit()
 	if sel.WorldLimited {
 		here := src.DimensionName()
-		// A world-limited selector iterates the runner's own dimension's
-		// player list, where a player who crossed in is at the end, rather
-		// than the global player list filtered to the dimension.
 		players = asEntities(src.OnlineTargetsIn(here))
 		if entities != nil {
 			entities = filterDimension(entities, here)
@@ -541,8 +476,6 @@ func (sel *Selector) sweep(src Source, players []Entity, entities []Entity) []En
 	return sel.sortAndLimit(src, pos, filterUpTo(entities, test, limit))
 }
 
-// filterDimension keeps the entities of one dimension, which is what a
-// world-limited selector searches.
 func filterDimension(entities []Entity, dimension string) []Entity {
 	kept := make([]Entity, 0, len(entities))
 	for _, e := range entities {
@@ -553,8 +486,6 @@ func filterDimension(entities []Entity, dimension string) []Entity {
 	return kept
 }
 
-// filterUpTo gathers the entities a test passes, stopping once the limit is
-// full the way the vanilla sweep's own early exit does.
 func filterUpTo(entities []Entity, test func(Entity) bool, limit int) []Entity {
 	var kept []Entity
 	for _, e := range entities {
@@ -569,8 +500,6 @@ func filterUpTo(entities []Entity, test func(Entity) bool, limit int) []Entity {
 	return kept
 }
 
-// asEntities widens targets into entities, which is what a players-only pool
-// hands the sweep and what a players-only answer hands back to a command.
 func asEntities(targets []Target) []Entity {
 	entities := make([]Entity, len(targets))
 	for i, t := range targets {
@@ -579,24 +508,15 @@ func asEntities(targets []Target) []Entity {
 	return entities
 }
 
-// SuggestSelector completes a partial selector by running the parser and
-// reading the stage it stopped at. It returns the matches and their offset
-// in the word: option keys from the cursor inside the brackets, values after
-// '=', the comma-or-bracket stage from the cursor, other stages the whole
-// word. Before any @, online player names are offered.
 func SuggestSelector(src Source, partial string) (int, []string) {
 	_, state, _, _ := commandsyntax.ParseSelector(partial, 0, true, entityTypeExists)
 	p := selectorCompletion{CompletionState: state, source: src}
 	return p.stageSuggestions(partial)
 }
 
-// stageSuggestions reads the matches the parser's final stage offers, and the
-// offset in the typed word they replace from.
 func (p *selectorCompletion) stageSuggestions(partial string) (int, []string) {
 	switch p.Stage {
 	case commandsyntax.SuggestNameOrSelector:
-		// Only a word with nothing typed yet stands here: the selectors
-		// and the players are both offered, the selectors first.
 		return 0, append(selectorSuggestions(), playerNameSuggestions(p.source, partial)...)
 	case commandsyntax.SuggestName:
 		return 0, playerNameSuggestions(p.source, partial)
@@ -605,16 +525,12 @@ func (p *selectorCompletion) stageSuggestions(partial string) (int, []string) {
 	case commandsyntax.SuggestOpenOptions:
 		return 0, []string{partial + "["}
 	case commandsyntax.SuggestOptionsKeyOrClose, commandsyntax.SuggestOptionsKey:
-		// vanilla: EntitySelectorParser.suggestOptionsKey
 		return p.OptionStart, optionSuggestions(p, partial[p.OptionStart:])
 	case commandsyntax.SuggestOptionsNextOrClose:
-		// vanilla: EntitySelectorParser.suggestOptionsNextOrClose
 		return p.Position, []string{",", "]"}
 	case commandsyntax.SuggestTypeValues:
-		// vanilla: EntitySelectorParser.suggestTypeValues
 		return p.typeValueSuggestions(partial)
 	case commandsyntax.SuggestSortValues:
-		// vanilla: EntitySelectorOptions sort option
 		return p.ValueStart, Suggestions(strings.ToLower(partial[p.ValueStart:]), "arbitrary", "furthest", "nearest", "random")
 	case commandsyntax.SuggestGamemodeValues:
 		return p.ValueStart, p.gamemodeSuggestions(partial[p.ValueStart:])
@@ -622,10 +538,6 @@ func (p *selectorCompletion) stageSuggestions(partial string) (int, []string) {
 	return 0, nil
 }
 
-// gamemodeSuggestions are the modes the option could still read, plain and
-// negated as its state allows; a typed '!' leaves only negated forms.
-//
-// vanilla: EntitySelectorOptions gamemode option
 func (p *selectorCompletion) gamemodeSuggestions(typed string) []string {
 	prefix := strings.ToLower(typed)
 	addNormal := p.GamemodeState == commandsyntax.InvertNone
@@ -653,15 +565,10 @@ func (p *selectorCompletion) gamemodeSuggestions(typed string) []string {
 	return matches
 }
 
-// selectorSuggestions are the six selectors, in the order the vanilla
-// suggester lists them.
 func selectorSuggestions() []string {
 	return []string{"@a", "@e", "@n", "@p", "@r", "@s"}
 }
 
-// playerNameSuggestions are the online players whose names the typed fragment
-// could still become, matched the way SharedSuggestionProvider matches: the
-// fragment must begin one of the runs the name splits into.
 func playerNameSuggestions(src Source, partial string) []string {
 	if src == nil {
 		return nil
@@ -675,10 +582,6 @@ func playerNameSuggestions(src Source, partial string) []string {
 	return names
 }
 
-// optionSuggestions are the option names (with '=') the parser may still
-// read here, unused and starting with the typed fragment.
-//
-// vanilla: EntitySelectorParser.suggestNames
 func optionSuggestions(p *selectorCompletion, partial string) []string {
 	var names []string
 	for _, name := range p.ApplicableOptions {
@@ -689,11 +592,6 @@ func optionSuggestions(p *selectorCompletion, partial string) []string {
 	return names
 }
 
-// typeValueSuggestions are a type option's remaining values (negated and
-// plain types, tags), replacing from the value's start without the '=',
-// each form with its marks before the id.
-//
-// vanilla: EntitySelectorParser.suggestTypeValues
 func (p *selectorCompletion) typeValueSuggestions(partial string) (int, []string) {
 	at := p.ValueStart
 	typed := partial[at:]
@@ -708,8 +606,6 @@ func (p *selectorCompletion) typeValueSuggestions(partial string) (int, []string
 			add("!", name)
 		}
 		for _, tag := range entityTypeTagNames {
-			// vanilla: InvertableSetOptionState.canParseTag refuses a tag
-			// already read, whatever its polarity.
 			if p.SeenTypeTags[tag] {
 				continue
 			}
@@ -726,12 +622,6 @@ func (p *selectorCompletion) typeValueSuggestions(partial string) (int, []string
 	return at, matches
 }
 
-// typeValueMatches reports whether a type form matches the typed value: the
-// marks they share are stripped and the rest matched against the id. A
-// value sharing no mark with a marked form never matches it, so "c" keeps
-// out !minecraft:cow while '!' reaches the !# tags.
-//
-// vanilla: SharedSuggestionProvider.filterResources
 func typeValueMatches(typed, prefix, id string) bool {
 	common := commonPrefix(typed, prefix)
 	if common == "" && typed != "" && prefix != "" {
@@ -740,7 +630,6 @@ func typeValueMatches(typed, prefix, id string) bool {
 	return resourceMatches(typed[len(common):], id)
 }
 
-// commonPrefix is the longest run two strings begin with.
 func commonPrefix(a, b string) string {
 	n := 0
 	for n < len(a) && n < len(b) && a[n] == b[n] {
@@ -749,9 +638,6 @@ func commonPrefix(a, b string) string {
 	return a[:n]
 }
 
-// resourceMatches is SharedSuggestionProvider's own resource match: a
-// fragment carrying a namespace is matched against the whole id, one
-// without against the namespace and the path each.
 func resourceMatches(partial, id string) bool {
 	lower := strings.ToLower(partial)
 	if strings.Contains(lower, ":") {
@@ -762,9 +648,6 @@ func resourceMatches(partial, id string) bool {
 		matchesSubStr(lower, strings.ToLower(path))
 }
 
-// matchesSubStr is the match SharedSuggestionProvider filters its suggestions
-// with: the fragment must begin the candidate, or begin whatever follows one
-// of the separators a name or a path carries.
 func matchesSubStr(partial, candidate string) bool {
 	lowerC, lowerP := strings.ToLower(candidate), strings.ToLower(partial)
 	if strings.HasPrefix(lowerC, lowerP) {
@@ -781,15 +664,11 @@ func matchesSubStr(partial, candidate string) bool {
 	return false
 }
 
-// entityTypeNames and entityTypeTagNames are the entity-type names and tag
-// names the type option's suggestions offer, read from the registry.
 var (
 	entityTypeNames    = registry.EntityTypes
 	entityTypeTagNames = builtinEntityTypeTagNames()
 )
 
-// builtinEntityTypeTagNames collects the names of the entity-type tags the
-// built-in tags carry, which are the # values the type option suggests.
 func builtinEntityTypeTagNames() []string {
 	var names []string
 	for _, tagged := range registry.BuiltinTags {
@@ -803,9 +682,6 @@ func builtinEntityTypeTagNames() []string {
 	return names
 }
 
-// selectorDice is the dice a predicate option rolls: a selector carries no
-// source to take them from. Seeding a source costs microseconds, so they are
-// pooled instead of built per entity.
 var selectorDice = sync.Pool{New: func() any { return rand.New(rand.NewSource(rand.Int63())) }}
 
 type selectorCompletion struct {

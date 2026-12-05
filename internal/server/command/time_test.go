@@ -6,10 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// querySource is the Source the time-query unit tests read: the clock the
-// commands run against and the feedback lines they send, with the rest of
-// the interface left to the embedded nil, so a command reaching for a method
-// the test did not set panics rather than answering from a half-built world.
 type querySource struct {
 	Source
 	dayTime int64
@@ -36,9 +32,6 @@ func (s *querySource) ErrorWith(key string, with ...protocol.Text) error {
 
 func (s *querySource) Debug(string, ...any) {}
 
-// TestTimeQueryTimelineNamesResolvedID checks that the feedback names the
-// timeline by the id the walk's resource argument resolves, and that a word
-// that reader refuses names nothing rather than echoing the raw token.
 func TestTimeQueryTimelineNamesResolvedID(t *testing.T) {
 	src := &querySource{dayTime: 986}
 	_, _ = runTime(src, "time query day", []string{"query", "day"})
@@ -59,8 +52,6 @@ func TestTimeQueryTimelineNamesResolvedID(t *testing.T) {
 		t.Errorf("feedback value = %d, want 986 as a long", *src.with[0][1].Long)
 	}
 
-	// An empty namespace stands for the minecraft one, so the handler
-	// resolves ":day" to the same timeline the walk resolves it to.
 	sent := len(src.keys)
 	_, _ = runTime(src, "time query :day", []string{"query", ":day"})
 	if len(src.keys) != sent+1 {

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// Teleport is the /teleport command, and Tp its alias.
 var (
 	Teleport = Command{
 		Name:   "teleport",
@@ -25,15 +24,9 @@ var (
 	}
 )
 
-// teleportNode builds the /teleport command tree, matching the vanilla
-// report: a single destination entity, a position, or a set of targets
-// followed by either, a position possibly followed by a rotation or a
-// facing clause.
 func teleportNode() *Node {
-	// destination <entity, single> — teleporting to another entity.
 	destinationArg := runnable(entityArg("destination", &EntityArg{Single: true}))
 
-	// facing <entity|location> — the clause that aims the target somewhere.
 	facingEntityArg := runnable(entityArg("facingEntity", &EntityArg{Single: true}))
 	facingAnchorArg := &Node{
 		Type:       NodeArgument,
@@ -51,16 +44,12 @@ func teleportNode() *Node {
 	facingNode := &Node{
 		Type: NodeLiteral,
 		Name: "facing",
-		// A position is the clause's argument straight away; only an entity
-		// takes a word in front of it.
 		Children: []*Node{
 			facingLocationArg,
 			{Type: NodeLiteral, Name: "entity", Children: []*Node{facingEntityArg}},
 		},
 	}
 
-	// location <vec3> on its own, teleporting the body the runner's @s
-	// names; vanilla takes no clause after it there.
 	ownLocationArg := &Node{
 		Type:       NodeArgument,
 		Name:       "location",
@@ -68,7 +57,6 @@ func teleportNode() *Node {
 		Parser:     ParserVec3,
 	}
 
-	// location <vec3> after targets, with the rotation and facing clauses under it.
 	locationArg := &Node{
 		Type:       NodeArgument,
 		Name:       "location",
@@ -83,7 +71,6 @@ func teleportNode() *Node {
 	}
 	locationArg.Children = []*Node{rotationArg, facingNode}
 
-	// targets <entity, multiple> under which the same two forms appear.
 	targetsArg := entityArg("targets", entityTargets(), []*Node{locationArg, destinationArg}...)
 
 	return &Node{
@@ -98,10 +85,6 @@ func teleportNode() *Node {
 	}
 }
 
-// tpNode builds /tp, the alias of /teleport the vanilla server registers as
-// a redirect: everything after the word tp parses as if it followed
-// teleport. The redirect target is wired up by name, so that the packet
-// carries the one teleport subtree rather than a copy of it.
 func tpNode() *Node {
 	return &Node{
 		Type:         NodeLiteral,
@@ -111,8 +94,6 @@ func tpNode() *Node {
 	}
 }
 
-// shapeMemo is the last input teleportShape walked: an execute forks one run
-// tail over many contexts, all with the same input and tree.
 type shapeMemo struct {
 	tree  *Node
 	input string
@@ -122,9 +103,6 @@ type shapeMemo struct {
 
 var lastShape atomic.Pointer[shapeMemo]
 
-// teleportShape is the names of the nodes /teleport's input took through the
-// tree, from its first argument on. The result is shared and must not be
-// changed.
 func teleportShape(src Source, input string) []string {
 	tree := src.CommandTree()
 	allow := src.PermLevel() >= PermLevelGamemasters
@@ -144,24 +122,12 @@ func teleportShape(src Source, input string) []string {
 	return shape
 }
 
-// runTeleport runs /teleport and its /tp alias, in the forms the tree
-// allows: a destination entity, a position, or a set of targets followed by
-// either. Relative coordinates and rotations resolve against the player who
-// ran the command, so a /tp @a ~10 ~ ~ moves everyone to the same place
-// rather than ten blocks east of each of them. It answers how many entities
-// it moved.
-// vanilla: TeleportCommand.teleportToEntity, teleportToPos
 func runTeleport(src Source, input string, words []string) (int32, error) {
 	if len(words) == 0 {
 		src.Debug("incomplete teleport command")
 		return 0, nil
 	}
 
-	// The words' path through the tree decides the form: three numbers are
-	// a position, a destination, or a target and position depending on the
-	// branches. The dispatcher already walked this input, so the walk wins
-	// the same way again; literals count, since the facing clause's is what
-	// tells two forms apart.
 	shape := teleportShape(src, input)
 	if len(shape) == 0 {
 		src.Debug("teleport command walked no arguments", "input", input)
@@ -178,16 +144,12 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 		return 0, err
 	}
 
-	// A destination teleports to where that one stands, facing the same
-	// way they do.
 	if shape[0] == "destination" {
 		destWord, _ := splitTargets(input, rest)
 		destination, err := resolveEntities(src, destWord)
 		if err != nil {
 			return 0, err
 		}
-		// vanilla: TeleportCommand.teleportToEntity arrives in the
-		// destination's level, not the source's.
 		move := Move{Pos: destination[0].Position()}
 		for _, target := range targets {
 			target.Teleport(commandMove(resolvedMove(move, target)), destination[0].DimensionName(), src.Name())
@@ -195,17 +157,12 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 		return resultOf(int32(len(targets)), teleportFeedback(src, targets, player.Position{}, destination[0]))
 	}
 
-	// A position, resolved once against the runner, and whatever aims the
-	// arrival after it: a rotation of the target's own, or a facing clause.
 	p, ok := parseVec3(rest)
 	if !ok {
 		src.Debug("teleport position did not parse", "args", rest)
 		return 0, nil
 	}
 	x, y, z := p.at(src)
-	// vanilla: TeleportCommand.performTeleport, which checks each target
-	// before moving it; the position is the same for all, so the first
-	// refusal is the only one.
 	if len(targets) > 0 && !inSpawnableBounds(x, y, z) {
 		return 0, refuse(src, "commands.teleport.invalidPosition")
 	}
@@ -223,10 +180,6 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 		if err != nil || !ok {
 			return 0, err
 		}
-		// A facing clause names no rotation: the rotation rides as a zero
-		// relative offset, and the body is turned here for a mob or by a
-		// Player Look At at the point for a player, worked out per target in
-		// resolvedMove. vanilla: TeleportCommand.performTeleport, LookAt
 		relYaw, relPitch = true, true
 		lookAt = &look
 	case len(remaining) > 0:
@@ -244,9 +197,6 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 			pitch = WrapDegrees(pitch)
 		}
 	default:
-		// No rotation given: vanilla sends each target a zero rotation
-		// offset, so the client keeps the facing it already has.
-		// vanilla: TeleportCommand.getRelatives
 		keepRotation = true
 		relYaw, relPitch = true, true
 	}
@@ -267,10 +217,6 @@ func runTeleport(src Source, input string, words []string) (int32, error) {
 	return resultOf(int32(len(targets)), teleportFeedback(src, targets, to, nil))
 }
 
-// resolvedMove fills a target's relative-axis offsets and restores its own
-// facing when no rotation was given. A facing clause aims the body from the
-// target's anchor: the source's anchor type at the target's position and eye
-// height. vanilla: PositionMoveRotation.calculateAbsolute, Entity.lookAt
 func resolvedMove(move Move, target Entity) Move {
 	cur := target.Position()
 	if move.LookAt == nil && move.KeepRotation {
@@ -292,19 +238,12 @@ func resolvedMove(move Move, target Entity) Move {
 		Pitch: move.Pos.Pitch - cur.Pitch,
 	}
 	if move.LookAt != nil {
-		// The turn rides the Player Look At, so the position packet carries
-		// a zero rotation offset. vanilla: TeleportCommand.getRelatives
 		move.Offset.Yaw, move.Offset.Pitch = 0, 0
 		return move
 	}
 	return move.AgainstAngles(cur.Yaw, cur.Pitch)
 }
 
-// AgainstAngles resolves a relative axis of Want against a target's current
-// angles, so a target that an earlier one in the same command already turned
-// is resolved from where it is now.
-// vanilla: TeleportCommand.performTeleport wraps the offset before
-// PositionMoveRotation.calculateAbsolute adds it to the target's angle.
 func (m Move) AgainstAngles(yaw, pitch float32) Move {
 	if m.RelYaw {
 		m.Offset.Yaw = WrapDegrees(m.Want.Yaw - yaw)
@@ -317,25 +256,16 @@ func (m Move) AgainstAngles(yaw, pitch float32) Move {
 	return m
 }
 
-// lookAnglesFrom works out which way a player standing at from would have to
-// face to look at to, in the yaw and pitch the protocol measures them in:
-// yaw clockwise from south, pitch down from the horizon, both in degrees.
-// vanilla: CommandSourceStack.facing
 func lookAnglesFrom(from, to player.Position) (float32, float32) {
 	dx := to.X - from.X
 	dy := to.Y - from.Y
 	dz := to.Z - from.Z
-	// vanilla: Mth.wrapDegrees((float) (Mth.atan2(f, d) * 57.2957763671875D) - 90.0F)
 	yaw := WrapDegrees(float32(world.MthAtan2(dz, dx)*world.MthRadToDeg) - 90)
 	horizontal := math.Sqrt(dx*dx + dz*dz)
-	// vanilla: Mth.wrapDegrees((float) (-(Mth.atan2(e, g) * 57.2957763671875D)))
 	pitch := WrapDegrees(float32(-(world.MthAtan2(dy, horizontal) * world.MthRadToDeg)))
 	return yaw, pitch
 }
 
-// parseFacingClause reads a facing clause's words (either "entity <target>
-// [feet|eyes]" or a vec3) and returns the LookAt target; ok is false for a
-// clause the words did not complete. vanilla: LookAt
 func parseFacingClause(src Source, input string, words []string) (LookAt, bool, error) {
 	if len(words) == 0 {
 		src.Debug("incomplete facing clause")
@@ -351,8 +281,6 @@ func parseFacingClause(src Source, input string, words []string) (LookAt, bool, 
 		if err != nil {
 			return LookAt{}, false, err
 		}
-		// The anchor - feet or eyes - is the last word when it is there,
-		// and the feet when it is not.
 		p := lookAt[0].Position()
 		eyes := len(after) > 0 && after[0] == "eyes"
 		if eyes {
@@ -368,10 +296,6 @@ func parseFacingClause(src Source, input string, words []string) (LookAt, bool, 
 	return LookAt{Pos: player.Position{X: x, Y: y, Z: z}, FromEyes: src.AnchorEyes()}, true, nil
 }
 
-// teleportFeedback sends the vanilla teleport command's feedback: who moved,
-// and to where or to whom. A position move names the coordinates as three
-// separate arguments, a move onto someone names that one by its display
-// name; the multiple forms name the count as a number.
 func teleportFeedback(src Source, targets []Entity, to player.Position, dest Entity) error {
 	if !wantsFeedback(src) {
 		return nil
@@ -382,8 +306,6 @@ func teleportFeedback(src Source, targets []Entity, to player.Position, dest Ent
 		{Text: formatCoord(to.Y)},
 		{Text: formatCoord(to.Z)},
 	}
-	// The destination's name is read here, after the moves, so a teleport
-	// callback that renames it is seen (vanilla: TeleportCommand.java:70).
 	var destName protocol.Text
 	if dest != nil {
 		destName = dest.DisplayName()

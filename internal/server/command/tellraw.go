@@ -2,7 +2,6 @@ package command
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// Tellraw is the /tellraw command.
 var Tellraw = Command{
 	Name:   "tellraw",
 	Level:  PermLevelGamemasters,
@@ -11,7 +10,6 @@ var Tellraw = Command{
 	Result: runTellraw,
 }
 
-// commandComponentArg is the greedy component argument that ends a command.
 func commandComponentArg(name string) *Node {
 	return &Node{
 		Type:       NodeArgument,
@@ -23,8 +21,6 @@ func commandComponentArg(name string) *Node {
 	}
 }
 
-// tellrawNode builds the /tellraw tree: player targets, then the component.
-// vanilla: TellRawCommand
 func tellrawNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,

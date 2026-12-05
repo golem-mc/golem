@@ -1,6 +1,5 @@
 package command
 
-// Ride is the /ride command.
 var Ride = Command{
 	Name:  "ride",
 	Level: PermLevelGamemasters,
@@ -8,8 +7,6 @@ var Ride = Command{
 	Run:   runRide,
 }
 
-// The translation keys /ride answers with.
-// vanilla: RideCommand
 const (
 	rideNotRidingKey      = "commands.ride.not_riding"
 	rideAlreadyRidingKey  = "commands.ride.already_riding"
@@ -21,47 +18,30 @@ const (
 	rideDismountDoneKey   = "commands.ride.dismount.success"
 )
 
-// Rider is an Entity that can sit on another.
 type Rider interface {
 	Entity
 
-	// Vehicle is the entity this one rides.
 	Vehicle() (Entity, bool)
 
-	// StartRiding seats the entity on the vehicle without asking its
-	// capacity, reporting false for a vehicle it cannot sit on.
-	// vanilla: Entity.startRiding
 	StartRiding(vehicle Entity) bool
 
-	// HasIndirectPassenger reports whether the entity rides this one, at any
-	// depth of the stack.
-	// vanilla: Entity.getSelfAndPassengers
 	HasIndirectPassenger(other Entity) bool
 
-	// StopRiding takes the entity off its vehicle.
-	// vanilla: Entity.stopRiding
 	StopRiding()
 }
 
-// Related is an Entity that knows the entities it stands in relation to.
 type Related interface {
 	Entity
 
-	// Relation is the entities in the named /execute on relation (owner,
-	// leasher, target, attacker, vehicle, controller, origin, passengers),
-	// none for a relation the entity does not have.
-	// vanilla: ExecuteCommand.createRelationOperations
 	Relation(name string) []Entity
 }
 
-// rideEntityNode is a single-entity argument of the /ride tree.
 func rideEntityNode(name string, executable bool, children ...*Node) *Node {
 	n := entityArg(name, &EntityArg{Single: true}, children...)
 	n.Executable = executable
 	return n
 }
 
-// rideNode builds the /ride tree, matching the vanilla report.
 func rideNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -78,9 +58,6 @@ func rideNode() *Node {
 	}
 }
 
-// runRide runs /ride <target> mount <vehicle> and /ride <target> dismount.
-// The refusals come in vanilla's order.
-// vanilla: RideCommand.mount, RideCommand.dismount
 func runRide(src Source, input string, args []string) error {
 	word, rest := splitTargets(input, args)
 	if word == "" || len(rest) == 0 {

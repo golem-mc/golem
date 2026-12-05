@@ -4,12 +4,6 @@ import (
 	"testing"
 )
 
-// TestTextComponentMalformedAcceptsTheCodecsShapes pins the walk's text
-// component check to the shapes the game's codec reads: a content form with
-// the styling around it, the number a boolean reads, and the content fields
-// each type carries; a list whose element is no component, a map naming no
-// content, and a scalar are refused.
-// vanilla: ComponentSerialization.CODEC, Style.Serializer
 func TestTextComponentMalformedAcceptsTheCodecsShapes(t *testing.T) {
 	accepted := []string{
 		`"a"`,

@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Particle is the /particle command.
 var Particle = Command{
 	Name:   "particle",
 	Level:  PermLevelGamemasters,
@@ -20,18 +19,11 @@ var Particle = Command{
 	Result: runParticle,
 }
 
-// particleRange and particleForcedRange are how far from a player's block
-// centre a particle reaches them, normally and in force mode.
-// vanilla: ServerLevel.sendParticles
 const (
 	particleRange       = 32.0
 	particleForcedRange = 512.0
 )
 
-// particleNode builds the /particle tree: a particle, a position, then a
-// delta, a speed and a count, then an optional force or normal literal, each
-// of which may end in the viewers.
-// vanilla: ParticleCommand.register
 func particleNode() *Node {
 	viewers := func() *Node {
 		return runnable(entityArg("viewers", &EntityArg{PlayersOnly: true}))
@@ -44,7 +36,7 @@ func particleNode() *Node {
 		Name:       "count",
 		Executable: true,
 		Parser:     ParserInteger,
-		Properties: func(b *protocol.Buffer) { b.PutU8(0x01); b.PutI32(0) }, // min 0
+		Properties: func(b *protocol.Buffer) { b.PutU8(0x01); b.PutI32(0) },
 		Int:        &IntArg{Min: 0, HasMin: true},
 		Children:   []*Node{mode("force"), mode("normal")},
 	}
@@ -67,11 +59,6 @@ func particleNode() *Node {
 	return &Node{Type: NodeLiteral, Name: "particle", Required: PermLevelGamemasters, Children: []*Node{name}}
 }
 
-// parseParticleArgument validates a particle argument during the command walk:
-// the particle ID, then an SNBT compound when '{' follows directly (otherwise
-// an empty compound), decoded through registry.ParticleData before coordinates
-// are read.
-// vanilla: ParticleArgument.readParticle
 func parseParticleArgument(tokens []Token) *ParseError {
 	span := joinSelector(tokens)
 	name, n, ok := readIdentifier(span.text)
@@ -102,28 +89,22 @@ func parseParticleArgument(tokens []Token) *ParseError {
 	return nil
 }
 
-// parsedParticle is what a particle argument (name and options text) decodes
-// to, or why it does not. data is shared between runs and never written to.
 type parsedParticle struct {
 	name     string
 	id       int32
 	data     []byte
-	invalid  string // particle.invalidOptions detail
+	invalid  string
 	unknown  bool
 	unparsed bool
 }
 
-// particleCache holds parsedParticle by argument text, which a tick function
-// repeats every tick; it is cleared when it passes particleCacheMax entries.
 var (
-	particleCache      sync.Map // string -> parsedParticle
+	particleCache      sync.Map
 	particleCacheCount atomic.Int32
 )
 
 const particleCacheMax = 1024
 
-// cachedParticle decodes a particle argument once per distinct text; false
-// means the text is not a resource location.
 func cachedParticle(text string) (parsedParticle, bool) {
 	if v, ok := particleCache.Load(text); ok {
 		return v.(parsedParticle), true
@@ -162,12 +143,7 @@ func cachedParticle(text string) (parsedParticle, bool) {
 	return pa, true
 }
 
-// runParticle sends the particle to the viewers within range of its position
-// and answers how many it was sent to.
-// A particle type with data reads its options off the name as SNBT.
-// vanilla: ParticleCommand.sendParticles
 func runParticle(src Source, input string, args []string) (int32, error) {
-	// The options are an SNBT compound that may span words.
 	span := blockSpanCount(args)
 	text := wordsIn(input, args, 0, span)
 	pa, ok := cachedParticle(text)
@@ -243,8 +219,6 @@ func runParticle(src Source, input string, args []string) (int32, error) {
 		if target.DimensionName() != dim {
 			continue
 		}
-		// The distance runs from the centre of the block the player stands in.
-		// vanilla: Vec3i.closerToCenterThan
 		pos := target.Position()
 		bx := float64(rules.BlockOf(pos.X)) + 0.5 - x
 		by := float64(rules.BlockOf(pos.Y)) + 0.5 - y

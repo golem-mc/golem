@@ -13,12 +13,9 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// lootWorld is the part of a Source a loot context's location, weather,
-// time, score and environment checks read.
 type lootWorld interface {
 	BlockAt(x, y, z int32) uint16
 	BiomeAt(x, y, z int32) string
-	// LocationReader reads the world at absolute positions.
 	LocationReader() rules.LocationReader
 	EnvironmentFloat(attribute string, x, y, z float64) float32
 	IsRaining() bool
@@ -29,8 +26,6 @@ type lootWorld interface {
 	LootRandom(id string) rules.LootRand
 }
 
-// fillLootWorld points the context's location checks at the block pos is in
-// and its level reads at pos.
 func fillLootWorld(ctx *rules.LootContext, w lootWorld, pos player.Position) {
 	x, y, z := rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
 	ctx.BlockAt = func(dx, dy, dz int32) uint16 { return w.BlockAt(x+dx, y+dy, z+dz) }
@@ -40,13 +35,10 @@ func fillLootWorld(ctx *rules.LootContext, w lootWorld, pos player.Position) {
 	ctx.Dimension = w.LocationReader().DimensionName()
 }
 
-// lootLevel is w as the level of a roll at pos.
 func lootLevel(w lootWorld, pos player.Position) rules.LootLevel {
 	return rules.LevelAt(locatedWorld{w, w.LocationReader()}, lootReads{w}, pos.X, pos.Y, pos.Z)
 }
 
-// locatedWorld is a lootWorld that also answers the location predicate's
-// reads, which makes it a rules.LocationReader.
 type locatedWorld struct {
 	lootWorld
 	rules.LocationReader
@@ -67,8 +59,6 @@ func (r lootReads) Storage(id string) nbt.Compound { return Storage(r.w.ReadComm
 
 func (r lootReads) LootRandom(id string) rules.LootRand { return r.w.LootRandom(id) }
 
-// Storage is a copy of the storage use opens, read under its lock.
-// vanilla: CommandStorage.get
 func Storage(read func(id string, fn func(nbt.CompoundTag)), id string) nbt.Compound {
 	var out nbt.Compound
 	read(id, func(storage nbt.CompoundTag) {
@@ -77,10 +67,6 @@ func Storage(read func(id string, fn func(nbt.CompoundTag)), id string) nbt.Comp
 	return out
 }
 
-// StorageNumber is the single numeric tag the NBT path (its text) selects in
-// the storage use opens; false when it selects anything else or does not
-// parse.
-// vanilla: StoredNumberAccess
 func StorageNumber(read func(id string, fn func(nbt.CompoundTag)), storage, path string) (nbt.Tag, bool) {
 	p, perr := parseNBTPath(path)
 	if perr != nil {
@@ -97,12 +83,8 @@ func StorageNumber(read func(id string, fn func(nbt.CompoundTag)), storage, path
 	return found, found != nil
 }
 
-// lootPredicateWant is one predicate=name option of a selector.
 type lootPredicateWant commandsyntax.LootPredicateWant
 
-// filter tests the named pack predicate with the entity as THIS_ENTITY at its
-// own position, in its own dimension.
-// vanilla: EntitySelectorOptions' predicate option
 func (w lootPredicateWant) filter(src Source) func(Entity) bool {
 	return func(e Entity) bool {
 		cond, ok := registry.FindPredicate(w.Name)
@@ -119,10 +101,6 @@ func (w lootPredicateWant) filter(src Source) func(Entity) bool {
 	}
 }
 
-// parsePredicate reads a predicate argument: an identifier names a pack
-// predicate and anything else is an inline condition's SNBT. The refusals
-// stand at the argument's end.
-// vanilla: ResourceOrIdArgument.lootPredicate
 func parsePredicate(text string, layers *registry.PackLayers) (registry.LootCondition, *ParseError) {
 	if name, n, ok := readIdentifier(text); ok && n == len(text) {
 		if cond, found := layers.FindPredicate(registry.Qualify(name)); found {
@@ -155,7 +133,6 @@ func parsePredicate(text string, layers *registry.PackLayers) (registry.LootCond
 	return nil, &ParseError{Key: modifierFailedParseKey, With: []string{err.Error()}, Cursor: len(text)}
 }
 
-// predicateArgumentCheck binds a predicate argument to the dispatcher's registries.
 func predicateArgumentCheck(layers *registry.PackLayers) func(string) *ParseError {
 	return func(text string) *ParseError {
 		_, err := parsePredicate(text, layers)
@@ -163,7 +140,6 @@ func predicateArgumentCheck(layers *registry.PackLayers) func(string) *ParseErro
 	}
 }
 
-// FillLootWorld points ctx's location and level reads at src, at pos.
 func FillLootWorld(ctx *rules.LootContext, src Source, pos player.Position) {
 	fillLootWorld(ctx, src, pos)
 }

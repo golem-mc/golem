@@ -8,14 +8,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// longExecuteChain is an execute of about 32k characters, the most a chat
-// command carries, that chains as @s until it runs a say.
 func longExecuteChain() string {
 	return "execute " + strings.Repeat("as @s ", 32700/6) + "run say hi"
 }
 
-// forkSource is a Source holding bodies for an @e to name, which counts the
-// contexts a step reads through it.
 type forkSource struct {
 	Source
 	bodies []Entity
@@ -36,14 +32,12 @@ func (s *forkSource) OnlineTargets() []Target   { return nil }
 func (s *forkSource) Position() player.Position { return player.Position{} }
 func (s *forkSource) DimensionName() string     { return world.DimensionName }
 
-// forkBody is a body an @e names.
 type forkBody struct{ Entity }
 
 func (forkBody) Position() player.Position { return player.Position{} }
 func (forkBody) DimensionName() string     { return world.DimensionName }
 func (forkBody) Alive() bool               { return true }
 
-// BenchmarkMatchLongExecuteChain is the walk of the longest chained execute.
 func BenchmarkMatchLongExecuteChain(b *testing.B) {
 	tree := ForLevel(PermLevelGamemasters)
 	input := longExecuteChain()
@@ -56,8 +50,6 @@ func BenchmarkMatchLongExecuteChain(b *testing.B) {
 	}
 }
 
-// BenchmarkSuggestLongExecuteChain completes the targets of the last as in
-// the longest chained execute.
 func BenchmarkSuggestLongExecuteChain(b *testing.B) {
 	tree := ForLevel(PermLevelGamemasters)
 	input := longExecuteChain()

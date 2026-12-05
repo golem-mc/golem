@@ -34,8 +34,6 @@ func TestParseBlockPos(t *testing.T) {
 		want  position
 	}{
 		{[]string{"200", "64", "-7"}, position{x: coord{value: 200}, y: coord{value: 64}, z: coord{value: -7}}},
-		// A relative offset may be a fraction though an absolute
-		// coordinate may not.
 		{[]string{"~1.5", "~", "~-0.5"}, position{x: coord{true, 1.5}, y: coord{relative: true}, z: coord{true, -0.5}}},
 		{[]string{"^", "^1", "^-2.5"}, position{local: true, y: coord{value: 1}, z: coord{value: -2.5}}},
 	}
@@ -62,8 +60,6 @@ func TestParseRotationDoesNotCentre(t *testing.T) {
 	}
 }
 
-// Each case is a whole command with its coordinate argument at word arg, and
-// the key, %s and cursor a vanilla server answered it with.
 func TestParseCoordinateArgumentErrors(t *testing.T) {
 	cases := []struct {
 		input  string
@@ -138,8 +134,6 @@ func TestParseCoordinateArgumentAccepts(t *testing.T) {
 	}
 }
 
-// Where a vanilla server put an execute positioned 0.5 <baseY> 0.5
-// rotated <yaw> <pitch> run tp @s ^left ^up ^forwards.
 func TestLocalOffsetMatchesVanilla(t *testing.T) {
 	cases := []struct {
 		yaw, pitch         float32
@@ -153,8 +147,6 @@ func TestLocalOffsetMatchesVanilla(t *testing.T) {
 		{10, 20, 1, 2, 3, 100, "0.876620 100.853558 4.123534"},
 		{90, -90, 0, 0, 0, 100, "0.500000 100.000000 0.500000"},
 		{179.9, 89.9, 0.3, -0.7, 1.1, 100, "0.201272 98.898794 1.198646"},
-		// A yaw past the long range narrows to the table's last entry,
-		// not to whatever the conversion makes of it.
 		{1e20, 0, 0, 0, 1, 100, "0.499904 100.000000 0.499904"},
 	}
 	for _, tc := range cases {

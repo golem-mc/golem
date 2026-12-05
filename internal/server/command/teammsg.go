@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TeamMsg is the /teammsg command, open to every player; Tm is its alias.
-// vanilla: TeamMsgCommand
 var (
 	TeamMsg = Command{
 		Name:   "teammsg",
@@ -28,13 +26,7 @@ func teamMsgNode() *Node {
 		Type: NodeArgument, Name: "message", Parser: ParserMessage, Greedy: true, Executable: true}}}
 }
 
-// runTeamMsg runs /teammsg <message>: the runner, when a player, reads the
-// outgoing form and every other online player on its team the incoming one.
-// It answers how many players it went to.
-// vanilla: TeamMsgCommand.register, TeamMsgCommand.sendMessage
 func runTeamMsg(src Source, input string, _ []string) (int32, error) {
-	// The message is everything after the one space behind the command
-	// word, which is teammsg or tm.
 	_, message, _ := strings.Cut(input, " ")
 	if message == "" {
 		src.Debug("incomplete teammsg command")
@@ -61,7 +53,6 @@ func runTeamMsg(src Source, input string, _ []string) (int32, error) {
 		return 0, nil
 	}
 	team, _ := board.Team(name)
-	// Clicking the name suggests /teammsg. vanilla: TeamMsgCommand.SUGGEST_STYLE
 	to := teamName(team)
 	to.ClickCommand = "/teammsg "
 	to.HoverText = &protocol.Text{Translate: "chat.type.team.hover"}

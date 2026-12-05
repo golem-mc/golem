@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestExecuteStopwatchRangeParse checks the range an /execute stopwatch test
-// compares against is read as vanilla's double range: a word that is no double
-// is refused as one, and a word with anything after the range is the
-// dispatcher's missing separator.
-// vanilla: RangeArgument.floatRange, MinMaxBounds.Doubles
 func TestExecuteStopwatchRangeParse(t *testing.T) {
 	tree := ForLevel(PermLevelOwners)
 	for _, tc := range []struct {
@@ -40,9 +35,6 @@ func TestExecuteStopwatchRangeParse(t *testing.T) {
 	}
 }
 
-// stopwatchSource is the Source the /stopwatch command tests read: the elapsed
-// time a query answers with and the feedback and admin echo it sends, the rest
-// of the interface left to the embedded nil.
 type stopwatchSource struct {
 	Source
 	seconds     float64
@@ -73,9 +65,6 @@ func (s *stopwatchSource) InformAdmins(message protocol.Text) {
 
 func (s *stopwatchSource) Debug(string, ...any) {}
 
-// TestStopwatchQueryFeedback checks the query prints the seconds the way the
-// client prints a Double argument, and echoes the line to the other operators
-// as vanilla's sendSuccess with broadcast true does.
 func TestStopwatchQueryFeedback(t *testing.T) {
 	for _, tc := range []struct {
 		seconds float64

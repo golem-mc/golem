@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Dialog is the /dialog command.
 var Dialog = Command{
 	Name:   "dialog",
 	Level:  PermLevelGamemasters,
@@ -19,9 +18,6 @@ var Dialog = Command{
 	Result: runDialog,
 }
 
-// The translation keys /dialog answers with and the registry its argument
-// reads.
-// vanilla: DialogCommand, ResourceOrIdArgument
 const (
 	dialogShowSingleKey   = "commands.dialog.show.single"
 	dialogShowMultipleKey = "commands.dialog.show.multiple"
@@ -30,16 +26,11 @@ const (
 	dialogRegistry        = registry.DialogRegistry
 )
 
-// DialogRef is the dialog a Show Dialog packet carries: the entry of the
-// dialog registry it names, or the inline definition when Inline is set.
 type DialogRef struct {
-	// Index is the position in the dialog registry's entry list.
 	Index  int
 	Inline nbt.Compound
 }
 
-// dialogNode builds the /dialog tree.
-// vanilla: DialogCommand.register
 func dialogNode() *Node {
 	players := func(children ...*Node) *Node {
 		n := entityArg("targets", &EntityArg{PlayersOnly: true}, children...)
@@ -69,9 +60,6 @@ func dialogNode() *Node {
 	}
 }
 
-// parseDialog reads a dialog argument: a registry entry's name or an inline
-// compound.
-// vanilla: ResourceOrIdArgument.parse
 func parseDialog(text string) (DialogRef, *ParseError) {
 	if name, n, ok := readIdentifier(text); ok && n == len(text) {
 		name = registry.Qualify(name)
@@ -108,16 +96,12 @@ func parseDialog(text string) (DialogRef, *ParseError) {
 	return DialogRef{Inline: c}, nil
 }
 
-// dialogIndex is a qualified dialog name's position in the registry.
 func dialogIndex(name string) (int, bool) {
 	reg, _ := registry.Get(dialogRegistry)
 	i := slices.Index(reg.Entries, name)
 	return i, i >= 0
 }
 
-// DialogOf reads a stored dialog holder, a click event's dialog: a registry
-// entry's name or an inline definition; false when it names no dialog or the
-// definition does not decode. vanilla: Dialog.CODEC
 func DialogOf(tag nbt.Tag) (DialogRef, bool) {
 	switch v := tag.(type) {
 	case nbt.String:
@@ -138,9 +122,6 @@ func checkDialogArgument(text string) *ParseError {
 	return err
 }
 
-// runDialog runs /dialog show <targets> <dialog> and /dialog clear <targets>.
-// The result is the number of targets.
-// vanilla: DialogCommand
 func runDialog(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 || (args[0] != "show" && args[0] != "clear") {
 		src.Debug("incomplete dialog command")

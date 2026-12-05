@@ -6,11 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestTransferTreeMatchesVanilla holds /transfer's nodes to the vanilla
-// tree: an executable quotable-phrase hostname, a port bounded to the port
-// range, and a players-only entity argument, none of them asking the client
-// for suggestions.
-// vanilla: TransferCommand.register
 func TestTransferTreeMatchesVanilla(t *testing.T) {
 	if Transfer.Level != PermLevelAdmins {
 		t.Errorf("transfer permission = %d, want the admins level", Transfer.Level)

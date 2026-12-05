@@ -15,18 +15,11 @@ import (
 
 func init() { rules.SetComponentPatch(patchComponent) }
 
-// The refusals of an item modifier argument: a name no modifier answers to,
-// and an inline modifier its codec refuses.
-// vanilla: ResourceOrIdArgument
 const (
 	modifierNotFoundKey    = "argument.resource_or_id.no_such_element"
 	modifierFailedParseKey = "argument.resource_or_id.failed_to_parse"
 )
 
-// parseItemModifier reads an item modifier argument: an identifier names a
-// modifier a data pack defines, and anything else is an inline modifier's
-// SNBT. The refusals stand at the argument's end.
-// vanilla: ResourceOrIdArgument.parse
 func parseItemModifier(text string) (registry.LootFunction, *ParseError) {
 	if name, n, ok := readIdentifier(text); ok && n == len(text) {
 		if fn, found := registry.FindItemModifier(registry.Qualify(name)); found {
@@ -56,18 +49,11 @@ func parseItemModifier(text string) (registry.LootFunction, *ParseError) {
 	return fn, nil
 }
 
-// checkItemModifierArgument holds the modifier argument to parseItemModifier
-// while the walk reads it.
 func checkItemModifierArgument(text string) *ParseError {
 	_, err := parseItemModifier(text)
 	return err
 }
 
-// decodeItemModifier reads an inline modifier: one typed function, or a
-// list of them run in order. The message is the codec's refusal, empty for
-// none. The error is a weighted list's overflow, which fails the argument
-// outright.
-// vanilla: LootItemFunctions.DIRECT_CODEC
 func decodeItemModifier(tag nbt.Tag) (registry.LootFunction, string, error) {
 	switch tag.(type) {
 	case nbt.Compound:
@@ -77,8 +63,6 @@ func decodeItemModifier(tag nbt.Tag) (registry.LootFunction, string, error) {
 		}
 		if err != nil {
 			msg := inlineLootError(err)
-			// The holder set also tries this map as a single typed holder.
-			// vanilla: HolderSetCodec.directCodec, ExtraCodecs.compactListCodec
 			return nil, "Failed to parse either. First: " + msg +
 				"; Second: Failed to parse either. First: Not a string; Second: Failed to parse either. First: Not a list: " + nbt.Stringify(tag) +
 				"; Second: " + msg, nil
@@ -92,8 +76,6 @@ func decodeItemModifier(tag nbt.Tag) (registry.LootFunction, string, error) {
 		if err != nil {
 			return nil, inlineLootError(err), nil
 		}
-		// A name in the list resolves while the argument parses.
-		// vanilla: RegistryFileCodec.decode
 		if seq, ok := fn.(registry.LootFunctionSequence); ok {
 			for _, f := range seq.Functions {
 				if ref, ok := f.(registry.LootFunctionReference); ok {
@@ -109,8 +91,6 @@ func decodeItemModifier(tag nbt.Tag) (registry.LootFunction, string, error) {
 	return nil, "Failed to parse either. First: Not a map: " + text + "; Second: Not a list: " + text, nil
 }
 
-// inlineLootError words the codec's refusal of a function type this server
-// does not model the way the inline command reports it.
 func inlineLootError(err error) string {
 	if kind, ok := strings.CutPrefix(err.Error(), "function "); ok && strings.HasSuffix(kind, " is not supported by this server") {
 		return "Loot function " + kind
@@ -118,9 +98,6 @@ func inlineLootError(err error) string {
 	return err.Error()
 }
 
-// nbtJSON turns a tag into the shapes the data-pack loot decoder reads: a
-// byte of 0 or 1 is a boolean and every other number a json.Number, so the
-// SNBT a component keeps loses its type suffixes.
 func nbtJSON(tag nbt.Tag) any {
 	switch v := tag.(type) {
 	case nbt.Compound:
@@ -142,7 +119,7 @@ func nbtJSON(tag nbt.Tag) any {
 			return v == 1
 		}
 	case nbt.Long:
-		return json.Number(strconv.FormatInt(int64(v), 10)) // exact, as a set_loot_table seed needs
+		return json.Number(strconv.FormatInt(int64(v), 10))
 	}
 	if f, ok := nbt.NumberValue(tag); ok {
 		return json.Number(strconv.FormatFloat(f, 'g', -1, 64))

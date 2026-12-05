@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// Worldborder is the /worldborder command.
 var Worldborder = Command{
 	Name:   "worldborder",
 	Level:  PermLevelGamemasters,
@@ -17,28 +16,19 @@ var Worldborder = Command{
 	Result: runWorldborder,
 }
 
-// WorldBorder is the border of the dimension the runner stands in. Each
-// setter changes it and tells the players in that dimension.
-// vanilla: WorldBorder
 type WorldBorder interface {
 	State() world.BorderState
-	// DamageSettings are the damage per block and the buffer, which no
-	// packet carries.
 	DamageSettings() (perBlock, buffer float64)
 	SetCenter(x, z float64)
 	SetSize(d float64)
-	// LerpSize moves the side from one length to another over ticks.
 	LerpSize(from, to float64, ticks int64)
 	SetDamagePerBlock(d float64)
 	SetSafeZone(d float64)
 	SetWarningBlocks(n int32)
-	// SetWarningTime takes ticks.
 	SetWarningTime(n int32)
 }
 
 const (
-	// vanilla: WorldBorder.MAX_SIZE, WorldBorder.MAX_CENTER_COORDINATE as
-	// Java prints them.
 	worldborderMaxSizeText   = "5.9999968E7"
 	worldborderMaxCenterText = "2.9999984E7"
 
@@ -53,8 +43,6 @@ const (
 	keyBorderAmountFailed   = "commands.worldborder.damage.amount.failed"
 )
 
-// worldborderNode builds the /worldborder command tree, matching the vanilla
-// report.
 func worldborderNode() *Node {
 	timeArg := func() *Node {
 		return &Node{
@@ -115,8 +103,6 @@ func worldborderNode() *Node {
 	}
 }
 
-// runWorldborder runs /worldborder against the runner's dimension's border.
-// vanilla: WorldBorderCommand
 func runWorldborder(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		src.Debug("incomplete worldborder command")
@@ -126,7 +112,6 @@ func runWorldborder(src Source, input string, args []string) (int32, error) {
 	rest := args[1:]
 	switch args[0] {
 	case "get":
-		// Java's %.0f rounds an exact half up.
 		size := math.Floor(border.State().Size + 0.5)
 		return resultOf(javaDoubleToInt(size), src.Feedback("commands.worldborder.get", text(javaFixed(size, 0))))
 	case "set", "add":
@@ -150,8 +135,6 @@ func runWorldborder(src Source, input string, args []string) (int32, error) {
 		current := border.State()
 		if args[0] == "add" {
 			d += current.Size
-			// An added time, even zero, stretches the lerp already running.
-			// vanilla: WorldBorderCommand.register
 			if len(rest) > 1 {
 				ticks += current.LerpTicks
 			}
@@ -168,7 +151,6 @@ func runWorldborder(src Source, input string, args []string) (int32, error) {
 			return 0, nil
 		}
 		at := src.Position()
-		// The vec2 argument is read as floats.
 		x, z := float64(float32(cx.resolve(at.X))), float64(float32(cz.resolve(at.Z)))
 		st := border.State()
 		if st.CenterX == x && st.CenterZ == z {
@@ -191,8 +173,6 @@ func runWorldborder(src Source, input string, args []string) (int32, error) {
 
 func text(s string) protocol.Text { return protocol.Text{Text: s} }
 
-// worldborderSetSize sets the border to distance at once, or over ticks.
-// vanilla: WorldBorderCommand.setSize
 func worldborderSetSize(src Source, border WorldBorder, distance float64, ticks int64) (int32, error) {
 	current := border.State().Size
 	switch {
@@ -217,8 +197,6 @@ func worldborderSetSize(src Source, border WorldBorder, distance float64, ticks 
 	return resultOf(result, feedbackToAdmins(src, key, formatted, text(javaFixed(float64(ticks)/20, 2))))
 }
 
-// worldborderDamage runs /worldborder damage <amount|buffer> <value>.
-// vanilla: WorldBorderCommand.setDamageAmount, setDamageBuffer
 func worldborderDamage(src Source, border WorldBorder, rest []string) (int32, error) {
 	if len(rest) < 2 {
 		src.Debug("incomplete worldborder damage command")
@@ -229,7 +207,6 @@ func worldborderDamage(src Source, border WorldBorder, rest []string) (int32, er
 		src.Debug("worldborder damage value did not parse", "arg", rest[1])
 		return 0, nil
 	}
-	// The argument is a float, which the border holds widened.
 	v = float64(float32(v))
 	perBlock, buffer := border.DamageSettings()
 	formatted := text(javaFixed(v, 2))
@@ -251,8 +228,6 @@ func worldborderDamage(src Source, border WorldBorder, rest []string) (int32, er
 	return 0, nil
 }
 
-// worldborderWarning runs /worldborder warning <distance|time> <value>.
-// vanilla: WorldBorderCommand.setWarningDistance, setWarningTime
 func worldborderWarning(src Source, border WorldBorder, rest []string) (int32, error) {
 	if len(rest) < 2 {
 		src.Debug("incomplete worldborder warning command")
@@ -288,9 +263,6 @@ func worldborderWarning(src Source, border WorldBorder, rest []string) (int32, e
 	return 0, nil
 }
 
-// checkBorderDistance refuses a distance that is no double or lies outside
-// the bounds the argument declares.
-// vanilla: DoubleArgumentType.parse
 func checkBorderDistance(word string) *ParseError {
 	v, err := readDoubleWord(word)
 	if err != nil {

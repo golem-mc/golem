@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// FetchProfile is the /fetchprofile command.
 var FetchProfile = Command{
 	Name:  "fetchprofile",
 	Level: PermLevelGamemasters,
@@ -19,9 +18,6 @@ var FetchProfile = Command{
 
 const fetchProfileNoProfileKey = "commands.fetchprofile.no_profile"
 
-// fetchProfileNode builds the /fetchprofile tree: a player name, a UUID or an
-// entity.
-// vanilla: FetchProfileCommand.register
 func fetchProfileNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -30,7 +26,7 @@ func fetchProfileNode() *Node {
 		Children: []*Node{
 			{Type: NodeLiteral, Name: "name", Children: []*Node{{
 				Type: NodeArgument, Name: "name", Executable: true, Parser: ParserString,
-				Properties: func(b *protocol.Buffer) { b.PutVarInt(2) }, // greedy phrase
+				Properties: func(b *protocol.Buffer) { b.PutVarInt(2) },
 				Greedy:     true,
 			}}},
 			{Type: NodeLiteral, Name: "id", Children: []*Node{{
@@ -45,11 +41,8 @@ func fetchProfileNode() *Node {
 	}
 }
 
-// uuidWord is what UuidArgument's reader takes as a UUID before parsing it.
 var uuidWord = regexp.MustCompile(`^[-A-Fa-f0-9]+$`)
 
-// checkUUIDArg refuses a word that is no UUID.
-// vanilla: UuidArgument.parse
 func checkUUIDArg(word string) *ParseError {
 	if _, err := uuid.Parse(word); err != nil || !uuidWord.MatchString(word) {
 		return &ParseError{Key: "argument.uuid.invalid"}
@@ -57,10 +50,6 @@ func checkUUIDArg(word string) *ParseError {
 	return nil
 }
 
-// runFetchProfile runs /fetchprofile name|id|entity <value>. A name or UUID
-// is looked up locally (online players, then the user cache) and answered
-// before the command returns, so the console's output holds the answer.
-// vanilla: FetchProfileCommand
 func runFetchProfile(src Source, input string, args []string) error {
 	tokens := Tokenize(input)
 	if len(args) < 2 || len(tokens) < 3 {
@@ -98,8 +87,6 @@ func runFetchProfile(src Source, input string, args []string) error {
 	return nil
 }
 
-// fetchProfileAnswer reports a finished lookup: the profile with its links, or
-// the failure.
 func fetchProfileAnswer(src Source, ok bool, profile player.Profile, key string, arg protocol.Text) {
 	if !ok {
 		_ = src.ErrorWith(key+".failure", arg)
@@ -108,7 +95,6 @@ func fetchProfileAnswer(src Source, ok bool, profile player.Profile, key string,
 	_ = sendProfile(src, key+".success", arg, ProfileTag(profile))
 }
 
-// ProfileTag is a resolved profile as ResolvableProfile.CODEC writes it.
 func ProfileTag(p player.Profile) nbt.Compound {
 	tag := nbt.Compound{"id": nbt.UUIDToIntArray(p.UUID), "name": nbt.String(p.Name)}
 	if len(p.Properties) > 0 {
@@ -125,15 +111,10 @@ func ProfileTag(p player.Profile) nbt.Compound {
 	return tag
 }
 
-// PrintProfile sends the profile of a player or mannequin named name.
-// vanilla: FetchProfileCommand.printForAvatar
 func PrintProfile(src Source, name protocol.Text, profile nbt.Compound) error {
 	return sendProfile(src, "commands.fetchprofile.entity.success", name, profile)
 }
 
-// sendProfile sends "<key>: <name>, <links>", the links being copy, give,
-// summon and copy-head actions built from the profile's SNBT.
-// vanilla: FetchProfileCommand.reportResolvedProfile
 func sendProfile(src Source, key string, name protocol.Text, profile nbt.Compound) error {
 	profileText := nbt.Stringify(profile)
 	head := nbt.Compound{"object": nbt.String("player"), "player": profile}

@@ -5,7 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Spectate is the /spectate command.
 var Spectate = Command{
 	Name:  "spectate",
 	Level: PermLevelGamemasters,
@@ -13,9 +12,6 @@ var Spectate = Command{
 	Run:   runSpectate,
 }
 
-// The translation keys /spectate answers with: the ways it refuses, and the
-// two lines it sends on success.
-// vanilla: SpectateCommand
 const (
 	spectateSelfKey    = "commands.spectate.self"
 	spectateNotSpecKey = "commands.spectate.not_spectator"
@@ -24,9 +20,6 @@ const (
 	spectateStoppedKey = "commands.spectate.success.stopped"
 )
 
-// spectateNode builds the /spectate command tree: the command runs bare to
-// stop spectating, takes one entity to point the camera at, and under that
-// one player to point instead of the runner.
 func spectateNode() *Node {
 	return &Node{
 		Type:       NodeLiteral,
@@ -40,11 +33,6 @@ func spectateNode() *Node {
 	}
 }
 
-// runSpectate runs /spectate [<target> [<player>]]: point the camera (the
-// runner's, or player's) at the target, or back at the player without one.
-// Spectating oneself is refused before a non-spectator, and so is a type
-// clients are never sent.
-// vanilla: SpectateCommand.spectate
 func runSpectate(src Source, input string, args []string) error {
 	word, rest := splitTargets(input, args)
 

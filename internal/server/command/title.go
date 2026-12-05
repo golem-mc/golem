@@ -5,17 +5,14 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TitleKind is which of the three texts a title packet sets.
 type TitleKind int
 
-// The texts /title sets.
 const (
 	TitleMain TitleKind = iota
 	TitleSubtitle
 	TitleActionBar
 )
 
-// Title is the /title command.
 var Title = Command{
 	Name:   "title",
 	Level:  PermLevelGamemasters,
@@ -24,8 +21,6 @@ var Title = Command{
 	Result: runTitle,
 }
 
-// titleNode builds the /title tree.
-// vanilla: TitleCommand
 func titleNode() *Node {
 	leaf := func(name string) *Node {
 		return &Node{Type: NodeLiteral, Name: name, Executable: true}
@@ -58,8 +53,6 @@ func titleNode() *Node {
 	}
 }
 
-// titleFeedback answers a /title run with the key's single or multiple form,
-// and the number of players acted on.
 func titleFeedback(src Source, key string, targets []Target) (int32, error) {
 	if !wantsFeedback(src) {
 		return int32(len(targets)), nil

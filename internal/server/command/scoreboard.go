@@ -13,8 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Scoreboard is the server's scoreboard as the /scoreboard command turns it.
-// Each change reaches the players who see the objective as it is made.
 type Scoreboard interface {
 	Objective(name string, instance ...scoreboard.InstanceID) (scoreboard.Objective, bool)
 	Objectives() []scoreboard.Objective
@@ -53,8 +51,6 @@ type Scoreboard interface {
 	EmptyTeam(team string) int
 }
 
-// ScoreboardCommand is the /scoreboard command.
-// vanilla: ScoreboardCommand
 var ScoreboardCommand = Command{
 	Name:   "scoreboard",
 	Level:  PermLevelGamemasters,
@@ -77,8 +73,6 @@ const (
 	scoreboardOperationsUsage = "= += -= *= /= %= < > ><"
 )
 
-// scoreboardOperations are the operators /scoreboard players operation reads.
-// vanilla: OperationArgument
 var scoreboardOperations = strings.Fields(scoreboardOperationsUsage)
 
 func scoreboardNode() *Node {
@@ -150,14 +144,10 @@ func scoreboardNode() *Node {
 		Children: []*Node{objectives, players}}
 }
 
-// componentArg is a text component argument, read as one SNBT value. It has
-// no custom suggestion provider, so the client is not told to ask the server.
 func componentArg(name string) *Node {
 	return &Node{Type: NodeArgument, Name: name, Parser: ParserComponent, Greedy: true, Check: checkComponentArg}
 }
 
-// numberFormats hangs the blank, fixed and styled branches off top.
-// vanilla: ScoreboardCommand.addNumberFormats
 func numberFormats(top *Node) *Node {
 	top.Children = append(top.Children,
 		&Node{Type: NodeLiteral, Name: "blank", Executable: true},
@@ -169,8 +159,6 @@ func numberFormats(top *Node) *Node {
 	return top
 }
 
-// checkCriteria refuses a criteria no objective counts, at the word's start.
-// vanilla: ObjectiveCriteriaArgument.parse
 func checkCriteria(word string) *ParseError {
 	if _, ok := scoreboard.LookupCriteria(word); ok {
 		return nil
@@ -178,8 +166,6 @@ func checkCriteria(word string) *ParseError {
 	return &ParseError{Key: criteriaInvalidKey, With: []string{word}}
 }
 
-// checkSlot refuses a display slot that is none, at the word's end.
-// vanilla: ScoreboardSlotArgument.parse
 func checkSlot(word string) *ParseError {
 	if _, ok := scoreboard.LookupSlot(word); ok {
 		return nil
@@ -187,9 +173,6 @@ func checkSlot(word string) *ParseError {
 	return &ParseError{Key: slotInvalidKey, With: []string{word}, Cursor: len(word)}
 }
 
-// checkOperation refuses an operator that is none; vanilla's create() carries
-// no input, so neither does the refusal.
-// vanilla: OperationArgument.parse
 func checkOperation(word string) *ParseError {
 	if slices.Contains(scoreboardOperations, word) {
 		return nil
@@ -209,8 +192,6 @@ func objectiveCompletions(ctx any, partial string) (int, []string) {
 	return 0, Suggestions(partial, names...)
 }
 
-// triggerCompletions offers the trigger objectives. Vanilla leaves out the
-// ones every target already has unlocked; this offers them all.
 func triggerCompletions(ctx any, partial string) (int, []string) {
 	src, ok := ctx.(Source)
 	if !ok {
@@ -237,8 +218,6 @@ func operationCompletions(_ any, partial string) (int, []string) {
 	return 0, Suggestions(partial, scoreboardOperations...)
 }
 
-// holderCompletions offers the online players' names.
-// vanilla: ScoreHolderArgument.SUGGEST_SCORE_HOLDERS
 func holderCompletions(ctx any, partial string) (int, []string) {
 	src, ok := ctx.(Source)
 	if !ok {
@@ -251,9 +230,6 @@ func holderCompletions(ctx any, partial string) (int, []string) {
 	return 0, Suggestions(partial, names...)
 }
 
-// scoreboardRun is one /scoreboard run: the source, the input the
-// component arguments are read back out of, and the words after
-// "scoreboard".
 type scoreboardRun struct {
 	src    Source
 	board  Scoreboard
@@ -262,7 +238,6 @@ type scoreboardRun struct {
 	args   []string
 }
 
-// arg is the word at i, "" past the end.
 func (r *scoreboardRun) arg(i int) string {
 	if i < len(r.args) {
 		return r.args[i]
@@ -306,8 +281,6 @@ func runScoreboard(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// feedback is a sendSuccess under commands.scoreboard.; admins hear it when
-// broadcast is set.
 func (r *scoreboardRun) feedback(broadcast bool, key string, with ...protocol.Text) error {
 	if broadcast {
 		return feedbackToAdmins(r.src, scoreboardKey+key, with...)
@@ -315,9 +288,6 @@ func (r *scoreboardRun) feedback(broadcast bool, key string, with ...protocol.Te
 	return r.src.Feedback(scoreboardKey+key, with...)
 }
 
-// objective looks the named objective up, refusing one that does not exist
-// and, when writable is set, one only the game may write.
-// vanilla: ObjectiveArgument.getObjective, getWritableObjective
 func (r *scoreboardRun) objective(name string, writable bool) (scoreboard.Objective, error) {
 	o, ok := r.board.Objective(name)
 	if !ok {
@@ -329,15 +299,10 @@ func (r *scoreboardRun) objective(name string, writable bool) (scoreboard.Object
 	return o, nil
 }
 
-// formatted is an objective's name as feedback shows it, its display name in
-// square brackets. Vanilla also hovers the objective's name over it, which
-// protocol.Text cannot carry.
-// vanilla: Objective.createFormattedDisplayName
 func formatted(o scoreboard.Objective) protocol.Text {
 	return protocol.Text{Translate: squareBracketsKey, With: []protocol.Text{displayText(o.DisplayName)}}
 }
 
-// displayText is a stored component as feedback shows it.
 func displayText(tag nbt.Tag) protocol.Text {
 	if tag == nil {
 		return protocol.Text{Text: ""}
@@ -349,8 +314,6 @@ func displayText(tag nbt.Tag) protocol.Text {
 	return text
 }
 
-// formatList joins texts with a gray ", ".
-// vanilla: ComponentUtils.formatList
 func formatList(texts []protocol.Text) protocol.Text {
 	if len(texts) == 1 {
 		return texts[0]
@@ -365,10 +328,7 @@ func formatList(texts []protocol.Text) protocol.Text {
 	return protocol.Text{Text: "", Extra: extra}
 }
 
-// rest is the input from the word at args index i on, the text a component
-// argument read.
 func (r *scoreboardRun) rest(i int) (string, int) {
-	// tokens[0] is "scoreboard", so args[i] is tokens[i+1].
 	if i+1 >= len(r.tokens) {
 		return "", len(r.input)
 	}
@@ -390,9 +350,6 @@ func (r *scoreboardRun) component(i int) (nbt.Tag, protocol.Text, error) {
 	return protocol.TextTag(component), component, nil
 }
 
-// numberFormat reads the number format whose literal is at args index i: nil
-// when there is none.
-// vanilla: ScoreboardCommand.addNumberFormats
 func (r *scoreboardRun) numberFormat(i int) (*scoreboard.NumberFormat, error) {
 	switch r.arg(i) {
 	case "blank":
@@ -536,17 +493,11 @@ func (r *scoreboardRun) setDisplay() (int32, error) {
 	return 0, r.feedback(true, "objectives.display.set", protocol.Text{Text: slotName}, displayText(o.DisplayName))
 }
 
-// holder is one resolved score holder: the board's side and, for an entity,
-// the entity whose display name feedback shows.
 type holder struct {
 	scoreboard.Holder
 	entity Entity
 }
 
-// feedback is the name feedback shows, read when the feedback is built so it
-// carries a team the command has just joined or left. An entity's name hovers
-// its scoreboard name in place of the entity.
-// vanilla: ScoreHolder.getFeedbackDisplayName
 func (h holder) feedback() protocol.Text {
 	if h.entity != nil {
 		name := h.entity.DisplayName()
@@ -557,10 +508,6 @@ func (h holder) feedback() protocol.Text {
 	return protocol.Text{Text: h.Name}
 }
 
-// holders resolves the score-holder argument whose first word is at args
-// index i, answering how many words it spanned. multiple is a holders
-// argument, whose * names every holder the board knows.
-// vanilla: ScoreHolderArgument.parse, getNamesWithDefaultWildcard
 func (r *scoreboardRun) holders(i int, multiple bool) ([]holder, int, error) {
 	word, span := selectorWordIn(r.input, r.args, i)
 	if strings.HasPrefix(word, "@") {
@@ -581,8 +528,6 @@ func (r *scoreboardRun) holders(i int, multiple bool) ([]holder, int, error) {
 	return out, span, nil
 }
 
-// boardHolders is holders for a caller that only hands the board its
-// holders, so a selector's entities skip the feedback holder.
 func (r *scoreboardRun) boardHolders(i int, multiple bool) ([]scoreboard.Holder, int, error) {
 	word, span := selectorWordIn(r.input, r.args, i)
 	if strings.HasPrefix(word, "@") {
@@ -603,8 +548,6 @@ func (r *scoreboardRun) boardHolders(i int, multiple bool) ([]scoreboard.Holder,
 	return boardHolders(named), span, nil
 }
 
-// scoreHolders resolves a score-holder word, answering the key of the
-// refusal it throws instead of sending it, for an execute step to gate.
 func scoreHolders(src Source, board Scoreboard, word string, multiple bool) ([]holder, string) {
 	if word == "*" {
 		var out []holder
@@ -653,17 +596,11 @@ func nameOnly(name string) holder {
 	return holder{Name: name}
 }
 
-// entityHolder is an entity as a score holder: a player by name, anything
-// else by its UUID.
-// vanilla: Entity.getScoreboardName
 func entityHolder(e Entity) holder {
 	return holder{Name: scoreHolderName(e), entity: e,
 		Display: func() nbt.Tag { return protocol.TextTag(e.DisplayName()) }}
 }
 
-// scoreHolderName is an entity's scoreboard name: a player's name, anything
-// else's UUID.
-// vanilla: Entity.getScoreboardName
 func scoreHolderName(e Entity) string {
 	if t, ok := e.(Target); ok {
 		return t.Name()
@@ -687,8 +624,6 @@ func holderNames(hs []holder) []string {
 	return out
 }
 
-// countOrName is what a .single/.multiple feedback pair names the holders
-// by: the one holder's name, or how many there are.
 func countOrName(hs []holder) (protocol.Text, string) {
 	if len(hs) == 1 {
 		return hs[0].feedback(), "single"
@@ -728,7 +663,6 @@ func (r *scoreboardRun) listPlayers() (int32, error) {
 	return int32(len(scores)), nil
 }
 
-// changeScores runs players set, add and remove.
 func (r *scoreboardRun) changeScores(verb string) (int32, error) {
 	quiet := !wantsFeedback(r.src)
 	var hs []holder
@@ -766,14 +700,13 @@ func (r *scoreboardRun) changeScores(verb string) (int32, error) {
 		sum = r.board.Update(bh, o.Name, func(old int32) int32 { return old - v })
 	}
 	if verb != "set" {
-		total = int32(sum) // Java's int sum wraps
+		total = int32(sum)
 	}
 	if quiet {
 		return total, nil
 	}
 	number := entityCount(int(v))
 	if verb == "set" {
-		// vanilla: ScoreboardCommand.setScore (NON_ZERO feedback)
 		var response responseTracker[holder]
 		for _, h := range hs {
 			response.track(h, int(v))
@@ -856,7 +789,6 @@ func (r *scoreboardRun) enable() (int32, error) {
 	return count, r.feedback(true, "players.enable.success."+form, formatted(o), who)
 }
 
-// display runs players display name and players display numberformat.
 func (r *scoreboardRun) display() (int32, error) {
 	kind := r.arg(2)
 	hs, span, err := r.holders(3, true)
@@ -896,8 +828,6 @@ func (r *scoreboardRun) display() (int32, error) {
 	return 0, nil
 }
 
-// operation runs players operation.
-// vanilla: ScoreboardCommand.performOperation, OperationArgument
 func (r *scoreboardRun) operation() (int32, error) {
 	targets, span, err := r.holders(2, true)
 	if err != nil {
@@ -920,7 +850,6 @@ func (r *scoreboardRun) operation() (int32, error) {
 	sum, err := r.board.Operation(boardHolders(targets), target.Name, boardHolders(sources), source.Name,
 		op == "><", func(a, b int32) (int32, int32, error) { return applyOperation(op, a, b) })
 	if errors.Is(err, scoreboard.ErrReadOnlyScore) {
-		// vanilla: Commands.performCommand answers an exception with command.failed
 		return 0, refuse(r.src, "command.failed")
 	}
 	if err != nil {
@@ -937,12 +866,8 @@ func (r *scoreboardRun) operation() (int32, error) {
 	return total, r.feedback(true, "players.operation.success.multiple", formatted(target), who)
 }
 
-// errDivZero is a /= or %= by a zero source.
 var errDivZero = &ParseError{Key: operationDivZeroKey, NoContext: true}
 
-// applyOperation is one operator on a target score a and a source score b,
-// answering both scores after it. Overflow wraps, as Java's int does.
-// vanilla: OperationArgument.getSimpleOperation
 func applyOperation(op string, a, b int32) (int32, int32, error) {
 	switch op {
 	case "=":

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Item is the /item command.
 var Item = Command{
 	Name:   "item",
 	Level:  PermLevelGamemasters,
@@ -18,7 +17,6 @@ var Item = Command{
 	Result: runItem,
 }
 
-// The translation keys /item answers with.
 const (
 	itemTargetNoContainerKey   = "commands.item.target.not_a_container"
 	itemSourceNoContainerKey   = "commands.item.source.not_a_container"
@@ -32,36 +30,24 @@ const (
 	slotUnknownKey             = "slot.unknown"
 )
 
-// ItemSlot is a raw slot id as vanilla numbers them: container slots 0-53,
-// the equipment ids, and the bands other names span. Which ones a target
-// has is the target's business.
-// vanilla: SlotRanges, LivingEntity.getSlot
 type ItemSlot int
 
-// The raw slot ids of the words that name one slot on their own.
-// vanilla: SlotRanges
 const (
-	ItemSlotContents  ItemSlot = 0   // "contents", an item entity's stack
-	ItemSlotMainHand  ItemSlot = 98  // "weapon", "weapon.mainhand"
-	ItemSlotOffHand   ItemSlot = 99  // "weapon.offhand"
-	ItemSlotFeet      ItemSlot = 100 // "armor.feet"
-	ItemSlotLegs      ItemSlot = 101 // "armor.legs"
-	ItemSlotChest     ItemSlot = 102 // "armor.chest"
-	ItemSlotHead      ItemSlot = 103 // "armor.head"
-	ItemSlotBody      ItemSlot = 105 // "armor.body", horse and wolf armour
-	ItemSlotSaddle    ItemSlot = 106 // "saddle"
-	ItemSlotEnder     ItemSlot = 200 // "enderchest.N", 27 slots
-	ItemSlotCursor    ItemSlot = 499 // "player.cursor", the stack in hand
-	ItemSlotCraftBase ItemSlot = 500 // "player.crafting.N", the 2x2 grid
-	ItemSlotHorseBase ItemSlot = 500 // "horse.N", a horse's items and storage
+	ItemSlotContents  ItemSlot = 0
+	ItemSlotMainHand  ItemSlot = 98
+	ItemSlotOffHand   ItemSlot = 99
+	ItemSlotFeet      ItemSlot = 100
+	ItemSlotLegs      ItemSlot = 101
+	ItemSlotChest     ItemSlot = 102
+	ItemSlotHead      ItemSlot = 103
+	ItemSlotBody      ItemSlot = 105
+	ItemSlotSaddle    ItemSlot = 106
+	ItemSlotEnder     ItemSlot = 200
+	ItemSlotCursor    ItemSlot = 499
+	ItemSlotCraftBase ItemSlot = 500
+	ItemSlotHorseBase ItemSlot = 500
 )
 
-// itemNode builds /item as the 26.3 report has it: replace, fill and
-// override share one shape, a target (a block's container or any entities),
-// its slots, and either "with" an item and optional count (1-99) or "from"
-// another block's or entities' slots with an optional modifier; modify takes
-// only the modifier.
-// vanilla: ItemCommands.register
 func itemNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -78,15 +64,12 @@ func itemNode() *Node {
 	}
 }
 
-// itemSetNode is one of the three commands that hand items to slots.
 func itemSetNode(name string) *Node {
 	return &Node{Type: NodeLiteral, Name: name, Children: itemTargetBranches(func() []*Node {
 		return []*Node{itemSlotsNode("slots", false, itemFromTail(), itemWithTail())}
 	})}
 }
 
-// itemTargetBranches is the entity form and the block form, each carrying
-// what its slots node builds.
 func itemTargetBranches(with func() []*Node) []*Node {
 	return []*Node{
 		{Type: NodeLiteral, Name: "entity", Children: []*Node{itemEntityArg("target", with())}},
@@ -94,7 +77,6 @@ func itemTargetBranches(with func() []*Node) []*Node {
 	}
 }
 
-// itemEntityArg is an entities argument, several of them.
 func itemEntityArg(name string, with []*Node) *Node {
 	return &Node{
 		Type:      NodeArgument,
@@ -105,9 +87,6 @@ func itemEntityArg(name string, with []*Node) *Node {
 	}
 }
 
-// itemSlotsNode is the slot source argument: a slot range word, a data pack
-// source's id or an inline source.
-// vanilla: SlotSourceArgument.parse
 func itemSlotsNode(name string, executable bool, with ...*Node) *Node {
 	return &Node{
 		Type:       NodeArgument,
@@ -119,8 +98,6 @@ func itemSlotsNode(name string, executable bool, with ...*Node) *Node {
 	}
 }
 
-// itemWithTail is the with tail: the item, executable without a count, and
-// the count argument behind it.
 func itemWithTail() *Node {
 	return &Node{Type: NodeLiteral, Name: "with", Children: []*Node{{
 		Type:       NodeArgument,
@@ -137,8 +114,6 @@ func itemWithTail() *Node {
 	}}}
 }
 
-// itemFromTail is the from tail: entities or a block whose slots are copied,
-// with the optional modifier a copy can ride.
 func itemFromTail() *Node {
 	sourceSlots := func() []*Node {
 		return []*Node{itemSlotsNode("sourceSlots", true, itemModifierNode())}
@@ -149,9 +124,6 @@ func itemFromTail() *Node {
 	}}
 }
 
-// itemModifierNode is the loot modifier argument every /item can end on: a
-// data pack modifier's name or an inline one.
-// vanilla: ResourceOrIdArgument.lootModifier
 func itemModifierNode() *Node {
 	return &Node{
 		Type:       NodeArgument,
@@ -162,7 +134,6 @@ func itemModifierNode() *Node {
 	}
 }
 
-// itemBlockPosArg is a block position argument, whose name the wire carries.
 func itemBlockPosArg(name string, with []*Node) *Node {
 	return &Node{
 		Type:     NodeArgument,
@@ -172,9 +143,6 @@ func itemBlockPosArg(name string, with []*Node) *Node {
 	}
 }
 
-// itemSlotNode is the single-slot argument /loot's targets carry, whose word
-// the walk holds to the slot grammar while it reads it.
-// vanilla: SlotArgument.parse
 func itemSlotNode(executable bool, with ...*Node) *Node {
 	return &Node{
 		Type:       NodeArgument,
@@ -186,10 +154,6 @@ func itemSlotNode(executable bool, with ...*Node) *Node {
 	}
 }
 
-// checkItemSlotArgument reads one item-slot word while the walk reads it: a
-// word that names several slots is refused as one, and a word outside the
-// slot grammar is refused as unknown, both where the word ends.
-// vanilla: SlotArgument.parse
 func checkItemSlotArgument(word string) *ParseError {
 	ids, known := itemSlotIDs[word]
 	if !known {
@@ -205,19 +169,11 @@ func init() {
 	datapack.SlotRangeKnown = func(name string) bool { _, known := itemSlotIDs[name]; return known }
 }
 
-// itemSlotIDs maps every slot word to its raw ids: one for a plain word,
-// several for a star word (refused by the single-slot argument). The id
-// families overlap: a horse's slots and the crafting grid share the 500s,
-// and the cursor and a horse's chest are both 499.
-// vanilla: SlotRanges
 var itemSlotIDs = buildItemSlotIDs()
 
-// buildItemSlotIDs lays the slot word table out with the ids and ranges
-// vanilla numbers its slots with, in the same entries vanilla registers.
-// vanilla: SlotRanges
 func buildItemSlotIDs() map[string][]ItemSlot {
 	slots := map[string][]ItemSlot{
-		"contents":        {ItemSlotContents}, // a container's first slot
+		"contents":        {ItemSlotContents},
 		"weapon":          {ItemSlotMainHand},
 		"weapon.mainhand": {ItemSlotMainHand},
 		"weapon.offhand":  {ItemSlotOffHand},
@@ -230,9 +186,7 @@ func buildItemSlotIDs() map[string][]ItemSlot {
 		"horse.chest":     {499},
 		"player.cursor":   {ItemSlotCursor},
 		"weapon.*":        {ItemSlotMainHand, ItemSlotOffHand},
-		// Body is 105, off the 100s band the other four sit in.
-		// vanilla: SlotRanges
-		"armor.*": {ItemSlotHead, ItemSlotChest, ItemSlotLegs, ItemSlotFeet, ItemSlotBody},
+		"armor.*":         {ItemSlotHead, ItemSlotChest, ItemSlotLegs, ItemSlotFeet, ItemSlotBody},
 	}
 	for i := range 54 {
 		slots["container."+strconv.Itoa(i)] = []ItemSlot{ItemSlot(i)}
@@ -248,7 +202,6 @@ func buildItemSlotIDs() map[string][]ItemSlot {
 	}
 	slots["inventory.*"] = slotBand(9, 36)
 	slots["enderchest.*"] = slotBand(int(ItemSlotEnder), int(ItemSlotEnder)+27)
-	// The player's 2x2 grid is four slots. vanilla: SlotRanges
 	for i := range 4 {
 		slots["player.crafting."+strconv.Itoa(i)] = []ItemSlot{ItemSlotCraftBase + ItemSlot(i)}
 	}
@@ -257,7 +210,6 @@ func buildItemSlotIDs() map[string][]ItemSlot {
 		slots["mob.inventory."+strconv.Itoa(i)] = []ItemSlot{300 + ItemSlot(i)}
 	}
 	slots["mob.inventory.*"] = slotBand(300, 308)
-	// A horse's slots share the 500s. vanilla: SlotRanges
 	for i := range 15 {
 		slots["horse."+strconv.Itoa(i)] = []ItemSlot{ItemSlotHorseBase + ItemSlot(i)}
 	}
@@ -265,9 +217,6 @@ func buildItemSlotIDs() map[string][]ItemSlot {
 	return slots
 }
 
-// itemSlot resolves one slot word to the raw slot id it names. The walk has
-// already held the word to the grammar, so the lookup fails only where a
-// command arrived by a path that skipped the walk.
 func itemSlot(word string) (int, bool) {
 	ids, known := itemSlotIDs[word]
 	if !known || len(ids) != 1 {
@@ -276,16 +225,11 @@ func itemSlot(word string) (int, bool) {
 	return int(ids[0]), true
 }
 
-// itemSlots resolves one slot word to every raw slot id it names: the single
-// id a plain word carries, or the band a star word spans. ok is false for a
-// word outside the slot grammar.
-// vanilla: SlotRanges
 func itemSlots(word string) ([]ItemSlot, bool) {
 	ids, known := itemSlotIDs[word]
 	return ids, known
 }
 
-// slotBand is the raw slot ids from lo to hi, hi left out.
 func slotBand(lo, hi int) []ItemSlot {
 	slots := make([]ItemSlot, 0, hi-lo)
 	for id := lo; id < hi; id++ {
@@ -294,18 +238,12 @@ func slotBand(lo, hi int) []ItemSlot {
 	return slots
 }
 
-// itemSide is one end of an /item: the container block at a position, or
-// entities.
 type itemSide struct {
 	block    bool
 	x, y, z  int32
 	entities []Entity
 }
 
-// readItemSide reads "block x y z" or "entity <selector>" off args, resolving
-// the position (an unloaded one is refused) or the targets, which must name
-// someone.
-// vanilla: BlockItemAccessor.PROVIDER, EntityItemAccessor.PROVIDER
 func readItemSide(src Source, input string, args []string) (*itemSide, []string, error) {
 	if len(args) < 1 {
 		src.Debug("incomplete item side")
@@ -338,9 +276,6 @@ func readItemSide(src Source, input string, args []string) (*itemSide, []string,
 	return nil, nil, ErrRefused
 }
 
-// slotCollections resolves source for the block's container or each entity.
-// A block that is no container is refused with notContainerKey.
-// vanilla: BlockItemAccessor.getBlockSlots, EntityItemAccessor.setItems
 func (s *itemSide) slotCollections(src Source, source registry.SlotSource, notContainerKey string) ([]rules.SlotCollection, error) {
 	if s.block {
 		size := src.ContainerSizeAt(s.x, s.y, s.z)
@@ -363,7 +298,6 @@ func (s *itemSide) slotCollections(src Source, source registry.SlotSource, notCo
 	return cols, nil
 }
 
-// runItem runs /item.
 func runItem(src Source, input string, args []string) (int32, error) {
 	if len(args) < 1 {
 		src.Debug("incomplete item command")
@@ -383,9 +317,6 @@ func runItem(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// readItemSlots reads a slot source argument off rest and returns the parsed
-// source, its name (empty for an inline source) and the remaining words.
-// vanilla: SlotSourceArgument.parse
 func readItemSlots(src Source, input string, rest []string) (registry.SlotSource, string, []string, error) {
 	if len(rest) < 1 {
 		src.Debug("incomplete item slots")
@@ -408,9 +339,6 @@ func noSuchSlotError(src Source, namedKey, unnamedKey, name string) error {
 	return refuse(src, unnamedKey)
 }
 
-// runItemModify runs /item modify: the modifier runs over every non-empty
-// slot the source selects, in the block's container or each target.
-// vanilla: ItemCommands.modifyItems
 func runItemModify(src Source, input string, args []string) (int32, error) {
 	side, rest, err := readItemSide(src, input, args)
 	if err != nil {
@@ -447,7 +375,6 @@ func runItemModify(src Source, input string, args []string) (int32, error) {
 	return itemFeedback(src, side, counts, "modify", nil)
 }
 
-// itemModifierArgs reads the modifier words the walk has already accepted.
 func itemModifierArgs(src Source, input string, words []string) (registry.LootFunction, bool) {
 	fn, err := parseItemModifier(wordsIn(input, words, 0, len(words)))
 	if err != nil {
@@ -457,10 +384,6 @@ func itemModifierArgs(src Source, input string, words []string) (registry.LootFu
 	return fn, true
 }
 
-// runItemSet runs /item replace, fill and override: the target and its slots
-// are read first, then the items come from the with tail or the from tail's
-// source, which is read before any write so its refusals come first.
-// vanilla: ItemCommands.setItems
 func runItemSet(src Source, input string, args []string, mode rules.ItemProviderMode) (int32, error) {
 	side, rest, err := readItemSide(src, input, args)
 	if err != nil {
@@ -518,9 +441,6 @@ func runItemSet(src Source, input string, args []string, mode rules.ItemProvider
 	return itemFeedback(src, side, counts, "replace", known)
 }
 
-// broadcastChanges fires a player's inventory criteria after all their slots
-// are written, so rewards and announcements precede command feedback.
-// vanilla: EntityItemAccessor.setItems
 func (s *itemSide) broadcastChanges(index, changed int) {
 	if s.block || changed == 0 {
 		return
@@ -530,9 +450,6 @@ func (s *itemSide) broadcastChanges(index, changed int) {
 	}
 }
 
-// itemWithArgs reads the with tail: the item, with whatever component list
-// its name carried, and the optional count, which the walk has already held
-// to the range the argument declares.
 func itemWithArgs(src Source, input string, rest []string) (protocol.ItemStack, bool) {
 	span := min(valueSpanCount(rest), len(rest))
 	item := wordsIn(input, rest, 0, span)
@@ -558,10 +475,6 @@ func itemWithArgs(src Source, input string, rest []string) (protocol.ItemStack, 
 	return stack, true
 }
 
-// itemCheckedStack refuses a count past the item's stack size, as the item
-// argument does. Air stacks to one whatever its registry number, and passing
-// here clears the count, so it empties the slot.
-// vanilla: ItemInput.createItemStack, ItemInstance.getMaxStackSize
 func itemCheckedStack(src Source, stack protocol.ItemStack) (protocol.ItemStack, error) {
 	max := int64(registry.StackMaxStackSize(stack))
 	if stack.ItemID == 0 {
@@ -577,11 +490,6 @@ func itemCheckedStack(src Source, stack protocol.ItemStack) (protocol.ItemStack,
 	return stack, nil
 }
 
-// itemReadFrom reads the "from" tail's source (a block's container or any
-// entities) and its slots, applying the optional modifier to each copy. The
-// source is read before any write, and every failure returns a non-nil error:
-// the caller writes whatever comes back.
-// vanilla: ItemCommands.getItems
 func itemReadFrom(src Source, input string, args []string) ([]protocol.ItemStack, error) {
 	side, rest, err := readItemSide(src, input, args)
 	if err != nil {
@@ -614,11 +522,6 @@ func itemReadFrom(src Source, input string, args []string) ([]protocol.ItemStack
 	return items, nil
 }
 
-// itemFeedback answers a set or modify: the refusal when no target changed a
-// slot, else the success naming the slot count and the target (a block's
-// position) or counting the targets that changed. A known item goes last
-// under the .known_item keys. The result is the number of slots changed.
-// vanilla: CommandResponseTracker.sendFeedback
 func itemFeedback(src Source, side *itemSide, counts []int, kind string, item *protocol.ItemStack) (int32, error) {
 	var tracker responseTracker[int]
 	for i, n := range counts {
@@ -626,7 +529,6 @@ func itemFeedback(src Source, side *itemSide, counts []int, kind string, item *p
 	}
 	if tracker.nonZero == 0 {
 		if item != nil {
-			// vanilla: ItemCommands.ERROR_TARGET_NO_CHANGES_KNOWN_ITEM, ItemStack.toString
 			name, _ := registry.ItemName(item.ItemID)
 			return 0, refuse(src, itemTargetFailedKey+".known_item", protocol.Text{Text: strconv.Itoa(int(item.Count)) + " " + name})
 		}

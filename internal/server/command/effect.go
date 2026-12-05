@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Effect is the /effect command.
 var Effect = Command{
 	Name:   "effect",
 	Level:  PermLevelGamemasters,
@@ -17,9 +16,6 @@ var Effect = Command{
 	Result: runEffect,
 }
 
-// EffectTarget is an entity that carries status effects. Each method
-// reports whether it changed anything (vanilla: LivingEntity.addEffect,
-// removeEffect, removeAllEffects).
 type EffectTarget interface {
 	AddEffect(in effect.Instance) bool
 	RemoveEffect(id int32) bool
@@ -28,7 +24,6 @@ type EffectTarget interface {
 
 const mobEffectRegistry = "minecraft:mob_effect"
 
-// effectNode builds the /effect tree, matching the vanilla report.
 func effectNode() *Node {
 	targets := func(executable bool) *Node {
 		n := entityArg("targets", entityTargets())
@@ -84,8 +79,6 @@ func effectNode() *Node {
 	}
 }
 
-// runEffect runs /effect give|clear, answering the entities changed
-// (vanilla: EffectCommands).
 func runEffect(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -113,9 +106,6 @@ func runEffect(src Source, input string, args []string) (int32, error) {
 	})
 }
 
-// effectGive runs /effect give <targets> <effect> [seconds|infinite]
-// [amplifier] [hideParticles]. A duration left out is thirty seconds, one
-// tick for an instant effect; an instant effect's seconds are taken as ticks.
 func effectGive(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	if len(rest) < 1 {
@@ -174,8 +164,6 @@ func effectGive(src Source, input string, args []string) (int32, error) {
 		})
 }
 
-// effectFeedback runs a clear on every target that carries effects and
-// answers with the key's .failed, .success.single or .success.multiple form.
 func effectFeedback(src Source, targets []Entity, key string, name *protocol.Text, clear func(EffectTarget) bool) (int32, error) {
 	var tracker responseTracker[Entity]
 	for _, target := range targets {
@@ -193,13 +181,11 @@ func effectFeedback(src Source, targets []Entity, key string, name *protocol.Tex
 		})
 }
 
-// effectName is an effect's display name, its translation.
 func effectName(id int32) protocol.Text {
 	name := strings.TrimPrefix(registry.MobEffectName(id), "minecraft:")
 	return protocol.Text{Translate: "effect.minecraft." + name}
 }
 
-// mobEffectArg reads an effect argument the tree walk already checked.
 func mobEffectArg(word string) (int32, bool) {
 	name, ok := parseResourceLocation(word)
 	if !ok {
@@ -208,7 +194,6 @@ func mobEffectArg(word string) (int32, bool) {
 	return registry.MobEffectID(name)
 }
 
-// commandCause tells a target that supports it the next change is /effect's.
 func commandCause(t EffectTarget) {
 	if t, ok := t.(interface{ SetEffectCause(effect.Cause) }); ok {
 		t.SetEffectCause(effect.CauseCommand)

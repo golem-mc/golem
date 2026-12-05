@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// macroFunctionOf compiles the lines and answers the macro the file
-// turned into.
 func macroFunctionOf(t *testing.T, lines []string) *macroFunction {
 	t.Helper()
 	fn, err := compileFunction(ForLevel(PermLevelGamemasters), PermLevelGamemasters, "t:m", lines)
@@ -22,11 +20,6 @@ func macroFunctionOf(t *testing.T, lines []string) *macroFunction {
 	return fn.macro
 }
 
-// TestMacroTemplateReadsTheFile checks the '$' lines a compile reads: the
-// plain lines kept in order before and after one, each template's
-// literals and the arguments its variables take by first use, and the
-// bodies vanilla refuses a file for.
-// vanilla: FunctionBuilder, StringTemplate.fromString
 func TestMacroTemplateReadsTheFile(t *testing.T) {
 	m := macroFunctionOf(t, []string{
 		"say first",
@@ -45,7 +38,6 @@ func TestMacroTemplateReadsTheFile(t *testing.T) {
 		!m.entries[4].plain || m.entries[4].line.input != "say last" {
 		t.Errorf("plain entries misplaced: %+v, %+v", m.entries[0], m.entries[4])
 	}
-	// The last template's variable reads v twice: one literal on each side.
 	last := m.entries[3].template
 	if !slices.Equal(last.args, []int{0, 0, 1}) {
 		t.Errorf("template argument indices = %v, want [0 0 1]", last.args)
@@ -56,7 +48,6 @@ func TestMacroTemplateReadsTheFile(t *testing.T) {
 	if got, want := last.substitute([]string{".5", "x"}), "say .5 .5 x"; got != want {
 		t.Errorf("substitute = %q, want %q", got, want)
 	}
-	// The empty name is a variable vanilla takes, among the others.
 	m = macroFunctionOf(t, []string{"$say empty:$() held:$(v)"})
 	if got := m.args; !slices.Equal(got, []string{"", "v"}) {
 		t.Errorf("empty name = %q, want it among the arguments", got)
@@ -78,7 +69,6 @@ func TestMacroTemplateReadsTheFile(t *testing.T) {
 		}
 	}
 
-	// A plain file stays plain: no macro, its lines kept.
 	fn, err := compileFunction(ForLevel(PermLevelGamemasters), PermLevelGamemasters, "t:plain", []string{"say hi"})
 	if err != nil {
 		t.Fatalf("compile: %v", err)
@@ -88,11 +78,6 @@ func TestMacroTemplateReadsTheFile(t *testing.T) {
 	}
 }
 
-// TestInstantiateMacroSubstitutesAndMatches checks the function a call
-// runs: each type's own substitution text, the plain lines kept in order
-// around the substituted ones, and the refusals that name the missing
-// arguments a call left out.
-// vanilla: MacroFunction.instantiate, MacroFunction.stringify
 func TestInstantiateMacroSubstitutesAndMatches(t *testing.T) {
 	m := macroFunctionOf(t, []string{
 		"say first",
@@ -128,30 +113,24 @@ func TestInstantiateMacroSubstitutesAndMatches(t *testing.T) {
 			t.Errorf("line %q keeps words %q", line.input, line.words)
 		}
 	}
-	// The instantiated function keeps the file's id, which the result
-	// line names. vanilla: queueFunctions decorateOutputIfNeeded
 	if fn.ID != "t:m" {
 		t.Errorf("instantiated id = %q, want t:m", fn.ID)
 	}
 
-	// Without a with clause the call refuses to name what it had none of.
 	if fn, failure := fnOf(m).instantiate(nil); fn != nil || failure == nil ||
 		failure.Translate != functionMissingArgumentsKey {
 		t.Errorf("no arguments = (%v, %+v), want the missing-arguments refusal", fn, failure)
 	}
-	// An empty compound misses every name, the first in order.
 	if fn, failure := fnOf(m).instantiate(nbt.Compound{}); fn != nil || failure == nil ||
 		failure.Translate != functionMissingArgumentKey ||
 		len(failure.With) != 2 || failure.With[0].Text != "t:m" || failure.With[1].Text != "by" {
 		t.Errorf("empty compound = (%v, %+v), want by missing of t:m", fn, failure)
 	}
-	// One kept name leaves the next missing.
 	if fn, failure := fnOf(m).instantiate(nbt.Compound{"by": nbt.Byte(1)}); fn != nil || failure == nil ||
 		failure.With[1].Text != "sh" {
 		t.Errorf("one name = (%v, %+v), want sh missing", fn, failure)
 	}
 
-	// A plain function answers itself, whatever arguments it was handed.
 	plain, err := compileFunction(ForLevel(PermLevelGamemasters), PermLevelGamemasters, "t:plain", []string{"say hi"})
 	if err != nil {
 		t.Fatalf("compile: %v", err)
@@ -164,15 +143,10 @@ func TestInstantiateMacroSubstitutesAndMatches(t *testing.T) {
 	}
 }
 
-// fnOf answers the macro's function, shared by the instantiation tests.
 func fnOf(m *macroFunction) *Function {
 	return &Function{ID: m.id, macro: m, level: PermLevelGamemasters}
 }
 
-// TestInstantiateMacroRefusesParsingFailuresByCommand checks a
-// substituted line that does not parse: the message names the function,
-// the text and the read the tree refused.
-// vanilla: MacroFunction.MacroEntry.instantiate
 func TestInstantiateMacroRefusesParsingFailuresByCommand(t *testing.T) {
 	m := macroFunctionOf(t, []string{"$e_$(v)"})
 	fn, failure := fnOf(m).instantiate(nbt.Compound{"v": nbt.String("x")})
@@ -185,9 +159,6 @@ func TestInstantiateMacroRefusesParsingFailuresByCommand(t *testing.T) {
 		t.Errorf("parse refusal = %+v, want t:m, e_x and the read failure", failure.With)
 	}
 
-	// The values a line substitutes spell the refusal the dispatcher's
-	// own wording does: an empty value behind a word is the command it
-	// never finished, one behind its arguments the wrong argument.
 	m = macroFunctionOf(t, []string{"$say$(x)"})
 	fn, failure = fnOf(m).instantiate(nbt.Compound{"x": nbt.String("")})
 	if fn != nil || failure == nil || failure.Translate != functionParseKey {
@@ -207,14 +178,11 @@ func TestInstantiateMacroRefusesParsingFailuresByCommand(t *testing.T) {
 		t.Errorf("empty argument = %+v, want vanilla's wording at position 8", failure.With)
 	}
 
-	// A message value keeps its trailing space, which the greedy read
-	// runs with: the instantiation takes the whole text it was given.
 	m = macroFunctionOf(t, []string{"$say $(v)"})
 	if fn, failure := fnOf(m).instantiate(nbt.Compound{"v": nbt.String("hi ")}); fn == nil || failure != nil {
 		t.Errorf("message value with its trailing space = (%v, %+v), want it instantiated", fn, failure)
 	}
 
-	// A value longer than a function line refuses before it is parsed.
 	m = macroFunctionOf(t, []string{"$say $(v)"})
 	tooLong := strings.Repeat("a", maxFunctionLine+1)
 	fn, failure = fnOf(m).instantiate(nbt.Compound{"v": nbt.String(tooLong)})

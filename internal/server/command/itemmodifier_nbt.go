@@ -9,13 +9,8 @@ import (
 
 func init() { rules.SetCustomDataCopy(copyCustomData) }
 
-// itemModifierContext is the roll context an item modifier runs under, its
-// hooks reaching the command's world.
-// vanilla: ItemCommands.applyModifier
 func itemModifierContext(src Source) *rules.LootContext {
 	ctx := &rules.LootContext{
-		// Only this, the command's own entity, is in play here; its
-		// selectors resolve through the command's source.
 		ResolveText: func(entity string, t protocol.Text) protocol.Text {
 			if entity != "this" || src.SelfEntity() == nil {
 				return t
@@ -30,10 +25,6 @@ func itemModifierContext(src Source) *rules.LootContext {
 	return ctx
 }
 
-// copyCustomData runs the operations over a copy of the stack's custom
-// data; an operation whose path fails is skipped, and the data is set once
-// any operation asked for it.
-// vanilla: CopyCustomDataFunction.run
 func copyCustomData(source nbt.Compound, ops []registry.LootCopyOp, stack *protocol.ItemStack) {
 	var target nbt.CompoundTag
 	for _, op := range ops {
@@ -59,8 +50,6 @@ func copyCustomData(source nbt.Compound, ops []registry.LootCopyOp, stack *proto
 	}
 }
 
-// mergeStrategy lays the values at the path of the target.
-// vanilla: CopyCustomDataFunction.MergeStrategy
 func mergeStrategy(op string, path nbtPath, target nbt.CompoundTag, values []nbt.Tag) {
 	switch op {
 	case "replace":

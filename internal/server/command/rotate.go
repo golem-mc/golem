@@ -4,7 +4,6 @@ import (
 	"math"
 )
 
-// Rotate is the /rotate command.
 var Rotate = Command{
 	Name:  "rotate",
 	Level: PermLevelGamemasters,
@@ -12,14 +11,9 @@ var Rotate = Command{
 	Run:   runRotate,
 }
 
-// rotateSuccessKey is the line a turn answers with, naming who was turned.
-// vanilla: RotateCommand
 const rotateSuccessKey = "commands.rotate.success"
 
-// rotateNode builds the /rotate command tree, matching the vanilla
-// report: a set of targets followed by either a rotation or a facing clause.
 func rotateNode() *Node {
-	// facing <entity|location> — the clause that aims the target somewhere.
 	facingEntityArg := runnable(entityArg("facingEntity", &EntityArg{Single: true}))
 	facingAnchorArg := &Node{
 		Type:       NodeArgument,
@@ -37,15 +31,12 @@ func rotateNode() *Node {
 	facingNode := &Node{
 		Type: NodeLiteral,
 		Name: "facing",
-		// A position is the clause's argument straight away; only an entity
-		// takes a word in front of it.
 		Children: []*Node{
 			facingLocationArg,
 			{Type: NodeLiteral, Name: "entity", Children: []*Node{facingEntityArg}},
 		},
 	}
 
-	// rotation <rotation> executable on its own under targets.
 	rotationArg := &Node{
 		Type:       NodeArgument,
 		Name:       "rotation",
@@ -53,7 +44,6 @@ func rotateNode() *Node {
 		Parser:     ParserRotation,
 	}
 
-	// target <entity, single> under which the two clause forms appear.
 	targetsArg := entityArg("target", &EntityArg{Single: true}, []*Node{rotationArg, facingNode}...)
 
 	return &Node{
@@ -66,11 +56,6 @@ func rotateNode() *Node {
 	}
 }
 
-// runRotate runs /rotate <target> (<rotation>|facing <location|entity
-// [anchor]>), turning the body in place. Relative angles resolve against the
-// source; facing aims from the source's anchor on the target, and a
-// trailing anchor only picks the point looked at.
-// vanilla: RotateCommand.rotate
 func runRotate(src Source, input string, words []string) error {
 	if len(words) == 0 {
 		src.Debug("incomplete rotate command")
@@ -101,7 +86,6 @@ func runRotate(src Source, input string, words []string) error {
 		}
 		at := src.Position()
 		yaw = WrapDegrees(float32(ryaw.resolve(float64(at.Yaw))))
-		// vanilla: Entity.setXRot clamps the pitch where the yaw wraps.
 		pitch = float32(min(max(math.Mod(rpitch.resolve(float64(at.Pitch)), 360), -90), 90))
 	}
 
@@ -111,7 +95,6 @@ func runRotate(src Source, input string, words []string) error {
 			if look.FromEyes {
 				from = target.EyePosition()
 			}
-			// vanilla: LookAt.perform
 			fy, fp := lookAnglesFrom(from, look.Pos)
 			target.LookAt(fy, fp, look)
 			continue

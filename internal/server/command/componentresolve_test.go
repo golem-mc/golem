@@ -17,8 +17,6 @@ func (s *storedComponentSource) ReadCommandStorage(_ string, fn func(nbt.Compoun
 	fn(s.storage)
 }
 
-// TestResolveComponentFoldsNestedLists keeps the first component's style and
-// siblings while adding the remaining elements of each list.
 func TestResolveComponentFoldsNestedLists(t *testing.T) {
 	tag := nbt.NewList([]nbt.Tag{
 		nbt.NewList([]nbt.Tag{

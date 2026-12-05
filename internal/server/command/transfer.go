@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Transfer is the /transfer command.
 var Transfer = Command{
 	Name:   "transfer",
 	Level:  PermLevelAdmins,
@@ -13,10 +12,6 @@ var Transfer = Command{
 	Result: runTransfer,
 }
 
-// transferNode builds the /transfer tree: a hostname, then a port and the
-// players behind it, each optional. The hostname left alone transfers the
-// runner to vanilla's default port, the players left out is the runner.
-// vanilla: TransferCommand.register
 func transferNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -28,7 +23,7 @@ func transferNode() *Node {
 				Name:       "hostname",
 				Executable: true,
 				Parser:     ParserString,
-				Properties: func(b *protocol.Buffer) { b.PutVarInt(1) }, // quotable phrase
+				Properties: func(b *protocol.Buffer) { b.PutVarInt(1) },
 				Quotable:   true,
 				Children: []*Node{
 					{
@@ -53,17 +48,12 @@ func transferNode() *Node {
 	}
 }
 
-// runTransfer runs /transfer <host> [port] [players]: each target (default
-// the runner) reconnects to host:port (default 25565); the packets go before
-// the feedback.
-// vanilla: TransferCommand.transfer
 func runTransfer(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		src.Debug("incomplete transfer command")
 		return 0, nil
 	}
 
-	// The hostname may be a quoted phrase the walk read across words.
 	span := valueSpanCount(args)
 	host, _, hostErr := readStringValue(wordsIn(input, args, 0, span))
 	if hostErr != nil {

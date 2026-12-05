@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Give is the /give command.
 var Give = Command{
 	Name:   "give",
 	Level:  PermLevelGamemasters,
@@ -19,9 +18,6 @@ var Give = Command{
 	Result: runGive,
 }
 
-// maxVarInt is the largest a VarInt carries. The error keys are the
-// refusals the vanilla server's item parser answers a component list with
-// while the command is still being read.
 const (
 	maxVarInt = int64(1<<31 - 1)
 
@@ -33,8 +29,6 @@ const (
 	itemTagUnknownKey         = "arguments.item.tag.unknown"
 )
 
-// giveNode builds the /give tree as the vanilla report has it: targets, an item
-// with its optional bracketed component list, then an optional count >= 1.
 func giveNode() *Node {
 	targetsArg := entityArg("targets", &EntityArg{PlayersOnly: true})
 	itemArg := &Node{
@@ -65,10 +59,6 @@ func giveNode() *Node {
 	}
 }
 
-// runGive runs /give <targets> <item> [count], adding the item as a pickup
-// lands (onto stacks, then the first empty slot, hand first) and dropping
-// what does not fit at the owner's feet. It answers how many players got the
-// item.
 func runGive(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
 		src.Debug("incomplete give command")
@@ -84,9 +74,6 @@ func runGive(src Source, input string, args []string) (int32, error) {
 		return 0, nil
 	}
 
-	// The item's bracketed component list may span tokenizer words, and
-	// everything up to the count is the item's; counted over words as
-	// itemStackSpanCount does.
 	span := min(valueSpanCount(rest), len(rest))
 	item := wordsIn(input, rest, 0, span)
 	rest = rest[span:]
@@ -95,7 +82,6 @@ func runGive(src Source, input string, args []string) (int32, error) {
 		src.Debug("give item did not parse", "item", item)
 		return 0, nil
 	}
-	// vanilla: ItemInput.createItemStack, ItemStack.validateStrict
 	if !registry.StackComponentsValid(stack) {
 		return 0, refuse(src, "arguments.item.malformed", protocol.Text{Text: "Item cannot be both damageable and stackable"})
 	}
@@ -115,8 +101,6 @@ func runGive(src Source, input string, args []string) (int32, error) {
 	}
 	stack.Count = count
 
-	// More than 100 maximum stacks is refused before giving any.
-	// vanilla: GiveCommand.giveItem
 	if limit := int64(registry.StackMaxStackSize(stack)) * 100; int64(count) > limit {
 		return 0, refuse(src, "commands.give.failed.toomanyitems", entityCount(int(limit)), giveItemText(stack))
 	}
@@ -125,9 +109,6 @@ func runGive(src Source, input string, args []string) (int32, error) {
 		target.GiveItem(stack)
 	}
 
-	// The vanilla feedback names the count, the item, and who it went to,
-	// in that order; with several targets it counts them instead of naming
-	// them.
 	key := "commands.give.success.single"
 	with := []protocol.Text{entityCount(int(count)), giveItemText(stack), formatNames(targets)}
 	if len(targets) > 1 {
@@ -141,17 +122,11 @@ func runGive(src Source, input string, args []string) (int32, error) {
 	return resultOf(int32(len(targets)), feedbackToAdmins(src, key, with...))
 }
 
-// parseItemStack reads an item name and its optional bracketed components,
-// in the vanilla parser's SNBT shapes. Only modelled components are taken;
-// anything else is a stack this server cannot give, and false is the cue to
-// say nothing.
 func parseItemStack(text string) (protocol.ItemStack, bool) {
 	stack, ok := parseItemStackComponents(text)
 	return stack, ok && registry.StackComponentsValid(stack)
 }
 
-// parseItemStackComponents is parseItemStack without the check that the stack
-// is not both damageable and stackable.
 func parseItemStackComponents(text string) (protocol.ItemStack, bool) {
 	name := text
 	var entries map[string]string
@@ -175,15 +150,11 @@ func parseItemStackComponents(text string) (protocol.ItemStack, bool) {
 		return protocol.ItemStack{}, false
 	}
 	stack := protocol.ItemStack{ItemID: itemID}
-	// The components are the reader's two kinds of entry at once: the
-	// scalars carry their whole value, the compounds and lists only their
-	// span, and a component may be either. They apply in typed order, which
-	// the stack's patch keeps.
 	for _, key := range order {
 		if removed, isRemoval := strings.CutPrefix(key, "!"); isRemoval {
 			name := registry.Qualify(removed)
 			if !registry.ItemHasComponentDefault(itemID, name) {
-				continue // vanilla: PatchedDataComponentMap.applyPatch
+				continue
 			}
 			component, _ := registry.ComponentID(name)
 			if !stack.Remove(component) {
@@ -191,8 +162,6 @@ func parseItemStackComponents(text string) (protocol.ItemStack, bool) {
 			}
 			continue
 		}
-		// A scalar's whole value is its raw text; a compound's or a
-		// list's is only its span. The one text to read is the non-empty one.
 		value := entries[key]
 		if value == "" {
 			value = spans[key]
@@ -207,13 +176,7 @@ func parseItemStackComponents(text string) (protocol.ItemStack, bool) {
 	return stack, true
 }
 
-// applyComponent reads one /give component onto the stack. A value equal to
-// the default (zero wear, an unworked repair cost, empty enchantments, the
-// glint of a glinting item) is left off, as vanilla's patch holds only what
-// differs.
 func applyComponent(stack *protocol.ItemStack, item int32, key, value string) bool {
-	// The key reads as the qualified name the vanilla parser writes it
-	// as, whatever form the command used.
 	switch registry.Qualify(key) {
 	case "minecraft:damage":
 		wear, ok := parseCoercedInt(value)
@@ -247,8 +210,6 @@ func applyComponent(stack *protocol.ItemStack, item int32, key, value string) bo
 		if err != nil || end != len(value) || !numeric {
 			return false
 		}
-		// The legacy 2b marker applies only to stored stacks.
-		// vanilla: NbtOps.getBooleanValue
 		if glint == 0 {
 			stack.SetGlintOverride(protocol.GlintHidden)
 		} else if !registry.GlintByDefault(item) {
@@ -289,8 +250,6 @@ func applyComponent(stack *protocol.ItemStack, item int32, key, value string) bo
 		if refusal != "" {
 			return false
 		}
-		// An empty list is left off only for an item whose default has the
-		// component (banners, the shield); elsewhere it is a real patch.
 		if (len(layers) > 0 || !registry.ItemHasComponentDefault(item, "minecraft:banner_patterns")) &&
 			!stack.SetBannerPatterns(layers) {
 			return false
@@ -310,8 +269,6 @@ func applyComponent(stack *protocol.ItemStack, item int32, key, value string) bo
 		if !ok {
 			return false
 		}
-		// An empty component is the potions' own default and a patch on any
-		// other item.
 		if contents.Potion == protocol.NoPotion && contents.CustomColor == nil && len(contents.CustomEffects) == 0 &&
 			contents.CustomName == nil && registry.ItemHasComponentDefault(item, "minecraft:potion_contents") {
 			return true
@@ -325,26 +282,18 @@ func applyComponent(stack *protocol.ItemStack, item int32, key, value string) bo
 		if !ok {
 			return false
 		}
-		// vanilla: Items.GOAT_HORN, whose default instrument is no patch
 		if name, isName := tag.(nbt.String); isName && registry.Item(item) == registry.ItemGoatHorn &&
 			registry.Qualify(string(name)) == registry.DefaultInstrument {
 			return true
 		}
 		return registry.ReadComponent(stack, key, tag)
 	default:
-		// The SNBT is the NBT shape the codec writes, which the stored-stack
-		// reader takes. A component it does not model, or one that does not
-		// exist, is refused (vanilla's parser refuses the latter before
-		// anything is given).
 		tag, ok := valueTag(value)
 		return ok && registry.ReadComponent(stack, key, tag)
 	}
 	return true
 }
 
-// parseProfile reads a minecraft:profile value: the map shape, or a bare
-// player name, which the codec reads as a map naming only the name.
-// vanilla: ResolvableProfile.CODEC
 func parseProfile(value string) (nbt.Compound, bool) {
 	tag, ok := valueTag(value)
 	if !ok {
@@ -360,8 +309,6 @@ func parseProfile(value string) (nbt.Compound, bool) {
 	return compound, true
 }
 
-// parseTextComponent reads a stored component, keeping content and events
-// outside the Text model as their validated tag.
 func parseTextComponent(span string) (protocol.Text, bool) {
 	tag, ok := valueTag(span)
 	if !ok {
@@ -370,15 +317,10 @@ func parseTextComponent(span string) (protocol.Text, bool) {
 	return componentText(tag)
 }
 
-// giveItemText is an item's display name as /give's feedback carries it: the
-// show-item hover points at one item no matter how many it gave.
 func giveItemText(stack protocol.ItemStack) protocol.Text {
 	return rules.ItemText(stack, 1)
 }
 
-// parseCoercedInt reads an integer the way the game's own codecs do when a
-// field asks for one: a number token of any shape is taken and narrowed,
-// its fraction dropped. A word that is not a number at all is no integer.
 func parseCoercedInt(text string) (int64, bool) {
 	if n, ok := parseInteger(text); ok {
 		return n, true
@@ -390,12 +332,6 @@ func parseCoercedInt(text string) (int64, bool) {
 	return int64(f), true
 }
 
-// parseItemStackArgument reads an item name and its component list during
-// the walk: an unknown item points back at the name's start, and each
-// component's name is looked up before its syntax, a removal refuses a
-// value, and the expected '=' or ']' is demanded. A tail after the list is
-// the dispatcher's missing separator.
-// vanilla: ItemParser
 func parseItemStackArgument(tokens []Token) *ParseError {
 	span := joinSelector(tokens)
 	id, n, ok := readIdentifier(span.text)
@@ -410,7 +346,7 @@ func parseItemStackArgument(tokens []Token) *ParseError {
 		}
 	}
 	if n >= len(span.text) {
-		return nil // no component list, nothing to read
+		return nil
 	}
 	if span.text[n] != '[' {
 		return &ParseError{Key: keyExpectedSeparator, Cursor: span.absolute(n)}
@@ -418,10 +354,6 @@ func parseItemStackArgument(tokens []Token) *ParseError {
 	return scanItemStackComponents(span, n)
 }
 
-// scanItemStackComponents reads the list opened by '[' at open: a '!'
-// removal has no value, anything else needs '='; names are looked up where
-// written.
-// vanilla: ItemParser.readComponents
 func scanItemStackComponents(span joinedSelector, open int) *ParseError {
 	text := span.text
 	seen := make(map[string]bool)
@@ -437,9 +369,6 @@ func scanItemStackComponents(span joinedSelector, open int) *ParseError {
 		if err != nil {
 			return err
 		}
-		// A component the list already held is refused before its value is
-		// read, wherever the list spelled its name a second time.
-		// vanilla: ItemParser.readComponents
 		if seen[key] {
 			return &ParseError{Key: giveComponentRepeatedKey, With: []string{key}, NoContext: true}
 		}
@@ -482,11 +411,6 @@ func scanItemStackComponents(span joinedSelector, open int) *ParseError {
 	return nil
 }
 
-// readComponentName reads one entry's name, answering it, its end in the
-// joined text and any refusal: an empty read is the expected-component
-// error, an unparsable location argument.id.invalid, and an unknown name is
-// refused at its start, where ItemParser winds back.
-// vanilla: ItemParser.readComponentType, Identifier.read
 func readComponentName(span joinedSelector, p int) (key string, nameEnd int, err *ParseError) {
 	if p >= len(span.text) {
 		return "", p, &ParseError{Key: giveComponentExpectedKey, Cursor: span.absolute(p)}
@@ -505,13 +429,6 @@ func readComponentName(span joinedSelector, p int) (key string, nameEnd int, err
 	return id, p + n, nil
 }
 
-// parseItemPredicateArgument reads the item predicate during the walk,
-// answering /clear's filter: an item, '#tag' or '*', then a bracket list of
-// comma groups of '|' alternatives, each a negatable name with an optional
-// '=' value or '~' sub-predicate. A tail after the list is the dispatcher's
-// missing separator. The packrat grammar decides syntax and refusals; values
-// are then decoded by the predicate type's codec.
-// vanilla: ItemPredicateArgument, ComponentPredicateParser
 func parseItemPredicateArgument(tokens []Token) (ItemFilter, *ParseError) {
 	span := joinSelector(tokens)
 	s := &predicateScanner{span: span, text: span.text}
@@ -524,10 +441,6 @@ func parseItemPredicateArgument(tokens []Token) (ItemFilter, *ParseError) {
 	return compileItemPredicate(span)
 }
 
-// predicateComponent reports whether a bracket list accepts name: every data
-// component plus count. '=' and bare forms refuse transient components (no
-// codec); '~' looks the name up as a predicate type and keeps them.
-// vanilla: ItemPredicateArgument.PSEUDO_COMPONENTS, lookupComponentType, lookupPredicateType
 func predicateComponent(name string, tilde bool) bool {
 	if name == "minecraft:count" {
 		return true
@@ -535,12 +448,7 @@ func predicateComponent(name string, tilde bool) bool {
 	return registry.ItemComponents[name] && (tilde || !registry.TransientItemComponents[name])
 }
 
-// componentValueMalformed decodes a component's SNBT value with its codec's
-// shape, answering the refusal or "".
-// vanilla: DataComponentType.codecOrThrow
 func componentValueMalformed(key, value string) string {
-	// A bare integer past the int range is no tag the grammar reads, so it
-	// never reaches the codec that would narrow a wrapped one.
 	if (key == "minecraft:damage" || key == "minecraft:repair_cost") && bareIntLiteral(value) {
 		return "Not a number"
 	}
@@ -548,8 +456,6 @@ func componentValueMalformed(key, value string) string {
 	return componentValueTagMalformed(key, tag)
 }
 
-// bareIntLiteral reports whether a component value is written as a bare
-// integer no suffix or point parts it from the tag grammar.
 func bareIntLiteral(value string) bool {
 	t := strings.TrimSpace(value)
 	digits := t
@@ -573,9 +479,6 @@ func textComponentMalformed(value string) string {
 	return textComponentTagMalformed(tag)
 }
 
-// predicateValueMalformed decodes a '~' value with its predicate type's
-// codec; non-predicate components are existence tests reading the unit map.
-// vanilla: ItemPredicateArgument.lookupPredicateType
 func predicateValueMalformed(name, value string) string {
 	tag, _ := valueTag(value)
 	switch name {
@@ -598,9 +501,6 @@ func predicateValueMalformed(name, value string) string {
 	return ""
 }
 
-// enchantmentsPredicateMalformed decodes a list of enchantment predicate
-// maps.
-// vanilla: EnchantmentsPredicate.codec
 func enchantmentsPredicateMalformed(tag nbt.Tag) string {
 	list, isList := tag.(nbt.List)
 	if !isList {
@@ -614,9 +514,6 @@ func enchantmentsPredicateMalformed(tag nbt.Tag) string {
 	return ""
 }
 
-// potionsPredicateMalformed decodes a potions predicate: a map whose optional
-// potions field is a registry entry list or tag.
-// vanilla: PotionsPredicate.CODEC
 func potionsPredicateMalformed(tag nbt.Tag) string {
 	fields, isMap := tag.(nbt.Compound)
 	if !isMap {
@@ -628,9 +525,6 @@ func potionsPredicateMalformed(tag nbt.Tag) string {
 	return ""
 }
 
-// registryListPredicateMalformed decodes a registry entry, a list of them or
-// a tag: a string or a list.
-// vanilla: RegistryCodecs.homogeneousList
 func registryListPredicateMalformed(tag nbt.Tag) string {
 	switch tag.(type) {
 	case nbt.String, nbt.List:
@@ -640,9 +534,6 @@ func registryListPredicateMalformed(tag nbt.Tag) string {
 		nbt.Stringify(tag) + "; Second: Not a string"
 }
 
-// customDataPredicateMalformed decodes a custom-data predicate's value, which
-// reads either a string or the compound tag it names.
-// vanilla: NbtPredicate.CODEC
 func customDataPredicateMalformed(tag nbt.Tag) string {
 	switch tag.(type) {
 	case nbt.String, nbt.Compound:
@@ -651,9 +542,6 @@ func customDataPredicateMalformed(tag nbt.Tag) string {
 	return "Failed to parse either. First: Not a string; Second: Not a compound tag: " + nbt.Stringify(tag)
 }
 
-// damagePredicateMalformed decodes a damage predicate's value, a map whose
-// durability and damage fields are int bounds.
-// vanilla: DamagePredicate.CODEC
 func damagePredicateMalformed(tag nbt.Tag) string {
 	fields, isMap := tag.(nbt.Compound)
 	if !isMap {
@@ -669,17 +557,11 @@ func damagePredicateMalformed(tag nbt.Tag) string {
 	return ""
 }
 
-// valueTag reads one component value's SNBT tag, false where no value reads.
 func valueTag(value string) (nbt.Tag, bool) {
 	tag, _, err := nbt.ParseValueTag(value)
 	return tag, err == nil
 }
 
-// compileItemPredicate compiles the predicate into /clear's filter: an item,
-// '#tag' or '*', then the bracketed terms. A term this server cannot check
-// makes the filter refuse every stack, so nothing unclearable is cleared.
-// Syntax is already accepted, so a failure here is a codec's refusal.
-// vanilla: ItemPredicateArgument, ComponentPredicateParser
 func compileItemPredicate(span joinedSelector) (ItemFilter, *ParseError) {
 	text := span.text
 	p, item, err := predicateType(span, predicateSpace(text, 0))
@@ -713,9 +595,6 @@ func compileItemPredicate(span joinedSelector) (ItemFilter, *ParseError) {
 	return filter, nil
 }
 
-// predicateType reads the item, tag or '*' a predicate names first, answering
-// the filter that tests a stack's item. A name that reads nowhere is refused
-// where the identifier read began.
 func predicateType(span joinedSelector, p int) (int, ItemFilter, *ParseError) {
 	text := span.text
 	if p < len(text) && text[p] == '*' {
@@ -739,9 +618,6 @@ func predicateType(span joinedSelector, p int) (int, ItemFilter, *ParseError) {
 	return p + n, func(stack protocol.ItemStack) bool { return stack.ItemID == item }, nil
 }
 
-// predicateConditions reads the bracket list's terms up to (not including)
-// the closing bracket: ',' conjoins and '|' alternates, so a name may
-// repeat; an uncheckable term refuses the whole list.
 func predicateConditions(span joinedSelector, p int) (int, ItemFilter, bool, *ParseError) {
 	text := span.text
 	var groups [][]ItemFilter
@@ -801,9 +677,6 @@ func predicateConditions(span joinedSelector, p int) (int, ItemFilter, bool, *Pa
 	return p, condition, checkable, nil
 }
 
-// predicateTerm reads one term: optional '!', a name, and an optional '='
-// value or '~' sub-predicate. A value's refusal is reported where its
-// reading stopped, as vanilla's visitor throws with its reader.
 func predicateTerm(span joinedSelector, p int) (int, ItemFilter, bool, *ParseError) {
 	text := span.text
 	negate := false
@@ -847,9 +720,6 @@ func predicateTerm(span joinedSelector, p int) (int, ItemFilter, bool, *ParseErr
 	return predicateTermFilter(key, 0, "", negate, p)
 }
 
-// predicateTermFilter compiles one term's test of a stack through the
-// component filter /clear runs, answering false where the component is one
-// this server cannot check. A negated term is the complement of the test.
 func predicateTermFilter(key string, op byte, value string, negate bool, end int) (int, ItemFilter, bool, *ParseError) {
 	match, ok := clearComponentFilter(key, op, value)
 	if !ok {
@@ -861,8 +731,6 @@ func predicateTermFilter(key string, op byte, value string, negate bool, end int
 	return end, match, true, nil
 }
 
-// predicateValueSpan reads one component value's SNBT text from start, which
-// is the span the codec decodes and the bytes the refusal reads back.
 func predicateValueSpan(text string, start int) (value string, end int, ok bool) {
 	if start > len(text) {
 		return "", 0, false
@@ -874,8 +742,6 @@ func predicateValueSpan(text string, start int) (value string, end int, ok bool)
 	return text[start : start+n], n, true
 }
 
-// predicateSpace runs past the whitespace a predicate's grammar skips
-// between its parts, which is what lets a name and its bracket be parted.
 func predicateSpace(text string, p int) int {
 	for p < len(text) && (text[p] == ' ' || text[p] == '\t' || text[p] == '\n' || text[p] == '\r') {
 		p++
@@ -883,26 +749,16 @@ func predicateSpace(text string, p int) int {
 	return p
 }
 
-// predicateScanner reads a bracket list with ComponentPredicateParser's
-// grammar, keeping the packrat reader's longest-failure model: only errors
-// at the furthest cursor survive, and the first of those is reported.
-// vanilla: ComponentPredicateParser, ErrorCollector.LongestOnly
 type predicateScanner struct {
-	span joinedSelector
-	text string
-	pos  int
-	// cut is set once the alternative being read may not backtrack.
-	cut bool
-	// errPos is where the furthest error was stored, errs the errors kept
-	// there in store order; the first is the one reported.
+	span   joinedSelector
+	text   string
+	pos    int
+	cut    bool
 	errPos int
 	errs   []*ParseError
 	got    bool
 }
 
-// store keeps an error only at the furthest cursor seen, the first of those
-// reporting.
-// vanilla: ErrorCollector.LongestOnly
 func (s *predicateScanner) store(pos int, err *ParseError) {
 	if !s.got || pos > s.errPos {
 		s.got = true
@@ -915,7 +771,6 @@ func (s *predicateScanner) store(pos int, err *ParseError) {
 	}
 }
 
-// result is the first error kept at the furthest cursor.
 func (s *predicateScanner) result() *ParseError {
 	if len(s.errs) == 0 {
 		return nil
@@ -923,8 +778,6 @@ func (s *predicateScanner) result() *ParseError {
 	return s.errs[0]
 }
 
-// literal reads the character c where the grammar expects it, storing the
-// reader's literal error at the cursor it stopped at.
 func (s *predicateScanner) literal(c byte) bool {
 	s.pos = skipSpace(s.text, s.pos)
 	mark := s.pos
@@ -936,9 +789,6 @@ func (s *predicateScanner) literal(c byte) bool {
 	return false
 }
 
-// alt runs the alternatives of one rule: a cut in the failed one stops the
-// search.
-// vanilla: Term.alternative
 func (s *predicateScanner) alt(terms ...func() bool) bool {
 	saved := s.cut
 	start := s.pos
@@ -959,7 +809,6 @@ func (s *predicateScanner) alt(terms ...func() bool) bool {
 	return false
 }
 
-// top: type '[' cut optional(conditions) ']' | type
 func (s *predicateScanner) top() bool {
 	return s.alt(s.topBracketed, s.typeRule)
 }
@@ -976,14 +825,10 @@ func (s *predicateScanner) topBracketed() bool {
 	return s.literal(']')
 }
 
-// type: elementType | '#' cut tagType | '*'
 func (s *predicateScanner) typeRule() bool {
 	return s.alt(s.elementType, s.tagType, s.anyType)
 }
 
-// elementType is a ResourceLookupRule over the item registry: the name reads
-// past the identifier, so an unknown one is refused there, while a location
-// that does not read is argument.id.invalid at the read's start.
 func (s *predicateScanner) elementType() bool {
 	id, mark, ok := s.readName()
 	if !ok {
@@ -996,7 +841,6 @@ func (s *predicateScanner) elementType() bool {
 	return true
 }
 
-// tagType is a ResourceLookupRule over the item tags, reached behind '#'.
 func (s *predicateScanner) tagType() bool {
 	if !s.literal('#') {
 		return false
@@ -1015,7 +859,6 @@ func (s *predicateScanner) tagType() bool {
 
 func (s *predicateScanner) anyType() bool { return s.literal('*') }
 
-// conditions: alternatives (',' conditions)?
 func (s *predicateScanner) conditions() bool {
 	if !s.alternatives() {
 		return false
@@ -1034,7 +877,6 @@ func (s *predicateScanner) optionalConditions() {
 	}
 }
 
-// alternatives: term ('|' alternatives)?
 func (s *predicateScanner) alternatives() bool {
 	if !s.term() {
 		return false
@@ -1046,7 +888,6 @@ func (s *predicateScanner) alternatives() bool {
 	return true
 }
 
-// term: test | '!' negation
 func (s *predicateScanner) term() bool {
 	return s.alt(s.test, s.negation)
 }
@@ -1058,7 +899,6 @@ func (s *predicateScanner) negation() bool {
 	return s.test()
 }
 
-// test: componentType '=' cut tag | componentType '~' cut tag | componentType
 func (s *predicateScanner) test() bool {
 	return s.alt(s.componentValue, s.predicateValue, func() bool { return s.lookupName(false) })
 }
@@ -1085,9 +925,6 @@ func (s *predicateScanner) predicateValue() bool {
 	return s.tag()
 }
 
-// lookupName is the ResourceLookupRule over accepted components. The '='
-// rule is tried first, so an unknown name reports its refusal; only '~'
-// (tilde) admits transient components.
 func (s *predicateScanner) lookupName(tilde bool) bool {
 	id, mark, ok := s.readName()
 	if !ok {
@@ -1100,8 +937,6 @@ func (s *predicateScanner) lookupName(tilde bool) bool {
 	return true
 }
 
-// readName reads one identifier with Identifier.readNonEmpty, storing
-// argument.id.invalid where nothing read or the location did not parse.
 func (s *predicateScanner) readName() (id string, mark int, ok bool) {
 	s.pos = skipSpace(s.text, s.pos)
 	mark = s.pos
@@ -1114,8 +949,6 @@ func (s *predicateScanner) readName() (id string, mark int, ok bool) {
 	return id, mark, true
 }
 
-// tag reads one SNBT value, the shape TagParseRule gives the '=' and '~'
-// values.
 func (s *predicateScanner) tag() bool {
 	s.pos = skipSpace(s.text, s.pos)
 	end, rel, pe := readSNBTValue(s.span, s.pos)
@@ -1127,8 +960,6 @@ func (s *predicateScanner) tag() bool {
 	return true
 }
 
-// skipSpace moves past the whitespace the reader skips between an argument's
-// parts.
 func skipSpace(text string, p int) int {
 	for p < len(text) && (text[p] == ' ' || text[p] == '\t') {
 		p++
@@ -1136,9 +967,6 @@ func skipSpace(text string, p int) int {
 	return p
 }
 
-// readIdentifierNonEmpty refuses a name with no characters rather than
-// filling in the minecraft namespace.
-// vanilla: Identifier.readNonEmpty
 func readIdentifierNonEmpty(word string) (name string, n int, ok bool) {
 	n = identifierPrefix(word)
 	if n == 0 {
@@ -1148,9 +976,6 @@ func readIdentifierNonEmpty(word string) (name string, n int, ok bool) {
 	return name, n, ok
 }
 
-// readSNBTValue reads one SNBT value at start with the nbt package's own
-// grammar, answering where it ends and, where the grammar refused it, the
-// joined offset that refusal stands at and the grammar's own refusal.
 func readSNBTValue(span joinedSelector, start int) (end, rel int, pe *nbt.ParseError) {
 	n, pe := nbt.ParseValue(span.text[start:])
 	if pe == nil {
@@ -1159,9 +984,6 @@ func readSNBTValue(span joinedSelector, start int) (end, rel int, pe *nbt.ParseE
 	return start + n, start + pe.Offset, pe
 }
 
-// snbtRefusal is the parse error for a value the nbt reader refused at the
-// joined offset; a keyless refusal (an empty compound never begun) reads as
-// the unquoted string the grammar wanted.
 func snbtRefusal(pe *nbt.ParseError, span joinedSelector, at int) *ParseError {
 	key := pe.Key
 	if key == "" {
@@ -1186,5 +1008,4 @@ func resourceLocationMalformed(tag nbt.Tag) string {
 	return registry.ComponentValueMalformed("minecraft:note_block_sound", tag)
 }
 
-// ParseItemStack reads /give's item syntax, "diamond_sword[damage=3]".
 func ParseItemStack(text string) (protocol.ItemStack, bool) { return parseItemStack(text) }

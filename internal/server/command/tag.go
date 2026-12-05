@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Tag is the /tag command.
-// vanilla: TagCommand
 var Tag = Command{
 	Name:   "tag",
 	Level:  PermLevelGamemasters,
@@ -16,9 +14,6 @@ var Tag = Command{
 	Result: runTag,
 }
 
-// The translation keys /tag answers with: the refusals of an add or remove
-// that came to nothing, the lines a change leaves on one or several bodies,
-// and the prefix of the four forms a list takes.
 const (
 	tagAddFailedKey     = "commands.tag.add.failed"
 	tagAddSuccessKey    = "commands.tag.add.success."
@@ -27,9 +22,6 @@ const (
 	tagListKey          = "commands.tag.list."
 )
 
-// tagNode builds the /tag tree, matching the vanilla report: a set of
-// entities, then add and remove with a word each and list bare. Only the
-// remove's name suggests, the tags its targets already hold.
 func tagNode() *Node {
 	targetsArg := &Node{
 		Type:      NodeArgument,
@@ -43,7 +35,7 @@ func tagNode() *Node {
 			Name:       "name",
 			Executable: true,
 			Parser:     ParserString,
-			Properties: func(b *protocol.Buffer) { b.PutVarInt(0) }, // single word
+			Properties: func(b *protocol.Buffer) { b.PutVarInt(0) },
 		}
 		if suggests {
 			node.Suggests = AskServerSuggestion
@@ -64,9 +56,6 @@ func tagNode() *Node {
 	}
 }
 
-// runTag runs /tag <targets> add|remove <name> and /tag <targets> list: the
-// scoreboard tags of the entities named. It answers the entities changed, or
-// the tags listed.
 func runTag(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	targets, err := resolveEntities(src, word)
@@ -89,10 +78,6 @@ func runTag(src Source, input string, args []string) (int32, error) {
 	}
 }
 
-// tagChange is the shape /tag add and /tag remove share: the change runs on
-// every target, a change that came to nothing is the key's own refusal,
-// and the targets it changed tell the success line its form.
-// vanilla: TagCommand.addTag, removeTag
 func tagChange(src Source, targets []Entity, name string, change func(Entity, string) bool,
 	failedKey, successKey string) (int32, error) {
 	var tracker responseTracker[Entity]
@@ -103,11 +88,6 @@ func tagChange(src Source, targets []Entity, name string, change func(Entity, st
 		func(who protocol.Text, _ int) []protocol.Text { return []protocol.Text{{Text: name}, who} })
 }
 
-// tagList reports the union of the targets' tags, naming the one target that
-// holds any or counting those that do. With no tag at all no target counts,
-// so even a lone target gets the multiple empty line counting 0. A list is
-// not echoed to the other operators.
-// vanilla: TagCommand.listTags
 func tagList(src Source, targets []Entity) (int32, error) {
 	var tracker responseTracker[Entity]
 	for _, target := range targets {
@@ -122,8 +102,6 @@ func tagList(src Source, targets []Entity) (int32, error) {
 		who, entityCount(len(tags)), formatTagList(tags)))
 }
 
-// heldTags is the union of the targets' tags, sorted, which is the list
-// /tag shows and the remove argument suggests.
 func heldTags(targets []Entity) []string {
 	union := map[string]bool{}
 	for _, target := range targets {
@@ -139,10 +117,6 @@ func heldTags(targets []Entity) []string {
 	return tags
 }
 
-// suggestHeldTags suggests the union of the tags the targets the line
-// names already hold; a selector that refuses or finds nobody offers
-// nothing.
-// vanilla: TagCommand.getTags behind the remove argument's suggestions
 func suggestHeldTags(ctx any, partial string) (int, []string) {
 	state, ok := ctx.(*suggestState)
 	if !ok {
@@ -159,9 +133,6 @@ func suggestHeldTags(ctx any, partial string) (int, []string) {
 	return 0, Suggestions(partial, heldTags(sel.findEntities(state.Source))...)
 }
 
-// formatTagList spells a /tag list's tags the way ComponentUtils's
-// formatAndSortList does: the words in green, comma-separated in gray, the
-// order already sorted.
 func formatTagList(tags []string) protocol.Text {
 	if len(tags) == 1 {
 		return protocol.Text{Text: tags[0], Color: protocol.ColorGreen}

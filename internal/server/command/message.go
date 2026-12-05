@@ -5,18 +5,11 @@ import (
 	"github.com/golem-mc/golem/internal/server/chatsecurity"
 )
 
-// messageSelector is one selector a message argument carried, the slice of
-// the message it covers, and the entities it resolved to.
 type messageSelector struct {
 	start, end int
 	entities   []Entity
 }
 
-// resolveChatMessage replaces each selector in a message argument with the
-// display names it names, the rest as typed, before a /say, /me or /msg goes
-// out. Without the selector permission the raw text is kept; an @ starting
-// no selector stays.
-// vanilla: MessageArgument.Message.toComponent
 func resolveChatMessage(src Source, message string) protocol.Text {
 	if src.PermLevel() < PermLevelGamemasters {
 		return protocol.Text{Text: message}
@@ -40,10 +33,6 @@ func resolveChatMessage(src Source, message string) protocol.Text {
 	return out
 }
 
-// messageSelectors reads the selectors a message argument holds: each @ that
-// EntitySelectorParser accepts, with an @ it refuses as an unknown or missing
-// selector letter stepped over and left in the text.
-// vanilla: MessageArgument.Message.parseText
 func messageSelectors(src Source, message string) []messageSelector {
 	var selectors []messageSelector
 	for at := 0; at < len(message); {
@@ -53,8 +42,6 @@ func messageSelectors(src Source, message string) []messageSelector {
 		}
 		sel, n, err := parseSelectorWord(message[at:], at, true)
 		if err != nil {
-			// The walk has already failed the command on any refusal but
-			// an unknown or missing selector letter.
 			at++
 			continue
 		}
@@ -68,7 +55,6 @@ func messageSelectors(src Source, message string) []messageSelector {
 	return selectors
 }
 
-// WithChatArguments scopes immutable verified messages to one invocation.
 func WithChatArguments(src Source, arguments chatsecurity.Arguments) Source {
 	return argumentSource{Source: src, arguments: arguments}
 }
@@ -91,7 +77,6 @@ func (s argumentSource) InContext(ctx Context) (Source, bool) {
 	if !ok {
 		return nil, false
 	}
-	// Function bodies execute their own commands without the caller's arguments.
 	if ctx.Silent {
 		return src, true
 	}

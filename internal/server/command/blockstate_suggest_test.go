@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// TestBlockPropertySuggestions checks what a block argument suggests inside
-// its property list: the offset the matches replace from, and the matches.
-// vanilla: BlockStateParser.fillSuggestions
 func TestBlockPropertySuggestions(t *testing.T) {
 	setblock := Setblock.Build()
 	cases := []struct {

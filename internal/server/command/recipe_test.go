@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// TestRecipeTree pins the shape vanilla registers: give and take, each with
-// a players argument whose children are the "*" literal and a resource_key
-// argument over the recipe registry.
 func TestRecipeTree(t *testing.T) {
 	node := recipeNode()
 	if node.Required != PermLevelGamemasters || len(node.Children) != 2 ||

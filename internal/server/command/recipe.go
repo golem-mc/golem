@@ -5,7 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Recipe is the /recipe command.
 var Recipe = Command{
 	Name:   "recipe",
 	Level:  PermLevelGamemasters,
@@ -14,9 +13,6 @@ var Recipe = Command{
 	Result: runRecipe,
 }
 
-// RecipeTarget is a player whose recipe book /recipe changes. Each method
-// returns how many of the named recipes it added or removed.
-// vanilla: ServerPlayer.awardRecipes, resetRecipes
 type RecipeTarget interface {
 	GiveRecipes(names []string) int
 	TakeRecipes(names []string) int
@@ -24,9 +20,6 @@ type RecipeTarget interface {
 
 const recipeRegistry = "minecraft:recipe"
 
-// recipeNode builds /recipe (give|take) <targets> (<recipe>|*). The literal
-// sorts before the argument, as brigadier orders a node's children.
-// vanilla: RecipeCommand.register
 func recipeNode() *Node {
 	branch := func(name string) *Node {
 		return &Node{
@@ -52,9 +45,6 @@ func recipeNode() *Node {
 	}
 }
 
-// runRecipe runs /recipe give|take, returning the targets' total added or
-// removed; feedback counts the recipes asked for.
-// vanilla: RecipeCommand.giveRecipes, takeRecipes
 func runRecipe(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
 		return 0, nil

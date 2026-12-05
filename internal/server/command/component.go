@@ -13,9 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// resolveDepthLimit is how deep resolving follows components that produce
-// components; what lies deeper is copied unresolved.
-// vanilla: ResolutionContext.depthLimit, STOP_PROCESSING_AND_COPY_REMAINING
 const resolveDepthLimit = 100
 
 func parseComponentArgument(text string) parsedComponent {
@@ -53,9 +50,6 @@ func checkSNBTComponent(text string) *ParseError {
 	return nil
 }
 
-// componentText is the Text a tag stands for once the shared component
-// walker accepts it and it fits the size and nesting the client reads.
-// vanilla: ComponentSerialization.CODEC
 func componentText(tag nbt.Tag) (protocol.Text, bool) {
 	if !registry.ComponentDecodes(tag) {
 		return protocol.Text{}, false
@@ -63,8 +57,6 @@ func componentText(tag nbt.Tag) (protocol.Text, bool) {
 	return protocol.RawTextOf(tag)
 }
 
-// ComponentDecodes reports whether a tag is a text component the shared
-// walker accepts within the size and nesting the client reads.
 func ComponentDecodes(tag nbt.Tag) bool {
 	return registry.ComponentDecodes(tag)
 }
@@ -102,7 +94,6 @@ var (
 	componentCacheCount int
 )
 
-// Cached tags are shared across runs and callers must treat them as read-only.
 func cachedComponent(text string) parsedComponent {
 	key := componentCacheKey{text, registry.CurrentTagLookup()}
 	if entry, ok := componentCache.Load(key); ok {
@@ -147,11 +138,6 @@ func componentAfter(src Source, input string, skip int) (nbt.Tag, error) {
 	return entry.tag, nil
 }
 
-// resolveToText resolves selectors and nbt contents against the source, so
-// @s is the sender (the console's finds nothing) and score holder `*` is
-// scoreEntity (nil for none). The key is a translation key a content refused
-// with, empty for none.
-// vanilla: ComponentUtils.resolve, ComponentArgument.getResolvedComponent
 func resolveToText(src Source, scoreEntity Entity, tag nbt.Tag) (protocol.Text, string) {
 	var key string
 	r := resolver{view: src, scoreEntity: scoreEntity, refusal: &key}
@@ -162,17 +148,12 @@ func resolveToText(src Source, scoreEntity Entity, tag nbt.Tag) (protocol.Text, 
 	return text, key
 }
 
-// resolver resolves dynamic contents; scoreEntity is the entity score holder
-// `*` stands for and refusal collects the key a content threw.
 type resolver struct {
 	view        Source
 	scoreEntity Entity
 	refusal     *string
 }
 
-// ResolveComponent resolves dynamic contents, preserving the original component
-// if resolution fails or the result exceeds the client's limits.
-// vanilla: ComponentUtils.resolve, SignBlockEntity.resolveLine
 func ResolveComponent(src Source, tag nbt.Tag) nbt.Tag {
 	var key string
 	r := resolver{view: src, scoreEntity: src.SelfEntity(), refusal: &key}
@@ -183,9 +164,6 @@ func ResolveComponent(src Source, tag nbt.Tag) nbt.Tag {
 	return resolved
 }
 
-// scoreChildren is the text a score content shows: nothing when the holder
-// has no score in the objective.
-// vanilla: ScoreContents.resolve
 func (r resolver) scoreChildren(c nbt.Compound) []nbt.Tag {
 	score, _ := nbt.CompoundView(c["score"])
 	name := stringField(score, "name")
@@ -227,8 +205,6 @@ func (r resolver) scoreChildren(c nbt.Compound) []nbt.Tag {
 	return []nbt.Tag{number}
 }
 
-// resolve returns tag with its dynamic contents replaced; styles, clicks and
-// keybinds pass through.
 func (r resolver) resolve(tag nbt.Tag, depth int) nbt.Tag {
 	if depth > resolveDepthLimit {
 		return tag
@@ -290,9 +266,6 @@ func (r resolver) resolveCompound(c nbt.Compound, depth int) nbt.Tag {
 	} else {
 		delete(out, "extra")
 	}
-	// An object's fallback is a component; a translatable's is a string,
-	// which resolves to itself.
-	// vanilla: ObjectContents.resolve
 	if fallback, ok := c["fallback"]; ok {
 		out["fallback"] = r.resolve(fallback, depth+1)
 	}
@@ -310,7 +283,6 @@ func stringField(c nbt.Compound, name string) string {
 	return string(s)
 }
 
-// joined puts separator between the parts.
 func joined(parts []nbt.Tag, separator nbt.Tag) []nbt.Tag {
 	if len(parts) < 2 {
 		return parts
@@ -325,9 +297,6 @@ func joined(parts []nbt.Tag, separator nbt.Tag) []nbt.Tag {
 	return out
 }
 
-// selectorChildren is the display names of the entities the selector finds,
-// the separator between them gray unless the component gives one.
-// vanilla: SelectorContents.resolve
 func (r resolver) selectorChildren(c nbt.Compound, depth int) []nbt.Tag {
 	sel, _, err := parseSelectorWord(stringField(c, "selector"), 0, true)
 	if err != nil {
@@ -354,7 +323,6 @@ func (r resolver) nbtChildren(c nbt.Compound, depth int) []nbt.Tag {
 		return nil
 	}
 	var tagLists [][]nbt.Tag
-	// Copy live storage tags before releasing the storage lock.
 	add := func(data nbt.CompoundTag, live bool) {
 		tags, perr := path.get(data)
 		if perr != nil {

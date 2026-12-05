@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Swing is the /swing command.
 var Swing = Command{
 	Name:   "swing",
 	Level:  PermLevelGamemasters,
@@ -16,16 +15,10 @@ var Swing = Command{
 	Result: runSwing,
 }
 
-// swingFailedKey is the refusal for targets that are none of them living.
 const swingFailedKey = "commands.swing.failed.notliving"
 
-// swingAnimationTypes are the names of the swing animation types, indexed by
-// the id the packet carries.
-// vanilla: SwingAnimationType
 var swingAnimationTypes = []string{"none", "whack", "stab"}
 
-// swingNode builds /swing [targets [mainhand|offhand [animation [duration]]]].
-// vanilla: SwingCommand.register
 func swingNode() *Node {
 	hand := func(name string) *Node {
 		duration := &Node{
@@ -50,8 +43,6 @@ func swingNode() *Node {
 	}
 }
 
-// checkSwingAnimationArg refuses a word that names no swing animation type.
-// vanilla: SwingAnimationArgument.parse
 func checkSwingAnimationArg(word string) *ParseError {
 	if slices.Contains(swingAnimationTypes, word) {
 		return nil
@@ -59,10 +50,6 @@ func checkSwingAnimationArg(word string) *ParseError {
 	return &ParseError{Key: "argument.swing_animation.invalid", With: []string{word}, Cursor: len(word)}
 }
 
-// runSwing runs /swing [targets] [mainhand|offhand] [animation] [duration]:
-// every living target swings the hand and the count of those that did is the
-// feedback.
-// vanilla: SwingCommand.swing
 func runSwing(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	targets, err := resolveEntitiesOrSelf(src, word)
@@ -75,7 +62,6 @@ func runSwing(src Source, input string, args []string) (int32, error) {
 		anim.Type = int32(slices.Index(swingAnimationTypes, rest[1]))
 	}
 	if len(rest) > 2 {
-		// The walk has held the duration to at least one tick.
 		ticks, _ := ParseTimeArg(rest[2])
 		anim.Duration = int32(ticks)
 	}

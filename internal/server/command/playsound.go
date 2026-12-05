@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// PlaySound is the /playsound command.
 var PlaySound = Command{
 	Name:   "playsound",
 	Level:  PermLevelGamemasters,
@@ -17,22 +16,13 @@ var PlaySound = Command{
 	Result: runPlaySound,
 }
 
-// availableSoundsSuggestion is the sound argument's suggestion provider:
-// minecraft:sound_event is built into the client, so it may complete the
-// names itself, but the server answers a request for them too.
-// vanilla: SuggestionProviders.AVAILABLE_SOUNDS
 const availableSoundsSuggestion = "minecraft:available_sounds"
 
-// playSoundSource is one source literal of /playsound: the word the tree
-// offers and the SoundSource ordinal the Sound Effect packet carries.
 type playSoundSource struct {
 	name     string
 	category int32
 }
 
-// playSoundSources are the categories in SoundSource's order, the order the
-// tree adds its literals in.
-// vanilla: PlaySoundCommand.register
 var playSoundSources = []playSoundSource{
 	{"master", protocol.SoundCategoryMaster},
 	{"music", protocol.SoundCategoryMusic},
@@ -47,10 +37,6 @@ var playSoundSources = []playSoundSource{
 	{"ui", protocol.SoundCategoryUI},
 }
 
-// playsoundNode builds /playsound: sound, source literal, then optional
-// targets, position, volume, pitch and minVolume in turn; each source literal
-// has its own copy of the tail.
-// vanilla: PlaySoundCommand.register, .source
 func playsoundNode() *Node {
 	targetSubtree := func() *Node {
 		targets := runnable(entityArg("targets", &EntityArg{PlayersOnly: true}))
@@ -99,9 +85,6 @@ func playsoundNode() *Node {
 	}
 }
 
-// runPlaySound plays the named sound to the target players from the position
-// with the volume, pitch and minVolume, answering how many it was sent to.
-// vanilla: PlaySoundCommand.playSound
 func runPlaySound(src Source, input string, args []string) (int32, error) {
 	name, ok := parseIdentifier(args[0])
 	if !ok {
@@ -109,7 +92,6 @@ func runPlaySound(src Source, input string, args []string) (int32, error) {
 		return 0, nil
 	}
 
-	// The category defaults to master and the targets to the runner.
 	source := int32(protocol.SoundCategoryMaster)
 	var targets []Target
 	if self, ok := src.SelfEntity().(Target); ok {
@@ -167,9 +149,6 @@ func runPlaySound(src Source, input string, args []string) (int32, error) {
 	}
 	maxDistSqr := float64(reach * reach)
 	dim := src.DimensionName()
-	// One seed for the whole command, so a multi-variant sound takes the
-	// same variant for every target.
-	// vanilla: PlaySoundCommand.playSound
 	seed := src.Random().Int63()
 	var playedFor []Target
 	for _, target := range targets {
@@ -184,8 +163,6 @@ func runPlaySound(src Source, input string, args []string) (int32, error) {
 			if minVolume <= 0 {
 				continue
 			}
-			// Out of reach but a floor was asked for: play it from two
-			// blocks from the target, toward the true source.
 			dist := math.Sqrt(distSqr)
 			sx = pos.X + dx/dist*2
 			sy = pos.Y + dy/dist*2
@@ -210,9 +187,6 @@ func runPlaySound(src Source, input string, args []string) (int32, error) {
 	return resultOf(int32(count), feedbackToAdmins(src, "commands.playsound.success.multiple", sound, entityCount(count)))
 }
 
-// playSoundCategory maps a source literal to its SoundSource ordinal; the
-// walk has already refused a word that names none, so master is only a
-// fallback.
 func playSoundCategory(name string) int32 {
 	for _, source := range playSoundSources {
 		if source.name == name {
@@ -222,8 +196,6 @@ func playSoundCategory(name string) int32 {
 	return protocol.SoundCategoryMaster
 }
 
-// playSoundFloat reads one word as the float the walk accepted for a volume,
-// a pitch or a minimum volume.
 func playSoundFloat(word string) (float32, bool) {
 	v, err := strconv.ParseFloat(word, 32)
 	if err != nil {
@@ -232,7 +204,6 @@ func playSoundFloat(word string) (float32, bool) {
 	return float32(v), true
 }
 
-// soundArgNode is the <sound> argument shared by /playsound and /stopsound.
 func soundArgNode() *Node {
 	return &Node{
 		Type:       NodeArgument,

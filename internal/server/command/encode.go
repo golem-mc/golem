@@ -4,11 +4,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Encode builds the Commands packet payload for the given tree, the way the
-// vanilla server does during the join sequence.
 func Encode(tree *Node) []byte {
-	// Flatten the tree with a breadth-first walk, assigning indices the way
-	// the vanilla server does: root first, then children in order.
 	var nodes []*Node
 	indices := map[*Node]int{}
 	queue := []*Node{tree}
@@ -25,8 +21,6 @@ func Encode(tree *Node) []byte {
 				queue = append(queue, child)
 			}
 		}
-		// A redirect is a reference like a child, and must be declared
-		// before it is referred to, so the target joins the queue too.
 		if node.Redirect != nil {
 			if _, ok := indices[node.Redirect]; !ok {
 				queue = append(queue, node.Redirect)
@@ -59,18 +53,12 @@ func Encode(tree *Node) []byte {
 		if node.Redirect != nil {
 			b.PutVarInt(int32(indices[node.Redirect]))
 		}
-		// Only literal and argument nodes carry a name; the root does not.
 		if node.Type != NodeRoot {
 			b.PutString(node.Name)
 		}
-		// Argument nodes carry a parser ID and parser-specific properties.
 		if node.Type == NodeArgument {
 			b.PutVarInt(node.Parser)
 			if node.Parser == ParserInteger {
-				// An integer's bounds are declared once, in Int: the walk
-				// holds the number it reads to them and the wire
-				// properties are written from them here, so a node cannot
-				// carry the bounds without the walk's own check.
 				var flags byte
 				if node.Int != nil {
 					if node.Int.HasMin {
@@ -88,8 +76,6 @@ func Encode(tree *Node) []byte {
 					b.PutI32(node.Int.Max)
 				}
 			} else if node.Parser == ParserFloat && node.Float != nil {
-				// A float's bounds are declared once, in Float, the
-				// integer's arrangement with float properties.
 				var flags byte
 				if node.Float.HasMin {
 					flags |= 0x01
@@ -123,11 +109,10 @@ func Encode(tree *Node) []byte {
 				b.PutString(node.Resource.Registry)
 			}
 		}
-		// The suggestion type identifier follows, when the flag is set.
 		if node.Suggests != "" {
 			b.PutString(node.Suggests)
 		}
 	}
-	b.PutVarInt(0) // root index: the root is always first in the BFS order
+	b.PutVarInt(0)
 	return b.Bytes()
 }

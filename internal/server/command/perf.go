@@ -12,9 +12,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/metrics"
 )
 
-// PerfCommand is the /perf command: a 10-second CPU and tick-time profile
-// saved as a zip under debug/profiling.
-// vanilla: PerfCommand (dedicated servers only)
 var PerfCommand = Command{
 	Name:  "perf",
 	Level: PermLevelOwners,
@@ -22,7 +19,6 @@ var PerfCommand = Command{
 	Run:   runPerf,
 }
 
-// The translation keys /perf answers with.
 const (
 	perfStartedKey        = "commands.perf.started"
 	perfStoppedKey        = "commands.perf.stopped"
@@ -33,8 +29,6 @@ const (
 	perfTimeLayout        = "2006-01-02_15.04.05"
 )
 
-// perfNode builds the /perf tree.
-// vanilla: PerfCommand.register
 func perfNode() *Node {
 	return &Node{Type: NodeLiteral, Name: "perf", Required: PermLevelOwners, Children: []*Node{
 		{Type: NodeLiteral, Name: "start", Executable: true},
@@ -62,9 +56,6 @@ func runPerf(src Source, input string, args []string) error {
 	return nil
 }
 
-// finishPerf ends the run, tells the admins and saves the report. The
-// automatic stop has no command to answer, so it only informs.
-// vanilla: PerfCommand.stopProfilingRun
 func finishPerf(src Source, command bool) error {
 	rep, ok := src.Metrics().StopPerf(time.Now())
 	if !ok {
@@ -105,8 +96,6 @@ func finishPerf(src Source, command bool) error {
 	return nil
 }
 
-// writePerfReport writes dir/name: summary.txt with the tick times and
-// cpu.pprof with the window's CPU profile.
 func writePerfReport(dir, name string, rep metrics.PerfReport) (err error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err

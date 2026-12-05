@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// TestCheckBorderDistance pins the bounds and the Double.toString text of the
-// two out-of-range errors.
 func TestCheckBorderDistance(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

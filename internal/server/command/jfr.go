@@ -11,11 +11,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// JfrCommand is the /jfr command: a recording written under debug/.
-// Deliberate difference from vanilla: there is no JVM, so the recording is a
-// runtime execution trace (debug/server-<time>.trace, read by `go tool trace`)
-// instead of a JFR file.
-// vanilla: JfrCommand (dedicated servers only)
+// Deliberate difference from vanilla: the recording is a runtime execution trace, not a JFR file.
 var JfrCommand = Command{
 	Name:  "jfr",
 	Level: PermLevelOwners,
@@ -23,7 +19,6 @@ var JfrCommand = Command{
 	Run:   runJfr,
 }
 
-// The translation keys /jfr answers with.
 const (
 	jfrStartedKey     = "commands.jfr.started"
 	jfrStartFailedKey = "commands.jfr.start.failed"
@@ -32,19 +27,14 @@ const (
 	jfrTimeLayout     = "2006-01-02-150405"
 )
 
-// errJfrNotRunning is vanilla's message for a stop with no recording.
 var errJfrNotRunning = errors.New("Not currently profiling") //nolint:staticcheck // vanilla text
 
-// jfrRun is the trace in progress. A process has one trace, so the recording
-// is process-wide; dir says which server started it.
 var jfrRun struct {
 	sync.Mutex
 	file *os.File
 	dir  string
 }
 
-// jfrNode builds the /jfr tree.
-// vanilla: JfrCommand.register
 func jfrNode() *Node {
 	return &Node{Type: NodeLiteral, Name: "jfr", Required: PermLevelOwners, Children: []*Node{
 		{Type: NodeLiteral, Name: "start", Executable: true},
@@ -68,14 +58,12 @@ func runJfr(src Source, input string, args []string) error {
 		if err != nil {
 			return refuse(src, jfrDumpFailedKey, protocol.Text{Text: err.Error()})
 		}
-		// path is absolute, so the base must be too.
 		rel := path
 		if base, err := filepath.Abs(src.ServerDir()); err == nil {
 			if r, err := filepath.Rel(base, path); err == nil {
 				rel = r
 			}
 		}
-		// vanilla: ComponentUtils.copyOnClickText with underline
 		return src.Feedback(jfrStoppedKey, protocol.Text{
 			Text:      rel,
 			Underline: true,
@@ -86,8 +74,6 @@ func runJfr(src Source, input string, args []string) error {
 	return nil
 }
 
-// startJfr begins a trace into a new file under dir/debug.
-// vanilla: JfrProfiler.start
 func startJfr(dir string) error {
 	jfrRun.Lock()
 	defer jfrRun.Unlock()
@@ -115,8 +101,6 @@ func startJfr(dir string) error {
 	return nil
 }
 
-// stopJfr ends the trace and returns its absolute path.
-// vanilla: JfrProfiler.stop
 func stopJfr() (string, error) {
 	jfrRun.Lock()
 	defer jfrRun.Unlock()
@@ -129,9 +113,6 @@ func stopJfr() (string, error) {
 	return f.Name(), f.Close()
 }
 
-// StopJfrOnExit ends the recording the server in dir started, if any, so the
-// file is complete when the process exits.
-// vanilla: JfrProfiler.stop on shutdown
 func StopJfrOnExit(dir string) {
 	jfrRun.Lock()
 	mine := jfrRun.file != nil && jfrRun.dir == dir

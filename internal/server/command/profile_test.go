@@ -2,12 +2,6 @@ package command
 
 import "testing"
 
-// TestProfileComponentMalformedAcceptsTheCodecsShapes pins the profile value
-// check to the shapes ResolvableProfile's codec reads: a bare player name, a
-// map naming the name, the id or the property list, and the empty map. The id
-// is an int array or a list of ints, and the properties are a list of
-// property maps or one map of name to value list.
-// vanilla: ResolvableProfile.CODEC, ExtraCodecs.STORED_GAME_PROFILE
 func TestProfileComponentMalformedAcceptsTheCodecsShapes(t *testing.T) {
 	accepted := []string{
 		`"Notch"`,

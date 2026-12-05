@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// Forceload is the /forceload command.
-// vanilla: ForceLoadCommand
 var Forceload = Command{
 	Name:   "forceload",
 	Level:  PermLevelGamemasters,
@@ -18,8 +16,6 @@ var Forceload = Command{
 	Result: runForceload,
 }
 
-// The translation keys /forceload answers with; the add and remove lines
-// complete with a .single or .multiple suffix.
 const (
 	forceloadAddedKey        = "commands.forceload.added"
 	forceloadRemovedKey      = "commands.forceload.removed"
@@ -34,9 +30,6 @@ const (
 	forceloadTooBigKey       = "commands.forceload.toobig"
 )
 
-// forceloadNode builds the /forceload tree, matching the vanilla
-// report: add and remove take a column and an optional second corner,
-// remove also all, and query takes an optional column.
 func forceloadNode() *Node {
 	column := func(name string, children ...*Node) *Node {
 		return &Node{Type: NodeArgument, Name: name, Executable: true, Parser: ParserColumnPos, Children: children}
@@ -58,15 +51,10 @@ func forceloadNode() *Node {
 	}
 }
 
-// chunkText is a chunk position as a translation argument, "[x, z]".
-// vanilla: ChunkPos.toString
 func chunkText(x, z int32) protocol.Text {
 	return protocol.Text{Text: "[" + formatInt(int64(x)) + ", " + formatInt(int64(z)) + "]"}
 }
 
-// runForceload runs /forceload add|remove|query. A list answers the chunks
-// forced, a change the chunks changed, a query of one chunk 1, and a remove
-// all 0.
 func runForceload(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -100,8 +88,6 @@ func runForceload(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// listForceload answers the bare query: how many chunks are forced and which.
-// vanilla: ForceLoadCommand.listForceLoad
 func listForceload(src Source, dimension protocol.Text) (int32, error) {
 	forced := src.ForcedChunks()
 	if len(forced) == 0 {
@@ -119,9 +105,6 @@ func listForceload(src Source, dimension protocol.Text) (int32, error) {
 		protocol.Text{Text: strconv.Itoa(len(forced))}, dimension, list))
 }
 
-// changeForceload forces or releases the chunks of the area the one or two
-// column arguments span.
-// vanilla: ForceLoadCommand.changeForceLoad
 func changeForceload(src Source, words []string, dimension protocol.Text, add bool) (int32, error) {
 	fromX, fromZ, ok := resolveColumnPos(src, words[:2])
 	if !ok {

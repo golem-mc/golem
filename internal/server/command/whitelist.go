@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Whitelist is the /whitelist command.
 var Whitelist = Command{
 	Name:   "whitelist",
 	Level:  PermLevelAdmins,
@@ -15,9 +14,6 @@ var Whitelist = Command{
 	Result: runWhitelist,
 }
 
-// whitelistNode builds the /whitelist command tree: on, off, list, reload and
-// the add and remove of player profiles.
-// vanilla: WhitelistCommand
 func whitelistNode() *Node {
 	target := func(completions func(any, string) (int, []string)) *Node {
 		return &Node{
@@ -55,8 +51,6 @@ func whitelistNode() *Node {
 	}
 }
 
-// runWhitelist runs the /whitelist subcommands.
-// vanilla: WhitelistCommand
 func runWhitelist(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		src.Debug("incomplete whitelist command")
@@ -109,10 +103,6 @@ func runWhitelist(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// whitelistChange is what /whitelist add and remove share: resolve the
-// profiles and name each one that changed. A player already in the wanted
-// state is skipped, and the command fails only when that leaves nobody to
-// change. remove says which way the change goes.
 func whitelistChange(src Source, input string, args []string, remove bool) (int32, error) {
 	if len(args) < 2 {
 		src.Debug("incomplete whitelist command")

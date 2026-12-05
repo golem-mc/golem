@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TeamCommand is the /team command.
-// vanilla: TeamCommand
 var TeamCommand = Command{
 	Name:   "team",
 	Level:  PermLevelGamemasters,
@@ -91,14 +89,10 @@ func teamColorCompletions(_ any, partial string) (int, []string) {
 	return 0, Suggestions(partial, scoreboard.TeamColors()...)
 }
 
-// teamRun is one /team run, on the scoreboard run's argument reading.
 type teamRun struct {
 	*scoreboardRun
 }
 
-// runTeam answers what vanilla's TeamCommand handlers return: a count for
-// list, add, remove, empty, join and leave, 1 for prefix and suffix, and 0
-// for every other modify option.
 func runTeam(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		src.Debug("incomplete team command")
@@ -125,8 +119,6 @@ func runTeam(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// say is a sendSuccess under commands.team.; admins hear it when broadcast
-// is set.
 func (r *teamRun) say(broadcast bool, key string, with ...protocol.Text) error {
 	if broadcast {
 		return feedbackToAdmins(r.src, teamKey+key, with...)
@@ -134,8 +126,6 @@ func (r *teamRun) say(broadcast bool, key string, with ...protocol.Text) error {
 	return r.src.Feedback(teamKey+key, with...)
 }
 
-// team looks the team named by the word at args index i up.
-// vanilla: TeamArgument.getTeam
 func (r *teamRun) team(i int) (scoreboard.Team, error) {
 	name := r.arg(i)
 	t, ok := r.board.Team(name)
@@ -145,10 +135,6 @@ func (r *teamRun) team(i int) (scoreboard.Team, error) {
 	return t, nil
 }
 
-// teamName is a team's name as feedback shows it: the display name in square
-// brackets, in the team's colour. Vanilla also puts the team's name on it as
-// an insertion and a hover, which protocol.Text cannot carry.
-// vanilla: PlayerTeam.getFormattedDisplayName
 func teamName(t scoreboard.Team) protocol.Text {
 	text := protocol.Text{Translate: squareBracketsKey, With: []protocol.Text{displayText(t.DisplayName)}}
 	if t.Color != scoreboard.NoColor {
@@ -157,7 +143,6 @@ func teamName(t scoreboard.Team) protocol.Text {
 	return text
 }
 
-// named is the team's name as feedback shows it after a change.
 func (r *teamRun) named(name string) protocol.Text {
 	t, _ := r.board.Team(name)
 	return teamName(t)
@@ -189,7 +174,6 @@ func (r *teamRun) list() (int32, error) {
 	return resultOf(int32(len(teams)), r.say(false, "list.teams.success", entityCount(len(teams)), formatList(names)))
 }
 
-// add answers the number of teams on the board after the new one.
 func (r *teamRun) add() (int32, error) {
 	name := r.arg(1)
 	if name == "" {
@@ -210,7 +194,6 @@ func (r *teamRun) add() (int32, error) {
 	return resultOf(int32(len(r.board.Teams())), r.say(true, "add.success", r.named(name)))
 }
 
-// remove answers the number of teams left on the board.
 func (r *teamRun) remove() (int32, error) {
 	t, err := r.team(1)
 	if err != nil {
@@ -232,9 +215,6 @@ func (r *teamRun) empty() (int32, error) {
 	return resultOf(int32(n), r.say(true, "empty.success", entityCount(n), teamName(t)))
 }
 
-// join answers the number of members joined: vanilla tracks each one as
-// added, since Scoreboard.addPlayerToTeam takes a member off its old team
-// first.
 func (r *teamRun) join() (int32, error) {
 	t, err := r.team(1)
 	if err != nil {
@@ -258,7 +238,6 @@ func (r *teamRun) join() (int32, error) {
 	return resultOf(int32(len(hs)), r.say(true, "join.success."+kind, who, teamName(t)))
 }
 
-// leave answers the number of members that were on a team.
 func (r *teamRun) leave() (int32, error) {
 	hs, _, err := r.holders(1, true)
 	if err != nil {
@@ -272,9 +251,6 @@ func (r *teamRun) leave() (int32, error) {
 		func(who protocol.Text, _ int) []protocol.Text { return []protocol.Text{who} })
 }
 
-// modify runs team modify, refusing a change that changes nothing. It
-// answers 1 for prefix and suffix and 0 for every other option.
-// vanilla: TeamCommand.setPrefix, setSuffix, setColor and the other setters
 func (r *teamRun) modify() (int32, error) {
 	t, err := r.team(1)
 	if err != nil {
@@ -286,7 +262,6 @@ func (r *teamRun) modify() (int32, error) {
 	return 0, r.modifyOption(t)
 }
 
-// setAffix sets a team's prefix or suffix.
 func (r *teamRun) setAffix(t scoreboard.Team, option string) (int32, error) {
 	tag, text, err := r.component(3)
 	if err != nil {
@@ -302,7 +277,6 @@ func (r *teamRun) setAffix(t scoreboard.Team, option string) (int32, error) {
 	return resultOf(1, r.say(false, "option."+option+".success", text))
 }
 
-// modifyOption runs every team modify option but prefix and suffix.
 func (r *teamRun) modifyOption(t scoreboard.Team) error {
 	option, value := r.arg(2), r.arg(3)
 	switch option {
@@ -362,8 +336,6 @@ func (r *teamRun) setColor(t scoreboard.Team, value string) error {
 	return r.say(true, "option.color.success", r.named(t.Name), protocol.Text{Text: value})
 }
 
-// setToggle sets a team's boolean option, refusing when it already has the
-// value; key is the option's name in the feedback keys.
 func (r *teamRun) setToggle(t scoreboard.Team, value, key string, current bool, set func(*scoreboard.Team, bool)) error {
 	if value != "true" && value != "false" {
 		r.src.Debug("incomplete team modify", "option", key)

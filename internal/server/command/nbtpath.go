@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The minecraft:nbt_path argument's grammar; walking and writing through a
-// path is in nbtpath_ops.go.
-// vanilla: NbtPathArgument
-
-// The translation keys the path's own refusals answer with.
 const (
 	pathNodeInvalidKey  = "arguments.nbtpath.node.invalid"
 	pathNothingFoundKey = "arguments.nbtpath.nothing_found"
@@ -20,21 +15,12 @@ const (
 	dataInvalidIndexKey = "commands.data.modify.invalid_index"
 )
 
-// nbtPath is one parsed path: the text it was typed as — which the
-// not-found refusal spells its failing element with — the elements it
-// steps a tag through, and where each of them ended.
-// vanilla: NbtPathArgument$NbtPath
 type nbtPath struct {
 	original string
 	nodes    []nbtPathNode
-	// ends is each element's end offset in original, which is how far
-	// the not-found refusal spells the path with.
-	ends []int
+	ends     []int
 }
 
-// parsedPaths keeps the last successful parses by text: a function parses the
-// same path once per execute context. A parsed path is read-only (an edit
-// clones the nodes and copies a pattern before creating from it).
 var parsedPaths struct {
 	sync.Mutex
 	byText map[string]nbtPath
@@ -42,7 +28,6 @@ var parsedPaths struct {
 
 const parsedPathsMax = 256
 
-// parseNBTPath is parseNBTPathUncached behind the cache of successes.
 func parseNBTPath(text string) (nbtPath, *ParseError) {
 	parsedPaths.Lock()
 	path, ok := parsedPaths.byText[text]
@@ -63,7 +48,6 @@ func parseNBTPath(text string) (nbtPath, *ParseError) {
 	return path, nil
 }
 
-// parseNBTPathUncached binds the shared grammar's typed nodes to path operations.
 func parseNBTPathUncached(text string) (nbtPath, *ParseError) {
 	parsed, err := commandsyntax.ParseNBTPath(text)
 	path := nbtPath{original: parsed.Original, ends: parsed.Ends}
@@ -88,22 +72,15 @@ func parseNBTPathUncached(text string) (nbtPath, *ParseError) {
 	return path, syntaxError(err)
 }
 
-// pathError is one path operation's refusal: the translation key the
-// vanilla path throws with, with the values its %s takes as the compact
-// SNBT the vanilla exception's own arguments render as.
 type pathError struct {
 	key  string
 	with []string
 }
 
-// pathRefusal builds one refusal naming the values its message takes.
 func pathRefusal(key string, with ...string) *pathError {
 	return &pathError{key: key, with: with}
 }
 
-// collectionElements reads the elements of the lists and the typed
-// arrays, which the game counts among its collections; a tag that holds
-// no elements answers none.
 func collectionElements(tag nbt.Tag) ([]nbt.Tag, bool) {
 	switch v := tag.(type) {
 	case nbt.List:
@@ -130,9 +107,6 @@ func collectionElements(tag nbt.Tag) ([]nbt.Tag, bool) {
 	return nil, false
 }
 
-// arrayElements reads a typed array as the element tags the game's
-// CollectionTag.get hands over, with the array's element type. ok is
-// false for a tag that is no typed array.
 func arrayElements(tag nbt.Tag) (elements []nbt.Tag, kind nbt.Type, ok bool) {
 	switch v := tag.(type) {
 	case nbt.ByteArray:
@@ -157,9 +131,6 @@ func arrayElements(tag nbt.Tag) (elements []nbt.Tag, kind nbt.Type, ok bool) {
 	return nil, nbt.TypeEnd, false
 }
 
-// arrayNarrow narrows a tag to one element of the array kind given, the
-// reading the game's arrays do when an element is set or added; ok is
-// false for a tag that is no number.
 func arrayNarrow(kind nbt.Type, tag nbt.Tag) (nbt.Tag, bool) {
 	switch kind {
 	case nbt.TypeByte:
@@ -178,8 +149,6 @@ func arrayNarrow(kind nbt.Type, tag nbt.Tag) (nbt.Tag, bool) {
 	return nil, false
 }
 
-// arrayOfKind builds the typed array of the kind given from element tags.
-// ok is false for a tag that is no number.
 func arrayOfKind(kind nbt.Type, elements []nbt.Tag) (nbt.Tag, bool) {
 	switch kind {
 	case nbt.TypeByte:
@@ -216,23 +185,14 @@ func arrayOfKind(kind nbt.Type, elements []nbt.Tag) (nbt.Tag, bool) {
 	return nil, false
 }
 
-// tagsMatchPattern reports whether a tag carries a compound matcher's
-// entries (other entries allowed), a pattern list element needing a match
-// anywhere in the tag's list.
-// vanilla: NbtUtils.compareNbt
 func tagsMatchPattern(pattern, tag nbt.Tag) bool {
 	return nbt.Matches(pattern, tag)
 }
 
-// pathArg is the tree's path argument, checked while the walk reads it.
 func pathArg(name string) *Node {
 	return &Node{Type: NodeArgument, Name: name, Parser: ParserNbtPath, Check: checkNbtPathArg}
 }
 
-// checkNbtPathArg reads a path word while the walk is reading it: a text
-// the vanilla grammar refuses stops the command where its reader stood,
-// as a typed parse failure.
-// vanilla: NbtPathArgument.parse
 func checkNbtPathArg(word string) *ParseError {
 	if _, err := parseNBTPath(word); err != nil {
 		return err
@@ -240,13 +200,10 @@ func checkNbtPathArg(word string) *ParseError {
 	return nil
 }
 
-// pathSpanOf counts how many words a path argument spans: a quoted key or
-// a matcher's compound may carry the spaces the tokenizer splits on.
 func pathSpanOf(words []string) int {
 	return pathSpan(words, plainText)
 }
 
-// pathSpan is pathSpanOf over words of either shape, read in place.
 func pathSpan[W any](words []W, textOf func(W) string) int {
 	depth, quote := 0, byte(0)
 	for count, word := range words {

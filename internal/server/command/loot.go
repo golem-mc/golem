@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Loot is the /loot command.
 var Loot = Command{
 	Name:   "loot",
 	Level:  PermLevelGamemasters,
@@ -20,8 +19,6 @@ var Loot = Command{
 	Result: runLoot,
 }
 
-// The translation keys /loot answers with.
-// vanilla: LootCommand
 const (
 	lootSingleKey        = "commands.drop.success.single"
 	lootMultipleKey      = "commands.drop.success.multiple"
@@ -31,7 +28,7 @@ const (
 	lootNoHeldItemsKey   = "commands.drop.no_held_items"
 	lootTableNotFoundKey = "argument.resource_or_id.no_such_element"
 	lootTableRegistry    = "minecraft:loot_table"
-	lootItemPickupDelay  = 10 // vanilla: ItemEntity.setDefaultPickUpDelay
+	lootItemPickupDelay  = 10
 	lootSourceLoot       = "loot"
 	lootSourceKill       = "kill"
 	lootSourceFish       = "fish"
@@ -40,25 +37,14 @@ const (
 	lootToolOffhand      = "offhand"
 )
 
-// LootSubject is an Entity that can say what a loot table asks about it: its
-// age, burning, sheep colour and the like. An entity without it is rolled by
-// its type alone.
 type LootSubject interface {
 	LootEntity() rules.LootEntity
 }
 
-// DeathLootOwner is an Entity whose death may roll another table than its
-// kind's: a mob's DeathLootTable.
 type DeathLootOwner interface {
-	// DeathLootTable is the table its death rolls instead of the kind's, ""
-	// for none.
 	DeathLootTable() string
 }
 
-// lootNode builds the /loot command tree, matching the vanilla report:
-// every target - replace entity or block with a slot and an optional count,
-// insert, give, spawn - ends in the same source tail.
-// vanilla: LootCommand.register
 func lootNode() *Node {
 	players := entityArg("players", &EntityArg{PlayersOnly: true}, lootTail(true)...)
 	entities := entityArg("entities", &EntityArg{}, lootSlotNode())
@@ -88,8 +74,6 @@ func lootNode() *Node {
 	}
 }
 
-// lootSlotNode is the slot a replace names and the count of slots it may
-// fill, either of which ends the command on a source tail.
 func lootSlotNode() *Node {
 	count := &Node{
 		Type:     NodeArgument,
@@ -103,9 +87,6 @@ func lootSlotNode() *Node {
 	return node
 }
 
-// lootTail is the sources a target ends on: a fishing roll, a loot table's
-// own roll, the death loot of one entity and the drops of a mined block.
-// vanilla: LootCommand.register
 func lootTail(executable bool) []*Node {
 	tableArg := func(children ...*Node) *Node {
 		return &Node{
@@ -158,25 +139,16 @@ func lootTail(executable bool) []*Node {
 	}
 }
 
-// checkLootTableArgument holds a loot table argument to a table the server
-// rolls, or an inline one it can read.
-// vanilla: ResourceOrIdArgument.parse
 func checkLootTableArgument(text string) *ParseError {
 	_, err := parseLootTable(text)
 	return err
 }
 
-// lootDrop is one source's roll and what the feedback says about it: the
-// table's name where the source rolled one by its own, empty for a loot
-// source.
 type lootDrop struct {
 	stacks []protocol.ItemStack
 	table  string
 }
 
-// runLoot runs /loot <target> <source>, answering the count of stacks the
-// target took.
-// vanilla: LootCommand
 func runLoot(src Source, input string, args []string) (int32, error) {
 	if len(args) < 1 {
 		src.Debug("incomplete loot command")
@@ -276,8 +248,6 @@ func runLoot(src Source, input string, args []string) (int32, error) {
 	return place(drop)
 }
 
-// lootSlots is the count a replace names, or the stacks rolled where it
-// names none.
 type lootSlots struct {
 	n     int
 	given bool
@@ -290,7 +260,6 @@ func (c lootSlots) of(drop lootDrop) int {
 	return len(drop.stacks)
 }
 
-// isLootSource says whether the word opens a source.
 func isLootSource(word string) bool {
 	switch word {
 	case lootSourceLoot, lootSourceKill, lootSourceFish, lootSourceMine:
@@ -299,7 +268,6 @@ func isLootSource(word string) bool {
 	return false
 }
 
-// lootCount reads the optional count a replace carries before its source.
 func lootCount(src Source, words []string) (lootSlots, []string, bool) {
 	if len(words) > 0 && !isLootSource(words[0]) {
 		n, err := strconv.Atoi(words[0])
@@ -312,10 +280,6 @@ func lootCount(src Source, words []string) (lootSlots, []string, bool) {
 	return lootSlots{}, words, true
 }
 
-// lootRollSource rolls the named source; false for words the walk should
-// have refused, or a refusing source, whose error is returned.
-// vanilla: LootCommand.dropChestLoot, LootCommand.dropKillLoot,
-// LootCommand.dropBlockLoot, LootCommand.dropFishingLoot
 func lootRollSource(src Source, input string, words []string) (lootDrop, bool, error) {
 	if len(words) < 1 {
 		src.Debug("incomplete loot source")
@@ -328,15 +292,12 @@ func lootRollSource(src Source, input string, words []string) (lootDrop, bool, e
 			src.Debug("malformed loot source", "words", words)
 			return lootDrop{}, false, nil
 		}
-		// vanilla: LootCommand.dropChestLoot - the runner is THIS_ENTITY.
 		var ctx rules.LootContext
 		if self := src.SelfEntity(); self != nil {
 			ctx.This = lootEntityOf(self)
 		}
 		pos := src.Position()
 		x, y, z := rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
-		// A table's location checks read the world around the runner's
-		// place; the fishing tables read the runner's own biome.
 		ctx.BiomeAt = func(dx, dy, dz int32) string { return src.BiomeAt(x+dx, y+dy, z+dz) }
 		ctx.Level = lootLevel(src, pos)
 		return lootDrop{stacks: rollLootTable(src, ref, &ctx)}, true, nil
@@ -368,8 +329,6 @@ func lootRollSource(src Source, input string, words []string) (lootDrop, bool, e
 	return lootDrop{}, false, nil
 }
 
-// lootTableWords reads the loot table argument that follows a source word,
-// and how many words it spans.
 func lootTableWords(src Source, input string, words []string) (lootTableRef, int, bool) {
 	if len(words) < 2 {
 		src.Debug("loot source without a table", "words", words)
@@ -384,8 +343,6 @@ func lootTableWords(src Source, input string, words []string) (lootTableRef, int
 	return ref, span, true
 }
 
-// rollLootTable rolls a registered or inline table against the context.
-// vanilla: LootTable.getRandomItems
 func rollLootTable(src Source, ref lootTableRef, ctx *rules.LootContext) []protocol.ItemStack {
 	if ref.inline != nil {
 		return rules.RollLootTable(ref.name, *ref.inline, ctx, src.Random())
@@ -393,9 +350,6 @@ func rollLootTable(src Source, ref lootTableRef, ctx *rules.LootContext) []proto
 	return rules.RollLoot(ref.name, ctx, src.Random())
 }
 
-// lootToolWords reads the optional tool behind a position: nothing is the
-// empty hand, a held-item literal the runner's hand, anything else an item.
-// vanilla: LootCommand.getSourceHandItem
 func lootToolWords(src Source, input string, words []string) (protocol.ItemStack, bool, error) {
 	if len(words) == 0 {
 		return protocol.ItemStack{}, true, nil
@@ -434,9 +388,6 @@ func lootToolWords(src Source, input string, words []string) (protocol.ItemStack
 	return stack, true, nil
 }
 
-// lootPosition reads a position the loot reads blocks at, refused where its
-// chunk is not loaded or it lies outside the world.
-// vanilla: BlockPosArgument.getLoadedBlockPos
 func lootPosition(src Source, words []string) (x, y, z int32, ok bool, err error) {
 	if len(words) < 3 {
 		src.Debug("incomplete loot position", "words", words)
@@ -453,10 +404,6 @@ func lootPosition(src Source, words []string) (x, y, z int32, ok bool, err error
 	return x, y, z, true, nil
 }
 
-// lootFish rolls a table as a cast would: against the tool in the rod's
-// place, the runner as the entity fishing, the origin in the middle of the
-// position's block.
-// vanilla: LootCommand.dropFishingLoot
 func lootFish(src Source, input string, ref lootTableRef, words []string) (lootDrop, bool, error) {
 	x, y, z, ok, err := lootPosition(src, words)
 	if !ok || err != nil {
@@ -474,10 +421,6 @@ func lootFish(src Source, input string, ref lootTableRef, words []string) (lootD
 	return lootDrop{stacks: rollLootTable(src, ref, &ctx)}, true, nil
 }
 
-// lootMine rolls the block at a position as a break with the tool would,
-// naming the block's table in the feedback. An ore's experience is not
-// spawned.
-// vanilla: LootCommand.dropBlockLoot
 func lootMine(src Source, input string, words []string) (lootDrop, bool, error) {
 	x, y, z, ok, err := lootPosition(src, words)
 	if !ok || err != nil {
@@ -504,7 +447,6 @@ func lootMine(src Source, input string, words []string) (lootDrop, bool, error) 
 	return lootDrop{stacks: rules.RollLoot(table, &ctx, src.Random()), table: table}, true, nil
 }
 
-// registryBlockName is the translation key of the block a state belongs to.
 func registryBlockName(state uint16) (string, bool) {
 	name, _, ok := registry.BlockStateName(state)
 	if !ok {
@@ -514,11 +456,8 @@ func registryBlockName(state uint16) (string, bool) {
 	return "block." + namespace + "." + path, true
 }
 
-// LootEntityOf is lootEntityOf for a caller that holds a command entity.
 func LootEntityOf(e Entity) rules.LootEntity { return lootEntityOf(e) }
 
-// lootEntityOf is what a loot table asks about the entity: its own facts
-// where it can say them, its type alone otherwise.
 func lootEntityOf(e Entity) rules.LootEntity {
 	out := rules.LootEntity{Type: e.EntityType()}
 	if subject, ok := e.(LootSubject); ok {
@@ -538,21 +477,14 @@ func lootEntityOf(e Entity) rules.LootEntity {
 	return out
 }
 
-// LootFactsSubject is an Entity that reports the live facts an entity
-// predicate tests besides the ones LootSubject carries.
 type LootFactsSubject interface {
 	LootFacts() rules.LootFacts
 }
 
-// LookingAtSubject is an Entity that can say which entity its view ray hits.
 type LookingAtSubject interface {
 	LookedAtEntity() (Entity, bool)
 }
 
-// FillLootEntity adds what an entity predicate reads from the command
-// side: its tags, equipment, team, live facts and related bodies, the last
-// built only when the predicate asks.
-// vanilla: EntityPredicate.matches
 func FillLootEntity(out *rules.LootEntity, e Entity) {
 	out.Tags = e.Tags()
 	for _, s := range [...]struct {
@@ -579,7 +511,6 @@ func FillLootEntity(out *rules.LootEntity, e Entity) {
 		out.Team = body.Team()
 	}
 	pos := e.Position()
-	// vanilla: Entity.getOnPos / getBlockPosBelowThatAffectsMyMovement (a 1.0E-5 and a 0.500001 step down)
 	below := func(d float64) [3]int32 {
 		return [3]int32{rules.BlockOf(pos.X), rules.BlockOf(pos.Y - d), rules.BlockOf(pos.Z)}
 	}
@@ -634,12 +565,6 @@ func FillLootEntity(out *rules.LootEntity, e Entity) {
 	}
 }
 
-// lootKill rolls the target's death loot as a kill by magic with the
-// runner as attacker: a player runner counts as killed_by_player, and its
-// held weapon is what looting reads. Every entity type has a table name, and
-// one with no table file rolls nothing, so the kill source never refuses;
-// a DeathLootTable override's seed is not read.
-// vanilla: LootCommand.dropKillLoot, Entity.getLootTable, Mob.getLootTable
 func lootKill(src Source, target Entity) lootDrop {
 	name := ""
 	if owner, ok := target.(DeathLootOwner); ok {
@@ -662,10 +587,6 @@ func lootKill(src Source, target Entity) lootDrop {
 	return lootDrop{stacks: rules.RollLoot(name, &ctx, src.Random()), table: name}
 }
 
-// lootFeedback is the success line of a drop, shown to the runner only: the
-// stack's own display name for one stack, the count for several, with the
-// table's name where the source rolled its own.
-// vanilla: LootCommand.callback
 func lootFeedback(src Source, used []protocol.ItemStack, table string) error {
 	if len(used) == 1 {
 		stack := used[0]
@@ -681,9 +602,6 @@ func lootFeedback(src Source, used []protocol.ItemStack, table string) error {
 	return src.Feedback(lootMultipleKey, entityCount(len(used)))
 }
 
-// lootGive adds each stack to each player's inventory; a stack counts when
-// any of it went in, and what did not fit is lost.
-// vanilla: LootCommand.playerGive
 func lootGive(src Source, word string, drop lootDrop) (int32, error) {
 	targets, err := resolvePlayers(src, word)
 	if err != nil {
@@ -700,9 +618,6 @@ func lootGive(src Source, word string, drop lootDrop) (int32, error) {
 	return int32(len(used)), lootFeedback(src, used, drop.table)
 }
 
-// lootSpawn drops each stack as an item entity at the point, thrown up and
-// aside by a little of the world's dice.
-// vanilla: LootCommand.dropInWorld, ItemEntity.<init>
 func lootSpawn(src Source, x, y, z float64, drop lootDrop) (int32, error) {
 	for _, stack := range drop.stacks {
 		rng := src.Random()
@@ -714,10 +629,6 @@ func lootSpawn(src Source, x, y, z float64, drop lootDrop) (int32, error) {
 	return int32(len(drop.stacks)), lootFeedback(src, drop.stacks, drop.table)
 }
 
-// lootContainer is the container at a position the loot target names,
-// refused where the chunk is not loaded, the position is out of the world,
-// or no container stands there.
-// vanilla: LootCommand.getContainer
 func lootContainer(src Source, x, y, z int32) (int, error) {
 	if key := loadedBlockPosRefusal(src, x, y, z); key != "" {
 		return 0, refuse(src, key)
@@ -730,10 +641,6 @@ func lootContainer(src Source, x, y, z int32) (int, error) {
 	return size, nil
 }
 
-// lootInsert lays each stack into the container's slots in order, onto a
-// stack of its kind or into an empty slot, skipping the slots that refuse
-// it. A stack counts when any of it went in.
-// vanilla: LootCommand.blockDistribute, LootCommand.distributeToContainer
 func lootInsert(src Source, x, y, z int32, drop lootDrop) (int32, error) {
 	size, err := lootContainer(src, x, y, z)
 	if err != nil {
@@ -769,10 +676,6 @@ func lootInsert(src Source, x, y, z int32, drop lootDrop) (int32, error) {
 	return int32(len(used)), lootFeedback(src, used, drop.table)
 }
 
-// lootReplaceBlock sets count slots of the container from the slot on: the
-// stacks in order, then empty slots. Every slot set counts, the empties
-// too; a slot that refuses its stack is skipped.
-// vanilla: LootCommand.blockReplace
 func lootReplaceBlock(src Source, x, y, z int32, start, count int, drop lootDrop) (int32, error) {
 	size, err := lootContainer(src, x, y, z)
 	if err != nil {
@@ -800,10 +703,6 @@ func lootReplaceBlock(src Source, x, y, z int32, start, count int, drop lootDrop
 	return int32(len(used)), lootFeedback(src, used, drop.table)
 }
 
-// lootReplaceEntities sets count slots of every target from the slot on, the
-// stacks in order then empty slots; a slot the target keeps none of is
-// skipped.
-// vanilla: LootCommand.entityReplace, LootCommand.setSlots
 func lootReplaceEntities(src Source, word string, start, count int, drop lootDrop) (int32, error) {
 	targets, err := resolveEntities(src, word)
 	if err != nil {
@@ -824,7 +723,6 @@ func lootReplaceEntities(src Source, word string, start, count int, drop lootDro
 	return int32(len(used)), lootFeedback(src, used, drop.table)
 }
 
-// blockCenter is Vec3.atCenterOf, a block's middle.
 func blockCenter(x, y, z int32) player.Position {
 	return player.Position{X: float64(x) + 0.5, Y: float64(y) + 0.5, Z: float64(z) + 0.5}
 }

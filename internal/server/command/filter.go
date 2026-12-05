@@ -1,20 +1,15 @@
 package command
 
-// FilterRoots copies the graph, retaining only usable root children.
-// Redirect targets remain available to aliases even when their root name is hidden.
 func FilterRoots(root *Node, usable func(*Node) bool) *Node {
 	return copyGraph(root, nil, usable, nil)
 }
 
-// Extend copies a tree with additional roots, filtering nodes and remapping redirects.
 func Extend(root *Node, extra []*Node, usable func(*Node) bool) *Node {
 	return copyGraph(root, extra, usable, usable)
 }
 
 func copyGraph(root *Node, extra []*Node, roots, descendants func(*Node) bool) *Node {
 	converted := make(map[*Node]*Node)
-	// An overriding root displaces the vanilla root of its name, which
-	// stays reachable under minecraft:<name>, with its aliases following it.
 	replaced := make(map[*Node]*Node)
 	for _, e := range extra {
 		if v := FindLiteralChild(root, e.Name); e.Override && v != nil {
@@ -49,7 +44,6 @@ func copyGraph(root *Node, extra []*Node, roots, descendants func(*Node) bool) *
 			return true
 		}
 		target := lookup(n.RedirectName)
-		// Explicit redirects gate destinations; ordinary aliases share their root's gate.
 		return target != nil && descendants(target) && present(target)
 	}
 
