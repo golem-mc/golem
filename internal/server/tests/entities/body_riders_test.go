@@ -103,6 +103,16 @@ func TestNonlivingBodyRiders(t *testing.T) {
 		})
 	}
 
+	t.Run("falling block lands", func(t *testing.T) {
+		feedback(t, `summon pig 6.5 64 6.5 {NoAI:1b,Passengers:[{id:"minecraft:falling_block",BlockState:{Name:"minecraft:sand"}}]}`, "commands.summon.success")
+		servertest.RunTicks(t, srv, 1)
+		feedback(t, "execute unless entity @e[type=falling_block]", "commands.execute.conditional.pass")
+		feedback(t, "execute if block 6 64 6 sand", "commands.execute.conditional.pass")
+		feedback(t, "summon pig 8.5 69 8.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:\"minecraft:falling_block\",BlockState:{Name:\"minecraft:sand\"}}]}", "commands.summon.success")
+		servertest.RunTicks(t, srv, 21)
+		feedback(t, "execute if entity @e[type=falling_block]", "commands.execute.conditional.pass_count")
+	})
+
 	t.Run("fuse", func(t *testing.T) {
 		feedback(t, `setblock 12 68 4 minecraft:glass`, "commands.setblock.success")
 		feedback(t, `summon tnt 2.5 68 3.5 {fuse:4s,Tags:["rider"]}`, "commands.summon.success")
