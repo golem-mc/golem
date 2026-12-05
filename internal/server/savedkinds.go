@@ -253,7 +253,7 @@ var wakeOrder []int
 
 var minecartSlot int
 
-var boatSaved, minecartSaved, thrownSaved savedKind
+var boatSaved, minecartSaved savedKind
 
 var savedByType = map[string]savedKind{}
 
@@ -359,7 +359,7 @@ func init() {
 		stands, crystals, mannequins, fixtures, thrown, clouds, fireworks, eyes, fangs} {
 		wakeOrder = append(wakeOrder, k.slot())
 	}
-	boatSaved, minecartSaved, thrownSaved = boats, minecarts, thrown
+	boatSaved, minecartSaved = boats, minecarts
 	minecartSlot = minecarts.slot()
 	for _, name := range registry.EntityTypes {
 		for _, k := range savedKinds {

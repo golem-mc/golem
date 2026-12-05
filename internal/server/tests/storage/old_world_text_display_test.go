@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -41,6 +42,10 @@ func TestAnEntityFromAnOldWorldLoadsUpgraded(t *testing.T) {
 			func(got string) bool {
 				return strings.Contains(got, "minecraft:anvil") && strings.Contains(got, "east")
 			}},
+		{"unqualified armor stand", world.CurrentDataVersion, nbt.Compound{
+			"id": nbt.String("armor_stand"), "Pos": pos, "UUID": nbt.IntArray{1, 2, 3, 6},
+		}, "data get entity @e[type=armor_stand,limit=1] UUID", "got %.200s, want the saved UUID",
+			func(got string) bool { return strings.Contains(got, "00000001-0000-0002-0000-000300000006") }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
