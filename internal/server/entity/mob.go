@@ -3017,6 +3017,7 @@ func (m *Mob) HurtByFallFrom(amount float64, damageType registry.DamageType, fro
 		m.hitKnockback(from, fromX-m.X, fromZ-m.Z, amount)
 		return false
 	}
+
 	hurt := m.plainHurt(amount, damageType, false)
 	if !hurt.BodyHurt {
 		return false
@@ -3049,6 +3050,7 @@ func (m *Mob) HurtVia(amount float64, damageType registry.DamageType, cause Hurt
 		defer func() { m.dragonSittingDamage(before) }()
 		defer dragonHurtResult(m.dragonAccepts(amount), &hurt)
 	}
+
 	m.noteWardenHurt(cause.ID, false)
 	if m.Dead {
 		return HurtResult{}
@@ -3511,9 +3513,6 @@ func (m *Mob) HurtByMobWith(amount float64, damageType registry.DamageType, sour
 	if soft {
 		return hurt
 	}
-	if push == nil {
-		fromX, fromZ = source.X, source.Z
-	}
 	m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
 	return hurt
 }
@@ -3527,18 +3526,13 @@ func (m *Mob) HurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 		defer func() { m.dragonSittingDamage(before) }()
 		defer dragonHurtResult(m.dragonAccepts(amount), &hurt)
 	}
+
 	m.noteWardenHurt(shooter.ID, false)
 	m.enderman.dodged = false
 	if m.Dead || amount <= 0 {
 		return HurtResult{}
 	}
-	if m.ShulkerClosed() || m.witherDeflects() {
-		return HurtResult{}
-	}
-	if from != nil && m.witherSpares(from.Type) {
-		return HurtResult{}
-	}
-	if m.dodgesProjectile(damageType, shooter.Creative) {
+	if m.ShulkerClosed() || m.witherDeflects() || from != nil && m.witherSpares(from.Type) || m.dodgesProjectile(damageType, shooter.Creative) {
 		return HurtResult{}
 	}
 	if m.sulfurBlocked(damageType) {
@@ -3592,7 +3586,10 @@ func (m *Mob) arrowPunch(flightVX, flightVZ, punch float64) {
 }
 
 func (m *Mob) HurtByWindCharge(amount, flightVX, flightVZ float64, thrower HurtSource, from *HitSource) HurtResult {
-	if m.DragonSitting() || m.witherDeflects() {
+	if m.DragonSitting() {
+		return HurtResult{}
+	}
+	if m.witherDeflects() {
 		return HurtResult{}
 	}
 	return m.HurtVia(amount, rules.DamageTypeWindCharge, thrower, uuid.Nil, -flightVX, -flightVZ, from)
