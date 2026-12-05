@@ -30,11 +30,12 @@ func BenchmarkFunctionLines(b *testing.B) {
 		"execute_as_setblock_toggle":   "execute as @e[type=marker,tag=t] at @s run setblock ~ ~3 ~ stone\nexecute as @e[type=marker,tag=t] at @s run setblock ~ ~3 ~ air",
 		"execute_as_if_items":          "execute as @e[type=armor_stand,tag=t] if items entity @s armor.head minecraft:diamond_helmet run scoreboard players add @s x 1",
 		"execute_if_items_block":       "execute if items block 0 -50 0 container.* minecraft:diamond run scoreboard players add #c x 1",
+		"tellraw_players":              `tellraw @a {"text":"hi"}`,
 		"summon_kill":                  "summon marker ~ ~ ~ {Tags:[\"z\"]}\nkill @e[type=marker,tag=z]",
 	}
-	for _, name := range []string{"score", "execute_if_score", "execute_as_tp", "execute_as_score", "execute_as_tellraw_score", "execute_as_positioned_local", "execute_as_particle", "execute_as_store_data", "execute_as_store_marker_data", "execute_as_store_rotation", "execute_as_merge_display", "execute_if_block_tag", "execute_as_if_items", "execute_if_items_block", "execute_as_setblock_toggle", "summon_kill", "macro_call"} {
+	for _, name := range []string{"score", "execute_if_score", "execute_as_tp", "execute_as_score", "execute_as_tellraw_score", "execute_as_positioned_local", "execute_as_particle", "execute_as_store_data", "execute_as_store_marker_data", "execute_as_store_rotation", "execute_as_merge_display", "execute_if_block_tag", "execute_as_if_items", "execute_if_items_block", "execute_as_setblock_toggle", "summon_kill", "macro_call", "tellraw_players"} {
 		b.Run(name, func(b *testing.B) {
-			s, _ := newTrackerBenchServer(b)
+			s, w := newTrackerBenchServer(b)
 			s.mu.Lock()
 			clear(s.clients)
 			s.mu.Unlock()
@@ -92,6 +93,9 @@ func BenchmarkFunctionLines(b *testing.B) {
 				for range 20 {
 					s.RunRconLine(`summon item_display ~ ~ ~ {Tags:["t"],item:{id:"minecraft:diamond",count:1}}`)
 				}
+			}
+			if name == "tellraw_players" {
+				addBlockBenchPlayers(b, s, w, 20, -2, 2)
 			}
 			b.ReportAllocs()
 			b.ResetTimer()
