@@ -213,7 +213,7 @@ func (e mobOps) SetTarget(t plugin.LivingEntity) {
 		id = b.EntityID()
 	}
 	if srv := e.e.host.srv; srv.targetListened() {
-		ev := &plugin.EntityTargetEvent{Entity: pendingMob{id: m.uuid}, Target: t, Reason: plugin.TargetPlugin}
+		ev := &plugin.EntityTargetEvent{Entity: pluginMobHandle(m.uuid), Target: t, Reason: plugin.TargetPlugin}
 		if t == nil {
 			ev.Reason = plugin.TargetForgot
 		}

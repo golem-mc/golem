@@ -32,7 +32,7 @@ func (s *Server) askHangingBreak(id uuid.UUID, by hangingRemover) bool {
 	if s.plugins == nil || !s.plugins.Has(pluginruntime.HangingBreak) {
 		return true
 	}
-	e := &plugin.HangingBreakEvent{Entity: pendingHanging{id: id}, Remover: by.entity, Cause: by.cause}
+	e := &plugin.HangingBreakEvent{Entity: pluginHangingHandle(id), Remover: by.entity, Cause: by.cause}
 	s.firePluginEvent(e)
 	return !e.Cancelled()
 }
