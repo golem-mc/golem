@@ -94,6 +94,7 @@ var itemTracker = trackedKind[*itemEntity, struct{}]{
 	world:          func(it *itemEntity) *world.World { return it.w },
 	id:             func(it *itemEntity) int32 { return it.item.ID },
 	dead:           func(it *itemEntity) bool { return it.item.Dead },
+	crossed:        func(_ *Server, it *itemEntity, _ player.Position) { it.item.VX, it.item.VY, it.item.VZ = 0, 0, 0 },
 	box:            func(it *itemEntity) [6]float64 { return corners(it.item.BlastBox()) },
 	pose: func(it *itemEntity) bodyPose {
 		return bodyPose{x: it.item.X, y: it.item.Y - entity.ItemHalfSize, z: it.item.Z, onGround: it.item.OnGround}

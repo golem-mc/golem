@@ -437,32 +437,22 @@ func (decoder ResourceDecoder) advCriterion(id, name string, value obj) registry
 
 func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (c registry.AdvancementCriterion, ok bool) {
 	var blowKey string
-	var entity bool
+	keys := []string{"player"}
 	switch trigger {
 	case "minecraft:player_hurt_entity":
-		blowKey, entity = "damage", true
+		blowKey, keys = "damage", append(keys, "entity")
 	case "minecraft:entity_hurt_player":
 		blowKey = "damage"
 	case "minecraft:player_killed_entity", "minecraft:entity_killed_player":
-		blowKey, entity = "killing_blow", true
+		blowKey = "killing_blow"
+		keys = append(keys, "entity")
 	default:
 		return c, false
 	}
-	if !keysWithin(conditions, "player", "entity", blowKey) || !entity && conditions["entity"] != nil {
+	rest := maps.Clone(conditions)
+	delete(rest, blowKey)
+	if c = decoder.advLootContexts(name, trigger, rest, keys); c.Unmodelled {
 		return c, false
-	}
-	c = registry.AdvancementCriterion{Name: name, Trigger: trigger}
-	if v, has := conditions["player"]; has {
-		if c.Player, ok = decoder.advLootConditions(v); !ok {
-			return c, false
-		}
-	}
-	if v, has := conditions["entity"]; has {
-		conds, ok := decoder.advLootConditions(v)
-		if !ok {
-			return c, false
-		}
-		c.Contexts = map[string][]registry.LootCondition{"entity": conds}
 	}
 	if _, has := conditions[blowKey]; !has && blowKey == "killing_blow" {
 		return c, true
@@ -602,14 +592,19 @@ func advLootKeys(trigger string) []string {
 		return []string{"player", "zombie", "villager"}
 	case "minecraft:killed_by_arrow", "minecraft:channeled_lightning":
 		return []string{"player", "victims"}
-	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava", "minecraft:using_item":
+	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava", "minecraft:using_item",
+		"minecraft:nether_travel", "minecraft:fall_from_height", "minecraft:levitation":
 		return []string{"player"}
 	case "minecraft:effects_changed":
 		return []string{"player", "source"}
 	case "minecraft:fall_after_explosion":
 		return []string{"player", "cause"}
 	case "minecraft:lightning_strike":
-		return []string{"player", "bystander"}
+		return []string{"player", "lightning", "bystander"}
+	case "minecraft:villager_trade":
+		return []string{"player"}
+	case "minecraft:target_hit":
+		return []string{"player", "projectile"}
 	}
 	return nil
 }
@@ -618,10 +613,8 @@ func (decoder ResourceDecoder) advTrigger(name, trigger string, conditions obj) 
 	c := registry.AdvancementCriterion{Name: name, Trigger: trigger}
 	only := func(keys ...string) { advOnly(&c, conditions, keys...) }
 	switch trigger {
-	case "minecraft:consume_item", "minecraft:shot_crossbow":
-		only("item")
-		decoder.advSetTestedItem(&c, conditions, "item")
-	case "minecraft:filled_bucket", "minecraft:fishing_rod_hooked":
+	case "minecraft:consume_item", "minecraft:shot_crossbow", "minecraft:filled_bucket", "minecraft:fishing_rod_hooked",
+		"minecraft:used_totem", "minecraft:using_item":
 		only("item")
 		decoder.advSetTestedItem(&c, conditions, "item")
 	case "minecraft:inventory_changed":
@@ -745,10 +738,7 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		c.Unmodelled = player
 		decoder.advLocations(list(conditions["location"], "location"), c)
 	case "minecraft:villager_trade":
-		only("player")
-		if _, ok := conditions["player"]; ok {
-			advVillagerPlayer(c, conditions)
-		}
+		only()
 	case "minecraft:construct_beacon":
 		only("level")
 		if v, ok := conditions["level"]; ok {
@@ -788,11 +778,11 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		advDistanceTrigger(c, conditions)
 	case "minecraft:fall_after_explosion":
 		advFallAfterExplosion(c, conditions)
-	case "minecraft:used_totem":
-		only("item")
-		decoder.advSetTestedItem(c, conditions, "item")
 	case "minecraft:target_hit":
-		advTargetHit(c, conditions)
+		only("signal_strength")
+		if v, ok := conditions["signal_strength"]; ok {
+			c.Signal = advDoubleRange("signal strength", v)
+		}
 	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava":
 		decoder.advRiding(c, conditions)
 	case "minecraft:enter_block":
@@ -806,7 +796,7 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		c.Unmodelled = c.Unmodelled || !ok
 		c.Where = []registry.AdvancementCondition{cond}
 	case "minecraft:lightning_strike":
-		advLightningStrike(c, conditions)
+		only()
 	case "minecraft:player_generates_container_loot":
 		only("loot_table", "loot_tables")
 		c.LootTable = advRequiredName(c, conditions, "loot_table", "loot_tables")
@@ -826,9 +816,6 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		if ingredients, ok := conditions["ingredients"]; ok {
 			decoder.advSetTestedItems(c, obj{"items": ingredients})
 		}
-	case "minecraft:using_item":
-		only("item")
-		decoder.advSetTestedItem(c, conditions, "item")
 	case "minecraft:bee_nest_destroyed":
 		advBeeNest(c, conditions)
 	}
@@ -893,21 +880,6 @@ func (decoder ResourceDecoder) advLocationTrigger(c *registry.AdvancementCriteri
 	}
 }
 
-func advVillagerPlayer(c *registry.AdvancementCriterion, conditions obj) {
-	player := list(conditions["player"], "player")
-	var predicate obj
-	if len(player) == 1 {
-		predicate = asObjOr(asObjOr(player[0])["predicate"])
-	}
-	position := asObjOr(asObjOr(predicate["minecraft:location"])["position"])
-	y := asObjOr(position["y"])
-	if lo, ok := num(y["min"]); keysAre(predicate, "minecraft:location") && keysAre(position, "y") && keysAre(y, "min") && ok {
-		c.MinY, c.HasMinY = lo, true
-	} else {
-		c.Unmodelled = true
-	}
-}
-
 func advDoubleRange(what string, v any) registry.AdvancementRange {
 	if n, ok := num(v); ok {
 		return registry.AdvancementRange{Min: n, Max: n, HasMin: true, HasMax: true}
@@ -931,22 +903,11 @@ func advPositionY(location obj) (registry.AdvancementRange, bool) {
 }
 
 func advDistanceTrigger(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "distance", "start_position", "player")
+	advOnly(c, conditions, "distance", "start_position")
 	advDistance(c, asObjOr(conditions["distance"]))
 	if start, ok := conditions["start_position"]; ok && c.Trigger != "minecraft:levitation" {
 		y, ok := advPositionY(asObjOr(start))
 		c.StartY, c.Unmodelled = y, c.Unmodelled || !ok
-	}
-	if v, ok := conditions["player"]; ok {
-		players := list(v, "player")
-		var cond obj
-		if len(players) == 1 {
-			cond = asObjOr(players[0])
-		}
-		predicate := asObjOr(cond["predicate"])
-		y, ok := advPositionY(asObjOr(predicate["minecraft:location"]))
-		ok = ok && advThisProperties(cond) && keysAre(predicate, "minecraft:location")
-		c.PlayerY, c.Unmodelled = y, c.Unmodelled || !ok
 	}
 }
 
@@ -1031,50 +992,6 @@ func advSilkLikeEnchantment(item obj) (string, bool) {
 		return "", false
 	}
 	return registry.Qualify(id), true
-}
-
-func advLightningStrike(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "lightning")
-	if v, has := conditions["lightning"]; has {
-		l, _ := v.([]any)
-		var first obj
-		if len(l) == 1 {
-			first = asObjOr(l[0])
-		}
-		predicate := asObjOr(first["predicate"])
-		specific := asObjOr(predicate["minecraft:type_specific/lightning"])
-		if !advThisProperties(first) || !keysWithin(predicate, "minecraft:distance", "minecraft:type_specific/lightning") ||
-			!keysWithin(specific, "blocks_set_on_fire") {
-			c.Unmodelled = true
-		} else {
-			advDistance(c, asObjOr(predicate["minecraft:distance"]))
-			if fires, has := specific["blocks_set_on_fire"]; has {
-				c.Fires = advDoubleRange("blocks set on fire", fires)
-			}
-		}
-	}
-}
-
-func advTargetHit(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "signal_strength", "projectile")
-	if v, ok := conditions["signal_strength"]; ok {
-		c.Signal = advDoubleRange("signal strength", v)
-	}
-	v, ok := conditions["projectile"]
-	if !ok {
-		return
-	}
-	l, _ := v.([]any)
-	var first obj
-	if len(l) == 1 {
-		first = asObjOr(l[0])
-	}
-	predicate := asObjOr(first["predicate"])
-	if !advThisProperties(first) || !keysAre(predicate, "minecraft:distance") {
-		c.Unmodelled = true
-		return
-	}
-	advDistance(c, asObjOr(predicate["minecraft:distance"]))
 }
 
 func advBrewedPotion(c *registry.AdvancementCriterion, v any) {

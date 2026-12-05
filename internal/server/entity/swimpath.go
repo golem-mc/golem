@@ -12,7 +12,6 @@ const (
 	swimHeuristicWeight = 1.5
 	swimVerticalReach   = 0.5
 	swimVisitedPerRange = 16
-	swimDenseMaxRange   = 16
 )
 
 type swimNode struct {
@@ -27,103 +26,25 @@ type swimNode struct {
 	valid    bool
 }
 
-type swimEntry struct {
-	node  *swimNode
-	f     float64
-	order int
-}
-
-type swimOpen []swimEntry
-
-func (h swimOpen) less(i, j int) bool {
-	return h[i].f < h[j].f || h[i].f == h[j].f && h[i].order < h[j].order
-}
-
-func (h *swimOpen) push(e swimEntry) {
-	*h = append(*h, e)
-	s := *h
-	i := len(s) - 1
-	for i > 0 {
-		parent := (i - 1) / 2
-		if !s.less(i, parent) {
-			break
-		}
-		s[i], s[parent] = s[parent], s[i]
-		i = parent
-	}
-}
-
-func (h *swimOpen) pop() swimEntry {
-	s := *h
-	top, n := s[0], len(s)-1
-	s[0] = s[n]
-	s[n] = swimEntry{}
-	s = s[:n]
-	for i := 0; ; {
-		child := 2*i + 1
-		if child >= n {
-			break
-		}
-		if child+1 < n && s.less(child+1, child) {
-			child++
-		}
-		if !s.less(child, i) {
-			break
-		}
-		s[i], s[child] = s[child], s[i]
-		i = child
-	}
-	*h = s
-	return top
-}
-
 type swimScratch struct {
-	cells  []swimNode
-	nodes  map[Waypoint]*swimNode
-	origin Waypoint
-	side   int32
-	epoch  uint32
-	open   swimOpen
+	nodeGrid[swimNode]
+	nodes map[Waypoint]*swimNode
+	open  frontier
 }
 
 var swimScratchPool = sync.Pool{New: func() any { return new(swimScratch) }}
 
-func (s *swimScratch) prepare(start Waypoint, maxRange int32) {
-	s.side = 0
-	s.open = s.open[:0]
-	if maxRange < 0 || maxRange > swimDenseMaxRange {
-		if s.nodes == nil {
-			s.nodes = make(map[Waypoint]*swimNode)
-		}
-		return
-	}
-	s.side = 2*maxRange + 1
-	s.origin = Waypoint{start.X - maxRange, start.Y - maxRange, start.Z - maxRange}
-	n := int(s.side * s.side * s.side)
-	if len(s.cells) < n {
-		s.cells = make([]swimNode, n)
-	}
-	s.epoch++
-	if s.epoch == 0 {
-		clear(s.cells)
-		s.epoch = 1
-	}
-}
-
 func (s *swimScratch) nodeAt(c Waypoint) *swimNode {
 	if s.side != 0 {
-		x, y, z := uint32(c.X-s.origin.X), uint32(c.Y-s.origin.Y), uint32(c.Z-s.origin.Z)
-		side := uint32(s.side)
-		if max(x, y, z) < side {
-			n := &s.cells[(x*side+y)*side+z]
+		if n := s.inside(c); n != nil {
 			if n.epoch != s.epoch {
 				*n = swimNode{cell: c, epoch: s.epoch}
 			}
 			return n
 		}
-		if s.nodes == nil {
-			s.nodes = make(map[Waypoint]*swimNode)
-		}
+	}
+	if s.nodes == nil {
+		s.nodes = make(map[Waypoint]*swimNode)
 	}
 	n, ok := s.nodes[c]
 	if !ok {
@@ -148,41 +69,24 @@ func (s *swimScratch) accepted(w World, ew, eh int32, c Waypoint, breach bool) *
 	return n
 }
 
-func (s *swimScratch) reset() {
-	clear(s.nodes)
-	clear(s.open)
-	s.open = s.open[:0]
-}
-
-func (s *swimScratch) fits() bool {
-	return len(s.nodes) <= scratchKeep
-}
-
-func (s *swimScratch) release() {
-	keep := s.fits()
-	s.reset()
-	if keep {
-		swimScratchPool.Put(s)
-	}
-}
-
 func (p *MobPathScratch) findSwimPath(w World, ew, eh int32, start, target Waypoint, reach int32, maxLength float64, maxVisited int, breach bool) []Waypoint {
+	var s *swimScratch
 	if p == nil {
-		s := swimScratchPool.Get().(*swimScratch)
-		path := findSwimPathBreaching(s, w, ew, eh, start, target, reach, maxLength, maxVisited, breach)
-		s.release()
-		return path
+		s = swimScratchPool.Get().(*swimScratch)
+	} else if s = p.swim; s == nil {
+		s = new(swimScratch)
+		p.swim = s
 	}
-	if p.swim == nil {
-		p.swim = new(swimScratch)
-	}
-	s := p.swim
 	path := findSwimPathBreaching(s, w, ew, eh, start, target, reach, maxLength, maxVisited, breach)
-	if !s.fits() {
+	keep := len(s.nodes) <= scratchKeep
+	clear(s.nodes)
+	s.open = s.open[:0]
+	switch {
+	case p == nil && keep:
+		swimScratchPool.Put(s)
+	case p != nil && !keep:
 		p.swim = &swimScratch{cells: s.cells, epoch: s.epoch}
-		return path
 	}
-	s.reset()
 	return path
 }
 
@@ -230,7 +134,7 @@ func findSwimPathBreaching(s *swimScratch, w World, ew, eh int32, start, target 
 	maxRange := int32(-1)
 	if maxLength <= 0 {
 		maxRange = 0
-	} else if maxLength <= swimDenseMaxRange {
+	} else if maxLength <= nodeGridMaxRange {
 		maxRange = int32(math.Ceil(maxLength))
 	}
 	s.prepare(start, maxRange)
@@ -238,9 +142,9 @@ func findSwimPathBreaching(s *swimScratch, w World, ew, eh int32, start, target 
 	from := s.nodeAt(start)
 	best, bestH := from, distanceTo(start, target)
 	from.inOpen = true
-	s.open.push(swimEntry{node: from, f: bestH})
+	s.open.push(openCell{cell: start, price: bestH})
 	for count := 1; len(s.open) > 0 && count < maxVisited; count++ {
-		cur := s.open.pop().node
+		cur := s.nodeAt(s.open.pop().cell)
 		if cur.closed {
 			continue
 		}
@@ -293,7 +197,7 @@ func findSwimPathBreaching(s *swimScratch, w World, ew, eh int32, start, target 
 			}
 			counter++
 			node.inOpen = true
-			s.open.push(swimEntry{node: node, f: g + h*swimHeuristicWeight, order: counter})
+			s.open.push(openCell{cell: node.cell, price: g + h*swimHeuristicWeight, order: counter})
 		}
 	}
 	depth := 0

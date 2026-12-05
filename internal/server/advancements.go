@@ -417,7 +417,7 @@ func (c *client) shotCrossbowAdvancements(item protocol.ItemStack) {
 
 func (c *client) villagerTradeAdvancements() {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.VillagerTrade(c.player.Position().Y, time.Now())
+		progress.VillagerTrade(time.Now())
 	}
 }
 
@@ -839,7 +839,7 @@ func (s *Server) lazyMobLoot(w *world.World, id int32) func() rules.LootEntity {
 
 func (c *client) targetHitAdvancements(signal int32, hit [3]float64) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.TargetHit(signal, point(c.player.Position()), hit, time.Now())
+		progress.TargetHit(signal, hit, time.Now())
 	}
 }
 

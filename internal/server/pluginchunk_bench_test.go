@@ -159,7 +159,7 @@ func BenchmarkPluginBindLiving(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = bindPluginLiving(pluginLivingHandle(ent.uuid), pw.host)
+		_ = bindHandle(pluginLivingHandle(ent.uuid), pw.host)
 	}
 }
 

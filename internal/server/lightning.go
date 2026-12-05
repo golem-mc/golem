@@ -299,7 +299,7 @@ func (s *Server) boltAdvancements(it *boltEffect) {
 			continue
 		}
 		if progress := c.advancements.Load(); progress != nil {
-			progress.LightningStrike(point(pos), [3]float64{b.x, b.y, b.z}, it.fires, bystanders, now)
+			progress.LightningStrike([3]float64{b.x, b.y, b.z}, it.fires, bystanders, now)
 		}
 	}
 }
@@ -555,7 +555,7 @@ func (s *Server) chargeCreepers(w *world.World, creepers []*mobEntity) {
 	}
 	refused := make([]bool, len(creepers))
 	for i, ent := range creepers {
-		e := &plugin.CreeperPowerEvent{Creeper: pendingMob{id: ent.uuid}}
+		e := &plugin.CreeperPowerEvent{Creeper: pluginMobHandle(ent.uuid)}
 		s.plugins.Fire(e)
 		refused[i] = e.Cancelled()
 	}

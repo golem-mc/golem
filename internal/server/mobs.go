@@ -1315,7 +1315,7 @@ func (s *Server) landingBlow(strike mobStrike, clients []*client) {
 		if secs := entity.BlowIgniteSeconds(effective, strike.igniteRoll); strike.ignites && secs > 0 {
 			var by plugin.Entity
 			if ent := s.mobEntityOf(strike.mob); ent != nil {
-				by = pendingMob{id: ent.uuid}
+				by = pluginMobHandle(ent.uuid)
 			}
 			victim.igniteForTicksBy(secs*20, by)
 		}
@@ -1433,7 +1433,7 @@ func (s *Server) landingMobBlow(strike mobStrike) {
 		if secs := entity.BlowIgniteSeconds(effective, strike.mob.Rand.Float32()); strike.mob.IgnitesBlow() && secs > 0 {
 			var by plugin.Entity
 			if attacker := h.book[strike.mob]; attacker != nil {
-				by = pendingMob{id: attacker.uuid}
+				by = pluginMobHandle(attacker.uuid)
 			}
 			victim.IgniteForTicksBy(int(secs)*20, entity.CombustSource{By: by})
 		}
