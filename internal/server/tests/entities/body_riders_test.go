@@ -327,6 +327,7 @@ func TestVehiclesRideOtherEntities(t *testing.T) {
 	servertest.RunTicks(t, srv, 21)
 	pass(t, "execute as @e[type=oak_boat,tag=boat] on vehicle if entity @s[tag=seat3]")
 	pass(t, "execute as @e[type=minecart,tag=cart] on vehicle if entity @s[tag=seat4]")
+	pass(t, "execute as @e[tag=seat3] at @s positioned ~ ~0.86875 ~ if entity @e[tag=boat,distance=..0.001]")
 	pass(t, "execute as @e[type=minecart,tag=cart] on passengers if entity @s[type=zombie]")
 
 	pass(t, "summon minecart 8.5 68 3.5 {Tags:[\"mounted\"]}")

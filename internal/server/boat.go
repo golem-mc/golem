@@ -335,7 +335,7 @@ func (s *Server) tickBoats() {
 			alive = append(alive, it)
 			continue
 		}
-		if !runs && it.driver() == nil {
+		if (!runs || it.riding()) && it.driver() == nil {
 			settleFrozenBoat(it, watchers[it.w], near[it.w], tick, &fx.out)
 			alive = append(alive, it)
 			continue
