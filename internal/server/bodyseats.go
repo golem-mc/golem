@@ -27,6 +27,10 @@ func (b *bodySeat) seatPairing(packets []outbound) []outbound {
 	if packet := b.passengers.Load(); packet != nil {
 		packets = append(packets, *packet)
 	}
+	return b.mountPairing(packets)
+}
+
+func (b *bodySeat) mountPairing(packets []outbound) []outbound {
 	if m := b.mount.Load(); m != nil {
 		if packet := m.packet.Load(); packet != nil {
 			return append(packets, *packet)
@@ -192,6 +196,20 @@ func (s *Server) newBodyMount(r bodyRider, vehicle uuid.UUID, id int32) *bodyMou
 		return mountBody(s, &endCrystalTracker, b, vehicle, id, func(b *endCrystalEntity, x, y, z float64) {
 			b.crystal.SetPos(x, y, z)
 		}, endCrystalTag, nil)
+	case *boatEntity:
+		return mountBody(s, &boatTracker, b, vehicle, id, func(b *boatEntity, x, y, z float64) {
+			b.boat.SetPos(x, y, z)
+		}, boatTag, func(b *boatEntity, y float64) float64 {
+			b.boat.VX, b.boat.VY, b.boat.VZ = 0, 0, 0
+			return y
+		})
+	case *minecartEntity:
+		return mountBody(s, &minecartTracker, b, vehicle, id, func(b *minecartEntity, x, y, z float64) {
+			b.cart.SetPos(x, y, z)
+		}, minecartTag, func(b *minecartEntity, y float64) float64 {
+			b.cart.VX, b.cart.VY, b.cart.VZ = 0, 0, 0
+			return y
+		})
 	case *cloudEntity:
 		return mountBody(s, &cloudTracker, b, vehicle, id, func(b *cloudEntity, x, y, z float64) {
 			b.cloud.SetPos(x, y, z)
