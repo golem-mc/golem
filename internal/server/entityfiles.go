@@ -112,7 +112,7 @@ func summonLoaded[B comparable](s *Server, w *world.World, x, z float64, compoun
 
 func (s *Server) readd(d departure) { d.kind.readd(s, d.body) }
 
-const savedKindCount = 19
+const savedKindCount = 20
 
 type wakeResult struct {
 	mobs   []*mobEntity

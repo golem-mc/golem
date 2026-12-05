@@ -33,6 +33,7 @@ type boatEntity struct {
 	order uint64
 
 	bodyTrack[boatShown]
+	bodySeat
 
 	firstX, firstY, firstZ float64
 
@@ -143,6 +144,7 @@ var boatTracker = trackedKind[*boatEntity, boatShown]{
 	portalDimensions: func(*boatEntity) (float64, float64) { return 2 * entity.BoatHalfWidth, entity.BoatHeight },
 	portalCentered:   true,
 	pairing:          boatPairing,
+	seat:             (*boatEntity).riderSeat,
 	own:              boatShownOf,
 }
 
@@ -333,7 +335,7 @@ func (s *Server) tickBoats() {
 			alive = append(alive, it)
 			continue
 		}
-		if !runs && it.driver() == nil {
+		if (!runs || it.riding()) && it.driver() == nil {
 			settleFrozenBoat(it, watchers[it.w], near[it.w], tick, &fx.out)
 			alive = append(alive, it)
 			continue
@@ -1178,7 +1180,7 @@ func boatPairing(it *boatEntity) []outbound {
 	if len(it.passengers) > 0 {
 		packets = append(packets, boatPassengersPacket(it))
 	}
-	return bundle(packets)
+	return bundle(it.mountPairing(packets))
 }
 
 func boatJoinPairing(it *boatEntity) []outbound {
@@ -1186,7 +1188,7 @@ func boatJoinPairing(it *boatEntity) []outbound {
 	if len(it.passengers) > 0 {
 		packets = append(packets, boatPassengersPacket(it))
 	}
-	return packets
+	return it.mountPairing(packets)
 }
 
 func boatPairingPackets(it *boatEntity) []outbound {

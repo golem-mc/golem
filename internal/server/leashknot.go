@@ -36,6 +36,7 @@ func knotSliverOf(k *knotEntity) entitySliver {
 }
 
 type knotEntity struct {
+	bodySeat
 	entityCounters
 	entity.Filing
 	id      int32
@@ -79,6 +80,7 @@ var knotTracker = trackedKind[*knotEntity, struct{}]{
 	},
 	tellPose: func(k *knotEntity) bodyPose { return bodyPose{x: knotX(k), y: knotY(k), z: knotZ(k)} },
 	pairing:  knotPairing,
+	seat:     (*knotEntity).riderSeat,
 }
 
 func knotHolderSnapshot(k *knotEntity) entity.LeashHolder {
@@ -192,7 +194,7 @@ func knotPairing(k *knotEntity) []outbound {
 	b.PutAngle(0)        // yaw
 	b.PutAngle(0)        // head yaw
 	b.PutVarInt(0)
-	return spawnAndMetadata(b.Bytes(), knotMetadataPayload(k))
+	return k.seatPairing(spawnAndMetadata(b.Bytes(), knotMetadataPayload(k)))
 }
 
 func knotMetadataPayload(k *knotEntity) []byte {
