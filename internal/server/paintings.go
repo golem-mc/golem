@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -188,19 +187,9 @@ func (s *Server) hangPaintingWhere(w *world.World, x, y, z, dir int32, stack pro
 func (s *Server) summonPainting(w *world.World, x, y, z float64, tag nbt.Compound) (*paintingEntity, error) {
 	compound := summonTag(tag, paintingEntityID, x, y, z)
 	compound["block_pos"] = nbt.IntArray{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	w.Acquire(pos)
-	p := paintingOfTag(s, w, compound)
-	w.Release(pos)
-	if p == nil {
-		return nil, errNotSimulated
-	}
-	if s.summonDuplicate(p.uuid) {
-		return nil, command.ErrDuplicateUUID
+	p, err := summonLoaded(s, w, x, z, compound, paintingOfTag, func(p *paintingEntity) uuid.UUID { return p.uuid })
+	if err != nil {
+		return nil, err
 	}
 	s.registerPainting(p)
 	return p, nil

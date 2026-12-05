@@ -394,7 +394,7 @@ func (c *client) effectsChangedAdvancements(source string) {
 	if progress == nil {
 		return
 	}
-	progress.EffectsChanged(entity.LootEffects(c.player.Effects()), source, nil, time.Now())
+	progress.EffectsChanged(entity.LootEffects(c.player.Effects()), source, time.Now())
 }
 
 func (c *client) summonedEntityAdvancements(ent func() rules.LootEntity) {
@@ -759,54 +759,11 @@ func (ent *mobEntity) playersAboard() []*client {
 	return append([]*client{ent.rider}, ent.extra...)
 }
 
-// Take the boat, cart and mob locks separately.
-func (c *client) advancementRider() advancement.Rider {
-	s := c.srv
-	who := advancement.Rider{Dimension: s.dimensionOfWorld(c.theWorld()).name}
-	if it := c.vehicle.Load(); it != nil {
-		s.boatsMu.Lock()
-		who.Vehicle = it.entityType()
-		for _, p := range it.passengers {
-			if p.c != nil {
-				who.Passengers = append(who.Passengers, "minecraft:player")
-			} else {
-				who.Passengers = append(who.Passengers, p.ent.mob.Type.Name())
-			}
-		}
-		s.boatsMu.Unlock()
-	} else if it := c.minecart.Load(); it != nil {
-		s.minecartsMu.Lock()
-		who.Vehicle = it.kind.Name()
-		for range it.passengers {
-			who.Passengers = append(who.Passengers, "minecraft:player")
-		}
-		s.minecartsMu.Unlock()
-	} else if ent := c.mount.Load(); ent != nil {
-		s.mobsMu.Lock()
-		who.Vehicle = ent.mob.Type.Name()
-		for range ent.playersAboard() {
-			who.Passengers = append(who.Passengers, "minecraft:player")
-		}
-		for _, m := range ent.mob.Passengers {
-			who.Passengers = append(who.Passengers, m.Type.Name())
-		}
-		s.mobsMu.Unlock()
-	} else if ent := c.cushion.Load(); ent != nil {
-		s.fixturesMu.Lock()
-		who.Vehicle = ent.kind
-		for range ent.riders {
-			who.Passengers = append(who.Passengers, "minecraft:player")
-		}
-		s.fixturesMu.Unlock()
-	}
-	return who
-}
-
 // Call with no locks held.
 func startedRidingAdvancements(riders []*client) {
 	for _, c := range riders {
 		if progress := c.advancements.Load(); progress != nil {
-			progress.StartedRiding(c.advancementRider(), time.Now())
+			progress.StartedRiding(time.Now())
 		}
 	}
 }
@@ -889,7 +846,7 @@ func (c *client) targetHitAdvancements(signal int32, hit [3]float64) {
 // Call with no locks held.
 func (c *client) woreItemAdvancements(item protocol.ItemStack, durability, delta int32) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.ItemDurabilityChanged(item, durability, delta, c.advancementRider(), time.Now())
+		progress.ItemDurabilityChanged(item, durability, delta, time.Now())
 	}
 }
 
@@ -902,7 +859,7 @@ func (c *client) lavaRideAdvancements(progress *advancement.Progress, v player.V
 	}
 	switch {
 	case inLava && v.LavaRideStart != nil:
-		progress.RodeInLava(c.advancementRider(), *v.LavaRideStart, point(pos), time.Now())
+		progress.RodeInLava(*v.LavaRideStart, point(pos), time.Now())
 	case inLava:
 		start := point(pos)
 		c.player.UpdateVitals(func(v *player.Vitals) { v.LavaRideStart = &start })
@@ -945,17 +902,8 @@ func (s *Server) crafterRecipeAdvancements(w *world.World, x, y, z int32, craft 
 
 func (c *client) usingItemAdvancements(item protocol.ItemStack) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.UsingItem(item, c.lookedAtType, time.Now())
+		progress.UsingItem(item, time.Now())
 	}
-}
-
-func (c *client) lookedAtType() string {
-	c.srv.mobsMu.Lock()
-	defer c.srv.mobsMu.Unlock()
-	if m := c.lookedAtMobLocked(); m != nil {
-		return m.Type.Name()
-	}
-	return ""
 }
 
 const lookingAtRange = 100

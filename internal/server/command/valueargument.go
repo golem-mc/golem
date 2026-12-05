@@ -92,9 +92,12 @@ func ResolveArgument(src Source, a ArgumentValue) (any, error) {
 		}
 		return state, nil
 	case ParserItemStack:
-		stack, ok := parseItemStack(a.Text)
+		stack, ok := parseItemStackComponents(a.Text)
 		if !ok {
 			return nil, &ParseError{Key: "command.failed", NoContext: true}
+		}
+		if !registry.StackComponentsValid(stack) {
+			return nil, &ParseError{Key: "arguments.item.malformed", With: []string{"Item cannot be both damageable and stackable"}, NoContext: true}
 		}
 		stack.Count = 1
 		return stack, nil

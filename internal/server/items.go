@@ -2,7 +2,6 @@ package server
 
 import (
 	"github.com/golem-mc/golem/plugin"
-	"log/slog"
 	"slices"
 	"strconv"
 	"sync"
@@ -57,6 +56,13 @@ type itemEntity struct {
 }
 
 var itemTracker = trackedKind[*itemEntity, struct{}]{
+	portal: func(it *itemEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet: func(s *Server, it *itemEntity, to player.Position) {
+		was := itemSectionOf(it)
+		it.item.SetPos(to.X, to.Y+entity.ItemHalfSize, to.Z)
+		s.reorderIfSectionChanged(it, itemSectionOf(it) != was)
+	},
+	portalLift:       entity.ItemHalfSize,
 	trackWorldChunks: true,
 
 	admitsType:       func(typ string) bool { return typ == itemEntityID },
@@ -82,6 +88,8 @@ var itemTracker = trackedKind[*itemEntity, struct{}]{
 	pairing: itemPairing,
 	seat:    (*itemEntity).riderSeat,
 }
+
+func init() { itemTracker.reappend = (*Server).appendItemLocked }
 
 func canPickUp(c *client) bool {
 	vitals := c.player.Vitals()
@@ -303,11 +311,7 @@ func (s *Server) tickItems() {
 		merges []itemMetadataUpdate
 	)
 
-	type itemPortalTravel struct {
-		it   *itemEntity
-		kind rules.PortalKind
-	}
-	var travels []itemPortalTravel
+	var travels []portalTravel[*itemEntity]
 	var gates []gatewayTouch
 	asks := s.newItemAsks()
 
@@ -331,20 +335,10 @@ func (s *Server) tickItems() {
 			portalAlive = append(portalAlive, it)
 			continue
 		}
-		state, kind, due := gate.stepPortal(it.w, it.item.X, it.item.Y, it.item.Z, &it.portal, portalCooldownTicks)
-		s.notePortalTouch(nil, it.uuid, it.w, it.item.X, it.item.Y, it.item.Z, state)
-		if !due {
-			if state == rules.EndGatewayState {
-				gatewayTouchAt(&gates, it.w, it.item.X, it.item.Y, it.item.Z, gatewayTouch{
-					mu: &s.itemsMu, portal: &it.portal, cooldown: portalCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveItem(it, to) },
-				})
-			}
-			portalAlive = append(portalAlive, it)
+		if itemTracker.portalStep(s, gate, it, portalCooldownTicks, &gates, &travels) {
 			continue
 		}
-		itemTracker.unfile(it)
-		travels = append(travels, itemPortalTravel{it: it, kind: kind})
+		portalAlive = append(portalAlive, it)
 	}
 	s.setItemsLocked(portalAlive)
 
@@ -573,7 +567,9 @@ func (s *Server) tickItems() {
 
 	s.touchGateways(gates)
 	for _, tr := range travels {
-		s.finishItemTravel(tr.it, tr.kind)
+		itemTracker.crossPortalStanding(s, tr.it, tr.kind, func(to *dimension, spot world.SpawnPos) *itemEntity {
+			return s.itemTwinAt(tr.it, to, standingAt(spot))
+		}, s.registerItem)
 	}
 
 	s.giveItemPickups(candidates, pickups, clients)
@@ -1370,26 +1366,6 @@ func (s *Server) itemTwinAt(it *itemEntity, to *dimension, pos player.Position) 
 	}
 	twin.item.SetPos(pos.X, pos.Y+entity.ItemHalfSize, pos.Z)
 	return twin
-}
-
-func (s *Server) finishItemTravel(it *itemEntity, kind rules.PortalKind) {
-	pos := player.Position{X: it.item.X, Y: it.item.Y - entity.ItemHalfSize, Z: it.item.Z}
-	s.crossPortal(it.w, it.item.ID, pos, kind, func(to *dimension, spot world.SpawnPos, _ [2]int32) func() {
-		twin := s.itemTwinAt(it, to, standingAt(spot))
-		if twin == nil {
-			slog.Error("could not carry an item's stack across a portal", "item", it.item.Stack.ItemID)
-			return nil
-		}
-		return func() {
-			s.registerItem(twin)
-			slog.Debug("item travelled through a portal",
-				"to", to.name, "x", twin.item.X, "y", twin.item.Y, "z", twin.item.Z)
-		}
-	}, func() {
-		s.itemsMu.Lock()
-		s.appendItemLocked(it)
-		s.itemsMu.Unlock()
-	})
 }
 
 func (s *Server) setItemsLocked(items []*itemEntity) {

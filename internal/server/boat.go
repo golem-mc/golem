@@ -346,7 +346,7 @@ func (s *Server) tickBoats() {
 		s.notePortalTouch(nil, it.uuid, it.w, it.boat.X, it.boat.Y, it.boat.Z, state)
 		if kind, due := it.portal.Step(state, rules.PortalTransitionTime, vehiclePortalCooldownTicks); due && driver == nil {
 			boatTracker.unfile(it)
-			fx.travels = append(fx.travels, boatPortalTravel{it: it, kind: kind})
+			fx.travels = append(fx.travels, portalTravel[*boatEntity]{it: it, kind: kind})
 			continue
 		}
 		sx, sy, sz := it.boat.X, it.boat.Y, it.boat.Z
@@ -1145,19 +1145,9 @@ func (s *Server) newBoat(w *world.World, name string, x, y, z float64, yaw float
 
 func (s *Server) summonBoat(w *world.World, kind string, x, y, z float64, tag nbt.Compound, reason plugin.SpawnReason) (*boatEntity, error) {
 	compound := summonTag(tag, kind, x, y, z)
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w),
-		world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}); fresh {
-		s.registerWake(woken)
-	}
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	w.Acquire(pos)
-	it := boatOfTag(s, w, compound)
-	w.Release(pos)
-	if it == nil {
-		return nil, errNotSimulated
-	}
-	if s.summonDuplicate(it.uuid) {
-		return nil, command.ErrDuplicateUUID
+	it, err := summonLoaded(s, w, x, z, compound, boatOfTag, func(it *boatEntity) uuid.UUID { return it.uuid })
+	if err != nil {
+		return nil, err
 	}
 	it.boat.SetPos(x, y, z)
 	it.spawnReason = spawnReasonCode(reason)
@@ -2009,7 +1999,7 @@ func (c *client) attackBoat(target int32) {
 	pos := c.player.Position()
 	c.srv.boatsMu.Lock()
 	minX, minY, minZ, maxX, maxY, maxZ := it.boat.Box()
-	snap := c.srv.boatSnapshot(it, nil)
+	snap := c.srv.snapshotOf(&boatEntityOps, it, nil)
 	c.srv.boatsMu.Unlock()
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return

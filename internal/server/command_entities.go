@@ -999,27 +999,27 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 	// Each step takes only its own lock; thrown bodies and clouds share the arrow lock.
 	kinds := []func([]command.Entity) []command.Entity{
 		func(out []command.Entity) []command.Entity { return s.appendMobSnapshots(out, &q) },
-		snapshotAppender(s, &q, &itemTracker, (*Server).itemSnapshot),
-		snapshotAppender(s, &q, &orbTracker, (*Server).orbSnapshot),
-		snapshotAppender(s, &q, &arrowTracker, (*Server).arrowSnapshot),
-		snapshotAppender(s, &q, &thrownTracker, (*Server).thrownSnapshot),
-		snapshotAppender(s, &q, &tntTracker, (*Server).tntSnapshot),
-		snapshotAppender(s, &q, &boatTracker, (*Server).boatSnapshot),
-		snapshotAppender(s, &q, &minecartTracker, (*Server).minecartSnapshot),
-		snapshotAppender(s, &q, &standTracker, (*Server).armorStandSnapshot),
-		snapshotAppender(s, &q, &mannequinTracker, (*Server).mannequinSnapshot),
-		snapshotAppender(s, &q, &endCrystalTracker, (*Server).endCrystalSnapshot),
-		snapshotAppender(s, &q, &cloudTracker, (*Server).cloudSnapshot),
-		snapshotAppender(s, &q, &fangsTracker, (*Server).fangsSnapshot),
-		snapshotAppender(s, &q, &eyeTracker, (*Server).eyeSnapshot),
-		snapshotAppender(s, &q, &boltTracker, (*Server).boltSnapshot),
-		snapshotAppender(s, &q, &fireworkTracker, (*Server).fireworkSnapshot),
-		snapshotAppender(s, &q, &bobberTracker, (*Server).bobberSnapshot),
-		snapshotAppender(s, &q, &knotTracker, (*Server).knotSnapshot),
-		snapshotAppender(s, &q, &paintingTracker, (*Server).paintingSnapshot),
-		snapshotAppender(s, &q, &frameTracker, (*Server).frameSnapshot),
-		snapshotAppender(s, &q, &fixtureTracker, (*Server).fixtureSnapshot),
-		snapshotAppender(s, &q, &fallingTracker, (*Server).fallingSnapshot),
+		snapshotAppender(s, &q, &itemTracker, &itemEntityOps),
+		snapshotAppender(s, &q, &orbTracker, &orbEntityOps),
+		snapshotAppender(s, &q, &arrowTracker, &arrowEntityOps),
+		snapshotAppender(s, &q, &thrownTracker, &thrownEntityOps),
+		snapshotAppender(s, &q, &tntTracker, &tntEntityOps),
+		snapshotAppender(s, &q, &boatTracker, &boatEntityOps),
+		snapshotAppender(s, &q, &minecartTracker, &minecartEntityOps),
+		snapshotAppender(s, &q, &standTracker, &armorStandEntityOps),
+		snapshotAppender(s, &q, &mannequinTracker, &mannequinEntityOps),
+		snapshotAppender(s, &q, &endCrystalTracker, &endCrystalEntityOps),
+		snapshotAppender(s, &q, &cloudTracker, &cloudEntityOps),
+		snapshotAppender(s, &q, &fangsTracker, &fangsEntityOps),
+		snapshotAppender(s, &q, &eyeTracker, &eyeEntityOps),
+		snapshotAppender(s, &q, &boltTracker, &boltEntityOps),
+		snapshotAppender(s, &q, &fireworkTracker, &fireworkEntityOps),
+		snapshotAppender(s, &q, &bobberTracker, &bobberEntityOps),
+		snapshotAppender(s, &q, &knotTracker, &knotEntityOps),
+		snapshotAppender(s, &q, &paintingTracker, &paintingEntityOps),
+		snapshotAppender(s, &q, &frameTracker, &frameEntityOps),
+		snapshotAppender(s, &q, &fixtureTracker, &fixtureEntityOps),
+		snapshotAppender(s, &q, &fallingTracker, &fallingEntityOps),
 	}
 	for {
 		for _, appendKind := range kinds {
@@ -1077,7 +1077,8 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 	return entities
 }
 
-func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *trackedKind[E, S], snap func(*Server, E, *entityQuery) *entitySnapshot) func([]command.Entity) []command.Entity {
+func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *trackedKind[E, S], ops *entityOps) func([]command.Entity) []command.Entity {
+	snap := func(s *Server, body E, q *entityQuery) *entitySnapshot { return s.snapshotOf(ops, body, q) }
 	return func(out []command.Entity) []command.Entity {
 		if q.Type != "" && k.admitsType != nil && !k.admitsType(q.Type) {
 			return out
@@ -1269,8 +1270,6 @@ func box6(minX, minY, minZ, maxX, maxY, maxZ float64) [6]float64 {
 	return [6]float64{minX, minY, minZ, maxX, maxY, maxZ}
 }
 
-// Per-kind snapshots, taken under the kind's lock.
-
 func (s *Server) mobSnapshot(ent *mobEntity, dim string, q *entityQuery) *entitySnapshot {
 	typ := ent.mob.Type.Name()
 	if rejectsEntityHead(q, typ, ent.uuid, ent.tags) {
@@ -1285,7 +1284,7 @@ func (s *Server) mobSnapshot(ent *mobEntity, dim string, q *entityQuery) *entity
 	e.plain = mobTypeName(m).Plain()
 	e.eye = m.EyeHeight()
 	e.alive = m.Alive()
-	e.bind(&s.mobsMu, &ent.tags, &mobEntityOps)
+	e.mu, e.liveTags, e.ops, e.tags = &s.mobsMu, &ent.tags, &mobEntityOps, ent.tags.Values()
 	if m.Type == entity.TypeVillager {
 		name := mobTypeName(m)
 		e.baseName = &name
@@ -1311,320 +1310,162 @@ func customNameText(tag nbt.Tag) *protocol.Text {
 	return nil
 }
 
-func (s *Server) itemSnapshot(it *itemEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:item"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
+type snapView struct {
+	id         int32
+	w          *world.World
+	mu         *sync.Mutex
+	tags       *nbt.StringSet
+	uuid       uuid.UUID
+	typ, plain string
+	name       *protocol.Text
+	custom     nbt.Tag
+	stack      *protocol.ItemStack
+	pos        player.Position
+	box        [6]float64
+	eye        float64
+	hasEye     bool
+	dead       bool
+}
+
+func (s *Server) snapshotOf(ops *entityOps, ref any, q *entityQuery) *entitySnapshot {
+	v := ops.view(s, ref)
+	if v.dead || rejectsEntityHead(q, v.typ, v.uuid, *v.tags) {
 		return nil
 	}
-	if it.item.Dead {
-		return nil
-	}
-	x, y, z := it.item.FeetPosition()
-	e := s.snapshot(q, it.tags, it, it.item.ID, typ, "", it.uuid,
-		s.dimensionOfWorld(it.w).name, player.Position{X: x, Y: y, Z: z, Yaw: it.look.yaw, Pitch: it.look.pitch}, box6(it.item.BlastBox()))
+	e := s.snapshot(q, *v.tags, ref, v.id, v.typ, v.plain, v.uuid, s.dimensionOfWorld(v.w).name, v.pos, v.box)
 	if e == nil {
 		return nil
 	}
-	e.setCustomName(it.custom.tag())
-	if e.baseName == nil {
-		stack := it.item.Stack
+	if v.hasEye {
+		e.eye = v.eye
+	}
+	e.mu, e.liveTags, e.ops, e.tags = v.mu, v.tags, ops, v.tags.Values()
+	e.baseName = v.name
+	e.setCustomName(v.custom)
+	if v.stack != nil && e.baseName == nil {
+		stack := *v.stack
 		stack.Raw = slices.Clone(stack.Raw)
 		e.nameStack = &stack
 	}
-	e.bind(&s.itemsMu, &it.tags, &itemEntityOps)
 	return e
 }
 
-func (s *Server) arrowSnapshot(it *arrowEntity, q *entityQuery) *entitySnapshot {
-	typ := arrowTypeName(it)
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func itemView(s *Server, it *itemEntity) snapView {
+	x, y, z := it.item.FeetPosition()
+	return snapView{dead: it.item.Dead, id: it.item.ID, w: it.w, mu: &s.itemsMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:item",
+		custom: it.custom.tag(), stack: &it.item.Stack,
+		pos: player.Position{X: x, Y: y, Z: z, Yaw: it.look.yaw, Pitch: it.look.pitch}, box: box6(it.item.BlastBox())}
+}
+
+func arrowView(s *Server, it *arrowEntity) snapView {
 	a := it.arrow
-	if a.Dead {
-		return nil
-	}
-	pos := player.Position{X: a.X, Y: a.Y, Z: a.Z, Yaw: a.Yaw, Pitch: a.Pitch}
-	plain := itemEnglishName(typ)
-	e := s.snapshot(q, it.tags, it, it.arrow.ID, typ, plain, it.uuid, s.dimensionOfWorld(it.w).name, pos, box6(a.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	_, e.eye, _ = a.EyePosition()
-	e.eye -= a.Y
-	e.bind(&s.arrowsMu, &it.tags, &arrowEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	typ := arrowTypeName(it)
+	_, eye, _ := a.EyePosition()
+	return snapView{dead: a.Dead, id: a.ID, w: it.w, mu: &s.arrowsMu, tags: &it.tags, uuid: it.uuid, typ: typ, plain: itemEnglishName(typ),
+		custom: it.custom.tag(), pos: player.Position{X: a.X, Y: a.Y, Z: a.Z, Yaw: a.Yaw, Pitch: a.Pitch},
+		box: box6(a.BlastBox()), eye: eye - a.Y, hasEye: true}
 }
 
-func (s *Server) orbSnapshot(it *orbEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:experience_orb"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func orbView(s *Server, it *orbEntity) snapView {
 	o := it.orb
-	if o.Dead {
-		return nil
-	}
-	pos := player.Position{X: o.X, Y: o.Y, Z: o.Z, Yaw: it.look.yaw, Pitch: it.look.pitch}
-	e := s.snapshot(q, it.tags, it, it.orb.ID, typ, "Experience Orb", it.uuid, s.dimensionOfWorld(it.w).name, pos, box6(o.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.orbsMu, &it.tags, &orbEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	return snapView{dead: o.Dead, id: o.ID, w: it.w, mu: &s.orbsMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:experience_orb", plain: "Experience Orb",
+		custom: it.custom.tag(), pos: player.Position{X: o.X, Y: o.Y, Z: o.Z, Yaw: it.look.yaw, Pitch: it.look.pitch},
+		box: box6(o.BlastBox())}
 }
 
-func (s *Server) thrownSnapshot(it *thrownEntity, q *entityQuery) *entitySnapshot {
-	typ := registry.EntityTypes[it.throwable.Kind.EntityType()]
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func thrownView(s *Server, it *thrownEntity) snapView {
 	t := it.throwable
-	if t.Dead {
-		return nil
-	}
-	pos := player.Position{X: t.X, Y: t.Y, Z: t.Z, Yaw: t.Yaw, Pitch: t.Pitch}
-	e := s.snapshot(q, it.tags, it, t.ID, typ, "", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos, box6(t.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	_, e.eye, _ = t.EyePosition()
-	e.eye -= t.Y
-	e.plain = entityTypeDescription(typ).Plain()
-	e.bind(&s.arrowsMu, &it.tags, &thrownEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	typ := registry.EntityTypes[t.Kind.EntityType()]
+	_, eye, _ := t.EyePosition()
+	return snapView{dead: t.Dead, id: t.ID, w: it.w, mu: &s.arrowsMu, tags: &it.tags, uuid: it.uuid, typ: typ, plain: entityTypeDescription(typ).Plain(),
+		custom: it.custom.tag(), pos: player.Position{X: t.X, Y: t.Y, Z: t.Z, Yaw: t.Yaw, Pitch: t.Pitch},
+		box: box6(t.BlastBox()), eye: eye - t.Y, hasEye: true}
 }
 
-func (s *Server) tntSnapshot(it *tntEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:tnt"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func tntView(s *Server, it *tntEntity) snapView {
 	t := it.tnt
-	if t.Dead {
-		return nil
-	}
-	pos := player.Position{X: t.X, Y: t.Y, Z: t.Z, Yaw: it.look.yaw, Pitch: it.look.pitch}
-	e := s.snapshot(q, it.tags, it, it.tnt.ID, typ, "Primed TNT", it.uuid, s.dimensionOfWorld(it.w).name, pos, box6(t.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.tntMu, &it.tags, &tntEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	return snapView{dead: t.Dead, id: t.ID, w: it.w, mu: &s.tntMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:tnt", plain: "Primed TNT",
+		custom: it.custom.tag(), pos: player.Position{X: t.X, Y: t.Y, Z: t.Z, Yaw: it.look.yaw, Pitch: it.look.pitch},
+		box: box6(t.BlastBox())}
 }
 
-func (s *Server) boatSnapshot(it *boatEntity, q *entityQuery) *entitySnapshot {
-	typ := it.entityType()
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func boatView(s *Server, it *boatEntity) snapView {
 	b := it.boat
-	if b.Dead {
-		return nil
-	}
-	pos := player.Position{X: b.X, Y: b.Y, Z: b.Z, Yaw: b.Yaw, Pitch: it.look.pitch}
-	e := s.snapshot(q, it.tags, it, it.boat.ID, typ, "", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos, box6(b.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	_, e.eye, _ = b.EyePosition()
-	e.eye -= b.Y
-	e.bind(&s.boatsMu, &it.tags, &boatEntityOps)
-	e.setCustomName(it.custom.tag())
-	if e.baseName == nil {
-		e.plain = entityTypeDescription(typ).Plain()
-	}
-	return e
+	typ := it.entityType()
+	_, eye, _ := b.EyePosition()
+	return snapView{dead: b.Dead, id: b.ID, w: it.w, mu: &s.boatsMu, tags: &it.tags, uuid: it.uuid, typ: typ, plain: entityTypeDescription(typ).Plain(),
+		custom: it.custom.tag(), pos: player.Position{X: b.X, Y: b.Y, Z: b.Z, Yaw: b.Yaw, Pitch: it.look.pitch},
+		box: box6(b.BlastBox()), eye: eye - b.Y, hasEye: true}
 }
 
-func (s *Server) minecartSnapshot(it *minecartEntity, q *entityQuery) *entitySnapshot {
-	typ := it.kind.Name()
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func minecartView(s *Server, it *minecartEntity) snapView {
 	m := it.cart
-	if m.Dead {
-		return nil
-	}
-	pos := player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: it.look.pitch}
-	e := s.snapshot(q, it.tags, it, m.ID, typ, it.kindInfo().Name, it.uuid,
-		s.dimensionOfWorld(it.w).name, pos, box6(m.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.minecartsMu, &it.tags, &minecartEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	return snapView{dead: m.Dead, id: m.ID, w: it.w, mu: &s.minecartsMu, tags: &it.tags, uuid: it.uuid, typ: it.kind.Name(), plain: it.kindInfo().Name,
+		custom: it.custom.tag(), pos: player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: it.look.pitch},
+		box: box6(m.BlastBox())}
 }
 
-func (s *Server) fallingSnapshot(it *fallingEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:falling_block"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func fallingView(s *Server, it *fallingEntity) snapView {
 	f := it.fb
-	if f.Dead {
-		return nil
-	}
-	pos := player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.look.yaw, Pitch: it.look.pitch}
-	e := s.snapshot(q, it.tags, it, f.ID, typ, "", it.uuid, s.dimensionOfWorld(it.w).name, pos, box6(f.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.fallingMu, &it.tags, &fallingEntityOps)
 	block := registry.BlockOf(f.BlockState).Name()
 	name := protocol.Text{Translate: "entity.minecraft.falling_block_type", With: []protocol.Text{
 		{Translate: "block." + strings.ReplaceAll(block, ":", ".")},
 	}}
-	e.baseName = &name
-	e.plain = name.Plain()
-	e.setCustomName(it.custom.tag())
-	return e
+	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fallingMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:falling_block", plain: name.Plain(), name: &name,
+		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.look.yaw, Pitch: it.look.pitch},
+		box: box6(f.BlastBox())}
 }
 
-func (s *Server) armorStandSnapshot(ent *armorStandEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:armor_stand"
-	if rejectsEntityHead(q, typ, ent.uuid, ent.tags) {
-		return nil
-	}
+func armorStandView(s *Server, ent *armorStandEntity) snapView {
 	stand := ent.stand
-	if stand.Dead {
-		return nil
-	}
-	pos := player.Position{X: stand.X, Y: stand.Y, Z: stand.Z, Yaw: stand.Yaw, Pitch: ent.look.pitch}
-	e := s.snapshot(q, ent.tags, ent, stand.ID, typ, "Armor Stand", ent.uuid,
-		s.dimensionOfWorld(ent.w).name, pos, box6(stand.BlastBox()))
-	if e == nil {
-		return nil
-	}
-	_, e.eye, _ = stand.EyePosition()
-	e.eye -= stand.Y
-	e.bind(&s.armorStandsMu, &ent.tags, &armorStandEntityOps)
-	e.setCustomName(ent.custom.tag())
-	return e
+	_, eye, _ := stand.EyePosition()
+	return snapView{dead: stand.Dead, id: stand.ID, w: ent.w, mu: &s.armorStandsMu, tags: &ent.tags, uuid: ent.uuid, typ: "minecraft:armor_stand", plain: "Armor Stand",
+		custom: ent.custom.tag(), pos: player.Position{X: stand.X, Y: stand.Y, Z: stand.Z, Yaw: stand.Yaw, Pitch: ent.look.pitch},
+		box: box6(stand.BlastBox()), eye: eye - stand.Y, hasEye: true}
 }
 
-func (s *Server) cloudSnapshot(it *cloudEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:area_effect_cloud"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func cloudView(s *Server, it *cloudEntity) snapView {
 	c := it.cloud
-	if c.Dead {
-		return nil
-	}
-	pos := player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: it.look.yaw, Pitch: it.look.pitch}
-	e := s.snapshot(q, it.tags, it, c.ID, typ, "Area Effect Cloud", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos, box6(c.Box().Corners()))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.arrowsMu, &it.tags, &cloudEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	return snapView{dead: c.Dead, id: c.ID, w: it.w, mu: &s.arrowsMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:area_effect_cloud", plain: "Area Effect Cloud",
+		custom: it.custom.tag(), pos: player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: it.look.yaw, Pitch: it.look.pitch},
+		box: box6(c.Box().Corners())}
 }
 
-func (s *Server) fireworkSnapshot(it *fireworkEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:firework_rocket"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func fireworkView(s *Server, it *fireworkEntity) snapView {
 	f := it.rocket
-	if f.Dead {
-		return nil
-	}
-	pos := player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: f.Yaw, Pitch: f.Pitch}
-	e := s.snapshot(q, it.tags, it, f.ID, typ, "Firework Rocket", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos,
-		box6(f.X-entity.FireworkHalfWidth, f.Y, f.Z-entity.FireworkHalfWidth,
-			f.X+entity.FireworkHalfWidth, f.Y+entity.FireworkHeight, f.Z+entity.FireworkHalfWidth))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.fireworksMu, &it.tags, &fireworkEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fireworksMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:firework_rocket", plain: "Firework Rocket",
+		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: f.Yaw, Pitch: f.Pitch},
+		box: box6(f.X-entity.FireworkHalfWidth, f.Y, f.Z-entity.FireworkHalfWidth,
+			f.X+entity.FireworkHalfWidth, f.Y+entity.FireworkHeight, f.Z+entity.FireworkHalfWidth)}
 }
 
-func (s *Server) bobberSnapshot(it *bobberEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:fishing_bobber"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
+func bobberView(s *Server, it *bobberEntity) snapView {
 	h := it.hook
-	if h.Dead {
-		return nil
-	}
-	pos := player.Position{X: h.X, Y: h.Y, Z: h.Z, Yaw: h.Yaw, Pitch: h.Pitch}
-	e := s.snapshot(q, it.tags, it, h.ID, typ, "Fishing Bobber", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos,
-		box6(h.X-entity.BobberHalfSize, h.Y, h.Z-entity.BobberHalfSize,
-			h.X+entity.BobberHalfSize, h.Y+entity.BobberHeight, h.Z+entity.BobberHalfSize))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.bobbersMu, &it.tags, &bobberEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	return snapView{dead: h.Dead, id: h.ID, w: it.w, mu: &s.bobbersMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:fishing_bobber", plain: "Fishing Bobber",
+		custom: it.custom.tag(), pos: player.Position{X: h.X, Y: h.Y, Z: h.Z, Yaw: h.Yaw, Pitch: h.Pitch},
+		box: box6(h.X-entity.BobberHalfSize, h.Y, h.Z-entity.BobberHalfSize,
+			h.X+entity.BobberHalfSize, h.Y+entity.BobberHeight, h.Z+entity.BobberHalfSize)}
 }
 
-func (s *Server) knotSnapshot(it *knotEntity, q *entityQuery) *entitySnapshot {
-	typ := "minecraft:leash_knot"
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
-	pos := player.Position{X: knotX(it), Y: knotY(it), Z: knotZ(it)}
-	e := s.snapshot(q, it.tags, it, it.id, typ, "Leash Knot", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos, box6(knotBox(it)))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.knotsMu, &it.tags, &knotEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+func knotView(s *Server, it *knotEntity) snapView {
+	return snapView{id: it.id, w: it.w, mu: &s.knotsMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:leash_knot", plain: "Leash Knot",
+		custom: it.custom.tag(), pos: player.Position{X: knotX(it), Y: knotY(it), Z: knotZ(it)}, box: box6(knotBox(it))}
 }
 
-func (s *Server) paintingSnapshot(it *paintingEntity, q *entityQuery) *entitySnapshot {
-	typ := paintingEntityID
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
-	pos := player.Position{X: paintingCentreX(it), Y: paintingCentreY(it), Z: paintingCentreZ(it)}
-	e := s.snapshot(q, it.tags, it, it.id, typ, "Painting", it.uuid,
-		s.dimensionOfWorld(it.w).name, pos,
-		box6(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.paintingsMu, &it.tags, &paintingEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+func paintingView(s *Server, it *paintingEntity) snapView {
+	return snapView{id: it.id, w: it.w, mu: &s.paintingsMu, tags: &it.tags, uuid: it.uuid, typ: paintingEntityID, plain: "Painting",
+		custom: it.custom.tag(), pos: player.Position{X: paintingCentreX(it), Y: paintingCentreY(it), Z: paintingCentreZ(it)},
+		box: box6(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ)}
 }
 
-func (s *Server) frameSnapshot(it *frameEntity, q *entityQuery) *entitySnapshot {
+func frameView(s *Server, it *frameEntity) snapView {
 	typ, plain := frameEntityID, "Item Frame"
 	if it.glow {
 		typ, plain = glowFrameEntityID, "Glow Item Frame"
 	}
-	if rejectsEntityHead(q, typ, it.uuid, it.tags) {
-		return nil
-	}
-	pos := player.Position{X: frameCentreX(it), Y: frameCentreY(it), Z: frameCentreZ(it)}
-	e := s.snapshot(q, it.tags, it, it.id, typ, plain, it.uuid,
-		s.dimensionOfWorld(it.w).name, pos,
-		box6(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ))
-	if e == nil {
-		return nil
-	}
-	e.bind(&s.framesMu, &it.tags, &frameEntityOps)
-	e.setCustomName(it.custom.tag())
-	return e
+	return snapView{id: it.id, w: it.w, mu: &s.framesMu, tags: &it.tags, uuid: it.uuid, typ: typ, plain: plain,
+		custom: it.custom.tag(), pos: player.Position{X: frameCentreX(it), Y: frameCentreY(it), Z: frameCentreZ(it)},
+		box: box6(it.minX, it.minY, it.minZ, it.maxX, it.maxY, it.maxZ)}
 }
 
 func fixedPlayerType(name string) bool {

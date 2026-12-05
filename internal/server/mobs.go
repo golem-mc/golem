@@ -3046,7 +3046,7 @@ func (c *client) attackMob(target int32) {
 	c.noteHurtMob(ent.mob.ID)
 	self := c.LootEntity
 	c.hurtEntityAdvancements(advancement.Entity{Loot: c.srv.mobLoot(ent), Blow: &advancement.Blow{
-		Dealt: blow.damage, Taken: dealt, Type: blow.context.DamageType, Attacker: self, Direct: self}})
+		Dealt: blow.damage, Taken: dealt, Type: blow.damageType(), Attacker: self, Direct: self}})
 
 	w := c.theWorld()
 	if !softened {

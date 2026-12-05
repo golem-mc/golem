@@ -7,7 +7,6 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
 )
@@ -140,23 +139,23 @@ func TestMessageSelectorsNeedPermission(t *testing.T) {
 func TestMsgCommand(t *testing.T) {
 	tests := []struct {
 		name string
-		ops  bool
 		run  func(t *testing.T, alice, bob *servertest.Client)
 	}{
-		{"unsigned command is disguised", false, func(t *testing.T, alice, bob *servertest.Client) {
+		{"unsigned command is disguised", func(t *testing.T, alice, bob *servertest.Client) {
 			alice.ChatCommand("msg Bob psst")
 			servertest.ExpectDisguisedChat(t, bob, "minecraft:msg_command_incoming", "Alice", "psst", "")
 			servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_outgoing", "Alice", "psst", "Bob")
 		}},
-		{"target, sender and aliases", false, func(t *testing.T, alice, bob *servertest.Client) {
+		{"target, sender and aliases", func(t *testing.T, alice, bob *servertest.Client) {
 			alice.ChatCommand("msg Bob secret plans")
 			servertest.ExpectDisguisedChat(t, bob, "minecraft:msg_command_incoming", "Alice", "secret plans", "")
 			servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_outgoing", "Alice", "secret plans", "Bob")
 
 			bob.ChatCommand("w Alice thanks")
 			servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_incoming", "Bob", "thanks", "")
+			servertest.ExpectDisguisedChat(t, bob, "minecraft:msg_command_outgoing", "Bob", "thanks", "Alice")
 		}},
-		{"resolves selector", true, func(t *testing.T, alice, bob *servertest.Client) {
+		{"resolves selector", func(t *testing.T, alice, bob *servertest.Client) {
 			alice.ChatCommand("msg Bob @s hi")
 			message := protocol.Text{Extra: []protocol.Text{
 				servertest.PlayerDisplayComponent("Alice"),
@@ -166,30 +165,21 @@ func TestMsgCommand(t *testing.T) {
 			servertest.ExpectDisguisedChatComponent(t, alice, "minecraft:msg_command_outgoing", "Alice", message, "Bob")
 		}},
 	}
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice"))
+
+	alice := connect().Join("Alice")
+	bob := connect().Join("Bob")
+	alice.ExpectPlayerAdded("Bob")
+	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
+
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			cfg := config.Default()
-			cfg.OnlineMode = false
-
-			var opts []func(*server.Server)
-			if tt.ops {
-				opts = append(opts, servertest.OpsListing(t, "Alice"))
-			}
-			_, connect := servertest.Start(t, cfg, opts...)
-
-			alice := connect().Join("Alice")
-
-			bob := connect().Join("Bob")
-			alice.ExpectPlayerAdded("Bob")
-			alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
-
-			tt.run(t, alice, bob)
-
-			alice.Disconnect()
-			bob.Disconnect()
-		})
+		t.Run(tt.name, func(t *testing.T) { tt.run(t, alice, bob) })
 	}
+
+	alice.Disconnect()
+	bob.Disconnect()
 }
 
 // TestTeamMsgCommand sends a team message to the runner's team only: the

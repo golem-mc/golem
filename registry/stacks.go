@@ -900,13 +900,13 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 
 func (lookup *TagLookup) containerOf(value nbt.Tag) ([]protocol.ItemStack, bool) {
 	list, ok := value.(nbt.List)
-	if !ok || list.Elem != nbt.TypeCompound {
+	if !ok {
 		return nil, false
 	}
 	if len(list.Items) == 0 {
 		return nil, true
 	}
-	if len(list.Items) > 256 {
+	if list.Elem != nbt.TypeCompound || len(list.Items) > 256 {
 		return nil, false
 	}
 	length := 0

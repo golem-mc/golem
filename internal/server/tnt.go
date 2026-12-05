@@ -39,6 +39,11 @@ type tntEntity struct {
 }
 
 var tntTracker = trackedKind[*tntEntity, int]{
+	portal: func(it *tntEntity) *rules.EntityPortal { return &it.portal },
+	gatewaySet: func(s *Server, it *tntEntity, to player.Position) {
+		it.tnt.SetPos(to.X, to.Y, to.Z)
+		it.usedPortal = true
+	},
 	trackWorldChunks: true,
 
 	admitsType:       func(typ string) bool { return typ == tntEntityID },
@@ -107,11 +112,7 @@ func (s *Server) tickTNT() {
 	var held []*tntEntity
 	defer func() { tntTracker.dormantPass(s, held) }()
 	s.lockTick(&s.tntMu)
-	type tntPortalTravel struct {
-		it   *tntEntity
-		kind rules.PortalKind
-	}
-	var travels []tntPortalTravel
+	var travels []portalTravel[*tntEntity]
 	var gates []gatewayTouch
 	limit := s.Config.MaxTNTPerTick
 	var portalTicked, ticked map[*world.World]int
@@ -136,23 +137,13 @@ func (s *Server) tickTNT() {
 			portalAlive = append(portalAlive, it)
 			continue
 		}
-		state, kind, due := gate.stepPortal(it.w, it.tnt.X, it.tnt.Y, it.tnt.Z, &it.portal, portalCooldownTicks)
-		s.notePortalTouch(nil, it.uuid, it.w, it.tnt.X, it.tnt.Y, it.tnt.Z, state)
-		if !due {
-			if state == rules.EndGatewayState {
-				gatewayTouchAt(&gates, it.w, it.tnt.X, it.tnt.Y, it.tnt.Z, gatewayTouch{
-					mu: &s.tntMu, portal: &it.portal, cooldown: portalCooldownTicks,
-					move: func(to player.Position) { s.gatewayMoveTNT(it, to) },
-				})
+		if tntTracker.portalStep(s, gate, it, portalCooldownTicks, &gates, &travels) {
+			if limit > 0 {
+				ticked[it.w]++
 			}
-			portalAlive = append(portalAlive, it)
 			continue
 		}
-		if limit > 0 {
-			ticked[it.w]++
-		}
-		tntTracker.unfile(it)
-		travels = append(travels, tntPortalTravel{it: it, kind: kind})
+		portalAlive = append(portalAlive, it)
 	}
 	s.tnts = portalAlive
 
@@ -286,7 +277,12 @@ func (s *Server) tickTNT() {
 
 	s.touchGateways(gates)
 	for _, tr := range travels {
-		s.finishTNTTravel(tr.it, tr.kind)
+		tntTracker.crossPortalStanding(s, tr.it, tr.kind, func(to *dimension, spot world.SpawnPos) *tntEntity {
+			return s.tntTwinAt(tr.it, to, standingAt(spot))
+		}, func(twin *tntEntity) {
+			twin.tnt.OwnerID = s.resolveOwner(twin.ownerUUID)
+			s.registerTNT(twin)
+		})
 	}
 }
 
@@ -484,28 +480,6 @@ func (s *Server) tntTwinAt(it *tntEntity, to *dimension, pos player.Position) *t
 	twin.tnt.SetPos(pos.X, pos.Y, pos.Z)
 	twin.usedPortal = true
 	return twin
-}
-
-func (s *Server) finishTNTTravel(it *tntEntity, kind rules.PortalKind) {
-	pos := player.Position{X: it.tnt.X, Y: it.tnt.Y, Z: it.tnt.Z}
-	s.crossPortal(it.w, it.tnt.ID, pos, kind, func(to *dimension, spot world.SpawnPos, _ [2]int32) func() {
-		twin := s.tntTwinAt(it, to, standingAt(spot))
-		if twin == nil {
-			slog.Error("could not carry a primed tnt across a portal")
-			return nil
-		}
-		return func() {
-			twin.tnt.OwnerID = s.resolveOwner(twin.ownerUUID)
-			s.registerTNT(twin)
-			slog.Debug("primed tnt travelled through a portal",
-				"to", to.name, "x", twin.tnt.X, "y", twin.tnt.Y, "z", twin.tnt.Z)
-		}
-	}, func() {
-		s.tntMu.Lock()
-		s.tnts = append(s.tnts, it)
-		tntTracker.file(s, it)
-		s.tntMu.Unlock()
-	})
 }
 
 func soundEffectHolderAt(sound protocol.SoundHolder, category int32, x, y, z float64, volume, pitch float32) []byte {

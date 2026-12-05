@@ -98,25 +98,25 @@ func TestSpectateCamera(t *testing.T) {
 			})
 		}},
 	}
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Ghost"))
+	playerUUID := c.Login("Ghost")
+	c.Configure()
+	c.EnterWorld("Ghost")
+
+	c.ChatCommand("gamemode spectator")
+	c.ExpectModePackets(playerUUID, protocol.GameModeSpectator, true)
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			cfg := config.Default()
-			cfg.OnlineMode = false
-			srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Ghost"))
-			playerUUID := c.Login("Ghost")
-			c.Configure()
-			c.EnterWorld("Ghost")
-
-			c.ChatCommand("gamemode spectator")
-			c.ExpectModePackets(playerUUID, protocol.GameModeSpectator, true)
-
 			cow := summonCowNear(t, c, tt.at, tt.at)
 			tt.run(t, srv, c, cow)
-
-			c.Disconnect()
+			c.ChatCommand("kill @e[type=cow]")
+			c.Settle()
 		})
 	}
+	c.Disconnect()
 }
 
 // TestSpectateFollowsTheCamera has the spectator's body follow the camera: a
@@ -154,35 +154,27 @@ func TestSpectateFollowsTheCamera(t *testing.T) {
 // self refusal ahead of the mode one, a creative self included.
 func TestSpectateRefusals(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"survival", "creative"} {
-		t.Run(mode, func(t *testing.T) {
-			t.Parallel()
-			cfg := config.Default()
-			cfg.OnlineMode = false
-			cfg.GameMode = mode
-			_, c := servertest.Join(t, cfg, "Ghost", servertest.OpsListing(t, "Ghost"))
+	cfg := config.Default()
+	cfg.OnlineMode = false
+	cfg.GameMode = "survival"
+	_, c := servertest.Join(t, cfg, "Ghost", servertest.OpsListing(t, "Ghost"))
+	summonCowNear(t, c, 5.5, 5.5)
 
-			summonCowNear(t, c, 5.5, 5.5)
-
-			c.ChatCommand("spectate @e[type=cow,limit=1]")
-			c.ExpectCommandFailure(spectateFailureWire("commands.spectate.not_spectator",
-				servertest.PlayerDisplayComponent("Ghost")))
-			c.Disconnect()
-		})
+	notSpectator := func(t *testing.T) {
+		c.ChatCommand("spectate @e[type=cow,limit=1]")
+		c.ExpectCommandFailure(spectateFailureWire("commands.spectate.not_spectator",
+			servertest.PlayerDisplayComponent("Ghost")))
 	}
+	t.Run("survival", notSpectator)
 
+	c.ChatCommand("gamemode creative")
+	c.ExpectModePackets(protocol.OfflineUUID("Ghost"), protocol.GameModeCreative, true)
+	t.Run("creative", notSpectator)
 	t.Run("self", func(t *testing.T) {
-		t.Parallel()
-		cfg := config.Default()
-		cfg.OnlineMode = false
-		cfg.GameMode = "creative"
-		_, c := servertest.Join(t, cfg, "Ghost", servertest.OpsListing(t, "Ghost"))
-
-		// The self refusal comes before the not-spectator one.
 		c.ChatCommand("spectate @s")
 		c.ExpectCommandFailure(spectateFailureWire("commands.spectate.self"))
-		c.Disconnect()
 	})
+	c.Disconnect()
 }
 
 // TestSpectatorActionSetsCamera checks the Spectator Action a real client's

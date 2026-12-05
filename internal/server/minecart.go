@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -149,18 +148,9 @@ func (s *Server) spawnMinecartFromItem(w *world.World, kind string, x, y, z floa
 
 func (s *Server) summonMinecart(w *world.World, kind string, x, y, z float64, tag nbt.Compound, reason plugin.SpawnReason) (*minecartEntity, error) {
 	compound := summonTag(tag, kind, x, y, z)
-	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	if woken, fresh := s.wakeChunkOnce(s.dimensionOfWorld(w), pos); fresh {
-		s.registerWake(woken)
-	}
-	w.Acquire(pos)
-	it := minecartOfTag(s, w, compound)
-	w.Release(pos)
-	if it == nil {
-		return nil, errNotSimulated
-	}
-	if s.summonDuplicate(it.uuid) {
-		return nil, command.ErrDuplicateUUID
+	it, err := summonLoaded(s, w, x, z, compound, minecartOfTag, func(it *minecartEntity) uuid.UUID { return it.uuid })
+	if err != nil {
+		return nil, err
 	}
 	it.cart.SetPos(x, y, z)
 	it.spawnReason = spawnReasonCode(reason)
@@ -283,7 +273,7 @@ func (s *Server) tickMinecarts() {
 		groundSteps  []groundStep
 		spawners     []*minecartEntity
 		gates        []gatewayTouch
-		travels      []minecartPortalTravel
+		travels      []portalTravel[*minecartEntity]
 		flakes       []snowflakeSpot
 		mobSeats     []minecartMobSeat
 		pickups      []minecartPickup
@@ -340,7 +330,7 @@ func (s *Server) tickMinecarts() {
 		s.notePortalTouch(nil, it.uuid, it.w, it.cart.X, it.cart.Y, it.cart.Z, state)
 		if kind, due := it.portal.Step(state, rules.PortalTransitionTime, vehiclePortalCooldownTicks); due && !ridden {
 			minecartTracker.unfile(it)
-			travels = append(travels, minecartPortalTravel{it: it, kind: kind})
+			travels = append(travels, portalTravel[*minecartEntity]{it: it, kind: kind})
 			continue
 		}
 		from := entity.NewAABB(it.cart.Box())
@@ -523,11 +513,6 @@ func (s *Server) tickMinecarts() {
 	for _, tr := range travels {
 		s.finishMinecartTravel(tr.it, tr.kind)
 	}
-}
-
-type minecartPortalTravel struct {
-	it   *minecartEntity
-	kind rules.PortalKind
 }
 
 func (s *Server) finishMinecartTravel(it *minecartEntity, kind rules.PortalKind) {
@@ -921,7 +906,7 @@ func (c *client) attackMinecart(target int32) {
 	pos := c.player.Position()
 	c.srv.minecartsMu.Lock()
 	minX, minY, minZ, maxX, maxY, maxZ := it.cart.Box()
-	snap := c.srv.minecartSnapshot(it, nil)
+	snap := c.srv.snapshotOf(&minecartEntityOps, it, nil)
 	c.srv.minecartsMu.Unlock()
 	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
 		return
