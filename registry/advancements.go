@@ -95,7 +95,7 @@ type AdvancementCriterion struct {
 	SmashMin float64
 	// Projectile requires an entity_hurt_player hurt dealt by any projectile, and Blocked one a shield blocked.
 	Projectile, Blocked bool
-	// UniqueMin and UniqueMax bound how many different types a killed_by_arrow shot killed, a UniqueMax of 0 unbounded. The weapon is Items' one predicate.
+	// UniqueMin and UniqueMax bound how many different types a killed_by_arrow shot killed, a UniqueMax of 0 unbounded.
 	UniqueMin, UniqueMax int32
 	// Count is the least number of bodies a spear_mobs criterion wants a charge to have stabbed, 0 for any.
 	Count int32

@@ -984,8 +984,6 @@ func lootBool(b bool) *bool { return new(b) }
 //go:fix inline
 func lootItem(p LootItemPredicate) *LootItemPredicate { return new(p) }
 
-// itemPredicateSNBT decodes a generated table's item predicate that tests
-// components.
 func itemPredicateSNBT(text string) *ItemPredicate {
 	predicate, err := nbt.ParseOrderedSNBT(text)
 	if err != nil {

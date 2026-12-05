@@ -94,8 +94,6 @@ type Subjects struct {
 	Blow *Blow
 }
 
-// triggerWith is trigger for a context with entities of its own, each built
-// at most once.
 func (p *Progress) triggerWith(trigger string, at time.Time, subj *Subjects, match func(c *registry.AdvancementCriterion) bool) bool {
 	if subj != nil && len(subj.By) > 0 {
 		once := *subj
@@ -180,10 +178,6 @@ func (s *Subjects) blowHolds(d *registry.AdvancementDamage, player *rules.LootCo
 	return playerHolds(d.Conds, &ec, rng)
 }
 
-// holdOf reports whether conds pass in the player's context with THIS
-// replaced by the entity build makes; they fail without one, as for the
-// absent child of a turtle's egg.
-// vanilla: ContextAwarePredicate.matches, EntityPredicate.createContext
 func holdOf(build func() rules.LootEntity, conds []registry.LootCondition, player *rules.LootContext, rng rules.LootRand) bool {
 	if build == nil {
 		return false
@@ -193,9 +187,6 @@ func holdOf(build func() rules.LootEntity, conds []registry.LootCondition, playe
 	return playerHolds(conds, &ec, rng)
 }
 
-// hold reports whether the criterion's entity conditions pass for the
-// entities, the parent and partner ones in either order.
-// vanilla: BredAnimalsTrigger.TriggerInstance.matches
 func (s *Subjects) hold(c *registry.AdvancementCriterion, player *rules.LootContext, rng rules.LootRand) bool {
 	if c.Damage != nil && !s.blowHolds(c.Damage, player, rng) {
 		return false
@@ -346,7 +337,6 @@ func (p *Progress) ChangedDimension(from, to string, at time.Time) bool {
 
 // Entity is an entity of a trigger's context.
 type Entity struct {
-	// Loot builds the entity for the criteria's loot conditions; nil for none.
 	Loot func() rules.LootEntity
 	// Blow is the damage the entity was hurt or killed by, for a combat
 	// trigger; nil elsewhere.

@@ -122,13 +122,10 @@ func one(criteria ...registry.AdvancementCriterion) (*Tree, *Progress) {
 	return tree, NewProgress(tree)
 }
 
-// isType is the loot condition that the entity is of a type.
 func isType(name string) []registry.LootCondition {
 	return []registry.LootCondition{registry.LootEntityProperties{Entity: "this", Predicate: registry.LootEntityPredicate{Type: name}}}
 }
 
-// bred is the bred_animals subjects of the given types, an empty child
-// absent.
 func bred(parent, partner, child string) *Subjects {
 	by := map[string]func() rules.LootEntity{}
 	for key, name := range map[string]string{"parent": parent, "partner": partner, "child": child} {

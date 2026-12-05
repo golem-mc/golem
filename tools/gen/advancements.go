@@ -81,33 +81,31 @@ type advCriterion struct {
 	from, to                 string
 	entity, dimension, biome string
 	whereBiome               string
-	// player, contexts, victims and damage are Go literals of the loot
-	// conditions over the trigger's entities.
-	player, damage        string
-	contexts, victims     []string
-	feet                  []int
-	steppingOn            []string
-	structures            []string
-	where                 []*condition
-	effects               []string
-	direct                string
-	smashMin              float64
-	projectile            bool
-	uniqueMin, uniqueMax  int
-	count                 int
-	minY                  *float64
-	levelMin, levelMax    int
-	unmodelled            bool
-	lootTable             string
-	recipeID, lookingAt   string
-	block, enchantment    string
-	bees                  int
-	distance              advDistance
-	startY, playerY       advRange
-	vehicle, passenger    string
-	blocked               bool
-	signal, fires         advRange
-	occupied, full, empty advRange
+	player, damage           string
+	contexts, victims        []string
+	feet                     []int
+	steppingOn               []string
+	structures               []string
+	where                    []*condition
+	effects                  []string
+	direct                   string
+	smashMin                 float64
+	projectile               bool
+	uniqueMin, uniqueMax     int
+	count                    int
+	minY                     *float64
+	levelMin, levelMax       int
+	unmodelled               bool
+	lootTable                string
+	recipeID, lookingAt      string
+	block, enchantment       string
+	bees                     int
+	distance                 advDistance
+	startY, playerY          advRange
+	vehicle, passenger       string
+	blocked                  bool
+	signal, fires            advRange
+	occupied, full, empty    advRange
 }
 
 // advRange is a min/max bound over a double; a nil end is open.
@@ -293,9 +291,6 @@ func entityPredicate(where string, contexts any) (entityInfo, bool) {
 	return out, true
 }
 
-// lootContexts writes the conditions under keys as the loot conditions the
-// criterion tests of the player, the other entities of its context and its
-// victims. vanilla: ContextAwarePredicate
 func (r advancementReader) lootContexts(where string, conditions obj, c *advCriterion, keys ...string) {
 	for _, key := range keys {
 		switch {
@@ -989,7 +984,6 @@ func goRange(r advRange) string {
 	return "AdvancementRange{" + strings.Join(parts, ", ") + "}"
 }
 
-// goDistance writes d as an AdvancementDistance literal.
 func goDistance(d advDistance) string {
 	var bounds []string
 	for i, k := range distanceKeys {
