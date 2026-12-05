@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// Bossbar is the /bossbar command.
 var Bossbar = Command{
 	Name:  "bossbar",
 	Level: PermLevelGamemasters,
@@ -16,8 +15,6 @@ var Bossbar = Command{
 	Run:   runBossbar,
 }
 
-// bossbarNode builds the /bossbar tree.
-// vanilla: BossBarCommands.register
 func bossbarNode() *Node {
 	id := func(suggest bool, children ...*Node) *Node {
 		node := &Node{Type: NodeArgument, Name: "id", Parser: ParserResourceLoc, Children: children}
@@ -98,10 +95,6 @@ func bossbarNode() *Node {
 	}
 }
 
-// componentSpanCount counts the words a text component argument spans: the
-// shortest run that reads as one SNBT value, so words after it are the
-// dispatcher's trailing data. A run that never closes spans the rest.
-// vanilla: ComponentArgument.parse
 func componentSpanCount(tokens []Token) int {
 	words := wordTexts(tokens)
 	for n := 1; n <= len(words); n++ {
@@ -128,15 +121,11 @@ func checkComponentArg(text string) *ParseError {
 	return err
 }
 
-// bossColors and bossStyles are the literals of /bossbar set color and style,
-// in the order of the Boss Event enum ids.
 var (
 	bossColors = []string{"pink", "blue", "red", "green", "yellow", "purple", "white"}
 	bossStyles = []string{"progress", "notched_6", "notched_10", "notched_12", "notched_20"}
 )
 
-// runBossbar runs /bossbar, answering the command's return value.
-// vanilla: BossBarCommands
 func runBossbar(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -164,7 +153,6 @@ func runBossbar(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// bossbarSet runs the /bossbar set forms.
 func bossbarSet(src Source, input string, args []string, id string) (int32, error) {
 	if len(args) < 3 {
 		return 0, nil
@@ -192,8 +180,6 @@ func bossbarSet(src Source, input string, args []string, id string) (int32, erro
 	return 0, nil
 }
 
-// bossbarAdd runs /bossbar add <id> <name>; it answers how many bars exist.
-// vanilla: BossBarCommands.createBar
 func bossbarAdd(src Source, input string, args []string, id string) (int32, error) {
 	text, ok := greedyArgument(input, "bossbar", "add", args[1])
 	if !ok {
@@ -203,7 +189,6 @@ func bossbarAdd(src Source, input string, args []string, id string) (int32, erro
 	if perr != nil {
 		return 0, nil
 	}
-	// vanilla: ComponentArgument.getResolvedComponent uses the executor before storage.
 	name, _ = resolveComponent(src, src.SelfEntity(), name)
 	display, created := src.AddBossBar(id, name)
 	if !created {
@@ -212,8 +197,6 @@ func bossbarAdd(src Source, input string, args []string, id string) (int32, erro
 	return int32(len(src.BossBarIDs())), feedbackToAdmins(src, "commands.bossbar.create.success", display)
 }
 
-// bossbarRemove runs /bossbar remove <id>; it answers how many bars remain.
-// vanilla: BossBarCommands.removeBar
 func bossbarRemove(src Source, id string) (int32, error) {
 	display, remaining, ok := src.RemoveBossBar(id)
 	if !ok {
@@ -222,8 +205,6 @@ func bossbarRemove(src Source, id string) (int32, error) {
 	return int32(remaining), feedbackToAdmins(src, "commands.bossbar.remove.success", display)
 }
 
-// bossbarList runs /bossbar list; its feedback is not echoed to the admins.
-// vanilla: BossBarCommands.listBars
 func bossbarList(src Source) (int32, error) {
 	bars := src.BossBars()
 	if len(bars) == 0 {
@@ -236,8 +217,6 @@ func bossbarList(src Source) (int32, error) {
 	return int32(len(bars)), src.Feedback("commands.bossbar.list.bars.some", entityCount(len(bars)), formatList(displays))
 }
 
-// bossbarGet runs /bossbar get <id> value|max|visible|players.
-// vanilla: BossBarCommands.getValue, getMax, getVisible, getPlayers
 func bossbarGet(src Source, args []string, id string) (int32, error) {
 	if len(args) < 3 {
 		return 0, nil
@@ -272,8 +251,6 @@ func bossbarGet(src Source, args []string, id string) (int32, error) {
 	return 0, nil
 }
 
-// bossbarSetName runs /bossbar set <id> name <name>.
-// vanilla: BossBarCommands.setName
 func bossbarSetName(src Source, input string, args []string, id string) (int32, error) {
 	text, ok := greedyArgument(input, "bossbar", "set", args[1], "name")
 	if !ok {
@@ -283,7 +260,6 @@ func bossbarSetName(src Source, input string, args []string, id string) (int32, 
 	if perr != nil {
 		return 0, nil
 	}
-	// vanilla: ComponentArgument.getResolvedComponent uses the executor before storage.
 	name, _ = resolveComponent(src, src.SelfEntity(), name)
 	res := src.SetBossBarName(id, name)
 	if !res.Existed {
@@ -295,9 +271,6 @@ func bossbarSetName(src Source, input string, args []string, id string) (int32, 
 	return 0, feedbackToAdmins(src, "commands.bossbar.set.name.success", res.Display)
 }
 
-// bossbarSetEnum runs /bossbar set <id> color|style <word>: names is the
-// word list the setter's index addresses.
-// vanilla: BossBarCommands.setColor, setStyle
 func bossbarSetEnum(src Source, id, prop, word string, names []string, set func(string, int32) BossBarResult) (int32, error) {
 	index := slices.Index(names, word)
 	if index < 0 {
@@ -306,9 +279,6 @@ func bossbarSetEnum(src Source, id, prop, word string, names []string, set func(
 	return bossbarSetDone(src, id, prop, set(id, int32(index)), 0)
 }
 
-// bossbarSetNumber runs /bossbar set <id> max|value <number>, where the
-// number reads at least min.
-// vanilla: BossBarCommands.setMax, setValue
 func bossbarSetNumber(src Source, args []string, id, prop string, min int64, set func(string, int32) BossBarResult) (int32, error) {
 	if len(args) < 4 {
 		return 0, nil
@@ -320,8 +290,6 @@ func bossbarSetNumber(src Source, args []string, id, prop string, min int64, set
 	return bossbarSetDone(src, id, prop, set(id, int32(v)), int32(v), entityCount(int(v)))
 }
 
-// bossbarSetDone answers a bar edit's outcome: the unknown id and the
-// unchanged value refuse, and the change reports result and its feedback.
 func bossbarSetDone(src Source, id, prop string, res BossBarResult, result int32, with ...protocol.Text) (int32, error) {
 	if !res.Existed {
 		return 0, bossbarUnknown(src, id)
@@ -332,9 +300,6 @@ func bossbarSetDone(src Source, id, prop string, res BossBarResult, result int32
 	return result, feedbackToAdmins(src, "commands.bossbar.set."+prop+".success", append([]protocol.Text{res.Display}, with...)...)
 }
 
-// bossbarSetPlayers runs /bossbar set <id> players [<targets>]; naming no
-// targets, or none that are online, empties the bar.
-// vanilla: BossBarCommands.setPlayers
 func bossbarSetPlayers(src Source, input string, args []string, id string) (int32, error) {
 	var targets []Target
 	if len(args) > 3 {
@@ -362,8 +327,6 @@ func bossbarSetPlayers(src Source, input string, args []string, id string) (int3
 		res.Display, entityCount(len(targets)), formatNames(targets))
 }
 
-// bossbarSetVisible runs /bossbar set <id> visible <visible>.
-// vanilla: BossBarCommands.setVisible
 func bossbarSetVisible(src Source, args []string, id string) (int32, error) {
 	if len(args) < 4 {
 		return 0, nil
@@ -389,8 +352,6 @@ func bossbarSetVisible(src Source, args []string, id string) (int32, error) {
 	return 0, feedbackToAdmins(src, "commands.bossbar.set.visible.success.hidden", res.Display)
 }
 
-// bossbarUnknown refuses an id that names no bar.
-// vanilla: BossBarCommands.getBossBar
 func bossbarUnknown(src Source, id string) error {
 	return refuse(src, "commands.bossbar.unknown", protocol.Text{Text: id})
 }

@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// failureSource is a Source that records the failures sent to it.
 type failureSource struct {
 	Source
 	failures []protocol.Text
@@ -30,8 +29,6 @@ func (s *failureSource) Feedback(key string, with ...protocol.Text) error {
 	return nil
 }
 
-// panickingSaySource is a failureSource whose every /say panics, counting
-// the says that reached it.
 type panickingSaySource struct {
 	failureSource
 	says int
@@ -58,10 +55,6 @@ func TestAPanickingCommandAnswersCommandFailed(t *testing.T) {
 	}
 }
 
-// TestAPanickingFunctionLineEndsItsRunSilently checks that a game-loop
-// function whose first line panics returns, tells nobody, and drops the rest
-// of its run.
-// vanilla: ServerFunctionManager.execute
 func TestAPanickingFunctionLineEndsItsRunSilently(t *testing.T) {
 	fn, err := compileFunction(ForLevel(PermLevelGamemasters), PermLevelGamemasters, "t:boom", []string{"say first", "say second"})
 	if err != nil {

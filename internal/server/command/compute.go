@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Compute is the /compute command.
 var Compute = Command{
 	Name:  "compute",
 	Level: PermLevelGamemasters,
@@ -19,8 +18,6 @@ var Compute = Command{
 	Run:   runCompute,
 }
 
-// The keys the /compute command answers with.
-// vanilla: ComputeCommand
 const (
 	computeExactKey           = "command.compute.result.unnamed.exact"
 	computeRoundedKey         = "command.compute.result.unnamed.rounded"
@@ -32,9 +29,6 @@ const (
 	computeFloatProviderRegis = "minecraft:context_float_provider"
 )
 
-// computeNode builds /compute: the context sources, each type's provider
-// taking a scale behind the float.
-// vanilla: ComputeCommand.register
 func computeNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -44,10 +38,6 @@ func computeNode() *Node {
 	}
 }
 
-// computeSources builds the three context sources (default, block, entity),
-// each taking a float or an integer provider; scale puts /compute's scale
-// behind the float provider.
-// vanilla: LootContextSources.addContextSources
 func computeSources(scale bool) []*Node {
 	provider := func(parser int32, check func(string) *ParseError, children ...*Node) *Node {
 		return &Node{
@@ -78,10 +68,6 @@ func computeSources(scale bool) []*Node {
 	}
 }
 
-// parseProviderArg reads a provider argument: an identifier names a data
-// registry entry (so a bare number is a lookup that fails), anything else is
-// an inline provider's SNBT.
-// vanilla: ResourceOrIdArgument.parse
 func parseProviderArg(text, registryName string, decode func(nbt.Tag) (registry.LootNumber, string, error), ref func(string) (registry.LootNumber, string)) (registry.LootNumber, *ParseError) {
 	var zero registry.LootNumber
 	if name, n, ok := readIdentifier(text); ok && n == len(text) {
@@ -131,9 +117,6 @@ func checkFloatProviderArg(text string) *ParseError {
 	return err
 }
 
-// runCompute runs /compute: the context a source names, then the provider
-// evaluated against it.
-// vanilla: ComputeCommand
 func runCompute(src Source, input string, args []string) (int32, error) {
 	lc, rest, err := computeContext(src, input, args)
 	if lc == nil {
@@ -157,11 +140,6 @@ func runCompute(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// computeContext resolves a context source (default, block or entity) at
-// args[0] into the context its provider is evaluated against, and returns
-// the words after it. A nil context means the command stops with the error,
-// a refusal already sent when there is one.
-// vanilla: LootContextSources.addContextSources
 func computeContext(src Source, input string, args []string) (*rules.LootContext, []string, error) {
 	lc := &rules.LootContext{}
 	if self := src.SelfEntity(); self != nil {
@@ -201,9 +179,6 @@ func computeContext(src Source, input string, args []string) (*rules.LootContext
 	return nil, nil, nil
 }
 
-// readComputeProvider reads the type word at rest[0] and the provider after
-// it. The kind is "integer" or "float", or empty when the words did not
-// read, and the words after the provider come back.
 func readComputeProvider(src Source, input string, rest []string) (p registry.LootNumber, kind string, tail []string) {
 	if len(rest) < 2 {
 		return p, "", nil
@@ -225,9 +200,6 @@ func readComputeProvider(src Source, input string, rest []string) (p registry.Lo
 	return p, rest[0], rest[1+span:]
 }
 
-// evalFailed answers a provider that threw: an uncaught exception is
-// command.failed, an ArithmeticException the invalid value.
-// vanilla: Commands.performCommand, ComputeCommand.computeAsInt
 func evalFailed(src Source, p registry.LootNumber, err error) error {
 	if errors.Is(err, rules.ErrLookupIndex) {
 		return refuse(src, "command.failed")
@@ -235,7 +207,6 @@ func evalFailed(src Source, p registry.LootNumber, err error) error {
 	return invalidValue(src, p, err.Error())
 }
 
-// vanilla: ComputeCommand.throwInvalidValue
 func invalidValue(src Source, p registry.LootNumber, value string) error {
 	reason := protocol.Text{Text: value}
 	if ref, ok := p.(registry.LootProviderRef); ok {
@@ -244,7 +215,6 @@ func invalidValue(src Source, p registry.LootNumber, value string) error {
 	return refuse(src, computeInvalidKey, reason)
 }
 
-// vanilla: ComputeCommand.printExactOutput, ComputeCommand.printRoundedOutput
 func computeFeedback(src Source, p registry.LootNumber, unnamedKey, namedKey string, with ...protocol.Text) error {
 	if ref, ok := p.(registry.LootProviderRef); ok {
 		return src.Feedback(namedKey, append([]protocol.Text{{Text: ref.Name}}, with...)...)
@@ -252,8 +222,6 @@ func computeFeedback(src Source, p registry.LootNumber, unnamedKey, namedKey str
 	return src.Feedback(unnamedKey, with...)
 }
 
-// computeInt answers the int provider's value.
-// vanilla: ComputeCommand.computeAsInt
 func computeInt(src Source, lc *rules.LootContext, p registry.LootNumber) (int32, error) {
 	v, err := rules.EvalIntProvider(p, lc, src.Random())
 	if err != nil {
@@ -263,8 +231,6 @@ func computeInt(src Source, lc *rules.LootContext, p registry.LootNumber) (int32
 	return resultOf(v, computeFeedback(src, p, computeExactKey, computeNamedExactKey, protocol.Text{Number: &n}))
 }
 
-// computeFloat answers the float provider's value times the scale, floored.
-// vanilla: ComputeCommand.computeAsFloat
 func computeFloat(src Source, lc *rules.LootContext, p registry.LootNumber, scale float32) (int32, error) {
 	original, err := rules.EvalFloatProvider(p, lc, src.Random())
 	if err != nil {
@@ -273,7 +239,6 @@ func computeFloat(src Source, lc *rules.LootContext, p registry.LootNumber, scal
 	if f := float64(original); math.IsNaN(f) || math.IsInf(f, 0) {
 		return 0, invalidValue(src, p, formatJavaFloat(original))
 	}
-	// Mth.floor(float): the (int) cast, one less where it rounded up.
 	scaled := original * scale
 	result := rules.JavaF2I(float64(scaled))
 	if scaled < float32(result) {
@@ -286,9 +251,6 @@ func computeFloat(src Source, lc *rules.LootContext, p registry.LootNumber, scal
 	return resultOf(result, computeFeedback(src, p, computeRoundedKey, computeNamedRoundedKey, protocol.Text{Float: &original}, protocol.Text{Number: &n}))
 }
 
-// weightOverflowError is the command parse failure of a weighted list whose
-// total weight overflows: vanilla throws from the list's constructor, so no
-// codec wraps it. vanilla: CommandDispatcher.parseNodes
 func weightOverflowError(err error, cursor int) *ParseError {
 	return &ParseError{Key: "command.exception", With: []string{err.Error()}, Cursor: cursor}
 }

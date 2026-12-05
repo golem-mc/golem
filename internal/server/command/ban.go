@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Ban is the /ban command.
 var Ban = Command{
 	Name:  "ban",
 	Level: PermLevelAdmins,
@@ -12,9 +11,6 @@ var Ban = Command{
 	Run:   runBan,
 }
 
-// banNode builds the /ban command tree: player profiles, then an optional
-// reason.
-// vanilla: BanPlayerCommands
 func banNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -41,10 +37,6 @@ func banNode() *Node {
 	}
 }
 
-// runBan runs /ban <targets> [reason], banning and disconnecting each player
-// ("Banned by an operator." by default). Already-banned players are skipped;
-// it fails only when nobody is left.
-// vanilla: BanPlayerCommands.banPlayers
 func runBan(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -79,8 +71,6 @@ func runBan(src Source, input string, args []string) (int32, error) {
 	return int32(banned), nil
 }
 
-// banReasonText is the reason component a ban feedback and a ban list entry
-// carry: the text given, or vanilla's "Banned by an operator." default.
 func banReasonText(reason string, hasReason bool) protocol.Text {
 	if !hasReason {
 		return protocol.Text{Translate: "multiplayer.disconnect.banned.reason.default"}

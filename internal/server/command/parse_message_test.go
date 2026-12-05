@@ -70,9 +70,6 @@ func TestSignableArgumentsRootRedirect(t *testing.T) {
 		}
 	}
 
-	// A non-root redirect contributes its own arguments and retains a parsed
-	// message on the redirecting node. Root redirects exclude only the child
-	// context, preserving any arguments parsed before that boundary.
 	message := &Node{Type: NodeArgument, Name: "before", Parser: ParserMessage}
 	root := &Node{Children: []*Node{message}}
 	message.Redirect = &Node{Children: []*Node{{Type: NodeArgument, Name: "after", Parser: ParserMessage, Greedy: true, Executable: true}}}

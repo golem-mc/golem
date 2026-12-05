@@ -2,9 +2,6 @@ package command
 
 import "testing"
 
-// TestWildcardMatch checks the resource selector's matching: * spans any
-// run, ? one character, and the case counts.
-// vanilla: FilenameUtils.wildcardMatch
 func TestWildcardMatch(t *testing.T) {
 	for _, tc := range []struct {
 		name, pattern string
@@ -27,9 +24,6 @@ func TestWildcardMatch(t *testing.T) {
 	}
 }
 
-// TestReadResourcePattern checks that a pattern stops at the first
-// character it cannot hold and takes the minecraft namespace when it names
-// none. vanilla: ResourceSelectorArgument.readPattern, ensureNamespaced
 func TestReadResourcePattern(t *testing.T) {
 	for _, tc := range []struct {
 		word, pattern string

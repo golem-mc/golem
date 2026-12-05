@@ -6,8 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Trigger is the /trigger command, open to every player.
-// vanilla: TriggerCommand
 var Trigger = Command{
 	Name:  "trigger",
 	Level: 0,
@@ -29,9 +27,6 @@ func triggerNode() *Node {
 	}}}
 }
 
-// primedTriggerCompletions offers the trigger objectives the runner's score
-// is unlocked in.
-// vanilla: TriggerCommand.suggestObjectives
 func primedTriggerCompletions(ctx any, partial string) (int, []string) {
 	src, ok := ctx.(Source)
 	if !ok || src.SelfEntity() == nil {
@@ -51,8 +46,6 @@ func primedTriggerCompletions(ctx any, partial string) (int, []string) {
 	return 0, Suggestions(partial, names...)
 }
 
-// runTrigger runs /trigger <objective> [add|set <value>], answering the
-// score's new value (set's value).
 func runTrigger(src Source, _ string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil

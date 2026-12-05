@@ -7,26 +7,13 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The path's reads and writes. The reads walk the tags its elements
-// name; the writes go through places, which hold each tag together with
-// the way to write it back where it lives — the Go value types need the
-// write-back when a list changes length, where the vanilla node writes
-// through an object it holds a reference to.
-
-// maxNesting is the depth the game allows an NBT tag; a write past it,
-// counting a node per path element below the value, is refused.
-// vanilla: NbtPathArgument.ERROR_DATA_TOO_DEEP
 const maxNesting = 512
 
-// nbtPlace is where one tag the path names sits: the tag and the way to
-// put a changed one back where it lives. The root sits in no place, so
-// its write is nil.
 type nbtPlace struct {
 	get nbt.Tag
 	set func(nbt.Tag)
 }
 
-// hasRootMatch reports a leading {...} filter, which tests the whole root.
 func (p nbtPath) hasRootMatch() bool {
 	if len(p.nodes) == 0 {
 		return false
@@ -35,7 +22,6 @@ func (p nbtPath) hasRootMatch() bool {
 	return ok
 }
 
-// existingTarget resolves one existing storage tag without creating any parents.
 func (p nbtPath) existingTarget(root nbt.CompoundTag, allowIndex bool) nbt.Tag {
 	var tag nbt.Tag = root
 	for _, node := range p.nodes {
@@ -83,7 +69,6 @@ func (p nbtPath) canRemoveLive(root nbt.CompoundTag) bool {
 	return p.canInsertLive(root)
 }
 
-// rootKey is the only root entry this path can edit, if it names one.
 func (p nbtPath) rootKey() (string, bool) {
 	nodes := p.nodes
 	if len(nodes) > 0 {
@@ -102,18 +87,12 @@ func (p nbtPath) rootKey() (string, bool) {
 	return "", false
 }
 
-// replace writes the tag back to its place, so a growth or the shrink
-// of a list the caller worked on reaches the place the list lives in.
 func (p nbtPlace) replace(tag nbt.Tag) {
 	if p.set != nil {
 		p.set(tag)
 	}
 }
 
-// get answers the tags the path names in root; a step that names nothing
-// is the vanilla not-found refusal, spelled with the path's own text up
-// to where the failing element ended.
-// vanilla: NbtPathArgument$NbtPath.get
 func (p nbtPath) get(root nbt.Tag) ([]nbt.Tag, *pathError) {
 	current := []nbt.Tag{root}
 	for i, node := range p.nodes {
@@ -129,9 +108,6 @@ func (p nbtPath) get(root nbt.Tag) ([]nbt.Tag, *pathError) {
 	return current, nil
 }
 
-// countMatching answers how many tags the path names, none being none
-// rather than a refusal, which is what the /execute data test asks by.
-// vanilla: NbtPathArgument$NbtPath.countMatching
 func (p nbtPath) countMatching(root nbt.Tag) int {
 	current := []nbt.Tag{root}
 	for _, node := range p.nodes {
@@ -147,8 +123,6 @@ func (p nbtPath) countMatching(root nbt.Tag) int {
 	return len(current)
 }
 
-// elementEnd is where the element at index ended in the text the path
-// was typed as, which is how far its refusal spells the path with.
 func (p nbtPath) elementEnd(index int) int {
 	if index < len(p.ends) {
 		return p.ends[index]
@@ -156,11 +130,6 @@ func (p nbtPath) elementEnd(index int) int {
 	return len(p.original)
 }
 
-// placesCreated walks the places the path's elements name, each missing
-// one created as the tag the next element prefers — the last one as the
-// default given — the shape the vanilla get-or-create composes, turned
-// into places so the writes that follow write back.
-// vanilla: NbtPathArgument$NbtPath.getOrCreate
 func (p nbtPath) placesCreated(root nbt.Tag, last func() nbt.Tag) ([]nbtPlace, *pathError) {
 	current := []nbtPlace{{get: root}}
 	for i, node := range p.nodes {
@@ -182,8 +151,6 @@ func (p nbtPath) placesCreated(root nbt.Tag, last func() nbt.Tag) ([]nbtPlace, *
 	return current, nil
 }
 
-// placesFound walks the places the path's elements name, creating
-// nothing: the parents a removal walks, which names only what is there.
 func (p nbtPath) placesFound(root nbt.Tag) []nbtPlace {
 	if len(p.nodes) == 0 {
 		return []nbtPlace{{get: root}}
@@ -199,10 +166,6 @@ func (p nbtPath) placesFound(root nbt.Tag) []nbtPlace {
 	return current
 }
 
-// set puts value at every place the path names, the missing parents
-// along it created, and answers how many of the places changed. The
-// first write takes a copy of the value and the rest take copies of that copy.
-// vanilla: NbtPathArgument$NbtPath.set
 func (p nbtPath) set(root nbt.Tag, value nbt.Tag) (int, *pathError) {
 	if nbtTooDeep(value, len(p.nodes)) {
 		return 0, pathRefusal(pathTooDeepKey)
@@ -237,10 +200,6 @@ func (p nbtPath) set(root nbt.Tag, value nbt.Tag) (int, *pathError) {
 	return changed, nil
 }
 
-// insert puts values into each collection the path names at index (negative
-// from the end, -1 appending), answering how many changed. A created place
-// is an empty list; a typed array grows the same, skipping non-numbers.
-// vanilla: NbtPathArgument$NbtPath.insert
 func (p nbtPath) insert(index int, root nbt.Tag, values []nbt.Tag) (int, *pathError) {
 	ins := make([]nbt.Tag, len(values))
 	for i, value := range values {
@@ -311,23 +270,15 @@ func (p nbtPath) insert(index int, root nbt.Tag, values []nbt.Tag) (int, *pathEr
 	return changed, nil
 }
 
-// insertListTag puts value at the position of the list given, keeping a
-// mixed list's entries unwrapped as the SNBT reader does.
-// vanilla: ListTag.addTag
 func insertListTag(list *nbt.List, pos int, value nbt.Tag) {
 	items := slices.Insert(list.Items, pos, value)
 	if value.Type() == nbt.TypeCompound {
-		// A list containing a compound has the compound element type even when mixed.
 		*list = nbt.List{Elem: nbt.TypeCompound, Items: items}
 		return
 	}
 	*list = nbt.ListOf(items)
 }
 
-// remove takes the places the path names out and answers how many went;
-// a path that names nothing removes none, which the caller reports as its
-// own no-change refusal.
-// vanilla: NbtPathArgument$NbtPath.remove
 func (p nbtPath) remove(root nbt.Tag) int {
 	if len(p.nodes) == 0 {
 		return 0
@@ -340,9 +291,6 @@ func (p nbtPath) remove(root nbt.Tag) int {
 	return removed
 }
 
-// nbtTooDeep reports whether a tag below the depth given would nest the
-// whole write past the depth the game allows.
-// vanilla: NbtPathArgument$NbtPath.isTooDeep
 func nbtTooDeep(tag nbt.Tag, depth int) bool {
 	if depth >= maxNesting {
 		return true
@@ -364,31 +312,15 @@ func nbtTooDeep(tag nbt.Tag, depth int) bool {
 	return false
 }
 
-// nbtPathNode is one element of a path: the tags it names, the places
-// they write back through, what a value set at them changes and what
-// taking them out removes. The lists and the typed arrays read as the
-// collections the game counts them among; because a Go slice is a value,
-// the array's write-back rebuilds it where its container lives.
 type nbtPathNode interface {
-	// getTag appends the tags the node names in tag to results.
 	getTag(tag nbt.Tag, results []nbt.Tag) []nbt.Tag
-	// places appends the places of the tags the node names in the parent,
-	// creating them where nothing is as the preferred answers.
 	places(parent nbtPlace, preferred func() nbt.Tag, out []nbtPlace) []nbtPlace
-	// found is places creating nothing: the tags that are there only.
 	found(parent nbtPlace, out []nbtPlace) []nbtPlace
-	// preferredParent is what a missing parent of the node's place is
-	// created as.
 	preferredParent() nbt.Tag
-	// setTagAt puts value at the node's place in the parent, answering
-	// whether anything changed.
 	setTagAt(parent nbtPlace, value func() nbt.Tag) int
-	// removeAt takes the node's place out of the parent, answering
-	// whether anything was there.
 	removeAt(parent nbtPlace) int
 }
 
-// compoundChildNode is a compound's entry, by its name.
 type compoundChildNode struct{ name string }
 
 func (n compoundChildNode) getTag(tag nbt.Tag, results []nbt.Tag) []nbt.Tag {
@@ -451,12 +383,8 @@ func (n compoundChildNode) removeAt(parent nbtPlace) int {
 	return 1
 }
 
-// indexedElementNode is one element of a collection by its index; a
-// negative index counts from the end.
 type indexedElementNode struct{ index int }
 
-// resolveIndex is where the index falls in a collection of n elements,
-// reporting whether an element lies there.
 func (n indexedElementNode) resolveIndex(size int) (int, bool) {
 	index := n.index
 	if index < 0 {
@@ -476,9 +404,6 @@ func (n indexedElementNode) getTag(tag nbt.Tag, results []nbt.Tag) []nbt.Tag {
 	return results
 }
 
-// arrayElementSetter is the write of one element of a typed array: the
-// value narrowed to the array's kind, the whole array rebuilt and put back
-// where it lives. A value no number narrows leaves the array alone.
 func arrayElementSetter(parent nbtPlace, kind nbt.Type, elements []nbt.Tag, index int) func(nbt.Tag) {
 	return func(t nbt.Tag) {
 		narrowed, ok := arrayNarrow(kind, t)
@@ -494,7 +419,6 @@ func arrayElementSetter(parent nbtPlace, kind nbt.Type, elements []nbt.Tag, inde
 }
 
 func (n indexedElementNode) places(parent nbtPlace, preferred func() nbt.Tag, out []nbtPlace) []nbtPlace {
-	// An index never creates an element, so the preferred goes unread.
 	return n.found(parent, out)
 }
 
@@ -506,8 +430,6 @@ func (n indexedElementNode) found(parent nbtPlace, out []nbtPlace) []nbtPlace {
 		}
 		return out
 	}
-	// A typed array keeps its numbers; an element written through one is
-	// narrowed and the whole array put back where it lives.
 	if elements, kind, isArray := arrayElements(parent.get); isArray {
 		if index, in := n.resolveIndex(len(elements)); in {
 			out = append(out, nbtPlace{get: elements[index], set: arrayElementSetter(parent, kind, elements, index)})
@@ -574,7 +496,6 @@ func (n indexedElementNode) removeAt(parent nbtPlace) int {
 	return 0
 }
 
-// allElementsNode is every element of a collection.
 type allElementsNode struct{}
 
 func (allElementsNode) getTag(tag nbt.Tag, results []nbt.Tag) []nbt.Tag {
@@ -588,8 +509,6 @@ func (allElementsNode) getTag(tag nbt.Tag, results []nbt.Tag) []nbt.Tag {
 func (allElementsNode) places(parent nbtPlace, preferred func() nbt.Tag, out []nbtPlace) []nbtPlace {
 	if list, ok := parent.get.(nbt.List); ok {
 		if len(list.Items) == 0 {
-			// The empty list keeps one element of the kind the next element
-			// prefers, the create the vanilla get-or-else stands in.
 			created := preferred()
 			insertListTag(&list, 0, created)
 			parent.replace(list)
@@ -659,8 +578,6 @@ func (allElementsNode) setTagAt(parent nbtPlace, value func() nbt.Tag) int {
 			parent.replace(list)
 			return 1
 		}
-		// The one value replaces every element; a list already holding it
-		// everywhere answers nothing changed.
 		v := value()
 		changed := len(list.Items)
 		for _, element := range list.Items {
@@ -681,8 +598,6 @@ func (allElementsNode) setTagAt(parent nbtPlace, value func() nbt.Tag) int {
 	}
 	if elements, kind, isArray := arrayElements(parent.get); isArray {
 		if len(elements) == 0 {
-			// Vanilla adds the one element and counts the write whatever
-			// the add answers.
 			if narrowed, ok := arrayNarrow(kind, value()); ok {
 				if tag, ok := arrayOfKind(kind, []nbt.Tag{narrowed}); ok {
 					parent.replace(tag)
@@ -702,8 +617,6 @@ func (allElementsNode) setTagAt(parent nbtPlace, value func() nbt.Tag) int {
 		}
 		narrowed, ok := arrayNarrow(kind, v)
 		if !ok {
-			// An element no number reads clears the array, which the throw
-			// discards with the rest of the uncommitted write.
 			return 0
 		}
 		replaced := make([]nbt.Tag, len(elements))
@@ -737,8 +650,6 @@ func (allElementsNode) removeAt(parent nbtPlace) int {
 	return 0
 }
 
-// matchElementNode is the elements of a list that carry a compound's
-// entries.
 type matchElementNode struct{ pattern nbt.CompoundTag }
 
 func (n matchElementNode) getTag(tag nbt.Tag, results []nbt.Tag) []nbt.Tag {
@@ -755,7 +666,6 @@ func (n matchElementNode) getTag(tag nbt.Tag, results []nbt.Tag) []nbt.Tag {
 }
 
 func (n matchElementNode) places(parent nbtPlace, preferred func() nbt.Tag, out []nbtPlace) []nbtPlace {
-	// vanilla: NbtPathArgument.MatchElementNode.getOrCreateTag
 	found := n.found(parent, out)
 	if len(found) > len(out) {
 		return found
@@ -839,8 +749,6 @@ func (n matchElementNode) removeAt(parent nbtPlace) int {
 	return removed
 }
 
-// matchObjectNode is a compound's entry that carries a compound's
-// entries, by its name.
 type matchObjectNode struct {
 	name    string
 	pattern nbt.CompoundTag
@@ -913,9 +821,6 @@ func (n matchObjectNode) removeAt(parent nbtPlace) int {
 	return 0
 }
 
-// matchRootObjectNode is the whole root, when it carries a compound's
-// entries; it reads the root alone and writes nothing.
-// vanilla: NbtPathArgument$MatchRootObjectNode
 type matchRootObjectNode struct{ pattern nbt.CompoundTag }
 
 func (n matchRootObjectNode) getTag(tag nbt.Tag, results []nbt.Tag) []nbt.Tag {

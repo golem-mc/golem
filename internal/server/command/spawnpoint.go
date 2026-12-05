@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// Spawnpoint is the /spawnpoint command.
 var Spawnpoint = Command{
 	Name:  "spawnpoint",
 	Level: PermLevelGamemasters,
@@ -14,9 +13,6 @@ var Spawnpoint = Command{
 	Run:   runSpawnpoint,
 }
 
-// spawnpointNode builds the /spawnpoint command tree, matching the
-// vanilla report: optional player targets, then an optional position
-// for it, then an optional rotation to arrive facing.
 func spawnpointNode() *Node {
 	targetsArg := runnable(entityArg("targets", &EntityArg{PlayersOnly: true}))
 	posArg := &Node{
@@ -42,9 +38,6 @@ func spawnpointNode() *Node {
 	}
 }
 
-// runSpawnpoint runs /spawnpoint [targets] [pos] [rotation], which sets
-// where the named players - or the body the runner's @s names - come back
-// when they die; the spawn is saved with them and used by their respawn.
 func runSpawnpoint(src Source, input string, args []string) (int32, error) {
 	word, rest := "", args
 	if len(args) > 0 && !isCoordish(args[0]) {
@@ -55,9 +48,6 @@ func runSpawnpoint(src Source, input string, args []string) (int32, error) {
 		return 0, err
 	}
 
-	// The position is where the runner stands unless the command names one.
-	// A rotation after it is folded the way the vanilla server folds the one
-	// its feedback carries, and kept with the point.
 	pos := world.SpawnPos{
 		X: rules.BlockOf(src.Position().X),
 		Y: rules.BlockOf(src.Position().Y),
@@ -69,8 +59,6 @@ func runSpawnpoint(src Source, input string, args []string) (int32, error) {
 		if !ok {
 			return 0, nil
 		}
-		// The block_pos argument is a spawnable one, which the vanilla
-		// server reads through getSpawnablePos.
 		if !inSpawnableBounds(float64(x), float64(y), float64(z)) {
 			return 0, refuse(src, keyPosOutOfBounds)
 		}
@@ -90,8 +78,6 @@ func runSpawnpoint(src Source, input string, args []string) (int32, error) {
 		target.SetSpawnPoint(pos, yaw, pitch, src.DimensionName())
 	}
 
-	// The vanilla feedback reads where the spawn point is, which way it
-	// faces, in which dimension, and who it was set for.
 	key := "commands.spawnpoint.success.single"
 	with := []protocol.Text{
 		entityCount(int(pos.X)),
@@ -109,13 +95,10 @@ func runSpawnpoint(src Source, input string, args []string) (int32, error) {
 	return resultOf(int32(len(targets)), feedbackToAdmins(src, key, with...))
 }
 
-// WrapDegrees folds an angle into [-180, 180).
 func WrapDegrees(v float32) float32 {
 	return world.WrapDegrees(v)
 }
 
-// ClampPitch keeps a pitch between looking straight down and straight up,
-// which is the range a spawn point's pitch can hold.
 func ClampPitch(v float32) float32 {
 	return min(max(v, -90), 90)
 }

@@ -4,9 +4,6 @@ import (
 	"testing"
 )
 
-// TestGiveReadsAToolComponent: the component the issue's example gives is
-// kept on the stack, in the rules and flags it names.
-// vanilla: Tool.CODEC
 func TestGiveReadsAToolComponent(t *testing.T) {
 	t.Parallel()
 	stack, ok := parseItemStack(`diamond_sword[tool={rules:[],can_destroy_blocks_in_creative:true}]`)

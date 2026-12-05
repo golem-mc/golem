@@ -7,19 +7,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestItemSlotsArmorRange checks armor.* names the body slot beside the four
-// the 100s band covers.
 func TestItemSlotsArmorRange(t *testing.T) {
 	slots, ok := itemSlots("armor.*")
 	if !ok {
 		t.Fatal("armor.* is not a known slot word")
 	}
 	want := map[ItemSlot]bool{
-		ItemSlot(103): true, // head
-		ItemSlot(102): true, // chest
-		ItemSlot(101): true, // legs
-		ItemSlot(100): true, // feet
-		ItemSlot(105): true, // body
+		ItemSlot(103): true,
+		ItemSlot(102): true,
+		ItemSlot(101): true,
+		ItemSlot(100): true,
+		ItemSlot(105): true,
 	}
 	if len(slots) != len(want) {
 		t.Fatalf("armor.* names %v, want the five armour slots", slots)
@@ -31,8 +29,6 @@ func TestItemSlotsArmorRange(t *testing.T) {
 	}
 }
 
-// TestItemModifierSetNameTargets checks that set_name reads its target.
-// vanilla: SetNameFunction.CODEC
 func TestItemModifierSetNameTargets(t *testing.T) {
 	for snbt, want := range map[string]bool{
 		`{type:"set_name",name:"Hi",target:"item_name"}`:   true,

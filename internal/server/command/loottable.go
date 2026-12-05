@@ -7,17 +7,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// lootTableRef is the table a /loot rolls: a registered one by name, or an
-// inline one the command carried.
 type lootTableRef struct {
 	name   string
 	inline *registry.LootTable
 }
 
-// parseLootTable reads a loot table argument: an identifier names a table,
-// anything else is an inline table's SNBT. The refusals stand at the
-// argument's end.
-// vanilla: ResourceOrIdArgument.parse
 func parseLootTable(text string) (lootTableRef, *ParseError) {
 	if name, n, ok := readIdentifier(text); ok && n == len(text) {
 		name = registry.Qualify(name)
@@ -48,20 +42,13 @@ func parseLootTable(text string) (lootTableRef, *ParseError) {
 	return lootTableRef{name: inlineLootTableName, inline: &table}, nil
 }
 
-// inlineLootTableName stands for an inline table where a roll needs the
-// table's own name; no registered table has it.
 const inlineLootTableName = "minecraft:inline"
 
-// lootTableKnown says whether the server rolls a table by the name.
 func lootTableKnown(name string) bool {
 	_, ok := registry.FindLootTable(name)
 	return ok
 }
 
-// decodeLootTable reads an inline loot table with the data-pack codec. The
-// message is the codec's refusal, empty for none; the error is
-// datapack.ErrWeightOverflow, which is no codec refusal.
-// vanilla: LootTable.DIRECT_CODEC
 func decodeLootTable(tag nbt.Tag) (registry.LootTable, string, error) {
 	table, err := datapack.DecodeLootTableValue(nbtJSON(tag))
 	if errors.Is(err, datapack.ErrWeightOverflow) {
@@ -76,11 +63,6 @@ func decodeLootTable(tag nbt.Tag) (registry.LootTable, string, error) {
 	return table, "", nil
 }
 
-// unknownLootReference is the refusal of the first loot_table entry naming a
-// table the server does not have, empty for none. The data-pack codec reads
-// the name as a key because packs load their tables in any order; a command
-// resolves it against the loaded registry.
-// vanilla: NestedLootTable.CODEC (LootTable.LIST_CODEC), HolderSetCodec, RegistryFileCodec.decode
 func unknownLootReference(tag nbt.Tag) string {
 	c, ok := tag.(nbt.Compound)
 	if !ok {

@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Attribute is the /attribute command.
 var Attribute = Command{
 	Name:  "attribute",
 	Level: PermLevelGamemasters,
@@ -16,20 +15,14 @@ var Attribute = Command{
 
 const attributeRegistry = "minecraft:attribute"
 
-// AttributeTarget is an entity whose attribute map a command edits.
 type AttributeTarget interface {
 	Entity
 
-	// HasAttributes reports whether the entity is a living one with an
-	// attribute map at all.
 	HasAttributes() bool
 
-	// WithAttributes runs fn over the entity's attributes under its lock.
-	// The changes reach the clients on the next tick.
 	WithAttributes(fn func(a *player.Attributes))
 }
 
-// attributeNode builds the /attribute tree, matching the vanilla report.
 func attributeNode() *Node {
 	lit := func(name string, executable bool, children ...*Node) *Node {
 		return &Node{Type: NodeLiteral, Name: name, Executable: executable, Children: children}
@@ -77,9 +70,6 @@ func attributeNode() *Node {
 	return &Node{Type: NodeLiteral, Name: "attribute", Required: PermLevelGamemasters, Children: []*Node{target}}
 }
 
-// runAttribute runs /attribute <target> <attribute> get|base|modifier ...
-// and answers the value a get returns, scaled and truncated to an int.
-// vanilla: AttributeCommand
 func runAttribute(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	if word == "" || len(rest) < 2 {
@@ -138,7 +128,6 @@ func runAttribute(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// runAttributeBase runs base set|get|reset.
 func runAttributeBase(src Source, holder AttributeTarget, id registry.AttributeID, rest []string, attrName protocol.Text, who func() protocol.Text,
 	scaleAt func(int) (float64, bool)) (int32, error) {
 	if len(rest) == 0 {
@@ -176,7 +165,6 @@ func runAttributeBase(src Source, holder AttributeTarget, id registry.AttributeI
 	return 0, nil
 }
 
-// runAttributeModifier runs modifier add|remove|value get.
 func runAttributeModifier(src Source, holder AttributeTarget, id registry.AttributeID, rest []string, attrName protocol.Text, who func() protocol.Text) (int32, error) {
 	if len(rest) < 2 {
 		return 0, nil
@@ -241,8 +229,6 @@ func runAttributeModifier(src Source, holder AttributeTarget, id registry.Attrib
 	return 0, nil
 }
 
-// lazyFeedback sends the runner's feedback, building its arguments only when
-// someone will see it.
 func lazyFeedback(src Source, key string, with func() []protocol.Text) error {
 	if !wantsFeedback(src) {
 		return nil

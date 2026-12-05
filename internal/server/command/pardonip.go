@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// PardonIP is the /pardon-ip command.
 var PardonIP = Command{
 	Name:  "pardon-ip",
 	Level: PermLevelAdmins,
@@ -14,9 +13,6 @@ var PardonIP = Command{
 	Run:   runPardonIP,
 }
 
-// pardonIPNode builds the /pardon-ip command tree: an address, suggested from
-// the banned addresses.
-// vanilla: PardonIpCommand
 func pardonIPNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -28,7 +24,7 @@ func pardonIPNode() *Node {
 				Name:       "target",
 				Executable: true,
 				Parser:     ParserString,
-				Properties: func(b *protocol.Buffer) { b.PutVarInt(0) }, // single word
+				Properties: func(b *protocol.Buffer) { b.PutVarInt(0) },
 				Suggests:   AskServerSuggestion,
 				Completions: func(ctx any, partial string) (int, []string) {
 					src, ok := ctx.(Source)
@@ -42,10 +38,6 @@ func pardonIPNode() *Node {
 	}
 }
 
-// runPardonIP runs /pardon-ip <target>, lifting the address's ban. A target
-// that is not an address, or an address that is not banned, refuses the
-// command.
-// vanilla: PardonIpCommand.unban
 func runPardonIP(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil

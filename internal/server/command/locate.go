@@ -10,27 +10,21 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Locate is the /locate command.
 var Locate = Command{
 	Name:  "locate",
 	Level: PermLevelGamemasters,
 	Build: locateNode,
 	Run:   runLocate,
-	// Result is the distance to the match.
-	// vanilla: LocateCommand.showLocateResult
 }
 
 const (
 	poiRegistry = "minecraft:point_of_interest_type"
 
-	// vanilla: LocateCommand.MAX_STRUCTURE_SEARCH_RADIUS, in chunks
 	locateStructureRadius = 100
-	// locatePoiRadius is in blocks. vanilla: LocateCommand.locatePoi
-	locatePoiRadius = 256
-	// vanilla: LocateCommand.MAX_BIOME_SEARCH_RADIUS, BIOME_SAMPLE_RESOLUTION_HORIZONTAL, BIOME_SAMPLE_RESOLUTION_VERTICAL
-	locateBiomeRadius = 6400
-	locateBiomeHStep  = 32
-	locateBiomeVStep  = 64
+	locatePoiRadius       = 256
+	locateBiomeRadius     = 6400
+	locateBiomeHStep      = 32
+	locateBiomeVStep      = 64
 
 	locateStructureInvalidKey  = "commands.locate.structure.invalid"
 	locateStructureNotFoundKey = "commands.locate.structure.not_found"
@@ -56,7 +50,6 @@ func locateNode() *Node {
 	}}
 }
 
-// checkPoiArg refuses a point of interest name or tag the registry lacks.
 func checkPoiArg(word string) *ParseError {
 	if tag, isTag := strings.CutPrefix(word, "#"); isTag {
 		tag = registry.Qualify(tag)
@@ -72,8 +65,6 @@ func checkPoiArg(word string) *ParseError {
 	return nil
 }
 
-// runLocate runs /locate structure|biome|poi <name or #tag>.
-// vanilla: LocateCommand
 func runLocate(src Source, _ string, args []string) (int32, error) {
 	if len(args) < 2 {
 		return 0, nil
@@ -99,8 +90,6 @@ func runLocate(src Source, _ string, args []string) (int32, error) {
 
 func floorInt32(v float64) int32 { return int32(math.Floor(v)) }
 
-// locatePoi finds the nearest point of interest of the type or tag.
-// vanilla: LocateCommand.locatePoi
 func locatePoi(src Source, printable string, isTag bool, sx, sy, sz int32) (int32, error) {
 	types := []string{printable}
 	if isTag {
@@ -112,8 +101,6 @@ func locatePoi(src Source, printable string, isTag bool, sx, sy, sz int32) (int3
 	return 0, refuse(src, locatePoiNotFoundKey, protocol.Text{Text: printable})
 }
 
-// locateStructure finds the nearest of the structures an id or tag names.
-// vanilla: LocateCommand.locateStructure
 func locateStructure(src Source, printable string, isTag bool, sx, sy, sz int32) (int32, error) {
 	var ids []string
 	if isTag {
@@ -136,8 +123,6 @@ func locateStructure(src Source, printable string, isTag bool, sx, sy, sz int32)
 		sx, sy, sz, x, 0, z, false)
 }
 
-// locateBiome finds the nearest biome an id or tag names.
-// vanilla: LocateCommand.locateBiome
 func locateBiome(src Source, printable string, isTag bool, sx, sy, sz int32) (int32, error) {
 	allowed := func(biome string) bool { return biome == printable }
 	if isTag {
@@ -156,9 +141,6 @@ func locateBiome(src Source, printable string, isTag bool, sx, sy, sz int32) (in
 		sx, sy, sz, hit.X, hit.Y, hit.Z, true)
 }
 
-// locateName is what the success line calls the match: a tag also names the
-// member found.
-// vanilla: LocateCommand.showLocateResult
 func locateName(printable string, isTag bool, found string) string {
 	if isTag {
 		return printable + " (" + found + ")"
@@ -166,10 +148,6 @@ func locateName(printable string, isTag bool, found string) string {
 	return printable
 }
 
-// locateResult prints the success line with the clickable coordinates and
-// returns the distance. Without includeY the distance and the Y shown are
-// horizontal and "~".
-// vanilla: LocateCommand.showLocateResult
 func locateResult(src Source, key, name string, sx, sy, sz, fx, fy, fz int32, includeY bool) (int32, error) {
 	var distance int64
 	displayedY := protocol.Text{Text: "~"}

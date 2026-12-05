@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Advancement is the /advancement command.
 var Advancement = Command{
 	Name:  "advancement",
 	Level: PermLevelGamemasters,
@@ -21,16 +20,11 @@ var Advancement = Command{
 }
 
 const (
-	// advancementRegistry is the registry the advancement argument names.
-	advancementRegistry = "minecraft:advancement"
-	// advancementNotFoundKey and advancementCriterionNotFoundKey are the
-	// execution-time refusals for an unknown advancement and criterion.
+	advancementRegistry             = "minecraft:advancement"
 	advancementNotFoundKey          = "advancement.advancementNotFound"
 	advancementCriterionNotFoundKey = "commands.advancement.criterionNotFound"
 )
 
-// advancementMode is which advancements around the named one an
-// /advancement applies to. vanilla: AdvancementCommands.Mode
 type advancementMode struct{ parents, children bool }
 
 var advancementModes = map[string]advancementMode{
@@ -40,8 +34,6 @@ var advancementModes = map[string]advancementMode{
 	"until":   {parents: true},
 }
 
-// advancementNode builds the /advancement tree.
-// vanilla: AdvancementCommands.register
 func advancementNode() *Node {
 	action := func(name string) *Node {
 		targets := entityArg("targets", &EntityArg{PlayersOnly: true})
@@ -63,7 +55,7 @@ func advancementNode() *Node {
 			Name:       "criterion",
 			Executable: true,
 			Parser:     ParserString,
-			Properties: func(b *protocol.Buffer) { b.PutVarInt(2) }, // greedy phrase
+			Properties: func(b *protocol.Buffer) { b.PutVarInt(2) },
 			Greedy:     true,
 		}}
 		targets.Children = []*Node{
@@ -83,9 +75,6 @@ func advancementNode() *Node {
 	}
 }
 
-// checkAdvancementID refuses a word that is not a resource location; whether
-// the advancement exists is only known when the command runs.
-// vanilla: ResourceKeyArgument.parse
 func checkAdvancementID(word string) *ParseError {
 	_, n, ok := readIdentifier(word)
 	if !ok {
@@ -106,10 +95,6 @@ func advancementCompletions(_ any, partial string) (int, []string) {
 	return 0, ResourceSuggestions(partial, ids...)
 }
 
-// AdvancementName is how feedback and chat name an advancement: its title in
-// square brackets (chat.square_brackets), coloured by its frame, with the
-// description on hover; an advancement with no display is its bare ID.
-// vanilla: Advancement.name, Advancement.decorateName
 func AdvancementName(n *advancement.Node) protocol.Text {
 	d := n.Display
 	if d == nil {
@@ -145,12 +130,10 @@ func AdvancementName(n *advancement.Node) protocol.Text {
 	return protocol.Text{Translate: "chat.square_brackets", Color: color, With: []protocol.Text{title}}
 }
 
-// DisplayTitle is a display's title component.
 func DisplayTitle(d *registry.AdvancementDisplay) protocol.Text {
 	return advancementDisplayText(d.Title, d.TitleLiteral, d.TitleText)
 }
 
-// DisplayDescription is a display's description component.
 func DisplayDescription(d *registry.AdvancementDisplay) protocol.Text {
 	return advancementDisplayText(d.Description, d.DescriptionLiteral, d.DescriptionText)
 }
@@ -165,9 +148,6 @@ func advancementDisplayText(s string, literal bool, full *protocol.Text) protoco
 	return protocol.Text{Translate: s}
 }
 
-// rawTextCompound copies a raw component tag into a mutable compound, unfolding
-// a list component into its head with the remaining elements appended to extra.
-// vanilla: ComponentSerialization.createFromList
 func rawTextCompound(tag nbt.Tag) nbt.Compound {
 	if fields, ok := nbt.CompoundView(tag); ok {
 		return maps.Clone(fields)
@@ -201,14 +181,9 @@ func appendRawExtra(existing nbt.Tag, added ...nbt.Tag) nbt.List {
 	return nbt.NewList(items)
 }
 
-// advancementAction is the grant or revoke half of an /advancement.
-// vanilla: AdvancementCommands.Action
 type advancementAction struct {
-	key string
-	// perform changes one advancement of one player, reporting whether it
-	// did anything.
-	perform func(p *advancement.Progress, n *advancement.Node) bool
-	// performCriterion does the same for one criterion.
+	key              string
+	perform          func(p *advancement.Progress, n *advancement.Node) bool
 	performCriterion func(p *advancement.Progress, n *advancement.Node, criterion string) bool
 }
 
@@ -246,10 +221,6 @@ var (
 	}
 )
 
-// runAdvancement runs /advancement grant|revoke <targets> only|from|until|
-// through|everything. It answers how many advancements changed, or for the
-// criterion form how many players.
-// vanilla: AdvancementCommands.perform, performCriterion
 func runAdvancement(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
 		return 0, nil
@@ -268,7 +239,6 @@ func runAdvancement(src Source, input string, args []string) (int32, error) {
 	}
 	tree := advancement.Current()
 	if rest[0] == "everything" {
-		// A grant of everything sends its final update without toasts.
 		return advancementPerform(src, players, action, tree.All(), args[0] != "grant")
 	}
 	mode, ok := advancementModes[rest[0]]
@@ -306,8 +276,6 @@ func appendDescendants(out []*advancement.Node, n *advancement.Node) []*advancem
 
 func advancementPerform(src Source, players []Target, action advancementAction, nodes []*advancement.Node, show bool) (int32, error) {
 	advancementCount, playerCount := 0, 0
-	// Held until the feedback is sent: a tick's flush in between would send
-	// the changes with show advancements set, or ahead of the feedback.
 	var releases []func()
 	defer func() {
 		for _, release := range releases {

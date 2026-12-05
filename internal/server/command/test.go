@@ -12,7 +12,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Test manages test instance blocks.
 var Test = Command{
 	Name:  "test",
 	Level: PermLevelGamemasters,
@@ -20,42 +19,28 @@ var Test = Command{
 	Run:   runTest,
 }
 
-// TestInstanceBlock is a test instance block a /test search found.
 type TestInstanceBlock struct {
-	Dimension string
-	X, Y, Z   int32
-	// Test is the block's qualified test id, "" for none.
-	Test string
-	// Structure is empty when the test is not registered.
-	Structure string
-	// Rotation is the test's rotation turned by the block's, in clockwise
-	// quarter turns. vanilla: TestInstanceBlockEntity.getRotation
-	Rotation int32
-	// StructurePos is the structure's north-west corner; Lo and Hi are its
-	// box's lowest and highest cells.
+	Dimension            string
+	X, Y, Z              int32
+	Test                 string
+	Structure            string
+	Rotation             int32
 	StructurePos, Lo, Hi [3]int32
 }
 
 const (
 	testInstanceRegistry = "minecraft:test_instance"
 
-	// vanilla: TestCommand.TEST_NEARBY_SEARCH_RADIUS, TEST_FULL_SEARCH_RADIUS
 	testNearbyRadius = 15
 	testFullRadius   = 250
-	// vanilla: TestCommand.createNewStructure, StructureUtils.MAX_STRUCTURE_SIZE
-	testMaxSize = 48
-	// vanilla: TestCommand.DEFAULT_X_SIZE (and Y, Z)
-	testDefaultSize = 5
-	// vanilla: TestCommand.TEST_POS_Z_OFFSET_FROM_PLAYER
-	testZOffset = 3
-	// testPickReach is how far /test pos looks, in blocks. vanilla: TestCommand.showPos
-	testPickReach = 10.0
+	testMaxSize      = 48
+	testDefaultSize  = 5
+	testZOffset      = 3
+	testPickReach    = 10.0
 
 	resourceSelectorNotFoundKey = "argument.resource_selector.not_found"
 )
 
-// testNode builds the /test tree.
-// vanilla: TestCommand.register
 func testNode() *Node {
 	integer := func(name string, executable bool, children ...*Node) *Node {
 		return &Node{Type: NodeArgument, Name: name, Parser: ParserInteger, Executable: executable, Children: children}
@@ -66,7 +51,7 @@ func testNode() *Node {
 	}}}
 	pos := &Node{Type: NodeLiteral, Name: "pos", Executable: true, Children: []*Node{{
 		Type: NodeArgument, Name: "var", Parser: ParserString, Executable: true,
-		Properties: func(b *protocol.Buffer) { b.PutVarInt(0) }, // single word
+		Properties: func(b *protocol.Buffer) { b.PutVarInt(0) },
 	}}}
 	locate := &Node{Type: NodeLiteral, Name: "locate", Children: []*Node{{
 		Type: NodeArgument, Name: "tests", Parser: ParserResourceSelector, Executable: true,
@@ -114,7 +99,6 @@ func testNode() *Node {
 	return &Node{Type: NodeLiteral, Name: "test", Required: PermLevelGamemasters, Children: children}
 }
 
-// testInstanceIDs lists the registered test instances.
 func testInstanceIDs() []string {
 	for _, reg := range registry.Current() {
 		if reg.Name == testInstanceRegistry {
@@ -124,8 +108,6 @@ func testInstanceIDs() []string {
 	return nil
 }
 
-// testCompletions offers the test ids, the minecraft namespace dropped.
-// vanilla: TestCommand.suggestTestInstanceIds, displayTestId
 func testCompletions(_ any, partial string) (int, []string) {
 	matches := ResourceSuggestions(strings.ToLower(partial), testInstanceIDs()...)
 	for i, id := range matches {
@@ -134,9 +116,6 @@ func testCompletions(_ any, partial string) (int, []string) {
 	return 0, matches
 }
 
-// readResourcePattern reads a selector's pattern, namespaced, and its length
-// in the word.
-// vanilla: ResourceSelectorArgument.readPattern, ensureNamespaced
 func readResourcePattern(word string) (string, int) {
 	n := 0
 	for n < len(word) && (isCharValid(word[n]) || word[n] == '*' || word[n] == '?') {
@@ -149,8 +128,6 @@ func readResourcePattern(word string) (string, int) {
 	return pattern, n
 }
 
-// selectTests is the registered tests the pattern matches.
-// vanilla: ResourceSelectorArgument.parse
 func selectTests(pattern string) []string {
 	var out []string
 	for _, id := range testInstanceIDs() {
@@ -161,8 +138,6 @@ func selectTests(pattern string) []string {
 	return out
 }
 
-// checkTestSelector refuses a selector no registered test matches, or one
-// with more than the pattern in the word.
 func checkTestSelector(word string) *ParseError {
 	pattern, n := readResourcePattern(word)
 	if len(selectTests(pattern)) == 0 {
@@ -174,9 +149,6 @@ func checkTestSelector(word string) *ParseError {
 	return nil
 }
 
-// wildcardMatch matches name against a pattern where * is any run of
-// characters and ? any one, case-sensitively.
-// vanilla: FilenameUtils.wildcardMatch
 func wildcardMatch(name, pattern string) bool {
 	star, mark := -1, 0
 	i, j := 0, 0
@@ -201,7 +173,6 @@ func wildcardMatch(name, pattern string) bool {
 	return j == len(pattern)
 }
 
-// runTest dispatches /test to its subcommand.
 func runTest(src Source, _ string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -232,9 +203,6 @@ func runTest(src Source, _ string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// testBlocks selects by source position; a looked-at box ignores intervening
-// blocks and is ordered by its block's distance, not the ray's entry point.
-// vanilla: TestFinder.Builder, StructureUtils.findNearestTest, lookedAtTestPos
 func testBlocks(src Source, mode string, radius int) ([]TestInstanceBlock, error) {
 	p := src.Position()
 	x, y, z := floorInt32(p.X), floorInt32(p.Y), floorInt32(p.Z)
@@ -269,15 +237,11 @@ func testBlocks(src Source, mode string, radius int) ([]TestInstanceBlock, error
 	return blocks, nil
 }
 
-// TestRetries are /test's command retries, independent of a test's flakiness.
-// vanilla: RetryOptions
 type TestRetries struct {
 	Tries       int32
 	UntilFailed bool
 }
 
-// TestRun describes in-place blocks or registered tests to spawn in a grid.
-// vanilla: TestFinder, TestCommand.run, verify
 type TestRun struct {
 	Blocks                   []TestInstanceBlock
 	Tests                    []string
@@ -287,14 +251,12 @@ type TestRun struct {
 	Verify                   bool
 }
 
-// testRunSelection builds the selection and options the runner consumes.
-// vanilla: TestCommand.run, verify, createGameTestInfo
 func testRunSelection(src Source, args []string) (int32, error) {
 	src.StopTests()
 	request := TestRun{Retries: TestRetries{Tries: 1, UntilFailed: true}, Copies: 1, PerRow: 8, Verify: args[0] == "verify"}
 	if request.Verify {
 		request.PerRow = 10
-	} // vanilla: VERIFY_TEST_GRID_AXIS_SIZE
+	}
 	words := args[1:]
 	switch args[0] {
 	case "run", "runmultiple", "verify":
@@ -385,8 +347,6 @@ func testRunSelection(src Source, args []string) (int32, error) {
 	return 1, nil
 }
 
-// testReady reports a block's invalid test or missing template without throwing.
-// vanilla: TestCommand.createGameTestInfo, verifyStructureExists
 func testReady(src Source, b TestInstanceBlock) (bool, error) {
 	if b.Structure == "" {
 		name := protocol.Text{Text: b.Test}
@@ -401,11 +361,8 @@ func testReady(src Source, b TestInstanceBlock) (bool, error) {
 	return true, nil
 }
 
-// testBoxInLook requires entry through a face strictly between the ray's ends;
-// looking from inside the box does not select it.
-// vanilla: AABB.clip, getDirection, clipPoint
 func testBoxInLook(b TestInstanceBlock, from, delta [3]float64) bool {
-	const epsilon = 1e-7 // vanilla: AABB.EPSILON
+	const epsilon = 1e-7
 	for axis, d := range delta {
 		if math.Abs(d) <= epsilon {
 			continue
@@ -428,9 +385,6 @@ func testBoxInLook(b TestInstanceBlock, from, delta [3]float64) bool {
 	return false
 }
 
-// testResetOrClear stops the runner before searching, including when no test
-// matches. Reset deliberately uses the clear error for an empty selection.
-// vanilla: TestCommand.reset, clear
 func testResetOrClear(src Source, args []string) (int32, error) {
 	src.StopTests()
 	radius := testFullRadius
@@ -439,7 +393,7 @@ func testResetOrClear(src Source, args []string) (int32, error) {
 		if err != nil {
 			return 0, err
 		}
-		radius = int(max(0, min(1024, n))) // vanilla: TestCommand.MAX_CLEAR_RADIUS
+		radius = int(max(0, min(1024, n)))
 	}
 	blocks, err := testBlocks(src, args[0], radius)
 	if err != nil {
@@ -477,8 +431,6 @@ func testResetOrClear(src Source, args []string) (int32, error) {
 	return resultOf(count, feedbackToAdmins(src, key, numberText(int64(count))))
 }
 
-// testPlayerPos is the block the player stands in, or the source's.
-// vanilla: TestCommand.playerAndTestInfo
 func testPlayerPos(src Source) (x, y, z int32) {
 	pos := src.Position()
 	if self, ok := src.SelfEntity().(Target); ok {
@@ -487,8 +439,6 @@ func testPlayerPos(src Source) (x, y, z int32) {
 	return floorInt32(pos.X), floorInt32(pos.Y), floorInt32(pos.Z)
 }
 
-// testCreate runs /test create <id> [width [height depth]].
-// vanilla: TestCommand.createNewStructure, createTestPositionAround
 func testCreate(src Source, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -505,7 +455,7 @@ func testCreate(src Source, args []string) (int32, error) {
 		}
 		size[i] = int32(n)
 	}
-	if len(args) == 2 { // width alone sizes every axis
+	if len(args) == 2 {
 		size = [3]int32{size[0], size[0], size[0]}
 	}
 	if size[0] > testMaxSize || size[1] > testMaxSize || size[2] > testMaxSize {
@@ -519,9 +469,6 @@ func testCreate(src Source, args []string) (int32, error) {
 	return resultOf(1, feedbackToAdmins(src, "commands.test.create.success", protocol.Text{Text: id}))
 }
 
-// testContaining is the first test instance block within radius of the
-// point whose structure box holds it.
-// vanilla: StructureUtils.findTestContainingPos
 func testContaining(src Source, x, y, z int32, radius int) (TestInstanceBlock, bool) {
 	for _, b := range src.TestInstanceBlocks(x, y, z, radius, false) {
 		if x >= b.Lo[0] && x <= b.Hi[0] && y >= b.Lo[1] && y <= b.Hi[1] && z >= b.Lo[2] && z <= b.Hi[2] {
@@ -531,9 +478,6 @@ func testContaining(src Source, x, y, z int32, radius int) (TestInstanceBlock, b
 	return TestInstanceBlock{}, false
 }
 
-// testPos runs /test pos [var]: the looked-at block's position in the test
-// that holds it, with a line of Java to copy.
-// vanilla: TestCommand.showPos
 func testPos(src Source, varName string) (int32, error) {
 	self, ok := src.SelfEntity().(Target)
 	if !ok {
@@ -555,10 +499,9 @@ func testPos(src Source, varName string) (int32, error) {
 		HoverText: &protocol.Text{Translate: "commands.test.coordinates.copy"},
 		ClickCopy: fmt.Sprintf("final BlockPos %s = new BlockPos(%d, %d, %d);", varName, rel[0], rel[1], rel[2]),
 	}
-	// vanilla sends the name flattened; the key renders the same.
 	name := protocol.Text{Text: b.Test}
 	if b.Test == "" {
-		name = protocol.Text{Translate: "test_instance_block.invalid_test"} // vanilla: TestInstanceBlockEntity.INVALID_TEST_NAME
+		name = protocol.Text{Translate: "test_instance_block.invalid_test"}
 	}
 	if err := src.Feedback("commands.test.relative_position", name, coords); err != nil {
 		return 0, err
@@ -567,12 +510,8 @@ func testPos(src Source, varName string) (int32, error) {
 	return 1, nil
 }
 
-// dimensionPath is a dimension id's path, its namespace dropped.
 func dimensionPath(dim string) string { return dim[strings.IndexByte(dim, ':')+1:] }
 
-// testLocate runs /test locate <tests>: every block of the selected tests
-// within reach in any dimension, with a click to go there.
-// vanilla: TestCommand.locate
 func testLocate(src Source, selected []string) (int32, error) {
 	if err := src.Message(protocol.Text{Translate: "commands.test.locate.started"}); err != nil {
 		return 0, err
@@ -587,8 +526,6 @@ func testLocate(src Source, selected []string) (int32, error) {
 		}
 		dims[b.Dimension] = true
 		found++
-		// The click stands 3 blocks before the test's front, facing it.
-		// vanilla: Rotation.rotate(Direction.NORTH), Direction.toYRot
 		step := [4][2]int32{{0, -3}, {3, 0}, {0, 3}, {-3, 0}}[b.Rotation&3]
 		tp := fmt.Sprintf("/execute in %s run tp @s %d %d %d %d 0", b.Dimension, b.X+step[0], b.Y, b.Z+step[1], (b.Rotation&3)*90)
 		distance := "N/A"
@@ -618,9 +555,6 @@ func testLocate(src Source, selected []string) (int32, error) {
 	return resultOf(found, feedbackToAdmins(src, "commands.test.locate.done", numberText(int64(found))))
 }
 
-// testPlayerCoordinates sends a click back to where the player stands,
-// unless the player and every test found are in the overworld.
-// vanilla: TestCommand.outputPlayerCoordinates, isPlayerInCurrentTestDimension
 func testPlayerCoordinates(src Source, dims map[string]bool) error {
 	self, ok := src.SelfEntity().(Target)
 	if !ok {

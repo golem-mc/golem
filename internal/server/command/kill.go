@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Kill is the /kill command.
 var Kill = Command{
 	Name:  "kill",
 	Level: PermLevelGamemasters,
@@ -12,9 +11,6 @@ var Kill = Command{
 	Run:   runKill,
 }
 
-// killNode builds the /kill command tree, matching the vanilla
-// report: the command runs bare, killing the body the runner's @s names,
-// and takes a set of entities to kill instead.
 func killNode() *Node {
 	return &Node{
 		Type:       NodeLiteral,
@@ -27,11 +23,6 @@ func killNode() *Node {
 	}
 }
 
-// runKill runs /kill [targets] (default the runner's @s): living bodies die
-// to generic-kill damage at its largest, anything else (items, arrows,
-// projectiles, orbs) is discarded, and the death message is "killed by
-// magic". It answers how many it killed.
-// vanilla: KillCommand.kill
 func runKill(src Source, input string, args []string) (int32, error) {
 	word, _ := splitTargets(input, args)
 	targets, err := resolveEntitiesOrSelf(src, word)
@@ -49,8 +40,6 @@ func runKill(src Source, input string, args []string) (int32, error) {
 	key := "commands.kill.success.single"
 	with := []protocol.Text{formatDisplayNames(targets)}
 	if len(targets) > 1 {
-		// The vanilla feedback for several counts them rather than naming
-		// them.
 		key = "commands.kill.success.multiple"
 		with = []protocol.Text{entityCount(len(targets))}
 	}

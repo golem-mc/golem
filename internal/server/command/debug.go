@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// DebugCommand is the /debug command: the tick profiler and function traces.
 var DebugCommand = Command{
 	Name:  "debug",
 	Level: PermLevelAdmins,
@@ -18,7 +17,6 @@ var DebugCommand = Command{
 	Run:   runDebug,
 }
 
-// The translation keys /debug answers with.
 const (
 	debugStartedKey        = "commands.debug.started"
 	debugStoppedKey        = "commands.debug.stopped"
@@ -31,8 +29,6 @@ const (
 	debugTraceTimeLayout   = "2006-01-02_15.04.05"
 )
 
-// debugNode builds the /debug tree.
-// vanilla: DebugCommand.register
 func debugNode() *Node {
 	name := &Node{Type: NodeArgument, Name: "name", Parser: ParserFunction, Executable: true,
 		Check: checkFunctionSyntax, Suggests: AskServerSuggestion, Completions: functionCompletions}
@@ -76,9 +72,6 @@ func runDebug(src Source, input string, args []string) (int32, error) {
 	return 1, nil
 }
 
-// runDebugFunction runs the named functions with a tracer writing
-// debug/debug-trace-<time>.txt under the server directory.
-// vanilla: DebugCommand.TraceCustomExecutor.runGuarded
 func runDebugFunction(src Source, word string) error {
 	fns, err := namedFunctions(src, word)
 	if err != nil {
@@ -132,9 +125,6 @@ func runDebugFunction(src Source, word string) error {
 	return f.finish(nil)
 }
 
-// functionTracer writes the trace file: one line per call, command, result
-// and error, indented by call depth. All methods are no-ops on nil.
-// vanilla: DebugCommand.Tracer
 type functionTracer struct {
 	file          *os.File
 	out           *bufio.Writer
@@ -153,7 +143,6 @@ func openTracer(dir, name string) (*functionTracer, error) {
 	return &functionTracer{file: out, out: bufio.NewWriter(out)}, nil
 }
 
-// write buffers s; a write error resurfaces at Flush and is dropped there.
 func (t *functionTracer) write(s string) { _, _ = t.out.WriteString(s) }
 
 func (t *functionTracer) println(s string) {
@@ -173,7 +162,6 @@ func (t *functionTracer) indentAndSave(depth int) {
 	t.lastIndent = depth
 }
 
-// newLine ends a command line still waiting for its result.
 func (t *functionTracer) newLine() {
 	if t.waitingResult {
 		t.write("\n")
@@ -213,8 +201,6 @@ func (t *functionTracer) onCall(depth int, id string, size int) {
 	t.write("[F] " + id + " size=" + strconv.Itoa(size) + "\n")
 }
 
-// onError notes a command's failure; a refusal's message went to the
-// silenced source, so only its kind is known here.
 func (t *functionTracer) onError(err error) {
 	if t == nil {
 		return

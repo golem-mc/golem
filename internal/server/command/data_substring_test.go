@@ -32,7 +32,6 @@ func TestSubstringProcessorCountsUTF16Units(t *testing.T) {
 		}
 	}
 
-	// The cut falls inside the surrogate pair; the result stays valid UTF-8.
 	got, err := run("a😀b", "0", "2")
 	if err != nil || !utf8.ValidString(got) || !strings.HasPrefix(got, "a") {
 		t.Errorf("a😀b range 0 2 = (%q, %v), want valid UTF-8 starting with a", got, err)

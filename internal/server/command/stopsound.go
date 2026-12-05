@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Stopsound is the /stopsound command.
 var Stopsound = Command{
 	Name:  "stopsound",
 	Level: PermLevelGamemasters,
@@ -12,10 +11,6 @@ var Stopsound = Command{
 	Run:   runStopsound,
 }
 
-// stopsoundNode builds /stopsound <targets> [<source>|*] [<sound>]: a source
-// literal or "*" for any source, then the sound, the sources being
-// /playsound's.
-// vanilla: StopSoundCommand.register
 func stopsoundNode() *Node {
 	targets := runnable(entityArg("targets", &EntityArg{PlayersOnly: true}, []*Node{{Type: NodeLiteral, Name: "*", Children: []*Node{soundArgNode()}}}...))
 	for _, source := range playSoundSources {
@@ -34,8 +29,6 @@ func stopsoundNode() *Node {
 	}
 }
 
-// runStopsound sends Stop Sound to the targets and says what it stopped.
-// vanilla: StopSoundCommand.stopSound
 func runStopsound(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	targets, err := resolvePlayers(src, word)
@@ -74,7 +67,6 @@ func runStopsound(src Source, input string, args []string) (int32, error) {
 	return resultOf(n, feedbackToAdmins(src, "commands.stopsound.success.sourceless.any"))
 }
 
-// playSoundSourceName is the word a source's number goes by.
 func playSoundSourceName(category int32) string {
 	for _, source := range playSoundSources {
 		if source.category == category {

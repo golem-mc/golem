@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// List is the /list command.
 var List = Command{
 	Name:  "list",
 	Level: 0,
@@ -14,17 +13,11 @@ var List = Command{
 	Run:   runList,
 }
 
-// Translation keys for the /list command's output, as the vanilla client's
-// language files know them. Sending a translation rather than a finished
-// sentence lets each player read it in the language they play in.
 const (
 	listPlayersKey   = "commands.list.players"
 	listNameAndIDKey = "commands.list.nameAndId"
 )
 
-// listNode builds the /list command tree, matching the vanilla
-// report: the command runs bare, and takes a uuids literal that asks for
-// names with UUIDs.
 func listNode() *Node {
 	return &Node{
 		Type:       NodeLiteral,
@@ -40,9 +33,6 @@ func listNode() *Node {
 	}
 }
 
-// runList runs /list: commands.list.players with the count, the max and the
-// comma-separated names, each with its UUID in parentheses under "uuids".
-// vanilla: ListPlayersCommand
 func runList(src Source, input string, args []string) (int32, error) {
 	showUUIDs := len(args) > 0 && args[0] == "uuids"
 	targets := src.OnlineTargets()
@@ -52,9 +42,6 @@ func runList(src Source, input string, args []string) (int32, error) {
 		playerListText(targets, showUUIDs)))
 }
 
-// playerListText builds the text component for the list of player names, the
-// way ComponentUtils.formatList does in vanilla: empty for no players, the
-// name alone for one, and a run of names separated by a gray ", " for more.
 func playerListText(targets []Target, showUUIDs bool) protocol.Text {
 	switch len(targets) {
 	case 0:
@@ -72,10 +59,6 @@ func playerListText(targets []Target, showUUIDs bool) protocol.Text {
 	return protocol.Text{Extra: extra}
 }
 
-// playerNameText builds the text component for a single player: the display
-// name, or with showUUIDs a translation of "commands.list.nameAndId" carrying
-// the plain name and the UUID, which the client renders as "Name (uuid)".
-// vanilla: ListPlayersCommand.listPlayers
 func playerNameText(p Target, showUUIDs bool) protocol.Text {
 	if showUUIDs {
 		return protocol.Text{

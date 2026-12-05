@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Enchant is the /enchant command.
 var Enchant = Command{
 	Name:  "enchant",
 	Level: PermLevelGamemasters,
@@ -17,11 +16,8 @@ var Enchant = Command{
 	Run:   runEnchant,
 }
 
-// enchantmentRegistry is the registry the enchantment argument is parsed
-// against, the one ResourceArgument.resource names.
 const enchantmentRegistry = "minecraft:enchantment"
 
-// The translation keys /enchant answers with.
 const (
 	enchantFailedKey             = "commands.enchant.failed"
 	enchantFailedEntityKey       = "commands.enchant.failed.entity"
@@ -31,11 +27,6 @@ const (
 	enchantSuccessKey            = "commands.enchant.success."
 )
 
-// enchantNode builds the /enchant tree, matching the vanilla wire: any
-// entities as targets, then the enchantment out of its registry — executable
-// on its own, one being the level then — and the level behind it, at least
-// zero.
-// vanilla: EnchantCommand.register
 func enchantNode() *Node {
 	targetsArg := entityArg("targets", entityTargets())
 	enchantmentArg := &Node{
@@ -63,12 +54,6 @@ func enchantNode() *Node {
 	}
 }
 
-// runEnchant runs /enchant <targets> <enchantment> [level] on each living
-// target's main-hand item that may take it. The level is checked against the
-// enchantment first; a single target that cannot take it refuses the
-// command, while several such targets are skipped.
-// It answers how many items took the enchantment.
-// vanilla: EnchantCommand.enchant
 func runEnchant(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	if len(rest) < 1 {
@@ -103,10 +88,6 @@ func runEnchant(src Source, input string, args []string) (int32, error) {
 		return 0, refuse(src, enchantFailedLevelKey, entityCount(int(level)), entityCount(int(def.MaxLevel)))
 	}
 
-	// The main-hand slot answers only for a living body here, which is
-	// the one shape of target the command may enchant. The read, the check
-	// and the write are one hold of the target's lock, so a sword dropped or
-	// a slot re-selected between them cannot take the enchanted copy.
 	var tracker responseTracker[Entity]
 	for _, target := range targets {
 		var (
@@ -120,7 +101,6 @@ func runEnchant(src Source, input string, args []string) (int32, error) {
 			case !rules.CanEnchant(stack, id):
 				failKey, failWith = enchantFailedIncompatibleKey, []protocol.Text{{Text: rules.ItemName(stack).Plain()}}
 			default:
-				// vanilla: EnchantmentHelper.updateEnchantments skips a missing component.
 				if level <= 0 || stack.Removes(protocol.DataComponentEnchantments) {
 					return stack, false
 				}
@@ -148,11 +128,6 @@ func runEnchant(src Source, input string, args []string) (int32, error) {
 		})
 }
 
-// enchantNameText is an enchantment's name with its level the way the
-// feedback carries it: the description, gray or the red the curses wear,
-// with the level's numerals behind it — which a single-level enchantment at
-// level one does not carry.
-// vanilla: Enchantment.getFullname
 func enchantNameText(id, level int32, def *registry.EnchantmentDef) protocol.Text {
 	name := protocol.Text{
 		Translate: "enchantment." + strings.Replace(def.Name, ":", ".", 1),

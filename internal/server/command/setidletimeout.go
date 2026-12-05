@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// SetIdleTimeout is the /setidletimeout command.
 var SetIdleTimeout = Command{
 	Name:  "setidletimeout",
 	Level: PermLevelAdmins,
@@ -27,9 +26,6 @@ var SetIdleTimeout = Command{
 	Run: runSetIdleTimeout,
 }
 
-// runSetIdleTimeout sets the minutes a player may idle before the kick;
-// zero turns the kick off.
-// vanilla: SetPlayerIdleTimeoutCommand
 func runSetIdleTimeout(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil

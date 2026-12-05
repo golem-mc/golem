@@ -1,6 +1,5 @@
 package command
 
-// Deop is the /deop command.
 var Deop = Command{
 	Name:  "deop",
 	Level: PermLevelAdmins,
@@ -8,7 +7,6 @@ var Deop = Command{
 	Run:   runDeop,
 }
 
-// deopNode builds the /deop command tree, the twin of /op's.
 func deopNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -28,8 +26,6 @@ func deopNode() *Node {
 	}
 }
 
-// runDeop runs /deop <targets>, which takes the permission level away
-// again and tells the clients the same way.
 func runDeop(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil

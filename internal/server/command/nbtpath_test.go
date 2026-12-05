@@ -6,13 +6,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// The NBT path argument's own facts: what a path's text reads as, and what
-// the four operations through one do to a tag.
-
-// TestNBTPathParse reads the path forms the vanilla grammar takes: the
-// plain keys with their dots, the quoted ones, the selectors, the
-// matchers and the sevens that refuse.
-// vanilla: NbtPathArgument.parse
 func TestNBTPathParse(t *testing.T) {
 	t.Parallel()
 	type nodeShape struct {
@@ -45,8 +38,6 @@ func TestNBTPathParse(t *testing.T) {
 		{text: "foo.bar", nodes: []nodeShape{
 			{kind: "child", name: "foo"}, {kind: "child", name: "bar"}}},
 		{text: `f."oo ba".r`, nodes: []nodeShape{
-			// A quoted key may carry the spaces the tokenizer splits on;
-			// its element ends where its quote does.
 			{kind: "child", name: "f"}, {kind: "child", name: "oo ba"}, {kind: "child", name: "r"}}},
 		{text: "foo[]", nodes: []nodeShape{{kind: "child", name: "foo"}, {kind: "all"}}},
 		{text: "foo[0]", nodes: []nodeShape{{kind: "child", name: "foo"}, {kind: "index"}}},
@@ -76,7 +67,6 @@ func TestNBTPathParse(t *testing.T) {
 		}
 	}
 
-	// The refusals: what the vanilla grammar will not take.
 	texts := []string{"", "foo[", "foo]", ".", "foo..bar", "foo[bar]"}
 	for _, text := range texts {
 		if _, err := parseNBTPath(text); err == nil {
@@ -84,7 +74,6 @@ func TestNBTPathParse(t *testing.T) {
 		}
 	}
 
-	// The not-found refusal spells the path up to the failing element.
 	root := nbt.Compound{"m": nbt.Compound{"q": nbt.Int(9)}}
 	missing, err := parseNBTPath("m.q.x")
 	if err != nil {
@@ -97,14 +86,10 @@ func TestNBTPathParse(t *testing.T) {
 	}
 	_, refusal = parseRefusingHelper(t, "m[].x")
 	if refusal == nil || refusal.with[0] != "m[]" {
-		// The prefix ends where the failing element did, not at the
-		// whole path.
 		t.Errorf("get over a compound refused with %+v, want nothing found of %q", refusal, "m[]")
 	}
 }
 
-// parseRefusingHelper reads a path only to ask it over a root that holds
-// a compound, so its all-elements finds nothing.
 func parseRefusingHelper(t *testing.T, text string) ([]nbt.Tag, *pathError) {
 	t.Helper()
 	path, err := parseNBTPath(text)
@@ -114,9 +99,6 @@ func parseRefusingHelper(t *testing.T, text string) ([]nbt.Tag, *pathError) {
 	return path.get(nbt.Compound{"m": nbt.Int(1)})
 }
 
-// TestNBTPathOperations walks the four operations a /data command takes
-// through a path over one compound.
-// vanilla: NbtPathArgument$NbtPath
 func TestNBTPathOperations(t *testing.T) {
 	t.Parallel()
 	root := nbt.Compound{"m": nbt.Compound{"q": nbt.Int(9)}}
@@ -125,7 +107,6 @@ func TestNBTPathOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The read of what is there and of what is not.
 	if tags, refusal := deep.get(root); refusal != nil || len(tags) != 1 || tags[0] != nbt.Int(9) {
 		t.Errorf("get = (%#v, %+v), want the one int", tags, refusal)
 	}
@@ -137,8 +118,6 @@ func TestNBTPathOperations(t *testing.T) {
 		t.Errorf("countMatching of a gone path = %d, want 0", n)
 	}
 
-	// The set: through one that is there, one that lands where nothing
-	// is, and the parents a deeper one creates.
 	changed, refusal := deep.set(root, nbt.Int(3))
 	if refusal != nil || changed != 1 {
 		t.Fatalf("set: (%d, %+v)", changed, refusal)
@@ -163,7 +142,6 @@ func TestNBTPathOperations(t *testing.T) {
 		t.Errorf("set into the missing left %#v", root)
 	}
 
-	// The set through an index and through the all-elements pair.
 	list := nbt.Compound{"list": nbt.List{Elem: nbt.TypeInt, Items: []nbt.Tag{nbt.Int(7), nbt.Int(8)}}}
 	byIndex, _ := parseNBTPath("list[-1]")
 	if changed, refusal := byIndex.set(list, nbt.Int(1)); refusal != nil || changed != 1 {
@@ -181,8 +159,6 @@ func TestNBTPathOperations(t *testing.T) {
 		t.Errorf("all set left %#v", items)
 	}
 
-	// The insert: the append, the prepend and one in the middle; a list
-	// the path grows where nothing was; a list that is no list.
 	single, _ := parseNBTPath("list")
 	if changed, refusal := single.insert(1, list, []nbt.Tag{nbt.Int(6)}); refusal != nil || changed != 1 {
 		t.Errorf("insert: (%d, %+v)", changed, refusal)
@@ -190,8 +166,6 @@ func TestNBTPathOperations(t *testing.T) {
 	if got := itemsOf(list["list"]); len(got) != 3 || got[0] != nbt.Int(5) || got[1] != nbt.Int(6) || got[2] != nbt.Int(5) {
 		t.Errorf("insert left %v", got)
 	}
-	// An insert into a place that holds no list refuses with the list's
-	// own refusal; into a place nothing holds it grows one.
 	notAList := nbt.Compound{"m": nbt.Compound{"q": nbt.Int(9)}}
 	compoundPath, _ := parseNBTPath("m.q")
 	if _, refusal := compoundPath.insert(0, notAList, []nbt.Tag{nbt.Int(1)}); refusal == nil || refusal.key != dataExpectedListKey {
@@ -213,7 +187,6 @@ func TestNBTPathOperations(t *testing.T) {
 		t.Errorf("insert into the missing left %v", got)
 	}
 
-	// The removal: what is there, what is not, and one of a list.
 	if n := deep.remove(root); n != 1 {
 		t.Errorf("remove = %d, want 1", n)
 	}
@@ -231,8 +204,6 @@ func TestNBTPathOperations(t *testing.T) {
 		t.Errorf("element removal left %v", got)
 	}
 
-	// The matchers: the entries a pattern names, and the sets through
-	// them.
 	patternRoot := nbt.Compound{"items": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
 		nbt.Compound{"id": nbt.String("a"), "v": nbt.Int(1)},
 		nbt.Compound{"id": nbt.String("b"), "v": nbt.Int(2)},
@@ -261,7 +232,6 @@ func TestNBTPathOperations(t *testing.T) {
 	}
 }
 
-// itemsOf reads a list's own items.
 func itemsOf(tag nbt.Tag) []nbt.Tag {
 	if list, ok := tag.(nbt.List); ok {
 		return list.Items
@@ -269,11 +239,8 @@ func itemsOf(tag nbt.Tag) []nbt.Tag {
 	return nil
 }
 
-// TestNBTPathArrayOperations checks the four operations over the typed
-// arrays, which the game counts among its collections.
 func TestNBTPathArrayOperations(t *testing.T) {
 	t.Parallel()
-	// An insert grows the array at the index given.
 	root := nbt.Compound{"arr": nbt.IntArray{1, 2}}
 	arr, _ := parseNBTPath("arr")
 	if changed, refusal := arr.insert(1, root, []nbt.Tag{nbt.Int(5)}); refusal != nil || changed != 1 {
@@ -282,7 +249,6 @@ func TestNBTPathArrayOperations(t *testing.T) {
 	if got := root["arr"].(nbt.IntArray); len(got) != 3 || got[0] != 1 || got[1] != 5 || got[2] != 2 {
 		t.Errorf("array insert left %v", got)
 	}
-	// An element set narrows the value; one no number reads changes nothing.
 	first, _ := parseNBTPath("arr[0]")
 	if changed, refusal := first.set(root, nbt.Int(9)); refusal != nil || changed != 1 {
 		t.Errorf("array element set: (%d, %+v)", changed, refusal)
@@ -296,14 +262,12 @@ func TestNBTPathArrayOperations(t *testing.T) {
 	if got := root["arr"].(nbt.IntArray); got[0] != 9 {
 		t.Errorf("string set left %v", got)
 	}
-	// A removal shrinks the array.
 	if n := first.remove(root); n != 1 {
 		t.Errorf("array element remove = %d, want 1", n)
 	}
 	if got := root["arr"].(nbt.IntArray); len(got) != 2 || got[0] != 5 {
 		t.Errorf("array element remove left %v", got)
 	}
-	// The all-elements pair sets every element and clears them all.
 	all, _ := parseNBTPath("arr[]")
 	if changed, refusal := all.set(root, nbt.Int(7)); refusal != nil || changed != 2 {
 		t.Errorf("array all set: (%d, %+v)", changed, refusal)
@@ -352,7 +316,6 @@ func TestNBTPathMatchersCreateAndCompare(t *testing.T) {
 	}
 }
 
-// vanilla: NbtPathArgument.NbtPath.set, AllElementsNode.setTag
 func TestNBTPathSetCopiesEachValue(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{"rows[]", "rows[].child", "rows[{a:1}].child"} {

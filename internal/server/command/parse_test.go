@@ -6,15 +6,10 @@ import (
 	"testing"
 )
 
-// The answer a Match caller sends for a failure: the key, the %s and the
-// cursor in the input, as Commands.finishParsing builds them. This is the
-// mapping internal/server/commands.go, the console and the command blocks each carry.
 func failureAnswer(input string, fail *Failure) (string, []string, int) {
 	if fail.Err != nil {
 		cursor := fail.Err.Cursor
 		if fail.Err.NoContext {
-			// A refusal with no input travels as its message alone; -1 is
-			// no cursor, the way a caller sends no context line for it.
 			cursor = -1
 		}
 		return fail.Err.Key, fail.Err.With, cursor
@@ -32,13 +27,6 @@ func failureAnswer(input string, fail *Failure) (string, []string, int) {
 	return "command.unknown.argument", nil, Tokenize(input)[fail.At].Start
 }
 
-// TestMatchFailureSelection sends whole commands through the tree and
-// expects the error a vanilla server answered them with, the cursor
-// where its reader stopped. A node with more than one argument child speaks
-// for all of them, which is why a malformed coordinate in /tp is an unknown
-// argument where its branch begins rather than the coordinate parser's own
-// error; a node with one child whose error is the only one on the winning
-// branch still names it.
 func TestMatchFailureSelection(t *testing.T) {
 	tree := ForLevel(PermLevelGamemasters)
 	cases := []struct {
@@ -133,11 +121,7 @@ func TestMatchFailureSelection(t *testing.T) {
 		{"effect give @s speed 1000001", keyIntegerBig, []string{"1000000", "1000001"}, 21},
 		{"effect give @s speed 5 256", keyIntegerBig, []string{"255", "256"}, 23},
 		{"effect give @s speed 5 -1", keyIntegerLow, []string{"0", "-1"}, 23},
-		// The time argument's own minimum, refused where its reading ended.
 		{"weather rain 0", keyTimeTooLow, []string{"1", "0"}, 14},
-		// The item parser reads each component entry before it reaches the
-		// bracket it was reading towards, so an unknown name wins over the
-		// missing bracket.
 		{"give @s stone[foo", giveComponentUnknownKey, []string{"minecraft:foo"},
 			strings.Index("give @s stone[foo", "foo")},
 		{"give @s stone[minecraft:damage=1,", giveComponentExpectedKey, nil,
@@ -145,18 +129,10 @@ func TestMatchFailureSelection(t *testing.T) {
 		{"give @s stone[minecraft:damage=1", keyExpectedSymbol, []string{"]"},
 			len("give @s stone[minecraft:damage=1")},
 		{"give @s stone[", keyExpectedSymbol, []string{"]"}, len("give @s stone[")},
-		// An item predicate's tag is looked up, and its bracket is read as a
-		// predicate's own, not a stack's. A predicate's unknown name is the
-		// ResourceLookupRule's, refused with the reader past the identifier,
-		// so the cursor sits at the name's end; the stack path winds its
-		// reader back to the start.
 		{"clear @s #nonexistent", itemTagUnknownKey, []string{"minecraft:nonexistent"},
 			len("clear @s #nonexistent")},
 		{"clear @s #minecraft:logs[bogus]", giveComponentUnknownKey, []string{"minecraft:bogus"},
 			strings.Index("clear @s #minecraft:logs[bogus]", "bogus") + len("bogus")},
-		// A term's '!', the '~' before its sub-predicate and each '|'
-		// alternative are read off, so the bare names behind them are what
-		// the registry is asked about.
 		{"clear @s stone[!bogus]", giveComponentUnknownKey, []string{"minecraft:bogus"},
 			strings.Index("clear @s stone[!bogus]", "bogus") + len("bogus")},
 		{"clear @s stone[damage|bogus]", giveComponentUnknownKey, []string{"minecraft:bogus"},
@@ -165,17 +141,11 @@ func TestMatchFailureSelection(t *testing.T) {
 			strings.Index("clear @s stone[bogus~{}]", "bogus") + len("bogus")},
 		{"give @s stone[!bogus]", giveComponentUnknownKey, []string{"minecraft:bogus"},
 			strings.Index("give @s stone[!bogus]", "bogus")},
-		// Transient components have no codec: the item argument refuses
-		// them, and a predicate keeps only the '~' form.
 		{"give @s stone[creative_slot_lock={}]", giveComponentUnknownKey, []string{"minecraft:creative_slot_lock"},
 			strings.Index("give @s stone[creative_slot_lock={}]", "creative_slot_lock")},
 		{"clear @s *[creative_slot_lock]", keyLiteralIncorrect, []string{"~"}, len("clear @s *[creative_slot_lock")},
 		{"clear @s *[creative_slot_lock=1]", keyLiteralIncorrect, []string{"~"}, len("clear @s *[creative_slot_lock")},
 		{"clear @s *[!map_post_processing]", keyLiteralIncorrect, []string{"~"}, len("clear @s *[!map_post_processing")},
-		// A malformed predicate reads like the packrat grammar it is: an
-		// identifier that reads nowhere is argument.id.invalid back at the
-		// read's start, and a rule that stopped short names the literal it
-		// was reading towards where its longest-failure landed.
 		{"clear @a Stone", keyIDInvalid, nil, strings.Index("clear @a Stone", "Stone")},
 		{"clear @a #", keyIDInvalid, nil, len("clear @a #")},
 		{"clear @s stone[", keyIDInvalid, nil, len("clear @s stone[")},
@@ -186,36 +156,20 @@ func TestMatchFailureSelection(t *testing.T) {
 			strings.Index("clear @s stone[damage~{}x]", "x")},
 		{"clear @s stone[damage", keyLiteralIncorrect, []string{"="}, len("clear @s stone[damage")},
 		{"clear @s stone[damage=1,", keyIDInvalid, nil, len("clear @s stone[damage=1,")},
-		// A bare predicate value is read by the SNBT grammar; 1. is the
-		// double it spells, so the dot behind it is the separator the
-		// list wanted.
 		{"clear @s stone[count=1..5]", keyLiteralIncorrect, []string{"|"},
 			strings.Index("clear @s stone[count=1..5]", "..") + 1},
 		{"clear @s stone[damage|]", keyIDInvalid, nil, strings.Index("clear @s stone[damage|]", "|") + 1},
-		// A list the reader left a tail behind is the dispatcher's missing
-		// separator, on the predicate path and the stack path alike.
 		{"clear @s stone[damage]x", keyExpectedSeparator, nil, strings.Index("clear @s stone[damage]x", "x")},
 		{"give @s stone[damage=1]x", keyExpectedSeparator, nil, strings.Index("give @s stone[damage=1]x", "x")},
-		// A removed stack component carries no value and none may follow
-		// before the list's separator or bracket.
 		{"give @s stone[!damage=1]", keyExpectedSymbol, []string{"]"}, strings.Index("give @s stone[!damage=1]", "=")},
 		{"give @s stone[! damage]", giveComponentUnknownKey, []string{"minecraft:"},
 			strings.Index("give @s stone[! damage]", "! ") + 1},
 		{"give @s stone[!damage x]", keyExpectedSymbol, []string{"]"}, strings.Index("give @s stone[!damage x]", "x")},
-		// A message argument reads the selectors its text carries: only an
-		// unknown or missing selector letter is stepped over, everything
-		// else stops the branch, and text over 256 characters is refused.
 		{"say hi @a[", keyOptionsUnterminated, nil, len("say hi @a[")},
 		{"say hi @a[limit=0]", keyOptionsLimitTooSmall, nil, 16},
-		// The cap counts the UTF-16 code units of the raw text from the
-		// argument's start, so a run of spaces counts as typed and a
-		// non-ASCII message is not refused for its byte count.
 		{"say " + strings.Repeat("a", 257), keyMessageTooLong, []string{"257", "256"}, -1},
 		{"say " + strings.Repeat("a  ", 100), keyMessageTooLong, []string{"300", "256"}, -1},
 		{"say " + strings.Repeat("ф", 257), keyMessageTooLong, []string{"257", "256"}, -1},
-		// A single word's argument left the input's end unread: the
-		// dispatcher's separator rules answer an unknown argument where
-		// the read stopped, an SNBT compound's tail included.
 		{"time set daytime ", "command.unknown.argument", nil, len("time set daytime")},
 		{"function t:one {v:1} trailing", "command.unknown.argument", nil,
 			strings.Index("function t:one {v:1} trailing", "trailing")},
@@ -224,16 +178,8 @@ func TestMatchFailureSelection(t *testing.T) {
 			strings.Index("summon minecraft:cow 0 70 0 {NoAI:1b} extra", "extra")},
 		{"data merge storage t:o {v:1} extra", "command.unknown.argument", nil,
 			strings.Index("data merge storage t:o {v:1} extra", "extra")},
-		// A tail glued to the compound's close stays the dispatcher's
-		// missing separator, at the first character behind the compound.
 		{"summon minecraft:cow 0 70 0 {NoAI:1b}x", keyExpectedSeparator, nil,
 			strings.Index("summon minecraft:cow 0 70 0 {NoAI:1b}x", "x")},
-		// A single trailing space behind a redirecting word is the one
-		// separator its continuation skips, so the read ends with the
-		// input and no command after it: the input's end answers an
-		// unknown command. Behind a word that redirects nowhere the
-		// space stays unread, and so does the one past the first behind
-		// a redirect, where the dispatcher's read picks them up.
 		{"execute as @a ", "command.unknown.command", nil, len("execute as @a ")},
 		{"execute as @a run ", "command.unknown.command", nil, len("execute as @a run ")},
 		{"tp ", "command.unknown.command", nil, len("tp ")},
@@ -254,10 +200,6 @@ func TestMatchFailureSelection(t *testing.T) {
 		}
 	}
 
-	// A block state's names and values read through StringReader.readString,
-	// so either quote form stands for the text inside the quotes, and an
-	// integer value reads through Integer.parseInt, so a padded spelling
-	// names the same value. All of them are accepted.
 	for _, input := range []string{
 		`setblock 0 64 0 oak_log["axis"=y]`,
 		`setblock 0 64 0 oak_log['axis'=y]`,
@@ -275,7 +217,6 @@ func TestMatchFailureSelection(t *testing.T) {
 		}
 	}
 
-	// A greedy message reader runs with the spaces its values trail.
 	for _, input := range []string{
 		`say hi `,
 		`say hi  `,
@@ -285,9 +226,6 @@ func TestMatchFailureSelection(t *testing.T) {
 		}
 	}
 
-	// The quoted spellings vanilla's boolean reader takes read as the
-	// text inside the quotes, so the argument accepts them, and a quoted
-	// hideParticles reaches the effect command's handler the same way.
 	for _, input := range []string{
 		`gamerule keep_inventory "true"`,
 		`gamerule keep_inventory 'false'`,
@@ -298,9 +236,6 @@ func TestMatchFailureSelection(t *testing.T) {
 		}
 	}
 
-	// A /time set below the time argument's minimum reaches the marker
-	// branch beside it, the same word vanilla's dispatcher hands the marker
-	// handler for: accepted, refused only by the command's own run.
 	for _, input := range []string{
 		"time set -5",
 		"time set -5t",
@@ -310,16 +245,10 @@ func TestMatchFailureSelection(t *testing.T) {
 		}
 	}
 
-	// A bare hash reads as the empty location the minecraft namespace fills,
-	// so the function argument accepts it rather than refusing the empty read.
 	if node, _ := Match(tree, "execute if function # run say hi", Tokenize("execute if function # run say hi"), true); node == nil {
 		t.Errorf("bare function tag: refused, want accepted")
 	}
 
-	// An item predicate takes any item, a tag or an item name, and its
-	// bracket list is read as a predicate's own: count joins the components
-	// and the entries need no value. A term may be negated with '!', a
-	// comma group may be '|' alternatives, and a sub-predicate follows '~'.
 	for _, input := range []string{
 		"clear @s *",
 		"clear @s * 1",
@@ -339,8 +268,6 @@ func TestMatchFailureSelection(t *testing.T) {
 		}
 	}
 
-	// An item stack's list takes a '!' entry as the removal of that
-	// component, alone or beside ones it sets.
 	for _, input := range []string{
 		"give @s stone[!damage]",
 	} {
@@ -349,7 +276,6 @@ func TestMatchFailureSelection(t *testing.T) {
 		}
 	}
 
-	// A predicate value the grammar cannot read at all is refused.
 	for _, input := range []string{
 		"clear @s stone[damage~]",
 		"clear @s stone[damage=]",
@@ -361,11 +287,6 @@ func TestMatchFailureSelection(t *testing.T) {
 	}
 }
 
-// TestMatchSNBTComponentValues reads a component list's values with the nbt
-// package's own grammar: the numerals with underscores, the 0x and 0b
-// prefixes and the integer suffixes the grammar takes, and the shapes it
-// refuses, while a value it cannot read at all is named where the grammar
-// stopped.
 func TestMatchSNBTComponentValues(t *testing.T) {
 	tree := ForLevel(PermLevelGamemasters)
 	for _, input := range []string{
@@ -381,13 +302,10 @@ func TestMatchSNBTComponentValues(t *testing.T) {
 		"clear @a stone[damage=0x10l]",
 		"clear @a stone[damage=0x10ub]",
 		"clear @a stone[damage=bool(1)]",
-		// The fraction behind a dot is optional, so a dot alone is a
-		// double and an exponent or a suffix may follow it.
 		"clear @a stone[damage=1.]",
 		"clear @a stone[damage=1.e5]",
 		"clear @a stone[damage=1.f]",
 		"give @a stone[damage=1.]",
-		// A Unicode name escape is valid SNBT and reads as its character.
 		"clear @a stone[item_name=\"\\N{DIGIT ONE}\"]",
 		"give @s stone[item_name=\"\\N{DIGIT ONE}\"]",
 		"give @s stone[damage=1_000]",
@@ -400,9 +318,6 @@ func TestMatchSNBTComponentValues(t *testing.T) {
 		}
 	}
 
-	// A suffix a width letter does not follow, a base prefix with no numeral
-	// behind it, a leading zero and a bracket that closes the wrong shape
-	// are all refused.
 	for _, input := range []string{
 		"clear @a stone[damage=1u]",
 		"clear @a stone[damage=1bb]",
@@ -436,8 +351,6 @@ func TestMatchSNBTComponentValues(t *testing.T) {
 		}
 	}
 
-	// An unterminated value names the refusal the grammar ended on, at its
-	// own failure cursor.
 	for _, tc := range []struct {
 		input  string
 		key    string
@@ -450,9 +363,6 @@ func TestMatchSNBTComponentValues(t *testing.T) {
 			len("clear @s stone[damage='a")},
 		{"clear @s stone[damage=\"abc", "snbt.parser.invalid_string_contents", nil,
 			len("clear @s stone[damage=\"abc")},
-		// An unterminated container names the literal its next byte wanted:
-		// a compound's entry, a list's type letter, an array element's sign
-		// or width letter. vanilla: SnbtGrammar.list_literal, array_prefix
 		{"clear @s stone[damage={", keyLiteralIncorrect, []string{"\""},
 			len("clear @s stone[damage={")},
 		{"clear @s stone[damage=[{", keyLiteralIncorrect, []string{"\""},
@@ -471,9 +381,6 @@ func TestMatchSNBTComponentValues(t *testing.T) {
 			len("clear @s stone[damage=[B;1")},
 		{"clear @a stone[damage={a:1u}]", keyLiteralIncorrect, []string{"b|B"},
 			strings.Index("clear @a stone[damage={a:1u}]", "u") + 1},
-		// A number the float rule cannot finish reads as the longest value
-		// behind it, so the list's separator, not the number's own rule, is
-		// what the refusal names.
 		{"clear @a stone[damage=1e]", keyLiteralIncorrect, []string{"|"},
 			strings.Index("clear @a stone[damage=1e]", "1e]") + 1},
 		{"clear @a stone[damage=1e+]", keyLiteralIncorrect, []string{"|"},
@@ -501,11 +408,6 @@ func TestMatchSNBTComponentValues(t *testing.T) {
 	}
 }
 
-// TestTickRateArgumentReadsABrigadierFloat checks the /tick rate argument
-// is read as brigadier's float with vanilla's 1.0..10000.0 bounds, so a word
-// that is no float and one outside the range stop the command in the walk
-// rather than reaching the handler.
-// vanilla: TickCommand.register, FloatArgumentType.parse
 func TestTickRateArgumentReadsABrigadierFloat(t *testing.T) {
 	tree := ForLevel(PermLevelOwners)
 	for _, tc := range []struct {
@@ -539,9 +441,6 @@ func TestTickRateArgumentReadsABrigadierFloat(t *testing.T) {
 	}
 }
 
-// TestParseTimeArg checks the tick counts ParseTimeArg reads, including its
-// float rounding and int saturation.
-// vanilla: TimeArgument.parse
 func TestParseTimeArg(t *testing.T) {
 	for _, tc := range []struct {
 		arg  string
@@ -552,19 +451,14 @@ func TestParseTimeArg(t *testing.T) {
 		{"100t", 100, true},
 		{"5s", 100, true},
 		{"0.5d", 12000, true},
-		// Fractions round Math.round's way.
 		{"2.5", 3, true},
 		{"0.5t", 1, true},
-		// The number parses as a Java float, so one an integer cannot state
-		// in single precision has already lost digits by the rounding.
 		{"16777217", 16777216, true},
-		// The count saturates at the int range rather than overflowing it.
 		{"100000d", 2147483647, true},
 		{"2147483648", 2147483647, true},
 		{"-2147483648", -2147483648, true},
 		{strings.Repeat("9", 40), 2147483647, true},
 		{"-" + strings.Repeat("9", 40), -2147483648, true},
-		// The shape the walk refuses before the handler reads a value.
 		{"day", 0, false},
 		{"1x", 0, false},
 		{"+5", 0, false},
@@ -576,10 +470,6 @@ func TestParseTimeArg(t *testing.T) {
 	}
 }
 
-// TestBlockDataArgumentNamesMatchTheCommandReport checks the block position
-// argument names a 26.3 commands.json report gives (vanilla:
-// BlockDataAccessor.PROVIDER takes its name from DataCommands' "target" and
-// "source" provider lists); the client's usage hint shows them.
 func TestBlockDataArgumentNamesMatchTheCommandReport(t *testing.T) {
 	root := ForLevel(PermLevelOwners)
 	cases := []struct {

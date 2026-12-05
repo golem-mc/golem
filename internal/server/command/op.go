@@ -5,7 +5,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Op is the /op command.
 var Op = Command{
 	Name:  "op",
 	Level: PermLevelAdmins,
@@ -13,8 +12,6 @@ var Op = Command{
 	Run:   runOp,
 }
 
-// opNode builds the /op command tree: a game_profile target the command
-// runs on.
 func opNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -34,10 +31,6 @@ func opNode() *Node {
 	}
 }
 
-// runOp runs /op <targets>, which raises the targets to the
-// op-permission-level of server.properties and tells their clients what that
-// unlocks: the command tree grows, and the entity event carrying their level
-// tells the client to trust them with the client-gated ones.
 func runOp(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -45,13 +38,6 @@ func runOp(src Source, input string, args []string) (int32, error) {
 	return changeOp(src, input, args, true)
 }
 
-// changeOp is /op and /deop: resolve the targets (online, or an offline-UUID
-// profile in offline mode), update each one's entry, and tell the players
-// whose level moved; with none, vanilla's "nothing changed" refusal.
-//
-// The first grant counts as a change even if the level does not move: it
-// creates the list, and without one nobody is an operator, so no in-game
-// player could have run it.
 func changeOp(src Source, input string, args []string, grant bool) (int32, error) {
 	word, _ := splitTargets(input, args)
 	profiles, err := resolveProfiles(src, word)
@@ -59,8 +45,6 @@ func changeOp(src Source, input string, args []string, grant bool) (int32, error
 		return 0, err
 	}
 
-	// An offline profile has no connection to learn its new level from; the
-	// entry on disk is all it gets.
 	online := make(map[uuid.UUID]Target)
 	for _, target := range src.OnlineTargets() {
 		online[target.Profile().UUID] = target
@@ -69,9 +53,6 @@ func changeOp(src Source, input string, args []string, grant bool) (int32, error
 	creatingList := grant && !src.OpListExists()
 	var changed []player.Profile
 	for _, profile := range profiles {
-		// A grant to a player the list already names, or a revoke of one it
-		// does not, is the no-op vanilla's OpCommand skips: it tests
-		// PlayerList.isOp, list membership, not the level.
 		if src.OpListed(profile) == grant {
 			continue
 		}
@@ -95,8 +76,6 @@ func changeOp(src Source, input string, args []string, grant bool) (int32, error
 		if !grant {
 			key = "commands.deop.failed"
 		}
-		// Neither failure names anyone: the vanilla server throws both as
-		// bare exceptions, which count no success.
 		if err := src.Error(key); err != nil {
 			return 0, err
 		}
@@ -107,10 +86,6 @@ func changeOp(src Source, input string, args []string, grant bool) (int32, error
 	if !grant {
 		key = "commands.deop.success"
 	}
-	// The resends go first, the order vanilla's opPlayers has: the target
-	// hears about its new level in the tree and the entity event before the
-	// feedback names it, and the broadcast that follows reaches the freshly
-	// promoted target too.
 	for _, profile := range changed {
 		if target := online[profile.UUID]; target != nil {
 			target.ResendPermissionState()
@@ -120,9 +95,6 @@ func changeOp(src Source, input string, args []string, grant bool) (int32, error
 		return 0, err
 	}
 	if creatingList {
-		// Everyone the new list does not name held the server's default
-		// level while there was no list; the list taking that away
-		// reaches them the same way a demotion does.
 		changedIDs := make(map[uuid.UUID]bool, len(changed))
 		for _, profile := range changed {
 			changedIDs[profile.UUID] = true

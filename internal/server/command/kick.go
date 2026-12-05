@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Kick is the /kick command.
 var Kick = Command{
 	Name:  "kick",
 	Level: PermLevelAdmins,
@@ -12,9 +11,6 @@ var Kick = Command{
 	Run:   runKick,
 }
 
-// kickNode builds the /kick command tree: player targets, then an optional
-// reason.
-// vanilla: KickCommand
 func kickNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -41,10 +37,6 @@ func kickNode() *Node {
 	}
 }
 
-// runKick runs /kick <targets> [reason]. Each target is disconnected with the
-// reason — the default "Kicked by an operator" where none was given — and the
-// feedback names it.
-// vanilla: KickCommand.kickPlayers
 func runKick(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -59,8 +51,6 @@ func runKick(src Source, input string, args []string) (int32, error) {
 		reason = resolveChatMessage(src, text)
 	}
 	for _, target := range targets {
-		// Feedback first: the target's departure notice could otherwise
-		// reach the runner ahead of the message naming it.
 		if err := feedbackToAdmins(src, "commands.kick.success", target.DisplayName(), reason); err != nil {
 			return 0, err
 		}

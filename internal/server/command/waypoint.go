@@ -10,7 +10,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/scoreboard"
 )
 
-// Waypoint is the /waypoint command.
 var Waypoint = Command{
 	Name:  "waypoint",
 	Level: PermLevelGamemasters,
@@ -18,8 +17,6 @@ var Waypoint = Command{
 	Run:   runWaypoint,
 }
 
-// ParserTeamColor and ParserHexColor are minecraft:team_color and
-// minecraft:hex_color.
 const (
 	ParserTeamColor = 16
 	ParserHexColor  = 17
@@ -33,22 +30,15 @@ const (
 	waypointListSuccess = "commands.waypoint.list.success"
 )
 
-// WaypointTarget is an entity that carries a locator-bar waypoint.
 type WaypointTarget interface {
 	Entity
 
-	// WaypointIcon is the icon the waypoint is drawn with.
 	WaypointIcon() player.LocatorIcon
 
-	// SetWaypointIcon changes the icon and re-tracks the waypoint for the
-	// viewers holding it.
 	SetWaypointIcon(icon player.LocatorIcon)
 
-	// CarriesWaypoint says whether the entity has a waypoint to edit at all.
 	CarriesWaypoint() bool
 
-	// TransmitsWaypoint says whether the entity is on the world's list of
-	// waypoints.
 	TransmitsWaypoint() bool
 }
 
@@ -60,8 +50,6 @@ func teamColorByName(name string) (int32, bool) {
 	return scoreboard.TeamColorRGB(i), true
 }
 
-// parseHexColor reads FF0 or FF0000 as an opaque ARGB colour.
-// vanilla: HexColorArgument.parse
 func parseHexColor(word string) (int32, bool) {
 	if len(word) != 3 && len(word) != 6 {
 		return 0, false
@@ -105,8 +93,6 @@ func checkHexColorArg(word string) *ParseError {
 	return &ParseError{Key: waypointHexKey, With: []string{word}, Cursor: len(word)}
 }
 
-// checkIdentifierArg refuses a word that is no resource location.
-// vanilla: IdentifierArgument.parse
 func checkIdentifierArg(word string) *ParseError {
 	if _, n, ok := readIdentifier(word); !ok || n != len(word) {
 		return &ParseError{Key: "argument.id.invalid", Cursor: 0}
@@ -114,7 +100,6 @@ func checkIdentifierArg(word string) *ParseError {
 	return nil
 }
 
-// waypointNode builds the /waypoint tree, matching the vanilla report.
 func waypointNode() *Node {
 	lit := func(name string, executable bool, children ...*Node) *Node {
 		return &Node{Type: NodeLiteral, Name: name, Executable: executable, Children: children}
@@ -151,9 +136,6 @@ func waypointNode() *Node {
 	}
 }
 
-// runWaypoint runs /waypoint list and /waypoint modify, answering the
-// number of waypoints a list names and 0 for a modify.
-// vanilla: WaypointCommand
 func runWaypoint(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -217,14 +199,10 @@ func runWaypoint(src Source, input string, args []string) (int32, error) {
 	return 0, src.Feedback(feedback.Translate, feedback.With...)
 }
 
-// waypointList names the waypoints the source's dimension tracks.
-// vanilla: WaypointCommand.listWaypoints
 func waypointList(src Source) (int32, error) {
 	dim := src.DimensionName()
 	var names []protocol.Text
 	var transmitters []WaypointTarget
-	// Entities covers players and mobs; Accept is not applied to players, so
-	// the check runs on the result.
 	for _, e := range src.Entities(EntityQuery{Dimension: dim}) {
 		if wt, ok := e.(WaypointTarget); ok && wt.CarriesWaypoint() && wt.TransmitsWaypoint() {
 			transmitters = append(transmitters, wt)

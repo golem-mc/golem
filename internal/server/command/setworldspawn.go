@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
-// Setworldspawn is the /setworldspawn command.
 var Setworldspawn = Command{
 	Name:  "setworldspawn",
 	Level: PermLevelGamemasters,
@@ -14,8 +13,6 @@ var Setworldspawn = Command{
 	Run:   runSetworldspawn,
 }
 
-// setworldspawnNode builds the /setworldspawn command tree, matching
-// the vanilla report: an optional position, then an optional rotation.
 func setworldspawnNode() *Node {
 	posArg := &Node{
 		Type:       NodeArgument,
@@ -39,13 +36,7 @@ func setworldspawnNode() *Node {
 	}
 }
 
-// runSetworldspawn runs /setworldspawn [pos] [rotation], which moves the
-// world spawn: where new players arrive, where a player without a spawn
-// point of their own comes back, and where compasses point.
 func runSetworldspawn(src Source, input string, args []string) (int32, error) {
-	// The rotation is folded the way RespawnData.of folds it — yaw wrapped,
-	// pitch clamped — or 0/0 where none was, the command's ZERO_ROTATION.
-	// vanilla: LevelData.RespawnData.of
 	yaw, pitch := float32(0), float32(0)
 	pos := world.SpawnPos{
 		X: rules.BlockOf(src.Position().X),
@@ -57,8 +48,6 @@ func runSetworldspawn(src Source, input string, args []string) (int32, error) {
 		if !ok {
 			return 1, nil
 		}
-		// The block_pos argument is a spawnable one, which the vanilla
-		// server reads through getSpawnablePos.
 		if !inSpawnableBounds(float64(x), float64(y), float64(z)) {
 			return 0, refuse(src, keyPosOutOfBounds)
 		}
@@ -75,7 +64,6 @@ func runSetworldspawn(src Source, input string, args []string) (int32, error) {
 	}
 	pos.Yaw, pos.Pitch = yaw, pitch
 
-	// vanilla: SetWorldSpawnCommand.setSpawn
 	dimension := src.DimensionName()
 	src.SetWorldSpawn(pos, dimension)
 	return resultOf(1, feedbackToAdmins(src, "commands.setworldspawn.success",

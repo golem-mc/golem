@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Damage is the /damage command.
 var Damage = Command{
 	Name:  "damage",
 	Level: PermLevelGamemasters,
@@ -14,31 +13,18 @@ var Damage = Command{
 	Run:   runDamage,
 }
 
-// DamageTarget is an entity the /damage command can hurt.
 type DamageTarget interface {
-	// Damage hurts the entity through its normal hurt pipeline and reports
-	// whether the hurt took hold; false means the entity was invulnerable to
-	// the type or inside its post-hit window.
-	// vanilla: Entity.hurtServer
 	Damage(amount float32, damageType registry.DamageType, origin DamageOrigin) bool
 }
 
-// DamageOrigin is what the at, by and from clauses of /damage add to the
-// damage source; the zero value is a source with no position and no entity.
-// vanilla: DamageSource
 type DamageOrigin struct {
-	// At is the explicit source position of the at clause.
-	At *player.Position
-	// Direct is what carried the blow, the entity of the by clause.
+	At     *player.Position
 	Direct Entity
-	// Cause is who is responsible, the entity of the from clause; Direct
-	// answers for it when nil.
-	Cause Entity
+	Cause  Entity
 }
 
 const damageTypeRegistry = "minecraft:damage_type"
 
-// damageNode builds the /damage tree.
 func damageNode() *Node {
 	entityNode := func(name string) *Node {
 		return runnable(entityArg(name, &EntityArg{Single: true}))
@@ -76,9 +62,6 @@ func damageNode() *Node {
 	return &Node{Type: NodeLiteral, Name: "damage", Required: PermLevelGamemasters, Children: []*Node{target}}
 }
 
-// runDamage runs /damage <target> <amount> [<damageType> [at <location> |
-// by <entity> [from <cause>]]]; the type is minecraft:generic when left out.
-// vanilla: DamageCommand.damage
 func runDamage(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	if word == "" || len(rest) < 1 {
@@ -119,10 +102,6 @@ func runDamage(src Source, input string, args []string) (int32, error) {
 		protocol.Text{Text: formatJavaFloat(float32(amount))}, target.DisplayName()))
 }
 
-// damageOrigin reads the words after the damage type: `at <location>` or
-// `by <entity> [from <cause>]`. ok is false for words the parser would have
-// refused.
-// vanilla: DamageCommand.register
 func damageOrigin(src Source, input string, words []string) (origin DamageOrigin, ok bool, err error) {
 	switch words[0] {
 	case "at":

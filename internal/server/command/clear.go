@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Clear is the /clear command.
 var Clear = Command{
 	Name:  "clear",
 	Level: PermLevelGamemasters,
@@ -17,9 +16,6 @@ var Clear = Command{
 	Run:   runClear,
 }
 
-// clearNode builds the /clear command tree, matching the vanilla
-// report: player targets, then an optional item to clear, then an optional
-// limit on how many of it to take.
 func clearNode() *Node {
 	targetsArg := runnable(entityArg("targets", &EntityArg{PlayersOnly: true}))
 	itemArg := &Node{
@@ -51,9 +47,6 @@ func clearNode() *Node {
 	}
 }
 
-// runClear runs /clear [targets] [item] [count], which empties the
-// targets' inventories - or takes only the named item out of them, up to the
-// count when one is given.
 func runClear(src Source, input string, args []string) (int32, error) {
 	word, rest := splitTargets(input, args)
 	targets, err := resolvePlayersOrSelf(src, word)
@@ -61,11 +54,6 @@ func runClear(src Source, input string, args []string) (int32, error) {
 		return 0, err
 	}
 
-	// An optional item predicate and an optional count of it. The
-	// predicate may part its item and bracket, so its words are read as the
-	// span the walk read them; the walk's own parser answers the filter, and
-	// a term this server cannot check refuses every stack rather than
-	// clearing ones the filter may not name.
 	var filter ItemFilter
 	hasCount := false
 	var count int64
@@ -77,7 +65,6 @@ func runClear(src Source, input string, args []string) (int32, error) {
 		}
 		parsed, err := parseItemPredicateArgument(tokens)
 		if err != nil || parsed == nil {
-			// The walk already reported the refusal; nothing runs.
 			return 0, nil
 		}
 		filter = parsed
@@ -97,9 +84,6 @@ func runClear(src Source, input string, args []string) (int32, error) {
 	}
 
 	if tracker.total == 0 {
-		// The keys the vanilla server's ClearCommand refuses with: the
-		// single form names the player, the multiple one counts them. The
-		// throw counts no success, so a block's chain does not run past it.
 		key := "clear.failed.single"
 		with := []protocol.Text{formatNames(targets)}
 		if len(targets) > 1 {
@@ -113,22 +97,14 @@ func runClear(src Source, input string, args []string) (int32, error) {
 	}
 	prefix := "commands.clear.success."
 	if hasCount && count == 0 {
-		// A maxCount of zero only counts the matches, and says so with the
-		// vanilla server's test keys.
 		prefix = "commands.clear.test."
 	}
 	return tracker.feedback(src, "", prefix, Target.DisplayName,
 		func(who protocol.Text, total int) []protocol.Text { return []protocol.Text{entityCount(total), who} })
 }
 
-// neverClear is the filter of a predicate carrying a term this server cannot
-// check: it refuses every stack, so the command reports no items found.
 func neverClear(protocol.ItemStack) bool { return false }
 
-// stackHasComponent reports whether a stack carries the named component, the
-// existence test a predicate term runs: the stack's own patch, or the item's
-// default components underneath it.
-// vanilla: ItemStack.has
 func stackHasComponent(stack protocol.ItemStack, name string) bool {
 	if id, ok := registry.ComponentID(name); ok && stack.Removes(id) {
 		return false
@@ -170,14 +146,9 @@ func stackHasComponent(stack protocol.ItemStack, name string) bool {
 	return registry.ItemHasComponentDefault(stack.ItemID, name)
 }
 
-// clearComponentFilter compiles a predicate's test of one component against
-// the stacks this server models. A component it does not model, or a value
-// form it cannot check, is not a test it can answer.
 func clearComponentFilter(name string, op byte, value string) (ItemFilter, bool) {
 	switch name {
 	case "minecraft:count":
-		// count is the one pseudo-component: alone it matches every stack,
-		// and its value reads the int bounds.
 		switch op {
 		case 0:
 			return func(protocol.ItemStack) bool { return true }, true
@@ -236,7 +207,6 @@ func clearComponentFilter(name string, op byte, value string) (ItemFilter, bool)
 			return potionsPredicateFilter(value)
 		}
 	case "minecraft:custom_data":
-		// vanilla: CustomDataPredicate
 		if op == 0 {
 			return func(stack protocol.ItemStack) bool { return stackHasComponent(stack, name) }, true
 		}
@@ -264,10 +234,6 @@ func clearComponentFilter(name string, op byte, value string) (ItemFilter, bool)
 	return genericComponentFilter(name, op, value)
 }
 
-// genericComponentFilter tests any component the stack serialises: presence
-// for a bare name or a '~' on a component without a predicate type, and the
-// codec's value for '='.
-// vanilla: ItemPredicateArgument.Context.lookupComponentType, lookupPredicateType
 func genericComponentFilter(name string, op byte, value string) (ItemFilter, bool) {
 	switch op {
 	case 0, '~':
@@ -308,9 +274,6 @@ func genericComponentFilter(name string, op byte, value string) (ItemFilter, boo
 	return nil, false
 }
 
-// damagePredicateFilter compiles a damage predicate: the remaining
-// durability and the wear, each within optional bounds.
-// vanilla: DamagePredicate.matches
 func damagePredicateFilter(value string) (ItemFilter, bool) {
 	tag, _ := valueTag(value)
 	fields, isMap := tag.(nbt.Compound)
@@ -344,10 +307,6 @@ func damagePredicateFilter(value string) (ItemFilter, bool) {
 	}, true
 }
 
-// potionsPredicateFilter compiles a potion_contents predicate's potions set,
-// which the stack's potion must belong to. A predicate with effects is not
-// answered.
-// vanilla: PotionsPredicate.matches
 func potionsPredicateFilter(value string) (ItemFilter, bool) {
 	tag, _ := valueTag(value)
 	fields, isMap := tag.(nbt.Compound)
@@ -388,11 +347,6 @@ func potionsPredicateFilter(value string) (ItemFilter, bool) {
 	}, true
 }
 
-// enchantmentsPredicateFilter compiles an enchantments predicate's value: a
-// list of entries a stack's enchantments must all satisfy. An empty list
-// demands nothing and so matches every stack, which is the form the existence
-// test does not already cover.
-// vanilla: EnchantmentsPredicate
 func enchantmentsPredicateFilter(name, value string) (ItemFilter, bool) {
 	tag, _ := valueTag(value)
 	list, isList := tag.(nbt.List)
@@ -428,11 +382,6 @@ func enchantmentsPredicateFilter(name, value string) (ItemFilter, bool) {
 	}, true
 }
 
-// enchantmentPredicateEntry compiles one enchantments-predicate entry: named
-// enchantments match when any is present at a level within bounds, a bare
-// levels bound when any enchantment is in it, and neither demands a
-// non-empty map. A missing enchantment reads level 0, never present.
-// vanilla: EnchantmentPredicate.containedIn
 func enchantmentPredicateEntry(compound nbt.Compound) (func(map[int32]int32) bool, bool) {
 	raw, hasNames := compound["enchantments"]
 	var ids []int32
@@ -484,15 +433,9 @@ func enchantmentPredicateEntry(compound nbt.Compound) (func(map[int32]int32) boo
 	}, true
 }
 
-// predicateRegistryList reads a predicate field's registry reference: one
-// name, or a list of them. A tag behind '#' is a reference this server cannot
-// resolve here.
-// vanilla: RegistryCodecs.homogeneousList
 func predicateRegistryList(tag nbt.Tag) ([]string, bool) {
 	switch v := tag.(type) {
 	case nil:
-		// A missing field is the empty reference list, the default the
-		// entry's codec reads it as.
 		return nil, true
 	case nbt.String:
 		return []string{string(v)}, true
@@ -510,9 +453,6 @@ func predicateRegistryList(tag nbt.Tag) ([]string, bool) {
 	return nil, false
 }
 
-// predicateLevelBounds reads a levels field's bounds: one exact number, or a
-// map holding an optional min and max.
-// vanilla: MinMaxBounds.Ints
 func predicateLevelBounds(tag nbt.Tag) (low, high int64, hasLow, hasHigh, ok bool) {
 	if fields, isMap := tag.(nbt.Compound); isMap {
 		min, hasMin, minOK := minMaxField(fields, "min")
@@ -528,8 +468,6 @@ func predicateLevelBounds(tag nbt.Tag) (low, high int64, hasLow, hasHigh, ok boo
 	return 0, 0, false, false, false
 }
 
-// clearCountFilter compiles a count test, which reads either one exact number
-// or a map of min and max ints.
 func clearCountFilter(value string) (ItemFilter, bool) {
 	tag, _ := valueTag(value)
 	if bounds, isMap := tag.(nbt.Compound); isMap {

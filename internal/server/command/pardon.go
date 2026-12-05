@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Pardon is the /pardon command.
 var Pardon = Command{
 	Name:  "pardon",
 	Level: PermLevelAdmins,
@@ -12,9 +11,6 @@ var Pardon = Command{
 	Run:   runPardon,
 }
 
-// pardonNode builds the /pardon command tree: player profiles, suggested from
-// the banned players.
-// vanilla: PardonCommand
 func pardonNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -44,10 +40,6 @@ func pardonNode() *Node {
 	}
 }
 
-// runPardon runs /pardon <targets>, lifting each player's ban. A target that
-// is not banned is skipped, and the command fails only when that leaves
-// nobody to pardon.
-// vanilla: PardonCommand.pardonPlayers
 func runPardon(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil

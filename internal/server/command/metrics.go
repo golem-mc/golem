@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/metrics"
 )
 
-// Metrics is /metrics, not a vanilla command: spark's tick-duration and CPU
-// lines, then the Go runtime's memory, collector and goroutines.
 var Metrics = Command{
 	Name:  "metrics",
 	Level: PermLevelModerators,
@@ -19,9 +17,6 @@ var Metrics = Command{
 	Run: runMetrics,
 }
 
-// runMetrics answers with the report. The tick and CPU lines follow spark's
-// /spark tps (spark: HealthModule, StatisticFormatter); the windows are
-// spark's, measured by time as Paper's are.
 func runMetrics(src Source, input string, args []string) (int32, error) {
 	m := src.Metrics()
 	now := time.Now()
@@ -72,8 +67,6 @@ func runMetrics(src Source, input string, args []string) (int32, error) {
 	return 1, nil
 }
 
-// durationText is the p-th percentile of the sorted durations in
-// milliseconds, coloured against the target the way spark colours it.
 func durationText(sorted []int64, p, target float64) protocol.Text {
 	v := float64(metrics.Percentile(sorted, p))
 	color := "green"

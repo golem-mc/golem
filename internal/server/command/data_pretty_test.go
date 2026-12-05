@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestPrettyNBTTextFoldsLongArrays checks an array over 128 elements shows
-// 128 and a gray <...>.
-// vanilla: TextComponentTagVisitor.visitIntArray
 func TestPrettyNBTTextFoldsLongArrays(t *testing.T) {
 	t.Parallel()
 	text := PrettyNBTText(make(nbt.IntArray, 200), true)
@@ -23,9 +20,6 @@ func TestPrettyNBTTextFoldsLongArrays(t *testing.T) {
 	}
 }
 
-// TestPrettyNBTTextFoldsDeepNesting checks a compound nested 65 deep folds
-// its innermost level to {<...>}.
-// vanilla: TextComponentTagVisitor.visitCompound
 func TestPrettyNBTTextFoldsDeepNesting(t *testing.T) {
 	t.Parallel()
 	var tag nbt.Tag = nbt.Compound{"x": nbt.Byte(1)}

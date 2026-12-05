@@ -7,11 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TestPrimitiveTagReadsOnlyNumbersAsNumbers pins the bare-token reader: a
-// token becomes a number only where it carries a digit, so the words Go's
-// ParseFloat would still take — inf, infinity and nan, with either suffix —
-// stay strings. The boolean and suffixed forms around them keep their widths.
-// vanilla: SnbtGrammar.canStartNumber
 func TestPrimitiveTagReadsOnlyNumbersAsNumbers(t *testing.T) {
 	cases := []struct {
 		text string

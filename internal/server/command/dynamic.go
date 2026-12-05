@@ -2,7 +2,6 @@ package command
 
 import "github.com/golem-mc/golem/internal/protocol"
 
-// LookupSource includes commands owned by this source's server.
 func LookupSource(src Source, name string) (Command, bool) {
 	tree := src.CommandTree()
 	if c, ok := dispatchCommand(tree, name); ok {
@@ -22,9 +21,6 @@ func LookupSource(src Source, name string) (Command, bool) {
 	return Command{Name: name, Run: run}, true
 }
 
-// dispatchCommand finds the registry command a root word runs in tree: not
-// one a plugin's root took the word from, and for a vanilla root that
-// moved to minecraft:<name> the command it moved from.
 func dispatchCommand(tree *Node, word string) (Command, bool) {
 	root := FindLiteralChild(tree, word)
 	if root == nil {
@@ -39,7 +35,6 @@ func dispatchCommand(tree *Node, word string) (Command, bool) {
 	return dispatchRegistry(root, word)
 }
 
-// dispatchRegistry is dispatchCommand for a root already found.
 func dispatchRegistry(root *Node, word string) (Command, bool) {
 	if root.Plugin {
 		return Command{}, false
@@ -50,7 +45,6 @@ func dispatchRegistry(root *Node, word string) (Command, bool) {
 	return Lookup(CanonicalName(word))
 }
 
-// ParseCommand resolves a command and its arguments from one validated parse.
 func ParseCommand(tree *Node, input string, tokens []Token, allowSelectors bool) (Command, *Failure) {
 	path, steps, fail := matchPath(tree, input, tokens, allowSelectors)
 	if path == nil {
@@ -75,17 +69,14 @@ func ParseCommand(tree *Node, input string, tokens []Token, allowSelectors bool)
 	return Command{Name: name, Run: run}, fail
 }
 
-// ArgumentValue retains a parsed argument's type and original text.
 type ArgumentValue struct {
-	Text     string
-	Parser   int32
-	Quotable bool
-	Start    int
-	// AnyEntity is set for an entity argument that is not players-only.
+	Text      string
+	Parser    int32
+	Quotable  bool
+	Start     int
 	AnyEntity bool
 }
 
-// ArgumentValues reads values from the shared parse, preserving spacing.
 func ArgumentValues(tree *Node, input string, allowSelectors bool) map[string]ArgumentValue {
 	tokens := Tokenize(input)
 	path, steps, _ := matchPath(tree, input, tokens, allowSelectors)
@@ -124,7 +115,6 @@ func argumentValues(input string, tokens []Token, readPath, path []*Node) map[st
 	return values
 }
 
-// Origin unwraps context views while retaining the command's original sender.
 func Origin(src Source) Source {
 	for {
 		base, ok := src.(interface{ CommandOrigin() Source })
@@ -137,10 +127,8 @@ func Origin(src Source) Source {
 
 func (s argumentSource) CommandOrigin() Source { return s.Source }
 
-// StringValue decodes a validated Brigadier phrase.
 func StringValue(raw string) string { v, _, _ := readStringValue(raw); return v }
 
-// DoubleNode declares Brigadier double bounds once for validation and the wire.
 func DoubleNode(n *Node, lo, hi float64) {
 	n.Parser = ParserDouble
 	n.Properties = func(b *protocol.Buffer) { b.PutU8(3); b.PutF64(lo); b.PutF64(hi) }
@@ -164,7 +152,6 @@ func DoubleNode(n *Node, lo, hi float64) {
 	}
 }
 
-// redirectedCommand runs a vanilla destination with the redirect's prefix removed.
 func redirectedCommand(tree *Node, input string, tokens []Token, path, readPath []*Node) Command {
 	idx := 0
 	var found Command
@@ -176,7 +163,6 @@ func redirectedCommand(tree *Node, input string, tokens []Token, path, readPath 
 			arity = ArgumentArity(n, tokens[idx:])
 		}
 		idx = min(idx+arity, len(tokens))
-		// A plugin root runs its own handler, not the registry command it displaced.
 		if node != n || n.Redirect != nil || n.RedirectName != "" {
 			if cmd, ok := Lookup(CanonicalName(node.Name)); ok && !node.Plugin && FindLiteralChild(tree, node.Name) == node {
 				found = cmd

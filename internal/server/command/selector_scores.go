@@ -5,8 +5,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/advancement"
 )
 
-// advancementsFilter passes a player whose progress matches every entry. An
-// advancement the tree lacks, or a criterion the advancement lacks, fails.
 func advancementsFilter(expected map[string]*commandsyntax.AdvancementWant) func(Entity) bool {
 	return func(e Entity) bool {
 		target, ok := e.(Target)
@@ -17,7 +15,6 @@ func advancementsFilter(expected map[string]*commandsyntax.AdvancementWant) func
 		if progress == nil {
 			return false
 		}
-		// A cached selector must see the tree installed by a pack reload.
 		tree := advancement.Current()
 		for id, want := range expected {
 			n := tree.Get(id)
@@ -40,9 +37,6 @@ func advancementsFilter(expected map[string]*commandsyntax.AdvancementWant) func
 	}
 }
 
-// scoresFilter passes an entity whose score holds, for every objective the
-// scores option named, a value inside the range given.
-// vanilla: EntitySelectorOptions scores option
 func (sel *Selector) scoresFilter(src Source) func(Entity) bool {
 	board := src.Scoreboard()
 	return func(e Entity) bool {
@@ -57,9 +51,6 @@ func (sel *Selector) scoresFilter(src Source) func(Entity) bool {
 	}
 }
 
-// teamsFilter passes an entity whose team, "" for none, is each positive
-// team option's name and none of the negated ones'.
-// vanilla: EntitySelectorOptions team option
 func (sel *Selector) teamsFilter(src Source) func(Entity) bool {
 	board := src.Scoreboard()
 	return func(e Entity) bool {

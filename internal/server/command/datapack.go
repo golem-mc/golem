@@ -9,35 +9,18 @@ import (
 	"github.com/golem-mc/golem/internal/server/datapack"
 )
 
-// DataPacks is the set of data packs /datapack lists and orders.
 type DataPacks interface {
-	// Reload scans the world's packs again.
 	Reload() error
-	// ReloadAll scans the packs again, enables the packs found that were not
-	// known before, and reloads the functions. On an error the old selection
-	// and functions stay.
 	ReloadAll() error
-	// Pack finds a known pack by id.
 	Pack(id string) (datapack.Pack, bool)
-	// Available is every known pack, selected or not.
 	Available() []datapack.Pack
-	// Selected is the enabled packs in layer order.
 	Selected() []datapack.Pack
-	// IsSelected reports whether the pack is enabled.
 	IsSelected(id string) bool
-	// Exists reports whether the world's datapacks folder holds name.
 	Exists(name string) bool
-	// Create makes an empty pack folder with the description, JSON text.
 	Create(name string, description json.RawMessage) error
-	// Edit runs change with the selection held, so no other Edit or
-	// ReloadAll lands between what change reads and the reload. When change
-	// answers ok, Edit enables exactly the packs it names, in that order,
-	// saves the list to level.dat and reloads the functions, answering the
-	// reload's error.
 	Edit(change func() (ids []string, ok bool)) error
 }
 
-// DataPackCommand is the /datapack command.
 var DataPackCommand = Command{
 	Name:  "datapack",
 	Level: PermLevelGamemasters,
@@ -45,7 +28,6 @@ var DataPackCommand = Command{
 	Run:   runDatapack,
 }
 
-// The translation keys /datapack answers with.
 const (
 	datapackUnknownKey         = "commands.datapack.unknown"
 	datapackAlreadyEnabledKey  = "commands.datapack.enable.failed"
@@ -61,12 +43,10 @@ const (
 	datapackDisableKey         = "commands.datapack.modify.disable"
 )
 
-// datapackNode builds the /datapack tree.
-// vanilla: DataPackCommand.register
 func datapackNode() *Node {
 	name := func(suggest func(any, string) (int, []string), children ...*Node) *Node {
 		return &Node{Type: NodeArgument, Name: "name", Parser: ParserString, Executable: true,
-			Properties: func(b *protocol.Buffer) { b.PutVarInt(1) }, // quotable phrase
+			Properties: func(b *protocol.Buffer) { b.PutVarInt(1) },
 			Quotable:   true, Suggests: AskServerSuggestion, Completions: suggest, Children: children}
 	}
 	existing := func(literal string) *Node {
@@ -96,15 +76,12 @@ func datapackNode() *Node {
 	}}
 }
 
-// componentArgExec is a greedy component argument that ends a command.
 func componentArgExec(name string) *Node {
 	n := componentArg(name)
 	n.Executable = true
 	return n
 }
 
-// selectedPackCompletions offers the ids of the enabled packs.
-// vanilla: DataPackCommand.SELECTED_PACKS
 func selectedPackCompletions(ctx any, partial string) (int, []string) {
 	src, ok := ctx.(Source)
 	if !ok {
@@ -117,8 +94,6 @@ func selectedPackCompletions(ctx any, partial string) (int, []string) {
 	return 0, Suggestions(partial, ids...)
 }
 
-// unselectedPackCompletions offers the ids of the packs that can be enabled.
-// vanilla: DataPackCommand.UNSELECTED_PACKS
 func unselectedPackCompletions(ctx any, partial string) (int, []string) {
 	src, ok := ctx.(Source)
 	if !ok {
@@ -133,9 +108,6 @@ func unselectedPackCompletions(ctx any, partial string) (int, []string) {
 	return 0, Suggestions(partial, ids...)
 }
 
-// escapeIfRequired quotes s unless it only holds characters an unquoted
-// string allows.
-// vanilla: StringArgumentType.escapeIfRequired
 func escapeIfRequired(s string) string {
 	if s != "" && !strings.ContainsFunc(s, func(r rune) bool { return r > 127 || !isAllowedInUnquotedString(byte(r)) }) {
 		return s
@@ -143,8 +115,6 @@ func escapeIfRequired(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
-// runDatapack runs /datapack, answering the command's return value.
-// vanilla: DataPackCommand
 func runDatapack(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
@@ -172,8 +142,6 @@ func runDatapack(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// stringAt reads the quotable string argument starting at args[at], and
-// answers the index of the word after it.
 func stringAt(input string, args []string, at int) (value string, next int, ok bool) {
 	if at >= len(args) {
 		return "", at, false
@@ -194,10 +162,6 @@ func packIDs(packs []datapack.Pack) []string {
 	return ids
 }
 
-// getPack finds the pack a name argument names: it has to exist, be enabled
-// when disabling and disabled when enabling, and its feature flags must
-// allow the change. This server enables none of the optional flags.
-// vanilla: DataPackCommand.getPack
 func getPack(src Source, id string, enabling bool) (datapack.Pack, error) {
 	packs := src.DataPacks()
 	pack, ok := packs.Pack(id)
@@ -221,8 +185,6 @@ func getPack(src Source, id string, enabling bool) (datapack.Pack, error) {
 	return pack, nil
 }
 
-// datapackEnable runs /datapack enable <name> [first|last|before|after].
-// vanilla: DataPackCommand.enablePack
 func datapackEnable(src Source, input string, args []string) (int32, error) {
 	id, next, ok := stringAt(input, args, 1)
 	if !ok {
@@ -239,8 +201,6 @@ func datapackEnable(src Source, input string, args []string) (int32, error) {
 	}
 	return editSelection(src, datapackEnableKey, id, true, func(pack datapack.Pack, selected []string) ([]string, error) {
 		at := len(selected)
-		// A default-bottom pack goes under the others, vanilla's built-in one.
-		// vanilla: Pack.Position.insert
 		if pack.Source == datapack.SourceBuiltIn {
 			at = 0
 		}
@@ -263,11 +223,6 @@ func datapackEnable(src Source, input string, args []string) (int32, error) {
 	})
 }
 
-// editSelection checks the pack id names, changes the selection with edit,
-// tells the admins, then selects the result and reloads, all under one Edit
-// so a concurrent /datapack cannot drop the change. It answers the number of
-// packs selected, also when the reload fails.
-// vanilla: DataPackCommand.enablePack, ReloadCommand.reloadPacks
 func editSelection(src Source, key, id string, enabling bool, edit func(datapack.Pack, []string) ([]string, error)) (int32, error) {
 	var n int32
 	var cmdErr error
@@ -292,16 +247,12 @@ func editSelection(src Source, key, id string, enabling bool, edit func(datapack
 	if cmdErr != nil {
 		return 0, cmdErr
 	}
-	// The success line is out, so a failed reload only adds the red line;
-	// the result stays the number of packs selected.
 	if err := reportReload(src, reloadErr); err != nil {
 		return 0, err
 	}
 	return n, nil
 }
 
-// reportReload sends the failure line for a failed reload and answers nil;
-// the error it answers is the one the line could not be sent with.
 func reportReload(src Source, reloadErr error) error {
 	if reloadErr == nil {
 		return nil
@@ -309,8 +260,6 @@ func reportReload(src Source, reloadErr error) error {
 	return src.Error("commands.reload.failure")
 }
 
-// datapackList runs /datapack list [available|enabled].
-// vanilla: DataPackCommand.listPacks
 func datapackList(src Source, which string) (int32, error) {
 	packs := src.DataPacks()
 	_ = packs.Reload()
@@ -350,7 +299,6 @@ func datapackList(src Source, which string) (int32, error) {
 func datapackCreate(src Source, input string, args []string) (int32, error) {
 	id, next, ok := stringAt(input, args, 1)
 	tokens := Tokenize(input)
-	// tokens[0] is "datapack", tokens[1] "create", then the id's words.
 	if !ok || next+1 >= len(tokens) {
 		return 0, nil
 	}
@@ -379,8 +327,6 @@ func datapackCreate(src Source, input string, args []string) (int32, error) {
 	return 1, feedbackToAdmins(src, datapackCreatedKey, protocol.Text{Text: id})
 }
 
-// packLinks lists packs as clickable names.
-// vanilla: ComponentUtils.formatList
 func packLinks(packs []datapack.Pack, enabled bool) protocol.Text {
 	texts := make([]protocol.Text, len(packs))
 	for i, p := range packs {
@@ -389,9 +335,6 @@ func packLinks(packs []datapack.Pack, enabled bool) protocol.Text {
 	return formatList(texts)
 }
 
-// packLink is the bracketed pack id, green when enabled and red otherwise,
-// with the title and description on hover.
-// vanilla: PackLocationInfo.createChatLink
 func packLink(p datapack.Pack, enabled bool) protocol.Text {
 	source := [...]string{"pack.source.builtin", "pack.source.feature", "pack.source.world"}[p.Source]
 	name := protocol.Text{Translate: "pack.nameAndSource", Color: protocol.ColorGray,
@@ -409,7 +352,6 @@ func packLink(p datapack.Pack, enabled bool) protocol.Text {
 		Color: color, Insertion: escapeIfRequired(p.ID), HoverText: &hover}
 }
 
-// packDescription is the description of pack.mcmeta as a component.
 func packDescription(p datapack.Pack) protocol.Text {
 	var s string
 	if json.Unmarshal(p.Description, &s) == nil {

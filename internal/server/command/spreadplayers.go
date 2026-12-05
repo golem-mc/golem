@@ -11,7 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Spreadplayers is the /spreadplayers command.
 var Spreadplayers = Command{
 	Name:  "spreadplayers",
 	Level: PermLevelGamemasters,
@@ -26,10 +25,6 @@ const (
 	spreadSuccessKey        = "commands.spreadplayers.success."
 )
 
-// spreadplayersNode builds the /spreadplayers tree: a centre, a spread
-// distance and a range, then either the respectTeams flag and the targets or
-// `under <maxHeight>` in front of the same two.
-// vanilla: SpreadPlayersCommand.register
 func spreadplayersNode() *Node {
 	targets := func() *Node {
 		return runnable(entityArg("targets", entityTargets()))
@@ -74,9 +69,6 @@ func spreadplayersNode() *Node {
 	}
 }
 
-// runSpreadplayers scatters the targets over the square around the centre.
-// It answers how many points the targets spread over.
-// vanilla: SpreadPlayersCommand.spreadPlayers
 func runSpreadplayers(src Source, input string, words []string) (int32, error) {
 	if len(words) < 6 {
 		return 0, nil
@@ -119,15 +111,12 @@ func runSpreadplayers(src Source, input string, words []string) (int32, error) {
 	}
 	groups := spreadGroups(entities, respectTeams, src.Scoreboard())
 	r := rand.New(rand.NewSource(time.Now().UnixNano()))
-	// The bounds are float arithmetic before they widen.
 	rng := float32(maxRange)
 	area := rules.SpreadArea{
 		MinX: float64(centreX - rng), MinZ: float64(centreZ - rng),
 		MaxX: float64(centreX + rng), MaxZ: float64(centreZ + rng),
 		MaxHeight: maxHeight, MinY: minY,
 	}
-	// Vanilla's getBlockState loads the chunk it reads, so a point over an
-	// unloaded chunk is judged on its real floor.
 	world := &loadingBlocks{src: src, held: map[[2]int32]func(){}}
 	defer world.release()
 	points, minDistance, ok := rules.SpreadPositions(r, world, groups.count, float64(float32(spread)), area)
@@ -140,7 +129,6 @@ func runSpreadplayers(src Source, input string, words []string) (int32, error) {
 			protocol.Text{Text: javaFixed(minDistance, 2)})
 	}
 
-	// vanilla: SpreadPlayersCommand.setPlayerPositions
 	average := 0.0
 	for i, target := range entities {
 		point := points[groups.of[i]]
@@ -172,16 +160,11 @@ func runSpreadplayers(src Source, input string, words []string) (int32, error) {
 		floatFeedback(centreZ), protocol.Text{Text: javaFixed(average, 2)}))
 }
 
-// spreadGroupSet says which point each entity takes: one each, or one per team.
 type spreadGroupSet struct {
 	of    []int
 	count int
 }
 
-// spreadGroups numbers the entities' groups. Without respectTeams every entity
-// is a group; with it players share a point per team, and non-players share
-// the teamless point. Groups follow the order their team is first encountered.
-// vanilla: SpreadPlayersCommand.getNumberOfTeams, SpreadPlayersCommand.setPlayerPositions
 func spreadGroups(entities []Entity, respectTeams bool, board Scoreboard) spreadGroupSet {
 	set := spreadGroupSet{of: make([]int, len(entities))}
 	if respectTeams {
@@ -208,20 +191,13 @@ func spreadGroups(entities []Entity, respectTeams bool, board Scoreboard) spread
 	return set
 }
 
-// loadingBlocks reads blocks of the runner's world, holding every chunk it
-// touches until release so an unloaded one is read for real instead of as air.
 type loadingBlocks struct {
 	src  Source
 	held map[[2]int32]func()
 }
 
-// voidAirState is what a read outside the world's horizontal bounds finds.
 var voidAirState, _ = registry.FindState("minecraft:void_air", nil)
 
-// BlockAt is the block at the position. A column outside the world reads as
-// void air and loads nothing, so a centre past the bounds finds no safe
-// floor there and the spread fails rather than placing anyone.
-// vanilla: Level.getBlockState
 func (l *loadingBlocks) BlockAt(x, y, z int32) uint16 {
 	if !rules.InWorldBoundsHorizontal(x, z) {
 		return voidAirState
@@ -239,7 +215,6 @@ func (l *loadingBlocks) release() {
 	}
 }
 
-// readVec2 reads a minecraft:vec2 argument from its two words.
 func readVec2(words []string) (x, z coord, ok bool) {
 	r := &coordReader{s: words[0] + " " + words[1]}
 	x, z, err := r.readVec2()

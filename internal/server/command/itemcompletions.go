@@ -5,8 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// itemStackCompletions follows the item reader's suggestion state through components.
-// vanilla: ItemParser.State, ItemParser.SuggestionsVisitor
 func itemStackCompletions(partial string) (int, []string) {
 	name, p, ok := readIdentifierNonEmpty(partial)
 	if !ok {

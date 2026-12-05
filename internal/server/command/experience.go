@@ -4,7 +4,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// Experience is the /experience command, which its /xp alias redirects to.
 var Experience = Command{
 	Name:  "experience",
 	Level: PermLevelGamemasters,
@@ -12,22 +11,14 @@ var Experience = Command{
 	Run:   runExperience,
 }
 
-// Xp is the /xp alias, a redirect to /experience the way the vanilla server
-// registers one. It carries no handler of its own.
 var Xp = Command{
 	Name:  "xp",
 	Level: PermLevelGamemasters,
 	Build: xpNode,
 }
 
-// experienceInvalidPointsKey is the error the vanilla server's
-// ExperienceCommand refuses a points-set that names a whole level or more
-// with, ERROR_SET_POINTS_INVALID.
 const experienceInvalidPointsKey = "commands.experience.set.points.invalid"
 
-// experienceNode builds /experience as the vanilla report has it: add and set
-// take players, an amount (set's at least 0) and points or levels; query
-// takes one player and points or levels.
 func experienceNode() *Node {
 	targetsArg := entityArg("target", &EntityArg{PlayersOnly: true})
 	oneTargetArg := entityArg("target", &EntityArg{Single: true, PlayersOnly: true})
@@ -65,8 +56,6 @@ func experienceNode() *Node {
 	}
 }
 
-// xpNode builds the /xp alias, a redirect to the experience node the way the
-// vanilla server registers one.
 func xpNode() *Node {
 	return &Node{
 		Type:         NodeLiteral,
@@ -76,9 +65,6 @@ func xpNode() *Node {
 	}
 }
 
-// runExperience runs /experience add|set|query <target> <amount>
-// [points|levels]; the kind defaults to points, as vanilla's amount node is
-// executable on its own.
 func runExperience(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
 		return 0, nil
@@ -95,9 +81,6 @@ func runExperience(src Source, input string, args []string) (int32, error) {
 	return 0, nil
 }
 
-// experienceAdd runs the add half: the targets gain the amount, as points
-// unless the levels word was said, and the feedback names the amount and
-// whoever gained it - or counts them, for several.
 func experienceAdd(src Source, input string, args []string) (int32, error) {
 	kind, amount, targets, ok, err := experienceArgs(src, input, args)
 	if err != nil {
@@ -119,10 +102,6 @@ func experienceAdd(src Source, input string, args []string) (int32, error) {
 	return experienceFeedback(src, &tracker, "", "commands.experience.add."+kind+".success.", amount)
 }
 
-// experienceSet runs the set half: the targets' level or their points-within-
-// the-level put to the amount. Each target is tested on its own: a points set
-// past a level's own need skips that target, and the command is refused only
-// when no target was set. vanilla: ExperienceCommand.setExperience
 func experienceSet(src Source, input string, args []string) (int32, error) {
 	kind, amount, targets, ok, err := experienceArgs(src, input, args)
 	if err != nil {
@@ -144,8 +123,6 @@ func experienceSet(src Source, input string, args []string) (int32, error) {
 	return experienceFeedback(src, &tracker, experienceInvalidPointsKey, "commands.experience.set."+kind+".success.", amount)
 }
 
-// experienceQuery runs the query half: the one player's points within their
-// level, or their level, read back with the vanilla query's own feedback.
 func experienceQuery(src Source, input string, args []string) (int32, error) {
 	if len(args) < 1 {
 		return 0, nil
@@ -156,8 +133,6 @@ func experienceQuery(src Source, input string, args []string) (int32, error) {
 		return 0, err
 	}
 	if len(targets) != 1 {
-		// The query's target is one player, but the resolve came back
-		// with nobody to ask after.
 		return 0, refuse(src, argumentPlayerNotFoundKey)
 	}
 	kind := "levels"
@@ -174,9 +149,6 @@ func experienceQuery(src Source, input string, args []string) (int32, error) {
 		formatNames(targets), entityCount(value)))
 }
 
-// experienceArgs reads the amount and the kind word the add and the set
-// share: the targets from the first word, the amount from the second, the
-// kind from the third where there is one.
 func experienceArgs(src Source, input string, args []string) (kind string, amount int64, targets []Target, ok bool, err error) {
 	if len(args) < 2 {
 		return "", 0, nil, false, nil
@@ -204,8 +176,6 @@ func experienceArgs(src Source, input string, args []string) (kind string, amoun
 	return kind, amount, targets, true, nil
 }
 
-// experienceFeedback sends the line an add or a set answers with: the amount
-// and the one target named, or the amount and how many there were.
 func experienceFeedback(src Source, tracker *responseTracker[Target], failedKey, prefix string, amount int64) (int32, error) {
 	return tracker.feedback(src, failedKey, prefix, Target.DisplayName, func(who protocol.Text, _ int) []protocol.Text {
 		return []protocol.Text{entityCount(int(amount)), who}

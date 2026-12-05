@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// BanIP is the /ban-ip command.
 var BanIP = Command{
 	Name:  "ban-ip",
 	Level: PermLevelAdmins,
@@ -14,9 +13,6 @@ var BanIP = Command{
 	Run:   runBanIP,
 }
 
-// banIPNode builds the /ban-ip command tree: an address or an online player's
-// name, then an optional reason.
-// vanilla: BanPlayerCommands
 func banIPNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -28,7 +24,7 @@ func banIPNode() *Node {
 				Name:       "target",
 				Executable: true,
 				Parser:     ParserString,
-				Properties: func(b *protocol.Buffer) { b.PutVarInt(0) }, // single word
+				Properties: func(b *protocol.Buffer) { b.PutVarInt(0) },
 				Children: []*Node{
 					{
 						Type:       NodeArgument,
@@ -43,9 +39,6 @@ func banIPNode() *Node {
 	}
 }
 
-// runBanIP runs /ban-ip <target> [reason]: an address, or an online player's
-// address. Everyone online behind it is disconnected and named; an unknown
-// name, bad address or already-banned address refuses.
 func runBanIP(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil

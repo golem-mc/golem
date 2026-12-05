@@ -7,9 +7,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// ResolveText resolves dynamic contents with src as the source, preserving
-// the original text if resolution fails or the result would not fit the wire.
-// vanilla: ComponentUtils.resolve
 func ResolveText(src Source, t protocol.Text) protocol.Text {
 	tag, ok := resolveComponent(src, src.SelfEntity(), protocol.TextTag(t))
 	if !ok {
@@ -22,10 +19,6 @@ func ResolveText(src Source, t protocol.Text) protocol.Text {
 	return resolved
 }
 
-// resolveComponent resolves dynamic contents and folds a top-level list into
-// its first element with siblings for stored book and bossbar components.
-// Failure returns the original tag and false.
-// vanilla: ComponentUtils.resolve, ComponentSerialization (list form)
 func resolveComponent(src Source, scoreEntity Entity, tag nbt.Tag) (nbt.Tag, bool) {
 	var key string
 	r := resolver{view: src, scoreEntity: scoreEntity, refusal: &key}
@@ -59,8 +52,6 @@ func foldComponentList(tag nbt.Tag) nbt.Tag {
 	return base
 }
 
-// componentCompound is the compound form of a resolved component; a string
-// component becomes the text it is.
 func componentCompound(tag nbt.Tag) nbt.Compound {
 	if compound, ok := tag.(*nbt.OrderedCompound); ok {
 		return maps.Clone(compound.Entries())
@@ -75,7 +66,6 @@ func componentCompound(tag nbt.Tag) nbt.Compound {
 	return nbt.Compound{"text": nbt.String("")}
 }
 
-// appendExtra adds siblings to a component's own, copying the list.
 func appendExtra(c nbt.Compound, more []nbt.Tag) {
 	var items []nbt.Tag
 	if list, ok := c["extra"].(nbt.List); ok {

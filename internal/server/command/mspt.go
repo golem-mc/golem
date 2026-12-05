@@ -8,8 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/metrics"
 )
 
-// Mspt is Paper's /mspt, not a vanilla command: the average, least and
-// greatest tick duration over the last 5 seconds, 10 seconds and minute.
 var Mspt = Command{
 	Name:  "mspt",
 	Level: PermLevelModerators,
@@ -19,9 +17,6 @@ var Mspt = Command{
 	Run: runMspt,
 }
 
-// runMspt answers with Paper's two lines, the same components in the same
-// colours.
-// Paper: io.papermc.paper.command.PaperMSPTCommand
 func runMspt(src Source, input string, args []string) (int32, error) {
 	m := src.Metrics()
 	gray := func(s string) protocol.Text { return protocol.Text{Text: s, Color: "gray"} }
@@ -50,8 +45,6 @@ func runMspt(src Source, input string, args []string) (int32, error) {
 	return resultOf(1, src.Message(protocol.Text{Text: "◴ ", Color: "gold", Extra: []protocol.Text{times}}))
 }
 
-// msptText is one duration in milliseconds: DecimalFormat("########0.0"),
-// red from 50 and yellow from 40.
 func msptText(ms float64) protocol.Text {
 	color := "green"
 	switch {

@@ -7,7 +7,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// ValueArgument builds a vanilla world-value parser for a server-owned command.
 func ValueArgument(name string, parser int32) *Node {
 	n := &Node{Type: NodeArgument, Name: name, Parser: parser}
 	switch parser {
@@ -37,8 +36,6 @@ func ValueArgument(name string, parser int32) *Node {
 	return n
 }
 
-// EntityArgument builds a minecraft:entity argument over players or any entity.
-// vanilla: EntityArgument.player / players / entity / entities
 func EntityArgument(name string, single, playersOnly bool) *Node {
 	n := entityArg(name, &EntityArg{Single: single, PlayersOnly: playersOnly})
 	n.Completions = func(ctx any, partial string) (int, []string) {
@@ -54,8 +51,6 @@ func EntityArgument(name string, single, playersOnly bool) *Node {
 	return n
 }
 
-// coordinateSuggestions uses the server source's default relative coordinates.
-// vanilla: SharedSuggestionProvider.suggestCoordinates
 func coordinateSuggestions(parser int32, partial string) []string {
 	coordinate := "~"
 	if strings.HasPrefix(partial, "^") {
@@ -81,9 +76,6 @@ func coordinateSuggestions(parser int32, partial string) []string {
 	return Suggestions(partial, candidates...)
 }
 
-// ResolveArgument converts a parsed world value using the execution source.
-// It returns [3]int32, [3]float64, uint16, protocol.ItemStack, protocol.Text,
-// a dimension name, or []Entity; primitive parsers are converted by the host.
 func ResolveArgument(src Source, a ArgumentValue) (any, error) {
 	switch a.Parser {
 	case ParserBlockPos:

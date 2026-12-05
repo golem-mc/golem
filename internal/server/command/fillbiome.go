@@ -8,7 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// FillBiome is the /fillbiome command.
 var FillBiome = Command{
 	Name:  "fillbiome",
 	Level: PermLevelGamemasters,
@@ -38,10 +37,6 @@ func fillBiomeNode() *Node {
 	return &Node{Type: NodeLiteral, Name: "fillbiome", Required: PermLevelGamemasters, Children: []*Node{from}}
 }
 
-// runFillBiome runs /fillbiome <from> <to> <biome> [replace <filter>]. The
-// corners snap down to the 4x4x4 cells holding them, and every cell whose
-// origin lies in the snapped box takes the biome. The result is the number
-// of cells that held another biome. vanilla: FillBiomeCommand.fill
 func runFillBiome(src Source, _ string, args []string) (int32, error) {
 	if len(args) < 7 {
 		return 0, nil
@@ -62,8 +57,6 @@ func runFillBiome(src Source, _ string, args []string) (int32, error) {
 		MinY: min(corners[0][1], corners[1][1]), MaxY: max(corners[0][1], corners[1][1]),
 		MinZ: min(corners[0][2], corners[1][2]), MaxZ: max(corners[0][2], corners[1][2]),
 	}
-	// vanilla: FillBiomeCommand.fill measures the span in blocks, the
-	// quantized corners inclusive.
 	volume := int64(box.MaxX-box.MinX+1) * int64(box.MaxY-box.MinY+1) * int64(box.MaxZ-box.MinZ+1)
 	limit := int64(src.IntRule(maxFillRule))
 	if volume > limit {

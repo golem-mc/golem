@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// TestResourceSuggestions checks resource matching against vanilla's
-// SharedSuggestionProvider.filterResources: the lowercased partial may sit at
-// the start of the name or path, or after a `.`, `_` or `/`, and the matches
-// come back sorted.
 func TestResourceSuggestions(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -36,9 +32,6 @@ func TestResourceSuggestions(t *testing.T) {
 	}
 }
 
-// TestSuggestReadsATextWithoutTheSlash pins that the slash is skipped only
-// when the text has one: an empty or slash-less text completes from its
-// first byte instead of slicing past it.
 func TestSuggestReadsATextWithoutTheSlash(t *testing.T) {
 	tree := &Node{Children: []*Node{
 		{Type: NodeLiteral, Name: "greets", Children: []*Node{

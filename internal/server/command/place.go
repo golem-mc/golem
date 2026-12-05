@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Place is the /place command.
 var Place = Command{
 	Name:  "place",
 	Level: PermLevelGamemasters,
@@ -22,7 +21,6 @@ var Place = Command{
 	Run:   runPlace,
 }
 
-// The translation keys /place answers with.
 const (
 	placeFeatureFailedKey    = "commands.place.feature.failed"
 	placeFeatureSuccessKey   = "commands.place.feature.success"
@@ -39,16 +37,12 @@ const (
 	enumInvalidKey           = "argument.enum.invalid"
 )
 
-// The registries the client's resource_key parser reads, and the one a
-// feature argument names in its refusal.
 const (
 	featureRegistry      = "minecraft:worldgen/feature"
 	templatePoolRegistry = "minecraft:worldgen/template_pool"
 	structureRegistry    = "minecraft:worldgen/structure"
 )
 
-// placeNode builds the /place tree.
-// vanilla: PlaceCommand.register
 func placeNode() *Node {
 	pos := func(name string, children ...*Node) *Node {
 		return &Node{Type: NodeArgument, Name: name, Parser: ParserBlockPos, Executable: true, Children: children}
@@ -102,8 +96,6 @@ func placeNode() *Node {
 		Children: []*Node{feature, jigsaw, structure, template}}
 }
 
-// templateCompletions offers the ids of the structure templates.
-// vanilla: PlaceCommand.SUGGEST_TEMPLATES
 func templateCompletions(ctx any, partial string) (int, []string) {
 	src, ok := ctx.(Source)
 	if !ok {
@@ -126,9 +118,6 @@ func checkMirrorArg(word string) *ParseError {
 	return &ParseError{Key: enumInvalidKey, With: []string{word}, Cursor: len(word)}
 }
 
-// placePos reads the optional block position at words, defaulting to the
-// block the source stands in, and holds it to the loaded world.
-// vanilla: BlockPosArgument.getLoadedBlockPos
 func placePos(src Source, words []string) (x, y, z int32, ok bool, err error) {
 	if len(words) == 0 {
 		at := src.Position()
@@ -144,8 +133,6 @@ func placePos(src Source, words []string) (x, y, z int32, ok bool, err error) {
 	return x, y, z, true, nil
 }
 
-// runPlace runs /place.
-// vanilla: PlaceCommand
 func runPlace(src Source, input string, args []string) (int32, error) {
 	if len(args) < 2 {
 		return 1, nil
@@ -163,9 +150,6 @@ func runPlace(src Source, input string, args []string) (int32, error) {
 	return 1, nil
 }
 
-// chunkSpan reports whether every chunk from the one holding (x0, z0) to
-// the one holding (x1, z1) is loaded.
-// vanilla: PlaceCommand.checkLoaded
 func chunkSpan(src Source, x0, z0, x1, z1 int32) bool {
 	return src.BlockBoxLoaded(min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1))
 }
@@ -175,7 +159,6 @@ func checkFeatureArgument(text string) *ParseError {
 	return err
 }
 
-// vanilla: ResourceOrIdArgument.parse
 func parseFeatureArgument(text string) (world.ConfiguredFeature, *ParseError) {
 	var zero world.ConfiguredFeature
 	if name, n, ok := readIdentifier(text); ok && n == len(text) {
@@ -239,7 +222,6 @@ func runPlaceJigsaw(src Source, args []string) error {
 	if err != nil {
 		return err
 	}
-	// vanilla: PlaceCommand.placeJigsaw checks the chunk of the position.
 	if !chunkSpan(src, x, z, x, z) {
 		return refuse(src, keyPosUnloaded)
 	}
@@ -277,7 +259,6 @@ func runPlaceStructure(src Source, args []string) error {
 	return feedbackToAdmins(src, placeStructureSuccessKey, protocol.Text{Text: id}, intText(x), intText(y), intText(z))
 }
 
-// TemplateEntityHost is the part of a Source that stands up template entities.
 type TemplateEntityHost interface {
 	SummonOrb(x, y, z float64, value int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error)
 	SummonTNT(x, y, z float64, fuse int, noGravity bool, tag nbt.Compound) (int32, uuid.UUID, error)
@@ -296,13 +277,8 @@ type TemplateEntityHost interface {
 	SummonMobTagged(kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error)
 }
 
-// PlaceTemplateEntities stands up each of the template's entities that the
-// summon command can make, from its saved tag; other kinds are skipped.
-// vanilla: StructureTemplate.placeEntities
 func PlaceTemplateEntities(src TemplateEntityHost, entities []world.PlacedEntity, debug func(msg string, args ...any)) {
 	for _, e := range entities {
-		// Template creation loads only the root; the summon adapters also load riders.
-		// vanilla: StructureTemplate.createEntityIgnoreException, EntityType.create
 		if _, ok := e.Tag["Passengers"]; ok {
 			e.Tag = maps.Clone(e.Tag)
 			delete(e.Tag, "Passengers")
@@ -311,7 +287,6 @@ func PlaceTemplateEntities(src TemplateEntityHost, entities []world.PlacedEntity
 		var err error
 		switch summonKindOf(e.ID) {
 		case summonOrb:
-			// vanilla: ExperienceOrb.readAdditionalSaveData
 			value, _ := nbt.IntField(e.Tag, "Value")
 			_, _, err = src.SummonOrb(x, y, z, int(value), nbt.BoolField(e.Tag, "NoGravity"), e.Tag)
 		case summonItem:
@@ -326,7 +301,6 @@ func PlaceTemplateEntities(src TemplateEntityHost, entities []world.PlacedEntity
 		case summonLightning:
 			src.SummonLightning(x, y, z)
 		case summonTNT:
-			// vanilla: PrimedTnt.readAdditionalSaveData
 			fuse := entity.TNTDefaultFuse
 			if v, ok := nbt.ShortField(e.Tag, "fuse"); ok {
 				fuse = int(v)
@@ -413,13 +387,10 @@ func runPlaceTemplate(src Source, args []string) error {
 	tpl, found := src.LoadTemplate(id)
 	if !found {
 		if registry.BuiltinTemplates[id] {
-			// Known templates whose bytes are not embedded still report failure.
 			return refuse(src, placeTemplateFailedKey)
 		}
 		return refuse(src, placeTemplateInvalidKey, protocol.Text{Text: id})
 	}
-	// vanilla: PlaceCommand.placeTemplate checks the chunks from the origin
-	// to the origin offset by the unrotated size.
 	if !chunkSpan(src, x, z, x+tpl.Size[0], z+tpl.Size[2]) {
 		return refuse(src, keyPosUnloaded)
 	}

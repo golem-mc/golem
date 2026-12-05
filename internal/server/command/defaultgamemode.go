@@ -1,6 +1,5 @@
 package command
 
-// Defaultgamemode is the /defaultgamemode command.
 var Defaultgamemode = Command{
 	Name:  "defaultgamemode",
 	Level: PermLevelGamemasters,
@@ -8,8 +7,6 @@ var Defaultgamemode = Command{
 	Run:   runDefaultgamemode,
 }
 
-// defaultgamemodeNode builds /defaultgamemode <gamemode>.
-// vanilla: DefaultGameModeCommands.register
 func defaultgamemodeNode() *Node {
 	return &Node{
 		Type:     NodeLiteral,
@@ -21,8 +18,6 @@ func defaultgamemodeNode() *Node {
 	}
 }
 
-// runDefaultgamemode sets the mode new players join in.
-// vanilla: DefaultGameModeCommands.setMode
 func runDefaultgamemode(src Source, input string, args []string) (int32, error) {
 	if len(args) == 0 {
 		return 0, nil
