@@ -731,7 +731,7 @@ func runExecute(src Source, input string, args []string) (int32, error) {
 		// cannot carry.
 		return 0, refuse(src, "command.failed")
 	}
-	return 0, err
+	return resultOf(1, err)
 }
 
 // runExecuteIn is runExecute in frame f under an outer command's stores, so
