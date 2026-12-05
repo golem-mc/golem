@@ -704,11 +704,15 @@ func (s *Server) endPortalDestination(from *dimension) (to *dimension, spot worl
 func (s *Server) entityPortalArrival(who command.Entity, kind rules.PortalKind, from *dimension, pos player.Position, spectator bool) (to *dimension, spot world.SpawnPos, axis [2]int32, ok bool) {
 	switch kind {
 	case rules.PortalNether:
-		toNether, at, radius := rules.NetherPortalExit(from.w.DimensionTypeName() == world.NetherType, pos.X, pos.Y, pos.Z)
-		to = s.dimensionByName(world.DimensionName)
-		if toNether {
-			to = s.dimensionByName(world.NetherName)
+		to = s.dimensionByName(world.NetherName)
+		if from.w.DimensionTypeName() == world.NetherType {
+			to = s.dimensionByName(world.DimensionName)
 		}
+		radius := int32(rules.PortalSearchNether)
+		if to.w.DimensionTypeName() != world.NetherType {
+			radius = rules.PortalSearchOverworld
+		}
+		at := rules.NetherPortalExit(from.w.CoordinateScale()/to.w.CoordinateScale(), pos.X, pos.Y, pos.Z)
 		at.X, at.Z = to.border.ClampBlock(at.X, at.Z)
 		createRadius, canCreate := int32(rules.PortalBuildRadius), !spectator
 		if who != nil {

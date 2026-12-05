@@ -356,6 +356,7 @@ type Source interface {
 	DimensionName() string
 	DimensionTypeName() string
 	DimensionKnown(name string) bool
+	CoordinateScale(dimension string) float64
 	BlockAt(x, y, z int32) uint16
 	SetBlock(x, y, z int32, state uint16) bool
 	SetBlockTagged(x, y, z int32, state uint16, defined map[string]string, tag nbt.CompoundTag, strict, destroy bool) bool

@@ -491,16 +491,6 @@ func resolveRequiredEntities(src Source, word string) ([]Entity, string) {
 	return found, ""
 }
 
-func scaleBetween(from, to string) float64 {
-	scaleOf := func(name string) float64 {
-		if name == world.NetherName {
-			return 8
-		}
-		return 1
-	}
-	return scaleOf(from) / scaleOf(to)
-}
-
 func refuseStep(view Source, forked bool, key string, with ...protocol.Text) error {
 	if forked {
 		return nil
@@ -1001,7 +991,7 @@ func stepIn(src Source, ctxs []execContext, forked bool, rest []string) ([]execC
 	for _, ctx := range ctxs {
 		copied := ctx
 		if copied.dim != dim {
-			scale := scaleBetween(copied.dim, dim)
+			scale := src.CoordinateScale(copied.dim) / src.CoordinateScale(dim)
 			copied.pos.X *= scale
 			copied.pos.Z *= scale
 		}
