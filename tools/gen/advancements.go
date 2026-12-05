@@ -1116,7 +1116,6 @@ var Advancements = []Advancement{
 	return e.emit("registry/advancements_gen.go", f)
 }
 
-// fallAfterExplosion reads fall_after_explosion's distance, start Y and cause.
 func (r advancementReader) fallAfterExplosion(where string, c *advCriterion, conditions obj, unknown func(string)) {
 	if !keysWithin(conditions, "distance", "start_position", "cause") {
 		unknown("fall_after_explosion conditions")
@@ -1129,8 +1128,6 @@ func (r advancementReader) fallAfterExplosion(where string, c *advCriterion, con
 	r.lootContexts(where, conditions, c, "cause")
 }
 
-// lightningStrike reads lightning_strike's distance from the player to the
-// bolt, the blocks the bolt set on fire, and the bystander.
 func (r advancementReader) lightningStrike(where string, c *advCriterion, conditions obj, unknown func(string)) {
 	if !keysWithin(conditions, "player", "lightning", "bystander") {
 		unknown("lightning_strike conditions")
@@ -1160,7 +1157,6 @@ func (r advancementReader) lightningStrike(where string, c *advCriterion, condit
 	}
 }
 
-// damage reads a DamagePredicate, or a killing_blow when killingBlow is set.
 func (r advancementReader) damage(where string, damage obj, killingBlow bool) string {
 	var fields []string
 	var terms []any
