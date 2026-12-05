@@ -249,6 +249,15 @@ type mannequinTickEffect struct {
 	pos                   player.Position
 }
 
+func (s *Server) mannequinsWhere(w *world.World, keep func(*entity.Mannequin) bool) (hit []*mannequinEntity) {
+	eachLive(s, &mannequinTracker, w, func(ent *mannequinEntity) {
+		if !ent.mannequin.Dying() && keep(ent.mannequin) {
+			hit = append(hit, ent)
+		}
+	})
+	return hit
+}
+
 func (s *Server) hurtMannequin(ent *mannequinEntity, amount float64, damageType registry.DamageType, causeID, directID int32, at *[3]float64, creative bool) (landed bool) {
 	return s.hurtMannequinBy(ent, amount, damageType, causeID, directID, at, creative, nil)
 }

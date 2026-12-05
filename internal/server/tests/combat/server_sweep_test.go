@@ -280,3 +280,24 @@ func TestASweepShakesTheArmorStandsBesideItsVictim(t *testing.T) {
 		t.Errorf("netherite stand shove = %v, present = %t, want %v", armored, ok, 0.6*bare)
 	}
 }
+
+func TestASweepHurtsTheMannequinBesideItsVictim(t *testing.T) {
+	t.Parallel()
+	f := newSweepFixture(t)
+	f.ironSword(t)
+
+	f.srv.StopTick()
+	stricken := f.srv.SpawnMob("minecraft:cow", 4.5, 64, 5.5)
+	beside := f.srv.SpawnMannequinForTest(5.45, 64, 5.5)
+	far := f.srv.SpawnMannequinForTest(9.5, 64, 5.5)
+	f.fencer.Settle()
+
+	f.fencer.Attack(stricken)
+	f.fencer.Settle()
+	if got := f.srv.MannequinHealthForTest(beside); got >= 20 {
+		t.Errorf("the mannequin beside the stricken cow was left at %v, want the sweep's damage off", got)
+	}
+	if got := f.srv.MannequinHealthForTest(far); got != 20 {
+		t.Errorf("the mannequin out of the sweep's reach was left at %v, want 20", got)
+	}
+}

@@ -283,6 +283,20 @@ func (s *Server) fangsBite(it fangsBiteEffect) {
 			}
 		}
 	}
+	for _, ent := range s.mannequinsWhere(w, func(m *entity.Mannequin) bool {
+		mMinX, mMinY, mMinZ, mMaxX, mMaxY, mMaxZ := m.BlastBox()
+		return boxHits(minX, minY, minZ, maxX, maxY, maxZ, mMinX, mMinY, mMinZ, mMaxX, mMaxY, mMaxZ)
+	}) {
+		if !owned {
+			s.hurtMannequin(ent, entity.FangsDamage, rules.DamageTypeMagic, 0, 0, nil, false)
+			continue
+		}
+		damage := entity.FangsDamage
+		if rules.DamageScales(rules.DamageTypeIndirectMagic, owner.Mob != nil) {
+			damage = rules.ScaledWithDifficulty(damage, w.Difficulty())
+		}
+		s.hurtMannequinBy(ent, damage, rules.DamageTypeIndirectMagic, ownerID+1, it.id+1, nil, false, &mannequinKnockback{x: it.x, z: it.z})
+	}
 	for _, m := range victims {
 		switch {
 		case ownerClient != nil:

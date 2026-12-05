@@ -1807,6 +1807,22 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			[3]float64{bMinX, bMinY, bMinZ}, [3]float64{bMaxX, bMaxY, bMaxZ})
 	})
 
+	for _, ent := range c.srv.mannequinsWhere(w, func(m *entity.Mannequin) bool {
+		bMinX, bMinY, bMinZ, bMaxX, bMaxY, bMaxZ := m.BlastBox()
+		return m.ID != targetID && rules.SweepReaches(from.X, from.Y, from.Z, m.X, m.Y, m.Z,
+			volMin, volMax,
+			[3]float64{bMinX, bMinY, bMinZ}, [3]float64{bMaxX, bMaxY, bMaxZ})
+	}) {
+		ctx.Body, ctx.BodyOf = nil, nil
+		swept := rules.EnchantedDamage(held, &ctx, sweep) * strength
+		fx, landed := c.srv.hurtMannequinFx(ent, swept, ctx.DamageType, c.player.EntityID+1, c.player.EntityID+1, nil,
+			c.player.GameMode() == protocol.GameModeCreative,
+			&mannequinKnockback{x: from.X, z: from.Z, yaw: float64(from.Yaw), extra: rules.SweepShove})
+		if landed {
+			c.hurtEntityAdvancements(c.srv.mannequinVictim(ent, fx, c.LootEntity, c.LootEntity, false))
+		}
+	}
+
 	attacker := entity.Player{
 		X: from.X, Y: from.Y, Z: from.Z,
 		Yaw:      float64(from.Yaw),

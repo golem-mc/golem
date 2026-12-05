@@ -659,7 +659,8 @@ func (s *Server) endThrown(fx *thrownEffects, in *thrownTickInputs, tw *thrownWo
 		if t.Kind == entity.ThrownDragonFireball {
 			land.cloudX, land.cloudY, land.cloudZ = t.X, t.Y, t.Z
 			for _, target := range in.targets {
-				if tw.bodies.mobs[target.EntityID] == nil && tw.bodies.clients[target.EntityID] == nil {
+				if tw.bodies.mobs[target.EntityID] == nil && tw.bodies.clients[target.EntityID] == nil &&
+					in.mannequins.byID[target.EntityID] == nil && target.Type != protocol.EntityTypeArmorStand {
 					continue
 				}
 				x, y, z := (target.MinX+target.MaxX)/2, target.MinY, (target.MinZ+target.MaxZ)/2

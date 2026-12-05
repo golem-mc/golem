@@ -131,6 +131,13 @@ func (s *Server) hurtFallingVictims(h fallingHurt) {
 	}
 	s.unlockTick(&s.mobsMu)
 
+	for _, ent := range s.mannequinsWhere(h.w, func(m *entity.Mannequin) bool {
+		mMinX, mMinY, mMinZ, mMaxX, mMaxY, mMaxZ := m.BlastBox()
+		return boxHits(h.minX, h.minY, h.minZ, h.maxX, h.maxY, h.maxZ, mMinX, mMinY, mMinZ, mMaxX, mMaxY, mMaxZ)
+	}) {
+		s.hurtMannequin(ent, h.damage, h.damageType, causeEntityID(cause), causeEntityID(cause), nil, false)
+	}
+
 	for _, m := range hits {
 		s.broadcastWorld(h.w, protocol.IDPlayDamageEvent,
 			damageEventPayload(m.ID, h.damageType, causeEntityID(cause), causeEntityID(cause)))
