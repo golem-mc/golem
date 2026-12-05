@@ -3,6 +3,8 @@ package command
 import (
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -49,6 +51,38 @@ func parseItemModifier(text string) (registry.LootFunction, *ParseError) {
 	return fn, nil
 }
 
+func badComponentMessage(fn registry.LootFunction) string {
+	switch f := fn.(type) {
+	case registry.LootFunctionSequence:
+		for _, inner := range f.Functions {
+			if msg := badComponentMessage(inner); msg != "" {
+				return msg
+			}
+		}
+	case registry.LootFiltered:
+		for _, inner := range []registry.LootFunction{f.OnPass, f.OnFail} {
+			if inner == nil {
+				continue
+			}
+			if msg := badComponentMessage(inner); msg != "" {
+				return msg
+			}
+		}
+	case registry.LootSetComponents:
+		stone, _ := registry.ItemID("minecraft:stone")
+		scratch := protocol.ItemStack{ItemID: stone}
+		for _, name := range slices.Sorted(maps.Keys(f.Set)) {
+			if _, known := registry.ComponentID(name); !known {
+				return "Unknown registry key in ResourceKey[minecraft:root / minecraft:data_component_type]: " + name
+			}
+			if !applyComponent(&scratch, scratch.ItemID, name, f.Set[name]) {
+				return "Failed to parse component " + name + ": " + f.Set[name]
+			}
+		}
+	}
+	return ""
+}
+
 func checkItemModifierArgument(text string) *ParseError {
 	_, err := parseItemModifier(text)
 	return err
@@ -61,13 +95,15 @@ func decodeItemModifier(tag nbt.Tag) (registry.LootFunction, string, error) {
 		if errors.Is(err, datapack.ErrWeightOverflow) {
 			return nil, "", err
 		}
+		msg := ""
 		if err != nil {
-			msg := inlineLootError(err)
-			return nil, "Failed to parse either. First: " + msg +
-				"; Second: Failed to parse either. First: Not a string; Second: Failed to parse either. First: Not a list: " + nbt.Stringify(tag) +
-				"; Second: " + msg, nil
+			msg = inlineLootError(err)
+		} else if msg = badComponentMessage(fn); msg == "" {
+			return fn, "", nil
 		}
-		return fn, "", nil
+		return nil, "Failed to parse either. First: " + msg +
+			"; Second: Failed to parse either. First: Not a string; Second: Failed to parse either. First: Not a list: " + nbt.Stringify(tag) +
+			"; Second: " + msg, nil
 	case nbt.List:
 		fn, err := datapack.DecodeItemModifierValue(nbtJSON(tag))
 		if errors.Is(err, datapack.ErrWeightOverflow) {
@@ -75,6 +111,9 @@ func decodeItemModifier(tag nbt.Tag) (registry.LootFunction, string, error) {
 		}
 		if err != nil {
 			return nil, inlineLootError(err), nil
+		}
+		if msg := badComponentMessage(fn); msg != "" {
+			return nil, msg, nil
 		}
 		if seq, ok := fn.(registry.LootFunctionSequence); ok {
 			for _, f := range seq.Functions {
