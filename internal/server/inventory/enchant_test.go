@@ -48,5 +48,3 @@ func TestTheEnchantingItemSlotHoldsASingleItem(t *testing.T) {
 		t.Errorf("the item slot = %+v, want it empty", view.Menu[0])
 	}
 }
-
-const enchantHotbarSlot = 2 + (player.HotbarSlot - player.MainSlot)

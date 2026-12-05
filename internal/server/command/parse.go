@@ -173,15 +173,6 @@ type MessageArgumentRange struct {
 	Start, End int
 }
 
-// MatchPathArguments also returns message arguments from the winning parse,
-// including aliases, redirects and nested execute commands. A failed parse can
-// still contain parsed arguments; signature validation precedes execution.
-// vanilla: SignableCommand.of, ArgumentVisitor.visitNodeArguments
-func MatchPathArguments(node *Node, input string, tokens []Token, allowSelectors bool) ([]*Node, []MessageArgumentRange, *Failure) {
-	path, steps, fail := matchPath(node, input, tokens, allowSelectors)
-	return path, steps.messageArguments(nil), fail
-}
-
 // SignableArguments collects message ranges up to the first redirect back to
 // the dispatcher's root, as vanilla's signing visitor requires. In particular,
 // execute run's nested arguments remain parseable but are not client-signed.
@@ -273,8 +264,6 @@ type pathStep struct {
 	readNode *Node
 	prev     *pathStep
 	message  MessageArgumentRange
-	// redirectFrom retains the parent context's last parsed node for /help.
-	redirectFrom *Node
 }
 
 // messageArguments preserves parse order without copying sibling paths.
@@ -360,7 +349,6 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 		remaining = []Token{{Start: len(input), Gap: input[end:]}}
 	}
 	if node.Redirect != nil {
-		redirectFrom := node
 		for node.Redirect != nil {
 			node = node.Redirect
 		}
@@ -369,7 +357,7 @@ func walkNode(node *Node, input string, tokens []Token, idx int, allowSelectors 
 			if path.readNode != nil {
 				readNode = path.readNode
 			}
-			path = &pathStep{node: node, readNode: readNode, prev: path.prev, message: path.message, redirectFrom: redirectFrom}
+			path = &pathStep{node: node, readNode: readNode, prev: path.prev, message: path.message}
 		}
 	}
 

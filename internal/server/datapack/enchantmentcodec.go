@@ -14,10 +14,6 @@ type enchantmentDecoder struct {
 	refDepth   int
 }
 
-func DecodeEnchantment(id string, data []byte) (registry.EnchantmentDef, []string, error) {
-	return DecodeEnchantmentWith(id, data, nil)
-}
-
 func DecodeEnchantmentWith(id string, data []byte, predicates func(name string) ([]byte, bool)) (def registry.EnchantmentDef, dropped []string, err error) {
 	defer recoverLoot(&err)
 	d := &enchantmentDecoder{predicates: predicates}

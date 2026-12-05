@@ -439,10 +439,6 @@ type Gate interface {
 	Check(one protocol.ItemStack) (replacement protocol.ItemStack, ok bool)
 }
 
-func Eject[S, D Block](src S, dest D, face int32) (moved, intoEmpty bool) {
-	return EjectGated(src, dest, face, nil)
-}
-
 func EjectGated[S, D Block](src S, dest D, face int32, gate Gate) (moved, intoEmpty bool) {
 	filled, n := src.Filled(), src.Len()
 	if filled == 0 && n <= 64 {

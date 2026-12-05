@@ -62,16 +62,6 @@ func TestTheVanillaTreeLaysOutEveryTab(t *testing.T) {
 	}
 }
 
-func shown(t *testing.T, p *Progress) map[string]bool {
-	t.Helper()
-	u, _ := p.Flush()
-	got := map[string]bool{}
-	for _, n := range u.Added {
-		got[n.ID] = true
-	}
-	return got
-}
-
 func TestInventoryChangedMatchesChangedStacks(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

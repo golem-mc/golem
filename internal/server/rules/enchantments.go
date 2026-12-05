@@ -32,8 +32,7 @@ type EnchContext struct {
 	Active *bool
 
 	Body  *LootEntity
-	World BlockAt
-
+	World BlockReader
 	Place func(this bool) EnchPlace
 
 	BodyOf func() *LootEntity
@@ -310,15 +309,6 @@ func enchValueEffects(list []registry.EnchConditional, level int32, rng *rand.Ra
 		value = enchProcessValue(conditional.Effect, level, rng, value)
 	}
 	return value
-}
-
-func EnchantmentLevel(stack protocol.ItemStack, name string) int32 {
-	for _, ench := range enchantsOn(stack) {
-		if ench.def.Name == name {
-			return ench.level
-		}
-	}
-	return 0
 }
 
 func EnchantedDamage(weapon protocol.ItemStack, ctx *EnchContext, damage float64) float64 {
@@ -603,16 +593,6 @@ func (a PostAttackAction) Retaliation(rng *rand.Rand) Retaliation {
 		r.DamageType = hit.DamageType
 	}
 	return r
-}
-
-func PostAttackRetaliations(pieces []EnchPiece, ctx *EnchContext, rng *rand.Rand) []Retaliation {
-	var out []Retaliation
-	for _, a := range PostAttackEffects(protocol.ItemStack{}, pieces, ctx, rng) {
-		if a.Target == "attacker" && a.Effect.DamageEntity != nil {
-			out = append(out, a.Retaliation(rng))
-		}
-	}
-	return out
 }
 
 func enchRollBetween(rng *rand.Rand, min, max float64) float64 {

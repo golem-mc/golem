@@ -120,9 +120,8 @@ func (s *Server) Close() {
 }
 
 type conn struct {
-	id   int64
-	addr string
-	ws   *WSConn
+	id int64
+	ws *WSConn
 
 	mu      sync.Mutex
 	out     chan json.RawMessage
@@ -135,7 +134,7 @@ func (c *conn) logf(format string, args ...any) {
 }
 
 func (s *Server) serve(ws *WSConn, addr string) {
-	c := &conn{id: s.lastID.Add(1), addr: addr, ws: ws,
+	c := &conn{id: s.lastID.Add(1), ws: ws,
 		out: make(chan json.RawMessage, queueSize), written: make(chan struct{})}
 	s.mu.Lock()
 	if s.closed {

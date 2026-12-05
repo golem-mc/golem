@@ -39,7 +39,7 @@ func BucketScoopTarget(state uint16) (after uint16, fluid registry.Block, ok boo
 	if _, ok := BubbleColumnDrag(state); ok {
 		return airState, registry.BlockWater, true
 	}
-	if IsPowderSnow(state) {
+	if registry.BlockOf(state) == registry.BlockPowderSnow {
 		return airState, registry.BlockPowderSnow, true
 	}
 	if !registry.StateBool(state, registry.PropWaterlogged) {

@@ -29,7 +29,7 @@ func BenchmarkComposterInput(b *testing.B) {
 			for b.Loop() {
 				moves = ComposterMoves{}
 				hopper.slots[0] = stack
-				moved, _ := Eject(hopper, dest, protocol.FaceTop)
+				moved, _ := EjectGated(hopper, dest, protocol.FaceTop, nil)
 				if moved != tc.accepts {
 					b.Fatal("unexpected acceptance")
 				}
@@ -59,7 +59,7 @@ func BenchmarkComposterInsertion(b *testing.B) {
 				for b.Loop() {
 					moves = ComposterMoves{}
 					hopper.slots[0] = stack
-					moved, _ := Eject(hopper, dest, protocol.FaceTop)
+					moved, _ := EjectGated(hopper, dest, protocol.FaceTop, nil)
 					if !moved || moves.Received == nil {
 						b.Fatal("compostable refused")
 					}

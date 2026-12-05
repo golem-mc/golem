@@ -35,8 +35,7 @@ func TestTradeDyesColourOneItemAndFilterUndyedResults(t *testing.T) {
 		t.Fatal("changed the input stack")
 	}
 	stack.SetDyedColor(0xFFFFFF)
-	got := ApplyItemModifier(registry.LootSetRandomDyes{Count: registry.LootConstant{Value: 1}}, stack, rand.New(rand.NewSource(1)), nil)
-
+	got := ApplyItemModifierIn(registry.LootSetRandomDyes{Count: registry.LootConstant{Value: 1}}, stack, rand.New(rand.NewSource(1)), nil, nil)
 	if rgb, _ := got.DyedColorOf(); rgb != 0xFCBF8E {
 		t.Fatalf("white + orange = %x", rgb)
 	}
@@ -65,7 +64,7 @@ func TestTradeStewAppendsEffectsAndConvertsOnlyLastingDurations(t *testing.T) {
 			t.Fatal("changed the input's effects")
 		}
 		bread, _ := registry.ItemID("minecraft:bread")
-		got = ApplyItemModifier(fn, protocol.ItemStack{ItemID: bread, Count: 1}, rand.New(rand.NewSource(1)), nil)
+		got = ApplyItemModifierIn(fn, protocol.ItemStack{ItemID: bread, Count: 1}, rand.New(rand.NewSource(1)), nil, nil)
 		if len(got.SuspiciousStewEffectsOf()) != 0 {
 			t.Fatal("gave bread a stew effect")
 		}

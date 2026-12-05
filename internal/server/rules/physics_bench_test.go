@@ -24,7 +24,7 @@ func BenchmarkMovementBlockReads(b *testing.B) {
 			below := states[(i+1)%len(states)]
 			sink += BlockFriction(s) + BlockSpeedFactor(s) + BlockJumpFactor(s) +
 				BlockBounceRestitution(s, true)
-			if IsWater(s) || IsClimbable(s, func() uint16 { return below }) || IsSuffocating(s) || isPostBlock(s) || IsStuckIn(s) {
+			if IsWater(s) || IsClimbable(s, func() uint16 { return below }) || IsSuffocating(s) || isPostBlock(s) || registry.BlockOf(s) == registry.BlockCobweb || registry.BlockOf(s) == registry.BlockSweetBerryBush {
 				sink++
 			}
 			if _, _, _, ok := StuckMultiplier(s, true, false); ok {

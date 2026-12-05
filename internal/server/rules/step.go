@@ -49,7 +49,7 @@ func (t *StepTracker) Advance(s Stride) (stepped, swam bool) {
 }
 
 func IsClimbableSupport(state uint16) bool {
-	return registry.BlockOf(state).InTag(climbableBlocks) || IsPowderSnow(state)
+	return registry.BlockOf(state).InTag(climbableBlocks) || registry.BlockOf(state) == registry.BlockPowderSnow
 }
 
 var (

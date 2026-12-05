@@ -125,14 +125,6 @@ type Douse struct {
 	PowderSnows []CauldronCell
 }
 
-func IsLava(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockLava
-}
-
-func IsLavaCauldron(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockLavaCauldron
-}
-
 func IsFire(state uint16) bool {
 	b := registry.BlockOf(state)
 	return b == registry.BlockFire || b == registry.BlockSoulFire
@@ -151,29 +143,9 @@ func CampfireDamage(state uint16) (float64, bool) {
 	return 1, true
 }
 
-func IsSoulFire(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockSoulFire
-}
-
-func IsCactus(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockCactus
-}
-
-func IsHotFloor(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockMagmaBlock
-}
-
 func IsRedstoneOre(state uint16) bool {
 	b := registry.BlockOf(state)
 	return b == registry.BlockRedstoneOre || b == registry.BlockDeepslateRedstoneOre
-}
-
-func IsSweetBerryBush(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockSweetBerryBush
-}
-
-func IsWitherRose(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockWitherRose
 }
 
 func IsTrampledCrop(state uint16) bool {
@@ -203,11 +175,6 @@ func WitherRoseEffect(difficulty uint8, invulnerableToWither bool) (effect.Insta
 	return effect.New(effectWither, witherRoseTicks, 0, false, true, true), true
 }
 
-func IsStuckIn(state uint16) bool {
-	b := registry.BlockOf(state)
-	return b == registry.BlockCobweb || b == registry.BlockSweetBerryBush
-}
-
 func StuckMultiplier(state uint16, living, weaving bool) (x, y, z float64, ok bool) {
 	switch registry.BlockOf(state) {
 	case registry.BlockCobweb:
@@ -221,10 +188,6 @@ func StuckMultiplier(state uint16, living, weaving bool) (x, y, z float64, ok bo
 		return float64(float32(0.9)), 1.5, float64(float32(0.9)), true
 	}
 	return 0, 0, 0, false
-}
-
-func IsPowderSnow(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockPowderSnow
 }
 
 func IsLayeredCauldron(state uint16) bool {
@@ -327,37 +290,33 @@ func neverSuffocating(b registry.Block) bool {
 	return b.IsLeaves()
 }
 
-type BlockAt interface {
-	BlockAt(x, y, z int32) uint16
-}
-
 func CellRange(from, to float64) (int32, int32) {
 	return int32(math.Floor(from)), int32(math.Ceil(to)) - 1
 }
 
-func OnPos(w BlockAt, x, y, z, halfWidth float64) uint16 {
+func OnPos(w BlockReader, x, y, z, halfWidth float64) uint16 {
 	return OnPosFall(w, x, y, z, halfWidth, 0)
 }
 
-func OnPosFall(w BlockAt, x, y, z, halfWidth, fall float64) uint16 {
+func OnPosFall(w BlockReader, x, y, z, halfWidth, fall float64) uint16 {
 	_, _, _, state := onPosCell(w, x, y, z, halfWidth, fall)
 	return state
 }
 
-func OnPosCell(w BlockAt, x, y, z, halfWidth float64) (int32, int32, int32, uint16) {
+func OnPosCell(w BlockReader, x, y, z, halfWidth float64) (int32, int32, int32, uint16) {
 	return onPosCell(w, x, y, z, halfWidth, 0)
 }
 
-func OnPosCellFall(w BlockAt, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
+func OnPosCellFall(w BlockReader, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
 	return onPosCell(w, x, y, z, halfWidth, fall)
 }
 
-func onPosCell(w BlockAt, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
+func onPosCell(w BlockReader, x, y, z, halfWidth, fall float64) (int32, int32, int32, uint16) {
 	sx, sy, sz, sstate, found := supportCell(w, x, y, z, halfWidth, world.PowderSnowFalling(fall))
 	return onPosFrom(w, x, y, z, sx, sy, sz, sstate, found)
 }
 
-func onPosFrom(w BlockAt, x, y, z float64, sx, sy, sz int32, sstate uint16, found bool) (int32, int32, int32, uint16) {
+func onPosFrom(w BlockReader, x, y, z float64, sx, sy, sz int32, sstate uint16, found bool) (int32, int32, int32, uint16) {
 	if found && isPostBlock(sstate) {
 		return sx, sy, sz, sstate
 	}
@@ -382,7 +341,7 @@ func isPostBlock(state uint16) bool {
 
 var fenceGateBlocks = registry.BlocksInGroup(registry.GroupFenceGate)
 
-func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
+func BlockBelowForMovement(w BlockReader, x, y, z, halfWidth float64) uint16 {
 	sx, sy, sz, state, found := supportCell(w, x, y, z, halfWidth, nil)
 	belowY := int32(math.Floor(y - float64(float32(0.500001))))
 	if found {
@@ -394,12 +353,12 @@ func BlockBelowForMovement(w BlockAt, x, y, z, halfWidth float64) uint16 {
 	return w.BlockAt(sx, belowY, sz)
 }
 
-func StandingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32) {
+func StandingBlock(w BlockReader, x, y, z, halfWidth float64) (bx, by, bz int32) {
 	bx, by, bz, _ = standingBlock(w, x, y, z, halfWidth)
 	return bx, by, bz
 }
 
-func StandingBlockFall(w BlockAt, x, y, z, halfWidth, fall float64) (bx, by, bz int32) {
+func StandingBlockFall(w BlockReader, x, y, z, halfWidth, fall float64) (bx, by, bz int32) {
 	bx, by, bz, _, _ = supportCell(w, x, y, z, halfWidth, world.PowderSnowFalling(fall))
 	return bx, by, bz
 }
@@ -409,7 +368,7 @@ type Support struct {
 	Found   bool
 }
 
-func BelowState(w BlockAt, feetY, x, z float64, sup Support, supState uint16) uint16 {
+func BelowState(w BlockReader, feetY, x, z float64, sup Support, supState uint16) uint16 {
 	by := int32(math.Floor(feetY - float64(float32(0.999999))))
 	if !sup.Found {
 		return w.BlockAt(int32(math.Floor(x)), by, int32(math.Floor(z)))
@@ -423,7 +382,7 @@ func BelowState(w BlockAt, feetY, x, z float64, sup Support, supState uint16) ui
 	return w.BlockAt(sup.X, by, sup.Z)
 }
 
-func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32, uint16) {
+func OnPosSupport(w BlockReader, x, y, z float64, sup Support) (int32, int32, int32, uint16) {
 	var state uint16
 	if sup.Found {
 		state = w.BlockAt(sup.X, sup.Y, sup.Z)
@@ -431,16 +390,16 @@ func OnPosSupport(w BlockAt, x, y, z float64, sup Support) (int32, int32, int32,
 	return OnPosState(w, x, y, z, sup, state)
 }
 
-func OnPosState(w BlockAt, x, y, z float64, sup Support, state uint16) (int32, int32, int32, uint16) {
+func OnPosState(w BlockReader, x, y, z float64, sup Support, state uint16) (int32, int32, int32, uint16) {
 	return onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, state, sup.Found)
 }
 
-func standingBlock(w BlockAt, x, y, z, halfWidth float64) (bx, by, bz int32, state uint16) {
+func standingBlock(w BlockReader, x, y, z, halfWidth float64) (bx, by, bz int32, state uint16) {
 	bx, by, bz, state, _ = supportCell(w, x, y, z, halfWidth, nil)
 	return bx, by, bz, state
 }
 
-func supportCell(w BlockAt, x, y, z, halfWidth float64, powder []world.CollisionBox) (bx, by, bz int32, state uint16, found bool) {
+func supportCell(w BlockReader, x, y, z, halfWidth float64, powder []world.CollisionBox) (bx, by, bz int32, state uint16, found bool) {
 	cx, cz := int32(math.Floor(x)), int32(math.Floor(z))
 	cy := int32(math.Floor(y - supportSlab))
 	centre := w.BlockAt(cx, cy, cz)
@@ -462,7 +421,7 @@ func supportCollides(state uint16, x, y, z int32, minX, minY, minZ, maxX, maxY, 
 	return world.StateCollides(state, x, y, z, minX, minY, minZ, maxX, maxY, maxZ)
 }
 
-func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, powder []world.CollisionBox, skipCentre bool) (bx, by, bz int32, state uint16, found bool) {
+func searchSupport(w BlockReader, x, y, z, boxX, boxZ, halfWidth float64, powder []world.CollisionBox, skipCentre bool) (bx, by, bz int32, state uint16, found bool) {
 	cy := int32(math.Floor(y - supportSlab))
 	loX, loY, loZ, hiX, hiZ := boxX-halfWidth, y-supportSlab, boxZ-halfWidth, boxX+halfWidth, boxZ+halfWidth
 	minX, maxX := CellRange(loX, hiX)
@@ -490,17 +449,17 @@ func searchSupport(w BlockAt, x, y, z, boxX, boxZ, halfWidth float64, powder []w
 	return bx, by, bz, state, found
 }
 
-func OnPosCellMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
+func OnPosCellMoved(w BlockReader, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (sx, sy, sz int32, state uint16, unsupported bool) {
 	sup, supState := supportMoved(w, x, y, z, halfWidth, dx, dz, fall, noBlocks)
 	sx, sy, sz, state = onPosFrom(w, x, y, z, sup.X, sup.Y, sup.Z, supState, sup.Found)
 	return sx, sy, sz, state, !sup.Found
 }
 
-func SupportMoved(w BlockAt, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (Support, uint16) {
+func SupportMoved(w BlockReader, x, y, z, halfWidth, dx, dz float64, noBlocks bool) (Support, uint16) {
 	return supportMoved(w, x, y, z, halfWidth, dx, dz, 0, noBlocks)
 }
 
-func supportMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (Support, uint16) {
+func supportMoved(w BlockReader, x, y, z, halfWidth, dx, dz, fall float64, noBlocks bool) (Support, uint16) {
 	powder := world.PowderSnowFalling(fall)
 	cx, cy, cz, state, found := supportCell(w, x, y, z, halfWidth, powder)
 	if !found && !noBlocks && (dx != 0 || dz != 0) {
@@ -511,14 +470,14 @@ func supportMoved(w BlockAt, x, y, z, halfWidth, dx, dz, fall float64, noBlocks 
 	return Support{cx, cy, cz, found}, state
 }
 
-func FrostSlowAir(w BlockAt, x, y, z, halfWidth float64, onGround bool) bool {
+func FrostSlowAir(w BlockReader, x, y, z, halfWidth float64, onGround bool) bool {
 	if onGround {
 		return IsAir(OnPos(w, x, y, z, halfWidth))
 	}
 	return IsAir(w.BlockAt(int32(math.Floor(x)), int32(math.Floor(y-0.2)), int32(math.Floor(z))))
 }
 
-func EyesInWall(w BlockAt, x, y, z, width, eyeHeight float64) bool {
+func EyesInWall(w BlockReader, x, y, z, width, eyeHeight float64) bool {
 	hw := width * 0.8 / 2
 	const eyeHalf = 5e-7
 	eyeY := y + eyeHeight
@@ -563,8 +522,7 @@ func IgniteForTicks(v *player.Vitals, ticks int) {
 func TickEnvironment(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBonus float64) (hurts []Hurt, douse Douse) {
 
 	invulnerable := ModeInvulnerable(v.GameMode)
-
-	inLava := overlaps(around.Overlapped, IsLava)
+	inLava := overlaps(around.Overlapped, registry.BlockLava)
 	if v.FireTicks > 0 {
 		if v.FireTicks%FireSecondTicks == 0 && !inLava {
 			hurts = append(hurts, Hurt{DamageTypeOnFire, burnDamage})
@@ -578,7 +536,7 @@ func TickEnvironment(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBon
 	hurts = append(hurts, tickAir(v, around, rng, oxygenBonus, !invulnerable)...)
 
 	fireBefore := v.FireTicks
-	if around.OnGround && !around.Sneaking && IsHotFloor(around.Ground) {
+	if around.OnGround && !around.Sneaking && registry.BlockOf(around.Ground) == registry.BlockMagmaBlock {
 		hurts = append(hurts, Hurt{DamageTypeHotFloor, touchDamage})
 	}
 	inWater := false
@@ -602,11 +560,11 @@ func TickEnvironment(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBon
 				v.TicksFrozen = 0
 			}
 			amount := fireDamage
-			if IsSoulFire(state) {
+			if registry.BlockOf(state) == registry.BlockSoulFire {
 				amount = soulFireDmg
 			}
 			hurts = append(hurts, Hurt{DamageTypeInFire, amount})
-		case IsLava(state), IsLavaCauldron(state):
+		case registry.BlockOf(state) == registry.BlockLava, registry.BlockOf(state) == registry.BlockLavaCauldron:
 			if invulnerable {
 				break
 			}
@@ -615,9 +573,9 @@ func TickEnvironment(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBon
 			}
 			v.TicksFrozen = 0
 			hurts = append(hurts, Hurt{DamageTypeLava, lavaDamage})
-		case IsCactus(state):
+		case registry.BlockOf(state) == registry.BlockCactus:
 			hurts = append(hurts, Hurt{DamageTypeCactus, touchDamage})
-		case IsSweetBerryBush(state):
+		case registry.BlockOf(state) == registry.BlockSweetBerryBush:
 			if around.Moving && BerryBushBears(state) {
 				hurts = append(hurts, Hurt{DamageTypeSweetBerryBush, touchDamage})
 			}
@@ -682,8 +640,13 @@ func tickAir(v *player.Vitals, around Habitat, rng *rand.Rand, oxygenBonus float
 	return hurts
 }
 
-func overlaps(states []uint16, match func(uint16) bool) bool {
-	return slices.ContainsFunc(states, match)
+func overlaps(states []uint16, blocks ...registry.Block) bool {
+	for _, state := range states {
+		if slices.Contains(blocks, registry.BlockOf(state)) {
+			return true
+		}
+	}
+	return false
 }
 
 type RainReader interface {
@@ -695,8 +658,4 @@ func RainsOnBody(w RainReader, x, y, z, top float64) bool {
 		return true
 	}
 	return w.RainingAt(int32(math.Floor(x)), int32(math.Floor(top)), int32(math.Floor(z)))
-}
-
-func IsCobweb(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockCobweb
 }

@@ -65,12 +65,3 @@ func TestLootLevelConditions(t *testing.T) {
 		}
 	}
 }
-
-type fakeLevelWorld struct{ env float32 }
-
-func (fakeLevelWorld) IsRaining() bool    { return false }
-func (fakeLevelWorld) IsThundering() bool { return false }
-func (fakeLevelWorld) ClockTime(string) (int64, int64, bool) {
-	return 0, 0, false
-}
-func (w fakeLevelWorld) EnvironmentFloat(string, float64, float64, float64) float32 { return w.env }

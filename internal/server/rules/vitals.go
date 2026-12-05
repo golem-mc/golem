@@ -62,8 +62,7 @@ func TickVitals(v *player.Vitals, effects *effect.Set, a *player.Attributes, dif
 	var changes []effect.Change
 	if effects != nil {
 		changes = tickEffects(v, effects, a, &hurts)
-
-		if v.GameMode != protocol.GameModeSpectator && overlaps(around.Overlapped, IsWitherRose) {
+		if v.GameMode != protocol.GameModeSpectator && overlaps(around.Overlapped, registry.BlockWitherRose) {
 			if in, ok := WitherRoseEffect(difficulty, false); ok {
 				if change, added := AddEffect(v, effects, in); added {
 					changes = append(changes, change)
@@ -73,7 +72,7 @@ func TickVitals(v *player.Vitals, effects *effect.Set, a *player.Attributes, dif
 	}
 	hurts = append(hurts, blocks...)
 
-	freezeHurts := TickFreeze(v, overlaps(around.Overlapped, IsPowderSnow), !around.FreezeImmune)
+	freezeHurts := TickFreeze(v, overlaps(around.Overlapped, registry.BlockPowderSnow), !around.FreezeImmune)
 	if !invulnerable {
 		hurts = append(hurts, freezeHurts...)
 	}
@@ -216,10 +215,6 @@ func FallOn(state uint16) FallEffect {
 	return plain
 }
 
-func IsHoneyBlock(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockHoneyBlock
-}
-
 const (
 	honeySlideStart = 0.13
 	honeyMinFall    = 0.08
@@ -284,7 +279,7 @@ func PowderFallSound(fall float64, kind FallKind) (registry.Sound, bool) {
 	return FallSound(5, kind), true
 }
 
-func FallResetSweep(w BlockAt, fallDistance float64, was, now player.Position, isPlayer, netherPortalInstant bool) bool {
+func FallResetSweep(w BlockReader, fallDistance float64, was, now player.Position, isPlayer, netherPortalInstant bool) bool {
 	if fallDistance == 0 {
 		return false
 	}
@@ -363,8 +358,7 @@ func ResetImpulse(v *player.Vitals) {
 
 func TrackMovement(v *player.Vitals, resetFallEffect bool, was, now player.Position, flying, sprinting bool, water Water, swimming, climbing, swept bool, safeFallDistance, fallDamageMultiplier float64, landing Landing) (float64, float64) {
 	dy := now.Y - was.Y
-	stuck := IsPowderSnow(landing.Feet) || overlaps(landing.Overlapped, IsStuckIn)
-
+	stuck := registry.BlockOf(landing.Feet) == registry.BlockPowderSnow || overlaps(landing.Overlapped, registry.BlockCobweb, registry.BlockSweetBerryBush)
 	defer func() {
 		if now.OnGround || water != Dry && dy < 1e-5 || climbing || stuck || v.GameMode == protocol.GameModeSpectator {
 			TryResetImpulse(v)

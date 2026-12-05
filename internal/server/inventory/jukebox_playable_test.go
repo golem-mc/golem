@@ -22,7 +22,7 @@ func TestJukeboxTransfersUseTheStacksSong(t *testing.T) {
 			t.Errorf("CanPlaceItem = %v, want %v", got, tc.want)
 		}
 		hopper := &testBlock{kind: KindHopper, slots: []protocol.ItemStack{tc.stack}}
-		if moved, _ := Eject(hopper, box, protocol.FaceTop); moved != tc.want {
+		if moved, _ := EjectGated(hopper, box, protocol.FaceTop, nil); moved != tc.want {
 			t.Errorf("hopper moved = %v, want %v", moved, tc.want)
 		}
 		if tc.want && !box.slots[0].Equal(tc.stack) {

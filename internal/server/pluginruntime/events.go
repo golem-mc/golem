@@ -597,5 +597,3 @@ func flatType(t reflect.Type) bool {
 func CloneText(t plugin.Text) plugin.Text {
 	return clonePluginValue(reflect.ValueOf(t)).Interface().(plugin.Text)
 }
-
-func HookEventTypes() []reflect.Type { return pluginHookTypes[:] }

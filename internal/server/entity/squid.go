@@ -203,7 +203,7 @@ func squidSpawnPositionOk(w SpawnWorld, category SpawnCategory, x, y, z int32) b
 		return false
 	}
 	if category == CategoryUndergroundWater {
-		if !rules.IsWaterBlock(w.BlockAt(x, y, z)) {
+		if registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockWater {
 			return false
 		}
 		return y <= w.SeaLevel()-33 &&
@@ -214,7 +214,7 @@ func squidSpawnPositionOk(w SpawnWorld, category SpawnCategory, x, y, z int32) b
 	}
 	sea := w.SeaLevel()
 	return y >= sea-13 && y <= sea &&
-		rules.IsWaterBlock(w.BlockAt(x, y+1, z)) && rules.IsWater(w.BlockAt(x, y-1, z))
+		registry.BlockOf(w.BlockAt(x, y+1, z)) == registry.BlockWater && rules.IsWater(w.BlockAt(x, y-1, z))
 }
 
 func floorI(v float64) int32 { return int32(math.Floor(v)) }

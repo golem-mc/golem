@@ -207,17 +207,6 @@ func TestDecodeLootTableRefusesWhatItDoesNotKnow(t *testing.T) {
 	}
 }
 
-func ghastRecord(tag string) string {
-	return `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:music_disc_tears"}],` +
-		`"condition":{"type":"minecraft:damage_source_properties","predicate":{"direct_entity":` +
-		`{"minecraft:entity_type":"minecraft:fireball"},"tags":[{"id":"` + tag + `","expected":true}]}}}]}`
-}
-
-func damageSourceRecord(id string) string {
-	return `{"pools":[{"rolls":1,"entries":[],"condition":{"type":"minecraft:damage_source_properties",` +
-		`"predicate":{"tags":[{"id":` + id + `,"expected":true}]}}}]}`
-}
-
 func TestDecodeLootTableRequiresRollsAndExpand(t *testing.T) {
 	if _, err := DecodeLootTable(nil, []byte(`{"pools":[{"entries":[]}]}`)); err == nil {
 		t.Error("a pool without rolls decoded")

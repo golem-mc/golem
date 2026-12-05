@@ -14,8 +14,6 @@ func smithingView(template, base, addition, result protocol.ItemStack) View {
 		Menu: []protocol.ItemStack{template, base, addition, result}}
 }
 
-const smithingHotbarSlot = SmithingResultSlot + 1 + player.HotbarSlot - player.MainSlot
-
 func TestTheSmithingTakeSpendsOneOfEachInput(t *testing.T) {
 	template := protocol.ItemStack{ItemID: itemID(t, "minecraft:netherite_upgrade_smithing_template"), Count: 2}
 	pickaxe := protocol.ItemStack{ItemID: itemID(t, "minecraft:diamond_pickaxe"), Count: 1}
@@ -100,11 +98,6 @@ func trimPatternOf(t *testing.T, template string) int32 {
 	}
 	t.Fatalf("the generated trim recipes have none for %s", template)
 	return -1
-}
-
-func netheriteStack(t *testing.T) protocol.ItemStack {
-	t.Helper()
-	return protocol.ItemStack{ItemID: itemID(t, "minecraft:netherite_pickaxe"), Count: 1}
 }
 
 func containsAll(list []int32, slots ...int32) bool {

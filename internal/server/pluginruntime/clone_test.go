@@ -13,7 +13,6 @@ type cloneSample struct {
 	Map   map[string][]int
 	Any   any
 	Flat  [2]int
-	hid   []int
 }
 
 func TestClonePluginValueIsDeep(t *testing.T) {

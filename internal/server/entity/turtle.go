@@ -320,7 +320,7 @@ type turtleGoToWaterGoal struct{ *moveToBlock }
 
 func newTurtleGoToWaterGoal(m *Mob) *turtleGoToWaterGoal {
 	g := &turtleGoToWaterGoal{newMoveToBlock(m, 1.0, turtleWaterSearch, func(w World, x, y, z int32) bool {
-		return rules.IsWaterBlock(w.BlockAt(x, y, z))
+		return registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockWater
 	})}
 	g.vertStart = -1
 	g.recalcEvery = 160
@@ -393,7 +393,7 @@ func (g *turtleGoHomeGoal) Tick(t *tickView) {
 	if !ok {
 		cell, ok = posTowards(t.w, m, 8, 7, home, turtleWideAngle)
 	}
-	if ok && !close && !rules.IsWaterBlock(t.w.BlockAt(cell.X, cell.Y, cell.Z)) {
+	if ok && !close && registry.BlockOf(t.w.BlockAt(cell.X, cell.Y, cell.Z)) != registry.BlockWater {
 		cell, ok = posTowards(t.w, m, 16, 5, home, turtleWideAngle)
 	}
 	if !ok {

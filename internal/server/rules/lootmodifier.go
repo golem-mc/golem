@@ -22,10 +22,6 @@ var customDataCopy CustomDataCopy
 
 func SetCustomDataCopy(c CustomDataCopy) { customDataCopy = c }
 
-func ApplyItemModifier(fn registry.LootFunction, stack protocol.ItemStack, rng LootRand, patch ComponentPatch) protocol.ItemStack {
-	return ApplyItemModifierIn(fn, stack, rng, patch, nil)
-}
-
 func ApplyItemModifierIn(fn registry.LootFunction, stack protocol.ItemStack, rng LootRand, patch ComponentPatch, ctx *LootContext) protocol.ItemStack {
 	if ctx == nil {
 		ctx = &LootContext{}

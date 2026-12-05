@@ -17,8 +17,6 @@ func BowPower(chargeTicks int) float64 {
 	return f
 }
 
-const playerAttackSpeedBase = 4.0
-
 const criticalStrength = 0.9
 
 const KnockbackAttackBonus = 0.5
@@ -29,10 +27,6 @@ func AttackKnockback(enchantedKnockback float64, knockbackAttack bool) float64 {
 		extra += KnockbackAttackBonus
 	}
 	return extra
-}
-
-func AttackSpeed(held protocol.ItemStack) float64 {
-	return playerAttackSpeedBase + float64(registry.AttackSpeed(held.ItemID))
 }
 
 func AttackStrengthScale(ticks int, attackSpeed float64) float64 {

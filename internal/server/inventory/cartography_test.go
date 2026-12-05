@@ -28,11 +28,6 @@ func cartographyMarkedMap(t *testing.T, count int32, mark int32) protocol.ItemSt
 	return s
 }
 
-func dirt(t *testing.T) protocol.ItemStack {
-	t.Helper()
-	return protocol.ItemStack{ItemID: itemID(t, "minecraft:dirt"), Count: 1}
-}
-
 func TestTheCartographyTakeSpendsOneOfEachInput(t *testing.T) {
 	maps := cartographyMap(t, 2)
 	paper := protocol.ItemStack{ItemID: itemID(t, "minecraft:paper"), Count: 2}

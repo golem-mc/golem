@@ -45,7 +45,7 @@ func writePackFile(t *testing.T, path, body string) {
 // folder is returned.
 func packConfig(t *testing.T) (*config.Config, string) {
 	t.Helper()
-	t.Cleanup(func() { advancement.ApplyPack(nil) })
+	t.Cleanup(func() { advancement.ApplyPackHiding(nil, nil) })
 	cfg := servertest.SurvivalTestConfig()
 	cfg.LevelName = t.TempDir()
 	pack := filepath.Join(cfg.LevelName, "datapacks", "a")

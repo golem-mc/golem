@@ -131,16 +131,6 @@ func BenchmarkExplosionBlocks(b *testing.B) {
 	}
 }
 
-type blastReadCounter struct {
-	BlockReader
-	reads map[[3]int32]int
-}
-
-func (w blastReadCounter) BlockAt(x, y, z int32) uint16 {
-	w.reads[[3]int32{x, y, z}]++
-	return w.BlockReader.BlockAt(x, y, z)
-}
-
 type caveGroundWorld struct{}
 
 func (caveGroundWorld) BlockAt(x, y, z int32) uint16 {
@@ -185,58 +175,4 @@ func TestBlastResistanceFollowsTheFluid(t *testing.T) {
 	if len(want) == 0 || !slices.Equal(got, want) {
 		t.Fatalf("cave air: %d cells, want %d (or different cells)", len(got), len(want))
 	}
-}
-
-type blastSourceCounter struct {
-	rand.Source
-	draws int
-}
-
-func (s *blastSourceCounter) Int63() int64 {
-	s.draws++
-	return s.Source.Int63()
-}
-
-type blastFirstCellReader struct {
-	t      *testing.T
-	source *blastSourceCounter
-	reads  int
-}
-
-func (w *blastFirstCellReader) BlockAt(_, _, _ int32) uint16 {
-	if w.reads == 0 && w.source.draws != 1 {
-		w.t.Fatalf("first block read followed %d RNG draws, want one", w.source.draws)
-	}
-	w.reads++
-	return registry.BlockStone.DefaultState()
-}
-
-type orderedBlastReader struct {
-	BlockReader
-	visits [][3]int32
-	seen   map[[3]int32]bool
-}
-
-func (w *orderedBlastReader) BlockAt(x, y, z int32) uint16 {
-	pos := [3]int32{x, y, z}
-	if !w.seen[pos] {
-		w.seen[pos] = true
-		w.visits = append(w.visits, pos)
-	}
-	return w.BlockReader.BlockAt(x, y, z)
-}
-
-type mixedBlastReader struct{ fluid bool }
-
-func (w mixedBlastReader) BlockAt(x, y, z int32) uint16 {
-	if (x+3*y+5*z)&7 == 0 {
-		if w.fluid {
-			return registry.BlockWater.DefaultState()
-		}
-		return registry.BlockStone.DefaultState()
-	}
-	if (x+y+z)&3 == 0 {
-		return registry.BlockOakSlab.DefaultState()
-	}
-	return registry.BlockAir.DefaultState()
 }

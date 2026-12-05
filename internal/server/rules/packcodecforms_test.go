@@ -17,7 +17,7 @@ func TestPackExponentialEffectScalesByPower(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	def, dropped, err := datapack.DecodeEnchantment("minecraft:lure", data)
+	def, dropped, err := datapack.DecodeEnchantmentWith("minecraft:lure", data, nil)
 	if err != nil || len(dropped) != 0 {
 		t.Fatalf("decode: %v, dropped %v", err, dropped)
 	}

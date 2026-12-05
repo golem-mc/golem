@@ -80,10 +80,6 @@ func paintingCells(minX, minY, minZ, maxX, maxY, maxZ float64) [][3]int32 {
 	return cells
 }
 
-func PaintingFrontCells(x, y, z, dir, width, height int32) [][3]int32 {
-	return paintingCells(PaintingBox(x, y, z, dir, width, height))
-}
-
 func PaintingSupportCells(x, y, z, dir, width, height int32) [][3]int32 {
 	minX, minY, minZ, maxX, maxY, maxZ := PaintingBox(x, y, z, dir, width, height)
 

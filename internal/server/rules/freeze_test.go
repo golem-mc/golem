@@ -4,17 +4,7 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/registry"
 )
-
-func freezeWearableOf(t *testing.T, name string) protocol.ItemStack {
-	t.Helper()
-	id, ok := registry.ItemID(name)
-	if !ok {
-		t.Fatalf("the item registry has no %s", name)
-	}
-	return protocol.ItemStack{ItemID: id, Count: 1}
-}
 
 func TestPowderSnowCountsAndThaws(t *testing.T) {
 	ticks := 0

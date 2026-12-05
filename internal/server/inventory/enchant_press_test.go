@@ -14,7 +14,7 @@ func TestAnEnchantPressSpendsLapisAndEnchantsTheItem(t *testing.T) {
 	costs, _, _ := rules.EnchantOffers(1234, 15, sword)
 
 	short := []protocol.ItemStack{sword, {ItemID: lapis.ItemID, Count: 2}}
-	if _, ok := EnchantPress(short, 2, 1234, costs, 30, false); ok {
+	if _, ok := press(short, 2, 1234, costs, 30, false); ok {
 		t.Fatalf("a press on the third offer with two lapis went through")
 	}
 	if short[0].Enchantments != nil || short[1].Count != 2 {
@@ -22,7 +22,7 @@ func TestAnEnchantPressSpendsLapisAndEnchantsTheItem(t *testing.T) {
 	}
 
 	menu := []protocol.ItemStack{sword, lapis}
-	cost, ok := EnchantPress(menu, 2, 1234, costs, 30, false)
+	cost, ok := press(menu, 2, 1234, costs, 30, false)
 	if !ok {
 		t.Fatalf("a paid press on the third offer was refused")
 	}
@@ -37,7 +37,15 @@ func TestAnEnchantPressSpendsLapisAndEnchantsTheItem(t *testing.T) {
 	}
 
 	creative := []protocol.ItemStack{sword, {}}
-	if _, ok := EnchantPress(creative, 0, 1234, costs, 0, true); !ok {
+	if _, ok := press(creative, 0, 1234, costs, 0, true); !ok {
 		t.Errorf("a creative press without lapis or levels was refused")
 	}
+}
+
+func press(menu []protocol.ItemStack, button, seed int32, costs [3]int32, level int32, creative bool) (int32, bool) {
+	plan, ok := PlanEnchant(menu, button, seed, costs, level, creative)
+	if !ok || !ApplyEnchant(menu, plan, creative) {
+		return 0, false
+	}
+	return plan.Cost, true
 }

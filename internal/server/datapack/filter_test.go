@@ -51,7 +51,7 @@ func TestFilterHidesLowerPacksFiles(t *testing.T) {
 	if err != nil || len(res) != 0 {
 		t.Errorf("recipes = %v, %v, want none", res, err)
 	}
-	data, ok, err := StructureFile(root, []string{low, high}, "x:s")
+	data, ok, err := structureFile(root, openViews([]string{low, high}), "x:s")
 	if err != nil || !ok || string(data) != "high" {
 		t.Errorf("structure = %q, %v, %v, want the filtering pack's", data, ok, err)
 	}

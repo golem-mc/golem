@@ -24,7 +24,7 @@ func IsConduitFrameBlock(state uint16) bool {
 	return registry.BlockOf(state).InTag(registry.TagIDConduitEffectBlock)
 }
 
-func ConduitFrame(w BlockAt, x, y, z int32) int {
+func ConduitFrame(w BlockReader, x, y, z int32) int {
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dy := int32(-1); dy <= 1; dy++ {
 			for dz := int32(-1); dz <= 1; dz++ {

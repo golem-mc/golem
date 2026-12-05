@@ -44,10 +44,6 @@ const (
 	effectJumpBoost      = registry.MobEffectJumpBoost
 )
 
-func ResetsFall(effects []effect.Instance) bool {
-	return hasEffect(effects, effectSlowFalling) || hasEffect(effects, effectLevitation)
-}
-
 func HasBlindness(effects []effect.Instance) bool { return hasEffect(effects, effectBlindness) }
 
 func HasLevitation(effects []effect.Instance) bool { return hasEffect(effects, effectLevitation) }

@@ -316,13 +316,13 @@ func safeToTeleportTo(w World, x, y, z int32) bool {
 }
 
 func hazardInFeet(state uint16) bool {
-	return rules.IsWater(state) || rules.IsLava(state) || rules.IsFire(state) ||
-		rules.IsCactus(state) || rules.IsSweetBerryBush(state) || rules.IsWitherRose(state)
+	return rules.IsWater(state) || registry.BlockOf(state) == registry.BlockLava || rules.IsFire(state) ||
+		registry.BlockOf(state) == registry.BlockCactus || registry.BlockOf(state) == registry.BlockSweetBerryBush || registry.BlockOf(state) == registry.BlockWitherRose
 }
 
 func hazardousFloor(state uint16) bool {
-	return isTrapdoorPathType(state) || rules.IsPowderSnow(state) ||
-		rules.IsHoneyBlock(state) || hazardInFeet(state)
+	return isTrapdoorPathType(state) || registry.BlockOf(state) == registry.BlockPowderSnow ||
+		registry.BlockOf(state) == registry.BlockHoneyBlock || hazardInFeet(state)
 }
 
 func leavesAt(w World, x, y, z int32) bool {

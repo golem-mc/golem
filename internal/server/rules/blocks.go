@@ -13,10 +13,6 @@ func IsWater(state uint16) bool {
 	return blocklogic.FluidOf(state).Kind == blocklogic.FluidWater
 }
 
-func IsWaterBlock(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockWater
-}
-
 func IsWaterThatWouldFlow(w BlockReader, x, y, z int32) bool {
 	f := blocklogic.FluidOf(w.BlockAt(x, y, z))
 	if f.Kind != blocklogic.FluidWater {
@@ -31,10 +27,6 @@ func IsWaterThatWouldFlow(w BlockReader, x, y, z int32) bool {
 		return false
 	}
 	return !IsWater(w.BlockAt(x, y-1, z))
-}
-
-func IsBubbleColumn(state uint16) bool {
-	return registry.BlockOf(state) == registry.BlockBubbleColumn
 }
 
 func IsClimbable(state uint16, below func() uint16) bool {

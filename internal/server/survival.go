@@ -1177,7 +1177,7 @@ func (c *client) trackMovement(was, now player.Position) {
 		c.hasLastClimbable = false
 		c.combatMu.Unlock()
 	}
-	if now.OnGround && landedFall > 0 && rules.IsHoneyBlock(landing.Ground) {
+	if now.OnGround && landedFall > 0 && registry.BlockOf(landing.Ground) == registry.BlockHoneyBlock {
 		c.honeyLanded(fallDamage > 0)
 	}
 	bounced := false
@@ -1261,7 +1261,7 @@ func (c *client) powderSnowFlakes(pos player.Position, snows []rules.CauldronCel
 		return
 	}
 	w := c.theWorld()
-	if !rules.IsPowderSnow(w.BlockAt(int32(math.Floor(pos.X)), int32(math.Floor(pos.Y)), int32(math.Floor(pos.Z)))) {
+	if registry.BlockOf(w.BlockAt(int32(math.Floor(pos.X)), int32(math.Floor(pos.Y)), int32(math.Floor(pos.Z)))) != registry.BlockPowderSnow {
 		return
 	}
 	s := c.srv
@@ -1295,7 +1295,7 @@ func (s *Server) rollSnowflakes(spots []snowflakeSpot) {
 
 func (s *Server) meltPowderSnow(w *world.World, x, y, z int32) {
 	state := w.BlockAt(x, y, z)
-	if !rules.IsPowderSnow(state) {
+	if registry.BlockOf(state) != registry.BlockPowderSnow {
 		return
 	}
 	s.broadcastLevelEvent(w,
@@ -1382,7 +1382,7 @@ func (c *client) overlapCells(pos player.Position, halfWidth, height float64) ([
 				if rules.IsLayeredCauldron(state) {
 					cauldrons = append(cauldrons, rules.CauldronCell{X: x, Y: y, Z: z})
 				}
-				if rules.IsPowderSnow(state) {
+				if registry.BlockOf(state) == registry.BlockPowderSnow {
 					snows = append(snows, rules.CauldronCell{X: x, Y: y, Z: z})
 				}
 			}

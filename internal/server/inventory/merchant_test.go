@@ -92,15 +92,6 @@ func TestShiftClickOnTheMerchantResultTradesUntilItRunsOut(t *testing.T) {
 	}
 }
 
-func twoOffers(t *testing.T) []Offer {
-	t.Helper()
-	emerald := itemID(t, "minecraft:emerald")
-	return []Offer{
-		{CostA: Cost{ItemID: emerald, Count: 10}, Result: stackOf(t, "minecraft:bread", 1), MaxUses: 4},
-		{CostA: Cost{ItemID: emerald, Count: 5}, Result: stackOf(t, "minecraft:apple", 1), MaxUses: 4},
-	}
-}
-
 func TestSelectTradeMovesTheCostsFromTheThings(t *testing.T) {
 	offer := Offer{
 		CostA:  Cost{ItemID: itemID(t, "minecraft:emerald"), Count: 1},

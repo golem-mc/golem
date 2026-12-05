@@ -254,7 +254,7 @@ func guardianCellOK(w World, m *Mob, c Waypoint, restrict bool) bool {
 		return false
 	}
 	state := w.BlockAt(c.X, c.Y, c.Z)
-	return !rules.IsFire(state) && !rules.IsLava(state) && !rules.IsCactus(state) && !rules.IsHotFloor(state)
+	return !rules.IsFire(state) && registry.BlockOf(state) != registry.BlockLava && registry.BlockOf(state) != registry.BlockCactus && registry.BlockOf(state) != registry.BlockMagmaBlock
 }
 
 type guardianHomeGoal struct {

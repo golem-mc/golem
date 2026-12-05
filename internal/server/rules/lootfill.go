@@ -5,10 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func FillLoot(name string, ctx *LootContext, rng LootRand, slots []protocol.ItemStack) bool {
-	return FillLootReviewed(name, ctx, rng, slots, nil)
-}
-
 func FillLootReviewed(name string, ctx *LootContext, rng LootRand, slots []protocol.ItemStack, review func([]protocol.ItemStack) []protocol.ItemStack) bool {
 	table, ok := registry.FindLootTable(name)
 	if !ok {

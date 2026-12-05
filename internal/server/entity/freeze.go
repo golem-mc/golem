@@ -105,7 +105,7 @@ func (m *Mob) canFreeze() bool {
 func (m *Mob) inPowderSnow(w World) bool {
 	inSnow := false
 	m.mobBox().insideCells(func(x, y, z int32) {
-		if rules.IsPowderSnow(w.BlockAt(x, y, z)) {
+		if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockPowderSnow {
 			inSnow = true
 		}
 	})
@@ -187,7 +187,7 @@ func applyFreeze(frozen *int, snow, clearFreeze bool) {
 func freezeInside(w World, move bodyMove, rel AABB, frozen *int) {
 	snow, lava := false, false
 	walkInside(w, []bodyMove{move}, rel, func(x, y, z int32, state uint16, _ int, from AABB, dx, dy, dz float64) bool {
-		if rules.IsPowderSnow(state) {
+		if registry.BlockOf(state) == registry.BlockPowderSnow {
 			snow = true
 		} else if sweptFluid(w, x, y, z, state, from, dx, dy, dz) == fluidLava {
 			lava = true

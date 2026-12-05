@@ -7,8 +7,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 )
 
 func canStandOn(state uint16, cellY int32, feetY float64) bool {
@@ -166,7 +166,7 @@ func cellBoxes(w World, c collideCtx, state uint16, x, y, z int32, bottom float6
 	if state == powderSnowState {
 		return powderSnowBoxes(c, y, bottom)
 	}
-	if c.lavaWalker && rules.IsLava(state) {
+	if c.lavaWalker && registry.BlockOf(state) == registry.BlockLava {
 		return lavaStandBoxes(w, state, x, y, z, bottom)
 	}
 	if boxes, ok := world.ScaffoldingBoxes(state, y, bottom); ok {

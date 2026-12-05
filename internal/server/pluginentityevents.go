@@ -320,7 +320,7 @@ func (c *client) combustBlock(pos player.Position) *plugin.Block {
 		for z := minZ; z <= maxZ; z++ {
 			for x := minX; x <= maxX; x++ {
 				state := w.BlockAt(x, y, z)
-				if rules.IsLava(state) || rules.IsLavaCauldron(state) {
+				if registry.BlockOf(state) == registry.BlockLava || registry.BlockOf(state) == registry.BlockLavaCauldron {
 					b := plugin.Block{World: pw, Pos: plugin.BlockPos{X: int(x), Y: int(y), Z: int(z)}}
 					return &b
 				}

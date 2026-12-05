@@ -1,7 +1,6 @@
 package entity
 
 import (
-	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
@@ -19,7 +18,7 @@ func (g *climbPowderSnowGoal) CanStart(t *tickView) bool {
 	}
 	cell := m.cell()
 	above := t.w.BlockAt(cell.X, cell.Y+1, cell.Z)
-	return rules.IsPowderSnow(above) || len(world.CollisionBoxes(above)) == 0
+	return registry.BlockOf(above) == registry.BlockPowderSnow || len(world.CollisionBoxes(above)) == 0
 }
 
 func (g *climbPowderSnowGoal) Start(*tickView) {}

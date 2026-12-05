@@ -55,8 +55,6 @@ func Current() *Tree {
 	return Vanilla()
 }
 
-func ApplyPack(pack []registry.Advancement) *Tree { return ApplyPackHiding(pack, nil) }
-
 func ApplyPackHiding(pack []registry.Advancement, hidden map[string]bool) *Tree {
 	if len(pack) == 0 && len(hidden) == 0 {
 		packed.Store(nil)

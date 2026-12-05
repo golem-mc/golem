@@ -272,7 +272,7 @@ func (m *Mob) resolveLanding(w World, events []MobEvent, wasOnGround bool) []Mob
 		if landed > 0 {
 			ox, _, oz, ground = rules.OnPosCellFall(w, m.X, m.Y, m.Z, m.BbWidth()/2, landed)
 		}
-		if landed > 0 && rules.IsHoneyBlock(ground) {
+		if landed > 0 && registry.BlockOf(ground) == registry.BlockHoneyBlock {
 			events = append(events,
 				MobEvent{Mob: m, Kind: MobSounded, SoundID: honeySlideSound, Volume: 1, Pitch: 1},
 				MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityEventHoneySlide})
@@ -383,7 +383,7 @@ func (m *Mob) honeySlide(w World, events []MobEvent) []MobEvent {
 	}
 	slid := false
 	m.mobBox().insideCells(func(x, y, z int32) {
-		if slid || !rules.IsHoneyBlock(w.BlockAt(x, y, z)) ||
+		if slid || registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockHoneyBlock ||
 			!rules.HoneySliding(x, y, z, m.X, m.Y, m.Z, m.VY, m.BbWidth(), m.OnGround) {
 			return
 		}

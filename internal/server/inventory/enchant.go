@@ -55,14 +55,6 @@ func PlanEnchant(menu []protocol.ItemStack, button, seed int32, costs [3]int32, 
 	return EnchantPlan{Offers: offers, Cost: cost, Required: costs[button]}, true
 }
 
-func EnchantPress(menu []protocol.ItemStack, button, seed int32, costs [3]int32, level int32, creative bool) (int32, bool) {
-	plan, ok := PlanEnchant(menu, button, seed, costs, level, creative)
-	if !ok || !ApplyEnchant(menu, plan, creative) {
-		return 0, false
-	}
-	return plan.Cost, true
-}
-
 func ApplyEnchant(menu []protocol.ItemStack, plan EnchantPlan, creative bool) bool {
 	item := menu[0]
 	lapis := menu[1]

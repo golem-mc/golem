@@ -99,7 +99,7 @@ func (c *client) waterInside() (x, y, z int32, ok bool) {
 	for y := minY; y <= maxY; y++ {
 		for z := minZ; z <= maxZ; z++ {
 			for x := minX; x <= maxX; x++ {
-				if rules.IsWaterBlock(w.BlockAt(x, y, z)) {
+				if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockWater {
 					return x, y, z, true
 				}
 			}
@@ -176,7 +176,7 @@ func (c *client) honeySlideAdvancements(was, now player.Position) {
 	for y := minY; y <= maxY; y++ {
 		for z := minZ; z <= maxZ; z++ {
 			for x := minX; x <= maxX; x++ {
-				if rules.IsHoneyBlock(w.BlockAt(x, y, z)) &&
+				if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockHoneyBlock &&
 					rules.HoneySliding(x, y, z, now.X, now.Y, now.Z, now.Y-was.Y, dims.Width, now.OnGround) {
 					progress.SlideDownBlock(time.Now())
 					return

@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/golem-mc/golem/internal/server/blocklogic"
-	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -221,7 +220,7 @@ func updateFluid(w World, box AABB, eyeX, eyeY, eyeZ float64, withCurrent bool, 
 				}
 				if x == eyeColumnX && z == eyeColumnZ && eyeY >= float64(y) && eyeY <= top {
 					t.eyesIn = true
-					if rules.IsBubbleColumn(state) {
+					if registry.BlockOf(state) == registry.BlockBubbleColumn {
 						t.bubbleAtEyes = true
 					}
 				}

@@ -14,7 +14,7 @@ func TestAWallStateFollowsWhatStandsAroundIt(t *testing.T) {
 	w.set(0, 0, -1, defaultState(t, name))
 	w.set(0, 0, 1, defaultState(t, name))
 
-	state := WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, airState)
+	state := registry.WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, airState)
 	props := stateProps(t, state)
 	want := map[string]string{"north": "low", "south": "low", "east": "none", "west": "none", "up": "false"}
 	for prop, v := range want {
@@ -23,7 +23,7 @@ func TestAWallStateFollowsWhatStandsAroundIt(t *testing.T) {
 		}
 	}
 
-	state = WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, defaultState(t, "minecraft:stone"))
+	state = registry.WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, defaultState(t, "minecraft:stone"))
 	props = stateProps(t, state)
 	if props["north"] != "tall" || props["south"] != "tall" {
 		t.Errorf("wall under stone: north = %q, south = %q, want tall tall",
@@ -37,7 +37,7 @@ func TestAWallStateFollowsWhatStandsAroundIt(t *testing.T) {
 	if !ok {
 		t.Fatal("the block registry has no cobblestone wall post state")
 	}
-	state = WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, postAbove)
+	state = registry.WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, postAbove)
 	props = stateProps(t, state)
 	if props["up"] != "true" {
 		t.Errorf("wall under a wall's post: up = %q, want true", props["up"])
@@ -46,7 +46,7 @@ func TestAWallStateFollowsWhatStandsAroundIt(t *testing.T) {
 		t.Errorf("wall under a wall's post: north = %q, want low, the wall above covering nothing", props["north"])
 	}
 
-	state = WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, defaultState(t, "minecraft:torch"))
+	state = registry.WallStateFromConnections(registry.BlockCobblestoneWall, true, true, false, false, defaultState(t, "minecraft:torch"))
 	props = stateProps(t, state)
 	if props["up"] != "true" {
 		t.Errorf("wall under a torch: up = %q, want true", props["up"])

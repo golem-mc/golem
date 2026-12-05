@@ -17,11 +17,6 @@ const structureExt = ".nbt"
 
 var ErrInvalidID = errors.New("invalid structure id")
 
-func StructureFile(worldDir string, packs []string, id string) (data []byte, ok bool, err error) {
-	views := openViews(packs)
-	return structureFile(worldDir, views, id)
-}
-
 type packView struct {
 	fs     fs.FS
 	filter filterSection
@@ -55,10 +50,6 @@ func structureFile(worldDir string, views []packView, id string) ([]byte, bool, 
 		}
 	}
 	return nil, false, nil
-}
-
-func ListStructures(worldDir string, packs []string) []string {
-	return listStructures(worldDir, openViews(packs))
 }
 
 func listStructures(worldDir string, views []packView) []string {

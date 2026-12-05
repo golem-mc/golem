@@ -66,7 +66,7 @@ func TestABlowInsideTheWindowLandsOnlyItsExcess(t *testing.T) {
 	// The hurried sword inside the window: a blow of strength the
 	// half-tick's scale gives, larger than the fist's one.
 	sword := hurrySword(t, srv, "Sash")
-	strength := rules.AttackStrengthScale(0, rules.AttackSpeed(sword))
+	strength := rules.AttackStrengthScale(0, 4+float64(registry.AttackSpeed(sword.ItemID)))
 	swordHit := hurriedBlow(sword, strength)
 	c.Attack(mobID)
 	c.SettleAndCollect(func(id int32, data []byte) {
