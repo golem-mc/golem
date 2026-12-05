@@ -153,6 +153,14 @@ func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch
 		s = toggleTooltips(k, s)
 	case registry.LootSetAttributes:
 		s = r.setAttributes(k, s)
+	case registry.LootSetOminousBottleAmplifier:
+		s.SetOminousBottleAmplifier(r.ominousAmplifier(k))
+	case registry.LootCopyComponents:
+		var ls lootStack
+		ls.fold(s)
+		ls = r.copyComponents(k, ls)
+		s = ls.lift()
+		s.Raw = append(slices.Clone(ls.components), ls.modified...)
 	case registry.LootCopyName:
 
 		if name, ok := r.ctx.copiedName(k.Source); ok {
