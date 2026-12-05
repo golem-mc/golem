@@ -35,8 +35,9 @@ var fangsTracker = trackedKind[*fangsEntity, struct{}]{
 		return it.pose(it.fangs.X, it.fangs.Y, it.fangs.Z)
 	},
 	pairing: func(it *fangsEntity) []outbound {
-		return spawnAndMetadata(fangsSpawnPayload(it), effectMetadata(it.fangs.ID, it.effectData))
+		return it.seatPairing(spawnAndMetadata(fangsSpawnPayload(it), effectMetadata(it.fangs.ID, it.effectData)))
 	},
+	seat: (*fangsEntity).riderSeat,
 }
 
 var boltTracker = trackedKind[*boltEntity, struct{}]{

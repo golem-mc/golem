@@ -20,6 +20,7 @@ import (
 var fangsTypeID, _ = registry.EntityTypeID("minecraft:evoker_fangs")
 
 type fangsEntity struct {
+	bodySeat
 	fangs     *entity.EvokerFangs
 	w         *world.World
 	uuid      uuid.UUID

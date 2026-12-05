@@ -25,6 +25,7 @@ const (
 
 // Take the eyes lock without any other lock held.
 type eyeEntity struct {
+	bodySeat
 	eye   *entity.EyeOfEnder
 	w     *world.World
 	uuid  uuid.UUID
@@ -56,6 +57,7 @@ var eyeTracker = trackedKind[*eyeEntity, struct{}]{
 		return ent.pose(ent.eye.X, ent.eye.Y, ent.eye.Z)
 	},
 	pairing: eyePairing,
+	seat:    (*eyeEntity).riderSeat,
 }
 
 func eyeTag(ent *eyeEntity) *nbt.OrderedCompound {
@@ -101,7 +103,7 @@ func eyePairing(ent *eyeEntity) []outbound {
 	spawn.PutAngle(ent.yaw)
 	spawn.PutAngle(ent.yaw)
 	spawn.PutVarInt(0)
-	return spawnAndMetadata(spawn.Bytes(), metadataChanges(e.ID, effectData{}.fields(), eyeFields(ent)))
+	return ent.seatPairing(spawnAndMetadata(spawn.Bytes(), metadataChanges(e.ID, effectData{}.fields(), eyeFields(ent))))
 }
 
 func eyeTeleportPayload(it *eyeEntity) []byte {
@@ -203,6 +205,9 @@ func (s *Server) tickEyes() {
 			continue
 		}
 		ent.tickCounters()
+		if ent.riding() {
+			ent.eye.VX, ent.eye.VY, ent.eye.VZ = 0, 0, 0
+		}
 		over, splash := ent.eye.Step(ent.w)
 		if splash != nil {
 			splashes = append(splashes, projectileSplash{w: ent.w, x: splash.X, y: splash.Y, z: splash.Z,

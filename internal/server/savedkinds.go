@@ -323,6 +323,7 @@ func init() {
 	paintings := savedOf(&paintingTracker, savedSpec[*paintingEntity]{
 		ofTag: paintingOfTag, tag: paintingTag, show: paintingTracker.register,
 	})
+	knots := savedOf(&knotTracker, savedSpec[*knotEntity]{ofTag: knotOfTag, show: knotTracker.register})
 	frames := savedOf(&frameTracker, savedSpec[*frameEntity]{
 		ofTag: frameOfTag, tag: frameTag, show: frameTracker.register,
 		leave: (*Server).removeFrameCellsLocked,
@@ -348,14 +349,14 @@ func init() {
 		ofTag: fixtureOfTag, gone: func(it *fixtureEntity) bool { return it.dead }, tag: fixtureTag, show: fixtureTracker.register, seated: true,
 	})
 	savedKinds = []savedKind{items, arrows, thrown, clouds, fireworks, eyes, fangs, bolts, orbs, tnts, fallings,
-		paintings, frames, boats, minecarts, stands, crystals, mannequins, fixtures}
+		paintings, knots, frames, boats, minecarts, stands, crystals, mannequins, fixtures}
 	if len(savedKinds) != savedKindCount {
 		panic("savedKindCount is out of step with savedKinds")
 	}
 	for i, k := range savedKinds {
 		k.setSlot(i)
 	}
-	for _, k := range []savedKind{items, arrows, orbs, tnts, fallings, paintings, frames, boats, minecarts,
+	for _, k := range []savedKind{items, arrows, orbs, tnts, fallings, paintings, knots, frames, boats, minecarts,
 		stands, crystals, mannequins, fixtures, thrown, clouds, fireworks, eyes, fangs} {
 		wakeOrder = append(wakeOrder, k.slot())
 	}
