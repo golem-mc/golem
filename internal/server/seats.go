@@ -817,8 +817,8 @@ func (s *Server) putBodyRiders(tag nbt.CompoundTag, identity uuid.UUID) {
 	if s.ridingBodies.Load() > 0 {
 		for _, m := range s.bodyMountsOn(identity, nil) {
 			if saved := m.save(); saved != nil {
-				copyTagXZ(saved, tag)
 				s.putBodyRiders(saved, m.rider)
+				copyTagXZ(saved, tag)
 				nested = append(nested, saved)
 			}
 		}

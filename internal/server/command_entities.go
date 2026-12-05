@@ -163,27 +163,20 @@ func (e *entitySnapshot) BaseDataTag(key string) (nbt.Tag, bool) {
 	return nil, false
 }
 
-// vanilla saves a passenger at its vehicle's x and z, and the vehicle itself at its own vehicle's.
 func (e *entitySnapshot) vehicleXZ() (x, z float64, ok bool) {
 	if _, mob := e.ref.(*mobEntity); !mob && e.srv.ridingBodies.Load() == 0 {
 		return 0, 0, false
 	}
-	id := e.uuid
-	for range seatDepthLimit {
-		parent := e.srv.seatParent(id)
-		if parent == uuid.Nil {
-			break
-		}
-		var snap *entitySnapshot
-		for _, c := range (worldScope{srv: e.srv}).Entities(command.EntityQuery{UUID: &parent, Dimension: e.dim}) {
-			snap, _ = c.(*entitySnapshot)
-		}
-		if snap == nil {
-			break
-		}
-		x, z, ok, id = snap.pos.X, snap.pos.Z, true, parent
+	parent := e.srv.seatParent(e.uuid)
+	if parent == uuid.Nil {
+		return 0, 0, false
 	}
-	return x, z, ok
+	for _, c := range (worldScope{srv: e.srv}).Entities(command.EntityQuery{UUID: &parent, Dimension: e.dim}) {
+		if snap, _ := c.(*entitySnapshot); snap != nil {
+			return snap.pos.X, snap.pos.Z, true
+		}
+	}
+	return 0, 0, false
 }
 
 func setTagXZ(tag nbt.CompoundTag, x, z float64) {

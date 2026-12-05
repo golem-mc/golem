@@ -366,6 +366,20 @@ func TestRidersSaveAtVehicleXZ(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("nested rider saves at the direct vehicle", func(t *testing.T) {
+		srv.RunRconLine("kill @e[type=!player]")
+		srv.RunRconLine(`summon oak_boat 8.5 68 8.5 {NoAI:1b,NoGravity:1b,Passengers:[{id:"pig",NoAI:1b,Tags:["mid"]},{id:"pig",NoAI:1b}]}`)
+		srv.RunRconLine(`summon armor_stand 8.5 70 8.5 {Tags:["top"]}`)
+		srv.RunRconLine("ride @e[tag=top,limit=1] mount @e[tag=mid,limit=1]")
+		servertest.RunTicks(t, srv, 21)
+		if got := query(t, "@e[tag=mid,limit=1]", "Pos[2]"); got != "8.5d" {
+			t.Errorf("pig Pos[2] = %s, want the boat's 8.5d", got)
+		}
+		if got := query(t, "@e[tag=top,limit=1]", "Pos[2]"); got == "8.5d" {
+			t.Errorf("stand Pos[2] = %s, want the pig's live seat z, not the boat's", got)
+		}
+	})
 }
 
 func TestHangingAndShortLivedBodyRiders(t *testing.T) {
