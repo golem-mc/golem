@@ -34,7 +34,6 @@ func ReadLightUpdate(t *testing.T, data []byte) LightUpdate {
 }
 
 func (u LightUpdate) At(x, y, z int32) (sky, block uint8) {
-	// Bit 0 is the light section below the overworld's bottom (Y -80 to -65).
 	section := int(y>>4) + 5
 	if section < 0 || section >= 64 {
 		return 0, 0

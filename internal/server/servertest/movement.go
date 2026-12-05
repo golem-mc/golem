@@ -13,8 +13,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// StartFallFlying sends the Player Command a client sends when it presses the
-// gliding key; the server answers by starting the fall.
 func StartFallFlying(c *Client) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerCommand, func(b *protocol.Buffer) {
@@ -24,10 +22,6 @@ func StartFallFlying(c *Client) {
 	})
 }
 
-// AwaitSystemChatSaying reads packets until a System Chat whose payload
-// carries the translation key arrives, and puts back everything it stepped
-// over. It matches the key rather than the whole payload because the line's
-// arguments carry a fresh identity.
 func AwaitSystemChatSaying(t *testing.T, c *Client, key string) {
 	t.Helper()
 	var skipped []PushedPacket
@@ -41,8 +35,6 @@ func AwaitSystemChatSaying(t *testing.T, c *Client, key string) {
 	t.Fatalf("no system chat saying %s arrived", key)
 }
 
-// StartExecuteWorldForTwo is StartExecuteWorld with a second player standing
-// beside the runner at the spawn. It returns the guest's entity ID.
 func StartExecuteWorldForTwo(t *testing.T, runner, guest string) (*server.Server, *Client, *Client, int32) {
 	t.Helper()
 	cfg := config.Default()
@@ -56,8 +48,6 @@ func StartExecuteWorldForTwo(t *testing.T, runner, guest string) (*server.Server
 	return srv, r, g, guestID
 }
 
-// ChargeByHand runs the stopped loop's survival pass alone until the named
-// player's swing has wound ticks, the mobs left where they were planted.
 func ChargeByHand(t *testing.T, srv *server.Server, name string, ticks int32) {
 	t.Helper()
 	for i := int32(0); srv.AttackTicks(name) < ticks; i++ {
@@ -68,7 +58,6 @@ func ChargeByHand(t *testing.T, srv *server.Server, name string, ticks int32) {
 	}
 }
 
-// Stab sends the Player Action a client sends on jabbing with a spear.
 func (c *Client) Stab() {
 	c.T.Helper()
 	c.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
@@ -79,11 +68,6 @@ func (c *Client) Stab() {
 	})
 }
 
-// LadderScenario raises the two blocks of stone wall the ladder tests hang
-// their ladders on, at (x, y, z) and one above it, and leaves both players'
-// streams clean of the placements' own traffic: the watcher, when one is
-// given, is told each stone, the actor the ack and the tail's echoes each
-// placement ends with.
 func LadderScenario(t *testing.T, srv *server.Server, actor, watcher *Client, entityID int32, x, y, z int32) {
 	t.Helper()
 	stone, _ := registry.ItemID("minecraft:stone")
@@ -123,8 +107,6 @@ func LadderScenario(t *testing.T, srv *server.Server, actor, watcher *Client, en
 	}
 }
 
-// MetadataPose reads the pose a player's Set Entity Metadata carries, and
-// whether it carried one.
 func MetadataPose(t *testing.T, data []byte) (int32, bool) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -142,8 +124,6 @@ func MetadataPose(t *testing.T, data []byte) (int32, bool) {
 	return e.VarintVal, true
 }
 
-// SoleItemY is the height of the one item standing in the overworld, failing
-// the test when the world holds none or more than one.
 func SoleItemY(t *testing.T, srv *server.Server) float64 {
 	t.Helper()
 	items := srv.ItemsInDimension(world.DimensionName)
@@ -153,8 +133,6 @@ func SoleItemY(t *testing.T, srv *server.Server) float64 {
 	return items[0].Y
 }
 
-// SoleTNTY is the height of the one primed TNT burning in the overworld,
-// failing the test when the world holds none or more than one.
 func SoleTNTY(t *testing.T, srv *server.Server) float64 {
 	t.Helper()
 	tnts := srv.TNTsInDimension(world.DimensionName)

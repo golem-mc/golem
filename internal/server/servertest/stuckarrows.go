@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// StuckArrows reads the victim's arrow-count metadata off the wire while the
-// next ticks run (none on a stopped loop: what is already sent), returning
-// the counts in the order they were told.
 func StuckArrows(t *testing.T, c *Client, srv *server.Server, entityID int32, ticks int) []int32 {
 	t.Helper()
 	var counts []int32

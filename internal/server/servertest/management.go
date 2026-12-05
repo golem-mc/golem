@@ -22,14 +22,10 @@ import (
 	"github.com/golem-mc/golem/internal/server/management"
 )
 
-// ManagementSecret is the management server secret ManagementConfig sets.
 var ManagementSecret = strings.Repeat("a1", 20)
 
-// ManagementOrigin is the one Origin ManagementConfig allows.
 const ManagementOrigin = "http://example.test"
 
-// ManagementConfig turns the management server on in cfg, with
-// ManagementSecret, TLS off and ManagementOrigin allowed, and returns cfg.
 func ManagementConfig(cfg *config.Config) *config.Config {
 	cfg.ManagementServerEnabled = true
 	cfg.ManagementServerSecret = ManagementSecret
@@ -38,17 +34,13 @@ func ManagementConfig(cfg *config.Config) *config.Config {
 	return cfg
 }
 
-// ManagementClient is a test's management connection.
 type ManagementClient struct {
-	t    testing.TB
-	conn net.Conn
-	ws   *management.WSConn
-	// lastID numbers Call's and Barrier's requests.
+	t      testing.TB
+	conn   net.Conn
+	ws     *management.WSConn
 	lastID int
 }
 
-// bufferedConn reads a socket through the reader its handshake response was
-// read with, which may already hold the first frame.
 type bufferedConn struct {
 	*bufio.Reader
 	net.Conn
@@ -56,9 +48,6 @@ type bufferedConn struct {
 
 func (b bufferedConn) Read(p []byte) (int, error) { return b.Reader.Read(p) }
 
-// DialManagement serves srv's management handler on a test listener and
-// sends it a WebSocket handshake with header added. The client is nil unless
-// the answer is 101.
 func DialManagement(t testing.TB, srv *server.Server, header http.Header) (*ManagementClient, *http.Response) {
 	t.Helper()
 	ts := httptest.NewServer(srv.ManagementHandler())
@@ -66,15 +55,12 @@ func DialManagement(t testing.TB, srv *server.Server, header http.Header) (*Mana
 	return DialManagementAddr(t, ts.Listener.Addr().String(), header)
 }
 
-// DialManagementAddr is DialManagement to a listening address.
 func DialManagementAddr(t testing.TB, addr string, header http.Header) (*ManagementClient, *http.Response) {
 	t.Helper()
 	conn, err := net.DialTimeout("tcp", addr, 10*time.Second)
 	if err != nil {
 		t.Fatalf("dial management %s: %v", addr, err)
 	}
-	// Registered after the test server's Close, so it runs first: the server
-	// waits on no hijacked connection, but the handler ends sooner this way.
 	t.Cleanup(func() { conn.Close() })
 	key := make([]byte, 16)
 	_, _ = rand.Read(key)
@@ -107,7 +93,6 @@ func DialManagementAddr(t testing.TB, addr string, header http.Header) (*Managem
 	return &ManagementClient{t: t, conn: conn, ws: management.NewWSConn(bufferedConn{br, conn}, true)}, resp
 }
 
-// ManagementClientFor dials srv's management handler with the Bearer key.
 func ManagementClientFor(t testing.TB, srv *server.Server) *ManagementClient {
 	t.Helper()
 	c, resp := DialManagement(t, srv, http.Header{"Authorization": {"Bearer " + ManagementSecret}})
@@ -117,7 +102,6 @@ func ManagementClientFor(t testing.TB, srv *server.Server) *ManagementClient {
 	return c
 }
 
-// Send sends raw as one text message.
 func (c *ManagementClient) Send(raw string) {
 	c.t.Helper()
 	if err := c.ws.WriteText([]byte(raw)); err != nil {
@@ -125,7 +109,6 @@ func (c *ManagementClient) Send(raw string) {
 	}
 }
 
-// Next returns the next message, waiting up to ExpectTimeout.
 func (c *ManagementClient) Next() json.RawMessage {
 	c.t.Helper()
 	msg, err := c.read()
@@ -142,8 +125,6 @@ func (c *ManagementClient) read() (json.RawMessage, error) {
 	return c.ws.ReadMessage()
 }
 
-// ExpectClose reads until the server closes the connection and returns the
-// close frame's code.
 func (c *ManagementClient) ExpectClose() uint16 {
 	c.t.Helper()
 	for {
@@ -158,7 +139,6 @@ func (c *ManagementClient) ExpectClose() uint16 {
 	}
 }
 
-// message is the fields of a JSON-RPC message the client reads.
 type message struct {
 	ID     json.RawMessage `json:"id"`
 	Method string          `json:"method"`
@@ -174,9 +154,6 @@ func (c *ManagementClient) decode(raw json.RawMessage) message {
 	return m
 }
 
-// Call sends a request for method with a fresh numeric id, params left out
-// when nil, and returns that id's response object. Notifications before it
-// are skipped.
 func (c *ManagementClient) Call(method string, params any) map[string]json.RawMessage {
 	c.t.Helper()
 	c.lastID++
@@ -203,8 +180,6 @@ func (c *ManagementClient) Call(method string, params any) map[string]json.RawMe
 	}
 }
 
-// ExpectNotification returns the params of the next notification of method,
-// skipping other notifications; a response fails the test.
 func (c *ManagementClient) ExpectNotification(method string) json.RawMessage {
 	c.t.Helper()
 	for {
@@ -219,16 +194,11 @@ func (c *ManagementClient) ExpectNotification(method string) json.RawMessage {
 	}
 }
 
-// Barrier sends a request for an unknown method and fails if anything
-// arrives before its error response: everything the server answered or sent
-// before reading it is then known to have been read.
 func (c *ManagementClient) Barrier() {
 	c.t.Helper()
 	c.BarrierAllowing()
 }
 
-// BarrierAllowing is Barrier that skips notifications of the listed methods
-// arriving before the answer.
 func (c *ManagementClient) BarrierAllowing(methods ...string) {
 	c.t.Helper()
 	c.lastID++

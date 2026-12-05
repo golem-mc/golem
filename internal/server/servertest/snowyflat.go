@@ -10,10 +10,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// SnowyFlatWorld stores the flat generator a snowy-plains world keeps in
-// world_gen_settings.dat — the plains-or-not the rest of the suite builds on
-// would never freeze — with the same stone ground the harness's own flat
-// level-type grows.
 func SnowyFlatWorld(t *testing.T, cfg *config.Config) {
 	t.Helper()
 	dir := t.TempDir()

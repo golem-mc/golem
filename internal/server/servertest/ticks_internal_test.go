@@ -43,7 +43,6 @@ func TestReadTicksStopsAtDisconnect(t *testing.T) {
 				reply <- err
 			}()
 
-			// The peer sends the kick and closes before answering the ping.
 			if !c.ReadTicks(nil, ticks, func(id int32, data []byte) bool {
 				return id == protocol.IDPlayDisconnect && bytes.Equal(data, reason.Bytes())
 			}) {

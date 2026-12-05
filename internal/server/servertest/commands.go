@@ -18,15 +18,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// SendChangeGameMode sends the serverbound Change Game Mode packet the F3+F4
-// switcher produces.
 func (c *Client) SendChangeGameMode(mode int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayChangeGameMode, func(b *protocol.Buffer) { b.PutVarInt(mode) })
 }
 
-// AwaitMetadataFuse reads until a metadata packet for the entity carries the
-// given primed-TNT fuse, stepping over the burning fuse's own tick updates.
 func (c *Client) AwaitMetadataFuse(entityID, want int32) {
 	c.T.Helper()
 	for packetID, data := range c.Packets(ExpectTimeout) {
@@ -48,9 +44,6 @@ func (c *Client) AwaitMetadataFuse(entityID, want int32) {
 	c.T.Fatalf("no fuse %d metadata for entity %d arrived within %s", want, entityID, ExpectTimeout)
 }
 
-// AdminFeedbackComponent is the line the broadcast carries: the runner's
-// display name and the command's own feedback, the two the chat.type.admin
-// layout spells as [Name: message].
 func AdminFeedbackComponent(runner, feedback protocol.Text) protocol.Text {
 	return protocol.Text{
 		Translate: "chat.type.admin",
@@ -60,7 +53,6 @@ func AdminFeedbackComponent(runner, feedback protocol.Text) protocol.Text {
 	}
 }
 
-// SystemChatWire is a finished message as its System Chat packet carries it.
 func SystemChatWire(text protocol.Text) []byte {
 	var b protocol.Buffer
 	b.PutText(text)
@@ -68,9 +60,6 @@ func SystemChatWire(text protocol.Text) []byte {
 	return b.Bytes()
 }
 
-// JoinFeedbackWorld logs one player in and has the already-joined players
-// witness the join, so every connection's stream starts clean for the reads
-// that follow.
 func JoinFeedbackWorld(t *testing.T, connect func() *Client, name string, witnesses []*Client) *Client {
 	t.Helper()
 	c := connect().Join(name)
@@ -81,9 +70,6 @@ func JoinFeedbackWorld(t *testing.T, connect func() *Client, name string, witnes
 	return c
 }
 
-// AwaitAdminBroadcast reads c until the admin line built from the runner and
-// the feedback arrives, failing when the window runs out. What it reads past
-// is kept for whoever reads next.
 func AwaitAdminBroadcast(t *testing.T, c *Client, runner, feedback protocol.Text) {
 	t.Helper()
 	want := SystemChatWire(AdminFeedbackComponent(runner, feedback))
@@ -101,9 +87,6 @@ func AwaitAdminBroadcast(t *testing.T, c *Client, runner, feedback protocol.Text
 	t.Fatalf("no admin broadcast of %s arrived", feedback.Translate)
 }
 
-// AwaitNoSystemChat reads c for a while and fails if any System Chat message
-// arrives, the check that a player reads nothing of a command that must not
-// reach them. What it reads past is kept for whoever reads next.
 func AwaitNoSystemChat(t *testing.T, c *Client) {
 	t.Helper()
 	var skipped []PushedPacket
@@ -118,7 +101,6 @@ func AwaitNoSystemChat(t *testing.T, c *Client) {
 	}
 }
 
-// The translation keys /item answers with.
 const (
 	ItemBlockSetKey          = "commands.item.block.replace.success.known_item"
 	ItemEntitySetSingleKey   = "commands.item.entity.replace.success.single.known_item"
@@ -135,15 +117,10 @@ const (
 	ItemPosOutOfWorldKey     = "argument.pos.outofworld"
 )
 
-// ItemNumber is a number a /item feedback or failure carries a count or a
-// coordinate as.
 func ItemNumber(n int64) protocol.Text {
 	return protocol.Text{Number: &n}
 }
 
-// ItemFeedbackText is the stack a /item run put somewhere, as the vanilla
-// feedback names it: the display name in brackets, in the item's rarity
-// colour, the hover previewing as many of the item as the stack carried.
 func ItemFeedbackText(item, displayKey string, count int32) protocol.Text {
 	return protocol.Text{
 		Translate: "chat.square_brackets",
@@ -153,8 +130,6 @@ func ItemFeedbackText(item, displayKey string, count int32) protocol.Text {
 	}
 }
 
-// ItemCreativeConfig is the config a /item test runs under: offline, so
-// anyone may join, and creative, so the world the items sit in is quiet.
 func ItemCreativeConfig() *config.Config {
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -162,8 +137,6 @@ func ItemCreativeConfig() *config.Config {
 	return cfg
 }
 
-// ItemDisplayKey is the translation key the item's display name renders from,
-// which the vanilla feedback names it by.
 func ItemDisplayKey(t *testing.T, item string) string {
 	t.Helper()
 	id, ok := registry.ItemID(item)
@@ -177,9 +150,6 @@ func ItemDisplayKey(t *testing.T, item string) string {
 	return key
 }
 
-// AwaitCommandFailure reads packets until the bare red failure the key makes
-// arrives, stepping over the success lines and block updates the commands
-// before it left on the way.
 func AwaitCommandFailure(t *testing.T, c *Client, key string) {
 	t.Helper()
 	want := CommandErrorMessageForTest(key)
@@ -191,16 +161,8 @@ func AwaitCommandFailure(t *testing.T, c *Client, key string) {
 	t.Fatalf("no bare red failure for %s arrived", key)
 }
 
-// AwaitBlockUpdate reads packets until a Block Update for the given position
-// and state arrives or the timeout runs out, answering keep-alives and
-// stepping over the traffic the world makes around the player. A cell that
-// changed twice before the reader reached it leaves the earlier update on
-// the wire — a random tick grew a block the /setblock behind the wait
-// replaces — and that one is passed over: the wanted state is the verdict.
 func AwaitBlockUpdate(t *testing.T, c *Client, x, y, z int32, want uint16) {
 	t.Helper()
-	// A command's feedback goes out at once and its block update at the next
-	// flush, so the feedback is kept for the reader that comes next.
 	var chat []PushedPacket
 	defer func() { c.Unread(chat...) }()
 	for packetID, data := range c.Packets(10 * time.Second) {
@@ -217,18 +179,12 @@ func AwaitBlockUpdate(t *testing.T, c *Client, x, y, z int32, want uint16) {
 	t.Fatalf("no block update for (%d, %d, %d) = %d arrived", x, y, z, want)
 }
 
-// DrainBlockUpdates reads packets for the given number of ticks, stepping
-// over whatever passes, so that a test that just changed the world leaves
-// nothing behind for the next reader to trip over.
 func DrainBlockUpdates(t *testing.T, c *Client, ticks int) {
 	t.Helper()
 	for range c.Packets(time.Duration(ticks) * 50 * time.Millisecond) {
 	}
 }
 
-// ExpectTeleport reads packets until a Synchronize Player Position arrives or
-// the timeout runs out, answering keep-alives and stepping over the traffic
-// the world makes around the player, and returns where it puts the player.
 func ExpectTeleport(t *testing.T, c *Client) player.Position {
 	t.Helper()
 	if pos := c.pendingTeleport; pos != nil {
@@ -241,7 +197,6 @@ func ExpectTeleport(t *testing.T, c *Client) player.Position {
 	return c.LastTeleport
 }
 
-// LookAtView is what a Player Look At carried.
 type LookAtView struct {
 	FromEyes bool
 	X, Y, Z  float64
@@ -249,7 +204,6 @@ type LookAtView struct {
 	ToEyes   bool
 }
 
-// ExpectLookAt reads packets until a Player Look At arrives and returns it.
 func ExpectLookAt(t *testing.T, c *Client) LookAtView {
 	t.Helper()
 	data, ok := ReadUntil(t, c, ExpectTimeout, protocol.IDPlayLookAt)
@@ -259,7 +213,6 @@ func ExpectLookAt(t *testing.T, c *Client) LookAtView {
 	return ReadLookAt(t, data)
 }
 
-// ReadLookAt decodes a Player Look At payload.
 func ReadLookAt(t *testing.T, data []byte) LookAtView {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -273,7 +226,6 @@ func ReadLookAt(t *testing.T, data []byte) LookAtView {
 	if err := r.Err(); err != nil {
 		t.Fatalf("player look at: %v", err)
 	}
-	// vanilla: ClientboundPlayerLookAtPacket, EntityAnchorArgument.Anchor
 	if fromAnchor < 0 || fromAnchor > 1 {
 		t.Fatalf("player look at source anchor = %d, want feet (0) or eyes (1)", fromAnchor)
 	}
@@ -285,18 +237,11 @@ func ReadLookAt(t *testing.T, data []byte) LookAtView {
 	return v
 }
 
-// AwaitCommandFeedback reads packets for a while looking for the System Chat
-// message the given translation key and arguments make, skipping everything
-// else on the way. It is for the commands whose feedback shares the wire
-// with what the command did - a death, a move, a cleared inventory - so the
-// reading steps over the effect to reach the line.
 func AwaitCommandFeedback(t *testing.T, c *Client, key string, args ...string) {
 	t.Helper()
 	AwaitCommandFeedbackText(t, c, key, FeedbackArgsForTest(key, args)...)
 }
 
-// AwaitCommandError is AwaitCommandFeedback for the red failure line a command
-// sends through sendFailure, the shape a failure wears whoever is running.
 func AwaitCommandError(t *testing.T, c *Client, key string, args ...string) {
 	t.Helper()
 	with := make([]protocol.Text, 0, len(args))
@@ -306,8 +251,6 @@ func AwaitCommandError(t *testing.T, c *Client, key string, args ...string) {
 	AwaitCommandErrorText(t, c, key, with...)
 }
 
-// AwaitCommandErrorText is AwaitCommandError with the arguments given as the
-// components they travel as.
 func AwaitCommandErrorText(t *testing.T, c *Client, key string, with ...protocol.Text) {
 	t.Helper()
 	var want protocol.Buffer
@@ -334,26 +277,17 @@ func AwaitCommandErrorText(t *testing.T, c *Client, key string, with ...protocol
 	t.Fatalf("no command error for %s arrived", key)
 }
 
-// AwaitCommandFeedbackText is AwaitCommandFeedback with the arguments given
-// as the components they travel as, which is what a feedback that names an
-// entity by its display name or counts by a number carries.
 func AwaitCommandFeedbackText(t *testing.T, c *Client, key string, with ...protocol.Text) {
 	t.Helper()
 	AwaitCommandFeedbackTextWithin(t, c, 10*time.Second, key, with...)
 }
 
-// AwaitCommandFeedbackTextWithin is AwaitCommandFeedbackText with the wait
-// bounded by the caller, for a command whose work is heavy enough that a
-// runner sharing its cores can take longer than the default wait to answer.
 func AwaitCommandFeedbackTextWithin(t *testing.T, c *Client, d time.Duration, key string, with ...protocol.Text) {
 	t.Helper()
 	var want protocol.Buffer
 	want.PutText(protocol.Text{Translate: key, With: with})
 	want.PutBool(false) // in the chat window, not over the hotbar
 
-	// What the command did may overtake its feedback (see
-	// Client.pushback), so everything read past is kept for whoever
-	// reads next.
 	var skipped []PushedPacket
 	defer func() { c.Unread(skipped...) }()
 
@@ -373,18 +307,11 @@ func AwaitCommandFeedbackTextWithin(t *testing.T, c *Client, d time.Duration, ke
 	t.Fatalf("no command feedback for %s arrived", key)
 }
 
-// SlotUpdate is one Set Container Slot packet, with the slot it set and what
-// it now holds.
 type SlotUpdate struct {
 	Slot  int16
 	Stack protocol.ItemStack
 }
 
-// AwaitSlotUpdates reads packets until the given number of Set Container Slot
-// packets have passed, answering keep-alives and stepping over everything
-// else, and returns what they said along with the System Chat messages that
-// passed on the way - a command's feedback and its slot packets both ride the
-// mailbox, but either may be the one that is still to come.
 func AwaitSlotUpdates(t *testing.T, c *Client, want int) ([]SlotUpdate, [][]byte) {
 	t.Helper()
 	var updates []SlotUpdate
@@ -410,10 +337,6 @@ func AwaitSlotUpdates(t *testing.T, c *Client, want int) ([]SlotUpdate, [][]byte
 	return nil, nil
 }
 
-// ExpectFeedbackSoon checks the command feedback arrived, whether it came
-// before what the caller has read so far or behind it. The chats captured on
-// the way are looked at first, and anything read past after that is held for
-// whoever reads next.
 func ExpectFeedbackSoon(t *testing.T, c *Client, chats [][]byte, key string, with ...protocol.Text) {
 	t.Helper()
 	var want protocol.Buffer
@@ -436,7 +359,6 @@ func ExpectFeedbackSoon(t *testing.T, c *Client, chats [][]byte, key string, wit
 	t.Fatalf("no feedback for %s arrived", key)
 }
 
-// MustReadSlot reads one slot, failing the test if it does not read back.
 func MustReadSlot(t *testing.T, r *protocol.Reader) protocol.ItemStack {
 	t.Helper()
 	stack, ok := r.ReadSlot()
@@ -446,10 +368,6 @@ func MustReadSlot(t *testing.T, r *protocol.Reader) protocol.ItemStack {
 	return stack
 }
 
-// ExpectDeathSequence reads the packets a death is made of: the empty bar,
-// the damage and death events, the respawn screen and the chat message. They
-// are taken in whatever order they arrive, since the bar and the respawn
-// screen are written direct while the entity events ride the mailbox.
 func ExpectDeathSequence(t *testing.T, c *Client, entityID int32, message protocol.Text) {
 	t.Helper()
 	var wantDeath protocol.Buffer
@@ -467,11 +385,6 @@ func ExpectDeathSequence(t *testing.T, c *Client, entityID int32, message protoc
 	staleType := int32(-1)
 	var haveBar, haveDeath, haveChat, haveEvent bool
 	var combatDeath []byte
-	// A living body's bar can still be on the wire ahead of the death's:
-	// a respawn's or a heal's, sent by a tick that read the body before the
-	// kill landed. The empty bar is the one looked for. The death message
-	// is looked for among the chat lines rather than taken as the first: a
-	// /kill's own feedback can land between the death and its message.
 	for id, data := range c.Packets(ExpectTimeout) {
 		switch id {
 		case protocol.IDPlaySetHealth:
@@ -483,8 +396,6 @@ func ExpectDeathSequence(t *testing.T, c *Client, entityID int32, message protoc
 			if r.ReadVarInt() != entityID {
 				break
 			}
-			// A damage event from before the kill (suffocation, a burn)
-			// can still be on the wire ahead of the kill's own.
 			if staleType = r.ReadVarInt(); staleType == killType {
 				damage = data
 			}
@@ -523,8 +434,6 @@ func ExpectDeathSequence(t *testing.T, c *Client, entityID int32, message protoc
 	}
 }
 
-// ReadSpawnPosition decodes a Set Default Spawn Position packet into its block
-// and the rotation it carries.
 func ReadSpawnPosition(t *testing.T, data []byte) (x, y, z int32, yaw, pitch float32) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -537,9 +446,6 @@ func ReadSpawnPosition(t *testing.T, data []byte) (x, y, z int32, yaw, pitch flo
 	return x, y, z, yaw, pitch
 }
 
-// ProgramCommandBlock sends the Program Command Block packet, what a client
-// programs a command block with from its editor's Done button.
-// vanilla: ServerboundSetCommandBlockPacket
 func (c *Client) ProgramCommandBlock(x, y, z int32, command string, mode int32, trackOutput, conditional, automatic bool) {
 	c.T.Helper()
 	c.Send(protocol.IDPlaySetCommandBlockIn, func(b *protocol.Buffer) {
@@ -560,18 +466,12 @@ func (c *Client) ProgramCommandBlock(x, y, z int32, command string, mode int32, 
 	})
 }
 
-// The Program Command Block packet's mode values, the ordinals of the wire
-// enum: chain, repeating, impulse.
-// vanilla: CommandBlockEntity.Mode
 const (
 	ProgramModeChain     = 0
 	ProgramModeRepeating = 1
 	ProgramModeImpulse   = 2
 )
 
-// SayPayload builds the Disguised Chat Message payload a /say broadcast
-// carries: the message, the say_command chat type and the name the command's
-// source goes by, which an unnamed block spells "@".
 func SayPayload(sender protocol.Text, message string) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Text: message})
@@ -581,16 +481,11 @@ func SayPayload(sender protocol.Text, message string) []byte {
 	return b.Bytes()
 }
 
-// ExpectSayLine waits for a /say broadcast and checks it says message under
-// the sender the block is named by, stepping over the lever clicks, the game
-// rule feedback and the ticking world noise that share the stream.
 func (c *Client) ExpectSayLine(t *testing.T, sender, message string) {
 	t.Helper()
 	c.ExpectSayLineAs(t, protocol.Text{Text: sender}, message)
 }
 
-// ExpectListOutput reads the next system chat message and checks that it
-// matches the /list command's output for the given profiles.
 func (c *Client) ExpectListOutput(maxPlayers int, profiles []player.Profile, showUUIDs bool) {
 	c.T.Helper()
 	data := c.ExpectPlay(protocol.IDPlaySystemChat)
@@ -600,8 +495,6 @@ func (c *Client) ExpectListOutput(maxPlayers int, profiles []player.Profile, sho
 	}
 }
 
-// ListCommandPayloadForTest builds the expected System Chat packet payload for
-// the /list command's output, mirroring what the server sends.
 func ListCommandPayloadForTest(maxPlayers int, profiles []player.Profile, showUUIDs bool) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{
@@ -646,9 +539,6 @@ func PlayerNameTextForTest(p player.Profile, showUUIDs bool) protocol.Text {
 	return PlayerDisplayComponent(p.Name)
 }
 
-// ExpectCommandError reads the two System Chat packets a command parse error
-// produces: the red error message, then the gray context line pointing at
-// where the parser stopped.
 func (c *Client) ExpectCommandError(first, second []byte) {
 	c.T.Helper()
 	data := c.ExpectPlay(protocol.IDPlaySystemChat)
@@ -661,8 +551,6 @@ func (c *Client) ExpectCommandError(first, second []byte) {
 	}
 }
 
-// ExpectCommandFailure reads the one System Chat packet a command failure
-// that travels without a context line produces.
 func (c *Client) ExpectCommandFailure(first []byte) {
 	c.T.Helper()
 	data := c.ExpectPlay(protocol.IDPlaySystemChat)
@@ -671,8 +559,6 @@ func (c *Client) ExpectCommandFailure(first []byte) {
 	}
 }
 
-// CommandErrorMessageForTest builds the expected first System Chat payload for a
-// command parse error: the translation key in red.
 func CommandErrorMessageForTest(key string, with ...string) []byte {
 	var b protocol.Buffer
 	inner := protocol.Text{Translate: key}
@@ -684,9 +570,6 @@ func CommandErrorMessageForTest(key string, with ...string) []byte {
 	return b.Bytes()
 }
 
-// CommandErrorMessageTextForTest is CommandErrorMessageForTest with the
-// arguments given as the components they travel as, which a refusal that
-// carries a translated message among its arguments needs.
 func CommandErrorMessageTextForTest(key string, with ...protocol.Text) []byte {
 	var b protocol.Buffer
 	inner := protocol.Text{Translate: key, With: with}
@@ -695,10 +578,6 @@ func CommandErrorMessageTextForTest(key string, with ...protocol.Text) []byte {
 	return b.Bytes()
 }
 
-// CommandErrorContextForTest builds the expected second System Chat payload for
-// a command parse error, mirroring the vanilla server's context line: the input
-// around the cursor in gray, the remaining input in red underlined, and the
-// "<--[HERE]" marker in red italic.
 func CommandErrorContextForTest(input string, cursor int) []byte {
 	cursor = min(cursor, len(input))
 	var context protocol.Text
@@ -723,18 +602,12 @@ func CommandErrorContextForTest(input string, cursor int) []byte {
 		Color:     protocol.ColorRed,
 		Italic:    true,
 	})
-	// The context line travels through the empty red component every
-	// failure wears, the way the vanilla server sends it.
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Color: protocol.ColorRed, Extra: []protocol.Text{context}})
 	b.PutBool(false)
 	return b.Bytes()
 }
 
-// ExpectComponentFeedback reads the next System Chat message and checks it is
-// the translation the given key carries with the given component arguments,
-// which is the shape the feedback whose arguments are themselves translations
-// - a difficulty's display name, say - takes.
 func (c *Client) ExpectComponentFeedback(key string, with ...protocol.Text) {
 	c.T.Helper()
 	var want protocol.Buffer
@@ -746,9 +619,6 @@ func (c *Client) ExpectComponentFeedback(key string, with ...protocol.Text) {
 	}
 }
 
-// ExpectComponentError reads the next System Chat message and checks it is
-// the failure the given key makes with the component arguments its %s takes:
-// the translation inside the empty red component every command failure wears.
 func (c *Client) ExpectComponentError(key string, with ...protocol.Text) {
 	c.T.Helper()
 	var want protocol.Buffer
@@ -763,22 +633,16 @@ func (c *Client) ExpectComponentError(key string, with ...protocol.Text) {
 	}
 }
 
-// ExpectNoHealth fails if a Set Health arrives within ticks ticks, which is
-// how the tests that expect a floor to hold prove nothing is moving. It
-// answers keep-alives and steps over everything else on the way.
 func ExpectNoHealth(t *testing.T, srv *server.Server, c *Client, ticks int) {
 	t.Helper()
 	ExpectNoPacket(t, srv, c, ticks, protocol.IDPlaySetHealth)
 }
 
-// ExpectNoPacket fails if a packet of the given ID arrives within ticks ticks.
 func ExpectNoPacket(t *testing.T, srv *server.Server, c *Client, ticks int, unwanted int32) {
 	t.Helper()
 	c.ExpectNoneWithinTicks(srv, ticks, PacketIs(unwanted))
 }
 
-// ReadSavedFile reads the gzipped NBT at path and returns the compound under
-// key: "Data" for a level.dat, "data" for a saved-data file.
 func ReadSavedFile(t *testing.T, path, key string) nbt.Compound {
 	t.Helper()
 	file, err := os.Open(path)
@@ -810,9 +674,6 @@ func ReadSavedFile(t *testing.T, path, key string) nbt.Compound {
 	return dataTag
 }
 
-// StartExecuteWorld stands a world up with the runner an operator, the way
-// every /execute test needs it: the whole tree offered, a flat ground to
-// stand on and to judge.
 func StartExecuteWorld(t *testing.T, runner string) (*server.Server, *Client) {
 	t.Helper()
 	cfg := config.Default()
@@ -837,11 +698,6 @@ var chatNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
 	protocol.IDPlayUpdateAttributes,
 	protocol.IDPlayWorldEvent)
 
-// ExpectSystemChatPastMobs reads the next System Chat a chain answers with,
-// stepping over the noise expectPlay steps over and the removal notices a
-// body's leaving sends: a corpse is taken from the world twenty ticks after
-// its death — vanilla's death animation — so its notice can still be in
-// flight when a later chain's answers are read.
 func (c *Client) ExpectSystemChatPastMobs() []byte {
 	c.T.Helper()
 	for gotID, data := range c.Packets(ExpectTimeout) {
@@ -857,9 +713,6 @@ func (c *Client) ExpectSystemChatPastMobs() []byte {
 	return nil
 }
 
-// ReadSectionBlocks decodes an Update Section Blocks payload: the section's
-// position long, then the entries, each a VarLong carrying the block state
-// and the section-local cell it lands in.
 func ReadSectionBlocks(t *testing.T, data []byte) (int64, []int64) {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -878,18 +731,12 @@ func ReadSectionBlocks(t *testing.T, data []byte) (int64, []int64) {
 	return pos, entries
 }
 
-// AwaitBlockUpdateSoon is AwaitBlockUpdate for a reader that shares the
-// connection with the ones around it: it reads through what they held back
-// and holds back what it reads past, so the update a command's mailbox
-// delivery and its feedback deliver in either order are both found.
 func AwaitBlockUpdateSoon(t *testing.T, c *Client, x, y, z int32, want uint16) {
 	t.Helper()
 	var skipped []PushedPacket
 	defer func() { c.Unread(skipped...) }()
 	for packetID, data := range c.Packets(10 * time.Second) {
 		t.Helper()
-		// A section update can carry the cell's state from a change
-		// before the one waited for; a lone Block Update is the verdict.
 		if ch, ok := c.takeCell(packetID, data, func(ch BlockChange) bool {
 			return ch.X == x && ch.Y == y && ch.Z == z && (ch.State == want || packetID == protocol.IDPlayBlockUpdate)
 		}); ok {
@@ -903,15 +750,11 @@ func AwaitBlockUpdateSoon(t *testing.T, c *Client, x, y, z int32, want uint16) {
 	t.Fatalf("no block update for (%d, %d, %d) arrived", x, y, z)
 }
 
-// SendClientCommand sends the serverbound Client Command packet with action,
-// the shape a client's respawn button and game-rule screen produce.
 func (c *Client) SendClientCommand(action int32) {
 	c.T.Helper()
 	c.Send(protocol.IDPlayClientCommandIn, func(b *protocol.Buffer) { b.PutVarInt(action) })
 }
 
-// SendSetGameRule sends the serverbound Set Game Rule packet, one entry per
-// name/value pair.
 func (c *Client) SendSetGameRule(entries ...[2]string) {
 	c.T.Helper()
 	c.Send(protocol.IDPlaySetGameRuleIn, func(b *protocol.Buffer) {
@@ -923,10 +766,6 @@ func (c *Client) SendSetGameRule(entries ...[2]string) {
 	})
 }
 
-// PlaySoundEffect is one Sound Effect packet as a client reads it: the sound
-// by registry ID (or by its inline name when the registry does not carry it),
-// the category, the effect position in eighths of a block, the volume and
-// pitch, and whether the seed long rode behind them.
 type PlaySoundEffect struct {
 	RegistryID    int32
 	Name          string
@@ -940,8 +779,6 @@ type PlaySoundEffect struct {
 	Seed          int64
 }
 
-// DecodePlaySoundEffect reads a Sound Effect packet, failing if the seed long
-// is missing, which is what "the seed is present" means on the wire.
 func DecodePlaySoundEffect(t *testing.T, data []byte) PlaySoundEffect {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -969,8 +806,6 @@ func DecodePlaySoundEffect(t *testing.T, data []byte) PlaySoundEffect {
 	return s
 }
 
-// DriveTargetTicks advances the stopped loop by n ticks: the physics pass that
-// runs a hold's scheduled visit, and the entity pass that flies an arrow.
 func DriveTargetTicks(srv *server.Server, n int) {
 	for range n {
 		srv.TickPhysics(1)
@@ -978,7 +813,6 @@ func DriveTargetTicks(srv *server.Server, n int) {
 	}
 }
 
-// TickingStateWire builds the Set Ticking State packet's payload.
 func TickingStateWire(rate float32, frozen bool) []byte {
 	var b protocol.Buffer
 	b.PutF32(rate)
@@ -986,8 +820,6 @@ func TickingStateWire(rate float32, frozen bool) []byte {
 	return b.Bytes()
 }
 
-// ExpectTickingState reads the next Set Ticking State packet and checks it
-// names the rate and the frozen state.
 func (c *Client) ExpectTickingState(rate float32, frozen bool) {
 	c.T.Helper()
 	data := c.ExpectPlay(protocol.IDPlayTickingState)
@@ -999,8 +831,6 @@ func (c *Client) ExpectTickingState(rate float32, frozen bool) {
 	}
 }
 
-// ExpectTickingStep reads the next Step Tick packet and checks the steps it
-// carries.
 func (c *Client) ExpectTickingStep(steps int32) {
 	c.T.Helper()
 	data := c.ExpectPlay(protocol.IDPlayTickingStep)
@@ -1009,8 +839,6 @@ func (c *Client) ExpectTickingStep(steps int32) {
 	}
 }
 
-// ExpectFailure reads the single red System Chat line a command's refusal
-// sends, without the context line a parse error carries behind it.
 func (c *Client) ExpectFailure(key string) {
 	c.T.Helper()
 	data := c.ExpectPlay(protocol.IDPlaySystemChat)
@@ -1019,9 +847,6 @@ func (c *Client) ExpectFailure(key string) {
 	}
 }
 
-// ExpectFeedbackLine reads the next command feedback line and checks its
-// translation key alone, for the lines whose numbers depend on how the
-// machine ran.
 func (c *Client) ExpectFeedbackLine(key string) {
 	c.T.Helper()
 	data := c.ExpectPlay(protocol.IDPlaySystemChat)
@@ -1031,10 +856,6 @@ func (c *Client) ExpectFeedbackLine(key string) {
 	}
 }
 
-// AwaitSprintReport reads the [Server: Sprint completed ...] line a
-// finished sprint hands the operators, checking its shape but not its
-// numbers: how many ticks a second the sprint managed is the machine's
-// own. What it reads past is kept for whoever reads next.
 func (c *Client) AwaitSprintReport() {
 	c.T.Helper()
 	var skipped []PushedPacket
@@ -1058,18 +879,11 @@ func (c *Client) AwaitSprintReport() {
 	c.T.Fatal("the sprint's report never arrived")
 }
 
-// The registry IDs of the two clocks the minecraft:world_clock registry
-// numbers, what an Update Time entry names its clock by.
 var (
 	OverworldClockID = registry.MustID("minecraft:world_clock", "minecraft:overworld")
 	EndClockID       = registry.MustID("minecraft:world_clock", "minecraft:the_end")
 )
 
-// ExpectTimeFeedback reads packets until a System Chat message arrives, skipping
-// the Update Time broadcast that /time commands also send, and checks that it
-// carries the given translation key and arguments. If an Update Time packet
-// arrives first it is captured for ExpectUpdateTime to use, since the broadcast
-// (async) and the feedback (sync) can arrive in either order.
 func (c *Client) ExpectTimeFeedback(key string, args ...protocol.Text) {
 	c.T.Helper()
 	for gotID, data := range c.Packets(ExpectTimeout) {
@@ -1091,8 +905,6 @@ func (c *Client) ExpectTimeFeedback(key string, args ...protocol.Text) {
 	c.T.Fatalf("read time feedback: nothing came within %s", ExpectTimeout)
 }
 
-// ReadUpdateTime returns the data of an Update Time packet, using one captured
-// by ExpectTimeFeedback if available, or reading from the connection otherwise.
 func (c *Client) ReadUpdateTime() []byte {
 	c.T.Helper()
 	if c.lastUpdateTime != nil {
@@ -1112,11 +924,6 @@ func (c *Client) ReadUpdateTime() []byte {
 	return nil
 }
 
-// ExpectUpdateTime reads packets until an Update Time arrives, skipping any
-// System Chat messages, and checks that it carries the overworld's clock
-// alone, at a day time of at least wantDayTime: the tick loop may have
-// advanced it by a tick or two between the command setting it and the packet
-// being built.
 func (c *Client) ExpectUpdateTime(wantDayTime int64) {
 	c.T.Helper()
 	data := c.ReadUpdateTime()
@@ -1133,10 +940,6 @@ func (c *Client) ExpectUpdateTime(wantDayTime int64) {
 	}
 }
 
-// ExpectUpdateTimeWithRate reads packets until an Update Time arrives and
-// checks that it carries the overworld's clock alone, advancing at
-// wantRate. The day time is not checked, since the tick loop may have
-// advanced it before the command takes effect.
 func (c *Client) ExpectUpdateTimeWithRate(wantDayTime int64, wantRate float32) {
 	c.T.Helper()
 	_ = wantDayTime // documented in the signature; not checked (see comment above)
@@ -1156,20 +959,12 @@ func (c *Client) ExpectUpdateTimeWithRate(wantDayTime int64, wantRate float32) {
 	}
 }
 
-// UpdateClock is one clock's Update Time entry as the tests assert it: the
-// clock's registry ID, its total ticks and its rate.
 type UpdateClock struct {
 	Id    int32
 	Total int64
 	Rate  float32
 }
 
-// ExpectUpdateClocks reads packets until an Update Time arrives, skipping
-// any System Chat messages, and checks the whole clock list it carries: one
-// entry per clock given, in the order given, each with its registry ID,
-// exact total, a fractional part of zero and its rate. The tests that use it
-// hold every clock still or stop the tick loop, so the totals are exact;
-// the whole-number rates they set never leave a fraction behind.
 func (c *Client) ExpectUpdateClocks(want ...UpdateClock) {
 	c.T.Helper()
 	data := c.ReadUpdateTime()
@@ -1197,7 +992,6 @@ func (c *Client) ExpectUpdateClocks(want ...UpdateClock) {
 	}
 }
 
-// DataWorld joins one operator, the level /data runs at.
 func DataWorld(t *testing.T, name string) *Client {
 	t.Helper()
 	cfg := config.Default()
@@ -1215,17 +1009,11 @@ var blockEntityDataNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
 	protocol.IDPlaySystemChat,
 	protocol.IDPlayWorldEvent)
 
-// ExpectBlockEntityData reads the packet the server broadcasts a block
-// entity's data with, stepping over the noise a command's run and a ticking
-// world fill the stream with, and fails when none arrives within ten seconds.
 func ExpectBlockEntityData(t *testing.T, c *Client) []byte {
 	t.Helper()
 	return c.ExpectSkipping(protocol.IDPlayBlockEntityData, blockEntityDataNoise)
 }
 
-// ExpectNoSystemChat fails the test when a system chat arrives before the
-// ping the helper sends answers: a fork whose every context dropped must
-// leave the runner nothing to read, and this is how the test hears that.
 func ExpectNoSystemChat(t *testing.T, c *Client) {
 	t.Helper()
 	c.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(1) })
@@ -1241,8 +1029,6 @@ func ExpectNoSystemChat(t *testing.T, c *Client) {
 	t.Fatalf("read packet: nothing came within %s", ExpectTimeout)
 }
 
-// ConditionalPassCount is the System Chat a passing count-form execute
-// condition answers with.
 func ConditionalPassCount(count int64) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{
@@ -1253,8 +1039,6 @@ func ConditionalPassCount(count int64) []byte {
 	return b.Bytes()
 }
 
-// ItemFailureText is a bare red failure message as its System Chat packet
-// carries it.
 func ItemFailureText(key string, with ...protocol.Text) []byte {
 	var b protocol.Buffer
 	inner := protocol.Text{Translate: key, With: with}
@@ -1263,7 +1047,6 @@ func ItemFailureText(key string, with ...protocol.Text) []byte {
 	return b.Bytes()
 }
 
-// AwaitItemFailure reads until the bare red failure for key arrives.
 func AwaitItemFailure(t *testing.T, c *Client, key string, with ...protocol.Text) {
 	t.Helper()
 	want := ItemFailureText(key, with...)
@@ -1275,9 +1058,6 @@ func AwaitItemFailure(t *testing.T, c *Client, key string, with ...protocol.Text
 	t.Fatalf("no bare red failure for %s arrived", key)
 }
 
-// PlainFeedbackTextsForTest builds the expected first System Chat payload for
-// a command's own success feedback, whose arguments are the plain texts the
-// vanilla server formats the set and filled coordinates as.
 func PlainFeedbackTextsForTest(key string, with ...string) []byte {
 	var b protocol.Buffer
 	b.PutText(protocol.Text{Translate: key, With: FeedbackArgsForTest(key, with)})

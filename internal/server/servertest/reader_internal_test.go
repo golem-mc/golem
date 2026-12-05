@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// TestReadAcknowledgesChunkBatchesOnlyInPlay reads a configuration Store
-// Cookie, which shares its ID with the play Chunk Batch Finished: the reader
-// must send nothing back, and must still answer a real play batch.
 func TestReadAcknowledgesChunkBatchesOnlyInPlay(t *testing.T) {
 	t.Parallel()
 	cli, srv := net.Pipe()
@@ -36,8 +33,6 @@ func TestReadAcknowledgesChunkBatchesOnlyInPlay(t *testing.T) {
 	if id, _, err := c.Read(); err != nil || id != protocol.IDConfigStoreCookie {
 		t.Fatalf("read = %#x, %v", id, err)
 	}
-	// The marker is sent after the read: the pipe is ordered, so any
-	// acknowledgement the read sent would arrive before it.
 	c.Send(protocol.IDPlayKeepAliveIn, nil)
 	select {
 	case id := <-got:
@@ -63,9 +58,6 @@ func TestReadAcknowledgesChunkBatchesOnlyInPlay(t *testing.T) {
 	}
 }
 
-// TestJoinWindowKeepsEveryMapPacketBeforeTheContainerContent sends two map
-// data packets ahead of the container content: JoinWindow must hand back both,
-// in order, not only the last.
 func TestJoinWindowKeepsEveryMapPacketBeforeTheContainerContent(t *testing.T) {
 	t.Parallel()
 	cli, srv := net.Pipe()

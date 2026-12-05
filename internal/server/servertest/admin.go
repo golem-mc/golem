@@ -14,7 +14,6 @@ import (
 	server "github.com/golem-mc/golem/internal/server"
 )
 
-// SyncBuffer is a writer the log can share between goroutines.
 type SyncBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -32,8 +31,6 @@ func (w *SyncBuffer) String() string {
 	return w.b.String()
 }
 
-// BanRecord is one line of banned-players.json, in the shape the vanilla
-// server writes.
 type BanRecord struct {
 	UUID    string `json:"uuid"`
 	Name    string `json:"name"`
@@ -43,7 +40,6 @@ type BanRecord struct {
 	Reason  string `json:"reason,omitempty"`
 }
 
-// IpBanRecord is one line of banned-ips.json.
 type IpBanRecord struct {
 	IP      string `json:"ip"`
 	Created string `json:"created"`
@@ -52,15 +48,11 @@ type IpBanRecord struct {
 	Reason  string `json:"reason,omitempty"`
 }
 
-// WhitelistRecord is one line of whitelist.json.
 type WhitelistRecord struct {
 	UUID string `json:"uuid"`
 	Name string `json:"name"`
 }
 
-// WriteAdminFiles writes the three administrative list files into a directory
-// of the test's own and points the server at them before it takes a
-// connection, which is when they are first read.
 func WriteAdminFiles(t *testing.T, bans []BanRecord, ipBans []IpBanRecord, whitelist []WhitelistRecord) func(*server.Server) {
 	t.Helper()
 	dir := t.TempDir()
@@ -79,9 +71,6 @@ func WriteAdminFiles(t *testing.T, bans []BanRecord, ipBans []IpBanRecord, white
 	}
 }
 
-// WritePackFile writes body to path, relative to the data folder of the data
-// pack named pack in cfg's level, along with the pack's pack.mcmeta; call it
-// before the server starts or before a /reload.
 func WritePackFile(t *testing.T, cfg *config.Config, pack, path, body string) {
 	t.Helper()
 	root := filepath.Join(cfg.LevelName, "datapacks", pack)
@@ -113,7 +102,6 @@ func WriteJSONList[T any](t *testing.T, path string, entries []T) {
 	}
 }
 
-// ReadListFile parses the JSON list file at path.
 func ReadListFile[T any](t *testing.T, path string) []T {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -127,9 +115,6 @@ func ReadListFile[T any](t *testing.T, path string) []T {
 	return entries
 }
 
-// AdminSolo makes Alice an operator and brings her into the world alone, with
-// the list files pointed where the setup says. The connect function opens
-// further connections to the same server.
 func AdminSolo(t *testing.T, cfg *config.Config, setup ...func(*server.Server)) (*server.Server, func() *Client, *Client) {
 	t.Helper()
 	setups := append([]func(*server.Server){OpsListing(t, "Alice")}, setup...)
@@ -139,7 +124,6 @@ func AdminSolo(t *testing.T, cfg *config.Config, setup ...func(*server.Server)) 
 	return srv, connect, alice
 }
 
-// AdminPair is AdminSolo with Bob joining beside Alice.
 func AdminPair(t *testing.T, cfg *config.Config, setup ...func(*server.Server)) (*server.Server, func() *Client, *Client, *Client) {
 	t.Helper()
 	srv, connect, alice := AdminSolo(t, cfg, setup...)
@@ -151,9 +135,6 @@ func AdminPair(t *testing.T, cfg *config.Config, setup ...func(*server.Server)) 
 	return srv, connect, alice, bob
 }
 
-// FeedbackComponent reads the next System Chat message and decodes the
-// component it carries, which the tests whose argument is a display name they
-// cannot spell by hand check field by field.
 func FeedbackComponent(t *testing.T, c *Client) protocol.Text {
 	t.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlaySystemChat))
@@ -164,8 +145,6 @@ func FeedbackComponent(t *testing.T, c *Client) protocol.Text {
 	return component
 }
 
-// ExpectDisconnect fails unless the next packet the client reads is a Play
-// Disconnect carrying the component.
 func ExpectDisconnect(t *testing.T, c *Client, want protocol.Text) {
 	t.Helper()
 	var b protocol.Buffer
@@ -175,10 +154,8 @@ func ExpectDisconnect(t *testing.T, c *Client, want protocol.Text) {
 	}
 }
 
-// NumberText is a number as a feedback argument, the shape a count travels in.
 func NumberText(n int64) protocol.Text { return protocol.Text{Number: &n} }
 
-// ExpectSystemText reads the next System Chat message and checks it is want.
 func (c *Client) ExpectSystemText(want protocol.Text) {
 	c.T.Helper()
 	var b protocol.Buffer
@@ -191,7 +168,6 @@ func (c *Client) ExpectSystemText(want protocol.Text) {
 	}
 }
 
-// OpRecord is one line of ops.json, in the shape the vanilla server writes.
 type OpRecord struct {
 	UUID                string `json:"uuid"`
 	Name                string `json:"name"`
@@ -199,9 +175,6 @@ type OpRecord struct {
 	BypassesPlayerLimit bool   `json:"bypassesPlayerLimit"`
 }
 
-// WriteOpsFile writes an operator list in the vanilla shape and points a
-// server that has not taken a connection yet at it. The returned setup runs
-// before any connection, which is when the list is first read.
 func WriteOpsFile(t *testing.T, records ...OpRecord) func(*server.Server) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "ops.json")
@@ -217,10 +190,6 @@ func WriteOpsFile(t *testing.T, records ...OpRecord) func(*server.Server) {
 	return func(s *server.Server) { s.SetOpsFile(path) }
 }
 
-// OpsListing is WriteOpsFile with the named players listed as operators of
-// the level operators are granted, which is what the tests that run commands
-// set up: a player the list does not name holds no permission level at all,
-// a missing ops.json reading as an empty list.
 func OpsListing(t *testing.T, names ...string) func(*server.Server) {
 	t.Helper()
 	records := make([]OpRecord, 0, len(names))
@@ -234,33 +203,21 @@ func OpsListing(t *testing.T, names ...string) func(*server.Server) {
 	return WriteOpsFile(t, records...)
 }
 
-// SkipJoin reads the rest of a join sequence whose start the test has already
-// read past: everything from where the reading stopped to the end of the
-// first chunk batch, answering keep-alives on the way.
 func (c *Client) SkipJoin() {
 	c.T.Helper()
 	c.ReadJoin(func(int32, []byte) {})
 }
 
-// ExpectCommandFeedback reads the next System Chat message and checks it is
-// the translation the given key carries with the given plain-text arguments,
-// which is the shape every command's success and failure message takes.
 func (c *Client) ExpectCommandFeedback(key string, args ...string) {
 	c.T.Helper()
 	CheckCommandFeedback(c.T, c.ExpectPlay(protocol.IDPlaySystemChat), key, FeedbackArgsForTest(key, args)...)
 }
 
-// ExpectCommandFeedbackText is ExpectCommandFeedback with the arguments
-// given as the components they travel as, which is what a feedback that
-// counts by a number or names an entity by its display name carries.
 func (c *Client) ExpectCommandFeedbackText(key string, with ...protocol.Text) {
 	c.T.Helper()
 	CheckCommandFeedback(c.T, c.ExpectPlay(protocol.IDPlaySystemChat), key, with...)
 }
 
-// CheckCommandFeedback fails the test unless the System Chat payload is the
-// translation the key carries with the given components, shown in the chat
-// window.
 func CheckCommandFeedback(t *testing.T, data []byte, key string, with ...protocol.Text) {
 	t.Helper()
 	var want protocol.Buffer
@@ -271,8 +228,6 @@ func CheckCommandFeedback(t *testing.T, data []byte, key string, with ...protoco
 	}
 }
 
-// SeedFromFeedback reads the seed out of the /seed feedback, whose number
-// sits inside the square-bracket click-to-copy wrapper.
 func SeedFromFeedback(t *testing.T, feedback protocol.Text) int64 {
 	t.Helper()
 	if feedback.Translate != "commands.seed.success" || len(feedback.With) != 1 || len(feedback.With[0].With) != 1 {
@@ -285,8 +240,6 @@ func SeedFromFeedback(t *testing.T, feedback protocol.Text) int64 {
 	return seed
 }
 
-// ExpectSeed reads the next System Chat message as the /seed feedback and
-// returns the seed it names.
 func (c *Client) ExpectSeed() int64 {
 	c.T.Helper()
 	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlaySystemChat))
@@ -297,8 +250,6 @@ func (c *Client) ExpectSeed() int64 {
 	return SeedFromFeedback(c.T, text)
 }
 
-// TestCommandNode is one node of a decoded Commands packet, with the fields
-// the tests care about.
 type TestCommandNode struct {
 	Typ        byte // 0 root, 1 literal, 2 argument
 	Name       string
@@ -309,11 +260,6 @@ type TestCommandNode struct {
 	TimeMin    int32 // a minecraft:time argument's floor in ticks
 }
 
-// DecodeCommands parses a Commands packet the way a client does, down
-// through the parser properties, so that a malformed tree shows up as a read
-// error rather than as a wrong list of names. The parsers it has to skip
-// past are the ones this server sends; an unknown one fails the test, since
-// a client would have to stop unpacking there.
 func DecodeCommands(t *testing.T, data []byte) []TestCommandNode {
 	t.Helper()
 	r := protocol.NewReader(data)
@@ -361,9 +307,6 @@ func DecodeCommands(t *testing.T, data []byte) []TestCommandNode {
 	return nodes
 }
 
-// SkipCommandParserProperties consumes one argument node's parser-specific
-// properties, which is what keeps the reader aligned with the node that
-// follows. The shapes are the ones tools/probe/parsers.go lists.
 func SkipCommandParserProperties(t *testing.T, r *protocol.Reader, parser int32) {
 	t.Helper()
 	switch parser {
@@ -408,17 +351,12 @@ func SkipCommandParserProperties(t *testing.T, r *protocol.Reader, parser int32)
 	case 44, 45, 46, 47, 48: // the resource parsers, each naming its registry
 		r.ReadString(32767)
 	default:
-		// Every other parser this server sends carries no properties; one
-		// the protocol has not defined would leave the reader lost, which
-		// is what this failure is for.
 		if parser < 0 || parser > 61 {
 			t.Fatalf("commands packet carries parser %d, which the protocol does not define", parser)
 		}
 	}
 }
 
-// ReadOpsFile reads back what the server wrote, for the tests that check a
-// grant or a revoke reached the disk.
 func ReadOpsFile(t *testing.T, s *server.Server) []OpRecord {
 	t.Helper()
 	data, err := os.ReadFile(s.OpsFile())
