@@ -178,6 +178,11 @@ func TestItemModifyComponentFunctions(t *testing.T) {
 	})
 	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"set_custom_data",tag:"{b:2}"}`)
 	awaitBarrelSlot(t, srv, 0, "custom data a:1,b:2", func(s protocol.ItemStack) bool { return len(s.CustomData()) == 2 })
+	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"set_custom_data",tag:{c:[I;1,2]}}`)
+	awaitBarrelSlot(t, srv, 0, "custom data c int array", func(s protocol.ItemStack) bool {
+		c, ok := s.CustomData()["c"].(nbt.IntArray)
+		return ok && len(c) == 2 && c[1] == 2
+	})
 
 	c.ChatCommand(`item modify block 2 64 3 container.0 {type:"toggle_tooltips",toggles:{"minecraft:enchantments":false}}`)
 	awaitBarrelSlot(t, srv, 0, "enchantments hidden", func(s protocol.ItemStack) bool {

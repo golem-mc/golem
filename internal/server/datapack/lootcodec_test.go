@@ -285,7 +285,7 @@ func TestDecodeTradeComponentFunctionsAndDyeFilter(t *testing.T) {
 func TestDecodeItemModifierComponentFunctions(t *testing.T) {
 	fn, err := DecodeItemModifier(nil, []byte(`[
   {"function":"minecraft:set_lore","lore":["a",{"text":"b"}],"mode":"replace_section","offset":1,"size":2},
-  {"function":"minecraft:set_custom_data","tag":"{a:1}"},
+  {"function":"minecraft:set_custom_data","tag":{"a":1}},
   {"function":"minecraft:toggle_tooltips","toggles":{"minecraft:enchantments":false}},
   {"function":"minecraft:copy_name","source":"block_entity"},
   {"function":"minecraft:set_attributes","modifiers":[{"id":"x:y","attribute":"minecraft:armor","operation":"add_value","amount":1,"slot":["head","chest"]}]}
