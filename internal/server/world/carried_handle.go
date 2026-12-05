@@ -67,14 +67,12 @@ func (w *World) carriedHandle(c *Chunk, tag nbt.Compound) *CarriedBlockEntity {
 	return b
 }
 
-// loaded checks load and replacement identity with the world lock held.
 func (b *CarriedBlockEntity) loaded() (*loadedChunk, bool) {
 	x, y, z := b.pos[0], b.pos[1], b.pos[2]
 	l, ok := b.w.loadedAt(ChunkPos{X: x >> 4, Z: z >> 4})
 	return l, ok && l.chunk == b.chunk && l.chunk.carriedHandles[entityKey(x, y, z)] == b
 }
 
-// Read visits the current tag under the world lock, false after removal or unload.
 func (b *CarriedBlockEntity) Read(read func(nbt.Compound)) bool {
 	b.w.mu.RLock()
 	defer b.w.mu.RUnlock()

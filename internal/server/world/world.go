@@ -50,12 +50,10 @@ type World struct {
 	fixture          *GenerationFixture
 	level            *LevelData
 	lootFill         LootFill
-	// a cell it writes, and ConductorAt and ShulkerBoxBoxes read it lock-free
-	shulkerLidsOpen sync.Map
-	lootReads       LootReads
-	signResolver    SignResolver
-	bookResolver    BookResolver
-	// mu; pendingBookCount lets the tick skip the lock when it is empty.
+	shulkerLidsOpen  sync.Map
+	lootReads        LootReads
+	signResolver     SignResolver
+	bookResolver     BookResolver
 	pendingBooks     []posKey
 	pendingBookCount atomic.Int32
 	sittingCats      SittingCats
@@ -74,53 +72,42 @@ type World struct {
 	envCache        atomic.Pointer[envSnapshot]
 	spawnOwner      *World
 
-	// mu guards the chunk map; its read lock covers reads of a chunk's blocks
-	mu      sync.RWMutex
-	chunks  map[ChunkPos]*loadedChunk
-	packets chunkPacketRetention
-	// Block counts in w.chunks, updated under mu. Touch reads the comparator
+	// mu guards the chunk map; its read lock covers reads of a chunk's blocks.
+	mu               sync.RWMutex
+	chunks           map[ChunkPos]*loadedChunk
+	packets          chunkPacketRetention
 	touchBlocks      int
 	comparatorBlocks atomic.Int64
 	portalBlocks     atomic.Int64
-	// tick without any walks nothing. Guarded by mu.
-	tickingChunks map[ChunkPos]struct{}
-	// reads one with no lock. Unload and load change a slot under mu for
-	near      [nearSlots * nearSlots]atomic.Pointer[loadedChunk]
-	chunkSet  atomic.Uint64
-	forcedGen atomic.Uint64
+	tickingChunks    map[ChunkPos]struct{}
+	near             [nearSlots * nearSlots]atomic.Pointer[loadedChunk]
+	chunkSet         atomic.Uint64
+	forcedGen        atomic.Uint64
 	// forced is the chunks /forceload keeps loaded, guarded by mu.
 	forced  *forcedChunks
 	tickets chunkTickets
-	// by mu.
-	blockEntityOrder    blockEntityList
-	nextEntityTickOrder uint64
-	// blockEntityTicks, in the same order. Guarded by mu (TickingBlockEntities).
+	// blockEntityOrder is guarded by mu.
+	blockEntityOrder     blockEntityList
+	nextEntityTickOrder  uint64
 	tickingBlockEntities blockEntityList
-	// listener or is a catalyst, in the same order. Guarded by mu.
-	sculkBlockEntities blockEntityList
-	// readers skip them. Guarded by mu.
-	removedInLists int
+	sculkBlockEntities   blockEntityList
+	removedInLists       int
 
 	changed         SectionChanges
 	lightChanged    LightChanges
 	lightColumnTops map[[2]int32]int32
 	lightColumns    [][2]int32
 
-	// under mu; Physics.Tick drains them to wake comparators. The wake is
 	containerChanges []containerChange
 	// containerChangeSeen is reused by takeContainerChanges under mu.
 	containerChangeSeen   map[uint64]int
 	containerChangesSpare []containerChange
 
-	// spring flows on the chunk's first tick. Guarded by mu.
 	pendingGenerated []posKey
 
-	// and loaded ticks before ticking; tickSource is its save view. Guarded by mu.
-	pendingLoaded  []loadedTick
-	unloadedChunks []ChunkPos
-	// unloadsPending is true while unloadedChunks is non-empty; set under mu,
-	unloadsPending atomic.Bool
-	// unloadsPending so a booking can skip the lock.
+	pendingLoaded      []loadedTick
+	unloadedChunks     []ChunkPos
+	unloadsPending     atomic.Bool
 	loadedTicksPending atomic.Bool
 	tickSource         func(ChunkPos) chunkTicks
 
@@ -134,13 +121,11 @@ type World struct {
 	regions             *regionCache
 	entityRegions       *regionCache
 	entityWrites        entityWrites
-	// SetSaveFormat before the first region file opens and guarded by regionMu
-	saveFormat saveFormat
+	saveFormat          saveFormat
 
 	onLowDiskSpace func()
 	freeSpace      func(dir string) (uint64, error)
 
-	// tick and read for Update Time. It is separate from mu so the tick does
 	timeMu   sync.Mutex
 	worldAge atomic.Int64
 	// pluginGen is a plugin world's terrain spec, guarded by timeMu.
@@ -155,28 +140,22 @@ type World struct {
 	diceMu sync.Mutex
 	dice   *rand.Rand
 
-	// (clocks.go), guarded by timeMu, read from data/minecraft/world_clocks.dat
 	clocks []clock
 
 	rules        *ruleValues
 	ownRules     bool
 	feedbackOff  atomic.Uint32
 	spawnEnemies atomic.Bool
-	// guarded by timeMu. Each dimension keeps its own latched flag.
-	spawnWorlds []*World
+	spawnWorlds  []*World
 
-	// guarded by timeWorld().timeMu, which also guards the flags: each world
 	sky     skyLevels
 	raining atomic.Bool
 
-	exec     *executors
-	relights relightLane
-	// and install with no lock held, for tests to change the world in that gap.
+	exec            *executors
+	relights        relightLane
 	relightComputed func()
-	// install with no lock held, for tests to change the world in that gap.
-	joinComputed func(ChunkPos)
-	// discarded on unload instead of saved. Guarded by mu; see
-	dropUntouched bool
+	joinComputed    func(ChunkPos)
+	dropUntouched   bool
 }
 
 type containerChange struct {
@@ -185,24 +164,20 @@ type containerChange struct {
 }
 
 type loadedChunk struct {
-	// pos and chunk are fixed at insert, so BlockAt reads them with no lock.
 	pos   ChunkPos
 	chunk *Chunk
-	// under the read lock. It is lowered under the read lock only while it
 	users atomic.Int32
 	// structureBounds caches saved piece or full bounds per structure, guarded by mu.
-	structureBounds map[structureBoundsKey][]structureBox
-	// structureRefs caches the structure ids the chunk references, guarded by
+	structureBounds   map[structureBoundsKey][]structureBox
 	structureRefs     []string
 	structureRefsRead bool
 	fresh             bool
 	dirtyGen          atomic.Uint64
 	containerGen      atomic.Uint64
-	// chunk's blocks without a lock per block. The first ask computes it and a
-	surface  atomic.Pointer[[16][16]int32]
-	motion   *[16][16]int32
-	saveMu   sync.Mutex
-	savedGen atomic.Uint64
+	surface           atomic.Pointer[[16][16]int32]
+	motion            *[16][16]int32
+	saveMu            sync.Mutex
+	savedGen          atomic.Uint64
 }
 
 const nearSlots = 64
@@ -211,7 +186,6 @@ func nearIndex(pos ChunkPos) int {
 	return int(pos.X&(nearSlots-1))*nearSlots + int(pos.Z&(nearSlots-1))
 }
 
-// nearAt is pos's chunk if its near slot holds it, else nil. It takes no lock.
 func (w *World) nearAt(pos ChunkPos) *loadedChunk {
 	if l := w.near[nearIndex(pos)].Load(); l != nil && l.pos == pos {
 		return l
@@ -219,7 +193,7 @@ func (w *World) nearAt(pos ChunkPos) *loadedChunk {
 	return nil
 }
 
-// loadedAt is w.chunks[pos], through the near cache. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) loadedAt(pos ChunkPos) (*loadedChunk, bool) {
 	if l := w.nearAt(pos); l != nil {
 		return l, true
@@ -228,7 +202,7 @@ func (w *World) loadedAt(pos ChunkPos) (*loadedChunk, bool) {
 	return l, ok
 }
 
-// dropNear clears pos's near slot if it holds l. The caller holds w.mu for
+// The caller holds w.mu for writing.
 func (w *World) dropNear(pos ChunkPos, l *loadedChunk) {
 	w.near[nearIndex(pos)].CompareAndSwap(l, nil)
 }
@@ -423,7 +397,7 @@ func (w *World) SetTimeSource(overworld *World) {
 	w.prepareWeather()
 }
 
-// latched spawn-enemies gate. Lock order: a plugin world's timeMu before the
+// Lock order: a plugin world's timeMu before its overworld's.
 func (w *World) SetOwnLevel(overworld *World) {
 	w.ruleSource = overworld
 	if !w.ownRules {
@@ -463,14 +437,13 @@ func (w *World) Acquire(pos ChunkPos) (*Chunk, []ChunkPos) {
 
 func (w *World) HoldIfLoaded(pos ChunkPos) *Chunk { return w.holdLoaded(pos) }
 
-// read lock alone, else nil.
 func (w *World) holdLoaded(pos ChunkPos) *Chunk {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.holdLocked(pos)
 }
 
-// holdLocked holds the chunk at pos if loaded, else nil. The caller holds w.mu,
+// The caller holds w.mu.
 func (w *World) holdLocked(pos ChunkPos) *Chunk {
 	loaded, ok := w.chunks[pos]
 	if !ok {
@@ -480,7 +453,6 @@ func (w *World) holdLocked(pos ChunkPos) *Chunk {
 	return loaded.chunk
 }
 
-// world lock so chunks prepare in parallel without holding readers up.
 func (w *World) readyChunk(pos ChunkPos) (*Chunk, *[16][16]int32, bool) {
 	c, err := w.loadChunk(pos)
 	if old, ok := errors.AsType[*unsupportedVersionError](err); ok {
@@ -514,7 +486,6 @@ func (w *World) readyChunk(pos ChunkPos) (*Chunk, *[16][16]int32, bool) {
 	return c, w.primeMotion(c), fresh
 }
 
-// The crossing is computed under the read lock into copies (newLightJoin); the
 func (w *World) insertChunk(pos ChunkPos, c *Chunk, motion *[16][16]int32, fresh bool) (*Chunk, []ChunkPos) {
 	lock := heldLock{mu: &w.mu}
 	defer lock.unlock()
@@ -544,14 +515,12 @@ func (w *World) insertChunk(pos ChunkPos, c *Chunk, motion *[16][16]int32, fresh
 	if held := w.holdLocked(pos); held != nil {
 		return held, nil
 	}
-	// neighbours' arrays with no lock.
 	j := w.newLightJoin(pos, c)
 	j.install(w)
 	w.putChunk(pos, c, motion, fresh)
 	return c, j.changed
 }
 
-// heldLock tracks the lock a goroutine holds on mu so that a deferred unlock
 type heldLock struct {
 	mu    *sync.RWMutex
 	read  bool
@@ -562,7 +531,6 @@ func (l *heldLock) rlock() { l.mu.RLock(); l.read = true }
 
 func (l *heldLock) lock() { l.mu.Lock(); l.write = true }
 
-// unlock releases whichever lock is held, if any.
 func (l *heldLock) unlock() {
 	switch {
 	case l.read:
@@ -573,7 +541,7 @@ func (l *heldLock) unlock() {
 	l.read, l.write = false, false
 }
 
-// putChunk adds c at pos, held once. The caller holds w.mu for writing and has
+// The caller holds w.mu for writing.
 func (w *World) putChunk(pos ChunkPos, c *Chunk, motion *[16][16]int32, fresh bool) {
 	loaded := &loadedChunk{pos: pos, chunk: c, motion: motion, fresh: fresh}
 	if fresh && !w.dropUntouched || c.rewriteOnLoad {
@@ -595,7 +563,6 @@ func (w *World) putChunk(pos ChunkPos, c *Chunk, motion *[16][16]int32, fresh bo
 	}
 	w.chunkSet.Add(1)
 	w.syncTickingChunk(pos, c)
-	// the chunk with no lock, so its writes must store atomically.
 	c.shared = true
 	w.near[nearIndex(pos)].Store(loaded)
 	w.appendBlockEntityOrder(c.blockEntities()...)
@@ -633,7 +600,6 @@ func (w *World) AcquireMany(pos []ChunkPos) <-chan *Chunk {
 	return out
 }
 
-// insert, light. Only the insert takes the write lock (readyChunk,
 func (w *World) prepareChunk(pos ChunkPos, done chan *Chunk) {
 	if c := w.holdLoaded(pos); c != nil {
 		done <- c
@@ -663,7 +629,6 @@ func (w *World) release(pos ChunkPos, done *sync.WaitGroup) {
 		w.mu.Unlock()
 		return
 	}
-	// A near-cache Touch can mark the chunk even while mu is held.
 	gen := loaded.dirtyGen.Load()
 	if gen == loaded.savedGen.Load() && loaded.dirtyGen.CompareAndSwap(gen, unloadedGen) {
 		w.removeChunk(pos, loaded)
@@ -679,7 +644,6 @@ func (w *World) release(pos ChunkPos, done *sync.WaitGroup) {
 	w.exec.submitIOTracked(done, save)
 }
 
-// dropHold is a release's fast path: under the read lock, drop one hold of a
 func (w *World) dropHold(pos ChunkPos) bool {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -698,7 +662,6 @@ func (w *World) dropHold(pos ChunkPos) bool {
 	}
 }
 
-// missed (a click, or a dispense's give-back, under a block entity's lock)
 func (w *World) unloadSaved(pos ChunkPos, chunk *Chunk, gen uint64) {
 	for range saveTries {
 		w.mu.RLock()
@@ -849,7 +812,6 @@ func (w *World) inBuildHeight(y int32) bool {
 	return contains(y) && y >= w.dim.minY && y < w.dim.minY+w.dim.height
 }
 
-// under the same lock as the write.
 func (w *World) SwapBlock(x, y, z int32, state uint16) (old uint16, changed bool) {
 	if w.IsDebug() || !w.inBuildHeight(y) {
 		return 0, false
@@ -906,7 +868,7 @@ func (w *World) JournalStop() (cells [][3]int32, olds, news []uint16) {
 	return cells, olds, news
 }
 
-// SetBlock and SetBlocks; the caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) afterWrite(loaded *loadedChunk) {
 	loaded.chunk.stale = true
 	loaded.chunk.writes++
@@ -914,7 +876,7 @@ func (w *World) afterWrite(loaded *loadedChunk) {
 	loaded.markDirty()
 }
 
-// w.mu.
+// The caller holds w.mu.
 func (w *World) updateMotion(loaded *loadedChunk, lx, y, lz int32, state uint16) {
 	if loaded.motion == nil || !contains(y) {
 		return
@@ -929,7 +891,7 @@ func (w *World) updateMotion(loaded *loadedChunk, lx, y, lz int32, state uint16)
 	}
 }
 
-// it, air over the surface walks down to the next block. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) updateSurface(loaded *loadedChunk, lx, y, lz int32, state uint16) {
 	s := loaded.surface.Load()
 	if s == nil || !contains(y) {
@@ -941,7 +903,6 @@ func (w *World) updateSurface(loaded *loadedChunk, lx, y, lz int32, state uint16
 	case state != airState && y > cur:
 		atomic.StoreInt32(h, y)
 	case state == airState && y == cur:
-		// One store of the final height: a lock-free reader never sees the
 		next := w.dim.minY - 1
 		for y--; y >= worldMinY; y-- {
 			if loaded.chunk.BlockAt(lx, y, lz) != airState {
@@ -953,7 +914,6 @@ func (w *World) updateSurface(loaded *loadedChunk, lx, y, lz int32, state uint16
 	}
 }
 
-// explosion's crater): one write-lock hold and one stale and dirty mark per
 func (w *World) SetBlocks(changes []BlockChange) []BlockChange {
 	if len(changes) == 0 || w.IsDebug() {
 		return nil
@@ -1154,7 +1114,7 @@ func (w *World) filterContainerChanges(changes []containerChange) []containerCha
 	return kept
 }
 
-// holds a comparator in pos's section. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) comparatorNear(pos posKey) bool {
 	if !contains(pos[1]) {
 		return false
@@ -1187,7 +1147,7 @@ func (w *World) takePendingGenerated() []posKey {
 	return ticks
 }
 
-// world's queue in world coordinates. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) queueGeneratedTicks(c *Chunk) {
 	for _, p := range c.pendingGenerated {
 		w.pendingGenerated = append(w.pendingGenerated, posKey{c.x*sectionSize + p[0], p[1], c.z*sectionSize + p[2]})
@@ -1205,7 +1165,6 @@ func (w *World) LightMarkedIn(minX, minZ, maxX, maxZ int32) bool {
 		addClamped(maxX, lightRadius), addClamped(maxZ, lightRadius), false)
 }
 
-// radius) with no lock: a relight takes tens of milliseconds, and under the
 func (w *World) relightArea(minX, minZ, maxX, maxZ int32) []LightChange {
 	wipeMinX, wipeMinZ := addClamped(minX, -lightRadius), addClamped(minZ, -lightRadius)
 	wipeMaxX, wipeMaxZ := addClamped(maxX, lightRadius), addClamped(maxZ, lightRadius)
@@ -1265,7 +1224,7 @@ func (w *World) relightArea(minX, minZ, maxX, maxZ int32) []LightChange {
 	}
 }
 
-// marks if clear. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) lightDirtyIn(minX, minZ, maxX, maxZ int32, clear bool) bool {
 	dirty := false
 	for cx := floorDiv(minX, sectionSize); cx <= floorDiv(maxX, sectionSize); cx++ {
@@ -1301,7 +1260,6 @@ func (w *World) RelightAsync(x, z int32) <-chan []LightChange {
 	return w.RelightAreaAsync(x, z, x, z)
 }
 
-// A near-cache hit takes no lock: the slot, the section's array and its word
 func (w *World) BlockAt(x, y, z int32) uint16 {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	if loaded := w.nearAt(pos); loaded != nil {
@@ -1313,7 +1271,6 @@ func (w *World) BlockAt(x, y, z int32) uint16 {
 	return airState
 }
 
-// sharedChunkAt returns pos's loaded chunk for lock-free sharedBlockAt reads,
 func (w *World) sharedChunkAt(pos ChunkPos) *Chunk {
 	if loaded := w.nearAt(pos); loaded != nil {
 		return loaded.chunk
@@ -1335,7 +1292,6 @@ func (w *World) sharedChunkOnNearMiss(pos ChunkPos) *Chunk {
 	return loaded.chunk
 }
 
-// blockReader reads blocks under one hold of the read lock with a last-chunk
 type blockReader struct {
 	w      *World
 	pos    ChunkPos
@@ -1350,7 +1306,6 @@ func (w *World) readBlocks() blockReader {
 
 func (r *blockReader) done() { r.w.mu.RUnlock() }
 
-// at is World.BlockAt without its own lock.
 func (r *blockReader) at(x, y, z int32) uint16 {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	if r.loaded == nil || r.pos != pos {
@@ -1363,7 +1318,6 @@ func (r *blockReader) at(x, y, z int32) uint16 {
 	return r.loaded.chunk.BlockAt(x&15, y, z&15)
 }
 
-// conductor is World.ConductorAt without its own block-state lock.
 func (r *blockReader) conductor(x, y, z int32) bool {
 	return r.w.conductorState(x, y, z, r.at(x, y, z))
 }
@@ -1379,7 +1333,6 @@ func (w *World) SmallBlocksIn(x0, y0, z0, x1, y1, z1 int32) (buf SmallBlockBuffe
 	return buf, true
 }
 
-// the box under one read-lock hold, resolving each chunk and section once.
 func (w *World) BlocksIn(x0, y0, z0, x1, y1, z1 int32, buf []uint16) []uint16 {
 	buf = buf[:0]
 	if x1 < x0 || y1 < y0 || z1 < z0 {
@@ -1551,7 +1504,6 @@ func (w *World) SetDropUntouchedChunks(drop bool) {
 	w.dropUntouched = drop
 }
 
-// computed per chunk on first ask with one hold rather than a lock per block,
 func (w *World) SurfaceHeight(x, z int32) int32 {
 	empty := w.dim.minY - 1
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
@@ -1562,7 +1514,6 @@ func (w *World) SurfaceHeight(x, z int32) int32 {
 		}
 	}
 
-	// The scan reads the whole chunk, so it runs under the read lock and the
 	for range surfaceTries {
 		w.mu.RLock()
 		loaded, ok := w.chunks[pos]
@@ -1600,7 +1551,6 @@ func (w *World) SurfaceHeight(x, z int32) int32 {
 	return atomic.LoadInt32(&s[lx][lz])
 }
 
-// surfaceTries bounds SurfaceHeight's scans under the read lock.
 const surfaceTries = 3
 
 func scanSurface(c *Chunk, empty int32) *[16][16]int32 {
@@ -1688,7 +1638,6 @@ func (w *World) Save() {
 
 	saved := 0
 	for pos, pending := range dirty {
-		// saveLoaded shares the chunk's save lock and generation with unload
 		written, err := w.saveLoaded(pos, pending.loaded, pending.gen)
 		if err != nil {
 			slog.Error("could not save chunk", "x", pos.X, "z", pos.Z, "error", err)
@@ -1803,7 +1752,6 @@ var saveBuffers = sync.Pool{New: func() any { return new([]byte) }}
 
 const saveTries = 8
 
-// already written. Holding the chunk's save lock across encode and write
 func (w *World) saveLoaded(pos ChunkPos, l *loadedChunk, gen uint64) (bool, error) {
 	l.saveMu.Lock()
 	defer l.saveMu.Unlock()
@@ -1868,7 +1816,7 @@ func (w *World) saveGeneratedEntities(pos ChunkPos, c *Chunk) error {
 	return nil
 }
 
-// Block entities are read in two phases because of the lock order (entity
+// Entity locks are taken with the world lock down: a tick holding one marks its chunk dirty through the write lock.
 func (w *World) saveChunk(pos ChunkPos, c *Chunk) (bool, error) {
 	gameTime, _ := w.Time()
 	c.lastUpdate = gameTime
@@ -1918,7 +1866,7 @@ func (w *World) saveChunk(pos ChunkPos, c *Chunk) (bool, error) {
 	return false, fmt.Errorf("chunk (%d,%d) kept changing while it was saved", pos.X, pos.Z)
 }
 
-// done, so the caller drops its copy rather than retrying. Deliberately unlike
+// Unlike vanilla, which overwrites an unreadable chunk with a regenerated one, this skips the write.
 func skipUnreadable(err error, what string, pos ChunkPos) error {
 	if errors.Is(err, errUnreadable) {
 		slog.Error("not saving a "+what+" whose stored data could not be read",
@@ -1956,7 +1904,7 @@ func (w *World) SetChunkGenerationGate(gate func(ChunkPos)) {
 	}
 }
 
-// writes, with no lock held; nil removes it. It lets a test hold a save open.
+// The gate runs with no lock held; nil removes it.
 func (w *World) SetChunkWriteGate(gate func()) {
 	if gate == nil {
 		w.chunkWriteGate.Store(nil)

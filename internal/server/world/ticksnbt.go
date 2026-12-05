@@ -68,7 +68,7 @@ type loadedTick struct {
 	fluid bool
 }
 
-// Called with no world lock held: the engine's lock is taken before the
+// Called with no world lock held: the engine's lock is taken before the world's.
 func (w *World) ticksOfChunk(pos ChunkPos) chunkTicks {
 	w.mu.RLock()
 	if source := w.tickSource; source != nil {
@@ -80,7 +80,7 @@ func (w *World) ticksOfChunk(pos ChunkPos) chunkTicks {
 	return out
 }
 
-// them. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) loadedTicksOfChunk(pos ChunkPos) chunkTicks {
 	var out chunkTicks
 	for _, t := range w.pendingLoaded {
@@ -113,7 +113,7 @@ func (w *World) queueLoadedTicks(c *Chunk) {
 	w.loadedTicksPending.Store(len(w.pendingLoaded) > 0)
 }
 
-// ones included. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) dropChunkTicks(pos ChunkPos) {
 	kept := w.pendingLoaded[:0]
 	for _, t := range w.pendingLoaded {
@@ -127,7 +127,6 @@ func (w *World) dropChunkTicks(pos ChunkPos) {
 	w.unloadsPending.Store(true)
 }
 
-// without locking when there are none.
 func (w *World) takeUnloads() []ChunkPos {
 	if !w.unloadsPending.Load() {
 		return nil
@@ -140,6 +139,7 @@ func (w *World) takeUnloads() []ChunkPos {
 	return unloaded
 }
 
+// Unlike vanilla, a new scheduled tick marks its chunk unsaved, so it survives shutdown.
 func (w *World) prepareTick(x, z int32, dirty, takeLoaded bool) (loaded []loadedTick, unloaded []ChunkPos) {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	if !w.unloadsPending.Load() && (!takeLoaded || !w.loadedTicksPending.Load()) {
@@ -164,7 +164,6 @@ func (w *World) prepareTick(x, z int32, dirty, takeLoaded bool) (loaded []loaded
 
 func (p *Physics) chunkTicks(pos ChunkPos) chunkTicks {
 	p.mu.Lock()
-	// Snapshot both lists under p.mu so adoption cannot move an entry
 	p.w.mu.RLock()
 	out := p.w.loadedTicksOfChunk(pos)
 	p.w.mu.RUnlock()
@@ -308,7 +307,7 @@ func (p *Physics) discardUnloadedTicks(unloaded []ChunkPos) {
 	}
 }
 
-// when the cell holds a replacement. Runs under p.mu.
+// Runs under p.mu.
 func (p *Physics) adoptBlockTick(t scheduledTick) {
 	t.priority = max(tickPriorityExtremelyHigh, min(t.priority, 3))
 	x, y, z := t.pos.x, t.pos.y, t.pos.z

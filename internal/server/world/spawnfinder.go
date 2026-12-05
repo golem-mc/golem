@@ -97,7 +97,6 @@ func (w *World) FixupSpawnHeight(spawn SpawnPos, bodiesClear func(SpawnPos) bool
 	chunk, _ := w.Acquire(pos)
 	defer w.Release(pos)
 
-	// the world's per-block lock is never taken. The box reaches the floor
 	top := w.dim.minY + w.dim.height - 1
 	clear := func(y int32) bool {
 		if bodiesClear != nil && !bodiesClear(SpawnPos{X: spawn.X, Y: y, Z: spawn.Z}) {

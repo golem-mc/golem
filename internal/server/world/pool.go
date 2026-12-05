@@ -17,7 +17,6 @@ type executors struct {
 	chunkSeq   uint64
 	ioWg       sync.WaitGroup
 
-	// still asks for chunks. mu guards stopped.
 	mu      sync.RWMutex
 	stopped bool
 }
@@ -32,7 +31,6 @@ func newExecutors() *executors {
 	}
 }
 
-// is bumped under the same lock, and an inline run never touches it.
 func (e *executors) submit(sem chan struct{}, wg, done *sync.WaitGroup, task func()) {
 	e.mu.RLock()
 	if e.stopped {
@@ -129,7 +127,6 @@ func (e *executors) waitChunk() { e.chunkWg.Wait() }
 
 func (e *executors) waitIO() { e.ioWg.Wait() }
 
-// with the write lock so no release Adds beside the Wait; held-out tasks run
 func (e *executors) drainIO() {
 	e.mu.Lock()
 	defer e.mu.Unlock()

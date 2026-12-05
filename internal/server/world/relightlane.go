@@ -57,7 +57,6 @@ func (r *relightReq) answer(w *World, changed []LightChange) {
 	r.first, r.more = relightAnswer{}, nil
 }
 
-// lock, holding one pool slot (which chunk generation would wait behind) rather
 type relightLane struct {
 	mu      sync.Mutex
 	queue   []relightReq
@@ -75,7 +74,6 @@ type relightGroup struct {
 	first, last int
 }
 
-// scattered burst cannot chain into a box whose relight holds the write lock
 const maxRelightWipe = 4 * (2*lightRadius + 1) * (2*lightRadius + 1)
 
 func (b relightBox) wipeArea() int64 {
@@ -121,7 +119,6 @@ func (w *World) RelightAreaAsync(minX, minZ, maxX, maxZ int32) <-chan []LightCha
 	return done
 }
 
-// nil. The callback runs without world or lane locks and must not wait on the lane.
 func (w *World) RelightAreaThen(minX, minZ, maxX, maxZ int32, then func([]LightChange)) {
 	w.queueRelight(relightBox{minX, minZ, maxX, maxZ}, relightAnswer{then: then})
 }

@@ -249,7 +249,6 @@ func (w *World) envValue(l *envLayers, biome string) float32 {
 	if len(l.tracks) == 0 && !l.hasWeather && timelines == nil {
 		return l.attr.Sanitize(v)
 	}
-	// every world's sky levels too, so one lock covers both.
 	t := w.timeWorld()
 	t.timeMu.Lock()
 	defer t.timeMu.Unlock()

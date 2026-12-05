@@ -141,7 +141,6 @@ func (w *World) SkyLightAt(x, y, z int32) uint8 {
 	return w.chunkSkyLightAt(loaded.chunk, x&15, y, z&15)
 }
 
-// chunkSkyLightAt reads a loaded chunk with World.mu held.
 func (w *World) chunkSkyLightAt(c *Chunk, lx, y, lz int32) uint8 {
 	if !w.dim.skyLight {
 		return 0
@@ -166,7 +165,6 @@ func (w *World) BlockLightAt(x, y, z int32) uint8 {
 	return w.chunkBlockLightAt(loaded.chunk, x&15, y, z&15)
 }
 
-// chunkBlockLightAt reads a loaded chunk with World.mu held.
 func (w *World) chunkBlockLightAt(c *Chunk, lx, y, lz int32) uint8 {
 	if y < w.dim.minY || y >= w.dim.minY+w.dim.height {
 		return 0
@@ -347,13 +345,11 @@ func (c *Chunk) hasLightForms() bool {
 	return c.lightFormsInit || c.lightEncoded != nil
 }
 
-// w.mu for writing.
 func (c *Chunk) invalidateLightForms() {
 	c.lightFormsInit = true
 	c.lightEncoded, c.chunkLightEncoded = nil, nil
 }
 
-// if out of date. The caller holds w.mu, read or write, so the arrays are not
 func (c *Chunk) lightForm() []byte {
 	return c.encodedLightForm(&c.lightEncoded, c.encodeLight)
 }
@@ -391,8 +387,7 @@ type lightCtx struct {
 		c      *Chunk
 		cx, cz int32
 	}
-	cacheValid uint16
-	// world, lit without w.mu with everything around unloaded.
+	cacheValid   uint16
 	alone        *Chunk
 	trackTouched bool
 	touchedBuf   [4]*Chunk
@@ -400,10 +395,9 @@ type lightCtx struct {
 	touched      []*Chunk
 	lastTouched  *Chunk
 	extra        *Chunk
-	// chunks' arrays, so a run under the read lock leaves the world untouched;
-	cow   map[*Chunk]*lightOverlay
-	lastC *Chunk
-	lastO *lightOverlay
+	cow          map[*Chunk]*lightOverlay
+	lastC        *Chunk
+	lastO        *lightOverlay
 }
 
 type lightOverlay struct {
@@ -935,7 +929,7 @@ func (ctx *lightCtx) seedAcross(ox, oz, ix, iz, dir int32, q *lightQueue, shades
 	}
 }
 
-// inflow. The caller holds the world write lock.
+// The caller holds the world write lock.
 func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 	minCx, minCz := floorDiv(minX, sectionSize), floorDiv(minZ, sectionSize)
 	maxCx, maxCz := floorDiv(maxX, sectionSize), floorDiv(maxZ, sectionSize)
@@ -1005,7 +999,6 @@ func (w *World) relightBox(minX, minZ, maxX, maxZ int32) {
 	}
 }
 
-// neighbours unloaded: the bulk of the work, without w.mu, so prepared chunks
 func (w *World) lightAlone(c *Chunk) {
 	c.lightDirty = [sectionSize]uint16{}
 	c.lightCells, c.lightOverflow = nil, false

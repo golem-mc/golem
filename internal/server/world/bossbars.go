@@ -248,7 +248,6 @@ func (s *BossBars) All() []BossBar {
 	return out
 }
 
-// change runs fn on the bar under the lock; fn reports whether it moved the
 func (s *BossBars) change(id string, fn func(b *BossBar) bool) BossBarChange {
 	s.mu.Lock()
 	defer s.mu.Unlock()

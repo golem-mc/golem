@@ -57,7 +57,6 @@ func parseSaveFormat(name string, sync bool) (saveFormat, error) {
 	return format, nil
 }
 
-// mutex so a save never lands inside a load from the same region.
 type regionFile struct {
 	path   string
 	file   *os.File

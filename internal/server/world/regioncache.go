@@ -11,7 +11,7 @@ var errWorldClosed = errors.New("world is closed")
 
 const maxRegionCache = 256
 
-// regionCache is a bounded LRU set of open region files, guarded by the world's
+// regionCache is guarded by the world's regionMu.
 type regionCache struct {
 	entries map[[2]int32]*list.Element
 	lru     *list.List

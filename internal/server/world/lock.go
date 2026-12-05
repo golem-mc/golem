@@ -8,19 +8,15 @@ import (
 	"sync"
 )
 
-// sessionLockFile is held locked while a world is open, so a second process
 const sessionLockFile = "session.lock"
 
-// session lock is held elsewhere.
 var errSessionLocked = errors.New("already locked (possibly by other Minecraft instance?)")
 
-// SessionLock is a session.lock held on a world folder.
 type SessionLock struct {
 	mu   sync.Mutex // guards file, which Release clears
 	file *os.File
 }
 
-// Lock takes the session lock on dir, creating the file if needed. A second
 func Lock(dir string) (*SessionLock, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
@@ -52,7 +48,6 @@ func Lock(dir string) (*SessionLock, error) {
 	return &SessionLock{file: file}, nil
 }
 
-// Release gives the session lock back and closes the file. Calling it more
 func (l *SessionLock) Release() error {
 	if l == nil {
 		return nil

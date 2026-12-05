@@ -24,7 +24,6 @@ func NewCommandStorages(root string) *CommandStorages {
 	return &CommandStorages{root: root, files: map[string]*commandStorageFile{}}
 }
 
-// under the store's lock. fn must neither keep nor modify it.
 func (s *CommandStorages) Read(id string, fn func(storage nbt.CompoundTag)) {
 	namespace, path, ok := splitID(id)
 	if !ok {
@@ -44,7 +43,6 @@ func (s *CommandStorages) Read(id string, fn func(storage nbt.CompoundTag)) {
 	fn(live)
 }
 
-// Modify edits id's live compound under the store's lock. fn reports whether
 func (s *CommandStorages) Modify(id string, fn func(live nbt.CompoundTag) (changed bool)) {
 	namespace, path, ok := splitID(id)
 	if !ok {

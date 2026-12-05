@@ -20,7 +20,6 @@ func (w *World) ChunkInfo(c *Chunk) (int64, []*BlockEntity, bool) {
 	return 0, nil, false
 }
 
-// ReadChunkPluginData visits one live chunk value under the world lock, nil if absent.
 func (w *World) ReadChunkPluginData(c *Chunk, key string, read func(nbt.Tag)) {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -29,7 +28,6 @@ func (w *World) ReadChunkPluginData(c *Chunk, key string, read func(nbt.Tag)) {
 	}
 }
 
-// The predicate runs under the world lock and must neither retain nor modify tags.
 func (w *World) ChunkPluginDataKeys(c *Chunk, keep func(nbt.Tag) bool) []string {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -52,7 +50,6 @@ func (w *World) SetChunkPluginData(c *Chunk, key string, value nbt.Tag) {
 
 func (b *BlockEntity) IsLive() bool { return !b.removed.Load() }
 
-// ReadPluginData visits one live entity value under its lock, nil if absent.
 func (b *BlockEntity) ReadPluginData(key string, read func(nbt.Tag)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -61,7 +58,6 @@ func (b *BlockEntity) ReadPluginData(key string, read func(nbt.Tag)) {
 	}
 }
 
-// The predicate runs under the entity lock and must neither retain nor modify tags.
 func (b *BlockEntity) PluginDataKeys(keep func(nbt.Tag) bool) []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()

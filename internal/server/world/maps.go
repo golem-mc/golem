@@ -70,7 +70,6 @@ func (w *World) BannerAt(x, y, z int32) (MapBanner, bool) {
 	return MapBanner{X: x, Y: y, Z: z, Color: color, Name: be.CustomName}, true
 }
 
-// MapData is one saved map: scale, whether a cartography table locked it, one
 type MapData struct {
 	Scale  int8
 	Locked bool
@@ -116,7 +115,6 @@ func (m *Maps) Get(id int32) (*MapData, bool) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	// Another reader may have loaded it while this call waited for the write lock.
 	if data, read = m.files[id]; !read {
 		data = m.read(id)
 		m.files[id] = data
@@ -166,7 +164,6 @@ func (m *Maps) Scalable(id int32) bool {
 	return true
 }
 
-// carried-item markers, taken under the lock: ToggleBanner, CheckBanners and
 func (m *Maps) Markers(data *MapData) []Decoration {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -183,7 +180,6 @@ func (m *Maps) Scaled(id int32) (int32, bool) {
 	return newID, true
 }
 
-// Locked saves a locked copy of the map (centre, scale, tracking, markers
 func (m *Maps) Locked(id int32) (int32, bool) {
 	data, ok := m.Get(id)
 	if !ok {
@@ -208,7 +204,6 @@ func (m *Maps) Locked(id int32) (int32, bool) {
 	return m.store(locked), true
 }
 
-// State is the map's scale and whether it is locked; ok is false for an id
 func (m *Maps) State(id int32) (scale int8, locked, ok bool) {
 	data, ok := m.Get(id)
 	if !ok {
@@ -569,7 +564,6 @@ func (m *Maps) AddItemDecorations(id int32, entries map[string]protocol.MapDecor
 
 const maxTrackedDecorations = 256
 
-// CheckBanners ranges over Banners after releasing the lock.
 func (m *Maps) ToggleBanner(id int32, banner MapBanner) bool {
 	data, ok := m.Get(id)
 	if !ok {

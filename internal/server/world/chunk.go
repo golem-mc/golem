@@ -40,12 +40,12 @@ type Chunk struct {
 	x, z int32
 
 	sections [sectionCount]section
-	// shared is set, under the world's write lock, when the chunk joins a
+	// shared is set under the world's write lock when the chunk is inserted.
 	shared bool
 	biome  int32
 
 	dataVersion int32
-	// under the same world lock as the counts.
+	// randomTickSections is updated under the world lock with the block counts.
 	randomTickSections uint32
 
 	inhabitedTime int64
@@ -53,43 +53,39 @@ type Chunk struct {
 	// pluginData is private saved data, guarded by the world lock.
 	pluginData nbt.Compound
 
-	// do not allocate a full BlockEntity; guarded by World.mu.
+	// pistonRides, carriedBlockEntities and hiveTicks are guarded by World.mu.
 	pistonRides          map[int64]pistonRide
 	pistonHandles        map[int64]*PistonBlockEntity
 	carriedBlockEntities nbt.List
-	// entry drops it (removeCarriedBlockEntity). Guarded by World.mu.
-	hiveTicks       map[[3]int32]int32
-	carriedHandles  map[int64]*CarriedBlockEntity
-	tickingCarried  int
-	carriedEntities nbt.List
-	carriedRoot     nbt.Compound
-	liveStarts      map[string]func() nbt.Compound
+	hiveTicks            map[[3]int32]int32
+	carriedHandles       map[int64]*CarriedBlockEntity
+	tickingCarried       int
+	carriedEntities      nbt.List
+	carriedRoot          nbt.Compound
+	liveStarts           map[string]func() nbt.Compound
 
 	loadedTicks []loadedTick
 
 	lastUpdate  int64
 	entities    map[int64]*BlockEntity
 	entityOrder []int64
-	// carriedBlockEntities and hiveTicks, guarded by World.mu.
-	entityGen uint64
+	entityGen   uint64
 
 	pendingGenerated []posKey
 
 	encoded []byte
-	// packetMu serializes packet snapshots, taken before World.mu and never
+	// packetMu is taken before World.mu.
 	packetMu   sync.Mutex
 	packet     chunkPacketCache
 	heightmaps []byte
 	stale      bool
-	// writes counts stale marks, so a form built under the read lock is kept
-	writes uint64
+	writes     uint64
 
-	// the write lock, so a shadow reads the live arrays with no lock.
-	skyLight          [lightSections]*[lightArrayLen]byte
-	blockLight        [lightSections]*[lightArrayLen]byte
-	lightEncoded      []byte
-	chunkLightEncoded []byte
-	// w.mu only for reading. Cache reads also take lightFormsMu; writes hold
+	// Light arrays change only under the world write lock, so a shadow reads them with no lock.
+	skyLight           [lightSections]*[lightArrayLen]byte
+	blockLight         [lightSections]*[lightArrayLen]byte
+	lightEncoded       []byte
+	chunkLightEncoded  []byte
 	lightFormsInit     bool
 	lightFormsMu       sync.Mutex
 	lightFormsRetained bool
@@ -216,7 +212,6 @@ func (c *Chunk) BlockAt(x, y, z int32) uint16 {
 	return s.fill
 }
 
-// sharedBlockAt is BlockAt for a reader holding no lock on a shared chunk's
 func (c *Chunk) sharedBlockAt(x, y, z int32) uint16 {
 	ly := uint32(y - worldMinY)
 	if ly >= worldHeight {
@@ -302,7 +297,6 @@ func (s *section) set(i int, state uint16, shared bool) {
 			s.blocks.Store(next)
 		}
 	} else {
-		// Filled before it is stored, so a lock-free reader that loads the
 		b = newBlockWords(s.fill)
 		b = b.put(i, state, false)
 		s.blocks.Store(b)

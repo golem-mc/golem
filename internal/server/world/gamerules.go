@@ -304,7 +304,6 @@ func rulesFromCompound(values *ruleValues, stored nbt.Compound) {
 	}
 }
 
-// saveGameRules writes the rule file, encoded under the time lock like every
 func (w *World) saveGameRules() error {
 	w.timeMu.Lock()
 	if w.rules == nil {
@@ -371,7 +370,6 @@ func (w *World) BoolRule(id GameRuleIndex) bool {
 	return w.ruleBool(id)
 }
 
-// ruleBool is BoolRule with the time lock already held, for ticks that hold it
 func (w *World) ruleBool(id GameRuleIndex) bool {
 	if id >= ruleCount {
 		return false
@@ -402,7 +400,6 @@ func (w *World) refreshFeedbackRules() {
 	w.feedbackOff.Store(off)
 }
 
-// log_admin_commands without the time lock.
 func (w *World) FeedbackRules() (send, commandBlockOutput, logAdmin bool) {
 	off := w.feedbackOff.Load()
 	return off&feedbackOffSend == 0, off&feedbackOffCommandBlock == 0, off&feedbackOffLogAdmin == 0

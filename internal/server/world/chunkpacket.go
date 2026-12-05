@@ -7,7 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 )
 
-// chunkPacketCache is guarded by Chunk.packetMu. Its key uses the immutable
+// chunkPacketCache is guarded by Chunk.packetMu.
 type chunkPacketCache struct {
 	packet                               *protocol.CachedPacket
 	encoded, heightmaps, light, entities []byte
@@ -25,7 +25,6 @@ func sameForm(a, b []byte) bool {
 	return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0])
 }
 
-// in the chunk still has the useGen recorded in want. The caller holds w.mu
 func (c *Chunk) ownUpdateGensMatch(want []blockEntityUpdateGen) bool {
 	for _, entry := range want {
 		be := c.entities[entry.key]
@@ -40,7 +39,6 @@ func (w *World) ChunkPacket(c *Chunk) []byte {
 	return w.CachedChunkPacket(c).Data()
 }
 
-// built under the read lock are installed only if no write landed meanwhile;
 func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 	c.packetMu.Lock()
 	defer func() {
@@ -59,7 +57,6 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 				c.encoded, c.heightmaps = encoded, heightmaps
 				c.stale = false
 			case c.stale && tried:
-				// Written during both tries: rebuild under the write lock
 				w.encodeChunk(c)
 				c.stale = false
 			}
@@ -104,7 +101,6 @@ func (w *World) CachedChunkPacket(c *Chunk) *protocol.CachedPacket {
 			own = c.appendBlockEntities(nil)
 		}
 		rides := c.snapshotPistonRides()
-		// Snapshot the carried compounds under the lock: a command setting one
 		carried := c.carriedEntries()
 		if len(c.hiveTicks) == 0 {
 			carried = slices.Clone(carried)

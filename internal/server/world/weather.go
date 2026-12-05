@@ -38,7 +38,6 @@ func applyWeather(data nbt.Compound, level *LevelData) {
 	}
 }
 
-// server reads the same weather, building the compound under the tick's lock.
 func (w *World) saveWeather() error {
 	w.timeMu.Lock()
 	data := w.weatherCompound()

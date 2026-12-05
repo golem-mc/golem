@@ -32,14 +32,12 @@ var chunkRootKeysModelled = map[string]bool{
 	"entities":       true,
 }
 
-// chunkRootKeysNotCarried are root tags deliberately not carried. block_ticks
 var chunkRootKeysNotCarried = map[string]bool{
 	"block_ticks": true,
 	"fluid_ticks": true,
 	"isLightOn":   true,
 }
 
-// live is the live entities' compounds, read under their own locks without a
 func encodeChunkNBTWith(c *Chunk, live []nbt.Tag, ticks chunkTicks) (nbt.Compound, error) {
 	sections := make([]nbt.Tag, 0, sectionCount)
 	bottomY := int32(worldMinY / sectionSize)
@@ -494,7 +492,6 @@ func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 	return c, nil
 }
 
-// deliberately dropped ones.
 func carryChunkRoot(root nbt.Compound) nbt.Compound {
 	carried := nbt.Compound{}
 	for name, tag := range root {

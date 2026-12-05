@@ -1,6 +1,6 @@
 package world
 
-// world's lock or on a worker, so they must only record the event.
+// ChunkHooks run under the world's lock or on a worker, so they must only record the event.
 type ChunkHooks struct {
 	Load   func(pos ChunkPos, c *Chunk, fresh bool)
 	Unload func(pos ChunkPos, c *Chunk)

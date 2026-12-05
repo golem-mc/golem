@@ -41,7 +41,6 @@ func NewWanderingTraderData(root string) *WanderingTraderData {
 	return d
 }
 
-// Update runs f on the state under the lock and marks it for saving if f
 func (d *WanderingTraderData) Update(f func(*TraderSpawnState)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

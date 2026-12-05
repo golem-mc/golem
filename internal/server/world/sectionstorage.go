@@ -5,7 +5,6 @@ import (
 	"sync/atomic"
 )
 
-// Entries never cross words (vanilla: SimpleBitStorage). Only the locked writer
 type blockWords struct {
 	words      []uint64
 	palette    []uint32
@@ -157,7 +156,6 @@ func (b *blockWords) clone() *blockWords {
 		indexScale: b.indexScale, mask: b.mask, used: b.used}
 }
 
-// unpack expands entries in index order for scans holding the world lock.
 func (b *blockWords) unpack(states *[blocksPerSection]uint16) {
 	i := 0
 	for _, word := range b.words {

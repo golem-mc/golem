@@ -85,7 +85,6 @@ func readClockEntry(entry nbt.Compound, state *clockState) {
 	}
 }
 
-// same clock, building the compound under the setters' lock.
 func (w *World) saveClocks() error {
 	w.timeMu.Lock()
 	data := w.clocksCompound()
@@ -248,7 +247,6 @@ type ClockView struct {
 	Rate     float32
 }
 
-// ClockViews reads the age and the named clocks under one lock, in the given
 func (w *World) ClockViews(clocks ...string) (worldAge int64, views []ClockView) {
 	w = w.timeWorld()
 	w.timeMu.Lock()

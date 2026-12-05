@@ -2,7 +2,6 @@ package world
 
 import "sync"
 
-// It is local to one read-only operation, with no world lock held between reads.
 type BlockSnapshot struct {
 	w        *World
 	sections map[[3]int32]*snapshotSection

@@ -89,7 +89,6 @@ func (q *TimerQueue) IDs() []string {
 	return ids
 }
 
-// Tick runs every event due by now, in order. No lock is held while run runs,
 func (q *TimerQueue) Tick(now int64, run func(TimerCallback)) {
 	for {
 		q.mu.Lock()

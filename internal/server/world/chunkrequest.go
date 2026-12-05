@@ -113,7 +113,6 @@ func (r *ChunkRequest) CancelWait(done *sync.WaitGroup) {
 	default:
 	}
 	if !ready && !r.failed && !r.world.exec.cancelChunk(r.task) && done != nil {
-		// A dequeued worker sees this under mu before releasing its result.
 		done.Add(1)
 		r.releaseDone = done
 	}

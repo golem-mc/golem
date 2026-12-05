@@ -124,7 +124,6 @@ func fixJukeboxTicks(tag nbt.Compound) {
 	}
 }
 
-// fixContainerLock turns a Lock string into an item predicate on the custom
 func fixContainerLock(tag nbt.Compound) {
 	value, ok := takeKey(tag, "Lock")
 	if !ok {
@@ -137,7 +136,6 @@ func fixContainerLock(tag nbt.Compound) {
 	tag["lock"] = lockPredicate(string(name))
 }
 
-// lockPredicate is the item predicate matching a stack named name.
 func lockPredicate(name string) nbt.Compound {
 	quoted := strings.NewReplacer(`"`, `\"`, `\`, `\\`).Replace(name)
 	return nbt.Compound{"components": nbt.Compound{"minecraft:custom_name": nbt.String(`"` + quoted + `"`)}}

@@ -64,14 +64,13 @@ func clampPitch(v float32) float32 {
 }
 
 type LevelData struct {
-	Spawn      SpawnPos
-	SpawnDim   string
-	WorldAge   int64
-	DayTime    int64
-	Rate       float32
-	Paused     bool
-	Difficulty uint8
-	// menu's lock button changes it.
+	Spawn            SpawnPos
+	SpawnDim         string
+	WorldAge         int64
+	DayTime          int64
+	Rate             float32
+	Paused           bool
+	Difficulty       uint8
 	DifficultyLocked bool
 	Hardcore         bool
 	Raining          bool
@@ -251,7 +250,7 @@ func LoadLevel(dir string) (*LevelData, error) {
 	} else if seed, ok := worldSeed(dataTag); ok {
 		level.Seed, level.HasSeed = seed, true
 	}
-	// none, so easy stands in. The level.dat keeps difficulty and lock in
+	// The level.dat keeps difficulty and lock in difficulty_settings; with none, easy stands in.
 	level.Difficulty = DifficultyEasy
 	if settings, ok := nbt.Get[nbt.Compound](dataTag, "difficulty_settings"); ok {
 		if name, ok := nbt.Get[nbt.String](settings, "difficulty"); ok {
@@ -388,7 +387,7 @@ var difficultyByName = map[string]uint8{
 	"normal": DifficultyNormal, "hard": DifficultyHard,
 }
 
-// an older build of this server wrote it, not vanilla.
+// olderVersion reports whether an older build of this server wrote the level.
 func (level *LevelData) olderVersion() bool {
 	v, ok := nbt.Get[nbt.Int](level.raw, "DataVersion")
 	return ok && v != 0 && v < dataVersion
@@ -457,7 +456,6 @@ func (w *World) Difficulty() uint8 {
 	return t.level.Difficulty
 }
 
-// lock).
 func (w *World) DifficultyLocked() bool {
 	t := w.timeWorld()
 	t.timeMu.Lock()
@@ -465,7 +463,6 @@ func (w *World) DifficultyLocked() bool {
 	return t.level.DifficultyLocked
 }
 
-// ChangeDifficulty is SetDifficulty for the options menu, refused while locked
 func (w *World) ChangeDifficulty(d uint8) bool {
 	w = w.timeWorld()
 	w.timeMu.Lock()
@@ -511,7 +508,6 @@ func (w *World) SetDefaultDifficulty(d uint8) {
 	w.level.Difficulty = d
 }
 
-// locked, no weather advance, noon. The caller sets the spectator default
 func (w *World) SetupDebugLevel() {
 	w.timeMu.Lock()
 	w.level.Difficulty = DifficultyPeaceful
@@ -716,7 +712,6 @@ func (w *World) WakeUpFromSleep(clock string) {
 	w.timeWorld().envSeq.Add(1)
 }
 
-// lock. Clocks and weather go to world_clocks.dat and weather.dat.
 func (w *World) syncLevelData() nbt.Compound {
 	w.timeMu.Lock()
 	defer w.timeMu.Unlock()

@@ -40,7 +40,7 @@ func (c *Chunk) dropLightCells(lx0, lx1, lz0, lz1 int32) {
 	}
 }
 
-// relight whole columns. The caller holds w.mu.
+// The caller holds w.mu.
 func (w *World) dirtyCells(minX, minZ, maxX, maxZ int32) ([]lightCell, bool) {
 	var cells []lightCell
 	for cx := floorDiv(minX, sectionSize); cx <= floorDiv(maxX, sectionSize); cx++ {

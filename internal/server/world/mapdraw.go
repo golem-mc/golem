@@ -36,7 +36,6 @@ func (m *Maps) Draw(id int32, w *World, holderX, holderZ float64) {
 
 type MapPatch struct{ X, Z, Width, Height uint8 }
 
-// per-tick sweep, and reports the changed rectangle. An absent, locked or
 func (m *Maps) Update(id int32, w *World, holderX, holderZ float64, step uint32) (MapPatch, bool) {
 	data, ok := m.Get(id)
 	if !ok || data.Locked || data.Dimension != w.Name() {

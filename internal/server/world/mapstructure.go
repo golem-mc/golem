@@ -25,7 +25,6 @@ func (w *World) FindMapStructure(ids []string, x, y, z int32, radius int, skipKn
 	return locator.locateStructure(ids, x, y, z, radius, accept, w.savedStart)
 }
 
-// referenceMapStructure claims the start under the chunk lock, including concurrent searches.
 func (w *World) referenceMapStructure(id string, cx, cz int32) bool {
 	pos := ChunkPos{cx, cz}
 	c, _ := w.Acquire(pos)

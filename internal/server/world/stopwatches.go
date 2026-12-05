@@ -111,7 +111,6 @@ func (s *Stopwatches) Save() {
 	s.dirty = false
 }
 
-// load seeds each entry with its saved elapsed time, running from now. No lock:
 func (s *Stopwatches) load() {
 	data, err := readSavedData(s.root, stopwatchesFile)
 	if errors.Is(err, errNoSavedData) {

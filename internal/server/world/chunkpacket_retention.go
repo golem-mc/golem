@@ -13,7 +13,7 @@ type retainedChunkPacket struct {
 	recent  *list.Element
 }
 
-// chunkPacketRetention.mu precedes World.mu and lightFormsMu. It is never
+// chunkPacketRetention.mu precedes World.mu and lightFormsMu.
 type chunkPacketRetention struct {
 	mu      sync.Mutex
 	entries map[ChunkPos]*retainedChunkPacket

@@ -4,10 +4,8 @@ import (
 	"sync"
 )
 
-// relightTries is how often relightArea computes off the lock before giving up
 const relightTries = 3
 
-// only, for the relight to run on without a world lock. Each view borrows its
 type lightShadow struct {
 	w *World
 	chunkStamps
@@ -18,7 +16,6 @@ var lightShadows = sync.Pool{New: func() any {
 	return &lightShadow{w: &World{chunks: make(map[ChunkPos]*loadedChunk)}}
 }}
 
-// chunkStamps records a chunk range as off-lock work found it: orig holds each
 type chunkStamps struct {
 	minCx, minCz, maxCx, maxCz int32
 	orig                       []*loadedChunk
@@ -26,7 +23,7 @@ type chunkStamps struct {
 	lightGen                   []uint64
 }
 
-// stamp records the range's chunks, reusing s's slices. The caller holds w.mu,
+// The caller holds w.mu.
 func (s *chunkStamps) stamp(w *World, minCx, minCz, maxCx, maxCz int32) {
 	s.minCx, s.minCz, s.maxCx, s.maxCz = minCx, minCz, maxCx, maxCz
 	s.orig, s.writes, s.lightGen = s.orig[:0], s.writes[:0], s.lightGen[:0]
@@ -44,7 +41,7 @@ func (s *chunkStamps) stamp(w *World, minCx, minCz, maxCx, maxCz int32) {
 	}
 }
 
-// holds w.mu, read or write.
+// The caller holds w.mu, read or write.
 func (w *World) newLightShadow(minX, minZ, maxX, maxZ int32) *lightShadow {
 	s := lightShadows.Get().(*lightShadow)
 	s.stamp(w, floorDiv(minX, sectionSize), floorDiv(minZ, sectionSize),
@@ -110,7 +107,7 @@ func (s *lightShadow) release(installed bool) {
 	lightShadows.Put(s)
 }
 
-// block or light written since. The caller holds w.mu.
+// The caller holds w.mu.
 func (s *chunkStamps) current(w *World) bool {
 	i := 0
 	for cx := s.minCx; cx <= s.maxCx; cx++ {
@@ -128,7 +125,7 @@ func (s *chunkStamps) current(w *World) bool {
 	return true
 }
 
-// The caller holds w.mu for writing and has checked current, or has held it
+// The caller holds w.mu for writing and has checked current.
 func (s *lightShadow) install() []LightChange {
 	var changes []LightChange
 	for _, loaded := range s.orig {
@@ -179,7 +176,6 @@ func changedLightSections(was, now *[lightSections]*[lightArrayLen]byte) uint32 
 	return mask
 }
 
-// lightJoin is a new chunk's border crossing computed under the read lock
 type lightJoin struct {
 	chunkStamps
 	touched []*Chunk
@@ -188,7 +184,7 @@ type lightJoin struct {
 	lights  []LightChange
 }
 
-// write going to copies, leaving the world unchanged. The caller holds w.mu,
+// The caller holds w.mu.
 func (w *World) newLightJoin(pos ChunkPos, c *Chunk) *lightJoin {
 	j := &lightJoin{}
 	j.stamp(w, pos.X-1, pos.Z-1, pos.X+1, pos.Z+1)

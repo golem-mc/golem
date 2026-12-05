@@ -134,7 +134,6 @@ type spawnCollision [128]atomic.Uint64
 
 var spawnAll, spawnNone spawnCollision
 
-// initialSpawnBlocked classifies storage and fills cell i under the world read lock.
 func (s *SpawnChunk) initialSpawnBlocked(sec *section, i int) uint64 {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -194,7 +193,6 @@ func (s *SpawnChunk) initialSpawnBlocked(sec *section, i int) uint64 {
 	return bits
 }
 
-// cell both sides hold agrees, since storage cannot change under the read lock.
 func mergeSpawnCells(word *atomic.Uint64, cells uint64) {
 	for {
 		old := word.Load()

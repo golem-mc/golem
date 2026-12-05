@@ -46,7 +46,6 @@ func (w *World) ChunkEntitiesStampCurrent(pos ChunkPos, stamp uint64) bool {
 	return e.latest[pos] == stamp
 }
 
-// another, so a caller holding a lock the tick takes waits for at most that one
 func (w *World) SaveChunkEntitiesStamped(pos ChunkPos, stamp uint64, entities []nbt.Tag) error {
 	e := &w.entityWrites
 	e.mu.Lock()

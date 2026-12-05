@@ -99,7 +99,7 @@ type RandomSequences struct {
 	includeWorldSeed  bool
 	includeSequenceID bool
 	sequences         map[string]*SequenceRandom
-	// dirty is set by a draw and, unlike vanilla, by a create or reset too, so
+	// Unlike vanilla, a create or reset sets dirty too, so an undrawn sequence is saved.
 	dirty bool
 }
 
