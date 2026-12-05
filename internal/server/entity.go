@@ -280,16 +280,7 @@ func shoulderParrotVariant(shoulder nbt.CompoundTag) (int32, bool) {
 	return max(0, min(v, 4)), true
 }
 
-func scoreMetadata(p *player.Player) []byte {
-	var b protocol.Buffer
-	b.PutVarInt(p.EntityID)
-	b.PutMetadata(protocol.MetadataIndexScore, protocol.MetadataVarInt)
-	b.PutVarInt(p.Vitals().Score)
-	b.EndMetadata()
-	return b.Bytes()
-}
-
-func burningMetadata(p *player.Player, flagsChanged, fire bool, airChanged bool, air int, frozenChanged bool, frozen int, arrowsChanged bool, arrows int, stingersChanged bool, stingers int) []byte {
+func burningMetadata(p *player.Player, flagsChanged, fire bool, airChanged bool, air int, frozenChanged bool, frozen int, arrowsChanged bool, arrows int, stingersChanged bool, stingers int, scoreChanged bool, score int32) []byte {
 	var b protocol.Buffer
 	b.PutVarInt(p.EntityID)
 	if flagsChanged {
@@ -311,6 +302,10 @@ func burningMetadata(p *player.Player, flagsChanged, fire bool, airChanged bool,
 	if stingersChanged {
 		b.PutMetadata(protocol.MetadataIndexStingerCount, protocol.MetadataVarInt)
 		b.PutVarInt(int32(stingers))
+	}
+	if scoreChanged {
+		b.PutMetadata(protocol.MetadataIndexScore, protocol.MetadataVarInt)
+		b.PutVarInt(score)
 	}
 	b.EndMetadata()
 	return b.Bytes()

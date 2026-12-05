@@ -293,7 +293,7 @@ func TestXpAddZeroPointsSkipsExperienceUpdate(t *testing.T) {
 	t.Parallel()
 	cfg, setup := servertest.ExperienceSetup(t, "Charter")
 
-	_, c, entityID := servertest.JoinAs(t, cfg, "Charter", setup)
+	srv, c, entityID := servertest.JoinAs(t, cfg, "Charter", setup)
 	c.Settle()
 
 	c.ChatCommand("xp add @s 0 points")
@@ -323,6 +323,25 @@ func TestXpAddZeroPointsSkipsExperienceUpdate(t *testing.T) {
 	zero := int64(0)
 	servertest.CheckCommandFeedback(t, feedback, "commands.experience.add.points.success.single",
 		protocol.Text{Number: &zero}, servertest.PlayerDisplayComponent("Charter"))
+
+	c.ChatCommand("xp add @s 5 points")
+	var scores []int32
+	c.ReadTicks(srv, 3, func(id int32, data []byte) bool {
+		r := protocol.NewReader(data)
+		if id != protocol.IDPlayEntityMetadata || r.ReadVarInt() != entityID {
+			return false
+		}
+		fields, _ := servertest.ReadMetadata(r)
+		for _, e := range fields {
+			if e.Index == protocol.MetadataIndexScore {
+				scores = append(scores, e.VarintVal)
+			}
+		}
+		return false
+	})
+	if len(scores) != 1 || scores[0] != 5 {
+		t.Errorf("xp add @s 5 points sent score updates %v, want exactly one to 5", scores)
+	}
 
 	c.Disconnect()
 }
