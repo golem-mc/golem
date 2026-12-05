@@ -585,10 +585,6 @@ func (s *Server) teleportEndCrystal(ent *endCrystalEntity, to player.Position, b
 	})
 }
 
-func (s *Server) gatewayMoveEndCrystal(ent *endCrystalEntity, to player.Position) {
-	endCrystalTracker.teleport(s, ent, func() { ent.crystal.SetPos(to.X, to.Y, to.Z) })
-}
-
 func endCrystalView(s *Server, ent *endCrystalEntity) snapView {
 	c := ent.crystal
 	return snapView{dead: c.Dead, id: c.ID, w: ent.w, mu: &s.endCrystalsMu, tags: &ent.tags, uuid: ent.uuid, typ: endCrystalEntityID, plain: "End Crystal",

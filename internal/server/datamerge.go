@@ -16,7 +16,7 @@ type dataMerger interface {
 	mergeData(e *entitySnapshot, data nbt.Compound)
 }
 
-// apply runs under the kind's lock and returns the metadata payload to tell the watchers, if any.
+// apply runs under the kind's lock.
 func mergeData[B any, S any](s *Server, k *trackedKind[B, S], ref B, apply func() []byte) []uuid.UUID {
 	mu := k.lock(s)
 	mu.Lock()
