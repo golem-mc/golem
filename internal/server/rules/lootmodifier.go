@@ -114,6 +114,10 @@ func (r *lootRoller) apply(fn registry.LootFunction, s protocol.ItemStack, patch
 			}
 			s.SetSuspiciousStewEffects(append(s.SuspiciousStewEffectsOf(), protocol.StewEffect{Effect: id, Duration: duration}))
 		}
+	case registry.LootSetInstrument:
+		if id, ok := r.pickInstrument(k); ok {
+			s.SetInstrument(id)
+		}
 	case registry.LootSetCount:
 		base := int32(0)
 		if k.Add {
