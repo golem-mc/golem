@@ -819,6 +819,8 @@ func (e *entitySnapshot) Rotate(yaw, pitch float32) {
 		cloudTracker.rotate(e.srv, ref, func() { ref.look.yaw, ref.look.pitch = yaw, pitch })
 	case *endCrystalEntity:
 		endCrystalTracker.rotate(e.srv, ref, func() { ref.look.yaw, ref.look.pitch = yaw, pitch })
+	case *fireworkEntity:
+		fireworkTracker.rotate(e.srv, ref, func() { ref.rocket.Yaw, ref.rocket.Pitch = yaw, pitch })
 	case *eyeEntity:
 		eyeTracker.rotate(e.srv, ref, func() { ref.yaw, ref.pitch = yaw, pitch })
 	case *mannequinEntity:
