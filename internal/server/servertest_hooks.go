@@ -2238,6 +2238,14 @@ func (s *Server) BoatSaveTag(id int32) (nbt.Compound, bool) {
 	return nil, false
 }
 
+func (s *Server) LoadedBoatTag(tag nbt.Compound) (nbt.Compound, bool) {
+	it := boatOfTag(s, s.world, tag)
+	if it == nil {
+		return nil, false
+	}
+	return boatTag(it).Entries(), true
+}
+
 func (s *Server) StowBoatCargo(id int32, slot int, stack protocol.ItemStack) {
 	s.boatsMu.Lock()
 	defer s.boatsMu.Unlock()

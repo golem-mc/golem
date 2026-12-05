@@ -112,6 +112,7 @@ func NewBoat(id int32, x, y, z float64, yaw float32) *Boat {
 }
 
 func BoatKind(name string) string {
+	name = registry.Qualify(name)
 	if _, ok := registry.EntityTypeID(name); !ok {
 		return ""
 	}
