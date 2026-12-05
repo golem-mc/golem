@@ -313,28 +313,6 @@ func stackWithData(t *testing.T, item string) protocol.ItemStack {
 	return stack
 }
 
-// TestPackInventoryChangedTestsCustomData: a criterion whose item predicate
-// asks for custom_data is obtained by the marked stick and not a plain one.
-// vanilla: InventoryChangeTrigger.TriggerInstance.matches, ItemPredicate.test
-func TestPackInventoryChangedTestsCustomData(t *testing.T) {
-	cfg, data := packConfig(t)
-	writePackFile(t, filepath.Join(data, "pk", "advancement", "marked.json"),
-		`{"criteria":{"got":{"trigger":"minecraft:inventory_changed","conditions":{"items":[`+
-			`{"items":"minecraft:stick","predicates":{"minecraft:custom_data":"{a:1b}"}}]}}}}`)
-	srv, c := joinOp(t, cfg, "Packer")
-
-	give(srv, t, "Packer", "stick")
-	c.Settle()
-	if srv.AdvancementObtained("Packer", "pk:marked", "got") {
-		t.Fatal("a plain stick obtained the custom_data advancement")
-	}
-	srv.GiveSlot("Packer", player.HotbarSlot, stackWithData(t, "stick"))
-	c.Settle()
-	servertest.UntilTicks(t, srv, 40, "the marked stick obtains it", func() bool {
-		return srv.AdvancementObtained("Packer", "pk:marked", "got")
-	})
-}
-
 // TestPackConsumeItemTestsCustomData: eating a bread with custom_data obtains
 // the criterion, eating a plain one does not.
 // vanilla: ConsumeItemTrigger.TriggerInstance.matches
@@ -404,57 +382,44 @@ func packCriterion(t *testing.T, dir, name, trigger, conditions string) {
 		`{"criteria":{"c":{"trigger":"minecraft:`+trigger+`","conditions":`+conditions+`}}}`)
 }
 
-// TestPackInteractionTestsItsEntityConditions: a player_interacted_with_entity
-// criterion with an entity nbt predicate fires for the tagged villager only.
-// vanilla: PlayerInteractTrigger.TriggerInstance.matches, Villager.mobInteract
-func TestPackInteractionTestsItsEntityConditions(t *testing.T) {
-	cfg, data := packConfig(t)
-	packCriterion(t, filepath.Join(data, "pk", "advancement"), "shop", "player_interacted_with_entity",
-		`{"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{`+
-			`"minecraft:entity_type":"minecraft:villager","minecraft:nbt":"{Tags:[\"shop\"]}"}}]}`)
-	srv, c := joinOp(t, cfg, "Packer")
-	c.MoveToGround(0.5, 64, 0.5, true)
-	c.Settle()
-	plain := srv.SpawnMob("minecraft:villager", 1.5, 64, 0.5)
-	tagged := srv.SpawnMob("minecraft:villager", -1.5, 64, 0.5)
-	c.Settle()
+func TestPackInteractionTestsItsConditions(t *testing.T) {
+	runPackRows(t, []packRow{
+		{"entity conditions", []packCriterionFile{
+			{"shop", "player_interacted_with_entity", `{"entity":[` + entityCond(`{"minecraft:entity_type":"minecraft:villager","minecraft:nbt":"{Tags:[\"shop\"]}"}`) + `]}`},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			plain := srv.SpawnMob("minecraft:villager", 1.5, 64, 0.5)
+			tagged := srv.SpawnMob("minecraft:villager", -1.5, 64, 0.5)
+			c.Settle()
 
-	c.UseOn(plain)
-	c.Settle()
-	if srv.AdvancementObtained("Packer", "pk:shop", "c") {
-		t.Fatal("an untagged villager fired the criterion")
-	}
-	c.ChatCommand("tag @e[type=minecraft:villager,x=-1.5,y=64,z=0.5,distance=..0.5] add shop")
-	c.Settle()
-	c.UseOn(tagged)
-	servertest.UntilTicks(t, srv, 20, "the tagged villager's criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:shop", "c") })
-}
+			c.UseOn(plain)
+			c.Settle()
+			if obtained(srv, "shop") {
+				t.Fatal("an untagged villager fired the criterion")
+			}
+			c.ChatCommand("tag @e[type=minecraft:villager,x=-1.5,y=64,z=0.5,distance=..0.5] add shop")
+			c.Settle()
+			c.UseOn(tagged)
+			servertest.UntilTicks(t, srv, 20, "the tagged villager's criterion", func() bool { return obtained(srv, "shop") })
+		}},
+		{"item predicate", []packCriterionFile{
+			{"marked", "player_interacted_with_entity", `{"item":{"items":"minecraft:stick","predicates":{"minecraft:custom_data":"{a:1b}"}}}`},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			villager := srv.SpawnMob("minecraft:villager", 1.5, 64, 0.5)
+			c.Settle()
 
-// TestPackInteractionTestsItsItemPredicate: a player_interacted_with_entity
-// criterion whose item asks for custom_data fires when the villager is used
-// with the marked stick and not a plain one.
-// vanilla: PlayerInteractTrigger.TriggerInstance.matches, ItemPredicate.test
-func TestPackInteractionTestsItsItemPredicate(t *testing.T) {
-	cfg, data := packConfig(t)
-	packCriterion(t, filepath.Join(data, "pk", "advancement"), "marked", "player_interacted_with_entity",
-		`{"item":{"items":"minecraft:stick","predicates":{"minecraft:custom_data":"{a:1b}"}}}`)
-	srv, c := joinOp(t, cfg, "Packer")
-	c.MoveToGround(0.5, 64, 0.5, true)
-	c.Settle()
-	villager := srv.SpawnMob("minecraft:villager", 1.5, 64, 0.5)
-	c.Settle()
-
-	srv.GiveSlot("Packer", player.HotbarSlot, servertest.ItemStack(t, "minecraft:stick", 1))
-	c.Settle()
-	c.UseOn(villager)
-	c.Settle()
-	if srv.AdvancementObtained("Packer", "pk:marked", "c") {
-		t.Fatal("a plain stick fired the custom_data criterion")
-	}
-	srv.GiveSlot("Packer", player.HotbarSlot, stackWithData(t, "stick"))
-	c.Settle()
-	c.UseOn(villager)
-	servertest.UntilTicks(t, srv, 20, "the marked stick's criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:marked", "c") })
+			srv.GiveSlot("Packer", player.HotbarSlot, servertest.ItemStack(t, "minecraft:stick", 1))
+			c.Settle()
+			c.UseOn(villager)
+			c.Settle()
+			if obtained(srv, "marked") {
+				t.Fatal("a plain stick fired the custom_data criterion")
+			}
+			srv.GiveSlot("Packer", player.HotbarSlot, stackWithData(t, "stick"))
+			c.Settle()
+			c.UseOn(villager)
+			servertest.UntilTicks(t, srv, 20, "the marked stick's criterion", func() bool { return obtained(srv, "marked") })
+		}},
+	})
 }
 
 // TestPackBreedingTestsItsChildCondition: a bred_animals criterion whose
@@ -485,22 +450,46 @@ func TestPackBreedingTestsItsChildCondition(t *testing.T) {
 	}
 }
 
-// TestPackEffectsChangedTestsAmplifier: an effects_changed criterion with an
-// amplifier range is obtained for Speed II and not Speed I.
-// vanilla: MobEffectsPredicate.MobEffectInstancePredicate.matches
-func TestPackEffectsChangedTestsAmplifier(t *testing.T) {
-	cfg, data := packConfig(t)
-	packCriterion(t, filepath.Join(data, "pk", "advancement"), "fast", "effects_changed",
-		`{"effects":{"minecraft:speed":{"amplifier":{"min":1}}}}`)
-	srv, c := joinOp(t, cfg, "Packer")
-	c.ChatCommand("effect give Packer minecraft:speed 100 0")
-	c.Settle()
-	servertest.RunTicks(t, srv, 5)
-	if srv.AdvancementObtained("Packer", "pk:fast", "c") {
-		t.Fatal("Speed I obtained a criterion that wants amplifier 1 or more")
-	}
-	c.ChatCommand("effect give Packer minecraft:speed 100 1")
-	servertest.UntilTicks(t, srv, 20, "Speed II", func() bool { return srv.AdvancementObtained("Packer", "pk:fast", "c") })
+func TestPackCriterionTestsItsCondition(t *testing.T) {
+	runPackRows(t, []packRow{
+		{"effects amplifier", []packCriterionFile{
+			{"fast", "effects_changed", `{"effects":{"minecraft:speed":{"amplifier":{"min":1}}}}`},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.ChatCommand("effect give Packer minecraft:speed 100 0")
+			c.Settle()
+			servertest.RunTicks(t, srv, 5)
+			if obtained(srv, "fast") {
+				t.Fatal("Speed I obtained a criterion that wants amplifier 1 or more")
+			}
+			c.ChatCommand("effect give Packer minecraft:speed 100 1")
+			servertest.UntilTicks(t, srv, 20, "Speed II", func() bool { return obtained(srv, "fast") })
+		}},
+		{"inventory custom data", []packCriterionFile{
+			{"marked", "inventory_changed", `{"items":[{"items":"minecraft:stick","predicates":{"minecraft:custom_data":"{a:1b}"}}]}`},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			give(srv, t, "Packer", "stick")
+			c.Settle()
+			if obtained(srv, "marked") {
+				t.Fatal("a plain stick obtained the custom_data advancement")
+			}
+			srv.GiveSlot("Packer", player.HotbarSlot, stackWithData(t, "stick"))
+			c.Settle()
+			servertest.UntilTicks(t, srv, 40, "the marked stick obtains it", func() bool { return obtained(srv, "marked") })
+		}},
+		{"killed entity tags", []packCriterionFile{
+			{"boss", "player_killed_entity", `{"entity":[` + entityCond(`{"minecraft:entity_tags":{"all_of":["boss"]}}`) + `]}`},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			give(srv, t, "Packer", "netherite_sword")
+			c.Settle()
+			meleeHit(t, srv, c, "Packer", "minecraft:chicken", false)
+			servertest.RunTicks(t, srv, 40)
+			if obtained(srv, "boss") {
+				t.Fatal("an untagged chicken's kill fired the entity_tags criterion")
+			}
+			meleeHit(t, srv, c, "Packer", "minecraft:chicken", true)
+			servertest.UntilTicks(t, srv, 40, "the tagged chicken's kill", func() bool { return obtained(srv, "boss") })
+		}},
+	})
 }
 
 // meleeHit stands the player by a fresh mob, tagged "boss" or not, and lands
@@ -539,27 +528,6 @@ func TestPackHurtEntityFiresOnAMeleeHitAndTestsDealtDamage(t *testing.T) {
 	c.Settle()
 	meleeHit(t, srv, c, "Packer", "minecraft:zombie", false)
 	servertest.UntilTicks(t, srv, 20, "the dealt.min 5 criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:five", "c") })
-}
-
-// TestPackKilledEntityTestsEntityTags: a player_killed_entity criterion whose
-// victim must carry a /tag tag fires for the tagged chicken only.
-// vanilla: KilledTrigger.TriggerInstance.matches, EntityTypePredicate, EntityPredicate
-func TestPackKilledEntityTestsEntityTags(t *testing.T) {
-	cfg, data := packConfig(t)
-	packCriterion(t, filepath.Join(data, "pk", "advancement"), "boss", "player_killed_entity",
-		`{"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_tags":{"all_of":["boss"]}}}]}`)
-	srv, c := joinOp(t, cfg, "Packer")
-	c.MoveToGround(0.5, 64, 0.5, true)
-	c.Settle()
-	give(srv, t, "Packer", "netherite_sword")
-	c.Settle()
-	meleeHit(t, srv, c, "Packer", "minecraft:chicken", false)
-	servertest.RunTicks(t, srv, 40)
-	if srv.AdvancementObtained("Packer", "pk:boss", "c") {
-		t.Fatal("an untagged chicken's kill fired the entity_tags criterion")
-	}
-	meleeHit(t, srv, c, "Packer", "minecraft:chicken", true)
-	servertest.UntilTicks(t, srv, 40, "the tagged chicken's kill", func() bool { return srv.AdvancementObtained("Packer", "pk:boss", "c") })
 }
 
 // TestPackEntityKilledPlayerTestsEntityType: an entity_killed_player
@@ -688,25 +656,91 @@ func TestPackOwnerlessProjectileIsItsOwnDamageSource(t *testing.T) {
 	}
 }
 
-// TestPackKilledEntityTestsKillingBlow: a player_killed_entity criterion on
-// the killing blow's source entity fires for the player's melee kill when it
-// asks for a player, not when it asks for a zombie.
-// vanilla: KilledTrigger.TriggerInstance.matches, DamageSourcePredicate.matches
-func TestPackKilledEntityTestsKillingBlow(t *testing.T) {
-	cfg, data := packConfig(t)
-	dir := filepath.Join(data, "pk", "advancement")
-	packCriterion(t, dir, "player", "player_killed_entity", `{"killing_blow":{"source_entity":{"minecraft:entity_type":"minecraft:player"}}}`)
-	packCriterion(t, dir, "zombie", "player_killed_entity", `{"killing_blow":{"source_entity":{"minecraft:entity_type":"minecraft:zombie"}}}`)
-	srv, c := joinOp(t, cfg, "Packer")
-	c.MoveToGround(0.5, 64, 0.5, true)
-	c.Settle()
-	give(srv, t, "Packer", "netherite_sword")
-	c.Settle()
-	meleeHit(t, srv, c, "Packer", "minecraft:chicken", false)
-	servertest.UntilTicks(t, srv, 40, "the melee kill", func() bool { return srv.AdvancementObtained("Packer", "pk:player", "c") })
-	if srv.AdvancementObtained("Packer", "pk:zombie", "c") {
-		t.Error("a player's kill fired the zombie killing_blow criterion")
+type packCriterionFile struct{ name, trigger, conditions string }
+
+type packRow struct {
+	name     string
+	criteria []packCriterionFile
+	run      func(t *testing.T, srv *server.Server, c *servertest.Client)
+}
+
+func runPackRows(t *testing.T, rows []packRow) {
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			cfg, data := packConfig(t)
+			for _, f := range row.criteria {
+				packCriterion(t, filepath.Join(data, "pk", "advancement"), f.name, f.trigger, f.conditions)
+			}
+			srv, c := joinOp(t, cfg, "Packer")
+			c.MoveToGround(0.5, 64, 0.5, true)
+			c.Settle()
+			row.run(t, srv, c)
+		})
 	}
+}
+
+func obtained(srv *server.Server, name string) bool {
+	return srv.AdvancementObtained("Packer", "pk:"+name, "c")
+}
+
+func TestPackCriterionFiresForItsHurtOrKilledEntity(t *testing.T) {
+	zombie := `{"entity":[` + entityCond(`{"minecraft:entity_type":"minecraft:zombie"}`) + `]}`
+	mannequin := `{"entity":[` + entityCond(`{"minecraft:entity_type":"minecraft:mannequin"}`) + `]}`
+	runPackRows(t, []packRow{
+		{"killing blow", []packCriterionFile{
+			{"player", "player_killed_entity", `{"killing_blow":{"source_entity":{"minecraft:entity_type":"minecraft:player"}}}`},
+			{"zombie", "player_killed_entity", `{"killing_blow":{"source_entity":{"minecraft:entity_type":"minecraft:zombie"}}}`},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			give(srv, t, "Packer", "netherite_sword")
+			c.Settle()
+			meleeHit(t, srv, c, "Packer", "minecraft:chicken", false)
+			servertest.UntilTicks(t, srv, 40, "the melee kill", func() bool { return obtained(srv, "player") })
+			if obtained(srv, "zombie") {
+				t.Error("a player's kill fired the zombie killing_blow criterion")
+			}
+		}},
+		{"melee hit of a mannequin", []packCriterionFile{
+			{"any", "player_hurt_entity", `{}`},
+			{"zombie", "player_hurt_entity", zombie},
+			{"mannequin", "player_hurt_entity", mannequin},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			id := srv.SpawnMannequinForTest(0.5, 64, 2.0)
+			c.Settle()
+			servertest.AwaitFullSwing(t, srv, "Packer")
+			c.AttackLanded(srv, "Packer", id)
+			servertest.UntilTicks(t, srv, 20, "the unconditioned criterion", func() bool { return obtained(srv, "any") })
+			servertest.UntilTicks(t, srv, 20, "the mannequin criterion", func() bool { return obtained(srv, "mannequin") })
+			if obtained(srv, "zombie") {
+				t.Fatal("a mannequin's hit fired the zombie criterion")
+			}
+		}},
+		{"arrow hit of a mannequin", []packCriterionFile{
+			{"zombie", "player_hurt_entity", zombie},
+			{"mannequin", "player_hurt_entity", mannequin},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.ChatCommand("summon mannequin 3.5 64 3.5 {immovable:1b}")
+			c.Settle()
+			owner := servertest.UuidWords(protocol.OfflineUUID("Packer"))
+			c.ChatCommand(fmt.Sprintf("summon arrow 3.5 65 2 {Motion:[0d,0d,1.5d],NoGravity:1b,Owner:[I;%d,%d,%d,%d]}", owner[0], owner[1], owner[2], owner[3]))
+			servertest.UntilTicks(t, srv, 20, "the mannequin criterion", func() bool { return obtained(srv, "mannequin") })
+			if obtained(srv, "zombie") {
+				t.Fatal("a mannequin's arrow hit fired the zombie criterion")
+			}
+		}},
+		{"interaction hit", []packCriterionFile{
+			{"interaction", "player_hurt_entity", `{"entity":[` + entityCond(`{"minecraft:entity_type":"minecraft:interaction"}`) + `]}`},
+			{"two", "player_hurt_entity", `{"damage":{"dealt":{"min":2}}}`},
+		}, func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.ChatCommand("summon interaction 0.5 64 2 {width:1f,height:1f}")
+			c.Settle()
+			id := srv.FixtureIDForTest(entity.FixtureInteraction)
+			c.Attack(id)
+			servertest.UntilTicks(t, srv, 20, "the interaction criterion", func() bool { return obtained(srv, "interaction") })
+			if obtained(srv, "two") {
+				t.Fatal("an interaction's 1-damage blow fired the dealt.min 2 criterion")
+			}
+		}},
+	})
 }
 
 // entityCond is an entity_properties condition on this with the predicate.
@@ -879,53 +913,6 @@ func TestPackHurtEntityFiresOnAPlayerLitTNTBlast(t *testing.T) {
 	}
 }
 
-// TestPackHurtEntityFiresOnAMeleeHitOfAMannequin: a player_hurt_entity
-// criterion fires for a punched mannequin, and one that wants a zombie does not.
-// vanilla: LivingEntity.hurtServer
-func TestPackHurtEntityFiresOnAMeleeHitOfAMannequin(t *testing.T) {
-	cfg, data := packConfig(t)
-	dir := filepath.Join(data, "pk", "advancement")
-	packCriterion(t, dir, "any", "player_hurt_entity", `{}`)
-	packCriterion(t, dir, "zombie", "player_hurt_entity",
-		`{"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:zombie"}}]}`)
-	packCriterion(t, dir, "mannequin", "player_hurt_entity",
-		`{"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:mannequin"}}]}`)
-	srv, c := joinOp(t, cfg, "Packer")
-	c.MoveToGround(0.5, 64, 0.5, true)
-	c.Settle()
-	id := srv.SpawnMannequinForTest(0.5, 64, 2.0)
-	c.Settle()
-	servertest.AwaitFullSwing(t, srv, "Packer")
-	c.AttackLanded(srv, "Packer", id)
-	servertest.UntilTicks(t, srv, 20, "the unconditioned criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:any", "c") })
-	servertest.UntilTicks(t, srv, 20, "the mannequin criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:mannequin", "c") })
-	if srv.AdvancementObtained("Packer", "pk:zombie", "c") {
-		t.Fatal("a mannequin's hit fired the zombie criterion")
-	}
-}
-
-// TestPackHurtEntityFiresOnAnArrowHitOfAMannequin: a player's arrow that hits a
-// mannequin fires player_hurt_entity with the mannequin as the victim.
-// vanilla: AbstractArrow.onHitEntity, LivingEntity.hurtServer
-func TestPackHurtEntityFiresOnAnArrowHitOfAMannequin(t *testing.T) {
-	cfg, data := packConfig(t)
-	dir := filepath.Join(data, "pk", "advancement")
-	packCriterion(t, dir, "zombie", "player_hurt_entity",
-		`{"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:zombie"}}]}`)
-	packCriterion(t, dir, "mannequin", "player_hurt_entity",
-		`{"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:mannequin"}}]}`)
-	srv, c := joinOp(t, cfg, "Packer")
-	c.MoveToGround(0.5, 64, 0.5, true)
-	c.ChatCommand("summon mannequin 3.5 64 3.5 {immovable:1b}")
-	c.Settle()
-	owner := servertest.UuidWords(protocol.OfflineUUID("Packer"))
-	c.ChatCommand(fmt.Sprintf("summon arrow 3.5 65 2 {Motion:[0d,0d,1.5d],NoGravity:1b,Owner:[I;%d,%d,%d,%d]}", owner[0], owner[1], owner[2], owner[3]))
-	servertest.UntilTicks(t, srv, 20, "the mannequin criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:mannequin", "c") })
-	if srv.AdvancementObtained("Packer", "pk:zombie", "c") {
-		t.Fatal("a mannequin's arrow hit fired the zombie criterion")
-	}
-}
-
 // TestPackHurtEntityFiresOnASweepsSecondaryTarget: a sword's sweep that hurts a
 // pig beside the cow it struck fires player_hurt_entity for the pig too.
 // vanilla: Player.doSweepAttack, LivingEntity.hurtServer
@@ -975,27 +962,6 @@ func TestPackHurtEntityFiresOnASpearJab(t *testing.T) {
 	servertest.UntilTicks(t, srv, 20, "the zombie criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:zombie", "c") })
 	if srv.AdvancementObtained("Packer", "pk:pig", "c") {
 		t.Fatal("a jab of a zombie fired the pig criterion")
-	}
-}
-
-// TestPackHurtEntityFiresOnAnInteractionHit: a player's hit on an interaction
-// entity fires player_hurt_entity with a generic blow of 1.
-// vanilla: Interaction.skipAttackInteraction
-func TestPackHurtEntityFiresOnAnInteractionHit(t *testing.T) {
-	cfg, data := packConfig(t)
-	dir := filepath.Join(data, "pk", "advancement")
-	packCriterion(t, dir, "interaction", "player_hurt_entity",
-		`{"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:interaction"}}]}`)
-	packCriterion(t, dir, "two", "player_hurt_entity", `{"damage":{"dealt":{"min":2}}}`)
-	srv, c := joinOp(t, cfg, "Packer")
-	c.MoveToGround(0.5, 64, 0.5, true)
-	c.ChatCommand("summon interaction 0.5 64 2 {width:1f,height:1f}")
-	c.Settle()
-	id := srv.FixtureIDForTest(entity.FixtureInteraction)
-	c.Attack(id)
-	servertest.UntilTicks(t, srv, 20, "the interaction criterion", func() bool { return srv.AdvancementObtained("Packer", "pk:interaction", "c") })
-	if srv.AdvancementObtained("Packer", "pk:two", "c") {
-		t.Fatal("an interaction's 1-damage blow fired the dealt.min 2 criterion")
 	}
 }
 

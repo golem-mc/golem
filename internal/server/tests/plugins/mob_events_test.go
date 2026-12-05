@@ -8,6 +8,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/plugin"
@@ -83,28 +84,68 @@ func TestPluginEntityPotionEffectEvent(t *testing.T) {
 	}
 }
 
-// vanilla: SummonCommand, ServerLevel.addFreshEntity
-func TestPluginEntitySpawnEvent(t *testing.T) {
+func TestPluginEntitySpawnAndTransformEventsCancelThenAllow(t *testing.T) {
 	t.Parallel()
-	cancel, asked := true, 0
-	var reason plugin.SpawnReason
-	srv, _ := tickScene(t, func(s plugin.Server) {
-		plugin.Listen(s, func(e *plugin.EntitySpawnEvent) {
-			asked++
-			reason = e.Reason
-			_ = e.Entity.Type() // reads the new body: no lock may be held
-			e.SetCancelled(cancel)
-		})
+	cancelThenAllow(t, []cancelRow{
+		{"spawn", func(t *testing.T, cancel *bool, asked *int) cancelScene {
+			var reason plugin.SpawnReason
+			return cancelScene{
+				listen: func(s plugin.Server) {
+					plugin.Listen(s, func(e *plugin.EntitySpawnEvent) {
+						*asked++
+						reason = e.Reason
+						_ = e.Entity.Type() // reads the new body: no lock may be held
+						e.SetCancelled(*cancel)
+					})
+				},
+				start: func(s *server.Server) func() {
+					return func() { s.SpawnMob("minecraft:cow", 3.5, 64, 3.5) }
+				},
+				refused: func(srv *server.Server) {
+					if *asked != 1 || len(srv.MobIDsOfKind("minecraft:cow")) != 0 {
+						t.Fatalf("refused: asked %d, cows %d", *asked, len(srv.MobIDsOfKind("minecraft:cow")))
+					}
+				},
+				allowed: func(srv *server.Server) {
+					if *asked != 2 || len(srv.MobIDsOfKind("minecraft:cow")) != 1 || reason != plugin.SpawnDefault {
+						t.Errorf("allowed: asked %d, cows %d, reason %v", *asked, len(srv.MobIDsOfKind("minecraft:cow")), reason)
+					}
+				},
+			}
+		}},
+		{"transform", func(t *testing.T, cancel *bool, asked *int) cancelScene {
+			var reason plugin.TransformReason
+			return cancelScene{
+				listen: func(s plugin.Server) {
+					plugin.Listen(s, func(e *plugin.EntityTransformEvent) {
+						*asked++
+						reason = e.Reason
+						_ = e.Entity.Type() // reads the pig: no lock may be held
+						e.SetCancelled(*cancel)
+					})
+				},
+				start: func(s *server.Server) func() {
+					s.SpawnMob("minecraft:pig", 8.5, 64, 8.5)
+					return func() {
+						s.StrikeLightning(8.5, 64, 8.5)
+						for range 3 {
+							s.RunTick()
+						}
+					}
+				},
+				refused: func(srv *server.Server) {
+					if *asked < 1 || reason != plugin.TransformLightning || len(srv.MobIDsOfKind("minecraft:pig")) != 1 {
+						t.Fatalf("refused: asked %d, reason %v, pigs %d", *asked, reason, len(srv.MobIDsOfKind("minecraft:pig")))
+					}
+				},
+				allowed: func(srv *server.Server) {
+					if len(srv.MobIDsOfKind("minecraft:pig")) != 0 || len(srv.MobIDsOfKind("minecraft:zombified_piglin")) != 1 {
+						t.Errorf("allowed: pigs %d, piglins %d", len(srv.MobIDsOfKind("minecraft:pig")), len(srv.MobIDsOfKind("minecraft:zombified_piglin")))
+					}
+				},
+			}
+		}},
 	})
-	srv.SpawnMob("minecraft:cow", 3.5, 64, 3.5)
-	if asked != 1 || len(srv.MobIDsOfKind("minecraft:cow")) != 0 {
-		t.Fatalf("refused: asked %d, cows %d", asked, len(srv.MobIDsOfKind("minecraft:cow")))
-	}
-	cancel = false
-	srv.SpawnMob("minecraft:cow", 3.5, 64, 3.5)
-	if asked != 2 || len(srv.MobIDsOfKind("minecraft:cow")) != 1 || reason != plugin.SpawnDefault {
-		t.Errorf("allowed: asked %d, cows %d, reason %v", asked, len(srv.MobIDsOfKind("minecraft:cow")), reason)
-	}
 }
 
 // vanilla: FarmlandBlock.fallOn

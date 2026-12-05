@@ -329,44 +329,70 @@ func TestPluginJukeboxInsertEventsStayInJukeboxWorld(t *testing.T) {
 	}
 }
 
-// TestPluginJukeboxInsertClearedByListenerSendsNoPlay clears the inserted
-// disc from the first block_change listener: the client is told to stop the
-// song and never to play it.
 // vanilla: JukeboxSongPlayer.play, stop
-func TestPluginJukeboxInsertClearedByListenerSendsNoPlay(t *testing.T) {
+func TestPluginJukeboxInsertClearedSendsNoPlay(t *testing.T) {
 	t.Parallel()
-	var cleared atomic.Bool
-	srv, host, c, run := jukeboxInsertScene(t, func(s plugin.Server) {
-		plugin.Listen(s, func(e *plugin.GenericGameEvent) {
-			if !jukeboxBlockChange(e) || e.Entity != nil || !cleared.CompareAndSwap(false, true) {
-				return
+	for _, tc := range []struct {
+		name   string
+		listen func() (handler func(*plugin.GenericGameEvent), fired func() bool)
+	}{
+		{"by listener", func() (func(*plugin.GenericGameEvent), func() bool) {
+			var cleared atomic.Bool
+			return func(e *plugin.GenericGameEvent) {
+				if !jukeboxBlockChange(e) || e.Entity != nil || !cleared.CompareAndSwap(false, true) {
+					return
+				}
+				b, _ := e.World.BlockEntity(plugin.BlockPos{X: 2, Y: 64, Z: 0})
+				b.(plugin.Jukebox).SetRecord(plugin.ItemStack{})
+			}, cleared.Load
+		}},
+		{"nested replacement", func() (func(*plugin.GenericGameEvent), func() bool) {
+			var calls atomic.Int32
+			return func(e *plugin.GenericGameEvent) {
+				if !jukeboxBlockChange(e) || e.Entity != nil {
+					return
+				}
+				n := calls.Add(1)
+				if n > 2 {
+					return
+				}
+				b, _ := e.World.BlockEntity(plugin.BlockPos{X: 2, Y: 64, Z: 0})
+				if n == 1 {
+					b.(plugin.Jukebox).SetRecord(plugin.NewStack(registry.ItemMusicDisc13, 1))
+				} else {
+					b.(plugin.Jukebox).SetRecord(plugin.ItemStack{})
+				}
+			}, nil
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			handler, fired := tc.listen()
+			srv, host, c, run := jukeboxInsertScene(t, func(s plugin.Server) { plugin.Listen(s, handler) })
+			ids, payloads := useJukeboxFrozen(t, srv, c)
+			if fired != nil && !fired() {
+				t.Fatal("the listener did not clear the record")
 			}
-			b, _ := e.World.BlockEntity(plugin.BlockPos{X: 2, Y: 64, Z: 0})
-			b.(plugin.Jukebox).SetRecord(plugin.ItemStack{})
+			var events []int32
+			for i, id := range ids {
+				if id != protocol.IDPlayWorldEvent {
+					continue
+				}
+				if event := protocol.NewReader(payloads[i]).ReadI32(); event == protocol.WorldEventJukeboxPlay || event == protocol.WorldEventJukeboxStop {
+					events = append(events, event)
+				}
+			}
+			if !slices.Equal(events, []int32{protocol.WorldEventJukeboxStop}) {
+				t.Errorf("jukebox level events %v, want only stop (%d)", events, protocol.WorldEventJukeboxStop)
+			}
+			run(func() {
+				b, _ := host.Overworld().BlockEntity(plugin.BlockPos{X: 2, Y: 64, Z: 0})
+				if j := b.(plugin.Jukebox); !j.Record().Empty() || j.Playing() {
+					t.Error("the cleared jukebox holds a record or plays")
+				}
+			})
 		})
-	})
-	ids, payloads := useJukeboxFrozen(t, srv, c)
-	if !cleared.Load() {
-		t.Fatal("the listener did not clear the record")
 	}
-	var events []int32
-	for i, id := range ids {
-		if id != protocol.IDPlayWorldEvent {
-			continue
-		}
-		if event := protocol.NewReader(payloads[i]).ReadI32(); event == protocol.WorldEventJukeboxPlay || event == protocol.WorldEventJukeboxStop {
-			events = append(events, event)
-		}
-	}
-	if !slices.Equal(events, []int32{protocol.WorldEventJukeboxStop}) {
-		t.Errorf("jukebox level events %v, want only stop (%d)", events, protocol.WorldEventJukeboxStop)
-	}
-	run(func() {
-		b, _ := host.Overworld().BlockEntity(plugin.BlockPos{X: 2, Y: 64, Z: 0})
-		if j := b.(plugin.Jukebox); !j.Record().Empty() || j.Playing() {
-			t.Error("the cleared jukebox holds a record or plays")
-		}
-	})
 }
 
 // TestPluginJukeboxInsertReplacedBySameSongSendsOnePlay has the first
@@ -401,49 +427,4 @@ func TestPluginJukeboxInsertReplacedBySameSongSendsOnePlay(t *testing.T) {
 	if len(events) != 1 || events[0] != protocol.WorldEventJukeboxPlay {
 		t.Errorf("jukebox level events %v, want one play (%d)", events, protocol.WorldEventJukeboxPlay)
 	}
-}
-
-// TestPluginJukeboxNestedReplacementClearedSendsNoPlay has the first
-// block_change listener replace the disc and the replacement's own listener
-// clear it: the client is told to stop and never to play either disc.
-// vanilla: JukeboxSongPlayer.play, stop
-func TestPluginJukeboxNestedReplacementClearedSendsNoPlay(t *testing.T) {
-	t.Parallel()
-	var calls atomic.Int32
-	srv, host, c, run := jukeboxInsertScene(t, func(s plugin.Server) {
-		plugin.Listen(s, func(e *plugin.GenericGameEvent) {
-			if !jukeboxBlockChange(e) || e.Entity != nil {
-				return
-			}
-			n := calls.Add(1)
-			if n > 2 {
-				return
-			}
-			b, _ := e.World.BlockEntity(plugin.BlockPos{X: 2, Y: 64, Z: 0})
-			if n == 1 {
-				b.(plugin.Jukebox).SetRecord(plugin.NewStack(registry.ItemMusicDisc13, 1))
-			} else {
-				b.(plugin.Jukebox).SetRecord(plugin.ItemStack{})
-			}
-		})
-	})
-	ids, payloads := useJukeboxFrozen(t, srv, c)
-	var events []int32
-	for i, id := range ids {
-		if id != protocol.IDPlayWorldEvent {
-			continue
-		}
-		if event := protocol.NewReader(payloads[i]).ReadI32(); event == protocol.WorldEventJukeboxPlay || event == protocol.WorldEventJukeboxStop {
-			events = append(events, event)
-		}
-	}
-	if !slices.Equal(events, []int32{protocol.WorldEventJukeboxStop}) {
-		t.Errorf("jukebox level events %v, want only stop (%d)", events, protocol.WorldEventJukeboxStop)
-	}
-	run(func() {
-		b, _ := host.Overworld().BlockEntity(plugin.BlockPos{X: 2, Y: 64, Z: 0})
-		if j := b.(plugin.Jukebox); !j.Record().Empty() || j.Playing() {
-			t.Error("the cleared jukebox holds a record or plays")
-		}
-	})
 }

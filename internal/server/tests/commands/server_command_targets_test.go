@@ -264,37 +264,40 @@ func TestKillCommand(t *testing.T) {
 	c.Disconnect()
 }
 
-// TestKillTargets checks the form that names who dies: the named player is
-// killed while the runner is not, and the single-target feedback names them.
-func TestKillTargets(t *testing.T) {
+func TestKillNamesAPlayer(t *testing.T) {
 	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
+	for _, tc := range []struct{ name, command string }{
+		{"by name", "kill Bob"},
+		{"nearest player by name option", "kill @p[name=Bob]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.OnlineMode = false
 
-	// /kill is a gamemaster's command, so Alice, who runs it, is listed as
-	// an operator; Bob is only ever killed.
-	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice"))
+			_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice"))
 
-	alice := connect().Join("Alice")
+			alice := connect().Join("Alice")
+			alice.MoveToGround(12.5, 64, 8.5, true)
+			alice.Settle()
 
-	bob := connect()
-	bobID := bob.JoinAs("Bob")
-	alice.ExpectPlayerAdded("Bob")
-	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
+			bob := connect()
+			bobID := bob.JoinAs("Bob")
+			alice.ExpectPlayerAdded("Bob")
+			alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
 
-	alice.ChatCommand("kill Bob")
-	servertest.AwaitCommandFeedbackText(t, alice, "commands.kill.success.single", servertest.PlayerDisplayComponent("Bob"))
+			alice.ChatCommand(tc.command)
+			servertest.AwaitCommandFeedbackText(t, alice, "commands.kill.success.single", servertest.PlayerDisplayComponent("Bob"))
 
-	// Bob dies the whole death: the empty bar, the damage event, the
-	// respawn screen with its message.
-	killMessage := protocol.Text{
-		Translate: "death.attack.genericKill",
-		With:      []protocol.Text{servertest.PlayerDisplayComponent("Bob")},
+			killMessage := protocol.Text{
+				Translate: "death.attack.genericKill",
+				With:      []protocol.Text{servertest.PlayerDisplayComponent("Bob")},
+			}
+			servertest.ExpectDeathSequence(t, bob, bobID, killMessage)
+
+			alice.Disconnect()
+			bob.Disconnect()
+		})
 	}
-	servertest.ExpectDeathSequence(t, bob, bobID, killMessage)
-
-	alice.Disconnect()
-	bob.Disconnect()
 }
 
 // TestSpawnpointMovesTheRespawn checks that a spawn point /spawnpoint set is

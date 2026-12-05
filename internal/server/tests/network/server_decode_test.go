@@ -499,35 +499,47 @@ func TestAConfigurationPacketThatFailsToDecodeDisconnectsItsSender(t *testing.T)
 	keeper.ExpectChat("Keeper", "still here")
 }
 
-// TestAKnownPacksReplyPastTheCodecLimitDisconnectsItsSender sends a Known
-// Packs reply listing 65 packs, one past the 64 the codec reads: the count
-// fails the decode and costs its sender the connection.
-// vanilla: ServerboundSelectKnownPacks.STREAM_CODEC
-func TestAKnownPacksReplyPastTheCodecLimitDisconnectsItsSender(t *testing.T) {
-	t.Parallel()
-	_, connect := servertest.Start(t, servertest.BlockTestConfig())
-
-	sender := connect()
-	sender.Login("Sender")
-
-	// The server introduces itself before it reads anything back.
-	sender.Expect(protocol.IDConfigPluginMessage)
-	sender.Expect(protocol.IDKnownPacks)
-
-	sender.Send(protocol.IDKnownPacksIn, func(b *protocol.Buffer) {
-		b.PutVarInt(65)
-		for range 65 {
-			b.PutString("minecraft")
-			b.PutString("core")
-			b.PutString(registry.Version)
-		}
-	})
-	reason, ok := servertest.ReadUntil(t, sender, servertest.ExpectTimeout, protocol.IDConfigDisconnect)
-	if !ok {
-		t.Fatal("no configuration disconnect for a known-packs count past the codec's 64")
+func TestAnUnwantedConfigurationReplyDisconnectsItsSender(t *testing.T) {
+	tests := []struct {
+		name   string
+		id     int32
+		build  func(b *protocol.Buffer)
+		reason []byte
+		want   string
+	}{
+		{"known packs past the codec limit", protocol.IDKnownPacksIn, func(b *protocol.Buffer) {
+			b.PutVarInt(65)
+			for range 65 {
+				b.PutString("minecraft")
+				b.PutString("core")
+				b.PutString(registry.Version)
+			}
+		}, wantDecodeFailed("select_known_packs"), "no configuration disconnect for a known-packs count past the codec's 64"},
+		{"cookie response", protocol.IDConfigCookieResponse, func(b *protocol.Buffer) {
+			b.PutString("minecraft:test")
+			b.PutBool(false)
+		}, wantDisconnect("multiplayer.disconnect.unexpected_query_response"), "no configuration disconnect for an unsolicited cookie response"},
 	}
-	if !bytes.Equal(reason, wantDecodeFailed("select_known_packs")) {
-		t.Errorf("disconnect reason % X, want % X", reason, wantDecodeFailed("select_known_packs"))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, connect := servertest.Start(t, servertest.BlockTestConfig())
+
+			sender := connect()
+			sender.Login("Sender")
+
+			sender.Expect(protocol.IDConfigPluginMessage)
+			sender.Expect(protocol.IDKnownPacks)
+
+			sender.Send(tt.id, tt.build)
+			reason, ok := servertest.ReadUntil(t, sender, servertest.ExpectTimeout, protocol.IDConfigDisconnect)
+			if !ok {
+				t.Fatal(tt.want)
+			}
+			if !bytes.Equal(reason, tt.reason) {
+				t.Errorf("disconnect reason % X, want % X", reason, tt.reason)
+			}
+		})
 	}
 }
 
@@ -655,33 +667,6 @@ func TestAnOversizedCustomPayloadDisconnectsItsSender(t *testing.T) {
 // with multiplayer.disconnect.unexpected_query_response.
 // vanilla: ServerCommonPacketListenerImpl.handleCookieResponse,
 // ServerLoginPacketListenerImpl.handleCustomQueryPacket
-
-// TestAConfigurationCookieResponseDisconnectsItsSender sends a Cookie Response
-// while configuration runs: the response answers a request the server never
-// made, so its sender is disconnected.
-func TestAConfigurationCookieResponseDisconnectsItsSender(t *testing.T) {
-	t.Parallel()
-	_, connect := servertest.Start(t, servertest.BlockTestConfig())
-
-	sender := connect()
-	sender.Login("Sender")
-
-	// The server introduces itself before it reads anything back.
-	sender.Expect(protocol.IDConfigPluginMessage)
-	sender.Expect(protocol.IDKnownPacks)
-
-	sender.Send(protocol.IDConfigCookieResponse, func(b *protocol.Buffer) {
-		b.PutString("minecraft:test")
-		b.PutBool(false) // no payload
-	})
-	reason, ok := servertest.ReadUntil(t, sender, servertest.ExpectTimeout, protocol.IDConfigDisconnect)
-	if !ok {
-		t.Fatal("no configuration disconnect for an unsolicited cookie response")
-	}
-	if want := wantDisconnect("multiplayer.disconnect.unexpected_query_response"); !bytes.Equal(reason, want) {
-		t.Errorf("disconnect reason % X, want % X", reason, want)
-	}
-}
 
 // TestALoginCookieResponseWhereStartIsDueDisconnectsItsSender sends a Cookie
 // Response in place of Login Start: the server never sent a Cookie Request, so

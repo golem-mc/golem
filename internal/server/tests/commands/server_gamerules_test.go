@@ -73,22 +73,42 @@ func TestGameRuleValuesAsOperator(t *testing.T) {
 	}
 }
 
-// TestGameRuleValuesWithoutPermissionIsIgnored has a player who is not an
-// operator ask for the game rule values: vanilla refuses it, so no values
-// packet goes out.
-func TestGameRuleValuesWithoutPermissionIsIgnored(t *testing.T) {
+func TestNonOperatorPacketsAreIgnored(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
 
-	_, c := servertest.Join(t, cfg, "Visitor")
+	srv, c := servertest.Join(t, cfg, "Visitor")
 
-	c.SendClientCommand(protocol.ClientCommandRequestGameRuleValues)
-	c.SettleAndCollect(func(id int32, _ []byte) {
-		if id == protocol.IDPlayGameRuleValues {
-			t.Errorf("a non-operator's request for game rule values produced the values packet")
-		}
-	})
+	for _, tc := range []struct {
+		name  string
+		send  func()
+		reply int32
+		check func(t *testing.T)
+	}{
+		{"game rule values", func() { c.SendClientCommand(protocol.ClientCommandRequestGameRuleValues) }, protocol.IDPlayGameRuleValues, nil},
+		{"set game rule", func() { c.SendSetGameRule([2]string{"minecraft:immediate_respawn", "true"}) }, protocol.IDPlayGameEvent, func(t *testing.T) {
+			if srv.GameRule("immediate_respawn") {
+				t.Error("a non-operator's Set Game Rule changed the rule")
+			}
+		}},
+		{"tag query", func() {
+			sendBlockTagQuery(c, 1, 1, 63, 1)
+			sendEntityTagQuery(c, 2, c.PlayerEntityID)
+		}, protocol.IDPlayTagQuery, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.send()
+			c.SettleAndCollect(func(id int32, _ []byte) {
+				if id == tc.reply {
+					t.Errorf("a non-operator's %s was answered with packet %d", tc.name, id)
+				}
+			})
+			if tc.check != nil {
+				tc.check(t)
+			}
+		})
+	}
 }
 
 // TestSetGameRuleAsOperator has an operator send the Set Game Rule packet:
@@ -122,27 +142,6 @@ func TestSetGameRuleAsOperator(t *testing.T) {
 	c.Settle()
 	if got := srv.GameRuleValue("random_tick_speed"); got != 5 {
 		t.Errorf("random_tick_speed = %d, want 5", got)
-	}
-}
-
-// TestSetGameRuleWithoutPermissionIsIgnored has a player who is not an
-// operator send the Set Game Rule packet: vanilla refuses it, so the rule is
-// left alone and nothing about it goes out.
-func TestSetGameRuleWithoutPermissionIsIgnored(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Visitor")
-
-	c.SendSetGameRule([2]string{"minecraft:immediate_respawn", "true"})
-	c.SettleAndCollect(func(id int32, _ []byte) {
-		if id == protocol.IDPlayGameEvent {
-			t.Errorf("a non-operator's Set Game Rule produced the changed rule's broadcast")
-		}
-	})
-	if srv.GameRule("immediate_respawn") {
-		t.Error("a non-operator's Set Game Rule changed the rule")
 	}
 }
 

@@ -3,66 +3,136 @@ package plugins_test
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: ItemEntity.tick
-func TestPluginItemDespawnEvent(t *testing.T) {
-	t.Parallel()
-	cancel, asked := true, 0
-	srv, _ := tickScene(t, func(s plugin.Server) {
-		plugin.Listen(s, func(e *plugin.ItemDespawnEvent) {
-			asked++
-			_ = e.Item.Age() // reads the entity: no lock may be held
-			e.SetCancelled(cancel)
+type cancelScene struct {
+	listen           func(plugin.Server)
+	start            func(srv *server.Server) (phase func())
+	refused, allowed func(srv *server.Server)
+}
+
+type cancelRow struct {
+	name  string
+	build func(t *testing.T, cancel *bool, asked *int) cancelScene
+}
+
+// cancelThenAllow runs each row's phase with its event cancelled, then again with it allowed.
+func cancelThenAllow(t *testing.T, rows []cancelRow) {
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			cancel, asked := true, 0
+			sc := row.build(t, &cancel, &asked)
+			srv, _ := tickScene(t, sc.listen)
+			phase := sc.start(srv)
+			phase()
+			sc.refused(srv)
+			cancel = false
+			phase()
+			sc.allowed(srv)
 		})
-	})
-	id := srv.SpawnItemEntity(0.5, 66, 10.5, "minecraft:dirt", 3)
-	srv.SetItemAge(id, 5999)
-	for range 4 {
-		srv.RunTick()
-	}
-	if asked != 1 || srv.ItemCount() != 1 {
-		t.Fatalf("cancelled despawn: asked %d, items %d", asked, srv.ItemCount())
-	}
-	cancel = false
-	srv.SetItemAge(id, 5999)
-	for range 4 {
-		srv.RunTick()
-	}
-	if asked != 2 || srv.ItemCount() != 0 {
-		t.Errorf("allowed despawn: asked %d, items %d", asked, srv.ItemCount())
 	}
 }
 
-// vanilla: ItemEntity.tryToMerge
-func TestPluginItemMergeEvent(t *testing.T) {
+func TestPluginItemEntityEventsCancelThenAllow(t *testing.T) {
 	t.Parallel()
-	cancel, asked := true, 0
-	srv, _ := tickScene(t, func(s plugin.Server) {
-		plugin.Listen(s, func(e *plugin.ItemMergeEvent) {
-			asked++
-			_ = e.Target.Age()
-			e.SetCancelled(cancel)
-		})
+	cancelThenAllow(t, []cancelRow{
+		{"despawn", func(t *testing.T, cancel *bool, asked *int) cancelScene {
+			return cancelScene{
+				listen: func(s plugin.Server) {
+					plugin.Listen(s, func(e *plugin.ItemDespawnEvent) {
+						*asked++
+						_ = e.Item.Age() // reads the entity: no lock may be held
+						e.SetCancelled(*cancel)
+					})
+				},
+				start: func(s *server.Server) func() {
+					id := s.SpawnItemEntity(0.5, 66, 10.5, "minecraft:dirt", 3)
+					return func() {
+						s.SetItemAge(id, 5999)
+						for range 4 {
+							s.RunTick()
+						}
+					}
+				},
+				refused: func(srv *server.Server) {
+					if *asked != 1 || srv.ItemCount() != 1 {
+						t.Fatalf("cancelled despawn: asked %d, items %d", *asked, srv.ItemCount())
+					}
+				},
+				allowed: func(srv *server.Server) {
+					if *asked != 2 || srv.ItemCount() != 0 {
+						t.Errorf("allowed despawn: asked %d, items %d", *asked, srv.ItemCount())
+					}
+				},
+			}
+		}},
+		{"merge", func(t *testing.T, cancel *bool, asked *int) cancelScene {
+			return cancelScene{
+				listen: func(s plugin.Server) {
+					plugin.Listen(s, func(e *plugin.ItemMergeEvent) {
+						*asked++
+						_ = e.Target.Age()
+						e.SetCancelled(*cancel)
+					})
+				},
+				start: func(s *server.Server) func() {
+					s.SpawnItemEntity(0.5, 66, 10.5, "minecraft:dirt", 3)
+					s.SpawnItemEntity(0.5, 66, 10.5, "minecraft:dirt", 5)
+					return func() {
+						// A settled item scans for neighbours every 40th tick.
+						for range 90 {
+							s.RunTick()
+						}
+					}
+				},
+				refused: func(srv *server.Server) {
+					if *asked == 0 || srv.ItemCount() != 2 {
+						t.Fatalf("cancelled merge: asked %d, items %d", *asked, srv.ItemCount())
+					}
+				},
+				allowed: func(srv *server.Server) {
+					if srv.ItemCount() != 1 {
+						t.Errorf("allowed merge: items %d", srv.ItemCount())
+					}
+				},
+			}
+		}},
+		{"drop", func(t *testing.T, cancel *bool, asked *int) cancelScene {
+			return cancelScene{
+				listen: func(s plugin.Server) {
+					plugin.Listen(s, func(e *plugin.EntityDropItemEvent) {
+						*asked++
+						if e.Entity.Type() != registry.EntityTypeChicken {
+							t.Errorf("dropper is %v", e.Entity.Type())
+						}
+						_ = e.Item.Age() // reads both entities: no lock may be held
+						e.SetCancelled(*cancel)
+					})
+				},
+				start: func(s *server.Server) func() {
+					id := s.SpawnMob("minecraft:chicken", 2.5, 64, 1.5)
+					return func() {
+						s.SetEggTimer(id, 1)
+						s.TickMobs(1)
+					}
+				},
+				refused: func(srv *server.Server) {
+					if *asked != 1 || srv.ItemCount() != 0 {
+						t.Fatalf("cancelled drop: asked %d, items %d", *asked, srv.ItemCount())
+					}
+				},
+				allowed: func(srv *server.Server) {
+					if *asked != 2 || srv.ItemCount() != 1 {
+						t.Errorf("allowed drop: asked %d, items %d", *asked, srv.ItemCount())
+					}
+				},
+			}
+		}},
 	})
-	srv.SpawnItemEntity(0.5, 66, 10.5, "minecraft:dirt", 3)
-	srv.SpawnItemEntity(0.5, 66, 10.5, "minecraft:dirt", 5)
-	// A settled item scans for neighbours every 40th tick.
-	for range 90 {
-		srv.RunTick()
-	}
-	if asked == 0 || srv.ItemCount() != 2 {
-		t.Fatalf("cancelled merge: asked %d, items %d", asked, srv.ItemCount())
-	}
-	cancel = false
-	for range 90 {
-		srv.RunTick()
-	}
-	if srv.ItemCount() != 1 {
-		t.Errorf("allowed merge: items %d", srv.ItemCount())
-	}
 }
 
 // vanilla: ItemEntity.mergeWithNeighbours

@@ -9,6 +9,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
@@ -49,119 +50,82 @@ func readSpamKick(t *testing.T, c *servertest.Client, id int32) int {
 	}
 }
 
-// TestChatSpamKicks has a player burst past the spam threshold: the
-// connection ends with the disconnect.spam the counter's kick carries,
-// behind the echo of the very message that crossed the threshold.
-func TestChatSpamKicks(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	_, c := servertest.Join(t, cfg, "Testificate")
-
-	// A message's worth of headroom short of a kick each, twenty in the
-	// burst cross the counter whatever the clock wore off on the way.
-	// The kick may reset the connection with messages still to send, so the
-	// burst stops at the first failed write.
-	for round := range 20 {
-		if err := c.WriteChat(fmt.Sprintf("spam %d", round)); err != nil {
-			break
-		}
+func TestSpamKicks(t *testing.T) {
+	tests := []struct {
+		name  string
+		write func(c *servertest.Client, round int) error
+		reply int32
+		want  string
+	}{
+		{"chat", func(c *servertest.Client, round int) error { return c.WriteChat(fmt.Sprintf("spam %d", round)) },
+			protocol.IDPlayPlayerChat, "no chat echo arrived before the kick"},
+		{"command", func(c *servertest.Client, round int) error { return c.WriteChatCommand("nosuchcommand") },
+			protocol.IDPlaySystemChat, "no command failure arrived before the kick"},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Default()
+			cfg.OnlineMode = false
 
-	echoes := readSpamKick(t, c, protocol.IDPlayPlayerChat)
-	if echoes == 0 {
-		t.Fatal("no chat echo arrived before the kick")
+			_, c := servertest.Join(t, cfg, "Testificate")
+
+			for round := range 20 {
+				if err := tt.write(c, round); err != nil {
+					break
+				}
+			}
+
+			if readSpamKick(t, c, tt.reply) == 0 {
+				t.Fatal(tt.want)
+			}
+
+			c.Disconnect()
+		})
 	}
-
-	c.Disconnect()
 }
 
-// TestChatBelowTheSpamThresholdStays has a player chat one message short of
-// the burst the counter kicks for: every echo comes back and the
-// connection holds.
-func TestChatBelowTheSpamThresholdStays(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate")
-
-	for round := range 9 {
-		c.Chat(fmt.Sprintf("spam %d", round))
+func TestChatBurstKeepsTheConnection(t *testing.T) {
+	tests := []struct {
+		name  string
+		ops   bool
+		count int
+		kick  string
+	}{
+		{"below the threshold", false, 9, "nine messages kicked the player: % X"},
+		{"operator", true, 20, "an operator was kicked for spamming: % X"},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Default()
+			cfg.OnlineMode = false
 
-	// The chat is handled on the connection, so the barrier's answer comes
-	// behind every echo and any kick.
-	echoes := 0
-	c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
-		switch id {
-		case protocol.IDPlayPlayerChat:
-			echoes++
-		case protocol.IDPlayDisconnect:
-			t.Fatalf("nine messages kicked the player: % X", data)
-		}
-		return false
-	})
-	if echoes != 9 {
-		t.Errorf("the player read %d of their own echoes, want 9", echoes)
+			var opts []func(*server.Server)
+			if tt.ops {
+				opts = append(opts, servertest.OpsListing(t, "Testificate"))
+			}
+			srv, c := servertest.Join(t, cfg, "Testificate", opts...)
+
+			for round := range tt.count {
+				c.Chat(fmt.Sprintf("spam %d", round))
+			}
+
+			echoes := 0
+			c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
+				switch id {
+				case protocol.IDPlayPlayerChat:
+					echoes++
+				case protocol.IDPlayDisconnect:
+					t.Fatalf(tt.kick, data)
+				}
+				return false
+			})
+			if echoes != tt.count {
+				t.Errorf("the player read %d of their own echoes, want %d", echoes, tt.count)
+			}
+
+			c.Disconnect()
+		})
 	}
-
-	c.Disconnect()
-}
-
-// TestCommandSpamKicks counts the commands the throttler kicks for the same
-// way: the refusals of what would not parse count no less, and the kick
-// follows the failure of the command that crossed the threshold.
-func TestCommandSpamKicks(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	_, c := servertest.Join(t, cfg, "Testificate")
-
-	// The kick may reset the connection with commands still to send, so the
-	// burst stops at the first failed write.
-	for range 20 {
-		if err := c.WriteChatCommand("nosuchcommand"); err != nil {
-			break
-		}
-	}
-
-	failures := readSpamKick(t, c, protocol.IDPlaySystemChat)
-	if failures == 0 {
-		t.Fatal("no command failure arrived before the kick")
-	}
-
-	c.Disconnect()
-}
-
-// TestSpamKickSparesOperators has an operator burst past the threshold:
-// vanilla's kick exempts operators, so every echo comes back.
-func TestSpamKickSparesOperators(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"))
-
-	for round := range 20 {
-		c.Chat(fmt.Sprintf("spam %d", round))
-	}
-
-	echoes := 0
-	c.ReadTicks(srv, 0, func(id int32, data []byte) bool {
-		switch id {
-		case protocol.IDPlayPlayerChat:
-			echoes++
-		case protocol.IDPlayDisconnect:
-			t.Fatalf("an operator was kicked for spamming: % X", data)
-		}
-		return false
-	})
-	if echoes != 20 {
-		t.Errorf("the operator read %d of their own echoes, want 20", echoes)
-	}
-
-	c.Disconnect()
 }

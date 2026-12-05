@@ -8,6 +8,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -38,75 +39,54 @@ func blockIsSaved(t *testing.T, cfg *config.Config, x, y, z int32, want uint16) 
 // defaultAutoSaveTicks is config.Default's auto-save interval, in ticks.
 const defaultAutoSaveTicks = 6000
 
-// TestAutoSaveWritesDirtyChunks checks that the periodic save writes a chunk a
-// player has changed to its region file, so a crash after the interval — but
-// before the chunk is unloaded — does not lose the change. Without the
-// auto-save, the change would only exist in memory until the player walks away
-// or the server is shut down cleanly.
-func TestAutoSaveWritesDirtyChunks(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.LevelName = t.TempDir()
-	cfg.AutoSaveTicks = 0 // on once the loop is held, so no save falls in the join
+func TestAutoSaveWrites(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func(t *testing.T, cfg *config.Config, srv *server.Server, c *servertest.Client)
+	}{
+		{"dirty chunks", func(t *testing.T, cfg *config.Config, srv *server.Server, c *servertest.Client) {
+			servertest.AutoSaveEveryTick(srv)
 
-	srv, c := servertest.Join(t, cfg, "Testificate")
+			servertest.RunTicks(t, srv, servertest.AutoSaveEvery-1)
+			if blockIsSaved(t, cfg, 0, 63, 0, 0) {
+				t.Fatal("the change was saved before the auto-save interval ran out")
+			}
+			servertest.RunTicks(t, srv, 1)
+			if !blockIsSaved(t, cfg, 0, 63, 0, 0) {
+				t.Fatalf("the change was not saved after %d ticks", servertest.AutoSaveEvery)
+			}
 
-	// Break a block at spawn, which is in the chunk the player starts in.
-	const x, y, z = int32(0), int32(63), int32(0)
-	c.BreakBlock(x, y, z)
-	c.ExpectBlockChange()
-	servertest.HoldTicks(t, srv)
-	servertest.AutoSaveEveryTick(srv)
+			c.Disconnect()
+		}},
+		{"nothing while disabled, all on shutdown", func(t *testing.T, cfg *config.Config, srv *server.Server, c *servertest.Client) {
+			srv.SetKeepAlive(time.Hour, time.Hour)
 
-	// The chunk is still loaded (the player is in it), and the change is in
-	// memory only. Until the interval has run out nothing is written; the
-	// save then goes out inside the tick, to the region file a new server
-	// reading the same directory sees.
-	servertest.RunTicks(t, srv, servertest.AutoSaveEvery-1)
-	if blockIsSaved(t, cfg, x, y, z, 0) {
-		t.Fatal("the change was saved before the auto-save interval ran out")
+			servertest.RunTicks(t, srv, defaultAutoSaveTicks+servertest.AutoSaveEvery)
+			if blockIsSaved(t, cfg, 0, 63, 0, 0) {
+				t.Error("the change was saved with the auto-save off, which should only happen on unload or shutdown")
+			}
+
+			c.Disconnect()
+			srv.Shutdown()
+
+			if !blockIsSaved(t, cfg, 0, 63, 0, 0) {
+				t.Error("the change was not saved on shutdown, which is the backstop the auto-save off case relies on")
+			}
+		}},
 	}
-	servertest.RunTicks(t, srv, 1)
-	if !blockIsSaved(t, cfg, x, y, z, 0) {
-		t.Fatalf("the change was not saved after %d ticks", servertest.AutoSaveEvery)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.BlockTestConfig()
+			cfg.LevelName = t.TempDir()
+			cfg.AutoSaveTicks = 0
 
-	c.Disconnect()
-}
-
-// TestAutoSaveDisabledDoesNotSave checks that a server with auto-save-ticks=0
-// does not write chunks periodically: a dirty chunk stays in memory until the
-// player leaves or the server shuts down, the way "disable-autosave" does in
-// the vanilla server.
-func TestAutoSaveDisabledDoesNotSave(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	cfg.LevelName = t.TempDir()
-	cfg.AutoSaveTicks = 0
-
-	srv, c := servertest.Join(t, cfg, "Testificate")
-
-	const x, y, z = int32(0), int32(63), int32(0)
-	c.BreakBlock(x, y, z)
-	c.ExpectBlockChange()
-	servertest.HoldTicks(t, srv)
-	// The client answers nothing in the minutes of game time that follow;
-	// a keep-alive drop would save its chunk on departure.
-	srv.SetKeepAlive(time.Hour, time.Hour)
-
-	// Run past the default interval. The chunk is still loaded and the
-	// player still in it, so nothing has been saved.
-	servertest.RunTicks(t, srv, defaultAutoSaveTicks+servertest.AutoSaveEvery)
-	if blockIsSaved(t, cfg, x, y, z, 0) {
-		t.Error("the change was saved with the auto-save off, which should only happen on unload or shutdown")
-	}
-
-	// The shutdown save is what writes it in the end.
-	c.Disconnect()
-	srv.Shutdown()
-
-	if !blockIsSaved(t, cfg, x, y, z, 0) {
-		t.Error("the change was not saved on shutdown, which is the backstop the auto-save off case relies on")
+			srv, c := servertest.Join(t, cfg, "Testificate")
+			c.BreakBlock(0, 63, 0)
+			c.ExpectBlockChange()
+			servertest.HoldTicks(t, srv)
+			tt.run(t, cfg, srv, c)
+		})
 	}
 }
 

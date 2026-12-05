@@ -63,37 +63,60 @@ func becomeSpectator(t *testing.T, srv *server.Server, c *servertest.Client, nam
 	c.Settle()
 }
 
-// TestSpectateCommand has a spectator point its camera at a summoned cow and
-// then return it to itself: the Set Camera packet names the body each time
-// and the success line names the target.
-func TestSpectateCommand(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	_, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Ghost"))
-	playerUUID := c.Login("Ghost")
-	c.Configure()
-	c.EnterWorld("Ghost")
+func TestSpectateCamera(t *testing.T) {
+	tests := []struct {
+		name string
+		at   float64
+		run  func(t *testing.T, srv *server.Server, c *servertest.Client, cow servertest.CapturedEntity)
+	}{
+		{"command", 5.5, func(t *testing.T, srv *server.Server, c *servertest.Client, cow servertest.CapturedEntity) {
+			c.ChatCommand("spectate @e[type=cow,limit=1]")
+			if got := awaitSetCamera(t, c); got != cow.EntityID {
+				t.Errorf("Set Camera = %d, want the cow's %d", got, cow.EntityID)
+			}
+			servertest.AwaitCommandFeedbackText(t, c, "commands.spectate.success.started",
+				servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid))
 
-	c.ChatCommand("gamemode spectator")
-	c.ExpectModePackets(playerUUID, protocol.GameModeSpectator, true)
+			c.ChatCommand("spectate")
+			if got := awaitSetCamera(t, c); got != c.PlayerEntityID {
+				t.Errorf("Set Camera = %d, want the spectator's own %d", got, c.PlayerEntityID)
+			}
+			servertest.AwaitCommandFeedbackText(t, c, "commands.spectate.success.stopped")
+		}},
+		{"ends on game mode change", 2.5, func(t *testing.T, srv *server.Server, c *servertest.Client, cow servertest.CapturedEntity) {
+			c.ChatCommand("spectate @e[type=cow,limit=1]")
+			if got := awaitSetCamera(t, c); got != cow.EntityID {
+				t.Fatalf("Set Camera = %d, want the cow's %d", got, cow.EntityID)
+			}
 
-	cow := summonCowNear(t, c, 5.5, 5.5)
-
-	c.ChatCommand("spectate @e[type=cow,limit=1]")
-	if got := awaitSetCamera(t, c); got != cow.EntityID {
-		t.Errorf("Set Camera = %d, want the cow's %d", got, cow.EntityID)
+			c.ChatCommand("gamemode creative")
+			if got := awaitSetCamera(t, c); got != c.PlayerEntityID {
+				t.Errorf("Set Camera after the mode change = %d, want the spectator's own %d", got, c.PlayerEntityID)
+			}
+			servertest.WaitFor(t, srv, 1200, func() bool {
+				return srv.PlayerGameMode("Ghost") == protocol.GameModeCreative
+			})
+		}},
 	}
-	servertest.AwaitCommandFeedbackText(t, c, "commands.spectate.success.started",
-		servertest.EntityDisplayComponent("minecraft:cow", "entity.minecraft.cow", cow.Uuid))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Default()
+			cfg.OnlineMode = false
+			srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Ghost"))
+			playerUUID := c.Login("Ghost")
+			c.Configure()
+			c.EnterWorld("Ghost")
 
-	c.ChatCommand("spectate")
-	if got := awaitSetCamera(t, c); got != c.PlayerEntityID {
-		t.Errorf("Set Camera = %d, want the spectator's own %d", got, c.PlayerEntityID)
+			c.ChatCommand("gamemode spectator")
+			c.ExpectModePackets(playerUUID, protocol.GameModeSpectator, true)
+
+			cow := summonCowNear(t, c, tt.at, tt.at)
+			tt.run(t, srv, c, cow)
+
+			c.Disconnect()
+		})
 	}
-	servertest.AwaitCommandFeedbackText(t, c, "commands.spectate.success.stopped")
-
-	c.Disconnect()
 }
 
 // TestSpectateFollowsTheCamera has the spectator's body follow the camera: a
@@ -122,37 +145,6 @@ func TestSpectateFollowsTheCamera(t *testing.T) {
 	if pos.X != 30 || pos.Z != 30 {
 		t.Errorf("the spectator followed to (%g, %g), want the camera's (30, 30)", pos.X, pos.Z)
 	}
-
-	c.Disconnect()
-}
-
-// TestSpectateEndsOnGameModeChange checks that leaving spectator mode returns
-// the view to the player's own eyes.
-func TestSpectateEndsOnGameModeChange(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Ghost"))
-	playerUUID := c.Login("Ghost")
-	c.Configure()
-	c.EnterWorld("Ghost")
-
-	c.ChatCommand("gamemode spectator")
-	c.ExpectModePackets(playerUUID, protocol.GameModeSpectator, true)
-
-	cow := summonCowNear(t, c, 2.5, 2.5)
-	c.ChatCommand("spectate @e[type=cow,limit=1]")
-	if got := awaitSetCamera(t, c); got != cow.EntityID {
-		t.Fatalf("Set Camera = %d, want the cow's %d", got, cow.EntityID)
-	}
-
-	c.ChatCommand("gamemode creative")
-	if got := awaitSetCamera(t, c); got != c.PlayerEntityID {
-		t.Errorf("Set Camera after the mode change = %d, want the spectator's own %d", got, c.PlayerEntityID)
-	}
-	servertest.WaitFor(t, srv, 1200, func() bool {
-		return srv.PlayerGameMode("Ghost") == protocol.GameModeCreative
-	})
 
 	c.Disconnect()
 }

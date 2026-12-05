@@ -7,6 +7,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
 )
@@ -81,36 +82,6 @@ func TestSayCommandResolvesSelector(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestMsgCommandResolvesSelector expands a selector in the whispered message
-// into the display names it names, for the target and the sender alike.
-// vanilla: MessageArgument.Message.toComponent
-func TestMsgCommandResolvesSelector(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice"))
-
-	alice := connect().Join("Alice")
-
-	bob := connect().Join("Bob")
-	alice.ExpectPlayerAdded("Bob")
-	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
-
-	// @s is Alice, so both ends read "Alice hi". The command arrives
-	// unsigned, so the whisper is the Disguised form.
-	alice.ChatCommand("msg Bob @s hi")
-	message := protocol.Text{Extra: []protocol.Text{
-		servertest.PlayerDisplayComponent("Alice"),
-		{Text: " hi"},
-	}}
-	servertest.ExpectDisguisedChatComponent(t, bob, "minecraft:msg_command_incoming", "Alice", message, "")
-	servertest.ExpectDisguisedChatComponent(t, alice, "minecraft:msg_command_outgoing", "Alice", message, "Bob")
-
-	alice.Disconnect()
-	bob.Disconnect()
-}
-
 // TestSayCommandRefusesOverlongMessage checks a message argument is capped at
 // 256 characters, refused rather than broadcast whole.
 // vanilla: MessageArgument.Message.parseText
@@ -166,33 +137,59 @@ func TestMessageSelectorsNeedPermission(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestMsgCommand whispers to one player and no one else: the target reads
-// the incoming form of the direct-message chat type, the sender the outgoing
-// one, and the aliases reach the same command.
 func TestMsgCommand(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
+	tests := []struct {
+		name string
+		ops  bool
+		run  func(t *testing.T, alice, bob *servertest.Client)
+	}{
+		{"unsigned command is disguised", false, func(t *testing.T, alice, bob *servertest.Client) {
+			alice.ChatCommand("msg Bob psst")
+			servertest.ExpectDisguisedChat(t, bob, "minecraft:msg_command_incoming", "Alice", "psst", "")
+			servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_outgoing", "Alice", "psst", "Bob")
+		}},
+		{"target, sender and aliases", false, func(t *testing.T, alice, bob *servertest.Client) {
+			alice.ChatCommand("msg Bob secret plans")
+			servertest.ExpectDisguisedChat(t, bob, "minecraft:msg_command_incoming", "Alice", "secret plans", "")
+			servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_outgoing", "Alice", "secret plans", "Bob")
 
-	_, connect := servertest.Start(t, cfg)
+			bob.ChatCommand("w Alice thanks")
+			servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_incoming", "Bob", "thanks", "")
+		}},
+		{"resolves selector", true, func(t *testing.T, alice, bob *servertest.Client) {
+			alice.ChatCommand("msg Bob @s hi")
+			message := protocol.Text{Extra: []protocol.Text{
+				servertest.PlayerDisplayComponent("Alice"),
+				{Text: " hi"},
+			}}
+			servertest.ExpectDisguisedChatComponent(t, bob, "minecraft:msg_command_incoming", "Alice", message, "")
+			servertest.ExpectDisguisedChatComponent(t, alice, "minecraft:msg_command_outgoing", "Alice", message, "Bob")
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Default()
+			cfg.OnlineMode = false
 
-	alice := connect().Join("Alice")
+			var opts []func(*server.Server)
+			if tt.ops {
+				opts = append(opts, servertest.OpsListing(t, "Alice"))
+			}
+			_, connect := servertest.Start(t, cfg, opts...)
 
-	bob := connect().Join("Bob")
-	alice.ExpectPlayerAdded("Bob")
-	alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
+			alice := connect().Join("Alice")
 
-	alice.ChatCommand("msg Bob secret plans")
-	servertest.ExpectDisguisedChat(t, bob, "minecraft:msg_command_incoming", "Alice", "secret plans", "")
-	servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_outgoing", "Alice", "secret plans", "Bob")
+			bob := connect().Join("Bob")
+			alice.ExpectPlayerAdded("Bob")
+			alice.ExpectAnnouncement("multiplayer.player.joined", "Bob")
 
-	// The aliases reach the same command: /w Alice thanks whispers to Alice,
-	// who reads it in the incoming form with Bob as its sender.
-	bob.ChatCommand("w Alice thanks")
-	servertest.ExpectDisguisedChat(t, alice, "minecraft:msg_command_incoming", "Bob", "thanks", "")
+			tt.run(t, alice, bob)
 
-	alice.Disconnect()
-	bob.Disconnect()
+			alice.Disconnect()
+			bob.Disconnect()
+		})
+	}
 }
 
 // TestTeamMsgCommand sends a team message to the runner's team only: the

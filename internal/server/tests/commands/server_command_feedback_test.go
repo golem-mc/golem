@@ -42,34 +42,50 @@ func stoneGiveFeedback(t *testing.T, to protocol.Text) protocol.Text {
 	}
 }
 
-// TestCommandFeedbackBroadcastsToOperators has two operators and one plain
-// player in the world: the runner's /give reaches the other operator as the
-// grey [Name: message] line, while the runner and the plain player read
-// nothing more of it.
-func TestCommandFeedbackBroadcastsToOperators(t *testing.T) {
+func TestCommandFeedbackBroadcast(t *testing.T) {
 	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice", "Bob"))
+	for _, tc := range []struct {
+		name    string
+		command string
+		ruleOff bool
+	}{
+		{"reaches the other operator", "give @s stone", false},
+		{"silenced by send_command_feedback", "give @s stone", true},
+		{"execute as echoes under the entity", "execute as @s run give @s stone", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.OnlineMode = false
+			_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice", "Bob"))
 
-	alice := servertest.JoinFeedbackWorld(t, connect, "Alice", nil)
-	bob := servertest.JoinFeedbackWorld(t, connect, "Bob", []*servertest.Client{alice})
-	charlie := servertest.JoinFeedbackWorld(t, connect, "Charlie", []*servertest.Client{alice, bob})
+			alice := servertest.JoinFeedbackWorld(t, connect, "Alice", nil)
+			bob := servertest.JoinFeedbackWorld(t, connect, "Bob", []*servertest.Client{alice})
+			charlie := servertest.JoinFeedbackWorld(t, connect, "Charlie", []*servertest.Client{alice, bob})
 
-	alice.ChatCommand("give @s stone")
-	feedback := stoneGiveFeedback(t, servertest.PlayerDisplayComponent("Alice"))
-	servertest.AwaitCommandFeedbackText(t, alice, "commands.give.success.single", feedback.With...)
-	// The broadcast is written as the runner's command connection carries on,
-	// so a ping behind it settles what the others should have.
-	alice.Settle()
+			if tc.ruleOff {
+				alice.ChatCommand("gamerule send_command_feedback false")
+				alice.Settle()
+				alice.ChatCommand(tc.command)
+				alice.Settle()
 
-	servertest.AwaitAdminBroadcast(t, bob, servertest.PlayerDisplayComponent("Alice"), feedback)
-	servertest.AwaitNoSystemChat(t, alice)
-	servertest.AwaitNoSystemChat(t, charlie)
+				servertest.AwaitNoSystemChat(t, bob)
+				servertest.AwaitNoSystemChat(t, charlie)
+			} else {
+				alice.ChatCommand(tc.command)
+				feedback := stoneGiveFeedback(t, servertest.PlayerDisplayComponent("Alice"))
+				servertest.AwaitCommandFeedbackText(t, alice, "commands.give.success.single", feedback.With...)
+				alice.Settle()
 
-	alice.Disconnect()
-	bob.Disconnect()
-	charlie.Disconnect()
+				servertest.AwaitAdminBroadcast(t, bob, servertest.PlayerDisplayComponent("Alice"), feedback)
+				servertest.AwaitNoSystemChat(t, alice)
+				servertest.AwaitNoSystemChat(t, charlie)
+			}
+
+			alice.Disconnect()
+			bob.Disconnect()
+			charlie.Disconnect()
+		})
+	}
 }
 
 // TestCommandFailuresWearTheErrorForm has an operator run the commands that
@@ -99,30 +115,4 @@ func TestCommandFailuresWearTheErrorForm(t *testing.T) {
 	expectFailures()
 
 	c.Disconnect()
-}
-
-// TestFeedbackRuleOffSilencesBroadcast turns send_command_feedback off and has
-// the operator /give: the other operator reads nothing, as vanilla gates the
-// broadcast and the runner's own reply on the same rule.
-func TestFeedbackRuleOffSilencesBroadcast(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice", "Bob"))
-
-	alice := servertest.JoinFeedbackWorld(t, connect, "Alice", nil)
-	bob := servertest.JoinFeedbackWorld(t, connect, "Bob", []*servertest.Client{alice})
-	charlie := servertest.JoinFeedbackWorld(t, connect, "Charlie", []*servertest.Client{alice, bob})
-
-	alice.ChatCommand("gamerule send_command_feedback false")
-	alice.Settle()
-	alice.ChatCommand("give @s stone")
-	alice.Settle()
-
-	servertest.AwaitNoSystemChat(t, bob)
-	servertest.AwaitNoSystemChat(t, charlie)
-
-	alice.Disconnect()
-	bob.Disconnect()
-	charlie.Disconnect()
 }

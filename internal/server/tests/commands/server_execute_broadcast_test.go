@@ -103,22 +103,3 @@ func TestExecuteAsFromCommandBlockFollowsCommandBlockOutput(t *testing.T) {
 		t.Error("an execute as did not echo with command_block_output true")
 	}
 }
-
-// TestExecuteAsFromPlayerEchoesUnderTheEntity has an operator run an execute
-// as on themselves: the other operator reads the echo under that name.
-func TestExecuteAsFromPlayerEchoesUnderTheEntity(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Alice", "Bob"))
-	alice := servertest.JoinFeedbackWorld(t, connect, "Alice", nil)
-	bob := servertest.JoinFeedbackWorld(t, connect, "Bob", []*servertest.Client{alice})
-
-	alice.ChatCommand("execute as @s run give @s stone")
-	feedback := stoneGiveFeedback(t, servertest.PlayerDisplayComponent("Alice"))
-	servertest.AwaitCommandFeedbackText(t, alice, "commands.give.success.single", feedback.With...)
-	alice.Settle()
-
-	servertest.AwaitAdminBroadcast(t, bob, servertest.PlayerDisplayComponent("Alice"), feedback)
-	servertest.AwaitNoSystemChat(t, alice)
-}

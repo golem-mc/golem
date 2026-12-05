@@ -162,58 +162,51 @@ func rconStart(t *testing.T) (*server.Server, *rconConn) {
 	return srv, dialRcon(t, srv)
 }
 
-// TestRconLoginRunsACommandAndReturnsItsOutput logs in with the password and
-// runs list, which has to answer through the owner-level console source:
-// the /list output with nobody online.
-func TestRconLoginRunsACommandAndReturnsItsOutput(t *testing.T) {
-	t.Parallel()
-	_, c := rconStart(t)
+func TestRconAnswersItsRequests(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func(t *testing.T, c *rconConn)
+	}{
+		{"login runs a command", func(t *testing.T, c *rconConn) {
+			c.send(1, rconPacketCommand, "list")
+			if got := c.receive(); got.id != -1 || got.typ != rconPacketLogin || got.payload != "" {
+				t.Errorf("unauthenticated command answered %+v, want id -1, type 2, no payload", got)
+			}
 
-	// A command before the login is answered as a failed one.
-	c.send(1, rconPacketCommand, "list")
-	if got := c.receive(); got.id != -1 || got.typ != rconPacketLogin || got.payload != "" {
-		t.Errorf("unauthenticated command answered %+v, want id -1, type 2, no payload", got)
+			c.send(2, rconPacketAuth, "sesame")
+			if got := c.receive(); got.id != 2 || got.typ != rconPacketLogin || got.payload != "" {
+				t.Errorf("login answered %+v, want the id echoed, type 2, no payload", got)
+			}
+
+			c.send(3, rconPacketCommand, "list")
+			want := "There are 0 of a max of 20 players online: "
+			if got := c.receive(); got.id != 3 || got.typ != rconPacketOutput || got.payload != want {
+				t.Errorf("list answered %+v, want id 3, type 0, %q", got, want)
+			}
+		}},
+		{"wrong password", func(t *testing.T, c *rconConn) {
+			c.send(1, rconPacketAuth, "open sesame")
+			if got := c.receive(); got.id != -1 || got.typ != rconPacketLogin || got.payload != "" {
+				t.Errorf("wrong password answered %+v, want id -1, type 2, no payload", got)
+			}
+
+			c.send(2, rconPacketAuth, "sesame")
+			if got := c.receive(); got.id != 2 || got.typ != rconPacketLogin {
+				t.Errorf("login after a refused one answered %+v, want the id echoed", got)
+			}
+
+			c.send(3, 5, "hi")
+			if got := c.receive(); got.id != 3 || got.typ != rconPacketOutput || got.payload != "Unknown request 5" {
+				t.Errorf("unknown request answered %+v, want %q", got, "Unknown request 5")
+			}
+		}},
 	}
-
-	// The login echoes the request id.
-	c.send(2, rconPacketAuth, "sesame")
-	if got := c.receive(); got.id != 2 || got.typ != rconPacketLogin || got.payload != "" {
-		t.Errorf("login answered %+v, want the id echoed, type 2, no payload", got)
-	}
-
-	// list answers with the console's line for an empty world.
-	c.send(3, rconPacketCommand, "list")
-	want := "There are 0 of a max of 20 players online: "
-	if got := c.receive(); got.id != 3 || got.typ != rconPacketOutput || got.payload != want {
-		t.Errorf("list answered %+v, want id 3, type 0, %q", got, want)
-	}
-}
-
-// TestRconWrongPasswordIsAnsweredWithMinusOne logs in with the wrong
-// password and has to get the request id -1 back, in the answer the
-// connection can then log in on anyway.
-// vanilla: RconClient.sendAuthFailure
-func TestRconWrongPasswordIsAnsweredWithMinusOne(t *testing.T) {
-	t.Parallel()
-	_, c := rconStart(t)
-
-	c.send(1, rconPacketAuth, "open sesame")
-	if got := c.receive(); got.id != -1 || got.typ != rconPacketLogin || got.payload != "" {
-		t.Errorf("wrong password answered %+v, want id -1, type 2, no payload", got)
-	}
-
-	// A refused login leaves the connection open: the right password on
-	// the same one works.
-	c.send(2, rconPacketAuth, "sesame")
-	if got := c.receive(); got.id != 2 || got.typ != rconPacketLogin {
-		t.Errorf("login after a refused one answered %+v, want the id echoed", got)
-	}
-
-	// A request type the protocol does not know is answered rather than
-	// dropped, with the type in hex.
-	c.send(3, 5, "hi")
-	if got := c.receive(); got.id != 3 || got.typ != rconPacketOutput || got.payload != "Unknown request 5" {
-		t.Errorf("unknown request answered %+v, want %q", got, "Unknown request 5")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, c := rconStart(t)
+			tt.run(t, c)
+		})
 	}
 }
 

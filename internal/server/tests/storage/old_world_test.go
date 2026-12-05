@@ -100,116 +100,88 @@ var (
 	wantSwordChest = map[int8]string{0: "minecraft:diamond_sword x1 map[minecraft:enchantments:map[minecraft:sharpness:5]]"}
 )
 
-// TestAVanilla1_18_2WorldLoadsItsChunks loads a region file vanilla 1.18.2
-// wrote: the sign keeps its text, colour and glow through the double-sided
-// sign upgrade, grass is short grass, and both chests hold what vanilla 26.3
-// reads from the file, the enchanted sword included. A restart reads the sign
-// the server saved back the same.
-func TestAVanilla1_18_2WorldLoadsItsChunks(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.SurvivalConfig()
-	cfg.LevelName, _ = oldWorld(t, "vanilla-1.18.2-r.0.0.mca")
-
-	check := func(t *testing.T, run string) {
-		srv, _ := servertest.Start(t, cfg)
-		release0 := srv.HoldChunk(0, 0)
-		defer release0()
-		release1 := srv.HoldChunk(16, 0)
-		defer release1()
-		wantSign, _ := registry.FindState("minecraft:oak_sign", map[string]string{"rotation": "0"})
-		for _, b := range []struct {
-			x, y, z int32
-			want    uint16
-		}{
+func TestAVanillaWorldLoadsItsChunks(t *testing.T) {
+	wantSign, _ := registry.FindState("minecraft:oak_sign", map[string]string{"rotation": "0"})
+	type block struct {
+		x, y, z int32
+		want    uint16
+	}
+	tests := []struct {
+		name     string
+		file     string
+		y        int32
+		blocks   []block
+		glowing  bool
+		biome    string
+		restarts bool
+	}{
+		{"1.18.2", "vanilla-1.18.2-r.0.0.mca", -60, []block{
 			{2, -60, 2, wantSign},
 			{6, -60, 2, registry.BlockStates["minecraft:short_grass"]},
 			{2, -61, 2, registry.BlockStates["minecraft:grass_block"]},
 			{18, -60, 4, registry.BlockStates["minecraft:stone"]},
-		} {
-			if got := srv.BlockAt(b.x, b.y, b.z); got != b.want {
-				t.Errorf("%s: block at (%d,%d,%d) = %d, want %d", run, b.x, b.y, b.z, got, b.want)
+		}, true, "", true},
+		{"1.16.5", "vanilla-1.16.5-r.0.0.mca", 4, []block{
+			{2, 4, 2, wantSign},
+			{6, 4, 2, registry.BlockStates["minecraft:short_grass"]},
+			{2, 3, 2, registry.BlockStates["minecraft:grass_block"]},
+			{2, 0, 2, registry.BlockStates["minecraft:bedrock"]},
+			{18, 4, 4, registry.BlockStates["minecraft:stone"]},
+		}, false, "minecraft:plains", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.SurvivalConfig()
+			cfg.LevelName, _ = oldWorld(t, tt.file)
+
+			check := func(t *testing.T, run string) {
+				srv, _ := servertest.Start(t, cfg)
+				release0 := srv.HoldChunk(0, 0)
+				defer release0()
+				release1 := srv.HoldChunk(16, 0)
+				defer release1()
+				for _, b := range tt.blocks {
+					if got := srv.BlockAt(b.x, b.y, b.z); got != b.want {
+						t.Errorf("%s: block at (%d,%d,%d) = %d, want %d", run, b.x, b.y, b.z, got, b.want)
+					}
+				}
+
+				sign, ok := srv.BlockEntityTagAt(2, tt.y, 2)
+				if !ok {
+					t.Fatalf("%s: no sign block entity", run)
+				}
+				messages, color, glowing := signFront(t, sign)
+				want := []string{"Hello", "map[color:red text:golem]", "", ""}
+				if !slices.Equal(messages, want) {
+					t.Errorf("%s: front messages = %q, want %q", run, messages, want)
+				}
+				if color != "blue" || glowing != tt.glowing {
+					t.Errorf("%s: front colour %q glowing %v, want blue and glowing %v", run, color, glowing, tt.glowing)
+				}
+				if got := chestItems(t, srv, 4, tt.y, 2); !maps.Equal(got, wantPlainChest) {
+					t.Errorf("%s: chest items = %v, want %v", run, got, wantPlainChest)
+				}
+				if got := chestItems(t, srv, 18, tt.y, 2); !maps.Equal(got, wantSwordChest) {
+					t.Errorf("%s: sword chest items = %v, want %v", run, got, wantSwordChest)
+				}
+				if tt.biome != "" {
+					if b := srv.OverworldBiomeAt(2, tt.y, 2); b != tt.biome {
+						t.Errorf("%s: biome = %q, want %s", run, b, tt.biome)
+					}
+				}
+
+				if tt.restarts {
+					srv.SetLoadedBlock(8, tt.y, 8, registry.BlockStates["minecraft:glass"])
+					srv.SetLoadedBlock(24, tt.y, 8, registry.BlockStates["minecraft:glass"])
+					srv.Shutdown()
+				}
 			}
-		}
-
-		sign, ok := srv.BlockEntityTagAt(2, -60, 2)
-		if !ok {
-			t.Fatalf("%s: no sign block entity", run)
-		}
-		messages, color, glowing := signFront(t, sign)
-		// The lines are text components in memory; the file keeps them JSON.
-		want := []string{"Hello", "map[color:red text:golem]", "", ""}
-		if !slices.Equal(messages, want) {
-			t.Errorf("%s: front messages = %q, want %q", run, messages, want)
-		}
-		if color != "blue" || !glowing {
-			t.Errorf("%s: front colour %q glowing %v, want blue and glowing", run, color, glowing)
-		}
-		if got := chestItems(t, srv, 4, -60, 2); !maps.Equal(got, wantPlainChest) {
-			t.Errorf("%s: chest items = %v, want %v", run, got, wantPlainChest)
-		}
-		if got := chestItems(t, srv, 18, -60, 2); !maps.Equal(got, wantSwordChest) {
-			t.Errorf("%s: sword chest items = %v, want %v", run, got, wantSwordChest)
-		}
-
-		// An edit makes the server save the chunk it upgraded.
-		srv.SetLoadedBlock(8, -60, 8, registry.BlockStates["minecraft:glass"])
-		srv.SetLoadedBlock(24, -60, 8, registry.BlockStates["minecraft:glass"])
-		srv.Shutdown()
-	}
-	check(t, "first load")
-	check(t, "after a restart")
-}
-
-// TestAVanilla1_16_5WorldLoadsItsChunks loads a region file vanilla 1.16.5
-// wrote, in the layout before 1.18: the sign keeps its text and colour,
-// grass is short grass, both chests hold what vanilla 26.3 reads from the
-// file, the ground is where it was and the biome is superflat's plains.
-func TestAVanilla1_16_5WorldLoadsItsChunks(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.SurvivalConfig()
-	cfg.LevelName, _ = oldWorld(t, "vanilla-1.16.5-r.0.0.mca")
-
-	srv, _ := servertest.Start(t, cfg)
-	release0 := srv.HoldChunk(0, 0)
-	defer release0()
-	release1 := srv.HoldChunk(16, 0)
-	defer release1()
-	wantSign, _ := registry.FindState("minecraft:oak_sign", map[string]string{"rotation": "0"})
-	for _, b := range []struct {
-		x, y, z int32
-		want    uint16
-	}{
-		{2, 4, 2, wantSign},
-		{6, 4, 2, registry.BlockStates["minecraft:short_grass"]},
-		{2, 3, 2, registry.BlockStates["minecraft:grass_block"]},
-		{2, 0, 2, registry.BlockStates["minecraft:bedrock"]},
-		{18, 4, 4, registry.BlockStates["minecraft:stone"]},
-	} {
-		if got := srv.BlockAt(b.x, b.y, b.z); got != b.want {
-			t.Errorf("block at (%d,%d,%d) = %d, want %d", b.x, b.y, b.z, got, b.want)
-		}
-	}
-	sign, ok := srv.BlockEntityTagAt(2, 4, 2)
-	if !ok {
-		t.Fatal("no sign block entity")
-	}
-	messages, color, glowing := signFront(t, sign)
-	want := []string{"Hello", "map[color:red text:golem]", "", ""}
-	if !slices.Equal(messages, want) {
-		t.Errorf("front messages = %q, want %q", messages, want)
-	}
-	// 1.16.5 has no glowing text: the fixture's GlowingText tag was never stored.
-	if color != "blue" || glowing {
-		t.Errorf("front colour %q glowing %v, want blue and not glowing", color, glowing)
-	}
-	if got := chestItems(t, srv, 4, 4, 2); !maps.Equal(got, wantPlainChest) {
-		t.Errorf("chest items = %v, want %v", got, wantPlainChest)
-	}
-	if got := chestItems(t, srv, 18, 4, 2); !maps.Equal(got, wantSwordChest) {
-		t.Errorf("sword chest items = %v, want %v", got, wantSwordChest)
-	}
-	if b := srv.OverworldBiomeAt(2, 4, 2); b != "minecraft:plains" {
-		t.Errorf("biome = %q, want minecraft:plains", b)
+			check(t, "first load")
+			if tt.restarts {
+				check(t, "after a restart")
+			}
+		})
 	}
 }
 

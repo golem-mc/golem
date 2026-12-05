@@ -86,20 +86,3 @@ func TestTagQueryAnswersOperator(t *testing.T) {
 		t.Errorf("unknown entity was answered: next reply is transaction %d, want 45", id)
 	}
 }
-
-// TestTagQueryIgnoresNonOperator has a player below permission level 2 send
-// both queries: nothing comes back.
-func TestTagQueryIgnoresNonOperator(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	_, c := servertest.Join(t, cfg, "Visitor")
-
-	sendBlockTagQuery(c, 1, 1, 63, 1)
-	sendEntityTagQuery(c, 2, c.PlayerEntityID)
-	c.SettleAndCollect(func(id int32, _ []byte) {
-		if id == protocol.IDPlayTagQuery {
-			t.Errorf("a non-operator's tag query was answered")
-		}
-	})
-}

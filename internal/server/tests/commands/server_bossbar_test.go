@@ -174,73 +174,61 @@ func TestBossbarAddAndSetPlayers(t *testing.T) {
 	bob.Disconnect()
 }
 
-// TestBossbarSetValue runs /bossbar set value: the fill the value puts the
-// bar at reaches the players on it, and a value the bar is already at sends
-// nothing and answers with its unchanged message.
-func TestBossbarSetValue(t *testing.T) {
+func TestBossbarSetOnAPlayersBar(t *testing.T) {
 	t.Parallel()
-	srv, alice, bob := bossbarTwoPlayers(t)
+	for _, tc := range []struct {
+		name string
+		run  func(t *testing.T, srv *server.Server, alice, bob *servertest.Client, bar uuid.UUID)
+	}{
+		{"value", func(t *testing.T, srv *server.Server, alice, bob *servertest.Client, bar uuid.UUID) {
+			alice.ChatCommand("bossbar set test:bar value 50")
+			alice.ExpectCommandFeedbackText("commands.bossbar.set.value.success",
+				testBarDisplay, servertest.NumberText(50))
+			expectBossBarProgress(t, bob, bar, 0.5)
 
-	alice.ChatCommand(`bossbar add test:bar "The Test Bar"`)
-	alice.ExpectCommandFeedbackText("commands.bossbar.create.success", testBarDisplay)
-	alice.ChatCommand("bossbar set test:bar players Bob")
-	alice.ExpectCommandFeedbackText("commands.bossbar.set.players.success.some",
-		testBarDisplay, servertest.NumberText(1), servertest.PlayerDisplayComponent("Bob"))
-	bar := expectBossBarAdd(t, bob, "The Test Bar", 0)
+			alice.ChatCommand("bossbar set test:bar value 50")
+			alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.set.value.unchanged"))
+			expectNoBossEvent(t, srv, bob)
 
-	alice.ChatCommand("bossbar set test:bar value 50")
-	alice.ExpectCommandFeedbackText("commands.bossbar.set.value.success",
-		testBarDisplay, servertest.NumberText(50))
-	expectBossBarProgress(t, bob, bar, 0.5)
+			input := "bossbar set test:bar value -7"
+			alice.ChatCommand(input)
+			alice.ExpectCommandError(
+				servertest.CommandErrorMessageForTest("argument.integer.low", "0", "-7"),
+				servertest.CommandErrorContextForTest(input, strings.Index(input, "-7")),
+			)
+		}},
+		{"visible", func(t *testing.T, srv *server.Server, alice, bob *servertest.Client, bar uuid.UUID) {
+			alice.ChatCommand("bossbar set test:bar visible false")
+			alice.ExpectCommandFeedbackText("commands.bossbar.set.visible.success.hidden", testBarDisplay)
+			expectBossBarRemove(t, bob, bar)
 
-	alice.ChatCommand("bossbar set test:bar value 50")
-	alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.set.value.unchanged"))
-	expectNoBossEvent(t, srv, bob)
+			alice.ChatCommand("bossbar set test:bar visible false")
+			alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.set.visibility.unchanged.hidden"))
+			expectNoBossEvent(t, srv, bob)
 
-	// The value's bound is the walk's: a value below the zero the argument
-	// starts at is refused where it was typed.
-	input := "bossbar set test:bar value -7"
-	alice.ChatCommand(input)
-	alice.ExpectCommandError(
-		servertest.CommandErrorMessageForTest("argument.integer.low", "0", "-7"),
-		servertest.CommandErrorContextForTest(input, strings.Index(input, "-7")),
-	)
+			alice.ChatCommand("bossbar set test:bar visible true")
+			alice.ExpectCommandFeedbackText("commands.bossbar.set.visible.success.visible", testBarDisplay)
+			if got := expectBossBarAdd(t, bob, "The Test Bar", 0); got != bar {
+				t.Errorf("the re-add named bar %s, want the one bar %s", got, bar)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, alice, bob := bossbarTwoPlayers(t)
 
-	alice.Disconnect()
-	bob.Disconnect()
-}
+			alice.ChatCommand(`bossbar add test:bar "The Test Bar"`)
+			alice.ExpectCommandFeedbackText("commands.bossbar.create.success", testBarDisplay)
+			alice.ChatCommand("bossbar set test:bar players Bob")
+			alice.ExpectCommandFeedbackText("commands.bossbar.set.players.success.some",
+				testBarDisplay, servertest.NumberText(1), servertest.PlayerDisplayComponent("Bob"))
+			bar := expectBossBarAdd(t, bob, "The Test Bar", 0)
 
-// TestBossbarSetVisible runs /bossbar set visible: hiding a bar removes it
-// from the players on it without taking them off it, and showing it again
-// adds it back with the fill and title they last saw.
-func TestBossbarSetVisible(t *testing.T) {
-	t.Parallel()
-	srv, alice, bob := bossbarTwoPlayers(t)
+			tc.run(t, srv, alice, bob, bar)
 
-	alice.ChatCommand(`bossbar add test:bar "The Test Bar"`)
-	alice.ExpectCommandFeedbackText("commands.bossbar.create.success", testBarDisplay)
-	alice.ChatCommand("bossbar set test:bar players Bob")
-	alice.ExpectCommandFeedbackText("commands.bossbar.set.players.success.some",
-		testBarDisplay, servertest.NumberText(1), servertest.PlayerDisplayComponent("Bob"))
-	bar := expectBossBarAdd(t, bob, "The Test Bar", 0)
-
-	alice.ChatCommand("bossbar set test:bar visible false")
-	alice.ExpectCommandFeedbackText("commands.bossbar.set.visible.success.hidden", testBarDisplay)
-	expectBossBarRemove(t, bob, bar)
-
-	alice.ChatCommand("bossbar set test:bar visible false")
-	alice.ExpectCommandFailure(servertest.CommandErrorMessageForTest("commands.bossbar.set.visibility.unchanged.hidden"))
-	expectNoBossEvent(t, srv, bob)
-
-	// The players the bar still names are who it comes back to.
-	alice.ChatCommand("bossbar set test:bar visible true")
-	alice.ExpectCommandFeedbackText("commands.bossbar.set.visible.success.visible", testBarDisplay)
-	if got := expectBossBarAdd(t, bob, "The Test Bar", 0); got != bar {
-		t.Errorf("the re-add named bar %s, want the one bar %s", got, bar)
+			alice.Disconnect()
+			bob.Disconnect()
+		})
 	}
-
-	alice.Disconnect()
-	bob.Disconnect()
 }
 
 // TestBossbarRefusals checks the words the command answers with when it

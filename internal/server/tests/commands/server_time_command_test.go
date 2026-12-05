@@ -30,37 +30,50 @@ func longArg(v int64) protocol.Text { return protocol.Text{Long: &v} }
 
 func floatArg(v float32) protocol.Text { return protocol.Text{Float: &v} }
 
-// TestTimeSetNumeric sets the time of day to a numeric value and checks that
-// the feedback message matches vanilla's "Set minecraft:overworld to <n> tick(s)"
-// and that the time is broadcast to all players.
-func TestTimeSetNumeric(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) {
-		s.SetTimeSync(0)  // disable periodic time sync so it doesn't interfere
-		s.SetPaused(true) // freeze the clock so the tick loop does not advance it
-	})
-
-	c.ChatCommand("time set 1000")
-
-	// The player gets the feedback message.
-	c.ExpectTimeFeedback("commands.time.set.absolute", textArg("minecraft:overworld"), intArg(1000))
-	// The player also gets the broadcast Update Time packet.
-	c.ExpectUpdateTime(1000)
-
-	// The world's time was actually changed.
-	if _, dayTime := srv.Time(); dayTime != 1000 {
-		t.Errorf("dayTime = %d, want 1000", dayTime)
-	}
-
-	c.Disconnect()
+type timeStep struct {
+	command string
+	key     string
+	args    []protocol.Text
+	day     int64   // the Update Time day time; negative when none is sent
+	rate    float32 // the Update Time rate, read only when withRate is set
+	check   func(t *testing.T, srv *server.Server)
 }
 
-// TestTimeSetMarker sets the time to a named marker like "noon" and checks the
-// feedback message.
-func TestTimeSetMarker(t *testing.T) {
+func runTimeSteps(t *testing.T, srv *server.Server, c *servertest.Client, steps []timeStep, withRate bool) {
+	t.Helper()
+	for _, s := range steps {
+		c.ChatCommand(s.command)
+		c.ExpectTimeFeedback(s.key, s.args...)
+		switch {
+		case s.day < 0:
+		case withRate:
+			c.ExpectUpdateTimeWithRate(s.day, s.rate)
+		default:
+			c.ExpectUpdateTime(s.day)
+		}
+		if s.check != nil {
+			s.check(t, srv)
+		}
+	}
+}
+
+func wantDayTime(want int64) func(t *testing.T, srv *server.Server) {
+	return func(t *testing.T, srv *server.Server) {
+		if _, dayTime := srv.Time(); dayTime != want {
+			t.Errorf("dayTime = %d, want %d", dayTime, want)
+		}
+	}
+}
+
+func wantPaused(want bool) func(t *testing.T, srv *server.Server) {
+	return func(t *testing.T, srv *server.Server) {
+		if srv.IsPaused() != want {
+			t.Errorf("paused = %v, want %v", srv.IsPaused(), want)
+		}
+	}
+}
+
+func TestTimeCommandFeedback(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.OnlineMode = false
@@ -70,45 +83,50 @@ func TestTimeSetMarker(t *testing.T) {
 		s.SetPaused(true)
 	})
 
-	c.ChatCommand("time set noon")
-	c.ExpectTimeFeedback("commands.time.set.time_marker", textArg("minecraft:overworld"), textArg("minecraft:noon"))
-	c.ExpectUpdateTime(6000)
-
-	if _, dayTime := srv.Time(); dayTime != 6000 {
-		t.Errorf("dayTime = %d, want 6000", dayTime)
-	}
+	ow := textArg("minecraft:overworld")
+	// time add passes the new total as a long, where set passes its own int argument.
+	runTimeSteps(t, srv, c, []timeStep{
+		{"time set 6000", "commands.time.set.absolute", []protocol.Text{ow, intArg(6000)}, 6000, 0, wantDayTime(6000)},
+		{"time set 1000", "commands.time.set.absolute", []protocol.Text{ow, intArg(1000)}, 1000, 0, wantDayTime(1000)},
+		{"time add 500", "commands.time.set.absolute", []protocol.Text{ow, longArg(1500)}, 1500, 0, wantDayTime(1500)},
+		{"time set noon", "commands.time.set.time_marker", []protocol.Text{ow, textArg("minecraft:noon")}, 6000, 0, wantDayTime(6000)},
+		{"time query time", "commands.time.query.absolute", []protocol.Text{ow, longArg(6000)}, -1, 0, nil},
+		{"time of minecraft:overworld set 1000", "commands.time.set.absolute", []protocol.Text{ow, intArg(1000)}, 1000, 0, wantDayTime(1000)},
+	}, false)
 
 	c.Disconnect()
 }
 
-// TestTimeAdd adds to the time of day and checks the feedback reports the new
-// total.
-func TestTimeAdd(t *testing.T) {
+func TestTimeClockRunning(t *testing.T) {
 	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) {
-		s.SetTimeSync(0)  // disable periodic time sync so it doesn't interfere
-		s.SetPaused(true) // freeze the clock so the tick loop does not advance it
-	})
-
-	// Add 500 ticks.
-	c.ChatCommand("time set 1000")
-	c.ExpectTimeFeedback("commands.time.set.absolute", textArg("minecraft:overworld"), intArg(1000))
-	c.ExpectUpdateTime(1000)
-
-	c.ChatCommand("time add 500")
-	// vanilla: TimeCommand.addTime passes the new total as a long, where
-	// set passes its own int argument.
-	c.ExpectTimeFeedback("commands.time.set.absolute", textArg("minecraft:overworld"), longArg(1500))
-	c.ExpectUpdateTime(1500)
-
-	if _, dayTime := srv.Time(); dayTime != 1500 {
-		t.Errorf("dayTime = %d, want 1500", dayTime)
+	ow := []protocol.Text{textArg("minecraft:overworld")}
+	for _, tc := range []struct {
+		name  string
+		steps []timeStep
+	}{
+		{"pause and resume", []timeStep{
+			{"time set 1000", "commands.time.set.absolute", append(slices.Clone(ow), intArg(1000)), 1000, 1, nil},
+			{"time pause", "commands.time.pause", ow, 1000, 0, wantPaused(true)},
+			{"time resume", "commands.time.resume", ow, 1000, 1, wantPaused(false)},
+		}},
+		{"rate", []timeStep{
+			{"time pause", "commands.time.pause", ow, 0, 0, nil},
+			{"time resume", "commands.time.resume", ow, 0, 1, nil},
+			{"time rate 2", "commands.time.rate", append(slices.Clone(ow), floatArg(2)), 0, 2, func(t *testing.T, srv *server.Server) {
+				if rate := srv.GetRate(); rate != 2 {
+					t.Errorf("rate = %v, want 2", rate)
+				}
+			}},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.OnlineMode = false
+			srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) { s.SetTimeSync(0) })
+			runTimeSteps(t, srv, c, tc.steps, true)
+			c.Disconnect()
+		})
 	}
-
-	c.Disconnect()
 }
 
 // TestTimeQueryGametime queries the game time (world age).
@@ -130,110 +148,6 @@ func TestTimeQueryGametime(t *testing.T) {
 	c.ChatCommand("time query gametime")
 	worldAge, _ := srv.Time()
 	c.ExpectTimeFeedback("commands.time.query.gametime", longArg(worldAge))
-
-	c.Disconnect()
-}
-
-// TestTimeQueryTime queries the time of day.
-func TestTimeQueryTime(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) {
-		s.SetTimeSync(0)
-		s.SetPaused(true)
-	})
-
-	c.ChatCommand("time set 6000")
-	c.ExpectTimeFeedback("commands.time.set.absolute", textArg("minecraft:overworld"), intArg(6000))
-	c.ExpectUpdateTime(6000)
-
-	c.ChatCommand("time query time")
-	c.ExpectTimeFeedback("commands.time.query.absolute", textArg("minecraft:overworld"), longArg(6000))
-
-	c.Disconnect()
-}
-
-// TestTimePauseResume checks that pausing the clock stops it advancing and
-// resuming starts it again.
-func TestTimePauseResume(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) { s.SetTimeSync(0) })
-
-	c.ChatCommand("time set 1000")
-	c.ExpectTimeFeedback("commands.time.set.absolute", textArg("minecraft:overworld"), intArg(1000))
-	c.ExpectUpdateTime(1000)
-
-	c.ChatCommand("time pause")
-	c.ExpectTimeFeedback("commands.time.pause", textArg("minecraft:overworld"))
-	// The broadcast after pause carries rate 0.
-	c.ExpectUpdateTimeWithRate(1000, 0)
-
-	if !srv.IsPaused() {
-		t.Error("expected clock to be paused")
-	}
-
-	c.ChatCommand("time resume")
-	c.ExpectTimeFeedback("commands.time.resume", textArg("minecraft:overworld"))
-	c.ExpectUpdateTimeWithRate(1000, 1)
-
-	if srv.IsPaused() {
-		t.Error("expected clock to not be paused")
-	}
-
-	c.Disconnect()
-}
-
-// TestTimeRate sets the clock rate and checks the feedback.
-func TestTimeRate(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	srv, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) { s.SetTimeSync(0) })
-
-	// Pause, then resume, so the clock is running but the tick loop has not
-	// advanced the time much.
-	c.ChatCommand("time pause")
-	c.ExpectTimeFeedback("commands.time.pause", textArg("minecraft:overworld"))
-	c.ExpectUpdateTimeWithRate(0, 0)
-
-	c.ChatCommand("time resume")
-	c.ExpectTimeFeedback("commands.time.resume", textArg("minecraft:overworld"))
-	c.ExpectUpdateTimeWithRate(0, 1)
-
-	c.ChatCommand("time rate 2")
-	// The rate the feedback carries renders the way a Java float renders:
-	// always with a decimal point.
-	c.ExpectTimeFeedback("commands.time.rate", textArg("minecraft:overworld"), floatArg(2))
-	c.ExpectUpdateTimeWithRate(0, 2)
-
-	if rate := srv.GetRate(); rate != 2 {
-		t.Errorf("rate = %v, want 2", rate)
-	}
-
-	c.Disconnect()
-}
-
-// TestTimeOfClock tests that /time of <clock> works the same as /time for the
-// overworld clock.
-func TestTimeOfClock(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-
-	_, c := servertest.Join(t, cfg, "Testificate", servertest.OpsListing(t, "Testificate"), func(s *server.Server) {
-		s.SetTimeSync(0)
-		s.SetPaused(true)
-	})
-
-	c.ChatCommand("time of minecraft:overworld set 1000")
-	c.ExpectTimeFeedback("commands.time.set.absolute", textArg("minecraft:overworld"), intArg(1000))
-	c.ExpectUpdateTime(1000)
 
 	c.Disconnect()
 }

@@ -377,147 +377,86 @@ func crossIntoPreparedNether(t *testing.T, name string, columns [][2]int32) (x, 
 	return x, y, z, srv.LoadBlockInDimension(world.NetherName, x, y, z) == portalX
 }
 
-// TestEndPortalGoesBothWays checks the way into the end and the way out: an
-// end portal block takes whoever stands in it to the end's arrival — its
-// platform in place under them — and in the end the same block holds the end
-// credits over the way back, whose ending respawns the player to their own
-// spawn. Both blocks are placed by the test, there being no item or frame
-// here to make one from.
 func TestEndPortalGoesBothWays(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	srv, c := servertest.Join(t, cfg, "Ender")
+	tests := []struct {
+		name  string
+		bed   bool
+		wantX float64
+		wantY float64
+		wantZ float64
+	}{
+		{"world spawn", false, 0.5, 64, 0.5},
+		{"bed stand-up", true, 4.5, 64, 1.5},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.BlockTestConfig()
+			srv, c := servertest.Join(t, cfg, "Ender")
+			if tt.bed {
+				servertest.StandABedAndSetTheSpawn(t, srv, c)
+			}
 
-	endPortal := srv.EndPortalState()
-	arrival := world.EndArrival()
-	obsidian, _, _, _ := servertest.PortalStates(t)
+			endPortal := srv.EndPortalState()
+			arrival := world.EndArrival()
+			obsidian, _, _, _ := servertest.PortalStates(t)
 
-	// An end portal in the overworld, a few steps out for the fall into it.
-	if !srv.SetBlock(10, servertest.PortalFloorY-1, 10, endPortal) {
-		t.Fatal("placing the end portal block failed")
-	}
+			if !srv.SetBlock(10, servertest.PortalFloorY-1, 10, endPortal) {
+				t.Fatal("placing the end portal block failed")
+			}
 
-	c.MoveTo(10.5, servertest.PortalFloorY-1, 10.5, 0, 0)
-	// The crossing: a Respawn naming the end, and the stream of it read
-	// through the way a client does.
-	data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn)
-	if !ok {
-		t.Fatal("no respawn arrived for standing in the end portal")
-	}
-	r := protocol.NewReader(data)
-	if got := r.ReadVarInt(); got != registry.MustID("minecraft:dimension_type", world.EndType) {
-		t.Errorf("respawn dimension type = %d, want the end's", got)
-	}
-	if got := r.ReadString(32767); got != world.EndName {
-		t.Errorf("respawn dimension = %q, want %q", got, world.EndName)
-	}
-	if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
-		t.Fatal("the end never arrived around the crossing")
-	}
-	servertest.WaitFor(t, srv, 200, func() bool {
-		return srv.PlayerDimension("Ender") == world.EndName
-	})
+			c.MoveTo(10.5, servertest.PortalFloorY-1, 10.5, 0, 0)
+			data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn)
+			if !ok {
+				t.Fatal("no respawn arrived for standing in the end portal")
+			}
+			r := protocol.NewReader(data)
+			if got := r.ReadVarInt(); got != registry.MustID("minecraft:dimension_type", world.EndType) {
+				t.Errorf("respawn dimension type = %d, want the end's", got)
+			}
+			if got := r.ReadString(32767); got != world.EndName {
+				t.Errorf("respawn dimension = %q, want %q", got, world.EndName)
+			}
+			if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
+				t.Fatal("the end never arrived around the crossing")
+			}
+			servertest.WaitFor(t, srv, 200, func() bool {
+				return srv.PlayerDimension("Ender") == world.EndName
+			})
 
-	// The arrival, at the platform: the obsidian of it under the feet.
-	pos := srv.PlayerPosition("Ender")
-	if pos.X != float64(arrival.X)+0.5 || pos.Y != float64(arrival.Y) || pos.Z != float64(arrival.Z)+0.5 {
-		t.Errorf("end arrival = (%v, %v, %v), want the arrival platform (%v, %v, %v)",
-			pos.X, pos.Y, pos.Z, float64(arrival.X)+0.5, arrival.Y, float64(arrival.Z)+0.5)
-	}
-	servertest.WaitFor(t, srv, 200, func() bool {
-		return srv.LoadBlockInDimension(world.EndName, arrival.X, arrival.Y-1, arrival.Z) == obsidian
-	})
+			pos := srv.PlayerPosition("Ender")
+			if pos.X != float64(arrival.X)+0.5 || pos.Y != float64(arrival.Y) || pos.Z != float64(arrival.Z)+0.5 {
+				t.Errorf("end arrival = (%v, %v, %v), want the arrival platform (%v, %v, %v)",
+					pos.X, pos.Y, pos.Z, float64(arrival.X)+0.5, arrival.Y, float64(arrival.Z)+0.5)
+			}
+			servertest.WaitFor(t, srv, 200, func() bool {
+				return srv.LoadBlockInDimension(world.EndName, arrival.X, arrival.Y-1, arrival.Z) == obsidian
+			})
 
-	// The way back: an end portal block in the end, stood in, holds the
-	// credits on the first exit — the client rolls them and ends them with
-	// the respawn request, which takes the player to their spawn — this
-	// player has none of their own, so the world's. The portal goes into
-	// the arrival cell the feet are standing in, once the chunks around
-	// the arrival have loaded far enough to take it.
-	servertest.WaitFor(t, srv, 200, func() bool {
-		return srv.BlockInDimension(world.EndName, arrival.X, arrival.Y, arrival.Z) == 0 &&
-			srv.BlockInDimension(world.EndName, arrival.X, arrival.Y-1, arrival.Z) == obsidian
-	})
-	if !srv.SetBlockInDimension(world.EndName, arrival.X, arrival.Y, arrival.Z, endPortal) {
-		t.Fatal("placing the end's own end portal failed")
-	}
-	servertest.ExpectEndCredits(t, c, srv)
-	c.PerformRespawn()
-	servertest.WaitFor(t, srv, 400, func() bool {
-		return srv.PlayerDimension("Ender") == world.DimensionName
-	})
-	// The way back's own stream, read through too.
-	if _, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn); !ok {
-		t.Fatal("no respawn arrived for the way back from the end")
-	}
-	if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
-		t.Fatal("the overworld never arrived around the way back")
-	}
-	back := srv.PlayerPosition("Ender")
-	if back.X != 0.5 || back.Y != 64 || back.Z != 0.5 {
-		t.Errorf("the return from the end = (%v, %v, %v), want the world spawn (0.5, 64, 0.5)",
-			back.X, back.Y, back.Z)
-	}
-}
-
-// TestEndPortalReturnUsesTheBedStandUp checks the way back from the end runs
-// the same stand-up search a death at the bed would: a player with a bed
-// spawn comes back beside the bed rather than inside it. vanilla:
-// EndPortalBlock calls findRespawnPositionAndUseSpawnBlock.
-func TestEndPortalReturnUsesTheBedStandUp(t *testing.T) {
-	t.Parallel()
-	cfg := servertest.BlockTestConfig()
-	srv, c := servertest.Join(t, cfg, "Ender")
-
-	servertest.StandABedAndSetTheSpawn(t, srv, c)
-
-	endPortal := srv.EndPortalState()
-	arrival := world.EndArrival()
-	obsidian, _, _, _ := servertest.PortalStates(t)
-
-	// An end portal in the overworld, a few steps out for the fall into it.
-	if !srv.SetBlock(10, servertest.PortalFloorY-1, 10, endPortal) {
-		t.Fatal("placing the end portal block failed")
-	}
-	c.MoveTo(10.5, servertest.PortalFloorY-1, 10.5, 0, 0)
-	if _, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn); !ok {
-		t.Fatal("no respawn arrived for standing in the end portal")
-	}
-	if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
-		t.Fatal("the end never arrived around the crossing")
-	}
-	servertest.WaitFor(t, srv, 200, func() bool {
-		return srv.PlayerDimension("Ender") == world.EndName
-	})
-	servertest.WaitFor(t, srv, 200, func() bool {
-		return srv.LoadBlockInDimension(world.EndName, arrival.X, arrival.Y-1, arrival.Z) == obsidian
-	})
-
-	// The way back: an end portal block in the end takes the player to their
-	// bed's stand-up cell, loaded back from the overworld the walk away saved —
-	// held on the end credits until its respawn request ends them.
-	servertest.WaitFor(t, srv, 200, func() bool {
-		return srv.BlockInDimension(world.EndName, arrival.X, arrival.Y, arrival.Z) == 0 &&
-			srv.BlockInDimension(world.EndName, arrival.X, arrival.Y-1, arrival.Z) == obsidian
-	})
-	if !srv.SetBlockInDimension(world.EndName, arrival.X, arrival.Y, arrival.Z, endPortal) {
-		t.Fatal("placing the end's own end portal failed")
-	}
-	servertest.ExpectEndCredits(t, c, srv)
-	c.PerformRespawn()
-	servertest.WaitFor(t, srv, 400, func() bool {
-		return srv.PlayerDimension("Ender") == world.DimensionName
-	})
-	if _, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn); !ok {
-		t.Fatal("no respawn arrived for the way back from the end")
-	}
-	if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
-		t.Fatal("the overworld never arrived around the way back")
-	}
-	back := srv.PlayerPosition("Ender")
-	if back.X != 4.5 || back.Y != 64 || back.Z != 1.5 {
-		t.Errorf("the return from the end = (%v, %v, %v), want the bed's stand-up cell (4.5, 64, 1.5)",
-			back.X, back.Y, back.Z)
+			servertest.WaitFor(t, srv, 200, func() bool {
+				return srv.BlockInDimension(world.EndName, arrival.X, arrival.Y, arrival.Z) == 0 &&
+					srv.BlockInDimension(world.EndName, arrival.X, arrival.Y-1, arrival.Z) == obsidian
+			})
+			if !srv.SetBlockInDimension(world.EndName, arrival.X, arrival.Y, arrival.Z, endPortal) {
+				t.Fatal("placing the end's own end portal failed")
+			}
+			servertest.ExpectEndCredits(t, c, srv)
+			c.PerformRespawn()
+			servertest.WaitFor(t, srv, 400, func() bool {
+				return srv.PlayerDimension("Ender") == world.DimensionName
+			})
+			if _, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn); !ok {
+				t.Fatal("no respawn arrived for the way back from the end")
+			}
+			if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
+				t.Fatal("the overworld never arrived around the way back")
+			}
+			back := srv.PlayerPosition("Ender")
+			if back.X != tt.wantX || back.Y != tt.wantY || back.Z != tt.wantZ {
+				t.Errorf("the return from the end = (%v, %v, %v), want (%v, %v, %v)",
+					back.X, back.Y, back.Z, tt.wantX, tt.wantY, tt.wantZ)
+			}
+		})
 	}
 }
 

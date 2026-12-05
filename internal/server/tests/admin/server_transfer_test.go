@@ -24,55 +24,61 @@ func expectTransfer(t *testing.T, c *servertest.Client, host string, port int32)
 	}
 }
 
-// TestTransferCommand runs /transfer with a host and a port: the operator
-// running it is handed the Transfer packet for that host and port, then the
-// feedback naming them.
-func TestTransferCommand(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	_, _, alice, _ := servertest.AdminPair(t, cfg, servertest.WriteAdminFiles(t, nil, nil, nil))
-
-	alice.ChatCommand("transfer 127.0.0.1 25852")
-	expectTransfer(t, alice, "127.0.0.1", 25852)
-
-	feedback := servertest.FeedbackComponent(t, alice)
-	if feedback.Translate != "commands.transfer.success.single" {
-		t.Fatalf("transfer feedback key = %q, want commands.transfer.success.single", feedback.Translate)
+func TestTargetedCommandFeedback(t *testing.T) {
+	transferArgs := func(target, host string) func([]protocol.Text) bool {
+		return func(with []protocol.Text) bool {
+			return len(with) == 3 && with[0].Text == target && with[1].Text == host &&
+				with[2].Number != nil && *with[2].Number == 25852
+		}
 	}
-	if len(feedback.With) != 3 || feedback.With[0].Text != "Alice" ||
-		feedback.With[1].Text != "127.0.0.1" ||
-		feedback.With[2].Number == nil || *feedback.With[2].Number != 25852 {
-		t.Errorf("transfer feedback args = %+v, want Alice, 127.0.0.1 and 25852", feedback.With)
+	tests := []struct {
+		name    string
+		command string
+		key     string
+		args    func([]protocol.Text) bool
+		want    string
+		before  func(t *testing.T, alice, bob *servertest.Client)
+		after   func(t *testing.T, alice, bob *servertest.Client)
+	}{
+		{"transfer to a host", "transfer 127.0.0.1 25852", "commands.transfer.success.single",
+			transferArgs("Alice", "127.0.0.1"), "Alice, 127.0.0.1 and 25852",
+			func(t *testing.T, alice, bob *servertest.Client) { expectTransfer(t, alice, "127.0.0.1", 25852) }, nil},
+		{"transfer another player", "transfer example.org 25852 Bob", "commands.transfer.success.single",
+			transferArgs("Bob", "example.org"), "Bob, example.org and 25852",
+			func(t *testing.T, alice, bob *servertest.Client) { expectTransfer(t, bob, "example.org", 25852) }, nil},
+		{"kick", "kick Bob Bye bye", "commands.kick.success",
+			func(with []protocol.Text) bool {
+				return len(with) == 2 && with[0].Text == "Bob" && with[1].Text == "Bye bye"
+			}, "Bob and Bye bye", nil,
+			func(t *testing.T, alice, bob *servertest.Client) {
+				servertest.ExpectDisconnect(t, bob, protocol.Text{Text: "Bye bye"})
+			}},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Default()
+			cfg.OnlineMode = false
+			_, _, alice, bob := servertest.AdminPair(t, cfg, servertest.WriteAdminFiles(t, nil, nil, nil))
 
-	alice.Disconnect()
-}
+			alice.ChatCommand(tt.command)
+			if tt.before != nil {
+				tt.before(t, alice, bob)
+			}
+			feedback := servertest.FeedbackComponent(t, alice)
+			if feedback.Translate != tt.key {
+				t.Fatalf("feedback key = %q, want %s", feedback.Translate, tt.key)
+			}
+			if !tt.args(feedback.With) {
+				t.Errorf("feedback args = %+v, want %s", feedback.With, tt.want)
+			}
+			if tt.after != nil {
+				tt.after(t, alice, bob)
+			}
 
-// TestTransferTargetsAnotherPlayer runs /transfer naming a player: the
-// target receives the Transfer packet and the runner the feedback naming
-// the target, who alone is moved.
-func TestTransferTargetsAnotherPlayer(t *testing.T) {
-	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	_, _, alice, bob := servertest.AdminPair(t, cfg, servertest.WriteAdminFiles(t, nil, nil, nil))
-
-	alice.ChatCommand("transfer example.org 25852 Bob")
-	expectTransfer(t, bob, "example.org", 25852)
-
-	feedback := servertest.FeedbackComponent(t, alice)
-	if feedback.Translate != "commands.transfer.success.single" {
-		t.Fatalf("transfer feedback key = %q, want commands.transfer.success.single", feedback.Translate)
+			alice.Disconnect()
+		})
 	}
-	if len(feedback.With) != 3 || feedback.With[0].Text != "Bob" ||
-		feedback.With[1].Text != "example.org" ||
-		feedback.With[2].Number == nil || *feedback.With[2].Number != 25852 {
-		t.Errorf("transfer feedback args = %+v, want Bob, example.org and 25852", feedback.With)
-	}
-
-	bob.Disconnect()
-	alice.Disconnect()
 }
 
 // TestTransferNeedsAnOperator checks the refusal a non-op meets: vanilla's
