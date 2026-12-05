@@ -797,6 +797,6 @@ func (m *Mob) RideLanding(w World, fromX, fromY, fromZ float64, onGround bool) (
 	if !effect.Powder {
 		damage, hurt, soft = m.fallBlow(landed, effect)
 	}
-	m.climbedFrom = ""
+	m.climbed = false
 	return landed, damage, hurt, soft, effect
 }

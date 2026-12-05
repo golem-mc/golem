@@ -366,3 +366,40 @@ func TestATamedWolfLandingInALadderCellDiesFromAHighPlace(t *testing.T) {
 		t.Errorf("pet death message = %q, want %q", got, want.Bytes())
 	}
 }
+
+func TestATamedWolfFallingFromARemovedLadderDiesFromAnOtherClimbable(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.MobTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, _, owner := wolfSceneWith(t, "Owner", cfg)
+	srv.RunLine("fill 4 64 1 4 75 3 stone")
+	srv.RunLine("fill 3 64 2 3 75 2 ladder[facing=west]")
+	id := srv.SpawnMob(wolfType, 3.5, 73.5, 2.5)
+	if !srv.TameMobFor(id, "Owner") {
+		t.Fatal("wolf not tamed")
+	}
+	identity, ok := srv.MobUUID(id)
+	if !ok {
+		t.Fatal("wolf has no UUID")
+	}
+	srv.RunLine("data merge entity " + identity + " {Health:1f}")
+	servertest.RunTicks(t, srv, 1)
+	srv.RunLine("fill 3 64 2 3 75 2 air")
+	owner.Settle()
+	servertest.RunTicks(t, srv, 40)
+
+	var want protocol.Buffer
+	want.PutText(protocol.Text{Translate: "death.fell.accident.other_climbable", With: []protocol.Text{
+		servertest.EntityDisplayComponent(wolfType, "entity.minecraft.wolf", uuid.MustParse(identity)),
+	}})
+	want.PutBool(false)
+	var got []byte
+	owner.SettleAndCollect(func(pid int32, data []byte) {
+		if pid == protocol.IDPlaySystemChat && bytes.Contains(data, []byte("death.")) {
+			got = data
+		}
+	})
+	if !bytes.Equal(got, want.Bytes()) {
+		t.Errorf("pet death message = %q, want %q", got, want.Bytes())
+	}
+}
