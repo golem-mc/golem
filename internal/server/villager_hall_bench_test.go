@@ -66,8 +66,11 @@ func benchVillagerHall(b *testing.B, villagers, spacing, sitesPerRow, siteStep, 
 			x, z := int32(i%sitesPerRow-sitesPerRow/2)*int32(spacing), int32(i/sitesPerRow-sitesPerRow/2)*int32(spacing)
 			s.SetBlock(x, 64, z, air.DefaultState())
 			s.SetBlock(x, 65, z, air.DefaultState())
-			station, _ := registry.BlockByName("minecraft:" + hallStations[i%len(hallStations)])
-			s.SetBlock(x+1, 64, z, station.DefaultState())
+			if i%4 != 3 {
+				station, _ := registry.BlockByName("minecraft:" + hallStations[i%len(hallStations)])
+				s.SetBlock(x+1, 64, z, station.DefaultState())
+				s.SetBlock(x-1, 64, z, station.DefaultState())
+			}
 			s.spawnMobInDim(dim, entity.TypeVillager, float64(x)+0.5, 64, float64(z)+0.5, int64(i+1), nil)
 		}
 		for range 2000 / 200 {
