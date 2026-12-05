@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -103,15 +104,36 @@ func giveMannequin(t *testing.T, c *servertest.Client, srv *server.Server, comma
 	return w
 }
 
-func TestMannequinLandsOnPowderSnowFallingShape(t *testing.T) {
-	t.Parallel()
-	srv, c := joinMannequinOp(t, "Lander")
-	c.ChatCommand("setblock 3 64 3 powder_snow")
-	c.ChatCommand("summon mannequin 3.5 69 3.5")
-	awaitMannequin(t, c, srv)
-	c.Settle()
-	servertest.RunTicks(t, srv, 12)
-	if got := dataOfMannequin(t, c, srv, "Pos[1]"); !strings.HasPrefix(got, "64.89") {
-		t.Errorf("mannequin y = %s after its drop, want it landed on 64.9", got)
+func TestBodiesLandOnPowderSnowFallingShape(t *testing.T) {
+	for _, tc := range []struct{ kind, sound string }{
+		{"mannequin", "minecraft:entity.generic.small_fall"},
+		{"armor_stand", "minecraft:entity.armor_stand.fall"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			t.Parallel()
+			srv, c := joinMannequinOp(t, "Lander")
+			c.ChatCommand("setblock 3 64 3 powder_snow")
+			c.ChatCommand("summon " + tc.kind + " 3.5 69 3.5")
+			c.Settle()
+			var falls, other int
+			c.ReadTicks(srv, 12, func(id int32, data []byte) bool {
+				if id == protocol.IDPlaySoundEffect {
+					if name, _, _, _, _, _, _ := servertest.ReadAmbient(t, data); name == tc.sound {
+						falls++
+					} else if strings.Contains(name, "fall") {
+						other++
+					}
+				}
+				return false
+			})
+			if falls != 1 || other != 0 {
+				t.Errorf("heard %d %s and %d other fall sounds, want one and none", falls, tc.sound, other)
+			}
+			if tc.kind == "mannequin" {
+				if got := dataOfMannequin(t, c, srv, "Pos[1]"); !strings.HasPrefix(got, "64.89") {
+					t.Errorf("mannequin y = %s after its drop, want it landed on 64.9", got)
+				}
+			}
+		})
 	}
 }

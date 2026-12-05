@@ -65,3 +65,18 @@ func TestAMobDroppedIntoPowderSnowLandsOnItsFallingShape(t *testing.T) {
 		t.Errorf("zombie at y=%v on ground %v, want it landed on 63.9", m.Y, m.OnGround)
 	}
 }
+
+func TestAMobLeavingPowderSnowAboveItsFallingShapeLosesItsFall(t *testing.T) {
+	w := newTestWorld()
+	snow := defaultState(t, "minecraft:powder_snow")
+	w.set(171, 190, 170, snow)
+	w.set(172, 190, 170, snow)
+	m := aimless(NewMob(TypeZombie, 1, 171.5, 190.8, 170.5, 1))
+	m.FallDistance = 3
+	m.move(w, nil, 0.6, 0.16, 0)
+	m.bankFall(w, 171.5, 190.8, 170.5, false)
+	m.finishFall(w, nil, false)
+	if m.FallDistance != 0 {
+		t.Errorf("fall distance %v after the move, want the swept snow cell to clear it", m.FallDistance)
+	}
+}
