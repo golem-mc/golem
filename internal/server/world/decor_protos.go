@@ -600,7 +600,6 @@ func (b *decorProtoBuf) deflateRaw() {
 	b.out.Write(b.enc)
 }
 
-// inflate also reads the zlib files an older golem left in the proto directory.
 func (b *decorProtoBuf) inflate(data []byte) []byte {
 	if n, err := s2.DecodedLen(data); err == nil {
 		if cap(b.in) < n {
