@@ -47,3 +47,14 @@ func TestAPickOutOfReachGivesNothing(t *testing.T) {
 		t.Errorf("picked item %d, want the sheep egg: the cow out of reach answered", got.ItemID)
 	}
 }
+
+func TestMiddleClickingASpawnerMinecartPicksAMinecart(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.EggPlayer(t, "creative", "Picker", "minecraft:pig_spawn_egg", 1)
+	cart := srv.SpawnMinecartOfKind("minecraft:spawner_minecart", 0.5, 64, 2.5)
+	c.Settle()
+	got := servertest.PickedEntityStack(t, c, cart)
+	if got.ItemID != servertest.MustItemID(t, "minecraft:minecart") || got.Count != 1 {
+		t.Errorf("picked item %d x%d, want minecraft:minecart", got.ItemID, got.Count)
+	}
+}

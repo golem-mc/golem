@@ -91,6 +91,9 @@ func (c *client) entityPickResult(target int32) (protocol.ItemStack, bool) {
 			return protocol.ItemStack{}, false
 		}
 		item = it.kind.Name()
+		if item == entity.MinecartSpawner {
+			item = "minecraft:minecart"
+		}
 	} else if f := frameTracker.byID(s, w, target); f != nil {
 		s.framesMu.Lock()
 		if !inReach(f.minX, f.minY, f.minZ, f.maxX, f.maxY, f.maxZ) {
