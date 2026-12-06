@@ -1023,3 +1023,16 @@ func standKnockbackScale(a *entity.ArmorStand) float64 {
 	}
 	return 1
 }
+
+func (s *Server) douseArmorStand(w *world.World, id int32) {
+	s.armorStandsMu.Lock()
+	ent := standTracker.byIDLocked(s, w, id)
+	if ent == nil || ent.stand.FireTicks <= 0 {
+		s.armorStandsMu.Unlock()
+		return
+	}
+	ent.stand.FireTicks, ent.stand.Burning = 0, false
+	x, y, z := ent.stand.X, ent.stand.Y, ent.stand.Z
+	s.armorStandsMu.Unlock()
+	s.broadcastSoundPacketExcept(w, nil, s.extinguishSound(protocol.SoundCategoryNeutral, x, y, z))
+}

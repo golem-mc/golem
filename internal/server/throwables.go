@@ -548,6 +548,7 @@ type potionBreak struct {
 	players         []splashPlayerTell
 	mannequins      []mannequinEffectTell
 	waterMannequins []*mannequinEntity
+	waterStands     []int32
 
 	cloud []effect.Instance
 
@@ -669,6 +670,10 @@ func (s *Server) potionBreakOf(it *thrownEntity, dim *dimension, mobsByID map[in
 		for _, target := range it.throwable.WaterHits(it.throwable.X, it.throwable.Y, it.throwable.Z, targets) {
 			if target.Type == protocol.EntityTypeMannequin {
 				shl.waterMannequins = append(shl.waterMannequins, mannequinsByID[target.EntityID])
+				continue
+			}
+			if target.Type == protocol.EntityTypeArmorStand {
+				shl.waterStands = append(shl.waterStands, target.EntityID)
 				continue
 			}
 			if m := mobsByID[target.EntityID]; m != nil {
