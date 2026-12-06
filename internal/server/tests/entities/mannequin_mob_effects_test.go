@@ -1,0 +1,77 @@
+package entities
+
+import (
+	"testing"
+
+	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/servertest"
+)
+
+func mobsOfKind(srv *server.Server, kind string) (n int) {
+	for _, m := range srv.Mobs() {
+		if m.Kind == kind {
+			n++
+		}
+	}
+	return n
+}
+
+func TestMannequinMobEffects(t *testing.T) {
+	for _, tc := range []struct {
+		name, effect string
+		setup        []string
+		observe      func(*server.Server) bool
+	}{
+		{"oozing", "oozing", nil, func(srv *server.Server) bool { return mobsOfKind(srv, "minecraft:slime") > 0 }},
+		{"weaving", "weaving", nil, func(srv *server.Server) bool {
+			cobweb := servertest.BlockState(t, "minecraft:cobweb")
+			for x := int32(4); x <= 9; x++ {
+				for y := int32(63); y <= 66; y++ {
+					for z := int32(4); z <= 9; z++ {
+						if srv.BlockAt(x, y, z) == cobweb {
+							return true
+						}
+					}
+				}
+			}
+			return false
+		}},
+		{"wind charged", "wind_charged", []string{"summon pig 8.5 64 6.5"}, func(srv *server.Server) bool {
+			for _, m := range srv.Mobs() {
+				if m.Kind == "minecraft:pig" && m.X > 9.5 {
+					return true
+				}
+			}
+			return false
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := joinMannequinOp(t, "Caster")
+			for _, line := range tc.setup {
+				c.ChatCommand(line)
+			}
+			c.ChatCommand(`summon mannequin 6.5 64 6.5 {active_effects:[{id:"` + tc.effect + `",duration:1000}]}`)
+			servertest.RunTicks(t, srv, 5)
+			c.ChatCommand("kill @e[type=mannequin]")
+			servertest.RunTicks(t, srv, 40)
+			if !tc.observe(srv) {
+				t.Errorf("a mannequin carrying %s left nothing behind when it died", tc.effect)
+			}
+		})
+	}
+}
+
+func TestMannequinInfestedHurt(t *testing.T) {
+	srv, c := joinMannequinOp(t, "Caster")
+	c.ChatCommand(`summon mannequin 6.5 64 6.5 {active_effects:[{id:"infested",duration:100000}]}`)
+	servertest.RunTicks(t, srv, 5)
+	for range 140 {
+		c.ChatCommand("damage @e[type=mannequin,limit=1] 0.01")
+		servertest.RunTicks(t, srv, 11)
+		if mobsOfKind(srv, "minecraft:silverfish") > 0 {
+			return
+		}
+	}
+	t.Error("140 hurts of an infested mannequin spawned no silverfish")
+}

@@ -620,6 +620,7 @@ type armorStandBreak struct {
 func (s *Server) breakArmorStandTail(ent *armorStandEntity, brk armorStandBreak) {
 	s.stopSeatRiding(ent)
 	s.nonLivingDied(ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, rules.GameEventContext{})
+	defer s.fireBodyEffects(ent.w, ent.stand.AllEffects(), ent.stand.ID, ent.stand.X, ent.stand.Y, ent.stand.Z, ent.stand.BlastBox)
 	if !brk.removed {
 		s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities,
 			removeEntitiesPayload([]int32{ent.stand.ID}))
