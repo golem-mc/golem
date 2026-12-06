@@ -353,7 +353,10 @@ func (s *Server) IsRaining() bool { return s.world.IsRaining() }
 
 func (s *Server) Thundering() bool { return s.world.Thundering() }
 
-func (s *Server) TickBlockEntities() { s.tickBlockEntities() }
+func (s *Server) TickBlockEntities() {
+	defer s.manualTick()()
+	s.tickBlockEntities()
+}
 
 func (s *Server) OverworldWorld() *world.World { return s.world }
 
@@ -364,9 +367,15 @@ func (s *Server) WorldAge() int64 {
 
 func (s *Server) RunTick() { s.tick() }
 
-func (s *Server) TickSurvival() { s.tickSurvival() }
+func (s *Server) TickSurvival() {
+	defer s.manualTick()()
+	s.tickSurvival()
+}
 
-func (s *Server) TickSleeping() { s.tickSleeping() }
+func (s *Server) TickSleeping() {
+	defer s.manualTick()()
+	s.tickSleeping()
+}
 
 func (s *Server) playerClient(name string) *client {
 	s.mu.RLock()
@@ -416,7 +425,10 @@ func (s *Server) SleepTimer(name string) int {
 	return c.player.Sleep().Ticks
 }
 
-func (s *Server) TickWeather() { s.tickWeather() }
+func (s *Server) TickWeather() {
+	defer s.manualTick()()
+	s.tickWeather()
+}
 
 func (s *Server) SetWeatherState(raining, thundering bool, rainTime, thunderTime, clearTime int32) {
 	s.world.SetWeather(raining, thundering, rainTime, thunderTime, clearTime)
@@ -1169,6 +1181,7 @@ func (s *Server) BobberOnGround(name string) (onGround, ok bool) {
 }
 
 func (s *Server) TickMobs(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickMobs()
 	}
@@ -1180,6 +1193,7 @@ func (s *Server) TickMobs(n int) {
 }
 
 func (s *Server) TickKnots(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickKnots()
 	}
@@ -1201,6 +1215,7 @@ func (s *Server) KnotAt(x, y, z int32) (int32, bool) {
 }
 
 func (s *Server) TickClouds(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickClouds()
 	}
@@ -1261,6 +1276,7 @@ func (s *Server) HurtMobByWorld(id int32, amount float64, typ any) {
 }
 
 func (s *Server) TickBolts(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickBolts()
 	}
@@ -1844,6 +1860,7 @@ func (s *Server) BoatIDs() []int32 {
 }
 
 func (s *Server) TickBoats(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickBoats()
 	}
@@ -1990,6 +2007,7 @@ func (s *Server) SpawnMinecart(x, y, z float64) int32 {
 }
 
 func (s *Server) TickMinecarts(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickMinecartTracking()
 		s.tickMinecarts()
@@ -2653,6 +2671,7 @@ func (s *Server) ArmorStandCount() int {
 }
 
 func (s *Server) TickArmorStands(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickArmorStands()
 	}
@@ -3167,11 +3186,13 @@ func (s *Server) SetPhysicsSeed(seed int64) {
 }
 
 func (s *Server) TickProjectiles() {
+	defer s.manualTick()()
 	s.tickArrows()
 	s.tickFireworks()
 }
 
 func (s *Server) TickEntities(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickItems()
 		s.tickArrows()
@@ -3184,6 +3205,7 @@ func (s *Server) TickEntities(n int) {
 }
 
 func (s *Server) TickRedstoneTouch(n int) {
+	defer s.manualTick()()
 	for range n {
 		s.tickRedstoneTouch()
 	}
@@ -3200,6 +3222,7 @@ func (s *Server) TransferDripstoneFluid(dimension string, x, y, z int32, roll fl
 }
 
 func (s *Server) TickPhysics(n int) {
+	defer s.manualTick()()
 	for i := 1; i <= n; i++ {
 		s.world.TickTime()
 		base, _ := s.world.Time()
@@ -3295,7 +3318,10 @@ func (s *Server) SetEndGatewayAge(x, y, z int32, age int64) {
 	s.world.SetBlockEntityTag(x, y, z, "minecraft:end_gateway", tag)
 }
 
-func (s *Server) TickPortals() { s.tickPortals() }
+func (s *Server) TickPortals() {
+	defer s.manualTick()()
+	s.tickPortals()
+}
 
 func (s *Server) AttackTicks(name string) int32 {
 	if c := s.playerClient(name); c != nil {
@@ -3391,6 +3417,7 @@ func (s *Server) SetWorldSpawn(pos world.SpawnPos) {
 }
 
 func (s *Server) TickRandomTicks(n int, only ...world.ChunkPos) {
+	defer s.manualTick()()
 	base, _ := s.world.Time()
 	type pass struct {
 		dim    *dimension
@@ -4023,7 +4050,10 @@ func (s *Server) SpawnEndCrystalInDimension(dimension string, x, y, z float64) i
 	return ent.crystal.ID
 }
 
-func (s *Server) TickEndCrystals() { s.tickEndCrystals() }
+func (s *Server) TickEndCrystals() {
+	defer s.manualTick()()
+	s.tickEndCrystals()
+}
 
 func (s *Server) SetEyeTargets(t entity.EyeTargets) { s.eyeTargets = t }
 
@@ -4114,6 +4144,7 @@ func (s *Server) MerchantState(name string) (uses []int32, xp int32) {
 }
 
 func (s *Server) TickOpenWindow(name string) {
+	defer s.manualTick()()
 	if c := s.playerClient(name); c != nil {
 		c.tickOpenWindow()
 	}
@@ -5344,4 +5375,9 @@ func (s *Server) MannequinStateForTest(id int32, immovable bool) (health, vx, vy
 		}
 	}
 	return 0, 0, 0, 0
+}
+
+func (s *Server) manualTick() func() {
+	s.tickMu.Lock()
+	return s.tickMu.Unlock
 }
