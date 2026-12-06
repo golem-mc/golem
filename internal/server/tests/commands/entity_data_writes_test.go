@@ -128,3 +128,22 @@ func TestCommandDataWritesCloudRocketAndPainting(t *testing.T) {
 		})
 	}
 }
+
+func TestCommandDataMergeScoreTextBeforeScoreExists(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Op", servertest.OpsListing(t, "Op"))
+	servertest.HoldTicks(t, srv)
+	srv.RunLine("scoreboard objectives add t dummy")
+	srv.RunLine(`summon text_display 0 66 3 {text:"x"}`)
+	merge := `data merge entity @e[type=text_display,limit=1] {text:{"score":{"name":"hud0","objective":"t"}}}`
+	query := "data get entity @e[type=text_display,limit=1] text"
+	srv.RunLine(merge)
+	if got := plainQuery(t, srv, query, "commands.data.entity.query"); got != `""` {
+		t.Errorf("text before the score exists = %s, want \"\"", got)
+	}
+	srv.RunLine("scoreboard players set hud0 t 7")
+	srv.RunLine(merge)
+	if got := plainQuery(t, srv, query, "commands.data.entity.query"); got != `"7"` {
+		t.Errorf("text after the score is set = %s, want \"7\"", got)
+	}
+}
