@@ -11,7 +11,7 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(float64, registry.DamageType), splash func(x, y, z int32)) (drowned, extinguished, slid bool) {
+func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(float64, registry.DamageType), splash, snow func(x, y, z int32)) (drowned, extinguished, slid bool) {
 	m.Age++
 	if m.Dead || m.Dying() {
 		return
@@ -54,6 +54,11 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	extinguished = douseFire(&m.FireTicks, m.water.height > 0 || rainLandsOn(w, m.X, m.Y, m.Z, height))
 	inSnow := scan.touches(w, box, contactPowderSnow)
 	if inSnow && m.FireTicks > 0 {
+		box.insideCells(func(x, y, z int32) {
+			if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockPowderSnow {
+				snow(x, y, z)
+			}
+		})
 		m.FireTicks = 0
 	}
 	m.TicksFrozen = rules.FreezeTicksStep(m.TicksFrozen, inSnow, inSnow && !rules.FreezeImmuneWearables(m.Worn[:]...))
