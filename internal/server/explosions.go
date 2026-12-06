@@ -762,6 +762,10 @@ func queueMotion[S any](s *Server, w *world.World, t *bodyTrack[S], mu *sync.Mut
 	if t.motionQueued {
 		return
 	}
+	if len(t.tracked) == 0 {
+		t.motionDue(*vx, *vy, *vz, false)
+		return
+	}
 	t.motionQueued = true
 	s.blastMotionMu.Lock()
 	s.blastMotions = append(s.blastMotions, func() {
