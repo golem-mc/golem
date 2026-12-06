@@ -3158,6 +3158,18 @@ func (c *client) handleInteract(r *protocol.Reader) error {
 	if !c.pluginInteractEntity(target, hand, float64(ox), float64(oy), float64(oz)) {
 		return nil
 	}
+	held := c.heldItem(hand)
+	c.interactAwarded = false
+	err := c.interactWith(target, hand, ox, oy, oz, sneaking)
+	if err == nil && c.useSwing != swingNone && !c.interactAwarded {
+		if loot := c.srv.interactTargetLoot(c.theWorld(), target); loot != nil {
+			c.interactedWithEntityAdvancements(advancement.Entity{Loot: loot}, held)
+		}
+	}
+	return err
+}
+
+func (c *client) interactWith(target, hand int32, ox, oy, oz float64, sneaking bool) error {
 	if it := boatTracker.byID(c.srv, c.theWorld(), target); it != nil {
 		return c.useOnBoat(it, hand, sneaking)
 	}

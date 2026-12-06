@@ -967,7 +967,8 @@ type client struct {
 
 	itemUsedOn bool
 
-	useSwing useSwing
+	useSwing        useSwing
+	interactAwarded bool
 
 	dim atomic.Pointer[dimension]
 

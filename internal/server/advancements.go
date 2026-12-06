@@ -322,6 +322,7 @@ func (c *client) tameAnimalAdvancements(ent func() rules.LootEntity) {
 }
 
 func (c *client) interactedWithEntityAdvancements(e advancement.Entity, held protocol.ItemStack) {
+	c.interactAwarded = true
 	if progress := c.advancements.Load(); progress != nil {
 		progress.InteractedWithEntity(e, held, time.Now())
 	}
@@ -821,6 +822,41 @@ func (s *Server) entityLoot(w *world.World, id int32) func() rules.LootEntity {
 		return k.LootEntity
 	}
 	return s.lazyMobLoot(w, id-1)
+}
+
+func trackedLoot[E comparable, S any](s *Server, k *trackedKind[E, S], ops *entityOps, w *world.World, id int32) func() rules.LootEntity {
+	var none E
+	body := k.byID(s, w, id)
+	if body == none {
+		return nil
+	}
+	return func() rules.LootEntity {
+		mu := k.lock(s)
+		mu.Lock()
+		snap := s.snapshotOf(ops, body, nil)
+		mu.Unlock()
+		if snap == nil {
+			return rules.LootEntity{}
+		}
+		return command.LootEntityOf(snap)
+	}
+}
+
+func (s *Server) interactTargetLoot(w *world.World, id int32) func() rules.LootEntity {
+	for _, find := range []func() func() rules.LootEntity{
+		func() func() rules.LootEntity { return trackedLoot(s, &boatTracker, &boatEntityOps, w, id) },
+		func() func() rules.LootEntity { return trackedLoot(s, &minecartTracker, &minecartEntityOps, w, id) },
+		func() func() rules.LootEntity { return trackedLoot(s, &frameTracker, &frameEntityOps, w, id) },
+		func() func() rules.LootEntity { return trackedLoot(s, &knotTracker, &knotEntityOps, w, id) },
+		func() func() rules.LootEntity { return trackedLoot(s, &standTracker, &armorStandEntityOps, w, id) },
+		func() func() rules.LootEntity { return trackedLoot(s, &fixtureTracker, &fixtureEntityOps, w, id) },
+		func() func() rules.LootEntity { return s.mobLootByEntityID(w, id) },
+	} {
+		if loot := find(); loot != nil {
+			return loot
+		}
+	}
+	return nil
 }
 
 func (s *Server) lazyMobLoot(w *world.World, id int32) func() rules.LootEntity {
