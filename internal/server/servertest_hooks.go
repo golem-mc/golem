@@ -3186,7 +3186,6 @@ func (s *Server) SetPhysicsSeed(seed int64) {
 }
 
 func (s *Server) TickProjectiles() {
-	defer s.manualTick()()
 	s.tickArrows()
 	s.tickFireworks()
 }
