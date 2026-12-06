@@ -63,7 +63,7 @@ func (m *Mob) wolfArmorTakes(amount float64, damageType registry.DamageType) boo
 		return false
 	}
 	before := armorCrackLevel(m.Body)
-	worn, broke := rules.Wear(m.Body, int32(math.Ceil(amount)))
+	worn, broke := rules.Wear(m.Body, rules.ProcessDurabilityChange(m.Body, int32(math.Ceil(amount)), m.Rand))
 	m.SetEquipment(6, worn)
 	m.armorCracked = m.armorCracked || armorCrackLevel(worn) != before
 	m.armorBroke = m.armorBroke || broke

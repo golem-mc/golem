@@ -768,7 +768,8 @@ func (m *Mob) burnStep(w World, scan *contactScan, events []MobEvent) []MobEvent
 		slot, brokeKind = 6, MobBodyBroke
 	}
 	if stack := m.EquipmentSlot(slot); !stack.Empty() {
-		worn, broke := rules.Wear(stack, int32(m.Rand.Intn(2)))
+		amount := int32(m.Rand.Intn(2))
+		worn, broke := rules.Wear(stack, rules.ProcessDurabilityChange(stack, amount, m.Rand))
 		if broke {
 			m.SetEquipment(slot, protocol.ItemStack{})
 			events = append(events, MobEvent{Mob: m, Kind: brokeKind})
