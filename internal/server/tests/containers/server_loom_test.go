@@ -122,3 +122,26 @@ func TestLoomOffersAPatternItemsOwnProvidedPatterns(t *testing.T) {
 		loomResultSlot: loomBanner(t, protocol.BannerPatternLayer{Pattern: creeper, Dye: 14}),
 	})
 }
+
+func TestLoomResultJoinsADoubleClickCollect(t *testing.T) {
+	t.Parallel()
+	_, w := servertest.OpenWindowed(t, servertest.BlockTestConfig())
+	openLoom(t, w)
+	layInLoom(t, w, 0, servertest.ItemStack(t, "minecraft:white_banner", 1), loomBannerSlot)
+	layInLoom(t, w, 1, servertest.ItemStack(t, "minecraft:black_dye", 1), loomDyeSlot)
+	first := registry.BannerPatternTagIDs("minecraft:no_item_required")[0]
+	want := loomBanner(t, protocol.BannerPatternLayer{Pattern: first, Dye: 15})
+	w.ClickButton(0)
+	expectCorrectedSlots(w, map[int16]protocol.ItemStack{loomResultSlot: want})
+
+	w.SetCreativeSlot(36+2, want)
+	w.Click(loomHotbar0+2, 0, protocol.ClickModePickup)
+	w.ExpectClickResult(map[int16]protocol.ItemStack{loomHotbar0 + 2: {}}, want)
+
+	got := want
+	got.Count = 2
+	w.Click(loomHotbar0+3, 0, protocol.ClickModeCollect)
+	w.ExpectClickResult(map[int16]protocol.ItemStack{
+		loomBannerSlot: {}, loomDyeSlot: {}, loomResultSlot: {},
+	}, got)
+}
