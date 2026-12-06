@@ -305,7 +305,7 @@ func TestAnOverlappingEntityBlocksEntityPlacement(t *testing.T) {
 	t.Parallel()
 	const arrow = "summon arrow 8.7 64.55 0.6 {NoGravity:1b}"
 	const cloud = "summon area_effect_cloud 3.5 64 5.5 {Duration:12000,Radius:0.9f,RadiusPerTick:0f,WaitTime:0}"
-	for _, tc := range []struct {
+	type blockerCase struct {
 		name     string
 		item     registry.Item
 		base     string
@@ -318,7 +318,8 @@ func TestAnOverlappingEntityBlocksEntityPlacement(t *testing.T) {
 		clearCmd string
 		typ      int32
 		count    func(*server.Server) int
-	}{
+	}
+	cases := []blockerCase{
 		{"arrow and end crystal", registry.ItemEndCrystal, "minecraft:obsidian", 8, 0, 8.5, -2.5, protocol.FaceTop, 1, arrow, protocol.EntityTypeArrow,
 			"tp @e[type=arrow,limit=1] 9.25 64.55 0.6", protocol.EntityTypeEndCrystal, (*server.Server).EndCrystalCount},
 		{"arrow and armor stand", registry.ItemArmorStand, "minecraft:obsidian", 8, 0, 8.5, -2.5, protocol.FaceTop, 1, arrow, protocol.EntityTypeArrow,
@@ -327,7 +328,31 @@ func TestAnOverlappingEntityBlocksEntityPlacement(t *testing.T) {
 			"tp @e[type=area_effect_cloud,limit=1] 5 64 5.5", protocol.EntityTypeEndCrystal, (*server.Server).EndCrystalCount},
 		{"cloud and armor stand", registry.ItemArmorStand, "minecraft:mycelium", 3, 5, 3.5, 2.5, protocol.FaceTop, 0.5, cloud, protocol.EntityTypeAreaEffectCloud,
 			"tp @e[type=area_effect_cloud,limit=1] 5 64 5.5", protocol.EntityTypeArmorStand, (*server.Server).ArmorStandCount},
+	}
+	for _, b := range []struct {
+		name, id string
+		typ      int32
+	}{
+		{"mannequin", "mannequin", protocol.EntityTypeMannequin},
+		{"marker", "marker", 0},
+		{"interaction", "interaction", protocol.EntityTypeInteraction},
+		{"text display", "text_display", protocol.EntityTypeTextDisplay},
 	} {
+		for _, p := range []struct {
+			name  string
+			item  registry.Item
+			base  string
+			typ   int32
+			count func(*server.Server) int
+		}{
+			{"end crystal", registry.ItemEndCrystal, "minecraft:obsidian", protocol.EntityTypeEndCrystal, (*server.Server).EndCrystalCount},
+			{"armor stand", registry.ItemArmorStand, "minecraft:mycelium", protocol.EntityTypeArmorStand, (*server.Server).ArmorStandCount},
+		} {
+			cases = append(cases, blockerCase{b.name + " and " + p.name, p.item, p.base, 3, 5, 3.5, 2.5, protocol.FaceTop, 0.5,
+				"summon " + b.id + " 3.5 64.5 5.5", b.typ, "tp @e[type=" + b.id + ",limit=1] 5 64 5.5", p.typ, p.count})
+		}
+	}
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			const name = "Placer"
@@ -337,7 +362,11 @@ func TestAnOverlappingEntityBlocksEntityPlacement(t *testing.T) {
 			srv.GiveSlot(name, player.HotbarSlot, protocol.ItemStack{ItemID: int32(tc.item), Count: 2})
 			c.MoveToGrounded(tc.px, 64, tc.pz, 0, 30, true)
 			c.ChatCommand(tc.summon)
-			c.AwaitSpawn(tc.blocker)
+			if tc.blocker == 0 {
+				servertest.AwaitSystemChatSaying(t, c, "commands.summon.success")
+			} else {
+				c.AwaitSpawn(tc.blocker)
+			}
 
 			c.PlaceBlockAt(tc.bx, 63, tc.bz, tc.face, tc.cursorY)
 			c.Settle()

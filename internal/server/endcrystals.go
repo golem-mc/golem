@@ -462,17 +462,6 @@ func (c *client) placeEndCrystal(hand, x, y, z int32) (handled bool, err error) 
 	return true, nil
 }
 
-func (s *Server) endCrystalBoxTaken(w *world.World, box entity.AABB) bool {
-	s.endCrystalsMu.Lock()
-	defer s.endCrystalsMu.Unlock()
-	for _, ent := range s.endCrystals {
-		if ent.w == w && !ent.crystal.Dead && ent.crystal.Overlaps(box) {
-			return true
-		}
-	}
-	return false
-}
-
 func (s *Server) blastEndCrystals(b blast, in *blastInputs) []*endCrystalEntity {
 	s.endCrystalsMu.Lock()
 	var gone []*endCrystalEntity

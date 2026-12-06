@@ -69,6 +69,7 @@ var paintingTracker = trackedKind[*paintingEntity, struct{}]{
 	track:       func(p *paintingEntity) *bodyTrack[struct{}] { return &p.bodyTrack },
 	world:       func(p *paintingEntity) *world.World { return p.w },
 	id:          func(p *paintingEntity) int32 { return p.id },
+	box:         func(p *paintingEntity) [6]float64 { return corners(p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ) },
 	dead:        func(*paintingEntity) bool { return false },
 	pose: func(p *paintingEntity) bodyPose {
 		return bodyPose{x: float64(p.x), y: float64(p.y), z: float64(p.z)}

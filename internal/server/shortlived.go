@@ -53,6 +53,7 @@ var boltTracker = trackedKind[*boltEntity, struct{}]{
 	track:        func(it *boltEntity) *bodyTrack[struct{}] { return &it.bodyTrack },
 	world:        func(it *boltEntity) *world.World { return it.w },
 	id:           func(it *boltEntity) int32 { return it.bolt.ID },
+	box:          boltBoxOf,
 	dead:         func(it *boltEntity) bool { return false },
 	pose: func(it *boltEntity) bodyPose {
 		return it.pose(it.bolt.X, it.bolt.Y, it.bolt.Z)
