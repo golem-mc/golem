@@ -57,6 +57,7 @@ var fixtureTracker = trackedKind[*fixtureEntity, struct{}]{
 	unlistOnKill: true,
 	unlisted:     func(_ *Server, ent *fixtureEntity) { ent.dead = true },
 	admitsType:   entity.FixtureKind,
+	box:          fixtureBoxOf,
 
 	pistonBit:        pistonCushions,
 	invalidatePiston: func(dim *dimension) { dim.pistons.fixtures.built = false },

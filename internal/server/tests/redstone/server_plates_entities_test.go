@@ -54,6 +54,7 @@ func TestArmorStandPressesEveryPlate(t *testing.T) {
 		{"minecraft:stone_pressure_plate", "powered", "true", ""},
 		{"minecraft:light_weighted_pressure_plate", "power", "1", ""},
 		{"minecraft:stone_pressure_plate", "powered", "false", " {Marker:1b}"},
+		{"minecraft:oak_pressure_plate", "powered", "false", " {NoGravity:1b}"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.plate+tc.nbt, func(t *testing.T) {
@@ -65,6 +66,27 @@ func TestArmorStandPressesEveryPlate(t *testing.T) {
 			if got := plateProps(srv)[tc.prop]; got != tc.want {
 				t.Errorf("%s = %q, want %q", tc.prop, got, tc.want)
 			}
+		})
+	}
+}
+
+func TestHoldOnlyEntitiesKeepAPlateDown(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []struct{ id, nbt string }{
+		{"area_effect_cloud", ""},
+		{"evoker_fangs", " {Warmup:1000}"},
+		{"eye_of_ender", ""},
+		{"armor_stand", " {NoGravity:1b}"},
+		{"cushion", ""},
+	} {
+		t.Run(kind.id, func(t *testing.T) {
+			t.Parallel()
+			srv, c := plateServer(t, "minecraft:oak_pressure_plate")
+			c.ChatCommand(fmt.Sprintf("summon minecraft:item %d.5 %d %d.5 {Age:5960,Item:{id:\"minecraft:stick\",count:1}}", plateX, plateY, plateZ))
+			c.ChatCommand(fmt.Sprintf("summon minecraft:%s %d.5 %d %d.5%s", kind.id, plateX, plateY, plateZ, kind.nbt))
+			c.Settle()
+			servertest.AwaitTicks(t, srv, 60)
+			expectPlateSettles(t, srv, "powered", "true")
 		})
 	}
 }
