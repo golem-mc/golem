@@ -329,6 +329,12 @@ type decoder struct {
 	used          int64
 	quota         int64
 	depthLimit    int
+	fields        []decodedField
+}
+
+type decodedField struct {
+	name string
+	tag  Tag
 }
 
 func (d *decoder) charge(n int64) {
@@ -550,16 +556,29 @@ func unwrap(tag Tag) (Tag, bool) {
 
 func (d *decoder) compound(depth int) Tag {
 	d.charge(48)
-	var fields CompoundTag = Compound{}
-	if d.ordered {
-		fields = &OrderedCompound{}
-	}
+	start := len(d.fields)
+	defer func() { d.fields = d.fields[:start] }()
 	for {
 		tagType := Type(d.u8())
 		if d.err != nil {
 			return nil
 		}
 		if tagType == TypeEnd {
+			entries := d.fields[start:]
+			if !d.ordered {
+				fields := make(Compound, len(entries))
+				for _, f := range entries {
+					fields.Set(f.name, f.tag)
+				}
+				return fields
+			}
+			if len(entries) == 0 {
+				return &OrderedCompound{}
+			}
+			fields := NewOrderedCompound(len(entries))
+			for _, f := range entries {
+				fields.Set(f.name, f.tag)
+			}
 			return fields
 		}
 		d.charge(28)
@@ -575,7 +594,7 @@ func (d *decoder) compound(depth int) Tag {
 		if d.err != nil {
 			return nil
 		}
-		fields.Set(name, value)
+		d.fields = append(d.fields, decodedField{name, value})
 	}
 }
 
