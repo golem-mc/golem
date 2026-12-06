@@ -312,6 +312,7 @@ func (s *Server) mannequinVictim(ent *mannequinEntity, fx mannequinHurt, attacke
 }
 
 type mannequinHurt struct {
+	ent               *mannequinEntity
 	w                 *world.World
 	id, cause, direct int32
 	typ               registry.DamageType
@@ -344,7 +345,7 @@ func (s *Server) hurtMannequinLocked(ent *mannequinEntity, amount float64, damag
 		m.KnockbackFrom(shove.x, shove.z, 0.4, scale)
 		m.KnockbackAlong(shove.yaw, shove.extra, scale)
 	}
-	fx := mannequinHurt{w: ent.w, id: m.ID, cause: causeID, direct: directID, typ: damageType, at: at, x: m.X, y: m.Y, z: m.Z,
+	fx := mannequinHurt{ent: ent, w: ent.w, id: m.ID, cause: causeID, direct: directID, typ: damageType, at: at, x: m.X, y: m.Y, z: m.Z,
 		softened: hurt.Softened, died: hurt.Died, dealt: amount, taken: hurt.Taken}
 	if saved := hurt.Protection; saved != nil {
 		syncMannequinEffects(ent)
@@ -393,6 +394,7 @@ func (s *Server) tellMannequinHurt(fx mannequinHurt) {
 	if fx.died {
 		s.broadcastWorld(fx.w, protocol.IDPlayEntityEvent, entityEventPayload(fx.id, protocol.EntityStatusDeath))
 	}
+	s.mannequinInfestedHurt(fx.ent)
 }
 
 func (s *Server) teleportProtectedMannequin(w *world.World, p *mannequinProtection, from player.Position, diameter float32, directional bool) player.Position {
@@ -478,6 +480,26 @@ func (s *Server) killMannequin(ent *mannequinEntity) {
 	s.entityDestroyed(ent.uuid)
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities,
 		removeEntitiesPayload([]int32{ent.mannequin.ID}))
+	m := ent.mannequin
+	s.fireBodyEffects(ent.w, m.AllEffects(), m.ID, m.X, m.Y, m.Z, m.BlastBox)
+}
+
+func (s *Server) mannequinInfestedHurt(ent *mannequinEntity) {
+	m := ent.mannequin
+	if !m.HasEffect(effectInfested) {
+		return
+	}
+	r := s.infestRng
+	if r.Float32() > rules.InfestedChance {
+		return
+	}
+	_, height := m.Dimensions()
+	lx, ly, lz := entity.LookVector(m.Yaw, m.Pitch)
+	for range rules.InfestedCount(r) {
+		vx, vy, vz := rules.InfestedLaunch(r, lx, ly, lz)
+		s.finishInfest(mobInfest{w: ent.w, release: true,
+			px: m.X, py: m.Y + height/2, pz: m.Z, vx: vx, vy: vy, vz: vz})
+	}
 }
 
 func mannequinView(s *Server, ent *mannequinEntity) snapView {

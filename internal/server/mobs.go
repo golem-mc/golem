@@ -926,6 +926,18 @@ func (s *Server) fireMobEffectTrigger(tr mobEffectTrigger) {
 	}
 }
 
+func (s *Server) fireBodyEffects(w *world.World, effects []effect.Instance, id int32, x, y, z float64, blastBox func() (float64, float64, float64, float64, float64, float64)) {
+	if len(effects) == 0 {
+		return
+	}
+	minX, minY, minZ, maxX, maxY, maxZ := blastBox()
+	s.fireMobEffectTrigger(mobEffectTrigger{
+		w: w, box: entity.NewAABB(minX, minY, minZ, maxX, maxY, maxZ).Inflate(2),
+		x: x, y: y, z: z, dice: newDice(s.entitySeed(id)), effects: effects,
+		killed: true, height: maxY - minY,
+	})
+}
+
 func (s *Server) nearbySlimeCount(w *world.World, body *entity.Mob, box entity.AABB, max int) int {
 	if max < 1 {
 		return 0
