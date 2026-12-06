@@ -51,13 +51,13 @@ func nonMobEgg(stack protocol.ItemStack) (name string, typ int32, ok bool) {
 	return name, typ, true
 }
 
-func nonMobEggWidth(name string) float64 {
-	switch name {
-	case "minecraft:armor_stand":
+func nonMobEggWidth(name string, typ int32) float64 {
+	switch registry.EntityType(typ) {
+	case registry.EntityTypeArmorStand:
 		return entity.ArmorStandWidth
-	case "minecraft:tnt", "minecraft:falling_block":
+	case registry.EntityTypeTnt, registry.EntityTypeFallingBlock:
 		return 0.98
-	case "minecraft:item", "minecraft:snowball", "minecraft:egg", "minecraft:ender_pearl":
+	case registry.EntityTypeItem, registry.EntityTypeSnowball, registry.EntityTypeEgg, registry.EntityTypeEnderPearl:
 		return 0.25
 	}
 	if entity.BoatKind(name) != "" {
@@ -93,7 +93,7 @@ func (c *client) useSpawnEgg(hand, x, y, z, face int32) bool {
 			c.useSwing = swingNone
 			return true
 		}
-		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, nonMobEggWidth(name)/2)
+		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, nonMobEggWidth(name, typ)/2)
 		c.spawnNonMobEgg(hand, held, name, typ, px, py, pz, cx, cy, cz)
 		return true
 	}
