@@ -283,6 +283,9 @@ func (s *Server) shatterPotion(br thrownBreak) {
 	for _, ent := range shl.waterMannequins {
 		s.douseMannequin(br.w, ent)
 	}
+	for _, id := range shl.waterStands {
+		s.douseArmorStand(br.w, id)
+	}
 	for _, tell := range shl.mobs {
 		s.tellSplashMob(br.w, tell)
 	}
