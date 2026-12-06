@@ -22,6 +22,7 @@ type TurtleEggBreak struct {
 	State      uint16
 	EggsRemain bool
 	Pitch      float32
+	Sparkles   bool
 	Changes    []BlockChange
 }
 
@@ -61,6 +62,7 @@ func (p *Physics) decreaseTurtleEgg(x, y, z int32, state uint16) TurtleEggBreak 
 	if next, found := registry.WithInt(state, registry.PropEggs, eggs-1); found {
 		p.setClientShaped(x, y, z, next, &out.Changes)
 		out.EggsRemain = true
+		out.Sparkles = stateInTag(p.w.BlockAt(x, y-1, z), tagSand)
 	}
 	return out
 }

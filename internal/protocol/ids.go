@@ -154,6 +154,7 @@ const (
 	WorldEventDestroyProgress         = 2019
 	WorldEventDestroyProgressSound    = 2020
 	WorldEventFireExtinguish          = 1009
+	WorldEventTurtleEggPlacement      = 2012
 	WorldEventMaceSmash               = 2013
 	WorldEventAnvilUse                = 1030
 	WorldEventSmithingUse             = 1044

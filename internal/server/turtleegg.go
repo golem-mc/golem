@@ -52,6 +52,9 @@ func (s *Server) announceTurtleEggBreak(w *world.World, x, y, z int32, broke wor
 	s.tellBlockChanges(w, broke.Changes)
 	s.broadcastSoundID(w, registry.SoundEntityTurtleEggBreak, protocol.SoundCategoryBlock,
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 0.7, broke.Pitch)
+	if broke.Sparkles {
+		s.broadcastLevelEvent(w, protocol.WorldEventTurtleEggPlacement, x, y, z, 15)
+	}
 	if broke.EggsRemain {
 		s.gameEvent(w, rules.GameEventBlockDestroy, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5,
 			rules.GameEventContext{Affected: broke.State})
