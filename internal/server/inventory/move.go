@@ -227,7 +227,11 @@ func quickMoveStack(view View, inv *player.Inventory, slot int32, stack protocol
 		}
 		if slot >= player.MainSlot {
 			if worn, ok := armorSlotFor(stack); ok {
-				targets = append([]int32{int32(worn)}, targets...)
+				if view.Stack(inv, worn).Empty() && view.placeable(worn, stack) {
+					targets = []int32{worn}
+				} else {
+					targets = append([]int32{worn}, targets...)
+				}
 			}
 		}
 
