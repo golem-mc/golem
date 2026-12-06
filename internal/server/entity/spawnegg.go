@@ -13,34 +13,6 @@ func (m *Mob) TakesBabyEgg() bool {
 	return m.kind().babyable && m.Type != TypeWanderingTrader
 }
 
-func (m *Mob) InheritInto(baby *Mob) {
-	if IsNautilus(m.Type) && m.Tamable.Tame {
-		baby.SetMetadataTamableTame(true)
-		baby.SetMetadataTamableOwner(m.Tamable.Owner)
-	}
-	if m.Type == TypeAxolotl {
-		m.breedAxolotl(baby, m)
-	}
-	if m.Type == TypeGoat {
-		m.breedGoat(baby, m)
-	}
-	if m.Type == TypeSheep {
-		baby.SetMetadataColour(m.Colour)
-	}
-	if m.Type == TypeMooshroom {
-		baby.SetMetadataMushroom(m.Mushroom)
-	}
-	if m.Type == TypeRabbit {
-		baby.SetMetadataRabbitType(m.RabbitType)
-	}
-	if m.Type == TypePanda {
-		m.breedPanda(baby, m)
-	}
-	if _, _, ok := VariantRegistries(m.Type); ok {
-		baby.Variant = m.Variant
-	}
-}
-
 func (m *Mob) BreedInto(baby *Mob, partner *Mob) {
 	if IsNautilus(m.Type) && m.Tamable.Tame {
 		baby.SetMetadataTamableTame(true)
