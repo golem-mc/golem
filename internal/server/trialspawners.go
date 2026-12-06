@@ -183,6 +183,13 @@ func (h *trialHost) Discard(id uuid.UUID) (x, y, z float64, ok bool) {
 	m := h.mobLocked(id)
 	if m == nil {
 		h.s.mobsMu.Unlock()
+		for _, e := range h.spawn.scope().Entities(command.EntityQuery{UUID: &id, Dimension: h.dim.name, Limit: 1}) {
+			if snap, ok := e.(*entitySnapshot); ok {
+				pos := snap.Position()
+				snap.ops.kill(h.s, snap.ref)
+				return pos.X, pos.Y, pos.Z, true
+			}
+		}
 		return 0, 0, 0, false
 	}
 	drops := m.TakePreservedEquipment()

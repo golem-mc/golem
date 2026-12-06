@@ -422,8 +422,8 @@ func TestATrialSpawnerSpawnsAndTracksANonMobEntity(t *testing.T) {
 	if got := trialStateOf(t, srv); got != "active" {
 		t.Errorf("the spawner is %s while its armor stand stands, want active", got)
 	}
-	srv.RunLine("kill @e[type=minecraft:armor_stand]")
-	servertest.UntilTicks(t, srv, 200, "the wave ending once the armor stand is gone", func() bool {
-		return trialStateOf(t, srv) != "active"
+	srv.GiveEffect("Trialist", "minecraft:bad_omen", 100000, 0, false)
+	servertest.UntilTicks(t, srv, 400, "the armor stand discarded as the spawner turns ominous", func() bool {
+		return srv.ArmorStandCount() == 0
 	})
 }
