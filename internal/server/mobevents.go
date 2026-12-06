@@ -115,6 +115,8 @@ func (t *mobDimTick) event(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent
 		fx.contacts = append(fx.contacts, t.contactOf(ev))
 	case entity.MobAttackedPlayer, entity.MobGuardianBeam:
 		t.attackedPlayer(fx, ev)
+	case entity.MobDragonSwept:
+		fx.dragonSweeps = append(fx.dragonSweeps, dragonSweep{w: w, id: ev.Mob.ID, team: ev.Mob.Team, box: ev.Slab, x: ev.X, z: ev.Z, damage: ev.Damage, wing: ev.DragonContact})
 	case entity.MobRoared:
 		minX, minY, minZ, maxX, maxY, maxZ := ev.Mob.BlastBox()
 		reach := entity.RavagerRoarReach

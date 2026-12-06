@@ -124,3 +124,22 @@ func TestTeamFriendlyFireGatesDragonContacts(t *testing.T) {
 		}
 	}
 }
+
+func TestAHoveringDragonsWingsThrowAndItsHeadHurtsMannequinsAndStands(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := ravagerWorld(t)
+	srv.RunLine("fill -30 63 -30 30 70 30 barrier")
+	srv.RunLine("fill -29 64 -29 29 69 29 air")
+	srv.RunLine("summon armor_stand 3.5 64 0.5")
+	stand := srv.ArmorStandsInDimension("minecraft:overworld")[0].ID
+	mannequin := srv.SpawnMannequinForTest(-2.5, 64, 0.5)
+	headed := srv.SpawnMannequinForTest(0.5, 64, -6)
+	srv.RunLine("summon minecraft:ender_dragon 0.5 64 0.5 {DragonPhase:10,Rotation:[0f,0f]}")
+	servertest.RunTicks(t, srv, 1)
+	svx, _, _, _ := srv.ArmorStandVelocity(stand)
+	_, mvx, _, _ := srv.MannequinStateForTest(mannequin, true)
+	health, _, _, _ := srv.MannequinStateForTest(headed, true)
+	if svx <= 0 || mvx >= 0 || health != 10 {
+		t.Errorf("stand vx %v, mannequin vx %v, head-hit mannequin health %v; want thrown away by the wings and 10 from the head", svx, mvx, health)
+	}
+}

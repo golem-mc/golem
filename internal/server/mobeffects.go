@@ -46,18 +46,19 @@ type mobEffects struct {
 
 	scoreDrops []goneMob
 
-	petDeaths   []petDeath
-	xpDrops     []mobXpDrop
-	strikes     []mobStrike
-	contacts    []mobContact
-	blazeShots  []blazeShot
-	breezeShots []blazeShot
-	spits       []mobProjectileShot
-	snowballs   []mobProjectileShot
-	ghastShots  []ghastShot
-	standRams   []standRam
-	roars       []ravagerRoar
-	dragonShots []ghastShot
+	petDeaths    []petDeath
+	xpDrops      []mobXpDrop
+	strikes      []mobStrike
+	contacts     []mobContact
+	blazeShots   []blazeShot
+	breezeShots  []blazeShot
+	spits        []mobProjectileShot
+	snowballs    []mobProjectileShot
+	ghastShots   []ghastShot
+	standRams    []standRam
+	roars        []ravagerRoar
+	dragonSweeps []dragonSweep
+	dragonShots  []ghastShot
 
 	witherSpawns []witherSpawnSound
 	witherShots  []witherShot
@@ -268,6 +269,7 @@ func (fx *mobEffects) apply(s *Server, in *mobTickInputs) {
 	applyEach(s, fx.ghastShots, (*Server).ghastShoot)
 	applyEach(s, fx.standRams, (*Server).ramStand)
 	applyEach(s, fx.roars, (*Server).ravagerRoared)
+	applyEach(s, fx.dragonSweeps, (*Server).dragonSwept)
 	applyEach(s, fx.dragonShots, (*Server).dragonEffect)
 	applyEach(s, fx.witherShots, (*Server).witherShoot)
 	applyEach(s, fx.witherSpawns, (*Server).tellWitherSpawn)

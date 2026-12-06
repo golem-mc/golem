@@ -59,6 +59,7 @@ const (
 	MobBred
 	MobArmourBroke
 	MobRoared
+	MobDragonSwept
 	MobBodyBroke
 	MobEffectChanged
 	MobTotemSaved

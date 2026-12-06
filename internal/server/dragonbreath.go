@@ -1,6 +1,8 @@
 package server
 
 import (
+	"math"
+
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
@@ -57,4 +59,56 @@ func (s *Server) spawnDragonCloud(w *world.World, x, y, z float64, owner uuid.UU
 func (it *cloudEntity) dragonParticle() bool {
 	particle, ok := nbt.CompoundView(it.customParticle)
 	return ok && particle["type"] == nbt.String("minecraft:dragon_breath")
+}
+
+type dragonSweep struct {
+	w      *world.World
+	id     int32
+	team   string
+	box    [6]float64
+	x, z   float64
+	damage float64
+	wing   bool
+}
+
+func (s *Server) dragonSwept(sw dragonSweep) {
+	inside := func(x0, y0, z0, x1, y1, z1 float64) bool {
+		return x1 > sw.box[0] && x0 < sw.box[3] && y1 > sw.box[1] && y0 < sw.box[4] && z1 > sw.box[2] && z0 < sw.box[5]
+	}
+	if sw.wing {
+		s.armorStandsMu.Lock()
+		for _, ent := range s.armorStands {
+			st := ent.stand
+			if ent.w != sw.w || st.Dead {
+				continue
+			}
+			if x0, y0, z0, x1, y1, z1 := st.BlastBox(); inside(x0, y0, z0, x1, y1, z1) {
+				dx, dz := st.X-sw.x, st.Z-sw.z
+				dd := math.Max(dx*dx+dz*dz, 0.1)
+				st.Push(dx/dd*4, 0.2, dz/dd*4)
+			}
+		}
+		s.armorStandsMu.Unlock()
+	}
+	for _, ent := range s.mannequinsWhere(sw.w, func(m *entity.Mannequin) bool {
+		x0, y0, z0, x1, y1, z1 := m.BlastBox()
+		return inside(x0, y0, z0, x1, y1, z1)
+	}) {
+		team, _ := s.scoreboard.PlayerTeam(ent.uuid.String())
+		allowed := true
+		if t, ok := s.scoreboard.Team(team); ok && team == sw.team {
+			allowed = t.FriendlyFire
+		}
+		if sw.wing {
+			s.mannequinsMu.Lock()
+			m := ent.mannequin
+			dx, dz := m.X-sw.x, m.Z-sw.z
+			dd := math.Max(dx*dx+dz*dz, 0.1)
+			m.Push(dx/dd*4, 0.2, dz/dd*4)
+			s.mannequinsMu.Unlock()
+		}
+		if allowed && sw.damage > 0 {
+			s.hurtMannequin(ent, sw.damage, rules.DamageTypeMobAttack, sw.id, sw.id, nil, false)
+		}
+	}
 }

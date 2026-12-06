@@ -65,12 +65,21 @@ func (m *Mob) dragonContacts(players []Player, others []*Mob, out []MobEvent) []
 		intersects := func(box world.Box) bool {
 			return rules.BoxesIntersect([3]float64{b.MinX, b.MinY, b.MinZ}, [3]float64{b.MaxX, b.MaxY, b.MaxZ}, [3]float64{box.MinX, box.MinY, box.MinZ}, [3]float64{box.MaxX, box.MaxY, box.MaxZ})
 		}
+		body := m.dragon.parts[DragonBody]
+		bodyX, bodyZ := (body.MinX+body.MaxX)/2, (body.MinZ+body.MaxZ)/2
+		damage := 10.0
+		if wing {
+			damage = 5
+			if m.dragonIsSitting() {
+				damage = 0
+			}
+		}
+		out = append(out, MobEvent{Mob: m, Kind: MobDragonSwept, Slab: [6]float64{b.MinX, b.MinY, b.MinZ, b.MaxX, b.MaxY, b.MaxZ}, X: bodyX, Z: bodyZ, Damage: damage, DragonContact: wing})
 		contact := func(p Player) {
 			damage := 10.0
 			var push [3]float64
 			if wing {
-				body := m.dragon.parts[DragonBody]
-				dx, dz := p.X-(body.MinX+body.MaxX)/2, p.Z-(body.MinZ+body.MaxZ)/2
+				dx, dz := p.X-bodyX, p.Z-bodyZ
 				dd := math.Max(dx*dx+dz*dz, 0.1)
 				push = [3]float64{dx / dd * 4, 0.2, dz / dd * 4}
 				damage = 5
