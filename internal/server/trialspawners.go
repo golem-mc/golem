@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -77,13 +78,34 @@ func (h *trialHost) LineClear(x, y, z int32, px, py, pz float64) bool {
 
 func (h *trialHost) Mob(id uuid.UUID) (entity.TrialMob, bool) {
 	h.s.mobsMu.Lock()
-	defer h.s.mobsMu.Unlock()
 	m := h.mobLocked(id)
-	if m == nil {
+	if m != nil {
+		_, minY, _, _, maxY, _ := m.BlastBox()
+		tm := entity.TrialMob{X: m.X, Y: m.Y, Z: m.Z, Height: maxY - minY, Alive: m.Alive()}
+		h.s.mobsMu.Unlock()
+		return tm, true
+	}
+	h.s.mobsMu.Unlock()
+	found := h.spawn.scope().Entities(command.EntityQuery{UUID: &id, Dimension: h.dim.name, Limit: 1})
+	if len(found) == 0 {
 		return entity.TrialMob{}, false
 	}
-	_, minY, _, _, maxY, _ := m.BlastBox()
-	return entity.TrialMob{X: m.X, Y: m.Y, Z: m.Z, Height: maxY - minY, Alive: m.Alive()}, true
+	pos := found[0].Position()
+	_, minY, _, _, maxY, _ := found[0].Box()
+	return entity.TrialMob{X: pos.X, Y: pos.Y, Z: pos.Z, Height: maxY - minY, Alive: found[0].Alive()}, true
+}
+
+func (h *trialHost) SummonEntity(id string, x, y, z float64, yaw float32, tag nbt.Compound) (uuid.UUID, bool) {
+	tag["Rotation"] = nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(yaw), nbt.Float(0)}}
+	scope := h.spawn.scope()
+	scope.spawnReason = spawnReasonCode(plugin.SpawnTrialSpawner)
+	_, identity, err := scope.Summon(id, x, y, z, tag)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	h.s.gameEvent(h.dim.w, rules.GameEventEntityPlace, math.Floor(x)+0.5, math.Floor(y)+0.5, math.Floor(z)+0.5,
+		rules.GameEventContext{Mob: identity})
+	return identity, true
 }
 
 func (h *trialHost) mobLocked(id uuid.UUID) *entity.Mob {
@@ -161,6 +183,13 @@ func (h *trialHost) Discard(id uuid.UUID) (x, y, z float64, ok bool) {
 	m := h.mobLocked(id)
 	if m == nil {
 		h.s.mobsMu.Unlock()
+		for _, e := range h.spawn.scope().Entities(command.EntityQuery{UUID: &id, Dimension: h.dim.name, Limit: 1}) {
+			if snap, ok := e.(*entitySnapshot); ok {
+				pos := snap.Position()
+				snap.ops.kill(h.s, snap.ref)
+				return pos.X, pos.Y, pos.Z, true
+			}
+		}
 		return 0, 0, 0, false
 	}
 	drops := m.TakePreservedEquipment()
