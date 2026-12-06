@@ -1304,6 +1304,7 @@ func (s *Server) meltPowderSnow(w *world.World, x, y, z int32) {
 		protocol.WorldEventBlockBreak, x, y, z, int32(state))
 
 	s.setBlockAndTell(w, x, y, z, airBlockState)
+	s.blockDestroyed(w, x, y, z, state)
 }
 
 func (s *Server) mobMeltedSnow(g mobGraze) {

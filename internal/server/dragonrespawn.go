@@ -152,16 +152,22 @@ func (s *Server) placeDragonPodium(w *world.World, f *dragonFight, active bool) 
 	world.PlaceEndPodium(p[0], p[1], p[2], active, func(x, y, z int32, state uint16) {
 		changes = append(changes, world.BlockChange{X: x, Y: y, Z: z, State: state})
 	})
+	var destroyed []world.BlockChange
 	for _, c := range changes {
 		old := w.BlockAt(c.X, c.Y, c.Z)
 		if active && old != c.State && (registry.BlockOf(c.State) == registry.BlockAir || registry.BlockOf(c.State) == registry.BlockEndPortal || registry.BlockOf(c.State) == registry.BlockEndStone) {
-			s.destroyBlockContents(w, c.X, c.Y, c.Z, old)
+			if s.destroyBlockContents(w, c.X, c.Y, c.Z, old) {
+				destroyed = append(destroyed, world.BlockChange{X: c.X, Y: c.Y, Z: c.Z, State: old})
+			}
 		}
 		if registry.BlockOf(w.BlockAt(c.X, c.Y, c.Z)) == registry.BlockEndPortal && registry.BlockOf(c.State) != registry.BlockEndPortal {
 			w.RemoveBlockEntity(c.X, c.Y, c.Z)
 		}
 	}
 	s.writeBatch(w, changes)
+	for _, d := range destroyed {
+		s.blockDestroyed(w, d.X, d.Y, d.Z, d.State)
+	}
 	if active {
 		for _, c := range changes {
 			if registry.BlockOf(c.State) == registry.BlockEndPortal {

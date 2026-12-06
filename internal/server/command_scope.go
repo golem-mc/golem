@@ -707,6 +707,7 @@ func (ws worldScope) breakCell(w *world.World, x, y, z int32, relight bool) bool
 		policy &^= writeLight
 	}
 	ws.writeBlock(x, y, z, world.RemovalLeaves(old), nil, policy)
+	ws.srv.blockDestroyed(w, x, y, z, old)
 	return true
 }
 

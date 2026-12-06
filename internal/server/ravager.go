@@ -29,8 +29,7 @@ func (s *Server) mobBrokeBlock(b mobBlockBreak) bool {
 	}
 	if s.destroyBlockContentsBy(b.w, b.x, b.y, b.z, old, b.by.Name()) {
 		s.setBlockAndTell(b.w, b.x, b.y, b.z, world.RemovalLeaves(old))
-		s.gameEvent(b.w, rules.GameEventBlockDestroy, float64(b.x)+0.5, float64(b.y)+0.5, float64(b.z)+0.5,
-			rules.GameEventContext{Affected: old})
+		s.blockDestroyed(b.w, b.x, b.y, b.z, old)
 		return true
 	}
 	return false

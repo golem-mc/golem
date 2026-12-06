@@ -104,6 +104,7 @@ func (s *Server) breakByProjectile(hit projectileBlockHit, state uint16, entityT
 	b := hit.block
 	if s.destroyBlockContentsBy(hit.w, b.X, b.Y, b.Z, state, entityType) {
 		s.setBlockAndTell(hit.w, b.X, b.Y, b.Z, world.RemovalLeaves(state))
+		s.blockDestroyed(hit.w, b.X, b.Y, b.Z, state)
 	}
 }
 

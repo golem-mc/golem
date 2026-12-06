@@ -170,9 +170,12 @@ func (c *client) useEnderEye(hand, x, y, z int32) (bool, error) {
 		return true, nil
 	}
 	for _, cell := range interior {
-		c.srv.destroyBlockContents(w, cell[0], cell[1], cell[2],
-			w.BlockAt(cell[0], cell[1], cell[2]))
+		old := w.BlockAt(cell[0], cell[1], cell[2])
+		destroyed := c.srv.destroyBlockContents(w, cell[0], cell[1], cell[2], old)
 		c.srv.portalChange(w, cell[0], cell[1], cell[2], rules.EndPortalState)
+		if destroyed {
+			c.srv.blockDestroyed(w, cell[0], cell[1], cell[2], old)
+		}
 	}
 	centre := interior[4]
 	c.srv.tellGlobalLevelEvent(w, protocol.WorldEventEndPortalSpawn, centre[0], centre[1], centre[2], 0)
@@ -602,10 +605,17 @@ func (s *Server) buildEndArrivalPlatform(end *dimension) {
 		changes = append(changes, ch)
 	}
 	changes = s.portalWritesAllowed(w, changes, plugin.PortalEndPlatform)
+	var destroyed []world.BlockChange
 	for _, ch := range changes {
-		s.destroyBlockContents(w, ch.X, ch.Y, ch.Z, w.BlockAt(ch.X, ch.Y, ch.Z))
+		old := w.BlockAt(ch.X, ch.Y, ch.Z)
+		if s.destroyBlockContents(w, ch.X, ch.Y, ch.Z, old) {
+			destroyed = append(destroyed, world.BlockChange{X: ch.X, Y: ch.Y, Z: ch.Z, State: old})
+		}
 	}
 	s.writeBatch(w, changes)
+	for _, d := range destroyed {
+		s.blockDestroyed(w, d.X, d.Y, d.Z, d.State)
+	}
 }
 
 func (s *Server) holdChanges(w *world.World, changes []world.BlockChange) (release func()) {

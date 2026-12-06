@@ -127,6 +127,7 @@ func (fx *boatEffects) apply(s *Server) {
 	for _, p := range fx.padCells {
 		if old := p.w.BlockAt(p.x, p.y, p.z); s.destroyBlockContentsBy(p.w, p.x, p.y, p.z, old, "") {
 			s.setBlockAndTell(p.w, p.x, p.y, p.z, world.RemovalLeaves(old))
+			s.blockDestroyed(p.w, p.x, p.y, p.z, old)
 		}
 	}
 	s.rollSnowflakes(fx.flakes)

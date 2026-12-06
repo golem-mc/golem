@@ -27,7 +27,7 @@ func (s *Server) mobFarmed(f mobFarm) {
 	}
 	if r.Break && s.destroyBlockContentsBy(w, p.X, p.Y, p.Z, old, entity.TypeVillager.Name()) {
 		s.setBlockAndTell(w, p.X, p.Y, p.Z, 0)
-		s.gameEvent(w, rules.GameEventBlockDestroy, float64(p.X)+0.5, float64(p.Y)+0.5, float64(p.Z)+0.5, rules.GameEventContext{Affected: old})
+		s.blockDestroyed(w, p.X, p.Y, p.Z, old)
 	}
 	if r.Changed {
 		s.setBlockAndTell(w, p.X, p.Y, p.Z, r.State)
