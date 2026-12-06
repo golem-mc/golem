@@ -116,9 +116,6 @@ func (s *Server) resolveDisplayText(ent *fixtureEntity, tag nbt.Compound) {
 	if ent.kind != entity.FixtureTextDisplay || !has {
 		return
 	}
-	if cleaned, ok := protocol.ComponentTextOf(protocol.CleanStyle(text)); ok {
-		text = protocol.TextTag(cleaned)
-	}
 	pos := player.Position{X: ent.x, Y: ent.y, Z: ent.z, Yaw: ent.yaw, Pitch: ent.pitch}
 	minX, minY, minZ, maxX, maxY, maxZ := entity.FixtureBox(ent.kind, ent.tag, ent.x, ent.y, ent.z)
 	src := &commandBlockSource{name: "Text Display"}
@@ -128,7 +125,11 @@ func (s *Server) resolveDisplayText(ent *fixtureEntity, tag nbt.Compound) {
 	}
 	src.worldScope = worldScope{srv: s, in: func() *dimension { return s.dimensionOfWorld(ent.w) }, by: src.Profile}
 	src.pos = pos
-	tag["text"] = command.ResolveComponent(src, text)
+	text = command.ResolveComponent(src, text)
+	if cleaned, ok := protocol.ComponentTextOf(protocol.CleanStyle(text)); ok {
+		text = protocol.TextTag(cleaned)
+	}
+	tag["text"] = text
 }
 
 func fixtureTag(ent *fixtureEntity) *nbt.OrderedCompound {
