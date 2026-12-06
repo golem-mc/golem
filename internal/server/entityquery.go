@@ -28,6 +28,8 @@ type entityQuery struct {
 	chunk *world.ChunkPos
 
 	area *chunkArea
+
+	view snapView
 }
 
 type chunkArea struct{ minX, minZ, maxX, maxZ int32 }

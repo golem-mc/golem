@@ -1347,8 +1347,11 @@ func (s *Server) snapshotOf(ops *entityOps, ref any, q *entityQuery) *entitySnap
 	if q != nil && q.Box != nil && ops.box != nil && q.RejectsBox(ops.box(ref)) {
 		return nil
 	}
-	var v snapView
-	ops.view(s, ref, &v)
+	v := new(snapView)
+	if q != nil {
+		v = &q.view
+	}
+	ops.view(s, ref, v)
 	if v.dead || rejectsEntityHead(q, v.typ, v.uuid, *v.tags) {
 		return nil
 	}
@@ -1360,7 +1363,7 @@ func (s *Server) snapshotOf(ops *entityOps, ref any, q *entityQuery) *entitySnap
 		e.eye = v.eye
 	}
 	e.mu, e.liveTags, e.ops, e.tags = v.mu, v.tags, ops, v.tags.Values()
-	ops.names(s, ref, &v)
+	ops.names(s, ref, v)
 	e.plain = v.plain
 	e.baseName = v.name
 	e.setCustomName(v.custom)
