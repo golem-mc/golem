@@ -130,10 +130,14 @@ func TestMobGriefingKeepsTheWorldFromTheCreeperBlast(t *testing.T) {
 	if creeperID == 0 {
 		t.Fatal("the creeper never stood up")
 	}
+	boatID := srv.SpawnBoat(2.5, 64, 3.5, "minecraft:oak_boat")
 
 	drops, boom, exploded := collectBlast(srv, c, servertest.HostileTicks)
 	if !exploded {
 		t.Fatal("the creeper never exploded")
+	}
+	if x, _, z, _, _, ok := srv.BoatState(boatID); !ok || x != 2.5 || z != 3.5 {
+		t.Errorf("the boat is at (%v,%v) ok=%v after a creeper blast with mob_griefing off, want it untouched", x, z, ok)
 	}
 	if boom.Radius != 3.0 {
 		t.Errorf("servertest.Explosion radius = %v, want the creeper's 3", boom.Radius)

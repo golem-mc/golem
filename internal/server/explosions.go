@@ -109,6 +109,7 @@ type blastInputs struct {
 
 	causeCreative bool
 	causeIsPlayer bool
+	causeIsMob    bool
 	mobCause      entity.HurtSource
 }
 
@@ -270,7 +271,8 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 	herd := s.herdOf(w)
 	if b.causeID != 0 {
 		owner, _ := s.mobByEntityIDAnyDimLocked(b.causeID)
-		in.mobCause.Living = in.causeIsPlayer || owner != nil || b.directLiving && b.directID == b.causeID
+		in.causeIsMob = owner != nil || !in.causeIsPlayer && b.directLiving && b.directID == b.causeID
+		in.mobCause.Living = in.causeIsPlayer || in.causeIsMob
 		if owner != nil {
 			in.mobCause.UUID = owner.uuid
 		}
@@ -338,8 +340,12 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 	}
 }
 
+func (in *blastInputs) sparesVehicles(b blast) bool {
+	return in.causeIsMob && !b.w.BoolRule(world.RuleMobGriefing)
+}
+
 func (s *Server) blastBoats(b blast, in *blastInputs) {
-	if b.interaction == rules.ExplosionKeep {
+	if in.sparesVehicles(b) {
 		return
 	}
 	eachLive(s, &boatTracker, b.w, func(it *boatEntity) {
@@ -355,7 +361,7 @@ func (s *Server) blastBoats(b blast, in *blastInputs) {
 
 // Release the cart lock before a hurt retakes it.
 func (s *Server) blastMinecarts(b blast, in *blastInputs, fx *blastEffects) {
-	if b.interaction == rules.ExplosionKeep {
+	if in.sparesVehicles(b) {
 		return
 	}
 	type hurt struct {
