@@ -100,11 +100,6 @@ func (c *client) tickBowDraw() {
 	}
 	c.bow.ticks++
 	hand, item, ticks := c.bow.hand, c.bow.item, c.bow.ticks
-	defer func() {
-		if isSpyglassItem(item) {
-			c.usingItemAdvancements(inHand)
-		}
-	}()
 	finished := c.bow.limit > 0 && ticks > c.bow.limit
 	bundle := rules.IsBundle(item)
 	if finished {

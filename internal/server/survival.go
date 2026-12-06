@@ -598,6 +598,12 @@ func (c *client) tickVitals() {
 		c.srv.meltPowderSnow(c.theWorld(), cell.X, cell.Y, cell.Z)
 	}
 
+	if app := c.player.Appearance(); app.Eating {
+		var held protocol.ItemStack
+		c.player.Inventory(func(inv *player.Inventory) { held = inv.Slots[rules.SlotOfHand(inv, app.EatingHand)] })
+		c.usingItemAdvancements(held)
+	}
+
 	if use, hand, ok, bite := c.eatDue(); ok {
 		hurts = append(hurts, c.finishEating(hand, use)...)
 	} else if bite {
