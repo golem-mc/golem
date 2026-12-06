@@ -705,6 +705,11 @@ func (c *client) destroyBlock(x, y, z int32, onTick bool) {
 	}
 }
 
+func (s *Server) blockDestroyed(w *world.World, x, y, z int32, old uint16) {
+	s.gameEvent(w, rules.GameEventBlockDestroy, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5,
+		rules.GameEventContext{Affected: old})
+}
+
 func (s *Server) destroyBlockContents(w *world.World, x, y, z int32, old uint16) bool {
 	return s.destroyBlockContentsBy(w, x, y, z, old, "")
 }

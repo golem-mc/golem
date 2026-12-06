@@ -1,6 +1,7 @@
 package movement
 
 import (
+	"sync/atomic"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -16,10 +17,19 @@ func TestPowderSnowPutsOutAndMeltsForABurningPlayer(t *testing.T) {
 	c.Settle()
 
 	servertest.WaitFor(t, srv, 1200, func() bool { return srv.SetBlock(0, 64, 90, servertest.BlockState(t, "minecraft:powder_snow")) })
+	var destroyed atomic.Bool
+	srv.ObserveGameEvents(func(event string, _, _, _ float64) {
+		if event == "minecraft:block_destroy" {
+			destroyed.Store(true)
+		}
+	})
 	srv.SetPlayerFire("Smoulder", 200)
 	tick(1)
 	c.Settle()
 
+	if !destroyed.Load() {
+		t.Error("melting the powder snow posted no block_destroy game event")
+	}
 	if fire := srv.PlayerFire("Smoulder"); fire > 0 {
 		t.Errorf("the burning player kept %d fire ticks in powder snow, want it put out", fire)
 	}

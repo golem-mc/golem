@@ -44,6 +44,7 @@ func (s *Server) finishInfest(in mobInfest) {
 	}
 	if s.destroyBlockContentsBy(in.w, in.x, in.y, in.z, old, entity.TypeSilverfish.Name()) {
 		s.setBlockAndTell(in.w, in.x, in.y, in.z, world.RemovalLeaves(old))
+		s.blockDestroyed(in.w, in.x, in.y, in.z, old)
 	}
 }
 

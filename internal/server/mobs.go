@@ -1126,6 +1126,7 @@ func (s *Server) mobGrazedGround(g mobGraze) {
 
 		s.tellBlockChanges(g.w, []world.BlockChange{{X: g.x, Y: g.y, Z: g.z}})
 		s.blockChanged(g.w, g.x, g.y, g.z, state)
+		s.blockDestroyed(g.w, g.x, g.y, g.z, state)
 		return
 	}
 	dirt := registry.BlockDirt.DefaultState()
