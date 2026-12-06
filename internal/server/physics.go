@@ -685,6 +685,39 @@ func (s *Server) shoveBodies(w *world.World, sh bodyShove, blockGrowth bool) {
 				to := player.Position{X: ent.stand.X + sh.dx, Y: ent.stand.Y + sh.dy, Z: ent.stand.Z + sh.dz, Yaw: ent.stand.Yaw}
 				return func() { s.teleportArmorStand(ent, to, "push", command.Move{}) }
 			}),
+		shoveKind(s, &mannequinTracker, nil, func(ent *mannequinEntity, sh bodyShove) func() {
+			m := ent.mannequin
+			to := player.Position{X: m.X + sh.dx, Y: m.Y + sh.dy, Z: m.Z + sh.dz, Yaw: m.Yaw, Pitch: m.Pitch}
+			return func() { s.teleportMannequin(ent, command.Move{Pos: to}, "push") }
+		}),
+		shoveKind(s, &endCrystalTracker, nil, func(ent *endCrystalEntity, sh bodyShove) func() {
+			c := ent.crystal
+			to := player.Position{X: c.X + sh.dx, Y: c.Y + sh.dy, Z: c.Z + sh.dz, Yaw: ent.look.yaw, Pitch: ent.look.pitch}
+			return func() { s.teleportEndCrystal(ent, to, "push") }
+		}),
+		shoveKind(s, &eyeTracker, nil, func(it *eyeEntity, sh bodyShove) func() {
+			to := player.Position{X: it.eye.X + sh.dx, Y: it.eye.Y + sh.dy, Z: it.eye.Z + sh.dz, Yaw: it.yaw, Pitch: it.pitch}
+			return func() { s.teleportEye(it, command.Move{Pos: to, DeltaX: true, DeltaY: true, DeltaZ: true}) }
+		}),
+		shoveKind(s, &fangsTracker, nil, func(it *fangsEntity, sh bodyShove) func() {
+			to := player.Position{X: it.fangs.X + sh.dx, Y: it.fangs.Y + sh.dy, Z: it.fangs.Z + sh.dz, Yaw: it.yaw, Pitch: it.pitch}
+			return func() { s.teleportFangs(it, command.Move{Pos: to}) }
+		}),
+	}
+	if blockGrowth {
+		collectors = append(collectors,
+			shoveKind(s, &cloudTracker, nil, func(it *cloudEntity, sh bodyShove) func() {
+				to := player.Position{X: it.cloud.X + sh.dx, Y: it.cloud.Y + sh.dy, Z: it.cloud.Z + sh.dz, Yaw: it.look.yaw, Pitch: it.look.pitch}
+				return func() { cloudTracker.teleportTo(s, it, to, "push") }
+			}),
+			shoveKind(s, &fixtureTracker,
+				func(ent *fixtureEntity, _ bodyShove) bool {
+					return ent.kind != entity.FixtureCushion && ent.kind != entity.FixtureInteraction && ent.kind != entity.FixtureOminousItemSpawner
+				},
+				func(ent *fixtureEntity, sh bodyShove) func() {
+					to := player.Position{X: ent.x + sh.dx, Y: ent.y + sh.dy, Z: ent.z + sh.dz, Yaw: ent.yaw, Pitch: ent.pitch}
+					return func() { s.teleportFixture(ent, to) }
+				}))
 	}
 	if blockGrowth {
 		collectors = append(collectors, s.collectPlayersToPush)
