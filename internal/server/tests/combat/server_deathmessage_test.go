@@ -230,3 +230,36 @@ func TestADeathWithNoAttackerGivesTheKeyOnlyTheVictim(t *testing.T) {
 		})
 	}
 }
+
+func TestAPlayerKilledByTheirOwnArrowCountsAsKilledByPlayer(t *testing.T) {
+	t.Parallel()
+	srv, c, _ := servertest.JoinAs(t, servertest.CombatTestConfig(), "Prey", servertest.OpsListing(t, "Prey"))
+	c.MoveToGround(0.5, 64, 0.5, true)
+	c.Settle()
+	servertest.HoldTicks(t, srv)
+	c.ChatCommand("damage @s 100 minecraft:arrow by @s")
+	servertest.RunTicks(t, srv, 2)
+	c.Send(protocol.IDPlayClientCommandIn, func(b *protocol.Buffer) {
+		b.PutVarInt(protocol.ClientCommandRequestStats)
+	})
+	killedBy, killedKey, _ := registry.StatID(registry.StatKilledBy, "minecraft:player")
+	kills := map[[2]int32]int32{}
+	c.ReadTicks(srv, servertest.HostileTicks, func(id int32, data []byte) bool {
+		if id != protocol.IDPlayAwardStats {
+			return false
+		}
+		r := protocol.NewReader(data)
+		for range r.ReadVarInt() {
+			typeID, keyID := r.ReadVarInt(), r.ReadVarInt()
+			kills[[2]int32{typeID, keyID}] = r.ReadVarInt()
+		}
+		return true
+	})
+	if n := kills[[2]int32{killedBy, killedKey}]; n != 1 {
+		t.Errorf("killed_by player = %d, want 1", n)
+	}
+	playerKillsType, playerKillsKey, _ := registry.StatID(registry.StatCustom, "minecraft:player_kills")
+	if n := kills[[2]int32{playerKillsType, playerKillsKey}]; n != 0 {
+		t.Errorf("player_kills = %d, want 0", n)
+	}
+}

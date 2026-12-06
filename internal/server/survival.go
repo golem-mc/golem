@@ -270,6 +270,8 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 			killer = advancement.Entity{Loot: k.LootEntity}
 			c.awardStat(player.Stat{Type: registry.StatTypeKilledBy, Key: int32(registry.EntityTypePlayer)}, 1)
 			credited = true
+		} else if remembered && c.player.Vitals().LastHurtByPlayer == c.player.UUID {
+			c.awardStat(player.Stat{Type: registry.StatTypeKilledBy, Key: int32(registry.EntityTypePlayer)}, 1)
 		} else if mob := c.srv.mobByEntityID(c.theWorld(), creditID-1); creditID != 0 && mob != nil {
 			if mob.mob.IsWither() {
 				c.srv.witherRoseLeft(witherRose{w: c.theWorld(), x: pos.X, y: pos.Y, z: pos.Z})
