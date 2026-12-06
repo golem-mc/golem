@@ -603,3 +603,46 @@ func TestASneakingClickTiesTheLedMobOntoAnotherMob(t *testing.T) {
 		t.Errorf("after ticks the holder = %d, want %d", holder, b)
 	}
 }
+
+func TestALeadOnAZombieHorseWithAMobRiderNeedsItTamed(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		tame bool
+	}{{"untamed", false}, {"tamed", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
+			c.MoveToGround(2.5, 64, 5.5, true)
+			c.Settle()
+			srv.StopTick()
+
+			giveLead(t, srv, "Herder", 1)
+			tame := ""
+			if tc.tame {
+				tame = ",Tame:1b"
+			}
+			srv.RunLine(`summon minecraft:zombie_horse 5.5 64 5.5 {Passengers:[{id:"minecraft:zombie"}]` + tame + `}`)
+			var id int32
+			for _, m := range srv.Mobs() {
+				if m.Kind == "minecraft:zombie_horse" {
+					id = m.ID
+				}
+			}
+			if id == 0 {
+				t.Fatal("the zombie horse did not spawn")
+			}
+			c.UseOn(id)
+			c.Settle()
+
+			holder, _ := srv.MobLeashHolder(id)
+			leashed := holder != 0
+			if leashed != tc.tame {
+				t.Errorf("leashed = %v, want %v", leashed, tc.tame)
+			}
+			if got := srv.InventorySlot("Herder", player.HotbarSlot).Count; (got == 0) != tc.tame {
+				t.Errorf("leads left = %d, tamed = %v", got, tc.tame)
+			}
+		})
+	}
+}

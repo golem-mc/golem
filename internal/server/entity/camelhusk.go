@@ -12,7 +12,7 @@ const TypeCamelHusk = registry.EntityTypeCamelHusk
 func IsCamel(t MobType) bool { return t == TypeCamel || t == TypeCamelHusk }
 
 func (m *Mob) MobControlled() bool {
-	return m.Type == TypeCamelHusk && m.Horse.Rider == uuid.Nil && len(m.Passengers) != 0
+	return (m.Type == TypeCamelHusk || m.Type == TypeZombieHorse) && m.Horse.Rider == uuid.Nil && len(m.Passengers) != 0
 }
 
 type CamelVoice uint8
