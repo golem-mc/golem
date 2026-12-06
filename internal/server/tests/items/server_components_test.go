@@ -193,14 +193,8 @@ func TestCreativeKeepsComponentsItDoesNotModel(t *testing.T) {
 	held := heldPotion(potion, contents)
 	var equipment protocol.Buffer
 	equipment.PutVarInt(entityID)
-	equipment.PutU8(0x80 | protocol.EquipMainHand) // more to follow
+	equipment.PutU8(protocol.EquipMainHand)
 	equipment.PutRaw(held)
-	for slot := protocol.EquipOffHand; slot < protocol.EquipHead; slot++ {
-		equipment.PutU8(0x80 | uint8(slot))
-		equipment.PutSlot(protocol.ItemStack{})
-	}
-	equipment.PutU8(protocol.EquipHead)
-	equipment.PutSlot(protocol.ItemStack{})
 	if got := watcher.ExpectPlay(protocol.IDPlayEntityEquipment); !bytes.Equal(got, equipment.Bytes()) {
 		t.Errorf("the equipment = % X, want the potion's components re-sent whole: % X",
 			got, equipment.Bytes())

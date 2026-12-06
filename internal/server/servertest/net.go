@@ -366,7 +366,7 @@ func (c *Client) ExpectPlayerPaired(id int32, name string) {
 		if got := c.ExpectMetadata(); got.EntityID != id {
 			c.T.Errorf("pairing metadata for entity %d, want %d", got.EntityID, id)
 		}
-		c.ExpectEquipment(id)
+		c.ExpectPairingEquipment(id)
 		return
 	}
 	c.T.Fatalf("no spawn of %s's body arrived within %s", name, ExpectTimeout)

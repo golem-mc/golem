@@ -910,6 +910,9 @@ type respawnPos struct {
 }
 
 type client struct {
+	equipSentMu sync.Mutex
+	equipSent   [8]protocol.ItemStack // what watchers last saw of the worn items
+
 	onGroundNoBlocks bool
 
 	compassProbe lodestoneProbe

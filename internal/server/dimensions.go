@@ -532,6 +532,7 @@ func (c *client) enterDimensionHeld(dim *dimension, move command.Move, respawn r
 		}
 	}
 
+	c.resetEquipSent()
 	c.srv.broadcastBodyWorldExcept(dim.w, c, playerPairing(c.player, spawnPlayer(c.player)), true)
 	c.sendIn(dim.w, protocol.IDPlayEntityMetadata, playerMetadata(c.player, true))
 	c.srv.recordBody(dim.w, c)

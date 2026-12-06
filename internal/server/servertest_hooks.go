@@ -545,7 +545,7 @@ func (s *Server) GiveSlot(name string, slot int, stack protocol.ItemStack) {
 	}
 }
 
-func PlayerEquipmentForTest(p *player.Player) []byte { return playerEquipment(p) }
+func PlayerEquipmentForTest(p *player.Player) []byte { return playerPairingEquipment(p) }
 
 func (s *Server) Eating(name string) bool {
 	c := s.playerClient(name)

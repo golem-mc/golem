@@ -699,6 +699,7 @@ func (c *client) restore() {
 
 	loaded := player.LoadInventory(root)
 	c.player.Inventory(func(inv *player.Inventory) { *inv = loaded })
+	c.resetEquipSent()
 
 	if name, ok := nbt.Get[nbt.String](root, "Dimension"); ok {
 		c.dim.Store(c.srv.dimensionByName(string(name)))
