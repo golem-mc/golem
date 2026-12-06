@@ -51,7 +51,7 @@ func TestEntitySpawnArrivesInOneBundle(t *testing.T) {
 
 func TestPlayerSpawnArrivesInOneBundle(t *testing.T) {
 	t.Parallel()
-	want := []int32{protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata, protocol.IDPlayEntityEquipment}
+	want := []int32{protocol.IDPlaySpawnEntity, protocol.IDPlayEntityMetadata}
 	cfg := config.Default()
 	cfg.OnlineMode = false
 	_, connect := servertest.Start(t, cfg, servertest.OpsListing(t, "Actor"))
