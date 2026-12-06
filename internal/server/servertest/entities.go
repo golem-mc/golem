@@ -612,6 +612,7 @@ type CapturedEntity struct {
 	Meta       []MetaEntry
 	MetaBad    bool
 	Data       int32
+	Yaw        float32
 }
 
 func (c *Client) AwaitSpawn(wantType int32) CapturedEntity {
@@ -628,7 +629,7 @@ func (c *Client) AwaitSpawn(wantType int32) CapturedEntity {
 			e.X, e.Y, e.Z = r.ReadF64(), r.ReadF64(), r.ReadF64()
 			e.Vx, e.Vy, e.Vz = r.ReadLpVec3()
 			r.ReadAngle() // Pitch
-			r.ReadAngle() // Yaw
+			e.Yaw = r.ReadAngle()
 			r.ReadAngle() // head yaw
 			e.Data = r.ReadVarInt()
 			if err := r.Err(); err != nil {

@@ -10,6 +10,7 @@ import (
 	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
+	"maps"
 )
 
 func heldSpawnEgg(stack protocol.ItemStack) (kind entity.MobType, simulated, egg bool) {
@@ -53,12 +54,29 @@ func nonMobEgg(stack protocol.ItemStack) (name string, typ int32, ok bool) {
 
 func nonMobEggWidth(name string, typ int32) float64 {
 	switch registry.EntityType(typ) {
-	case registry.EntityTypeArmorStand:
-		return entity.ArmorStandWidth
+	case registry.EntityTypeAreaEffectCloud:
+		return 6
+	case registry.EntityTypeEndCrystal:
+		return 2
+	case registry.EntityTypeFireball, registry.EntityTypeDragonFireball:
+		return 1
 	case registry.EntityTypeTnt, registry.EntityTypeFallingBlock:
 		return 0.98
-	case registry.EntityTypeItem, registry.EntityTypeSnowball, registry.EntityTypeEgg, registry.EntityTypeEnderPearl:
+	case registry.EntityTypeSmallFireball, registry.EntityTypeWitherSkull, registry.EntityTypeWindCharge,
+		registry.EntityTypeBreezeWindCharge, registry.EntityTypeShulkerBullet:
+		return 0.3125
+	case registry.EntityTypeItem, registry.EntityTypeSnowball, registry.EntityTypeEgg, registry.EntityTypeEnderPearl,
+		registry.EntityTypeSplashPotion, registry.EntityTypeLingeringPotion, registry.EntityTypeExperienceBottle,
+		registry.EntityTypeFireworkRocket, registry.EntityTypeEyeOfEnder, registry.EntityTypeLlamaSpit:
 		return 0.25
+	case registry.EntityTypeLeashKnot:
+		return 0.375
+	case registry.EntityTypeMannequin:
+		return 0.6
+	case registry.EntityTypeLightningBolt:
+		return 0
+	case registry.EntityTypeArmorStand:
+		return entity.ArmorStandWidth
 	}
 	if entity.BoatKind(name) != "" {
 		return 2 * entity.BoatHalfWidth
@@ -72,7 +90,18 @@ func nonMobEggWidth(name string, typ int32) float64 {
 func (c *client) spawnNonMobEgg(hand int32, held protocol.ItemStack, name string, typ int32, px, py, pz float64, cx, cy, cz int32) {
 	ws := c.worldScope
 	ws.spawnReason = uint8(plugin.SpawnSpawnerEgg) + 1
-	if _, _, err := ws.Summon(name, px, py, pz, itemEntityData(held, typ)); err != nil {
+	data := maps.Clone(itemEntityData(held, typ))
+	if data == nil {
+		data = nbt.Compound{}
+	}
+	yaw := ws.srv.levelRng.Float32() * 360
+	if yaw >= 180 {
+		yaw -= 360
+	}
+	if _, has := data["Rotation"]; !has {
+		data["Rotation"] = nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(yaw), nbt.Float(0)}}
+	}
+	if _, _, err := ws.Summon(name, px, py, pz, data); err != nil {
 		return
 	}
 	c.gameEventAtCell(rules.GameEventEntityPlace, cx, cy, cz)

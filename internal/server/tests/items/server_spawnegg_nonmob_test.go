@@ -30,6 +30,9 @@ func TestASpawnEggWithANonMobEntityDataSpawnsThatEntity(t *testing.T) {
 	if stand.X != 2.5 || stand.Y != 64 || stand.Z != 3.5 {
 		t.Errorf("armor stand at (%v, %v, %v), want (2.5, 64, 3.5)", stand.X, stand.Y, stand.Z)
 	}
+	if stand.Yaw == 0 {
+		t.Error("armor stand yaw is 0, want a random facing")
+	}
 	servertest.UntilTicks(t, srv, 40, "egg spent", func() bool {
 		return srv.InventorySlot("Stander", player.HotbarSlot).Count == 1
 	})
