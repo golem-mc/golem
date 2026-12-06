@@ -196,7 +196,9 @@ func quickMove(view View, inv *player.Inventory, slot int32, creative bool, xpLe
 		if stack.Empty() {
 			return
 		}
-		quickMoveStack(view, inv, slot, stack, outcome)
+		if quickMoveStack(view, inv, slot, stack, outcome) {
+			return
+		}
 		left := view.Stack(inv, slot)
 		if left.Empty() || left.Count >= stack.Count || left.ItemID != stack.ItemID {
 			return
@@ -204,7 +206,7 @@ func quickMove(view View, inv *player.Inventory, slot int32, creative bool, xpLe
 	}
 }
 
-func quickMoveStack(view View, inv *player.Inventory, slot int32, stack protocol.ItemStack, outcome *Outcome) {
+func quickMoveStack(view View, inv *player.Inventory, slot int32, stack protocol.ItemStack, outcome *Outcome) (done bool) {
 	invBase := view.InvBase()
 
 	var targets []int32
@@ -259,6 +261,7 @@ func quickMoveStack(view View, inv *player.Inventory, slot int32, stack protocol
 			if (filled.Empty() || sameStack(filled, stack)) &&
 				filled.Count < stackMax(stack) {
 				targets = []int32{4}
+				done = true
 			} else if isBrewingIngredient(registry.Item(stack.ItemID)) {
 				targets = []int32{3}
 			}
@@ -376,6 +379,7 @@ func quickMoveStack(view View, inv *player.Inventory, slot int32, stack protocol
 	}
 
 	finishQuickMove(view, inv, slot, stack, targets, false, outcome)
+	return done
 }
 
 func containerReturnOrder(kind Kind, slot int32) (reversed, ok bool) {

@@ -93,11 +93,18 @@ func TestTheBrewingStandOpensItsFiveSlots(t *testing.T) {
 
 	srv.StopTick()
 
-	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:blaze_powder", 3))
+	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:blaze_powder", 60))
 	w.Click(5+27, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{5 + 27: {}}, servertest.ItemStack(t, "minecraft:blaze_powder", 3))
+	w.ExpectClickResult(map[int16]protocol.ItemStack{5 + 27: {}}, servertest.ItemStack(t, "minecraft:blaze_powder", 60))
 	w.Click(4, 0, protocol.ClickModePickup)
-	w.ExpectClickResult(map[int16]protocol.ItemStack{4: servertest.ItemStack(t, "minecraft:blaze_powder", 3)}, protocol.ItemStack{})
+	w.ExpectClickResult(map[int16]protocol.ItemStack{4: servertest.ItemStack(t, "minecraft:blaze_powder", 60)}, protocol.ItemStack{})
+
+	w.SetCreativeSlot(36, servertest.ItemStack(t, "minecraft:blaze_powder", 10))
+	w.Click(5+27, 0, protocol.ClickModeQuickMove)
+	w.ExpectClickResult(map[int16]protocol.ItemStack{
+		4:      servertest.ItemStack(t, "minecraft:blaze_powder", 64),
+		5 + 27: servertest.ItemStack(t, "minecraft:blaze_powder", 6),
+	}, protocol.ItemStack{})
 }
 
 func smeltedBlastFurnace(t *testing.T, srv *server.Server, w *servertest.WindowedClient) {
