@@ -352,8 +352,10 @@ func (fx *arrowEffects) bounceRefused(s *Server) {
 }
 
 func (s *Server) deflectTrident(it *arrowEntity) {
-	s.broadcastSoundID(it.w, registry.SoundItemTridentHit, protocol.SoundCategoryNeutral,
-		it.arrow.X, it.arrow.Y, it.arrow.Z, 1.0, 1.0)
+	if !it.look.silent {
+		s.broadcastSoundID(it.w, registry.SoundItemTridentHit, protocol.SoundCategoryNeutral,
+			it.arrow.X, it.arrow.Y, it.arrow.Z, 1.0, 1.0)
+	}
 	s.arrowsMu.Lock()
 	it.arrow.TridentDeflect(it.w)
 	it.needsSync = true

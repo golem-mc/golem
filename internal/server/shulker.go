@@ -74,7 +74,9 @@ func (s *Server) bulletHitMob(pass *fireballPass, dim *dimension, it *thrownEnti
 func (s *Server) bulletLand(land fireballLanding) {
 	if land.onBlock {
 		s.sendParticles(land.w, protocol.ParticleExplosion, land.x, land.y, land.z, 0.2, 0.2, 0.2, 0, 2)
-		s.broadcastSoundID(land.w, registry.SoundEntityShulkerBulletHit, protocol.SoundCategoryHostile, land.x, land.y, land.z, 1, 1)
+		if !land.silent {
+			s.broadcastSoundID(land.w, registry.SoundEntityShulkerBulletHit, protocol.SoundCategoryHostile, land.x, land.y, land.z, 1, 1)
+		}
 	}
 	s.gameEvent(land.w, rules.GameEventEntityDamage, land.x, land.y, land.z, rules.GameEventContext{})
 }

@@ -28,6 +28,7 @@ type cartPrime struct {
 	w       *world.World
 	id      int32
 	x, y, z float64
+	silent  bool
 }
 
 type tntCartEffects struct {
@@ -45,7 +46,7 @@ func tntCartEnv(it *minecartEntity) entity.TNTCartEnv {
 
 func collectTNTCart(it *minecartEntity, out entity.TNTCartEffects, fx *tntCartEffects) {
 	for _, p := range out.Primes {
-		fx.primes = append(fx.primes, cartPrime{w: it.w, id: it.cart.ID, x: p.X, y: p.Y, z: p.Z})
+		fx.primes = append(fx.primes, cartPrime{w: it.w, id: it.cart.ID, x: p.X, y: p.Y, z: p.Z, silent: it.look.silent})
 	}
 	for _, b := range out.Blasts {
 		fx.blasts = append(fx.blasts, cartBlast{
@@ -94,7 +95,9 @@ func isRailOrUnderRail(w *world.World, bx, by, bz int32) bool {
 func (s *Server) runTNTCartEffects(fx tntCartEffects) {
 	for _, p := range fx.primes {
 		s.broadcastWorld(p.w, protocol.IDPlayEntityEvent, entityEventPayload(p.id, entityEventTNTCartPrimed))
-		s.broadcastSoundID(p.w, registry.SoundEntityTntPrimed, protocol.SoundCategoryBlock, p.x, p.y, p.z, 1.0, 1.0)
+		if !p.silent {
+			s.broadcastSoundID(p.w, registry.SoundEntityTntPrimed, protocol.SoundCategoryBlock, p.x, p.y, p.z, 1.0, 1.0)
+		}
 	}
 	for _, cb := range fx.blasts {
 		ownerID, ownerName := s.ownerNameOf(cb.w, cb.blast.OwnerID)
