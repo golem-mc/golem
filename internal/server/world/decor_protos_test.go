@@ -2,6 +2,7 @@ package world
 
 import (
 	"bytes"
+	"compress/zlib"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -345,6 +346,32 @@ func TestProtoSpillSectionOwnership(t *testing.T) {
 				t.Fatalf("block after spill = %d, %v", state, ok)
 			}
 		})
+	}
+}
+
+func TestProtoAttachReadsZlibFilesOfOlderGolem(t *testing.T) {
+	dir := t.TempDir()
+	p := &decorProto{decorated: true, final: true, finals: 5}
+	p.set(1, 2, 3, 7)
+	var file bytes.Buffer
+	zw, _ := zlib.NewWriterLevel(&file, zlib.BestSpeed)
+	_, _ = zw.Write(appendDecorProto(nil, p))
+	_ = zw.Close()
+	pos := ChunkPos{X: 3, Z: -2}
+	s := &decorProtoStore{}
+	if err := os.WriteFile(filepath.Join(dir, "3.-2"), file.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.attach(dir)
+	if got := s.spilled[pos]; !got.decorated || !got.final || got.finals != 5 {
+		t.Fatalf("flags = %+v", got)
+	}
+	got := s.lookup(pos)
+	if got == nil {
+		t.Fatal("proto lost")
+	}
+	if state, ok := got.get(1, 2, 3); !ok || state != 7 {
+		t.Fatalf("block = %d, %v", state, ok)
 	}
 }
 
