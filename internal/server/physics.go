@@ -812,6 +812,9 @@ func (s *Server) tickRedstoneTouch() {
 		var primes []world.TNTPrime
 		// Take the engine lock before entity locks and release entity locks before EntityInsideCells.
 		for _, b := range s.touchBodiesOf(dim) {
+			if b.holdsOnly {
+				continue
+			}
 			x0, x1 := int32(math.Floor(b.x-b.w/2)), int32(math.Floor(b.x+b.w/2))
 			y0, y1 := int32(math.Floor(b.y)), int32(math.Floor(b.y+b.h))
 			z0, z1 := int32(math.Floor(b.z-b.w/2)), int32(math.Floor(b.z+b.w/2))
@@ -834,6 +837,8 @@ type touchBody struct {
 	x, y, z, w, h float64
 	living        bool
 	onGround      bool
+	// holdsOnly bodies are counted by a plate or tripwire but never start a press.
+	holdsOnly bool
 
 	src world.EventSource
 }
@@ -930,7 +935,7 @@ func (s *Server) touchBodies(w *world.World, bodies []touchBody) []touchBody {
 		}
 		pos := c.player.Position()
 		d := c.dims(c.player.Appearance().Pose)
-		bodies = append(bodies, touchBody{pos.X, pos.Y, pos.Z, d.Width, d.Height, true, pos.OnGround,
+		bodies = append(bodies, touchBody{pos.X, pos.Y, pos.Z, d.Width, d.Height, true, pos.OnGround, false,
 			world.EventSource{Player: c.player.UUID, Sneaking: c.player.Appearance().Sneaking}})
 	}
 	s.mu.RUnlock()
@@ -981,18 +986,30 @@ func (s *Server) touchBodies(w *world.World, bodies []touchBody) []touchBody {
 		return true
 	})
 	bodies = touchKind(s, &standTracker, w, bodies, func(ent *armorStandEntity, b *touchBody) bool {
-		b.living, b.onGround = true, ent.stand.OnGround
+		b.living, b.onGround, b.holdsOnly = true, ent.stand.OnGround, ent.stand.NoGravity
 		return !ent.stand.Marker
 	})
 	bodies = touchKind(s, &mannequinTracker, w, bodies, func(ent *mannequinEntity, b *touchBody) bool {
 		b.living, b.onGround = true, ent.mannequin.OnGround
 		return true
 	})
+	bodies = touchKind(s, &cloudTracker, w, bodies, holdOnly[*cloudEntity])
+	bodies = touchKind(s, &eyeTracker, w, bodies, holdOnly[*eyeEntity])
+	bodies = touchKind(s, &fangsTracker, w, bodies, holdOnly[*fangsEntity])
+	bodies = touchKind(s, &fixtureTracker, w, bodies, func(ent *fixtureEntity, b *touchBody) bool {
+		b.holdsOnly = true
+		return ent.kind == entity.FixtureCushion
+	})
 	dim := s.dimensionOfWorld(w)
 	dim.impactMu.Lock()
 	bodies = append(bodies, dim.impacts...)
 	dim.impactMu.Unlock()
 	return bodies
+}
+
+func holdOnly[B any](_ B, b *touchBody) bool {
+	b.holdsOnly = true
+	return true
 }
 
 func touchKind[B, S any](s *Server, k *trackedKind[B, S], w *world.World, bodies []touchBody, fill func(B, *touchBody) bool) []touchBody {
