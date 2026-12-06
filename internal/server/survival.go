@@ -997,6 +997,7 @@ func (c *client) respawn() error {
 
 	w := c.theWorld()
 	c.srv.broadcastWorldExcept(w, c, protocol.IDPlayRemoveEntities, removeEntity(c.player))
+	c.resetEquipSent()
 	c.srv.broadcastBodyWorldExcept(w, c, playerPairing(c.player, spawnPlayer(c.player)), true)
 	c.srv.recordBody(w, c)
 	c.sendChunksAsync()

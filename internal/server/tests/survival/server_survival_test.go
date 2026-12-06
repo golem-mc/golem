@@ -590,7 +590,7 @@ func TestDeathAndRespawn(t *testing.T) {
 		t.Fatalf("spawn entity: %v", err)
 	}
 	watcher.ExpectMetadata()
-	watcher.ExpectEquipment(dierID)
+	watcher.ExpectPairingEquipment(dierID)
 }
 
 func TestADeathFallsOverForTheWatchers(t *testing.T) {

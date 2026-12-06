@@ -271,6 +271,11 @@ func TestEquipmentReachesTheOtherPlayers(t *testing.T) {
 	if got := servertest.EquipEntry(entries, protocol.EquipMainHand); got.ItemID != stone || got.Count != 1 {
 		t.Errorf("main hand after switching = %+v, want the stone", got)
 	}
+	if len(entries) != 1 {
+		t.Errorf("switching sent %d equipment entries, want only the main hand", len(entries))
+	}
+
+	actor.Send(protocol.IDPlayHeldItemIn, func(b *protocol.Buffer) { b.PutI16(1) }) // no change, no packet
 
 	actor.Send(protocol.IDPlayPlayerAction, func(b *protocol.Buffer) {
 		b.PutVarInt(protocol.PlayerActionSwapItemInHand)
@@ -284,9 +289,6 @@ func TestEquipmentReachesTheOtherPlayers(t *testing.T) {
 	}
 	if got := servertest.EquipEntry(entries, protocol.EquipOffHand); got.ItemID != stone || got.Count != 1 {
 		t.Errorf("off hand after swap = %+v, want the stone", got)
-	}
-	if got := servertest.EquipEntry(entries, protocol.EquipHead); got.ItemID != helmet || got.Count != 1 {
-		t.Errorf("head after swap = %+v, want the helmet still on", got)
 	}
 
 	actor.Conn.Close()

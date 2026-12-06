@@ -23,7 +23,7 @@ func TestPlayerEquipmentSendsBodyAndSaddle(t *testing.T) {
 	if id := b.ReadVarInt(); id != 7 {
 		t.Fatalf("entity id = %d, want 7", id)
 	}
-	for i := range 8 {
+	for _, i := range []int{6, 7} {
 		entry := b.ReadU8()
 		wantEntry := uint8(i)
 		if i < 7 {
@@ -36,14 +36,11 @@ func TestPlayerEquipmentSendsBodyAndSaddle(t *testing.T) {
 		if !ok {
 			t.Fatalf("entry %d unreadable", i)
 		}
-		want := int32(0)
-		switch i {
-		case 6:
-			want = armor
-		case 7:
+		want := armor
+		if i == 7 {
 			want = saddle
 		}
-		if want != 0 && stack.ItemID != want || want == 0 && !stack.Empty() {
+		if stack.ItemID != want {
 			t.Errorf("entry %d = %+v, want item %d", i, stack, want)
 		}
 	}

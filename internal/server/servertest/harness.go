@@ -608,7 +608,7 @@ func (c *Client) ExpectPlayerAdded(name string) int32 {
 		c.T.Errorf("metadata for entity %d, want %d", got.EntityID, entityID)
 	}
 
-	c.ExpectEquipment(entityID)
+	c.ExpectPairingEquipment(entityID)
 	return entityID
 }
 
@@ -660,7 +660,30 @@ type EquipmentEntry struct {
 
 func (c *Client) ExpectEquipment(entityID int32) []EquipmentEntry {
 	c.T.Helper()
-	r := protocol.NewReader(c.ExpectPlay(protocol.IDPlayEntityEquipment))
+	return c.parseEquipment(entityID, c.ExpectPlay(protocol.IDPlayEntityEquipment))
+}
+
+// ExpectPairingEquipment reads the rest of a pairing bundle and returns its equipment entries, none when the bundle has no equipment packet.
+func (c *Client) ExpectPairingEquipment(entityID int32) []EquipmentEntry {
+	c.T.Helper()
+	was := c.WatchBundles
+	c.WatchBundles = true
+	defer func() { c.WatchBundles = was }()
+	for id, data := range c.Packets(ExpectTimeout) {
+		switch id {
+		case protocol.IDPlayEntityEquipment:
+			return c.parseEquipment(entityID, data)
+		case protocol.IDPlayBundleDelimiter:
+			return nil
+		}
+	}
+	c.T.Fatalf("pairing bundle of entity %d did not end within %s", entityID, ExpectTimeout)
+	return nil
+}
+
+func (c *Client) parseEquipment(entityID int32, data []byte) []EquipmentEntry {
+	c.T.Helper()
+	r := protocol.NewReader(data)
 	if got := r.ReadVarInt(); got != entityID {
 		c.T.Errorf("equipment entity = %d, want %d", got, entityID)
 	}

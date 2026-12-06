@@ -346,8 +346,7 @@ func entityAnimationPayload(entityID int32, animation uint8) []byte {
 	return b.Bytes()
 }
 
-func playerEquipment(p *player.Player) []byte {
-	var stacks [8]protocol.ItemStack
+func playerEquipmentNow(p *player.Player) (stacks [8]protocol.ItemStack) {
 	p.Inventory(func(inv *player.Inventory) {
 		slots := [...]int{
 			player.HotbarSlot + int(inv.Selected), // main hand
@@ -362,24 +361,21 @@ func playerEquipment(p *player.Player) []byte {
 		}
 		stacks[6], stacks[7] = inv.Body, inv.Saddle // EquipmentSlot.BODY, SADDLE
 	})
+	return stacks
+}
 
-	var shown []int
+func playerPairingEquipment(p *player.Player) []byte {
+	stacks := playerEquipmentNow(p)
+	var used []int
 	for i, st := range stacks {
-		if i < 6 || !st.Empty() {
-			shown = append(shown, i)
+		if !st.Empty() {
+			used = append(used, i)
 		}
 	}
-	var b protocol.Buffer
-	b.PutVarInt(p.EntityID)
-	for n, i := range shown {
-		entry := uint8(i)
-		if n < len(shown)-1 {
-			entry |= 0x80
-		}
-		b.PutU8(entry)
-		b.PutSlot(stacks[i])
+	if len(used) == 0 {
+		return nil
 	}
-	return b.Bytes()
+	return equipmentEntriesPayload(p.EntityID, stacks[:], used)
 }
 
 func attributesPayload(entityID int32, attrs []player.AttributeInstance) []byte {
@@ -537,12 +533,26 @@ func playerPairing(p *player.Player, spawn []byte) []outbound {
 		outbound{id: protocol.IDPlaySpawnEntity, data: spawn},
 		outbound{id: protocol.IDPlayEntityMetadata, data: playerMetadata(p, true)},
 		outbound{id: protocol.IDPlayUpdateAttributes, data: playerAttributes(p)},
-		outbound{id: protocol.IDPlayEntityEquipment, data: playerEquipment(p)},
+		outbound{id: protocol.IDPlayEntityEquipment, data: playerPairingEquipment(p)},
 	))
 }
 
 func (c *client) broadcastEquipment() {
-	c.srv.broadcastWorldExcept(c.theWorld(), c, protocol.IDPlayEntityEquipment, playerEquipment(c.player))
+	now := playerEquipmentNow(c.player)
+	c.equipSentMu.Lock()
+	used := equipmentChanged(c.equipSent[:], now[:])
+	c.equipSent = now
+	c.equipSentMu.Unlock()
+	if len(used) > 0 {
+		c.srv.broadcastWorldExcept(c.theWorld(), c, protocol.IDPlayEntityEquipment, equipmentEntriesPayload(c.player.EntityID, now[:], used))
+	}
+}
+
+func (c *client) resetEquipSent() {
+	now := playerEquipmentNow(c.player)
+	c.equipSentMu.Lock()
+	c.equipSent = now
+	c.equipSentMu.Unlock()
 }
 
 func (c *client) updateAppearance(change func(*player.Appearance)) {
