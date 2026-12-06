@@ -140,7 +140,7 @@ func collectStack(session *Session, view View, inv *player.Inventory, slot, butt
 			}
 			if s == slot || view.isResult(s) || view.isStonecutterResult(s) ||
 				view.isSmithingResult(s) || view.isCartographyResult(s) ||
-				view.isLoomResult(s) || view.isMerchantResult(s) {
+				view.isMerchantResult(s) {
 				continue
 			}
 			if view.isAnvilResult(s) {
@@ -149,6 +149,10 @@ func collectStack(session *Session, view View, inv *player.Inventory, slot, butt
 			}
 			if view.isGrindstoneResult(s) {
 				grindstoneCollect(session, view, inv, outcome)
+				continue
+			}
+			if view.isLoomResult(s) {
+				loomCollect(session, view, inv, outcome)
 				continue
 			}
 			stack := view.Stack(inv, s)

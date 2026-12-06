@@ -133,3 +133,12 @@ func loomTake(view View, inv *player.Inventory, outcome *Outcome) {
 var loomResultSlot = resultSlot{slot: LoomResultSlot, output: identityStack, take: loomTake}
 
 func identityStack(_ *player.Inventory, stack protocol.ItemStack) protocol.ItemStack { return stack }
+
+func loomCollect(s *Session, view View, inv *player.Inventory, outcome *Outcome) {
+	result := view.Menu[LoomResultSlot]
+	if result.Empty() || !sameStack(s.Carried, result) || stackMax(s.Carried)-s.Carried.Count < result.Count {
+		return
+	}
+	s.Carried.Count += result.Count
+	loomTake(view, inv, outcome)
+}
