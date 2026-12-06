@@ -96,7 +96,7 @@ func (g *crossbowAttackGoal) Stop(*tickView) {
 
 func (g *crossbowAttackGoal) cancelCharge() {
 	m := g.m
-	m.SetMetadataUsingItem(false)
+	m.setUsingItem(false)
 	m.SetMetadataChargingCrossbow(false)
 	stack := m.EquipmentSlot(g.chargeSlot)
 	if isHeldWeapon(stack, registry.ItemCrossbow) {
@@ -169,7 +169,7 @@ func (g *crossbowAttackGoal) stepCrossbow(t *tickView, p *Player, sees, mayDraw 
 		g.drawn++
 		g.chargeSounds(t, stack)
 		if duration := rules.CrossbowChargeTicks(*stack, &rules.EnchContext{Rand: m.Rand}); int32(g.drawn) >= duration {
-			m.SetMetadataUsingItem(false)
+			m.setUsingItem(false)
 			m.SetMetadataChargingCrossbow(false)
 			g.state = crossbowChargedWaiting
 			g.attackWait = crossbowAttackDelayMinTicks + m.Rand.Intn(crossbowAttackDelaySpread)

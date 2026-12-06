@@ -43,7 +43,7 @@ func (g *spearUseGoal) Stop(*tickView) {
 	m.stopSeeking()
 	m.SetMetadataAggressive(false)
 	g.started = false
-	m.SetMetadataUsingItem(false)
+	m.setUsingItem(false)
 }
 
 func (g *spearUseGoal) Tick(t *tickView) {
@@ -69,13 +69,13 @@ func (g *spearUseGoal) Tick(t *tickView) {
 			return
 		}
 		g.engage = int(k.ComputeDamageUseDuration())
-		m.SetMetadataUsingItem(true)
+		m.setUsingItem(true)
 		g.used = 0
 	}
 	if g.engage > 0 {
 		g.engage--
 		if g.engage == 0 {
-			m.SetMetadataUsingItem(false)
+			m.setUsingItem(false)
 			d := math.Sqrt(dist2)
 			g.away, g.hasAway = posAwayBetween(t.w, m, max(0, 9+mountExtra-d), max(1, 11+mountExtra-d), spearVerticalRange, p.X, p.Z)
 			g.fleeing = 1

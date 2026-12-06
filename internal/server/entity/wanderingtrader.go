@@ -114,7 +114,7 @@ func (g *traderDrinkGoal) Start(*tickView) {
 		return
 	}
 	cons, _ := registry.ConsumableOf(g.item.ItemID)
-	m.SetMetadataUsingItem(true)
+	m.setUsingItem(true)
 	m.useLeft = rules.ConsumeTicks(cons.Seconds)
 }
 
@@ -131,7 +131,7 @@ func (m *Mob) traderUseStep(events []MobEvent) []MobEvent {
 	}
 	item := m.MainHand.ItemID
 	if item != int32(registry.ItemPotion) && item != traderMilk.ItemID {
-		m.SetMetadataUsingItem(false)
+		m.setUsingItem(false)
 		return events
 	}
 	cons, _ := registry.ConsumableOf(item)
@@ -147,8 +147,8 @@ func (m *Mob) traderUseStep(events []MobEvent) []MobEvent {
 	for _, change := range rules.ConsumeOn(m, cons.Effects, m.Rand.Float32).Changes {
 		events = append(events, MobEvent{Mob: m, Kind: MobEffectChanged, EffectChange: change})
 	}
+	m.setUsingItem(false)
 	m.SetEquipment(protocol.EquipMainHand, cons.Remainder)
-	m.SetMetadataUsingItem(false)
 	return events
 }
 

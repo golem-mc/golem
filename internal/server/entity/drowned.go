@@ -294,13 +294,13 @@ func (g *drownedTridentGoal) ShouldContinue(t *tickView) bool {
 func (g *drownedTridentGoal) Start(t *tickView) {
 	g.witchAttackGoal.Start(t)
 	g.m.SetMetadataAggressive(true)
-	g.m.SetMetadataUsingItem(true)
+	g.m.setUsingItem(true)
 }
 
 func (g *drownedTridentGoal) Stop(t *tickView) {
 	g.witchAttackGoal.Stop(t)
 	g.m.SetMetadataAggressive(false)
-	g.m.SetMetadataUsingItem(false)
+	g.m.setUsingItem(false)
 }
 
 func (g *drownedTridentGoal) Tick(t *tickView) { g.tick(t, 40, g.m.throwTrident) }

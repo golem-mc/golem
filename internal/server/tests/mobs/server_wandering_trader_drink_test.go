@@ -2,6 +2,7 @@ package mobs
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -79,6 +80,12 @@ func TestAWanderingTraderDrinksInvisibilityAtNightAndMilkByDay(t *testing.T) {
 	potion := servertest.MustItemID(t, "minecraft:potion")
 	milk := servertest.MustItemID(t, "minecraft:milk_bucket")
 
+	var interacts []string
+	srv.ObserveGameEvents(func(event string, _, _, _ float64) {
+		if strings.HasPrefix(event, "minecraft:item_interact_") {
+			interacts = append(interacts, event)
+		}
+	})
 	var w traderWire
 	var activeWithPotion bool
 	read := func(pid int32, data []byte) bool {
@@ -91,6 +98,9 @@ func TestAWanderingTraderDrinksInvisibilityAtNightAndMilkByDay(t *testing.T) {
 	c.ReadTicks(srv, 150, read)
 	if !w.held(potion) || !activeWithPotion {
 		t.Errorf("no potion in the main hand with the hand-active bit (held %v, active %v)", w.held(potion), activeWithPotion)
+	}
+	if want := []string{"minecraft:item_interact_start", "minecraft:item_interact_finish"}; !slices.Equal(interacts, want) {
+		t.Errorf("game events after the invisibility drink = %v, want %v", interacts, want)
 	}
 	if !w.heard(traderDisappeared) {
 		t.Errorf("no %s sound at night; heard %v", traderDisappeared, w.sounds)

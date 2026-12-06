@@ -61,9 +61,36 @@ func (m *Mob) weaponHoldingSlot(weapon registry.Item) int {
 
 func (m *Mob) startUsingWeapon(weapon registry.Item) int {
 	slot := m.weaponHoldingSlot(weapon)
-	m.SetMetadataUsingItem(true)
 	m.SetMetadataUseOffHand(slot == protocol.EquipOffHand)
+	m.setUsingItem(true)
 	return slot
+}
+
+func (m *Mob) setUsingItem(using bool) {
+	if m.UsingItem == using {
+		return
+	}
+	m.SetMetadataUsingItem(using)
+	stack := m.MainHand
+	if m.UseOffHand {
+		stack = m.OffHand
+	}
+	if !registry.StackInteractVibrations(stack) {
+		return
+	}
+	kind := MobUseFinished
+	if using {
+		kind = MobUseStarted
+	}
+	m.useEvents = append(m.useEvents, kind)
+}
+
+func (m *Mob) drainUseEvents(events []MobEvent) []MobEvent {
+	for _, kind := range m.useEvents {
+		events = append(events, MobEvent{Mob: m, Kind: kind})
+	}
+	m.useEvents = m.useEvents[:0]
+	return events
 }
 
 func (m *Mob) holdsBow() bool {
@@ -82,7 +109,7 @@ func (g *rangedAttackGoal) Stop(*tickView) {
 	g.m.SetMetadataAggressive(false)
 	g.seeTime = 0
 	g.attackTime = -1
-	g.m.SetMetadataUsingItem(false)
+	g.m.setUsingItem(false)
 	g.m.stopSeeking()
 }
 
@@ -155,12 +182,12 @@ func (g *rangedAttackGoal) Tick(t *tickView) {
 
 	if g.m.UsingItem {
 		if !seen && g.seeTime < rangedSeeGiveUp {
-			g.m.SetMetadataUsingItem(false)
+			g.m.setUsingItem(false)
 			g.drawn = 0
 		} else {
 			g.drawn++
 			if seen && g.drawn >= rangedDrawTicks {
-				g.m.SetMetadataUsingItem(false)
+				g.m.setUsingItem(false)
 				g.drawn = 0
 				g.shoot(t, p)
 				g.attackTime = g.m.rangedIntervalFor(t.w.Difficulty())
