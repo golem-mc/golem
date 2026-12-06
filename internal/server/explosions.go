@@ -381,7 +381,7 @@ func (s *Server) blastMinecarts(b blast, in *blastInputs, fx *blastEffects) {
 }
 
 func (s *Server) blastHanging(b blast, in *blastInputs, fx *blastEffects) {
-	if b.interaction.SparesHanging(b.directInWater) {
+	if !b.affectsBlocklike() || b.harmless || b.directInWater {
 		return
 	}
 	s.paintingsMu.Lock()
@@ -448,7 +448,7 @@ func (s *Server) blastHanging(b blast, in *blastInputs, fx *blastEffects) {
 }
 
 func (s *Server) blastStands(b blast, in *blastInputs, fx *blastEffects) {
-	if !b.interaction.RemovesBlocks() {
+	if !b.affectsBlocklike() {
 		return
 	}
 	s.armorStandsMu.Lock()
@@ -461,7 +461,7 @@ func (s *Server) blastStands(b blast, in *blastInputs, fx *blastEffects) {
 		if !ok {
 			continue
 		}
-		if ent.stand.InvulnerableTo(b.damageType, in.causeCreative) || in.spares(ent.uuid) {
+		if b.harmless || ent.stand.InvulnerableTo(b.damageType, in.causeCreative) || in.spares(ent.uuid) {
 			hit := in.at.Hit(in.blocks, dist, ent.stand.BlastBox, ent.stand.EyePosition)
 			ent.stand.Push(hit.KX, hit.KY, hit.KZ)
 			continue
@@ -515,11 +515,15 @@ func (s *Server) blastMannequins(b blast, in *blastInputs) {
 	}
 }
 
-func (b blast) sparesItems() bool {
+func (b blast) affectsBlocklike() bool {
 	if b.directType == "minecraft:wind_charge" || b.directType == "minecraft:breeze_wind_charge" {
-		return true
+		return false
 	}
-	return !b.w.BoolRule(world.RuleMobGriefing) && !b.interaction.RemovesBlocks()
+	return b.w.BoolRule(world.RuleMobGriefing) || b.interaction.RemovesBlocks()
+}
+
+func (b blast) sparesItems() bool {
+	return !b.affectsBlocklike()
 }
 
 const tntSightCacheMin = 64
