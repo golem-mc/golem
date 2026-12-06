@@ -218,7 +218,7 @@ func (s *Server) tickTNT() {
 		mt := body.schedule(false)
 
 		var motion *outbound
-		if it.motionDue(it.tnt.VX, it.tnt.VY, it.tnt.VZ, false) {
+		if mt.gate && it.motionDue(it.tnt.VX, it.tnt.VY, it.tnt.VZ, true) {
 			motion = &outbound{id: protocol.IDPlaySetEntityMotion,
 				data: entityVelocityPayload(it.tnt.ID, it.tnt.VX, it.tnt.VY, it.tnt.VZ)}
 		}
