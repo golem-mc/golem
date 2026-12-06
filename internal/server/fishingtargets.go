@@ -222,6 +222,14 @@ func bobberBoxTarget(id, typ int32, body bobberBoxBody) entity.ArrowTarget {
 	return entity.ArrowTarget{EntityID: id, Type: typ, MinX: minX, MinY: minY, MinZ: minZ, MaxX: maxX, MaxY: maxY, MaxZ: maxZ}
 }
 
+func tntArrowTarget(it *tntEntity) entity.ArrowTarget {
+	return bobberBoxTarget(it.tnt.ID, protocol.EntityTypeTnt, it.tnt)
+}
+
+func fallingArrowTarget(it *fallingEntity) entity.ArrowTarget {
+	return bobberBoxTarget(it.fb.ID, protocol.EntityTypeFallingBlock, it.fb)
+}
+
 var bobberItemTargets = bobberExtraKindOf(&itemTracker, func(it *itemEntity) entity.ArrowTarget {
 	return bobberBoxTarget(it.item.ID, protocol.EntityTypeItem, it.item)
 }, func(it *itemEntity, dx, dy, dz float64) {
@@ -232,17 +240,13 @@ var bobberItemTargets = bobberExtraKindOf(&itemTracker, func(it *itemEntity) ent
 
 var bobberExtraKinds = [...]*bobberExtraKind{
 	bobberItemTargets,
-	bobberExtraKindOf(&tntTracker, func(it *tntEntity) entity.ArrowTarget {
-		return bobberBoxTarget(it.tnt.ID, protocol.EntityTypeTnt, it.tnt)
-	}, func(it *tntEntity, dx, dy, dz float64) { it.tnt.Push(dx, dy, dz) }),
+	bobberExtraKindOf(&tntTracker, tntArrowTarget, func(it *tntEntity, dx, dy, dz float64) { it.tnt.Push(dx, dy, dz) }),
 	bobberExtraKindOf(&boatTracker, func(it *boatEntity) entity.ArrowTarget {
 		target := bobberBoxTarget(it.boat.ID, it.entityTypeID(), it.boat)
 		target.RootVehicle = it.boat.ID
 		return target
 	}, func(it *boatEntity, dx, dy, dz float64) { it.boat.Push(dx, dy, dz) }),
-	bobberExtraKindOf(&fallingTracker, func(it *fallingEntity) entity.ArrowTarget {
-		return bobberBoxTarget(it.fb.ID, protocol.EntityTypeFallingBlock, it.fb)
-	}, func(it *fallingEntity, dx, dy, dz float64) { it.fb.Push(dx, dy, dz) }),
+	bobberExtraKindOf(&fallingTracker, fallingArrowTarget, func(it *fallingEntity, dx, dy, dz float64) { it.fb.Push(dx, dy, dz) }),
 	bobberExtraKindOf(&frameTracker, func(it *frameEntity) entity.ArrowTarget {
 		return entity.ArrowTarget{EntityID: it.id, Type: frameEntityType(it), MinX: it.minX, MinY: it.minY, MinZ: it.minZ, MaxX: it.maxX, MaxY: it.maxY, MaxZ: it.maxZ}
 	}, nil),
