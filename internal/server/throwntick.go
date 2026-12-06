@@ -573,6 +573,7 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 	damageType := rules.DamageTypeThrown
 	var hurt entity.HurtResult
 	oldVX, oldVY, oldVZ, oldImpulse := m.VX, m.VY, m.VZ, m.Impulse
+	healthBefore := m.Health
 	switch {
 	case t.Kind.IsFireball():
 		hurt, damageType = s.fireballHitMob(&fx.fireballs, tw.dim, it, m, shooter, from)
@@ -596,6 +597,10 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 		fx.skullHeals = append(fx.skullHeals, skullHealOf(tw, it))
 	}
 	hit := thrownMobHitOf(tw.dim, it, m, damageType, hurt.Softened, ev.Damage > 0)
+	if hurt.Accepted && shooter.Player {
+		hit.award, hit.direct = true, registry.EntityType(t.Kind.EntityType()).Name()
+		hit.dealt, hit.taken = ev.Damage, healthBefore-m.Health
+	}
 	var pusher plugin.Entity = pluginEntity{host: s.pluginAdapter, id: it.uuid}
 	if t.Kind.IsWindCharge() {
 		pusher = pluginRemoved{host: s.pluginAdapter, id: it.uuid, typ: registry.EntityType(t.Kind.EntityType()),

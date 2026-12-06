@@ -670,6 +670,26 @@ func TestPackCriterionFiresForItsHurtOrKilledEntity(t *testing.T) {
 				t.Fatal("a mannequin's arrow hit fired the zombie criterion")
 			}
 		}},
+		{"snowball hit of a blaze", []packCriterionFile{{"any", "player_hurt_entity", `{}`}},
+			func(t *testing.T, srv *server.Server, c *servertest.Client) {
+				thrownHit(t, srv, c, "blaze", "snowball")
+			}},
+		{"wind charge hit of a cow", []packCriterionFile{{"any", "player_hurt_entity", `{}`}},
+			func(t *testing.T, srv *server.Server, c *servertest.Client) {
+				thrownHit(t, srv, c, "cow", "wind_charge")
+			}},
+		{"damage command by a player", []packCriterionFile{{"any", "player_hurt_entity", `{}`}},
+			func(t *testing.T, srv *server.Server, c *servertest.Client) {
+				srv.SpawnMob("minecraft:cow", 3.5, 64, 3.5)
+				c.Settle()
+				c.ChatCommand("damage @e[type=cow,limit=1] 2 minecraft:generic")
+				servertest.RunTicks(t, srv, 10)
+				if obtained(srv, "any") {
+					t.Fatal("a /damage without a player cause fired the criterion")
+				}
+				c.ChatCommand("damage @e[type=cow,limit=1] 2 minecraft:generic by Packer")
+				servertest.UntilTicks(t, srv, 20, "the criterion", func() bool { return obtained(srv, "any") })
+			}},
 		{"interaction hit", []packCriterionFile{
 			{"interaction", "player_hurt_entity", `{"entity":[` + entityCond(`{"minecraft:entity_type":"minecraft:interaction"}`) + `]}`},
 			{"two", "player_hurt_entity", `{"damage":{"dealt":{"min":2}}}`},
@@ -968,4 +988,13 @@ func TestPackHurtEntityFiresOnAPlayerOwnedFangsBite(t *testing.T) {
 	if srv.AdvancementObtained("Packer", "pk:direct", "c") {
 		t.Fatal("a fang bite fired an is_direct true criterion")
 	}
+}
+
+func thrownHit(t *testing.T, srv *server.Server, c *servertest.Client, kind, projectile string) {
+	t.Helper()
+	srv.SpawnMobTagged("minecraft:"+kind, 3.5, 64, 3.5, nbt.Compound{"NoAI": nbt.Byte(1)})
+	c.Settle()
+	owner := servertest.UuidWords(protocol.OfflineUUID("Packer"))
+	c.ChatCommand(fmt.Sprintf("summon %s 3.5 65 2 {Motion:[0d,0d,1.5d],NoGravity:1b,Owner:[I;%d,%d,%d,%d]}", projectile, owner[0], owner[1], owner[2], owner[3]))
+	servertest.UntilTicks(t, srv, 20, "the criterion", func() bool { return obtained(srv, "any") })
 }
