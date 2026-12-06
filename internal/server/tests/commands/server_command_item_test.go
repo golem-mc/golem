@@ -194,7 +194,7 @@ func TestItemFromEntity(t *testing.T) {
 	awaitItemFailure(t, alice, itemSourceNoSlotKey, protocol.Text{Text: "mob.inventory.0"})
 
 	alice.ChatCommand("item replace entity Alice enderchest.5 with minecraft:emerald 6")
-	alice.ExpectCommandFeedbackText(itemEntitySetSingleKey, servertest.ItemNumber(1),
+	servertest.AwaitCommandFeedbackText(t, alice, itemEntitySetSingleKey, servertest.ItemNumber(1),
 		servertest.PlayerDisplayComponent("Alice"),
 		servertest.ItemFeedbackText("minecraft:emerald", servertest.ItemDisplayKey(t, "minecraft:emerald"), 6))
 	alice.ChatCommand("item replace entity Alice hotbar.6 from entity Alice enderchest.5")
