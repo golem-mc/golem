@@ -25,7 +25,7 @@ func (m *Mob) InLava() bool { return m.lavaFluid.height > 0 }
 
 func (m *Mob) updateMobFluids(w World) {
 	updateFluid(w, m.mobBox(), m.X, m.Y+m.EyeHeight(), m.Z, true, &m.waterFluid, &m.lavaFluid)
-	pushed := !m.kind().water && m.Type != TypeTurtle && m.Type != TypeAxolotl && !IsNautilus(m.Type) && m.Type != TypeFrog
+	pushed := !m.kind().water && m.Type != TypeTurtle && m.Type != TypeAxolotl && !IsNautilus(m.Type) && m.Type != TypeFrog && (m.Type != TypeDrowned || !m.Swimming)
 	if m.waterFluid.height > 0 {
 		m.FallDistance = 0
 		if pushed {
