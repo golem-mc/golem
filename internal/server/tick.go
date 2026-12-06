@@ -248,6 +248,8 @@ func (s *Server) runTick() (ok bool) {
 		s.RequestStop()
 		ok = false
 	}()
+	s.tickMu.Lock()
+	defer s.tickMu.Unlock()
 	s.tick()
 	return true
 }

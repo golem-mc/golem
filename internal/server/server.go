@@ -200,6 +200,7 @@ type Server struct {
 	tickLockFault atomic.Pointer[func(*sync.Mutex)]
 	// Only the tick goroutine touches tickLocks, with the innermost lock last.
 	tickLocks []*sync.Mutex
+	tickMu    sync.Mutex
 	// mobsMu guards pendingExploder.
 	pendingExploder *removedBody
 	// Close stopping under mu before waiting for admitted joins.
