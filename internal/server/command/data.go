@@ -459,6 +459,7 @@ func (t dataTarget) setData(data nbt.CompoundTag) error {
 	case dataTargetBlock:
 		dropInvalidBlockStates(data, world.BlockStateNBTKeys, false)
 		t.src.SetBlockTagged(t.x, t.y, t.z, t.src.BlockAt(t.x, t.y, t.z), nil, data, false, false)
+		t.src.BlockDataWritten(t.x, t.y, t.z)
 		return nil
 	case dataTargetEntity:
 		dropInvalidBlockStates(data, entity.BlockStateNBTKeys, true)

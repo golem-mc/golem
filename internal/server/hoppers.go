@@ -169,9 +169,17 @@ func (t singleTarget) settle(s *Server, w *world.World) {
 	switch be.Kind {
 	case world.KindJukebox:
 		s.syncJukeboxRecord(w, be)
-	case world.KindDecoratedPot, world.KindShelf:
+	case world.KindDecoratedPot:
 		s.broadcastBlockEntity(w, be.X, be.Y, be.Z, be)
+	case world.KindShelf:
+		s.broadcastBlockEntity(w, be.X, be.Y, be.Z, be)
+		s.shelfActivated(w, be.X, be.Y, be.Z)
 	}
+}
+
+func (s *Server) shelfActivated(w *world.World, x, y, z int32) {
+	s.gameEvent(w, world.GameEventBlockActivate, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5,
+		rules.GameEventContext{Affected: w.BlockAt(x, y, z)})
 }
 func (t *bookshelfTarget) settle(s *Server, w *world.World) {
 	if t.slot >= 0 {
