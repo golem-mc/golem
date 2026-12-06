@@ -797,8 +797,9 @@ var kinds = initKinds([registry.EntityTypeCount]*kind{
 		sounds: MobSounds{Ambient: registry.SoundEntityCamelAmbient, Hurt: registry.SoundEntityCamelHurt, Death: registry.SoundEntityCamelDeath, Eat: registry.SoundEntityCamelEat, Step: registry.SoundEntityCamelStep},
 	},
 	TypeCamelHusk: {
-		fireAverse: true,
-		hostile:    true, livesInPeaceful: true,
+		fireAverse:  true,
+		maxHeadYRot: 30,
+		hostile:     true, livesInPeaceful: true,
 		temptTag: &registry.ItemTagIDCamelHuskFood, temptPace: 2.5, followPace: 2.5, panicPace: 4, strollPace: 2,
 		volume: 0.8, ambientInterval: 400,
 		sounds: MobSounds{Ambient: registry.SoundEntityCamelHuskAmbient, Hurt: registry.SoundEntityCamelHuskHurt, Death: registry.SoundEntityCamelHuskDeath, Eat: registry.SoundEntityCamelHuskEat, Step: registry.SoundEntityCamelHuskStep},
@@ -901,8 +902,9 @@ var kinds = initKinds([registry.EntityTypeCount]*kind{
 		ambientInterval: 160,
 	},
 	TypeElderGuardian: {
-		family:  TypeGuardian,
-		hostile: true,
+		family:      TypeGuardian,
+		maxHeadXRot: 180,
+		hostile:     true,
 		sounds: MobSounds{
 			Ambient: registry.SoundEntityElderGuardianAmbient,
 			Hurt:    registry.SoundEntityElderGuardianHurt,
