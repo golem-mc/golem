@@ -257,10 +257,12 @@ func (c *client) spawnEggOnMob(ent *mobEntity, hand int32) bool {
 	if !ok {
 		return false
 	}
+	special := rules.SpecialMultiplier(s.effectiveDifficultyAt(c.theWorld(), x, z))
 	s.spawnMobArriving(c.dimension(), kind, x, y, z, 0, nil, true, "", false, func(ent *mobEntity) {
 		ent.spawnReason = spawnReasonCode(plugin.SpawnSpawnerEgg)
 		s.mobsMu.Lock()
 		parent.InheritInto(ent.mob)
+		parent.RollEggBabyLootPickup(ent.mob, special)
 		applyEggComponents(ent.mob, held)
 		if kind == entity.TypeFox {
 			ent.mob.FoxTrust(c.player.UUID)

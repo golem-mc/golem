@@ -89,6 +89,12 @@ const (
 
 const attributesSalt = 0x3C6EF372FE94F82A
 
+func (m *Mob) RollEggBabyLootPickup(baby *Mob, special float32) {
+	if m.is(TypeZombie) {
+		baby.CanPickUpLoot = m.Rand.Float32() < lootPickupOdds*special
+	}
+}
+
 func (m *Mob) RollConversionAttributes(special float32) { m.handleAttributes(special, true) }
 
 func (m *Mob) handleAttributes(special float32, conversion bool) {
