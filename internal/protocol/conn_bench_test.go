@@ -2,8 +2,11 @@ package protocol_test
 
 import (
 	"fmt"
+	"io"
+	"log/slog"
 	"math/rand/v2"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,16 +66,25 @@ func BenchmarkWritePackets(b *testing.B) {
 	const count = 64
 	payload := make([]byte, 1024)
 	at := func(int) (int32, []byte) { return 0x2D, payload }
-	for _, name := range []string{"uncompressed", "encrypted"} {
+	for _, name := range []string{"uncompressed", "encrypted", "small-compressed", "small-compressed-info-trace"} {
 		b.Run(name, func(b *testing.B) {
 			conn := protocol.NewConn(discardConn{})
+			count, payload, at := count, payload, at
+			if strings.HasPrefix(name, "small") {
+				count, payload = 256, make([]byte, 20)
+				at = func(int) (int32, []byte) { return 0x2D, payload }
+				conn.EnableCompression(256)
+			}
+			if strings.HasSuffix(name, "info-trace") {
+				conn.Trace = slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{Level: slog.LevelInfo}))
+			}
 			if name == "encrypted" {
 				if err := conn.EnableEncryption([]byte("0123456789abcdef")); err != nil {
 					b.Fatal(err)
 				}
 			}
 			b.ReportAllocs()
-			b.SetBytes(count * int64(len(payload)))
+			b.SetBytes(int64(count * len(payload)))
 			for b.Loop() {
 				if err := conn.WritePackets(count, at); err != nil {
 					b.Fatal(err)

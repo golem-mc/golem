@@ -65,6 +65,8 @@ func (c *Conn) WriteCachedPacket(p *CachedPacket) error {
 	if err := c.writeFrames(packet); err != nil {
 		return err
 	}
-	c.traceOut(p.id, len(p.data))
+	if c.tracing() {
+		c.traceOut(p.id, len(p.data))
+	}
 	return nil
 }

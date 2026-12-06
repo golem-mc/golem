@@ -283,7 +283,9 @@ func (c *Conn) WritePacket(packetID int32, data []byte) error {
 	if err := c.writeFrames(packet); err != nil {
 		return err
 	}
-	c.traceOut(packetID, len(data))
+	if c.tracing() {
+		c.traceOut(packetID, len(data))
+	}
 	return nil
 }
 
@@ -311,6 +313,7 @@ func (c *Conn) WritePacketsRaw(n int, at func(i int) (int32, []byte, *CachedPack
 	batch := batches.Get().(*Buffer)
 	defer batches.Put(batch)
 	batch.Reset()
+	tracing := c.tracing()
 
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
@@ -323,7 +326,9 @@ func (c *Conn) WritePacketsRaw(n int, at func(i int) (int32, []byte, *CachedPack
 				return err
 			}
 			if c.encrypter == nil && batch.Len() == 0 && (len(packet) >= batchFlushSize || i == n-1) {
-				c.traceOut(packetID, len(data))
+				if tracing {
+					c.traceOut(packetID, len(data))
+				}
 				if err := c.writeFrames(packet); err != nil {
 					return err
 				}
@@ -344,7 +349,9 @@ func (c *Conn) WritePacketsRaw(n int, at func(i int) (int32, []byte, *CachedPack
 				batch.PutRaw(packet)
 			}
 		}
-		c.traceOut(packetID, len(data))
+		if tracing {
+			c.traceOut(packetID, len(data))
+		}
 		if batch.Len() >= batchFlushSize {
 			if err := c.writeFrames(batch.Bytes()); err != nil {
 				return err
@@ -421,10 +428,12 @@ func (c *Conn) writeFrames(b []byte) error {
 	return nil
 }
 
+func (c *Conn) tracing() bool {
+	return c.Trace != nil && c.Trace.Enabled(context.Background(), slog.LevelDebug)
+}
+
 func (c *Conn) traceOut(packetID int32, size int) {
-	if c.Trace != nil && c.Trace.Enabled(context.Background(), slog.LevelDebug) {
-		c.Trace.Debug("packet out", "state", c.State, "id", packetHex(packetID), "bytes", size)
-	}
+	c.Trace.Debug("packet out", "state", c.State, "id", packetHex(packetID), "bytes", size)
 }
 
 func packetHex(packetID int32) string { return fmt.Sprintf("0x%02X", packetID) }
