@@ -1,6 +1,9 @@
 package entity
 
-import "math"
+import (
+	"math"
+	"sync"
+)
 
 const (
 	flyPathWeight = 1.5
@@ -119,6 +122,7 @@ func priced(p float64) (float64, bool) {
 
 type flyNode struct {
 	cell         Waypoint
+	epoch        uint32
 	g, h, walked float64
 	from         *flyNode
 	malus        float64
@@ -129,6 +133,7 @@ type flyNode struct {
 }
 
 type flySearch struct {
+	nodeGrid[flyNode]
 	w        World
 	f        *flyMaluses
 	to       Waypoint
@@ -139,12 +144,25 @@ type flySearch struct {
 	bestAway float64
 }
 
-func (s *flySearch) node(c Waypoint) *flyNode {
+var flySearchPool = sync.Pool{New: func() any { return &flySearch{nodes: map[Waypoint]*flyNode{}} }}
+
+func (s *flySearch) nodeAt(c Waypoint) *flyNode {
+	if n := s.inside(c); n != nil {
+		if n.epoch != s.epoch {
+			*n = flyNode{cell: c, epoch: s.epoch}
+		}
+		return n
+	}
 	n, seen := s.nodes[c]
 	if !seen {
 		n = &flyNode{cell: c}
 		s.nodes[c] = n
 	}
+	return n
+}
+
+func (s *flySearch) node(c Waypoint) *flyNode {
+	n := s.nodeAt(c)
 	if !n.evaluated {
 		n.evaluated = true
 		n.malus, n.accepted = flyCellMalus(s.w, s.f, c.X, c.Y, c.Z)
@@ -176,7 +194,7 @@ func (s *flySearch) push(n *flyNode) {
 func (s *flySearch) pop() *flyNode {
 	for len(s.open) > 0 {
 		top := s.open.pop()
-		if n := s.nodes[top.cell]; !n.closed && n.price == top.price {
+		if n := s.nodeAt(top.cell); !n.closed && n.price == top.price {
 			return n
 		}
 	}
@@ -185,9 +203,11 @@ func (s *flySearch) pop() *flyNode {
 
 func flyPathFind(w World, f *flyMaluses, from, to Waypoint, reach int32, budget int) ([]Waypoint, bool) {
 	length := float64(f.pathLength)
-	s := &flySearch{w: w, f: f, to: to, nodes: map[Waypoint]*flyNode{}, bestAway: math.Inf(1)}
-	start := &flyNode{cell: from, evaluated: true, accepted: true}
-	s.nodes[from] = start
+	s := flySearchPool.Get().(*flySearch)
+	s.w, s.f, s.to, s.bestAway = w, f, to, math.Inf(1)
+	s.prepare(from, nodeGridMaxRange)
+	start := s.nodeAt(from)
+	start.evaluated, start.accepted = true, true
 	start.h = distanceTo(from, to)
 	s.consider(start, start.h)
 	s.push(start)
@@ -235,6 +255,13 @@ func flyPathFind(w World, f *flyMaluses, from, to Waypoint, reach int32, budget 
 	}
 	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
 		path[i], path[j] = path[j], path[i]
+	}
+	keep := len(s.nodes) <= scratchKeep
+	clear(s.nodes)
+	s.open = s.open[:0]
+	s.w, s.f, s.best, s.count = nil, nil, nil, 0
+	if keep {
+		flySearchPool.Put(s)
 	}
 	return path, reached
 }
