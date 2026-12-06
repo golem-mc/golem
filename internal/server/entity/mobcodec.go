@@ -564,6 +564,9 @@ func (m *Mob) ageFields(c mobCodec) {
 		}
 	case savesAge(m.Type):
 		mobIntTag(&c, "Age", true, m.BabyAge, 0, func(v int) {
+			if m.Type == TypeWanderingTrader {
+				v = max(0, v)
+			}
 			if v != m.BabyAge {
 				m.SetAge(c.w, v)
 			}
