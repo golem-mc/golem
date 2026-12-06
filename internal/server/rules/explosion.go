@@ -566,10 +566,6 @@ func (i ExplosionInteraction) RemovesBlocks() bool {
 	return i == ExplosionDestroy || i == ExplosionDecay
 }
 
-func (i ExplosionInteraction) SparesHanging(carrierInWater bool) bool {
-	return !i.RemovesBlocks() || carrierInWater
-}
-
 func (i ExplosionInteraction) LootRadius(radius float64) float64 {
 	if i == ExplosionDecay {
 		return radius
