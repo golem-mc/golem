@@ -771,16 +771,7 @@ func (s *Server) finishBreeding(birth mobBirth) {
 		birth.x, birth.y, birth.z, 0, nil, true, "", false, func(ent *mobEntity) {
 			ent.spawnReason = spawnReasonCode(plugin.SpawnBreeding)
 			s.mobsMu.Lock()
-			birth.mother.BreedInto(ent.mob, birth.partner)
-			if birth.mother.Type == entity.TypeRabbit {
-				birth.mother.BreedRabbit(ent.mob, birth.partner, biome)
-			}
-			if birth.mother.Type == entity.TypeCat {
-				birth.mother.BreedCat(ent.mob, birth.partner)
-			}
-			if villager {
-				birth.mother.BreedVillager(ent.mob, birth.partner, biome)
-			}
+			breedOffspring(birth.mother, birth.partner, ent.mob, biome)
 			if birth.mother.Type == entity.TypeFox {
 				for _, p := range birth.breeders {
 					if p != nil {
@@ -798,6 +789,18 @@ func (s *Server) finishBreeding(birth mobBirth) {
 	}
 	if villager {
 		s.broadcastWorld(birth.w, protocol.IDPlayEntityEvent, entityEventPayload(child, protocol.EntityStatusVillagerHearts))
+	}
+}
+
+func breedOffspring(mother, partner, baby *entity.Mob, biome registry.Biome) {
+	mother.BreedInto(baby, partner)
+	switch mother.Type {
+	case entity.TypeRabbit:
+		mother.BreedRabbit(baby, partner, biome)
+	case entity.TypeCat:
+		mother.BreedCat(baby, partner)
+	case entity.TypeVillager:
+		mother.BreedVillager(baby, partner, biome)
 	}
 }
 

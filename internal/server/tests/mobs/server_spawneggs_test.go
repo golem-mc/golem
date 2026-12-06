@@ -4,6 +4,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 
 	"math"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -174,6 +176,51 @@ func TestASpawnedFarmAnimalCarriesItsBiomeVariant(t *testing.T) {
 			spawn := c.AwaitSpawn(tc.entityType)
 			if got, ok := variantFieldOf(c.AwaitMetadataFor(spawn.EntityID), tc.variantType); ok {
 				t.Errorf("the plains %s's variant = %d, want the temperate default left out", tc.kind, got)
+			}
+		})
+	}
+}
+
+func TestASpawnEggOnATamedOrVariantAdultGivesABabyThatBreedingWould(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		kind, summon string
+		typ          int32
+		want         map[string]string
+	}{
+		{"wolf", `{Owner:[I;1,2,3,4],CollarColor:5b}`, protocol.EntityTypeWolf, map[string]string{"Owner": "[I; 1, 2, 3, 4]", "CollarColor": "5b"}},
+		{"fox", `{Type:"snow"}`, protocol.EntityTypeFox, map[string]string{"Type": `"snow"`}},
+		{"horse", `{Variant:515,attributes:[{id:"minecraft:max_health",base:30d}]}`, protocol.EntityTypeHorse, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.EggPlayer(t, "survival", "Breeder", "minecraft:"+tc.kind+"_spawn_egg", 2)
+			srv.StopTick()
+			srv.RunLine("summon minecraft:" + tc.kind + " 2.5 64 1.5 " + tc.summon)
+			parent := c.AwaitSpawn(tc.typ)
+			c.UseOn(parent.EntityID)
+			c.AwaitSpawn(tc.typ)
+			query := func(path string) string {
+				for _, text := range srv.RunLine("data get entity @e[type=minecraft:" + tc.kind + ",nbt={Age:-24000},limit=1] " + path) {
+					if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
+						return text.With[1].Plain()
+					}
+				}
+				t.Fatalf("no baby answers /data get %s", path)
+				return ""
+			}
+			for path, want := range tc.want {
+				if got := query(path); got != want {
+					t.Errorf("%s = %s, want %s", path, got, want)
+				}
+			}
+			if tc.kind == "horse" {
+				got := query(`attributes[{id:"minecraft:max_health"}].base`)
+				v, err := strconv.ParseFloat(strings.TrimSuffix(got, "d"), 64)
+				if err != nil || v > 30 {
+					t.Errorf("max_health base = %s, want at most 30", got)
+				}
 			}
 		})
 	}

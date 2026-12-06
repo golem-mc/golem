@@ -314,11 +314,12 @@ func (c *client) spawnEggOnMob(ent *mobEntity, hand int32) bool {
 	if !ok {
 		return false
 	}
+	biome := c.theWorld().Biome(rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z))
 	special := rules.SpecialMultiplier(s.effectiveDifficultyAt(c.theWorld(), x, z))
 	s.spawnMobArriving(c.dimension(), kind, x, y, z, 0, nil, true, "", false, func(ent *mobEntity) {
 		ent.spawnReason = spawnReasonCode(plugin.SpawnSpawnerEgg)
 		s.mobsMu.Lock()
-		parent.InheritInto(ent.mob)
+		breedOffspring(parent, parent, ent.mob, biome)
 		parent.RollEggBabyLootPickup(ent.mob, special)
 		applyEggComponents(ent.mob, held)
 		if kind == entity.TypeFox {
