@@ -284,6 +284,10 @@ func boxCollidesBlocks(w SpawnWorld, t MobType, x, y, z float64) bool {
 	if k.spawnScale > 0 {
 		width, height = width*k.spawnScale, height*k.spawnScale
 	}
+	return sizedBoxCollidesBlocks(w, width, height, x, y, z)
+}
+
+func sizedBoxCollidesBlocks(w SpawnWorld, width, height, x, y, z float64) bool {
 	minX := int32(math.Floor(x - width/2))
 	maxX := int32(math.Floor(x + width/2))
 	minY := int32(math.Floor(y))

@@ -170,3 +170,30 @@ func TestSpawnerDelayRollHonorsEmptyPotentials(t *testing.T) {
 		})
 	}
 }
+
+func TestSpawnerSpawnsNonMobEntitiesUpToTheCap(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, entity string
+		count        func(*server.Server) int
+	}{
+		{"tnt", `{id:"minecraft:tnt",fuse:1000}`, func(s *server.Server) int { return len(s.TNTsInDimension("minecraft:overworld")) }},
+		{"armor stand", `{id:"minecraft:armor_stand"}`, func(s *server.Server) int { return s.ArmorStandCount() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := spawnerTests(t,
+				`setblock 4 64 4 minecraft:spawner{Delay:0s,MinSpawnDelay:1s,MaxSpawnDelay:2s,SpawnData:{entity:`+tc.entity+`}}`)
+			for range 200 {
+				srv.TickBlockEntities()
+				if n := tc.count(srv); n > 6 {
+					t.Fatalf("%d entities stand around the spawner, more than the 6 it may keep near", n)
+				}
+			}
+			if n := tc.count(srv); n != 6 {
+				t.Errorf("%d entities stand around the spawner after 200 ticks, want the cap of 6", n)
+			}
+			c.Disconnect()
+		})
+	}
+}
