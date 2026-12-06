@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -221,19 +222,38 @@ func TestAKillingAZombieDropsRottenFleshAndPlaysItsDeath(t *testing.T) {
 	})
 }
 
-func TestAZombieFarFromEveryPlayerDespawns(t *testing.T) {
+func TestAMobFarFromEveryPlayerDespawnsUnlessItStays(t *testing.T) {
 	t.Parallel()
-	cfg := servertest.HostileTestConfig()
-
-	srv, _ := servertest.Join(t, cfg, "Lighthouse")
-
-	release := srv.HoldChunk(200, 0)
-	defer release()
-
-	srv.SpawnMob("minecraft:zombie", 200.5, 64, 0.5)
-	if n := srv.MobCount(); n != 1 {
-		t.Fatalf("the held chunk keeps %d mobs, want the planted zombie", n)
+	tests := []struct {
+		name string
+		kind string
+		tag  nbt.Compound
+		gone bool
+	}{
+		{"zombie", "minecraft:zombie", nbt.Compound{}, true},
+		{"wild tadpole", "minecraft:tadpole", nbt.Compound{}, true},
+		{"bucketed tadpole", "minecraft:tadpole", nbt.Compound{"FromBucket": nbt.Byte(1)}, false},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := servertest.HostileTestConfig()
+			srv, _ := servertest.Join(t, cfg, "Lighthouse")
+			release := srv.HoldChunk(200, 0)
+			defer release()
 
-	servertest.UntilTicks(t, srv, servertest.HostileTicks, "the mob to despawn", func() bool { return srv.MobCount() == 0 })
+			srv.SpawnMobTagged(tt.kind, 200.5, 64, 0.5, tt.tag)
+			if n := srv.MobCount(); n != 1 {
+				t.Fatalf("the held chunk keeps %d mobs, want the planted mob", n)
+			}
+			if tt.gone {
+				servertest.UntilTicks(t, srv, servertest.HostileTicks, "the mob to despawn", func() bool { return srv.MobCount() == 0 })
+				return
+			}
+			srv.TickMobs(20)
+			if n := srv.MobCount(); n != 1 {
+				t.Fatalf("%d mobs left, want the bucketed tadpole to stay", n)
+			}
+		})
+	}
 }

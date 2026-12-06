@@ -472,7 +472,7 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		case m.Type == TypeAxolotl:
 			m.FromBucket = fromBucket
 		default:
-			m.SetMetadataFromBucket(m.Type == TypeTadpole || fromBucket)
+			m.SetMetadataFromBucket(fromBucket)
 		}
 	}
 	if m.Type == TypeSalmon {

@@ -1766,7 +1766,6 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 			goalEntry{&randomLookAround{m: m}, priorityLookAround, GoalMove | GoalLook, goalEveryTick},
 		)
 	} else if t == TypeTadpole {
-		m.FromBucket = true
 		m.ai.everyTick = true
 		m.ai.wire(tadpoleGoals(m)...)
 	} else if t == TypeAxolotl {

@@ -793,7 +793,7 @@ func (m *Mob) removeWhenFarAway() bool {
 	if m.Type == TypeZombieVillager {
 		return !m.Curing() && m.VillagerXp == 0
 	}
-	if m.IsFish() || m.Type == TypeAxolotl {
+	if m.IsFish() || m.Type == TypeAxolotl || m.Type == TypeTadpole {
 		return !m.FromBucket && !m.Named
 	}
 	return IsNautilus(m.Type) || m.kind().hostile || m.kind().water || m.kind().ambient || m.ChickenJockey || m.felineDespawns()
@@ -807,7 +807,7 @@ func (m *Mob) despawnDistance() float64 {
 }
 
 func (m *Mob) requiresCustomPersistence() bool {
-	return m.Type == TypeTadpole || IsNautilus(m.Type) && m.Tamable.Tame || m.RidesVehicle || m.LeashHolderID != 0 || m.CarriedBlock() != 0 || m.SulfurCubeFilled() || (m.IsFish() || m.Type == TypeSulfurCube || m.Type == TypeAxolotl) && m.FromBucket || m.InRaid
+	return IsNautilus(m.Type) && m.Tamable.Tame || m.RidesVehicle || m.LeashHolderID != 0 || m.CarriedBlock() != 0 || m.SulfurCubeFilled() || (m.IsFish() || m.Type == TypeSulfurCube || m.Type == TypeAxolotl || m.Type == TypeTadpole) && m.FromBucket || m.InRaid
 }
 
 func (m *Mob) CountsForSpawnCap() bool {
