@@ -88,11 +88,6 @@ type playerBlast struct {
 	reached bool
 }
 
-type pushedMotion struct {
-	data     []byte
-	watchers []uuid.UUID
-}
-
 type blastInputs struct {
 	cancelled bool
 	at        rules.Blast
@@ -128,7 +123,6 @@ type blastEffects struct {
 	bullets []bulletStrike
 
 	players   []playerBlast
-	pushed    []pushedMotion
 	destroyed int
 	cancelled bool
 }
@@ -376,7 +370,7 @@ func (s *Server) blastMinecarts(b blast, in *blastInputs, fx *blastEffects) {
 		}
 		hit := in.at.Hit(in.blocks, dist, it.cart.BlastBox, it.cart.EyePosition)
 		it.cart.Push(hit.KX, hit.KY, hit.KZ)
-		queueMotion(fx, &it.bodyTrack, it.cart.ID, it.cart.VX, it.cart.VY, it.cart.VZ)
+		queueMotion(s, b.w, &it.bodyTrack, minecartTracker.lock(s), it.cart.ID, &it.cart.VX, &it.cart.VY, &it.cart.VZ)
 		if !b.harmless && !in.spares(it.uuid) {
 			hurts = append(hurts, hurt{it, hit.Damage})
 		}
@@ -565,7 +559,7 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 				return
 			}
 			it.item.Push(hit.KX, hit.KY, hit.KZ)
-			queueMotion(fx, &it.bodyTrack, it.item.ID, it.item.VX, it.item.VY, it.item.VZ)
+			queueMotion(s, b.w, &it.bodyTrack, &s.itemsMu, it.item.ID, &it.item.VX, &it.item.VY, &it.item.VZ)
 		}
 	})
 	s.itemsMu.Unlock()
@@ -583,7 +577,7 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 				return
 			}
 			it.orb.Push(hit.KX, hit.KY, hit.KZ)
-			queueMotion(fx, &it.bodyTrack, it.orb.ID, it.orb.VX, it.orb.VY, it.orb.VZ)
+			queueMotion(s, b.w, &it.bodyTrack, &s.orbsMu, it.orb.ID, &it.orb.VX, &it.orb.VY, &it.orb.VZ)
 		}
 	})
 	s.orbsMu.Unlock()
@@ -593,7 +587,7 @@ func (s *Server) blastPushed(b blast, in *blastInputs, fx *blastEffects) {
 		if dist, ok := in.at.Reach(it.arrow.X, it.arrow.Y, it.arrow.Z); ok {
 			hit := in.at.Hit(in.blocks, dist, it.arrow.BlastBox, it.arrow.EyePosition)
 			it.arrow.Push(hit.KX, hit.KY, hit.KZ)
-			queueMotion(fx, &it.bodyTrack, it.arrow.ID, it.arrow.VX, it.arrow.VY, it.arrow.VZ)
+			queueMotion(s, b.w, &it.bodyTrack, &s.arrowsMu, it.arrow.ID, &it.arrow.VX, &it.arrow.VY, &it.arrow.VZ)
 		}
 	})
 	walkLive(&thrownTracker, s.thrown, b.w, func(it *thrownEntity) {
@@ -629,14 +623,14 @@ func (s *Server) blastDrifters(b blast, in *blastInputs, fx *blastEffects) {
 		r := it.rocket
 		if hit, ok := in.pushAt(r.X, r.Y, r.Z, r.BlastBox, r.EyePosition); ok {
 			r.Push(hit.KX, hit.KY, hit.KZ)
-			queueMotion(fx, &it.bodyTrack, r.ID, r.VX, r.VY, r.VZ)
+			queueMotion(s, b.w, &it.bodyTrack, fireworkTracker.lock(s), r.ID, &r.VX, &r.VY, &r.VZ)
 		}
 	})
 	eachLive(s, &eyeTracker, b.w, func(it *eyeEntity) {
 		e := it.eye
 		if hit, ok := in.pushAt(e.X, e.Y, e.Z, e.BlastBox, e.EyePosition); ok {
 			e.Push(hit.KX, hit.KY, hit.KZ)
-			queueMotion(fx, &it.bodyTrack, e.ID, e.VX, e.VY, e.VZ)
+			queueMotion(s, b.w, &it.bodyTrack, eyeTracker.lock(s), e.ID, &e.VX, &e.VY, &e.VZ)
 		}
 	})
 	eachLive(s, &cloudTracker, b.w, func(it *cloudEntity) {
@@ -757,18 +751,47 @@ func (s *Server) blastTNT(b blast, in *blastInputs, fx *blastEffects, parallelMi
 	for i, t := range targets {
 		hit := hits[i]
 		t.it.tnt.Push(hit.KX, hit.KY, hit.KZ)
-		queueMotion(fx, &t.it.bodyTrack, t.it.tnt.ID, t.it.tnt.VX, t.it.tnt.VY, t.it.tnt.VZ)
+		queueMotion(s, b.w, &t.it.bodyTrack, &s.tntMu, t.it.tnt.ID, &t.it.tnt.VX, &t.it.tnt.VY, &t.it.tnt.VZ)
 	}
 	clear(targets)
 	s.tntBlastTargets = targets[:0]
 }
 
-// The caller holds the body's lock.
-func queueMotion[S any](fx *blastEffects, t *bodyTrack[S], id int32, vx, vy, vz float64) {
-	if t.motionDue(vx, vy, vz, false) && len(t.tracked) > 0 {
-		fx.pushed = append(fx.pushed, pushedMotion{
-			data:     entityVelocityPayload(id, vx, vy, vz),
-			watchers: trackedWatchers(t.tracked)})
+// The caller holds the body's lock, mu.
+func queueMotion[S any](s *Server, w *world.World, t *bodyTrack[S], mu *sync.Mutex, id int32, vx, vy, vz *float64) {
+	if t.motionQueued {
+		return
+	}
+	if len(t.tracked) == 0 {
+		t.motionDue(*vx, *vy, *vz, false)
+		return
+	}
+	t.motionQueued = true
+	s.blastMotionMu.Lock()
+	s.blastMotions = append(s.blastMotions, func() {
+		mu.Lock()
+		t.motionQueued = false
+		var watchers []uuid.UUID
+		var data []byte
+		if t.motionDue(*vx, *vy, *vz, false) && len(t.tracked) > 0 {
+			data, watchers = entityVelocityPayload(id, *vx, *vy, *vz), trackedWatchers(t.tracked)
+		}
+		mu.Unlock()
+		if watchers != nil {
+			s.tellWatchers(w, watchers, []outbound{{id: protocol.IDPlaySetEntityMotion, data: data}})
+		}
+	})
+	s.blastMotionMu.Unlock()
+}
+
+// Runs after every phase that can explode, so a body pushed twice in a tick is told once.
+func (s *Server) flushBlastMotions() {
+	s.blastMotionMu.Lock()
+	run := s.blastMotions
+	s.blastMotions = nil
+	s.blastMotionMu.Unlock()
+	for _, f := range run {
+		f()
 	}
 }
 
@@ -969,9 +992,6 @@ func (s *Server) sendBlast(b blast, fx blastEffects) {
 			continue
 		}
 		p.c.sendIn(b.w, protocol.IDPlayExplosion, b.payload(int32(fx.destroyed), p.kx, p.ky, p.kz, p.pushable))
-	}
-	for _, m := range fx.pushed {
-		s.tellWatchers(b.w, m.watchers, []outbound{{id: protocol.IDPlaySetEntityMotion, data: m.data}})
 	}
 }
 
