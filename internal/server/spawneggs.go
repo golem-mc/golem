@@ -32,17 +32,75 @@ func heldSpawnEgg(stack protocol.ItemStack) (kind entity.MobType, simulated, egg
 	return entity.MobTypeOf(typ), entity.SpawnableKind(entity.MobTypeOf(typ)), true
 }
 
+func nonMobEgg(stack protocol.ItemStack) (name string, typ int32, ok bool) {
+	if stack.Empty() || stack.Removes(protocol.DataComponentEntityData) {
+		return "", 0, false
+	}
+	if _, egg := registry.SpawnEggEntity(registry.Item(stack.ItemID)); !egg {
+		return "", 0, false
+	}
+	typ, has := itemEntityType(stack)
+	if !has || typ < 0 || int(typ) >= len(registry.EntityTypes) {
+		return "", 0, false
+	}
+	name = registry.EntityTypes[typ]
+	switch command.SummonKindOf(name) {
+	case command.SummonNone, command.SummonMob:
+		return "", 0, false
+	}
+	return name, typ, true
+}
+
+func nonMobEggWidth(name string) float64 {
+	switch name {
+	case "minecraft:armor_stand":
+		return entity.ArmorStandWidth
+	case "minecraft:tnt", "minecraft:falling_block":
+		return 0.98
+	case "minecraft:item", "minecraft:snowball", "minecraft:egg", "minecraft:ender_pearl":
+		return 0.25
+	}
+	if entity.BoatKind(name) != "" {
+		return 2 * entity.BoatHalfWidth
+	}
+	if _, cart := entity.MinecartKindOf(name); cart {
+		return 2 * entity.MinecartHalfWidth
+	}
+	return 0.5
+}
+
+func (c *client) spawnNonMobEgg(hand int32, held protocol.ItemStack, name string, typ int32, px, py, pz float64, cx, cy, cz int32) {
+	ws := c.worldScope
+	ws.spawnReason = uint8(plugin.SpawnSpawnerEgg) + 1
+	if _, _, err := ws.Summon(name, px, py, pz, itemEntityData(held, typ)); err != nil {
+		return
+	}
+	c.gameEventAtCell(rules.GameEventEntityPlace, cx, cy, cz)
+	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
+	c.spendEgg(hand)
+}
+
 func (c *client) useSpawnEgg(hand, x, y, z, face int32) bool {
 	held := c.heldItem(hand)
 	kind, simulated, egg := heldSpawnEgg(held)
 	if !egg {
 		return false
 	}
-	if !simulated || !entity.AllowedAt(kind, c.theWorld().Difficulty()) {
+	w := c.theWorld()
+	if name, typ, ok := nonMobEgg(held); ok {
+		block := registry.BlockOf(w.BlockAt(x, y, z))
+		if block == registry.BlockSpawner || block == registry.BlockTrialSpawner {
+			c.useSwing = swingNone
+			return true
+		}
+		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, nonMobEggWidth(name)/2)
+		c.spawnNonMobEgg(hand, held, name, typ, px, py, pz, cx, cy, cz)
+		return true
+	}
+	if !simulated || !entity.AllowedAt(kind, w.Difficulty()) {
 		c.useSwing = swingNone
 		return true
 	}
-	w := c.theWorld()
 	block := registry.BlockOf(w.BlockAt(x, y, z))
 	if block == registry.BlockSpawner || block == registry.BlockTrialSpawner {
 		if !c.theWorld().BoolRule(world.RuleSpawnerBlocks) {
@@ -109,7 +167,8 @@ func (c *client) handleUseSpawnEgg(hand int32) bool {
 	mode := c.player.GameMode()
 	held := c.heldItem(hand)
 	kind, simulated, egg := heldSpawnEgg(held)
-	if !egg || !simulated || !entity.AllowedAt(kind, c.theWorld().Difficulty()) {
+	name, typ, nonMob := nonMobEgg(held)
+	if !egg || (!nonMob && (!simulated || !entity.AllowedAt(kind, c.theWorld().Difficulty()))) {
 		return false
 	}
 	pos := c.player.Position()
@@ -123,6 +182,10 @@ func (c *client) handleUseSpawnEgg(hand int32) bool {
 	bx, by, bz := faceOffset(x, y, z, oppositeFace(face))
 	if !rules.MayUseItemAt(mode, held, adventureTarget(c.theWorld(), bx, by, bz, c.theWorld().BlockAt(bx, by, bz))) {
 		return false
+	}
+	if nonMob {
+		c.spawnNonMobEgg(hand, held, name, typ, float64(x)+0.5, float64(y), float64(z)+0.5, x, y, z)
+		return true
 	}
 	c.spawnFromEgg(hand, held, kind, float64(x)+0.5, float64(y), float64(z)+0.5, x, y, z)
 	return true
