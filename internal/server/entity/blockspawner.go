@@ -19,6 +19,8 @@ type SpawnerHost interface {
 	Players() []SpawnPlayer
 	Bodies(area AABB) []SpawnBody
 	MobBodies(t MobType, area AABB) []SpawnBody
+	CountEntities(id string, area AABB) int
+	SummonEntity(spawner [3]int32, id string, x, y, z float64, yaw float32, tag nbt.Compound) bool
 	StandUp(t MobType, x, y, z float64, yaw float32, tag nbt.Compound, plain bool, equip func(*Mob)) (int32, bool)
 	Loot(table string) []protocol.ItemStack
 	SpawnDataRolled(x, y, z int32)
@@ -193,8 +195,16 @@ func TickSpawner(h SpawnerHost, be *world.BlockEntity) {
 
 	id, _ := nbt.Get[nbt.String](toSpawn, "id")
 	kind := MobTypeOf(string(id))
-	if id == "" || !SpawnableKind(kind) {
+	if id == "" {
 		giveUp()
+		return
+	}
+	if !SpawnableKind(kind) {
+		if typ, ok := registry.EntityTypeByName(string(id)); ok {
+			tickSpawnerEntity(h, typ, string(id), x, y, z, spawnerParams{spawnRange, count, nearbyCap}, spawnData, giveUp)
+		} else {
+			giveUp()
+		}
 		return
 	}
 	plain := len(toSpawn) == 1
@@ -254,6 +264,47 @@ func TickSpawner(h SpawnerHost, be *world.BlockEntity) {
 		}
 		stale = true
 		h.Spawned(x, y, z, mobID)
+		spawned = true
+	}
+	if spawned {
+		giveUp()
+	}
+}
+
+type spawnerParams struct{ spawnRange, count, nearbyCap int }
+
+func tickSpawnerEntity(h SpawnerHost, typ registry.EntityType, id string, x, y, z int32, p spawnerParams, spawnData nbt.Compound, giveUp func()) {
+	toSpawn, _ := nbt.Get[nbt.Compound](spawnData, "entity")
+	customRules, hasCustom := nbt.Get[nbt.Compound](spawnData, "custom_spawn_rules")
+	fixedPos, hasPos := nbt.Get[nbt.List](toSpawn, "Pos")
+	hasPos = hasPos && len(fixedPos.Items) == 3
+	size := typ.Size()
+	w, rng := h.World(), h.Rand()
+	spawned := false
+	for range p.count {
+		var fx, fy, fz float64
+		if hasPos {
+			fx, fy, fz = listDouble(fixedPos, 0), listDouble(fixedPos, 1), listDouble(fixedPos, 2)
+		} else {
+			fx, fy, fz = SpawnerSpawnPos(rng, x, y, z, p.spawnRange)
+		}
+		if sizedBoxCollidesBlocks(w, size.Width, size.Height, fx, fy, fz) {
+			continue
+		}
+		if hasCustom && !customSpawnRulesAllow(nbt.Compound{"custom_spawn_rules": customRules}, w,
+			int32(math.Floor(fx)), int32(math.Floor(fy)), int32(math.Floor(fz))) {
+			continue
+		}
+		if h.CountEntities(id, spawnerNearArea(x, y, z, p.spawnRange)) >= p.nearbyCap {
+			giveUp()
+			return
+		}
+		tag := maps.Clone(toSpawn)
+		delete(tag, "Pos")
+		if !h.SummonEntity([3]int32{x, y, z}, id, fx, fy, fz, rng.Float32()*360, tag) {
+			giveUp()
+			return
+		}
 		spawned = true
 	}
 	if spawned {

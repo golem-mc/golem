@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -76,6 +77,27 @@ func (h *spawnerHost) StandUp(kind entity.MobType, x, y, z float64, yaw float32,
 		}
 	}
 	return id, s.mobByEntityID(h.dim.w, id) != nil
+}
+
+func (h *spawnerHost) CountEntities(id string, area entity.AABB) int {
+	box := area.Bounds()
+	return len(h.scope().Entities(command.EntityQuery{Type: id, Dimension: h.dim.name, Box: &box}))
+}
+
+func (h *spawnerHost) SummonEntity(spawner [3]int32, id string, x, y, z float64, yaw float32, tag nbt.Compound) bool {
+	tag["Rotation"] = nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(yaw), nbt.Float(0)}}
+	_, identity, err := h.scope().Summon(id, x, y, z, tag)
+	if err != nil {
+		return false
+	}
+	h.s.broadcastLevelEvent(h.dim.w, worldEventSpawnerSpawn, spawner[0], spawner[1], spawner[2], 0)
+	h.s.gameEvent(h.dim.w, rules.GameEventEntityPlace, math.Floor(x)+0.5, math.Floor(y)+0.5, math.Floor(z)+0.5,
+		rules.GameEventContext{Mob: identity})
+	return true
+}
+
+func (h *spawnerHost) scope() worldScope {
+	return worldScope{srv: h.s, in: func() *dimension { return h.dim }, quiet: true, spawnReason: spawnReasonCode(plugin.SpawnSpawner)}
 }
 
 func (h *spawnerHost) Loot(table string) []protocol.ItemStack {
