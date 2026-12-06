@@ -638,7 +638,7 @@ func (fx *arrowEffects) watchArrow(it *arrowEntity, watchers []arrowWatcher, nea
 	mt := body.schedule(it.takeSync())
 
 	var motion *outbound
-	if it.motionDue(it.arrow.VX, it.arrow.VY, it.arrow.VZ, false) {
+	if mt.gate && it.motionDue(it.arrow.VX, it.arrow.VY, it.arrow.VZ, true) {
 		motion = &outbound{id: protocol.IDPlaySetEntityMotion,
 			data: entityVelocityPayload(it.arrow.ID, it.arrow.VX, it.arrow.VY, it.arrow.VZ)}
 	}

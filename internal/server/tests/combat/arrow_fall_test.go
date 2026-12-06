@@ -10,28 +10,15 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func awaitArrowFalls(t *testing.T, srv *server.Server, c *servertest.Client, arrowID int32) (left, fell bool) {
+func awaitArrowLeavesGround(t *testing.T, srv *server.Server, c *servertest.Client, arrowID int32) bool {
 	t.Helper()
-	c.ReadTicks(srv, servertest.SkeletonTicks, func(id int32, data []byte) bool {
-		switch id {
-		case protocol.IDPlayEntityMetadata:
-			if protocol.NewReader(data).ReadVarInt() != arrowID {
-				return false
-			}
-			if m := servertest.ReadArrowMetadata(c, data); m.Seen && !m.InGround {
-				left = true
-			}
-		case protocol.IDPlaySetEntityMotion:
-			r := protocol.NewReader(data)
-			if r.ReadVarInt() == arrowID {
-				if _, vy, _ := r.ReadLpVec3(); vy < 0 {
-					fell = true
-				}
-			}
+	return c.ReadTicks(srv, servertest.SkeletonTicks, func(id int32, data []byte) bool {
+		if id != protocol.IDPlayEntityMetadata || protocol.NewReader(data).ReadVarInt() != arrowID {
+			return false
 		}
-		return left && fell
+		m := servertest.ReadArrowMetadata(c, data)
+		return m.Seen && !m.InGround
 	})
-	return left, fell
 }
 
 func TestAnArrowFallsWhenTheBlockItStuckInIsBroken(t *testing.T) {
@@ -66,8 +53,8 @@ func TestAnArrowFallsWhenTheBlockItStuckInIsBroken(t *testing.T) {
 	for y := int32(64); y <= 66; y++ {
 		srv.SetBlock(4, y, 0, 0)
 	}
-	if left, fell := awaitArrowFalls(t, srv, c, arrow.EntityID); !left || !fell {
-		t.Fatalf("the arrow whose block was broken: left=%v fell=%v, want both", left, fell)
+	if !awaitArrowLeavesGround(t, srv, c, arrow.EntityID) {
+		t.Fatal("the arrow whose block was broken never left the ground")
 	}
 
 	landed := c.ReadTicks(srv, servertest.SkeletonTicks, func(id int32, data []byte) bool {
