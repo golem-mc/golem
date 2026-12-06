@@ -372,73 +372,40 @@ func (s *Server) boxTaken(w *world.World, box entity.AABB) bool {
 	}
 	s.mobsMu.Unlock()
 
-	s.armorStandsMu.Lock()
-	for _, ent := range s.armorStands {
-		if ent.w != w || ent.stand.Dead {
-			continue
-		}
-		if box.Crosses(entity.NewAABB(ent.stand.BlastBox())) {
-			s.armorStandsMu.Unlock()
-			return true
-		}
-	}
-	s.armorStandsMu.Unlock()
-
-	if s.endCrystalBoxTaken(w, box) {
-		return true
-	}
-	return s.looseBoxTaken(w, box) || s.arrowOrCloudBoxTaken(w, box) || s.frameBoxTaken(w, box)
+	return kindTaken(s, &standTracker, w, box) || kindTaken(s, &endCrystalTracker, w, box) ||
+		kindTaken(s, &itemTracker, w, box) || kindTaken(s, &orbTracker, w, box) ||
+		kindTaken(s, &tntTracker, w, box) || kindTaken(s, &fallingTracker, w, box) ||
+		kindTaken(s, &boatTracker, w, box) || kindTaken(s, &minecartTracker, w, box) ||
+		kindTaken(s, &cloudTracker, w, box) || kindTaken(s, &arrowTracker, w, box) ||
+		kindTaken(s, &mannequinTracker, w, box) || s.fixtureBoxTaken(w, box) ||
+		kindTaken(s, &paintingTracker, w, box) || kindTaken(s, &knotTracker, w, box) ||
+		kindTaken(s, &eyeTracker, w, box) || kindTaken(s, &fangsTracker, w, box) ||
+		kindTaken(s, &fireworkTracker, w, box) || kindTaken(s, &thrownTracker, w, box) ||
+		kindTaken(s, &bobberTracker, w, box) || kindTaken(s, &boltTracker, w, box) ||
+		s.frameBoxTaken(w, box)
 }
 
-func (s *Server) looseBoxTaken(w *world.World, box entity.AABB) bool {
-	s.itemsMu.Lock()
-	for _, it := range s.items {
-		if it.w == w && !it.item.Dead && box.Crosses(entity.NewAABB(it.item.BlastBox())) {
-			s.itemsMu.Unlock()
-			return true
-		}
-	}
-	s.itemsMu.Unlock()
-	s.orbsMu.Lock()
-	for _, it := range s.orbs {
-		if it.w == w && !it.orb.Dead && box.Crosses(entity.NewAABB(it.orb.BlastBox())) {
-			s.orbsMu.Unlock()
-			return true
-		}
-	}
-	s.orbsMu.Unlock()
-	s.tntMu.Lock()
-	for _, it := range s.tnts {
-		if it.w == w && !it.tnt.Dead && box.Crosses(entity.NewAABB(it.tnt.BlastBox())) {
-			s.tntMu.Unlock()
-			return true
-		}
-	}
-	s.tntMu.Unlock()
-	s.fallingMu.Lock()
-	for _, it := range s.fallings {
-		if it.w == w && !it.fb.Dead && box.Crosses(entity.NewAABB(it.fb.BlastBox())) {
-			s.fallingMu.Unlock()
-			return true
-		}
-	}
-	s.fallingMu.Unlock()
-	s.boatsMu.Lock()
-	for _, it := range s.boats {
-		if it.w == w && !it.boat.Dead && box.Crosses(entity.NewAABB(it.boat.BlastBox())) {
-			s.boatsMu.Unlock()
-			return true
-		}
-	}
-	s.boatsMu.Unlock()
-	s.minecartsMu.Lock()
-	defer s.minecartsMu.Unlock()
-	for _, it := range s.minecarts {
-		if it.w == w && !it.cart.Dead && box.Crosses(entity.NewAABB(it.cart.BlastBox())) {
-			return true
+func (s *Server) fixtureBoxTaken(w *world.World, box entity.AABB) bool {
+	s.fixturesMu.Lock()
+	defer s.fixturesMu.Unlock()
+	for _, ent := range s.fixtures {
+		if ent.w == w && !ent.dead {
+			c := fixtureBoxOf(ent)
+			if box.CrossesBounds(c[0], c[1], c[2], c[3], c[4], c[5]) {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+func kindTaken[B, S any](s *Server, k *trackedKind[B, S], w *world.World, box entity.AABB) bool {
+	taken := false
+	eachLive(s, k, w, func(it B) {
+		c := k.box(it)
+		taken = taken || box.CrossesBounds(c[0], c[1], c[2], c[3], c[4], c[5])
+	})
+	return taken
 }
 
 func (s *Server) applyArmorStandItemData(ent *armorStandEntity, stack protocol.ItemStack) {

@@ -74,6 +74,7 @@ var knotTracker = trackedKind[*knotEntity, struct{}]{
 	track:       func(k *knotEntity) *bodyTrack[struct{}] { return &k.bodyTrack },
 	world:       func(k *knotEntity) *world.World { return k.w },
 	id:          func(k *knotEntity) int32 { return k.id },
+	box:         knotBoxOf,
 	dead:        func(*knotEntity) bool { return false },
 	pose: func(k *knotEntity) bodyPose {
 		return bodyPose{x: float64(k.x), y: float64(k.y), z: float64(k.z)}
