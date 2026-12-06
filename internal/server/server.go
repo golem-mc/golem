@@ -411,6 +411,9 @@ type Server struct {
 	tntBlastTargets []tntBlastTarget
 	tntBlastHits    []rules.BlastHit
 
+	blastMotionMu sync.Mutex
+	blastMotions  []func()
+
 	// Take boltMu alone.
 	boltMu     sync.Mutex
 	bolts      []*boltEntity

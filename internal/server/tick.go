@@ -403,6 +403,7 @@ func (s *Server) tick() {
 	s.tickEffectTracking()
 	s.tickSeats()
 	s.tickFixtureTracking()
+	s.flushBlastMotions()
 	s.flushDestroyed()
 	s.flushPortalNotes()
 	s.tickKeepAlives(s.loopClock().Now())

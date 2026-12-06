@@ -53,7 +53,8 @@ type bodyTrack[S any] struct {
 	tracked watcherSet[toldBody[S]]
 
 	movementSchedule
-	needsSync bool
+	needsSync    bool
+	motionQueued bool
 
 	held bool
 

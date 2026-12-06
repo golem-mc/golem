@@ -1,7 +1,6 @@
 package explosions
 
 import (
-	"math"
 	"slices"
 	"testing"
 
@@ -61,22 +60,12 @@ func TestSameTickTNTBlastsPushSurvivorsInOrder(t *testing.T) {
 	for _, m := range got {
 		ids = append(ids, m.id)
 	}
-	wantIDs := []int32{surv1, surv2, surv1, surv2}
+	wantIDs := []int32{surv1, surv2}
 	if !slices.Equal(ids, wantIDs) {
 		t.Fatalf("motion order = %v, want %v (motions=%+v)", ids, wantIDs, got)
 	}
-
-	if got[0].vx <= 0 || got[1].vx >= 0 {
-		t.Fatalf("blast 1 horizontal push = (%v, %v), want (+, -)", got[0].vx, got[1].vx)
-	}
-	if math.Abs(got[0].vx+got[1].vx) > 0.01 {
-		t.Fatalf("blast 1 push asymmetric: surv1=%+v surv2=%+v", got[0], got[1])
-	}
-	if got[2].vx <= got[0].vx || got[2].vz >= 0 {
-		t.Fatalf("blast 2 surv1 motion = %+v, want vx > %v and vz < 0", got[2], got[0].vx)
-	}
-	if got[3].vx >= got[1].vx || got[3].vz >= 0 {
-		t.Fatalf("blast 2 surv2 motion = %+v, want vx < %v and vz < 0", got[3], got[1].vx)
+	if got[0].vx <= 0 || got[0].vz >= 0 || got[1].vx >= 0 || got[1].vz >= 0 {
+		t.Fatalf("pushes = %+v, want surv1 vx>0 vz<0 and surv2 vx<0 vz<0", got)
 	}
 
 	if n := len(srv.TNTsInDimension(world.DimensionName)); n != 2 {
