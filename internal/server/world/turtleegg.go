@@ -8,8 +8,6 @@ import (
 // tagSand is the minecraft:sand block tag an egg hatches on.
 var tagSand = registry.BlockTagOf("minecraft:sand")
 
-// turtleEggSparkles is the happy-villager burst of an egg state set on sand.
-// vanilla: TurtleEggBlock.onPlace
 func (p *Physics) turtleEggSparkles(x, y, z int32, out *[]Effect) {
 	if stateInTag(p.w.BlockAt(x, y-1, z), tagSand) {
 		*out = append(*out, Effect{LevelEvent: protocol.WorldEventTurtleEggPlacement, LevelEventData: 15, X: x, Y: y, Z: z})
