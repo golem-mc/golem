@@ -2,6 +2,8 @@ package protocol_test
 
 import (
 	"fmt"
+	"io"
+	"log/slog"
 	"math/rand/v2"
 	"net"
 	"testing"
@@ -60,21 +62,38 @@ func BenchmarkWritePacket(b *testing.B) {
 
 // BenchmarkWritePackets measures a mailbox batch that reaches the flush size.
 func BenchmarkWritePackets(b *testing.B) {
-	const count = 64
-	payload := make([]byte, 1024)
-	at := func(int) (int32, []byte) { return 0x2D, payload }
-	for _, name := range []string{"uncompressed", "encrypted"} {
-		b.Run(name, func(b *testing.B) {
+	for _, c := range []struct {
+		name       string
+		count      int
+		payload    int
+		compressed bool
+		encrypted  bool
+		infoTrace  bool
+	}{
+		{name: "uncompressed", count: 64, payload: 1024},
+		{name: "encrypted", count: 64, payload: 1024, encrypted: true},
+		{name: "small-compressed", count: 256, payload: 20, compressed: true},
+		{name: "small-compressed-info-trace", count: 256, payload: 20, compressed: true, infoTrace: true},
+	} {
+		b.Run(c.name, func(b *testing.B) {
 			conn := protocol.NewConn(discardConn{})
-			if name == "encrypted" {
+			payload := make([]byte, c.payload)
+			at := func(int) (int32, []byte) { return 0x2D, payload }
+			if c.compressed {
+				conn.EnableCompression(256)
+			}
+			if c.infoTrace {
+				conn.Trace = slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{Level: slog.LevelInfo}))
+			}
+			if c.encrypted {
 				if err := conn.EnableEncryption([]byte("0123456789abcdef")); err != nil {
 					b.Fatal(err)
 				}
 			}
 			b.ReportAllocs()
-			b.SetBytes(count * int64(len(payload)))
+			b.SetBytes(int64(c.count * len(payload)))
 			for b.Loop() {
-				if err := conn.WritePackets(count, at); err != nil {
+				if err := conn.WritePackets(c.count, at); err != nil {
 					b.Fatal(err)
 				}
 			}
