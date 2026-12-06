@@ -13,7 +13,7 @@ import (
 )
 
 func BenchmarkGameEvent(b *testing.B) {
-	for _, name := range []string{"NoWarden", "OneWarden", "MobHerd"} {
+	for _, name := range []string{"NoWarden", "OneWarden", "MobHerd", "WardenFarCows"} {
 		b.Run(name, func(b *testing.B) {
 			logger := slog.Default()
 			slog.SetDefault(slog.New(slog.DiscardHandler))
@@ -43,6 +43,11 @@ func BenchmarkGameEvent(b *testing.B) {
 				id := s.herdOf(s.world).MobUUID(s.herdOf(s.world).herd[0])
 				s.mobsMu.Unlock()
 				ctx = rules.GameEventContext{Mob: id}
+			}
+			if name == "WardenFarCows" {
+				for i := range 2000 {
+					s.spawnMobInDim(s.allDims()[0], entity.TypeCow, 100.5+float64(i%64), 64, 100.5+float64(i/64%64), int64(i), nil)
+				}
 			}
 			if name != "NoWarden" {
 				s.mobsMu.Lock()
