@@ -224,6 +224,8 @@ type mobHerd struct {
 
 	goats int32
 
+	allays int32
+
 	leashWaits []*mobEntity
 
 	version uint64
@@ -249,6 +251,8 @@ func (h *mobHerd) count(m *entity.Mob, n int32) {
 		h.vexes += n
 	case entity.TypeGoat:
 		h.goats += n
+	case entity.TypeAllay:
+		h.allays += n
 	default:
 		if entity.IsIllagerType(m.Type) {
 			h.illagers += n
@@ -360,6 +364,7 @@ func (h *mobHerd) setHerd(herd entity.Mobs) {
 	h.colliders = 0
 	h.vexes = 0
 	h.goats = 0
+	h.allays = 0
 	for _, m := range herd {
 		h.count(m, 1)
 	}

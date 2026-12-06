@@ -46,20 +46,36 @@ func (c *client) useOnAllay(ent *mobEntity, hand int32, held protocol.ItemStack)
 func (s *Server) allaysHearJukebox(w *world.World, x, y, z int32, playing bool) {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
-	for _, m := range s.herdOf(w).herd {
+	h := s.herdOf(w)
+	if h.allays == 0 {
+		return
+	}
+	h.mobsNearBoxes(listenerBox(float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, entity.AllayJukeboxRadius), func(m *entity.Mob) bool {
 		if m.Type == entity.TypeAllay && m.AllayHearsJukebox(x, y, z) {
 			m.SetJukeboxPlaying(x, y, z, playing)
 		}
-	}
+		return true
+	})
 }
 
 func (s *Server) allaysHearNote(w *world.World, x, y, z int32) {
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
+	h := s.herdOf(w)
+	if h.allays == 0 {
+		return
+	}
 	dim := s.dimensionOfWorld(w).name
-	for _, m := range s.herdOf(w).herd {
+	h.mobsNearBoxes(listenerBox(float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, entity.AllayNoteRadius), func(m *entity.Mob) bool {
 		if m.Type == entity.TypeAllay {
 			m.AllayHearsNote(w, dim, x, y, z)
 		}
-	}
+		return true
+	})
+}
+
+func listenerBox(x, y, z, radius float64) []entity.AABB {
+	const eyeReach = 4
+	r := radius + eyeReach
+	return []entity.AABB{entity.NewAABB(x-r, y-r, z-r, x+r, y+r, z+r)}
 }

@@ -16,7 +16,7 @@ const TypeAllay = registry.EntityTypeAllay
 
 const (
 	allayDuplicationCooldown = 6000
-	allayJukeboxRadius       = 10.0
+	AllayJukeboxRadius       = 10.0
 	AllayNoteRadius          = 16.0
 	allayNoteMemory          = 600
 	allayThrowCooldown       = 60
@@ -235,7 +235,7 @@ func (m *Mob) allayDanceOver(w World) bool {
 		return true
 	}
 	j := a.jukebox
-	return Dist2(m.X, m.Y, m.Z, float64(j[0])+0.5, float64(j[1])+0.5, float64(j[2])+0.5) >= allayJukeboxRadius*allayJukeboxRadius ||
+	return Dist2(m.X, m.Y, m.Z, float64(j[0])+0.5, float64(j[1])+0.5, float64(j[2])+0.5) >= AllayJukeboxRadius*AllayJukeboxRadius ||
 		registry.BlockOf(w.BlockAt(j[0], j[1], j[2])) != registry.BlockJukebox
 }
 
@@ -257,7 +257,7 @@ func (m *Mob) SetJukeboxPlaying(x, y, z int32, playing bool) {
 
 func (m *Mob) AllayHearsJukebox(x, y, z int32) bool {
 	_, ey, _ := m.EyePosition()
-	return Dist2(m.X, ey, m.Z, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5) <= allayJukeboxRadius*allayJukeboxRadius
+	return Dist2(m.X, ey, m.Z, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5) <= AllayJukeboxRadius*AllayJukeboxRadius
 }
 
 func (m *Mob) AllayHearsNote(w World, dim string, x, y, z int32) {

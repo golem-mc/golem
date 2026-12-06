@@ -69,16 +69,17 @@ func (s *Server) offerWardenVibrations(w *world.World, event registry.GameEvent,
 	if source != nil && source.Player == nil {
 		source.Mob = h.byUUID[sourceID]
 	}
-	for _, m := range h.herd {
+	h.mobsNearBoxes(listenerBox(x, y, z, entity.WardenVibrationRadius), func(m *entity.Mob) bool {
 		if m.Type != entity.TypeWarden {
-			continue
+			return true
 		}
 		if radius > 0 && (m.X-x)*(m.X-x)+(m.Y-y)*(m.Y-y)+(m.Z-z)*(m.Z-z) > float64(radius*radius) {
-			continue
+			return true
 		}
 		m.WardenIdentities = h
 		m.WardenOfferVibration(w, event, x, y, z, source, owner)
-	}
+		return true
+	})
 	s.mobsMu.Unlock()
 }
 

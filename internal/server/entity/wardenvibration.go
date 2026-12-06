@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	wardenVibrationRadius         = 16
+	WardenVibrationRadius         = 16
 	wardenVibrationCooldownTicks  = 40
 	wardenRecentProjectileTicks   = 100
 	wardenProjectileOwnerDistance = 30
@@ -61,7 +61,7 @@ func (m *Mob) WardenOfferVibration(w World, event registry.GameEvent, x, y, z fl
 	ear := m.Y + m.EyeHeight()
 	dx, dy, dz := x-m.X, y-ear, z-m.Z
 	distance := math.Sqrt(dx*dx + dy*dy + dz*dz)
-	if distance > wardenVibrationRadius || world.VibrationOccluded(w, x, y, z, m.X, ear, m.Z) {
+	if distance > WardenVibrationRadius || world.VibrationOccluded(w, x, y, z, m.X, ear, m.Z) {
 		return false
 	}
 	sourceID := uuid.Nil
