@@ -1,6 +1,7 @@
 package growth
 
 import (
+	"fmt"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"strconv"
 	"testing"
@@ -290,6 +291,28 @@ func TestAMobTramplesFarmland(t *testing.T) {
 	servertest.AwaitBlockEventually(t, c, 0, 63, 0, dirt)
 	if got := srv.BlockAt(0, 63, 0); got != dirt {
 		t.Errorf("the farmland under the cow = %d, want %d (dirt)", got, dirt)
+	}
+}
+
+func TestATrampledFarmlandLiftsBodiesStandingOnIt(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Camper", servertest.OpsListing(t, "Camper"))
+	dirt := servertest.CropsStateOf(t, "minecraft:dirt", nil)
+	for i, kind := range []string{"mannequin", "end_crystal", "area_effect_cloud"} {
+		x := int32(i * 3)
+		servertest.SetFarmBlock(t, c, srv, x, 63, 0, "minecraft:farmland", map[string]string{"moisture": "7"})
+		srv.RunLine(fmt.Sprintf(`summon minecraft:%s %d.5 %v 0.5 {Tags:["body%d"]}`, kind, x, farmlandTop, i))
+		srv.SpawnMob("minecraft:cow", float64(x)+0.5, 74, 0.5)
+	}
+	servertest.AwaitBlockEventually(t, c, 6, 63, 0, dirt)
+	for i, kind := range []string{"mannequin", "end_crystal", "area_effect_cloud"} {
+		for _, text := range srv.RunLine(fmt.Sprintf("data get entity @e[tag=body%d,limit=1] Pos[1]", i)) {
+			if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
+				if got := text.With[1].Plain(); got != "64.0d" {
+					t.Errorf("%s Y = %s, want 64.0d (the dirt top)", kind, got)
+				}
+			}
+		}
 	}
 }
 
