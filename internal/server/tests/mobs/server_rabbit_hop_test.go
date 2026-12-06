@@ -1,6 +1,7 @@
 package mobs
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -42,5 +43,39 @@ func TestTheKillerBunnyIsNamedAndBites(t *testing.T) {
 	})
 	if !bit {
 		t.Error("the killer bunny never bit the player within 300 ticks")
+	}
+}
+
+func TestRabbitHurtSoundCategoryFollowsTheVariant(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		variant  int
+		category int32
+	}{
+		{99, protocol.SoundCategoryHostile},
+		{1, protocol.SoundCategoryNeutral},
+	} {
+		t.Run(fmt.Sprint(tc.variant), func(t *testing.T) {
+			t.Parallel()
+			const name = "Hunter"
+			srv, c := servertest.BreedingPlayer(t, "survival", name, "", 0, servertest.OpsListing(t, name))
+			c.ChatCommand(fmt.Sprintf("summon minecraft:rabbit 3.5 64 0.5 {RabbitType:%d,NoAI:1b}", tc.variant))
+			c.ExpectMobSpawn(protocol.EntityTypeRabbit)
+			c.ChatCommand("damage @e[type=minecraft:rabbit,limit=1,sort=nearest] 1")
+			got := int32(-1)
+			c.ReadTicks(srv, 20, func(packetID int32, data []byte) bool {
+				if packetID != protocol.IDPlaySoundEffect {
+					return false
+				}
+				sound, category, _, _, _, _, _ := servertest.ReadAmbient(t, data)
+				if sound == "minecraft:entity.rabbit.hurt" {
+					got = category
+				}
+				return got >= 0
+			})
+			if got != tc.category {
+				t.Errorf("hurt sound category %d, want %d", got, tc.category)
+			}
+		})
 	}
 }
