@@ -690,6 +690,21 @@ func TestPackCriterionFiresForItsHurtOrKilledEntity(t *testing.T) {
 				c.ChatCommand("damage @e[type=cow,limit=1] 2 minecraft:generic by Packer")
 				servertest.UntilTicks(t, srv, 20, "the criterion", func() bool { return obtained(srv, "any") })
 			}},
+		{"firework burst hit of a cow", []packCriterionFile{{"any", "player_hurt_entity", `{}`}},
+			func(t *testing.T, srv *server.Server, c *servertest.Client) {
+				srv.SpawnMobTagged("minecraft:cow", 3.5, 64, 3.5, nbt.Compound{"NoAI": nbt.Byte(1)})
+				c.Settle()
+				owner := servertest.UuidWords(protocol.OfflineUUID("Packer"))
+				c.ChatCommand(fmt.Sprintf(`summon firework_rocket 3.5 64.5 6 {LifeTime:1,Owner:[I;%d,%d,%d,%d],FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:1,explosions:[{shape:"small_ball",colors:[16711680]}]}}}}`, owner[0], owner[1], owner[2], owner[3]))
+				servertest.UntilTicks(t, srv, 40, "the criterion", func() bool { return obtained(srv, "any") })
+			}},
+		{"thorns armour hurting a zombie", []packCriterionFile{{"any", "player_hurt_entity", `{}`}},
+			func(t *testing.T, srv *server.Server, c *servertest.Client) {
+				srv.GiveSlot("Packer", player.ArmorSlot+1, servertest.EnchantedStack(t, "minecraft:diamond_chestplate", "minecraft:thorns", 3))
+				id := srv.SpawnMob("minecraft:zombie", 0.5, 64, 1.5)
+				srv.SetMobTargetPlayer(id, "Packer")
+				servertest.UntilTicks(t, srv, 1200, "the criterion", func() bool { return obtained(srv, "any") })
+			}},
 		{"interaction hit", []packCriterionFile{
 			{"interaction", "player_hurt_entity", `{"entity":[` + entityCond(`{"minecraft:entity_type":"minecraft:interaction"}`) + `]}`},
 			{"two", "player_hurt_entity", `{"damage":{"dealt":{"min":2}}}`},
