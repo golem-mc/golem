@@ -138,6 +138,10 @@ func (t *mobDimTick) event(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent
 		if ent, ok := h.book[ev.Mob]; ok {
 			fx.resends = append(fx.resends, ent)
 		}
+	case entity.MobUseStarted:
+		t.gameEvent(fx, ev.Mob, rules.GameEventItemInteractStart, rules.GameEventContext{})
+	case entity.MobUseFinished:
+		t.gameEvent(fx, ev.Mob, rules.GameEventItemInteractFinish, rules.GameEventContext{})
 	case entity.MobEntityAction:
 		t.gameEvent(fx, ev.Mob, rules.GameEventEntityAction, rules.GameEventContext{})
 	case entity.MobStepped:

@@ -27,7 +27,7 @@ func (g *piglinCrossbowGoal) release() {
 	if m.ChargingCrossbow {
 		g.cancelCharge()
 	} else if m.UsingItem {
-		m.SetMetadataUsingItem(false)
+		m.setUsingItem(false)
 	}
 	g.state = crossbowUncharged
 }

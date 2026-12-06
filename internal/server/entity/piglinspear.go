@@ -72,7 +72,7 @@ func (g *spearGoal) Start(*tickView) {}
 func (g *spearGoal) Stop(*tickView) {
 	m := g.m
 	m.barter.spearState = spearState{}
-	m.SetMetadataUsingItem(false)
+	m.setUsingItem(false)
 	m.stopSeeking()
 }
 
@@ -110,8 +110,8 @@ func (g *spearGoal) charge(t *tickView, p *Player, dist2 float64) {
 	s := &m.barter.spearState
 	k := registry.StackKineticWeapon(m.MainHand)
 	if !m.UsingItem {
-		m.SetMetadataUsingItem(true)
 		m.SetMetadataUseOffHand(false)
+		m.setUsingItem(true)
 		s.engage, s.used, s.hasAway, s.stabbed = int(k.ComputeDamageUseDuration()), 0, false, nil
 	}
 	s.engage--
@@ -130,7 +130,7 @@ func (g *spearGoal) charge(t *tickView, p *Player, dist2 float64) {
 	}
 	m.stab(t, s, k, s.used)
 	if s.engage <= 0 {
-		m.SetMetadataUsingItem(false)
+		m.setUsingItem(false)
 		m.stopSeeking()
 		s.hasAway, s.status = false, spearRetreat
 	}

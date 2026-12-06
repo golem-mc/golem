@@ -1306,6 +1306,7 @@ type Mob struct {
 	piglin        piglinState
 	Bee           beeState
 	barter        barterState
+	useEvents     []MobEventKind
 
 	ChickenJockey bool
 
