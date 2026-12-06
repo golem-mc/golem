@@ -101,6 +101,7 @@ type TrialHost interface {
 	World() SpawnWorld
 	LineClear(x, y, z int32, px, py, pz float64) bool
 	Bodies(area AABB) []SpawnBody
+	SummonEntity(id string, x, y, z float64, yaw float32, tag nbt.Compound) (uuid.UUID, bool)
 	StandUp(t MobType, x, y, z float64, yaw float32, tag nbt.Compound, plain bool, equip func(*Mob)) (uuid.UUID, bool)
 	LevelEvent(event, x, y, z, data int32)
 	Loot(table string) []protocol.ItemStack
@@ -733,7 +734,9 @@ func (t *TrialSpawner) spawnMob(h TrialHost, x, y, z int32, now int64, cfg *tria
 	toSpawn, _ := nbt.Get[nbt.Compound](data, "entity")
 	id, _ := nbt.Get[nbt.String](toSpawn, "id")
 	kind := MobTypeOf(string(id))
-	if id == "" || !SpawnableKind(kind) {
+	typ, known := registry.EntityTypeByName(string(id))
+	mobKind := SpawnableKind(kind)
+	if id == "" || !mobKind && !known {
 		return
 	}
 	var fx, fy, fz float64
@@ -743,7 +746,11 @@ func (t *TrialSpawner) spawnMob(h TrialHost, x, y, z int32, now int64, cfg *tria
 		fx, fy, fz = SpawnerSpawnPos(rng, x, y, z, t.active().spawnRange)
 	}
 	w := h.World()
-	if !TrialSpawnerAllows(w, rng, kind, fx, fy, fz) {
+	if mobKind {
+		if !TrialSpawnerAllows(w, rng, kind, fx, fy, fz) {
+			return
+		}
+	} else if size := typ.Size(); sizedBoxCollidesBlocks(w, size.Width, size.Height, fx, fy, fz) {
 		return
 	}
 	if !h.LineClear(x, y, z, fx, fy, fz) {
@@ -753,16 +760,22 @@ func (t *TrialSpawner) spawnMob(h TrialHost, x, y, z int32, now int64, cfg *tria
 		return
 	}
 	yaw := rng.Float32() * 360
-	if !TrialMobFits(w, kind, fx, fy, fz, h.Bodies(spawnBox(kind, fx, fy, fz).aabb())) {
-		return
-	}
 	plain := len(toSpawn) == 1
 	var tag nbt.Compound
-	if !plain {
+	if !plain || !mobKind {
 		tag = maps.Clone(toSpawn)
 		delete(tag, "Pos")
 	}
-	mobID, ok := h.StandUp(kind, fx, fy, fz, yaw, tag, plain, spawnEquipment(h.Loot, data))
+	var mobID uuid.UUID
+	var ok bool
+	if mobKind {
+		if !TrialMobFits(w, kind, fx, fy, fz, h.Bodies(spawnBox(kind, fx, fy, fz).aabb())) {
+			return
+		}
+		mobID, ok = h.StandUp(kind, fx, fy, fz, yaw, tag, plain, spawnEquipment(h.Loot, data))
+	} else {
+		mobID, ok = h.SummonEntity(string(id), fx, fy, fz, yaw, tag)
+	}
 	if !ok {
 		return
 	}

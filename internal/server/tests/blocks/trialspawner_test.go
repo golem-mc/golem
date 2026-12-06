@@ -403,3 +403,27 @@ func TestATrialSpawnerResumesAfterPeacefulSkip(t *testing.T) {
 		t.Errorf("state = %s, mobs = %d, want an active spawner with mobs", trialStateOf(t, srv), srv.MobCount())
 	}
 }
+
+func TestATrialSpawnerSpawnsAndTracksANonMobEntity(t *testing.T) {
+	t.Parallel()
+	config := trialConfig(1, 1, 1)
+	normal, _ := nbt.Get[nbt.Compound](config, "normal_config")
+	normal["spawn_potentials"] = nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{nbt.Compound{
+		"weight": nbt.Int(1),
+		"data":   nbt.Compound{"entity": nbt.Compound{"id": nbt.String("minecraft:armor_stand")}},
+	}}}
+	srv, _ := trialScene(t, config)
+
+	servertest.UntilTicks(t, srv, 400, "an armor stand spawning", func() bool { return srv.ArmorStandCount() > 0 })
+	if got := trialListLen(trialTag(t, srv), "current_mobs"); got != 1 {
+		t.Fatalf("current_mobs = %d, want the armor stand tracked", got)
+	}
+	servertest.RunTicks(t, srv, 100)
+	if got := trialStateOf(t, srv); got != "active" {
+		t.Errorf("the spawner is %s while its armor stand stands, want active", got)
+	}
+	srv.RunLine("kill @e[type=minecraft:armor_stand]")
+	servertest.UntilTicks(t, srv, 200, "the wave ending once the armor stand is gone", func() bool {
+		return trialStateOf(t, srv) != "active"
+	})
+}
