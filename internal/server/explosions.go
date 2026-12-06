@@ -381,7 +381,7 @@ func (s *Server) blastMinecarts(b blast, in *blastInputs, fx *blastEffects) {
 }
 
 func (s *Server) blastHanging(b blast, in *blastInputs, fx *blastEffects) {
-	if !b.affectsBlocklike() || b.directInWater {
+	if !b.affectsBlocklike() || b.harmless || b.directInWater {
 		return
 	}
 	s.paintingsMu.Lock()
