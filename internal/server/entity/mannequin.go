@@ -203,6 +203,7 @@ const MannequinDeathTicks = 20
 
 type MannequinStep struct {
 	Remove      bool
+	Landed      float64
 	Damage      float64
 	DamageType  registry.DamageType
 	PowderSound registry.Sound
@@ -275,6 +276,7 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 			out.ParticleX, out.ParticleZ = rules.LandingParticleXZ(m.X, m.Z, ox, oz)
 		}
 	}
+	out.Landed = landed
 	if landed > 0 && out.Damage == 0 {
 		block := rules.FallOn(rules.OnPosFall(w, m.X, m.Y, m.Z, width/2, landed))
 		out.Damage = rules.FallDamage(landed*block.Scale+block.Offset, m.Attributes.Value(registry.AttributeSafeFallDistance), block.Modifier)

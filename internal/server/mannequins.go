@@ -136,6 +136,9 @@ func (s *Server) tickMannequins() {
 	var travels []portalTravel[*mannequinEntity]
 	var gates []gatewayTouch
 	var bubbles []bubbleSurface
+	var tramples []mobTrample
+	var steps []groundStep
+	var snows []cellSpot
 	gate := s.newEntityGate()
 	s.lockTick(&s.mannequinsMu)
 	alive := s.mannequins[:0]
@@ -175,7 +178,25 @@ func (s *Server) tickMannequins() {
 			}
 		}, func(x, y, z int32) {
 			bubbles = append(bubbles, bubbleSurface{ent.w, x, y, z})
+		}, func(x, y, z int32) {
+			snows = append(snows, cellSpot{ent.w, x, y, z})
 		})
+		if !riding {
+			tr := mobTrample{w: ent.w, x: m.X, y: m.Y, z: m.Z, width: entity.MannequinWidth, height: entity.MannequinHeight,
+				fall: step.Landed, plain: true, uuid: ent.uuid}
+			if step.Landed > 0 {
+				tramples = append(tramples, tr)
+			} else if m.OnGround {
+				if world.IsTurtleEgg(ent.w.BlockAt(rules.BlockOf(m.X), rules.BlockOf(m.Y-0.2), rules.BlockOf(m.Z))) {
+					tramples = append(tramples, tr)
+				}
+			}
+			if m.OnGround {
+				if st, ok := groundStepOf(ent.w, m.X, m.Y, m.Z, entity.MannequinWidth/2, true); ok {
+					steps = append(steps, st)
+				}
+			}
+		}
 		if len(hurts) > 0 || drowned || extinguished || slid {
 			effects = append(effects, mannequinTickEffect{ent: ent, hurts: hurts, drowned: drowned, extinguished: extinguished, slid: slid, silent: ent.look.silent, pos: player.Position{X: ent.mannequin.X, Y: ent.mannequin.Y, Z: ent.mannequin.Z}})
 		}
@@ -203,6 +224,9 @@ func (s *Server) tickMannequins() {
 	s.touchGateways(gates)
 	s.applyMannequinPushes(pushes)
 	applyEach(s, bubbles, (*Server).sendBubbleSurface)
+	s.runGroundSteps(steps)
+	applyEach(s, tramples, (*Server).mobTrampled)
+	applyEach(s, snows, (*Server).meltCellSnow)
 	for _, fx := range effects {
 		if fx.slid {
 			s.slideMannequinHoney(fx.ent, honeySlide{fx.ent.w, fx.ent.mannequin.ID, fx.pos.X, fx.pos.Y, fx.pos.Z}, fx.silent)

@@ -1013,6 +1013,7 @@ type mobTrample struct {
 	height  float64
 	fall    float64
 	kind    entity.MobType
+	plain   bool      // a body that is not a mob: mannequin or armor stand
 	uuid    uuid.UUID // the mob, the source of the farmland's block_change
 }
 

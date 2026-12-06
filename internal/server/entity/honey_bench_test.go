@@ -24,7 +24,7 @@ func BenchmarkMannequinEnvironmentHoney(b *testing.B) {
 		m.SetPos(0.76, 100.5, 0.5)
 		m.VX, m.VY, m.VZ = 0, -0.3, 0
 		m.OnGround = false
-		if _, _, slid := m.EnvironmentStep(w, player.Position{X: 0.76, Y: 100.8, Z: 0.5}, hurt, func(int32, int32, int32) {}); !slid {
+		if _, _, slid := m.EnvironmentStep(w, player.Position{X: 0.76, Y: 100.8, Z: 0.5}, hurt, func(int32, int32, int32) {}, func(int32, int32, int32) {}); !slid {
 			b.Fatal("the mannequin did not slide")
 		}
 	}

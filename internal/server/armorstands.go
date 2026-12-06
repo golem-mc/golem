@@ -822,6 +822,7 @@ func (s *Server) tickArmorStands() {
 	var cauldrons, snows []cellSpot
 	var bodyLandings []bodyLanding
 	var groundSteps []groundStep
+	var eggs []mobTrample
 	var slides []honeySlide
 
 	colliders := s.collidersByWorld(armorStandCollisions, moversOf(s, &s.armorStandsMu, &s.armorStands, func(it *armorStandEntity) (*world.World, float64, float64) { return it.w, it.stand.X, it.stand.Z }))
@@ -896,6 +897,9 @@ func (s *Server) tickArmorStands() {
 			if st, ok := groundStepOf(ent.w, ent.stand.X, ent.stand.Y, ent.stand.Z, ent.stand.HalfWidth(), true); ok {
 				groundSteps = append(groundSteps, st)
 			}
+			if world.IsTurtleEgg(ent.w.BlockAt(rules.BlockOf(ent.stand.X), rules.BlockOf(ent.stand.Y-0.2), rules.BlockOf(ent.stand.Z))) {
+				eggs = append(eggs, mobTrample{w: ent.w, x: ent.stand.X, y: ent.stand.Y, z: ent.stand.Z, plain: true})
+			}
 		}
 		if !riding && !ent.stand.Marker && !ent.stand.NoGravity {
 			if gx, gy, gz, ok := entity.EndGatewayInside(ent.w, from, ent.stand.Box()); ok {
@@ -913,6 +917,7 @@ func (s *Server) tickArmorStands() {
 	out.send()
 	s.runBodyLandings(bodyLandings)
 	s.runGroundSteps(groundSteps)
+	applyEach(s, eggs, (*Server).mobTrampledTurtleEgg)
 	applyEach(s, slides, (*Server).slideHoney)
 
 	var disks []mobDisk

@@ -31,10 +31,10 @@ func (c *client) trampleTurtleEgg(odds int) {
 
 func (s *Server) mobTrampledTurtleEgg(t mobTrample) {
 	odds := world.TurtleEggStepOdds
-	allowed := entity.BreaksTurtleEggsStepping(t.kind)
+	allowed := t.plain || entity.BreaksTurtleEggsStepping(t.kind)
 	if t.fall > 0 {
 		odds = world.TurtleEggLandOdds
-		allowed = entity.BreaksTurtleEggsLanding(t.kind)
+		allowed = t.plain || entity.BreaksTurtleEggsLanding(t.kind)
 	}
 	if !allowed || !t.w.BoolRule(world.RuleMobGriefing) {
 		return

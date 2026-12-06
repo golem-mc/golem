@@ -25,6 +25,7 @@ func (s *Server) runBodyLandings(landings []bodyLanding) {
 		sx, sy, sz := rules.StandingBlockFall(l.w, l.x, l.y, l.z, l.halfWidth, l.fall)
 		affected := l.w.BlockAt(sx, sy, sz)
 		if l.stand {
+			s.mobTrampledTurtleEgg(mobTrample{w: l.w, x: l.x, y: l.y, z: l.z, fall: l.fall, plain: true})
 			if count := rules.LandingParticleCount(l.fall, standSafeFall); count > 0 {
 				ox, _, oz, state := rules.OnPosCellFall(l.w, l.x, l.y, l.z, l.halfWidth, l.fall)
 				if registry.BlockOf(state) != registry.BlockAir {
