@@ -325,3 +325,25 @@ func TestAWeakBlastShovesABoatAndRocksIt(t *testing.T) {
 		t.Errorf("the hull's accumulated damage = %v, want the blow's own", fields[protocol.MetadataIndexVehicleShakeDamage])
 	}
 }
+
+func TestAnOwnerlessFireballHurtsAndPushesVehiclesWithMobGriefingOff(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Watcher")
+	srv.SetGameRule("mob_griefing", false)
+
+	boatID := srv.SpawnBoat(3.5, 64, 2.5, "minecraft:oak_boat")
+	cartID := srv.SpawnMinecart(5.5, 64, 0.5)
+	if boatID == 0 || cartID == 0 {
+		t.Fatal("the vehicles never stood up")
+	}
+	srv.RunLine("summon minecraft:fireball 4.5 66 1.5 {ExplosionPower:1b,Motion:[0.0d,-1.0d,0.0d]}")
+
+	servertest.WaitFor(t, srv, 200, func() bool {
+		bx, _, bz, _, _, ok := srv.BoatState(boatID)
+		return !ok || bx != 3.5 || bz != 2.5
+	})
+	servertest.WaitFor(t, srv, 200, func() bool {
+		cx, _, cz, _, ok := srv.MinecartState(cartID)
+		return !ok || cx != 5.5 || cz != 0.5
+	})
+}
