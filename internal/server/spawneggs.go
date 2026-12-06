@@ -52,41 +52,6 @@ func nonMobEgg(stack protocol.ItemStack) (name string, typ int32, ok bool) {
 	return name, typ, true
 }
 
-func nonMobEggWidth(name string, typ int32) float64 {
-	switch registry.EntityType(typ) {
-	case registry.EntityTypeAreaEffectCloud:
-		return 6
-	case registry.EntityTypeEndCrystal:
-		return 2
-	case registry.EntityTypeFireball, registry.EntityTypeDragonFireball:
-		return 1
-	case registry.EntityTypeTnt, registry.EntityTypeFallingBlock:
-		return 0.98
-	case registry.EntityTypeSmallFireball, registry.EntityTypeWitherSkull, registry.EntityTypeWindCharge,
-		registry.EntityTypeBreezeWindCharge, registry.EntityTypeShulkerBullet:
-		return 0.3125
-	case registry.EntityTypeItem, registry.EntityTypeSnowball, registry.EntityTypeEgg, registry.EntityTypeEnderPearl,
-		registry.EntityTypeSplashPotion, registry.EntityTypeLingeringPotion, registry.EntityTypeExperienceBottle,
-		registry.EntityTypeFireworkRocket, registry.EntityTypeEyeOfEnder, registry.EntityTypeLlamaSpit:
-		return 0.25
-	case registry.EntityTypeLeashKnot:
-		return 0.375
-	case registry.EntityTypeMannequin:
-		return 0.6
-	case registry.EntityTypeLightningBolt:
-		return 0
-	case registry.EntityTypeArmorStand:
-		return entity.ArmorStandWidth
-	}
-	if entity.BoatKind(name) != "" {
-		return 2 * entity.BoatHalfWidth
-	}
-	if _, cart := entity.MinecartKindOf(name); cart {
-		return 2 * entity.MinecartHalfWidth
-	}
-	return 0.5
-}
-
 func (c *client) spawnNonMobEgg(hand int32, held protocol.ItemStack, name string, typ int32, px, py, pz float64, cx, cy, cz int32) {
 	ws := c.worldScope
 	ws.spawnReason = uint8(plugin.SpawnSpawnerEgg) + 1
@@ -122,7 +87,7 @@ func (c *client) useSpawnEgg(hand, x, y, z, face int32) bool {
 			c.useSwing = swingNone
 			return true
 		}
-		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, nonMobEggWidth(name, typ)/2)
+		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, registry.EntityType(typ).Size().Width/2)
 		c.spawnNonMobEgg(hand, held, name, typ, px, py, pz, cx, cy, cz)
 		return true
 	}
