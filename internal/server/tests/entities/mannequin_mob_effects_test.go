@@ -52,8 +52,9 @@ func TestMannequinMobEffects(t *testing.T) {
 				c.ChatCommand(line)
 			}
 			c.ChatCommand(`summon mannequin 6.5 64 6.5 {active_effects:[{id:"` + tc.effect + `",duration:1000}]}`)
-			servertest.RunTicks(t, srv, 5)
+			awaitMannequin(t, c, srv)
 			c.ChatCommand("kill @e[type=mannequin]")
+			c.Settle()
 			servertest.RunTicks(t, srv, 40)
 			if !tc.observe(srv) {
 				t.Errorf("a mannequin carrying %s left nothing behind when it died", tc.effect)
@@ -65,9 +66,10 @@ func TestMannequinMobEffects(t *testing.T) {
 func TestMannequinInfestedHurt(t *testing.T) {
 	srv, c := joinMannequinOp(t, "Caster")
 	c.ChatCommand(`summon mannequin 6.5 64 6.5 {active_effects:[{id:"infested",duration:100000}]}`)
-	servertest.RunTicks(t, srv, 5)
+	awaitMannequin(t, c, srv)
 	for range 140 {
 		c.ChatCommand("damage @e[type=mannequin,limit=1] 0.01")
+		c.Settle()
 		servertest.RunTicks(t, srv, 11)
 		if mobsOfKind(srv, "minecraft:silverfish") > 0 {
 			return
