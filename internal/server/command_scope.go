@@ -763,6 +763,12 @@ func (ws worldScope) SetBlockTagged(x, y, z int32, state uint16, defined map[str
 	return true
 }
 
+func (ws worldScope) BlockDataWritten(x, y, z int32) {
+	if be := ws.in().w.BlockEntity(x, y, z); be != nil && be.Kind == world.KindShelf {
+		ws.srv.shelfActivated(ws.in().w, x, y, z)
+	}
+}
+
 func (ws worldScope) retagBlockEntity(x, y, z int32, state uint16, tag nbt.CompoundTag) bool {
 	if tag == nil || tag.Entries() == nil {
 		return false

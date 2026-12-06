@@ -360,6 +360,7 @@ type Source interface {
 	BlockAt(x, y, z int32) uint16
 	SetBlock(x, y, z int32, state uint16) bool
 	SetBlockTagged(x, y, z int32, state uint16, defined map[string]string, tag nbt.CompoundTag, strict, destroy bool) bool
+	BlockDataWritten(x, y, z int32)
 	HoldChunk(x, z int32) (release func())
 	HeightRange() (minY, maxY int32)
 	BlockLoaded(x, y, z int32) bool
