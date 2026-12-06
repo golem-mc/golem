@@ -84,37 +84,47 @@ func TestDragonSavedPhaseAndCrystalDestruction(t *testing.T) {
 	}
 }
 
+func dragonAttacks(m *Mob, players []Player, others []*Mob, out []MobEvent) []MobEvent {
+	var attacks []MobEvent
+	for _, e := range m.dragonContacts(players, others, out) {
+		if e.Kind != MobDragonSwept {
+			attacks = append(attacks, e)
+		}
+	}
+	return attacks
+}
+
 func TestDragonContactAttacks(t *testing.T) {
 	m := NewMob(TypeEnderDragon, 1, 0, 128, 0, 1)
 	m.SetDragonPhase(DragonHolding, 0)
 	m.dragonParts()
 	p := Player{EntityID: 20, X: 8, Y: 128, Age: 20}
-	events := m.dragonContacts([]Player{p}, nil, nil)
+	events := dragonAttacks(m, []Player{p}, nil, nil)
 	if len(events) != 1 || events[0].Damage != 5 || math.Abs(events[0].ContactPush[0]-32/64.25) > 1e-10 || events[0].ContactPush[1] != 0.2 {
 		t.Fatalf("wing contact=%+v", events)
 	}
 	p.HurtByStamp = 18
-	if events = m.dragonContacts([]Player{p}, nil, nil); len(events) != 1 || events[0].Damage != 0 || events[0].ContactPush[1] != 0.2 {
+	if events = dragonAttacks(m, []Player{p}, nil, nil); len(events) != 1 || events[0].Damage != 0 || events[0].ContactPush[1] != 0.2 {
 		t.Fatalf("recent victim contact=%+v", events)
 	}
 	p.X, p.Z = 0, -7
-	events = m.dragonContacts([]Player{p}, nil, nil)
+	events = dragonAttacks(m, []Player{p}, nil, nil)
 	if len(events) != 2 || events[0].Damage != 10 || events[1].Damage != 10 || events[0].ContactPush != [3]float64{} {
 		t.Fatalf("head/neck contact=%+v", events)
 	}
 	for _, p := range []Player{{X: 8, Y: 128, Creative: true}, {X: 8, Y: 128, Spectator: true}, {X: 8, Y: 128, Dead: true}} {
-		if events = m.dragonContacts([]Player{p}, nil, nil); len(events) != 0 {
+		if events = dragonAttacks(m, []Player{p}, nil, nil); len(events) != 0 {
 			t.Fatal("ineligible player contacted")
 		}
 	}
 	cow := NewMob(TypeCow, 30, 8, 128, 0, 2)
 	cow.Age = 20
-	if events = m.dragonContacts(nil, []*Mob{m, cow}, nil); len(events) != 1 || events[0].Player.EntityID != cow.ID || events[0].Damage != 5 {
+	if events = dragonAttacks(m, nil, []*Mob{m, cow}, nil); len(events) != 1 || events[0].Player.EntityID != cow.ID || events[0].Damage != 5 {
 		t.Fatalf("mob contact=%+v", events)
 	}
 	m.AimDragonPart(DragonHead)
 	m.TakeAttack(1, rules.DamageTypePlayerAttack, Player{EntityID: 20}, 0, true)
-	if events = m.dragonContacts([]Player{p}, []*Mob{cow}, nil); len(events) != 0 {
+	if events = dragonAttacks(m, []Player{p}, []*Mob{cow}, nil); len(events) != 0 {
 		t.Fatal("hurt dragon attacked")
 	}
 }
