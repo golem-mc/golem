@@ -276,6 +276,7 @@ func TestTropicalFishBucketPreservesVariant(t *testing.T) {
 	if !ok || !st.FromBucket || st.TropicalVariant != want {
 		t.Fatalf("released fish = %+v (%v)", st, ok)
 	}
+	c.Settle()
 	if held := srv.InventorySlot("Striker", player.HotbarSlot); held.ItemID != servertest.MustItemID(t, "minecraft:bucket") {
 		t.Fatalf("held after pouring = %+v", held)
 	}

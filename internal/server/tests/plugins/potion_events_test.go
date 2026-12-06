@@ -2,6 +2,7 @@ package plugins_test
 
 import (
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -60,11 +61,10 @@ func TestPluginPotionSplashEvent(t *testing.T) {
 	for _, mode := range []string{"all", "spare-bystander", "cancel"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
-			var fired int
+			var fired atomic.Int32
 			var names []string
 			srv, cow := throwAtFeet(t, func(h plugin.Server) {
 				plugin.Listen(h, func(e *plugin.PotionSplashEvent) {
-					fired++
 					if shooter, ok := e.Potion.Shooter(); !ok || shooter == nil || e.Item.Empty() {
 						t.Errorf("shooter %v %v, item %v", shooter, ok, e.Item)
 					}
@@ -82,10 +82,11 @@ func TestPluginPotionSplashEvent(t *testing.T) {
 						}
 					}
 					e.SetCancelled(mode == "cancel")
+					fired.Add(1)
 				})
-			}, "minecraft:splash_potion", "minecraft:poison", func() bool { return fired > 0 })
-			if fired != 1 || len(names) != 3 {
-				t.Fatalf("fired %d times with %v", fired, names)
+			}, "minecraft:splash_potion", "minecraft:poison", func() bool { return fired.Load() > 0 })
+			if fired.Load() != 1 || len(names) != 3 {
+				t.Fatalf("fired %d times with %v", fired.Load(), names)
 			}
 			poisoned := func(name string) bool {
 				_, _, ok := srv.PlayerEffect(name, "minecraft:poison")
