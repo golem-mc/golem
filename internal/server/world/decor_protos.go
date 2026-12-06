@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"encoding/binary"
 	"errors"
-	"io"
 	"log/slog"
 	"maps"
 	"os"
@@ -19,6 +18,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
+	"github.com/klauspost/compress/s2"
 	"github.com/klauspost/compress/zlib"
 )
 
@@ -568,17 +568,12 @@ func (s *decorProtoStore) attach(dir string) {
 }
 
 func readDecorProtoFlags(path string) spilledProto {
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return spilledProto{}
 	}
-	defer f.Close()
-	var h [4]byte
-	zr, err := zlib.NewReader(f)
-	if err != nil {
-		return spilledProto{}
-	}
-	if _, err := io.ReadFull(zr, h[:]); err != nil || h[0] != decorProtoVersion {
+	h := new(decorProtoBuf).inflate(data)
+	if len(h) < 4 || h[0] != decorProtoVersion {
 		return spilledProto{}
 	}
 	return spilledProto{decorated: h[1]&1 != 0, final: h[1]&2 != 0, finals: binary.LittleEndian.Uint16(h[2:])}
@@ -588,16 +583,12 @@ var writeDecorProtoFile = os.WriteFile
 
 type decorProtoBuf struct {
 	raw []byte
+	enc []byte
 	out bytes.Buffer
-	in  bytes.Buffer
+	in  []byte
 }
 
 var decorProtoBufs = sync.Pool{New: func() any { return new(decorProtoBuf) }}
-
-var decorProtoZlib = sync.Pool{New: func() any {
-	zw, _ := zlib.NewWriterLevel(nil, zlib.BestSpeed)
-	return zw
-}}
 
 func (b *decorProtoBuf) deflate(p *decorProto) {
 	b.raw = appendDecorProto(b.raw[:0], p)
@@ -605,32 +596,27 @@ func (b *decorProtoBuf) deflate(p *decorProto) {
 }
 
 func (b *decorProtoBuf) deflateRaw() {
-	zw := decorProtoZlib.Get().(*zlib.Writer)
-	defer decorProtoZlib.Put(zw)
-	zw.Reset(&b.out)
-	_, _ = zw.Write(b.raw)
-	_ = zw.Close()
+	b.enc = s2.Encode(b.enc[:cap(b.enc)], b.raw)
+	b.out.Write(b.enc)
 }
 
 func (b *decorProtoBuf) inflate(data []byte) []byte {
-	b.in.Reset()
-	src := bytes.NewReader(data)
-	var zr io.ReadCloser
-	if r, ok := zlibReaders.Get().(io.ReadCloser); ok {
-		if r.(zlib.Resetter).Reset(src, nil) != nil {
-			return nil
+	if n, err := s2.DecodedLen(data); err == nil {
+		if cap(b.in) < n {
+			b.in = make([]byte, n)
 		}
-		zr = r
-	} else {
-		var err error
-		if zr, err = zlib.NewReader(src); err != nil {
-			return nil
+		if out, err := s2.Decode(b.in[:n], data); err == nil {
+			return out
 		}
 	}
-	_, _ = b.in.ReadFrom(zr)
+	zr, err := zlib.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil
+	}
+	var in bytes.Buffer
+	_, _ = in.ReadFrom(zr)
 	_ = zr.Close()
-	zlibReaders.Put(zr)
-	return b.in.Bytes()
+	return in.Bytes()
 }
 
 const decorProtoVersion = 7
