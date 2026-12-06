@@ -12,6 +12,7 @@ type projectileTargetSnapshots struct {
 	projectiles map[*world.World][]entity.ArrowTarget
 	crystals    map[*world.World][]entity.ArrowTarget
 	cushions    map[*world.World][]entity.ArrowTarget
+	blocklike   map[*world.World][]entity.ArrowTarget
 	mannequins  mannequinTargetSnapshot
 	stands      map[*world.World][]entity.ArrowTarget
 	knots       map[*world.World][]entitySliver
@@ -21,6 +22,7 @@ func (s *Server) readProjectileTargetSnapshots(reach *thrownReach) projectileTar
 	in := projectileTargetSnapshots{
 		crystals:   s.endCrystalSnapshots(reach),
 		cushions:   s.cushionSnapshots(reach),
+		blocklike:  s.blocklikeSnapshots(reach),
 		stands:     s.armorStandSnapshots(reach),
 		mannequins: s.mannequinTargets(reach),
 	}
@@ -53,4 +55,31 @@ func (in *projectileTargetSnapshots) appendHangings(dst []entity.ArrowTarget, w 
 			MinX: f.minX, MinY: f.minY, MinZ: f.minZ, MaxX: f.maxX, MaxY: f.maxY, MaxZ: f.maxZ})
 	}
 	return dst
+}
+
+func (s *Server) blocklikeSnapshots(reach *thrownReach) map[*world.World][]entity.ArrowTarget {
+	var byWorld map[*world.World][]entity.ArrowTarget
+	collect := func(w *world.World, t entity.ArrowTarget) {
+		if byWorld == nil {
+			byWorld = make(map[*world.World][]entity.ArrowTarget)
+		}
+		byWorld[w] = append(byWorld[w], t)
+	}
+	snapshotKind(s, reach, &tntTracker, tntArrowTarget, collect)
+	snapshotKind(s, reach, &fallingTracker, fallingArrowTarget, collect)
+	for _, ts := range byWorld {
+		sortReached(reach, ts)
+	}
+	return byWorld
+}
+
+func snapshotKind[B, S any](s *Server, reach *thrownReach, k *trackedKind[B, S], target func(B) entity.ArrowTarget, add func(*world.World, entity.ArrowTarget)) {
+	mu := k.lock(s)
+	mu.Lock()
+	defer mu.Unlock()
+	for b := range reachedBodies(reach, *k.list(s), k.chunks(s), k.world) {
+		if !k.dead(b) {
+			add(k.world(b), target(b))
+		}
+	}
 }

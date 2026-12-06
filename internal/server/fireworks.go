@@ -563,6 +563,7 @@ func (s *Server) tickFireworks() {
 		targets = append(targets, boatsByWorld[it.w]...)
 		targets = fixtures.appendHangings(targets, it.w)
 		targets = append(targets, fixtures.cushions[it.w]...)
+		targets = append(targets, fixtures.blocklike[it.w]...)
 		targets = append(targets, fixtures.stands[it.w]...)
 		targets = append(targets, fixtures.crystals[it.w]...)
 		targets = append(targets, fixtures.projectiles[it.w]...)

@@ -97,6 +97,8 @@ type arrowTickInputs struct {
 
 	cushionsByWorld map[*world.World][]entity.ArrowTarget
 
+	blocklikeByWorld map[*world.World][]entity.ArrowTarget
+
 	worldTargets map[*world.World]*arrowWorldTargets
 	spareByOwner map[int32][]int32
 }
@@ -147,6 +149,7 @@ func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
 		in.mannequins = s.mannequinTargets(in.reach)
 		in.crystalsByWorld = s.endCrystalSnapshots(in.reach)
 		in.cushionsByWorld = s.cushionSnapshots(in.reach)
+		in.blocklikeByWorld = s.blocklikeSnapshots(in.reach)
 	}
 	in.spareByOwner = s.teamSpares(clients)
 }
@@ -381,7 +384,7 @@ func (in *arrowTickInputs) targetsIn(w *world.World, hv *arrowHangingView) *arro
 	if wt == nil {
 		wt = &arrowWorldTargets{
 			hasNonLivingTargets: len(hv.frames[w])+len(hv.paintings.byWorld[w])+len(hv.knots[w])+len(hv.projectiles[w])+
-				len(in.boatsByWorld[w])+len(in.standsByWorld[w])+len(in.crystalsByWorld[w])+len(in.cushionsByWorld[w]) != 0,
+				len(in.boatsByWorld[w])+len(in.standsByWorld[w])+len(in.crystalsByWorld[w])+len(in.cushionsByWorld[w])+len(in.blocklikeByWorld[w]) != 0,
 		}
 		watchers, mannequins := in.watchers[w], in.mannequins.byWorld[w]
 		if count := len(watchers) + len(mannequins); count != 0 {
@@ -530,6 +533,13 @@ func (s *Server) arrowTargets(it *arrowEntity, dim *dimension, in *arrowTickInpu
 			[3]float64{boxMinX, boxMinY, boxMinZ}, [3]float64{boxMaxX, boxMaxY, boxMaxZ},
 			[3]float64{cu.MinX, cu.MinY, cu.MinZ}, [3]float64{cu.MaxX, cu.MaxY, cu.MaxZ}) {
 			targets = append(targets, cu)
+		}
+	}
+	for _, bl := range in.blocklikeByWorld[it.w] {
+		if rules.BoxesIntersect(
+			[3]float64{boxMinX, boxMinY, boxMinZ}, [3]float64{boxMaxX, boxMaxY, boxMaxZ},
+			[3]float64{bl.MinX, bl.MinY, bl.MinZ}, [3]float64{bl.MaxX, bl.MaxY, bl.MaxZ}) {
+			targets = append(targets, bl)
 		}
 	}
 	for _, b := range hv.projectiles[it.w] {

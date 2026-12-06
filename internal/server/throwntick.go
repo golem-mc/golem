@@ -347,6 +347,7 @@ func (s *Server) gatherTargets(in *thrownTickInputs, it *thrownEntity, tw *throw
 	}
 	near(in.boatsByWorld[it.w])
 	near(in.cushions[it.w])
+	near(in.blocklike[it.w])
 	near(in.stands[it.w])
 	if !t.Kind.IsWindCharge() {
 		near(in.crystals[it.w])
