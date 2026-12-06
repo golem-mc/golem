@@ -1,11 +1,18 @@
 package world
 
 import (
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/registry"
 )
 
 // tagSand is the minecraft:sand block tag an egg hatches on.
 var tagSand = registry.BlockTagOf("minecraft:sand")
+
+func (p *Physics) turtleEggSparkles(x, y, z int32, out *[]Effect) {
+	if stateInTag(p.w.BlockAt(x, y-1, z), tagSand) {
+		*out = append(*out, Effect{LevelEvent: protocol.WorldEventTurtleEggPlacement, LevelEventData: 15, X: x, Y: y, Z: z})
+	}
+}
 
 // The turtle egg hatches in three random-tick steps, quickly just before
 // dawn and rarely at any other hour.
@@ -62,6 +69,7 @@ func (p *Physics) turtleEggRandomTick(x, y, z int32, state uint16, changes *[]Bl
 		})
 		if next, ok := registry.WithInt(state, registry.PropHatch, hatch+1); ok {
 			p.setClientShaped(x, y, z, next, changes)
+			p.turtleEggSparkles(x, y, z, &p.randomEffects)
 		}
 		return
 	}

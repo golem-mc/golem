@@ -290,6 +290,8 @@ func (p *Physics) redstoneOnPlace(x, y, z int32, oldState uint16, changes *[]Blo
 		}
 	case isTorch[block]:
 		p.redstoneWakeAround(x, y, z, changes)
+	case block == registry.BlockTurtleEgg:
+		p.turtleEggSparkles(x, y, z, &p.effects)
 	case block == registry.BlockRepeater, block == registry.BlockComparator:
 		p.repeaterWakeFront(x, y, z, facingOfState(state), changes)
 	case isObserver[block]:

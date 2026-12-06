@@ -137,3 +137,68 @@ func quietSeed(t *testing.T) int64 {
 	t.Fatal("no quiet seed")
 	return 0
 }
+
+func TestATurtleEggOnSandSparklesWhenPlacedCrackedOrLosingAnEgg(t *testing.T) {
+	t.Parallel()
+	const x, y, z = 0, 64, 0
+	actions := map[string]func(*testing.T, *server.Server, *servertest.Client){
+		"set": func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.ChatCommand("setblock 0 64 0 turtle_egg")
+		},
+		"place": func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			c.MoveTo(0.5, 65, 1.5, 0, 0)
+			servertest.GiveHeldItem(c, "minecraft:turtle_egg")
+			c.PlaceBlock(x, y-1, z, protocol.FaceTop)
+			servertest.HoldTicks(t, srv)
+			servertest.RunTicks(t, srv, 2)
+		},
+		"crack": func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			servertest.SetFarmBlock(t, c, srv, x, y, z, "minecraft:turtle_egg", map[string]string{"eggs": "1", "hatch": "0"})
+			for range 100 {
+				srv.TickRandomTicks(1)
+			}
+		},
+		"lose an egg": func(t *testing.T, srv *server.Server, c *servertest.Client) {
+			servertest.SetFarmBlock(t, c, srv, x, y, z, "minecraft:turtle_egg", map[string]string{"eggs": "3"})
+			c.MoveTo(0.5, 75, 0.5, 0, 0)
+			c.MoveTo(0.5, 64.4375, 0.5, 0, 0)
+		},
+	}
+	for _, action := range []string{"set", "place", "crack", "lose an egg"} {
+		for _, floor := range []string{"minecraft:sand", "minecraft:dirt"} {
+			t.Run(action+" on "+floor, func(t *testing.T) {
+				t.Parallel()
+				cfg := servertest.BlockTestConfig()
+				if action == "lose an egg" {
+					cfg = servertest.SurvivalConfig()
+				}
+				srv, c := servertest.Join(t, cfg, "Camper", servertest.OpsListing(t, "Camper"))
+				srv.StopTick()
+				servertest.SeedPhysics(t, srv, eggSeed(t))
+				srv.SetGameRuleValue(world.RuleRandomTickSpeed.String(), 3)
+				srv.SetDayTime(21500)
+				servertest.SetFarmBlock(t, c, srv, x, y-1, z, floor, nil)
+				c.Drain()
+				actions[action](t, srv, c)
+				got := false
+				c.SettleAndCollect(func(id int32, raw []byte) {
+					if id != protocol.IDPlayWorldEvent {
+						return
+					}
+					r := protocol.NewReader(raw)
+					if r.ReadI32() != protocol.WorldEventTurtleEggPlacement {
+						return
+					}
+					px, py, pz := r.ReadPosition()
+					if px != x || py != y || pz != z || r.ReadI32() != 15 {
+						t.Errorf("sparkles at (%d,%d,%d), want (%d,%d,%d) data 15", px, py, pz, x, y, z)
+					}
+					got = true
+				})
+				if want := floor == "minecraft:sand"; got != want {
+					t.Errorf("sparkles = %v, want %v", got, want)
+				}
+			})
+		}
+	}
+}
