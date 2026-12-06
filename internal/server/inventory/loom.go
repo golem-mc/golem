@@ -15,7 +15,11 @@ const loomNoItemPatterns = "minecraft:no_item_required"
 func isLoomBanner(stack protocol.ItemStack) bool { return registry.IsBannerItem(stack.ItemID) }
 
 func isLoomDye(stack protocol.ItemStack) bool {
-	return registry.Item(stack.ItemID).InTag(registry.ItemTagIDLoomDyes)
+	if !registry.Item(stack.ItemID).InTag(registry.ItemTagIDLoomDyes) {
+		return false
+	}
+	_, ok := registry.StackDyeColour(stack)
+	return ok
 }
 
 func isLoomPatternItem(stack protocol.ItemStack) bool {

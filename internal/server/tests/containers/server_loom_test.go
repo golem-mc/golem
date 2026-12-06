@@ -145,3 +145,24 @@ func TestLoomResultJoinsADoubleClickCollect(t *testing.T) {
 		loomBannerSlot: {}, loomDyeSlot: {}, loomResultSlot: {},
 	}, got)
 }
+
+func TestLoomRefusesADyeWithoutADyeComponent(t *testing.T) {
+	t.Parallel()
+	_, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
+	w.ChatCommand("item replace entity @s hotbar.1 with minecraft:white_dye[!minecraft:dye]")
+	openLoom(t, w)
+	dye := servertest.ItemStack(t, "minecraft:white_dye", 1)
+	if !dye.Remove(protocol.DataComponentDye) {
+		t.Fatal("dye removal refused")
+	}
+
+	w.Click(loomHotbar0+1, 0, protocol.ClickModePickup)
+	w.ExpectClickResult(map[int16]protocol.ItemStack{loomHotbar0 + 1: {}}, dye)
+	w.Click(loomDyeSlot, 0, protocol.ClickModePickup)
+	w.ExpectClickResult(map[int16]protocol.ItemStack{}, dye)
+	w.Click(loomHotbar0+1, 0, protocol.ClickModePickup)
+	w.ExpectClickResult(map[int16]protocol.ItemStack{loomHotbar0 + 1: dye}, protocol.ItemStack{})
+
+	w.Click(loomHotbar0+1, 0, protocol.ClickModeQuickMove)
+	w.ExpectClickResult(map[int16]protocol.ItemStack{loomHotbar0 + 1: {}, 4: dye}, protocol.ItemStack{})
+}
