@@ -250,7 +250,9 @@ func (s *Server) tickEyes() {
 
 func (s *Server) finishEye(ent *eyeEntity, x, y, z float64) {
 	s.broadcastWorld(ent.w, protocol.IDPlayRemoveEntities, removeEntitiesPayload([]int32{ent.eye.ID}))
-	s.broadcastSoundID(ent.w, registry.SoundEntityEnderEyeDeath, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
+	if !ent.silent {
+		s.broadcastSoundID(ent.w, registry.SoundEntityEnderEyeDeath, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
+	}
 	if ent.eye.Survive {
 		vx, vy, vz := entity.PopVelocity(s.popRng)
 		s.spawnItem(ent.w, ent.stack, x, y, z, vx, vy, vz, 0)
