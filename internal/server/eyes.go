@@ -265,9 +265,12 @@ func isEndPortalFrameState(state uint16) bool {
 	return registry.BlockOf(state) == registry.BlockEndPortalFrame
 }
 
-func eyeView(s *Server, it *eyeEntity) snapView {
+func eyeView(s *Server, it *eyeEntity, v *snapView) {
 	f := it.eye
-	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.eyesMu, tags: &it.tags, uuid: it.uuid, typ: eyeEntityID, plain: "Eye of Ender",
-		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
-		box: eyeTracker.box(it)}
+	*v = snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.eyesMu, tags: &it.tags, uuid: it.uuid, typ: eyeEntityID, pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch}, box: eyeTracker.box(it)}
+}
+
+func eyeNames(s *Server, it *eyeEntity, v *snapView) {
+	v.plain = "Eye of Ender"
+	v.custom = it.custom.tag()
 }

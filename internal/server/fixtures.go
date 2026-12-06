@@ -220,10 +220,13 @@ func (s *Server) tickFixtureTracking() {
 	}
 }
 
-func fixtureView(s *Server, ent *fixtureEntity) snapView {
-	return snapView{dead: ent.dead, id: ent.id, w: ent.w, mu: &s.fixturesMu, tags: &ent.tags, uuid: ent.uuid, typ: ent.kind, plain: fixtureEnglishName(ent.kind),
-		custom: ent.tag["CustomName"], pos: player.Position{X: ent.x, Y: ent.y, Z: ent.z, Yaw: ent.yaw, Pitch: ent.pitch},
-		box: fixtureBoxOf(ent)}
+func fixtureView(s *Server, ent *fixtureEntity, v *snapView) {
+	*v = snapView{dead: ent.dead, id: ent.id, w: ent.w, mu: &s.fixturesMu, tags: &ent.tags, uuid: ent.uuid, typ: ent.kind, pos: player.Position{X: ent.x, Y: ent.y, Z: ent.z, Yaw: ent.yaw, Pitch: ent.pitch}, box: fixtureBoxOf(ent)}
+}
+
+func fixtureNames(s *Server, ent *fixtureEntity, v *snapView) {
+	v.plain = fixtureEnglishName(ent.kind)
+	v.custom = ent.tag["CustomName"]
 }
 
 func (s *Server) fixtureLoot(ent *fixtureEntity) func() rules.LootEntity {

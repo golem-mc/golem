@@ -18,7 +18,8 @@ type entityOps struct {
 
 	data func(any) (nbt.Tag, bool)
 
-	view  func(*Server, any) snapView
+	view  func(*Server, any, *snapView)
+	names func(*Server, any, *snapView)
 	box   func(any) [6]float64
 	cross func(*Server, any, *dimension, command.Move) crossing
 
@@ -26,15 +27,17 @@ type entityOps struct {
 	origin   func(*Server, any) command.Entity
 }
 
-func withView[E any](ops entityOps, view func(*Server, E) snapView) entityOps {
-	ops.view = func(s *Server, ref any) snapView { return view(s, ref.(E)) }
+func withView[E any](ops entityOps, view, names func(*Server, E, *snapView)) entityOps {
+	ops.view = func(s *Server, ref any, v *snapView) { view(s, ref.(E), v) }
+	ops.names = func(s *Server, ref any, v *snapView) { names(s, ref.(E), v) }
 	return ops
 }
 
 func withOwner[E any](ops entityOps, owner func(E) (int32, uuid.UUID)) entityOps {
 	view := ops.view
 	ops.origin = func(s *Server, ref any) command.Entity {
-		v := view(s, ref)
+		var v snapView
+		view(s, ref, &v)
 		v.mu.Lock()
 		id, who := owner(ref.(E))
 		v.mu.Unlock()
@@ -92,34 +95,34 @@ func entityDataWriter[E any](write func(E, string) *nbt.OrderedCompound) func(E)
 
 var (
 	mobEntityOps      entityOps
-	itemEntityOps     = withBox(withTeleport(withCross(withOwner(withView(withRot(withPos(entityOpsFor(entityDataWriter(itemTagAs), itemTracker.kill), func(it *itemEntity) (x, y, z float64) { return it.item.X, it.item.Y - entity.ItemHalfSize, it.item.Z }), func(it *itemEntity) (yaw, pitch float32) { return it.look.yaw, it.look.pitch }), itemView), func(it *itemEntity) (int32, uuid.UUID) { return 0, it.thrower }), itemTracker.cross), teleportTo(&itemTracker)), itemTracker.box)
-	orbEntityOps      = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(orbTagAs), orbTracker.kill), orbView), orbTracker.cross), teleportTo(&orbTracker)), orbTracker.box)
-	arrowEntityOps    = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(arrowTagAs), arrowTracker.kill), arrowView), func(it *arrowEntity) (int32, uuid.UUID) { return it.arrow.OwnerID, uuid.Nil }), arrowTracker.cross), teleportTo(&arrowTracker)), arrowTracker.box)
-	thrownEntityOps   = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(thrownTagAs), thrownTracker.kill), thrownView), func(it *thrownEntity) (int32, uuid.UUID) { return it.throwable.OwnerID, uuid.Nil }), thrownTracker.cross), teleportTo(&thrownTracker)), thrownTracker.box)
-	tntEntityOps      = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(tntTagAs), tntTracker.kill), tntView), func(it *tntEntity) (int32, uuid.UUID) { return it.tnt.OwnerID, uuid.Nil }), tntTracker.cross), teleportTo(&tntTracker)), tntTracker.box)
-	boatEntityOps     = withBox(withTeleport(withCross(withView(entityOpsFor(boatDataTag, (*Server).killBoat), boatView), (*Server).crossBoat), func(s *Server, b *boatEntity, m command.Move, by string) { s.teleportBoat(b, m.Pos, m.Pos.Yaw, by, m) }), boatTracker.box)
-	minecartEntityOps = withBox(withTeleport(withCross(withView(entityOpsFor(minecartDataTag, (*Server).killMinecart), minecartView), (*Server).crossMinecart), func(s *Server, b *minecartEntity, m command.Move, by string) {
+	itemEntityOps     = withBox(withTeleport(withCross(withOwner(withView(withRot(withPos(entityOpsFor(entityDataWriter(itemTagAs), itemTracker.kill), func(it *itemEntity) (x, y, z float64) { return it.item.X, it.item.Y - entity.ItemHalfSize, it.item.Z }), func(it *itemEntity) (yaw, pitch float32) { return it.look.yaw, it.look.pitch }), itemView, itemNames), func(it *itemEntity) (int32, uuid.UUID) { return 0, it.thrower }), itemTracker.cross), teleportTo(&itemTracker)), itemTracker.box)
+	orbEntityOps      = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(orbTagAs), orbTracker.kill), orbView, orbNames), orbTracker.cross), teleportTo(&orbTracker)), orbTracker.box)
+	arrowEntityOps    = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(arrowTagAs), arrowTracker.kill), arrowView, arrowNames), func(it *arrowEntity) (int32, uuid.UUID) { return it.arrow.OwnerID, uuid.Nil }), arrowTracker.cross), teleportTo(&arrowTracker)), arrowTracker.box)
+	thrownEntityOps   = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(thrownTagAs), thrownTracker.kill), thrownView, thrownNames), func(it *thrownEntity) (int32, uuid.UUID) { return it.throwable.OwnerID, uuid.Nil }), thrownTracker.cross), teleportTo(&thrownTracker)), thrownTracker.box)
+	tntEntityOps      = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(tntTagAs), tntTracker.kill), tntView, tntNames), func(it *tntEntity) (int32, uuid.UUID) { return it.tnt.OwnerID, uuid.Nil }), tntTracker.cross), teleportTo(&tntTracker)), tntTracker.box)
+	boatEntityOps     = withBox(withTeleport(withCross(withView(entityOpsFor(boatDataTag, (*Server).killBoat), boatView, boatNames), (*Server).crossBoat), func(s *Server, b *boatEntity, m command.Move, by string) { s.teleportBoat(b, m.Pos, m.Pos.Yaw, by, m) }), boatTracker.box)
+	minecartEntityOps = withBox(withTeleport(withCross(withView(entityOpsFor(minecartDataTag, (*Server).killMinecart), minecartView, minecartNames), (*Server).crossMinecart), func(s *Server, b *minecartEntity, m command.Move, by string) {
 		s.teleportMinecart(b, m.Pos, m.Pos.Yaw, by, m)
 	}), minecartTracker.box)
-	fallingEntityOps    = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(fallingTagAs), fallingTracker.kill), fallingView), fallingTracker.cross), teleportTo(&fallingTracker)), fallingTracker.box)
-	armorStandEntityOps = withBox(withTeleport(withCross(withView(withRot(withPos(entityOpsFor(armorStandDataTag, standTracker.kill), func(a *armorStandEntity) (x, y, z float64) { return a.stand.X, a.stand.Y, a.stand.Z }), func(a *armorStandEntity) (yaw, pitch float32) { return a.stand.Yaw, a.look.pitch }), armorStandView), standTracker.cross), func(s *Server, b *armorStandEntity, m command.Move, by string) {
+	fallingEntityOps    = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(fallingTagAs), fallingTracker.kill), fallingView, fallingNames), fallingTracker.cross), teleportTo(&fallingTracker)), fallingTracker.box)
+	armorStandEntityOps = withBox(withTeleport(withCross(withView(withRot(withPos(entityOpsFor(armorStandDataTag, standTracker.kill), func(a *armorStandEntity) (x, y, z float64) { return a.stand.X, a.stand.Y, a.stand.Z }), func(a *armorStandEntity) (yaw, pitch float32) { return a.stand.Yaw, a.look.pitch }), armorStandView, armorStandNames), standTracker.cross), func(s *Server, b *armorStandEntity, m command.Move, by string) {
 		s.teleportArmorStand(b, m.Pos, by, m)
 	}), standTracker.box)
-	mannequinEntityOps  = withBox(withTeleport(withCross(withView(withRot(withPos(entityOpsFor(entityDataWriter(mannequinTagAs), (*Server).killMannequin), func(m *mannequinEntity) (x, y, z float64) { return m.mannequin.X, m.mannequin.Y, m.mannequin.Z }), func(m *mannequinEntity) (yaw, pitch float32) { return m.mannequin.Yaw, m.mannequin.Pitch }), mannequinView), mannequinTracker.cross), (*Server).teleportMannequin), mannequinTracker.box)
-	cloudEntityOps      = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(cloudTagAs), cloudTracker.kill), cloudView), func(it *cloudEntity) (int32, uuid.UUID) { return 0, it.ownerUUID }), cloudTracker.cross), teleportTo(&cloudTracker)), cloudTracker.box)
-	fangsEntityOps      = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(fangsTagAs), fangsTracker.kill), fangsView), fangsTracker.cross), func(s *Server, b *fangsEntity, m command.Move, _ string) { s.teleportFangs(b, m) }), fangsBoxOf)
-	eyeEntityOps        = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(eyeTagAs), eyeTracker.kill), eyeView), eyeTracker.cross), func(s *Server, b *eyeEntity, m command.Move, _ string) { s.teleportEye(b, m) }), eyeTracker.box)
-	boltEntityOps       = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(boltTagAs), boltTracker.kill), boltView), boltTracker.cross), func(s *Server, b *boltEntity, m command.Move, _ string) { s.teleportBolt(b, m) }), boltBoxOf)
-	fireworkEntityOps   = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(fireworkTagAs), fireworkTracker.kill), fireworkView), func(it *fireworkEntity) (int32, uuid.UUID) { return 0, it.ownerUUID }), fireworkTracker.cross), teleportTo(&fireworkTracker)), fireworkTracker.box)
-	bobberEntityOps     = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(bobberTagAs), bobberTracker.kill), bobberView), func(it *bobberEntity) (int32, uuid.UUID) { return 0, it.owner }), bobberTracker.cross), teleportTo(&bobberTracker)), bobberTracker.box)
-	knotEntityOps       = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(knotTagAs), knotTracker.kill), knotView), knotTracker.cross), teleportTo(&knotTracker)), knotBoxOf)
-	paintingEntityOps   = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(paintingTagAs), paintingTracker.kill), paintingView), paintingTracker.cross), teleportTo(&paintingTracker)), paintingBoxOf)
-	frameEntityOps      = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(frameTagAs), frameTracker.kill), frameView), frameTracker.cross), teleportTo(&frameTracker)), frameBoxOf)
-	endCrystalEntityOps = withBox(withTeleport(withCross(withView(withRot(withPos(entityOpsFor(entityDataWriter(endCrystalTagAs), (*Server).killEndCrystal), func(c *endCrystalEntity) (x, y, z float64) { return c.crystal.X, c.crystal.Y, c.crystal.Z }), func(c *endCrystalEntity) (yaw, pitch float32) { return c.look.yaw, c.look.pitch }), endCrystalView), endCrystalTracker.cross), teleportTo(&endCrystalTracker)), endCrystalTracker.box)
+	mannequinEntityOps  = withBox(withTeleport(withCross(withView(withRot(withPos(entityOpsFor(entityDataWriter(mannequinTagAs), (*Server).killMannequin), func(m *mannequinEntity) (x, y, z float64) { return m.mannequin.X, m.mannequin.Y, m.mannequin.Z }), func(m *mannequinEntity) (yaw, pitch float32) { return m.mannequin.Yaw, m.mannequin.Pitch }), mannequinView, mannequinNames), mannequinTracker.cross), (*Server).teleportMannequin), mannequinTracker.box)
+	cloudEntityOps      = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(cloudTagAs), cloudTracker.kill), cloudView, cloudNames), func(it *cloudEntity) (int32, uuid.UUID) { return 0, it.ownerUUID }), cloudTracker.cross), teleportTo(&cloudTracker)), cloudTracker.box)
+	fangsEntityOps      = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(fangsTagAs), fangsTracker.kill), fangsView, fangsNames), fangsTracker.cross), func(s *Server, b *fangsEntity, m command.Move, _ string) { s.teleportFangs(b, m) }), fangsBoxOf)
+	eyeEntityOps        = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(eyeTagAs), eyeTracker.kill), eyeView, eyeNames), eyeTracker.cross), func(s *Server, b *eyeEntity, m command.Move, _ string) { s.teleportEye(b, m) }), eyeTracker.box)
+	boltEntityOps       = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(boltTagAs), boltTracker.kill), boltView, boltNames), boltTracker.cross), func(s *Server, b *boltEntity, m command.Move, _ string) { s.teleportBolt(b, m) }), boltBoxOf)
+	fireworkEntityOps   = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(fireworkTagAs), fireworkTracker.kill), fireworkView, fireworkNames), func(it *fireworkEntity) (int32, uuid.UUID) { return 0, it.ownerUUID }), fireworkTracker.cross), teleportTo(&fireworkTracker)), fireworkTracker.box)
+	bobberEntityOps     = withBox(withTeleport(withCross(withOwner(withView(entityOpsFor(entityDataWriter(bobberTagAs), bobberTracker.kill), bobberView, bobberNames), func(it *bobberEntity) (int32, uuid.UUID) { return 0, it.owner }), bobberTracker.cross), teleportTo(&bobberTracker)), bobberTracker.box)
+	knotEntityOps       = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(knotTagAs), knotTracker.kill), knotView, knotNames), knotTracker.cross), teleportTo(&knotTracker)), knotBoxOf)
+	paintingEntityOps   = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(paintingTagAs), paintingTracker.kill), paintingView, paintingNames), paintingTracker.cross), teleportTo(&paintingTracker)), paintingBoxOf)
+	frameEntityOps      = withBox(withTeleport(withCross(withView(entityOpsFor(entityDataWriter(frameTagAs), frameTracker.kill), frameView, frameNames), frameTracker.cross), teleportTo(&frameTracker)), frameBoxOf)
+	endCrystalEntityOps = withBox(withTeleport(withCross(withView(withRot(withPos(entityOpsFor(entityDataWriter(endCrystalTagAs), (*Server).killEndCrystal), func(c *endCrystalEntity) (x, y, z float64) { return c.crystal.X, c.crystal.Y, c.crystal.Z }), func(c *endCrystalEntity) (yaw, pitch float32) { return c.look.yaw, c.look.pitch }), endCrystalView, endCrystalNames), endCrystalTracker.cross), teleportTo(&endCrystalTracker)), endCrystalTracker.box)
 	fixtureEntityOps    = withBox(withTeleport(withCross(withView(withData(withRot(withPos(entityOpsFor(entityDataWriter(fixtureTagAs), fixtureTracker.kill), func(f *fixtureEntity) (x, y, z float64) { return f.x, f.y, f.z }), func(f *fixtureEntity) (yaw, pitch float32) { return f.yaw, f.pitch }), func(f *fixtureEntity) (nbt.Tag, bool) {
 		data, ok := f.tag["data"]
 		return data, ok
-	}), fixtureView), (*Server).crossFixture), func(s *Server, b *fixtureEntity, m command.Move, _ string) { s.teleportFixture(b, m.Pos) }), fixtureBoxOf)
+	}), fixtureView, fixtureNames), (*Server).crossFixture), func(s *Server, b *fixtureEntity, m command.Move, _ string) { s.teleportFixture(b, m.Pos) }), fixtureBoxOf)
 )
 
 func init() {

@@ -569,8 +569,11 @@ func (s *Server) teleportEndCrystal(ent *endCrystalEntity, to player.Position, b
 	})
 }
 
-func endCrystalView(s *Server, ent *endCrystalEntity) snapView {
+func endCrystalView(s *Server, ent *endCrystalEntity, v *snapView) {
 	c := ent.crystal
-	return snapView{dead: c.Dead, id: c.ID, w: ent.w, mu: &s.endCrystalsMu, tags: &ent.tags, uuid: ent.uuid, typ: endCrystalEntityID, plain: "End Crystal",
-		pos: player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: ent.look.yaw, Pitch: ent.look.pitch}, box: endCrystalTracker.box(ent)}
+	*v = snapView{dead: c.Dead, id: c.ID, w: ent.w, mu: &s.endCrystalsMu, tags: &ent.tags, uuid: ent.uuid, typ: endCrystalEntityID, pos: player.Position{X: c.X, Y: c.Y, Z: c.Z, Yaw: ent.look.yaw, Pitch: ent.look.pitch}, box: endCrystalTracker.box(ent)}
+}
+
+func endCrystalNames(s *Server, ent *endCrystalEntity, v *snapView) {
+	v.plain = "End Crystal"
 }
