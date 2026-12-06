@@ -56,7 +56,8 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 			continue
 		}
 		from := ownerHitSource(m, owner, func() *entity.Mob { return shooter })
-		hurt := m.HurtVia(rules.FireworkBurstFalloffDamage(amount, d), rules.DamageTypeFireworks, cause, uuid.Nil, burst.x-m.X, burst.z-m.Z, from)
+		dealt, healthBefore := rules.FireworkBurstFalloffDamage(amount, d), m.Health
+		hurt := m.HurtVia(dealt, rules.DamageTypeFireworks, cause, uuid.Nil, burst.x-m.X, burst.z-m.Z, from)
 		if !hurt.BodyHurt && !hurt.Accepted {
 			continue
 		}
@@ -78,6 +79,10 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 		if ent := dim.mobs.book[m]; ent != nil {
 			hit.health = ent.syncHealth()
 			hit.watchers = trackedWatchers(ent.tracked)
+		}
+		if hurt.Accepted && cause.Player {
+			hit.award, hit.direct = true, "minecraft:firework_rocket"
+			hit.dealt, hit.taken = dealt, healthBefore-m.Health
 		}
 		mobHits = append(mobHits, hit)
 	}

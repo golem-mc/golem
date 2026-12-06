@@ -802,6 +802,10 @@ type thrownMobHit struct {
 	watchers []uuid.UUID
 
 	softened bool
+
+	award        bool
+	direct       string
+	dealt, taken float64
 }
 
 func thrownSpawnPayload(it *thrownEntity) []byte {

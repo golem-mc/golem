@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/advancement"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -208,6 +209,12 @@ func (s *Server) tellThrownMobHit(hit thrownMobHit) {
 	}
 	if hit.health != nil {
 		s.tellWatchers(hit.w, hit.watchers, []outbound{{id: protocol.IDPlayEntityMetadata, data: hit.health}})
+	}
+	if hit.award {
+		thrown := rules.LootEntity{Type: hit.direct}
+		blow := advancement.Blow{Dealt: hit.dealt, Taken: hit.taken, Type: hit.damageType, Indirect: true,
+			Attacker: s.entityLoot(hit.w, hit.causeID), Direct: func() rules.LootEntity { return thrown }}
+		s.arrowHitAdvancements(s.entityClient(hit.causeID-1), nil, protocol.ItemStack{}, &advancement.Entity{Loot: s.lazyMobLoot(hit.w, hit.victimID), Blow: &blow})
 	}
 }
 

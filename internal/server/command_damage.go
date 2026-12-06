@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/advancement"
 	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -100,8 +101,13 @@ func (e *entitySnapshot) Damage(amount float32, damageType registry.DamageType, 
 		if cause != nil {
 			from.X, from.Z = cause.x, cause.z
 		}
-		return e.srv.hurtMannequinBy(ref, float64(amount), damageType, causeEntityID(cause), directID, damageEventPos(cause), creative,
+		fx, landed := e.srv.hurtMannequinFx(ref, float64(amount), damageType, causeEntityID(cause), directID, damageEventPos(cause), creative,
 			&mannequinKnockback{x: from.X, z: from.Z})
+		if landed {
+			blow := e.srv.blowOf(fx.w, damageType, cause, float64(amount), fx.taken, false)
+			e.srv.commandHurtAdvancements(cause, e.srv.mannequinVictim(ref, fx, blow.Attacker, blow.Direct, blow.Indirect))
+		}
+		return landed
 	}
 	ref, ok := e.ref.(*mobEntity)
 	if !ok {
@@ -140,7 +146,21 @@ func (e *entitySnapshot) Damage(amount float32, damageType registry.DamageType, 
 			Yaw: float64(pos.Yaw), Pitch: float64(pos.Pitch),
 		}
 	}
-	return e.srv.hurtMobTyped(ref.w, ref.mob, float64(amount), damageType, cause, directID, "", false, resolveHit)
+	landed, taken := e.srv.hurtMobTypedTaken(ref.w, ref.mob, float64(amount), damageType, cause, directID, "", false, resolveHit)
+	if landed {
+		blow := e.srv.blowOf(ref.w, damageType, cause, float64(amount), taken, false)
+		e.srv.commandHurtAdvancements(cause, advancement.Entity{Loot: e.srv.lazyMobLoot(ref.w, ref.mob.ID), Blow: &blow})
+	}
+	return landed
+}
+
+func (s *Server) commandHurtAdvancements(cause *damageCause, victim advancement.Entity) {
+	if cause == nil || !cause.player {
+		return
+	}
+	if k := s.entityClient(cause.entityID); k != nil {
+		k.hurtEntityAdvancements(victim)
+	}
 }
 
 func (c damageCause) mobHurtSource() entity.HurtSource {

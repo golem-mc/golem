@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/advancement"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
@@ -218,6 +219,10 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		s.mannequinsMu.Unlock()
 		if landed {
 			s.tellMannequinHurt(hurt)
+			if owner.player != nil {
+				self := owner.player.LootEntity
+				owner.player.hurtEntityAdvancements(s.mannequinVictim(ent, hurt, self, self, false))
+			}
 		}
 	} else {
 		s.mobsMu.Lock()
@@ -246,6 +251,7 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		}
 		hit := a.Retaliation(m.Rand)
 		var hurt entity.HurtResult
+		healthBefore := m.Health
 		if e.DamageEntity != nil {
 			if c := owner.player; c != nil {
 				hurt = m.HurtByPlayerThorns(hit.Damage, hit.DamageType, projectileHurtSource(c.player.EntityID, c, nil), cause.x, cause.z)
@@ -260,7 +266,13 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		id, kind := m.ID, m.Type
 		sound, volume, pitch := mobSound(m, true), m.SoundVolume(), m.VoicePitch()
 		vx, vy, vz := m.VX, m.VY, m.VZ
+		taken := healthBefore - m.Health
 		s.mobsMu.Unlock()
+		if hurt.Accepted && owner.player != nil {
+			self := owner.player.LootEntity
+			owner.player.hurtEntityAdvancements(advancement.Entity{Loot: s.lazyMobLoot(tw, id), Blow: &advancement.Blow{
+				Dealt: hit.Damage, Taken: taken, Type: hit.DamageType, Attacker: self, Direct: self}})
+		}
 		s.tellSplashMob(tw, tell)
 		if e.ApplyImpulse != nil {
 			s.broadcastWorld(tw, protocol.IDPlaySetEntityMotion, entityVelocityPayload(id, vx, vy, vz))
