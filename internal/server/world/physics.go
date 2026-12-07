@@ -1967,16 +1967,8 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 	}
 	// A placement's updateFromNeighbourShapes includes the face above.
 	// vanilla: Block.updateFromNeighbourShapes, FarmlandBlock.updateShape, PathBlock.updateShape
-	if block == registry.BlockFarmland && (placed || from == [3]int32{0, 1, 0}) {
-		if !farmlandCanSurvive(p.w, x, y, z) {
-			p.scheduleSoil(scheduledTick{pos: blockKey{x, y, z}, block: registry.BlockFarmland, due: p.now + farmlandTickDelay})
-		}
-		return
-	}
-	if block == registry.BlockDirtPath && (placed || from == [3]int32{0, 1, 0}) {
-		if !dirtPathCanSurvive(p.w, x, y, z) {
-			p.scheduleSoil(scheduledTick{pos: blockKey{x, y, z}, block: registry.BlockDirtPath, due: p.now + dirtPathTickDelay})
-		}
+	if (block == registry.BlockFarmland || block == registry.BlockDirtPath) && (placed || from == [3]int32{0, 1, 0}) {
+		p.soilShapeUpdate(x, y, z, block)
 		return
 	}
 	if block == registry.BlockFrostedIce {
@@ -2928,6 +2920,16 @@ func (p *Physics) lavaHardens(x, y, z int32, made uint16, from [3]int32, changes
 	p.setShaped(x, y, z, state, changes)
 	p.effects = append(p.effects, Effect{LevelEvent: 1501, X: x, Y: y, Z: z})
 	return false
+}
+
+func (p *Physics) soilShapeUpdate(x, y, z int32, block registry.Block) {
+	if block == registry.BlockFarmland {
+		if !farmlandCanSurvive(p.w, x, y, z) {
+			p.scheduleSoil(scheduledTick{pos: blockKey{x, y, z}, block: block, due: p.now + farmlandTickDelay})
+		}
+	} else if !dirtPathCanSurvive(p.w, x, y, z) {
+		p.scheduleSoil(scheduledTick{pos: blockKey{x, y, z}, block: block, due: p.now + dirtPathTickDelay})
+	}
 }
 
 func fallDelay(block registry.Block) int64 {

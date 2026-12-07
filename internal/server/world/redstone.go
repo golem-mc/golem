@@ -664,6 +664,12 @@ func (p *Physics) shapeUpdateBody(x, y, z int32, d [3]int32, changes *[]BlockCha
 		}
 		return
 	}
+	if block == registry.BlockFarmland || block == registry.BlockDirtPath {
+		if d == [3]int32{0, -1, 0} {
+			p.soilShapeUpdate(x, y, z, block)
+		}
+		return
+	}
 	if block == registry.BlockBambooSapling {
 		// vanilla: BambooSaplingBlock.updateShape — a stalk placed on top turns
 		// the sapling into a stalk.

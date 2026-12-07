@@ -50,7 +50,8 @@ func hasShapeUpdate(b registry.Block, tags *registry.BlockTagLookup) bool {
 	case registry.BlockBambooSapling, registry.BlockCreakingHeart, registry.BlockPotentSulfur,
 		registry.BlockRepeater, registry.BlockPistonHead, registry.BlockNoteBlock, registry.BlockBell,
 		registry.BlockChorusPlant, registry.BlockPaleHangingMoss, registry.BlockAttachedMelonStem,
-		registry.BlockAttachedPumpkinStem, registry.BlockChest, registry.BlockTrappedChest:
+		registry.BlockAttachedPumpkinStem, registry.BlockChest, registry.BlockTrappedChest,
+		registry.BlockFarmland, registry.BlockDirtPath:
 		return true
 	}
 	return b.IsCrossCollision() || tags.InTag(b, registry.TagIDWalls) || plantBodyBlocks[b] ||
