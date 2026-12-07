@@ -18,3 +18,17 @@ func BenchmarkAssignOverworldBiomes(b *testing.B) {
 		i = (i + 1) % len(grids)
 	}
 }
+
+func BenchmarkFixedBiomeCellCache(b *testing.B) {
+	g := NewFlatOverworldGeneratorFor(12345, "")
+	var i int32
+	var mask uint64
+	b.ReportAllocs()
+	for b.Loop() {
+		mask |= g.biomeCellsOf(i, 0).mask
+		i++
+	}
+	if mask != 1 {
+		b.Fatalf("flat biome mask = %#x, want 1", mask)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
@@ -32,13 +33,23 @@ func BenchmarkMannequinPairing(b *testing.B) {
 }
 
 func BenchmarkTickMannequinsTracked(b *testing.B) {
+	benchmarkStationaryMannequins(b, protocol.ItemStack{})
+}
+
+func BenchmarkStationaryFrostWalkerMannequins(b *testing.B) {
+	benchmarkStationaryMannequins(b, protocol.ItemStack{
+		ItemID: int32(registry.ItemDiamondBoots), Count: 1,
+		Enchantments: map[int32]int32{frostWalkerBenchEnchantment(): 2},
+	})
+}
+
+func benchmarkStationaryMannequins(b *testing.B, boots protocol.ItemStack) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {
 		x, z := trackerBenchSpot(i)
-		s.registerMannequin(&mannequinEntity{
-			mannequin: entity.NewMannequin(s.nextEntity(), x, float64(world.GroundLevel), z),
-			w:         w,
-		})
+		m := entity.NewMannequin(s.nextEntity(), x, float64(world.GroundLevel), z)
+		m.Worn[0] = boots
+		s.registerMannequin(&mannequinEntity{mannequin: m, w: w})
 	}
 	for range 40 {
 		s.tickMannequins()

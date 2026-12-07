@@ -176,15 +176,14 @@ var soilTags = map[registry.BlockType]int{
 	registry.BlockTypeBambooSapling:  tagBamboo,
 }
 
-// soilTagsByBlock covers blocks whose support tag is per block, not per type
-// (NetherFungusBlock and NetherRootsBlock take it as an argument; attached
-// stems have their own supports_*_stem tag).
 var soilTagsByBlock = map[registry.Block]int{
 	registry.BlockCrimsonFungus:       tagCrimsonFungus,
 	registry.BlockWarpedFungus:        tagWarpedFungus,
 	registry.BlockCrimsonRoots:        tagCrimsonRoots,
 	registry.BlockWarpedRoots:         tagWarpedRoots,
+	registry.BlockMelonStem:           tagSupportsMelonStem,
 	registry.BlockAttachedMelonStem:   tagSupportsMelonStem,
+	registry.BlockPumpkinStem:         tagSupportsPumpkinStem,
 	registry.BlockAttachedPumpkinStem: tagSupportsPumpkinStem,
 }
 
@@ -525,8 +524,6 @@ func (w *World) SupportState(x, y, z int32, state uint16) uint16 {
 	return supportingState(w, x, y, z, state)
 }
 
-// canSurvive is the vanilla canSurvive of state at (x, y, z). A reader that is
-// not a World has no light, so the light rules read 0.
 func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 	s := survivalOf[state]
 	if s.kind == surviveAlways {
@@ -534,7 +531,8 @@ func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 	}
 	d := int(s.dir)
 	nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-	n := supportingState(w, nx, ny, nz, w.BlockAt(nx, ny, nz))
+	neighbour := w.BlockAt(nx, ny, nz)
+	n := supportingState(w, nx, ny, nz, neighbour)
 	face := blocklogic.Opposite(d)
 	switch s.kind {
 	case surviveSturdy:
@@ -576,7 +574,7 @@ func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 	case surviveCocoa:
 		return hasBit(n, tagCocoa)
 	case surviveSoil:
-		return hasBit(n, int(s.arg))
+		return hasBit(neighbour, int(s.arg))
 	case surviveMushroom:
 		if hasBit(n, tagMushroomLight) {
 			return true
@@ -585,18 +583,11 @@ func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 	case surviveCactusFlower:
 		return hasBit(n, tagCactusFlowerOverride) || registry.FaceSturdy(n, dirUp, registry.SupportCenter)
 	case surviveCrop:
-		// vanilla: PitcherCropBlock.canSurvive hands an upper half below age 3
-		// to DoublePlantBlock.canSurvive, which skips the light check.
 		if registry.BlockOf(state) == registry.BlockPitcherCrop &&
 			registry.StateValue(state, registry.PropHalf) == "upper" {
 			return IsLowerHalfBelow(w, registry.BlockPitcherCrop, x, y, z)
 		}
-		if b := registry.BlockOf(state); b == registry.BlockMelonStem || b == registry.BlockPumpkinStem {
-			// vanilla: StemBlock overrides only mayPlaceOn; the light rule is
-			// CropBlock's.
-			return farmlandBelow(w, x, y, z)
-		}
-		return cropCanSurvive(w, x, y, z)
+		return rawLightAt(w, x, y, z) >= 8 && stateInTag(neighbour, registry.TagIDSupportsCrops)
 	case surviveVine:
 		return vineFaces(w, x, y, z, s.arg) != 0
 	case surviveMultiface:

@@ -163,6 +163,8 @@ func TestPackBlockUseInteractions(t *testing.T) {
 		{"debug stick on stone", "stone", "", "air", "debug_stick", protocol.HandMain, ""},
 		{"lead without a mob", "oak_fence", "", "air", "lead", protocol.HandMain, ""},
 		{"map without saved data on banner", "red_banner", "", "air", "filled_map", protocol.HandMain, "item"},
+		{"prime TNT with flint and steel", "tnt", "", "air", "flint_and_steel", protocol.HandMain, "item"},
+		{"prime TNT with fire charge", "tnt", "", "air", "fire_charge", protocol.HandOff, "item"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c.ChatCommand("advancement revoke @s only " + adv)
@@ -189,6 +191,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 			srv.GiveSlot("Packer", slot, held)
 			c.UseBlockWith(tc.hand, x, y, z)
 			c.Settle()
+			if tc.block == "tnt" && srv.BlockAt(x, y, z) != registry.BlockAir.DefaultState() {
+				t.Fatal("priming TNT did not clear the clicked block")
+			}
 			for _, criterion := range []string{"default", "item", "any"} {
 				want := criterion == tc.want || criterion == "any" && tc.want != ""
 				if got := srv.AdvancementObtained("Packer", adv, criterion); got != want {

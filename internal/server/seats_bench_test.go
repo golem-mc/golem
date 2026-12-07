@@ -37,6 +37,26 @@ func BenchmarkTickSeatsRiders(b *testing.B) {
 	}
 }
 
+func BenchmarkTickSeatsDisplayRiders(b *testing.B) {
+	for _, vehicle := range []string{"armor_stand", "interaction"} {
+		b.Run(vehicle, func(b *testing.B) {
+			s, _ := newTrackerBenchServer(b)
+			for i := range 500 {
+				x, z := i%25*2-24, i/25*2-20
+				s.RunRconLine(fmt.Sprintf(`summon %s %d 65 %d {NoGravity:1b,Passengers:[{id:"minecraft:text_display",text:"hi"}]}`, vehicle, x, z))
+			}
+			s.tickSeats()
+			if got := len(s.bodyMounts); got != 500 {
+				b.Fatalf("mounted riders = %d, want 500", got)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				s.tickSeats()
+			}
+		})
+	}
+}
+
 func BenchmarkTickSeatsNestedRiders(b *testing.B) {
 	s, _ := newTrackerBenchServer(b)
 	for i := range 100 {

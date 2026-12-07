@@ -23,22 +23,22 @@ const (
 	playerPortalCooldownTicks  = 10  // 0.5 s; vanilla: Player.getDimensionChangingDelay
 )
 
-func (c *client) primeTntWithSteel(hand, x, y, z int32) (bool, error) {
+func (c *client) useTNT(hand, x, y, z int32) bool {
 	held := c.heldItem(hand)
 	if held.Empty() || (held.ItemID != int32(registry.ItemFlintAndSteel) && held.ItemID != int32(registry.ItemFireCharge)) {
-		return false, nil
+		return false
 	}
 	w := c.theWorld()
 	if registry.BlockOf(w.BlockAt(x, y, z)) != registry.BlockTnt {
-		return false, nil
+		return false
 	}
 	if !w.TNTExplodes() {
 		c.send(protocol.IDPlaySystemChat,
 			systemChatPayload(protocol.Text{Translate: "block.minecraft.tnt.disabled"}, true))
-		return false, nil
+		return false
 	}
 	if c.player.GameMode() == protocol.GameModeAdventure && !rules.CanBreakInAdventureMode(held, adventureTarget(w, x, y, z, w.BlockAt(x, y, z))) {
-		return true, nil
+		return true
 	}
 	c.srv.primeTNTFrom(w, world.TNTPrime{X: x, Y: y, Z: z}, c.player.EntityID, c.player.Name, c.player.UUID)
 	c.log.Info("tnt block primed", "x", x, "y", y, "z", z)
@@ -49,7 +49,7 @@ func (c *client) primeTntWithSteel(hand, x, y, z int32) (bool, error) {
 	} else {
 		c.wearHeld(hand, 1)
 	}
-	return true, nil
+	return true
 }
 
 func (c *client) useFlintAndSteel(hand, x, y, z, face int32) useOnResult {

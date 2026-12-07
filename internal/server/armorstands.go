@@ -866,7 +866,7 @@ func (s *Server) tickArmorStands() {
 				case entity.ArmorStandSlid:
 					slides = append(slides, honeySlide{ent.w, ent.stand.ID, ent.stand.X, ent.stand.Y, ent.stand.Z})
 				case entity.ArmorStandLocated:
-					located = append(located, standLocated{ent: ent, x: item.X, y: item.Y, z: item.Z, changed: item.Level})
+					located = append(located, standLocated{ent: ent, x: item.X, y: item.Y, z: item.Z, changed: item.Level, onGround: item.OnGround})
 				}
 			}
 			if torn {

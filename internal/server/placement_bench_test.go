@@ -10,7 +10,7 @@ import (
 
 func BenchmarkBlockPlacementPlan(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
-	for _, block := range []registry.Block{registry.BlockOakPlanks, registry.BlockOakDoor, registry.BlockChest, registry.BlockRepeater} {
+	for _, block := range []registry.Block{registry.BlockOakPlanks, registry.BlockOakDoor, registry.BlockChest, registry.BlockRepeater, registry.BlockRedstoneLamp} {
 		b.Run(block.Name(), func(b *testing.B) {
 			state := block.DefaultState()
 			ctx := rules.PlacementContext{Face: protocol.FaceTop}

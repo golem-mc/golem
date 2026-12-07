@@ -130,7 +130,7 @@ func (c *client) useItemOnBlock(hand, x, y, z int32, ctx rules.PlacementContext)
 		c.useShelf(hand, x, y, z, ctx) || c.useCampfire(hand, x, y, z) ||
 		c.useBeehive(hand, x, y, z) || c.useDecoratedPot(hand, x, y, z) ||
 		c.useVault(hand, x, y, z) || c.useCopperGolemStatue(hand, x, y, z) ||
-		c.useRedstoneOre(hand, x, y, z) {
+		c.useRedstoneOre(hand, x, y, z) || c.useTNT(hand, x, y, z) {
 		return rules.BlockUseItem
 	}
 	return rules.BlockUsePass

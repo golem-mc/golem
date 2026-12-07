@@ -37,6 +37,37 @@ func BenchmarkClipFall(b *testing.B) {
 	}
 }
 
+func BenchmarkFallBesideWorldBorder(b *testing.B) {
+	w := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
+	defer w.Close()
+	pos := world.ChunkPos{}
+	w.Acquire(pos)
+	defer w.Release(pos)
+	border := world.NewBorder()
+	border.SetSize(16)
+	w.SetBorder(border)
+
+	const feetY, dy = 70, -0.08
+	for _, tc := range []struct {
+		name string
+		x    float64
+	}{
+		{"edge", 7.5},
+		{"interior", 4.5},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			landY, blocked := clipFall(w, collideCtx{}, tc.x, 4.5, 0.45, feetY, dy)
+			if landY != feetY+dy || blocked {
+				b.Fatalf("clipFall at x=%g = (%g, %t), want (%g, false)", tc.x, landY, blocked, feetY+dy)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				clipFall(w, collideCtx{}, tc.x, 4.5, 0.45, feetY, dy)
+			}
+		})
+	}
+}
+
 func BenchmarkClipMoveFlatGround(b *testing.B) {
 	w := world.NewDimensionWorld(b.TempDir(), true, world.NewFlatGenerator())
 	defer w.Close()

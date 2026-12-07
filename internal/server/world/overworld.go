@@ -43,6 +43,7 @@ type OverworldGenerator struct {
 	masks      map[ChunkPos]uint64
 
 	biomeSource *terrain.OverworldBiomeSource
+	fixedCells  *biomeCells
 	// surfaceMu guards cellCache and cellLRU.
 	surfaceMu      *sync.Mutex
 	cellCache      map[[2]int32]*biomeCells
@@ -106,7 +107,7 @@ func (g *OverworldGenerator) setSeed(seed int64) {
 	g.heights = map[[2]int32]*columnHeights{}
 	g.rings = g.ringsFor(seed)
 	g.structures = newOverworldStructures()
-	g.setBiomeSource(seed)
+	g.setBiomeSource()
 	g.shapers = make(chan struct{}, max(1, runtime.GOMAXPROCS(0)-2))
 	g.masks = map[ChunkPos]uint64{}
 	g.setSurface(seed)
