@@ -1,10 +1,10 @@
 package server
 
 import (
-	"github.com/google/uuid"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/world"
 )
 
 func BenchmarkReadMobReach(b *testing.B) {
@@ -16,20 +16,43 @@ func BenchmarkReadMobReachWithBoat(b *testing.B) {
 }
 
 func benchmarkReadMobReach(b *testing.B, withBoat bool) {
-	herd := make(entity.Mobs, 2000)
-	for i := range herd {
-		herd[i] = entity.NewMob(entity.TypeCow, int32(i+1), float64(i%50)*4+0.5, 64, float64(i/50)*4+0.5, int64(i))
+	s, w := newTrackerBenchServer(b)
+	dim := s.allDims()[0]
+	addBlockBenchPlayers(b, s, w, 1, -3, 3)
+	y := float64(world.GroundLevel)
+	for i := range 2000 {
+		s.spawnMobInDim(dim, entity.TypeCow, float64(i%50)*4+0.5, y, float64(i/50)*4+0.5, int64(i+1), nil)
 	}
-	s := new(Server)
 	if withBoat {
-		s.boats = []*boatEntity{{boat: entity.NewBoat(int32(len(herd)+1), 0.5, 64, 0.5, 0)}}
+		s.spawnBoat(w, "oak_boat", 0.5, y, 0.5, 0, customName{})
 	}
-	mobs := &mobHerd{herd: herd}
-	for _, m := range herd {
-		mobs.chunks.Add(m, &m.Filing, entity.ChunkAt(m.X, m.Z), uuid.UUID{byte(m.ID), byte(m.ID >> 8)})
+	s.readMobReach()
+
+	b.ReportAllocs()
+	for b.Loop() {
+		s.readMobReach()
 	}
-	dims := []*dimension{{mobs: mobs}}
-	s.dimsList.Store(&dims)
+}
+
+func BenchmarkReadMobReachDormantCarts(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	dim := s.allDims()[0]
+	addBlockBenchPlayers(b, s, w, 1, -3, 3)
+	far := func(i int) (float64, float64) {
+		return float64(320 + (i*37)%320), float64(320 + (i*91)%320)
+	}
+	y := float64(world.GroundLevel)
+	for i := range 300 {
+		x, z := far(i)
+		s.spawnMinecart(w, entity.MinecartChest, x, y, z)
+	}
+	for i := range 2200 {
+		x, z := far(i)
+		if i >= 2000 {
+			x, z = float64(i%14)-7, float64(i/14%14)-7
+		}
+		s.spawnMobInDim(dim, entity.TypeCow, x, y, z, int64(i+1), nil)
+	}
 	s.readMobReach()
 
 	b.ReportAllocs()

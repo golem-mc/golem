@@ -48,6 +48,7 @@ const (
 
 type Server struct {
 	lootGate       entityGate
+	reachGate      entityGate
 	pendingPrimes  []pendingPrime
 	drainingPrimes bool
 	// Online player slots are allocated and released under mu.

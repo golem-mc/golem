@@ -1,7 +1,6 @@
 package server
 
 import (
-	"github.com/google/uuid"
 	"slices"
 	"testing"
 
@@ -46,13 +45,11 @@ func TestChunkReachPreservesInsertionOrder(t *testing.T) {
 }
 
 func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
-	w := new(world.World)
-	mob := entity.NewMob(entity.TypeCow, 1, 0.5, 64, 0.5, 1)
-	dim := &dimension{w: w, mobs: &mobHerd{herd: entity.Mobs{mob}}}
-	dim.mobs.chunks.Add(mob, &mob.Filing, entity.ChunkAt(mob.X, mob.Z), uuid.UUID{1})
-	s := new(Server)
-	dims := []*dimension{dim}
-	s.dimsList.Store(&dims)
+	s, w := newTrackerBenchServer(t)
+	addBlockBenchPlayers(t, s, w, 1, -3, 3)
+	dim := s.allDims()[0]
+	y := float64(world.GroundLevel)
+	s.spawnMobInDim(dim, entity.TypeCow, 0.5, y, 0.5, 1, nil)
 	in := new(mobTickInputs)
 
 	s.readMobReach()
@@ -60,9 +57,7 @@ func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
 		t.Fatalf("without vehicles, filed %d chunks of mob reach", got)
 	}
 
-	boat := &boatEntity{w: w, boat: entity.NewBoat(2, 0.5, 64, 0.5, 0)}
-	s.boats = []*boatEntity{boat}
-	s.boatChunks.Add(boat, &boat.boat.Filing, entity.ChunkAt(0.5, 0.5), uuid.UUID{2})
+	boat := s.spawnBoat(w, "oak_boat", 0.5, y, 0.5, 0, customName{})
 	s.readMobReach()
 	if got := len(s.nearHullsByWorld()[w]); got != 1 {
 		t.Fatalf("with a boat in mob reach, got %d hulls, want 1", got)
@@ -72,11 +67,10 @@ func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
 		t.Fatalf("with a boat in mob reach, got %d cramming bodies, want 1", got)
 	}
 
-	s.boats = nil
+	s.killBoat(boat)
+	s.boats, s.boatChunks = nil, entity.ChunkIndex[*boatEntity]{}
 	s.readMobReach()
-	cart := &minecartEntity{w: w, cart: entity.NewMinecart(3, 0.5, 64, 0.5)}
-	s.minecarts = []*minecartEntity{cart}
-	s.minecartChunks.Add(cart, &cart.cart.Filing, entity.ChunkAt(0.5, 0.5), uuid.UUID{3})
+	s.spawnMinecart(w, entity.MinecartPlain, 0.5, y, 0.5)
 	if got := len(s.nearHullsByWorld()[w]); got != 0 {
 		t.Fatalf("after removing the last boat, got %d hulls", got)
 	}
@@ -93,29 +87,27 @@ func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
 }
 
 func TestMobReachFollowsVehiclesInTheirDimension(t *testing.T) {
-	over, nether := new(world.World), new(world.World)
-	herd := &mobHerd{}
-	cow := entity.NewMob(entity.TypeCow, 1, 0.5, 64, 0.5, 1)
-	herd.chunks.Add(cow, &cow.Filing, entity.ChunkAt(cow.X, cow.Z), uuid.UUID{1})
-	dims := []*dimension{{w: over, mobs: herd}, {w: nether, mobs: &mobHerd{}}}
-	s := new(Server)
-	s.dimsList.Store(&dims)
-	s.boats = []*boatEntity{
-		{w: over, boat: entity.NewBoat(2, 16.5, 64, 0.5, 0)},
-		{w: over, boat: entity.NewBoat(3, 5*16+0.5, 64, 0.5, 0)},
-		{w: nether, boat: entity.NewBoat(4, 0.5, 64, 0.5, 0)},
-	}
-	for i, b := range s.boats {
-		s.boatChunks.Add(b, &b.boat.Filing, entity.ChunkAt(b.boat.X, b.boat.Z), uuid.UUID{byte(i + 2)})
+	s, w := newTrackerBenchServer(t)
+	addBlockBenchPlayers(t, s, w, 1, -3, 3)
+	dims := s.allDims()
+	y := float64(world.GroundLevel)
+	s.spawnMobInDim(dims[0], entity.TypeCow, 0.5, y, 0.5, 1, nil)
+	s.spawnBoat(w, "oak_boat", 16.5, y, 0.5, 0, customName{})
+	s.spawnBoat(w, "oak_boat", 5*16+0.5, y, 0.5, 0, customName{})
+	// The easternmost player centre is chunk 1.
+	edge := 1 + s.simulationDistance.Load() + 2
+	for _, x := range []int32{edge, edge + 1} {
+		s.spawnMobInDim(dims[0], entity.TypeCow, float64(x*16)+0.5, y, 0.5, 1, nil)
+		s.spawnBoat(w, "oak_boat", float64(x*16)+0.5, y, 0.5, 0, customName{})
 	}
 	s.readMobReach()
 	for _, c := range []struct {
-		dim  int
 		pos  world.ChunkPos
 		want bool
-	}{{0, world.ChunkPos{X: 1}, true}, {0, world.ChunkPos{X: 5}, false}, {1, world.ChunkPos{}, false}} {
-		if _, got := dims[c.dim].reach.set[c.pos]; got != c.want {
-			t.Errorf("dimension %d reach has %v = %t, want %t", c.dim, c.pos, got, c.want)
+	}{{world.ChunkPos{X: 1}, true}, {world.ChunkPos{X: 5}, false},
+		{world.ChunkPos{X: edge}, true}, {world.ChunkPos{X: edge + 1}, false}} {
+		if _, got := dims[0].reach.set[c.pos]; got != c.want {
+			t.Errorf("reach has %v = %t, want %t", c.pos, got, c.want)
 		}
 	}
 }
