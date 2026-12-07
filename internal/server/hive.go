@@ -39,6 +39,7 @@ func (c *client) useBeehive(hand, x, y, z int32) bool {
 		honey := int32(registry.ItemHoneyBottle)
 		bottle := protocol.ItemStack{ItemID: honey, Count: 1}
 		if held.Count <= 1 {
+			c.usedStackEmpty = true
 			c.replaceHeldWith(hand, bottle)
 		} else {
 			_ = c.consumeHeld(hand)

@@ -134,10 +134,11 @@ func (s *Server) newMinecart(w *world.World, kind string, identity uuid.UUID, x,
 }
 
 func (s *Server) spawnMinecart(w *world.World, kind string, x, y, z float64) *minecartEntity {
-	return s.spawnMinecartFromItem(w, kind, x, y, z, protocol.ItemStack{}, plugin.SpawnDefault)
+	it, _ := s.spawnMinecartFromItem(w, kind, x, y, z, protocol.ItemStack{}, plugin.SpawnDefault)
+	return it
 }
 
-func (s *Server) spawnMinecartFromItem(w *world.World, kind string, x, y, z float64, stack protocol.ItemStack, reason plugin.SpawnReason) *minecartEntity {
+func (s *Server) spawnMinecartFromItem(w *world.World, kind string, x, y, z float64, stack protocol.ItemStack, reason plugin.SpawnReason) (*minecartEntity, bool) {
 	it := s.newMinecart(w, kind, uuid.New(), x, y, z)
 	if stack.CustomName != nil || len(stack.Raw) != 0 {
 		if tag := itemEntityTag(minecartTag(it).Entries(), stack, it.entityTypeID()); tag != nil {
@@ -146,8 +147,7 @@ func (s *Server) spawnMinecartFromItem(w *world.World, kind string, x, y, z floa
 	}
 	it.spawnReason = spawnReasonCode(reason)
 	s.registerMinecart(it)
-	s.bodySpawned(it.uuid, reason)
-	return it
+	return it, s.bodySpawned(it.uuid, reason)
 }
 
 func (s *Server) summonMinecart(w *world.World, reason plugin.SpawnReason, kind string, x, y, z float64, tag nbt.Compound) (int32, uuid.UUID, error) {
@@ -951,35 +951,33 @@ func (s *Server) pushMinecart(it *minecartEntity, vx, vy, vz float64) {
 	s.minecartsMu.Unlock()
 }
 
-func (c *client) placeMinecart(hand, x, y, z int32) (bool, error) {
+func (c *client) placeMinecart(hand, x, y, z int32) (useOnResult, error) {
 	held := c.heldItem(hand)
 	kind, cart := entity.MinecartOfItem(registry.Item(held.ItemID))
 	if !cart {
-		return false, nil
+		return useOnPass, nil
 	}
 	w := c.theWorld()
 	state := w.BlockAt(x, y, z)
 	if !registry.BlockOf(state).InTag(registry.TagIDRails) {
-		return false, nil
+		return useOnRejected, nil
 	}
 	if mode := c.player.GameMode(); mode != protocol.GameModeSurvival && mode != protocol.GameModeCreative {
-		return false, nil
-	}
-	c.awardUsedHeld(hand)
-	if mode := c.player.GameMode(); mode != protocol.GameModeCreative {
-		if err := c.consumeHeld(hand); err != nil {
-			return false, err
-		}
+		return useOnRejected, nil
 	}
 	shape := registry.StateValue(state, registry.PropShape)
 	sx, sy, sz := rules.MinecartRailSpot(x, y, z, shape)
 	if (kind == entity.MinecartCommand || kind == entity.MinecartSpawner) && !c.srv.ops.listed(c.player.UUID) {
 		held.Raw = nil
 	}
-	c.srv.spawnMinecartFromItem(w, kind, sx, sy, sz, held, plugin.SpawnDefault)
+	if _, ok := c.srv.spawnMinecartFromItem(w, kind, sx, sy, sz, held, plugin.SpawnDefault); !ok {
+		c.resyncHand(hand)
+		return useOnRejected, nil
+	}
 	c.gameEventAt(rules.GameEventEntityPlace, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, w.BlockAt(x, y-1, z))
 	slog.Debug("minecart stood", "kind", kind, "x", sx, "y", sy, "z", sz, "by", c.player.Name)
-	return true, nil
+	c.awardUsedHeld(hand)
+	return useOnConsumed, c.consumeHeldOutsideCreative(hand)
 }
 
 // A detector-rail query can call this with the engine lock held.

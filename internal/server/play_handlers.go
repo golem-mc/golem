@@ -398,11 +398,12 @@ func (c *client) handleUseItemOn(r *protocol.Reader) error {
 	off := protocol.FaceOffset[face]
 	held := c.heldItem(hand)
 	clicked, beside := w.BlockAt(x, y, z), w.BlockAt(x+off[0], y+off[1], z+off[2])
+	c.usedStackEmpty = held.Empty()
 	err := c.placeBlock(hand, x, y, z, ctx)
 	if c.itemUsedOn {
 		c.itemUsedOnBlockAdvancements(c.theWorld(), x, y, z, held)
 	}
-	c.blockUseAdvancements(c.theWorld(), x, y, z, c.heldItem(hand))
+	c.blockUseAdvancements(hand, x, y, z)
 	c.sendBuildLimitIfRefused(hand, held, clicked, beside, x, y, z, face)
 	c.ackBlock(seq)
 	return err

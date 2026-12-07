@@ -41,7 +41,6 @@ func (c *client) useHoe(hand, x, y, z, face int32) (bool, error) {
 	}
 	c.awardUsedHeld(hand)
 	c.spendBlockTransform(hand, held)
-	c.itemUsedOn = true
 	return true, nil
 }
 

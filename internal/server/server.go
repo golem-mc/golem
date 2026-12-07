@@ -975,7 +975,8 @@ type client struct {
 
 	defaultBlockUsed bool
 
-	itemUsedOn bool
+	itemUsedOn     bool
+	usedStackEmpty bool
 
 	useSwing        useSwing
 	interactAwarded bool

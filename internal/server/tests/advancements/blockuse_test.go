@@ -1,13 +1,17 @@
 package advancements
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -120,6 +124,10 @@ func TestPackBlockUseTransformations(t *testing.T) {
 func TestPackBlockUseInteractions(t *testing.T) {
 	cfg, data := packConfig(t)
 	const adv = "pk:block_use"
+	const standEgg = `pig_spawn_egg[entity_data={id:"minecraft:armor_stand"}]`
+	servertest.WriteMapFile(t, cfg.LevelName, 1, world.CurrentDataVersion, nbt.Compound{
+		"dimension": nbt.String("minecraft:overworld"), "xCenter": nbt.Int(4096), "zCenter": nbt.Int(4096),
+	})
 	writePackFile(t, filepath.Join(data, "pk", "advancement", "block_use.json"), `{"criteria":{
 		"default":{"trigger":"minecraft:default_block_use"},
 		"item":{"trigger":"minecraft:item_used_on_block"},
@@ -128,35 +136,53 @@ func TestPackBlockUseInteractions(t *testing.T) {
 	srv, c := joinOp(t, cfg, "Packer")
 	servertest.HoldTicks(t, srv)
 	pos := srv.PlayerPosition("Packer")
-	x, y, z := rules.BlockOf(pos.X)+2, rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
-	srv.SetBlock(x, y-1, z, registry.BlockDirt.DefaultState())
-	srv.SetBlock(x, y+1, z, registry.BlockStone.DefaultState())
+	y := rules.BlockOf(pos.Y)
 	srv.SetFood("Packer", 10)
 
-	for _, tc := range []struct {
-		name, block, props, item string
-		hand                     int32
-		want                     string
+	for i, tc := range []struct {
+		name, block, props, above, item string
+		hand                            int32
+		want                            string
 	}{
-		{"pick sweet berries", "sweet_berry_bush", "age=3", "stick", protocol.HandMain, "default"},
-		{"pick glow berries from tip", "cave_vines", "age=0,berries=true", "stick", protocol.HandMain, "default"},
-		{"pick glow berries from stem", "cave_vines_plant", "berries=true", "stick", protocol.HandMain, "default"},
-		{"eat cake", "cake", "", "", protocol.HandMain, "default"},
-		{"eat candle cake", "candle_cake", "", "", protocol.HandMain, "default"},
-		{"remove plant", "potted_poppy", "", "stick", protocol.HandMain, "default"},
-		{"click empty pot without plant", "flower_pot", "", "stick", protocol.HandMain, "default"},
-		{"empty composter", "composter", "level=8", "wheat_seeds", protocol.HandMain, "default"},
-		{"pot flower", "flower_pot", "", "poppy", protocol.HandMain, "item"},
-		{"click occupied pot with plant", "potted_poppy", "", "fern", protocol.HandMain, "item"},
-		{"add candle", "cake", "", "candle", protocol.HandMain, "item"},
-		{"insert seed", "composter", "level=0", "wheat_seeds", protocol.HandMain, "item"},
-		{"prime TNT with flint and steel", "tnt", "", "flint_and_steel", protocol.HandMain, "item"},
-		{"prime TNT with fire charge", "tnt", "", "fire_charge", protocol.HandOff, "item"},
-		{"click occupied pot with offhand stick", "potted_poppy", "", "stick", protocol.HandOff, ""},
+		{"pick sweet berries", "sweet_berry_bush", "age=3", "air", "stick", protocol.HandMain, "default"},
+		{"pick glow berries from tip", "cave_vines", "age=0,berries=true", "stone", "stick", protocol.HandMain, "default"},
+		{"pick glow berries from stem", "cave_vines_plant", "berries=true", "stone", "stick", protocol.HandMain, "default"},
+		{"eat cake", "cake", "", "air", "", protocol.HandMain, "default"},
+		{"eat candle cake", "candle_cake", "", "air", "", protocol.HandMain, "default"},
+		{"remove plant", "potted_poppy", "", "air", "stick", protocol.HandMain, "default"},
+		{"click empty pot without plant", "flower_pot", "", "air", "stick", protocol.HandMain, "default"},
+		{"empty composter", "composter", "level=8", "air", "wheat_seeds", protocol.HandMain, "default"},
+		{"pot flower", "flower_pot", "", "air", "poppy", protocol.HandMain, "item"},
+		{"click occupied pot with plant", "potted_poppy", "", "air", "fern", protocol.HandMain, "item"},
+		{"add candle", "cake", "", "air", "candle", protocol.HandMain, "item"},
+		{"insert seed", "composter", "level=0", "air", "wheat_seeds", protocol.HandMain, "item"},
+		{"click occupied pot with offhand stick", "potted_poppy", "", "air", "stick", protocol.HandOff, ""},
+		{"light stone", "stone", "", "air", "flint_and_steel", protocol.HandMain, "item"},
+		{"light obstructed stone", "stone", "", "stone", "flint_and_steel", protocol.HandMain, ""},
+		{"fertilize grass", "grass_block", "", "air", "bone_meal", protocol.HandMain, "item"},
+		{"spawn pig", "stone", "", "air", "pig_spawn_egg", protocol.HandMain, "item"},
+		{"place armor stand", "stone", "", "air", "armor_stand", protocol.HandMain, "item"},
+		{"obstructed armor stand", "stone", "", "stone", "armor_stand", protocol.HandMain, ""},
+		{"place minecart", "rail", "", "air", "minecart", protocol.HandMain, "item"},
+		{"lily pad on stone", "stone", "", "air", "lily_pad", protocol.HandMain, ""},
+		{"brush stone", "stone", "", "air", "brush", protocol.HandMain, "item"},
+		{"obstructed item frame", "stone", "", "stone", "item_frame", protocol.HandMain, "item"},
+		{"painting on top", "stone", "", "air", "painting", protocol.HandMain, ""},
+		{"debug stick on stone", "stone", "", "air", "debug_stick", protocol.HandMain, ""},
+		{"lead without a mob", "oak_fence", "", "air", "lead", protocol.HandMain, ""},
+		{"map without saved data on banner", "red_banner", "", "air", "filled_map", protocol.HandMain, "item"},
+		{"prime TNT with flint and steel", "tnt", "", "air", "flint_and_steel", protocol.HandMain, "item"},
+		{"prime TNT with fire charge", "tnt", "", "air", "fire_charge", protocol.HandOff, "item"},
+		{"map outside banner bounds", "red_banner", "", "air", "filled_map[map_id=1]", protocol.HandMain, ""},
+		{"set spawner to armor stand", "spawner", "", "air", standEgg, protocol.HandMain, "item"},
+		{"set trial spawner to armor stand", "trial_spawner", "", "air", standEgg, protocol.HandMain, "item"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c.ChatCommand("advancement revoke @s only " + adv)
 			c.Settle()
+			x, z := rules.BlockOf(pos.X)+int32(i%5)-2, rules.BlockOf(pos.Z)+int32(i/5)-2
+			srv.SetBlock(x, y-1, z, registry.BlockDirt.DefaultState())
+			srv.SetBlock(x, y+1, z, servertest.BlockState(t, "minecraft:"+tc.above))
 			block := "minecraft:" + tc.block
 			state := servertest.BlockState(t, block)
 			if tc.props != "" {
@@ -165,9 +191,19 @@ func TestPackBlockUseInteractions(t *testing.T) {
 			if !srv.SetBlock(x, y, z, state) && srv.BlockAt(x, y, z) != state {
 				t.Fatal("could not set clicked block")
 			}
-			held := protocol.ItemStack{}
+			if tc.block == "red_banner" && !srv.EnsureBlockEntityInDimension("minecraft:overworld", x, y, z, world.KindBanner) {
+				t.Fatal("missing banner block entity")
+			}
+			var held protocol.ItemStack
 			if tc.item != "" {
-				held = servertest.ItemStack(t, "minecraft:"+tc.item, 1)
+				var ok bool
+				if held, ok = command.ParseItemStack(tc.item); !ok {
+					t.Fatalf("invalid item %s", tc.item)
+				}
+				held.Count = 1
+				if tc.item == standEgg {
+					held.Count = 2
+				}
 			}
 			slot := player.HotbarSlot
 			if tc.hand == protocol.HandOff {
@@ -178,6 +214,21 @@ func TestPackBlockUseInteractions(t *testing.T) {
 			c.Settle()
 			if tc.block == "tnt" && srv.BlockAt(x, y, z) != registry.BlockAir.DefaultState() {
 				t.Fatal("priming TNT did not clear the clicked block")
+			}
+			if tc.item == standEgg {
+				if got := srv.InventorySlot("Packer", slot).Count; got != 1 {
+					t.Errorf("%d spawn eggs left, want 1", got)
+				}
+				paths := []string{"SpawnData.entity.id"}
+				if tc.block == "trial_spawner" {
+					paths = []string{"normal_config.spawn_potentials[0].data.entity.id", "ominous_config.spawn_potentials[0].data.entity.id"}
+				}
+				for _, path := range paths {
+					reply := srv.RunLine(fmt.Sprintf("data get block %d %d %d %s", x, y, z, path))
+					if len(reply) != 1 || len(reply[0].With) != 4 || reply[0].With[3].Plain() != `"minecraft:armor_stand"` {
+						t.Errorf("%s = %v, want armor stand", path, reply)
+					}
+				}
 			}
 			for _, criterion := range []string{"default", "item", "any"} {
 				want := criterion == tc.want || criterion == "any" && tc.want != ""

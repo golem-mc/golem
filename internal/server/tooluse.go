@@ -53,7 +53,6 @@ func (c *client) useBlockTransformer(hand, x, y, z, face int32) (bool, error) {
 		return false, nil
 	}
 	c.applyToolUse(hand, x, y, z, held, use, transformer)
-	c.itemUsedOn = true
 	return true, nil
 }
 

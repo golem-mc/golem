@@ -304,14 +304,13 @@ func (c *client) armorStandWithinReach(ent *armorStandEntity, attack bool) bool 
 		minX, minY, minZ, maxX, maxY, maxZ)
 }
 
-func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err error) {
-	c.useSwing = swingNone
+func (c *client) placeArmorStand(hand, x, y, z, face int32) (useOnResult, error) {
 	stack := c.heldItem(hand)
 	if registry.Item(stack.ItemID) != registry.ItemArmorStand {
-		return false, nil
+		return useOnPass, nil
 	}
 	if face == protocol.FaceBottom {
-		return true, nil
+		return useOnRejected, nil
 	}
 	w := c.theWorld()
 	ctx := rules.PlacementContext{Face: face, ReplacingClickedOn: true, CursorX: 0.5, CursorY: 0.5, CursorZ: 0.5}
@@ -320,32 +319,26 @@ func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err e
 		off := protocol.FaceOffset[face]
 		nx, ny, nz = x+off[0], y+off[1], z+off[2]
 		if !rules.CanBeReplaced(w.BlockAt(nx, ny, nz), registry.Block(registry.BlockCount), rules.PlacementContext{Face: face}) {
-			return true, nil
+			return useOnRejected, nil
 		}
 	}
 	box := entity.ArmorStandPlacementBox(nx, ny, nz)
 	if w.BoxCollides(box.Corners()) || c.srv.boxTaken(w, box) {
-		return true, nil
+		return useOnRejected, nil
 	}
 	spawnY := float64(ny) + w.SpawnYOffset(nx, ny, nz, true, entity.ArmorStandWidth/2)
 	ent := c.srv.newArmorStandEntity(w, float64(nx)+0.5, spawnY, float64(nz)+0.5)
 	ent.stand.Yaw = entity.ArmorStandPlacementYaw(c.player.Position().Yaw)
 	c.srv.applyArmorStandItemData(ent, stack)
-	c.useSwing = swingPredicted
 	standTracker.register(c.srv, ent)
 	if !c.srv.bodySpawned(ent.uuid, plugin.SpawnDefault) {
-		return true, nil
+		return useOnRejected, nil
 	}
 	c.gameEventAt(rules.GameEventEntityPlace, ent.stand.X, ent.stand.Y, ent.stand.Z, 0)
 	c.srv.broadcastSoundID(w, soundArmorStandPlace, protocol.SoundCategoryBlock,
 		ent.stand.X, ent.stand.Y, ent.stand.Z, 0.75, 0.8)
 	c.awardUsedHeld(hand)
-	if c.player.GameMode() != protocol.GameModeCreative {
-		if err := c.consumeHeld(hand); err != nil {
-			return true, err
-		}
-	}
-	return true, nil
+	return useOnConsumed, c.consumeHeldOutsideCreative(hand)
 }
 
 func (s *Server) boxTaken(w *world.World, box entity.AABB) bool {
@@ -976,7 +969,9 @@ func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compo
 	ent.stand.SetPos(x, y, z)
 	ent.spawnReason = spawnReasonCode(reason)
 	standTracker.register(s, ent)
-	s.bodySpawned(ent.uuid, reason)
+	if !s.bodySpawned(ent.uuid, reason) {
+		return nil, errSpawnCancelled
+	}
 	return ent, nil
 }
 
