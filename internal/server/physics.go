@@ -573,14 +573,24 @@ func (s *Server) flushBlockChanges(w *world.World) {
 	// Take blocks first so writes queued during the light broadcast wait for the next flush.
 	sections := w.TakeChanged()
 	s.broadcastLight(w, w.TakeLightChanged())
-	var changes []world.BlockChange
-	for _, sc := range sections {
-		for _, c := range sc.Cells {
-			x, y, z := sc.Section[0]<<4|int32(c.X), sc.Section[2]<<4|int32(c.Y), sc.Section[1]<<4|int32(c.Z)
-			changes = append(changes, world.BlockChange{X: x, Y: y, Z: z, State: w.BlockAt(x, y, z)})
-		}
+	if len(sections) == 0 {
+		return
 	}
-	s.tellSectionBlocks(w, changes)
+	scratch := sectionBlockScratches.Get().(*sectionBlockScratch)
+	for i := range sections {
+		sc := &sections[i]
+		key := sc.Section
+		if !scratch.watched(s, w, key, i == 0) {
+			continue
+		}
+		scratch.changes = slices.Grow(scratch.changes[:0], len(sc.Cells))[:len(sc.Cells)]
+		for j, c := range sc.Cells {
+			x, y, z := key[0]<<4|int32(c.X), key[2]<<4|int32(c.Y), key[1]<<4|int32(c.Z)
+			scratch.changes[j] = world.BlockChange{X: x, Y: y, Z: z, State: w.BlockAt(x, y, z)}
+		}
+		scratch.send(w, key, scratch.changes)
+	}
+	scratch.release()
 }
 
 func (s *Server) flushAllBlockChanges() {
