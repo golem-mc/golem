@@ -272,6 +272,8 @@ func addContainerColumns[T any](cols map[[2]int32]vehicleBucket[T], spare *[][]*
 	}
 }
 
+const cartIndexQueries = 64
+
 func (s *Server) indexCartColumns(w *world.World) {
 	s.boatsMu.Lock()
 	defer s.boatsMu.Unlock()
@@ -436,6 +438,3 @@ func filledOf(slots []protocol.ItemStack) uint64 {
 	}
 	return m
 }
-
-// Fewer vehicle queries than this per tick are cheaper through the chunk index than one column index.
-const cartIndexQueries = 64
