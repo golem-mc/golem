@@ -48,6 +48,15 @@ func TestSetblockWaitsForPowerNeighborChange(t *testing.T) {
 	}
 }
 
+func TestHandPlacedLampStartsLitOnRedstoneBlock(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.AttachActor(t)
+	servertest.HoldTicks(t, srv)
+	servertest.Setblock(t, c, 3, 64, 2, "redstone_block")
+	servertest.PlaceFrom(c, "minecraft:redstone_lamp", 3, 0, 0, 3, 64, 2, protocol.FaceTop)
+	servertest.ExpectBlockNamed(t, srv, 3, 65, 2, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
+}
+
 func TestHandPlacedDiodePowersAfterOneTick(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ item, source string }{
