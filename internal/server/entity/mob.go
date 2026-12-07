@@ -1312,8 +1312,11 @@ type Mob struct {
 
 	ChickenJockey bool
 
-	Horse        HorseState
-	stillTimeout int
+	Horse           HorseState
+	stillTimeout    int
+	leashHolderTime uint8
+	leashHolder     bool
+	quadLeashAfter  bool
 
 	CamelHuskFits          bool
 	MonsterJockeysDisabled bool

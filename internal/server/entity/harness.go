@@ -28,9 +28,31 @@ func (m *Mob) EquipHarness(stack protocol.ItemStack) bool {
 const (
 	happyGhastStillTicks = 10
 	happyGhastStillGrace = 60
+	happyGhastLeashTicks = 5
 )
 
 func (m *Mob) StaysStill() bool { return m.stillTimeout > 0 }
+
+func (m *Mob) IsLeashHolder() bool { return m.leashHolder }
+
+func (m *Mob) notifyQuadLeash(afterGhast bool) {
+	if afterGhast {
+		m.quadLeashAfter = true
+		return
+	}
+	m.leashHolderTime = happyGhastLeashTicks
+}
+
+func (m *Mob) happyGhastLeashStep() {
+	if m.leashHolderTime > 0 {
+		m.leashHolderTime--
+	}
+	m.SetMetadataLeashHolder(m.leashHolderTime > 0)
+	if m.quadLeashAfter {
+		m.leashHolderTime = happyGhastLeashTicks
+		m.quadLeashAfter = false
+	}
+}
 
 func (m *Mob) PlayerBoarded() registry.Sound {
 	if m.Type != TypeHappyGhast {
@@ -136,6 +158,7 @@ func (m *Mob) happyGhastHealStep(w World) {
 }
 
 func (m *Mob) happyGhastStep(w World, players []Player) {
+	m.happyGhastLeashStep()
 	m.happyGhastStillStep(players)
 	m.happyGhastHealStep(w)
 }

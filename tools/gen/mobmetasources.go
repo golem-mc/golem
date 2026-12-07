@@ -215,7 +215,7 @@ func generateMobMetaSources(groups []metaGroup) ([]byte, error) {
 			refreshBoxes[path] = refreshBoxes[path] || refreshBox
 		}
 		name := "SetMetadata" + metaPathName(s.path)
-		fmt.Fprintf(&out, "// %s stores and invalidates; simulation side effects belong to its caller.\nfunc (m *Mob) %s(value %s) {\n", name, name, s.typ)
+		fmt.Fprintf(&out, "func (m *Mob) %s(value %s) {\n", name, s.typ)
 		for i, t := range s.targets {
 			if t.condition != "" {
 				fmt.Fprintf(&out, "enabled%d := %s\n", i, t.condition)

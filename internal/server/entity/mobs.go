@@ -310,6 +310,10 @@ func (t *herdTick) tick(m *Mob) {
 	}
 	m.herdTicked = true
 	if m.Dormant {
+		if m.quadLeashAfter {
+			m.leashHolderTime = happyGhastLeashTicks
+			m.quadLeashAfter = false
+		}
 		m.herdKept = true
 		if m.despawnStep(t.w, t.players) {
 			m.gone, m.herdKept = true, false

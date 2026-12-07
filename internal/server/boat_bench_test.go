@@ -29,6 +29,23 @@ func BenchmarkTickBoatOnStretchedLeash(b *testing.B) {
 	}
 }
 
+func BenchmarkTickBoatLeashedToHappyGhast(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	y := float64(world.GroundLevel)
+	ghast := s.spawnMobInDim(s.allDims()[0], entity.TypeHappyGhast, 0.5, y+3, 0.5, 1, nil)
+	s.SetMobNoAI(ghast)
+	boat := s.spawnBoat(w, "minecraft:oak_boat", 4.5, y, 0.5, 0, customName{})
+	boat.tie(ghast, leashRef{})
+	b.ReportAllocs()
+	for b.Loop() {
+		s.tickBoats()
+		s.tickMobs()
+	}
+	if boat.holder != ghast {
+		b.Fatal("the boat lost its leash")
+	}
+}
+
 func BenchmarkTickBoatsInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(fmt.Sprint(cows), func(b *testing.B) {

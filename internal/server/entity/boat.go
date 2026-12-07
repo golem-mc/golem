@@ -135,10 +135,10 @@ func (b *Boat) ResetRidingMotion() {
 }
 
 func (b *Boat) Step(w World, ridden bool) {
-	b.StepLeashed(w, ridden, nil, player.Velocity{})
+	b.StepLeashed(w, ridden, false, nil, player.Velocity{})
 }
 
-func (b *Boat) StepLeashed(w World, ridden bool, holder *LeashHolder, riderMovement player.Velocity) (drop, broke bool) {
+func (b *Boat) StepLeashed(w World, ridden, deferQuadLeash bool, holder *LeashHolder, riderMovement player.Velocity) (drop, broke bool) {
 	b.stepMoved = false
 	b.Movement = MovementEvent{}
 	b.Splash = nil
@@ -167,7 +167,7 @@ func (b *Boat) StepLeashed(w World, ridden bool, holder *LeashHolder, riderMovem
 		}
 		body := leashBody{x: b.X, y: b.Y, z: b.Z, width: 2 * BoatHalfWidth, height: BoatHeight,
 			yaw: &b.Yaw, vx: &b.VX, vy: &b.VY, vz: &b.VZ, momentum: &b.LeashMomentum,
-			movement: movement, quad: true, onGround: b.OnGround, inLiquid: b.water.height > 0 || b.lava.height > 0}
+			movement: movement, quad: true, afterHolder: deferQuadLeash, onGround: b.OnGround, inLiquid: b.water.height > 0 || b.lava.height > 0}
 		var pulled bool
 		drop, broke, pulled = body.step(w, LeashElasticDistance, LeashSnapDistance, *holder)
 		if pulled {
