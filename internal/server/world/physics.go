@@ -51,6 +51,7 @@ const (
 	lavaTickDelay  = 30
 	lavaFastDelay  = 10
 	fallTickDelay  = 2
+	dragonEggDelay = 5
 
 	// fallingLevel is the level written for a falling column; vanilla deepens
 	// it by fall height.
@@ -1936,7 +1937,7 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 			return
 		}
 		if p.fallsInto(x, y, z) {
-			p.schedule(x, y, z, p.now+fallTickDelay)
+			p.schedule(x, y, z, p.now+fallDelay(block))
 		}
 		return
 	}
@@ -2927,4 +2928,11 @@ func (p *Physics) lavaHardens(x, y, z int32, made uint16, from [3]int32, changes
 	p.setShaped(x, y, z, state, changes)
 	p.effects = append(p.effects, Effect{LevelEvent: 1501, X: x, Y: y, Z: z})
 	return false
+}
+
+func fallDelay(block registry.Block) int64 {
+	if block == registry.BlockDragonEgg {
+		return dragonEggDelay
+	}
+	return fallTickDelay
 }

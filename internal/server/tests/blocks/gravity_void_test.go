@@ -20,3 +20,17 @@ func TestSandAtWorldBottomFallsIntoVoid(t *testing.T) {
 		t.Errorf("cell at y=-64 = %d, want air", got)
 	}
 }
+
+func TestDragonEggWaitsFiveTicksBeforeFalling(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Builder", servertest.OpsListing(t, "Builder"))
+	servertest.HoldTicks(t, srv)
+
+	servertest.Setblock(t, c, 0, 90, 0, "dragon_egg")
+	if servertest.ASpawnOfWithinTicks(c, srv, 4, protocol.EntityTypeFallingBlock) {
+		t.Fatal("falling_block spawned within 4 ticks")
+	}
+	if !servertest.ASpawnOfWithinTicks(c, srv, 2, protocol.EntityTypeFallingBlock) {
+		t.Fatal("no falling_block by tick 6")
+	}
+}
