@@ -250,6 +250,7 @@ func (s *Server) tickFallingBlocks() {
 					})
 				}
 			}
+			s.recordImpact(it.w, fallingTracker.box(it), it.fb.OnGround)
 			removals[it.w] = append(removals[it.w], it.fb.ID)
 			s.entityDestroyed(it.uuid)
 			fallingTracker.unfile(it)

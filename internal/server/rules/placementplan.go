@@ -111,7 +111,7 @@ func PlanBlockPlacement(w PlacementWorld, power PlacementSignals, block registry
 	if !ctx.ReplacingClickedOn && !CanBeReplaced(w.BlockAt(p.X, p.Y, p.Z), p.Block, ctx) {
 		return p, false
 	}
-	if !w.PlacementSurvives(p.State, p.X, p.Y, p.Z) {
+	if registry.BlockOf(p.State) != registry.BlockScaffolding && !w.PlacementSurvives(p.State, p.X, p.Y, p.Z) {
 		return p, false
 	}
 	return p, true

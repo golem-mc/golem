@@ -51,6 +51,7 @@ const (
 	lavaTickDelay  = 30
 	lavaFastDelay  = 10
 	fallTickDelay  = 2
+	dragonEggDelay = 5
 
 	// fallingLevel is the level written for a falling column; vanilla deepens
 	// it by fall height.
@@ -1936,7 +1937,7 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 			return
 		}
 		if p.fallsInto(x, y, z) {
-			p.schedule(x, y, z, p.now+fallTickDelay)
+			p.schedule(x, y, z, p.now+fallDelay(block))
 		}
 		return
 	}
@@ -2929,4 +2930,11 @@ func (p *Physics) soilShapeUpdate(x, y, z int32, block registry.Block) {
 	} else if !dirtPathCanSurvive(p.w, x, y, z) {
 		p.scheduleSoil(scheduledTick{pos: blockKey{x, y, z}, block: block, due: p.now + dirtPathTickDelay})
 	}
+}
+
+func fallDelay(block registry.Block) int64 {
+	if block == registry.BlockDragonEgg {
+		return dragonEggDelay
+	}
+	return fallTickDelay
 }

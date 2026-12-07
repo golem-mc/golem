@@ -75,7 +75,7 @@ func tripwireConnected(w BlockReader, x, y, z int32, base uint16) (uint16, bool)
 	ok := true
 	for _, s := range sides {
 		var set bool
-		base, set = registry.WithBool(base, s.prop, blocklogic.TripwireConnects(w.BlockAt(x+dirDeltas[s.dir][0], y, z+dirDeltas[s.dir][1]), s.dir))
+		base, set = registry.WithBool(base, s.prop, blocklogic.TripwireConnects(w.BlockAt(x+dirDeltas[s.dir][0], y, z+dirDeltas[s.dir][2]), s.dir))
 		ok = ok && set
 	}
 	return base, ok

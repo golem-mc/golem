@@ -245,3 +245,22 @@ func TestAnAttachedLineFiresItsHooks(t *testing.T) {
 		})
 	}
 }
+
+func TestSetblockTripwireConnectsAlongZ(t *testing.T) {
+	srv, _, _ := tripwireServer(t)
+	for _, line := range []struct {
+		command, reply string
+	}{
+		{"setblock 10 64 3 minecraft:tripwire_hook[facing=south]", "commands.setblock.success"},
+		{"setblock 10 64 4 minecraft:tripwire", "commands.setblock.success"},
+		{"setblock 4 64 3 minecraft:tripwire", "commands.setblock.success"},
+		{"setblock 4 64 3 minecraft:tripwire", "commands.setblock.failed"},
+	} {
+		out := srv.RunRconLine(line.command)
+		if len(out) != 1 || (out[0].Translate != line.reply && (len(out[0].Extra) != 1 || out[0].Extra[0].Translate != line.reply)) {
+			t.Fatalf("%s: %v, want %s", line.command, out, line.reply)
+		}
+	}
+	servertest.ExpectBlockNamed(t, srv, 10, 64, 4, "minecraft:tripwire", map[string]string{"north": "true"})
+	servertest.ExpectBlockNamed(t, srv, 4, 64, 3, "minecraft:tripwire", map[string]string{"north": "false", "south": "false", "east": "false", "west": "false"})
+}

@@ -33,7 +33,7 @@ func scaffoldingDistanceOf(state uint16) int {
 // (which a closer side, plus one, may undercut), 0 over a sturdy top, else the
 // ceiling.
 // vanilla: ScaffoldingBlock.getDistance
-func scaffoldingDistance(w *World, x, y, z int32) int {
+func scaffoldingDistance(w BlockReader, x, y, z int32) int {
 	below := w.BlockAt(x, y-1, z)
 	d := scaffoldingStabilityMax
 	if int(below) < registry.StateCount {
