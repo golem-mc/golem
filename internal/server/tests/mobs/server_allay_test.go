@@ -3,6 +3,7 @@ package mobs
 import (
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -150,4 +151,31 @@ func TestASavedAllayStillDeliversToItsPlayer(t *testing.T) {
 		}
 		return near
 	})
+}
+
+func TestAGivenItemIsNotAGuaranteedDropAndDropsOnceOnDeath(t *testing.T) {
+	t.Parallel()
+	srv, c := allayWorld(t, "minecraft:diamond", 1)
+	id := srv.SpawnMob(allay, 2.5, 65, 0.5)
+	c.ExpectMobSpawn(allayType())
+	c.UseOn(id)
+	c.Settle()
+	found := false
+	for _, text := range srv.RunLine("data get entity @e[type=minecraft:allay,limit=1] drop_chances") {
+		found = found || strings.Contains(text.Plain(), "Found no elements matching drop_chances")
+	}
+	if !found {
+		t.Fatal("data get drop_chances found an entry")
+	}
+	srv.KillMob(id)
+	servertest.RunTicks(t, srv, 25)
+	var diamonds int32
+	for _, it := range srv.ItemsInDimension("minecraft:overworld") {
+		if it.Item == "minecraft:diamond" {
+			diamonds += it.Count
+		}
+	}
+	if diamonds != 1 {
+		t.Fatalf("dropped diamonds = %d, want 1", diamonds)
+	}
 }

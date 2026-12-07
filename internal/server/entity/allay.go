@@ -294,7 +294,6 @@ func (m *Mob) UseAllay(held protocol.ItemStack, hand int32, player uuid.UUID, pl
 	case m.MainHand.Empty() && !held.Empty():
 		held.Count = 1
 		m.SetEquipment(protocol.EquipMainHand, held)
-		m.DropChances[0] = guaranteedDropChance
 		a.liked, a.likedID = player, playerID
 		return AllayUse{Give: true, Sound: registry.SoundEntityAllayItemGiven}
 	case !m.MainHand.Empty() && hand == protocol.HandMain && held.Empty():
