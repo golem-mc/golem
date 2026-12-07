@@ -64,7 +64,7 @@ func (p *Physics) listens(kind HookKind) bool {
 	return p.hooks != nil && p.hooks.Listening(kind)
 }
 
-// Releases mu only here so callers hold no state another goroutine can mutate across it.
+// Listeners can reenter physics and replace the cell while mu is released.
 func (p *Physics) ask(d *HookDecision) bool {
 	if p.hooks == nil {
 		return false

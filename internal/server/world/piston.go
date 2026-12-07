@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/blocklogic"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -343,13 +344,19 @@ func (p *Physics) pistonMoveBlocks(x, y, z int32, dir int, extending, sticky boo
 		pushDir = blocklogic.Opposite(dir)
 	}
 	destroyed := make([]uint16, len(r.toDestroy))
-	for j := len(r.toDestroy) - 1; j >= 0; j-- {
-		pos := r.toDestroy[j]
-		destroyed[j] = p.w.BlockAt(pos[0], pos[1], pos[2])
-		tag, _ := p.w.BlockEntityTag(pos[0], pos[1], pos[2])
-		p.w.RemoveBlockEntity(pos[0], pos[1], pos[2])
-		p.setClient(pos[0], pos[1], pos[2], airState, changes)
-		p.effects = append(p.effects, Effect{BreakDrop: destroyed[j], BreakTag: tag, X: pos[0], Y: pos[1], Z: pos[2]})
+	for j, pos := range slices.Backward(r.toDestroy) {
+		x, y, z := pos[0], pos[1], pos[2]
+		state := p.w.BlockAt(x, y, z)
+		destroyed[j] = state
+		tag, _ := p.w.BlockEntityTag(x, y, z)
+		p.setClient(x, y, z, airState, changes)
+		drop := Effect{BreakDrop: state, BreakTag: tag, X: x, Y: y, Z: z}
+		if registry.BlockOf(state) == registry.BlockDecoratedPot {
+			drop.PotLoot = p.rollPotLoot(x, y, z, tag)
+		}
+		p.w.RemoveBlockEntity(x, y, z)
+		p.effects = append(p.effects, drop,
+			Effect{GameEvent: registry.GameEventBlockDestroy, GameEventAffected: state, X: x, Y: y, Z: z})
 	}
 	dests := make(map[[3]int32]bool, len(r.toPush)+1)
 	for _, pos := range r.toPush {
@@ -402,6 +409,23 @@ func (p *Physics) pistonMoveBlocks(x, y, z int32, dir int, extending, sticky boo
 		p.wakeNeighbors(fx, fy, fz, head, head, changes, wakeWithShapePass)
 	}
 	return true
+}
+
+func (p *Physics) rollPotLoot(x, y, z int32, tag nbt.Compound) *[1]protocol.ItemStack {
+	table, ok := nbt.Get[nbt.String](tag, "LootTable")
+	if !ok || p.FillPistonPot == nil {
+		return nil
+	}
+	seed, _ := nbt.LongValue(tag["LootTableSeed"])
+	if pot := p.w.BlockEntity(x, y, z); pot != nil {
+		pot.Use(func(b *BlockEntity) { b.LootTable = "" })
+	}
+	var slot [1]protocol.ItemStack
+	// Loot listeners can reenter physics.
+	p.mu.Unlock()
+	defer p.mu.Lock()
+	p.FillPistonPot(p.w, x, y, z, string(table), seed, slot[:])
+	return &slot
 }
 
 func (p *Physics) pistonWriteBase(x, y, z int32, state, oldState uint16, changes *[]BlockChange) {
