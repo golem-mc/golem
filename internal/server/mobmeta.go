@@ -415,7 +415,7 @@ s.carried = m.CarriedBlock()`, mobMetaEntry{370, 370, `if t == entity.TypeEnderm
 		}
 		w.varInt(protocol.MetadataIndexWitherInvul, protocol.MetadataVarInt, now.witherInvul, was.witherInvul)
 	}`}),
-	mobMeta("staysStill leashHolder", mobMetaSources{{"m.stillTimeout", "int", "m.StaysStill()", ""}, {"m.leashHolderTime", "uint8", "m.IsLeashHolder()", ""}}, `
+	mobMeta("staysStill leashHolder", mobMetaSources{{"m.stillTimeout", "int", "m.StaysStill()", ""}, {"m.leashHolder", "bool", "", ""}}, `
 		s.staysStill, s.leashHolder = m.StaysStill(), m.IsLeashHolder()
 	`, mobMetaEntry{580, 580, `
 		w.boolean(protocol.MetadataIndexHappyGhastLeashHolder, now.leashHolder, was.leashHolder)

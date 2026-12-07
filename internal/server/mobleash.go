@@ -20,7 +20,7 @@ func mobLeashHolder(m *entity.Mob, riderMovement *player.Velocity) entity.LeashH
 		Trader: m.Type == entity.TypeWanderingTrader, DespawnDelay: m.DespawnDelay,
 	}
 	if m.Type == entity.TypeHappyGhast {
-		h.QuadLeashSeen = &m.QuadLeashSeen
+		h.QuadHolder = m
 	}
 	return h
 }

@@ -1315,7 +1315,8 @@ type Mob struct {
 	Horse           HorseState
 	stillTimeout    int
 	leashHolderTime uint8
-	QuadLeashSeen   bool // Only the tick loop sets this across the boat and mob phases.
+	leashHolder     bool
+	quadLeashAfter  bool
 
 	CamelHuskFits          bool
 	MonsterJockeysDisabled bool
