@@ -123,14 +123,15 @@ func TestBreezeLongJumpInWater(t *testing.T) {
 		m, view := breezeScene(t)
 		w := view.w.(testWorld)
 		floor(w, -1, -1, 1, 1, 64, water)
-		for tick := 1; tick <= 20; tick++ {
-			m.Tick(w, nil)
-			if m.Y != 64 {
-				t.Fatalf("idle breeze in one block of water at tick %d: Y = %v, want 64", tick, m.Y)
-			}
-		}
 		if depth == 2 {
 			floor(w, -1, -1, 1, 1, 65, water)
+		} else {
+			for tick := 1; tick <= 20; tick++ {
+				m.Tick(w, nil)
+				if m.Y != 64 {
+					t.Fatalf("idle breeze in one block of water at tick %d: Y = %v, want 64", tick, m.Y)
+				}
+			}
 		}
 		view.players[0].X = 8.5
 		m.Tick(w, view.players)
