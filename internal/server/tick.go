@@ -321,10 +321,10 @@ func (s *Server) tick() {
 	s.tickMinecartTracking()
 	if runs {
 		s.tickTime()
+		s.tickPhysics(nil)
 		s.setItemStepDeferral(true)
 		s.tickFallingBlocks()
 		s.setItemStepDeferral(false)
-		s.tickPhysics(nil)
 		s.setItemStepDeferral(true)
 		s.tickBolts()
 		s.setItemStepDeferral(false)
