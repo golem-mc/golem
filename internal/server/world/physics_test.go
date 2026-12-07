@@ -187,7 +187,6 @@ func diagonalPool(t *testing.T, rule string, value bool, source uint16) bool {
 	return fluidHolding(w.BlockAt(1, GroundLevel, 0)).isSource()
 }
 
-// TestSourceConversionRules checks both conversion gamerules in both settings.
 func TestSourceConversionRules(t *testing.T) {
 	for _, tc := range []struct {
 		name, rule string
@@ -202,6 +201,36 @@ func TestSourceConversionRules(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := diagonalPool(t, tc.rule, tc.value, tc.source); got != tc.value {
 				t.Errorf("corner is a source = %v, want %v", got, tc.value)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name        string
+		floor       uint16
+		feederAbove bool
+		want        fluidState
+	}{
+		{"water outlet over air", airState, false, fluidState{kind: fluidWater, amount: 7}},
+		{"water outlet over air with feeder above", airState, true, fluidState{kind: fluidWater, amount: 8, falling: true}},
+		{"water outlet over stone", stoneState, false, fluidState{kind: fluidWater, amount: 8}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, _ := newOneChunkPhysics(t)
+			const x, y, z = 8, 80, 8
+			source := waterByLevel[0]
+			w.SetBlock(x, y-1, z, stoneState)
+			w.SetBlock(x, y, z, source)
+			w.SetBlock(x+2, y-1, z, stoneState)
+			w.SetBlock(x+2, y, z, source)
+			for _, d := range horizontal4 {
+				w.SetBlock(x+d[0], y-1, z+d[1], tc.floor)
+			}
+			if tc.feederAbove {
+				w.SetBlock(x+1, y+1, z, source)
+			}
+			flows, winners := fluidSideFlows(w, x, y, z, source, fluidHolding(source), fluidBehaviours[fluidWater])
+			if !winners[1] || flows[1] != tc.want {
+				t.Errorf("east side = %+v winner %v, want %+v winner true", flows[1], winners[1], tc.want)
 			}
 		})
 	}
