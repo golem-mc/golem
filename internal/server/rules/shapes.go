@@ -3,6 +3,7 @@ package rules
 import (
 	"math/rand"
 
+	"github.com/golem-mc/golem/internal/server/blocklogic"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
@@ -26,6 +27,9 @@ func NeighborShapedState(w BlockReader, rng *rand.Rand, state uint16, x, y, z in
 	b := registry.BlockOf(state)
 	switch {
 	case b == registry.BlockRedstoneWire:
+		if !wireHasFloor(w, x, y, z) {
+			return state
+		}
 		if s, ok := WireStateFromState(w, state, x, y, z); ok {
 			return s
 		}
@@ -56,6 +60,16 @@ func NeighborShapedState(w BlockReader, rng *rand.Rand, state uint16, x, y, z in
 		return shaped
 	}
 	return state
+}
+
+func wireHasFloor(w BlockReader, x, y, z int32) bool {
+	below := w.BlockAt(x, y-1, z)
+	if sw, ok := w.(interface {
+		SupportState(x, y, z int32, state uint16) uint16
+	}); ok {
+		below = sw.SupportState(x, y-1, z, below)
+	}
+	return blocklogic.WireCanSupport(below)
 }
 
 func WithDefinedProperties(state uint16, defined map[string]string) uint16 {
