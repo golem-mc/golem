@@ -15,7 +15,12 @@ func PlayerPortalInside(w World, prev, pos player.Position, dims rules.PlayerDim
 		}
 		return world.SpawnPos{}, 0
 	}
-	move := bodyMove{fx: prev.X, fy: prev.Y, fz: prev.Z, tx: pos.X, ty: pos.Y, tz: pos.Z}
+	move := bodyMove{
+		fx: prev.X, fy: prev.Y, fz: prev.Z,
+		tx: pos.X, ty: pos.Y, tz: pos.Z,
+		ax: pos.X - prev.X, az: pos.Z - prev.Z,
+		axisSplit: true,
+	}
 	walkInside(w, []bodyMove{move}, box, func(x, y, z int32, cell uint16, _ int, from AABB, dx, dy, dz float64) bool {
 		switch cell {
 		case rules.EndPortalState:
