@@ -129,7 +129,7 @@ func (l raidLevel) EntityTicking(x, z int) bool {
 		return false
 	}
 	g := l.s.raidTickGate()
-	return entityTicksIn(w, g.centres[w], g.reach, pos)
+	return g.worlds[w].ticks(g.reach, pos)
 }
 
 func (l raidLevel) IsVillage(x, y, z int) bool { return l.dim.isVillage(x, y, z) }

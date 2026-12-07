@@ -24,13 +24,14 @@ func BenchmarkTickTrialSpawnersPeaceful(b *testing.B) {
 	w.SetDifficulty(0)
 	dim := s.allDims()[0]
 	host := &spawnerHost{s: s, dim: dim}
-	s.tickTrialSpawners(dim, host, 1000, nil)
-	if len(w.AppendTrialSpawners(nil)) != 100 {
-		b.Fatalf("%d trial spawners", len(w.AppendTrialSpawners(nil)))
+	dim.carriedChunkBuf = w.AppendTickingChunks(nil)
+	s.tickTrialSpawners(dim, host, 1000)
+	if len(w.AppendTrialSpawners(nil, w.AppendTickingChunks(nil))) != 100 {
+		b.Fatalf("%d trial spawners", len(w.AppendTrialSpawners(nil, w.AppendTickingChunks(nil))))
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := range b.N {
-		s.tickTrialSpawners(dim, host, int64(1001+i), nil)
+		s.tickTrialSpawners(dim, host, int64(1001+i))
 	}
 }

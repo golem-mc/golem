@@ -23,6 +23,7 @@ func BenchmarkPluginPlayerParticles(b *testing.B) {
 			c := &client{srv: s, out: &mailbox{}}
 			c.profile.UUID = uuid.New()
 			c.out.released.Store(true)
+			c.pluginReady.Store(true)
 			s.clients[c.profile.UUID] = c
 			s.deferWakes.Store(true)
 			p := pluginPlayer{c: c}

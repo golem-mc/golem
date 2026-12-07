@@ -105,6 +105,9 @@ func TestMobReachFollowsVehiclesInTheirDimension(t *testing.T) {
 		{w: over, boat: entity.NewBoat(3, 5*16+0.5, 64, 0.5, 0)},
 		{w: nether, boat: entity.NewBoat(4, 0.5, 64, 0.5, 0)},
 	}
+	for i, b := range s.boats {
+		s.boatChunks.Add(b, &b.boat.Filing, entity.ChunkAt(b.boat.X, b.boat.Z), uuid.UUID{byte(i + 2)})
+	}
 	s.readMobReach()
 	for _, c := range []struct {
 		dim  int

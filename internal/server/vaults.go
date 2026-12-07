@@ -70,8 +70,8 @@ func (h *vaultHost) SetState(next string) {
 	}
 }
 
-func (s *Server) tickVaults(dim *dimension, host *trialHost, now int64, ticks func(world.ChunkPos) bool) {
-	dim.vaultBuf = dim.w.AppendVaults(dim.vaultBuf[:0])
+func (s *Server) tickVaults(dim *dimension, host *trialHost, now int64) {
+	dim.vaultBuf = dim.w.AppendVaults(dim.vaultBuf[:0], dim.carriedChunkBuf)
 	vaults := dim.vaultBuf
 	defer clear(vaults)
 	if len(vaults) == 0 {
@@ -80,9 +80,6 @@ func (s *Server) tickVaults(dim *dimension, host *trialHost, now int64, ticks fu
 	s.vaults.mu.Lock()
 	defer s.vaults.mu.Unlock()
 	for _, at := range vaults {
-		if ticks != nil && !ticks(blockChunk(at.X, at.Z)) {
-			continue
-		}
 		if entity.VaultIdle(at.Tag, at.State, now) {
 			continue
 		}

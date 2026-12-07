@@ -7,8 +7,19 @@ import (
 )
 
 type entityGate struct {
-	centres map[*world.World][]world.ChunkPos
-	reach   int32
+	worlds map[*world.World]gateWorld
+	reach  int32
+}
+
+type gateWorld struct {
+	w        *world.World
+	centres  []world.ChunkPos
+	forced   map[world.ChunkPos]struct{}
+	ticketed bool
+}
+
+func (dim *dimension) gateWorld(centres []world.ChunkPos) gateWorld {
+	return gateWorld{w: dim.w, centres: centres, forced: dim.forcedMembers(), ticketed: dim.w.AnyEntityTicketed()}
 }
 
 // Read player locations before taking any entity kind lock.
@@ -19,17 +30,37 @@ func (s *Server) newEntityGate() entityGate {
 	return s.newEntityGateOf(clients)
 }
 
+func (s *Server) reuseEntityGate(g entityGate) entityGate {
+	s.mu.RLock()
+	clients := s.clientsLocked()
+	s.mu.RUnlock()
+	return s.fillEntityGate(g, clients)
+}
+
 func (s *Server) newEntityGateOf(clients []*client) entityGate {
-	g := entityGate{reach: s.simulationDistance.Load()}
+	return s.fillEntityGate(entityGate{}, clients)
+}
+
+// fillEntityGate reuses the map of g.
+func (s *Server) fillEntityGate(g entityGate, clients []*client) entityGate {
+	dims := s.allDims()
+	g.reach = s.simulationDistance.Load()
+	if g.worlds == nil {
+		g.worlds = make(map[*world.World]gateWorld, len(dims))
+	}
+	clear(g.worlds)
+	for _, dim := range dims {
+		g.worlds[dim.w] = dim.gateWorld(nil)
+	}
 	for _, c := range clients {
 		if c.player == nil || !c.simulates() {
 			continue
 		}
-		if g.centres == nil {
-			g.centres = make(map[*world.World][]world.ChunkPos, len(s.allDims()))
-		}
 		w := c.theWorld()
-		g.centres[w] = append(g.centres[w], playerChunk(c.player.Position()))
+		gw := g.worlds[w]
+		gw.w = w
+		gw.centres = append(gw.centres, playerChunk(c.player.Position()))
+		g.worlds[w] = gw
 	}
 	return g
 }
@@ -39,7 +70,7 @@ func playerChunk(pos player.Position) world.ChunkPos {
 }
 
 func (g entityGate) ticks(w *world.World, x, z float64) bool {
-	return entityTicksIn(w, g.centres[w], g.reach, world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)})
+	return g.worlds[w].ticks(g.reach, world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)})
 }
 
 // ticksNear reports whether an entity ticks in the 3x3 chunks around (x, z). Callers
@@ -64,18 +95,21 @@ func (g entityGate) ticksNear(w *world.World, held bool, x, z float64) bool {
 
 func (g entityGate) ticksLoaded(w *world.World, x, z float64) bool {
 	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
-	return w.ChunkLoaded(pos) && entityTicksIn(w, g.centres[w], g.reach, pos)
+	return w.ChunkLoaded(pos) && g.worlds[w].ticks(g.reach, pos)
 }
 
-func entityTicksIn(w *world.World, centres []world.ChunkPos, reach int32, pos world.ChunkPos) bool {
-	if chunkRandomTicks(centres, reach, pos) {
+func (g gateWorld) ticks(reach int32, pos world.ChunkPos) bool {
+	if chunkRandomTicks(g.centres, reach, pos) {
 		return true
 	}
-	return w.ChunkForced(pos) || (w.AnyEntityTicketed() && w.ChunkTicketEntityTicking(pos))
+	if _, ok := g.forced[pos]; ok {
+		return true
+	}
+	return g.ticketed && g.w.ChunkTicketEntityTicking(pos)
 }
 
 func (g entityGate) blockFilter(dim *dimension) func(world.ChunkPos) bool {
-	w, forced, centres := dim.w, dim.forcedMembers(), g.centres[dim.w]
+	w, forced, centres := dim.w, dim.forcedMembers(), g.worlds[dim.w].centres
 	return func(pos world.ChunkPos) bool { return blockTicksIn(w, forced, centres, g.reach, pos) }
 }
 

@@ -466,7 +466,7 @@ func BenchmarkHopperVehicleChoice(b *testing.B) {
 					s.spawnMinecart(w, "minecraft:chest_minecart", 4.5, 65, 4.5)
 				}
 				if indexed {
-					s.indexCartColumns(w)
+					s.indexCartColumns(w, false)
 					defer s.dropCartColumns()
 				}
 				b.ReportAllocs()

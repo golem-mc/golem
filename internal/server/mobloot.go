@@ -67,12 +67,13 @@ func (s *Server) tickMobLoot() {
 	}
 
 	dims := s.allDims()
-	gate := s.newEntityGate()
+	s.lootGate = s.reuseEntityGate(s.lootGate)
+	gate := s.lootGate
 	anyLoot := false
 	s.lockTick(&s.mobsMu)
 	for _, dim := range dims {
 		dim.mobLootAreas = dim.mobLootAreas[:0]
-		markDormant(dim.w, dim.mobs.herd, gate.centres[dim.w], gate.reach)
+		markDormant(gate.worlds[dim.w], dim.mobs.herd, gate.reach)
 		for _, m := range dim.mobs.herd {
 			if m.Dormant || !m.Alive() || (!m.LootPickupEnabled() && !m.BannerGrabbing()) {
 				continue

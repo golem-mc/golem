@@ -75,7 +75,7 @@ func TestBlockFilterTakesCurrentPlayerCentres(t *testing.T) {
 	w.SetChunkForced(world.ChunkPos{X: 40, Z: 40}, true)
 	gate := s.newEntityGate()
 	gate.blockFilter(dim)
-	gate.centres = map[*world.World][]world.ChunkPos{w: {{X: 100, Z: 100}}}
+	gate.worlds[w] = gateWorld{w: w, centres: []world.ChunkPos{{X: 100, Z: 100}}}
 	f := gate.blockFilter(dim)
 	if !f(world.ChunkPos{X: 100, Z: 100}) {
 		t.Fatal("filter ignores the current player centre")
