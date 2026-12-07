@@ -63,7 +63,7 @@ func TestNoAIMobCountdowns(t *testing.T) {
 		`summon minecraft:vex 4.5 64 2.5 {life_ticks:500,NoAI:1b}`,
 		`summon minecraft:vex 6.5 64 2.5 {life_ticks:5,NoAI:1b,Tags:["starving"]}`,
 		`summon minecraft:bee 8.5 64 2.5 {CannotEnterHiveTicks:400,hive_pos:[I;0,0,0],NoAI:1b}`,
-		`summon minecraft:allay 10.5 64 2.5 {DuplicationCooldown:300L,NoAI:1b}`,
+		`summon minecraft:allay 10.5 64 2.5 {Health:10f,DuplicationCooldown:300L,NoAI:1b,Brain:{memories:{"minecraft:item_pickup_cooldown_ticks":{value:60},"minecraft:liked_noteblock_cooldown_ticks":{value:600}}}}`,
 	} {
 		srv.RunLine(line)
 	}
@@ -89,6 +89,8 @@ func TestNoAIMobCountdowns(t *testing.T) {
 		{`@e[type=minecraft:bee,limit=1]`, "CannotEnterHiveTicks", "370"},
 		{`@e[type=minecraft:bee,limit=1]`, "TicksSincePollination", "0"},
 		{`@e[type=minecraft:allay,limit=1]`, "DuplicationCooldown", "270L"},
+		{`@e[type=minecraft:allay,limit=1]`, `Brain.memories."minecraft:item_pickup_cooldown_ticks".value`, "60"},
+		{`@e[type=minecraft:allay,limit=1]`, `Brain.memories."minecraft:liked_noteblock_cooldown_ticks".value`, "600"},
 	} {
 		got, ok := query(tc.selector, tc.path)
 		if !ok {
@@ -101,5 +103,9 @@ func TestNoAIMobCountdowns(t *testing.T) {
 	}
 	if got, ok := query(`@e[type=minecraft:bee,limit=1]`, "hive_pos"); ok {
 		t.Errorf("NoAI bee kept invalid hive_pos = %s, want dropped", got)
+	}
+	servertest.RunTicks(t, srv, 11)
+	if got, _ := query(`@e[type=minecraft:allay,limit=1]`, "Health"); got != "14.0f" {
+		t.Errorf("NoAI allay Health after 41 ticks = %s, want 14.0f", got)
 	}
 }

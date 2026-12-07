@@ -247,6 +247,7 @@ func (s *Server) linkBodyRider(r bodyRider, vehicle uuid.UUID, id int32) *bodyMo
 		return nil
 	}
 	s.bodyMounts = append(s.bodyMounts, m)
+	s.seatOrder = seatOrder{}
 	if s.bodyMountsByVehicle == nil {
 		s.bodyMountsByVehicle = make(map[uuid.UUID]bodyMountGroup)
 	}
@@ -316,6 +317,7 @@ func (s *Server) unlinkBodyRider(m *bodyMount) bool {
 	if i := slices.Index(s.bodyMounts, m); i >= 0 {
 		s.bodyMounts = slices.Delete(s.bodyMounts, i, i+1)
 	}
+	s.seatOrder = seatOrder{}
 	group := s.bodyMountsByVehicle[m.vehicle]
 	if _, ok := m.body.(*itemEntity); ok {
 		s.ridingItems.Add(-1)

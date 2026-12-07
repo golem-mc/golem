@@ -52,11 +52,11 @@ func putBlockUpdate(b *protocol.Buffer, x, y, z int32, state uint16) {
 	b.PutVarInt(int32(state))
 }
 
-func putSectionBlocks(b *protocol.Buffer, key [3]int32, entries []int64) {
+func putSectionBlocks(b *protocol.Buffer, key [3]int32, changes []world.BlockChange) {
 	b.PutI64(world.PackSectionPos(key[0], key[2], key[1]))
-	b.PutVarInt(int32(len(entries)))
-	for _, entry := range entries {
-		b.PutVarLong(entry)
+	b.PutVarInt(int32(len(changes)))
+	for _, ch := range changes {
+		b.PutVarLong(int64(ch.State)<<12 | int64(ch.X&15)<<8 | int64(ch.Z&15)<<4 | int64(ch.Y&15))
 	}
 }
 
@@ -68,7 +68,8 @@ type sectionBlockGroup struct {
 type sectionBlockScratch struct {
 	sections map[[3]int32]int
 	groups   []sectionBlockGroup
-	entries  []int64
+	changes  []world.BlockChange
+	chunk    world.ChunkPos
 	viewers  []*client
 	packet   protocol.Buffer
 }
@@ -103,36 +104,43 @@ func (s *Server) tellSectionBlocks(w *world.World, changes []world.BlockChange) 
 		a, b := left.key, right.key
 		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]), cmp.Compare(a[2], b[2]))
 	})
-	var chunk world.ChunkPos
 	for i, group := range groups {
-		key, changed := group.key, group.changes
-		if pos := (world.ChunkPos{X: key[0], Z: key[1]}); i == 0 || pos != chunk {
-			chunk = pos
-			scratch.viewers = s.appendChunkRecipients(scratch.viewers[:0], w, nil, chunk)
-		}
-		if len(scratch.viewers) == 0 {
-			continue
-		}
-		scratch.packet.Reset()
-		packetID := int32(protocol.IDPlayBlockUpdate)
-		if len(changed) == 1 {
-			ch := changed[0]
-			putBlockUpdate(&scratch.packet, ch.X, ch.Y, ch.Z, ch.State)
-		} else {
-			packetID = protocol.IDPlaySectionBlocks
-			scratch.entries = slices.Grow(scratch.entries[:0], len(changed))[:len(changed)]
-			for i, ch := range changed {
-				scratch.entries[i] = int64(ch.State)<<12 | int64(ch.X&15)<<8 | int64(ch.Z&15)<<4 | int64(ch.Y&15)
-			}
-			putSectionBlocks(&scratch.packet, key, scratch.entries)
-		}
-		data := slices.Clone(scratch.packet.Bytes())
-		sendToAll(w, scratch.viewers, outbound{id: packetID, data: data})
-		for _, ch := range changed {
-			s.broadcastBlockEntityIfNeeded(w, ch.X, ch.Y, ch.Z, ch.State)
+		if scratch.watched(s, w, group.key, i == 0) {
+			scratch.send(w, group.key, group.changes)
 		}
 	}
 	clear(scratch.sections)
+	scratch.release()
+}
+
+func (scratch *sectionBlockScratch) watched(s *Server, w *world.World, key [3]int32, first bool) bool {
+	chunk := world.ChunkPos{X: key[0], Z: key[1]}
+	if first || chunk != scratch.chunk {
+		scratch.chunk = chunk
+		scratch.viewers = s.appendChunkRecipients(scratch.viewers[:0], w, nil, chunk)
+	}
+	return len(scratch.viewers) != 0
+}
+
+func (scratch *sectionBlockScratch) send(w *world.World, key [3]int32, changes []world.BlockChange) {
+	scratch.packet.Reset()
+	packetID := int32(protocol.IDPlayBlockUpdate)
+	if len(changes) == 1 {
+		ch := changes[0]
+		putBlockUpdate(&scratch.packet, ch.X, ch.Y, ch.Z, ch.State)
+	} else {
+		packetID = protocol.IDPlaySectionBlocks
+		putSectionBlocks(&scratch.packet, key, changes)
+	}
+	sendToAll(w, scratch.viewers, outbound{id: packetID, data: slices.Clone(scratch.packet.Bytes())})
+	for _, ch := range changes {
+		if data := changedBlockEntityData(w, ch); data != nil {
+			sendToAll(w, scratch.viewers, outbound{id: protocol.IDPlayBlockEntityData, data: data})
+		}
+	}
+}
+
+func (scratch *sectionBlockScratch) release() {
 	clear(scratch.viewers[:cap(scratch.viewers)])
 	scratch.viewers = scratch.viewers[:0]
 	sectionBlockScratches.Put(scratch)
@@ -152,24 +160,26 @@ var blockEntitySendsUpdate = func() (types [1 << 8]bool) {
 	return types
 }()
 
-func (s *Server) broadcastBlockEntityIfNeeded(w *world.World, x, y, z int32, state uint16) {
-	if !hasBlockEntityBlock[registry.BlockOf(state)] {
-		return
+func changedBlockEntityData(w *world.World, ch world.BlockChange) []byte {
+	if !hasBlockEntityBlock[registry.BlockOf(ch.State)] {
+		return nil
 	}
+	x, y, z := ch.X, ch.Y, ch.Z
 	if be := w.BlockEntity(x, y, z); be != nil {
 		if blockEntitySendsUpdate[be.Kind] {
 			var compound nbt.Compound
 			be.Use(func(b *world.BlockEntity) { compound = b.UpdateTag() })
-			s.broadcastBlockEntityData(w, x, y, z, be.Kind.Name(), compound)
+			return blockEntityData(x, y, z, world.BlockEntityTypeID(be.Kind.Name()), compound)
 		}
-		return
+		return nil
 	}
 	if tag, ok := w.BlockEntityTag(x, y, z); ok {
 		id, _ := nbt.Get[nbt.String](tag, "id")
 		if registry.UpdatePacketBlockEntityTypes[string(id)] {
-			s.broadcastCarriedBlockEntity(w, x, y, z, string(id), tag)
+			return carriedBlockEntityData(w, x, y, z, string(id), tag)
 		}
 	}
+	return nil
 }
 
 func (s *Server) tellCarriedBlockEntity(w *world.World, x, y, z int32, entityType string) {
@@ -177,25 +187,15 @@ func (s *Server) tellCarriedBlockEntity(w *world.World, x, y, z int32, entityTyp
 		return
 	}
 	if tag, ok := w.BlockEntityTag(x, y, z); ok {
-		s.broadcastCarriedBlockEntity(w, x, y, z, entityType, tag)
+		if data := carriedBlockEntityData(w, x, y, z, entityType, tag); data != nil {
+			s.broadcastBlockChunkExcept(w, nil, x, z, protocol.IDPlayBlockEntityData, data)
+		}
 	}
 }
 
-func (s *Server) broadcastCarriedBlockEntity(w *world.World, x, y, z int32, entityType string, tag nbt.Compound) {
+func carriedBlockEntityData(w *world.World, x, y, z int32, entityType string, tag nbt.Compound) []byte {
 	compound := world.CarriedUpdateTag(entityType, tag, world.TrialSpawnerActive(w.BlockAt(x, y, z)))
-	s.broadcastBlockEntityData(w, x, y, z, entityType, compound)
-}
-
-func (s *Server) broadcastBlockEntityData(w *world.World, x, y, z int32, entityType string, compound nbt.Compound) {
-	data, err := nbt.EncodeNetwork(compound)
-	if err != nil {
-		return
-	}
-	var out protocol.Buffer
-	out.PutPosition(x, y, z)
-	out.PutVarInt(world.BlockEntityTypeID(entityType))
-	out.PutRaw(data)
-	s.broadcastBlockChunkExcept(w, nil, x, z, protocol.IDPlayBlockEntityData, out.Bytes())
+	return blockEntityData(x, y, z, world.BlockEntityTypeID(entityType), compound)
 }
 
 func worldEvent(event int32, x, y, z int32, data int32) []byte {
@@ -770,14 +770,6 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 			c.defaultBlockUsed = use == rules.BlockUseDefault
 			c.itemUsedOn = use == rules.BlockUseItem
 			return c.useItemOnTail(w, x, y, z, ctx.Face)
-		}
-		if used, err := c.primeTntWithSteel(hand, x, y, z); used {
-			c.useSwing = swingPredicted
-			c.blockUseConsumed = true
-			if err == nil {
-				err = c.useItemOnTail(w, x, y, z, ctx.Face)
-			}
-			return err
 		}
 		if handled, err := c.useLeadOnFence(hand, x, y, z); handled {
 			c.blockUseConsumed = true

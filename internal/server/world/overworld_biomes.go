@@ -7,22 +7,25 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func (g *OverworldGenerator) setBiomeSource(_ int64) {
+func (g *OverworldGenerator) setBiomeSource() {
+	g.fixedCells = nil
 	if g.flat != nil {
 		g.biomeSource = terrain.NewFixedOverworldBiomeSource(0)
 		for i := range g.biomeIDs {
 			g.biomeIDs[i] = g.flat.biome
 		}
-		return
-	}
-	if g.preset == presetSingleBiome {
-		g.biomeSource = terrain.NewFixedOverworldBiomeSourceFor(g.state, g.singleBiome())
 	} else {
-		g.biomeSource = terrain.NewOverworldBiomeSource(g.state)
+		for i, b := range overworldBiomeIDs {
+			g.biomeIDs[i] = int32(b)
+		}
+		if g.preset != presetSingleBiome {
+			g.biomeSource = terrain.NewOverworldBiomeSource(g.state)
+			return
+		}
+		g.biomeSource = terrain.NewFixedOverworldBiomeSourceFor(g.state, g.singleBiome())
 	}
-	for i := range g.biomeIDs {
-		g.biomeIDs[i] = int32(overworldBiomeIDs[i])
-	}
+	g.fixedCells = &biomeCells{}
+	g.fixedCells.mask = g.computeBiomes(0, 0, &g.fixedCells.grid)
 }
 
 func (g *OverworldGenerator) singleBiome() terrain.OverworldBiome {

@@ -13,6 +13,14 @@ import (
 	"github.com/golem-mc/golem/internal/server/world"
 )
 
+func BenchmarkIdleThrowablesWithPlayers(b *testing.B) {
+	s, _ := newIdlePlayersBenchServer(b, 50)
+	b.ReportAllocs()
+	for b.Loop() {
+		s.tickThrowables()
+	}
+}
+
 func BenchmarkTickThrownInHerd(b *testing.B) {
 	for _, cows := range []int{0, 2000} {
 		b.Run(strconv.Itoa(cows), func(b *testing.B) {
