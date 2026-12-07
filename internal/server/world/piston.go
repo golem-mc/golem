@@ -397,11 +397,6 @@ func axisOf(d int) int {
 	}
 }
 
-// pistonMoveBlocks drops and airs what breaks, turns every moving block into
-// its ride, rides the head out on an extend, airs the vacated cells with their
-// shape passes and wakes the disturbed cells, in vanilla's order with the write
-// flags mapped onto the engine's.
-// vanilla: PistonBaseBlock.moveBlocks
 func (p *Physics) pistonMoveBlocks(x, y, z int32, dir int, extending, sticky bool, changes *[]BlockChange) bool {
 	fx, fy, fz := pistonShift(x, y, z, dir, 1)
 	if !extending {
@@ -425,18 +420,17 @@ func (p *Physics) pistonMoveBlocks(x, y, z int32, dir int, extending, sticky boo
 	if !extending {
 		pushDir = blocklogic.Opposite(dir)
 	}
-	// Breaks run from the farthest back: loot rolls, the cell airs without its
-	// own wake (flags 18), and any block entity goes too.
 	destroyed := make([]uint16, len(r.toDestroy))
-	for j := len(r.toDestroy) - 1; j >= 0; j-- {
-		pos := r.toDestroy[j]
-		destroyed[j] = p.w.BlockAt(pos[0], pos[1], pos[2])
-		// The block entity rides the drop before removal, so a skull pushed to
-		// destruction keeps its profile and name.
-		tag, _ := p.w.BlockEntityTag(pos[0], pos[1], pos[2])
-		p.w.RemoveBlockEntity(pos[0], pos[1], pos[2])
-		p.setClient(pos[0], pos[1], pos[2], airState, changes)
-		p.effects = append(p.effects, Effect{BreakDrop: destroyed[j], BreakTag: tag, X: pos[0], Y: pos[1], Z: pos[2]})
+	for j, pos := range slices.Backward(r.toDestroy) {
+		x, y, z := pos[0], pos[1], pos[2]
+		state := p.w.BlockAt(x, y, z)
+		destroyed[j] = state
+		tag, _ := p.w.BlockEntityTag(x, y, z)
+		p.w.RemoveBlockEntity(x, y, z)
+		p.setClient(x, y, z, airState, changes)
+		p.effects = append(p.effects,
+			Effect{BreakDrop: state, BreakTag: tag, X: x, Y: y, Z: z},
+			Effect{GameEvent: registry.GameEventBlockDestroy, GameEventAffected: state, X: x, Y: y, Z: z})
 	}
 	// Landing cells are spared the air-out: a ride moving into a cell another
 	// leaves takes it silently.

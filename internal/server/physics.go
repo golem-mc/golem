@@ -228,21 +228,30 @@ func (s *Server) tellEffectFrom(w *world.World, user *client, e world.Effect) {
 
 func (s *Server) rollBreakDrop(w *world.World, e world.Effect) {
 	var components world.ItemComponents
+	var tag func() nbt.Compound
 	if e.BreakTag != nil {
 		components = world.ImplicitComponentsOf(e.BreakTag)
+		tag = func() nbt.Compound { return e.BreakTag }
 	}
-	ctx := s.breakLootContext(w, e.X, e.Y, e.Z, e.BreakDrop, nil, components)
-	if e.BreakTag != nil {
-		ctx.BlockEntity = func() nbt.Compound { return e.BreakTag }
-	}
+	ctx := s.breakLootContext(w, e.X, e.Y, e.Z, e.BreakDrop, nil, components, tag)
 	ctx.BlockAt = func(dx, dy, dz int32) uint16 {
 		if col := e.BreakColumn; col != nil && dx == 0 && dz == 0 && (dy == -1 || dy == 1) {
 			return col[(dy+1)/2]
 		}
 		return w.BlockAt(e.X+dx, e.Y+dy, e.Z+dz)
 	}
-	for _, stack := range rules.RollLoot(rules.BlockLootTable(registry.BlockOf(e.BreakDrop)), &ctx, s.lootRng) {
+	block := registry.BlockOf(e.BreakDrop)
+	for _, stack := range rules.RollLoot(rules.BlockLootTable(block), &ctx, s.lootRng) {
 		s.spawnBlockDrop(w, e.X, e.Y, e.Z, stack)
+	}
+	if block == registry.BlockDecoratedPot {
+		slots := components.Container
+		if table, ok := nbt.Get[nbt.String](e.BreakTag, "LootTable"); ok {
+			seed, _ := nbt.LongValue(e.BreakTag["LootTableSeed"])
+			slots = make([]protocol.ItemStack, 1)
+			s.fillContainerLoot(w, e.X, e.Y, e.Z, string(table), seed, slots, lootOpener{})
+		}
+		s.spillContainer(w, e.X, e.Y, e.Z, slots)
 	}
 }
 
