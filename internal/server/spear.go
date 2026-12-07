@@ -293,7 +293,7 @@ func (c *client) piercingBodies(w *world.World, ray entity.PiercingRay) []stabBo
 		}
 		id := ent.id
 		add(stabBody{id: id, typeID: protocol.EntityTypeInteraction, box: entity.NewAABB(entity.FixtureBox(ent.kind, ent.tag, ent.x, ent.y, ent.z)),
-			hurt: func(float64) bool { return c.attackInteraction(id) }})
+			hurt: func(float64) bool { return c.attackInteraction(id, false) }})
 	})
 	hits := entity.PiercingHits(w, ray, boxes)
 	out := make([]stabBody, len(hits))

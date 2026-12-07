@@ -106,6 +106,30 @@ func TestASummonedInteractionCarriesItsSizeAndResponse(t *testing.T) {
 	}
 }
 
+func TestInteractionAttackResponse(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))
+	servertest.HoldTicks(t, srv)
+	servertest.RunTicks(t, srv, 2)
+
+	for response := range 2 {
+		c.ChatCommand(fmt.Sprintf("summon interaction ~1 ~ ~ {response:%db}", response))
+		spawn := c.AwaitSpawn(protocol.EntityTypeInteraction)
+		wantTicks := srv.AttackTicks("Mapper")
+		if response == 1 {
+			wantTicks = 0
+		}
+		c.Attack(spawn.EntityID)
+		heard, _, _ := servertest.CollectSoundsSettled(c)
+		if got := servertest.CountSounds(heard, "minecraft:entity.player.attack.nodamage", protocol.SoundCategoryPlayer); got != response {
+			t.Errorf("response %d: heard %d no-damage sounds, want %d", response, got, response)
+		}
+		if got := srv.AttackTicks("Mapper"); got != wantTicks {
+			t.Errorf("response %d: attack strength ticks = %d, want %d", response, got, wantTicks)
+		}
+	}
+}
+
 func TestASummonedBlockAndItemDisplayShowTheirContent(t *testing.T) {
 	t.Parallel()
 	_, c := servertest.Join(t, servertest.BlockTestConfig(), "Mapper", servertest.OpsListing(t, "Mapper"))

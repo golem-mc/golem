@@ -1562,7 +1562,7 @@ func (c *client) handleAttack(r *protocol.Reader) error {
 		if c.attackEndCrystal(target) {
 			return nil
 		}
-		if c.attackInteraction(target) {
+		if c.attackInteraction(target, true) {
 			return nil
 		}
 		if c.attackCushion(target) {
