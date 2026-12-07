@@ -57,7 +57,10 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 				t.Errorf("Rotation after /rotate 270 360 = %s, want [270.0f, 90.0f]", got)
 			}
 			if tc.kind == "armor_stand" {
-				stand := c.ExpectArmorStandSpawn()
+				kind, stand, _, _ := servertest.ReadSpawnEntity(t, c.ExpectWithinTicks(srv, 0, protocol.IDPlaySpawnEntity))
+				if kind != protocol.EntityTypeArmorStand || stand.EntityID == 0 {
+					t.Fatalf("spawn type %d, ID %d, want an armor stand with a nonzero ID", kind, stand.EntityID)
+				}
 				if stand.Pitch != 45 {
 					t.Errorf("spawn pitch = %v, want 45", stand.Pitch)
 				}

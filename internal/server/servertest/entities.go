@@ -255,7 +255,7 @@ type StandSpawn struct {
 	EntityID   int32
 	Identity   uuid.UUID
 	X, Y, Z    float64
-	Yaw, Pitch float32
+	Yaw        float32
 	Flags      uint8
 	Name       nbt.Tag
 	NameShown  bool
@@ -285,7 +285,8 @@ func (c *Client) ExpectArmorStandSpawn() StandSpawn {
 	}
 	spawn.X, spawn.Y, spawn.Z = r.ReadF64(), r.ReadF64(), r.ReadF64()
 	r.ReadLpVec3()
-	spawn.Pitch, spawn.Yaw = r.ReadAngle(), r.ReadAngle()
+	r.ReadAngle()
+	spawn.Yaw = r.ReadAngle()
 	r.ReadAngle()
 	if got := r.ReadVarInt(); got != 0 {
 		c.T.Errorf("armor stand spawn carries type data %d, want none", got)
@@ -611,7 +612,7 @@ type CapturedEntity struct {
 	Meta       []MetaEntry
 	MetaBad    bool
 	Data       int32
-	Yaw        float32
+	Yaw, Pitch float32
 }
 
 func (c *Client) AwaitSpawn(wantType int32) CapturedEntity {
