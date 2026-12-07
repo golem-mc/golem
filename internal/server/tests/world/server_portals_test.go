@@ -185,12 +185,15 @@ func TestNetherPortalPreservesPlayerOffsetAndLook(t *testing.T) {
 			}
 			releaseExit()
 			srv.FlushSaves()
-			entry := player.Position{X: 4.6, Y: 64.25, Z: 4.6, Yaw: 37, Pitch: 24}
+			entry := player.Position{X: 4.6, Y: 64.25, Z: 3.82, Yaw: 37, Pitch: 24}
 			c.MoveTo(entry.X, entry.Y, entry.Z, entry.Yaw, entry.Pitch)
 			c.Settle()
 			cross := func(trips int64, dimension string) {
 				t.Helper()
 				servertest.RunTicks(t, srv, 1)
+				if srv.PortalCooldown("Traveller") == 0 {
+					t.Fatal("the player's edge contact did not trigger a crossing")
+				}
 				c.AwaitPacket(protocol.IDPlayRespawn)
 				c.AwaitPacket(protocol.IDPlaySyncPosition)
 				servertest.PollUntil(t, servertest.ExpectTimeout, func() bool {
@@ -304,15 +307,15 @@ func crossIntoPreparedNether(t *testing.T, name string, columns [][2]int32) (x, 
 
 func TestEndPortalGoesBothWays(t *testing.T) {
 	tests := []struct {
-		name  string
-		bed   bool
-		x     int32
-		wantX float64
-		wantY float64
-		wantZ float64
+		name                string
+		bed                 bool
+		x                   int32
+		clearX, clearY      float64
+		enterX              float64
+		wantX, wantY, wantZ float64
 	}{
-		{"WorldSpawn", false, 10, 0.5, 64, 0.5},
-		{"BedStandUp", true, 14, 4.5, 64, 1.5},
+		{"WorldSpawn", false, 10, 9.69, 64, 9.86, 0.5, 64, 0.5},
+		{"BedStandUp", true, 14, 14.5, 64.76, 13.69, 4.5, 64, 1.5},
 	}
 	srv, connect := servertest.Start(t, servertest.BlockTestConfig())
 	for _, tt := range tests {
@@ -322,20 +325,31 @@ func TestEndPortalGoesBothWays(t *testing.T) {
 			if tt.bed {
 				servertest.StandABedAndSetTheSpawn(t, srv, c)
 			}
+			servertest.HoldTicks(t, srv)
+			defer servertest.ReleaseTicks(t, srv)
 
 			endPortal := srv.EndPortalState()
 			arrival := world.EndArrival()
 			obsidian, _, _, _ := servertest.PortalStates(t)
 
-			if !srv.SetBlock(tt.x, servertest.PortalFloorY-1, 10, endPortal) {
+			c.MoveTo(tt.clearX, tt.clearY, 10.5, 0, 0)
+			c.Settle()
+			servertest.RunTicks(t, srv, 1)
+			if !srv.SetBlock(tt.x, servertest.PortalFloorY, 10, endPortal) {
 				t.Fatal("placing the end portal block failed")
 			}
-
-			c.MoveTo(float64(tt.x)+0.5, servertest.PortalFloorY-1, 10.5, 0, 0)
-			data, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn)
-			if !ok {
-				t.Fatal("no respawn arrived for standing in the end portal")
+			servertest.RunTicks(t, srv, 1)
+			if srv.PortalCooldown(player) != 0 || srv.PlayerDimension(player) != world.DimensionName {
+				t.Fatalf("the end portal triggered with the player clear at (%v, %v, 10.5)", tt.clearX, tt.clearY)
 			}
+
+			c.MoveTo(tt.enterX, servertest.PortalFloorY, 10.5, 0, 0)
+			c.Settle()
+			servertest.RunTicks(t, srv, 1)
+			if srv.PortalCooldown(player) == 0 {
+				t.Fatalf("the end portal missed the move from (%v, %v) to (%v, %v) at Z=10.5", tt.clearX, tt.clearY, tt.enterX, servertest.PortalFloorY)
+			}
+			data := c.AwaitPacket(protocol.IDPlayRespawn)
 			r := protocol.NewReader(data)
 			if got := r.ReadVarInt(); got != registry.MustID("minecraft:dimension_type", world.EndType) {
 				t.Errorf("respawn dimension type = %d, want the end's", got)
@@ -582,23 +596,33 @@ func TestSurvivalCrossesOnTheEightyFirstPortalTick(t *testing.T) {
 	cfg := servertest.NetherTestConfig(t, servertest.SurvivalTestConfig())
 	srv, c := servertest.Join(t, cfg, "Returner")
 
-	servertest.PortalFrame(t, srv)
-	srv.StopTick()
-	c.MoveTo(float64(servertest.PortalInnerX0)+0.5, servertest.PortalFloorY, servertest.PortalInnerZ+0.5, 0, 0)
+	servertest.HoldTicks(t, srv)
+	zPortal(t, srv)
+	c.MoveTo(float64(servertest.PortalInnerX0)-0.18, servertest.PortalFloorY, 4.5, 0, 0)
 	c.Settle()
 
 	const standTicks = 80
-	for range standTicks {
-		srv.TickPortals()
+	servertest.RunTicks(t, srv, standTicks)
+	if got := srv.PlayerDimension("Returner"); got != world.DimensionName {
+		t.Fatalf("dimension after %d ticks = %q, want overworld", standTicks, got)
 	}
 	if got := srv.PortalTime("Returner"); got != standTicks {
-		t.Fatalf("the count after %d ticks inside = %d: survival crossed on the 80th", standTicks, got)
+		t.Fatalf("portal time after %d ticks of edge contact = %d", standTicks, got)
 	}
-	srv.TickPortals()
+	servertest.RunTicks(t, srv, 1)
 	if got := srv.PortalTime("Returner"); got != standTicks+1 {
 		t.Fatalf("the count after the 81st tick = %d, want the kept %d", got, standTicks+1)
 	}
-	crossTo(t, srv, c, "Returner", world.NetherName)
+	c.AwaitPacket(protocol.IDPlayRespawn)
+	servertest.AwaitViewSent(t, c)
+	pos := srv.PlayerPosition("Returner")
+	if got := srv.PlayerDimension("Returner"); got != world.NetherName {
+		t.Fatalf("dimension after tick 81 = %q, want nether", got)
+	}
+	_, _, portalZ, _ := servertest.PortalStates(t)
+	if got := srv.BlockInDimension(world.NetherName, blockOfFloor(pos.X), blockOfFloor(pos.Y), blockOfFloor(pos.Z)); got != portalZ || pos.Yaw != 0 {
+		t.Errorf("arrival state = %d, yaw = %v, want a Z-axis exit (%d) and yaw 0", got, pos.Yaw, portalZ)
+	}
 }
 
 func lookAroundInArrivalPortal(t *testing.T, srv *server.Server, c *servertest.Client, name string, n int) {

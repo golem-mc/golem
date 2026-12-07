@@ -323,16 +323,10 @@ func (c *client) tickPortal() {
 	dim := c.dimension()
 	prev, prevWorld := c.portalPrev, c.portalPrevWorld
 	c.portalPrev, c.portalPrevWorld = pos, dim.w
-	if prevWorld != c.portalPrevWorld || c.portalPrevStale.Swap(false) {
+	if c.portalPrevStale.Swap(false) || prevWorld != dim.w {
 		prev = pos
 	}
-	x, y, z := rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
-	state := dim.w.BlockAt(x, y, z)
-	if it := c.vehicle.Load(); it != nil {
-		c.srv.boatsMu.Lock()
-		state = it.boat.PortalState(it.w)
-		c.srv.boatsMu.Unlock()
-	}
+	entry, state := c.portalContact(dim.w, prev, pos)
 
 	switch {
 	case rules.IsPortalState(state):
@@ -345,7 +339,7 @@ func (c *client) tickPortal() {
 			return
 		}
 		if c.vehicle.Load() == nil && !c.ridingMinecart() {
-			c.srv.notePortalTouch(c, uuid.Nil, dim.w, pos.X, pos.Y, pos.Z, state)
+			c.srv.notePortalTouch(c, uuid.Nil, dim.w, float64(entry.X), float64(entry.Y), float64(entry.Z), state)
 		}
 		if c.portalCooldown.Load() > 0 {
 			c.portalCooldown.Store(playerPortalCooldownTicks)
@@ -359,7 +353,7 @@ func (c *client) tickPortal() {
 		if !c.portalCooldown.CompareAndSwap(0, playerPortalCooldownTicks) {
 			return
 		}
-		go c.travelByNetherPortal(dim)
+		go c.travelByNetherPortal(dim, entry)
 
 	case state == rules.EndPortalState:
 		if c.player.GameMode() == protocol.GameModeSpectator {
@@ -367,21 +361,45 @@ func (c *client) tickPortal() {
 			return
 		}
 		if c.vehicle.Load() == nil && !c.ridingMinecart() {
-			c.srv.notePortalTouch(c, uuid.Nil, dim.w, pos.X, pos.Y, pos.Z, state)
+			c.srv.notePortalTouch(c, uuid.Nil, dim.w, float64(entry.X), float64(entry.Y), float64(entry.Z), state)
 		}
 		if !c.portalCooldown.CompareAndSwap(0, playerPortalCooldownTicks) {
 			return
 		}
 		go c.travelByEndPortal(dim)
 
+	case state == rules.EndGatewayState:
+		c.srv.notePortalTouch(c, uuid.Nil, dim.w, float64(entry.X), float64(entry.Y), float64(entry.Z), state)
+		c.touchEndGateway(entry.X, entry.Y, entry.Z)
 	default:
-		if gx, gy, gz, ok := c.gatewayInBody(prev, pos); ok {
-			c.srv.notePortalTouch(c, uuid.Nil, dim.w, float64(gx), float64(gy), float64(gz), rules.EndGatewayState)
-			c.touchEndGateway(gx, gy, gz)
-			return
-		}
 		c.decayPortalIn()
 	}
+}
+
+func (c *client) portalContact(w *world.World, prev, pos player.Position) (world.SpawnPos, uint16) {
+	if !w.HasPortalBlocks() {
+		return world.SpawnPos{}, 0
+	}
+	passenger := c.isPassenger()
+	if passenger {
+		entry := portalBlock(pos)
+		var state uint16
+		if it := c.vehicle.Load(); it != nil {
+			c.srv.boatsMu.Lock()
+			state = it.boat.PortalState(it.w)
+			c.srv.boatsMu.Unlock()
+		} else {
+			state = w.BlockAt(entry.X, entry.Y, entry.Z)
+		}
+		if _, ok := rules.PortalKindOfBlock(state); ok {
+			return entry, state
+		}
+	}
+	return entity.PlayerPortalInside(w, prev, pos, c.dims(c.player.Appearance().Pose), passenger)
+}
+
+func portalBlock(pos player.Position) world.SpawnPos {
+	return world.SpawnPos{X: rules.BlockOf(pos.X), Y: rules.BlockOf(pos.Y), Z: rules.BlockOf(pos.Z)}
 }
 
 func (c *client) decayPortalIn() {
@@ -390,7 +408,7 @@ func (c *client) decayPortalIn() {
 	}
 }
 
-func (c *client) travelByNetherPortal(from *dimension) {
+func (c *client) travelByNetherPortal(from *dimension, entry world.SpawnPos) {
 	defer c.srv.portalTripsDecided.Add(1)
 	if c.dimension() != from {
 		return
@@ -403,17 +421,18 @@ func (c *client) travelByNetherPortal(from *dimension) {
 		c.srv.boatsMu.Lock()
 		if it.w == from.w {
 			pos.X, pos.Y, pos.Z = it.boat.X, it.boat.Y, it.boat.Z
+			entry = portalBlock(pos)
 			width, height = boatTracker.portalDimensions(it)
 		}
 		c.srv.boatsMu.Unlock()
 	}
-	to, spot, exitAxis, ok := c.srv.entityPortalArrival(c, rules.PortalNether, from, pos, spectator)
+	to, spot, exitAxis, ok := c.srv.entityPortalArrival(c, rules.PortalNether, from, pos, entry, spectator)
 	if !ok {
 		return
 	}
 	c.srv.holdArrival(to, spot)
-	at := netherArrivalPosition(from.w, to.w, pos, spot, width, height, true)
-	turn := portalTurnAt(from.w, rules.PortalNether, pos, exitAxis)
+	at := netherArrivalPosition(from.w, to.w, pos, entry, spot, width, height, true)
+	turn := portalTurnAt(from.w, rules.PortalNether, entry, pos.Yaw, exitAxis)
 	at.Yaw = pos.Yaw + turn
 	at.Pitch = pos.Pitch
 	if err := c.enterDimension(to, command.Move{Pos: at, Offset: player.Position{Yaw: turn}, RelYaw: true}, respawnNone, true); err != nil {
@@ -538,7 +557,7 @@ func (c *client) spectatorUsePortal(x, y, z int32, state uint16) (bool, error) {
 	switch {
 	case rules.IsPortalState(state):
 		from := c.dimension()
-		to, spot, _, ok := c.srv.entityPortalArrival(nil, rules.PortalNether, from, c.player.Position(), true)
+		to, spot, _, ok := c.srv.entityPortalArrival(nil, rules.PortalNether, from, c.player.Position(), world.SpawnPos{X: x, Y: y, Z: z}, true)
 		if !ok {
 			cannot()
 			return true, nil
@@ -711,7 +730,7 @@ func (s *Server) endPortalDestination(from *dimension) (to *dimension, spot worl
 	return s.dimensionByName(world.EndName), world.EndArrival()
 }
 
-func (s *Server) entityPortalArrival(who command.Entity, kind rules.PortalKind, from *dimension, pos player.Position, spectator bool) (to *dimension, spot world.SpawnPos, axis [2]int32, ok bool) {
+func (s *Server) entityPortalArrival(who command.Entity, kind rules.PortalKind, from *dimension, pos player.Position, entry world.SpawnPos, spectator bool) (to *dimension, spot world.SpawnPos, axis [2]int32, ok bool) {
 	switch kind {
 	case rules.PortalNether:
 		to = s.dimensionByName(world.NetherName)
@@ -737,7 +756,7 @@ func (s *Server) entityPortalArrival(who command.Entity, kind rules.PortalKind, 
 			if !canCreate {
 				return nil, world.SpawnPos{}, [2]int32{}, false
 			}
-			sourceAxis := rules.NetherPortalAxis(from.w.BlockAt(rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)))
+			sourceAxis := rules.NetherPortalAxis(from.w.BlockAt(entry.X, entry.Y, entry.Z))
 			if spot, ok = s.buildPortalAt(to, at, createRadius, sourceAxis); !ok {
 				slog.Warn("no room for a nether portal at the destination",
 					"x", at.X, "z", at.Z, "dimension", to.name)
@@ -771,7 +790,7 @@ func (s *Server) crossPortalTold(w *world.World, id int32, pos player.Position, 
 	arrive func(to *dimension, spot world.SpawnPos, exitAxis [2]int32) (register func()), putBack func(), watchers *[]uuid.UUID) {
 	from := s.dimensionOfWorld(w)
 	exitWho, exitFrom, exiting := s.portalExitSource(w, id)
-	to, spot, exitAxis, ok := s.entityPortalArrival(s.relatedByID(w, id), kind, from, pos, false)
+	to, spot, exitAxis, ok := s.entityPortalArrival(s.relatedByID(w, id), kind, from, pos, portalBlock(pos), false)
 	if ok && kind == rules.PortalEnd {
 		moved, at, allowed := s.pluginPortal(s.relatedByID(w, id), pos, to, spot, plugin.TeleportEndPortal)
 		if ok = allowed; allowed && (moved != to || at != spot) {
@@ -808,14 +827,15 @@ func (k *trackedKind[B, S]) crossPortal(s *Server, b B, kind rules.PortalKind, r
 	twinAt func(to *world.World, at player.Position) (B, bool), watchers *[]uuid.UUID) {
 	from := k.pose(b)
 	pos := player.Position{X: from.x, Y: from.y, Z: from.z, Yaw: from.yaw}
+	entry := portalBlock(pos)
 	s.crossPortalTold(k.world(b), k.id(b), pos, kind,
 		func(to *dimension, spot world.SpawnPos, exitAxis [2]int32) func() {
 			at := standingAt(spot)
 			if kind == rules.PortalNether && k.portalDimensions != nil {
 				width, height := k.portalDimensions(b)
-				at = netherArrivalPosition(k.world(b), to.w, pos, spot, width, height, k.portalCentered)
+				at = netherArrivalPosition(k.world(b), to.w, pos, entry, spot, width, height, k.portalCentered)
 			}
-			at.Yaw = from.yaw + portalTurnAt(k.world(b), kind, pos, exitAxis)
+			at.Yaw = from.yaw + portalTurnAt(k.world(b), kind, entry, pos.Yaw, exitAxis)
 			twin, ok := twinAt(to.w, at)
 			if !ok {
 				slog.Error("could not carry a body across a portal", "id", k.id(b))
@@ -887,20 +907,19 @@ func (k *trackedKind[B, S]) crossPortalStanding(s *Server, b B, kind rules.Porta
 		}
 		if k.portalYaw != nil {
 			yaw := k.portalYaw(twin)
-			*yaw += portalTurnAt(k.world(b), kind, player.Position{X: from.x, Y: from.y, Z: from.z, Yaw: *yaw}, exitAxis)
+			*yaw += portalTurnAt(k.world(b), kind, portalBlock(pos), *yaw, exitAxis)
 		}
 		return func() { register(twin) }
 	}, func() { k.putBack(s, b) })
 }
 
-func netherArrivalPosition(from, to *world.World, pos player.Position, exit world.SpawnPos, width, height float64, centered bool) player.Position {
-	entry := world.SpawnPos{X: rules.BlockOf(pos.X), Y: rules.BlockOf(pos.Y), Z: rules.BlockOf(pos.Z)}
+func netherArrivalPosition(from, to *world.World, pos player.Position, entry, exit world.SpawnPos, width, height float64, centered bool) player.Position {
 	at := entity.PortalArrivalPosition(from, to, entry, exit, [3]float64{pos.X, pos.Y, pos.Z}, width, height, centered)
 	return player.Position{X: at[0], Y: at[1], Z: at[2]}
 }
 
-func portalTurnAt(w *world.World, kind rules.PortalKind, pos player.Position, exitAxis [2]int32) float32 {
-	return rules.PortalTurn(kind, rules.NetherPortalAxis(w.BlockAt(rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z))), exitAxis, pos.Yaw)
+func portalTurnAt(w *world.World, kind rules.PortalKind, entry world.SpawnPos, yaw float32, exitAxis [2]int32) float32 {
+	return rules.PortalTurn(kind, rules.NetherPortalAxis(w.BlockAt(entry.X, entry.Y, entry.Z)), exitAxis, yaw)
 }
 
 const (
