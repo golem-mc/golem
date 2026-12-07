@@ -432,12 +432,20 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]
 		}
 		p.railUpdatePowered(x, y, z, cur, changes)
 	case reactRepeater:
+		if !canSurvive(p.w, x, y, z, cur) {
+			p.dropBlock(x, y, z, cur, changes)
+			return
+		}
 		facing := facingOfState(cur)
 		if p.repeaterLocked(x, y, z, facing) {
 			return
 		}
 		p.repeaterCheckTickOnNeighbor(x, y, z, registry.StatePowered(cur), repeaterDelayOf(cur), facing)
 	case reactComparator:
+		if !canSurvive(p.w, x, y, z, cur) {
+			p.dropBlock(x, y, z, cur, changes)
+			return
+		}
 		p.comparatorCheckTickOnNeighbor(x, y, z, cur, p.now)
 	case reactLamp:
 		lit := registry.StateLit(cur)
