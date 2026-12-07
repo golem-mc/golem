@@ -2424,6 +2424,7 @@ const (
 	cellKnown
 	cellHoleKnown
 	cellHole
+	cellAirBelow
 )
 
 // cellFlags classifies the state for this spread's fluid and tag snapshot.
@@ -2512,6 +2513,9 @@ func (c *spreadContext) holeAt(i int) bool {
 			holeFlags = c.lastHoleFlags
 		} else {
 			holeFlags = cellHoleKnown
+			if below == airState {
+				holeFlags |= cellAirBelow
+			}
 			if isWaterHole(top, below, c.flowingType, c.holdFlags) {
 				holeFlags |= cellHole
 			}
@@ -2546,9 +2550,9 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 	}
 	holdFlags := currentFluidHoldFlags()
 	var sides [4]struct {
-		into, held     fluidState
-		state          uint16
-		eligible, hole bool
+		into, held               fluidState
+		state                    uint16
+		eligible, hole, airFloor bool
 	}
 	anyDiffers := false
 	eligible := 0
@@ -2600,6 +2604,7 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		return flows, winners
 	}
 	hasHole := false
+	anyAirFloor := false
 	var c *spreadContext
 	if eligible > 1 {
 		var ctx spreadContext
@@ -2614,7 +2619,9 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 			ci := spreadCenter + spreadStep[i]
 			c.seed(ci, side.state)
 			side.hole = c.holeAt(ci)
+			side.airFloor = c.flags[ci]&cellAirBelow != 0
 			hasHole = hasHole || side.hole
+			anyAirFloor = anyAirFloor || side.airFloor
 		}
 	}
 	if !hasHole && eligible > 1 {
@@ -2630,9 +2637,9 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 	}
 	// Finish planning every write before a spread or plugin hook changes the world.
 	originFeeds := false
-	if fs.kind == fluidLava {
+	if fs.kind == fluidLava || anyAirFloor {
 		held := fluidHolding(state)
-		originFeeds = held.kind == fluidLava && held.amount == 8 && w.BlockAt(x, y, z) == state
+		originFeeds = held.kind == fs.kind && held.amount == 8 && w.BlockAt(x, y, z) == state
 	}
 	for i, d := range horizontal4 {
 		if !winners[i] {
@@ -2645,11 +2652,15 @@ func fluidSideFlows(w fluidSpreadReader, x, y, z int32, state uint16, fs fluidSt
 		}
 		tx, tz := x+d[0], z+d[1]
 		if side.into.kind == fluidNone {
-			if originFeeds && !conversionRead {
-				converts = w.BoolRule(b.conversionRule)
-				conversionRead = true
+			shortcut := originFeeds && side.airFloor
+			if !shortcut && originFeeds && fs.kind == fluidLava {
+				if !conversionRead {
+					converts = w.BoolRule(b.conversionRule)
+					conversionRead = true
+				}
+				shortcut = !converts
 			}
-			if originFeeds && !converts {
+			if shortcut {
 				side.into = fluidState{kind: fs.kind, amount: 8 - b.dropOff}
 				if hasFeederAbove(w, tx, y, tz, side.state, fs.kind) {
 					side.into = fluidState{kind: fs.kind, amount: 8, falling: true}
