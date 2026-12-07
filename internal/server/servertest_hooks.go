@@ -3355,6 +3355,10 @@ func (s *Server) ThrowThrownInDimension(dimension string, kind entity.ThrownKind
 		protocol.ItemStack{ItemID: id, Count: 1})
 }
 
+func (s *Server) ThrowStack(kind entity.ThrownKind, x, y, z float64, yaw, pitch float32, ownerID int32, seed int64, stack protocol.ItemStack) int32 {
+	return s.spawnThrown(kind, s.allDims()[0].w, x, y, z, yaw, pitch, 0, 0, 0, ownerID, uuid.Nil, seed, stack)
+}
+
 func (s *Server) ThrowMobPotion(potion string, x, y, z float64, ownerID int32) {
 	s.spawnMobPotion(mobPotionThrow{
 		w: s.allDims()[0].w, thrower: ownerID, potion: potion,

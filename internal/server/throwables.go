@@ -318,7 +318,9 @@ func thrownShell(thrown *entity.Thrown, w *world.World, ownerUUID uuid.UUID, sta
 	}
 	stack.Count = 1
 	variant := ""
-	if !stack.Removes(protocol.DataComponentChickenVariant) {
+	if _, name, ok := registry.StackVariant(stack, protocol.DataComponentChickenVariant); ok {
+		variant = name
+	} else if !stack.Removes(protocol.DataComponentChickenVariant) {
 		variant = eggVariantOfItem(registry.Item(stack.ItemID))
 	}
 	return &thrownEntity{
