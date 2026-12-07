@@ -734,14 +734,10 @@ func (s *Server) readMobReach() {
 	}
 	s.vehicleSpots = s.vehicleSpots[:0]
 	s.boatsMu.Lock()
-	for _, it := range s.boats {
-		s.vehicleSpots = append(s.vehicleSpots, vehicleSpot{it.w, it.boat.X, it.boat.Z})
-	}
+	s.vehicleSpots = vehicleChunks(s.vehicleSpots, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64) { return it.w, it.boat.X, it.boat.Z })
 	s.boatsMu.Unlock()
 	s.minecartsMu.Lock()
-	for _, it := range s.minecarts {
-		s.vehicleSpots = append(s.vehicleSpots, vehicleSpot{it.w, it.cart.X, it.cart.Z})
-	}
+	s.vehicleSpots = vehicleChunks(s.vehicleSpots, &s.minecartChunks, func(it *minecartEntity) (*world.World, float64, float64) { return it.w, it.cart.X, it.cart.Z })
 	s.minecartsMu.Unlock()
 	s.lockTick(&s.mobsMu)
 	defer s.unlockTick(&s.mobsMu)
@@ -760,19 +756,34 @@ func (s *Server) readMobReach() {
 			}
 		}
 		if dim != nil {
-			addVehicleReach(dim, v.x, v.z)
+			addVehicleReach(dim, v.chunk)
 		}
 	}
 }
 
 type vehicleSpot struct {
-	w    *world.World
-	x, z float64
+	w     *world.World
+	chunk world.ChunkPos
+}
+
+// Bodies of one chunk are visited together, so a repeat of the last world and chunk is skipped.
+func vehicleChunks[T any](spots []vehicleSpot, ix *entity.ChunkIndex[T], at func(T) (*world.World, float64, float64)) []vehicleSpot {
+	var last vehicleSpot
+	for pos := range ix.Occupied() {
+		for it := range ix.In(pos) {
+			w, x, z := at(it)
+			spot := vehicleSpot{w, entity.ChunkAt(x, z)}
+			if spot != last {
+				spots = append(spots, spot)
+				last = spot
+			}
+		}
+	}
+	return spots
 }
 
 // A mob box is at most 16 blocks wide, so every mob reaching v is filed within 2 chunks of it.
-func addVehicleReach(dim *dimension, x, z float64) {
-	v := entity.ChunkAt(x, z)
+func addVehicleReach(dim *dimension, v world.ChunkPos) {
 	if _, ok := dim.reach.searched[v]; ok {
 		return
 	}
