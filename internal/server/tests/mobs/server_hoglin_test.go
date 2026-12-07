@@ -102,21 +102,26 @@ func TestAHoglinTurnsIntoAZoglinInTheOverworldAfterThreeHundredTicks(t *testing.
 
 func TestHoglinZombificationImmunityMetadata(t *testing.T) {
 	t.Parallel()
-	c, _, srv := hoglinWorld2(t)
+	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
+	servertest.HoldTicks(t, srv)
+
 	c.ChatCommand("summon hoglin 4.5 64 0.5 {IsImmuneToZombification:1b}")
-	id := c.AwaitSpawn(protocol.EntityTypeHoglin).EntityID
-	check := func(want bool) {
+	kind, spawn, _, _ := servertest.ReadSpawnEntity(t, c.ExpectWithinTicks(srv, 0, protocol.IDPlaySpawnEntity))
+	if kind != protocol.EntityTypeHoglin {
+		t.Fatalf("spawned entity type %d, want hoglin (%d)", kind, protocol.EntityTypeHoglin)
+	}
+	check := func(ticks int, want bool) {
 		t.Helper()
-		field, ok := c.MetaEntryWithinTicks(srv, 1, id, 18)
+		field, ok := c.MetaEntryWithinTicks(srv, ticks, spawn.EntityID, 18)
 		if !ok || field.Typ != protocol.MetadataBoolean || field.FlagVal != want {
 			t.Fatalf("hoglin metadata 18 = %t (present %t, type %d), want boolean %t", field.FlagVal, ok, field.Typ, want)
 		}
 	}
-	check(true)
+	check(0, true)
 	c.ChatCommand("data merge entity @e[type=hoglin,limit=1] {IsImmuneToZombification:0b}")
-	check(false)
+	check(1, false)
 	c.ChatCommand("data merge entity @e[type=hoglin,limit=1] {IsImmuneToZombification:1b}")
-	check(true)
+	check(1, true)
 }
 
 func TestHittingAHoglinSendsTheAdultsThatSeeItAfterThePlayer(t *testing.T) {
