@@ -2110,6 +2110,7 @@ func spawnPotentialWeight(item nbt.Tag) int {
 	return max(int(weight), 0)
 }
 
+// Hold b.mu when calling EncodeNBT, SaveTag or UpdateTag on a shared entity.
 func (b *BlockEntity) EncodeNBT() nbt.Compound { return b.SaveTag().Entries() }
 
 func (b *BlockEntity) SaveTag() *nbt.OrderedCompound {
@@ -2412,7 +2413,7 @@ type BellState struct {
 	Shaking         bool
 	Resonating      bool
 	ResonationTicks int
-	NearbyMobs      []uuid.UUID
+	NearbyMobs      []uuid.UUID // Use a fresh slice on refresh because tick readers retain the backing array after unlocking.
 	SearchedAt      int64
 }
 
