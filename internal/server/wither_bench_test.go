@@ -23,6 +23,7 @@ func BenchmarkWitherSmashing(b *testing.B) {
 	w := s.world
 	pos := world.ChunkPos{X: 0, Z: 0}
 	w.Acquire(pos)
+	b.Cleanup(w.HoldEntityTicking(pos))
 	b.Cleanup(func() {
 		w.Release(pos)
 		s.Shutdown()
