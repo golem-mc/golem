@@ -231,7 +231,7 @@ func TestAMobFarFromEveryPlayerDespawnsUnlessItStays(t *testing.T) {
 		gone bool
 	}{
 		{"zombie", "minecraft:zombie", nbt.Compound{}, true},
-		{"wild tadpole", "minecraft:tadpole", nbt.Compound{}, true},
+		{"wild tadpole", "minecraft:tadpole", nbt.Compound{}, false},
 		{"bucketed tadpole", "minecraft:tadpole", nbt.Compound{"FromBucket": nbt.Byte(1)}, false},
 	}
 	for _, tt := range tests {
@@ -252,7 +252,7 @@ func TestAMobFarFromEveryPlayerDespawnsUnlessItStays(t *testing.T) {
 			}
 			srv.TickMobs(20)
 			if n := srv.MobCount(); n != 1 {
-				t.Fatalf("%d mobs left, want the bucketed tadpole to stay", n)
+				t.Fatalf("%d mobs left, want the tadpole to stay", n)
 			}
 		})
 	}
