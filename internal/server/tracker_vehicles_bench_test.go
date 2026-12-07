@@ -33,6 +33,35 @@ func BenchmarkTickBoatsTracked(b *testing.B) {
 	}
 }
 
+func BenchmarkTickBoatsDormant(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	dim := s.allDims()[0]
+	addBlockBenchPlayers(b, s, w, 1, -3, 3)
+	far := func(i int) (float64, float64) {
+		return float64(320 + (i*37)%320), float64(320 + (i*91)%320)
+	}
+	y := float64(world.GroundLevel)
+	for i := range 300 {
+		x, z := far(i)
+		s.spawnBoat(w, "minecraft:oak_boat", x, y, z, float32(i*7), customName{})
+	}
+	for i := range 2200 {
+		x, z := far(i)
+		if i >= 2000 {
+			x, z = float64(i%14)-7, float64(i/14%14)-7
+		}
+		s.spawnMobInDim(dim, entity.TypeCow, x, y, z, int64(i+1), nil)
+	}
+	for range 5 {
+		s.tickBoats()
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		s.tickBoats()
+	}
+}
+
 func BenchmarkTickMinecartsTracked(b *testing.B) {
 	s, w := newTrackerBenchServer(b)
 	for i := range trackerBenchBodies {

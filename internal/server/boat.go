@@ -267,7 +267,7 @@ func (s *Server) tickBoats() {
 
 	// Read mob state before taking the boat lock.
 	teams := s.pushTeams()
-	bodyIdx := s.boatBodies(clients, boatWorlds, teams)
+	bodyIdx := s.boatBodies(clients, boatWorlds, teams, gate)
 
 	fx := boatEffects{removals: make(map[*world.World][]int32)}
 	var padBuf []entity.LilyPadCell
@@ -942,7 +942,7 @@ func (wb *boatWorldBodies) index() {
 }
 
 // Gather mob and player push inputs before taking the boat lock.
-func (s *Server) boatBodies(clients []*client, worlds []*world.World, teams pushTeams) map[*world.World]*boatWorldBodies {
+func (s *Server) boatBodies(clients []*client, worlds []*world.World, teams pushTeams, gate entityGate) map[*world.World]*boatWorldBodies {
 	if s.boatScratch == nil {
 		s.boatScratch = make(map[*world.World]*boatWorldBodies)
 	}
@@ -959,7 +959,7 @@ func (s *Server) boatBodies(clients []*client, worlds []*world.World, teams push
 	s.boatsMu.Lock()
 	anyHull := false
 	for _, it := range s.boats {
-		if wb := out[it.w]; wb != nil && !it.boat.Dead {
+		if wb := out[it.w]; wb != nil && !it.boat.Dead && gate.ticksNear(it.w, it.boat.X, it.boat.Z) {
 			anyHull = true
 			b := it.boat
 			speed := math.Max(math.Abs(b.VX), math.Max(math.Abs(b.VY), math.Abs(b.VZ)))
