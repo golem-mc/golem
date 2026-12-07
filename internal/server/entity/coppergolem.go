@@ -219,9 +219,11 @@ func (m *Mob) CopperGolemThrowCarried(px, py, pz float64) (MobEvent, bool) {
 	return m.throwEvent(stack, px, py, pz, piglinThrowSpeed, piglinThrowSpeed, piglinThrowDrop), true
 }
 
-func (m *Mob) SaddleSlot() protocol.ItemStack {
+func (m *Mob) SaddleSlot() protocol.ItemStack { return *m.saddlePtr() }
+
+func (m *Mob) saddlePtr() *protocol.ItemStack {
 	if m.Type == TypeCopperGolem {
-		return m.Antenna
+		return &m.Antenna
 	}
-	return m.Horse.Saddle
+	return &m.Horse.Saddle
 }

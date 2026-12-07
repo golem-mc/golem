@@ -131,7 +131,7 @@ func (m *Mannequin) ArrowKnockback(vx, vz, punch float64, full bool, rng *rand.R
 }
 
 func (m *Mannequin) InvulnerableTo(damageType registry.DamageType, creative bool) bool {
-	if anyEnchanted(m.Worn, m.MainHand, m.OffHand) &&
+	if anyEnchanted(m.Worn, m.MainHand, m.OffHand, m.Body, m.Saddle) &&
 		rules.ImmuneToDamage(m.EnchEquipment(), &rules.EnchContext{DamageType: damageType, Direct: true, Victim: int32(registry.EntityTypeMannequin)}) {
 		return true
 	}
@@ -308,11 +308,11 @@ func (m *Mannequin) SyncEquipmentModifiers() {
 }
 
 func (m *Mannequin) EnchEquipment() []rules.EnchPiece {
-	return enchEquipment(m.Worn, m.MainHand, m.OffHand)
+	return appendBodySaddle(enchEquipment(m.Worn, m.MainHand, m.OffHand), m.Body, m.Saddle)
 }
 
 func (m *Mannequin) WearEnchPiece(i int, n int32, rng *rand.Rand) uint8 {
-	return wearEnchPiece(&m.Worn, &m.MainHand, &m.OffHand, i, n, rng)
+	return wearEnchPiece(&m.Worn, &m.MainHand, &m.OffHand, &m.Body, &m.Saddle, i, n, rng)
 }
 
 func (m *Mannequin) DispenserEquip(stack protocol.ItemStack) bool {

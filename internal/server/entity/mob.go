@@ -1252,7 +1252,7 @@ type Mob struct {
 	locCell                  [3]int32
 	locSeen                  bool
 	locRevision              uint64
-	locPieces                [6]protocol.ItemStack
+	locPieces                [8]protocol.ItemStack
 	locChecked, locEnchanted bool
 	locGen                   uint64
 	loc                      rules.LocatedState
@@ -2893,23 +2893,13 @@ func (m *Mob) afterResistance(amount float64, damageType registry.DamageType) fl
 	return amount
 }
 
-func (m *Mob) enchPieces() []rules.EnchPiece {
-	pieces := make([]rules.EnchPiece, 0, len(m.Worn)+2)
-	for i, name := range ArmorSlotNames {
-		pieces = append(pieces, rules.EnchPiece{Stack: m.Worn[i], Slot: name})
-	}
-	return append(pieces,
-		rules.EnchPiece{Stack: m.MainHand, Slot: "mainhand"},
-		rules.EnchPiece{Stack: m.OffHand, Slot: "offhand"})
-}
-
 func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) float64 {
 	amount = rules.Resist(m.effects.All(), damageType, amount)
 	if amount <= 0 || rules.ProtectionBypassed(damageType) {
 		return amount
 	}
 	ctx := &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID()}
-	if protection := rules.DamageProtection(m.enchPieces(), ctx, nil); protection > 0 {
+	if protection := rules.DamageProtection(m.EnchEquipment(), ctx, nil); protection > 0 {
 		amount = rules.DamageAfterEnchantmentProtection(amount, protection)
 	}
 	return amount
@@ -3217,8 +3207,8 @@ func (m *Mob) InvulnerableTo(damageType registry.DamageType, creative bool) bool
 	if m.Creaking.bound && !rules.InvulnerabilityBypassed(damageType) {
 		return true
 	}
-	if anyEnchanted(m.Worn, m.MainHand, m.OffHand) &&
-		rules.ImmuneToDamage(m.enchPieces(), &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID()}) {
+	if anyEnchanted(m.Worn, m.MainHand, m.OffHand, m.Body, m.SaddleSlot()) &&
+		rules.ImmuneToDamage(m.EnchEquipment(), &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID()}) {
 		return true
 	}
 	if m.Type == TypeWither && m.witherRefuses(damageType) {

@@ -113,11 +113,17 @@ func (m *Mob) inPowderSnow(w World) bool {
 }
 
 func (m *Mob) EnchEquipment() []rules.EnchPiece {
-	return enchEquipment(m.Worn, m.MainHand, m.OffHand)
+	return appendBodySaddle(enchEquipment(m.Worn, m.MainHand, m.OffHand), m.Body, m.SaddleSlot())
+}
+
+func appendBodySaddle(pieces []rules.EnchPiece, body, saddle protocol.ItemStack) []rules.EnchPiece {
+	return append(pieces,
+		rules.EnchPiece{Stack: body, Slot: "body"},
+		rules.EnchPiece{Stack: saddle, Slot: "saddle"})
 }
 
 func enchEquipment(worn [4]protocol.ItemStack, main, off protocol.ItemStack) []rules.EnchPiece {
-	pieces := make([]rules.EnchPiece, 0, len(worn)+2)
+	pieces := make([]rules.EnchPiece, 0, len(worn)+4)
 	for i, name := range ArmorSlotNames {
 		pieces = append(pieces, rules.EnchPiece{Stack: worn[i], Slot: name})
 	}
@@ -126,33 +132,43 @@ func enchEquipment(worn [4]protocol.ItemStack, main, off protocol.ItemStack) []r
 		rules.EnchPiece{Stack: off, Slot: "offhand"})
 }
 
-func anyEnchanted(worn [4]protocol.ItemStack, main, off protocol.ItemStack) bool {
+func anyEnchanted(worn [4]protocol.ItemStack, others ...protocol.ItemStack) bool {
 	for i := range worn {
 		if len(worn[i].Enchantments) != 0 {
 			return true
 		}
 	}
-	return len(main.Enchantments) != 0 || len(off.Enchantments) != 0
+	for i := range others {
+		if len(others[i].Enchantments) != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 var enchPieceBreak = [...]uint8{
 	protocol.EntityStatusBreakFeet, protocol.EntityStatusBreakLegs,
 	protocol.EntityStatusBreakChest, protocol.EntityStatusBreakHead,
 	protocol.EntityStatusBreakMainHand, protocol.EntityStatusBreakOffHand,
+	protocol.EntityStatusBreakBody, protocol.EntityStatusBreakSaddle,
 }
 
 func (m *Mob) WearEnchPiece(i int, n int32) uint8 {
 	m.EquipmentRevision++
-	return wearEnchPiece(&m.Worn, &m.MainHand, &m.OffHand, i, n, m.Rand)
+	return wearEnchPiece(&m.Worn, &m.MainHand, &m.OffHand, &m.Body, m.saddlePtr(), i, n, m.Rand)
 }
 
-func wearEnchPiece(worn *[4]protocol.ItemStack, main, off *protocol.ItemStack, i int, n int32, rng *rand.Rand) uint8 {
+func wearEnchPiece(worn *[4]protocol.ItemStack, main, off, body, saddle *protocol.ItemStack, i int, n int32, rng *rand.Rand) uint8 {
 	slot := main
 	switch {
 	case i < len(worn):
 		slot = &worn[i]
 	case i == len(worn)+1:
 		slot = off
+	case i == len(worn)+2:
+		slot = body
+	case i == len(worn)+3:
+		slot = saddle
 	}
 	updated, broke := rules.Wear(*slot, rules.ProcessDurabilityChange(*slot, n, rng))
 	*slot = updated
