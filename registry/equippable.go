@@ -5,7 +5,7 @@ import "strings"
 // AllowsEntity reports whether an entity type may wear the item.
 func (e EquippableItem) AllowsEntity(entityType string) bool {
 	if e.Entities == "" {
-		return true
+		return !e.HasAllowedEntities
 	}
 	if tag, isTag := strings.CutPrefix(e.Entities, "#"); isTag {
 		id, ok := EntityTypeID(entityType)
