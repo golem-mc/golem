@@ -4,18 +4,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Scaffolding: a piece's distance is the scaffolding below's, 0 over a sturdy
-// top face, otherwise one past the closest piece beside it, up to the ceiling.
-// A tick finding a piece at the ceiling sends it down, as a falling body if it
-// already stood there, with its loot if a neighbour change pushed it out.
-// bottom draws the plate under a piece not standing on scaffolding.
-// vanilla: ScaffoldingBlock
-
-// scaffoldingStabilityMax is STABILITY_MAX_DISTANCE.
 const scaffoldingStabilityMax = 7
 
-// scaffoldingTickDelay is TICK_DELAY, the game ticks out a placement and every
-// neighbour change book the recompute.
 const scaffoldingTickDelay = 1
 
 const scaffoldingTickEvent = 1<<5 | 1<<6 | 1<<7 | 5
@@ -24,15 +14,10 @@ func (p *Physics) scheduleScaffolding(x, y, z int32, due int64) {
 	p.scheduleBooked(p.scaffoldingBooked, x, y, z, due, scaffoldingTickEvent)
 }
 
-// scaffoldingDistanceOf reads a state's distance, the ceiling if missing.
 func scaffoldingDistanceOf(state uint16) int {
 	return stateIntOr(state, registry.PropDistance, scaffoldingStabilityMax)
 }
 
-// scaffoldingDistance is the distance the blocks around make: the piece below's
-// (which a closer side, plus one, may undercut), 0 over a sturdy top, else the
-// ceiling.
-// vanilla: ScaffoldingBlock.getDistance
 func scaffoldingDistance(w BlockReader, x, y, z int32) int {
 	below := w.BlockAt(x, y-1, z)
 	d := scaffoldingStabilityMax
@@ -56,9 +41,6 @@ func scaffoldingDistance(w BlockReader, x, y, z int32) int {
 	return d
 }
 
-// scaffoldingBottom reports a piece with nonzero distance that does not stand
-// on scaffolding.
-// vanilla: ScaffoldingBlock.isBottom
 func scaffoldingBottom(w *World, x, y, z int32, distance int) bool {
 	if distance == 0 {
 		return false
@@ -66,11 +48,6 @@ func scaffoldingBottom(w *World, x, y, z int32, distance int) bool {
 	return registry.BlockOf(w.BlockAt(x, y-1, z)) != registry.BlockScaffolding
 }
 
-// ScaffoldingRefusesPlacement is the gate a scaffolding placement runs instead
-// of canSurvive (ScaffoldingBlockItem.mustSurvive is false): a distance at the
-// ceiling is refused, and a cell already holding a piece is left to the
-// extension path, which does not test distance.
-// vanilla: ScaffoldingBlockItem.updatePlacementContext
 func (w *World) ScaffoldingRefusesPlacement(x, y, z int32) bool {
 	if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockScaffolding {
 		return false
@@ -78,10 +55,6 @@ func (w *World) ScaffoldingRefusesPlacement(x, y, z int32) bool {
 	return scaffoldingDistance(w, x, y, z) == scaffoldingStabilityMax
 }
 
-// ScaffoldingStateForPlacement is a placement's state: the distance and bottom
-// the blocks around make. Water is taken in the waterlogging pass that runs
-// after.
-// vanilla: ScaffoldingBlock.getStateForPlacement
 func (w *World) ScaffoldingStateForPlacement(placed uint16, x, y, z int32) uint16 {
 	if int(placed) >= registry.StateCount {
 		return placed
@@ -94,14 +67,9 @@ func (w *World) ScaffoldingStateForPlacement(placed uint16, x, y, z int32) uint1
 	return placed
 }
 
-// scaffoldingTick writes the distance and bottom the blocks around now make,
-// where they differ. A piece at the ceiling falls as a body if it already stood
-// there (a command, piston or landing put it there), or drops with its loot if
-// a neighbour change pushed it out.
-// vanilla: ScaffoldingBlock.tick
 func (p *Physics) scaffoldingTick(x, y, z int32, state uint16, changes *[]BlockChange, falls *[]FallingSpawn) {
 	if registry.BlockOf(state) != registry.BlockScaffolding {
-		return // not scaffolding any more; the queue entry is spent
+		return
 	}
 	stoodAt := scaffoldingDistanceOf(state)
 	distance := scaffoldingDistance(p.w, x, y, z)

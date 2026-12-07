@@ -5,16 +5,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// VaultAt is a carried vault and the state its block is in.
 type VaultAt struct {
 	X, Y, Z int32
-	// State is the block's vault_state.
-	State string
-	// Ominous is the block's ominous property.
+	State   string
 	Ominous bool
-	// Tag is the carried compound. It is never modified in place: a change
-	// replaces it (see ReplaceCarried).
-	Tag nbt.Compound
+	Tag     nbt.Compound // Read-only view of chunk storage. Write through ReplaceCarried or SetCarriedField.
 }
 
 func (w *World) AppendVaults(dst []VaultAt, chunks []ChunkPos) []VaultAt {

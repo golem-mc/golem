@@ -340,6 +340,7 @@ func validBed(w World, p Waypoint) bool {
 
 func (m *Mob) villagerBrainStep(t *tickView) {
 	defer func() { m.vb.assignProfessionWhenSpawned = false }()
+	m.senseWitnesses(t)
 	m.villagerDangerStep(t)
 	m.villagerRaidStep(t)
 	m.villagerKidsStep(t)
@@ -465,6 +466,7 @@ func (m *Mob) setProfession(p string) {
 			return
 		}
 		m.Offers = nil
+		m.resetWitnesses()
 	}
 	m.SetMetadataVillagerProfession(p)
 }
@@ -838,6 +840,9 @@ func (m *Mob) shouldRestock() bool {
 }
 
 func (m *Mob) villagerBrainFields(c mobCodec) {
+	if c.load {
+		m.resetWitnesses()
+	}
 	vb := &m.vb
 	m.brainFields(c, &vb.brainRest, func(b *memoryCodec) {
 		b.globalPos("minecraft:home", &vb.home)

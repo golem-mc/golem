@@ -8,11 +8,8 @@ import (
 	"sync/atomic"
 )
 
-// shapedTerrainColdCap bounds the deflated terrains kept per generator, about
-// 1.7 kB each.
 const shapedTerrainColdCap = 32768
 
-// coldTerrain is an evicted terrain, deflated.
 type coldTerrain struct {
 	pos    ChunkPos
 	data   []byte
@@ -22,9 +19,6 @@ type coldTerrain struct {
 
 var errColdTerrain = errors.New("bad cold terrain")
 
-// appendTerrain appends t's saved form to b: per section its fill and, when it
-// has storage, bits, used, palette and words; then the fluid updates and the
-// two height arrays. The writer-only slots table is rebuilt on decode.
 func appendTerrain(b []byte, t *shapedTerrain) []byte {
 	for i, w := range t.blocks {
 		b = binary.LittleEndian.AppendUint16(b, t.fill[i])
@@ -49,17 +43,14 @@ func appendTerrain(b []byte, t *shapedTerrain) []byte {
 	}
 	for h := range t.wg {
 		for i := range t.wg[h] {
-			// Regions still holding t store these concurrently.
 			b = binary.LittleEndian.AppendUint32(b, uint32(atomic.LoadInt32(&t.wg[h][i])))
 		}
 	}
 	return b
 }
 
-// decodeTerrain undoes appendTerrain.
 func decodeTerrain(b []byte) (*shapedTerrain, error) {
 	t := &shapedTerrain{}
-	// take returns the next n bytes, or nil once b runs out.
 	take := func(n int) []byte {
 		if len(b) < n {
 			b = nil
@@ -136,8 +127,6 @@ func decodeTerrain(b []byte) (*shapedTerrain, error) {
 	return t, nil
 }
 
-// spill deflates the victims evict moved to compressing, then files each in
-// the cold tier unless a lookup took it back or markFinal finished it.
 func (c *shapedTerrainCache) spill(victims []*terrainEntry) {
 	if len(victims) == 0 {
 		return
@@ -173,8 +162,6 @@ func (c *shapedTerrainCache) removeCold(e *coldTerrain) {
 	c.coldBytes -= len(e.data)
 }
 
-// inflateTerrain decodes a cold entry's terrain; nil means it is unreadable
-// and the caller shapes the chunk again.
 func inflateTerrain(cold *coldTerrain) *shapedTerrain {
 	buf := decorProtoBufs.Get().(*decorProtoBuf)
 	defer decorProtoBufs.Put(buf)

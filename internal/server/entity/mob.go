@@ -1717,6 +1717,7 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 		m.ai.wire(passiveGoals(m)...)
 	} else if t == TypeVillager {
 		m.CanPickUpLoot = true
+		m.resetWitnesses()
 		m.ai.wire(villagerGoals(m)...)
 	} else if t == TypeWanderingTrader {
 		m.ai.wire(traderGoals(m)...)
@@ -1933,6 +1934,8 @@ func (m *Mob) SetAge(w World, age int) {
 
 func (m *Mob) ageBoundaryReached() {
 	switch m.Type {
+	case TypeVillager:
+		m.resetWitnesses()
 	case TypeHoglin:
 		base := hoglinAttack
 		if m.IsBaby() {
@@ -2905,12 +2908,14 @@ func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) fl
 	return amount
 }
 
-func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, cause HurtSource) {
+func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, cause HurtSource) HurtResult {
 	m.noteWardenHurt(cause.ID, false)
-	if hurt := m.plainHurtBy(amount, damageType, cause, nil); hurt.BodyHurt {
+	hurt := m.plainHurtBy(amount, damageType, cause, nil)
+	if hurt.BodyHurt {
 		m.noteLastDamage(damageType)
 	}
 	m.PushByBlast(kx, ky, kz)
+	return hurt
 }
 
 func (m *Mob) PushByBlast(kx, ky, kz float64) {
@@ -3085,18 +3090,14 @@ func (m *Mob) HurtVia(amount float64, damageType registry.DamageType, cause Hurt
 		m.HurtByPlayer = false
 	}
 	m.HurtByMelee = false
-	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
+	remembered := m.rememberHurtAttacker(damageType, cause)
 	m.noteReinforcement(cause.ID)
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = cause.ID
-	hurt = m.hurtBodyResult(soft)
 	if !soft && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
 		m.hitKnockback(source, knX, knZ, amount)
 	}
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
-	return hurt
+	return m.finishHurt(damageType, soft, cause.UUID, remembered && cause.Player)
 }
 
 func (m *Mob) cell() Waypoint {
@@ -3318,18 +3319,15 @@ func (m *Mob) TakeAttack(amount float64, damageType registry.DamageType, source 
 	m.PlayerCreditID = source.EntityID
 	m.credit.note(source.EntityID, source.UUID)
 	m.resetAmbientSoundTime()
-	m.rememberHurtAttacker(damageType, source.EntityID, source.UUID)
+	remembered := m.rememberHurtAttacker(damageType, HurtSource{ID: source.EntityID, UUID: source.UUID, Living: true, Player: true})
 	m.noteReinforcement(source.EntityID)
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = source.EntityID
-	hurt = m.hurtBodyResult(softened)
 	if !softened && defaultKnockback {
 		m.hitKnockback(&from, source.X-m.X, source.Z-m.Z, amount)
 	}
-	if m.Health == 0 {
-		m.dies(damageType, softened)
-	}
+	hurt = m.finishHurt(damageType, softened, source.UUID, remembered)
 	if extraKnockback > 0 {
 		m.knockbackFacing(source.Yaw, extraKnockback)
 	}
@@ -3367,7 +3365,7 @@ func (m *Mob) KillAndReport(w World) []MobEvent {
 		return nil
 	}
 	events := m.queuedStep(m.reinforcementStep(w, nil))
-	events = m.reportDeath(events, w, nil, nil, false)
+	events = m.reportDeath(events, false)
 	return append(events, m.endSeats()...)
 }
 
@@ -3426,15 +3424,11 @@ func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause 
 	m.HurtByMelee = false
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
-	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
-	hurt = m.hurtBodyResult(soft)
+	remembered := m.rememberHurtAttacker(damageType, cause)
 	if !soft && push != nil {
 		m.knockback(knockbackStrength, push[0]-m.X, push[1]-m.Z)
 	}
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
-	return hurt
+	return m.finishHurt(damageType, soft, cause.UUID, remembered && cause.Player)
 }
 
 func (m *Mob) noteLastDamage(damageType registry.DamageType) {
@@ -3494,23 +3488,19 @@ func (m *Mob) HurtByMobWith(amount float64, damageType registry.DamageType, sour
 			m.playerMemoryTicks, m.PlayerCreditID = playerMemoryTicks, ownerID
 		}
 	}
-	if m.rememberHurtAttacker(damageType, source.ID, source.UUID) {
+	if m.rememberHurtAttacker(damageType, HurtSource{ID: source.ID, UUID: source.UUID, Living: true}) {
 		m.noteReinforcement(source.ID)
 	}
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = source.ID
-	hurt = m.hurtBodyResult(soft)
 	if !soft {
 		if push == nil {
 			fromX, fromZ = source.X, source.Z
 		}
 		m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
 	}
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
-	return hurt
+	return m.finishHurt(damageType, soft, source.UUID, false)
 }
 
 func (m *Mob) HurtByShot(amount, flightVX, flightVZ, punch float64, shooter HurtSource, damageType registry.DamageType, from *HitSource) (hurt HurtResult) {
@@ -3553,17 +3543,14 @@ func (m *Mob) HurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 		m.HurtByPlayer = false
 	}
 	m.HurtByMelee = false
-	m.rememberHurtAttacker(damageType, shooter.livingID(), shooter.UUID)
+	remembered := m.rememberHurtAttacker(damageType, shooter)
 	m.noteReinforcement(shooter.ID)
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = shooter.ID
-	hurt = m.hurtBodyResult(soft)
 	if !soft {
 		m.hitKnockback(from, -flightVX, -flightVZ, amount)
 	}
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
+	hurt = m.finishHurt(damageType, soft, shooter.UUID, remembered && shooter.Player)
 	if hurt.Accepted {
 		m.arrowPunch(flightVX, flightVZ, punch)
 	}
@@ -3860,7 +3847,7 @@ func (m *Mob) tick(w World, players []Player, others []*Mob) []MobEvent {
 
 func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player, others []*Mob) []MobEvent {
 	if m.Dead {
-		return m.deathStep(out, w, players, others)
+		return m.deathStep(out, w)
 	}
 	m.learnHurtRefs(players, others)
 	if m.Discarded {
@@ -3871,7 +3858,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		return out
 	}
 	if m.Health <= 0 && m.Type != TypeEnderDragon {
-		return m.deathStep(out, w, players, others)
+		return m.deathStep(out, w)
 	}
 	if !m.Ticked {
 		m.Ticked = true
@@ -4128,10 +4115,12 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	}
 
 	m.idleStep(w)
-	if m.Type == TypeHappyGhast {
+	switch m.Type {
+	case TypeAllay:
+		m.allayStep(w)
+	case TypeHappyGhast:
 		m.happyGhastStep(w, players)
-	}
-	if m.Type == TypeStrider {
+	case TypeStrider:
 		m.floatStrider(w)
 	}
 	if (m.Type == TypeStrider || m.Type == TypePig) && m.Horse.Controlled() {
@@ -4156,10 +4145,10 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	if m.Type == TypeVex {
 		m.SetMetadataNoGravity(true)
 	}
-	return m.reportDeath(events, w, players, others, !diedInBaseTick)
+	return m.reportDeath(events, !diedInBaseTick)
 }
 
-func (m *Mob) deathStep(events []MobEvent, w World, players []Player, others []*Mob) []MobEvent {
+func (m *Mob) deathStep(events []MobEvent, w World) []MobEvent {
 	m.TickTimers()
 	if !m.Dead {
 		m.Dead, m.deathTold = true, true
@@ -4169,17 +4158,14 @@ func (m *Mob) deathStep(events []MobEvent, w World, players []Player, others []*
 		return events
 	}
 	events = m.queuedStep(m.reinforcementStep(w, events))
-	return m.reportDeath(events, w, players, others, false)
+	return m.reportDeath(events, false)
 }
 
-func (m *Mob) reportDeath(events []MobEvent, w World, players []Player, others []*Mob, afterTick bool) []MobEvent {
+func (m *Mob) reportDeath(events []MobEvent, afterTick bool) []MobEvent {
 	if !m.Dead || m.deathTold {
 		return events
 	}
 	m.deathTold = true
-	if m.Type == TypeVillager {
-		m.tellWitnesses(w, players, others)
-	}
 	events = m.deathLeashDrop(append(events, MobEvent{Mob: m, Kind: MobDied, AfterTickDeath: afterTick}))
 	return m.golemCrackStep(events)
 }
@@ -4306,15 +4292,15 @@ func (m *Mob) noAIStep(t *tickView) {
 	case TypeRavager:
 		m.ravagerStep(t)
 	case TypeVillager:
-		m.villagerGossipStep(t)
+		m.villagerGossipStep()
 	case TypeGlowSquid:
 		m.glowSquidStep()
 	case TypeVex:
 		m.vexLifeStep(t)
 	case TypeBee:
 		m.beeAIStep(t)
-	case TypeAllay:
-		m.allayCooldownStep()
+	case TypeParrot:
+		m.parrotStep(t)
 	}
 }
 
@@ -4338,10 +4324,8 @@ func (m *Mob) animalAIStep(t *tickView) {
 		m.armadilloStep(t)
 	case TypeSniffer:
 		m.snifferStep(t)
-	case TypeParrot:
-		m.parrotStep(t)
 	case TypeAllay:
-		m.allayStep(t)
+		m.allayMemoryStep()
 	}
 }
 

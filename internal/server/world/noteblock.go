@@ -8,11 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// noteBlockNeighborChanged moves POWERED on the signal's edges and plays the
-// note on a rise. Its own arrival is no neighbour change, so the placed visit
-// reads nothing. A flag-3 write: neighbour update, then the shape pass an
-// observer reads.
-// vanilla: NoteBlock.neighborChanged
 func (p *Physics) noteBlockNeighborChanged(x, y, z int32, state uint16, changes *[]BlockChange, placed bool) {
 	if placed {
 		return
@@ -28,18 +23,12 @@ func (p *Physics) noteBlockNeighborChanged(x, y, z int32, state uint16, changes 
 	p.setShaped(x, y, z, want, changes)
 }
 
-// noteBlockUsed steps the note up, wrapping 24 to 0, and plays it, with the
-// same flag-3 write.
-// vanilla: NoteBlock.useWithoutItem
 func (p *Physics) noteBlockUsed(x, y, z int32, state uint16, changes *[]BlockChange) {
 	want, _ := registry.WithInt(state, registry.PropNote, (stateIntOr(state, registry.PropNote, 0)+1)%25)
 	p.setShaped(x, y, z, want, changes)
 	p.playNote(x, y, z, want, true)
 }
 
-// AttackBlock answers a survival left-click: a note block plays and redstone
-// ore lights.
-// vanilla: BlockBehaviour.attack, NoteBlock.attack, RedStoneOreBlock.attack
 func (p *Physics) AttackBlock(x, y, z int32) ([]BlockChange, []Effect) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -56,9 +45,6 @@ func (p *Physics) AttackBlock(x, y, z int32) ([]BlockChange, []Effect) {
 	return changes, effects
 }
 
-// noteBlockShapeUpdate re-reads the instrument when the block above or below
-// changed, with the shape update's flag-2 write.
-// vanilla: NoteBlock.updateShape, NoteBlock.setInstrument
 func (p *Physics) noteBlockShapeUpdate(x, y, z int32, d [3]int32, state uint16, changes *[]BlockChange) {
 	if d[1] == 0 {
 		return
@@ -74,7 +60,6 @@ func (p *Physics) noteBlockShapeUpdate(x, y, z int32, d [3]int32, state uint16, 
 	}
 }
 
-// vanilla: NoteBlock.playNote, NoteBlock.triggerEvent
 func (p *Physics) playNote(x, y, z int32, state uint16, byUser bool) {
 	instrument := registry.StateValue(state, registry.PropInstrument)
 	if !registry.NoteBlockHeadInstrument(instrument) {
@@ -97,7 +82,6 @@ func (p *Physics) playNote(x, y, z int32, state uint16, byUser bool) {
 		tag, _ := p.w.BlockEntityTag(x, y+1, z)
 		s, ok := nbt.Get[nbt.String](tag, "note_block_sound")
 		if !ok {
-			// A silent head still posts the vibration.
 			p.effects = append(p.effects, event)
 			return
 		}
@@ -105,7 +89,6 @@ func (p *Physics) playNote(x, y, z int32, state uint16, byUser bool) {
 	}
 	pitch := float32(1)
 	if registry.NoteBlockTunable(instrument) {
-		// vanilla: NoteBlock.getPitchFromNote
 		pitch = float32(math.Pow(2, float64(note-12)/12))
 	}
 	p.effects = append(p.effects, event, Effect{
@@ -115,7 +98,7 @@ func (p *Physics) playNote(x, y, z int32, state uint16, byUser bool) {
 		X:                x,
 		Y:                y,
 		Z:                z,
-		Volume:           3, // vanilla: NoteBlock.NOTE_VOLUME
+		Volume:           3,
 		Pitch:            pitch,
 		HasBlockAction:   true,
 		BlockActionBlock: protocol.BlockNoteBlock,

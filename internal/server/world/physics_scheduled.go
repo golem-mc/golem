@@ -11,8 +11,6 @@ func (p *Physics) runScheduledTicks(changes *[]BlockChange, falls *[]FallingSpaw
 		}
 		switch next.kind() {
 		case fluidTickKind:
-			// A stale visit spends the budget too.
-			// vanilla: ServerLevel.tickFluid, LevelTicks.collectTicks
 			if fs := fluidHolding(state); fs.kind != fluidNone && fluidTypeOf(fs) == next.fluid {
 				p.fluidTick(x, y, z, state, fs, changes)
 			}
@@ -24,9 +22,6 @@ func (p *Physics) runScheduledTicks(changes *[]BlockChange, falls *[]FallingSpaw
 	}
 }
 
-// dueVisits collects each scheduled pass before dispatching it. A block can
-// book another visit while its collected tick is still waiting to run.
-// vanilla: ServerLevel.tick, LevelTicks.collectTicks, LevelTicks.runCollectedTicks
 func (p *Physics) dueVisits(yield func(scheduledTick) bool) {
 	for kind, budget := range [...]int{blockTickKind: maxBlockTicksPerTick, fluidTickKind: maxFluidTicksPerTick} {
 		p.collectDueTicks(tickKind(kind), budget)
@@ -45,8 +40,6 @@ func (p *Physics) dueVisits(yield func(scheduledTick) bool) {
 		p.collected, p.nextCollected = p.collected[:0], 0
 	}
 
-	// Piston block events can enqueue more events for this drain.
-	// Their moving block entities finish after the events.
 	for kind := pistonEventKind; kind < tickKinds; kind++ {
 		for p.hasDueTick(kind) {
 			next := p.popTick(kind)
@@ -61,8 +54,6 @@ func (p *Physics) dueVisits(yield func(scheduledTick) bool) {
 	}
 }
 
-// collectDueTicks releases each selected booking before any visit runs.
-// vanilla: LevelTicks.collectTicks, LevelChunkTicks.poll
 func (p *Physics) collectDueTicks(kind tickKind, limit int) {
 	var cur ChunkPos
 	var hasCur bool
@@ -95,7 +86,6 @@ func (p *Physics) tickRunnable(t scheduledTick) bool {
 
 func (p *Physics) runBlockTick(next scheduledTick, state uint16, changes *[]BlockChange, falls *[]FallingSpawn, primes *[]TNTPrime) {
 	x, y, z := next.pos.x, next.pos.y, next.pos.z
-	// vanilla: ServerLevel.tickBlock
 	if registry.BlockOf(state) != next.block {
 		return
 	}
@@ -111,7 +101,6 @@ func (p *Physics) runBlockTick(next scheduledTick, state uint16, changes *[]Bloc
 	case leafTickEvent:
 		p.leafTick(x, y, z, state, changes)
 	case dirtPathTickEvent:
-		// vanilla: PathBlock.tick
 		p.turnSoilToDirt(x, y, z, changes, &p.effects)
 	case farmlandTickEvent:
 		p.farmlandSurvivalScheduled(x, y, z, changes)
@@ -152,8 +141,6 @@ func (p *Physics) runBlockTick(next scheduledTick, state uint16, changes *[]Bloc
 	}
 }
 
-// willBlockTick reports whether a collected block tick is still to run.
-// vanilla: LevelTicks.willTickThisTick
 func (p *Physics) willBlockTick(pos blockKey, block registry.Block) bool {
 	remaining := p.collected[p.nextCollected:]
 	if len(remaining) == 0 || remaining[0].fluid != 0 {

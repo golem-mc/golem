@@ -28,6 +28,7 @@ type HurtProbe struct {
 }
 
 type HurtResult struct {
+	Status   uint8
 	BodyHurt bool
 	Accepted bool
 	Softened bool
@@ -38,13 +39,6 @@ type HurtSource struct {
 	UUID             uuid.UUID
 	Living           bool
 	Player, Creative bool
-}
-
-func (s HurtSource) livingID() int32 {
-	if !s.Living {
-		return 0
-	}
-	return s.ID
 }
 
 type hurtContext struct {

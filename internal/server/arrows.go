@@ -312,7 +312,7 @@ type arrowMobHit struct {
 	kb           *mobKnockback
 	health       []byte
 
-	softened bool
+	hurt entity.HurtResult
 
 	shaftSound *pendingSound
 
@@ -364,6 +364,9 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		m.PrimeSulfurByFireArrow()
 	}
 	oldVX, oldVY, oldVZ, oldImpulse := m.VX, m.VY, m.VZ, m.Impulse
+	if shooter.UUID == uuid.Nil {
+		shooter.UUID = it.uuid
+	}
 	if it.arrow.Trident {
 		hurt = m.HurtByShot(ev.Damage, ev.VX, ev.VZ, punch, shooter, rules.DamageTypeTrident, from)
 	} else {
@@ -418,7 +421,7 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		yaw: mobHurtYaw(entity.Player{X: ev.X, Y: ev.Y, Z: ev.Z}, m),
 		vx:  m.VX, vy: m.VY, vz: m.VZ,
 		kb:         s.holdMobKnockback(ent, it.uuid, oldVX, oldVY, oldVZ, oldImpulse),
-		softened:   hurt.Softened,
+		hurt:       hurt,
 		shaftSound: shaftSound,
 		shooter:    it.arrow.OwnerID,
 		direct:     arrowTypeName(it),

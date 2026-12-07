@@ -26,6 +26,9 @@ func (g *OverworldGenerator) biomeCellsAt(cx, cz int32) *biomeGrid {
 }
 
 func (g *OverworldGenerator) biomeCellsOf(cx, cz int32) *biomeCells {
+	if g.fixedCells != nil {
+		return g.fixedCells
+	}
 	key := [2]int32{cx, cz}
 	g.surfaceMu.Lock()
 	cells, ok := g.cellCache[key]

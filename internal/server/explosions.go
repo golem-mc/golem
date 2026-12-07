@@ -261,6 +261,7 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 		dealt, took float64
 	}
 	var hurts []landed
+	var statuses sendList
 	s.mobsMu.Lock()
 	herd := s.herdOf(w)
 	if b.causeID != 0 {
@@ -301,7 +302,8 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 			damage = entity.ReflectedFireballDamage
 		}
 		healthBefore := m.Health
-		s.hurtByBlast(b, m, damage, hit.KX, hit.KY, hit.KZ, in.mobCause)
+		hurt := s.hurtByBlast(b, m, damage, hit.KX, hit.KY, hit.KZ, in.mobCause)
+		herd.record(m).collectHurtStatus(&statuses, hurt.Status)
 		if took := healthBefore - m.Health; took > 0 && b.causeID != 0 {
 			hurts = append(hurts, landed{herd.book[m], m.Type, damage, took})
 		}
@@ -315,7 +317,10 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 			}
 		}
 	}
-	s.unlockMobDamage()
+	protection := s.takeMobProtection()
+	s.mobsMu.Unlock()
+	statuses.send()
+	protection.tell()
 	for _, kb := range pushes {
 		s.applyMobKnockback(kb)
 	}
@@ -862,10 +867,19 @@ func (s *Server) blastBlocks(b blast, destroyed rules.BlastBlocks) {
 	for _, d := range drops.Drops() {
 		s.spawnBlockDrop(w, d.Pos[0], d.Pos[1], d.Pos[2], d.Stack)
 	}
-	// Sort fire positions for the same deterministic order as crater cells.
-	if b.interaction == rules.ExplosionTrigger && (!b.breezeBurst || w.BoolRule(world.RuleMobGriefing)) {
+	if b.interaction == rules.ExplosionTrigger {
+		canTrigger := !b.breezeBurst || w.BoolRule(world.RuleMobGriefing)
 		for _, pos := range destroyed {
-			changes, effects, primes := s.physicsFor(w).ExplosionTrigger(pos[0], pos[1], pos[2])
+			x, y, z := pos[0], pos[1], pos[2]
+			state := w.BlockAt(x, y, z)
+			if isHiveState(state) {
+				s.angerBeesAround(w, x, y, z)
+				continue
+			}
+			if !canTrigger || state == airBlockState {
+				continue
+			}
+			changes, effects, primes := s.physicsFor(w).ExplosionTrigger(x, y, z)
 			for _, e := range effects {
 				s.tellEffect(w, e)
 			}
@@ -1000,10 +1014,10 @@ func (s *Server) sendBlast(b blast, fx blastEffects) {
 }
 
 // mobsMu guards pendingExploder.
-func (s *Server) hurtByBlast(b blast, m *entity.Mob, damage, kx, ky, kz float64, cause entity.HurtSource) {
+func (s *Server) hurtByBlast(b blast, m *entity.Mob, damage, kx, ky, kz float64, cause entity.HurtSource) entity.HurtResult {
 	s.pendingExploder = blastCause(b).exploder
 	defer func() { s.pendingExploder = nil }()
-	m.HurtByCausedBlast(damage, kx, ky, kz, b.damageType, cause)
+	return m.HurtByCausedBlast(damage, kx, ky, kz, b.damageType, cause)
 }
 
 func blastCause(b blast) *damageCause {

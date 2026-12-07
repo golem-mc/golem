@@ -118,7 +118,7 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 	}
 	c.awardDamageStat(registry.CustomStatDamageBlockedByShield, blocked)
 	c.stopSleeping(true, true)
-	if damageType.InTag(registry.DamageTypeTagIDDamagesHelmet) && c.hurtHelmet(amount) {
+	if damageType.InTag(registry.DamageTypeTagIDDamagesHelmet) && c.hurtHelmet(amount, damageType) {
 		amount *= 0.75
 	}
 	full := amount
@@ -1837,10 +1837,12 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 		Yaw:      float64(from.Yaw),
 		Pitch:    float64(from.Pitch),
 		EntityID: c.player.EntityID,
+		UUID:     c.player.UUID,
 		Huntable: true,
 		Creative: c.player.GameMode() == protocol.GameModeCreative,
 	}
 	attacker = c.sized(attacker)
+	var statuses sendList
 	var bodies []*mobHurt
 	var kbs []*mobKnockback
 	var inks []mobInk
@@ -1879,7 +1881,7 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 		oldVX, oldVY, oldVZ, oldImpulse := m.VX, m.VY, m.VZ, m.Impulse
 		healthBefore := m.Health
 		swept := rules.EnchantedDamage(held, &mobCtx, sweep) * strength
-		hurt, ink, laid, _ := landMobHurt(ent, swept,
+		hurt, ink, laid, _ := landMobHurt(&statuses, ent, swept,
 			attacker, rules.SweepShove, held, mobCtx, nil)
 		kb := c.srv.holdMobKnockback(ent, c.player.UUID, oldVX, oldVY, oldVZ, oldImpulse)
 		if laid {
@@ -1902,6 +1904,7 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 	}
 	protection := c.srv.takeMobProtection()
 	c.srv.mobsMu.Unlock()
+	statuses.send()
 	for _, v := range struck {
 		c.hurtEntityAdvancements(v)
 	}
@@ -1960,7 +1963,7 @@ type mobHurt struct {
 	damageType registry.DamageType
 }
 
-func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra float64,
+func landMobHurt(statuses *sendList, ent *mobEntity, damage float64, attacker entity.Player, extra float64,
 	held protocol.ItemStack, ctx rules.EnchContext, stab *stabBlow, part ...int) (*mobHurt, *inkCloud, bool, bool) {
 	m := ent.mob
 	var hurt entity.HurtResult
@@ -1987,6 +1990,7 @@ func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra f
 	if !hurt.Accepted {
 		return nil, nil, false, false
 	}
+	ent.collectHurtStatus(statuses, hurt.Status)
 	ink := takeInk(m)
 	if hurt.Softened {
 		return nil, ink, true, true
@@ -2008,6 +2012,16 @@ func landMobHurt(ent *mobEntity, damage float64, attacker entity.Player, extra f
 		damageType: ctx.DamageType,
 		ink:        ink,
 	}, nil, true, false
+}
+
+func (ent *mobEntity) collectHurtStatus(sends *sendList, status uint8) {
+	if status == 0 {
+		return
+	}
+	p := outbound{id: protocol.IDPlayEntityEvent, data: entityEventPayload(ent.mob.ID, status)}
+	for c := range ent.tracked.clients() {
+		sends.addIn(c, ent.w, p)
+	}
 }
 
 func (s *Server) broadcastMobHurt(w *world.World, h *mobHurt) {

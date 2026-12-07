@@ -79,6 +79,15 @@ func TestAnAllayArrivingAtAPlayingJukeboxDances(t *testing.T) {
 	if m := servertest.MetaOf(c.AwaitMetadataFor(id), protocol.MetadataIndexAllayDancing); m == nil || !m.FlagVal {
 		t.Fatalf("dancing metadata = %v, want true", m)
 	}
+
+	srv.RunLine("data merge entity @e[type=allay,limit=1] {NoAI:1b,Pos:[14.5d,65d,0.5d]}")
+	if m, ok := c.MetaEntryWithinTicks(srv, 37, id, protocol.MetadataIndexAllayDancing); ok {
+		t.Fatalf("dancing metadata changed to %v while AI was disabled", m.FlagVal)
+	}
+	srv.RunLine("data merge entity @e[type=allay,limit=1] {NoAI:0b,Pos:[2.5d,65d,0.5d]}")
+	if m, ok := c.MetaEntryWithinTicks(srv, 4, id, protocol.MetadataIndexAllayDancing); !ok || m.FlagVal {
+		t.Fatal("the allay kept dancing after losing its jukebox while AI was disabled")
+	}
 }
 
 const (

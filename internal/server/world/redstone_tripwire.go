@@ -5,22 +5,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The tripwire. A hook scans its facing up to WIRE_DIST_MAX-1 cells, holes
-// included, for string and a partner hook; both hooks take attached and powered
-// from the scan, and the string takes attached when the pair's flips. A body
-// crossing the string's band powers it, which the hooks copy: weak out of every
-// face, strong into their support.
-// vanilla: TripWireHookBlock, TripWireBlock
-
-// tripwireSearchMax is the exclusive bound of both scans; both re-check ten
-// ticks out.
-// vanilla: TripWireHookBlock.WIRE_DIST_MAX, RECHECK_PERIOD
 const (
 	tripwireSearchMax = 42
 	tripwireRecheck   = 10
 )
 
-// tripHookState is the state of a hook with that facing and flags.
 func tripHookState(facing string, attached, power bool) uint16 {
 	id, _ := registry.WithProps(registry.BlockTripwireHook.DefaultState(),
 		registry.PropValue{P: registry.PropFacing, V: facing},
@@ -29,9 +18,6 @@ func tripHookState(facing string, attached, power bool) uint16 {
 	return id
 }
 
-// TripwireHookPlaced scans a player-placed hook's line at once; /setblock never
-// runs it.
-// vanilla: TripWireHookBlock.setPlacedBy
 func (p *Physics) TripwireHookPlaced(x, y, z int32) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -46,13 +32,6 @@ func (p *Physics) TripwireHookPlaced(x, y, z int32) ([]BlockChange, []Effect, []
 	return changes, effects, primes
 }
 
-// tripHookCalculate re-reads the hook's line and sets its attached and powered,
-// the partner's, and the string's attached. The hooks' write takes attached
-// from before the receiver check narrows it and powered after, the evaluation
-// order of vanilla's trySetValue arguments, so a hook no partner reaches still
-// parks ATTACHED on itself. wireSource is the string cell that triggered the
-// visit, whose vanished state wireSourceState stands in for.
-// vanilla: TripWireHookBlock.calculateState
 func (p *Physics) tripHookCalculate(x, y, z int32, d int, wasAttached, wasPower, isBeingDestroyed, canUpdate bool, wireSource int, wireSourceState uint16, changes *[]BlockChange, effects *[]Effect) {
 	attached := !isBeingDestroyed
 	power := false
@@ -65,8 +44,6 @@ func (p *Physics) tripHookCalculate(x, y, z int32, d int, wasAttached, wasPower,
 		}
 		wBlock := registry.BlockOf(wState)
 		if isTripHook[wBlock] {
-			// The partner must face back; the scan stops at the first hook
-			// either way.
 			if facingOfState(wState) != blocklogic.Opposite(d) {
 				break
 			}
@@ -93,9 +70,6 @@ func (p *Physics) tripHookCalculate(x, y, z int32, d int, wasAttached, wasPower,
 		p.setShaped(rx, y, rz, tripHookState(blocklogic.FaceName(blocklogic.Opposite(d)), newAttached, power), changes)
 		p.tripHookNotifyNeighbors(rx, y, rz, blocklogic.Opposite(d), changes)
 		if !isTripHook[registry.BlockOf(p.w.BlockAt(x, y, z))] {
-			// The hook's own cell no longer holds one, always so on the removal
-			// path; the early return leaves the string's flags and the sounds
-			// to a later visit.
 			p.tripHookOnRemoved(x, y, z, d, newAttached, power, changes, effects)
 			return
 		}
@@ -126,19 +100,12 @@ func (p *Physics) tripHookCalculate(x, y, z int32, d int, wasAttached, wasPower,
 	}
 }
 
-// tripHookNotifyNeighbors wakes the six neighbours of the cell and of the block
-// behind it per facing, the block the hook's strong power reaches; the receiver
-// write and the re-check both name their hook this way.
-// vanilla: TripWireHookBlock.notifyNeighbors
 func (p *Physics) tripHookNotifyNeighbors(x, y, z int32, facing int, changes *[]BlockChange) {
 	p.wireWakeNeighbors(x, y, z, changes)
 	dx, dy, dz := dirDelta[blocklogic.Opposite(facing)][0], dirDelta[blocklogic.Opposite(facing)][1], dirDelta[blocklogic.Opposite(facing)][2]
 	p.wireWakeNeighbors(x+dx, y+dy, z+dz, changes)
 }
 
-// tripEmitState plays the click of the hook's power and attach transitions, at
-// volume 0.4.
-// vanilla: TripWireHookBlock.emitState
 func (p *Physics) tripEmitState(x, y, z int32, attached, power, wasAttached, wasPower bool, effects *[]Effect) {
 	var sound registry.Sound
 	var event registry.GameEvent
@@ -159,10 +126,6 @@ func (p *Physics) tripEmitState(x, y, z int32, attached, power, wasAttached, was
 	*effects = append(*effects, Effect{SoundID: sound, X: x, Y: y, Z: z, Volume: 0.4, Pitch: pitch, GameEvent: event})
 }
 
-// tripHookOnRemoved is shared by the hook's removal wake and calculateState's
-// replaced-hook guard: an attached or powered hook scans back as destroyed,
-// detaching the line, and a powered one wakes its support.
-// vanilla: TripWireHookBlock.affectNeighborsAfterRemoval, onRemoved
 func (p *Physics) tripHookOnRemoved(x, y, z int32, f int, attached, power bool, changes *[]BlockChange, effects *[]Effect) {
 	if attached || power {
 		p.tripHookCalculate(x, y, z, f, attached, power, true, false, -1, 0, changes, effects)
@@ -172,27 +135,16 @@ func (p *Physics) tripHookOnRemoved(x, y, z int32, f int, attached, power bool, 
 	}
 }
 
-// tripHookAttached reads a hook's "attached" property.
 func tripHookAttached(state uint16) bool { return registry.StateBool(state, registry.PropAttached) }
 
-// tripHookTick runs the re-check a string's change booked, with canUpdate so
-// the re-read power reaches the block behind the hook.
-// vanilla: TripWireHookBlock.tick
 func (p *Physics) tripHookTick(x, y, z int32, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	p.tripHookCalculate(x, y, z, facingOfState(state), tripHookAttached(state), registry.StatePowered(state), false, true, -1, 0, changes, effects)
 }
 
-// tripwireOnPlace gives the hook behind the new wire's run a visit.
-// vanilla: TripWireBlock.onPlace
 func (p *Physics) tripwireOnPlace(x, y, z int32, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	p.tripwireUpdateSource(x, y, z, state, changes, effects)
 }
 
-// tripwireUpdateSource follows the strings south and west of the wire along a
-// consecutive run to a hook facing back, whose calculateState re-reads the line
-// with this wire as trigger; the far hook takes its state from the receiver
-// write.
-// vanilla: TripWireBlock.updateSource
 func (p *Physics) tripwireUpdateSource(x, y, z int32, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	for _, d := range []int{dirSouth, dirWest} {
 		for i := 1; i < tripwireSearchMax; i++ {
@@ -213,10 +165,6 @@ func (p *Physics) tripwireUpdateSource(x, y, z int32, state uint16, changes *[]B
 	}
 }
 
-// tripwireCheckPressed sets POWERED from whether anything is inside the band,
-// writes a change and wakes the hooks; a press keeps a re-check booked, which
-// is what unpowers the wire once bodies leave.
-// vanilla: TripWireBlock.checkPressed
 func (p *Physics) tripwireCheckPressed(x, y, z int32, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	wasPressed := registry.StatePowered(state)
 	pressed := p.tripwirePressedIn(x, y, z, registry.StateBool(state, registry.PropAttached)) > 0
@@ -235,9 +183,6 @@ func (p *Physics) tripwireCheckPressed(x, y, z int32, state uint16, changes *[]B
 	}
 }
 
-// tripwirePressedIn counts the bodies in the wire's band: 1/16..2.5/16 high
-// once attached, half a cell when slack.
-// vanilla: TripWireBlock.getShape
 func (p *Physics) tripwirePressedIn(x, y, z int32, attached bool) int {
 	if p.toucher == nil {
 		return 0
@@ -252,9 +197,6 @@ func (p *Physics) tripwirePressedIn(x, y, z int32, attached bool) int {
 	})
 }
 
-// tripwireTick runs the re-check a press booked, holding the wire down while
-// bodies stand in it.
-// vanilla: TripWireBlock.tick
 func (p *Physics) tripwireTick(x, y, z int32, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	if !registry.StatePowered(state) {
 		return

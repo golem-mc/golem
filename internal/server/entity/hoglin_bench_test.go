@@ -39,7 +39,6 @@ func BenchmarkHoglinPiglinHerd(b *testing.B) {
 		m := NewMob(typ, int32(i+1), float64(i%8)*3-10, 64, float64(i/8)*3-5, int64(i+1))
 		m.OnGround = true
 		m.ZombificationImmune = true
-		m.barter.Immune = true
 		herd = append(herd, m)
 	}
 	b.ReportAllocs()

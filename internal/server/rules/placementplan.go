@@ -66,6 +66,9 @@ func PlanBlockPlacement(w PlacementWorld, power PlacementSignals, block registry
 	if placedBlock.InGroup(registry.GroupTrapdoor) || IsFenceGateBlock(placedBlock) {
 		p.State = DoorStateWithPower(p.State, power.HasNeighborSignal(p.X, p.Y, p.Z))
 	}
+	if placedBlock == registry.BlockRedstoneLamp && power.HasNeighborSignal(p.X, p.Y, p.Z) {
+		p.State, _ = registry.WithBool(p.State, registry.PropLit, true)
+	}
 	if registry.IsSkullBlockState(p.State) && power.HasNeighborSignal(p.X, p.Y, p.Z) {
 		if s, ok := registry.WithBool(p.State, registry.PropPowered, true); ok {
 			p.State = s

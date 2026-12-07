@@ -41,16 +41,18 @@ func (c *client) useOnParrot(ent *mobEntity, hand int32, held protocol.ItemStack
 	case item.InTag(registry.ItemTagIDParrotPoisonousFood):
 		creative := c.player.GameMode() == protocol.GameModeCreative
 		m.AddEffect(effect.Instance{ID: registry.MobEffectPoison, Duration: parrotPoisonTicks})
+		var statuses sendList
 		var hurt *mobHurt
 		var softened bool
 		if creative || !m.Invulnerable {
 			pos := c.player.Position()
 			attacker := entity.Player{X: pos.X, Y: pos.Y, Z: pos.Z, Yaw: float64(pos.Yaw), Pitch: float64(pos.Pitch),
 				EntityID: c.player.EntityID, Huntable: true, Creative: creative}
-			hurt, _, _, softened = landMobHurt(ent, math.MaxFloat32, attacker, 0, protocol.ItemStack{}, rules.EnchContext{}, nil)
+			hurt, _, _, softened = landMobHurt(&statuses, ent, math.MaxFloat32, attacker, 0, protocol.ItemStack{}, rules.EnchContext{}, nil)
 		}
 		defer s.takeMobProtection().tell()
 		s.mobsMu.Unlock()
+		statuses.send()
 		c.spendHeld(hand)
 		if hurt != nil && !softened {
 			s.broadcastMobHurt(ent.w, hurt)

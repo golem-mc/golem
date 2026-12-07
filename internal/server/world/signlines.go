@@ -2,7 +2,6 @@ package world
 
 import "github.com/golem-mc/golem/nbt"
 
-// Lines copies the unfiltered components. Call it inside the entity's Use.
 func (t SignText) Lines() (lines [4]nbt.Tag) {
 	for i, text := range t.Messages {
 		if t.raw[i] != nil {
@@ -14,8 +13,6 @@ func (t SignText) Lines() (lines [4]nbt.Tag) {
 	return
 }
 
-// SetLines replaces both the unfiltered and filtered lines, preserving dye and glow.
-// Call it inside the entity's Use.
 func (t *SignText) SetLines(lines [4]nbt.Tag) {
 	t.filtered = nil
 	for i, line := range lines {

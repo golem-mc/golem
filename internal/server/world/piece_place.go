@@ -147,7 +147,6 @@ func (p *piecePlacer) solid(x0, y0, z0, x1, y1, z1 int32, state uint16) {
 
 func (p *piecePlacer) maybeBox(prob float32, x0, y0, z0, x1, y1, z1 int32, edge, fill uint16, insideOnly bool) {
 	p.placeBox(x0, y0, z0, x1, y1, z1, edge, fill, func(x, y, z int32) bool {
-		// Draw before clipping, including for blocks outside the chunk.
 		return p.rng.NextFloat() <= prob && (!insideOnly || p.interior(x, y, z))
 	})
 }
