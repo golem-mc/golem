@@ -149,6 +149,9 @@ func (m *Mannequin) HurtBy(amount float64, typ registry.DamageType, bypassesCool
 		return out
 	}
 	amount = max(amount, 0)
+	if typ.InTag(registry.DamageTypeTagIDDamagesHelmet) && !m.Worn[wornHead].Empty() {
+		amount *= 0.75
+	}
 	if m.InvulnerableTime > hurtCooldown && !bypassesCooldown {
 		if amount <= m.LastHurt {
 			return out

@@ -517,3 +517,32 @@ func TestAMannequinPairsAWatcherFromItsLastSentFlags(t *testing.T) {
 		t.Error("the late watcher still sees the mannequin glowing after the effect was cleared")
 	}
 }
+
+func TestAMannequinsDamageIsReducedByItsProtectionAndHelmet(t *testing.T) {
+	t.Parallel()
+	prot := func(slot, item, ench string) string {
+		return slot + `:{id:"minecraft:` + item + `",count:1,components:{"minecraft:enchantments":{"minecraft:` + ench + `":4}}}`
+	}
+	cases := []struct {
+		name, equipment, damage, want string
+	}{
+		{"protection", prot("head", "iron_helmet", "protection") + "," + prot("chest", "iron_chestplate", "protection") + "," +
+			prot("legs", "iron_leggings", "protection") + "," + prot("feet", "iron_boots", "protection"), "generic", "17.48"},
+		{"feather falling", prot("feet", "leather_boots", "feather_falling"), "fall", "16.36"},
+		{"helmet", `head:{id:"minecraft:turtle_helmet",count:1}`, "falling_anvil", "14.834"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := joinMannequinOp(t, "Tester")
+			c.ChatCommand("summon minecraft:mannequin ~ ~ ~1 {equipment:{" + tc.equipment + "}}")
+			awaitMannequin(t, c, srv)
+			c.ChatCommand("damage @e[type=mannequin,limit=1] 7 minecraft:" + tc.damage)
+			servertest.RunTicks(t, srv, 2)
+			got := standCommandText(t, c, "data get entity @e[type=mannequin,limit=1] Health", "commands.data.entity.query").With[1].Plain()
+			if !strings.HasPrefix(got, tc.want) {
+				t.Errorf("Health = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
