@@ -5,9 +5,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The doors, the trapdoors and the fence gates.
-
-// doorSounds indexes close/open events by block. vanilla: BlockSetType, WoodType
 var doorSounds = func() *[registry.BlockCount][2]registry.Sound {
 	var t [registry.BlockCount][2]registry.Sound
 	wood := map[string][2]registry.Sound{
@@ -41,23 +38,16 @@ var doorSounds = func() *[registry.BlockCount][2]registry.Sound {
 	return &t
 }()
 
-// doorLikeNeighborChanged opens or closes a door, trapdoor or fence gate on its
-// input signal, POWERED following, with the swing sound (a fence gate's only if
-// openness changed).
 func (p *Physics) doorLikeNeighborChanged(x, y, z int32, block registry.Block, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	signal := p.hasNeighborSignal(x, y, z)
 	kind := doorKindOf(block)
 	if kind == "door" {
-		// A signal at either half opens the pair.
-		// vanilla: DoorBlock.neighborChanged
 		if registry.StateValue(state, registry.PropHalf) == "lower" {
 			signal = signal || p.hasNeighborSignal(x, y+1, z)
 		} else {
 			signal = signal || p.hasNeighborSignal(x, y-1, z)
 		}
 	}
-	// Only a change of power acts, so a door opened by hand stays open through
-	// neighbour changes.
 	if signal == registry.StatePowered(state) {
 		return
 	}
@@ -73,7 +63,6 @@ func (p *Physics) doorLikeNeighborChanged(x, y, z int32, block registry.Block, s
 		*effects = append(*effects, Effect{
 			SoundID: clickSound(doorSounds[block], signal),
 			X:       x, Y: y, Z: z, Volume: 1,
-			// vanilla: DoorBlock.playSound, TrapDoorBlock.playSound
 			Pitch:     p.rng.Float32()*0.1 + 0.9,
 			GameEvent: doorGameEvent(signal),
 		})
@@ -91,15 +80,12 @@ func doorKindOf(block registry.Block) string {
 	}
 }
 
-// facingDir turns a facing property value into a direction index.
 var facingDir = map[string]int{"north": dirNorth, "south": dirSouth, "west": dirWest, "east": dirEast}
 
-// vanilla: DoorBlock.updateShape
 func doorShapeUpdate(state uint16, toward int, neighbor uint16) uint16 {
 	half := registry.StateValue(state, registry.PropHalf)
 	if toward == dirUp && half == "lower" || toward == dirDown && half == "upper" {
 		if registry.BlockOf(neighbor).InGroup(registry.GroupDoor) && registry.StateValue(neighbor, registry.PropHalf) != half {
-			// Copy the block kind too: copper weathering travels between halves.
 			next, _ := registry.WithProp(neighbor, registry.PropHalf, half)
 			return next
 		}
@@ -111,7 +97,6 @@ func doorShapeUpdate(state uint16, toward int, neighbor uint16) uint16 {
 	return state
 }
 
-// doorLikeShapeUpdate adopts a door's partner state or breaks a half that cannot stand.
 func (p *Physics) doorLikeShapeUpdate(x, y, z int32, d [3]int32, changes *[]BlockChange) {
 	state := p.w.BlockAt(x, y, z)
 	if !registry.BlockOf(state).InGroup(registry.GroupDoor) {
@@ -127,24 +112,16 @@ func (p *Physics) doorLikeShapeUpdate(x, y, z int32, d [3]int32, changes *[]Bloc
 	}
 }
 
-// bedShapeUpdate: the half whose partner direction changed takes the partner's
-// occupied flag (keeping its own state, unlike doors) or breaks with a drop
-// with no partner.
-// vanilla: BedBlock.updateShape
 func (p *Physics) bedShapeUpdate(x, y, z int32, d [3]int32, changes *[]BlockChange) {
 	state := p.w.BlockAt(x, y, z)
 	if int(state) >= registry.StateCount || !isBed[registry.BlockOf(state)] {
 		return
 	}
-	// The foot's partner is the way the bed faces, the head's behind it.
-	// vanilla: getNeighbourDirection
 	want := facingDir[registry.StateValue(state, registry.PropFacing)]
 	part := registry.StateValue(state, registry.PropPart)
 	if part == "head" {
 		want = blocklogic.Opposite(want)
 	}
-	// Vanilla's direction points toward the changed block; the delta points the
-	// other way.
 	if vd := blocklogic.Opposite(directionOf(d)); vd != want {
 		return
 	}
@@ -160,8 +137,6 @@ func (p *Physics) bedShapeUpdate(x, y, z int32, d [3]int32, changes *[]BlockChan
 	p.breakWithDrop(x, y, z, changes)
 }
 
-// oppositeFacing flips a horizontal facing value.
-// vanilla: Direction.getOpposite
 func oppositeFacing(facing string) string {
 	switch facing {
 	case "north":
@@ -176,13 +151,6 @@ func oppositeFacing(facing string) string {
 	return facing
 }
 
-// toggleDoor flips open on a hand use, with a write that runs the shape pass
-// (vanilla flags 10 and 2, so a watching observer pulses) and the sound. Iron
-// doors and trapdoors ignore hands, and a gate opened from the side it faces
-// turns to face away from its opener. facing is the player's horizontal look
-// direction.
-// vanilla: DoorBlock.useWithoutItem, TrapDoorBlock.useWithoutItem,
-// FenceGateBlock.useWithoutItem
 func (p *Physics) toggleDoor(x, y, z int32, block registry.Block, facing string, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	if !doorOpensByHand(block) {
 		return
@@ -198,14 +166,11 @@ func (p *Physics) toggleDoor(x, y, z int32, block registry.Block, facing string,
 	*effects = append(*effects, Effect{
 		SoundID: clickSound(doorSounds[block], open),
 		X:       x, Y: y, Z: z, Volume: 1,
-		// Pitch 0.9 to 1.0.
-		// vanilla: DoorBlock.playSound, TrapDoorBlock.playSound
 		Pitch:       p.rng.Float32()*0.1 + 0.9,
 		ExcludeUser: true,
 		GameEvent:   doorGameEvent(open),
 	})
 	if kind == "door" {
-		// The other half gets the same write, without a second sound.
 		var ox, oy, oz = x, y, z
 		if registry.StateValue(state, registry.PropHalf) == "lower" {
 			oy++
@@ -220,8 +185,6 @@ func (p *Physics) toggleDoor(x, y, z int32, block registry.Block, facing string,
 	}
 }
 
-// doorOpensByHand is false only for iron doors and trapdoors.
-// vanilla: BlockSetType.canOpenByHand
 func doorOpensByHand(block registry.Block) bool {
 	return block != registry.BlockIronDoor && block != registry.BlockIronTrapdoor
 }

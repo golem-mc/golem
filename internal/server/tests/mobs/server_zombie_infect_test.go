@@ -46,7 +46,13 @@ func TestAZombieInfectsTheVillagerItKillsOnHard(t *testing.T) {
 			srv, c, villager, zombie := infectionYard(t, rules.DifficultyHard)
 			srv.SetMobSilent(zombie, silentKiller)
 			srv.SetMobSilent(villager, !silentKiller)
-			before := entityCompound(t, c, "@e[type=minecraft:villager,limit=1]")
+			want := entityCompound(t, c, "@e[type=minecraft:villager,limit=1]")
+			gossips := want["Gossips"].(nbt.List)
+			gossips.Items = append(gossips.Items, nbt.Compound{
+				"Target": entityCompound(t, c, "@e[type=minecraft:zombie,limit=1]")["UUID"],
+				"Type":   nbt.String("minor_negative"), "Value": nbt.Int(25),
+			})
+			want["Gossips"] = gossips
 			zombieVillager, _ := registry.EntityTypeID("minecraft:zombie_villager")
 			var replacement int32
 			var position [3]float64
@@ -116,8 +122,8 @@ func TestAZombieInfectsTheVillagerItKillsOnHard(t *testing.T) {
 			}
 			after := entityCompound(t, c, "@e[type=minecraft:zombie_villager,limit=1]")
 			for _, key := range []string{"Offers", "VillagerData", "Xp", "Gossips"} {
-				if before[key] == nil || !reflect.DeepEqual(before[key], after[key]) {
-					t.Errorf("%s changed: before %v, after %v", key, before[key], after[key])
+				if want[key] == nil || !reflect.DeepEqual(want[key], after[key]) {
+					t.Errorf("%s = %v, want %v", key, after[key], want[key])
 				}
 			}
 		})

@@ -5,21 +5,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Command blocks: impulse runs on a rising edge, repeating every tick while
-// powered or always active, chain from the walk of the block behind. The visits
-// live in the scheduled queue; the run is the server's (it owns the command
-// tree), so they report themselves like dispenses.
-// vanilla: CommandBlock
-
-// commandBlockDelay is the ticks from a rise to its visit, and between a
-// repeating block's visits.
-// vanilla: CommandBlock.tick, CommandBlockEntity.scheduleTick
 const commandBlockDelay = 1
 
-// commandBlockPowerChanged writes the block entity's powered flag in every
-// mode, and a rise books the visit only in the redstone modes; always-active
-// loops and chain walks book their own.
-// vanilla: CommandBlock.neighborChanged, setPoweredAndUpdate
 func (p *Physics) commandBlockPowerChanged(x, y, z int32, block registry.Block, state uint16) {
 	be := p.w.BlockEntity(x, y, z)
 	if be == nil || be.Kind != KindCommandBlock {
@@ -39,9 +26,6 @@ func (p *Physics) commandBlockPowerChanged(x, y, z int32, block registry.Block, 
 	}
 }
 
-// commandBlockMark records the condition on the block entity and books the
-// visit a tick out.
-// vanilla: CommandBlockEntity.markConditionMet, CommandBlockEntity.scheduleTick
 func (p *Physics) commandBlockMark(x, y, z int32, state uint16) {
 	met := p.commandConditionMet(x, y, z, state)
 	if be := p.w.BlockEntity(x, y, z); be != nil && be.Kind == KindCommandBlock {
@@ -50,11 +34,7 @@ func (p *Physics) commandBlockMark(x, y, z int32, state uint16) {
 	p.schedule(x, y, z, p.now+commandBlockDelay)
 }
 
-// commandConditionMet is true for an unconditional block, else whether the
-// command block behind it (opposite its facing) last succeeded. Entity locks
-// are taken one at a time, so two conditional blocks facing each other cannot
-// deadlock.
-// vanilla: CommandBlockEntity.markConditionMet
+// Entity locks are taken one at a time so facing command blocks cannot deadlock.
 func (p *Physics) commandConditionMet(x, y, z int32, state uint16) bool {
 	if !registry.StateBool(state, registry.PropConditional) {
 		return true
@@ -73,20 +53,12 @@ func (p *Physics) commandConditionMet(x, y, z int32, state uint16) bool {
 	return met
 }
 
-// commandBlockTick is CommandBlock.tick without the run: chain mode does
-// nothing, repeating re-marks and books the next visit, and the run happens if
-// the booked condition held; a failed conditional zeroes the success count a
-// comparator may read. The comparators are woken last.
-// vanilla: CommandBlock.tick
 func (p *Physics) commandBlockTick(x, y, z int32, state uint16) {
 	block := registry.BlockOf(state)
 	be := p.w.BlockEntity(x, y, z)
 	if be == nil || be.Kind != KindCommandBlock {
 		return
 	}
-	// A tick booked under another mode does nothing in chain mode:
-	// CommandBlock.tick handles only AUTO and REDSTONE, then wakes the
-	// comparators.
 	if block == registry.BlockChainCommandBlock {
 		p.analogOutputChanged(x, y, z, p.now)
 		return
@@ -114,19 +86,12 @@ func (p *Physics) commandBlockTick(x, y, z int32, state uint16) {
 	p.analogOutputChanged(x, y, z, p.now)
 }
 
-// CommandConditionMet is the condition check for the server's chain walk and
-// programming packet, which run outside the engine's tick.
-// vanilla: CommandBlockEntity.markConditionMet
 func (p *Physics) CommandConditionMet(x, y, z int32, state uint16) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.commandConditionMet(x, y, z, state)
 }
 
-// ScheduleCommandBlock marks the condition and books the visit a programming
-// change or placement owes: always-active switched on, mode switched to
-// repeating, or a rise the placement read.
-// vanilla: CommandBlockEntity.scheduleTick
 func (p *Physics) ScheduleCommandBlock(x, y, z int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

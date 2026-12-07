@@ -2,8 +2,6 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// reactKind classifies a block by its neighbour-changed reaction, so dispatch
-// is a table lookup rather than a chain of name-set hashes.
 type reactKind uint8
 
 const (
@@ -33,7 +31,6 @@ const (
 	reactTestBlock
 )
 
-// reactKinds is indexed by Block, built at init after the block sets it reads.
 var reactKinds [registry.BlockCount]reactKind
 
 func buildReactKinds() {
@@ -42,8 +39,6 @@ func buildReactKinds() {
 	}
 }
 
-// reactKindOfBlock matches the kinds in order; a block in two sets takes the
-// first.
 func reactKindOfBlock(b registry.Block) reactKind {
 	switch {
 	case isWire[b]:
@@ -96,7 +91,6 @@ func reactKindOfBlock(b registry.Block) reactKind {
 	return reactNone
 }
 
-// reactKindOf returns a state's reaction kind; no state reads as reactNone.
 func reactKindOf(state uint16) reactKind {
 	return reactKinds[registry.BlockOf(state)]
 }

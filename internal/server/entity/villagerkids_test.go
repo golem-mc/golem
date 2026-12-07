@@ -21,43 +21,46 @@ func TestVillagerChildSensorFiltersSortsAndSamples(t *testing.T) {
 	dead, gone, out := playingChild(6, 1.5), playingChild(7, 1.5), playingChild(8, 20.5)
 	dead.Health, gone.gone = 0, true
 	tick := &tickView{w: w, others: []*Mob{far, adult, cow, dead, gone, out, m, near}}
-	m.villagerKidsStep(tick)
+	m.vg.scan, m.vb.kids.scan = 0, 0
+	m.villagerBrainStep(tick)
 	if got := m.vb.kids.visible; !slices.Equal(got, []*Mob{near, far}) {
 		t.Fatalf("visible %v, want nearest two children", got)
 	}
-	tick.others = nil
+	tick.others = []*Mob{m}
+	tick.villagers, tick.villagersKnown = tick.others, true
 	for range 19 {
-		m.villagerKidsStep(tick)
+		m.villagerBrainStep(tick)
 	}
 	if len(m.vb.kids.visible) != 2 {
 		t.Fatal("sensor refreshed before twenty ticks")
 	}
-	m.villagerKidsStep(tick)
+	m.villagerBrainStep(tick)
 	if len(m.vb.kids.visible) != 0 {
 		t.Fatal("sensor retained unloaded children")
 	}
-	tick.others = []*Mob{near}
-	m.vb.kids.scan = 0
+	tick.others = append(tick.others, near)
+	tick.villagers = tick.others
+	m.vg.scan, m.vb.kids.scan = 0, 0
 	for y := int32(64); y < 67; y++ {
 		w.set(1, y, 0, defaultState(t, "minecraft:stone"))
 	}
-	m.villagerKidsStep(tick)
+	m.villagerBrainStep(tick)
 	if len(m.vb.kids.visible) != 0 {
 		t.Fatal("sensor saw through a wall")
 	}
 	for y := int32(64); y < 67; y++ {
 		w.set(1, y, 0, 0)
 	}
-	m.vb.kids.scan = 0
-	m.villagerKidsStep(tick)
+	m.vg.scan, m.vb.kids.scan = 0, 0
+	m.villagerBrainStep(tick)
 	m.vb.kids.interaction = near
 	near.gone = true
-	m.villagerKidsStep(tick)
+	m.villagerBrainStep(tick)
 	if m.vb.kids.interaction != nil {
 		t.Fatal("interaction retained removed child")
 	}
 	m.SetMetadataBabyAge(0)
-	m.villagerKidsStep(tick)
+	m.villagerBrainStep(tick)
 	if m.vb.kids.visible != nil {
 		t.Fatal("grown villager retained child sensor")
 	}

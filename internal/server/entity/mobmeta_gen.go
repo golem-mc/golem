@@ -184,12 +184,12 @@ func (m *Mob) SetMetadataBabyAge(value int) {
 	}
 }
 
-// SetMetadataBarterImmune stores and invalidates; simulation side effects belong to its caller.
-func (m *Mob) SetMetadataBarterImmune(value bool) {
-	before0 := m.barter.Immune
-	m.barter.Immune = value
+// SetMetadataZombificationImmune stores and invalidates; simulation side effects belong to its caller.
+func (m *Mob) SetMetadataZombificationImmune(value bool) {
+	before0 := m.ZombificationImmune
+	m.ZombificationImmune = value
 	changed := false
-	if before0 != (m.barter.Immune) {
+	if before0 != (m.ZombificationImmune) {
 		m.metadataDirty[0] |= 1 << 5
 		changed = true
 	}
@@ -2129,7 +2129,7 @@ func (m *Mob) SetMetadataNoGravity(value bool) {
 // InvalidateMetadataBarter marks captures after a bulk storage replacement.
 func (m *Mob) InvalidateMetadataBarter() {
 	m.metadataRevision++
-	m.metadataDirty[0] |= 0x60
+	m.metadataDirty[0] |= 0x40
 }
 
 // InvalidateMetadataWarden marks captures after a bulk storage replacement.

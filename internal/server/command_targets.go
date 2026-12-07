@@ -222,15 +222,14 @@ func (c *client) sendLookAt(look command.LookAt) {
 }
 
 func (c *client) Rotate(yaw, pitch float32) {
-	pitch = clampBodyPitch(pitch)
 	c.player.UpdatePosition(func(p *player.Position) {
-		p.Yaw, p.Pitch = yaw, pitch
+		p.Yaw, p.Pitch = yaw, clampBodyPitch(pitch)
 	})
 	var b protocol.Buffer
 	b.PutF32(yaw)
-	b.PutBool(false) // absolute yaw
+	b.PutBool(false)
 	b.PutF32(pitch)
-	b.PutBool(false) // absolute pitch
+	b.PutBool(false)
 	c.send(protocol.IDPlayPlayerRotation, b.Bytes())
 }
 

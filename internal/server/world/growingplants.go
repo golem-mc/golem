@@ -6,20 +6,15 @@ import (
 )
 
 const (
-	plantHeadMaxAge = 25
-	// caveVinesBerryChance is CaveVinesBlock.CHANCE_OF_BERRIES_ON_GROWTH.
+	plantHeadMaxAge      = 25
 	caveVinesBerryChance = 0.11
 )
 
-// plantHeadBlocks are the growing-plant heads that random tick.
 var plantHeadBlocks = blockSet(
 	registry.BlockKelp, registry.BlockWeepingVines,
 	registry.BlockTwistingVines, registry.BlockCaveVines,
 )
 
-// plantHeadTick grows the head one cell at the plant's chance when the next
-// cell accepts it.
-// vanilla: GrowingPlantHeadBlock.randomTick
 func (p *Physics) plantHeadTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	age, ok := registry.StateInt(state, registry.PropAge)
 	if !ok || age >= plantHeadMaxAge {
@@ -41,21 +36,17 @@ func (p *Physics) plantHeadTick(x, y, z int32, state uint16, changes *[]BlockCha
 	body := g.body.DefaultState()
 	if b == registry.BlockCaveVines {
 		next, _ = registry.WithBool(next, registry.PropBerries, p.rng.Float64() < caveVinesBerryChance)
-		// vanilla: CaveVinesBlock.updateBodyAfterConvertedFromHead
 		body, _ = registry.WithBool(body, registry.PropBerries, registry.StateBool(state, registry.PropBerries))
 	}
 	p.setShaped(fx, fy, fz, next, changes)
 	p.setShaped(x, y, z, body, changes)
 }
 
-// plantBodyBlocks are the growing-plant bodies.
 var plantBodyBlocks = blockSet(
 	registry.BlockKelpPlant, registry.BlockWeepingVinesPlant,
 	registry.BlockTwistingVinesPlant, registry.BlockCaveVinesPlant,
 )
 
-// plantBodyShapeUpdate converts an exposed body to a randomly aged head.
-// vanilla: GrowingPlantBodyBlock.updateShape
 func plantBodyShapeUpdate(rng *rand.Rand, state uint16, toward int, neighbor uint16) uint16 {
 	b := registry.BlockOf(state)
 	g := growingPlantOf(b)
@@ -72,8 +63,6 @@ func plantBodyShapeUpdate(rng *rand.Rand, state uint16, toward int, neighbor uin
 	return head
 }
 
-// GrowingPlantHeadShape converts a head with another plant part ahead to a body.
-// vanilla: GrowingPlantHeadBlock.updateShape, CaveVinesBlock.updateBodyAfterConvertedFromHead
 func GrowingPlantHeadShape(state uint16, neighbor uint16) uint16 {
 	b := registry.BlockOf(state)
 	g := growingPlantOf(b)
@@ -90,12 +79,8 @@ func GrowingPlantHeadShape(state uint16, neighbor uint16) uint16 {
 	return body
 }
 
-// IsGrowingPlantState reports whether the state is the head or body of kelp,
-// twisting vines, weeping vines or cave vines.
 func IsGrowingPlantState(state uint16) bool { return plantState[state] }
 
-// GrowingPlantHead returns the body block and the y direction of growth when b
-// is a growing-plant head.
 func GrowingPlantHead(b registry.Block) (body registry.Block, dy int32, ok bool) {
 	g := growingPlantOf(b)
 	if g.head != b {

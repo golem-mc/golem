@@ -21,7 +21,6 @@ func BenchmarkMobsTickNetherHerd(b *testing.B) {
 				m := NewMob(kinds[int(id)%len(kinds)], id, x, 64, z, int64(id))
 				m.OnGround = true
 				m.ZombificationImmune = true
-				m.barter.Immune = true
 				mobs = append(mobs, m)
 			}
 			b.ReportAllocs()

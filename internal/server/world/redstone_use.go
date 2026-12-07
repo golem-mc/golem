@@ -2,13 +2,6 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// The engine actions the server's use path and entity pass call.
-
-// UseBlock runs the use reaction of the cell's block and reports whether there
-// was one; false sends the caller on to whatever else the click means. facing
-// is the player's horizontal look direction, empty when nobody stands there (a
-// fence gate swings away from it). The primes are TNT the click lit, for the
-// caller to spawn.
 func (p *Physics) UseBlock(x, y, z int32, facing string) (bool, []BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -25,8 +18,6 @@ func (p *Physics) UseBlock(x, y, z int32, facing string) (bool, []BlockChange, [
 			p.pressButton(x, y, z, block, state, true, &changes, &p.effects)
 			used = true
 		} else {
-			// A pressed button consumes the click without acting
-			// (InteractionResult.CONSUME).
 			used = true
 		}
 	case block == registry.BlockRepeater:
@@ -53,14 +44,6 @@ func (p *Physics) UseBlock(x, y, z int32, facing string) (bool, []BlockChange, [
 	return used, changes, effects, primes
 }
 
-// ExplosionTrigger is a wind charge's burst at the cell: a lever pulls, an
-// unpowered button presses, an unpowered non-iron door (lower half), trapdoor
-// or fence gate swings, a lit candle or candle cake goes out, a bell rings
-// toward its facing.
-// vanilla: LeverBlock.onExplosionHit, ButtonBlock.onExplosionHit,
-// DoorBlock.onExplosionHit, TrapDoorBlock.onExplosionHit,
-// FenceGateBlock.onExplosionHit, AbstractCandleBlock.onExplosionHit,
-// BellBlock.onExplosionHit
 func (p *Physics) ExplosionTrigger(x, y, z int32) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

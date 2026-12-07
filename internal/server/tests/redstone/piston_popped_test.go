@@ -3,7 +3,10 @@ package redstone
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/registry"
 )
 
 func TestPistonsPopLeavesBudsAndShulkerBoxes(t *testing.T) {
@@ -60,5 +63,58 @@ func TestPistonsPopLeavesBudsAndShulkerBoxes(t *testing.T) {
 	}
 	if boxes != 1 {
 		t.Errorf("%d shulker boxes dropped, want one", boxes)
+	}
+}
+
+func TestPistonBreaksFilledDecoratedPot(t *testing.T) {
+	for _, tc := range []struct{ name, lootTable, contents string }{
+		{"inserted item", "", "minecraft:diamond"},
+		{"unopened loot", `,LootTable:"test:piston_pot",LootTableSeed:42L`, "minecraft:emerald_block"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := servertest.BlockTestConfig()
+			if tc.lootTable != "" {
+				t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
+				cfg.LevelName = t.TempDir()
+				servertest.WritePackFile(t, cfg, "pot", "test/loot_table/piston_pot.json", `{
+					"pools": [{"rolls": 1, "entries": [{"type": "minecraft:alternatives", "children": [
+						{"type": "minecraft:item", "name": "minecraft:emerald_block", "condition":
+							{"type": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:air"}}}},
+						{"type": "minecraft:item", "name": "minecraft:gold_block"}
+					]}]}]
+				}`)
+			}
+			srv, c := servertest.Join(t, cfg, "Actor", servertest.OpsListing(t, "Actor"))
+			servertest.HoldTicks(t, srv)
+			standAtScene(c)
+			servertest.Setblock(t, c, 2, 64, 4, "piston[facing=east]")
+			servertest.Setblock(t, c, 3, 64, 4, `decorated_pot{sherds:{back:{id:"minecraft:angler_pottery_sherd"}}`+tc.lootTable+"}")
+			if tc.lootTable == "" {
+				c.SetCreativeSlot(player.HotbarSlot, servertest.ItemStack(t, tc.contents, 1))
+				c.UseBlock(3, 64, 4)
+				c.Settle()
+			}
+			srv.SetBlock(4, 64, 4, registry.BlockSculkSensor.DefaultState())
+			servertest.Setblock(t, c, 1, 64, 4, "redstone_block")
+			servertest.RunTicks(t, srv, 4)
+
+			drops := srv.ItemsInDimension(world.DimensionName)
+			for _, item := range []string{"minecraft:decorated_pot", tc.contents} {
+				if got := countDropped(drops, item); got != 1 {
+					t.Errorf("piston dropped %d of %s, want 1", got, item)
+				}
+			}
+			for _, drop := range drops {
+				if drop.Item == "minecraft:decorated_pot" {
+					sides, ok := drop.Stack.PotDecorationsOf()
+					if !ok || sides[0].ItemID != int32(registry.ItemAnglerPotterySherd) {
+						t.Error("dropped pot lost its angler sherd")
+					}
+				}
+			}
+			if got := sensorFrequency(t, srv); got != 12 {
+				t.Errorf("sensor frequency = %d, want 12 for block_destroy", got)
+			}
+		})
 	}
 }
