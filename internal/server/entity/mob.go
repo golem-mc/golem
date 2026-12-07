@@ -1717,6 +1717,7 @@ func NewMob(t MobType, id int32, x, y, z float64, seed int64) *Mob {
 		m.ai.wire(passiveGoals(m)...)
 	} else if t == TypeVillager {
 		m.CanPickUpLoot = true
+		m.resetWitnesses()
 		m.ai.wire(villagerGoals(m)...)
 	} else if t == TypeWanderingTrader {
 		m.ai.wire(traderGoals(m)...)
@@ -1933,6 +1934,8 @@ func (m *Mob) SetAge(w World, age int) {
 
 func (m *Mob) ageBoundaryReached() {
 	switch m.Type {
+	case TypeVillager:
+		m.resetWitnesses()
 	case TypeHoglin:
 		base := hoglinAttack
 		if m.IsBaby() {
@@ -2905,12 +2908,14 @@ func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) fl
 	return amount
 }
 
-func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, cause HurtSource) {
+func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, cause HurtSource) HurtResult {
 	m.noteWardenHurt(cause.ID, false)
-	if hurt := m.plainHurtBy(amount, damageType, cause); hurt.BodyHurt {
+	hurt := m.plainHurtBy(amount, damageType, cause)
+	if hurt.BodyHurt {
 		m.noteLastDamage(damageType)
 	}
 	m.PushByBlast(kx, ky, kz)
+	return hurt
 }
 
 func (m *Mob) PushByBlast(kx, ky, kz float64) {
@@ -3086,14 +3091,11 @@ func (m *Mob) HurtVia(amount float64, damageType registry.DamageType, cause Hurt
 		m.HurtByPlayer = false
 	}
 	m.HurtByMelee = false
-	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
+	remembered := m.rememberHurtAttacker(damageType, cause)
 	m.noteReinforcement(cause.ID)
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = cause.ID
-	hurt = m.hurtBodyResult(soft)
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
+	hurt = m.finishHurt(damageType, soft, cause.UUID, remembered && cause.Player)
 	if soft {
 		return hurt
 	}
@@ -3322,15 +3324,12 @@ func (m *Mob) TakeAttack(amount float64, damageType registry.DamageType, source 
 	m.PlayerCreditID = source.EntityID
 	m.credit.note(source.EntityID, source.UUID)
 	m.resetAmbientSoundTime()
-	m.rememberHurtAttacker(damageType, source.EntityID, source.UUID)
+	remembered := m.rememberHurtAttacker(damageType, HurtSource{ID: source.EntityID, UUID: source.UUID, Living: true, Player: true})
 	m.noteReinforcement(source.EntityID)
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = source.EntityID
-	hurt = m.hurtBodyResult(softened)
-	if m.Health == 0 {
-		m.dies(damageType, softened)
-	}
+	hurt = m.finishHurt(damageType, softened, source.UUID, remembered)
 	if softened {
 		if extraKnockback > 0 {
 			m.knockbackFacing(source.Yaw, extraKnockback)
@@ -3377,7 +3376,7 @@ func (m *Mob) KillAndReport(w World) []MobEvent {
 		return nil
 	}
 	events := m.queuedStep(m.reinforcementStep(w, nil))
-	events = m.reportDeath(events, w, nil, nil, false)
+	events = m.reportDeath(events, false)
 	return append(events, m.endSeats()...)
 }
 
@@ -3436,11 +3435,8 @@ func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause 
 	m.HurtByMelee = false
 	m.NoActionTicks = 0
 	m.resetAmbientSoundTime()
-	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
-	hurt = m.hurtBodyResult(soft)
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
+	remembered := m.rememberHurtAttacker(damageType, cause)
+	hurt = m.finishHurt(damageType, soft, cause.UUID, remembered && cause.Player)
 	return hurt
 }
 
@@ -3501,16 +3497,13 @@ func (m *Mob) HurtByMobWith(amount float64, damageType registry.DamageType, sour
 			m.playerMemoryTicks, m.PlayerCreditID = playerMemoryTicks, ownerID
 		}
 	}
-	if m.rememberHurtAttacker(damageType, source.ID, source.UUID) {
+	if m.rememberHurtAttacker(damageType, HurtSource{ID: source.ID, UUID: source.UUID, Living: true}) {
 		m.noteReinforcement(source.ID)
 	}
 	m.NoActionTicks = 0
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = source.ID
-	hurt = m.hurtBodyResult(soft)
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
+	hurt = m.finishHurt(damageType, soft, source.UUID, false)
 	if soft {
 		return hurt
 	}
@@ -3561,14 +3554,11 @@ func (m *Mob) HurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 		m.HurtByPlayer = false
 	}
 	m.HurtByMelee = false
-	m.rememberHurtAttacker(damageType, shooter.livingID(), shooter.UUID)
+	remembered := m.rememberHurtAttacker(damageType, shooter)
 	m.noteReinforcement(shooter.ID)
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = shooter.ID
-	hurt = m.hurtBodyResult(soft)
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
+	hurt = m.finishHurt(damageType, soft, shooter.UUID, remembered && shooter.Player)
 	if !soft {
 		m.hitKnockback(from, -flightVX, -flightVZ, amount)
 	}
@@ -3868,7 +3858,7 @@ func (m *Mob) tick(w World, players []Player, others []*Mob) []MobEvent {
 
 func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player, others []*Mob) []MobEvent {
 	if m.Dead {
-		return m.deathStep(out, w, players, others)
+		return m.deathStep(out, w)
 	}
 	m.learnHurtRefs(players, others)
 	if m.Discarded {
@@ -3879,7 +3869,7 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 		return out
 	}
 	if m.Health <= 0 && m.Type != TypeEnderDragon {
-		return m.deathStep(out, w, players, others)
+		return m.deathStep(out, w)
 	}
 	if !m.Ticked {
 		m.Ticked = true
@@ -4166,10 +4156,10 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	if m.Type == TypeVex {
 		m.SetMetadataNoGravity(true)
 	}
-	return m.reportDeath(events, w, players, others, !diedInBaseTick)
+	return m.reportDeath(events, !diedInBaseTick)
 }
 
-func (m *Mob) deathStep(events []MobEvent, w World, players []Player, others []*Mob) []MobEvent {
+func (m *Mob) deathStep(events []MobEvent, w World) []MobEvent {
 	m.TickTimers()
 	if !m.Dead {
 		m.Dead, m.deathTold = true, true
@@ -4179,17 +4169,14 @@ func (m *Mob) deathStep(events []MobEvent, w World, players []Player, others []*
 		return events
 	}
 	events = m.queuedStep(m.reinforcementStep(w, events))
-	return m.reportDeath(events, w, players, others, false)
+	return m.reportDeath(events, false)
 }
 
-func (m *Mob) reportDeath(events []MobEvent, w World, players []Player, others []*Mob, afterTick bool) []MobEvent {
+func (m *Mob) reportDeath(events []MobEvent, afterTick bool) []MobEvent {
 	if !m.Dead || m.deathTold {
 		return events
 	}
 	m.deathTold = true
-	if m.Type == TypeVillager {
-		m.tellWitnesses(w, players, others)
-	}
 	events = m.deathLeashDrop(append(events, MobEvent{Mob: m, Kind: MobDied, AfterTickDeath: afterTick}))
 	return m.golemCrackStep(events)
 }
@@ -4316,7 +4303,7 @@ func (m *Mob) noAIStep(t *tickView) {
 	case TypeRavager:
 		m.ravagerStep(t)
 	case TypeVillager:
-		m.villagerGossipStep(t)
+		m.villagerGossipStep()
 	case TypeGlowSquid:
 		m.glowSquidStep()
 	case TypeVex:

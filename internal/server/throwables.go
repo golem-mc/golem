@@ -629,7 +629,7 @@ func landMobEffects(dim *dimension, w *world.World, m *entity.Mob, effects []eff
 		}
 		owner := entity.HurtSource{ID: src.ownerID, UUID: src.ownerUUID, Living: src.ownerMob || src.ownerIsPlayer, Player: src.ownerIsPlayer, Creative: src.ownerCreative}
 		if hurt := m.HurtByInstantMagic(amount, fromX, fromZ, owner, src.thrown); hurt.BodyHurt || hurt.Accepted {
-			hits = append(hits, bodyMobHitOf(dim, w, src.ownerID, src.bodyID, m, rules.DamageTypeIndirectMagic, hurt.Softened, true))
+			hits = append(hits, bodyMobHitOf(dim, w, src.ownerID, src.bodyID, m, rules.DamageTypeIndirectMagic, hurt, true))
 		}
 	})
 	return hits, changes
@@ -683,7 +683,7 @@ func (s *Server) potionBreakOf(it *thrownEntity, dim *dimension, mobsByID map[in
 				owner := it.throwable.OwnerID
 				source := projectileHurtSource(owner, clientsByID[owner], mobsByID[owner])
 				if hurt := m.HurtByWaterSplash(it.throwable.X, it.throwable.Z, source); hurt.BodyHurt || hurt.Accepted {
-					shl.waterHurts = append(shl.waterHurts, thrownMobHitOf(dim, it, m, rules.DamageTypeIndirectMagic, hurt.Softened, true))
+					shl.waterHurts = append(shl.waterHurts, thrownMobHitOf(dim, it, m, rules.DamageTypeIndirectMagic, hurt, true))
 				}
 				if !m.Dead && m.OnFire() {
 					m.SetMetadataFireTicks(0)
@@ -803,7 +803,7 @@ type thrownMobHit struct {
 
 	watchers []uuid.UUID
 
-	softened bool
+	hurt entity.HurtResult
 
 	award        bool
 	direct       string
