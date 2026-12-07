@@ -204,6 +204,10 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		}
 		c.recordCombat(tick, entry)
 	}
+	pos := c.player.Position()
+	if amount != 0 {
+		c.srv.gameEvent(c.theWorld(), rules.GameEventEntityDamage, pos.X, pos.Y, pos.Z, c.gameEventContext(0))
+	}
 	dying := died
 	if died && c.checkTotemDeathProtection(damageType) {
 		died = false
@@ -235,10 +239,6 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		case !dying:
 			c.playHurtSound(damageType.Info().Effects.PlayerHurtSound())
 		}
-	}
-	pos := c.player.Position()
-	if amount != 0 {
-		c.srv.gameEvent(c.theWorld(), rules.GameEventEntityDamage, pos.X, pos.Y, pos.Z, c.gameEventContext(0))
 	}
 	if died {
 		c.player.UpdateVitals(func(v *player.Vitals) { v.FallDistance = 0 })
@@ -386,12 +386,11 @@ func (c *client) checkTotemDeathProtection(damageType registry.DamageType) bool 
 	c.useVibration(totem, rules.GameEventItemInteractFinish)
 	c.send(protocol.IDPlayContainerSlot, payload)
 	c.broadcastEquipment()
-	var changes []effect.Change
-	c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
-		changes = rules.TotemSave(v, effects, a, death, c.ownDice())
-		rules.UpdateEffectAttributes(a, effects.All())
+	c.player.UpdateVitals(func(v *player.Vitals) {
+		v.Dead = false
+		v.Health = 1
 	})
-	c.tellEffects(changes)
+	c.applyConsumeEffects(death)
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityEvent,
 		entityEventPayload(c.player.EntityID, protocol.EntityStatusTotem))
 	return true
@@ -1903,6 +1902,7 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			inks = append(inks, mobInk{w: w, kind: m.Type, cloud: ink})
 		}
 	}
+	protection := c.srv.takeMobProtection()
 	c.srv.mobsMu.Unlock()
 	statuses.send()
 	for _, v := range struck {
@@ -1922,6 +1922,7 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			c.srv.broadcastMobHurt(w, body)
 		}
 	}
+	protection.tell()
 	for _, ink := range inks {
 		c.srv.sendInk(ink.w, ink.kind, ink.cloud)
 	}

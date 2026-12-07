@@ -71,6 +71,7 @@ func (s *Server) tickMobs() {
 		t.step(&fx, in, trackedBeforeStep)
 		dim.navSpare = t.navChanges[:0]
 	}
+	fx.protection = s.takeMobProtection()
 	s.unlockTick(&s.mobsMu)
 
 	fx.apply(s, in)

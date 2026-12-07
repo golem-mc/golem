@@ -416,7 +416,12 @@ s.carried = m.CarriedBlock()`, mobMetaEntry{370, 370, `if t == entity.TypeEnderm
 		}
 		w.varInt(protocol.MetadataIndexWitherInvul, protocol.MetadataVarInt, now.witherInvul, was.witherInvul)
 	}`}),
-	mobMeta("staysStill", mobMetaSources{{"m.stillTimeout", "int", "m.StaysStill()", ""}}, `s.staysStill = m.StaysStill()`, mobMetaEntry{580, 580, `w.boolean(protocol.MetadataIndexHappyGhastStaysStill, now.staysStill, was.staysStill)`}),
+	mobMeta("staysStill leashHolder", mobMetaSources{{"m.stillTimeout", "int", "m.StaysStill()", ""}, {"m.leashHolder", "bool", "", ""}}, `
+		s.staysStill, s.leashHolder = m.StaysStill(), m.IsLeashHolder()
+	`, mobMetaEntry{580, 580, `
+		w.boolean(protocol.MetadataIndexHappyGhastLeashHolder, now.leashHolder, was.leashHolder)
+		w.boolean(protocol.MetadataIndexHappyGhastStaysStill, now.staysStill, was.staysStill)
+	`}),
 	mobMeta("creaking", mobMetaSources{{"m.Creaking.frozen", "bool", "", ""}, {"m.Creaking.active", "bool", "", ""}, {"m.Creaking.TearingDown", "bool", "", ""}, {"m.Creaking.bound", "bool", "", ""}, {"m.Creaking.home.X", "int32", "", ""}, {"m.Creaking.home.Y", "int32", "", ""}, {"m.Creaking.home.Z", "int32", "", ""}}, `if m.IsCreaking() {
 		s.creaking = m.CreakingView()
 	}`, mobMetaEntry{620, 620, `if t == entity.TypeCreaking {
@@ -666,8 +671,8 @@ type mobMetadataFields struct {
 	witherHeads    [3]int32
 	witherInvul    int
 
-	staysStill bool
-	creaking   entity.CreakingView
+	staysStill, leashHolder bool
+	creaking                entity.CreakingView
 
 	horseFlags   uint8
 	horseVariant int32

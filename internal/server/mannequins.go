@@ -440,7 +440,7 @@ func (s *Server) teleportProtectedMannequin(w *world.World, p *mannequinProtecti
 	})
 	s.gameEvent(w, rules.GameEventTeleport, from.X, from.Y, from.Z, rules.GameEventContext{Mob: ent.uuid})
 	to := player.Position{X: x, Y: y, Z: z}
-	s.tellConsumeTeleport(w, from, to, directional)
+	s.tellConsumeTeleport(w, from, to, registry.EntityTypeMannequin, directional)
 	return to
 }
 

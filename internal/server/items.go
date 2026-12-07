@@ -1212,7 +1212,7 @@ func (c *client) finishItemUse(hand int32, before protocol.ItemStack, change ite
 
 func afterUseRemainder(before protocol.ItemStack, remaining int32, hand protocol.ItemStack) (protocol.ItemStack, protocol.ItemStack) {
 	if remaining < before.Count {
-		if remainder, ok := registry.StackUseRemainder(before); ok {
+		if remainder := registry.StackUseRemainder(before); !remainder.Empty() {
 			if remaining == 0 {
 				return remainder, protocol.ItemStack{}
 			}

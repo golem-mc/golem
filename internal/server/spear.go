@@ -404,6 +404,7 @@ func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.Pi
 	_, lowY, _, _, highY, _ := ent.mob.BlastBox()
 	dealt := healthBefore - ent.mob.Health
 	resisted, absorbed := ent.mob.BlowResisted, ent.mob.BlowAbsorbed
+	protection := c.srv.takeMobProtection()
 	c.srv.mobsMu.Unlock()
 	statuses.send()
 	if kb != nil {
@@ -436,6 +437,7 @@ func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.Pi
 		}
 		c.thornsFromMob(w, thorns, syncVelocityNow)
 	}
+	protection.tell()
 	if !rules.StabCountsAsHit(laid, pw.DealsKnockback) {
 		return false
 	}

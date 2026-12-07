@@ -77,15 +77,16 @@ func stackEquippable(stack *protocol.ItemStack) *EquippableItem {
 
 func ownEquippable(own protocol.Equippable) *EquippableItem {
 	return &EquippableItem{
-		Slot:            own.Slot,
-		Swappable:       own.Swappable,
-		Entities:        entitySetString(own.AllowedEntities),
-		EquipSound:      own.EquipSound,
-		CanBeSheared:    own.CanBeSheared,
-		ShearingSound:   own.ShearingSound,
-		Dispensable:     own.Dispensable,
-		DamageOnHurt:    own.DamageOnHurt,
-		EquipOnInteract: own.EquipOnInteract,
+		Slot:               own.Slot,
+		Swappable:          own.Swappable,
+		HasAllowedEntities: own.AllowedEntities.Present,
+		Entities:           entitySetString(own.AllowedEntities),
+		EquipSound:         own.EquipSound,
+		CanBeSheared:       own.CanBeSheared,
+		ShearingSound:      own.ShearingSound,
+		Dispensable:        own.Dispensable,
+		DamageOnHurt:       own.DamageOnHurt,
+		EquipOnInteract:    own.EquipOnInteract,
 	}
 }
 

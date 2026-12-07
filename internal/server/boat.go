@@ -362,7 +362,7 @@ func (s *Server) tickBoats() {
 		if driver != nil {
 			known = driver.player.KnownMovement()
 		}
-		if drop := stepBoat(it, bw, driver != nil, known, leashHolders); drop != nil {
+		if drop := stepBoat(it, bw, driver != nil, runs, known, leashHolders); drop != nil {
 			fx.leashDrops = append(fx.leashDrops, *drop)
 		}
 		fx.movements.add(it.w, it.uuid, it.boat.Movement)
@@ -635,14 +635,14 @@ func (s *Server) restoreBoatLeashes(hulls []*boatEntity, waits []leashWait) {
 	s.tellLeashRestores(knots, tied, dropped)
 }
 
-func stepBoat(it *boatEntity, w entity.World, ridden bool, movement player.Velocity, holders map[*world.World]map[int32]entity.LeashHolder) *mobLeashDrop {
+func stepBoat(it *boatEntity, w entity.World, ridden, mobsRun bool, movement player.Velocity, holders map[*world.World]map[int32]entity.LeashHolder) *mobLeashDrop {
 	if it.holder == 0 {
 		it.boat.Step(w, ridden)
 		return nil
 	}
 	holder := holders[it.w][it.holder]
 	x, y, z := it.boat.X, it.boat.Y, it.boat.Z
-	drop, broke := it.boat.StepLeashed(w, ridden, &holder, movement)
+	drop, broke := it.boat.StepLeashed(w, ridden, mobsRun && it.boat.ID > holder.EntityID, &holder, movement)
 	if !drop {
 		return nil
 	}

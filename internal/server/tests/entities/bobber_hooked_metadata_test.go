@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/registry"
 )
 
 func hookedField(t *testing.T, payload string) (value int32, told bool) {
@@ -187,5 +188,53 @@ func TestFishingHookFollowsAnItemAcrossChunks(t *testing.T) {
 	r.Read(2)
 	if damage := srv.InventorySlot("Angler", 36).Damage; damage != 3 {
 		t.Errorf("rod wore %d durability, want three for reeling a loose item", damage)
+	}
+}
+
+func TestFishingHookReelsTrackedEntities(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		kind  registry.EntityType
+		pitch float32
+		moves bool
+		tag   string
+	}{
+		{registry.EntityTypeMinecart, 18, true, ""},
+		{registry.EntityTypeMannequin, 18, true, ""},
+		{registry.EntityTypeMannequin, 18, false, " {immovable:1b}"},
+		{registry.EntityTypeEndCrystal, 18, false, ""},
+		{registry.EntityTypeLeashKnot, 13, false, ""},
+		{registry.EntityTypeCushion, 18, false, ""},
+	} {
+		t.Run(tc.kind.Name()+tc.tag, func(t *testing.T) {
+			srv, c, _ := givenRod(t, "Angler")
+			r := servertest.NewMetadataRecorder(t, srv, c)
+			c.MoveTo(0.5, 64, 0.5, -90, tc.pitch)
+			if tc.kind == registry.EntityTypeLeashKnot {
+				srv.SetBlock(4, 64, 0, registry.BlockOakFence.DefaultState())
+			}
+			srv.RunLine("summon " + tc.kind.Name() + " 4.5 64 0.5" + tc.tag)
+			id := servertest.SpawnedID(r.Read(1), int32(tc.kind))
+			if id == 0 {
+				t.Fatal("target did not spawn")
+			}
+			hook := castHook(t, r, -90, tc.pitch)
+			awaitBobberMetadata(t, r, "take", hook, 10)
+			if got, ok := hookedField(t, r.Got["take"][0]); !ok || got != id+1 {
+				t.Fatalf("hooked entity field = %d, want %d", got, id+1)
+			}
+			r.Read(2)
+			servertest.UseHeld(c, -90, tc.pitch)
+			c.Settle()
+			selector := "@e[type=" + tc.kind.Name() + ",limit=1]"
+			if vx := rconData(t, srv, selector, "Motion[0]"); vx != -0.4 {
+				t.Errorf("velocity after reeling = %g, want -0.4 on X", vx)
+			}
+			servertest.RunTicks(t, srv, 4)
+			x := rconData(t, srv, selector, "Pos[0]")
+			if tc.moves && x >= 4.5 || !tc.moves && x != 4.5 {
+				t.Errorf("target at x=%g after reeling from x=4.5, want movement west: %v", x, tc.moves)
+			}
+		})
 	}
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/plugin"
@@ -11,7 +12,8 @@ import (
 )
 
 type mobEffects struct {
-	moves []mobMove
+	protection mobProtection
+	moves      []mobMove
 
 	pufferTouches []pufferTouch
 	dragonDeaths  []dragonDeathEffect
@@ -170,6 +172,106 @@ func (fx *mobEffects) levelEvent(w *world.World, event, x, y, z, data int32) {
 		near: true, x: float64(x), y: float64(y), z: float64(z), radius: levelEventRange})
 }
 
+type mobProtection []func()
+
+func (p mobProtection) tell() {
+	for _, send := range p {
+		send()
+	}
+}
+
+// Take under mobsMu and deliver after the hit's locks are released.
+func (s *Server) takeMobProtection() mobProtection {
+	p := s.mobProtection
+	s.mobProtection = nil
+	return p
+}
+
+func (s *Server) unlockMobDamage() {
+	p := s.takeMobProtection()
+	s.mobsMu.Unlock()
+	p.tell()
+}
+
+func (s *Server) protectMob(dim *dimension, m *entity.Mob, death []registry.ConsumeEffect) {
+	ent := dim.mobs.record(m)
+	tells := s.mobProtection
+	if m.TakeDamagedEvent() {
+		x, y, z := m.X, m.Y, m.Z
+		tells = append(tells, func() {
+			s.gameEvent(dim.w, rules.GameEventEntityDamage, x, y, z, rules.GameEventContext{Mob: ent.uuid})
+		})
+	}
+	for i := range death {
+		result := rules.ConsumeOn(m, death[i:i+1], m.Rand.Float32)
+		if len(result.Changes) > 0 {
+			tell := mobEffectTellOf(ent, result.Changes)
+			tells = append(tells, func() { s.tellSplashMob(dim.w, tell) })
+		}
+		applyConsumeWorldEffects(result.WorldActions, func(diameter float32, directional bool) {
+			tells = s.teleportProtectedMob(dim, ent, diameter, directional, tells)
+		}, func(sound protocol.SoundHolder) {
+			x, y, z, category := m.X, m.Y, m.Z, mobVoiceCategory(m)
+			tells = append(tells, func() { s.playConsumeSound(dim.w, sound, category, x, y, z) })
+		})
+	}
+	s.mobProtection = append(tells, func() {
+		s.broadcastWorld(dim.w, protocol.IDPlayEntityEvent, entityEventPayload(m.ID, protocol.EntityStatusTotem))
+	})
+}
+
+func (s *Server) teleportProtectedMob(dim *dimension, ent *mobEntity, diameter float32, directional bool, tells mobProtection) mobProtection {
+	m, w := ent.mob, dim.w
+	var space entity.World = w
+	for attempt := range rules.RandomTeleportAttempts {
+		target, loaded := rules.RandomTeleportTarget(w, m.X, m.Y, m.Z, diameter, m.Rand)
+		if attempt == 0 {
+			tells = s.dismountProtectedMob(ent, tells)
+			if collisions := &dim.colliders[mobCollisions]; len(collisions.Boxes) > 0 {
+				// Preserve the collision view of a mob whose movement caused this hit.
+				view := *collisions
+				view.skip, view.riders = nil, nil
+				space = view.ForMob(m)
+			}
+		}
+		from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
+		if !loaded || !m.LandTeleport(space, target.X, target.Y, target.Z, registry.TagIDConsumableDoesNotTeleportTo) {
+			continue
+		}
+		m.FallDistance, m.ImpulseContextResetGraceTime = 0, 0
+		ent.teleported = true
+		dim.mobs.pistonGrid.built = false
+		to := player.Position{X: m.X, Y: m.Y, Z: m.Z}
+		kind := m.Type
+		tells = append(tells, func() {
+			s.broadcastWorld(w, protocol.IDPlayEntityEvent, entityEventPayload(m.ID, protocol.EntityStatusTeleportParticles))
+			s.gameEvent(w, rules.GameEventTeleport, from.X, from.Y, from.Z, rules.GameEventContext{Mob: ent.uuid})
+			s.tellConsumeTeleport(w, from, to, kind, directional)
+		})
+		break
+	}
+	return tells
+}
+
+func (s *Server) dismountProtectedMob(ent *mobEntity, tells mobProtection) mobProtection {
+	m, w := ent.mob, ent.w
+	if vehicle := m.Vehicle; vehicle != nil && entity.DismountMob(w, vehicle, m) {
+		news := mobSeatNews(ent, vehicle, rules.GameEventEntityDismount)
+		tells = append(tells, func() { s.sendSeatNews([]seatNews{news}) })
+	}
+	if f := ent.fixtureSeat; f != nil {
+		ent.clearFixtureSeat()
+		tells = append(tells, func() { s.releaseMobFromFixture(ent, f, true) })
+	}
+	if ent.vehicle != nil || ent.cart != nil {
+		ent.vehicle, ent.cart = nil, nil
+		m.RidesVehicle, m.BoardingCooldown = false, boardingCooldown
+		m.Carrier = uuid.Nil
+		tells = append(tells, func() { s.leaveBoatOrCartSeat(ent) })
+	}
+	return tells
+}
+
 type wardenVibrationSend struct {
 	w        *world.World
 	id       int32
@@ -236,6 +338,7 @@ func (fx *mobEffects) apply(s *Server, in *mobTickInputs) {
 		fx.wardenVibrationQueue(send)
 	})
 	s.sendMobSends(fx.sends)
+	fx.protection.tell()
 	s.finishHorseEvents(fx.horseEvents)
 	s.tickMounts()
 	applyEach(s, fx.inks, (*Server).sendMobInk)

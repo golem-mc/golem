@@ -381,6 +381,7 @@ func (s *Server) hurtMobPlain(w *world.World, m *entity.Mob, amount float64, dam
 			sends = mobHurtTold(w, m, damageType)
 		}
 	}
+	defer s.takeMobProtection().tell()
 	s.mobsMu.Unlock()
 	if !hurt.BodyHurt {
 		return

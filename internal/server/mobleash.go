@@ -13,12 +13,16 @@ func mobLeashHolder(m *entity.Mob, riderMovement *player.Velocity) entity.LeashH
 			movement = *riderMovement
 		}
 	}
-	return entity.LeashHolder{
+	h := entity.LeashHolder{
 		EntityID: m.ID, X: m.X, Y: m.Y, Z: m.Z,
 		Width: m.BbWidth(), Height: m.BbHeight(), Yaw: m.Yaw, Movement: movement,
 		Quad: m.Type == entity.TypeHappyGhast || m.Type == entity.TypeGhast, Present: m.Alive(),
 		Trader: m.Type == entity.TypeWanderingTrader, DespawnDelay: m.DespawnDelay,
 	}
+	if m.Type == entity.TypeHappyGhast {
+		h.QuadHolder = m
+	}
+	return h
 }
 
 // Hold mobsMu while changing the leash.

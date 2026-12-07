@@ -533,8 +533,9 @@ type thrownBreak struct {
 }
 
 type potionBreak struct {
-	instant bool
-	colour  int32
+	protection mobProtection
+	instant    bool
+	colour     int32
 
 	water bool
 

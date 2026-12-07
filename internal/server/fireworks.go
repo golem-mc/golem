@@ -697,6 +697,7 @@ func (s *Server) tickFireworks() {
 	for _, burst := range bursts {
 		mobHits = s.burstMobsLocked(mobHits, burst, clients)
 	}
+	protection := s.takeMobProtection()
 	s.unlockTick(&s.mobsMu)
 	s.unlockTick(&s.fireworksMu)
 	for _, tr := range travels {
@@ -762,6 +763,7 @@ func (s *Server) tickFireworks() {
 	for _, hit := range mobHits {
 		s.tellThrownMobHit(hit)
 	}
+	protection.tell()
 }
 
 func (c *client) tryToStartFallFlying() {

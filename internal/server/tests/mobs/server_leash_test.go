@@ -145,6 +145,70 @@ func TestLlamasUseSinglePointLeashes(t *testing.T) {
 	}
 }
 
+func TestHappyGhastLeashHolderMetadata(t *testing.T) {
+	t.Parallel()
+	const leashHolder = 18
+	for _, cargo := range []string{"oak_boat", "horse"} {
+		for _, tc := range []struct {
+			name        string
+			ghastFirst  bool
+			attachDelay int
+			detachDelay int
+		}{
+			{"ghast first", true, 1, 4},
+			{"cargo first", false, 0, 3},
+		} {
+			t.Run(cargo+"/"+tc.name, func(t *testing.T) {
+				cfg := servertest.MobTestConfig()
+				cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+				srv, c := servertest.Join(t, cfg, "Herder")
+				c.MoveToGround(2.5, 64, 5.5, true)
+				c.Settle()
+				servertest.HoldTicks(t, srv)
+				var ghast int32
+				if tc.ghastFirst {
+					srv.RunLine(`summon happy_ghast 5.5 64 5.5 {UUID:[I;1,2,3,4],NoAI:1b,NoGravity:1b}`)
+					ghast = c.ExpectMobSpawn(protocol.EntityTypeHappyGhast).EntityID
+					srv.RunLine(`summon llama 10.5 64 5.5 {NoAI:1b,leash:{UUID:[I;1,2,3,4]}}`)
+					if e, ok := c.MetaEntryWithinTicks(srv, 2, ghast, leashHolder); ok {
+						t.Fatalf("single-point leash sent holder flag %v", e.FlagVal)
+					}
+					srv.RunLine("summon " + cargo + ` 5.5 64 10.5 {Tags:["cargo"],NoAI:1b,leash:{UUID:[I;1,2,3,4]}}`)
+				} else {
+					srv.RunLine("summon " + cargo + ` 5.5 64 10.5 {Tags:["cargo"],NoAI:1b,leash:{UUID:[I;1,2,3,4]}}`)
+					if cargo == "horse" {
+						c.ExpectMobSpawn(protocol.EntityTypeHorse)
+					} else {
+						c.ExpectMobPacket(protocol.IDPlaySpawnEntity)
+					}
+					srv.RunLine(`summon happy_ghast 5.5 64 5.5 {UUID:[I;1,2,3,4],NoAI:1b,NoGravity:1b}`)
+					ghast = c.ExpectMobSpawn(protocol.EntityTypeHappyGhast).EntityID
+				}
+				if tc.attachDelay > 0 {
+					if e, ok := c.MetaEntryWithinTicks(srv, tc.attachDelay, ghast, leashHolder); ok {
+						t.Fatalf("holder flag changed to %v before attach tick %d for %s", e.FlagVal, tc.attachDelay+1, cargo)
+					}
+				}
+				if e, ok := c.MetaEntryWithinTicks(srv, 1, ghast, leashHolder); !ok || e.Typ != protocol.MetadataBoolean || !e.FlagVal {
+					t.Fatalf("on attach tick %d for %s, holder flag = %v (type %d, received %v), want true", tc.attachDelay+1, cargo, e.FlagVal, e.Typ, ok)
+				}
+				if e, ok := c.MetaEntryWithinTicks(srv, 6, ghast, leashHolder); ok {
+					t.Fatalf("attached %s sent another holder flag %v", cargo, e.FlagVal)
+				}
+				if reply := srv.RunLine(`data remove entity @e[tag=cargo,limit=1] leash`); len(reply) != 1 || reply[0].Translate != "commands.data.entity.modified" {
+					t.Fatalf("detaching %s: %v", cargo, reply)
+				}
+				if e, ok := c.MetaEntryWithinTicks(srv, tc.detachDelay, ghast, leashHolder); ok {
+					t.Fatalf("holder flag changed to %v in the first %d ticks after detaching %s", e.FlagVal, tc.detachDelay, cargo)
+				}
+				if e, ok := c.MetaEntryWithinTicks(srv, 1, ghast, leashHolder); !ok || e.Typ != protocol.MetadataBoolean || e.FlagVal {
+					t.Fatalf("on detach tick %d for %s, holder flag = %v (type %d, received %v), want false", tc.detachDelay+1, cargo, e.FlagVal, e.Typ, ok)
+				}
+			})
+		}
+	}
+}
+
 func TestALeadLetsGoOfItsMob(t *testing.T) {
 	t.Parallel()
 	type tied struct {

@@ -1,11 +1,7 @@
 package rules
 
 import (
-	"math/rand"
-
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/effect"
-	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -24,10 +20,4 @@ func TotemHand(damageType registry.DamageType, mainhand, offhand protocol.ItemSt
 		}
 	}
 	return -1, nil
-}
-
-func TotemSave(v *player.Vitals, effects *effect.Set, a *player.Attributes, death []registry.ConsumeEffect, rng *rand.Rand) []effect.Change {
-	v.Dead = false
-	v.Health = 1
-	return Consume(v, effects, a, death, rng).Changes
 }

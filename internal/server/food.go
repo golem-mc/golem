@@ -298,15 +298,19 @@ func (c *client) teleportRandomly(diameter float32, directional bool) {
 	c.tp.mu.Unlock()
 	c.srv.broadcastWorld(w, protocol.IDPlayEntityEvent,
 		entityEventPayload(c.player.EntityID, protocol.EntityStatusTeleportParticles))
-	c.srv.tellConsumeTeleport(w, from, pos, directional)
+	c.srv.tellConsumeTeleport(w, from, pos, registry.EntityTypePlayer, directional)
 	c.player.UpdateVitals(func(v *player.Vitals) {
 		v.FallDistance = 0
 		rules.ResetImpulse(v)
 	})
 }
 
-func (s *Server) tellConsumeTeleport(w *world.World, from, to player.Position, directional bool) {
-	s.broadcastSoundID(w, chorusTeleportSound, protocol.SoundCategoryPlayer, to.X, to.Y, to.Z, 1, 1)
+func (s *Server) tellConsumeTeleport(w *world.World, from, to player.Position, kind registry.EntityType, directional bool) {
+	sound, category := chorusTeleportSound, int32(protocol.SoundCategoryPlayer)
+	if kind == registry.EntityTypeFox {
+		sound, category = registry.SoundEntityFoxTeleport, protocol.SoundCategoryNeutral
+	}
+	s.broadcastSoundID(w, sound, category, to.X, to.Y, to.Z, 1, 1)
 	if directional {
 		ox, oy, oz := blockOf(from.X, from.Y, from.Z)
 		tx, ty, tz := blockOf(to.X, to.Y, to.Z)

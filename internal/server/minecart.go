@@ -1057,11 +1057,13 @@ func (s *Server) fallOntoCartRiders(f cartFall) {
 				Damage: damage, DamageType: f.effect.DamageType, Fall: f.landed,
 			})
 		}
+		protection := s.takeMobProtection()
 		s.mobsMu.Unlock()
 		if hurt {
 			s.broadcastWorld(f.w, protocol.IDPlayEntityMetadata, health)
 		}
 		s.sendMobSends(fx.sends)
+		protection.tell()
 	}
 }
 

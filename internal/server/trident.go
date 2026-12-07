@@ -65,30 +65,28 @@ func (c *client) releaseTrident(hand int32, held protocol.ItemStack, strength fl
 	if strength < 0 {
 		return
 	}
-	defer c.startUseCooldown(held)
 	if strength > 0 {
 		c.startSpinAttack(hand, strength)
+		c.startUseCooldown(held)
 		return
 	}
-	creative := c.player.GameMode() == protocol.GameModeCreative
-
-	stack := c.heldItem(hand)
-	stack.Count = 1
-	if !creative {
+	stack := held
+	var remainder protocol.ItemStack
+	pickup := entity.PickupCreativeOnly
+	if c.player.GameMode() != protocol.GameModeCreative {
 		var heldSlot bowFind
 		c.player.Inventory(func(inv *player.Inventory) {
 			slot := rules.SlotOfHand(inv, hand)
 			heldSlot = bowFind{slot: slot, stack: inv.Slots[slot]}
 		})
-		if !heldSlot.stack.Empty() {
-			c.consumeAmmo(heldSlot, 1)
+		stack = heldSlot.stack
+		if stack.ItemID != held.ItemID || !c.consumeAmmo(heldSlot, 1) {
+			return
 		}
+		remainder = registry.StackUseRemainder(held)
+		pickup = entity.PickupAllowed
 	}
-
-	pickup := entity.PickupAllowed
-	if creative {
-		pickup = entity.PickupCreativeOnly
-	}
+	stack.Count = 1
 	pos := c.player.Position()
 	rng := c.srv.levelRng
 	aimX, aimY, aimZ := entity.LookVector(pos.Yaw, pos.Pitch)
@@ -107,4 +105,8 @@ func (c *client) releaseTrident(hand int32, held protocol.ItemStack, strength fl
 		pickup, c.player.EntityID, c.player.UUID, stack)
 	c.srv.broadcastSoundHolder(c.theWorld(), rules.TridentSound(stack), protocol.SoundCategoryPlayer,
 		x, y, z, 1.0, 1.0)
+	if !remainder.Empty() && !c.putInHand(hand, remainder, true) {
+		c.takeResult(remainder)
+	}
+	c.startUseCooldown(held)
 }

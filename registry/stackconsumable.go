@@ -45,23 +45,22 @@ func StackConsumable(stack protocol.ItemStack) (Consumable, bool) {
 	} else if c, ok = ConsumableOf(stack.ItemID); !ok {
 		return Consumable{}, false
 	}
-	c.Remainder, _ = StackUseRemainder(stack)
+	c.Remainder = StackUseRemainder(stack)
 	return c, true
 }
 
-// StackUseRemainder returns the stack created by a use_remainder component, if present.
-func StackUseRemainder(stack protocol.ItemStack) (protocol.ItemStack, bool) {
+// StackUseRemainder returns the item stack left behind when one item is spent on use.
+func StackUseRemainder(stack protocol.ItemStack) protocol.ItemStack {
 	if stack.Removes(protocol.DataComponentUseRemainder) {
-		return protocol.ItemStack{}, false
+		return protocol.ItemStack{}
 	}
 	if remainder, ok := stack.UseRemainderOf(); ok {
 		if remainder.Count > StackMaxStackSize(remainder) {
-			return protocol.ItemStack{}, true
+			return protocol.ItemStack{}
 		}
-		return remainder, true
+		return remainder
 	}
-	remainder := ConsumableRemainderOf(stack.ItemID)
-	return remainder, !remainder.Empty()
+	return ConsumableRemainderOf(stack.ItemID)
 }
 
 // StackFood returns what a meal of the stack restores: its own food component, else its item's default.

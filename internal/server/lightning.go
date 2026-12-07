@@ -374,6 +374,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 			hits = append(hits, m)
 		}
 	}
+	protection := s.takeMobProtection()
 	s.mobsMu.Unlock()
 	s.chargeCreepers(w, charges)
 	var burned []*itemEntity
@@ -457,6 +458,7 @@ func (s *Server) boltHurt(it *boltEffect) {
 			damageEventPayload(m.ID, rules.DamageTypeLightningBolt, 0, 0))
 		s.broadcastWorld(w, protocol.IDPlayHurtAnimation, hurtAnimationPayload(m.ID, 0))
 	}
+	protection.tell()
 	if len(burned) > 0 {
 		ids := make([]int32, len(burned))
 		spills := make([]itemSpill, len(burned))
