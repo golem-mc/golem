@@ -608,6 +608,7 @@ func armArrow(it *arrowEntity, ammo protocol.ItemStack) {
 	}
 	ammo.Count = 1
 	it.arrow.PickupStack = ammo
+	it.custom, it.look.customData = customNameOfStack(ammo), ammo.CustomData()
 }
 
 func (s *Server) spawnTrident(w *world.World, x, y, z, vx, vy, vz float64,
