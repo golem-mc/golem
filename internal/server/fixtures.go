@@ -106,6 +106,9 @@ func fixtureOfTag(s *Server, w *world.World, compound nbt.Compound) *fixtureEnti
 		tag: maps.Clone(compound), tags: nbt.NewStringSet(tagsOfTag(compound)),
 	}
 	delete(ent.tag, savedVehicleKey)
+	if ent.kind == entity.FixtureCushion {
+		ent.sentVX, ent.sentVY, ent.sentVZ = entityMotionOfTag(compound)
+	}
 	s.resolveDisplayText(ent, ent.tag)
 	return ent
 }
@@ -182,7 +185,7 @@ func fixturePairing(ent *fixtureEntity) []outbound {
 	b.PutF64(ent.x)
 	b.PutF64(ent.y)
 	b.PutF64(ent.z)
-	b.PutLpVec3(0, 0, 0)
+	b.PutLpVec3(ent.sentVX, ent.sentVY, ent.sentVZ)
 	b.PutAngle(ent.pitch)
 	b.PutAngle(ent.yaw)
 	b.PutAngle(0) // head yaw

@@ -143,6 +143,12 @@ func (s *Server) bobberVehicleRoots(c *client, w *world.World, roots map[int32]i
 		}
 		s.unlockTick(&s.minecartsMu)
 	}
+	if cushion := c.cushion.Load(); cushion != nil && cushion.w == w {
+		if roots == nil {
+			roots = make(map[int32]int32)
+		}
+		roots[c.player.EntityID] = cushion.id
+	}
 	return roots
 }
 
@@ -189,6 +195,10 @@ func bobberExtraKindOf[B any, S any](tracker *trackedKind[B, S], target func(B) 
 		},
 	}
 	kind.collect = func(s *Server, w *world.World, dst []bobberExtraTarget, box entity.AABB, area chunkArea, indexed bool) []bobberExtraTarget {
+		chunks := tracker.chunks(s)
+		if indexed && chunks.Len() == 0 {
+			return dst
+		}
 		mu := tracker.lock(s)
 		mu.Lock()
 		defer mu.Unlock()
@@ -202,7 +212,7 @@ func bobberExtraKindOf[B any, S any](tracker *trackedKind[B, S], target func(B) 
 			return true
 		}
 		if indexed {
-			bodiesInChunks(tracker.chunks(s), nil, &area, visit)
+			bodiesInChunks(chunks, nil, &area, visit)
 		} else {
 			for _, b := range *tracker.list(s) {
 				visit(b)
@@ -213,25 +223,20 @@ func bobberExtraKindOf[B any, S any](tracker *trackedKind[B, S], target func(B) 
 	return kind
 }
 
-type bobberBoxBody interface {
-	BlastBox() (minX, minY, minZ, maxX, maxY, maxZ float64)
-}
-
-func bobberBoxTarget(id, typ int32, body bobberBoxBody) entity.ArrowTarget {
-	minX, minY, minZ, maxX, maxY, maxZ := body.BlastBox()
-	return entity.ArrowTarget{EntityID: id, Type: typ, MinX: minX, MinY: minY, MinZ: minZ, MaxX: maxX, MaxY: maxY, MaxZ: maxZ}
+func bobberBoxTarget(id, typ int32, box [6]float64) entity.ArrowTarget {
+	return entity.ArrowTarget{EntityID: id, Type: typ, MinX: box[0], MinY: box[1], MinZ: box[2], MaxX: box[3], MaxY: box[4], MaxZ: box[5]}
 }
 
 func tntArrowTarget(it *tntEntity) entity.ArrowTarget {
-	return bobberBoxTarget(it.tnt.ID, protocol.EntityTypeTnt, it.tnt)
+	return bobberBoxTarget(it.tnt.ID, protocol.EntityTypeTnt, corners(it.tnt.BlastBox()))
 }
 
 func fallingArrowTarget(it *fallingEntity) entity.ArrowTarget {
-	return bobberBoxTarget(it.fb.ID, protocol.EntityTypeFallingBlock, it.fb)
+	return bobberBoxTarget(it.fb.ID, protocol.EntityTypeFallingBlock, corners(it.fb.BlastBox()))
 }
 
 var bobberItemTargets = bobberExtraKindOf(&itemTracker, func(it *itemEntity) entity.ArrowTarget {
-	return bobberBoxTarget(it.item.ID, protocol.EntityTypeItem, it.item)
+	return bobberBoxTarget(it.item.ID, protocol.EntityTypeItem, corners(it.item.BlastBox()))
 }, func(it *itemEntity, dx, dy, dz float64) {
 	it.item.VX += dx
 	it.item.VY += dy
@@ -242,24 +247,56 @@ var bobberExtraKinds = [...]*bobberExtraKind{
 	bobberItemTargets,
 	bobberExtraKindOf(&tntTracker, tntArrowTarget, func(it *tntEntity, dx, dy, dz float64) { it.tnt.Push(dx, dy, dz) }),
 	bobberExtraKindOf(&boatTracker, func(it *boatEntity) entity.ArrowTarget {
-		target := bobberBoxTarget(it.boat.ID, it.entityTypeID(), it.boat)
-		target.RootVehicle = it.boat.ID
-		return target
+		return entity.BoatTarget(it.boat.ID, it.entityTypeID(), it.boat)
 	}, func(it *boatEntity, dx, dy, dz float64) { it.boat.Push(dx, dy, dz) }),
+	bobberExtraKindOf(&minecartTracker, func(it *minecartEntity) entity.ArrowTarget {
+		return entity.MinecartTarget(it.cart.ID, it.entityTypeID(), it.cart)
+	}, func(it *minecartEntity, dx, dy, dz float64) { it.cart.Push(dx, dy, dz) }),
 	bobberExtraKindOf(&fallingTracker, fallingArrowTarget, func(it *fallingEntity, dx, dy, dz float64) { it.fb.Push(dx, dy, dz) }),
 	bobberExtraKindOf(&frameTracker, func(it *frameEntity) entity.ArrowTarget {
-		return entity.ArrowTarget{EntityID: it.id, Type: frameEntityType(it), MinX: it.minX, MinY: it.minY, MinZ: it.minZ, MaxX: it.maxX, MaxY: it.maxY, MaxZ: it.maxZ}
+		return bobberBoxTarget(it.id, frameEntityType(it), frameBoxOf(it))
 	}, nil),
 	bobberExtraKindOf(&paintingTracker, func(it *paintingEntity) entity.ArrowTarget {
-		return entity.ArrowTarget{EntityID: it.id, Type: protocol.EntityTypePainting, MinX: it.minX, MinY: it.minY, MinZ: it.minZ, MaxX: it.maxX, MaxY: it.maxY, MaxZ: it.maxZ}
+		return bobberBoxTarget(it.id, protocol.EntityTypePainting, paintingBoxOf(it))
 	}, nil),
 	bobberExtraKindOf(&standTracker, func(it *armorStandEntity) entity.ArrowTarget {
-		target := bobberBoxTarget(it.stand.ID, protocol.EntityTypeArmorStand, it.stand)
+		target := bobberBoxTarget(it.stand.ID, protocol.EntityTypeArmorStand, corners(it.stand.BlastBox()))
 		target.Unhittable = it.stand.Marker
 		return target
 	}, func(it *armorStandEntity, dx, dy, dz float64) {
 		it.stand.VX += dx
 		it.stand.VY += dy
 		it.stand.VZ += dz
+	}),
+	bobberExtraKindOf(&mannequinTracker, func(it *mannequinEntity) entity.ArrowTarget {
+		m := it.mannequin
+		target := bobberBoxTarget(m.ID, protocol.EntityTypeMannequin, corners(m.BlastBox()))
+		target.Unhittable = m.Dying()
+		return target
+	}, func(it *mannequinEntity, dx, dy, dz float64) { it.mannequin.Push(dx, dy, dz) }),
+	bobberExtraKindOf(&endCrystalTracker, func(it *endCrystalEntity) entity.ArrowTarget {
+		return bobberBoxTarget(it.crystal.ID, protocol.EntityTypeEndCrystal, corners(it.crystal.BlastBox()))
+	}, func(it *endCrystalEntity, dx, dy, dz float64) {
+		it.crystal.VX += dx
+		it.crystal.VY += dy
+		it.crystal.VZ += dz
+	}),
+	bobberExtraKindOf(&knotTracker, func(it *knotEntity) entity.ArrowTarget {
+		return bobberBoxTarget(it.id, protocol.EntityTypeLeashKnot, knotBoxOf(it))
+	}, func(it *knotEntity, dx, dy, dz float64) {
+		it.vx += dx
+		it.vy += dy
+		it.vz += dz
+	}),
+	bobberExtraKindOf(&fixtureTracker, func(it *fixtureEntity) entity.ArrowTarget {
+		if it.kind != entity.FixtureCushion {
+			return entity.ArrowTarget{Unhittable: true}
+		}
+		target := bobberBoxTarget(it.id, it.typeID, fixtureBoxOf(it))
+		target.RootVehicle = it.id
+		return target
+	}, func(it *fixtureEntity, dx, dy, dz float64) {
+		v, _ := storedVec3(it.tag, "Motion")
+		it.tag["Motion"] = vec3Tag(v[0]+dx, v[1]+dy, v[2]+dz)
 	}),
 }

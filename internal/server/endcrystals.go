@@ -87,7 +87,7 @@ func spawnEndCrystalPayload(ent *endCrystalEntity) []byte {
 	c := ent.crystal
 	return spawnEntityPayload(spawnEntity{
 		id: c.ID, uuid: ent.uuid, typ: protocol.EntityTypeEndCrystal,
-		x: c.X, y: c.Y, z: c.Z, vx: c.VX, vy: c.VY, vz: c.VZ,
+		x: c.X, y: c.Y, z: c.Z, vx: ent.sentVX, vy: ent.sentVY, vz: ent.sentVZ,
 	})
 }
 
@@ -137,6 +137,7 @@ func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 }
 
 func (s *Server) registerEndCrystal(ent *endCrystalEntity) {
+	ent.sentVX, ent.sentVY, ent.sentVZ = ent.crystal.VX, ent.crystal.VY, ent.crystal.VZ
 	ent.fight = s.dragonFightOf(ent.w)
 	endCrystalTracker.register(s, ent)
 }
