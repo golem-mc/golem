@@ -739,6 +739,8 @@ func (s *Server) readMobReach() {
 	s.minecartsMu.Lock()
 	s.vehicleSpots = vehicleChunks(s.vehicleSpots, &s.minecartChunks, func(it *minecartEntity) (*world.World, float64, float64) { return it.w, it.cart.X, it.cart.Z })
 	s.minecartsMu.Unlock()
+	s.reachGate = s.reuseEntityGate(s.reachGate)
+	gate := s.reachGate
 	s.lockTick(&s.mobsMu)
 	defer s.unlockTick(&s.mobsMu)
 	for _, dim := range dims {
@@ -756,7 +758,7 @@ func (s *Server) readMobReach() {
 			}
 		}
 		if dim != nil {
-			addVehicleReach(dim, v.chunk)
+			addVehicleReach(dim, v.chunk, gate.worlds[dim.w], gate.reach)
 		}
 	}
 }
@@ -783,11 +785,14 @@ func vehicleChunks[T any](spots []vehicleSpot, ix *entity.ChunkIndex[T], at func
 }
 
 // A mob box is at most 16 blocks wide, so every mob reaching v is filed within 2 chunks of it.
-func addVehicleReach(dim *dimension, v world.ChunkPos) {
+func addVehicleReach(dim *dimension, v world.ChunkPos, gw gateWorld, reach int32) {
 	if _, ok := dim.reach.searched[v]; ok {
 		return
 	}
 	dim.reach.searched[v] = struct{}{}
+	if !chunkRandomTicks(gw.centres, reach+2, v) && len(gw.forced) == 0 && !gw.ticketed {
+		return
+	}
 	for cx := v.X - 2; cx <= v.X+2; cx++ {
 		for cz := v.Z - 2; cz <= v.Z+2; cz++ {
 			for m := range dim.mobs.chunks.In(world.ChunkPos{X: cx, Z: cz}) {
