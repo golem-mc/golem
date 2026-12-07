@@ -2,27 +2,48 @@ package combat
 
 import (
 	"math"
+	"slices"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 )
+
+type helmetWearRecorder struct {
+	amounts []int
+}
+
+func (r *helmetWearRecorder) Enable(s plugin.Server) error {
+	plugin.Listen(s, func(e *plugin.PlayerItemDamageEvent) {
+		r.amounts = append(r.amounts, e.Damage)
+	})
+	return nil
+}
+
+func (*helmetWearRecorder) Disable() {}
 
 func TestFallingAnvilRespectsHelmetComponents(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name, components string
 		damage           int32
+		events           []int
 	}{
-		{"ordinary", "", 3},
-		{"wear disabled", `[equippable={slot:"head",damage_on_hurt:false}]`, 0},
-		{"anvil resistant", `[damage_resistant={types:"minecraft:falling_anvil"}]`, 0},
+		{"ordinary", "", 3, []int{2, 1}},
+		{"wear disabled", `[equippable={slot:"head",damage_on_hurt:false}]`, 0, nil},
+		{"anvil resistant", `[damage_resistant={types:"minecraft:falling_anvil"}]`, 0, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Smith")
+			cfg := servertest.SurvivalTestConfig()
+			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+			wear := &helmetWearRecorder{}
+			srv := servertest.NewTestServerWithPlugins(t, cfg, []plugin.Registration{{Name: "wear", Plugin: wear}})
+			c := servertest.DialServer(t, srv).Join("Smith")
 			servertest.HoldTicks(t, srv)
 			c.MoveToGround(0.5, 64, 0.5, true)
 			c.Settle()
@@ -37,13 +58,18 @@ func TestFallingAnvilRespectsHelmetComponents(t *testing.T) {
 			if got := srv.InventorySlot("Smith", player.ArmorSlot); got.ItemID != int32(registry.ItemIronHelmet) || got.Damage != tc.damage {
 				t.Errorf("head slot after impact = item %d with damage %d, want iron helmet with damage %d", got.ItemID, got.Damage, tc.damage)
 			}
+			if !slices.Equal(wear.amounts, tc.events) {
+				t.Errorf("item damage events = %v, want %v", wear.amounts, tc.events)
+			}
 		})
 	}
 }
 
 func TestFallingAnvilSparesZombieHelmet(t *testing.T) {
 	t.Parallel()
-	srv, _ := servertest.Join(t, servertest.SurvivalTestConfig(), "Smith")
+	cfg := servertest.SurvivalTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, _ := servertest.Join(t, cfg, "Smith")
 	servertest.HoldTicks(t, srv)
 	srv.RunLine("time set midnight")
 	helmet := servertest.ItemStack(t, "minecraft:iron_helmet", 1)
