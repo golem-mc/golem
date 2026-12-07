@@ -27,6 +27,7 @@ type trialHost struct {
 	now     int64
 	clients []*client
 	read    bool
+	bodies  []entity.TrialPlayer
 }
 
 func (h *trialHost) GameTime() int64 { return h.now }
@@ -55,7 +56,7 @@ func (h *trialHost) players() []*client {
 }
 
 func (h *trialHost) Players() []entity.TrialPlayer {
-	var out []entity.TrialPlayer
+	out := h.bodies[:0]
 	for _, c := range h.players() {
 		pos := c.player.Position()
 		dims := c.dims(c.player.Appearance().Pose)
@@ -67,6 +68,7 @@ func (h *trialHost) Players() []entity.TrialPlayer {
 			Alive: c.Alive(), TrialOmen: trial, BadOmen: bad,
 		})
 	}
+	h.bodies = out
 	return out
 }
 
