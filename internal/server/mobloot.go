@@ -72,9 +72,8 @@ func (s *Server) tickMobLoot() {
 	s.lockTick(&s.mobsMu)
 	for _, dim := range dims {
 		dim.mobLootAreas = dim.mobLootAreas[:0]
+		markDormant(dim.w, dim.mobs.herd, gate.centres[dim.w], gate.reach)
 		for _, m := range dim.mobs.herd {
-			chunk := herdChunk(m)
-			m.Dormant = !entityTicksIn(dim.w, gate.centres[dim.w], gate.reach, chunk)
 			if m.Dormant || !m.Alive() || (!m.LootPickupEnabled() && !m.BannerGrabbing()) {
 				continue
 			}
