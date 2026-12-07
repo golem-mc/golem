@@ -82,13 +82,13 @@ func (p *Physics) diodeInput(x, y, z int32, state uint16, d int) int {
 func (p *Physics) repeaterWakeFront(x, y, z int32, f int, changes *[]BlockChange) {
 	// The vanilla front is the side opposite FACING — the output side.
 	fx, fy, fz := x+dirDelta[blocklogic.Opposite(f)][0], y+dirDelta[blocklogic.Opposite(f)][1], z+dirDelta[blocklogic.Opposite(f)][2]
-	p.redstoneNeighborChanged(fx, fy, fz, p.w.BlockAt(fx, fy, fz), changes, false, false)
+	p.redstoneNeighborChanged(fx, fy, fz, p.w.BlockAt(fx, fy, fz), changes, false, true)
 	for _, d := range updateNeighborOrder {
 		if d == f {
 			continue
 		}
 		nx, ny, nz := fx+dirDelta[d][0], fy+dirDelta[d][1], fz+dirDelta[d][2]
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, false)
+		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, true)
 	}
 }
 
