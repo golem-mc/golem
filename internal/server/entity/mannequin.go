@@ -48,6 +48,7 @@ type Mannequin struct {
 	Label             *protocol.Text
 	HideLabel         bool
 	Combust           func(ticks int, src CombustSource) int
+	located           locatedTrack
 }
 
 func NewMannequin(id int32, x, y, z float64) *Mannequin {
@@ -221,6 +222,8 @@ type MannequinStep struct {
 	DamageType  registry.DamageType
 	PowderSound registry.Sound
 	Powder      bool
+	Located     int32
+	Landing     bool
 
 	Particles     int32
 	ParticleState uint16
@@ -244,6 +247,7 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 	if !m.Attributes.Instantiated(registry.AttributeMovementSpeed) {
 		m.Attributes.Instance(registry.AttributeMovementSpeed)
 	}
+	out.Located = m.locatedStep()
 	m.TickTimers()
 	rules.StuckStep(&m.ArrowCount, &m.removeArrowTime)
 	if m.InvulnerableTime > 0 {
@@ -290,6 +294,7 @@ func (m *Mannequin) step(w World, riding bool) (out MannequinStep) {
 		}
 	}
 	out.Landed = landed
+	out.Landing = landed > 0 && m.locatedActive()
 	if landed > 0 && out.Damage == 0 {
 		block := rules.FallOn(rules.OnPosFall(w, m.X, m.Y, m.Z, width/2, landed))
 		out.Damage = rules.FallDamage(landed*block.Scale+block.Offset, m.Attributes.Value(registry.AttributeSafeFallDistance), block.Modifier)

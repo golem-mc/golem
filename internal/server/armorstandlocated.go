@@ -4,6 +4,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -28,17 +29,7 @@ func (s *Server) standLocated(l standLocated) []mobDisk {
 	minX, minY, _, maxX, maxY, _ := st.BlastBox()
 	ctx.Body = bodyLootEntity(ent.w, "minecraft:armor_stand", l.x, l.y, l.z, (maxX-minX)/2,
 		rules.LootEntityFlags{OnGround: st.OnGround}, 0, [3]float64{})
-	var apply, remove, ticked []rules.LocatedAction
-	for i, p := range st.EnchEquipment() {
-		changed := l.changed&(1<<i) != 0
-		if changed || l.changed&entity.LocatedMoved != 0 {
-			a, r := st.Located().Step(p.Slot, p.Stack, ctx, changed)
-			apply, remove = append(apply, a...), append(remove, r...)
-		}
-		if l.changed&entity.LocatedTick != 0 {
-			ticked = append(ticked, rules.LocatedEffects(p.Stack, p.Slot, true, ctx, ctx.Rand)...)
-		}
-	}
+	apply, remove, ticked := locatedPieces(st.Located(), st.EnchEquipment(), l.changed, ctx)
 	var data []byte
 	if len(apply)+len(remove) > 0 {
 		a := st.Attributes()
@@ -56,13 +47,31 @@ func (s *Server) standLocated(l standLocated) []mobDisk {
 		s.tellWatchers(ent.w, watchers, []outbound{{id: protocol.IDPlayUpdateAttributes, data: data}})
 	}
 	body := enchantTarget{uuid: ent.uuid, x: l.x, y: l.y, z: l.z, width: maxX - minX, height: maxY - minY, entityID: st.ID}
+	return s.applyLocated(ent.w, body, apply, ticked)
+}
+
+func locatedPieces(state *rules.LocatedState, pieces []rules.EnchPiece, changedMask int32, ctx *rules.EnchContext) (apply, remove, ticked []rules.LocatedAction) {
+	for i, p := range pieces {
+		changed := changedMask&(1<<i) != 0
+		if changed || changedMask&entity.LocatedMoved != 0 {
+			a, r := state.Step(p.Slot, p.Stack, ctx, changed)
+			apply, remove = append(apply, a...), append(remove, r...)
+		}
+		if changedMask&entity.LocatedTick != 0 {
+			ticked = append(ticked, rules.LocatedEffects(p.Stack, p.Slot, true, ctx, ctx.Rand)...)
+		}
+	}
+	return apply, remove, ticked
+}
+
+func (s *Server) applyLocated(w *world.World, body enchantTarget, apply, ticked []rules.LocatedAction) []mobDisk {
 	var disks []mobDisk
 	for _, a := range append(apply, ticked...) {
 		e := a.Entry.Effect
-		if d, ok := diskOf(ent.w, &e, a.Level, body); ok {
+		if d, ok := diskOf(w, &e, a.Level, body); ok {
 			disks = append(disks, d)
 		}
-		s.applyPackEffects(ent.w, e, a.Level, body)
+		s.applyPackEffects(w, e, a.Level, body)
 	}
 	return disks
 }
