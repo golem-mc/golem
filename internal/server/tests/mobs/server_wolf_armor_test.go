@@ -9,8 +9,11 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
+
+const wolfEquippableStick = `stick[equippable={slot:"body",allowed_entities:"minecraft:wolf"}]`
 
 type wolfSeen struct {
 	sounds   []string
@@ -116,7 +119,8 @@ func TestTheOwnerDressesATameWolfInArmor(t *testing.T) {
 		{`wolf_armor[!equippable]`, ""},
 		{`wolf_armor[equippable={slot:"head"}]`, ""},
 		{`wolf_armor[equippable={slot:"body",allowed_entities:"minecraft:horse"}]`, ""},
-		{`stick[equippable={slot:"body",allowed_entities:"minecraft:wolf"}]`, "minecraft:stick"},
+		{`stick[equippable={slot:"body",allowed_entities:[]}]`, ""},
+		{wolfEquippableStick, "minecraft:stick"},
 	} {
 		srv.SetWolfArmor(id, "", 0)
 		if out := srv.RunRconLine("item replace entity Owner weapon.mainhand with " + tc.held); len(out) != 1 || out[0].Translate != "commands.item.entity.replace.success.single.known_item" {
@@ -124,7 +128,7 @@ func TestTheOwnerDressesATameWolfInArmor(t *testing.T) {
 		}
 		sitting := tamable(t, srv, id).OrderedToSit
 		c.UseOn(id)
-		seen := watchWolf(t, c, srv, id, 2)
+		seen := watchWolf(t, c, srv, id, 0)
 		if body, _ := srv.WolfArmor(id); body != tc.body {
 			t.Errorf("using %s: body = %q, want %q", tc.held, body, tc.body)
 		}
@@ -133,6 +137,41 @@ func TestTheOwnerDressesATameWolfInArmor(t *testing.T) {
 		}
 		if seen.heard("minecraft:item.armor.equip_wolf") || seen.heard("minecraft:item.armor.equip_generic") != (tc.body != "") {
 			t.Errorf("using %s: sounds %v", tc.held, seen.sounds)
+		}
+	}
+}
+
+func TestDressingASilentWolfTriggersCalibratedSensors(t *testing.T) {
+	t.Parallel()
+	srv, c, id := ownedWolf(t)
+	srv.SetMobSilent(id, true)
+	srv.RunRconLine("item replace entity Owner weapon.mainhand with " + wolfEquippableStick)
+	sensor := servertest.MustState(t, "minecraft:calibrated_sculk_sensor", map[string]string{"facing": "north"})
+	for freq := 5; freq <= 6; freq++ {
+		target, _ := registry.WithInt(registry.BlockTarget.DefaultState(), registry.PropPower, freq)
+		srv.SetBlock(int32(freq), 64, 5, target)
+		srv.SetBlock(int32(freq), 64, 4, sensor)
+	}
+
+	c.UseOn(id)
+	if seen := watchWolf(t, c, srv, id, 0); seen.heard("minecraft:item.armor.equip_generic") {
+		t.Error("heard an equip sound from the silent wolf")
+	}
+	wolf, _ := srv.MobUUID(id)
+	for i, source := range []string{wolf, protocol.OfflineUUID("Owner").String()} {
+		tag, _ := srv.BlockEntityTagAt(int32(5+i), 64, 4)
+		listener, _ := nbt.Get[nbt.Compound](tag, "listener")
+		selector, _ := nbt.Get[nbt.Compound](listener, "selector")
+		event, _ := nbt.Get[nbt.Compound](selector, "event")
+		if got, _ := nbt.UUIDField(event, "source"); got.String() != source {
+			t.Errorf("frequency %d source = %s, want %s", 5+i, got, source)
+		}
+	}
+	servertest.RunTicks(t, srv, 10)
+	for freq := int32(5); freq <= 6; freq++ {
+		tag, _ := srv.BlockEntityTagAt(freq, 64, 4)
+		if got, _ := nbt.IntField(tag, "last_vibration_frequency"); got != freq {
+			t.Errorf("sensor calibrated to %d heard %d", freq, got)
 		}
 	}
 }

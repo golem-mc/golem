@@ -30,13 +30,14 @@ func runEquippable(e *env) error {
 		return fmt.Errorf("%w; run `mise run reference:reports`", err)
 	}
 	type worn struct {
-		slot      string
-		swappable bool
-		allowed   string
-		sound     string
-		sheared   bool
-		shearing  string
-		flags     [3]bool
+		slot       string
+		swappable  bool
+		allowed    string
+		hasAllowed bool
+		sound      string
+		sheared    bool
+		shearing   string
+		flags      [3]bool
 	}
 	items := map[string]worn{}
 	bySlot := map[string]int{}
@@ -104,7 +105,7 @@ func runEquippable(e *env) error {
 				}
 			}
 		}
-		items[name] = worn{slot, swappable, allowed, sound, sheared, shearing, flags}
+		items[name] = worn{slot, swappable, allowed, equippable["allowed_entities"] != nil, sound, sheared, shearing, flags}
 		bySlot[slot]++
 	}
 
@@ -116,8 +117,9 @@ func runEquippable(e *env) error {
 type EquippableItem struct {
 	Slot      string
 	Swappable bool
-	// Entities is the allowed_entities component: an entity type, a
-	// comma-separated list of them or a #tag; empty allows every entity.
+	// HasAllowedEntities distinguishes an empty list of permitted wearers from an omitted restriction.
+	HasAllowedEntities bool
+	// Entities names permitted entity types as a comma-separated list or a #tag.
 	Entities string
 	// EquipSound is the equip_sound component, played when a mob or stand is
 	// dressed in the item.
@@ -149,7 +151,7 @@ var Equippable = map[string]EquippableItem{
 `)
 	for _, name := range sortedKeys(items) {
 		w := items[name]
-		f.Printf("\t%s: {Slot: %s, Swappable: %t, Entities: %s, EquipSound: %s, CanBeSheared: %t, ShearingSound: %s, Dispensable: %t, DamageOnHurt: %t, EquipOnInteract: %t},\n", gogen.Quote(name), gogen.Quote(w.slot), w.swappable, gogen.Quote(w.allowed), sounds.holder(w.sound), w.sheared, sounds.holder(w.shearing), w.flags[0], w.flags[1], w.flags[2])
+		f.Printf("\t%s: {Slot: %s, Swappable: %t, HasAllowedEntities: %t, Entities: %s, EquipSound: %s, CanBeSheared: %t, ShearingSound: %s, Dispensable: %t, DamageOnHurt: %t, EquipOnInteract: %t},\n", gogen.Quote(name), gogen.Quote(w.slot), w.swappable, w.hasAllowed, gogen.Quote(w.allowed), sounds.holder(w.sound), w.sheared, sounds.holder(w.shearing), w.flags[0], w.flags[1], w.flags[2])
 	}
 	f.WriteString("}\n")
 	e.logf("equippable items: %d by slot: %v", len(items), bySlot)

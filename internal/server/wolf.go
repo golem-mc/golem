@@ -40,11 +40,11 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 			c.spendHeld(hand)
 			return true, nil
 		case equipped:
+			item, _ := registry.StackEquippable(held)
+			s.equipFeedback(ent.w, item, equipFx{x: x, y: y, z: z, category: protocol.SoundCategoryNeutral,
+				silent: silent, event: true, ctx: rules.GameEventContext{Mob: ent.uuid}})
 			c.spendHeld(hand)
-			if !silent {
-				item, _ := registry.StackEquippable(held)
-				s.broadcastSoundHolder(ent.w, item.EquipSound, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
-			}
+			s.gameEvent(ent.w, rules.GameEventEntityInteract, x, y, z, c.gameEventContext(0))
 			return true, nil
 		case repaired:
 			c.spendHeld(hand)
