@@ -968,7 +968,9 @@ func (s *Server) summonArmorStand(w *world.World, x, y, z float64, tag nbt.Compo
 	ent.stand.SetPos(x, y, z)
 	ent.spawnReason = spawnReasonCode(reason)
 	standTracker.register(s, ent)
-	s.bodySpawned(ent.uuid, reason)
+	if !s.bodySpawned(ent.uuid, reason) {
+		return nil, errSpawnCancelled
+	}
 	return ent, nil
 }
 

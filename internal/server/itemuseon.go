@@ -95,8 +95,8 @@ var itemUsesOn = []itemUseOn{
 		return c.placeEndCrystal(u.hand, u.x, u.y, u.z)
 	}},
 	{itemIs(registry.ItemFireworkRocket), func(c *client, u useOnClick) (useOnResult, error) {
-		return useOnIf(c.launchFireworkOnFace(u.hand, u.x, u.y, u.z, u.ctx.Face,
-			u.ctx.CursorX, u.ctx.CursorY, u.ctx.CursorZ))
+		return c.launchFireworkOnFace(u.hand, u.x, u.y, u.z, u.ctx.Face,
+			u.ctx.CursorX, u.ctx.CursorY, u.ctx.CursorZ)
 	}},
 	{itemIs(registry.ItemMinecart, registry.ItemChestMinecart, registry.ItemFurnaceMinecart,
 		registry.ItemTntMinecart, registry.ItemHopperMinecart, registry.ItemCommandBlockMinecart), func(c *client, u useOnClick) (useOnResult, error) {

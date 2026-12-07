@@ -119,16 +119,16 @@ func (c *client) handleUseFirework(hand int32) bool {
 	return true
 }
 
-func (c *client) launchFireworkOnFace(hand, x, y, z, face int32, cursorX, cursorY, cursorZ float32) (handled bool, err error) {
+func (c *client) launchFireworkOnFace(hand, x, y, z, face int32, cursorX, cursorY, cursorZ float32) (useOnResult, error) {
 	if c.fallFlying.Load() {
-		return false, nil
+		return useOnPass, nil
 	}
 	held := c.heldItem(hand)
 	if registry.Item(held.ItemID) != registry.ItemFireworkRocket {
-		return false, nil
+		return useOnPass, nil
 	}
 	if face < 0 || int(face) >= len(protocol.FaceOffset) {
-		return false, nil
+		return useOnRejected, nil
 	}
 	nx, ny, nz := protocol.FaceOffset[face][0], protocol.FaceOffset[face][1], protocol.FaceOffset[face][2]
 	it := c.srv.spawnFirework(c.theWorld(), held,
@@ -137,21 +137,23 @@ func (c *client) launchFireworkOnFace(hand, x, y, z, face int32, cursorX, cursor
 		float64(z)+float64(cursorZ)+float64(nz)*entity.FireworkPlaceOffset,
 		c.player.EntityID, c.player.UUID, 0)
 	if it == nil {
-		return false, nil
+		return useOnRejected, nil
 	}
 	c.awardUsedHeld(hand)
 	if c.player.GameMode() != protocol.GameModeCreative {
 		if err := c.consumeHeld(hand); err != nil {
-			return true, err
+			return useOnConsumed, err
 		}
 	}
-	return true, nil
+	return useOnConsumed, nil
 }
 
 func (s *Server) spawnFirework(w *world.World, stack protocol.ItemStack, x, y, z float64,
 	ownerID int32, ownerUUID uuid.UUID, attached int32) *fireworkEntity {
 	it := s.newFirework(w, stack, x, y, z, ownerID, ownerUUID, attached)
-	s.launchFirework(it)
+	if !s.launchFirework(it) {
+		return nil
+	}
 	return it
 }
 

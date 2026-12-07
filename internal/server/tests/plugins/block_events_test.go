@@ -12,6 +12,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
 )
@@ -196,26 +197,60 @@ func TestCancelledBlockItemSpawns(t *testing.T) {
 			e.SetCancelled(true)
 		})
 	})
+	emptyTag, err := nbt.EncodeNetwork(nbt.Compound{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var standData protocol.Buffer
+	standData.PutVarInt(int32(registry.EntityTypeArmorStand))
+	standData.PutRaw(emptyTag)
+	standEgg := protocol.ItemStack{
+		ItemID: int32(registry.ItemPigSpawnEgg),
+		Count:  2,
+		Raw:    []protocol.RawComponent{{Type: protocol.DataComponentEntityData, Data: standData.Bytes()}},
+	}
 	d := servertest.DigTarget
 	for _, tc := range []struct {
 		block  registry.Block
-		item   registry.Item
+		stack  protocol.ItemStack
 		entity registry.EntityType
+		resync bool
 	}{
-		{registry.BlockStone, registry.ItemPigSpawnEgg, registry.EntityTypePig},
-		{registry.BlockRail, registry.ItemMinecart, registry.EntityTypeMinecart},
+		{registry.BlockStone, protocol.ItemStack{ItemID: int32(registry.ItemPigSpawnEgg), Count: 1}, registry.EntityTypePig, false},
+		{registry.BlockStone, standEgg, registry.EntityTypeArmorStand, false},
+		{registry.BlockStone, protocol.ItemStack{ItemID: int32(registry.ItemFireworkRocket), Count: 2}, registry.EntityTypeFireworkRocket, false},
+		{registry.BlockRail, protocol.ItemStack{ItemID: int32(registry.ItemMinecart), Count: 1}, registry.EntityTypeMinecart, true},
 	} {
 		srv.SetBlock(d[0], d[1], d[2], tc.block.DefaultState())
-		srv.GiveSlot("Miner", player.HotbarSlot, protocol.ItemStack{ItemID: int32(tc.item), Count: 1})
+		srv.GiveSlot("Miner", player.HotbarSlot, tc.stack)
+		var synced *protocol.ItemStack
 		calls := expectCalls(srv)
 		c.UseBlock(d[0], d[1], d[2])
-		calls.settle(t, c, nil)
+		calls.settle(t, c, func(id int32, data []byte) {
+			if id != protocol.IDPlayContainerSlot {
+				return
+			}
+			r := protocol.NewReader(data)
+			if r.ReadVarInt() != 0 {
+				return
+			}
+			r.ReadVarInt()
+			if r.ReadI16() != player.HotbarSlot {
+				return
+			}
+			if got, ok := r.ReadSlot(); ok {
+				synced = &got
+			}
+		})
 		if len(spawns) != 1 || spawns[0] != tc.entity {
-			t.Fatalf("spawn events for %s = %v", tc.item.Name(), spawns)
+			t.Fatalf("spawn events for %s = %v", tc.entity, spawns)
 		}
 		spawns = nil
-		if got := srv.InventorySlot("Miner", player.HotbarSlot); got.ItemID != int32(tc.item) || got.Count != 1 {
-			t.Errorf("held stack after cancelled %s = %+v", tc.entity, got)
+		if got := srv.InventorySlot("Miner", player.HotbarSlot); got.ItemID != tc.stack.ItemID || got.Count != tc.stack.Count {
+			t.Errorf("held stack after cancelled %s = %+v, want item %d count %d", tc.entity, got, tc.stack.ItemID, tc.stack.Count)
+		}
+		if tc.resync && (synced == nil || synced.ItemID != tc.stack.ItemID || synced.Count != tc.stack.Count) {
+			t.Errorf("slot correction after cancelled %s = %+v, want item %d count %d", tc.entity, synced, tc.stack.ItemID, tc.stack.Count)
 		}
 		for _, criterion := range []string{"item", "any"} {
 			if srv.AdvancementObtained("Miner", "spawn:use", criterion) {

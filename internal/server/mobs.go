@@ -2129,8 +2129,9 @@ func (s *Server) structureMobFinalizer(dim string) world.StructureMobFinalizer {
 }
 
 var (
-	errDuplicateUUID = errors.New("duplicate uuid")
-	errNotSimulated  = errors.New("mob kind not simulated")
+	errDuplicateUUID  = errors.New("duplicate uuid")
+	errNotSimulated   = errors.New("mob kind not simulated")
+	errSpawnCancelled = errors.New("spawn cancelled")
 )
 
 func (s *Server) spawnBareSummonedMob(dim *dimension, kind entity.MobType, x, y, z float64, reason uint8) int32 {

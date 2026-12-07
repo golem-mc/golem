@@ -971,6 +971,7 @@ func (c *client) placeMinecart(hand, x, y, z int32) (useOnResult, error) {
 		held.Raw = nil
 	}
 	if _, ok := c.srv.spawnMinecartFromItem(w, kind, sx, sy, sz, held, plugin.SpawnDefault); !ok {
+		c.resyncHand(hand)
 		return useOnRejected, nil
 	}
 	c.gameEventAt(rules.GameEventEntityPlace, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, w.BlockAt(x, y-1, z))
