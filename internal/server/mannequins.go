@@ -130,8 +130,17 @@ func (s *Server) tickMannequins() {
 		return
 	}
 	teams := s.pushTeams()
-	pushes := s.mannequinPushInputs(teams)
-	mannequinTracker.pass(s, s.trackingWatchers(), true)
+	gate := s.newEntityGate()
+	pushes := s.mannequinPushInputs(teams, gate)
+	var held []*mannequinEntity
+	mannequinTracker.passUnless(s, s.trackingWatchers(), true, func(ent *mannequinEntity) bool {
+		if ent.riding() || gate.ticksLoaded(ent.w, ent.mannequin.X, ent.mannequin.Z) {
+			return false
+		}
+		held = append(held, ent)
+		return true
+	})
+	defer func() { mannequinTracker.dormantPass(s, held) }()
 	var effects []mannequinTickEffect
 	var travels []portalTravel[*mannequinEntity]
 	var gates []gatewayTouch
@@ -139,7 +148,6 @@ func (s *Server) tickMannequins() {
 	var tramples []mobTrample
 	var steps []groundStep
 	var snows []cellSpot
-	gate := s.newEntityGate()
 	s.lockTick(&s.mannequinsMu)
 	alive := s.mannequins[:0]
 	stepping := s.mannequinStepScratch[:0]

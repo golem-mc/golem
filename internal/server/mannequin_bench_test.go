@@ -148,11 +148,11 @@ func BenchmarkMannequinPushInputsMobs(b *testing.B) {
 		w:         w,
 	})
 	teams := s.pushTeams()
-	s.mannequinPushInputs(teams)
+	s.mannequinPushInputs(teams, s.newEntityGate())
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		s.mannequinPushInputs(teams)
+		s.mannequinPushInputs(teams, s.newEntityGate())
 	}
 }
 
@@ -220,5 +220,34 @@ func BenchmarkTickMannequinsHoney(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		tick()
+	}
+}
+
+func BenchmarkTickMannequinsDormant(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	dim := s.allDims()[0]
+	addBlockBenchPlayers(b, s, w, 1, -3, 3)
+	far := func(i int) (float64, float64) {
+		return float64(320 + (i*37)%320), float64(320 + (i*91)%320)
+	}
+	y := float64(world.GroundLevel)
+	for i := range 300 {
+		x, z := far(i)
+		s.registerMannequin(&mannequinEntity{
+			mannequin: entity.NewMannequin(s.nextEntity(), x, y, z),
+			w:         w,
+		})
+	}
+	for i := range 2000 {
+		x, z := far(i)
+		s.spawnMobInDim(dim, entity.TypeCow, x, y, z, int64(i+1), nil)
+	}
+	for range 5 {
+		s.tickMannequins()
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		s.tickMannequins()
 	}
 }
