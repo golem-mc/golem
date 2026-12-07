@@ -3208,6 +3208,10 @@ func (m *Mob) InvulnerableTo(damageType registry.DamageType, creative bool) bool
 	if m.Creaking.bound && !rules.InvulnerabilityBypassed(damageType) {
 		return true
 	}
+	if anyEnchanted(m.Worn, m.MainHand, m.OffHand) &&
+		rules.ImmuneToDamage(m.EnchEquipment(), &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID()}) {
+		return true
+	}
 	if m.Type == TypeWither && m.witherRefuses(damageType) {
 		return true
 	}
@@ -3477,13 +3481,17 @@ func (m *Mob) HurtByMobWith(amount float64, damageType registry.DamageType, sour
 		m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
 		return HurtResult{Accepted: true, Softened: true}
 	}
-	mayLand, soft := m.throughWindow(amount, damageType, false, true, false, hurtContext{causeID: source.ID, direct: direct})
+	var effectiveness float64
+	if damageType == rules.DamageTypeMobAttack || damageType == rules.DamageTypeMobAttackNoAggro {
+		effectiveness = rules.ArmourEffectiveness(source.MainHand, &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID(), Attacker: source.TypeID(), DirectAttacker: source.TypeID()})
+	}
+	mayLand, soft := m.throughWindow(amount, damageType, false, true, false, hurtContext{causeID: source.ID, direct: direct, effectiveness: effectiveness})
 	if mayLand == 0 {
 		return HurtResult{}
 	}
 	if !m.wolfArmorTakes(mayLand, damageType) {
 		if !rules.ArmourBypassed(damageType) {
-			mayLand = m.armoured(mayLand)
+			mayLand = m.armouredBy(mayLand, effectiveness)
 		}
 		m.loseHealth(m.absorb(m.afterResistance(mayLand, damageType)))
 	}
@@ -3761,7 +3769,7 @@ func (m *Mob) stepOnBlock(w World, events []MobEvent) []MobEvent {
 		return events
 	}
 	x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.BbWidth()/2)
-	livingHotFloorContact(state, m.SteppingCarefully(), m.EnchEquipment, func(amount float64, typ registry.DamageType) {
+	livingHotFloorContact(state, m.SteppingCarefully(), func(amount float64, typ registry.DamageType) {
 		events = m.burnBite(amount, typ, events)
 	})
 	kind := MobSteppedOnSculk
