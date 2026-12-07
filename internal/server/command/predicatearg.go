@@ -131,6 +131,7 @@ func parsePredicate(text string, layers *registry.PackLayers) (registry.LootCond
 	if n != len(text) {
 		return nil, &ParseError{Key: "command.unknown.argument", Cursor: n}
 	}
+	datapack.MarkTypedNBT(tag)
 	data, err := json.Marshal(datapack.TagJSON(tag))
 	if err == nil {
 		var cond registry.LootCondition

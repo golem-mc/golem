@@ -217,6 +217,11 @@ func entityComponentsMatch(p registry.LootEntityPredicate, e LootEntity) bool {
 			return false
 		}
 	}
+	for name, want := range p.ExactTagComponents {
+		if got, ok := entityTagComponent(e, name); !ok || !nbt.Equal(want, got) {
+			return false
+		}
+	}
 	for _, t := range p.ComponentTests {
 		switch {
 		case t.Never:

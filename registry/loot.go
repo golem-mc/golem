@@ -484,6 +484,8 @@ type LootEntityPredicate struct {
 	Components map[string]string
 	// TagComponents maps a LootEntityTagComponents name to the value its saved field must equal.
 	TagComponents map[string]nbt.Tag
+	// ExactTagComponents are TagComponents that came from SNBT and must equal the saved field type for type.
+	ExactTagComponents map[string]nbt.Tag
 	// ComponentTests are the entity's partial component predicates.
 	ComponentTests []LootComponentTest
 	// Location, SteppingOn and MovementAffectedBy test the block at the entity's position, below it and under its movement; Distance the offset from the roll's origin; Movement its known movement; Slots the stacks in named slot ranges.
