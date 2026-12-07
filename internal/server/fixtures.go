@@ -160,29 +160,15 @@ func fixtureTagWithMode(ent *fixtureEntity, id string, mode entityTagMode) *nbt.
 		tag.Set("data", data)
 	}
 	entity.FixtureSaved(ent.kind, ent.tag, tag)
-	for _, key := range nbt.HashOrderedKeys(ent.tag) {
-		switch key {
-		case "id", "Pos", "Rotation", "UUID", "Tags", "Team":
-			continue
-		case "NoAI", "CanPickUpLoot", "PersistenceRequired", "LeftHanded", "drop_chances",
-			"leash", "home_pos", "home_radius", "DeathLootTable", "DeathLootTableSeed":
-			continue
-		case "brightness":
-			if entity.IsDisplayFixture(ent.kind) {
-				continue
+	if riders, ok := ent.tag[passengersKey].(nbt.List); ok {
+		riders.Items = mode.carriedPassengerTags(riders.Items)
+		tag.Set(passengersKey, riders)
+	}
+	if mode != commandEntityTag {
+		for _, key := range []string{spawnReasonNBTKey, originNBTKey} {
+			if value, ok := ent.tag[key]; ok {
+				tag.Set(key, value)
 			}
-		case spawnReasonNBTKey, originNBTKey:
-			if mode == commandEntityTag {
-				continue
-			}
-		}
-		if _, written := tag.Entries()[key]; !written {
-			value := ent.tag[key]
-			if riders, ok := value.(nbt.List); key == passengersKey && ok {
-				riders.Items = mode.carriedPassengerTags(riders.Items)
-				value = riders
-			}
-			tag.Set(key, value)
 		}
 	}
 	return tag

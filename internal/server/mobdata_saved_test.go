@@ -15,7 +15,7 @@ func TestMobOfTagKeepsOnlyUnmodelledKeys(t *testing.T) {
 		"id":             nbt.String("minecraft:zombie"),
 		mobEntityTags[1]: nbt.Int(1),
 		modelled:         nbt.Int(2),
-		"zz_unknown":     nbt.Int(3),
+		"Steps":          nbt.Int(3),
 	}
 	ent := mobOfTag(s, nil, compound)
 	if ent == nil {
@@ -25,7 +25,7 @@ func TestMobOfTagKeepsOnlyUnmodelledKeys(t *testing.T) {
 	for k := range ent.saved {
 		keys = append(keys, k)
 	}
-	if !slices.Equal(keys, []string{"zz_unknown"}) {
-		t.Fatalf("saved keys = %v, want [zz_unknown]", keys)
+	if !slices.Equal(keys, []string{"Steps"}) {
+		t.Fatalf("saved keys = %v, want [Steps]", keys)
 	}
 }
