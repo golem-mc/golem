@@ -59,15 +59,23 @@ func armorCrackLevel(s protocol.ItemStack) int {
 }
 
 func (m *Mob) wolfArmorTakes(amount float64, damageType registry.DamageType) bool {
-	if m.Type != TypeWolf || !m.WearsWolfArmor() || damageType.InTag(registry.DamageTypeTagIDBypassesWolfArmor) {
+	if m.Type != TypeWolf || !m.WearsWolfArmor() {
 		return false
 	}
+	absorbs := !damageType.InTag(registry.DamageTypeTagIDBypassesWolfArmor)
+	if !absorbs && damageType.InTag(registry.DamageTypeTagIDBypassesArmor) {
+		return false
+	}
+	wear := int32(math.Ceil(amount))
+	if !absorbs {
+		wear = int32(max(1, float32(amount)/4))
+	}
 	before := armorCrackLevel(m.Body)
-	worn, broke := rules.Wear(m.Body, rules.ProcessDurabilityChange(m.Body, int32(math.Ceil(amount)), m.Rand))
+	worn, broke := rules.Wear(m.Body, rules.ProcessDurabilityChange(m.Body, wear, m.Rand))
 	m.SetEquipment(6, worn)
 	m.armorCracked = m.armorCracked || armorCrackLevel(worn) != before
 	m.armorBroke = m.armorBroke || broke
-	return true
+	return absorbs
 }
 
 func (m *Mob) wolfArmorStep(events []MobEvent) []MobEvent {
