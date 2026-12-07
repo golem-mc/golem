@@ -272,6 +272,8 @@ func addContainerColumns[T any](cols map[[2]int32]vehicleBucket[T], spare *[][]*
 	}
 }
 
+const cartIndexQueries = 64
+
 func (s *Server) indexCartColumns(w *world.World) {
 	s.boatsMu.Lock()
 	defer s.boatsMu.Unlock()

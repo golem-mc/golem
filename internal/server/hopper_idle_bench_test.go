@@ -287,3 +287,31 @@ func BenchmarkVehicleColumnDispatch(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkFewHoppersManyCarts(b *testing.B) {
+	for _, carts := range []int{0, 500} {
+		b.Run(strconv.Itoa(carts)+"_chest_carts", func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 2)
+			y := int32(world.GroundLevel + 3)
+			hopper := registry.MustState("minecraft:hopper", map[string]string{"facing": "down", "enabled": "true"})
+			for x := range int32(4) {
+				w.SetBlock(x, y, 0, hopper)
+				w.EnsureBlockEntity(x, y, 0, world.KindHopper)
+			}
+			w.FlushLighting()
+			holdBlockBenchChunks(b, s, w, 2)
+			for i := range carts {
+				s.spawnMinecart(w, "minecraft:chest_minecart", float64(200+i%20), float64(y), float64(200+i/20))
+			}
+			for range 10 {
+				w.TickTime()
+				s.tickBlockEntities()
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				w.TickTime()
+				s.tickBlockEntities()
+			}
+		})
+	}
+}

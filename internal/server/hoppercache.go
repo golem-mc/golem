@@ -50,7 +50,7 @@ func (s *Server) hopperTarget(w *world.World, cache *world.HopperTargetCache, x,
 	if cache.Entities[0] != nil {
 		return singleTarget{cache.Entities[0]}
 	}
-	s.hopperVehicleQueried = true
+	s.hopperVehicleQueries++
 	return s.entityContainerAt(w, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, nil)
 }
 
