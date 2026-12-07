@@ -34,3 +34,27 @@ func TestStandTouchingPowderSnowClearsItsFallDistanceAndKeepsRising(t *testing.T
 		t.Errorf("y = %v, want about 190.96", got)
 	}
 }
+
+func TestStandInPowderSnowFreezesUnlessWearingLeatherBoots(t *testing.T) {
+	t.Parallel()
+	srv, _ := servertest.Join(t, mannequinConfig(), "Watcher")
+	servertest.HoldTicks(t, srv)
+	srv.RunLine("setblock 2 190 2 powder_snow")
+	srv.RunLine("setblock 6 190 2 powder_snow")
+	srv.RunLine("summon armor_stand 2.5 190 2.5 {Tags:[bare],NoGravity:1b}")
+	srv.RunLine("summon armor_stand 6.5 190 2.5 {Tags:[shod],NoGravity:1b,equipment:{feet:{id:leather_boots,count:1}}}")
+	servertest.RunTicks(t, srv, 30)
+	frozen := func(tag string) string {
+		fb := srv.RunLine("data get entity @e[tag=" + tag + ",limit=1] TicksFrozen")
+		if len(fb) != 1 || len(fb[0].With) != 2 {
+			return ""
+		}
+		return fb[0].With[1].Plain()
+	}
+	if got := frozen("bare"); got != "30" {
+		t.Errorf("bare stand TicksFrozen = %q, want 30", got)
+	}
+	if got := frozen("shod"); got != "" {
+		t.Errorf("stand in leather boots TicksFrozen = %q, want none", got)
+	}
+}
