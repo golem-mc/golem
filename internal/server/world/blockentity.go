@@ -826,7 +826,7 @@ func (b *BlockEntity) ApplyItemStack(stack protocol.ItemStack) {
 		}
 		b.Put(i, entry)
 	}
-	if stack.CustomName != nil {
+	if stack.CustomName != nil || slices.Contains(implicitComponentNames(b.Kind), "minecraft:custom_name") {
 		b.CustomName = stack.CustomName
 	}
 	// A stack without the component unlocks the container, over any lock

@@ -678,6 +678,7 @@ func (s *Server) dispenseShulkerBox(w *world.World, visit dispenseVisit, d world
 					b.LoadBlockEntityData(typeID, tag)
 				}
 				b.ApplyItemStack(visit.taken)
+				b.ApplyLeftoverComponents(visit.taken)
 			})
 		}
 		s.broadcastSoundID(w,
