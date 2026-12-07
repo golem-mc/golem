@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -87,6 +88,42 @@ func BenchmarkRollBreakDropShulkerBox(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		s.rollBreakDrop(w, e)
+	}
+}
+
+func BenchmarkPistonBreakDecoratedPot(b *testing.B) {
+	s, w := newBlockBenchServer(b, 0)
+	p := s.physicsFor(w)
+	const y = world.GroundLevel
+	w.SetBlock(2, y, 4, registry.MustState("minecraft:piston", map[string]string{"facing": "east"}))
+	power := registry.BlockRedstoneBlock.DefaultState()
+	var tick int64
+	setPower := func(state, old uint16) {
+		w.SetBlock(1, y, 4, state)
+		p.NotifyChanged(1, y, 4, old)
+		for range 4 {
+			tick++
+			changes, _, _, effects := p.Tick(tick)
+			for _, e := range effects {
+				s.tellEffect(w, e)
+			}
+			p.RecycleTickResults(changes, effects)
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		w.SetBlock(3, y, 4, registry.BlockDecoratedPot.DefaultState())
+		pot := w.EnsureBlockEntity(3, y, 4, world.KindDecoratedPot)
+		pot.Slots[0] = protocol.ItemStack{ItemID: int32(registry.ItemDiamond), Count: 1}
+		setPower(power, 0)
+		setPower(0, power)
+		if len(s.items) == 0 {
+			b.Fatal("the piston dropped no items")
+		}
+		for _, it := range s.items {
+			s.DiscardItem(it.item.ID)
+		}
+		s.tickItems()
 	}
 }
 

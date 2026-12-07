@@ -28,6 +28,15 @@ func (g *OverworldGenerator) setBiomeSource() {
 	g.fixedCells.mask = g.computeBiomes(0, 0, &g.fixedCells.grid)
 }
 
+func (g *OverworldGenerator) setFixedBiome(name string) bool {
+	biome, ok := overworldBiomeNamed(name)
+	if ok {
+		g.single, g.hasSingle = biome, true
+		g.terrain, g.preset = g.terrainPreset(), presetSingleBiome
+	}
+	return ok
+}
+
 func (g *OverworldGenerator) singleBiome() terrain.OverworldBiome {
 	if g.hasSingle {
 		return g.single

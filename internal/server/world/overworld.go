@@ -116,18 +116,17 @@ func (g *OverworldGenerator) setSeed(seed int64) {
 
 func NewGenerator(dir, levelType, levelSeed, generatorSettings string) Generator {
 	spec := strings.TrimSpace(levelSeed)
-	if stored, flat, ok := storedGenerator(dir); ok {
-		levelType = stored
-		if flat != nil {
-			return flatGenerator(flat, spec)
+	cfg := storedGenerator(dir)
+	if cfg.levelType == "" {
+		cfg.levelType = parseLevelType(levelType)
+	}
+	switch cfg.levelType {
+	case levelTypeFlat:
+		if cfg.flat == nil {
+			cfg.flat = flatGeneratorFromSettings(generatorSettings)
 		}
-	} else {
-		levelType = parseLevelType(levelType)
-	}
-	if levelType == levelTypeFlat {
-		return flatGenerator(flatGeneratorFromSettings(generatorSettings), spec)
-	}
-	if levelType == levelTypeDebug {
+		return flatGenerator(cfg.flat, spec)
+	case levelTypeDebug:
 		g := newDebugGenerator()
 		if spec != "" {
 			g.seed = ParseSeed(spec)
@@ -136,10 +135,17 @@ func NewGenerator(dir, levelType, levelSeed, generatorSettings string) Generator
 		}
 		return g
 	}
-	if spec != "" {
-		return NewOverworldGeneratorFor(levelType, ParseSeed(spec))
+	g := &OverworldGenerator{preset: presetOf(cfg.levelType), deferred: spec == ""}
+	if g.preset == presetNormal && cfg.levelType != levelTypeNormal {
+		slog.Warn("unsupported noise settings, using overworld terrain", "settings", cfg.levelType)
 	}
-	return &OverworldGenerator{deferred: true, preset: presetOf(levelType)}
+	if cfg.fixedBiome != "" && !g.setFixedBiome(cfg.fixedBiome) {
+		slog.Warn("unsupported fixed overworld biome", "biome", cfg.fixedBiome)
+	}
+	if !g.deferred {
+		g.setSeed(ParseSeed(spec))
+	}
+	return g
 }
 
 func flatGenerator(flat *FlatGenerator, spec string) Generator {

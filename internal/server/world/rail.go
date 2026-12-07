@@ -4,15 +4,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Rail shapes: a rail landing (placed, set by command or moved by piston)
-// derives its shape from the neighbouring rails and re-links them, and a plain
-// rail with three rail columns around it re-derives when a signal source
-// changes beside it. This file is the engine's twin of vanilla's RailState; the
-// powered family's POWERED re-read is power, not shape, and lives in
-// redstone_rail.go.
-// vanilla: BaseRailBlock.onPlace, RailBlock.updateState, RailState
-
-// blockSet marks the given blocks in a table indexed by Block.
 func blockSet(blocks ...registry.Block) *[registry.BlockCount]bool {
 	t := new([registry.BlockCount]bool)
 	for _, b := range blocks {
@@ -22,20 +13,12 @@ func blockSet(blocks ...registry.Block) *[registry.BlockCount]bool {
 }
 
 var (
-	// railBlocks are the four rails, the BaseRailBlock family sharing the
-	// minecraft:rails tag.
-	// vanilla: BaseRailBlock.isRail
 	railBlocks = blockSet(registry.BlockRail, registry.BlockPoweredRail,
 		registry.BlockDetectorRail, registry.BlockActivatorRail)
-	// straightRailBlocks are the powered, detector and activator rails, whose
-	// shape carries no curves (vanilla's isStraight).
 	straightRailBlocks = blockSet(registry.BlockPoweredRail,
 		registry.BlockDetectorRail, registry.BlockActivatorRail)
 )
 
-// railConnOffsets is each shape's two ends as offsets from the rail; an
-// ascending shape's raised end reaches over its neighbour.
-// vanilla: RailState.updateConnections
 var railConnOffsets = map[string][2][3]int32{
 	"north_south":     {{0, 0, -1}, {0, 0, 1}},
 	"east_west":       {{-1, 0, 0}, {1, 0, 0}},
@@ -49,23 +32,15 @@ var railConnOffsets = map[string][2][3]int32{
 	"north_east":      {{1, 0, 0}, {0, 0, -1}},
 }
 
-// railState is a rail and the connections its shape reaches, at the heights it
-// meets them. The state a placement first lands on is rules.PlacementOverrides'
-// axis choice.
-// vanilla: RailState
 type railState struct {
-	p     *Physics
-	state uint16
-	// shape is the shape the rail carries or is about to be written with.
-	shape string
-	// straight is false only for the plain rail, which has curves.
+	p        *Physics
+	state    uint16
+	shape    string
 	straight bool
 	x, y, z  int32
 	conns    [][3]int32
 }
 
-// railAround builds the rail state at (x, y, z) from its shape; a non-rail
-// returns false.
 func (p *Physics) railAround(x, y, z int32, state uint16) (railState, bool) {
 	block := registry.BlockOf(state)
 	if !railBlocks[block] {
@@ -77,7 +52,6 @@ func (p *Physics) railAround(x, y, z int32, state uint16) (railState, bool) {
 	return r, true
 }
 
-// resetConnections re-reads the connections off r.shape.
 func (r *railState) resetConnections() {
 	r.conns = r.conns[:0]
 	for _, off := range railConnOffsets[r.shape] {
@@ -85,9 +59,6 @@ func (r *railState) resetConnections() {
 	}
 }
 
-// railAtColumn finds the rail a connection reaches: the cell, then one above,
-// then one below.
-// vanilla: RailState.getRail
 func (p *Physics) railAtColumn(x, y, z int32) (railState, bool) {
 	for _, dy := range [3]int32{0, 1, -1} {
 		if r, ok := p.railAround(x, y+dy, z, p.w.BlockAt(x, y+dy, z)); ok {
@@ -97,16 +68,10 @@ func (p *Physics) railAtColumn(x, y, z int32) (railState, bool) {
 	return railState{}, false
 }
 
-// railInCell reports a rail in exactly the cell, the ascending shapes' read one
-// up.
-// vanilla: BaseRailBlock.isRail
 func (p *Physics) railInCell(x, y, z int32) bool {
 	return railBlocks[registry.BlockOf(p.w.BlockAt(x, y, z))]
 }
 
-// hasConn reports whether a connection stands in column (x, z); only the column
-// decides, not the height.
-// vanilla: RailState.hasConnection
 func (r *railState) hasConn(x, z int32) bool {
 	for _, c := range r.conns {
 		if c[0] == x && c[2] == z {
@@ -116,9 +81,6 @@ func (r *railState) hasConn(x, z int32) bool {
 	return false
 }
 
-// removeSoftConnections drops connections no rail answers and re-points the
-// rest at the cell the answering rail is in.
-// vanilla: RailState.removeSoftConnections
 func (r *railState) removeSoftConnections() {
 	kept := r.conns[:0]
 	for _, c := range r.conns {
@@ -131,16 +93,10 @@ func (r *railState) removeSoftConnections() {
 	r.conns = kept
 }
 
-// canConnectTo reports whether this rail takes the other's connection: it
-// already reaches that column, or its shape is not held to the two ends it has.
-// vanilla: RailState.canConnectTo
 func (r *railState) canConnectTo(other *railState) bool {
 	return r.hasConn(other.x, other.z) || len(r.conns) != 2
 }
 
-// neighbourConnects is place()'s gate on one column: a rail there (level, one
-// up or one down) that takes the connection.
-// vanilla: RailState.hasNeighborRail
 func (r *railState) neighbourConnects(dx, dz int32) bool {
 	nb, ok := r.p.railAtColumn(r.x+dx, r.y, r.z+dz)
 	if !ok {
@@ -150,11 +106,6 @@ func (r *railState) neighbourConnects(dx, dz int32) bool {
 	return nb.canConnectTo(r)
 }
 
-// updateDir re-derives the shape from the rails around and re-links the
-// neighbours it reaches, when it differs from the cell's (always, on the
-// placement's first call). The signal preference picks a three-way junction's
-// curve.
-// vanilla: BaseRailBlock.updateDir, RailState.place
 func (r *railState) updateDir(first bool, hasSignal bool, changes *[]BlockChange) {
 	n, s := r.neighbourConnects(0, -1), r.neighbourConnects(0, 1)
 	w, e := r.neighbourConnects(-1, 0), r.neighbourConnects(1, 0)
@@ -179,8 +130,6 @@ func (r *railState) updateDir(first bool, hasSignal bool, changes *[]BlockChange
 		}
 	}
 	if shape == "" {
-		// Both or neither axis answers: keep the cell's shape, or with rails on
-		// both axes take the curve the signal preference orders.
 		switch {
 		case ns && we:
 			shape = r.shape
@@ -245,9 +194,6 @@ func (r *railState) updateDir(first bool, hasSignal bool, changes *[]BlockChange
 	}
 }
 
-// ascend raises a straight shape where a rail is one block up beyond its end,
-// the later end winning when both are; curves and blanks pass through.
-// vanilla: RailState.place, RailState.connectTo
 func (r *railState) ascend(shape string) string {
 	switch shape {
 	case "north_south":
@@ -268,9 +214,6 @@ func (r *railState) ascend(shape string) string {
 	return shape
 }
 
-// link re-derives the shape counting rail among the connections (a neighbour's
-// placement or re-derivation) and records the result.
-// vanilla: RailState.connectTo
 func (r *railState) link(rail *railState, changes *[]BlockChange) {
 	r.conns = append(r.conns, [3]int32{rail.x, rail.y, rail.z})
 	n, s := r.hasConn(r.x, r.z-1), r.hasConn(r.x, r.z+1)
@@ -307,9 +250,6 @@ func (r *railState) link(rail *railState, changes *[]BlockChange) {
 	}
 }
 
-// railPotentialConnections counts the four columns around with a rail in them,
-// one up or down included.
-// vanilla: RailState.countPotentialConnections
 func (p *Physics) railPotentialConnections(x, y, z int32) int {
 	count := 0
 	for _, d := range horizontal4 {
@@ -320,12 +260,6 @@ func (p *Physics) railPotentialConnections(x, y, z int32) int {
 	return count
 }
 
-// railBlockUpdate answers a rail's own landing (the shape decision, skipped
-// when a rail rewrites its own kind) or a neighbour's change (only a plain rail
-// with three rail columns re-derives, and only on a signal source's change).
-// The powered family reads POWERED on both, before the plain-rail gate returns.
-// vanilla: BaseRailBlock.onPlace, BaseRailBlock.neighborChanged,
-// RailBlock.updateState, PoweredRailBlock.updateState
 func (p *Physics) railBlockUpdate(x, y, z int32, state uint16, placed bool, old uint16, changes *[]BlockChange) {
 	if placed {
 		if registry.BlockOf(old) == registry.BlockOf(state) {
@@ -334,18 +268,11 @@ func (p *Physics) railBlockUpdate(x, y, z int32, state uint16, placed bool, old 
 		if r, ok := p.railAround(x, y, z, state); ok {
 			r.updateDir(true, p.hasNeighborSignal(x, y, z), changes)
 		}
-		// Only straight rails run neighborChanged on themselves after the shape
-		// pass, so only they pop when unsupported; a plain rail waits for a
-		// neighbour change.
-		// vanilla: BaseRailBlock.updateState
 		cur := p.w.BlockAt(x, y, z)
 		if straightRailBlocks[registry.BlockOf(state)] && p.supportCheck(x, y, z, cur, anyDirection, changes) {
 			return
 		}
 		p.railUpdatePowered(x, y, z, cur, changes)
-		// A detector rail landing under a cart takes its press, as its onPlace
-		// does after the shape pass.
-		// vanilla: DetectorRailBlock.onPlace
 		p.detectorRailCheckPressed(x, y, z, changes)
 		return
 	}

@@ -8,32 +8,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The collision shapes the fluid engine reads, and FlowingFluid's face test on
-// them. A fluid spreads only across a face both shapes leave open, into a block
-// the flow can hold against: what makes a slab's underside a ledge water sits
-// on, a closed trapdoor a wall it climbs, and keeps a flooded chest's water
-// inside its rim.
-//
-// Shapes come from the block classes (Block.box, Block.column and Block.boxZ in
-// sixteenths, rotated by the block's direction property). Only blocks a flow
-// can reach, the waterloggable containers and loose non-solid blocks, are
-// modelled; other waterloggable blocks read the entity collision table, and
-// everything else gets the registry's coarse open or full-cube answer.
-
-// box is one axis-aligned piece of a collision shape, in block units (the cell
-// spans 0 to 1).
 type box struct{ x0, y0, z0, x1, y1, z1 float64 }
 
-// unitBox is the full cube.
 func unitBox() box { return box{0, 0, 0, 1, 1, 1} }
 
-// boxF is a box given in sixteenths, as the block classes write them.
 func boxF(minX, minY, minZ, maxX, maxY, maxZ float64) box {
 	return box{minX / 16, minY / 16, minZ / 16, maxX / 16, maxY / 16, maxZ / 16}
 }
 
-// slabBox is a full-footprint slab between from and to (slab halves, snow
-// layers, the blocky sensors).
 func slabBox(from, to float64) box { return boxF(0, from, 0, 16, to, 16) }
 
 type fluidCollision struct {
@@ -42,12 +24,10 @@ type fluidCollision struct {
 	faces    atomic.Uint32
 }
 
-// fluidCollisions caches each state's collision by ID; entries fill lazily and
-// lock-free because worlds tick on separate goroutines.
+// Lock-free cache because worlds tick on separate goroutines.
 var fluidCollisions [registry.StateCount]atomic.Pointer[fluidCollision]
 
-// fluidFaceOcclusions shares immutable state-pair results across worlds. A hash
-// collision evicts only work; the key and result are published together.
+// Lock-free cache of immutable state-pair results across worlds.
 var fluidFaceOcclusions [256]atomic.Uint64
 
 const (
@@ -75,13 +55,10 @@ func collisionOf(state uint16) *fluidCollision {
 	return fluidCollisions[state].Load()
 }
 
-// collisionSolid is BlockBehaviour.isSolid, read by the farm blocks' survival.
 func collisionSolid(state uint16) bool {
 	return registry.IsSolid(state)
 }
 
-// collisionGeometry is a block's collision boxes: a modelled family's shape,
-// else a waterloggable's entity collision or the registry's coarse open or full cube.
 func collisionGeometry(state uint16, block registry.Block, props string) []box {
 	boxes, modelled := modelledGeometry(state, block, registry.ParseStateProps(props))
 	if !modelled {
@@ -89,9 +66,6 @@ func collisionGeometry(state uint16, block registry.Block, props string) []box {
 			return nil
 		}
 		if waterloggable[block] || openBush[block] {
-			// Leaves, grates and barriers are full cubes; conduits, decorated
-			// pots and azaleas cover no whole side face and stay open to flow.
-			// vanilla: FlowingFluid.canPassThroughWall
 			collision := CollisionBoxes(state)
 			boxes = make([]box, len(collision))
 			for i, b := range collision {
@@ -104,25 +78,18 @@ func collisionGeometry(state uint16, block registry.Block, props string) []box {
 	return boxes
 }
 
-// thinPlate reports a flat collision no higher than a carpet, which covers
-// no side face and so reads as open like a loose block.
 func thinPlate(state uint16) bool {
 	return registry.CollisionFlat(state) && registry.CollisionTop(state) <= 1.0/16
 }
 
-// modelledGeometry is collisionGeometry's modelled half; modelled says the block
-// is answered here, nil boxes meaning an empty shape.
 func modelledGeometry(state uint16, block registry.Block, p map[string]string) ([]box, bool) {
 	if boxes, ok := attachedShape(state, block, p); ok {
 		return boxes, true
 	}
 	switch {
 	case block == registry.BlockWater || block == registry.BlockLava:
-		// Pure fluid blocks have no collision; the face test reads them open.
 		return nil, true
 	case block == registry.BlockMangroveRoots:
-		// Roots are a plain block in vanilla with no shape of their own, so a full
-		// cube whatever the registry's sturdy-face set says.
 		return []box{unitBox()}, true
 	case block == registry.BlockFire || block == registry.BlockSoulFire || block == registry.BlockLight ||
 		block == registry.BlockPowderSnow || block == registry.BlockRedstoneWire || block == registry.BlockTripwire ||
@@ -134,11 +101,9 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 		block == registry.BlockSweetBerryBush || block == registry.BlockCaveVines ||
 		block == registry.BlockCaveVinesPlant || block == registry.BlockTwistingVinesPlant ||
 		block == registry.BlockWeepingVinesPlant:
-		// Blocks a flow washes away: no collision worth a face test.
 		return nil, true
 	case block.InGroup(registry.GroupWallTorch) || block.InGroup(registry.GroupWallBanner) ||
 		block.InGroup(registry.GroupFlowerPot) || block == registry.BlockFlowerPot:
-		// Wall-hung things and floor pots: no full face either.
 		return nil, true
 	case block.InGroup(registry.GroupSlab):
 		switch p["type"] {
@@ -150,10 +115,6 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 			return []box{slabBox(0, 8)}, true
 		}
 	case block.InGroup(registry.GroupStairs):
-		// The slab with the tall half at the back (where facing points),
-		// corners cut or winged per the shape property; drawn for north and
-		// rotated.
-		// vanilla: StairBlock.getShape
 		shapes, ok := stairBottomShapes[p["shape"]]
 		if p["half"] == "top" {
 			shapes, ok = stairTopShapes[p["shape"]]
@@ -168,9 +129,6 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 		}
 		return boxes, true
 	case block.InGroup(registry.GroupTrapdoor):
-		// Closed, a 3/16 plate on the half's floor or ceiling; open, the plate
-		// against the far edge (facing names the hinge).
-		// vanilla: TrapDoorBlock
 		if p["open"] == "true" {
 			switch p["facing"] {
 			case "south":
@@ -179,7 +137,7 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 				return []box{boxF(13, 0, 0, 16, 16, 16)}, true
 			case "east":
 				return []box{boxF(0, 0, 0, 3, 16, 16)}, true
-			default: // north
+			default:
 				return []box{boxF(0, 0, 13, 16, 16, 16)}, true
 			}
 		}
@@ -188,8 +146,6 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 		}
 		return []box{boxF(0, 0, 0, 16, 3, 16)}, true
 	case block == registry.BlockLadder:
-		// A 3/16 plate against the wall opposite its facing.
-		// vanilla: LadderBlock.SHAPES
 		switch p["facing"] {
 		case "south":
 			return []box{boxF(0, 0, 0, 16, 16, 3)}, true
@@ -197,20 +153,16 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 			return []box{boxF(13, 0, 0, 16, 16, 16)}, true
 		case "east":
 			return []box{boxF(0, 0, 0, 3, 16, 16)}, true
-		default: // north
+		default:
 			return []box{boxF(0, 0, 13, 16, 16, 16)}, true
 		}
 	case block == registry.BlockSnow:
-		// SnowLayerBlock's collision is a layer short of its look.
 		layers := snowLayers(p["layers"])
 		if layers == 1 {
 			return nil, true
 		}
 		return []box{boxF(0, 0, 0, 16, float64(layers-1)*2, 16)}, true
 	case block == registry.BlockChest || block.InGroup(registry.GroupChest):
-		// 14/16 tall, inset 1/16 on every side but where a double's other half
-		// joins.
-		// vanilla: ChestBlock.AABB
 		x0, z0, x1, z1 := 1.0, 1.0, 15.0, 15.0
 		switch p["facing"] + " " + p["type"] {
 		case "north left", "south right":
@@ -226,8 +178,6 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 	case block == registry.BlockCampfire || block == registry.BlockSoulCampfire:
 		return []box{boxF(0, 0, 0, 16, 7, 16)}, true
 	case block == registry.BlockEndPortalFrame:
-		// A 13/16 base plate, plus the eye's 8x8 column to 16/16.
-		// vanilla: EndPortalFrameBlock.getShape, SHAPE_EMPTY, SHAPE_FULL
 		if p["eye"] == "true" {
 			return []box{boxF(0, 0, 0, 16, 13, 16), boxF(4, 13, 4, 12, 16, 12)}, true
 		}
@@ -236,9 +186,6 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 		block == registry.BlockSculkShrieker:
 		return []box{boxF(0, 0, 0, 16, 8, 16)}, true
 	case block == registry.BlockScaffolding:
-		// The top plate, four corner posts, and a bottom plate for pieces at
-		// the bottom of a column.
-		// vanilla: ScaffoldingBlock
 		boxes := []box{
 			boxF(0, 14, 0, 16, 16, 16),
 			boxF(0, 0, 0, 2, 16, 2),
@@ -251,9 +198,6 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 		}
 		return boxes, true
 	case block.InGroup(registry.GroupShelf):
-		// A back panel on the wall the facing turns away from, a plate above
-		// and a lip below.
-		// vanilla: ShelfBlock
 		switch p["facing"] {
 		case "south":
 			return []box{boxF(0, 0, 0, 16, 16, 3), boxF(0, 12, 3, 16, 16, 5), boxF(0, 0, 3, 16, 4, 5)}, true
@@ -261,33 +205,24 @@ func modelledGeometry(state uint16, block registry.Block, p map[string]string) (
 			return []box{boxF(13, 0, 0, 16, 16, 16), boxF(11, 12, 0, 13, 16, 16), boxF(11, 0, 0, 13, 4, 16)}, true
 		case "east":
 			return []box{boxF(0, 0, 0, 3, 16, 16), boxF(3, 12, 0, 5, 16, 16), boxF(3, 0, 0, 5, 4, 16)}, true
-		default: // north
+		default:
 			return []box{boxF(0, 0, 13, 16, 16, 16), boxF(0, 12, 11, 16, 16, 13), boxF(0, 0, 11, 16, 4, 13)}, true
 		}
 	case block == registry.BlockFrogspawn:
 		return []box{boxF(0, 0, 0, 16, 1.5, 16)}, true
 	case block == registry.BlockLilyPad:
-		// vanilla: LilyPadBlock.SHAPE, Block.column(14.0, 0.0, 1.5)
 		return []box{boxF(1, 0, 1, 15, 1.5, 15)}, true
 	case block == registry.BlockPiston || block == registry.BlockStickyPiston:
-		// Retracted, a full cube; extended, minus the four-pixel strip at the
-		// facing end (the notch the head's arm crosses, which the outline
-		// raytrace reads too).
-		// vanilla: PistonBaseBlock.getShape
 		if p["extended"] != "true" {
 			return []box{unitBox()}, true
 		}
 		return []box{pistonShaftBox(p["facing"])}, true
 	case block == registry.BlockPistonHead:
-		// The four-pixel plate across the facing face and the 4x4 arm behind
-		// it.
-		// vanilla: PistonHeadBlock.getShape
 		return pistonHeadBoxes(p["facing"], p["short"] == "true"), true
 	}
 	return nil, false
 }
 
-// snowLayers reads the layer count a snow state carries.
 func snowLayers(raw string) int {
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 1 {
@@ -299,17 +234,10 @@ func snowLayers(raw string) int {
 	return n
 }
 
-// pistonShaftBox is the extended base: the full cube minus the four-pixel strip
-// at the facing end.
-// vanilla: Shapes.rotateAll(Block.boxZ(16.0, 4.0, 16.0))
 func pistonShaftBox(facing string) box {
 	return facingBox(dirIndex(facing), 16, 0, 12)
 }
 
-// pistonHeadBoxes is the plate at the facing tip and the 4x4 arm behind it,
-// which runs four pixels into the base's cell for a whole head and stops at the
-// cell's edge for a short one.
-// vanilla: PistonHeadBlock.getShape, SHAPE_PLATFORM, SHAPES, SHAPES_SHORT
 func pistonHeadBoxes(facing string, short bool) []box {
 	d := dirIndex(facing)
 	from := -4.0
@@ -319,12 +247,8 @@ func pistonHeadBoxes(facing string, short bool) []box {
 	return []box{facingBox(d, 16, 12, 16), facingBox(d, 4, from, 12)}
 }
 
-// openBush is the azaleas, whose top slab and stem cover no side face
-// (AzaleaBlock.SHAPE) though they are not waterloggable.
 var openBush = blockSet(registry.BlockAzalea, registry.BlockFloweringAzalea)
 
-// waterloggable marks blocks with a waterlogged state (LiquidBlockContainers),
-// which a flow may enter however solid.
 var waterloggable = func() *[registry.BlockCount]bool {
 	t := new([registry.BlockCount]bool)
 	for b := range registry.Block(registry.BlockCount) {
@@ -335,16 +259,11 @@ var waterloggable = func() *[registry.BlockCount]bool {
 	return t
 }()
 
-// templateTakesWater reports whether a template's placeLiquid waterlogs state:
-// a waterloggable block, except a double slab, which refuses a liquid.
-// vanilla: SlabBlock.placeLiquid
 func templateTakesWater(state uint16) bool {
 	b := registry.BlockOf(state)
 	return waterloggable[b] && (!b.InGroup(registry.GroupSlab) || registry.StateValue(state, registry.PropType) != "double")
 }
 
-// faceRect is a rectangle on a face, the slices Shapes.mergedFaceOccludes
-// unions.
 type faceRect struct{ a0, b0, a1, b1 float64 }
 
 func (c *fluidCollision) faceOccludes(axis int, positive bool) bool {
@@ -467,7 +386,6 @@ func faceEdges(vals []float64, rects []faceRect, which int) []float64 {
 	return vals
 }
 
-// projectFace flattens a box onto the two axes perpendicular to axis.
 func projectFace(b box, axis int) faceRect {
 	switch axis {
 	case 0:

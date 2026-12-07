@@ -96,6 +96,7 @@ func (p PackRecipes) Empty() bool {
 type laterMatch [2]int32
 
 type recipeSet struct {
+	learnable         map[string]bool
 	shaped            []ShapedRecipe
 	shapeless         []ShapelessRecipe
 	craftOrder        []craftRef
@@ -145,7 +146,7 @@ var (
 		stonecutters:     StonecutterDisplays,
 		smithingDisplays: SmithingDisplays,
 		propertySets:     RecipePropertySets,
-	})
+	}, specialCraftingRecipes)
 	recipesNow      atomic.Pointer[recipeSet]
 	builtinDisplays = func() map[string]int32 {
 		n := map[string]int32{}
@@ -180,10 +181,27 @@ func recipes() *recipeSet {
 	return builtinRecipes
 }
 
-func newRecipeSet(s *recipeSet) *recipeSet {
-	if s.craftOrder == nil {
-		s.craftOrder = craftRefs(s)
+func newRecipeSet(s *recipeSet, specialCrafting []string) *recipeSet {
+	s.learnable = make(map[string]bool)
+	for _, id := range specialCrafting {
+		s.learnable[id] = false
 	}
+	for i := range s.brewing {
+		s.learnable[s.brewing[i].ID] = false
+	}
+	for i := range s.stew {
+		s.learnable[s.stew[i].ID] = true
+	}
+	for i := range s.smithing {
+		s.learnable[s.smithing[i].ID] = true
+	}
+	for i := range s.trim {
+		s.learnable[s.trim[i].ID] = true
+	}
+	for i := range s.stonecutting {
+		s.learnable[s.stonecutting[i].ID] = true
+	}
+	s.indexCraftingRecipes()
 	for i := range s.craftOrder {
 		ref := &s.craftOrder[i]
 		switch ref.kind {
@@ -207,6 +225,7 @@ func newRecipeSet(s *recipeSet) *recipeSet {
 		s.cookingByID[k] = byID
 		later := make(map[laterMatch]struct{})
 		for r := range s.cooking[k] {
+			s.learnable[s.cooking[k][r].ID] = true
 			if _, dup := byID[s.cooking[k][r].ID]; !dup {
 				byID[s.cooking[k][r].ID] = int32(r)
 			}
@@ -297,7 +316,7 @@ func layerRecipes(p PackRecipes) *recipeSet {
 		replaced[p.Brewing[i].ID] = true
 	}
 	if p.Hidden != nil {
-		for _, id := range builtinRecipeIDs() {
+		for id := range builtinRecipes.learnable {
 			if p.Hidden(id) {
 				replaced[id] = true
 			}
@@ -349,70 +368,19 @@ func layerRecipes(p PackRecipes) *recipeSet {
 	s.shaped = append(s.shaped, filterRecipes(ShapedRecipes, func(r ShapedRecipe) bool { return kept(r.ID) })...)
 	s.shapeless = append(s.shapeless, filterRecipes(ShapelessRecipes, func(r ShapelessRecipe) bool { return kept(r.ID) })...)
 	retagBuiltins(s, replaced)
-	s.craftOrder = craftRefs(s)
 	s.propertySets = propertySetsOf(s)
-	return newRecipeSet(s)
+	return newRecipeSet(s, filterRecipes(specialCraftingRecipes, kept))
 }
 
-func builtinRecipeIDs() []string {
-	var ids []string
-	for _, d := range CraftingDisplays {
-		ids = append(ids, d.Name)
-	}
-	for _, d := range FurnaceDisplays {
-		ids = append(ids, d.Name)
-	}
-	for _, d := range StonecutterDisplays {
-		ids = append(ids, d.Name)
-	}
-	for _, d := range SmithingDisplays {
-		ids = append(ids, d.Name)
-	}
-	for _, r := range builtinRecipes.shaped {
-		ids = append(ids, r.ID)
-	}
-	for _, r := range builtinRecipes.shapeless {
-		ids = append(ids, r.ID)
-	}
-	for _, r := range builtinRecipes.stew {
-		ids = append(ids, r.ID)
-	}
-	for _, r := range builtinRecipes.transmute {
-		ids = append(ids, r.ID)
-	}
-	for _, r := range builtinRecipes.dye {
-		ids = append(ids, r.ID)
-	}
-	for _, r := range builtinRecipes.imbue {
-		ids = append(ids, r.ID)
-	}
-	for _, kind := range builtinRecipes.cooking {
-		for _, r := range kind {
-			ids = append(ids, r.ID)
-		}
-	}
-	for _, r := range builtinRecipes.smithing {
-		ids = append(ids, r.ID)
-	}
-	for _, r := range builtinRecipes.trim {
-		ids = append(ids, r.ID)
-	}
-	for _, r := range builtinRecipes.brewing {
-		ids = append(ids, r.ID)
-	}
-	for _, r := range builtinRecipes.stonecutting {
-		ids = append(ids, r.ID)
-	}
-	return ids
-}
-
-func craftRefs(s *recipeSet) []craftRef {
+func (s *recipeSet) indexCraftingRecipes() {
 	var refs []craftRef
 	var ids []string
 	add := func(kind craftKind, n int, id func(int) string) {
 		for i := range n {
 			refs = append(refs, craftRef{kind: kind, index: i})
-			ids = append(ids, id(i))
+			name := id(i)
+			s.learnable[name] = true
+			ids = append(ids, name)
 		}
 	}
 	add(craftShaped, len(s.shaped), func(i int) string { return s.shaped[i].ID })
@@ -425,11 +393,10 @@ func craftRefs(s *recipeSet) []craftRef {
 		order[i] = i
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return compareID(ids[a], ids[b]) })
-	sorted := make([]craftRef, len(refs))
+	s.craftOrder = make([]craftRef, len(refs))
 	for i, o := range order {
-		sorted[i] = refs[o]
+		s.craftOrder[i] = refs[o]
 	}
-	return sorted
 }
 
 func compareID(a, b string) int {

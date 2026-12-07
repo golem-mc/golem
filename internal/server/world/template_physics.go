@@ -8,9 +8,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// NotifyTemplatePlaced runs the hooks of each flag-2 write while later
-// template cells are still absent.
-// vanilla: StructureTemplate.placeInWorld, Level.setBlock
 func (p *Physics) NotifyTemplatePlaced(x, y, z int32, oldState uint16) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -25,7 +22,6 @@ func (p *Physics) NotifyTemplatePlaced(x, y, z int32, oldState uint16) ([]BlockC
 		p.redstoneOnPlace(x, y, z, oldState, &changes)
 	}
 	if block := registry.BlockOf(state); gravityBlock[block] {
-		// vanilla: FallingBlock.onPlace books a visit even over solid support.
 		p.schedule(x, y, z, p.now+fallDelay(block))
 	}
 	p.updateAsNeighbor(x, y, z, &changes, true, oldState, state, [3]int32{})
@@ -36,9 +32,6 @@ func (p *Physics) NotifyTemplatePlaced(x, y, z int32, oldState uint16) ([]BlockC
 	return changes, effects, primes
 }
 
-// NotifyTemplateEdges updates the two sides of each face exposed by the
-// placement. Sparse positions avoid allocating the template's bounding volume.
-// vanilla: StructureTemplate.updateShapeAtEdge, DiscreteVoxelShape.forAllFaces
 func (p *Physics) NotifyTemplateEdges(cells []BlockChange) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -84,9 +77,6 @@ func (p *Physics) templateShapeUpdate(x, y, z int32, d [3]int32, final bool, cha
 	p.templateShapes = false
 }
 
-// NotifyTemplateCell applies updateFromNeighbourShapes and then
-// updateNeighborsAt for one successful placement.
-// vanilla: StructureTemplate.placeInWorld
 func (p *Physics) NotifyTemplateCell(x, y, z int32) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

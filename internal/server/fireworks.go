@@ -155,6 +155,14 @@ func (s *Server) spawnFirework(w *world.World, stack protocol.ItemStack, x, y, z
 	return it
 }
 
+func (s *Server) launchFireworkFromStack(it *fireworkEntity) {
+	stack := it.stack
+	it.spawning = len(stack.Enchantments) > 0
+	if s.launchFirework(it) && it.spawning {
+		s.spawnEffects(spawnedProjectile{w: it.w, typ: protocol.EntityTypeFireworkRocket, body: it}, stack, protocol.ItemStack{})
+	}
+}
+
 func fireworkFlight(stack protocol.ItemStack) (flight, explosions int32) {
 	if stack.Removes(protocol.DataComponentFireworks) {
 		return 0, 0

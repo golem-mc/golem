@@ -244,14 +244,19 @@ func (s *Server) dispenseFireCharge(w *world.World, d world.Dispense, stack prot
 func (s *Server) dispenseFirework(w *world.World, d world.Dispense, stack protocol.ItemStack) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseFireworkStart(d.X, d.Y, d.Z, int32(d.Dir))
-	it := s.newFirework(w, stack, px, py, pz, 0, uuid.Nil, 0)
+	s.launchFirework(s.dispensedFirework(w, stack, px, py, pz, dx, dy, dz, uuid.Nil))
+	s.broadcastLevelEvent(w, levelEventFireworkDispense, d.X, d.Y, d.Z, 0)
+	s.dispenseAnimation(w, d)
+}
+
+func (s *Server) dispensedFirework(w *world.World, stack protocol.ItemStack, px, py, pz, dx, dy, dz float64, owner uuid.UUID) *fireworkEntity {
+	stack.Count = 1
+	it := s.newFirework(w, stack, px, py, pz, 0, owner, 0)
 	vx, vy, vz := entity.ShootVelocity(dx, dy, dz, 0.5, 1, s.levelRng)
 	it.rocket.ShotAtAngle = true
 	it.rocket.VX, it.rocket.VY, it.rocket.VZ = vx, vy, vz
 	it.rocket.Yaw, it.rocket.Pitch = entity.ArrowAngles(vx, vy, vz)
-	s.launchFirework(it)
-	s.broadcastLevelEvent(w, 1004, d.X, d.Y, d.Z, 0) // vanilla: FireworkRocketItem.createDispenseConfig
-	s.dispenseAnimation(w, d)
+	return it
 }
 
 func (s *Server) dispenseWindCharge(w *world.World, d world.Dispense, stack protocol.ItemStack, dice *rules.JavaRandom) {

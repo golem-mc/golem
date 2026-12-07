@@ -213,3 +213,16 @@ func TestAShoulderParrotImitatesNearbyMobs(t *testing.T) {
 		t.Fatal("the shoulder parrot never imitated the nearby zombie")
 	}
 }
+
+func TestANoAIParrotImitatesNearbyMobs(t *testing.T) {
+	t.Parallel()
+	srv, c := parrotScene(t, "minecraft:air", 0)
+	srv.RunLine("summon minecraft:parrot 2.5 64 0.5 {NoAI:1b}")
+	srv.RunLine("summon minecraft:creeper 5.5 64 0.5 {NoAI:1b}")
+	srv.SetEnvironmentSeed(516)
+	if !c.ReadTicks(srv, 1, func(id int32, data []byte) bool {
+		return id == protocol.IDPlaySoundEffect && servertest.SoundIs(data, "minecraft:entity.parrot.imitate.creeper")
+	}) {
+		t.Fatal("the NoAI parrot did not imitate the creeper on the seeded tick")
+	}
+}

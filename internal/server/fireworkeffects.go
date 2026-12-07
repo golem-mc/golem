@@ -74,7 +74,7 @@ func (s *Server) burstMobsLocked(mobHits []thrownMobHit, burst fireworkBurst, cl
 			directID:   causeEntityID(&damageCause{entityID: burst.it.rocket.ID}),
 			x:          m.X, y: m.Y, z: m.Z,
 			vx: m.VX, vy: m.VY, vz: m.VZ,
-			softened: hurt.Softened,
+			hurt: hurt,
 		}
 		if ent := dim.mobs.book[m]; ent != nil {
 			hit.health = ent.syncHealth()

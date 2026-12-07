@@ -10,13 +10,6 @@ import (
 	"strings"
 )
 
-// Since 26.1 a world keeps each dimension's region, entities and poi folders
-// and its saved data under dimensions/<namespace>/<path>/, the overworld
-// included; level.dat and the server-wide data/ stay at the root.
-// vanilla: DimensionType.getStorageFolder
-
-// DimensionDir returns the folder of the dimension called name in the world
-// under root.
 func DimensionDir(root, name string) string {
 	namespace, path, ok := strings.Cut(name, ":")
 	if !ok {
@@ -25,11 +18,6 @@ func DimensionDir(root, name string) string {
 	return filepath.Join(root, "dimensions", namespace, path)
 }
 
-// legacyMoves are the moves from the pre-26.1 layout: overworld at the root,
-// nether under DIM-1, end under DIM1, player files in advancements, playerdata
-// and stats, and server-wide saved data loose in data/. Paths are relative to
-// the world folder.
-// vanilla: PlayerStorageFileFix, DimensionStorageFileFix
 var legacyMoves = func() [][2]string {
 	moves := [][2]string{
 		{"advancements", filepath.Join("players", "advancements")},
@@ -62,9 +50,6 @@ var legacyMoves = func() [][2]string {
 	return moves
 }()
 
-// legacyDataMoves are the old data/ moves whose names carry a namespace or map
-// number the fixed list cannot name, so they are read off the folder.
-// vanilla: DimensionStorageFileFix (RegexMove)
 func legacyDataMoves(root string) ([][2]string, error) {
 	entries, err := os.ReadDir(filepath.Join(root, "data"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -96,8 +81,6 @@ func legacyDataMoves(root string) ([][2]string, error) {
 	return moves, nil
 }
 
-// namespaceName reports a command storage namespace, the [a-z0-9_.-]+ in old
-// file names.
 func namespaceName(name string) bool {
 	if name == "" {
 		return false
@@ -110,7 +93,6 @@ func namespaceName(name string) bool {
 	return true
 }
 
-// mapNumber reports a map number, the \d+ in old file names.
 func mapNumber(name string) bool {
 	if name == "" {
 		return false
@@ -123,10 +105,6 @@ func mapNumber(name string) bool {
 	return true
 }
 
-// legacyDimensionDataMoves moves chunks.dat, raids.dat and world_border.dat
-// inside existing dimensions/<ns>/<path>/data/ folders (custom dimensions)
-// before the fixed vanilla-dimension moves run.
-// vanilla: DimensionStorageFileFix, FileRelation.discoverDimensions
 func legacyDimensionDataMoves(root string) ([][2]string, error) {
 	namespaces, err := os.ReadDir(filepath.Join(root, "dimensions"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -163,9 +141,6 @@ func legacyDimensionDataMoves(root string) ([][2]string, error) {
 	return moves, nil
 }
 
-// legacyGeneratedMoves renames generated/<ns>/structures to structure for
-// every namespace folder under generated/.
-// vanilla: GeneratedStructuresRenameFileFix
 func legacyGeneratedMoves(root string) ([][2]string, error) {
 	entries, err := os.ReadDir(filepath.Join(root, "generated"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -186,13 +161,7 @@ func legacyGeneratedMoves(root string) ([][2]string, error) {
 	return moves, nil
 }
 
-// MigrateLayout moves a pre-26.1 world under root into the current places. Each move
-// is a rename skipped when its source is gone, so a cut-short migration
-// finishes on the next start; a move whose target exists is left with a
-// warning. The emptied DIM-1 and DIM1 folders are removed.
-// vanilla: FileFixUtil.moveFile, DimensionStorageFileFix, GeneratedStructuresRenameFileFix
 func MigrateLayout(root string) error {
-	// Custom dimensions' data/ moves run before the vanilla-dimension moves.
 	for _, scan := range []func(string) ([][2]string, error){
 		legacyDimensionDataMoves,
 		func(string) ([][2]string, error) { return legacyMoves, nil },
@@ -210,7 +179,6 @@ func MigrateLayout(root string) error {
 		}
 	}
 	for _, dir := range []string{"DIM-1/data", "DIM1/data", "DIM-1", "DIM1"} {
-		// Remove fails on a non-empty folder, which is then kept.
 		if err := os.Remove(filepath.Join(root, dir)); err == nil {
 			slog.Info("removed an emptied folder of the old world layout", "dir", filepath.Join(root, dir))
 		}
@@ -218,8 +186,6 @@ func MigrateLayout(root string) error {
 	return nil
 }
 
-// moveLegacy renames one old-layout path, an error leaving the rest to the next
-// run.
 func moveLegacy(root, from, to string) error {
 	from, to = filepath.Join(root, from), filepath.Join(root, to)
 	if _, err := os.Lstat(from); errors.Is(err, fs.ErrNotExist) {

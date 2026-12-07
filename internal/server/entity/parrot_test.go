@@ -47,22 +47,33 @@ func TestParrotImitationConsumesPitchDraws(t *testing.T) {
 			m := NewMob(TypeParrot, 1, 0.5, 64, 0.5, 1)
 			other := NewMob(tc.kind, 2, 5.5, 64, 0.5, 1)
 			other.Silent = tc.silent
-			// Seed 516 opens both imitation gates on the first tick.
-			m.SetParrotSoundRandom(rand.New(rand.NewSource(516)))
+			m.SetParrotSoundRandom(rand.New(rand.NewSource(1562)))
 			m.Rand = rand.New(rand.NewSource(1))
 			own := rand.New(rand.NewSource(1))
-			want := rand.New(rand.NewSource(516))
+			want := rand.New(rand.NewSource(1562))
 			if want.Intn(400) != 0 || want.Intn(2) != 0 {
 				t.Fatal("seed did not open the imitation gates")
 			}
+			herd := Mobs{m}
 			if tc.kind != TypeCow {
-				want.Intn(1)
+				herd = append(herd, NewMob(TypeCreeper, 3, 18.5, 64, 0.5, 3))
+				if want.Intn(2) != 1 {
+					t.Fatal("seed did not select the second target")
+				}
 			}
+			herd = append(herd, other)
+			for i := range villagerGridMinHerd {
+				herd = append(herd, NewMob(TypeCreeper, int32(i+4), float64(40+i), 64, 0.5, int64(i+4)))
+			}
+			grid := takePushGrid(len(herd), nil)
+			defer grid.release()
+			grid.build(herd)
+			m.push = grid
 			var pitch float32
 			if tc.sound != registry.SoundNone {
 				pitch = (want.Float32()-want.Float32())*0.2 + 1
 			}
-			tick := tickView{w: w, others: []*Mob{m, other}}
+			tick := tickView{w: w, others: herd}
 			m.parrotStep(&tick)
 			if tc.sound == registry.SoundNone {
 				if len(tick.events) != 0 {

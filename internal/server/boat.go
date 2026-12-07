@@ -1137,8 +1137,12 @@ func (c *client) lootOpener() lootOpener {
 
 func (s *Server) fillContainerLoot(w *world.World, x, y, z int32, table string, seed int64, slots []protocol.ItemStack, opener lootOpener) bool {
 	ctx := s.mapLootContext(w, x, y, z)
-	ctx.BiomeAt = func(dx, dy, dz int32) string { return w.BiomeAt(x+dx, y+dy, z+dz) }
 	ctx.This, ctx.Luck = opener.this, opener.luck
+	return s.fillLootSlots(w, x, y, z, table, seed, slots, ctx)
+}
+
+func (s *Server) fillLootSlots(w *world.World, x, y, z int32, table string, seed int64, slots []protocol.ItemStack, ctx *rules.LootContext) bool {
+	ctx.BiomeAt = func(dx, dy, dz int32) string { return w.BiomeAt(x+dx, y+dy, z+dz) }
 	ctx.Random = rules.SeededLootRandom(seed)
 	return rules.FillLootReviewed(table, ctx, s.levelRng, slots, s.lootReview(w, table, x, y, z))
 }

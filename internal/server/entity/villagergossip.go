@@ -5,7 +5,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -30,7 +29,15 @@ type villagerGossip struct {
 	gossips    Gossips
 	lastDecay  int64
 	lastGossip int64
-	hurtBy     int32
+	scan       int
+	witnesses  map[*Mob]villagerWitness
+	level      World
+}
+
+type villagerWitness struct {
+	order   int
+	checked bool
+	visible bool
 }
 
 func (m *Mob) PlayerReputation(id uuid.UUID) int32 { return m.vg.gossips.Reputation(id) }
@@ -61,28 +68,15 @@ func (m *Mob) setRetaliate(id int32) {
 	if id != 0 {
 		m.lastAttackerID, m.lastAttackerAge = id, m.Age
 	}
-	if id != 0 && m.Type == TypeVillager {
-		m.vg.hurtBy = id
-	}
 	if id != 0 && m.Type == TypePiglin {
 		m.barter.hurtBy = id
 	}
 }
 
-func (m *Mob) villagerGossipStep(t *tickView) {
+func (m *Mob) villagerGossipStep() {
 	vg := &m.vg
 	if m.Unhappy > 0 {
 		m.SetMetadataUnhappy(m.Unhappy - 1)
-	}
-	if vg.hurtBy != 0 {
-		for i := range t.players {
-			if p := &t.players[i]; p.EntityID == vg.hurtBy {
-				m.OnReputationEvent(ReputationVillagerHurt, p.UUID)
-				t.events = append(t.events, MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusVillagerAngry})
-				break
-			}
-		}
-		vg.hurtBy = 0
 	}
 	now := m.GameTime
 	if vg.lastDecay == 0 {
@@ -96,21 +90,64 @@ func (m *Mob) villagerGossipStep(t *tickView) {
 	vg.lastDecay = now
 }
 
-func (m *Mob) tellWitnesses(w World, players []Player, others []*Mob) {
-	var killer *Player
-	for i := range players {
-		if players[i].EntityID == m.BlowAttacker {
-			killer = &players[i]
-			break
-		}
-	}
-	if killer == nil {
+func (m *Mob) resetWitnesses() {
+	m.vg.witnesses, m.vg.level = nil, nil
+	m.vg.scan = m.Rand.Intn(villagerDangerScan)
+	m.vb.kids.scan = m.Rand.Intn(villagerDangerScan)
+}
+
+func (m *Mob) senseWitnesses(t *tickView) {
+	vg := &m.vg
+	if vg.scan--; vg.scan > 0 {
 		return
 	}
-	view := tickView{w: w}
-	for _, o := range others {
-		if o != m && o.Type == TypeVillager && o.Alive() && m.sees(&view, o) {
-			o.OnReputationEvent(ReputationVillagerKilled, killer.UUID)
+	vg.scan = villagerDangerScan
+	vg.level = t.w
+	if bodies, ok := t.w.(*Bodies); ok {
+		vg.level = bodies.World
+	}
+	clear(vg.witnesses)
+	if t.villagersKnown && len(t.villagers) <= 1 {
+		return
+	}
+	reach := m.followRange()
+	box := m.mobBox().Inflate(reach)
+	near := t.villagers
+	if !t.villagersKnown || len(near) > villagerGridMinHerd {
+		near = m.herdNearUnordered(t, reach)
+	}
+	for order, o := range near {
+		if o == m || o.Type != TypeVillager || !o.Alive() || !box.Crosses(o.mobBox()) {
+			continue
+		}
+		if vg.witnesses == nil {
+			vg.witnesses = make(map[*Mob]villagerWitness)
+		}
+		if m.push != nil {
+			order = o.pushIdx
+		}
+		vg.witnesses[o] = villagerWitness{order: order}
+	}
+}
+
+func (m *Mob) seesWitness(w World, o *Mob) bool {
+	candidate, remembered := m.vg.witnesses[o]
+	if candidate.checked {
+		return candidate.visible
+	}
+	r := m.visibilityRange(&Player{Invisible: o.hasEffect(mobEffectInvisibility), Worn: o.Worn})
+	visible := o.Alive() && Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= r*r && m.seesPoint(w, o.X, o.Y+o.EyeHeight(), o.Z)
+	if remembered {
+		candidate.checked, candidate.visible = true, visible
+		m.vg.witnesses[o] = candidate
+	}
+	return visible
+}
+
+func (m *Mob) tellWitnesses(killer uuid.UUID) {
+	for o := range m.vg.witnesses {
+		if m.seesWitness(m.vg.level, o) {
+			o.OnReputationEvent(ReputationVillagerKilled, killer)
 		}
 	}
 }

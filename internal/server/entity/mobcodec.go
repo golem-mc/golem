@@ -292,11 +292,11 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 	case TypeWither:
 		mobInteger(&c, "Invul", &m.Wither.Invul, 0)
 	case TypeHoglin, TypePiglin, TypePiglinBrute:
-		immune, inOverworld := &m.barter.Immune, &m.barter.inOverworld
+		inOverworld := &m.barter.inOverworld
 		if m.Type == TypeHoglin {
-			immune, inOverworld = &m.ZombificationImmune, &m.hoglin.inOverworld
+			inOverworld = &m.hoglin.inOverworld
 		}
-		c.flag("IsImmuneToZombification", immune, 0)
+		c.flag("IsImmuneToZombification", &m.ZombificationImmune, 0)
 		mobInteger(&c, "TimeInOverworld", inOverworld, mobDefaultZero)
 		switch m.Type {
 		case TypeHoglin:

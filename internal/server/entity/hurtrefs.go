@@ -19,13 +19,16 @@ func (r *hurtRef) note(id int32, who uuid.UUID) {
 	}
 }
 
-func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, id int32, identity uuid.UUID) bool {
-	if id == 0 || damageType.InTag(registry.DamageTypeTagIDNoAnger) ||
+func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, source HurtSource) bool {
+	if !source.Living || source.ID == 0 || damageType.InTag(registry.DamageTypeTagIDNoAnger) ||
 		damageType == rules.DamageTypeWindCharge && m.Type != TypeBreeze && m.inTag(registry.EntityTypeTagIDNoAngerFromWindCharge) {
 		return false
 	}
-	m.setRetaliate(id)
-	m.Grudge = hurtRef{id: id, Uuid: identity, ok: identity != uuid.Nil}
+	m.setRetaliate(source.ID)
+	m.Grudge = hurtRef{id: source.ID, Uuid: source.UUID, ok: source.UUID != uuid.Nil}
+	if m.Type == TypeVillager && m.Grudge.ok {
+		m.OnReputationEvent(ReputationVillagerHurt, source.UUID)
+	}
 	return true
 }
 

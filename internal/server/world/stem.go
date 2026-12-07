@@ -8,16 +8,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// DimensionShape is a dimension type's wire and disk shape.
 type DimensionShape = dimensionShape
 
-// Type is the dimension type's name, MinY and Height its buildable span.
 func (s DimensionShape) Type() string  { return s.typ }
 func (s DimensionShape) MinY() int32   { return s.minY }
 func (s DimensionShape) Height() int32 { return s.height }
 
-// builtinShapes is each built-in dimension type's shape.
-// vanilla: data/minecraft/dimension_type/*.json
 var builtinShapes = map[string]dimensionShape{
 	DimensionType:               dimensionShapes[DimensionName],
 	"minecraft:overworld_caves": withCeiling(dimensionShapes[DimensionName]),
@@ -30,9 +26,6 @@ func withCeiling(s dimensionShape) dimensionShape {
 	return s
 }
 
-// ShapeOfType reads the packed dimension type, or the built-in shape if it
-// has no pack entry. Built-in generators require their original chunk band
-// and skylight layout.
 func ShapeOfType(name string, data nbt.Tag) (DimensionShape, error) {
 	builtin, isBuiltin := builtinShapes[name]
 	if data == nil && isBuiltin {
@@ -96,9 +89,6 @@ func ShapeOfType(name string, data nbt.Tag) (DimensionShape, error) {
 	}, nil
 }
 
-// monsterSpawnLightOf decodes a dimension type's monster_spawn_light_level
-// (an integer or an IntProvider compound) into an inclusive [min, max] range.
-// vanilla: IntProvider.codec(0, 15)
 func monsterSpawnLightOf(tag nbt.Tag) (minVal, maxVal int) {
 	if tag == nil {
 		return 0, 0
@@ -126,13 +116,6 @@ func monsterSpawnLightOf(tag nbt.Tag) (minVal, maxVal int) {
 	return 0, 0
 }
 
-// StemGenerator builds the generator a level stem's generator compound names,
-// for a dimension of shape: a flat generator, or a noise generator whose
-// settings are the overworld's (also large_biomes or amplified, with the
-// multi-noise overworld source or a fixed overworld biome), the nether's or
-// the end's. structures false
-// leaves the nether's fortresses and bastions out.
-// vanilla: LevelStem.CODEC
 func StemGenerator(gen nbt.Compound, shape DimensionShape, seed int64, structures bool) (Generator, error) {
 	kind, _ := nbt.Get[nbt.String](gen, "type")
 	switch kind {
@@ -142,7 +125,6 @@ func StemGenerator(gen nbt.Compound, shape DimensionShape, seed int64, structure
 		if !ok {
 			return nil, fmt.Errorf("flat generator settings are incomplete or name an unknown block")
 		}
-		// Layers start at the dimension's min_y; memory starts at worldMinY.
 		if gap := shape.minY - worldMinY; gap > 0 {
 			flat.layers = append([]flatLayer{{state: registry.BlockAir.DefaultState(), height: gap}}, flat.layers...)
 		}
@@ -158,12 +140,9 @@ func StemGenerator(gen nbt.Compound, shape DimensionShape, seed int64, structure
 			switch srcKind {
 			case "minecraft:fixed":
 				name, _ := nbt.Get[nbt.String](src, "biome")
-				biome, ok := overworldBiomeNamed(registry.Qualify(string(name)))
-				if !ok {
+				if !g.setFixedBiome(registry.Qualify(string(name))) {
 					return nil, fmt.Errorf("biome %q is not an overworld biome", name)
 				}
-				g.single, g.hasSingle = biome, true
-				g.terrain, g.preset = g.preset, presetSingleBiome
 			case "minecraft:multi_noise":
 				if preset, _ := nbt.Get[nbt.String](src, "preset"); preset != "minecraft:overworld" {
 					return nil, fmt.Errorf("multi_noise preset %q is not supported", preset)
@@ -191,8 +170,6 @@ func StemGenerator(gen nbt.Compound, shape DimensionShape, seed int64, structure
 	return nil, fmt.Errorf("generator %q is not supported", kind)
 }
 
-// vanillaBiomeSource reports whether gen's biome_source is the one vanilla's
-// world_preset/normal.json pairs with the nether or end noise settings.
 func vanillaBiomeSource(gen nbt.Compound, settings nbt.String) bool {
 	src, _ := nbt.Get[nbt.Compound](gen, "biome_source")
 	kind, _ := nbt.Get[nbt.String](src, "type")
@@ -203,11 +180,6 @@ func vanillaBiomeSource(gen nbt.Compound, settings nbt.String) bool {
 	return kind == "minecraft:the_end"
 }
 
-// StemOverworld builds the generator of a stem that replaces minecraft:overworld
-// before the world is opened: StemGenerator's, with levelSeed settling the seed
-// like NewGenerator's (empty leaves it to NewWorld). It fails for a generator
-// that is not an overworld's.
-// vanilla: WorldDimensions.bake
 func StemOverworld(gen nbt.Compound, shape DimensionShape, levelSeed string, structures bool) (Generator, error) {
 	spec := strings.TrimSpace(levelSeed)
 	var seed int64
@@ -228,25 +200,16 @@ func StemOverworld(gen nbt.Compound, shape DimensionShape, levelSeed string, str
 	return nil, fmt.Errorf("generator %T is not an overworld's", g)
 }
 
-// NewCustomDimensionWorld builds a pack's dimension attached to the world under
-// dir, saved under dimensions/<namespace>/<path>/. Like the nether and the end
-// it has no level.dat.
 func NewCustomDimensionWorld(dir, name string, shape DimensionShape, gen Generator) *World {
 	w, _ := newWorld(dir, gen, name, shape, false)
 	return w
 }
 
-// NewFolderDimensionWorld builds a plugin's dimension called name over an
-// existing world folder: its region, entities and poi files are the folder's
-// folderDim dimension's (layout.go), and the rest of the world is under dir.
 func NewFolderDimensionWorld(dir, folder, folderDim, name string, shape DimensionShape, gen Generator) *World {
 	w, _ := newWorldIn(dir, DimensionDir(folder, folderDim), gen, name, shape, false)
 	return w
 }
 
-// ReadFolderMeta reads the seed and spawn of the world folder's level.dat as a
-// PluginMeta; ok is false when the folder has none, so the world is new.
-// vanilla: LevelStorageSource.getDataTagFor
 func ReadFolderMeta(folder string) (m PluginMeta, ok bool, err error) {
 	level, err := LoadLevel(folder)
 	if err != nil || !level.existed {
@@ -255,8 +218,6 @@ func ReadFolderMeta(folder string) (m PluginMeta, ok bool, err error) {
 	return PluginMeta{Seed: level.Seed, Spawn: level.Spawn}, level.HasSeed, nil
 }
 
-// FolderDimensionName is the dimension of a vanilla world folder that a
-// dimension type is stored as; other types keep their own name.
 func FolderDimensionName(typeName string) string {
 	switch typeName {
 	case DimensionType, "minecraft:overworld_caves":

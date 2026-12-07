@@ -41,7 +41,6 @@ type barterState struct {
 	hurtBy             int32
 	admireOff          int
 	inOverworld        int
-	Immune             bool
 	CannotHunt         bool
 	home               *GlobalPos
 	Inventory          [piglinInventorySize]protocol.ItemStack
@@ -348,8 +347,6 @@ func (s *stagedSlots) takePiglin(m *Mob, stack protocol.ItemStack) (slot string,
 	return slot, 1, true
 }
 
-func (m *Mob) PiglinImmune() bool { return m.isPiglin() && m.barter.Immune }
-
 func (m *Mob) canBarter() bool { return m.Type == TypePiglin && m.Alive() && !m.IsBaby() }
 
 func (m *Mob) AdmireGold(stack protocol.ItemStack) bool {
@@ -395,7 +392,7 @@ func (m *Mob) piglinStep(t *tickView) MobType {
 			m.finishAdmiring(t, true)
 		}
 	}
-	if m.barter.Immune || !t.w.PiglinsZombify(m.X, m.Y, m.Z) {
+	if m.ZombificationImmune || !t.w.PiglinsZombify(m.X, m.Y, m.Z) {
 		m.barter.inOverworld = 0
 		return NoMobType
 	}

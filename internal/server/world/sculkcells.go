@@ -15,7 +15,6 @@ const (
 	noSculkCell = sculkCellKinds
 )
 
-// sectionSculkCells keeps each list in blockIndex order (y, then z, then x).
 type sectionSculkCells [sculkCellKinds][]uint16
 
 func sculkCellKindOf(block registry.Block) sculkCellKind {
@@ -65,9 +64,6 @@ func (s *section) indexDecodedSculkCells(blocks *blockWords, counts [sculkCellKi
 	}
 }
 
-// sculkCellsNear visits loaded sections in chunk x, chunk z, then section y
-// order. Catalyst candidates are distance-checked by SculkCatalystDeath.
-// vanilla: GameEventDispatcher.post
 func (w *World) sculkCellsNear(cx, cy, cz, r int32, kind sculkCellKind, buf []blockKey) []blockKey {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
