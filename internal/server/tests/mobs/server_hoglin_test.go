@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
@@ -97,6 +98,25 @@ func TestAHoglinTurnsIntoAZoglinInTheOverworldAfterThreeHundredTicks(t *testing.
 	if mobKindCount(srv, hoglin) != 0 || mobKindCount(srv, zoglin) != 1 {
 		t.Errorf("after 301 ticks: %v hoglins, %v zoglins, want 0 and 1", mobKindCount(srv, hoglin), mobKindCount(srv, zoglin))
 	}
+}
+
+func TestHoglinZombificationImmunityMetadata(t *testing.T) {
+	t.Parallel()
+	c, _, srv := hoglinWorld2(t)
+	c.ChatCommand("summon hoglin 4.5 64 0.5 {IsImmuneToZombification:1b}")
+	id := c.AwaitSpawn(protocol.EntityTypeHoglin).EntityID
+	check := func(want bool) {
+		t.Helper()
+		field, ok := c.MetaEntryWithinTicks(srv, 1, id, 18)
+		if !ok || field.Typ != protocol.MetadataBoolean || field.FlagVal != want {
+			t.Fatalf("hoglin metadata 18 = %t (present %t, type %d), want boolean %t", field.FlagVal, ok, field.Typ, want)
+		}
+	}
+	check(true)
+	c.ChatCommand("data merge entity @e[type=hoglin,limit=1] {IsImmuneToZombification:0b}")
+	check(false)
+	c.ChatCommand("data merge entity @e[type=hoglin,limit=1] {IsImmuneToZombification:1b}")
+	check(true)
 }
 
 func TestHittingAHoglinSendsTheAdultsThatSeeItAfterThePlayer(t *testing.T) {
