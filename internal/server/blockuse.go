@@ -679,6 +679,10 @@ func (c *client) filledResult(hand int32, result protocol.ItemStack, limitCreati
 		}
 		return
 	}
+	if c.itemUse != nil {
+		c.itemUse.fill(result)
+		return
+	}
 	if held.Count <= 1 {
 		c.replaceHeldWith(hand, result)
 		return

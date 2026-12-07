@@ -1,6 +1,8 @@
 package registry
 
 import (
+	"slices"
+
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 )
@@ -23,6 +25,11 @@ const defaultConsumeSeconds = 1.6
 func StackConsumable(stack protocol.ItemStack) (Consumable, bool) {
 	if stack.Removes(protocol.DataComponentConsumable) {
 		return Consumable{}, false
+	}
+	if !stack.Removes(protocol.DataComponentUseRemainder) && !slices.ContainsFunc(stack.Raw, func(raw protocol.RawComponent) bool {
+		return raw.Type == protocol.DataComponentConsumable || raw.Type == protocol.DataComponentUseRemainder
+	}) {
+		return ConsumableOf(stack.ItemID)
 	}
 	own, ok := stack.ConsumableOf()
 	var c Consumable

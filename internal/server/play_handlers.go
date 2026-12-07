@@ -163,15 +163,12 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 		c.ackBlock(seq)
 		return nil
 	}
-	equipped, err := c.equipHeldItem(hand)
+	equipped, err := c.equipHeldItem(hand, held)
 	if err != nil {
 		return err
 	}
 	if equipped {
 		c.useSwing = swingPredicted
-		if rules.DefaultUseIsInstant(held) {
-			c.finishItemUse(hand, held, useInAir)
-		}
 		c.ackBlock(seq)
 		return nil
 	}
@@ -183,6 +180,9 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 	c.handleUseCrossbow(hand)
 	c.handleUseTrident(hand)
 	c.handleUseInstrument(hand)
+	var change itemUseChange
+	c.itemUse = &change
+	used := false
 	for _, use := range []func(int32) bool{
 		c.handleUseBundle, c.handleUseThrown, c.handleUseEye, c.handleUseFishingRod,
 		c.handleUseSteeringStick, c.handleUseCarrotStick, c.handleUseFirework,
@@ -192,12 +192,14 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 	} {
 		c.useSwing = swingPredicted
 		if use(hand) {
-			if rules.DefaultUseIsInstant(held) {
-				c.finishItemUse(hand, held, useInAir)
-			}
+			used = true
 			break
 		}
 		c.useSwing = swingNone
+	}
+	c.itemUse = nil
+	if used || change.spent != 0 {
+		c.finishItemUse(hand, held, change, useInAir, used && rules.DefaultUseIsInstant(held))
 	}
 	c.ackBlock(seq)
 	return nil
@@ -395,11 +397,22 @@ func (c *client) handleUseItemOn(r *protocol.Reader) error {
 	off := protocol.FaceOffset[face]
 	held := c.heldItem(hand)
 	clicked, beside := w.BlockAt(x, y, z), w.BlockAt(x+off[0], y+off[1], z+off[2])
+	var change itemUseChange
+	c.itemUse = &change
 	err := c.placeBlock(hand, x, y, z, ctx)
+	c.itemUse = nil
+	tool := held
+	itemUsed := c.itemUsedOn && !c.blockUseConsumed && err == nil
+	if itemUsed || change.spent != 0 || change.wear != 0 {
+		tool = c.finishItemUse(hand, held, change, useOnBlock, itemUsed)
+	}
+	if err == nil {
+		err = c.useItemOnTail(w, x, y, z, face)
+	}
 	if c.itemUsedOn {
 		c.itemUsedOnBlockAdvancements(c.theWorld(), x, y, z, held)
 	}
-	c.blockUseAdvancements(c.theWorld(), x, y, z, c.heldItem(hand))
+	c.blockUseAdvancements(c.theWorld(), x, y, z, tool)
 	c.sendBuildLimitIfRefused(hand, held, clicked, beside, x, y, z, face)
 	c.ackBlock(seq)
 	return err

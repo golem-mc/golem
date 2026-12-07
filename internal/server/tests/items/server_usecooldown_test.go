@@ -6,6 +6,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
@@ -100,5 +101,22 @@ func TestUsingAnItemOnABlockStartsItsCooldown(t *testing.T) {
 				t.Errorf("using an item without spending it gave an extra %v", registry.Item(extra.ItemID))
 			}
 		})
+	}
+}
+
+func TestEatingABlockWhenPlacementFails(t *testing.T) {
+	t.Parallel()
+	srv, c := consumableWorld(t, `stone[consumable={consume_seconds:0},use_cooldown={seconds:5},use_remainder={id:"stick"}] 2`)
+	pos := srv.PlayerPosition("Eater")
+	x, y, z := rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
+	srv.SetBlock(x, y-1, z, registry.BlockStone.DefaultState())
+	c.UseBlock(x, y-1, z)
+	expectUseCooldown(t, srv, c, "minecraft:stone", 100)
+	c.ExpectNoneWithinTicks(srv, 1, isUseCooldown)
+	if got := srv.InventorySlot("Eater", player.HotbarSlot); registry.Item(got.ItemID) != registry.ItemStone || got.Count != 1 {
+		t.Errorf("hand after eating = %v x %d, want one stone", registry.Item(got.ItemID), got.Count)
+	}
+	if got := srv.InventorySlot("Eater", player.HotbarSlot+1); registry.Item(got.ItemID) != registry.ItemStick || got.Count != 1 {
+		t.Errorf("remainder = %v x %d, want one stick", registry.Item(got.ItemID), got.Count)
 	}
 }

@@ -47,7 +47,7 @@ func (c *client) primeTntWithSteel(hand, x, y, z int32) (bool, error) {
 	if held.ItemID == int32(registry.ItemFireCharge) {
 		c.spendHeld(hand)
 	} else {
-		c.wearHeld(hand, 1)
+		c.itemUse.wear = 1
 	}
 	return true, nil
 }
@@ -59,7 +59,7 @@ func (c *client) useFlintAndSteel(hand, x, y, z, face int32) (bool, error) {
 	}
 	return c.lightWithFire(hand, x, y, z, face, false, func() float32 {
 		return 0.8 + c.srv.soundRng.Float32()*0.4
-	}, registry.SoundItemFlintandsteelUse, c, func() { c.wearHeld(hand, 1) }), nil
+	}, registry.SoundItemFlintandsteelUse, c, func() { c.itemUse.wear = 1 }), nil
 }
 
 func (c *client) useFireCharge(hand, x, y, z, face int32) (bool, error) {

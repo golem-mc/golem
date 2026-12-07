@@ -757,11 +757,11 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 			return err
 		}
 		c.blockUseConsumed = opened
-		return c.useItemOnTail(c.theWorld(), x, y, z, ctx.Face)
+		return nil
 	}
 	face := ctx.Face
 	if face < 0 || int(face) >= len(protocol.FaceOffset) {
-		return c.useItemOnTail(c.theWorld(), x, y, z, ctx.Face)
+		return nil
 	}
 	w := c.theWorld()
 	if !c.suppressUsingBlock() && !c.denyBlockUse {
@@ -769,43 +769,34 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 			c.blockUseConsumed = true
 			c.defaultBlockUsed = use == rules.BlockUseDefault
 			c.itemUsedOn = use == rules.BlockUseItem
-			return c.useItemOnTail(w, x, y, z, ctx.Face)
+			return nil
 		}
 		if used, err := c.primeTntWithSteel(hand, x, y, z); used {
 			c.useSwing = swingPredicted
 			c.blockUseConsumed = true
-			if err == nil {
-				err = c.useItemOnTail(w, x, y, z, ctx.Face)
-			}
 			return err
 		}
 		if handled, err := c.useLeadOnFence(hand, x, y, z); handled {
 			c.blockUseConsumed = true
 			c.defaultBlockUsed = hand == protocol.HandMain
-			if err != nil {
-				return err
-			}
-			return c.useItemOnTail(w, x, y, z, ctx.Face)
+			return err
 		}
 		if !rules.ModeMayBuild(c.player.GameMode()) && blockUseNeedsMayBuild(w.BlockAt(x, y, z)) {
-			return c.useItemOnTail(w, x, y, z, ctx.Face)
+			return nil
 		}
 		if used, err := c.useBlock(hand, x, y, z, ctx); used {
 			c.blockUseConsumed = true
 			c.defaultBlockUsed = hand == protocol.HandMain
-			if err == nil {
-				err = c.useItemOnTail(w, x, y, z, ctx.Face)
-			}
 			return err
 		}
 	}
 	held := c.heldItem(hand)
 	if c.denyItemUse || held.Empty() || c.onCooldown(held) {
-		return c.useItemOnTail(w, x, y, z, ctx.Face)
+		return nil
 	}
 	if !rules.ModeMayBuild(c.player.GameMode()) &&
 		!rules.CanPlaceOnInAdventureMode(held, adventureTarget(w, x, y, z, w.BlockAt(x, y, z))) {
-		return c.useItemOnTail(w, x, y, z, ctx.Face)
+		return nil
 	}
 	u := useOnClick{hand: hand, x: x, y: y, z: z, ctx: ctx}
 	used, err := c.useHeldItemOn(u, held)
@@ -813,10 +804,7 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 		return err
 	}
 	c.itemUsedOn = used
-	if used {
-		c.finishItemUse(hand, held, useOnBlock)
-	}
-	return c.useItemOnTail(w, x, y, z, ctx.Face)
+	return nil
 }
 
 func (c *client) placeHeldBlock(u useOnClick, stack protocol.ItemStack, block registry.Block) (placed bool, err error) {
@@ -901,13 +889,9 @@ func (c *client) placeHeldBlock(u useOnClick, stack protocol.ItemStack, block re
 		if be := w.BlockEntity(nx, ny, nz); be != nil {
 			be.Use(func(b *world.BlockEntity) { b.ApplyLeftoverComponents(stack) })
 		}
-		solidBucket := c.finishBlockPlacement(w, stack, state, nx, ny, nz, old)
+		c.finishBlockPlacement(w, stack, state, nx, ny, nz, old)
 		c.awardItemStat(registry.StatTypeUsed, stack.ItemID, 1)
-		if !solidBucket && c.player.GameMode() != protocol.GameModeCreative {
-			if err := c.consumeHeld(hand); err != nil {
-				return true, err
-			}
-		}
+		c.spendHeld(hand)
 	}
 	return placed, nil
 }
@@ -968,7 +952,7 @@ func (s *Server) placePartner(w *world.World, x, y, z int32, state, old uint16) 
 	}
 }
 
-func (c *client) finishBlockPlacement(w *world.World, stack protocol.ItemStack, state uint16, nx, ny, nz int32, old uint16) bool {
+func (c *client) finishBlockPlacement(w *world.World, stack protocol.ItemStack, state uint16, nx, ny, nz int32, old uint16) {
 	if registry.BlockOf(state) == registry.BlockDriedGhast {
 		event := registry.SoundBlockDriedGhastPlace
 		if registry.StateBool(state, registry.PropWaterlogged) {
@@ -1002,5 +986,4 @@ func (c *client) finishBlockPlacement(w *world.World, stack protocol.ItemStack, 
 	if block := registry.BlockOf(state); block == registry.BlockWitherSkeletonSkull || block == registry.BlockWitherSkeletonWallSkull {
 		c.srv.trySummonWither(w, nx, ny, nz)
 	}
-	return solidBucket
 }

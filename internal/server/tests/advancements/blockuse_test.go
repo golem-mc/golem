@@ -123,7 +123,10 @@ func TestPackBlockUseInteractions(t *testing.T) {
 	writePackFile(t, filepath.Join(data, "pk", "advancement", "block_use.json"), `{"criteria":{
 		"default":{"trigger":"minecraft:default_block_use"},
 		"item":{"trigger":"minecraft:item_used_on_block"},
-		"any":{"trigger":"minecraft:any_block_use"}
+		"any":{"trigger":"minecraft:any_block_use"},
+		"stick":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stick"}}}},
+		"any_stone":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stone"}}}},
+		"stone":{"trigger":"minecraft:item_used_on_block","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stone"}}}}
 	}}`)
 	srv, c := joinOp(t, cfg, "Packer")
 	servertest.HoldTicks(t, srv)
@@ -138,6 +141,7 @@ func TestPackBlockUseInteractions(t *testing.T) {
 		hand                     int32
 		want                     string
 	}{
+		{"place last stone with stick remainder", "short_grass", "", "stone", protocol.HandMain, "item"},
 		{"pick sweet berries", "sweet_berry_bush", "age=3", "stick", protocol.HandMain, "default"},
 		{"pick glow berries from tip", "cave_vines", "age=0,berries=true", "stick", protocol.HandMain, "default"},
 		{"pick glow berries from stem", "cave_vines_plant", "berries=true", "stick", protocol.HandMain, "default"},
@@ -167,6 +171,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 			if tc.item != "" {
 				held = servertest.ItemStack(t, "minecraft:"+tc.item, 1)
 			}
+			if tc.item == "stone" {
+				held.SetUseRemainder(servertest.ItemStack(t, "minecraft:stick", 1))
+			}
 			slot := player.HotbarSlot
 			if tc.hand == protocol.HandOff {
 				slot = player.OffHandSlot
@@ -174,8 +181,10 @@ func TestPackBlockUseInteractions(t *testing.T) {
 			srv.GiveSlot("Packer", slot, held)
 			c.UseBlockWith(tc.hand, x, y, z)
 			c.Settle()
-			for _, criterion := range []string{"default", "item", "any"} {
-				want := criterion == tc.want || criterion == "any" && tc.want != ""
+			for _, criterion := range []string{"default", "item", "any", "stick", "stone", "any_stone"} {
+				want := criterion == tc.want || criterion == "any" && tc.want != "" ||
+					criterion == "stick" && tc.item == "stick" && tc.want != "" ||
+					criterion == "stone" && tc.item == "stone"
 				if got := srv.AdvancementObtained("Packer", adv, criterion); got != want {
 					t.Errorf("%s criterion obtained = %t, want %t", criterion, got, want)
 				}
