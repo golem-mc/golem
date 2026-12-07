@@ -18,7 +18,8 @@ import (
 // Read players and hulls before taking arrowsMu and mobsMu. Apply effects after release.
 func (s *Server) tickThrowables() {
 	in := thrownTickInputs{worlds: make(map[*world.World]*thrownWorld)}
-	s.readThrownTickInputs(&in)
+	gate := s.newEntityGate()
+	s.readThrownTickInputs(&in, gate)
 	for _, tw := range in.worlds {
 		tw.nearby = nearbyFor(tw.watchers, func(w thrownWatcher) trackingWatcher {
 			return trackingWatcher{c: w.c, x: w.pos.X, z: w.pos.Z, chunkRadius: w.chunkRadius}
@@ -26,7 +27,6 @@ func (s *Server) tickThrowables() {
 		defer tw.nearby.release()
 	}
 	var fx thrownEffects
-	gate := s.newEntityGate()
 	var held []*thrownEntity
 	defer func() { thrownTracker.dormantPass(s, held) }()
 
@@ -94,7 +94,7 @@ type thrownTickInputs struct {
 	buf     []entity.ArrowTarget
 }
 
-func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
+func (s *Server) readThrownTickInputs(in *thrownTickInputs, gate entityGate) {
 	s.mu.RLock()
 	in.clients = make([]*client, 0, len(s.clients))
 	for _, c := range s.clients {
@@ -125,14 +125,20 @@ func (s *Server) readThrownTickInputs(in *thrownTickInputs) {
 		}
 	}
 	s.lockTick(&s.arrowsMu)
-	flying := len(s.thrown) > 0
 	var reach *thrownReach
 	var reaches []hullReach
+	flying := false
+	for _, it := range s.thrown {
+		if it.flies(gate) {
+			flying = true
+			break
+		}
+	}
 	if flying {
-		reach = s.thrownReachLocked()
+		reach = s.thrownReachLocked(gate)
 		reaches = make([]hullReach, 0, len(s.thrown))
 		for _, it := range s.thrown {
-			if !it.throwable.Dead {
+			if it.flies(gate) {
 				reaches = append(reaches, hullReach{w: it.w, box: thrownReachBox(it.throwable)})
 				if it.throwable.Kind == entity.ThrownLlamaSpit && it.ownerUUID != uuid.Nil {
 					if in.spitOwners == nil {

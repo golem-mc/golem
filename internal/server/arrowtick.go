@@ -23,7 +23,8 @@ func (s *Server) tickArrows() {
 		return
 	}
 	in := newArrowTickInputs()
-	s.readArrowTickInputs(&in)
+	gate := s.newEntityGate()
+	s.readArrowTickInputs(&in, gate)
 	in.nearby = nearbyWorlds(in.watchers, func(w arrowWatcher) trackingWatcher {
 		return trackingWatcher{c: w.c, x: w.pos.X, z: w.pos.Z, chunkRadius: w.chunkRadius}
 	})
@@ -31,7 +32,6 @@ func (s *Server) tickArrows() {
 	var fx arrowEffects
 	removals := make(map[*world.World][]int32)
 
-	gate := s.newEntityGate()
 	var held []*arrowEntity
 	defer func() { arrowTracker.dormantPass(s, held) }()
 	s.lockTick(&s.arrowsMu)
@@ -121,7 +121,7 @@ func newArrowTickInputs() arrowTickInputs {
 	return arrowTickInputs{watchers: make(map[*world.World][]arrowWatcher)}
 }
 
-func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
+func (s *Server) readArrowTickInputs(in *arrowTickInputs, gate entityGate) {
 	s.mu.RLock()
 	clients := s.clientsLocked()
 	s.mu.RUnlock()
@@ -141,7 +141,7 @@ func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
 		})
 	}
 	s.lockTick(&s.arrowsMu)
-	in.reach = s.arrowReachLocked()
+	in.reach = s.arrowReachLocked(gate)
 	s.unlockTick(&s.arrowsMu)
 	if in.reach.all() || len(in.reach.chunks) != 0 {
 		in.boatsByWorld, in.boatsByID, in.boatRoots = s.boatSnapshots(in.reach)
@@ -155,11 +155,11 @@ func (s *Server) readArrowTickInputs(in *arrowTickInputs) {
 }
 
 // The caller holds the arrow lock.
-func (s *Server) arrowReachLocked() *thrownReach {
+func (s *Server) arrowReachLocked(gate entityGate) *thrownReach {
 	var b reachBuilder
 	for _, it := range s.arrows {
 		a := it.arrow
-		if a.Dead {
+		if a.Dead || it.spawning || !gate.ticks(it.w, a.X, a.Z) {
 			continue
 		}
 		if a.InGround {
