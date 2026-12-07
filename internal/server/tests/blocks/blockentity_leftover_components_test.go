@@ -27,6 +27,14 @@ func TestPlacedBlockEntityKeepsLeftoverComponents(t *testing.T) {
 	w.PlaceBlock(4, 63, 0, protocol.FaceTop)
 	w.ExpectBlockAck()
 
+	boxData := servertest.ItemStack(t, "minecraft:shulker_box", 1)
+	if !boxData.SetBlockEntityData(protocol.BlockEntityShulkerBox, nbt.Compound{"CustomName": nbt.String(`"Be"`)}) {
+		t.Fatal("SetBlockEntityData refused the shulker box")
+	}
+	w.SetCreativeSlot(36, boxData)
+	w.PlaceBlock(6, 63, 0, protocol.FaceTop)
+	w.ExpectBlockAck()
+
 	w.ChatCommand(`setblock 8 64 0 chest{components:{"minecraft:lore":["L2"],"minecraft:custom_data":{z:2b}}}`)
 	servertest.AwaitSystemChatSaying(t, w.Client, "commands.setblock.success")
 
@@ -50,6 +58,9 @@ func TestPlacedBlockEntityKeepsLeftoverComponents(t *testing.T) {
 	}
 	live := srv.OverworldWorld()
 	servertest.HoldTicks(t, srv)
+	if tag, _ := live.BlockEntityTag(6, 64, 0); tag["CustomName"] != nil {
+		t.Errorf("block_entity_data CustomName survived a stack without custom_name: %v", tag)
+	}
 	for _, pos := range []string{"4 64 0", "8 64 0"} {
 		replies := srv.RunLine("data get block " + pos + " components")
 		if len(replies) != 1 || replies[0].Translate != "commands.data.block.query" || len(replies[0].With) != 4 {
@@ -69,4 +80,24 @@ func TestPlacedBlockEntityKeepsLeftoverComponents(t *testing.T) {
 	reloaded := back.OverworldWorld()
 	read(reloaded, 4, "k", "Lore line")
 	read(reloaded, 8, "z", "L2")
+}
+
+func TestADispensedShulkerBoxKeepsLeftoverComponents(t *testing.T) {
+	t.Parallel()
+	srv, w := servertest.OpenWindowedOps(t, servertest.BlockTestConfig())
+	servertest.HoldTicks(t, srv)
+
+	w.ChatCommand(`setblock 4 64 0 dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:shulker_box",count:1,components:{"minecraft:lore":["x"],"minecraft:custom_data":{foo:1b}}}]}`)
+	servertest.AwaitSystemChatSaying(t, w.Client, "commands.setblock.success")
+	w.ChatCommand("setblock 4 64 1 redstone_block")
+	servertest.AwaitSystemChatSaying(t, w.Client, "commands.setblock.success")
+	srv.TickPhysics(8)
+
+	replies := srv.RunLine("data get block 4 65 0 components")
+	if len(replies) != 1 || replies[0].Translate != "commands.data.block.query" || len(replies[0].With) != 4 {
+		t.Fatalf("data get replies = %+v", replies)
+	}
+	if got := replies[0].With[3].Plain(); !strings.Contains(got, "minecraft:lore") || !strings.Contains(got, "minecraft:custom_data") {
+		t.Errorf("dispensed box components = %s", got)
+	}
 }
