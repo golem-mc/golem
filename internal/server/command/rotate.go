@@ -1,9 +1,5 @@
 package command
 
-import (
-	"math"
-)
-
 var Rotate = Command{
 	Name:  "rotate",
 	Level: PermLevelGamemasters,
@@ -83,8 +79,8 @@ func runRotate(src Source, input string, words []string) (int32, error) {
 			return 1, nil
 		}
 		at := src.Position()
-		yaw = WrapDegrees(float32(ryaw.resolve(float64(at.Yaw))))
-		pitch = float32(min(max(math.Mod(rpitch.resolve(float64(at.Pitch)), 360), -90), 90))
+		yaw = float32(ryaw.resolve(float64(at.Yaw)))
+		pitch = float32(rpitch.resolve(float64(at.Pitch)))
 	}
 
 	for _, target := range targets {

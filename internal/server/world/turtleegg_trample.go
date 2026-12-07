@@ -4,20 +4,15 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// Odds against a turtle egg breaking under a body: one in TurtleEggStepOdds
-// per tick standing on it, one in TurtleEggLandOdds for a landing.
-// vanilla: TurtleEggBlock.stepOn, TurtleEggBlock.fallOn
 const (
 	TurtleEggStepOdds = 100
 	TurtleEggLandOdds = 3
 )
 
-// IsTurtleEgg reports a turtle egg state, without the physics lock.
 func IsTurtleEgg(state uint16) bool {
 	return registry.BlockOf(state) == registry.BlockTurtleEgg
 }
 
-// TurtleEggBreak describes an egg decrement and its client effects.
 type TurtleEggBreak struct {
 	State      uint16
 	EggsRemain bool
@@ -26,10 +21,6 @@ type TurtleEggBreak struct {
 	Changes    []BlockChange
 }
 
-// TurtleEggTrampled rolls one in odds for the egg block at (x, y, z) to lose an
-// egg; the last one removes the block without a drop. Whether the body may
-// break eggs is the caller's check.
-// vanilla: TurtleEggBlock.destroyEgg, TurtleEggBlock.decreaseEggs
 func (p *Physics) TurtleEggTrampled(x, y, z int32, odds int) (TurtleEggBreak, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -43,9 +34,6 @@ func (p *Physics) TurtleEggTrampled(x, y, z int32, odds int) (TurtleEggBreak, bo
 	return p.decreaseTurtleEgg(x, y, z, state), true
 }
 
-// DecreaseTurtleEgg takes one egg from state, which must be a turtle egg and
-// may already have been removed by mining.
-// vanilla: TurtleEggBlock.decreaseEggs
 func (p *Physics) DecreaseTurtleEgg(x, y, z int32, state uint16) TurtleEggBreak {
 	p.mu.Lock()
 	defer p.mu.Unlock()

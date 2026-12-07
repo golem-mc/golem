@@ -128,20 +128,20 @@ func (c *client) wearAttackWeapon(n int32) {
 	c.tellWear(w)
 }
 
-func (c *client) hurtHelmet(damage float64) bool {
+func (c *client) hurtHelmet(damage float64, damageType registry.DamageType) bool {
 	var w slotWear
 	var worn bool
 	n := rules.ArmourWearPerPiece(damage)
-	if asked := c.askWear(n, nil, player.ArmorSlot); asked != nil {
+	spared := func(stack protocol.ItemStack) bool { return registry.StackSparedHurtWear(stack, damageType) }
+	if asked := c.askWear(n, spared, player.ArmorSlot); asked != nil {
 		n = asked[0]
 	}
 	c.player.Inventory(func(inv *player.Inventory) {
 		stack := inv.Slots[player.ArmorSlot]
-		if stack.Empty() {
-			return
+		worn = !stack.Empty()
+		if worn && !spared(stack) {
+			w = c.wearUnder(inv, player.ArmorSlot, rules.ProcessDurabilityChange(stack, n, c.ownDice()))
 		}
-		worn = true
-		w = c.wearUnder(inv, player.ArmorSlot, rules.ProcessDurabilityChange(stack, n, c.ownDice()))
 	})
 	c.tellWear(w)
 	return worn

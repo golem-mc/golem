@@ -20,6 +20,7 @@ func BenchmarkMobMetadataDelta(b *testing.B) {
 		turn func(m *entity.Mob)
 	}{
 		{"zombie-hurt", entity.TypeZombie, func(m *entity.Mob) { m.Health-- }},
+		{"hoglin-immune", entity.TypeHoglin, func(m *entity.Mob) { m.ZombificationImmune = true }},
 		{"sheep-sheared", entity.TypeSheep, func(m *entity.Mob) { m.Sheared = true }},
 		{"wolf-sitting", entity.TypeWolf, func(m *entity.Mob) {
 			m.Tamable.Tame, m.Tamable.SittingPose = true, true

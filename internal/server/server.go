@@ -975,7 +975,8 @@ type client struct {
 
 	defaultBlockUsed bool
 
-	itemUsedOn bool
+	itemUsedOn     bool
+	usedStackEmpty bool
 
 	// Only the packet handler stages changes to the used hand.
 	itemUse *itemUseChange

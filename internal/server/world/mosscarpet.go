@@ -5,14 +5,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// PaleMossCarpet is the block name MossyCarpetState shapes.
 const PaleMossCarpet = "minecraft:pale_moss_carpet"
 
-// MossyCarpetState is the updated carpet at (x, y, z): a side is low where the
-// neighbour's face can hold it, tall where the carpet above (a topper without a
-// base) has that side too. A topper loses sides its base lacks. createSides
-// adds missing sides; a base carpet always does.
-// vanilla: MossyCarpetBlock.getUpdatedState
 func MossyCarpetState(w BlockReader, state uint16, x, y, z int32, createSides bool) uint16 {
 	if registry.BlockOf(state) != registry.BlockPaleMossCarpet {
 		return state
@@ -44,9 +38,6 @@ func MossyCarpetState(w BlockReader, state uint16, x, y, z int32, createSides bo
 	return state
 }
 
-// MossyCarpetTopper is the carpet to put above the one at (x, y, z), if any;
-// sideSurvives is asked once per side it would keep.
-// vanilla: MossyCarpetBlock.createTopperWithSideChance
 func MossyCarpetTopper(w BlockReader, x, y, z int32, sideSurvives func() bool) (uint16, bool) {
 	above := w.BlockAt(x, y+1, z)
 	isCarpet := registry.BlockOf(above) == registry.BlockPaleMossCarpet

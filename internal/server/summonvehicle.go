@@ -59,7 +59,9 @@ func (s *Server) registerSummonedVehicle(w *world.World, compound nbt.Compound, 
 	for _, packet := range packets {
 		s.broadcastWorld(w, packet.id, packet.data)
 	}
-	s.bodySpawned(identity, reason)
+	if !s.bodySpawned(identity, reason) {
+		return errSpawnCancelled
+	}
 	s.standBodyRiders(w, identity, x, y, z, fixtureRiders)
 	return nil
 }

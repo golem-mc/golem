@@ -273,8 +273,7 @@ func frameSees(f *frameEntity, x, z float64, chunkRadius int32, pct int) bool {
 	return inTrackingRange(x, z, float64(f.x), float64(f.z), frameTracker.rangeChunks, pct, chunkRadius)
 }
 
-func (c *client) placeItemFrame(hand, x, y, z, face int32) (bool, error) {
-	c.useSwing = swingNone
+func (c *client) placeItemFrame(hand, x, y, z, face int32) (useOnResult, error) {
 	stack := c.heldItem(hand)
 	var glow bool
 	switch registry.Item(stack.ItemID) {
@@ -282,33 +281,28 @@ func (c *client) placeItemFrame(hand, x, y, z, face int32) (bool, error) {
 	case registry.ItemGlowItemFrame:
 		glow = true
 	default:
-		return false, nil
+		return useOnPass, nil
 	}
 	w := c.theWorld()
 	off := protocol.FaceOffset[face]
 	if hy := y + off[1]; hy < w.MinY() || hy >= w.MinY()+w.Height() {
-		return false, nil
+		return useOnRejected, nil
 	}
 	tell, hangs := c.srv.hangFrame(w, x+off[0], y+off[1], z+off[2], face, glow, stack)
 	if !hangs {
-		return true, nil
+		c.useSwing = swingNone
+		return useOnConsumed, nil
 	}
 	if !c.srv.hangingPlaced(c, w, tell.uuid, tell.id, x, y, z, face) {
-		return false, nil
+		return useOnRejected, nil
 	}
 	if !tell.silent {
 		c.srv.broadcastSoundID(w, soundFrame(tell.glow, framePlace), protocol.SoundCategoryNeutral,
 			tell.centreX, tell.centreY, tell.centreZ, 1.0, 1.0)
 	}
 	c.gameEventAt(rules.GameEventEntityPlace, tell.centreX, tell.centreY, tell.centreZ, 0)
-	c.useSwing = swingPredicted
 	c.awardUsedHeld(hand)
-	if c.player.GameMode() != protocol.GameModeCreative {
-		if err := c.consumeHeld(hand); err != nil {
-			return true, err
-		}
-	}
-	return true, nil
+	return useOnConsumed, c.consumeHeldOutsideCreative(hand)
 }
 
 func (c *client) useItemFrame(target, hand int32) error {

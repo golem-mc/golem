@@ -857,11 +857,7 @@ func (s *Server) spawnBlockDropFromFace(w *world.World, x, y, z int32, face int3
 	s.spawnItem(w, stack, px, py, pz, vx, vy, vz, entity.BreakPickupDelay)
 }
 
-func decoratedPotSherds(sherds nbt.Compound) []protocol.ItemStack {
-	sides, ok := registry.PotDecorationsOf(sherds)
-	if !ok {
-		return nil
-	}
+func decoratedPotSherds(sides *[4]protocol.ItemStack) []protocol.ItemStack {
 	drops := make([]protocol.ItemStack, 0, 4)
 	for _, i := range [4]int{1, 0, 3, 2} {
 		if !sides[i].Empty() {
@@ -1039,7 +1035,7 @@ func (c *client) dropCreativeHive(x, y, z int32, state uint16) {
 	c.srv.spawnItemAtFeet(w, stack, float64(x), float64(y), float64(z))
 }
 
-func (s *Server) breakLootContext(w *world.World, x, y, z int32, state uint16, customName *protocol.Text, components world.ItemComponents) rules.LootContext {
+func (s *Server) breakLootContext(w *world.World, x, y, z int32, state uint16, customName *protocol.Text, components world.ItemComponents, tag func() nbt.Compound) rules.LootContext {
 	ctx := rules.LootContext{
 		BlockState: state,
 		HasBlock:   true,
@@ -1047,11 +1043,11 @@ func (s *Server) breakLootContext(w *world.World, x, y, z int32, state uint16, c
 		BlockAt: func(dx, dy, dz int32) uint16 { return w.BlockAt(x+dx, y+dy, z+dz) },
 		Level:   s.lootLevelAtBlock(w, x, y, z),
 	}
-	setBlockLootComponents(&ctx, w, x, y, z, customName, components)
+	setBlockLootComponents(&ctx, customName, components, tag)
 	return ctx
 }
 
-func setBlockLootComponents(ctx *rules.LootContext, w *world.World, x, y, z int32, customName *protocol.Text, components world.ItemComponents) {
+func setBlockLootComponents(ctx *rules.LootContext, customName *protocol.Text, components world.ItemComponents, tag func() nbt.Compound) {
 	var scratch protocol.ItemStack
 	if components.Profile != nil {
 		scratch.SetProfile(*components.Profile)
@@ -1068,32 +1064,25 @@ func setBlockLootComponents(ctx *rules.LootContext, w *world.World, x, y, z int3
 	if customName == nil {
 		customName = components.CustomName
 	}
-	ctx.Container, ctx.CustomName, ctx.Components = components.Container, customName, scratch.Raw
+	ctx.Container, ctx.CustomName = components.Container, customName
 	ctx.Lock, ctx.ContainerLoot = components.Lock, components.ContainerLoot
+	ctx.BlockEntity, ctx.Extra = tag, components.Extra
 	ctx.Dynamic = nil
-	if registry.BlockOf(ctx.BlockState) == registry.BlockDecoratedPot {
-		var sherds nbt.Compound
-		if be := w.BlockEntity(x, y, z); be != nil {
-			be.Use(func(b *world.BlockEntity) {
-				if b.Sherds != nil {
-					sherds = b.Sherds.Entries()
-				}
-			})
-		}
-		ctx.Dynamic = map[string][]protocol.ItemStack{"minecraft:sherds": decoratedPotSherds(sherds)}
-		if sides := world.PotDecorationsPatch(sherds); sides != nil {
-			var scratch protocol.ItemStack
+	if registry.BlockOf(ctx.BlockState) == registry.BlockDecoratedPot && tag != nil {
+		sides := components.PotDecorations
+		if sides == nil {
+			sides = new(registry.PotAllBrick())
+		} else {
 			scratch.SetPotDecorations(*sides)
-			ctx.Components = append(slices.Clone(ctx.Components), scratch.Raw...)
 		}
+		ctx.Dynamic = map[string][]protocol.ItemStack{"minecraft:sherds": decoratedPotSherds(sides)}
 	}
+	ctx.Components = scratch.Raw
 }
 
 func (s *Server) brokenBlockLootContext(w *world.World, x, y, z int32, state uint16, customName *protocol.Text) rules.LootContext {
 	components, tag := brokenBlockEntity(w, x, y, z)
-	ctx := s.breakLootContext(w, x, y, z, state, customName, components)
-	ctx.BlockEntity, ctx.Extra = tag, components.Extra
-	return ctx
+	return s.breakLootContext(w, x, y, z, state, customName, components, tag)
 }
 
 func (c *client) dropHeld(wholeStack bool) error {

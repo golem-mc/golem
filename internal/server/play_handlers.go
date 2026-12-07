@@ -399,12 +399,15 @@ func (c *client) handleUseItemOn(r *protocol.Reader) error {
 	clicked, beside := w.BlockAt(x, y, z), w.BlockAt(x+off[0], y+off[1], z+off[2])
 	var change itemUseChange
 	c.itemUse = &change
+	c.usedStackEmpty = held.Empty()
 	err := c.placeBlock(hand, x, y, z, ctx)
 	c.itemUse = nil
-	tool := held
+	var tool protocol.ItemStack
 	itemUsed := c.itemUsedOn && !c.blockUseConsumed && err == nil
 	if itemUsed || change.pending() {
 		tool = c.finishItemUse(hand, held, change, useOnBlock, itemUsed)
+	} else if !c.usedStackEmpty {
+		tool = c.heldItem(hand)
 	}
 	if err == nil {
 		err = c.useItemOnTail(w, x, y, z, face)
@@ -412,7 +415,7 @@ func (c *client) handleUseItemOn(r *protocol.Reader) error {
 	if c.itemUsedOn {
 		c.itemUsedOnBlockAdvancements(c.theWorld(), x, y, z, held)
 	}
-	c.blockUseAdvancements(c.theWorld(), x, y, z, tool)
+	c.blockUseAdvancements(x, y, z, tool)
 	c.sendBuildLimitIfRefused(hand, held, clicked, beside, x, y, z, face)
 	c.ackBlock(seq)
 	return err

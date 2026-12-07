@@ -1,6 +1,7 @@
 package entity
 
 import (
+	"cmp"
 	"slices"
 )
 
@@ -12,9 +13,9 @@ type villagerKids struct {
 
 func (m *Mob) villagerKidsStep(t *tickView) {
 	k := &m.vb.kids
-	if !m.IsBaby() {
+	baby := m.IsBaby()
+	if !baby {
 		k.visible, k.interaction = nil, nil
-		return
 	}
 	// The shared vanilla interaction target is modeled here only for PLAY.
 	if m.vb.activity != actPlay || k.interaction != nil && (!k.interaction.Alive() || !t.containsMob(k.interaction)) {
@@ -26,24 +27,20 @@ func (m *Mob) villagerKidsStep(t *tickView) {
 	k.scan = villagerDangerScan
 	clear(k.visible)
 	k.visible = k.visible[:0]
-	for _, o := range t.villagerMobs() {
-		if o == m || !o.IsBaby() || !o.Alive() {
+	for o := range m.vg.witnesses {
+		if !o.IsBaby() || !m.seesWitness(t.w, o) {
 			continue
 		}
-		visibility := m.visibilityRange(&Player{Invisible: o.hasEffect(mobEffectInvisibility), Worn: o.Worn})
-		if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= visibility*visibility && m.sees(t, o) {
+		if baby {
 			k.visible = append(k.visible, o)
 		}
 	}
-	slices.SortStableFunc(k.visible, func(a, b *Mob) int {
+	slices.SortFunc(k.visible, func(a, b *Mob) int {
 		da, db := Dist2(m.X, m.Y, m.Z, a.X, a.Y, a.Z), Dist2(m.X, m.Y, m.Z, b.X, b.Y, b.Z)
-		if da < db {
-			return -1
+		if d := cmp.Compare(da, db); d != 0 {
+			return d
 		}
-		if da > db {
-			return 1
-		}
-		return 0
+		return cmp.Compare(m.vg.witnesses[a].order, m.vg.witnesses[b].order)
 	})
 }
 

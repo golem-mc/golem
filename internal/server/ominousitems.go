@@ -7,6 +7,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/inventory"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
@@ -56,6 +57,7 @@ func (s *Server) dropOminousItem(ent *fixtureEntity) {
 	if !ok || stack.Empty() {
 		return
 	}
+	x, y, z := int32(math.Floor(ent.x)), int32(math.Floor(ent.y)), int32(math.Floor(ent.z))
 	switch registry.Item(stack.ItemID) {
 	case registry.ItemArrow, registry.ItemTippedArrow, registry.ItemSpectralArrow:
 		s.shootArrow(ent.w, stack, ent.x, ent.y, ent.z, 0, -1, 0)
@@ -66,12 +68,20 @@ func (s *Server) dropOminousItem(ent *fixtureEntity) {
 		s.shootCharge(ent, entity.ThrownSmallFireball, stack, levelEventFireChargeDispense)
 	case registry.ItemWindCharge:
 		s.shootCharge(ent, entity.ThrownWindCharge, stack, levelEventWindChargeDispense)
+	case registry.ItemFireworkRocket:
+		s.broadcastLevelEvent(ent.w, levelEventFireworkDispense, x, y, z, 0)
+		s.launchFireworkFromStack(s.dispensedFirework(ent.w, stack, ent.x, ent.y, ent.z, 0, -1, 0, ent.uuid))
+	case registry.ItemTrident:
+		vx, vy, vz := entity.ShootVelocity(0, -1, 0, inventory.DispenseProjectilePower, inventory.DispenseProjectileInaccuracy, s.levelRng)
+		yaw, pitch := entity.ArrowAngles(vx, vy, vz)
+		stack.Count = 1
+		s.spawnTrident(ent.w, ent.x, ent.y, ent.z, vx, vy, vz, yaw, pitch, entity.PickupDisallowed, 0, ent.uuid, stack)
 	default:
 		vx, vy, vz := entity.PopVelocity(s.popRng)
 		s.spawnItem(ent.w, stack, ent.x, ent.y, ent.z, vx, vy, vz, 0)
 	}
 	s.gameEvent(ent.w, rules.GameEventEntityPlace, ent.x, ent.y, ent.z, rules.GameEventContext{})
-	s.broadcastLevelEvent(ent.w, entity.TrialEventSpawnItem, int32(math.Floor(ent.x)), int32(math.Floor(ent.y)), int32(math.Floor(ent.z)), 1)
+	s.broadcastLevelEvent(ent.w, entity.TrialEventSpawnItem, x, y, z, 1)
 }
 
 func (s *Server) shootCharge(ent *fixtureEntity, kind entity.ThrownKind, stack protocol.ItemStack, dispenseEvent int32) {
@@ -88,6 +98,7 @@ func (s *Server) launchCharge(kind entity.ThrownKind, w *world.World, x, y, z, a
 }
 
 const (
+	levelEventFireworkDispense   = 1004
 	levelEventFireChargeDispense = 1018
 	levelEventWindChargeDispense = 1051
 )

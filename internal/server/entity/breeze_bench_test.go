@@ -18,3 +18,18 @@ func BenchmarkMobsTickBreezes(b *testing.B) {
 		mobs.Tick(w, players, nil)
 	}
 }
+
+func BenchmarkBreezeCanLongJumpInShallowWater(b *testing.B) {
+	m, view := breezeScene(b)
+	w := view.w.(testWorld)
+	floor(w, -1, -1, 1, 1, 64, defaultState(b, "minecraft:water"))
+	m.updateMobFluids(w)
+	target := &view.players[0]
+	target.X = 8.5
+
+	b.ReportAllocs()
+	for b.Loop() {
+		m.Breeze.hasJumpTarget = false
+		m.breezeCanLongJump(view, target)
+	}
+}

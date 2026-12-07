@@ -839,6 +839,7 @@ func (e *entitySnapshot) LookAt(yaw, pitch float32, _ command.LookAt) {
 }
 
 func (e *entitySnapshot) Rotate(yaw, pitch float32) {
+	pitch = clampBodyPitch(pitch)
 	to := e.pos
 	to.Yaw, to.Pitch = yaw, pitch
 	switch ref := e.ref.(type) {

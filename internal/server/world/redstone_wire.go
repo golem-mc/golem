@@ -7,13 +7,10 @@ import (
 
 const wireNone = 0
 
-// wireCanSurvive tests the wire's floor support.
 func (p *Physics) wireCanSurvive(x, y, z int32) bool {
 	return blocklogic.WireCanSupport(supportingState(p.w, x, y-1, z, p.w.BlockAt(x, y-1, z)))
 }
 
-// wireUpdateShape checks support or applies the shared wire shape rule.
-// vanilla: RedStoneWireBlock.updateShape
 func (p *Physics) wireUpdateShape(x, y, z int32, state uint16, d int, changes *[]BlockChange) {
 	if !isWire[registry.BlockOf(state)] {
 		return
@@ -36,9 +33,6 @@ func (p *Physics) wireUpdateShape(x, y, z int32, state uint16, d int, changes *[
 	}
 }
 
-// wireReshaped is the shape flow of a wire's own write (Level.setBlock, flag 16
-// clear): the six-neighbour shape update, flanked by the slope wakes of the old
-// and new connections.
 func (p *Physics) wireReshaped(x, y, z int32, oldState, newState uint16, changes *[]BlockChange) {
 	p.wireSlopeChanges(x, y, z, oldState, changes)
 	p.shapeUpdateNeighbors(x, y, z, changes)
@@ -47,8 +41,6 @@ func (p *Physics) wireReshaped(x, y, z int32, oldState, newState uint16, changes
 	}
 }
 
-// wireConnsDiffer reports whether two wire states connect different sides, so
-// an unchanged shape skips the second slope pass.
 func wireConnsDiffer(a, b uint16) bool {
 	if int(a) >= registry.StateCount || int(b) >= registry.StateCount {
 		return true
@@ -61,10 +53,6 @@ func wireConnsDiffer(a, b uint16) bool {
 	return false
 }
 
-// wireSlopeChanges updates the wires one step below or above each connected
-// side, re-deriving their side facing the step cell; wires level with it are
-// the six-neighbour pass's.
-// vanilla: RedStoneWireBlock.updateIndirectNeighbourShapes.
 func (p *Physics) wireSlopeChanges(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if p.skipWireShape {
 		return
@@ -86,7 +74,6 @@ func (p *Physics) wireSlopeChanges(x, y, z int32, state uint16, changes *[]Block
 	}
 }
 
-// wireSideValue is the wire connection of a state on horizontal face d.
 func wireSideValue(state uint16, d int) int {
 	return int(registry.StateWireSide(state, blocklogic.WireSideIndex(d)))
 }
@@ -109,10 +96,6 @@ func wireIsCross(state uint16) bool {
 	return true
 }
 
-// wireUpdatePower sets the target to the stronger of the blocks' signal and the
-// neighbour wires' power minus one; when it differs, the wire writes it and
-// wakes itself and its six neighbours, which carries power down a line.
-// vanilla: DefaultRedstoneWireEvaluator.updatePowerStrength
 func (p *Physics) wireUpdatePower(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if !isWire[registry.BlockOf(state)] {
 		return
@@ -128,13 +111,10 @@ func (p *Physics) wireUpdatePower(x, y, z int32, state uint16, changes *[]BlockC
 	c := blocklogic.WireSides(state)
 	ns := blocklogic.WireState(target, c[2], c[0], c[1], c[3])
 	p.setClient(x, y, z, ns, changes)
-	// A flag-2 write still runs its shape pass: an observer on the wire sees
-	// the change and slope partners re-derive their climb.
 	p.wireReshaped(x, y, z, state, ns, changes)
 	p.wireWake(x, y, z, changes)
 }
 
-// wireTargetStrength is the vanilla calculateTargetStrength.
 func (p *Physics) wireTargetStrength(x, y, z int32) int {
 	block := p.wireBlockSignal(x, y, z)
 	if block == 15 {
@@ -162,9 +142,6 @@ func (p *Physics) wireBlockSignal(x, y, z int32) int {
 	return best
 }
 
-// wireIncomingSignal is the strongest neighbouring wire's power minus one,
-// counting the two ways a wire reaches around a conductor.
-// vanilla: getIncomingWireSignal
 func (p *Physics) wireIncomingSignal(x, y, z int32) int {
 	r := p.w.readBlocks()
 	defer r.done()
@@ -178,7 +155,6 @@ func (p *Physics) wireIncomingSignal(x, y, z int32) int {
 			best = power
 		}
 	}
-	// above: 0 unread, 1 above is not a conductor, 2 it is.
 	above := 0
 	for _, d := range [4]int{dirNorth, dirSouth, dirEast, dirWest} {
 		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
@@ -211,20 +187,11 @@ func (p *Physics) wireIncomingSignal(x, y, z int32) int {
 	return 0
 }
 
-// wireWakeBucket is Java HashMap's bucket index (capacity 16) for a BlockPos
-// using Vec3i.hashCode = (y + z*31)*31 + x.
-// vanilla: DefaultRedstoneWireEvaluator.updatePowerStrength, Vec3i.hashCode
 func wireWakeBucket(x, y, z int32) uint8 {
 	h := uint32((y+z*31)*31 + x)
 	return uint8((h ^ (h >> 16)) & 15)
 }
 
-// wireWake wakes the six neighbours of the wire's cell and of each of its six
-// neighbours, so a block two steps away (beside the conductor under the wire)
-// hears the change. Vanilla collects the seven in a capacity-16 HashSet
-// (pos then Direction.values(): down, up, north, south, west, east), so the
-// wake order follows their HashMap bucket indices and is locational.
-// vanilla: DefaultRedstoneWireEvaluator.updatePowerStrength
 func (p *Physics) wireWake(x, y, z int32, changes *[]BlockChange) {
 	type wakeCell struct {
 		x, y, z int32
@@ -253,8 +220,6 @@ func (p *Physics) wireWake(x, y, z int32, changes *[]BlockChange) {
 	}
 }
 
-// wireWakeNeighbors gives one cell's six neighbours their neighbour update.
-// vanilla: Level.updateNeighborsAt
 func (p *Physics) wireWakeNeighbors(x, y, z int32, changes *[]BlockChange) {
 	p.wireWakeFrom(x, y, z, registry.IsRedstoneSignalSourceState(p.w.BlockAt(x, y, z)), changes)
 }
@@ -266,9 +231,6 @@ func (p *Physics) wireWakeFrom(x, y, z int32, source bool, changes *[]BlockChang
 	}
 }
 
-// wireOnPlace evaluates a placed wire's power, wakes the six neighbours of the
-// cells above and below (up first), and wakes the wires stepping around its neighbours.
-// vanilla: RedStoneWireBlock.onPlace
 func (p *Physics) wireOnPlace(x, y, z int32, changes *[]BlockChange) {
 	p.wireUpdatePower(x, y, z, p.w.BlockAt(x, y, z), changes)
 	for _, d := range [2]int{dirUp, dirDown} {
@@ -277,10 +239,6 @@ func (p *Physics) wireOnPlace(x, y, z int32, changes *[]BlockChange) {
 	p.wireCornerChanges(x, y, z, changes)
 }
 
-// wireAfterRemoval wakes the six neighbours of each cell around the removed
-// wire (the two-step reach of a power wake), re-evaluates the old power at its
-// cell so a lit wire wakes the line it fed, and wakes the corner wires.
-// vanilla: affectNeighborsAfterRemoval
 func (p *Physics) wireAfterRemoval(x, y, z int32, oldState uint16, changes *[]BlockChange) {
 	for _, d := range updateNeighborOrder {
 		p.wireWakeNeighbors(x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2], changes)
@@ -301,9 +259,6 @@ func wirePowerOfState(state uint16) int {
 	return registry.StatePower(state)
 }
 
-// wireCornerChanges wakes each horizontal neighbour of the wire and the wire
-// climbing over or diving under it.
-// vanilla: updateNeighborsOfNeighboringWires
 func (p *Physics) wireCornerChanges(x, y, z int32, changes *[]BlockChange) {
 	for _, d := range []int{dirNorth, dirSouth, dirEast, dirWest} {
 		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
@@ -319,8 +274,6 @@ func (p *Physics) wireCornerChanges(x, y, z int32, changes *[]BlockChange) {
 	}
 }
 
-// wireCornerChangeAt wakes around a wire and each of its six neighbours.
-// vanilla: RedstoneWireBlock.checkCornerChangeAt
 func (p *Physics) wireCornerChangeAt(x, y, z int32, changes *[]BlockChange) {
 	if !isWire[registry.BlockOf(p.w.BlockAt(x, y, z))] {
 		return
@@ -331,17 +284,11 @@ func (p *Physics) wireCornerChangeAt(x, y, z int32, changes *[]BlockChange) {
 	}
 }
 
-// clickWire toggles a cross or a dot between the two and gives the neighbours
-// their shape updates. It reports whether it wrote; a click that re-derives the
-// same state is a PASS the held item answers.
-// vanilla: RedStoneWireBlock.useWithoutItem
 func (p *Physics) clickWire(x, y, z int32, state uint16, changes *[]BlockChange) bool {
 	if !wireIsCross(state) && !wireIsDot(state) {
 		return false
 	}
 	power := registry.StatePower(state)
-	// wasDot is the template's dot, not the clicked state's: a cross flips to
-	// the default dot and a dot to the cross.
 	newConns := blocklogic.WireShape(p.w, x, y, z, wireIsCross(state))
 	ns := blocklogic.WireState(power, newConns[2], newConns[0], newConns[1], newConns[3])
 	if ns == state {
@@ -354,10 +301,6 @@ func (p *Physics) clickWire(x, y, z int32, state uint16, changes *[]BlockChange)
 	return true
 }
 
-// wireUpdatesOnShapeChange wakes the six neighbours (minus the face toward the
-// wire) of each horizontal conductor whose side connectedness the click
-// flipped.
-// vanilla: RedStoneWireBlock.updatesOnShapeChange
 func (p *Physics) wireUpdatesOnShapeChange(x, y, z int32, oldConns, newConns [4]int, changes *[]BlockChange) {
 	for _, d := range []int{dirNorth, dirEast, dirSouth, dirWest} {
 		if (oldConns[blocklogic.WireSideIndex(d)] != wireNone) == (newConns[blocklogic.WireSideIndex(d)] != wireNone) {

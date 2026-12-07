@@ -6,20 +6,16 @@ import (
 )
 
 const (
-	spongeRadius   = 6  // vanilla: SpongeBlock.MAX_DEPTH
-	spongeMaxCount = 65 // vanilla: SpongeBlock.removeWaterBreadthFirstSearch, the breadthFirstTraversal limit (MAX_COUNT is 64)
+	spongeRadius   = 6
+	spongeMaxCount = 65
 )
 
-// spongeChanged runs the sponge rule at the position: a sponge soaks up nearby
-// water, a wet sponge placed where water evaporates dries. placed means the
-// position itself was just written; old is what stood there.
-// vanilla: SpongeBlock.onPlace, neighborChanged; WetSpongeBlock.onPlace
 func (p *Physics) spongeChanged(x, y, z int32, block registry.Block, placed bool, old uint16, changes *[]BlockChange) bool {
 	switch block {
 	case registry.BlockSponge:
 		if placed {
 			if registry.BlockOf(old) == block {
-				return true // onPlace skips a block that only changed state
+				return true
 			}
 		}
 		p.spongeAbsorb(x, y, z, !placed, changes)
@@ -40,14 +36,6 @@ func (p *Physics) spongeChanged(x, y, z int32, block registry.Block, placed bool
 	return false
 }
 
-// spongeAbsorb takes water breadth-first, up to spongeRadius away and
-// spongeMaxCount cells, turning the sponge wet if it took any. held means it
-// runs inside a neighbour update: the writes then wake neighbours only after
-// the search and the wet-sponge write, whereas a placed sponge's writes wake at
-// once, so the first runs a whole nested absorb before the outer search
-// continues.
-// vanilla: SpongeBlock.tryAbsorbWater, removeWaterBreadthFirstSearch;
-// CollectingNeighborUpdater.addAndRun
 func (p *Physics) spongeAbsorb(x, y, z int32, held bool, changes *[]BlockChange) {
 	type write struct {
 		x, y, z    int32
@@ -85,9 +73,6 @@ func (p *Physics) spongeAbsorb(x, y, z int32, held bool, changes *[]BlockChange)
 			X:       x, Y: y, Z: z, Volume: 1, Pitch: 1,
 		})
 	}
-	// A held search's shape passes join the same queue: each cell's neighbour
-	// update then its shape pass, the wet sponge's pass last.
-	// vanilla: CollectingNeighborUpdater.shapeUpdate goes through addAndRun
 	for _, w := range woken {
 		p.neighborUpdate(w.x, w.y, w.z, w.old, w.state, changes, wakeWithShapePass)
 		p.shapeUpdateNeighbors(w.x, w.y, w.z, changes)
@@ -97,9 +82,6 @@ func (p *Physics) spongeAbsorb(x, y, z int32, held bool, changes *[]BlockChange)
 	}
 }
 
-// spongeTakeWater removes a cell's water and reports whether it had any: water
-// goes, a waterlogged block dries, kelp and seagrass break with drops.
-// vanilla: SpongeBlock.removeWaterBreadthFirstSearch, BucketPickup.pickupBlock
 func (p *Physics) spongeTakeWater(x, y, z int32, set func(x, y, z int32, state uint16)) bool {
 	state := p.w.BlockAt(x, y, z)
 	if fluidHolding(state).kind != fluidWater {
@@ -128,9 +110,6 @@ type spongeNode struct {
 	depth   int
 }
 
-// spongeSearch is the breadth-first search itself: it hands every cell it takes
-// water from to set and returns the count, the sponge's own cell included. A
-// non-nil allow limits the taken cells to those it holds.
 func (p *Physics) spongeSearch(x, y, z int32, allow map[blockKey]bool, set func(x, y, z int32, state uint16)) int {
 	visited := map[blockKey]bool{}
 	queue := []spongeNode{{x, y, z, 0}}
@@ -164,10 +143,6 @@ func (p *Physics) spongeSearch(x, y, z int32, allow map[blockKey]bool, set func(
 	return count
 }
 
-// spongeAsk runs a search that writes nothing and asks the listeners about the
-// cells it would dry. It returns the cells they kept (nil when all) and whether
-// they vetoed; a search that finds no water asks nothing. The search's drop
-// effects are discarded, as the real one books them again.
 func (p *Physics) spongeAsk(x, y, z int32) (allow map[blockKey]bool, vetoed bool) {
 	booked := len(p.effects)
 	var cells [][3]int32

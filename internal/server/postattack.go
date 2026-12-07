@@ -267,7 +267,10 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		sound, volume, pitch := mobSound(m, true), m.SoundVolume(), m.VoicePitch()
 		vx, vy, vz := m.VX, m.VY, m.VZ
 		taken := healthBefore - m.Health
+		var statuses sendList
+		ent.collectHurtStatus(&statuses, hurt.Status)
 		s.mobsMu.Unlock()
+		statuses.send()
 		if hurt.Accepted && owner.player != nil {
 			self := owner.player.LootEntity
 			owner.player.hurtEntityAdvancements(advancement.Entity{Loot: s.lazyMobLoot(tw, id), Blow: &advancement.Blow{

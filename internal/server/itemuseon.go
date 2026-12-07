@@ -13,87 +13,105 @@ type useOnClick struct {
 	ctx           rules.PlacementContext
 }
 
+type useOnResult uint8
+
+const (
+	useOnPass useOnResult = iota
+	useOnRejected
+	useOnConsumed
+)
+
+func useOnIf(used bool, err error) (useOnResult, error) {
+	if used {
+		return useOnConsumed, err
+	}
+	return useOnPass, err
+}
+
 // The matcher must include every stack the handler can use.
 type itemUseOn struct {
 	matches func(protocol.ItemStack) bool
-	use     func(c *client, u useOnClick) (used bool, err error)
+	use     func(c *client, u useOnClick) (useOnResult, error)
 }
 
 // Keep overlapping handlers in vanilla dispatch order.
 var itemUsesOn = []itemUseOn{
-	{itemIs(registry.ItemLead), func(c *client, u useOnClick) (bool, error) {
+	{itemIs(registry.ItemLead), func(c *client, u useOnClick) (useOnResult, error) {
 		handled, err := c.useLeadOnFence(u.hand, u.x, u.y, u.z)
 		if handled && err == nil {
-			c.awardItemStat(registry.StatTypeUsed, c.heldItem(u.hand).ItemID, 1)
+			c.awardUsedHeld(u.hand)
 		}
-		return handled, err
+		return useOnIf(handled, err)
 	}},
-	{itemIs(registry.ItemDebugStick), func(c *client, u useOnClick) (bool, error) {
-		if !c.holdsDebugStick(u.hand) || !c.debugStick(u.hand, u.x, u.y, u.z, true) {
-			return false, nil
+	{itemIs(registry.ItemDebugStick), func(c *client, u useOnClick) (useOnResult, error) {
+		if !c.debugStick(u.hand, u.x, u.y, u.z, true) {
+			return useOnRejected, nil
 		}
 		c.awardUsedHeld(u.hand)
-		return true, nil
+		return useOnConsumed, nil
 	}},
 	{func(s protocol.ItemStack) bool {
 		_, egg := registry.SpawnEggEntity(registry.Item(s.ItemID))
 		return egg
-	}, func(c *client, u useOnClick) (bool, error) {
+	}, func(c *client, u useOnClick) (useOnResult, error) {
 		return c.useSpawnEgg(u.hand, u.x, u.y, u.z, u.ctx.Face), nil
 	}},
-	{itemIs(registry.ItemFlintAndSteel), func(c *client, u useOnClick) (bool, error) {
-		return c.useFlintAndSteel(u.hand, u.x, u.y, u.z, u.ctx.Face)
+	{itemIs(registry.ItemFlintAndSteel), func(c *client, u useOnClick) (useOnResult, error) {
+		return c.useFlintAndSteel(u.hand, u.x, u.y, u.z, u.ctx.Face), nil
 	}},
-	{itemIs(registry.ItemFireCharge), func(c *client, u useOnClick) (bool, error) {
-		return c.useFireCharge(u.hand, u.x, u.y, u.z, u.ctx.Face)
+	{itemIs(registry.ItemFireCharge), func(c *client, u useOnClick) (useOnResult, error) {
+		return c.useFireCharge(u.hand, u.x, u.y, u.z, u.ctx.Face), nil
 	}},
-	{itemIs(registry.ItemEnderEye), func(c *client, u useOnClick) (bool, error) {
-		return c.useEnderEye(u.hand, u.x, u.y, u.z)
+	{itemIs(registry.ItemEnderEye), func(c *client, u useOnClick) (useOnResult, error) {
+		return useOnIf(c.useEnderEye(u.hand, u.x, u.y, u.z))
 	}},
-	{itemIs(registry.ItemBrush), func(c *client, u useOnClick) (bool, error) {
+	{itemIs(registry.ItemBrush), func(c *client, u useOnClick) (useOnResult, error) {
 		c.useSwing = swingNone
-		return c.useBrush(u.hand), nil
+		return useOnIf(c.useBrush(u.hand), nil)
 	}},
-	{itemIs(registry.ItemHoneycomb, registry.ItemShears), func(c *client, u useOnClick) (bool, error) {
-		return c.useTool(u.hand, u.x, u.y, u.z), nil
+	{itemIs(registry.ItemHoneycomb, registry.ItemShears), func(c *client, u useOnClick) (useOnResult, error) {
+		return useOnIf(c.useTool(u.hand, u.x, u.y, u.z), nil)
 	}},
-	{itemIs(registry.ItemBoneMeal), func(c *client, u useOnClick) (bool, error) {
-		return c.useBoneMeal(u.hand, u.x, u.y, u.z, u.ctx.Face)
+	{itemIs(registry.ItemBoneMeal), func(c *client, u useOnClick) (useOnResult, error) {
+		return useOnIf(c.useBoneMeal(u.hand, u.x, u.y, u.z, u.ctx.Face))
 	}},
 	{itemIs(registry.ItemPotion, registry.ItemSplashPotion, registry.ItemLingeringPotion),
-		func(c *client, u useOnClick) (bool, error) {
-			return c.useWaterBottleOnMud(u.hand, u.x, u.y, u.z, u.ctx.Face), nil
+		func(c *client, u useOnClick) (useOnResult, error) {
+			return useOnIf(c.useWaterBottleOnMud(u.hand, u.x, u.y, u.z, u.ctx.Face), nil)
 		}},
-	{itemIs(registry.ItemPainting), func(c *client, u useOnClick) (bool, error) {
+	{itemIs(registry.ItemPainting), func(c *client, u useOnClick) (useOnResult, error) {
 		return c.placePainting(u.hand, u.x, u.y, u.z, u.ctx.Face)
 	}},
-	{itemIs(registry.ItemItemFrame, registry.ItemGlowItemFrame), func(c *client, u useOnClick) (bool, error) {
+	{itemIs(registry.ItemItemFrame, registry.ItemGlowItemFrame), func(c *client, u useOnClick) (useOnResult, error) {
 		return c.placeItemFrame(u.hand, u.x, u.y, u.z, u.ctx.Face)
 	}},
-	{itemIs(registry.ItemArmorStand), func(c *client, u useOnClick) (bool, error) {
+	{itemIs(registry.ItemArmorStand), func(c *client, u useOnClick) (useOnResult, error) {
 		return c.placeArmorStand(u.hand, u.x, u.y, u.z, u.ctx.Face)
 	}},
-	{isCushionItem, func(c *client, u useOnClick) (bool, error) {
+	{isCushionItem, func(c *client, u useOnClick) (useOnResult, error) {
 		return c.placeCushion(u.hand, u.x, u.y, u.z, u.ctx)
 	}},
-	{itemIs(registry.ItemEndCrystal), func(c *client, u useOnClick) (bool, error) {
+	{itemIs(registry.ItemEndCrystal), func(c *client, u useOnClick) (useOnResult, error) {
 		return c.placeEndCrystal(u.hand, u.x, u.y, u.z)
 	}},
-	{itemIs(registry.ItemFireworkRocket), func(c *client, u useOnClick) (bool, error) {
+	{itemIs(registry.ItemFireworkRocket), func(c *client, u useOnClick) (useOnResult, error) {
 		return c.launchFireworkOnFace(u.hand, u.x, u.y, u.z, u.ctx.Face,
 			u.ctx.CursorX, u.ctx.CursorY, u.ctx.CursorZ)
 	}},
 	{itemIs(registry.ItemMinecart, registry.ItemChestMinecart, registry.ItemFurnaceMinecart,
-		registry.ItemTntMinecart, registry.ItemHopperMinecart, registry.ItemCommandBlockMinecart), func(c *client, u useOnClick) (bool, error) {
+		registry.ItemTntMinecart, registry.ItemHopperMinecart, registry.ItemCommandBlockMinecart), func(c *client, u useOnClick) (useOnResult, error) {
 		return c.placeMinecart(u.hand, u.x, u.y, u.z)
 	}},
-	{itemIs(registry.ItemCompass), func(c *client, u useOnClick) (bool, error) {
-		return c.lockLodestone(u.hand, u.x, u.y, u.z)
+	{itemIs(registry.ItemCompass), func(c *client, u useOnClick) (useOnResult, error) {
+		return useOnIf(c.lockLodestone(u.hand, u.x, u.y, u.z))
 	}},
-	{func(s protocol.ItemStack) bool { return registry.Item(s.ItemID).IsMap() }, func(c *client, u useOnClick) (bool, error) {
+	{func(s protocol.ItemStack) bool { return registry.Item(s.ItemID).IsMap() }, func(c *client, u useOnClick) (useOnResult, error) {
 		return c.toggleMapBanner(u.hand, u.x, u.y, u.z), nil
 	}},
 	blockTransformerUseOn,
+	{func(s protocol.ItemStack) bool { return rules.PlacesOnWater(registry.Item(s.ItemID)) }, func(*client, useOnClick) (useOnResult, error) {
+		return useOnRejected, nil
+	}},
 }
 
 func (c *client) useHeldItemOn(u useOnClick, held protocol.ItemStack) (used bool, err error) {
@@ -102,14 +120,18 @@ func (c *client) useHeldItemOn(u useOnClick, held protocol.ItemStack) (used bool
 			continue
 		}
 		c.useSwing = swingPredicted
-		if used, err := entry.use(c, u); used || err != nil {
-			return used, err
+		result, err := entry.use(c, u)
+		if result == useOnConsumed {
+			return err == nil, err
 		}
 		c.useSwing = swingNone
+		if result == useOnRejected || err != nil {
+			return false, err
+		}
 	}
 	item := registry.Item(held.ItemID)
 	block, ok := item.Block()
-	if !ok || rules.PlacesOnWater(item) {
+	if !ok {
 		return false, nil
 	}
 	used, err = c.placeHeldBlock(u, held, block)
@@ -118,7 +140,7 @@ func (c *client) useHeldItemOn(u useOnClick, held protocol.ItemStack) (used bool
 	}
 	if !used {
 		c.useSwing = swingPredicted
-		used, err = blockTransformerUseOn.use(c, u)
+		used, err = c.useBlockTransformer(u.hand, u.x, u.y, u.z, u.ctx.Face)
 		if !used && err == nil {
 			c.useSwing = swingNone
 			used = c.useBlockConsumable(u.hand, held)
@@ -167,7 +189,7 @@ var blockTransformerUseOn = itemUseOn{
 		_, ok := registry.StackBlockTransformer(s)
 		return ok
 	},
-	use: func(c *client, u useOnClick) (bool, error) {
-		return c.useBlockTransformer(u.hand, u.x, u.y, u.z, u.ctx.Face)
+	use: func(c *client, u useOnClick) (useOnResult, error) {
+		return useOnIf(c.useBlockTransformer(u.hand, u.x, u.y, u.z, u.ctx.Face))
 	},
 }
