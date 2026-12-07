@@ -112,7 +112,10 @@ func (p *Progress) fire(refs []criterionRef, at time.Time, subj *Subjects, match
 		if !match(c) {
 			continue
 		}
-		if len(c.Player) > 0 || len(c.Contexts) > 0 || len(c.VictimConds) > 0 || c.Damage != nil {
+		if c.Damage != nil && !subj.blowNumbersHold(c.Damage) {
+			continue
+		}
+		if len(c.Player) > 0 || len(c.Contexts) > 0 || len(c.VictimConds) > 0 || c.Damage != nil && len(c.Damage.Conds) > 0 {
 			if p.playerContext == nil {
 				continue
 			}
@@ -139,14 +142,19 @@ func playerHolds(conditions []registry.LootCondition, ctx *rules.LootContext, rn
 	return true
 }
 
-func (s *Subjects) blowHolds(d *registry.AdvancementDamage, player *rules.LootContext, rng rules.LootRand) bool {
+func (s *Subjects) blowNumbersHold(d *registry.AdvancementDamage) bool {
 	if s == nil || s.Blow == nil {
 		return false
 	}
 	b := s.Blow
-	if !d.Dealt.Matches(b.Dealt) || !d.Taken.Matches(b.Taken) || d.Blocked != nil && *d.Blocked != b.Blocked {
-		return false
+	return d.Dealt.Matches(b.Dealt) && d.Taken.Matches(b.Taken) && (d.Blocked == nil || *d.Blocked == b.Blocked)
+}
+
+func (s *Subjects) blowHolds(d *registry.AdvancementDamage, player *rules.LootContext, rng rules.LootRand) bool {
+	if len(d.Conds) == 0 {
+		return true
 	}
+	b := s.Blow
 	ec := *player
 	ec.DamageType, ec.Indirect = b.Type, b.Indirect
 	ec.Attacker, ec.DirectAttacker = rules.LootEntity{}, rules.LootEntity{}
