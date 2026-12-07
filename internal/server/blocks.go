@@ -771,14 +771,6 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 			c.itemUsedOn = use == rules.BlockUseItem
 			return c.useItemOnTail(w, x, y, z, ctx.Face)
 		}
-		if used, err := c.primeTntWithSteel(hand, x, y, z); used {
-			c.useSwing = swingPredicted
-			c.blockUseConsumed = true
-			if err == nil {
-				err = c.useItemOnTail(w, x, y, z, ctx.Face)
-			}
-			return err
-		}
 		if handled, err := c.useLeadOnFence(hand, x, y, z); handled {
 			c.blockUseConsumed = true
 			c.defaultBlockUsed = hand == protocol.HandMain
