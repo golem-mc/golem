@@ -134,6 +134,7 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 		{
 			name: "chest_minecart",
 			spawn: func(t *testing.T, s *Server, w *world.World) {
+				s.indexCartColumns(w)
 				if got := s.cartColsEmptyWorld.Load(); got != w {
 					t.Fatalf("cartColsEmptyWorld = %p, want %p", got, w)
 				}
@@ -153,6 +154,7 @@ func TestHopperSeesMidTickVehiclesAndItems(t *testing.T) {
 		{
 			name: "chest_boat",
 			spawn: func(t *testing.T, s *Server, w *world.World) {
+				s.indexCartColumns(w)
 				if got := s.cartColsEmptyWorld.Load(); got != w {
 					t.Fatalf("cartColsEmptyWorld = %p, want %p", got, w)
 				}
