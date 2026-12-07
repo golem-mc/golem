@@ -12,6 +12,7 @@ type armorStandMeta struct {
 	health    float32
 	flags     uint8
 	stand     uint8
+	frozen    int32
 	noGravity bool
 	silent    bool
 }
@@ -31,7 +32,7 @@ func armorStandMetaOf(ent *armorStandEntity) *armorStandMeta {
 	}
 	now := armorStandMeta{
 		name: ent.custom, pose: s.Pose, health: float32(s.Health),
-		flags: flags, stand: armorStandFlags(s), noGravity: s.NoGravity, silent: ent.look.silent,
+		flags: flags, stand: armorStandFlags(s), frozen: int32(s.TicksFrozen), noGravity: s.NoGravity, silent: ent.look.silent,
 	}
 	if ent.metadata == nil || *ent.metadata != now {
 		ent.metadata = new(armorStandMeta)
@@ -79,6 +80,10 @@ func armorStandMetadataTable(id int32, now, was *armorStandMeta, walk armorStand
 		nameWas = customName{wire: "\x00", visible: !now.name.visible}
 	}
 	now.name.putMetadata(&b, nameWas)
+	if full || now.frozen != was.frozen {
+		b.PutMetadata(protocol.MetadataIndexTicksFrozen, protocol.MetadataVarInt)
+		b.PutVarInt(now.frozen)
+	}
 	if full || now.health != was.health {
 		b.PutMetadata(protocol.MetadataIndexLivingHealth, protocol.MetadataFloat)
 		b.PutF32(now.health)
