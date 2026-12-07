@@ -30,7 +30,17 @@ type lootWorld interface {
 func fillLootWorld(ctx *rules.LootContext, w lootWorld, pos player.Position) {
 	x, y, z := rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
 	ctx.BlockAt = func(dx, dy, dz int32) uint16 { return w.BlockAt(x+dx, y+dy, z+dz) }
-	ctx.BiomeAt = func(dx, dy, dz int32) string { return w.BiomeAt(x+dx, y+dy, z+dz) }
+	var here string
+	var hereKnown bool
+	ctx.BiomeAt = func(dx, dy, dz int32) string {
+		if dx|dy|dz != 0 {
+			return w.BiomeAt(x+dx, y+dy, z+dz)
+		}
+		if !hereKnown {
+			here, hereKnown = w.BiomeAt(x, y, z), true
+		}
+		return here
+	}
 	ctx.Origin, ctx.HasOrigin = [3]float64{pos.X, pos.Y, pos.Z}, true
 	ctx.Level = lootLevel(w, pos)
 	ctx.Dimension = w.LocationReader().DimensionName()
