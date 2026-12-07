@@ -134,7 +134,11 @@ func TestPackBlockUseInteractions(t *testing.T) {
 		"any":{"trigger":"minecraft:any_block_use"},
 		"stick":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stick"}}}},
 		"any_stone":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stone"}}}},
-		"stone":{"trigger":"minecraft:item_used_on_block","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stone"}}}}
+		"stone":{"trigger":"minecraft:item_used_on_block","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stone"}}}},
+		"glass":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:glass_bottle"}}}},
+		"potion":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:potion"}}}},
+		"empty":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:any_of","terms":[
+			{"type":"minecraft:match_tool","predicate":{"items":"minecraft:air","count":0}}]}}}
 	}}`)
 	srv, c := joinOp(t, cfg, "Packer")
 	servertest.HoldTicks(t, srv)
@@ -177,6 +181,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 		{"map without saved data on banner", "red_banner", "", "air", "filled_map", protocol.HandMain, "item"},
 		{"prime TNT with flint and steel", "tnt", "", "air", "flint_and_steel", protocol.HandMain, "item"},
 		{"prime TNT with fire charge", "tnt", "", "air", "fire_charge", protocol.HandOff, "item"},
+		{"make mud with last water bottle", "dirt", "", "air", "potion", protocol.HandMain, "item"},
+		{"pour last water bottle into cauldron", "cauldron", "", "air", "potion", protocol.HandOff, "item"},
+		{"store glass bottle on shelf", "oak_shelf", "", "air", "glass_bottle", protocol.HandMain, "item"},
 		{"map outside banner bounds", "red_banner", "", "air", "filled_map[map_id=1]", protocol.HandMain, ""},
 		{"set spawner to armor stand", "spawner", "", "air", standEgg, protocol.HandMain, "item"},
 		{"set trial spawner to armor stand", "trial_spawner", "", "air", standEgg, protocol.HandMain, "item"},
@@ -199,7 +206,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 				t.Fatal("missing banner block entity")
 			}
 			var held protocol.ItemStack
-			if tc.item != "" {
+			if tc.item == "potion" {
+				held = servertest.WaterBottle(t)
+			} else if tc.item != "" {
 				var ok bool
 				if held, ok = command.ParseItemStack(tc.item); !ok {
 					t.Fatalf("invalid item %s", tc.item)
@@ -217,10 +226,20 @@ func TestPackBlockUseInteractions(t *testing.T) {
 				slot = player.OffHandSlot
 			}
 			srv.GiveSlot("Packer", slot, held)
-			c.UseBlockWith(tc.hand, x, y, z)
+			if tc.block == "oak_shelf" {
+				c.PlaceBlock(x, y, z, protocol.FaceNorth)
+			} else {
+				c.UseBlockWith(tc.hand, x, y, z)
+			}
 			c.Settle()
 			if tc.block == "tnt" && srv.BlockAt(x, y, z) != registry.BlockAir.DefaultState() {
 				t.Fatal("priming TNT did not clear the clicked block")
+			}
+			if tc.block == "dirt" && srv.BlockAt(x, y, z) != registry.BlockMud.DefaultState() {
+				t.Fatal("pouring water on dirt did not make mud")
+			}
+			if tc.item == "potion" && !srv.AdvancementObtained("Packer", adv, "empty") {
+				t.Error("the consumed water bottle did not match air with count zero")
 			}
 			if tc.item == standEgg {
 				if got := srv.InventorySlot("Packer", slot).Count; got != 1 {
@@ -237,10 +256,16 @@ func TestPackBlockUseInteractions(t *testing.T) {
 					}
 				}
 			}
-			for _, criterion := range []string{"default", "item", "any", "stick", "stone", "any_stone"} {
-				want := criterion == tc.want || criterion == "any" && tc.want != "" ||
-					criterion == "stick" && tc.item == "stick" && tc.want != "" ||
-					criterion == "stone" && tc.item == "stone"
+			for criterion, want := range map[string]bool{
+				"default":   tc.want == "default",
+				"item":      tc.want == "item",
+				"any":       tc.want != "",
+				"stick":     tc.item == "stick" && tc.want != "",
+				"stone":     tc.item == "stone",
+				"any_stone": false,
+				"glass":     tc.item == "glass_bottle",
+				"potion":    false,
+			} {
 				if got := srv.AdvancementObtained("Packer", adv, criterion); got != want {
 					t.Errorf("%s criterion obtained = %t, want %t", criterion, got, want)
 				}

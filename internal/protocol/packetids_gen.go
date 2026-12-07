@@ -113,6 +113,8 @@ const (
 	IDPlayPlaceGhostRecipe         = 0x40 // play clientbound minecraft:place_ghost_recipe
 	IDPlayAbilities                = 0x41 // play clientbound minecraft:player_abilities
 	IDPlayPlayerChat               = 0x42 // play clientbound minecraft:player_chat
+	IDPlayCombatEnd                = 0x43 // play clientbound minecraft:player_combat_end
+	IDPlayCombatEnter              = 0x44 // play clientbound minecraft:player_combat_enter
 	IDPlayCombatDeath              = 0x45 // play clientbound minecraft:player_combat_kill
 	IDPlayPlayerInfoRemove         = 0x46 // play clientbound minecraft:player_info_remove
 	IDPlayPlayerInfoUpdate         = 0x47 // play clientbound minecraft:player_info_update

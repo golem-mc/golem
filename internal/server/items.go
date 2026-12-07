@@ -1192,6 +1192,12 @@ func (c *client) finishItemUse(hand int32, before protocol.ItemStack, change ite
 		}
 	})
 	c.tellWear(w)
+	// The remainder is in the hand; any_block_use still sees the spent stack.
+	if kind == useOnBlock && c.blockUseTool == stackInHand && used.Empty() {
+		if rem := registry.StackUseRemainder(before); !rem.Empty() {
+			c.blockUseTool = stackConsumed
+		}
+	}
 	if change.finishVibration && !used.Empty() {
 		c.useVibration(used, rules.GameEventItemInteractFinish)
 	}

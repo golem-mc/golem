@@ -91,7 +91,7 @@ type fallingHurt struct {
 }
 
 func (s *Server) hurtFallingVictims(h fallingHurt) {
-	cause := &damageCause{entityID: h.id, x: h.x, y: h.y, z: h.z,
+	cause := &damageCause{entityID: h.id, nonLiving: true, x: h.x, y: h.y, z: h.z,
 		killer: &rules.Killer{Name: protocol.Text{Text: h.name}}}
 
 	s.mu.RLock()

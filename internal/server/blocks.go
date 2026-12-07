@@ -749,6 +749,7 @@ func (s *Server) destroyBlockContentsLoot(w *world.World, x, y, z int32, old uin
 
 func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) error {
 	c.blockUseConsumed = false
+	c.blockUseTool = stackInHand
 	c.defaultBlockUsed = false
 	c.itemUsedOn = false
 	if c.player.GameMode() == protocol.GameModeSpectator {

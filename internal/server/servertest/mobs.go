@@ -256,7 +256,8 @@ func (c *Client) ExpectHostilePacket(srv *server.Server, packetID int32, check f
 }
 
 var leashBackground = mobBackground.With(
-	protocol.IDPlaySetHealth, protocol.IDPlayCombatDeath, protocol.IDPlayRespawn,
+	protocol.IDPlaySetHealth, protocol.IDPlayCombatEnter, protocol.IDPlayCombatEnd,
+	protocol.IDPlayCombatDeath, protocol.IDPlayRespawn,
 	protocol.IDPlaySyncPosition, protocol.IDPlaySetPassengers)
 
 func (c *Client) ownMetadata(id int32, data []byte) bool {

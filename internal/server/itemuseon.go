@@ -148,6 +148,9 @@ func (c *client) useHeldItemOn(u useOnClick, held protocol.ItemStack) (used bool
 	}
 	if used && err == nil && item == registry.ItemPowderSnowBucket && c.player.GameMode() != protocol.GameModeCreative {
 		c.itemUse.container = &protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}
+		if held.Count <= 1 {
+			c.blockUseTool = stackConsumed
+		}
 	}
 	return used, err
 }

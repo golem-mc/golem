@@ -971,13 +971,13 @@ type client struct {
 	transferred bool
 
 	blockUseConsumed bool
+	blockUseTool     usedStack
 
 	denyBlockUse, denyItemUse bool
 
 	defaultBlockUsed bool
 
-	itemUsedOn     bool
-	usedStackEmpty bool
+	itemUsedOn bool
 
 	// Only the packet handler stages changes to the used hand.
 	itemUse *itemUseChange
@@ -1047,6 +1047,7 @@ type client struct {
 
 	lastClimbable    [3]int32
 	hasLastClimbable bool
+	combatPending    atomic.Bool
 
 	steps   rules.StepTracker
 	crystal rules.CrystalStep
