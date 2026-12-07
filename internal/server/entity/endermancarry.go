@@ -230,7 +230,7 @@ func (g *mobTargetGoal) CanStart(t *tickView) bool {
 	if m.push != nil && ((g.victimOnly || g.kinds == nil && g.matches == nil) && !m.push.present[g.victim] ||
 		g.kinds != nil && !slices.ContainsFunc(g.kinds, func(kind MobType) bool { return m.push.present[kind] })) {
 		cands = nil
-	} else if m.push != nil && !(g.fromPrey && t.preyKnown) {
+	} else if m.push != nil && (!g.fromPrey || !t.preyKnown) {
 		cands = m.push.huntersNear(m, follow, cands)
 	}
 	for _, o := range cands {
