@@ -20,6 +20,32 @@ func armorStandWorld(t *testing.T) testWorld {
 	return w
 }
 
+func TestLocatedTrackTickEffects(t *testing.T) {
+	for _, tc := range []struct {
+		enchantment, slot string
+		wantTick          int32
+	}{
+		{"minecraft:soul_speed", "feet", LocatedTick},
+		{"minecraft:frost_walker", "feet", 0},
+		{"minecraft:soul_speed", "mainhand", 0},
+	} {
+		t.Run(tc.enchantment+"/"+tc.slot, func(t *testing.T) {
+			boots := protocol.ItemStack{
+				ItemID: int32(registry.ItemDiamondBoots), Count: 1,
+				Enchantments: map[int32]int32{registry.MustID("minecraft:enchantment", tc.enchantment): 2},
+			}
+			pieces := []rules.EnchPiece{{Stack: boots, Slot: tc.slot}}
+			var track locatedTrack
+			if got, want := track.step(pieces, 0, 64, 0), LocatedMoved|1|tc.wantTick; got != want {
+				t.Errorf("first visit mask = %#x, want %#x", got, want)
+			}
+			if got := track.step(pieces, 0, 64, 0); got != tc.wantTick {
+				t.Errorf("stationary mask = %#x, want %#x", got, tc.wantTick)
+			}
+		})
+	}
+}
+
 func TestAStandFallsToTheFloorUnderGravity(t *testing.T) {
 	w := armorStandWorld(t)
 	s := NewArmorStand(1, 0.5, 65, 0.5)
