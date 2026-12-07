@@ -123,7 +123,14 @@ func (m *Mannequin) RefusesEffectDamage(typ registry.DamageType) bool {
 }
 
 func (m *Mannequin) hurtAfterEffects(amount float64, typ registry.DamageType) float64 {
-	return m.absorb(rules.Resist(m.AllEffects(), typ, amount))
+	amount = rules.Resist(m.AllEffects(), typ, amount)
+	if amount > 0 && !rules.ProtectionBypassed(typ) {
+		ctx := &rules.EnchContext{DamageType: typ, Direct: true, Victim: protocol.EntityTypeMannequin}
+		if protection := rules.DamageProtection(m.EnchEquipment(), ctx, nil); protection > 0 {
+			amount = rules.DamageAfterEnchantmentProtection(amount, protection)
+		}
+	}
+	return m.absorb(amount)
 }
 
 var mannequinAttributeSupplier = player.NewSupplier(uint64(mobAttributeSuppliers[registry.EntityTypeMannequin].has))
