@@ -118,7 +118,7 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 	}
 	c.awardDamageStat(registry.CustomStatDamageBlockedByShield, blocked)
 	c.stopSleeping(true, true)
-	if damageType.InTag(registry.DamageTypeTagIDDamagesHelmet) && c.hurtHelmet(amount) {
+	if damageType.InTag(registry.DamageTypeTagIDDamagesHelmet) && c.hurtHelmet(amount, damageType) {
 		amount *= 0.75
 	}
 	full := amount
