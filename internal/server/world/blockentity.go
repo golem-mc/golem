@@ -1249,26 +1249,62 @@ func (c *Chunk) setCarriedBlockEntity(entry nbt.Compound) {
 		c.carriedHandles[key] = handle
 	}
 	c.carriedBlockEntities = nbt.List{Elem: nbt.TypeCompound, Items: append(c.carriedBlockEntities.Items, entry)}
-	if isCarriedTicking(entry) {
-		c.tickingCarried++
-	}
+	c.indexTicking(len(c.carriedBlockEntities.Items)-1, entry)
 	c.entityGen++
 }
 
-// isCarriedTicking reports a trial spawner, vault, beehive or end gateway, the
-// carried types the server ticks.
-func isCarriedTicking(entry nbt.Compound) bool {
-	id, _ := nbt.Get[nbt.String](entry, "id")
-	return id == "minecraft:trial_spawner" || id == "minecraft:vault" || id == "minecraft:beehive" ||
-		id == "minecraft:end_gateway"
+// tickingKind says which ticked kind a carried entry is, tickingNone for the rest.
+type tickingKind uint8
+
+const (
+	tickingNone tickingKind = iota
+	tickingTrialSpawner
+	tickingVault
+	tickingBeehive
+	tickingEndGateway
+)
+
+// tickingEntry is a ticked carried entry of a chunk: its kind, position and index in
+// carriedBlockEntities.Items.
+type tickingEntry struct {
+	kind    tickingKind
+	x, y, z int32
+	i       int
 }
 
-// countTickingCarried recounts the carried trial spawners and vaults of the chunk.
-func (c *Chunk) countTickingCarried() {
-	c.tickingCarried = 0
-	for _, item := range c.carriedBlockEntities.Items {
-		if compound, ok := nbt.CompoundView(item); ok && isCarriedTicking(compound) {
-			c.tickingCarried++
+func tickingKindOf(id nbt.String) tickingKind {
+	switch id {
+	case "minecraft:trial_spawner":
+		return tickingTrialSpawner
+	case "minecraft:vault":
+		return tickingVault
+	case "minecraft:beehive":
+		return tickingBeehive
+	case "minecraft:end_gateway":
+		return tickingEndGateway
+	}
+	return tickingNone
+}
+
+// indexTicking adds the entry at Items[i] to the chunk's ticking index when it is a
+// ticked kind with a position.
+func (c *Chunk) indexTicking(i int, entry nbt.Compound) {
+	id, _ := nbt.Get[nbt.String](entry, "id")
+	kind := tickingKindOf(id)
+	if kind == tickingNone {
+		return
+	}
+	if x, y, z, ok := carriedPosInTag(entry); ok {
+		c.ticking = append(c.ticking, tickingEntry{kind: kind, x: x, y: y, z: z, i: i})
+	}
+}
+
+// reindexTicking rebuilds the ticking index from the carried entries.
+func (c *Chunk) reindexTicking() {
+	c.ticking = c.ticking[:0]
+	for i, item := range c.carriedBlockEntities.Items {
+		if compound, ok := nbt.CompoundView(item); ok {
+			c.indexTicking(i, compound)
 		}
 	}
 }
@@ -1282,20 +1318,33 @@ func (c *Chunk) removeCarriedBlockEntity(x, y, z int32) int {
 	delete(c.hiveTicks, hivePos)
 	kept := c.carriedBlockEntities.Items[:0]
 	dropped := 0
-	for _, item := range c.carriedBlockEntities.Items {
-		compound, ok := nbt.CompoundView(item)
-		if ok {
-			cx, cy, cz := carriedPos(compound)
-			if cx == x && cy == y && cz == z {
-				dropped++
-				if isCarriedTicking(compound) {
-					c.tickingCarried--
-				}
-				continue
-			}
+	// ticking is sorted by item index; its entries carry the position and move down with the kept items.
+	ticking, t := c.ticking, 0
+	keptTicking := ticking[:0]
+	for idx, item := range c.carriedBlockEntities.Items {
+		isTicking := t < len(ticking) && ticking[t].i == idx
+		cx, cy, cz, ok := int32(0), int32(0), int32(0), false
+		if isTicking {
+			cx, cy, cz, ok = ticking[t].x, ticking[t].y, ticking[t].z, true
+		} else if compound, isCompound := nbt.CompoundView(item); isCompound {
+			cx, cy, cz = carriedPos(compound)
+			ok = true
 		}
-		kept = append(kept, item)
+		if ok && cx == x && cy == y && cz == z {
+			dropped++
+		} else {
+			if isTicking {
+				entry := ticking[t]
+				entry.i = len(kept)
+				keptTicking = append(keptTicking, entry)
+			}
+			kept = append(kept, item)
+		}
+		if isTicking {
+			t++
+		}
 	}
+	c.ticking = keptTicking
 	c.carriedBlockEntities.Items = kept
 	if len(kept) == 0 {
 		c.carriedBlockEntities = nbt.List{}
@@ -2881,13 +2930,12 @@ func TrialSpawnerActive(state uint16) bool {
 }
 
 // trialSpawnerBlock reads a trial spawner's state and its "ominous" property;
-// the map is nil for other blocks.
-func trialSpawnerBlock(state uint16) (string, map[string]string) {
+// false for other blocks.
+func trialSpawnerBlock(state uint16) (string, bool, bool) {
 	if registry.BlockOf(state) != registry.BlockTrialSpawner {
-		return "", nil
+		return "", false, false
 	}
-	return registry.StateValue(state, registry.PropTrialState),
-		map[string]string{"ominous": registry.StateValue(state, registry.PropOminous)}
+	return registry.StateValue(state, registry.PropTrialState), registry.StateBool(state, registry.PropOminous), true
 }
 
 // activeTrialSpawners returns the carried trial spawners in an ACTIVE block:

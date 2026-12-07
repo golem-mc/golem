@@ -2,6 +2,7 @@ package world
 
 import (
 	"maps"
+	"slices"
 
 	"github.com/golem-mc/golem/nbt"
 )
@@ -12,33 +13,41 @@ func (w *World) TickEndGateways(beamInterval int64) [][3]int32 {
 
 func (w *World) TickEndGatewaysIn(beamInterval int64, ticks func(ChunkPos) bool) [][3]int32 {
 	// ticks takes w.mu itself, so it runs before the write lock: a nested RLock deadlocks behind a queued writer.
-	var skip map[ChunkPos]bool
+	var skipped []ChunkPos
 	if ticks != nil {
-		skip = map[ChunkPos]bool{}
-		for _, g := range w.TickingCarriedOfKind("minecraft:end_gateway") {
-			pos := ChunkPos{X: g.Pos[0] >> 4, Z: g.Pos[2] >> 4}
-			if _, done := skip[pos]; !done {
-				skip[pos] = !ticks(pos)
+		w.mu.RLock()
+		for pos := range w.tickingChunks {
+			if slices.ContainsFunc(w.chunks[pos].chunk.ticking, func(e tickingEntry) bool { return e.kind == tickingEndGateway }) {
+				skipped = append(skipped, pos)
 			}
 		}
+		w.mu.RUnlock()
+		skipped = slices.DeleteFunc(skipped, ticks)
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var beams [][3]int32
-	w.forTickingCarriedOfKind("minecraft:end_gateway", func(loaded *loadedChunk, i int, at CarriedAt) {
-		if skip[ChunkPos{X: at.Pos[0] >> 4, Z: at.Pos[2] >> 4}] {
-			return
+	for pos := range w.tickingChunks {
+		if slices.Contains(skipped, pos) {
+			continue
 		}
-		age, _ := nbt.LongValue(at.Tag["Age"])
-		age++
-		entry := maps.Clone(at.Tag)
-		entry["Age"] = nbt.Long(age)
-		loaded.chunk.carriedBlockEntities.Items[i] = entry
-		loaded.chunk.entityGen++
-		loaded.markDirty()
-		if age%beamInterval == 0 {
-			beams = append(beams, at.Pos)
+		loaded := w.chunks[pos]
+		for _, e := range loaded.chunk.ticking {
+			if e.kind != tickingEndGateway {
+				continue
+			}
+			at, _ := nbt.CompoundView(loaded.chunk.carriedBlockEntities.Items[e.i])
+			age, _ := nbt.LongValue(at["Age"])
+			age++
+			entry := maps.Clone(at)
+			entry["Age"] = nbt.Long(age)
+			loaded.chunk.carriedBlockEntities.Items[e.i] = entry
+			loaded.chunk.entityGen++
+			loaded.markDirty()
+			if age%beamInterval == 0 {
+				beams = append(beams, [3]int32{e.x, e.y, e.z})
+			}
 		}
-	})
+	}
 	return beams
 }

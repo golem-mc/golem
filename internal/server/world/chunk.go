@@ -59,7 +59,7 @@ type Chunk struct {
 	carriedBlockEntities nbt.List
 	hiveTicks            map[[3]int32]int32
 	carriedHandles       map[int64]*CarriedBlockEntity
-	tickingCarried       int
+	ticking              []tickingEntry
 	carriedEntities      nbt.List
 	carriedRoot          nbt.Compound
 	liveStarts           map[string]func() nbt.Compound

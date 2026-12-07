@@ -25,8 +25,8 @@ func BenchmarkTickTrialSpawnersPeaceful(b *testing.B) {
 	dim := s.allDims()[0]
 	host := &spawnerHost{s: s, dim: dim}
 	s.tickTrialSpawners(dim, host, 1000, nil)
-	if len(w.TrialSpawners()) != 100 {
-		b.Fatalf("%d trial spawners", len(w.TrialSpawners()))
+	if len(w.AppendTrialSpawners(nil)) != 100 {
+		b.Fatalf("%d trial spawners", len(w.AppendTrialSpawners(nil)))
 	}
 	b.ReportAllocs()
 	b.ResetTimer()

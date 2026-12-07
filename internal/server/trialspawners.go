@@ -240,7 +240,9 @@ func (h *trialHost) SoundAt(sound registry.Sound, x, y, z float64, volume, pitch
 }
 
 func (s *Server) tickTrialSpawners(dim *dimension, spawn *spawnerHost, now int64, ticks func(world.ChunkPos) bool) {
-	spawners := dim.w.TrialSpawners()
+	dim.spawnerBuf = dim.w.AppendTrialSpawners(dim.spawnerBuf[:0])
+	spawners := dim.spawnerBuf
+	defer clear(spawners)
 	if len(spawners) == 0 {
 		return
 	}

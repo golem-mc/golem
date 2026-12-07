@@ -20,7 +20,7 @@ func (s *Server) tickHives(w *world.World, ticks func(world.ChunkPos) bool) {
 	}
 	var due []dueHive
 	var positions []world.BeehiveAt
-	for _, hive := range w.Beehives() {
+	for _, hive := range w.AppendBeehives(nil) {
 		if ticks != nil && !ticks(blockChunk(hive.X, hive.Z)) {
 			continue
 		}

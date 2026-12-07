@@ -37,13 +37,13 @@ func TestEndGatewayTickPreservesCarriedSnapshotsAndSlots(t *testing.T) {
 			slots := c.carriedBlockEntities.Items
 			loaded := w.chunks[pos]
 			loaded.savedGen.Store(loaded.dirtyGen.Load())
-			ticking := c.tickingCarried
+			ticking := len(c.ticking)
 
 			if beams := w.TickEndGateways(2400); !slices.Equal(beams, wantBeams) {
 				t.Errorf("beams = %v, want %v", beams, wantBeams)
 			}
-			if dirty := w.ChunkDirty(pos); !dirty || c.tickingCarried != ticking {
-				t.Errorf("dirty = %v, ticking = %d, want true/%d", dirty, c.tickingCarried, ticking)
+			if dirty := w.ChunkDirty(pos); !dirty || len(c.ticking) != ticking {
+				t.Errorf("dirty = %v, ticking = %d, want true/%d", dirty, len(c.ticking), ticking)
 			}
 			if len(c.carriedBlockEntities.Items) != count || &c.carriedBlockEntities.Items[0] != &slots[0] {
 				t.Fatal("tick replaced the carried list's storage")

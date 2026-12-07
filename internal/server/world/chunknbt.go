@@ -464,7 +464,7 @@ func decodeChunkNBT(root nbt.Compound) (*Chunk, error) {
 		}
 	}
 	c.carriedBlockEntities = nbt.List{Elem: nbt.TypeCompound, Items: carriedBlockEntities}
-	c.countTickingCarried()
+	c.reindexTicking()
 	if ent, ok := nbt.Get[nbt.List](root, "entities"); ok {
 		c.carriedEntities = ent
 	}
