@@ -70,6 +70,8 @@ func (m *Mannequin) EyeHeight() float64 {
 	switch m.Pose {
 	case protocol.PoseSleeping:
 		return float64(float32(0.2))
+	case protocol.PoseDying:
+		return float64(float32(1.62))
 	case protocol.PoseSneaking:
 		return m.scaledEye(1.27)
 	case protocol.PoseSwimming, protocol.PoseFallFlying, protocol.PoseSpinAttack:

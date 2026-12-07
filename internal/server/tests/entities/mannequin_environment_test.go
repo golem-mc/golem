@@ -33,6 +33,7 @@ func TestMannequinLivingEnvironment(t *testing.T) {
 		{name: "water-extinguishes", setup: "fill 3 64 3 3 66 3 water", tag: "Fire:100s", path: "Fire", want: "0s", ticks: 1},
 		{name: "in-wall", setup: "setblock 3 65 3 stone", path: "Health", want: "17.0f", ticks: 30},
 		{name: "in-wall-scaled", setup: "fill 3 66 3 3 67 3 stone", tag: `attributes:[{id:"minecraft:scale",base:1.5d}]`, path: "Health", want: "17.0f", ticks: 30},
+		{name: "in-wall-sleeping", setup: "setblock 3 64 3 stone", tag: `pose:"sleeping"`, path: "Health", want: "20.0f", ticks: 30},
 		{name: "freeze", setup: "fill 3 64 3 3 65 3 powder_snow", path: "Health", want: "19.0f", ticks: 160},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

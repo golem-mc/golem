@@ -36,7 +36,7 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 		livingFireTick(&m.FireTicks, false, m.lava.height > 0, hurt)
 	}
 	livingCactusContact(w, box, &scan, hurt)
-	if rules.EyesInWall(w, m.X, m.Y, m.Z, width, m.EyeHeight()) {
+	if m.Pose != protocol.PoseSleeping && rules.EyesInWall(w, m.X, m.Y, m.Z, width, m.EyeHeight()) {
 		hurt(1, rules.DamageTypeInWall)
 	}
 	submerged := m.water.eyesIn && !m.water.bubbleAtEyes
