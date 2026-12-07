@@ -30,9 +30,25 @@ func (s *Server) newEntityGate() entityGate {
 	return s.newEntityGateOf(clients)
 }
 
+func (s *Server) reuseEntityGate(g entityGate) entityGate {
+	s.mu.RLock()
+	clients := s.clientsLocked()
+	s.mu.RUnlock()
+	return s.fillEntityGate(g, clients)
+}
+
 func (s *Server) newEntityGateOf(clients []*client) entityGate {
+	return s.fillEntityGate(entityGate{}, clients)
+}
+
+// fillEntityGate reuses the map of g.
+func (s *Server) fillEntityGate(g entityGate, clients []*client) entityGate {
 	dims := s.allDims()
-	g := entityGate{reach: s.simulationDistance.Load(), worlds: make(map[*world.World]gateWorld, len(dims))}
+	g.reach = s.simulationDistance.Load()
+	if g.worlds == nil {
+		g.worlds = make(map[*world.World]gateWorld, len(dims))
+	}
+	clear(g.worlds)
 	for _, dim := range dims {
 		g.worlds[dim.w] = dim.gateWorld(nil)
 	}

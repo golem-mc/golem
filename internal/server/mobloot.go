@@ -67,7 +67,8 @@ func (s *Server) tickMobLoot() {
 	}
 
 	dims := s.allDims()
-	gate := s.newEntityGate()
+	s.lootGate = s.reuseEntityGate(s.lootGate)
+	gate := s.lootGate
 	anyLoot := false
 	s.lockTick(&s.mobsMu)
 	for _, dim := range dims {
