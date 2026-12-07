@@ -620,6 +620,8 @@ type Physics struct {
 	// pushOwner is the first element of the effects batch whose pushes sit in
 	// pushes; nil when no outstanding batch owns the slab.
 	pushOwner *Effect
+	// wakeFromSource is set while a wake runs on behalf of a signal source.
+	wakeFromSource bool
 	// mu guards everything below: NotifyChanged runs on player connections
 	// while Tick runs on the main loop.
 	//

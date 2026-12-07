@@ -256,10 +256,18 @@ func (p *Physics) wireWake(x, y, z int32, changes *[]BlockChange) {
 // wireWakeNeighbors gives one cell's six neighbours their neighbour update.
 // vanilla: Level.updateNeighborsAt
 func (p *Physics) wireWakeNeighbors(x, y, z int32, changes *[]BlockChange) {
+	p.wireWakeFrom(x, y, z, registry.IsRedstoneSignalSourceState(p.w.BlockAt(x, y, z)), changes)
+}
+
+// wireWakeFrom is wireWakeNeighbors for an update sent by a block that is or is not a signal source.
+func (p *Physics) wireWakeFrom(x, y, z int32, source bool, changes *[]BlockChange) {
+	outer := p.wakeFromSource
 	for _, d := range updateNeighborOrder {
 		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
+		p.wakeFromSource = source
 		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false)
 	}
+	p.wakeFromSource = outer
 }
 
 // wireOnPlace evaluates a placed wire's power, wakes the six neighbours of the

@@ -86,7 +86,7 @@ func (p *Physics) torchTick(x, y, z int32, block registry.Block, state uint16, c
 // vanilla: RedstoneTorchBlock.notifyNeighbors, LevelChunk.setBlockState
 func (p *Physics) redstoneWakeAround(x, y, z int32, changes *[]BlockChange) {
 	for _, d := range [6]int{dirDown, dirUp, dirNorth, dirSouth, dirWest, dirEast} {
-		p.wireWakeNeighbors(x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2], changes)
+		p.wireWakeFrom(x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2], true, changes)
 	}
 	p.wireWakeNeighbors(x, y, z, changes)
 }

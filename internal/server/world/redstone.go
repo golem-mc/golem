@@ -431,6 +431,11 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]
 			return
 		}
 		p.railUpdatePowered(x, y, z, cur, changes)
+		if p.wakeFromSource && registry.BlockOf(cur) == registry.BlockRail && p.railPotentialConnections(x, y, z) == 3 {
+			if r, ok := p.railAround(x, y, z, cur); ok {
+				r.updateDir(false, p.hasNeighborSignal(x, y, z), changes)
+			}
+		}
 	case reactRepeater:
 		facing := facingOfState(cur)
 		if p.repeaterLocked(x, y, z, facing) {
