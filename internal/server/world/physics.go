@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/blocklogic"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -380,6 +381,7 @@ type Effect struct {
 	// BreakTag is the block entity's compound read before the break, for the
 	// loot's skull profile and name; nil when there was none.
 	BreakTag      nbt.Compound
+	PotLoot       *[1]protocol.ItemStack
 	X, Y, Z       int32
 	Volume, Pitch float32
 	// SoundCategory is the Sound Effect's category; zero is the block category
@@ -611,6 +613,8 @@ func (q tickQueue) down(i, n int) {
 // scheduled from. The server owns one per world, calls NotifyChanged after its
 // own block changes and Tick once per game tick.
 type Physics struct {
+	FillPistonPot LootFill
+
 	// spareChanges and spareEffects are the last Tick's result slices handed
 	// back by RecycleTickResults; the next Tick fills them from length 0.
 	spareChanges []BlockChange

@@ -226,6 +226,13 @@ func (s *Server) tellEffectFrom(w *world.World, user *client, e world.Effect) {
 	}
 }
 
+func (s *Server) fillPistonPot(w *world.World, x, y, z int32, table string, seed int64, slots []protocol.ItemStack) bool {
+	ctx := s.mapLootContext(w, x, y, z)
+	ctx.SetBlockOrigin(x, y, z)
+	ctx.BlockAt = func(dx, dy, dz int32) uint16 { return w.BlockAt(x+dx, y+dy, z+dz) }
+	return s.fillLootSlots(w, x, y, z, table, seed, slots, ctx)
+}
+
 func (s *Server) rollBreakDrop(w *world.World, e world.Effect) {
 	var components world.ItemComponents
 	var tag func() nbt.Compound
@@ -246,10 +253,8 @@ func (s *Server) rollBreakDrop(w *world.World, e world.Effect) {
 	}
 	if block == registry.BlockDecoratedPot {
 		slots := components.Container
-		if table, ok := nbt.Get[nbt.String](e.BreakTag, "LootTable"); ok {
-			seed, _ := nbt.LongValue(e.BreakTag["LootTableSeed"])
-			slots = make([]protocol.ItemStack, 1)
-			s.fillContainerLoot(w, e.X, e.Y, e.Z, string(table), seed, slots, lootOpener{})
+		if e.PotLoot != nil {
+			slots = e.PotLoot[:]
 		}
 		s.spillContainer(w, e.X, e.Y, e.Z, slots)
 	}

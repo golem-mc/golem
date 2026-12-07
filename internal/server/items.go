@@ -857,11 +857,7 @@ func (s *Server) spawnBlockDropFromFace(w *world.World, x, y, z int32, face int3
 	s.spawnItem(w, stack, px, py, pz, vx, vy, vz, entity.BreakPickupDelay)
 }
 
-func decoratedPotSherds(sherds nbt.Compound) []protocol.ItemStack {
-	sides, ok := registry.PotDecorationsOf(sherds)
-	if !ok {
-		return nil
-	}
+func decoratedPotSherds(sides *[4]protocol.ItemStack) []protocol.ItemStack {
 	drops := make([]protocol.ItemStack, 0, 4)
 	for _, i := range [4]int{1, 0, 3, 2} {
 		if !sides[i].Empty() {
@@ -1068,22 +1064,20 @@ func setBlockLootComponents(ctx *rules.LootContext, customName *protocol.Text, c
 	if customName == nil {
 		customName = components.CustomName
 	}
-	ctx.Container, ctx.CustomName, ctx.Components = components.Container, customName, scratch.Raw
+	ctx.Container, ctx.CustomName = components.Container, customName
 	ctx.Lock, ctx.ContainerLoot = components.Lock, components.ContainerLoot
 	ctx.BlockEntity, ctx.Extra = tag, components.Extra
 	ctx.Dynamic = nil
-	if registry.BlockOf(ctx.BlockState) == registry.BlockDecoratedPot {
-		var sherds nbt.Compound
-		if tag != nil {
-			sherds, _ = nbt.Get[nbt.Compound](tag(), "sherds")
-		}
-		ctx.Dynamic = map[string][]protocol.ItemStack{"minecraft:sherds": decoratedPotSherds(sherds)}
-		if sides := world.PotDecorationsPatch(sherds); sides != nil {
-			var scratch protocol.ItemStack
+	if registry.BlockOf(ctx.BlockState) == registry.BlockDecoratedPot && tag != nil {
+		sides := components.PotDecorations
+		if sides == nil {
+			sides = new(registry.PotAllBrick())
+		} else {
 			scratch.SetPotDecorations(*sides)
-			ctx.Components = append(slices.Clone(ctx.Components), scratch.Raw...)
 		}
+		ctx.Dynamic = map[string][]protocol.ItemStack{"minecraft:sherds": decoratedPotSherds(sides)}
 	}
+	ctx.Components = scratch.Raw
 }
 
 func (s *Server) brokenBlockLootContext(w *world.World, x, y, z int32, state uint16, customName *protocol.Text) rules.LootContext {

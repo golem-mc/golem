@@ -88,10 +88,7 @@ func (p *Physics) listens(kind HookKind) bool {
 	return p.hooks != nil && p.hooks.Listening(kind)
 }
 
-// ask runs the listeners with mu released, as they may call back into the
-// world, and reports a veto. A cell that changed meanwhile counts as one: the
-// rule decided about a state that is gone. mu is released only here, so the
-// caller holds no state another goroutine could change across it.
+// Listeners can reenter physics and replace the cell while mu is released.
 func (p *Physics) ask(d *HookDecision) bool {
 	if p.hooks == nil {
 		return false

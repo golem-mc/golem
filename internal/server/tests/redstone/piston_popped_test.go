@@ -69,11 +69,22 @@ func TestPistonsPopLeavesBudsAndShulkerBoxes(t *testing.T) {
 func TestPistonBreaksFilledDecoratedPot(t *testing.T) {
 	for _, tc := range []struct{ name, lootTable, contents string }{
 		{"inserted item", "", "minecraft:diamond"},
-		{"unopened loot", `,LootTable:"minecraft:blocks/diamond_block"`, "minecraft:diamond_block"},
+		{"unopened loot", `,LootTable:"test:piston_pot",LootTableSeed:42L`, "minecraft:emerald_block"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			srv, c := servertest.AttachActor(t)
+			cfg := servertest.BlockTestConfig()
+			if tc.lootTable != "" {
+				t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
+				cfg.LevelName = t.TempDir()
+				servertest.WritePackFile(t, cfg, "pot", "test/loot_table/piston_pot.json", `{
+					"pools": [{"rolls": 1, "entries": [{"type": "minecraft:alternatives", "children": [
+						{"type": "minecraft:item", "name": "minecraft:emerald_block", "condition":
+							{"type": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:air"}}}},
+						{"type": "minecraft:item", "name": "minecraft:gold_block"}
+					]}]}]
+				}`)
+			}
+			srv, c := servertest.Join(t, cfg, "Actor", servertest.OpsListing(t, "Actor"))
 			servertest.HoldTicks(t, srv)
 			standAtScene(c)
 			servertest.Setblock(t, c, 2, 64, 4, "piston[facing=east]")

@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/blocklogic"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -426,10 +427,13 @@ func (p *Physics) pistonMoveBlocks(x, y, z int32, dir int, extending, sticky boo
 		state := p.w.BlockAt(x, y, z)
 		destroyed[j] = state
 		tag, _ := p.w.BlockEntityTag(x, y, z)
-		p.w.RemoveBlockEntity(x, y, z)
 		p.setClient(x, y, z, airState, changes)
-		p.effects = append(p.effects,
-			Effect{BreakDrop: state, BreakTag: tag, X: x, Y: y, Z: z},
+		drop := Effect{BreakDrop: state, BreakTag: tag, X: x, Y: y, Z: z}
+		if registry.BlockOf(state) == registry.BlockDecoratedPot {
+			drop.PotLoot = p.rollPotLoot(x, y, z, tag)
+		}
+		p.w.RemoveBlockEntity(x, y, z)
+		p.effects = append(p.effects, drop,
 			Effect{GameEvent: registry.GameEventBlockDestroy, GameEventAffected: state, X: x, Y: y, Z: z})
 	}
 	// Landing cells are spared the air-out: a ride moving into a cell another
@@ -494,6 +498,23 @@ func (p *Physics) pistonMoveBlocks(x, y, z int32, dir int, extending, sticky boo
 		p.wakeNeighbors(fx, fy, fz, head, head, changes, wakeWithShapePass)
 	}
 	return true
+}
+
+func (p *Physics) rollPotLoot(x, y, z int32, tag nbt.Compound) *[1]protocol.ItemStack {
+	table, ok := nbt.Get[nbt.String](tag, "LootTable")
+	if !ok || p.FillPistonPot == nil {
+		return nil
+	}
+	seed, _ := nbt.LongValue(tag["LootTableSeed"])
+	if pot := p.w.BlockEntity(x, y, z); pot != nil {
+		pot.Use(func(b *BlockEntity) { b.LootTable = "" })
+	}
+	var slot [1]protocol.ItemStack
+	// Loot listeners can reenter physics.
+	p.mu.Unlock()
+	defer p.mu.Lock()
+	p.FillPistonPot(p.w, x, y, z, string(table), seed, slot[:])
+	return &slot
 }
 
 // pistonWriteBase writes the extended piston's cell: the client copy, the
