@@ -241,8 +241,8 @@ func (h *trialHost) SoundAt(sound registry.Sound, x, y, z float64, volume, pitch
 	h.s.broadcastSoundID(h.dim.w, sound, protocol.SoundCategoryBlock, x, y, z, volume, pitch)
 }
 
-func (s *Server) tickTrialSpawners(dim *dimension, spawn *spawnerHost, now int64, ticks func(world.ChunkPos) bool) {
-	dim.spawnerBuf = dim.w.AppendTrialSpawners(dim.spawnerBuf[:0])
+func (s *Server) tickTrialSpawners(dim *dimension, spawn *spawnerHost, now int64) {
+	dim.spawnerBuf = dim.w.AppendTrialSpawners(dim.spawnerBuf[:0], dim.carriedChunkBuf)
 	spawners := dim.spawnerBuf
 	defer clear(spawners)
 	if len(spawners) == 0 {
@@ -251,9 +251,6 @@ func (s *Server) tickTrialSpawners(dim *dimension, spawn *spawnerHost, now int64
 	host := &trialHost{s: s, dim: dim, spawn: spawn, now: now}
 	canSpawn := host.CanSpawn()
 	for _, at := range spawners {
-		if ticks != nil && !ticks(blockChunk(at.X, at.Z)) {
-			continue
-		}
 		if entity.TrialIdle(at.Tag, at.State, at.Ominous, at.X, at.Y, at.Z, now, canSpawn) {
 			continue
 		}

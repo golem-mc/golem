@@ -13,17 +13,17 @@ import (
 
 const hiveWorkChance = 0.005
 
-func (s *Server) tickHives(w *world.World, ticks func(world.ChunkPos) bool) {
+func (s *Server) tickHives(dim *dimension) {
+	w := dim.w
 	type dueHive struct {
 		world.BeehiveAt
 		state uint16
 	}
 	var due []dueHive
 	var positions []world.BeehiveAt
-	for _, hive := range w.AppendBeehives(nil) {
-		if ticks != nil && !ticks(blockChunk(hive.X, hive.Z)) {
-			continue
-		}
+	dim.hiveBuf = w.AppendBeehives(dim.hiveBuf[:0], dim.carriedChunkBuf)
+	defer clear(dim.hiveBuf)
+	for _, hive := range dim.hiveBuf {
 		state := w.BlockAt(hive.X, hive.Y, hive.Z)
 		if !registry.BlockOf(state).InTag(registry.TagIDBeehives) {
 			continue

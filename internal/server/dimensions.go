@@ -76,6 +76,9 @@ type dimension struct {
 	tickingBuf []*world.BlockEntity
 	spawnerBuf []world.TrialSpawnerAt
 	vaultBuf   []world.VaultAt
+	hiveBuf    []world.BeehiveAt
+	// carriedChunkBuf holds the block-ticking chunks that carry a trial spawner, vault, beehive or end gateway.
+	carriedChunkBuf []world.ChunkPos
 	// Chunk positions are owned by their respective passes on the tick goroutine.
 	randomTickPositions []world.ChunkPos
 

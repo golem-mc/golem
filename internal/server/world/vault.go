@@ -17,13 +17,17 @@ type VaultAt struct {
 	Tag nbt.Compound
 }
 
-// AppendVaults appends the vaults the loaded chunks carry whose block is still a
-// vault to dst. It walks only the chunks that carry a ticking block entity.
-func (w *World) AppendVaults(dst []VaultAt) []VaultAt {
+// AppendVaults appends the vaults the given chunks carry whose block is still a
+// vault to dst.
+func (w *World) AppendVaults(dst []VaultAt, chunks []ChunkPos) []VaultAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	for pos := range w.tickingChunks {
-		c := w.chunks[pos].chunk
+	for _, pos := range chunks {
+		loaded, ok := w.chunks[pos]
+		if !ok {
+			continue
+		}
+		c := loaded.chunk
 		for _, e := range c.ticking {
 			if e.kind != tickingVault {
 				continue
