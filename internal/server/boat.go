@@ -748,8 +748,20 @@ func (s *Server) readMobReach() {
 	for _, dim := range dims {
 		dim.reach.reset()
 	}
+	var dim *dimension
 	for _, v := range s.vehicleSpots {
-		s.addVehicleReach(v.w, v.x, v.z)
+		if dim == nil || dim.w != v.w {
+			dim = nil
+			for _, d := range dims {
+				if d.w == v.w {
+					dim = d
+					break
+				}
+			}
+		}
+		if dim != nil {
+			addVehicleReach(dim, v.x, v.z)
+		}
 	}
 }
 
@@ -759,21 +771,12 @@ type vehicleSpot struct {
 }
 
 // A mob box is at most 16 blocks wide, so every mob reaching v is filed within 2 chunks of it.
-func (s *Server) addVehicleReach(w *world.World, x, z float64) {
-	var dim *dimension
-	for _, d := range s.allDims() {
-		if d.w == w {
-			dim = d
-			break
-		}
-	}
-	if dim == nil {
-		return
-	}
+func addVehicleReach(dim *dimension, x, z float64) {
 	v := entity.ChunkAt(x, z)
-	if _, ok := dim.reach.set[v]; ok {
+	if _, ok := dim.reach.searched[v]; ok {
 		return
 	}
+	dim.reach.searched[v] = struct{}{}
 	for cx := v.X - 2; cx <= v.X+2; cx++ {
 		for cz := v.Z - 2; cz <= v.Z+2; cz++ {
 			for m := range dim.mobs.chunks.In(world.ChunkPos{X: cx, Z: cz}) {
@@ -793,16 +796,20 @@ type chunkReach struct {
 	set  map[world.ChunkPos]struct{}
 	list []world.ChunkPos
 
+	searched map[world.ChunkPos]struct{}
+
 	lastBounds [4]int32
 	lastValid  bool
 }
 
 func (r *chunkReach) reset() {
 	clear(r.set)
+	clear(r.searched)
 	r.list = r.list[:0]
 	r.lastValid = false
 	if r.set == nil {
 		r.set = make(map[world.ChunkPos]struct{})
+		r.searched = make(map[world.ChunkPos]struct{})
 	}
 }
 
