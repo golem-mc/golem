@@ -52,6 +52,10 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 			if !passes("@e[tag=x,nbt={Rotation:[20.0f,-30.0f]}]") {
 				t.Error("rotated as did not read the angles")
 			}
+			srv.RunLine("rotate " + one + " 270 360")
+			if got := plainQuery(t, srv, "data get entity "+one+" Rotation", "commands.data.entity.query"); got != "[270.0f, 90.0f]" {
+				t.Errorf("Rotation after /rotate 270 360 = %s, want [270.0f, 90.0f]", got)
+			}
 		})
 	}
 }
