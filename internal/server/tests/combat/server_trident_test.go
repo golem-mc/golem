@@ -7,6 +7,7 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/internal/server/world"
@@ -324,11 +325,14 @@ func tridentsHeld(srv *server.Server, name string) (count int32, stack protocol.
 func TestAChargedTridentThrowSpendsTheHeldStack(t *testing.T) {
 	t.Parallel()
 	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Thrower")
-	giveTrident(srv, "Thrower")
+	srv.RunLine(`item replace entity Thrower weapon.offhand with trident[use_remainder={id:"minecraft:stick"}]`)
 
-	c.MoveTo(0.5, 64, 0.5, -90, 0)
-	startTridentCharge(t, srv, c, "Thrower", -90, 0, 12)
-	endTridentCharge(t, srv, c, "Thrower")
+	c.MoveTo(0.5, 64, 0.5, 0, 0)
+	servertest.HoldTicks(t, srv)
+	c.UseItemRightClicks(protocol.HandOff)
+	c.Settle()
+	servertest.RunTicks(t, srv, 10)
+	c.ReleaseUseItem()
 
 	trident := expectTridentSpawn(c, srv)
 	if trident.ownerID != playerID {
@@ -346,6 +350,9 @@ func TestAChargedTridentThrowSpendsTheHeldStack(t *testing.T) {
 	}
 	if count, _ := tridentsHeld(srv, "Thrower"); count != 0 {
 		t.Errorf("the thrower holds %d tridents after the throw, want none", count)
+	}
+	if got := srv.InventorySlot("Thrower", player.OffHandSlot); registry.Item(got.ItemID) != registry.ItemStick || got.Count != 1 {
+		t.Errorf("throwing hand = %d of %v, want one stick", got.Count, registry.Item(got.ItemID))
 	}
 }
 
