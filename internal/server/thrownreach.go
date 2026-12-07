@@ -70,10 +70,14 @@ func (b *reachBuilder) reach() *thrownReach {
 	return r
 }
 
-func (s *Server) thrownReachLocked() *thrownReach {
+func (it *thrownEntity) flies(gate entityGate) bool {
+	return !it.throwable.Dead && gate.ticks(it.w, it.throwable.X, it.throwable.Z)
+}
+
+func (s *Server) thrownReachLocked(gate entityGate) *thrownReach {
 	var b reachBuilder
 	for _, it := range s.thrown {
-		if !it.throwable.Dead {
+		if it.flies(gate) {
 			box := thrownReachBox(it.throwable)
 			b.add(it.w, &box)
 		}
