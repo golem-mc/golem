@@ -29,7 +29,7 @@ func BenchmarkCrafterPowerEdges(b *testing.B) {
 		}
 		w.SetBlock(x+1, y, z, source.DefaultState())
 		changes = changes[:0]
-		p.redstoneNeighborChanged(x, y, z, w.BlockAt(x, y, z), &changes, false)
+		p.redstoneNeighborChanged(x, y, z, w.BlockAt(x, y, z), &changes, false, false)
 		// Consume the scheduled visits so the queue stays bounded.
 		p.now += crafterDelay
 		if len(p.queues[blockTickKind]) > 0 {

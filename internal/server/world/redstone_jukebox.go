@@ -27,7 +27,7 @@ func (p *Physics) SignalChanged(x, y, z int32) ([]BlockChange, []Effect, []TNTPr
 	p.effects, p.wakePrimes = nil, nil
 	for _, d := range updateNeighborOrder {
 		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), &changes, false)
+		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), &changes, false, false)
 	}
 	effects, primes := p.effects, p.wakePrimes
 	p.effects, p.wakePrimes = nil, nil

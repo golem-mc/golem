@@ -259,15 +259,11 @@ func (p *Physics) wireWakeNeighbors(x, y, z int32, changes *[]BlockChange) {
 	p.wireWakeFrom(x, y, z, registry.IsRedstoneSignalSourceState(p.w.BlockAt(x, y, z)), changes)
 }
 
-// wireWakeFrom is wireWakeNeighbors for an update sent by a block that is or is not a signal source.
 func (p *Physics) wireWakeFrom(x, y, z int32, source bool, changes *[]BlockChange) {
-	outer := p.wakeFromSource
 	for _, d := range updateNeighborOrder {
 		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		p.wakeFromSource = source
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false)
+		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, source)
 	}
-	p.wakeFromSource = outer
 }
 
 // wireOnPlace evaluates a placed wire's power, wakes the six neighbours of the
@@ -376,7 +372,7 @@ func (p *Physics) wireUpdatesOnShapeChange(x, y, z int32, oldConns, newConns [4]
 				continue
 			}
 			qx, qy, qz := nx+dirDelta[nd][0], ny+dirDelta[nd][1], nz+dirDelta[nd][2]
-			p.redstoneNeighborChanged(qx, qy, qz, p.w.BlockAt(qx, qy, qz), changes, false)
+			p.redstoneNeighborChanged(qx, qy, qz, p.w.BlockAt(qx, qy, qz), changes, false, false)
 		}
 	}
 }

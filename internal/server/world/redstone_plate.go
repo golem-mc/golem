@@ -77,16 +77,16 @@ func plateDelay(block registry.Block) int64 {
 }
 
 func (p *Physics) plateUpdateNeighbours(x, y, z int32, changes *[]BlockChange) {
-	p.redstoneNeighborChanged(x, y, z, p.w.BlockAt(x, y, z), changes, false)
+	p.redstoneNeighborChanged(x, y, z, p.w.BlockAt(x, y, z), changes, false, false)
 	for _, d := range updateNeighborOrder {
 		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false)
+		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, true)
 	}
 	bx, by, bz := x, y-1, z
-	p.redstoneNeighborChanged(bx, by, bz, p.w.BlockAt(bx, by, bz), changes, false)
+	p.redstoneNeighborChanged(bx, by, bz, p.w.BlockAt(bx, by, bz), changes, false, false)
 	for _, d := range updateNeighborOrder {
 		nx, ny, nz := bx+dirDelta[d][0], by+dirDelta[d][1], bz+dirDelta[d][2]
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false)
+		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, true)
 	}
 }
 

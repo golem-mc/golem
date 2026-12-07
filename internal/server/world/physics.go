@@ -620,8 +620,6 @@ type Physics struct {
 	// pushOwner is the first element of the effects batch whose pushes sit in
 	// pushes; nil when no outstanding batch owns the slab.
 	pushOwner *Effect
-	// wakeFromSource is set while a wake runs on behalf of a signal source.
-	wakeFromSource bool
 	// mu guards everything below: NotifyChanged runs on player connections
 	// while Tick runs on the main loop.
 	//
@@ -2011,7 +2009,7 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 		if s := survivalOf[state]; s.kind == surviveVine || s.kind == surviveMultiface {
 			state = p.w.BlockAt(x, y, z)
 		}
-		p.redstoneNeighborChanged(x, y, z, state, changes, placed)
+		p.redstoneNeighborChanged(x, y, z, state, changes, placed, false)
 	}
 }
 

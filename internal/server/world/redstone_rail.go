@@ -198,7 +198,7 @@ func (p *Physics) detectorRailCheckPressed(x, y, z int32, changes *[]BlockChange
 	if r, ok := p.railAround(x, y, z, state); ok {
 		for _, c := range r.conns {
 			nb := p.w.BlockAt(c[0], c[1], c[2])
-			p.redstoneNeighborChanged(c[0], c[1], c[2], nb, changes, false)
+			p.redstoneNeighborChanged(c[0], c[1], c[2], nb, changes, false, false)
 		}
 	}
 	// The rail's own cell wakes first, then its support.
