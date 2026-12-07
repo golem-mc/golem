@@ -586,6 +586,7 @@ func (c *client) showEndCredits() {
 	c.dismountCushion(false)
 	c.srv.broadcastWorldExcept(c.theWorld(), c, protocol.IDPlayRemoveEntities, removeEntity(c.player))
 	c.srv.forgetBodies(c)
+	c.sendCombatChange(c.endCombat())
 	c.player.SetSeenCredits(true)
 	c.send(protocol.IDPlayGameEvent, gameEventPayload(protocol.GameEventWinGame, 0))
 }
