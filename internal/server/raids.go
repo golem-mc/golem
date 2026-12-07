@@ -433,8 +433,11 @@ func (s *Server) joinRaiders() {
 	s.mobsMu.Lock()
 	for _, dim := range s.allDims() {
 		for _, m := range dim.mobs.herd {
+			if !entity.IsRaiderType(m.Type) {
+				continue
+			}
 			ent := dim.mobs.book[m]
-			if ent == nil || ent.dying || !entity.IsRaiderType(m.Type) {
+			if ent == nil || ent.dying {
 				continue
 			}
 			if ent.raider == nil {
@@ -521,6 +524,9 @@ func (s *Server) tickRaiderViews(tick int64) {
 	s.lockTick(&s.mobsMu)
 	for _, dim := range s.allDims() {
 		for _, m := range dim.mobs.herd {
+			if !entity.IsRaiderType(m.Type) && m.Type != entity.TypeVillager {
+				continue
+			}
 			if ent := dim.mobs.book[m]; ent != nil && (ent.raider != nil || m.Type == entity.TypeVillager) && !ent.dying {
 				var rd *raid.Raid
 				if ent.raider != nil {
