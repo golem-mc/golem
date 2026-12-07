@@ -94,12 +94,11 @@ func (c *client) handleUseKnowledgeBook(hand int32) bool {
 	if len(held.Recipes) == 0 {
 		return false
 	}
-	for _, name := range held.Recipes {
-		if _, ok := registry.RecipeDisplayIDOfName(name); !ok {
-			return false
-		}
+	learnable, ok := registry.LearnableRecipes(held.Recipes)
+	if !ok {
+		return false
 	}
-	c.GiveRecipes(held.Recipes)
+	c.GiveRecipes(learnable)
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	return true
 }
