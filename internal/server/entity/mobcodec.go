@@ -465,10 +465,10 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		mobInteger(&c, "DespawnDelay", &m.DespawnDelay, policy)
 	}
 	if m.Type == TypeAxolotl || m.IsFish() || m.Type == TypeTadpole {
-		fromBucket := m.FromBucket
+		fromBucket := m.FromBucket || m.Type == TypeTadpole
 		c.flag("FromBucket", &fromBucket, 0)
 		switch {
-		case !load:
+		case !load, m.Type == TypeTadpole:
 		case m.Type == TypeAxolotl:
 			m.FromBucket = fromBucket
 		default:
