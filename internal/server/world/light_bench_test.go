@@ -235,6 +235,36 @@ func BenchmarkLightQueueLava(b *testing.B) {
 	b.ReportMetric(float64(cap(q.entries)), "cap")
 }
 
+func BenchmarkLightNewLavaInLitPocket(b *testing.B) {
+	c := newChunk(0, 0)
+	center := lightCell{8, 64, 8}
+	lava := registry.BlockLava.DefaultState()
+	for _, n := range lightNeighbors {
+		c.SetBlock(center.x+n.dx, center.y+n.dy, center.z+n.dz, lava)
+	}
+	ctx := lightCtx{alone: c}
+	var dq, iq lightQueue
+	ctx.scanEmitters(0, 0, 15, 15, &iq)
+	ctx.runIncreases(&iq)
+	if got := c.lightGet(&c.blockLight, center.x, center.y, center.z); got != 14 {
+		b.Fatalf("center light before placing lava = %d, want 14", got)
+	}
+	c.SetBlock(center.x, center.y, center.z, lava)
+
+	b.ReportAllocs()
+	for b.Loop() {
+		dq.entries, dq.head = dq.entries[:0], 0
+		iq.entries, iq.head = iq.entries[:0], 0
+		c.lightSet(blockLayer, center.x, center.y, center.z, 14)
+		ctx.checkCell(center, &dq, &iq)
+		ctx.runDecreases(&dq, &iq)
+		ctx.runIncreases(&iq)
+		if got := c.lightGet(&c.blockLight, center.x, center.y, center.z); got != 15 {
+			b.Fatalf("center light after placing lava = %d, want 15", got)
+		}
+	}
+}
+
 // BenchmarkLightDecrease measures clearing a lone level-15 block light and
 // draining the queues, with the light arrays restored each iteration.
 func BenchmarkLightDecrease(b *testing.B) {

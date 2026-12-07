@@ -7,17 +7,14 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// SignResolver resolves a sign's components against its level's command state.
 type SignResolver interface {
 	ResolveSignLine(x, y, z int32, line nbt.Tag) nbt.Tag
 }
 
-// SetSignResolver sets the component resolver before the world is shared.
+// Set before sharing the world because readers take no lock.
 func (w *World) SetSignResolver(resolver SignResolver) { w.signResolver = resolver }
 
-// ResolveSignTag resolves both sides of an op-enabled sign before loading its
-// data. No world or entity lock may be held: components can read either.
-// vanilla: SignBlockEntity.loadAdditional, resolveLines
+// No world or entity lock may be held.
 func (w *World) ResolveSignTag(x, y, z int32, tag nbt.Compound) nbt.Compound {
 	if w.signResolver == nil || !nbt.BoolField(tag, "allow_op_features") {
 		return tag
@@ -29,8 +26,6 @@ func (w *World) ResolveSignTag(x, y, z int32, tag nbt.Compound) nbt.Compound {
 			continue
 		}
 		text := decodeSignText(data)
-		// The mutable copy starts both lists from the raw messages.
-		// vanilla: SignText.Mutable constructor
 		text.filtered = nil
 		for i, raw := range text.raw {
 			if raw != nil {
@@ -43,17 +38,14 @@ func (w *World) ResolveSignTag(x, y, z int32, tag nbt.Compound) nbt.Compound {
 	return out
 }
 
-// BookResolver resolves a written book's pages as a lectern at x, y, z.
 type BookResolver interface {
 	ResolveLecternBook(x, y, z int32, book protocol.ItemStack) protocol.ItemStack
 }
 
-// SetBookResolver sets the book resolver before the world is shared.
+// Set before sharing the world because readers take no lock.
 func (w *World) SetBookResolver(resolver BookResolver) { w.bookResolver = resolver }
 
-// ResolveLecternBook resolves the book a lectern just loaded. No world or
-// entity lock may be held: components can read either.
-// vanilla: LecternBlockEntity.loadAdditional, resolveBook
+// No world or entity lock may be held.
 func (w *World) ResolveLecternBook(x, y, z int32) {
 	be := w.BlockEntity(x, y, z)
 	if be == nil || be.Kind != KindLectern || w.bookResolver == nil {
@@ -67,13 +59,11 @@ func (w *World) ResolveLecternBook(x, y, z int32) {
 	resolved := w.bookResolver.ResolveLecternBook(x, y, z, book)
 	be.UseLive(func(b *BlockEntity) {
 		b.Put(0, resolved)
-		// The enclosing tag load owns its comparator notification.
 		w.touchEntity(b, false)
 	})
 }
 
-// queueLecternBooks notes each lectern of a chunk entering memory whose book
-// is unresolved, for ResolvePendingLecternBooks. The caller holds mu.
+// The caller holds mu.
 func (w *World) queueLecternBooks(c *Chunk) {
 	if w.bookResolver == nil {
 		return
@@ -89,9 +79,6 @@ func (w *World) queueLecternBooks(c *Chunk) {
 	}
 }
 
-// ResolvePendingLecternBooks resolves the books of lecterns loaded from saved
-// chunks. It runs on the tick, where commands may read the world.
-// vanilla: LecternBlockEntity.loadAdditional
 func (w *World) ResolvePendingLecternBooks() {
 	if w.pendingBookCount.Load() == 0 {
 		return

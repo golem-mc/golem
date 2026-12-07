@@ -529,13 +529,13 @@ type Server struct {
 	seatHosts map[uuid.UUID]*fixtureEntity
 	// fixturesMu guards bodyMounts, whose order is boarding order.
 	bodyMounts []*bodyMount
-	// Write under fixturesMu and mobsMu together, with immutable rider slices.
+	seatOrder  seatOrder
+	// Write both indexes under fixturesMu and mobsMu together, with immutable rider slices.
 	bodyMountsByVehicle map[uuid.UUID]bodyMountGroup
-	// mobsMu guards bodyMountsByRider.
-	bodyMountsByRider map[uuid.UUID]*bodyMount
-	ridingBodies      atomic.Int32
-	ridingItems       atomic.Int32
-	fixtureChunks     entity.ChunkIndex[*fixtureEntity]
+	bodyMountsByRider   map[uuid.UUID]*bodyMount
+	ridingBodies        atomic.Int32
+	ridingItems         atomic.Int32
+	fixtureChunks       entity.ChunkIndex[*fixtureEntity]
 
 	pistonPopulated atomic.Uint32
 

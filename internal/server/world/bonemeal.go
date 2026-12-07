@@ -13,17 +13,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Bone meal growth past the crops (vanilla: BoneMealItem.growCrop). setClient
-// is vanilla's flag 2, set flag 3.
-
-// bonemealHorizontal is Direction.Plane.HORIZONTAL's order: north, east, south,
-// west.
 var bonemealHorizontal = [4]int32{2, 5, 3, 4}
 
-// BoneMeal is one bone meal use on the block at (x, y, z), clicked on face
-// (vanilla: BoneMealItem.useOn). eventPos is where the particles go, drops what
-// the growth gave up; swung means growCrop answered, whose SUCCESS_SERVER is
-// the only answer that swings the user's arm server-side.
 func (p *Physics) BoneMeal(x, y, z int32, face int32, actor uuid.UUID) (changes []BlockChange, eventPos [3]int32, drops []registry.Item, used, swung bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -32,8 +23,6 @@ func (p *Physics) BoneMeal(x, y, z int32, face int32, actor uuid.UUID) (changes 
 	return p.boneMealVisit(x, y, z, face)
 }
 
-// DispenseBoneMeal is a dispenser's bone meal: growCrop on the target cell and
-// growWaterPlant with no face (vanilla: the item's dispense behavior).
 func (p *Physics) DispenseBoneMeal(x, y, z int32) (changes []BlockChange, eventPos [3]int32, drops []registry.Item, used bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -41,14 +30,10 @@ func (p *Physics) DispenseBoneMeal(x, y, z int32) (changes []BlockChange, eventP
 	return changes, eventPos, drops, used
 }
 
-// boneMealVisit serves both callers; face < 0 is the dispenser's: no face
-// sturdiness, the water cell is (x, y, z) itself.
 func (p *Physics) boneMealVisit(x, y, z, face int32) (changes []BlockChange, eventPos [3]int32, drops []registry.Item, used, swung bool) {
 	if !p.listens(HookFertilize) {
 		return p.boneMealRun(x, y, z, face)
 	}
-	// The growth writes as it decides, so the listeners see what it did and
-	// a veto undoes it; the clients have been told nothing yet.
 	p.w.JournalStart()
 	changes, eventPos, drops, used, swung = p.boneMealRun(x, y, z, face)
 	cells, olds, news := p.w.JournalStop()
@@ -72,7 +57,6 @@ func (p *Physics) boneMealVisit(x, y, z, face int32) (changes []BlockChange, eve
 	return p.applyEditedCells(net, d.Cells, changes), eventPos, drops, true, swung
 }
 
-// boneMealRun is the growth itself.
 func (p *Physics) boneMealRun(x, y, z, face int32) (changes []BlockChange, eventPos [3]int32, drops []registry.Item, used, swung bool) {
 	state := p.w.BlockAt(x, y, z)
 	if int(state) >= registry.StateCount {
@@ -98,7 +82,6 @@ func (p *Physics) boneMealRun(x, y, z, face int32) (changes []BlockChange, event
 	return nil, eventPos, nil, false, false
 }
 
-// growCrop is the vanilla BoneMealItem.growCrop, the clicked block's own rule.
 func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) ([]registry.Item, bool) {
 	block := registry.BlockOf(state)
 	if maxAge, ok := grownCrops[block]; ok {
@@ -117,9 +100,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 	case registry.BlockOakSapling, registry.BlockSpruceSapling, registry.BlockBirchSapling,
 		registry.BlockJungleSapling, registry.BlockAcaciaSapling, registry.BlockDarkOakSapling,
 		registry.BlockCherrySapling, registry.BlockPaleOakSapling, registry.BlockPoplarSapling:
-		// vanilla: SaplingBlock — the 0.45 roll gates advanceTree (tree.go). A
-		// sapling the grower cannot grow, or without the tree's minimum height
-		// below the build limit, is no target.
 		g := saplingGrowers[block]
 		if !p.canGrow(x, y, z, g) || !p.w.inBuildHeight(y+g.minHeight) {
 			return nil, false
@@ -129,7 +109,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		}
 		return nil, true
 	case registry.BlockAzalea, registry.BlockFloweringAzalea:
-		// vanilla: AzaleaBlock
 		if !p.w.inBuildHeight(y+azaleaGrower.minHeight+2) || fluidHolding(p.w.BlockAt(x, y+1, z)).kind != fluidNone {
 			return nil, false
 		}
@@ -138,14 +117,12 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		}
 		return nil, true
 	case registry.BlockGrassBlock:
-		// vanilla: GrassBlock
 		if !p.airAt(x, y+1, z) || !p.w.inBuildHeight(y+1) {
 			return nil, false
 		}
 		p.growGrassSpread(x, y, z, changes)
 		return nil, true
 	case registry.BlockShortGrass, registry.BlockFern:
-		// vanilla: TallGrassBlock
 		grown := registry.BlockTallGrass
 		if block == registry.BlockFern {
 			grown = registry.BlockLargeFern
@@ -156,42 +133,35 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.placeDoublePlant(x, y, z, grown, changes)
 		return nil, true
 	case registry.BlockLilac, registry.BlockPeony, registry.BlockRoseBush, registry.BlockSunflower:
-		// vanilla: TallFlowerBlock, the flower given up as an item.
 		return blockDrop(block), true
 	case registry.BlockCaveVines, registry.BlockCaveVinesPlant:
-		// vanilla: CaveVinesBlock and CaveVinesPlantBlock
 		if registry.StateBool(state, registry.PropBerries) {
 			return nil, false
 		}
 		p.bonemealProp(x, y, z, state, registry.PropBerries, "true", changes)
 		return nil, true
 	case registry.BlockBush, registry.BlockFireflyBush, registry.BlockRedShrub:
-		// vanilla: BushBlock (bush, red shrub) and FireflyBushBlock, the same spread.
 		if _, ok := p.spreadableNeighbour(x, y, z, registry.TagIDSupportsVegetation, false); !ok {
 			return nil, false
 		}
 		p.spreadVegetation(x, y, z, block, registry.TagIDSupportsVegetation, changes)
 		return nil, true
 	case registry.BlockShortDryGrass:
-		// vanilla: ShortDryGrassBlock
 		p.setShaped(x, y, z, registry.BlockTallDryGrass.DefaultState(), changes)
 		return nil, true
 	case registry.BlockTallDryGrass:
-		// vanilla: TallDryGrassBlock
 		if _, ok := p.spreadableNeighbour(x, y, z, registry.TagIDSupportsDryVegetation, false); !ok {
 			return nil, false
 		}
 		p.spreadVegetation(x, y, z, registry.BlockShortDryGrass, registry.TagIDSupportsDryVegetation, changes)
 		return nil, true
 	case registry.BlockSeagrass:
-		// vanilla: SeagrassBlock
 		if registry.BlockOf(p.w.BlockAt(x, y+1, z)) != registry.BlockWater {
 			return nil, false
 		}
 		p.placeDoublePlant(x, y, z, registry.BlockTallSeagrass, changes)
 		return nil, true
 	case registry.BlockSeaPickle:
-		// vanilla: SeaPickleBlock
 		if !registry.StateBool(state, registry.PropWaterlogged) {
 			return nil, false
 		}
@@ -201,7 +171,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.growSeaPickles(x, y, z, state, changes)
 		return nil, true
 	case registry.BlockKelp, registry.BlockWeepingVines, registry.BlockTwistingVines:
-		// vanilla: GrowingPlantHeadBlock
 		g := growingPlantOf(block)
 		fx, fy, fz := x+g.dir[0], y+g.dir[1], z+g.dir[2]
 		if !g.canGrowInto(p, fx, fy, fz) || !p.w.inBuildHeight(fy) {
@@ -210,7 +179,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.growPlantHead(g, x, y, z, state, changes)
 		return nil, true
 	case registry.BlockKelpPlant, registry.BlockWeepingVinesPlant, registry.BlockTwistingVinesPlant:
-		// vanilla: GrowingPlantBodyBlock, the visit walked to the head.
 		headX, headY, headZ, ok := p.plantHeadOf(block, x, y, z)
 		if !ok {
 			return nil, false
@@ -223,15 +191,12 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.growPlantHead(g, headX, headY, headZ, p.w.BlockAt(headX, headY, headZ), changes)
 		return nil, true
 	case registry.BlockMelonStem, registry.BlockPumpkinStem:
-		// vanilla: StemBlock; at age 7 the new state's randomTick runs.
 		return nil, p.boneMealStem(x, y, z, state, changes)
 	case registry.BlockTorchflowerCrop:
 		return nil, p.boneMealTorchflower(x, y, z, state, changes)
 	case registry.BlockPitcherCrop:
-		// vanilla: PitcherCropBlock
 		return nil, p.boneMealPitcherCrop(x, y, z, state, changes)
 	case registry.BlockPinkPetals, registry.BlockWildflowers:
-		// vanilla: FlowerBedBlock; four petals are given up as an item.
 		amount, ok := registry.StateInt(state, registry.PropFlowerAmount)
 		if !ok {
 			return nil, false
@@ -242,7 +207,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		}
 		return blockDrop(block), true
 	case registry.BlockSmallDripleaf:
-		// vanilla: SmallDripleafBlock, the upper half handing the visit down.
 		if registry.StateValue(state, registry.PropHalf) == "upper" {
 			if lower := p.w.BlockAt(x, y-1, z); registry.BlockOf(lower) == block {
 				p.boneMealSmallDripleaf(x, y-1, z, lower, changes)
@@ -252,32 +216,26 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.boneMealSmallDripleaf(x, y, z, state, changes)
 		return nil, true
 	case registry.BlockBigDripleaf:
-		// vanilla: BigDripleafBlock
 		if !p.dripleafCanGrowInto(x, y+1, z) {
 			return nil, false
 		}
 		p.boneMealBigDripleaf(x, y, z, state, changes)
 		return nil, true
 	case registry.BlockBigDripleafStem:
-		// vanilla: BigDripleafStemBlock
 		return nil, p.boneMealBigDripleafStem(x, y, z, state, changes)
 	case registry.BlockRootedDirt:
-		// vanilla: RootedDirtBlock
 		if !p.airAt(x, y-1, z) || !p.w.inBuildHeight(y-1) {
 			return nil, false
 		}
 		p.setShaped(x, y-1, z, registry.BlockHangingRoots.DefaultState(), changes)
 		return nil, true
 	case registry.BlockCrimsonNylium, registry.BlockWarpedNylium:
-		// vanilla: NyliumBlock
 		if !p.airAt(x, y+1, z) || !p.w.inBuildHeight(y+1) {
 			return nil, false
 		}
 		p.placeGrownFeature("nylium_bonemeal", false, x, y+1, z, nil, changes)
 		return nil, true
 	case registry.BlockNetherrack:
-		// vanilla: NetherrackBlock; zero dampening above stands in for the
-		// sky-light read.
 		if registry.LightDampening(p.w.BlockAt(x, y+1, z)) != 0 {
 			return nil, false
 		}
@@ -296,7 +254,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.setShaped(x, y, z, become.DefaultState(), changes)
 		return nil, true
 	case registry.BlockCrimsonFungus, registry.BlockWarpedFungus:
-		// vanilla: NetherFungusBlock
 		below := registry.BlockOf(p.w.BlockAt(x, y-1, z))
 		required, key := registry.BlockCrimsonNylium, "crimson_fungus_planted"
 		if block == registry.BlockWarpedFungus {
@@ -305,13 +262,11 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		if below != required || !p.w.inBuildHeight(y+1) {
 			return nil, false
 		}
-		if p.rng.Float32() < 0.4 { // vanilla: NetherFungusBlock.isBonemealSuccess
+		if p.rng.Float32() < 0.4 {
 			p.placeGrownFeature(key, true, x, y, z, nil, changes)
 		}
 		return nil, true
 	case registry.BlockBrownMushroom, registry.BlockRedMushroom:
-		// vanilla: MushroomBlock.growMushroom; a failed feature leaves the
-		// mushroom standing, as vanilla puts it back.
 		key := "huge_brown_mushroom"
 		if block == registry.BlockRedMushroom {
 			key = "huge_red_mushroom"
@@ -320,12 +275,11 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		if !ok || !p.w.inBuildHeight(y+4+radius) {
 			return nil, false
 		}
-		if p.rng.Float32() < 0.4 { // vanilla: MushroomBlock.isBonemealSuccess
+		if p.rng.Float32() < 0.4 {
 			p.placeGrownFeature(key, true, x, y, z, []BlockChange{{X: x, Y: y, Z: z, State: airState}}, changes)
 		}
 		return nil, true
 	case registry.BlockMossBlock, registry.BlockPaleMossBlock:
-		// vanilla: BonemealableFeaturePlacerBlock
 		if !p.airAt(x, y+1, z) {
 			return nil, false
 		}
@@ -336,7 +290,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.placeGrownFeature(key, false, x, y+1, z, nil, changes)
 		return nil, true
 	case registry.BlockMangroveLeaves:
-		// vanilla: MangroveLeavesBlock
 		if !p.airAt(x, y-1, z) {
 			return nil, false
 		}
@@ -345,8 +298,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		}
 		return nil, true
 	case registry.BlockMangrovePropagule:
-		// vanilla: MangrovePropaguleBlock, hanging: one age at a time with no
-		// roll, ripe at 4 and then no target; standing: the sapling's stage.
 		if registry.StateBool(state, registry.PropHanging) {
 			age, ok := registry.StateInt(state, registry.PropAge)
 			if !ok || age >= 4 {
@@ -361,17 +312,14 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.advanceTree(x, y, z, state, changes)
 		return nil, true
 	case registry.BlockBambooSapling:
-		// vanilla: BambooSaplingBlock
 		if !p.airAt(x, y+1, z) || !p.w.inBuildHeight(y+1) {
 			return nil, false
 		}
 		p.growBambooSapling(x, y, z, changes)
 		return nil, true
 	case registry.BlockBamboo:
-		// vanilla: BambooStalkBlock
 		return nil, p.boneMealBamboo(x, y, z, changes)
 	case registry.BlockPaleMossCarpet:
-		// vanilla: MossyCarpetBlock
 		if !registry.StateBool(state, registry.PropBottom) {
 			return nil, false
 		}
@@ -382,11 +330,8 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 		p.setShaped(x, y+1, z, topper, changes)
 		return nil, true
 	case registry.BlockPaleHangingMoss:
-		// vanilla: HangingMossBlock
 		return nil, p.boneMealHangingMoss(x, y, z, state, changes)
 	case registry.BlockGlowLichen:
-		// vanilla: GlowLichenBlock, spreading from a random carried face toward
-		// a random direction.
 		state := p.w.BlockAt(x, y, z)
 		if !p.lichenCanSpreadSomewhere(x, y, z, state) {
 			return nil, false
@@ -397,8 +342,6 @@ func (p *Physics) growCrop(x, y, z int32, state uint16, changes *[]BlockChange) 
 	return nil, false
 }
 
-// boneMealCrop adds 2-5 ages, a third of that for beetroot (vanilla:
-// CropBlock.getBonemealAgeIncrease).
 func (p *Physics) boneMealCrop(x, y, z int32, state uint16, maxAge int, changes *[]BlockChange) bool {
 	age, ok := registry.StateInt(state, registry.PropAge)
 	if !ok || age >= maxAge {
@@ -417,9 +360,6 @@ func (p *Physics) boneMealCrop(x, y, z int32, state uint16, maxAge int, changes 
 	return true
 }
 
-// boneMealStem sets age min(7, age+nextInt(2, 5)), then at 7 runs the new
-// state's randomTick; age 7 is no target.
-// vanilla: StemBlock
 func (p *Physics) boneMealStem(x, y, z int32, state uint16, changes *[]BlockChange) bool {
 	age, ok := registry.StateInt(state, registry.PropAge)
 	if !ok || age >= 7 {
@@ -433,15 +373,11 @@ func (p *Physics) boneMealStem(x, y, z int32, state uint16, changes *[]BlockChan
 	return true
 }
 
-// The fruit tags the stems' fruit stands on.
 var (
 	tagSupportsMelonStemFruit   = registry.BlockTagOf("minecraft:supports_melon_stem_fruit")
 	tagSupportsPumpkinStemFruit = registry.BlockTagOf("minecraft:supports_pumpkin_stem_fruit")
 )
 
-// stemFruit is StemBlock.randomTick's age-7 arm: light 9, the growth-speed
-// roll, then the fruit beside the stem on its fruit tag and the stem attached
-// facing it.
 func (p *Physics) stemFruit(x, y, z int32, stem registry.Block, changes *[]BlockChange) {
 	if rawLightAt(p.w, x, y, z) < 9 {
 		return
@@ -468,24 +404,19 @@ func (p *Physics) stemFruit(x, y, z int32, stem registry.Block, changes *[]Block
 	}
 }
 
-// airAt is the vanilla isEmptyBlock: strictly one of the three air blocks.
 func (p *Physics) airAt(x, y, z int32) bool {
 	return IsKnownAirState(p.w.BlockAt(x, y, z))
 }
 
-// fullWaterAt reports a full water block, including a falling column.
 func (p *Physics) fullWaterAt(x, y, z int32) bool {
 	f := blocklogic.FluidOf(p.w.BlockAt(x, y, z))
 	return f.Pure && f.IsFullWater()
 }
 
-// waterAt reports water of any level, what a sea pickle spreads over.
 func (p *Physics) waterAt(x, y, z int32) bool {
 	return registry.BlockOf(p.w.BlockAt(x, y, z)) == registry.BlockWater
 }
 
-// bonemealProp rewrites one property at the position with a flag-2 write, whose
-// shape pass reaches an observer.
 func (p *Physics) bonemealProp(x, y, z int32, state uint16, key registry.Prop, value string, changes *[]BlockChange) {
 	next, found := registry.WithProp(state, key, value)
 	if !found {
@@ -494,9 +425,6 @@ func (p *Physics) bonemealProp(x, y, z int32, state uint16, key registry.Prop, v
 	p.setClientShaped(x, y, z, next, changes)
 }
 
-// tallPlantFits is the grown plant's canSurvive: supports_vegetation ground and
-// air above within the build height (vanilla: TallGrassBlock; VegetationBlock's
-// ground from the dump's tag).
 func (p *Physics) tallPlantFits(x, y, z int32) bool {
 	if !registry.BlockOf(p.w.BlockAt(x, y-1, z)).InTag(registry.TagIDSupportsVegetation) {
 		return false
@@ -504,8 +432,6 @@ func (p *Physics) tallPlantFits(x, y, z int32) bool {
 	return p.airAt(x, y+1, z) && p.w.inBuildHeight(y+1)
 }
 
-// placeDoublePlant writes both halves with flag 2.
-// vanilla: DoublePlantBlock.placeAt
 func (p *Physics) placeDoublePlant(x, y, z int32, grown registry.Block, changes *[]BlockChange) {
 	lower, _ := registry.WithProp(grown.DefaultState(), registry.PropHalf, "lower")
 	upper, _ := registry.WithProp(grown.DefaultState(), registry.PropHalf, "upper")
@@ -513,10 +439,6 @@ func (p *Physics) placeDoublePlant(x, y, z int32, grown registry.Block, changes 
 	p.setClientShaped(x, y+1, z, upper, changes)
 }
 
-// growGrassSpread makes 128 walks over the grass, each air cell reached growing
-// short grass or, one in eight, a flower from the biome's
-// can_spawn_from_bone_meal features.
-// vanilla: GrassBlock.performBonemeal
 func (p *Physics) growGrassSpread(x, y, z int32, changes *[]BlockChange) {
 	for j := range 128 {
 		tx, ty, tz := x, y+1, z
@@ -537,8 +459,6 @@ func (p *Physics) growGrassSpread(x, y, z int32, changes *[]BlockChange) {
 		}
 		testState := p.w.BlockAt(tx, ty, tz)
 		if registry.BlockOf(testState) == registry.BlockShortGrass && p.rng.Intn(10) == 0 && p.tallPlantFits(tx, ty, tz) {
-			// vanilla: TallGrassBlock.performBonemeal; the try places nothing
-			// else.
 			p.placeDoublePlant(tx, ty, tz, registry.BlockTallGrass, changes)
 		}
 		if !IsKnownAirState(testState) || !contains(ty) {
@@ -552,9 +472,6 @@ func (p *Physics) growGrassSpread(x, y, z int32, changes *[]BlockChange) {
 	}
 }
 
-// placeGrassFlower plants one of the biome's bone meal features: a feature from
-// the list, then one of its states (vanilla:
-// BiomeGenerationSettings.getBoneMealFeatures, SimpleBlockFeature).
 func (p *Physics) placeGrassFlower(x, y, z int32, changes *[]BlockChange) {
 	var features []grassFlower
 	if b := p.w.Biome(x, y, z); b >= 0 && b < registry.BiomeCount {
@@ -575,7 +492,6 @@ func (p *Physics) placeGrassFlower(x, y, z int32, changes *[]BlockChange) {
 	p.setPlacedShaped(x, y, z, state, changes)
 }
 
-// blockDrop is the block's own item as a drop.
 func blockDrop(b registry.Block) []registry.Item {
 	if item, ok := b.Item(); ok {
 		return []registry.Item{item}
@@ -583,10 +499,8 @@ func blockDrop(b registry.Block) []registry.Item {
 	return nil
 }
 
-// grassFlower picks one state of a bone meal feature for the cell (x, y, z).
 type grassFlower func(r *rand.Rand, x, y, z int32) uint16
 
-// flowerOf picks a default state; a repeated block is the provider's weight.
 func flowerOf(blocks ...registry.Block) grassFlower {
 	states := make([]uint16, len(blocks))
 	for i, b := range blocks {
@@ -597,8 +511,6 @@ func flowerOf(blocks ...registry.Block) grassFlower {
 	}
 }
 
-// flowerBed places pink_petals or wildflowers: 1-4 flowers, any horizontal
-// facing, all sixteen states equally likely.
 func flowerBed(b registry.Block) grassFlower {
 	base := b.DefaultState()
 	return func(r *rand.Rand, _, _, _ int32) uint16 {
@@ -609,11 +521,8 @@ func flowerBed(b registry.Block) grassFlower {
 	}
 }
 
-// flowerBedFacings is the order the bed features list their facings.
 var flowerBedFacings = [4]string{"north", "east", "south", "west"}
 
-// The can_spawn_from_bone_meal features, each with the states its provider may
-// place.
 var (
 	flowerDefault     = flowerOf(registry.BlockPoppy, registry.BlockPoppy, registry.BlockDandelion)
 	flowerPlain       = configuredFlower("minecraft:flower_plain")
@@ -625,9 +534,6 @@ var (
 	flowerPaleGarden  = flowerOf(registry.BlockClosedEyeblossom)
 )
 
-// configuredFlower picks the state of a simple_block configured feature's
-// provider at the cell, with a random stream seeded from the attempt's.
-// vanilla: SimpleBlockFeature.place
 func configuredFlower(name string) grassFlower {
 	provider := sync.OnceValue(func() stateProvider {
 		src, ok := levelgen.OverworldTreeFeature(false, name)
@@ -642,9 +548,6 @@ func configuredFlower(name string) grassFlower {
 	}
 }
 
-// boneMealFlowers maps each biome to its can_spawn_from_bone_meal features in
-// list order; a biome with none has no entry (vanilla:
-// BiomeGenerationSettings.getBoneMealFeatures).
 var boneMealFlowers = [registry.BiomeCount][]grassFlower{
 	registry.BiomeBambooJungle:           {flowerDefault},
 	registry.BiomeBeach:                  {flowerDefault},
@@ -691,9 +594,6 @@ var boneMealFlowers = [registry.BiomeCount][]grassFlower{
 	registry.BiomeWindsweptSavanna:       {flowerDefault},
 }
 
-// spreadableNeighbour is the first empty horizontal neighbour surviving on the
-// tag's ground, in face order or shuffled.
-// vanilla: BonemealableBlock.findSpreadableNeighbourPos
 func (p *Physics) spreadableNeighbour(x, y, z int32, groundTag registry.BlockTagID, shuffle bool) ([3]int32, bool) {
 	order := [4]int{0, 1, 2, 3}
 	if shuffle {
@@ -715,7 +615,6 @@ func (p *Physics) spreadableNeighbour(x, y, z int32, groundTag registry.BlockTag
 	return [3]int32{}, false
 }
 
-// spreadVegetation is the vanilla BushBlock.performBonemeal.
 func (p *Physics) spreadVegetation(x, y, z int32, block registry.Block, groundTag registry.BlockTagID, changes *[]BlockChange) {
 	at, ok := p.spreadableNeighbour(x, y, z, groundTag, true)
 	if !ok {
@@ -724,9 +623,6 @@ func (p *Physics) spreadVegetation(x, y, z int32, block registry.Block, groundTa
 	p.setShaped(at[0], at[1], at[2], block.DefaultState(), changes)
 }
 
-// growSeaPickles seeds the water-on-coral diamond around the pickle 1 in 6 and
-// fills the pickle to 4.
-// vanilla: SeaPickleBlock.performBonemeal
 func (p *Physics) growSeaPickles(x, y, z int32, state uint16, changes *[]BlockChange) {
 	zSpan, zOffset, count := 1, 0, 0
 	for col := range 5 {
@@ -756,20 +652,16 @@ func (p *Physics) growSeaPickles(x, y, z int32, state uint16, changes *[]BlockCh
 	p.bonemealProp(x, y, z, state, registry.PropPickles, "4", changes)
 }
 
-// growingPlant is one of the vines or the kelp (vanilla: GrowingPlantHeadBlock).
 type growingPlant struct {
 	head, body   registry.Block
 	dir          [3]int32
 	intoWater    bool
 	blocksToGrow func(*Physics) int
-	// growChance is the head's growPerTickProbability for the random tick.
-	growChance float64
+	growChance   float64
 }
 
 func oneBlockToGrow(*Physics) int { return 1 }
 
-// netherVineBlocksToGrow is at least 1, each further one 0.826 as likely.
-// vanilla: NetherVines.getBlocksToGrowWhenBonemealed
 func netherVineBlocksToGrow(p *Physics) int {
 	chance := 1.0
 	count := 0
@@ -780,7 +672,6 @@ func netherVineBlocksToGrow(p *Physics) int {
 	return count
 }
 
-// growingPlantOf is the block's chain, the kelp's for a block in none.
 func growingPlantOf(b registry.Block) growingPlant {
 	switch b {
 	case registry.BlockWeepingVines, registry.BlockWeepingVinesPlant:
@@ -805,8 +696,6 @@ func growingPlantOf(b registry.Block) growingPlant {
 	}
 }
 
-// canGrowInto is what the chain's far cell must be: water for kelp, air for
-// vines (vanilla: KelpBlock.canGrowInto, NetherVines.isValidGrowthState).
 func (g growingPlant) canGrowInto(p *Physics, x, y, z int32) bool {
 	if g.intoWater {
 		return p.blockIs(x, y, z, registry.BlockWater)
@@ -814,10 +703,6 @@ func (g growingPlant) canGrowInto(p *Physics, x, y, z int32) bool {
 	return p.airAt(x, y, z)
 }
 
-// growPlantHead writes the head on along the growth, age capped at 25, turning
-// vacated cells into body (updateShape's conversion, here without a neighbour
-// update).
-// vanilla: GrowingPlantHeadBlock.performBonemeal
 func (p *Physics) growPlantHead(g growingPlant, x, y, z int32, state uint16, changes *[]BlockChange) {
 	age, ok := registry.StateInt(state, registry.PropAge)
 	if !ok {
@@ -838,8 +723,6 @@ func (p *Physics) growPlantHead(g growingPlant, x, y, z int32, state uint16, cha
 	}
 }
 
-// plantHeadOf walks a body chain to its head (vanilla:
-// GrowingPlantBodyBlock.getHeadPos).
 func (p *Physics) plantHeadOf(body registry.Block, x, y, z int32) (int32, int32, int32, bool) {
 	g := growingPlantOf(body)
 	cx, cy, cz := x, y, z
@@ -860,9 +743,6 @@ func (p *Physics) plantHeadOf(body registry.Block, x, y, z int32) (int32, int32,
 	}
 }
 
-// boneMealPitcherCrop grows the lower half one age at a time under light 8, the
-// upper half once two tall.
-// vanilla: PitcherCropBlock
 func (p *Physics) boneMealPitcherCrop(x, y, z int32, state uint16, changes *[]BlockChange) bool {
 	lx, ly, lz := x, y, z
 	if registry.StateValue(state, registry.PropHalf) != "lower" {
@@ -875,9 +755,6 @@ func (p *Physics) boneMealPitcherCrop(x, y, z int32, state uint16, changes *[]Bl
 	return p.growPitcherCrop(lx, ly, lz, lowerState, changes)
 }
 
-// growPitcherCrop grows one age with the lower half at (x, y, z) under light 8,
-// adding the upper half once two tall, and reports whether it grew.
-// vanilla: PitcherCropBlock.grow
 func (p *Physics) growPitcherCrop(lx, ly, lz int32, state uint16, changes *[]BlockChange) bool {
 	age, ok := registry.StateInt(state, registry.PropAge)
 	if !ok || age >= 4 {
@@ -902,9 +779,6 @@ func (p *Physics) growPitcherCrop(lx, ly, lz int32, state uint16, changes *[]Blo
 	return true
 }
 
-// boneMealSmallDripleaf gives the cell above back to its fluid and grows the
-// big dripleaf from here.
-// vanilla: SmallDripleafBlock.performBonemeal
 func (p *Physics) boneMealSmallDripleaf(x, y, z int32, state uint16, changes *[]BlockChange) {
 	aboveState := p.w.BlockAt(x, y+1, z)
 	if fs := fluidHolding(aboveState); fs.kind != fluidNone {
@@ -915,13 +789,11 @@ func (p *Physics) boneMealSmallDripleaf(x, y, z int32, state uint16, changes *[]
 	p.placeBigDripleaf(x, y, z, registry.StateValue(state, registry.PropFacing), changes)
 }
 
-// dripleafCanReplace is the vanilla BigDripleafBlock.canReplace.
 func dripleafCanReplace(state uint16) bool {
 	b := registry.BlockOf(state)
 	return IsKnownAirState(state) || b == registry.BlockWater || b == registry.BlockSmallDripleaf
 }
 
-// dripleafCanGrowInto is BigDripleafBlock.canGrowInto within the build height.
 func (p *Physics) dripleafCanGrowInto(x, y, z int32) bool {
 	if !contains(y) {
 		return false
@@ -929,8 +801,6 @@ func (p *Physics) dripleafCanGrowInto(x, y, z int32) bool {
 	return dripleafCanReplace(p.w.BlockAt(x, y, z))
 }
 
-// setDripleafCell writes a stem or leaf cell, waterlogged on a full water
-// source (vanilla: BigDripleafBlock.place, BigDripleafStemBlock.place).
 func (p *Physics) setDripleafCell(x, y, z int32, block registry.Block, facing string, changes *[]BlockChange) {
 	fs := fluidHolding(p.w.BlockAt(x, y, z))
 	state, _ := registry.WithProp(block.DefaultState(), registry.PropFacing, facing)
@@ -938,8 +808,6 @@ func (p *Physics) setDripleafCell(x, y, z int32, block registry.Block, facing st
 	p.setShaped(x, y, z, state, changes)
 }
 
-// placeBigDripleaf is a 2-5 tall stem with the leaf on top.
-// vanilla: BigDripleafBlock.placeWithRandomHeight
 func (p *Physics) placeBigDripleaf(x, y, z int32, facing string, changes *[]BlockChange) {
 	desired := 2 + p.rng.Intn(4)
 	cy := y
@@ -954,8 +822,6 @@ func (p *Physics) placeBigDripleaf(x, y, z int32, facing string, changes *[]Bloc
 	p.setDripleafCell(x, leafY, z, registry.BlockBigDripleaf, facing, changes)
 }
 
-// boneMealBigDripleaf grows the leaf one cell up.
-// vanilla: BigDripleafBlock.performBonemeal
 func (p *Physics) boneMealBigDripleaf(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if !p.dripleafCanGrowInto(x, y+1, z) {
 		return
@@ -965,8 +831,6 @@ func (p *Physics) boneMealBigDripleaf(x, y, z int32, state uint16, changes *[]Bl
 	p.setDripleafCell(x, y+1, z, registry.BlockBigDripleaf, facing, changes)
 }
 
-// boneMealBigDripleafStem grows a leaf above the stem's chain.
-// vanilla: BigDripleafStemBlock
 func (p *Physics) boneMealBigDripleafStem(x, y, z int32, state uint16, changes *[]BlockChange) bool {
 	cx, cy, cz := x, y, z
 	for {
@@ -988,8 +852,6 @@ func (p *Physics) boneMealBigDripleafStem(x, y, z int32, state uint16, changes *
 	}
 }
 
-// nyliumAround reports crimson or warped nylium in the surrounding 3x3x3
-// (vanilla: NetherrackBlock).
 func (p *Physics) nyliumAround(x, y, z int32) (red, blue bool) {
 	for dx := int32(-1); dx <= 1 && (!red || !blue); dx++ {
 		for dy := int32(-1); dy <= 1 && (!red || !blue); dy++ {
@@ -1007,9 +869,6 @@ func (p *Physics) nyliumAround(x, y, z int32) (red, blue bool) {
 	return red, blue
 }
 
-// boneMealBamboo grows 1 or 2 cells on top while the 16 ceiling and stage
-// allow.
-// vanilla: BambooStalkBlock
 func (p *Physics) boneMealBamboo(x, y, z int32, changes *[]BlockChange) bool {
 	heightAbove := p.bambooHeight(1, x, y, z)
 	heightBelow := p.bambooHeight(-1, x, y, z)
@@ -1036,8 +895,6 @@ func (p *Physics) boneMealBamboo(x, y, z int32, changes *[]BlockChange) bool {
 	return true
 }
 
-// bambooHeight counts the stalk above or below, up to 16 (vanilla:
-// BambooStalkBlock.getHeightAboveUpToMax).
 func (p *Physics) bambooHeight(dir, x, y, z int32) int32 {
 	count := int32(0)
 	for cy := y + dir; count < 16 && p.blockIs(x, cy, z, registry.BlockBamboo); cy += dir {
@@ -1046,9 +903,6 @@ func (p *Physics) bambooHeight(dir, x, y, z int32) int32 {
 	return count
 }
 
-// growBambooCell adds a cell, the two below setting its leaves, stage 1 from
-// the 12th cell up.
-// vanilla: BambooStalkBlock.growBamboo
 func (p *Physics) growBambooCell(x, topY, z int32, top uint16, height int32, changes *[]BlockChange) {
 	below, two := p.w.BlockAt(x, topY-1, z), p.w.BlockAt(x, topY-2, z)
 	belowBamboo := p.blockIs(x, topY-1, z, registry.BlockBamboo)
@@ -1078,9 +932,6 @@ func (p *Physics) growBambooCell(x, topY, z int32, top uint16, height int32, cha
 	if (height >= 11 && p.rng.Float32() < 0.25) || height == 15 {
 		stage = 1
 	}
-	// Past the build ceiling setBlock fails without a neighbour pass: the
-	// leaves below keep their rewrite and the stage dice stay spent, but no
-	// cell is added and the stalk keeps its age.
 	if !contains(topY + 1) {
 		return
 	}
@@ -1088,8 +939,6 @@ func (p *Physics) growBambooCell(x, topY, z int32, top uint16, height int32, cha
 	next, _ = registry.WithProp(next, registry.PropLeaves, leaves)
 	next, _ = registry.WithInt(next, registry.PropStage, stage)
 	p.setShaped(x, topY+1, z, next, changes)
-	// The stalk grown over cycles its age when the new cell is older (vanilla:
-	// BambooStalkBlock.updateShape).
 	if topAged && age > topAge {
 		if cycled, found := registry.WithInt(top, registry.PropAge, (topAge+1)%2); found {
 			p.setShaped(x, topY, z, cycled, changes)
@@ -1097,9 +946,6 @@ func (p *Physics) growBambooCell(x, topY, z int32, top uint16, height int32, cha
 	}
 }
 
-// growBambooSapling puts a small-leaved stalk over the sapling, which the shape
-// pass turns into bamboo (vanilla: BambooSaplingBlock.updateShape).
-// vanilla: BambooSaplingBlock.growBamboo
 func (p *Physics) growBambooSapling(x, y, z int32, changes *[]BlockChange) {
 	if next, ok := registry.WithProp(registry.BlockBamboo.DefaultState(), registry.PropLeaves, "small"); ok {
 		p.setShaped(x, y+1, z, next, changes)
@@ -1107,9 +953,6 @@ func (p *Physics) growBambooSapling(x, y, z int32, changes *[]BlockChange) {
 	p.setShaped(x, y, z, registry.BlockBamboo.DefaultState(), changes)
 }
 
-// bambooSaplingTick grows the stalk on a one-in-three roll under raw light 9 or
-// more above.
-// vanilla: BambooSaplingBlock.randomTick
 func (p *Physics) bambooSaplingTick(x, y, z int32, changes *[]BlockChange) {
 	if p.rng.Intn(3) != 0 || !p.airAt(x, y+1, z) || !contains(y+1) {
 		return
@@ -1120,9 +963,6 @@ func (p *Physics) bambooSaplingTick(x, y, z int32, changes *[]BlockChange) {
 	p.growBambooSapling(x, y, z, changes)
 }
 
-// bambooStalkTick grows one cell on a one-in-three roll under raw light 9 or
-// more above, below the 16 ceiling. Only stage-0 stalks tick.
-// vanilla: BambooStalkBlock.randomTick
 func (p *Physics) bambooStalkTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if stage, ok := registry.StateInt(state, registry.PropStage); !ok || stage != 0 {
 		return
@@ -1140,7 +980,6 @@ func (p *Physics) bambooStalkTick(x, y, z int32, state uint16, changes *[]BlockC
 	p.growBambooCell(x, y, z, state, height, changes)
 }
 
-// mossCarpetHasFaces is MossyCarpetBlock.hasFaces.
 func mossCarpetHasFaces(state uint16) bool {
 	for _, face := range bonemealHorizontal {
 		if registry.StateBool(state, registry.PropBottom) || registry.StateValue(state, facePropIDs[face]) != "none" {
@@ -1150,10 +989,6 @@ func mossCarpetHasFaces(state uint16) bool {
 	return false
 }
 
-// boneMealHangingMoss grows the chain one cell down, the new tip written with
-// flag 3 and the old one untipped (updateShape's rule, without a neighbour
-// update).
-// vanilla: HangingMossBlock
 func (p *Physics) boneMealHangingMoss(x, y, z int32, state uint16, changes *[]BlockChange) bool {
 	tx, ty, tz := x, y, z
 	for registry.BlockOf(p.w.BlockAt(tx, ty-1, tz)) == registry.BlockPaleHangingMoss {
@@ -1171,7 +1006,6 @@ func (p *Physics) boneMealHangingMoss(x, y, z int32, state uint16, changes *[]Bl
 	return true
 }
 
-// lichenCanSpreadSomewhere is GlowLichenBlock.isValidBonemealTarget.
 func (p *Physics) lichenCanSpreadSomewhere(x, y, z int32, state uint16) bool {
 	sp := p.lichenSpreader()
 	for from := range 6 {
@@ -1184,9 +1018,6 @@ func (p *Physics) lichenCanSpreadSomewhere(x, y, z int32, state uint16) bool {
 	return false
 }
 
-// spreadLichen shuffles the carried faces, and the first that spreads takes a
-// shuffled direction.
-// vanilla: MultifaceSpreader.spreadFromRandomFaceTowardRandomDirection
 func (p *Physics) spreadLichen(x, y, z int32, state uint16, changes *[]BlockChange) {
 	sp := p.lichenSpreader()
 	for _, from := range p.shuffledDirections() {
@@ -1202,12 +1033,10 @@ func (p *Physics) spreadLichen(x, y, z int32, state uint16, changes *[]BlockChan
 	}
 }
 
-// lichenSpreader reads the world through the physics.
 func (p *Physics) lichenSpreader() multifaceSpreader {
 	return multifaceSpreader{registry.BlockGlowLichen, p.w.BlockAt}
 }
 
-// shuffledDirections is the six directions in the vanilla allShuffled order.
 func (p *Physics) shuffledDirections() [6]int32 {
 	order := [6]int32{0, 1, 2, 3, 4, 5}
 	for i := 5; i > 0; i-- {
@@ -1217,10 +1046,6 @@ func (p *Physics) shuffledDirections() [6]int32 {
 	return order
 }
 
-// growWaterPlant makes 128 tries planting the water column: seagrass, unless
-// the biome grows corals from bone meal, where face 0's wall coral leads. face
-// < 0 is the dispenser's.
-// vanilla: BoneMealItem.growWaterPlant
 func (p *Physics) growWaterPlant(wx, wy, wz int32, face int32, changes *[]BlockChange) bool {
 	if !p.fullWaterAt(wx, wy, wz) {
 		return false
@@ -1276,16 +1101,11 @@ func (p *Physics) growWaterPlant(wx, wy, wz int32, face int32, changes *[]BlockC
 		if p.rng.Intn(10) != 0 {
 			continue
 		}
-		// vanilla: SeagrassBlock.performBonemeal
 		p.placeDoublePlant(tx, ty, tz, registry.BlockTallSeagrass, changes)
 	}
 	return true
 }
 
-// waterPlantSurvives is the spread's canSurvive: seagrass
-// (vanilla: SeagrassBlock.mayPlaceOn), wall corals on the block behind
-// (vanilla: BaseCoralWallFanBlock.canSurvive), the other corals on sturdy
-// ground below (vanilla: BaseCoralPlantTypeBlock.canSurvive).
 func (p *Physics) waterPlantSurvives(state uint16, x, y, z int32) bool {
 	switch {
 	case registry.BlockOf(state) == registry.BlockSeagrass:
@@ -1304,14 +1124,12 @@ func (p *Physics) waterPlantSurvives(state uint16, x, y, z int32) bool {
 	return true
 }
 
-// vanilla: SweetBerryBushBlock, CocoaBlock, ShelfMushroomBlock advance exactly one age.
 var singleAgeCrops = [registry.BlockCount]uint8{
 	registry.BlockSweetBerryBush: 3,
 	registry.BlockCocoa:          2,
 	registry.BlockShelfMushroom:  1,
 }
 
-// vanilla: TorchflowerCropBlock replaces the final age with the flower.
 func (p *Physics) boneMealTorchflower(x, y, z int32, state uint16, changes *[]BlockChange) bool {
 	age, ok := registry.StateInt(state, registry.PropAge)
 	if !ok {
@@ -1325,15 +1143,11 @@ func (p *Physics) boneMealTorchflower(x, y, z int32, state uint16, changes *[]Bl
 	return true
 }
 
-// journalCell is a cell a journal saw written: the state it had before the
-// first write and the one it holds after the last.
 type journalCell struct {
 	x, y, z  int32
 	old, new uint16
 }
 
-// netCells folds a journal into one entry per cell, in first-write order, and
-// drops the cells that ended where they began.
 func netCells(cells [][3]int32, olds, news []uint16) []journalCell {
 	var out []journalCell
 	index := make(map[[3]int32]int, len(cells))
@@ -1348,16 +1162,12 @@ func netCells(cells [][3]int32, olds, news []uint16) []journalCell {
 	return slices.DeleteFunc(out, func(c journalCell) bool { return c.old == c.new })
 }
 
-// revertCell puts a journalled cell back unless another writer has changed it.
 func (p *Physics) revertCell(c journalCell) {
 	if p.w.BlockAt(c.x, c.y, c.z) == c.new {
 		p.w.SetBlock(c.x, c.y, c.z, c.old)
 	}
 }
 
-// applyEditedCells applies the listeners' list over what the growth wrote: a
-// cell with another state gets it, one the listeners removed is restored, and
-// both are reflected in the changes the clients are sent.
 func (p *Physics) applyEditedCells(net []journalCell, edited []BlockChange, changes []BlockChange) []BlockChange {
 	for _, c := range net {
 		at := slices.IndexFunc(edited, func(e BlockChange) bool { return e.X == c.x && e.Y == c.y && e.Z == c.z })

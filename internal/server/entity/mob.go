@@ -4136,10 +4136,12 @@ func (m *Mob) tickInto(out []MobEvent, tick *tickView, w World, players []Player
 	}
 
 	m.idleStep(w)
-	if m.Type == TypeHappyGhast {
+	switch m.Type {
+	case TypeAllay:
+		m.allayStep(w)
+	case TypeHappyGhast:
 		m.happyGhastStep(w, players)
-	}
-	if m.Type == TypeStrider {
+	case TypeStrider:
 		m.floatStrider(w)
 	}
 	if (m.Type == TypeStrider || m.Type == TypePig) && m.Horse.Controlled() {
@@ -4321,8 +4323,8 @@ func (m *Mob) noAIStep(t *tickView) {
 		m.vexLifeStep(t)
 	case TypeBee:
 		m.beeAIStep(t)
-	case TypeAllay:
-		m.allayCooldownStep()
+	case TypeParrot:
+		m.parrotStep(t)
 	}
 }
 
@@ -4346,10 +4348,8 @@ func (m *Mob) animalAIStep(t *tickView) {
 		m.armadilloStep(t)
 	case TypeSniffer:
 		m.snifferStep(t)
-	case TypeParrot:
-		m.parrotStep(t)
 	case TypeAllay:
-		m.allayStep(t)
+		m.allayMemoryStep()
 	}
 }
 

@@ -247,25 +247,58 @@ func TestSpreadContextChunkQuadrant(t *testing.T) {
 	}
 }
 
+type publishOnFloorRead struct {
+	*World
+	floor   blockKey
+	publish func()
+}
+
+func (r *publishOnFloorRead) BlockAt(x, y, z int32) uint16 {
+	state := r.World.BlockAt(x, y, z)
+	if r.publish != nil && (blockKey{x, y, z}) == r.floor {
+		r.publish()
+		r.publish = nil
+	}
+	return state
+}
+
 func TestSpreadContextSeesPublishedChunk(t *testing.T) {
 	t.Parallel()
 	w := newTestWorld(t, NewFlatGenerator())
 	t.Cleanup(func() { w.Close() })
 	w.Acquire(ChunkPos{})
 	const x, y, z = 16, GroundLevel, 4
+	source := waterByLevel[0]
+	w.SetBlock(x-1, y, z, source)
+	w.SetBlock(x-1, y-1, z-1, airState)
 	ctx := newSpreadContext(w, x-1, y, z, fluidWater)
 	if got := ctx.state(x, z); got != airState {
 		t.Fatalf("state before publication = %d, want air", got)
 	}
+	for _, tx := range []int32{x - 1, x} {
+		if !ctx.isHole(tx, z-1) {
+			t.Fatalf("floor at x=%d before publication should rank as a hole", tx)
+		}
+		i, _ := ctx.index(tx, z-1)
+		if got, want := ctx.flags[i]&cellAirBelow != 0, tx == x-1; got != want {
+			t.Errorf("known air floor at x=%d before publication = %v, want %v", tx, got, want)
+		}
+	}
 
 	neighbor := ChunkPos{X: 1}
-	<-w.AcquireAsync(neighbor)
-	t.Cleanup(func() { w.Release(neighbor) })
+	reader := &publishOnFloorRead{World: w, floor: blockKey{x, y - 1, z}, publish: func() {
+		<-w.AcquireAsync(neighbor)
+		t.Cleanup(func() { w.Release(neighbor) })
+		w.SetBlock(x+1, y, z, source)
+	}}
+	flows, winners := fluidSideFlows(reader, x-1, y, z, source, fluidHolding(source), fluidBehaviours[fluidWater])
+	if !winners[1] || !flows[1].isSource() {
+		t.Errorf("east outlet after publication = %+v winner %v, want a water source", flows[1], winners[1])
+	}
 	if !w.SetBlock(x, y, z+1, stoneState) {
 		t.Fatal("could not place stone in the published chunk")
 	}
 
-	// The top was read before publication, but the first hole check is after it.
 	if ctx.isHole(x, z) {
 		t.Error("first hole check after publication saw air below instead of stone")
 	}

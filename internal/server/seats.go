@@ -304,6 +304,27 @@ func boatSeatPointsAt(ref *boatEntity, index, count int, riders []*bodyMount) se
 	})
 }
 
+func trackedSeatPoint[B, S any](s *Server, k *trackedKind[B, S], w *world.World, identity uuid.UUID) (seatVehicle, bool) {
+	mu := k.lock(s)
+	mu.Lock()
+	defer mu.Unlock()
+	b, ok := k.chunks(s).ByUUID(identity)
+	if !ok || k.world(b) != w || k.dead(b) {
+		return seatVehicle{}, false
+	}
+	if m, ok := any(b).(*mannequinEntity); ok && m.mannequin.Dying() {
+		return seatVehicle{}, false
+	}
+	p := k.pose(b)
+	var y float64
+	if f, ok := any(b).(*fixtureEntity); ok {
+		y = entity.FixturePassengerY(f.kind, f.tag, p.y)
+	} else {
+		y = k.box(b)[4]
+	}
+	return seatVehicle{k.id(b), b, p.x, y, p.z}, true
+}
+
 func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int, riders []*bodyMount) (seatVehicle, bool) {
 	dim := s.dimensionOfWorld(w)
 	s.mobsMu.Lock()
@@ -330,6 +351,16 @@ func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int
 		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
 	}
 	s.minecartsMu.Unlock()
+	v, ok := trackedSeatPoint(s, &standTracker, w, identity)
+	if !ok {
+		v, ok = trackedSeatPoint(s, &mannequinTracker, w, identity)
+	}
+	if !ok {
+		v, ok = trackedSeatPoint(s, &fixtureTracker, w, identity)
+	}
+	if ok {
+		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
+	}
 	queryID := identity
 	q := newEntityQuery(&command.EntityQuery{UUID: &queryID, Dimension: dim.name})
 	q.includeUnloaded = true
@@ -347,19 +378,10 @@ func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int
 			s.mobsMu.Unlock()
 			return v, true
 		}
-		v := seatVehicle{snap.id, snap.ref, snap.pos.X, s.bodySeatY(snap), snap.pos.Z}
+		v := seatVehicle{snap.id, snap.ref, snap.pos.X, snap.box[4], snap.pos.Z}
 		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
 	}
 	return seatVehicle{}, false
-}
-
-func (s *Server) bodySeatY(snap *entitySnapshot) float64 {
-	if ref, ok := snap.ref.(*fixtureEntity); ok {
-		s.fixturesMu.Lock()
-		defer s.fixturesMu.Unlock()
-		return entity.FixturePassengerY(ref.kind, ref.tag, snap.box[1])
-	}
-	return snap.box[4]
 }
 
 func (s *Server) appendSeatedBaseIDs(ids []int32, identity uuid.UUID, ref any) []int32 {
@@ -413,55 +435,88 @@ type seatGroup struct {
 	placed  int
 }
 
+func (g *seatGroup) point(s *Server, w *world.World) (seatVehicle, bool) {
+	var v seatVehicle
+	var ok bool
+	switch g.ref.(type) {
+	case *armorStandEntity:
+		v, ok = trackedSeatPoint(s, &standTracker, w, g.vehicle)
+	case *mannequinEntity:
+		v, ok = trackedSeatPoint(s, &mannequinTracker, w, g.vehicle)
+	case *fixtureEntity:
+		v, ok = trackedSeatPoint(s, &fixtureTracker, w, g.vehicle)
+	}
+	if ok {
+		return v, true
+	}
+	return s.seatPoint(w, g.vehicle, g.placed, len(g.riders))
+}
+
 type seatRider struct {
 	*bodyMount
+	group int
 	depth int
 }
 
+type seatOrder struct {
+	riders []seatRider
+	groups []seatGroup
+}
+
+// Publish an immutable order under fixturesMu until the next link or unlink.
+func (s *Server) orderedSeats() seatOrder {
+	if s.seatOrder.riders != nil || len(s.bodyMounts) == 0 {
+		return s.seatOrder
+	}
+	order := seatOrder{
+		riders: make([]seatRider, 0, len(s.bodyMounts)),
+		groups: make([]seatGroup, 0, len(s.bodyMountsByVehicle)),
+	}
+	byVehicle := make(map[uuid.UUID]int, len(s.bodyMountsByVehicle))
+	for _, m := range s.bodyMounts {
+		i, ok := byVehicle[m.vehicle]
+		if !ok {
+			i = len(order.groups)
+			byVehicle[m.vehicle] = i
+			order.groups = append(order.groups, seatGroup{vehicle: m.vehicle, w: m.w, riders: s.bodyMountsByVehicle[m.vehicle].riders})
+		}
+		r := seatRider{bodyMount: m, group: i}
+		for parent := s.bodyMountsByRider[m.vehicle]; parent != nil && r.depth < seatDepthLimit; parent = s.bodyMountsByRider[parent.vehicle] {
+			r.depth++
+		}
+		order.riders = append(order.riders, r)
+	}
+	slices.SortStableFunc(order.riders, func(a, b seatRider) int { return a.depth - b.depth })
+	s.seatOrder = order
+	return order
+}
+
 type seatScratch struct {
-	riders     []seatRider
 	carriers   []*fixtureEntity
+	mobOnly    map[uuid.UUID]bool
 	groups     []seatGroup
-	parent     map[uuid.UUID]uuid.UUID
-	byVehicle  map[uuid.UUID]int
 	itemGroups [][]*bodyMount
 	ids        []int32
 }
 
 var seatScratchPool = sync.Pool{New: func() any {
-	return &seatScratch{
-		parent:    make(map[uuid.UUID]uuid.UUID),
-		byVehicle: make(map[uuid.UUID]int),
-	}
+	return &seatScratch{mobOnly: make(map[uuid.UUID]bool)}
 }}
 
-func (b *seatScratch) addGroup(g seatGroup) int {
-	i := len(b.groups)
-	if i == cap(b.groups) {
-		b.groups = append(b.groups, g)
-	} else {
-		b.groups = b.groups[:i+1]
-		g.riders = b.groups[i].riders
-		b.groups[i] = g
+func (b *seatScratch) addCarrier(s *Server, f *fixtureEntity) {
+	b.carriers = append(b.carriers, f)
+	if len(s.bodyMountsByVehicle[f.uuid].riders) == 0 {
+		b.mobOnly[f.uuid] = true
 	}
-	b.byVehicle[g.vehicle] = i
-	return i
 }
 
 func (b *seatScratch) release() {
-	clear(b.riders)
 	clear(b.carriers)
-	for i := range b.groups {
-		riders := b.groups[i].riders
-		clear(riders)
-		b.groups[i] = seatGroup{riders: riders[:0]}
-	}
-	b.riders = b.riders[:0]
+	clear(b.mobOnly)
+	clear(b.groups)
 	b.carriers = b.carriers[:0]
 	b.groups = b.groups[:0]
 	b.ids = b.ids[:0]
-	clear(b.parent)
-	clear(b.byVehicle)
 	clear(b.itemGroups)
 	b.itemGroups = b.itemGroups[:0]
 	seatScratchPool.Put(b)
@@ -484,11 +539,13 @@ func (s *Server) snapshotItemSeats(groups [][]*bodyMount) {
 func (s *Server) tickSeats() {
 	var scratch *seatScratch
 	s.fixturesMu.Lock()
-	if len(s.bodyMounts) > 0 || len(s.seatHosts) > 0 {
+	order := s.orderedSeats()
+	if len(order.riders) > 0 || len(s.seatHosts) > 0 {
 		scratch = seatScratchPool.Get().(*seatScratch)
-	}
-	for _, m := range s.bodyMounts {
-		scratch.riders = append(scratch.riders, seatRider{bodyMount: m})
+		for _, g := range order.groups {
+			g.ref = g.riders[0].vehicleRef
+			scratch.groups = append(scratch.groups, g)
+		}
 	}
 	for _, ent := range s.fixtures {
 		if ent.dead || len(ent.mobRiders) == 0 {
@@ -497,40 +554,19 @@ func (s *Server) tickSeats() {
 		if scratch == nil {
 			scratch = seatScratchPool.Get().(*seatScratch)
 		}
-		scratch.carriers = append(scratch.carriers, ent)
+		scratch.addCarrier(s, ent)
 	}
 	for _, host := range s.seatHosts {
-		scratch.carriers = append(scratch.carriers, host)
+		scratch.addCarrier(s, host)
 	}
 	s.fixturesMu.Unlock()
 	if scratch == nil {
 		return
 	}
 	defer scratch.release()
-	riders := scratch.riders
-
-	for _, r := range riders {
-		scratch.parent[r.rider] = r.vehicle
-		i, grouped := scratch.byVehicle[r.vehicle]
-		if !grouped {
-			i = scratch.addGroup(seatGroup{vehicle: r.vehicle, w: r.w})
-		}
-		scratch.groups[i].riders = append(scratch.groups[i].riders, r.bodyMount)
-	}
-	for i := range riders {
-		for at := riders[i].vehicle; riders[i].depth < seatDepthLimit; riders[i].depth++ {
-			next, ok := scratch.parent[at]
-			if !ok {
-				break
-			}
-			at = next
-		}
-	}
-	slices.SortStableFunc(riders, func(a, b seatRider) int { return a.depth - b.depth })
-
-	for _, r := range riders {
-		g := &scratch.groups[scratch.byVehicle[r.vehicle]]
-		v, ok := s.seatPoint(r.w, r.vehicle, g.placed, len(g.riders))
+	for _, r := range order.riders {
+		g := &scratch.groups[r.group]
+		v, ok := g.point(s, r.w)
 		if !ok {
 			s.unlinkBodyRider(r.bodyMount)
 			continue
@@ -544,8 +580,9 @@ func (s *Server) tickSeats() {
 	}
 	for _, f := range scratch.carriers {
 		s.placeMobRiders(f)
-		if _, ok := scratch.byVehicle[f.uuid]; !ok {
-			scratch.addGroup(seatGroup{vehicle: f.uuid, id: f.id, w: f.w, ref: f})
+		if scratch.mobOnly[f.uuid] {
+			delete(scratch.mobOnly, f.uuid)
+			scratch.groups = append(scratch.groups, seatGroup{vehicle: f.uuid, id: f.id, w: f.w, ref: f})
 		}
 	}
 	for i := range scratch.groups {
@@ -619,15 +656,19 @@ func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
 	ids := s.appendSeatedBaseIDs(scratch, g.vehicle, g.ref)
 	base := len(ids)
 	s.fixturesMu.Lock()
-	g.riders = slices.DeleteFunc(g.riders, func(r *bodyMount) bool {
-		return r.body.riderSeat().mount.Load() != r
-	})
+	var first *bodyMount
 	for _, r := range g.riders {
+		if r.body.riderSeat().mount.Load() != r {
+			continue
+		}
+		if first == nil {
+			first = r
+		}
 		ids = append(ids, r.id)
 	}
 	var told []int32
-	if len(g.riders) > 0 && g.riders[0].vehicleID == g.id {
-		told = g.riders[0].seatList
+	if first != nil && first.vehicleID == g.id {
+		told = first.seatList
 	} else if f, ok := g.ref.(*fixtureEntity); ok {
 		told = f.seatedIDs
 	}
@@ -639,6 +680,9 @@ func (s *Server) tellSeats(g *seatGroup, scratch []int32) []int32 {
 	published := slices.Clone(ids)
 	packet := outbound{id: protocol.IDPlaySetPassengers, data: setPassengersPayload(g.id, published)}
 	for _, r := range g.riders {
+		if r.body.riderSeat().mount.Load() != r {
+			continue
+		}
 		r.vehicleID, r.vehicleRef, r.seatList = g.id, g.ref, published
 		r.packet.Store(&packet)
 	}

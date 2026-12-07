@@ -252,7 +252,7 @@ func (ctx *lightCtx) checkCell(cl lightCell, dq, iq *lightQueue) {
 	if emission < old {
 		ctx.putLight(blockLayer, cl.x, cl.y, cl.z, 0)
 		dq.push(cl.x, cl.y, cl.z, old, blockLayer|allDirs)
-	} else {
+	} else if emission < 14 {
 		ctx.pullIn(cl, blockLayer, iq)
 	}
 	if emission > 0 {

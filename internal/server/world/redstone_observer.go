@@ -2,19 +2,8 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// The observer: a state change at the face FACING points to books a visit that
-// powers it and books another that unpowers it, a strong one-redstone-tick
-// pulse out the back.
-// vanilla: ObserverBlock
-
-// observerDelay is ObserverBlock's scheduleTick span in game ticks, to each
-// edge of the pulse.
 const observerDelay = 2
 
-// observerTick flips powered, books the off edge if it just turned on, and
-// wakes the front either way. The off edge is booked before waking the front
-// so it runs before same-delay ticks (such as comparators) the wake schedules.
-// vanilla: ObserverBlock.tick
 func (p *Physics) observerTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	powered := !registry.StatePowered(state)
 	next, _ := registry.WithBool(state, registry.PropPowered, powered)
@@ -25,10 +14,6 @@ func (p *Physics) observerTick(x, y, z int32, state uint16, changes *[]BlockChan
 	p.repeaterWakeFront(x, y, z, facingOfState(state), changes)
 }
 
-// observerOnPlace stops a pulse an observer was written in with, when it has no
-// visit booked, and wakes the front. Vanilla writes the stop with flag 18:
-// clients hear it and no shape pass runs.
-// vanilla: onPlace
 func (p *Physics) observerOnPlace(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if !registry.StatePowered(state) || p.hasBlockTick(blockKey{x, y, z}, registry.BlockObserver) {
 		return
@@ -38,9 +23,6 @@ func (p *Physics) observerOnPlace(x, y, z int32, state uint16, changes *[]BlockC
 	p.repeaterWakeFront(x, y, z, facingOfState(state), changes)
 }
 
-// observerAfterRemoval wakes the front with the end of a pulse the break cut
-// short.
-// vanilla: affectNeighborsAfterRemoval
 func (p *Physics) observerAfterRemoval(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if !registry.StatePowered(state) || !p.hasBlockTick(blockKey{x, y, z}, registry.BlockObserver) {
 		return

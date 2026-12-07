@@ -282,7 +282,7 @@ func clipAllowed(w World, c collideCtx, b AABB, axis int, d float64) (AABB, floa
 			stop(oLo, oHi)
 		}
 	}
-	if !c.noBorder {
+	if !c.noBorder && (axis != axisY || b.maxY <= -borderExtent || b.minY >= borderExtent) {
 		walls := c.walls
 		if !c.borders {
 			walls = borderWalls(w, b, 0, 0)
@@ -302,6 +302,8 @@ func clipAllowed(w World, c collideCtx, b AABB, axis int, d float64) (AABB, floa
 	return AABB{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}, obstacleTop, allowed
 }
 
+const borderExtent = 1e9
+
 func borderWalls(w World, b AABB, dx, dz float64) []AABB {
 	minX, minZ, maxX, maxZ, ok := w.BorderEdges()
 	if !ok {
@@ -314,12 +316,11 @@ func borderWalls(w World, b AABB, dx, dz float64) []AABB {
 		return nil
 	}
 	minX, minZ, maxX, maxZ = math.Floor(minX), math.Floor(minZ), math.Ceil(maxX), math.Ceil(maxZ)
-	const inf = 1e9
 	return []AABB{
-		{-inf, -inf, -inf, minX, inf, inf},
-		{maxX, -inf, -inf, inf, inf, inf},
-		{minX, -inf, -inf, maxX, inf, minZ},
-		{minX, -inf, maxZ, maxX, inf, inf},
+		{-borderExtent, -borderExtent, -borderExtent, minX, borderExtent, borderExtent},
+		{maxX, -borderExtent, -borderExtent, borderExtent, borderExtent, borderExtent},
+		{minX, -borderExtent, -borderExtent, maxX, borderExtent, minZ},
+		{minX, -borderExtent, maxZ, maxX, borderExtent, borderExtent},
 	}
 }
 

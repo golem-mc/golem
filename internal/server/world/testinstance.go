@@ -8,13 +8,11 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// vanilla: Rotation.CODEC, TestInstanceBlockEntity.Status
 var (
 	testInstanceRotations = [...]string{"none", "clockwise_90", "180", "counterclockwise_90"}
 	testInstanceStatuses  = [...]string{"cleared", "running", "finished"}
 )
 
-// TestInstanceData is the saved configuration and result of a test instance block.
 type TestInstanceData struct {
 	Test           string
 	Size           [3]int32
@@ -24,9 +22,6 @@ type TestInstanceData struct {
 	ErrorMessage   *protocol.Text
 }
 
-// ReadTestInstanceData decodes the data record. A missing required field leaves
-// the caller's current data intact, or the zero value for a fresh block.
-// vanilla: TestInstanceBlockEntity.Data.CODEC
 func ReadTestInstanceData(tag nbt.Tag) (TestInstanceData, bool) {
 	c, ok := nbt.CompoundView(tag)
 	if !ok {
@@ -59,8 +54,6 @@ func ReadTestInstanceData(tag nbt.Tag) (TestInstanceData, bool) {
 	return data, true
 }
 
-// Tag writes the data record in codec order.
-// vanilla: TestInstanceBlockEntity.Data.CODEC
 func (d TestInstanceData) Tag() nbt.CompoundTag {
 	tag := nbt.NewOrderedCompound(6)
 	if d.Test != "" {
@@ -84,8 +77,6 @@ func (d TestInstanceData) Tag() nbt.CompoundTag {
 	return tag
 }
 
-// testInstanceSize reads Vec3i's int stream; an overlong stream has a partial
-// result containing its first three values.
 func testInstanceSize(tag nbt.Tag) ([3]int32, bool) {
 	var size [3]int32
 	switch v := tag.(type) {

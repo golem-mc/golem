@@ -44,16 +44,45 @@ func BenchmarkUntrackedSectionChanges(b *testing.B) {
 		}
 	}
 	w.FlushLighting()
-	addBlockBenchPlayers(b, s, w, 1, 0, 0)
-	for _, c := range s.clients {
-		c.sentView = newChunkSet(world.ChunkPos{X: 50}, 1)
-		c.sentView.add(world.ChunkPos{X: 50})
-	}
+	addDistantBlockBenchPlayer(b, s, w)
 	changes := sectionBlockBenchChanges()
 
 	b.ReportAllocs()
 	for b.Loop() {
 		s.tellSectionBlocks(w, changes)
+	}
+}
+
+func BenchmarkFlushMarkedSections(b *testing.B) {
+	for _, name := range []string{"unwatched", "watched"} {
+		b.Run(name, func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 1)
+			if name == "watched" {
+				addBlockBenchPlayers(b, s, w, 1, 0, 1)
+			} else {
+				addDistantBlockBenchPlayer(b, s, w)
+			}
+			changes := sectionBlockBenchChanges()
+			for _, ch := range changes {
+				w.SetBlock(ch.X, ch.Y, ch.Z, ch.State)
+			}
+			w.FlushLighting()
+
+			b.ReportAllocs()
+			for b.Loop() {
+				w.MarkBlocksChanged(changes)
+				s.flushBlockChanges(w)
+			}
+		})
+	}
+}
+
+func addDistantBlockBenchPlayer(b *testing.B, s *Server, w *world.World) {
+	addBlockBenchPlayers(b, s, w, 1, 0, 0)
+	pos := world.ChunkPos{X: 50}
+	for _, c := range s.clients {
+		c.sentView = newChunkSet(pos, 1)
+		c.sentView.add(pos)
 	}
 }
 

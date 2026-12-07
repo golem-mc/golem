@@ -1,54 +1,54 @@
 package blocks
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
-func TestAPackedSoilTagHoldsAFlower(t *testing.T) {
+func TestAPackedSoilTagAllowsPlanting(t *testing.T) {
 	t.Cleanup(func() { registry.ApplyPackTags(nil) })
 	cfg := servertest.BlockTestConfig()
 	cfg.LevelName = t.TempDir()
-	pack := filepath.Join(cfg.LevelName, "datapacks", "soil")
-	soil := filepath.Join(pack, "data", "minecraft", "tags", "block", "supports_vegetation.json")
-	write := func(path, body string) {
+	plants := []struct {
+		tag        string
+		soil, crop registry.Block
+		item       registry.Item
+	}{
+		{"supports_vegetation", registry.BlockNetheriteBlock, registry.BlockPoppy, registry.ItemPoppy},
+		{"supports_crops", registry.BlockStone, registry.BlockWheat, registry.ItemWheatSeeds},
+		{"supports_melon_stem", registry.BlockStone, registry.BlockMelonStem, registry.ItemMelonSeeds},
+		{"supports_pumpkin_stem", registry.BlockStone, registry.BlockPumpkinStem, registry.ItemPumpkinSeeds},
+	}
+	writeTag := func(tag, body string) {
 		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
+		servertest.WritePackFile(t, cfg, "soil", "minecraft/tags/block/"+tag+".json", body)
+	}
+	for _, p := range plants {
+		writeTag(p.tag, `{"values":["`+p.soil.Name()+`"]}`)
+	}
+	srv, c := servertest.Join(t, cfg, "Gardener", servertest.OpsListing(t, "Gardener"))
+	servertest.HoldTicks(t, srv)
+	for i, p := range plants {
+		plant := func(x int32) uint16 {
+			t.Helper()
+			z := int32(i)
+			srv.SetBlock(x, 63, z, p.soil.DefaultState())
+			srv.RelightAt(x, z)
+			servertest.GiveFarmItem(t, c, p.item.Name())
+			c.UseBlock(x, 63, z)
+			c.Settle()
+			return srv.BlockAt(x, 64, z)
 		}
-		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
+		if got := plant(3); got != p.crop.DefaultState() {
+			t.Errorf("%s on tagged %s placed %d, want %s", p.item.Name(), p.soil.Name(), got, p.crop.Name())
 		}
-	}
-	write(filepath.Join(pack, "pack.mcmeta"), `{"pack":{"description":"soil"}}`)
-	write(soil, `{"values":["minecraft:netherite_block"]}`)
-	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Gardener"))
-	c.Login("Gardener")
-	c.Configure()
-	c.EnterWorld("Gardener")
-
-	poppy := servertest.CropsStateOf(t, "minecraft:poppy", nil)
-	plant := func(z int32) uint16 {
-		t.Helper()
-		servertest.SetFarmBlock(t, c, srv, 6, 63, z, "minecraft:netherite_block", nil)
-		servertest.GiveFarmItem(t, c, "minecraft:poppy")
-		c.UseBlock(6, 63, z)
-		c.ExpectBlockAck()
-		return srv.BlockAt(6, 64, z)
-	}
-
-	if got := plant(0); got != poppy {
-		t.Errorf("the poppy on the packed netherite = %d, want %d (the pack's soil holds it)", got, poppy)
-	}
-
-	write(soil, `{"values":[]}`)
-	c.ChatCommand("reload")
-	servertest.AwaitCommandFeedback(t, c, "commands.reload.success")
-	if got := plant(2); got != 0 {
-		t.Errorf("the poppy on netherite after /reload dropped it = %d, want 0 (refused, air)", got)
+		writeTag(p.tag, `{"values":[]}`)
+		c.ChatCommand("reload")
+		servertest.AwaitCommandFeedback(t, c, "commands.reload.success")
+		if got := plant(2); got != 0 {
+			t.Errorf("%s on %s after reloading %s placed %d, want air", p.item.Name(), p.soil.Name(), p.tag, got)
+		}
 	}
 }

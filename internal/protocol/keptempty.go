@@ -36,7 +36,7 @@ func (s *ItemStack) KeepEmpty(component int32) bool {
 	return true
 }
 
-func (s ItemStack) KeptEmpty(component int32) bool {
+func (s *ItemStack) KeptEmpty(component int32) bool {
 	bit := keptBit(component)
 	if bit == 0 || s.kept&bit == 0 {
 		return false
@@ -54,7 +54,7 @@ func (s ItemStack) KeptEmpty(component int32) bool {
 	return len(s.MapDecorations) == 0
 }
 
-func (s ItemStack) sameKeptEmpty(other *ItemStack) bool {
+func (s *ItemStack) sameKeptEmpty(other *ItemStack) bool {
 	if s.kept == 0 && other.kept == 0 {
 		return true
 	}

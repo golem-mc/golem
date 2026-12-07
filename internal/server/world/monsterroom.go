@@ -9,17 +9,14 @@ import (
 
 const monsterRoomLootTable = "minecraft:chests/simple_dungeon"
 
-// monsterRoomMobs is vanilla's MOBS array, the zombie listed twice.
 var monsterRoomMobs = [...]string{"minecraft:skeleton", "minecraft:zombie", "minecraft:zombie", "minecraft:spider"}
 
 type monsterRoomStates struct {
 	caveAir, cobblestone, mossy, spawner uint16
 	chestBlock, spawnerBlock             registry.Block
-	chest                                [4]uint16 // by monsterRoomDirs index
+	chest                                [4]uint16
 }
 
-// monsterRoomDirs are Direction.Plane.HORIZONTAL in order, so index+1 is
-// clockwise and index+2 opposite.
 var monsterRoomDirs = [4]struct {
 	dx, dz int32
 	facing string
@@ -47,9 +44,6 @@ var monsterRoomBlocks = sync.OnceValue(func() *monsterRoomStates {
 	return s
 })
 
-// placeMonsterRoom builds one room at the origin, or none where the ground
-// does not fit it.
-// vanilla: MonsterRoomFeature.place
 func (r *decorRegion) placeMonsterRoom(p [3]int32) bool {
 	st := monsterRoomBlocks()
 	rng := r.rng
@@ -76,7 +70,6 @@ func (r *decorRegion) placeMonsterRoom(p [3]int32) bool {
 		return false
 	}
 
-	// safeSetBlock: the blocks features cannot replace stay.
 	set := func(x, y, z int32, state uint16) {
 		if !stateInTag(r.get(x, y, z), registry.TagIDFeaturesCannotReplace) {
 			r.set(x, y, z, state)
@@ -88,8 +81,6 @@ func (r *decorRegion) placeMonsterRoom(p [3]int32) bool {
 				x, y, z := ox+dx, oy+dy, oz+dz
 				here := r.get(x, y, z)
 				if dx == minX || dy == -1 || dz == minZ || dx == maxX || dy == 4 || dz == maxZ {
-					// Read live and top-down: a wall block over a hole in the
-					// ground is left open.
 					if y >= r.minY && !registry.IsSolid(r.get(x, y-1, z)) {
 						r.set(x, y, z, st.caveAir)
 						continue
@@ -146,11 +137,7 @@ func (r *decorRegion) placeMonsterRoom(p [3]int32) bool {
 	return true
 }
 
-// freshSpawnerTag is a spawner block entity right after setEntityId: the mob in
-// SpawnData and an explicit empty SpawnPotentials: an omitted list loads as one
-// weighted entry, so the empty list must be written out.
-// vanilla: BaseSpawner.load (BaseSpawner.java:187)
-// vanilla: BaseSpawner.setEntityId, BaseSpawner.save
+// Explicit empty SpawnPotentials is required; omitting it loads a weighted entry.
 func freshSpawnerTag(mob string) nbt.Compound {
 	return nbt.Compound{
 		"id":              nbt.String(KindSpawner.Name()),
@@ -159,9 +146,6 @@ func freshSpawnerTag(mob string) nbt.Compound {
 	}
 }
 
-// chestFacing is the monsterRoomDirs index a chest faces: away from its one
-// solid-rendering neighbour, else the first free side.
-// vanilla: StructurePiece.reorient
 func (r *decorRegion) chestFacing(x, y, z int32) int {
 	chest := monsterRoomBlocks().chestBlock
 	solidRender := func(i int) bool {
