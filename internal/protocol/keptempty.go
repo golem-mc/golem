@@ -24,7 +24,6 @@ func keptBit(component int32) uint8 {
 	return 0
 }
 
-// KeepEmpty makes the stack carry an empty value for the component, reporting false for a component whose empty value is its absence.
 func (s *ItemStack) KeepEmpty(component int32) bool {
 	bit := keptBit(component)
 	if bit == 0 {
