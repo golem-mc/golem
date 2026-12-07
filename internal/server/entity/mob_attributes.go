@@ -421,6 +421,23 @@ func (m *Mob) refreshScaleDimensions(w World, oldWidth, oldHeight float64) {
 	}
 }
 
+func zombieHealthModelled(c nbt.Compound, m *Mob) bool {
+	base, ok := nbt.NumberValue(c["base"])
+	if ok && base != m.MaxHealth/(1+m.Zombie.LeaderHealth) {
+		return false
+	}
+	mods, _ := nbt.Get[nbt.List](c, "modifiers")
+	for _, item := range mods.Items {
+		mod, _ := nbt.CompoundView(item)
+		id, _ := nbt.Get[nbt.String](mod, "id")
+		op, _ := nbt.Get[nbt.String](mod, "operation")
+		if registry.Qualify(string(id)) != modLeaderBonus || string(op) != opAddMultiplyTot {
+			return false
+		}
+	}
+	return true
+}
+
 // Restore the mob's native bases before deciding whether the saved list needs a map.
 func savedAttrEdits(list nbt.List, m *Mob) bool {
 	t := m.Type
@@ -440,20 +457,17 @@ func savedAttrEdits(list nbt.List, m *Mob) bool {
 			}
 			return true
 		}
-		if Family(t) == TypeZombie && name == attrMaxHealth {
-			base, ok := nbt.NumberValue(c["base"])
-			if ok && base != m.MaxHealth/(1+m.Zombie.LeaderHealth) {
+		if Family(t) == TypeZombie {
+			if name == attrMaxHealth {
+				if zombieHealthModelled(c, m) {
+					continue
+				}
 				return true
 			}
-			mods, _ := nbt.Get[nbt.List](c, "modifiers")
-			for _, item := range mods.Items {
-				mod, _ := nbt.CompoundView(item)
-				id, _ := nbt.Get[nbt.String](mod, "id")
-				op, _ := nbt.Get[nbt.String](mod, "operation")
-				if registry.Qualify(string(id)) != modLeaderBonus || string(op) != opAddMultiplyTot {
-					return true
-				}
+			if zombieModelled(name, c, m) {
+				continue
 			}
+			return true
 		}
 		if IsEquine(t) && horseAttrs[name] {
 			mods, _ := nbt.Get[nbt.List](c, "modifiers")
@@ -462,8 +476,7 @@ func savedAttrEdits(list nbt.List, m *Mob) bool {
 			}
 			continue
 		}
-		if traitAttributes(t)[name] ||
-			name == attrFollowRange && onlySpawnBonus(c, m.BaseFollowRange()) {
+		if name == attrFollowRange && onlyOwnedMods(c, m.BaseFollowRange(), modRandomSpawn) {
 			continue
 		}
 		return true
