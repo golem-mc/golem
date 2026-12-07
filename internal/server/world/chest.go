@@ -195,7 +195,7 @@ func (p *Physics) TrappedChestOpenersChanged(x, y, z int32) ([]BlockChange, []Ef
 	for _, at := range [2][3]int32{{x, y, z}, {x, y - 1, z}} {
 		for _, d := range updateNeighborOrder {
 			nx, ny, nz := at[0]+dirDelta[d][0], at[1]+dirDelta[d][1], at[2]+dirDelta[d][2]
-			p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), &changes, false)
+			p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), &changes, false, false)
 		}
 	}
 	effects, primes := p.takeWake()

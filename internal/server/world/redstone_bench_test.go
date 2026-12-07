@@ -374,7 +374,7 @@ func BenchmarkRedstoneHandlers(b *testing.B) {
 				w.SetBlock(3, y, 2, air)
 			}
 			changes = changes[:0]
-			p.redstoneNeighborChanged(2, y, 2, w.BlockAt(2, y, 2), &changes, false)
+			p.redstoneNeighborChanged(2, y, 2, w.BlockAt(2, y, 2), &changes, false, false)
 		}
 	})
 	b.Run("torch", func(b *testing.B) {
@@ -387,7 +387,7 @@ func BenchmarkRedstoneHandlers(b *testing.B) {
 			} else {
 				w.SetBlock(7, y, 6, air)
 			}
-			p.redstoneNeighborChanged(6, y, 6, w.BlockAt(6, y, 6), new([]BlockChange), false)
+			p.redstoneNeighborChanged(6, y, 6, w.BlockAt(6, y, 6), new([]BlockChange), false, false)
 		}
 	})
 	b.Run("shelf", func(b *testing.B) {
@@ -415,7 +415,7 @@ func BenchmarkRedstoneHandlers(b *testing.B) {
 			}
 			changes = changes[:0]
 			p.effects = p.effects[:0]
-			p.redstoneNeighborChanged(10, y, 10, w.BlockAt(10, y, 10), &changes, false)
+			p.redstoneNeighborChanged(10, y, 10, w.BlockAt(10, y, 10), &changes, false, false)
 		}
 	})
 	b.Run("shelf_chain", func(b *testing.B) {
@@ -437,7 +437,7 @@ func BenchmarkRedstoneHandlers(b *testing.B) {
 			}
 			changes = changes[:0]
 			p.effects = p.effects[:0]
-			p.redstoneNeighborChanged(4, y, 11, w.BlockAt(4, y, 11), &changes, false)
+			p.redstoneNeighborChanged(4, y, 11, w.BlockAt(4, y, 11), &changes, false, false)
 		}
 	})
 }

@@ -2009,7 +2009,7 @@ func (p *Physics) updateAsNeighborBody(x, y, z int32, changes *[]BlockChange, pl
 		if s := survivalOf[state]; s.kind == surviveVine || s.kind == surviveMultiface {
 			state = p.w.BlockAt(x, y, z)
 		}
-		p.redstoneNeighborChanged(x, y, z, state, changes, placed)
+		p.redstoneNeighborChanged(x, y, z, state, changes, placed, false)
 	}
 }
 

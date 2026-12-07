@@ -377,7 +377,7 @@ func (p *Physics) setCrafterTriggered(x, y, z int32, triggered bool) {
 // block. placed marks the visit for the block whose own cell just changed,
 // which vanilla's neighbour pass never gives the written block; a case that
 // reads no power at placement ignores it.
-func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]BlockChange, placed bool) {
+func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]BlockChange, placed, source bool) {
 	kind := reactKindOf(cur)
 	if placed {
 		// Own-cell visit decisions from the 26.3 classes' onPlace:
@@ -431,6 +431,11 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]
 			return
 		}
 		p.railUpdatePowered(x, y, z, cur, changes)
+		if source && registry.BlockOf(cur) == registry.BlockRail && p.railPotentialConnections(x, y, z) == 3 {
+			if r, ok := p.railAround(x, y, z, cur); ok {
+				r.updateDir(false, p.hasNeighborSignal(x, y, z), changes)
+			}
+		}
 	case reactRepeater:
 		if !canSurvive(p.w, x, y, z, cur) {
 			p.dropBlock(x, y, z, cur, changes)
@@ -595,7 +600,7 @@ func (p *Physics) redstoneNeighborChanged(x, y, z int32, cur uint16, changes *[]
 		// vanilla: PistonHeadBlock.neighborChanged
 		if p.pistonHeadCanSurvive(x, y, z, cur) {
 			bx, by, bz := pistonShift(x, y, z, blocklogic.Opposite(facingOfState(cur)), 1)
-			p.redstoneNeighborChanged(bx, by, bz, p.w.BlockAt(bx, by, bz), changes, false)
+			p.redstoneNeighborChanged(bx, by, bz, p.w.BlockAt(bx, by, bz), changes, false, false)
 		}
 	}
 }

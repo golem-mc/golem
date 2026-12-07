@@ -256,9 +256,13 @@ func (p *Physics) wireWake(x, y, z int32, changes *[]BlockChange) {
 // wireWakeNeighbors gives one cell's six neighbours their neighbour update.
 // vanilla: Level.updateNeighborsAt
 func (p *Physics) wireWakeNeighbors(x, y, z int32, changes *[]BlockChange) {
+	p.wireWakeFrom(x, y, z, registry.IsRedstoneSignalSourceState(p.w.BlockAt(x, y, z)), changes)
+}
+
+func (p *Physics) wireWakeFrom(x, y, z int32, source bool, changes *[]BlockChange) {
 	for _, d := range updateNeighborOrder {
 		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false)
+		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, source)
 	}
 }
 
@@ -368,7 +372,7 @@ func (p *Physics) wireUpdatesOnShapeChange(x, y, z int32, oldConns, newConns [4]
 				continue
 			}
 			qx, qy, qz := nx+dirDelta[nd][0], ny+dirDelta[nd][1], nz+dirDelta[nd][2]
-			p.redstoneNeighborChanged(qx, qy, qz, p.w.BlockAt(qx, qy, qz), changes, false)
+			p.redstoneNeighborChanged(qx, qy, qz, p.w.BlockAt(qx, qy, qz), changes, false, false)
 		}
 	}
 }

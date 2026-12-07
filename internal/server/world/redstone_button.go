@@ -88,16 +88,16 @@ func buttonPressTicks(block registry.Block) int64 {
 // buttonUpdateNeighbours wakes the button's cell and its mount.
 // vanilla: ButtonBlock.updateNeighbours
 func (p *Physics) buttonUpdateNeighbours(x, y, z int32, state uint16, changes *[]BlockChange) {
-	p.redstoneNeighborChanged(x, y, z, p.w.BlockAt(x, y, z), changes, false)
+	p.redstoneNeighborChanged(x, y, z, p.w.BlockAt(x, y, z), changes, false, false)
 	for _, d := range updateNeighborOrder {
 		nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false)
+		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, true)
 	}
 	ax, ay, az := x+dirDelta[attachedFace(state)][0], y+dirDelta[attachedFace(state)][1], z+dirDelta[attachedFace(state)][2]
-	p.redstoneNeighborChanged(ax, ay, az, p.w.BlockAt(ax, ay, az), changes, false)
+	p.redstoneNeighborChanged(ax, ay, az, p.w.BlockAt(ax, ay, az), changes, false, false)
 	for _, d := range updateNeighborOrder {
 		nx, ny, nz := ax+dirDelta[d][0], ay+dirDelta[d][1], az+dirDelta[d][2]
-		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false)
+		p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, true)
 	}
 }
 

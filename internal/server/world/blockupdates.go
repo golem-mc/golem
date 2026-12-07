@@ -73,7 +73,7 @@ func (p *Physics) blockNeighborChanged(x, y, z int32, old uint16, changes *[]Blo
 		p.railBlockUpdate(x, y, z, state, false, old, changes)
 		return
 	}
-	p.redstoneNeighborChanged(x, y, z, state, changes, false)
+	p.redstoneNeighborChanged(x, y, z, state, changes, false, false)
 }
 
 // BlockSetShapes runs the old/new indirect and direct neighbour shape passes.
