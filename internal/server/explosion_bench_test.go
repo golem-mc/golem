@@ -272,9 +272,31 @@ func BenchmarkWindChargeHiveBlocks(b *testing.B) {
 	site.w.SetBlock(8, 64, 8, registry.BlockBeehive.DefaultState())
 	cells := rules.ExplosionBlocks(site.w, site.rng, 8.5, 65.25, 8.5, windChargeRadius, windChargeResistanceOf(site.w))
 	burst := blast{w: site.w, interaction: rules.ExplosionTrigger}
-	b.ReportAllocs()
-	for b.Loop() {
-		site.s.blastBlocks(burst, cells)
+	b.Run("noPlayers", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			site.s.blastBlocks(burst, cells)
+		}
+	})
+	dim := site.s.dimensionOfWorld(site.w)
+	id := site.s.spawnMobInDim(dim, entity.TypeBee, 8.5, 64, 15.5, 1, nil)
+	bee := site.s.mobByEntityID(site.w, id).mob
+	c := addPickupBenchClient(site.s, dim, 4.5, 8.5)
+	defer delete(site.s.clients, c.player.UUID)
+	for _, cows := range []int{0, 1024} {
+		b.Run(fmt.Sprintf("playerAndBee/%dDistantCows", cows), func(b *testing.B) {
+			for i := range cows {
+				site.s.spawnMobInDim(dim, entity.TypeCow, 48.5+float64(i%32), 64, 48.5+float64(i/32), int64(i+1), nil)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				bee.SetMetadataTargetID(0)
+				site.s.blastBlocks(burst, cells)
+			}
+			if bee.TargetID != c.player.EntityID {
+				b.Fatalf("bee targets %d, want player %d", bee.TargetID, c.player.EntityID)
+			}
+		})
 	}
 }
 
