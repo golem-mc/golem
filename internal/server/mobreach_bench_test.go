@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/google/uuid"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/entity"
@@ -23,7 +24,11 @@ func benchmarkReadMobReach(b *testing.B, withBoat bool) {
 	if withBoat {
 		s.boats = []*boatEntity{{boat: entity.NewBoat(int32(len(herd)+1), 0.5, 64, 0.5, 0)}}
 	}
-	dims := []*dimension{{mobs: &mobHerd{herd: herd}}}
+	mobs := &mobHerd{herd: herd}
+	for _, m := range herd {
+		mobs.chunks.Add(m, &m.Filing, entity.ChunkAt(m.X, m.Z), uuid.UUID{byte(m.ID), byte(m.ID >> 8)})
+	}
+	dims := []*dimension{{mobs: mobs}}
 	s.dimsList.Store(&dims)
 	s.readMobReach()
 
