@@ -734,46 +734,60 @@ func (s *Server) readMobReach() {
 	}
 	s.vehicleSpots = s.vehicleSpots[:0]
 	s.boatsMu.Lock()
-	for _, it := range s.boats {
-		s.vehicleSpots = append(s.vehicleSpots, vehicleSpot{it.w, it.boat.X, it.boat.Z})
-	}
+	s.vehicleSpots = vehicleChunks(s.vehicleSpots, &s.boatChunks, func(it *boatEntity) (*world.World, float64, float64) { return it.w, it.boat.X, it.boat.Z })
 	s.boatsMu.Unlock()
 	s.minecartsMu.Lock()
-	for _, it := range s.minecarts {
-		s.vehicleSpots = append(s.vehicleSpots, vehicleSpot{it.w, it.cart.X, it.cart.Z})
-	}
+	s.vehicleSpots = vehicleChunks(s.vehicleSpots, &s.minecartChunks, func(it *minecartEntity) (*world.World, float64, float64) { return it.w, it.cart.X, it.cart.Z })
 	s.minecartsMu.Unlock()
 	s.lockTick(&s.mobsMu)
 	defer s.unlockTick(&s.mobsMu)
 	for _, dim := range dims {
 		dim.reach.reset()
 	}
+	var dim *dimension
 	for _, v := range s.vehicleSpots {
-		s.addVehicleReach(v.w, v.x, v.z)
+		if dim == nil || dim.w != v.w {
+			dim = nil
+			for _, d := range dims {
+				if d.w == v.w {
+					dim = d
+					break
+				}
+			}
+		}
+		if dim != nil {
+			addVehicleReach(dim, v.chunk)
+		}
 	}
 }
 
 type vehicleSpot struct {
-	w    *world.World
-	x, z float64
+	w     *world.World
+	chunk world.ChunkPos
+}
+
+// Bodies of one chunk are visited together, so a repeat of the last world and chunk is skipped.
+func vehicleChunks[T any](spots []vehicleSpot, ix *entity.ChunkIndex[T], at func(T) (*world.World, float64, float64)) []vehicleSpot {
+	var last vehicleSpot
+	for pos := range ix.Occupied() {
+		for it := range ix.In(pos) {
+			w, x, z := at(it)
+			spot := vehicleSpot{w, entity.ChunkAt(x, z)}
+			if spot != last {
+				spots = append(spots, spot)
+				last = spot
+			}
+		}
+	}
+	return spots
 }
 
 // A mob box is at most 16 blocks wide, so every mob reaching v is filed within 2 chunks of it.
-func (s *Server) addVehicleReach(w *world.World, x, z float64) {
-	var dim *dimension
-	for _, d := range s.allDims() {
-		if d.w == w {
-			dim = d
-			break
-		}
-	}
-	if dim == nil {
+func addVehicleReach(dim *dimension, v world.ChunkPos) {
+	if _, ok := dim.reach.searched[v]; ok {
 		return
 	}
-	v := entity.ChunkAt(x, z)
-	if _, ok := dim.reach.set[v]; ok {
-		return
-	}
+	dim.reach.searched[v] = struct{}{}
 	for cx := v.X - 2; cx <= v.X+2; cx++ {
 		for cz := v.Z - 2; cz <= v.Z+2; cz++ {
 			for m := range dim.mobs.chunks.In(world.ChunkPos{X: cx, Z: cz}) {
@@ -793,16 +807,20 @@ type chunkReach struct {
 	set  map[world.ChunkPos]struct{}
 	list []world.ChunkPos
 
+	searched map[world.ChunkPos]struct{}
+
 	lastBounds [4]int32
 	lastValid  bool
 }
 
 func (r *chunkReach) reset() {
 	clear(r.set)
+	clear(r.searched)
 	r.list = r.list[:0]
 	r.lastValid = false
 	if r.set == nil {
 		r.set = make(map[world.ChunkPos]struct{})
+		r.searched = make(map[world.ChunkPos]struct{})
 	}
 }
 
