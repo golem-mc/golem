@@ -10,9 +10,10 @@ import (
 
 // Run the selector predicate after releasing the stands lock.
 type standLocated struct {
-	ent     *armorStandEntity
-	x, y, z float64
-	changed int32 // the event's Level: entity.LocatedMoved and a bit per changed piece
+	ent      *armorStandEntity
+	x, y, z  float64
+	onGround bool
+	changed  int32 // the event's Level: entity.LocatedMoved and a bit per changed piece
 }
 
 func (s *Server) standLocated(l standLocated) []mobDisk {
@@ -28,7 +29,7 @@ func (s *Server) standLocated(l standLocated) []mobDisk {
 	ctx.Rand = s.levelRng
 	minX, minY, _, maxX, maxY, _ := st.BlastBox()
 	ctx.Body = bodyLootEntity(ent.w, "minecraft:armor_stand", l.x, l.y, l.z, (maxX-minX)/2,
-		rules.LootEntityFlags{OnGround: st.OnGround}, 0, [3]float64{})
+		rules.LootEntityFlags{OnGround: l.onGround}, 0, [3]float64{})
 	apply, remove, ticked := locatedPieces(st.Located(), st.EnchEquipment(), l.changed, ctx)
 	var data []byte
 	if len(apply)+len(remove) > 0 {
