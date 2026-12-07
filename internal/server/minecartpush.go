@@ -44,6 +44,7 @@ type cartPushWorld struct {
 	grid     entity.BoxGrid
 	carts    []*minecartEntity
 	reach    []entity.AABB
+	gather   []entity.AABB
 	cartGrid entity.BoxGrid
 	all      entity.AABB
 }
@@ -112,14 +113,14 @@ func (wp *cartPushWorld) inReach(box entity.AABB) bool {
 }
 
 // Snapshot each kind independently before stepping the carts.
-func (s *Server) minecartPushInputs(clients []*client) *cartPushes {
+func (s *Server) minecartPushInputs(clients []*client, gate entityGate) *cartPushes {
 	p := s.cartPushScratch
 	if p == nil {
 		p = &cartPushes{worlds: make(map[*world.World]*cartPushWorld)}
 		s.cartPushScratch = p
 	}
 	for _, wp := range p.worlds {
-		wp.bodies, wp.reach, wp.carts = wp.bodies[:0], wp.reach[:0], wp.carts[:0]
+		wp.bodies, wp.reach, wp.gather, wp.carts = wp.bodies[:0], wp.reach[:0], wp.gather[:0], wp.carts[:0]
 		wp.grid.Reset()
 		wp.cartGrid.Reset()
 	}
@@ -154,6 +155,9 @@ func (s *Server) minecartPushInputs(clients []*client) *cartPushes {
 		wp.cartGrid.Add(int32(len(wp.carts)), entity.NewAABB(m.X, m.Y, m.Z, m.X, m.Y, m.Z))
 		wp.carts = append(wp.carts, it)
 		wp.reach = append(wp.reach, box)
+		if gate.ticks(it.w, m.X, m.Z) {
+			wp.gather = append(wp.gather, box)
+		}
 		wp.all = wp.all.Union(box)
 		add(wp, cartPushBody{box: entity.NewAABB(m.Box()), collides: true, rootCart: it})
 	}
@@ -218,7 +222,7 @@ func (s *Server) minecartPushInputs(clients []*client) *cartPushes {
 				}
 			}
 		}
-		h.mobsNearBoxes(wp.reach, func(m *entity.Mob) bool {
+		h.mobsNearBoxes(wp.gather, func(m *entity.Mob) bool {
 			if m.Dead {
 				return true
 			}
