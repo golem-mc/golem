@@ -37,6 +37,9 @@ func (s *ItemStack) SetEnchantments(stored bool, levels map[int32]int32, order .
 		component = DataComponentStoredEnchantments
 	}
 	s.clearRemoval(component)
+	if stored {
+		s.kept &^= keptStoredEnchantments
+	}
 	if len(levels) > 0 {
 		s.NotePatch(component)
 	} else {

@@ -117,7 +117,7 @@ func stackComponentsTag(stack protocol.ItemStack) *nbt.OrderedCompound {
 
 func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	components := nbt.Compound{}
-	if stack.Damage > 0 {
+	if stack.Damage > 0 || stack.KeptEmpty(protocol.DataComponentDamage) {
 		components["minecraft:damage"] = nbt.Int(stack.Damage)
 	}
 	putUnit(components, "minecraft:unbreakable", stack.Unbreakable)
@@ -141,17 +141,17 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	if lock := LockTag(stack.Lock); lock != nil {
 		components["minecraft:lock"] = lock
 	}
-	if len(stack.DebugStick) > 0 {
+	if len(stack.DebugStick) > 0 || stack.KeptEmpty(protocol.DataComponentDebugStickState) {
 		components["minecraft:debug_stick_state"] = stack.DebugStickTag()
 	}
-	if len(stack.Recipes) > 0 {
+	if len(stack.Recipes) > 0 || stack.KeptEmpty(protocol.DataComponentRecipes) {
 		names := make([]nbt.Tag, len(stack.Recipes))
 		for i, name := range stack.Recipes {
 			names[i] = nbt.String(name)
 		}
 		components["minecraft:recipes"] = nbt.List{Elem: nbt.TypeString, Items: names}
 	}
-	if len(stack.StoredEnchantments) > 0 {
+	if len(stack.StoredEnchantments) > 0 || stack.KeptEmpty(protocol.DataComponentStoredEnchantments) {
 		components["minecraft:stored_enchantments"] = enchantmentsTag(stack, true)
 	}
 	if stack.Container != nil {
@@ -186,7 +186,7 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	if rgb, ok := stack.DyedColorOf(); ok {
 		components["minecraft:dyed_color"] = nbt.Int(rgb)
 	}
-	if effects := stack.SuspiciousStewEffectsOf(); len(effects) > 0 {
+	if effects := stack.SuspiciousStewEffectsOf(); len(effects) > 0 || keptEmptyRaw(stack, protocol.DataComponentSuspiciousStew) {
 		entries := make([]nbt.Tag, 0, len(effects))
 		for _, effect := range effects {
 			name := MobEffectName(effect.Effect)
@@ -206,7 +206,7 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	if props, ok := stack.BlockStatePropertiesTag(); ok {
 		components["minecraft:block_state"] = props
 	}
-	if layers, ok := stack.BannerPatternsOf(); ok && len(layers) > 0 {
+	if layers, ok := stack.BannerPatternsOf(); ok && (len(layers) > 0 || itemPrototypeValue(stack.ItemID, protocol.DataComponentBannerPatterns) == nil) {
 		components["minecraft:banner_patterns"] = BannerPatternsTag(layers)
 	}
 	if dye, ok := stack.BaseColorOf(); ok {
@@ -235,7 +235,7 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 		}
 	}
 	putUnit(components, "minecraft:waxed", stack.Waxed())
-	if len(stack.MapDecorations) > 0 {
+	if len(stack.MapDecorations) > 0 || stack.KeptEmpty(protocol.DataComponentMapDecorations) {
 		components["minecraft:map_decorations"] = stack.MapDecorationsTag()
 	}
 	if id, ok := stack.MapIDOf(); ok {
@@ -639,6 +639,9 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 			return false, true
 		}
 		stack.SetDamage(int32(wear))
+		if wear == 0 {
+			KeepEmptyComponent(stack, protocol.DataComponentDamage)
+		}
 	case "minecraft:unbreakable", "minecraft:intangible_projectile":
 		if unit, ok := nbt.CompoundView(value); !ok || len(unit) != 0 {
 			return false, true
@@ -669,12 +672,18 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 			state[block] = string(prop)
 		}
 		stack.SetDebugStickState(state, nbt.HashOrderedKeys(value.(nbt.CompoundTag)))
+		if len(state) == 0 {
+			KeepEmptyComponent(stack, protocol.DataComponentDebugStickState)
+		}
 	case "minecraft:recipes":
 		recipes, ok := recipeKeysOf(value)
 		if !ok {
 			return false, true
 		}
 		stack.SetRecipes(recipes)
+		if len(recipes) == 0 {
+			KeepEmptyComponent(stack, protocol.DataComponentRecipes)
+		}
 	case "minecraft:enchantments", "minecraft:stored_enchantments":
 		levels, ok := enchantmentsOf(value)
 		if !ok {
@@ -686,6 +695,9 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 			ids = append(ids, id)
 		}
 		stack.SetEnchantments(name == "minecraft:stored_enchantments", levels, ids...)
+		if len(levels) == 0 && name == "minecraft:stored_enchantments" {
+			KeepEmptyComponent(stack, protocol.DataComponentStoredEnchantments)
+		}
 	case "minecraft:repair_cost":
 		cost, ok := value.(nbt.Int)
 		if !ok || cost < 0 {
@@ -849,6 +861,9 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 	case "minecraft:map_decorations":
 		if !stack.SetMapDecorations(value) {
 			return false, true
+		}
+		if len(stack.MapDecorations) == 0 {
+			KeepEmptyComponent(stack, protocol.DataComponentMapDecorations)
 		}
 	case "minecraft:map_id":
 		id, ok := nbt.IntValue(value)
@@ -1695,4 +1710,8 @@ func ItemCostTag(tag nbt.Tag) nbt.Tag {
 		out.Set("id", qualified)
 	}
 	return out
+}
+
+func keptEmptyRaw(stack protocol.ItemStack, component int32) bool {
+	return slices.ContainsFunc(stack.Raw, func(raw protocol.RawComponent) bool { return raw.Type == component }) && itemPrototypeValue(stack.ItemID, component) == nil
 }

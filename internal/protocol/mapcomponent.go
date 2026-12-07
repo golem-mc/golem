@@ -118,6 +118,7 @@ func (s *ItemStack) SetMapDecorations(value nbt.Tag) bool {
 	}
 	tag, _ := value.(nbt.CompoundTag)
 	s.MapDecorations = entries
+	s.kept &^= keptMapDecorations
 	s.mapDecorationOrder = nbt.HashOrderedKeys(tag)
 	s.clearRemoval(DataComponentMapDecorations)
 	s.NotePatch(DataComponentMapDecorations)

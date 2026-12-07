@@ -186,6 +186,9 @@ func applyComponent(stack *protocol.ItemStack, item int32, key, value string) bo
 			return false
 		}
 		stack.SetDamage(int32(wear))
+		if wear == 0 {
+			registry.KeepEmptyComponent(stack, protocol.DataComponentDamage)
+		}
 	case "minecraft:unbreakable":
 		if value != "{}" {
 			return false

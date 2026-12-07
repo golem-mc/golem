@@ -109,6 +109,7 @@ func fastutilStringHash(key string) uint32 {
 
 func (s *ItemStack) SetDebugStickState(entries map[string]string, keys []string) {
 	s.DebugStick, s.debugStickOrder = maps.Clone(entries), slices.Clone(keys)
+	s.kept &^= keptDebugStick
 	s.clearRemoval(DataComponentDebugStickState)
 	s.NotePatch(DataComponentDebugStickState)
 }
