@@ -93,3 +93,21 @@ func TestALootPickingZombieWearsTheHelmetItFinds(t *testing.T) {
 	}
 	waitForLootTaken(t, srv, c, zombie.EntityID, item, protocol.EquipHead, servertest.MustItemID(t, "minecraft:iron_helmet"))
 }
+
+func TestALootPickingZombieOutsideSimulationDistanceLeavesTheItem(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.MobTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = 8, 2
+	srv, c := servertest.Join(t, cfg, "Looter", servertest.OpsListing(t, "Looter"))
+	srv.SetDayTime(18000)
+	servertest.HoldTicks(t, srv)
+	c.Settle()
+	srv.RunLine(`summon minecraft:zombie 88.5 64 8.5 {CanPickUpLoot:1b,NoAI:1b,PersistenceRequired:1b}`)
+	item := srv.SpawnItemEntityDelay(88.5, 64.3, 8.5, "minecraft:iron_helmet", 1, 0)
+	servertest.RunTicks(t, srv, 40)
+	if !overworldHoldsItem(srv, item) {
+		t.Fatal("a zombie outside simulation distance took the item")
+	}
+	srv.RunLine("tp Looter 86.5 64 8.5")
+	servertest.UntilTicks(t, srv, 40, "the zombie takes the item", func() bool { return !overworldHoldsItem(srv, item) })
+}

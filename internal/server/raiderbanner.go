@@ -82,7 +82,7 @@ func (s *Server) bannerTakes(dim *dimension, mobGriefing bool) []mobLootTake {
 	for _, m := range dim.mobs.herd {
 		id, ok := m.BannerGrab()
 		ent := dim.mobs.record(m)
-		if !m.Alive() || ent == nil || ent.raider == nil || ent.raider.raid == nil {
+		if !m.Alive() || m.Dormant || ent == nil || ent.raider == nil || ent.raider.raid == nil {
 			continue
 		}
 		nearby := mobGriefing && m.CaptainBannerPickupEnabled()

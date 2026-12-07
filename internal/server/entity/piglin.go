@@ -179,9 +179,9 @@ func (m *Mob) startWalkAdmire() {
 
 func (m *Mob) canSenseWantedItem() bool {
 	if m.Type == TypeAllay {
-		return m.Alive() && m.AllayHolding()
+		return m.Alive() && !m.Dormant && m.AllayHolding()
 	}
-	return (m.Type == TypePiglin || m.Type == TypeVillager) && m.Alive() && m.CanPickUpLoot
+	return (m.Type == TypePiglin || m.Type == TypeVillager) && m.Alive() && !m.Dormant && m.CanPickUpLoot
 }
 
 func (m *Mob) wantedItemScanDue(mobGriefing bool) bool {
