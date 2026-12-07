@@ -135,10 +135,16 @@ func (s *Server) minecartPushInputs(clients []*client, gate entityGate) *cartPus
 		wp.bodies = append(wp.bodies, b)
 	}
 	var live []*world.World
+	heldWorlds := make(map[*world.World]bool, 3)
 	s.lockTick(&s.minecartsMu)
 	for _, it := range s.minecarts {
 		m := it.cart
-		if m.Dead || !gate.ticksNear(it.w, m.X, m.Z) {
+		held, seen := heldWorlds[it.w]
+		if !seen {
+			held = it.w.AnyEntityTicketed() || len(it.w.ForcedChunks()) > 0
+			heldWorlds[it.w] = held
+		}
+		if m.Dead || !gate.ticksNear(it.w, held, m.X, m.Z) {
 			continue
 		}
 		wp := p.worlds[it.w]

@@ -42,10 +42,15 @@ func (g entityGate) ticks(w *world.World, x, z float64) bool {
 	return entityTicksIn(w, g.centres[w], g.reach, world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)})
 }
 
-func (g entityGate) ticksNear(w *world.World, x, z float64) bool {
+// ticksNear reports whether an entity ticks in the 3x3 chunks around (x, z). Callers
+// pass the world's tickets-or-forced answer, computed once per tick.
+func (g entityGate) ticksNear(w *world.World, held bool, x, z float64) bool {
 	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
 	if chunkRandomTicks(g.centres[w], g.reach+1, pos) {
 		return true
+	}
+	if !held {
+		return false
 	}
 	for dx := int32(-1); dx <= 1; dx++ {
 		for dz := int32(-1); dz <= 1; dz++ {
