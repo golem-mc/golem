@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -73,4 +74,40 @@ func BenchmarkPotentSulfurGeysers(b *testing.B) {
 	}
 	b.StopTimer()
 	b.ReportMetric(64, "geysers")
+}
+
+func BenchmarkPotentSulfurGeysersBesideHerd(b *testing.B) {
+	for _, cows := range []int{0, 4000} {
+		b.Run(strconv.Itoa(cows), func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 4)
+			dim := s.allDims()[0]
+			y := int32(world.GroundLevel + 3)
+			lava := registry.MustState("minecraft:lava", nil)
+			water := registry.MustState("minecraft:water", nil)
+			sulfur := registry.MustState("minecraft:potent_sulfur", map[string]string{"potent_sulfur_state": "continuous"})
+			for i := range 8 {
+				x, z := 2+int32(i)*3, int32(2)
+				w.SetBlock(x, y-1, z, lava)
+				w.SetBlock(x, y, z, sulfur)
+				w.SetBlock(x, y+1, z, water)
+				w.SetBlock(x, y+2, z, water)
+				w.EnsureBlockEntity(x, y, z, world.KindPotentSulfur)
+			}
+			w.FlushLighting()
+			addBlockBenchPlayers(b, s, w, 1, 0, 0)
+			for i := range cows {
+				s.spawnMobInDim(dim, entity.TypeCow, float64(320+(i*37)%640), float64(y), float64(320+(i*91)%640), int64(i+1), nil)
+			}
+			for range 3 {
+				s.tickBlockEntities()
+				s.finishSulfurLaunches()
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				s.tickBlockEntities()
+				s.finishSulfurLaunches()
+			}
+		})
+	}
 }
