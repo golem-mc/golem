@@ -30,7 +30,7 @@ func (p *Physics) signalThrough(x, y, z int32, state uint16, d int) int {
 	case kindTestBlock:
 		s = p.testBlockSignal(x, y, z, state)
 	default:
-		s = p.signalThroughState(kind, state, d)
+		s = p.signalThroughState(x, y, z, kind, state, d)
 	}
 	// vanilla: SignalGetter.getSignal — a strongly powered conductor delivers
 	// that strength through every face, which is how dust on a block reaches
@@ -44,7 +44,7 @@ func (p *Physics) signalThrough(x, y, z int32, state uint16, d int) int {
 }
 
 // signalThroughState is signalThrough for a state in hand.
-func (p *Physics) signalThroughState(kind signalKind, state uint16, d int) int {
+func (p *Physics) signalThroughState(x, y, z int32, kind signalKind, state uint16, d int) int {
 	switch kind {
 	case kindWire:
 		// vanilla: RedStoneWireBlock.getSignal — a wire muted during a
@@ -62,7 +62,8 @@ func (p *Physics) signalThroughState(kind signalKind, state uint16, d int) int {
 		if d == dirDown {
 			return power
 		}
-		if registry.StateWireSide(state, blocklogic.WireSideIndex(d)) != registry.WireSideNone {
+		// vanilla: getConnectionState — the sides are recomputed from the neighbours.
+		if blocklogic.WireShape(p.w, x, y, z, wireIsDot(state))[blocklogic.WireSideIndex(d)] != 0 {
 			return power
 		}
 		return 0
@@ -173,26 +174,26 @@ func (p *Physics) directThrough(x, y, z int32, state uint16, d int) int {
 	case kindWire:
 		// A wire's strong signal is its weak one
 		// (RedStoneWireBlock.getDirectSignal delegates to getSignal).
-		return p.signalThroughState(kind, state, d)
+		return p.signalThroughState(x, y, z, kind, state, d)
 	case kindTorch:
 		// Strong only into the block above, the receiver asking from DOWN.
 		if d == dirUp {
-			return p.signalThroughState(kind, state, d)
+			return p.signalThroughState(x, y, z, kind, state, d)
 		}
 		return 0
 	case kindLever, kindButton:
 		attached := attachedFace(state)
 		if d == attached {
-			return p.signalThroughState(kind, state, d)
+			return p.signalThroughState(x, y, z, kind, state, d)
 		}
 		return 0
 	case kindPressurePlate:
 		if d == dirDown {
-			return p.signalThroughState(kind, state, d)
+			return p.signalThroughState(x, y, z, kind, state, d)
 		}
 		return 0
 	case kindRepeater, kindObserver:
-		return p.signalThroughState(kind, state, d)
+		return p.signalThroughState(x, y, z, kind, state, d)
 	case kindComparator:
 		return p.comparatorSignal(x, y, z, state, d)
 	case kindTrappedChest:
@@ -355,7 +356,7 @@ func (p *Physics) HasOwnOrNeighborSignal(x, y, z int32) bool {
 		case kindTestBlock:
 			signal = p.testBlockSignal(x, y, z, state)
 		default:
-			signal = p.signalThroughState(kind, state, d)
+			signal = p.signalThroughState(x, y, z, kind, state, d)
 		}
 		if signal > 0 {
 			return true
