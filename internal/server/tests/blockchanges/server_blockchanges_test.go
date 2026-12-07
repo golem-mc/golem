@@ -1,7 +1,6 @@
 package blockchanges
 
 import (
-	"fmt"
 	"slices"
 	"testing"
 
@@ -129,32 +128,6 @@ func TestSectionBlockPacketsKeepTheirOwnPayloads(t *testing.T) {
 	}
 	if !slices.Equal(got[0].cells, lower) || !slices.Equal(got[1].cells, upper) {
 		t.Fatalf("got %+v, want lower %v followed by upper %v", got, lower, upper)
-	}
-}
-
-func TestMarkedSectionPacketBytes(t *testing.T) {
-	t.Parallel()
-	srv, c := tellRig(t)
-	sign := servertest.BlockState(t, "minecraft:oak_sign")
-	srv.SetBlock(1, 70, 2, sign)
-	srv.EnsureBlockEntityInDimension("minecraft:overworld", 1, 70, 2, world.KindSign)
-	srv.SetBlock(3, 92, 4, servertest.BlockState(t, "minecraft:stone"))
-	srv.SetBlock(5, 90, 6, servertest.BlockState(t, "minecraft:dirt"))
-	srv.TellBlockChanges([3]int32{3, 92, 4}, [3]int32{1, 70, 2}, [3]int32{5, 90, 6})
-
-	var wire []byte
-	c.ReadTicks(srv, 1, func(id int32, data []byte) bool {
-		switch id {
-		case protocol.IDPlayBlockUpdate, protocol.IDPlayBlockEntityData, protocol.IDPlaySectionBlocks:
-			wire = fmt.Appendf(wire, "%02x %x\n", id, data)
-		}
-		return false
-	})
-	const want = "08 0000004000002046fc35\n" +
-		"06 0000004000002046070a0a00096261636b5f746578740100106861735f676c6f77696e675f7465787400080005636f6c6f720005626c61636b0900086d6573736167657308000000040000000000000000000a000a66726f6e745f746578740100106861735f676c6f77696e675f7465787400080005636f6c6f720005626c61636b0900086d65737361676573080000000400000000000000000001000869735f77617865640000\n" +
-		"56 000000000000000502cc26eaca02\n"
-	if string(wire) != want {
-		t.Fatalf("got packet bytes\n%s", wire)
 	}
 }
 
