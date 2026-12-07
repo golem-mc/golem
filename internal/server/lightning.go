@@ -542,11 +542,14 @@ func boltTagAs(it *boltEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-func boltView(s *Server, it *boltEntity) snapView {
+func boltView(s *Server, it *boltEntity, v *snapView) {
 	b := it.bolt
-	return snapView{id: b.ID, w: it.w, mu: &s.boltMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:lightning_bolt", plain: "Lightning Bolt",
-		custom: it.custom.tag(), pos: player.Position{X: b.X, Y: b.Y, Z: b.Z, Yaw: it.yaw, Pitch: it.pitch},
-		box: boltBoxOf(it)}
+	*v = snapView{id: b.ID, w: it.w, mu: &s.boltMu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:lightning_bolt", pos: player.Position{X: b.X, Y: b.Y, Z: b.Z, Yaw: it.yaw, Pitch: it.pitch}, box: boltBoxOf(it)}
+}
+
+func boltNames(s *Server, it *boltEntity, v *snapView) {
+	v.plain = "Lightning Bolt"
+	v.custom = it.custom.tag()
 }
 
 func (s *Server) chargeCreepers(w *world.World, creepers []*mobEntity) {

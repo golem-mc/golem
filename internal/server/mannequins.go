@@ -502,11 +502,14 @@ func (s *Server) mannequinInfestedHurt(ent *mannequinEntity) {
 	}
 }
 
-func mannequinView(s *Server, ent *mannequinEntity) snapView {
+func mannequinView(s *Server, ent *mannequinEntity, v *snapView) {
 	m := ent.mannequin
-	return snapView{dead: m.Dead || m.Dying(), id: m.ID, w: ent.w, mu: &s.mannequinsMu, tags: &ent.tags, uuid: ent.uuid, typ: mannequinEntityID, plain: "Mannequin",
-		custom: ent.custom.tag(), pos: player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: m.Pitch},
-		box: mannequinTracker.box(ent), eye: m.EyeHeight(), hasEye: true}
+	*v = snapView{dead: m.Dead || m.Dying(), id: m.ID, w: ent.w, mu: &s.mannequinsMu, tags: &ent.tags, uuid: ent.uuid, typ: mannequinEntityID, pos: player.Position{X: m.X, Y: m.Y, Z: m.Z, Yaw: m.Yaw, Pitch: m.Pitch}, box: mannequinTracker.box(ent), eye: m.EyeHeight(), hasEye: true}
+}
+
+func mannequinNames(s *Server, ent *mannequinEntity, v *snapView) {
+	v.plain = "Mannequin"
+	v.custom = ent.custom.tag()
 }
 
 func (ent *mannequinEntity) mergeData(e *entitySnapshot, data nbt.Compound) {

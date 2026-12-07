@@ -422,11 +422,14 @@ func fangsTagAs(it *fangsEntity, id string) *nbt.OrderedCompound {
 	return tag
 }
 
-func fangsView(s *Server, it *fangsEntity) snapView {
+func fangsView(s *Server, it *fangsEntity, v *snapView) {
 	f := it.fangs
-	return snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fangs.mu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:evoker_fangs", plain: "Evoker Fangs",
-		custom: it.custom.tag(), pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch},
-		box: fangsBoxOf(it)}
+	*v = snapView{dead: f.Dead, id: f.ID, w: it.w, mu: &s.fangs.mu, tags: &it.tags, uuid: it.uuid, typ: "minecraft:evoker_fangs", pos: player.Position{X: f.X, Y: f.Y, Z: f.Z, Yaw: it.yaw, Pitch: it.pitch}, box: fangsBoxOf(it)}
+}
+
+func fangsNames(s *Server, it *fangsEntity, v *snapView) {
+	v.plain = "Evoker Fangs"
+	v.custom = it.custom.tag()
 }
 
 func fangsBoxOf(it *fangsEntity) [6]float64 {
