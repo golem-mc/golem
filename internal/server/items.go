@@ -1147,6 +1147,7 @@ const (
 
 type itemUseChange struct {
 	spent, wear     int32
+	consumed        bool
 	container       *protocol.ItemStack
 	finishVibration bool
 }
@@ -1156,11 +1157,15 @@ func (u *itemUseChange) fill(result protocol.ItemStack) {
 	u.container = &result
 }
 
+func (u itemUseChange) pending() bool {
+	return u.spent != 0 || u.wear != 0 || u.consumed
+}
+
 func (c *client) finishItemUse(hand int32, before protocol.ItemStack, change itemUseChange, kind itemUseKind, applyComponents bool) (used protocol.ItemStack) {
 	if applyComponents {
 		defer c.startUseCooldown(before)
 	}
-	if c.player.GameMode() == protocol.GameModeCreative && (applyComponents || change.spent == 0) {
+	if c.player.GameMode() == protocol.GameModeCreative && (applyComponents || (!change.consumed && change.spent == 0)) {
 		return before
 	}
 	var extra, container protocol.ItemStack
@@ -1193,7 +1198,7 @@ func (c *client) finishItemUse(hand int32, before protocol.ItemStack, change ite
 			}
 			stack, extra = afterUseRemainder(before, count, stack)
 		}
-		if w.item != 0 || !stack.Equal(inv.Slots[slot]) {
+		if w.item != 0 || !stack.Equal(inv.Slots[slot]) || (change.consumed && !stack.Equal(before)) {
 			w.payload, w.visible = c.setSlotUnder(inv, slot, stack)
 		}
 	})
@@ -1229,26 +1234,25 @@ func afterUseRemainder(before protocol.ItemStack, remaining int32, hand protocol
 }
 
 func (c *client) consumeHeld(hand int32) error {
-	if c.itemUse != nil {
-		c.itemUse.spent++
-		return nil
-	}
-	var slot int
-	var stack protocol.ItemStack
 	var payload []byte
 	c.player.Inventory(func(inv *player.Inventory) {
-		if hand == protocol.HandOff {
-			slot = player.OffHandSlot
-		} else {
-			slot = player.HotbarSlot + int(inv.Selected)
-		}
-		stack = inv.Slots[slot]
+		slot := rules.SlotOfHand(inv, hand)
+		stack := inv.Slots[slot]
 		if !stack.Empty() {
 			stack.Count--
 		}
+		if stack.Empty() {
+			stack = protocol.ItemStack{}
+		}
 		inv.Set(slot, stack)
-		payload = inv.WindowSlot(playerWindowID, int32(slot), stack)
+		if c.itemUse == nil {
+			payload = inv.WindowSlot(playerWindowID, int32(slot), stack)
+		}
 	})
+	if c.itemUse != nil {
+		c.itemUse.consumed = true
+		return nil
+	}
 	if err := c.writePacket(protocol.IDPlayContainerSlot, "set container slot", payload); err != nil {
 		return err
 	}

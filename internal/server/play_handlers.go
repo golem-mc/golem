@@ -198,7 +198,7 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 		c.useSwing = swingNone
 	}
 	c.itemUse = nil
-	if used || change.spent != 0 {
+	if used || change.pending() {
 		c.finishItemUse(hand, held, change, useInAir, used && rules.DefaultUseIsInstant(held))
 	}
 	c.ackBlock(seq)
@@ -403,7 +403,7 @@ func (c *client) handleUseItemOn(r *protocol.Reader) error {
 	c.itemUse = nil
 	tool := held
 	itemUsed := c.itemUsedOn && !c.blockUseConsumed && err == nil
-	if itemUsed || change.spent != 0 || change.wear != 0 {
+	if itemUsed || change.pending() {
 		tool = c.finishItemUse(hand, held, change, useOnBlock, itemUsed)
 	}
 	if err == nil {
@@ -681,7 +681,7 @@ func (c *client) sendBuildLimitIfRefused(hand int32, held protocol.ItemStack, cl
 	if !tooHigh && (face != protocol.FaceBottom || y > minY) {
 		return
 	}
-	if c.blockUseConsumed || held.Empty() || !placesBlockOrFluid(registry.Item(held.ItemID)) {
+	if c.blockUseConsumed || c.itemUsedOn || held.Empty() || !placesBlockOrFluid(registry.Item(held.ItemID)) {
 		return
 	}
 	now := c.heldItem(hand)

@@ -131,13 +131,16 @@ func expectLockSound(t *testing.T, click lodestoneClick, x, y, z int32) {
 func TestACompassLocksOntoALodestone(t *testing.T) {
 	locked := lodestoneCompass(t, 1, "minecraft:overworld", 2, 63, 1)
 	plain := servertest.ItemStack(t, "minecraft:compass", 1)
+	boundFull := lodestoneCompass(t, 64, "minecraft:overworld", 2, 63, 1)
+	boundFull.SetUseRemainder(servertest.ItemStack(t, "minecraft:stick", 1))
 	for _, tc := range []struct {
-		name  string
-		count int32
-		want  map[int16]protocol.ItemStack
+		name string
+		give protocol.ItemStack
+		want map[int16]protocol.ItemStack
 	}{
-		{"a stack of one changes in place", 1, map[int16]protocol.ItemStack{int16(player.HotbarSlot): locked}},
-		{"a stack of two splits one off", 2, map[int16]protocol.ItemStack{int16(player.HotbarSlot): plain, int16(player.HotbarSlot + 1): locked}},
+		{"a stack of one changes in place", plain, map[int16]protocol.ItemStack{int16(player.HotbarSlot): locked}},
+		{"a stack of two splits one off", servertest.ItemStack(t, "minecraft:compass", 2), map[int16]protocol.ItemStack{int16(player.HotbarSlot): plain, int16(player.HotbarSlot + 1): locked}},
+		{"a full stack already locked merges back without remainder", boundFull, map[int16]protocol.ItemStack{int16(player.HotbarSlot): boundFull}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -145,7 +148,7 @@ func TestACompassLocksOntoALodestone(t *testing.T) {
 			shapeLodestone(t, srv, 2, 63, 1)
 
 			c := connect().Join("Wanderer")
-			srv.GiveSlot("Wanderer", player.HotbarSlot, servertest.ItemStack(t, "minecraft:compass", tc.count))
+			srv.GiveSlot("Wanderer", player.HotbarSlot, tc.give)
 
 			click := clickBlockAndCollect(t, c, 2, 63, 1)
 			expectLockSound(t, click, 2, 63, 1)

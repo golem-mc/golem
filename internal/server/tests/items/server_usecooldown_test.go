@@ -106,17 +106,37 @@ func TestUsingAnItemOnABlockStartsItsCooldown(t *testing.T) {
 
 func TestEatingABlockWhenPlacementFails(t *testing.T) {
 	t.Parallel()
-	srv, c := consumableWorld(t, `stone[consumable={consume_seconds:0},use_cooldown={seconds:5},use_remainder={id:"stick"}] 2`)
-	pos := srv.PlayerPosition("Eater")
-	x, y, z := rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
-	srv.SetBlock(x, y-1, z, registry.BlockStone.DefaultState())
-	c.UseBlock(x, y-1, z)
-	expectUseCooldown(t, srv, c, "minecraft:stone", 100)
-	c.ExpectNoneWithinTicks(srv, 1, isUseCooldown)
-	if got := srv.InventorySlot("Eater", player.HotbarSlot); registry.Item(got.ItemID) != registry.ItemStone || got.Count != 1 {
-		t.Errorf("hand after eating = %v x %d, want one stone", registry.Item(got.ItemID), got.Count)
-	}
-	if got := srv.InventorySlot("Eater", player.HotbarSlot+1); registry.Item(got.ItemID) != registry.ItemStick || got.Count != 1 {
-		t.Errorf("remainder = %v x %d, want one stick", registry.Item(got.ItemID), got.Count)
-	}
+	t.Run("instant", func(t *testing.T) {
+		t.Parallel()
+		srv, c := consumableWorld(t, `stone[consumable={consume_seconds:0},use_cooldown={seconds:5},use_remainder={id:"stick"}] 2`)
+		pos := srv.PlayerPosition("Eater")
+		x, y, z := rules.BlockOf(pos.X), rules.BlockOf(pos.Y), rules.BlockOf(pos.Z)
+		srv.SetBlock(x, y-1, z, registry.BlockStone.DefaultState())
+		c.UseBlock(x, y-1, z)
+		expectUseCooldown(t, srv, c, "minecraft:stone", 100)
+		c.ExpectNoneWithinTicks(srv, 1, isUseCooldown)
+		if got := srv.InventorySlot("Eater", player.HotbarSlot); registry.Item(got.ItemID) != registry.ItemStone || got.Count != 1 {
+			t.Errorf("hand after eating = %v x %d, want one stone", registry.Item(got.ItemID), got.Count)
+		}
+		if got := srv.InventorySlot("Eater", player.HotbarSlot+1); registry.Item(got.ItemID) != registry.ItemStick || got.Count != 1 {
+			t.Errorf("remainder = %v x %d, want one stick", registry.Item(got.ItemID), got.Count)
+		}
+	})
+	t.Run("build limit", func(t *testing.T) {
+		t.Parallel()
+		srv, c := consumableWorld(t, `stone[consumable={}]`)
+		pos := srv.PlayerPosition("Eater")
+		x, z := rules.BlockOf(pos.X), rules.BlockOf(pos.Z)
+		srv.SetBlock(x, 319, z, registry.BlockStone.DefaultState())
+		c.FacePlayer(float64(x)+0.5, 320, float64(z)+0.5, 0, 90)
+		c.PlaceBlock(x, 319, z, protocol.FaceTop)
+		c.ExpectNoneWithinTicks(srv, 2, func(id int32, _ []byte) bool {
+			return id == protocol.IDPlaySystemChat
+		})
+		if !c.ReadTicks(srv, 40, func(id int32, data []byte) bool {
+			return id == protocol.IDPlayEntityEvent && len(data) == 5 && data[4] == protocol.EntityStatusUseFinished
+		}) {
+			t.Fatal("timed meal did not finish after clicking the build limit")
+		}
+	})
 }
