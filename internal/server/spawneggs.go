@@ -52,7 +52,7 @@ func nonMobEgg(stack protocol.ItemStack) (name string, typ int32, ok bool) {
 	return name, typ, true
 }
 
-func (c *client) spawnNonMobEgg(hand int32, held protocol.ItemStack, name string, typ int32, px, py, pz float64, cx, cy, cz int32) {
+func (c *client) spawnNonMobEgg(hand int32, held protocol.ItemStack, name string, typ int32, px, py, pz float64, cx, cy, cz int32) useOnResult {
 	ws := c.worldScope
 	ws.spawnReason = uint8(plugin.SpawnSpawnerEgg) + 1
 	data := maps.Clone(itemEntityData(held, typ))
@@ -67,41 +67,38 @@ func (c *client) spawnNonMobEgg(hand int32, held protocol.ItemStack, name string
 		data["Rotation"] = nbt.List{Elem: nbt.TypeFloat, Items: []nbt.Tag{nbt.Float(yaw), nbt.Float(0)}}
 	}
 	if _, _, err := ws.Summon(name, px, py, pz, data); err != nil {
-		return
+		return useOnRejected
 	}
 	c.gameEventAtCell(rules.GameEventEntityPlace, cx, cy, cz)
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.spendEgg(hand)
+	return useOnConsumed
 }
 
-func (c *client) useSpawnEgg(hand, x, y, z, face int32) bool {
+func (c *client) useSpawnEgg(hand, x, y, z, face int32) useOnResult {
 	held := c.heldItem(hand)
 	kind, simulated, egg := heldSpawnEgg(held)
 	if !egg {
-		return false
+		return useOnPass
 	}
 	w := c.theWorld()
 	if name, typ, ok := nonMobEgg(held); ok {
 		block := registry.BlockOf(w.BlockAt(x, y, z))
 		if block == registry.BlockSpawner || block == registry.BlockTrialSpawner {
-			c.useSwing = swingNone
-			return true
+			return useOnRejected
 		}
 		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, registry.EntityType(typ).Size().Width/2)
-		c.spawnNonMobEgg(hand, held, name, typ, px, py, pz, cx, cy, cz)
-		return true
+		return c.spawnNonMobEgg(hand, held, name, typ, px, py, pz, cx, cy, cz)
 	}
 	if !simulated || !entity.AllowedAt(kind, w.Difficulty()) {
-		c.useSwing = swingNone
-		return true
+		return useOnRejected
 	}
 	block := registry.BlockOf(w.BlockAt(x, y, z))
 	if block == registry.BlockSpawner || block == registry.BlockTrialSpawner {
 		if !c.theWorld().BoolRule(world.RuleSpawnerBlocks) {
-			c.useSwing = swingNone
 			c.send(protocol.IDPlaySystemChat,
 				systemChatPayload(protocol.Text{Translate: "advMode.notEnabled.spawner"}, false))
-			return true
+			return useOnRejected
 		}
 		var data nbt.Compound
 		if c.PermLevel() >= command.PermLevelModerators {
@@ -110,12 +107,12 @@ func (c *client) useSpawnEgg(hand, x, y, z, face int32) bool {
 			}
 		}
 		c.setSpawnerEntity(hand, kind, data, w, x, y, z, block == registry.BlockTrialSpawner)
-		return true
+		return useOnConsumed
 	}
 	width, _ := entity.KindDims(kind)
 	px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, width/2)
 	c.spawnFromEgg(hand, held, kind, px, py, pz, cx, cy, cz)
-	return true
+	return useOnConsumed
 }
 
 func (c *client) setSpawnerEntity(hand int32, mob entity.MobType, data nbt.Compound, w *world.World, x, y, z int32, trial bool) {

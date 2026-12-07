@@ -820,10 +820,11 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 	}
 	if _, block := item.Block(); !consumed && block {
 		c.useSwing = swingPredicted
-		consumed, err = blockTransformerUseOn.use(c, u)
+		consumed, err = c.useBlockTransformer(hand, x, y, z, face)
 		if err != nil {
 			return err
 		}
+		c.itemUsedOn = consumed
 		if !consumed {
 			c.useSwing = swingNone
 		}
