@@ -382,14 +382,14 @@ func TestEndPortalGoesBothWays(t *testing.T) {
 			}
 			servertest.ExpectEndCredits(t, c, srv)
 			c.PerformRespawn()
-			servertest.WaitFor(t, srv, 400, func() bool {
-				return srv.PlayerDimension(player) == world.DimensionName
-			})
 			if _, ok := servertest.ReadUntil(t, c, servertest.ExpectTimeout, protocol.IDPlayRespawn); !ok {
 				t.Fatal("no respawn arrived for the way back from the end")
 			}
 			if _, ok := servertest.ReadUntilViewSent(t, c); !ok {
 				t.Fatal("the overworld never arrived around the way back")
+			}
+			if got := srv.PlayerDimension(player); got != world.DimensionName {
+				t.Fatalf("return dimension = %q, want %q", got, world.DimensionName)
 			}
 			back := srv.PlayerPosition(player)
 			if back.X != tt.wantX || back.Y != tt.wantY || back.Z != tt.wantZ {
