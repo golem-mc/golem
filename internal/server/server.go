@@ -1042,6 +1042,7 @@ type client struct {
 
 	lastClimbable    [3]int32
 	hasLastClimbable bool
+	combatPending    atomic.Bool
 
 	steps   rules.StepTracker
 	crystal rules.CrystalStep

@@ -582,7 +582,7 @@ func (c *Client) ExpectHealth() HealthReport {
 }
 
 var survivalNoise = Background.Or(ChunkStream).Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent)
+	protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent, protocol.IDPlayCombatEnter, protocol.IDPlayCombatEnd)
 
 func (c *Client) ExpectSurvival(packetID int32) []byte {
 	c.T.Helper()

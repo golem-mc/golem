@@ -245,6 +245,8 @@ func EnchantedStack(t *testing.T, item, enchantment string, level int32) protoco
 }
 
 var hurtNoise = EntityMoves.With(
+	protocol.IDPlayCombatEnd,
+	protocol.IDPlayCombatEnter,
 	protocol.IDPlayContainerSlot,
 	protocol.IDPlayDamageEvent,
 	protocol.IDPlayEntityEquipment,
@@ -296,7 +298,8 @@ const (
 )
 
 var healthNoise = Background.Or(EntityMoves).Or(BlockChanges).With(
-	protocol.IDPlayAckBlockChange, protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
+	protocol.IDPlayAckBlockChange, protocol.IDPlayCombatEnd, protocol.IDPlayCombatEnter,
+	protocol.IDPlayContainerSlot, protocol.IDPlayEntityEquipment,
 	protocol.IDPlayEntityEvent, protocol.IDPlayEntityMetadata, protocol.IDPlayRemoveEntities,
 	protocol.IDPlaySetEntityMotion, protocol.IDPlaySoundEffect, protocol.IDPlayWorldEvent)
 

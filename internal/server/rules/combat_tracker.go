@@ -56,6 +56,7 @@ type CombatEntry struct {
 	Attacker *Killer
 
 	DirectOnly bool
+	NonLiving  bool
 
 	AttackerID   int32
 	Damage       float64
@@ -66,25 +67,38 @@ type CombatEntry struct {
 }
 
 type CombatTracker struct {
-	entries        []CombatEntry
-	lastDamageTick int
-	inCombat       bool
-	takingDamage   bool
+	entries         []CombatEntry
+	lastDamageTick  int
+	combatStartTick int
+	inCombat        bool
 }
 
-func (t *CombatTracker) Record(tick int, entry CombatEntry) {
-	t.recheck(tick)
+type CombatChange struct {
+	Entered, Ended bool
+	Duration       int
+}
+
+func (t *CombatTracker) Record(tick int, entry CombatEntry) CombatChange {
+	change := t.Recheck(tick)
 	entry.Tick = tick
 	t.entries = append(t.entries, entry)
 	t.lastDamageTick = tick
-	t.takingDamage = true
-	if !t.inCombat && entry.Attacker != nil && !entry.DirectOnly {
+	if !t.inCombat && entry.Attacker != nil && !entry.DirectOnly && !entry.NonLiving {
 		t.inCombat = true
+		t.combatStartTick = tick
+		change.Entered = true
 	}
+	return change
 }
 
-func (t *CombatTracker) Clear() {
+func (t *CombatTracker) End(tick int) CombatChange {
+	change := CombatChange{Ended: t.inCombat, Duration: tick - t.combatStartTick}
 	*t = CombatTracker{}
+	return change
+}
+
+func (t *CombatTracker) TakingDamage() bool {
+	return len(t.entries) != 0
 }
 
 func (t *CombatTracker) WithAttackers(name func(attackerID int32) *Killer) CombatTracker {
@@ -98,8 +112,7 @@ func (t *CombatTracker) WithAttackers(name func(attackerID int32) *Killer) Comba
 	return c
 }
 
-func (t *CombatTracker) Attackers(tick int) []int32 {
-	t.recheck(tick)
+func (t *CombatTracker) Attackers() []int32 {
 	var ids []int32
 	for _, v := range t.entries {
 		if id := v.AttackerID; id != 0 {
@@ -110,7 +123,7 @@ func (t *CombatTracker) Attackers(tick int) []int32 {
 }
 
 func (t *CombatTracker) KillCredit(tick int, player *Killer, remembered bool, alive func(attackerID int32) bool) *CombatEntry {
-	t.recheck(tick)
+	t.Recheck(tick)
 	credit := func(e *CombatEntry) *CombatEntry {
 		if tick-e.Tick <= killCreditTicks && (alive == nil || alive(e.AttackerID)) {
 			return e
@@ -132,14 +145,15 @@ func (t *CombatTracker) KillCredit(tick int, player *Killer, remembered bool, al
 	return nil
 }
 
-func (t *CombatTracker) recheck(tick int) {
+func (t *CombatTracker) Recheck(tick int) CombatChange {
 	reset := resetDamageTicks
 	if t.inCombat {
 		reset = resetCombatTicks
 	}
-	if t.takingDamage && tick-t.lastDamageTick > reset {
-		t.Clear()
+	if t.TakingDamage() && tick-t.lastDamageTick > reset {
+		return t.End(tick)
 	}
+	return CombatChange{}
 }
 
 func isFallVariantType(damageType registry.DamageType) bool {

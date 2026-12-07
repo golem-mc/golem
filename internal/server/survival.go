@@ -197,6 +197,7 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		entry := rules.CombatEntry{DamageType: damageType, Damage: amount, FallDistance: fall}
 		if cause != nil {
 			entry.Attacker = cause.killer
+			entry.NonLiving = cause.nonLiving
 			if entry.Attacker == nil && cause.directName != nil {
 				entry.Attacker, entry.DirectOnly = &rules.Killer{Name: *cause.directName}, true
 			}
@@ -244,7 +245,7 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		c.player.UpdateVitals(func(v *player.Vitals) { v.FallDistance = 0 })
 		// Release combatMu before resolving attackers, which takes s.mu.
 		c.combatMu.Lock()
-		ids := c.combat.Attackers(tick)
+		ids := c.combat.Attackers()
 		c.combatMu.Unlock()
 		live := make(map[int32]bool, len(ids))
 		for _, id := range ids {
@@ -258,7 +259,8 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		if e := c.combat.KillCredit(tick, creditKiller, remembered, alive); e != nil {
 			creditID = e.AttackerID
 		}
-		c.combat.Clear()
+		change := c.combat.End(tick)
+		c.combatPending.Store(false)
 		c.combatMu.Unlock()
 		c.die(message, damageType, cause)
 		credited := false
@@ -284,6 +286,7 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 			killer.Blow = &blow
 			c.killedByEntityAdvancements(killer)
 		}
+		c.sendCombatChange(change)
 	}
 	c.hurtAdvancements(damageType, cause, original, amount, blocked > 0)
 	return true, softened
@@ -341,8 +344,27 @@ func (c *client) recordCombat(tick int, entry rules.CombatEntry) {
 		entry.Location = rules.FallLocationWater
 	}
 	c.combatMu.Lock()
-	c.combat.Record(tick, entry)
+	change := c.combat.Record(tick, entry)
+	c.combatPending.Store(true)
 	c.combatMu.Unlock()
+	c.sendCombatChange(change)
+}
+
+func (c *client) sendCombatChange(change rules.CombatChange) {
+	if change.Ended {
+		c.send(protocol.IDPlayCombatEnd, combatEndPayload(change.Duration))
+	}
+	if change.Entered {
+		c.send(protocol.IDPlayCombatEnter, nil)
+	}
+}
+
+func (c *client) endCombat() rules.CombatChange {
+	tick := c.player.Vitals().AgeTicks
+	c.combatMu.Lock()
+	defer c.combatMu.Unlock()
+	c.combatPending.Store(false)
+	return c.combat.End(tick)
 }
 
 func (c *client) playerBlow(cause *damageCause) *client {
@@ -657,6 +679,13 @@ func (c *client) tickVitals() {
 		}
 	}
 
+	if tick := before.AgeTicks + 1; tick%20 == 0 && c.combatPending.Load() && !before.Dead {
+		c.combatMu.Lock()
+		change := c.combat.Recheck(tick)
+		c.combatPending.Store(c.combat.TakingDamage())
+		c.combatMu.Unlock()
+		c.sendCombatChange(change)
+	}
 	c.tellEnvironment(c.player.Vitals())
 	c.tellBody()
 
@@ -2317,6 +2346,12 @@ func entityEventPayload(entityID int32, status uint8) []byte {
 	var b protocol.Buffer
 	b.PutI32(entityID)
 	b.PutU8(status)
+	return b.Bytes()
+}
+
+func combatEndPayload(duration int) []byte {
+	var b protocol.Buffer
+	b.PutVarInt(int32(duration))
 	return b.Bytes()
 }
 

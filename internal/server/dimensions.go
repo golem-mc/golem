@@ -471,6 +471,11 @@ func (c *client) enterDimensionHeld(dim *dimension, move command.Move, respawn r
 		if err := c.writePacket(protocol.IDPlayCommands, "commands", tree); err != nil {
 			return err
 		}
+		if change := c.endCombat(); change.Ended {
+			if err := c.writePacket(protocol.IDPlayCombatEnd, "combat end", combatEndPayload(change.Duration)); err != nil {
+				return err
+			}
+		}
 		if err := c.writePacket(protocol.IDPlaySyncPosition, "synchronize player position", positionSync); err != nil {
 			return err
 		}
