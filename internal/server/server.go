@@ -463,7 +463,7 @@ type Server struct {
 	cartColsEmptyWorld atomic.Pointer[world.World]
 
 	cartColBuffer        cartColumns
-	hopperVehicleQueried bool // tick goroutine only
+	hopperVehicleQueries int // tick goroutine only
 
 	pickupCands map[*world.World]*pickupCands
 

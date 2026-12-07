@@ -815,7 +815,7 @@ func (s *Server) tickBlockEntities() {
 			clear(dim.tickingBuf[n:old])
 		}
 		dim.sulfur.reset()
-		s.hopperVehicleQueried = false
+		s.hopperVehicleQueries = 0
 		var indexedItems, indexedCarts bool
 		var tickCache [8][8]struct {
 			pos        world.ChunkPos
@@ -891,7 +891,7 @@ func (s *Server) tickBlockEntities() {
 					indexedItems = true
 				}
 				s.tickHopper(dim.w, be, age)
-				if !indexedCarts && s.hopperVehicleQueried && i+1 < len(dim.tickingBuf) {
+				if !indexedCarts && s.hopperVehicleQueries >= cartIndexQueries && i+cartIndexQueries < len(dim.tickingBuf) {
 					// Take the vehicle locks outside the hopper's block entity lock.
 					s.indexCartColumns(dim.w)
 					indexedCarts = true

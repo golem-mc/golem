@@ -436,3 +436,6 @@ func filledOf(slots []protocol.ItemStack) uint64 {
 	}
 	return m
 }
+
+// Fewer vehicle queries than this per tick are cheaper through the chunk index than one column index.
+const cartIndexQueries = 64
