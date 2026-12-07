@@ -5,16 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
-// TestNewWorldWritesWhatVanillaNeedsToOpenIt checks the files a world this
-// server creates starts with: a level.dat carrying DataVersion, version and
-// the spawn and difficulty compounds, and a world_gen_settings.dat with
-// the seed and each dimension's generator, laid out as a fresh vanilla
-// world's are.
 func TestNewWorldWritesWhatVanillaNeedsToOpenIt(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -77,18 +71,15 @@ func TestNewWorldWritesWhatVanillaNeedsToOpenIt(t *testing.T) {
 					t.Errorf("%s generator = %q, want %q", name, got, kind)
 				}
 			}
-			if lt, flat, ok := storedGenerator(dir); !ok ||
-				(lt == "minecraft:flat") != (tc.kind == "minecraft:flat") ||
-				(flat != nil) != (tc.kind == "minecraft:flat") {
-				t.Errorf("storedGenerator = %q, %v, %v", lt, flat, ok)
+			cfg := storedGenerator(dir)
+			wantFlat := tc.kind == levelTypeFlat
+			if cfg.levelType == "" || (cfg.levelType == levelTypeFlat) != wantFlat || (cfg.flat != nil) != wantFlat {
+				t.Errorf("storedGenerator = %+v, want %s", cfg, tc.kind)
 			}
 		})
 	}
 }
 
-// TestAWorldKeepsTheSeedVanillaStores checks that the seed of a world whose
-// level.dat vanilla rewrote, with no seed field of its own left, is read from
-// world_gen_settings.dat, and that the file is not overwritten by a save.
 func TestAWorldKeepsTheSeedVanillaStores(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -129,16 +120,11 @@ func TestAWorldKeepsTheSeedVanillaStores(t *testing.T) {
 	if string(after) != string(before) {
 		t.Error("the save rewrote an existing world_gen_settings.dat")
 	}
-	if lt, _, ok := storedGenerator(dir); !ok || lt != "minecraft:normal" {
-		t.Errorf("storedGenerator = %q, %v; want minecraft:normal", lt, ok)
+	if cfg := storedGenerator(dir); cfg.levelType != "minecraft:normal" {
+		t.Errorf("storedGenerator = %+v, want minecraft:normal", cfg)
 	}
 }
 
-// TestAnOlderWorldIsLeftToVanillasUpgrade checks a level.dat from before
-// 26.1, which still holds the world-gen settings and game rules: a save here
-// keeps its versions, so vanilla still upgrades it and extracts them, and
-// writes no world_gen_settings.dat of its own over them. The generator it
-// names is still the one this server picks.
 func TestAnOlderWorldIsLeftToVanillasUpgrade(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -157,8 +143,8 @@ func TestAnOlderWorldIsLeftToVanillasUpgrade(t *testing.T) {
 		"GameRules":        nbt.Compound{"minecraft:keep_inventory": nbt.Byte(1)},
 		"SpawnX":           nbt.Int(5), "SpawnY": nbt.Int(80), "SpawnZ": nbt.Int(5),
 	})
-	if lt, _, ok := storedGenerator(dir); !ok || lt != "minecraft:amplified" {
-		t.Errorf("storedGenerator = %q, %v; want minecraft:amplified from WorldGenSettings", lt, ok)
+	if cfg := storedGenerator(dir); cfg.levelType != "minecraft:amplified" {
+		t.Errorf("storedGenerator = %+v, want minecraft:amplified from WorldGenSettings", cfg)
 	}
 
 	w, _ := NewWorld(dir, &OverworldGenerator{deferred: true})
@@ -271,80 +257,117 @@ func TestDisabledStructuresReachTheNewWorldFile(t *testing.T) {
 	}
 }
 
-// TestASingleBiomeWorldReopensAsItsPreset checks a single_biome_surface world
-// records vanilla's fixed plains biome source with the overworld's noise
-// settings, and that the world reopens as that preset whatever level-type
-// server.properties names.
 func TestASingleBiomeWorldReopensAsItsPreset(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	w, err := NewWorld(dir, NewOverworldGeneratorFor("single_biome_surface", 1))
-	if err != nil {
-		t.Fatal(err)
+	reopen := func(t *testing.T, dir, seed, biome string, noise overworldPreset) {
+		t.Helper()
+		w, err := NewWorld(dir, NewGenerator(dir, levelTypeNormal, seed, "{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.Close()
+		g, ok := w.gen.(*OverworldGenerator)
+		if !ok {
+			t.Fatalf("reopened generator = %T, want an overworld", w.gen)
+		}
+		if got := g.PossibleBiomes(); len(got) != 1 || got[0] != biome {
+			t.Errorf("reopened world has %d possible biomes, want only %s", len(got), biome)
+		}
+		if got := g.terrainPreset(); got != noise {
+			t.Errorf("reopened terrain = %s, want %s", got.settings(), noise.settings())
+		}
+		if got := g.NewBiomeProbe()(1000, 0, -1000); got != biome {
+			t.Errorf("biome at (1000, 0, -1000) = %s, want %s", got, biome)
+		}
 	}
-	w.Close()
-	settings, err := readSavedData(dir, worldGenFile)
-	if err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		name  string
+		biome string
+		noise overworldPreset
+		seed  string
+	}{
+		{"plains", "minecraft:plains", presetNormal, ""},
+		{"desert", "minecraft:desert", presetNormal, "1"},
+		{"amplified", "minecraft:desert", presetAmplified, ""},
+		{"large_biomes", "minecraft:desert", presetLargeBiomes, "2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeLevelDat(t, dir, nbt.Compound{"DataVersion": nbt.Int(dataVersion), "RandomSeed": nbt.Long(1)})
+			want := nbt.Compound{
+				"type": nbt.String("minecraft:noise"), "settings": nbt.String(tc.noise.settings()),
+				"biome_source": nbt.Compound{"type": nbt.String("minecraft:fixed"), "biome": nbt.String(tc.biome)},
+			}
+			var g Generator
+			if tc.biome == "minecraft:plains" {
+				g = NewOverworldGeneratorFor(levelTypeSingleBiome, 1)
+			} else {
+				var err error
+				g, err = StemGenerator(want, overworldShapeForTest(t), 1, true)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			w, err := NewWorld(dir, g)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.Save()
+			if err := w.Close(); err != nil {
+				t.Fatal(err)
+			}
+			settings, err := readSavedData(dir, worldGenFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gen, _ := overworldGenerator(settings)
+			if !nbt.Equal(gen, want) {
+				t.Fatalf("saved generator = %v, want %v", gen, want)
+			}
+			reopen(t, dir, tc.seed, tc.biome, tc.noise)
+		})
 	}
-	gen, _ := overworldGenerator(settings)
-	source, _ := nbt.Get[nbt.Compound](gen, "biome_source")
-	kind, _ := nbt.Get[nbt.String](source, "type")
-	biome, _ := nbt.Get[nbt.String](source, "biome")
-	noise, _ := nbt.Get[nbt.String](gen, "settings")
-	if kind != "minecraft:fixed" || biome != "minecraft:plains" || noise != "minecraft:overworld" {
-		t.Errorf("generator = %v, want a fixed plains source with minecraft:overworld settings", gen)
-	}
-	g, ok := NewGenerator(dir, "minecraft:normal", "", "{}").(*OverworldGenerator)
-	if !ok || g.preset != presetSingleBiome {
-		t.Fatalf("reopened generator = %#v, want the single_biome_surface preset", g)
-	}
-	w, err = NewWorld(dir, g)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer w.Close()
-	if got := g.PossibleBiomes(); len(got) != 1 || got[0] != "minecraft:plains" {
-		t.Errorf("PossibleBiomes = %v, want only plains", got)
+	for _, tc := range []struct {
+		name    string
+		version int32
+		options nbt.Tag
+		biome   string
+	}{
+		{"buffet", 2230, nbt.Compound{"biome_source": nbt.Compound{
+			"type": nbt.String("minecraft:fixed"), "options": nbt.Compound{"biomes": nbt.List{
+				Elem: nbt.TypeString, Items: []nbt.Tag{nbt.String("minecraft:desert"), nbt.String("minecraft:plains")},
+			}},
+		}}, "minecraft:desert"},
+		{"buffet_json", 1502, nbt.String(`{"biome_source":{"type":"minecraft:fixed","options":{"biomes":["minecraft:mountains"]}}}`), "minecraft:windswept_hills"},
+		{"buffet_defaults", 2230, nbt.Compound{}, "minecraft:ocean"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeLevelDat(t, dir, nbt.Compound{
+				"DataVersion": nbt.Int(tc.version), "RandomSeed": nbt.Long(1),
+				"generatorName": nbt.String("buffet"), "generatorOptions": tc.options,
+			})
+			reopen(t, dir, "", tc.biome, presetNormal)
+		})
 	}
 }
 
-// TestWorldGenSettingsKeepAFixedBiomeAndItsTerrain checks that a single-biome
-// generator is saved with its own biome and noise settings.
-func TestWorldGenSettingsKeepAFixedBiomeAndItsTerrain(t *testing.T) {
-	g := &OverworldGenerator{preset: presetSingleBiome, terrain: presetAmplified, single: terrain.OverworldDesert, hasSingle: true}
-	gen := overworldNoiseGenerator(g.preset, g.singleBiome(), g.terrain)
-	src, _ := nbt.Get[nbt.Compound](gen, "biome_source")
-	if biome, _ := nbt.Get[nbt.String](src, "biome"); biome != "minecraft:desert" {
-		t.Errorf("saved biome = %q, want minecraft:desert", biome)
-	}
-	if settings, _ := nbt.Get[nbt.String](gen, "settings"); settings != levelTypeAmplified {
-		t.Errorf("saved settings = %q, want %s", settings, levelTypeAmplified)
-	}
-}
-
-// TestStoredGeneratorReadsAPre116GeneratorName checks the level-type a
-// pre-1.16 level.dat's generatorName maps to.
-// vanilla: WorldGenSettingsFix.fix
 func TestStoredGeneratorReadsAPre116GeneratorName(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]string{
 		"amplified": levelTypeAmplified, "largeBiomes": levelTypeLargeBiomes, "flat": levelTypeFlat,
 		"debug_all_block_states": levelTypeDebug, "default": levelTypeNormal, "default_1_1": levelTypeNormal,
-		"customized": levelTypeNormal, "buffet": levelTypeNormal,
+		"customized": levelTypeNormal,
 	} {
 		dir := t.TempDir()
 		writeLevelDat(t, dir, nbt.Compound{"generatorName": nbt.String(name), "DataVersion": nbt.Int(2230)})
-		got, flat, ok := storedGenerator(dir)
-		if !ok || got != want || (got == levelTypeFlat) != (flat != nil) {
-			t.Errorf("%s: storedGenerator = %q, %v, %v; want %q", name, got, flat, ok, want)
+		got := storedGenerator(dir)
+		if got.levelType != want || (want == levelTypeFlat) != (got.flat != nil) {
+			t.Errorf("%s: storedGenerator = %+v, want %q", name, got, want)
 		}
 	}
 }
 
-// TestAPre118FlatWorldKeepsItsGroundAtY0 checks which saved flat worlds get
-// 64 blocks of air under their layers.
-// vanilla: WorldGenSettingsHeightAndBiomeFix, AddFlagIfNotPresentFix
 func TestAPre118FlatWorldKeepsItsGroundAtY0(t *testing.T) {
 	t.Parallel()
 	raised := func(t *testing.T, flat *FlatGenerator) bool {
@@ -380,14 +403,14 @@ func TestAPre118FlatWorldKeepsItsGroundAtY0(t *testing.T) {
 		}
 		dir := t.TempDir()
 		writeLevelDat(t, dir, level)
-		_, flat, _ := storedGenerator(dir)
+		flat := storedGenerator(dir).flat
 		if got := raised(t, flat); got != tc.want {
 			t.Errorf("DataVersion %d, flag %v: raised = %v, want %v", tc.version, tc.flag, got, tc.want)
 		}
 	}
 	dir := t.TempDir()
 	writeLevelDat(t, dir, nbt.Compound{"generatorName": nbt.String("flat"), "DataVersion": nbt.Int(2230)})
-	if _, flat, _ := storedGenerator(dir); !raised(t, flat) || len(flat.layers) != 4 {
+	if flat := storedGenerator(dir).flat; !raised(t, flat) || len(flat.layers) != 4 {
 		t.Errorf("1.15 default flat layers = %v, want 64 air under the default preset", flat.layers)
 	}
 }
