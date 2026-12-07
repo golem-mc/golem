@@ -357,20 +357,6 @@ func (p *Physics) FarmlandFallenOn(x, y, z int32, fallDistance float64) []BlockC
 
 // --- Crops ---
 
-// cropCanSurvive: on farmland, with raw light 8 or more. A pitcher crop's upper
-// half is DoublePlantBlock.canSurvive's, which only needs the lower half.
-// vanilla: CropBlock.canSurvive
-func cropCanSurvive(w BlockReader, x, y, z int32) bool {
-	if rawLightAt(w, x, y, z) < 8 {
-		return false
-	}
-	return farmlandBelow(w, x, y, z)
-}
-
-func farmlandBelow(w BlockReader, x, y, z int32) bool {
-	return registry.BlockOf(w.BlockAt(x, y-1, z)) == registry.BlockFarmland
-}
-
 // cropTick: in light 9 or more, an unripe crop rolls a growth step, likelier
 // the richer the 3x3 ground, written with flag 2 (observers still see it).
 // Beetroot first rolls its own die, skipping one random tick in three.
