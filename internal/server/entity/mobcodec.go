@@ -281,8 +281,8 @@ func (m *Mob) kindFields(c mobCodec, now func() int64) {
 		if m.Chested() {
 			c.flag("ChestedHorse", &m.Horse.Chest, 0)
 		}
-		if !load {
-			registry.PutSlottedItems(c.output(), m.Horse.Items, false)
+		if !load && m.Chested() && m.Horse.Chest {
+			registry.PutSlottedItems(c.output(), m.Horse.Items, true)
 		}
 		switch {
 		case IsCamel(m.Type):

@@ -44,7 +44,9 @@ func TestItemStorageSlots(t *testing.T) {
 
 	item(none, "item replace entity "+mule+" horse.3 with stone")
 	item(refused, "item replace entity "+mule+" horse.chest with dirt")
+	item("arguments.nbtpath.nothing_found", "data get entity "+mule+" Items")
 	item(set, "item replace entity "+mule+" horse.chest with chest")
+	query(mule, "Items", "[]")
 	item(set, "item replace entity "+mule+" horse.3 with stone")
 	query(mule, "ChestedHorse", "1b")
 	query(mule, "Items", "stone")
