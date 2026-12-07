@@ -472,7 +472,7 @@ func (t *mobDimTick) died(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent)
 	xpTaken, spread := s.physicsFor(w).SculkCatalystDeath(ev.Mob.X, ev.Mob.Y, ev.Mob.Z, func() int { return ev.Mob.RollExperience(killer) })
 	if spread && ev.Mob.LastHurtByPlayer() {
 		if k, ok := in.clientByEntityID[ev.Mob.PlayerCreditID]; ok {
-			k.killedNearSculkCatalystAdvancements()
+			k.killedNearSculkCatalystAdvancements(mobVictim(k, ev.Mob))
 		}
 	}
 	if chest := ev.Mob.TakeChest(); len(chest) > 0 {
@@ -523,9 +523,7 @@ func (t *mobDimTick) killCredit(fx *mobEffects, in *mobTickInputs, ev entity.Mob
 			k.scoreKill(scoreboard.Holder{Name: ent.uuidText, Display: func() nbt.Tag {
 				return protocol.TextTag(entityDisplayName(s.scoreboard, typeName, id, custom))
 			}}, false)
-			loot := frozenMobLoot(ev.Mob)
-			loot.Place = mobPlace(ev.Mob)
-			k.killedEntityAdvancements(advancement.Entity{Loot: func() rules.LootEntity { return *loot }, Blow: killingBlow(k, ev.Mob)})
+			k.killedEntityAdvancements(mobVictim(k, ev.Mob))
 		}
 	}
 	if ev.Mob.HurtByPlayer {
@@ -783,6 +781,12 @@ func landingDust(w *world.World, ev entity.MobEvent) mobSend {
 	return mobSend{w: w, id: protocol.IDPlayLevelParticles,
 		data: blockParticlesPayload(protocol.ParticleBlock, ev.BlockState, ev.X, ev.Y, ev.Z, 0, 0, 0, 0.15, ev.Count),
 		near: true, x: ev.X, y: ev.Y, z: ev.Z, radius: particleRange}
+}
+
+func mobVictim(k *client, m *entity.Mob) advancement.Entity {
+	loot := frozenMobLoot(m)
+	loot.Place = mobPlace(m)
+	return advancement.Entity{Loot: func() rules.LootEntity { return *loot }, Blow: killingBlow(k, m)}
 }
 
 func killingBlow(k *client, m *entity.Mob) *advancement.Blow {

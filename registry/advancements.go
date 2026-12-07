@@ -51,7 +51,7 @@ type AdvancementCriterion struct {
 	// Contexts holds the loot conditions over the other entities of the trigger's context (entity, parent, partner, child, zombie, villager, source, cause, lightning, projectile), each list of which must all hold of that entity; VictimConds is one condition list per victims entry, or the one for a lightning_strike bystander.
 	Contexts    map[string][]LootCondition
 	VictimConds [][]LootCondition
-	// Damage is the damage test of a player_killed_entity, entity_killed_player, player_hurt_entity or entity_hurt_player criterion; nil for none.
+	// Damage is the damage test of a player_killed_entity, entity_killed_player, kill_mob_near_sculk_catalyst, player_hurt_entity or entity_hurt_player criterion; nil for none.
 	Damage *AdvancementDamage
 	// EffectStates is the amplifier, duration, ambient and visible tests of an effects_changed effect, by name.
 	EffectStates map[string]LootEffectPredicate
@@ -81,6 +81,8 @@ type AdvancementCriterion struct {
 	// Distance bounds how far a nether_travel, fall_from_height, levitation or ride_entity_in_lava criterion's player got from where it started; its Horizontal bounds a used_ender_eye player's distance from the structure the eye flies to.
 	Distance AdvancementDistance
 	StartY   AdvancementRange
+	// Duration bounds a levitation criterion's duration in ticks.
+	Duration AdvancementRange
 	// Signal bounds a target_hit criterion's redstone signal, 0 to 15.
 	Signal AdvancementRange
 	// Occupied, Full and Empty bound an inventory_changed criterion's counts of occupied, full and empty inventory slots.
