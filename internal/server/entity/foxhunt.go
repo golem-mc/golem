@@ -478,7 +478,10 @@ func (m *Mob) foxFinishMeal(events []MobEvent) []MobEvent {
 		if action.Type != registry.PlaySound {
 			continue
 		}
-		events = append(events, m.consumeEffectSound(action.Sound))
+		effectSound := m.consumeSoundEvent(action.Sound, 1, 1)
+		effectSound.Unmuted = true
+		effectSound.Centred = true
+		events = append(events, effectSound)
 	}
 	before := m.MainHand.Count
 	stack := m.MainHand
@@ -502,10 +505,4 @@ func (m *Mob) consumeSoundEvent(sound protocol.SoundHolder, volume, pitch float3
 		event.SoundHolder = &inline
 	}
 	return event
-}
-
-func (m *Mob) consumeEffectSound(sound protocol.SoundHolder) MobEvent {
-	ev := m.consumeSoundEvent(sound, 1, 1)
-	ev.Unmuted, ev.Centred = true, true
-	return ev
 }

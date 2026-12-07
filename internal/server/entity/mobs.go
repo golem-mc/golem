@@ -62,8 +62,6 @@ const (
 	MobDragonSwept
 	MobBodyBroke
 	MobEffectChanged
-	MobTotemSaved
-	MobConsumeTeleport
 	MobLeashDropped
 	MobTentacleReset
 	MobPassengersChanged
@@ -172,7 +170,6 @@ type MobEvent struct {
 	Hoglin     *HoglinBlow
 	Magic      float64
 	DamageType registry.DamageType
-	Diameter   float32
 	Player     Player
 
 	X, Y, Z float64
@@ -209,7 +206,6 @@ type MobEvent struct {
 	Pitch         float32
 	Centred       bool
 	Unmuted       bool
-	Directional   bool
 	Volume        float32
 	Status        int32
 	Into          MobType

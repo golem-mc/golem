@@ -315,7 +315,7 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 			}
 		}
 	}
-	s.mobsMu.Unlock()
+	s.unlockMobDamage()
 	for _, kb := range pushes {
 		s.applyMobKnockback(kb)
 	}

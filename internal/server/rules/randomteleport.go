@@ -1,7 +1,6 @@
 package rules
 
 import (
-	"iter"
 	"math"
 	"math/rand"
 
@@ -19,10 +18,14 @@ type RandomTeleportWorld interface {
 	LogicalHeight() int32
 }
 
-const randomTeleportAttempts = 16
+const RandomTeleportAttempts = 16
 
 func RandomTeleport(w RandomTeleportWorld, x, y, z float64, diameter float32, dice *rand.Rand) (nx, ny, nz float64, ok bool) {
-	for target := range RandomTeleportTargets(w, x, y, z, diameter, dice) {
+	for range RandomTeleportAttempts {
+		target, loaded := RandomTeleportTarget(w, x, y, z, diameter, dice)
+		if !loaded {
+			continue
+		}
 		if nx, ny, nz, ok := landRandomTeleport(w, target.X, target.Y, target.Z); ok {
 			return nx, ny, nz, true
 		}
@@ -30,21 +33,15 @@ func RandomTeleport(w RandomTeleportWorld, x, y, z float64, diameter float32, di
 	return 0, 0, 0, false
 }
 
-func RandomTeleportTargets(w RandomTeleportWorld, x, y, z float64, diameter float32, dice *rand.Rand) iter.Seq[player.Position] {
-	return func(yield func(player.Position) bool) {
-		d := float64(diameter)
-		minY := float64(w.MinY())
-		maxY := minY + float64(w.LogicalHeight()) - 1
-		for range randomTeleportAttempts {
-			tx := x + (dice.Float64()-0.5)*d
-			ty := math.Min(math.Max(y+(dice.Float64()-0.5)*d, minY), maxY)
-			tz := z + (dice.Float64()-0.5)*d
-			tx, tz = w.ClampToBorder(tx, tz)
-			if w.ChunkLoadedAt(BlockOf(tx), BlockOf(tz)) && !yield(player.Position{X: tx, Y: ty, Z: tz}) {
-				return
-			}
-		}
-	}
+func RandomTeleportTarget(w RandomTeleportWorld, x, y, z float64, diameter float32, dice *rand.Rand) (player.Position, bool) {
+	d := float64(diameter)
+	minY := float64(w.MinY())
+	maxY := minY + float64(w.LogicalHeight()) - 1
+	x += (dice.Float64() - 0.5) * d
+	y = math.Min(math.Max(y+(dice.Float64()-0.5)*d, minY), maxY)
+	z += (dice.Float64() - 0.5) * d
+	x, z = w.ClampToBorder(x, z)
+	return player.Position{X: x, Y: y, Z: z}, w.ChunkLoadedAt(BlockOf(x), BlockOf(z))
 }
 
 func landRandomTeleport(w RandomTeleportWorld, x, y, z float64) (nx, ny, nz float64, ok bool) {

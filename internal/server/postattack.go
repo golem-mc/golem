@@ -267,6 +267,7 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		sound, volume, pitch := mobSound(m, true), m.SoundVolume(), m.VoicePitch()
 		vx, vy, vz := m.VX, m.VY, m.VZ
 		taken := healthBefore - m.Health
+		defer s.takeMobProtection().tell()
 		s.mobsMu.Unlock()
 		if hurt.Accepted && owner.player != nil {
 			self := owner.player.LootEntity

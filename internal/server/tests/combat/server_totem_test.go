@@ -3,44 +3,70 @@ package combat
 import (
 	"math"
 	"slices"
+	"sync/atomic"
 	"testing"
 
-	"github.com/golem-mc/golem/internal/server/servertest"
-
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
 )
 
 func TestCustomDeathProtectionTeleportsAndPlaysSound(t *testing.T) {
 	t.Parallel()
 	const chorus = "minecraft:item.chorus_fruit.teleport"
-	const stick = `stick[minecraft:death_protection={death_effects:[{type:"minecraft:teleport_randomly",diameter:16},{type:"minecraft:play_sound",sound:"minecraft:item.chorus_fruit.teleport"}]}]`
+	const bell = "minecraft:block.bell.use"
+	const stick = `stick[minecraft:death_protection={death_effects:[{type:"minecraft:teleport_randomly",diameter:16},{type:"minecraft:play_sound",sound:"minecraft:block.bell.use"}]}]`
 	for _, holder := range []string{"player", "fox"} {
 		t.Run(holder, func(t *testing.T) {
 			t.Parallel()
-			srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Holder", servertest.OpsListing(t, "Holder"))
+			cfg := servertest.SurvivalConfig()
+			cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+			srv, c := servertest.Join(t, cfg, "Holder", servertest.OpsListing(t, "Holder"))
 			servertest.HoldTicks(t, srv)
 			target, id := "@s", c.PlayerEntityID
 			category, teleportSound := int32(protocol.SoundCategoryPlayer), chorus
+			var stand int32
+			var damageAtStart atomic.Bool
 			if holder == "fox" {
 				c.MoveToGround(8, 64, 8, true)
 				c.ChatCommand("summon fox 8 73 8 {NoAI:1b,NoGravity:1b}")
 				id = c.ExpectMobSpawn(protocol.EntityTypeFox).EntityID
 				target = "@e[type=fox,limit=1]"
+				stand = srv.SpawnArmorStand(8, 73, 8)
+				c.ChatCommand("ride " + target + " mount @e[type=armor_stand,limit=1]")
+				if got := servertest.AwaitPassengersFor(c, stand); !slices.Equal(got, []int32{id}) {
+					t.Fatalf("stand passengers before damage = %v, want [%d]", got, id)
+				}
 				category, teleportSound = protocol.SoundCategoryNeutral, "minecraft:entity.fox.teleport"
 			} else {
 				c.MoveToGround(8, 73, 8, false)
+				srv.ObserveGameEvents(func(event string, x, y, z float64) {
+					if event == "minecraft:entity_damage" {
+						damageAtStart.Store(x == 8 && y == 73 && z == 8)
+					}
+				})
 			}
 			c.ChatCommand("item replace entity " + target + " weapon.mainhand with " + stick)
 			c.ChatCommand("damage " + target + " 100 generic")
 			var sounds []string
-			saved := c.ReadTicks(srv, 3, func(packet int32, data []byte) bool {
+			var bellAt [3]int32
+			dismounted := false
+			saved := c.ReadTicks(srv, 0, func(packet int32, data []byte) bool {
 				switch packet {
+				case protocol.IDPlaySetPassengers:
+					vehicle, riders := servertest.ReadPassengers(c, data)
+					if vehicle == stand && len(riders) == 0 && len(sounds) == 0 {
+						dismounted = true
+					}
 				case protocol.IDPlaySoundEffect:
-					name, source, _, _, _, _, _ := servertest.ReadAmbient(t, data)
-					if source == category && (name == chorus || name == teleportSound) {
+					name, source, x, y, z, _, _ := servertest.ReadAmbient(t, data)
+					if source == category && (name == bell || name == teleportSound) {
 						sounds = append(sounds, name)
+						if name == bell {
+							bellAt = [3]int32{x, y, z}
+						}
 					}
 				case protocol.IDPlayEntityEvent:
 					r := protocol.NewReader(data)
@@ -48,14 +74,22 @@ func TestCustomDeathProtectionTeleportsAndPlaysSound(t *testing.T) {
 				}
 				return false
 			})
-			if !saved || !slices.Equal(sounds, []string{teleportSound, chorus}) {
-				t.Errorf("totem animation = %v, sounds before it = %v, want %s then %s", saved, sounds, teleportSound, chorus)
+			if !saved || !slices.Equal(sounds, []string{teleportSound, bell}) {
+				t.Errorf("totem animation = %v, sounds before it = %v, want %s then %s", saved, sounds, teleportSound, bell)
 			}
 			pos := srv.PlayerPosition("Holder")
-			x, z, health := pos.X, pos.Z, srv.PlayerHealth("Holder")
+			x, y, z, health := pos.X, pos.Y, pos.Z, srv.PlayerHealth("Holder")
 			if holder == "fox" {
-				x, _, z, _ = srv.MobPos(id)
+				x, y, z, _ = srv.MobPos(id)
 				health, _ = srv.MobHealth(id)
+				if !dismounted {
+					t.Error("stand did not release its passenger before the teleport sound")
+				}
+			} else if !damageAtStart.Load() {
+				t.Error("missing entity_damage at the hit position")
+			}
+			if want := [3]int32{int32(math.Floor(x))*8 + 4, int32(math.Floor(y))*8 + 4, int32(math.Floor(z))*8 + 4}; bellAt != want {
+				t.Errorf("bell position = %v, want %v at the destination", bellAt, want)
 			}
 			if health != 1 || x == 8 && z == 8 || math.Abs(x-8) > 8 || math.Abs(z-8) > 8 {
 				t.Errorf("health = %v, position = (%v, %v), want half a heart at a new position within the teleport diameter", health, x, z)

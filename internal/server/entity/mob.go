@@ -1456,7 +1456,8 @@ type Mob struct {
 
 	MainHand, OffHand                protocol.ItemStack
 	EquipmentRevision                uint64
-	totemEvents                      []MobEvent
+	TotemSaved                       bool
+	DeathProtection                  func(*Mob, []registry.ConsumeEffect)
 	Worn                             [4]protocol.ItemStack
 	DropChances                      [6]float32
 	BodyDropChance, SaddleDropChance float32
@@ -2906,7 +2907,7 @@ func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) fl
 
 func (m *Mob) HurtByCausedBlast(amount float64, kx, ky, kz float64, damageType registry.DamageType, cause HurtSource) {
 	m.noteWardenHurt(cause.ID, false)
-	if hurt := m.plainHurtBy(amount, damageType, cause); hurt.BodyHurt {
+	if hurt := m.plainHurtBy(amount, damageType, cause, nil); hurt.BodyHurt {
 		m.noteLastDamage(damageType)
 	}
 	m.PushByBlast(kx, ky, kz)
@@ -2933,6 +2934,10 @@ func (m *Mob) Push(x, y, z float64) {
 }
 
 func (m *Mob) HurtByWorld(amount float64, damageType registry.DamageType) HurtResult {
+	return m.hurtByWorld(amount, damageType, nil)
+}
+
+func (m *Mob) hurtByWorld(amount float64, damageType registry.DamageType, push *[2]float64) HurtResult {
 	if m.dodgesProjectile(damageType, false) {
 		return HurtResult{}
 	}
@@ -2940,9 +2945,13 @@ func (m *Mob) HurtByWorld(amount float64, damageType registry.DamageType) HurtRe
 		if !m.openWindow(damageType) {
 			return HurtResult{}
 		}
-		return m.hurtBodyResult(false)
+		hurt := m.hurtBodyResult(false)
+		if push != nil {
+			m.knockback(knockbackStrength, push[0]-m.X, push[1]-m.Z)
+		}
+		return hurt
 	}
-	hurt := m.plainHurt(amount, damageType, false)
+	hurt := m.plainHurtBy(amount, damageType, HurtSource{}, push)
 	if hurt.BodyHurt {
 		m.noteLastDamage(damageType)
 	}
@@ -2963,10 +2972,7 @@ func (m *Mob) openWindow(damageType registry.DamageType) bool {
 
 func (m *Mob) HurtByPlayerThorns(amount float64, damageType registry.DamageType, cause HurtSource, fromX, fromZ float64) HurtResult {
 	m.noteWardenHurt(cause.ID, true)
-	hurt := m.plainHurtBy(amount, damageType, cause)
-	if hurt.BodyHurt && !hurt.Softened {
-		m.knockback(knockbackStrength, fromX-m.X, fromZ-m.Z)
-	}
+	hurt := m.plainHurtBy(amount, damageType, cause, &[2]float64{fromX, fromZ})
 	if hurt.BodyHurt {
 		m.HurtByPlayer = true
 		m.notePlayerHit()
@@ -3011,27 +3017,21 @@ func (m *Mob) HurtByFallFrom(amount float64, damageType registry.DamageType, fro
 		return false
 	}
 
-	hurt := m.plainHurt(amount, damageType, false)
-	if !hurt.BodyHurt {
-		return false
+	hurt := m.plainHurtBy(amount, damageType, HurtSource{}, &[2]float64{fromX, fromZ})
+	if hurt.BodyHurt {
+		m.noteLastDamage(damageType)
 	}
-	m.noteLastDamage(damageType)
-	if hurt.Softened {
-		return false
-	}
-	m.knockback(knockbackStrength, fromX-m.X, fromZ-m.Z)
-	return true
+	return hurt.BodyHurt && !hurt.Softened
 }
 
 func (m *Mob) HurtByCommand(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, fromX, fromZ float64, from *HitSource) HurtResult {
 	if cause.ID != 0 {
 		return m.HurtVia(amount, damageType, cause, direct, fromX-m.X, fromZ-m.Z, from)
 	}
-	hurt := m.HurtByWorld(amount, damageType)
-	if hurt.BodyHurt && !hurt.Softened && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
-		m.knockback(knockbackStrength, fromX-m.X, fromZ-m.Z)
+	if damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
+		return m.HurtByWorld(amount, damageType)
 	}
-	return hurt
+	return m.hurtByWorld(amount, damageType, &[2]float64{fromX, fromZ})
 }
 
 func (m *Mob) HurtVia(amount float64, damageType registry.DamageType, cause HurtSource, direct uuid.UUID, knX, knZ float64, source *HitSource) (hurt HurtResult) {
@@ -3090,14 +3090,11 @@ func (m *Mob) HurtVia(amount float64, damageType registry.DamageType, cause Hurt
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = cause.ID
 	hurt = m.hurtBodyResult(soft)
+	if !soft && !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
+		m.hitKnockback(source, knX, knZ, amount)
+	}
 	if m.Health == 0 {
 		m.dies(damageType, soft)
-	}
-	if soft {
-		return hurt
-	}
-	if !damageType.InTag(registry.DamageTypeTagIDNoKnockback) {
-		m.hitKnockback(source, knX, knZ, amount)
 	}
 	return hurt
 }
@@ -3327,17 +3324,11 @@ func (m *Mob) TakeAttack(amount float64, damageType registry.DamageType, source 
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = source.EntityID
 	hurt = m.hurtBodyResult(softened)
+	if !softened && defaultKnockback {
+		m.hitKnockback(&from, source.X-m.X, source.Z-m.Z, amount)
+	}
 	if m.Health == 0 {
 		m.dies(damageType, softened)
-	}
-	if softened {
-		if extraKnockback > 0 {
-			m.knockbackFacing(source.Yaw, extraKnockback)
-		}
-		return hurt
-	}
-	if defaultKnockback {
-		m.hitKnockback(&from, source.X-m.X, source.Z-m.Z, amount)
 	}
 	if extraKnockback > 0 {
 		m.knockbackFacing(source.Yaw, extraKnockback)
@@ -3396,10 +3387,10 @@ func (m *Mob) LastHurtByPlayer() bool {
 }
 
 func (m *Mob) plainHurt(amount float64, damageType registry.DamageType, creative bool) HurtResult {
-	return m.plainHurtBy(amount, damageType, HurtSource{Creative: creative})
+	return m.plainHurtBy(amount, damageType, HurtSource{Creative: creative}, nil)
 }
 
-func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause HurtSource) (hurt HurtResult) {
+func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause HurtSource, push *[2]float64) (hurt HurtResult) {
 	if m.dragon != nil {
 		before := m.Health
 		defer func() { m.dragonSittingDamage(before) }()
@@ -3437,6 +3428,9 @@ func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause 
 	m.resetAmbientSoundTime()
 	m.rememberHurtAttacker(damageType, cause.livingID(), cause.UUID)
 	hurt = m.hurtBodyResult(soft)
+	if !soft && push != nil {
+		m.knockback(knockbackStrength, push[0]-m.X, push[1]-m.Z)
+	}
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
@@ -3507,16 +3501,15 @@ func (m *Mob) HurtByMobWith(amount float64, damageType registry.DamageType, sour
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = source.ID
 	hurt = m.hurtBodyResult(soft)
+	if !soft {
+		if push == nil {
+			fromX, fromZ = source.X, source.Z
+		}
+		m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
+	}
 	if m.Health == 0 {
 		m.dies(damageType, soft)
 	}
-	if soft {
-		return hurt
-	}
-	if push == nil {
-		fromX, fromZ = source.X, source.Z
-	}
-	m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
 	return hurt
 }
 
@@ -3565,11 +3558,11 @@ func (m *Mob) HurtByShot(amount, flightVX, flightVZ, punch float64, shooter Hurt
 	m.noteLastDamage(damageType)
 	m.BlowAttacker = shooter.ID
 	hurt = m.hurtBodyResult(soft)
-	if m.Health == 0 {
-		m.dies(damageType, soft)
-	}
 	if !soft {
 		m.hitKnockback(from, -flightVX, -flightVZ, amount)
+	}
+	if m.Health == 0 {
+		m.dies(damageType, soft)
 	}
 	if hurt.Accepted {
 		m.arrowPunch(flightVX, flightVZ, punch)

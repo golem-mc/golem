@@ -103,6 +103,7 @@ func (s *Server) conduitHunts(w *world.World, be *world.BlockEntity, hunting boo
 			next, strike = had, s.conduitStrikeOf(ent)
 		}
 	}
+	defer s.takeMobProtection().tell()
 	s.mobsMu.Unlock()
 
 	if strike != nil {

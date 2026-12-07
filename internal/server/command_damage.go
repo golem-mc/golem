@@ -207,11 +207,13 @@ func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64
 		}
 	}
 	taken := healthBefore - m.Health
+	protection := s.takeMobProtection()
 	s.mobsMu.Unlock()
 	if hurt.BodyHurt {
 		s.broadcastWorld(w, protocol.IDPlayEntityMetadata, health)
 		s.sendMobSends(sends)
 	}
+	protection.tell()
 	if !hurt.Accepted {
 		return false, 0
 	}

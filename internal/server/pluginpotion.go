@@ -73,6 +73,7 @@ func (s *Server) resolveSplash(br thrownBreak) {
 				shl.mobs = append(shl.mobs, tell)
 			}
 		}
+		shl.protection = append(shl.protection, s.takeMobProtection()...)
 		s.mobsMu.Unlock()
 	}
 }
@@ -175,6 +176,7 @@ func (s *Server) applyHeldClouds(held []heldCloudApply, lnd *cloudLanding) {
 			}
 		}
 		lnd.land(h.it, h.dim, h.wt, kept)
+		lnd.protection = append(lnd.protection, s.takeMobProtection()...)
 		s.unlockTick(&s.mobsMu)
 	}
 }
