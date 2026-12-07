@@ -125,6 +125,7 @@ const (
 	EntityStatusBreakLegs     = 51
 	EntityStatusBreakFeet     = 52
 	EntityStatusBreakBody     = 65
+	EntityStatusBreakSaddle   = 68
 
 	EntityStatusTotem           = 35
 	EntityStatusArmorStandShake = 32

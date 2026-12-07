@@ -1252,7 +1252,7 @@ type Mob struct {
 	locCell                  [3]int32
 	locSeen                  bool
 	locRevision              uint64
-	locPieces                [6]protocol.ItemStack
+	locPieces                [8]protocol.ItemStack
 	locChecked, locEnchanted bool
 	locGen                   uint64
 	loc                      rules.LocatedState
@@ -2894,15 +2894,7 @@ func (m *Mob) afterResistance(amount float64, damageType registry.DamageType) fl
 	return amount
 }
 
-func (m *Mob) enchPieces() []rules.EnchPiece {
-	pieces := make([]rules.EnchPiece, 0, len(m.Worn)+2)
-	for i, name := range ArmorSlotNames {
-		pieces = append(pieces, rules.EnchPiece{Stack: m.Worn[i], Slot: name})
-	}
-	return append(pieces,
-		rules.EnchPiece{Stack: m.MainHand, Slot: "mainhand"},
-		rules.EnchPiece{Stack: m.OffHand, Slot: "offhand"})
-}
+func (m *Mob) enchPieces() []rules.EnchPiece { return m.EnchEquipment() }
 
 func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) float64 {
 	amount = rules.Resist(m.effects.All(), damageType, amount)

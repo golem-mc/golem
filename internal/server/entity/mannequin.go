@@ -298,11 +298,11 @@ func (m *Mannequin) SyncEquipmentModifiers() {
 }
 
 func (m *Mannequin) EnchEquipment() []rules.EnchPiece {
-	return enchEquipment(m.Worn, m.MainHand, m.OffHand)
+	return enchEquipment(m.Worn, m.MainHand, m.OffHand, m.Body, m.Saddle)
 }
 
 func (m *Mannequin) WearEnchPiece(i int, n int32, rng *rand.Rand) uint8 {
-	return wearEnchPiece(&m.Worn, &m.MainHand, &m.OffHand, i, n, rng)
+	return wearEnchPiece(&m.Worn, &m.MainHand, &m.OffHand, &m.Body, &m.Saddle, i, n, rng)
 }
 
 func (m *Mannequin) DispenserEquip(stack protocol.ItemStack) bool {

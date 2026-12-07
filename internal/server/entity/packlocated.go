@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	LocatedMoved  int32 = 1 << 6
-	LocatedLanded int32 = 1 << 7
-	LocatedTick   int32 = 1 << 8
+	LocatedMoved  int32 = 1 << 8
+	LocatedLanded int32 = 1 << 9
+	LocatedTick   int32 = 1 << 10
 )
 
 func ApplyLocatedMods(a *player.Attributes, apply, remove []rules.LocatedAction) {
@@ -34,7 +34,7 @@ func (m *Mob) packLocatedStep(events []MobEvent) []MobEvent {
 	revisionMoved := !m.locChecked || m.locRevision != m.EquipmentRevision
 	var mask int32
 	if revisionMoved {
-		for i, p := range enchEquipment(m.Worn, m.MainHand, m.OffHand) {
+		for i, p := range m.EnchEquipment() {
 			if !p.Stack.Equal(m.locPieces[i]) {
 				mask |= 1 << i
 			}
