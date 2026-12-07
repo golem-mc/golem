@@ -3218,6 +3218,10 @@ func (m *Mob) InvulnerableTo(damageType registry.DamageType, creative bool) bool
 	if m.Creaking.bound && !rules.InvulnerabilityBypassed(damageType) {
 		return true
 	}
+	if anyEnchanted(m.Worn, m.MainHand, m.OffHand) && !rules.InvulnerabilityBypassed(damageType) &&
+		rules.ImmuneToDamage(m.enchPieces(), &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID()}) {
+		return true
+	}
 	if m.Type == TypeWither && m.witherRefuses(damageType) {
 		return true
 	}
@@ -3771,7 +3775,7 @@ func (m *Mob) stepOnBlock(w World, events []MobEvent) []MobEvent {
 		return events
 	}
 	x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.BbWidth()/2)
-	livingHotFloorContact(state, m.SteppingCarefully(), m.enchPieces, func(amount float64, typ registry.DamageType) {
+	livingHotFloorContact(state, m.SteppingCarefully(), func(amount float64, typ registry.DamageType) {
 		events = m.burnBite(amount, typ, events)
 	})
 	kind := MobSteppedOnSculk

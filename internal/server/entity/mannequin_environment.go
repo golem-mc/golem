@@ -25,7 +25,7 @@ func (m *Mannequin) EnvironmentStep(w World, from player.Position, hurt func(flo
 	}
 	var scan contactScan
 	if m.OnGround {
-		livingHotFloorContact(rules.OnPos(w, m.X, m.Y, m.Z, hw), false, m.EnchEquipment, hurt)
+		livingHotFloorContact(rules.OnPos(w, m.X, m.Y, m.Z, hw), false, hurt)
 	}
 	if scan.touches(w, box, contactFire) {
 		livingFireContact(w, box, &m.FireTicks, func(ticks int, x, y, z int32) {
