@@ -325,6 +325,14 @@ func (m *Mannequin) dispenserEquip(stack protocol.ItemStack, commit bool) bool {
 		slot = &m.Worn[2]
 	case "head":
 		slot = &m.Worn[3]
+	case "mainhand":
+		slot = &m.MainHand
+	case "offhand":
+		slot = &m.OffHand
+	case "body":
+		slot = &m.Body
+	case "saddle":
+		slot = &m.Saddle
 	default:
 		return false
 	}
