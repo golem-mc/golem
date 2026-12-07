@@ -543,7 +543,7 @@ func (m *Mob) UseItem(held protocol.ItemStack, sneaking bool) (click HorseClick,
 	if m.Horse.Tame && sneaking && !m.IsBaby() {
 		return HorseClickInventory, false
 	}
-	if m.IsBaby() && held.ItemID == int32(registry.ItemGoldenDandelion) {
+	if m.IsBaby() && m.Type != TypeZombieHorse && held.ItemID == int32(registry.ItemGoldenDandelion) {
 		return HorseClickNone, false
 	}
 	if !held.Empty() {
