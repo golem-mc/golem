@@ -110,6 +110,31 @@ func TestTheOwnerDressesATameWolfInArmor(t *testing.T) {
 	if item, _ := srv.WolfArmor(id); item != "" {
 		t.Errorf("a pup was dressed in %q", item)
 	}
+
+	srv.SetMobBaby(id, false)
+	for _, tc := range []struct{ held, body string }{
+		{`wolf_armor[!equippable]`, ""},
+		{`wolf_armor[equippable={slot:"head"}]`, ""},
+		{`wolf_armor[equippable={slot:"body",allowed_entities:"minecraft:horse"}]`, ""},
+		{`stick[equippable={slot:"body",allowed_entities:"minecraft:wolf"}]`, "minecraft:stick"},
+	} {
+		srv.SetWolfArmor(id, "", 0)
+		if out := srv.RunRconLine("item replace entity Owner weapon.mainhand with " + tc.held); len(out) != 1 || out[0].Translate != "commands.item.entity.replace.success.single.known_item" {
+			t.Fatalf("giving %s: %v", tc.held, out)
+		}
+		sitting := tamable(t, srv, id).OrderedToSit
+		c.UseOn(id)
+		seen := watchWolf(t, c, srv, id, 2)
+		if body, _ := srv.WolfArmor(id); body != tc.body {
+			t.Errorf("using %s: body = %q, want %q", tc.held, body, tc.body)
+		}
+		if toggled := tamable(t, srv, id).OrderedToSit != sitting; toggled != (tc.body == "") {
+			t.Errorf("using %s: toggled sitting = %t", tc.held, toggled)
+		}
+		if seen.heard("minecraft:item.armor.equip_wolf") || seen.heard("minecraft:item.armor.equip_generic") != (tc.body != "") {
+			t.Errorf("using %s: sounds %v", tc.held, seen.sounds)
+		}
+	}
 }
 
 func TestWolfArmorSoaksBlowsAndCracks(t *testing.T) {

@@ -32,7 +32,7 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 		healed := m.FeedWolf(held)
 		equipped := !healed && m.EquipWolfArmor(held, owner)
 		repaired := !healed && !equipped && m.RepairWolfArmor(held.ItemID, owner)
-		x, y, z := m.X, m.Y, m.Z
+		x, y, z, silent := m.X, m.Y, m.Z, m.Silent
 		after := s.bodyInteraction(ent)
 		s.mobsMu.Unlock()
 		switch {
@@ -41,7 +41,10 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 			return true, nil
 		case equipped:
 			c.spendHeld(hand)
-			s.broadcastSoundID(ent.w, registry.SoundItemArmorEquipWolf, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
+			if !silent {
+				item, _ := registry.StackEquippable(held)
+				s.broadcastSoundHolder(ent.w, item.EquipSound, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
+			}
 			return true, nil
 		case repaired:
 			c.spendHeld(hand)
