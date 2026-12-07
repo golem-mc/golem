@@ -8,9 +8,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func livingHotFloorContact(state uint16, careful bool, gear func() []rules.EnchPiece, hurt func(float64, registry.DamageType)) {
-	if registry.BlockOf(state) == registry.BlockMagmaBlock && !careful &&
-		!rules.ImmuneToDamage(gear(), &rules.EnchContext{DamageType: rules.DamageTypeHotFloor, Direct: true}) {
+func livingHotFloorContact(state uint16, careful bool, hurt func(float64, registry.DamageType)) {
+	if registry.BlockOf(state) == registry.BlockMagmaBlock && !careful {
 		hurt(1, rules.DamageTypeHotFloor)
 	}
 }
