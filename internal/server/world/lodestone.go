@@ -9,27 +9,17 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// lodestoneCacheMax bounds the unloaded-destination answers kept, and the
-// chunks whose read failed.
 const lodestoneCacheMax = 1024
 
-// lodestoneRetryDelay is how long a chunk whose read failed is not read again
-// unless it is loaded or written, so a compass aimed into it does not read the
-// disk every tick.
 const lodestoneRetryDelay = 5 * time.Second
 
-// lodestoneCache remembers whether a saved chunk holds a lodestone at a
-// position, per chunk so a load or write of that chunk drops its answers.
 type lodestoneCache struct {
 	mu      sync.Mutex
 	chunks  map[ChunkPos]map[posKey]bool
 	entries int
-	// pending is the chunks with a read in flight; drop bumps the version a
-	// read started under, so its stale answer is not published.
 	pending map[ChunkPos]*lodestoneRead
-	// retry is when a chunk whose read failed may be read again.
-	retry map[ChunkPos]time.Time
-	now   func() time.Time // time.Now when nil
+	retry   map[ChunkPos]time.Time
+	now     func() time.Time
 }
 
 type lodestoneRead struct {
@@ -44,8 +34,6 @@ func (c *lodestoneCache) get(pos ChunkPos, key posKey) (found, ok bool) {
 	return found, ok
 }
 
-// begin registers a read of the chunk; end must follow, and the returned
-// version tells valid and publish whether a load or write came between.
 func (c *lodestoneCache) begin(pos ChunkPos) uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -61,9 +49,6 @@ func (c *lodestoneCache) begin(pos ChunkPos) uint64 {
 	return r.version
 }
 
-// publish keeps the answers of a read begun at version unless the chunk was
-// loaded or written since, reporting whether it did. A full cache gives up one
-// other answer rather than all of them.
 func (c *lodestoneCache) publish(pos ChunkPos, version uint64, answers map[posKey]bool) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -90,9 +75,6 @@ func (c *lodestoneCache) publish(pos ChunkPos, version uint64, answers map[posKe
 	return true
 }
 
-// fail holds off rereading a chunk whose read begun at version failed, unless
-// the chunk was loaded or written since. A full set gives up an expired or
-// arbitrary chunk.
 func (c *lodestoneCache) fail(pos ChunkPos, version uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -116,7 +98,6 @@ func (c *lodestoneCache) fail(pos ChunkPos, version uint64) {
 	c.retry[pos] = now.Add(lodestoneRetryDelay)
 }
 
-// holding reports whether a failed read of the chunk is not to be repeated yet.
 func (c *lodestoneCache) holding(pos ChunkPos) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -135,15 +116,12 @@ func (c *lodestoneCache) clock() time.Time {
 	return time.Now()
 }
 
-// valid reports whether the chunk is unloaded and unwritten since the read
-// begun at version.
 func (c *lodestoneCache) valid(pos ChunkPos, version uint64) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.pending[pos].version == version
 }
 
-// end releases a read begun by begin.
 func (c *lodestoneCache) end(pos ChunkPos) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -154,7 +132,6 @@ func (c *lodestoneCache) end(pos ChunkPos) {
 	}
 }
 
-// evictOne removes an arbitrary answer, outside keep's chunk when it can.
 func (c *lodestoneCache) evictOne(keep ChunkPos) {
 	for pos, m := range c.chunks {
 		if pos == keep && len(c.chunks) > 1 {
@@ -185,9 +162,6 @@ func (c *lodestoneCache) drop(pos ChunkPos) {
 	}
 }
 
-// LodestoneCached reports whether a lodestone stands at the position when that
-// is known without reading the disk: the live block in a loaded chunk, a kept
-// answer for a saved one. known is false otherwise; ResolveLodestone finds out.
 func (w *World) LodestoneCached(x, y, z int32) (present, known bool) {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	if chunk := w.sharedChunkAt(pos); chunk != nil {
@@ -196,28 +170,20 @@ func (w *World) LodestoneCached(x, y, z int32) (present, known bool) {
 	return w.lodestones.get(pos, posKey{x, y, z})
 }
 
-// ForgetLodestones drops every kept answer, so a benchmark can measure the cold
-// read again.
 func (w *World) ForgetLodestones() {
 	w.lodestones.mu.Lock()
 	w.lodestones.chunks, w.lodestones.entries = nil, 0
 	w.lodestones.mu.Unlock()
 }
 
-// LodestonePos is a block position whose lodestone answer is asked for.
 type LodestonePos struct{ X, Y, Z int32 }
 
-// LodestoneAnswers are what ResolveLodestones found out. An answer holds only
-// while no load or write of its chunk came after it was read; Lookup checks
-// that at each use, so Close the answers when done.
 type LodestoneAnswers struct {
 	w        *World
 	found    map[LodestonePos]bool
 	versions map[ChunkPos]uint64
 }
 
-// Lookup reports whether a lodestone stands at p when the read that found out
-// is still current; known is false otherwise. A nil receiver knows nothing.
 func (a *LodestoneAnswers) Lookup(p LodestonePos) (present, known bool) {
 	if a == nil {
 		return false, false
@@ -232,7 +198,6 @@ func (a *LodestoneAnswers) Lookup(p LodestonePos) (present, known bool) {
 	return present, true
 }
 
-// Close ends the answers' hold on their chunks' versions.
 func (a *LodestoneAnswers) Close() {
 	if a == nil {
 		return
@@ -242,20 +207,14 @@ func (a *LodestoneAnswers) Close() {
 	}
 }
 
-// ResolveLodestones reads the saved chunks behind positions
-// LodestoneCached did not know, one read per chunk, and keeps the answers in
-// the cache. A chunk never saved has an answer of absent without being
-// generated or loaded, and one that could not be read has none, nor is read
-// again for lodestoneRetryDelay unless it is loaded or written. It reads the
-// disk, so no lock a tick holds may be held.
-// vanilla: PoiManager.existsAtPosition
+// Reads disk, so no lock a tick holds may be held.
 func (w *World) ResolveLodestones(positions []LodestonePos) *LodestoneAnswers {
 	a := &LodestoneAnswers{w: w, found: make(map[LodestonePos]bool, len(positions)), versions: map[ChunkPos]uint64{}}
 	var cold map[ChunkPos][]LodestonePos
 	for _, p := range positions {
 		pos := ChunkPos{X: p.X >> 4, Z: p.Z >> 4}
 		if w.sharedChunkAt(pos) != nil {
-			continue // the live block answers
+			continue
 		}
 		if _, held := a.versions[pos]; !held {
 			a.versions[pos] = w.lodestones.begin(pos)
@@ -288,9 +247,6 @@ func (w *World) ResolveLodestones(positions []LodestonePos) *LodestoneAnswers {
 	return a
 }
 
-// savedLodestones reads a saved chunk once and tells which of ps, all in it,
-// hold a lodestone, decoding each section asked about once. A chunk with no
-// full record answers absent, as loading it generates a new one.
 func (w *World) savedLodestones(pos ChunkPos, ps []LodestonePos) (map[LodestonePos]bool, error) {
 	found := make(map[LodestonePos]bool, len(ps))
 	for _, p := range ps {

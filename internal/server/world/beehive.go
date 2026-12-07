@@ -8,17 +8,12 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BeehiveAt is a carried beehive or bee nest with at least one stored bee.
 type BeehiveAt struct {
 	X, Y, Z int32
-	// Tag is the carried compound as stored: its bees' ticks_in_hive lack the
-	// Pending ticks of stay counted since (see AdvanceHiveClocks). A change
-	// replaces it (see ReplaceCarried).
 	Tag     nbt.Compound
 	Pending int32
 }
 
-// BeesStayInHive reads gameplay/bees_stay_in_hive at the given block.
 func (w *World) BeesStayInHive(x, y, z int32) bool {
 	l := w.tickEnvLayers(envBeesStayInHive)
 	biome := ""
@@ -28,7 +23,6 @@ func (w *World) BeesStayInHive(x, y, z int32) bool {
 	return w.envValue(l, biome) != 0
 }
 
-// GlobalBeesStayInHive reports the shared hive decision when there is no biome layer.
 func (w *World) GlobalBeesStayInHive() (stays, global bool) {
 	l := w.tickEnvLayers(envBeesStayInHive)
 	if l.hasBiome {
@@ -39,8 +33,6 @@ func (w *World) GlobalBeesStayInHive() (stays, global bool) {
 
 var hiveBlocks = blockSet(registry.BlockBeehive, registry.BlockBeeNest)
 
-// BeehiveOccupants is the number of bees the beehive or bee nest at the cell
-// stores, false where no such block stands or its chunk is not loaded.
 func (w *World) BeehiveOccupants(x, y, z int32) (int, bool) {
 	pos := ChunkPos{X: ChunkOf(float64(x)), Z: ChunkOf(float64(z))}
 	w.mu.RLock()
@@ -54,10 +46,6 @@ func (w *World) BeehiveOccupants(x, y, z int32) (int, bool) {
 	return len(list.Items), true
 }
 
-// AdvanceHiveClocks counts one more tick of stay for every stored bee of the
-// given hives, under one world lock. The chunk is not marked (the next real
-// change saves them) and no compound is rewritten: the count waits in
-// Chunk.hiveTicks until a reader folds it in.
 func (w *World) AdvanceHiveClocks(hives []BeehiveAt) {
 	if len(hives) == 0 {
 		return
@@ -101,9 +89,6 @@ func (w *World) AppendBeehives(dst []BeehiveAt, chunks []ChunkPos) []BeehiveAt {
 	return dst
 }
 
-// BeehiveCells lists the beehive and bee nest blocks within r blocks of the
-// cell, empty ones included.
-// vanilla: PoiManager.getInRange with the bee_home tag
 func (w *World) BeehiveCells(x, y, z, r int32) [][3]int32 {
 	x0, x1 := x-r, x+r
 	y0, y1 := max(y-r, worldMinY), min(y+r, worldMinY+worldHeight-1)
@@ -145,7 +130,6 @@ func (w *World) BeehiveCells(x, y, z, r int32) [][3]int32 {
 							if dx*dx+dy*dy+dz*dz <= radiusSquared {
 								out = append(out, [3]int32{px, py, pz})
 							}
-							// Each hive accounts for one POI, even outside the sphere.
 							remaining--
 							if remaining == 0 {
 								break scan
@@ -157,7 +141,6 @@ func (w *World) BeehiveCells(x, y, z, r int32) [][3]int32 {
 		}
 	}
 	w.mu.RUnlock()
-	// The bee's stable distance sort uses the cube's coordinate order for ties.
 	slices.SortFunc(out, func(a, b [3]int32) int {
 		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]), cmp.Compare(a[2], b[2]))
 	})

@@ -6,15 +6,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// CreakingActive reads gameplay/creaking_active at the heart's position.
 func (w *World) CreakingActive(x, y, z int32) bool {
 	return w.environmentAtBlock(envCreakingActive, x, y, z) != 0
 }
 
-// CreakingHeartHasRequiredLogs reports whether the heart at (x, y, z) has a
-// pale oak log at both ends of its axis, each log aligned with it; failing this
-// uproots it.
-// vanilla: CreakingHeartBlock.hasRequiredLogs
 func CreakingHeartHasRequiredLogs(w *World, state uint16, x, y, z int32) bool {
 	if _, _, ok := registry.BlockStateName(state); !ok {
 		return false
@@ -39,10 +34,6 @@ func CreakingHeartHasRequiredLogs(w *World, state uint16, x, y, z int32) bool {
 	return true
 }
 
-// CreakingHeartNextState is the state the heart should have now (uprooted
-// without both logs unless it holds a creaking, otherwise awake or dormant by
-// its environment) and whether it differs.
-// vanilla: CreakingHeartBlockEntity.updateCreakingState
 func CreakingHeartNextState(w *World, state uint16, x, y, z int32, linked bool) (uint16, bool) {
 	if registry.BlockOf(state) != registry.BlockCreakingHeart {
 		return state, false
@@ -64,9 +55,6 @@ func CreakingHeartNextState(w *World, state uint16, x, y, z int32, linked bool) 
 	return next, true
 }
 
-// CreakingHeartRootedState resolves an uprooted heart when it has both logs.
-// The block tick runs one game tick after a neighbour change.
-// vanilla: CreakingHeartBlock.updateState
 func CreakingHeartRootedState(w *World, state uint16, x, y, z int32) (uint16, bool) {
 	if registry.BlockOf(state) != registry.BlockCreakingHeart {
 		return state, false
@@ -85,42 +73,25 @@ func CreakingHeartRootedState(w *World, state uint16, x, y, z int32) (uint16, bo
 	return next, true
 }
 
-// CreakingHeartPlacedState is a placed heart's state: uprooted stays while the
-// logs are missing. The item's block_state component applies afterward.
-// vanilla: CreakingHeartBlock.getStateForPlacement, updateState
 func CreakingHeartPlacedState(w *World, state uint16, x, y, z int32) uint16 {
 	next, _ := CreakingHeartRootedState(w, state, x, y, z)
 	return next
 }
 
-// creakingHeartTick is the block tick a neighbour change books one game tick
-// out: an uprooted heart whose logs are back roots, waking the neighbours.
-// vanilla: CreakingHeartBlock.tick
 func (p *Physics) creakingHeartTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if next, changed := CreakingHeartRootedState(p.w, state, x, y, z); changed {
 		p.setShaped(x, y, z, next, changes)
 	}
 }
 
-// The heart's protector spawn.
-// vanilla: CreakingHeartBlockEntity.spawnProtector, SpawnUtil.trySpawnMob
 const (
 	creakingSpawnAttempts = 5
 	creakingSpawnRangeXZ  = 16
 	creakingSpawnRangeY   = 8
-	// The creaking's box, for the spawn's collision check.
-	// vanilla: EntityTypes.CREAKING
-	creakingWidth  = 0.9
-	creakingHeight = 2.7
+	creakingWidth         = 0.9
+	creakingHeight        = 2.7
 )
 
-// CreakingSpawnSpot finds where a heart at (x, y, z) stands its creaking: five
-// tries at a random column within 16 blocks, each searching down from 8 above
-// the heart for a block with a full top face, not leaves, under a cell with no
-// collision, and taking it when the creaking's box fits there. It returns the
-// feet, at the centre of the cell. The world border and entities in the way are
-// not asked.
-// vanilla: SpawnUtil.trySpawnMob, Strategy.ON_TOP_OF_COLLIDER_NO_LEAVES
 func CreakingSpawnSpot(w *World, rng *mrand.Rand, x, y, z int32) (sx, sy, sz float64, ok bool) {
 	for range creakingSpawnAttempts {
 		cx := x + int32(rng.Intn(2*creakingSpawnRangeXZ+1)) - creakingSpawnRangeXZ
@@ -148,25 +119,16 @@ func CreakingSpawnSpot(w *World, rng *mrand.Rand, x, y, z int32) (sx, sy, sz flo
 	return 0, 0, 0, false
 }
 
-// The resin traversal's limits.
-// vanilla: CreakingHeartBlockEntity.MAX_DEPTH, MAX_COUNT
 const (
 	creakingResinDepth = 2
 	creakingResinCount = 64
 )
 
-// CreakingResinSpread grows one resin clump face from the heart at (x, y, z):
-// a breadth-first walk over the pale oak logs within two steps of it, at most 64
-// cells, each cell's six neighbours in a fresh shuffle. The first log with an
-// air or source water neighbour, or a resin clump lacking the face toward the
-// log, gets that face. It returns the cell and the state to write.
-// vanilla: CreakingHeartBlockEntity.spreadResin, BlockPos.breadthFirstTraversal
 func CreakingResinSpread(w *World, rng *mrand.Rand, x, y, z int32) (rx, ry, rz int32, state uint16, ok bool) {
 	type node struct {
 		x, y, z int32
 		depth   int
 	}
-	// The order is Direction.values(), so index^1 is the opposite.
 	dirs := [6][3]int32{{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}
 	shuffled := func() [6]int {
 		order := [6]int{0, 1, 2, 3, 4, 5}
@@ -212,10 +174,6 @@ func CreakingResinSpread(w *World, rng *mrand.Rand, x, y, z int32) (rx, ry, rz i
 	return 0, 0, 0, 0, false
 }
 
-// resinFace is the resin clump a cell becomes with the face added: from air, a
-// fresh clump; from source water, a waterlogged one; from a clump, itself when
-// it lacks the face. false for any other cell.
-// vanilla: CreakingHeartBlockEntity.spreadResin
 func resinFace(cell uint16, face registry.Prop) (uint16, bool) {
 	state := registry.BlockResinClump.DefaultState()
 	switch {

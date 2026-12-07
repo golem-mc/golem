@@ -6,9 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// SignEntityKind is the block entity kind a sign block keeps: hanging signs
-// the hanging one, every other sign — standing or on a wall — the plain one.
-// vanilla: SignBlock.newBlockEntity, the hanging blocks' own
 func SignEntityKind(b registry.Block) (BlockEntityKind, bool) {
 	if !b.InTag(registry.TagIDAllSigns) {
 		return KindNone, false
@@ -19,13 +16,10 @@ func SignEntityKind(b registry.Block) (BlockEntityKind, bool) {
 	return KindSign, true
 }
 
-// IsSignKind reports whether the block entity kind is either of the two
-// signs'.
 func IsSignKind(kind BlockEntityKind) bool {
 	return kind == KindSign || kind == KindHangingSign
 }
 
-// SignWaxedFailSound is the wobble a click on a waxed sign of the kind plays.
 func SignWaxedFailSound(kind BlockEntityKind) registry.Sound {
 	if kind == KindHangingSign {
 		return registry.SoundBlockHangingSignWaxedInteractFail
@@ -33,7 +27,6 @@ func SignWaxedFailSound(kind BlockEntityKind) registry.Sound {
 	return registry.SoundBlockSignWaxedInteractFail
 }
 
-// signSide is the side front names.
 func (b *BlockEntity) signSide(front bool) *SignText {
 	if front {
 		return &b.SignFront
@@ -41,24 +34,14 @@ func (b *BlockEntity) signSide(front bool) *SignText {
 	return &b.SignBack
 }
 
-// SignUse is what a bare click by clicker reads of the sign: whether it is
-// waxed, whether another player holds its edit, and whether the side front
-// names is plain text an editor may open on.
-// vanilla: SignBlock.useWithoutItem
 func (b *BlockEntity) SignUse(clicker uuid.UUID, front bool) (waxed, other, editable bool) {
 	return b.Waxed, b.Editor != uuid.Nil && b.Editor != clicker, b.signSide(front).Editable()
 }
 
-// SignClicks is whether the sign lets its click events run and the side front
-// names' line click events. vanilla: SignBlockEntity.executeClickCommandsIfPresent
 func (b *BlockEntity) SignClicks(front bool) (allowed bool, events [4]nbt.Compound) {
 	return b.AllowOpFeatures, b.signSide(front).ClickEvents()
 }
 
-// WriteSign writes the four lines of one side from editor's sign editor and
-// spends the edit, so the next write needs it opened again. It refuses, and
-// reports false, on a waxed sign or one whose edit editor does not hold.
-// vanilla: SignBlockEntity.updateSignText
 func (b *BlockEntity) WriteSign(editor uuid.UUID, front bool, lines [4]string) bool {
 	if b.Waxed || b.Editor != editor {
 		return false
@@ -82,13 +65,6 @@ func (b *BlockEntity) ReleaseSignEditor(editor uuid.UUID) {
 	}
 }
 
-// ApplySignItem applies a held dye (dyeColour non-empty), glow ink sac, ink
-// sac or honeycomb (held) to the side front names, for clicker. It returns the
-// sound to play, or wax for the honeycomb's wax-on event instead; ok is false
-// when the sign is untouched: waxed, edited by another player, another item, or
-// the side already has what the item sets.
-// vanilla: SignBlock.useItemOn, DyeItem, GlowInkSacItem, InkSacItem,
-// HoneycombItem.tryApplyToSign
 func (b *BlockEntity) ApplySignItem(held registry.Item, dyeColour string, clicker uuid.UUID, front bool) (sound registry.Sound, wax, ok bool) {
 	if b.Waxed || (b.Editor != uuid.Nil && b.Editor != clicker) {
 		return registry.SoundNone, false, false
@@ -96,10 +72,7 @@ func (b *BlockEntity) ApplySignItem(held registry.Item, dyeColour string, clicke
 	text := b.signSide(front)
 	switch {
 	case dyeColour != "":
-		// vanilla: DyeItem.tryApplyToSign
 		if !text.HasMessage() || text.Color == dyeColour {
-			// A CanApplyToSign that wants text and a colour that is already
-			// there both leave the side alone.
 			return registry.SoundNone, false, false
 		}
 		text.Color = dyeColour
@@ -117,8 +90,6 @@ func (b *BlockEntity) ApplySignItem(held registry.Item, dyeColour string, clicke
 		text.Glowing = false
 		return registry.SoundItemInkSacUse, false, true
 	case held == registry.ItemHoneycomb:
-		// The honeycomb waxes the sign whatever its sides say.
-		// vanilla: HoneycombItem.tryApplyToSign
 		b.Waxed = true
 		return registry.SoundNone, true, true
 	}

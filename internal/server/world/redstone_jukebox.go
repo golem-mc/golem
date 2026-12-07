@@ -1,8 +1,5 @@
 package world
 
-// jukeboxSignal is 15 to every face while the song plays, 0 once it ends with
-// the disc still in.
-// vanilla: JukeboxBlock.ownSignal
 func (p *Physics) jukeboxSignal(x, y, z int32) int {
 	be := p.w.BlockEntity(x, y, z)
 	if be == nil || be.Kind != KindJukebox {
@@ -16,10 +13,6 @@ func (p *Physics) jukeboxSignal(x, y, z int32) int {
 	return 0
 }
 
-// SignalChanged wakes the neighbours of a block whose signal changed with no
-// block change: a jukebox's song starting or stopping, or a test block's
-// start. Only this wake tells them.
-// vanilla: Level.updateNeighborsAt
 func (p *Physics) SignalChanged(x, y, z int32) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

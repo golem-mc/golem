@@ -11,10 +11,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The sculk spreader: charge cursors that walk sculk and veins, turning
-// replaceable blocks to sculk and growing sensors and shriekers. A death in a
-// catalyst's reach gives it cursors; world generation runs the same spreader
-// with its own tuning, random and blocks (sculk_worldgen.go).
 const (
 	sculkMaxCursors    = 32
 	sculkMaxCharge     = 1000
@@ -23,21 +19,14 @@ const (
 	sculkMaxCursorDist = 1024
 	catalystRadiusSq   = 64
 	catalystPulseTicks = 8
-	// sculkChargeEvent is LevelEvent.PARTICLES_SCULK_CHARGE.
-	sculkChargeEvent = 3006
-	// vanilla: SculkSpreader.ChargeCursor.MAX_WORLDGEN_SPREAD
-	sculkGenReach = 12
+	sculkChargeEvent   = 3006
+	sculkGenReach      = 12
 )
 
-// sculkTuning is what differs between SculkSpreader's two factories.
-// vanilla: SculkSpreader.createLevelSpreader, createWorldGenSpreader
 type sculkTuning struct {
 	growthCost, noGrowthRadius, decayRate, additionalDecay int
-	// replaceable is the tag of blocks a vein turns to sculk.
-	replaceable registry.BlockTagID
-	// worldGen limits the walk to sculkGenReach, grows shriekers that can
-	// summon and plays no sounds.
-	worldGen bool
+	replaceable                                            registry.BlockTagID
+	worldGen                                               bool
 }
 
 var levelSculkTuning = sculkTuning{
@@ -45,9 +34,6 @@ var levelSculkTuning = sculkTuning{
 	replaceable: registry.TagIDSculkReplaceable,
 }
 
-// chargeCursor is one cursor of a catalyst's spreader. facings is the vein
-// faces of the cell it last stood on; hasFacings false is vanilla's null.
-// vanilla: SculkSpreader.ChargeCursor
 type chargeCursor struct {
 	x, y, z                 int32
 	charge                  int
@@ -56,7 +42,6 @@ type chargeCursor struct {
 	hasFacings              bool
 }
 
-// spreadType is MultifaceSpreader.SpreadType.
 type spreadType int
 
 const (
@@ -70,17 +55,11 @@ var (
 	veinSameSpace   = []spreadType{spreadSamePosition}
 )
 
-// SculkCatalystDeath hands a death to the nearest catalyst within eight blocks.
-// reward, asked only when a catalyst takes it, is the body's experience. taken
-// means one did, so the caller drops no orbs; spread means the reward was
-// positive, when vanilla awards kill_mob_near_sculk_catalyst.
-// vanilla: SculkCatalystBlockEntity.CatalystListener.handleGameEvent
 func (p *Physics) SculkCatalystDeath(x, y, z float64, reward func() int) (taken, spread bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	bx, by, bz := floorCell(x), floorCell(y), floorCell(z)
 	best, bestDist := blockKey{}, math.MaxInt32
-	// Ties go to the first in x, y, z order, as the cell-by-cell search did.
 	for _, k := range p.w.sculkCatalystsNear(bx, by, bz) {
 		dx, dy, dz := k.x-bx, k.y-by, k.z-bz
 		d := int(dx*dx + dy*dy + dz*dz)
@@ -109,9 +88,6 @@ func (p *Physics) SculkCatalystDeath(x, y, z float64, reward func() int) (taken,
 	return true, spread
 }
 
-// sculkSpreaderTicks blooms the catalysts that took a death and moves every
-// catalyst's cursors one step.
-// vanilla: SculkCatalystBlockEntity.serverTick, SculkCatalystBlock.tick
 func (p *Physics) sculkSpreaderTicks(changes *[]BlockChange) {
 	for _, key := range p.blooms {
 		p.catalystBloom(key, changes)
@@ -131,8 +107,6 @@ func (p *Physics) sculkSpreaderTicks(changes *[]BlockChange) {
 			delete(p.catalysts, k)
 			continue
 		}
-		// vanilla: SculkSpreader.ChargeCursor.shouldUpdate reads the
-		// catalyst's chunk; loaded stands for ticking here.
 		if !p.w.ChunkLoaded(ChunkPos{X: k.x >> 4, Z: k.z >> 4}) || !p.chunkTicksNow(k.x, k.z) {
 			continue
 		}
@@ -144,9 +118,6 @@ func (p *Physics) sculkSpreaderTicks(changes *[]BlockChange) {
 	}
 }
 
-// adoptCatalystCursors takes up the cursors of catalysts a chunk load brought
-// in with them.
-// vanilla: SculkCatalystBlockEntity.loadAdditional
 func (p *Physics) adoptCatalystCursors() {
 	for _, be := range p.w.SculkCatalystEntities() {
 		if !be.hasCursors.Load() {
@@ -163,9 +134,6 @@ func (p *Physics) adoptCatalystCursors() {
 	}
 }
 
-// saveCursors writes the catalyst's cursors to its block entity, which the
-// chunk save reads.
-// vanilla: SculkSpreader.save
 func (p *Physics) saveCursors(k blockKey) {
 	cursors := p.catalysts[k]
 	if p.w.BlockEntity(k.x, k.y, k.z) == nil && len(cursors) == 0 {
@@ -182,8 +150,6 @@ func (p *Physics) saveCursors(k blockKey) {
 	p.w.MarkDirty(ChunkPos{X: k.x >> 4, Z: k.z >> 4})
 }
 
-// cursorsToNBT is ChargeCursor.CODEC over the list; facings is left out for
-// a cursor that has none.
 func cursorsToNBT(cursors []chargeCursor) nbt.List {
 	list := nbt.List{Elem: nbt.TypeCompound}
 	for _, c := range cursors {
@@ -212,9 +178,6 @@ func cursorsToNBT(cursors []chargeCursor) nbt.List {
 	return list
 }
 
-// cursorsFromNBT reads at most 32 cursors; one with a bad position or a
-// charge outside 0..1000 fails the whole list, as the codec does.
-// vanilla: SculkSpreader.load
 func cursorsFromNBT(entry nbt.Compound) []chargeCursor {
 	list, ok := nbt.Get[nbt.List](entry, "cursors")
 	if !ok || len(list.Items) > sculkMaxCursors {
@@ -274,14 +237,10 @@ func keyBefore(a, b blockKey) bool {
 	return a.z < b.z
 }
 
-// sculkCatalystsNear lists the catalysts in sections intersecting the death's
-// eight-block search radius.
 func (w *World) sculkCatalystsNear(bx, by, bz int32) []blockKey {
 	return w.sculkCellsNear(bx, by, bz, 8, sculkCatalystCell, nil)
 }
 
-// catalystBloom lights the catalyst's pulse for eight ticks.
-// vanilla: CatalystListener.bloom
 func (p *Physics) catalystBloom(key blockKey, changes *[]BlockChange) {
 	state := p.w.BlockAt(key.x, key.y, key.z)
 	if registry.BlockOf(state) != registry.BlockSculkCatalyst {
@@ -302,8 +261,6 @@ func (p *Physics) catalystBloom(key blockKey, changes *[]BlockChange) {
 	})
 }
 
-// catalystEndPulse is the booked tick that puts the pulse out.
-// vanilla: SculkCatalystBlock.tick
 func (p *Physics) catalystEndPulse(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if !registry.StateBool(state, registry.PropBloom) {
 		return
@@ -314,9 +271,6 @@ func (p *Physics) catalystEndPulse(x, y, z int32, state uint16, changes *[]Block
 	p.shapeUpdateNeighbors(x, y, z, changes)
 }
 
-// updateCursors steps a catalyst's cursors and merges the ones that now
-// share a cell.
-// vanilla: SculkSpreader.updateCursors
 func (p *Physics) updateCursors(origin blockKey, changes *[]BlockChange) {
 	cursors := p.catalysts[origin]
 	sp := p.levelSpreader(origin, changes)
@@ -331,7 +285,6 @@ func (p *Physics) updateCursors(origin blockKey, changes *[]BlockChange) {
 		}
 		sp.update(&c, true)
 		if c.charge <= 0 {
-			// vanilla: LevelEvent.PARTICLES_SCULK_CHARGE with data 0 pops it
 			p.effects = append(p.effects, Effect{LevelEvent: sculkChargeEvent, X: c.x, Y: c.y, Z: c.z})
 			continue
 		}
@@ -356,8 +309,6 @@ func (p *Physics) updateCursors(origin blockKey, changes *[]BlockChange) {
 			merge[pos] = len(processed) - 1
 		}
 	}
-	// Particles go out per cell with the faces of the cursor that ended there,
-	// the charge summing every cursor that stood there.
 	for _, pos := range order {
 		held := processed[merge[pos]]
 		if !held.hasFacings || charges[pos] <= 0 {
@@ -383,26 +334,18 @@ func abs32(v int32) int32 {
 	return v
 }
 
-// sculkWorld is the blocks and effects a spreader works on.
 type sculkWorld interface {
 	get(x, y, z int32) uint16
-	// set writes a block, false when it did not change; wake also notifies
-	// the neighbours, a flag-3 write.
 	set(x, y, z int32, state uint16, wake bool) bool
 	sound(x, y, z int32, sound registry.Sound)
-	// placedSculk follows a sculk write over old.
-	// vanilla: Block.pushEntitiesUp
 	placedSculk(x, y, z int32, old uint16)
 }
 
-// sculkRandom is the random source of a spreader.
 type sculkRandom interface {
 	NextIntN(n int32) int32
-	// Perm is a shuffled 0..n-1.
 	Perm(n int) []int
 }
 
-// sculkSpreader is SculkSpreader for one origin.
 type sculkSpreader struct {
 	w      sculkWorld
 	rng    sculkRandom
@@ -430,8 +373,6 @@ func sculkKindOf(state uint16) sculkBlockKind {
 
 var propCanSummon, _ = registry.PropNamed("can_summon")
 
-// nonCornerNeighbours are the 18 offsets ChargeCursor moves by, in the order
-// BlockPos.betweenClosed walks them: x fastest, z slowest.
 var nonCornerNeighbours = func() (out [][3]int32) {
 	for dz := int32(-1); dz <= 1; dz++ {
 		for dy := int32(-1); dy <= 1; dy++ {
@@ -445,13 +386,10 @@ var nonCornerNeighbours = func() (out [][3]int32) {
 	return out
 }()
 
-// levelSculk is the sculkWorld of a catalyst's spreader, writing through
-// Physics.
 type levelSculk struct {
 	p       *Physics
 	changes *[]BlockChange
-	// mark is len(*changes) before the last write.
-	mark int
+	mark    int
 }
 
 func (l *levelSculk) get(x, y, z int32) uint16 { return l.p.w.BlockAt(x, y, z) }
@@ -477,7 +415,6 @@ func (l *levelSculk) placedSculk(x, y, z int32, old uint16) {
 	}
 }
 
-// levelRand is the sculkRandom over Physics' dice.
 type levelRand struct{ p *Physics }
 
 func (r levelRand) NextIntN(n int32) int32 { return int32(r.p.rng.Intn(int(n))) }
@@ -487,9 +424,6 @@ func (p *Physics) levelSpreader(origin blockKey, changes *[]BlockChange) *sculkS
 	return &sculkSpreader{w: &levelSculk{p: p, changes: changes}, rng: levelRand{p}, t: &levelSculkTuning, origin: origin}
 }
 
-// update is one cursor's step: spread veins from its cell, spend charge by
-// the block under it, then move to a neighbouring sculk cell.
-// vanilla: SculkSpreader.ChargeCursor.update
 func (s *sculkSpreader) update(c *chargeCursor, spreadVeins bool) {
 	if c.charge <= 0 {
 		return
@@ -532,7 +466,6 @@ func (s *sculkSpreader) update(c *chargeCursor, spreadVeins bool) {
 	c.updateDelay = 1
 }
 
-// stateFaceMask packs a multiface state's face flags by direction.
 func stateFaceMask(state uint16) uint8 {
 	var m uint8
 	for d, p := range facePropIDs {
@@ -543,7 +476,6 @@ func stateFaceMask(state uint16) uint8 {
 	return m
 }
 
-// veinState is a sculk vein on the faces of the mask.
 func veinState(faces uint8, waterlogged bool) uint16 {
 	state := registry.BlockSculkVein.DefaultState()
 	for d, p := range facePropIDs {
@@ -557,8 +489,6 @@ func veinState(faces uint8, waterlogged bool) uint16 {
 	return state
 }
 
-// attemptSpreadVein is SculkBehaviour.attemptSpreadVein: sculk and veins
-// spread veins all round, any other block regrows the veins it last stood on.
 func (s *sculkSpreader) attemptSpreadVein(c *chargeCursor, kind sculkBlockKind, state uint16) bool {
 	if kind == sculkOther {
 		if !c.hasFacings {
@@ -574,8 +504,6 @@ func (s *sculkSpreader) attemptSpreadVein(c *chargeCursor, kind sculkBlockKind, 
 	return s.spreadAll(veinSpreadOrder, state, c.x, c.y, c.z) > 0
 }
 
-// veinRegrow places a vein on every face of the cell that can hold one.
-// vanilla: SculkVeinBlock.regrow
 func (s *sculkSpreader) veinRegrow(x, y, z int32, faces uint8, existing uint16) bool {
 	var attach uint8
 	for d := range int32(dirCount) {
@@ -589,21 +517,15 @@ func (s *sculkSpreader) veinRegrow(x, y, z int32, faces uint8, existing uint16) 
 	return s.w.set(x, y, z, veinState(attach, fluidHolding(existing).kind != fluidNone), true)
 }
 
-// canAttach is MultifaceBlock.canAttachTo: the neighbour toward d has a full
-// face against the vein.
 func (s *sculkSpreader) canAttach(x, y, z, d int32) bool {
 	o := protocol.FaceOffset[d]
 	return registry.FaceSturdy(s.w.get(x+o[0], y+o[1], z+o[2]), blocklogic.Opposite(int(d)), registry.SupportFull)
 }
 
-// spreadAll is MultifaceSpreader.spreadAll over the vein spreader config:
-// from every face the source may spread from, toward every direction.
 func (s *sculkSpreader) spreadAll(types []spreadType, state uint16, x, y, z int32) int {
 	isVein := registry.BlockOf(state) == registry.BlockSculkVein
 	n := 0
 	for from := range int32(dirCount) {
-		// vanilla: SculkVeinSpreaderConfig.isOtherBlockValidAsSource is
-		// true for everything but a vein.
 		if isVein && !registry.StateBool(state, facePropIDs[from]) {
 			continue
 		}
@@ -637,15 +559,10 @@ func spreadPos(t spreadType, x, y, z, dir, from int32) (px, py, pz, face int32) 
 	return x + d[0] + f[0], y + d[1] + f[1], z + d[2] + f[2], int32(blocklogic.Opposite(int(dir)))
 }
 
-// canSpreadInto is SculkVeinSpreaderConfig.stateCanBeReplaced and
-// MultifaceBlock.isValidStateForPlacement.
 func (s *sculkSpreader) canSpreadInto(sx, sy, sz, px, py, pz, face int32) bool {
 	return veinCanSpreadInto(s.w.get, sx, sy, sz, px, py, pz, face)
 }
 
-// veinCanSpreadInto is canSpreadInto over get, for the sculk_vein growth
-// feature, whose spreader is the vein's too.
-// vanilla: SculkVeinBlock.getSpreader
 func veinCanSpreadInto(get func(x, y, z int32) uint16, sx, sy, sz, px, py, pz, face int32) bool {
 	o := protocol.FaceOffset[face]
 	switch registry.BlockOf(get(px+o[0], py+o[1], pz+o[2])) {
@@ -676,9 +593,6 @@ func veinCanSpreadInto(get func(x, y, z int32) uint16, sx, sy, sz, px, py, pz, f
 	return registry.FaceSturdy(get(px+o[0], py+o[1], pz+o[2]), blocklogic.Opposite(int(face)), registry.SupportFull)
 }
 
-// placeVein adds the face to the vein already in the cell, or starts one,
-// waterlogged in a water source.
-// vanilla: MultifaceBlock.getStateForPlacement
 func (s *sculkSpreader) placeVein(x, y, z, face int32) bool {
 	state := s.w.get(x, y, z)
 	if registry.BlockOf(state) != registry.BlockSculkVein {
@@ -688,10 +602,6 @@ func (s *sculkSpreader) placeVein(x, y, z, face int32) bool {
 	return s.w.set(x, y, z, state, false)
 }
 
-// onDischarged takes the faces of a vein that now rest on sculk, and the
-// vein itself when none is left. state is what the cursor read before its
-// step.
-// vanilla: SculkVeinBlock.onDischarged
 func (s *sculkSpreader) onDischarged(kind sculkBlockKind, state uint16, x, y, z int32) {
 	if kind != sculkIsVein || registry.BlockOf(state) != registry.BlockSculkVein {
 		return
@@ -714,10 +624,6 @@ func (s *sculkSpreader) onDischarged(kind sculkBlockKind, state uint16, x, y, z 
 	}
 }
 
-// attemptUseCharge is the charge the cursor keeps after the block under it
-// has taken its share.
-// vanilla: SculkBlock.attemptUseCharge, SculkVeinBlock.attemptUseCharge,
-// SculkBehaviour.DEFAULT
 func (s *sculkSpreader) attemptUseCharge(c *chargeCursor, kind sculkBlockKind, spreadVeins bool) int {
 	switch kind {
 	case sculkIsVein:
@@ -753,7 +659,6 @@ func (s *sculkSpreader) sculkUseCharge(c *chargeCursor) int {
 		if close {
 			return charge - 1
 		}
-		// float32 throughout, as vanilla's decay penalty is.
 		outer := float32(math.Sqrt(float64(distSq))) - float32(radius)
 		reach := float32((sculkMaxReach - radius) * (sculkMaxReach - radius))
 		factor := min(1, outer*outer/reach)
@@ -765,9 +670,6 @@ func (s *sculkSpreader) sculkUseCharge(c *chargeCursor) int {
 	return max(0, charge-s.t.growthCost)
 }
 
-// canPlaceGrowth wants air or a water source above and at most two sensors or
-// shriekers around.
-// vanilla: SculkBlock.canPlaceGrowth
 func (s *sculkSpreader) canPlaceGrowth(x, y, z int32) bool {
 	above := s.w.get(x, y+1, z)
 	if !IsAirState(above) && (!isWater(above) || !isWaterSource(above)) {
@@ -788,8 +690,6 @@ func (s *sculkSpreader) canPlaceGrowth(x, y, z int32) bool {
 	return true
 }
 
-// growth places a sensor, or a shrieker one time in eleven.
-// vanilla: SculkBlock.getRandomGrowthState
 func (s *sculkSpreader) growth(x, y, z int32) {
 	block := registry.BlockSculkSensor
 	state := block.DefaultState()
@@ -801,14 +701,10 @@ func (s *sculkSpreader) growth(x, y, z int32) {
 		state, _ = registry.WithBool(state, registry.PropWaterlogged, true)
 	}
 	if s.w.set(x, y, z, state, true) {
-		// The charge cursor is below the growth. vanilla: SculkBlock.attemptUseCharge
 		s.w.sound(x, y-1, z, registry.BlockSoundGroup(block).Place)
 	}
 }
 
-// attemptPlaceSculk turns a replaceable block behind one of the vein's faces
-// into sculk and lets the vein spread from the new block.
-// vanilla: SculkVeinBlock.attemptPlaceSculk
 func (s *sculkSpreader) attemptPlaceSculk(x, y, z int32) bool {
 	state := s.w.get(x, y, z)
 	for _, support := range s.rng.Perm(dirCount) {
@@ -839,9 +735,6 @@ func (s *sculkSpreader) attemptPlaceSculk(x, y, z int32) bool {
 	return false
 }
 
-// validMovementPos picks a neighbouring sculk or vein cell in random order,
-// preferring a vein with a face toward a replaceable block.
-// vanilla: ChargeCursor.getValidMovementPos
 func (s *sculkSpreader) validMovementPos(x, y, z int32) (int32, int32, int32, bool) {
 	rx, ry, rz := x, y, z
 	for _, i := range s.rng.Perm(len(nonCornerNeighbours)) {
@@ -869,14 +762,10 @@ func (s *sculkSpreader) validMovementPos(x, y, z int32) (int32, int32, int32, bo
 	return rx, ry, rz, rx != x || ry != y || rz != z
 }
 
-// movementUnobstructed lets a diagonal step through when one of the two
-// cells it cuts across has no sturdy face toward it.
-// vanilla: ChargeCursor.isMovementUnobstructed
 func (s *sculkSpreader) movementUnobstructed(x, y, z int32, delta [3]int32) bool {
 	if abs32(delta[0])+abs32(delta[1])+abs32(delta[2]) == 1 {
 		return true
 	}
-	// Face indices run down, up, north, south, west, east.
 	dx, dy, dz := axisDirIndex(4, delta[0]), axisDirIndex(0, delta[1]), axisDirIndex(2, delta[2])
 	switch {
 	case delta[0] == 0:
@@ -887,8 +776,6 @@ func (s *sculkSpreader) movementUnobstructed(x, y, z int32, delta [3]int32) bool
 	return s.cellOpen(x, y, z, dx) || s.cellOpen(x, y, z, dy)
 }
 
-// axisDirIndex is the face index along an axis (base is its negative face)
-// in the sign's direction; a zero delta counts as positive.
 func axisDirIndex(base int32, delta int32) int32 {
 	if delta < 0 {
 		return base

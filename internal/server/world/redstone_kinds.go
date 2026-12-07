@@ -4,8 +4,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// signalKind classifies a state by its signal rule, so hot reads switch on a
-// table lookup rather than hashing names.
 type signalKind uint8
 
 const (
@@ -31,8 +29,6 @@ const (
 	kindTestBlock
 )
 
-// signalKinds is indexed by state ID, built once from the block sets in
-// redstone.go.
 var signalKinds []signalKind
 
 func buildSignalKinds() {
@@ -90,8 +86,6 @@ func signalKindOfName(name string) signalKind {
 	return kindOther
 }
 
-// signalKindOf returns a state's kind; no state reads as kindOther, like
-// blockAt's air.
 func signalKindOf(state uint16) signalKind {
 	if int(state) >= len(signalKinds) {
 		return kindOther

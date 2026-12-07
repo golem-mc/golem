@@ -2,8 +2,6 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// plateKind names what a pressure plate counts: everything, or living things
-// only (stone).
 func plateKind(block registry.Block) string {
 	if block == registry.BlockStonePressurePlate || block == registry.BlockPolishedBlackstonePressurePlate {
 		return "mobs"
@@ -11,8 +9,6 @@ func plateKind(block registry.Block) string {
 	return "all"
 }
 
-// plateMaxWeight is a weighted plate's entity budget
-// (WeightedPressurePlateBlock.maxWeight), zero for an ordinary plate.
 func plateMaxWeight(block registry.Block) int {
 	switch block {
 	case registry.BlockLightWeightedPressurePlate:
@@ -23,13 +19,8 @@ func plateMaxWeight(block registry.Block) int {
 	return 0
 }
 
-// plateIsWeighted reports whether the signal follows the entity count rather
-// than a flat 15.
 func plateIsWeighted(block registry.Block) bool { return plateMaxWeight(block) > 0 }
 
-// plateTick has a pressed plate check what is on it, pressing or releasing, and
-// look again 20 ticks out while anything is.
-// vanilla: BasePressurePlateBlock.tick
 func (p *Physics) plateTick(x, y, z int32, block registry.Block, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	signal := plateCurrentSignal(block, state)
 	if signal == 0 {
@@ -38,10 +29,6 @@ func (p *Physics) plateTick(x, y, z int32, block registry.Block, state uint16, c
 	p.plateCheckPressed(x, y, z, block, signal, changes, effects)
 }
 
-// plateCheckPressed compares the new signal with the current one, writes the
-// state client-only, wakes its cell and the one below (vanilla's
-// updateNeighbours) and clicks.
-// vanilla: checkPressed
 func (p *Physics) plateCheckPressed(x, y, z int32, block registry.Block, currentSignal int, changes *[]BlockChange, effects *[]Effect) {
 	newSignal := p.plateSignalFor(x, y, z, block)
 	if newSignal == currentSignal {
@@ -66,9 +53,6 @@ func (p *Physics) plateCheckPressed(x, y, z int32, block registry.Block, current
 	}
 }
 
-// plateDelay is the look-again delay: 20 ticks for ordinary plates, 10 for
-// weighted.
-// vanilla: getPressedTime
 func plateDelay(block registry.Block) int64 {
 	if plateIsWeighted(block) {
 		return weightedPlateTickDelay
@@ -90,9 +74,6 @@ func (p *Physics) plateUpdateNeighbours(x, y, z int32, changes *[]BlockChange) {
 	}
 }
 
-// plateSignalFor turns what stands on the plate into a signal: 15 for ordinary
-// plates, the weighted ones' share of their budget (light 15, heavy 150).
-// vanilla: WeightedPressurePlateBlock.getSignalStrength
 func (p *Physics) plateSignalFor(x, y, z int32, block registry.Block) int {
 	living, all := p.touchTouching(x, y, z)
 	count := all
@@ -104,21 +85,15 @@ func (p *Physics) plateSignalFor(x, y, z int32, block registry.Block) int {
 	}
 	if budget := plateMaxWeight(block); budget > 0 {
 		count = min(count, budget)
-		// ceil(count / budget * 15), the vanilla float math in integer form.
 		return (count*15 + budget - 1) / budget
 	}
 	return 15
 }
 
-// plateEffect is the BlockSetType's pressurePlateClickOn/Off at volume and
-// pitch 1.
-// vanilla: BasePressurePlateBlock.checkPressed
 func plateEffect(block registry.Block, on bool, x, y, z int32) Effect {
 	return Effect{SoundID: clickSound(plateSounds[block], on), X: x, Y: y, Z: z, Volume: 1, Pitch: 1, GameEvent: activateGameEvent(on)}
 }
 
-// plateCurrentSignal reads the signal a plate's state carries (vanilla
-// getSignalForState): POWERED for ordinary plates, POWER for weighted.
 func plateCurrentSignal(block registry.Block, state uint16) int {
 	if plateIsWeighted(block) {
 		return registry.StatePower(state)
@@ -129,8 +104,6 @@ func plateCurrentSignal(block registry.Block, state uint16) int {
 	return 0
 }
 
-// plateWrite writes the signal into the state, POWERED or POWER as for
-// plateCurrentSignal.
 func plateWrite(state uint16, block registry.Block, signal int) uint16 {
 	if plateIsWeighted(block) {
 		state, _ = registry.WithInt(state, registry.PropPower, signal)
@@ -140,7 +113,6 @@ func plateWrite(state uint16, block registry.Block, signal int) uint16 {
 	return state
 }
 
-// vanilla: BlockSetType.pressurePlateClickOn, BlockSetType.pressurePlateClickOff
 var plateSounds = func() [registry.BlockCount][2]registry.Sound {
 	sounds := [registry.BlockCount][2]registry.Sound{
 		registry.BlockLightWeightedPressurePlate:      {registry.SoundBlockMetalPressurePlateClickOff, registry.SoundBlockMetalPressurePlateClickOn},

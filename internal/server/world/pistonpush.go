@@ -7,49 +7,28 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// pistonStep is a moving piston's progress per game tick.
-// vanilla: PistonMovingBlockEntity.tick
 const pistonStep = 0.5
 
-// PistonPush is one tick of a moving piston ride sweeping its cell, carrying
-// the bodies its shape runs into. The server applies it to every kind of body.
-// vanilla: PistonMovingBlockEntity.moveCollidedEntities
 type PistonPush struct {
-	X, Y, Z int32
-	// Dir is the movement direction: the ride's facing, reversed on a
-	// retraction.
-	Dir int
-	// Progress is the ride's progress before this tick's step.
-	Progress float64
-	// Extending and Source are the ride's flags; a retracting source piston
-	// also pushes bodies out of its base.
+	X, Y, Z           int32
+	Dir               int
+	Progress          float64
 	Extending, Source bool
-	// Boxes is the collision shape the ride carries, in cell units.
-	Boxes []CollisionBox
-	// Bounce marks a slime block: bodies hit take its movement axis as
-	// velocity.
-	Bounce bool
-	// Sticky marks a honey block: bodies on it ride a horizontal movement.
-	Sticky bool
-	// Top is the carried block's collision height, where the sticky region
-	// starts.
-	Top float64
+	Boxes             []CollisionBox
+	Bounce            bool
+	Sticky            bool
+	Top               float64
 
-	// reach bounds every box Shift or Carries can move, once reachSet.
 	reach    [6]float64
 	reachSet bool
 }
 
-// origin is where the shape's cell stands this tick, shifted along the
-// ride's facing.
 func (pp *PistonPush) origin() (ox, oy, oz float64) {
 	off := pp.offset()
 	f := dirDelta[pp.facing()]
 	return float64(pp.X) + off*float64(f[0]), float64(pp.Y) + off*float64(f[1]), float64(pp.Z) + off*float64(f[2])
 }
 
-// stickyRegion is the box above a horizontal honey ride whose bodies it
-// carries, and false for any other ride.
 func (pp *PistonPush) stickyRegion() ([6]float64, bool) {
 	if !pp.Sticky || (pp.Dir != dirNorth && pp.Dir != dirSouth && pp.Dir != dirEast && pp.Dir != dirWest) {
 		return [6]float64{}, false
@@ -58,24 +37,16 @@ func (pp *PistonPush) stickyRegion() ([6]float64, bool) {
 	return [6]float64{ox, oy + pp.Top, oz, ox + 1, oy + 1.5000010000000001, oz + 1}, true
 }
 
-// Reaches reports whether the box overlaps the union of the ride's swept slabs
-// and sticky region: false means neither Shift nor Carries moves it.
 func (pp *PistonPush) Reaches(e [6]float64) bool {
 	return overlaps(pp.reachBox(), e)
 }
 
-// ReachesFrom reports whether a box whose bottom is minY can reach the ride:
-// false means Reaches is false for any such box, whatever its size.
 func (pp *PistonPush) ReachesFrom(minY float64) bool {
 	return minY < pp.reachBox()[4]
 }
 
-// ReachBox is the union of the ride's swept slabs and sticky region as
-// {minX, minY, minZ, maxX, maxY, maxZ}; empty (min above max) with neither.
 func (pp *PistonPush) ReachBox() [6]float64 { return pp.reachBox() }
 
-// reachBox is the union of the ride's swept slabs and sticky region, built on
-// first use; with neither it is empty (min above max), so nothing overlaps.
 func (pp *PistonPush) reachBox() [6]float64 {
 	if !pp.reachSet {
 		r := [6]float64{math.Inf(1), math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1), math.Inf(-1)}
@@ -94,7 +65,6 @@ func (pp *PistonPush) reachBox() [6]float64 {
 	return pp.reach
 }
 
-// offset is how far the shape stands from its cell along the ride's facing.
 func (pp *PistonPush) offset() float64 {
 	if pp.Extending {
 		return pp.Progress - 1
@@ -102,7 +72,6 @@ func (pp *PistonPush) offset() float64 {
 	return 1 - pp.Progress
 }
 
-// facing is the ride's own direction, which Dir reverses on a retraction.
 func (pp *PistonPush) facing() int {
 	if pp.Extending {
 		return pp.Dir
@@ -110,8 +79,6 @@ func (pp *PistonPush) facing() int {
 	return blocklogic.Opposite(pp.Dir)
 }
 
-// swept is the slab in front of the box's leading face a step sweeps.
-// vanilla: PistonMath.getMovementArea
 func (pp *PistonPush) swept(b [6]float64) [6]float64 {
 	d := dirDelta[pp.Dir]
 	step := pistonStep
@@ -130,13 +97,10 @@ func (pp *PistonPush) swept(b [6]float64) [6]float64 {
 	return [6]float64{b[0], b[1], b[2] - step, b[3], b[4], b[2]}
 }
 
-// overlaps reports a strict box overlap.
 func overlaps(a, b [6]float64) bool {
 	return a[0] < b[3] && a[3] > b[0] && a[1] < b[4] && a[4] > b[1] && a[2] < b[5] && a[5] > b[2]
 }
 
-// reach is how far the box must move along dir to clear the slab.
-// vanilla: PistonMovingBlockEntity.getMovement
 func reach(dir int, slab, e [6]float64) float64 {
 	switch dir {
 	case dirEast:
@@ -153,9 +117,6 @@ func reach(dir int, slab, e [6]float64) float64 {
 	return e[5] - slab[2]
 }
 
-// Shift is the offset along the movement axis that the box (minX, minY, minZ,
-// maxX, maxY, maxZ) is carried this tick, and whether the ride touched it.
-// vanilla: PistonMovingBlockEntity.moveCollidedEntities
 func (pp *PistonPush) Shift(e [6]float64) (dx, dy, dz float64, hit bool) {
 	d := dirDelta[pp.Dir]
 	step := pistonStep
@@ -178,8 +139,6 @@ func (pp *PistonPush) Shift(e [6]float64) (dx, dy, dz float64, hit bool) {
 	delta = math.Min(delta, step) + 0.01
 	net := delta
 	if !pp.Extending && pp.Source {
-		// A body the withdrawal left inside the base is pushed back out.
-		// vanilla: PistonMovingBlockEntity.fixEntityWithinPistonBase
 		m := [6]float64{e[0] + delta*float64(d[0]), e[1] + delta*float64(d[1]), e[2] + delta*float64(d[2]),
 			e[3] + delta*float64(d[0]), e[4] + delta*float64(d[1]), e[5] + delta*float64(d[2])}
 		cell := [6]float64{float64(pp.X), float64(pp.Y), float64(pp.Z), float64(pp.X) + 1, float64(pp.Y) + 1, float64(pp.Z) + 1}
@@ -196,9 +155,6 @@ func (pp *PistonPush) Shift(e [6]float64) (dx, dy, dz float64, hit bool) {
 	return net * float64(d[0]), net * float64(d[1]), net * float64(d[2]), true
 }
 
-// Carries reports whether a sticky ride carries the box of a body resting on
-// the ground, and by how much.
-// vanilla: PistonMovingBlockEntity.moveStuckEntities
 func (pp *PistonPush) Carries(e [6]float64, centreX, centreZ float64) (dx, dz float64, ok bool) {
 	region, ok := pp.stickyRegion()
 	if !ok {
@@ -207,7 +163,6 @@ func (pp *PistonPush) Carries(e [6]float64, centreX, centreZ float64) (dx, dz fl
 	if centreX < region[0] || centreX > region[3] || centreZ < region[2] || centreZ > region[5] {
 		return 0, 0, false
 	}
-	// vanilla: Level.getEntities box test, strict overlap
 	if !overlaps(region, e) {
 		return 0, 0, false
 	}
@@ -215,10 +170,6 @@ func (pp *PistonPush) Carries(e [6]float64, centreX, centreZ float64) (dx, dz fl
 	return float64(d[0]) * pistonStep, float64(d[2]) * pistonStep, true
 }
 
-// pistonRideShape is a ride's collision shape at progress: its carried block,
-// or for a retracting source piston the head, short once drawn in past a
-// quarter.
-// vanilla: PistonMovingBlockEntity.getCollisionRelatedBlockState
 func pistonRideShape(moved uint16, extending, source bool, progress float64) uint16 {
 	block := registry.BlockOf(moved)
 	if extending || !source || !pistonBlocks[block] {
@@ -229,14 +180,12 @@ func pistonRideShape(moved uint16, extending, source bool, progress float64) uin
 	return head
 }
 
-// pistonPushes books each live ride's sweep this tick: a new ride's first step,
-// a tick-old one's second.
 func (p *Physics) pistonPushes() {
 	live := p.rides[:0]
 	if len(p.rides) == 0 {
 		return
 	}
-	// Sized up front: the effects point into the slab, so it must not move.
+	// Sized up front: effects point into the slab, so it must not reallocate.
 	p.pushes, p.sparePushes = p.sparePushes[:0], nil
 	if cap(p.pushes) < len(p.rides) {
 		p.pushes = make([]PistonPush, 0, len(p.rides))
@@ -274,11 +223,6 @@ func (p *Physics) pistonPushes() {
 	p.rides = live
 }
 
-// MovingPistonBoxes is the moving piston's collision at the cell: its carried
-// shape shifted along its facing by the ride's progress, none without a ride.
-// The no-clip direction that lets a body inside the head through is not
-// modelled.
-// vanilla: PistonMovingBlockEntity.getCollisionShape
 func (w *World) MovingPistonBoxes(x, y, z int32) []CollisionBox {
 	r, ok := w.pistonRideAt(x, y, z)
 	if !ok {
@@ -290,7 +234,6 @@ func (w *World) MovingPistonBoxes(x, y, z int32) []CollisionBox {
 	if source {
 		block := registry.BlockOf(moved)
 		if !extending && pistonBlocks[block] {
-			// A pulled piston's own base stays out while its head draws in.
 			out = append(out, CollisionBoxes(pistonStateOf(block == registry.BlockStickyPiston, dir, true))...)
 		}
 		shape, _ = registry.WithBool(pistonHeadStateOf(dir, false), registry.PropShort, extending != (1-progress < 0.25))
@@ -309,7 +252,6 @@ func (w *World) MovingPistonBoxes(x, y, z int32) []CollisionBox {
 	return out
 }
 
-// IsMovingPiston reports whether the state is the moving piston block.
 func IsMovingPiston(state uint16) bool {
 	collisionTablesOnce.Do(initCollisionTables)
 	return collisionMoving[state]
