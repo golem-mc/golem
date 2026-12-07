@@ -9,6 +9,7 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -111,6 +112,7 @@ func BenchmarkMobEquipmentPickup(b *testing.B) {
 				x, z := float64(i%8)*8, float64(i/8)*8
 				m := entity.NewMob(entity.TypeZombie, s.nextEntity(), x, 64, z, int64(i+1))
 				m.CanPickUpLoot, m.NoAI = true, true
+				b.Cleanup(dim.w.HoldEntityTicking(world.ChunkPos{X: int32(x) >> 4, Z: int32(z) >> 4}))
 				s.addMob(&mobEntity{mob: m, w: dim.w, uuid: uuid.New()})
 				s.spawnItem(dim.w, protocol.ItemStack{ItemID: int32(tc.item), Count: 1}, x, 64, z, 0, 0, 0, 0)
 			}

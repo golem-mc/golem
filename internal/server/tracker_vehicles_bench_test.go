@@ -246,8 +246,14 @@ func BenchmarkTickBodiesBouncing(b *testing.B) {
 	audible := 0
 	for i := range trackerBenchBodies {
 		x, z := trackerBenchSpot(i)
-		w.SetBlock(int32(math.Floor(x)), world.GroundLevel-1, int32(math.Floor(z)), shelf)
-		w.SetBlock(int32(math.Floor(x+1)), world.GroundLevel-1, int32(math.Floor(z)), slime)
+		bx, bz := int32(math.Floor(x)), int32(math.Floor(z))
+		for dx := int32(-1); dx <= 1; dx++ {
+			for dz := int32(-1); dz <= 1; dz++ {
+				w.SetBlock(bx+dx, world.GroundLevel-1, bz+dz, registry.BlockAir.DefaultState())
+			}
+		}
+		w.SetBlock(bx, world.GroundLevel-1, bz, shelf)
+		w.SetBlock(bx+1, world.GroundLevel-2, bz, slime)
 		s.spawnBoat(w, "minecraft:oak_boat", x, float64(world.GroundLevel), z, 0, customName{})
 		s.spawnMinecart(w, entity.MinecartPlain, x-0.25, float64(world.GroundLevel), z)
 		s.spawnTNT(w, x+1, float64(world.GroundLevel), z, 1<<30, 0, "", uuid.Nil, false)
