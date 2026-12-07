@@ -994,13 +994,17 @@ func (k *trackedKind[B, S]) dormantPass(s *Server, held []B) {
 }
 
 func (k *trackedKind[B, S]) pass(s *Server, watchers []trackingWatcher, running bool) {
+	k.passUnless(s, watchers, running, nil)
+}
+
+func (k *trackedKind[B, S]) passUnless(s *Server, watchers []trackingWatcher, running bool, skip func(B) bool) {
 	near := nearbyTracking(watchers)
 	defer near.release()
 	var out trackSends
 	mu := k.lock(s)
 	s.lockTick(mu)
 	for _, b := range *k.list(s) {
-		if !k.dead(b) {
+		if !k.dead(b) && (skip == nil || !skip(b)) {
 			k.settleBody(b, watchers, near, running, s.trackingTick(), &out)
 		}
 	}

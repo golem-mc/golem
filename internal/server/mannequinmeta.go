@@ -162,17 +162,18 @@ func (m *mannequinEntity) observe(i int) bool {
 }
 
 func mannequinFieldsPayload(m *mannequinEntity, advance bool, send func(int, mannequinField) bool) []byte {
-	var b protocol.Buffer
+	var b *protocol.Buffer
 	for i, f := range mannequinFields {
 		if !send(i, f) {
 			continue
 		}
-		if b.Len() == 0 {
+		if b == nil {
+			b = new(protocol.Buffer)
 			b.PutVarInt(m.mannequin.ID)
 		}
 		b.PutMetadata(f.index, f.typ)
 		if f.tick == nil {
-			f.put(&b, m)
+			f.put(b, m)
 			continue
 		}
 		st := &m.synched()[i]
@@ -181,13 +182,13 @@ func mannequinFieldsPayload(m *mannequinEntity, advance bool, send func(int, man
 			continue
 		}
 		start := b.Len()
-		f.put(&b, m)
+		f.put(b, m)
 		if advance {
 			st.known, st.key, st.dirty, st.initial = true, f.tick(m), false, f.initial(m)
 			st.wire = append(st.wire[:0], b.Bytes()[start:]...)
 		}
 	}
-	if b.Len() == 0 {
+	if b == nil {
 		return nil
 	}
 	b.EndMetadata()

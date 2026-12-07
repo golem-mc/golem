@@ -148,11 +148,11 @@ func BenchmarkMannequinPushInputsMobs(b *testing.B) {
 		w:         w,
 	})
 	teams := s.pushTeams()
-	s.mannequinPushInputs(teams)
+	s.mannequinPushInputs(teams, s.newEntityGate())
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		s.mannequinPushInputs(teams)
+		s.mannequinPushInputs(teams, s.newEntityGate())
 	}
 }
 

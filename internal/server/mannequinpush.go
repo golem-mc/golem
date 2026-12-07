@@ -47,7 +47,7 @@ func (p *mannequinPushWorld) add(box entity.AABB, team string, rule entity.Colli
 	p.bodies = append(p.bodies, body)
 }
 
-func (s *Server) mannequinPushInputs(teams pushTeams) *mannequinPushes {
+func (s *Server) mannequinPushInputs(teams pushTeams, gate entityGate) *mannequinPushes {
 	pushes := s.mannequinPushScratch
 	if pushes == nil {
 		pushes = &mannequinPushes{worlds: make(map[*world.World]*mannequinPushWorld)}
@@ -65,7 +65,7 @@ func (s *Server) mannequinPushInputs(teams pushTeams) *mannequinPushes {
 	byWorld := pushes.worlds
 	s.lockTick(&s.mannequinsMu)
 	for _, ent := range s.mannequins {
-		if ent.mannequin.Dead || ent.mannequin.Dying() {
+		if ent.mannequin.Dead || ent.mannequin.Dying() || !gate.ticksNear(ent.w, ent.mannequin.X, ent.mannequin.Z) {
 			continue
 		}
 		p := byWorld[ent.w]
