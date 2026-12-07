@@ -488,7 +488,10 @@ func encodeMobMetadata58_0(w *mobMetaWriter, ent *mobEntity, now, was *mobMetada
 func encodeMobMetadata59_0(w *mobMetaWriter, ent *mobEntity, now, was *mobMetadataState) {
 	m, t := ent.mob, ent.mob.Type
 	_, _ = m, t
+
+	w.boolean(protocol.MetadataIndexHappyGhastLeashHolder, now.leashHolder, was.leashHolder)
 	w.boolean(protocol.MetadataIndexHappyGhastStaysStill, now.staysStill, was.staysStill)
+
 }
 func encodeMobMetadata60_0(w *mobMetaWriter, ent *mobEntity, now, was *mobMetadataState) {
 	m, t := ent.mob, ent.mob.Type
@@ -871,7 +874,9 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 		s.witherHeads, s.witherInvul = m.Wither.Heads, m.Wither.Invul
 	}
 	{
-		s.staysStill = m.StaysStill()
+
+		s.staysStill, s.leashHolder = m.StaysStill(), m.IsLeashHolder()
+
 	}
 	{
 		if m.IsCreaking() {
@@ -1306,7 +1311,10 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 	}
 	if mask[0]&(1<<59) != 0 {
 		s.staysStill = zero.staysStill
-		s.staysStill = m.StaysStill()
+		s.leashHolder = zero.leashHolder
+
+		s.staysStill, s.leashHolder = m.StaysStill(), m.IsLeashHolder()
+
 	}
 	if mask[0]&(1<<60) != 0 {
 		s.creaking = zero.creaking

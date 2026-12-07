@@ -282,6 +282,10 @@ func (mobs *Mobs) tickBuf(w World, players []Player, holders []LeashHolder, even
 	alive := (*mobs)[:0]
 	for _, m := range others {
 		if m.herdKept {
+			// Consume notifications after every leashed boat and mob has stepped.
+			if m.Type == TypeHappyGhast && !m.Dormant {
+				m.happyGhastLeashStep()
+			}
 			alive = append(alive, m)
 		}
 		m.herdTicked, m.herdKept = false, false

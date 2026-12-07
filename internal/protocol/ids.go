@@ -536,6 +536,7 @@ const (
 	MetadataIndexBeeAngerEnd             = 19
 	MetadataIndexTurtleHasEgg            = 18
 	MetadataIndexTurtleLayingEgg         = 19
+	MetadataIndexHappyGhastLeashHolder   = 18
 	MetadataIndexHappyGhastStaysStill    = 19
 	MetadataIndexHookedEntity            = 8
 	MetadataIndexBite                    = 9

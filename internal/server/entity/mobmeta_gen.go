@@ -1930,6 +1930,20 @@ func (m *Mob) SetMetadataStillTimeout(value int) {
 	}
 }
 
+// SetMetadataLeashHolderTime stores and invalidates; simulation side effects belong to its caller.
+func (m *Mob) SetMetadataLeashHolderTime(value uint8) {
+	before0 := m.IsLeashHolder()
+	m.leashHolderTime = value
+	changed := false
+	if before0 != (m.IsLeashHolder()) {
+		m.metadataDirty[0] |= 1 << 59
+		changed = true
+	}
+	if changed {
+		m.metadataRevision++
+	}
+}
+
 // SetMetadataCreakingFrozen stores and invalidates; simulation side effects belong to its caller.
 func (m *Mob) SetMetadataCreakingFrozen(value bool) {
 	before0 := m.Creaking.frozen

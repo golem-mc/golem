@@ -145,6 +145,41 @@ func TestLlamasUseSinglePointLeashes(t *testing.T) {
 	}
 }
 
+func TestHappyGhastLeashHolderMetadata(t *testing.T) {
+	t.Parallel()
+	const leashHolder = 18
+	for _, cargo := range []string{"oak_boat", "horse"} {
+		t.Run(cargo, func(t *testing.T) {
+			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder")
+			c.MoveToGround(2.5, 64, 5.5, true)
+			c.Settle()
+			servertest.HoldTicks(t, srv)
+			srv.RunLine(`summon happy_ghast 5.5 64 5.5 {UUID:[I;1,2,3,4],NoAI:1b,NoGravity:1b}`)
+			ghast := c.ExpectMobSpawn(protocol.EntityTypeHappyGhast).EntityID
+			srv.RunLine(`summon llama 10.5 64 5.5 {NoAI:1b,leash:{UUID:[I;1,2,3,4]}}`)
+			if e, ok := c.MetaEntryWithinTicks(srv, 2, ghast, leashHolder); ok {
+				t.Fatalf("single-point leash sent holder flag %v", e.FlagVal)
+			}
+			srv.RunLine("summon " + cargo + ` 5.5 64 10.5 {Tags:["cargo"],NoAI:1b,leash:{UUID:[I;1,2,3,4]}}`)
+			if e, ok := c.MetaEntryWithinTicks(srv, 2, ghast, leashHolder); !ok || e.Typ != protocol.MetadataBoolean || !e.FlagVal {
+				t.Fatalf("after attaching %s, holder flag = %v (type %d, received %v), want true", cargo, e.FlagVal, e.Typ, ok)
+			}
+			if e, ok := c.MetaEntryWithinTicks(srv, 6, ghast, leashHolder); ok {
+				t.Fatalf("attached %s sent another holder flag %v", cargo, e.FlagVal)
+			}
+			if reply := srv.RunLine(`data remove entity @e[tag=cargo,limit=1] leash`); len(reply) != 1 || reply[0].Translate != "commands.data.entity.modified" {
+				t.Fatalf("detaching %s: %v", cargo, reply)
+			}
+			if e, ok := c.MetaEntryWithinTicks(srv, 4, ghast, leashHolder); ok {
+				t.Fatalf("holder flag changed to %v in the first four ticks after detaching %s", e.FlagVal, cargo)
+			}
+			if e, ok := c.MetaEntryWithinTicks(srv, 1, ghast, leashHolder); !ok || e.Typ != protocol.MetadataBoolean || e.FlagVal {
+				t.Fatalf("five ticks after detaching %s, holder flag = %v (type %d, received %v), want false", cargo, e.FlagVal, e.Typ, ok)
+			}
+		})
+	}
+}
+
 func TestALeadLetsGoOfItsMob(t *testing.T) {
 	t.Parallel()
 	type tied struct {

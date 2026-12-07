@@ -32,6 +32,17 @@ const (
 
 func (m *Mob) StaysStill() bool { return m.stillTimeout > 0 }
 
+func (m *Mob) IsLeashHolder() bool { return m.leashHolderTime > 0 }
+
+func (m *Mob) happyGhastLeashStep() {
+	if m.QuadLeashSeen {
+		m.SetMetadataLeashHolderTime(5)
+		m.QuadLeashSeen = false
+	} else if m.leashHolderTime > 0 {
+		m.SetMetadataLeashHolderTime(m.leashHolderTime - 1)
+	}
+}
+
 func (m *Mob) PlayerBoarded() registry.Sound {
 	if m.Type != TypeHappyGhast {
 		return registry.SoundNone
