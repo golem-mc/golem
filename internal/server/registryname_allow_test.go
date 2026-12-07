@@ -179,6 +179,7 @@ var registryBlockNameAllowed = map[string]nameAllowance{
 	"registry/recipes.go: case on a block name":                          {count: 3, issue: 6380},
 	"internal/server/hive.go: set literal of block names":                {count: 1, boundary: "stored entity kinds"},
 	"internal/server/world/template.go: case on a block name":            {count: 1, boundary: "stored block entity kinds"},
+	"internal/server/world/blockentity.go: case on a block name":         {count: 4, boundary: "stored block entity ids"},
 	"internal/server/world/chunkfix.go: case on a block name":            {count: 3, boundary: "stored block entity ids"},
 	"internal/server/world/chunkfix115.go: case on a block name":         {count: 1, boundary: "stored block entity ids"},
 	"internal/server/world/feature_inline_misc.go: case on a block name": {count: 2, boundary: "fluid names decoded from an inline /place spring feature"},
