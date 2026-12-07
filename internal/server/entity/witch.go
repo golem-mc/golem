@@ -213,7 +213,7 @@ func (m *Mob) witchPickPotion(t *tickView) string {
 		return "minecraft:water_breathing"
 	case roll() < 0.15 && (m.OnFire() || fireDamage) && !m.hasEffect(mobEffectFireResistance):
 		return "minecraft:fire_resistance"
-	case roll() < 0.05 && m.Health < m.HealthCap():
+	case roll() < 0.05 && m.Health < m.healthCap():
 		return "minecraft:healing"
 	case roll() < 0.5:
 		if p := m.targetIn(t); m.TargetID != 0 && p != nil && !m.hasEffect(mobEffectSpeed) &&

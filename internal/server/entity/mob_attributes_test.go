@@ -139,7 +139,7 @@ func TestALoadedEditListWakesTheMap(t *testing.T) {
 	if m.Attributes() == nil {
 		t.Fatal("a load of a command-made list left the mob without its map")
 	}
-	if got := m.HealthCap(); got != 4 {
+	if got := m.healthCap(); got != 4 {
 		t.Errorf("the loaded cow's health cap = %v, want the edited 4", got)
 	}
 	if m.Health != 4 {

@@ -28,7 +28,7 @@ func (m *Mob) finalizeWolfVariant(dice Dice, ctx rules.SpawnContext, group *Spaw
 func IsWolfFood(item int32) bool { return registry.Item(item).InTag(registry.ItemTagIDWolfFood) }
 
 func (m *Mob) FeedWolf(stack protocol.ItemStack) bool {
-	if !m.Tamable.Tame || m.Health >= m.HealthCap() || !IsWolfFood(stack.ItemID) {
+	if !m.Tamable.Tame || m.Health >= m.healthCap() || !IsWolfFood(stack.ItemID) {
 		return false
 	}
 	m.feedHeal(stack, 2, wolfFoodHeal)

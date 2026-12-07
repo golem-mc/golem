@@ -217,6 +217,9 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 		a.MarkSynthetic(id)
 	}
 	a.Load(saved)
+	if m.Type == TypeWolf && !m.Tamable.Tame {
+		a.SetBase(registry.AttributeMaxHealth, m.defaultAttribute(registry.AttributeMaxHealth))
+	}
 	if m.IsShulker() {
 		m.syncShulkerArmor(a)
 	}
@@ -358,7 +361,7 @@ func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 	}
 }
 
-func (m *Mob) HealthCap() float64 {
+func (m *Mob) healthCap() float64 {
 	if m.attrs != nil {
 		return m.attrs.Value(registry.AttributeMaxHealth)
 	}
@@ -399,7 +402,7 @@ func (m *Mob) EditAttributes(w World, edit func(*player.Attributes)) bool {
 	oldScale := m.attrScale()
 	oldWidth, oldHeight := m.BbWidth(), m.BbHeight()
 	edit(m.attrs)
-	if cap := m.HealthCap(); m.Health > cap {
+	if cap := m.healthCap(); m.Health > cap {
 		m.SetMetadataHealth(cap)
 	}
 	if m.attrScale() == oldScale {

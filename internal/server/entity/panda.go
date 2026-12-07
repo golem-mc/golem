@@ -131,7 +131,7 @@ func (m *Mob) setPandaAttributes() {
 	if m.pandaVariant() == GeneWeak {
 		m.MaxHealth = 10
 	}
-	m.SetMetadataHealth(min(m.Health, m.HealthCap()))
+	m.SetMetadataHealth(min(m.Health, m.healthCap()))
 }
 
 func (m *Mob) finalizePanda(dice Dice) {

@@ -68,7 +68,7 @@ func (m *Mob) entityFields(c mobCodec) {
 }
 
 func (m *Mob) healthField(c mobCodec) {
-	mobNumber(&c, "Health", c.built(func() nbt.Tag { return nbt.Float(m.Health) }), nbt.FloatValue, func(v float32) { m.Health = min(max(float64(v), 0), m.HealthCap()) })
+	mobNumber(&c, "Health", c.built(func() nbt.Tag { return nbt.Float(m.Health) }), nbt.FloatValue, func(v float32) { m.Health = min(max(float64(v), 0), m.healthCap()) })
 }
 
 func (m *Mob) absorptionField(c mobCodec) {

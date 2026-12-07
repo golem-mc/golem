@@ -3,6 +3,7 @@ package mobs
 import (
 	"bytes"
 	"math"
+	"strconv"
 	"testing"
 	"time"
 
@@ -384,9 +385,13 @@ func TestAWolfLoadsItsMaxHealthFromItsTameState(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, _ := wolfScene(t, "Loader")
 			tc.tag["id"] = nbt.String(wolfType)
-			id := srv.SpawnMobFromTag(tc.tag, 3.5, 64, 3.5)
-			if st := tamable(t, srv, id); st.MaxHealth != tc.want {
-				t.Errorf("max health %v, want %v", st.MaxHealth, tc.want)
+			tc.tag["Tags"] = nbt.List{Elem: nbt.TypeString, Items: []nbt.Tag{nbt.String("loaded")}}
+			srv.SpawnMobFromTag(tc.tag, 3.5, 64, 3.5)
+			for _, line := range []string{"get", "base get"} {
+				got := srv.RunLine("attribute @e[tag=loaded,limit=1] minecraft:max_health " + line)
+				if len(got) != 1 || got[0].With[len(got[0].With)-1].Plain() != strconv.FormatFloat(tc.want, 'f', 1, 64) {
+					t.Errorf("attribute max_health %s = %+v, want %v", line, got, tc.want)
+				}
 			}
 		})
 	}

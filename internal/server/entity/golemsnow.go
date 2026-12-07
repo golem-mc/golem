@@ -88,7 +88,7 @@ func (m *Mob) golemCrackLevel() int {
 	if m.Type != TypeIronGolem {
 		return 0
 	}
-	switch fraction := float32(m.Health) / float32(m.HealthCap()); {
+	switch fraction := float32(m.Health) / float32(m.healthCap()); {
 	case fraction < 0.25:
 		return 3
 	case fraction < 0.5:

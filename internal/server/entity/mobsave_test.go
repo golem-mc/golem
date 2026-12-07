@@ -177,7 +177,7 @@ func TestATameWolfKeepsAnEditedMaxHealthBase(t *testing.T) {
 	}
 	wolf := NewMob(TypeWolf, 1, 0.5, 64, 0.5, 1)
 	wolf.LoadFrom(tag, nil, now)
-	if got := wolf.HealthCap(); got != 20 {
+	if got := wolf.healthCap(); got != 20 {
 		t.Fatalf("health cap %v, want 20", got)
 	}
 	again := nbt.Compound{}

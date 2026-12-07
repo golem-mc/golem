@@ -112,7 +112,7 @@ func (m *Mob) catTick(t *tickView) {
 }
 
 func (m *Mob) FeedTamed(stack protocol.ItemStack) bool {
-	if m.Health >= m.HealthCap() {
+	if m.Health >= m.healthCap() {
 		return false
 	}
 	m.feedHeal(stack, 1, 1)

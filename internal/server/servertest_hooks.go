@@ -4294,7 +4294,7 @@ func (s *Server) MobTamable(id int32) (TestTamable, bool) {
 		if mob.ID == id {
 			t := mob.Tamable
 			return TestTamable{Tame: t.Tame, Owner: t.Owner.String(), OrderedToSit: t.OrderedToSit,
-				SittingPose: t.SittingPose, MaxHealth: mob.HealthCap()}, true
+				SittingPose: t.SittingPose, MaxHealth: mob.MaxHealth}, true
 		}
 	}
 	return TestTamable{}, false
