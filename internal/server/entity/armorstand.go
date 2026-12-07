@@ -617,7 +617,7 @@ func (s *ArmorStand) dispenserEquip(stack protocol.ItemStack, commit bool) bool 
 		return false
 	}
 	item, ok := registry.StackEquippable(stack)
-	if !ok {
+	if !ok || !item.AllowsEntity("minecraft:armor_stand") {
 		return false
 	}
 	slot := -1

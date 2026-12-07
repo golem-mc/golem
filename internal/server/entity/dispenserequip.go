@@ -33,7 +33,8 @@ func (m *Mob) dispenserEquip(stack protocol.ItemStack, commit bool) bool {
 			m.BodyDropChance = guaranteedDropChance
 		}
 	case "saddle":
-		if (!m.NautilusCanEquip() || !m.Horse.Saddle.Empty()) && !m.StriderCanTakeSaddle() && !m.CanTakeSaddle() {
+		tamedHorse := IsEquine(m.Type) && m.Horse.Tame
+		if !m.CanUseSlot("saddle") || !m.SaddleSlot().Empty() || (!m.NautilusCanEquip() && !m.StriderCanTakeSaddle() && !tamedHorse && !m.CanPickUpLoot) {
 			return false
 		}
 		if commit {

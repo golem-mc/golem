@@ -320,10 +320,53 @@ func TestADispenserDressesAMannequin(t *testing.T) {
 	srv, items, _ := equipDispense(t, "minecraft:diamond_helmet", func(srv *server.Server, _ *servertest.WindowedClient) {
 		mannequin = srv.SpawnMannequinForTest(4.5, 64, 1.5)
 	})
-	if got := srv.MannequinHeadForTest(mannequin); got.ItemID != registry.MustItem("minecraft:diamond_helmet") {
+	if got := srv.MannequinStackForTest(mannequin, "head"); got.ItemID != registry.MustItem("minecraft:diamond_helmet") {
 		t.Errorf("the mannequin's head holds %+v, want the diamond helmet", got)
 	}
 	if n := countDropped(items, "minecraft:diamond_helmet"); n != 0 {
 		t.Errorf("%d helmets dropped, want 0", n)
+	}
+}
+
+func TestADispenserFollowsTheGenericEquipRule(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, item, target, slot string
+		equips                   bool
+	}{
+		{"armor stand honours allowed_entities", `stick[equippable={slot:"feet",allowed_entities:"minecraft:zombie"}]`, "armor_stand", "feet", false},
+		{"mannequin body", `stone[equippable={slot:"body"}]`, "mannequin", "body", true},
+		{"mannequin saddle", `stone[equippable={slot:"saddle"}]`, "mannequin", "saddle", true},
+		{"mannequin shield", "shield", "mannequin", "offhand", true},
+		{"tamed llama saddle", `stone[equippable={slot:"saddle"}]`, "llama", "saddle", true},
+		{"looting piglin saddle", `stone[equippable={slot:"saddle"}]`, "piglin", "saddle", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var id int32
+			var read func() protocol.ItemStack
+			_, _, _ = equipDispense(t, "minecraft:stone", func(srv *server.Server, w *servertest.WindowedClient) {
+				srv.RunRconLine("item replace block 4 64 0 container.0 with minecraft:" + tc.item)
+				switch tc.target {
+				case "armor_stand":
+					id = srv.SpawnArmorStand(4.5, 64, 1.5)
+					read = func() protocol.ItemStack { return srv.ArmorStandStack(id, 2) }
+				case "mannequin":
+					id = srv.SpawnMannequinForTest(4.5, 64, 1.5)
+					read = func() protocol.ItemStack { return srv.MannequinStackForTest(id, tc.slot) }
+				default:
+					id = srv.SpawnMob("minecraft:"+tc.target, 4.5, 64, 1.5)
+					if tc.target == "llama" {
+						srv.TameHorse(id)
+					} else {
+						srv.SetMobCanPickUpLoot(id)
+					}
+					read = func() protocol.ItemStack { return srv.MobEquipment(id, tc.slot) }
+				}
+			})
+			if got := read(); got.Empty() == tc.equips {
+				t.Errorf("%s holds %+v, want equipped = %v", tc.slot, got, tc.equips)
+			}
+		})
 	}
 }

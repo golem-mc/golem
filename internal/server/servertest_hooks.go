@@ -5261,12 +5261,13 @@ func (s *Server) MannequinHealthForTest(id int32) float64 {
 	return -1
 }
 
-func (s *Server) MannequinHeadForTest(id int32) protocol.ItemStack {
+func (s *Server) MannequinStackForTest(id int32, slot string) protocol.ItemStack {
 	s.mannequinsMu.Lock()
 	defer s.mannequinsMu.Unlock()
 	for _, it := range s.mannequins {
 		if it.mannequin.ID == id {
-			return it.mannequin.Worn[3]
+			m := it.mannequin
+			return map[string]protocol.ItemStack{"head": m.Worn[3], "mainhand": m.MainHand, "offhand": m.OffHand, "body": m.Body, "saddle": m.Saddle}[slot]
 		}
 	}
 	return protocol.ItemStack{}
