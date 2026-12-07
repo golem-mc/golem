@@ -62,7 +62,6 @@ const (
 	MobDragonSwept
 	MobBodyBroke
 	MobEffectChanged
-	MobTotemSaved
 	MobLeashDropped
 	MobTentacleReset
 	MobPassengersChanged

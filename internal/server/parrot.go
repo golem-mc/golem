@@ -50,6 +50,7 @@ func (c *client) useOnParrot(ent *mobEntity, hand int32, held protocol.ItemStack
 				EntityID: c.player.EntityID, Huntable: true, Creative: creative}
 			hurt, _, _, softened = landMobHurt(&statuses, ent, math.MaxFloat32, attacker, 0, protocol.ItemStack{}, rules.EnchContext{}, nil)
 		}
+		defer s.takeMobProtection().tell()
 		s.mobsMu.Unlock()
 		statuses.send()
 		c.spendHeld(hand)

@@ -308,6 +308,7 @@ func (s *Server) shatterPotion(br thrownBreak) {
 	for _, hit := range shl.waterHurts {
 		s.tellThrownMobHit(hit)
 	}
+	shl.protection.tell()
 	for _, douse := range shl.waterMobs {
 		s.broadcastSoundPacketExcept(douse.w, nil, s.extinguishSound(mobSoundCategory(douse.kind), douse.x, douse.y, douse.z))
 	}

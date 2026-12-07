@@ -999,9 +999,7 @@ func (s *Server) releaseMobFromFixture(ent *mobEntity, f *fixtureEntity, tell bo
 	defer s.dropEmptyHost(f)
 	s.mobsMu.Lock()
 	if ent.fixtureSeat == f {
-		ent.fixtureSeat = nil
-		ent.mob.RidesVehicle = false
-		ent.mob.Carrier = uuid.Nil
+		ent.clearFixtureSeat()
 	}
 	s.mobsMu.Unlock()
 	if tell {
@@ -1010,4 +1008,10 @@ func (s *Server) releaseMobFromFixture(ent *mobEntity, f *fixtureEntity, tell bo
 		g.riders = s.bodyMountsOn(f.uuid, nil)
 		s.tellSeats(g, nil)
 	}
+}
+
+func (ent *mobEntity) clearFixtureSeat() {
+	ent.fixtureSeat = nil
+	ent.mob.RidesVehicle = false
+	ent.mob.Carrier = uuid.Nil
 }

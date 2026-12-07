@@ -129,6 +129,7 @@ func (s *Server) hurtFallingVictims(h fallingHurt) {
 			hits = append(hits, m)
 		}
 	}
+	defer s.takeMobProtection().tell()
 	s.unlockTick(&s.mobsMu)
 
 	for _, ent := range s.mannequinsWhere(h.w, func(m *entity.Mannequin) bool {

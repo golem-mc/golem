@@ -1267,7 +1267,7 @@ func (s *Server) ForceChunkInDimension(dimension string, cx, cz int32) {
 func (s *Server) HurtMobByWorld(id int32, amount float64, typ any) {
 	damageType := testDamageType(typ)
 	s.mobsMu.Lock()
-	defer s.mobsMu.Unlock()
+	defer s.unlockMobDamage()
 	for m := range s.herdOf(s.world).book {
 		if m.ID == id {
 			m.HurtByWorld(amount, damageType)
@@ -5040,7 +5040,7 @@ func (s *Server) SetMobTargetPlayer(id int32, name string) bool {
 func (s *Server) HurtMobByMob(victim, shooter int32, amount float64, typ any) {
 	damageType := testDamageType(typ)
 	s.mobsMu.Lock()
-	defer s.mobsMu.Unlock()
+	defer s.unlockMobDamage()
 	for m := range s.herdOf(s.world).book {
 		if m.ID == victim {
 			var owner *entity.Mob
@@ -5323,7 +5323,7 @@ func (s *Server) HurtMobByPlayerProjectile(victim int32, name string, amount flo
 	}
 	damageType := testDamageType(typ)
 	s.mobsMu.Lock()
-	defer s.mobsMu.Unlock()
+	defer s.unlockMobDamage()
 	for m := range s.herdOf(s.world).book {
 		if m.ID == victim {
 			m.HurtVia(amount, damageType, entity.HurtSource{ID: c.player.EntityID, UUID: c.player.UUID, Living: true}, uuid.Nil, 0, 0, nil)

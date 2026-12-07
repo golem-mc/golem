@@ -319,8 +319,10 @@ func (s *Server) moveHorse(rider *client, ent *mobEntity, x, y, z float64, yaw, 
 		}
 	}
 	seat := horseSeat(m, 0)
+	protection := s.takeMobProtection()
 	s.mobsMu.Unlock()
 	s.sendMobSends(sends)
+	protection.tell()
 	if damage > 0 {
 		rider.fallOnto(landed, effect)
 	}

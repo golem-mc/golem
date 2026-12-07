@@ -93,6 +93,7 @@ func (s *Server) hurtMobVia(w *world.World, m, source *entity.Mob, direct *direc
 		sends = append(sends, mobSend{w: w, id: protocol.IDPlaySetEntityMotion,
 			data: entityVelocityPayload(m.ID, m.VX, m.VY, m.VZ)})
 	}
+	defer s.takeMobProtection().tell()
 	s.mobsMu.Unlock()
 	if !landed {
 		return

@@ -189,8 +189,6 @@ func (t *mobDimTick) event(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent
 	case entity.MobExtinguished:
 		fx.voiceID(w, ev.Mob, registry.SoundEntityGenericExtinguishFire, extinguishVolume,
 			s.extinguishPitch())
-	case entity.MobTotemSaved:
-		fx.entityEvent(w, ev.Mob.ID, protocol.EntityStatusTotem)
 	case entity.MobArmourBroke:
 		fx.entityEvent(w, ev.Mob.ID, protocol.EntityStatusBreakHead)
 	case entity.MobBodyBroke:
