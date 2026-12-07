@@ -59,7 +59,7 @@ func Leashable(t MobType) bool {
 }
 
 func CanBeLeashed(m *Mob) bool {
-	if !Leashable(m.Type) || m.MobControlled() && (m.Type != TypeZombieHorse || !m.Horse.Tame) || m.Type == TypeWolf && m.Angry() {
+	if !Leashable(m.Type) || m.MobControlled() && (m.Type != TypeZombieHorse || !m.Horse.Tame) || m.Type == TypeWolf && m.Angry() || m.Type == TypeSulfurCube && m.Body.Empty() {
 		return false
 	}
 	return !IsNautilus(m.Type) || m.Nautilus.angerUntil <= m.Age && m.TargetID == 0 &&

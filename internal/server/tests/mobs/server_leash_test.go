@@ -646,3 +646,39 @@ func TestALeadOnAZombieHorseWithAMobRiderNeedsItTamed(t *testing.T) {
 		})
 	}
 }
+
+func TestASneakingClickHandsALeadOnlyToASulfurCubeCarryingABlock(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, nbt string
+		handed    bool
+	}{
+		{"empty", ``, false},
+		{"filled", `,equipment:{body:{id:"minecraft:tnt",count:1}}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.MobTestConfig(), "Herder", servertest.OpsListing(t, "Herder"))
+			c.MoveToGround(2.5, 64, 5.5, true)
+			c.Settle()
+			c.ChatCommand(`summon minecraft:sulfur_cube 3.5 64 7.5 {Age:0,Size:1,PersistenceRequired:1b` + tc.nbt + `}`)
+			c.Settle()
+			ids := srv.MobIDsOfKind("minecraft:sulfur_cube")
+			if len(ids) != 1 {
+				t.Fatalf("summoned cubes = %v, want one", ids)
+			}
+			srv.StopTick()
+			giveLead(t, srv, "Herder", 1)
+			cow := srv.SpawnMob("minecraft:cow", 5.5, 64, 5.5)
+			c.ExpectMobSpawn(protocol.EntityTypeCow)
+			c.UseOn(cow)
+			c.ExpectLinkPacket()
+			c.UseOnSneaking(ids[0])
+			c.Settle()
+
+			if holder, _ := srv.MobLeashHolder(cow); (holder == ids[0]) != tc.handed {
+				t.Errorf("the cow's holder = %d, handed to the cube (%d) want %v", holder, ids[0], tc.handed)
+			}
+		})
+	}
+}
