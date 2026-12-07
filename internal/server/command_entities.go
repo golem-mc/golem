@@ -1094,7 +1094,6 @@ func (ws worldScope) query(q entityQuery) []command.Entity {
 }
 
 func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *trackedKind[E, S], ops *entityOps) func([]command.Entity) []command.Entity {
-	snap := func(s *Server, body E, q *entityQuery) *entitySnapshot { return s.snapshotOf(ops, body, q) }
 	return func(out []command.Entity) []command.Entity {
 		if q.Type != "" && k.admitsType != nil && !k.admitsType(q.Type) {
 			return out
@@ -1118,10 +1117,10 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 					if !ok || current != ref.(E) {
 						return nil
 					}
-					return snap(s, current, query)
+					return s.snapshotOf(ops, current, query)
 				}}
 			}
-			if v := snap(s, body, q); v != nil {
+			if v := s.snapshotOf(ops, body, q); v != nil {
 				out = append(out, v)
 			}
 			return out
@@ -1149,7 +1148,7 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 				} else if !slices.Contains(*list, body) {
 					return nil
 				}
-				return snap(s, body, query)
+				return s.snapshotOf(ops, body, query)
 			}}
 			bodies := indexed
 			if bodies == nil {
@@ -1157,7 +1156,7 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 			}
 			for body := range bodies {
 				if !k.track(body).held && !q.skipCandidate(k.id(body)) {
-					snap(s, body, q)
+					s.snapshotOf(ops, body, q)
 				}
 			}
 			return out
@@ -1168,7 +1167,7 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 				if k.track(body).held {
 					continue
 				}
-				if v := snap(s, body, q); v != nil {
+				if v := s.snapshotOf(ops, body, q); v != nil {
 					found = append(found, v)
 				}
 			}
@@ -1179,7 +1178,7 @@ func snapshotAppender[E comparable, S any](s *Server, q *entityQuery, k *tracked
 				i = len(*list) - 1 - i
 			}
 			body := (*list)[i]
-			if v := snap(s, body, q); v != nil {
+			if v := s.snapshotOf(ops, body, q); v != nil {
 				out = append(out, v)
 				if q.UUID != nil {
 					return out
