@@ -142,7 +142,9 @@ var soilTagsByBlock = map[registry.Block]int{
 	registry.BlockWarpedFungus:        tagWarpedFungus,
 	registry.BlockCrimsonRoots:        tagCrimsonRoots,
 	registry.BlockWarpedRoots:         tagWarpedRoots,
+	registry.BlockMelonStem:           tagSupportsMelonStem,
 	registry.BlockAttachedMelonStem:   tagSupportsMelonStem,
+	registry.BlockPumpkinStem:         tagSupportsPumpkinStem,
 	registry.BlockAttachedPumpkinStem: tagSupportsPumpkinStem,
 }
 
@@ -450,7 +452,8 @@ func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 	}
 	d := int(s.dir)
 	nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
-	n := supportingState(w, nx, ny, nz, w.BlockAt(nx, ny, nz))
+	neighbour := w.BlockAt(nx, ny, nz)
+	n := supportingState(w, nx, ny, nz, neighbour)
 	face := blocklogic.Opposite(d)
 	switch s.kind {
 	case surviveSturdy:
@@ -492,7 +495,7 @@ func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 	case surviveCocoa:
 		return hasBit(n, tagCocoa)
 	case surviveSoil:
-		return hasBit(n, int(s.arg))
+		return hasBit(neighbour, int(s.arg))
 	case surviveMushroom:
 		if hasBit(n, tagMushroomLight) {
 			return true
@@ -505,10 +508,7 @@ func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 			registry.StateValue(state, registry.PropHalf) == "upper" {
 			return IsLowerHalfBelow(w, registry.BlockPitcherCrop, x, y, z)
 		}
-		if b := registry.BlockOf(state); b == registry.BlockMelonStem || b == registry.BlockPumpkinStem {
-			return farmlandBelow(w, x, y, z)
-		}
-		return cropCanSurvive(w, x, y, z)
+		return rawLightAt(w, x, y, z) >= 8 && stateInTag(neighbour, registry.TagIDSupportsCrops)
 	case surviveVine:
 		return vineFaces(w, x, y, z, s.arg) != 0
 	case surviveMultiface:

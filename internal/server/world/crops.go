@@ -266,17 +266,6 @@ func (p *Physics) FarmlandFallenOn(x, y, z int32, fallDistance float64) []BlockC
 
 // --- Crops ---
 
-func cropCanSurvive(w BlockReader, x, y, z int32) bool {
-	if rawLightAt(w, x, y, z) < 8 {
-		return false
-	}
-	return farmlandBelow(w, x, y, z)
-}
-
-func farmlandBelow(w BlockReader, x, y, z int32) bool {
-	return registry.BlockOf(w.BlockAt(x, y-1, z)) == registry.BlockFarmland
-}
-
 func (p *Physics) cropTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	b := registry.BlockOf(state)
 	age, ok := registry.StateInt(state, registry.PropAge)
