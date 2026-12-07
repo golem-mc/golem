@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
@@ -97,6 +98,30 @@ func TestAHoglinTurnsIntoAZoglinInTheOverworldAfterThreeHundredTicks(t *testing.
 	if mobKindCount(srv, hoglin) != 0 || mobKindCount(srv, zoglin) != 1 {
 		t.Errorf("after 301 ticks: %v hoglins, %v zoglins, want 0 and 1", mobKindCount(srv, hoglin), mobKindCount(srv, zoglin))
 	}
+}
+
+func TestHoglinZombificationImmunityMetadata(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.Join(t, effectModifierConfig(), "Keeper", servertest.OpsListing(t, "Keeper"))
+	servertest.HoldTicks(t, srv)
+
+	c.ChatCommand("summon hoglin 4.5 64 0.5 {IsImmuneToZombification:1b}")
+	kind, spawn, _, _ := servertest.ReadSpawnEntity(t, c.ExpectWithinTicks(srv, 0, protocol.IDPlaySpawnEntity))
+	if kind != protocol.EntityTypeHoglin {
+		t.Fatalf("spawned entity type %d, want hoglin (%d)", kind, protocol.EntityTypeHoglin)
+	}
+	check := func(ticks int, want bool) {
+		t.Helper()
+		field, ok := c.MetaEntryWithinTicks(srv, ticks, spawn.EntityID, 18)
+		if !ok || field.Typ != protocol.MetadataBoolean || field.FlagVal != want {
+			t.Fatalf("hoglin metadata 18 = %t (present %t, type %d), want boolean %t", field.FlagVal, ok, field.Typ, want)
+		}
+	}
+	check(0, true)
+	c.ChatCommand("data merge entity @e[type=hoglin,limit=1] {IsImmuneToZombification:0b}")
+	check(1, false)
+	c.ChatCommand("data merge entity @e[type=hoglin,limit=1] {IsImmuneToZombification:1b}")
+	check(1, true)
 }
 
 func TestHittingAHoglinSendsTheAdultsThatSeeItAfterThePlayer(t *testing.T) {
