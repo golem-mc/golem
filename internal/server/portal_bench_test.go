@@ -5,9 +5,37 @@ import (
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/entity"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 )
+
+func BenchmarkPlayerPortalContact(b *testing.B) {
+	s, clients := newIdlePlayersBenchServer(b, 1)
+	s.world.Acquire(world.ChunkPos{})
+	b.Cleanup(func() { s.world.Release(world.ChunkPos{}) })
+	if !s.world.SetBlock(6, world.GroundLevel, 4, rules.EndPortalState) {
+		b.Fatal("placing the nearby end portal failed")
+	}
+	c := clients[0]
+	pos := player.Position{X: 4.82, Y: world.GroundLevel, Z: 4.5}
+	c.player.SetPosition(pos)
+	c.tickPortal()
+	for _, tc := range []struct {
+		name string
+		dx   float64
+	}{{"standing", 0}, {"walking", 0.2}} {
+		b.Run(tc.name, func(b *testing.B) {
+			prev := pos
+			prev.X -= tc.dx
+			b.ReportAllocs()
+			for b.Loop() {
+				c.portalPrev = prev
+				c.tickPortal()
+			}
+		})
+	}
+}
 
 func BenchmarkHorsePortalCrossing(b *testing.B) {
 	s, w := newCommandBenchServer(b, 0)
