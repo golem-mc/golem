@@ -93,10 +93,10 @@ func ReadSpawnEntity(t *testing.T, data []byte) (kind int32, e CapturedEntity, y
 	e = CapturedEntity{EntityID: r.ReadVarInt(), Uuid: r.ReadUUID()}
 	kind = r.ReadVarInt()
 	e.X, e.Y, e.Z = r.ReadF64(), r.ReadF64(), r.ReadF64()
-	r.ReadLpVec3() // velocity
-	r.ReadAngle()  // Pitch
+	r.ReadLpVec3()
+	e.Pitch = r.ReadAngle()
 	yaw, head = r.ReadAngle(), r.ReadAngle()
-	r.ReadVarInt() // type-specific data
+	r.ReadVarInt()
 	if err := r.Err(); err != nil {
 		t.Fatalf("spawn entity: %v", err)
 	}
