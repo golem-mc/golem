@@ -971,13 +971,13 @@ type client struct {
 	transferred bool
 
 	blockUseConsumed bool
+	blockUseTool     usedStack
 
 	denyBlockUse, denyItemUse bool
 
 	defaultBlockUsed bool
 
-	itemUsedOn     bool
-	usedStackEmpty bool
+	itemUsedOn bool
 
 	useSwing        useSwing
 	interactAwarded bool

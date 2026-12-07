@@ -300,7 +300,15 @@ func (c *client) itemUsedOnBlockAdvancements(w *world.World, x, y, z int32, tool
 	}
 }
 
-func (c *client) blockUseAdvancements(hand, x, y, z int32) {
+type usedStack uint8
+
+const (
+	stackInHand usedStack = iota
+	stackConsumed
+	stackMoved
+)
+
+func (c *client) blockUseAdvancements(hand, x, y, z int32, tool protocol.ItemStack) {
 	progress := c.advancements.Load()
 	if progress == nil {
 		return
@@ -309,9 +317,11 @@ func (c *client) blockUseAdvancements(hand, x, y, z int32) {
 		progress.DefaultBlockUse(c.triggerPlace(x, y, z, nil), time.Now())
 	}
 	if c.itemUsedOn || c.blockUseConsumed {
-		var tool protocol.ItemStack
-		if !c.usedStackEmpty {
+		if c.blockUseTool == stackInHand && !tool.Empty() {
 			tool = c.heldItem(hand)
+		}
+		if c.blockUseTool == stackConsumed || tool.Empty() {
+			tool = protocol.ItemStack{}
 		}
 		progress.AnyBlockUse(c.triggerPlace(x, y, z, &tool), tool, time.Now())
 	}

@@ -749,6 +749,7 @@ func (s *Server) destroyBlockContentsLoot(w *world.World, x, y, z int32, old uin
 
 func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) error {
 	c.blockUseConsumed = false
+	c.blockUseTool = stackInHand
 	c.defaultBlockUsed = false
 	c.itemUsedOn = false
 	if c.player.GameMode() == protocol.GameModeSpectator {
@@ -822,7 +823,7 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 		}
 	}
 	if consumed && item == registry.ItemPowderSnowBucket && c.player.GameMode() != protocol.GameModeCreative {
-		c.filledResult(hand, protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}, false)
+		c.blockUseTool = c.filledResult(hand, protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}, false)
 	}
 	return c.useItemOnTail(w, x, y, z, ctx.Face)
 }

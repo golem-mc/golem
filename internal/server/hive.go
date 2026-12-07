@@ -38,13 +38,7 @@ func (c *client) useBeehive(hand, x, y, z int32) bool {
 	} else {
 		honey := int32(registry.ItemHoneyBottle)
 		bottle := protocol.ItemStack{ItemID: honey, Count: 1}
-		if held.Count <= 1 {
-			c.usedStackEmpty = true
-			c.replaceHeldWith(hand, bottle)
-		} else {
-			_ = c.consumeHeld(hand)
-			c.takeResult(bottle)
-		}
+		c.blockUseTool = c.exchangeOneHeld(hand, held, bottle)
 		c.srv.broadcastSoundIDExcept(w, c, registry.SoundItemBottleFill,
 			protocol.SoundCategoryBlock, pos.X, pos.Y, pos.Z, 1.0, 1.0)
 		c.gameEventAtCell(rules.GameEventFluidPickup, x, y, z)
