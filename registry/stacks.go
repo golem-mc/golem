@@ -186,7 +186,7 @@ func stackComponentsMap(stack protocol.ItemStack) nbt.Compound {
 	if rgb, ok := stack.DyedColorOf(); ok {
 		components["minecraft:dyed_color"] = nbt.Int(rgb)
 	}
-	if effects := stack.SuspiciousStewEffectsOf(); len(effects) > 0 || slices.ContainsFunc(stack.Raw, func(raw protocol.RawComponent) bool { return raw.Type == protocol.DataComponentSuspiciousStew }) && itemPrototypeValue(stack.ItemID, protocol.DataComponentSuspiciousStew) == nil {
+	if effects := stack.SuspiciousStewEffectsOf(); len(effects) > 0 || keptEmptyRaw(stack, protocol.DataComponentSuspiciousStew) {
 		entries := make([]nbt.Tag, 0, len(effects))
 		for _, effect := range effects {
 			name := MobEffectName(effect.Effect)
@@ -1710,4 +1710,8 @@ func ItemCostTag(tag nbt.Tag) nbt.Tag {
 		out.Set("id", qualified)
 	}
 	return out
+}
+
+func keptEmptyRaw(stack protocol.ItemStack, component int32) bool {
+	return slices.ContainsFunc(stack.Raw, func(raw protocol.RawComponent) bool { return raw.Type == component }) && itemPrototypeValue(stack.ItemID, component) == nil
 }

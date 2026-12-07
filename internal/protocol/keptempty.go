@@ -37,7 +37,6 @@ func (s *ItemStack) KeepEmpty(component int32) bool {
 	return true
 }
 
-// KeptEmpty reports whether the stack carries the component with an empty value.
 func (s ItemStack) KeptEmpty(component int32) bool {
 	bit := keptBit(component)
 	if bit == 0 || s.kept&bit == 0 {
