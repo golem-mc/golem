@@ -71,7 +71,7 @@ type dimension struct {
 	impactMu sync.Mutex
 	impacts  []touchBody
 
-	sulfur sulfurBodies
+	sulfurLaunches []sulfurLaunchBox
 
 	tickingBuf      []*world.BlockEntity
 	spawnerBuf      []world.TrialSpawnerAt

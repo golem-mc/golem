@@ -818,7 +818,6 @@ func (s *Server) tickBlockEntities() {
 		if n := len(dim.tickingBuf); n < old {
 			clear(dim.tickingBuf[n:old])
 		}
-		dim.sulfur.reset()
 		s.hopperVehicleQueries = 0
 		var indexedItems, indexedCarts, checkedNoVehicles bool
 		var tickCache [8][8]struct {
