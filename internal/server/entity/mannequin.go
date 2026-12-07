@@ -68,14 +68,18 @@ func MannequinDimensions(pose int32) (width, height float64) {
 
 func (m *Mannequin) EyeHeight() float64 {
 	switch m.Pose {
-	case protocol.PoseSneaking:
-		return float64(float32(1.27))
-	case protocol.PoseSwimming, protocol.PoseFallFlying, protocol.PoseSpinAttack:
-		return float64(float32(0.4))
 	case protocol.PoseSleeping:
 		return float64(float32(0.2))
+	case protocol.PoseSneaking:
+		return m.scaledEye(1.27)
+	case protocol.PoseSwimming, protocol.PoseFallFlying, protocol.PoseSpinAttack:
+		return m.scaledEye(0.4)
 	}
-	return float64(float32(1.62))
+	return m.scaledEye(1.62)
+}
+
+func (m *Mannequin) scaledEye(eye float32) float64 {
+	return float64(eye * float32(m.Attributes.Value(registry.AttributeScale)))
 }
 
 func (m *Mannequin) Dimensions() (width, height float64) {
