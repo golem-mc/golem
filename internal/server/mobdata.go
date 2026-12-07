@@ -209,7 +209,7 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	if compound != nil {
 		ent.saved = make(nbt.Compound)
 		for key, v := range compound {
-			if _, dropped := mobDroppedKeys[key]; !dropped {
+			if _, kept := mobPassthroughKeys[key]; kept {
 				ent.saved[key] = v
 			}
 		}
@@ -219,16 +219,69 @@ func applyMobTag(m *entity.Mob, ent *mobEntity, compound nbt.Compound) {
 	}
 }
 
-var mobDroppedKeys = func() map[string]struct{} {
-	set := make(map[string]struct{}, len(mobEntityTags)+len(entity.MobSavedKeys))
-	for _, key := range mobEntityTags {
+var mobPassthroughKeys = func() map[string]struct{} {
+	set := make(map[string]struct{}, len(vanillaMobKeys))
+	for _, key := range vanillaMobKeys {
 		set[key] = struct{}{}
 	}
+	for _, key := range mobEntityTags {
+		delete(set, key)
+	}
 	for _, key := range entity.MobSavedKeys {
-		set[key] = struct{}{}
+		delete(set, key)
 	}
 	return set
 }()
+
+var vanillaMobKeys = []string{
+	"abilities", "AbsorptionAmount", "acceleration_power", "active_effects", "age", "Age",
+	"age_locked", "AgeLocked", "Air", "alignment", "anchor_pos", "anger", "anger_end_time",
+	"angry_at", "AttachFace", "attack", "AttackTick", "attributes", "background", "BatFlags",
+	"beam_target", "billboard", "block_pos", "block_state", "BlockState", "bound_pos", "Brain",
+	"Bred", "brightness", "can_break", "CanBreakDoors", "CancelDrop", "CanJoinRaid",
+	"CannotBeHunted", "CannotEnterHiveTicks", "CannotHunt", "CanPickUpLoot", "carriedBlockState",
+	"ChestedHorse", "CollarColor", "color", "Color", "ConversionPlayer", "ConversionTime", "Count",
+	"crit", "CropsGrownSincePollination", "Crouching", "current_explosion_impact_pos",
+	"current_impulse_context_reset_grace_time", "CustomName", "CustomNameVisible",
+	"custom_particle", "damage", "dangerous", "DarkTicksRemaining", "data", "DealtDamage",
+	"DeathLootTable", "DeathLootTableSeed", "DeathTime", "default_background", "description",
+	"DespawnDelay", "Dir", "DisabledSlots", "DisplayOffset", "DisplayState", "DragonDeathTime",
+	"DragonPhase", "drop_chances", "DropItem", "DuplicationCooldown", "Duration", "DurationOnUse",
+	"EatingHaystack", "EggLayTime", "Enabled", "EnderItems", "equipment", "explosion_power",
+	"ExplosionPower", "ExplosionRadius", "explosion_speed_factor", "facing", "Facing",
+	"fall_distance", "FallFlying", "FallHurtAmount", "FallHurtMax", "Fire", "FireworksItem",
+	"Fixed", "FlippedRotation", "flower_pos", "FoodLevel", "ForcedAge", "from_bucket",
+	"FromBucket", "Fuel", "fuse", "Fuse", "glow_color_override", "Glowing", "Gossips", "GotFish",
+	"HasBeenShot", "has_egg", "HasLeftHorn", "HasNectar", "HasRightHorn", "HasStung", "HasTicked",
+	"HasVisualFire", "Health", "height", "HiddenGene", "hidden_layers", "hide_description",
+	"hive_pos", "home_pos", "home_radius", "HuntingCooldown", "HurtEntities", "HurtTime", "id",
+	"ignited", "immovable", "inBlockState", "inGround", "InLove", "interaction",
+	"interpolation_duration", "Inventory", "Invisible", "Invul", "Invulnerable",
+	"invulnerable_time", "IsBaby", "IsChickenJockey", "IsImmuneToZombification", "IsScreamingGoat",
+	"item", "Item", "item_display", "ItemDropChance", "ItemRotation", "Items", "Johnny",
+	"LastDeathLocation", "LastGossipDecay", "last_hurt_by_mob", "last_hurt_by_player",
+	"last_hurt_by_player_memory_time", "LastPoseTick", "LastRestock", "leash", "LeftHanded",
+	"LeftOwner", "life", "Life", "life_ticks", "Lifetime", "LifeTime", "line_width", "listener",
+	"locator_bar_icon", "LootTable", "LootTableSeed", "MainGene", "main_hand", "Marker",
+	"Moistness", "MoreCarrotTicks", "Motion", "next_weather_age", "NoAI", "NoBasePlate",
+	"NoGravity", "Offers", "OnGround", "Owner", "Passengers", "PatrolLeader", "Patrolling",
+	"patrol_target", "Peek", "PersistenceRequired", "pickup", "PickupDelay", "pickup_timer",
+	"PierceLevel", "PlayerCreated", "PortalCooldown", "Pos", "pose", "Pose", "potion_contents",
+	"potion_duration_scale", "powered", "profile", "PuffState", "Pumpkin", "PushX", "PushZ",
+	"RabbitType", "Radius", "RadiusOnUse", "RadiusPerTick", "RaidId", "ReapplicationDelay",
+	"response", "RestocksToday", "RoarTick", "Rotation", "Score", "scute_time", "see_through",
+	"SelectedItemSlot", "shadow", "shadow_radius", "shadow_strength", "shake", "sheared",
+	"Sheared", "ShotAtAngle", "ShowArms", "ShowBottom", "Silent", "Sitting",
+	"sitting_damage_received", "size", "Size", "SkeletonTrap", "SkeletonTrapTime", "Sleeping",
+	"sleeping_pos", "SleepTimer", "Small", "SoundEvent", "sound_variant", "spawn_item_after_ticks",
+	"SpellTicks", "start_interpolation", "state", "Steps", "stew_effects", "still_timeout",
+	"Strength", "StunTick", "Tags", "Tame", "Target", "teleport_duration", "Temper", "text",
+	"text_opacity", "TicksFrozen", "ticks_since_last_hurt_by_mob", "TicksSincePollination",
+	"TileEntityData", "Time", "TimeInOverworld", "transformation", "Trusted", "Trusting", "TXD",
+	"TYD", "type", "Type", "TZD", "UUID", "Value", "variant", "Variant", "view_range",
+	"VillagerData", "VillagerDataFinalized", "WaitTime", "wander_target", "Warmup", "wasOnGround",
+	"Wave", "weapon", "weather_state", "width", "Xp", "XpLevel", "XpP", "XpSeed", "XpTotal",
+}
 
 var mobEntityTags = []string{
 	"id", "Pos", "Motion", "Rotation", "Fire", "OnGround", "NoGravity", "PortalCooldown", "UUID",
