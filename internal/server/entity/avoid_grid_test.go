@@ -50,3 +50,32 @@ func TestAvoidThreatGridMatchesHerdScan(t *testing.T) {
 		grid.release()
 	}
 }
+
+func TestMobTargetGridMatchesHerdScanOnTies(t *testing.T) {
+	w := patrolFloor(t)
+	hunter := NewMob(TypeEnderman, 1, 0.5, 64, 0.5, 1)
+	herd := []*Mob{hunter}
+	for i, d := range []float64{6, -6, 3, -3} {
+		herd = append(herd, NewMob(TypeEndermite, int32(i+2), 0.5+d, 64, 0.5, int64(i)), NewMob(TypeEndermite, int32(i+10), 0.5, 64, 0.5+d, int64(i)))
+	}
+	for i := range 100 {
+		herd = append(herd, NewMob(TypeCow, int32(i+20), float64(i%10*3-15), 64, float64(i/10*3-15), int64(i)))
+	}
+	grid := takePushGrid(len(herd), nil)
+	grid.build(herd)
+	defer grid.release()
+	var picks [2]int32
+	for i, g := range []*pushGrid{nil, grid} {
+		hunter.push = g
+		hunter.TargetID = 0
+		goal := &mobTargetGoal{m: hunter, victim: TypeEndermite, eager: true}
+		if !goal.CanStart(&tickView{w: w, others: herd}) {
+			t.Fatal("hunter found no endermite")
+		}
+		picks[i] = hunter.TargetID
+	}
+	hunter.push = nil
+	if picks[0] != picks[1] {
+		t.Fatalf("scan picked %d, grid picked %d", picks[0], picks[1])
+	}
+}

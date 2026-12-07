@@ -1009,16 +1009,6 @@ func (g *pushGrid) gatherBoxInto(dst []*Mob, box AABB, reach float64) []*Mob {
 	return g.collectInto(dst, x0, x1, z0, z1, box)
 }
 
-func (g *pushGrid) huntersNear(m *Mob, follow float64, all []*Mob) []*Mob {
-	side := int(2*follow/pushCellSide) + 1
-	if side*side >= len(all) {
-		return all
-	}
-	near := g.gatherBox(m.mobBox().Inflate(follow))
-	sortSnapshot(near)
-	return near
-}
-
 func sortSnapshot(mobs []*Mob) {
 	slices.SortFunc(mobs, func(a, b *Mob) int { return cmp.Compare(a.pushIdx, b.pushIdx) })
 }

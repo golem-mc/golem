@@ -231,7 +231,7 @@ func (g *mobTargetGoal) CanStart(t *tickView) bool {
 		g.kinds != nil && !slices.ContainsFunc(g.kinds, func(kind MobType) bool { return m.push.present[kind] })) {
 		cands = nil
 	} else if m.push != nil && (!g.fromPrey || !t.preyKnown) {
-		cands = m.push.huntersNear(m, follow, cands)
+		cands = m.herdNear(t, follow)
 	}
 	for _, o := range cands {
 		if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) > follow2 || o == m || m.alliedToMob(o) || !g.wants(o) || !o.Alive() || o.Invulnerable || g.area != nil && !g.area(o) {
