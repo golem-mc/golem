@@ -2921,8 +2921,6 @@ func (p *Physics) lavaHardens(x, y, z int32, made uint16, from [3]int32, changes
 	return false
 }
 
-// soilShapeUpdate books the tick that turns farmland or a dirt path into dirt
-// once the block above it leaves it no room.
 func (p *Physics) soilShapeUpdate(x, y, z int32, block registry.Block) {
 	if block == registry.BlockFarmland {
 		if !farmlandCanSurvive(p.w, x, y, z) {
