@@ -25,7 +25,7 @@ func (m *Mob) dispenserEquip(stack protocol.ItemStack, commit bool) bool {
 	switch item.Slot {
 	case "body":
 		tamedHorse := IsEquine(m.Type) && m.Horse.Tame
-		if !m.CanUseSlot("body") || !m.Body.Empty() || (!m.NautilusCanEquip() && !m.canTakeHarness() && !tamedHorse && !m.CanPickUpLoot) {
+		if !m.CanUseSlot("body") || !m.Body.Empty() || (!m.NautilusCanEquip() && !m.canTakeHarness() && !tamedHorse && !m.pickUpLootEquips(false)) {
 			return false
 		}
 		if commit {
@@ -34,7 +34,7 @@ func (m *Mob) dispenserEquip(stack protocol.ItemStack, commit bool) bool {
 		}
 	case "saddle":
 		tamedHorse := IsEquine(m.Type) && m.Horse.Tame
-		if !m.CanUseSlot("saddle") || !m.SaddleSlot().Empty() || (!m.NautilusCanEquip() && !m.StriderCanTakeSaddle() && !tamedHorse && !m.CanPickUpLoot) {
+		if !m.CanUseSlot("saddle") || !m.SaddleSlot().Empty() || (!m.NautilusCanEquip() && !m.StriderCanTakeSaddle() && !tamedHorse && !m.pickUpLootEquips(true)) {
 			return false
 		}
 		if commit {
@@ -55,6 +55,16 @@ func (m *Mob) dispenserEquip(stack protocol.ItemStack, commit bool) bool {
 		m.Persistence = true
 	}
 	return true
+}
+
+func (m *Mob) pickUpLootEquips(saddle bool) bool {
+	switch m.Type {
+	case TypeFox, TypePanda, TypeAllay:
+		return false
+	case TypeSulfurCube, TypeHappyGhast:
+		return !saddle
+	}
+	return m.CanPickUpLoot
 }
 
 func (m *Mob) EquipSoundOverride(slot string) registry.Sound {

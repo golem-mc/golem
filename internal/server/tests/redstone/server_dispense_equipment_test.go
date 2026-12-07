@@ -340,6 +340,7 @@ func TestADispenserFollowsTheGenericEquipRule(t *testing.T) {
 		{"mannequin shield", "shield", "mannequin", "offhand", true},
 		{"tamed llama saddle", `stone[equippable={slot:"saddle"}]`, "llama", "saddle", true},
 		{"looting piglin saddle", `stone[equippable={slot:"saddle"}]`, "piglin", "saddle", true},
+		{"looting fox saddle", `stone[equippable={slot:"saddle"}]`, "fox", "saddle", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
