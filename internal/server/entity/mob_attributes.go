@@ -217,6 +217,9 @@ func (m *Mob) BuildAttributes(saved nbt.List) *player.Attributes {
 		a.MarkSynthetic(id)
 	}
 	a.Load(saved)
+	if m.Type == TypeWolf && !m.Tamable.Tame {
+		a.SetBase(registry.AttributeMaxHealth, m.defaultAttribute(registry.AttributeMaxHealth))
+	}
 	if m.IsShulker() {
 		m.syncShulkerArmor(a)
 	}

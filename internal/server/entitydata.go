@@ -1169,6 +1169,9 @@ func armorStandTagAs(ent *armorStandEntity, id string) *nbt.OrderedCompound {
 	if s.Marker {
 		tag.Set("Marker", boolTag(true))
 	}
+	if s.TicksFrozen > 0 {
+		tag.Set("TicksFrozen", nbt.Int(s.TicksFrozen))
+	}
 	tag.Set("Pose", armorStandPoseTag(s))
 	ent.locator.put(tag)
 	putEntityPluginData(tag, id != "", ent.spawnReason, ent.origin)
@@ -1239,6 +1242,8 @@ func applyArmorStandFields(ent *armorStandEntity, compound nbt.Compound) {
 	if slots, named := nbt.IntField(compound, "DisabledSlots"); named {
 		stand.DisabledSlots = slots
 	}
+	frozen, _ := nbt.IntField(compound, "TicksFrozen")
+	stand.TicksFrozen = int(frozen)
 	ent.look = entityLookOf(compound)
 	stand.FallDistance = ent.look.fallDistance
 	if attrs, ok := nbt.Get[nbt.List](compound, "attributes"); ok {

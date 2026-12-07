@@ -140,10 +140,6 @@ func (m *Mob) ownerField(c mobCodec) {
 			*owner = id
 		case ok:
 			m.Tamable.Tame, *owner = true, id
-			if m.Type == TypeWolf {
-				m.MaxHealth = 40
-				m.syncMaxHealth()
-			}
 		}
 	})
 }

@@ -142,6 +142,7 @@ func (s *Server) tickMannequins() {
 	})
 	defer func() { mannequinTracker.dormantPass(s, held) }()
 	var effects []mannequinTickEffect
+	var located []mannequinLocated
 	var travels []portalTravel[*mannequinEntity]
 	var gates []gatewayTouch
 	var bubbles []bubbleSurface
@@ -174,10 +175,17 @@ func (s *Server) tickMannequins() {
 		from := player.Position{X: m.X, Y: m.Y, Z: m.Z}
 		riding := ent.riding()
 		var step entity.MannequinStep
+		wasOnGround := m.OnGround
 		if riding {
 			step = m.RideStep(ent.w)
 		} else {
 			step = m.Step(ent.w)
+		}
+		if step.Located != 0 {
+			located = append(located, mannequinLocated{ent: ent, x: from.X, y: from.Y, z: from.Z, changed: step.Located, onGround: wasOnGround})
+		}
+		if step.Landing {
+			located = append(located, mannequinLocated{ent: ent, x: m.X, y: m.Y, z: m.Z, changed: entity.LocatedMoved | entity.LocatedLanded, onGround: m.OnGround})
 		}
 		var hurts []mannequinHurt
 		drowned, extinguished, slid := m.EnvironmentStep(ent.w, from, func(amount float64, typ registry.DamageType) {
@@ -235,6 +243,11 @@ func (s *Server) tickMannequins() {
 	s.runGroundSteps(steps)
 	applyEach(s, tramples, (*Server).mobTrampled)
 	applyEach(s, snows, (*Server).meltCellSnow)
+	var disks []mobDisk
+	for _, l := range located {
+		disks = append(disks, s.mannequinLocated(l)...)
+	}
+	s.applyDisks(disks)
 	for _, fx := range effects {
 		if fx.slid {
 			s.slideMannequinHoney(fx.ent, honeySlide{fx.ent.w, fx.ent.mannequin.ID, fx.pos.X, fx.pos.Y, fx.pos.Z}, fx.silent)

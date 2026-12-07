@@ -53,13 +53,14 @@ type ArmorStand struct {
 	attrs    *player.Attributes
 	attrWorn [8]protocol.ItemStack
 	scale    float64
-	located  standLocated
+	located  locatedTrack
 	age      int32
 
-	Health    float64
-	FireTicks int
-	Burning   bool
-	Dead      bool
+	Health      float64
+	FireTicks   int
+	TicksFrozen int
+	Burning     bool
+	Dead        bool
 
 	Invulnerable bool
 
@@ -262,6 +263,9 @@ func (s *ArmorStand) step(w World, riding bool) []ArmorStandEvent {
 			s.FireTicks = 0
 		}
 	}
+	var scan contactScan
+	inSnow := scan.touches(w, s.boxAtScale(scale), contactPowderSnow)
+	s.TicksFrozen = rules.FreezeTicksStep(s.TicksFrozen, inSnow, inSnow && !rules.FreezeImmuneWearables(s.Worn[:]...))
 	return events
 }
 
