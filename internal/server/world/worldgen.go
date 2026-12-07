@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -33,43 +34,48 @@ func overworldGenerator(settings nbt.Compound) (nbt.Compound, bool) {
 	return nbt.Get[nbt.Compound](overworld, "generator")
 }
 
-func storedGenerator(dir string) (levelType string, flat *FlatGenerator, ok bool) {
-	data, err := readSavedData(dir, worldGenFile)
+type generatorConfig struct {
+	levelType  string
+	fixedBiome string
+	flat       *FlatGenerator
+}
+
+func storedGenerator(dir string) generatorConfig {
+	data, version, err := readSavedDataVersion(dir, worldGenFile, MaxSavedData, false)
 	if err == nil {
 		gen, _ := overworldGenerator(data)
-		levelType, flat = storedLevelType(data, gen)
-		return levelType, flat, true
+		return savedGeneratorConfig(gen, version)
 	}
 	if !errors.Is(err, errNoSavedData) {
 		slog.Warn("could not read the world's generator settings", "error", err)
 	}
 	level, err := LoadLevel(dir)
 	if err != nil || !level.existed {
-		return "", nil, false
+		return generatorConfig{}
 	}
 	if settings, ok := nbt.Get[nbt.Compound](level.raw, "WorldGenSettings"); ok {
 		if gen, ok := overworldGenerator(settings); ok {
-			levelType, flat = storedLevelType(settings, gen)
-			if flat != nil && flatBelowOldGround(level.raw, settings) {
-				flat.raiseToOldGround()
+			version, _ := nbt.IntField(level.raw, "DataVersion")
+			cfg := savedGeneratorConfig(gen, version)
+			if cfg.flat != nil && flatBelowOldGround(level.raw, settings) {
+				cfg.flat.raiseToOldGround()
 			}
-			return levelType, flat, true
+			return cfg
 		}
 	}
 	if g, ok := nbt.Get[nbt.Int](level.raw, "Generator"); ok {
 		if g == generatorFlat {
-			return levelTypeFlat, NewFlatGenerator(), true
+			return generatorConfig{levelType: levelTypeFlat, flat: NewFlatGenerator()}
 		}
-		return levelTypeNormal, nil, true
+		return generatorConfig{levelType: levelTypeNormal}
 	}
 	if name, ok := nbt.Get[nbt.String](level.raw, "generatorName"); ok {
-		levelType, flat = legacyGenerator(strings.ToLower(string(name)), level.raw)
-		return levelType, flat, true
+		return legacyGenerator(strings.ToLower(string(name)), level.raw)
 	}
-	return "", nil, false
+	return generatorConfig{}
 }
 
-func legacyGenerator(name string, level nbt.Compound) (string, *FlatGenerator) {
+func legacyGenerator(name string, level nbt.Compound) generatorConfig {
 	switch name {
 	case "flat":
 		options, _ := nbt.Get[nbt.Compound](level, "generatorOptions")
@@ -89,17 +95,46 @@ func legacyGenerator(name string, level nbt.Compound) (string, *FlatGenerator) {
 		if flat != nil {
 			flat.raiseToOldGround()
 		}
-		return levelTypeFlat, flat
+		return generatorConfig{levelType: levelTypeFlat, flat: flat}
 	case "amplified":
-		return levelTypeAmplified, nil
+		return generatorConfig{levelType: levelTypeAmplified}
 	case "largebiomes":
-		return levelTypeLargeBiomes, nil
+		return generatorConfig{levelType: levelTypeLargeBiomes}
 	case "debug_all_block_states":
-		return levelTypeDebug, nil
+		return generatorConfig{levelType: levelTypeDebug}
 	case "buffet":
-		slog.Warn("the world was saved with the buffet generator, which is not supported; using the normal overworld")
+		return buffetGenerator(level)
 	}
-	return levelTypeNormal, nil
+	return generatorConfig{levelType: levelTypeNormal}
+}
+
+func buffetGenerator(level nbt.Compound) generatorConfig {
+	options, _ := nbt.Get[nbt.Compound](level, "generatorOptions")
+	if raw, ok := nbt.Get[nbt.String](level, "generatorOptions"); ok {
+		var value map[string]any
+		if err := json.Unmarshal([]byte(raw), &value); err == nil {
+			options = jsonToNBT(value).(nbt.Compound)
+		}
+	}
+	cfg := generatorConfig{levelType: levelTypeNormal}
+	chunks, _ := nbt.Get[nbt.Compound](options, "chunk_generator")
+	if kind, _ := nbt.Get[nbt.String](chunks, "type"); kind == "minecraft:caves" || kind == "minecraft:floating_islands" {
+		cfg.levelType = string(kind)
+	}
+	source, ok := nbt.Get[nbt.Compound](options, "biome_source")
+	if kind, _ := nbt.Get[nbt.String](source, "type"); ok && kind != "minecraft:fixed" {
+		return cfg
+	}
+	biome := nbt.String("minecraft:ocean")
+	opts, _ := nbt.Get[nbt.Compound](source, "options")
+	if biomes, _ := nbt.Get[nbt.List](opts, "biomes"); len(biomes.Items) > 0 {
+		if first, ok := biomes.Items[0].(nbt.String); ok {
+			biome = first
+		}
+	}
+	version, _ := nbt.IntField(level, "DataVersion")
+	cfg.fixedBiome = RenameOldBiome(string(biome), version)
+	return cfg
 }
 
 func flatBelowOldGround(level, settings nbt.Compound) bool {
@@ -118,39 +153,28 @@ func (g *FlatGenerator) raiseToOldGround() {
 	g.layers = append([]flatLayer{air}, g.layers...)
 }
 
-func storedLevelType(settings, gen nbt.Compound) (string, *FlatGenerator) {
-	if kind, _ := nbt.Get[nbt.String](gen, "type"); kind == levelTypeFlat {
-		flat, _ := flatPresetOf(settings)
-		return levelTypeFlat, flat
+func savedGeneratorConfig(gen nbt.Compound, version int32) generatorConfig {
+	kind, _ := nbt.Get[nbt.String](gen, "type")
+	switch registry.Qualify(string(kind)) {
+	case levelTypeFlat:
+		settings, _ := nbt.Get[nbt.Compound](gen, "settings")
+		flat, _ := flatSettingsOf(settings)
+		return generatorConfig{levelType: levelTypeFlat, flat: flat}
+	case debugGeneratorType:
+		return generatorConfig{levelType: levelTypeDebug}
 	}
-	if kind, _ := nbt.Get[nbt.String](gen, "type"); kind == debugGeneratorType {
-		return levelTypeDebug, nil
-	}
+	cfg := generatorConfig{levelType: levelTypeNormal}
 	name, _ := nbt.Get[nbt.String](gen, "settings")
-	switch p := presetOf(string(name)); p {
-	case presetLargeBiomes, presetAmplified:
-		return p.settings(), nil
+	switch settings := registry.Qualify(string(name)); settings {
+	case levelTypeLargeBiomes, levelTypeAmplified, "minecraft:caves", "minecraft:floating_islands":
+		cfg.levelType = settings
 	}
 	source, _ := nbt.Get[nbt.Compound](gen, "biome_source")
-	kind, _ := nbt.Get[nbt.String](source, "type")
-	biome, _ := nbt.Get[nbt.String](source, "biome")
-	if kind == "minecraft:fixed" && biome == "minecraft:plains" {
-		return levelTypeSingleBiome, nil
+	if kind, _ := nbt.Get[nbt.String](source, "type"); registry.Qualify(string(kind)) == "minecraft:fixed" {
+		biome, _ := nbt.Get[nbt.String](source, "biome")
+		cfg.fixedBiome = RenameOldBiome(string(biome), version)
 	}
-	return levelTypeNormal, nil
-}
-
-func flatPresetOf(settings nbt.Compound) (*FlatGenerator, bool) {
-	gen, ok := overworldGenerator(settings)
-	if !ok {
-		return nil, false
-	}
-	kind, _ := nbt.Get[nbt.String](gen, "type")
-	if kind != "minecraft:flat" {
-		return nil, false
-	}
-	preset, _ := nbt.Get[nbt.Compound](gen, "settings")
-	return flatSettingsOf(preset)
+	return cfg
 }
 
 func flatSettingsOf(preset nbt.Compound) (*FlatGenerator, bool) {

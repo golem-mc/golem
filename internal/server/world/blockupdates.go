@@ -4,13 +4,10 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BlockUpdates selects the independent server-side effects of Level.setBlock.
 type BlockUpdates struct {
 	Clients, Neighbors, Shapes, OnPlace, EntityEffects, MovedByPiston, SkipWireShape bool
 }
 
-// NotifyBlockSet runs removal, placement and neighbour hooks, without the shape pass.
-// vanilla: LevelChunk.setBlockState, Level.setBlock
 func (p *Physics) NotifyBlockSet(x, y, z int32, old uint16, u BlockUpdates) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -50,7 +47,6 @@ func (p *Physics) blockAnalogOutputChanged(x, y, z int32) {
 	}
 }
 
-// blockNeighborChanged excludes updateShape's survival and scheduling work.
 func (p *Physics) blockNeighborChanged(x, y, z int32, old uint16, changes *[]BlockChange) {
 	state := p.w.BlockAt(x, y, z)
 	block := registry.BlockOf(state)
@@ -76,7 +72,6 @@ func (p *Physics) blockNeighborChanged(x, y, z int32, old uint16, changes *[]Blo
 	p.redstoneNeighborChanged(x, y, z, state, changes, false, false)
 }
 
-// BlockSetShapes runs the old/new indirect and direct neighbour shape passes.
 func (p *Physics) BlockSetShapes(x, y, z int32, old uint16, skipWire, clients bool) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -100,7 +95,6 @@ func (p *Physics) BlockSetShapes(x, y, z int32, old uint16, skipWire, clients bo
 	return changes, effects, primes
 }
 
-// shapeWriteVisibility leaves destruction and its independent writes visible.
 func (p *Physics) shapeWriteVisibility(x, y, z int32, changes []BlockChange, effects []Effect) {
 	if !p.silentShapes {
 		return
@@ -118,15 +112,12 @@ func (p *Physics) shapeWriteVisibility(x, y, z int32, changes []BlockChange, eff
 	}
 }
 
-// BlockEntityKept reports whether a state change retains its block entity.
-// vanilla: LevelChunk.setBlockState, CopperChestBlock, CopperGolemStatueBlock
 func BlockEntityKept(old, state uint16) bool {
 	a, b := registry.BlockOf(old), registry.BlockOf(state)
 	return a == b || a.InTag(registry.TagIDCopperChests) && b.InTag(registry.TagIDCopperChests) ||
 		a.InGroup(registry.GroupCopperGolemStatue) && b.InGroup(registry.GroupCopperGolemStatue)
 }
 
-// flaggedShapeUpdate keeps flag bookkeeping outside ordinary shape dispatch.
 func (p *Physics) flaggedShapeUpdate(x, y, z int32, d [3]int32, changes *[]BlockChange) {
 	if p.skipWireShape && isWire[registry.BlockOf(p.w.BlockAt(x, y, z))] {
 		return

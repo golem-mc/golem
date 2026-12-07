@@ -243,7 +243,6 @@ func (c *client) useWaterBottleOnMud(hand, x, y, z, face int32) bool {
 	c.setUsedBlock(w, x, y, z, mud)
 	c.srv.gameEvent(w, rules.GameEventFluidPlace, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, rules.GameEventContext{})
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
-	c.itemUsedOn = true
 	return true
 }
 

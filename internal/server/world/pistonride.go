@@ -9,10 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// pistonRide is a moving piston's transient block entity state, stored on
-// Chunk separately from Chunk.entities so piston moves do not allocate a
-// full BlockEntity or churn World.blockEntityOrder.
-// vanilla: PistonMovingBlockEntity
 type pistonRide struct {
 	x, y, z      int32
 	movedState   uint16
@@ -20,15 +16,11 @@ type pistonRide struct {
 	extending    bool
 	isSource     bool
 	createdTick  int64
-	rideProgress float64 // progress at the start of the current sweep
+	rideProgress float64
 	customName   *protocol.Text
 	pluginData   nbt.Compound
 }
 
-// codec reads and writes a moving piston's saved fields. Reloads skip the
-// sweep and set createdTick to -1 to treat the ride as old for same-tick
-// retraction. Saves and chunk update tags put the carried block at rest.
-// vanilla: PistonMovingBlockEntity.loadAdditional, saveAdditional
 func (r *pistonRide) codec(c *beCodec) {
 	if !c.updateTag {
 		field(c, "plugins", &r.pluginData, bePluginData, nil)
@@ -49,8 +41,6 @@ func (r *pistonRide) loadFrom(entry nbt.Compound) {
 	r.codec(&beCodec{load: true, in: entry})
 }
 
-// saveTag builds the moving piston's saved compound in vanilla's shape.
-// vanilla: BlockEntity.saveWithFullMetadata
 func (r *pistonRide) saveTag() *nbt.OrderedCompound {
 	tag := nbt.NewOrderedCompound(8)
 	r.codec(&beCodec{out: tag})
@@ -62,15 +52,12 @@ func (r *pistonRide) saveTag() *nbt.OrderedCompound {
 	return tag
 }
 
-// updateTag builds the moving piston's chunk-packet update tag.
-// vanilla: PistonMovingBlockEntity.getUpdateTag
 func (r *pistonRide) updateTag() nbt.Compound {
 	c := nbt.Compound{}
 	r.codec(&beCodec{out: c, updateTag: true})
 	return c
 }
 
-// decodePistonRide reads one "block_entities" entry if it is a moving piston.
 func decodePistonRide(entry nbt.Compound) (pistonRide, bool) {
 	id, ok := nbt.Get[nbt.String](entry, "id")
 	if !ok || string(id) != KindPiston.Name() {
@@ -106,8 +93,7 @@ func (c *Chunk) removePistonRide(x, y, z int32) bool {
 	return true
 }
 
-// snapshotPistonRides copies the chunk's active rides into a fresh slice
-// (nil when empty) so callers can sort and encode after releasing World.mu.
+// Copies rides so callers can sort and encode after releasing World.mu.
 func (c *Chunk) snapshotPistonRides() []pistonRide {
 	if len(c.pistonRides) == 0 {
 		return nil
@@ -134,8 +120,6 @@ func sortPistonRides(rides []pistonRide) {
 	})
 }
 
-// sortedPistonRides returns the chunk's active rides in deterministic order
-// (nil when empty) for chunk saves and plugin enumeration.
 func (c *Chunk) sortedPistonRides() []pistonRide {
 	out := c.snapshotPistonRides()
 	sortPistonRides(out)
@@ -154,8 +138,6 @@ func (c *Chunk) encodePistonRides() []nbt.Tag {
 	return out
 }
 
-// setPistonRide stores a moving-piston ride in a loaded chunk, replacing any
-// existing block entity at its position.
 func (w *World) setPistonRide(r pistonRide) bool {
 	pos := ChunkPos{X: r.x >> 4, Z: r.z >> 4}
 	w.mu.Lock()
@@ -174,7 +156,6 @@ func (w *World) setPistonRide(r pistonRide) bool {
 	return true
 }
 
-// pistonRideAt returns the moving-piston ride at (x, y, z), false if none or unloaded.
 func (w *World) pistonRideAt(x, y, z int32) (pistonRide, bool) {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	w.mu.RLock()
@@ -186,8 +167,6 @@ func (w *World) pistonRideAt(x, y, z int32) (pistonRide, bool) {
 	return loaded.chunk.pistonRide(x, y, z)
 }
 
-// stepPistonRide updates a moving-piston ride's progress for tick now and
-// returns the updated ride and its age in ticks, false if none or unloaded.
 func (w *World) stepPistonRide(x, y, z int32, now int64) (pistonRide, int64, bool) {
 	pos := ChunkPos{X: x >> 4, Z: z >> 4}
 	w.mu.Lock()
@@ -206,18 +185,14 @@ func (w *World) stepPistonRide(x, y, z int32, now int64) (pistonRide, int64, boo
 	return r, age, true
 }
 
-// PistonBlockEntity identifies one loaded, active moving-piston ride.
 type PistonBlockEntity struct {
 	w     *World
 	chunk *Chunk
 	pos   [3]int32
 }
 
-// Pos returns the block position.
 func (b *PistonBlockEntity) Pos() [3]int32 { return b.pos }
 
-// PistonBlockEntity returns a live handle for an active moving-piston ride
-// without loading a chunk.
 func (w *World) PistonBlockEntity(x, y, z int32) *PistonBlockEntity {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -231,8 +206,6 @@ func (w *World) PistonBlockEntity(x, y, z int32) *PistonBlockEntity {
 	return w.pistonHandle(l.chunk, x, y, z)
 }
 
-// PistonBlockEntities lists a live chunk's active moving-piston rides in
-// deterministic order.
 func (w *World) PistonBlockEntities(c *Chunk) []*PistonBlockEntity {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -262,7 +235,7 @@ func (w *World) pistonHandle(c *Chunk, x, y, z int32) *PistonBlockEntity {
 	return b
 }
 
-// loaded checks load and replacement identity with the world lock held.
+// The caller holds the world lock.
 func (b *PistonBlockEntity) loaded() (*loadedChunk, pistonRide, bool) {
 	x, y, z := b.pos[0], b.pos[1], b.pos[2]
 	l, ok := b.w.loadedAt(ChunkPos{X: x >> 4, Z: z >> 4})
@@ -273,7 +246,6 @@ func (b *PistonBlockEntity) loaded() (*loadedChunk, pistonRide, bool) {
 	return l, r, ok
 }
 
-// IsValid reports whether the moving-piston ride is still live.
 func (b *PistonBlockEntity) IsValid() bool {
 	b.w.mu.RLock()
 	defer b.w.mu.RUnlock()
@@ -281,7 +253,6 @@ func (b *PistonBlockEntity) IsValid() bool {
 	return ok
 }
 
-// ReadPluginData visits one private value without copying unrelated values.
 func (b *PistonBlockEntity) ReadPluginData(key string, read func(nbt.Tag)) {
 	b.w.mu.RLock()
 	defer b.w.mu.RUnlock()
@@ -290,7 +261,6 @@ func (b *PistonBlockEntity) ReadPluginData(key string, read func(nbt.Tag)) {
 	}
 }
 
-// PluginDataKeys lists accepted private keys without a gameplay wake.
 func (b *PistonBlockEntity) PluginDataKeys(keep func(nbt.Tag) bool) []string {
 	b.w.mu.RLock()
 	defer b.w.mu.RUnlock()
@@ -301,7 +271,6 @@ func (b *PistonBlockEntity) PluginDataKeys(keep func(nbt.Tag) bool) []string {
 	return pluginDataKeys(r.pluginData, keep)
 }
 
-// SetPluginData changes one private value; nil deletes it and stale handles do nothing.
 func (b *PistonBlockEntity) SetPluginData(key string, value nbt.Tag) {
 	b.w.mu.Lock()
 	defer b.w.mu.Unlock()

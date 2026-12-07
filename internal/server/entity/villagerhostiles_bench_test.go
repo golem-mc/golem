@@ -3,6 +3,9 @@ package entity
 import (
 	"math/rand"
 	"testing"
+
+	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/google/uuid"
 )
 
 func BenchmarkMobsTickZombiesAndVillagers(b *testing.B) {
@@ -27,5 +30,34 @@ func BenchmarkMobsTickZombiesAndVillagers(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		mobs.Tick(w, nil, nil)
+	}
+}
+
+func BenchmarkVillagerWitnessedKill(b *testing.B) {
+	w := newTestWorld()
+	floor(w, -8, -8, 8, 8, 63, defaultState(b, "minecraft:stone"))
+	husk := NewMob(TypeHusk, 1, 0.5, 64, 0.5, 1)
+	husk.UUID = uuid.UUID{15: 1}
+	victim := NewMob(TypeVillager, 2, 1.5, 64, 0.5, 2)
+	witness := NewMob(TypeVillager, 3, 3.5, 64, 0.5, 3)
+	herd := Mobs{husk, victim, witness}
+	husk.NoAI, witness.NoAI = true, true
+	view := tickView{w: w, others: herd}
+	b.ReportAllocs()
+	for b.Loop() {
+		victim.SetMetadataHealth(victim.MaxHealth)
+		victim.Dead, victim.deathTold, victim.InvulnTicks = false, false, 0
+		clear(victim.vg.gossips)
+		clear(witness.vg.gossips)
+		for range 20 {
+			victim.villagerBrainStep(&view)
+		}
+		if !victim.HurtByMobWith(3, rules.DamageTypeMobAttack, husk, 0, uuid.Nil, nil).Accepted || victim.Dead {
+			b.Fatal("villager did not survive the first hit")
+		}
+		if !victim.HurtByMobWith(100, rules.DamageTypeMobAttack, husk, 0, uuid.Nil, nil).Accepted || !victim.Dead {
+			b.Fatal("second hit did not kill the villager")
+		}
+		victim.tick(w, nil, herd)
 	}
 }

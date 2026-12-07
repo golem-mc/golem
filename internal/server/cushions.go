@@ -36,12 +36,11 @@ func isCushionItem(s protocol.ItemStack) bool {
 	return ok
 }
 
-func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (handled bool, err error) {
-	c.useSwing = swingNone
+func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (useOnResult, error) {
 	stack := c.heldItem(hand)
 	color, ok := cushionColorOfItem(registry.Item(stack.ItemID))
 	if !ok {
-		return false, nil
+		return useOnPass, nil
 	}
 	s, w := c.srv, c.theWorld()
 	pos := c.player.Position()
@@ -53,16 +52,16 @@ func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (
 		face, clickY = f, hitY
 	}
 	if face != protocol.FaceTop {
-		return true, nil
+		return useOnRejected, nil
 	}
 	ex, ez := float64(x)+0.5, float64(z)+0.5
 	minX, minY, minZ, maxX, maxY, maxZ := entity.FixtureBox(entity.FixtureCushion, nil, ex, clickY, ez)
 	if !rules.CushionCanBePlacedAt(w, minX, minY, minZ, maxX, maxY, maxZ) ||
 		s.cushionOverlaps(w, minX, minY, minZ, maxX, maxY, maxZ) {
-		return true, nil
+		return useOnRejected, nil
 	}
 	if stack.Removes(protocol.DataComponentCushionColor) {
-		color = 0 // vanilla: Cushion.DEFAULT_COLOR
+		color = 0
 	} else if id, _, ok := registry.StackVariant(stack, protocol.DataComponentCushionColor); ok {
 		color = id
 	}
@@ -70,10 +69,9 @@ func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (
 	cushionItemData(tag, stack)
 	ent := fixtureOfTag(s, w, summonTag(tag, entity.FixtureCushion, ex, clickY, ez))
 	if ent == nil {
-		return true, nil
+		return useOnRejected, nil
 	}
 	ent.yaw, ent.pitch = rules.CushionYaw(pos.Yaw), 0
-	c.useSwing = swingPredicted
 	fixtureTracker.register(s, ent)
 	if rules.CushionInFire(w, minX, minY, minZ, maxX, maxY, maxZ) && !s.cushionInvulnerable(ent) {
 		s.breakCushion(ent, cushionDrops)
@@ -81,10 +79,7 @@ func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (
 	s.broadcastSoundID(w, cushionSoundPlace, protocol.SoundCategoryBlock, ex, clickY, ez, 0.75, 0.8)
 	c.gameEventAt(rules.GameEventEntityPlace, ex, clickY, ez, 0)
 	c.awardUsedHeld(hand)
-	if c.player.GameMode() != protocol.GameModeCreative {
-		return true, c.consumeHeld(hand)
-	}
-	return true, nil
+	return useOnConsumed, c.consumeHeldOutsideCreative(hand)
 }
 
 func cushionItemData(tag nbt.Compound, stack protocol.ItemStack) {

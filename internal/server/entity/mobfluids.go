@@ -53,7 +53,11 @@ func (m *Mob) fluidJumpThreshold() float64 {
 	if m.Type == TypeSulfurCube {
 		return m.BbHeight() * 0.2
 	}
-	if m.EyeHeight() < 0.4 {
+	eyeHeight := m.EyeHeight()
+	if m.Type == TypeBreeze {
+		return eyeHeight
+	}
+	if eyeHeight < 0.4 {
 		return 0
 	}
 	return 0.4

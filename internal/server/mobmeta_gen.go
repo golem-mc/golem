@@ -44,8 +44,14 @@ func encodeMobMetadata5_0(w *mobMetaWriter, ent *mobEntity, now, was *mobMetadat
 	m, t := ent.mob, ent.mob.Type
 	_, _ = m, t
 	if t == entity.TypePiglin || t == entity.TypePiglinBrute {
-		// vanilla: AbstractPiglin.DATA_IMMUNE_TO_ZOMBIFICATION
 		w.boolean(protocol.MetadataIndexPiglinImmune, now.immune, was.immune)
+	}
+}
+func encodeMobMetadata5_1(w *mobMetaWriter, ent *mobEntity, now, was *mobMetadataState) {
+	m, t := ent.mob, ent.mob.Type
+	_, _ = m, t
+	if t == entity.TypeHoglin {
+		w.boolean(protocol.MetadataIndexHoglinImmune, now.immune, was.immune)
 	}
 }
 func encodeMobMetadata6_0(w *mobMetaWriter, ent *mobEntity, now, was *mobMetadataState) {
@@ -554,8 +560,8 @@ func encodeMobMetadata70_0(w *mobMetaWriter, ent *mobEntity, now, was *mobMetada
 	putMobAnimalMetadata(&w.b, m)
 }
 
-var mobMetadataSpawn = [...]mobMetaEncoder{encodeMobMetadata25_0, encodeMobMetadata26_0, encodeMobMetadata27_0, encodeMobMetadata28_0, encodeMobMetadata29_0, encodeMobMetadata11_0, encodeMobMetadata56_0, encodeMobMetadata52_0, encodeMobMetadata49_0, encodeMobMetadata7_0, encodeMobMetadata1_0, encodeMobMetadata67_0, encodeMobMetadata68_0, encodeMobMetadata9_0, encodeMobMetadata2_0, encodeMobMetadata3_0, encodeMobMetadata0_0, encodeMobMetadata7_1, encodeMobMetadata8_0, encodeMobMetadata19_0, encodeMobMetadata23_0, encodeMobMetadata24_0, encodeMobMetadata30_0, encodeMobMetadata31_0, encodeMobMetadata10_0, encodeMobMetadata32_0, encodeMobMetadata21_0, encodeMobMetadata13_0, encodeMobMetadata20_0, encodeMobMetadata14_0, encodeMobMetadata35_0, encodeMobMetadata15_0, encodeMobMetadata22_0, encodeMobMetadata16_0, encodeMobMetadata17_0, encodeMobMetadata18_0, encodeMobMetadata36_0, encodeMobMetadata41_0, encodeMobMetadata43_0, encodeMobMetadata42_0, encodeMobMetadata63_0, encodeMobMetadata64_0, encodeMobMetadata65_0, encodeMobMetadata45_0, encodeMobMetadata44_0, encodeMobMetadata47_0, encodeMobMetadata46_0, encodeMobMetadata66_0, encodeMobMetadata5_0, encodeMobMetadata4_0, encodeMobMetadata16_1, encodeMobMetadata6_0, encodeMobMetadata48_0, encodeMobMetadata48_1, encodeMobMetadata59_0, encodeMobMetadata55_0, encodeMobMetadata57_0, encodeMobMetadata58_0, encodeMobMetadata60_0, encodeMobMetadata62_0, encodeMobMetadata61_0, encodeMobMetadata40_0, encodeMobMetadata51_0, encodeMobMetadata50_0, encodeMobMetadata53_0, encodeMobMetadata53_1, encodeMobMetadata54_0, encodeMobMetadata69_0, encodeMobMetadata33_0, encodeMobMetadata37_0, encodeMobMetadata70_0, encodeMobMetadata34_0, encodeMobMetadata12_0, encodeMobMetadata38_0, encodeMobMetadata39_0, encodeMobMetadata37_1}
-var mobMetadataDelta = [...]mobMetaEncoder{encodeMobMetadata25_0, encodeMobMetadata26_0, encodeMobMetadata27_0, encodeMobMetadata28_0, encodeMobMetadata29_0, encodeMobMetadata11_0, encodeMobMetadata56_0, encodeMobMetadata52_0, encodeMobMetadata49_0, encodeMobMetadata7_0, encodeMobMetadata1_0, encodeMobMetadata68_0, encodeMobMetadata9_0, encodeMobMetadata2_0, encodeMobMetadata3_0, encodeMobMetadata0_0, encodeMobMetadata7_1, encodeMobMetadata8_0, encodeMobMetadata19_0, encodeMobMetadata31_0, encodeMobMetadata23_0, encodeMobMetadata24_0, encodeMobMetadata30_0, encodeMobMetadata10_0, encodeMobMetadata32_0, encodeMobMetadata21_0, encodeMobMetadata13_0, encodeMobMetadata33_1, encodeMobMetadata37_2, encodeMobMetadata20_0, encodeMobMetadata14_0, encodeMobMetadata35_0, encodeMobMetadata15_0, encodeMobMetadata22_0, encodeMobMetadata16_0, encodeMobMetadata17_0, encodeMobMetadata18_0, encodeMobMetadata36_0, encodeMobMetadata41_0, encodeMobMetadata43_0, encodeMobMetadata42_0, encodeMobMetadata63_0, encodeMobMetadata64_0, encodeMobMetadata65_0, encodeMobMetadata45_0, encodeMobMetadata44_0, encodeMobMetadata47_0, encodeMobMetadata46_0, encodeMobMetadata66_0, encodeMobMetadata5_0, encodeMobMetadata4_0, encodeMobMetadata16_1, encodeMobMetadata6_0, encodeMobMetadata48_0, encodeMobMetadata48_1, encodeMobMetadata59_0, encodeMobMetadata57_0, encodeMobMetadata58_0, encodeMobMetadata60_0, encodeMobMetadata55_0, encodeMobMetadata62_0, encodeMobMetadata61_0, encodeMobMetadata40_0, encodeMobMetadata51_0, encodeMobMetadata50_0, encodeMobMetadata53_0, encodeMobMetadata53_1, encodeMobMetadata54_0, encodeMobMetadata34_0, encodeMobMetadata12_0, encodeMobMetadata38_0, encodeMobMetadata39_0, encodeMobMetadata37_1}
+var mobMetadataSpawn = [...]mobMetaEncoder{encodeMobMetadata25_0, encodeMobMetadata26_0, encodeMobMetadata27_0, encodeMobMetadata28_0, encodeMobMetadata29_0, encodeMobMetadata11_0, encodeMobMetadata56_0, encodeMobMetadata52_0, encodeMobMetadata49_0, encodeMobMetadata7_0, encodeMobMetadata1_0, encodeMobMetadata67_0, encodeMobMetadata68_0, encodeMobMetadata9_0, encodeMobMetadata2_0, encodeMobMetadata3_0, encodeMobMetadata0_0, encodeMobMetadata7_1, encodeMobMetadata8_0, encodeMobMetadata19_0, encodeMobMetadata23_0, encodeMobMetadata24_0, encodeMobMetadata30_0, encodeMobMetadata31_0, encodeMobMetadata10_0, encodeMobMetadata32_0, encodeMobMetadata21_0, encodeMobMetadata13_0, encodeMobMetadata20_0, encodeMobMetadata14_0, encodeMobMetadata35_0, encodeMobMetadata15_0, encodeMobMetadata22_0, encodeMobMetadata16_0, encodeMobMetadata17_0, encodeMobMetadata18_0, encodeMobMetadata36_0, encodeMobMetadata41_0, encodeMobMetadata43_0, encodeMobMetadata42_0, encodeMobMetadata63_0, encodeMobMetadata64_0, encodeMobMetadata65_0, encodeMobMetadata45_0, encodeMobMetadata44_0, encodeMobMetadata47_0, encodeMobMetadata46_0, encodeMobMetadata66_0, encodeMobMetadata5_0, encodeMobMetadata4_0, encodeMobMetadata16_1, encodeMobMetadata6_0, encodeMobMetadata5_1, encodeMobMetadata48_0, encodeMobMetadata48_1, encodeMobMetadata59_0, encodeMobMetadata55_0, encodeMobMetadata57_0, encodeMobMetadata58_0, encodeMobMetadata60_0, encodeMobMetadata62_0, encodeMobMetadata61_0, encodeMobMetadata40_0, encodeMobMetadata51_0, encodeMobMetadata50_0, encodeMobMetadata53_0, encodeMobMetadata53_1, encodeMobMetadata54_0, encodeMobMetadata69_0, encodeMobMetadata33_0, encodeMobMetadata37_0, encodeMobMetadata70_0, encodeMobMetadata34_0, encodeMobMetadata12_0, encodeMobMetadata38_0, encodeMobMetadata39_0, encodeMobMetadata37_1}
+var mobMetadataDelta = [...]mobMetaEncoder{encodeMobMetadata25_0, encodeMobMetadata26_0, encodeMobMetadata27_0, encodeMobMetadata28_0, encodeMobMetadata29_0, encodeMobMetadata11_0, encodeMobMetadata56_0, encodeMobMetadata52_0, encodeMobMetadata49_0, encodeMobMetadata7_0, encodeMobMetadata1_0, encodeMobMetadata68_0, encodeMobMetadata9_0, encodeMobMetadata2_0, encodeMobMetadata3_0, encodeMobMetadata0_0, encodeMobMetadata7_1, encodeMobMetadata8_0, encodeMobMetadata19_0, encodeMobMetadata31_0, encodeMobMetadata23_0, encodeMobMetadata24_0, encodeMobMetadata30_0, encodeMobMetadata10_0, encodeMobMetadata32_0, encodeMobMetadata21_0, encodeMobMetadata13_0, encodeMobMetadata33_1, encodeMobMetadata37_2, encodeMobMetadata20_0, encodeMobMetadata14_0, encodeMobMetadata35_0, encodeMobMetadata15_0, encodeMobMetadata22_0, encodeMobMetadata16_0, encodeMobMetadata17_0, encodeMobMetadata18_0, encodeMobMetadata36_0, encodeMobMetadata41_0, encodeMobMetadata43_0, encodeMobMetadata42_0, encodeMobMetadata63_0, encodeMobMetadata64_0, encodeMobMetadata65_0, encodeMobMetadata45_0, encodeMobMetadata44_0, encodeMobMetadata47_0, encodeMobMetadata46_0, encodeMobMetadata66_0, encodeMobMetadata5_0, encodeMobMetadata4_0, encodeMobMetadata16_1, encodeMobMetadata6_0, encodeMobMetadata5_1, encodeMobMetadata48_0, encodeMobMetadata48_1, encodeMobMetadata59_0, encodeMobMetadata57_0, encodeMobMetadata58_0, encodeMobMetadata60_0, encodeMobMetadata55_0, encodeMobMetadata62_0, encodeMobMetadata61_0, encodeMobMetadata40_0, encodeMobMetadata51_0, encodeMobMetadata50_0, encodeMobMetadata53_0, encodeMobMetadata53_1, encodeMobMetadata54_0, encodeMobMetadata34_0, encodeMobMetadata12_0, encodeMobMetadata38_0, encodeMobMetadata39_0, encodeMobMetadata37_1}
 
 func mobMetadataTable(w *mobMetaWriter, ent *mobEntity, now, was *mobMetadataState) {
 	order := mobMetadataSpawn[:]
@@ -587,7 +593,7 @@ func mobMetadataStateOf(m *entity.Mob) mobMetadataState {
 		s.baby = m.IsBaby()
 	}
 	{
-		s.immune = m.PiglinImmune()
+		s.immune = m.ZombificationImmune
 	}
 	{
 		s.dancing = m.Dancing()
@@ -935,7 +941,7 @@ func captureMobMetadata(m *entity.Mob, s *mobMetadataState, mask mobMetadataMask
 	}
 	if mask[0]&(1<<5) != 0 {
 		s.immune = zero.immune
-		s.immune = m.PiglinImmune()
+		s.immune = m.ZombificationImmune
 	}
 	if mask[0]&(1<<6) != 0 {
 		s.dancing = zero.dancing

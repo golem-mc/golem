@@ -6,77 +6,40 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// canSurvive for every block that hangs on something, and the updateShape and
-// neighborChanged checks that pop it when the support goes, precomputed per
-// state so a block without a rule costs one table read.
-
-// survivalKind names one canSurvive.
 type survivalKind uint8
 
 const (
 	surviveAlways survivalKind = iota
-	// surviveSturdy: the neighbour toward dir isFaceSturdy (FULL).
 	surviveSturdy
-	// surviveCenter: Block.canSupportCenter, which refuses an
-	// unstable_bottom_center block above a hanging one.
 	surviveCenter
-	// surviveCenterFace: isFaceSturdy CENTER (CeilingHangingSignBlock).
 	surviveCenterFace
-	// surviveRigid: canSupportRigidBlock below, and beside an ascending
-	// rail's raised end (BaseRailBlock.shouldBeRemoved; arg is that
-	// direction plus one).
 	surviveRigid
-	// survivePlate: BasePressurePlateBlock, RIGID or canSupportCenter.
 	survivePlate
-	// surviveWire: RedStoneWireBlock.canSurviveOn, a sturdy top or a hopper.
 	surviveWire
-	// surviveSolid: the neighbour isSolid (signs, banners).
 	surviveSolid
-	// surviveNotAir: CarpetBlock, anything but air below.
 	surviveNotAir
 	surviveMossyCarpet
 	surviveSnow
-	// surviveCocoa: the block the pod faces is #supports_cocoa.
 	surviveCocoa
-	// surviveSoil: VegetationBlock.mayPlaceOn, the block below carrying
-	// the neighbour bit arg names.
 	surviveSoil
 	surviveMushroom
 	surviveCactusFlower
 	surviveCrop
-	// surviveVine and surviveMultiface: arg is the state's face mask.
 	surviveVine
 	surviveMultiface
-	// surviveSpeleothem: dir points behind the tip.
 	surviveSpeleothem
-	// surviveGrowingPlant: dir points at what the plant grows from; arg
-	// names its head and body pair.
 	surviveGrowingPlant
 	surviveBigDripleaf
 	surviveBigDripleafStem
 	surviveHangingMoss
 	surviveSporeBlossom
-	// surviveChorusFlower and surviveChorusPlant are the end growth's own
-	// support rules, which the generic direction-walk cannot spell.
 	surviveChorusFlower
 	surviveChorusPlant
-	// surviveOnWater: a water source below with no fluid over it, or a
-	// block carrying the neighbour bit arg names (LilyPadBlock.mayPlaceOn,
-	// FrogspawnBlock.mayPlaceOn).
 	surviveOnWater
-	// surviveSturdyUnless: a sturdy face toward dir on a block not carrying
-	// the neighbour bit arg names (SeagrassBlock.mayPlaceOn).
 	surviveSturdyUnless
-	// surviveCollisionTop: the block below has a collision face or a sturdy
-	// one toward the top (SeaPickleBlock.mayPlaceOn).
 	surviveCollisionTop
 )
 
-// survival is one state's rule. dir points from the block toward what holds it.
-// watch masks the directions whose change rechecks it (the updateShape or
-// neighborChanged gate); zero means canSurvive only gates placement (a candle
-// stays when its table goes). tick is the game-tick delay of the removal tick a
-// block's updateShape schedules instead of answering air, zero to go at once.
 type survival struct {
 	kind  survivalKind
 	dir   uint8
@@ -87,7 +50,6 @@ type survival struct {
 
 const watchAll = 1<<dirCount - 1
 
-// The neighbour bits the rules test: tags, and a few block identities.
 const (
 	tagVegetation = iota
 	tagDryVegetation
@@ -153,7 +115,6 @@ var neighbourTags = [...]struct {
 	{tagCannotSupportSeagrass, "minecraft:cannot_support_seagrass"},
 }
 
-// soilTags maps the vegetation types to the tag their mayPlaceOn reads.
 var soilTags = map[registry.BlockType]int{
 	registry.BlockTypeFlower:         tagVegetation,
 	registry.BlockTypeTallFlower:     tagVegetation,
@@ -187,7 +148,6 @@ var soilTagsByBlock = map[registry.Block]int{
 	registry.BlockAttachedPumpkinStem: tagSupportsPumpkinStem,
 }
 
-// growingPlants are the GrowingPlantBlock head and body pairs.
 var growingPlants = map[registry.Block]struct {
 	pair   uint8
 	growth int
@@ -202,18 +162,12 @@ var growingPlants = map[registry.Block]struct {
 	registry.BlockKelpPlant:          {kelpPair, dirUp},
 }
 
-// kelpPair is the growing-plant pair whose support also refuses
-// cannot_support_kelp (KelpBlock.canAttachTo).
 const kelpPair = 4
 
 var (
 	survivalOf [65536]survival
-	// stateBits holds the neighbour bits from isAirBit up, which no tag names;
-	// hasBit reads tag bits live.
-	stateBits [65536]uint32
-	// blockOf numbers the blocks, for the same-block tests.
-	blockOf [65536]uint16
-	// plantState marks the head and body states of the growing plants.
+	stateBits  [65536]uint32
+	blockOf    [65536]uint16
 	plantState [65536]bool
 )
 
@@ -252,7 +206,6 @@ func init() {
 
 var cropBlocks = registry.BlockTagOf("minecraft:crops")
 
-// survivalFor reads the rule of one state off its block's definition type.
 func survivalFor(block registry.Block, props map[string]string) survival {
 	typ := block.Type()
 	facing := dirIndex(props["facing"])
@@ -263,7 +216,6 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 		return survival{kind: kind, dir: uint8(d), watch: watchAll}
 	}
 	if isDoublePlantState(block, atoiOr(props["age"], 0)) {
-		// Both halves are doublePlantUpdate's, which breaks the column.
 		return survival{}
 	}
 	tag, soil := soilTags[typ]
@@ -274,7 +226,7 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 		s := anyChange(surviveSoil, dirDown)
 		s.arg = uint8(tag)
 		if typ == registry.BlockTypeBambooStalk {
-			s.tick = 1 // vanilla: BambooStalkBlock.updateShape
+			s.tick = 1
 		}
 		return s
 	}
@@ -306,10 +258,6 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 		}
 		return on(surviveSturdy, blocklogic.Opposite(facing))
 	case registry.BlockTypeBell:
-		// BellBlock.canSurvive: floor on a sturdy block below, ceiling on a
-		// centre support above, walls on the face they point at. updateShape
-		// pops it when the connected side stops holding, except a double wall,
-		// which turns single (bellShapeUpdate).
 		switch props["attachment"] {
 		case "ceiling":
 			return on(surviveCenter, dirUp)
@@ -327,7 +275,6 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 	case registry.BlockTypeCeilingHangingSign:
 		return on(surviveCenterFace, dirUp)
 	case registry.BlockTypeRail, registry.BlockTypePoweredRail, registry.BlockTypeDetectorRail:
-		// BaseRailBlock.neighborChanged runs shouldBeRemoved on any change.
 		s := anyChange(surviveRigid, dirDown)
 		if d, ok := ascendingTo[props["shape"]]; ok {
 			s.arg = uint8(d + 1)
@@ -348,7 +295,6 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 	case registry.BlockTypeMossyCarpet:
 		return anyChange(surviveMossyCarpet, dirDown)
 	case registry.BlockTypeCocoa:
-		// The pod's facing points at the log.
 		return on(surviveCocoa, facing)
 	case registry.BlockTypeLeafLitter:
 		return anyChange(surviveSturdy, dirDown)
@@ -361,7 +307,6 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 	case registry.BlockTypeSporeBlossom:
 		return on(surviveSporeBlossom, dirUp)
 	case registry.BlockTypeHangingMoss:
-		// vanilla: HangingMossBlock.updateShape, tick
 		s := anyChange(surviveHangingMoss, dirUp)
 		s.tick = 1
 		return s
@@ -370,12 +315,10 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 	case registry.BlockTypeBigDripleafStem:
 		return survival{kind: surviveBigDripleafStem, dir: dirDown, watch: 1<<dirDown | 1<<dirUp, tick: 1}
 	case registry.BlockTypeVine:
-		// VineBlock.updateShape ignores a change below.
 		return survival{kind: surviveVine, arg: faceMask(props), watch: watchAll &^ (1 << dirDown)}
 	case registry.BlockTypeGlowLichen, registry.BlockTypeSculkVein, registry.BlockTypeMultiface:
 		return survival{kind: surviveMultiface, arg: faceMask(props), watch: faceMask(props)}
 	case registry.BlockTypePointedDripstone, registry.BlockTypeSulfurSpike:
-		// vanilla: SpeleothemBlock.updateShape, two ticks for a stalactite
 		if props["vertical_direction"] == "down" {
 			s := on(surviveSpeleothem, dirUp)
 			s.tick = 2
@@ -385,23 +328,17 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 		s.tick = 1
 		return s
 	case registry.BlockTypeDoor, registry.BlockTypeWeatheringCopperDoor:
-		// vanilla: DoorBlock.canSurvive, a sturdy top under the lower half. The
-		// pair's updates are doorLikeShapeUpdate's, which runs this check for
-		// its half and holds the upper half to its partner, so nothing watches.
 		if props["half"] != "upper" {
 			return survival{kind: surviveSturdy, dir: dirDown}
 		}
 		return survival{}
 	case registry.BlockTypeChorusFlower:
-		// vanilla: ChorusFlowerBlock.updateShape, which ignores a change
-		// from above — the flower's own growth direction.
 		return survival{kind: surviveChorusFlower, dir: dirDown, watch: watchAll &^ (1 << dirUp), tick: 1}
 	case registry.BlockTypeChorusPlant:
 		s := anyChange(surviveChorusPlant, dirDown)
 		s.tick = 1
 		return s
 	case registry.BlockTypeCake, registry.BlockTypeCandleCake:
-		// vanilla: CakeBlock.updateShape, CandleCakeBlock.updateShape, only a change below
 		return on(surviveSolid, dirDown)
 	case registry.BlockTypeSeaPickle:
 		return anyChange(surviveCollisionTop, dirDown)
@@ -411,13 +348,10 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 		return s
 	case registry.BlockTypeCoralPlant, registry.BlockTypeBaseCoralPlant, registry.BlockTypeCoralFan,
 		registry.BlockTypeBaseCoralFan:
-		// vanilla: BaseCoralPlantTypeBlock.updateShape, only a change below
 		return on(surviveSturdy, dirDown)
 	case registry.BlockTypeCoralWallFan, registry.BlockTypeBaseCoralWallFan:
 		return on(surviveSturdy, blocklogic.Opposite(facing))
 	case registry.BlockTypeMangrovePropagule:
-		// vanilla: MangrovePropaguleBlock.canSurvive; VegetationBlock.updateShape
-		// rechecks on any change.
 		if props["hanging"] == "true" {
 			s := anyChange(surviveSoil, dirUp)
 			s.arg = tagSupportsHangingMangrovePropagule
@@ -438,7 +372,6 @@ func survivalFor(block registry.Block, props map[string]string) survival {
 	return survival{}
 }
 
-// ascendingTo is the direction of each ascending rail shape's raised end.
 var ascendingTo = map[string]int{
 	"ascending_north": dirNorth, "ascending_south": dirSouth,
 	"ascending_west": dirWest, "ascending_east": dirEast,
@@ -446,12 +379,10 @@ var ascendingTo = map[string]int{
 
 var faceProps = [dirCount]string{"down", "up", "north", "south", "west", "east"}
 
-// facePropIDs is faceProps as registry properties.
 var facePropIDs = [dirCount]registry.Prop{
 	registry.PropDown, registry.PropUp, registry.PropNorth, registry.PropSouth, registry.PropWest, registry.PropEast,
 }
 
-// faceMask packs a multiface block's face flags by direction.
 func faceMask(props map[string]string) uint8 {
 	var m uint8
 	for d, p := range faceProps {
@@ -471,9 +402,6 @@ func dirIndex(face string) int {
 	return dirNorth
 }
 
-// neighbourTagIDs is neighbourTags by bit. Tag bits are read through
-// Block.InTag at each test, not stored in stateBits, so tags a data pack swaps
-// in at startup or /reload are the ones a rule sees.
 var neighbourTagIDs = func() (ids [isAirBit]registry.BlockTagID) {
 	for _, t := range neighbourTags {
 		ids[t.bit] = registry.BlockTagOf(t.tag)
@@ -488,7 +416,6 @@ func hasBit(state uint16, bit int) bool {
 	return stateBits[state]>>bit&1 != 0
 }
 
-// canSupportCenter is Block.canSupportCenter for the state's face toward d.
 func canSupportCenter(state uint16, d int) bool {
 	if d == dirDown && hasBit(state, tagUnstableBottomCenter) {
 		return false
@@ -496,11 +423,6 @@ func canSupportCenter(state uint16, d int) bool {
 	return registry.FaceSturdy(state, d, registry.SupportCenter)
 }
 
-// supportingState is the state whose shape a neighbour offers for support: a
-// retracting piston's base keeps its extended shape while it rides home; any
-// other moving piston stays as it is, which supports nothing. A moved block's
-// own shape is left out, as it only reaches a face when the ride is at rest.
-// vanilla: PistonMovingBlockEntity.getCollisionShape
 func supportingState(w BlockReader, x, y, z int32, state uint16) uint16 {
 	if registry.BlockOf(state) != registry.BlockMovingPiston {
 		return state
@@ -519,7 +441,6 @@ func supportingState(w BlockReader, x, y, z int32, state uint16) uint16 {
 	return base
 }
 
-// SupportState returns the state supplying support faces at the position.
 func (w *World) SupportState(x, y, z int32, state uint16) uint16 {
 	return supportingState(w, x, y, z, state)
 }
@@ -593,8 +514,6 @@ func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 	case surviveMultiface:
 		return s.arg != 0 && multifaceFaces(w, x, y, z, s.arg) == s.arg
 	case surviveSpeleothem:
-		// SpeleothemBlock.isValidSpeleothemPlacement: a sturdy face behind
-		// the tip, or the same block tipped the same way.
 		return registry.FaceSturdy(n, face, registry.SupportFull) ||
 			(blockOf[n] == blockOf[state] && survivalOf[n].dir == s.dir)
 	case surviveGrowingPlant:
@@ -629,10 +548,6 @@ func canSurvive(w BlockReader, x, y, z int32, state uint16) bool {
 	return true
 }
 
-// onWaterSource reports whether the block above (x, y, z) can stand on it: a
-// water source, or a block with neighbour bit tagBit, with no fluid above. Both
-// fluid tags hold only the water source.
-// vanilla: LilyPadBlock.mayPlaceOn, FrogspawnBlock.mayPlaceOn
 func onWaterSource(w BlockReader, x, y, z int32, tagBit int) bool {
 	below := w.BlockAt(x, y, z)
 	fs := fluidHolding(below)
@@ -640,9 +555,6 @@ func onWaterSource(w BlockReader, x, y, z int32, tagBit int) bool {
 	return supported && fluidHolding(w.BlockAt(x, y+1, z)).kind == fluidNone
 }
 
-// chorusFlowerCanSurvive: on a chorus plant or end-stone-like block, or hanging
-// off exactly one horizontal chorus plant with air on its other sides.
-// vanilla: ChorusFlowerBlock.canSurvive
 func chorusFlowerCanSurvive(w BlockReader, x, y, z int32) bool {
 	belowState := w.BlockAt(x, y-1, z)
 	below := registry.BlockOf(belowState)
@@ -669,10 +581,6 @@ func chorusFlowerCanSurvive(w BlockReader, x, y, z int32) bool {
 	return oneNeighbour
 }
 
-// chorusPlantCanSurvive: held by a plant or support below, or a horizontal
-// plant with one under it, but not sideways while something stands both above
-// and below.
-// vanilla: ChorusPlantBlock.canSurvive
 func chorusPlantCanSurvive(w BlockReader, x, y, z int32) bool {
 	belowState := w.BlockAt(x, y-1, z)
 	below := registry.BlockOf(belowState)
@@ -693,15 +601,12 @@ func chorusPlantCanSurvive(w BlockReader, x, y, z int32) bool {
 	return below == registry.BlockChorusPlant || below.InTag(registry.TagIDSupportsChorusPlant)
 }
 
-// vineFaces is the face mask VineBlock.getUpdatedState keeps of mask.
 func vineFaces(w BlockReader, x, y, z int32, mask uint8) uint8 {
 	above := w.BlockAt(x, y+1, z)
 	var kept, aboveMask uint8
 	if survivalOf[above].kind == surviveVine {
 		aboveMask = survivalOf[above].arg
 	}
-	// vanilla: the up face asks isAcceptableNeighbour(above, DOWN), which tests
-	// the top face of the block above.
 	if mask&(1<<dirUp) != 0 && registry.FaceAttachable(above, dirUp) {
 		kept |= 1 << dirUp
 	}
@@ -717,7 +622,6 @@ func vineFaces(w BlockReader, x, y, z int32, mask uint8) uint8 {
 	return kept
 }
 
-// multifaceFaces is the part of mask MultifaceBlock.canAttachTo still holds.
 func multifaceFaces(w BlockReader, x, y, z int32, mask uint8) uint8 {
 	var kept uint8
 	for d := range dirCount {
@@ -732,18 +636,12 @@ func multifaceFaces(w BlockReader, x, y, z int32, mask uint8) uint8 {
 	return kept
 }
 
-// Survives is canSurvive for state at (x, y, z), true for a block without a
-// rule.
 func (w *World) Survives(x, y, z int32, state uint16) bool {
 	return canSurvive(w, x, y, z, state)
 }
 
-// anyDirection is a change heard from every side, the piston landing's
-// updateFromNeighbourShapes.
 const anyDirection = -1
 
-// supportCheck answers a change toward a direction, reporting whether the block
-// went; a block with a survival tick is scheduled instead and stays for now.
 func (p *Physics) supportCheck(x, y, z int32, state uint16, toward int, changes *[]BlockChange, fromShape ...bool) bool {
 	s := survivalOf[state]
 	if toward != anyDirection && s.watch&(1<<toward) == 0 {
@@ -766,37 +664,22 @@ func (p *Physics) supportCheck(x, y, z int32, state uint16, toward int, changes 
 	return true
 }
 
-// survivalTickEvent tags a survival tick's queue entry so a waterlogged block's
-// fluid visit is not mistaken for it. Event bits: piston events the low five,
-// survival five, leaf six, dried ghast seven.
 const survivalTickEvent = 1 << 5
 
-// scheduleSurvival books the block's survival tick at due: one per position,
-// the first kept, apart from the fluid visit.
-// vanilla: LevelChunkTicks.schedule, one queue for block ticks and another
-// for fluid ticks
 func (p *Physics) scheduleSurvival(x, y, z int32, due int64) {
 	p.scheduleBooked(p.survivalBooked, x, y, z, due, survivalTickEvent)
 }
 
-// scheduleBooked queues an entry tagged event, booked for the cell's block,
-// unless booked already holds the position.
-// vanilla: ScheduledTick.type
 func (p *Physics) scheduleBooked(booked map[blockKey]bool, x, y, z int32, due int64, event uint8) {
 	p.scheduleBookedFor(booked, x, y, z, due, tickPriorityNormal, event, registry.BlockAir)
 }
 
-// scheduleBookedFor is scheduleBooked with the tick's priority and the block it
-// is booked for (BlockAir for the cell's block, read once the tick is known to
-// be new).
 func (p *Physics) scheduleBookedFor(booked map[blockKey]bool, x, y, z int32, due int64, priority int, event uint8, block registry.Block) {
 	p.scheduleBookedTick(booked, scheduledTick{
 		pos: blockKey{x, y, z}, due: due, priority: priority, event: event, block: block,
 	})
 }
 
-// scheduleBookedTick books t into booked, allocating a fresh sequence unless t
-// carries a loaded negative order.
 func (p *Physics) scheduleBookedTick(booked map[blockKey]bool, t scheduledTick) {
 	_, unloaded := p.w.prepareTick(t.pos.x, t.pos.z, false, false)
 	p.discardUnloadedTicks(unloaded)
@@ -815,21 +698,11 @@ func (p *Physics) scheduleBookedTick(booked map[blockKey]bool, t scheduledTick) 
 	p.w.touchContainerChunk(ChunkPos{X: t.pos.x >> 4, Z: t.pos.z >> 4})
 }
 
-// survivalTick runs supportCheck's booked tick, reporting whether the block
-// went. A stalactite that lost its hold falls block by block instead of
-// popping, but only if its support check booked the fall: a waterlogged
-// stalactite's fluid visit also reaches here with the flag clear and must not
-// drop it.
-// vanilla: BambooStalkBlock.tick, GrowingPlantBlock.tick,
-// BigDripleafStemBlock.tick, SpeleothemBlock.tick
 func (p *Physics) survivalTick(x, y, z int32, state uint16, fallBooked bool, changes *[]BlockChange, falls *[]FallingSpawn) bool {
 	s := survivalOf[state]
 	if s.tick == 0 {
 		return false
 	}
-	// vanilla: SpeleothemBlock.tick drops a hanging stalactite without
-	// retesting its hold, so a support put back during the delay does not stop
-	// the fall.
 	if s.kind == surviveSpeleothem && s.dir == dirUp {
 		if !fallBooked {
 			return false
@@ -844,18 +717,12 @@ func (p *Physics) survivalTick(x, y, z int32, state uint16, fallBooked bool, cha
 	return true
 }
 
-// fallStalactite turns the column, from the broken block down to the tip, into
-// one falling body per block, each cell left as the water it held. The tip
-// hurts what it lands on: 6 for a one-block column, one more per block, capped
-// at 40.
-// vanilla: SpeleothemBlock.spawnFallingStalactite
 func (p *Physics) fallStalactite(x, y, z int32, state uint16, changes *[]BlockChange, falls *[]FallingSpawn) {
 	top := y
 	for {
 		if !isSpeleothemStalactite(state) {
 			return
 		}
-		// vanilla: FallingBlockEntity.fall
 		carried, _ := registry.WithBool(state, registry.PropWaterlogged, false)
 		p.setShaped(x, y, z, RemovalLeaves(state), changes)
 		spawn := FallingSpawn{X: x, Y: y, Z: z, State: carried}
@@ -873,26 +740,16 @@ func (p *Physics) fallStalactite(x, y, z int32, state uint16, changes *[]BlockCh
 	}
 }
 
-// isSpeleothemTip reports the bottom of a hanging speleothem, plain or merged
-// with the stalagmite below (SpeleothemBlock.isTip(state, true)).
 func isSpeleothemTip(state uint16) bool {
 	t := registry.StateValue(state, registry.PropThickness)
 	return t == "tip" || t == "tip_merge"
 }
 
-// isSpeleothemStalactite reports a downward speleothem, what
-// spawnFallingStalactite walks.
 func isSpeleothemStalactite(state uint16) bool {
 	return isSpeleothem[registry.BlockOf(state)] &&
 		registry.StateValue(state, registry.PropVerticalDirection) == "down"
 }
 
-// SpeleothemThickness is the thickness the speleothem block, tipped toward tip,
-// takes at (x, y, z), from the blocks in front of and behind the tip.
-// mergeOpposingTips is vanilla's tryMerge: a placement merges with an opposing
-// tip, an updateShape only where already TIP_MERGE. The cell need not hold the
-// block.
-// vanilla: SpeleothemBlock.calculateSpeleothemThickness
 func SpeleothemThickness(w BlockReader, block registry.Block, tip int, mergeOpposingTips bool, x, y, z int32) string {
 	base := blocklogic.Opposite(tip)
 	fs := w.BlockAt(x+dirDelta[tip][0], y+dirDelta[tip][1], z+dirDelta[tip][2])
@@ -918,8 +775,6 @@ func SpeleothemThickness(w BlockReader, block registry.Block, tip int, mergeOppo
 	return "middle"
 }
 
-// trimFaces is the vine's and multiface blocks' updateShape: drop faces that
-// lost their hold, and go when none remain.
 func (p *Physics) trimFaces(x, y, z int32, state uint16, toward int, changes *[]BlockChange, clientOnly bool) bool {
 	s := survivalOf[state]
 	var kept uint8
@@ -942,8 +797,6 @@ func (p *Physics) trimFaces(x, y, z int32, state uint16, toward int, changes *[]
 			next, _ = registry.WithBool(next, prop, kept&(1<<d) != 0)
 		}
 		if clientOnly {
-			// The shape pass's replacement carries the shape flags: no neighbour wakes.
-			// vanilla: Block.updateOrDestroy
 			p.setClientShaped(x, y, z, next, changes)
 		} else {
 			p.setShaped(x, y, z, next, changes)
@@ -952,14 +805,10 @@ func (p *Physics) trimFaces(x, y, z int32, state uint16, toward int, changes *[]
 	return false
 }
 
-// popBlock is the destroyBlock an updateShape's air answer runs: the block
-// drops, leaving its water, and the removal wakes as NotifyChanged's would.
 func (p *Physics) popBlock(x, y, z int32, state uint16, changes *[]BlockChange) {
 	p.removeWithDrop(x, y, z, state, changes, true)
 }
 
-// popSurvivalLoss removes a block whose support went; rails and diodes leave
-// through neighborChanged, so they drop without the break event.
 func (p *Physics) popSurvivalLoss(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if b := registry.BlockOf(state); railBlocks[b] || diodeBlocks[b] {
 		p.dropBlock(x, y, z, state, changes)
@@ -968,9 +817,6 @@ func (p *Physics) popSurvivalLoss(x, y, z int32, state uint16, changes *[]BlockC
 	p.popBlock(x, y, z, state, changes)
 }
 
-// dropBlock is popBlock without the break event, for blocks that leave through
-// neighborChanged (rails, diodes, the wire fallback) rather than updateShape.
-// vanilla: BaseRailBlock.neighborChanged, DiodeBlock.neighborChanged
 func (p *Physics) dropBlock(x, y, z int32, state uint16, changes *[]BlockChange) {
 	p.removeWithDrop(x, y, z, state, changes, false)
 }
@@ -981,7 +827,6 @@ func (p *Physics) removeWithDrop(x, y, z int32, state uint16, changes *[]BlockCh
 		return
 	}
 	if event && p.templateShapes && p.templateShapePos == (blockKey{x, y, z}) {
-		// vanilla: StructureTemplate.placeInWorld writes updateShape's air directly.
 		p.w.RemoveBlockEntity(x, y, z)
 		p.setClientShaped(x, y, z, airState, changes)
 		return
@@ -990,18 +835,11 @@ func (p *Physics) removeWithDrop(x, y, z int32, state uint16, changes *[]BlockCh
 	if !p.w.SetBlock(x, y, z, leave) {
 		return
 	}
-	// The block entity rides the drop: the server reads a skull's profile and
-	// name from this compound after the entity has left the world.
 	tag, _ := p.w.BlockEntityTag(x, y, z)
-	// The block entity goes with the block, so a sign's text is not inherited
-	// by the cell's next block.
 	p.w.RemoveBlockEntity(x, y, z)
 	*changes = append(*changes, physicsChange(x, y, z, state, leave))
 	p.redstoneAfterRemoval(x, y, z, state, false, false, changes)
 	p.neighborUpdate(x, y, z, state, leave, changes, wakeWithShapePass)
-	// vanilla: Level.setBlock — the old state's updateIndirectNeighbourShapes
-	// runs before the neighbour shape pass; only redstone wire overrides it,
-	// for the wires a step above or below its connected sides.
 	p.wireSlopeChanges(x, y, z, state, changes)
 	p.shapeUpdateNeighbors(x, y, z, changes)
 	e := destroyBlockEffect(state, tag, x, y, z)
@@ -1011,39 +849,25 @@ func (p *Physics) removeWithDrop(x, y, z int32, state uint16, changes *[]BlockCh
 	p.effects = append(p.effects, e)
 }
 
-// removeWithDropResetFlags keeps the flag restore's defer off ordinary destruction.
 func (p *Physics) removeWithDropResetFlags(x, y, z int32, state uint16, changes *[]BlockChange, event bool) {
-	// destroyBlock starts a flag-3 write, independent of its caller's flags.
 	skip, silent := p.skipWireShape, p.silentShapes
 	p.skipWireShape, p.silentShapes = false, false
 	defer func() { p.skipWireShape, p.silentShapes = skip, silent }()
 	p.removeWithDrop(x, y, z, state, changes, event)
 }
 
-// destroyBlockEffect is destroyBlock(pos, true)'s break sound and particles
-// (level event 2001, or 2014 for a straw bed; the old state as data) and loot.
-// vanilla: Level.destroyBlock
 func destroyBlockEffect(state uint16, tag nbt.Compound, x, y, z int32) Effect {
 	event := 2001
 	if registry.BlockOf(state) == registry.BlockStrawBed {
-		// vanilla: StrawBedBlock.spawnDestroyParticles — particles only.
 		event = 2014
 	}
-	// The destroyed state still controls whether the vibration is dampened.
 	return Effect{LevelEvent: event, LevelEventData: int32(state), BreakDrop: state, BreakTag: tag,
 		GameEvent: gameEventBlockDestroy, GameEventAffected: state, X: x, Y: y, Z: z}
 }
 
-// bellShapeUpdate is BellBlock.updateShape's attachment half: a double wall
-// losing a side turns single facing away from it, and a single wall whose free
-// side gains a sturdy face turns double. Popping is supportCheck's.
-// vanilla: BellBlock.updateShape
 func (p *Physics) bellShapeUpdate(x, y, z int32, d [3]int32, state uint16, changes *[]BlockChange) {
-	// vanilla: directionToNeighbour points from the bell toward the changed
-	// block; the walk delta points the other way.
 	p.bellAttachment(x, y, z, d, state, changes)
 	if cur := p.w.BlockAt(x, y, z); p.templateShapes && registry.BlockOf(cur) == registry.BlockBell && !canSurvive(p.w, x, y, z, cur) {
-		// The template's pass answers air to a bell left with no wall.
 		p.popBlock(x, y, z, cur, changes)
 	}
 }
@@ -1058,8 +882,6 @@ func (p *Physics) bellAttachment(x, y, z int32, d [3]int32, state uint16, change
 	var next uint16
 	switch registry.StateValue(state, registry.PropAttachment) {
 	case "double_wall":
-		// Vanilla tests the neighbour's far face, toward the direction it lies
-		// in, not the face toward the bell.
 		if registry.FaceSturdy(neighbour, toward, registry.SupportFull) {
 			return
 		}

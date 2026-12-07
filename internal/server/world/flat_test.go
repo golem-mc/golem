@@ -106,15 +106,12 @@ func TestTheFlatPresetWorldKeepsItsStoredGround(t *testing.T) {
 	}
 }
 
-// TestAnEmptyStoredPresetIsAVoidWorld checks that a stored preset with no
-// layers reads back as a void world rather than being rejected.
-// vanilla: FlatLevelGeneratorSettings.CODEC
 func TestAnEmptyStoredPresetIsAVoidWorld(t *testing.T) {
 	t.Parallel()
 	void := flatGeneratorFromSettings(`{"layers":[],"biome":"desert"}`)
-	gen, ok := flatPresetOf(worldGenSettingsFor(0, flatGeneratorSettings(void), false))
-	if !ok {
-		t.Fatal("flatPresetOf rejected the empty preset")
+	gen := savedGeneratorConfig(flatGeneratorSettings(void), dataVersion).flat
+	if gen == nil {
+		t.Fatal("rejected the empty preset")
 	}
 	if len(gen.layers) != 0 || gen.biomeName != "minecraft:desert" {
 		t.Errorf("generator = %q %+v, want a desert with no layers", gen.biomeName, gen.layers)
@@ -171,10 +168,6 @@ func TestADefaultFlatWorldGrowsAVillageOnItsGrass(t *testing.T) {
 	}
 }
 
-// TestFlatStructureOverridesAreReadAndWritten checks generator-settings'
-// structure_overrides: a list, a single id, an absent key meaning every set
-// and a tag meaning none, and that the saved settings read back the same.
-// vanilla: FlatLevelGeneratorSettings.CODEC, FlatLevelSource.createState
 func TestFlatStructureOverridesAreReadAndWritten(t *testing.T) {
 	t.Parallel()
 	const layers = `"layers":[{"block":"stone","height":4}]`
@@ -198,8 +191,11 @@ func TestFlatStructureOverridesAreReadAndWritten(t *testing.T) {
 		if hasKey == tc.all {
 			t.Errorf("%s: saved structure_overrides present %v, want %v", tc.settings, hasKey, !tc.all)
 		}
-		back, ok := flatPresetOf(worldGenSettingsFor(0, saved, true))
-		if !ok || !slices.Equal(back.structureSets, tc.sets) || back.allStructureSets != tc.all {
+		back := savedGeneratorConfig(saved, dataVersion).flat
+		if back == nil {
+			t.Fatalf("%s: saved generator lost its flat settings", tc.settings)
+		}
+		if !slices.Equal(back.structureSets, tc.sets) || back.allStructureSets != tc.all {
 			t.Errorf("%s: read back %v all %v", tc.settings, back.structureSets, back.allStructureSets)
 		}
 		if _, flatMode := flatGenerator(g, "1").(*OverworldGenerator); flatMode != (tc.all || len(tc.sets) > 0) {

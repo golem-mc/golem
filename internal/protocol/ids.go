@@ -530,6 +530,7 @@ const (
 	MetadataIndexPiglinDancing     = 19
 	MetadataIndexAgeLocked         = 17
 
+	MetadataIndexHoglinImmune            = 18
 	MetadataIndexDolphinGotFish          = 18
 	MetadataIndexDolphinMoistness        = 19
 	MetadataIndexBeeFlags                = 18

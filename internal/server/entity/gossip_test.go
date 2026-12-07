@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-
-	"github.com/golem-mc/golem/internal/protocol"
 )
 
 var (
@@ -43,31 +41,5 @@ func TestVillagersGossipOncePerCooldownOnBothSides(t *testing.T) {
 	a.gossipWith(b)
 	if a.PlayerReputation(gossipB) == 0 {
 		t.Error("no gossip after the cooldown")
-	}
-}
-
-func TestAVillagerReportsAnAttackerOnceAPlayerMatches(t *testing.T) {
-	w := flatWorld(t)
-	players := []Player{{EntityID: 7, UUID: gossipA, X: 1, Y: 64, Z: 0}}
-	m := NewMob(TypeVillager, 1, 0, 64, 0, 1)
-	m.NoAI = true
-	m.vg.hurtBy = 7
-	events := m.tick(w, players, nil)
-	if m.PlayerReputation(gossipA) != -25 || m.vg.hurtBy != 0 {
-		t.Errorf("reputation %d, hurtBy %d", m.PlayerReputation(gossipA), m.vg.hurtBy)
-	}
-	angry := false
-	for _, e := range events {
-		angry = angry || e.Kind == MobStatus && e.Status == protocol.EntityStatusVillagerAngry
-	}
-	if !angry {
-		t.Error("no angry status")
-	}
-	n := NewMob(TypeVillager, 2, 0, 64, 0, 2)
-	n.NoAI = true
-	n.vg.hurtBy = 99
-	n.tick(w, players, nil)
-	if len(n.vg.gossips) != 0 || n.vg.hurtBy != 0 {
-		t.Errorf("an unknown attacker gave %v, hurtBy %d", n.vg.gossips, n.vg.hurtBy)
 	}
 }

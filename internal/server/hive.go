@@ -168,17 +168,14 @@ func (s *Server) spawnOccupant(w *world.World, x, y, z, dx, dz int32, frontBlock
 }
 
 func (s *Server) angerBeesAround(w *world.World, x, y, z int32) {
-	minX, maxX := float64(x)-8, float64(x)+9
-	minY, maxY := float64(y)-6, float64(y)+7
-	minZ, maxZ := float64(z)-8, float64(z)+9
+	box := entity.NewAABB(float64(x)-8, float64(y)-6, float64(z)-8, float64(x)+9, float64(y)+7, float64(z)+9)
 	s.mu.RLock()
 	var players []int32
 	for _, other := range s.clients {
 		if other.theWorld() != w || other.player.GameMode() == protocol.GameModeSpectator {
 			continue
 		}
-		b := other.bodyBox()
-		if b[3] > minX && b[0] < maxX && b[4] > minY && b[1] < maxY && b[5] > minZ && b[2] < maxZ {
+		if box.CrossesBounds(other.Box()) {
 			players = append(players, other.player.EntityID)
 		}
 	}
@@ -186,16 +183,16 @@ func (s *Server) angerBeesAround(w *world.World, x, y, z int32) {
 	if len(players) == 0 {
 		return
 	}
+	bounds := box.Bounds()
+	area, indexed := smallChunkArea(&bounds)
 	s.mobsMu.Lock()
 	defer s.mobsMu.Unlock()
-	for m := range s.herdOf(w).book {
-		if m.Type != entity.TypeBee || m.TargetID != 0 {
-			continue
-		}
-		if m.X+0.275 > minX && m.X-0.275 < maxX && m.Y+0.5 > minY && m.Y < maxY && m.Z+0.275 > minZ && m.Z-0.275 < maxZ {
+	s.herdOf(w).mobsInArea(area, indexed, func(m *entity.Mob) bool {
+		if m.Type == entity.TypeBee && m.TargetID == 0 && m.BlastBoxHits(box.Corners()) {
 			m.SetMetadataTargetID(players[s.levelRng.Intn(len(players))])
 		}
-	}
+		return true
+	})
 }
 
 type hiveStay struct {

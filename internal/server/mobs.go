@@ -2062,14 +2062,14 @@ func (s *Server) newArrivingMob(dim *dimension, kind entity.MobType, x, y, z flo
 	return ent
 }
 
-func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) {
+func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) bool {
 	m := ent.mob
 	m.DressSpawnLeader(ominousBanner())
 	spawnSound := finalized && m.Type == entity.TypeCopperGolem && !m.Silent
 	spawnX, spawnY, spawnZ := m.X, m.Y, m.Z
 	s.addMob(ent)
 	if !s.spawnAllowed(ent) {
-		return
+		return false
 	}
 	if spawnSound {
 		s.broadcastSoundID(dim.w, registry.SoundEntityCopperGolemSpawn, protocol.SoundCategoryNeutral, spawnX, spawnY, spawnZ, 1, 1)
@@ -2077,6 +2077,7 @@ func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) 
 	if m.Jockey != entity.JockeyNone {
 		s.resolveJockey(dim, ent)
 	}
+	return true
 }
 
 func (s *Server) finalizeMobSpawn(w *world.World, ent *mobEntity, group *entity.SpawnGroup, structure bool) {
@@ -2128,8 +2129,9 @@ func (s *Server) structureMobFinalizer(dim string) world.StructureMobFinalizer {
 }
 
 var (
-	errDuplicateUUID = errors.New("duplicate uuid")
-	errNotSimulated  = errors.New("mob kind not simulated")
+	errDuplicateUUID  = errors.New("duplicate uuid")
+	errNotSimulated   = errors.New("mob kind not simulated")
+	errSpawnCancelled = errors.New("spawn cancelled")
 )
 
 func (s *Server) spawnBareSummonedMob(dim *dimension, kind entity.MobType, x, y, z float64, reason uint8) int32 {
@@ -2398,7 +2400,7 @@ func (s *Server) rotateMob(ent *mobEntity, yaw, pitch float32) {
 	var rot, head protocol.Buffer
 	s.mobsMu.Lock()
 	m := ent.mob
-	m.Yaw, m.Pitch = yaw, clampBodyPitch(pitch)
+	m.Yaw, m.Pitch = yaw, pitch
 	m.HeadYaw = yaw
 	encYaw, encPitch, encHead := encodeAngle(m.Yaw), encodeAngle(m.Pitch), encodeAngle(m.HeadYaw)
 	for id, was := range ent.tracked.all() {
@@ -3030,6 +3032,7 @@ func (c *client) attackMob(target int32) {
 		Yaw:      float64(pos.Yaw),
 		Pitch:    float64(pos.Pitch),
 		EntityID: c.player.EntityID,
+		UUID:     c.player.UUID,
 		Huntable: true,
 		Creative: c.player.GameMode() == protocol.GameModeCreative,
 	}
@@ -3043,7 +3046,8 @@ func (c *client) attackMob(target int32) {
 	}
 	extra := rules.AttackKnockback(rules.EnchantedKnockback(held, &blow.context, c.attackKnockbackBase()), blow.feedback.Knockback)
 	oldVX, oldVY, oldVZ, oldImpulse := ent.mob.VX, ent.mob.VY, ent.mob.VZ, ent.mob.Impulse
-	hurt, ink, laid, softened := landMobHurt(ent, blow.damage, attacker, extra, held, blow.context, nil, int(target-ent.mob.ID-1))
+	var statuses sendList
+	hurt, ink, laid, softened := landMobHurt(&statuses, ent, blow.damage, attacker, extra, held, blow.context, nil, int(target-ent.mob.ID-1))
 	kb := c.srv.holdMobKnockback(ent, c.player.UUID, oldVX, oldVY, oldVZ, oldImpulse)
 	var thorns mobThorns
 	if laid {
@@ -3056,6 +3060,7 @@ func (c *client) attackMob(target int32) {
 	dealt := healthBefore - ent.mob.Health
 	resisted, absorbed := ent.mob.BlowResisted, ent.mob.BlowAbsorbed
 	c.srv.mobsMu.Unlock()
+	statuses.send()
 	if kb != nil {
 		vx, vy, vz := c.srv.applyMobKnockback(kb)
 		if hurt != nil {

@@ -5,21 +5,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// VineSpreadRule answers the spread_vines game rule from the overworld's rules
-// table.
 type VineSpreadRule func() bool
 
-// SetVineSpreadRule sets the spread_vines source; without one vines spread, the
-// default.
 func (p *Physics) SetVineSpreadRule(r VineSpreadRule) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.vineRule = r
 }
 
-// vineSpreadRadius and vineSpreadMax: a vine spreads only while fewer than five
-// vines (itself included) stand within four blocks sideways and one up or down.
-// vanilla: VineBlock.canSpread
 const (
 	vineSpreadRadius = 4
 	vineSpreadMax    = 5
@@ -27,16 +20,10 @@ const (
 
 var vineHorizontals = [4]int{dirNorth, dirEast, dirSouth, dirWest}
 
-// vineFaceDirs are the directions a vine has a face property for; it has none
-// downward.
 var vineFaceDirs = [5]int{dirUp, dirNorth, dirEast, dirSouth, dirWest}
 
-// vineFaceSet holds a vine's faces by direction; dirDown stays false.
 type vineFaceSet [dirCount]bool
 
-// vineAcceptable reports whether the block offers its face opposite d to a vine
-// reaching toward it along d.
-// vanilla: VineBlock.isAcceptableNeighbour
 func (p *Physics) vineAcceptable(x, y, z int32, d int) bool {
 	return registry.FaceAttachable(p.w.BlockAt(x, y, z), blocklogic.Opposite(d))
 }
@@ -58,7 +45,6 @@ func (p *Physics) vineCanSpread(x, y, z int32) bool {
 	return true
 }
 
-// vineState builds a vine with the given faces.
 func vineState(faces vineFaceSet) uint16 {
 	state := registry.BlockVine.DefaultState()
 	for _, d := range vineFaceDirs {
@@ -71,9 +57,6 @@ func vineHasSide(faces vineFaceSet) bool {
 	return faces[dirNorth] || faces[dirEast] || faces[dirSouth] || faces[dirWest]
 }
 
-// vineWrite is a flag-2 setBlock: clients hear it and the neighbours' shape
-// pass reaches observers.
-// vanilla: Level.setBlock
 func (p *Physics) vineWrite(x, y, z int32, faces vineFaceSet, changes *[]BlockChange) {
 	state, ok := p.veto(HookSpread, x, y, z, vineState(faces), [3]int32{})
 	if !ok {
@@ -82,7 +65,6 @@ func (p *Physics) vineWrite(x, y, z int32, faces vineFaceSet, changes *[]BlockCh
 	p.setClientShaped(x, y, z, state, changes)
 }
 
-// vineFacesOf reads the faces of a vine state.
 func vineFacesOf(state uint16) vineFaceSet {
 	var faces vineFaceSet
 	for _, d := range vineFaceDirs {
@@ -91,15 +73,12 @@ func vineFacesOf(state uint16) vineFaceSet {
 	return faces
 }
 
-// vineFace is a vine with the one face d.
 func vineFace(d int) vineFaceSet {
 	var faces vineFaceSet
 	faces[d] = true
 	return faces
 }
 
-// vineRandomTick spreads a vine up, down and sideways.
-// vanilla: VineBlock.randomTick
 func (p *Physics) vineRandomTick(x, y, z int32, state uint16, changes *[]BlockChange) {
 	if p.vineRule != nil && !p.vineRule() {
 		return

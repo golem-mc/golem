@@ -284,10 +284,10 @@ func (c *Client) ExpectArmorStandSpawn() StandSpawn {
 		c.T.Fatalf("spawned entity type = %d, want %d (armor_stand)", got, protocol.EntityTypeArmorStand)
 	}
 	spawn.X, spawn.Y, spawn.Z = r.ReadF64(), r.ReadF64(), r.ReadF64()
-	r.ReadLpVec3() // velocity, of which a stand standing still has none
-	r.ReadAngle()  // Pitch, of which a stand has none
+	r.ReadLpVec3()
+	r.ReadAngle()
 	spawn.Yaw = r.ReadAngle()
-	r.ReadAngle() // head yaw, which is the body's
+	r.ReadAngle()
 	if got := r.ReadVarInt(); got != 0 {
 		c.T.Errorf("armor stand spawn carries type data %d, want none", got)
 	}
@@ -612,7 +612,7 @@ type CapturedEntity struct {
 	Meta       []MetaEntry
 	MetaBad    bool
 	Data       int32
-	Yaw        float32
+	Yaw, Pitch float32
 }
 
 func (c *Client) AwaitSpawn(wantType int32) CapturedEntity {

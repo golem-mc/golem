@@ -32,7 +32,7 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 		healed := m.FeedWolf(held)
 		equipped := !healed && m.EquipWolfArmor(held, owner)
 		repaired := !healed && !equipped && m.RepairWolfArmor(held.ItemID, owner)
-		x, y, z := m.X, m.Y, m.Z
+		x, y, z, silent := m.X, m.Y, m.Z, m.Silent
 		after := s.bodyInteraction(ent)
 		s.mobsMu.Unlock()
 		switch {
@@ -40,8 +40,11 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 			c.spendHeld(hand)
 			return true, nil
 		case equipped:
+			item, _ := registry.StackEquippable(held)
+			s.equipFeedback(ent.w, item, equipFx{x: x, y: y, z: z, category: protocol.SoundCategoryNeutral,
+				silent: silent, event: true, ctx: rules.GameEventContext{Mob: ent.uuid}})
 			c.spendHeld(hand)
-			s.broadcastSoundID(ent.w, registry.SoundItemArmorEquipWolf, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
+			s.gameEvent(ent.w, rules.GameEventEntityInteract, x, y, z, c.gameEventContext(0))
 			return true, nil
 		case repaired:
 			c.spendHeld(hand)
@@ -60,7 +63,9 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 		s.mobsMu.Lock()
 		c.useSwing = swingPredicted
 		m.ToggleSit()
+		x, y, z = m.X, m.Y, m.Z
 		s.mobsMu.Unlock()
+		s.gameEvent(ent.w, rules.GameEventEntityInteract, x, y, z, c.gameEventContext(0))
 		return true, nil
 	}
 	if item != registry.ItemBone || m.Angry() {

@@ -6,19 +6,13 @@ import (
 	"github.com/golem-mc/golem/nbt"
 )
 
-// TrialSpawnerAt is a carried trial spawner and the state its block is in.
 type TrialSpawnerAt struct {
 	X, Y, Z int32
-	// State is the block's trial_spawner_state.
-	State string
-	// Ominous is the block's ominous property.
+	State   string
 	Ominous bool
-	// Tag is the carried compound. It is never modified in place: a change
-	// replaces it (see ReplaceCarried).
-	Tag nbt.Compound
+	Tag     nbt.Compound // Read-only view of chunk storage. Write through ReplaceCarried or SetCarriedField.
 }
 
-// syncTickingChunk records whether the chunk carries a trial spawner or vault.
 // The caller holds the write lock.
 func (w *World) syncTickingChunk(pos ChunkPos, c *Chunk) {
 	if len(c.ticking) == 0 {
@@ -64,9 +58,6 @@ func (w *World) AppendTrialSpawners(dst []TrialSpawnerAt, chunks []ChunkPos) []T
 	return dst
 }
 
-// ReplaceCarried swaps the carried compound at the position for tag, which
-// keeps the id and position, and marks the chunk for saving. It reports false
-// when the chunk is not loaded or carries none there.
 func (w *World) ReplaceCarried(x, y, z int32, tag nbt.Compound) bool {
 	pos := ChunkPos{X: ChunkOf(float64(x)), Z: ChunkOf(float64(z))}
 	w.mu.Lock()
@@ -88,10 +79,6 @@ func (w *World) ReplaceCarried(x, y, z int32, tag nbt.Compound) bool {
 	return true
 }
 
-// SetCarriedField sets one key of the carried compound at the position to
-// value, read and written under one world lock so no other key is touched,
-// and marks the chunk for saving. It reports false when the chunk is not
-// loaded or carries none there.
 func (w *World) SetCarriedField(x, y, z int32, key string, value nbt.Tag) bool {
 	pos := ChunkPos{X: ChunkOf(float64(x)), Z: ChunkOf(float64(z))}
 	w.mu.Lock()

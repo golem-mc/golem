@@ -150,9 +150,10 @@ var mobMetadataSchema = []mobMetaDescriptor{
 	mobMeta("frozen", mobMetaSources{{"m.TicksFrozen", "int", "", ""}}, `s.frozen = m.TicksFrozen`, mobMetaEntry{180, 180, `w.varInt(protocol.MetadataIndexTicksFrozen, protocol.MetadataVarInt, now.frozen, was.frozen)`}),
 	mobMeta("arrows", mobMetaSources{{"m.ArrowCount", "int", "", ""}}, `s.arrows = m.ArrowCount`, mobMetaEntry{190, 190, `w.varInt(protocol.MetadataIndexArrowCount, protocol.MetadataVarInt, now.arrows, was.arrows)`}),
 	mobMeta("baby", mobMetaSources{{"m.BabyAge", "int", "m.IsBaby()", ""}}, `s.baby = m.IsBaby()`, mobMetaEntry{550, 550, `if t == entity.TypePiglin { w.boolean(protocol.MetadataIndexPiglinBaby, now.baby, was.baby) } else { w.boolean(protocol.MetadataIndexBaby, now.baby, was.baby) }`}),
-	mobMeta("immune", mobMetaSources{{"m.barter.Immune", "bool", "", ""}}, `s.immune = m.PiglinImmune()`, mobMetaEntry{540, 540, `if t == entity.TypePiglin || t == entity.TypePiglinBrute {
-		// vanilla: AbstractPiglin.DATA_IMMUNE_TO_ZOMBIFICATION
+	mobMeta("immune", mobMetaSources{{"m.ZombificationImmune", "bool", "", ""}}, `s.immune = m.ZombificationImmune`, mobMetaEntry{540, 540, `if t == entity.TypePiglin || t == entity.TypePiglinBrute {
 		w.boolean(protocol.MetadataIndexPiglinImmune, now.immune, was.immune)
+	}`}, mobMetaEntry{553, 553, `if t == entity.TypeHoglin {
+		w.boolean(protocol.MetadataIndexHoglinImmune, now.immune, was.immune)
 	}`}),
 	mobMeta("dancing", mobMetaSources{{"m.barter.dance", "int", "m.Dancing()", ""}}, `s.dancing = m.Dancing()`, mobMetaEntry{552, 552, `if t == entity.TypePiglin { w.boolean(protocol.MetadataIndexPiglinDancing, now.dancing, was.dancing) }`}),
 	mobMeta("particles particleRevision ambient baseFlags", mobMetaSources{{"m.LivingEffects.EffectRevision()", "uint64", "", ""}, {"m.Glowing", "bool", "", ""}, {"m.FireTicks", "int", "m.OnFire()", ""}, {"m.VisualFire", "bool", "", ""}, {"m.Swimming", "bool", "", ""}, {"m.Sprinting", "bool", "", ""}}, `shown := mobEffectShown(m)

@@ -254,6 +254,7 @@ func (s *Server) initDimension(d *dimension, followSpawn bool) error {
 	d.here = func() *dimension { return d }
 	d.w.SetChunkHooks(s.chunkHooksFor(d))
 	d.physics = world.NewPhysics(d.w)
+	d.physics.FillPistonPot = s.fillPistonPot
 	d.physics.SetMaxChainedNeighborUpdates(s.Config.MaxChainedNeighborUpdates)
 	d.physics.SetBlockHooks(physicsHooks{s: s, dim: d})
 	d.physics.SetCopperChestViewers(copperChestViewers{s: s, w: d.w})

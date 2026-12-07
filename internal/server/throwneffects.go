@@ -197,10 +197,13 @@ func (s *Server) healSkullOwner(h skullHeal) {
 }
 
 func (s *Server) tellThrownMobHit(hit thrownMobHit) {
+	if hit.hurt.Status != 0 {
+		s.tellWatchers(hit.w, hit.watchers, []outbound{{id: protocol.IDPlayEntityEvent, data: entityEventPayload(hit.victimID, hit.hurt.Status)}})
+	}
 	if hit.kb != nil {
 		hit.vx, hit.vy, hit.vz = s.applyMobKnockback(hit.kb)
 	}
-	if !hit.softened {
+	if !hit.hurt.Softened {
 		s.tellWatchers(hit.w, hit.watchers, []outbound{
 			{id: protocol.IDPlayDamageEvent, data: damageEventPayload(hit.victimID, hit.damageType, hit.causeID, hit.directID)},
 			{id: protocol.IDPlaySetEntityMotion, data: entityVelocityPayload(hit.victimID, hit.vx, hit.vy, hit.vz)},

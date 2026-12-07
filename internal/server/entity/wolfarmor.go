@@ -20,7 +20,7 @@ func (m *Mob) WearsWolfArmor() bool {
 }
 
 func (m *Mob) EquipWolfArmor(stack protocol.ItemStack, owner bool) bool {
-	if registry.Item(stack.ItemID) != registry.ItemWolfArmor || !m.Body.Empty() || !owner || m.IsBaby() {
+	if !owner || m.IsBaby() || !m.Body.Empty() || !m.CanUseSlot("body") || !m.Wears("body", stack) {
 		return false
 	}
 	stack.Count = 1
