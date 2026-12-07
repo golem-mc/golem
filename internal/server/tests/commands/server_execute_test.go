@@ -10,7 +10,9 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 	"github.com/google/uuid"
 )
@@ -780,4 +782,54 @@ func TestExecuteOnFollowsEntityRelations(t *testing.T) {
 	if got := c.AwaitPlay(protocol.IDPlayDisguisedChat); !bytes.Equal(got, say("Testificate")) {
 		t.Fatalf("the primed TNT's origin said % X, want the igniter", got)
 	}
+}
+
+func TestExecuteOnResolvesInteractionBoatFangsAndCushion(t *testing.T) {
+	t.Parallel()
+	srv, attacker, user, _ := startExecuteWorldForTwo(t, "Attacker", "User")
+	servertest.HoldTicks(t, srv)
+
+	attacker.ChatCommand("tp @s 0.5 64 0.5")
+	attacker.ChatCommand("tp User 0.5 64 2.5")
+	attacker.ChatCommand(`summon minecraft:interaction 0.5 64 1.5 {width:1f,height:2f}`)
+	attacker.Settle()
+	id := srv.FixtureIDForTest("minecraft:interaction")
+	if id == 0 {
+		t.Fatal("the summon left no interaction")
+	}
+	attacker.Attack(id)
+	user.UseOn(id)
+	attacker.Settle()
+
+	expectSay := func(command, who string) {
+		t.Helper()
+		attacker.ChatCommand(command)
+		if got := attacker.ExpectPlay(protocol.IDPlayDisguisedChat); !bytes.Equal(got, sayPayloadForTest(who, "x")) {
+			t.Fatalf("%s said % X, want %s", command, got, who)
+		}
+	}
+	expectSay("execute as @e[type=interaction,limit=1] on attacker run say x", "Attacker")
+	expectSay("execute as @e[type=interaction,limit=1] on target run say x", "User")
+
+	boat := srv.SpawnBoat(1.5, 64, 0.5, "minecraft:oak_boat")
+	srv.GiveSlot("Attacker", player.HotbarSlot, protocol.ItemStack{ItemID: int32(registry.ItemLead), Count: 1})
+	attacker.UseOn(boat)
+	attacker.Settle()
+	if holder, ok := srv.BoatLeashHolder(boat); !ok || holder != attacker.PlayerEntityID {
+		t.Fatalf("boat leash holder = %d, %v, want the player %d", holder, ok, attacker.PlayerEntityID)
+	}
+	expectSay("execute as @e[type=oak_boat,limit=1] on leasher run say x", "Attacker")
+
+	owner := nbt.Stringify(nbt.Compound{
+		"Owner":  nbt.UUIDToIntArray(protocol.OfflineUUID("Attacker")),
+		"Warmup": nbt.Int(1000),
+	})
+	attacker.ChatCommand("summon minecraft:evoker_fangs 4.5 64 4.5 " + owner)
+	attacker.Settle()
+	expectSay("execute as @e[type=evoker_fangs,limit=1] on origin run say x", "Attacker")
+
+	attacker.ChatCommand("summon minecraft:cushion 4.5 64 2.5")
+	attacker.ChatCommand("ride @s mount @e[type=cushion,limit=1]")
+	attacker.Settle()
+	expectSay("execute as @e[type=cushion,limit=1] on passengers run say x", "Attacker")
 }
