@@ -32,7 +32,7 @@ func (e *entitySnapshot) damageNonliving(amount float32, damageType registry.Dam
 	}
 	switch ref := e.ref.(type) {
 	case *endCrystalEntity:
-		if causing != nil && causing.EntityType() == "minecraft:ender_dragon" {
+		if causing != nil && causing.EntityType() == "minecraft:ender_dragon" || damageType.InTag(registry.DamageTypeTagIDIsFire) {
 			return false
 		}
 		if _, ok := s.askNonlivingDamage(ref.w, ref.uuid, damageType, cause, amount); !ok {

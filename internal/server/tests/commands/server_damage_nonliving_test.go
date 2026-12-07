@@ -78,3 +78,26 @@ func damageTag(tag string) string {
 	}
 	return tag
 }
+
+func TestDamageCommandSparesEndCrystalFromFire(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		source string
+		left   int
+	}{
+		{"minecraft:lava", 1},
+		{"minecraft:in_fire", 1},
+		{"minecraft:generic", 0},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			srv, c := nonlivingDamageServer(t)
+			c.ChatCommand("summon minecraft:end_crystal 3.5 64 0.5")
+			c.Settle()
+			c.ChatCommand("damage @e[type=minecraft:end_crystal,limit=1] 1 " + tc.source)
+			c.Settle()
+			if n := srv.EndCrystalCount(); n != tc.left {
+				t.Errorf("crystals after %s = %d, want %d", tc.source, n, tc.left)
+			}
+		})
+	}
+}
