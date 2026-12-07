@@ -304,6 +304,27 @@ func boatSeatPointsAt(ref *boatEntity, index, count int, riders []*bodyMount) se
 	})
 }
 
+func trackedSeatPoint[B, S any](s *Server, k *trackedKind[B, S], w *world.World, identity uuid.UUID) (seatVehicle, bool) {
+	mu := k.lock(s)
+	mu.Lock()
+	defer mu.Unlock()
+	b, ok := k.chunks(s).ByUUID(identity)
+	if !ok || k.world(b) != w || k.dead(b) {
+		return seatVehicle{}, false
+	}
+	if m, ok := any(b).(*mannequinEntity); ok && m.mannequin.Dying() {
+		return seatVehicle{}, false
+	}
+	p := k.pose(b)
+	var y float64
+	if f, ok := any(b).(*fixtureEntity); ok {
+		y = entity.FixturePassengerY(f.kind, f.tag, p.y)
+	} else {
+		y = k.box(b)[4]
+	}
+	return seatVehicle{k.id(b), b, p.x, y, p.z}, true
+}
+
 func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int, riders []*bodyMount) (seatVehicle, bool) {
 	dim := s.dimensionOfWorld(w)
 	s.mobsMu.Lock()
@@ -330,6 +351,16 @@ func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int
 		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
 	}
 	s.minecartsMu.Unlock()
+	v, ok := trackedSeatPoint(s, &standTracker, w, identity)
+	if !ok {
+		v, ok = trackedSeatPoint(s, &mannequinTracker, w, identity)
+	}
+	if !ok {
+		v, ok = trackedSeatPoint(s, &fixtureTracker, w, identity)
+	}
+	if ok {
+		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
+	}
 	queryID := identity
 	q := newEntityQuery(&command.EntityQuery{UUID: &queryID, Dimension: dim.name})
 	q.includeUnloaded = true
@@ -347,19 +378,10 @@ func (s *Server) seatPoints(w *world.World, identity uuid.UUID, index, count int
 			s.mobsMu.Unlock()
 			return v, true
 		}
-		v := seatVehicle{snap.id, snap.ref, snap.pos.X, s.bodySeatY(snap), snap.pos.Z}
+		v := seatVehicle{snap.id, snap.ref, snap.pos.X, snap.box[4], snap.pos.Z}
 		return seatPointsAt(index, riders, func(int) seatVehicle { return v }), true
 	}
 	return seatVehicle{}, false
-}
-
-func (s *Server) bodySeatY(snap *entitySnapshot) float64 {
-	if ref, ok := snap.ref.(*fixtureEntity); ok {
-		s.fixturesMu.Lock()
-		defer s.fixturesMu.Unlock()
-		return entity.FixturePassengerY(ref.kind, ref.tag, snap.box[1])
-	}
-	return snap.box[4]
 }
 
 func (s *Server) appendSeatedBaseIDs(ids []int32, identity uuid.UUID, ref any) []int32 {
