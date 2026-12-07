@@ -1771,9 +1771,9 @@ func bonusFormula(f obj) registry.LootBonusFormula {
 	return nil
 }
 
+// must never collide with a real key
 const typedNBTKey = "\x00snbt"
 
-// MarkTypedNBT keeps the number types of every custom_data and nbt compound of an inline predicate through the JSON round trip.
 func MarkTypedNBT(tag nbt.Tag) {
 	switch v := tag.(type) {
 	case nbt.Compound:
