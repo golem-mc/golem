@@ -17,37 +17,29 @@ type VaultAt struct {
 	Tag nbt.Compound
 }
 
-// Vaults lists the vaults the loaded chunks carry whose block is still a
-// vault. It walks only the chunks that carry a ticking block entity.
-func (w *World) Vaults() []VaultAt {
+// AppendVaults appends the vaults the loaded chunks carry whose block is still a
+// vault to dst. It walks only the chunks that carry a ticking block entity.
+func (w *World) AppendVaults(dst []VaultAt) []VaultAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	var out []VaultAt
 	for pos := range w.tickingChunks {
 		c := w.chunks[pos].chunk
-		for _, item := range c.carriedBlockEntities.Items {
-			compound, ok := nbt.CompoundView(item)
-			if !ok {
+		for _, e := range c.ticking {
+			if e.kind != tickingVault {
 				continue
 			}
-			if id, _ := nbt.Get[nbt.String](compound, "id"); id != "minecraft:vault" {
-				continue
-			}
-			x, y, z, ok := carriedPosInTag(compound)
-			if !ok {
-				continue
-			}
-			state := c.BlockAt(x&0xF, y, z&0xF)
+			state := c.BlockAt(e.x&0xF, e.y, e.z&0xF)
 			if registry.BlockOf(state) != registry.BlockVault {
 				continue
 			}
-			out = append(out, VaultAt{
-				X: x, Y: y, Z: z,
+			compound, _ := nbt.CompoundView(c.carriedBlockEntities.Items[e.i])
+			dst = append(dst, VaultAt{
+				X: e.x, Y: e.y, Z: e.z,
 				State:   registry.StateValue(state, registry.PropVaultState),
 				Ominous: registry.StateBool(state, registry.PropOminous),
 				Tag:     compound,
 			})
 		}
 	}
-	return out
+	return dst
 }

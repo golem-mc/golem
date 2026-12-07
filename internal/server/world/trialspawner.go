@@ -21,7 +21,7 @@ type TrialSpawnerAt struct {
 // syncTickingChunk records whether the chunk carries a trial spawner or vault.
 // The caller holds the write lock.
 func (w *World) syncTickingChunk(pos ChunkPos, c *Chunk) {
-	if c.tickingCarried <= 0 {
+	if len(c.ticking) == 0 {
 		delete(w.tickingChunks, pos)
 		return
 	}
@@ -31,34 +31,26 @@ func (w *World) syncTickingChunk(pos ChunkPos, c *Chunk) {
 	w.tickingChunks[pos] = struct{}{}
 }
 
-// TrialSpawners lists the trial spawners the loaded chunks carry whose block
-// is still a trial spawner. It walks only the chunks that carry one.
-func (w *World) TrialSpawners() []TrialSpawnerAt {
+// AppendTrialSpawners appends the trial spawners the loaded chunks carry whose block
+// is still a trial spawner to dst. It walks only the chunks that carry one.
+func (w *World) AppendTrialSpawners(dst []TrialSpawnerAt) []TrialSpawnerAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	var out []TrialSpawnerAt
 	for pos := range w.tickingChunks {
 		c := w.chunks[pos].chunk
-		for _, item := range c.carriedBlockEntities.Items {
-			compound, ok := nbt.CompoundView(item)
+		for _, e := range c.ticking {
+			if e.kind != tickingTrialSpawner {
+				continue
+			}
+			state, ominous, ok := trialSpawnerBlock(c.BlockAt(e.x&0xF, e.y, e.z&0xF))
 			if !ok {
 				continue
 			}
-			if id, _ := nbt.Get[nbt.String](compound, "id"); id != "minecraft:trial_spawner" {
-				continue
-			}
-			x, y, z, ok := carriedPosInTag(compound)
-			if !ok {
-				continue
-			}
-			state, props := trialSpawnerBlock(c.BlockAt(x&0xF, y, z&0xF))
-			if props == nil {
-				continue
-			}
-			out = append(out, TrialSpawnerAt{X: x, Y: y, Z: z, State: state, Ominous: props["ominous"] == "true", Tag: compound})
+			compound, _ := nbt.CompoundView(c.carriedBlockEntities.Items[e.i])
+			dst = append(dst, TrialSpawnerAt{X: e.x, Y: e.y, Z: e.z, State: state, Ominous: ominous, Tag: compound})
 		}
 	}
-	return out
+	return dst
 }
 
 // ReplaceCarried swaps the carried compound at the position for tag, which

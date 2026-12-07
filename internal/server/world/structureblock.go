@@ -211,17 +211,9 @@ func (w *World) TickingCarriedOfKind(kind string) []CarriedAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	var out []CarriedAt
-	w.forTickingCarriedOfKind(kind, func(_ *loadedChunk, _ int, at CarriedAt) {
-		out = append(out, at)
-	})
-	return out
-}
-
-// forTickingCarriedOfKind: the caller holds w.mu.
-func (w *World) forTickingCarriedOfKind(kind string, visit func(*loadedChunk, int, CarriedAt)) {
 	for pos := range w.tickingChunks {
 		loaded := w.chunks[pos]
-		for i, item := range loaded.chunk.carriedBlockEntities.Items {
+		for _, item := range loaded.chunk.carriedBlockEntities.Items {
 			c, ok := nbt.CompoundView(item)
 			if !ok {
 				continue
@@ -230,10 +222,11 @@ func (w *World) forTickingCarriedOfKind(kind string, visit func(*loadedChunk, in
 				continue
 			}
 			if x, y, z, ok := carriedPosInTag(c); ok {
-				visit(loaded, i, CarriedAt{Pos: [3]int32{x, y, z}, Tag: loaded.chunk.foldHiveTicks(c)})
+				out = append(out, CarriedAt{Pos: [3]int32{x, y, z}, Tag: loaded.chunk.foldHiveTicks(c)})
 			}
 		}
 	}
+	return out
 }
 
 func (w *World) CarriedOfKind(kind string, lo, hi [3]int32) []CarriedAt {

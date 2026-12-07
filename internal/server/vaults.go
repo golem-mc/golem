@@ -71,7 +71,9 @@ func (h *vaultHost) SetState(next string) {
 }
 
 func (s *Server) tickVaults(dim *dimension, host *trialHost, now int64, ticks func(world.ChunkPos) bool) {
-	vaults := dim.w.Vaults()
+	dim.vaultBuf = dim.w.AppendVaults(dim.vaultBuf[:0])
+	vaults := dim.vaultBuf
+	defer clear(vaults)
 	if len(vaults) == 0 {
 		return
 	}

@@ -21,7 +21,7 @@ func BenchmarkTickHivePayloads(b *testing.B) {
 		w.SetBlock(x, 64, 2, registry.BlockBeeNest.DefaultState())
 		w.SetBlockEntityTag(x, 64, 2, "minecraft:beehive", tag)
 	}
-	if len(w.Beehives()) != 3 {
+	if len(w.AppendBeehives(nil)) != 3 {
 		b.Fatal("missing occupied nests")
 	}
 	b.ReportAllocs()
@@ -81,8 +81,8 @@ func BenchmarkTickHivesFarm(b *testing.B) {
 				w.SetBlock(x, y, z, registry.BlockBeeNest.DefaultState())
 				w.SetBlockEntityTag(x, y, z, "minecraft:beehive", tag)
 			}
-			if len(w.Beehives()) != n {
-				b.Fatalf("occupied hives = %d, want %d", len(w.Beehives()), n)
+			if len(w.AppendBeehives(nil)) != n {
+				b.Fatalf("occupied hives = %d, want %d", len(w.AppendBeehives(nil)), n)
 			}
 			b.ReportAllocs()
 			for b.Loop() {

@@ -37,12 +37,6 @@ func (w *World) GlobalBeesStayInHive() (stays, global bool) {
 	return w.envValue(l, "") != 0, true
 }
 
-// isHiveEntry reports whether the carried compound is a beehive block entity.
-func isHiveEntry(entry nbt.Compound) bool {
-	id, _ := nbt.Get[nbt.String](entry, "id")
-	return id == "minecraft:beehive"
-}
-
 var hiveBlocks = blockSet(registry.BlockBeehive, registry.BlockBeeNest)
 
 // BeehiveOccupants is the number of bees the beehive or bee nest at the cell
@@ -84,27 +78,25 @@ func (w *World) AdvanceHiveClocks(hives []BeehiveAt) {
 	}
 }
 
-// Beehives lists the loaded hives that store a bee. It walks only the chunks
-// that carry a ticking block entity.
-func (w *World) Beehives() []BeehiveAt {
+// AppendBeehives appends the loaded hives that store a bee to dst. It walks only the
+// chunks that carry a ticking block entity.
+func (w *World) AppendBeehives(dst []BeehiveAt) []BeehiveAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	var out []BeehiveAt
 	for pos := range w.tickingChunks {
-		for _, item := range w.chunks[pos].chunk.carriedBlockEntities.Items {
-			compound, ok := nbt.CompoundView(item)
-			if !ok || !isHiveEntry(compound) {
+		c := w.chunks[pos].chunk
+		for _, e := range c.ticking {
+			if e.kind != tickingBeehive {
 				continue
 			}
+			compound, _ := nbt.CompoundView(c.carriedBlockEntities.Items[e.i])
 			if list, _ := nbt.Get[nbt.List](compound, "bees"); len(list.Items) == 0 {
 				continue
 			}
-			if x, y, z, ok := carriedPosInTag(compound); ok {
-				out = append(out, BeehiveAt{X: x, Y: y, Z: z, Tag: compound, Pending: w.chunks[pos].chunk.hiveTicks[[3]int32{x, y, z}]})
-			}
+			dst = append(dst, BeehiveAt{X: e.x, Y: e.y, Z: e.z, Tag: compound, Pending: c.hiveTicks[[3]int32{e.x, e.y, e.z}]})
 		}
 	}
-	return out
+	return dst
 }
 
 // BeehiveCells lists the beehive and bee nest blocks within r blocks of the

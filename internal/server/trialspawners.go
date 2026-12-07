@@ -27,6 +27,7 @@ type trialHost struct {
 	now     int64
 	clients []*client
 	read    bool
+	bodies  []entity.TrialPlayer
 }
 
 func (h *trialHost) GameTime() int64 { return h.now }
@@ -55,7 +56,7 @@ func (h *trialHost) players() []*client {
 }
 
 func (h *trialHost) Players() []entity.TrialPlayer {
-	var out []entity.TrialPlayer
+	out := h.bodies[:0]
 	for _, c := range h.players() {
 		pos := c.player.Position()
 		dims := c.dims(c.player.Appearance().Pose)
@@ -67,6 +68,7 @@ func (h *trialHost) Players() []entity.TrialPlayer {
 			Alive: c.Alive(), TrialOmen: trial, BadOmen: bad,
 		})
 	}
+	h.bodies = out
 	return out
 }
 
@@ -240,7 +242,9 @@ func (h *trialHost) SoundAt(sound registry.Sound, x, y, z float64, volume, pitch
 }
 
 func (s *Server) tickTrialSpawners(dim *dimension, spawn *spawnerHost, now int64, ticks func(world.ChunkPos) bool) {
-	spawners := dim.w.TrialSpawners()
+	dim.spawnerBuf = dim.w.AppendTrialSpawners(dim.spawnerBuf[:0])
+	spawners := dim.spawnerBuf
+	defer clear(spawners)
 	if len(spawners) == 0 {
 		return
 	}
