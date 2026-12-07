@@ -80,6 +80,9 @@ func (s *Server) bannerTakes(dim *dimension, mobGriefing bool) []mobLootTake {
 	var banners []int
 	filtered := false
 	for _, m := range dim.mobs.herd {
+		if !entity.IsRaiderType(m.Type) {
+			continue
+		}
 		id, ok := m.BannerGrab()
 		ent := dim.mobs.record(m)
 		if !m.Alive() || m.Dormant || ent == nil || ent.raider == nil || ent.raider.raid == nil {

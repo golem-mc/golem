@@ -91,3 +91,18 @@ func BenchmarkRaiderBannerLoot(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkBannerTakesDormantHerd(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	addBlockBenchPlayers(b, s, w, 1, -3, 3)
+	dim := s.allDims()[0]
+	for i := range 4000 {
+		m := entity.NewMob(entity.TypeCow, s.nextEntity(), float64(320+(i*37)%640), 64, float64(320+(i*91)%640), int64(i+1))
+		m.Dormant = true
+		s.addMob(&mobEntity{mob: m, w: w, uuid: uuid.New()})
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		s.bannerTakes(dim, true)
+	}
+}
