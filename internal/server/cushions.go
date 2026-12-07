@@ -63,6 +63,8 @@ func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (
 	}
 	if stack.Removes(protocol.DataComponentCushionColor) {
 		color = 0 // vanilla: Cushion.DEFAULT_COLOR
+	} else if id, _, ok := registry.StackVariant(stack, protocol.DataComponentCushionColor); ok {
+		color = id
 	}
 	tag := nbt.Compound{"color": nbt.String(registry.DyeNames[color])}
 	cushionItemData(tag, stack)

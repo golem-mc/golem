@@ -210,3 +210,16 @@ func TestAPlayerLeavingSeatedTakesTheCushion(t *testing.T) {
 		t.Errorf("fixtures after rejoining = %d, want the one cushion", n)
 	}
 }
+
+func TestACushionTakesTheColourItsStackCarries(t *testing.T) {
+	t.Parallel()
+	srv, c := joinCushionPlacer(t, 1)
+	stack := protocol.ItemStack{ItemID: int32(registry.ItemWhiteCushion), Count: 1}
+	stack.SetEnum(protocol.DataComponentCushionColor, 14)
+	srv.GiveSlot("Sitter", player.HotbarSlot, stack)
+	placeRedCushion(c)
+
+	if got, _ := nbt.Get[nbt.String](srv.FixtureSavedTag(), "color"); got != "red" {
+		t.Errorf("the cushion's color = %q, want red", got)
+	}
+}

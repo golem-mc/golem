@@ -98,25 +98,26 @@ func TestAThrownEggFliesAndBreaksTheWayTheWireTellsIt(t *testing.T) {
 	}
 }
 
-func TestAnEggBreaksIntoChicksShownAsBabies(t *testing.T) {
-	t.Parallel()
-	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Hatcher")
-
-	var oneSeed int64 = -1
+func oneChickSeed(t *testing.T) int64 {
+	t.Helper()
 	for seed := int64(1); seed < 100000; seed++ {
 		rng := rand.New(rand.NewSource(seed))
 		for range 6 {
 			rng.Float64()
 		}
 		if rng.Intn(8) == 0 && rng.Intn(32) != 0 {
-			oneSeed = seed
-			break
+			return seed
 		}
 	}
-	if oneSeed < 0 {
-		t.Fatal("no seed under a hundred thousand hatched one chick")
-	}
+	t.Fatal("no seed under a hundred thousand hatched one chick")
+	return 0
+}
 
+func TestAnEggBreaksIntoChicksShownAsBabies(t *testing.T) {
+	t.Parallel()
+	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Hatcher")
+
+	oneSeed := oneChickSeed(t)
 	srv.ThrowThrown(entity.ThrownEgg, 0.5, 64+1.62-0.1, 0.5, -90, 45, playerID, oneSeed)
 
 	var (
@@ -311,5 +312,34 @@ func TestAnEggHatchesAChickWhereItsRollGrantsOne(t *testing.T) {
 	}
 	if chick.Y < 63.9 || chick.Y > 64.1 {
 		t.Errorf("the chick hatched at y=%v, want the ground's face", chick.Y)
+	}
+}
+
+func TestAnEggHatchesTheChickVariantItCarries(t *testing.T) {
+	t.Parallel()
+	srv, c, playerID := servertest.JoinAs(t, servertest.BowTestConfig(), "Hatcher")
+	egg := protocol.ItemStack{ItemID: int32(registry.ItemEgg), Count: 1}
+	egg.SetEnum(protocol.DataComponentChickenVariant, registry.MustID("minecraft:chicken_variant", "minecraft:cold"))
+	srv.ThrowStack(entity.ThrownEgg, 0.5, 64+1.62-0.1, 0.5, -90, 45, playerID, oneChickSeed(t), egg)
+
+	var chickID int32
+	variant := int32(-1)
+	c.ReadTicks(srv, 60, func(gotID int32, data []byte) bool {
+		switch gotID {
+		case protocol.IDPlaySpawnEntity:
+			if spawn := servertest.ReadThrownSpawn(c, data); spawn.EntityType == protocol.EntityTypeChicken {
+				chickID = spawn.EntityID
+			}
+		case protocol.IDPlayEntityMetadata:
+			if m, ok := servertest.MetadataFor(t, data, chickID); ok && chickID != 0 {
+				if e := servertest.MetaOf(m, protocol.MetadataIndexChickenVariant); e != nil {
+					variant = e.VarintVal
+				}
+			}
+		}
+		return false
+	})
+	if want := registry.MustID("minecraft:chicken_variant", "minecraft:cold"); variant != want {
+		t.Errorf("the chick's variant = %d, want the egg's cold %d", variant, want)
 	}
 }
