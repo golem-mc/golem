@@ -267,6 +267,17 @@ func BenchmarkTNTHiveExplosion(b *testing.B) {
 	}
 }
 
+func BenchmarkWindChargeHiveBlocks(b *testing.B) {
+	site := newBlastSite(b, [6]int32{8, 8, 64, 64, 8, 8})
+	site.w.SetBlock(8, 64, 8, registry.BlockBeehive.DefaultState())
+	cells := rules.ExplosionBlocks(site.w, site.rng, 8.5, 65.25, 8.5, windChargeRadius, windChargeResistanceOf(site.w))
+	burst := blast{w: site.w, interaction: rules.ExplosionTrigger}
+	b.ReportAllocs()
+	for b.Loop() {
+		site.s.blastBlocks(burst, cells)
+	}
+}
+
 func BenchmarkTNTBlastCrowd(b *testing.B) {
 	site := newBlastSite(b, [6]int32{0, 16, 56, 72, 0, 16})
 	for i := range 20000 {
