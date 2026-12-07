@@ -6,6 +6,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/inventory"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
@@ -112,23 +113,43 @@ func TestMiningABlockCountsTheToolAsUsed(t *testing.T) {
 	expectUsed(t, mineStoneWith(t, pick), "minecraft:netherite_pickaxe", 1)
 }
 
-func useKnowledgeBook(t *testing.T, recipes ...string) (*server.Server, int) {
-	t.Helper()
-	srv, actor, _ := servertest.ToolScene(t, "minecraft:knowledge_book")
-	book := srv.InventorySlot("Actor", player.HotbarSlot)
-	book.Recipes = recipes
-	srv.GiveSlot("Actor", player.HotbarSlot, book)
-	actor.Settle()
-	actor.WatchBook = true
-	servertest.UseHeld(actor, 0, 0)
-	adds := 0
-	actor.SettleAndCollect(func(id int32, _ []byte) {
-		if id == protocol.IDPlayRecipeBookAdd {
-			adds++
+func TestKnowledgeBookWithSpecialRecipes(t *testing.T) {
+	cfg := servertest.SurvivalTestConfig()
+	cfg.LevelName = t.TempDir()
+	servertest.WritePackFile(t, cfg, "test", "test/recipe/brew.json",
+		`{"type":"minecraft:brewing","input":{"item":"minecraft:potion"},"reagent":{"item":"minecraft:stick"},"output":{"id":"minecraft:diamond"}}`)
+	t.Cleanup(func() { registry.ApplyPackRecipes(registry.PackRecipes{}) })
+	srv, actor := servertest.Join(t, cfg, "Actor")
+	servertest.HoldTicks(t, srv)
+
+	use := func(recipes ...string) {
+		t.Helper()
+		srv.GiveSlot("Actor", player.HotbarSlot, protocol.ItemStack{
+			ItemID: int32(registry.ItemKnowledgeBook), Count: 1, Recipes: recipes,
+		})
+		actor.UseItemRightClicks(protocol.HandMain)
+		actor.Settle()
+		if got := srv.InventorySlot("Actor", player.HotbarSlot); !got.Empty() {
+			t.Errorf("book with %v still in hand after use", recipes)
 		}
-	})
-	if got := srv.InventorySlot("Actor", player.HotbarSlot); !got.Empty() {
-		t.Errorf("the knowledge book was not spent: %+v", got)
 	}
-	return srv, adds
+	use("minecraft:diamond_axe", "test:missing")
+	expectUsed(t, srv, "minecraft:knowledge_book", 0)
+	use("minecraft:oak_boat", "minecraft:firework_rocket", "test:brew")
+	expectUsed(t, srv, "minecraft:knowledge_book", 1)
+	use("minecraft:firework_rocket")
+	expectUsed(t, srv, "minecraft:knowledge_book", 2)
+
+	if !srv.SaveAll(true) {
+		t.Fatal("save-all failed")
+	}
+	book := inventory.RecipeBookOf(servertest.ReadPlayerFile(t, servertest.PlayerFile(cfg.LevelName, "Actor")))
+	if !book.Knows("minecraft:oak_boat") {
+		t.Error("mixed knowledge book did not unlock the oak boat")
+	}
+	for _, name := range []string{"minecraft:diamond_axe", "minecraft:firework_rocket", "test:brew"} {
+		if book.Knows(name) {
+			t.Errorf("unexpected recipe %s in the saved book", name)
+		}
+	}
 }

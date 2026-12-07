@@ -119,6 +119,22 @@ func SmithingDisplayOfName(name string) *SmithingDisplay {
 	return nil
 }
 
+// LearnableRecipes returns the non-special recipes in names, or false if any name is unregistered.
+func LearnableRecipes(names []string) ([]string, bool) {
+	set := recipes()
+	var learnable []string
+	for _, name := range names {
+		canLearn, ok := set.learnable[name]
+		if !ok {
+			return nil, false
+		}
+		if canLearn {
+			learnable = append(learnable, name)
+		}
+	}
+	return learnable, true
+}
+
 // RecipeDisplayIDOfName returns the display ID of a recipe by name, false for a name no display carries.
 func RecipeDisplayIDOfName(name string) (int32, bool) {
 	if d := CraftingDisplayOfName(name); d != nil {
