@@ -83,7 +83,7 @@ func (m *Mob) effectsStep(events []MobEvent) []MobEvent {
 }
 
 func (m *Mob) applyEffectTick(in *effect.Instance, events *[]MobEvent) bool {
-	return applyLivingEffect(in, m.TypeID(), m.Health, m.healthCap(), m.Absorption, m.heal, func(amount float64, typ registry.DamageType) { m.effectBite(events, typ, amount) })
+	return applyLivingEffect(in, m.TypeID(), m.Health, m.HealthCap(), m.Absorption, m.heal, func(amount float64, typ registry.DamageType) { m.effectBite(events, typ, amount) })
 }
 
 func applyLivingEffect(in *effect.Instance, typ int32, health, cap, absorption float64, heal func(float64), hurt func(float64, registry.DamageType)) bool {
@@ -126,7 +126,7 @@ func (m *Mob) Heal(amount float64) { m.heal(amount) }
 
 func (m *Mob) heal(amount float64) {
 	if m.Health > 0 {
-		m.SetMetadataHealth(math.Min(m.healthCap(), m.Health+amount))
+		m.SetMetadataHealth(math.Min(m.HealthCap(), m.Health+amount))
 	}
 }
 
@@ -171,7 +171,7 @@ func (m *Mob) effectChanged(ch effect.Change, mayBuild bool) {
 		m.SetAttributes(m.BuildAttributes(nbt.List{}))
 	}
 	rules.ApplyEffectChange(m.attrs, ch)
-	if cap := m.healthCap(); m.Health > cap {
+	if cap := m.HealthCap(); m.Health > cap {
 		m.SetMetadataHealth(cap)
 	}
 }

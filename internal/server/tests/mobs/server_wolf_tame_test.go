@@ -365,3 +365,29 @@ func TestATamedWolfFallingFromARemovedLadderDiesFromAnOtherClimbable(t *testing.
 		t.Errorf("pet death message = %q, want %q", got, want.Bytes())
 	}
 }
+
+func TestAWolfLoadsItsMaxHealthFromItsTameState(t *testing.T) {
+	t.Parallel()
+	owner := nbt.IntArray{1, 2, 3, 4}
+	attrs := func(base float64) nbt.List {
+		return nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{nbt.Compound{"id": nbt.String("minecraft:max_health"), "base": nbt.Double(base)}}}
+	}
+	for _, tc := range []struct {
+		name string
+		tag  nbt.Compound
+		want float64
+	}{
+		{"owned without attributes", nbt.Compound{"Owner": owner}, 8},
+		{"owned with a saved base", nbt.Compound{"Owner": owner, "attributes": attrs(40)}, 40},
+		{"untamed with an edited base", nbt.Compound{"attributes": attrs(30)}, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, _ := wolfScene(t, "Loader")
+			tc.tag["id"] = nbt.String(wolfType)
+			id := srv.SpawnMobFromTag(tc.tag, 3.5, 64, 3.5)
+			if st := tamable(t, srv, id); st.MaxHealth != tc.want {
+				t.Errorf("max health %v, want %v", st.MaxHealth, tc.want)
+			}
+		})
+	}
+}

@@ -41,7 +41,24 @@ func wolfTamingBase(m *Mob, c nbt.Compound) bool {
 	if mods, ok := nbt.Get[nbt.List](c, "modifiers"); ok && len(mods.Items) > 0 {
 		return false
 	}
-	return !m.Tamable.Tame || nbt.DoubleFieldOr(c, "base", -1) == m.MaxHealth
+	return !m.Tamable.Tame || nbt.DoubleFieldOr(c, "base", -1) == 40
+}
+
+func (m *Mob) loadWolfMaxHealth(compound nbt.Compound) {
+	if m.Type != TypeWolf {
+		return
+	}
+	m.MaxHealth = m.defaultAttribute(registry.AttributeMaxHealth)
+	if !m.Tamable.Tame {
+		return
+	}
+	list, _ := nbt.Get[nbt.List](compound, "attributes")
+	for _, item := range list.Items {
+		c, ok := nbt.CompoundView(item)
+		if id, _ := nbt.Get[nbt.String](c, "id"); ok && registry.Qualify(string(id)) == attrMaxHealth {
+			m.MaxHealth = nbt.DoubleFieldOr(c, "base", m.MaxHealth)
+		}
+	}
 }
 
 func wolfAttributesTag(m *Mob, kept nbt.Tag) nbt.List {

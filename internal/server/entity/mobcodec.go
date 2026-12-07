@@ -68,7 +68,7 @@ func (m *Mob) entityFields(c mobCodec) {
 }
 
 func (m *Mob) healthField(c mobCodec) {
-	mobNumber(&c, "Health", c.built(func() nbt.Tag { return nbt.Float(m.Health) }), nbt.FloatValue, func(v float32) { m.Health = min(max(float64(v), 0), m.healthCap()) })
+	mobNumber(&c, "Health", c.built(func() nbt.Tag { return nbt.Float(m.Health) }), nbt.FloatValue, func(v float32) { m.Health = min(max(float64(v), 0), m.HealthCap()) })
 }
 
 func (m *Mob) absorptionField(c mobCodec) {
@@ -140,10 +140,6 @@ func (m *Mob) ownerField(c mobCodec) {
 			*owner = id
 		case ok:
 			m.Tamable.Tame, *owner = true, id
-			if m.Type == TypeWolf {
-				m.MaxHealth = 40
-				m.syncMaxHealth()
-			}
 		}
 	})
 }

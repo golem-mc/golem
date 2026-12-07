@@ -358,7 +358,7 @@ func (m *Mob) SyncSpeedModifiers(a *player.Attributes) {
 	}
 }
 
-func (m *Mob) healthCap() float64 {
+func (m *Mob) HealthCap() float64 {
 	if m.attrs != nil {
 		return m.attrs.Value(registry.AttributeMaxHealth)
 	}
@@ -399,7 +399,7 @@ func (m *Mob) EditAttributes(w World, edit func(*player.Attributes)) bool {
 	oldScale := m.attrScale()
 	oldWidth, oldHeight := m.BbWidth(), m.BbHeight()
 	edit(m.attrs)
-	if cap := m.healthCap(); m.Health > cap {
+	if cap := m.HealthCap(); m.Health > cap {
 		m.SetMetadataHealth(cap)
 	}
 	if m.attrScale() == oldScale {

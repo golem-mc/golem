@@ -122,7 +122,7 @@ func (m *Mob) playerAboveGhast(players []Player) bool {
 }
 
 func (m *Mob) happyGhastHealStep(w World) {
-	if m.Age%20 != 0 || !m.Alive() || m.Health >= m.healthCap() {
+	if m.Age%20 != 0 || !m.Alive() || m.Health >= m.HealthCap() {
 		return
 	}
 	c := m.cell()

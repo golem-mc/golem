@@ -1320,7 +1320,7 @@ func (m *Mob) maxFallDistance(w World) int32 {
 	if m.Type == TypeCreeper {
 		return int32(math.Floor(m.Health - 1 + 3))
 	}
-	sacrifice := int32(float32(m.Health) - float32(m.healthCap())*0.33)
+	sacrifice := int32(float32(m.Health) - float32(m.HealthCap())*0.33)
 	sacrifice -= (3 - int32(w.Difficulty())) * 4
 	return defaultMaxFall + max(sacrifice, 0)
 }

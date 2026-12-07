@@ -85,7 +85,11 @@ func (m *Mob) LoadFrom(compound nbt.Compound, w World, gameTime func() int64) {
 	m.readRolledAttributes(compound)
 	m.pandaGenes(c)
 	m.restoreFirst(c)
+	m.loadWolfMaxHealth(compound)
 	m.loadAttributes(compound)
+	if m.Type == TypeWolf && !m.Tamable.Tame {
+		m.syncMaxHealth()
+	}
 	m.healthField(c)
 	m.entityFields(c)
 	m.fields(c, gameTime)
