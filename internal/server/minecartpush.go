@@ -138,7 +138,7 @@ func (s *Server) minecartPushInputs(clients []*client, gate entityGate) *cartPus
 	s.lockTick(&s.minecartsMu)
 	for _, it := range s.minecarts {
 		m := it.cart
-		if m.Dead {
+		if m.Dead || !gate.ticksNear(it.w, m.X, m.Z) {
 			continue
 		}
 		wp := p.worlds[it.w]
