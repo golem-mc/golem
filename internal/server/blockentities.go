@@ -804,11 +804,15 @@ func (s *Server) tickBlockEntities() {
 	for _, dim := range s.allDims() {
 		dim.w.ResolvePendingLecternBooks()
 		ticks := gate.blockFilter(dim)
+		dim.carriedChunkBuf = dim.w.AppendTickingChunks(dim.carriedChunkBuf[:0])
+		if ticks != nil {
+			dim.carriedChunkBuf = slices.DeleteFunc(dim.carriedChunkBuf, func(pos world.ChunkPos) bool { return !ticks(pos) })
+		}
 		host := &spawnerHost{s: s, dim: dim}
-		s.tickTrialSpawners(dim, host, age, ticks)
-		s.tickHives(dim.w, ticks)
-		s.tickEndGateways(dim.w, ticks)
-		s.tickVaults(dim, &trialHost{s: s, dim: dim, spawn: host, now: age}, age, ticks)
+		s.tickTrialSpawners(dim, host, age)
+		s.tickHives(dim)
+		s.tickEndGateways(dim)
+		s.tickVaults(dim, &trialHost{s: s, dim: dim, spawn: host, now: age}, age)
 		old := len(dim.tickingBuf)
 		dim.tickingBuf = dim.w.AppendTickingBlockEntities(dim.tickingBuf[:0])
 		if n := len(dim.tickingBuf); n < old {

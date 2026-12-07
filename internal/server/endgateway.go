@@ -294,9 +294,9 @@ func (s *Server) gatewayMoveMinecart(it *minecartEntity, to player.Position) {
 	g.apply(s)
 }
 
-func (s *Server) tickEndGateways(w *world.World, ticks func(world.ChunkPos) bool) {
-	for _, pos := range w.TickEndGatewaysIn(rules.EndGatewayBeamInterval, ticks) {
-		s.triggerEndGateway(w, pos[0], pos[1], pos[2])
+func (s *Server) tickEndGateways(dim *dimension) {
+	for _, pos := range dim.w.TickEndGatewaysIn(rules.EndGatewayBeamInterval, dim.carriedChunkBuf) {
+		s.triggerEndGateway(dim.w, pos[0], pos[1], pos[2])
 	}
 }
 

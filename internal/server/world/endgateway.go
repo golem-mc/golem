@@ -2,36 +2,26 @@ package world
 
 import (
 	"maps"
-	"slices"
 
 	"github.com/golem-mc/golem/nbt"
 )
 
 func (w *World) TickEndGateways(beamInterval int64) [][3]int32 {
-	return w.TickEndGatewaysIn(beamInterval, nil)
+	return w.TickEndGatewaysIn(beamInterval, w.AppendTickingChunks(nil))
 }
 
-func (w *World) TickEndGatewaysIn(beamInterval int64, ticks func(ChunkPos) bool) [][3]int32 {
-	// ticks takes w.mu itself, so it runs before the write lock: a nested RLock deadlocks behind a queued writer.
-	var skipped []ChunkPos
-	if ticks != nil {
-		w.mu.RLock()
-		for pos := range w.tickingChunks {
-			if slices.ContainsFunc(w.chunks[pos].chunk.ticking, func(e tickingEntry) bool { return e.kind == tickingEndGateway }) {
-				skipped = append(skipped, pos)
-			}
-		}
-		w.mu.RUnlock()
-		skipped = slices.DeleteFunc(skipped, ticks)
+func (w *World) TickEndGatewaysIn(beamInterval int64, chunks []ChunkPos) [][3]int32 {
+	if len(chunks) == 0 {
+		return nil
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var beams [][3]int32
-	for pos := range w.tickingChunks {
-		if slices.Contains(skipped, pos) {
+	for _, pos := range chunks {
+		loaded, ok := w.chunks[pos]
+		if !ok {
 			continue
 		}
-		loaded := w.chunks[pos]
 		for _, e := range loaded.chunk.ticking {
 			if e.kind != tickingEndGateway {
 				continue

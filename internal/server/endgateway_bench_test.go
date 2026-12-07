@@ -22,6 +22,7 @@ func BenchmarkTickEndGatewaysPopulated(b *testing.B) {
 
 func benchmarkTickEndGateways(b *testing.B, gateways, others int) {
 	s, w := newTrackerBenchServer(b)
+	dim := s.allDims()[0]
 	y := int32(world.GroundLevel) + 5
 	n := 0
 	for cx := int32(-3); cx < 3; cx++ {
@@ -42,12 +43,13 @@ func benchmarkTickEndGateways(b *testing.B, gateways, others int) {
 	if got := len(w.TickingCarriedOfKind("minecraft:end_gateway")); got != n {
 		b.Fatalf("%d ticking gateways, want %d", got, n)
 	}
-	s.tickEndGateways(w, nil)
+	dim.carriedChunkBuf = w.AppendTickingChunks(nil)
+	s.tickEndGateways(dim)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
 		s.ticksRun.Add(1)
-		s.tickEndGateways(w, nil)
+		s.tickEndGateways(dim)
 	}
 }
 

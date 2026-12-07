@@ -23,11 +23,11 @@ func BenchmarkVaults128(b *testing.B) {
 			w.SetBlockEntityTag(x, GroundLevel, z, "minecraft:vault", nbt.Compound{})
 		}
 	}
-	if got := len(w.AppendVaults(nil)); got != 128 {
+	if got := len(w.AppendVaults(nil, w.AppendTickingChunks(nil))); got != 128 {
 		b.Fatalf("%d vaults, want 128", got)
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		vaultsBenchLen = len(w.AppendVaults(nil))
+		vaultsBenchLen = len(w.AppendVaults(nil, w.AppendTickingChunks(nil)))
 	}
 }

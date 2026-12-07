@@ -73,9 +73,11 @@ type dimension struct {
 
 	sulfur sulfurBodies
 
-	tickingBuf []*world.BlockEntity
-	spawnerBuf []world.TrialSpawnerAt
-	vaultBuf   []world.VaultAt
+	tickingBuf      []*world.BlockEntity
+	spawnerBuf      []world.TrialSpawnerAt
+	vaultBuf        []world.VaultAt
+	hiveBuf         []world.BeehiveAt
+	carriedChunkBuf []world.ChunkPos
 	// Chunk positions are owned by their respective passes on the tick goroutine.
 	randomTickPositions []world.ChunkPos
 

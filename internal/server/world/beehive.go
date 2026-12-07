@@ -78,13 +78,15 @@ func (w *World) AdvanceHiveClocks(hives []BeehiveAt) {
 	}
 }
 
-// AppendBeehives appends the loaded hives that store a bee to dst. It walks only the
-// chunks that carry a ticking block entity.
-func (w *World) AppendBeehives(dst []BeehiveAt) []BeehiveAt {
+func (w *World) AppendBeehives(dst []BeehiveAt, chunks []ChunkPos) []BeehiveAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	for pos := range w.tickingChunks {
-		c := w.chunks[pos].chunk
+	for _, pos := range chunks {
+		loaded, ok := w.chunks[pos]
+		if !ok {
+			continue
+		}
+		c := loaded.chunk
 		for _, e := range c.ticking {
 			if e.kind != tickingBeehive {
 				continue
