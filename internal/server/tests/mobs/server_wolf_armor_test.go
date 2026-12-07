@@ -1,6 +1,7 @@
 package mobs
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -232,6 +233,42 @@ func TestAnAngryWolfTargetsThePlayerItIsAngryAt(t *testing.T) {
 			}
 			if targeted != universal {
 				t.Errorf("universal_anger %v: targeted = %v", universal, targeted)
+			}
+		})
+	}
+}
+
+func TestWolfArmorWearsByAQuarterWhenOnlyArmorPointsApply(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		tamed  bool
+		damage string
+		lost   float64
+		worn   int32
+	}{
+		{"wild thorns", false, "minecraft:thorns", 4.9, 1},
+		{"tamed thorns", true, "minecraft:thorns", 4.9, 1},
+		{"tamed dry out", true, "minecraft:dry_out", 4.9, 1},
+		{"tamed magic", true, "minecraft:magic", 7, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := wolfScene(t, "Owner")
+			id := srv.SpawnMob(wolfType, 1.5, 64, 0.5)
+			srv.SetMobNoAI(id)
+			if tc.tamed {
+				srv.TameMobFor(id, "Owner")
+			}
+			srv.SetWolfArmor(id, "minecraft:wolf_armor", 0)
+			srv.SetMobHealth(id, 10)
+			srv.HurtMobByWorld(id, 7, tc.damage)
+			hp, _ := srv.MobHealth(id)
+			if lost := 10 - hp; math.Abs(lost-tc.lost) > 0.01 {
+				t.Errorf("health lost = %v, want %v", lost, tc.lost)
+			}
+			if _, damage := srv.WolfArmor(id); damage != tc.worn {
+				t.Errorf("armor damage = %d, want %d", damage, tc.worn)
 			}
 		})
 	}

@@ -2876,8 +2876,7 @@ func (m *Mob) armouredBy(amount, effectiveness float64) float64 {
 	for i, slot := range ArmorSlotNames {
 		piece(m.Worn[i], slot)
 	}
-	// Wolf armour soaks a blow whole before armour, in wolfArmorTakes.
-	if IsEquine(m.Type) || IsNautilus(m.Type) {
+	if IsEquine(m.Type) || IsNautilus(m.Type) || m.Type == TypeWolf {
 		piece(m.Body, "body")
 	}
 	if points <= 0 {
@@ -3435,13 +3434,12 @@ func (m *Mob) plainHurtBy(amount float64, damageType registry.DamageType, cause 
 	if mayLand == 0 {
 		return HurtResult{}
 	}
-	if !rules.ArmourBypassed(damageType) {
-		mayLand = m.armoured(mayLand)
-	}
-	mayLand = m.afterResistance(mayLand, damageType)
 	crack := m.golemCrackLevel()
 	if !m.wolfArmorTakes(mayLand, damageType) {
-		m.loseHealth(m.absorb(mayLand))
+		if !rules.ArmourBypassed(damageType) {
+			mayLand = m.armoured(mayLand)
+		}
+		m.loseHealth(m.absorb(m.afterResistance(mayLand, damageType)))
 	}
 	m.golemCracked = m.golemCracked || m.golemCrackLevel() != crack
 	m.HurtByPlayer = false
