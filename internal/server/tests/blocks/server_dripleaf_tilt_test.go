@@ -106,7 +106,7 @@ func TestAFallingBlockTiltsTheBigDripleafOnTheTickItLands(t *testing.T) {
 	}
 	c.Settle()
 	srv.RunRconLine("summon falling_block 8.5 69 0.5 {BlockState:{Name:\"minecraft:sand\"}}")
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		servertest.RunTicks(t, srv, 1)
 		falling := len(srv.RunRconLine("execute if entity @e[type=falling_block]")[0].Extra) == 0
 		tilted := dripleafTilt(t, srv.BlockAt(8, 65, 0)) == "unstable"
