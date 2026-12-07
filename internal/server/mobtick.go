@@ -733,12 +733,12 @@ func (t *mobDimTick) markDormant(in *mobTickInputs) {
 			centres = append(centres, playerChunk(c.player.Position()))
 		}
 	}
-	markDormant(t.w, t.h.herd, centres, t.s.simulationDistance.Load())
+	markDormant(t.dim.gateWorld(centres), t.h.herd, t.s.simulationDistance.Load())
 }
 
-func markDormant(w *world.World, herd entity.Mobs, centres []world.ChunkPos, reach int32) {
+func markDormant(gw gateWorld, herd entity.Mobs, reach int32) {
 	for _, m := range herd {
-		m.Dormant = !entityTicksIn(w, centres, reach, herdChunk(m))
+		m.Dormant = !gw.ticks(reach, herdChunk(m))
 	}
 }
 

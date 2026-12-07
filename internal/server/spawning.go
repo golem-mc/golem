@@ -52,9 +52,9 @@ func (s *Server) tickNaturalSpawning() {
 			g := s.newEntityGateOf(clients)
 			gate = &g
 		}
-		centres, reach := gate.centres[w], gate.reach
+		gw, reach := gate.worlds[w], gate.reach
 		ticking := func(pos entity.ChunkPos) bool {
-			return entityTicksIn(w, centres, reach, world.ChunkPos(pos))
+			return gw.ticks(reach, world.ChunkPos(pos))
 		}
 		chunks := dim.spawnablePositions[:0]
 		for _, pos := range spawning {

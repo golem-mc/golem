@@ -377,7 +377,7 @@ type blockTickAreaKey struct {
 
 func (s *Server) blockTickAreaChanged(dim *dimension, gate entityGate) bool {
 	k := &dim.blockTickKey
-	scratch := append(k.scratch[:0], gate.centres[dim.w]...)
+	scratch := append(k.scratch[:0], gate.worlds[dim.w].centres...)
 	world.SortChunkPositions(scratch)
 	scratch = slices.Compact(scratch)
 	k.scratch = scratch
@@ -843,7 +843,7 @@ func (s *Server) tickRedstoneTouch() {
 	s.beginTouchWindows()
 	defer s.endTouchWindows()
 	defer s.clearImpacts()
-	gate := s.newEntityGate()
+	var gate *entityGate
 	for _, dim := range s.allDims() {
 		p := dim.physics
 		if p.ToucherMissing() {
@@ -860,6 +860,10 @@ func (s *Server) tickRedstoneTouch() {
 		}
 		if dim.w.LoadedTouchBlocks() == 0 {
 			continue
+		}
+		if gate == nil {
+			g := s.newEntityGate()
+			gate = &g
 		}
 		var changes []world.BlockChange
 		var effects []world.Effect
