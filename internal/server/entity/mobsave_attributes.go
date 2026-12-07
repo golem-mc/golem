@@ -1,6 +1,8 @@
 package entity
 
 import (
+	"slices"
+
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -23,17 +25,16 @@ const (
 	opAddMultiplyBase = "add_multiplied_base"
 )
 
-var zombieModelledAttributes = map[string]bool{
-	attrReinforcements: true, attrKnockbackResist: true, attrFollowRange: true, attrMaxHealth: true,
-}
-
-// Leave the returned shared map unchanged.
-func traitAttributes(t MobType) map[string]bool {
-	switch {
-	case Family(t) == TypeZombie:
-		return zombieModelledAttributes
+func zombieModelled(name string, c nbt.Compound, m *Mob) bool {
+	switch name {
+	case attrReinforcements:
+		return true
+	case attrKnockbackResist:
+		return onlyOwnedMods(c, 0, modRandomSpawn)
+	case attrFollowRange:
+		return onlyOwnedMods(c, m.BaseFollowRange(), modRandomSpawn, modZombieSpawn)
 	}
-	return nil
+	return false
 }
 
 func wolfTamingBase(m *Mob, c nbt.Compound) bool {
@@ -235,14 +236,14 @@ func (m *Mob) readRolledAttributes(compound nbt.Compound) {
 	}
 }
 
-func onlySpawnBonus(entry nbt.Compound, base float64) bool {
+func onlyOwnedMods(entry nbt.Compound, base float64, owned ...string) bool {
 	if nbt.DoubleFieldOr(entry, "base", base) != base {
 		return false
 	}
 	mods, _ := nbt.Get[nbt.List](entry, "modifiers")
 	for _, mi := range mods.Items {
 		mc, _ := nbt.CompoundView(mi)
-		if id, _ := nbt.Get[nbt.String](mc, "id"); registry.Qualify(string(id)) != modRandomSpawn {
+		if id, _ := nbt.Get[nbt.String](mc, "id"); !slices.Contains(owned, registry.Qualify(string(id))) {
 			return false
 		}
 	}
