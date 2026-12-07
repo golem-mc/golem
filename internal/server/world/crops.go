@@ -693,6 +693,8 @@ func placementSurvives(w BlockReader, state uint16, x, y, z int32) bool {
 		return cactusCanSurvive(w, x, y, z)
 	case registry.BlockSoulFire:
 		return blocklogic.SoulFireBase(w.BlockAt(x, y-1, z))
+	case registry.BlockScaffolding:
+		return scaffoldingDistance(w, x, y, z) < scaffoldingStabilityMax
 	}
 	return canSurvive(w, x, y, z, state)
 }
