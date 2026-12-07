@@ -137,3 +137,32 @@ func BenchmarkTickThrownBesideStands(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkTickThrownDormant(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	addBlockBenchPlayers(b, s, w, 1, -3, 3)
+	far := func(i int) (float64, float64) {
+		return float64(320 + (i*37)%320), float64(320 + (i*91)%320)
+	}
+	item, _ := registry.ItemID("minecraft:snowball")
+	for i := range 600 {
+		x, z := far(i)
+		kind := entity.ThrownLargeFireball
+		if i%2 == 1 {
+			kind = entity.ThrownSnowball
+		}
+		s.standThrown(kind, w, x, world.GroundLevel+10, z, 0, 0, 0, 0, 0, 0, uuid.Nil,
+			int64(i+1), entity.NewRolls(1), protocol.ItemStack{ItemID: item, Count: 1})
+	}
+	for _, it := range s.thrown {
+		it.throwable.NoGravity = true
+	}
+	for range 5 {
+		s.tickThrowables()
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		s.tickThrowables()
+	}
+}
