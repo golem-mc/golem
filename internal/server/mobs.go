@@ -626,7 +626,7 @@ func (s *Server) tickMobTracking(watchers []trackingWatcher) {
 	var pufferTouches []pufferTouch
 	s.lockTick(&s.mobsMu)
 	for _, dim := range s.allDims() {
-		centres := gate.centres[dim.w]
+		gw := gate.worlds[dim.w]
 		for _, m := range dim.mobs.herd {
 			ent := dim.mobs.record(m)
 			if ent == nil {
@@ -638,7 +638,7 @@ func (s *Server) tickMobTracking(watchers []trackingWatcher) {
 			body := mobTracker.body(ent)
 			var motion mobMovement
 			var mt moveTick
-			if ent.teleported || m.Impulse || entityTicksIn(dim.w, centres, gate.reach, herdChunk(m)) {
+			if ent.teleported || m.Impulse || gw.ticks(gate.reach, herdChunk(m)) {
 				motion.seated = ent.seated()
 				mt = ent.movementTick(motion.seated)
 			}
