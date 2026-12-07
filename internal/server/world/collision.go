@@ -257,6 +257,7 @@ func (w *World) CollidesAnew(from, to [6]float64) bool {
 		for z := minCZ; z <= maxCZ; z++ {
 			for x := minCX; x <= maxCX; x++ {
 				state := cells[int(x-minCX)*ny*nz+int(y-minCY)*nz+int(z-minCZ)]
+				// Allow sneaking down through scaffolding and moves that rounded-up shapes would block.
 				if state == airState || collisionScaffolding[state] || collisionApprox[state] {
 					continue
 				}

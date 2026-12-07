@@ -235,6 +235,7 @@ func outlineBoxes(state uint16) []box {
 	return boxes
 }
 
+// Coarse outlines can accept extra ray hits where vanilla narrows a shape, as on pressed buttons.
 func outlineOf(state uint16, block registry.Block, props string) []box {
 	p := registry.ParseStateProps(props)
 	switch {

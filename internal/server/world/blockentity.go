@@ -123,6 +123,7 @@ type BlockEntity struct {
 	inventoryVersion atomic.Uint64
 	useGen           atomic.Uint64
 
+	// Use Put or PutKeepingCook when replacing a slot to keep the filled mask in sync.
 	Slots  []protocol.ItemStack
 	filled uint64
 	Stored map[int]nbt.Compound
@@ -325,6 +326,7 @@ func (t SignText) HasMessage() bool {
 
 type LootFill func(w *World, x, y, z int32, table string, seed int64, slots []protocol.ItemStack) bool
 
+// Set before sharing the world because readers take no lock.
 func (w *World) SetLootFill(fill LootFill) { w.lootFill = fill }
 
 // The caller holds b's lock.
@@ -348,6 +350,7 @@ type LootReads interface {
 	Storage(id string) nbt.Compound
 }
 
+// Set before sharing the world because readers take no lock.
 func (w *World) SetLootReads(r LootReads) { w.lootReads = r }
 
 func (w *World) LootReads() LootReads { return w.lootReads }
@@ -419,6 +422,7 @@ func (b *BlockEntity) UseLive(fn func(*BlockEntity)) {
 	})
 }
 
+// Callback writes must use helpers that wake the entity and invalidate its update tag.
 func (b *BlockEntity) UseLiveSlots(fn func(*BlockEntity)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -474,6 +478,7 @@ func (b *BlockEntity) PutKeepingCook(slot int, stack protocol.ItemStack) {
 	b.setFilled(slot, stack.Count > 0)
 }
 
+// The slot must stay occupied because AdjustCount leaves the filled mask untouched.
 func (b *BlockEntity) AdjustCount(slot int, delta int32) {
 	if slot < 0 || slot >= len(b.Slots) {
 		return

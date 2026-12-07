@@ -10,7 +10,7 @@ import (
 
 type BeehiveAt struct {
 	X, Y, Z int32
-	Tag     nbt.Compound
+	Tag     nbt.Compound // Read-only view of chunk storage. Write through ReplaceCarried or SetCarriedField.
 	Pending int32
 }
 

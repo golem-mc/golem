@@ -74,7 +74,6 @@ type Decay struct {
 	State   uint16
 }
 
-// Deliberately unlike vanilla, placed leaves are never waterlogged.
 func (w *World) LeafStateForPlacement(block registry.Block, x, y, z int32) uint16 {
 	state, ok := registry.WithBool(block.DefaultState(), registry.PropPersistent, true)
 	if !ok {

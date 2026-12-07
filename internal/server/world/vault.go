@@ -9,7 +9,7 @@ type VaultAt struct {
 	X, Y, Z int32
 	State   string
 	Ominous bool
-	Tag     nbt.Compound
+	Tag     nbt.Compound // Read-only view of chunk storage. Write through ReplaceCarried or SetCarriedField.
 }
 
 func (w *World) AppendVaults(dst []VaultAt, chunks []ChunkPos) []VaultAt {

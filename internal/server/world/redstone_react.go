@@ -39,7 +39,6 @@ func buildReactKinds() {
 	}
 }
 
-// Order matters: a block in two sets takes the first.
 func reactKindOfBlock(b registry.Block) reactKind {
 	switch {
 	case isWire[b]:

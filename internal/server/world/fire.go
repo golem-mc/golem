@@ -52,7 +52,6 @@ type TNTPrime struct {
 	Asked   bool
 }
 
-// Deliberately unlike vanilla, stops after removing an unsupportable fire instead of aging it first.
 func (p *Physics) fireTick(x, y, z int32, state uint16, changes *[]BlockChange, primes *[]TNTPrime) {
 	p.schedule(x, y, z, p.now+int64(fireDelayBase+p.rng.Intn(fireDelayDice)))
 
@@ -63,6 +62,7 @@ func (p *Physics) fireTick(x, y, z int32, state uint16, changes *[]BlockChange, 
 	age := fireAgeOf(state)
 	if !p.fireCanSurvive(x, y, z) {
 		p.setShaped(x, y, z, airState, changes)
+		// Vanilla checks for rain and may write a new age after removing unsupported fire.
 		return
 	}
 

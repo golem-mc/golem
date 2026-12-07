@@ -16,8 +16,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Deliberately unlike vanilla, falling fluid columns use level 8 alone.
-
 const (
 	waterTickDelay = 5
 	lavaTickDelay  = 30
@@ -802,6 +800,7 @@ func (p *Physics) RecycleTickResults(changes []BlockChange, effects []Effect) {
 	p.mu.Unlock()
 }
 
+// Pass changed=true when the filter can newly admit a chunk so its parked ticks resume.
 func (p *Physics) SetTickFilter(ticks func(ChunkPos) bool, changed bool) {
 	p.mu.Lock()
 	p.tickFilter = ticks
@@ -1006,6 +1005,7 @@ func (p *Physics) BlockTicksIn(loX, loY, loZ, hiX, hiY, hiZ int32) BlockTicks {
 	return out
 }
 
+// Clearing a test area also drops queued fluid ticks, which vanilla keeps.
 func (p *Physics) ClearTicksIn(loX, loY, loZ, hiX, hiY, hiZ int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -1206,6 +1206,7 @@ func (p *Physics) SetMaxChainedNeighborUpdates(n int) {
 	p.mu.Unlock()
 }
 
+// A multi-neighbour update counts once in vanilla and once per neighbour here.
 func (p *Physics) chainStart(x, y, z int32) bool {
 	if p.maxChain >= 0 && p.chainCount >= p.maxChain {
 		p.chainSkip(x, y, z)

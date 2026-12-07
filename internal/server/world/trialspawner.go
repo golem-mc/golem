@@ -10,7 +10,7 @@ type TrialSpawnerAt struct {
 	X, Y, Z int32
 	State   string
 	Ominous bool
-	Tag     nbt.Compound
+	Tag     nbt.Compound // Read-only view of chunk storage. Write through ReplaceCarried or SetCarriedField.
 }
 
 // The caller holds the write lock.

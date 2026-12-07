@@ -88,6 +88,7 @@ type SittingCats interface {
 	SittingCatIn(box Box) bool
 }
 
+// Set before sharing the world because readers take no lock.
 func (w *World) SetSittingCats(c SittingCats) { w.sittingCats = c }
 
 func (w *World) ChestBlockedAt(x, y, z int32) bool {

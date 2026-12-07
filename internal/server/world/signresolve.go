@@ -11,6 +11,7 @@ type SignResolver interface {
 	ResolveSignLine(x, y, z int32, line nbt.Tag) nbt.Tag
 }
 
+// Set before sharing the world because readers take no lock.
 func (w *World) SetSignResolver(resolver SignResolver) { w.signResolver = resolver }
 
 // No world or entity lock may be held.
@@ -41,6 +42,7 @@ type BookResolver interface {
 	ResolveLecternBook(x, y, z int32, book protocol.ItemStack) protocol.ItemStack
 }
 
+// Set before sharing the world because readers take no lock.
 func (w *World) SetBookResolver(resolver BookResolver) { w.bookResolver = resolver }
 
 // No world or entity lock may be held.
