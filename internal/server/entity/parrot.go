@@ -117,23 +117,39 @@ func (m *Mob) parrotStep(t *tickView) {
 	if rng.Intn(400) != 0 || !m.Alive() || m.Silent || rng.Intn(2) != 0 {
 		return
 	}
-	var near []*Mob
-	for _, o := range t.others {
-		if _, ok := parrotImitation(o.Type); ok && o != m && boxesWithin(m, o, parrotImitateRange) {
-			near = append(near, o)
+	o := m.parrotImitationTarget(t)
+	if o == nil || o.Silent {
+		return
+	}
+	t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: parrotImitations[o.Type],
+		Volume: parrotImitateVol, Pitch: (rng.Float32()-rng.Float32())*0.2 + 1})
+}
+
+func (m *Mob) parrotImitationTarget(t *tickView) *Mob {
+	near := m.herdNear(t, parrotImitateRange)
+	eligible := func(o *Mob) bool {
+		_, ok := parrotImitation(o.Type)
+		return ok && boxesWithin(m, o, parrotImitateRange)
+	}
+	count := 0
+	for _, o := range near {
+		if eligible(o) {
+			count++
 		}
 	}
-	if len(near) == 0 {
-		return
+	if count == 0 {
+		return nil
 	}
-	o := near[rng.Intn(len(near))]
-	if o.Silent {
-		return
+	pick := m.Parrot.rng.Intn(count)
+	for _, o := range near {
+		if eligible(o) {
+			if pick == 0 {
+				return o
+			}
+			pick--
+		}
 	}
-	if sound := parrotImitations[o.Type]; sound != registry.SoundNone {
-		t.events = append(t.events, MobEvent{Mob: m, Kind: MobSounded, SoundID: sound,
-			Volume: parrotImitateVol, Pitch: (rng.Float32()-rng.Float32())*0.2 + 1})
-	}
+	return nil
 }
 
 func boxesWithin(a, b *Mob, r float64) bool {
