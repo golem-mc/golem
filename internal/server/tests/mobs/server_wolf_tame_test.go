@@ -3,6 +3,7 @@ package mobs
 import (
 	"bytes"
 	"math"
+	"strconv"
 	"testing"
 	"time"
 
@@ -363,5 +364,35 @@ func TestATamedWolfFallingFromARemovedLadderDiesFromAnOtherClimbable(t *testing.
 	})
 	if !bytes.Equal(got, want.Bytes()) {
 		t.Errorf("pet death message = %q, want %q", got, want.Bytes())
+	}
+}
+
+func TestAWolfLoadsItsMaxHealthFromItsTameState(t *testing.T) {
+	t.Parallel()
+	owner := nbt.IntArray{1, 2, 3, 4}
+	attrs := func(base float64) nbt.List {
+		return nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{nbt.Compound{"id": nbt.String("minecraft:max_health"), "base": nbt.Double(base)}}}
+	}
+	for _, tc := range []struct {
+		name string
+		tag  nbt.Compound
+		want float64
+	}{
+		{"owned without attributes", nbt.Compound{"Owner": owner}, 8},
+		{"owned with a saved base", nbt.Compound{"Owner": owner, "attributes": attrs(40)}, 40},
+		{"untamed with an edited base", nbt.Compound{"attributes": attrs(30)}, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, _ := wolfScene(t, "Loader")
+			tc.tag["id"] = nbt.String(wolfType)
+			tc.tag["Tags"] = nbt.List{Elem: nbt.TypeString, Items: []nbt.Tag{nbt.String("loaded")}}
+			srv.SpawnMobFromTag(tc.tag, 3.5, 64, 3.5)
+			for _, line := range []string{"get", "base get"} {
+				got := srv.RunLine("attribute @e[tag=loaded,limit=1] minecraft:max_health " + line)
+				if len(got) != 1 || got[0].With[len(got[0].With)-1].Plain() != strconv.FormatFloat(tc.want, 'f', 1, 64) {
+					t.Errorf("attribute max_health %s = %+v, want %v", line, got, tc.want)
+				}
+			}
+		})
 	}
 }

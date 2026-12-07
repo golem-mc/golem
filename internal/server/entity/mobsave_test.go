@@ -76,7 +76,7 @@ func TestASavedMobKeepsItsKindsFields(t *testing.T) {
 
 	wolf := NewMob(TypeWolf, 1, 0.5, 64, 0.5, 1)
 	wolf.Tamable.Tame, wolf.Tamable.Owner, wolf.Tamable.OrderedToSit = true, owner, true
-	wolf.Collar = "blue"
+	wolf.Collar, wolf.MaxHealth = "blue", 40
 	tag := nbt.Compound{}
 	wolf.SaveTo(tag, now)
 	back := NewMob(TypeWolf, 2, 0.5, 64, 0.5, 2)
