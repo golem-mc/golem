@@ -877,15 +877,7 @@ func componentTests(predicates obj) []registry.LootComponentTest {
 		case "minecraft:villager/variant":
 			out = append(out, registry.LootComponentTest{VillagerTypes: holderSet(v, "villager type", func(string) ([]string, bool) { return nil, false })})
 		case "minecraft:custom_data":
-			text, isStr := v.(string)
-			if !isStr {
-				fail("custom_data predicate is not a string")
-			}
-			compound, err := nbt.ParseOrderedSNBT(text)
-			if err != nil {
-				fail("Failed to parse custom_data predicate: %v", err)
-			}
-			out = append(out, registry.LootComponentTest{CustomData: compound})
+			out = append(out, registry.LootComponentTest{CustomData: nbtPredicate(v, "custom_data")})
 		case "minecraft:potion_contents":
 			potion := object(v, "potion_contents predicate")
 			if _, has := potion["effects"]; has {
@@ -1128,15 +1120,7 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 		out.Effects = lootEffects(v)
 	}
 	if v, ok := p["minecraft:nbt"]; ok {
-		text, isStr := v.(string)
-		if !isStr {
-			fail("nbt predicate is not a string")
-		}
-		compound, err := nbt.ParseOrderedSNBT(text)
-		if err != nil {
-			fail("Failed to parse nbt predicate: %v", err)
-		}
-		out.NBT = compound
+		out.NBT = nbtPredicate(v, "nbt")
 	}
 	if v, ok := p["minecraft:team"]; ok {
 		out.Team, out.HasTeam = str(v, "team"), true
@@ -1167,6 +1151,13 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 		out.Components = map[string]string{}
 		for name, value := range components {
 			if _, held := registry.LootEntityTagComponents[name]; held {
+				if typed, isTyped := typedNBT(value); isTyped {
+					if out.ExactTagComponents == nil {
+						out.ExactTagComponents = map[string]nbt.Tag{}
+					}
+					out.ExactTagComponents[name] = typed
+					continue
+				}
 				tag, err := protocol.JSONValueTag(value)
 				if err != nil {
 					fail("entity component %s: %v", name, err)
@@ -1181,7 +1172,7 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 				fail("entity component %s is not modelled", name)
 			}
 			out.Components[name] = str(value, name)
-			if strings.Contains(name, "variant") && !strings.HasPrefix(name, "minecraft:mooshroom") {
+			if _, isEnum := registry.EnumComponentName(name, 0); !isEnum && strings.Contains(name, "variant") {
 				out.Components[name] = registry.Qualify(out.Components[name])
 			}
 		}
@@ -1780,9 +1771,62 @@ func bonusFormula(f obj) registry.LootBonusFormula {
 	return nil
 }
 
+// must never collide with a real key
+const typedNBTKey = "\x00snbt"
+
+func MarkTypedNBT(tag nbt.Tag) {
+	switch v := tag.(type) {
+	case nbt.Compound:
+		for key, child := range v {
+			if _, isCompound := child.(nbt.Compound); isCompound && slices.Contains([]string{"custom_data", "nbt"}, strings.TrimPrefix(key, "minecraft:")) {
+				v[key] = nbt.Compound{typedNBTKey: nbt.String(nbt.Stringify(child))}
+				continue
+			}
+			MarkTypedNBT(child)
+		}
+	case nbt.List:
+		for _, item := range v.Items {
+			MarkTypedNBT(item)
+		}
+	}
+}
+
+func typedNBT(v any) (nbt.Tag, bool) {
+	o, isObj := v.(obj)
+	text, isMarked := o[typedNBTKey].(string)
+	if !isObj || !isMarked {
+		return nil, false
+	}
+	tag, err := nbt.ParseOrderedSNBT(text)
+	if err != nil {
+		fail("Failed to parse %s: %v", text, err)
+	}
+	return tag, true
+}
+
+func nbtPredicate(v any, what string) nbt.CompoundTag {
+	text, isStr := v.(string)
+	if o, isObj := v.(obj); isObj {
+		if typed, isTyped := typedNBT(o); isTyped {
+			return typed.(nbt.CompoundTag)
+		}
+		text = snbt(map[string]any(o))
+	} else if !isStr {
+		fail("%s predicate is not a string or a compound", what)
+	}
+	compound, err := nbt.ParseOrderedSNBT(text)
+	if err != nil {
+		fail("Failed to parse %s predicate: %v", what, err)
+	}
+	return compound
+}
+
 func snbt(v any) string {
 	switch k := v.(type) {
 	case map[string]any:
+		if text, isMarked := k[typedNBTKey].(string); isMarked {
+			return text
+		}
 		parts := make([]string, 0, len(k))
 		for _, key := range sortedKeys(k) {
 			quoted := key
