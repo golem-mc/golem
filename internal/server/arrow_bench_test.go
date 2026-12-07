@@ -204,3 +204,23 @@ func benchTickArrows(b *testing.B, arrows, cows int, motion arrowsMotion, manneq
 		b.Fatalf("%d arrows after the run, want %d", n, arrows)
 	}
 }
+
+func BenchmarkTickArrowsDormant(b *testing.B) {
+	s, w := newTrackerBenchServer(b)
+	addBlockBenchPlayers(b, s, w, 1, -3, 3)
+	for i := range 600 {
+		x, z := float64(320+(i*37)%320), float64(320+(i*91)%320)
+		it := newArrowEntity(s, w, x, world.GroundLevel+10, z, 0, 0, 0, 0, 0,
+			false, entity.ArrowBaseDamage, entity.PickupDisallowed, 0, uuid.Nil,
+			protocol.ItemStack{}, 0)
+		it.arrow.NoGravity = true
+		it.arrow.VX, it.arrow.VZ = 2, 1.5
+		s.registerArrow(it)
+	}
+	s.tickArrows()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		s.tickArrows()
+	}
+}
