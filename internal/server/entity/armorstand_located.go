@@ -5,11 +5,27 @@ import (
 	"github.com/golem-mc/golem/internal/server/rules"
 )
 
-type standLocated struct {
+type locatedTrack struct {
 	cell   [3]int32
 	seen   bool
-	pieces [6]protocol.ItemStack
+	pieces [8]protocol.ItemStack
 	active rules.LocatedState
+}
+
+func (l *locatedTrack) step(pieces []rules.EnchPiece, x, y, z float64) int32 {
+	mask := LocatedTick
+	for i, p := range pieces {
+		if !p.Stack.Equal(l.pieces[i]) {
+			mask |= 1 << i
+		}
+		l.pieces[i] = p.Stack
+	}
+	cell := [3]int32{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
+	if !l.seen || l.cell != cell {
+		mask |= LocatedMoved
+	}
+	l.cell, l.seen = cell, true
+	return mask
 }
 
 func (s *ArmorStand) EnchEquipment() []rules.EnchPiece {
@@ -24,24 +40,11 @@ func (s *ArmorStand) locatedActive() bool {
 }
 
 func (s *ArmorStand) locatedStep() int32 {
-	l := &s.located
 	if !s.locatedActive() {
-		l.seen = false
+		s.located.seen = false
 		return 0
 	}
-	cur := [6]protocol.ItemStack{s.Worn[0], s.Worn[1], s.Worn[2], s.Worn[3], s.MainHand, s.OffHand}
-	mask := LocatedTick
-	for i := range cur {
-		if !cur[i].Equal(l.pieces[i]) {
-			mask |= 1 << i
-		}
-	}
-	cell := [3]int32{rules.BlockOf(s.X), rules.BlockOf(s.Y), rules.BlockOf(s.Z)}
-	if !l.seen || l.cell != cell {
-		mask |= LocatedMoved
-	}
-	l.cell, l.seen, l.pieces = cell, true, cur
-	return mask
+	return s.located.step(s.EnchEquipment(), s.X, s.Y, s.Z)
 }
 
 func wornEnchanted(worn *[4]protocol.ItemStack) bool {
@@ -51,4 +54,19 @@ func wornEnchanted(worn *[4]protocol.ItemStack) bool {
 		}
 	}
 	return false
+}
+
+func (m *Mannequin) Located() *rules.LocatedState { return &m.located.active }
+
+func (m *Mannequin) locatedActive() bool {
+	return !m.located.active.Empty() || rules.HasLocated(m.MainHand) || rules.HasLocated(m.OffHand) ||
+		rules.HasLocated(m.Body) || rules.HasLocated(m.Saddle) || wornEnchanted(&m.Worn)
+}
+
+func (m *Mannequin) locatedStep() int32 {
+	if !m.locatedActive() {
+		m.located.seen = false
+		return 0
+	}
+	return m.located.step(m.EnchEquipment(), m.X, m.Y, m.Z)
 }

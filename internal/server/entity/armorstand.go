@@ -53,7 +53,7 @@ type ArmorStand struct {
 	attrs    *player.Attributes
 	attrWorn [8]protocol.ItemStack
 	scale    float64
-	located  standLocated
+	located  locatedTrack
 	age      int32
 
 	Health      float64
