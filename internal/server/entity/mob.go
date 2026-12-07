@@ -3491,13 +3491,17 @@ func (m *Mob) HurtByMobWith(amount float64, damageType registry.DamageType, sour
 		m.hitKnockback(&from, fromX-m.X, fromZ-m.Z, amount)
 		return HurtResult{Accepted: true, Softened: true}
 	}
-	mayLand, soft := m.throughWindow(amount, damageType, false, true, false, hurtContext{causeID: source.ID, direct: direct})
+	var effectiveness float64
+	if damageType == rules.DamageTypeMobAttack || damageType == rules.DamageTypeMobAttackNoAggro {
+		effectiveness = rules.ArmourEffectiveness(source.MainHand, &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID(), Attacker: source.TypeID(), DirectAttacker: source.TypeID()})
+	}
+	mayLand, soft := m.throughWindow(amount, damageType, false, true, false, hurtContext{causeID: source.ID, direct: direct, effectiveness: effectiveness})
 	if mayLand == 0 {
 		return HurtResult{}
 	}
 	if !m.wolfArmorTakes(mayLand, damageType) {
 		if !rules.ArmourBypassed(damageType) {
-			mayLand = m.armoured(mayLand)
+			mayLand = m.armouredBy(mayLand, effectiveness)
 		}
 		m.loseHealth(m.absorb(m.afterResistance(mayLand, damageType)))
 	}
