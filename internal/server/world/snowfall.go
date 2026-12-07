@@ -6,28 +6,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The sky's work, from the random tick pass: one face in 48 of a ticking
-// chunk's dice hands its column to tickPrecipitation, which freezes water, lays
-// snow while it rains (up to max_snow_accumulation_height) and fills open
-// cauldrons.
-// vanilla: ServerLevel.tickPrecipitation
-
 const (
-	// precipitationDie is the dice faces the sky's work waits behind: one in 48
-	// of the random_tick_speed dice per chunk picks a column.
-	precipitationDie = 48
-	// cauldronRainChance and cauldronSnowChance are a cauldron's fill rolls:
-	// rain 1 in 20, snow 1 in 10.
-	// vanilla: CauldronBlock.shouldHandlePrecipitation
+	precipitationDie           = 48
 	cauldronRainChance float32 = 0.05
 	cauldronSnowChance float32 = 0.1
 )
 
-// cauldronFullLevel is LayeredCauldronBlock's ceiling.
 const cauldronFullLevel = 3
 
-// iceState, snowByLayers, snowLayerCounts and the cauldron tables are built
-// once so the pass parses no state properties.
 var (
 	iceState                      = registry.MustState("minecraft:ice", nil)
 	snowByLayers, snowLayerCounts = snowLayerStates()
@@ -35,7 +21,6 @@ var (
 	powderSnowCauldronByLevel     = cauldronLevels("minecraft:powder_snow_cauldron")
 )
 
-// snowLayerStates builds the snow-layer tables over the layers property.
 func snowLayerStates() ([9]uint16, map[uint16]int) {
 	var states [9]uint16
 	counts := make(map[uint16]int, 8)
@@ -50,7 +35,6 @@ func snowLayerStates() ([9]uint16, map[uint16]int) {
 	return states, counts
 }
 
-// cauldronLevels builds the levels of a filling cauldron, index zero unused.
 func cauldronLevels(name string) [4]uint16 {
 	var levels [4]uint16
 	for level := 1; level <= cauldronFullLevel; level++ {
@@ -63,20 +47,12 @@ func cauldronLevels(name string) [4]uint16 {
 	return levels
 }
 
-// tickPrecipitation: the MOTION_BLOCKING top block freezes (rain or not) where
-// the biome is too cold to rain and block light is under 10; while the rain
-// level is past the gameplay threshold, a cold sky lays one snow layer per
-// visit at the first free cell, up to maxHeight; and the block below the top
-// takes the precipitation (the cauldrons).
-// vanilla: ServerLevel.tickPrecipitation
 func (p *Physics) tickPrecipitation(x, z int32, maxHeight int32, changes *[]BlockChange) {
 	if !p.w.ChunkLoadedAt(x, z) {
 		return
 	}
 	top := p.w.motionBlockingHeight(x, z) + 1
 	below := top - 1
-	// Clear weather leaves only freezing, which needs a water source: skip
-	// the biome lookup for any other block.
 	if !p.w.IsRaining() && p.w.BlockAt(x, below, z) != waterByLevel[0] {
 		return
 	}
@@ -92,8 +68,6 @@ func (p *Physics) tickPrecipitation(x, z int32, maxHeight int32, changes *[]Bloc
 	if maxHeight > 0 && p.snowsAt(x, top, z, climate) {
 		state := p.w.BlockAt(x, top, z)
 		if layers := snowLayerCounts[state]; layers == 0 || int32(layers) < min(maxHeight, 8) {
-			// Air lays the first layer; a pile grows one toward the rule's
-			// height.
 			if next, ok := p.veto(HookForm, x, top, z, snowByLayers[layers+1], [3]int32{}); ok {
 				p.raiseSnow(x, top, z, state, next, changes)
 			}
@@ -104,10 +78,6 @@ func (p *Physics) tickPrecipitation(x, z int32, maxHeight int32, changes *[]Bloc
 	}
 }
 
-// freezesAt: too cold to rain, within the build height, block light under 10,
-// and a water source not surrounded by water on all four sides (the open side
-// lets the cold in).
-// vanilla: Biome.shouldFreeze
 func (p *Physics) freezesAt(x, y, z int32, climate registry.BiomeClimate) bool {
 	if p.w.warmEnoughToRain(x, y, z, climate) {
 		return false
@@ -126,9 +96,6 @@ func (p *Physics) freezesAt(x, y, z int32, climate registry.BiomeClimate) bool {
 	return false
 }
 
-// snowsAt: a snowing biome, within the build height, block light under 10, and
-// air or a snow layer that a layer survives on.
-// vanilla: Biome.shouldSnow
 func (p *Physics) snowsAt(x, y, z int32, climate registry.BiomeClimate) bool {
 	if p.w.precipitationFrom(climate, x, y, z) != precipSnow {
 		return false
@@ -142,9 +109,6 @@ func (p *Physics) snowsAt(x, y, z int32, climate registry.BiomeClimate) bool {
 	return p.w.Survives(x, y, z, snowByLayers[1])
 }
 
-// raiseSnow lays or grows the layer, carrying the collision rise for
-// Block.pushEntitiesUp.
-// vanilla: ServerLevel.tickPrecipitation
 func (p *Physics) raiseSnow(x, y, z int32, old, next uint16, changes *[]BlockChange) {
 	n := len(*changes)
 	p.setShaped(x, y, z, next, changes)
@@ -153,13 +117,6 @@ func (p *Physics) raiseSnow(x, y, z int32, old, next uint16, changes *[]BlockCha
 	}
 }
 
-// blockTakesPrecipitation is Block.handlePrecipitation for the block below the
-// top: an empty cauldron takes a level of water in rain or powder snow in snow,
-// a filling one rises a level per successful roll until full, and a lava
-// cauldron never fills. The roll comes before the state is read, so a full
-// cauldron spends the draw too.
-// vanilla: CauldronBlock.handlePrecipitation,
-// LayeredCauldronBlock.handlePrecipitation
 func (p *Physics) blockTakesPrecipitation(x, y, z int32, precip precipitation, changes *[]BlockChange) {
 	state := p.w.BlockAt(x, y, z)
 	if int(state) >= registry.StateCount {
@@ -204,14 +161,8 @@ func (p *Physics) blockTakesPrecipitation(x, y, z int32, precip precipitation, c
 	}
 }
 
-// cauldronEmptyState is the plain cauldron a layered one empties to.
 var cauldronEmptyState = registry.MustState("minecraft:cauldron", nil)
 
-// CauldronDoused lowers a layered cauldron a level for a burning body inside
-// (powder snow melting to water, the last level leaving an empty cauldron) and
-// returns the change for the server to broadcast. A cell no longer a layered
-// cauldron is left alone.
-// vanilla: LayeredCauldronBlock.handleEntityOnFireInside, lowerFillLevel
 func (p *Physics) CauldronDoused(x, y, z int32) []BlockChange {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -233,14 +184,8 @@ func (p *Physics) CauldronDoused(x, y, z int32) []BlockChange {
 	return changes
 }
 
-// snowMeltLight is the block light above which a snow layer melts.
-// vanilla: SnowLayerBlock.randomTick
 const snowMeltLight = 11
 
-// snowLayerRandomTick removes a layer whose cell has block light above
-// snowMeltLight and posts block_destroy. Nothing drops: the loot needs a
-// tool-holding entity.
-// vanilla: SnowLayerBlock.randomTick
 func (p *Physics) snowLayerRandomTick(x, y, z int32, changes *[]BlockChange) {
 	if int(p.w.BlockLightAt(x, y, z)) > snowMeltLight {
 		air, ok := p.veto(HookFade, x, y, z, airState, [3]int32{})

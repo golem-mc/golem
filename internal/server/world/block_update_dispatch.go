@@ -14,8 +14,6 @@ type blockUpdateDispatch struct {
 
 var blockUpdateCache atomic.Pointer[blockUpdateDispatch]
 
-// currentBlockUpdateDispatch uses the immutable tag snapshot as the generation
-// key so a rebuild reads all tag memberships from the same reload.
 func currentBlockUpdateDispatch() *blockUpdateDispatch {
 	tags := registry.CurrentBlockTags()
 	t := blockUpdateCache.Load()
@@ -32,8 +30,6 @@ func buildBlockUpdateDispatch(tags *registry.BlockTagLookup) *blockUpdateDispatc
 		t.shape[b] = hasShapeUpdate(b, tags)
 		t.neighbor[b] = hasNeighborUpdate(b, tags)
 	}
-	// A block can have states with different support rules. Only a rule
-	// that watches its neighbours can affect either update.
 	for state, s := range survivalOf[:registry.StateCount] {
 		if s.watch != 0 {
 			b := registry.BlockOf(uint16(state))
@@ -44,7 +40,6 @@ func buildBlockUpdateDispatch(tags *registry.BlockTagLookup) *blockUpdateDispatc
 	return t
 }
 
-// hasShapeUpdate covers shapeUpdateBody after its air and fluid exits.
 func hasShapeUpdate(b registry.Block, tags *registry.BlockTagLookup) bool {
 	switch b {
 	case registry.BlockBambooSapling, registry.BlockCreakingHeart, registry.BlockPotentSulfur,
@@ -60,7 +55,6 @@ func hasShapeUpdate(b registry.Block, tags *registry.BlockTagLookup) bool {
 		isBed[b] || tags.InTag(b, registry.TagIDCopperChests)
 }
 
-// hasNeighborUpdate covers updateAsNeighborBody for blocks that hold no fluid.
 func hasNeighborUpdate(b registry.Block, tags *registry.BlockTagLookup) bool {
 	switch b {
 	case registry.BlockFrogspawn, registry.BlockSnifferEgg, registry.BlockSponge, registry.BlockWetSponge,

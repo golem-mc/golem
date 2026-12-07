@@ -5,17 +5,8 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// The comparator: a diode that reads its input's strength, waits two game ticks
-// and keeps its last output in a block entity.
-// vanilla: ComparatorBlock
-
-// comparatorDelay is ComparatorBlock.getDelay in game ticks; unlike a
-// repeater's it is not doubled.
 const comparatorDelay = 2
 
-// comparatorSignal is a comparator's output: its last tick's strength, out the
-// back face, only while powered. A comparator whose tick never ran answers
-// zero, like a fresh block entity.
 func (p *Physics) comparatorSignal(x, y, z int32, state uint16, d int) int {
 	if d != blocklogic.Opposite(facingOfState(state)) {
 		return 0
@@ -26,8 +17,6 @@ func (p *Physics) comparatorSignal(x, y, z int32, state uint16, d int) int {
 	return p.comparatorOutput(x, y, z)
 }
 
-// comparatorOutput reads the block entity's output signal; no entity reads
-// zero, vanilla's null check.
 func (p *Physics) comparatorOutput(x, y, z int32) int {
 	be := p.w.BlockEntity(x, y, z)
 	if be == nil || be.Kind != KindComparator {
@@ -38,9 +27,7 @@ func (p *Physics) comparatorOutput(x, y, z int32) int {
 	return out
 }
 
-// NotifyBlockEntityChanged checks comparator neighbours as soon as a tag loads.
-// Call it after releasing the block entity lock, since a comparator reads its input.
-// vanilla: BlockEntity.setChanged
+// Call after releasing the block entity lock, since a comparator reads its input.
 func (p *Physics) NotifyBlockEntityChanged(x, y, z int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -49,9 +36,6 @@ func (p *Physics) NotifyBlockEntityChanged(x, y, z int32) {
 	}
 }
 
-// analogOutputChanged wakes comparators beside a position or beyond a conductor
-// next to it. tick is the base of the comparator's delay.
-// vanilla: Level.updateNeighbourForOutputSignal
 func (p *Physics) analogOutputChanged(x, y, z int32, tick int64) {
 	for _, d := range []int{dirNorth, dirSouth, dirEast, dirWest} {
 		nx, nz := x+dirDelta[d][0], z+dirDelta[d][2]
@@ -66,11 +50,8 @@ func (p *Physics) analogOutputChanged(x, y, z int32, tick int64) {
 	}
 }
 
-// shulkerBoxBlocks follows the block class rather than reloadable tags.
 var shulkerBoxBlocks = registry.BlocksOf(func(b registry.Block) bool { return b.Type() == registry.BlockTypeShulkerBox })
 
-// isFullnessContainer names the blocks whose output is their inventory's
-// fullness.
 func isFullnessContainer(block registry.Block) bool {
 	switch block {
 	case registry.BlockDecoratedPot, registry.BlockFurnace, registry.BlockBlastFurnace,
@@ -82,9 +63,6 @@ func isFullnessContainer(block registry.Block) bool {
 	return IsChestBlock(block) || shulkerBoxBlocks[block]
 }
 
-// readsOwnContainer names the other blocks whose removal wakes their
-// comparators: those with an output of their own.
-// vanilla: Containers.updateNeighboursAfterDestroy callers
 func readsOwnContainer(block registry.Block) bool {
 	switch block {
 	case registry.BlockJukebox, registry.BlockChiseledBookshelf, registry.BlockCrafter,
@@ -94,9 +72,6 @@ func readsOwnContainer(block registry.Block) bool {
 	return block.InGroup(registry.GroupShelf | registry.GroupCopperGolemStatue)
 }
 
-// containerRemoved wakes the comparators reading a container replaced by a
-// different block.
-// vanilla: Containers.updateNeighboursAfterDestroy, LevelChunk.setBlockState
 func (p *Physics) containerRemoved(x, y, z int32, oldState, newState uint16) {
 	block := registry.BlockOf(oldState)
 	if registry.BlockOf(newState) == block {
@@ -107,8 +82,6 @@ func (p *Physics) containerRemoved(x, y, z int32, oldState, newState uint16) {
 	}
 }
 
-// wakeReadingComparator asks a comparator at the position to re-check,
-// reporting whether there was one.
 func (p *Physics) wakeReadingComparator(x, y, z int32, state uint16, tick int64) bool {
 	if registry.BlockOf(state) != registry.BlockComparator {
 		return false
@@ -117,10 +90,6 @@ func (p *Physics) wakeReadingComparator(x, y, z int32, state uint16, tick int64)
 	return true
 }
 
-// comparatorInput is the front read (a wire's raw power standing in),
-// overridden by the analog output of the block ahead, or, when that is a
-// conductor, of the block beyond it: the chest read through a wall.
-// vanilla: ComparatorBlock.getInputSignal
 func (p *Physics) comparatorInput(x, y, z int32, f int) int {
 	ix, iy, iz := x+dirDelta[f][0], y+dirDelta[f][1], z+dirDelta[f][2]
 	istate := p.w.BlockAt(ix, iy, iz)
@@ -132,11 +101,6 @@ func (p *Physics) comparatorInput(x, y, z int32, f int) int {
 		jx, jy, jz := ix+dirDelta[f][0], iy+dirDelta[f][1], iz+dirDelta[f][2]
 		jstate := p.w.BlockAt(jx, jy, jz)
 		out, ok := p.analogOutputOf(jstate, jx, jy, jz, blocklogic.Opposite(f))
-		// A frame in the cell beyond the conductor facing the comparator's way
-		// is read beside the block there, the larger winning. Even an empty
-		// frame overrides the conductor's own power, so the read reports
-		// whether a frame was found.
-		// vanilla: ComparatorBlock.getInputSignal
 		if frame, found := p.entityOutputAt(int32(f), jx, jy, jz); found || ok {
 			return max(frame, out)
 		}
@@ -144,47 +108,28 @@ func (p *Physics) comparatorInput(x, y, z int32, f int) int {
 	return in
 }
 
-// copperGolemPoseSignal is a statue's output by pose: its ordinal plus one.
 var copperGolemPoseSignal = map[string]int{"standing": 1, "sitting": 2, "running": 3, "star": 4}
 
-// analogOutputOf computes the analog output of a block the engine can model,
-// false where vanilla would ask data this server does not keep. d is the face
-// read through (from block toward reader); only the shelf uses it. A container
-// reads AbstractContainerMenu.getRedstoneSignalFromContainer: each stack's
-// count over its max size, summed over the slot count, then floor(p*14) plus
-// one if anything is there.
 func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool) {
 	block := registry.BlockOf(state)
 	switch {
 	case block == registry.BlockComposter:
-		// vanilla: ComposterBlock.getAnalogOutputSignal
 		return stateIntOr(state, registry.PropLevel, 0), true
 	case block == registry.BlockCake:
-		// Each of the seven slices is worth two signal, a full cake 14.
-		// vanilla: CakeBlock.getAnalogOutputSignal
 		return (7 - stateIntOr(state, registry.PropBites, 0)) * 2, true
 	case block.InTag(registry.TagIDCandleCakes):
-		// A candle cake is always a full cake, lit or not.
-		// vanilla: CandleCakeBlock.getAnalogOutputSignal
 		return 14, true
 	case block == registry.BlockWaterCauldron, block == registry.BlockPowderSnowCauldron:
-		// vanilla: LayeredCauldronBlock.getAnalogOutputSignal
 		return stateIntOr(state, registry.PropLevel, 0), true
 	case block == registry.BlockCauldron:
 		return 0, true
 	case block == registry.BlockLavaCauldron:
-		// vanilla: LavaCauldronBlock.getAnalogOutputSignal
 		return 3, true
 	case block == registry.BlockBeehive, block == registry.BlockBeeNest:
-		// vanilla: BeehiveBlock.getAnalogOutputSignal
 		return stateIntOr(state, registry.PropHoneyLevel, 0), true
 	case block == registry.BlockRespawnAnchor:
-		// Charges 0-4 read 0, 3, 7, 11, 15.
-		// vanilla: RespawnAnchorBlock.getAnalogOutputSignal
 		return stateIntOr(state, registry.PropCharges, 0) * 15 / 4, true
 	case isSculkSensor(block):
-		// The last vibration's frequency while active, zero otherwise.
-		// vanilla: SculkSensorBlock.getAnalogOutputSignal
 		if be := p.w.BlockEntity(x, y, z); be != nil && registry.StateValue(state, registry.PropSculkSensorPhase) == "active" {
 			n := 0
 			be.Use(func(b *BlockEntity) { n = b.SculkFrequency })
@@ -192,7 +137,6 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 		}
 		return 0, true
 	case block == registry.BlockCreakingHeart:
-		// vanilla: CreakingHeartBlock.getAnalogOutputSignal
 		if be := p.w.BlockEntity(x, y, z); be != nil && be.Kind == KindCreakingHeart &&
 			registry.StateValue(state, registry.PropCreakingHeartState) != "uprooted" {
 			n := 0
@@ -201,22 +145,18 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 		}
 		return 0, true
 	case block.InGroup(registry.GroupCopperGolemStatue):
-		// vanilla: CopperGolemStatueBlock.getAnalogOutputSignal
 		return copperGolemPoseSignal[registry.StateValue(state, registry.PropCopperGolemPose)], true
 	case isCopperBulb(block):
-		// vanilla: CopperBulbBlock.getAnalogOutputSignal
 		if registry.StateLit(state) {
 			return 15, true
 		}
 		return 0, true
 	case block == registry.BlockEndPortalFrame:
-		// vanilla: EndPortalFrameBlock.getAnalogOutputSignal
 		if registry.StateBool(state, registry.PropEye) {
 			return 15, true
 		}
 		return 0, true
 	case block == registry.BlockDetectorRail:
-		// vanilla: DetectorRailBlock.getAnalogOutputSignal
 		if registry.StatePowered(state) && p.railCarts != nil {
 			if sig, ok := p.railCarts.CartContainerSignal(detectorRailSearchBox(x, y, z)); ok {
 				return sig, true
@@ -224,22 +164,17 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 		}
 		return 0, true
 	case block == registry.BlockLectern:
-		// vanilla: LecternBlock.getAnalogOutputSignal
 		if !registry.StateBool(state, registry.PropHasBook) {
 			return 0, true
 		}
 		be := p.w.BlockEntity(x, y, z)
 		if be == nil || be.Kind != KindLectern {
-			// A lectern without its entity reads as holding no book.
 			return 14, true
 		}
 		out := 0
 		be.Use(func(b *BlockEntity) { out = b.LecternSignal() })
 		return out, true
 	case block == registry.BlockCrafter:
-		// A crafter counts the slots that are disabled or occupied, not its
-		// fullness.
-		// vanilla: CrafterBlock.getAnalogOutputSignal
 		be := p.w.BlockEntity(x, y, z)
 		if be == nil || be.Kind != KindCrafter {
 			return 0, true
@@ -254,9 +189,6 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 		})
 		return out, true
 	case block == registry.BlockJukebox:
-		// The stored disc's song output, which does not fall when the song
-		// ends.
-		// vanilla: JukeboxBlock.getAnalogOutputSignal
 		be := p.w.BlockEntity(x, y, z)
 		if be == nil || be.Kind != KindJukebox {
 			return 0, true
@@ -265,9 +197,6 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 		be.Use(func(b *BlockEntity) { out = b.JukeboxComparatorOutput() })
 		return out, true
 	case shelfBlocks[block]:
-		// A shelf answers only through the face opposite its own, with a
-		// bitmask of the occupied slots.
-		// vanilla: ShelfBlock.getAnalogOutputSignal
 		if d != blocklogic.Opposite(facingOfState(state)) {
 			return 0, true
 		}
@@ -285,9 +214,6 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 		})
 		return out, true
 	case block == registry.BlockChiseledBookshelf:
-		// The last slot touched plus one, from any side; it lives in the block
-		// entity, as the state names only the occupied slots.
-		// vanilla: ChiseledBookShelfBlock.getAnalogOutputSignal
 		be := p.w.BlockEntity(x, y, z)
 		if be == nil || be.Kind != KindChiseledBookshelf {
 			return 0, true
@@ -307,12 +233,8 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 	default:
 		return 0, false
 	}
-	// A chest half reads as its double chest whole.
-	// vanilla: ChestBlock.getAnalogOutputSignal
 	halves := [][3]int32{{x, y, z}}
 	if IsChestBlock(block) {
-		// A blocked half hides the whole container.
-		// vanilla: ChestBlock.getAnalogOutputSignal, DoubleBlockCombiner.combineWithNeigbour
 		if p.w.ChestBlockedAt(x, y, z) {
 			return 0, true
 		}
@@ -344,12 +266,6 @@ func (p *Physics) analogOutputOf(state uint16, x, y, z int32, d int) (int, bool)
 	return int(total/float32(slots)*14) + 1, true
 }
 
-// comparatorSide is the larger side input, each read like
-// SignalGetter.getControlInputSignal without diodes required: a redstone block
-// 15, a wire its raw power whatever its shape, any other source its strong
-// signal (a diode only when its output points this way, a torch never
-// sideways).
-// vanilla: getAlternateSignal
 func (p *Physics) comparatorSide(x, y, z int32, f int) int {
 	best := 0
 	for _, d := range []int{blocklogic.Clockwise(f), blocklogic.CounterClockwise(f)} {
@@ -372,9 +288,6 @@ func (p *Physics) comparatorSide(x, y, z int32, f int) int {
 	return best
 }
 
-// comparatorTarget returns the output strength and powered state from one read.
-// A nonzero tie keeps compare mode powered and turns subtract mode off.
-// vanilla: ComparatorBlock.calculateOutputSignal, ComparatorBlock.shouldTurnOn
 func (p *Physics) comparatorTarget(x, y, z int32, f int, subtract bool) (int, bool) {
 	in := p.comparatorInput(x, y, z, f)
 	if in == 0 {
@@ -390,10 +303,6 @@ func (p *Physics) comparatorTarget(x, y, z int32, f int, subtract bool) (int, bo
 	return in, true
 }
 
-// comparatorTick stores the calculation in the block entity first (what later
-// reads answer), then writes powered to match as a client-only setBlock, and
-// wakes the front when the strength changes or the mode is compare.
-// vanilla: ComparatorBlock.refreshOutputState
 func (p *Physics) comparatorTick(x, y, z int32, state uint16, f int, changes *[]BlockChange) {
 	subtract := registry.StateValue(state, registry.PropMode) == "subtract"
 	calculated, on := p.comparatorTarget(x, y, z, f, subtract)
@@ -405,8 +314,6 @@ func (p *Physics) comparatorTick(x, y, z int32, state uint16, f int, changes *[]
 		})
 	}
 	if old == calculated && subtract {
-		// Subtract mode skips an unchanged strength; compare mode always
-		// re-checks powered and wakes the front.
 		return
 	}
 	if registry.StatePowered(state) != on {
@@ -416,10 +323,6 @@ func (p *Physics) comparatorTick(x, y, z int32, state uint16, f int, changes *[]
 	p.repeaterWakeFront(x, y, z, f, changes)
 }
 
-// comparatorCheckTickOnNeighbor schedules a two-tick visit when the stored
-// output or powered disagrees with the inputs, unless one is due this instant,
-// at HIGH priority when shouldPrioritize says so.
-// vanilla: ComparatorBlock.checkTickOnNeighbor
 func (p *Physics) comparatorCheckTickOnNeighbor(x, y, z int32, state uint16, tick int64) {
 	if p.willBlockTick(blockKey{x, y, z}, registry.BlockComparator) {
 		return
@@ -436,10 +339,6 @@ func (p *Physics) comparatorCheckTickOnNeighbor(x, y, z int32, state uint16, tic
 	}
 }
 
-// comparatorShouldPrioritize reports a diode on the output side that is not
-// feeding back into this one (its facing is not the output direction), so this
-// tick may cut ahead of the neighbour's. Shared by repeaters and comparators.
-// vanilla: shouldPrioritize
 func (p *Physics) comparatorShouldPrioritize(x, y, z int32, f int) bool {
 	ox, oy, oz := x+dirDelta[blocklogic.Opposite(f)][0], y+dirDelta[blocklogic.Opposite(f)][1], z+dirDelta[blocklogic.Opposite(f)][2]
 	sstate := p.w.BlockAt(ox, oy, oz)
@@ -449,10 +348,6 @@ func (p *Physics) comparatorShouldPrioritize(x, y, z int32, f int) bool {
 	return facingOfState(sstate) != blocklogic.Opposite(f)
 }
 
-// comparatorUsed cycles compare and subtract with a click (higher for
-// subtract), writes the state as a client-only setBlock and refreshes the
-// output.
-// vanilla: useWithoutItem
 func (p *Physics) comparatorUsed(x, y, z int32, state uint16, changes *[]BlockChange, effects *[]Effect) {
 	mode := "subtract"
 	if registry.StateValue(state, registry.PropMode) == "subtract" {
@@ -471,28 +366,18 @@ func (p *Physics) comparatorUsed(x, y, z int32, state uint16, changes *[]BlockCh
 	p.comparatorTick(x, y, z, next, f, changes)
 }
 
-// EntityAnalogOutput is the comparator's read of a cell's entities: here an
-// item frame's held item, from the one frame facing the comparator's way. The
-// server implements it; tests can stub it.
 type EntityAnalogOutput interface {
-	// AnalogOutputAt reports the output of the frame in the cell facing dir
-	// (zero if empty) and whether one is there. dir is the world's direction
-	// numbering.
 	AnalogOutputAt(dir, x, y, z int32) (int, bool)
 }
 
-// SetEntityAnalogOutput sets the engine's entity source; without one, frames
-// are worth nothing.
 func (p *Physics) SetEntityAnalogOutput(o EntityAnalogOutput) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.entityOutput = o
 }
 
-// EntityOutputMissing reports whether no entity source is set.
 func (p *Physics) EntityOutputMissing() bool { return p.entityOutput == nil }
 
-// entityOutputAt is the frame read of a cell; no source reads as no frame.
 func (p *Physics) entityOutputAt(dir, x, y, z int32) (int, bool) {
 	if p.entityOutput == nil {
 		return 0, false
@@ -500,10 +385,6 @@ func (p *Physics) entityOutputAt(dir, x, y, z int32) (int, bool) {
 	return p.entityOutput.AnalogOutputAt(dir, x, y, z)
 }
 
-// EntityOutputChanged wakes the comparators reading a cell's entities (a
-// frame's item or rotation changed), the same wake as a block's own output
-// change, since they read it through a conductor too.
-// vanilla: ItemFrame.setItem, Level.updateNeighbourForOutputSignal
 func (p *Physics) EntityOutputChanged(x, y, z int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

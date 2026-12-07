@@ -2,15 +2,8 @@ package world
 
 import "github.com/golem-mc/golem/registry"
 
-// dragonEggAttempts is how many random cells the egg tries.
-// vanilla: DragonEggBlock.teleport
 const dragonEggAttempts = 1000
 
-// DragonEggTeleport moves the egg at (x, y, z) to a random air cell within
-// 16x8x16 above a non-air block, inside the border (within) and build height,
-// or leaves it after 1000 failed tries. It returns the changes and the cell
-// the egg moved to; no changes if there is no egg or no try fit.
-// vanilla: DragonEggBlock.teleport
 func (p *Physics) DragonEggTeleport(x, y, z int32, within func(x, z int32) bool) ([]BlockChange, [3]int32) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
