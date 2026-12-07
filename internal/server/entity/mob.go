@@ -1456,8 +1456,7 @@ type Mob struct {
 
 	MainHand, OffHand                protocol.ItemStack
 	EquipmentRevision                uint64
-	TotemSaved                       bool
-	totemChanges                     []effect.Change
+	totemEvents                      []MobEvent
 	Worn                             [4]protocol.ItemStack
 	DropChances                      [6]float32
 	BodyDropChance, SaddleDropChance float32

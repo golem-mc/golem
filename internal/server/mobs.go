@@ -2557,7 +2557,7 @@ func mobEntityType(kind entity.MobType) int32 {
 }
 
 func mobSound(m *entity.Mob, hurt bool) protocol.SoundHolder {
-	if hurt && (m.TotemSaved || m.DragonDying() || m.Health <= 0) {
+	if hurt && (m.TotemSaved() || m.DragonDying() || m.Health <= 0) {
 		return protocol.SoundHolder{ID: -1}
 	}
 	sounds := m.Sounds()

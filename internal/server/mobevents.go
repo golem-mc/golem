@@ -191,6 +191,8 @@ func (t *mobDimTick) event(fx *mobEffects, in *mobTickInputs, ev entity.MobEvent
 			s.extinguishPitch())
 	case entity.MobTotemSaved:
 		fx.entityEvent(w, ev.Mob.ID, protocol.EntityStatusTotem)
+	case entity.MobConsumeTeleport:
+		t.consumeTeleport(fx, ev)
 	case entity.MobArmourBroke:
 		fx.entityEvent(w, ev.Mob.ID, protocol.EntityStatusBreakHead)
 	case entity.MobBodyBroke:
@@ -647,7 +649,7 @@ func (t *mobDimTick) sounded(fx *mobEffects, ev entity.MobEvent) {
 				x, y, z = float64(bx)+0.5, float64(by)+0.5, float64(bz)+0.5
 			}
 			send := mobVoicePacket(t.w, x, y, z,
-				soundEffectHolderAt(sound, mobSoundCategory(m.Type), x, y, z, ev.Volume, ev.Pitch), ev.Volume)
+				soundEffectHolderAt(sound, mobVoiceCategory(m), x, y, z, ev.Volume, ev.Pitch), ev.Volume)
 			send.radius = soundHolderRange(sound, ev.Volume)
 			fx.sends = append(fx.sends, send)
 		} else if ev.SoundHolder != nil {

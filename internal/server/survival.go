@@ -386,12 +386,11 @@ func (c *client) checkTotemDeathProtection(damageType registry.DamageType) bool 
 	c.useVibration(totem, rules.GameEventItemInteractFinish)
 	c.send(protocol.IDPlayContainerSlot, payload)
 	c.broadcastEquipment()
-	var changes []effect.Change
-	c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
-		changes = rules.TotemSave(v, effects, a, death, c.ownDice())
-		rules.UpdateEffectAttributes(a, effects.All())
+	c.player.UpdateVitals(func(v *player.Vitals) {
+		v.Dead = false
+		v.Health = 1
 	})
-	c.tellEffects(changes)
+	c.applyConsumeEffects(death)
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityEvent,
 		entityEventPayload(c.player.EntityID, protocol.EntityStatusTotem))
 	return true

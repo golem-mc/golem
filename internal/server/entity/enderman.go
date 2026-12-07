@@ -340,6 +340,14 @@ func (m *Mob) teleportTo(w World, x, y, z float64, avoidTag registry.BlockTagID,
 	if b, ok := w.(borderClamper); ok {
 		x, z = b.ClampToBorder(x, z)
 	}
+	oldX, oldY, oldZ := m.X, m.Y, m.Z
+	if !m.LandTeleport(w, x, y, z, avoidTag) {
+		return events
+	}
+	return append(events, MobEvent{Mob: m, Kind: MobTeleported, X: oldX, Y: oldY, Z: oldZ, VX: m.X, VY: m.Y, VZ: m.Z})
+}
+
+func (m *Mob) LandTeleport(w World, x, y, z float64, avoidTag registry.BlockTagID) bool {
 	bx, by, bz := int32(math.Floor(x)), int32(math.Floor(y)), int32(math.Floor(z))
 	minY := w.MinY()
 	landed := false
@@ -352,14 +360,14 @@ func (m *Mob) teleportTo(w World, x, y, z float64, avoidTag registry.BlockTagID,
 		by--
 	}
 	if !landed {
-		return events
+		return false
 	}
 	floor := w.BlockAt(bx, by-1, bz)
 	avoid := func(state uint16) bool {
 		return registry.BlockOf(state).InTag(avoidTag)
 	}
 	if avoid(floor) || m.Type == TypeEnderman && rules.IsWater(floor) {
-		return events
+		return false
 	}
 	oldX, oldY, oldZ := m.X, m.Y, m.Z
 	m.SetPos(x, y, z)
@@ -367,8 +375,8 @@ func (m *Mob) teleportTo(w World, x, y, z float64, avoidTag registry.BlockTagID,
 	if m.BoxBlocked(w) || rules.AnyBlockIn(w, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ,
 		func(s uint16) bool { return world.HoldsFluid(s) || avoid(s) }) {
 		m.SetPos(oldX, oldY, oldZ)
-		return events
+		return false
 	}
 	m.stopSeeking()
-	return append(events, MobEvent{Mob: m, Kind: MobTeleported, X: oldX, Y: oldY, Z: oldZ, VX: x, VY: y, VZ: z})
+	return true
 }

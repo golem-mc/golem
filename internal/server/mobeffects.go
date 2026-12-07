@@ -170,6 +170,43 @@ func (fx *mobEffects) levelEvent(w *world.World, event, x, y, z, data int32) {
 		near: true, x: float64(x), y: float64(y), z: float64(z), radius: levelEventRange})
 }
 
+func (t *mobDimTick) consumeTeleport(fx *mobEffects, ev entity.MobEvent) {
+	m, w := ev.Mob, t.w
+	ent := t.h.book[m]
+	if ent == nil {
+		return
+	}
+	if vehicle := m.Vehicle; vehicle != nil && entity.DismountMob(w, vehicle, m) {
+		fx.mountNews = append(fx.mountNews, mobSeatNews(ent, vehicle, rules.GameEventEntityDismount))
+	}
+	if ent.vehicle != nil || ent.cart != nil {
+		fx.releases = append(fx.releases, mobSeatRelease{ent: ent, keepPosition: true})
+	}
+	x, y, z := m.X, m.Y, m.Z
+	space := t.dim.colliders[mobCollisions].ForMob(m)
+	for target := range rules.RandomTeleportTargets(w, x, y, z, ev.Diameter, m.Rand) {
+		if !m.LandTeleport(space, target.X, target.Y, target.Z, registry.TagIDConsumableDoesNotTeleportTo) {
+			continue
+		}
+		m.FallDistance, m.ImpulseContextResetGraceTime = 0, 0
+		ent.teleported = true
+		t.h.pistonGrid.built = false
+		fx.entityEvent(w, m.ID, protocol.EntityStatusTeleportParticles)
+		fx.gameEvent(w, rules.GameEventTeleport, x, y, z, rules.GameEventContext{Mob: ent.uuid})
+		sound, category := chorusTeleportSound, int32(protocol.SoundCategoryPlayer)
+		if m.Type == entity.TypeFox {
+			sound, category = registry.SoundEntityFoxTeleport, protocol.SoundCategoryNeutral
+		}
+		fx.sends = append(fx.sends, mobVoicePacket(w, m.X, m.Y, m.Z, soundEffectIDAt(sound, category, m.X, m.Y, m.Z, 1, 1), 1))
+		if ev.Directional {
+			ox, oy, oz := blockOf(x, y, z)
+			tx, ty, tz := blockOf(m.X, m.Y, m.Z)
+			fx.levelEvent(w, protocol.WorldEventConsumeTeleport, ox, oy, oz, protocol.ClampedPackPosDiff(ox, oy, oz, tx, ty, tz))
+		}
+		return
+	}
+}
+
 type wardenVibrationSend struct {
 	w        *world.World
 	id       int32

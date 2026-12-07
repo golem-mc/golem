@@ -63,7 +63,10 @@ func (m *Mob) effectAttackDamage(damage float64) float64 {
 }
 
 func (m *Mob) effectsStep(events []MobEvent) []MobEvent {
-	events = m.totemEvents(events)
+	if m.TotemSaved() {
+		events = append(events, m.totemEvents...)
+		m.totemEvents = nil
+	}
 	changes := m.effects.Tick(int32(m.Age), func(in *effect.Instance) bool {
 		return m.applyEffectTick(in, &events)
 	})

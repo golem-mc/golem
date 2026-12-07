@@ -1,6 +1,8 @@
 package combat
 
 import (
+	"math"
+	"slices"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -9,6 +11,58 @@ import (
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/registry"
 )
+
+func TestCustomDeathProtectionTeleportsAndPlaysSound(t *testing.T) {
+	t.Parallel()
+	const chorus = "minecraft:item.chorus_fruit.teleport"
+	const stick = `stick[minecraft:death_protection={death_effects:[{type:"minecraft:teleport_randomly",diameter:16},{type:"minecraft:play_sound",sound:"minecraft:item.chorus_fruit.teleport"}]}]`
+	for _, holder := range []string{"player", "fox"} {
+		t.Run(holder, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.SurvivalConfig(), "Holder", servertest.OpsListing(t, "Holder"))
+			servertest.HoldTicks(t, srv)
+			target, id := "@s", c.PlayerEntityID
+			category, teleportSound := int32(protocol.SoundCategoryPlayer), chorus
+			if holder == "fox" {
+				c.MoveToGround(8, 64, 8, true)
+				c.ChatCommand("summon fox 8 73 8 {NoAI:1b,NoGravity:1b}")
+				id = c.ExpectMobSpawn(protocol.EntityTypeFox).EntityID
+				target = "@e[type=fox,limit=1]"
+				category, teleportSound = protocol.SoundCategoryNeutral, "minecraft:entity.fox.teleport"
+			} else {
+				c.MoveToGround(8, 73, 8, false)
+			}
+			c.ChatCommand("item replace entity " + target + " weapon.mainhand with " + stick)
+			c.ChatCommand("damage " + target + " 100 generic")
+			var sounds []string
+			saved := c.ReadTicks(srv, 3, func(packet int32, data []byte) bool {
+				switch packet {
+				case protocol.IDPlaySoundEffect:
+					name, source, _, _, _, _, _ := servertest.ReadAmbient(t, data)
+					if source == category && (name == chorus || name == teleportSound) {
+						sounds = append(sounds, name)
+					}
+				case protocol.IDPlayEntityEvent:
+					r := protocol.NewReader(data)
+					return r.ReadI32() == id && r.ReadU8() == protocol.EntityStatusTotem
+				}
+				return false
+			})
+			if !saved || !slices.Equal(sounds, []string{teleportSound, chorus}) {
+				t.Errorf("totem animation = %v, sounds before it = %v, want %s then %s", saved, sounds, teleportSound, chorus)
+			}
+			pos := srv.PlayerPosition("Holder")
+			x, z, health := pos.X, pos.Z, srv.PlayerHealth("Holder")
+			if holder == "fox" {
+				x, _, z, _ = srv.MobPos(id)
+				health, _ = srv.MobHealth(id)
+			}
+			if health != 1 || x == 8 && z == 8 || math.Abs(x-8) > 8 || math.Abs(z-8) > 8 {
+				t.Errorf("health = %v, position = (%v, %v), want half a heart at a new position within the teleport diameter", health, x, z)
+			}
+		})
+	}
+}
 
 func totemStack(t *testing.T) protocol.ItemStack {
 	t.Helper()

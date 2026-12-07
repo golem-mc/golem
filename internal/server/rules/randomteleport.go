@@ -1,9 +1,11 @@
 package rules
 
 import (
+	"iter"
 	"math"
 	"math/rand"
 
+	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
@@ -20,26 +22,33 @@ type RandomTeleportWorld interface {
 const randomTeleportAttempts = 16
 
 func RandomTeleport(w RandomTeleportWorld, x, y, z float64, diameter float32, dice *rand.Rand) (nx, ny, nz float64, ok bool) {
-	d := float64(diameter)
-	minY := float64(w.MinY())
-	maxY := minY + float64(w.LogicalHeight()) - 1
-	for range randomTeleportAttempts {
-		tx := x + (dice.Float64()-0.5)*d
-		ty := math.Min(math.Max(y+(dice.Float64()-0.5)*d, minY), maxY)
-		tz := z + (dice.Float64()-0.5)*d
-		if nx, ny, nz, ok := landRandomTeleport(w, tx, ty, tz); ok {
+	for target := range RandomTeleportTargets(w, x, y, z, diameter, dice) {
+		if nx, ny, nz, ok := landRandomTeleport(w, target.X, target.Y, target.Z); ok {
 			return nx, ny, nz, true
 		}
 	}
 	return 0, 0, 0, false
 }
 
-func landRandomTeleport(w RandomTeleportWorld, x, y, z float64) (nx, ny, nz float64, ok bool) {
-	x, z = w.ClampToBorder(x, z)
-	bx, bz := int32(math.Floor(x)), int32(math.Floor(z))
-	if !w.ChunkLoadedAt(bx, bz) {
-		return 0, 0, 0, false
+func RandomTeleportTargets(w RandomTeleportWorld, x, y, z float64, diameter float32, dice *rand.Rand) iter.Seq[player.Position] {
+	return func(yield func(player.Position) bool) {
+		d := float64(diameter)
+		minY := float64(w.MinY())
+		maxY := minY + float64(w.LogicalHeight()) - 1
+		for range randomTeleportAttempts {
+			tx := x + (dice.Float64()-0.5)*d
+			ty := math.Min(math.Max(y+(dice.Float64()-0.5)*d, minY), maxY)
+			tz := z + (dice.Float64()-0.5)*d
+			tx, tz = w.ClampToBorder(tx, tz)
+			if w.ChunkLoadedAt(BlockOf(tx), BlockOf(tz)) && !yield(player.Position{X: tx, Y: ty, Z: tz}) {
+				return
+			}
+		}
 	}
+}
+
+func landRandomTeleport(w RandomTeleportWorld, x, y, z float64) (nx, ny, nz float64, ok bool) {
+	bx, bz := int32(math.Floor(x)), int32(math.Floor(z))
 	by := int32(math.Floor(y))
 	landed := false
 	for !landed && by > w.MinY() {

@@ -39,20 +39,22 @@ func (m *Mob) totemSave(damageType registry.DamageType) bool {
 	}
 	m.SetEquipment(slot, held)
 	m.SetMetadataHealth(1)
-	m.totemChanges = append(m.totemChanges, rules.ConsumeOn(m, death, m.Rand.Float32).Changes...)
-	m.TotemSaved = true
+	for i := range death {
+		result := rules.ConsumeOn(m, death[i:i+1], m.Rand.Float32)
+		for _, change := range result.Changes {
+			m.totemEvents = append(m.totemEvents, MobEvent{Mob: m, Kind: MobEffectChanged, EffectChange: change})
+		}
+		for _, action := range result.WorldActions {
+			switch action.Type {
+			case registry.PlaySound:
+				m.totemEvents = append(m.totemEvents, m.consumeEffectSound(action.Sound))
+			case registry.TeleportRandomly:
+				m.totemEvents = append(m.totemEvents, MobEvent{Mob: m, Kind: MobConsumeTeleport, Diameter: action.Diameter, Directional: action.Directional})
+			}
+		}
+	}
+	m.totemEvents = append(m.totemEvents, MobEvent{Mob: m, Kind: MobTotemSaved})
 	return true
 }
 
-func (m *Mob) totemEvents(events []MobEvent) []MobEvent {
-	if !m.TotemSaved {
-		return events
-	}
-	events = append(events, MobEvent{Mob: m, Kind: MobTotemSaved})
-	for _, ch := range m.totemChanges {
-		events = append(events, MobEvent{Mob: m, Kind: MobEffectChanged, EffectChange: ch})
-	}
-	m.TotemSaved = false
-	m.totemChanges = m.totemChanges[:0]
-	return events
-}
+func (m *Mob) TotemSaved() bool { return len(m.totemEvents) > 0 }
