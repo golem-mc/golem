@@ -24,9 +24,9 @@ func (p *Physics) NotifyTemplatePlaced(x, y, z int32, oldState uint16) ([]BlockC
 	if !isWire[registry.BlockOf(state)] || !isWire[registry.BlockOf(oldState)] {
 		p.redstoneOnPlace(x, y, z, oldState, &changes)
 	}
-	if gravityBlock[registry.BlockOf(state)] {
+	if block := registry.BlockOf(state); gravityBlock[block] {
 		// vanilla: FallingBlock.onPlace books a visit even over solid support.
-		p.schedule(x, y, z, p.now+fallTickDelay)
+		p.schedule(x, y, z, p.now+fallDelay(block))
 	}
 	p.updateAsNeighbor(x, y, z, &changes, true, oldState, state, [3]int32{})
 	if p.w.BlockAt(x, y, z) == state {
