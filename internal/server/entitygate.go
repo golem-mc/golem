@@ -42,6 +42,21 @@ func (g entityGate) ticks(w *world.World, x, z float64) bool {
 	return entityTicksIn(w, g.centres[w], g.reach, world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)})
 }
 
+func (g entityGate) ticksNear(w *world.World, x, z float64) bool {
+	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
+	if chunkRandomTicks(g.centres[w], g.reach+1, pos) {
+		return true
+	}
+	for dx := int32(-1); dx <= 1; dx++ {
+		for dz := int32(-1); dz <= 1; dz++ {
+			if entityTicksIn(w, nil, 0, world.ChunkPos{X: pos.X + dx, Z: pos.Z + dz}) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (g entityGate) ticksLoaded(w *world.World, x, z float64) bool {
 	pos := world.ChunkPos{X: world.ChunkOf(x), Z: world.ChunkOf(z)}
 	return w.ChunkLoaded(pos) && entityTicksIn(w, g.centres[w], g.reach, pos)
