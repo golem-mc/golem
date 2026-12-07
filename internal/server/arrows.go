@@ -312,7 +312,7 @@ type arrowMobHit struct {
 	kb           *mobKnockback
 	health       []byte
 
-	softened bool
+	hurt entity.HurtResult
 
 	shaftSound *pendingSound
 
@@ -421,7 +421,7 @@ func (s *Server) arrowHurtMob(it *arrowEntity, dim *dimension, m *entity.Mob, ev
 		yaw: mobHurtYaw(entity.Player{X: ev.X, Y: ev.Y, Z: ev.Z}, m),
 		vx:  m.VX, vy: m.VY, vz: m.VZ,
 		kb:         s.holdMobKnockback(ent, it.uuid, oldVX, oldVY, oldVZ, oldImpulse),
-		softened:   hurt.Softened,
+		hurt:       hurt,
 		shaftSound: shaftSound,
 		shooter:    it.arrow.OwnerID,
 		direct:     arrowTypeName(it),

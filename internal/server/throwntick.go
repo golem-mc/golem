@@ -603,7 +603,7 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 	if t.Kind == entity.ThrownWitherSkull && !m.Alive() {
 		fx.skullHeals = append(fx.skullHeals, skullHealOf(tw, it))
 	}
-	hit := thrownMobHitOf(tw.dim, it, m, damageType, hurt.Softened, ev.Damage > 0)
+	hit := thrownMobHitOf(tw.dim, it, m, damageType, hurt, ev.Damage > 0)
 	if hurt.Accepted && shooter.Player {
 		hit.award, hit.direct = true, registry.EntityType(t.Kind.EntityType()).Name()
 		hit.dealt, hit.taken = ev.Damage, healthBefore-m.Health
@@ -617,11 +617,11 @@ func (s *Server) thrownHurtMob(fx *thrownEffects, tw *thrownWorld, it *thrownEnt
 	fx.mobHits = append(fx.mobHits, hit)
 }
 
-func thrownMobHitOf(dim *dimension, it *thrownEntity, m *entity.Mob, damageType registry.DamageType, softened, damaged bool) thrownMobHit {
-	return bodyMobHitOf(dim, it.w, it.throwable.OwnerID, it.throwable.ID, m, damageType, softened, damaged)
+func thrownMobHitOf(dim *dimension, it *thrownEntity, m *entity.Mob, damageType registry.DamageType, hurt entity.HurtResult, damaged bool) thrownMobHit {
+	return bodyMobHitOf(dim, it.w, it.throwable.OwnerID, it.throwable.ID, m, damageType, hurt, damaged)
 }
 
-func bodyMobHitOf(dim *dimension, w *world.World, ownerID, bodyID int32, m *entity.Mob, damageType registry.DamageType, softened, damaged bool) thrownMobHit {
+func bodyMobHitOf(dim *dimension, w *world.World, ownerID, bodyID int32, m *entity.Mob, damageType registry.DamageType, hurt entity.HurtResult, damaged bool) thrownMobHit {
 	causeID := causeEntityID(&damageCause{entityID: ownerID})
 	if ownerID == 0 {
 		causeID = 0
@@ -632,7 +632,7 @@ func bodyMobHitOf(dim *dimension, w *world.World, ownerID, bodyID int32, m *enti
 		causeID:  causeID,
 		directID: causeEntityID(&damageCause{entityID: bodyID}),
 		x:        m.X, y: m.Y, z: m.Z, vx: m.VX, vy: m.VY, vz: m.VZ,
-		softened: softened,
+		hurt: hurt,
 	}
 	if ent := dim.mobs.book[m]; ent != nil {
 		hit.watchers = trackedWatchers(ent.tracked)

@@ -27,7 +27,7 @@ func (m *Mob) rememberHurtAttacker(damageType registry.DamageType, source HurtSo
 	m.setRetaliate(source.ID)
 	m.Grudge = hurtRef{id: source.ID, Uuid: source.UUID, ok: source.UUID != uuid.Nil}
 	if m.Type == TypeVillager && m.Grudge.ok {
-		m.villagerHurt(source)
+		m.OnReputationEvent(ReputationVillagerHurt, source.UUID)
 	}
 	return true
 }

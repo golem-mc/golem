@@ -261,6 +261,7 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 		dealt, took float64
 	}
 	var hurts []landed
+	var statuses sendList
 	s.mobsMu.Lock()
 	herd := s.herdOf(w)
 	if b.causeID != 0 {
@@ -301,7 +302,8 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 			damage = entity.ReflectedFireballDamage
 		}
 		healthBefore := m.Health
-		s.hurtByBlast(b, m, damage, hit.KX, hit.KY, hit.KZ, in.mobCause)
+		hurt := s.hurtByBlast(b, m, damage, hit.KX, hit.KY, hit.KZ, in.mobCause)
+		herd.record(m).collectHurtStatus(&statuses, hurt.Status)
 		if took := healthBefore - m.Health; took > 0 && b.causeID != 0 {
 			hurts = append(hurts, landed{herd.book[m], m.Type, damage, took})
 		}
@@ -316,6 +318,7 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 		}
 	}
 	s.mobsMu.Unlock()
+	statuses.send()
 	for _, kb := range pushes {
 		s.applyMobKnockback(kb)
 	}
@@ -1000,10 +1003,10 @@ func (s *Server) sendBlast(b blast, fx blastEffects) {
 }
 
 // mobsMu guards pendingExploder.
-func (s *Server) hurtByBlast(b blast, m *entity.Mob, damage, kx, ky, kz float64, cause entity.HurtSource) {
+func (s *Server) hurtByBlast(b blast, m *entity.Mob, damage, kx, ky, kz float64, cause entity.HurtSource) entity.HurtResult {
 	s.pendingExploder = blastCause(b).exploder
 	defer func() { s.pendingExploder = nil }()
-	m.HurtByCausedBlast(damage, kx, ky, kz, b.damageType, cause)
+	return m.HurtByCausedBlast(damage, kx, ky, kz, b.damageType, cause)
 }
 
 func blastCause(b blast) *damageCause {

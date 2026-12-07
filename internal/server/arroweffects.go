@@ -138,10 +138,13 @@ func (s *Server) arrowMeltedSnow(hit projectileBlockHit) {
 }
 
 func (s *Server) tellArrowMobHit(hit arrowMobHit) {
+	if hit.hurt.Status != 0 {
+		s.tellWatchers(hit.w, hit.watchers, []outbound{{id: protocol.IDPlayEntityEvent, data: entityEventPayload(hit.victimID, hit.hurt.Status)}})
+	}
 	if hit.kb != nil {
 		hit.vx, hit.vy, hit.vz = s.applyMobKnockback(hit.kb)
 	}
-	if !hit.softened {
+	if !hit.hurt.Softened {
 		s.tellWatchers(hit.w, hit.watchers, []outbound{
 			{id: protocol.IDPlayDamageEvent, data: damageEventPayload(hit.victimID, hit.damageType, hit.wireCause, hit.directID)},
 			{id: protocol.IDPlayHurtAnimation, data: hurtAnimationPayload(hit.victimID, hit.yaw)},

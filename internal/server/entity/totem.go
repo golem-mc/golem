@@ -8,7 +8,14 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-func (m *Mob) dies(damageType registry.DamageType, softened bool, killer uuid.UUID) bool {
+func (m *Mob) finishHurt(damageType registry.DamageType, softened bool, killer uuid.UUID, byPlayer bool) HurtResult {
+	hurt := m.hurtBodyResult(softened)
+	if m.Health != 0 {
+		if m.Type == TypeVillager && byPlayer && killer != uuid.Nil && m.Alive() {
+			hurt.Status = protocol.EntityStatusVillagerAngry
+		}
+		return hurt
+	}
 	if m.dragon != nil {
 		if !m.dragonIsSitting() {
 			m.SetMetadataHealth(1)
@@ -16,17 +23,17 @@ func (m *Mob) dies(damageType registry.DamageType, softened bool, killer uuid.UU
 			m.dragon.hasTarget = false
 			m.queued = append(m.queued, MobEvent{Mob: m, Kind: MobKillingBlow, DamageType: damageType, Softened: softened})
 		}
-		return false
+		return hurt
 	}
 	if m.totemSave(damageType) {
-		return false
+		return hurt
 	}
-	if m.Type == TypeVillager {
-		m.vg.killer = killer
+	if m.Type == TypeVillager && killer != uuid.Nil {
+		m.tellWitnesses(killer)
 	}
 	m.Dead = true
 	m.DeathSoftened = softened
-	return true
+	return hurt
 }
 
 func (m *Mob) totemSave(damageType registry.DamageType) bool {

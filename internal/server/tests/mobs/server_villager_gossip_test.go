@@ -3,6 +3,7 @@ package mobs
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/registry"
@@ -80,34 +81,20 @@ func TestHurtingAVillagerRaisesItsPrices(t *testing.T) {
 	servertest.HoldTicks(t, srv)
 	c.ChatCommand("summon " + gossipVillager)
 	id := c.AwaitSpawn(villagerType(t)).EntityID
-	c.AttackLanded(srv, name, id)
-	servertest.RunTicks(t, srv, 2)
-	if !villagerAngry(c, id) {
-		t.Error("no angry villager event")
-	}
+	c.Attack(id)
+	c.AwaitEntityEvent(id, protocol.EntityStatusVillagerAngry)
+	c.ExpectMobDamageEvent(id, "minecraft:player_attack", c.PlayerEntityID+1)
 	if got := openedSpecialPrice(t, c, id); got != 5 {
 		t.Errorf("special price after a hit = %d, want 5", got)
 	}
 }
 
-func villagerAngry(c *servertest.Client, id int32) bool {
-	angry := false
-	c.SettleAndCollect(func(pid int32, data []byte) {
-		if pid != protocol.IDPlayEntityEvent {
-			return
-		}
-		r := protocol.NewReader(data)
-		if r.ReadI32() == id && r.ReadU8() == protocol.EntityStatusVillagerAngry {
-			angry = true
-		}
-	})
-	return angry
-}
-
 func TestVillagersGossipAboutAMobAttacker(t *testing.T) {
 	t.Parallel()
 	const name = "Witness"
-	srv, c := servertest.Join(t, servertest.BlockTestConfig(), name, servertest.OpsListing(t, name))
+	cfg := servertest.BlockTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, c := servertest.Join(t, cfg, name, servertest.OpsListing(t, name))
 	servertest.HoldTicks(t, srv)
 	const witness = "@e[tag=witness,limit=1]"
 	const husk = "@e[type=husk,limit=1]"
@@ -115,7 +102,6 @@ func TestVillagersGossipAboutAMobAttacker(t *testing.T) {
 	srv.RunLine(`summon villager 2.5 64 2.5 {NoAI:1b,Tags:["witness"]}`)
 	id := c.AwaitSpawn(villagerType(t)).EntityID
 	srv.RunLine(`summon husk 6.5 64 2.5 {NoAI:1b}`)
-	servertest.RunTicks(t, srv, 2)
 	target := entityData(t, c, husk+" UUID")
 	check := func(kind string) {
 		t.Helper()
@@ -126,14 +112,33 @@ func TestVillagersGossipAboutAMobAttacker(t *testing.T) {
 	}
 	srv.RunLine("damage " + witness + " 3 minecraft:mob_attack by " + husk)
 	servertest.RunTicks(t, srv, 1)
-	if villagerAngry(c, id) {
-		t.Error("villager sent the angry status for a husk attack")
-	}
+	c.SettleAndCollect(func(pid int32, data []byte) {
+		if pid == protocol.IDPlayEntityEvent {
+			r := protocol.NewReader(data)
+			if r.ReadI32() == id && r.ReadU8() == protocol.EntityStatusVillagerAngry {
+				t.Error("villager sent the angry status for a husk attack")
+			}
+		}
+	})
 	check("minor_negative")
 
 	srv.RunLine(`summon villager 4.5 64 2.5 {Tags:["victim"],attributes:[{id:"minecraft:movement_speed",base:0.0d}]}`)
 	servertest.RunTicks(t, srv, 20)
-	srv.RunLine("damage @e[tag=victim,limit=1] 100 minecraft:mob_attack by " + husk)
+	srv.RunLine(`summon villager 4.5 64 3.5 {NoAI:1b,Tags:["unaware"]}`)
+	kill := func(tag string) {
+		t.Helper()
+		got := srv.RunLine("damage @e[tag=" + tag + ",limit=1] 100 minecraft:mob_attack by " + husk)
+		if len(got) != 1 || got[0].Translate != "commands.damage.success" {
+			t.Fatalf("damage to %s returned %v", tag, got)
+		}
+	}
+	kill("victim")
+	check("major_negative")
+	if got := entityData(t, c, "@e[tag=unaware,limit=1] Gossips"); got != "[]" {
+		t.Errorf("villager summoned after the sensor ran has gossip %s", got)
+	}
+	servertest.RunTicks(t, srv, 20)
+	kill("unaware")
 	servertest.RunTicks(t, srv, 1)
 	check("major_negative")
 }

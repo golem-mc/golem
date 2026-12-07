@@ -391,7 +391,8 @@ func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.Pi
 	}
 	extra := rules.AttackKnockback(rules.EnchantedKnockback(held, &ctx, c.attackKnockbackBase()), false)
 	oldVX, oldVY, oldVZ, oldImpulse := ent.mob.VX, ent.mob.VY, ent.mob.VZ, ent.mob.Impulse
-	hurt, ink, laid, softened := landMobHurt(ent, damage, attacker, extra, held, ctx,
+	var statuses sendList
+	hurt, ink, laid, softened := landMobHurt(&statuses, ent, damage, attacker, extra, held, ctx,
 		&stabBlow{damageType: damageType, knockback: pw.DealsKnockback})
 	kb := c.srv.holdMobKnockback(ent, c.player.UUID, oldVX, oldVY, oldVZ, oldImpulse)
 	var thorns mobThorns
@@ -404,6 +405,7 @@ func (c *client) stabMob(ent *mobEntity, held protocol.ItemStack, pw registry.Pi
 	dealt := healthBefore - ent.mob.Health
 	resisted, absorbed := ent.mob.BlowResisted, ent.mob.BlowAbsorbed
 	c.srv.mobsMu.Unlock()
+	statuses.send()
 	if kb != nil {
 		vx, vy, vz := c.srv.applyMobKnockback(kb)
 		if hurt != nil {

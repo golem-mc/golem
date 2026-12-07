@@ -3044,7 +3044,8 @@ func (c *client) attackMob(target int32) {
 	}
 	extra := rules.AttackKnockback(rules.EnchantedKnockback(held, &blow.context, c.attackKnockbackBase()), blow.feedback.Knockback)
 	oldVX, oldVY, oldVZ, oldImpulse := ent.mob.VX, ent.mob.VY, ent.mob.VZ, ent.mob.Impulse
-	hurt, ink, laid, softened := landMobHurt(ent, blow.damage, attacker, extra, held, blow.context, nil, int(target-ent.mob.ID-1))
+	var statuses sendList
+	hurt, ink, laid, softened := landMobHurt(&statuses, ent, blow.damage, attacker, extra, held, blow.context, nil, int(target-ent.mob.ID-1))
 	kb := c.srv.holdMobKnockback(ent, c.player.UUID, oldVX, oldVY, oldVZ, oldImpulse)
 	var thorns mobThorns
 	if laid {
@@ -3057,6 +3058,7 @@ func (c *client) attackMob(target int32) {
 	dealt := healthBefore - ent.mob.Health
 	resisted, absorbed := ent.mob.BlowResisted, ent.mob.BlowAbsorbed
 	c.srv.mobsMu.Unlock()
+	statuses.send()
 	if kb != nil {
 		vx, vy, vz := c.srv.applyMobKnockback(kb)
 		if hurt != nil {

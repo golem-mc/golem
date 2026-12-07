@@ -28,6 +28,7 @@ type HurtProbe struct {
 }
 
 type HurtResult struct {
+	Status   uint8
 	BodyHurt bool
 	Accepted bool
 	Softened bool

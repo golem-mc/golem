@@ -5,7 +5,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -30,7 +29,9 @@ type villagerGossip struct {
 	gossips    Gossips
 	lastDecay  int64
 	lastGossip int64
-	killer     uuid.UUID
+	scan       int
+	witnesses  []*Mob
+	level      World
 }
 
 func (m *Mob) PlayerReputation(id uuid.UUID) int32 { return m.vg.gossips.Reputation(id) }
@@ -52,13 +53,6 @@ func (m *Mob) OnReputationEvent(ev ReputationEvent, source uuid.UUID) {
 		m.vg.gossips.add(source, GossipMinorNegative, 25)
 	case ReputationVillagerKilled:
 		m.vg.gossips.add(source, GossipMajorNegative, 25)
-	}
-}
-
-func (m *Mob) villagerHurt(source HurtSource) {
-	m.OnReputationEvent(ReputationVillagerHurt, source.UUID)
-	if source.Player && m.Alive() {
-		m.queued = append(m.queued, MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusVillagerAngry})
 	}
 }
 
@@ -90,14 +84,40 @@ func (m *Mob) villagerGossipStep() {
 	vg.lastDecay = now
 }
 
-func (m *Mob) tellWitnesses(w World, others []*Mob) {
-	if m.vg.killer == uuid.Nil {
+func (m *Mob) resetWitnesses() {
+	m.vg.witnesses, m.vg.level = nil, nil
+	m.vg.scan = m.Rand.Intn(villagerDangerScan)
+}
+
+func (m *Mob) senseWitnesses(t *tickView) {
+	vg := &m.vg
+	if vg.scan--; vg.scan > 0 {
 		return
 	}
-	view := tickView{w: w}
-	for _, o := range others {
-		if o != m && o.Type == TypeVillager && o.Alive() && m.sees(&view, o) {
-			o.OnReputationEvent(ReputationVillagerKilled, m.vg.killer)
+	vg.scan = villagerDangerScan
+	vg.level = t.w
+	if bodies, ok := t.w.(*Bodies); ok {
+		vg.level = bodies.World
+	}
+	clear(vg.witnesses)
+	vg.witnesses = vg.witnesses[:0]
+	reach := m.followRange()
+	box := m.mobBox().Inflate(reach)
+	for _, o := range m.herdNearUnordered(t, reach) {
+		if o != m && o.Type == TypeVillager && o.Alive() && box.Crosses(o.mobBox()) {
+			vg.witnesses = append(vg.witnesses, o)
+		}
+	}
+}
+
+func (m *Mob) tellWitnesses(killer uuid.UUID) {
+	for _, o := range m.vg.witnesses {
+		if !o.Alive() {
+			continue
+		}
+		r := m.visibilityRange(&Player{Invisible: o.hasEffect(mobEffectInvisibility), Worn: o.Worn})
+		if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= r*r && m.seesPoint(m.vg.level, o.X, o.Y+o.EyeHeight(), o.Z) {
+			o.OnReputationEvent(ReputationVillagerKilled, killer)
 		}
 	}
 }

@@ -195,6 +195,8 @@ func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64
 	s.pendingExploder = src.exploder
 	hurt := m.HurtByCommand(amount, damageType, src.mobHurtSource(), src.directUUID, src.x, src.z, hs)
 	s.pendingExploder = nil // under mobsMu, which guards it
+	var statuses sendList
+	ent.collectHurtStatus(&statuses, hurt.Status)
 	var health []byte
 	var sends []mobSend
 	if hurt.BodyHurt {
@@ -208,6 +210,7 @@ func (s *Server) hurtMobTypedTaken(w *world.World, m *entity.Mob, amount float64
 	}
 	taken := healthBefore - m.Health
 	s.mobsMu.Unlock()
+	statuses.send()
 	if hurt.BodyHurt {
 		s.broadcastWorld(w, protocol.IDPlayEntityMetadata, health)
 		s.sendMobSends(sends)
