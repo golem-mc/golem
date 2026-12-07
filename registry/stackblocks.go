@@ -295,8 +295,12 @@ func weaponOf(value nbt.Tag) (protocol.WeaponComponent, bool) {
 
 func weaponTag(w protocol.WeaponComponent) *nbt.OrderedCompound {
 	out := nbt.NewOrderedCompound(2)
-	out.Set("item_damage_per_attack", nbt.Int(w.DamagePerAttack))
-	out.Set("disable_blocking_for_seconds", nbt.Float(w.DisableBlockingSeconds))
+	if w.DamagePerAttack != 1 {
+		out.Set("item_damage_per_attack", nbt.Int(w.DamagePerAttack))
+	}
+	if w.DisableBlockingSeconds != 0 {
+		out.Set("disable_blocking_for_seconds", nbt.Float(w.DisableBlockingSeconds))
+	}
 	return out
 }
 

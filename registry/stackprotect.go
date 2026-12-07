@@ -70,8 +70,10 @@ func withProtectionTags(components nbt.Compound, stack protocol.ItemStack) {
 		for _, e := range death {
 			effects.Items = append(effects.Items, consumeEffectTag(e))
 		}
-		tag := nbt.NewOrderedCompound(1)
-		tag.Set("death_effects", effects)
+		tag := &nbt.OrderedCompound{}
+		if len(death) > 0 {
+			tag.Set("death_effects", effects)
+		}
 		components["minecraft:death_protection"] = tag
 	}
 	if hasResistant {

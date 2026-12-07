@@ -31,6 +31,13 @@ func itemPrototypeValue(item, component int32) nbt.Tag {
 	return values.common
 }
 
+// KeepEmptyComponent makes the stack carry an explicitly set empty value for a component its item does not default.
+func KeepEmptyComponent(stack *protocol.ItemStack, component int32) {
+	if itemPrototypeValue(stack.ItemID, component) == nil {
+		stack.KeepEmpty(component)
+	}
+}
+
 func resetDefaultComponent(stack *protocol.ItemStack, component int32, value nbt.Tag) bool {
 	prototype := itemPrototypeValue(stack.ItemID, component)
 	if prototype == nil || !nbt.Equal(canonicalComponentList(value), prototype) {

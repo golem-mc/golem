@@ -166,6 +166,7 @@ func (s *ItemStack) clearComponent(component int32) {
 	case DataComponentMapDecorations:
 		s.MapDecorations, s.mapDecorationOrder = nil, nil
 	}
+	s.kept &^= keptBit(component)
 	s.clearRaw(component)
 }
 
@@ -177,6 +178,7 @@ func (s *ItemStack) clearRemoval(component int32) {
 
 func (s *ItemStack) SetDamage(damage int32) {
 	s.Damage = damage
+	s.kept &^= keptDamage
 	s.clearRemoval(DataComponentDamage)
 	if damage > 0 {
 		s.NotePatch(DataComponentDamage)
@@ -224,6 +226,7 @@ func (s *ItemStack) SetContainerPatch(contents []ItemStack, keepEmpty bool) {
 
 func (s *ItemStack) SetRecipes(recipes []string) {
 	s.Recipes = recipes
+	s.kept &^= keptRecipes
 	s.clearRemoval(DataComponentRecipes)
 	if len(recipes) > 0 {
 		s.NotePatch(DataComponentRecipes)

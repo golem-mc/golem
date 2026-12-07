@@ -55,6 +55,8 @@ type ItemStack struct {
 
 	patchOrder []int32
 
+	kept uint8
+
 	stackIdentity uint64
 }
 
@@ -90,7 +92,7 @@ func (s *ItemStack) SamePtr(other *ItemStack) bool {
 	if s.ItemID != other.ItemID {
 		return false
 	}
-	if s.Damage != other.Damage || s.RepairCost != other.RepairCost ||
+	if !s.sameKeptEmpty(other) || s.Damage != other.Damage || s.RepairCost != other.RepairCost ||
 		s.GlintOverride != other.GlintOverride || s.Unbreakable != other.Unbreakable ||
 		s.Intangible != other.Intangible || !slices.Equal(s.intangibleLoaded, other.intangibleLoaded) ||
 		s.Removed != other.Removed {
@@ -325,10 +327,10 @@ func (b *Buffer) PutComponentData(s ItemStack, component int32) {
 
 func componentsOf(s ItemStack) []int32 {
 	var ids []int32
-	if len(s.MapDecorations) > 0 {
+	if len(s.MapDecorations) > 0 || s.KeptEmpty(DataComponentMapDecorations) {
 		ids = append(ids, DataComponentMapDecorations)
 	}
-	if s.Damage > 0 {
+	if s.Damage > 0 || s.KeptEmpty(DataComponentDamage) {
 		ids = append(ids, DataComponentDamage)
 	}
 	if s.Unbreakable {
@@ -346,7 +348,7 @@ func componentsOf(s ItemStack) []int32 {
 	if s.GlintOverride != GlintUnset {
 		ids = append(ids, DataComponentEnchantmentGlintOverride)
 	}
-	if len(s.StoredEnchantments) > 0 {
+	if len(s.StoredEnchantments) > 0 || s.KeptEmpty(DataComponentStoredEnchantments) {
 		ids = append(ids, DataComponentStoredEnchantments)
 	}
 	if s.Container != nil {
@@ -828,7 +830,7 @@ func (r *Reader) ReadHashedSlot() (HashedSlot, bool) {
 }
 
 func (s ItemStack) HasPatch() bool {
-	return s.Damage != 0 || len(s.Enchantments) > 0 || len(s.StoredEnchantments) > 0 ||
+	return s.Damage != 0 || s.kept != 0 || len(s.Enchantments) > 0 || len(s.StoredEnchantments) > 0 ||
 		s.CustomName != nil || s.RepairCost != 0 || s.GlintOverride != 0 ||
 		s.Unbreakable || s.Intangible || s.Removed != (Removals{}) ||
 		s.Container != nil || s.Lock != nil || len(s.DebugStick) > 0 ||

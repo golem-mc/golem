@@ -9,7 +9,7 @@ func (s *ItemStack) SetCustomData(tag nbt.Compound) {
 }
 
 func (s *ItemStack) SetCustomDataTag(tag nbt.CompoundTag) {
-	if tag == nil || len(tag.Entries()) == 0 {
+	if tag == nil {
 		s.dropRaw(DataComponentCustomData)
 		return
 	}
