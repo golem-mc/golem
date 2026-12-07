@@ -77,3 +77,29 @@ func TestUseRemainderGoesToInventoryOrDropsWithComponents(t *testing.T) {
 		})
 	}
 }
+
+func TestUsingTheLastItemLeavesItsRemainderInHand(t *testing.T) {
+	t.Parallel()
+	for _, item := range []string{"stone", "bone_meal", "powder_snow_bucket", "snowball"} {
+		t.Run(item, func(t *testing.T) {
+			const name = "User"
+			srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), name, servertest.OpsListing(t, name))
+			giveHeld(t, srv, c, name, item+`[use_remainder={id:"stick"}]`)
+			servertest.HoldTicks(t, srv)
+			switch item {
+			case "snowball":
+				servertest.UseHeld(c, 0, 0)
+			case "bone_meal":
+				srv.SetBlock(2, 63, 0, registry.BlockFarmland.DefaultState())
+				srv.SetBlock(2, 64, 0, registry.BlockWheat.DefaultState())
+				c.UseBlock(2, 64, 0)
+			default:
+				c.UseBlock(2, 63, 0)
+			}
+			c.Settle()
+			if got := srv.InventorySlot(name, player.HotbarSlot); got.ItemID != int32(registry.ItemStick) || got.Count != 1 {
+				t.Fatalf("hand after using %s = %v x %d, want one stick", item, registry.Item(got.ItemID), got.Count)
+			}
+		})
+	}
+}

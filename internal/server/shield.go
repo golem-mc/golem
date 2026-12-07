@@ -99,7 +99,16 @@ func (c *client) tickShield() {
 	}
 }
 
+func (c *client) onCooldown(stack protocol.ItemStack) bool {
+	c.shieldMu.Lock()
+	defer c.shieldMu.Unlock()
+	return c.itemCooldownTicks(stack) > 0
+}
+
 func (c *client) itemCooldownTicks(stack protocol.ItemStack) int32 {
+	if len(c.cooldowns) == 0 {
+		return 0
+	}
 	return c.cooldowns[registry.CooldownGroup(stack)]
 }
 

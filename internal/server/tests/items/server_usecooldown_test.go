@@ -54,3 +54,51 @@ func expectUseCooldown(t *testing.T, srv *server.Server, c *servertest.Client, g
 		t.Fatalf("no Set Cooldown for %s", group)
 	}
 }
+
+func TestUsingAnItemOnABlockStartsItsCooldown(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode, item, count string
+		block             registry.Block
+	}{
+		{"survival", "stone", " 2", registry.BlockStone},
+		{"creative", "stone", "", registry.BlockStone},
+		{"survival", "flint_and_steel", "", registry.BlockFire},
+	} {
+		t.Run(tc.mode+"/"+tc.item, func(t *testing.T) {
+			const name = "Builder"
+			cfg := servertest.SurvivalTestConfig()
+			cfg.GameMode = tc.mode
+			srv, c := servertest.Join(t, cfg, name, servertest.OpsListing(t, name))
+			stack := giveHeld(t, srv, c, name, tc.item+`[use_cooldown={seconds:5},use_remainder={id:"stick"}]`+tc.count)
+			servertest.HoldTicks(t, srv)
+			c.PlaceBlock(2, 63, 0, protocol.FaceEast)
+			c.UseBlock(2, 63, 0)
+			expectUseCooldown(t, srv, c, "minecraft:"+tc.item, 100)
+			if got := registry.BlockOf(srv.BlockAt(2, 64, 0)); got != tc.block {
+				t.Fatalf("first use placed %v, want %v", got, tc.block)
+			}
+			c.UseBlock(3, 63, 0)
+			srv.SetBlock(2, 64, 1, registry.BlockLever.DefaultState())
+			c.UseBlock(2, 64, 1)
+			c.Settle()
+			if got := registry.BlockOf(srv.BlockAt(3, 64, 0)); got != registry.BlockAir {
+				t.Errorf("second use placed %v during cooldown", got)
+			}
+			if !registry.StateBool(srv.BlockAt(2, 64, 1), registry.PropPowered) {
+				t.Error("lever did not switch on during cooldown")
+			}
+			if got := srv.InventorySlot(name, player.HotbarSlot); got.ItemID != stack.ItemID || got.Count != 1 {
+				t.Errorf("hand after use = %v x %d, want one %s", registry.Item(got.ItemID), got.Count, tc.item)
+			}
+			extra := srv.InventorySlot(name, player.HotbarSlot+1)
+			if stack.Count > 1 {
+				if extra.ItemID != int32(registry.ItemStick) || extra.Count != 1 {
+					t.Errorf("extra remainder = %v x %d, want one stick", registry.Item(extra.ItemID), extra.Count)
+				}
+			} else if !extra.Empty() {
+				t.Errorf("using an item without spending it gave an extra %v", registry.Item(extra.ItemID))
+			}
+		})
+	}
+}

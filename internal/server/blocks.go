@@ -799,50 +799,29 @@ func (c *client) placeBlock(hand, x, y, z int32, ctx rules.PlacementContext) err
 			return err
 		}
 	}
-	if c.denyItemUse {
+	held := c.heldItem(hand)
+	if c.denyItemUse || held.Empty() || c.onCooldown(held) {
 		return c.useItemOnTail(w, x, y, z, ctx.Face)
 	}
 	if !rules.ModeMayBuild(c.player.GameMode()) &&
-		!rules.CanPlaceOnInAdventureMode(c.heldItem(hand), adventureTarget(w, x, y, z, w.BlockAt(x, y, z))) {
+		!rules.CanPlaceOnInAdventureMode(held, adventureTarget(w, x, y, z, w.BlockAt(x, y, z))) {
 		return c.useItemOnTail(w, x, y, z, ctx.Face)
 	}
 	u := useOnClick{hand: hand, x: x, y: y, z: z, ctx: ctx}
-	if used, err := c.useHeldItemOn(u); used {
-		if err != nil {
-			return err
-		}
-		return c.useItemOnTail(w, x, y, z, ctx.Face)
-	}
-	item := registry.Item(c.heldItem(hand).ItemID)
-	consumed, err := c.placeHeldBlock(w, hand, x, y, z, ctx)
+	used, err := c.useHeldItemOn(u, held)
 	if err != nil {
 		return err
 	}
-	if _, block := item.Block(); !consumed && block {
-		c.useSwing = swingPredicted
-		consumed, err = blockTransformerUseOn.use(c, u)
-		if err != nil {
-			return err
-		}
-		if !consumed {
-			c.useSwing = swingNone
-		}
-	}
-	if consumed && item == registry.ItemPowderSnowBucket && c.player.GameMode() != protocol.GameModeCreative {
-		c.filledResult(hand, protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}, false)
+	c.itemUsedOn = used
+	if used {
+		c.finishItemUse(hand, held, useOnBlock)
 	}
 	return c.useItemOnTail(w, x, y, z, ctx.Face)
 }
 
-func (c *client) placeHeldBlock(w *world.World, hand, x, y, z int32, ctx rules.PlacementContext) (placed bool, err error) {
-	stack := c.heldItem(hand)
-	if stack.Empty() {
-		return false, nil
-	}
-	block, ok := registry.Item(stack.ItemID).Block()
-	if !ok {
-		return false, nil
-	}
+func (c *client) placeHeldBlock(u useOnClick, stack protocol.ItemStack, block registry.Block) (placed bool, err error) {
+	w := c.theWorld()
+	hand, x, y, z, ctx := u.hand, u.x, u.y, u.z, u.ctx
 	defaultState := block.DefaultState()
 	if rules.IsGameMasterBlock(registry.BlockOf(defaultState)) && !c.canUseGameMasterBlocks() {
 		return false, nil
@@ -977,7 +956,6 @@ func (c *client) placedBlockTail(w *world.World, tool protocol.ItemStack, sound 
 
 	c.srv.updateNeighborShapes(w, x, y, z)
 	c.srv.blockChanged(w, x, y, z, old)
-	c.itemUsedOn = true
 	c.useSwing = swingPredicted
 	c.placedBlockAdvancements(w, x, y, z, tool)
 	c.srv.gameEvent(w, rules.GameEventBlockPlace, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5,

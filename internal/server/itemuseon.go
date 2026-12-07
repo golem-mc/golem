@@ -29,14 +29,10 @@ var itemUsesOn = []itemUseOn{
 		return handled, err
 	}},
 	{itemIs(registry.ItemDebugStick), func(c *client, u useOnClick) (bool, error) {
-		if !c.holdsDebugStick(u.hand) {
+		if !c.holdsDebugStick(u.hand) || !c.debugStick(u.hand, u.x, u.y, u.z, true) {
 			return false, nil
 		}
-		if c.debugStick(u.hand, u.x, u.y, u.z, true) {
-			c.awardItemStat(registry.StatTypeUsed, c.heldItem(u.hand).ItemID, 1)
-		} else {
-			c.useSwing = swingNone
-		}
+		c.awardUsedHeld(u.hand)
 		return true, nil
 	}},
 	{func(s protocol.ItemStack) bool {
@@ -59,11 +55,7 @@ var itemUsesOn = []itemUseOn{
 		return c.useBrush(u.hand), nil
 	}},
 	{itemIs(registry.ItemHoneycomb, registry.ItemShears), func(c *client, u useOnClick) (bool, error) {
-		if !c.useTool(u.hand, u.x, u.y, u.z) {
-			return false, nil
-		}
-		c.itemUsedOn = true
-		return true, nil
+		return c.useTool(u.hand, u.x, u.y, u.z), nil
 	}},
 	{itemIs(registry.ItemBoneMeal), func(c *client, u useOnClick) (bool, error) {
 		return c.useBoneMeal(u.hand, u.x, u.y, u.z, u.ctx.Face)
@@ -96,35 +88,45 @@ var itemUsesOn = []itemUseOn{
 		return c.placeMinecart(u.hand, u.x, u.y, u.z)
 	}},
 	{itemIs(registry.ItemCompass), func(c *client, u useOnClick) (bool, error) {
-		handled, err := c.lockLodestone(u.hand, u.x, u.y, u.z)
-		if handled {
-			c.itemUsedOn = true
-		}
-		return handled, err
+		return c.lockLodestone(u.hand, u.x, u.y, u.z)
 	}},
 	{func(s protocol.ItemStack) bool { return registry.Item(s.ItemID).IsMap() }, func(c *client, u useOnClick) (bool, error) {
 		return c.toggleMapBanner(u.hand, u.x, u.y, u.z), nil
 	}},
 	blockTransformerUseOn,
-	{func(s protocol.ItemStack) bool { return rules.PlacesOnWater(registry.Item(s.ItemID)) }, func(c *client, _ useOnClick) (bool, error) {
-		c.useSwing = swingNone
-		return true, nil
-	}},
 }
 
-func (c *client) useHeldItemOn(u useOnClick) (used bool, err error) {
-	held := c.heldItem(u.hand)
+func (c *client) useHeldItemOn(u useOnClick, held protocol.ItemStack) (used bool, err error) {
 	for _, entry := range itemUsesOn {
 		if !entry.matches(held) {
 			continue
 		}
 		c.useSwing = swingPredicted
-		if used, err := entry.use(c, u); used {
-			return true, err
+		if used, err := entry.use(c, u); used || err != nil {
+			return used, err
 		}
 		c.useSwing = swingNone
 	}
-	return false, nil
+	item := registry.Item(held.ItemID)
+	block, ok := item.Block()
+	if !ok || rules.PlacesOnWater(item) {
+		return false, nil
+	}
+	used, err = c.placeHeldBlock(u, held, block)
+	if err != nil {
+		return used, err
+	}
+	if !used {
+		c.useSwing = swingPredicted
+		used, err = blockTransformerUseOn.use(c, u)
+		if !used {
+			c.useSwing = swingNone
+		}
+	}
+	if used && err == nil && item == registry.ItemPowderSnowBucket && c.player.GameMode() != protocol.GameModeCreative {
+		c.filledResult(u.hand, protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}, false)
+	}
+	return used, err
 }
 
 func itemIs(items ...registry.Item) func(protocol.ItemStack) bool {

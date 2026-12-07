@@ -159,10 +159,7 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 		return nil
 	}
 	held := c.heldItem(hand)
-	c.shieldMu.Lock()
-	cooling := c.itemCooldownTicks(held)
-	c.shieldMu.Unlock()
-	if cooling > 0 {
+	if c.onCooldown(held) {
 		c.ackBlock(seq)
 		return nil
 	}
@@ -173,7 +170,7 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 	if equipped {
 		c.useSwing = swingPredicted
 		if rules.DefaultUseIsInstant(held) {
-			c.startUseCooldown(held)
+			c.finishItemUse(hand, held, useInAir)
 		}
 		c.ackBlock(seq)
 		return nil
@@ -196,7 +193,7 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 		c.useSwing = swingPredicted
 		if use(hand) {
 			if rules.DefaultUseIsInstant(held) {
-				c.startUseCooldown(held)
+				c.finishItemUse(hand, held, useInAir)
 			}
 			break
 		}
@@ -674,12 +671,9 @@ func (c *client) sendBuildLimitIfRefused(hand int32, held protocol.ItemStack, cl
 	if c.blockUseConsumed || held.Empty() || !placesBlockOrFluid(registry.Item(held.ItemID)) {
 		return
 	}
-	c.shieldMu.Lock()
-	cooling := c.itemCooldownTicks(held)
-	c.shieldMu.Unlock()
 	now := c.heldItem(hand)
 	off := protocol.FaceOffset[face]
-	if cooling > 0 || now.ItemID != held.ItemID || now.Count != held.Count ||
+	if c.onCooldown(held) || now.ItemID != held.ItemID || now.Count != held.Count ||
 		w.BlockAt(x, y, z) != clicked || w.BlockAt(x+off[0], y+off[1], z+off[2]) != beside {
 		return
 	}

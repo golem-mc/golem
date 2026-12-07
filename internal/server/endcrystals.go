@@ -434,7 +434,7 @@ func (c *client) attackEndCrystal(target int32) bool {
 	return true
 }
 
-func (c *client) placeEndCrystal(hand, x, y, z int32) (handled bool, err error) {
+func (c *client) placeEndCrystal(hand, x, y, z int32) (bool, error) {
 	c.useSwing = swingNone
 	stack := c.heldItem(hand)
 	if registry.Item(stack.ItemID) != registry.ItemEndCrystal {
@@ -442,10 +442,10 @@ func (c *client) placeEndCrystal(hand, x, y, z int32) (handled bool, err error) 
 	}
 	w := c.theWorld()
 	if !entity.EndCrystalCanStandOn(w.BlockAt(x, y, z), w.BlockAt(x, y+1, z)) {
-		return true, nil
+		return false, nil
 	}
 	if c.srv.boxTaken(w, entity.EndCrystalPlacementBox(x, y+1, z)) {
-		return true, nil
+		return false, nil
 	}
 	ent := c.srv.newEndCrystalEntity(w, float64(x)+0.5, float64(y+1), float64(z)+0.5)
 	ent.crystal.ShowBottom = false

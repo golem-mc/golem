@@ -84,24 +84,21 @@ func (c *client) useSpawnEgg(hand, x, y, z, face int32) bool {
 	if name, typ, ok := nonMobEgg(held); ok {
 		block := registry.BlockOf(w.BlockAt(x, y, z))
 		if block == registry.BlockSpawner || block == registry.BlockTrialSpawner {
-			c.useSwing = swingNone
-			return true
+			return false
 		}
 		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, registry.EntityType(typ).Size().Width/2)
 		c.spawnNonMobEgg(hand, held, name, typ, px, py, pz, cx, cy, cz)
 		return true
 	}
 	if !simulated || !entity.AllowedAt(kind, w.Difficulty()) {
-		c.useSwing = swingNone
-		return true
+		return false
 	}
 	block := registry.BlockOf(w.BlockAt(x, y, z))
 	if block == registry.BlockSpawner || block == registry.BlockTrialSpawner {
 		if !c.theWorld().BoolRule(world.RuleSpawnerBlocks) {
-			c.useSwing = swingNone
 			c.send(protocol.IDPlaySystemChat,
 				systemChatPayload(protocol.Text{Translate: "advMode.notEnabled.spawner"}, false))
-			return true
+			return false
 		}
 		var data nbt.Compound
 		if c.PermLevel() >= command.PermLevelModerators {

@@ -219,15 +219,14 @@ func (s *Server) hangingNearCell(w *world.World, x, z int32) ([]*paintingEntity,
 	return s.hangingNear(w, float64(x-4), float64(z-4), float64(x+5), float64(z+5))
 }
 
-func (c *client) placePainting(hand, x, y, z, face int32) (handled bool, err error) {
+func (c *client) placePainting(hand, x, y, z, face int32) (bool, error) {
 	c.useSwing = swingNone
 	stack := c.heldItem(hand)
 	if registry.Item(stack.ItemID) != registry.ItemPainting {
 		return false, nil
 	}
 	if face == protocol.FaceTop || face == protocol.FaceBottom {
-		c.useSwing = swingNone
-		return true, nil
+		return false, nil
 	}
 	w := c.theWorld()
 	off := protocol.FaceOffset[face]
@@ -244,11 +243,10 @@ func (c *client) placePainting(hand, x, y, z, face int32) (handled bool, err err
 		tell, ok = c.srv.hangPainting(w, hx, hy, hz, face, stack)
 	}
 	if !ok {
-		c.useSwing = swingNone
 		return true, nil
 	}
 	if !c.srv.hangingPlaced(c, w, tell.uuid, tell.id, x, y, z, face) {
-		return true, nil
+		return false, nil
 	}
 	if !tell.silent {
 		c.srv.broadcastNear(w, tell.centreX, tell.centreY, tell.centreZ,

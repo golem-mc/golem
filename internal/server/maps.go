@@ -41,10 +41,11 @@ func (c *client) toggleMapBanner(hand, x, y, z int32) bool {
 	if !ok {
 		return true
 	}
-	if banner, ok := w.BannerAt(x, y, z); ok {
-		c.srv.maps.ToggleBanner(id, banner)
+	if banner, ok := w.BannerAt(x, y, z); ok && c.srv.maps.ToggleBanner(id, banner) {
+		return true
 	}
-	return true
+	_, hasMap := c.srv.maps.Get(id)
+	return !hasMap
 }
 
 func (c *client) handleUseMap(hand int32) bool {

@@ -25,36 +25,36 @@ func StackConsumable(stack protocol.ItemStack) (Consumable, bool) {
 		return Consumable{}, false
 	}
 	own, ok := stack.ConsumableOf()
-	remainder, hasRemainder := stack.UseRemainderOf()
-	removedRemainder := stack.Removes(protocol.DataComponentUseRemainder)
-	if !ok && !hasRemainder && !removedRemainder {
-		return ConsumableOf(stack.ItemID)
-	}
 	var c Consumable
 	if ok {
 		c = Consumable{
-			Seconds:   own.Seconds,
-			Sound:     own.Sound,
-			Drink:     own.Animation == protocol.ItemUseAnimationDrink,
-			Remainder: ConsumableRemainderOf(stack.ItemID),
+			Seconds: own.Seconds,
+			Sound:   own.Sound,
+			Drink:   own.Animation == protocol.ItemUseAnimationDrink,
 		}
 		for _, e := range own.Effects {
 			c.Effects = append(c.Effects, consumeEffectOf(e))
 		}
-	} else {
-		if c, ok = ConsumableOf(stack.ItemID); !ok {
-			return Consumable{}, false
-		}
+	} else if c, ok = ConsumableOf(stack.ItemID); !ok {
+		return Consumable{}, false
 	}
-	if removedRemainder {
-		c.Remainder = protocol.ItemStack{}
-	} else if hasRemainder {
-		if remainder.Count > StackMaxStackSize(remainder) {
-			remainder = protocol.ItemStack{}
-		}
-		c.Remainder = remainder
-	}
+	c.Remainder, _ = StackUseRemainder(stack)
 	return c, true
+}
+
+// StackUseRemainder returns the stack created by a use_remainder component, if present.
+func StackUseRemainder(stack protocol.ItemStack) (protocol.ItemStack, bool) {
+	if stack.Removes(protocol.DataComponentUseRemainder) {
+		return protocol.ItemStack{}, false
+	}
+	if remainder, ok := stack.UseRemainderOf(); ok {
+		if remainder.Count > StackMaxStackSize(remainder) {
+			return protocol.ItemStack{}, true
+		}
+		return remainder, true
+	}
+	remainder := ConsumableRemainderOf(stack.ItemID)
+	return remainder, !remainder.Empty()
 }
 
 // StackFood returns what a meal of the stack restores: its own food component, else its item's default.

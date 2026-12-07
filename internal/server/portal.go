@@ -57,9 +57,9 @@ func (c *client) useFlintAndSteel(hand, x, y, z, face int32) (bool, error) {
 	if held.Empty() || held.ItemID != int32(registry.ItemFlintAndSteel) {
 		return false, nil
 	}
-	return true, c.lightWithFire(hand, x, y, z, face, false, func() float32 {
+	return c.lightWithFire(hand, x, y, z, face, false, func() float32 {
 		return 0.8 + c.srv.soundRng.Float32()*0.4
-	}, registry.SoundItemFlintandsteelUse, c, func() { c.wearHeld(hand, 1) })
+	}, registry.SoundItemFlintandsteelUse, c, func() { c.wearHeld(hand, 1) }), nil
 }
 
 func (c *client) useFireCharge(hand, x, y, z, face int32) (bool, error) {
@@ -67,21 +67,19 @@ func (c *client) useFireCharge(hand, x, y, z, face int32) (bool, error) {
 	if held.Empty() || held.ItemID != int32(registry.ItemFireCharge) {
 		return false, nil
 	}
-	return true, c.lightWithFire(hand, x, y, z, face, true, func() float32 {
+	return c.lightWithFire(hand, x, y, z, face, true, func() float32 {
 		return (c.srv.soundRng.Float32()-c.srv.soundRng.Float32())*0.2 + 1.0
-	}, registry.SoundItemFirechargeUse, nil, func() { c.spendHeld(hand) })
+	}, registry.SoundItemFirechargeUse, nil, func() { c.spendHeld(hand) }), nil
 }
 
-func (c *client) lightWithFire(hand, x, y, z, face int32, placeEventAtFire bool, pitch func() float32, sound registry.Sound, deaf *client, use func()) error {
-	c.useSwing = swingNone
+func (c *client) lightWithFire(hand, x, y, z, face int32, placeEventAtFire bool, pitch func() float32, sound registry.Sound, deaf *client, use func()) bool {
 	if face < 0 || int(face) >= len(protocol.FaceOffset) {
-		return nil
+		return false
 	}
 	w := c.theWorld()
 	held := c.heldItem(hand).ItemID
 	spend := use
 	use = func() {
-		c.useSwing = swingPredicted
 		c.awardItemStat(registry.StatTypeUsed, held, 1)
 		spend()
 	}
@@ -94,18 +92,18 @@ func (c *client) lightWithFire(hand, x, y, z, face int32, placeEventAtFire bool,
 	cancelled := func(bx, by, bz int32) bool { return c.pluginIgnite(bx, by, bz, placeEventAtFire) }
 	if lit, ok := rules.FlintLight(w.BlockAt(x, y, z)); ok {
 		if cancelled(x, y, z) {
-			return nil
+			return false
 		}
 		play(x, y, z)
 		c.setUsedBlock(w, x, y, z, lit)
 		c.gameEventAtCell(rules.GameEventBlockChange, x, y, z)
 		use()
-		return nil
+		return true
 	}
 	offset := protocol.FaceOffset[face]
 	nx, ny, nz := x+offset[0], y+offset[1], z+offset[2]
 	if state := w.BlockAt(nx, ny, nz); !world.IsKnownAirState(state) {
-		return nil
+		return false
 	}
 	placed := func() {
 		if placeEventAtFire {
@@ -116,25 +114,25 @@ func (c *client) lightWithFire(hand, x, y, z, face int32, placeEventAtFire bool,
 		}
 	}
 	if c.pluginListening(pluginruntime.BlockIgnite) && c.srv.portalFrameLit(w, nx, ny, nz) && cancelled(nx, ny, nz) {
-		return nil
+		return false
 	}
 	if c.srv.ignitePortalAt(w, nx, ny, nz) {
 		play(nx, ny, nz)
 		placed()
 		use()
-		return nil
+		return true
 	}
 	if !rules.FireSurvivesAt(w, nx, ny, nz) {
-		return nil
+		return false
 	}
 	if cancelled(nx, ny, nz) {
-		return nil
+		return false
 	}
 	c.srv.portalChange(w, nx, ny, nz, rules.FireStateForPlacement(w, nx, ny, nz))
 	placed()
 	use()
 	play(nx, ny, nz)
-	return nil
+	return true
 }
 
 func (c *client) useEnderEye(hand, x, y, z int32) (bool, error) {

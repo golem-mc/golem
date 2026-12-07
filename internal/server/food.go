@@ -125,7 +125,6 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.consumedItemAdvancements(held)
-	c.startUseCooldown(held)
 	if food, ok := registry.StackFood(held); ok {
 		c.srv.broadcastSoundHolder(c.theWorld(),
 			use.Sound, protocol.SoundCategoryNeutral, pos.X, pos.Y, pos.Z, 1.0, c.srv.eatFoodPitch())
@@ -160,38 +159,7 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 	at := c.player.Position()
 	c.srv.gameEvent(c.theWorld(), ev, at.X, at.Y, at.Z, c.gameEventContext(0))
 
-	if c.player.GameMode() != protocol.GameModeCreative {
-		var payload []byte
-		var visible, extra, spent bool
-		c.player.Inventory(func(inv *player.Inventory) {
-			slot := rules.SlotOfHand(inv, hand)
-			stack := inv.Slots[slot]
-			stack.Count--
-			if stack.Count <= 0 {
-				spent = true
-				stack = use.Remainder
-			} else {
-				extra = !use.Remainder.Empty()
-			}
-			inv.Set(slot, stack)
-			payload = inv.WindowSlot(playerWindowID, int32(slot), stack)
-			visible = player.VisibleSlot(inv, slot)
-		})
-		c.send(protocol.IDPlayContainerSlot, payload)
-		if visible {
-			c.broadcastEquipment()
-		}
-		if spent {
-			c.spendUse()
-		}
-		if extra {
-			remainder := use.Remainder
-			if left := c.addToInventory(remainder); left > 0 {
-				remainder.Count = left
-				c.throwItem(remainder)
-			}
-		}
-	}
+	c.finishItemUse(hand, held, finishMeal)
 	c.updateAppearance(func(a *player.Appearance) { a.Eating = false })
 	return hurts
 }

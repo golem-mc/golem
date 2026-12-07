@@ -36,7 +36,7 @@ func isCushionItem(s protocol.ItemStack) bool {
 	return ok
 }
 
-func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (handled bool, err error) {
+func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (bool, error) {
 	c.useSwing = swingNone
 	stack := c.heldItem(hand)
 	color, ok := cushionColorOfItem(registry.Item(stack.ItemID))
@@ -53,13 +53,13 @@ func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (
 		face, clickY = f, hitY
 	}
 	if face != protocol.FaceTop {
-		return true, nil
+		return false, nil
 	}
 	ex, ez := float64(x)+0.5, float64(z)+0.5
 	minX, minY, minZ, maxX, maxY, maxZ := entity.FixtureBox(entity.FixtureCushion, nil, ex, clickY, ez)
 	if !rules.CushionCanBePlacedAt(w, minX, minY, minZ, maxX, maxY, maxZ) ||
 		s.cushionOverlaps(w, minX, minY, minZ, maxX, maxY, maxZ) {
-		return true, nil
+		return false, nil
 	}
 	if stack.Removes(protocol.DataComponentCushionColor) {
 		color = 0 // vanilla: Cushion.DEFAULT_COLOR
@@ -70,7 +70,7 @@ func (c *client) placeCushion(hand, x, y, z int32, ctx rules.PlacementContext) (
 	cushionItemData(tag, stack)
 	ent := fixtureOfTag(s, w, summonTag(tag, entity.FixtureCushion, ex, clickY, ez))
 	if ent == nil {
-		return true, nil
+		return false, nil
 	}
 	ent.yaw, ent.pitch = rules.CushionYaw(pos.Yaw), 0
 	c.useSwing = swingPredicted

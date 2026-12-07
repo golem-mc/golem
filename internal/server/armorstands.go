@@ -303,14 +303,14 @@ func (c *client) armorStandWithinReach(ent *armorStandEntity, attack bool) bool 
 		minX, minY, minZ, maxX, maxY, maxZ)
 }
 
-func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err error) {
+func (c *client) placeArmorStand(hand, x, y, z, face int32) (bool, error) {
 	c.useSwing = swingNone
 	stack := c.heldItem(hand)
 	if registry.Item(stack.ItemID) != registry.ItemArmorStand {
 		return false, nil
 	}
 	if face == protocol.FaceBottom {
-		return true, nil
+		return false, nil
 	}
 	w := c.theWorld()
 	ctx := rules.PlacementContext{Face: face, ReplacingClickedOn: true, CursorX: 0.5, CursorY: 0.5, CursorZ: 0.5}
@@ -319,12 +319,12 @@ func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err e
 		off := protocol.FaceOffset[face]
 		nx, ny, nz = x+off[0], y+off[1], z+off[2]
 		if !rules.CanBeReplaced(w.BlockAt(nx, ny, nz), registry.Block(registry.BlockCount), rules.PlacementContext{Face: face}) {
-			return true, nil
+			return false, nil
 		}
 	}
 	box := entity.ArmorStandPlacementBox(nx, ny, nz)
 	if w.BoxCollides(box.Corners()) || c.srv.boxTaken(w, box) {
-		return true, nil
+		return false, nil
 	}
 	spawnY := float64(ny) + w.SpawnYOffset(nx, ny, nz, true, entity.ArmorStandWidth/2)
 	ent := c.srv.newArmorStandEntity(w, float64(nx)+0.5, spawnY, float64(nz)+0.5)
@@ -333,7 +333,7 @@ func (c *client) placeArmorStand(hand, x, y, z, face int32) (handled bool, err e
 	c.useSwing = swingPredicted
 	standTracker.register(c.srv, ent)
 	if !c.srv.bodySpawned(ent.uuid, plugin.SpawnDefault) {
-		return true, nil
+		return false, nil
 	}
 	c.gameEventAt(rules.GameEventEntityPlace, ent.stand.X, ent.stand.Y, ent.stand.Z, 0)
 	c.srv.broadcastSoundID(w, soundArmorStandPlace, protocol.SoundCategoryBlock,

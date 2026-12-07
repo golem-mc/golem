@@ -273,7 +273,7 @@ func frameSees(f *frameEntity, x, z float64, chunkRadius int32, pct int) bool {
 	return inTrackingRange(x, z, float64(f.x), float64(f.z), frameTracker.rangeChunks, pct, chunkRadius)
 }
 
-func (c *client) placeItemFrame(hand, x, y, z, face int32) (handled bool, err error) {
+func (c *client) placeItemFrame(hand, x, y, z, face int32) (bool, error) {
 	c.useSwing = swingNone
 	stack := c.heldItem(hand)
 	var glow bool
@@ -287,14 +287,14 @@ func (c *client) placeItemFrame(hand, x, y, z, face int32) (handled bool, err er
 	w := c.theWorld()
 	off := protocol.FaceOffset[face]
 	if hy := y + off[1]; hy < w.MinY() || hy >= w.MinY()+w.Height() {
-		return true, nil
+		return false, nil
 	}
 	tell, hangs := c.srv.hangFrame(w, x+off[0], y+off[1], z+off[2], face, glow, stack)
 	if !hangs {
 		return true, nil
 	}
 	if !c.srv.hangingPlaced(c, w, tell.uuid, tell.id, x, y, z, face) {
-		return true, nil
+		return false, nil
 	}
 	if !tell.silent {
 		c.srv.broadcastSoundID(w, soundFrame(tell.glow, framePlace), protocol.SoundCategoryNeutral,

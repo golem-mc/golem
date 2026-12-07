@@ -1137,6 +1137,62 @@ func (c *client) dropHeld(wholeStack bool) error {
 	return nil
 }
 
+type itemUseKind uint8
+
+const (
+	useInAir itemUseKind = iota
+	useOnBlock
+	finishMeal
+)
+
+func (c *client) finishItemUse(hand int32, before protocol.ItemStack, kind itemUseKind) {
+	defer c.startUseCooldown(before)
+	if c.player.GameMode() == protocol.GameModeCreative {
+		return
+	}
+	remainder, hasRemainder := registry.StackUseRemainder(before)
+	if kind != finishMeal && !hasRemainder {
+		return
+	}
+	var payload []byte
+	var spent, extra bool
+	c.player.Inventory(func(inv *player.Inventory) {
+		slot := rules.SlotOfHand(inv, hand)
+		stack := inv.Slots[slot]
+		switch {
+		case kind == finishMeal:
+			stack.Count--
+			spent = stack.Empty()
+		case kind == useOnBlock && stack.ItemID != before.ItemID:
+			// A block use can put a container in the hand after spending the original stack.
+			stack = protocol.ItemStack{}
+		case stack.Count >= before.Count:
+			return
+		}
+		if stack.Empty() {
+			stack = remainder
+		} else {
+			extra = !remainder.Empty()
+			if kind != finishMeal {
+				return
+			}
+		}
+		if !stack.Equal(inv.Slots[slot]) {
+			payload, _ = c.setSlotUnder(inv, slot, stack)
+		}
+	})
+	if payload != nil {
+		c.send(protocol.IDPlayContainerSlot, payload)
+		c.broadcastEquipment()
+	}
+	if spent {
+		c.spendUse()
+	}
+	if extra {
+		c.takeResult(remainder)
+	}
+}
+
 func (c *client) consumeHeld(hand int32) error {
 	var slot int
 	var stack protocol.ItemStack
