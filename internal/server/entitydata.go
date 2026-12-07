@@ -1779,11 +1779,15 @@ func itemEntityData(stack protocol.ItemStack, typ int32) nbt.Compound {
 
 func itemEntityTag(tag nbt.Compound, stack protocol.ItemStack, typ int32) nbt.Compound {
 	data := itemEntityData(stack, typ)
-	if data == nil && stack.CustomName == nil {
+	custom := stack.CustomData()
+	if data == nil && stack.CustomName == nil && custom == nil {
 		return nil
 	}
 	if stack.CustomName != nil {
 		tag["CustomName"] = protocol.TextTag(*stack.CustomName)
+	}
+	if custom != nil {
+		tag["data"] = custom
 	}
 	forEntityDataKeys(data, func(k string, v nbt.Tag) { tag[k] = v })
 	return tag

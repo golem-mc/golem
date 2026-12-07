@@ -89,6 +89,9 @@ func cushionItemData(tag nbt.Compound, stack protocol.ItemStack) {
 	if stack.CustomName != nil {
 		tag["CustomName"] = protocol.TextTag(*stack.CustomName)
 	}
+	if custom := stack.CustomData(); custom != nil {
+		tag["data"] = custom
+	}
 	for _, raw := range stack.Raw {
 		if raw.Type != protocol.DataComponentEntityData {
 			continue

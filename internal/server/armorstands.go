@@ -409,7 +409,7 @@ func kindTaken[B, S any](s *Server, k *trackedKind[B, S], w *world.World, box en
 }
 
 func (s *Server) applyArmorStandItemData(ent *armorStandEntity, stack protocol.ItemStack) {
-	ent.custom = customNameOfStack(stack)
+	ent.custom, ent.look.customData = customNameOfStack(stack), stack.CustomData()
 	if compound := itemEntityData(stack, protocol.EntityTypeArmorStand); compound != nil {
 		custom := customNameOfTag(compound)
 		if _, named := compound["CustomName"]; !named {

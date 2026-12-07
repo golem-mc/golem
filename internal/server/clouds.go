@@ -145,7 +145,11 @@ func (it *cloudEntity) cloudState() cloudShown {
 }
 
 func (s *Server) spawnCloud(w *world.World, x, y, z float64, effects []effect.Instance, colour int32, contents protocol.PotionContents, durationScale float32, ownerUUID uuid.UUID) {
-	it := &cloudEntity{
+	cloudTracker.register(s, s.newCloud(w, x, y, z, effects, colour, contents, durationScale, ownerUUID))
+}
+
+func (s *Server) newCloud(w *world.World, x, y, z float64, effects []effect.Instance, colour int32, contents protocol.PotionContents, durationScale float32, ownerUUID uuid.UUID) *cloudEntity {
+	return &cloudEntity{
 		cloud:         entity.NewCloud(s.nextEntity(), x, y, z, effects),
 		w:             w,
 		uuid:          uuid.New(),
@@ -155,7 +159,6 @@ func (s *Server) spawnCloud(w *world.World, x, y, z float64, effects []effect.In
 		ownerUUID:     ownerUUID,
 		fresh:         true,
 	}
-	cloudTracker.register(s, it)
 }
 
 const (

@@ -94,6 +94,9 @@ func (s *Server) releaseBucketMob(dim *dimension, bucket protocol.ItemStack, bx,
 			ent.setName(protocol.TextTag(*bucket.CustomName))
 			m.Named = true
 		}
+		if data := bucket.CustomData(); data != nil {
+			m.SetCustomData(data)
+		}
 		m.LoadBucketTag(bucket.BucketEntityData())
 		if kind == entity.TypeSulfurCube {
 			body, _ := bucket.SulfurCubeContent()
