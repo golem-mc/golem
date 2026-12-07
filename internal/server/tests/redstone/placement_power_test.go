@@ -66,3 +66,14 @@ func TestHandPlacedDiodePowersAfterOneTick(t *testing.T) {
 		})
 	}
 }
+
+func TestSetblockUnsupportedDustLeavesDustBelowAlone(t *testing.T) {
+	t.Parallel()
+	srv, c := servertest.AttachActor(t)
+	servertest.HoldTicks(t, srv)
+	servertest.Setblock(t, c, 31, 64, 16, "stone_button[face=floor,facing=east]")
+	servertest.Setblock(t, c, 32, 64, 16, "redstone_wire[north=side,south=side,east=side,west=side]")
+	servertest.Setblock(t, c, 32, 65, 17, "redstone_wire")
+	servertest.RunTicks(t, srv, 10)
+	servertest.ExpectBlockNamed(t, srv, 32, 64, 16, "minecraft:redstone_wire", map[string]string{"north": "side", "south": "side", "east": "side", "west": "side"})
+}
