@@ -132,13 +132,18 @@ func enchEquipment(worn [4]protocol.ItemStack, main, off protocol.ItemStack) []r
 		rules.EnchPiece{Stack: off, Slot: "offhand"})
 }
 
-func anyEnchanted(worn [4]protocol.ItemStack, main, off protocol.ItemStack) bool {
+func anyEnchanted(worn [4]protocol.ItemStack, others ...protocol.ItemStack) bool {
 	for i := range worn {
 		if len(worn[i].Enchantments) != 0 {
 			return true
 		}
 	}
-	return len(main.Enchantments) != 0 || len(off.Enchantments) != 0
+	for i := range others {
+		if len(others[i].Enchantments) != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 var enchPieceBreak = [...]uint8{

@@ -3208,7 +3208,7 @@ func (m *Mob) InvulnerableTo(damageType registry.DamageType, creative bool) bool
 	if m.Creaking.bound && !rules.InvulnerabilityBypassed(damageType) {
 		return true
 	}
-	if anyEnchanted(m.Worn, m.MainHand, m.OffHand) &&
+	if anyEnchanted(m.Worn, m.MainHand, m.OffHand, m.Body, m.SaddleSlot()) &&
 		rules.ImmuneToDamage(m.EnchEquipment(), &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID()}) {
 		return true
 	}

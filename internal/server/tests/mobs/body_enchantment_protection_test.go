@@ -68,3 +68,25 @@ func TestLocationChangedOnABodyItemAppliesItsModifier(t *testing.T) {
 		t.Errorf("horse with the enchanted body item has no pack:fast modifier: %+v", got)
 	}
 }
+
+const immuneBody = `{"anvil_cost":1,"description":{"text":"Immune"},"max_level":1,"weight":1,
+	"min_cost":{"base":1,"per_level_above_first":0},"max_cost":{"base":50,"per_level_above_first":0},
+	"slots":["body"],"supported_items":"#minecraft:enchantable/equippable",
+	"effects":{"minecraft:damage_immunity":[{"effect":{},"requirements":{"type":"minecraft:damage_source_properties",
+	"predicate":{"tags":[{"id":"#minecraft:is_fire","expected":true}]}}}]}}`
+
+func TestDamageImmunityOnABodyItemBlocksDamage(t *testing.T) {
+	cfg := servertest.MobTestConfig()
+	cfg.LevelName = servertest.PackEnchantments(t, map[string]string{"data/pk/enchantment/immune.json": immuneBody})
+	srv, c := servertest.Join(t, cfg, "Smith", servertest.OpsListing(t, "Smith"))
+	servertest.HoldTicks(t, srv)
+	c.ChatCommand(`summon minecraft:horse 4.5 64 0.5 {NoAI:1b,Health:30f,Tags:["t"],equipment:{body:{id:"minecraft:iron_horse_armor",count:1,components:{"minecraft:enchantments":{"pk:immune":1}}}}}`)
+	c.ExpectMobSpawn(protocol.EntityTypeHorse)
+	servertest.RunTicks(t, srv, 2)
+	srv.RunLine("damage @e[tag=t,limit=1] 7 minecraft:on_fire")
+	servertest.RunTicks(t, srv, 2)
+	got := srv.RunLine("execute if entity @e[tag=t,nbt={Health:30f}]")
+	if len(got) != 1 || got[0].Translate != "commands.execute.conditional.pass_count" {
+		t.Errorf("horse with fire immunity on its body item was hurt by fire: %+v", got)
+	}
+}

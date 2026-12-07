@@ -125,7 +125,7 @@ func (m *Mannequin) ArrowKnockback(vx, vz, punch float64, full bool, rng *rand.R
 }
 
 func (m *Mannequin) InvulnerableTo(damageType registry.DamageType, creative bool) bool {
-	if anyEnchanted(m.Worn, m.MainHand, m.OffHand) &&
+	if anyEnchanted(m.Worn, m.MainHand, m.OffHand, m.Body, m.Saddle) &&
 		rules.ImmuneToDamage(m.EnchEquipment(), &rules.EnchContext{DamageType: damageType, Direct: true, Victim: int32(registry.EntityTypeMannequin)}) {
 		return true
 	}
