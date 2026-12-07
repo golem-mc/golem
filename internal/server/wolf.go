@@ -63,7 +63,9 @@ func (c *client) useOnWolf(ent *mobEntity, hand int32, held protocol.ItemStack, 
 		s.mobsMu.Lock()
 		c.useSwing = swingPredicted
 		m.ToggleSit()
+		x, y, z = m.X, m.Y, m.Z
 		s.mobsMu.Unlock()
+		s.gameEvent(ent.w, rules.GameEventEntityInteract, x, y, z, c.gameEventContext(0))
 		return true, nil
 	}
 	if item != registry.ItemBone || m.Angry() {
