@@ -242,7 +242,7 @@ func lootWithinReach(box AABB, loot *LootItem) bool {
 }
 
 func (m *Mob) lootPickupEligible() bool {
-	return m.LootPickupEnabled() && m.Alive() &&
+	return m.LootPickupEnabled() && m.Alive() && !m.Dormant &&
 		(m.Type != TypeSulfurCube || !m.IsBaby() && m.sulfur.pickupTimer <= 0)
 }
 

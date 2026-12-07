@@ -843,6 +843,7 @@ func (s *Server) tickRedstoneTouch() {
 	s.beginTouchWindows()
 	defer s.endTouchWindows()
 	defer s.clearImpacts()
+	gate := s.newEntityGate()
 	for _, dim := range s.allDims() {
 		p := dim.physics
 		if p.ToucherMissing() {
@@ -865,7 +866,7 @@ func (s *Server) tickRedstoneTouch() {
 		var primes []world.TNTPrime
 		// Take the engine lock before entity locks and release entity locks before EntityInsideCells.
 		for _, b := range s.touchBodiesOf(dim) {
-			if b.holdsOnly {
+			if b.holdsOnly || b.src.Player == (uuid.UUID{}) && !gate.ticks(dim.w, b.x, b.z) {
 				continue
 			}
 			x0, x1 := int32(math.Floor(b.x-b.w/2)), int32(math.Floor(b.x+b.w/2))

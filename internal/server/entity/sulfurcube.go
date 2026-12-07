@@ -173,7 +173,7 @@ func (m *Mob) sulfurStep() {
 }
 
 func (m *Mob) canSearchSulfurItems() bool {
-	return m.Alive() && !m.IsBaby() && !m.SulfurCubeFilled() && m.sulfur.pickupTimer <= 0
+	return m.Alive() && !m.Dormant && !m.IsBaby() && !m.SulfurCubeFilled() && m.sulfur.pickupTimer <= 0
 }
 
 func (m *Mob) senseSulfurItems(items []LootItem, grid *BoxGrid) {

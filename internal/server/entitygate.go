@@ -20,10 +20,13 @@ func (s *Server) newEntityGate() entityGate {
 }
 
 func (s *Server) newEntityGateOf(clients []*client) entityGate {
-	g := entityGate{centres: make(map[*world.World][]world.ChunkPos, len(s.allDims())), reach: s.simulationDistance.Load()}
+	g := entityGate{reach: s.simulationDistance.Load()}
 	for _, c := range clients {
 		if c.player == nil || !c.simulates() {
 			continue
+		}
+		if g.centres == nil {
+			g.centres = make(map[*world.World][]world.ChunkPos, len(s.allDims()))
 		}
 		w := c.theWorld()
 		g.centres[w] = append(g.centres[w], playerChunk(c.player.Position()))
