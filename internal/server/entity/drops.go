@@ -289,7 +289,7 @@ func (m *Mob) takePreservedEquipment(shouldDrop func(int, protocol.ItemStack) bo
 func (m *Mob) rollEquipment(killer rules.LootKiller, attacker int32) []protocol.ItemStack {
 	var drops []protocol.ItemStack
 	ctx := rules.EnchContext{DamageType: m.LastDamageType(), Victim: m.TypeID(), Attacker: attacker, DirectAttacker: -1}
-	victimPieces := m.enchPieces()
+	victimPieces := m.EnchEquipment()
 	for _, held := range m.equipment() {
 		if held.chance == 0 {
 			continue

@@ -48,3 +48,23 @@ func TestProtectionOnABodyItemReducesDamage(t *testing.T) {
 		c.Settle()
 	}
 }
+
+const fastBody = `{"anvil_cost":1,"description":{"text":"Fast"},"max_level":1,"weight":1,
+	"min_cost":{"base":1,"per_level_above_first":0},"max_cost":{"base":50,"per_level_above_first":0},
+	"slots":["body"],"supported_items":"#minecraft:enchantable/equippable",
+	"effects":{"minecraft:location_changed":[{"effect":{"type":"minecraft:attribute",
+	"attribute":"minecraft:movement_speed","id":"pack:fast","amount":0.1,"operation":"add_value"}}]}}`
+
+func TestLocationChangedOnABodyItemAppliesItsModifier(t *testing.T) {
+	cfg := servertest.MobTestConfig()
+	cfg.LevelName = servertest.PackEnchantments(t, map[string]string{"data/pk/enchantment/fast.json": fastBody})
+	srv, c := servertest.Join(t, cfg, "Smith", servertest.OpsListing(t, "Smith"))
+	servertest.HoldTicks(t, srv)
+	c.ChatCommand(`summon minecraft:horse 4.5 64 0.5 {NoAI:1b,Tags:["t"],equipment:{body:{id:"minecraft:iron_horse_armor",count:1,components:{"minecraft:enchantments":{"pk:fast":1}}}}}`)
+	c.ExpectMobSpawn(protocol.EntityTypeHorse)
+	servertest.RunTicks(t, srv, 2)
+	got := srv.RunLine("attribute @e[tag=t,limit=1] minecraft:movement_speed modifier value get pack:fast/body")
+	if len(got) != 1 || got[0].Translate != "commands.attribute.modifier.value.get.success" {
+		t.Errorf("horse with the enchanted body item has no pack:fast modifier: %+v", got)
+	}
+}

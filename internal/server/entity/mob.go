@@ -2894,15 +2894,13 @@ func (m *Mob) afterResistance(amount float64, damageType registry.DamageType) fl
 	return amount
 }
 
-func (m *Mob) enchPieces() []rules.EnchPiece { return m.EnchEquipment() }
-
 func (m *Mob) afterProtection(amount float64, damageType registry.DamageType) float64 {
 	amount = rules.Resist(m.effects.All(), damageType, amount)
 	if amount <= 0 || rules.ProtectionBypassed(damageType) {
 		return amount
 	}
 	ctx := &rules.EnchContext{DamageType: damageType, Direct: true, Victim: m.TypeID()}
-	if protection := rules.DamageProtection(m.enchPieces(), ctx, nil); protection > 0 {
+	if protection := rules.DamageProtection(m.EnchEquipment(), ctx, nil); protection > 0 {
 		amount = rules.DamageAfterEnchantmentProtection(amount, protection)
 	}
 	return amount
@@ -3763,7 +3761,7 @@ func (m *Mob) stepOnBlock(w World, events []MobEvent) []MobEvent {
 		return events
 	}
 	x, y, z, state := rules.OnPosCell(w, m.X, m.Y, m.Z, m.BbWidth()/2)
-	livingHotFloorContact(state, m.SteppingCarefully(), m.enchPieces, func(amount float64, typ registry.DamageType) {
+	livingHotFloorContact(state, m.SteppingCarefully(), m.EnchEquipment, func(amount float64, typ registry.DamageType) {
 		events = m.burnBite(amount, typ, events)
 	})
 	kind := MobSteppedOnSculk

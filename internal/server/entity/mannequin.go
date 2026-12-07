@@ -298,7 +298,7 @@ func (m *Mannequin) SyncEquipmentModifiers() {
 }
 
 func (m *Mannequin) EnchEquipment() []rules.EnchPiece {
-	return enchEquipment(m.Worn, m.MainHand, m.OffHand, m.Body, m.Saddle)
+	return appendBodySaddle(enchEquipment(m.Worn, m.MainHand, m.OffHand), m.Body, m.Saddle)
 }
 
 func (m *Mannequin) WearEnchPiece(i int, n int32, rng *rand.Rand) uint8 {

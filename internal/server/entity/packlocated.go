@@ -45,7 +45,7 @@ func (m *Mob) packLocatedStep(events []MobEvent) []MobEvent {
 	if gen := registry.EnchantmentGeneration(); revisionMoved || gen != m.locGen {
 		m.locGen = gen
 		m.locEnchanted = rules.HasLocated(m.MainHand) || rules.HasLocated(m.OffHand) ||
-			slices.ContainsFunc(m.Worn[:], rules.HasLocated)
+			rules.HasLocated(m.Body) || rules.HasLocated(m.SaddleSlot()) || slices.ContainsFunc(m.Worn[:], rules.HasLocated)
 	}
 	if !m.locEnchanted && m.loc.Empty() {
 		m.locSeen = false

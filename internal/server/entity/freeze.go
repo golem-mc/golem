@@ -113,19 +113,23 @@ func (m *Mob) inPowderSnow(w World) bool {
 }
 
 func (m *Mob) EnchEquipment() []rules.EnchPiece {
-	return enchEquipment(m.Worn, m.MainHand, m.OffHand, m.Body, m.SaddleSlot())
+	return appendBodySaddle(enchEquipment(m.Worn, m.MainHand, m.OffHand), m.Body, m.SaddleSlot())
 }
 
-func enchEquipment(worn [4]protocol.ItemStack, main, off, body, saddle protocol.ItemStack) []rules.EnchPiece {
+func appendBodySaddle(pieces []rules.EnchPiece, body, saddle protocol.ItemStack) []rules.EnchPiece {
+	return append(pieces,
+		rules.EnchPiece{Stack: body, Slot: "body"},
+		rules.EnchPiece{Stack: saddle, Slot: "saddle"})
+}
+
+func enchEquipment(worn [4]protocol.ItemStack, main, off protocol.ItemStack) []rules.EnchPiece {
 	pieces := make([]rules.EnchPiece, 0, len(worn)+4)
 	for i, name := range ArmorSlotNames {
 		pieces = append(pieces, rules.EnchPiece{Stack: worn[i], Slot: name})
 	}
 	return append(pieces,
 		rules.EnchPiece{Stack: main, Slot: "mainhand"},
-		rules.EnchPiece{Stack: off, Slot: "offhand"},
-		rules.EnchPiece{Stack: body, Slot: "body"},
-		rules.EnchPiece{Stack: saddle, Slot: "saddle"})
+		rules.EnchPiece{Stack: off, Slot: "offhand"})
 }
 
 var enchPieceBreak = [...]uint8{

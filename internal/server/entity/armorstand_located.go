@@ -13,7 +13,7 @@ type standLocated struct {
 }
 
 func (s *ArmorStand) EnchEquipment() []rules.EnchPiece {
-	return enchEquipment(s.Worn, s.MainHand, s.OffHand, protocol.ItemStack{}, protocol.ItemStack{})[:6]
+	return enchEquipment(s.Worn, s.MainHand, s.OffHand)
 }
 
 func (s *ArmorStand) Located() *rules.LocatedState { return &s.located.active }
