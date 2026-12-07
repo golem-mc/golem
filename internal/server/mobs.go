@@ -2460,10 +2460,11 @@ func (s *Server) finishMobTravel(tr mobPortalTravel) {
 	ent := tr.ent
 	pos := player.Position{X: ent.mob.X, Y: ent.mob.Y, Z: ent.mob.Z}
 	s.crossPortal(ent.w, ent.mob.ID, pos, tr.kind, func(to *dimension, spot world.SpawnPos, exitAxis [2]int32) func() {
-		turn := portalTurnAt(ent.w, tr.kind, player.Position{X: ent.mob.X, Y: ent.mob.Y, Z: ent.mob.Z, Yaw: ent.mob.Yaw}, exitAxis)
+		entry := portalBlock(pos)
+		turn := portalTurnAt(ent.w, tr.kind, entry, ent.mob.Yaw, exitAxis)
 		at := standingAt(spot)
 		if tr.kind == rules.PortalNether {
-			at = netherArrivalPosition(ent.w, to.w, pos, spot, ent.mob.BbWidth(), ent.mob.BbHeight(), true)
+			at = netherArrivalPosition(ent.w, to.w, pos, entry, spot, ent.mob.BbWidth(), ent.mob.BbHeight(), true)
 		}
 		twin := s.portalTwinOfMob(ent, to, at, turn)
 		if twin == nil {
