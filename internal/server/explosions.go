@@ -862,10 +862,19 @@ func (s *Server) blastBlocks(b blast, destroyed rules.BlastBlocks) {
 	for _, d := range drops.Drops() {
 		s.spawnBlockDrop(w, d.Pos[0], d.Pos[1], d.Pos[2], d.Stack)
 	}
-	// Sort fire positions for the same deterministic order as crater cells.
-	if b.interaction == rules.ExplosionTrigger && (!b.breezeBurst || w.BoolRule(world.RuleMobGriefing)) {
+	if b.interaction == rules.ExplosionTrigger {
+		canTrigger := !b.breezeBurst || w.BoolRule(world.RuleMobGriefing)
 		for _, pos := range destroyed {
-			changes, effects, primes := s.physicsFor(w).ExplosionTrigger(pos[0], pos[1], pos[2])
+			x, y, z := pos[0], pos[1], pos[2]
+			state := w.BlockAt(x, y, z)
+			if isHiveState(state) {
+				s.angerBeesAround(w, x, y, z)
+				continue
+			}
+			if !canTrigger || state == airBlockState {
+				continue
+			}
+			changes, effects, primes := s.physicsFor(w).ExplosionTrigger(x, y, z)
 			for _, e := range effects {
 				s.tellEffect(w, e)
 			}

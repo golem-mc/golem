@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/rules"
@@ -126,6 +127,36 @@ func TestABrokenNestFreesItsBeesAtThePlayer(t *testing.T) {
 
 func nestState(t *testing.T) uint16 {
 	return hiveState(t, "minecraft:bee_nest", "[facing=north,honey_level=0]")
+}
+
+func TestAWindChargeHittingAHiveAngersNearbyBees(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		charge string
+		hive   registry.Block
+	}{
+		{"wind_charge", registry.BlockBeehive},
+		{"breeze_wind_charge", registry.BlockBeeNest},
+	} {
+		t.Run(tc.charge, func(t *testing.T) {
+			c, playerID, srv := beeWorld(t, rules.DifficultyNormal)
+			srv.RunLine("gamerule mob_griefing false")
+			srv.SetBlock(7, 64, 0, tc.hive.DefaultState())
+			id := srv.SpawnMob(bee, 7.5, 64, 7.5)
+			srv.RunLine("summon " + tc.charge + " 7.5 66 0.5 {Motion:[0d,-1d,0d]}")
+			c.ExpectWithinTicks(srv, 10, protocol.IDPlayExplosion)
+			servertest.RunTicks(t, srv, 1)
+			if got := srv.MobTargetID(id); got != playerID {
+				t.Errorf("bee targets %d, want player %d", got, playerID)
+			}
+			if srv.MobAngerTicks(id) <= 0 {
+				t.Error("bee is calm after the burst")
+			}
+			if got := srv.BlockAt(7, 64, 0); got != tc.hive.DefaultState() {
+				t.Errorf("hive state after the burst = %d, want %d", got, tc.hive.DefaultState())
+			}
+		})
+	}
 }
 
 func TestASilkTouchedNestDropsItsBeesAndHoney(t *testing.T) {
