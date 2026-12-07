@@ -2062,14 +2062,14 @@ func (s *Server) newArrivingMob(dim *dimension, kind entity.MobType, x, y, z flo
 	return ent
 }
 
-func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) {
+func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) bool {
 	m := ent.mob
 	m.DressSpawnLeader(ominousBanner())
 	spawnSound := finalized && m.Type == entity.TypeCopperGolem && !m.Silent
 	spawnX, spawnY, spawnZ := m.X, m.Y, m.Z
 	s.addMob(ent)
 	if !s.spawnAllowed(ent) {
-		return
+		return false
 	}
 	if spawnSound {
 		s.broadcastSoundID(dim.w, registry.SoundEntityCopperGolemSpawn, protocol.SoundCategoryNeutral, spawnX, spawnY, spawnZ, 1, 1)
@@ -2077,6 +2077,7 @@ func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) 
 	if m.Jockey != entity.JockeyNone {
 		s.resolveJockey(dim, ent)
 	}
+	return true
 }
 
 func (s *Server) finalizeMobSpawn(w *world.World, ent *mobEntity, group *entity.SpawnGroup, structure bool) {

@@ -100,7 +100,7 @@ var itemUsesOn = []itemUseOn{
 	}},
 	{itemIs(registry.ItemMinecart, registry.ItemChestMinecart, registry.ItemFurnaceMinecart,
 		registry.ItemTntMinecart, registry.ItemHopperMinecart, registry.ItemCommandBlockMinecart), func(c *client, u useOnClick) (useOnResult, error) {
-		return useOnIf(c.placeMinecart(u.hand, u.x, u.y, u.z))
+		return c.placeMinecart(u.hand, u.x, u.y, u.z)
 	}},
 	{itemIs(registry.ItemCompass), func(c *client, u useOnClick) (useOnResult, error) {
 		return useOnIf(c.lockLodestone(u.hand, u.x, u.y, u.z))

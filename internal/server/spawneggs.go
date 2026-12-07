@@ -9,7 +9,6 @@ import (
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/plugin"
 	"github.com/golem-mc/golem/registry"
-	"github.com/google/uuid"
 	"maps"
 )
 
@@ -82,54 +81,47 @@ func (c *client) useSpawnEgg(hand, x, y, z, face int32) useOnResult {
 		return useOnPass
 	}
 	w := c.theWorld()
-	if name, typ, ok := nonMobEgg(held); ok {
-		block := registry.BlockOf(w.BlockAt(x, y, z))
-		if block == registry.BlockSpawner || block == registry.BlockTrialSpawner {
-			return useOnRejected
-		}
-		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, registry.EntityType(typ).Size().Width/2)
-		return c.spawnNonMobEgg(hand, held, name, typ, px, py, pz, cx, cy, cz)
-	}
-	if !simulated || !entity.AllowedAt(kind, w.Difficulty()) {
+	name, typ, nonMob := nonMobEgg(held)
+	if !nonMob && (!simulated || !entity.AllowedAt(kind, w.Difficulty())) {
 		return useOnRejected
 	}
 	block := registry.BlockOf(w.BlockAt(x, y, z))
 	if block == registry.BlockSpawner || block == registry.BlockTrialSpawner {
-		if !c.theWorld().BoolRule(world.RuleSpawnerBlocks) {
+		if !w.BoolRule(world.RuleSpawnerBlocks) {
 			c.send(protocol.IDPlaySystemChat,
 				systemChatPayload(protocol.Text{Translate: "advMode.notEnabled.spawner"}, false))
 			return useOnRejected
 		}
 		var data nbt.Compound
 		if c.PermLevel() >= command.PermLevelModerators {
-			if typ, ok := registry.EntityTypeID(kind.Name()); ok {
-				data = itemEntityData(held, typ)
-			}
+			data = itemEntityData(held, int32(kind))
 		}
-		c.setSpawnerEntity(hand, kind, data, w, x, y, z, block == registry.BlockTrialSpawner)
-		return useOnConsumed
+		return c.setSpawnerEntity(hand, kind, data, w, x, y, z, block == registry.BlockTrialSpawner)
+	}
+	if nonMob {
+		px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, registry.EntityType(typ).Size().Width/2)
+		return c.spawnNonMobEgg(hand, held, name, typ, px, py, pz, cx, cy, cz)
 	}
 	width, _ := entity.KindDims(kind)
 	px, py, pz, cx, cy, cz := rules.SpawnEggPosition(w, x, y, z, face, width/2)
-	c.spawnFromEgg(hand, held, kind, px, py, pz, cx, cy, cz)
-	return useOnConsumed
+	return c.spawnFromEgg(hand, held, kind, px, py, pz, cx, cy, cz)
 }
 
-func (c *client) setSpawnerEntity(hand int32, mob entity.MobType, data nbt.Compound, w *world.World, x, y, z int32, trial bool) {
+func (c *client) setSpawnerEntity(hand int32, kind registry.EntityType, data nbt.Compound, w *world.World, x, y, z int32, trial bool) useOnResult {
 	if !trial {
 		be := w.EnsureBlockEntity(x, y, z, world.KindSpawner)
 		if be == nil {
-			return
+			return useOnRejected
 		}
 		be.Use(func(b *world.BlockEntity) {
-			b.SetSpawnEntityID(mob.Name())
+			b.SetSpawnEntityID(kind.Name())
 			if tag, ok := nbt.Get[nbt.CompoundTag](b.SpawnData.Entries(), "entity"); ok {
 				forEntityDataKeys(data, tag.Set)
 			}
 		})
 	} else {
 		stored, _ := w.BlockEntityTag(x, y, z)
-		w.SetBlockEntityTag(x, y, z, "minecraft:trial_spawner", entity.OverrideTrialEntity(stored, mob, data))
+		w.SetBlockEntityTag(x, y, z, "minecraft:trial_spawner", entity.OverrideTrialEntity(stored, kind, data))
 		if next, ok := registry.WithProp(w.BlockAt(x, y, z), registry.PropTrialSpawnerState, "inactive"); ok {
 			w.SetBlock(x, y, z, next)
 		}
@@ -137,6 +129,7 @@ func (c *client) setSpawnerEntity(hand int32, mob entity.MobType, data nbt.Compo
 	c.srv.markChanged(w, x, y, z)
 	c.awardUsedHeld(hand)
 	c.spendEgg(hand)
+	return useOnConsumed
 }
 
 func blockEntityData(x, y, z int32, beType int32, data nbt.Compound) []byte {
@@ -182,49 +175,51 @@ func (c *client) handleUseSpawnEgg(hand int32) bool {
 	return true
 }
 
-func (c *client) spawnFromEgg(hand int32, egg protocol.ItemStack, kind entity.MobType, x, y, z float64, cx, cy, cz int32) {
-	c.srv.standEggMob(c.dimension(), egg, kind, x, y, z, plugin.SpawnSpawnerEgg)
+func (c *client) spawnFromEgg(hand int32, egg protocol.ItemStack, kind entity.MobType, x, y, z float64, cx, cy, cz int32) useOnResult {
+	if !c.srv.standEggMob(c.dimension(), egg, kind, x, y, z, plugin.SpawnSpawnerEgg) {
+		return useOnRejected
+	}
 	c.gameEventAtCell(rules.GameEventEntityPlace, cx, cy, cz)
 	c.awardItemStat(registry.StatTypeUsed, egg.ItemID, 1)
 	c.spendEgg(hand)
+	return useOnConsumed
 }
 
-func (s *Server) standEggMob(dim *dimension, egg protocol.ItemStack, kind entity.MobType, x, y, z float64, reason plugin.SpawnReason) {
+func (s *Server) standEggMob(dim *dimension, egg protocol.ItemStack, kind entity.MobType, x, y, z float64, reason plugin.SpawnReason) bool {
+	ent := s.newArrivingMob(dim, kind, x, y, z, 0)
+	s.finalizeMobSpawn(dim.w, ent, nil, false)
+	data := itemEntityData(egg, int32(kind))
 	var sound registry.Sound
 	var volume, pitch float32
-	var identity uuid.UUID
-	var data nbt.Compound
-	if typ, ok := registry.EntityTypeID(kind.Name()); ok {
-		data = itemEntityData(egg, typ)
+	m := ent.mob
+	m.Yaw = s.levelRng.Float32() * 360
+	if m.Yaw >= 180 {
+		m.Yaw -= 360
 	}
-	s.spawnMobArriving(dim, kind, x, y, z, 0, nil, false, "", true, func(ent *mobEntity) {
-		m := ent.mob
-		identity = ent.uuid
-		m.Yaw = s.levelRng.Float32() * 360
-		if m.Yaw >= 180 {
-			m.Yaw -= 360
-		}
-		m.HeadYaw = m.Yaw
-		m.SeedBodyYaw(m.Yaw)
-		applyEggComponents(m, egg)
-		if egg.CustomName != nil {
-			ent.setName(protocol.TextTag(*egg.CustomName))
-			m.Named = true
-		}
-		if data != nil {
-			tag := mobTag(ent)
-			forEntityDataKeys(data, func(k string, v nbt.Tag) { tag[k] = v })
-			applyMobTag(m, ent, tag)
-		}
-		ent.spawnReason = spawnReasonCode(reason)
-		if entity.MobSoundsOf(kind).Ambient != registry.SoundNone {
-			sound, volume, pitch = m.AmbientVoice()
-		}
-	})
+	m.HeadYaw = m.Yaw
+	m.SeedBodyYaw(m.Yaw)
+	applyEggComponents(m, egg)
+	if egg.CustomName != nil {
+		ent.setName(protocol.TextTag(*egg.CustomName))
+		m.Named = true
+	}
+	if data != nil {
+		tag := mobTag(ent)
+		forEntityDataKeys(data, func(k string, v nbt.Tag) { tag[k] = v })
+		applyMobTag(m, ent, tag)
+	}
+	ent.spawnReason = spawnReasonCode(reason)
+	if entity.MobSoundsOf(kind).Ambient != registry.SoundNone {
+		sound, volume, pitch = m.AmbientVoice()
+	}
+	if !s.addArrivingMob(dim, ent, true) {
+		return false
+	}
 	s.broadcastVoiceID(dim.w, kind, false, x, y, z, sound, volume, pitch)
-	if data != nil && identity != uuid.Nil {
-		s.joinTagTeam(tagTeam{identity: identity, tag: data})
+	if data != nil {
+		s.joinTagTeam(tagTeam{identity: ent.uuid, tag: data})
 	}
+	return true
 }
 
 type eggComponent struct {

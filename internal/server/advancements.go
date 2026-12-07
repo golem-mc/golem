@@ -274,9 +274,15 @@ func (c *client) bredAnimalsAdvancements(ents map[string]func() rules.LootEntity
 	}
 }
 
-func (c *client) triggerPlace(x, y, z int32, tool protocol.ItemStack) advancement.Place {
+func (c *client) triggerPlace(x, y, z int32, tool *protocol.ItemStack) advancement.Place {
 	return sync.OnceValues(func() (*rules.LootContext, rules.LootRand) {
-		ctx := &rules.LootContext{This: c.LootEntity(), BlockState: c.theWorld().BlockAt(x, y, z), HasBlock: true, Tool: rules.ToolOf(tool)}
+		ctx := &rules.LootContext{This: c.LootEntity(), BlockState: c.theWorld().BlockAt(x, y, z), HasBlock: true}
+		if tool != nil {
+			ctx.Tool = rules.ToolOf(*tool)
+			if tool.Empty() {
+				ctx.Tool.Item = registry.ItemAir.Name()
+			}
+		}
 		command.FillLootWorld(ctx, c, player.Position{X: float64(x) + 0.5, Y: float64(y) + 0.5, Z: float64(z) + 0.5})
 		return ctx, c.Random()
 	})
@@ -284,26 +290,30 @@ func (c *client) triggerPlace(x, y, z int32, tool protocol.ItemStack) advancemen
 
 func (c *client) placedBlockAdvancements(w *world.World, x, y, z int32, tool protocol.ItemStack) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.PlacedBlock(c.triggerPlace(x, y, z, tool), tool, time.Now())
+		progress.PlacedBlock(c.triggerPlace(x, y, z, &tool), tool, time.Now())
 	}
 }
 
 func (c *client) itemUsedOnBlockAdvancements(w *world.World, x, y, z int32, tool protocol.ItemStack) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.ItemUsedOnBlock(c.triggerPlace(x, y, z, tool), tool, time.Now())
+		progress.ItemUsedOnBlock(c.triggerPlace(x, y, z, &tool), tool, time.Now())
 	}
 }
 
-func (c *client) blockUseAdvancements(w *world.World, x, y, z int32, tool protocol.ItemStack) {
+func (c *client) blockUseAdvancements(hand, x, y, z int32) {
 	progress := c.advancements.Load()
 	if progress == nil {
 		return
 	}
 	if c.defaultBlockUsed {
-		progress.DefaultBlockUse(c.triggerPlace(x, y, z, protocol.ItemStack{}), time.Now())
+		progress.DefaultBlockUse(c.triggerPlace(x, y, z, nil), time.Now())
 	}
 	if c.itemUsedOn || c.blockUseConsumed {
-		progress.AnyBlockUse(c.triggerPlace(x, y, z, tool), tool, time.Now())
+		var tool protocol.ItemStack
+		if !c.usedStackEmpty {
+			tool = c.heldItem(hand)
+		}
+		progress.AnyBlockUse(c.triggerPlace(x, y, z, &tool), tool, time.Now())
 	}
 }
 
@@ -375,7 +385,7 @@ func (s *Server) allayDropAdvancements(w *world.World, ev entity.MobEvent) {
 		return
 	}
 	if progress := c.advancements.Load(); progress != nil {
-		progress.AllayDropItemOnBlock(c.triggerPlace(ev.DropOn[0], ev.DropOn[1], ev.DropOn[2], ev.Stack), ev.Stack, time.Now())
+		progress.AllayDropItemOnBlock(c.triggerPlace(ev.DropOn[0], ev.DropOn[1], ev.DropOn[2], &ev.Stack), ev.Stack, time.Now())
 	}
 }
 
@@ -744,7 +754,7 @@ func (c *client) netherTravelAdvancements(from, to string, left [3]float64) {
 
 func (c *client) enteredBlockAdvancements(x, y, z int32) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.EnterBlock(c.triggerPlace(x, y, z, protocol.ItemStack{}), time.Now())
+		progress.EnterBlock(c.triggerPlace(x, y, z, nil), time.Now())
 	}
 }
 

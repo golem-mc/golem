@@ -8,6 +8,7 @@ import (
 	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
+	"github.com/golem-mc/golem/internal/server/advancement"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
@@ -178,6 +179,49 @@ func TestPluginBlockPlaceCancelAndInputs(t *testing.T) {
 	fired(t, srv, c, "place", &placed, 2)
 	if placed != 2 || srv.BlockAt(d[0], d[1], d[2]) != servertest.BlockState(t, "minecraft:cobblestone") {
 		t.Fatalf("place: events=%d block=%d", placed, srv.BlockAt(d[0], d[1], d[2]))
+	}
+}
+
+func TestCancelledBlockItemSpawns(t *testing.T) {
+	t.Cleanup(func() { advancement.ApplyPackHiding(nil, nil) })
+	cfg := servertest.SurvivalTestConfig()
+	cfg.LevelName = t.TempDir()
+	servertest.WritePackFile(t, cfg, "spawn", "spawn/advancement/use.json", `{"criteria":{
+		"item":{"trigger":"minecraft:item_used_on_block"}, "any":{"trigger":"minecraft:any_block_use"}
+	}}`)
+	var spawns []registry.EntityType
+	srv, _, c := blockSceneWith(t, cfg, "minecraft:pig_spawn_egg", true, func(s plugin.Server) {
+		plugin.Listen(s, func(e *plugin.EntitySpawnEvent) {
+			spawns = append(spawns, e.Entity.Type())
+			e.SetCancelled(true)
+		})
+	})
+	d := servertest.DigTarget
+	for _, tc := range []struct {
+		block  registry.Block
+		item   registry.Item
+		entity registry.EntityType
+	}{
+		{registry.BlockStone, registry.ItemPigSpawnEgg, registry.EntityTypePig},
+		{registry.BlockRail, registry.ItemMinecart, registry.EntityTypeMinecart},
+	} {
+		srv.SetBlock(d[0], d[1], d[2], tc.block.DefaultState())
+		srv.GiveSlot("Miner", player.HotbarSlot, protocol.ItemStack{ItemID: int32(tc.item), Count: 1})
+		calls := expectCalls(srv)
+		c.UseBlock(d[0], d[1], d[2])
+		calls.settle(t, c, nil)
+		if len(spawns) != 1 || spawns[0] != tc.entity {
+			t.Fatalf("spawn events for %s = %v", tc.item.Name(), spawns)
+		}
+		spawns = nil
+		if got := srv.InventorySlot("Miner", player.HotbarSlot); got.ItemID != int32(tc.item) || got.Count != 1 {
+			t.Errorf("held stack after cancelled %s = %+v", tc.entity, got)
+		}
+		for _, criterion := range []string{"item", "any"} {
+			if srv.AdvancementObtained("Miner", "spawn:use", criterion) {
+				t.Errorf("cancelled %s awarded %s", tc.entity, criterion)
+			}
+		}
 	}
 }
 
