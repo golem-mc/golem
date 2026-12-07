@@ -94,11 +94,18 @@ func TestMobReachFollowsVehiclesInTheirDimension(t *testing.T) {
 	s.spawnMobInDim(dims[0], entity.TypeCow, 0.5, y, 0.5, 1, nil)
 	s.spawnBoat(w, "oak_boat", 16.5, y, 0.5, 0, customName{})
 	s.spawnBoat(w, "oak_boat", 5*16+0.5, y, 0.5, 0, customName{})
+	// The easternmost player centre is chunk 1.
+	edge := 1 + s.simulationDistance.Load() + 2
+	for _, x := range []int32{edge, edge + 1} {
+		s.spawnMobInDim(dims[0], entity.TypeCow, float64(x*16)+0.5, y, 0.5, 1, nil)
+		s.spawnBoat(w, "oak_boat", float64(x*16)+0.5, y, 0.5, 0, customName{})
+	}
 	s.readMobReach()
 	for _, c := range []struct {
 		pos  world.ChunkPos
 		want bool
-	}{{world.ChunkPos{X: 1}, true}, {world.ChunkPos{X: 5}, false}} {
+	}{{world.ChunkPos{X: 1}, true}, {world.ChunkPos{X: 5}, false},
+		{world.ChunkPos{X: edge}, true}, {world.ChunkPos{X: edge + 1}, false}} {
 		if _, got := dims[0].reach.set[c.pos]; got != c.want {
 			t.Errorf("reach has %v = %t, want %t", c.pos, got, c.want)
 		}
