@@ -732,12 +732,59 @@ func (s *Server) readMobReach() {
 		}
 		return
 	}
+	s.vehicleSpots = s.vehicleSpots[:0]
+	s.boatsMu.Lock()
+	for _, it := range s.boats {
+		s.vehicleSpots = append(s.vehicleSpots, vehicleSpot{it.w, it.boat.X, it.boat.Z})
+	}
+	s.boatsMu.Unlock()
+	s.minecartsMu.Lock()
+	for _, it := range s.minecarts {
+		s.vehicleSpots = append(s.vehicleSpots, vehicleSpot{it.w, it.cart.X, it.cart.Z})
+	}
+	s.minecartsMu.Unlock()
 	s.lockTick(&s.mobsMu)
 	defer s.unlockTick(&s.mobsMu)
 	for _, dim := range dims {
 		dim.reach.reset()
-		for _, m := range dim.mobs.herd {
-			dim.reach.addBox(m.BlastBox())
+	}
+	for _, v := range s.vehicleSpots {
+		s.addVehicleReach(v.w, v.x, v.z)
+	}
+}
+
+type vehicleSpot struct {
+	w    *world.World
+	x, z float64
+}
+
+// A mob box is at most 16 blocks wide, so every mob reaching v is filed within 2 chunks of it.
+func (s *Server) addVehicleReach(w *world.World, x, z float64) {
+	var dim *dimension
+	for _, d := range s.allDims() {
+		if d.w == w {
+			dim = d
+			break
+		}
+	}
+	if dim == nil {
+		return
+	}
+	v := entity.ChunkAt(x, z)
+	if _, ok := dim.reach.set[v]; ok {
+		return
+	}
+	for cx := v.X - 2; cx <= v.X+2; cx++ {
+		for cz := v.Z - 2; cz <= v.Z+2; cz++ {
+			for m := range dim.mobs.chunks.In(world.ChunkPos{X: cx, Z: cz}) {
+				minX, _, minZ, maxX, _, maxZ := m.BlastBox()
+				if world.ChunkOf(minX)-1 <= v.X && v.X <= world.ChunkOf(maxX)+1 &&
+					world.ChunkOf(minZ)-1 <= v.Z && v.Z <= world.ChunkOf(maxZ)+1 {
+					dim.reach.set[v] = struct{}{}
+					dim.reach.list = append(dim.reach.list, v)
+					return
+				}
+			}
 		}
 	}
 }

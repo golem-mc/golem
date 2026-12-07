@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/google/uuid"
 	"slices"
 	"testing"
 
@@ -48,6 +49,7 @@ func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
 	w := new(world.World)
 	mob := entity.NewMob(entity.TypeCow, 1, 0.5, 64, 0.5, 1)
 	dim := &dimension{w: w, mobs: &mobHerd{herd: entity.Mobs{mob}}}
+	dim.mobs.chunks.Add(mob, &mob.Filing, entity.ChunkAt(mob.X, mob.Z), uuid.UUID{1})
 	s := new(Server)
 	dims := []*dimension{dim}
 	s.dimsList.Store(&dims)
@@ -58,7 +60,9 @@ func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
 		t.Fatalf("without vehicles, filed %d chunks of mob reach", got)
 	}
 
-	s.boats = []*boatEntity{{w: w, boat: entity.NewBoat(2, 0.5, 64, 0.5, 0)}}
+	boat := &boatEntity{w: w, boat: entity.NewBoat(2, 0.5, 64, 0.5, 0)}
+	s.boats = []*boatEntity{boat}
+	s.boatChunks.Add(boat, &boat.boat.Filing, entity.ChunkAt(0.5, 0.5), uuid.UUID{2})
 	s.readMobReach()
 	if got := len(s.nearHullsByWorld()[w]); got != 1 {
 		t.Fatalf("with a boat in mob reach, got %d hulls, want 1", got)
@@ -70,7 +74,9 @@ func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
 
 	s.boats = nil
 	s.readMobReach()
-	s.minecarts = []*minecartEntity{{w: w, cart: entity.NewMinecart(3, 0.5, 64, 0.5)}}
+	cart := &minecartEntity{w: w, cart: entity.NewMinecart(3, 0.5, 64, 0.5)}
+	s.minecarts = []*minecartEntity{cart}
+	s.minecartChunks.Add(cart, &cart.cart.Filing, entity.ChunkAt(0.5, 0.5), uuid.UUID{3})
 	if got := len(s.nearHullsByWorld()[w]); got != 0 {
 		t.Fatalf("after removing the last boat, got %d hulls", got)
 	}
@@ -83,5 +89,30 @@ func TestCrammingMobReachSkipsWithoutVehicles(t *testing.T) {
 	s.readMobVehicleCrowds(in)
 	if got := len(dim.vehicles.Bodies); got != 1 {
 		t.Fatalf("with a minecart in mob reach, got %d cramming bodies, want 1", got)
+	}
+}
+
+func TestMobReachFollowsVehiclesInTheirDimension(t *testing.T) {
+	over, nether := new(world.World), new(world.World)
+	herd := &mobHerd{}
+	cow := entity.NewMob(entity.TypeCow, 1, 0.5, 64, 0.5, 1)
+	herd.chunks.Add(cow, &cow.Filing, entity.ChunkAt(cow.X, cow.Z), uuid.UUID{1})
+	dims := []*dimension{{w: over, mobs: herd}, {w: nether, mobs: &mobHerd{}}}
+	s := new(Server)
+	s.dimsList.Store(&dims)
+	s.boats = []*boatEntity{
+		{w: over, boat: entity.NewBoat(2, 16.5, 64, 0.5, 0)},
+		{w: over, boat: entity.NewBoat(3, 5*16+0.5, 64, 0.5, 0)},
+		{w: nether, boat: entity.NewBoat(4, 0.5, 64, 0.5, 0)},
+	}
+	s.readMobReach()
+	for _, c := range []struct {
+		dim  int
+		pos  world.ChunkPos
+		want bool
+	}{{0, world.ChunkPos{X: 1}, true}, {0, world.ChunkPos{X: 5}, false}, {1, world.ChunkPos{}, false}} {
+		if _, got := dims[c.dim].reach.set[c.pos]; got != c.want {
+			t.Errorf("dimension %d reach has %v = %t, want %t", c.dim, c.pos, got, c.want)
+		}
 	}
 }

@@ -439,7 +439,8 @@ type Server struct {
 	boatChunks  entity.ChunkIndex[*boatEntity]
 	hullRoots   hullRoots
 
-	hullMap map[*world.World][]entity.AABB
+	hullMap      map[*world.World][]entity.AABB
+	vehicleSpots []vehicleSpot
 
 	cartPushScratch *cartPushes
 
