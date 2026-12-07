@@ -78,7 +78,6 @@ func (w *World) AdvanceHiveClocks(hives []BeehiveAt) {
 	}
 }
 
-// AppendBeehives appends the hives of the given chunks that store a bee to dst.
 func (w *World) AppendBeehives(dst []BeehiveAt, chunks []ChunkPos) []BeehiveAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()

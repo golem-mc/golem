@@ -17,8 +17,6 @@ type VaultAt struct {
 	Tag nbt.Compound
 }
 
-// AppendVaults appends the vaults the given chunks carry whose block is still a
-// vault to dst.
 func (w *World) AppendVaults(dst []VaultAt, chunks []ChunkPos) []VaultAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()

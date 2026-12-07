@@ -31,7 +31,6 @@ func (w *World) syncTickingChunk(pos ChunkPos, c *Chunk) {
 	w.tickingChunks[pos] = struct{}{}
 }
 
-// AppendTickingChunks appends the positions of the chunks that carry a trial spawner, vault, beehive or end gateway to dst.
 func (w *World) AppendTickingChunks(dst []ChunkPos) []ChunkPos {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -41,8 +40,6 @@ func (w *World) AppendTickingChunks(dst []ChunkPos) []ChunkPos {
 	return dst
 }
 
-// AppendTrialSpawners appends the trial spawners the given chunks carry whose block
-// is still a trial spawner to dst.
 func (w *World) AppendTrialSpawners(dst []TrialSpawnerAt, chunks []ChunkPos) []TrialSpawnerAt {
 	w.mu.RLock()
 	defer w.mu.RUnlock()

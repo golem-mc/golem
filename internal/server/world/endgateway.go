@@ -10,7 +10,6 @@ func (w *World) TickEndGateways(beamInterval int64) [][3]int32 {
 	return w.TickEndGatewaysIn(beamInterval, w.AppendTickingChunks(nil))
 }
 
-// TickEndGatewaysIn ages the end gateways of the given chunks and returns those whose beam fires.
 func (w *World) TickEndGatewaysIn(beamInterval int64, chunks []ChunkPos) [][3]int32 {
 	if len(chunks) == 0 {
 		return nil
