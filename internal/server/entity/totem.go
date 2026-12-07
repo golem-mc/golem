@@ -1,12 +1,14 @@
 package entity
 
 import (
+	"github.com/google/uuid"
+
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
-func (m *Mob) dies(damageType registry.DamageType, softened bool) bool {
+func (m *Mob) dies(damageType registry.DamageType, softened bool, killer uuid.UUID) bool {
 	if m.dragon != nil {
 		if !m.dragonIsSitting() {
 			m.SetMetadataHealth(1)
@@ -18,6 +20,9 @@ func (m *Mob) dies(damageType registry.DamageType, softened bool) bool {
 	}
 	if m.totemSave(damageType) {
 		return false
+	}
+	if m.Type == TypeVillager {
+		m.vg.killer = killer
 	}
 	m.Dead = true
 	m.DeathSoftened = softened

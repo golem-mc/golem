@@ -40,13 +40,6 @@ type HurtSource struct {
 	Player, Creative bool
 }
 
-func (s HurtSource) livingID() int32 {
-	if !s.Living {
-		return 0
-	}
-	return s.ID
-}
-
 type hurtContext struct {
 	causeID       int32
 	direct        uuid.UUID

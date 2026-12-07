@@ -1838,6 +1838,7 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 		Yaw:      float64(from.Yaw),
 		Pitch:    float64(from.Pitch),
 		EntityID: c.player.EntityID,
+		UUID:     c.player.UUID,
 		Huntable: true,
 		Creative: c.player.GameMode() == protocol.GameModeCreative,
 	}

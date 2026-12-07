@@ -30,7 +30,7 @@ type villagerGossip struct {
 	gossips    Gossips
 	lastDecay  int64
 	lastGossip int64
-	hurtBy     int32
+	killer     uuid.UUID
 }
 
 func (m *Mob) PlayerReputation(id uuid.UUID) int32 { return m.vg.gossips.Reputation(id) }
@@ -55,34 +55,28 @@ func (m *Mob) OnReputationEvent(ev ReputationEvent, source uuid.UUID) {
 	}
 }
 
+func (m *Mob) villagerHurt(source HurtSource) {
+	m.OnReputationEvent(ReputationVillagerHurt, source.UUID)
+	if source.Player && m.Alive() {
+		m.queued = append(m.queued, MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusVillagerAngry})
+	}
+}
+
 func (m *Mob) setRetaliate(id int32) {
 	m.Retaliate = id
 	m.retaliateStamp = m.Age
 	if id != 0 {
 		m.lastAttackerID, m.lastAttackerAge = id, m.Age
 	}
-	if id != 0 && m.Type == TypeVillager {
-		m.vg.hurtBy = id
-	}
 	if id != 0 && m.Type == TypePiglin {
 		m.barter.hurtBy = id
 	}
 }
 
-func (m *Mob) villagerGossipStep(t *tickView) {
+func (m *Mob) villagerGossipStep() {
 	vg := &m.vg
 	if m.Unhappy > 0 {
 		m.SetMetadataUnhappy(m.Unhappy - 1)
-	}
-	if vg.hurtBy != 0 {
-		for i := range t.players {
-			if p := &t.players[i]; p.EntityID == vg.hurtBy {
-				m.OnReputationEvent(ReputationVillagerHurt, p.UUID)
-				t.events = append(t.events, MobEvent{Mob: m, Kind: MobStatus, Status: protocol.EntityStatusVillagerAngry})
-				break
-			}
-		}
-		vg.hurtBy = 0
 	}
 	now := m.GameTime
 	if vg.lastDecay == 0 {
@@ -96,21 +90,14 @@ func (m *Mob) villagerGossipStep(t *tickView) {
 	vg.lastDecay = now
 }
 
-func (m *Mob) tellWitnesses(w World, players []Player, others []*Mob) {
-	var killer *Player
-	for i := range players {
-		if players[i].EntityID == m.BlowAttacker {
-			killer = &players[i]
-			break
-		}
-	}
-	if killer == nil {
+func (m *Mob) tellWitnesses(w World, others []*Mob) {
+	if m.vg.killer == uuid.Nil {
 		return
 	}
 	view := tickView{w: w}
 	for _, o := range others {
 		if o != m && o.Type == TypeVillager && o.Alive() && m.sees(&view, o) {
-			o.OnReputationEvent(ReputationVillagerKilled, killer.UUID)
+			o.OnReputationEvent(ReputationVillagerKilled, m.vg.killer)
 		}
 	}
 }

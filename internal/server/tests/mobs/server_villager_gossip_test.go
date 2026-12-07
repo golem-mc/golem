@@ -82,6 +82,15 @@ func TestHurtingAVillagerRaisesItsPrices(t *testing.T) {
 	id := c.AwaitSpawn(villagerType(t)).EntityID
 	c.AttackLanded(srv, name, id)
 	servertest.RunTicks(t, srv, 2)
+	if !villagerAngry(c, id) {
+		t.Error("no angry villager event")
+	}
+	if got := openedSpecialPrice(t, c, id); got != 5 {
+		t.Errorf("special price after a hit = %d, want 5", got)
+	}
+}
+
+func villagerAngry(c *servertest.Client, id int32) bool {
 	angry := false
 	c.SettleAndCollect(func(pid int32, data []byte) {
 		if pid != protocol.IDPlayEntityEvent {
@@ -92,10 +101,39 @@ func TestHurtingAVillagerRaisesItsPrices(t *testing.T) {
 			angry = true
 		}
 	})
-	if !angry {
-		t.Error("no angry villager event")
+	return angry
+}
+
+func TestVillagersGossipAboutAMobAttacker(t *testing.T) {
+	t.Parallel()
+	const name = "Witness"
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), name, servertest.OpsListing(t, name))
+	servertest.HoldTicks(t, srv)
+	const witness = "@e[tag=witness,limit=1]"
+	const husk = "@e[type=husk,limit=1]"
+	srv.RunLine("difficulty easy")
+	srv.RunLine(`summon villager 2.5 64 2.5 {NoAI:1b,Tags:["witness"]}`)
+	id := c.AwaitSpawn(villagerType(t)).EntityID
+	srv.RunLine(`summon husk 6.5 64 2.5 {NoAI:1b}`)
+	servertest.RunTicks(t, srv, 2)
+	target := entityData(t, c, husk+" UUID")
+	check := func(kind string) {
+		t.Helper()
+		path := ` Gossips[{Target:` + target + `,Type:"` + kind + `"}].Value`
+		if got := dataQuery(c, "data get entity "+witness+path); got != "25" {
+			t.Errorf("want %s 25 about %s, got %s", kind, target, entityData(t, c, witness+" Gossips"))
+		}
 	}
-	if got := openedSpecialPrice(t, c, id); got != 5 {
-		t.Errorf("special price after a hit = %d, want 5", got)
+	srv.RunLine("damage " + witness + " 3 minecraft:mob_attack by " + husk)
+	servertest.RunTicks(t, srv, 1)
+	if villagerAngry(c, id) {
+		t.Error("villager sent the angry status for a husk attack")
 	}
+	check("minor_negative")
+
+	srv.RunLine(`summon villager 4.5 64 2.5 {Tags:["victim"],attributes:[{id:"minecraft:movement_speed",base:0.0d}]}`)
+	servertest.RunTicks(t, srv, 20)
+	srv.RunLine("damage @e[tag=victim,limit=1] 100 minecraft:mob_attack by " + husk)
+	servertest.RunTicks(t, srv, 1)
+	check("major_negative")
 }

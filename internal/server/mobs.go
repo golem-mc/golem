@@ -3030,6 +3030,7 @@ func (c *client) attackMob(target int32) {
 		Yaw:      float64(pos.Yaw),
 		Pitch:    float64(pos.Pitch),
 		EntityID: c.player.EntityID,
+		UUID:     c.player.UUID,
 		Huntable: true,
 		Creative: c.player.GameMode() == protocol.GameModeCreative,
 	}
