@@ -123,7 +123,11 @@ func TestPackBlockUseInteractions(t *testing.T) {
 	writePackFile(t, filepath.Join(data, "pk", "advancement", "block_use.json"), `{"criteria":{
 		"default":{"trigger":"minecraft:default_block_use"},
 		"item":{"trigger":"minecraft:item_used_on_block"},
-		"any":{"trigger":"minecraft:any_block_use"}
+		"any":{"trigger":"minecraft:any_block_use"},
+		"glass":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:glass_bottle"}}}},
+		"potion":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:potion"}}}},
+		"empty":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:any_of","terms":[
+			{"type":"minecraft:match_tool","predicate":{"items":"minecraft:air","count":0}}]}}}
 	}}`)
 	srv, c := joinOp(t, cfg, "Packer")
 	servertest.HoldTicks(t, srv)
@@ -152,6 +156,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 		{"insert seed", "composter", "level=0", "wheat_seeds", protocol.HandMain, "item"},
 		{"prime TNT with flint and steel", "tnt", "", "flint_and_steel", protocol.HandMain, "item"},
 		{"prime TNT with fire charge", "tnt", "", "fire_charge", protocol.HandOff, "item"},
+		{"make mud with last water bottle", "dirt", "", "potion", protocol.HandMain, "item"},
+		{"pour last water bottle into cauldron", "cauldron", "", "potion", protocol.HandOff, "item"},
+		{"store glass bottle on shelf", "oak_shelf", "", "glass_bottle", protocol.HandMain, "item"},
 		{"click occupied pot with offhand stick", "potted_poppy", "", "stick", protocol.HandOff, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -166,7 +173,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 				t.Fatal("could not set clicked block")
 			}
 			held := protocol.ItemStack{}
-			if tc.item != "" {
+			if tc.item == "potion" {
+				held = servertest.WaterBottle(t)
+			} else if tc.item != "" {
 				held = servertest.ItemStack(t, "minecraft:"+tc.item, 1)
 			}
 			slot := player.HotbarSlot
@@ -174,13 +183,28 @@ func TestPackBlockUseInteractions(t *testing.T) {
 				slot = player.OffHandSlot
 			}
 			srv.GiveSlot("Packer", slot, held)
-			c.UseBlockWith(tc.hand, x, y, z)
+			if tc.block == "oak_shelf" {
+				c.PlaceBlock(x, y, z, protocol.FaceNorth)
+			} else {
+				c.UseBlockWith(tc.hand, x, y, z)
+			}
 			c.Settle()
 			if tc.block == "tnt" && srv.BlockAt(x, y, z) != registry.BlockAir.DefaultState() {
 				t.Fatal("priming TNT did not clear the clicked block")
 			}
-			for _, criterion := range []string{"default", "item", "any"} {
-				want := criterion == tc.want || criterion == "any" && tc.want != ""
+			if tc.block == "dirt" && srv.BlockAt(x, y, z) != registry.BlockMud.DefaultState() {
+				t.Fatal("pouring water on dirt did not make mud")
+			}
+			if tc.item == "potion" && !srv.AdvancementObtained("Packer", adv, "empty") {
+				t.Error("the consumed water bottle did not match air with count zero")
+			}
+			for criterion, want := range map[string]bool{
+				"default": tc.want == "default",
+				"item":    tc.want == "item",
+				"any":     tc.want != "",
+				"glass":   tc.item == "glass_bottle",
+				"potion":  false,
+			} {
 				if got := srv.AdvancementObtained("Packer", adv, criterion); got != want {
 					t.Errorf("%s criterion obtained = %t, want %t", criterion, got, want)
 				}

@@ -402,7 +402,7 @@ func (c *client) handleUseItemOn(r *protocol.Reader) error {
 	if c.itemUsedOn {
 		c.itemUsedOnBlockAdvancements(c.theWorld(), x, y, z, held)
 	}
-	c.blockUseAdvancements(c.theWorld(), x, y, z, c.heldItem(hand))
+	c.blockUseAdvancements(hand, x, y, z, held)
 	c.sendBuildLimitIfRefused(hand, held, clicked, beside, x, y, z, face)
 	c.ackBlock(seq)
 	return err

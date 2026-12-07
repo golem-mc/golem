@@ -970,6 +970,7 @@ type client struct {
 	transferred bool
 
 	blockUseConsumed bool
+	blockUseTool     usedStack
 
 	denyBlockUse, denyItemUse bool
 
