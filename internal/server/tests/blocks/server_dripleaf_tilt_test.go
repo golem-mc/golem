@@ -96,3 +96,26 @@ func TestAnItemAMobAndAnOrbRestingOnABigDripleafTiltIt(t *testing.T) {
 		}
 	}
 }
+
+func TestAFallingBlockTiltsTheBigDripleafOnTheTickItLands(t *testing.T) {
+	t.Parallel()
+	srv, c := flameScene(t)
+	servertest.HoldTicks(t, srv)
+	if !srv.SetBlock(8, 65, 0, servertest.MustState(t, "minecraft:big_dripleaf", map[string]string{"tilt": "none"})) {
+		t.Fatal("could not place the leaf")
+	}
+	c.Settle()
+	srv.RunRconLine("summon falling_block 8.5 69 0.5 {BlockState:{Name:\"minecraft:sand\"}}")
+	for i := 0; i < 40; i++ {
+		servertest.RunTicks(t, srv, 1)
+		falling := len(srv.RunRconLine("execute if entity @e[type=falling_block]")[0].Extra) == 0
+		tilted := dripleafTilt(t, srv.BlockAt(8, 65, 0)) == "unstable"
+		if tilted == falling {
+			t.Fatalf("tick %d: tilted=%v with the falling block present=%v", i+1, tilted, falling)
+		}
+		if tilted {
+			return
+		}
+	}
+	t.Fatal("the leaf never tilted")
+}

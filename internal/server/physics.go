@@ -902,10 +902,12 @@ func boxBody(minX, minY, minZ, maxX, maxY, maxZ float64) touchBody {
 }
 
 // A projectile that dies on impact still counts for the plates under it on its last tick.
-func (s *Server) recordImpact(w *world.World, box [6]float64) {
+func (s *Server) recordImpact(w *world.World, box [6]float64, onGround bool) {
 	dim := s.dimensionOfWorld(w)
 	dim.impactMu.Lock()
-	dim.impacts = append(dim.impacts, boxBody(box[0], box[1], box[2], box[3], box[4], box[5]))
+	b := boxBody(box[0], box[1], box[2], box[3], box[4], box[5])
+	b.onGround = onGround
+	dim.impacts = append(dim.impacts, b)
 	dim.impactMu.Unlock()
 }
 
