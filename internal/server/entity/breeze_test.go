@@ -117,6 +117,29 @@ func TestBreezeLongJumpsBehindADistantPlayer(t *testing.T) {
 	}
 }
 
+func TestBreezeLongJumpInWater(t *testing.T) {
+	water := defaultState(t, "minecraft:water")
+	for _, depth := range []int{1, 2} {
+		m, view := breezeScene(t)
+		w := view.w.(testWorld)
+		floor(w, -1, -1, 1, 1, 64, water)
+		for tick := 1; tick <= 20; tick++ {
+			m.Tick(w, nil)
+			if m.Y != 64 {
+				t.Fatalf("idle breeze in one block of water at tick %d: Y = %v, want 64", tick, m.Y)
+			}
+		}
+		if depth == 2 {
+			floor(w, -1, -1, 1, 1, 65, water)
+		}
+		view.players[0].X = 8.5
+		m.Tick(w, view.players)
+		if inhaling := m.Breeze.Pose == protocol.PoseInhaling; inhaling != (depth == 1) {
+			t.Errorf("water depth %d: started long jump = %t", depth, inhaling)
+		}
+	}
+}
+
 func TestBreezeDropsUnseenTargetsAndRejectsCreativeSpectatorAndAllies(t *testing.T) {
 	m, view := breezeScene(t)
 	if p := m.breezeTarget(view); p == nil || p.EntityID != 9 {
