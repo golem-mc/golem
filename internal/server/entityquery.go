@@ -88,9 +88,11 @@ func (h *mobHerd) mobsInArea(area chunkArea, indexed bool, yield func(*entity.Mo
 }
 
 func (h *mobHerd) mobsNearBoxes(boxes []entity.AABB, yield func(*entity.Mob) bool) {
-	var areas [8]chunkArea
-	areaList := areas[:0]
-	total := int64(0)
+	if h.nearSeen == nil {
+		h.nearSeen = make(map[world.ChunkPos]struct{})
+	}
+	defer clear(h.nearSeen)
+	h.nearList = h.nearList[:0]
 	for i := range boxes {
 		b := boxes[i].Bounds()
 		a, ok := chunkAreaOf(&b)
@@ -98,30 +100,20 @@ func (h *mobHerd) mobsNearBoxes(boxes []entity.AABB, yield func(*entity.Mob) boo
 			h.mobsInArea(chunkArea{}, false, yield)
 			return
 		}
-		total += int64(a.maxX-a.minX+1) * int64(a.maxZ-a.minZ+1)
-		if total > 256 {
+		a.each(func(pos world.ChunkPos) bool {
+			if _, dup := h.nearSeen[pos]; !dup {
+				h.nearSeen[pos] = struct{}{}
+				h.nearList = append(h.nearList, pos)
+			}
+			return len(h.nearList) <= 256
+		})
+		if len(h.nearList) > 256 {
 			h.mobsInArea(chunkArea{}, false, yield)
 			return
 		}
-		areaList = append(areaList, a)
 	}
-	if h.nearSeen == nil {
-		h.nearSeen = make(map[world.ChunkPos]struct{})
-	}
-	defer clear(h.nearSeen)
-	for _, a := range areaList {
-		stop := false
-		a.each(func(pos world.ChunkPos) bool {
-			if _, dup := h.nearSeen[pos]; dup {
-				return true
-			}
-			h.nearSeen[pos] = struct{}{}
-			if !h.chunks.Visit(pos, yield) {
-				stop = true
-			}
-			return !stop
-		})
-		if stop {
+	for _, pos := range h.nearList {
+		if !h.chunks.Visit(pos, yield) {
 			return
 		}
 	}

@@ -238,8 +238,8 @@ func (s *Server) tickMinecarts() {
 	clients := s.clientsLocked()
 	s.mu.RUnlock()
 
-	pushes := s.minecartPushInputs(clients)
-	gate := s.newEntityGate()
+	gate := s.newEntityGateOf(clients)
+	pushes := s.minecartPushInputs(clients, gate)
 	var held []*minecartEntity
 	defer func() { minecartTracker.dormantPass(s, held) }()
 	s.lockTick(&s.minecartsMu)

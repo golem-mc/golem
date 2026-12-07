@@ -232,6 +232,7 @@ type mobHerd struct {
 
 	chunks     entity.ChunkIndex[*entity.Mob]
 	nearSeen   map[world.ChunkPos]struct{} // scratch of mobsNearBoxes
+	nearList   []world.ChunkPos
 	pistonGrid bodyPistonGrid[*entity.Mob]
 
 	portalAtRest    bool
