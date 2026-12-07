@@ -2483,8 +2483,6 @@ func (c *spreadContext) seed(i int, state uint16) {
 	c.flags[i] = flags
 }
 
-// holeAt caches whether a seeded cell hangs over a hole, resolving its chunk
-// if the seed did not.
 func (c *spreadContext) holeAt(i int) bool {
 	if c.flags[i]&cellHoleKnown == 0 {
 		off := spreadOffsets[i]
@@ -2492,18 +2490,18 @@ func (c *spreadContext) holeAt(i int) bool {
 		z := c.oz + int32(off[1]) - spreadReach
 		top := c.states[i]
 		var below uint16
-		if c.world != nil {
-			q := c.quadrant(x, z)
-			if c.chunksLoaded>>q&1 == 0 {
-				// A missing chunk stays unloaded, which keeps the World.BlockAt fallback.
-				c.loadChunk(q, x>>4, z>>4)
-			}
+		q := c.quadrant(x, z)
+		if c.world != nil && c.chunksLoaded>>q&1 == 0 {
+			c.loadChunk(q, x>>4, z>>4)
+		}
+		if c.chunksLoaded>>q&1 != 0 {
 			if b := c.belowWords[q]; b != nil {
 				below = b.load(c.belowYOff | int(z&15)<<4 | int(x&15))
-			} else if c.chunksLoaded&(1<<q) != 0 {
-				below = c.belowFill[q]
 			} else {
-				below = c.w.BlockAt(x, c.y-1, z)
+				below = c.belowFill[q]
+			}
+			if below == airState {
+				c.flags[i] |= cellAirBelow
 			}
 		} else {
 			below = c.w.BlockAt(x, c.y-1, z)
@@ -2513,9 +2511,6 @@ func (c *spreadContext) holeAt(i int) bool {
 			holeFlags = c.lastHoleFlags
 		} else {
 			holeFlags = cellHoleKnown
-			if below == airState {
-				holeFlags |= cellAirBelow
-			}
 			if isWaterHole(top, below, c.flowingType, c.holdFlags) {
 				holeFlags |= cellHole
 			}

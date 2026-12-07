@@ -342,40 +342,20 @@ func BenchmarkFluidSingleOutlet(b *testing.B) {
 }
 
 func BenchmarkWaterSourceOutlets(b *testing.B) {
-	w := newTestWorld(b, NewFlatGenerator())
-	b.Cleanup(func() { w.Close() })
-	w.Acquire(ChunkPos{})
-	const x, y, z = 8, 80, 8
-	w.SetBlock(x, y-1, z, stoneState)
-	source := waterByLevel[0]
-	w.SetBlock(x, y, z, source)
-	for _, d := range horizontal4 {
-		for dy := int32(-1); dy <= 0; dy++ {
-			w.SetBlock(x+d[0], y+dy, z+d[1], airState)
-		}
-	}
-	w.FlushLighting()
-	fs := fluidHolding(source)
-	var flows [4]fluidState
-	var winners [4]bool
-	b.ReportAllocs()
-	for b.Loop() {
-		flows, winners = fluidSideFlows(w, x, y, z, source, fs, fluidBehaviours[fluidWater])
-	}
-	for i := range flows {
-		if !winners[i] || flows[i] != (fluidState{kind: fluidWater, amount: 7}) {
-			b.Fatalf("side %d = %+v winner %v, want nonfalling amount 7", i, flows[i], winners[i])
-		}
-	}
+	benchmarkSourceOutlets(b, fluidWater, 7)
 }
 
 func BenchmarkLavaSourceOutlets(b *testing.B) {
+	benchmarkSourceOutlets(b, fluidLava, 6)
+}
+
+func benchmarkSourceOutlets(b *testing.B, kind fluidKind, amount int) {
 	w := newTestWorld(b, NewFlatGenerator())
 	b.Cleanup(func() { w.Close() })
 	w.Acquire(ChunkPos{})
 	const x, y, z = 8, 80, 8
 	w.SetBlock(x, y-1, z, stoneState)
-	source := lavaByLevel[0]
+	source := fluidStateAt(kind, 0)
 	w.SetBlock(x, y, z, source)
 	for _, d := range horizontal4 {
 		for dy := int32(-1); dy <= 0; dy++ {
@@ -384,15 +364,17 @@ func BenchmarkLavaSourceOutlets(b *testing.B) {
 	}
 	w.FlushLighting()
 	fs := fluidHolding(source)
+	behaviour := fluidBehaviours[kind]
 	var flows [4]fluidState
 	var winners [4]bool
 	b.ReportAllocs()
 	for b.Loop() {
-		flows, winners = fluidSideFlows(w, x, y, z, source, fs, fluidBehaviours[fluidLava])
+		flows, winners = fluidSideFlows(w, x, y, z, source, fs, behaviour)
 	}
+	want := fluidState{kind: kind, amount: amount}
 	for i := range flows {
-		if !winners[i] || flows[i] != (fluidState{kind: fluidLava, amount: 6}) {
-			b.Fatalf("side %d = %+v winner %v, want nonfalling amount 6", i, flows[i], winners[i])
+		if !winners[i] || flows[i] != want {
+			b.Fatalf("side %d = %+v winner %v, want %+v winner true", i, flows[i], winners[i], want)
 		}
 	}
 }

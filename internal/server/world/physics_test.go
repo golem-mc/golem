@@ -187,7 +187,6 @@ func diagonalPool(t *testing.T, rule string, value bool, source uint16) bool {
 	return fluidHolding(w.BlockAt(1, GroundLevel, 0)).isSource()
 }
 
-// TestSourceConversionRules checks both conversion gamerules in both settings.
 func TestSourceConversionRules(t *testing.T) {
 	for _, tc := range []struct {
 		name, rule string
@@ -216,7 +215,7 @@ func TestSourceConversionRules(t *testing.T) {
 		{"water outlet over stone", stoneState, false, fluidState{kind: fluidWater, amount: 8}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w, _ := newPhysicsWorld(t)
+			w, _ := newOneChunkPhysics(t)
 			const x, y, z = 8, 80, 8
 			source := waterByLevel[0]
 			w.SetBlock(x, y-1, z, stoneState)
