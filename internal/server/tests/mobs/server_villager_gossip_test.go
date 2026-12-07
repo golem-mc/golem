@@ -99,15 +99,15 @@ func TestVillagersGossipAboutAMobAttacker(t *testing.T) {
 	const witness = "@e[tag=witness,limit=1]"
 	const husk = "@e[type=husk,limit=1]"
 	srv.RunLine("difficulty easy")
-	srv.RunLine(`summon villager 2.5 64 2.5 {NoAI:1b,Tags:["witness"]}`)
+	srv.RunLine(`summon villager 2.5 64 2.5 {Age:-24000,NoAI:1b,Tags:["witness"]}`)
 	id := c.AwaitSpawn(villagerType(t)).EntityID
 	srv.RunLine(`summon husk 6.5 64 2.5 {NoAI:1b}`)
 	target := entityData(t, c, husk+" UUID")
-	check := func(kind string) {
+	check := func(villager, kind string) {
 		t.Helper()
 		path := ` Gossips[{Target:` + target + `,Type:"` + kind + `"}].Value`
-		if got := dataQuery(c, "data get entity "+witness+path); got != "25" {
-			t.Errorf("want %s 25 about %s, got %s", kind, target, entityData(t, c, witness+" Gossips"))
+		if got := dataQuery(c, "data get entity "+villager+path); got != "25" {
+			t.Errorf("%s: want %s 25 about %s, got %s", villager, kind, target, entityData(t, c, villager+" Gossips"))
 		}
 	}
 	srv.RunLine("damage " + witness + " 3 minecraft:mob_attack by " + husk)
@@ -120,10 +120,15 @@ func TestVillagersGossipAboutAMobAttacker(t *testing.T) {
 			}
 		}
 	})
-	check("minor_negative")
+	check(witness, "minor_negative")
 
+	srv.RunLine(`summon villager 4.5 64 6.5 {Age:-24000,NoAI:1b,Tags:["hidden"]}`)
+	srv.RunLine("fill 4 64 4 4 65 4 stone")
 	srv.RunLine(`summon villager 4.5 64 2.5 {Tags:["victim"],attributes:[{id:"minecraft:movement_speed",base:0.0d}]}`)
-	servertest.RunTicks(t, srv, 20)
+	srv.RunLine(`summon villager 4.5 64 13.5 {NoAI:1b,Tags:["adult"]}`)
+	servertest.RunTicks(t, srv, 21)
+	srv.RunLine("fill 3 64 2 3 65 2 stone")
+	srv.RunLine("fill 4 64 4 4 65 4 air")
 	srv.RunLine(`summon villager 4.5 64 3.5 {NoAI:1b,Tags:["unaware"]}`)
 	kill := func(tag string) {
 		t.Helper()
@@ -133,12 +138,17 @@ func TestVillagersGossipAboutAMobAttacker(t *testing.T) {
 		}
 	}
 	kill("victim")
-	check("major_negative")
+	check(witness, "major_negative")
+	check("@e[tag=adult,limit=1]", "major_negative")
+	if got := entityData(t, c, "@e[tag=hidden,limit=1] Gossips"); got != "[]" {
+		t.Errorf("child hidden during sensing has gossip %s", got)
+	}
 	if got := entityData(t, c, "@e[tag=unaware,limit=1] Gossips"); got != "[]" {
 		t.Errorf("villager summoned after the sensor ran has gossip %s", got)
 	}
+	srv.RunLine("fill 3 64 2 3 65 2 air")
 	servertest.RunTicks(t, srv, 20)
 	kill("unaware")
 	servertest.RunTicks(t, srv, 1)
-	check("major_negative")
+	check(witness, "major_negative")
 }

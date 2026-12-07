@@ -30,8 +30,14 @@ type villagerGossip struct {
 	lastDecay  int64
 	lastGossip int64
 	scan       int
-	witnesses  []*Mob
+	witnesses  map[*Mob]villagerWitness
 	level      World
+}
+
+type villagerWitness struct {
+	order   int
+	checked bool
+	visible bool
 }
 
 func (m *Mob) PlayerReputation(id uuid.UUID) int32 { return m.vg.gossips.Reputation(id) }
@@ -87,6 +93,7 @@ func (m *Mob) villagerGossipStep() {
 func (m *Mob) resetWitnesses() {
 	m.vg.witnesses, m.vg.level = nil, nil
 	m.vg.scan = m.Rand.Intn(villagerDangerScan)
+	m.vb.kids.scan = m.Rand.Intn(villagerDangerScan)
 }
 
 func (m *Mob) senseWitnesses(t *tickView) {
@@ -100,23 +107,46 @@ func (m *Mob) senseWitnesses(t *tickView) {
 		vg.level = bodies.World
 	}
 	clear(vg.witnesses)
-	vg.witnesses = vg.witnesses[:0]
+	if t.villagersKnown && len(t.villagers) <= 1 {
+		return
+	}
 	reach := m.followRange()
 	box := m.mobBox().Inflate(reach)
-	for _, o := range m.herdNearUnordered(t, reach) {
-		if o != m && o.Type == TypeVillager && o.Alive() && box.Crosses(o.mobBox()) {
-			vg.witnesses = append(vg.witnesses, o)
+	near := t.villagers
+	if !t.villagersKnown || len(near) > villagerGridMinHerd {
+		near = m.herdNearUnordered(t, reach)
+	}
+	for order, o := range near {
+		if o == m || o.Type != TypeVillager || !o.Alive() || !box.Crosses(o.mobBox()) {
+			continue
 		}
+		if vg.witnesses == nil {
+			vg.witnesses = make(map[*Mob]villagerWitness)
+		}
+		if m.push != nil {
+			order = o.pushIdx
+		}
+		vg.witnesses[o] = villagerWitness{order: order}
 	}
 }
 
+func (m *Mob) seesWitness(w World, o *Mob) bool {
+	candidate, remembered := m.vg.witnesses[o]
+	if candidate.checked {
+		return candidate.visible
+	}
+	r := m.visibilityRange(&Player{Invisible: o.hasEffect(mobEffectInvisibility), Worn: o.Worn})
+	visible := o.Alive() && Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= r*r && m.seesPoint(w, o.X, o.Y+o.EyeHeight(), o.Z)
+	if remembered {
+		candidate.checked, candidate.visible = true, visible
+		m.vg.witnesses[o] = candidate
+	}
+	return visible
+}
+
 func (m *Mob) tellWitnesses(killer uuid.UUID) {
-	for _, o := range m.vg.witnesses {
-		if !o.Alive() {
-			continue
-		}
-		r := m.visibilityRange(&Player{Invisible: o.hasEffect(mobEffectInvisibility), Worn: o.Worn})
-		if Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= r*r && m.seesPoint(m.vg.level, o.X, o.Y+o.EyeHeight(), o.Z) {
+	for o := range m.vg.witnesses {
+		if m.seesWitness(m.vg.level, o) {
 			o.OnReputationEvent(ReputationVillagerKilled, killer)
 		}
 	}

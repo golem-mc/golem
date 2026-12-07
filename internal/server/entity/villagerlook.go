@@ -58,6 +58,9 @@ func (l villagerLookTarget) visible(m *Mob, t *tickView) bool {
 		return false
 	}
 	if l.mob != nil {
+		if l.mob.Type == TypeVillager {
+			return m.seesWitness(t.w, l.mob)
+		}
 		r := m.visibilityRange(&Player{Invisible: l.mob.hasEffect(mobEffectInvisibility), Worn: l.mob.Worn})
 		return Dist2(m.X, m.Y, m.Z, l.mob.X, l.mob.Y, l.mob.Z) <= r*r && m.sees(t, l.mob)
 	}

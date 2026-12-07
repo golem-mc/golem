@@ -95,6 +95,9 @@ func adultHoglin(o *Mob) bool { return o.Type == TypeHoglin && o.Alive() && !o.I
 func huntableHoglin(o *Mob) bool { return adultHoglin(o) && !o.hoglin.CannotBeHunted }
 
 func (m *Mob) sees(t *tickView, o *Mob) bool {
+	if m.Type == TypeVillager && o.Type == TypeVillager {
+		return m.seesWitness(t.w, o)
+	}
 	r := m.followRange()
 	return Dist2(m.X, m.Y, m.Z, o.X, o.Y, o.Z) <= r*r &&
 		rayClear(t.w, m.X, m.Y+m.EyeHeight(), m.Z, o.X, o.Y+o.EyeHeight(), o.Z)
