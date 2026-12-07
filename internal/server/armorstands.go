@@ -73,7 +73,7 @@ var standTracker = trackedKind[*armorStandEntity, *armorStandMeta]{
 	box: func(ent *armorStandEntity) [6]float64 { return corners(ent.stand.BlastBox()) },
 	pose: func(ent *armorStandEntity) bodyPose {
 		st := ent.stand
-		return bodyPose{x: st.X, y: st.Y, z: st.Z, yaw: st.Yaw, onGround: st.OnGround}
+		return bodyPose{x: st.X, y: st.Y, z: st.Z, yaw: st.Yaw, pitch: ent.look.pitch, onGround: st.OnGround}
 	},
 	pairing: armorStandPairing,
 	own:     armorStandMetaOf,
@@ -241,6 +241,7 @@ func spawnArmorStandPayload(ent *armorStandEntity) []byte {
 	return spawnEntityPayload(spawnEntity{
 		id: s.ID, uuid: ent.uuid, typ: protocol.EntityTypeArmorStand,
 		x: s.X, y: s.Y, z: s.Z,
+		pitch:   encodeAngle(ent.look.pitch),
 		yaw:     encodeAngle(s.Yaw),
 		headYaw: encodeAngle(s.Yaw),
 	})

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
@@ -12,7 +13,6 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Op", servertest.OpsListing(t, "Op"))
 	servertest.HoldTicks(t, srv)
-	_ = c
 	passes := func(line string) bool {
 		return strings.Contains(fmt.Sprint(srv.RunLine("execute if entity "+line)), "conditional.pass")
 	}
@@ -30,9 +30,9 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 		{"fireball", ""},
 		{"firework_rocket", ""},
 	} {
-		t.Run(tc.kind, func(t *testing.T) {
+		c.Run(t, tc.kind, func(t *testing.T) {
 			srv.RunLine(`summon minecraft:marker 5.5 64 5.5 {Tags:["x"]}`)
-			srv.RunLine(`summon minecraft:` + tc.kind + ` 5.5 64 5.5 {Tags:["t"],NoGravity:1b,Rotation:[0f,10f]` + tc.extra + `}`)
+			srv.RunLine(`summon minecraft:` + tc.kind + ` 5.5 64 5.5 {Tags:["t"],NoGravity:1b,Rotation:[0f,45f]` + tc.extra + `}`)
 			defer srv.RunLine("kill @e[tag=t]")
 			defer srv.RunLine("kill @e[tag=x]")
 			one := "@e[tag=t,limit=1]"
@@ -55,6 +55,16 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 			srv.RunLine("rotate " + one + " 270 360")
 			if got := plainQuery(t, srv, "data get entity "+one+" Rotation", "commands.data.entity.query"); got != "[270.0f, 90.0f]" {
 				t.Errorf("Rotation after /rotate 270 360 = %s, want [270.0f, 90.0f]", got)
+			}
+			if tc.kind == "armor_stand" {
+				stand := c.ExpectArmorStandSpawn()
+				if stand.Pitch != 45 {
+					t.Errorf("spawn pitch = %v, want 45", stand.Pitch)
+				}
+				move := servertest.ParseEntityPositionSync(c.ExpectWithinTicks(srv, 3, protocol.IDPlayTeleportEntity))
+				if move.ID != stand.EntityID || move.Yaw != 270 || move.Pitch != 90 {
+					t.Errorf("watcher received rotation (%v, %v) for entity %d, want (270, 90) for stand %d", move.Yaw, move.Pitch, move.ID, stand.EntityID)
+				}
 			}
 		})
 	}

@@ -2398,7 +2398,7 @@ func (s *Server) rotateMob(ent *mobEntity, yaw, pitch float32) {
 	var rot, head protocol.Buffer
 	s.mobsMu.Lock()
 	m := ent.mob
-	m.Yaw, m.Pitch = yaw, clampBodyPitch(pitch)
+	m.Yaw, m.Pitch = yaw, pitch
 	m.HeadYaw = yaw
 	encYaw, encPitch, encHead := encodeAngle(m.Yaw), encodeAngle(m.Pitch), encodeAngle(m.HeadYaw)
 	for id, was := range ent.tracked.all() {

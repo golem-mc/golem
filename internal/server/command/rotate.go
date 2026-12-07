@@ -80,7 +80,7 @@ func runRotate(src Source, input string, words []string) (int32, error) {
 		}
 		at := src.Position()
 		yaw = float32(ryaw.resolve(float64(at.Yaw)))
-		pitch = ClampPitch(float32(rpitch.resolve(float64(at.Pitch))))
+		pitch = float32(rpitch.resolve(float64(at.Pitch)))
 	}
 
 	for _, target := range targets {

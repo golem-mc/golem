@@ -31,15 +31,7 @@ func readPlayerRotation(t *testing.T, data []byte) (yaw, pitch float32, relYaw, 
 
 func TestRotateTurnsTheRunner(t *testing.T) {
 	t.Parallel()
-	cfg := config.Default()
-	cfg.OnlineMode = false
-	cfg.GameMode = "creative"
-
-	_, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Testificate"))
-	c.Login("Testificate")
-	c.Configure()
-	c.SpawnedAt()
-	c.SkipJoin()
+	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Testificate", servertest.OpsListing(t, "Testificate"))
 
 	c.ChatCommand("rotate @s 90 0")
 	servertest.AwaitCommandFeedbackText(t, c, "commands.rotate.success", servertest.PlayerDisplayComponent("Testificate"))
@@ -55,8 +47,11 @@ func TestRotateTurnsTheRunner(t *testing.T) {
 	c.Settle()
 
 	c.ChatCommand("rotate @s 0 200")
-	if _, pitch, _, _ := expectPlayerRotation(t, c); pitch != 90 {
-		t.Errorf("pitch 200 = %v, want 90", pitch)
+	if _, pitch, _, relative := expectPlayerRotation(t, c); pitch != 200 || relative {
+		t.Errorf("packet pitch = %v, relative = %v, want 200 absolute", pitch, relative)
+	}
+	if pitch := srv.PlayerPosition("Testificate").Pitch; pitch != 90 {
+		t.Errorf("stored pitch = %v, want 90", pitch)
 	}
 	c.Disconnect()
 }
