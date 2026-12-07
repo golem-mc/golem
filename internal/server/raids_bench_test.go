@@ -17,6 +17,41 @@ func BenchmarkTickRaids(b *testing.B) {
 	b.Run("settled", func(b *testing.B) { benchTickRaids(b, true, false) })
 	b.Run("countdown", func(b *testing.B) { benchTickRaids(b, false, true) })
 	b.Run("search", func(b *testing.B) { benchTickRaids(b, false, false) })
+	b.Run("activeMixedHerd", benchActiveRaidHerd)
+}
+
+func benchActiveRaidHerd(b *testing.B) {
+	s, _ := newBlockBenchServer(b, 3)
+	dim := s.allDims()[0]
+	r := dim.raids.CreateOrExtend(raid.Player{UUID: uuid.New(), Alive: true}, 0, raid.Pos{Y: world.GroundLevel}, nil)
+	for i := range 4000 {
+		kind := entity.TypeCow
+		switch i % 100 {
+		case 0:
+			kind = entity.TypePillager
+		case 1:
+			kind = entity.TypeVillager
+		}
+		s.spawnMobInDim(dim, kind, float64(i%64)+0.5, world.GroundLevel, float64(i/64)+0.5, int64(i+1), nil)
+	}
+	s.joinRaiders()
+	if !r.Active() || r.Alive() != 40 {
+		b.Fatalf("raid active %t with %d raiders, want an active raid with 40", r.Active(), r.Alive())
+	}
+	b.Run("joinRaiders", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			s.joinRaiders()
+		}
+	})
+	b.Run("tickRaiderViews", func(b *testing.B) {
+		b.ReportAllocs()
+		var tick int64
+		for b.Loop() {
+			tick++
+			s.tickRaiderViews(tick)
+		}
+	})
 }
 
 func benchTickRaids(b *testing.B, raiders, forced bool) {

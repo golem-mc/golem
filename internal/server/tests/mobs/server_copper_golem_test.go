@@ -162,26 +162,43 @@ func TestAnEmptyHandTakesWhatACopperGolemCarries(t *testing.T) {
 
 func TestAnAxeOnACopperGolemStatueBringsTheGolemBack(t *testing.T) {
 	t.Parallel()
-	srv, connect := servertest.Start(t, servertest.MobTestConfig())
-	c := connect().Join("Builder")
-	srv.SetBlock(2, 64, 3, servertest.MustState(t, "minecraft:copper_golem_statue", map[string]string{"facing": "east"}))
-	srv.GiveSlot("Builder", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:stick"), Count: 1})
-	c.Settle()
-	c.PlaceBlock(2, 64, 3, protocol.FaceTop)
-	c.Settle()
-	state := srv.BlockAt(2, 64, 3)
-	if pose := registry.StateValue(state, registry.PropCopperGolemPose); pose != "sitting" {
-		t.Errorf("pose after one click = %s, want sitting", pose)
-	}
-	srv.GiveSlot("Builder", player.HotbarSlot, protocol.ItemStack{ItemID: servertest.MustItemID(t, "minecraft:iron_axe"), Count: 1})
-	c.PlaceBlock(2, 64, 3, protocol.FaceTop)
-	c.ExpectMobSpawn(copperGolemType())
-	c.Settle()
-	if got := srv.BlockAt(2, 64, 3); got != 0 {
-		t.Errorf("the statue's cell holds state %d, want air", got)
-	}
-	if got := srv.InventorySlot("Builder", player.HotbarSlot); got.Damage != 1 {
-		t.Errorf("the axe's wear = %d, want 1", got.Damage)
+	srv, c := servertest.Join(t, servertest.MobTestConfig(), "Builder")
+	servertest.HoldTicks(t, srv)
+	for _, tc := range []struct {
+		name, waterlogged string
+		want              registry.Block
+	}{
+		{"dry", "false", registry.BlockAir},
+		{"waterlogged", "true", registry.BlockWater},
+	} {
+		c.Run(t, tc.name, func(t *testing.T) {
+			srv.SetBlock(2, 64, 3, servertest.MustState(t, "minecraft:copper_golem_statue", map[string]string{"facing": "east", "waterlogged": tc.waterlogged}))
+			srv.GiveSlot("Builder", player.HotbarSlot, servertest.ItemStack(t, "minecraft:stick", 1))
+			c.Settle()
+			c.PlaceBlock(2, 64, 3, protocol.FaceTop)
+			c.Settle()
+			if pose := registry.StateValue(srv.BlockAt(2, 64, 3), registry.PropCopperGolemPose); pose != "sitting" {
+				t.Errorf("pose after one click = %s, want sitting", pose)
+			}
+			before := srv.MobCount()
+			srv.GiveSlot("Builder", player.HotbarSlot, servertest.ItemStack(t, "minecraft:iron_axe", 1))
+			c.PlaceBlock(2, 64, 3, protocol.FaceTop)
+			c.ExpectMobSpawn(copperGolemType())
+			c.Settle()
+			if got := srv.MobCount() - before; got != 1 {
+				t.Errorf("revived %d mobs, want 1 copper golem", got)
+			}
+			if got := srv.BlockAt(2, 64, 3); got != tc.want.DefaultState() {
+				t.Errorf("the statue's cell holds state %d, want %s (state %d)", got, tc.want.Name(), tc.want.DefaultState())
+			}
+			if got := srv.InventorySlot("Builder", player.HotbarSlot); got.Damage != 1 {
+				t.Errorf("the axe's wear = %d, want 1", got.Damage)
+			}
+			servertest.RunTicks(t, srv, 5)
+			if got := registry.BlockOf(srv.BlockAt(3, 64, 3)); got != tc.want {
+				t.Errorf("beside the statue after 5 ticks = %s, want %s", got.Name(), tc.want.Name())
+			}
+		})
 	}
 }
 

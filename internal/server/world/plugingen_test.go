@@ -3,6 +3,7 @@ package world
 import (
 	"testing"
 
+	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -55,13 +56,42 @@ func TestPluginGeneratorSpecErrors(t *testing.T) {
 }
 
 func TestPluginSingleBiome(t *testing.T) {
-	g, err := NewPluginOverworldGenerator(PluginGenSpec{Biome: "minecraft:desert"}, overworldShapeForTest(t), 3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, _ := registry.BiomeByName("minecraft:desert")
-	if b, ok := g.(*OverworldGenerator).fixedBiome(); !ok || b != want {
-		t.Fatalf("fixed biome = %v %v, want desert", b, ok)
+	for _, tc := range []struct {
+		spec  PluginGenSpec
+		index terrain.OverworldBiome
+	}{
+		{PluginGenSpec{Type: "normal", Biome: "minecraft:desert"}, terrain.OverworldDesert},
+		{PluginGenSpec{Type: "flat", Settings: `{"biome":"minecraft:desert","features":true,"layers":[]}`}, 0},
+	} {
+		t.Run(tc.spec.Type, func(t *testing.T) {
+			gen, err := NewPluginOverworldGenerator(tc.spec, overworldShapeForTest(t), 3)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := gen.(*OverworldGenerator)
+			if b, ok := g.fixedBiome(); !ok || b != registry.BiomeDesert {
+				t.Fatalf("fixed biome = %v %v, want desert", b, ok)
+			}
+			cells := g.biomeCellsOf(0, 0)
+			if cells != g.biomeCellsOf(1000, -1000) {
+				t.Fatal("distant chunks have separate fixed biome grids")
+			}
+			if want := uint64(1) << tc.index; cells.mask != want {
+				t.Fatalf("mask = %#x, want %#x", cells.mask, want)
+			}
+			for x := range cells.grid {
+				for y := range cells.grid[x] {
+					for z, b := range cells.grid[x][y] {
+						if b != tc.index {
+							t.Fatalf("grid[%d][%d][%d] = %d, want %d", x, y, z, b, tc.index)
+						}
+					}
+				}
+			}
+			if b := registry.Biome(g.biomeIDs[tc.index]); b != registry.BiomeDesert {
+				t.Fatalf("terrain biome %d maps to %v, want desert", tc.index, b)
+			}
+		})
 	}
 }
 

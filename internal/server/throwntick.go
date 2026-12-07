@@ -15,8 +15,25 @@ import (
 	"github.com/google/uuid"
 )
 
-// Read players and hulls before taking arrowsMu and mobsMu. Apply effects after release.
+// Read players and hulls before locking to step projectiles. Apply effects after unlocking.
 func (s *Server) tickThrowables() {
+	s.lockTick(&s.arrowsMu)
+	loaded := len(s.thrown) > 0
+	s.unlockTick(&s.arrowsMu)
+	if !loaded {
+		pendingPearls := false
+		s.mu.RLock()
+		for _, c := range s.clients {
+			if c.pearlsOnJoin.Load() != nil {
+				pendingPearls = true
+				break
+			}
+		}
+		s.mu.RUnlock()
+		if !pendingPearls {
+			return
+		}
+	}
 	in := thrownTickInputs{worlds: make(map[*world.World]*thrownWorld)}
 	gate := s.newEntityGate()
 	s.readThrownTickInputs(&in, gate)

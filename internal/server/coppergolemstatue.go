@@ -60,7 +60,7 @@ func (c *client) statueToGolem(w *world.World, x, y, z int32, state uint16) {
 		ent.mob.Yaw, ent.mob.HeadYaw = yaw, yaw
 	})
 	s.broadcastEntitySoundID(w, nil, ent.mob.ID, registry.SoundEntityCopperGolemSpawn, protocol.SoundCategoryNeutral, gx, gy, gz, 1, 1)
-	c.setUsedBlock(w, x, y, z, airBlockState)
+	c.setUsedBlock(w, x, y, z, world.RemovalLeaves(state))
 }
 
 func (t *mobDimTick) turnedToStatue(fx *mobEffects, ev entity.MobEvent) {

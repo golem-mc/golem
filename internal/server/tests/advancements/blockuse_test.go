@@ -154,6 +154,8 @@ func TestPackBlockUseInteractions(t *testing.T) {
 		{"click occupied pot with plant", "potted_poppy", "", "fern", protocol.HandMain, "item"},
 		{"add candle", "cake", "", "candle", protocol.HandMain, "item"},
 		{"insert seed", "composter", "level=0", "wheat_seeds", protocol.HandMain, "item"},
+		{"prime TNT with flint and steel", "tnt", "", "flint_and_steel", protocol.HandMain, "item"},
+		{"prime TNT with fire charge", "tnt", "", "fire_charge", protocol.HandOff, "item"},
 		{"click occupied pot with offhand stick", "potted_poppy", "", "stick", protocol.HandOff, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -181,6 +183,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 			srv.GiveSlot("Packer", slot, held)
 			c.UseBlockWith(tc.hand, x, y, z)
 			c.Settle()
+			if tc.block == "tnt" && srv.BlockAt(x, y, z) != registry.BlockAir.DefaultState() {
+				t.Fatal("priming TNT did not clear the clicked block")
+			}
 			for _, criterion := range []string{"default", "item", "any", "stick", "stone", "any_stone"} {
 				want := criterion == tc.want || criterion == "any" && tc.want != "" ||
 					criterion == "stick" && tc.item == "stick" && tc.want != "" ||

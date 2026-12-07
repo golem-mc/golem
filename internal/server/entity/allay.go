@@ -196,13 +196,7 @@ func (m *Mob) allayGive(t *tickView, p allayTarget) {
 	}
 }
 
-func (m *Mob) allayCooldownStep() {
-	if m.Allay.cooldown > 0 {
-		m.SetMetadataAllayCooldown(m.Allay.cooldown - 1)
-	}
-}
-
-func (m *Mob) allayStep(t *tickView) {
+func (m *Mob) allayMemoryStep() {
 	if !m.Alive() {
 		return
 	}
@@ -217,15 +211,28 @@ func (m *Mob) allayStep(t *tickView) {
 	if a.noteTicks > 0 {
 		a.noteTicks--
 	}
-	if m.Age%10 == 0 {
-		m.SetMetadataHealth(math.Min(m.Health+1, m.MaxHealth))
+}
+
+func (m *Mob) allayStep(w World) {
+	a := &m.Allay
+	if m.Age%10 == 0 && m.Alive() {
+		m.heal(1)
 	}
-	if a.Dancing && m.Age%20 == 0 && m.allayDanceOver(t.w) {
-		m.SetMetadataAllayDancing(false)
+	if a.Dancing && m.Age%20 == 0 && m.allayDanceOver(w) {
+		m.setAllayDancing(false)
 		a.jukeboxSet = false
 	}
+	if a.cooldown > 0 {
+		m.SetMetadataAllayCooldown(a.cooldown - 1)
+	}
 	if a.Dancing && m.panicking() {
-		m.SetMetadataAllayDancing(false)
+		m.setAllayDancing(false)
+	}
+}
+
+func (m *Mob) setAllayDancing(dancing bool) {
+	if !m.NoAI && (!dancing || !m.panicking()) {
+		m.SetMetadataAllayDancing(dancing)
 	}
 }
 
@@ -241,17 +248,17 @@ func (m *Mob) allayDanceOver(w World) bool {
 
 func (m *Mob) SetJukeboxPlaying(x, y, z int32, playing bool) {
 	a := &m.Allay
-	if m.NoAI || !m.Alive() || m.Type != TypeAllay {
+	if !m.Alive() || m.Type != TypeAllay {
 		return
 	}
 	if playing {
-		if !a.Dancing && !m.panicking() {
+		if !a.Dancing {
 			a.jukebox, a.jukeboxSet = [3]int32{x, y, z}, true
-			m.SetMetadataAllayDancing(true)
+			m.setAllayDancing(true)
 		}
 	} else if !a.jukeboxSet || a.jukebox == [3]int32{x, y, z} {
 		a.jukeboxSet = false
-		m.SetMetadataAllayDancing(false)
+		m.setAllayDancing(false)
 	}
 }
 

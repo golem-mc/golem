@@ -6,7 +6,6 @@ import (
 	"github.com/golem-mc/golem/registry"
 )
 
-// BenchmarkPlantNeighbourShape measures the shape updates shared with command placement.
 func BenchmarkPlantNeighbourShape(b *testing.B) {
 	for _, tc := range []struct {
 		name, block, below, above string
@@ -18,6 +17,8 @@ func BenchmarkPlantNeighbourShape(b *testing.B) {
 		{"dripstone", "pointed_dripstone", "pointed_dripstone", "stone", [3]int32{0, 1, 0}, false},
 		{"chorus", "chorus_plant", "end_stone", "chorus_flower", [3]int32{0, -1, 0}, false},
 		{"moss", "pale_hanging_moss", "pale_hanging_moss", "stone", [3]int32{0, 1, 0}, false},
+		{"wheat", "wheat", "farmland", "air", [3]int32{0, 1, 0}, true},
+		{"melon_stem", "melon_stem", "farmland", "air", [3]int32{0, 1, 0}, true},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			w := newTestWorld(b, NewFlatGenerator())
@@ -41,7 +42,7 @@ func BenchmarkPlantNeighbourShape(b *testing.B) {
 			}
 			if tc.unchanged {
 				if len(changes) != 0 || w.BlockAt(x, y, z) != state {
-					b.Fatal("irrelevant direction changed the block")
+					b.Fatal("shape update changed the block")
 				}
 			} else if len(changes) == 0 {
 				b.Fatal("shape update did not change the block")

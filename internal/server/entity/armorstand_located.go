@@ -3,6 +3,7 @@ package entity
 import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 type locatedTrack struct {
@@ -13,12 +14,21 @@ type locatedTrack struct {
 }
 
 func (l *locatedTrack) step(pieces []rules.EnchPiece, x, y, z float64) int32 {
-	mask := LocatedTick
+	var mask int32
 	for i, p := range pieces {
 		if !p.Stack.Equal(l.pieces[i]) {
 			mask |= 1 << i
 		}
 		l.pieces[i] = p.Stack
+		if mask&LocatedTick != 0 || !p.Stack.Enchanted() {
+			continue
+		}
+		for id := range p.Stack.Enchantments {
+			if def, ok := registry.EnchantmentEffectsByID(id); ok && len(def.Effects.Tick) > 0 && def.MatchesSlot(p.Slot) {
+				mask |= LocatedTick
+				break
+			}
+		}
 	}
 	cell := [3]int32{rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)}
 	if !l.seen || l.cell != cell {
