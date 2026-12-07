@@ -816,7 +816,7 @@ func (s *Server) tickBlockEntities() {
 		}
 		dim.sulfur.reset()
 		s.hopperVehicleQueries = 0
-		var indexedItems, indexedCarts bool
+		var indexedItems, indexedCarts, checkedNoVehicles bool
 		var tickCache [8][8]struct {
 			pos        world.ChunkPos
 			generation uint64
@@ -891,10 +891,14 @@ func (s *Server) tickBlockEntities() {
 					indexedItems = true
 				}
 				s.tickHopper(dim.w, be, age)
-				if !indexedCarts && s.hopperVehicleQueries >= cartIndexQueries && i+cartIndexQueries < len(dim.tickingBuf) {
+				if !indexedCarts && s.hopperVehicleQueries > 0 {
 					// Take the vehicle locks outside the hopper's block entity lock.
-					s.indexCartColumns(dim.w)
-					indexedCarts = true
+					if s.hopperVehicleQueries >= cartIndexQueries && i+cartIndexQueries < len(dim.tickingBuf) {
+						indexedCarts = s.indexCartColumns(dim.w, false)
+					} else if !checkedNoVehicles {
+						checkedNoVehicles = true
+						indexedCarts = s.indexCartColumns(dim.w, true)
+					}
 				}
 			case be.Kind == world.KindCrafter:
 				s.tickCrafter(dim.w, be)

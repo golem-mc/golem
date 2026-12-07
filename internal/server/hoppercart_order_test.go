@@ -35,7 +35,7 @@ func TestIndexedVehicleQueryMatchesLinearScan(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			for _, indexed := range []bool{false, true} {
 				if indexed {
-					s.indexCartColumns(w)
+					s.indexCartColumns(w, false)
 					t.Cleanup(s.dropCartColumns)
 				}
 				for seed := range int64(40) {
@@ -102,7 +102,7 @@ func TestVehicleQuerySurvivesIndexDropWhileWaitingForBoats(t *testing.T) {
 	for _, x := range []float64{-0.2, 0, 0.2} {
 		s.spawnBoat(w, "minecraft:oak_chest_boat", x, 64, 0.5, 0, customName{})
 	}
-	s.indexCartColumns(w)
+	s.indexCartColumns(w, false)
 
 	done := make(chan containerTarget, 1)
 	func() {

@@ -274,11 +274,14 @@ func addContainerColumns[T any](cols map[[2]int32]vehicleBucket[T], spare *[][]*
 
 const cartIndexQueries = 64
 
-func (s *Server) indexCartColumns(w *world.World) {
+func (s *Server) indexCartColumns(w *world.World, onlyIfNoVehicles bool) bool {
 	s.boatsMu.Lock()
 	defer s.boatsMu.Unlock()
 	s.minecartsMu.Lock()
 	defer s.minecartsMu.Unlock()
+	if onlyIfNoVehicles && (len(s.minecarts) > 0 || len(s.boats) > 0) {
+		return false
+	}
 	idx := &s.cartColBuffer
 	idx.w = w
 	idx.reset()
@@ -300,6 +303,7 @@ func (s *Server) indexCartColumns(w *world.World) {
 	} else {
 		s.cartColsEmptyWorld.Store(nil)
 	}
+	return true
 }
 
 func (s *Server) invalidateCartColumnsLocked() {
