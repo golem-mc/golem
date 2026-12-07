@@ -33,6 +33,7 @@ func benchTickInventoryAdvancements(b *testing.B, water bool) {
 	})
 	c := &client{srv: s, player: p}
 	c.dim.Store(s.allDims()[0])
+	c.worldScope = worldScope{srv: s, in: c.dimension, by: c.Profile}
 	if water {
 		c.theWorld().SetBlock(2, int32(y), 4, registry.BlockWater.DefaultState())
 	}

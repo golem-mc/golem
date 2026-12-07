@@ -25,7 +25,9 @@ func BenchmarkTickArrowsImpact(b *testing.B) {
 			w := s.world
 			pos := world.ChunkPos{}
 			w.Acquire(pos)
+			w.SetChunkForced(pos, true)
 			b.Cleanup(func() {
+				w.SetChunkForced(pos, false)
 				w.Release(pos)
 				s.Shutdown()
 			})

@@ -9,6 +9,7 @@ import (
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/raid"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -42,6 +43,7 @@ func BenchmarkRaiderBannerLoot(b *testing.B) {
 			for i := range 40 {
 				m := entity.NewMob(entity.TypePillager, s.nextEntity(), float64(i)*4, 64, 0, int64(i+1))
 				m.CanPickUpLoot, m.NoAI = true, true
+				b.Cleanup(w.HoldEntityTicking(world.ChunkPos{X: int32(i) * 4 >> 4}))
 				ent := &mobEntity{mob: m, w: w, uuid: uuid.New()}
 				s.addMob(ent)
 				ent.raider = &raiderRef{s: s, ent: ent, raid: r, wave: 1}
