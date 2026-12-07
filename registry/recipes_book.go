@@ -36,8 +36,3 @@ func bookClone(cells []protocol.ItemStack) (result protocol.ItemStack, sourceCel
 	}
 	return result, sourceCell, true
 }
-
-func bookCloneResult(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
-	result, _, ok := bookClone(cells)
-	return result, ok
-}

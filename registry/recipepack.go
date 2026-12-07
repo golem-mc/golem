@@ -50,6 +50,33 @@ type PackImbue struct {
 	PackDisplays
 }
 
+// SpecialKind selects how a crafting_decorated_pot or crafting_special_* recipe reads its grid.
+type SpecialKind uint8
+
+const (
+	SpecialRocket SpecialKind = iota
+	SpecialStar
+	SpecialFade
+	SpecialShield
+	SpecialBanner
+	SpecialBook
+	SpecialMap
+	SpecialPot
+	SpecialRepair
+)
+
+// SpecialRecipe is one crafting_decorated_pot or crafting_special_* recipe a data pack defines.
+type SpecialRecipe struct {
+	ID                                    string
+	Kind                                  SpecialKind
+	Shell, Fuel, Star                     Ingredient
+	Trail, Twinkle, Dye, Target           Ingredient
+	Source, Material, Banner              Ingredient
+	Map, Back, Left, Right, Front         Ingredient
+	Shapes                                [5]Ingredient
+	ResultID, ResultCount, GenMin, GenMax int32
+}
+
 // PackCooking is a cooking recipe a data pack defines.
 type PackCooking struct {
 	FurnaceDisplay
@@ -67,6 +94,7 @@ type PackRecipes struct {
 	Transmute         []PackTransmute
 	Dye               []PackDye
 	Imbue             []PackImbue
+	Special           []SpecialRecipe
 	Cooking           [cookingKinds][]PackCooking
 	Stonecutting      []StonecutterRecipe
 	SmithingTransform []SmithingTransformRecipe
@@ -82,7 +110,7 @@ type PackRecipes struct {
 
 // Empty reports whether no pack defines a recipe.
 func (p PackRecipes) Empty() bool {
-	if p.Hidden != nil || len(p.Crafting)+len(p.Transmute)+len(p.Dye)+len(p.Imbue)+len(p.Stonecutting)+len(p.SmithingTransform)+len(p.SmithingTrim)+len(p.Brewing)+len(p.Dropped) > 0 {
+	if p.Hidden != nil || len(p.Crafting)+len(p.Transmute)+len(p.Dye)+len(p.Imbue)+len(p.Special)+len(p.Stonecutting)+len(p.SmithingTransform)+len(p.SmithingTrim)+len(p.Brewing)+len(p.Dropped) > 0 {
 		return false
 	}
 	for _, c := range p.Cooking {
@@ -104,6 +132,9 @@ type recipeSet struct {
 	imbue             []ImbueRecipe
 	transmute         []TransmuteRecipe
 	dye               []DyeRecipe
+	special           []SpecialRecipe
+	specialGone       map[string]struct{}
+	isSpecial         map[string]struct{}
 	cooking           [cookingKinds][]CookingRecipe
 	cookingByItem     [cookingKinds][]int32
 	cookingByID       [cookingKinds]map[string]int32
@@ -165,6 +196,7 @@ const (
 	craftTransmute
 	craftDye
 	craftImbue
+	craftSpecial
 )
 
 type craftRef struct {
@@ -185,6 +217,9 @@ func newRecipeSet(s *recipeSet, specialCrafting []string) *recipeSet {
 	s.learnable = make(map[string]bool)
 	for _, id := range specialCrafting {
 		s.learnable[id] = false
+	}
+	for i := range s.special {
+		s.learnable[s.special[i].ID] = false
 	}
 	for i := range s.brewing {
 		s.learnable[s.brewing[i].ID] = false
@@ -298,6 +333,9 @@ func layerRecipes(p PackRecipes) *recipeSet {
 	for i := range p.Imbue {
 		replaced[p.Imbue[i].ID] = true
 	}
+	for i := range p.Special {
+		replaced[p.Special[i].ID] = true
+	}
 	for _, kind := range p.Cooking {
 		for i := range kind {
 			replaced[kind[i].Name] = true
@@ -356,6 +394,22 @@ func layerRecipes(p PackRecipes) *recipeSet {
 	for i := range p.Imbue {
 		s.imbue = append(s.imbue, p.Imbue[i].ImbueRecipe)
 	}
+	if len(p.Special) > 0 {
+		s.special = slices.Clone(p.Special)
+		slices.SortStableFunc(s.special, func(a, b SpecialRecipe) int { return compareID(a.ID, b.ID) })
+	}
+	gone := map[string]struct{}{}
+	for _, id := range specialCraftingRecipes {
+		if replaced[id] {
+			gone[id] = struct{}{}
+		}
+	}
+	for i := range s.special {
+		delete(gone, s.special[i].ID)
+	}
+	if len(gone) > 0 {
+		s.specialGone = gone
+	}
 	layerDisplays(s, p, replaced)
 	for i := range p.Crafting {
 		d := &p.Crafting[i]
@@ -388,6 +442,39 @@ func (s *recipeSet) indexCraftingRecipes() {
 	add(craftTransmute, len(s.transmute), func(i int) string { return s.transmute[i].ID })
 	add(craftDye, len(s.dye), func(i int) string { return s.dye[i].ID })
 	add(craftImbue, len(s.imbue), func(i int) string { return s.imbue[i].ID })
+	packAt := make(map[string]int, len(s.special))
+	for i := range s.special {
+		packAt[s.special[i].ID] = i
+	}
+	s.isSpecial = make(map[string]struct{}, len(specialCraftingRecipes)+len(s.special))
+	seenSpecial := map[string]struct{}{}
+	for i, id := range specialCraftingRecipes {
+		if _, gone := s.specialGone[id]; gone {
+			continue
+		}
+		if _, done := seenSpecial[id]; done {
+			continue
+		}
+		seenSpecial[id] = struct{}{}
+		s.isSpecial[id] = struct{}{}
+		if pi, ok := packAt[id]; ok {
+			refs = append(refs, craftRef{kind: craftSpecial, index: pi})
+			ids = append(ids, id)
+			continue
+		}
+		refs = append(refs, craftRef{kind: craftSpecial, index: -1 - i})
+		ids = append(ids, id)
+	}
+	for i := range s.special {
+		id := s.special[i].ID
+		if _, done := seenSpecial[id]; done {
+			continue
+		}
+		seenSpecial[id] = struct{}{}
+		s.isSpecial[id] = struct{}{}
+		refs = append(refs, craftRef{kind: craftSpecial, index: i})
+		ids = append(ids, id)
+	}
 	order := make([]int, len(refs))
 	for i := range order {
 		order[i] = i

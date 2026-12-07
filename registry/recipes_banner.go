@@ -9,12 +9,15 @@ import (
 
 var shieldItem = MustItem("minecraft:shield")
 
-// CraftRemainders returns the stack each grid cell leaves behind when a craft spends one of it, index for index with the cells: the item's own crafting remainder, and for a banner duplicate or book clone the source too.
 func CraftRemainders(cells []protocol.ItemStack) []protocol.ItemStack {
 	remainders := make([]protocol.ItemStack, len(cells))
-	_, sourceCell, duplicate := bannerDuplicate(cells)
-	if _, cloneCell, cloning := bookClone(cells); cloning {
-		sourceCell, duplicate = cloneCell, true
+	width := int32(3)
+	if len(cells) == 4 {
+		width = 2
+	}
+	sourceCell := -1
+	if hit, ok := recipes().matchCraft(cells, width); ok {
+		sourceCell = hit.source
 	}
 	for i, cell := range cells {
 		if cell.Empty() {
@@ -24,7 +27,7 @@ func CraftRemainders(cells []protocol.ItemStack) []protocol.ItemStack {
 			remainders[i] = remainder
 			continue
 		}
-		if duplicate && i == sourceCell {
+		if i == sourceCell {
 			remainders[i] = cell
 			remainders[i].Count = 1
 		}
@@ -35,6 +38,18 @@ func CraftRemainders(cells []protocol.ItemStack) []protocol.ItemStack {
 func bannerPatternCount(stack protocol.ItemStack) int {
 	layers, _ := stack.BannerPatternsOf()
 	return len(layers)
+}
+
+func bannerDuplicateID(stack protocol.ItemStack) string {
+	name, ok := ItemName(stack.ItemID)
+	if !ok {
+		return ""
+	}
+	colour, ok := strings.CutSuffix(strings.TrimPrefix(name, "minecraft:"), "_banner")
+	if !ok || colour == "" {
+		return ""
+	}
+	return "minecraft:" + colour + "_banner_duplicate"
 }
 
 func bannerColor(item int32) (int32, bool) {
@@ -89,11 +104,6 @@ func shieldDecoration(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
 	}
 	result.SetBaseColor(dye)
 	return result, true
-}
-
-func bannerDuplicateResult(cells []protocol.ItemStack) (protocol.ItemStack, bool) {
-	source, _, ok := bannerDuplicate(cells)
-	return source, ok
 }
 
 func bannerDuplicate(cells []protocol.ItemStack) (source protocol.ItemStack, sourceCell int, ok bool) {

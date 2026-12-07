@@ -94,6 +94,118 @@ func (decoder ResourceDecoder) dyeRecipe(id string, o obj, into *registry.PackRe
 	}
 }
 
+func (decoder ResourceDecoder) resultOf(id string, o obj, into *registry.PackRecipes, needID bool) (item, count int32) {
+	var patch []registry.ResultComponent
+	item, count, patch = decoder.resultTemplate(required(o, "result"), needID)
+	keepResult(into, id, patch)
+	return item, count
+}
+
+func generationBounds(o obj) (min, max int32) {
+	v, ok := o["allowed_generations"]
+	if !ok {
+		return 0, 1
+	}
+	if f, isNum := num(v); isNum {
+		n := int32(int64(f))
+		if n < 0 || n > 2 {
+			fail("allowed_generations must be within 0 to 2")
+		}
+		return n, n
+	}
+	r := object(v, "allowed_generations")
+	min, max = int32(int64(requireNum(r, "min"))), int32(int64(requireNum(r, "max")))
+	if min < 0 || max > 2 || min > max {
+		fail("allowed_generations must be within 0 to 2, with min at most max")
+	}
+	return min, max
+}
+
+func (decoder ResourceDecoder) potRecipe(id string, o obj, into *registry.PackRecipes) registry.SpecialRecipe {
+	item, count := decoder.resultOf(id, o, into, true)
+	return registry.SpecialRecipe{
+		ID: id, Kind: registry.SpecialPot, ResultID: item, ResultCount: count,
+		Back: decoder.recipeIngredient(required(o, "back")).Items, Left: decoder.recipeIngredient(required(o, "left")).Items,
+		Right: decoder.recipeIngredient(required(o, "right")).Items, Front: decoder.recipeIngredient(required(o, "front")).Items,
+	}
+}
+
+func (decoder ResourceDecoder) bookRecipe(id string, o obj, into *registry.PackRecipes) registry.SpecialRecipe {
+	source := decoder.recipeIngredient(required(o, "source")).Items
+	material := decoder.recipeIngredient(required(o, "material")).Items
+	lo, hi := generationBounds(o)
+	item, count := decoder.resultOf(id, o, into, true)
+	return registry.SpecialRecipe{
+		ID: id, Kind: registry.SpecialBook, ResultID: item, ResultCount: count, GenMin: lo, GenMax: hi,
+		Source: source, Material: material,
+	}
+}
+
+func (decoder ResourceDecoder) mapRecipe(id string, o obj, into *registry.PackRecipes) registry.SpecialRecipe {
+	item, count := decoder.resultOf(id, o, into, false)
+	return registry.SpecialRecipe{
+		ID: id, Kind: registry.SpecialMap, ResultID: item, ResultCount: count,
+		Map: decoder.recipeIngredient(required(o, "map")).Items, Material: decoder.recipeIngredient(required(o, "material")).Items,
+	}
+}
+
+func (decoder ResourceDecoder) rocketRecipe(id string, o obj, into *registry.PackRecipes) registry.SpecialRecipe {
+	item, count := decoder.resultOf(id, o, into, true)
+	return registry.SpecialRecipe{
+		ID: id, Kind: registry.SpecialRocket, ResultID: item, ResultCount: count,
+		Shell: decoder.recipeIngredient(required(o, "shell")).Items, Fuel: decoder.recipeIngredient(required(o, "fuel")).Items,
+		Star: decoder.recipeIngredient(required(o, "star")).Items,
+	}
+}
+
+func (decoder ResourceDecoder) starRecipe(id string, o obj, into *registry.PackRecipes) registry.SpecialRecipe {
+	item, count := decoder.resultOf(id, o, into, true)
+	recipe := registry.SpecialRecipe{
+		ID: id, Kind: registry.SpecialStar, ResultID: item, ResultCount: count,
+		Trail: decoder.recipeIngredient(required(o, "trail")).Items, Twinkle: decoder.recipeIngredient(required(o, "twinkle")).Items,
+		Fuel: decoder.recipeIngredient(required(o, "fuel")).Items, Dye: decoder.recipeIngredient(required(o, "dye")).Items,
+	}
+	names := [5]string{"small_ball", "large_ball", "star", "creeper", "burst"}
+	for key, v := range object(required(o, "shapes"), "shapes") {
+		i := -1
+		for n, name := range names {
+			if name == key {
+				i = n
+				break
+			}
+		}
+		if i < 0 {
+			fail("unknown firework shape %s", key)
+		}
+		recipe.Shapes[i] = decoder.recipeIngredient(v).Items
+	}
+	return recipe
+}
+
+func (decoder ResourceDecoder) fadeRecipe(id string, o obj, into *registry.PackRecipes) registry.SpecialRecipe {
+	item, count := decoder.resultOf(id, o, into, true)
+	return registry.SpecialRecipe{
+		ID: id, Kind: registry.SpecialFade, ResultID: item, ResultCount: count,
+		Target: decoder.recipeIngredient(required(o, "target")).Items, Dye: decoder.recipeIngredient(required(o, "dye")).Items,
+	}
+}
+
+func (decoder ResourceDecoder) bannerRecipe(id string, o obj, into *registry.PackRecipes) registry.SpecialRecipe {
+	item, count := decoder.resultOf(id, o, into, true)
+	return registry.SpecialRecipe{
+		ID: id, Kind: registry.SpecialBanner, ResultID: item, ResultCount: count,
+		Banner: decoder.recipeIngredient(required(o, "banner")).Items,
+	}
+}
+
+func (decoder ResourceDecoder) shieldRecipe(id string, o obj, into *registry.PackRecipes) registry.SpecialRecipe {
+	item, count := decoder.resultOf(id, o, into, true)
+	return registry.SpecialRecipe{
+		ID: id, Kind: registry.SpecialShield, ResultID: item, ResultCount: count,
+		Banner: decoder.recipeIngredient(required(o, "banner")).Items, Target: decoder.recipeIngredient(required(o, "target")).Items,
+	}
+}
+
 func (decoder ResourceDecoder) imbueRecipe(id string, o obj, into *registry.PackRecipes) registry.PackImbue {
 	display, group := specialBase(id, o)
 	source, material := decoder.recipeIngredient(required(o, "source")), decoder.recipeIngredient(required(o, "material"))
