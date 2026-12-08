@@ -1,6 +1,6 @@
 module example.com/hello
 
-go 1.27.4
+go 1.27.5
 
 require github.com/golem-mc/golem v0.2.0
 
