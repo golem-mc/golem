@@ -2,8 +2,10 @@ package inventory
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/nbt"
 )
 
@@ -50,5 +52,54 @@ func recipeOf(buy, sell string, uses int32) nbt.Compound {
 		"uses":    nbt.Int(uses),
 		"maxUses": nbt.Int(16),
 		"xp":      nbt.Int(5),
+	}
+}
+
+func TestCostFromTagPredicateEncodesDefaultValuesAndDeduplicates(t *testing.T) {
+	tests := []struct {
+		name       string
+		components nbt.Compound
+		wantIDs    []int32
+	}{
+		{
+			name: "default empty list components",
+			components: nbt.Compound{
+				"minecraft:lore":                nbt.List{},
+				"minecraft:attribute_modifiers": nbt.List{},
+			},
+			wantIDs: []int32{protocol.DataComponentLore, protocol.DataComponentAttributeModifiers},
+		},
+		{
+			name: "duplicate qualified and unqualified keys",
+			components: nbt.Compound{
+				"lore":           nbt.List{},
+				"minecraft:lore": nbt.List{},
+			},
+			wantIDs: []int32{protocol.DataComponentLore},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cost, ok := costFromTag(nbt.Compound{
+				"id":         nbt.String("minecraft:emerald"),
+				"count":      nbt.Int(1),
+				"components": tc.components,
+			})
+			if !ok {
+				t.Fatal("costFromTag rejected valid components")
+			}
+			var buf protocol.Buffer
+			cost.PutPredicate(&buf)
+			r := protocol.NewReader(buf.Bytes())
+			_, ids, ok := r.ReadExactPredicate()
+			if !ok || r.Remaining() != 0 {
+				t.Fatalf("ReadExactPredicate ok=%v remaining=%d err=%v", ok, r.Remaining(), r.Err())
+			}
+			slices.Sort(ids)
+			slices.Sort(tc.wantIDs)
+			if !slices.Equal(ids, tc.wantIDs) {
+				t.Errorf("predicate ids = %v, want %v", ids, tc.wantIDs)
+			}
+		})
 	}
 }
