@@ -324,11 +324,19 @@ func (p *Progress) HeroOfTheVillage(at time.Time) bool {
 	return p.trigger(TriggerHeroOfTheVillage, at, func(*registry.AdvancementCriterion) bool { return true })
 }
 
-func (p *Progress) BeeNestDestroyed(block string, enchantments map[int32]int32, bees int, at time.Time) bool {
+func (p *Progress) BeeNestDestroyed(state uint16, tool protocol.ItemStack, bees int, at time.Time) bool {
+	block := registry.BlockOf(state).Name()
 	return p.trigger(TriggerBeeNestDestroyed, at, func(c *registry.AdvancementCriterion) bool {
-		return (c.Block == "" || c.Block == block) &&
-			(c.Enchantment == "" || hasEnchantment(enchantments, c.Enchantment)) &&
-			(c.Bees == 0 || int(c.Bees) == bees)
+		if c.Block != "" && c.Block != block {
+			return false
+		}
+		if c.Enchantment != "" && !hasEnchantment(tool.Enchantments, c.Enchantment) {
+			return false
+		}
+		if len(c.Location) > 0 && !playerHolds(c.Location, &rules.LootContext{BlockState: state, HasBlock: true}, nil) {
+			return false
+		}
+		return itemPasses(c, tool) && c.Bees.Matches(float64(bees))
 	})
 }
 
@@ -605,16 +613,16 @@ func apart(d registry.AdvancementDistance, a, b [3]float64) bool {
 	return d.Matches(float32(a[0]-b[0]), float32(a[1]-b[1]), float32(a[2]-b[2]))
 }
 
-func (p *Progress) Moved(trigger string, start, now [3]float64, at time.Time) bool {
-	return p.trigger(trigger, at, func(c *registry.AdvancementCriterion) bool {
-		return c.StartY.Matches(start[1]) && apart(c.Distance, start, now)
+func (p *Progress) Moved(trigger string, start, now [3]float64, at Place, when time.Time) bool {
+	return p.trigger(trigger, when, func(c *registry.AdvancementCriterion) bool {
+		return apart(c.Distance, start, now) && at.holds(c.Location)
 	})
 }
 
-func (p *Progress) FallAfterExplosion(impact, now [3]float64, cause string, at time.Time) bool {
+func (p *Progress) FallAfterExplosion(impact, now [3]float64, at Place, cause string, when time.Time) bool {
 	subj := &Subjects{By: map[string]func() rules.LootEntity{"cause": typeOnly(cause)}}
-	return p.triggerWith(TriggerFallAfterExplosion, at, subj, func(c *registry.AdvancementCriterion) bool {
-		return c.StartY.Matches(impact[1]) && apart(c.Distance, impact, now)
+	return p.triggerWith(TriggerFallAfterExplosion, when, subj, func(c *registry.AdvancementCriterion) bool {
+		return apart(c.Distance, impact, now) && at.holds(c.Location)
 	})
 }
 
@@ -669,11 +677,5 @@ func (p *Progress) StartedRiding(at time.Time) bool {
 func (p *Progress) ItemDurabilityChanged(item protocol.ItemStack, durability, delta int32, at time.Time) bool {
 	return p.trigger(TriggerItemDurability, at, func(c *registry.AdvancementCriterion) bool {
 		return itemPasses(c, item) && c.Durability.Matches(float64(durability)) && c.Delta.Matches(float64(delta))
-	})
-}
-
-func (p *Progress) RodeInLava(start, now [3]float64, at time.Time) bool {
-	return p.trigger(TriggerRideInLava, at, func(c *registry.AdvancementCriterion) bool {
-		return apart(c.Distance, start, now)
 	})
 }

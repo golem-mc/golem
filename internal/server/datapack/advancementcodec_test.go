@@ -220,8 +220,9 @@ func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 	if len(c[6].Player) != 1 || len(c[6].Items) != 1 {
 		t.Errorf("g = %+v, want a spyglass at a ghast", c[6])
 	}
-	if h := c[7]; h.Block != "minecraft:bee_nest" || h.Bees != 3 || h.Enchantment != "minecraft:silk_touch" {
-		t.Errorf("h = %+v, want a silk-touched bee nest with 3 bees", h)
+	if want := []registry.LootCondition{registry.LootMatchBlock{Blocks: []string{"minecraft:bee_nest"}, Properties: []registry.LootStateProperty{}}}; !reflect.DeepEqual(c[7].Location, want) ||
+		!c[7].Bees.Matches(3) || c[7].Bees.Matches(2) || len(c[7].ItemTests) != 1 || c[7].ItemTests[0] == nil {
+		t.Errorf("h = %+v, want a silk-touched bee nest with 3 bees", c[7])
 	}
 	if want := []registry.LootCondition{registry.LootBlockState{Block: "minecraft:end_gateway", Properties: []registry.LootStateProperty{}}}; !reflect.DeepEqual(c[8].Location, want) {
 		t.Errorf("i's location = %+v, want the end gateway", c[8].Location)
@@ -344,5 +345,86 @@ func TestDecodeAdvancementRefusesMalformedVictims(t *testing.T) {
 		"arrow":{"trigger":"minecraft:killed_by_arrow","conditions":{"victims":{}}}}}`))
 	if err == nil {
 		t.Error("a victims object decoded without an error")
+	}
+}
+
+func TestDecodeAdvancementBeeNestAndDistanceStartPosition(t *testing.T) {
+	adv, err := DecodeAdvancement(nil, "pk:x", []byte(`{"criteria":{
+		"bee_tag":{"trigger":"minecraft:bee_nest_destroyed","conditions":{
+			"blocks":"#minecraft:beehives",
+			"state":{"honey_level":"5"},
+			"num_bees_inside":{"min":1,"max":3},
+			"item":{"items":"minecraft:diamond_axe","predicates":{"minecraft:enchantments":[{"enchantments":"minecraft:silk_touch","levels":{"min":1}}]}}}},
+		"bee_list":{"trigger":"minecraft:bee_nest_destroyed","conditions":{
+			"blocks":["minecraft:bee_nest","minecraft:beehive"],
+			"num_bees_inside":0}},
+		"bee_legacy":{"trigger":"minecraft:bee_nest_destroyed","conditions":{
+			"block":"minecraft:bee_nest"}},
+		"nether":{"trigger":"minecraft:nether_travel","conditions":{
+			"distance":{"horizontal":{"min":10}},
+			"start_position":{"biomes":"minecraft:plains","position":{"x":{"min":0,"max":100},"z":{"min":-50}}}}},
+		"fall":{"trigger":"minecraft:fall_from_height","conditions":{
+			"distance":{"y":{"min":379.0}},
+			"start_position":{"position":{"y":{"min":319.0}}}}},
+		"lava":{"trigger":"minecraft:ride_entity_in_lava","conditions":{
+			"distance":{"horizontal":{"min":5}},
+			"start_position":{"dimension":"minecraft:overworld","light":{"light":{"min":7}}}}},
+		"boom":{"trigger":"minecraft:fall_after_explosion","conditions":{
+			"distance":{"y":{"min":7.0}},
+			"start_position":{"block":{"blocks":["minecraft:stone","minecraft:dirt"]}}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]registry.AdvancementCriterion{}
+	for _, c := range adv.Criteria {
+		if c.Unmodelled {
+			t.Errorf("criterion %s is unmodelled: %+v", c.Name, c)
+		}
+		by[c.Name] = c
+	}
+	if got := by["bee_tag"]; len(got.Location) != 1 || !got.Bees.Matches(1) || !got.Bees.Matches(3) || got.Bees.Matches(0) || got.Bees.Matches(4) || len(got.ItemTests) != 1 || got.ItemTests[0] == nil {
+		t.Errorf("bee_tag = %+v", got)
+	} else if mb, ok := got.Location[0].(registry.LootMatchBlock); !ok || len(mb.Blocks) < 2 || !reflect.DeepEqual(mb.Properties, []registry.LootStateProperty{{Key: "honey_level", Value: "5"}}) {
+		t.Errorf("bee_tag location = %+v", got.Location)
+	}
+	if got := by["bee_list"]; !got.Bees.Matches(0) || got.Bees.Matches(1) {
+		t.Errorf("bee_list bees = %+v, want exact 0", got.Bees)
+	} else if want := []registry.LootCondition{registry.LootMatchBlock{Blocks: []string{"minecraft:bee_nest", "minecraft:beehive"}, Properties: []registry.LootStateProperty{}}}; !reflect.DeepEqual(got.Location, want) {
+		t.Errorf("bee_list location = %+v, want %+v", got.Location, want)
+	}
+	if want := []registry.LootCondition{registry.LootMatchBlock{Blocks: []string{"minecraft:bee_nest"}, Properties: []registry.LootStateProperty{}}}; !reflect.DeepEqual(by["bee_legacy"].Location, want) {
+		t.Errorf("bee_legacy location = %+v, want %+v", by["bee_legacy"].Location, want)
+	}
+	if want := []registry.LootCondition{registry.LootLocationCheck{
+		Biomes: []string{"minecraft:plains"},
+		Position: &[3]registry.AdvancementRange{
+			{Min: 0, Max: 100, HasMin: true, HasMax: true},
+			{},
+			{Min: -50, HasMin: true},
+		},
+	}}; !reflect.DeepEqual(by["nether"].Location, want) {
+		t.Errorf("nether location = %+v, want %+v", by["nether"].Location, want)
+	}
+	if want := []registry.LootCondition{registry.LootLocationCheck{
+		Position: &[3]registry.AdvancementRange{{}, {Min: 319, HasMin: true}, {}},
+	}}; !reflect.DeepEqual(by["fall"].Location, want) {
+		t.Errorf("fall location = %+v, want %+v", by["fall"].Location, want)
+	}
+	if want := []registry.LootCondition{registry.LootLocationCheck{
+		Dimension: "minecraft:overworld",
+		Light:     &registry.AdvancementRange{Min: 7, HasMin: true},
+	}}; !reflect.DeepEqual(by["lava"].Location, want) {
+		t.Errorf("lava location = %+v, want %+v", by["lava"].Location, want)
+	}
+	if got := by["boom"].Location; len(got) != 1 {
+		t.Errorf("boom location = %+v", got)
+	} else if anyOf, ok := got[0].(registry.LootAnyOf); !ok || len(anyOf.Terms) != 2 {
+		t.Errorf("boom location = %+v, want any_of of 2 blocks", got[0])
+	}
+
+	_, err = DecodeAdvancement(nil, "pk:bad", []byte(`{"criteria":{
+		"bad":{"trigger":"minecraft:bee_nest_destroyed","conditions":{"num_bees_inside":{"bad":1}}}}}`))
+	if err == nil || !strings.Contains(err.Error(), "bee_nest_destroyed") || !strings.Contains(err.Error(), "num_bees_inside") {
+		t.Errorf("bad num_bees_inside err = %v, want error naming bee_nest_destroyed and num_bees_inside", err)
 	}
 }

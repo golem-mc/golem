@@ -13,6 +13,7 @@ import (
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -1063,5 +1064,122 @@ func TestPackVillagerTradeTestsVillagerAndItem(t *testing.T) {
 	trade("farmer", "bread", 0.5)
 	if !srv.AdvancementObtained("Packer", "pk:deal", "c") {
 		t.Error("a trade with a farmer for bread did not obtain pk:deal")
+	}
+}
+
+func TestPackBeeNestDestroyedTestsBlockStateBeesAndItem(t *testing.T) {
+	cfg, data := packConfig(t)
+	dir := filepath.Join(data, "pk", "advancement")
+	packCriterion(t, dir, "hive", "bee_nest_destroyed",
+		`{"blocks":"#minecraft:beehives","state":{"honey_level":"5"},"num_bees_inside":{"min":1,"max":2},"item":{"items":"minecraft:diamond_axe"}}`)
+	packCriterion(t, dir, "empty", "bee_nest_destroyed",
+		`{"blocks":["minecraft:bee_nest","minecraft:beehive"],"num_bees_inside":0}`)
+	srv, c := joinOp(t, cfg, "Packer")
+	c.MoveToGround(0.5, 64, 0.5, true)
+	c.Settle()
+
+	hiveState := func(honey string) uint16 {
+		s, ok := registry.FindState("minecraft:beehive", map[string]string{"facing": "north", "honey_level": honey})
+		if !ok {
+			t.Fatalf("missing beehive state honey_level=%s", honey)
+		}
+		return s
+	}
+	breakHive := func(honey string, bees int, tool protocol.ItemStack) {
+		srv.GiveSlot("Packer", player.HotbarSlot, tool)
+		srv.SetBlock(2, 64, 0, hiveState(honey))
+		items := make([]nbt.Tag, bees)
+		for i := range bees {
+			items[i] = nbt.Compound{
+				"entity_data":       nbt.Compound{"id": nbt.String("minecraft:bee")},
+				"ticks_in_hive":     nbt.Int(5),
+				"min_ticks_in_hive": nbt.Int(600),
+			}
+		}
+		srv.SetBlockEntityTagAt(2, 64, 0, "minecraft:beehive", nbt.Compound{"bees": nbt.List{Elem: nbt.TypeCompound, Items: items}})
+		c.BreakBlock(2, 64, 0)
+		c.Settle()
+		servertest.UntilTicks(t, srv, 40, "beehive broken", func() bool { return srv.BlockAt(2, 64, 0) == 0 })
+	}
+
+	breakHive("0", 0, protocol.ItemStack{})
+	if !srv.AdvancementObtained("Packer", "pk:empty", "c") {
+		t.Fatal("breaking an empty beehive did not obtain pk:empty (num_bees_inside: 0)")
+	}
+	if srv.AdvancementObtained("Packer", "pk:hive", "c") {
+		t.Fatal("breaking an empty beehive with honey_level 0 obtained pk:hive")
+	}
+
+	axe := servertest.ItemStack(t, "minecraft:diamond_axe", 1)
+	pick := servertest.ItemStack(t, "minecraft:diamond_pickaxe", 1)
+
+	breakHive("5", 1, pick)
+	if srv.AdvancementObtained("Packer", "pk:hive", "c") {
+		t.Fatal("breaking with a diamond pickaxe obtained the diamond_axe criterion")
+	}
+	breakHive("0", 1, axe)
+	if srv.AdvancementObtained("Packer", "pk:hive", "c") {
+		t.Fatal("breaking honey_level 0 obtained the honey_level 5 criterion")
+	}
+	breakHive("5", 3, axe)
+	if srv.AdvancementObtained("Packer", "pk:hive", "c") {
+		t.Fatal("breaking with 3 bees obtained the num_bees_inside 1..2 criterion")
+	}
+	breakHive("5", 2, axe)
+	if !srv.AdvancementObtained("Packer", "pk:hive", "c") {
+		t.Error("breaking a honey_level 5 beehive with 2 bees using a diamond axe did not obtain pk:hive")
+	}
+}
+
+func TestPackDistanceTriggersTestStartPosition(t *testing.T) {
+	cfg, data := packConfig(t)
+	dir := filepath.Join(data, "pk", "advancement")
+	packCriterion(t, dir, "nether_ok", "nether_travel",
+		`{"distance":{"horizontal":{"min":5}},"start_position":{"biomes":"minecraft:plains","position":{"x":{"min":0,"max":5},"z":{"min":0,"max":5}}}}`)
+	packCriterion(t, dir, "nether_desert", "nether_travel",
+		`{"distance":{"horizontal":{"min":5}},"start_position":{"biomes":"minecraft:desert"}}`)
+	packCriterion(t, dir, "fall_ok", "fall_from_height",
+		`{"distance":{"y":{"min":5}},"start_position":{"biomes":"minecraft:plains","position":{"x":{"min":10,"max":15},"z":{"min":0,"max":5}}}}`)
+	srv, c := joinOp(t, cfg, "Packer")
+	srv.SetMoveChecks(false)
+	servertest.HoldTicks(t, srv)
+
+	c.ChatCommand("tp 20.5 64 2.5")
+	c.Settle()
+	srv.MovePlayerToDimension("Packer", world.NetherName, 0.5, 40, 0.5)
+	srv.MovePlayerToDimension("Packer", world.DimensionName, 40.5, 64, 2.5)
+	if srv.AdvancementObtained("Packer", "pk:nether_ok", "c") {
+		t.Fatal("nether_travel from x=20.5 obtained start_position x=0..5")
+	}
+	if srv.AdvancementObtained("Packer", "pk:nether_desert", "c") {
+		t.Fatal("nether_travel from plains obtained start_position desert")
+	}
+
+	c.ChatCommand("tp 2.5 64 2.5")
+	c.Settle()
+	srv.MovePlayerToDimension("Packer", world.NetherName, 0.5, 40, 0.5)
+	srv.MovePlayerToDimension("Packer", world.DimensionName, 20.5, 64, 2.5)
+	if !srv.AdvancementObtained("Packer", "pk:nether_ok", "c") {
+		t.Error("nether_travel from (2.5, 64, 2.5) in plains did not obtain pk:nether_ok")
+	}
+	if srv.AdvancementObtained("Packer", "pk:nether_desert", "c") {
+		t.Fatal("nether_travel from plains obtained start_position desert")
+	}
+
+	fall := func(x float64) {
+		c.MoveToGround(x, 80, 2.5, true)
+		c.MoveToGround(x, 79, 2.5, false)
+		c.MoveToGround(x, 72, 2.5, false)
+		c.MoveToGround(x, 64, 2.5, true)
+		c.Settle()
+		servertest.RunTicks(t, srv, 2)
+	}
+	fall(2.5)
+	if srv.AdvancementObtained("Packer", "pk:fall_ok", "c") {
+		t.Fatal("fall_from_height from x=2.5 obtained start_position x=10..15")
+	}
+	fall(12.5)
+	if !srv.AdvancementObtained("Packer", "pk:fall_ok", "c") {
+		t.Error("fall_from_height from (12.5, 80, 2.5) in plains did not obtain pk:fall_ok")
 	}
 }

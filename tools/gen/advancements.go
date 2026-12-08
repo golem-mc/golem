@@ -57,9 +57,8 @@ type advCriterion struct {
 	lootTable             string
 	recipeID              string
 	block, enchantment    string
-	bees                  int
+	bees                  advRange
 	distance              advDistance
-	startY                advRange
 	signal                advRange
 	occupied, full, empty advRange
 }
@@ -209,14 +208,6 @@ func distanceOf(where string, v any) advDistance {
 	return d
 }
 
-func positionY(where string, location obj) (advRange, bool) {
-	position := asObjOr(location["position"])
-	if !keysAre(location, "position") || !keysAre(position, "y") {
-		return advRange{}, false
-	}
-	return doubleRange(where, "position y", position["y"]), true
-}
-
 func silkLikeEnchantment(where string, item obj) string {
 	predicates := asObjOr(item["predicates"])
 	list, _ := predicates["minecraft:enchantments"].([]any)
@@ -354,9 +345,8 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		if conditions.has("blocks") {
 			c.block = singleRegistryName(conditions, "blocks")
 		}
-		c.bees = conditions.intOr("num_bees_inside", 0)
-		if conditions.has("num_bees_inside") && c.bees <= 0 {
-			unknown("bee_nest_destroyed num_bees_inside")
+		if conditions.has("num_bees_inside") {
+			c.bees = doubleRange(where, "num_bees_inside", conditions["num_bees_inside"])
 		}
 		if conditions.has("item") {
 			c.enchantment = silkLikeEnchantment(where, asObjOr(conditions["item"]))
@@ -410,8 +400,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		}
 		c.distance = distanceOf(where, conditions["distance"])
 		if conditions.has("start_position") {
-			y, ok := positionY(where, asObj(conditions.field("start_position"), "a start position"))
-			c.startY, c.unmodelled = y, !ok
+			c.location = r.loot.conditions([]any{map[string]any{"condition": "minecraft:location_check", "predicate": conditions["start_position"]}}, where)
 		}
 		r.lootContexts(where, conditions, &c, "player")
 	case "minecraft:fall_after_explosion":
@@ -669,8 +658,8 @@ var Advancements = []Advancement{
 			if c.enchantment != "" {
 				fields = append(fields, "Enchantment: "+gogen.Quote(c.enchantment))
 			}
-			if c.bees != 0 {
-				fields = append(fields, "Bees: "+fmt.Sprint(c.bees))
+			if r := goRange(c.bees); r != "" {
+				fields = append(fields, "Bees: "+r)
 			}
 			if c.recipeID != "" {
 				fields = append(fields, "RecipeID: "+gogen.Quote(c.recipeID))
@@ -680,9 +669,6 @@ var Advancements = []Advancement{
 			}
 			if c.distance != (advDistance{}) {
 				fields = append(fields, "Distance: "+goDistance(c.distance))
-			}
-			if r := goRange(c.startY); r != "" {
-				fields = append(fields, "StartY: "+r)
 			}
 			if r := goRange(c.signal); r != "" {
 				fields = append(fields, "Signal: "+r)
@@ -728,8 +714,7 @@ func (r advancementReader) fallAfterExplosion(where string, c *advCriterion, con
 	}
 	c.distance = distanceOf(where, conditions["distance"])
 	if conditions.has("start_position") {
-		y, ok := positionY(where, asObj(conditions.field("start_position"), "a start position"))
-		c.startY, c.unmodelled = y, !ok
+		c.location = r.loot.conditions([]any{map[string]any{"condition": "minecraft:location_check", "predicate": conditions["start_position"]}}, where)
 	}
 	r.lootContexts(where, conditions, c, "cause")
 }

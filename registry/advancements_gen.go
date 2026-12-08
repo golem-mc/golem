@@ -149,7 +149,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/root",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.fall_from_world_height.title", Description: "advancements.adventure.fall_from_world_height.description", Icon: 1129, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "fall_from_world_height", Trigger: "minecraft:fall_from_height", Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Location: &LootLocationCheck{Position: &[3]AdvancementRange{{}, AdvancementRange{Max: -59.0, HasMax: true}, {}}}}}}, Distance: AdvancementDistance{Y: AdvancementRange{Min: 379.0, HasMin: true}}, StartY: AdvancementRange{Min: 319.0, HasMin: true}},
+			{Name: "fall_from_world_height", Trigger: "minecraft:fall_from_height", Location: []LootCondition{LootLocationCheck{Position: &[3]AdvancementRange{{}, AdvancementRange{Min: 319.0, HasMin: true}, {}}, OffsetX: 0, OffsetY: 0, OffsetZ: 0}}, Player: []LootCondition{LootEntityProperties{Entity: "this", Predicate: LootEntityPredicate{Location: &LootLocationCheck{Position: &[3]AdvancementRange{{}, AdvancementRange{Max: -59.0, HasMax: true}, {}}}}}}, Distance: AdvancementDistance{Y: AdvancementRange{Min: 379.0, HasMin: true}}},
 		},
 		Requirements: [][]string{{"fall_from_world_height"}},
 		Telemetry:    true,
@@ -1067,7 +1067,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:husbandry/root",
 		Display: &AdvancementDisplay{Title: "advancements.husbandry.silk_touch_nest.title", Description: "advancements.husbandry.silk_touch_nest.description", Icon: 1531, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "silk_touch_nest", Trigger: "minecraft:bee_nest_destroyed", Block: "minecraft:bee_nest", Enchantment: "minecraft:silk_touch", Bees: 3},
+			{Name: "silk_touch_nest", Trigger: "minecraft:bee_nest_destroyed", Block: "minecraft:bee_nest", Enchantment: "minecraft:silk_touch", Bees: AdvancementRange{Min: 3.0, Max: 3.0, HasMin: true, HasMax: true}},
 		},
 		Requirements: [][]string{{"silk_touch_nest"}},
 		Telemetry:    true,

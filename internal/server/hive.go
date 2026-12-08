@@ -72,7 +72,7 @@ func (c *client) collectHive(x, y, z int32, state uint16) func() {
 		return nil
 	}
 	held := c.heldItem(protocol.HandMain)
-	c.beeNestDestroyedAdvancements(block.Name(), held.Enchantments, len(hiveBees(c.theWorld(), x, y, z).Items))
+	c.beeNestDestroyedAdvancements(state, held, len(hiveBees(c.theWorld(), x, y, z).Items))
 	for id := range held.Enchantments {
 		if registry.EnchantmentInTag(id, "minecraft:prevents_bee_spawns_when_mining") {
 			return nil
