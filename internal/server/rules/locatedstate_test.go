@@ -48,3 +48,27 @@ func TestLocatedStateRestartsOnAChangedStack(t *testing.T) {
 		t.Errorf("taking the enchantment off removed %d entries, state empty = %v", n, state.Empty())
 	}
 }
+
+func TestLocatedStateIgnoresEmptyAllOf(t *testing.T) {
+	t.Cleanup(func() { registry.ApplyPackEnchantments(nil) })
+	registry.ApplyPackEnchantments(map[string]registry.EnchantmentDef{
+		"minecraft:soul_speed": {
+			Name:  "minecraft:soul_speed",
+			Slots: []string{"feet"},
+			Effects: registry.EnchantmentEffects{
+				LocationChanged: []registry.EnchLocated{{
+					Effect: registry.EnchEntityEffect{AllOf: []registry.EnchEntityEffect{}},
+				}},
+			},
+		},
+	})
+	var state LocatedState
+	stack := enchantedStack(t, "minecraft:iron_boots", "minecraft:soul_speed", 1)
+	ctx := soulContext(registry.BlockStone, soulBody(true, false))
+	for step := range 2 {
+		apply, remove := state.Step("feet", stack, ctx, false)
+		if len(apply) != 0 || len(remove) != 0 || !state.Empty() {
+			t.Fatalf("step %d: apply=%d remove=%d empty=%v; want 0, 0, true", step, len(apply), len(remove), state.Empty())
+		}
+	}
+}

@@ -44,7 +44,7 @@ func (s *LocatedState) Step(slot string, stack protocol.ItemStack, ctx *EnchCont
 			here.Active = &wasActive
 			matched := enchCondition(entries[i].Requires, &here)
 			switch {
-			case matched && was && held[0].Level == ench.level:
+			case matched && was && len(held) > 0 && held[0].Level == ench.level:
 				apply = append(apply, held...)
 			case matched:
 				now := make([]LocatedAction, 0, end-i)
@@ -58,6 +58,13 @@ func (s *LocatedState) Step(slot string, stack protocol.ItemStack, ctx *EnchCont
 						one.Effect = e
 						now = append(now, LocatedAction{Slot: slot, Enchantment: ench.def.Name, Level: ench.level, Entry: one})
 					})
+				}
+				if len(now) == 0 {
+					if was {
+						delete(s.active, key)
+						remove = append(remove, held...)
+					}
+					break
 				}
 				if s.active == nil {
 					s.active = map[locatedKey][]LocatedAction{}
