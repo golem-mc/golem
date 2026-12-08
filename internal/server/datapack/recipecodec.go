@@ -49,7 +49,7 @@ func (decoder ResourceDecoder) DecodeRecipe(id string, data []byte, into *regist
 	case "minecraft:crafting_imbue":
 		into.Imbue = append(into.Imbue, decoder.imbueRecipe(id, o, into))
 	case "minecraft:brewing":
-		into.Brewing = append(into.Brewing, decoder.brewingRecipes(id, o)...)
+		into.Brewing = append(into.Brewing, decoder.brewingRecipe(id, o, into))
 	case "minecraft:stonecutting":
 		result, count, patch := decoder.recipeResult(o)
 		keepResult(into, id, patch)

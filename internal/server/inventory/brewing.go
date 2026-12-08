@@ -37,9 +37,5 @@ func BrewingMix(ingredient, bottle protocol.ItemStack) protocol.ItemStack {
 	if recipe == nil {
 		return bottle
 	}
-	brewed := protocol.ItemStack{ItemID: recipe.ResultID, Count: 1}
-	if recipe.ResultPotion >= 0 {
-		brewed.SetPotion(recipe.ResultPotion)
-	}
-	return brewed
+	return registry.BrewingResult(recipe)
 }

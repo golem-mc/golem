@@ -510,7 +510,7 @@ func runRecipes(e *env) error {
 	f.WriteString("// BrewingRecipes holds every brewing recipe of the data pack.\n")
 	f.WriteString("var BrewingRecipes = []BrewingRecipe{\n")
 	for _, b := range brews {
-		f.Printf("\t{%q, Ingredient%s, %d, Ingredient%s, %d, %d},\n", b.id, goInts(b.input), b.potion, goInts(b.reagent), b.result, b.resultPotion)
+		f.Printf("\t{%q, Ingredient%s, %d, Ingredient%s, %d, 1, %d, nil, nil},\n", b.id, goInts(b.input), b.potion, goInts(b.reagent), b.result, b.resultPotion)
 	}
 	f.WriteString("}\n\n")
 	f.WriteString(`// TrimMaterials maps each item that names a trim material in its
