@@ -78,7 +78,21 @@ func (p *Physics) TestBlockTriggered(x, y, z int32) bool {
 	return p.testBlocksTriggered[blockKey{x, y, z}]
 }
 
-func (p *Physics) ResetTestBlocks(lo, hi [3]int32) {
+func (p *Physics) resetTestBlock(x, y, z int32, state uint16, changes *[]BlockChange) {
+	if p.w.TestBlockAt(x, y, z) == nil {
+		return
+	}
+	delete(p.testBlocksTriggered, blockKey{x, y, z})
+	if TestBlockMode(state) == "start" {
+		p.w.SetTestBlockPowered(x, y, z, false)
+		for _, d := range updateNeighborOrder {
+			nx, ny, nz := x+dirDelta[d][0], y+dirDelta[d][1], z+dirDelta[d][2]
+			p.redstoneNeighborChanged(nx, ny, nz, p.w.BlockAt(nx, ny, nz), changes, false, false)
+		}
+	}
+}
+
+func (p *Physics) ResetTestBlocks(lo, hi [3]int32) ([]BlockChange, []Effect, []TNTPrime) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for k := range p.testBlocksTriggered {
@@ -86,4 +100,16 @@ func (p *Physics) ResetTestBlocks(lo, hi [3]int32) {
 			delete(p.testBlocksTriggered, k)
 		}
 	}
+	var changes []BlockChange
+	p.effects, p.wakePrimes = nil, nil
+	for _, c := range p.w.CarriedOfKind(KindTestBlock, lo, hi) {
+		x, y, z := c.Pos[0], c.Pos[1], c.Pos[2]
+		state := p.w.BlockAt(x, y, z)
+		if registry.BlockOf(state) == registry.BlockTestBlock && TestBlockMode(state) == "start" {
+			p.resetTestBlock(x, y, z, state, &changes)
+		}
+	}
+	effects, primes := p.effects, p.wakePrimes
+	p.effects, p.wakePrimes = nil, nil
+	return changes, effects, primes
 }
