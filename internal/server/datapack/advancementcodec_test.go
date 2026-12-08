@@ -419,10 +419,11 @@ func TestDecodeAdvancementBeeNestAndDistanceStartPosition(t *testing.T) {
 	}}; !reflect.DeepEqual(by["lava"].Location, want) {
 		t.Errorf("lava location = %+v, want %+v", by["lava"].Location, want)
 	}
-	if got := by["boom"].Location; len(got) != 1 {
-		t.Errorf("boom location = %+v", got)
-	} else if anyOf, ok := got[0].(registry.LootAnyOf); !ok || len(anyOf.Terms) != 2 {
-		t.Errorf("boom location = %+v, want any_of of 2 blocks", got[0])
+	if want := []registry.LootCondition{registry.LootLocationCheck{
+		Blocks:     []string{"minecraft:stone", "minecraft:dirt"},
+		Properties: []registry.LootStateProperty{},
+	}}; !reflect.DeepEqual(by["boom"].Location, want) {
+		t.Errorf("boom location = %+v, want %+v", by["boom"].Location, want)
 	}
 
 	_, err = DecodeAdvancement(nil, "pk:bad", []byte(`{"criteria":{
