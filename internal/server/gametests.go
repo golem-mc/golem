@@ -427,9 +427,20 @@ func (s *Server) checkTestBlocks(t *gameTest) {
 		if p.TestBlockTriggered(pos[0], pos[1], pos[2]) {
 			message, _ := nbt.Get[nbt.String](t.w.TestBlockAt(pos[0], pos[1], pos[2]), "message")
 			world.LogTestBlock("log", pos[0], pos[1], pos[2], string(message))
-			p.ResetTestBlocks(pos, pos)
+			s.resetTestBlocks(t.w, pos, pos)
 		}
 	}
+}
+
+func (s *Server) resetTestBlocks(w *world.World, lo, hi [3]int32) {
+	changes, effects, primes := s.physicsFor(w).ResetTestBlocks(lo, hi)
+	for _, e := range effects {
+		s.tellEffect(w, e)
+	}
+	for _, t := range primes {
+		s.primeTNT(w, t)
+	}
+	s.tellBlockChanges(w, changes)
 }
 
 func (s *Server) reportGameTest(t *gameTest) (rerun bool) {

@@ -344,9 +344,9 @@ func (ws worldScope) clearTestSpace(w *world.World, lo, hi [3]int32) {
 			}
 		}
 	}
+	ws.srv.resetTestBlocks(w, lo, hi)
 	ws.FillCells(clear, nil, nil, nil, false, false, true)
 	ws.in().physics.ClearTicksIn(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
-	ws.in().physics.ResetTestBlocks(lo, hi)
 	ws.discardEntitiesIn([6]float64{float64(lo[0]), float64(lo[1]), float64(lo[2]),
 		float64(hi[0] + 1), float64(hi[1] + 1), float64(hi[2] + 1)})
 }
