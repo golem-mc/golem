@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
@@ -200,11 +201,13 @@ func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemS
 		}
 		if !c.pluginFish(plugin.FishCaughtEntity, it, hooked, nil) {
 			wear = 0
-		} else if pulled, wasItem := s.pullHookedBody(it, pos); pulled {
-			c.fishingRodHookedAdvancements(nil)
+		} else if pulled, wasItem, item := s.pullHookedBody(it, pos); pulled {
+			var items []protocol.ItemStack
 			if wasItem {
+				items = []protocol.ItemStack{item}
 				wear = fishingWearItem
 			}
+			c.fishingRodHookedAdvancements(rod, s.hookedLoot(it), items)
 		} else {
 			wear = 0
 		}
@@ -224,7 +227,7 @@ func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemS
 			BlockAt:   func(dx, dy, dz int32) uint16 { return it.w.BlockAt(x+dx, y+dy, z+dz) },
 		}
 		loot := rules.RollLoot(rules.FishingLootTable, &ctx, s.levelRng)
-		c.fishingRodHookedAdvancements(loot)
+		c.fishingRodHookedAdvancements(rod, s.bobberLoot(it), loot)
 		for _, stack := range loot {
 			item := s.newItemEntity(it.w, stack, hook.X, hook.Y, hook.Z,
 				dx*0.1, dy*0.1+lift, dz*0.1, 0)
@@ -284,7 +287,7 @@ func (c *client) luckAttribute() float64 {
 	return luck
 }
 
-func (s *Server) pullHookedBody(it *bobberEntity, angler player.Position) (pulled, wasItem bool) {
+func (s *Server) pullHookedBody(it *bobberEntity, angler player.Position) (pulled, wasItem bool, item protocol.ItemStack) {
 	hook := it.hook
 	dx := (angler.X - hook.X) * 0.1
 	dy := (angler.Y - hook.Y) * 0.1
@@ -292,8 +295,12 @@ func (s *Server) pullHookedBody(it *bobberEntity, angler player.Position) (pulle
 
 	id := hook.HookedID
 	if ref := it.hookedExtra; ref.kind != nil {
-		pulled = ref.kind.pull(s, it.w, id, ref.uuid, dx, dy, dz)
-		wasItem = pulled && ref.kind == bobberItemTargets
+		if ref.kind == bobberItemTargets {
+			item, pulled = s.pullHookedItem(it.w, id, ref.uuid, dx, dy, dz)
+			wasItem = pulled
+		} else {
+			pulled = ref.kind.pull(s, it.w, id, ref.uuid, dx, dy, dz)
+		}
 	} else {
 		s.mobsMu.Lock()
 		ent := s.mobByEntityIDLocked(it.w, id)
@@ -318,7 +325,51 @@ func (s *Server) pullHookedBody(it *bobberEntity, angler player.Position) (pulle
 		s.broadcastWorld(it.w, protocol.IDPlayEntityEvent,
 			entityEventPayload(hook.ID, protocol.EntityStatusFishingPull))
 	}
-	return pulled, wasItem
+	return pulled, wasItem, item
+}
+
+func (s *Server) pullHookedItem(w *world.World, id int32, uuid uuid.UUID, dx, dy, dz float64) (protocol.ItemStack, bool) {
+	s.itemsMu.Lock()
+	defer s.itemsMu.Unlock()
+	it, ok := s.itemChunks.ByUUID(uuid)
+	if !ok || it.w != w || it.item.ID != id || it.item.Dead {
+		return protocol.ItemStack{}, false
+	}
+	it.item.VX += dx
+	it.item.VY += dy
+	it.item.VZ += dz
+	stack := it.item.Stack
+	stack.Raw = slices.Clone(stack.Raw)
+	return stack, true
+}
+
+func (s *Server) hookedLoot(it *bobberEntity) func() rules.LootEntity {
+	id := it.hook.HookedID
+	if id != 0 {
+		if ref := it.hookedExtra; ref.kind != nil {
+			return ref.kind.loot(s, it.w, id, ref.uuid)
+		}
+		if loot := s.mobLootByEntityID(it.w, id); loot != nil {
+			return loot
+		}
+		if other := s.clientByEntityID(id); other != nil && other.theWorld() == it.w {
+			return other.LootEntity
+		}
+	}
+	return s.bobberLoot(it)
+}
+
+func (s *Server) bobberLoot(it *bobberEntity) func() rules.LootEntity {
+	return func() rules.LootEntity {
+		wasDead := it.hook.Dead
+		it.hook.Dead = false
+		snap := s.snapshotOf(&bobberEntityOps, it, nil)
+		it.hook.Dead = wasDead
+		if snap == nil {
+			return rules.LootEntity{Type: bobberEntityID, FishingHook: &rules.LootFishingHook{OpenWater: it.hook.OpenWater}}
+		}
+		return command.LootEntityOf(snap)
+	}
 }
 
 func bobberPairing(it *bobberEntity) []outbound {

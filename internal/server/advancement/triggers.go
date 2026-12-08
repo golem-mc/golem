@@ -512,12 +512,16 @@ func (p *Progress) BrewedPotion(potion int32, at time.Time) bool {
 	})
 }
 
-func (p *Progress) FishingRodHooked(caught []protocol.ItemStack, at time.Time) bool {
-	return p.trigger(TriggerFishingRodHooked, at, func(c *registry.AdvancementCriterion) bool {
+func (p *Progress) FishingRodHooked(rod protocol.ItemStack, entity func() rules.LootEntity, items []protocol.ItemStack, at time.Time) bool {
+	subj := &Subjects{By: map[string]func() rules.LootEntity{"entity": entity}}
+	return p.triggerWith(TriggerFishingRodHooked, at, subj, func(c *registry.AdvancementCriterion) bool {
+		if c.Rod != nil && !c.Rod.Matches(rod) {
+			return false
+		}
 		if len(c.Items) == 0 {
 			return true
 		}
-		return slices.ContainsFunc(caught, func(stack protocol.ItemStack) bool { return predicateAccepts(c, 0, stack) })
+		return slices.ContainsFunc(items, func(stack protocol.ItemStack) bool { return predicateAccepts(c, 0, stack) })
 	})
 }
 
