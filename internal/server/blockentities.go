@@ -412,15 +412,14 @@ func containerEntityKindOf(block registry.Block) (world.BlockEntityKind, bool) {
 	return world.KindNone, false
 }
 
-func (s *Server) removeBlockEntity(w *world.World, x, y, z int32) *world.BlockEntity {
+func (s *Server) removeBlockEntity(w *world.World, x, y, z int32, old uint16) *world.BlockEntity {
 	be := w.RemoveBlockEntity(x, y, z)
 	if be == nil {
 		return nil
 	}
 	switch be.Kind {
 	case world.KindJukebox:
-		s.broadcastLevelEvent(w,
-			protocol.WorldEventJukeboxStop, x, y, z, 0)
+		s.stopJukebox(w, x, y, z, old)
 
 	case world.KindCreakingHeart:
 		s.creakingRemoveProtector(w, be, false)
@@ -449,7 +448,7 @@ func (c *client) breakContainer(x, y, z int32, old uint16) func() {
 }
 
 func (s *Server) breakBlockEntity(w *world.World, x, y, z int32, old uint16, payNow bool, spill func(*world.BlockEntity, []protocol.ItemStack)) (container []protocol.ItemStack, customName *protocol.Text) {
-	be := s.removeBlockEntity(w, x, y, z)
+	be := s.removeBlockEntity(w, x, y, z, old)
 	if be == nil {
 		return nil, nil
 	}
@@ -1154,6 +1153,12 @@ func (s *Server) signalNeighborsChanged(w *world.World, x, y, z int32) {
 	s.tellBlockChanges(w, changes)
 }
 
+func (s *Server) stopJukebox(w *world.World, x, y, z int32, state uint16) {
+	s.gameEvent(w, registry.GameEventJukeboxStopPlay, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5,
+		rules.GameEventContext{Affected: state})
+	s.broadcastLevelEvent(w, protocol.WorldEventJukeboxStop, x, y, z, 0)
+}
+
 func (s *Server) tickJukebox(w *world.World, be *world.BlockEntity) {
 	stopped, note, ran := false, false, false
 	be.UseLive(func(b *world.BlockEntity) {
@@ -1174,6 +1179,8 @@ func (s *Server) tickJukebox(w *world.World, be *world.BlockEntity) {
 	}
 	if !stopped {
 		if note {
+			s.gameEvent(w, registry.GameEventJukeboxPlay, float64(be.X)+0.5, float64(be.Y)+0.5, float64(be.Z)+0.5,
+				rules.GameEventContext{Affected: w.BlockAt(be.X, be.Y, be.Z)})
 			s.allaysHearJukebox(w, be.X, be.Y, be.Z, true)
 			f := float32(s.levelRng.Intn(4)) / 24
 			s.sendParticles(w, protocol.ParticleNote,
@@ -1181,8 +1188,7 @@ func (s *Server) tickJukebox(w *world.World, be *world.BlockEntity) {
 		}
 		return
 	}
-	s.broadcastLevelEvent(w,
-		protocol.WorldEventJukeboxStop, be.X, be.Y, be.Z, 0)
+	s.stopJukebox(w, be.X, be.Y, be.Z, w.BlockAt(be.X, be.Y, be.Z))
 
 	s.signalNeighborsChanged(w, be.X, be.Y, be.Z)
 	w.Touch(be.X, be.Y, be.Z)
@@ -1243,8 +1249,7 @@ func (s *Server) syncJukeboxRecord(w *world.World, be *world.BlockEntity) {
 		be.Use(func(b *world.BlockEntity) { b.TicksSinceSongStarted = -1 })
 		s.setJukeboxHasRecord(w, be.X, be.Y, be.Z, false)
 		if songSet && jukeboxStillSilent(be) {
-			s.broadcastLevelEvent(w,
-				protocol.WorldEventJukeboxStop, be.X, be.Y, be.Z, 0)
+			s.stopJukebox(w, be.X, be.Y, be.Z, w.BlockAt(be.X, be.Y, be.Z))
 		}
 	}
 }

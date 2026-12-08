@@ -825,7 +825,7 @@ func (s *Server) replaceBlockEntity(w *world.World, x, y, z int32, old, state ui
 	if registry.BlockOf(old) == block {
 		return
 	}
-	s.removeBlockEntity(w, x, y, z)
+	s.removeBlockEntity(w, x, y, z, old)
 	s.ensureBlockEntity(w, x, y, z, state)
 }
 
