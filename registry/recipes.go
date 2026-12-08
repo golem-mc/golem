@@ -389,7 +389,11 @@ func BrewingResult(r *BrewingRecipe) protocol.ItemStack {
 	if r.ResultPotion >= 0 {
 		brewed.SetPotion(r.ResultPotion)
 	}
-	return RecipeResult(r.ID, brewed)
+	brewed = RecipeResult(r.ID, brewed)
+	if !ValidStackTemplate(brewed) {
+		return protocol.ItemStack{}
+	}
+	return brewed
 }
 
 // ItemInPropertySet reports whether a recipe property set (the recipe book filters, which smithing slots accept by) holds the item.

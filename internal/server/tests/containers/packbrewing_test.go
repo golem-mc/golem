@@ -32,12 +32,17 @@ func TestAPackAddsAndOverridesBrewingRecipes(t *testing.T) {
 			"input":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:water"}},
 			"reagent":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:swiftness","effects":{"contains":[{"minecraft:speed":{"amplifier":0}}]}}},
 			"output":{"id":"minecraft:potion","count":2,"components":{
+				"minecraft:max_stack_size":16,
 				"minecraft:custom_name":"Elixir",
 				"minecraft:potion_contents":{
 					"potion":"minecraft:swiftness",
 					"custom_effects":[{"id":"minecraft:regeneration","amplifier":1,"duration":200}]
 				}
 			}}}`,
+		"data/pk/recipe/brewing/over_max_stack.json": `{"type":"minecraft:brewing",
+			"input":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:awkward"}},
+			"reagent":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:swiftness"}},
+			"output":{"id":"minecraft:potion","count":2}}`,
 	} {
 		path := filepath.Join(pack, file)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -108,8 +113,9 @@ func TestAPackAddsAndOverridesBrewingRecipes(t *testing.T) {
 	}
 
 	water := servertest.PotionBottle(t, "minecraft:potion", "minecraft:water")
+	awkward := servertest.PotionBottle(t, "minecraft:potion", "minecraft:awkward")
 	swiftness := servertest.PotionBottle(t, "minecraft:potion", "minecraft:swiftness")
-	if !srv.SetInventoryAt(6, 64, 0, 0, water) || !srv.SetInventoryAt(6, 64, 0, 3, water) {
+	if !srv.SetInventoryAt(6, 64, 0, 0, water) || !srv.SetInventoryAt(6, 64, 0, 1, awkward) || !srv.SetInventoryAt(6, 64, 0, 3, water) {
 		t.Fatal("could not fill stand 6 with water reagent")
 	}
 	servertest.RunTicks(t, srv, 1)
@@ -126,6 +132,7 @@ func TestAPackAddsAndOverridesBrewingRecipes(t *testing.T) {
 		t.Fatal("missing regeneration effect")
 	}
 	wantElixir := servertest.ItemStack(t, "minecraft:potion", 2)
+	wantElixir.SetMaxStackSize(16)
 	wantElixir.CustomName = &protocol.Text{Text: "Elixir"}
 	wantElixir.SetPotionContents(protocol.PotionContents{
 		Potion: registry.MustPotion("minecraft:swiftness"),
@@ -137,7 +144,7 @@ func TestAPackAddsAndOverridesBrewingRecipes(t *testing.T) {
 			ShowIcon:      true,
 		}},
 	})
-	if len(got) != 5 || !got[0].Equal(wantElixir) || !got[3].Empty() {
-		t.Errorf("potion reagent brewed %+v, want %+v and spent reagent", got, wantElixir)
+	if len(got) != 5 || !got[0].Equal(wantElixir) || !got[1].Empty() || !got[3].Empty() {
+		t.Errorf("potion reagent brewed %+v, want slot 0 = %+v, slot 1 empty (over max stack), spent reagent", got, wantElixir)
 	}
 }
