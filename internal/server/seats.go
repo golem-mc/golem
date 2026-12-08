@@ -831,13 +831,18 @@ func (s *Server) seatedPassengers(e *entitySnapshot) []command.Entity {
 		}
 	}
 	var mobs []*mobEntity
+	var sitting []*client
 	s.fixturesMu.Lock()
 	if f, ok := e.ref.(*fixtureEntity); ok {
 		mobs = slices.Clone(f.mobRiders)
+		sitting = slices.Clone(f.riders)
 	} else if host := s.seatHosts[e.uuid]; host != nil {
 		mobs = slices.Clone(host.mobRiders)
 	}
 	s.fixturesMu.Unlock()
+	for _, c := range sitting {
+		out = append(out, c)
+	}
 	if len(mobs) > 0 {
 		s.mobsMu.Lock()
 		for _, m := range mobs {

@@ -1105,3 +1105,55 @@ func TestPackLevitationTestsDuration(t *testing.T) {
 		t.Error("levitating for 22 ticks did not fire a min-20 duration criterion")
 	}
 }
+
+func TestPackVillagerTradeTestsVillagerAndItem(t *testing.T) {
+	cfg, data := packConfig(t)
+	dir := filepath.Join(data, "pk", "advancement")
+	packCriterion(t, dir, "deal", "villager_trade",
+		`{"villager":[`+entityCond(`{"minecraft:entity_type":"minecraft:villager","minecraft:nbt":"{VillagerData:{profession:\"minecraft:farmer\"}}"}`)+`],"item":{"items":"minecraft:bread"}}`)
+	srv, connect := servertest.Start(t, cfg)
+	w := servertest.WindowedOf(t, "Packer", connect())
+	servertest.HoldTicks(t, srv)
+	w.MoveTo(0.5, 64, 0.5, 0, 0)
+	w.Settle()
+	srv.GiveSlot("Packer", player.HotbarSlot, servertest.ItemStack(t, "minecraft:emerald", 16))
+
+	offer := func(sell string) nbt.Compound {
+		recipe := nbt.Compound{
+			"buy":             nbt.Compound{"id": nbt.String("minecraft:emerald"), "count": nbt.Int(1)},
+			"sell":            nbt.Compound{"id": nbt.String("minecraft:" + sell), "count": nbt.Int(1)},
+			"maxUses":         nbt.Int(16),
+			"xp":              nbt.Int(1),
+			"priceMultiplier": nbt.Float(0.05),
+		}
+		return nbt.Compound{"Recipes": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{recipe}}}
+	}
+	trade := func(profession, sell string, x float64) {
+		const merchantResult = int16(2)
+		villager := srv.SpawnVillagerWithOffers("minecraft:"+profession, 2, offer(sell), x, 64, 0.5)
+		w.UseOn(villager)
+		w.SettleAndCollect(func(id int32, data []byte) {
+			if id == protocol.IDPlayOpenScreen {
+				w.Window = protocol.NewReader(data).ReadVarInt()
+			}
+		})
+		w.Send(protocol.IDPlaySelectTradeIn, func(b *protocol.Buffer) { b.PutVarInt(0) })
+		w.CollectContainerSlots()
+		w.Click(merchantResult, 0, protocol.ClickModePickup)
+		w.CloseWindow()
+		w.Settle()
+	}
+
+	trade("librarian", "bread", 1.5)
+	if srv.AdvancementObtained("Packer", "pk:deal", "c") {
+		t.Fatal("a trade with a librarian obtained the farmer criterion")
+	}
+	trade("farmer", "apple", -0.5)
+	if srv.AdvancementObtained("Packer", "pk:deal", "c") {
+		t.Fatal("a trade for an apple obtained the bread criterion")
+	}
+	trade("farmer", "bread", 0.5)
+	if !srv.AdvancementObtained("Packer", "pk:deal", "c") {
+		t.Error("a trade with a farmer for bread did not obtain pk:deal")
+	}
+}
