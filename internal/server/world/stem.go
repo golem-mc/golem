@@ -140,12 +140,9 @@ func StemGenerator(gen nbt.Compound, shape DimensionShape, seed int64, structure
 			switch srcKind {
 			case "minecraft:fixed":
 				name, _ := nbt.Get[nbt.String](src, "biome")
-				biome, ok := overworldBiomeNamed(registry.Qualify(string(name)))
-				if !ok {
+				if !g.setFixedBiome(registry.Qualify(string(name))) {
 					return nil, fmt.Errorf("biome %q is not an overworld biome", name)
 				}
-				g.single, g.hasSingle = biome, true
-				g.terrain, g.preset = g.preset, presetSingleBiome
 			case "minecraft:multi_noise":
 				if preset, _ := nbt.Get[nbt.String](src, "preset"); preset != "minecraft:overworld" {
 					return nil, fmt.Errorf("multi_noise preset %q is not supported", preset)

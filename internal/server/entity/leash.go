@@ -9,10 +9,11 @@ import (
 )
 
 type LeashHolder struct {
+	QuadHolder    *Mob
 	EntityID      int32
+	Yaw           float32
 	X, Y, Z       float64
 	Width, Height float64
-	Yaw           float32
 	Movement      player.Velocity
 	Quad          bool
 	Present       bool
@@ -81,7 +82,8 @@ type leashBody struct {
 	yaw                    *float32
 	vx, vy, vz, momentum   *float64
 	movement               player.Velocity
-	quad, noAI             bool
+	quad, afterHolder      bool
+	noAI                   bool
 	onGround, inLiquid     bool
 }
 
@@ -91,6 +93,9 @@ func (b leashBody) step(w World, elastic, snap float64, h LeashHolder) (drop, br
 	}
 	if !h.SameLevel {
 		return false, false, false
+	}
+	if b.quad && h.QuadHolder != nil {
+		h.QuadHolder.notifyQuadLeash(b.afterHolder)
 	}
 	dx, dy, dz := h.X-b.x, h.Y+0.5*h.Height-(b.y+0.5*b.height), h.Z-b.z
 	d := math.Sqrt(dx*dx + dy*dy + dz*dz)

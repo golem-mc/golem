@@ -188,16 +188,12 @@ func (s *Server) spawnCrossbowRocket(w *world.World, stack protocol.ItemStack, x
 	ownerID int32, ownerUUID uuid.UUID, deferStep bool) {
 	yaw, pitch := entity.ArrowAngles(vx, vy, vz)
 	rocket := s.newFirework(w, stack, x, y, z, ownerID, ownerUUID, 0)
-	rocket.stack = stack
 	r := rocket.rocket
 	r.ShotAtAngle = true
 	r.VX, r.VY, r.VZ = vx, vy, vz
 	r.Yaw, r.Pitch = yaw, pitch
 	rocket.skipStep = deferStep
-	rocket.spawning = len(stack.Enchantments) > 0
-	if s.launchFirework(rocket) && rocket.spawning {
-		s.spawnEffects(spawnedProjectile{w: rocket.w, typ: protocol.EntityTypeFireworkRocket, body: rocket}, stack, protocol.ItemStack{})
-	}
+	s.launchFireworkFromStack(rocket)
 }
 
 func (c *client) shotSoundAndWear(hand int32, index int, firework bool) {

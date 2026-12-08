@@ -115,6 +115,8 @@ var packetConsts = []packetConst{
 	{"IDPlayPlaceGhostRecipe", "play", "clientbound", "minecraft:place_ghost_recipe"},
 	{"IDPlayAbilities", "play", "clientbound", "minecraft:player_abilities"},
 	{"IDPlayPlayerChat", "play", "clientbound", "minecraft:player_chat"},
+	{"IDPlayCombatEnd", "play", "clientbound", "minecraft:player_combat_end"},
+	{"IDPlayCombatEnter", "play", "clientbound", "minecraft:player_combat_enter"},
 	{"IDPlayCombatDeath", "play", "clientbound", "minecraft:player_combat_kill"},
 	{"IDPlayPlayerInfoRemove", "play", "clientbound", "minecraft:player_info_remove"},
 	{"IDPlayPlayerInfoUpdate", "play", "clientbound", "minecraft:player_info_update"},

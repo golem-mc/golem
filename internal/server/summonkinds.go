@@ -164,6 +164,8 @@ func (s *Server) summonItem(w *world.World, reason plugin.SpawnReason, _ string,
 	it.item.PickupDelay = int(pickupDelay)
 	it.spawnReason = spawnReasonCode(reason)
 	s.registerItem(it)
-	s.itemsSpawned(reason, it)
+	if !s.bodySpawned(it.uuid, reason) {
+		return 0, uuid.Nil, errSpawnCancelled
+	}
 	return it.item.ID, it.uuid, nil
 }

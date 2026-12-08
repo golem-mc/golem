@@ -13,10 +13,7 @@ func (b *Boat) PortalState(w World) (state uint16) {
 	box := b.boatBox()
 	box.insideCells(func(x, y, z int32) {
 		cell := w.BlockAt(x, y, z)
-		end := cell == rules.EndPortalState && box.Crosses(AABB{
-			float64(x), float64(y) + 6.0/16, float64(z),
-			float64(x + 1), float64(y) + 12.0/16, float64(z + 1),
-		})
+		end := cell == rules.EndPortalState && box.Crosses(endPortalBox(x, y, z))
 		if rules.IsPortalState(cell) || end {
 			state = cell
 		}

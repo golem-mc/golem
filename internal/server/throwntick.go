@@ -65,10 +65,12 @@ func (s *Server) tickThrowables() {
 		}
 	}
 	s.thrown = alive
+	protection := s.takeMobProtection()
 	s.unlockTick(&s.mobsMu)
 	s.unlockTick(&s.arrowsMu)
 
 	fx.apply(s)
+	protection.tell()
 	s.resolveHitAsks(fx.hitAsks)
 	s.fireBlockHits(fx.blockHits)
 }

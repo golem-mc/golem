@@ -44,14 +44,6 @@ func (g *gatewayCooldowns) trigger(k gatewayKey, now uint64) bool {
 	return true
 }
 
-func (c *client) gatewayInBody(prev, pos player.Position) (x, y, z int32, ok bool) {
-	dims := c.dims(c.player.Appearance().Pose)
-	hw := dims.Width / 2
-	from := entity.NewAABB(prev.X-hw, prev.Y, prev.Z-hw, prev.X+hw, prev.Y+dims.Height, prev.Z+hw)
-	to := entity.NewAABB(pos.X-hw, pos.Y, pos.Z-hw, pos.X+hw, pos.Y+dims.Height, pos.Z+hw)
-	return entity.EndGatewayInside(c.theWorld(), from, to)
-}
-
 func (s *Server) triggerEndGateway(w *world.World, x, y, z int32) bool {
 	if !s.gateways.trigger(gatewayKey{w, x, y, z}, s.ticksRun.Load()) {
 		return false

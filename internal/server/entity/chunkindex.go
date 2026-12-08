@@ -3,6 +3,7 @@ package entity
 import (
 	"iter"
 	"maps"
+	"sync/atomic"
 
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/google/uuid"
@@ -51,6 +52,7 @@ func ChunkAt(x, z float64) world.ChunkPos {
 }
 
 type ChunkIndex[T any] struct {
+	count       atomic.Int64
 	cells       map[world.ChunkPos][]chunkEntry[T]
 	byID        map[uuid.UUID]*Filing
 	regions     map[world.ChunkPos]int
@@ -109,6 +111,7 @@ func (ix *ChunkIndex[T]) insert(body T, f *Filing, pos world.ChunkPos, id uuid.U
 	f.ix, f.id = ix, id
 	ix.byID[id] = f
 	ix.place(body, f, pos)
+	ix.count.Add(1)
 }
 
 func (ix *ChunkIndex[T]) place(body T, f *Filing, pos world.ChunkPos) {
@@ -146,6 +149,7 @@ func (ix *ChunkIndex[T]) remove(f *Filing) {
 		delete(ix.byID, f.id)
 	}
 	ix.detach(f)
+	ix.count.Add(-1)
 	*f = Filing{}
 }
 
@@ -254,13 +258,7 @@ func (ix *ChunkIndex[T]) ChunksIn(from, to world.ChunkPos) iter.Seq[world.ChunkP
 
 func (ix *ChunkIndex[T]) Has(pos world.ChunkPos) bool { return len(ix.cells[pos]) != 0 }
 
-func (ix *ChunkIndex[T]) Len() int {
-	n := 0
-	for _, cell := range ix.cells {
-		n += len(cell)
-	}
-	return n
-}
+func (ix *ChunkIndex[T]) Len() int { return int(ix.count.Load()) }
 
 func (ix *ChunkIndex[T]) Holds(f *Filing, pos world.ChunkPos) bool {
 	return f.ix == filer(ix) && f.chunk == pos && ix.owns(f)

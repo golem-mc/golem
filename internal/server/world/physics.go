@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/blocklogic"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -269,6 +270,7 @@ type Effect struct {
 	BreakDrop      uint16
 	RemovedEntity  uint16
 	BreakTag       nbt.Compound
+	PotLoot        *[1]protocol.ItemStack
 	X, Y, Z        int32
 	Volume, Pitch  float32
 	SoundCategory  int32
@@ -437,6 +439,8 @@ func (q tickQueue) down(i, n int) {
 }
 
 type Physics struct {
+	FillPistonPot LootFill
+
 	spareChanges        []BlockChange
 	spareEffects        []Effect
 	pushes, sparePushes []PistonPush

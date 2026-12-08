@@ -5,12 +5,16 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
+
+const wolfEquippableStick = `stick[equippable={slot:"body",allowed_entities:"minecraft:wolf"}]`
 
 type wolfSeen struct {
 	sounds   []string
@@ -109,6 +113,103 @@ func TestTheOwnerDressesATameWolfInArmor(t *testing.T) {
 	watchWolf(t, c, srv, id, 1)
 	if item, _ := srv.WolfArmor(id); item != "" {
 		t.Errorf("a pup was dressed in %q", item)
+	}
+
+	srv.SetMobBaby(id, false)
+	for _, tc := range []struct{ held, body string }{
+		{`wolf_armor[!equippable]`, ""},
+		{`wolf_armor[equippable={slot:"head"}]`, ""},
+		{`wolf_armor[equippable={slot:"body",allowed_entities:"minecraft:horse"}]`, ""},
+		{`stick[equippable={slot:"body",allowed_entities:[]}]`, ""},
+		{wolfEquippableStick, "minecraft:stick"},
+	} {
+		srv.SetWolfArmor(id, "", 0)
+		if out := srv.RunRconLine("item replace entity Owner weapon.mainhand with " + tc.held); len(out) != 1 || out[0].Translate != "commands.item.entity.replace.success.single.known_item" {
+			t.Fatalf("giving %s: %v", tc.held, out)
+		}
+		sitting := tamable(t, srv, id).OrderedToSit
+		c.UseOn(id)
+		seen := watchWolf(t, c, srv, id, 0)
+		if body, _ := srv.WolfArmor(id); body != tc.body {
+			t.Errorf("using %s: body = %q, want %q", tc.held, body, tc.body)
+		}
+		if toggled := tamable(t, srv, id).OrderedToSit != sitting; toggled != (tc.body == "") {
+			t.Errorf("using %s: toggled sitting = %t", tc.held, toggled)
+		}
+		if seen.heard("minecraft:item.armor.equip_wolf") || seen.heard("minecraft:item.armor.equip_generic") != (tc.body != "") {
+			t.Errorf("using %s: sounds %v", tc.held, seen.sounds)
+		}
+	}
+}
+
+func TestDressingASilentWolfTriggersCalibratedSensors(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.MobTestConfig()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	srv, _, c := wolfSceneWith(t, "Owner", cfg)
+	id := srv.SpawnMob(wolfType, 1.5, 64, 0.5)
+	srv.SetMobNoAI(id)
+	srv.TameMobFor(id, "Owner")
+	srv.SetMobSilent(id, true)
+	sensor := servertest.MustState(t, "minecraft:calibrated_sculk_sensor", map[string]string{"facing": "north"})
+	for freq := 5; freq <= 6; freq++ {
+		target, _ := registry.WithInt(registry.BlockTarget.DefaultState(), registry.PropPower, freq)
+		srv.SetBlock(int32(freq), 64, 5, target)
+	}
+	wolf, _ := srv.MobUUID(id)
+	owner := protocol.OfflineUUID("Owner").String()
+	sensorCandidate := func(freq int32) (gameEvent, source string, ok bool) {
+		tag, _ := srv.BlockEntityTagAt(freq, 64, 4)
+		listener, _ := nbt.Get[nbt.Compound](tag, "listener")
+		selector, _ := nbt.Get[nbt.Compound](listener, "selector")
+		event, ok := nbt.Get[nbt.Compound](selector, "event")
+		if !ok {
+			return "", "", false
+		}
+		ev, _ := nbt.Get[nbt.String](event, "game_event")
+		src, _ := nbt.UUIDField(event, "source")
+		return string(ev), src.String(), true
+	}
+
+	for _, tc := range []struct {
+		held   string
+		events [2]struct{ name, source string }
+	}{
+		{
+			held:   `wolf_armor[!equippable]`,
+			events: [2]struct{ name, source string }{{}, {"minecraft:entity_interact", owner}},
+		},
+		{
+			held: wolfEquippableStick,
+			events: [2]struct{ name, source string }{
+				{"minecraft:equip", wolf},
+				{"minecraft:entity_interact", owner},
+			},
+		},
+	} {
+		for freq := int32(5); freq <= 6; freq++ {
+			srv.SetBlock(freq, 64, 4, registry.BlockAir.DefaultState())
+			srv.SetBlock(freq, 64, 4, sensor)
+		}
+		srv.RunRconLine("item replace entity Owner weapon.mainhand with " + tc.held)
+		c.UseOn(id)
+		if seen := watchWolf(t, c, srv, id, 0); seen.heard("minecraft:item.armor.equip_generic") {
+			t.Errorf("using %s: heard an equip sound from the silent wolf", tc.held)
+		}
+		for i, want := range tc.events {
+			freq := int32(5 + i)
+			gotEvent, gotSource, ok := sensorCandidate(freq)
+			if want.name == "" {
+				if ok {
+					t.Errorf("using %s: frequency %d heard %s from %s, want none", tc.held, freq, gotEvent, gotSource)
+				}
+				continue
+			}
+			if !ok || gotEvent != want.name || gotSource != want.source {
+				t.Errorf("using %s: frequency %d = (%q, %s, %t), want (%q, %s, true)",
+					tc.held, freq, gotEvent, gotSource, ok, want.name, want.source)
+			}
+		}
 	}
 }
 

@@ -39,10 +39,11 @@ type knotEntity struct {
 	bodySeat
 	entityCounters
 	entity.Filing
-	id      int32
-	uuid    uuid.UUID
-	w       *world.World
-	x, y, z int32
+	id         int32
+	uuid       uuid.UUID
+	w          *world.World
+	x, y, z    int32
+	vx, vy, vz float64
 
 	checkInterval int
 
@@ -183,19 +184,9 @@ func (s *Server) tieKnot(w *world.World, x, y, z int32) (k *knotEntity, tell kno
 }
 
 func knotPairing(k *knotEntity) []outbound {
-	var b protocol.Buffer
-	b.PutVarInt(k.id)
-	b.PutUUID(k.uuid)
-	b.PutVarInt(protocol.EntityTypeLeashKnot)
-	b.PutF64(float64(k.x))
-	b.PutF64(float64(k.y))
-	b.PutF64(float64(k.z))
-	b.PutLpVec3(0, 0, 0) // velocity
-	b.PutAngle(0)        // pitch
-	b.PutAngle(0)        // yaw
-	b.PutAngle(0)        // head yaw
-	b.PutVarInt(0)
-	return k.seatPairing(spawnAndMetadata(b.Bytes(), knotMetadataPayload(k)))
+	spawn := spawnEntityPayload(spawnEntity{id: k.id, uuid: k.uuid, typ: protocol.EntityTypeLeashKnot,
+		x: float64(k.x), y: float64(k.y), z: float64(k.z), vx: k.vx, vy: k.vy, vz: k.vz})
+	return k.seatPairing(spawnAndMetadata(spawn, knotMetadataPayload(k)))
 }
 
 func knotMetadataPayload(k *knotEntity) []byte {

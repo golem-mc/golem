@@ -267,6 +267,7 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		sound, volume, pitch := mobSound(m, true), m.SoundVolume(), m.VoicePitch()
 		vx, vy, vz := m.VX, m.VY, m.VZ
 		taken := healthBefore - m.Health
+		defer s.takeMobProtection().tell()
 		var statuses sendList
 		ent.collectHurtStatus(&statuses, hurt.Status)
 		s.mobsMu.Unlock()

@@ -87,7 +87,7 @@ func spawnEndCrystalPayload(ent *endCrystalEntity) []byte {
 	c := ent.crystal
 	return spawnEntityPayload(spawnEntity{
 		id: c.ID, uuid: ent.uuid, typ: protocol.EntityTypeEndCrystal,
-		x: c.X, y: c.Y, z: c.Z, vx: c.VX, vy: c.VY, vz: c.VZ,
+		x: c.X, y: c.Y, z: c.Z, vx: ent.sentVX, vy: ent.sentVY, vz: ent.sentVZ,
 	})
 }
 
@@ -137,6 +137,7 @@ func endCrystalMetadata(ent *endCrystalEntity, all bool) []byte {
 }
 
 func (s *Server) registerEndCrystal(ent *endCrystalEntity) {
+	ent.sentVX, ent.sentVY, ent.sentVZ = ent.crystal.VX, ent.crystal.VY, ent.crystal.VZ
 	ent.fight = s.dragonFightOf(ent.w)
 	endCrystalTracker.register(s, ent)
 }
@@ -434,32 +435,25 @@ func (c *client) attackEndCrystal(target int32) bool {
 	return true
 }
 
-func (c *client) placeEndCrystal(hand, x, y, z int32) (handled bool, err error) {
-	c.useSwing = swingNone
+func (c *client) placeEndCrystal(hand, x, y, z int32) (useOnResult, error) {
 	stack := c.heldItem(hand)
 	if registry.Item(stack.ItemID) != registry.ItemEndCrystal {
-		return false, nil
+		return useOnPass, nil
 	}
 	w := c.theWorld()
 	if !entity.EndCrystalCanStandOn(w.BlockAt(x, y, z), w.BlockAt(x, y+1, z)) {
-		return true, nil
+		return useOnRejected, nil
 	}
 	if c.srv.boxTaken(w, entity.EndCrystalPlacementBox(x, y+1, z)) {
-		return true, nil
+		return useOnRejected, nil
 	}
 	ent := c.srv.newEndCrystalEntity(w, float64(x)+0.5, float64(y+1), float64(z)+0.5)
 	ent.crystal.ShowBottom = false
 	c.srv.registerEndCrystal(ent)
 	c.gameEventAtCell(rules.GameEventEntityPlace, x, y+1, z)
 	c.srv.tryRespawnDragon(w)
-	c.useSwing = swingPredicted
 	c.awardUsedHeld(hand)
-	if c.player.GameMode() != protocol.GameModeCreative {
-		if err := c.consumeHeld(hand); err != nil {
-			return true, err
-		}
-	}
-	return true, nil
+	return useOnConsumed, c.consumeHeldOutsideCreative(hand)
 }
 
 func (s *Server) blastEndCrystals(b blast, in *blastInputs) []*endCrystalEntity {

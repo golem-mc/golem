@@ -106,6 +106,9 @@ func fixtureOfTag(s *Server, w *world.World, compound nbt.Compound) *fixtureEnti
 		tag: maps.Clone(compound), tags: nbt.NewStringSet(tagsOfTag(compound)),
 	}
 	delete(ent.tag, savedVehicleKey)
+	if ent.kind == entity.FixtureCushion {
+		ent.sentVX, ent.sentVY, ent.sentVZ = entityMotionOfTag(compound)
+	}
 	s.resolveDisplayText(ent, ent.tag)
 	return ent
 }
@@ -182,7 +185,7 @@ func fixturePairing(ent *fixtureEntity) []outbound {
 	b.PutF64(ent.x)
 	b.PutF64(ent.y)
 	b.PutF64(ent.z)
-	b.PutLpVec3(0, 0, 0)
+	b.PutLpVec3(ent.sentVX, ent.sentVY, ent.sentVZ)
 	b.PutAngle(ent.pitch)
 	b.PutAngle(ent.yaw)
 	b.PutAngle(0) // head yaw
@@ -272,17 +275,31 @@ func (s *Server) recordInteraction(ent *fixtureEntity, key string, player uuid.U
 	s.fixturesMu.Unlock()
 }
 
-func (c *client) attackInteraction(target int32) bool {
+func (c *client) attackInteraction(target int32, melee bool) bool {
 	s := c.srv
 	ent := s.fixtureByEntityID(c.theWorld(), target, entity.FixtureInteraction)
 	if ent == nil {
 		return false
 	}
 	minX, minY, minZ, maxX, maxY, maxZ := s.fixtureBox(ent)
-	if c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
-		s.recordInteraction(ent, "attack", c.player.UUID)
-		c.hurtEntityAdvancements(advancement.Entity{Loot: s.fixtureLoot(ent), Blow: &advancement.Blow{
-			Dealt: 1, Taken: 1, Type: rules.DamageTypeGeneric, Attacker: c.LootEntity, Direct: c.LootEntity}})
+	if !c.withinAttackRange(minX, minY, minZ, maxX, maxY, maxZ) {
+		return true
+	}
+	s.recordInteraction(ent, "attack", c.player.UUID)
+	loot := s.fixtureLoot(ent)
+	c.hurtEntityAdvancements(advancement.Entity{Loot: loot, Blow: &advancement.Blow{
+		Dealt: 1, Taken: 1, Type: rules.DamageTypeGeneric, Attacker: c.LootEntity, Direct: c.LootEntity}})
+	if !melee {
+		return true
+	}
+	s.fixturesMu.Lock()
+	response := nbt.BoolField(ent.tag, "response")
+	s.fixturesMu.Unlock()
+	if response {
+		victim := func() *rules.LootEntity { return new(loot()) }
+		if _, ok := c.prepareAttack(c.attackWeapon(), protocol.EntityTypeInteraction, false, victim); ok {
+			c.attackSound(soundAttackNoDamage)
+		}
 	}
 	return true
 }

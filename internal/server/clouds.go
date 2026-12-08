@@ -417,6 +417,7 @@ func (s *Server) tickClouds() {
 		alive = append(alive, it)
 	}
 	s.clouds = alive
+	lnd.protection = s.takeMobProtection()
 	s.unlockTick(&s.mobsMu)
 	s.unlockTick(&s.arrowsMu)
 
@@ -429,6 +430,7 @@ func (s *Server) tickClouds() {
 	for _, hit := range lnd.instantHurts {
 		s.tellThrownMobHit(hit)
 	}
+	lnd.protection.tell()
 	for _, tell := range lnd.playerTells {
 		s.landPlayerTell(tell)
 	}
@@ -512,6 +514,7 @@ func (wt *cloudWorldTargets) fill(c *entity.Cloud, dim *dimension, w *world.Worl
 }
 
 type cloudLanding struct {
+	protection     mobProtection
 	mannequins     mannequinTargetSnapshot
 	byUUID         map[uuid.UUID]*client
 	mannequinTells []mannequinEffectTell

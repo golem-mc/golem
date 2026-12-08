@@ -197,12 +197,17 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		entry := rules.CombatEntry{DamageType: damageType, Damage: amount, FallDistance: fall}
 		if cause != nil {
 			entry.Attacker = cause.killer
+			entry.NonLiving = cause.nonLiving
 			if entry.Attacker == nil && cause.directName != nil {
 				entry.Attacker, entry.DirectOnly = &rules.Killer{Name: *cause.directName}, true
 			}
 			entry.AttackerID = causeEntityID(cause)
 		}
 		c.recordCombat(tick, entry)
+	}
+	pos := c.player.Position()
+	if amount != 0 {
+		c.srv.gameEvent(c.theWorld(), rules.GameEventEntityDamage, pos.X, pos.Y, pos.Z, c.gameEventContext(0))
 	}
 	dying := died
 	if died && c.checkTotemDeathProtection(damageType) {
@@ -236,15 +241,11 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 			c.playHurtSound(damageType.Info().Effects.PlayerHurtSound())
 		}
 	}
-	pos := c.player.Position()
-	if amount != 0 {
-		c.srv.gameEvent(c.theWorld(), rules.GameEventEntityDamage, pos.X, pos.Y, pos.Z, c.gameEventContext(0))
-	}
 	if died {
 		c.player.UpdateVitals(func(v *player.Vitals) { v.FallDistance = 0 })
 		// Release combatMu before resolving attackers, which takes s.mu.
 		c.combatMu.Lock()
-		ids := c.combat.Attackers(tick)
+		ids := c.combat.Attackers()
 		c.combatMu.Unlock()
 		live := make(map[int32]bool, len(ids))
 		for _, id := range ids {
@@ -258,7 +259,8 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 		if e := c.combat.KillCredit(tick, creditKiller, remembered, alive); e != nil {
 			creditID = e.AttackerID
 		}
-		c.combat.Clear()
+		change := c.combat.End(tick)
+		c.combatPending.Store(false)
 		c.combatMu.Unlock()
 		c.die(message, damageType, cause)
 		credited := false
@@ -284,6 +286,7 @@ func (c *client) hurtFalling(amount float64, damageType registry.DamageType, cau
 			killer.Blow = &blow
 			c.killedByEntityAdvancements(killer)
 		}
+		c.sendCombatChange(change)
 	}
 	c.hurtAdvancements(damageType, cause, original, amount, blocked > 0)
 	return true, softened
@@ -341,8 +344,27 @@ func (c *client) recordCombat(tick int, entry rules.CombatEntry) {
 		entry.Location = rules.FallLocationWater
 	}
 	c.combatMu.Lock()
-	c.combat.Record(tick, entry)
+	change := c.combat.Record(tick, entry)
+	c.combatPending.Store(true)
 	c.combatMu.Unlock()
+	c.sendCombatChange(change)
+}
+
+func (c *client) sendCombatChange(change rules.CombatChange) {
+	if change.Ended {
+		c.send(protocol.IDPlayCombatEnd, combatEndPayload(change.Duration))
+	}
+	if change.Entered {
+		c.send(protocol.IDPlayCombatEnter, nil)
+	}
+}
+
+func (c *client) endCombat() rules.CombatChange {
+	tick := c.player.Vitals().AgeTicks
+	c.combatMu.Lock()
+	defer c.combatMu.Unlock()
+	c.combatPending.Store(false)
+	return c.combat.End(tick)
 }
 
 func (c *client) playerBlow(cause *damageCause) *client {
@@ -386,12 +408,11 @@ func (c *client) checkTotemDeathProtection(damageType registry.DamageType) bool 
 	c.useVibration(totem, rules.GameEventItemInteractFinish)
 	c.send(protocol.IDPlayContainerSlot, payload)
 	c.broadcastEquipment()
-	var changes []effect.Change
-	c.player.UpdateBody(func(v *player.Vitals, effects *effect.Set, a *player.Attributes) {
-		changes = rules.TotemSave(v, effects, a, death, c.ownDice())
-		rules.UpdateEffectAttributes(a, effects.All())
+	c.player.UpdateVitals(func(v *player.Vitals) {
+		v.Dead = false
+		v.Health = 1
 	})
-	c.tellEffects(changes)
+	c.applyConsumeEffects(death)
 	c.srv.broadcastWorld(c.theWorld(), protocol.IDPlayEntityEvent,
 		entityEventPayload(c.player.EntityID, protocol.EntityStatusTotem))
 	return true
@@ -657,6 +678,13 @@ func (c *client) tickVitals() {
 		}
 	}
 
+	if tick := before.AgeTicks + 1; tick%20 == 0 && c.combatPending.Load() && !before.Dead {
+		c.combatMu.Lock()
+		change := c.combat.Recheck(tick)
+		c.combatPending.Store(c.combat.TakingDamage())
+		c.combatMu.Unlock()
+		c.sendCombatChange(change)
+	}
 	c.tellEnvironment(c.player.Vitals())
 	c.tellBody()
 
@@ -1562,7 +1590,7 @@ func (c *client) handleAttack(r *protocol.Reader) error {
 		if c.attackEndCrystal(target) {
 			return nil
 		}
-		if c.attackInteraction(target) {
+		if c.attackInteraction(target, true) {
 			return nil
 		}
 		if c.attackCushion(target) {
@@ -1903,6 +1931,7 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			inks = append(inks, mobInk{w: w, kind: m.Type, cloud: ink})
 		}
 	}
+	protection := c.srv.takeMobProtection()
 	c.srv.mobsMu.Unlock()
 	statuses.send()
 	for _, v := range struck {
@@ -1922,6 +1951,7 @@ func (c *client) sweepHurt(w *world.World, held protocol.ItemStack, attackDamage
 			c.srv.broadcastMobHurt(w, body)
 		}
 	}
+	protection.tell()
 	for _, ink := range inks {
 		c.srv.sendInk(ink.w, ink.kind, ink.cloud)
 	}
@@ -2331,6 +2361,12 @@ func entityEventPayload(entityID int32, status uint8) []byte {
 	var b protocol.Buffer
 	b.PutI32(entityID)
 	b.PutU8(status)
+	return b.Bytes()
+}
+
+func combatEndPayload(duration int) []byte {
+	var b protocol.Buffer
+	b.PutVarInt(int32(duration))
 	return b.Bytes()
 }
 

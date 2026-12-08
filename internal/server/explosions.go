@@ -317,8 +317,10 @@ func (s *Server) blastMobs(b blast, in *blastInputs, fx *blastEffects) {
 			}
 		}
 	}
+	protection := s.takeMobProtection()
 	s.mobsMu.Unlock()
 	statuses.send()
+	protection.tell()
 	for _, kb := range pushes {
 		s.applyMobKnockback(kb)
 	}
@@ -948,8 +950,7 @@ func (s *Server) explodedBlock(b blast, old world.BlockChange, drops *rules.Blas
 	if registry.PistonHasBlockEntityBlocks[block] {
 		s.explodeBlockEntity(b, old, block, ctx)
 	} else {
-		setBlockLootComponents(ctx, w, old.X, old.Y, old.Z, nil, world.ItemComponents{})
-		ctx.BlockEntity, ctx.Extra = nil, nil
+		setBlockLootComponents(ctx, nil, world.ItemComponents{}, nil)
 	}
 	loot.stacks = rules.RollLootInto(loot.stacks[:0], rules.BlockLootTable(block), ctx, b.rng)
 	pos := [3]int32{old.X, old.Y, old.Z}
@@ -967,8 +968,7 @@ func (s *Server) explodeBlockEntity(b blast, old world.BlockChange, block regist
 		s.angerBeesAround(w, old.X, old.Y, old.Z)
 	}
 	components, tag := brokenBlockEntity(w, old.X, old.Y, old.Z)
-	setBlockLootComponents(ctx, w, old.X, old.Y, old.Z, nil, components)
-	ctx.BlockEntity, ctx.Extra = tag, components.Extra
+	setBlockLootComponents(ctx, nil, components, tag)
 	if block == registry.BlockCreakingHeart {
 		s.creakingHeartExploded(b, old.X, old.Y, old.Z, old.State)
 	}

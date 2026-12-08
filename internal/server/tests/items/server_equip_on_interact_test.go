@@ -9,18 +9,6 @@ import (
 	"github.com/golem-mc/golem/internal/server/servertest"
 )
 
-func bareZombie(t *testing.T, srv *server.Server, w *servertest.WindowedClient) int32 {
-	t.Helper()
-	w.MoveToGround(2.5, 64, 5.5, true)
-	w.Settle()
-	srv.SpawnMob("minecraft:zombie", 4.5, 64, 5.5)
-	id := w.ExpectMobSpawn(protocol.EntityTypeZombie).EntityID
-	srv.SetMobNoAI(id)
-	srv.SetMobEquipment(id, "head", protocol.ItemStack{})
-	w.Settle()
-	return id
-}
-
 func equipmentUpdates(t *testing.T, srv *server.Server, w *servertest.WindowedClient, id int32, n int, wireSlot uint8) []protocol.ItemStack {
 	t.Helper()
 	var updates []protocol.ItemStack
@@ -49,17 +37,44 @@ func equipmentUpdates(t *testing.T, srv *server.Server, w *servertest.WindowedCl
 
 func TestEquipOnInteractPutsTheHelmetOnAZombie(t *testing.T) {
 	t.Parallel()
-	srv, w := givenWindowed(t, servertest.SurvivalTestConfig(), `diamond_helmet[equippable={slot:"head",equip_on_interact:true}]`)
-	id := bareZombie(t, srv, w)
-
-	w.UseOn(id)
-	heads := equipmentUpdates(t, srv, w, id, 2, 5)
-	helmet := servertest.MustItemID(t, "minecraft:diamond_helmet")
-	if len(heads) == 0 || heads[len(heads)-1].ItemID != helmet {
-		t.Errorf("head updates %+v, want the diamond helmet", heads)
+	srv, w := smallWindowed(t)
+	w.MoveToGround(2.5, 64, 5.5, true)
+	w.Settle()
+	id := srv.SpawnMob("minecraft:zombie", 4.5, 64, 5.5)
+	srv.SetMobNoAI(id)
+	w.ExpectMobSpawn(protocol.EntityTypeZombie)
+	for _, tc := range []struct {
+		name, restriction string
+		equips            bool
+	}{
+		{"omitted", "", true},
+		{"empty", ",allowed_entities:[]", false},
+		{"zombie", `,allowed_entities:["minecraft:zombie"]`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv.SetMobWorn(id, protocol.EquipHead-protocol.EquipFeet, protocol.ItemStack{})
+			item := `diamond_helmet[equippable={slot:"head",equip_on_interact:true` + tc.restriction + `}]`
+			if out := srv.RunRconLine("item replace entity Testificate weapon.mainhand with " + item); len(out) != 1 || out[0].Translate != "commands.item.entity.replace.success.single.known_item" {
+				t.Fatalf("giving %s: %v", item, out)
+			}
+			w.UseOn(id)
+			heads := equipmentUpdates(t, srv, w, id, 2, 5)
+			worn := srv.MobEquipment(id, "head")
+			if !tc.equips {
+				if !worn.Empty() {
+					t.Errorf("zombie head = %+v, want empty", worn)
+				}
+				expectSlot(t, srv, player.HotbarSlot, "minecraft:diamond_helmet")
+				return
+			}
+			helmet := servertest.MustItemID(t, "minecraft:diamond_helmet")
+			if len(heads) == 0 || heads[len(heads)-1].ItemID != helmet {
+				t.Errorf("head updates %+v, want the diamond helmet", heads)
+			}
+			if worn.ItemID != helmet || worn.Count != 1 {
+				t.Errorf("zombie head = %+v, want one diamond helmet", worn)
+			}
+			expectSlot(t, srv, player.HotbarSlot, "")
+		})
 	}
-	if got := srv.MobEquipment(id, "head"); got.ItemID != helmet || got.Count != 1 {
-		t.Errorf("zombie head = %+v, want one diamond helmet", got)
-	}
-	expectSlot(t, srv, player.HotbarSlot, "")
 }

@@ -64,10 +64,12 @@ func (s *Server) tickArrows() {
 		}
 	}
 	s.arrows = alive
+	protection := s.takeMobProtection()
 	s.unlockTick(&s.mobsMu)
 	s.unlockTick(&s.arrowsMu)
 
 	fx.apply(s, removals)
+	protection.tell()
 	s.resolveHitAsks(fx.hitAsks)
 	s.fireBlockHits(fx.blockHits)
 }

@@ -275,6 +275,10 @@ func brokenBlockEntity(w *world.World, x, y, z int32) (world.ItemComponents, fun
 			if len(b.Components) > 0 {
 				components.Extra = nbt.Copy(b.Components).(nbt.Compound)
 			}
+			if b.Kind == world.KindDecoratedPot {
+				sherds, _ := nbt.CompoundView(b.Sherds)
+				components.PotDecorations = world.PotDecorationsPatch(sherds)
+			}
 			components.ContainerLoot = protocol.ContainerLoot{Table: b.LootTable, Seed: b.LootTableSeed}
 			if b.LootTable != "" || b.RecipesUsed.Len() > 0 {
 				tag = b.EncodeNBT()

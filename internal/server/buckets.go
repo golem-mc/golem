@@ -307,17 +307,24 @@ func (s *Server) pickUpBlock(w *world.World, x, y, z int32, after uint16, pickup
 }
 
 func (c *client) replaceHeldWith(hand int32, stack protocol.ItemStack) {
+	c.putInHand(hand, stack, false)
+}
+
+func (c *client) putInHand(hand int32, stack protocol.ItemStack, onlyIfEmpty bool) bool {
 	var payload []byte
 	c.player.Inventory(func(inv *player.Inventory) {
-		slot := player.HotbarSlot + int(inv.Selected)
-		if hand == protocol.HandOff {
-			slot = player.OffHandSlot
+		slot := rules.SlotOfHand(inv, hand)
+		if onlyIfEmpty && !inv.Slots[slot].Empty() {
+			return
 		}
-		inv.Set(slot, stack)
-		payload = inv.WindowSlot(playerWindowID, int32(slot), inv.Slots[slot])
+		payload, _ = c.setSlotUnder(inv, slot, stack)
 	})
+	if payload == nil {
+		return false
+	}
 	if err := c.writePacket(protocol.IDPlayContainerSlot, "set container slot", payload); err != nil {
-		c.log.Debug("swapping a held bucket failed", "error", err)
+		c.log.Debug("sending the held item failed", "error", err)
 	}
 	c.broadcastEquipment()
+	return true
 }

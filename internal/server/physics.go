@@ -226,23 +226,37 @@ func (s *Server) tellEffectFrom(w *world.World, user *client, e world.Effect) {
 	}
 }
 
+func (s *Server) fillPistonPot(w *world.World, x, y, z int32, table string, seed int64, slots []protocol.ItemStack) bool {
+	ctx := s.mapLootContext(w, x, y, z)
+	ctx.SetBlockOrigin(x, y, z)
+	ctx.BlockAt = func(dx, dy, dz int32) uint16 { return w.BlockAt(x+dx, y+dy, z+dz) }
+	return s.fillLootSlots(w, x, y, z, table, seed, slots, ctx)
+}
+
 func (s *Server) rollBreakDrop(w *world.World, e world.Effect) {
 	var components world.ItemComponents
+	var tag func() nbt.Compound
 	if e.BreakTag != nil {
 		components = world.ImplicitComponentsOf(e.BreakTag)
+		tag = func() nbt.Compound { return e.BreakTag }
 	}
-	ctx := s.breakLootContext(w, e.X, e.Y, e.Z, e.BreakDrop, nil, components)
-	if e.BreakTag != nil {
-		ctx.BlockEntity = func() nbt.Compound { return e.BreakTag }
-	}
+	ctx := s.breakLootContext(w, e.X, e.Y, e.Z, e.BreakDrop, nil, components, tag)
 	ctx.BlockAt = func(dx, dy, dz int32) uint16 {
 		if col := e.BreakColumn; col != nil && dx == 0 && dz == 0 && (dy == -1 || dy == 1) {
 			return col[(dy+1)/2]
 		}
 		return w.BlockAt(e.X+dx, e.Y+dy, e.Z+dz)
 	}
-	for _, stack := range rules.RollLoot(rules.BlockLootTable(registry.BlockOf(e.BreakDrop)), &ctx, s.lootRng) {
+	block := registry.BlockOf(e.BreakDrop)
+	for _, stack := range rules.RollLoot(rules.BlockLootTable(block), &ctx, s.lootRng) {
 		s.spawnBlockDrop(w, e.X, e.Y, e.Z, stack)
+	}
+	if block == registry.BlockDecoratedPot {
+		slots := components.Container
+		if e.PotLoot != nil {
+			slots = e.PotLoot[:]
+		}
+		s.spillContainer(w, e.X, e.Y, e.Z, slots)
 	}
 }
 

@@ -185,6 +185,7 @@ type mobHerd struct {
 	paths  entity.MobPathScratch
 	book   map[*entity.Mob]*mobEntity
 
+	protect   func(*entity.Mob, []registry.ConsumeEffect)
 	moveMarks map[*entity.Mob]markState
 	moveGen   uint32
 	lootExtra func(*mobHerd, *mobEntity) func(*rules.LootEntity)
@@ -273,6 +274,7 @@ func (h *mobHerd) record(m *entity.Mob) *mobEntity {
 func (h *mobHerd) remember(ent *mobEntity) {
 	h.portalAtRest = false
 	ent.mob.UUID = ent.uuid
+	ent.mob.DeathProtection = h.protect
 	slot := ent.mob.RecordSlot()
 	if h.record(ent.mob) == nil {
 		if n := len(h.freeRecords); n > 0 {
@@ -315,6 +317,7 @@ func (h *mobHerd) forget(m *entity.Mob) {
 		slot := m.RecordSlot()
 		h.records[slot-1] = nil
 		ent.herd = nil
+		m.DeathProtection = nil
 		h.freeRecords = append(h.freeRecords, slot)
 		m.SetRecordSlot(0)
 		delete(h.byUUID, ent.uuid)
@@ -1480,6 +1483,7 @@ func (s *Server) landingMobBlow(strike mobStrike) {
 	vx, vy, vz := victim.VX, victim.VY, victim.VZ
 	yaw := mobHurtYaw(entity.Player{X: strike.x, Y: strike.y, Z: strike.z}, victim)
 	kb := s.holdMobKnockback(ent, strike.uuid, oldVX, oldVY, oldVZ, oldImpulse)
+	defer s.takeMobProtection().tell()
 	s.mobsMu.Unlock()
 	if kb != nil {
 		vx, vy, vz = s.applyMobKnockback(kb)
@@ -2062,14 +2066,14 @@ func (s *Server) newArrivingMob(dim *dimension, kind entity.MobType, x, y, z flo
 	return ent
 }
 
-func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) {
+func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) bool {
 	m := ent.mob
 	m.DressSpawnLeader(ominousBanner())
 	spawnSound := finalized && m.Type == entity.TypeCopperGolem && !m.Silent
 	spawnX, spawnY, spawnZ := m.X, m.Y, m.Z
 	s.addMob(ent)
 	if !s.spawnAllowed(ent) {
-		return
+		return false
 	}
 	if spawnSound {
 		s.broadcastSoundID(dim.w, registry.SoundEntityCopperGolemSpawn, protocol.SoundCategoryNeutral, spawnX, spawnY, spawnZ, 1, 1)
@@ -2077,6 +2081,7 @@ func (s *Server) addArrivingMob(dim *dimension, ent *mobEntity, finalized bool) 
 	if m.Jockey != entity.JockeyNone {
 		s.resolveJockey(dim, ent)
 	}
+	return true
 }
 
 func (s *Server) finalizeMobSpawn(w *world.World, ent *mobEntity, group *entity.SpawnGroup, structure bool) {
@@ -2128,8 +2133,9 @@ func (s *Server) structureMobFinalizer(dim string) world.StructureMobFinalizer {
 }
 
 var (
-	errDuplicateUUID = errors.New("duplicate uuid")
-	errNotSimulated  = errors.New("mob kind not simulated")
+	errDuplicateUUID  = errors.New("duplicate uuid")
+	errNotSimulated   = errors.New("mob kind not simulated")
+	errSpawnCancelled = errors.New("spawn cancelled")
 )
 
 func (s *Server) spawnBareSummonedMob(dim *dimension, kind entity.MobType, x, y, z float64, reason uint8) int32 {
@@ -2454,10 +2460,11 @@ func (s *Server) finishMobTravel(tr mobPortalTravel) {
 	ent := tr.ent
 	pos := player.Position{X: ent.mob.X, Y: ent.mob.Y, Z: ent.mob.Z}
 	s.crossPortal(ent.w, ent.mob.ID, pos, tr.kind, func(to *dimension, spot world.SpawnPos, exitAxis [2]int32) func() {
-		turn := portalTurnAt(ent.w, tr.kind, player.Position{X: ent.mob.X, Y: ent.mob.Y, Z: ent.mob.Z, Yaw: ent.mob.Yaw}, exitAxis)
+		entry := portalBlock(pos)
+		turn := portalTurnAt(ent.w, tr.kind, entry, ent.mob.Yaw, exitAxis)
 		at := standingAt(spot)
 		if tr.kind == rules.PortalNether {
-			at = netherArrivalPosition(ent.w, to.w, pos, spot, ent.mob.BbWidth(), ent.mob.BbHeight(), true)
+			at = netherArrivalPosition(ent.w, to.w, pos, entry, spot, ent.mob.BbWidth(), ent.mob.BbHeight(), true)
 		}
 		twin := s.portalTwinOfMob(ent, to, at, turn)
 		if twin == nil {
@@ -3057,6 +3064,7 @@ func (c *client) attackMob(target int32) {
 	_, lowY, _, _, highY, _ := ent.mob.BlastBox()
 	dealt := healthBefore - ent.mob.Health
 	resisted, absorbed := ent.mob.BlowResisted, ent.mob.BlowAbsorbed
+	protection := c.srv.takeMobProtection()
 	c.srv.mobsMu.Unlock()
 	statuses.send()
 	if kb != nil {
@@ -3069,6 +3077,7 @@ func (c *client) attackMob(target int32) {
 		c.srv.guardianThorns(c, ent.mob.ID, mx, my, mz, pricks)
 	}
 	if !laid {
+		protection.tell()
 		c.attackSound(soundAttackNoDamage)
 		return
 	}
@@ -3085,6 +3094,7 @@ func (c *client) attackMob(target int32) {
 	} else {
 		c.srv.sendInk(w, kind, ink)
 	}
+	protection.tell()
 	if blow.feedback.Sweep {
 		c.sweepHurt(w, held, blow.baseDamage, ent.mob.ID, minX, minY, minZ, maxX, maxY, maxZ, blow.strength)
 	}

@@ -147,7 +147,7 @@ func (c *client) useCauldron(hand, x, y, z int32) bool {
 	} else {
 		c.awardStat(player.Custom(registry.CustomStatUseCauldron), 1)
 	}
-	c.filledResult(hand, protocol.ItemStack{ItemID: int32(use.Bucket), Count: 1}, true)
+	c.blockUseTool = c.filledResult(hand, protocol.ItemStack{ItemID: int32(use.Bucket), Count: 1}, true)
 	c.setUsedBlock(w, x, y, z, use.State)
 	fluidEvent := rules.GameEventFluidPickup
 	if use.Bucket == registry.ItemBucket {
@@ -180,7 +180,7 @@ func (c *client) useCauldronItem(hand, x, y, z int32, held protocol.ItemStack) b
 	if use.InPlace {
 		c.replaceHeldWith(hand, use.Result)
 	} else {
-		c.filledResult(hand, use.Result, use.LimitCreative)
+		c.blockUseTool = c.filledResult(hand, use.Result, use.LimitCreative)
 	}
 	before := w.BlockAt(x, y, z)
 	c.setUsedBlock(w, x, y, z, use.State)
@@ -230,7 +230,7 @@ func (c *client) useWaterBottleOnMud(hand, x, y, z, face int32) bool {
 		registry.SoundEntityGenericSplash, protocol.SoundCategoryBlock,
 		float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1.0, 1.0)
 
-	c.filledResult(hand, protocol.ItemStack{ItemID: int32(registry.ItemGlassBottle), Count: 1}, true)
+	c.blockUseTool = c.filledResult(hand, protocol.ItemStack{ItemID: int32(registry.ItemGlassBottle), Count: 1}, true)
 	for range 5 {
 		c.srv.sendParticles(w, protocol.ParticleSplash,
 			float64(x)+c.srv.levelRng.Float64(), float64(y)+1, float64(z)+c.srv.levelRng.Float64(),
@@ -448,6 +448,7 @@ func (c *client) shelfSwapSingle(x, y, z int32, slot int, state uint16) bool {
 	if !swapped {
 		return false
 	}
+	c.blockUseTool = stackMoved
 	_ = c.writePacket(protocol.IDPlayContainerSlot, "set container slot", payload)
 	c.broadcastEquipment()
 	sound := registry.SoundBlockShelfTakeItem
@@ -525,6 +526,7 @@ func (c *client) shelfSwapHotbar(x, y, z int32) bool {
 	}
 	c.useSwing = swingNone
 	if anySwapped {
+		c.blockUseTool = stackMoved
 		c.useSwing = swingServer
 		c.srv.broadcastSoundID(w,
 			registry.SoundBlockShelfMultiSwap, protocol.SoundCategoryBlock,
@@ -659,12 +661,12 @@ func (s *Server) ringBell(w *world.World, x, y, z int32, dir uint8, ctx rules.Ga
 	return true
 }
 
-func (c *client) filledResult(hand int32, result protocol.ItemStack, limitCreative bool) {
+func (c *client) filledResult(hand int32, result protocol.ItemStack, limitCreative bool) usedStack {
 	held := c.heldItem(hand)
 	if c.player.GameMode() == protocol.GameModeCreative {
 		if !limitCreative {
 			c.takeResult(result)
-			return
+			return stackInHand
 		}
 		has := false
 		c.player.Inventory(func(inv *player.Inventory) {
@@ -677,14 +679,19 @@ func (c *client) filledResult(hand int32, result protocol.ItemStack, limitCreati
 		if !has {
 			c.takeResult(result)
 		}
-		return
+		return stackInHand
 	}
+	return c.exchangeOneHeld(hand, held, result)
+}
+
+func (c *client) exchangeOneHeld(hand int32, held, result protocol.ItemStack) usedStack {
 	if held.Count <= 1 {
 		c.replaceHeldWith(hand, result)
-		return
+		return stackConsumed
 	}
 	_ = c.consumeHeld(hand)
 	c.takeResult(result)
+	return stackInHand
 }
 
 func (c *client) takeResult(result protocol.ItemStack) {

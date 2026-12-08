@@ -32,19 +32,23 @@ func filledMapID(stack protocol.ItemStack) (int32, bool) {
 	return stack.MapIDOf()
 }
 
-func (c *client) toggleMapBanner(hand, x, y, z int32) bool {
+func (c *client) toggleMapBanner(hand, x, y, z int32) useOnResult {
 	w := c.theWorld()
 	if !registry.BlockOf(w.BlockAt(x, y, z)).InTag(registry.TagIDBanners) {
-		return false
+		return useOnPass
 	}
 	id, ok := filledMapID(c.heldItem(hand))
 	if !ok {
-		return true
+		return useOnConsumed
 	}
-	if banner, ok := w.BannerAt(x, y, z); ok {
-		c.srv.maps.ToggleBanner(id, banner)
+	if _, ok := c.srv.maps.Get(id); !ok {
+		return useOnConsumed
 	}
-	return true
+	banner, ok := w.BannerAt(x, y, z)
+	if !ok || !c.srv.maps.ToggleBanner(id, banner) {
+		return useOnRejected
+	}
+	return useOnConsumed
 }
 
 func (c *client) handleUseMap(hand int32) bool {

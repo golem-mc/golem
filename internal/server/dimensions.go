@@ -254,12 +254,14 @@ func (s *Server) initDimension(d *dimension, followSpawn bool) error {
 	d.here = func() *dimension { return d }
 	d.w.SetChunkHooks(s.chunkHooksFor(d))
 	d.physics = world.NewPhysics(d.w)
+	d.physics.FillPistonPot = s.fillPistonPot
 	d.physics.SetMaxChainedNeighborUpdates(s.Config.MaxChainedNeighborUpdates)
 	d.physics.SetBlockHooks(physicsHooks{s: s, dim: d})
 	d.physics.SetCopperChestViewers(copperChestViewers{s: s, w: d.w})
 	d.physics.SetVineSpreadRule(func() bool { return d.w.BoolRule(world.RuleSpreadVines) })
 	d.mobs = newMobHerd(d.w)
 	d.mobs.lootExtra = s.mobLootExtra
+	d.mobs.protect = func(m *entity.Mob, death []registry.ConsumeEffect) { s.protectMob(d, m, death) }
 	d.mobs.pistonPopulated = &s.pistonPopulated
 	d.w.SetSaveFailureHook(s.sendLowDiskSpaceWarning)
 	d.w.SetSignResolver(signResolver{s: s, w: d.w})
@@ -470,6 +472,11 @@ func (c *client) enterDimensionHeld(dim *dimension, move command.Move, respawn r
 		}
 		if err := c.writePacket(protocol.IDPlayCommands, "commands", tree); err != nil {
 			return err
+		}
+		if change := c.endCombat(); change.Ended {
+			if err := c.writePacket(protocol.IDPlayCombatEnd, "combat end", combatEndPayload(change.Duration)); err != nil {
+				return err
+			}
 		}
 		if err := c.writePacket(protocol.IDPlaySyncPosition, "synchronize player position", positionSync); err != nil {
 			return err

@@ -358,7 +358,8 @@ type Server struct {
 	gameEventSeam atomic.Pointer[func(event string, x, y, z float64, ctx rules.GameEventContext)]
 
 	// mobsMu guards the herds and follows mu when both are needed.
-	mobsMu sync.Mutex
+	mobsMu        sync.Mutex
+	mobProtection mobProtection
 
 	colliderMaps [collisionPassCount]map[*world.World]entity.World
 
@@ -970,6 +971,7 @@ type client struct {
 	transferred bool
 
 	blockUseConsumed bool
+	blockUseTool     usedStack
 
 	denyBlockUse, denyItemUse bool
 
@@ -1042,6 +1044,7 @@ type client struct {
 
 	lastClimbable    [3]int32
 	hasLastClimbable bool
+	combatPending    atomic.Bool
 
 	steps   rules.StepTracker
 	crystal rules.CrystalStep

@@ -35,3 +35,23 @@ func BenchmarkTickTrialSpawnersPeaceful(b *testing.B) {
 		s.tickTrialSpawners(dim, host, int64(1001+i))
 	}
 }
+
+func BenchmarkDropOminousItem(b *testing.B) {
+	for _, item := range []string{"minecraft:firework_rocket", "minecraft:trident"} {
+		b.Run(item, func(b *testing.B) {
+			s, w := newBlockBenchServer(b, 0)
+			spawner := &fixtureEntity{w: w, x: 4.5, y: 76, z: 4.5, tag: nbt.Compound{
+				"item": nbt.Compound{"id": nbt.String(item), "count": nbt.Int(1)},
+			}}
+			b.ReportAllocs()
+			for i := 1; b.Loop(); i++ {
+				s.dropOminousItem(spawner)
+				if i%64 == 0 {
+					b.StopTimer()
+					s.dropEntitiesIn(w)
+					b.StartTimer()
+				}
+			}
+		})
+	}
+}

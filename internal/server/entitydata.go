@@ -479,7 +479,7 @@ func bobberTagAs(ent *bobberEntity, id string) *nbt.OrderedCompound {
 func knotTagAs(ent *knotEntity, id string) *nbt.OrderedCompound {
 	x, y, z := float64(knotX(ent)), float64(knotY(ent)), float64(knotZ(ent))
 	tag := orderedEntityBaseTag(id,
-		x, y, z, 0, 0, 0,
+		x, y, z, ent.vx, ent.vy, ent.vz,
 		0, 0, ent.uuid, false, ent.cooldown, max(ent.fire, restingFire), 0)
 	putEntityOptions(tag, ent.custom, ent.look.silent, ent.look.noGravity, ent.look, ent.tags)
 	putTicksFrozen(tag, ent.frozen)
@@ -1020,6 +1020,7 @@ func knotOfTag(s *Server, w *world.World, compound nbt.Compound) *knotEntity {
 
 func applyKnotTag(k *knotEntity, compound nbt.Compound) {
 	k.entityCounters = entityCountersOf(compound)
+	k.vx, k.vy, k.vz = entityMotionOfTag(compound)
 	k.invulnerable = nbt.BoolField(compound, "Invulnerable")
 	k.custom = customNameOfTag(compound)
 	k.look = entityLookOf(compound)

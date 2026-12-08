@@ -31,11 +31,12 @@ var recipePropertySets = []struct{ name, recipeType, smithing, brewing string }{
 	{"minecraft:smoker_input", "minecraft:smoking", "", ""},
 }
 
-const noDisplayPrefix = "minecraft:crafting_special_"
+func specialCraftingType(recipeType string) bool {
+	return strings.HasPrefix(recipeType, "minecraft:crafting_special_") || recipeType == "minecraft:crafting_decorated_pot"
+}
 
 func hasDisplay(recipeType string) bool {
-	return !strings.HasPrefix(recipeType, noDisplayPrefix) && recipeType != "minecraft:crafting_decorated_pot" &&
-		recipeType != "minecraft:brewing"
+	return !specialCraftingType(recipeType) && recipeType != "minecraft:brewing"
 }
 
 var bookCategories = map[string]string{
@@ -466,12 +467,18 @@ func runRecipeBook(e *env) error {
 			goSquare(r.squareOf(nr.recipe.field("base"))), goSquare(addition), resultID, count, trim, pattern)
 	}
 	f.WriteString("}\n\n")
+	f.WriteString("var specialCraftingRecipes = []string{\n")
 	displayCount := 0
 	for _, nr := range recipes {
-		if hasDisplay(nr.recipe.str("type")) {
+		kind := nr.recipe.str("type")
+		if specialCraftingType(kind) {
+			f.Printf("\t%q,\n", "minecraft:"+nr.id)
+		}
+		if hasDisplay(kind) {
 			displayCount += recipeDisplayCount(nr.recipe)
 		}
 	}
+	f.WriteString("}\n\n")
 	f.Printf("// BuiltinRecipeDisplayCount includes displays whose components the tables cannot represent.\nconst BuiltinRecipeDisplayCount = %d\n", displayCount)
 
 	f.Printf("// Workstation recipe book category IDs from the vanilla registry report.\nconst (RecipeBookCategoryStonecutter = %d; RecipeBookCategorySmithing = %d)\n", r.categories["minecraft:stonecutter"], r.categories["minecraft:smithing"])

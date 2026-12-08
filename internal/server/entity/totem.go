@@ -51,20 +51,11 @@ func (m *Mob) totemSave(damageType registry.DamageType) bool {
 	}
 	m.SetEquipment(slot, held)
 	m.SetMetadataHealth(1)
-	m.totemChanges = append(m.totemChanges, rules.ConsumeOn(m, death, m.Rand.Float32).Changes...)
 	m.TotemSaved = true
+	if m.DeathProtection != nil {
+		m.DeathProtection(m, death)
+	} else {
+		rules.ConsumeOn(m, death, m.Rand.Float32)
+	}
 	return true
-}
-
-func (m *Mob) totemEvents(events []MobEvent) []MobEvent {
-	if !m.TotemSaved {
-		return events
-	}
-	events = append(events, MobEvent{Mob: m, Kind: MobTotemSaved})
-	for _, ch := range m.totemChanges {
-		events = append(events, MobEvent{Mob: m, Kind: MobEffectChanged, EffectChange: ch})
-	}
-	m.TotemSaved = false
-	m.totemChanges = m.totemChanges[:0]
-	return events
 }
