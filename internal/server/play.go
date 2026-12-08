@@ -24,11 +24,27 @@ const (
 	movementHorizontalCollision = 0x02
 )
 
-func (c *client) play() error {
+var errSwitchToConfig = errors.New("switch to configuration")
+
+func (c *client) play() (bool, error) {
 	c.conn.State = protocol.StatePlay
+	c.waitingForSwitchToConfig.Store(false)
+	c.leaving.Store(false)
+	c.announced.Store(false)
+	c.chunkFillSent.Store(false)
+	c.awaitingRespawn.Store(false)
+	c.bodyGone.Store(false)
+	c.deadHealthPending.Store(false)
+	c.holdsDropped.Store(false)
+	c.wonGame.Store(false)
+	c.pendingAck.Store(-1)
+	c.chatDecoder = nil
+	c.chunkMu.Lock()
+	c.chunkClosed = false
+	c.chunkMu.Unlock()
 
 	if !c.srv.beginJoin() {
-		return c.disconnect(errShutdownRefusal, errShutdownRefusal.reason)
+		return false, c.disconnect(errShutdownRefusal, errShutdownRefusal.reason)
 	}
 	endJoin := sync.OnceFunc(c.srv.endJoin)
 	defer endJoin()
@@ -72,8 +88,11 @@ func (c *client) play() error {
 		if refusal, ok := errors.AsType[*joinRefusal](err); ok {
 			message = refusal.reason
 		}
-		return c.disconnect(err, message)
+		return false, c.disconnect(err, message)
 	}
+	c.worldLeaveMu.Lock()
+	c.inWorld = true
+	c.worldLeaveMu.Unlock()
 	c.pluginReady.Store(true)
 
 	if c.srv.plugins != nil {
@@ -86,7 +105,7 @@ func (c *client) play() error {
 	c.srv.usercache.add(c.profile)
 
 	if err := c.join(others); err != nil {
-		return err
+		return false, err
 	}
 
 	c.out.release()
@@ -95,7 +114,7 @@ func (c *client) play() error {
 
 	c.log.Info(c.joinLine())
 	c.log.Debug("player joined", "entityId", c.player.EntityID, "players", c.srv.PlayerCount())
-	c.announced = true
+	c.announced.Store(true)
 	if !c.pluginJoin(oldName) {
 		if strings.EqualFold(c.profile.Name, oldName) {
 			c.log.Info(announcementText(joinedMessage, c.player.Name))
@@ -109,46 +128,62 @@ func (c *client) play() error {
 	c.srv.updateSleepingPlayerList()
 
 	if err := c.writePacket(protocol.IDPlayGameEvent, "game event", gameEventStartWaitingPayload()); err != nil {
-		return err
+		return false, err
 	}
 
 	if err := c.sendTickingState(); err != nil {
-		return err
+		return false, err
 	}
 	if err := c.sendTickingStep(); err != nil {
-		return err
+		return false, err
 	}
 
 	if err := c.sendBossBars(); err != nil {
-		return err
+		return false, err
 	}
 
 	if err := c.writePacket(protocol.IDPlayContainerContent, "container content", c.playerInventoryPayload()); err != nil {
-		return err
+		return false, err
 	}
 	if c.player.Vitals().Dead {
 		c.deadHealthPending.Store(true)
 	} else if err := c.writeHealth(); err != nil {
-		return err
+		return false, err
 	}
 
 	c.startChunkSender()
 	defer c.closeChunkSender()
 	c.sendChunksAsync() // the initial fill
 
-	return c.readLoop(c.keepAlive)
+	err = c.readLoop(c.keepAlive)
+	if errors.Is(err, errSwitchToConfig) {
+		c.player = nil
+		return true, nil
+	}
+	return false, err
 }
 
 func (c *client) leave() {
-	if c.player == nil {
+	c.removePlayerFromWorld(true)
+}
+
+func (c *client) removePlayerFromWorld(disconnecting bool) {
+	c.worldLeaveMu.Lock()
+	defer c.worldLeaveMu.Unlock()
+	if !c.inWorld || c.player == nil {
 		return
 	}
+	c.inWorld = false
+	announced := c.announced.Swap(false)
+	c.pluginReady.Store(false)
 	var quitMessage *protocol.Text
 	var quitHandled bool
-	if c.announced {
+	if announced {
 		quitMessage, quitHandled = c.pluginQuit()
 	}
-	c.log.Info(c.player.Name + " lost connection: " + c.disconnectText())
+	if disconnecting {
+		c.log.Info(c.player.Name + " lost connection: " + c.disconnectText())
+	}
 	// Hold leaveMu across departure so shutdown cannot close the worlds during the save.
 	c.srv.leaveMu.RLock()
 	defer c.srv.leaveMu.RUnlock()
@@ -167,6 +202,10 @@ func (c *client) leave() {
 		c.clearPluginAttachments()
 	}
 	c.leaving.Store(true)
+	c.srv.chatOrderMu.Lock()
+	c.chatSession = nil
+	c.chatReady = false
+	c.srv.chatOrderMu.Unlock()
 	c.saveMu.Lock()
 	vehicle := c.savedVehicle(true)
 	pearls := c.srv.takePearlsForLeave(c)
@@ -182,7 +221,7 @@ func (c *client) leave() {
 	c.srv.forgetObserver(c)
 	c.srv.forgetWaypoints(c, c.theWorld())
 	c.log.Debug("player left", "players", c.srv.PlayerCount())
-	if c.announced {
+	if announced {
 		if !quitHandled {
 			c.announce(leftMessage)
 		} else if quitMessage != nil {
@@ -201,6 +240,30 @@ func (c *client) leave() {
 	var saves sync.WaitGroup
 	c.forgetChunks(&saves)
 	saves.Wait()
+}
+
+func (c *client) switchToConfig() bool {
+	if !c.joined() || !c.waitingForSwitchToConfig.CompareAndSwap(false, true) {
+		return false
+	}
+	c.closeChunkSender()
+	c.removePlayerFromWorld(false)
+	if m := c.out; m != nil {
+		m.stop()
+		m.writing.Lock()
+		m.mu.Lock()
+		clear(m.queue)
+		m.queue = nil
+		m.queued = 0
+		m.mu.Unlock()
+		err := c.conn.WritePacket(protocol.IDPlayStartConfiguration, nil)
+		m.writing.Unlock()
+		if err != nil {
+			c.conn.Close()
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) loggableAddr(a net.Addr) string {
@@ -554,6 +617,17 @@ func (c *client) readLoop(keepAlive *keepAliveTicker) error {
 
 func (c *client) handlePlayPacket(packetID int32, data []byte, keepAlive *keepAliveTicker) error {
 	r := protocol.NewReader(data)
+	if c.waitingForSwitchToConfig.Load() {
+		if packetID != protocol.IDPlayAckConfiguration {
+			return nil
+		}
+		if r.Remaining() != 0 {
+			return c.disconnect(
+				fmt.Errorf("packet 0x%02X carried %d bytes past its fields", packetID, r.Remaining()),
+				playExtraBytes(packetID, r.Remaining()))
+		}
+		return errSwitchToConfig
+	}
 	dispatch := func() error { return c.dispatchPlayPacket(packetID, r, keepAlive) }
 	var err error
 	switch packetID {
@@ -796,6 +870,19 @@ func (c *client) dispatchPlayPacket(packetID int32, r *protocol.Reader, keepAliv
 	case protocol.IDPlayPlayerSession:
 		return c.handleChatSession(r)
 
+	case protocol.IDPlayAckConfiguration:
+		if r.Remaining() != 0 {
+			return c.disconnect(
+				fmt.Errorf("packet 0x%02X carried %d bytes past its fields", packetID, r.Remaining()),
+				playExtraBytes(packetID, r.Remaining()))
+		}
+		return c.disconnect(
+			fmt.Errorf("client acknowledged config, but none was requested"),
+			protocol.Text{
+				Translate: "disconnect.genericReason",
+				With:      []protocol.Text{{Text: "Internal Exception: java.lang.IllegalStateException: Client acknowledged config, but none was requested"}},
+			})
+
 	default:
 		return c.handleUnhandledPlay(packetID, r)
 	}
@@ -853,6 +940,7 @@ var playPackets = map[int32]struct{ name, class string }{
 	protocol.IDPlayClientTickEnd:             {"client_tick_end", "ServerboundClientTickEndPacket"},
 	protocol.IDPlayClientInformation:         {"client_information", "ServerboundClientInformationPacket"},
 	protocol.IDPlayCommandSuggestion:         {"command_suggestion", "ServerboundCommandSuggestionPacket"},
+	protocol.IDPlayAckConfiguration:          {"configuration_acknowledged", "ServerboundConfigurationAcknowledgedPacket"},
 	protocol.IDPlayContainerButtonClickIn:    {"container_button_click", "ServerboundContainerButtonClickPacket"},
 	protocol.IDPlayClickContainer:            {"container_click", "ServerboundContainerClickPacket"},
 	protocol.IDPlayCloseContainerIn:          {"container_close", "ServerboundContainerClosePacket"},

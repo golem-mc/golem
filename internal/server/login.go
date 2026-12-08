@@ -141,10 +141,17 @@ func (c *client) loginAndPlay(handshake protocol.Handshake) error {
 	if err := c.login(handshake); err != nil {
 		return err
 	}
-	if err := c.configure(); err != nil {
-		return err
+	reconfiguring := false
+	for {
+		if err := c.configure(reconfiguring); err != nil {
+			return err
+		}
+		reconfigure, err := c.play()
+		if err != nil || !reconfigure {
+			return err
+		}
+		reconfiguring = true
 	}
-	return c.play()
 }
 
 // Refuse an empty name. Vanilla's name check accepts it.
