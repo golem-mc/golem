@@ -1,8 +1,6 @@
 package server
 
 import (
-	"errors"
-	"log/slog"
 	"slices"
 	"strings"
 
@@ -24,10 +22,6 @@ func loadPackRecipes(dirs []string, decoder datapack.ResourceDecoder, skip func(
 	slices.Sort(ids)
 	for _, id := range ids {
 		if err := decoder.DecodeRecipe(id, raw[id], &recipes); err != nil {
-			if errors.Is(err, datapack.ErrBuiltInRecipeType) {
-				slog.Error("Couldn't parse element recipe/" + id + ": " + err.Error())
-				continue
-			}
 			bad.add("recipe", id, err)
 			recipes.Dropped = append(recipes.Dropped, id)
 		}

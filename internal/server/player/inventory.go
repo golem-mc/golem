@@ -296,7 +296,7 @@ func (inv *Inventory) CraftMatch(cells []protocol.ItemStack, width int32) (strin
 	if o := inv.CraftOverride; o != nil && o.matches(cells, width) {
 		return id, o.Result
 	}
-	if id != "" && id != "minecraft:decorated_pot" && inv.CanCraftRecipe != nil && !inv.CanCraftRecipe(id) {
+	if id != "" && !registry.CraftingRecipeIsSpecial(id) && inv.CanCraftRecipe != nil && !inv.CanCraftRecipe(id) {
 		return "", protocol.ItemStack{}
 	}
 	if inv.MapScalable != nil && !MapCraftable(result, inv.MapScalable) {

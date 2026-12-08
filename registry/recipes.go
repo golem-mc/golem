@@ -12,8 +12,22 @@ func CraftResult(cells []protocol.ItemStack, width int32) protocol.ItemStack {
 	return result
 }
 
+// CraftingRecipeIsSpecial reports whether id is a crafting_decorated_pot or crafting_special_* recipe, which limited crafting does not lock.
+func CraftingRecipeIsSpecial(id string) bool {
+	_, ok := recipes().isSpecial[id]
+	return ok
+}
+
 // CraftMatch returns the ID of the recipe a grid crafts and its result, both empty when none matches.
 func CraftMatch(cells []protocol.ItemStack, width int32) (string, protocol.ItemStack) {
+	hit, ok := recipes().matchCraft(cells, width)
+	if !ok {
+		return "", protocol.ItemStack{}
+	}
+	return hit.id, hit.result
+}
+
+func (s *recipeSet) matchCraft(cells []protocol.ItemStack, width int32) (craftHit, bool) {
 	filled := 0
 	for i := range cells {
 		if !cells[i].Empty() {
@@ -21,48 +35,50 @@ func CraftMatch(cells []protocol.ItemStack, width int32) (string, protocol.ItemS
 		}
 	}
 	if filled == 0 {
-		return "", protocol.ItemStack{}
+		return craftHit{}, false
 	}
 	grid := gridBoxOf(cells, width)
-	set := recipes()
-	for _, ref := range set.craftOrder {
+	for _, ref := range s.craftOrder {
 		if ref.cells != 0 && int(ref.cells) != filled {
 			continue
 		}
 		switch ref.kind {
 		case craftShaped:
-			if r := &set.shaped[ref.index]; shapedIn(r, ref.symmetric, cells, width, grid) {
-				return r.ID, RecipeResult(r.ID, protocol.ItemStack{ItemID: r.ResultID, Count: r.ResultCount})
+			if r := &s.shaped[ref.index]; shapedIn(r, ref.symmetric, cells, width, grid) {
+				return craftHit{id: r.ID, result: RecipeResult(r.ID, protocol.ItemStack{ItemID: r.ResultID, Count: r.ResultCount}), source: -1}, true
 			}
 		case craftShapeless:
-			if r := &set.shapeless[ref.index]; shapelessFits(r, cells) {
-				return r.ID, RecipeResult(r.ID, protocol.ItemStack{ItemID: r.ResultID, Count: r.ResultCount})
+			if r := &s.shapeless[ref.index]; shapelessFits(r, cells) {
+				return craftHit{id: r.ID, result: RecipeResult(r.ID, protocol.ItemStack{ItemID: r.ResultID, Count: r.ResultCount}), source: -1}, true
 			}
 		case craftTransmute:
-			r := &set.transmute[ref.index]
+			r := &s.transmute[ref.index]
 			if result, ok := r.result(cells, filled); ok {
-				return r.ID, result
+				return craftHit{id: r.ID, result: result, source: -1}, true
 			}
 		case craftDye:
-			r := &set.dye[ref.index]
+			r := &s.dye[ref.index]
 			if result, ok := r.result(cells, filled); ok {
-				return r.ID, result
+				return craftHit{id: r.ID, result: result, source: -1}, true
 			}
 		case craftImbue:
-			r := &set.imbue[ref.index]
+			r := &s.imbue[ref.index]
 			if result, ok := r.result(cells, filled); ok {
-				return r.ID, result
+				return craftHit{id: r.ID, result: result, source: -1}, true
+			}
+		case craftSpecial:
+			if filled < 2 {
+				continue
+			}
+			if hit, ok := s.special[ref.index].hit(cells); ok {
+				return hit, true
 			}
 		}
 	}
 	if id, result, ok := stewResult(cells); ok {
-		return id, result
+		return craftHit{id: id, result: result, source: -1}, true
 	}
-	result := specialCraftResult(cells)
-	if result.ItemID == potItem && !result.Empty() {
-		return "minecraft:decorated_pot", result
-	}
-	return "", result
+	return craftHit{}, false
 }
 
 // CraftingDisplayOf returns the crafting recipe a recipe book display ID names, or nil: IDs number every recipe kind's displays, so a cooking or smithing ID reads as none.

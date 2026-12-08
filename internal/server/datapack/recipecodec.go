@@ -1,8 +1,6 @@
 package datapack
 
 import (
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -23,12 +21,6 @@ var cookingTypes = [...]struct {
 
 var craftingCategories = map[string]int32{"building": 0, "redstone": 1, "equipment": 2, "misc": 3}
 
-var builtInRecipeTypes = []string{
-	"minecraft:crafting_decorated_pot", "minecraft:crafting_special_",
-}
-
-var ErrBuiltInRecipeType = errors.New("recipe type is built in and not read from data packs")
-
 func DecodeRecipe(id string, data []byte, into *registry.PackRecipes) (err error) {
 	return liveResourceDecoder().DecodeRecipe(id, data, into)
 }
@@ -48,6 +40,24 @@ func (decoder ResourceDecoder) DecodeRecipe(id string, data []byte, into *regist
 		into.Dye = append(into.Dye, decoder.dyeRecipe(id, o, into))
 	case "minecraft:crafting_imbue":
 		into.Imbue = append(into.Imbue, decoder.imbueRecipe(id, o, into))
+	case "minecraft:crafting_decorated_pot":
+		into.Special = append(into.Special, decoder.potRecipe(id, o, into))
+	case "minecraft:crafting_special_bookcloning":
+		into.Special = append(into.Special, decoder.bookRecipe(id, o, into))
+	case "minecraft:crafting_special_mapextending":
+		into.Special = append(into.Special, decoder.mapRecipe(id, o, into))
+	case "minecraft:crafting_special_firework_rocket":
+		into.Special = append(into.Special, decoder.rocketRecipe(id, o, into))
+	case "minecraft:crafting_special_firework_star":
+		into.Special = append(into.Special, decoder.starRecipe(id, o, into))
+	case "minecraft:crafting_special_firework_star_fade":
+		into.Special = append(into.Special, decoder.fadeRecipe(id, o, into))
+	case "minecraft:crafting_special_bannerduplicate":
+		into.Special = append(into.Special, decoder.bannerRecipe(id, o, into))
+	case "minecraft:crafting_special_shielddecoration":
+		into.Special = append(into.Special, decoder.shieldRecipe(id, o, into))
+	case "minecraft:crafting_special_repairitem":
+		into.Special = append(into.Special, registry.SpecialRecipe{ID: id, Kind: registry.SpecialRepair})
 	case "minecraft:brewing":
 		into.Brewing = append(into.Brewing, decoder.brewingRecipes(id, o)...)
 	case "minecraft:stonecutting":
@@ -73,11 +83,6 @@ func (decoder ResourceDecoder) DecodeRecipe(id string, data []byte, into *regist
 			if cooking.name == kind {
 				into.Cooking[k] = append(into.Cooking[k], decoder.cookingRecipe(id, o, cooking.categories, into))
 				return nil
-			}
-		}
-		for _, builtIn := range builtInRecipeTypes {
-			if strings.HasPrefix(kind, builtIn) {
-				return fmt.Errorf("%w: %s", ErrBuiltInRecipeType, kind)
 			}
 		}
 		fail("unknown recipe type %s", kind)

@@ -92,7 +92,8 @@ func TestDecodeRecipeRefusals(t *testing.T) {
 		"an unknown type":            {`{"type":"minecraft:nope"}`, "unknown recipe type"},
 		"a material count of 9":      {`{"type":"minecraft:crafting_transmute","input":"minecraft:stick","material":"minecraft:stick","material_count":9,"result":"minecraft:stick"}`, "1 to 8"},
 		"a half-open material count": {`{"type":"minecraft:crafting_transmute","input":"minecraft:stick","material":"minecraft:stick","material_count":{"min":2},"result":"minecraft:stick"}`, "max"},
-		"a special type":             {`{"type":"minecraft:crafting_special_bookcloning"}`, "built in"},
+		"a special type":             {`{"type":"minecraft:crafting_special_bookcloning"}`, "No key source"},
+		"a generation above 2":       {`{"type":"minecraft:crafting_special_bookcloning","source":"minecraft:written_book","material":"minecraft:book","allowed_generations":3,"result":"minecraft:written_book"}`, "0 to 2"},
 		"no type":                    {`{}`, `No key type`},
 		"four pattern rows":          {shaped(`["a","a","a","a"]`, a), "1 to 3 rows"},
 		"four columns":               {shaped(`["aaaa"]`, a), "3 at most"},
@@ -230,6 +231,9 @@ func TestDecodeRecipeMatchesTheGeneratedTables(t *testing.T) {
 	}
 	if cooking < 100 || cuts < 300 {
 		t.Errorf("compared %d cooking and %d stonecutting recipes, want over 100 and 300", cooking, cuts)
+	}
+	if len(set.Special) != 24 {
+		t.Errorf("decoded %d special recipes, want 24", len(set.Special))
 	}
 }
 
