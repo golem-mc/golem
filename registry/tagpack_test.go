@@ -69,6 +69,15 @@ func TestPackTagReplaceDropsBuiltinEntries(t *testing.T) {
 		"minecraft:entity_type": {"minecraft:arrows": {Replace: true, Entries: []PackTagEntry{
 			req("minecraft:cow")}}},
 		"minecraft:fluid": {"minecraft:water": {Replace: true, Entries: []PackTagEntry{req("minecraft:lava")}}},
+		"minecraft:game_event": {
+			"minecraft:vibrations": {Replace: true, Entries: []PackTagEntry{req("minecraft:shriek")}},
+		},
+		"minecraft:point_of_interest_type": {
+			"minecraft:bee_home": {Replace: true, Entries: []PackTagEntry{req("minecraft:librarian")}},
+		},
+		"minecraft:potion": {
+			"minecraft:douses_fire": {Replace: true, Entries: []PackTagEntry{req("minecraft:swiftness")}},
+		},
 	})
 	if m, _ := BlockTagMembers("minecraft:logs"); !slices.Equal(m, []string{"minecraft:stone"}) {
 		t.Errorf("replaced logs = %v", m)
@@ -85,6 +94,18 @@ func TestPackTagReplaceDropsBuiltinEntries(t *testing.T) {
 	cow, _ := EntityTypeID("minecraft:cow")
 	if !EntityTypeInTag(cow, "minecraft:arrows") {
 		t.Error("entity type tag not replaced")
+	}
+	if !GameEventShriek.InTag(GameEventTagIDVibrations) || GameEventStep.InTag(GameEventTagIDVibrations) {
+		t.Error("game event tag not replaced")
+	}
+	if !PointOfInterestTypeInTag("minecraft:librarian", PointOfInterestTagIDBeeHome) || PointOfInterestTypeInTag("minecraft:beehive", PointOfInterestTagIDBeeHome) {
+		t.Error("poi tag not replaced")
+	}
+	if swift, _ := PotionID("minecraft:swiftness"); !PotionInTag(swift, PotionTagIDDousesFire) {
+		t.Error("potion tag not replaced")
+	}
+	if water, _ := PotionID("minecraft:water"); PotionInTag(water, PotionTagIDDousesFire) {
+		t.Error("water still in replaced douses_fire potion tag")
 	}
 	_, builtin := CurrentTags()
 	for _, r := range builtin {

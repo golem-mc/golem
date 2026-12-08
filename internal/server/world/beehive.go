@@ -122,13 +122,16 @@ func (w *World) BeehiveCells(x, y, z, r int32) [][3]int32 {
 				for ly := loY; ly <= hiY; ly++ {
 					for lz := loZ; lz <= hiZ; lz++ {
 						for lx := loX; lx <= hiX; lx++ {
-							if !hiveBlocks[registry.BlockOf(s.at(blockIndex(lx, ly, lz)))] {
+							state := s.at(blockIndex(lx, ly, lz))
+							if !registry.IsPOI(state) {
 								continue
 							}
-							px, py, pz := baseX+lx, baseY+ly, baseZ+lz
-							dx, dy, dz := px-x, py-y, pz-z
-							if dx*dx+dy*dy+dz*dz <= radiusSquared {
-								out = append(out, [3]int32{px, py, pz})
+							if registry.POITypeInTag(state, registry.PointOfInterestTagIDBeeHome) {
+								px, py, pz := baseX+lx, baseY+ly, baseZ+lz
+								dx, dy, dz := px-x, py-y, pz-z
+								if dx*dx+dy*dy+dz*dz <= radiusSquared {
+									out = append(out, [3]int32{px, py, pz})
+								}
 							}
 							remaining--
 							if remaining == 0 {

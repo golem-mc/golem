@@ -19,9 +19,9 @@ func init() {
 }
 
 var tagRegistries = []string{
-	"block", "item", "entity_type", "fluid", "enchantment", "banner_pattern",
-	"instrument", "worldgen/biome", "timeline", "damage_type", "dialog",
-	"painting_variant",
+	"block", "item", "entity_type", "fluid", "game_event", "point_of_interest_type", "potion",
+	"enchantment", "banner_pattern", "instrument", "worldgen/biome", "timeline", "damage_type",
+	"dialog", "painting_variant",
 }
 
 func runTagdefs(e *env) error {

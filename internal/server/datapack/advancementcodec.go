@@ -543,7 +543,7 @@ func (decoder ResourceDecoder) advTrigger(name, trigger string, conditions obj) 
 		}
 	case "minecraft:brewed_potion":
 		only("potion")
-		advBrewedPotion(&c, conditions["potion"])
+		decoder.advBrewedPotion(&c, conditions["potion"])
 	case "minecraft:slept_in_bed":
 		only()
 	case "minecraft:player_killed_entity", "minecraft:entity_killed_player", "minecraft:cured_zombie_villager", "minecraft:tick":
@@ -837,7 +837,7 @@ func advSilkLikeEnchantment(item obj) (string, bool) {
 	return registry.Qualify(id), true
 }
 
-func advBrewedPotion(c *registry.AdvancementCriterion, v any) {
+func (decoder ResourceDecoder) advBrewedPotion(c *registry.AdvancementCriterion, v any) {
 	if v == nil {
 		return
 	}
@@ -850,12 +850,8 @@ func advBrewedPotion(c *registry.AdvancementCriterion, v any) {
 	if !ok {
 		return
 	}
-	if tag, ok := names.(string); ok && strings.HasPrefix(tag, "#") {
-		c.Unmodelled = true
-		return
-	}
 	c.Potions = []int32{}
-	for _, name := range holderSet(names, "potion", nil) {
+	for _, name := range holderSet(names, "potion", decoder.tags.PotionTagMembers) {
 		id, ok := registry.PotionID(registry.Qualify(name))
 		if !ok {
 			fail("unknown potion %s", name)
