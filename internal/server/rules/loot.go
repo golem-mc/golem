@@ -899,17 +899,19 @@ func (r *lootRoller) floatInRange(rg registry.LootRange, v float32) bool {
 	return (rg.Min == nil || v >= float32(r.numFloat(rg.Min))) && (rg.Max == nil || v <= float32(r.numFloat(rg.Max)))
 }
 
-func locationBlockStateMatches(state uint16, k registry.LootLocationCheck) bool {
-	if k.Block != "" {
-		if tag, ok := strings.CutPrefix(k.Block, "#"); ok {
-			if !registry.BlockOf(state).InTag(registry.BlockTagOf(tag)) {
-				return false
-			}
-		} else if registry.BlockOf(state).Name() != k.Block {
-			return false
-		}
+func blockMatchesSpec(block registry.Block, spec string) bool {
+	if tag, ok := strings.CutPrefix(spec, "#"); ok {
+		return block.InTag(registry.BlockTagOf(tag))
 	}
-	if k.Blocks != nil && !slices.Contains(k.Blocks, registry.BlockOf(state).Name()) {
+	return block.Name() == spec
+}
+
+func locationBlockStateMatches(state uint16, k registry.LootLocationCheck) bool {
+	b := registry.BlockOf(state)
+	if k.Block != "" && !blockMatchesSpec(b, k.Block) {
+		return false
+	}
+	if k.Blocks != nil && !slices.Contains(k.Blocks, b.Name()) {
 		return false
 	}
 	return propertiesMatch(state, k.Properties)
@@ -935,10 +937,7 @@ func (r *lootRoller) blockMatches(block string, props []registry.LootStateProper
 }
 
 func stateMatches(state uint16, block string, props []registry.LootStateProperty) bool {
-	if tag, ok := strings.CutPrefix(block, "#"); ok {
-		return registry.BlockOf(state).InTag(registry.BlockTagOf(tag)) && propertiesMatch(state, props)
-	}
-	return registry.BlockOf(state).Name() == block && propertiesMatch(state, props)
+	return blockMatchesSpec(registry.BlockOf(state), block) && propertiesMatch(state, props)
 }
 
 func propertiesMatch(state uint16, props []registry.LootStateProperty) bool {
