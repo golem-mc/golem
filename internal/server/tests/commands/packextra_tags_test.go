@@ -122,4 +122,24 @@ func TestPackGameEventPotionAndPOITags(t *testing.T) {
 	servertest.UntilTicks(t, srv, 15, "sculk sensor activates on block_place", func() bool {
 		return registry.StateValue(srv.BlockAt(x+1, y, z+2), registry.PropSculkSensorPhase) == "active"
 	})
+
+	srv.SetDifficulty(2)
+	warden := srv.SpawnMob("minecraft:warden", pos.X+5, pos.Y, pos.Z)
+	c.SendSneak(true)
+	c.Settle()
+	c.MoveToGround(pos.X, pos.Y+3, pos.Z, false)
+	c.MoveToGround(pos.X, pos.Y, pos.Z, true)
+	c.Settle()
+	servertest.RunTicks(t, srv, 10)
+	if got := srv.WardenAnger(warden, protocol.OfflineUUID("Testificate")); got != 0 {
+		t.Errorf("warden anger after sneaking vibration with step removed from #vibrations = %d, want 0", got)
+	}
+	c.SendSneak(false)
+	c.Settle()
+	c.MoveToGround(pos.X, pos.Y+3, pos.Z, false)
+	c.MoveToGround(pos.X, pos.Y, pos.Z, true)
+	c.Settle()
+	servertest.UntilTicks(t, srv, 15, "warden hears non-sneaking hit_ground via #warden_can_listen", func() bool {
+		return srv.WardenAnger(warden, protocol.OfflineUUID("Testificate")) > 0
+	})
 }

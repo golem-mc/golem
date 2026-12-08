@@ -201,7 +201,7 @@ func (p *Physics) offerVibration(v Vibration, sensors []blockKey) {
 				continue
 			}
 		case isSculkSensor(block):
-			if !v.Event.InTag(registry.GameEventTagIDVibrations) || registry.StateValue(sensorState, registry.PropSculkSensorPhase) != "inactive" {
+			if v.Frequency <= 0 || !v.Event.InTag(registry.GameEventTagIDVibrations) || registry.StateValue(sensorState, registry.PropSculkSensorPhase) != "inactive" {
 				continue
 			}
 		default:
