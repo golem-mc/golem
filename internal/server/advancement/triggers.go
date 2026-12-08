@@ -492,8 +492,11 @@ func (p *Progress) ShotCrossbow(item protocol.ItemStack, at time.Time) bool {
 	})
 }
 
-func (p *Progress) VillagerTrade(at time.Time) bool {
-	return p.trigger(TriggerVillagerTrade, at, func(*registry.AdvancementCriterion) bool { return true })
+func (p *Progress) VillagerTrade(villager Entity, item protocol.ItemStack, at time.Time) bool {
+	subj := &Subjects{By: map[string]func() rules.LootEntity{"villager": villager.Loot}}
+	return p.triggerWith(TriggerVillagerTrade, at, subj, func(c *registry.AdvancementCriterion) bool {
+		return itemPasses(c, item)
+	})
 }
 
 func (p *Progress) CuredZombieVillager(subj *Subjects, at time.Time) bool {

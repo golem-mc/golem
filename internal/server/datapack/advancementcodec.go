@@ -501,7 +501,7 @@ func advLootKeys(trigger string) []string {
 	case "minecraft:killed_by_arrow", "minecraft:channeled_lightning":
 		return []string{"player", "victims"}
 	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava", "minecraft:using_item",
-		"minecraft:nether_travel", "minecraft:fall_from_height", "minecraft:levitation":
+		"minecraft:nether_travel", "minecraft:fall_from_height", "minecraft:levitation", "minecraft:location":
 		return []string{"player"}
 	case "minecraft:effects_changed":
 		return []string{"player", "source"}
@@ -509,8 +509,8 @@ func advLootKeys(trigger string) []string {
 		return []string{"player", "cause"}
 	case "minecraft:lightning_strike":
 		return []string{"player", "lightning", "bystander"}
-	case "minecraft:villager_trade", "minecraft:location":
-		return []string{"player"}
+	case "minecraft:villager_trade":
+		return []string{"player", "villager"}
 	case "minecraft:target_hit":
 		return []string{"player", "projectile"}
 	}
@@ -632,7 +632,7 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 	only := func(keys ...string) { advOnly(c, conditions, keys...) }
 	switch c.Trigger {
 	case "minecraft:player_interacted_with_entity", "minecraft:player_sheared_equipment",
-		"minecraft:thrown_item_picked_up_by_entity", "minecraft:thrown_item_picked_up_by_player":
+		"minecraft:thrown_item_picked_up_by_entity", "minecraft:thrown_item_picked_up_by_player", "minecraft:villager_trade":
 		only("item")
 		decoder.advSetTestedItem(c, conditions, "item")
 	case "minecraft:bred_animals", "minecraft:tame_animal", "minecraft:summoned_entity", "minecraft:channeled_lightning":
@@ -645,8 +645,6 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		_, player := conditions["player"]
 		c.Unmodelled = player
 		decoder.advLocations(list(conditions["location"], "location"), c)
-	case "minecraft:villager_trade":
-		only()
 	case "minecraft:construct_beacon":
 		only("level")
 		if v, ok := conditions["level"]; ok {

@@ -866,8 +866,12 @@ func (c *client) handleClickContainer(r *protocol.Reader) error {
 	}
 
 	if traded := outcome.MerchantTraded; len(traded) > 0 {
-		for range traded {
-			c.villagerTradeAdvancements()
+		var villager func() rules.LootEntity
+		if view.w != nil && view.w.trader != nil && view.w.trader.ent != nil {
+			villager = c.srv.mobLoot(view.w.trader.ent)
+		}
+		for _, o := range traded {
+			c.villagerTradeAdvancements(villager, o.Result)
 		}
 		c.awardStat(player.Custom(registry.CustomStatTradedWithVillager), int32(len(traded)))
 		if view.w != nil && view.w.trader != nil {
