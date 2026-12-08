@@ -47,7 +47,7 @@ func (b pluginJukebox) SetRecord(record plugin.ItemStack) {
 			s.broadcastLevelEvent(w, protocol.WorldEventJukeboxPlay, x, y, z, registry.JukeboxSongID(song))
 		}
 	} else if wasPlaying && jukeboxStillSilent(b.entity) {
-		s.broadcastLevelEvent(w, protocol.WorldEventJukeboxStop, x, y, z, 0)
+		s.stopJukebox(w, x, y, z, w.BlockAt(x, y, z))
 	}
 	if playable || wasPlaying {
 		s.signalNeighborsChanged(w, x, y, z)
