@@ -7,7 +7,7 @@ import (
 )
 
 func stack(name string, count int32) protocol.ItemStack {
-	return protocol.ItemStack{ItemID: mustItemID(name), Count: count}
+	return protocol.ItemStack{ItemID: MustItem(name), Count: count}
 }
 
 func TestPoppyStewCarriesNightVision(t *testing.T) {
@@ -16,7 +16,7 @@ func TestPoppyStewCarriesNightVision(t *testing.T) {
 		stack("minecraft:red_mushroom", 1), stack("minecraft:poppy", 1),
 	}
 	got := CraftResult(cells, 2)
-	if got.ItemID != mustItemID("minecraft:suspicious_stew") || got.Count != 1 {
+	if got.ItemID != MustItem("minecraft:suspicious_stew") || got.Count != 1 {
 		t.Fatalf("result = %+v, want one suspicious_stew", got)
 	}
 	var want protocol.Buffer

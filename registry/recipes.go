@@ -67,7 +67,10 @@ func (s *recipeSet) matchCraft(cells []protocol.ItemStack, width int32) (craftHi
 				return craftHit{id: r.ID, result: result, source: -1}, true
 			}
 		case craftSpecial:
-			if hit, ok := s.specialAt(ref.index, cells); ok {
+			if filled < 2 {
+				continue
+			}
+			if hit, ok := s.special[ref.index].hit(cells); ok {
 				return hit, true
 			}
 		}

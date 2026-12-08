@@ -133,7 +133,6 @@ type recipeSet struct {
 	transmute         []TransmuteRecipe
 	dye               []DyeRecipe
 	special           []SpecialRecipe
-	specialGone       map[string]struct{}
 	isSpecial         map[string]struct{}
 	cooking           [cookingKinds][]CookingRecipe
 	cookingByItem     [cookingKinds][]int32
@@ -167,6 +166,7 @@ var (
 		imbue:            ImbueRecipes,
 		transmute:        TransmuteRecipes,
 		dye:              DyeRecipes,
+		special:          SpecialRecipes,
 		cooking:          [cookingKinds][]CookingRecipe{SmeltingRecipes, BlastingRecipes, SmokingRecipes, CampfireCookingRecipes},
 		smithing:         SmithingTransformRecipes,
 		trim:             SmithingTrimRecipes,
@@ -177,7 +177,7 @@ var (
 		stonecutters:     StonecutterDisplays,
 		smithingDisplays: SmithingDisplays,
 		propertySets:     RecipePropertySets,
-	}, specialCraftingRecipes)
+	})
 	recipesNow      atomic.Pointer[recipeSet]
 	builtinDisplays = func() map[string]int32 {
 		n := map[string]int32{}
@@ -213,11 +213,8 @@ func recipes() *recipeSet {
 	return builtinRecipes
 }
 
-func newRecipeSet(s *recipeSet, specialCrafting []string) *recipeSet {
+func newRecipeSet(s *recipeSet) *recipeSet {
 	s.learnable = make(map[string]bool)
-	for _, id := range specialCrafting {
-		s.learnable[id] = false
-	}
 	for i := range s.special {
 		s.learnable[s.special[i].ID] = false
 	}
@@ -248,6 +245,15 @@ func newRecipeSet(s *recipeSet, specialCrafting []string) *recipeSet {
 				if len(ingredient) > 0 {
 					ref.cells++
 				}
+			}
+		case craftSpecial:
+			switch s.special[ref.index].Kind {
+			case SpecialBanner, SpecialShield, SpecialRepair:
+				ref.cells = 2
+			case SpecialPot:
+				ref.cells = 4
+			case SpecialMap:
+				ref.cells = 9
 			}
 		}
 	}
@@ -368,6 +374,7 @@ func layerRecipes(p PackRecipes) *recipeSet {
 		imbue:     filterRecipes(ImbueRecipes, func(r ImbueRecipe) bool { return kept(r.ID) }),
 		transmute: filterRecipes(TransmuteRecipes, func(r TransmuteRecipe) bool { return kept(r.ID) }),
 		dye:       filterRecipes(DyeRecipes, func(r DyeRecipe) bool { return kept(r.ID) }),
+		special:   filterRecipes(SpecialRecipes, func(r SpecialRecipe) bool { return kept(r.ID) }),
 		brewing: mergeRecipes(p.Brewing, BrewingRecipes, kept,
 			func(r BrewingRecipe) string { return r.ID }),
 		smithing: mergeRecipes(p.SmithingTransform, SmithingTransformRecipes, kept,
@@ -394,22 +401,7 @@ func layerRecipes(p PackRecipes) *recipeSet {
 	for i := range p.Imbue {
 		s.imbue = append(s.imbue, p.Imbue[i].ImbueRecipe)
 	}
-	if len(p.Special) > 0 {
-		s.special = slices.Clone(p.Special)
-		slices.SortStableFunc(s.special, func(a, b SpecialRecipe) int { return compareID(a.ID, b.ID) })
-	}
-	gone := map[string]struct{}{}
-	for _, id := range specialCraftingRecipes {
-		if replaced[id] {
-			gone[id] = struct{}{}
-		}
-	}
-	for i := range s.special {
-		delete(gone, s.special[i].ID)
-	}
-	if len(gone) > 0 {
-		s.specialGone = gone
-	}
+	s.special = append(s.special, p.Special...)
 	layerDisplays(s, p, replaced)
 	for i := range p.Crafting {
 		d := &p.Crafting[i]
@@ -423,7 +415,7 @@ func layerRecipes(p PackRecipes) *recipeSet {
 	s.shapeless = append(s.shapeless, filterRecipes(ShapelessRecipes, func(r ShapelessRecipe) bool { return kept(r.ID) })...)
 	retagBuiltins(s, replaced)
 	s.propertySets = propertySetsOf(s)
-	return newRecipeSet(s, filterRecipes(specialCraftingRecipes, kept))
+	return newRecipeSet(s)
 }
 
 func (s *recipeSet) indexCraftingRecipes() {
@@ -442,35 +434,9 @@ func (s *recipeSet) indexCraftingRecipes() {
 	add(craftTransmute, len(s.transmute), func(i int) string { return s.transmute[i].ID })
 	add(craftDye, len(s.dye), func(i int) string { return s.dye[i].ID })
 	add(craftImbue, len(s.imbue), func(i int) string { return s.imbue[i].ID })
-	packAt := make(map[string]int, len(s.special))
-	for i := range s.special {
-		packAt[s.special[i].ID] = i
-	}
-	s.isSpecial = make(map[string]struct{}, len(specialCraftingRecipes)+len(s.special))
-	seenSpecial := map[string]struct{}{}
-	for i, id := range specialCraftingRecipes {
-		if _, gone := s.specialGone[id]; gone {
-			continue
-		}
-		if _, done := seenSpecial[id]; done {
-			continue
-		}
-		seenSpecial[id] = struct{}{}
-		s.isSpecial[id] = struct{}{}
-		if pi, ok := packAt[id]; ok {
-			refs = append(refs, craftRef{kind: craftSpecial, index: pi})
-			ids = append(ids, id)
-			continue
-		}
-		refs = append(refs, craftRef{kind: craftSpecial, index: -1 - i})
-		ids = append(ids, id)
-	}
+	s.isSpecial = make(map[string]struct{}, len(s.special))
 	for i := range s.special {
 		id := s.special[i].ID
-		if _, done := seenSpecial[id]; done {
-			continue
-		}
-		seenSpecial[id] = struct{}{}
 		s.isSpecial[id] = struct{}{}
 		refs = append(refs, craftRef{kind: craftSpecial, index: i})
 		ids = append(ids, id)
