@@ -23,10 +23,6 @@ func (c *client) enqueuePluginNotification(event plugin.Event) {
 }
 
 func (c *client) handleCustomClick(r *protocol.Reader) error {
-	if c.srv.plugins == nil || !c.srv.plugins.Has(pluginruntime.PlayerCustomClick) {
-		r.Rest()
-		return nil
-	}
 	id, err := plugin.ParseKey(r.ReadString(32767))
 	data := r.ReadBytes(65536)
 	if err != nil || r.Err() != nil {
@@ -39,6 +35,9 @@ func (c *client) handleCustomClick(r *protocol.Reader) error {
 		if decodeErr != nil || consumed != len(data) {
 			return c.decodeFailure("custom_click_action", fmt.Errorf("invalid custom click payload"))
 		}
+	}
+	if c.srv.plugins == nil || !c.srv.plugins.Has(pluginruntime.PlayerCustomClick) {
+		return nil
 	}
 	c.enqueuePluginNotification(&plugin.PlayerCustomClickEvent{Player: c.connectionPlayer(), ID: id, Payload: data})
 	return nil

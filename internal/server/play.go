@@ -857,6 +857,8 @@ var playPackets = map[int32]struct{ name, class string }{
 	protocol.IDPlayClickContainer:            {"container_click", "ServerboundContainerClickPacket"},
 	protocol.IDPlayCloseContainerIn:          {"container_close", "ServerboundContainerClosePacket"},
 	protocol.IDPlayContainerSlotStateChanged: {"container_slot_state_changed", "ServerboundContainerSlotStateChangedPacket"},
+	protocol.IDPlayCookieResponse:            {"cookie_response", "ServerboundCookieResponsePacket"},
+	protocol.IDPlayCustomClickAction:         {"custom_click_action", "ServerboundCustomClickActionPacket"},
 	protocol.IDPlayPluginMessageIn:           {"custom_payload", "ServerboundCustomPayloadPacket"},
 	protocol.IDPlayDebugSubscriptionRequest:  {"debug_subscription_request", "ServerboundDebugSubscriptionRequestPacket"},
 	protocol.IDPlayEditBook:                  {"edit_book", "ServerboundEditBookPacket"},
