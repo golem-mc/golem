@@ -179,7 +179,7 @@ func (c *client) honeySlideAdvancements(was, now player.Position) {
 			for x := minX; x <= maxX; x++ {
 				if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockHoneyBlock &&
 					rules.HoneySliding(x, y, z, now.X, now.Y, now.Z, now.Y-was.Y, dims.Width, now.OnGround) {
-					progress.SlideDownBlock(c.triggerPlace(x, y, z, protocol.ItemStack{}), time.Now())
+					progress.SlideDownBlock(c.triggerPlace(x, y, z, nil), time.Now())
 					return
 				}
 			}
