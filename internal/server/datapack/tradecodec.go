@@ -22,6 +22,7 @@ func DecodeVillagerTrade(data []byte) (trade registry.VillagerTrade, err error) 
 			fail("key %q is not modelled", k)
 		}
 	}
+	d := lootDecoder{ResourceDecoder: liveResourceDecoder(), legacyFunctions: true}
 	trade = registry.VillagerTrade{MaxUses: 4, XP: 1}
 	cost := func(key string, req bool) registry.TradeCost {
 		v, ok := t[key]
@@ -33,61 +34,57 @@ func DecodeVillagerTrade(data []byte) (trade registry.VillagerTrade, err error) 
 		}
 		o := object(v, key)
 		name := registry.Qualify(requireStr(o, "id"))
-		if _, ok := registry.ItemID(name); !ok {
+		itemID, ok := registry.ItemID(name)
+		if !ok {
 			fail("Unknown item %s", name)
 		}
 		c := registry.TradeCost{Item: name, Count: 1}
 		if raw, ok := o["count"]; ok {
-			if n, isNum := num(raw); isNum {
-				c.Count = int32(n)
+			p := d.intProvider(raw)
+			if con, ok := p.(registry.LootConstant); ok {
+				c.Count = int32(con.Value)
 			} else {
-				trade.Unsupported = true
+				c.CountProvider = p
 			}
 		}
 		if comps, ok := o["components"]; ok {
-			if isWaterComponents(comps) {
-				c.Water = true
-			} else {
-				trade.Unsupported = true
-			}
+			c.Components = d.exactComponents(comps, itemID)
 		}
 		return c
 	}
 	trade.Wants = cost("wants", true)
 	trade.Extra = cost("additional_wants", false)
-	trade.GivesStack = new(tradeResult(required(t, "gives")))
-	constant := func(key string, dst *int32) {
+	trade.GivesStack = new(d.tradeResult(required(t, "gives")))
+	intField := func(key string, dst *int32, provider *registry.LootNumber) {
 		if v, ok := t[key]; ok {
-			if n, isNum := num(v); isNum {
-				*dst = int32(n)
+			p := d.intProvider(v)
+			if con, ok := p.(registry.LootConstant); ok {
+				*dst = int32(con.Value)
 			} else {
-				trade.Unsupported = true
+				*provider = p
 			}
 		}
 	}
-	constant("max_uses", &trade.MaxUses)
-	constant("xp", &trade.XP)
+	intField("max_uses", &trade.MaxUses, &trade.MaxUsesProvider)
+	intField("xp", &trade.XP, &trade.XPProvider)
 	if v, ok := t["reputation_discount"]; ok {
-		if n, isNum := num(v); isNum {
-			trade.Discount = float32(n)
+		p := d.floatProvider(v)
+		if con, ok := p.(registry.LootConstant); ok {
+			trade.Discount = float32(con.Value)
 		} else {
-			trade.Unsupported = true
+			trade.DiscountProvider = p
 		}
 	}
 	if v, ok := t["merchant_predicate"]; ok {
-		if variants, ok := merchantVariants(v); ok {
-			trade.Variants = variants
-		} else {
-			trade.Unsupported = true
-		}
+		trade.MerchantPredicate = d.conditionHolder(v)
 	}
 	if v, ok := t["given_item_modifier"]; ok {
 		if _, both := t["given_item_modifiers"]; both {
 			fail("both given_item_modifier and given_item_modifiers")
 		}
-		trade.Modifiers = (lootDecoder{ResourceDecoder: liveResourceDecoder(), legacyFunctions: true}).modifierHolders(v)
+		trade.Modifiers = d.modifierHolders(v)
 	} else {
-		trade.Modifiers = (lootDecoder{ResourceDecoder: liveResourceDecoder(), legacyFunctions: true}).modifierHolders(t["given_item_modifiers"])
+		trade.Modifiers = d.modifierHolders(t["given_item_modifiers"])
 	}
 	if v, ok := t["double_trade_price_enchantments"]; ok {
 		trade.DoublePrice = holderSet(v, "enchantment", registry.EnchantmentTagMembers)
@@ -98,8 +95,24 @@ func DecodeVillagerTrade(data []byte) (trade registry.VillagerTrade, err error) 
 	return trade, nil
 }
 
-func tradeResult(v any) protocol.ItemStack {
-	return liveResourceDecoder().tradeResult(v)
+func (decoder ResourceDecoder) exactComponents(v any, itemID int32) nbt.Compound {
+	m := object(v, "components")
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(nbt.Compound, len(m))
+	for name, value := range m {
+		if strings.HasPrefix(name, "!") {
+			fail("exact component predicate cannot remove %s", name)
+		}
+		tag, n, err := nbt.ParseValueTag(snbt(value))
+		probe := protocol.ItemStack{ItemID: itemID, Count: 1}
+		if err != nil || n == 0 || !decoder.tags.ReadComponent(&probe, name, tag) {
+			fail("Failed to decode %s: %s", name, snbt(value))
+		}
+		out[registry.Qualify(name)] = tag
+	}
+	return out
 }
 
 func (decoder ResourceDecoder) tradeResult(v any) protocol.ItemStack {
@@ -125,61 +138,16 @@ func (decoder ResourceDecoder) tradeResult(v any) protocol.ItemStack {
 	return stack
 }
 
-func isWaterComponents(v any) bool {
-	comps, ok := v.(obj)
-	if !ok || len(comps) != 1 {
-		return false
-	}
-	contents, ok := comps["minecraft:potion_contents"].(obj)
-	if !ok || len(contents) != 1 {
-		return false
-	}
-	potion, _ := contents["potion"].(string)
-	return registry.Qualify(potion) == "minecraft:water"
-}
-
-func merchantVariants(v any) ([]string, bool) {
-	c, ok := v.(obj)
-	if !ok {
-		return nil, false
-	}
-	kind, _ := c["condition"].(string)
-	if kind == "" {
-		kind, _ = c["type"].(string)
-	}
-	if registry.Qualify(kind) != "minecraft:entity_properties" || c["entity"] != "this" {
-		return nil, false
-	}
-	pred, _ := c["predicate"].(obj)
-	preds, _ := pred["minecraft:predicates"].(obj)
-	if len(pred) != 1 || len(preds) != 1 {
-		return nil, false
-	}
-	switch variant := preds["minecraft:villager/variant"].(type) {
-	case string:
-		return []string{registry.Qualify(variant)}, true
-	case []any:
-		out := make([]string, len(variant))
-		for i, x := range variant {
-			s, ok := x.(string)
-			if !ok {
-				return nil, false
-			}
-			out[i] = registry.Qualify(s)
-		}
-		return out, true
-	}
-	return nil, false
-}
-
 func DecodeTradeSet(data []byte) (set registry.PackTradeSet, err error) {
 	defer recoverLoot(&err)
 	o := object(parseJSON(data), "trade set")
-	amount, ok := num(required(o, "amount"))
-	if !ok {
-		fail("amount is not a constant")
+	d := lootDecoder{ResourceDecoder: liveResourceDecoder()}
+	amount := d.intProvider(required(o, "amount"))
+	if con, ok := amount.(registry.LootConstant); ok {
+		set.Amount = int(con.Value)
+	} else {
+		set.AmountProvider = amount
 	}
-	set.Amount = int(amount)
 	if b, ok := o["allow_duplicates"].(bool); ok {
 		set.Duplicates = b
 	}

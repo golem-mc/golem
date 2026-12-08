@@ -2,7 +2,9 @@ package inventory
 
 import (
 	"maps"
+	"strings"
 
+	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/merchant"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -69,21 +71,26 @@ func costFromTag(tag nbt.Compound) (Cost, bool) {
 	}
 	cost := Cost{ItemID: id, Count: intOf(tag, "count", 1)}
 	if components, ok := nbt.Get[nbt.Compound](tag, "components"); ok && len(components) > 0 {
-		if !isWaterContents(components) {
-			return Cost{}, false
+		stack := protocol.ItemStack{Count: 1}
+		comps := make(nbt.Compound, len(components))
+		ids := make([]int32, 0, len(components))
+		for k, v := range components {
+			if strings.HasPrefix(k, "!") {
+				return Cost{}, false
+			}
+			qk := registry.Qualify(k)
+			compID, ok := registry.ComponentID(qk)
+			if !ok || !registry.ReadComponent(&stack, qk, v) {
+				return Cost{}, false
+			}
+			comps[qk] = nbt.Copy(v)
+			ids = append(ids, compID)
 		}
-		cost.Water = true
+		cost.Components = comps
+		cost.predicate = &stack
+		cost.predicateIDs = ids
 	}
 	return cost, true
-}
-
-func isWaterContents(components nbt.Compound) bool {
-	contents, ok := nbt.Get[nbt.Compound](components, "minecraft:potion_contents")
-	if !ok || len(components) != 1 || len(contents) != 1 {
-		return false
-	}
-	potion, _ := nbt.Get[nbt.String](contents, "potion")
-	return potion == "minecraft:water"
 }
 
 func intOf(tag nbt.Compound, key string, def int32) int32 {

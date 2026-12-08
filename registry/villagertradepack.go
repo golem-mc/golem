@@ -18,6 +18,7 @@ type tradeSetDef struct {
 // PackTradeSet is a trade_set file: the trades holder set is a tag or a list of trade ids.
 type PackTradeSet struct {
 	Amount         int
+	AmountProvider LootNumber
 	Duplicates     bool
 	Trades         []PackTagEntry
 	RandomSequence string
@@ -99,7 +100,7 @@ func BuildTradeSets(trades map[string]VillagerTrade, tags map[string]PackTag, se
 		if !ok {
 			continue
 		}
-		set := TradeSet{Amount: d.Amount, Duplicates: d.Duplicates, RandomSequence: d.RandomSequence, Trades: make([]VillagerTrade, len(ids))}
+		set := TradeSet{Amount: d.Amount, AmountProvider: d.AmountProvider, Duplicates: d.Duplicates, RandomSequence: d.RandomSequence, Trades: make([]VillagerTrade, len(ids))}
 		for i, id := range ids {
 			if t, ok := trades[id]; ok {
 				set.Trades[i] = t

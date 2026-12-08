@@ -278,6 +278,16 @@ func (lookup *TagLookup) decodeEnchantmentSet(tag nbt.Tag) ([]int32, bool) {
 	return ids, true
 }
 
+// ExactComponentsMatch reports whether stack has every component in want with an equal value.
+func ExactComponentsMatch(stack protocol.ItemStack, want nbt.Compound) bool {
+	for name, value := range want {
+		if !exactComponentMatches(stack, name, value) {
+			return false
+		}
+	}
+	return true
+}
+
 func exactComponentMatches(hand protocol.ItemStack, name string, want nbt.Tag) bool {
 	probe := protocol.ItemStack{ItemID: hand.ItemID, Count: 1}
 	if !ReadComponent(&probe, name, want) {
