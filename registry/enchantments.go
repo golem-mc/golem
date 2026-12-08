@@ -145,8 +145,9 @@ type EnchAttribute struct {
 	Amount    *EnchLevelValue
 }
 
-// EnchEntityEffect is one hit or projectile-spawned effect; all_of sets several fields.
+// EnchEntityEffect is one hit or projectile-spawned effect, or an all_of list of effects.
 type EnchEntityEffect struct {
+	AllOf            []EnchEntityEffect
 	Explode          *EnchExplode
 	SummonEntity     string
 	PlaySound        *EnchPlaySound
@@ -161,6 +162,27 @@ type EnchEntityEffect struct {
 	SetProperties    *EnchSetProperties
 	Particles        *EnchParticles
 	Summon           *EnchSummon
+}
+
+// Empty reports whether e carries no effect.
+func (e EnchEntityEffect) Empty() bool {
+	return len(e.AllOf) == 0 && e.Explode == nil && e.SummonEntity == "" && e.PlaySound == nil &&
+		e.Duration == nil && e.MobEffect == nil && e.DamageEntity == nil && e.ChangeItemDamage == nil &&
+		e.ApplyExhaustion == nil && e.ApplyImpulse == nil && e.RunFunction == "" && e.Replace == nil &&
+		e.SetProperties == nil && e.Particles == nil && e.Summon == nil
+}
+
+// Each calls fn for every leaf effect in e, walking AllOf in order.
+func (e EnchEntityEffect) Each(fn func(EnchEntityEffect)) {
+	if len(e.AllOf) > 0 {
+		for _, sub := range e.AllOf {
+			sub.Each(fn)
+		}
+		return
+	}
+	if !e.Empty() {
+		fn(e)
+	}
 }
 
 // EnchBlockPredicate is the block predicate of a replace effect: a kind (matching_blocks, matching_block_tag, matching_fluids, matching_biomes, solid, replaceable, has_sturdy_face, would_survive, inside_world_bounds, height_range, volume_match, unobstructed, not, all_of, any_of, true) over the block at the predicate's own offset from the tested position.
@@ -226,14 +248,16 @@ type EnchParticles struct {
 	Speed                EnchFloatRange
 }
 
-// EnchSummon is a summon_entity effect: one of Entities is picked at random.
+// EnchSummon is a summon_entity effect: one of Tag or Entities is picked at random.
 type EnchSummon struct {
+	Tag      string
 	Entities []string
 	JoinTeam bool
 }
 
-// EnchApplyImpulse is an apply_impulse effect along the user's look (the direction (0, 0, 1) in its own frame), scaled per axis by CoordinateScale, then by Magnitude at the level.
+// EnchApplyImpulse is an apply_impulse effect along Direction in the user's look frame, scaled per axis by CoordinateScale, then by Magnitude at the level.
 type EnchApplyImpulse struct {
+	Direction       [3]float32
 	CoordinateScale [3]float32
 	Magnitude       *EnchLevelValue
 }
@@ -293,9 +317,11 @@ type EnchDamageEntity struct {
 	Min, Max   *EnchLevelValue
 }
 
-// EnchMobEffect is apply_mob_effect's effect, with the amplifier and duration (seconds) ranges rolled at the enchantment's level.
+// EnchMobEffect is apply_mob_effect's effect: one of Name, Tag or Names (a holder set of mob effects), with the amplifier and duration (seconds) ranges rolled at the enchantment's level.
 type EnchMobEffect struct {
 	Name         string
+	Tag          string
+	Names        []string
 	MinAmplifier *EnchLevelValue
 	MaxAmplifier *EnchLevelValue
 	MinDuration  *EnchLevelValue

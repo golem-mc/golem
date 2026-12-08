@@ -2,6 +2,7 @@ package rules
 
 import (
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/registry"
 )
 
 type locatedKey struct {
@@ -48,7 +49,15 @@ func (s *LocatedState) Step(slot string, stack protocol.ItemStack, ctx *EnchCont
 			case matched:
 				now := make([]LocatedAction, 0, end-i)
 				for _, entry := range entries[i:end] {
-					now = append(now, LocatedAction{Slot: slot, Enchantment: ench.def.Name, Level: ench.level, Entry: entry})
+					if entry.Attribute != nil {
+						now = append(now, LocatedAction{Slot: slot, Enchantment: ench.def.Name, Level: ench.level, Entry: entry})
+						continue
+					}
+					entry.Effect.Each(func(e registry.EnchEntityEffect) {
+						one := entry
+						one.Effect = e
+						now = append(now, LocatedAction{Slot: slot, Enchantment: ench.def.Name, Level: ench.level, Entry: one})
+					})
 				}
 				if s.active == nil {
 					s.active = map[locatedKey][]LocatedAction{}

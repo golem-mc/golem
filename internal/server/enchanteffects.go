@@ -41,22 +41,28 @@ func (s *Server) applyPackEffects(w *world.World, e registry.EnchEntityEffect, l
 		s.spawnEnchantParticles(w, p, t)
 	}
 	if sm := e.Summon; sm != nil {
-		kind := sm.Entities[s.levelRng.Intn(len(sm.Entities))]
-		entry := t.uuid.String()
-		if t.player {
-			entry = t.name
+		entities := sm.Entities
+		if sm.Tag != "" {
+			entities, _ = registry.EntityTypeTagMembers(sm.Tag)
 		}
-		team, _ := s.scoreboard.PlayerTeam(entry)
-		if !sm.JoinTeam || team == "" {
-			s.runEnchantLine(w, fmt.Sprintf("summon %s %s %s %s", kind, fnum(t.x), fnum(t.y), fnum(t.z)))
-		} else {
-			id := uuid.New()
-			var w4 [4]int32
-			for i := range w4 {
-				w4[i] = int32(binary.BigEndian.Uint32(id[4*i:]))
+		if len(entities) > 0 {
+			kind := entities[s.levelRng.Intn(len(entities))]
+			entry := t.uuid.String()
+			if t.player {
+				entry = t.name
 			}
-			s.runEnchantLine(w, fmt.Sprintf("summon %s %s %s %s {UUID:[I;%d,%d,%d,%d]}", kind, fnum(t.x), fnum(t.y), fnum(t.z), w4[0], w4[1], w4[2], w4[3]))
-			s.scoreboard.JoinTeam(team, []string{id.String()})
+			team, _ := s.scoreboard.PlayerTeam(entry)
+			if !sm.JoinTeam || team == "" {
+				s.runEnchantLine(w, fmt.Sprintf("summon %s %s %s %s", kind, fnum(t.x), fnum(t.y), fnum(t.z)))
+			} else {
+				id := uuid.New()
+				var w4 [4]int32
+				for i := range w4 {
+					w4[i] = int32(binary.BigEndian.Uint32(id[4*i:]))
+				}
+				s.runEnchantLine(w, fmt.Sprintf("summon %s %s %s %s {UUID:[I;%d,%d,%d,%d]}", kind, fnum(t.x), fnum(t.y), fnum(t.z), w4[0], w4[1], w4[2], w4[3]))
+				s.scoreboard.JoinTeam(team, []string{id.String()})
+			}
 		}
 	}
 	if x := e.Explode; x != nil {

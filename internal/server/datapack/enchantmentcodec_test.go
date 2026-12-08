@@ -99,7 +99,7 @@ func TestDecodeEnchantmentItemSets(t *testing.T) {
 		"max_level":2,
 		"effects":{"minecraft:damage":[{"effect":{"type":"minecraft:add","value":{"type":"minecraft:linear","base":5,"per_level_above_first":5}}}],
 			"minecraft:tick":[],
-			"minecraft:post_attack":[{"enchanted":"attacker","affected":"victim","effect":{"type":"minecraft:apply_impulse","direction":[0,1,0],"coordinate_scale":[1,1,1],"magnitude":1}}]}}`), nil)
+			"minecraft:post_attack":[{"enchanted":"attacker","affected":"victim","effect":{"type":"minecraft:play_sound","sound":"minecraft:block.note_block.pling","volume":1,"pitch":{"type":"minecraft:clamped_normal"}}}]}}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +241,53 @@ func TestDecodeEnchantmentPositionSourceNames(t *testing.T) {
 		_, dropped, err := DecodeEnchantmentWith("example:pos", []byte(raw), nil)
 		if (err == nil && len(dropped) == 0) != tc.ok {
 			t.Errorf("%s: err %v, dropped %v, want ok=%t", tc.typ, err, dropped, tc.ok)
+		}
+	}
+}
+
+func TestDecodeEnchantmentGeneralEntityEffects(t *testing.T) {
+	t.Parallel()
+	wrap := func(effect string) []byte {
+		return []byte(`{"supported_items":"minecraft:iron_sword","max_level":1,"effects":{"minecraft:post_attack":[{"enchanted":"attacker","affected":"victim","effect":` + effect + `}]}}`)
+	}
+	def, dropped, err := DecodeEnchantmentWith("pk:all", wrap(`{"type":"minecraft:all_of","effects":[
+		{"type":"minecraft:apply_mob_effect","to_apply":["minecraft:slowness","weakness"],"min_duration":2,"max_duration":2,"min_amplifier":0,"max_amplifier":0},
+		{"type":"minecraft:apply_mob_effect","to_apply":"#pk:debuffs","min_duration":3,"max_duration":3,"min_amplifier":1,"max_amplifier":1},
+		{"type":"minecraft:apply_impulse","direction":[0,1,0],"coordinate_scale":[1,2,1],"magnitude":0.5},
+		{"type":"minecraft:apply_impulse","direction":[1,0,0],"coordinate_scale":[1,1,1],"magnitude":1},
+		{"type":"minecraft:summon_entity","entity":"#pk:minions","join_team":true},
+		{"type":"minecraft:summon_entity","entity":["minecraft:zombie","skeleton"]}
+	]}`), nil)
+	if err != nil || len(dropped) != 0 {
+		t.Fatalf("decode: err=%v dropped=%v", err, dropped)
+	}
+	all := def.Effects.PostAttack[0].Effect.AllOf
+	if len(all) != 6 {
+		t.Fatalf("all_of len = %d, want 6", len(all))
+	}
+	if !slices.Equal(all[0].MobEffect.Names, []string{"minecraft:slowness", "minecraft:weakness"}) {
+		t.Errorf("mob effect list = %+v", all[0].MobEffect)
+	}
+	if all[1].MobEffect.Tag != "pk:debuffs" {
+		t.Errorf("mob effect tag = %+v", all[1].MobEffect)
+	}
+	if all[2].ApplyImpulse.Direction != [3]float32{0, 1, 0} || all[3].ApplyImpulse.Direction != [3]float32{1, 0, 0} {
+		t.Errorf("impulses = %+v, %+v", all[2].ApplyImpulse, all[3].ApplyImpulse)
+	}
+	if all[4].Summon.Tag != "pk:minions" || !all[4].Summon.JoinTeam {
+		t.Errorf("summon tag = %+v", all[4].Summon)
+	}
+	if !slices.Equal(all[5].Summon.Entities, []string{"minecraft:zombie", "minecraft:skeleton"}) {
+		t.Errorf("summon list = %+v", all[5].Summon)
+	}
+	for _, bad := range []string{
+		`{"type":"minecraft:apply_mob_effect","to_apply":["#pk:debuffs"],"min_duration":1,"max_duration":1,"min_amplifier":0,"max_amplifier":0}`,
+		`{"type":"minecraft:apply_mob_effect","to_apply":"minecraft:no_such_effect","min_duration":1,"max_duration":1,"min_amplifier":0,"max_amplifier":0}`,
+		`{"type":"minecraft:summon_entity","entity":["#pk:minions"]}`,
+		`{"type":"minecraft:summon_entity","entity":"minecraft:no_such_entity"}`,
+	} {
+		if _, _, err := DecodeEnchantmentWith("pk:bad", wrap(bad), nil); err == nil {
+			t.Errorf("%s: decoded, want error", bad)
 		}
 	}
 }

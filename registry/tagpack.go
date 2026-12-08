@@ -76,9 +76,9 @@ type PackTag struct {
 // PackTags holds the data packs' tags by registry name, then tag name.
 type PackTags map[string]map[string]PackTag
 
-// PackTagRegistries lists the registries whose tags a data pack can change: the block, item, entity type and fluid registries and every synchronized registry the server sends tags for.
+// PackTagRegistries lists the registries whose tags a data pack can change: the block, item, entity type, fluid and mob effect registries and every synchronized registry the server sends tags for.
 func PackTagRegistries() []string {
-	out := []string{"minecraft:block", "minecraft:item", "minecraft:entity_type", "minecraft:fluid"}
+	out := []string{"minecraft:block", "minecraft:item", "minecraft:entity_type", "minecraft:fluid", "minecraft:mob_effect"}
 	for _, r := range Tags {
 		out = append(out, r.Registry)
 	}
@@ -185,6 +185,22 @@ func BuildPackTags(packs PackTags) (*TagLookup, []string) {
 		}
 		if r.Registry == "minecraft:block" {
 			blocks = res.tags
+		}
+	}
+	if pack := packs["minecraft:mob_effect"]; len(pack) > 0 {
+		res, probs := resolveTags(nil, nil, pack, func(n string) bool { _, ok := MobEffectID(n); return ok })
+		problems = append(problems, probs...)
+		if len(res.order) > 0 {
+			reg := BuiltinTaggedRegistry{Registry: "minecraft:mob_effect"}
+			for _, name := range res.order {
+				ids := make([]int32, 0, len(res.tags[name]))
+				for _, n := range res.tags[name] {
+					id, _ := MobEffectID(n)
+					ids = append(ids, id)
+				}
+				reg.Tags = append(reg.Tags, BuiltinTag{Name: name, IDs: ids})
+			}
+			builtin = append(builtin, reg)
 		}
 	}
 	lookup := newTagLookup(sync, builtin, blocks)
