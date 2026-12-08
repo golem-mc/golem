@@ -431,9 +431,9 @@ func (c *client) shotCrossbowAdvancements(item protocol.ItemStack) {
 	}
 }
 
-func (c *client) villagerTradeAdvancements() {
+func (c *client) villagerTradeAdvancements(villager func() rules.LootEntity, item protocol.ItemStack) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.VillagerTrade(time.Now())
+		progress.VillagerTrade(advancement.Entity{Loot: villager}, item, time.Now())
 	}
 }
 
