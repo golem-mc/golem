@@ -454,6 +454,21 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 		c.unmodelled = conditions.has("player")
 		c.location = r.loot.conditions([]any{map[string]any{
 			"condition": "minecraft:block_state_property", "block": singleRegistryName(conditions, "blocks"), "properties": map[string]any(state)}}, where)
+	case "minecraft:slide_down_block":
+		if !keysWithin(conditions, "blocks", "state", "player") {
+			unknown("slide_down_block conditions")
+		}
+		r.lootContexts(where, conditions, &c, "player")
+		if conditions.has("blocks") || conditions.has("state") {
+			cond := map[string]any{"condition": "minecraft:match_block"}
+			if conditions.has("blocks") {
+				cond["blocks"] = conditions["blocks"]
+			}
+			if conditions.has("state") {
+				cond["state"] = conditions["state"]
+			}
+			c.location = r.loot.conditions([]any{cond}, where)
+		}
 	}
 	return c
 }
