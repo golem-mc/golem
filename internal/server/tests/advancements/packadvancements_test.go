@@ -1015,6 +1015,100 @@ func thrownHit(t *testing.T, srv *server.Server, c *servertest.Client, kind, pro
 	servertest.UntilTicks(t, srv, 20, "the criterion", func() bool { return obtained(srv, "any") })
 }
 
+func TestPackFishingRodHookedChecksRodEntityAndHookedItem(t *testing.T) {
+	cfg, data := packConfig(t)
+	dir := filepath.Join(data, "pk", "advancement")
+	lureRod := `"rod":{"items":"minecraft:fishing_rod","predicates":{"minecraft:enchantments":[{"enchantments":"minecraft:lure","levels":{"min":2}}]}}`
+	entityOf := func(kind string) string {
+		return `"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:` + kind + `"}}]`
+	}
+	packCriterion(t, dir, "lure_cow", "fishing_rod_hooked",
+		`{`+lureRod+`,`+entityOf("cow")+`}`)
+	packCriterion(t, dir, "hooked_diamond", "fishing_rod_hooked",
+		`{`+entityOf("item")+`,"item":{"items":"minecraft:diamond"}}`)
+	packCriterion(t, dir, "bobber_catch", "fishing_rod_hooked",
+		`{`+lureRod+`,`+entityOf("fishing_bobber")+`}`)
+
+	srv, c := joinOp(t, cfg, "Packer")
+	c.MoveTo(0.5, 64, 0.5, -90, 10)
+	c.Settle()
+	servertest.HoldTicks(t, srv)
+
+	plainRod := servertest.ItemStack(t, "minecraft:fishing_rod", 1)
+	lure2Rod := servertest.EnchantedStack(t, "minecraft:fishing_rod", "minecraft:lure", 2)
+
+	castAndReel := func(yaw, pitch float32, ticks int) {
+		servertest.UseHeld(c, yaw, pitch)
+		c.Settle()
+		servertest.RunTicks(t, srv, ticks)
+		servertest.UseHeld(c, yaw, pitch)
+		c.Settle()
+		servertest.RunTicks(t, srv, 2)
+	}
+
+	srv.GiveSlot("Packer", player.HotbarSlot, lure2Rod)
+	pig := srv.SpawnMob("minecraft:pig", 3.5, 64, 0.5)
+	srv.SetMobNoAI(pig)
+	castAndReel(-90, 10, 10)
+	if obtained(srv, "lure_cow") {
+		t.Fatal("hooking a pig with a lure II rod granted pk:lure_cow")
+	}
+	srv.RunLine("kill @e[type=minecraft:pig]")
+	servertest.RunTicks(t, srv, 1)
+
+	srv.GiveSlot("Packer", player.HotbarSlot, plainRod)
+	cow := srv.SpawnMob("minecraft:cow", 3.5, 64, 0.5)
+	srv.SetMobNoAI(cow)
+	castAndReel(-90, 10, 10)
+	if obtained(srv, "lure_cow") {
+		t.Fatal("hooking a cow with an unenchanted rod granted pk:lure_cow")
+	}
+
+	srv.GiveSlot("Packer", player.HotbarSlot, lure2Rod)
+	castAndReel(-90, 10, 10)
+	if !obtained(srv, "lure_cow") {
+		t.Fatal("hooking a cow with a lure II rod did not grant pk:lure_cow")
+	}
+	srv.RunLine("kill @e[type=minecraft:cow]")
+	servertest.RunTicks(t, srv, 1)
+
+	c.MoveTo(0.5, 64, 0.5, -90, 0)
+	c.Settle()
+	srv.RunLine(`summon minecraft:item 2.5 65.5 0.5 {Item:{id:"minecraft:dirt",count:1},NoGravity:1b,PickupDelay:32767}`)
+	castAndReel(-90, 0, 10)
+	if obtained(srv, "hooked_diamond") {
+		t.Fatal("hooking a dirt item granted pk:hooked_diamond")
+	}
+	srv.RunLine("kill @e[type=minecraft:item]")
+	servertest.RunTicks(t, srv, 1)
+	srv.RunLine(`summon minecraft:item 2.5 65.5 0.5 {Item:{id:"minecraft:diamond",count:1},NoGravity:1b,PickupDelay:32767}`)
+	castAndReel(-90, 0, 10)
+	if !obtained(srv, "hooked_diamond") {
+		t.Fatal("hooking a diamond item did not grant pk:hooked_diamond")
+	}
+
+	for x := int32(1); x <= 3; x++ {
+		for z := int32(2); z <= 4; z++ {
+			srv.SetBlock(x, 63, z, servertest.MustState(t, "minecraft:water", nil))
+		}
+	}
+	c.MoveTo(2.5, 64, 1.5, 0, 40)
+	c.Settle()
+	servertest.UseHeld(c, 0, 40)
+	c.Settle()
+	servertest.RunTicks(t, srv, 20)
+	if !srv.WindBobberBite("Packer") {
+		t.Fatal("no bobber was out to wind a bite")
+	}
+	servertest.RunTicks(t, srv, 1)
+	servertest.UseHeld(c, 0, 40)
+	c.Settle()
+	servertest.RunTicks(t, srv, 2)
+	if !obtained(srv, "bobber_catch") {
+		t.Fatal("catching from water with a lure II rod did not grant pk:bobber_catch")
+	}
+}
+
 func TestPackSlideDownBlockTestsBlockAndState(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")

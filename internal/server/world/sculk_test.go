@@ -55,9 +55,13 @@ func TestMobVibrationSurvivesListenerSaveWithoutShrieking(t *testing.T) {
 	w.SetBlock(8, GroundLevel, 8, registry.BlockSculkSensor.DefaultState())
 	w.SetBlock(9, GroundLevel, 8, registry.BlockAmethystBlock.DefaultState())
 	w.SetBlock(8, GroundLevel, 9, registry.BlockSculkShrieker.DefaultState())
+	key := blockKey{8, GroundLevel, 8}
+	p.Vibrate(Vibration{X: 8.5, Y: float64(GroundLevel) + 0.5, Z: 10.5, Event: registry.GameEventEat, Frequency: 0})
+	if p.listeners[key] != nil {
+		t.Fatal("sculk sensor accepted zero-frequency vibration")
+	}
 	source := uuid.New()
 	p.Vibrate(Vibration{X: 8.5, Y: float64(GroundLevel) + 0.5, Z: 10.5, Event: registry.GameEventEat, Frequency: 8, Mob: source})
-	key := blockKey{8, GroundLevel, 8}
 	for _, inFlight := range []bool{false, true} {
 		if inFlight {
 			p.Tick(1)

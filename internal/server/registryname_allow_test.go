@@ -193,6 +193,7 @@ var registryItemNameAllowed = map[string]nameAllowance{
 	"registry/stackvillager.go: string item lookup":                                   {count: 1, boundary: "registry table loading"},
 	"registry/jukeboxsongs.go: string item lookup":                                    {count: 1, boundary: "registry table loading"},
 	"registry/stackfireworks.go: literal item ID lookup":                              {count: 1, issue: 6380},
+	"registry/tagpack.go: comparison with an item name literal":                       {count: 2, boundary: "registry table loading"},
 	"internal/server/entity/vault.go: literal item ID lookup":                         {count: 1, issue: 6380},
 	"internal/server/entity/villagerfood.go: literal item ID lookup":                  {count: 5, issue: 6380},
 	"internal/server/pickentity.go: string item lookup":                               {count: 1, issue: 6380},

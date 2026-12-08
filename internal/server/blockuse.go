@@ -319,8 +319,7 @@ func (c *client) ejectJukebox(w *world.World, be *world.BlockEntity, x, y, z int
 	}
 	c.srv.setJukeboxHasRecord(w, x, y, z, false)
 	if playing && jukeboxStillSilent(be) {
-		c.srv.broadcastLevelEvent(w,
-			protocol.WorldEventJukeboxStop, x, y, z, 0)
+		c.srv.stopJukebox(w, x, y, z, w.BlockAt(x, y, z))
 	}
 	c.srv.spawnJukeboxRecord(w, x, y, z, disc)
 	return true

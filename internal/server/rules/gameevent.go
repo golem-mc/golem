@@ -51,13 +51,9 @@ const (
 	GameEventTeleport                    GameEvent = registry.GameEventTeleport
 )
 
-var ignoredWhenSneaking = [registry.GameEventCount]bool{
-	registry.GameEventHitGround: true, registry.GameEventProjectileShoot: true, registry.GameEventStep: true,
-	registry.GameEventSwim: true, registry.GameEventItemInteractStart: true, registry.GameEventItemInteractFinish: true,
-}
-
 func HiddenBySneaking(ev GameEvent, ctx GameEventContext) bool {
-	return ctx.Sneaking && !ctx.Spectator && world.VibrationFrequency(ev) != 0 && ignoredWhenSneaking[ev]
+	return ctx.Sneaking && !ctx.Spectator && ev.InTag(registry.GameEventTagIDVibrations) &&
+		ev.InTag(registry.GameEventTagIDIgnoreVibrationsSneaking)
 }
 
 type GameEventContext struct {
@@ -75,15 +71,15 @@ type GameEventContext struct {
 }
 
 func VibrationOf(ev GameEvent, x, y, z float64, ctx GameEventContext) (world.Vibration, bool) {
-	freq := world.VibrationFrequency(ev)
-	if freq == 0 || ctx.Spectator || ctx.Dampens || (ctx.Sneaking && ignoredWhenSneaking[ev]) {
+	if (!ev.InTag(registry.GameEventTagIDVibrations) && !ev.InTag(registry.GameEventTagIDShriekerCanListen)) ||
+		ctx.Spectator || ctx.Dampens || (ctx.Sneaking && ev.InTag(registry.GameEventTagIDIgnoreVibrationsSneaking)) {
 		return world.Vibration{}, false
 	}
 	if registry.BlockOf(ctx.Affected).InTag(registry.TagIDDampensVibrations) {
 		return world.Vibration{}, false
 	}
 	return world.Vibration{
-		X: x, Y: y, Z: z, Event: ev, Frequency: freq,
+		X: x, Y: y, Z: z, Event: ev, Frequency: world.VibrationFrequency(ev),
 		PlaceOrDestroy: ev == GameEventBlockPlace || ev == GameEventBlockDestroy,
 		Player:         ctx.Player,
 		Mob:            ctx.Mob,

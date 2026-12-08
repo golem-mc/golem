@@ -274,6 +274,19 @@ func (decoder ResourceDecoder) advSetTestedItem(c *registry.AdvancementCriterion
 	}
 }
 
+func (decoder ResourceDecoder) advItemPredicate(v any) (*registry.ItemPredicate, bool) {
+	predicate := object(v, "an item predicate")
+	if !keysWithin(predicate, "items", "count", "components", "predicates") {
+		return nil, false
+	}
+	if items, has := predicate["items"]; has {
+		decoder.advItems(items)
+	}
+	needsFullItemPredicate(predicate)
+	full := decoder.tags.DecodeItemPredicate(nbtOf(predicate))
+	return &full, true
+}
+
 func (decoder ResourceDecoder) advLocations(contexts []any, c *registry.AdvancementCriterion) {
 	var rest []any
 	for _, x := range contexts {
@@ -492,7 +505,8 @@ func advTyped(v any) any {
 func advLootKeys(trigger string) []string {
 	switch trigger {
 	case "minecraft:player_interacted_with_entity", "minecraft:player_sheared_equipment", "minecraft:tame_animal",
-		"minecraft:summoned_entity", "minecraft:thrown_item_picked_up_by_entity", "minecraft:thrown_item_picked_up_by_player":
+		"minecraft:summoned_entity", "minecraft:thrown_item_picked_up_by_entity", "minecraft:thrown_item_picked_up_by_player",
+		"minecraft:fishing_rod_hooked":
 		return []string{"player", "entity"}
 	case "minecraft:bred_animals":
 		return []string{"player", "parent", "partner", "child"}
@@ -521,10 +535,20 @@ func (decoder ResourceDecoder) advTrigger(name, trigger string, conditions obj) 
 	c := registry.AdvancementCriterion{Name: name, Trigger: trigger}
 	only := func(keys ...string) { advOnly(&c, conditions, keys...) }
 	switch trigger {
-	case "minecraft:consume_item", "minecraft:shot_crossbow", "minecraft:filled_bucket", "minecraft:fishing_rod_hooked",
+	case "minecraft:consume_item", "minecraft:shot_crossbow", "minecraft:filled_bucket",
 		"minecraft:used_totem", "minecraft:using_item":
 		only("item")
 		decoder.advSetTestedItem(&c, conditions, "item")
+	case "minecraft:fishing_rod_hooked":
+		only("item", "rod")
+		decoder.advSetTestedItem(&c, conditions, "item")
+		if v, ok := conditions["rod"]; ok {
+			if rod, ok := decoder.advItemPredicate(v); ok {
+				c.Rod = rod
+			} else {
+				c.Unmodelled = true
+			}
+		}
 	case "minecraft:inventory_changed":
 		only("items", "slots")
 		decoder.advSetTestedItems(&c, conditions)
@@ -543,7 +567,7 @@ func (decoder ResourceDecoder) advTrigger(name, trigger string, conditions obj) 
 		}
 	case "minecraft:brewed_potion":
 		only("potion")
-		advBrewedPotion(&c, conditions["potion"])
+		decoder.advBrewedPotion(&c, conditions["potion"])
 	case "minecraft:slept_in_bed":
 		only()
 	case "minecraft:player_killed_entity", "minecraft:entity_killed_player", "minecraft:cured_zombie_villager", "minecraft:tick":
@@ -848,7 +872,7 @@ func advSilkLikeEnchantment(item obj) (string, bool) {
 	return registry.Qualify(id), true
 }
 
-func advBrewedPotion(c *registry.AdvancementCriterion, v any) {
+func (decoder ResourceDecoder) advBrewedPotion(c *registry.AdvancementCriterion, v any) {
 	if v == nil {
 		return
 	}
@@ -861,12 +885,8 @@ func advBrewedPotion(c *registry.AdvancementCriterion, v any) {
 	if !ok {
 		return
 	}
-	if tag, ok := names.(string); ok && strings.HasPrefix(tag, "#") {
-		c.Unmodelled = true
-		return
-	}
 	c.Potions = []int32{}
-	for _, name := range holderSet(names, "potion", nil) {
+	for _, name := range holderSet(names, "potion", decoder.tags.PotionTagMembers) {
 		id, ok := registry.PotionID(registry.Qualify(name))
 		if !ok {
 			fail("unknown potion %s", name)

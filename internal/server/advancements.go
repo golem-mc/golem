@@ -459,9 +459,9 @@ func (c *client) brewedPotionAdvancements(potions []int32) {
 	}
 }
 
-func (c *client) fishingRodHookedAdvancements(caught []protocol.ItemStack) {
+func (c *client) fishingRodHookedAdvancements(rod protocol.ItemStack, entity func() rules.LootEntity, items []protocol.ItemStack) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.FishingRodHooked(caught, time.Now())
+		progress.FishingRodHooked(rod, entity, items, time.Now())
 	}
 }
 

@@ -282,19 +282,21 @@ type LootMatchBlock struct {
 // LootLocationCheck requires the block at an offset to be a given block in one of the named states, and its biome to be one of the named (the tall grass halves check each other, the mineshaft disc its cave); a part the table left empty asks after nothing.
 type LootLocationCheck struct {
 	Block                     string
+	Blocks                    []string
 	Properties                []LootStateProperty
 	Biomes                    []string
 	OffsetX, OffsetY, OffsetZ int32
 
 	Position *[3]AdvancementRange
 	// Dimension is the dimension's name the roll must happen in; empty asks after none.
-	Dimension  string
-	Structures []string
-	Smokey     *bool
-	Light      *AdvancementRange
-	Fluid      *LootFluidCheck
-	CanSeeSky  *bool
-	BlockNBT   nbt.CompoundTag
+	Dimension       string
+	Structures      []string
+	Smokey          *bool
+	Light           *AdvancementRange
+	Fluid           *LootFluidCheck
+	CanSeeSky       *bool
+	BlockNBT        nbt.CompoundTag
+	BlockComponents *ItemPredicate
 }
 
 // LootFluidCheck is a FluidPredicate: Fluids are the fluid names accepted (nil any) and Properties the exact fluid state properties required.

@@ -8,8 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/golem-mc/golem/internal/config"
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
@@ -260,4 +263,98 @@ func TestTestRunCommands(t *testing.T) {
 	servertest.RunTicks(t, srv, 3)
 	servertest.ExpectBlockNamed(t, srv, 12, 64, 51, "minecraft:test_instance_block", nil)
 	servertest.RunTicks(t, srv, 3)
+}
+
+func TestStartTestBlockResetUnpowersAndTurnsOffLamp(t *testing.T) {
+	t.Cleanup(func() { registry.ApplyPackRegistries(nil) })
+	cfg := servertest.BlockTestConfig()
+	cfg.LevelName = t.TempDir()
+	cfg.ViewDistance, cfg.SimulationDistance = config.MinDistance, config.MinDistance
+	dir := filepath.Join(cfg.LevelName, "datapacks", "p")
+	for name, body := range map[string]string{
+		"pack.mcmeta": `{"pack":{"description":"p"}}`,
+		"data/minecraft/test_instance/lamp.json": `{"type":"minecraft:block_based","environment":"minecraft:default",
+			"structure":"minecraft:lamp","max_ticks":100}`,
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	freeze := func(s *server.Server) { servertest.FreezeUntilHeld(t, s) }
+	srv, c := servertest.Join(t, cfg, "Tester", servertest.OpsListing(t, "Tester"), freeze)
+	servertest.HoldTicks(t, srv)
+	c.Settle()
+
+	c.ChatCommand("test create minecraft:lamp 3")
+	servertest.AwaitCommandFeedbackText(t, c, "commands.test.create.success", protocol.Text{Text: "minecraft:lamp"})
+	servertest.Setblock(t, c, 2, 66, 5, "minecraft:test_block[mode=start]")
+	servertest.Setblock(t, c, 1, 66, 5, "minecraft:redstone_lamp")
+	servertest.Setblock(t, c, 0, 66, 4, "minecraft:test_block[mode=accept]")
+	c.TestInstanceBlockAction(0, 64, 3, servertest.TestInstanceSave, servertest.TestInstanceData{
+		Test: "minecraft:lamp",
+		Size: [3]int32{3, 3, 3},
+	})
+	c.Settle()
+
+	expectPowered := func(t *testing.T, s *server.Server, want nbt.Byte) {
+		t.Helper()
+		tag, ok := s.OverworldWorld().BlockEntityTag(2, 66, 5)
+		if !ok {
+			t.Fatalf("missing test_block entity at (2,66,5)")
+		}
+		if got, _ := nbt.Get[nbt.Byte](tag, "powered"); got != want {
+			t.Errorf("test_block powered = %d, want %d", got, want)
+		}
+	}
+
+	c.ChatCommand("execute positioned 0 64 3 run test runclosest")
+	servertest.AwaitCommandFeedbackText(t, c, "commands.test.run.running", servertest.NumberText(1))
+	c.Settle()
+	servertest.RunTicks(t, srv, 3)
+	expectPowered(t, srv, 1)
+	servertest.ExpectBlockNamed(t, srv, 1, 66, 5, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
+
+	c.ChatCommand("test stop")
+	c.ChatCommand("execute positioned 0 64 3 run test resetclosest")
+	servertest.AwaitCommandFeedbackText(t, c, "commands.test.reset.success", servertest.NumberText(1))
+	servertest.RunTicks(t, srv, 5)
+	expectPowered(t, srv, 0)
+	servertest.ExpectBlockNamed(t, srv, 1, 66, 5, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
+
+	c.ChatCommand("execute positioned 0 64 3 run test runclosest")
+	servertest.AwaitCommandFeedbackText(t, c, "commands.test.run.running", servertest.NumberText(1))
+	c.Settle()
+	servertest.RunTicks(t, srv, 3)
+	expectPowered(t, srv, 1)
+	servertest.ExpectBlockNamed(t, srv, 1, 66, 5, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
+	c.Conn.Close()
+	srv.Shutdown()
+
+	pos := world.ChunkPos{X: 0, Z: 0}
+	path := servertest.ChunkRegionPath(cfg.LevelName, pos)
+	root := servertest.ReadBlockChunkNBT(t, path, pos)
+	root["block_ticks"] = nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+		nbt.Compound{
+			"i": nbt.String("minecraft:test_block"),
+			"x": nbt.Int(2), "y": nbt.Int(66), "z": nbt.Int(5),
+			"t": nbt.Int(1), "p": nbt.Int(0),
+		},
+	}}
+	rec := servertest.ZlibChunkRecord(t, root)
+	servertest.EditChunkRecord(t, path, pos, func([]byte) []byte { return rec })
+
+	restarted := *cfg
+	back, _ := servertest.Join(t, &restarted, "Tester", servertest.OpsListing(t, "Tester"), freeze)
+	servertest.HoldTicks(t, back)
+	expectPowered(t, back, 1)
+	servertest.ExpectBlockNamed(t, back, 1, 66, 5, "minecraft:redstone_lamp", map[string]string{"lit": "true"})
+
+	servertest.RunTicks(t, back, 1)
+	expectPowered(t, back, 0)
+	servertest.RunTicks(t, back, 4)
+	servertest.ExpectBlockNamed(t, back, 1, 66, 5, "minecraft:redstone_lamp", map[string]string{"lit": "false"})
 }

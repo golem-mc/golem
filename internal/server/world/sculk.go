@@ -46,7 +46,6 @@ type Vibration struct {
 	Frequency      int
 	Radius         int
 	PlaceOrDestroy bool
-	Clicking       bool
 	Player         uuid.UUID
 	Mob            uuid.UUID
 }
@@ -123,7 +122,7 @@ func (w *World) vibrationListenersNear(cx, cy, cz, r int32, buf []blockKey) []bl
 }
 
 func (p *Physics) Vibrate(v Vibration) {
-	if v.Frequency <= 0 && !v.Clicking {
+	if !v.Event.InTag(registry.GameEventTagIDVibrations) && !v.Event.InTag(registry.GameEventTagIDShriekerCanListen) {
 		return
 	}
 	sensors := p.w.vibrationListenersNear(floorCell(v.X), floorCell(v.Y), floorCell(v.Z), calibratedSensorRange, nil)
@@ -196,11 +195,16 @@ func (p *Physics) offerVibration(v Vibration, sensors []blockKey) {
 		}
 		sensorState := p.w.BlockAt(key.x, key.y, key.z)
 		block := registry.BlockOf(sensorState)
-		if v.Clicking {
-			if block != registry.BlockSculkShrieker || registry.StateValue(sensorState, registry.PropShrieking) != "false" || v.Player == uuid.Nil {
+		switch {
+		case block == registry.BlockSculkShrieker:
+			if !v.Event.InTag(registry.GameEventTagIDShriekerCanListen) || registry.StateValue(sensorState, registry.PropShrieking) != "false" || v.Player == uuid.Nil {
 				continue
 			}
-		} else if !isSculkSensor(block) || registry.StateValue(sensorState, registry.PropSculkSensorPhase) != "inactive" {
+		case isSculkSensor(block):
+			if v.Frequency <= 0 || !v.Event.InTag(registry.GameEventTagIDVibrations) || registry.StateValue(sensorState, registry.PropSculkSensorPhase) != "inactive" {
+				continue
+			}
+		default:
 			continue
 		}
 		r := int32(sensorRange(block))
@@ -344,7 +348,7 @@ func (p *Physics) receiveVibration(key blockKey, l *vibrationListener, changes *
 	p.sculkResonate(key, l.current.freq, l.current.player, l.current.mob)
 	click := Vibration{
 		X: float64(key.x) + 0.5, Y: float64(key.y) + 0.5, Z: float64(key.z) + 0.5,
-		Event: registry.GameEventSculkSensorTendrilsClicking, Clicking: true, Player: l.current.player, Mob: l.current.mob,
+		Event: registry.GameEventSculkSensorTendrilsClicking, Player: l.current.player, Mob: l.current.mob,
 	}
 	p.vibrateLocked(click)
 	p.effects = append(p.effects, Effect{ListenerEvent: &click})

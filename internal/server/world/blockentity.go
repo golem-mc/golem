@@ -1455,18 +1455,75 @@ type ItemComponents struct {
 	Extra           nbt.Compound
 }
 
+func (c ItemComponents) ApplyTo(stack *protocol.ItemStack) {
+	for name, value := range c.Extra {
+		registry.ReadComponent(stack, name, value)
+	}
+	if c.Container != nil {
+		stack.Container = c.Container
+	}
+	if c.CustomName != nil {
+		stack.CustomName = c.CustomName
+	}
+	if c.BannerPatterns != nil {
+		stack.SetBannerPatterns(c.BannerPatterns)
+	}
+	if c.Profile != nil {
+		stack.SetProfile(*c.Profile)
+	}
+	if c.NoteBlockSound != "" {
+		stack.SetNoteBlockSound(c.NoteBlockSound)
+	}
+	if c.Bees != nil {
+		stack.SetBees(c.Bees)
+	}
+	if c.PotDecorations != nil {
+		stack.SetPotDecorations(*c.PotDecorations)
+	}
+	if c.SignFront != nil {
+		stack.SetSignText(true, *c.SignFront)
+	}
+	if c.SignBack != nil {
+		stack.SetSignText(false, *c.SignBack)
+	}
+	if c.Waxed {
+		stack.SetWaxed()
+	}
+	stack.Lock = c.Lock
+	stack.ContainerLoot = c.ContainerLoot
+}
+
 func (w *World) ItemComponentsAt(x, y, z int32) (ItemComponents, bool) {
+	components, _, ok := w.itemComponentsAt(x, y, z)
+	return components, ok
+}
+
+func (w *World) BlockEntityComponents(x, y, z int32) (protocol.ItemStack, bool) {
+	components, kind, ok := w.itemComponentsAt(x, y, z)
+	if !ok {
+		return protocol.ItemStack{}, false
+	}
+	stack := protocol.ItemStack{ItemID: -1, Count: 1}
+	components.ApplyTo(&stack)
+	if stack.Container == nil && itemContainerKey(kind) == "Items" {
+		stack.Container = []protocol.ItemStack{}
+	}
+	return stack, true
+}
+
+func (w *World) itemComponentsAt(x, y, z int32) (ItemComponents, BlockEntityKind, bool) {
 	tag, ok := w.BlockEntityTag(x, y, z)
 	if !ok {
-		return ItemComponents{}, false
+		return ItemComponents{}, 0, false
 	}
 	tag = withoutTransient(tag)
 	kind, _ := nbt.Get[nbt.String](tag, "id")
 	typeID := BlockEntityTypeID(registry.Qualify(string(kind)))
 	if typeID < 0 {
-		return ItemComponents{}, false
+		return ItemComponents{}, 0, false
 	}
-	components, drop := collectImplicitComponents(kindOfID(string(kind)), tag)
+	beKind := kindOfID(string(kind))
+	components, drop := collectImplicitComponents(beKind, tag)
 	drop["id"] = true
 	drop["x"] = true
 	drop["y"] = true
@@ -1488,7 +1545,7 @@ func (w *World) ItemComponentsAt(x, y, z int32) (ItemComponents, bool) {
 		components.BlockEntityType = typeID
 		components.BlockEntityData = rest
 	}
-	return components, true
+	return components, beKind, true
 }
 
 func ImplicitComponentsOf(tag nbt.Compound) ItemComponents {

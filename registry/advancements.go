@@ -59,6 +59,8 @@ type AdvancementCriterion struct {
 	Items [][]int32
 	// ItemTests is parallel to Items, or nil when no predicate needs more than the item IDs: the full predicate of each entry that tests count, components or predicates, nil for a plain one.
 	ItemTests []*ItemPredicate
+	// Rod is a fishing_rod_hooked criterion's rod predicate; nil for any.
+	Rod *ItemPredicate
 	// Durability, Delta and Levels are an item_durability_changed criterion's remaining uses and change in them, and an enchanted_item criterion's levels spent; Potions the potion IDs a brewed_potion criterion accepts, nil for any.
 	Durability, Delta, Levels AdvancementRange
 	Potions                   []int32

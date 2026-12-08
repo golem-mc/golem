@@ -162,6 +162,17 @@ func canon(v reflect.Value) string {
 				}
 			}
 			return canonFields(reflect.ValueOf(c))
+		case registry.LootLocationCheck:
+			if c.Blocks != nil {
+				var terms []registry.LootCondition
+				for _, b := range c.Blocks {
+					one := c
+					one.Block, one.Blocks = b, nil
+					terms = append(terms, one)
+				}
+				return canon(reflect.ValueOf(registry.LootAnyOf{Terms: terms}))
+			}
+			return canonFields(reflect.ValueOf(c))
 		case registry.LootMatchBlock:
 			if c.Blocks != nil {
 				var terms []registry.LootCondition

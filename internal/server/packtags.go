@@ -40,19 +40,8 @@ func loadPackTags(dirs []string, skip func(file string, err error)) (registry.Pa
 		}
 		out[reg] = tags
 	}
-	for _, reg := range unappliedTagRegistries {
-		raw, err := datapack.LoadTags(dirs, strings.TrimPrefix(reg, "minecraft:"), skip)
-		if err != nil {
-			return nil, err
-		}
-		if len(raw) > 0 {
-			slog.Warn("Ignoring data pack tags of a registry whose tags are not loadable", "registry", reg, "tags", len(raw))
-		}
-	}
 	return out, nil
 }
-
-var unappliedTagRegistries = []string{"minecraft:game_event", "minecraft:potion", "minecraft:point_of_interest_type"}
 
 func (s *Server) preparePackTags(tags registry.PackTags) *registry.TagLookup {
 	if len(tags) == 0 && !s.packTagsApplied {
