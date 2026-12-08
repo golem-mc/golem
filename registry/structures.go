@@ -50,31 +50,38 @@ func cutHash(s string) (string, bool) {
 	return s, false
 }
 
+// PointOfInterestID returns the registry ID of a point-of-interest type, or false for an unknown name.
+func PointOfInterestID(id string) (int32, bool) {
+	i := slices.Index(pointOfInterestTypes, id)
+	return int32(i), i >= 0
+}
+
+func pointOfInterestTypeName(id int32) (string, bool) {
+	if id < 0 || int(id) >= len(pointOfInterestTypes) {
+		return "", false
+	}
+	return pointOfInterestTypes[id], true
+}
+
 // PointOfInterestTypeExists reports whether the point of interest registry holds the id.
 func PointOfInterestTypeExists(id string) bool { return slices.Contains(pointOfInterestTypes, id) }
 
 // PointOfInterestTagExists reports whether the point of interest registry has a tag of the name.
 func PointOfInterestTagExists(tag string) bool {
-	_, ok := PointOfInterestTagMembers(tag)
-	return ok
+	return CurrentTagLookup().PointOfInterestTagExists(tag)
+}
+
+// PointOfInterestTagExists reports whether this tag snapshot defines the point-of-interest tag.
+func (lookup *TagLookup) PointOfInterestTagExists(tag string) bool {
+	return lookup.poiTable.hasTag(tag)
 }
 
 // PointOfInterestTagMembers returns the point-of-interest types a tag holds, and false for a tag that does not exist.
 func PointOfInterestTagMembers(tag string) ([]string, bool) {
-	for _, r := range BuiltinTags {
-		if r.Registry != "minecraft:point_of_interest_type" {
-			continue
-		}
-		for _, t := range r.Tags {
-			if t.Name != tag {
-				continue
-			}
-			out := make([]string, 0, len(t.IDs))
-			for _, id := range t.IDs {
-				out = append(out, pointOfInterestTypes[id])
-			}
-			return out, true
-		}
-	}
-	return nil, false
+	return CurrentTagLookup().PointOfInterestTagMembers(tag)
+}
+
+// PointOfInterestTagMembers returns the point-of-interest types a tag holds in this tag snapshot.
+func (lookup *TagLookup) PointOfInterestTagMembers(tag string) ([]string, bool) {
+	return lookup.builtinTagMembers("minecraft:point_of_interest_type", tag, pointOfInterestTypeName)
 }

@@ -44,3 +44,56 @@ func POITypeOf(state uint16) string {
 	}
 	return poiTypeOfBlock[BlockOf(state)]
 }
+
+var poiIDOfBlock = func() [BlockCount]int32 {
+	var ids [BlockCount]int32
+	for i := range ids {
+		ids[i] = -1
+	}
+	for b, typ := range poiTypeOfBlock {
+		if typ == "" {
+			continue
+		}
+		if id, ok := PointOfInterestID(typ); ok {
+			ids[b] = id
+		}
+	}
+	return ids
+}()
+
+// PointOfInterestTagID indexes a point-of-interest type tag, with built-in IDs stable across reloads.
+type PointOfInterestTagID uint16
+
+var basePOITagNames = builtinTagNames("minecraft:point_of_interest_type")
+
+// PointOfInterestTagOf returns the ID of a point-of-interest type tag or an ID with no members for an unknown name.
+func PointOfInterestTagOf(tag string) PointOfInterestTagID { return tagsNow.Load().poiTable.id(tag) }
+
+// PointOfInterestTypeInTag reports whether the point-of-interest type name belongs to the tag.
+func PointOfInterestTypeInTag(name string, tag PointOfInterestTagID) bool {
+	id, ok := PointOfInterestID(name)
+	return ok && tagsNow.Load().poiTable.InTag(id, tag)
+}
+
+// POITypeInTag reports whether a block state's point-of-interest type belongs to the tag.
+func POITypeInTag(state uint16, tag PointOfInterestTagID) bool {
+	if !IsPOI(state) {
+		return false
+	}
+	return tagsNow.Load().poiTable.InTag(poiIDOfBlock[BlockOf(state)], tag)
+}
+
+// Typed IDs of the built-in point-of-interest type tags.
+var (
+	PointOfInterestTagIDAcquirableJobSite = mustPointOfInterestTag("minecraft:acquirable_job_site")
+	PointOfInterestTagIDBeeHome           = mustPointOfInterestTag("minecraft:bee_home")
+	PointOfInterestTagIDVillage           = mustPointOfInterestTag("minecraft:village")
+)
+
+func mustPointOfInterestTag(tag string) PointOfInterestTagID {
+	id := PointOfInterestTagOf(tag)
+	if id == unknownTag {
+		panic("registry: unknown point of interest tag " + tag)
+	}
+	return id
+}

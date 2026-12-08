@@ -215,7 +215,7 @@ func (m *Mob) poiTakenCounts(t *tickView, pois []Waypoint) map[Waypoint]int {
 func acquirableJobSite(profession string, k rules.POIKind) bool {
 	switch profession {
 	case "minecraft:none":
-		return rules.JobSiteProfession(k) != ""
+		return rules.JobSiteProfession(k) != "" && rules.POIKindInTag(k, registry.PointOfInterestTagIDAcquirableJobSite)
 	case "minecraft:nitwit":
 		return false
 	}

@@ -166,8 +166,8 @@ func (s *Server) tellEffectFrom(w *world.World, user *client, e world.Effect) {
 		}
 		ctx.Affected = e.GameEventAffected
 		s.gameEvent(w, e.GameEvent, float64(e.X)+0.5, float64(e.Y)+0.5, float64(e.Z)+0.5, ctx)
-		if e.GameEvent == registry.GameEventNoteBlockPlay {
-			s.allaysHearNote(w, e.X, e.Y, e.Z) // vanilla: Allay.VibrationUser
+		if e.GameEvent == registry.GameEventNoteBlockPlay && e.GameEvent.InTag(registry.GameEventTagIDAllayCanListen) {
+			s.allaysHearNote(w, e.X, e.Y, e.Z)
 		}
 	}
 	if v := e.ListenerEvent; v != nil {

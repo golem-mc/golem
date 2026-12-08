@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/golem-mc/golem/internal/server/rules"
+	"github.com/golem-mc/golem/registry"
 )
 
 const (
@@ -21,7 +22,7 @@ type moveThroughVillage struct {
 }
 
 func (g *moveThroughVillage) nearestFresh(x, y, z int32) (Waypoint, bool) {
-	pois := g.m.Village.POIs(func(k rules.POIKind) bool { return k != rules.POINone }, x, y, z, moveVillageFind)
+	pois := g.m.Village.POIs(func(k rules.POIKind) bool { return rules.POIKindInTag(k, registry.PointOfInterestTagIDVillage) }, x, y, z, moveVillageFind)
 	i := slices.IndexFunc(pois, func(p Waypoint) bool {
 		return !slices.Contains(g.visited, p) && g.m.Village.Claimed(p.X, p.Y, p.Z)
 	})

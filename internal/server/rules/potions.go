@@ -115,6 +115,10 @@ func PotionIsWater(contents protocol.PotionContents) bool {
 	return contents.Potion == waterPotion && len(contents.CustomEffects) == 0
 }
 
+func PotionInTag(contents protocol.PotionContents, tag registry.PotionTagID) bool {
+	return contents.Potion != protocol.NoPotion && len(contents.CustomEffects) == 0 && registry.PotionInTag(contents.Potion, tag)
+}
+
 const splashKeepTicks = 20
 
 func InstantBrewing(contents protocol.PotionContents) bool {

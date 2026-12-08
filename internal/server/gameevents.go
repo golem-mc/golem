@@ -36,7 +36,7 @@ func (s *Server) gameEvent(w *world.World, ev rules.GameEvent, x, y, z float64, 
 	}
 	if source, owner := wardenVibrationSource(ev, ctx); s.herdOf(w).wardens.Load() != 0 &&
 		entity.WardenListensFor(ev) &&
-		!ctx.Spectator && !ctx.Dampens && !rules.HiddenBySneaking(ev, ctx) &&
+		!ctx.Spectator && !ctx.Dampens && (!ctx.Sneaking || !ev.InTag(registry.GameEventTagIDIgnoreVibrationsSneaking)) &&
 		!registry.BlockOf(ctx.Affected).InTag(registry.TagIDDampensVibrations) {
 		s.offerWardenVibrations(w, ev, x, y, z, source, owner, radius)
 	}

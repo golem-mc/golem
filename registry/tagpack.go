@@ -24,6 +24,9 @@ type TagLookup struct {
 	enchantmentIDs     map[string][]int32
 	itemTable          ItemTagLookup
 	entityTable        EntityTypeTagLookup
+	gameEventTable     tagTable[GameEventTagID, GameEvent]
+	poiTable           tagTable[PointOfInterestTagID, int32]
+	potionTable        tagTable[PotionTagID, int32]
 	itemTagsPacked     bool
 }
 
@@ -41,6 +44,9 @@ func newTagLookup(sync []TaggedRegistry, builtin []BuiltinTaggedRegistry, blocks
 		enchantmentIDs:     syncTagIDs(sync, "minecraft:enchantment"),
 		itemTable:          newTagTable[ItemTagID, Item](baseItemTagNames, itemTagIDs(builtin), ItemCount, false),
 		entityTable:        newTagTable[EntityTypeTagID, EntityType](baseEntityTypeTagNames, builtinTagIDs(builtin, "minecraft:entity_type"), EntityTypeCount, false),
+		gameEventTable:     newTagTable[GameEventTagID, GameEvent](baseGameEventTagNames, gameEventTagIDs(builtin), GameEventCount, false),
+		poiTable:           newTagTable[PointOfInterestTagID, int32](basePOITagNames, builtinTagIDs(builtin, "minecraft:point_of_interest_type"), len(pointOfInterestTypes), false),
+		potionTable:        newTagTable[PotionTagID, int32](basePotionTagNames, builtinTagIDs(builtin, "minecraft:potion"), len(potions), false),
 	}
 }
 
@@ -76,9 +82,13 @@ type PackTag struct {
 // PackTags holds the data packs' tags by registry name, then tag name.
 type PackTags map[string]map[string]PackTag
 
-// PackTagRegistries lists the registries whose tags a data pack can change: the block, item, entity type, fluid and mob effect registries and every synchronized registry the server sends tags for.
+// PackTagRegistries lists the registries whose tags a data pack can change.
 func PackTagRegistries() []string {
-	out := []string{"minecraft:block", "minecraft:item", "minecraft:entity_type", "minecraft:fluid", "minecraft:mob_effect"}
+	out := []string{
+		"minecraft:block", "minecraft:item", "minecraft:entity_type", "minecraft:fluid",
+		"minecraft:game_event", "minecraft:point_of_interest_type", "minecraft:potion",
+		"minecraft:mob_effect",
+	}
 	for _, r := range Tags {
 		out = append(out, r.Registry)
 	}
@@ -158,6 +168,15 @@ func BuildPackTags(packs PackTags) (*TagLookup, []string) {
 				i := slices.Index(fluidNames, n)
 				return int32(i), i >= 0
 			}
+		case "minecraft:game_event":
+			idOf = func(n string) (int32, bool) {
+				ev, ok := gameEventsByName[n]
+				return int32(ev) - 1, ok
+			}
+		case "minecraft:point_of_interest_type":
+			idOf = PointOfInterestID
+		case "minecraft:potion":
+			idOf = PotionID
 		default:
 			continue
 		}
@@ -239,6 +258,18 @@ func builtinName(registry string, id int32) string {
 	case "minecraft:fluid":
 		if int(id) < len(fluidNames) {
 			return fluidNames[id]
+		}
+	case "minecraft:game_event":
+		if int(id)+1 < GameEventCount {
+			return GameEvent(id + 1).Name()
+		}
+	case "minecraft:point_of_interest_type":
+		if name, ok := pointOfInterestTypeName(id); ok {
+			return name
+		}
+	case "minecraft:potion":
+		if name, ok := PotionName(id); ok {
+			return name
 		}
 	}
 	return ""
