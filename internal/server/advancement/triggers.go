@@ -325,11 +325,7 @@ func (p *Progress) HeroOfTheVillage(at time.Time) bool {
 }
 
 func (p *Progress) BeeNestDestroyed(state uint16, tool protocol.ItemStack, bees int, at time.Time) bool {
-	block := registry.BlockOf(state).Name()
 	return p.trigger(TriggerBeeNestDestroyed, at, func(c *registry.AdvancementCriterion) bool {
-		if c.Block != "" && c.Block != block {
-			return false
-		}
 		if c.Enchantment != "" && !hasEnchantment(tool.Enchantments, c.Enchantment) {
 			return false
 		}

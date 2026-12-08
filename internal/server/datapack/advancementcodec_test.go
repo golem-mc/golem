@@ -221,7 +221,7 @@ func TestDecodeAdvancementReads263Conditions(t *testing.T) {
 		t.Errorf("g = %+v, want a spyglass at a ghast", c[6])
 	}
 	if want := []registry.LootCondition{registry.LootMatchBlock{Blocks: []string{"minecraft:bee_nest"}, Properties: []registry.LootStateProperty{}}}; !reflect.DeepEqual(c[7].Location, want) ||
-		!c[7].Bees.Matches(3) || c[7].Bees.Matches(2) || len(c[7].ItemTests) != 1 || c[7].ItemTests[0] == nil {
+		!c[7].Bees.Matches(3) || c[7].Bees.Matches(2) || c[7].Enchantment != "minecraft:silk_touch" {
 		t.Errorf("h = %+v, want a silk-touched bee nest with 3 bees", c[7])
 	}
 	if want := []registry.LootCondition{registry.LootBlockState{Block: "minecraft:end_gateway", Properties: []registry.LootStateProperty{}}}; !reflect.DeepEqual(c[8].Location, want) {

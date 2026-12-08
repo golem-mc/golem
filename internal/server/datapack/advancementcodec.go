@@ -823,7 +823,29 @@ func (decoder ResourceDecoder) advBeeNest(c *registry.AdvancementCriterion, cond
 	if v, has := conditions["num_bees_inside"]; has {
 		c.Bees = advDoubleRange("bee_nest_destroyed num_bees_inside", v)
 	}
-	decoder.advSetTestedItem(c, conditions, "item")
+	if v, has := conditions["item"]; has {
+		if enchantment, ok := advSilkLikeEnchantment(asObjOr(v)); ok {
+			c.Enchantment = enchantment
+		} else {
+			decoder.advSetTestedItem(c, conditions, "item")
+		}
+	}
+}
+
+func advSilkLikeEnchantment(item obj) (string, bool) {
+	predicates := asObjOr(item["predicates"])
+	l, _ := predicates["minecraft:enchantments"].([]any)
+	if !keysAre(item, "predicates") || !keysAre(predicates, "minecraft:enchantments") || len(l) != 1 {
+		return "", false
+	}
+	e := asObjOr(l[0])
+	levels := asObjOr(e["levels"])
+	id, _ := e["enchantments"].(string)
+	lo, _ := num(levels["min"])
+	if !keysAre(e, "enchantments", "levels") || !keysAre(levels, "min") || lo != 1 || id == "" || id[0] == '#' {
+		return "", false
+	}
+	return registry.Qualify(id), true
 }
 
 func advBrewedPotion(c *registry.AdvancementCriterion, v any) {

@@ -86,9 +86,9 @@ type AdvancementCriterion struct {
 	Signal AdvancementRange
 	// Occupied, Full and Empty bound an inventory_changed criterion's counts of occupied, full and empty inventory slots.
 	Occupied, Full, Empty AdvancementRange
-	// Block, Enchantment and Bees are what a bee_nest_destroyed criterion wants: the block broken, an enchantment of level 1 or more on the tool, and the number of bees inside.
-	Block, Enchantment string
-	Bees               AdvancementRange
+	// Enchantment and Bees are what a bee_nest_destroyed criterion wants: an enchantment of level 1 or more on the tool, and the number of bees inside.
+	Enchantment string
+	Bees        AdvancementRange
 	// Unmodelled marks a criterion whose conditions go beyond the ones above; it never fires.
 	Unmodelled bool
 }

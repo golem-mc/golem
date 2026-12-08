@@ -56,7 +56,7 @@ type advCriterion struct {
 	unmodelled            bool
 	lootTable             string
 	recipeID              string
-	block, enchantment    string
+	enchantment           string
 	bees                  advRange
 	distance              advDistance
 	signal                advRange
@@ -343,7 +343,7 @@ func (r advancementReader) criterion(where, name string, value obj) advCriterion
 			unknown("bee_nest_destroyed conditions")
 		}
 		if conditions.has("blocks") {
-			c.block = singleRegistryName(conditions, "blocks")
+			c.location = r.loot.conditions([]any{map[string]any{"condition": "minecraft:match_block", "blocks": conditions["blocks"]}}, where)
 		}
 		if conditions.has("num_bees_inside") {
 			c.bees = doubleRange(where, "num_bees_inside", conditions["num_bees_inside"])
@@ -666,9 +666,6 @@ var Advancements = []Advancement{
 			}
 			if c.levelMax != 0 {
 				fields = append(fields, fmt.Sprintf("LevelMax: %d", c.levelMax))
-			}
-			if c.block != "" {
-				fields = append(fields, "Block: "+gogen.Quote(c.block))
 			}
 			if c.enchantment != "" {
 				fields = append(fields, "Enchantment: "+gogen.Quote(c.enchantment))

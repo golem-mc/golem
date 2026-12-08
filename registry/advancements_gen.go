@@ -1067,7 +1067,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:husbandry/root",
 		Display: &AdvancementDisplay{Title: "advancements.husbandry.silk_touch_nest.title", Description: "advancements.husbandry.silk_touch_nest.description", Icon: 1531, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "silk_touch_nest", Trigger: "minecraft:bee_nest_destroyed", Block: "minecraft:bee_nest", Enchantment: "minecraft:silk_touch", Bees: AdvancementRange{Min: 3.0, Max: 3.0, HasMin: true, HasMax: true}},
+			{Name: "silk_touch_nest", Trigger: "minecraft:bee_nest_destroyed", Location: []LootCondition{LootAnyOf{Terms: []LootCondition{LootBlockState{Block: "minecraft:bee_nest", Properties: []LootStateProperty{}}}}}, Enchantment: "minecraft:silk_touch", Bees: AdvancementRange{Min: 3.0, Max: 3.0, HasMin: true, HasMax: true}},
 		},
 		Requirements: [][]string{{"silk_touch_nest"}},
 		Telemetry:    true,
