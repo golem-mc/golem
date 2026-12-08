@@ -175,12 +175,12 @@ func (c *client) removePlayerFromWorld(disconnecting bool) {
 	}
 	c.inWorld = false
 	announced := c.announced.Swap(false)
-	c.pluginReady.Store(false)
 	var quitMessage *protocol.Text
 	var quitHandled bool
 	if announced {
 		quitMessage, quitHandled = c.pluginQuit()
 	}
+	c.pluginReady.Store(false)
 	if disconnecting {
 		c.log.Info(c.player.Name + " lost connection: " + c.disconnectText())
 	}
