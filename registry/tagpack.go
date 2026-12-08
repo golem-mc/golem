@@ -169,8 +169,8 @@ func BuildPackTags(packs PackTags) (*TagLookup, []string) {
 			}
 		case "minecraft:game_event":
 			idOf = func(n string) (int32, bool) {
-				ev := GameEventByName(n)
-				return int32(ev) - 1, ev != GameEventNone
+				ev, ok := gameEventsByName[n]
+				return int32(ev) - 1, ok
 			}
 		case "minecraft:point_of_interest_type":
 			idOf = PointOfInterestID

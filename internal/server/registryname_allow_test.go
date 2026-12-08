@@ -197,6 +197,7 @@ var registryItemNameAllowed = map[string]nameAllowance{
 	"registry/recipes_pot.go: literal item ID lookup":                                 {count: 1, issue: 6380},
 	"registry/recipes_special.go: literal item ID lookup":                             {count: 9, issue: 6380},
 	"registry/stackfireworks.go: literal item ID lookup":                              {count: 1, issue: 6380},
+	"registry/tagpack.go: comparison with an item name literal":                       {count: 2, boundary: "registry table loading"},
 	"internal/server/entity/vault.go: literal item ID lookup":                         {count: 1, issue: 6380},
 	"internal/server/entity/villagerfood.go: literal item ID lookup":                  {count: 5, issue: 6380},
 	"internal/server/pickentity.go: string item lookup":                               {count: 1, issue: 6380},
