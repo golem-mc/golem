@@ -475,21 +475,9 @@ func (d lootDecoder) condition(c obj) registry.LootCondition {
 		return out
 	case "minecraft:location_check":
 		predicate := object(valueOr(c, "predicate", obj{}), "predicate")
-		check := func(predicate obj) registry.LootLocationCheck {
-			out := d.locationPredicate(predicate)
-			out.OffsetX, out.OffsetY, out.OffsetZ = int32(optNum(c, "offsetX", 0)), int32(optNum(c, "offsetY", 0)), int32(optNum(c, "offsetZ", 0))
-			return out
-		}
-		if block, isObj := predicate["block"].(obj); isObj {
-			if names, isList := block["blocks"].([]any); isList {
-				terms := make([]registry.LootCondition, len(names))
-				for i, name := range names {
-					terms[i] = check(withKey(predicate, "block", withKey(block, "blocks", name)))
-				}
-				return registry.LootAnyOf{Terms: terms}
-			}
-		}
-		return check(predicate)
+		out := d.locationPredicate(predicate)
+		out.OffsetX, out.OffsetY, out.OffsetZ = int32(optNum(c, "offsetX", 0)), int32(optNum(c, "offsetY", 0)), int32(optNum(c, "offsetZ", 0))
+		return out
 	case "minecraft:entity_properties":
 		entity, _ := c["entity"].(string)
 		if entity == "" {
@@ -908,22 +896,22 @@ func (decoder ResourceDecoder) locationPredicate(predicate obj) registry.LootLoc
 	}
 	if v, ok := predicate["block"]; ok {
 		block := object(v, "block predicate")
-		switch blocks := block["blocks"].(type) {
-		case nil:
-		case string:
-			if tag, isTag := strings.CutPrefix(blocks, "#"); isTag {
-				out.Block = "#" + registry.Qualify(tag)
+		if raw := block["blocks"]; raw != nil {
+			if name, isStr := raw.(string); isStr {
+				if tag, isTag := strings.CutPrefix(name, "#"); isTag {
+					tagMembers("block", tag, decoder.tags.BlockTagMembers)
+					out.Block = "#" + registry.Qualify(tag)
+				} else {
+					out.Block = registry.Qualify(name)
+				}
 			} else {
-				out.Block = registry.Qualify(blocks)
+				out.Blocks = holderSet(raw, "block", decoder.tags.BlockTagMembers)
+				if out.Blocks == nil {
+					out.Blocks = []string{}
+				}
 			}
-		default:
-			unsupported("a block predicate with a list of blocks is not supported by this server")
 		}
-		if out.Block != "" {
-			out.Properties = stateProperties(block["state"])
-		} else if _, has := block["state"]; has {
-			unsupported("a block predicate with a state but no blocks is not supported by this server")
-		}
+		out.Properties = stateProperties(block["state"])
 		if text, has := block["nbt"]; has {
 			compound, err := nbt.ParseOrderedSNBT(str(text, "block nbt"))
 			if err != nil {
@@ -931,6 +919,7 @@ func (decoder ResourceDecoder) locationPredicate(predicate obj) registry.LootLoc
 			}
 			out.BlockNBT = compound
 		}
+		out.BlockComponents = decoder.blockComponentMatchers(block)
 	}
 	if raw := predicate["biomes"]; raw != nil {
 		out.Biomes = holderSet(raw, "worldgen/biome", decoder.tags.BiomeTagMembers)
@@ -1213,11 +1202,13 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 		out.CubeSizeMin, out.CubeSizeMax = intRange(cube["size"])
 	}
 	if v, ok := p["minecraft:entity_type"]; ok {
-		typ := str(v, "entity type")
-		if tag, isTag := strings.CutPrefix(typ, "#"); isTag {
-			out.Types = tagMembers("entity type", tag, decoder.tags.EntityTypeTagMembers)
-		} else {
+		if typ, isStr := v.(string); isStr && !strings.HasPrefix(typ, "#") {
 			out.Type = registry.Qualify(typ)
+		} else {
+			out.Types = holderSet(v, "entity type", decoder.tags.EntityTypeTagMembers)
+			if out.Types == nil {
+				out.Types = []string{}
+			}
 		}
 	}
 	if v, ok := p["minecraft:equipment"]; ok {
@@ -1895,8 +1886,29 @@ func lootEffects(v any) map[string]registry.LootEffectPredicate {
 	return out
 }
 
-func withKey(o obj, key string, value any) obj {
-	out := maps.Clone(o)
-	out[key] = value
-	return out
+func (decoder ResourceDecoder) blockComponentMatchers(block obj) *registry.ItemPredicate {
+	matchers := obj{}
+	if c, ok := block["components"]; ok {
+		co := object(c, "components")
+		for key := range co {
+			if _, known := registry.ComponentID(registry.Qualify(key)); !known {
+				fail("Unknown registry key in ResourceKey[minecraft:root / minecraft:data_component_type]: %s", registry.Qualify(key))
+			}
+		}
+		if len(co) > 0 {
+			matchers["components"] = co
+		}
+	}
+	if preds, ok := block["predicates"]; ok {
+		po := qualifyKeys(object(preds, "predicates"))
+		unknownKeys(po, "block predicates", componentPredicateTypes...)
+		if len(po) > 0 {
+			matchers["predicates"] = po
+		}
+	}
+	if len(matchers) == 0 {
+		return nil
+	}
+	full := decoder.tags.DecodeItemPredicate(nbtOf(matchers))
+	return &full
 }

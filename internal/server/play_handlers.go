@@ -447,41 +447,7 @@ func (c *client) handlePickItemFromBlock(r *protocol.Reader) error {
 	}
 	if includeData {
 		if components, ok := c.theWorld().ItemComponentsAt(x, y, z); ok {
-			for name, value := range components.Extra {
-				registry.ReadComponent(&pick, name, value)
-			}
-			if components.Container != nil {
-				pick.Container = components.Container
-			}
-			if components.CustomName != nil {
-				pick.CustomName = components.CustomName
-			}
-			if components.BannerPatterns != nil {
-				pick.SetBannerPatterns(components.BannerPatterns)
-			}
-			if components.Profile != nil {
-				pick.SetProfile(*components.Profile)
-			}
-			if components.NoteBlockSound != "" {
-				pick.SetNoteBlockSound(components.NoteBlockSound)
-			}
-			if components.Bees != nil {
-				pick.SetBees(components.Bees)
-			}
-			if components.PotDecorations != nil {
-				pick.SetPotDecorations(*components.PotDecorations)
-			}
-			if components.SignFront != nil {
-				pick.SetSignText(true, *components.SignFront)
-			}
-			if components.SignBack != nil {
-				pick.SetSignText(false, *components.SignBack)
-			}
-			if components.Waxed {
-				pick.SetWaxed()
-			}
-			pick.Lock = components.Lock
-			pick.ContainerLoot = components.ContainerLoot
+			components.ApplyTo(&pick)
 			if components.BlockEntityData != nil {
 				pick.SetBlockEntityData(components.BlockEntityType, components.BlockEntityData)
 			}
