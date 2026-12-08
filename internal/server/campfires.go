@@ -49,7 +49,7 @@ func (c *client) douseCampfire(hand, x, y, z int32, state uint16, held protocol.
 	c.srv.broadcastLevelEvent(w, rules.LevelEventExtinguishFire, x, y, z, 0)
 	c.gameEventAtCell(rules.GameEventBlockChange, x, y, z)
 	c.setUsedBlock(w, x, y, z, out)
-	c.wearHeld(hand, 1)
+	c.itemUse.wear = 1
 	return true
 }
 

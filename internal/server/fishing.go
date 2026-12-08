@@ -257,8 +257,10 @@ func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemS
 		registry.SoundEntityFishingBobberRetrieve, protocol.SoundCategoryNeutral,
 		pos.X, pos.Y, pos.Z, 1.0, rodPitch(s.soundRng))
 
-	if near && wear > 0 {
-		c.wearHeld(hand, wear)
+	if near && wear > 0 && c.player.GameMode() != protocol.GameModeCreative {
+		c.itemUse.wear = wear
+		c.itemUse.finishVibration = true
+		return
 	}
 	if held := c.heldItem(hand); registry.Item(held.ItemID) == registry.ItemFishingRod {
 		c.useVibration(held, rules.GameEventItemInteractFinish)

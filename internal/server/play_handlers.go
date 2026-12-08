@@ -159,22 +159,16 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 		return nil
 	}
 	held := c.heldItem(hand)
-	c.shieldMu.Lock()
-	cooling := c.itemCooldownTicks(held)
-	c.shieldMu.Unlock()
-	if cooling > 0 {
+	if c.onCooldown(held) {
 		c.ackBlock(seq)
 		return nil
 	}
-	equipped, err := c.equipHeldItem(hand)
+	equipped, err := c.equipHeldItem(hand, held)
 	if err != nil {
 		return err
 	}
 	if equipped {
 		c.useSwing = swingPredicted
-		if rules.DefaultUseIsInstant(held) {
-			c.startUseCooldown(held)
-		}
 		c.ackBlock(seq)
 		return nil
 	}
@@ -186,6 +180,9 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 	c.handleUseCrossbow(hand)
 	c.handleUseTrident(hand)
 	c.handleUseInstrument(hand)
+	var change itemUseChange
+	c.itemUse = &change
+	used := false
 	for _, use := range []func(int32) bool{
 		c.handleUseBundle, c.handleUseThrown, c.handleUseEye, c.handleUseFishingRod,
 		c.handleUseSteeringStick, c.handleUseCarrotStick, c.handleUseFirework,
@@ -195,12 +192,14 @@ func (c *client) handleUseItem(r *protocol.Reader) error {
 	} {
 		c.useSwing = swingPredicted
 		if use(hand) {
-			if rules.DefaultUseIsInstant(held) {
-				c.startUseCooldown(held)
-			}
+			used = true
 			break
 		}
 		c.useSwing = swingNone
+	}
+	c.itemUse = nil
+	if used || change.pending() {
+		c.finishItemUse(hand, held, change, useInAir, used && rules.DefaultUseIsInstant(held))
 	}
 	c.ackBlock(seq)
 	return nil
@@ -398,7 +397,17 @@ func (c *client) handleUseItemOn(r *protocol.Reader) error {
 	off := protocol.FaceOffset[face]
 	held := c.heldItem(hand)
 	clicked, beside := w.BlockAt(x, y, z), w.BlockAt(x+off[0], y+off[1], z+off[2])
+	var change itemUseChange
+	c.itemUse = &change
 	err := c.placeBlock(hand, x, y, z, ctx)
+	c.itemUse = nil
+	itemUsed := c.itemUsedOn && !c.blockUseConsumed && err == nil
+	if itemUsed || change.pending() {
+		c.finishItemUse(hand, held, change, useOnBlock, itemUsed)
+	}
+	if err == nil {
+		err = c.useItemOnTail(w, x, y, z, face)
+	}
 	if c.itemUsedOn {
 		c.itemUsedOnBlockAdvancements(c.theWorld(), x, y, z, held)
 	}
@@ -671,15 +680,12 @@ func (c *client) sendBuildLimitIfRefused(hand int32, held protocol.ItemStack, cl
 	if !tooHigh && (face != protocol.FaceBottom || y > minY) {
 		return
 	}
-	if c.blockUseConsumed || held.Empty() || !placesBlockOrFluid(registry.Item(held.ItemID)) {
+	if c.blockUseConsumed || c.itemUsedOn || held.Empty() || !placesBlockOrFluid(registry.Item(held.ItemID)) {
 		return
 	}
-	c.shieldMu.Lock()
-	cooling := c.itemCooldownTicks(held)
-	c.shieldMu.Unlock()
 	now := c.heldItem(hand)
 	off := protocol.FaceOffset[face]
-	if cooling > 0 || now.ItemID != held.ItemID || now.Count != held.Count ||
+	if c.onCooldown(held) || now.ItemID != held.ItemID || now.Count != held.Count ||
 		w.BlockAt(x, y, z) != clicked || w.BlockAt(x+off[0], y+off[1], z+off[2]) != beside {
 		return
 	}

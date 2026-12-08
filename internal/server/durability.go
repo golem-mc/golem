@@ -36,18 +36,23 @@ type slotWear struct {
 
 // The caller holds the inventory lock.
 func (c *client) wearUnder(inv *player.Inventory, slot int, n int32) slotWear {
-	was := inv.Slots[slot]
+	worn, w := c.wearSlot(inv.Slots[slot], slot, n)
+	if w.item != 0 {
+		w.payload, w.visible = c.setSlotUnder(inv, slot, worn)
+	}
+	return w
+}
+
+func (c *client) wearSlot(was protocol.ItemStack, slot int, n int32) (protocol.ItemStack, slotWear) {
 	worn, breaks := rules.Wear(was, n)
 	if worn.Damage == was.Damage && worn.Count == was.Count {
-		return slotWear{slot: slot}
+		return was, slotWear{slot: slot}
 	}
-	w := slotWear{slot: slot, broke: breaks, item: was.ItemID,
-		before: was, durability: registry.StackMaxDamage(was) - (was.Damage + n), delta: -n}
-	w.payload, w.visible = c.setSlotUnder(inv, slot, worn)
 	if breaks {
 		c.awardItemStat(registry.StatTypeBroken, was.ItemID, 1)
 	}
-	return w
+	return worn, slotWear{slot: slot, broke: breaks, item: was.ItemID,
+		before: was, durability: registry.StackMaxDamage(was) - (was.Damage + n), delta: -n}
 }
 
 func (c *client) tellWear(w slotWear) {

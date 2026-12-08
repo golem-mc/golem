@@ -132,6 +132,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 		"default":{"trigger":"minecraft:default_block_use"},
 		"item":{"trigger":"minecraft:item_used_on_block"},
 		"any":{"trigger":"minecraft:any_block_use"},
+		"stick":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stick"}}}},
+		"any_stone":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stone"}}}},
+		"stone":{"trigger":"minecraft:item_used_on_block","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:stone"}}}},
 		"glass":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:glass_bottle"}}}},
 		"potion":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:match_tool","predicate":{"items":"minecraft:potion"}}}},
 		"empty":{"trigger":"minecraft:any_block_use","conditions":{"location":{"type":"minecraft:any_of","terms":[
@@ -148,6 +151,7 @@ func TestPackBlockUseInteractions(t *testing.T) {
 		hand                            int32
 		want                            string
 	}{
+		{"place last stone with stick remainder", "short_grass", "", "air", "stone", protocol.HandMain, "item"},
 		{"pick sweet berries", "sweet_berry_bush", "age=3", "air", "stick", protocol.HandMain, "default"},
 		{"pick glow berries from tip", "cave_vines", "age=0,berries=true", "stone", "stick", protocol.HandMain, "default"},
 		{"pick glow berries from stem", "cave_vines_plant", "berries=true", "stone", "stick", protocol.HandMain, "default"},
@@ -214,6 +218,9 @@ func TestPackBlockUseInteractions(t *testing.T) {
 					held.Count = 2
 				}
 			}
+			if tc.item == "stone" {
+				held.SetUseRemainder(servertest.ItemStack(t, "minecraft:stick", 1))
+			}
 			slot := player.HotbarSlot
 			if tc.hand == protocol.HandOff {
 				slot = player.OffHandSlot
@@ -250,11 +257,14 @@ func TestPackBlockUseInteractions(t *testing.T) {
 				}
 			}
 			for criterion, want := range map[string]bool{
-				"default": tc.want == "default",
-				"item":    tc.want == "item",
-				"any":     tc.want != "",
-				"glass":   tc.item == "glass_bottle",
-				"potion":  false,
+				"default":   tc.want == "default",
+				"item":      tc.want == "item",
+				"any":       tc.want != "",
+				"stick":     tc.item == "stick" && tc.want != "",
+				"stone":     tc.item == "stone",
+				"any_stone": false,
+				"glass":     tc.item == "glass_bottle",
+				"potion":    false,
 			} {
 				if got := srv.AdvancementObtained("Packer", adv, criterion); got != want {
 					t.Errorf("%s criterion obtained = %t, want %t", criterion, got, want)

@@ -114,11 +114,7 @@ var itemUsesOn = []itemUseOn{
 	}},
 }
 
-func (c *client) useHeldItemOn(u useOnClick) (handled bool, err error) {
-	held := c.heldItem(u.hand)
-	if held.Empty() {
-		return false, nil
-	}
+func (c *client) useHeldItemOn(u useOnClick, held protocol.ItemStack) (used bool, err error) {
 	for _, entry := range itemUsesOn {
 		if !entry.matches(held) {
 			continue
@@ -126,15 +122,37 @@ func (c *client) useHeldItemOn(u useOnClick) (handled bool, err error) {
 		c.useSwing = swingPredicted
 		result, err := entry.use(c, u)
 		if result == useOnConsumed {
-			c.itemUsedOn = err == nil
-			return true, err
+			return err == nil, err
 		}
 		c.useSwing = swingNone
 		if result == useOnRejected || err != nil {
-			return true, err
+			return false, err
 		}
 	}
-	return false, nil
+	item := registry.Item(held.ItemID)
+	block, ok := item.Block()
+	if !ok {
+		return false, nil
+	}
+	used, err = c.placeHeldBlock(u, held, block)
+	if err != nil {
+		return used, err
+	}
+	if !used {
+		c.useSwing = swingPredicted
+		used, err = c.useBlockTransformer(u.hand, u.x, u.y, u.z, u.ctx.Face)
+		if !used && err == nil {
+			c.useSwing = swingNone
+			used = c.useBlockConsumable(u.hand, held)
+		}
+	}
+	if used && err == nil && item == registry.ItemPowderSnowBucket && c.player.GameMode() != protocol.GameModeCreative {
+		c.itemUse.container = &protocol.ItemStack{ItemID: int32(registry.ItemBucket), Count: 1}
+		if held.Count <= 1 {
+			c.blockUseTool = stackConsumed
+		}
+	}
+	return used, err
 }
 
 func itemIs(items ...registry.Item) func(protocol.ItemStack) bool {
