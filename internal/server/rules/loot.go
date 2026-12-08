@@ -210,6 +210,7 @@ type LocationReader interface {
 	StructureHasPieceAt(x, y, z int32, ids []string) bool
 
 	BlockEntityData(x, y, z int32) (nbt.CompoundTag, bool)
+	BlockEntityComponents(x, y, z int32) (protocol.ItemStack, bool)
 }
 
 type LevelWorld interface {
@@ -898,8 +899,20 @@ func (r *lootRoller) floatInRange(rg registry.LootRange, v float32) bool {
 	return (rg.Min == nil || v >= float32(r.numFloat(rg.Min))) && (rg.Max == nil || v <= float32(r.numFloat(rg.Max)))
 }
 
-func blockAtMatches(ctx *LootContext, k registry.LootLocationCheck, dx, dy, dz int32) bool {
-	return ctx.BlockAt != nil && stateMatches(ctx.BlockAt(dx, dy, dz), k.Block, k.Properties)
+func locationBlockStateMatches(state uint16, k registry.LootLocationCheck) bool {
+	if k.Block != "" {
+		if tag, ok := strings.CutPrefix(k.Block, "#"); ok {
+			if !registry.BlockOf(state).InTag(registry.BlockTagOf(tag)) {
+				return false
+			}
+		} else if registry.BlockOf(state).Name() != k.Block {
+			return false
+		}
+	}
+	if k.Blocks != nil && !slices.Contains(k.Blocks, registry.BlockOf(state).Name()) {
+		return false
+	}
+	return propertiesMatch(state, k.Properties)
 }
 
 func (r *lootRoller) locationMatches(k registry.LootLocationCheck) bool {
@@ -931,7 +944,7 @@ func stateMatches(state uint16, block string, props []registry.LootStateProperty
 func propertiesMatch(state uint16, props []registry.LootStateProperty) bool {
 	for _, p := range props {
 		prop, ok := registry.PropNamed(p.Key)
-		if !ok || registry.StateValue(state, prop) != p.Value {
+		if !ok || !registry.StateHas(state, prop) || registry.StateValue(state, prop) != p.Value {
 			return false
 		}
 	}
@@ -998,11 +1011,8 @@ func entityPredicate(p registry.LootEntityPredicate, e LootEntity, ctx *LootCont
 	if p.Type != "" && p.Type != e.Type {
 		return false
 	}
-	if len(p.Types) > 0 {
-		found := slices.Contains(p.Types, e.Type)
-		if !found {
-			return false
-		}
+	if p.Types != nil && !slices.Contains(p.Types, e.Type) {
+		return false
 	}
 	if p.OnFire != nil && *p.OnFire != e.OnFire {
 		return false
@@ -1767,7 +1777,7 @@ func locationAt(k registry.LootLocationCheck, ctx *LootContext, x, y, z float64,
 	if k.Light != nil && !(loaded && k.Light.Matches(float64(loc.MaxLocalRawLightAt(bx, by, bz)))) {
 		return false
 	}
-	if (k.Block != "" || k.BlockNBT != nil) && !blockPartMatches(k, ctx, loc, loaded, [3]int32{bx, by, bz}, off, inPlay) {
+	if hasBlockPredicate(k) && !blockPartMatches(k, ctx, loc, loaded, [3]int32{bx, by, bz}, off, inPlay) {
 		return false
 	}
 	if k.Fluid != nil && (!loaded || !fluidMatches(*k.Fluid, loc, bx, by, bz)) {
@@ -1776,27 +1786,42 @@ func locationAt(k registry.LootLocationCheck, ctx *LootContext, x, y, z float64,
 	return k.CanSeeSky == nil || (loc != nil && loc.CanSeeSky(bx, by, bz) == *k.CanSeeSky)
 }
 
+func hasBlockPredicate(k registry.LootLocationCheck) bool {
+	return k.Block != "" || k.Blocks != nil || k.Properties != nil || k.BlockNBT != nil || k.BlockComponents != nil
+}
+
 func blockPartMatches(k registry.LootLocationCheck, ctx *LootContext, loc LocationReader, loaded bool, pos, off [3]int32, inPlay bool) bool {
 	if loc != nil && !loaded {
 		return false
 	}
-	if k.Block != "" {
+	if k.Block != "" || k.Blocks != nil || len(k.Properties) > 0 {
 		if inPlay {
-			if !stateMatches(ctx.BlockState, k.Block, k.Properties) {
+			if !locationBlockStateMatches(ctx.BlockState, k) {
 				return false
 			}
-		} else if !blockAtMatches(ctx, k, off[0], off[1], off[2]) {
+		} else if ctx.BlockAt == nil || !locationBlockStateMatches(ctx.BlockAt(off[0], off[1], off[2]), k) {
 			return false
 		}
 	}
-	if k.BlockNBT == nil {
-		return true
+	if k.BlockNBT != nil {
+		if loc == nil {
+			return false
+		}
+		data, ok := loc.BlockEntityData(pos[0], pos[1], pos[2])
+		if !ok || !nbt.Matches(k.BlockNBT, data) {
+			return false
+		}
 	}
-	if loc == nil {
-		return false
+	if k.BlockComponents != nil {
+		if loc == nil {
+			return false
+		}
+		stack, ok := loc.BlockEntityComponents(pos[0], pos[1], pos[2])
+		if !ok || !k.BlockComponents.Matches(stack) {
+			return false
+		}
 	}
-	data, ok := loc.BlockEntityData(pos[0], pos[1], pos[2])
-	return ok && nbt.Matches(k.BlockNBT, data)
+	return true
 }
 
 func fluidMatches(k registry.LootFluidCheck, loc LocationReader, x, y, z int32) bool {
@@ -1826,7 +1851,7 @@ func locationAtBlock(k registry.LootLocationCheck, ctx *LootContext, x, y, z flo
 		return false
 	}
 	off := [3]int32{BlockOf(x) - BlockOf(ctx.Origin[0]), BlockOf(y) - BlockOf(ctx.Origin[1]), BlockOf(z) - BlockOf(ctx.Origin[2])}
-	if !ctx.HasOrigin && (k.Block != "" || len(k.Biomes) > 0) {
+	if !ctx.HasOrigin && (k.Block != "" || k.Blocks != nil || len(k.Properties) > 0 || len(k.Biomes) > 0) {
 		return false
 	}
 	return locationAt(k, ctx, x, y, z, off, false)

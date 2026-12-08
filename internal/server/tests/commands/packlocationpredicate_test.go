@@ -26,13 +26,18 @@ func TestInlineLocationPredicateReadsEveryPart(t *testing.T) {
 	const y = 290
 	srv.SetBlock(20, y, 20, state("minecraft:glowstone", nil))
 	srv.SetBlock(20, y, 24, state("minecraft:campfire", map[string]string{"lit": "true"}))
+	srv.SetBlock(21, y, 24, state("minecraft:campfire", map[string]string{"lit": "false"}))
 	srv.SetBlock(20, y+10, 28, state("minecraft:stone", nil))
 	srv.SetBlock(20, y, 32, state("minecraft:water", nil))
 	srv.SetBlock(21, y, 32, state("minecraft:water", map[string]string{"level": "1"}))
 	srv.SetBlock(20, y, 36, state("minecraft:chest", nil))
-	srv.SetBlockEntityTagAt(20, y, 36, "minecraft:chest", nbt.Compound{"Items": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
-		nbt.Compound{"Slot": nbt.Byte(0), "id": nbt.String("minecraft:stick"), "count": nbt.Int(3)},
-	}}})
+	srv.SetBlockEntityTagAt(20, y, 36, "minecraft:chest", nbt.Compound{
+		"CustomName": nbt.String("Stash"),
+		"components": nbt.Compound{"minecraft:custom_data": nbt.Compound{"a": nbt.Int(1)}},
+		"Items": nbt.List{Elem: nbt.TypeCompound, Items: []nbt.Tag{
+			nbt.Compound{"Slot": nbt.Byte(0), "id": nbt.String("minecraft:stick"), "count": nbt.Int(3)},
+		}},
+	})
 	srv.SetBlock(28, y+10, 28, state("minecraft:glass", nil))
 	srv.RelightAt(20, 20)
 
@@ -93,12 +98,50 @@ func TestInlineLocationPredicateReadsEveryPart(t *testing.T) {
 	says("20.5 290.5 36.5", `block:{nbt:"{Items:[{id:\"minecraft:stone\"}]}"}`, false)
 	says("20.5 290.5 32.5", `block:{nbt:"{Items:[{id:\"minecraft:stick\"}]}"}`, false)
 
+	says("20.5 290.5 20.5", `block:{blocks:["minecraft:stone","minecraft:glowstone"]}`, true)
+	says("20.5 290.5 24.5", `block:{blocks:["minecraft:stone","minecraft:glowstone"]}`, false)
+	says("20.5 290.5 20.5", `block:{blocks:[]}`, false)
+
+	says("20.5 290.5 24.5", `block:{state:{lit:"true"}}`, true)
+	says("21.5 290.5 24.5", `block:{state:{lit:"true"}}`, false)
+	says("20.5 290.5 20.5", `block:{state:{lit:"true"}}`, false)
+
+	says("20.5 290.5 36.5", `block:{components:{"minecraft:custom_name":"Stash"}}`, true)
+	says("20.5 290.5 36.5", `block:{components:{"minecraft:custom_name":"Other"}}`, false)
+	says("20.5 290.5 36.5", `block:{components:{"minecraft:custom_data":{a:1}}}`, true)
+	says("20.5 290.5 36.5", `block:{components:{"minecraft:custom_data":{a:2}}}`, false)
+	says("20.5 290.5 36.5", `block:{predicates:{"minecraft:container":{items:{contains:[{items:"minecraft:stick"}]}}}}`, true)
+	says("20.5 290.5 36.5", `block:{predicates:{"minecraft:container":{items:{contains:[{items:"minecraft:diamond"}]}}}}`, false)
+	says("20.5 290.5 20.5", `block:{components:{"minecraft:custom_name":"Stash"}}`, false)
+	says("20.5 290.5 20.5", `block:{predicates:{"minecraft:container":{}}}`, false)
+	says("20.5 290.5 20.5", `block:{components:{},predicates:{}}`, true)
+
 	says("200000.5 150 20.5", `light:{}`, false)
 	says("200000.5 150 20.5", `dimension:"minecraft:overworld"`, true)
 
-	c.ChatCommand(`execute if predicate {type:"minecraft:entity_properties",entity:"this",predicate:{"minecraft:location":{dimension:"minecraft:overworld"}}} run say hi`)
-	if got := c.ExpectPlay(protocol.IDPlayDisguisedChat); !bytes.Equal(got, sayPayloadForTest("Testificate", "hi")) {
-		t.Errorf("entity location dimension said % X, want the tail's say", got)
+	for _, tc := range []struct {
+		predicate string
+		want      bool
+	}{
+		{`{"minecraft:location":{dimension:"minecraft:overworld"}}`, true},
+		{`{"minecraft:entity_type":["minecraft:player","minecraft:zombie"]}`, true},
+		{`{"minecraft:entity_type":["minecraft:zombie","minecraft:skeleton"]}`, false},
+		{`{"minecraft:entity_type":[]}`, false},
+	} {
+		command := `execute if predicate {type:"minecraft:entity_properties",entity:"this",predicate:` + tc.predicate + `}`
+		if tc.want {
+			command += " run say hi"
+		}
+		c.ChatCommand(command)
+		if tc.want {
+			if got := c.ExpectPlay(protocol.IDPlayDisguisedChat); !bytes.Equal(got, sayPayloadForTest("Testificate", "hi")) {
+				t.Errorf("%q said % X, want the tail's say", command, got)
+			}
+			continue
+		}
+		if got := c.ExpectPlay(protocol.IDPlaySystemChat); !bytes.Equal(got, servertest.CommandErrorMessageForTest("commands.execute.conditional.fail")) {
+			t.Errorf("%q answered % X, want the conditional failure", command, got)
+		}
 	}
 	c.Disconnect()
 }
