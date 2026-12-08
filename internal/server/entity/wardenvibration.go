@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -80,8 +79,7 @@ func (m *Mob) WardenOfferVibration(w World, event registry.GameEvent, x, y, z fl
 }
 
 func WardenListensFor(event registry.GameEvent) bool {
-	return event == rules.GameEventSculkSensorTendrilsClicking || event == rules.GameEventShriek ||
-		event != registry.GameEventFlap && world.VibrationFrequency(event) != 0
+	return event.InTag(registry.GameEventTagIDWardenCanListen)
 }
 
 func wardenShouldReplaceVibration(next, old wardenVibration) bool {

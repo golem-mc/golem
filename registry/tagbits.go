@@ -4,7 +4,7 @@ import "slices"
 
 const unknownTag = 0xffff
 
-type tagTable[ID ~uint16, Member ~uint16 | ~int32] struct {
+type tagTable[ID ~uint16, Member ~uint8 | ~uint16 | ~int32] struct {
 	ids          map[string]ID
 	words, count int
 	bits         []uint64
@@ -12,7 +12,7 @@ type tagTable[ID ~uint16, Member ~uint16 | ~int32] struct {
 	defined      []bool
 }
 
-func newTagTable[ID ~uint16, Member ~uint16 | ~int32](builtinNames []string, tags map[string][]int32, count int, keepMembers bool) tagTable[ID, Member] {
+func newTagTable[ID ~uint16, Member ~uint8 | ~uint16 | ~int32](builtinNames []string, tags map[string][]int32, count int, keepMembers bool) tagTable[ID, Member] {
 	names := make([]string, 0, len(builtinNames)+len(tags))
 	names = append(names, builtinNames...)
 	ids := make(map[string]ID, cap(names))

@@ -870,7 +870,7 @@ func nbtOf(v obj) nbt.Compound {
 	return compound.Entries()
 }
 
-func componentTests(predicates obj) []registry.LootComponentTest {
+func (decoder ResourceDecoder) componentTests(predicates obj) []registry.LootComponentTest {
 	var out []registry.LootComponentTest
 	for name, v := range predicates {
 		switch name {
@@ -885,7 +885,7 @@ func componentTests(predicates obj) []registry.LootComponentTest {
 			}
 			test := registry.LootComponentTest{Potion: true}
 			if set, has := potion["potions"]; has {
-				test.Potions = holderSet(set, "potion", registry.EmptyTagMembers)
+				test.Potions = holderSet(set, "potion", decoder.tags.PotionTagMembers)
 			}
 			out = append(out, test)
 		case "minecraft:damage", "minecraft:enchantments", "minecraft:stored_enchantments",
@@ -1178,7 +1178,7 @@ func (decoder ResourceDecoder) entityPredicate(p obj) registry.LootEntityPredica
 		}
 	}
 	if v, ok := p["minecraft:predicates"]; ok {
-		out.ComponentTests = componentTests(object(v, "predicates"))
+		out.ComponentTests = decoder.componentTests(object(v, "predicates"))
 	}
 	if v, ok := p["minecraft:type_specific/player"]; ok {
 		out.Player = decoder.playerPredicate(object(v, "player predicate"))

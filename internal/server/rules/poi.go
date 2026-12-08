@@ -86,7 +86,25 @@ func POIKindOf(state uint16) POIKind {
 	return poiKinds[state]
 }
 
-func IsVillagePOI(state uint16) bool { return POIKindOf(state) != POINone }
+func POIKindName(k POIKind) string {
+	switch k {
+	case POIHome:
+		return "minecraft:home"
+	case POIMeeting:
+		return "minecraft:meeting"
+	default:
+		return JobSiteProfession(k)
+	}
+}
+
+func POIKindInTag(k POIKind, tag registry.PointOfInterestTagID) bool {
+	name := POIKindName(k)
+	return name != "" && registry.PointOfInterestTypeInTag(name, tag)
+}
+
+func IsVillagePOI(state uint16) bool {
+	return registry.POITypeInTag(state, registry.PointOfInterestTagIDVillage)
+}
 
 const VillageScanTicks = 400
 

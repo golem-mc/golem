@@ -668,36 +668,48 @@ func (s *Server) potionBreakOf(it *thrownEntity, dim *dimension, mobsByID map[in
 		contents:  contents,
 		ownerUUID: it.ownerUUID,
 	}
-	if rules.PotionIsWater(contents) {
-		shl.water = true
+	shl.water = rules.PotionInTag(contents, registry.PotionTagIDDousesFire)
+	hurtsWater := rules.PotionInTag(contents, registry.PotionTagIDHurtsWaterSensitiveEntities)
+	extinguishes := rules.PotionInTag(contents, registry.PotionTagIDExtinguishesEntities)
+	rehydrates := rules.PotionInTag(contents, registry.PotionTagIDRehydratesAxolotls)
+	if hurtsWater || extinguishes || rehydrates {
 		for _, target := range it.throwable.WaterHits(it.throwable.X, it.throwable.Y, it.throwable.Z, targets) {
 			if target.Type == protocol.EntityTypeMannequin {
-				shl.waterMannequins = append(shl.waterMannequins, mannequinsByID[target.EntityID])
+				if extinguishes {
+					shl.waterMannequins = append(shl.waterMannequins, mannequinsByID[target.EntityID])
+				}
 				continue
 			}
 			if target.Type == protocol.EntityTypeArmorStand {
-				shl.waterStands = append(shl.waterStands, target.EntityID)
+				if extinguishes {
+					shl.waterStands = append(shl.waterStands, target.EntityID)
+				}
 				continue
 			}
 			if m := mobsByID[target.EntityID]; m != nil {
-				m.Rehydrate()
-				owner := it.throwable.OwnerID
-				source := projectileHurtSource(owner, clientsByID[owner], mobsByID[owner])
-				if hurt := m.HurtByWaterSplash(it.throwable.X, it.throwable.Z, source); hurt.BodyHurt || hurt.Accepted {
-					shl.waterHurts = append(shl.waterHurts, thrownMobHitOf(dim, it, m, rules.DamageTypeIndirectMagic, hurt, true))
+				if rehydrates {
+					m.Rehydrate()
 				}
-				if !m.Dead && m.OnFire() {
+				if hurtsWater {
+					owner := it.throwable.OwnerID
+					source := projectileHurtSource(owner, clientsByID[owner], mobsByID[owner])
+					if hurt := m.HurtByWaterSplash(it.throwable.X, it.throwable.Z, source); hurt.BodyHurt || hurt.Accepted {
+						shl.waterHurts = append(shl.waterHurts, thrownMobHitOf(dim, it, m, rules.DamageTypeIndirectMagic, hurt, true))
+					}
+				}
+				if extinguishes && !m.Dead && m.OnFire() {
 					m.SetMetadataFireTicks(0)
 					shl.waterMobs = append(shl.waterMobs, waterDouse{w: it.w, kind: m.Type, x: m.X, y: m.Y, z: m.Z})
 				}
 				continue
 			}
-			if c := clientsByID[target.EntityID]; c != nil && !c.player.Vitals().Dead &&
-				c.player.Vitals().FireTicks > 0 {
-				shl.waterPlayers = append(shl.waterPlayers, c)
+			if extinguishes {
+				if c := clientsByID[target.EntityID]; c != nil && !c.player.Vitals().Dead &&
+					c.player.Vitals().FireTicks > 0 {
+					shl.waterPlayers = append(shl.waterPlayers, c)
+				}
 			}
 		}
-		return shl
 	}
 	brewed := rules.PotionInstances(contents)
 	if len(brewed) == 0 {
