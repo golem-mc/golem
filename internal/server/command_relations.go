@@ -2,7 +2,9 @@ package server
 
 import (
 	"github.com/golem-mc/golem/internal/server/command"
+	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/google/uuid"
 )
 
@@ -146,11 +148,47 @@ func (e *entitySnapshot) relation(name string) []command.Entity {
 			out = append(out, snap)
 		}
 		return out
+	case *fixtureEntity:
+		return s.fixtureRelation(ref, name)
 	}
 	return nil
 }
 
+func (s *Server) fixtureRelation(f *fixtureEntity, name string) []command.Entity {
+	if f.kind != entity.FixtureInteraction {
+		return nil
+	}
+	var key string
+	switch name {
+	case "attacker":
+		key = "attack"
+	case "target":
+		key = "interaction"
+	default:
+		return nil
+	}
+	s.fixturesMu.Lock()
+	compound, _ := nbt.CompoundView(f.tag[key])
+	who, ok := nbt.UUIDField(compound, "player")
+	w := f.w
+	s.fixturesMu.Unlock()
+	if !ok {
+		return nil
+	}
+	c := s.clientByUUID(who)
+	if c == nil || c.theWorld() != w {
+		return nil
+	}
+	return []command.Entity{c}
+}
+
 func (s *Server) boatRelation(b *boatEntity, name string) []command.Entity {
+	if name == "leasher" {
+		s.boatsMu.Lock()
+		id, w := b.holder, b.w
+		s.boatsMu.Unlock()
+		return firstRelated(s.relatedByID(w, id))
+	}
 	if name != "passengers" && name != "controller" {
 		return nil
 	}
