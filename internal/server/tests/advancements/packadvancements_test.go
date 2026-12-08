@@ -1194,32 +1194,33 @@ func TestPackBeeNestDestroyedTestsBlockStateBeesAndItem(t *testing.T) {
 		servertest.UntilTicks(t, srv, 40, "beehive broken", func() bool { return srv.BlockAt(2, 64, 0) == 0 })
 	}
 
-	breakHive("0", 0, protocol.ItemStack{})
+	plainAxe := servertest.ItemStack(t, "minecraft:diamond_axe", 1)
+	silkAxe := servertest.EnchantedStack(t, "minecraft:diamond_axe", "minecraft:silk_touch", 1)
+	silkPick := servertest.EnchantedStack(t, "minecraft:diamond_pickaxe", "minecraft:silk_touch", 1)
+
+	breakHive("5", 2, plainAxe)
 	if !srv.AdvancementObtained("Packer", "pk:empty", "c") {
-		t.Fatal("breaking an empty beehive did not obtain pk:empty (num_bees_inside: 0)")
+		t.Fatal("breaking an occupied beehive without Silk Touch did not release bees before firing num_bees_inside: 0")
 	}
 	if srv.AdvancementObtained("Packer", "pk:hive", "c") {
-		t.Fatal("breaking an empty beehive with honey_level 0 obtained pk:hive")
+		t.Fatal("breaking an occupied beehive without Silk Touch obtained num_bees_inside 1..2")
 	}
 
-	axe := servertest.ItemStack(t, "minecraft:diamond_axe", 1)
-	pick := servertest.ItemStack(t, "minecraft:diamond_pickaxe", 1)
-
-	breakHive("5", 1, pick)
+	breakHive("5", 1, silkPick)
 	if srv.AdvancementObtained("Packer", "pk:hive", "c") {
-		t.Fatal("breaking with a diamond pickaxe obtained the diamond_axe criterion")
+		t.Fatal("breaking with a Silk Touch diamond pickaxe obtained the diamond_axe criterion")
 	}
-	breakHive("0", 1, axe)
+	breakHive("0", 1, silkAxe)
 	if srv.AdvancementObtained("Packer", "pk:hive", "c") {
 		t.Fatal("breaking honey_level 0 obtained the honey_level 5 criterion")
 	}
-	breakHive("5", 3, axe)
+	breakHive("5", 3, silkAxe)
 	if srv.AdvancementObtained("Packer", "pk:hive", "c") {
 		t.Fatal("breaking with 3 bees obtained the num_bees_inside 1..2 criterion")
 	}
-	breakHive("5", 2, axe)
+	breakHive("5", 2, silkAxe)
 	if !srv.AdvancementObtained("Packer", "pk:hive", "c") {
-		t.Error("breaking a honey_level 5 beehive with 2 bees using a diamond axe did not obtain pk:hive")
+		t.Error("breaking a honey_level 5 beehive with 2 bees using a Silk Touch diamond axe did not obtain pk:hive")
 	}
 }
 
