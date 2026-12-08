@@ -38,17 +38,44 @@ func TestRiderSeatOnBoatCartAndInteraction(t *testing.T) {
 		srv.RunLine("ride @e[tag=" + tag + ",limit=1] mount @e[tag=v" + tag + ",limit=1]")
 	}
 	servertest.RunTicks(t, srv, 5)
-	for i, tc := range cases {
-		tag := "seat" + strconv.Itoa(i)
+	entityY := func(selector string) (float64, string) {
 		var got string
-		for _, text := range srv.RunLine("data get entity @e[tag=" + tag + ",limit=1] Pos[1]") {
+		for _, text := range srv.RunLine("data get entity " + selector + " Pos[1]") {
 			if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
 				got = text.With[1].Plain()
 			}
 		}
 		gy, err := strconv.ParseFloat(strings.TrimSuffix(got, "d"), 64)
-		if err != nil || math.Abs(gy-tc.wantY) > 1e-4 {
+		if err != nil {
+			t.Fatalf("%s: Pos[1] = %q: %v", selector, got, err)
+		}
+		return gy, got
+	}
+	for i, tc := range cases {
+		tag := "seat" + strconv.Itoa(i)
+		gy, got := entityY("@e[tag=" + tag + ",limit=1]")
+		if math.Abs(gy-tc.wantY) > 1e-4 {
 			t.Errorf("%s on %s: y = %q, want %v", tc.rider, tc.vehicle, got, tc.wantY)
+		}
+	}
+
+	srv.RunLine(`summon minecraft:interaction 0 65 0 {Tags:["vreset"],Passengers:[{id:"minecraft:text_display",Tags:["reset"]}]}`)
+	for _, step := range []struct {
+		name, cmd string
+		wantY     float64
+	}{
+		{"fresh default", "", 65},
+		{"merge default", `data merge entity @e[tag=vreset,limit=1] {height:1f}`, 65},
+		{"set height 3f", `data merge entity @e[tag=vreset,limit=1] {height:3f}`, 68},
+		{"reset height 1f", `data merge entity @e[tag=vreset,limit=1] {height:1f}`, 66},
+	} {
+		if step.cmd != "" {
+			srv.RunLine(step.cmd)
+		}
+		servertest.RunTicks(t, srv, 1)
+		gy, got := entityY("@e[tag=reset,limit=1]")
+		if math.Abs(gy-step.wantY) > 1e-4 {
+			t.Errorf("interaction %s: y = %q, want %v", step.name, got, step.wantY)
 		}
 	}
 }
