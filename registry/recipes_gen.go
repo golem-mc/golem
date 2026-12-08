@@ -1397,6 +1397,34 @@ var DyeRecipes = []DyeRecipe{
 	{"minecraft:wolf_armor_dyed", Ingredient{1004}, Ingredient{1199, 1200, 1201, 1202, 1203, 1204, 1205, 1206, 1207, 1208, 1209, 1210, 1211, 1212, 1213, 1214}, 1004, 1},
 }
 
+// SpecialRecipes holds every crafting_decorated_pot and crafting_special_* recipe of the data pack.
+var SpecialRecipes = []SpecialRecipe{
+	{ID: "minecraft:black_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1432}, ResultID: 1432, ResultCount: 1},
+	{ID: "minecraft:blue_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1428}, ResultID: 1428, ResultCount: 1},
+	{ID: "minecraft:book_cloning", Kind: SpecialBook, Source: Ingredient{1372}, Material: Ingredient{1371}, GenMin: 0, GenMax: 1, ResultID: 1372, ResultCount: 1},
+	{ID: "minecraft:brown_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1429}, ResultID: 1429, ResultCount: 1},
+	{ID: "minecraft:cyan_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1426}, ResultID: 1426, ResultCount: 1},
+	{ID: "minecraft:decorated_pot", Kind: SpecialPot, Back: Ingredient{1142, 1598, 1599, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1609, 1610, 1611, 1612, 1613, 1614, 1615, 1616, 1617, 1618, 1619, 1620}, Left: Ingredient{1142, 1598, 1599, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1609, 1610, 1611, 1612, 1613, 1614, 1615, 1616, 1617, 1618, 1619, 1620}, Right: Ingredient{1142, 1598, 1599, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1609, 1610, 1611, 1612, 1613, 1614, 1615, 1616, 1617, 1618, 1619, 1620}, Front: Ingredient{1142, 1598, 1599, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1609, 1610, 1611, 1612, 1613, 1614, 1615, 1616, 1617, 1618, 1619, 1620}, ResultID: 392, ResultCount: 1},
+	{ID: "minecraft:firework_rocket", Kind: SpecialRocket, Shell: Ingredient{1145}, Fuel: Ingredient{1064}, Star: Ingredient{1394}, ResultID: 1393, ResultCount: 3},
+	{ID: "minecraft:firework_star", Kind: SpecialStar, Fuel: Ingredient{1064}, Trail: Ingredient{1012}, Twinkle: Ingredient{1189}, Dye: Ingredient{1199, 1200, 1201, 1202, 1203, 1204, 1205, 1206, 1207, 1208, 1209, 1210, 1211, 1212, 1213, 1214}, Shapes: [5]Ingredient{nil, {1369}, {1268}, {1384, 1385, 1386, 1387, 1388, 1389, 1390}, {1063}}, ResultID: 1394, ResultCount: 1},
+	{ID: "minecraft:firework_star_fade", Kind: SpecialFade, Dye: Ingredient{1199, 1200, 1201, 1202, 1203, 1204, 1205, 1206, 1207, 1208, 1209, 1210, 1211, 1212, 1213, 1214}, Target: Ingredient{1394}, ResultID: 1394, ResultCount: 1},
+	{ID: "minecraft:gray_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1424}, ResultID: 1424, ResultCount: 1},
+	{ID: "minecraft:green_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1430}, ResultID: 1430, ResultCount: 1},
+	{ID: "minecraft:light_blue_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1420}, ResultID: 1420, ResultCount: 1},
+	{ID: "minecraft:light_gray_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1425}, ResultID: 1425, ResultCount: 1},
+	{ID: "minecraft:lime_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1422}, ResultID: 1422, ResultCount: 1},
+	{ID: "minecraft:magenta_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1419}, ResultID: 1419, ResultCount: 1},
+	{ID: "minecraft:map_extending", Kind: SpecialMap, Map: Ingredient{1238}, Material: Ingredient{1145}, ResultID: 0, ResultCount: 1},
+	{ID: "minecraft:orange_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1418}, ResultID: 1418, ResultCount: 1},
+	{ID: "minecraft:pink_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1423}, ResultID: 1423, ResultCount: 1},
+	{ID: "minecraft:purple_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1427}, ResultID: 1427, ResultCount: 1},
+	{ID: "minecraft:red_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1431}, ResultID: 1431, ResultCount: 1},
+	{ID: "minecraft:repair_item", Kind: SpecialRepair},
+	{ID: "minecraft:shield_decoration", Kind: SpecialShield, Target: Ingredient{1446}, Banner: Ingredient{1417, 1418, 1419, 1420, 1421, 1422, 1423, 1424, 1425, 1426, 1427, 1428, 1429, 1430, 1431, 1432}, ResultID: 1446, ResultCount: 1},
+	{ID: "minecraft:white_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1417}, ResultID: 1417, ResultCount: 1},
+	{ID: "minecraft:yellow_banner_duplicate", Kind: SpecialBanner, Banner: Ingredient{1421}, ResultID: 1421, ResultCount: 1},
+}
+
 // SmeltingRecipes holds every minecraft:smelting recipe of the data pack.
 var SmeltingRecipes = []CookingRecipe{
 	{"minecraft:baked_potato", Ingredient{1379}, 1380, 1, 0.35, 200},

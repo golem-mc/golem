@@ -1015,6 +1015,98 @@ func thrownHit(t *testing.T, srv *server.Server, c *servertest.Client, kind, pro
 	servertest.UntilTicks(t, srv, 20, "the criterion", func() bool { return obtained(srv, "any") })
 }
 
+func TestPackSlideDownBlockTestsBlockAndState(t *testing.T) {
+	cfg, data := packConfig(t)
+	dir := filepath.Join(data, "pk", "advancement")
+	packCriterion(t, dir, "honey", "slide_down_block", `{"blocks":"minecraft:honey_block"}`)
+	packCriterion(t, dir, "stone", "slide_down_block", `{"blocks":"minecraft:stone"}`)
+	packCriterion(t, dir, "wrongstate", "slide_down_block", `{"blocks":"minecraft:honey_block","state":{"powered":"true"}}`)
+	srv, c := joinOp(t, cfg, "Packer")
+	honey := servertest.MustState(t, "minecraft:honey_block", nil)
+	for y := int32(64); y <= 100; y++ {
+		srv.SetBlock(2, y, 0, honey)
+	}
+	servertest.HoldTicks(t, srv)
+	y := 100.5
+	c.MoveToGround(3.28, y, 0.5, false)
+	c.Settle()
+	for range 25 {
+		y -= 0.3
+		c.MoveToGround(3.28, y, 0.5, false)
+		c.Settle()
+		servertest.RunTicks(t, srv, 1)
+	}
+	if !srv.AdvancementObtained("Packer", "pk:honey", "c") {
+		t.Error("sliding down a honey block did not fire the honey_block criterion")
+	}
+	if srv.AdvancementObtained("Packer", "pk:stone", "c") {
+		t.Error("sliding down a honey block fired the stone criterion")
+	}
+	if srv.AdvancementObtained("Packer", "pk:wrongstate", "c") {
+		t.Error("sliding down a honey block fired a criterion wanting a state property honey_block lacks")
+	}
+}
+
+func TestPackKillMobNearSculkCatalystTestsEntityAndKillingBlow(t *testing.T) {
+	cfg, data := packConfig(t)
+	dir := filepath.Join(data, "pk", "advancement")
+	zombie := `{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:zombie"}}`
+	pig := `{"condition":"minecraft:entity_properties","entity":"this","predicate":{"minecraft:entity_type":"minecraft:pig"}}`
+	packCriterion(t, dir, "right", "kill_mob_near_sculk_catalyst",
+		`{"entity":[`+zombie+`],"killing_blow":{"direct_entity":{"minecraft:entity_type":"minecraft:player"}}}`)
+	packCriterion(t, dir, "wrongmob", "kill_mob_near_sculk_catalyst", `{"entity":[`+pig+`]}`)
+	packCriterion(t, dir, "wrongblow", "kill_mob_near_sculk_catalyst",
+		`{"entity":[`+zombie+`],"killing_blow":{"is_direct":false}}`)
+	srv, c := joinOp(t, cfg, "Packer")
+	c.MoveToGround(0.5, 64, 0.5, true)
+	c.Settle()
+	srv.SetBlock(4, 64, 2, servertest.MustState(t, "minecraft:sculk_catalyst", map[string]string{"bloom": "false"}))
+	srv.GiveSlot("Packer", player.HotbarSlot, servertest.EnchantedStack(t, "minecraft:netherite_sword", "minecraft:sharpness", 5))
+	id := srv.SpawnMob("minecraft:zombie", 1.5, 64, 2.5)
+	srv.SetMobNoAI(id)
+	srv.SetMobHealth(id, 4)
+	c.Settle()
+	servertest.AwaitFullSwing(t, srv, "Packer")
+	c.AttackLanded(srv, "Packer", id)
+	servertest.UntilTicks(t, srv, 20, "the sculk catalyst criterion", func() bool {
+		return srv.AdvancementObtained("Packer", "pk:right", "c")
+	})
+	if srv.AdvancementObtained("Packer", "pk:wrongmob", "c") {
+		t.Error("killing a zombie fired the pig sculk catalyst criterion")
+	}
+	if srv.AdvancementObtained("Packer", "pk:wrongblow", "c") {
+		t.Error("a melee kill fired the indirect killing_blow sculk catalyst criterion")
+	}
+}
+
+func TestPackLevitationTestsDuration(t *testing.T) {
+	cfg, data := packConfig(t)
+	dir := filepath.Join(data, "pk", "advancement")
+	packCriterion(t, dir, "short", "levitation", `{"duration":{"min":5}}`)
+	packCriterion(t, dir, "long", "levitation", `{"duration":{"min":20}}`)
+	srv, c := joinOp(t, cfg, "Packer")
+	c.MoveToGround(0.5, 64, 0.5, true)
+	c.Settle()
+	servertest.HoldTicks(t, srv)
+	c.ChatCommand("effect give Packer minecraft:levitation 5 0 true")
+	c.Settle()
+	servertest.RunTicks(t, srv, 3)
+	if srv.AdvancementObtained("Packer", "pk:short", "c") {
+		t.Fatal("levitating for 3 ticks fired a min-5 duration criterion")
+	}
+	servertest.RunTicks(t, srv, 4)
+	if !srv.AdvancementObtained("Packer", "pk:short", "c") {
+		t.Error("levitating for 7 ticks did not fire a min-5 duration criterion")
+	}
+	if srv.AdvancementObtained("Packer", "pk:long", "c") {
+		t.Error("levitating for 7 ticks fired a min-20 duration criterion")
+	}
+	servertest.RunTicks(t, srv, 15)
+	if !srv.AdvancementObtained("Packer", "pk:long", "c") {
+		t.Error("levitating for 22 ticks did not fire a min-20 duration criterion")
+	}
+}
+
 func TestPackVillagerTradeTestsVillagerAndItem(t *testing.T) {
 	cfg, data := packConfig(t)
 	dir := filepath.Join(data, "pk", "advancement")

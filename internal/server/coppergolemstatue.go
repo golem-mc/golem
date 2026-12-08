@@ -35,7 +35,7 @@ func (c *client) useCopperGolemStatue(hand, x, y, z int32) bool {
 	switch click {
 	case rules.CopperStatueRevive:
 		c.statueToGolem(w, x, y, z, state)
-		c.wearHeld(hand, 1)
+		c.itemUse.wear = 1
 	case rules.CopperStatuePose:
 		s := c.srv
 		s.broadcastSoundID(w, registry.SoundEntityCopperGolemBecomeStatue, protocol.SoundCategoryBlock, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, 1, 1)

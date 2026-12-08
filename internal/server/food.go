@@ -118,14 +118,19 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 	}
 	c.send(protocol.IDPlayEntityEvent,
 		entityEventPayload(c.player.EntityID, protocol.EntityStatusUseFinished))
+	hurts := c.consumeMeal(held, use)
+	c.finishItemUse(hand, held, itemUseChange{spent: 1}, finishMeal, true)
+	c.updateAppearance(func(a *player.Appearance) { a.Eating = false })
+	return hurts
+}
 
+func (c *client) consumeMeal(held protocol.ItemStack, use registry.Consumable) []rules.Hurt {
 	pos := c.player.Position()
 	c.srv.broadcastSoundPacketExcept(c.theWorld(), c,
 		c.srv.eatBiteSoundAt(use, pos.X, pos.Y, pos.Z))
 
 	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
 	c.consumedItemAdvancements(held)
-	c.startUseCooldown(held)
 	if food, ok := registry.StackFood(held); ok {
 		c.srv.broadcastSoundHolder(c.theWorld(),
 			use.Sound, protocol.SoundCategoryNeutral, pos.X, pos.Y, pos.Z, 1.0, c.srv.eatFoodPitch())
@@ -160,39 +165,6 @@ func (c *client) finishEating(hand int32, use registry.Consumable) []rules.Hurt 
 	at := c.player.Position()
 	c.srv.gameEvent(c.theWorld(), ev, at.X, at.Y, at.Z, c.gameEventContext(0))
 
-	if c.player.GameMode() != protocol.GameModeCreative {
-		var payload []byte
-		var visible, extra, spent bool
-		c.player.Inventory(func(inv *player.Inventory) {
-			slot := rules.SlotOfHand(inv, hand)
-			stack := inv.Slots[slot]
-			stack.Count--
-			if stack.Count <= 0 {
-				spent = true
-				stack = use.Remainder
-			} else {
-				extra = !use.Remainder.Empty()
-			}
-			inv.Set(slot, stack)
-			payload = inv.WindowSlot(playerWindowID, int32(slot), stack)
-			visible = player.VisibleSlot(inv, slot)
-		})
-		c.send(protocol.IDPlayContainerSlot, payload)
-		if visible {
-			c.broadcastEquipment()
-		}
-		if spent {
-			c.spendUse()
-		}
-		if extra {
-			remainder := use.Remainder
-			if left := c.addToInventory(remainder); left > 0 {
-				remainder.Count = left
-				c.throwItem(remainder)
-			}
-		}
-	}
-	c.updateAppearance(func(a *player.Appearance) { a.Eating = false })
 	return hurts
 }
 
@@ -245,22 +217,48 @@ func (s *Server) burpPitch() float32 {
 }
 
 func (c *client) handleUseEating(hand int32) bool {
-	mode := c.player.GameMode()
-	if mode == protocol.GameModeSpectator {
-		return false
+	use, ok := c.canEat(c.heldItem(hand))
+	if ok {
+		c.beginEating(hand, use)
 	}
-	held := c.heldItem(hand)
-	use, ok := registry.StackConsumable(held)
+	return ok
+}
+
+func (c *client) useBlockConsumable(hand int32, held protocol.ItemStack) bool {
+	use, ok := c.canEat(held)
 	if !ok {
 		return false
 	}
+	if rules.ConsumeTicks(use.Seconds) > 0 {
+		c.awardUsedHeld(hand)
+		c.beginEating(hand, use)
+		return true
+	}
+	held, ok = c.pluginConsume(hand)
+	if !ok {
+		c.resyncHand(hand)
+		return false
+	}
+	for _, hurt := range c.consumeMeal(held, use) {
+		c.hurt(hurt.Amount, hurt.DamageType, &damageCause{entityID: c.player.EntityID, killer: &rules.Killer{Name: c.DisplayName()}})
+	}
+	c.awardItemStat(registry.StatTypeUsed, held.ItemID, 1)
+	c.spendHeld(hand)
+	return true
+}
+
+func (c *client) canEat(held protocol.ItemStack) (registry.Consumable, bool) {
+	mode := c.player.GameMode()
+	use, ok := registry.StackConsumable(held)
+	if !ok || mode == protocol.GameModeSpectator {
+		return registry.Consumable{}, false
+	}
 	if food, ok := registry.StackFood(held); ok && mode != protocol.GameModeCreative {
 		if v := c.player.Vitals(); !food.CanAlwaysEat && v.Food >= rules.MaxFood {
-			return false
+			return registry.Consumable{}, false
 		}
 	}
-	c.beginEating(hand, use)
-	return true
+	return use, true
 }
 
 func (c *client) handleReleaseUse() {

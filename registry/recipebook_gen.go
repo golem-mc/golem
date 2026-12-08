@@ -2378,33 +2378,6 @@ var SmithingDisplays = []SmithingDisplay{
 	{1711, "minecraft:wild_armor_trim_smithing_template_smithing_trim", -1, 11, BookIngredient{"", []int32{1583}}, BookIngredient{"minecraft:trimmable_armor", nil}, BookIngredient{"minecraft:trim_materials", nil}, 0, 0, true, 17},
 }
 
-var specialCraftingRecipes = []string{
-	"minecraft:black_banner_duplicate",
-	"minecraft:blue_banner_duplicate",
-	"minecraft:book_cloning",
-	"minecraft:brown_banner_duplicate",
-	"minecraft:cyan_banner_duplicate",
-	"minecraft:decorated_pot",
-	"minecraft:firework_rocket",
-	"minecraft:firework_star",
-	"minecraft:firework_star_fade",
-	"minecraft:gray_banner_duplicate",
-	"minecraft:green_banner_duplicate",
-	"minecraft:light_blue_banner_duplicate",
-	"minecraft:light_gray_banner_duplicate",
-	"minecraft:lime_banner_duplicate",
-	"minecraft:magenta_banner_duplicate",
-	"minecraft:map_extending",
-	"minecraft:orange_banner_duplicate",
-	"minecraft:pink_banner_duplicate",
-	"minecraft:purple_banner_duplicate",
-	"minecraft:red_banner_duplicate",
-	"minecraft:repair_item",
-	"minecraft:shield_decoration",
-	"minecraft:white_banner_duplicate",
-	"minecraft:yellow_banner_duplicate",
-}
-
 // BuiltinRecipeDisplayCount includes displays whose components the tables cannot represent.
 const BuiltinRecipeDisplayCount = 1746
 

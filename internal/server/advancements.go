@@ -179,7 +179,7 @@ func (c *client) honeySlideAdvancements(was, now player.Position) {
 			for x := minX; x <= maxX; x++ {
 				if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockHoneyBlock &&
 					rules.HoneySliding(x, y, z, now.X, now.Y, now.Z, now.Y-was.Y, dims.Width, now.OnGround) {
-					progress.SlideDownBlock(time.Now())
+					progress.SlideDownBlock(c.triggerPlace(x, y, z, nil), time.Now())
 					return
 				}
 			}
@@ -187,9 +187,9 @@ func (c *client) honeySlideAdvancements(was, now player.Position) {
 	}
 }
 
-func (c *client) killedNearSculkCatalystAdvancements() {
+func (c *client) killedNearSculkCatalystAdvancements(victim advancement.Entity) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.KillMobNearSculkCatalyst(time.Now())
+		progress.KillMobNearSculkCatalyst(victim, time.Now())
 	}
 }
 
@@ -208,7 +208,7 @@ func (c *client) tickLocationAdvancements() {
 	pos := c.player.Position()
 	progress.Tick(time.Now())
 	if v.LevitationStart != nil {
-		progress.Moved(advancement.TriggerLevitation, *v.LevitationStart, point(pos), nil, time.Now())
+		progress.Levitation(*v.LevitationStart, point(pos), v.AgeTicks-v.LevitationStartTick, time.Now())
 	}
 	if v.LavaRideStart != nil || c.mount.Load() != nil {
 		c.lavaRideAdvancements(progress, v, pos)
@@ -749,6 +749,7 @@ func (c *client) levitationStarted(started bool) {
 		v.LevitationStart = nil
 		if started {
 			v.LevitationStart = &pos
+			v.LevitationStartTick = v.AgeTicks
 		}
 	})
 }

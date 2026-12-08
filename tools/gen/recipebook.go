@@ -467,18 +467,12 @@ func runRecipeBook(e *env) error {
 			goSquare(r.squareOf(nr.recipe.field("base"))), goSquare(addition), resultID, count, trim, pattern)
 	}
 	f.WriteString("}\n\n")
-	f.WriteString("var specialCraftingRecipes = []string{\n")
 	displayCount := 0
 	for _, nr := range recipes {
-		kind := nr.recipe.str("type")
-		if specialCraftingType(kind) {
-			f.Printf("\t%q,\n", "minecraft:"+nr.id)
-		}
-		if hasDisplay(kind) {
+		if hasDisplay(nr.recipe.str("type")) {
 			displayCount += recipeDisplayCount(nr.recipe)
 		}
 	}
-	f.WriteString("}\n\n")
 	f.Printf("// BuiltinRecipeDisplayCount includes displays whose components the tables cannot represent.\nconst BuiltinRecipeDisplayCount = %d\n", displayCount)
 
 	f.Printf("// Workstation recipe book category IDs from the vanilla registry report.\nconst (RecipeBookCategoryStonecutter = %d; RecipeBookCategorySmithing = %d)\n", r.categories["minecraft:stonecutter"], r.categories["minecraft:smithing"])

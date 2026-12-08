@@ -96,6 +96,7 @@ type Vitals struct {
 	FallDistance float64
 
 	FallStart, LevitationStart, EnteredNether, LavaRideStart *[3]float64
+	LevitationStartTick                                      int
 
 	ExplosionImpact *[3]float64
 	ExplosionCause  string

@@ -10,7 +10,7 @@ import (
 // on the edge midpoints make a pot whose sides carry them in the order back,
 // left, right, front; a corner cell or a fifth item makes none.
 func TestSherdsCraftADecoratedPot(t *testing.T) {
-	brick, sherd := MustItem("minecraft:brick"), MustItem("minecraft:arms_up_pottery_sherd")
+	pot, brick, sherd := MustItem("minecraft:decorated_pot"), MustItem("minecraft:brick"), MustItem("minecraft:arms_up_pottery_sherd")
 	stack := func(id int32) protocol.ItemStack { return protocol.ItemStack{ItemID: id, Count: 1} }
 	grid := func(back, left, right, front int32) []protocol.ItemStack {
 		cells := make([]protocol.ItemStack, 9)
@@ -19,7 +19,7 @@ func TestSherdsCraftADecoratedPot(t *testing.T) {
 	}
 
 	got := CraftResult(grid(brick, sherd, brick, brick), 3)
-	if got.ItemID != potItem || got.Count != 1 {
+	if got.ItemID != pot || got.Count != 1 {
 		t.Fatalf("the pot craft = %+v, want one decorated pot", got)
 	}
 	sides, ok := got.PotDecorationsOf()
@@ -29,12 +29,12 @@ func TestSherdsCraftADecoratedPot(t *testing.T) {
 
 	extra := grid(brick, brick, brick, brick)
 	extra[0] = stack(brick)
-	if r := CraftResult(extra, 3); r.ItemID == potItem {
+	if r := CraftResult(extra, 3); r.ItemID == pot {
 		t.Errorf("five bricks made %+v, want no pot", r)
 	}
 	other := grid(brick, brick, brick, brick)
 	other[7] = stack(MustItem("minecraft:stick"))
-	if r := CraftResult(other, 3); r.ItemID == potItem {
+	if r := CraftResult(other, 3); r.ItemID == pot {
 		t.Errorf("a stick side made %+v, want no pot", r)
 	}
 }

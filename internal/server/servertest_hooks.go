@@ -554,6 +554,7 @@ func (s *Server) InventorySlot(name string, slot int) protocol.ItemStack {
 func (s *Server) GiveSlot(name string, slot int, stack protocol.ItemStack) {
 	if c := s.playerClient(name); c != nil {
 		c.player.Inventory(func(inv *player.Inventory) { inv.Set(slot, stack) })
+		c.resetEquipSent()
 	}
 }
 
