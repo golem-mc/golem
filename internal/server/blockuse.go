@@ -681,6 +681,13 @@ func (c *client) filledResult(hand int32, result protocol.ItemStack, limitCreati
 		}
 		return stackInHand
 	}
+	if c.itemUse != nil {
+		c.itemUse.fill(result)
+		if held.Count <= 1 {
+			return stackConsumed
+		}
+		return stackInHand
+	}
 	return c.exchangeOneHeld(hand, held, result)
 }
 

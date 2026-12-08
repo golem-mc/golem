@@ -341,12 +341,14 @@ func (p *Progress) AvoidVibration(at time.Time) bool {
 	return p.trigger(TriggerAvoidVibration, at, func(*registry.AdvancementCriterion) bool { return true })
 }
 
-func (p *Progress) SlideDownBlock(at time.Time) bool {
-	return p.trigger(TriggerSlideDownBlock, at, func(*registry.AdvancementCriterion) bool { return true })
+func (p *Progress) SlideDownBlock(at Place, when time.Time) bool {
+	return p.trigger(TriggerSlideDownBlock, when, func(c *registry.AdvancementCriterion) bool {
+		return at.holds(c.Location)
+	})
 }
 
-func (p *Progress) KillMobNearSculkCatalyst(at time.Time) bool {
-	return p.trigger(TriggerKillMobNearCatalyst, at, func(*registry.AdvancementCriterion) bool { return true })
+func (p *Progress) KillMobNearSculkCatalyst(victim Entity, at time.Time) bool {
+	return p.triggerWith(TriggerKillMobNearCatalyst, at, victim.subjects(), func(*registry.AdvancementCriterion) bool { return true })
 }
 
 func (p *Progress) EntityKilledPlayer(killer Entity, at time.Time) bool {
@@ -612,6 +614,12 @@ func apart(d registry.AdvancementDistance, a, b [3]float64) bool {
 func (p *Progress) Moved(trigger string, start, now [3]float64, at time.Time) bool {
 	return p.trigger(trigger, at, func(c *registry.AdvancementCriterion) bool {
 		return c.StartY.Matches(start[1]) && apart(c.Distance, start, now)
+	})
+}
+
+func (p *Progress) Levitation(start, now [3]float64, duration int, at time.Time) bool {
+	return p.trigger(TriggerLevitation, at, func(c *registry.AdvancementCriterion) bool {
+		return apart(c.Distance, start, now) && c.Duration.Matches(float64(duration))
 	})
 }
 

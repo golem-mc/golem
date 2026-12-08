@@ -83,7 +83,7 @@ func (c *client) applyToolUse(hand, x, y, z int32, held protocol.ItemStack, use 
 		} else if transformer != "" {
 			c.spendBlockTransform(hand, held)
 		} else {
-			c.wearHeld(hand, 1)
+			c.itemUse.wear = 1
 		}
 	}
 }
@@ -96,7 +96,7 @@ func (c *client) spendBlockTransform(hand int32, held protocol.ItemStack) {
 		(registry.StackMaxDamage(held) == 0 || held.Unbreakable || held.Damage == 0) {
 		_ = c.consumeHeld(hand)
 	} else {
-		c.wearHeld(hand, 1)
+		c.itemUse.wear = 1
 	}
 }
 
@@ -181,7 +181,7 @@ func (c *client) carvePumpkin(hand, x, y, z int32, ctx rules.PlacementContext) b
 	c.gameEventAtCell(rules.GameEventShear, x, y, z)
 	c.setUsedBlock(w, x, y, z, state)
 	c.awardUsedHeld(hand)
-	c.wearHeld(hand, 1)
+	c.itemUse.wear = 1
 	return true
 }
 

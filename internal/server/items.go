@@ -1126,23 +1126,128 @@ func (c *client) dropHeld(wholeStack bool) error {
 	return nil
 }
 
+type itemUseKind uint8
+
+const (
+	useInAir itemUseKind = iota
+	useOnBlock
+	finishMeal
+)
+
+type itemUseChange struct {
+	spent, wear     int32
+	consumed        bool
+	container       *protocol.ItemStack
+	finishVibration bool
+}
+
+func (u *itemUseChange) fill(result protocol.ItemStack) {
+	u.spent++
+	u.container = &result
+}
+
+func (u itemUseChange) pending() bool {
+	return u.spent != 0 || u.wear != 0 || u.consumed
+}
+
+func (c *client) finishItemUse(hand int32, before protocol.ItemStack, change itemUseChange, kind itemUseKind, applyComponents bool) (used protocol.ItemStack) {
+	if applyComponents {
+		defer c.startUseCooldown(before)
+	}
+	if c.player.GameMode() == protocol.GameModeCreative && (applyComponents || (!change.consumed && change.spent == 0)) {
+		return before
+	}
+	var extra, container protocol.ItemStack
+	var w slotWear
+	if change.wear > 0 {
+		change.wear = c.pluginItemDamageHeld(hand, change.wear)
+	}
+	c.player.Inventory(func(inv *player.Inventory) {
+		slot := rules.SlotOfHand(inv, hand)
+		used = inv.Slots[slot]
+		if change.wear > 0 {
+			used, w = c.wearSlot(used, slot, rules.ProcessDurabilityChange(used, change.wear, c.ownDice()))
+		}
+		used.Count = max(0, used.Count-change.spent)
+		stack := used
+		if kind == finishMeal && stack.Empty() {
+			stack = protocol.ItemStack{}
+		}
+		if change.container != nil {
+			if before.Count == 1 {
+				stack = *change.container
+			} else {
+				container = *change.container
+			}
+		}
+		if applyComponents {
+			count := used.Count
+			if kind == useInAir {
+				count = stack.Count
+			}
+			stack, extra = afterUseRemainder(before, count, stack)
+		}
+		if w.item != 0 || !stack.Equal(inv.Slots[slot]) || (change.consumed && !stack.Equal(before)) {
+			w.payload, w.visible = c.setSlotUnder(inv, slot, stack)
+		}
+	})
+	c.tellWear(w)
+	// The remainder is in the hand; any_block_use still sees the spent stack.
+	if kind == useOnBlock && c.blockUseTool == stackInHand && used.Empty() {
+		if rem := registry.StackUseRemainder(before); !rem.Empty() {
+			c.blockUseTool = stackConsumed
+		}
+	}
+	if change.finishVibration && !used.Empty() {
+		c.useVibration(used, rules.GameEventItemInteractFinish)
+	}
+	if kind == finishMeal && used.Empty() {
+		c.spendUse()
+	}
+	if !container.Empty() {
+		c.takeResult(container)
+	}
+	if !extra.Empty() {
+		c.takeResult(extra)
+	}
+	if used.Empty() {
+		return protocol.ItemStack{}
+	}
+	return used
+}
+
+func afterUseRemainder(before protocol.ItemStack, remaining int32, hand protocol.ItemStack) (protocol.ItemStack, protocol.ItemStack) {
+	if remaining < before.Count {
+		if remainder := registry.StackUseRemainder(before); !remainder.Empty() {
+			if remaining == 0 {
+				return remainder, protocol.ItemStack{}
+			}
+			return hand, remainder
+		}
+	}
+	return hand, protocol.ItemStack{}
+}
+
 func (c *client) consumeHeld(hand int32) error {
-	var slot int
-	var stack protocol.ItemStack
 	var payload []byte
 	c.player.Inventory(func(inv *player.Inventory) {
-		if hand == protocol.HandOff {
-			slot = player.OffHandSlot
-		} else {
-			slot = player.HotbarSlot + int(inv.Selected)
-		}
-		stack = inv.Slots[slot]
+		slot := rules.SlotOfHand(inv, hand)
+		stack := inv.Slots[slot]
 		if !stack.Empty() {
 			stack.Count--
 		}
+		if stack.Empty() {
+			stack = protocol.ItemStack{}
+		}
 		inv.Set(slot, stack)
-		payload = inv.WindowSlot(playerWindowID, int32(slot), stack)
+		if c.itemUse == nil {
+			payload = inv.WindowSlot(playerWindowID, int32(slot), stack)
+		}
 	})
+	if c.itemUse != nil {
+		c.itemUse.consumed = true
+		return nil
+	}
 	if err := c.writePacket(protocol.IDPlayContainerSlot, "set container slot", payload); err != nil {
 		return err
 	}

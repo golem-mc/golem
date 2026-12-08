@@ -142,6 +142,9 @@ func TestATotemOfUndyingSavesFromALethalBlow(t *testing.T) {
 	}
 	holder.ExpectDamageEvent(holderID, "minecraft:mob_attack", 1)
 
+	if held := servertest.EquipEntry(watcher.ExpectEquipment(holderID), 0); !held.Empty() {
+		t.Errorf("watcher saw %+v in hand after the save, want it spent", held)
+	}
 	watcher.ExpectEntityEvent(holderID, protocol.EntityStatusTotem)
 	watcher.ExpectDamageEvent(holderID, "minecraft:mob_attack", 1)
 

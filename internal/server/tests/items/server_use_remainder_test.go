@@ -77,3 +77,66 @@ func TestUseRemainderGoesToInventoryOrDropsWithComponents(t *testing.T) {
 		})
 	}
 }
+
+func TestUsingTheLastItemLeavesItsRemainderInHand(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, item string
+		want       registry.Item
+	}{
+		{"place stone", "stone", registry.ItemStick},
+		{"fertilize", "bone_meal", registry.ItemStick},
+		{"place powder snow", "powder_snow_bucket", registry.ItemStick},
+		{"strip log", "powder_snow_bucket", registry.ItemBucket},
+		{"throw snowball", "snowball", registry.ItemStick},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const name = "User"
+			srv, connect := servertest.Start(t, servertest.SurvivalTestConfig(), servertest.OpsListing(t, name))
+			c := connect().Join(name)
+			var watcher *servertest.Client
+			if tc.item == "snowball" {
+				watcher = connect().Join("Watcher")
+			}
+			components := `use_remainder={id:"stick"}`
+			if tc.name == "strip log" {
+				components += `,block_transformer="minecraft:axe"`
+			}
+			giveHeld(t, srv, c, name, tc.item+"["+components+"]")
+			servertest.HoldTicks(t, srv)
+			c.Settle()
+			switch tc.name {
+			case "throw snowball":
+				watcher.Settle()
+				servertest.UseHeld(c, 0, 0)
+			case "fertilize":
+				srv.SetBlock(2, 63, 0, registry.BlockFarmland.DefaultState())
+				srv.SetBlock(2, 64, 0, registry.BlockWheat.DefaultState())
+				c.UseBlock(2, 64, 0)
+			case "strip log":
+				srv.SetBlock(2, 63, 0, registry.BlockOakLog.DefaultState())
+				srv.SetBlock(2, 64, 0, registry.BlockStone.DefaultState())
+				c.UseBlock(2, 63, 0)
+			default:
+				c.UseBlock(2, 63, 0)
+			}
+			updates := (&servertest.WindowedClient{Client: c}).CollectContainerSlots()
+			if len(updates) != 1 || updates[0].Slot != player.HotbarSlot || registry.Item(updates[0].Stack.ItemID) != tc.want || updates[0].Stack.Count != 1 {
+				t.Fatalf("slot updates after %s = %+v, want one update to one %v", tc.name, updates, tc.want)
+			}
+			if got := srv.InventorySlot(name, player.HotbarSlot); got.ItemID != int32(tc.want) || got.Count != 1 {
+				t.Fatalf("hand after %s = %v x %d, want one %v", tc.name, registry.Item(got.ItemID), got.Count, tc.want)
+			}
+			if tc.name == "strip log" && registry.BlockOf(srv.BlockAt(2, 63, 0)) != registry.BlockStrippedOakLog {
+				t.Error("log was not stripped")
+			}
+			if watcher != nil {
+				got := servertest.EquipEntry(watcher.ExpectEquipment(c.PlayerEntityID), protocol.EquipMainHand)
+				if registry.Item(got.ItemID) != tc.want || got.Count != 1 {
+					t.Fatalf("first main-hand update = %v x %d, want one %v", registry.Item(got.ItemID), got.Count, tc.want)
+				}
+				watcher.ExpectNoneWithinTicks(srv, 0, servertest.PacketIs(protocol.IDPlayEntityEquipment))
+			}
+		})
+	}
+}

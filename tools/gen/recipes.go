@@ -50,6 +50,11 @@ var defaultCookTime = map[string]int{
 var keptRecipes = []string{
 	"minecraft:crafting_shaped", "minecraft:crafting_shapeless", "minecraft:crafting_imbue",
 	"minecraft:crafting_transmute", "minecraft:crafting_dye",
+	"minecraft:crafting_decorated_pot",
+	"minecraft:crafting_special_bannerduplicate", "minecraft:crafting_special_bookcloning",
+	"minecraft:crafting_special_firework_rocket", "minecraft:crafting_special_firework_star",
+	"minecraft:crafting_special_firework_star_fade", "minecraft:crafting_special_mapextending",
+	"minecraft:crafting_special_repairitem", "minecraft:crafting_special_shielddecoration",
 	"minecraft:smelting", "minecraft:blasting", "minecraft:smoking", "minecraft:campfire_cooking",
 	"minecraft:smithing_transform", "minecraft:smithing_trim", "minecraft:brewing",
 }
@@ -202,7 +207,7 @@ type dye struct {
 	result, count int
 }
 
-func writeRewriting(f *gogen.File, imbues []imbue, transmutes []transmute, dyes []dye) {
+func writeRewriting(f *gogen.File, imbues []imbue, transmutes []transmute, dyes []dye, specials []string) {
 	f.WriteString("// ImbueRecipes holds every crafting_imbue recipe of the data pack.\n")
 	f.WriteString("var ImbueRecipes = []ImbueRecipe{\n")
 	for _, s := range imbues {
@@ -221,6 +226,106 @@ func writeRewriting(f *gogen.File, imbues []imbue, transmutes []transmute, dyes 
 		f.Printf("\t{%q, Ingredient%s, Ingredient%s, %d, %d},\n", s.id, goInts(s.target), goInts(s.dye), s.result, s.count)
 	}
 	f.WriteString("}\n\n")
+	f.WriteString("// SpecialRecipes holds every crafting_decorated_pot and crafting_special_* recipe of the data pack.\n")
+	f.WriteString("var SpecialRecipes = []SpecialRecipe{\n")
+	for _, s := range specials {
+		f.Printf("\t{%s},\n", s)
+	}
+	f.WriteString("}\n\n")
+}
+
+func (r ingredientResolver) special(file, id, kind string, recipe obj) (string, bool, error) {
+	if kind == "minecraft:crafting_special_repairitem" {
+		return fmt.Sprintf("ID: %q, Kind: SpecialRepair", id), true, nil
+	}
+	var specialKind string
+	switch kind {
+	case "minecraft:crafting_decorated_pot":
+		specialKind = "SpecialPot"
+	case "minecraft:crafting_special_bookcloning":
+		specialKind = "SpecialBook"
+	case "minecraft:crafting_special_mapextending":
+		specialKind = "SpecialMap"
+	case "minecraft:crafting_special_firework_rocket":
+		specialKind = "SpecialRocket"
+	case "minecraft:crafting_special_firework_star":
+		specialKind = "SpecialStar"
+	case "minecraft:crafting_special_firework_star_fade":
+		specialKind = "SpecialFade"
+	case "minecraft:crafting_special_bannerduplicate":
+		specialKind = "SpecialBanner"
+	case "minecraft:crafting_special_shielddecoration":
+		specialKind = "SpecialShield"
+	default:
+		return "", false, nil
+	}
+	result := asObj(recipe.field("result"), "a result")
+	if result.has("components") {
+		return "", true, fmt.Errorf("%s: a %s result with components is not modelled", file, kind)
+	}
+	resultID := 0
+	if result.has("id") {
+		resultID = r.itemID(result.str("id"))
+	}
+	count := result.intOr("count", 1)
+	parts := []string{fmt.Sprintf("ID: %q", id), "Kind: " + specialKind}
+	addIng := func(goName, jsonName string) {
+		parts = append(parts, fmt.Sprintf("%s: Ingredient%s", goName, goInts(r.ingredient(recipe.field(jsonName)))))
+	}
+	switch kind {
+	case "minecraft:crafting_decorated_pot":
+		addIng("Back", "back")
+		addIng("Left", "left")
+		addIng("Right", "right")
+		addIng("Front", "front")
+	case "minecraft:crafting_special_bookcloning":
+		addIng("Source", "source")
+		addIng("Material", "material")
+		lo, hi := 0, 1
+		if recipe.has("allowed_generations") {
+			value := recipe.field("allowed_generations")
+			if n, ok := asNum(value); ok {
+				lo, hi = int(n), int(n)
+			} else {
+				bounds := asObj(value, "allowed_generations")
+				lo, hi = bounds.intOr("min", 0), bounds.intOr("max", 2)
+			}
+		}
+		parts = append(parts, fmt.Sprintf("GenMin: %d, GenMax: %d", lo, hi))
+	case "minecraft:crafting_special_mapextending":
+		addIng("Map", "map")
+		addIng("Material", "material")
+	case "minecraft:crafting_special_firework_rocket":
+		addIng("Shell", "shell")
+		addIng("Fuel", "fuel")
+		addIng("Star", "star")
+	case "minecraft:crafting_special_firework_star":
+		addIng("Fuel", "fuel")
+		addIng("Trail", "trail")
+		addIng("Twinkle", "twinkle")
+		addIng("Dye", "dye")
+		shapesObj := asObj(recipe.field("shapes"), "shapes")
+		shapeNames := [5]string{"small_ball", "large_ball", "star", "creeper", "burst"}
+		var shapes [5]string
+		for i, name := range shapeNames {
+			if shapesObj.has(name) {
+				shapes[i] = goInts(r.ingredient(shapesObj[name]))
+			} else {
+				shapes[i] = "nil"
+			}
+		}
+		parts = append(parts, "Shapes: [5]Ingredient{"+strings.Join(shapes[:], ", ")+"}")
+	case "minecraft:crafting_special_firework_star_fade":
+		addIng("Dye", "dye")
+		addIng("Target", "target")
+	case "minecraft:crafting_special_bannerduplicate":
+		addIng("Banner", "banner")
+	case "minecraft:crafting_special_shielddecoration":
+		addIng("Target", "target")
+		addIng("Banner", "banner")
+	}
+	parts = append(parts, fmt.Sprintf("ResultID: %d, ResultCount: %d", resultID, count))
+	return strings.Join(parts, ", "), true, nil
 }
 
 func (r ingredientResolver) rewriting(file, id, kind string, recipe, result obj) (transmute, dye, error) {
@@ -341,6 +446,7 @@ func runRecipes(e *env) error {
 		imbues           []imbue
 		transmutes       []transmute
 		dyes             []dye
+		specials         []string
 		transforms       []smithingTransform
 		trims            []smithingTrim
 		brews            []brewing
@@ -394,6 +500,12 @@ func runRecipes(e *env) error {
 		}
 		if kind == "minecraft:brewing" {
 			brews = append(brews, r.brewing(file, id, recipe, potions))
+			continue
+		}
+		if s, isSpecial, err := r.special(file, id, kind, recipe); err != nil {
+			return err
+		} else if isSpecial {
+			specials = append(specials, s)
 			continue
 		}
 		result := asObj(recipe.field("result"), "a result")
@@ -482,7 +594,7 @@ func runRecipes(e *env) error {
 		f.Printf("\t{%q, []Ingredient{%s}, %d, %d, \"%s\", %d},\n", s.id, ingredientLists(s.ingredients), s.result, s.count, s.effect, s.duration)
 	}
 	f.WriteString("}\n\n")
-	writeRewriting(f, imbues, transmutes, dyes)
+	writeRewriting(f, imbues, transmutes, dyes, specials)
 	for i, kind := range cookingKinds {
 		variable := []string{"SmeltingRecipes", "BlastingRecipes", "SmokingRecipes", "CampfireCookingRecipes"}[i]
 		f.Printf("// %s holds every %s recipe of the data pack.\n", variable, kind)
@@ -513,6 +625,18 @@ func runRecipes(e *env) error {
 		f.Printf("\t{%q, Ingredient%s, %d, Ingredient%s, %d, %d},\n", b.id, goInts(b.input), b.potion, goInts(b.reagent), b.result, b.resultPotion)
 	}
 	f.WriteString("}\n\n")
+	writeTrimMaterials(f, trimMaterialItems)
+
+	for _, name := range sortedKeys(skipped) {
+		e.logf("recipes: skipped %d of %s", skipped[name], name)
+	}
+	e.logf("recipes: %d shaped, %d shapeless, %d smelting, %d blasting, %d smoking, %d smithing_transform, %d smithing_trim, %d brewing, %d trim materials",
+		len(shapedRecipes), len(shapelessRecipes), len(cookingRecipes["minecraft:smelting"]), len(cookingRecipes["minecraft:blasting"]),
+		len(cookingRecipes["minecraft:smoking"]), len(transforms), len(trims), len(brews), len(trimMaterialItems))
+	return e.emit("registry/recipes_gen.go", f)
+}
+
+func writeTrimMaterials(f *gogen.File, trimMaterialItems map[int]int) {
 	f.WriteString(`// TrimMaterials maps each item that names a trim material in its
 // minecraft:provides_trim_material component to that material's ID in the
 // minecraft:trim_material registry: the addition of a smithing_trim takes
@@ -528,14 +652,6 @@ func runRecipes(e *env) error {
 		f.Printf("\t%d: %d,\n", id, trimMaterialItems[id])
 	}
 	f.WriteString("}\n\n")
-
-	for _, name := range sortedKeys(skipped) {
-		e.logf("recipes: skipped %d of %s", skipped[name], name)
-	}
-	e.logf("recipes: %d shaped, %d shapeless, %d smelting, %d blasting, %d smoking, %d smithing_transform, %d smithing_trim, %d brewing, %d trim materials",
-		len(shapedRecipes), len(shapelessRecipes), len(cookingRecipes["minecraft:smelting"]), len(cookingRecipes["minecraft:blasting"]),
-		len(cookingRecipes["minecraft:smoking"]), len(transforms), len(trims), len(brews), len(trimMaterialItems))
-	return e.emit("registry/recipes_gen.go", f)
 }
 
 func indexedRegistry(e *env, registry string) (map[string]int, error) {

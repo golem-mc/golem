@@ -182,7 +182,7 @@ var Advancements = []Advancement{
 		Parent:  "minecraft:adventure/root",
 		Display: &AdvancementDisplay{Title: "advancements.adventure.honey_block_slide.title", Description: "advancements.adventure.honey_block_slide.description", Icon: 832, IconCount: 1, Frame: 0, Background: "", ShowToast: true, AnnounceChat: true, Hidden: false},
 		Criteria: []AdvancementCriterion{
-			{Name: "honey_block_slide", Trigger: "minecraft:slide_down_block"},
+			{Name: "honey_block_slide", Trigger: "minecraft:slide_down_block", Location: []LootCondition{LootAnyOf{Terms: []LootCondition{LootBlockState{Block: "minecraft:honey_block", Properties: []LootStateProperty{}}}}}},
 		},
 		Requirements: [][]string{{"honey_block_slide"}},
 		Telemetry:    true,

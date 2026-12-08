@@ -364,7 +364,7 @@ func (decoder ResourceDecoder) advCombat(name, trigger string, conditions obj) (
 		blowKey, keys = "damage", append(keys, "entity")
 	case "minecraft:entity_hurt_player":
 		blowKey = "damage"
-	case "minecraft:player_killed_entity", "minecraft:entity_killed_player":
+	case "minecraft:player_killed_entity", "minecraft:entity_killed_player", "minecraft:kill_mob_near_sculk_catalyst":
 		blowKey = "killing_blow"
 		keys = append(keys, "entity")
 	default:
@@ -515,7 +515,7 @@ func advLootKeys(trigger string) []string {
 	case "minecraft:killed_by_arrow", "minecraft:channeled_lightning":
 		return []string{"player", "victims"}
 	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava", "minecraft:using_item",
-		"minecraft:nether_travel", "minecraft:fall_from_height", "minecraft:levitation", "minecraft:location":
+		"minecraft:nether_travel", "minecraft:fall_from_height", "minecraft:levitation", "minecraft:location", "minecraft:slide_down_block":
 		return []string{"player"}
 	case "minecraft:effects_changed":
 		return []string{"player", "source"}
@@ -704,8 +704,27 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		}
 	case "minecraft:kill_mob_near_sculk_catalyst":
 		c.Unmodelled = len(conditions) > 0
-	case "minecraft:nether_travel", "minecraft:fall_from_height", "minecraft:levitation":
+	case "minecraft:nether_travel", "minecraft:fall_from_height":
 		advDistanceTrigger(c, conditions)
+	case "minecraft:levitation":
+		only("distance", "duration")
+		advDistance(c, asObjOr(conditions["distance"]))
+		if v, ok := conditions["duration"]; ok {
+			c.Duration = advDoubleRange("duration", v)
+		}
+	case "minecraft:slide_down_block":
+		only("blocks", "state")
+		if conditions["blocks"] != nil || conditions["state"] != nil {
+			cond := obj{"condition": "minecraft:match_block"}
+			if v, ok := conditions["blocks"]; ok {
+				cond["blocks"] = v
+			}
+			if v, ok := conditions["state"]; ok {
+				cond["state"] = v
+			}
+			conds, ok := decoder.advLootConditions([]any{cond})
+			c.Location, c.Unmodelled = conds, c.Unmodelled || !ok
+		}
 	case "minecraft:fall_after_explosion":
 		advFallAfterExplosion(c, conditions)
 	case "minecraft:target_hit":
@@ -775,7 +794,7 @@ func advPositionY(location obj) (registry.AdvancementRange, bool) {
 func advDistanceTrigger(c *registry.AdvancementCriterion, conditions obj) {
 	advOnly(c, conditions, "distance", "start_position")
 	advDistance(c, asObjOr(conditions["distance"]))
-	if start, ok := conditions["start_position"]; ok && c.Trigger != "minecraft:levitation" {
+	if start, ok := conditions["start_position"]; ok {
 		y, ok := advPositionY(asObjOr(start))
 		c.StartY, c.Unmodelled = y, c.Unmodelled || !ok
 	}

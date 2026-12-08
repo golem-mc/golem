@@ -5,6 +5,7 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -95,11 +96,11 @@ func (c *client) syncTwoSlots(a, b int, msg string, args ...any) error {
 	return nil
 }
 
-func (c *client) equipHeldItem(hand int32) (bool, error) {
+func (c *client) equipHeldItem(hand int32, before protocol.ItemStack) (bool, error) {
 	var held, worn int
-	var equipped bool
+	var equipped, instant bool
 	var item int32
-	var was, now, stow protocol.ItemStack
+	var was, now, stow, extra protocol.ItemStack
 	creative := c.player.GameMode() == protocol.GameModeCreative
 	c.player.Inventory(func(inv *player.Inventory) {
 		held = player.HotbarSlot + int(inv.Selected)
@@ -115,6 +116,11 @@ func (c *client) equipHeldItem(hand int32) (bool, error) {
 		worn, stow, equipped = inv.Equip(held, creative)
 		if equipped {
 			now = inv.Slots[worn]
+			instant = rules.DefaultUseIsInstant(before)
+			if !creative && instant {
+				stack := inv.Slots[held]
+				inv.Slots[held], extra = afterUseRemainder(before, stack.Count, stack)
+			}
 		}
 	})
 	if !equipped {
@@ -130,6 +136,12 @@ func (c *client) equipHeldItem(hand int32) (bool, error) {
 			stow.Count = left
 			c.throwItem(stow)
 		}
+	}
+	if !extra.Empty() {
+		c.takeResult(extra)
+	}
+	if instant {
+		c.startUseCooldown(before)
 	}
 	return true, nil
 }

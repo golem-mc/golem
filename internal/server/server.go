@@ -979,6 +979,9 @@ type client struct {
 
 	itemUsedOn bool
 
+	// Only the packet handler stages changes to the used hand.
+	itemUse *itemUseChange
+
 	useSwing        useSwing
 	interactAwarded bool
 
