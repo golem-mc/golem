@@ -66,7 +66,7 @@ type AdvancementCriterion struct {
 	Potions                   []int32
 	// From and To are a changed_dimension criterion's dimensions; empty matches any.
 	From, To string
-	// Location is the loot conditions over the block position that a criterion tests.
+	// Location is the loot conditions over the block or start position that a criterion tests.
 	Location []LootCondition
 	// Effects names the effects an effects_changed criterion wants the player to have all of.
 	Effects []string
@@ -80,18 +80,17 @@ type AdvancementCriterion struct {
 	LootTable string
 	// RecipeID is the recipe a recipe_crafted or crafter_recipe_crafted criterion wants made, with Items the ingredients it must have used, or the one a recipe_unlocked criterion wants unlocked.
 	RecipeID string
-	// Distance bounds how far a nether_travel, fall_from_height, levitation or ride_entity_in_lava criterion's player got from where it started; its Horizontal bounds a used_ender_eye player's distance from the structure the eye flies to.
+	// Distance bounds how far a nether_travel, fall_from_height, levitation, ride_entity_in_lava or fall_after_explosion criterion's player got from where it started; its Horizontal bounds a used_ender_eye player's distance from the structure the eye flies to.
 	Distance AdvancementDistance
-	StartY   AdvancementRange
 	// Duration bounds a levitation criterion's duration in ticks.
 	Duration AdvancementRange
 	// Signal bounds a target_hit criterion's redstone signal, 0 to 15.
 	Signal AdvancementRange
 	// Occupied, Full and Empty bound an inventory_changed criterion's counts of occupied, full and empty inventory slots.
 	Occupied, Full, Empty AdvancementRange
-	// Block, Enchantment and Bees are what a bee_nest_destroyed criterion wants: the block broken, an enchantment of level 1 or more on the tool, and the exact number of bees inside (0 for any).
-	Block, Enchantment string
-	Bees               int32
+	// Enchantment and Bees are what a bee_nest_destroyed criterion wants: an enchantment of level 1 or more on the tool, and the number of bees inside.
+	Enchantment string
+	Bees        AdvancementRange
 	// Unmodelled marks a criterion whose conditions go beyond the ones above; it never fires.
 	Unmodelled bool
 }

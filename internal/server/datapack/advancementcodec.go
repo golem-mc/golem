@@ -704,8 +704,8 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 		}
 	case "minecraft:kill_mob_near_sculk_catalyst":
 		c.Unmodelled = len(conditions) > 0
-	case "minecraft:nether_travel", "minecraft:fall_from_height":
-		advDistanceTrigger(c, conditions)
+	case "minecraft:nether_travel", "minecraft:fall_from_height", "minecraft:ride_entity_in_lava", "minecraft:fall_after_explosion":
+		decoder.advDistanceTrigger(c, conditions)
 	case "minecraft:levitation":
 		only("distance", "duration")
 		advDistance(c, asObjOr(conditions["distance"]))
@@ -725,14 +725,12 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 			conds, ok := decoder.advLootConditions([]any{cond})
 			c.Location, c.Unmodelled = conds, c.Unmodelled || !ok
 		}
-	case "minecraft:fall_after_explosion":
-		advFallAfterExplosion(c, conditions)
 	case "minecraft:target_hit":
 		only("signal_strength")
 		if v, ok := conditions["signal_strength"]; ok {
 			c.Signal = advDoubleRange("signal strength", v)
 		}
-	case "minecraft:started_riding", "minecraft:item_durability_changed", "minecraft:ride_entity_in_lava":
+	case "minecraft:started_riding", "minecraft:item_durability_changed":
 		decoder.advRiding(c, conditions)
 	case "minecraft:enter_block":
 		only("block", "blocks", "state")
@@ -765,7 +763,7 @@ func (decoder ResourceDecoder) advCriterionEntities(c *registry.AdvancementCrite
 			decoder.advSetTestedItems(c, obj{"items": ingredients})
 		}
 	case "minecraft:bee_nest_destroyed":
-		advBeeNest(c, conditions)
+		decoder.advBeeNest(c, conditions)
 	}
 }
 
@@ -773,8 +771,8 @@ func advDoubleRange(what string, v any) registry.AdvancementRange {
 	if n, ok := num(v); ok {
 		return registry.AdvancementRange{Min: n, Max: n, HasMin: true, HasMax: true}
 	}
-	o := asObjOr(v)
-	if !keysWithin(o, "min", "max") {
+	o, ok := v.(obj)
+	if !ok || !keysWithin(o, "min", "max") {
 		fail("unsupported %s %v", what, v)
 	}
 	var r registry.AdvancementRange
@@ -783,29 +781,12 @@ func advDoubleRange(what string, v any) registry.AdvancementRange {
 	return r
 }
 
-func advPositionY(location obj) (registry.AdvancementRange, bool) {
-	position := asObjOr(location["position"])
-	if !keysAre(location, "position") || !keysAre(position, "y") {
-		return registry.AdvancementRange{}, false
-	}
-	return advDoubleRange("position y", position["y"]), true
-}
-
-func advDistanceTrigger(c *registry.AdvancementCriterion, conditions obj) {
+func (decoder ResourceDecoder) advDistanceTrigger(c *registry.AdvancementCriterion, conditions obj) {
 	advOnly(c, conditions, "distance", "start_position")
 	advDistance(c, asObjOr(conditions["distance"]))
 	if start, ok := conditions["start_position"]; ok {
-		y, ok := advPositionY(asObjOr(start))
-		c.StartY, c.Unmodelled = y, c.Unmodelled || !ok
-	}
-}
-
-func advFallAfterExplosion(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "distance", "start_position")
-	advDistance(c, asObjOr(conditions["distance"]))
-	if start, ok := conditions["start_position"]; ok {
-		y, ok := advPositionY(asObjOr(start))
-		c.StartY, c.Unmodelled = y, c.Unmodelled || !ok
+		conds, ok := decoder.advLootConditions([]any{obj{"condition": "minecraft:location_check", "predicate": start}})
+		c.Location, c.Unmodelled = conds, c.Unmodelled || !ok
 	}
 }
 
@@ -816,7 +797,7 @@ func advDistance(c *registry.AdvancementCriterion, distance obj) {
 		"horizontal": &c.Distance.Horizontal, "absolute": &c.Distance.Absolute,
 	} {
 		if v, ok := distance[k]; ok {
-			*r = advDoubleRange("distance "+k, v)
+			*r = advDoubleRange(c.Trigger+" distance "+k, v)
 		}
 	}
 }
@@ -845,20 +826,33 @@ func advRequiredName(c *registry.AdvancementCriterion, o obj, oldKey, key string
 	return name
 }
 
-func advBeeNest(c *registry.AdvancementCriterion, conditions obj) {
-	advOnly(c, conditions, "block", "blocks", "item", "num_bees_inside")
-	_, hasOld := conditions["block"]
-	if _, has := conditions["blocks"]; has || hasOld {
-		block, ok := advSingleName(conditions, "block", "blocks")
-		c.Block, c.Unmodelled = block, c.Unmodelled || !ok
+func (decoder ResourceDecoder) advBeeNest(c *registry.AdvancementCriterion, conditions obj) {
+	advOnly(c, conditions, "block", "blocks", "state", "item", "num_bees_inside")
+	blocks, hasBlocks := conditions["blocks"]
+	if !hasBlocks {
+		blocks, hasBlocks = conditions["block"]
+	}
+	_, hasState := conditions["state"]
+	if hasBlocks || hasState {
+		match := obj{"condition": "minecraft:match_block"}
+		if hasBlocks {
+			match["blocks"] = blocks
+		}
+		if hasState {
+			match["state"] = conditions["state"]
+		}
+		conds, ok := decoder.advLootConditions([]any{match})
+		c.Location, c.Unmodelled = conds, c.Unmodelled || !ok
 	}
 	if v, has := conditions["num_bees_inside"]; has {
-		n, isNum := num(v)
-		c.Bees, c.Unmodelled = int32(n), c.Unmodelled || !isNum || n < 1 || n != float64(int32(n))
+		c.Bees = advDoubleRange("bee_nest_destroyed num_bees_inside", v)
 	}
 	if v, has := conditions["item"]; has {
-		enchantment, ok := advSilkLikeEnchantment(asObjOr(v))
-		c.Enchantment, c.Unmodelled = enchantment, c.Unmodelled || !ok
+		if enchantment, ok := advSilkLikeEnchantment(asObjOr(v)); ok {
+			c.Enchantment = enchantment
+		} else {
+			decoder.advSetTestedItem(c, conditions, "item")
+		}
 	}
 }
 

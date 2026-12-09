@@ -148,9 +148,9 @@ func (c *client) usedEnderEyeAdvancements(dx, dz float64) {
 	}
 }
 
-func (c *client) beeNestDestroyedAdvancements(block string, enchantments map[int32]int32, bees int) {
+func (c *client) beeNestDestroyedAdvancements(state uint16, tool protocol.ItemStack, bees int) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.BeeNestDestroyed(block, enchantments, bees, time.Now())
+		progress.BeeNestDestroyed(state, tool, bees, time.Now())
 	}
 }
 
@@ -272,6 +272,14 @@ func (c *client) bredAnimalsAdvancements(ents map[string]func() rules.LootEntity
 	if progress := c.advancements.Load(); progress != nil {
 		progress.BredAnimals(subjects(ents), time.Now())
 	}
+}
+
+func (c *client) startPlace(pos [3]float64) advancement.Place {
+	return sync.OnceValues(func() (*rules.LootContext, rules.LootRand) {
+		ctx := &rules.LootContext{}
+		command.FillLootWorld(ctx, c, player.Position{X: pos[0], Y: pos[1], Z: pos[2]})
+		return ctx, c.Random()
+	})
 }
 
 func (c *client) triggerPlace(x, y, z int32, tool *protocol.ItemStack) advancement.Place {
@@ -711,7 +719,7 @@ func fallBegan(v *player.Vitals, now player.Position) (impact [3]float64, cause 
 
 func (c *client) fellAfterExplosion(impact [3]float64, cause string, now player.Position) {
 	if progress := c.advancements.Load(); progress != nil {
-		progress.FallAfterExplosion(impact, point(now), cause, time.Now())
+		progress.FallAfterExplosion(impact, point(now), c.startPlace(impact), cause, time.Now())
 	}
 }
 
@@ -732,7 +740,7 @@ func (c *client) fellAdvancements(start [3]float64, now player.Position) {
 	if v := c.player.Vitals(); progress == nil || v.Dead || v.Health <= 0 {
 		return
 	}
-	progress.Moved(advancement.TriggerFallFromHeight, start, point(now), time.Now())
+	progress.Moved(advancement.TriggerFallFromHeight, start, point(now), c.startPlace(start), time.Now())
 }
 
 func (c *client) levitationStarted(started bool) {
@@ -759,7 +767,7 @@ func (c *client) netherTravelAdvancements(from, to string, left [3]float64) {
 	})
 	if progress := c.advancements.Load(); progress != nil && entered != nil &&
 		from == world.NetherName && to == world.DimensionName {
-		progress.Moved(advancement.TriggerNetherTravel, *entered, point(c.player.Position()), time.Now())
+		progress.Moved(advancement.TriggerNetherTravel, *entered, point(c.player.Position()), c.startPlace(*entered), time.Now())
 	}
 }
 
@@ -911,7 +919,7 @@ func (c *client) lavaRideAdvancements(progress *advancement.Progress, v player.V
 	}
 	switch {
 	case inLava && v.LavaRideStart != nil:
-		progress.RodeInLava(*v.LavaRideStart, point(pos), time.Now())
+		progress.Moved(advancement.TriggerRideInLava, *v.LavaRideStart, point(pos), c.startPlace(*v.LavaRideStart), time.Now())
 	case inLava:
 		start := point(pos)
 		c.player.UpdateVitals(func(v *player.Vitals) { v.LavaRideStart = &start })

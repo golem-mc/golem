@@ -74,18 +74,19 @@ func (c *client) collectHive(x, y, z int32, state uint16) func() {
 		return nil
 	}
 	held := c.heldItem(protocol.HandMain)
-	c.beeNestDestroyedAdvancements(block.Name(), held.Enchantments, len(hiveBees(c.theWorld(), x, y, z).Items))
+	w := c.theWorld()
+	occupants := hiveBees(w, x, y, z)
 	for id := range held.Enchantments {
 		if registry.EnchantmentInTag(id, "minecraft:prevents_bee_spawns_when_mining") {
+			c.beeNestDestroyedAdvancements(state, held, len(occupants.Items))
 			return nil
 		}
 	}
-	w := c.theWorld()
-	occupants := hiveBees(w, x, y, z)
 	sedated := rules.HiveSedated(w.BlockAt, x, y, z)
 	return func() {
-		c.srv.spawnHiveBees(w, x, y, z, state, occupants, c, sedated, true)
+		kept := c.srv.spawnHiveBees(w, x, y, z, state, occupants, c, sedated, true)
 		c.srv.angerBeesAround(w, x, y, z)
+		c.beeNestDestroyedAdvancements(state, held, len(kept))
 	}
 }
 
