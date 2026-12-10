@@ -8,7 +8,7 @@ require (
 	github.com/magiconair/properties v1.19.0
 	github.com/pierrec/lz4/v4 v4.1.35
 	go.yaml.in/yaml/v4 v4.0.0
-	golang.org/x/mod v0.43.0
+	golang.org/x/mod v0.44.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
 )
