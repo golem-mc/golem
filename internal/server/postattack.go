@@ -168,7 +168,7 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 		}
 		c.exhaust(float64(rules.EnchLevelValueAt(e.ApplyExhaustion, a.Level)))
 		if i := e.ApplyImpulse; i != nil {
-			impulse := rules.LookImpulse(at.Yaw, at.Pitch, i.CoordinateScale, float64(rules.EnchLevelValueAt(i.Magnitude, a.Level)))
+			impulse := rules.LookImpulse(at.Yaw, at.Pitch, i.Direction, i.CoordinateScale, float64(rules.EnchLevelValueAt(i.Magnitude, a.Level)))
 			c.addVelocity(w, impulse[0], impulse[1], impulse[2])
 			c.player.UpdateVitals(func(v *player.Vitals) { rules.ApplyImpulseGrace(v, 10) })
 		}
@@ -205,7 +205,7 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 			m.IgniteForTicksBy(int(rules.IgniteTicks(float64(rules.EnchLevelValueAt(e.Duration, a.Level)))), entity.CombustSource{By: igniteBy})
 		}
 		if i := e.ApplyImpulse; i != nil {
-			impulse := rules.LookImpulse(m.Yaw, m.Pitch, i.CoordinateScale, float64(rules.EnchLevelValueAt(i.Magnitude, a.Level)))
+			impulse := rules.LookImpulse(m.Yaw, m.Pitch, i.Direction, i.CoordinateScale, float64(rules.EnchLevelValueAt(i.Magnitude, a.Level)))
 			m.Push(impulse[0], impulse[1], impulse[2])
 		}
 		var hurt mannequinHurt
@@ -246,7 +246,7 @@ func (s *Server) applyPostAttack(w *world.World, target, owner attackBody, a rul
 			m.IgniteForTicksBy(int(rules.IgniteTicks(float64(rules.EnchLevelValueAt(e.Duration, a.Level)))), entity.CombustSource{By: s.attackBodyEntityLocked(w, owner)})
 		}
 		if i := e.ApplyImpulse; i != nil {
-			impulse := rules.LookImpulse(float32(m.Yaw), float32(m.Pitch), i.CoordinateScale, float64(rules.EnchLevelValueAt(i.Magnitude, a.Level)))
+			impulse := rules.LookImpulse(float32(m.Yaw), float32(m.Pitch), i.Direction, i.CoordinateScale, float64(rules.EnchLevelValueAt(i.Magnitude, a.Level)))
 			m.Push(impulse[0], impulse[1], impulse[2])
 		}
 		hit := a.Retaliation(m.Rand)

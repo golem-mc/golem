@@ -43,6 +43,7 @@ var registryNameAllowed = map[string]nameAllowance{
 	"internal/server/world/stem.go: string block lookup":                            {count: 1, boundary: "data pack dimension type infiniburn tag name"},
 	"internal/server/enchanteffects.go: string block lookup":                        {count: 1, boundary: "data pack enchantment block tag name"},
 	"internal/server/enchanteffects.go: string damage lookup":                       {count: 1, boundary: "data pack enchantment damage type name"},
+	"internal/server/enchanteffects.go: string registry lookup":                     {count: 1, boundary: "data pack enchantment entity type tag name"},
 	"internal/server/entity/blocktables.go: string block lookup":                    {count: 2, issue: 6380},
 	"internal/server/entity/boatinside.go: string block lookup":                     {count: 1, issue: 6380},
 	"internal/server/entity/catgoals.go: string block lookup":                       {count: 2, issue: 6380},

@@ -137,6 +137,25 @@ func (lookup *TagLookup) EntityTypeTagMembers(tag string) ([]string, bool) {
 	})
 }
 
+// MobEffectTagMembers returns the mob effect IDs a data pack tag groups, or false for an unknown tag.
+func MobEffectTagMembers(tag string) ([]int32, bool) {
+	return CurrentTagLookup().MobEffectTagMembers(tag)
+}
+
+func (lookup *TagLookup) MobEffectTagMembers(tag string) ([]int32, bool) {
+	tag = Qualify(tag)
+	for _, r := range lookup.builtin {
+		if r.Registry == "minecraft:mob_effect" {
+			for _, t := range r.Tags {
+				if t.Name == tag {
+					return t.IDs, true
+				}
+			}
+		}
+	}
+	return nil, false
+}
+
 // ItemHasTag reports whether an item ID is in a built-in item tag (ItemTags.BREWING_FUEL and the like).
 func ItemHasTag(item int32, tag string) bool {
 	t := &tagsNow.Load().itemTable

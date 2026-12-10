@@ -421,24 +421,16 @@ func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 		return fmt.Sprintf("Explode: &EnchExplode{Radius: %s, KnockbackMultiplier: %s, BlockInteraction: %q, ImmuneBlocks: %q}",
 			levelValue(e.field("radius")), levelValue(e.field("knockback_multiplier")), e.str("block_interaction"), strings.TrimPrefix(e.str("immune_blocks"), "#")), true
 	case "minecraft:all_of":
-		var parts, fields []string
+		var parts []string
 		for _, x := range e.list("effects") {
 			if p, ok := w.entityEffect(asObj(x, "an entity effect"), where); ok {
-				parts = append(parts, p)
-				fields = append(fields, strings.SplitN(p, ":", 2)[0])
+				parts = append(parts, "EnchEntityEffect{"+p+"}")
 			}
-		}
-		seen := map[string]bool{}
-		for _, f := range fields {
-			if seen[f] {
-				noShape("an all_of with two entity effects of one kind")
-			}
-			seen[f] = true
 		}
 		if len(parts) == 0 {
 			return "", false
 		}
-		return strings.Join(parts, ", "), true
+		return "AllOf: []EnchEntityEffect{" + strings.Join(parts, ", ") + "}", true
 	case "minecraft:summon_entity":
 		unknownKeys(e, "a summon entity effect", "type", "entity")
 		name := e.str("entity")
@@ -478,11 +470,8 @@ func (w *enchantmentWriter) entityEffect(e obj, where string) (string, bool) {
 		return "ApplyExhaustion: " + levelValue(e.field("amount")), true
 	case "minecraft:apply_impulse":
 		unknownKeys(e, "an apply impulse effect", "type", "direction", "coordinate_scale", "magnitude")
-		if d := vec3(e.list("direction")); d != "[3]float32{0, 0, 1}" {
-			noShape("an apply_impulse with direction %s", d)
-		}
-		return fmt.Sprintf("ApplyImpulse: &EnchApplyImpulse{CoordinateScale: %s, Magnitude: %s}",
-			vec3(e.list("coordinate_scale")), levelValue(e.field("magnitude"))), true
+		return fmt.Sprintf("ApplyImpulse: &EnchApplyImpulse{Direction: %s, CoordinateScale: %s, Magnitude: %s}",
+			vec3(e.list("direction")), vec3(e.list("coordinate_scale")), levelValue(e.field("magnitude"))), true
 	case "minecraft:ignite":
 		return "Duration: " + levelValue(e.field("duration")), true
 	case "minecraft:damage_entity":
