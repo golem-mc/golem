@@ -385,6 +385,37 @@ func (b *Buffer) putRemovedComponents(s ItemStack) {
 	}
 }
 
+func (b *Buffer) PutExactPredicate(s ItemStack, ids []int32) {
+	if len(ids) == 0 {
+		b.PutVarInt(0)
+		return
+	}
+	ordered := slices.Clone(ids)
+	s.orderPatch(ordered)
+	b.PutVarInt(int32(len(ordered)))
+	for _, component := range ordered {
+		b.PutVarInt(component)
+		b.PutComponentData(s, component)
+	}
+}
+
+func (r *Reader) ReadExactPredicate() (ItemStack, []int32, bool) {
+	count := r.ReadVarInt()
+	if r.Err() != nil || count < 0 {
+		return ItemStack{}, nil, false
+	}
+	var stack ItemStack
+	var ids []int32
+	for range count {
+		id := r.ReadVarInt()
+		if !readComponentData(r, &stack, id, 0) {
+			return ItemStack{}, nil, false
+		}
+		ids = append(ids, id)
+	}
+	return stack, ids, r.Err() == nil
+}
+
 func (b *Buffer) PutSlot(s ItemStack) {
 	if s.Empty() {
 		b.PutVarInt(0)

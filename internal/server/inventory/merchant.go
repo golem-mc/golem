@@ -5,37 +5,34 @@ import (
 
 	"github.com/golem-mc/golem/internal/protocol"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
 type Cost struct {
-	ItemID int32
-	Count  int32
-	Water  bool
+	ItemID       int32
+	Count        int32
+	Components   nbt.Compound
+	predicate    *protocol.ItemStack
+	predicateIDs []int32
 }
-
-var waterPotion = registry.MustPotion("minecraft:water")
 
 func (c Cost) matches(s protocol.ItemStack) bool {
 	if s.Empty() || s.ItemID != c.ItemID {
 		return false
 	}
-	if !c.Water {
+	if len(c.Components) == 0 {
 		return true
 	}
-	contents, ok := s.PotionContentsOf()
-	return ok && contents.Potion == waterPotion && contents.CustomColor == nil &&
-		len(contents.CustomEffects) == 0 && contents.CustomName == nil
+	return registry.ExactComponentsMatch(s, c.Components)
 }
 
 func (c Cost) PutPredicate(b *protocol.Buffer) {
-	if !c.Water {
+	if c.predicate == nil || len(c.predicateIDs) == 0 {
 		b.PutVarInt(0)
 		return
 	}
-	b.PutVarInt(1)
-	b.PutVarInt(protocol.DataComponentPotionContents)
-	b.PutPotionContents(protocol.PotionContents{Potion: waterPotion})
+	b.PutExactPredicate(*c.predicate, c.predicateIDs)
 }
 
 type Offer struct {
