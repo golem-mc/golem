@@ -189,6 +189,8 @@ func (c *client) configExtraCheck(id int32, r *protocol.Reader) error {
 
 var configPackets = map[int32]struct{ name, class string }{
 	protocol.IDClientInformation:         {"client_information", "ServerboundClientInformationPacket"},
+	protocol.IDConfigCookieResponse:      {"cookie_response", "ServerboundCookieResponsePacket"},
+	protocol.IDConfigCustomClickAction:   {"custom_click_action", "ServerboundCustomClickActionPacket"},
 	protocol.IDConfigPluginMessageIn:     {"custom_payload", "ServerboundCustomPayloadPacket"},
 	protocol.IDConfigFinishAck:           {"finish_configuration", "ServerboundFinishConfigurationPacket"},
 	protocol.IDConfigKeepAliveIn:         {"keep_alive", "ServerboundKeepAlivePacket"},
