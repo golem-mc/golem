@@ -30,6 +30,7 @@ const (
 	IDConfigFinish           = 0x03 // configuration clientbound minecraft:finish_configuration
 	IDConfigKeepAlive        = 0x04 // configuration clientbound minecraft:keep_alive
 	IDConfigPing             = 0x05 // configuration clientbound minecraft:ping
+	IDConfigResetChat        = 0x06 // configuration clientbound minecraft:reset_chat
 	IDRegistryData           = 0x07 // configuration clientbound minecraft:registry_data
 	IDFeatureFlags           = 0x0D // configuration clientbound minecraft:update_enabled_features
 	IDConfigUpdateTags       = 0x0E // configuration clientbound minecraft:update_tags
@@ -164,6 +165,7 @@ const (
 	IDPlaySubtitleText             = 0x72 // play clientbound minecraft:set_subtitle_text
 	IDPlayTitleText                = 0x74 // play clientbound minecraft:set_title_text
 	IDPlayTitlesAnimation          = 0x75 // play clientbound minecraft:set_titles_animation
+	IDPlayStartConfiguration       = 0x78 // play clientbound minecraft:start_configuration
 	IDPlaySystemChat               = 0x7C // play clientbound minecraft:system_chat
 	IDPlayTagQuery                 = 0x7E // play clientbound minecraft:tag_query
 	IDPlayTickingState             = 0x82 // play clientbound minecraft:ticking_state

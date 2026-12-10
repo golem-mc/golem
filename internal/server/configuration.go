@@ -16,29 +16,34 @@ import (
 	"github.com/google/uuid"
 )
 
-func (c *client) configure() error {
+func (c *client) configure(reconfiguring bool) error {
 	c.conn.State = protocol.StateConfiguration
+	c.waitingForSwitchToConfig.Store(false)
+	c.configFinishSent.Store(false)
+	c.conductPending = false
 	if c.srv.plugins != nil {
 		c.setPluginConnectionPhase(protocol.StateConfiguration, true)
 	}
 	c.keepAlive = &keepAliveTicker{}
 	c.keepAlive.start(c.srv.keepAliveClock())
 
-	if err := c.sendBrand(); err != nil {
-		return err
-	}
-	if c.srv.plugins != nil {
-		if c.srv.plugins.Has(pluginruntime.PlayerConfigure) {
-			if !c.srv.plugins.Call(func() { c.srv.plugins.Fire(&plugin.PlayerConfigureEvent{Player: c.connectionPlayer()}) }) {
-				return net.ErrClosed
+	if !reconfiguring {
+		if err := c.sendBrand(); err != nil {
+			return err
+		}
+		if c.srv.plugins != nil {
+			if c.srv.plugins.Has(pluginruntime.PlayerConfigure) {
+				if !c.srv.plugins.Call(func() { c.srv.plugins.Fire(&plugin.PlayerConfigureEvent{Player: c.connectionPlayer()}) }) {
+					return net.ErrClosed
+				}
 			}
 		}
-	}
-	if err := c.sendServerLinks(); err != nil {
-		return err
-	}
-	if err := c.sendKnownPacks(); err != nil {
-		return err
+		if err := c.sendServerLinks(); err != nil {
+			return err
+		}
+		if err := c.sendKnownPacks(); err != nil {
+			return err
+		}
 	}
 
 	stopKeepAlives := c.startConfigKeepAlives()
@@ -68,17 +73,24 @@ func (c *client) configure() error {
 			return fmt.Errorf("read configuration packet: %w", c.readFailure(err))
 		}
 
-		finished, err := c.handleConfigurationPacket(packetID, data, &sentRegistries)
+		finished, err := c.handleConfigurationPacket(packetID, data, reconfiguring, &sentRegistries)
 		if err != nil || finished {
 			return err
 		}
 	}
 }
 
-func (c *client) handleConfigurationPacket(packetID int32, data []byte, sentRegistries *bool) (bool, error) {
+func (c *client) handleConfigurationPacket(packetID int32, data []byte, reconfiguring bool, sentRegistries *bool) (bool, error) {
 	r := protocol.NewReader(data)
 	switch packetID {
 	case protocol.IDKnownPacksIn:
+		if reconfiguring {
+			return false, c.disconnect(fmt.Errorf("unexpected select_known_packs during reconfiguration"), protocol.Text{
+				Translate: "disconnect.genericReason",
+				With: []protocol.Text{{Text: "Internal Exception: java.lang.IllegalStateException: " +
+					"Unexpected response from client: received pack selection, but no negotiation ongoing"}},
+			})
+		}
 		if *sentRegistries {
 			// Keep the registry task set so a second reply still reaches its protocol handler.
 			current := "join_world"
@@ -103,7 +115,7 @@ func (c *client) handleConfigurationPacket(packetID int32, data []byte, sentRegi
 		}
 
 	case protocol.IDConfigFinishAck:
-		if !*sentRegistries {
+		if !reconfiguring && !*sentRegistries {
 			return false, fmt.Errorf("client finished configuration before receiving it")
 		}
 		if c.conductPending {
@@ -111,6 +123,9 @@ func (c *client) handleConfigurationPacket(packetID int32, data []byte, sentRegi
 		}
 		if c.configurationPackPending() {
 			return false, fmt.Errorf("client finished configuration before answering the resource pack")
+		}
+		if !c.configFinishSent.Load() {
+			return false, fmt.Errorf("client finished configuration before receiving it")
 		}
 		if r.Err() == nil && r.Remaining() != 0 {
 			return false, c.configExtraCheck(packetID, r)
@@ -459,5 +474,43 @@ func tagsPayload() ([]byte, error) {
 }
 
 func (c *client) finishConfiguration() error {
+	c.configFinishSent.Store(true)
 	return c.writePacket(protocol.IDConfigFinish, "finish configuration", nil)
+}
+
+func (c *client) returnToWorld() bool {
+	c.configTickMu.Lock()
+	defer c.configTickMu.Unlock()
+	if !c.configTicking || c.configFinishSent.Load() {
+		return false
+	}
+	if err := c.finishConfiguration(); err != nil {
+		c.conn.Close()
+		return false
+	}
+	return true
+}
+
+func (c *client) resetChat() bool {
+	c.configTickMu.Lock()
+	defer c.configTickMu.Unlock()
+	if !c.configTicking || c.configFinishSent.Load() {
+		return false
+	}
+	if err := c.writePacket(protocol.IDConfigResetChat, "reset chat", nil); err != nil {
+		c.conn.Close()
+		return false
+	}
+	return true
+}
+
+func (s *Server) configClientNamed(name string) *client {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
+	for c := range s.configClients {
+		if c.profile.Name == name {
+			return c
+		}
+	}
+	return nil
 }

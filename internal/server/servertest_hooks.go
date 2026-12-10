@@ -397,6 +397,34 @@ func (s *Server) DropConnection(name string) bool {
 	return true
 }
 
+func (s *Server) SwitchToConfig(name string) bool {
+	c := s.playerClient(name)
+	if c == nil {
+		return false
+	}
+	return c.switchToConfig()
+}
+
+func (s *Server) InConfig(name string) bool {
+	return s.configClientNamed(name) != nil
+}
+
+func (s *Server) ResetChat(name string) bool {
+	c := s.configClientNamed(name)
+	if c == nil {
+		return false
+	}
+	return c.resetChat()
+}
+
+func (s *Server) ReturnToWorld(name string) bool {
+	c := s.configClientNamed(name)
+	if c == nil {
+		return false
+	}
+	return c.returnToWorld()
+}
+
 func (s *Server) Sleeping(name string) bool {
 	c := s.playerClient(name)
 	if c == nil {
