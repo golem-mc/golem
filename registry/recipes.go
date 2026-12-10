@@ -378,11 +378,38 @@ func BrewingMatch(bottle, reagent protocol.ItemStack) *BrewingRecipe {
 	table := recipes().brewing
 	for i := range table {
 		r := &table[i]
-		if (r.Potion == contents.Potion || r.Potion == -1) && slices.Contains(r.Input, bottle.ItemID) && slices.Contains(r.Reagent, reagent.ItemID) {
-			return r
+		if r.InputPotion == nil && r.Potion != -1 && r.Potion != contents.Potion {
+			continue
 		}
+		if !slices.Contains(r.Input, bottle.ItemID) || !slices.Contains(r.Reagent, reagent.ItemID) {
+			continue
+		}
+		if r.InputPotion != nil && !r.InputPotion(bottle) {
+			continue
+		}
+		if r.ReagentPotion != nil && !r.ReagentPotion(reagent) {
+			continue
+		}
+		return r
 	}
 	return nil
+}
+
+// BrewingResult returns what one brew of the recipe produces.
+func BrewingResult(r *BrewingRecipe) protocol.ItemStack {
+	count := r.ResultCount
+	if count == 0 {
+		count = 1
+	}
+	brewed := protocol.ItemStack{ItemID: r.ResultID, Count: count}
+	if r.ResultPotion >= 0 {
+		brewed.SetPotion(r.ResultPotion)
+	}
+	brewed = RecipeResult(r.ID, brewed)
+	if !ValidStackTemplate(brewed) {
+		return protocol.ItemStack{}
+	}
+	return brewed
 }
 
 // ItemInPropertySet reports whether a recipe property set (the recipe book filters, which smithing slots accept by) holds the item.

@@ -404,6 +404,18 @@ type potionEffect struct {
 	ambient, visible  bool
 }
 
+// PotionPredicate reports whether a stack's minecraft:potion_contents component matches a decoded PotionsPredicate.
+type PotionPredicate func(protocol.ItemStack) bool
+
+// DecodePotionPredicate reads a PotionsPredicate compound (potions and effects).
+func (lookup *TagLookup) DecodePotionPredicate(fields nbt.Compound) (PotionPredicate, bool) {
+	test, ok := lookup.decodePotionTest(fields, true)
+	if !ok {
+		return nil, false
+	}
+	return PotionPredicate(test), true
+}
+
 func (lookup *TagLookup) decodePotionTest(fields nbt.Compound, isCompound bool) (stackTest, bool) {
 	if !isCompound {
 		return nil, false

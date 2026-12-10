@@ -117,16 +117,18 @@ type SmithingTrimRecipe struct {
 	Pattern  int32
 }
 
-// BrewingRecipe is one brewing recipe: the bottle (an item of Input holding
-// the potion Potion, by its minecraft:potion registry ID), the reagent, and
-// the fresh stack of one a brew leaves in the bottle's place.
+// BrewingRecipe is one brewing recipe: the bottle, the reagent, and the fresh
+// stack a brew leaves in the bottle's place.
 type BrewingRecipe struct {
-	ID           string
-	Input        Ingredient
-	Potion       int32
-	Reagent      Ingredient
-	ResultID     int32
-	ResultPotion int32
+	ID            string
+	Input         Ingredient
+	Potion        int32
+	Reagent       Ingredient
+	ResultID      int32
+	ResultCount   int32
+	ResultPotion  int32
+	InputPotion   PotionPredicate
+	ReagentPotion PotionPredicate
 }
 
 `

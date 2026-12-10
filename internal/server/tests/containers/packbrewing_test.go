@@ -28,6 +28,21 @@ func TestAPackAddsAndOverridesBrewingRecipes(t *testing.T) {
 			"input":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:awkward"}},
 			"reagent":{"item":"minecraft:sugar"},
 			"output":{"id":"minecraft:potion","components":{"minecraft:potion_contents":{"potion":"minecraft:strength"}}}}`,
+		"data/pk/recipe/brewing/potion_reagent.json": `{"type":"minecraft:brewing",
+			"input":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:water"}},
+			"reagent":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:swiftness","effects":{"contains":[{"minecraft:speed":{"amplifier":0}}]}}},
+			"output":{"id":"minecraft:potion","count":2,"components":{
+				"minecraft:max_stack_size":16,
+				"minecraft:custom_name":"Elixir",
+				"minecraft:potion_contents":{
+					"potion":"minecraft:swiftness",
+					"custom_effects":[{"id":"minecraft:regeneration","amplifier":1,"duration":200}]
+				}
+			}}}`,
+		"data/pk/recipe/brewing/over_max_stack.json": `{"type":"minecraft:brewing",
+			"input":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:awkward"}},
+			"reagent":{"item":"minecraft:potion","potion_contents":{"potions":"minecraft:swiftness"}},
+			"output":{"id":"minecraft:potion","count":2}}`,
 	} {
 		path := filepath.Join(pack, file)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -95,5 +110,41 @@ func TestAPackAddsAndOverridesBrewingRecipes(t *testing.T) {
 	want := servertest.ItemStack(t, "minecraft:glass_bottle", 1)
 	if len(got) != 5 || !got[0].Equal(want) || !got[3].Empty() {
 		t.Error("the wildcard input did not brew a fresh glass bottle without potion data")
+	}
+
+	water := servertest.PotionBottle(t, "minecraft:potion", "minecraft:water")
+	awkward := servertest.PotionBottle(t, "minecraft:potion", "minecraft:awkward")
+	swiftness := servertest.PotionBottle(t, "minecraft:potion", "minecraft:swiftness")
+	if !srv.SetInventoryAt(6, 64, 0, 0, water) || !srv.SetInventoryAt(6, 64, 0, 1, awkward) || !srv.SetInventoryAt(6, 64, 0, 3, water) {
+		t.Fatal("could not fill stand 6 with water reagent")
+	}
+	servertest.RunTicks(t, srv, 1)
+	if remaining, _, _ := srv.BrewingAt(6, 64, 0); remaining != 0 {
+		t.Errorf("wrong potion reagent started brewing with %d ticks remaining, want 0", remaining)
+	}
+	if !srv.SetInventoryAt(6, 64, 0, 3, swiftness) {
+		t.Fatal("could not fill stand 6 with swiftness reagent")
+	}
+	servertest.RunTicks(t, srv, 401)
+	got = srv.InventoryAt(6, 64, 0)
+	regenID, ok := registry.MobEffectID("minecraft:regeneration")
+	if !ok {
+		t.Fatal("missing regeneration effect")
+	}
+	wantElixir := servertest.ItemStack(t, "minecraft:potion", 2)
+	wantElixir.SetMaxStackSize(16)
+	wantElixir.CustomName = &protocol.Text{Text: "Elixir"}
+	wantElixir.SetPotionContents(protocol.PotionContents{
+		Potion: registry.MustPotion("minecraft:swiftness"),
+		CustomEffects: []protocol.PotionEffectSpec{{
+			ID:            regenID,
+			Amplifier:     1,
+			Duration:      200,
+			ShowParticles: true,
+			ShowIcon:      true,
+		}},
+	})
+	if len(got) != 5 || !got[0].Equal(wantElixir) || !got[1].Empty() || !got[3].Empty() {
+		t.Errorf("potion reagent brewed %+v, want slot 0 = %+v, slot 1 empty (over max stack), spent reagent", got, wantElixir)
 	}
 }
