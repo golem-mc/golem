@@ -152,7 +152,7 @@ type Entity interface {
 
 	Teleport(move Move, dim string, by string)
 
-	Rotate(yaw, pitch float32)
+	Rotate(yaw float32, relYaw bool, pitch float32, relPitch bool)
 
 	LookAt(yaw, pitch float32, look LookAt)
 
@@ -198,7 +198,7 @@ type Target interface {
 
 	Teleport(move Move, dim string, by string)
 
-	Rotate(yaw, pitch float32)
+	Rotate(yaw float32, relYaw bool, pitch float32, relPitch bool)
 
 	Kill()
 

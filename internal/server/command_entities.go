@@ -835,10 +835,16 @@ func (e *entitySnapshot) Teleport(move command.Move, dim string, by string) {
 }
 
 func (e *entitySnapshot) LookAt(yaw, pitch float32, _ command.LookAt) {
-	e.Rotate(yaw, pitch)
+	e.Rotate(yaw, false, pitch, false)
 }
 
-func (e *entitySnapshot) Rotate(yaw, pitch float32) {
+func (e *entitySnapshot) Rotate(yaw float32, relYaw bool, pitch float32, relPitch bool) {
+	if relYaw {
+		yaw += e.pos.Yaw
+	}
+	if relPitch {
+		pitch += e.pos.Pitch
+	}
 	pitch = clampBodyPitch(pitch)
 	to := e.pos
 	to.Yaw, to.Pitch = yaw, pitch

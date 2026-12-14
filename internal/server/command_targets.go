@@ -221,15 +221,23 @@ func (c *client) sendLookAt(look command.LookAt) {
 	c.send(protocol.IDPlayLookAt, playerLookAtPayload(look.FromEyes, pos.X, pos.Y, pos.Z))
 }
 
-func (c *client) Rotate(yaw, pitch float32) {
+func (c *client) Rotate(yaw float32, relYaw bool, pitch float32, relPitch bool) {
 	c.player.UpdatePosition(func(p *player.Position) {
-		p.Yaw, p.Pitch = yaw, clampBodyPitch(pitch)
+		absYaw := yaw
+		if relYaw {
+			absYaw += p.Yaw
+		}
+		absPitch := pitch
+		if relPitch {
+			absPitch += p.Pitch
+		}
+		p.Yaw, p.Pitch = absYaw, clampBodyPitch(absPitch)
 	})
 	var b protocol.Buffer
 	b.PutF32(yaw)
-	b.PutBool(false)
+	b.PutBool(relYaw)
 	b.PutF32(pitch)
-	b.PutBool(false)
+	b.PutBool(relPitch)
 	c.send(protocol.IDPlayPlayerRotation, b.Bytes())
 }
 
