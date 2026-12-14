@@ -165,16 +165,26 @@ type bobberExtraTarget struct {
 }
 
 type bobberExtraKind struct {
-	collect func(*Server, *world.World, []bobberExtraTarget, entity.AABB, chunkArea, bool) []bobberExtraTarget
-	lookup  func(*Server, *world.World, int32, uuid.UUID) entity.ArrowTarget
-	pull    func(*Server, *world.World, int32, uuid.UUID, float64, float64, float64) bool
-	loot    func(*Server, *world.World, int32, uuid.UUID) func() rules.LootEntity
+	collect  func(*Server, *world.World, []bobberExtraTarget, entity.AABB, chunkArea, bool) []bobberExtraTarget
+	lookup   func(*Server, *world.World, int32, uuid.UUID) entity.ArrowTarget
+	pull     func(*Server, *world.World, int32, uuid.UUID, float64, float64, float64) bool
+	snapshot func(*Server, *world.World, int32, uuid.UUID) *entitySnapshot
+	loot     func(*Server, *world.World, int32, uuid.UUID) func() rules.LootEntity
 }
 
 func bobberExtraKindOf[B any, S any](tracker *trackedKind[B, S], ops *entityOps, target func(B) entity.ArrowTarget, push func(B, float64, float64, float64)) *bobberExtraKind {
 	lookup := func(s *Server, w *world.World, id int32, uuid uuid.UUID) (B, bool) {
 		b, ok := tracker.chunks(s).ByUUID(uuid)
 		return b, ok && tracker.world(b) == w && tracker.id(b) == id && !tracker.dead(b)
+	}
+	snapshot := func(s *Server, w *world.World, id int32, uuid uuid.UUID) *entitySnapshot {
+		mu := tracker.lock(s)
+		mu.Lock()
+		defer mu.Unlock()
+		if b, ok := lookup(s, w, id, uuid); ok {
+			return s.snapshotOf(ops, b, nil)
+		}
+		return nil
 	}
 	kind := &bobberExtraKind{
 		lookup: func(s *Server, w *world.World, id int32, uuid uuid.UUID) entity.ArrowTarget {
@@ -196,19 +206,13 @@ func bobberExtraKindOf[B any, S any](tracker *trackedKind[B, S], ops *entityOps,
 			}
 			return ok
 		},
+		snapshot: snapshot,
 		loot: func(s *Server, w *world.World, id int32, uuid uuid.UUID) func() rules.LootEntity {
 			return func() rules.LootEntity {
-				mu := tracker.lock(s)
-				mu.Lock()
-				var snap *entitySnapshot
-				if b, ok := lookup(s, w, id, uuid); ok {
-					snap = s.snapshotOf(ops, b, nil)
+				if snap := snapshot(s, w, id, uuid); snap != nil {
+					return command.LootEntityOf(snap)
 				}
-				mu.Unlock()
-				if snap == nil {
-					return rules.LootEntity{}
-				}
-				return command.LootEntityOf(snap)
+				return rules.LootEntity{}
 			}
 		},
 	}

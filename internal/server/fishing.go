@@ -272,11 +272,14 @@ func (c *client) retrieveBobber(hand int32, it *bobberEntity, rod protocol.ItemS
 
 func (s *Server) hookedPluginEntity(it *bobberEntity) plugin.Entity {
 	id := it.hook.HookedID
+	if ref := it.hookedExtra; ref.kind != nil {
+		if body := ref.kind.snapshot(s, it.w, id, ref.uuid); body != nil {
+			return s.pluginAdapter.pluginEntityOf(body)
+		}
+		return nil
+	}
 	if body := s.relatedByID(it.w, id); body != nil {
 		return s.pluginAdapter.pluginEntityOf(body)
-	}
-	if ref := it.hookedExtra; ref.kind == bobberItemTargets && ref.kind.lookup(s, it.w, id, ref.uuid).EntityID == id {
-		return pluginItemEntity{pluginEntity{host: s.pluginAdapter, id: ref.uuid}}
 	}
 	return nil
 }

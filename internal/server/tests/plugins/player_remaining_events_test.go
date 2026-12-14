@@ -10,6 +10,7 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/servertest"
 	"github.com/golem-mc/golem/plugin"
+	"github.com/golem-mc/golem/registry"
 )
 
 func joinPlugin(t *testing.T, cfg *config.Config, listen func(plugin.Server)) (*server.Server, *servertest.Client) {
@@ -281,5 +282,110 @@ func TestPluginFishBiteCaughtAndFailed(t *testing.T) {
 	servertest.RunTicks(t, srv, 2)
 	if counts[plugin.FishCaught] != 2 || loot() == 0 || !sawCaught {
 		t.Fatalf("allowed catch: %d events, %d items, caught set %v", counts[plugin.FishCaught], srv.ItemCount(), sawCaught)
+	}
+}
+
+func TestPluginFishCaughtEntity(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		kind   registry.EntityType
+		pitch  float32
+		summon string
+		setup  func(*server.Server)
+	}{
+		{
+			kind:   registry.EntityTypeOakBoat,
+			pitch:  20,
+			summon: "summon minecraft:oak_boat 3.5 64 0.5",
+		},
+		{
+			kind:   registry.EntityTypeItemFrame,
+			pitch:  2,
+			summon: "summon minecraft:item_frame 4.5 65 0.5 {Facing:4b}",
+			setup: func(srv *server.Server) {
+				srv.SetBlock(5, 65, 0, registry.BlockStone.DefaultState())
+			},
+		},
+	} {
+		t.Run(tc.kind.Name(), func(t *testing.T) {
+			t.Parallel()
+			var host plugin.Server
+			var casts, caughtCount int
+			var gotUUID plugin.UUID
+			var gotType registry.EntityType
+			var gotNonNil bool
+			srv, c := joinPlugin(t, servertest.SurvivalTestConfig(), func(s plugin.Server) {
+				host = s
+				plugin.Listen(s, func(e *plugin.PlayerFishEvent) {
+					switch e.State {
+					case plugin.FishCast:
+						casts++
+					case plugin.FishCaughtEntity:
+						caughtCount++
+						if e.Caught != nil {
+							gotNonNil = true
+							gotUUID = e.Caught.UUID()
+							gotType = e.Caught.Type()
+						}
+					}
+				})
+			})
+			srv.GiveSlot("Tester", 36, protocol.ItemStack{ItemID: servertest.MustItem("minecraft:fishing_rod"), Count: 1})
+			if tc.setup != nil {
+				tc.setup(srv)
+			}
+			c.MoveTo(0.5, 64, 0.5, -90, tc.pitch)
+			c.Settle()
+			srv.RunLine(tc.summon)
+
+			var wantID int32
+			var wantUUID plugin.UUID
+			onTick(t, srv, host, func() {
+				for e := range host.Overworld().Entities() {
+					if e.Type() == tc.kind {
+						wantID = e.ID()
+						wantUUID = e.UUID()
+						break
+					}
+				}
+			})
+			if wantID == 0 {
+				t.Fatalf("no %s spawned", tc.kind.Name())
+			}
+
+			servertest.UseHeld(c, -90, tc.pitch)
+			for i := 0; casts < 1; i++ {
+				if i == 200 {
+					t.Fatal("fish cast event did not fire")
+				}
+				servertest.RunTicks(t, srv, 1)
+				time.Sleep(time.Millisecond)
+			}
+			hooked := c.ReadTicks(srv, 20, func(id int32, data []byte) bool {
+				if id != protocol.IDPlayEntityMetadata {
+					return false
+				}
+				r := protocol.NewReader(data)
+				_ = r.ReadVarInt()
+				m, ok := servertest.ReadMetadata(r)
+				if !ok {
+					return false
+				}
+				e := servertest.MetaOf(m, protocol.MetadataIndexHookedEntity)
+				return e != nil && e.Typ == protocol.MetadataVarInt && e.VarintVal == wantID+1
+			})
+			if !hooked {
+				t.Fatalf("bobber never hooked %s (id=%d)", tc.kind.Name(), wantID)
+			}
+
+			servertest.UseHeld(c, -90, tc.pitch)
+			fired(t, srv, c, "fish caught entity", &caughtCount, 1)
+			if !gotNonNil {
+				t.Fatalf("FishCaughtEntity delivered Caught == nil for %s", tc.kind.Name())
+			}
+			if gotUUID != wantUUID || gotType != tc.kind {
+				t.Fatalf("Caught = (%s, %s), want (%s, %s)", gotUUID, gotType.Name(), wantUUID, tc.kind.Name())
+			}
+		})
 	}
 }
