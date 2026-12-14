@@ -162,7 +162,8 @@ func (c *client) avoidVibrationAdvancements() {
 
 func (c *client) honeySlideAdvancements(was, now player.Position) {
 	progress := c.advancements.Load()
-	if progress == nil || !rules.HoneyFalling(now.Y-was.Y, now.OnGround) {
+	dy := now.Y - was.Y
+	if progress == nil || !rules.HoneyStepFalling(dy, now.OnGround) {
 		return
 	}
 	if gameTime, _ := c.srv.world.Time(); gameTime%20 != 0 {
@@ -178,7 +179,7 @@ func (c *client) honeySlideAdvancements(was, now player.Position) {
 		for z := minZ; z <= maxZ; z++ {
 			for x := minX; x <= maxX; x++ {
 				if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockHoneyBlock &&
-					rules.HoneySliding(x, y, z, now.X, now.Y, now.Z, now.Y-was.Y, dims.Width, now.OnGround) {
+					rules.HoneyStepSliding(x, y, z, now.X, now.Y, now.Z, dy, dims.Width, now.OnGround) {
 					progress.SlideDownBlock(c.triggerPlace(x, y, z, nil), time.Now())
 					return
 				}

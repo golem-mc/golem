@@ -226,11 +226,19 @@ func honeyOldDeltaY(vy float64) float64 {
 }
 
 func HoneyFalling(vy float64, onGround bool) bool {
-	return !onGround && honeyOldDeltaY(vy) < -honeyMinFall
+	return HoneyStepFalling(honeyOldDeltaY(vy), onGround)
+}
+
+func HoneyStepFalling(dy float64, onGround bool) bool {
+	return !onGround && dy < -honeyMinFall
 }
 
 func HoneySliding(cellX, cellY, cellZ int32, x, y, z, vy, width float64, onGround bool) bool {
-	if !HoneyFalling(vy, onGround) || y > float64(cellY)+0.9375-1e-7 {
+	return HoneyStepSliding(cellX, cellY, cellZ, x, y, z, honeyOldDeltaY(vy), width, onGround)
+}
+
+func HoneyStepSliding(cellX, cellY, cellZ int32, x, y, z, dy, width float64, onGround bool) bool {
+	if !HoneyStepFalling(dy, onGround) || y > float64(cellY)+0.9375-1e-7 {
 		return false
 	}
 	dx := math.Abs(float64(cellX) + 0.5 - x)
