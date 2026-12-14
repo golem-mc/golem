@@ -1152,6 +1152,7 @@ func (c *client) trackMovement(was, now player.Position) {
 		dims := c.dims(look.Pose)
 		impulseReset = entity.BoxInLava(c.theWorld(), now.X, now.Y, now.Z, dims.Width, dims.Height)
 	}
+	honeyX, honeyY, honeyZ, honeySliding := c.honeySlideAt(was, now, look.Pose)
 	var fallDamage float64
 	var landedFall float64
 	var safeFall float64
@@ -1165,6 +1166,9 @@ func (c *client) trackMovement(was, now player.Position) {
 		_, slowFalling := effects.Amplifier(registry.MobEffectSlowFalling)
 		_, levitation := effects.Amplifier(registry.MobEffectLevitation)
 		fallDamage, landedFall = rules.TrackMovement(v, slowFalling || levitation, was, now, c.flying.Load(), look.Sprinting, water, look.Swimming, climbing, swept, safeFall, fallMultiplier, landing)
+		if honeySliding {
+			v.FallDistance = 0
+		}
 		if impulseReset {
 			rules.TryResetImpulse(v)
 		}
@@ -1227,7 +1231,9 @@ func (c *client) trackMovement(was, now player.Position) {
 	if now.OnGround && landedFall > 0 && !look.Sneaking {
 		c.bounceLanded(now)
 	}
-	c.honeySlideAdvancements(was, now)
+	if honeySliding {
+		c.honeySlideAdvancements(honeyX, honeyY, honeyZ)
+	}
 	c.splashEvent(was, now, water != rules.Dry)
 	c.stepEvent(was, now, look, water != rules.Dry)
 	if landedFall > 0 {
@@ -1491,6 +1497,30 @@ func (c *client) waterAt(pos player.Position) rules.Water {
 
 func (c *client) climbableAt(pos player.Position) bool {
 	return rules.ClimbableAt(c.theWorld(), pos.X, pos.Y, pos.Z)
+}
+
+func (c *client) honeySlideAt(was, now player.Position, pose int32) (int32, int32, int32, bool) {
+	dy := now.Y - was.Y
+	if !rules.HoneyStepFalling(dy, now.OnGround) {
+		return 0, 0, 0, false
+	}
+	dims := c.dims(pose)
+	half := dims.Width / 2
+	w := c.theWorld()
+	minX, maxX := rules.CellRange(now.X-half, now.X+half)
+	minY, maxY := rules.CellRange(now.Y, now.Y+dims.Height)
+	minZ, maxZ := rules.CellRange(now.Z-half, now.Z+half)
+	for y := minY; y <= maxY; y++ {
+		for z := minZ; z <= maxZ; z++ {
+			for x := minX; x <= maxX; x++ {
+				if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockHoneyBlock &&
+					rules.HoneyStepSliding(x, y, z, now.X, now.Y, now.Z, dy, dims.Width, now.OnGround) {
+					return x, y, z, true
+				}
+			}
+		}
+	}
+	return 0, 0, 0, false
 }
 
 func (c *client) attackDamage() float64 {

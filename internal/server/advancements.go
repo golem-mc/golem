@@ -160,32 +160,15 @@ func (c *client) avoidVibrationAdvancements() {
 	}
 }
 
-func (c *client) honeySlideAdvancements(was, now player.Position) {
+func (c *client) honeySlideAdvancements(x, y, z int32) {
 	progress := c.advancements.Load()
-	dy := now.Y - was.Y
-	if progress == nil || !rules.HoneyStepFalling(dy, now.OnGround) {
+	if progress == nil {
 		return
 	}
 	if gameTime, _ := c.srv.world.Time(); gameTime%20 != 0 {
 		return
 	}
-	dims := c.dims(c.player.Appearance().Pose)
-	half := dims.Width / 2
-	w := c.theWorld()
-	minX, maxX := rules.CellRange(now.X-half, now.X+half)
-	minY, maxY := rules.CellRange(now.Y, now.Y+dims.Height)
-	minZ, maxZ := rules.CellRange(now.Z-half, now.Z+half)
-	for y := minY; y <= maxY; y++ {
-		for z := minZ; z <= maxZ; z++ {
-			for x := minX; x <= maxX; x++ {
-				if registry.BlockOf(w.BlockAt(x, y, z)) == registry.BlockHoneyBlock &&
-					rules.HoneyStepSliding(x, y, z, now.X, now.Y, now.Z, dy, dims.Width, now.OnGround) {
-					progress.SlideDownBlock(c.triggerPlace(x, y, z, nil), time.Now())
-					return
-				}
-			}
-		}
-	}
+	progress.SlideDownBlock(c.triggerPlace(x, y, z, nil), time.Now())
 }
 
 func (c *client) killedNearSculkCatalystAdvancements(victim advancement.Entity) {

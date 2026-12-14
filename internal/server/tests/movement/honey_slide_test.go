@@ -46,6 +46,44 @@ func TestSlidingDownAHoneyBlockObtainsHoneyBlockSlide(t *testing.T) {
 	}
 }
 
+func TestSlidingDownAHoneyBlockResetsFallDistance(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name       string
+		x          float64
+		wantHealth float64
+	}{
+		{"sliding down honey column", 3.28, 20},
+		{"falling clear of honey column", 4.5, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), "Slider")
+			honey := servertest.MustState(t, "minecraft:honey_block", nil)
+			stone := servertest.MustState(t, "minecraft:stone", nil)
+			srv.SetBlock(3, 63, 0, stone)
+			srv.SetBlock(4, 63, 0, stone)
+			for y := int32(64); y <= 88; y++ {
+				srv.SetBlock(2, y, 0, honey)
+			}
+			servertest.HoldTicks(t, srv)
+			const step = 0.1274
+			y := 88.5
+			c.MoveToGround(tc.x, y, 0.5, false)
+			for y-step > 64 {
+				y -= step
+				c.MoveToGround(tc.x, y, 0.5, false)
+			}
+			c.MoveToGround(tc.x, 64, 0.5, true)
+			c.Settle()
+			if got := srv.PlayerHealth("Slider"); got != tc.wantHealth {
+				t.Errorf("health after landing = %v, want %v", got, tc.wantHealth)
+			}
+		})
+	}
+}
+
 func TestAnItemSlidesDownAHoneyBlockSide(t *testing.T) {
 	t.Parallel()
 	srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Slider")
