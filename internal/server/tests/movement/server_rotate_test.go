@@ -34,8 +34,11 @@ func TestRotateTurnsTheRunner(t *testing.T) {
 
 	c.ChatCommand("rotate @s ~-90 ~10")
 	data = c.ExpectWithinTicks(srv, 0, protocol.IDPlayPlayerRotation)
-	if yaw, pitch, _, _ := readPlayerRotation(t, data); yaw != 0 || pitch != 10 {
-		t.Errorf("relative rotation = %v %v, want 0 10", yaw, pitch)
+	if yaw, pitch, relYaw, relPitch := readPlayerRotation(t, data); yaw != -90 || pitch != 10 || !relYaw || !relPitch {
+		t.Errorf("relative rotation = %v %v rel=%v/%v, want -90 10 relative", yaw, pitch, relYaw, relPitch)
+	}
+	if pos := srv.PlayerPosition("Testificate"); pos.Yaw != 0 || pos.Pitch != 10 {
+		t.Errorf("stored rotation = %v %v, want 0 10", pos.Yaw, pos.Pitch)
 	}
 
 	c.ChatCommand("rotate @s 0 200")
@@ -45,6 +48,15 @@ func TestRotateTurnsTheRunner(t *testing.T) {
 	}
 	if pitch := srv.PlayerPosition("Testificate").Pitch; pitch != 90 {
 		t.Errorf("stored pitch = %v, want 90", pitch)
+	}
+
+	c.ChatCommand("execute rotated 100 20 run rotate @s ~10 5")
+	data = c.ExpectWithinTicks(srv, 0, protocol.IDPlayPlayerRotation)
+	if yaw, pitch, relYaw, relPitch := readPlayerRotation(t, data); yaw != 110 || pitch != 5 || !relYaw || relPitch {
+		t.Errorf("mixed rotation = %v %v rel=%v/%v, want 110 5 rel=true/false", yaw, pitch, relYaw, relPitch)
+	}
+	if pos := srv.PlayerPosition("Testificate"); pos.Yaw != 110 || pos.Pitch != 5 {
+		t.Errorf("stored mixed rotation = %v %v, want 110 5", pos.Yaw, pos.Pitch)
 	}
 	c.Disconnect()
 }
@@ -164,10 +176,8 @@ func TestRotateFacingSendsPlayerLookAt(t *testing.T) {
 		t.Errorf("facing 10 64 0 = %+v, want feet position (10.5, 64, 0.5)", got)
 	}
 
-	mover.ChatCommand("rotate @s ~0 ~0")
-	data := mover.ExpectWithinTicks(srv, 0, protocol.IDPlayPlayerRotation)
-	if yaw, pitch, _, _ := readPlayerRotation(t, data); yaw != -90 || pitch != 0 {
-		t.Errorf("after facing east, relative ~0 ~0 = (%v, %v), want (-90, 0)", yaw, pitch)
+	if pos := srv.PlayerPosition("Mover"); pos.Yaw != -90 || pos.Pitch != 0 {
+		t.Errorf("after facing east, stored rotation = (%v, %v), want (-90, 0)", pos.Yaw, pos.Pitch)
 	}
 
 	mover.ChatCommand("execute anchored eyes run rotate @s facing 10.5 70 -5.5")

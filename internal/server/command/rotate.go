@@ -66,6 +66,7 @@ func runRotate(src Source, input string, words []string) (int32, error) {
 	var facing bool
 	var look LookAt
 	var yaw, pitch float32
+	var relYaw, relPitch bool
 	if rest[0] == "facing" {
 		facing = true
 		var ok bool
@@ -81,6 +82,8 @@ func runRotate(src Source, input string, words []string) (int32, error) {
 		at := src.Position()
 		yaw = float32(ryaw.resolve(float64(at.Yaw)))
 		pitch = float32(rpitch.resolve(float64(at.Pitch)))
+		relYaw = ryaw.relative
+		relPitch = rpitch.relative
 	}
 
 	for _, target := range targets {
@@ -93,7 +96,17 @@ func runRotate(src Source, input string, words []string) (int32, error) {
 			target.LookAt(fy, fp, look)
 			continue
 		}
-		target.Rotate(yaw, pitch)
+		ty, tp := yaw, pitch
+		if relYaw || relPitch {
+			cur := target.Position()
+			if relYaw {
+				ty -= cur.Yaw
+			}
+			if relPitch {
+				tp -= cur.Pitch
+			}
+		}
+		target.Rotate(ty, relYaw, tp, relPitch)
 	}
 	if !wantsFeedback(src) {
 		return 1, nil
