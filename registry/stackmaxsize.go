@@ -36,12 +36,12 @@ func StackComponentsValid(stack protocol.ItemStack) bool {
 	return StackMaxDamage(stack) <= 0 || StackMaxStackSize(stack) <= 1
 }
 
-func readMaxStackSizeComponent(stack *protocol.ItemStack, value nbt.Tag) bool {
+func readMaxStackSizeComponent(stack *protocol.ItemStack, value nbt.Tag, exact bool) bool {
 	size, ok := nbt.IntValue(value)
 	if !ok || size < protocol.MinMaxStackSize || size > protocol.MaxMaxStackSize {
 		return false
 	}
-	if size == MaxStackSize(stack.ItemID) {
+	if !exact && size == MaxStackSize(stack.ItemID) {
 		stack.ResetComponent(protocol.DataComponentMaxStackSize)
 		return true
 	}

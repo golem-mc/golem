@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/effect"
 	"github.com/golem-mc/golem/internal/server/entity"
 	"github.com/golem-mc/golem/internal/server/inventory"
@@ -248,6 +249,8 @@ type mobTradeDraw struct {
 	sets               []string
 	variant            string
 	x, y, z            int32
+	origin             [3]float64
+	snap               *entitySnapshot
 	rng                *rand.Rand
 	previous, finished chan struct{}
 }
@@ -268,13 +271,16 @@ func (s *Server) prepareTradeDraw(w *world.World, m *entity.Mob) mobTradeDraw {
 	previous := state.tail
 	state.tail = make(chan struct{})
 	var id uuid.UUID
+	var snap *entitySnapshot
 	if w != nil {
 		if ent := s.herdOf(w).book[m]; ent != nil {
 			id = ent.uuid
+			snap = s.mobSnapshot(ent, w.Name(), nil)
 		}
 	}
 	return mobTradeDraw{w: w, mob: m, id: id, sets: sets, variant: m.Villager.Type,
 		x: rules.BlockOf(m.X), y: rules.BlockOf(m.Y), z: rules.BlockOf(m.Z),
+		origin: [3]float64{m.X, m.Y, m.Z}, snap: snap,
 		previous: previous, finished: state.tail,
 		// The draw must not share the mob's RNG after releasing its lock.
 		rng: entity.NewDice(m.Rand.Int63())}
@@ -284,11 +290,21 @@ func (s *Server) finishTradeDraw(draw mobTradeDraw) {
 	if draw.previous != nil {
 		<-draw.previous
 	}
+	ctx := s.mapLootContext(draw.w, draw.x, draw.y, draw.z)
+	if draw.snap != nil {
+		ctx.This = command.LootEntityOf(draw.snap)
+	}
+	ctx.Origin = draw.origin
+	ctx.HasOrigin = true
+	if draw.w != nil {
+		ctx.Dimension = draw.w.Name()
+		ctx.Level = s.lootLevelAt(draw.w, draw.origin[0], draw.origin[1], draw.origin[2])
+	}
 	var tag nbt.Compound
 	s.tradeRollMu.Lock()
 	for _, name := range draw.sets {
 		if set, ok := registry.FindTradeSet(name); ok {
-			tag = inventory.DrawOffers(tag, set, draw.variant, draw.rng, s.mapLootContext(draw.w, draw.x, draw.y, draw.z))
+			tag = inventory.DrawOffers(tag, set, draw.variant, draw.rng, ctx)
 		}
 	}
 	s.tradeRollMu.Unlock()

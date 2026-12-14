@@ -77,7 +77,7 @@ func rarityName(r Rarity) (string, bool) {
 	return rarityNames[r], true
 }
 
-func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	switch name {
 	case "minecraft:item_model", "minecraft:tooltip_style":
 		id, ok := value.(nbt.String)
@@ -85,7 +85,7 @@ func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag)
 			return false, true
 		}
 		if name == "minecraft:item_model" {
-			if own, _ := ItemName(stack.ItemID); Qualify(string(id)) != own {
+			if own, _ := ItemName(stack.ItemID); exact || Qualify(string(id)) != own {
 				stack.SetItemModel(Qualify(string(id)))
 			}
 		} else {
@@ -98,7 +98,7 @@ func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag)
 		}
 		for i, n := range rarityNames {
 			if n == string(text) {
-				if Rarity(i) != RarityOf(stack.ItemID) {
+				if exact || Rarity(i) != RarityOf(stack.ItemID) {
 					stack.SetRarity(int32(i))
 				}
 				return true, true
@@ -138,7 +138,7 @@ func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag)
 				}
 			}
 		}
-		if hide || len(ids) > 0 {
+		if exact || hide || len(ids) > 0 {
 			stack.SetTooltipDisplay(hide, ids)
 		}
 	case "minecraft:break_sound":
@@ -146,8 +146,10 @@ func readDisplayComponent(stack *protocol.ItemStack, name string, value nbt.Tag)
 		if !ok {
 			return false, true
 		}
-		if id, ok := SoundEventID(defaultBreakSound(Item(stack.ItemID))); ok && sound == (protocol.SoundHolder{ID: id}) {
-			return true, true
+		if !exact {
+			if id, ok := SoundEventID(defaultBreakSound(Item(stack.ItemID))); ok && sound == (protocol.SoundHolder{ID: id}) {
+				return true, true
+			}
 		}
 		var out protocol.Buffer
 		putSoundHolder(&out, sound)

@@ -1,31 +1,40 @@
 package registry
 
-import "github.com/golem-mc/golem/internal/protocol"
+import (
+	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/nbt"
+)
 
 // TradeCost is an item and count a trade asks for or gives.
 type TradeCost struct {
-	Item  string
-	Count int32
+	Item          string
+	Count         int32
+	CountProvider LootNumber
 	// Water is a component predicate: the stack's potion_contents is exactly the water potion.
-	Water bool
+	Water      bool
+	Components nbt.Compound
 }
 
-// VillagerTrade is one data-pack villager_trade with constant numbers.
+// VillagerTrade is one data-pack villager_trade.
 type VillagerTrade struct {
 	Wants, Extra, Gives TradeCost
 	GivesStack          *protocol.ItemStack
 	MaxUses, XP         int32
+	MaxUsesProvider     LootNumber
+	XPProvider          LootNumber
 	Discount            float32
+	DiscountProvider    LootNumber
 	Variants            []string
+	MerchantPredicate   LootCondition
 	Modifiers           []LootFunction
 	DoublePrice         []string
 	DoublePriceTag      string
-	Unsupported         bool
 }
 
 // TradeSet is a data-pack trade_set: Amount offers drawn from Trades.
 type TradeSet struct {
 	Amount         int
+	AmountProvider LootNumber
 	Duplicates     bool
 	Trades         []VillagerTrade
 	RandomSequence string

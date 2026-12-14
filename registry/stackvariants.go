@@ -156,7 +156,7 @@ func putVariantComponents(stack protocol.ItemStack, components nbt.Compound) {
 	}
 }
 
-func (lookup *TagLookup) readVariantComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func (lookup *TagLookup) readVariantComponent(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	switch name {
 	case "minecraft:block_transformer":
 		return readBlockTransformer(stack, value), true
@@ -213,10 +213,10 @@ func (lookup *TagLookup) readVariantComponent(stack *protocol.ItemStack, name st
 		}
 		return false, true
 	}
-	if ok, modeled := readPropComponent(stack, name, value); modeled {
+	if ok, modeled := readPropComponent(stack, name, value, exact); modeled {
 		return ok, true
 	}
-	return lookup.readModelDataComponent(stack, name, value)
+	return lookup.readModelDataComponent(stack, name, value, exact)
 }
 
 func entryName(registry string, id int32) (string, bool) { return entryNameOf(registry, nil, id) }

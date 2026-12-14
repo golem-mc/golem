@@ -78,11 +78,11 @@ func runVillagerTrades(e *env) error {
 		}
 		wants, _ := t.obj("wants")
 		gives, _ := t.obj("gives")
-		unsupported := !modelled(wants) || gives.has("components")
-		modifiers, supported := tradeModifiers(lr, (lootCodec{dp}).modifiers(t, "given_item_modifier"), file)
-		unsupported = unsupported || !supported
 		extra, hasExtra := t.obj("additional_wants")
-		unsupported = unsupported || hasExtra && !modelled(extra)
+		if !modelled(wants) || gives.has("components") || hasExtra && !modelled(extra) {
+			fail("%s: unmodelled components in built-in trade %s", file, id)
+		}
+		modifiers := tradeModifiers(lr, (lootCodec{dp}).modifiers(t, "given_item_modifier"), file)
 		out := "{Wants: " + cost(wants, file, 1) + ", "
 		if hasExtra {
 			out += "Extra: " + cost(extra, file, 1) + ", "
@@ -94,7 +94,7 @@ func runVillagerTrades(e *env) error {
 		if pred := (lootCodec{dp}).optionalPredicate(t, "merchant_predicate"); pred != nil {
 			out += ", Variants: []string{" + strings.Join(variantsOf(pred, file), ", ") + "}"
 		}
-		if supported && len(modifiers) > 0 {
+		if len(modifiers) > 0 {
 			out += ", Modifiers: []LootFunction{" + strings.Join(modifiers, ", ") + "}"
 		}
 		if v, ok := t["double_trade_price_enchantments"]; ok {
@@ -103,9 +103,6 @@ func runVillagerTrades(e *env) error {
 			} else {
 				out += ", DoublePrice: []string{" + quotedList(lr.nameList("enchantment", v)) + "}"
 			}
-		}
-		if unsupported {
-			out += ", Unsupported: true"
 		}
 		return out + "}"
 	}
@@ -227,8 +224,7 @@ func isWater(o obj) bool {
 	return ok && len(contents) == 1 && contents.strOr("potion", "") == "minecraft:water"
 }
 
-func tradeModifiers(r *lootReader, list []any, file string) ([]string, bool) {
-	supported := true
+func tradeModifiers(r *lootReader, list []any, file string) []string {
 	var out []string
 	for _, v := range list {
 		f := asObj(v, file)
@@ -269,10 +265,8 @@ func tradeModifiers(r *lootReader, list []any, file string) ([]string, bool) {
 			fail("%s: unmodelled trade modifier fields %v", file, sortedKeys(f))
 		}
 	}
-	if supported {
-		for _, v := range list {
-			out = append(out, r.function(asObj(v, file), file))
-		}
+	for _, v := range list {
+		out = append(out, r.function(asObj(v, file), file))
 	}
-	return out, supported
+	return out
 }

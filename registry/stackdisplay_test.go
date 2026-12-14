@@ -15,7 +15,7 @@ func TestTooltipDisplayDropsRepeatedComponents(t *testing.T) {
 	stack := protocol.ItemStack{ItemID: int32(ItemStick), Count: 1}
 	value := nbt.Compound{"hidden_components": nbt.List{Elem: nbt.TypeString,
 		Items: []nbt.Tag{nbt.String("enchantments"), nbt.String("minecraft:enchantments")}}}
-	if ok, _ := readDisplayComponent(&stack, "minecraft:tooltip_display", value); !ok {
+	if ok, _ := readDisplayComponent(&stack, "minecraft:tooltip_display", value, false); !ok {
 		t.Fatal("the tooltip_display did not read")
 	}
 	if _, hidden := stack.HiddenTooltipOf(); len(hidden) != 1 {

@@ -125,7 +125,7 @@ func containerLootOf(value nbt.Tag) (protocol.ContainerLoot, bool) {
 	return loot, true
 }
 
-func (lookup *TagLookup) readModelDataComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func (lookup *TagLookup) readModelDataComponent(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	switch name {
 	case "minecraft:custom_model_data":
 		d, ok := customModelDataOf(value)
@@ -140,10 +140,10 @@ func (lookup *TagLookup) readModelDataComponent(stack *protocol.ItemStack, name 
 		}
 		stack.ContainerLoot = loot
 	default:
-		if ok, modeled := lookup.readAdventureOrEntityData(stack, name, value); modeled {
+		if ok, modeled := lookup.readAdventureOrEntityData(stack, name, value, exact); modeled {
 			return ok, modeled
 		}
-		return readDisplayComponent(stack, name, value)
+		return readDisplayComponent(stack, name, value, exact)
 	}
 	return true, true
 }

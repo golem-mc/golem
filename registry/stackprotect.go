@@ -83,13 +83,13 @@ func withProtectionTags(components nbt.Compound, stack protocol.ItemStack) {
 	}
 }
 
-func (lookup *TagLookup) readProtectionComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func (lookup *TagLookup) readProtectionComponent(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	switch name {
 	case "minecraft:glider":
 		if _, isMap := nbt.CompoundView(value); !isMap {
 			return false, true
 		}
-		if !resetDefaultComponent(stack, protocol.DataComponentGlider, nbt.Compound{}) {
+		if exact || !resetDefaultComponent(stack, protocol.DataComponentGlider, nbt.Compound{}) {
 			stack.SetGlider()
 		}
 	case "minecraft:death_protection":

@@ -332,7 +332,7 @@ func withConsumableTags(components nbt.Compound, stack protocol.ItemStack) {
 	}
 }
 
-func (lookup *TagLookup) readConsumableComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func (lookup *TagLookup) readConsumableComponent(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	switch name {
 	case "minecraft:cooking_fuel":
 		return readFuelComponent(stack, value, "burn_time", (*protocol.ItemStack).SetCookingFuel), true
@@ -341,12 +341,12 @@ func (lookup *TagLookup) readConsumableComponent(stack *protocol.ItemStack, name
 	case "minecraft:compostable":
 		return readCompostableComponent(stack, value), true
 	case "minecraft:max_stack_size":
-		return readMaxStackSizeComponent(stack, value), true
+		return readMaxStackSizeComponent(stack, value, exact), true
 	case "minecraft:use_remainder":
 		remainder, ok := lookup.useRemainderOf(value)
 		switch {
 		case !ok:
-		case remainder.Equal(ConsumableRemainderOf(stack.ItemID)):
+		case !exact && remainder.Equal(ConsumableRemainderOf(stack.ItemID)):
 			stack.ResetComponent(protocol.DataComponentUseRemainder)
 		default:
 			stack.SetUseRemainder(remainder)
@@ -360,7 +360,7 @@ func (lookup *TagLookup) readConsumableComponent(stack *protocol.ItemStack, name
 		return ok, true
 	case "minecraft:consumable":
 		consumable, ok := consumableOf(value)
-		if ok && !resetDefaultComponent(stack, protocol.DataComponentConsumable, consumableTag(consumable)) {
+		if ok && (exact || !resetDefaultComponent(stack, protocol.DataComponentConsumable, consumableTag(consumable))) {
 			stack.SetConsumable(consumable)
 		}
 		return ok, true
