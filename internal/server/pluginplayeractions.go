@@ -483,6 +483,9 @@ func (c *client) pluginItemDamage(stack protocol.ItemStack, n int32) int32 {
 	if !c.pluginListening(pluginruntime.PlayerItemDamage) {
 		return n
 	}
+	if n <= 0 || !registry.StackDamageable(stack) {
+		return 0
+	}
 	e := &plugin.PlayerItemDamageEvent{Player: c.pluginSelf(), Item: pluginStack(stack), Damage: int(n)}
 	if !c.srv.pluginFireAny(e) {
 		return n
