@@ -243,6 +243,7 @@ func (c *client) placePainting(hand, x, y, z, face int32) (useOnResult, error) {
 	}
 	if !ok {
 		c.useSwing = swingNone
+		c.awardUsedHeld(hand)
 		return useOnConsumed, nil
 	}
 	if !c.srv.hangingPlaced(c, w, tell.uuid, tell.id, x, y, z, face) {

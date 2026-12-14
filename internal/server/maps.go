@@ -37,17 +37,15 @@ func (c *client) toggleMapBanner(hand, x, y, z int32) useOnResult {
 	if !registry.BlockOf(w.BlockAt(x, y, z)).InTag(registry.TagIDBanners) {
 		return useOnPass
 	}
-	id, ok := filledMapID(c.heldItem(hand))
-	if !ok {
-		return useOnConsumed
+	if id, ok := filledMapID(c.heldItem(hand)); ok {
+		if _, ok := c.srv.maps.Get(id); ok {
+			banner, ok := w.BannerAt(x, y, z)
+			if !ok || !c.srv.maps.ToggleBanner(id, banner) {
+				return useOnRejected
+			}
+		}
 	}
-	if _, ok := c.srv.maps.Get(id); !ok {
-		return useOnConsumed
-	}
-	banner, ok := w.BannerAt(x, y, z)
-	if !ok || !c.srv.maps.ToggleBanner(id, banner) {
-		return useOnRejected
-	}
+	c.awardUsedHeld(hand)
 	return useOnConsumed
 }
 
