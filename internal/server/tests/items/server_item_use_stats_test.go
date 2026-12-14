@@ -9,6 +9,8 @@ import (
 	"github.com/golem-mc/golem/internal/server/inventory"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/servertest"
+	"github.com/golem-mc/golem/internal/server/world"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -152,4 +154,78 @@ func TestKnowledgeBookWithSpecialRecipes(t *testing.T) {
 			t.Errorf("unexpected recipe %s in the saved book", name)
 		}
 	}
+}
+
+func TestMapAndHangingUsesCountAsUsed(t *testing.T) {
+	t.Parallel()
+	cfg := servertest.SurvivalTestConfig()
+	cfg.LevelName = t.TempDir()
+	servertest.WriteMapFile(t, cfg.LevelName, 1, world.CurrentDataVersion, nbt.Compound{
+		"dimension": nbt.String("minecraft:overworld"), "xCenter": nbt.Int(0), "zCenter": nbt.Int(0),
+	})
+	servertest.WriteMapFile(t, cfg.LevelName, 2, world.CurrentDataVersion, nbt.Compound{
+		"dimension": nbt.String("minecraft:overworld"), "xCenter": nbt.Int(4096), "zCenter": nbt.Int(4096),
+	})
+	srv, actor := servertest.Join(t, cfg, "Actor")
+	servertest.HoldTicks(t, srv)
+	actor.MoveToGround(0.5, 64, 0.5, true)
+
+	stone := registry.BlockStone.DefaultState()
+	srv.SetBlock(2, 64, 2, registry.MustState("minecraft:red_banner", nil))
+	if !srv.EnsureBlockEntityInDimension("minecraft:overworld", 2, 64, 2, world.KindBanner) {
+		t.Fatal("missing banner block entity")
+	}
+	srv.SetBlock(3, 64, 0, stone)
+	srv.SetBlock(3, 64, 1, stone)
+	srv.SetBlock(3, 64, -2, stone)
+	srv.SetBlock(2, 64, -2, stone)
+
+	mapWithoutData := protocol.ItemStack{ItemID: int32(registry.ItemFilledMap), Count: 1}
+	mapInBounds := protocol.ItemStack{ItemID: int32(registry.ItemFilledMap), Count: 1}
+	mapInBounds.SetMapID(1)
+	mapOutOfBounds := protocol.ItemStack{ItemID: int32(registry.ItemFilledMap), Count: 1}
+	mapOutOfBounds.SetMapID(2)
+	mapUnknownID := protocol.ItemStack{ItemID: int32(registry.ItemFilledMap), Count: 1}
+	mapUnknownID.SetMapID(99)
+
+	use := func(stack protocol.ItemStack, x, y, z, face int32) {
+		srv.GiveSlot("Actor", player.HotbarSlot, stack)
+		actor.PlaceBlock(x, y, z, face)
+		actor.Settle()
+	}
+
+	use(mapWithoutData, 2, 64, 2, protocol.FaceNorth)
+	expectUsed(t, srv, "minecraft:filled_map", 1)
+	use(mapUnknownID, 2, 64, 2, protocol.FaceNorth)
+	expectUsed(t, srv, "minecraft:filled_map", 2)
+	use(mapInBounds, 2, 64, 2, protocol.FaceNorth)
+	expectUsed(t, srv, "minecraft:filled_map", 3)
+	use(mapOutOfBounds, 2, 64, 2, protocol.FaceNorth)
+	expectUsed(t, srv, "minecraft:filled_map", 3)
+	use(mapWithoutData, 3, 64, 0, protocol.FaceWest)
+	expectUsed(t, srv, "minecraft:filled_map", 3)
+
+	frame := protocol.ItemStack{ItemID: int32(registry.ItemItemFrame), Count: 2}
+	use(frame, 3, 64, 0, protocol.FaceWest)
+	expectUsed(t, srv, "minecraft:item_frame", 1)
+	use(frame, 3, 64, 0, protocol.FaceWest)
+	expectUsed(t, srv, "minecraft:item_frame", 2)
+
+	glowFrame := protocol.ItemStack{ItemID: int32(registry.ItemGlowItemFrame), Count: 1}
+	use(glowFrame, 3, 64, 0, protocol.FaceWest)
+	expectUsed(t, srv, "minecraft:glow_item_frame", 1)
+
+	painting := protocol.ItemStack{ItemID: int32(registry.ItemPainting), Count: 2}
+	use(painting, 3, 64, 1, protocol.FaceWest)
+	expectUsed(t, srv, "minecraft:painting", 1)
+	use(painting, 3, 64, -2, protocol.FaceWest)
+	expectUsed(t, srv, "minecraft:painting", 2)
+	use(painting, 3, 64, 1, protocol.FaceTop)
+	expectUsed(t, srv, "minecraft:painting", 2)
+
+	actor.MoveTo(0.5, 319, 0.5, 0, 0)
+	actor.Settle()
+	srv.SetBlock(2, 319, 0, stone)
+	use(frame, 2, 319, 0, protocol.FaceTop)
+	expectUsed(t, srv, "minecraft:item_frame", 2)
 }
