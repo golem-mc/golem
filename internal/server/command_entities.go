@@ -861,8 +861,12 @@ func (e *entitySnapshot) Rotate(yaw float32, relYaw bool, pitch float32, relPitc
 		ref.throwable.Yaw, ref.throwable.Pitch = yaw, pitch
 		e.srv.arrowsMu.Unlock()
 		thrownTracker.teleportTo(e.srv, ref, to, "rotate")
-	case *boatEntity, *minecartEntity, *armorStandEntity, *fixtureEntity:
+	case *boatEntity, *minecartEntity, *fixtureEntity:
 		e.ops.teleport(e.srv, ref, command.Move{Pos: to}, "rotate")
+	case *armorStandEntity:
+		e.srv.armorStandsMu.Lock()
+		ref.stand.Yaw, ref.look.pitch = yaw, pitch
+		e.srv.armorStandsMu.Unlock()
 	case *itemEntity:
 		itemTracker.rotate(e.srv, ref, func() { ref.look.yaw, ref.look.pitch = yaw, pitch })
 	case *orbEntity:
