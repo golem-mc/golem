@@ -14,10 +14,12 @@ func TestSlidingDownAHoneyBlockObtainsHoneyBlockSlide(t *testing.T) {
 	cases := []struct {
 		name string
 		x    float64
+		step float64
 		want bool
 	}{
-		{"against the side", 3.28, true},
-		{"clear of the column", 4.5, false},
+		{"throttled slide against the side", 3.28, 0.1274, true},
+		{"too slow against the side", 3.28, 0.0784, false},
+		{"clear of the column", 4.5, 0.1274, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -32,7 +34,7 @@ func TestSlidingDownAHoneyBlockObtainsHoneyBlockSlide(t *testing.T) {
 			c.MoveToGround(tc.x, y, 0.5, false)
 			c.Settle()
 			for range 25 {
-				y -= 0.3
+				y -= tc.step
 				c.MoveToGround(tc.x, y, 0.5, false)
 				c.Settle()
 				servertest.RunTicks(t, srv, 1)
