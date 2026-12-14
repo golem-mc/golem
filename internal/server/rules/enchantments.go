@@ -292,9 +292,14 @@ func TridentHitEffects(weapon protocol.ItemStack, ctx *EnchContext, block bool) 
 	}
 	for _, ench := range enchantsOn(weapon) {
 		for _, hit := range ench.def.Effects.HitBlock {
-			if e := hit.Effect; (e.SummonEntity != "" || e.PlaySound != nil) && enchCondition(hit.Requires, ctx) {
-				effects = append(effects, e)
+			if !enchCondition(hit.Requires, ctx) {
+				continue
 			}
+			hit.Effect.Each(func(e registry.EnchEntityEffect) {
+				if e.SummonEntity != "" || e.PlaySound != nil {
+					effects = append(effects, e)
+				}
+			})
 		}
 	}
 	return effects
@@ -535,7 +540,9 @@ func PostAttackEffects(weapon protocol.ItemStack, victimPieces []EnchPiece, ctx 
 			here.Level, here.Rand = ench.level, rng
 			for _, targeted := range ench.def.Effects.PostAttack {
 				if targeted.Enchanted == owner && enchCondition(targeted.Requires, &here) {
-					out = append(out, PostAttackAction{Target: targeted.Affected, Piece: piece, Level: ench.level, Effect: targeted.Effect})
+					targeted.Effect.Each(func(e registry.EnchEntityEffect) {
+						out = append(out, PostAttackAction{Target: targeted.Affected, Piece: piece, Level: ench.level, Effect: e})
+					})
 				}
 			}
 		}
@@ -570,13 +577,35 @@ func (a PostAttackAction) MobEffects(rng *rand.Rand) []effect.Instance {
 	if m == nil {
 		return nil
 	}
-	id, ok := registry.MobEffectID(m.Name)
+	id, ok := pickMobEffect(m, rng)
 	if !ok {
 		return nil
 	}
 	seconds := enchRollBetween(rng, enchLevelValue(m.MinDuration, a.Level), enchLevelValue(m.MaxDuration, a.Level))
 	amplifier := enchRollBetween(rng, enchLevelValue(m.MinAmplifier, a.Level), enchLevelValue(m.MaxAmplifier, a.Level))
 	return []effect.Instance{effect.New(id, int32(math.Round(seconds*20)), max(0, int32(math.Round(amplifier))), false, true, true)}
+}
+
+func pickMobEffect(m *registry.EnchMobEffect, rng *rand.Rand) (int32, bool) {
+	pick := func(n int) int {
+		if rng == nil {
+			return 0
+		}
+		return rng.Intn(n)
+	}
+	switch {
+	case m.Tag != "":
+		ids, ok := registry.MobEffectTagMembers(m.Tag)
+		if !ok || len(ids) == 0 {
+			return 0, false
+		}
+		return ids[pick(len(ids))], true
+	case len(m.Names) > 0:
+		return registry.MobEffectID(m.Names[pick(len(m.Names))])
+	case m.Name != "":
+		return registry.MobEffectID(m.Name)
+	}
+	return 0, false
 }
 
 type Retaliation struct {
@@ -623,7 +652,9 @@ func VisitProjectileSpawned(item protocol.ItemStack, ctxOf func() *EnchContext, 
 					continue
 				}
 			}
-			visit(LeveledEffect{ench.level, spawned.Effect})
+			spawned.Effect.Each(func(e registry.EnchEntityEffect) {
+				visit(LeveledEffect{ench.level, e})
+			})
 		}
 	}
 }
@@ -635,7 +666,9 @@ func HitBlockEffects(weapon protocol.ItemStack, ctx *EnchContext) []LeveledEffec
 		here.Level = ench.level
 		for _, hit := range ench.def.Effects.HitBlock {
 			if enchCondition(hit.Requires, &here) {
-				out = append(out, LeveledEffect{ench.level, hit.Effect})
+				hit.Effect.Each(func(e registry.EnchEntityEffect) {
+					out = append(out, LeveledEffect{ench.level, e})
+				})
 			}
 		}
 	}
@@ -754,7 +787,11 @@ func LocatedEffects(stack protocol.ItemStack, slot string, tick bool, ctx *EnchC
 		here.Level, here.Rand, here.Tool = ench.level, rng, stack
 		for _, entry := range list {
 			if enchCondition(entry.Requires, &here) {
-				out = append(out, LocatedAction{Slot: slot, Level: ench.level, Entry: entry})
+				entry.Effect.Each(func(e registry.EnchEntityEffect) {
+					one := entry
+					one.Effect = e
+					out = append(out, LocatedAction{Slot: slot, Level: ench.level, Entry: one})
+				})
 			}
 		}
 	}

@@ -89,11 +89,12 @@ func enchantmentSet(v any) (tag string, names []string) {
 	return "", names
 }
 
-func nonEmpty(e registry.EnchEntityEffect) registry.EnchEntityEffect {
-	if e == (registry.EnchEntityEffect{}) {
-		panic(lootFailure{})
+func mobEffectNamed(name string) string {
+	name = registry.Qualify(name)
+	if _, ok := registry.MobEffectID(name); !ok {
+		fail("Unknown mob effect %s", name)
 	}
-	return e
+	return name
 }
 
 func (d *enchantmentDecoder) keep(where string, f func()) (kept bool) {
@@ -139,7 +140,7 @@ func (d *enchantmentDecoder) effects(e *registry.EnchantmentEffects, o obj) {
 	spawned := func(name string, into *[]registry.EnchSpawned) {
 		*into = entries(d, name, o[name], func(entry obj) registry.EnchSpawned {
 			return registry.EnchSpawned{
-				Effect:   nonEmpty(d.entityEffect(object(required(entry, "effect"), "an effect"), name)),
+				Effect:   d.entityEffect(object(required(entry, "effect"), "an effect"), name),
 				Requires: d.requirements(entry),
 			}
 		})
@@ -227,7 +228,7 @@ func (d *enchantmentDecoder) effects(e *registry.EnchantmentEffects, o obj) {
 				return registry.EnchTargeted{
 					Enchanted: requireStr(entry, "enchanted"),
 					Affected:  requireStr(entry, "affected"),
-					Effect:    nonEmpty(d.entityEffect(object(required(entry, "effect"), "an effect"), name)),
+					Effect:    d.entityEffect(object(required(entry, "effect"), "an effect"), name),
 					Requires:  d.requirements(entry),
 				}
 			})
@@ -249,7 +250,7 @@ func (d *enchantmentDecoder) effects(e *registry.EnchantmentEffects, o obj) {
 							return
 						}
 					}
-					*into = append(*into, registry.EnchLocated{Effect: nonEmpty(d.entityEffect(eff, name)), Requires: requires, Group: group})
+					*into = append(*into, registry.EnchLocated{Effect: d.entityEffect(eff, name), Requires: requires, Group: group})
 				})
 			}
 		case "minecraft:attributes":
@@ -347,17 +348,6 @@ func valueEffect(e obj) registry.EnchEffect {
 	return registry.EnchEffect{}
 }
 
-func put[T comparable](dst *T, src T) {
-	var zero T
-	if src == zero {
-		return
-	}
-	if *dst != zero {
-		unsupported("an all_of with two entity effects of one kind")
-	}
-	*dst = src
-}
-
 var carriedEntityEffects = []string{
 	"minecraft:ignite", "minecraft:apply_mob_effect", "minecraft:damage_entity",
 	"minecraft:change_item_damage", "minecraft:all_of", "minecraft:summon_entity",
@@ -375,21 +365,7 @@ func (d *enchantmentDecoder) entityEffect(e obj, where string) registry.EnchEnti
 	switch kind {
 	case "minecraft:all_of":
 		for _, x := range list(required(e, "effects"), "effects") {
-			sub := d.entityEffect(object(x, "an entity effect"), where)
-			put(&out.Explode, sub.Explode)
-			put(&out.SummonEntity, sub.SummonEntity)
-			put(&out.PlaySound, sub.PlaySound)
-			put(&out.Duration, sub.Duration)
-			put(&out.MobEffect, sub.MobEffect)
-			put(&out.DamageEntity, sub.DamageEntity)
-			put(&out.ChangeItemDamage, sub.ChangeItemDamage)
-			put(&out.ApplyExhaustion, sub.ApplyExhaustion)
-			put(&out.ApplyImpulse, sub.ApplyImpulse)
-			put(&out.RunFunction, sub.RunFunction)
-			put(&out.Replace, sub.Replace)
-			put(&out.SetProperties, sub.SetProperties)
-			put(&out.Particles, sub.Particles)
-			put(&out.Summon, sub.Summon)
+			out.AllOf = append(out.AllOf, d.entityEffect(object(x, "an entity effect"), where))
 		}
 	case "minecraft:explode":
 		out.Explode = explodeEffect(e)
@@ -425,11 +401,9 @@ func (d *enchantmentDecoder) entityEffect(e obj, where string) registry.EnchEnti
 		out.ApplyExhaustion = levelValueOf(required(e, "amount"))
 	case "minecraft:apply_impulse":
 		unknownKeys(e, "an apply impulse effect", "type", "direction", "coordinate_scale", "magnitude")
-		if dir := vec3(e["direction"]); dir != [3]float32{0, 0, 1} {
-			unsupported("an apply_impulse with direction %v", dir)
-		}
 		out.ApplyImpulse = &registry.EnchApplyImpulse{
-			CoordinateScale: vec3(e["coordinate_scale"]),
+			Direction:       vec3(required(e, "direction")),
+			CoordinateScale: vec3(required(e, "coordinate_scale")),
 			Magnitude:       levelValueOf(required(e, "magnitude")),
 		}
 	case "minecraft:ignite":
@@ -443,17 +417,30 @@ func (d *enchantmentDecoder) entityEffect(e obj, where string) registry.EnchEnti
 	case "minecraft:change_item_damage":
 		out.ChangeItemDamage = levelValueOf(required(e, "amount"))
 	case "minecraft:apply_mob_effect":
-		toApply, ok := e["to_apply"].(string)
-		if !ok || strings.HasPrefix(toApply, "#") {
-			unsupported("apply_mob_effect whose to_apply is %v", e["to_apply"])
-		}
-		out.MobEffect = &registry.EnchMobEffect{
-			Name:         toApply,
+		m := &registry.EnchMobEffect{
 			MinAmplifier: levelValueOf(required(e, "min_amplifier")),
 			MaxAmplifier: levelValueOf(required(e, "max_amplifier")),
 			MinDuration:  levelValueOf(required(e, "min_duration")),
 			MaxDuration:  levelValueOf(required(e, "max_duration")),
 		}
+		toApply := required(e, "to_apply")
+		if s, ok := toApply.(string); ok {
+			if strings.HasPrefix(s, "#") {
+				m.Tag = registry.Qualify(s[1:])
+			} else {
+				m.Name = mobEffectNamed(s)
+			}
+		} else {
+			m.Names = []string{}
+			for _, x := range list(toApply, "to_apply") {
+				name := str(x, "a mob effect")
+				if strings.HasPrefix(name, "#") {
+					fail("a tag inside a mob effect list: %s", name)
+				}
+				m.Names = append(m.Names, mobEffectNamed(name))
+			}
+		}
+		out.MobEffect = m
 	}
 	return out
 }

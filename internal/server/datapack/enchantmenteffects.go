@@ -310,15 +310,22 @@ func particlesEffect(e obj) *registry.EnchParticles {
 func summonEffect(e obj) (bolt string, summon *registry.EnchSummon) {
 	unknownKeys(e, "a summon entity effect", "type", "entity", "join_team")
 	joinTeam := flag(e, "join_team", false)
+	v := required(e, "entity")
+	if s, ok := v.(string); ok && strings.HasPrefix(s, "#") {
+		return "", &registry.EnchSummon{Tag: registry.Qualify(s[1:]), JoinTeam: joinTeam}
+	}
 	var names []string
-	for _, x := range holderList(required(e, "entity")) {
+	for _, x := range holderList(v) {
 		name := registry.Qualify(str(x, "an entity type"))
-		if strings.HasPrefix(name, "#") || !entityKnown(name) {
-			unsupported("summon_entity for %s", name)
+		if strings.HasPrefix(name, "#") {
+			fail("a tag inside an entity type list: %s", name)
+		}
+		if !entityKnown(name) {
+			fail("Unknown entity type %s", name)
 		}
 		names = append(names, name)
 	}
-	if len(names) == 1 && names[0] == "minecraft:lightning_bolt" {
+	if len(names) == 1 && names[0] == "minecraft:lightning_bolt" && !joinTeam {
 		return names[0], nil
 	}
 	return "", &registry.EnchSummon{Entities: names, JoinTeam: joinTeam}

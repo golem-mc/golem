@@ -341,8 +341,12 @@ func (c *client) postPiercingAttack(w *world.World, held protocol.ItemStack) {
 		Food:       vitals.Food,
 	}
 	for _, a := range rules.PostPiercingAttack(held, user, pos.Yaw, pos.Pitch) {
-		c.wearHeld(protocol.HandMain, a.Wear)
-		c.exhaust(a.Exhaustion)
+		if a.Wear != 0 {
+			c.wearHeld(protocol.HandMain, a.Wear)
+		}
+		if a.Exhaustion != 0 {
+			c.exhaust(a.Exhaustion)
+		}
 		c.srv.applyPackEffects(w, a.Effect, a.Level, enchantTarget{uuid: c.player.UUID, name: c.player.Name, player: true, x: pos.X, y: pos.Y, z: pos.Z,
 			width: playerWidth(c), height: playerHeight(c), entityID: c.player.EntityID})
 		if a.HasImpulse {

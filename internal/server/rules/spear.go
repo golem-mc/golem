@@ -40,34 +40,40 @@ func PostPiercingAttack(weapon protocol.ItemStack, user EnchUser, yaw, pitch flo
 			if !enchCondition(spawned.Requires, &ctx) {
 				continue
 			}
-			e := spawned.Effect
-			a := PiercingAftermath{Sound: protocol.SoundHolder{ID: -1}, Level: ench.level, Effect: e, Exhaustion: enchLevelValue(e.ApplyExhaustion, ench.level)}
-			a.Wear = int32(enchLevelValue(e.ChangeItemDamage, ench.level))
-			if i := e.ApplyImpulse; i != nil {
-				a.Impulse = LookImpulse(yaw, pitch, i.CoordinateScale, enchLevelValue(i.Magnitude, ench.level))
-				a.HasImpulse = true
-			}
-			if s := e.PlaySound; s != nil {
-				sound := s.Sound
-				if len(s.Sounds) > 0 {
-					sound = s.Sounds[min(max(int(ench.level)-1, 0), len(s.Sounds)-1)]
+			spawned.Effect.Each(func(e registry.EnchEntityEffect) {
+				a := PiercingAftermath{Sound: protocol.SoundHolder{ID: -1}, Level: ench.level, Effect: e, Exhaustion: enchLevelValue(e.ApplyExhaustion, ench.level)}
+				a.Wear = int32(enchLevelValue(e.ChangeItemDamage, ench.level))
+				if i := e.ApplyImpulse; i != nil {
+					a.Impulse = LookImpulse(yaw, pitch, i.Direction, i.CoordinateScale, enchLevelValue(i.Magnitude, ench.level))
+					a.HasImpulse = true
 				}
-				a.Sound = sound
-			}
-			out = append(out, a)
+				if s := e.PlaySound; s != nil {
+					sound := s.Sound
+					if len(s.Sounds) > 0 {
+						sound = s.Sounds[min(max(int(ench.level)-1, 0), len(s.Sounds)-1)]
+					}
+					a.Sound = sound
+				}
+				out = append(out, a)
+			})
 		}
 	}
 	return out
 }
 
-func LookImpulse(yaw, pitch float32, scale [3]float32, magnitude float64) [3]float64 {
+func LookImpulse(yaw, pitch float32, dir, scale [3]float32, magnitude float64) [3]float64 {
 	const rad = math.Pi / 180
-	x := -math.Sin(float64(yaw)*rad) * math.Cos(float64(pitch)*rad)
-	y := -math.Sin(float64(pitch) * rad)
-	z := math.Cos(float64(yaw)*rad) * math.Cos(float64(pitch)*rad)
+	rx, ry := float64(pitch)*rad, -float64(yaw)*rad
+	sx, cx := math.Sin(rx), math.Cos(rx)
+	sy, cy := math.Sin(ry), math.Cos(ry)
+	dx, dy, dz := float64(dir[0]), float64(dir[1]), float64(dir[2])
+	y1 := dy*cx - dz*sx
+	z1 := dy*sx + dz*cx
+	x2 := dx*cy + z1*sy
+	z2 := -dx*sy + z1*cy
 	return [3]float64{
-		x * float64(scale[0]) * magnitude,
-		y * float64(scale[1]) * magnitude,
-		z * float64(scale[2]) * magnitude,
+		x2 * float64(scale[0]) * magnitude,
+		y1 * float64(scale[1]) * magnitude,
+		z2 * float64(scale[2]) * magnitude,
 	}
 }

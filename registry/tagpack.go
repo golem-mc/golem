@@ -87,6 +87,7 @@ func PackTagRegistries() []string {
 	out := []string{
 		"minecraft:block", "minecraft:item", "minecraft:entity_type", "minecraft:fluid",
 		"minecraft:game_event", "minecraft:point_of_interest_type", "minecraft:potion",
+		"minecraft:mob_effect",
 	}
 	for _, r := range Tags {
 		out = append(out, r.Registry)
@@ -203,6 +204,22 @@ func BuildPackTags(packs PackTags) (*TagLookup, []string) {
 		}
 		if r.Registry == "minecraft:block" {
 			blocks = res.tags
+		}
+	}
+	if pack := packs["minecraft:mob_effect"]; len(pack) > 0 {
+		res, probs := resolveTags(nil, nil, pack, func(n string) bool { _, ok := MobEffectID(n); return ok })
+		problems = append(problems, probs...)
+		if len(res.order) > 0 {
+			reg := BuiltinTaggedRegistry{Registry: "minecraft:mob_effect"}
+			for _, name := range res.order {
+				ids := make([]int32, 0, len(res.tags[name]))
+				for _, n := range res.tags[name] {
+					id, _ := MobEffectID(n)
+					ids = append(ids, id)
+				}
+				reg.Tags = append(reg.Tags, BuiltinTag{Name: name, IDs: ids})
+			}
+			builtin = append(builtin, reg)
 		}
 	}
 	lookup := newTagLookup(sync, builtin, blocks)

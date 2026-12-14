@@ -179,3 +179,81 @@ func TestPackSummonEntityBesideVictim(t *testing.T) {
 		t.Fatalf("%d zombies after the hit, want 2", n)
 	}
 }
+
+func TestPackGeneralEntityEffects(t *testing.T) {
+	t.Cleanup(func() { registry.ApplyPackTags(nil) })
+	attackerEffects := `{"type":"minecraft:all_of","effects":[
+		{"type":"minecraft:apply_impulse","direction":[0,1,0],"coordinate_scale":[1,1,1],"magnitude":1},
+		{"type":"minecraft:apply_impulse","direction":[1,0,0],"coordinate_scale":[1,1,1],"magnitude":1},
+		{"type":"minecraft:apply_mob_effect","to_apply":["minecraft:speed"],"min_duration":5,"max_duration":5,"min_amplifier":0,"max_amplifier":0},
+		{"type":"minecraft:apply_mob_effect","to_apply":"#pk:buffs","min_duration":5,"max_duration":5,"min_amplifier":0,"max_amplifier":0}
+	]}`
+	victimEffects := `{"type":"minecraft:all_of","effects":[
+		{"type":"minecraft:summon_entity","entity":["minecraft:pig"]},
+		{"type":"minecraft:summon_entity","entity":"#pk:minions"}
+	]}`
+	cfg := servertest.MobTestConfig()
+	cfg.LevelName = postAttackPack(t, "mainhand", "#minecraft:enchantable/weapon",
+		packPostAttack("attacker", "attacker", attackerEffects)+","+packPostAttack("attacker", "victim", victimEffects))
+	pack := filepath.Join(cfg.LevelName, "datapacks", "targets")
+	for rel, body := range map[string]string{
+		"data/pk/tags/mob_effect/buffs.json":    `{"values":["minecraft:haste"]}`,
+		"data/pk/tags/entity_type/minions.json": `{"values":["minecraft:cow"]}`,
+	} {
+		path := filepath.Join(pack, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const name = "Striker"
+	srv, c, id := servertest.JoinAs(t, cfg, name)
+	c.MoveToGrounded(.5, 64, .5, 90, 0, true)
+	servertest.NightWorld(srv, c)
+	zombie := srv.SpawnMobSeeded("minecraft:zombie", 2.5, 64, .5, 4374)
+	srv.SetMobNoAI(zombie)
+	c.ExpectMobSpawn(protocol.EntityTypeZombie)
+	srv.GiveSlot(name, player.HotbarSlot, servertest.EnchantedStack(t, "minecraft:iron_sword", "pk:targets", 1))
+	servertest.HoldTicks(t, srv)
+	servertest.AwaitFullSwing(t, srv, name)
+	c.Attack(zombie)
+	var vx, vy, vz float64
+	gotEffects := map[int32]bool{}
+	c.ReadTicks(srv, 2, func(packet int32, data []byte) bool {
+		switch packet {
+		case protocol.IDPlaySetEntityMotion:
+			r := protocol.NewReader(data)
+			if r.ReadVarInt() == id {
+				vx, vy, vz = r.ReadLpVec3()
+			}
+		case protocol.IDPlayUpdateMobEffect:
+			r := protocol.NewReader(data)
+			if r.ReadVarInt() == id {
+				gotEffects[r.ReadVarInt()] = true
+			}
+		}
+		return false
+	})
+	if vy < 0.8 || vz < 0.8 || vx > 0.2 || vx < -0.2 {
+		t.Errorf("impulse velocity = (%.3f, %.3f, %.3f), want ~ (0, 1, 1) for [0,1,0]+[1,0,0] at yaw=90", vx, vy, vz)
+	}
+	for _, want := range []int32{registry.MobEffectSpeed, registry.MobEffectHaste} {
+		if !gotEffects[want] {
+			t.Errorf("missing mob effect %s in %v", registry.MobEffectName(want), gotEffects)
+		}
+	}
+	var pigs, cows int
+	for _, m := range srv.Mobs() {
+		switch m.Kind {
+		case "minecraft:pig":
+			pigs++
+		case "minecraft:cow":
+			cows++
+		}
+	}
+	if pigs != 1 || cows != 1 {
+		t.Errorf("summoned pigs=%d cows=%d, want 1 of each", pigs, cows)
+	}
+}
