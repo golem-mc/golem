@@ -72,7 +72,7 @@ func withJukeboxPlayableTag(components nbt.Compound, stack protocol.ItemStack) {
 	}
 }
 
-func readJukeboxPlayable(stack *protocol.ItemStack, value nbt.Tag) bool {
+func readJukeboxPlayable(stack *protocol.ItemStack, value nbt.Tag, exact bool) bool {
 	name, ok := value.(nbt.String)
 	if !ok {
 		return false
@@ -82,9 +82,11 @@ func readJukeboxPlayable(stack *protocol.ItemStack, value nbt.Tag) bool {
 	if id < 0 {
 		return false
 	}
-	if defaultSong, _ := JukeboxSongForItem(stack.ItemID); song == defaultSong {
-		stack.ResetComponent(protocol.DataComponentJukeboxPlayable)
-		return true
+	if !exact {
+		if defaultSong, _ := JukeboxSongForItem(stack.ItemID); song == defaultSong {
+			stack.ResetComponent(protocol.DataComponentJukeboxPlayable)
+			return true
+		}
 	}
 	stack.SetJukeboxPlayable(id)
 	return true

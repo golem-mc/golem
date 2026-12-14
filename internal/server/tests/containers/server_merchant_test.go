@@ -10,6 +10,7 @@ import (
 	"github.com/golem-mc/golem/internal/server"
 	"github.com/golem-mc/golem/internal/server/inventory"
 	"github.com/golem-mc/golem/internal/server/player"
+	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
 )
 
@@ -141,6 +142,41 @@ func TestSelectTradeFillsThePaymentAndTheTakeSpendsIt(t *testing.T) {
 	if uses, xp := srv.MerchantState("Testificate"); uses[1] != 1 || uses[0] != 0 || xp != 2 {
 		t.Errorf("uses = %v, xp = %d after one trade, want [0 1] and 2", uses, xp)
 	}
+
+	t.Run("default item_name exact cost", func(t *testing.T) {
+		srv, connect := servertest.Start(t, servertest.BlockTestConfig())
+		w := servertest.WindowedOf(t, "Testificate", connect())
+		diamond := registry.MustItem("minecraft:diamond")
+		stripped := protocol.ItemStack{ItemID: emerald, Count: 1}
+		stripped.Remove(protocol.DataComponentItemName)
+		srv.GiveSlot("Testificate", player.HotbarSlot, stripped)
+		srv.GiveSlot("Testificate", player.HotbarSlot+1, protocol.ItemStack{ItemID: emerald, Count: 5})
+		openMerchantFor(t, srv, w, []inventory.Offer{{
+			CostA: inventory.Cost{
+				ItemID: emerald, Count: 1,
+				Components: nbt.Compound{"minecraft:item_name": nbt.Compound{"translate": nbt.String("item.minecraft.emerald")}},
+			},
+			Result:  protocol.ItemStack{ItemID: diamond, Count: 1},
+			MaxUses: 16, XP: 2,
+		}})
+
+		got := selectTrade(w, 0)
+		if pay, _ := slotOf(got, merchantPay0); pay.ItemID != emerald || pay.Count != 5 {
+			t.Errorf("payment slot = %+v, want the 5 ordinary emeralds (skipping removed item_name)", pay)
+		}
+		if res, _ := slotOf(got, merchantResult); res.ItemID != diamond || res.Count != 1 {
+			t.Errorf("result slot = %+v, want 1 diamond", res)
+		}
+
+		w.Click(merchantResult, 0, protocol.ClickModePickup)
+		w.ExpectClickResult(map[int16]protocol.ItemStack{
+			merchantPay0:   {ItemID: emerald, Count: 4},
+			merchantResult: {ItemID: diamond, Count: 1},
+		}, protocol.ItemStack{ItemID: diamond, Count: 1})
+		if uses, xp := srv.MerchantState("Testificate"); uses[0] != 1 || xp != 2 {
+			t.Errorf("uses = %v, xp = %d after one trade, want [1] and 2", uses, xp)
+		}
+	})
 }
 
 func TestMerchantsStayWithTheirTradingPlayer(t *testing.T) {

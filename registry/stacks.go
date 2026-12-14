@@ -542,7 +542,24 @@ func (lookup *TagLookup) ReadComponent(stack *protocol.ItemStack, name string, v
 	if id, named := ComponentID(Qualify(strings.TrimPrefix(name, "!"))); named {
 		stack.NotePatch(id)
 	}
-	ok, _ := lookup.readComponentKnown(stack, name, value)
+	ok, _ := lookup.readComponentKnown(stack, name, value, false)
+	return ok
+}
+
+// ReadExactComponent decodes one exact component value onto stack without eliding item defaults.
+func ReadExactComponent(stack *protocol.ItemStack, name string, value nbt.Tag) bool {
+	return CurrentTagLookup().ReadExactComponent(stack, name, value)
+}
+
+// ReadExactComponent decodes one exact component value against this tag snapshot without eliding item defaults.
+func (lookup *TagLookup) ReadExactComponent(stack *protocol.ItemStack, name string, value nbt.Tag) bool {
+	if strings.HasPrefix(name, "!") {
+		return false
+	}
+	if id, named := ComponentID(Qualify(name)); named {
+		stack.NotePatch(id)
+	}
+	ok, _ := lookup.readComponentKnown(stack, name, value, true)
 	return ok
 }
 
@@ -584,6 +601,10 @@ func readCustomName(stack *protocol.ItemStack, value nbt.Tag, textOf func(nbt.Ta
 }
 
 func readLore(stack *protocol.ItemStack, value nbt.Tag, textOf func(nbt.Tag) (protocol.Text, bool)) bool {
+	return readLoreValue(stack, value, textOf, false)
+}
+
+func readLoreValue(stack *protocol.ItemStack, value nbt.Tag, textOf func(nbt.Tag) (protocol.Text, bool), exact bool) bool {
 	list, ok := value.(nbt.List)
 	if !ok || len(list.Items) > 256 {
 		return false
@@ -596,7 +617,7 @@ func readLore(stack *protocol.ItemStack, value nbt.Tag, textOf func(nbt.Tag) (pr
 		}
 		lines = append(lines, line)
 	}
-	if !resetDefaultComponent(stack, protocol.DataComponentLore, loreTag(lines)) {
+	if exact || !resetDefaultComponent(stack, protocol.DataComponentLore, loreTag(lines)) {
 		stack.SetLore(lines)
 	}
 	return true
@@ -617,11 +638,11 @@ func ComponentRefused(name string, value nbt.Tag) bool {
 
 func (lookup *TagLookup) componentRefused(name string, value nbt.Tag) bool {
 	var scratch protocol.ItemStack
-	ok, modeled := lookup.readComponentKnown(&scratch, name, value)
+	ok, modeled := lookup.readComponentKnown(&scratch, name, value, false)
 	return modeled && !ok
 }
 
-func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	if removed, isRemoval := strings.CutPrefix(name, "!"); isRemoval {
 		if component, kept := protocol.RemovableType(Qualify(removed)); kept {
 			if entry, isMap := nbt.CompoundView(value); !isMap || len(entry) != 0 {
@@ -719,18 +740,18 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		if !ok {
 			return false, true
 		}
-		stack.SetContainerPatch(contents, !ItemHasComponentDefault(stack.ItemID, "minecraft:container"))
+		stack.SetContainerPatch(contents, exact || !ItemHasComponentDefault(stack.ItemID, "minecraft:container"))
 	case "minecraft:bundle_contents":
-		return lookup.readBundleContentsComponent(stack, value), true
+		return lookup.readBundleContentsComponent(stack, value, exact), true
 	case "minecraft:lore":
-		return readLore(stack, value, lookup.styledTextOf), true
+		return readLoreValue(stack, value, lookup.styledTextOf, exact), true
 	case "minecraft:attribute_modifiers":
 		entries, ok := attributeModifiersOf(value)
 		if !ok {
 			return false, true
 		}
 		tag, _ := attributeModifiersTag(entries)
-		if !resetDefaultComponent(stack, protocol.DataComponentAttributeModifiers, tag) {
+		if exact || !resetDefaultComponent(stack, protocol.DataComponentAttributeModifiers, tag) {
 			stack.SetAttributeModifiers(entries)
 		}
 	case "minecraft:custom_data":
@@ -744,7 +765,7 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		if !ok {
 			return false, true
 		}
-		if !resetDefaultComponent(stack, protocol.DataComponentBucketEntityData, tag) {
+		if exact || !resetDefaultComponent(stack, protocol.DataComponentBucketEntityData, tag) {
 			stack.SetBucketEntityData(tag)
 		}
 	case "minecraft:sulfur_cube_content":
@@ -762,7 +783,7 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		if !ok {
 			return false, true
 		}
-		stack.SetChargedProjectilesPatch(loaded, !ItemHasComponentDefault(stack.ItemID, "minecraft:charged_projectiles"))
+		stack.SetChargedProjectilesPatch(loaded, exact || !ItemHasComponentDefault(stack.ItemID, "minecraft:charged_projectiles"))
 	case "minecraft:potion_contents":
 		contents, ok := PotionContentsOf(value)
 		if !ok {
@@ -789,6 +810,9 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		stack.SetLodestoneTracker(tracker)
 	case "minecraft:block_state":
 		props, ok := value.(nbt.CompoundTag)
+		if exact {
+			return ok && stack.SetBlockStatePropertiesTag(props), true
+		}
 		return ok && SetStackBlockState(stack, props), true
 	case "minecraft:banner_patterns":
 		list, ok := value.(nbt.List)
@@ -824,7 +848,7 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		}
 		stack.Raw = append(slices.Clone(stack.Raw), protocol.RawComponent{Type: protocol.DataComponentProfile, Data: bytes})
 	case "minecraft:jukebox_playable":
-		return readJukeboxPlayable(stack, value), true
+		return readJukeboxPlayable(stack, value, exact), true
 	case "minecraft:note_block_sound":
 		name, ok := value.(nbt.String)
 		if !ok || !stack.SetNoteBlockSound(string(name)) {
@@ -845,7 +869,7 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 			return false, true
 		}
 		bees, ok := BeesOf(list)
-		return ok && (resetDefaultComponent(stack, protocol.DataComponentBees, BeesTag(bees)) || stack.SetBees(bees)), true
+		return ok && ((!exact && resetDefaultComponent(stack, protocol.DataComponentBees, BeesTag(bees))) || stack.SetBees(bees)), true
 	case "minecraft:sign_text_front", "minecraft:sign_text_back":
 		tag, _ := nbt.CompoundView(value)
 		text, ok := SignTextOf(tag)
@@ -908,7 +932,7 @@ func (lookup *TagLookup) readComponentKnown(stack *protocol.ItemStack, name stri
 		}
 		stack.SetRaw(e.RawComponent())
 	default:
-		return lookup.readVariantComponent(stack, name, value)
+		return lookup.readVariantComponent(stack, name, value, exact)
 	}
 	return true, true
 }
@@ -954,12 +978,12 @@ func (lookup *TagLookup) containerOf(value nbt.Tag) ([]protocol.ItemStack, bool)
 	return contents[:length], true
 }
 
-func (lookup *TagLookup) readBundleContentsComponent(stack *protocol.ItemStack, value nbt.Tag) bool {
+func (lookup *TagLookup) readBundleContentsComponent(stack *protocol.ItemStack, value nbt.Tag, exact bool) bool {
 	contents, ok := lookup.bundleContentsOf(value)
 	if !ok {
 		return false
 	}
-	if len(contents) == 0 && ItemHasComponentDefault(stack.ItemID, "minecraft:bundle_contents") {
+	if !exact && len(contents) == 0 && ItemHasComponentDefault(stack.ItemID, "minecraft:bundle_contents") {
 		stack.ResetComponent(protocol.DataComponentBundleContents)
 	} else {
 		stack.SetExplicitBundleContents(contents)

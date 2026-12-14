@@ -60,6 +60,7 @@ func TestCostFromTagPredicateEncodesDefaultValuesAndDeduplicates(t *testing.T) {
 		name       string
 		components nbt.Compound
 		wantIDs    []int32
+		check      func(*testing.T, protocol.ItemStack)
 	}{
 		{
 			name: "default empty list components",
@@ -68,6 +69,18 @@ func TestCostFromTagPredicateEncodesDefaultValuesAndDeduplicates(t *testing.T) {
 				"minecraft:attribute_modifiers": nbt.List{},
 			},
 			wantIDs: []int32{protocol.DataComponentLore, protocol.DataComponentAttributeModifiers},
+		},
+		{
+			name: "default common rarity",
+			components: nbt.Compound{
+				"minecraft:rarity": nbt.String("common"),
+			},
+			wantIDs: []int32{protocol.DataComponentRarity},
+			check: func(t *testing.T, s protocol.ItemStack) {
+				if r, ok := s.RarityOf(); !ok || r != 0 {
+					t.Errorf("decoded rarity = %d (ok=%v), want 0", r, ok)
+				}
+			},
 		},
 		{
 			name: "duplicate qualified and unqualified keys",
@@ -91,7 +104,7 @@ func TestCostFromTagPredicateEncodesDefaultValuesAndDeduplicates(t *testing.T) {
 			var buf protocol.Buffer
 			cost.PutPredicate(&buf)
 			r := protocol.NewReader(buf.Bytes())
-			_, ids, ok := r.ReadExactPredicate()
+			got, ids, ok := r.ReadExactPredicate()
 			if !ok || r.Remaining() != 0 {
 				t.Fatalf("ReadExactPredicate ok=%v remaining=%d err=%v", ok, r.Remaining(), r.Err())
 			}
@@ -99,6 +112,9 @@ func TestCostFromTagPredicateEncodesDefaultValuesAndDeduplicates(t *testing.T) {
 			slices.Sort(tc.wantIDs)
 			if !slices.Equal(ids, tc.wantIDs) {
 				t.Errorf("predicate ids = %v, want %v", ids, tc.wantIDs)
+			}
+			if tc.check != nil {
+				tc.check(t, got)
 			}
 		})
 	}

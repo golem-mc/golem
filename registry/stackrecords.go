@@ -16,13 +16,13 @@ func recordFieldsOf(name string) (int32, []protocol.RecordField) {
 	return id, protocol.RecordComponents[id]
 }
 
-func (lookup *TagLookup) readRecordComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func (lookup *TagLookup) readRecordComponent(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	id, fields := recordFieldsOf(name)
 	if fields == nil {
 		return false, false
 	}
 	values, ok := lookup.recordValuesOf(fields, value)
-	if ok && id == protocol.DataComponentUseEffects {
+	if ok && !exact && id == protocol.DataComponentUseEffects {
 		if tag, encoded := recordTag(fields, values); encoded && resetDefaultComponent(stack, id, tag) {
 			return true, true
 		}

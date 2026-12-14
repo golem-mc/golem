@@ -71,8 +71,7 @@ func costFromTag(tag nbt.Compound) (Cost, bool) {
 	}
 	cost := Cost{ItemID: id, Count: intOf(tag, "count", 1)}
 	if components, ok := nbt.Get[nbt.Compound](tag, "components"); ok && len(components) > 0 {
-		// ItemID -1 keeps ReadComponent from eliding item prototype defaults.
-		stack := protocol.ItemStack{ItemID: -1, Count: 1}
+		stack := protocol.ItemStack{ItemID: id, Count: 1}
 		comps := make(nbt.Compound, len(components))
 		ids := make([]int32, 0, len(components))
 		for k, v := range components {
@@ -81,7 +80,7 @@ func costFromTag(tag nbt.Compound) (Cost, bool) {
 			}
 			qk := registry.Qualify(k)
 			compID, ok := registry.ComponentID(qk)
-			if !ok || !registry.ReadComponent(&stack, qk, v) {
+			if !ok || !registry.ReadExactComponent(&stack, qk, v) {
 				return Cost{}, false
 			}
 			if _, exists := comps[qk]; !exists {

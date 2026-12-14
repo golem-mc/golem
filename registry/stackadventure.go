@@ -128,7 +128,7 @@ func adventurePredicatesTag(predicates []protocol.BlockPredicate) nbt.Tag {
 	return nbt.List{Elem: nbt.TypeCompound, Items: entries}
 }
 
-func (lookup *TagLookup) readAdventureOrEntityData(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func (lookup *TagLookup) readAdventureOrEntityData(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	switch name {
 	case "minecraft:can_place_on", "minecraft:can_break":
 		predicates, ok := lookup.adventurePredicatesOf(value)
@@ -144,7 +144,7 @@ func (lookup *TagLookup) readAdventureOrEntityData(stack *protocol.ItemStack, na
 		if !ok {
 			return false, true
 		}
-		return resetDefaultComponent(stack, protocol.DataComponentEntityData, typedEntityDataTag(EntityType(id).Name(), tag)) ||
+		return (!exact && resetDefaultComponent(stack, protocol.DataComponentEntityData, typedEntityDataTag(EntityType(id).Name(), tag))) ||
 			stack.SetEntityData(id, tag), true
 	case "minecraft:block_entity_data":
 		id, tag, ok := typedEntityDataOf(value, protocol.BlockEntityTypeID)
@@ -152,13 +152,13 @@ func (lookup *TagLookup) readAdventureOrEntityData(stack *protocol.ItemStack, na
 			return false, true
 		}
 	default:
-		if ok, modeled := lookup.readConsumableComponent(stack, name, value); modeled {
+		if ok, modeled := lookup.readConsumableComponent(stack, name, value, exact); modeled {
 			return ok, true
 		}
-		if ok, modeled := lookup.readRecordComponent(stack, name, value); modeled {
+		if ok, modeled := lookup.readRecordComponent(stack, name, value, exact); modeled {
 			return ok, true
 		}
-		return lookup.readProtectionComponent(stack, name, value)
+		return lookup.readProtectionComponent(stack, name, value, exact)
 	}
 	return true, true
 }

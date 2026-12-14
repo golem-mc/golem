@@ -194,16 +194,18 @@ func propBytes(stack protocol.ItemStack, typ int32) ([]byte, bool) {
 	return nil, false
 }
 
-func readPropComponent(stack *protocol.ItemStack, name string, value nbt.Tag) (ok, modeled bool) {
+func readPropComponent(stack *protocol.ItemStack, name string, value nbt.Tag, exact bool) (ok, modeled bool) {
 	for i := range propComponents {
 		if c := &propComponents[i]; c.name == name {
 			var b protocol.Buffer
 			if !c.read(value, &b) {
 				return false, true
 			}
-			if isDefault := propDefaults[c.typ]; isDefault != nil && isDefault(stack.ItemID, b.Bytes()) {
-				stack.ResetComponent(c.typ)
-				return true, true
+			if !exact {
+				if isDefault := propDefaults[c.typ]; isDefault != nil && isDefault(stack.ItemID, b.Bytes()) {
+					stack.ResetComponent(c.typ)
+					return true, true
+				}
 			}
 			stack.SetRaw(protocol.RawComponent{Type: c.typ, Data: b.Bytes()})
 			return true, true

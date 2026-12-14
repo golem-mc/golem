@@ -56,6 +56,7 @@ func canonicalComponentList(value nbt.Tag) nbt.Tag {
 
 // StackComponentOrDefault returns a component's stored value or a copy of its generated prototype value.
 func StackComponentOrDefault(stack protocol.ItemStack, name string) nbt.Tag {
+	name = Qualify(name)
 	component, ok := ComponentID(name)
 	if !ok || stack.Removes(component) {
 		return nil
@@ -63,7 +64,15 @@ func StackComponentOrDefault(stack protocol.ItemStack, name string) nbt.Tag {
 	if value := StackComponents(stack)[name]; value != nil {
 		return canonicalComponentList(value)
 	}
-	return nbt.Copy(itemPrototypeValue(stack.ItemID, component))
+	if value := itemPrototypeValue(stack.ItemID, component); value != nil {
+		return nbt.Copy(value)
+	}
+	if component == protocol.DataComponentItemName && itemHasComponentDefault(stack.ItemID, component) {
+		if key, ok := ItemTranslationKey(stack.ItemID); ok {
+			return protocol.TextTag(protocol.Text{Translate: key})
+		}
+	}
+	return nil
 }
 
 // SetStackBlockState sets the stack's block state, clearing the patch when it matches the item's prototype.

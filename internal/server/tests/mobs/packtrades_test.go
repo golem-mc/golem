@@ -129,7 +129,7 @@ func TestPackTradesChangeAVillagersOffers(t *testing.T) {
 				`"xp":{"type":"minecraft:uniform","min":3,"max":4},` +
 				`"reputation_discount":{"type":"minecraft:uniform","min":0.25,"max":0.25},` +
 				`"merchant_predicate":{"type":"minecraft:entity_properties","entity":"this","predicate":{"nbt":"{Tags:[\"vip\"]}"}},` +
-				`"given_item_modifier":{"function":"minecraft:enchant_with_levels","levels":10,"include_additional_cost_component":true}}`,
+				`"given_item_modifier":{"type":"minecraft:enchant_with_levels","levels":10,"include_additional_cost_component":true}}`,
 			"data/pk/villager_trade/rejected.json": `{` +
 				`"wants":{"id":"minecraft:emerald","count":1},"gives":{"id":"minecraft:stick","count":1},` +
 				`"merchant_predicate":{"type":"minecraft:entity_properties","entity":"this","predicate":{"nbt":"{Tags:[\"other\"]}"}}}`,

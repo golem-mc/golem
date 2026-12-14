@@ -293,19 +293,11 @@ func exactComponentMatches(hand protocol.ItemStack, name string, want nbt.Tag) b
 	if !ReadComponent(&probe, name, want) {
 		return true
 	}
-	wanted, ok := StackComponents(probe)[name]
-	have, held := StackComponents(hand)[name]
-	if name == "minecraft:lore" && ok {
-		_, removed := StackComponents(hand)["!"+name]
-		wantedList, _ := wanted.(nbt.List)
-		haveList, _ := have.(nbt.List)
-		if len(wantedList.Items) == 0 {
-			return !removed && len(haveList.Items) == 0
-		}
+	if wanted := StackComponentOrDefault(probe, name); wanted != nil {
+		have := StackComponentOrDefault(hand, name)
+		return have != nil && nbt.Equal(wanted, have)
 	}
-	if ok {
-		return held && nbt.Equal(wanted, have)
-	}
+	_, held := StackComponents(hand)[name]
 	_, removed := StackComponents(hand)["!"+name]
 	return !held && !removed && ItemHasComponentDefault(hand.ItemID, name)
 }
