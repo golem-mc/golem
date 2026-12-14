@@ -71,3 +71,41 @@ func TestContainerLootRollsForTheOpeningPlayer(t *testing.T) {
 	})
 	wantOpenerLoot(t, "the broken shulker box", lootCounts(box))
 }
+
+const locationTable = `{"pools":[{"rolls":1,"entries":[{"type":"minecraft:alternatives","children":[` +
+	`{"type":"minecraft:item","name":"minecraft:emerald","condition":{"type":"minecraft:all_of","terms":[` +
+	`{"type":"minecraft:location_check","predicate":{"position":{"x":{"min":200.4,"max":200.6},"y":{"min":64.4,"max":64.6}},"block":{"blocks":"minecraft:chest"}}},` +
+	`{"type":"minecraft:location_check","offsetX":1,"predicate":{"block":{"blocks":"minecraft:gold_block"}}}]}},` +
+	`{"type":"minecraft:item","name":"minecraft:stick"}]}]}]}`
+
+func TestContainerLootChecksLocationAtContainer(t *testing.T) {
+	t.Cleanup(func() { registry.ApplyPackLoot(nil, nil, nil) })
+	cfg := packWorld(t)
+	cfg.ViewDistance = 2
+	writeFile(t, filepath.Join(cfg.LevelName, "datapacks", "a", "data", "pk", "loot_table", "location.json"), locationTable)
+	srv, c := servertest.Dial(t, cfg, servertest.OpsListing(t, "Testificate"))
+	servertest.HoldTicks(t, srv)
+	w := servertest.WindowedOf(t, "Testificate", c)
+	defer w.Disconnect()
+	c.ChatCommand("tp @s 200.5 64 202.5")
+	servertest.ExpectTeleport(t, c)
+	c.Settle()
+	servertest.RunTicks(t, srv, 1)
+	c.Settle()
+
+	servertest.Setblock(t, c, 201, 64, 200, "minecraft:gold_block")
+	servertest.Setblock(t, c, 200, 64, 200, `minecraft:chest{LootTable:"pk:location",LootTableSeed:7L}`)
+	w.UseBlock(200, 64, 200)
+	slots := w.ExpectContainerOpen(protocol.MenuGeneric9x3, true, 200, 64, 200)
+	if got := lootCounts(slots[:27]); got["minecraft:emerald"] != 1 || len(got) != 1 {
+		t.Fatalf("matching chest holds %v, want 1 emerald", got)
+	}
+	w.CloseWindow()
+
+	servertest.Setblock(t, c, 200, 64, 204, `minecraft:chest{LootTable:"pk:location",LootTableSeed:7L}`)
+	w.UseBlock(200, 64, 204)
+	slots = w.ExpectContainerOpen(protocol.MenuGeneric9x3, true, 200, 64, 204)
+	if got := lootCounts(slots[:27]); got["minecraft:stick"] != 1 || len(got) != 1 {
+		t.Fatalf("non-matching chest holds %v, want 1 stick fallback", got)
+	}
+}

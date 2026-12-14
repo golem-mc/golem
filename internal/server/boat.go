@@ -1105,7 +1105,7 @@ func (s *Server) unpackBoatLoot(it *boatEntity, opener lootOpener) string {
 		return ""
 	}
 	// Keep unknown loot tables pending through saves. Vanilla clears them on unpack.
-	if !s.fillContainerLoot(it.w, rules.BlockOf(it.boat.X), rules.BlockOf(it.boat.Y), rules.BlockOf(it.boat.Z), table, it.lootSeed, it.cargo, opener) {
+	if !s.fillContainerLootAt(it.w, it.boat.X, it.boat.Y, it.boat.Z, table, it.lootSeed, it.cargo, opener) {
 		return ""
 	}
 	it.cargoVersion++
@@ -1136,15 +1136,19 @@ func (c *client) lootOpener() lootOpener {
 }
 
 func (s *Server) fillContainerLoot(w *world.World, x, y, z int32, table string, seed int64, slots []protocol.ItemStack, opener lootOpener) bool {
-	ctx := s.mapLootContext(w, x, y, z)
-	ctx.This, ctx.Luck = opener.this, opener.luck
-	return s.fillLootSlots(w, x, y, z, table, seed, slots, ctx)
+	return s.fillContainerLootAt(w, float64(x)+0.5, float64(y)+0.5, float64(z)+0.5, table, seed, slots, opener)
 }
 
-func (s *Server) fillLootSlots(w *world.World, x, y, z int32, table string, seed int64, slots []protocol.ItemStack, ctx *rules.LootContext) bool {
-	ctx.BiomeAt = func(dx, dy, dz int32) string { return w.BiomeAt(x+dx, y+dy, z+dz) }
+func (s *Server) fillContainerLootAt(w *world.World, x, y, z float64, table string, seed int64, slots []protocol.ItemStack, opener lootOpener) bool {
+	bx, by, bz := rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z)
+	ctx := s.mapLootContext(w, bx, by, bz)
+	ctx.Level = s.lootLevelAt(w, x, y, z)
+	ctx.Origin, ctx.HasOrigin = [3]float64{x, y, z}, true
+	ctx.BlockAt = func(dx, dy, dz int32) uint16 { return w.BlockAt(bx+dx, by+dy, bz+dz) }
+	ctx.BiomeAt = func(dx, dy, dz int32) string { return w.BiomeAt(bx+dx, by+dy, bz+dz) }
+	ctx.This, ctx.Luck = opener.this, opener.luck
 	ctx.Random = rules.SeededLootRandom(seed)
-	return rules.FillLootReviewed(table, ctx, s.levelRng, slots, s.lootReview(w, table, x, y, z))
+	return rules.FillLootReviewed(table, ctx, s.levelRng, slots, s.lootReview(w, table, bx, by, bz))
 }
 
 func (s *Server) lootFillFor(opener lootOpener) world.LootFill {

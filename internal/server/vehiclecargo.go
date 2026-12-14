@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/golem-mc/golem/internal/protocol"
-	"github.com/golem-mc/golem/internal/server/rules"
 	"github.com/golem-mc/golem/internal/server/world"
 	"github.com/golem-mc/golem/nbt"
 	"github.com/golem-mc/golem/registry"
@@ -59,7 +58,7 @@ func (s *Server) unpackVehicleLoot(w *world.World, x, y, z float64, v *vehicleCa
 	if table == "" || v.slots == nil {
 		return ""
 	}
-	if !s.fillContainerLoot(w, rules.BlockOf(x), rules.BlockOf(y), rules.BlockOf(z), table, v.lootSeed, v.slots, opener) {
+	if !s.fillContainerLootAt(w, x, y, z, table, v.lootSeed, v.slots, opener) {
 		return ""
 	}
 	v.version++
