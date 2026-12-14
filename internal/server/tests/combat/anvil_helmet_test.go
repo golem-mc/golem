@@ -36,6 +36,7 @@ func TestFallingAnvilRespectsHelmetComponents(t *testing.T) {
 		{"ordinary", "", 3, []int{2, 1}},
 		{"wear disabled", `[equippable={slot:"head",damage_on_hurt:false}]`, 0, nil},
 		{"anvil resistant", `[damage_resistant={types:"minecraft:falling_anvil"}]`, 0, nil},
+		{"unbreakable", `[unbreakable={}]`, 0, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
