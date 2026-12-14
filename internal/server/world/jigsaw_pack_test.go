@@ -96,12 +96,98 @@ func TestPackTemplatePoolMaximumHeight(t *testing.T) {
 	}
 }
 
-// TestPackStructureSetRefusesConcentricRings checks that a pack set other
-// than random_spread is skipped with an error rather than read.
-func TestPackStructureSetRefusesConcentricRings(t *testing.T) {
-	_, err := packStructureSet("test:rings", []byte(`{"structures":[{"structure":"minecraft:village_plains","weight":1}],
-		"placement":{"type":"minecraft:concentric_rings","distance":32,"spread":3,"count":128}}`), func(string) bool { return true })
-	if err == nil {
-		t.Fatal("a concentric_rings pack set was read")
+func TestPackStructureSetConcentricRings(t *testing.T) {
+	if _, err := packStructureSet("test:missing_pref", []byte(`{"structures":[{"structure":"minecraft:village_plains","weight":1}],
+		"placement":{"type":"minecraft:concentric_rings","distance":32,"spread":3,"count":128}}`), func(string) bool { return true }); err == nil {
+		t.Fatal("concentric_rings without preferred_biomes was accepted")
+	}
+	if _, err := packStructureSet("test:bad_type", []byte(`{"structures":[{"structure":"minecraft:village_plains","weight":1}],
+		"placement":{"type":"minecraft:unknown"}}`), func(string) bool { return true }); err == nil {
+		t.Fatal("unknown placement type was accepted")
+	}
+	set, err := packStructureSet("test:rings", []byte(`{"structures":[{"structure":"minecraft:village_plains","weight":1}],
+		"placement":{"type":"minecraft:concentric_rings","distance":4,"spread":3,"count":6,"preferred_biomes":"#minecraft:is_overworld"}}`),
+		func(string) bool { return true })
+	if err != nil {
+		t.Fatalf("packStructureSet(concentric_rings): %v", err)
+	}
+	if set.Placement.RingDistance != 4 || set.Placement.RingSpread != 3 || set.Placement.RingCount != 6 || set.Placement.RingPreferred != "minecraft:is_overworld" {
+		t.Fatalf("parsed placement = %+v, want distance=4 spread=3 count=6 preferred=minecraft:is_overworld", set.Placement)
+	}
+
+	tiny := packTestTemplate(t, 1)
+	t.Cleanup(func() { ApplyPackWorldgen(PackWorldgen{}) })
+	ApplyPackWorldgen(PackWorldgen{
+		Structures: map[string][]byte{
+			"test:ring_marker": []byte(`{
+				"type": "minecraft:jigsaw",
+				"biomes": "minecraft:plains",
+				"step": "surface_structures",
+				"terrain_adaptation": "none",
+				"start_pool": "test:ring_pool",
+				"size": 1,
+				"start_height": {"absolute": 80},
+				"max_distance_from_center": 16,
+				"use_expansion_hack": false
+			}`),
+		},
+		StructureSets: map[string][]byte{
+			"test:ring_markers": []byte(`{
+				"structures": [{"structure": "test:ring_marker", "weight": 1}],
+				"placement": {
+					"type": "minecraft:concentric_rings",
+					"distance": 2,
+					"spread": 3,
+					"count": 8,
+					"preferred_biomes": ["minecraft:plains"]
+				}
+			}`),
+		},
+		TemplatePools: map[string][]byte{
+			"test:ring_pool": []byte(`{
+				"fallback": "minecraft:empty",
+				"elements": [{
+					"weight": 1,
+					"element": {
+						"element_type": "minecraft:single_pool_element",
+						"location": "test:tiny",
+						"processors": {"processors": []},
+						"projection": "rigid"
+					}
+				}]
+			}`),
+		},
+		Template: func(id string) ([]byte, bool) { return tiny, id == "test:tiny" },
+	})
+
+	shape, err := ShapeOfType(DimensionType, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gen, err := StemGenerator(nbt.Compound{
+		"type":         nbt.String("minecraft:noise"),
+		"settings":     nbt.String("minecraft:overworld"),
+		"biome_source": nbt.Compound{"type": nbt.String("minecraft:fixed"), "biome": nbt.String("minecraft:plains")},
+	}, shape, 42, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	og := gen.(*OverworldGenerator)
+	bx, bz, id, ok := og.NearestStructure([]string{"test:ring_marker"}, 0, 64, 0, 100)
+	if !ok || id != "test:ring_marker" {
+		t.Fatalf("NearestStructure(test:ring_marker) = (%d, %d, %q, %v), want ok", bx, bz, id, ok)
+	}
+	c := newChunk(bx>>4, bz>>4)
+	og.Generate(c)
+	starts := og.structureStartsIn(bx>>4, bz>>4)
+	found := false
+	for _, s := range starts {
+		if s.def.Name == "test:ring_marker" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("located chunk (%d, %d) has no test:ring_marker start", bx>>4, bz>>4)
 	}
 }

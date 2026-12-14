@@ -42,8 +42,11 @@ type OverworldGenerator struct {
 	masksMu    sync.Mutex
 	masks      map[ChunkPos]uint64
 
-	biomeSource *terrain.OverworldBiomeSource
-	fixedCells  *biomeCells
+	biomeSource      *terrain.OverworldBiomeSource
+	checkerBiomes    []terrain.OverworldBiome
+	checkerScale     int
+	multiNoisePoints []levelgen.ClimatePoint
+	fixedCells       *biomeCells
 	// surfaceMu guards cellCache and cellLRU.
 	surfaceMu      *sync.Mutex
 	cellCache      map[[2]int32]*biomeCells
@@ -52,7 +55,9 @@ type OverworldGenerator struct {
 	materialStates [256]uint16
 	biomeIDs       [terrain.OverworldBiomeCount]int32
 
-	rings *strongholdRings
+	rings       *concentricRings
+	packRingsMu sync.Mutex
+	packRings   map[string]*concentricRings
 
 	state     *terrain.RandomState
 	heightsMu sync.Mutex
@@ -91,12 +96,18 @@ func (g *OverworldGenerator) SeaLevel() int32 {
 	if g.flat != nil {
 		return flatSeaLevel
 	}
+	if g.state != nil {
+		return g.state.SeaLevel
+	}
 	return SeaLevel
 }
 
 func (g *OverworldGenerator) minY() int32 {
 	if g.flat != nil {
 		return 0
+	}
+	if g.state != nil {
+		return g.state.MinY
 	}
 	return worldMinY
 }

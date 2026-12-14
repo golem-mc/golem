@@ -142,23 +142,32 @@ func (g *OverworldGenerator) structureSets() []*levelgen.StructureSet {
 	clear(s.noStarts)
 	clear(s.presence)
 	s.mu.Unlock()
+	g.packRingsMu.Lock()
+	clear(g.packRings)
+	g.packRingsMu.Unlock()
 	s.current.Store(&structureSetList{gen, sets})
 	return sets
 }
 
 func (g *OverworldGenerator) inStrongholdRing(x, z int32) bool {
-	r := g.rings
+	return g.inRings(g.rings, x, z)
+}
+
+func (g *OverworldGenerator) inRing(set *levelgen.StructureSet, x, z int32) bool {
+	return g.inRings(g.ringsForSet(set), x, z)
+}
+
+func (g *OverworldGenerator) inRings(r *concentricRings, x, z int32) bool {
 	g.layOut(r)
 	const reach = ringMoveBlocks / 16
-	var buf [strongholdCount]int
-	near := buf[:0]
+	var near []int
 	for k := sort.Search(len(r.byX), func(k int) bool { return r.starts[r.byX[k]].X >= x-reach }); k < len(r.byX); k++ {
 		s := r.starts[r.byX[k]]
 		if s.X > x+reach {
 			break
 		}
 		if abs32(s.Z-z) <= reach {
-			near = append(near, int(r.byX[k]))
+			near = append(near, r.byX[k])
 		}
 	}
 	if len(near) == 0 {
@@ -189,7 +198,7 @@ func (g *OverworldGenerator) structureStartsIn(cx, cz int32) []*structureStart {
 		return starts
 	}
 	for _, set := range sets {
-		if !set.IsStructureChunk(g.seed, cx, cz, g.inStrongholdRing) {
+		if !set.IsStructureChunk(g.seed, cx, cz, g.inRing) {
 			continue
 		}
 		set.TryEntries(g.seed, cx, cz, func(e levelgen.StructureSetEntry) bool {

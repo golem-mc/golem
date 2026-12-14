@@ -125,7 +125,7 @@ func BenchmarkNetherLocateFortressWorstCase(b *testing.B) {
 func BenchmarkStrongholdRingTestNewSeed(b *testing.B) {
 	g := NewOverworldGenerator(1 << 40)
 	for b.Loop() {
-		g.rings = &strongholdRings{seed: g.seed, batch: ringBatch}
+		g.rings = newConcentricRings(g.seed, strongholdDistance, strongholdSpread, strongholdCount, strongholdPreferredTag, nil)
 		g.inStrongholdRing(0, 0)
 	}
 }
