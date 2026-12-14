@@ -29,6 +29,7 @@ func (s *Server) gameEvent(w *world.World, ev rules.GameEvent, x, y, z float64, 
 			radius = r
 		}
 	}
+	s.broadcastDebugGameEvent(w, ev, x, y, z)
 	if rules.HiddenBySneaking(ev, ctx) && s.physicsFor(w).SneakedPast(x, y, z) {
 		if c := s.clientByUUID(ctx.Player); c != nil {
 			c.avoidVibrationAdvancements()

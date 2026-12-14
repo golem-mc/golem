@@ -111,6 +111,9 @@ func (p *Physics) wireUpdatePower(x, y, z int32, state uint16, changes *[]BlockC
 	c := blocklogic.WireSides(state)
 	ns := blocklogic.WireState(target, c[2], c[0], c[1], c[3])
 	p.setClient(x, y, z, ns, changes)
+	if debugWire := p.debugWire.Load(); debugWire != nil {
+		(*debugWire)(x, y, z, 0)
+	}
 	p.wireReshaped(x, y, z, state, ns, changes)
 	p.wireWake(x, y, z, changes)
 }

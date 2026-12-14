@@ -6,9 +6,28 @@ const (
 )
 
 const (
-	DebugSubscriptionTickTime = 0
-	DebugSubscriptionCount    = 16
-	DebugSampleTickTime       = 0
+	DebugSubscriptionTickTime                 = 0
+	DebugSubscriptionBees                     = 1
+	DebugSubscriptionBrains                   = 2
+	DebugSubscriptionBreezes                  = 3
+	DebugSubscriptionGoalSelectors            = 4
+	DebugSubscriptionEntityPaths              = 5
+	DebugSubscriptionEntityBlockIntersections = 6
+	DebugSubscriptionBeeHives                 = 7
+	DebugSubscriptionPOIs                     = 8
+	DebugSubscriptionRedstoneWireOrientations = 9
+	DebugSubscriptionVillageSections          = 10
+	DebugSubscriptionRaids                    = 11
+	DebugSubscriptionStructures               = 12
+	DebugSubscriptionGameEventListeners       = 13
+	DebugSubscriptionNeighborUpdates          = 14
+	DebugSubscriptionGameEvents               = 15
+	DebugSubscriptionCount                    = 16
+	DebugSampleTickTime                       = 0
+
+	DebugBlockIntersectionInBlock = 0
+	DebugBlockIntersectionInFluid = 1
+	DebugBlockIntersectionInAir   = 2
 )
 
 const (

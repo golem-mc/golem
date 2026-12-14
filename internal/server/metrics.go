@@ -17,29 +17,32 @@ func (c *client) handleDebugSubscriptionRequest(r *protocol.Reader) error {
 		return c.decodeFailure("debug_subscription_request",
 			fmt.Errorf("debug subscription request of %d entries out of range (max %d)", n, maxDebugSubscriptions))
 	}
-	want := false
+	var mask uint32
 	for i := int32(0); i < n && r.Err() == nil; i++ {
 		id := r.ReadVarInt()
 		if id < 0 || id >= protocol.DebugSubscriptionCount {
 			return c.decodeFailure("debug_subscription_request",
 				fmt.Errorf("debug subscription %d is not a registry entry", id))
 		}
-		if id == protocol.DebugSubscriptionTickTime {
-			want = true
-		}
+		mask |= debugSubBit(id)
 	}
 	if err := r.Err(); err != nil {
 		return c.decodeFailure("debug_subscription_request", err)
 	}
-	c.tickSamples.Store(want)
+	c.debugSubs.Store(mask)
+	c.srv.refreshDebugSubsMask()
 	return nil
 }
 
 func (s *Server) sendTickSamples(now time.Time) {
+	if !s.hasDebugSub(protocol.DebugSubscriptionTickTime) {
+		return
+	}
+	bit := debugSubBit(protocol.DebugSubscriptionTickTime)
 	var to []*client
 	s.mu.RLock()
 	for _, c := range s.clients {
-		if c.tickSamples.Load() {
+		if c.debugSubs.Load()&bit != 0 {
 			to = append(to, c)
 		}
 	}
