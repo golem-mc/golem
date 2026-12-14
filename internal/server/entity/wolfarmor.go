@@ -19,8 +19,12 @@ func (m *Mob) WearsWolfArmor() bool {
 	return !m.Body.Empty() && registry.Item(m.Body.ItemID) == registry.ItemWolfArmor
 }
 
+func (m *Mob) WearsBodyArmor() bool {
+	return !m.Body.Empty() && m.CanUseSlot("body") && m.Wears("body", m.Body)
+}
+
 func (m *Mob) EquipWolfArmor(stack protocol.ItemStack, owner bool) bool {
-	if !owner || m.IsBaby() || !m.Body.Empty() || !m.CanUseSlot("body") || !m.Wears("body", stack) {
+	if !owner || m.IsBaby() || m.WearsBodyArmor() || !m.CanUseSlot("body") || !m.Wears("body", stack) {
 		return false
 	}
 	stack.Count = 1
@@ -30,13 +34,14 @@ func (m *Mob) EquipWolfArmor(stack protocol.ItemStack, owner bool) bool {
 }
 
 func (m *Mob) RepairWolfArmor(item int32, owner bool) bool {
-	if !m.Tamable.SittingPose || !m.WearsWolfArmor() || !owner || m.Body.Damage <= 0 ||
+	if !m.Tamable.SittingPose || !m.WearsBodyArmor() || !owner || !registry.StackDamageable(m.Body) || m.Body.Damage <= 0 ||
 		!registry.StackRepairs(m.Body, item) {
 		return false
 	}
-	unit := int32(float32(registry.StackMaxDamage(m.Body)) * wolfRepairFraction)
+	maxDamage := registry.StackMaxDamage(m.Body)
+	unit := int32(float32(maxDamage) * wolfRepairFraction)
 	stack := m.Body
-	stack.Damage = max(0, stack.Damage-unit)
+	stack.Damage = max(0, registry.ClampDamage(stack.Damage, maxDamage)-unit)
 	m.SetEquipment(6, stack)
 	return true
 }

@@ -142,6 +142,48 @@ func TestTheOwnerDressesATameWolfInArmor(t *testing.T) {
 	}
 }
 
+func TestTheOwnerRepairsCustomWolfBodyEquipment(t *testing.T) {
+	t.Parallel()
+	srv, c, id := ownedWolf(t)
+	const helmet = `iron_helmet[damage=40,equippable={slot:"body",allowed_entities:"minecraft:wolf"}]`
+	if out := srv.RunRconLine("item replace entity Owner weapon.mainhand with " + helmet); len(out) != 1 || out[0].Translate != "commands.item.entity.replace.success.single.known_item" {
+		t.Fatalf("giving %s: %v", helmet, out)
+	}
+	c.UseOn(id)
+	watchWolf(t, c, srv, id, 1)
+	if item, damage := srv.WolfArmor(id); item != "minecraft:iron_helmet" || damage != 40 {
+		t.Fatalf("equipped body = (%q, %d), want (minecraft:iron_helmet, 40)", item, damage)
+	}
+	srv.SetMobSitting(id, true)
+	giveHand(t, srv, "Owner", "minecraft:iron_ingot", 3)
+	sitting := tamable(t, srv, id).OrderedToSit
+	c.UseOn(id)
+	seen := watchWolf(t, c, srv, id, 1)
+	if left := srv.InventorySlot("Owner", player.HotbarSlot).Count; left != 2 {
+		t.Errorf("iron ingots left = %d, want 2", left)
+	}
+	wantDamage := 40 - int32(float32(registry.MaxDamage(int32(registry.ItemIronHelmet)))*0.125)
+	if item, damage := srv.WolfArmor(id); item != "minecraft:iron_helmet" || damage != wantDamage {
+		t.Errorf("body after repair = (%q, %d), want (minecraft:iron_helmet, %d)", item, damage, wantDamage)
+	}
+	if !seen.heard("minecraft:item.wolf_armor.repair") {
+		t.Errorf("no repair sound in %v", seen.sounds)
+	}
+	if tamable(t, srv, id).OrderedToSit != sitting {
+		t.Error("repair toggled the wolf's sitting order")
+	}
+
+	srv.SetWolfArmor(id, "minecraft:iron_helmet", 40)
+	c.UseOn(id)
+	watchWolf(t, c, srv, id, 1)
+	if left := srv.InventorySlot("Owner", player.HotbarSlot).Count; left != 2 {
+		t.Errorf("iron ingots left after invalid body item = %d, want 2", left)
+	}
+	if _, damage := srv.WolfArmor(id); damage != 40 {
+		t.Errorf("invalid body item damage = %d, want 40", damage)
+	}
+}
+
 func TestDressingASilentWolfTriggersCalibratedSensors(t *testing.T) {
 	t.Parallel()
 	cfg := servertest.MobTestConfig()
