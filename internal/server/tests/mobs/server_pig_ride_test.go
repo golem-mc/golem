@@ -84,7 +84,7 @@ func TestAPigIgnoresARiderWithoutACarrotStick(t *testing.T) {
 
 func TestSaddlingFitsAndSpendsTheSaddle(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
+	mobs := []struct {
 		name   string
 		kind   string
 		typeID func(t *testing.T) int32
@@ -93,48 +93,69 @@ func TestSaddlingFitsAndSpendsTheSaddle(t *testing.T) {
 		{"strider", "minecraft:strider", striderTypeID, ""},
 		{"pig", "minecraft:pig", pigTypeID, "minecraft:entity.pig.saddle"},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			srv, c := striderWorld(t)
-			saddle, _ := registry.ItemID("minecraft:saddle")
-			srv.GiveSlot("Rider", player.HotbarSlot, protocol.ItemStack{ItemID: saddle, Count: 1})
-			c.Settle()
-			id := srv.SpawnMob(tt.kind, 5.5, 64, 5.5)
-			srv.TickMobs(1)
-			spawn := c.ExpectMobSpawn(tt.typeID(t))
-			if spawn.EntityID != id {
-				t.Fatalf("spawned %d, want %d", spawn.EntityID, id)
-			}
-			c.UseOn(id)
-			told, sounded := false, false
-			record := func(packet int32, data []byte) {
-				if packet == protocol.IDPlaySoundEffect && tt.sound != "" {
-					var sound servertest.SoundSee
-					sound.ReadSoundSee(t, data)
-					sounded = sounded || sound.Sound == servertest.ConduitSoundID(t, tt.sound)
+	modes := []struct {
+		name      string
+		mode      int32
+		wantCount int32
+	}{
+		{"survival", protocol.GameModeSurvival, 0},
+		{"creative", protocol.GameModeCreative, 1},
+	}
+	for _, tt := range mobs {
+		for _, mm := range modes {
+			t.Run(tt.name+"/"+mm.name, func(t *testing.T) {
+				t.Parallel()
+				srv, c := striderWorld(t)
+				srv.SetPlayerGameMode("Rider", mm.mode)
+				saddle, _ := registry.ItemID("minecraft:saddle")
+				srv.GiveSlot("Rider", player.HotbarSlot, protocol.ItemStack{ItemID: saddle, Count: 1})
+				c.Settle()
+				id := srv.SpawnMob(tt.kind, 5.5, 64, 5.5)
+				srv.TickMobs(1)
+				spawn := c.ExpectMobSpawn(tt.typeID(t))
+				if spawn.EntityID != id {
+					t.Fatalf("spawned %d, want %d", spawn.EntityID, id)
 				}
-				if packet != protocol.IDPlayEntityEquipment {
-					return
+				c.UseOn(id)
+				told, sounded := false, false
+				record := func(packet int32, data []byte) {
+					if packet == protocol.IDPlaySoundEffect && tt.sound != "" {
+						var sound servertest.SoundSee
+						sound.ReadSoundSee(t, data)
+						sounded = sounded || sound.Sound == servertest.ConduitSoundID(t, tt.sound)
+					}
+					if packet != protocol.IDPlayEntityEquipment {
+						return
+					}
+					r := protocol.NewReader(data)
+					if r.ReadVarInt() != id {
+						return
+					}
+					for {
+						slot := r.ReadU8()
+						stack, ok := r.ReadSlot()
+						if slot&0x7F == 7 && ok && stack.ItemID == saddle && stack.Count == 1 {
+							told = true
+						}
+						if slot&0x80 == 0 {
+							return
+						}
+					}
 				}
-				r := protocol.NewReader(data)
-				if r.ReadVarInt() == id && r.ReadU8() == 7 {
-					told = true
+				c.SettleAndCollect(record)
+				srv.TickMobs(1)
+				c.SettleAndCollect(record)
+				if tt.sound != "" && !sounded {
+					t.Error("no saddle sound")
 				}
-			}
-			c.SettleAndCollect(record)
-			srv.TickMobs(1)
-			c.SettleAndCollect(record)
-			if tt.sound != "" && !sounded {
-				t.Error("no saddle sound")
-			}
-			if !told {
-				t.Error("the saddle was not told in equipment slot 7")
-			}
-			if got := srv.InventorySlot("Rider", player.HotbarSlot).Count; got != 0 {
-				t.Errorf("%d saddles left in hand, want 0", got)
-			}
-		})
+				if !told {
+					t.Error("the saddle was not told in equipment slot 7")
+				}
+				if got := srv.InventorySlot("Rider", player.HotbarSlot).Count; got != mm.wantCount {
+					t.Errorf("%d saddles left in hand, want %d", got, mm.wantCount)
+				}
+			})
+		}
 	}
 }
 
