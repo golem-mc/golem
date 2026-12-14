@@ -10,10 +10,11 @@ import (
 
 // Run the selector predicate after releasing the stands lock.
 type standLocated struct {
-	ent      *armorStandEntity
-	x, y, z  float64
-	onGround bool
-	changed  int32 // the event's Level: entity.LocatedMoved and a bit per changed piece
+	ent        *armorStandEntity
+	x, y, z    float64
+	vx, vy, vz float64
+	onGround   bool
+	changed    int32 // the event's Level: entity.LocatedMoved and a bit per changed piece
 }
 
 func (s *Server) standLocated(l standLocated) []mobDisk {
@@ -29,7 +30,7 @@ func (s *Server) standLocated(l standLocated) []mobDisk {
 	ctx.Rand = s.levelRng
 	minX, minY, _, maxX, maxY, _ := st.BlastBox()
 	ctx.Body = bodyLootEntity(ent.w, "minecraft:armor_stand", l.x, l.y, l.z, (maxX-minX)/2,
-		rules.LootEntityFlags{OnGround: l.onGround}, 0, [3]float64{})
+		rules.LootEntityFlags{OnGround: l.onGround}, int64(st.Age), [3]float64{l.vx, l.vy, l.vz})
 	apply, remove, ticked := locatedPieces(st.Located(), st.EnchEquipment(), l.changed, ctx)
 	var data []byte
 	if len(apply)+len(remove) > 0 {
@@ -47,7 +48,7 @@ func (s *Server) standLocated(l standLocated) []mobDisk {
 	if data != nil {
 		s.tellWatchers(ent.w, watchers, []outbound{{id: protocol.IDPlayUpdateAttributes, data: data}})
 	}
-	body := enchantTarget{uuid: ent.uuid, x: l.x, y: l.y, z: l.z, width: maxX - minX, height: maxY - minY, entityID: st.ID}
+	body := enchantTarget{uuid: ent.uuid, x: l.x, y: l.y, z: l.z, width: maxX - minX, height: maxY - minY, vx: l.vx, vy: l.vy, vz: l.vz, entityID: st.ID}
 	return s.applyLocated(ent.w, body, apply, ticked)
 }
 

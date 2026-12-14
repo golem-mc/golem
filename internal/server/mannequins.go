@@ -176,16 +176,18 @@ func (s *Server) tickMannequins() {
 		riding := ent.riding()
 		var step entity.MannequinStep
 		wasOnGround := m.OnGround
+		vx, vy, vz := m.VX, m.VY, m.VZ
 		if riding {
+			vx, vy, vz = 0, 0, 0
 			step = m.RideStep(ent.w)
 		} else {
 			step = m.Step(ent.w)
 		}
 		if step.Located != 0 {
-			located = append(located, mannequinLocated{ent: ent, x: from.X, y: from.Y, z: from.Z, changed: step.Located, onGround: wasOnGround})
+			located = append(located, mannequinLocated{ent: ent, x: from.X, y: from.Y, z: from.Z, vx: vx, vy: vy, vz: vz, changed: step.Located, onGround: wasOnGround})
 		}
 		if step.Landing {
-			located = append(located, mannequinLocated{ent: ent, x: m.X, y: m.Y, z: m.Z, changed: entity.LocatedMoved | entity.LocatedLanded, onGround: m.OnGround})
+			located = append(located, mannequinLocated{ent: ent, x: m.X, y: m.Y, z: m.Z, vx: m.VX, vy: m.VY, vz: m.VZ, changed: entity.LocatedMoved | entity.LocatedLanded, onGround: m.OnGround})
 		}
 		var hurts []mannequinHurt
 		drowned, extinguished, slid := m.EnvironmentStep(ent.w, from, func(amount float64, typ registry.DamageType) {

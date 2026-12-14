@@ -54,7 +54,7 @@ type ArmorStand struct {
 	attrWorn [8]protocol.ItemStack
 	scale    float64
 	located  locatedTrack
-	age      int32
+	Age      int32
 
 	Health      float64
 	FireTicks   int
@@ -88,10 +88,11 @@ const (
 )
 
 type ArmorStandEvent struct {
-	Kind     ArmorStandEventKind
-	X, Y, Z  float64
-	Level    int32
-	OnGround bool
+	Kind       ArmorStandEventKind
+	X, Y, Z    float64
+	VX, VY, VZ float64
+	Level      int32
+	OnGround   bool
 }
 
 func (s *ArmorStand) HalfWidth() float64 { return ArmorStandWidth / 2 * s.dimensionScale() }
@@ -153,7 +154,7 @@ func (s *ArmorStand) step(w World, riding bool) []ArmorStandEvent {
 	}
 	var events []ArmorStandEvent
 	if mask := s.locatedStep(); mask != 0 {
-		events = append(events, ArmorStandEvent{Kind: ArmorStandLocated, X: s.X, Y: s.Y, Z: s.Z, Level: mask, OnGround: s.OnGround})
+		events = append(events, ArmorStandEvent{Kind: ArmorStandLocated, X: s.X, Y: s.Y, Z: s.Z, VX: s.VX, VY: s.VY, VZ: s.VZ, Level: mask, OnGround: s.OnGround})
 	}
 	s.TickTimers()
 	if s.Y < float64(w.MinY())-64 {
@@ -200,7 +201,7 @@ func (s *ArmorStand) step(w World, riding bool) []ArmorStandEvent {
 		}
 		if !wasOnGround && fell > 0 && s.OnGround && s.locatedActive() {
 			events = append(events, ArmorStandEvent{Kind: ArmorStandLocated, X: s.X, Y: s.Y, Z: s.Z,
-				Level: LocatedMoved | LocatedLanded, OnGround: true})
+				VX: s.VX, VY: s.VY, VZ: s.VZ, Level: LocatedMoved | LocatedLanded, OnGround: true})
 		}
 	}
 
