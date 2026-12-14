@@ -39,11 +39,11 @@ func (s *ArmorStand) SyncEffectAttributes() {
 }
 
 func (s *ArmorStand) tickEffects() {
-	s.age++
-	if s.age == 1 {
+	s.Age++
+	if s.Age == 1 {
 		s.attrs.Instance(registry.AttributeMovementSpeed)
 	}
-	changes := s.effects.Tick(s.age, func(in *effect.Instance) bool {
+	changes := s.effects.Tick(s.Age, func(in *effect.Instance) bool {
 		return applyLivingEffect(in, protocol.EntityTypeArmorStand, s.Health, s.HealthCap(), s.Absorption, func(healing float64) {
 			s.Health = min(s.Health+healing, s.HealthCap())
 		}, func(float64, registry.DamageType) {
