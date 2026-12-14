@@ -39,9 +39,10 @@ type fixtureEntity struct {
 	yaw         float32
 	pitch       float32
 
-	tag  nbt.Compound
-	tags nbt.StringSet
-	dead bool
+	tag                 nbt.Compound
+	tags                nbt.StringSet
+	dead                bool
+	dimensionsRefreshed bool
 
 	age int
 
@@ -104,6 +105,7 @@ func fixtureOfTag(s *Server, w *world.World, compound nbt.Compound) *fixtureEnti
 		rangeChunks: registry.EntityType(typeID).Size().TrackingRange,
 		x:           x, y: y, z: z, yaw: yaw, pitch: pitch,
 		tag: maps.Clone(compound), tags: nbt.NewStringSet(tagsOfTag(compound)),
+		dimensionsRefreshed: entity.FixtureDimensionsRefreshed(string(id), compound),
 	}
 	delete(ent.tag, savedVehicleKey)
 	if ent.kind == entity.FixtureCushion {
@@ -349,6 +351,9 @@ func (ent *fixtureEntity) mergeData(e *entitySnapshot, data nbt.Compound) {
 		}
 	}
 	ent.tag = data
+	if !ent.dimensionsRefreshed {
+		ent.dimensionsRefreshed = entity.FixtureDimensionsRefreshed(ent.kind, data)
+	}
 	fixtureTracker.invalidatePistonGrid(s, ent)
 	if x, y, z, ok := entityPositionOfTag(data); ok && (x != ent.x || y != ent.y || z != ent.z) {
 		ent.x, ent.y, ent.z = x, y, z

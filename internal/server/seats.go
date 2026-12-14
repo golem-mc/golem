@@ -318,7 +318,7 @@ func trackedSeatPoint[B, S any](s *Server, k *trackedKind[B, S], w *world.World,
 	p := k.pose(b)
 	var y float64
 	if f, ok := any(b).(*fixtureEntity); ok {
-		y = entity.FixturePassengerY(f.kind, f.tag, p.y)
+		y = entity.FixturePassengerY(f.kind, f.tag, p.y, f.dimensionsRefreshed)
 	} else {
 		y = k.box(b)[4]
 	}
@@ -618,7 +618,7 @@ func (s *Server) hostPoint(f *fixtureEntity) (x, y, z float64, found bool) {
 	if f.kind != "" {
 		s.fixturesMu.Lock()
 		defer s.fixturesMu.Unlock()
-		return f.x, entity.FixturePassengerY(f.kind, f.tag, f.y), f.z, true
+		return f.x, entity.FixturePassengerY(f.kind, f.tag, f.y, f.dimensionsRefreshed), f.z, true
 	}
 	v, ok := s.seatPoint(f.w, f.uuid, 0, 1)
 	if !ok {

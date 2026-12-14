@@ -106,8 +106,12 @@ func FixtureBox(kind string, tag nbt.Compound, x, y, z float64) (minX, minY, min
 	return x - half, y, z - half, x + half, y + float64(h), z + half
 }
 
-func FixturePassengerY(kind string, tag nbt.Compound, y float64) float64 {
-	if kind == FixtureInteraction && (floatField(tag, "width", 1) != 1 || floatField(tag, "height", 1) != 1) {
+func FixtureDimensionsRefreshed(kind string, tag nbt.Compound) bool {
+	return kind == FixtureInteraction && (floatField(tag, "width", 1) != 1 || floatField(tag, "height", 1) != 1)
+}
+
+func FixturePassengerY(kind string, tag nbt.Compound, y float64, refreshed bool) float64 {
+	if kind == FixtureInteraction && refreshed {
 		_, _, _, _, maxY, _ := FixtureBox(kind, tag, 0, y, 0)
 		return maxY
 	}
