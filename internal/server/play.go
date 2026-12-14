@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/golem-mc/golem/internal/protocol"
+	"github.com/golem-mc/golem/internal/server/chatsecurity"
 	"github.com/golem-mc/golem/internal/server/command"
 	"github.com/golem-mc/golem/internal/server/player"
 	"github.com/golem-mc/golem/internal/server/pluginruntime"
@@ -39,6 +40,10 @@ func (c *client) play() (bool, error) {
 	c.wonGame.Store(false)
 	c.pendingAck.Store(-1)
 	c.chatDecoder = nil
+	c.chatMu.Lock()
+	c.nextChatIndex = 0
+	c.chatAcks = chatsecurity.Validator{}
+	c.chatMu.Unlock()
 	c.chunkMu.Lock()
 	c.chunkClosed = false
 	c.chunkMu.Unlock()

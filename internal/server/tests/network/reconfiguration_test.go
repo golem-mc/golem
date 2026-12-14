@@ -30,6 +30,12 @@ func TestPlayToConfigReconfiguration(t *testing.T) {
 	t.Run("reconfigure_and_return_to_play", func(t *testing.T) {
 		t.Parallel()
 		srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Testificate")
+		playerID := protocol.OfflineUUID("Testificate")
+
+		c.Chat("before")
+		if got := servertest.ParsePlayerChat(t, c.ExpectPlay(protocol.IDPlayPlayerChat), "minecraft:chat", "Testificate", playerID, "before", protocol.Text{Text: "before"}, "", servertest.ServerStampedChatTimestamp); got != 0 {
+			t.Fatalf("chat index before reconfiguration = %d, want 0", got)
+		}
 
 		if !srv.SwitchToConfig("Testificate") {
 			t.Fatal("SwitchToConfig returned false")
@@ -72,6 +78,11 @@ func TestPlayToConfigReconfiguration(t *testing.T) {
 			t.Fatal("player still listed in configuration after returning to Play")
 		}
 
+		c.Chat("after")
+		if got := servertest.ParsePlayerChat(t, c.ExpectPlay(protocol.IDPlayPlayerChat), "minecraft:chat", "Testificate", playerID, "after", protocol.Text{Text: "after"}, "", servertest.ServerStampedChatTimestamp); got != 0 {
+			t.Fatalf("chat index after reconfiguration = %d, want 0", got)
+		}
+
 		const pingToken int64 = 424242
 		c.Send(protocol.IDPlayPingRequest, func(b *protocol.Buffer) { b.PutI64(pingToken) })
 		resp := c.ExpectPlay(protocol.IDPlayPingResponse)
@@ -79,4 +90,44 @@ func TestPlayToConfigReconfiguration(t *testing.T) {
 			t.Fatalf("pong timestamp = %d, want %d", got, pingToken)
 		}
 	})
+
+	for _, tc := range []struct {
+		name          string
+		returnToWorld bool
+		wantTask      string
+	}{
+		{"unsolicited_conduct_before_return", false, "null"},
+		{"unsolicited_conduct_after_return", true, "join_world"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, c := servertest.Join(t, servertest.BlockTestConfig(), "Testificate")
+			if !srv.SwitchToConfig("Testificate") {
+				t.Fatal("SwitchToConfig returned false")
+			}
+			c.ExpectPlay(protocol.IDPlayStartConfiguration)
+			c.Send(protocol.IDPlayAckConfiguration, nil)
+			servertest.WaitFor(t, srv, 100, func() bool { return srv.InConfig("Testificate") })
+			c.Playing = false
+
+			if tc.returnToWorld {
+				if !srv.ReturnToWorld("Testificate") {
+					t.Fatal("ReturnToWorld returned false")
+				}
+				c.Expect(protocol.IDConfigFinish)
+			}
+
+			c.Send(protocol.IDConfigAcceptCodeOfConduct, nil)
+			var want protocol.Buffer
+			want.PutText(protocol.Text{
+				Translate: "disconnect.genericReason",
+				With: []protocol.Text{{Text: "Internal Exception: java.lang.IllegalStateException: " +
+					"Unexpected request for task finish, current task: " + tc.wantTask +
+					", requested: server_code_of_conduct"}},
+			})
+			if reason := c.Expect(protocol.IDConfigDisconnect); !bytes.Equal(reason, want.Bytes()) {
+				t.Errorf("disconnect reason % X, want % X", reason, want.Bytes())
+			}
+		})
+	}
 }

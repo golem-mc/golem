@@ -154,6 +154,10 @@ func (c *client) handleConfigurationPacket(packetID int32, data []byte, reconfig
 		if !c.conductPending {
 			current := "join_world"
 			switch {
+			case reconfiguring:
+				if !c.configFinishSent.Load() {
+					current = "null"
+				}
 			case !*sentRegistries:
 				current = "synchronize_registries"
 			case c.configurationPackPending():
