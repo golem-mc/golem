@@ -1,51 +1,56 @@
 package datapack
 
-import "github.com/golem-mc/golem/registry"
+import (
+	"github.com/golem-mc/golem/nbt"
+	"github.com/golem-mc/golem/registry"
+)
 
-func (decoder ResourceDecoder) brewingRecipes(id string, o obj) []registry.BrewingRecipe {
-	input := object(required(o, "input"), "input")
-	unknownKeys(input, "brewing input", "item", "potion_contents")
-	items := decoder.recipeIngredient(required(input, "item")).Items
-	reagent := object(required(o, "reagent"), "reagent")
-	unknownKeys(reagent, "brewing reagent", "item")
-	reagents := decoder.recipeIngredient(required(reagent, "item")).Items
+func (decoder ResourceDecoder) brewingRecipe(id string, o obj, into *registry.PackRecipes) registry.BrewingRecipe {
+	input, inputPotion := decoder.potionIngredient(required(o, "input"), "brewing input")
+	reagent, reagentPotion := decoder.potionIngredient(required(o, "reagent"), "brewing reagent")
+	result, count, patch := decoder.resultTemplate(required(o, "output"), true)
+	keepResult(into, id, patch)
+	return registry.BrewingRecipe{
+		ID:            id,
+		Input:         input,
+		Potion:        -1,
+		Reagent:       reagent,
+		ResultID:      result,
+		ResultCount:   count,
+		ResultPotion:  -1,
+		InputPotion:   inputPotion,
+		ReagentPotion: reagentPotion,
+	}
+}
 
-	potions := []int32{-1}
-	if v, ok := input["potion_contents"]; ok {
-		predicate := object(v, "input.potion_contents")
-		unknownKeys(predicate, "input.potion_contents", "potions")
-		potions = nil
-		for _, name := range holderSet(required(predicate, "potions"), "potion", decoder.tags.PotionTagMembers) {
-			potions = append(potions, recipePotion(name))
-		}
-		if len(potions) == 0 {
-			fail("an empty input.potion_contents.potions set is not supported by this server")
-		}
+func (decoder ResourceDecoder) potionIngredient(v any, what string) (registry.Ingredient, registry.PotionPredicate) {
+	o := object(v, what)
+	unknownKeys(o, what, "item", "potion_contents")
+	items := decoder.recipeIngredient(required(o, "item")).Items
+	raw, ok := o["potion_contents"]
+	if !ok {
+		return items, nil
 	}
-
-	output := object(required(o, "output"), "output")
-	unknownKeys(output, "brewing output", "id", "count", "components")
-	result := recipeItem(requireStr(output, "id"))
-	if _, ok := output["count"]; ok && int32(int64(requireNum(output, "count"))) != 1 {
-		fail("brewing output count other than 1 is not supported by this server")
-	}
-	resultPotion := int32(-1)
-	if v, ok := output["components"]; ok {
-		components := object(v, "output.components")
-		unknownKeys(components, "brewing output component", "minecraft:potion_contents")
-		if v, ok := components["minecraft:potion_contents"]; ok {
-			contents := object(v, "output potion_contents")
-			unknownKeys(contents, "brewing output potion_contents", "potion")
-			resultPotion = recipePotion(requireStr(contents, "potion"))
+	predicate := object(raw, what+".potion_contents")
+	unknownKeys(predicate, what+".potion_contents", "potions", "effects")
+	if potions, ok := predicate["potions"]; ok {
+		for _, name := range holderSet(potions, "potion", decoder.tags.PotionTagMembers) {
+			recipePotion(name)
 		}
 	}
-	out := make([]registry.BrewingRecipe, 0, len(potions))
-	for _, potion := range potions {
-		out = append(out, registry.BrewingRecipe{
-			ID: id, Input: items, Potion: potion, Reagent: reagents, ResultID: result, ResultPotion: resultPotion,
-		})
+	tag, n, err := nbt.ParseValueTag(snbt(predicate))
+	if err != nil || n == 0 {
+		fail("Failed to read %s.potion_contents", what)
 	}
-	return out
+	compound, ok := nbt.CompoundView(tag)
+	if !ok {
+		fail("%s.potion_contents is not an object", what)
+	}
+	test, ok := decoder.tags.DecodePotionPredicate(compound)
+	if !ok {
+		fail("Failed to decode %s.potion_contents", what)
+	}
+	return items, test
 }
 
 func recipePotion(name string) int32 {
