@@ -568,13 +568,12 @@ func (s *Server) dispenseFlintAndSteel(w *world.World, visit dispenseVisit, d wo
 		return s.dispenseWorn(w, visit, d)
 	}
 	if registry.BlockOf(state) == registry.BlockTnt {
-		if !w.TNTExplodes() {
+		if !s.primeTNT(w, world.TNTPrime{X: tx, Y: ty, Z: tz}) {
 			s.broadcastLevelEvent(w,
 				protocol.WorldEventDispenseFail, d.X, d.Y, d.Z, 0)
 			s.dispenseAnimation(w, d)
 			return dispenseAct{back: visit.taken}
 		}
-		s.primeTNT(w, world.TNTPrime{X: tx, Y: ty, Z: tz})
 		s.setBlockAndTell(w, tx, ty, tz, airBlockState)
 	}
 	return s.dispenseWorn(w, visit, d)

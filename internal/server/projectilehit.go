@@ -47,9 +47,10 @@ func (s *Server) hitProjectileBlocks(hits []projectileBlockHit) {
 			if hit.ownerMode == protocol.GameModeAdventure && !rules.CanBreakInAdventureMode(hit.pickupStack, adventureTarget(hit.w, b.X, b.Y, b.Z, state)) {
 				continue
 			}
-			s.setBlockAndTell(hit.w, b.X, b.Y, b.Z, airBlockState)
-			s.primeTNTFrom(hit.w, world.TNTPrime{X: b.X, Y: b.Y, Z: b.Z},
-				hit.ownerID, hit.ownerName, hit.ownerUUID)
+			if s.primeTNTFrom(hit.w, world.TNTPrime{X: b.X, Y: b.Y, Z: b.Z},
+				hit.ownerID, hit.ownerName, hit.ownerUUID) {
+				s.setBlockAndTell(hit.w, b.X, b.Y, b.Z, airBlockState)
+			}
 		case rules.ProjectileBlockCampfire, rules.ProjectileBlockCandle:
 			if kind == rules.ProjectileBlockCampfire && !s.mayProjectileInteract(hit) {
 				continue
