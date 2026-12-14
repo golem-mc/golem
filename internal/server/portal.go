@@ -40,7 +40,9 @@ func (c *client) useTNT(hand, x, y, z int32) bool {
 	if c.player.GameMode() == protocol.GameModeAdventure && !rules.CanBreakInAdventureMode(held, adventureTarget(w, x, y, z, w.BlockAt(x, y, z))) {
 		return true
 	}
-	c.srv.primeTNTFrom(w, world.TNTPrime{X: x, Y: y, Z: z}, c.player.EntityID, c.player.Name, c.player.UUID)
+	if !c.srv.primeTNTFrom(w, world.TNTPrime{X: x, Y: y, Z: z}, c.player.EntityID, c.player.Name, c.player.UUID) {
+		return true
+	}
 	c.log.Info("tnt block primed", "x", x, "y", y, "z", z)
 	c.setUsedBlock(w, x, y, z, airBlockState)
 	c.awardUsedHeld(hand)
