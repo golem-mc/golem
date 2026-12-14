@@ -109,7 +109,7 @@ func (m *Mob) breezeStep(t *tickView) {
 		}
 		return
 	}
-	if b.pause == 0 && m.OnGround && !m.InWater() {
+	if b.pause == 0 && m.canUpdatePath() {
 		if spot, ok := strollPos(t.w, m); ok {
 			m.breezeStartSlide(t, spot)
 		}
