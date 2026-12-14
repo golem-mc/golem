@@ -36,6 +36,12 @@ var (
 	overworldRule = sequence(bedrockFloor, copperOreVein, ironOreVein,
 		ifTrue(abovePreliminarySurface, overworldSurface), overworldUnderground)
 
+	cavesRule = sequence(bedrockRoof, bedrockFloor, copperOreVein, ironOreVein,
+		overworldSurface, overworldUnderground)
+
+	floatingIslandsRule = sequence(copperOreVein, ironOreVein,
+		overworldSurface, overworldUnderground)
+
 	endRule = block(EndStone)
 )
 

@@ -12,6 +12,8 @@ const (
 	Overworld Dimension = iota
 	OverworldLarge
 	OverworldAmplified
+	Caves
+	FloatingIslands
 	Nether
 	End
 )
@@ -62,6 +64,14 @@ func NewRandomState(dim Dimension, seed int64) *RandomState {
 		rs.legacy = true
 		rs.MinY, rs.Height, rs.SeaLevel = 0, 128, 0
 		rs.defaultFluid = FluidAir
+	case Caves:
+		rs.legacy = true
+		rs.MinY, rs.Height, rs.SeaLevel = -64, 192, 32
+		rs.defaultFluid = FluidWater
+	case FloatingIslands:
+		rs.legacy = true
+		rs.MinY, rs.Height, rs.SeaLevel = 0, 256, -64
+		rs.defaultFluid = FluidWater
 	default:
 		rs.MinY, rs.Height, rs.SeaLevel = -64, 384, 63
 		rs.defaultFluid = FluidWater
@@ -76,6 +86,10 @@ func NewRandomState(dim Dimension, seed int64) *RandomState {
 		rs.Router = rs.netherRouter()
 	case End:
 		rs.Router = rs.endRouter()
+	case Caves:
+		rs.Router = rs.cavesRouter()
+	case FloatingIslands:
+		rs.Router = rs.floatingIslandsRouter()
 	default:
 		rs.Router = rs.overworldRouter(dim)
 	}
@@ -84,6 +98,10 @@ func NewRandomState(dim Dimension, seed int64) *RandomState {
 		rs.Materials = newMaterialSystem(rs, netherRule, Netherrack)
 	case End:
 		rs.Materials = newMaterialSystem(rs, endRule, EndStone)
+	case Caves:
+		rs.Materials = newMaterialSystem(rs, cavesRule, Stone)
+	case FloatingIslands:
+		rs.Materials = newMaterialSystem(rs, floatingIslandsRule, Stone)
 	default:
 		rs.Materials = newMaterialSystem(rs, overworldRule, Stone)
 	}
@@ -160,4 +178,22 @@ func (rs *RandomState) endRouter() Router {
 	zero := constant(0)
 	return Router{Temperature: zero, Vegetation: zero, Continents: zero, Erosion: islands, Depth: zero,
 		Ridges: zero, ChunkSurfaceLevel: zero, FinalDensity: full}
+}
+
+func (rs *RandomState) cavesRouter() Router {
+	base3d := NewBlendedNoise(rs.terrainRandom(), 0.25, 0.375, 80.0, 60.0, 8.0)
+	full := Add(postProcess(slideNetherLike(base3d, -64, 192), 4, 8), BeardifierSampler())
+	zero := constant(0)
+	y := YClampedGradient(yBelowBottom, yAboveTop, yBelowBottom, yAboveTop)
+	return Router{Temperature: zero, Vegetation: zero, Continents: zero, Erosion: zero, Depth: zero,
+		Ridges: zero, ChunkSurfaceLevel: zero, FinalDensity: full, Veins: rs.oreVeins(y)}
+}
+
+func (rs *RandomState) floatingIslandsRouter() Router {
+	base3d := NewBlendedNoise(rs.terrainRandom(), 0.25, 0.25, 80.0, 160.0, 4.0)
+	full := Add(postProcess(slideEndLike(base3d, 0, 256), 8, 4), BeardifierSampler())
+	zero := constant(0)
+	y := YClampedGradient(yBelowBottom, yAboveTop, yBelowBottom, yAboveTop)
+	return Router{Temperature: zero, Vegetation: zero, Continents: zero, Erosion: zero, Depth: zero,
+		Ridges: zero, ChunkSurfaceLevel: zero, FinalDensity: full, Veins: rs.oreVeins(y)}
 }

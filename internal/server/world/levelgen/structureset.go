@@ -34,6 +34,7 @@ type StructurePlacement struct {
 	RingSpread          int
 	RingCount           int
 	RingPreferred       string
+	RingPreferredList   []string
 }
 
 type StructureSetEntry struct {
@@ -203,15 +204,20 @@ func (p *StructurePlacement) keeps(seed int64, x, z int32) bool {
 	}
 }
 
-func (s *StructureSet) IsStructureChunk(seed int64, x, z int32, inRings func(x, z int32) bool) bool {
+func (s *StructureSet) IsStructureChunk(seed int64, x, z int32, inRings func(set *StructureSet, x, z int32) bool) bool {
 	p := &s.Placement
 	if p.Spacing == 0 {
-		if !inRings(x, z) {
+		if inRings == nil || !inRings(s, x, z) {
 			return false
 		}
 	} else if px, pz := p.PotentialChunk(seed, x, z); px != x || pz != z {
 		return false
 	}
+	return s.PassesPlacementChecks(seed, x, z, inRings)
+}
+
+func (s *StructureSet) PassesPlacementChecks(seed int64, x, z int32, inRings func(set *StructureSet, x, z int32) bool) bool {
+	p := &s.Placement
 	if !p.keeps(seed, x, z) {
 		return false
 	}
@@ -219,6 +225,9 @@ func (s *StructureSet) IsStructureChunk(seed int64, x, z int32, inRings func(x, 
 		return true
 	}
 	other := StructureSetNamed(p.ExclusionSet)
+	if other == nil {
+		return true
+	}
 	for tx := x - p.ExclusionChunks; tx <= x+p.ExclusionChunks; tx++ {
 		for tz := z - p.ExclusionChunks; tz <= z+p.ExclusionChunks; tz++ {
 			if other.IsStructureChunk(seed, tx, tz, inRings) {

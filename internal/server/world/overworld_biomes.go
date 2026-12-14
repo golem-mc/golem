@@ -3,6 +3,7 @@ package world
 import (
 	"slices"
 
+	"github.com/golem-mc/golem/internal/server/world/levelgen"
 	"github.com/golem-mc/golem/internal/server/world/terrain"
 	"github.com/golem-mc/golem/registry"
 )
@@ -18,11 +19,19 @@ func (g *OverworldGenerator) setBiomeSource() {
 		for i, b := range overworldBiomeIDs {
 			g.biomeIDs[i] = int32(b)
 		}
-		if g.preset != presetSingleBiome {
+		switch {
+		case g.preset == presetSingleBiome:
+			g.biomeSource = terrain.NewFixedOverworldBiomeSourceFor(g.state, g.singleBiome())
+		case len(g.checkerBiomes) > 0:
+			g.biomeSource = terrain.NewCheckerboardOverworldBiomeSource(g.state, g.checkerBiomes, g.checkerScale)
+			return
+		case len(g.multiNoisePoints) > 0:
+			g.biomeSource = terrain.NewMultiNoiseOverworldBiomeSource(g.state, g.multiNoisePoints)
+			return
+		default:
 			g.biomeSource = terrain.NewOverworldBiomeSource(g.state)
 			return
 		}
-		g.biomeSource = terrain.NewFixedOverworldBiomeSourceFor(g.state, g.singleBiome())
 	}
 	g.fixedCells = &biomeCells{}
 	g.fixedCells.mask = g.computeBiomes(0, 0, &g.fixedCells.grid)
@@ -35,6 +44,19 @@ func (g *OverworldGenerator) setFixedBiome(name string) bool {
 		g.terrain, g.preset = g.terrainPreset(), presetSingleBiome
 	}
 	return ok
+}
+
+func (g *OverworldGenerator) setCheckerboardBiomes(biomes []terrain.OverworldBiome, scale int) {
+	g.checkerBiomes = biomes
+	g.checkerScale = scale
+}
+
+func (g *OverworldGenerator) setMultiNoiseBiomes(points []levelgen.ClimatePoint) {
+	g.multiNoisePoints = points
+}
+
+func (g *OverworldGenerator) hasCustomBiomes() bool {
+	return g.preset == presetSingleBiome || len(g.checkerBiomes) > 0 || len(g.multiNoisePoints) > 0
 }
 
 func (g *OverworldGenerator) singleBiome() terrain.OverworldBiome {
@@ -54,9 +76,40 @@ func (g *OverworldGenerator) fixedBiome() (registry.Biome, bool) {
 	return 0, false
 }
 
+func (g *OverworldGenerator) possibleBiomeMask() (uint64, bool) {
+	switch {
+	case g.flat != nil:
+		return 0, false
+	case g.preset == presetSingleBiome:
+		return 1 << g.singleBiome(), true
+	case len(g.checkerBiomes) > 0:
+		var m uint64
+		for _, b := range g.checkerBiomes {
+			m |= 1 << b
+		}
+		return m, true
+	case len(g.multiNoisePoints) > 0:
+		var m uint64
+		for _, p := range g.multiNoisePoints {
+			m |= 1 << p.Biome
+		}
+		return m, true
+	}
+	return 0, false
+}
+
 func (g *OverworldGenerator) possibleBiomes() []registry.Biome {
 	if b, ok := g.fixedBiome(); ok {
 		return []registry.Biome{b}
+	}
+	if mask, ok := g.possibleBiomeMask(); ok {
+		var out []registry.Biome
+		for i, b := range overworldBiomeIDs {
+			if mask&(1<<i) != 0 {
+				out = append(out, b)
+			}
+		}
+		return out
 	}
 	return overworldBiomeIDs[:]
 }

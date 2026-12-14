@@ -48,15 +48,39 @@ func containsID(ids []string, id string) bool {
 	return slices.Contains(ids, id)
 }
 
-type strongholdRings struct {
-	mu       sync.Mutex
-	once     sync.Once
-	seed     int64
-	starts   []levelgen.RingStart
-	chunks   [][2]int32
-	resolved []bool
-	byX      [strongholdCount]uint8
-	batch    int
+type concentricRings struct {
+	mu            sync.Mutex
+	once          sync.Once
+	seed          int64
+	distance      int
+	spread        int
+	count         int
+	preferredTag  registry.BiomeTagID
+	preferredList []string
+	starts        []levelgen.RingStart
+	chunks        [][2]int32
+	resolved      []bool
+	byX           []int
+	batch         int
+}
+
+func newConcentricRings(seed int64, distance, spread, count int, preferredTag registry.BiomeTagID, preferredList []string) *concentricRings {
+	return &concentricRings{
+		seed:          seed,
+		distance:      distance,
+		spread:        spread,
+		count:         count,
+		preferredTag:  preferredTag,
+		preferredList: preferredList,
+		batch:         ringBatch,
+	}
+}
+
+func (r *concentricRings) prefers(b registry.Biome) bool {
+	if r.preferredList != nil {
+		return slices.Contains(r.preferredList, b.Name())
+	}
+	return b.InTag(r.preferredTag)
 }
 
 var sharedRings sync.Map
@@ -67,23 +91,53 @@ type ringsKey struct {
 	flatBiome int32
 }
 
-func ringsOf(seed int64, preset overworldPreset) *strongholdRings {
+func ringsOf(seed int64, preset overworldPreset) *concentricRings {
 	return sharedRingsOf(ringsKey{seed, preset, -1})
 }
 
-func (g *OverworldGenerator) ringsFor(seed int64) *strongholdRings {
+func (g *OverworldGenerator) ringsFor(seed int64) *concentricRings {
 	if g.flat != nil {
 		return sharedRingsOf(ringsKey{0, g.preset, g.flat.biome})
+	}
+	if g.hasCustomBiomes() {
+		return newConcentricRings(seed, strongholdDistance, strongholdSpread, strongholdCount, strongholdPreferredTag, nil)
 	}
 	return ringsOf(seed, g.terrainPreset())
 }
 
-func sharedRingsOf(key ringsKey) *strongholdRings {
-	if r, ok := sharedRings.Load(key); ok {
-		return r.(*strongholdRings)
+func (g *OverworldGenerator) ringsForSet(set *levelgen.StructureSet) *concentricRings {
+	p := &set.Placement
+	if set.Name == "minecraft:strongholds" && p.RingDistance == strongholdDistance && p.RingSpread == strongholdSpread &&
+		p.RingCount == strongholdCount && p.RingPreferred == "minecraft:stronghold_biased_to" && p.RingPreferredList == nil {
+		return g.rings
 	}
-	r, _ := sharedRings.LoadOrStore(key, &strongholdRings{seed: key.seed, batch: ringBatch})
-	return r.(*strongholdRings)
+	g.packRingsMu.Lock()
+	defer g.packRingsMu.Unlock()
+	if r := g.packRings[set.Name]; r != nil {
+		return r
+	}
+	if g.packRings == nil {
+		g.packRings = map[string]*concentricRings{}
+	}
+	seed := g.seed
+	if g.flat != nil {
+		seed = 0
+	}
+	var tag registry.BiomeTagID
+	if p.RingPreferred != "" {
+		tag = registry.BiomeTagOf(p.RingPreferred)
+	}
+	r := newConcentricRings(seed, p.RingDistance, p.RingSpread, p.RingCount, tag, p.RingPreferredList)
+	g.packRings[set.Name] = r
+	return r
+}
+
+func sharedRingsOf(key ringsKey) *concentricRings {
+	if r, ok := sharedRings.Load(key); ok {
+		return r.(*concentricRings)
+	}
+	r, _ := sharedRings.LoadOrStore(key, newConcentricRings(key.seed, strongholdDistance, strongholdSpread, strongholdCount, strongholdPreferredTag, nil))
+	return r.(*concentricRings)
 }
 
 const ringMoveBlocks = 128
@@ -91,9 +145,9 @@ const ringMoveBlocks = 128
 const ringBatch = 4
 
 // resolve: the caller holds r.mu.
-func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
+func (g *OverworldGenerator) resolve(r *concentricRings, indices []int) {
 	if b, ok := g.fixedBiome(); ok {
-		preferred := b.InTag(strongholdPreferredTag)
+		preferred := r.prefers(b)
 		for _, i := range indices {
 			if !r.resolved[i] {
 				r.chunks[i], r.resolved[i] = r.starts[i].ResolveFixed(preferred), true
@@ -109,7 +163,7 @@ func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
 		wg.Go(func() {
 			probe := g.newBiomeIDProbe()
 			r.chunks[i] = r.starts[i].Resolve(func(qx, qz int32) bool {
-				return probe(qx, 0, qz).InTag(strongholdPreferredTag)
+				return r.prefers(probe(qx, 0, qz))
 			})
 		})
 	}
@@ -120,25 +174,24 @@ func (g *OverworldGenerator) resolve(r *strongholdRings, indices []int) {
 }
 
 // starts and byX are immutable after layOut, so they are read without r.mu.
-func (g *OverworldGenerator) layOut(r *strongholdRings) {
+func (g *OverworldGenerator) layOut(r *concentricRings) {
 	r.once.Do(func() {
-		r.starts = levelgen.ConcentricRingStarts(r.seed, strongholdDistance, strongholdSpread, strongholdCount)
+		r.starts = levelgen.ConcentricRingStarts(r.seed, r.distance, r.spread, r.count)
 		r.chunks = make([][2]int32, len(r.starts))
 		r.resolved = make([]bool, len(r.starts))
+		r.byX = make([]int, len(r.starts))
 		for i := range r.byX {
-			r.byX[i] = uint8(i)
+			r.byX[i] = i
 		}
-		slices.SortStableFunc(r.byX[:], func(a, b uint8) int { return cmp.Compare(r.starts[a].X, r.starts[b].X) })
+		slices.SortStableFunc(r.byX, func(a, b int) int { return cmp.Compare(r.starts[a].X, r.starts[b].X) })
 	})
 }
 
-func (g *OverworldGenerator) nearestStronghold(ids []string, x, y, z int32, accept func(string, int32, int32) bool, saved startLookup) (int32, int32, string, bool) {
-	if g.noStructures || !containsID(ids, strongholdID) {
+func (g *OverworldGenerator) nearestConcentricRing(set *levelgen.StructureSet, ids []string, x, y, z int32, accept func(string, int32, int32) bool, saved startLookup) (int32, int32, string, bool) {
+	if g.noStructures {
 		return 0, 0, "", false
 	}
-	r := g.rings
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r := g.ringsForSet(set)
 	g.layOut(r)
 	dyy := float64(32-y) * float64(32-y)
 	nearest := func(c [2]int32) float64 {
@@ -158,8 +211,16 @@ func (g *OverworldGenerator) nearestStronghold(ids []string, x, y, z int32, acce
 		slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(bound(a), bound(b)) })
 	}
 
-	probe := g.newBiomeIDProbe()
+	p := &set.Placement
+	defaultStronghold := set.Name == "minecraft:strongholds" && len(set.Entries) == 1 && set.Entries[0].Structure == strongholdID &&
+		p.Frequency >= 1 && p.ExclusionSet == ""
+	var probe func(qx, qy, qz int32) registry.Biome
+	if defaultStronghold {
+		probe = g.newBiomeIDProbe()
+	}
+
 	var bestX, bestZ int32
+	var bestID string
 	best, bestIndex, found := 0.0, 0, false
 	for len(order) > 0 {
 		n := min(r.batch, len(order))
@@ -168,33 +229,58 @@ func (g *OverworldGenerator) nearestStronghold(ids []string, x, y, z int32, acce
 		}
 		batch := order[:n]
 		order = order[n:]
+		r.mu.Lock()
 		g.resolve(r, batch)
+		r.mu.Unlock()
 		for _, i := range batch {
 			c := r.chunks[i]
 			d := nearest(c)
 			if found && (d > best || d == best && i > bestIndex) {
 				continue
 			}
-			if !probe(c[0]*4, 0, c[1]*4).InTag(strongholdBiomeTag) {
-				continue
-			}
-			if saved != nil && saved(strongholdID, c[0], c[1]) == startAbsent {
-				continue
-			}
-			if accept != nil {
-				accepted := func() bool {
-					r.mu.Unlock()
-					defer r.mu.Lock()
-					return accept(strongholdID, c[0], c[1])
-				}()
-				if !accepted {
+			if defaultStronghold {
+				if !probe(c[0]*4, 0, c[1]*4).InTag(strongholdBiomeTag) {
 					continue
 				}
+				if saved != nil && saved(strongholdID, c[0], c[1]) == startAbsent {
+					continue
+				}
+				if accept != nil && !accept(strongholdID, c[0], c[1]) {
+					continue
+				}
+				bestX, bestZ, bestID, best, bestIndex, found = c[0]*16, c[1]*16, strongholdID, d, i, true
+				continue
 			}
-			bestX, bestZ, best, bestIndex, found = c[0]*16, c[1]*16, d, i, true
+			if !set.PassesPlacementChecks(g.seed, c[0], c[1], g.inRing) {
+				continue
+			}
+			winner, winnerRead := "", false
+			for _, e := range set.Entries {
+				id := e.Structure
+				if !slices.Contains(ids, id) {
+					continue
+				}
+				state := startUnknown
+				if saved != nil {
+					state = saved(id, c[0], c[1])
+				}
+				if state == startUnknown {
+					if !winnerRead {
+						winner, winnerRead = g.firstPresent(set, c[0], c[1]), true
+					}
+					if winner == id {
+						state = startPresent
+					}
+				}
+				if state != startPresent || accept != nil && !accept(id, c[0], c[1]) {
+					continue
+				}
+				bestX, bestZ, bestID, best, bestIndex, found = c[0]*16+p.LocateOffset[0], c[1]*16+p.LocateOffset[2], id, d, i, true
+				break
+			}
 		}
 	}
-	return bestX, bestZ, strongholdID, found
+	return bestX, bestZ, bestID, found
 }
 
 func (g *NetherGenerator) NearestStructure(ids []string, x, _, z int32, radius int) (int32, int32, string, bool) {

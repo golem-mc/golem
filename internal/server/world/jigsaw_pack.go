@@ -174,14 +174,18 @@ func packStructureSet(id string, raw []byte, known func(string) bool) (levelgen.
 			Weight    int32  `json:"weight"`
 		} `json:"structures"`
 		Placement struct {
-			Type       string   `json:"type"`
-			Spacing    int32    `json:"spacing"`
-			Separation int32    `json:"separation"`
-			SpreadType string   `json:"spread_type"`
-			Salt       int32    `json:"salt"`
-			Frequency  *float32 `json:"frequency"`
-			Reduction  string   `json:"frequency_reduction_method"`
-			Exclusion  *struct {
+			Type            string          `json:"type"`
+			Spacing         int32           `json:"spacing"`
+			Separation      int32           `json:"separation"`
+			SpreadType      string          `json:"spread_type"`
+			Distance        *int            `json:"distance"`
+			Spread          *int            `json:"spread"`
+			Count           *int            `json:"count"`
+			PreferredBiomes json.RawMessage `json:"preferred_biomes"`
+			Salt            int32           `json:"salt"`
+			Frequency       *float32        `json:"frequency"`
+			Reduction       string          `json:"frequency_reduction_method"`
+			Exclusion       *struct {
 				OtherSet   string `json:"other_set"`
 				ChunkCount int32  `json:"chunk_count"`
 			} `json:"exclusion_zone"`
@@ -194,19 +198,50 @@ func packStructureSet(id string, raw []byte, known func(string) bool) (levelgen.
 		return set, err
 	}
 	p := &j.Placement
-	if p.Type != "minecraft:random_spread" {
-		return set, fmt.Errorf("placement %s is not supported, only minecraft:random_spread", p.Type)
-	}
-	if p.Spacing < 1 || p.Spacing > 4096 || p.Separation < 0 || p.Separation >= p.Spacing {
-		return set, fmt.Errorf("spacing %d and separation %d: want 1 <= spacing <= 4096 and 0 <= separation < spacing", p.Spacing, p.Separation)
-	}
-	pl := levelgen.StructurePlacement{Spacing: p.Spacing, Separation: p.Separation, Salt: p.Salt, Frequency: 1}
-	switch strings.TrimPrefix(p.SpreadType, "minecraft:") {
-	case "", "linear":
-	case "triangular":
-		pl.Spread = levelgen.SpreadTriangular
+	pl := levelgen.StructurePlacement{Salt: p.Salt, Frequency: 1}
+	switch registry.Qualify(p.Type) {
+	case "minecraft:random_spread":
+		if p.Spacing < 1 || p.Spacing > 4096 || p.Separation < 0 || p.Separation >= p.Spacing {
+			return set, fmt.Errorf("spacing %d and separation %d: want 1 <= spacing <= 4096 and 0 <= separation < spacing", p.Spacing, p.Separation)
+		}
+		pl.Spacing, pl.Separation = p.Spacing, p.Separation
+		switch strings.TrimPrefix(p.SpreadType, "minecraft:") {
+		case "", "linear":
+		case "triangular":
+			pl.Spread = levelgen.SpreadTriangular
+		default:
+			return set, fmt.Errorf("unknown spread_type %q", p.SpreadType)
+		}
+	case "minecraft:concentric_rings":
+		if p.Distance == nil || *p.Distance < 0 || *p.Distance > 1023 {
+			return set, fmt.Errorf("concentric_rings distance must be in 0..1023")
+		}
+		if p.Spread == nil || *p.Spread < 0 || *p.Spread > 1023 {
+			return set, fmt.Errorf("concentric_rings spread must be in 0..1023")
+		}
+		if p.Count == nil || *p.Count < 1 || *p.Count > 4095 {
+			return set, fmt.Errorf("concentric_rings count must be in 1..4095")
+		}
+		pl.RingDistance, pl.RingSpread, pl.RingCount = *p.Distance, *p.Spread, *p.Count
+		var tag string
+		var list []string
+		switch {
+		case json.Unmarshal(p.PreferredBiomes, &tag) == nil:
+			if t, ok := strings.CutPrefix(tag, "#"); ok {
+				pl.RingPreferred = registry.Qualify(t)
+			} else {
+				pl.RingPreferredList = []string{registry.Qualify(tag)}
+			}
+		case json.Unmarshal(p.PreferredBiomes, &list) == nil:
+			pl.RingPreferredList = make([]string, len(list))
+			for i, b := range list {
+				pl.RingPreferredList[i] = registry.Qualify(b)
+			}
+		default:
+			return set, fmt.Errorf("preferred_biomes is neither a tag, a biome nor a list")
+		}
 	default:
-		return set, fmt.Errorf("unknown spread_type %q", p.SpreadType)
+		return set, fmt.Errorf("placement %s is not supported", p.Type)
 	}
 	if p.Frequency != nil {
 		if *p.Frequency < 0 || *p.Frequency > 1 {

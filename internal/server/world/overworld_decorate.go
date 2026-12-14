@@ -340,13 +340,14 @@ func (g *OverworldGenerator) initOverworldFeatures() {
 }
 
 func (g *OverworldGenerator) overworldFeatures() []terrain.OverworldFeature {
-	if g.preset != presetSingleBiome {
+	mask, filtered := g.possibleBiomeMask()
+	if !filtered {
 		return terrain.OverworldFeatures
 	}
 	var out []terrain.OverworldFeature
 	next := map[int32]int32{}
 	for _, f := range terrain.OverworldFeatures {
-		if f.Biomes&(1<<g.singleBiome()) == 0 {
+		if f.Biomes&mask == 0 {
 			continue
 		}
 		f.Slot.Index = next[f.Slot.Step]

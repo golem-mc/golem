@@ -28,9 +28,14 @@ func (g *OverworldGenerator) fillTerrain(c *Chunk) {
 		g.flat.fillLayers(c, true)
 		return
 	}
-	proto := protoChunks.Get().(*terrain.ProtoChunk)
-	defer protoChunks.Put(proto)
-	proto.Reset()
+	var proto *terrain.ProtoChunk
+	if g.state.MinY == worldMinY && g.state.Height == worldHeight {
+		proto = protoChunks.Get().(*terrain.ProtoChunk)
+		defer protoChunks.Put(proto)
+		proto.Reset()
+	} else {
+		proto = terrain.NewProtoChunk(g.state.MinY, g.state.Height, terrain.Stone)
+	}
 	chunk := overworldMaterialChunk{proto, c}
 	mask := g.state.BuildTerrain(chunk, c.x, c.z, g.beardifierAt(c.x, c.z), g.terrainBiomes(c.x, c.z))
 	mask.Recycle()
@@ -45,10 +50,11 @@ func (g *OverworldGenerator) chunkHeights(cx, cz int32) *columnHeights {
 	if h != nil {
 		return h
 	}
+	minY := g.minY()
 	var heights columnHeights
 	for x := range heights {
 		for z := range heights[x] {
-			heights[x][z] = worldMinY
+			heights[x][z] = minY
 		}
 	}
 	nc := terrain.NewNoiseChunk(g.state, nil, g.state.ChunkVolume(cx, cz))
@@ -62,7 +68,7 @@ func (g *OverworldGenerator) chunkHeights(cx, cz int32) *columnHeights {
 	})
 	for x := range heights {
 		for z := range heights[x] {
-			heights[x][z] = max(heights[x][z], worldMinY)
+			heights[x][z] = max(heights[x][z], minY)
 		}
 	}
 	return g.storeHeights(cx, cz, heights)
@@ -101,5 +107,5 @@ func (g *OverworldGenerator) columnHeight(x, z int32) int32 {
 	if h != nil {
 		return h[x&15][z&15]
 	}
-	return max(g.state.TopDefaultY(x, z), worldMinY)
+	return max(g.state.TopDefaultY(x, z), g.minY())
 }

@@ -14,14 +14,18 @@ const (
 	presetLargeBiomes
 	presetAmplified
 	presetSingleBiome
+	presetCaves
+	presetFloatingIslands
 )
 
 const (
-	levelTypeNormal      = "minecraft:normal"
-	levelTypeFlat        = "minecraft:flat"
-	levelTypeLargeBiomes = "minecraft:large_biomes"
-	levelTypeAmplified   = "minecraft:amplified"
-	levelTypeSingleBiome = "minecraft:single_biome_surface"
+	levelTypeNormal       = "minecraft:normal"
+	levelTypeFlat         = "minecraft:flat"
+	levelTypeLargeBiomes  = "minecraft:large_biomes"
+	levelTypeAmplified    = "minecraft:amplified"
+	levelTypeSingleBiome  = "minecraft:single_biome_surface"
+	noiseSettingsCaves    = "minecraft:caves"
+	noiseSettingsFloating = "minecraft:floating_islands"
 )
 
 func parseLevelType(value string) string {
@@ -46,6 +50,10 @@ func presetOf(name string) overworldPreset {
 		return presetAmplified
 	case levelTypeSingleBiome:
 		return presetSingleBiome
+	case noiseSettingsCaves:
+		return presetCaves
+	case noiseSettingsFloating:
+		return presetFloatingIslands
 	}
 	return presetNormal
 }
@@ -56,6 +64,10 @@ func (p overworldPreset) settings() string {
 		return levelTypeLargeBiomes
 	case presetAmplified:
 		return levelTypeAmplified
+	case presetCaves:
+		return noiseSettingsCaves
+	case presetFloatingIslands:
+		return noiseSettingsFloating
 	}
 	return "minecraft:overworld"
 }
@@ -66,6 +78,10 @@ func (p overworldPreset) dimension() terrain.Dimension {
 		return terrain.OverworldLarge
 	case presetAmplified:
 		return terrain.OverworldAmplified
+	case presetCaves:
+		return terrain.Caves
+	case presetFloatingIslands:
+		return terrain.FloatingIslands
 	}
 	return terrain.Overworld
 }

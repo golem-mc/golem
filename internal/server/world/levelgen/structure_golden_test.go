@@ -108,7 +108,7 @@ func TestStructureGolden(t *testing.T) {
 			var lines []string
 			for x := lo; x <= hi; x++ {
 				for z := lo; z <= hi; z++ {
-					if !set.IsStructureChunk(seed, x, z, func(int32, int32) bool { return false }) {
+					if !set.IsStructureChunk(seed, x, z, func(*StructureSet, int32, int32) bool { return false }) {
 						continue
 					}
 					line := fmt.Sprintf("%d %d", x, z)

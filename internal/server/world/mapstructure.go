@@ -69,8 +69,19 @@ func (g *OverworldGenerator) locateStructure(ids []string, x, y, z int32, radius
 	if g.noStructures {
 		return 0, 0, "", false
 	}
-	if len(ids) == 1 && ids[0] == strongholdID {
-		return g.nearestStronghold(ids, x, y, z, accept, saved)
+	var ringSets, spreadSets []*levelgen.StructureSet
+	for _, set := range g.structureSets() {
+		if !slices.ContainsFunc(set.Entries, func(e levelgen.StructureSetEntry) bool { return slices.Contains(ids, e.Structure) }) {
+			continue
+		}
+		if set.Placement.RingCount > 0 {
+			ringSets = append(ringSets, set)
+		} else if set.Placement.Spacing > 0 {
+			spreadSets = append(spreadSets, set)
+		}
+	}
+	if len(ringSets) == 1 && len(spreadSets) == 0 {
+		return g.nearestConcentricRing(ringSets[0], ids, x, y, z, accept, saved)
 	}
 	var bx, bz int32
 	var bestID string
@@ -81,20 +92,14 @@ func (g *OverworldGenerator) locateStructure(ids []string, x, y, z int32, radius
 			bx, bz, bestID, best = px, pz, id, d
 		}
 	}
-	if containsID(ids, strongholdID) {
-		if px, pz, id, ok := g.nearestStronghold(ids, x, y, z, accept, saved); ok {
+	for _, set := range ringSets {
+		if px, pz, id, ok := g.nearestConcentricRing(set, ids, x, y, z, accept, saved); ok {
 			offer(px, pz, id)
 		}
 	}
-	var sets []*levelgen.StructureSet
-	for _, set := range g.structureSets() {
-		if set.Placement.Spacing > 0 && slices.ContainsFunc(set.Entries, func(e levelgen.StructureSetEntry) bool { return slices.Contains(ids, e.Structure) }) {
-			sets = append(sets, set)
-		}
-	}
-	for r := int32(0); r <= int32(radius) && len(sets) > 0; r++ {
+	for r := int32(0); r <= int32(radius) && len(spreadSets) > 0; r++ {
 		found := false
-		for _, set := range sets {
+		for _, set := range spreadSets {
 			px, pz, id, ok := g.randomSpreadStructure(set, ids, x>>4, z>>4, r, accept, saved)
 			if ok {
 				found = true
@@ -116,7 +121,7 @@ func (g *OverworldGenerator) randomSpreadStructure(set *levelgen.StructureSet, i
 				continue
 			}
 			cx, cz := p.PotentialChunk(g.seed, ox+p.Spacing*x, oz+p.Spacing*z)
-			if !set.IsStructureChunk(g.seed, cx, cz, g.inStrongholdRing) {
+			if !set.IsStructureChunk(g.seed, cx, cz, g.inRing) {
 				continue
 			}
 			winner, winnerRead := "", false
