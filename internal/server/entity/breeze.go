@@ -26,9 +26,16 @@ type breezeState struct {
 	noFriction    bool
 }
 
+func (m *Mob) breezeSubmerged() bool {
+	return m.InWater() && m.waterFluid.height > m.fluidJumpThreshold() || m.InLava()
+}
+
 func (m *Mob) breezeStep(t *tickView) {
 	if m.Dead || m.NoAI {
 		return
+	}
+	if m.breezeSubmerged() && m.Rand.Float32() < 0.8 {
+		m.jump = true
 	}
 	b := &m.Breeze
 	for _, memory := range []*int{&b.shoot, &b.cooldown, &b.pause, &b.jumpCooldown} {
@@ -170,7 +177,7 @@ func (m *Mob) breezeCanLongJump(t *tickView, p *Player) bool {
 	if !m.OnGround && !m.InWater() {
 		return false
 	}
-	if m.InWater() && m.waterFluid.height > m.fluidJumpThreshold() || m.InLava() {
+	if m.breezeSubmerged() {
 		return false
 	}
 	b := &m.Breeze
