@@ -6,6 +6,9 @@ import (
 )
 
 func DefaultUseIsInstant(stack protocol.ItemStack) bool {
+	if IsBundle(stack.ItemID) {
+		return false
+	}
 	if use, ok := registry.StackConsumable(stack); ok {
 		return ConsumeTicks(use.Seconds) <= 0
 	}

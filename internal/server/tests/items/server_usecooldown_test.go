@@ -140,3 +140,16 @@ func TestEatingABlockWhenPlacementFails(t *testing.T) {
 		}
 	})
 }
+
+func TestStartingABundleUseDoesNotTriggerImmediateCooldown(t *testing.T) {
+	t.Parallel()
+	const name = "Holder"
+	srv, c := servertest.Join(t, servertest.SurvivalTestConfig(), name, servertest.OpsListing(t, name))
+	giveHeld(t, srv, c, name, `bundle[use_cooldown={seconds:5}]`)
+	servertest.HoldTicks(t, srv)
+	c.UseItemRightClicks(protocol.HandMain)
+	c.ExpectNoneWithinTicks(srv, 5, isUseCooldown)
+	if srv.BowTicks(name) <= 0 {
+		t.Fatalf("bundle held-use ticks = %d, want > 0", srv.BowTicks(name))
+	}
+}

@@ -31,6 +31,7 @@ func TestDefaultUseIsInstant(t *testing.T) {
 		{"blocking", blocking, false},
 		{"shield without blocking", unblocked, true},
 		{"spear", stack(registry.ItemWoodenSpear), false},
+		{"bundle", stack(registry.ItemBundle), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := DefaultUseIsInstant(tc.stack); got != tc.want {
