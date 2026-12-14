@@ -400,6 +400,36 @@ func TestAPlayPacketThatFailsToDecodeDisconnectsItsSender(t *testing.T) {
 			"keep_alive",
 			func(c *servertest.Client) { c.Send(protocol.IDPlayKeepAliveIn, nil) },
 		},
+		{
+			"a custom click action with an invalid identifier",
+			"custom_click_action",
+			func(c *servertest.Client) {
+				c.Send(protocol.IDPlayCustomClickAction, func(b *protocol.Buffer) {
+					b.PutString("INVALID!")
+					b.PutBytes([]byte{0})
+				})
+			},
+		},
+		{
+			"a custom click action with corrupt NBT",
+			"custom_click_action",
+			func(c *servertest.Client) {
+				c.Send(protocol.IDPlayCustomClickAction, func(b *protocol.Buffer) {
+					b.PutString("minecraft:test")
+					b.PutBytes([]byte{99})
+				})
+			},
+		},
+		{
+			"a custom click action whose payload overflows its limit",
+			"custom_click_action",
+			func(c *servertest.Client) {
+				c.Send(protocol.IDPlayCustomClickAction, func(b *protocol.Buffer) {
+					b.PutString("minecraft:test")
+					b.PutVarInt(65537)
+				})
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -460,6 +490,19 @@ func TestAnUnwantedConfigurationReplyDisconnectsItsSender(t *testing.T) {
 			b.PutString("minecraft:test")
 			b.PutBool(false)
 		}, wantDisconnect("multiplayer.disconnect.unexpected_query_response"), "no configuration disconnect for an unsolicited cookie response"},
+		{"custom click action with an invalid identifier", protocol.IDConfigCustomClickAction, func(b *protocol.Buffer) {
+			b.PutString("INVALID!")
+			b.PutBytes([]byte{0})
+		}, wantDecodeFailed("custom_click_action"), "no configuration disconnect for a custom click action with an invalid identifier"},
+		{"custom click action with corrupt NBT", protocol.IDConfigCustomClickAction, func(b *protocol.Buffer) {
+			b.PutString("minecraft:test")
+			b.PutBytes([]byte{99})
+		}, wantDecodeFailed("custom_click_action"), "no configuration disconnect for a custom click action with corrupt NBT"},
+		{"custom click action with trailing bytes", protocol.IDConfigCustomClickAction, func(b *protocol.Buffer) {
+			b.PutString("minecraft:test")
+			b.PutBytes([]byte{0})
+			b.PutU8(1)
+		}, wantExtraBytes("configuration", "custom_click_action", "ServerboundCustomClickActionPacket", 1), "no configuration disconnect for a custom click action with trailing bytes"},
 	}
 	_, connect := servertest.Start(t, servertest.BlockTestConfig())
 	for _, tt := range tests {
