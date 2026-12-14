@@ -22,7 +22,7 @@ func (c *client) useOnStrider(ent *mobEntity, hand int32, held protocol.ItemStac
 	switch click {
 	case entity.StriderClickSaddle:
 		s.broadcastSoundID(ent.w, sound, protocol.SoundCategoryNeutral, x, y, z, 1, 1)
-		return true, c.consumeHeld(hand)
+		return true, c.consumeHeldOutsideCreative(hand)
 	case entity.StriderClickMount:
 		s.seatPlayerOnMob(c, ent, false)
 		return true, nil
