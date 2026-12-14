@@ -1,6 +1,7 @@
 package entities
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/golem-mc/golem/internal/protocol"
@@ -40,13 +41,29 @@ func eyeFlight(t *testing.T, targets interface {
 func TestAnEyeOfEnderFliesTowardTheStrongholdAndEnds(t *testing.T) {
 	t.Parallel()
 	srv, c := eyeFlight(t, fixedEyeTarget{40, 30, 0}, "survival")
+	srv.GiveSlot("Thrower", 36, protocol.ItemStack{
+		ItemID:     servertest.MustItem("minecraft:ender_eye"),
+		Count:      3,
+		CustomName: &protocol.Text{Text: "Wayfinder"},
+	})
 	servertest.UseHeld(c, -90, 0)
 	eye := c.ExpectThrownSpawn(srv, protocol.EntityTypeEyeOfEnder)
 	if d := eye.Y - (64 + 0.9); d < -0.01 || d > 0.01 {
 		t.Errorf("the eye was born at y=%v, want half the player's height up", eye.Y)
 	}
-	if got := srv.InventorySlot("Thrower", 36).Count; got != 2 {
-		t.Errorf("held eyes after the throw = %d, want 2", got)
+	held := srv.InventorySlot("Thrower", 36)
+	if held.Count != 2 || held.CustomName == nil || held.CustomName.Text != "Wayfinder" {
+		t.Errorf("held eyes after the throw = count %d name %v, want 2 named Wayfinder", held.Count, held.CustomName)
+	}
+	var eyeItem string
+	for _, text := range srv.RunLine("data get entity @e[type=eye_of_ender,limit=1] Item") {
+		if text.Translate == "commands.data.entity.query" && len(text.With) == 2 {
+			eyeItem = text.With[1].Plain()
+			break
+		}
+	}
+	if !strings.Contains(eyeItem, "count: 1") || !strings.Contains(eyeItem, `"minecraft:custom_name": "Wayfinder"`) {
+		t.Errorf("live eye Item = %q, want count 1 and custom name Wayfinder", eyeItem)
 	}
 	srv.TickEntities(81)
 

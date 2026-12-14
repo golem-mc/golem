@@ -164,7 +164,8 @@ func (c *client) handleUseEye(hand int32) bool {
 		return true
 	}
 	rng := entity.NewDice(s.levelRng.Int63())
-	stack := protocol.ItemStack{ItemID: held.ItemID, Count: 1, Raw: held.Raw}
+	stack := held
+	stack.Count = 1
 	height := c.dims(pose).Height * entity.EyeSpawnHeightFraction
 	ent := &eyeEntity{
 		eye:   entity.NewEyeOfEnder(s.nextEntity(), pos.X, pos.Y+height, pos.Z),
