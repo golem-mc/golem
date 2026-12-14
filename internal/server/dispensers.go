@@ -213,21 +213,21 @@ func (s *Server) dispenseItem(w *world.World, stack protocol.ItemStack, d world.
 func (s *Server) dispenseArrow(w *world.World, visit dispenseVisit, d world.Dispense) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseProjectileStart(d.X, d.Y, d.Z, int32(d.Dir))
-	s.shootArrow(w, visit.taken, px, py, pz, dx, dy, dz)
+	s.shootArrow(w, visit.taken, px, py, pz, dx, dy, dz, entity.PickupAllowed, uuid.Nil)
 	s.broadcastLevelEvent(w,
 		protocol.WorldEventProjectileLaunch, d.X, d.Y, d.Z, 0)
 
 	s.dispenseAnimation(w, d)
 }
 
-func (s *Server) shootArrow(w *world.World, ammo protocol.ItemStack, px, py, pz, dx, dy, dz float64) {
+func (s *Server) shootArrow(w *world.World, ammo protocol.ItemStack, px, py, pz, dx, dy, dz float64, pickup entity.ArrowPickup, owner uuid.UUID) {
 	vx, vy, vz := entity.ShootVelocity(dx, dy, dz,
 		inventory.DispenseProjectilePower, inventory.DispenseProjectileInaccuracy, s.levelRng)
 	yaw, pitch := entity.ArrowAngles(vx, vy, vz)
 	it := newArrowEntity(s, w, px, py, pz, vx, vy, vz, yaw, pitch,
 		false, entity.ArrowBaseDamage,
-		entity.PickupAllowed,
-		0, uuid.UUID{}, protocol.ItemStack{}, 0)
+		pickup,
+		0, owner, protocol.ItemStack{}, 0)
 	armArrow(it, ammo)
 	s.launchArrow(it)
 }
@@ -235,7 +235,7 @@ func (s *Server) shootArrow(w *world.World, ammo protocol.ItemStack, px, py, pz,
 func (s *Server) dispenseFireCharge(w *world.World, d world.Dispense, stack protocol.ItemStack) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseFireChargeStart(d.X, d.Y, d.Z, int32(d.Dir))
-	s.launchCharge(entity.ThrownSmallFireball, w, px, py, pz, dx, dy, dz, stack)
+	s.launchCharge(entity.ThrownSmallFireball, w, px, py, pz, dx, dy, dz, stack, uuid.Nil)
 	s.broadcastLevelEvent(w, levelEventFireChargeDispense, d.X, d.Y, d.Z, 0)
 
 	s.dispenseAnimation(w, d)
@@ -274,14 +274,14 @@ func (s *Server) dispenseWindCharge(w *world.World, d world.Dispense, stack prot
 func (s *Server) dispenseThrown(w *world.World, visit dispenseVisit, d world.Dispense) {
 	dx, dy, dz := dispenseAim(d)
 	px, py, pz := inventory.DispenseProjectileStart(d.X, d.Y, d.Z, int32(d.Dir))
-	s.shootThrown(w, visit.taken, px, py, pz, dx, dy, dz)
+	s.shootThrown(w, visit.taken, px, py, pz, dx, dy, dz, uuid.Nil)
 	s.broadcastLevelEvent(w,
 		protocol.WorldEventProjectileLaunch, d.X, d.Y, d.Z, 0)
 
 	s.dispenseAnimation(w, d)
 }
 
-func (s *Server) shootThrown(w *world.World, stack protocol.ItemStack, px, py, pz, dx, dy, dz float64) {
+func (s *Server) shootThrown(w *world.World, stack protocol.ItemStack, px, py, pz, dx, dy, dz float64, owner uuid.UUID) {
 	seed := s.levelRng.Int63()
 	rolls := entity.NewRolls(seed)
 	kind := entity.ThrownEgg
@@ -302,7 +302,7 @@ func (s *Server) shootThrown(w *world.World, stack protocol.ItemStack, px, py, p
 	vx, vy, vz := entity.ShootVelocity(dx, dy, dz, power, inaccuracy, rolls.Rand)
 	thrown := entity.NewThrown(s.nextEntity(), kind, px, py, pz, vx, vy, vz, 0, seed)
 	thrown.Rand, thrown.RandSrc = rolls.Rand, rolls.Src
-	if it := thrownShell(thrown, w, uuid.Nil, stack); it != nil {
+	if it := thrownShell(thrown, w, owner, stack); it != nil {
 		s.launchThrown(it)
 	}
 }
