@@ -408,6 +408,7 @@ func (s *Server) tick() {
 	s.flushBlastMotions()
 	s.flushDestroyed()
 	s.flushPortalNotes()
+	s.tickDebugSubscriptions()
 	s.tickKeepAlives(s.loopClock().Now())
 	s.ticksRun.Add(1)
 	s.wakeMailboxes()

@@ -441,6 +441,9 @@ func (q tickQueue) down(i, n int) {
 type Physics struct {
 	FillPistonPot LootFill
 
+	debugNeighbor atomic.Pointer[func(x, y, z int32)]
+	debugWire     atomic.Pointer[func(x, y, z int32, orientation int32)]
+
 	spareChanges        []BlockChange
 	spareEffects        []Effect
 	pushes, sparePushes []PistonPush
@@ -1260,9 +1263,13 @@ func (p *Physics) wakeNeighborsInOrder(x, y, z int32, old, changed uint16, chang
 	}
 	p.chainHold()
 	listens := p.listens(HookPhysics)
+	debugNeighbor := p.debugNeighbor.Load()
 	for _, dir := range order {
 		d := dirDelta[dir]
 		nx, ny, nz := x+d[0], y+d[1], z+d[2]
+		if debugNeighbor != nil {
+			(*debugNeighbor)(nx, ny, nz)
+		}
 		if listens && p.physicsVetoed(nx, ny, nz, [3]int32{x, y, z}) {
 			continue
 		}

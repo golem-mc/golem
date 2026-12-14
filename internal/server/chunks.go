@@ -412,6 +412,9 @@ func (c *client) sendChunkBatch() error {
 		return err
 	}
 	c.chunkFillSent.Store(true)
+	if c.debugSubs.Load() != 0 {
+		c.srv.sendDebugChunkInitial(c, w, batch)
+	}
 	c.pendingSend = c.pendingSend[size:]
 	return nil
 }

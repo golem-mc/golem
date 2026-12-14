@@ -183,6 +183,10 @@ const (
 	IDPlayUpdateRecipes            = 0x88 // play clientbound minecraft:update_recipes
 	IDPlayUpdateTags               = 0x89 // play clientbound minecraft:update_tags
 	IDPlayProjectilePower          = 0x8A // play clientbound minecraft:projectile_power
+	IDPlayDebugBlockValue          = 0x1A // play clientbound minecraft:debug/block_value
+	IDPlayDebugChunkValue          = 0x1B // play clientbound minecraft:debug/chunk_value
+	IDPlayDebugEntityValue         = 0x1C // play clientbound minecraft:debug/entity_value
+	IDPlayDebugEvent               = 0x1D // play clientbound minecraft:debug/event
 	IDPlayDebugSample              = 0x1E // play clientbound minecraft:debug_sample
 	IDPlayWaypoint                 = 0x8D // play clientbound minecraft:waypoint
 	IDPlayClearDialog              = 0x8E // play clientbound minecraft:clear_dialog

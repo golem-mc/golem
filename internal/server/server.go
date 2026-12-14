@@ -218,7 +218,9 @@ type Server struct {
 
 	tickEnded atomic.Pointer[chan struct{}]
 
-	metrics *metrics.Recorder
+	metrics       *metrics.Recorder
+	debugSubsMask atomic.Uint32
+	debugSync     *debugSyncState
 
 	tickRate *tickrate.Manager
 
@@ -1258,7 +1260,8 @@ type client struct {
 	pacingMu sync.Mutex
 	pacer    rules.ChunkPacer
 
-	tickSamples atomic.Bool
+	debugSubs   atomic.Uint32
+	debugActive uint32
 
 	permLevel atomic.Int32
 
