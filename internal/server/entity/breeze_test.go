@@ -132,6 +132,8 @@ func TestBreezeLongJumpInWater(t *testing.T) {
 					t.Fatalf("idle breeze in one block of water at tick %d: Y = %v, want 64", tick, m.Y)
 				}
 			}
+			m = NewMob(TypeBreeze, 2, 0.5, 64, 0.5, 3)
+			m.OnGround = true
 		}
 		view.players[0].X = 8.5
 		m.Tick(w, view.players)
