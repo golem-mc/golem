@@ -60,10 +60,10 @@ func (s *Server) dropOminousItem(ent *fixtureEntity) {
 	x, y, z := int32(math.Floor(ent.x)), int32(math.Floor(ent.y)), int32(math.Floor(ent.z))
 	switch registry.Item(stack.ItemID) {
 	case registry.ItemArrow, registry.ItemTippedArrow, registry.ItemSpectralArrow:
-		s.shootArrow(ent.w, stack, ent.x, ent.y, ent.z, 0, -1, 0)
+		s.shootArrow(ent.w, stack, ent.x, ent.y, ent.z, 0, -1, 0, entity.PickupDisallowed, ent.uuid)
 	case registry.ItemEgg, registry.ItemBrownEgg, registry.ItemBlueEgg, registry.ItemSnowball,
 		registry.ItemSplashPotion, registry.ItemLingeringPotion, registry.ItemExperienceBottle:
-		s.shootThrown(ent.w, stack, ent.x, ent.y, ent.z, 0, -1, 0)
+		s.shootThrown(ent.w, stack, ent.x, ent.y, ent.z, 0, -1, 0, ent.uuid)
 	case registry.ItemFireCharge:
 		s.shootCharge(ent, entity.ThrownSmallFireball, stack, levelEventFireChargeDispense)
 	case registry.ItemWindCharge:
@@ -86,15 +86,15 @@ func (s *Server) dropOminousItem(ent *fixtureEntity) {
 
 func (s *Server) shootCharge(ent *fixtureEntity, kind entity.ThrownKind, stack protocol.ItemStack, dispenseEvent int32) {
 	s.broadcastLevelEvent(ent.w, dispenseEvent, int32(math.Floor(ent.x)), int32(math.Floor(ent.y)), int32(math.Floor(ent.z)), 0)
-	s.launchCharge(kind, ent.w, ent.x, ent.y, ent.z, 0, -1, 0, stack)
+	s.launchCharge(kind, ent.w, ent.x, ent.y, ent.z, 0, -1, 0, stack, ent.uuid)
 }
 
-func (s *Server) launchCharge(kind entity.ThrownKind, w *world.World, x, y, z, aimX, aimY, aimZ float64, stack protocol.ItemStack) {
+func (s *Server) launchCharge(kind entity.ThrownKind, w *world.World, x, y, z, aimX, aimY, aimZ float64, stack protocol.ItemStack, owner uuid.UUID) {
 	seed := s.levelRng.Int63()
 	rolls := entity.NewRolls(seed)
 	vx, vy, vz := entity.ShootVelocity(aimX, aimY, aimZ, ominousChargePower, ominousChargeInaccuracy, rolls.Rand)
 	yaw, pitch := entity.ArrowAngles(vx, vy, vz)
-	s.standThrown(kind, w, x, y, z, vx, vy, vz, yaw, pitch, 0, uuid.Nil, seed, rolls, stack)
+	s.standThrown(kind, w, x, y, z, vx, vy, vz, yaw, pitch, 0, owner, seed, rolls, stack)
 }
 
 const (
