@@ -381,7 +381,12 @@ func (m *mailbox) signal() {
 	}
 }
 
-func (m *mailbox) stop() { m.once.Do(func() { close(m.done) }) }
+func (m *mailbox) stop() {
+	m.once.Do(func() {
+		m.released.Store(false)
+		close(m.done)
+	})
+}
 
 func (s *Server) wakeMailboxes() {
 	s.deferWakes.Store(false)

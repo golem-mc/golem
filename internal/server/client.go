@@ -181,7 +181,7 @@ func (c *client) disconnect(reason error, message protocol.Text) error {
 	}
 	c.disconnectReason.Store(&message)
 	packetID := int32(protocol.IDConfigDisconnect)
-	if c.conn.State == protocol.StatePlay {
+	if c.conn.State == protocol.StatePlay && !c.waitingForSwitchToConfig.Load() {
 		packetID = protocol.IDPlayDisconnect
 	}
 

@@ -995,8 +995,10 @@ type client struct {
 	// Initialize keepAlive before publishing the client in the player list.
 	keepAlive *keepAliveTicker
 	// End configuration under configTickMu so its keep-alive cannot cross into play.
-	configTickMu  sync.Mutex
-	configTicking bool
+	configTickMu             sync.Mutex
+	configTicking            bool
+	configFinishSent         atomic.Bool
+	waitingForSwitchToConfig atomic.Bool
 	// End configuration under configPingMu so its ping cannot cross into play.
 	configPingMu   sync.Mutex
 	configPingOpen bool
@@ -1015,7 +1017,10 @@ type client struct {
 
 	language string
 
-	announced bool
+	announced atomic.Bool
+
+	worldLeaveMu sync.Mutex
+	inWorld      bool
 
 	gone chan struct{}
 
