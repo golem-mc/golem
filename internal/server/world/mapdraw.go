@@ -19,21 +19,6 @@ const (
 	mapBrightnessHigh   = 2
 )
 
-func (m *Maps) Draw(id int32, w *World, holderX, holderZ float64) {
-	data, ok := m.Get(id)
-	if !ok || data.Dimension != w.Name() {
-		return
-	}
-	var colors [MapSide * MapSide]byte
-	renderMapFace(w, data, holderX, holderZ,
-		func(int) bool { return true },
-		func(imgX, imgY int, color byte) bool { colors[imgX+imgY*MapSide] = color; return true })
-	m.mu.Lock()
-	data.Colors = colors
-	m.dirty[id] = true
-	m.mu.Unlock()
-}
-
 type MapPatch struct{ X, Z, Width, Height uint8 }
 
 func (m *Maps) Update(id int32, w *World, holderX, holderZ float64, step uint32) (MapPatch, bool) {

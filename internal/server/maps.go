@@ -62,7 +62,6 @@ func (c *client) handleUseMap(hand int32) bool {
 	filledID := int32(registry.ItemFilledMap)
 	pos := c.player.Position()
 	id, _ := c.srv.maps.Create(c.dimension().name, int32(math.Floor(pos.X)), int32(math.Floor(pos.Z)), 0)
-	c.srv.maps.Draw(id, c.theWorld(), pos.X, pos.Z)
 	filled := protocol.ItemStack{ItemID: filledID, Count: 1}
 	filled.SetMapID(id)
 	c.srv.broadcastNear(c.theWorld(), pos.X, pos.Y, pos.Z, soundRange(1), protocol.IDPlayEntitySoundEffect,
