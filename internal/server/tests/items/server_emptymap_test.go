@@ -36,8 +36,10 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 	if pos := srv.PlayerPosition("Cartographer"); pos.X != 0.5 || pos.Z != 0.5 {
 		t.Fatalf("the cartographer stands at (%v, %v), want the spawn (0.5, 0.5)", pos.X, pos.Z)
 	}
+	servertest.HoldTicks(t, srv)
 
 	empty := servertest.ItemID(t, "minecraft:map")
+	filled := servertest.ItemID(t, "minecraft:filled_map")
 	srv.GiveSlot("Cartographer", player.HotbarSlot, protocol.ItemStack{ItemID: empty, Count: 1})
 	c.Settle()
 
@@ -46,12 +48,12 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 	heard := false
 	gotMap := false
 	var update servertest.MapDataUpdate
-	for id, data := range c.Packets(servertest.ExpectTimeout) {
+	c.ReadTicks(srv, 20, func(id int32, data []byte) bool {
 		switch id {
 		case protocol.IDPlayEntitySoundEffect:
 			name, category, entityID, volume, pitch := servertest.ReadEntitySound(t, data)
 			if name != "minecraft:ui.cartography_table.take_result" {
-				continue
+				return false
 			}
 			heard = true
 			if category != protocol.SoundCategoryPlayer {
@@ -68,10 +70,8 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 				update, gotMap = parsed, true
 			}
 		}
-		if heard && gotMap {
-			break
-		}
-	}
+		return heard && gotMap
+	})
 	if !heard {
 		t.Error("the cartography table's take sound never played for the click")
 	}
@@ -89,12 +89,13 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 	}
 
 	held := srv.InventorySlot("Cartographer", player.HotbarSlot)
-	if filled := servertest.ItemID(t, "minecraft:filled_map"); held.ItemID != filled || held.Count != 1 {
+	if held.ItemID != filled || held.Count != 1 {
 		t.Errorf("the hand after the click = %+v, want one filled map", held)
 	} else if id, ok := held.MapIDOf(); !ok || id != 0 {
 		t.Errorf("the map in the hand names id %d (carried %v), want the first id 0", id, ok)
 	}
 
+	servertest.RunTicks(t, srv, 16)
 	if !srv.SaveAll(true) {
 		t.Fatal("save-all reported failure")
 	}
@@ -108,10 +109,10 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 	if z, _ := nbt.IntValue(saved["zCenter"]); z != 0 {
 		t.Errorf("the saved map's zCenter = %d, want 0", z)
 	}
+	const stone = 11
 	if colours, ok := nbt.Get[nbt.ByteArray](saved, "colors"); !ok || len(colours) != servertest.MapSide*servertest.MapSide {
 		t.Errorf("the saved map keeps %d colour bytes (present %v), want %d", len(colours), ok, servertest.MapSide*servertest.MapSide)
 	} else {
-		const stone = 11
 		for i, colour := range colours {
 			if colour>>2 != stone {
 				t.Errorf("the saved map's pixel %d = %d, want stone (%d) with a brightness", i, colour, stone)
@@ -122,6 +123,72 @@ func TestAnEmptyMapBecomesAFilledOneAtThePlayer(t *testing.T) {
 	counter := readSavedMap(t, cfg.LevelName, "last_id.dat")
 	if last, ok := nbt.IntValue(counter["map"]); !ok || last != 0 {
 		t.Errorf("the map id counter = %d (present %v), want the last allocated 0", last, ok)
+	}
+
+	srv.GiveSlot("Cartographer", player.HotbarSlot, protocol.ItemStack{ItemID: empty, Count: 2})
+	srv.GiveSlot("Cartographer", player.HotbarSlot+1, protocol.ItemStack{})
+	c.Settle()
+	c.UseItemRightClicks(protocol.HandMain)
+	c.Settle()
+
+	if left := srv.InventorySlot("Cartographer", player.HotbarSlot); left.ItemID != empty || left.Count != 1 {
+		t.Fatalf("the hand after using one of two empty maps = %+v, want one empty map", left)
+	}
+	unselected := srv.InventorySlot("Cartographer", player.HotbarSlot+1)
+	if id, ok := unselected.MapIDOf(); unselected.ItemID != filled || unselected.Count != 1 || !ok || id != 1 {
+		t.Fatalf("slot 2 after using one of two empty maps = %+v (id %d, carried %v), want filled map 1", unselected, id, ok)
+	}
+
+	servertest.RunTicks(t, srv, 16)
+	if !srv.SaveAll(true) {
+		t.Fatal("save-all reported failure")
+	}
+	blank := readSavedMap(t, cfg.LevelName, "1.dat")
+	if colours, ok := nbt.Get[nbt.ByteArray](blank, "colors"); !ok || len(colours) != servertest.MapSide*servertest.MapSide {
+		t.Fatalf("the unselected map keeps %d colour bytes (present %v), want %d", len(colours), ok, servertest.MapSide*servertest.MapSide)
+	} else {
+		for i, colour := range colours {
+			if colour != 0 {
+				t.Errorf("the unselected map's pixel %d = %d, want 0 (blank) until held", i, colour)
+				break
+			}
+		}
+	}
+
+	c.SwapHotbarSlot(1)
+	c.Settle()
+	painted := c.ReadTicks(srv, 20, func(id int32, data []byte) bool {
+		if id != protocol.IDPlayMapData {
+			return false
+		}
+		u := servertest.ParseMapData(t, data)
+		if u.ID() != 1 {
+			return false
+		}
+		for _, colour := range u.Colours {
+			if colour>>2 == stone {
+				return true
+			}
+		}
+		return false
+	})
+	if !painted {
+		t.Fatal("selecting map 1 never sent terrain pixels")
+	}
+	servertest.RunTicks(t, srv, 16)
+	if !srv.SaveAll(true) {
+		t.Fatal("save-all reported failure")
+	}
+	drawn := readSavedMap(t, cfg.LevelName, "1.dat")
+	if colours, ok := nbt.Get[nbt.ByteArray](drawn, "colors"); !ok || len(colours) != servertest.MapSide*servertest.MapSide {
+		t.Fatalf("the held map keeps %d colour bytes (present %v), want %d", len(colours), ok, servertest.MapSide*servertest.MapSide)
+	} else {
+		for i, colour := range colours {
+			if colour>>2 != stone {
+				t.Errorf("the held map's pixel %d = %d, want stone (%d) with a brightness", i, colour, stone)
+				break
+			}
+		}
 	}
 }
 

@@ -216,7 +216,7 @@ func TestMapDrawsAWaterloggedBlockAsItsWater(t *testing.T) {
 	if !ok {
 		t.Fatal("map 0 did not read")
 	}
-	maps.Draw(0, w, 0.5, 0.5)
+	maps.Update(0, w, 0.5, 0.5, 0)
 	if got := data.Colors[64+64*MapSide] >> 2; got != mapColorWater {
 		t.Errorf("the waterlogged slab's pixel = colour %d, want water %d", got, mapColorWater)
 	}
