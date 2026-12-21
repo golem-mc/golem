@@ -68,6 +68,28 @@ func TestNonMobBodiesKeepTeleportAndRotateAngles(t *testing.T) {
 				if move.ID != stand.EntityID || move.Yaw != 270 || move.Pitch != 90 {
 					t.Errorf("watcher received rotation (%v, %v) for entity %d, want (270, 90) for stand %d", move.Yaw, move.Pitch, move.ID, stand.EntityID)
 				}
+				srv.RunLine("rotate " + one + " 270 0")
+				var rotCount, syncCount int
+				var rotYaw, rotPitch uint8
+				c.ReadTicks(srv, 3, func(id int32, data []byte) bool {
+					r := protocol.NewReader(data)
+					switch id {
+					case protocol.IDPlayEntityRotation:
+						if r.ReadVarInt() == stand.EntityID {
+							r.ReadBool()
+							rotYaw, rotPitch = r.ReadU8(), r.ReadU8()
+							rotCount++
+						}
+					case protocol.IDPlayTeleportEntity:
+						if r.ReadVarInt() == stand.EntityID {
+							syncCount++
+						}
+					}
+					return false
+				})
+				if rotCount != 1 || syncCount != 0 || rotYaw != 192 || rotPitch != 0 {
+					t.Errorf("pitch-only rotate sent %d rotation (%d, %d) and %d position sync packets, want 1 rotation (192, 0) and 0 position syncs", rotCount, rotYaw, rotPitch, syncCount)
+				}
 			}
 		})
 	}
@@ -78,6 +100,7 @@ func TestRotateKeepsBodyMotion(t *testing.T) {
 	srv, _ := servertest.Join(t, servertest.BlockTestConfig(), "Op", servertest.OpsListing(t, "Op"))
 	servertest.HoldTicks(t, srv)
 	for _, tc := range []struct{ kind, extra string }{
+		{"armor_stand", ""},
 		{"falling_block", `,BlockState:{Name:"minecraft:sand"}`},
 		{"experience_orb", ""},
 		{"item", `,Item:{id:"minecraft:stick",count:1}`},
