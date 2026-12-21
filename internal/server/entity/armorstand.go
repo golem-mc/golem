@@ -12,7 +12,7 @@ import (
 
 const (
 	ArmorStandWidth   = 0.5
-	ArmorStandHeight  = 1.975
+	ArmorStandHeight  = float64(float32(1.975))
 	ArmorStandHealth  = 20
 	ArmorStandGravity = 0.08
 	ArmorStandDrag    = 0.98

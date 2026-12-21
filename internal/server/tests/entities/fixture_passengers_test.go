@@ -111,8 +111,15 @@ func TestFixturesRideAnyVehicle(t *testing.T) {
 			t.Errorf("%s Passengers = %s, want %s", selector, got, want)
 		}
 	}
-	if got := livingData(t, c, "@e[tag=p1,limit=1]", "Pos[1]"); got != "65.975d" {
-		t.Errorf("item display y = %s, want 65.975d", got)
+	if got := livingData(t, c, "@e[tag=p1,limit=1]", "Pos[1]"); got != "65.97500002384186d" {
+		t.Errorf("item display y = %s, want 65.97500002384186d", got)
+	}
+	c.ChatCommand(`summon armor_stand 11.5 65 3.5 {NoGravity:1b,Passengers:[{id:"minecraft:text_display",Tags:["p4"]}]}`)
+	c.SettleAndCollect(collect)
+	servertest.RunTicks(t, srv, 2)
+	c.SettleAndCollect(collect)
+	if got := livingData(t, c, "@e[tag=p4,limit=1]", "Pos[1]"); got != "66.97500002384186d" {
+		t.Errorf("text display y = %s, want 66.97500002384186d", got)
 	}
 
 	c.ChatCommand(`ride @e[tag=p3,limit=1] dismount`)
