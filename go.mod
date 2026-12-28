@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/google/uuid v1.6.0
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.0
 	github.com/magiconair/properties v1.19.0
 	github.com/pierrec/lz4/v4 v4.2.0
 	go.yaml.in/yaml/v4 v4.0.0
